@@ -76,6 +76,7 @@ interface HoloInstance {
   y: number;
   targetIntensity: number;
   intensity: number;
+  cleared: boolean;
 }
 
 function compileShader(gl: WebGLRenderingContext, type: number, src: string): WebGLShader | null {
@@ -134,12 +135,61 @@ function createHoloCanvas(card: HTMLElement): HoloInstance | null {
     y: 0.5,
     targetIntensity: 0,
     intensity: 0,
+    cleared: true,
   };
 }
 
+const MAX_ACTIVE_CONTEXTS = 4;
 let activeInstances: HoloInstance[] = [];
 let rafId = 0;
-let gyroBound = false;
+let globalBound = false;
+
+function disposeHoloInstance(inst: HoloInstance) {
+  try {
+    inst.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    // ignore
+  }
+  inst.canvas.remove();
+}
+
+function disposeAllHolo() {
+  stopHoloLoop();
+  for (const inst of activeInstances) {
+    disposeHoloInstance(inst);
+  }
+  activeInstances = [];
+}
+
+function pruneDisconnected() {
+  const kept: HoloInstance[] = [];
+  for (const inst of activeInstances) {
+    if (inst.card.isConnected) {
+      kept.push(inst);
+    } else {
+      disposeHoloInstance(inst);
+    }
+  }
+  activeInstances = kept;
+}
+
+function ensureInstance(card: HTMLElement): HoloInstance | null {
+  pruneDisconnected();
+  const existing = activeInstances.find((inst) => inst.card === card);
+  if (existing) return existing;
+
+  while (activeInstances.length >= MAX_ACTIVE_CONTEXTS) {
+    const settledIdx = activeInstances.findIndex((i) => i.targetIntensity === 0 && i.intensity < 0.01);
+    const evictIdx = settledIdx >= 0 ? settledIdx : 0;
+    const [evicted] = activeInstances.splice(evictIdx, 1);
+    if (evicted) disposeHoloInstance(evicted);
+  }
+
+  const inst = createHoloCanvas(card);
+  if (!inst) return null;
+  activeInstances.push(inst);
+  return inst;
+}
 
 function stopHoloLoop() {
   if (rafId) {
@@ -154,21 +204,26 @@ function tickHolo(ts: number) {
     return;
   }
   const t = ts * 0.001;
-  let anyAlive = false;
+  let needsNextFrame = false;
 
   for (const inst of activeInstances) {
     if (!inst.card.isConnected) continue;
-    anyAlive = true;
     inst.x += (inst.tx - inst.x) * 0.14;
     inst.y += (inst.ty - inst.y) * 0.14;
     inst.intensity += (inst.targetIntensity - inst.intensity) * 0.14;
 
     if (inst.intensity < 0.004 && inst.targetIntensity === 0) {
-      inst.gl.clearColor(0, 0, 0, 0);
-      inst.gl.clear(inst.gl.COLOR_BUFFER_BIT);
+      if (!inst.cleared) {
+        inst.intensity = 0;
+        inst.gl.clearColor(0, 0, 0, 0);
+        inst.gl.clear(inst.gl.COLOR_BUFFER_BIT);
+        inst.cleared = true;
+      }
       continue;
     }
 
+    inst.cleared = false;
+    needsNextFrame = true;
     inst.gl.viewport(0, 0, inst.canvas.width, inst.canvas.height);
     inst.gl.clearColor(0, 0, 0, 0);
     inst.gl.clear(inst.gl.COLOR_BUFFER_BIT);
@@ -178,10 +233,9 @@ function tickHolo(ts: number) {
     inst.gl.drawArrays(inst.gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  if (anyAlive) {
+  if (needsNextFrame) {
     rafId = requestAnimationFrame(tickHolo);
   } else {
-    activeInstances = [];
     rafId = 0;
   }
 }
@@ -189,27 +243,27 @@ function tickHolo(ts: number) {
 export function initHoloCards(): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  // Prune disconnected instances from prior ClientRouter navigations
-  activeInstances = activeInstances.filter((inst) => inst.card.isConnected);
+  pruneDisconnected();
 
   const cards = document.querySelectorAll<HTMLElement>('[data-binder-card]');
   if (cards.length === 0) {
-    stopHoloLoop();
+    disposeAllHolo();
     return;
   }
 
   cards.forEach((card) => {
     if (card.dataset.holoReady) return;
     card.dataset.holoReady = 'true';
-    const inst = createHoloCanvas(card);
-    if (!inst) return;
-    activeInstances.push(inst);
 
     card.addEventListener('pointerenter', () => {
+      const inst = ensureInstance(card);
+      if (!inst) return;
       inst.targetIntensity = 0.85;
       if (!rafId) rafId = requestAnimationFrame(tickHolo);
     });
     card.addEventListener('pointermove', (event) => {
+      const inst = ensureInstance(card);
+      if (!inst) return;
       const rect = card.getBoundingClientRect();
       inst.tx = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
       inst.ty = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
@@ -217,28 +271,42 @@ export function initHoloCards(): void {
       if (!rafId) rafId = requestAnimationFrame(tickHolo);
     });
     card.addEventListener('pointerleave', () => {
+      const inst = activeInstances.find((i) => i.card === card);
+      if (!inst) return;
       inst.targetIntensity = 0;
       inst.tx = 0.5;
       inst.ty = 0.5;
+      if (!rafId) rafId = requestAnimationFrame(tickHolo);
     });
   });
 
-  if (!gyroBound && 'DeviceOrientationEvent' in window) {
-    gyroBound = true;
-    window.addEventListener('deviceorientation', (e) => {
-      if (e.gamma == null || e.beta == null || activeInstances.length === 0) return;
-      const gx = Math.max(0, Math.min(1, (e.gamma + 35) / 70));
-      const gy = Math.max(0, Math.min(1, (e.beta - 20) / 70));
-      for (const inst of activeInstances) {
-        inst.tx = gx;
-        inst.ty = gy;
-        inst.targetIntensity = 0.65;
-      }
-      if (!rafId) rafId = requestAnimationFrame(tickHolo);
-    }, { passive: true });
-  }
+  if (!globalBound) {
+    globalBound = true;
+    document.addEventListener('astro:before-swap', disposeAllHolo);
 
-  if (activeInstances.length > 0 && !rafId) {
-    rafId = requestAnimationFrame(tickHolo);
+    if ('DeviceOrientationEvent' in window) {
+      window.addEventListener('deviceorientation', (e) => {
+        if (e.gamma == null || e.beta == null) return;
+        const pageCards = document.querySelectorAll<HTMLElement>('[data-binder-card]');
+        if (pageCards.length === 0) return;
+        const gx = Math.max(0, Math.min(1, (e.gamma + 35) / 70));
+        const gy = Math.max(0, Math.min(1, (e.beta - 20) / 70));
+        let count = 0;
+        for (const card of pageCards) {
+          const rect = card.getBoundingClientRect();
+          if (rect.bottom < 0 || rect.top > window.innerHeight) continue;
+          const inst = ensureInstance(card);
+          if (!inst) continue;
+          inst.tx = gx;
+          inst.ty = gy;
+          inst.targetIntensity = 0.65;
+          count += 1;
+          if (count >= MAX_ACTIVE_CONTEXTS) break;
+        }
+        if (activeInstances.length > 0 && !rafId) {
+          rafId = requestAnimationFrame(tickHolo);
+        }
+      }, { passive: true });
+    }
   }
 }

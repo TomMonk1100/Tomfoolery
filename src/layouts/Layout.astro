@@ -123,9 +123,10 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
       (function () {
         try {
           var m = localStorage.getItem('tomfoolery:sky-mode');
-          if (m === 'night' || m === 'golden' || m === 'paper') {
+          var t = m === 'live' ? localStorage.getItem('tomfoolery:sky-resolved') : m;
+          if (t === 'night' || t === 'golden' || t === 'paper') {
             document.documentElement.dataset.skyMode = m;
-            document.documentElement.dataset.skyTheme = m;
+            document.documentElement.dataset.skyTheme = t;
           }
         } catch (e) {}
       })();

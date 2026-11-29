@@ -87,9 +87,9 @@ function fmtShort(iso: string) {
           <h2 id="field-slips-heading">Field slips.</h2>
         </div>
         <div class="field-slips__filters" role="group" aria-label="Filter field slips">
-          <button type="button" class="field-slips__pill is-active" data-slip-filter="all">All</button>
+          <button type="button" class="field-slips__pill is-active" data-slip-filter="all" aria-pressed="true">All</button>
           {slipTags.map((tag) => (
-            <button type="button" class="field-slips__pill" data-slip-filter={tag}>{tag}</button>
+            <button type="button" class="field-slips__pill" data-slip-filter={tag} aria-pressed="false">{tag}</button>
           ))}
         </div>
       </header>
@@ -155,7 +155,11 @@ function fmtShort(iso: string) {
       buttons.forEach((btn) => {
         btn.addEventListener('click', () => {
           const tag = btn.dataset.slipFilter ?? 'all';
-          buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
+          buttons.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          });
           items.forEach((item) => {
             item.hidden = !(tag === 'all' || item.dataset.slipTag === tag);
           });

@@ -38,9 +38,15 @@ function ensureContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!ctx) ctx = new AudioCtx();
+  if (!ctx) {
+    try {
+      ctx = new AudioCtx();
+    } catch {
+      return null;
+    }
+  }
   if (ctx.state === 'suspended') {
-    void ctx.resume();
+    ctx.resume().catch(() => {});
   }
   return ctx;
 }
@@ -144,8 +150,8 @@ export function playPour(): void {
 
 export function playCardRustle(): void {
   if (!isFoleyEnabled()) return;
-  const ac = ensureContext();
-  if (!ac) return;
+  if (!ctx || ctx.state !== 'running') return;
+  const ac = ctx;
   const now = ac.currentTime;
   const src = ac.createBufferSource();
   src.buffer = getNoiseBuffer(ac);

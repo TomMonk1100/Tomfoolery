@@ -11,6 +11,7 @@ import { sunPosition } from './sky/astro';
 export const BRECKENRIDGE_LAT = 32.7557;
 export const BRECKENRIDGE_LON = -98.9023;
 export const SKY_STORAGE_KEY = 'tomfoolery:sky-mode';
+export const SKY_RESOLVED_STORAGE_KEY = 'tomfoolery:sky-resolved';
 
 export type SkyMode = 'live' | 'paper' | 'golden' | 'night';
 export type ResolvedSkyTheme = 'paper' | 'golden' | 'night';
@@ -62,6 +63,7 @@ const THEME_META_COLOR: Record<ResolvedSkyTheme, string> = {
 };
 
 export function applySkyMode(mode: SkyMode, persist = true): ResolvedSkyTheme {
+  const resolved = resolveSkyTheme(mode);
   if (persist) {
     try {
       localStorage.setItem(SKY_STORAGE_KEY, mode);
@@ -69,7 +71,11 @@ export function applySkyMode(mode: SkyMode, persist = true): ResolvedSkyTheme {
       // ignore
     }
   }
-  const resolved = resolveSkyTheme(mode);
+  try {
+    localStorage.setItem(SKY_RESOLVED_STORAGE_KEY, resolved);
+  } catch {
+    // ignore
+  }
   const root = document.documentElement;
   root.dataset.skyMode = mode;
   root.dataset.skyTheme = resolved;
@@ -86,6 +92,7 @@ export function applySkyMode(mode: SkyMode, persist = true): ResolvedSkyTheme {
     btn.setAttribute('title', `Atmosphere: ${mode} (${resolved}) — click to cycle`);
   });
 
+  syncCanvas(resolved);
   window.dispatchEvent(new CustomEvent('tomfoolery:sky-change', { detail: { mode, resolved } }));
   return resolved;
 }
@@ -234,8 +241,7 @@ function syncCanvas(theme: ResolvedSkyTheme) {
 
 export function initAtmosphere() {
   const mode = getSavedSkyMode();
-  const resolved = applySkyMode(mode, false);
-  syncCanvas(resolved);
+  applySkyMode(mode, false);
 
   document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
     if (btn.dataset.skyBound) return;
@@ -243,8 +249,7 @@ export function initAtmosphere() {
     btn.addEventListener('click', () => {
       const current = getSavedSkyMode();
       const next = nextSkyMode(current);
-      const nextResolved = applySkyMode(next, true);
-      syncCanvas(nextResolved);
+      applySkyMode(next, true);
     });
   });
 
@@ -259,7 +264,12 @@ export function initAtmosphere() {
   }, { passive: true });
 
   window.addEventListener('resize', () => {
-    if (activeTheme !== 'paper') resizeCanvas();
+    if (activeTheme !== 'paper') {
+      resizeCanvas();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        drawStaticFrame();
+      }
+    }
   }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {
@@ -270,9 +280,5 @@ export function initAtmosphere() {
   document.addEventListener('astro:after-swap', () => {
     const m = getSavedSkyMode();
     applySkyMode(m, false);
-  });
-
-  document.addEventListener('astro:page-load', () => {
-    initAtmosphere();
   });
 }

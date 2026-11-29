@@ -32,12 +32,13 @@ const { nodes, wings } = Astro.props;
   </div>
 
   <div class="lab-constellation__filters" role="group" aria-label="Filter constellation by wing">
-    <button type="button" class="lab-constellation__pill is-active" data-const-wing="all">All wings</button>
+    <button type="button" class="lab-constellation__pill is-active" data-const-wing="all" aria-pressed="true">All wings</button>
     {wings.map((w) => (
       <button
         type="button"
         class="lab-constellation__pill"
         data-const-wing={w.id}
+        aria-pressed="false"
         style={`--pill-hue:${w.hue}`}
       >
         <i aria-hidden="true"></i>{w.label}
@@ -49,17 +50,21 @@ const { nodes, wings } = Astro.props;
     <canvas
       class="lab-constellation__canvas"
       data-const-canvas
-      aria-label="Interactive constellation graph of Pip's Laboratory projects"
-    ></canvas>
+      tabindex="0"
+      aria-label="Interactive constellation graph of Pip's Laboratory projects. Use Left and Right arrow keys to cycle specimens, Enter to open."
+    >Interactive constellation graph of {nodes.length} Pip's Laboratory projects.</canvas>
     <div class="lab-constellation__card" data-const-card hidden aria-live="polite">
-      <span class="lab-constellation__card-meta" data-const-meta></span>
+      <div class="lab-constellation__card-top">
+        <span class="lab-constellation__card-meta" data-const-meta></span>
+        <button type="button" class="lab-constellation__card-close" data-const-close aria-label="Close specimen preview">×</button>
+      </div>
       <strong data-const-title></strong>
       <p data-const-summary></p>
       <a class="editorial-text-link" data-const-link href="/projects">Open specimen →</a>
     </div>
   </div>
 
-  <script type="application/json" data-const-data set:html={JSON.stringify({ nodes, wings })}></script>
+  <script type="application/json" data-const-data set:html={JSON.stringify({ nodes, wings }).replace(/</g, '\\u003c')}></script>
 </section>
 
 <script>
@@ -115,6 +120,8 @@ const { nodes, wings } = Astro.props;
     const titleEl = card.querySelector<HTMLElement>('[data-const-title]');
     const summaryEl = card.querySelector<HTMLElement>('[data-const-summary]');
     const linkEl = card.querySelector<HTMLAnchorElement>('[data-const-link]');
+    const closeBtn = card.querySelector<HTMLButtonElement>('[data-const-close]');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let W = 900;
     let H = 440;
@@ -123,7 +130,10 @@ const { nodes, wings } = Astro.props;
     let hovered: SimNode | null = null;
     let dragging: SimNode | null = null;
     let dragMoved = false;
+    let downX = 0;
+    let downY = 0;
     let raf = 0;
+    let inView = true;
 
     // Anchor centers for each wing around an ellipse
     const wingOrder = payload.wings.map((w) => w.id);
@@ -132,27 +142,31 @@ const { nodes, wings } = Astro.props;
     function computeAnchors() {
       const cx = W / 2;
       const cy = H / 2;
-      const rx = Math.max(120, W * 0.34);
-      const ry = Math.max(90, H * 0.31);
+      const rx = Math.max(70, W * 0.34);
+      const ry = Math.max(85, H * 0.31);
       wingOrder.forEach((id, idx) => {
         const a = (idx / Math.max(1, wingOrder.length)) * Math.PI * 2 - Math.PI / 2;
         anchors.set(id, { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
       });
     }
 
-    function resize() {
-      if (!canvas) return;
+    function resize(shouldWake = true) {
+      if (!canvas || !canvas.isConnected) {
+        cleanup();
+        return;
+      }
       const rect = canvas.getBoundingClientRect();
-      W = Math.max(300, Math.round(rect.width || 900));
+      W = Math.max(200, Math.round(rect.width || 900));
       H = Math.max(340, Math.min(480, Math.round(W * 0.48)));
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       canvas.style.height = `${H}px`;
       computeAnchors();
+      if (shouldWake) wake();
     }
 
-    resize();
+    resize(false);
 
     const nodes: SimNode[] = payload.nodes.map((n, i) => {
       const anc = anchors.get(n.wing) ?? { x: W / 2, y: H / 2 };
@@ -188,15 +202,7 @@ const { nodes, wings } = Astro.props;
       if (linkEl) linkEl.href = `/projects/${n.id}`;
     }
 
-    function stepAndDraw() {
-      if (!canvas || !canvas.isConnected) {
-        raf = 0;
-        return;
-      }
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
-
-      // Gentle force-directed relaxation
+    function stepPhysics(): number {
       for (const n of nodes) {
         const anc = anchors.get(n.wing) ?? { x: W / 2, y: H / 2 };
         if (n !== dragging) {
@@ -204,7 +210,6 @@ const { nodes, wings } = Astro.props;
           n.vy += (anc.y - n.y) * 0.008;
         }
       }
-      // Repulsion
       for (let i = 0; i < nodes.length; i++) {
         for (let j = i + 1; j < nodes.length; j++) {
           const a = nodes[i];
@@ -221,7 +226,6 @@ const { nodes, wings } = Astro.props;
           }
         }
       }
-      // Edge springs
       for (const [a, b] of edges) {
         const dx = b.x - a.x;
         const dy = b.y - a.y;
@@ -232,16 +236,24 @@ const { nodes, wings } = Astro.props;
         if (a !== dragging) { a.vx += fx; a.vy += fy; }
         if (b !== dragging) { b.vx -= fx; b.vy -= fy; }
       }
-      // Integrate + damp + keep in bounds
+      let maxSpeed = 0;
       for (const n of nodes) {
         if (n === dragging) continue;
         n.vx *= 0.84;
         n.vy *= 0.84;
         n.x = Math.max(24, Math.min(W - 24, n.x + n.vx));
         n.y = Math.max(24, Math.min(H - 24, n.y + n.vy));
+        const speed = Math.hypot(n.vx, n.vy);
+        if (speed > maxSpeed) maxSpeed = speed;
       }
+      return maxSpeed;
+    }
 
-      // Draw
+    function drawFrame() {
+      if (!canvas || !canvas.isConnected) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
 
@@ -254,7 +266,6 @@ const { nodes, wings } = Astro.props;
         }
       }
 
-      // Edges
       for (const [a, b] of edges) {
         const inWing = activeWing === 'all' || a.wing === activeWing || b.wing === activeWing;
         const isLit = hovered && (a.id === hovered.id || b.id === hovered.id);
@@ -270,7 +281,6 @@ const { nodes, wings } = Astro.props;
         ctx.stroke();
       }
 
-      // Nodes
       ctx.font = '500 10px "JetBrains Mono Variable", ui-monospace, monospace';
       for (const n of nodes) {
         const matchesWing = activeWing === 'all' || n.wing === activeWing;
@@ -289,22 +299,55 @@ const { nodes, wings } = Astro.props;
           ctx.fillText(n.title, n.x + (alignRight ? -10 : 10), n.y + 3);
         }
       }
+    }
 
-      if (!document.hidden) {
+    function stepAndDraw() {
+      if (!canvas || !canvas.isConnected) {
+        cleanup();
+        return;
+      }
+      if (document.hidden || !inView) {
+        raf = 0;
+        return;
+      }
+      const maxSpeed = stepPhysics();
+      drawFrame();
+      if (dragging || maxSpeed >= 0.04) {
         raf = requestAnimationFrame(stepAndDraw);
       } else {
         raf = 0;
       }
     }
 
+    function wake() {
+      if (!canvas || !canvas.isConnected) return;
+      if (reducedMotion) {
+        drawFrame();
+        return;
+      }
+      if (!raf && !document.hidden && inView) {
+        raf = requestAnimationFrame(stepAndDraw);
+      }
+    }
+
+    function canvasPoint(clientX: number, clientY: number): { x: number; y: number } {
+      if (!canvas) return { x: 0, y: 0 };
+      const rect = canvas.getBoundingClientRect();
+      const sx = rect.width > 0 ? W / rect.width : 1;
+      const sy = rect.height > 0 ? H / rect.height : 1;
+      return {
+        x: (clientX - rect.left) * sx,
+        y: (clientY - rect.top) * sy,
+      };
+    }
+
     function pickNode(clientX: number, clientY: number): SimNode | null {
       if (!canvas) return null;
-      const rect = canvas.getBoundingClientRect();
-      const x = clientX - rect.left;
-      const y = clientY - rect.top;
+      const { x, y } = canvasPoint(clientX, clientY);
       let best: SimNode | null = null;
       let bestD = 18;
       for (const n of nodes) {
+        if (activeWing !== 'all' && n.wing !== activeWing) continue;
         const d = Math.hypot(n.x - x, n.y - y);
         if (d < bestD) {
           bestD = d;
@@ -317,22 +360,35 @@ const { nodes, wings } = Astro.props;
     canvas.addEventListener('pointerdown', (e) => {
       const hit = pickNode(e.clientX, e.clientY);
       if (hit) {
+        const pt = canvasPoint(e.clientX, e.clientY);
         dragging = hit;
         dragMoved = false;
+        downX = pt.x;
+        downY = pt.y;
         hovered = hit;
         showCard(hit);
         canvas.setPointerCapture(e.pointerId);
+        wake();
+      } else {
+        hovered = null;
+        showCard(null);
+        drawFrame();
       }
     });
 
     canvas.addEventListener('pointermove', (e) => {
-      const rect = canvas.getBoundingClientRect();
       if (dragging) {
-        dragMoved = true;
-        dragging.x = Math.max(20, Math.min(W - 20, e.clientX - rect.left));
-        dragging.y = Math.max(20, Math.min(H - 20, e.clientY - rect.top));
-        dragging.vx = 0;
-        dragging.vy = 0;
+        const pt = canvasPoint(e.clientX, e.clientY);
+        if (!dragMoved && Math.hypot(pt.x - downX, pt.y - downY) > 6) {
+          dragMoved = true;
+        }
+        if (dragMoved) {
+          dragging.x = Math.max(20, Math.min(W - 20, pt.x));
+          dragging.y = Math.max(20, Math.min(H - 20, pt.y));
+          dragging.vx = 0;
+          dragging.vy = 0;
+          wake();
+        }
         return;
       }
       const hit = pickNode(e.clientX, e.clientY);
@@ -340,6 +396,7 @@ const { nodes, wings } = Astro.props;
         hovered = hit;
         canvas.style.cursor = hit ? 'pointer' : 'grab';
         if (hit) showCard(hit);
+        drawFrame();
       }
     });
 
@@ -351,19 +408,109 @@ const { nodes, wings } = Astro.props;
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
       }
+      wake();
     });
 
-    document.querySelectorAll<HTMLButtonElement>('[data-const-wing]').forEach((btn) => {
+    canvas.addEventListener('keydown', (e) => {
+      const visible = activeWing === 'all' ? nodes : nodes.filter((n) => n.wing === activeWing);
+      if (visible.length === 0) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const idx = hovered ? visible.indexOf(hovered) : -1;
+        hovered = visible[(idx + 1) % visible.length];
+        showCard(hovered);
+        drawFrame();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const idx = hovered ? visible.indexOf(hovered) : 0;
+        hovered = visible[(idx - 1 + visible.length) % visible.length];
+        showCard(hovered);
+        drawFrame();
+      } else if ((e.key === 'Enter' || e.key === ' ') && hovered) {
+        e.preventDefault();
+        window.location.assign(`/projects/${hovered.id}`);
+      } else if (e.key === 'Escape') {
+        hovered = null;
+        showCard(null);
+        drawFrame();
+      }
+    });
+
+    closeBtn?.addEventListener('click', () => {
+      hovered = null;
+      showCard(null);
+      drawFrame();
+    });
+
+    const wingButtons = document.querySelectorAll<HTMLButtonElement>('[data-const-wing]');
+    wingButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         activeWing = btn.dataset.constWing ?? 'all';
-        document.querySelectorAll<HTMLButtonElement>('[data-const-wing]').forEach((b) => {
-          b.classList.toggle('is-active', b === btn);
+        wingButtons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
+        if (hovered && activeWing !== 'all' && hovered.wing !== activeWing) {
+          hovered = null;
+          showCard(null);
+        }
+        drawFrame();
       });
     });
 
-    window.addEventListener('resize', resize, { passive: true });
-    raf = requestAnimationFrame(stepAndDraw);
+    const onVisibility = () => {
+      if (!canvas || !canvas.isConnected) {
+        cleanup();
+        return;
+      }
+      if (document.hidden) {
+        if (raf) {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      } else {
+        wake();
+      }
+    };
+
+    let io: IntersectionObserver | null = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver(
+        (entries) => {
+          inView = entries.some((entry) => entry.isIntersecting);
+          if (inView) wake();
+          else if (raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          }
+        },
+        { rootMargin: '80px 0px' }
+      );
+      io.observe(canvas);
+    }
+
+    const onResize = () => resize(true);
+
+    function cleanup() {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibility);
+      io?.disconnect();
+    }
+
+    window.addEventListener('resize', onResize, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+
+    if (reducedMotion) {
+      for (let i = 0; i < 80; i++) stepPhysics();
+      drawFrame();
+    } else {
+      wake();
+    }
   }
 
   setupConstellation();
@@ -443,7 +590,11 @@ const { nodes, wings } = Astro.props;
   .lab-constellation__canvas {
     display: block;
     width: 100%;
-    touch-action: none;
+    touch-action: pan-y;
+  }
+  .lab-constellation__canvas:focus-visible {
+    outline: 2px solid #e8bf6e;
+    outline-offset: -2px;
   }
   .lab-constellation__card {
     position: absolute;
@@ -455,6 +606,31 @@ const { nodes, wings } = Astro.props;
     border-radius: 6px;
     background: rgba(16, 21, 30, 0.92);
     backdrop-filter: blur(8px);
+  }
+  .lab-constellation__card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .lab-constellation__card-close {
+    flex-shrink: 0;
+    width: 1.4rem;
+    height: 1.4rem;
+    border: 1px solid rgba(239, 231, 216, 0.24);
+    border-radius: 4px;
+    background: transparent;
+    color: #cfc6b5;
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .lab-constellation__card-close:hover,
+  .lab-constellation__card-close:focus-visible {
+    color: #fff3db;
+    border-color: #e8bf6e;
+    outline: 2px solid #e8bf6e;
+    outline-offset: 1px;
   }
   .lab-constellation__card-meta {
     display: block;
