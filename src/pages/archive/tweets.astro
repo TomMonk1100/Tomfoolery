@@ -49,16 +49,25 @@ import Layout from '../../layouts/Layout.astro';
     const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
     const monthCache = {};
     let cur = { m: 0, d: 0 }; // 1-based month/day currently shown
+    let dayReqId = 0;
+    let searchReqId = 0;
+
+    function isValidCalendarDay(m, d) {
+      if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1) return false;
+      const dt = new Date(Date.UTC(2012, m - 1, d));
+      return dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+    }
 
     function esc(s) {
-      return s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+      return String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
     }
 
     function linkify(text, urls) {
       let i = 0;
       return esc(text).replace(/https?:\/\/t\.co\/\w+/g, (m) => {
-        const target = urls && urls[i] ? urls[i] : m;
+        const candidate = urls && urls[i] ? urls[i] : m;
         i++;
+        const target = /^https?:\/\//i.test(candidate) ? candidate : m;
         const label = target.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40);
         return '<a href="' + esc(target) + '" class="text-accent-ink underline decoration-dotted" rel="nofollow noopener">' + esc(label) + '</a>';
       });
@@ -73,12 +82,13 @@ import Layout from '../../layouts/Layout.astro';
       return monthCache[key];
     }
 
-    function tweetCard(t, withYear) {
+    function tweetCard(t, withYear, includeId = true) {
       const time = t.ts.slice(11, 16);
       const date = withYear ? t.ts.slice(0, 10) + ' · ' : '';
-      return '<li id="t' + t.id + '" class="tweet-card">' +
+      const idAttr = includeId ? ' id="t' + esc(t.id) + '"' : '';
+      return '<li' + idAttr + ' class="tweet-card">' +
         '<p class="text-[0.95rem] leading-relaxed">' + linkify(t.text, t.urls) + '</p>' +
-        '<p class="mt-1 font-mono text-xs text-muted">' + date + time + '</p></li>';
+        '<p class="mt-1 font-mono text-xs text-muted">' + esc(date + time) + '</p></li>';
     }
 
     function shiftDay(m, d, delta) {
@@ -89,16 +99,23 @@ import Layout from '../../layouts/Layout.astro';
     }
 
     async function showDay(m, d, anchor) {
+      if (!isValidCalendarDay(m, d)) {
+        const now = new Date();
+        m = now.getMonth() + 1;
+        d = now.getDate();
+      }
+      const reqId = ++dayReqId;
       cur = { m, d };
       const label = document.getElementById('day-label');
       const countEl = document.getElementById('day-count');
       const list = document.getElementById('tweet-list');
+      if (!label || !countEl || !list) return;
       label.textContent = MONTH_NAMES[m - 1] + ' ' + d;
       countEl.textContent = 'loading…';
       list.innerHTML = '';
 
       const now = new Date();
-      document.getElementById('today-btn').classList.toggle(
+      document.getElementById('today-btn')?.classList.toggle(
         'hidden', m === now.getMonth() + 1 && d === now.getDate()
       );
       const url = new URL(location.href);
@@ -107,6 +124,7 @@ import Layout from '../../layouts/Layout.astro';
 
       const mmdd = '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
       const hits = (await getMonth(m)).filter((t) => t.ts.slice(4, 10) === mmdd);
+      if (reqId !== dayReqId) return;
 
       if (hits.length === 0) {
         countEl.textContent = 'no tweets on this day';
@@ -122,7 +140,7 @@ import Layout from '../../layouts/Layout.astro';
         '<li><h2 class="font-display text-lg font-semibold border-b border-dotted border-line pb-1">' +
         MONTH_NAMES[m - 1] + ' ' + d + ', ' + y +
         '</h2><ol class="mt-3 space-y-3">' +
-        byYear[y].map((t) => tweetCard(t, false)).join('') +
+        byYear[y].map((t) => tweetCard(t, false, true)).join('') +
         '</ol></li>'
       ).join('');
 
@@ -133,20 +151,24 @@ import Layout from '../../layouts/Layout.astro';
     }
 
     async function searchAll(q) {
+      const reqId = ++searchReqId;
       const status = document.getElementById('search-status');
       const out = document.getElementById('search-results');
+      if (!status || !out) return;
       out.innerHTML = '';
       if (q.length < 2) { status.textContent = ''; return; }
       status.textContent = 'digging through ten years…';
       const months = await Promise.all(Array.from({ length: 12 }, (_, i) => getMonth(i + 1)));
+      if (reqId !== searchReqId) return;
       const hits = months.flat().filter((t) => t.text.toLowerCase().includes(q)).sort((a, b) => a.ts < b.ts ? -1 : 1);
       status.textContent = hits.length + ' tweet' + (hits.length === 1 ? '' : 's') + ' match' +
         (hits.length === 1 ? 'es' : '') + (hits.length > 100 ? ' (showing first 100)' : '');
-      out.innerHTML = hits.slice(0, 100).map((t) => tweetCard(t, true)).join('');
+      out.innerHTML = hits.slice(0, 100).map((t) => tweetCard(t, true, false)).join('');
       // clicking a search result's date jumps the day view to that date
       out.querySelectorAll('.tweet-card').forEach((el, i) => {
         const t = hits[i];
-        el.addEventListener('click', () => {
+        el.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('a')) return;
           showDay(parseInt(t.ts.slice(5, 7), 10), parseInt(t.ts.slice(8, 10), 10), 't' + t.id);
           window.scrollTo({ top: 0 });
         });

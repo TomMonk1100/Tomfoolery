@@ -2,8 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 ---
 
-<Layout title="Moon Lander — Tomfoolery" description="A warm illustrated endless Moon Lander from Tomfoolery." image="/images/social/game.png" imageAlt="Moon Lander on Tomfoolery">
-  <main class="next-page">
+<Layout title="Moon Lander (Prototype) — Tomfoolery" description="Development prototype for the illustrated endless Moon Lander from Tomfoolery." image="/images/social/game.png" imageAlt="Moon Lander on Tomfoolery" noindex>
+  <div class="next-page">
     <div class="next-page-heading"><span class="badge">development flight deck</span><h1>Moon Lander <span>prototype</span></h1><p>Prototype route for the recovered presentation work. The stable flight model remains at <a href="/game">/game</a> while this profile earns its way back.</p></div>
     <section id="lander-next-root" class="next-console" aria-label="Moon Lander 1.0">
       <div data-next-viewport class="next-viewport">
@@ -13,12 +13,12 @@ import Layout from '../layouts/Layout.astro';
           <div class="next-vitals"><span>FUEL <b data-next-hud="fuel">100</b></span><span>ALT <b data-next-hud="altitude">—</b></span><span>DOWN <b data-next-hud="descent">0 u/s</b></span><span>DRIFT <b data-next-hud="drift">0 u/s</b></span><span>TRIM <b data-next-hud="attitude">0°</b></span></div>
           <div class="next-instrument next-status"><span>STATUS</span><b data-next-hud="landing">APPROACH</b><small>SCORE <em data-next-hud="score">00000</em></small></div>
         </div>
-        <div class="next-touch" aria-label="Touch controls"><button data-next-input="left" aria-label="Rotate left">↶</button><button data-next-input="right" aria-label="Rotate right">↷</button><button data-next-input="thrust" aria-label="Thrust">▲</button></div>
+        <div class="next-touch" aria-label="Touch controls"><button type="button" data-next-input="left" aria-label="Rotate left">↶</button><button type="button" data-next-input="right" aria-label="Rotate right">↷</button><button type="button" data-next-input="thrust" aria-label="Thrust">▲</button></div>
         <div data-next-overlay class="next-overlay" role="dialog" aria-modal="true" aria-label="Moon Lander menu"></div>
       </div>
-      <div class="next-command"><span>Rotate <kbd>←</kbd><kbd>→</kbd> · Thrust <kbd>Space</kbd> · Pause <kbd>Esc</kbd></span><a href="/game">stable flight deck</a><button data-next-action="pause">Ⅱ pause</button></div>
+      <div class="next-command"><span>Rotate <kbd>←</kbd><kbd>→</kbd> · Thrust <kbd>Space</kbd> · Pause <kbd>Esc</kbd></span><a href="/game">stable flight deck</a><button type="button" data-next-action="pause">Ⅱ pause</button></div>
     </section>
-  </main>
+  </div>
 </Layout>
 
 <script>
@@ -72,7 +72,7 @@ import Layout from '../layouts/Layout.astro';
   .next-secondary { background: rgba(16,23,36,.64); color: #e3d0ad; }
   .next-secondary span { float: right; color: #b9c4c8; font-size: .7rem; }
   .next-controls { margin: 1.4rem 0 0; color: #b9c4c8; text-align: center; }
-  kbd { padding: .12rem .28rem; border: 1px solid rgba(244,235,218,.28); color: var(--paper); }
+  .next-console kbd { padding: .12rem .28rem; border: 1px solid rgba(244,235,218,.28); color: var(--paper); }
   .next-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .7rem; margin-top: 1.2rem; }
   .next-card { display: grid; align-content: start; gap: .55rem; min-height: 12rem; background: rgba(16,23,36,.7); color: #ded0b9; }
   .next-card strong { color: #fff3db; font: 600 1rem/1.1 "Space Grotesk Variable", sans-serif; }

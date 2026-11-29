@@ -264,7 +264,9 @@ function drawTraj(upto){
   var padL = 34, padR = 10, padT = 14, padB = 22;
   var iw = W - padL - padR, ih = H - padT - padB;
   var logs = seq.map(log10big);
-  var maxLog = Math.max(1, Math.ceil(Math.max.apply(null, logs)));
+  var peakLog = 0;
+  for (var li = 0; li < logs.length; li++) if (logs[li] > peakLog) peakLog = logs[li];
+  var maxLog = Math.max(1, Math.ceil(peakLog));
   var n = Math.max(1, seq.length - 1);
   var shown = Math.max(1, Math.min(seq.length, Math.floor(upto)));
 

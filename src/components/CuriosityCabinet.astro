@@ -6,7 +6,7 @@
   </div>
 
   <div class="cabinet__shelf">
-    <a class="cabinet__item cabinet__item--coffee" href="/coffee" aria-label="Explore coffee">
+    <div class="cabinet__item cabinet__item--coffee">
       <div class="cabinet__item-top">
         <span class="cabinet__number">01 / DAILY RITUAL</span>
         <button
@@ -42,9 +42,9 @@
         />
         <path d="M65 143c24 9 70 10 95 0" fill="none" stroke="#c18f69" stroke-width="2" />
       </svg>
-      <span class="cabinet__title">Coffee <span aria-hidden="true">↗</span></span>
+      <a class="cabinet__title cabinet__card-link" href="/coffee" aria-label="Explore coffee">Coffee <span aria-hidden="true">↗</span></a>
       <span class="cabinet__description" data-latte-caption>A little art before the first sip.</span>
-    </a>
+    </div>
 
     <a class="cabinet__item cabinet__item--cards" href="/pokemon" data-holo-card aria-label="Explore Pokémon cards">
       <span class="cabinet__holo-sheen" aria-hidden="true"></span>
@@ -207,14 +207,17 @@
   .cabinet__shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .cabinet__item { min-width: 0; padding: 1.3rem .95rem .45rem; position: relative; overflow: hidden; display: flex; flex-direction: column; color: inherit; border-right: 1px solid rgba(249,239,220,.22); transition: background-color 260ms ease; }
   .cabinet__item::before { height: 2px; position: absolute; top: -1px; right: .95rem; left: .95rem; content: ''; background: #e7b568; transform: scaleX(0); transform-origin: left; transition: transform 320ms cubic-bezier(.2,.7,.2,1); }
-  .cabinet__item:hover::before, .cabinet__item:focus-visible::before { transform: scaleX(1); }
+  .cabinet__item:hover::before, .cabinet__item:focus-visible::before, .cabinet__item:focus-within::before { transform: scaleX(1); }
   .cabinet__item:first-child { padding-left: 0; }
   .cabinet__item:last-child { border-right: 0; padding-right: 0; }
-  .cabinet__item:hover, .cabinet__item:focus-visible { background: rgba(255,255,255,.065); }
-  .cabinet__item:focus-visible { outline: 2px solid #e7b568; outline-offset: -2px; }
+  .cabinet__item:hover, .cabinet__item:focus-visible, .cabinet__item:focus-within { background: rgba(255,255,255,.065); }
+  .cabinet__item:focus-visible, .cabinet__item:has(.cabinet__card-link:focus-visible) { outline: 2px solid #e7b568; outline-offset: -2px; }
+  .cabinet__card-link { color: inherit; text-decoration: none; }
+  .cabinet__card-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+  .cabinet__card-link:focus-visible { outline: none; }
   .cabinet__item-top { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
   .cabinet__number { color: #e0cba9; font-family: var(--font-mono); font-size: .6rem; letter-spacing: .1em; white-space: nowrap; }
-  .cabinet__pour-btn { padding: .14rem .42rem; color: #e7b568; background: rgba(231, 181, 104, 0.12); border: 1px solid rgba(231, 181, 104, 0.35); border-radius: 999px; font-family: var(--font-mono); font-size: .56rem; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: transform 180ms ease, opacity 180ms ease; }
+  .cabinet__pour-btn { position: relative; z-index: 2; padding: .14rem .42rem; color: #e7b568; background: rgba(231, 181, 104, 0.12); border: 1px solid rgba(231, 181, 104, 0.35); border-radius: 999px; font-family: var(--font-mono); font-size: .56rem; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: transform 180ms ease, opacity 180ms ease; }
   .cabinet__pour-btn:hover { transform: scale(1.05); background: rgba(231, 181, 104, 0.22); }
   .cabinet__holo-sheen { position: absolute; inset: -20%; pointer-events: none; opacity: 0; background: linear-gradient(125deg, transparent 30%, rgba(255, 232, 163, 0.14) 45%, rgba(162, 228, 218, 0.16) 50%, rgba(244, 182, 210, 0.14) 55%, transparent 70%); transition: opacity 240ms ease; will-change: transform, opacity; }
   svg { width: 100%; max-height: 13rem; margin-block: .3rem .15rem; overflow: visible; filter: drop-shadow(0 12px 10px rgba(0,0,0,.18)); transition: transform 320ms cubic-bezier(.2,.7,.2,1); }

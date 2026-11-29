@@ -52,7 +52,9 @@ collections:
       - { label: Set, name: set, widget: string, required: false }
       - { label: Grade, name: grade, widget: string, required: false }
       - { label: "Date Acquired", name: dateAcquired, widget: datetime, format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false, required: false }
+      - { label: "Date Published", name: datePublished, widget: datetime, format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false, required: false }
       - { label: Image, name: image, widget: image, required: false }
+      - { label: "Image Alt", name: imageAlt, widget: string, required: false }
       - { label: Body, name: body, widget: markdown }
 
   - name: projects
@@ -68,4 +70,5 @@ collections:
       - { label: Summary, name: summary, widget: text }
       - { label: "Playable file (path under /projects/)", name: file, widget: string, hint: "e.g. /projects/formica.html — upload the single-file HTML to public/projects/ via git" }
       - { label: Thumbnail, name: image, widget: image, required: false }
+      - { label: "Thumbnail Alt", name: imageAlt, widget: string, required: false }
       - { label: Notes, name: body, widget: markdown, required: false }

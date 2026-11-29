@@ -18,7 +18,9 @@ export default defineConfig({
     sitemap({
       filter: (page) => {
         const { pathname } = new URL(page);
-        return !(pathname === "/family" || pathname.startsWith("/family/"));
+        if (pathname === "/family" || pathname.startsWith("/family/")) return false;
+        if (pathname === "/game-next/" || pathname === "/game-legacy/") return false;
+        return true;
       },
     }),
   ],

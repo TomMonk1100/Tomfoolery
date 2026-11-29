@@ -207,7 +207,7 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
           aria-label="Inspect Breckenridge studio status"
           title="Click for studio dispatch"
         >✦</button>
-        <span class="colophon-easter-note" data-colophon-note hidden></span>
+        <span class="colophon-easter-note" data-colophon-note aria-live="polite" hidden></span>
       </p>
     </footer>
 
@@ -238,13 +238,19 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
         document.querySelectorAll('[data-kinetic]:not([data-kinetic-done])').forEach((el) => {
           const text = el.textContent ?? '';
           const words = text.split(/(\s+)/);
-          el.innerHTML = words
-            .map((w, i) =>
-              w.trim() === ''
-                ? w
-                : `<span class="kinetic-word" style="--i:${i}">${w}</span>`
-            )
-            .join('');
+          const frag = document.createDocumentFragment();
+          words.forEach((w, i) => {
+            if (w.trim() === '') {
+              frag.appendChild(document.createTextNode(w));
+            } else {
+              const span = document.createElement('span');
+              span.className = 'kinetic-word';
+              span.style.setProperty('--i', String(i));
+              span.textContent = w;
+              frag.appendChild(span);
+            }
+          });
+          el.replaceChildren(frag);
           el.setAttribute('data-kinetic-done', 'true');
         });
 

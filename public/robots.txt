@@ -2,6 +2,7 @@
 # except the password-gated family history (PII): crawlers stay out.
 User-agent: *
 Allow: /
+Disallow: /family
 Disallow: /family/
 Disallow: /images/family/
 

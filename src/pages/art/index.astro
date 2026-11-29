@@ -46,7 +46,7 @@ import photos from '../../data/snoopyPhotos.json';
       ))}
     </div>
 
-    <dialog class="editorial-viewer" data-gallery-dialog aria-label="Snoopy drawing viewer">
+    <dialog class="editorial-viewer" data-gallery-dialog="art" aria-label="Snoopy drawing viewer">
       <div class="editorial-viewer__bar">
         <p data-gallery-count>Drawing 1 of {photos.length}</p>
         <button type="button" data-gallery-close aria-label="Close drawing viewer">Close</button>
@@ -59,21 +59,27 @@ import photos from '../../data/snoopyPhotos.json';
         <button type="button" data-gallery-next>Next →</button>
       </div>
     </dialog>
+
+    <script type="application/json" data-gallery-data="art" set:html={JSON.stringify(photos)}></script>
   </article>
 
-  <script define:vars={{ photos }}>
+  <script>
     function setupSnoopyGallery() {
-      const dialog = document.querySelector('[data-gallery-dialog]');
-      if (!(dialog instanceof HTMLDialogElement) || dialog.dataset.ready) return;
+      const dialog = document.querySelector<HTMLDialogElement>('[data-gallery-dialog="art"]');
+      const dataEl = document.querySelector<HTMLScriptElement>('[data-gallery-data="art"]');
+      if (!dialog || !dataEl || dialog.dataset.ready) return;
       dialog.dataset.ready = 'true';
 
-      const image = dialog.querySelector('[data-gallery-image]');
-      const count = dialog.querySelector('[data-gallery-count]');
-      const preloaded = new Set();
-      let current = 0;
-      let returnFocus = null;
+      const photos: Array<{ src: string; alt: string }> = JSON.parse(dataEl.textContent || '[]');
+      if (photos.length === 0) return;
 
-      const preload = (index) => {
+      const image = dialog.querySelector<HTMLImageElement>('[data-gallery-image]');
+      const count = dialog.querySelector<HTMLElement>('[data-gallery-count]');
+      const preloaded = new Set<string>();
+      let current = 0;
+      let returnFocus: HTMLElement | null = null;
+
+      const preload = (index: number) => {
         const target = photos[(index + photos.length) % photos.length];
         if (!target || preloaded.has(target.src)) return;
         preloaded.add(target.src);
@@ -82,22 +88,24 @@ import photos from '../../data/snoopyPhotos.json';
         img.src = target.src;
       };
 
-      const show = (index) => {
+      const show = (index: number) => {
         current = (index + photos.length) % photos.length;
         const photo = photos[current];
-        image.src = photo.src;
-        image.alt = photo.alt;
-        count.textContent = `Drawing ${current + 1} of ${photos.length}`;
+        if (image) {
+          image.src = photo.src;
+          image.alt = photo.alt;
+        }
+        if (count) count.textContent = `Drawing ${current + 1} of ${photos.length}`;
         preload(current - 1);
         preload(current + 1);
       };
 
-      document.querySelectorAll('[data-gallery-open]').forEach((button) => {
+      document.querySelectorAll<HTMLButtonElement>('[data-gallery-open]').forEach((button) => {
         button.addEventListener('click', () => {
           returnFocus = button;
           show(Number(button.getAttribute('data-gallery-open')));
           dialog.showModal();
-          dialog.querySelector('[data-gallery-close]')?.focus();
+          dialog.querySelector<HTMLElement>('[data-gallery-close]')?.focus();
         });
       });
       dialog.querySelector('[data-gallery-prev]')?.addEventListener('click', () => show(current - 1));

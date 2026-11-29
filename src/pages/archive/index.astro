@@ -121,7 +121,15 @@ function fmt(date: Date) {
       const i = text.toLowerCase().indexOf(q);
       const start = Math.max(0, i - 40);
       const raw = (start > 0 ? '…' : '') + text.slice(start, start + len) + (start + len < text.length ? '…' : '');
-      return esc(raw).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (m) => `<mark>${m}</mark>`);
+      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+      let out = '';
+      let last = 0;
+      for (const match of raw.matchAll(re)) {
+        const idx = match.index ?? 0;
+        out += esc(raw.slice(last, idx)) + `<mark>${esc(match[0])}</mark>`;
+        last = idx + match[0].length;
+      }
+      return out + esc(raw.slice(last));
     }
 
     function setupSearch() {
@@ -152,8 +160,8 @@ function fmt(date: Date) {
             shown.push(
               `<li class="border-b border-dotted border-line pb-2">
                 <span class="badge-signal font-mono text-xs">blog</span>
-                <a href="/archive/blog/${b.slug}" class="ml-2 font-semibold hover:text-accent-ink">${esc(b.title)}</a>
-                <span class="ml-2 font-mono text-xs text-muted">${b.date}</span>
+                <a href="/archive/blog/${encodeURIComponent(String(b.slug))}" class="ml-2 font-semibold hover:text-accent-ink">${esc(b.title)}</a>
+                <span class="ml-2 font-mono text-xs text-muted">${esc(String(b.date))}</span>
                 <p class="mt-1 text-sm text-muted">${snippet(b.text, q)}</p>
               </li>`
             );
@@ -162,7 +170,7 @@ function fmt(date: Date) {
             shown.push(
               `<li class="border-b border-dotted border-line pb-2">
                 <span class="badge font-mono text-xs">tweet</span>
-                <a href="/archive/tweets?date=${t.ts.slice(5, 10)}#t${t.id}" class="ml-2 font-mono text-xs text-muted hover:text-accent-ink">${t.ts}</a>
+                <a href="/archive/tweets?date=${encodeURIComponent(String(t.ts).slice(5, 10))}#t${encodeURIComponent(String(t.id))}" class="ml-2 font-mono text-xs text-muted hover:text-accent-ink">${esc(String(t.ts))}</a>
                 <p class="mt-1 text-sm">${snippet(t.text, q)}</p>
               </li>`
             );
