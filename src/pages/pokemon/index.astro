@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
+import ChaosRisingTracker from '../../components/ChaosRisingTracker.astro';
 import { getCollection } from 'astro:content';
 
 const entries = (await getCollection('pokemon')).sort((a, b) =>
@@ -43,7 +44,13 @@ const entries = (await getCollection('pokemon')).sort((a, b) =>
           >
             <span class="editorial-card-record__sheen" aria-hidden="true"></span>
             {entry.data.image ? (
-              <img src={entry.data.image} alt={entry.data.imageAlt ?? entry.data.title} loading={index === 0 ? 'eager' : 'lazy'} decoding="async" />
+              <img
+                src={entry.data.image}
+                alt={entry.data.imageAlt ?? entry.data.title}
+                loading={index === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                transition:name={`entry-img-pokemon-${entry.id}`}
+              />
             ) : (
               <span class="editorial-card-record__type">
                 <small>Binder story</small>
@@ -54,7 +61,7 @@ const entries = (await getCollection('pokemon')).sort((a, b) =>
           </a>
           <div class="editorial-binder__copy">
             <p class="editorial-kicker">Entry {String(index + 1).padStart(2, '0')}</p>
-            <h2><a href={`/pokemon/${entry.id}`}>{entry.data.title}</a></h2>
+            <h2 transition:name={`entry-title-pokemon-${entry.id}`}><a href={`/pokemon/${entry.id}`}>{entry.data.title}</a></h2>
             <dl>
               {entry.data.set && <div><dt>Set</dt><dd>{entry.data.set}</dd></div>}
               {entry.data.grade && <div><dt>Condition</dt><dd>{entry.data.grade}</dd></div>}
@@ -66,6 +73,8 @@ const entries = (await getCollection('pokemon')).sort((a, b) =>
       ))}
     </div>
 
+    <ChaosRisingTracker />
+
     <EntryTrail contextLinks={[
       { href: '/now', label: 'What is current', note: 'including the collection goal' },
       { href: '/art', label: 'Art shelf', note: 'another place for visual things' },
@@ -73,7 +82,10 @@ const entries = (await getCollection('pokemon')).sort((a, b) =>
   </article>
 
   <script>
+    import { initHoloCards } from '../../scripts/holo-shader';
+
     function setupBinderTilt() {
+      initHoloCards();
       if (!window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
         return;
       }
@@ -105,4 +117,16 @@ const entries = (await getCollection('pokemon')).sort((a, b) =>
     setupBinderTilt();
     document.addEventListener('astro:page-load', setupBinderTilt);
   </script>
+
+  <style is:global>
+    .editorial-card-record .holo-webgl {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      mix-blend-mode: color-dodge;
+      z-index: 3;
+    }
+  </style>
 </Layout>

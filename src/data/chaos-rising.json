@@ -1,0 +1,49 @@
+{
+  "setName": "Mega Evolution: Chaos Rising",
+  "targetTotal": 180,
+  "collectedCount": 42,
+  "highlights": [
+    {
+      "number": "001",
+      "name": "Pikachu Binder Lead",
+      "rarity": "Favorite",
+      "status": "pulled",
+      "note": "Anchor page of the current binder — still one of the cleanest pages to flip open."
+    },
+    {
+      "number": "019",
+      "name": "Slowpoke Showcase",
+      "rarity": "Favorite",
+      "status": "pulled",
+      "note": "Impossible not to smile at Slowpoke artwork; permanently sleeved in the front row."
+    },
+    {
+      "number": "064",
+      "name": "Mega Evolution Illustration Rare",
+      "rarity": "Illustration Rare",
+      "status": "chasing",
+      "note": "Top of the want list for the Chaos Rising master set."
+    },
+    {
+      "number": "112",
+      "name": "Full Art Trainer",
+      "rarity": "Ultra Rare",
+      "status": "pulled",
+      "note": "Unexpected evening pack pull at the desk beside a half-finished latte."
+    },
+    {
+      "number": "148",
+      "name": "Special Illustration Chase",
+      "rarity": "SIR",
+      "status": "chasing",
+      "note": "Holding an empty sleeve in the binder waiting for this one."
+    },
+    {
+      "number": "175",
+      "name": "Hyper Rare Gold",
+      "rarity": "Hyper Rare",
+      "status": "chasing",
+      "note": "The final gold corner slot to cap off the set."
+    }
+  ]
+}

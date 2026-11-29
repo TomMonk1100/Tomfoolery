@@ -1,0 +1,215 @@
+/**
+ * Opt-in Procedural Web Audio "Studio Foley" Engine.
+ *
+ * Zero external audio assets — synthesizes subtle tactile sounds (brass click,
+ * rubber stamp thump, espresso pour + ceramic clink, card-sleeve rustle,
+ * starlight chime) using Web Audio API. Persisted in localStorage and strictly
+ * OFF by default until the visitor opts in.
+ */
+
+export const FOLEY_STORAGE_KEY = 'tomfoolery:foley';
+
+let ctx: AudioContext | null = null;
+let noiseBuffer: AudioBuffer | null = null;
+let listenersBound = false;
+
+export function isFoleyEnabled(): boolean {
+  try {
+    return localStorage.getItem(FOLEY_STORAGE_KEY) === 'on';
+  } catch {
+    return false;
+  }
+}
+
+export function setFoleyEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(FOLEY_STORAGE_KEY, enabled ? 'on' : 'off');
+  } catch {
+    // ignore
+  }
+  syncToggleButtons(enabled);
+  if (enabled) {
+    ensureContext();
+    playChime();
+  }
+}
+
+function ensureContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!ctx) ctx = new AudioCtx();
+  if (ctx.state === 'suspended') {
+    void ctx.resume();
+  }
+  return ctx;
+}
+
+function getNoiseBuffer(ac: AudioContext): AudioBuffer {
+  if (noiseBuffer && noiseBuffer.sampleRate === ac.sampleRate) return noiseBuffer;
+  const length = Math.floor(ac.sampleRate * 0.4);
+  const buf = ac.createBuffer(1, length, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  noiseBuffer = buf;
+  return buf;
+}
+
+export function playClick(): void {
+  if (!isFoleyEnabled()) return;
+  const ac = ensureContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(920, now);
+  osc.frequency.exponentialRampToValueAtTime(340, now + 0.032);
+  gain.gain.setValueAtTime(0.055, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+  osc.connect(gain).connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + 0.04);
+}
+
+export function playStamp(): void {
+  if (!isFoleyEnabled()) return;
+  const ac = ensureContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+
+  // Low thump
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(135, now);
+  osc.frequency.exponentialRampToValueAtTime(44, now + 0.085);
+  gain.gain.setValueAtTime(0.14, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+  osc.connect(gain).connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + 0.1);
+
+  // Paper slap noise
+  const src = ac.createBufferSource();
+  src.buffer = getNoiseBuffer(ac);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 650;
+  filter.Q.value = 1.2;
+  const nGain = ac.createGain();
+  nGain.gain.setValueAtTime(0.06, now);
+  nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+  src.connect(filter).connect(nGain).connect(ac.destination);
+  src.start(now);
+  src.stop(now + 0.055);
+}
+
+export function playPour(): void {
+  if (!isFoleyEnabled()) return;
+  const ac = ensureContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+
+  // Ceramic clink
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(1680, now);
+  osc.frequency.exponentialRampToValueAtTime(1590, now + 0.11);
+  gain.gain.setValueAtTime(0.045, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+  osc.connect(gain).connect(ac.destination);
+  osc.start(now);
+  osc.stop(now + 0.13);
+
+  // Velvety milk hiss
+  const src = ac.createBufferSource();
+  src.buffer = getNoiseBuffer(ac);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(1100, now);
+  filter.frequency.linearRampToValueAtTime(1950, now + 0.18);
+  filter.Q.value = 2.0;
+  const nGain = ac.createGain();
+  nGain.gain.setValueAtTime(0.001, now);
+  nGain.gain.linearRampToValueAtTime(0.04, now + 0.04);
+  nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+  src.connect(filter).connect(nGain).connect(ac.destination);
+  src.start(now);
+  src.stop(now + 0.24);
+}
+
+export function playCardRustle(): void {
+  if (!isFoleyEnabled()) return;
+  const ac = ensureContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+  const src = ac.createBufferSource();
+  src.buffer = getNoiseBuffer(ac);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 2800;
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(0.028, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+  src.connect(filter).connect(gain).connect(ac.destination);
+  src.start(now);
+  src.stop(now + 0.065);
+}
+
+export function playChime(): void {
+  if (!isFoleyEnabled()) return;
+  const ac = ensureContext();
+  if (!ac) return;
+  const now = ac.currentTime;
+  [587.33, 880].forEach((freq, i) => {
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now + i * 0.055);
+    gain.gain.setValueAtTime(0.04, now + i * 0.055);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.055 + 0.28);
+    osc.connect(gain).connect(ac.destination);
+    osc.start(now + i * 0.055);
+    osc.stop(now + i * 0.055 + 0.3);
+  });
+}
+
+function syncToggleButtons(enabled: boolean) {
+  document.querySelectorAll<HTMLButtonElement>('[data-foley-toggle]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    btn.textContent = enabled ? '🔊 studio sound: on' : '🔇 studio sound: off';
+    btn.title = enabled ? 'Mute procedural studio foley' : 'Enable subtle procedural studio sound';
+  });
+}
+
+export function initFoley(): void {
+  syncToggleButtons(isFoleyEnabled());
+
+  document.querySelectorAll<HTMLButtonElement>('[data-foley-toggle]').forEach((btn) => {
+    if (btn.dataset.foleyBound) return;
+    btn.dataset.foleyBound = 'true';
+    btn.addEventListener('click', () => {
+      setFoleyEnabled(!isFoleyEnabled());
+    });
+  });
+
+  if (listenersBound) return;
+  listenersBound = true;
+
+  document.addEventListener('click', (e) => {
+    if (!isFoleyEnabled() || !(e.target instanceof Element)) return;
+    if (e.target.closest('[data-hero-stamp]')) playStamp();
+    else if (e.target.closest('[data-latte-pour]')) playPour();
+    else if (e.target.closest('[data-colophon-egg], [data-moon-trigger]')) playChime();
+    else if (e.target.closest('[data-sky-toggle], [data-cmd-open]')) playClick();
+  });
+
+  document.addEventListener('pointerenter', (e) => {
+    if (!isFoleyEnabled() || !(e.target instanceof Element)) return;
+    if (e.target.matches('[data-binder-card]')) playCardRustle();
+  }, true);
+}

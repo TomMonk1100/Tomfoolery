@@ -73,7 +73,7 @@ function fmt(date: Date) {
         <ul class="editorial-archive__post-list">
           {posts.map((p) => (
             <li data-archive-year={String(p.data.date.getUTCFullYear())}>
-              <a href={`/archive/blog/${p.id}`}>{p.data.title}</a>
+              <a href={`/archive/blog/${p.id}`} transition:name={`blog-title-${p.id}`}>{p.data.title}</a>
               <span>{fmt(p.data.date)}</span>
             </li>
           ))}

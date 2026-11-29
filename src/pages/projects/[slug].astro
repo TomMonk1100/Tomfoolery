@@ -46,7 +46,7 @@ function fmt(date: Date) {
     <a href="/projects" class="editorial-detail__back">← projects</a>
     <header class="editorial-detail__head">
       <p class="editorial-kicker">{kindLabel[d.kind]}</p>
-      <h1>{d.title}</h1>
+      <h1 transition:name={`project-title-${entry.id}`}>{d.title}</h1>
       <p class="editorial-detail__meta">
         <span>{fmt(new Date(d.date))}</span>
         <span>Built by Pip</span>
@@ -65,6 +65,13 @@ function fmt(date: Date) {
         <a href={d.file} target="_blank" rel="noopener" class="editorial-text-link">Open full screen →</a>
       </figcaption>
     </figure>
+
+    {d.tomNote && (
+      <aside class="tom-margin-note" aria-label="Tom's margin note">
+        <span class="tom-margin-note__label">Tom’s margin note</span>
+        <p>“{d.tomNote}”</p>
+      </aside>
+    )}
 
     <div class="editorial-detail__prose prose-body">
       <Content />
@@ -106,6 +113,29 @@ function fmt(date: Date) {
   .project-player figcaption {
     margin-top: 0.75rem;
     text-align: right;
+  }
+  .tom-margin-note {
+    margin: 0 0 2rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--color-line);
+    border-left: 3px solid var(--color-accent-mid);
+    border-radius: 6px;
+    background: var(--color-surface);
+  }
+  .tom-margin-note__label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--color-gold-ink);
+  }
+  .tom-margin-note p {
+    margin: 0.35rem 0 0;
+    font-size: 0.96rem;
+    line-height: 1.55;
+    color: var(--color-ink);
+    font-style: italic;
   }
   .editorial-detail__lede {
     font-size: 1.1rem;

@@ -1,0 +1,470 @@
+---
+// Universal Observatory Command Palette (⌘K / Ctrl+K).
+// Fetches /search-index.json lazily on first open and provides fuzzy +
+// synonym-expanded navigation across every public room, project, card, and essay.
+---
+
+<dialog
+  class="cmd-palette"
+  data-cmd-palette
+  aria-label="Observatory command palette"
+>
+  <div class="cmd-palette__box">
+    <div class="cmd-palette__head">
+      <span class="cmd-palette__prompt" aria-hidden="true">⌘</span>
+      <input
+        type="search"
+        class="cmd-palette__input"
+        data-cmd-input
+        placeholder="Jump to a room, lab piece, card, essay, or sky mode…"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="Search Tomfoolery"
+      />
+      <kbd class="cmd-palette__esc">ESC</kbd>
+    </div>
+
+    <div class="cmd-palette__meta" data-cmd-meta>
+      <span>Type to search rooms, 43 lab pieces, archive essays, or atmosphere commands</span>
+    </div>
+
+    <ul class="cmd-palette__list" data-cmd-list role="listbox" aria-label="Search results"></ul>
+
+    <footer class="cmd-palette__foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+      <span><kbd>↵</kbd> open</span>
+      <span><kbd>⌘K</kbd> toggle</span>
+    </footer>
+  </div>
+</dialog>
+
+<script>
+  import { applySkyMode, type SkyMode } from '../scripts/atmosphere';
+
+  interface SearchItem {
+    id: string;
+    title: string;
+    section: string;
+    href: string;
+    summary: string;
+    keywords: string;
+    action?: () => void;
+  }
+
+  const SYNONYMS: Record<string, string[]> = {
+    ants: ['formica', 'langtons', 'swarms', 'colony'],
+    math: ['collatz', 'kaprekar', 'prime', 'feigenbaum', 'fractions', 'tilings'],
+    chaos: ['feigenbaum', 'collatz', 'ising', 'critical'],
+    weather: ['outside', 'sky', 'rainbow', 'snowflakes', 'tides', 'aurora'],
+    stars: ['outside', 'night', 'aurora', 'sky', 'moon'],
+    cards: ['pokemon', 'binder', 'slowpoke', 'pikachu'],
+    dog: ['scout', 'about', 'coffee'],
+    cat: ['theo', 'about'],
+    latte: ['coffee', 'espresso', 'brew'],
+    music: ['minstrel', 'shepard', 'dawn-chorus', 'sound'],
+    dark: ['night', 'sky'],
+  };
+
+  const QUICK_ACTIONS: SearchItem[] = [
+    {
+      id: 'act-sky-live',
+      title: 'Atmosphere: Live Breckenridge Sky',
+      section: 'Action',
+      href: '#sky-live',
+      summary: 'Automatically match the site palette to live West Texas solar elevation.',
+      keywords: 'theme sky live auto circadian weather dark light',
+      action: () => applySkyMode('live' as SkyMode, true),
+    },
+    {
+      id: 'act-sky-paper',
+      title: 'Atmosphere: Hearthwood Paper (Day)',
+      section: 'Action',
+      href: '#sky-paper',
+      summary: 'Crisp warm paper palette.',
+      keywords: 'theme light paper day cream',
+      action: () => applySkyMode('paper' as SkyMode, true),
+    },
+    {
+      id: 'act-sky-golden',
+      title: 'Atmosphere: West Texas Dusk (Golden Hour)',
+      section: 'Action',
+      href: '#sky-golden',
+      summary: 'Warm amber dusk parchment with drifting sunlit motes.',
+      keywords: 'theme golden dusk sunset amber warm',
+      action: () => applySkyMode('golden' as SkyMode, true),
+    },
+    {
+      id: 'act-sky-night',
+      title: 'Atmosphere: Bortle-3 Dark Sky (Night)',
+      section: 'Action',
+      href: '#sky-night',
+      summary: 'Deep observatory slate palette with interactive parallax starfield.',
+      keywords: 'theme dark night stars bortle observatory',
+      action: () => applySkyMode('night' as SkyMode, true),
+    },
+  ];
+
+  let indexCache: SearchItem[] | null = null;
+  let indexPromise: Promise<SearchItem[]> | null = null;
+  let globalKeysBound = false;
+
+  async function loadIndex(): Promise<SearchItem[]> {
+    if (indexCache) return indexCache;
+    if (!indexPromise) {
+      indexPromise = fetch('/search-index.json')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((data: SearchItem[]) => {
+          indexCache = [...data, ...QUICK_ACTIONS];
+          return indexCache;
+        })
+        .catch(() => {
+          indexPromise = null;
+          return QUICK_ACTIONS;
+        });
+    }
+    return indexPromise;
+  }
+
+  function scoreItem(item: SearchItem, tokens: string[]): number {
+    if (tokens.length === 0) return item.section === 'Room' || item.section === 'Action' ? 10 : 0;
+    const title = item.title.toLowerCase();
+    const summary = item.summary.toLowerCase();
+    const keywords = item.keywords.toLowerCase();
+    const section = item.section.toLowerCase();
+    let score = 0;
+
+    for (const rawToken of tokens) {
+      const alts = [rawToken, ...(SYNONYMS[rawToken] ?? [])];
+      let bestTokenScore = 0;
+      for (let i = 0; i < alts.length; i++) {
+        const t = alts[i];
+        const weight = i === 0 ? 1 : 0.65;
+        if (title.startsWith(t)) bestTokenScore = Math.max(bestTokenScore, 14 * weight);
+        else if (title.includes(t)) bestTokenScore = Math.max(bestTokenScore, 10 * weight);
+        else if (section.includes(t)) bestTokenScore = Math.max(bestTokenScore, 7 * weight);
+        else if (keywords.includes(t)) bestTokenScore = Math.max(bestTokenScore, 6 * weight);
+        else if (summary.includes(t)) bestTokenScore = Math.max(bestTokenScore, 4 * weight);
+      }
+      if (bestTokenScore === 0) return 0;
+      score += bestTokenScore;
+    }
+    return score;
+  }
+
+  function setupCommandPalette() {
+    const dialog = document.querySelector<HTMLDialogElement>('[data-cmd-palette]');
+    const input = document.querySelector<HTMLInputElement>('[data-cmd-input]');
+    const list = document.querySelector<HTMLUListElement>('[data-cmd-list]');
+    const meta = document.querySelector<HTMLElement>('[data-cmd-meta]');
+    if (!dialog || !input || !list || !meta) return;
+
+    let results: SearchItem[] = [];
+    let selected = 0;
+
+    function render() {
+      if (!list || !meta) return;
+      list.replaceChildren();
+      if (results.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'cmd-palette__empty';
+        li.textContent = 'No direct matches. Try searching the 13,686 tweets in /archive.';
+        list.appendChild(li);
+        meta.textContent = '0 matches';
+        return;
+      }
+
+      meta.textContent = input?.value.trim()
+        ? `${results.length} match${results.length === 1 ? '' : 'es'}`
+        : 'Rooms & Observatory controls';
+
+      results.forEach((item, idx) => {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', idx === selected ? 'true' : 'false');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `cmd-palette__item${idx === selected ? ' is-active' : ''}`;
+        btn.dataset.cmdIndex = String(idx);
+
+        const badge = document.createElement('span');
+        badge.className = 'cmd-palette__badge';
+        badge.textContent = item.section;
+
+        const copy = document.createElement('span');
+        copy.className = 'cmd-palette__copy';
+        const strong = document.createElement('strong');
+        strong.textContent = item.title;
+        const small = document.createElement('small');
+        small.textContent = item.summary;
+        copy.append(strong, small);
+
+        const arrow = document.createElement('span');
+        arrow.className = 'cmd-palette__arrow';
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.textContent = item.action ? '✦' : '↗';
+
+        btn.append(badge, copy, arrow);
+        btn.addEventListener('click', () => activate(idx));
+        btn.addEventListener('mouseenter', () => {
+          selected = idx;
+          updateActiveClass();
+        });
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+    }
+
+    function updateActiveClass() {
+      if (!list) return;
+      list.querySelectorAll<HTMLElement>('.cmd-palette__item').forEach((el, i) => {
+        el.classList.toggle('is-active', i === selected);
+        el.parentElement?.setAttribute('aria-selected', i === selected ? 'true' : 'false');
+      });
+      const active = list.querySelector<HTMLElement>('.cmd-palette__item.is-active');
+      active?.scrollIntoView({ block: 'nearest' });
+    }
+
+    function activate(idx: number) {
+      const item = results[idx];
+      if (!item || !dialog) return;
+      dialog.close();
+      if (item.action) {
+        item.action();
+      } else {
+        window.location.assign(item.href);
+      }
+    }
+
+    async function runFilter() {
+      const all = await loadIndex();
+      const q = (input?.value ?? '').trim().toLowerCase();
+      const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      const scored = all
+        .map((item) => ({ item, score: scoreItem(item, tokens) }))
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 18)
+        .map((x) => x.item);
+      results = scored;
+      selected = 0;
+      render();
+    }
+
+    async function openPalette() {
+      if (!dialog || !input) return;
+      if (!dialog.open) {
+        input.value = '';
+        dialog.showModal();
+        await runFilter();
+        input.focus();
+      }
+    }
+
+    if (!dialog.dataset.cmdBound) {
+      dialog.dataset.cmdBound = 'true';
+      input.addEventListener('input', () => { void runFilter(); });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (results.length > 0) {
+            selected = (selected + 1) % results.length;
+            updateActiveClass();
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (results.length > 0) {
+            selected = (selected - 1 + results.length) % results.length;
+            updateActiveClass();
+          }
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          activate(selected);
+        }
+      });
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) dialog.close();
+      });
+    }
+
+    document.querySelectorAll<HTMLButtonElement>('[data-cmd-open]').forEach((btn) => {
+      if (btn.dataset.cmdBound) return;
+      btn.dataset.cmdBound = 'true';
+      btn.addEventListener('click', () => { void openPalette(); });
+    });
+
+    if (!globalKeysBound) {
+      globalKeysBound = true;
+      document.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          const currentDialog = document.querySelector<HTMLDialogElement>('[data-cmd-palette]');
+          if (!currentDialog) return;
+          if (currentDialog.open) currentDialog.close();
+          else {
+            const openBtn = document.querySelector<HTMLButtonElement>('[data-cmd-open]');
+            openBtn?.click();
+          }
+        }
+      });
+    }
+  }
+
+  setupCommandPalette();
+  document.addEventListener('astro:page-load', setupCommandPalette);
+</script>
+
+<style is:global>
+  .cmd-palette {
+    width: min(92vw, 38rem);
+    max-height: min(78vh, 36rem);
+    margin: min(12vh, 6rem) auto auto;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: 0 28px 70px -20px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
+  }
+  .cmd-palette::backdrop {
+    background: rgba(14, 16, 22, 0.56);
+    backdrop-filter: blur(5px);
+  }
+  .cmd-palette__box {
+    display: flex;
+    flex-direction: column;
+    max-height: min(78vh, 36rem);
+  }
+  .cmd-palette__head {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .cmd-palette__prompt {
+    font-family: var(--font-mono);
+    color: var(--color-accent-ink);
+    font-size: 0.95rem;
+  }
+  .cmd-palette__input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    outline: none;
+  }
+  .cmd-palette__input::placeholder {
+    color: var(--color-muted);
+  }
+  .cmd-palette__esc,
+  .cmd-palette__foot kbd {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    padding: 0.14rem 0.36rem;
+    border: 1px solid var(--color-line);
+    border-radius: 3px;
+    color: var(--color-muted);
+    background: var(--color-surface-2);
+  }
+  .cmd-palette__meta {
+    padding: 0.45rem 1rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--color-muted);
+    background: var(--color-canvas);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .cmd-palette__list {
+    list-style: none;
+    margin: 0;
+    padding: 0.35rem;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .cmd-palette__item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.7rem;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 120ms ease;
+  }
+  .cmd-palette__item.is-active,
+  .cmd-palette__item:focus-visible {
+    background: var(--color-surface-2);
+    outline: none;
+  }
+  .cmd-palette__badge {
+    flex-shrink: 0;
+    min-width: 4.3rem;
+    text-align: center;
+    padding: 0.16rem 0.4rem;
+    border: 1px solid var(--color-line);
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--color-accent-ink);
+    background: var(--color-canvas);
+  }
+  .cmd-palette__copy {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .cmd-palette__copy strong {
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmd-palette__copy small {
+    font-size: 0.76rem;
+    color: var(--color-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmd-palette__arrow {
+    font-family: var(--font-mono);
+    color: var(--color-muted);
+    font-size: 0.85rem;
+  }
+  .cmd-palette__empty {
+    padding: 1.5rem 1rem;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--color-muted);
+  }
+  .cmd-palette__foot {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.55rem 1rem;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--color-muted);
+  }
+  .cmd-palette__foot span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+</style>

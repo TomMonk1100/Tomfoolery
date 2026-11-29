@@ -1,0 +1,202 @@
+---
+import tracker from '../data/chaos-rising.json';
+
+const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTotal) * 100));
+---
+
+<section class="chaos-tracker" aria-labelledby="chaos-tracker-heading">
+  <header class="chaos-tracker__head">
+    <div>
+      <span class="editorial-kicker">Master set tracker · {tracker.setName}</span>
+      <h2 id="chaos-tracker-heading">Binder progress.</h2>
+    </div>
+    <div class="chaos-tracker__meter" aria-label={`Master set progress: ${tracker.collectedCount} of ${tracker.targetTotal} cards (${pct}%)`}>
+      <div class="chaos-tracker__numbers">
+        <strong>{tracker.collectedCount}</strong>
+        <span>/ {tracker.targetTotal} cards ({pct}%)</span>
+      </div>
+      <div class="chaos-tracker__bar" role="progressbar" aria-valuenow={pct} aria-valuemin="0" aria-valuemax="100">
+        <span style={`width: ${pct}%`}></span>
+      </div>
+    </div>
+  </header>
+
+  <div class="chaos-tracker__filters" role="group" aria-label="Filter tracked cards">
+    <button type="button" class="chaos-tracker__pill is-active" data-chaos-filter="all">All ({tracker.highlights.length})</button>
+    <button type="button" class="chaos-tracker__pill" data-chaos-filter="pulled">Pulled</button>
+    <button type="button" class="chaos-tracker__pill" data-chaos-filter="chasing">Chasing</button>
+  </div>
+
+  <ul class="chaos-tracker__grid" data-chaos-grid>
+    {tracker.highlights.map((card) => (
+      <li class="chaos-tracker__slot" data-chaos-status={card.status}>
+        <div class="chaos-tracker__slot-top">
+          <span class="chaos-tracker__num">#{card.number}</span>
+          <span class:list={['chaos-tracker__badge', card.status === 'pulled' ? 'is-pulled' : 'is-chasing']}>
+            {card.status === 'pulled' ? '✓ pulled' : '◎ chasing'}
+          </span>
+        </div>
+        <h3>{card.name}</h3>
+        <p class="chaos-tracker__rarity">{card.rarity}</p>
+        <p class="chaos-tracker__note">{card.note}</p>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  function setupChaosTracker() {
+    const grid = document.querySelector<HTMLElement>('[data-chaos-grid]');
+    if (!grid || grid.dataset.ready) return;
+    grid.dataset.ready = 'true';
+
+    const buttons = document.querySelectorAll<HTMLButtonElement>('[data-chaos-filter]');
+    const slots = grid.querySelectorAll<HTMLElement>('[data-chaos-status]');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.chaosFilter ?? 'all';
+        buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
+        slots.forEach((slot) => {
+          const match = filter === 'all' || slot.dataset.chaosStatus === filter;
+          slot.hidden = !match;
+        });
+      });
+    });
+  }
+
+  setupChaosTracker();
+  document.addEventListener('astro:page-load', setupChaosTracker);
+</script>
+
+<style>
+  .chaos-tracker {
+    margin-block: 3rem 2.5rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--color-surface);
+  }
+  .chaos-tracker__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .chaos-tracker__head h2 {
+    margin: 0.2rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+  }
+  .chaos-tracker__meter {
+    min-width: min(100%, 16rem);
+  }
+  .chaos-tracker__numbers {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--color-muted);
+  }
+  .chaos-tracker__numbers strong {
+    font-size: 1.35rem;
+    color: var(--color-ink);
+  }
+  .chaos-tracker__bar {
+    margin-top: 0.4rem;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-line);
+    overflow: hidden;
+  }
+  .chaos-tracker__bar span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-accent), var(--color-accent-mid));
+  }
+  .chaos-tracker__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1rem;
+  }
+  .chaos-tracker__pill {
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-canvas);
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+  .chaos-tracker__pill.is-active,
+  .chaos-tracker__pill:hover {
+    border-color: var(--color-accent);
+    color: var(--color-ink);
+    background: var(--color-surface-2);
+  }
+  .chaos-tracker__grid {
+    list-style: none;
+    margin: 1.15rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.85rem;
+  }
+  .chaos-tracker__slot {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: var(--color-canvas);
+  }
+  .chaos-tracker__slot-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+  .chaos-tracker__num {
+    color: var(--color-muted);
+  }
+  .chaos-tracker__badge {
+    padding: 0.12rem 0.42rem;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .chaos-tracker__badge.is-pulled {
+    color: var(--color-signal-ink);
+    background: rgba(var(--color-signal-rgb), 0.14);
+  }
+  .chaos-tracker__badge.is-chasing {
+    color: var(--color-accent-ink);
+    background: rgba(var(--color-accent-rgb), 0.14);
+  }
+  .chaos-tracker__slot h3 {
+    margin: 0.45rem 0 0.1rem;
+    font-size: 0.96rem;
+    font-family: var(--font-display);
+  }
+  .chaos-tracker__rarity {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--color-gold-ink);
+  }
+  .chaos-tracker__note {
+    margin: 0.45rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--color-muted);
+  }
+</style>

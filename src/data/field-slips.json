@@ -1,0 +1,30 @@
+{
+  "desk": [
+    { "label": "Daily habit", "value": "Getting steps in & staying steady" },
+    { "label": "In the hopper", "value": "Medium-roast espresso, morning lattes" },
+    { "label": "On the shelf", "value": "Mega Evolution: Chaos Rising master set" },
+    { "label": "Studio crew", "value": "Scout (14) & Theo supervising" }
+  ],
+  "slips": [
+    {
+      "date": "2026-11-29",
+      "tag": "tinkering",
+      "text": "Gave the whole site a full bug audit and wired up a live Breckenridge circadian sky, ⌘K search, and WebGL foil on the Pokémon binder."
+    },
+    {
+      "date": "2026-11-10",
+      "tag": "tinkering",
+      "text": "Pip's Laboratory crossed 43 interactive pieces. Watching Collatz trajectories climb and fall never gets old."
+    },
+    {
+      "date": "2026-09-24",
+      "tag": "walking",
+      "text": "Keeping the routine simple: get outside, get steps in, read a little every night, and keep moving forward."
+    },
+    {
+      "date": "2026-09-12",
+      "tag": "coffee",
+      "text": "Dialed in a clean morning pour — tiny smiling face held its shape all the way to the bottom of the cup."
+    }
+  ]
+}

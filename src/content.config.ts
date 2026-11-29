@@ -65,6 +65,7 @@ const projects = defineCollection({
     // automatic defaults, so older entries need neither.
     wing: z.enum(['number', 'swarms', 'critical', 'earth', 'senses', 'workbench', 'cabinet']).optional(),
     featured: z.boolean().optional(),
+    tomNote: z.string().optional(),
   }),
 });
 

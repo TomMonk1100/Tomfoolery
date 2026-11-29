@@ -41,7 +41,7 @@ function fmt(date: Date) {
   <article class="editorial-page editorial-detail editorial-detail--archive">
   <a href="/archive" class="editorial-detail__back">← the vault</a>
   <header class="editorial-detail__head">
-  <h1>{entry.data.title}</h1>
+  <h1 transition:name={`blog-title-${entry.id}`}>{entry.data.title}</h1>
   <p class="editorial-detail__meta">{fmt(entry.data.date)} · from the old blog, lightly tidied</p>
   </header>
 

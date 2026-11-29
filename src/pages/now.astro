@@ -1,15 +1,26 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { getCollection } from 'astro:content';
+import fieldSlips from '../data/field-slips.json';
 
-const lastUpdated = 'Sep 24, 2026';
+const lastUpdated = 'Nov 29, 2026';
 
 const posts = (await getCollection('now')).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
+const slipTags = [...new Set(fieldSlips.slips.map((s) => s.tag))];
 
 function fmt(date: Date) {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+}
+
+function fmtShort(iso: string) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 ---
 
@@ -54,6 +65,48 @@ function fmt(date: Date) {
       </figure>
     </header>
 
+    <section class="now-desk" aria-labelledby="now-desk-heading">
+      <div class="now-desk__head">
+        <span class="editorial-kicker">On the desk</span>
+        <h2 id="now-desk-heading">Current shelf.</h2>
+      </div>
+      <dl class="now-desk__grid">
+        {fieldSlips.desk.map((item) => (
+          <div>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+
+    <section class="field-slips" aria-labelledby="field-slips-heading">
+      <header class="field-slips__head">
+        <div>
+          <span class="editorial-kicker">Short dispatches · {fieldSlips.slips.length} slips</span>
+          <h2 id="field-slips-heading">Field slips.</h2>
+        </div>
+        <div class="field-slips__filters" role="group" aria-label="Filter field slips">
+          <button type="button" class="field-slips__pill is-active" data-slip-filter="all">All</button>
+          {slipTags.map((tag) => (
+            <button type="button" class="field-slips__pill" data-slip-filter={tag}>{tag}</button>
+          ))}
+        </div>
+      </header>
+
+      <ol class="field-slips__list" data-slip-list>
+        {fieldSlips.slips.map((slip) => (
+          <li class="field-slips__item" data-slip-tag={slip.tag}>
+            <div class="field-slips__meta">
+              <time datetime={slip.date}>{fmtShort(slip.date)}</time>
+              <span class="badge">{slip.tag}</span>
+            </div>
+            <p>{slip.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+
   {posts.length > 0 && (
     <section class="editorial-now__log">
       <header class="editorial-section-head">
@@ -68,7 +121,7 @@ function fmt(date: Date) {
         {posts.map((post, i) => (
           <a href={`/now/${post.id}`} class="tile reveal flex gap-4 items-start" style={`transition-delay: ${Math.min(i * 60, 300)}ms`}>
             {post.data.image && (
-              <img src={post.data.image} alt={post.data.title} class="w-20 h-20 object-cover rounded-sm border border-line shrink-0" loading="lazy" />
+              <img src={post.data.image} alt={post.data.title} class="w-20 h-20 object-cover rounded-sm border border-line shrink-0" loading="lazy" transition:name={`entry-img-now-${post.id}`} />
             )}
             <div>
               <p class="flex flex-wrap items-center gap-2 text-xs font-mono text-muted">
@@ -76,7 +129,7 @@ function fmt(date: Date) {
                 {post.data.tag && <span class="badge">{post.data.tag}</span>}
                 {post.data.location && <span>{post.data.location}</span>}
               </p>
-              <h3 class="font-display font-semibold mt-1">{post.data.title}</h3>
+              <h3 class="font-display font-semibold mt-1" transition:name={`entry-title-now-${post.id}`}>{post.data.title}</h3>
             </div>
           </a>
         ))}
@@ -89,4 +142,127 @@ function fmt(date: Date) {
     the <a href="/" class="gradient-text font-medium">home page</a>.
   </p>
   </article>
+
+  <script>
+    function setupFieldSlips() {
+      const list = document.querySelector<HTMLElement>('[data-slip-list]');
+      if (!list || list.dataset.ready) return;
+      list.dataset.ready = 'true';
+
+      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-slip-filter]');
+      const items = list.querySelectorAll<HTMLElement>('[data-slip-tag]');
+
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tag = btn.dataset.slipFilter ?? 'all';
+          buttons.forEach((b) => b.classList.toggle('is-active', b === btn));
+          items.forEach((item) => {
+            item.hidden = !(tag === 'all' || item.dataset.slipTag === tag);
+          });
+        });
+      });
+    }
+
+    setupFieldSlips();
+    document.addEventListener('astro:page-load', setupFieldSlips);
+  </script>
+
+  <style>
+    .now-desk {
+      margin-top: 2.5rem;
+      padding: 1.25rem 1.4rem;
+      border: 1px solid var(--color-line);
+      border-radius: 10px;
+      background: var(--color-surface);
+    }
+    .now-desk__head h2 {
+      margin: 0.2rem 0 0;
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+    }
+    .now-desk__grid {
+      margin: 1rem 0 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+      gap: 0.85rem 1.25rem;
+    }
+    .now-desk__grid dt {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--color-muted);
+    }
+    .now-desk__grid dd {
+      margin: 0.2rem 0 0;
+      font-size: 0.9rem;
+      color: var(--color-ink);
+    }
+    .field-slips {
+      margin-top: 2.5rem;
+    }
+    .field-slips__head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.8rem 1.5rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--color-line);
+    }
+    .field-slips__head h2 {
+      margin: 0.2rem 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2rem);
+    }
+    .field-slips__filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .field-slips__pill {
+      padding: 0.22rem 0.6rem;
+      border: 1px solid var(--color-line);
+      border-radius: 999px;
+      background: var(--color-surface);
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      cursor: pointer;
+    }
+    .field-slips__pill.is-active,
+    .field-slips__pill:hover {
+      border-color: var(--color-accent);
+      color: var(--color-ink);
+      background: var(--color-surface-2);
+    }
+    .field-slips__list {
+      list-style: none;
+      margin: 1rem 0 0;
+      padding: 0;
+      display: grid;
+      gap: 0.75rem;
+    }
+    .field-slips__item {
+      padding: 0.95rem 1.1rem;
+      border: 1px solid var(--color-line);
+      border-left: 3px solid var(--color-accent);
+      border-radius: 6px;
+      background: var(--color-surface);
+    }
+    .field-slips__meta {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--color-muted);
+    }
+    .field-slips__item p {
+      margin: 0.45rem 0 0;
+      font-size: 0.92rem;
+      line-height: 1.55;
+      color: var(--color-ink);
+    }
+  </style>
 </Layout>

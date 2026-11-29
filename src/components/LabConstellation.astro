@@ -1,0 +1,485 @@
+---
+// Interactive Constellation Graph for Pip's Laboratory.
+// Renders all 43+ projects as an interactive force-clustered star map grouped
+// by wing, with thematic edges, drag physics, hover specimen preview, and
+// click-to-open navigation.
+export interface ConstellationNode {
+  id: string;
+  title: string;
+  wing: string;
+  wingLabel: string;
+  hue: number;
+  kind: string;
+  summary: string;
+  num: string;
+}
+
+interface Props {
+  nodes: ConstellationNode[];
+  wings: Array<{ id: string; label: string; hue: number }>;
+}
+
+const { nodes, wings } = Astro.props;
+---
+
+<section class="lab-constellation" aria-labelledby="constellation-heading">
+  <div class="lab-constellation__head">
+    <div>
+      <span class="editorial-kicker">Map of ideas · {nodes.length} specimens</span>
+      <h2 id="constellation-heading">The Constellation.</h2>
+    </div>
+    <p>Drag any star to tug its neighbors, filter by wing, or click a specimen to open it.</p>
+  </div>
+
+  <div class="lab-constellation__filters" role="group" aria-label="Filter constellation by wing">
+    <button type="button" class="lab-constellation__pill is-active" data-const-wing="all">All wings</button>
+    {wings.map((w) => (
+      <button
+        type="button"
+        class="lab-constellation__pill"
+        data-const-wing={w.id}
+        style={`--pill-hue:${w.hue}`}
+      >
+        <i aria-hidden="true"></i>{w.label}
+      </button>
+    ))}
+  </div>
+
+  <div class="lab-constellation__stage">
+    <canvas
+      class="lab-constellation__canvas"
+      data-const-canvas
+      aria-label="Interactive constellation graph of Pip's Laboratory projects"
+    ></canvas>
+    <div class="lab-constellation__card" data-const-card hidden aria-live="polite">
+      <span class="lab-constellation__card-meta" data-const-meta></span>
+      <strong data-const-title></strong>
+      <p data-const-summary></p>
+      <a class="editorial-text-link" data-const-link href="/projects">Open specimen →</a>
+    </div>
+  </div>
+
+  <script type="application/json" data-const-data set:html={JSON.stringify({ nodes, wings })}></script>
+</section>
+
+<script>
+  interface RawNode {
+    id: string;
+    title: string;
+    wing: string;
+    wingLabel: string;
+    hue: number;
+    kind: string;
+    summary: string;
+    num: string;
+  }
+
+  interface SimNode extends RawNode {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    ax: number;
+    ay: number;
+    r: number;
+  }
+
+  const THEMATIC_EDGES: Array<[string, string]> = [
+    ['collatz', 'feigenbaum'], ['collatz', 'kaprekar'], ['collatz', 'prime-gaps'],
+    ['feigenbaum', 'ising-beta'], ['continued-fractions', 'tilings'], ['tilings', 'monomer-dimer'],
+    ['formica', 'langtons-ant'], ['formica', 'flock'], ['flock', 'fireflies'], ['fireflies', 'pulseflies'],
+    ['pulseflies', 'hopf'], ['eca', 'langtons-ant'], ['dla', 'sandpile'], ['sandpile', 'perc'],
+    ['ising-beta', 'ising-fluct'], ['ising-beta', 'perc'], ['perc', 'grand-unified'],
+    ['ising-fluct', 'grand-unified'], ['sir', 'perc'], ['polya-walks', 'grand-unified'],
+    ['instinct-field', 'flock'], ['rainbow', 'aurora'], ['rainbow', 'metamers'],
+    ['snowflakes', 'dla'], ['tides', 'meanders'], ['shepard', 'dawn-chorus'],
+    ['dawn-chorus', 'minstrel'], ['minstrel', 'minstrel-harmony'], ['minstrel', 'minstrel-novelty'],
+    ['bouba-kiki', 'metamers'], ['waggle', 'formica'], ['lights-out', 'maze'],
+    ['allspark', 'silt'], ['chain', 'night-garden'], ['pip-3d', 'grand-unified'],
+  ];
+
+  function setupConstellation() {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-const-canvas]');
+    const dataEl = document.querySelector<HTMLScriptElement>('[data-const-data]');
+    const card = document.querySelector<HTMLElement>('[data-const-card]');
+    if (!canvas || !dataEl || !card || canvas.dataset.ready) return;
+    canvas.dataset.ready = 'true';
+
+    const payload = JSON.parse(dataEl.textContent || '{"nodes":[],"wings":[]}') as {
+      nodes: RawNode[];
+      wings: Array<{ id: string; label: string; hue: number }>;
+    };
+    if (payload.nodes.length === 0) return;
+
+    const metaEl = card.querySelector<HTMLElement>('[data-const-meta]');
+    const titleEl = card.querySelector<HTMLElement>('[data-const-title]');
+    const summaryEl = card.querySelector<HTMLElement>('[data-const-summary]');
+    const linkEl = card.querySelector<HTMLAnchorElement>('[data-const-link]');
+
+    let W = 900;
+    let H = 440;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let activeWing = 'all';
+    let hovered: SimNode | null = null;
+    let dragging: SimNode | null = null;
+    let dragMoved = false;
+    let raf = 0;
+
+    // Anchor centers for each wing around an ellipse
+    const wingOrder = payload.wings.map((w) => w.id);
+    const anchors = new Map<string, { x: number; y: number }>();
+
+    function computeAnchors() {
+      const cx = W / 2;
+      const cy = H / 2;
+      const rx = Math.max(120, W * 0.34);
+      const ry = Math.max(90, H * 0.31);
+      wingOrder.forEach((id, idx) => {
+        const a = (idx / Math.max(1, wingOrder.length)) * Math.PI * 2 - Math.PI / 2;
+        anchors.set(id, { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
+      });
+    }
+
+    function resize() {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      W = Math.max(300, Math.round(rect.width || 900));
+      H = Math.max(340, Math.min(480, Math.round(W * 0.48)));
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.height = `${H}px`;
+      computeAnchors();
+    }
+
+    resize();
+
+    const nodes: SimNode[] = payload.nodes.map((n, i) => {
+      const anc = anchors.get(n.wing) ?? { x: W / 2, y: H / 2 };
+      const angle = (i * 2.39996) % (Math.PI * 2);
+      const dist = 20 + (i % 5) * 14;
+      return {
+        ...n,
+        x: anc.x + Math.cos(angle) * dist,
+        y: anc.y + Math.sin(angle) * dist,
+        vx: 0,
+        vy: 0,
+        ax: anc.x,
+        ay: anc.y,
+        r: n.id === 'grand-unified' ? 8.5 : 5.5,
+      };
+    });
+
+    const nodeById = new Map(nodes.map((n) => [n.id, n]));
+    const edges = THEMATIC_EDGES
+      .map(([a, b]) => [nodeById.get(a), nodeById.get(b)] as const)
+      .filter((pair): pair is readonly [SimNode, SimNode] => Boolean(pair[0] && pair[1]));
+
+    function showCard(n: SimNode | null) {
+      if (!card) return;
+      if (!n) {
+        card.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      if (metaEl) metaEl.textContent = `№ ${n.num} · ${n.wingLabel} · ${n.kind}`;
+      if (titleEl) titleEl.textContent = n.title;
+      if (summaryEl) summaryEl.textContent = n.summary;
+      if (linkEl) linkEl.href = `/projects/${n.id}`;
+    }
+
+    function stepAndDraw() {
+      if (!canvas || !canvas.isConnected) {
+        raf = 0;
+        return;
+      }
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Gentle force-directed relaxation
+      for (const n of nodes) {
+        const anc = anchors.get(n.wing) ?? { x: W / 2, y: H / 2 };
+        if (n !== dragging) {
+          n.vx += (anc.x - n.x) * 0.008;
+          n.vy += (anc.y - n.y) * 0.008;
+        }
+      }
+      // Repulsion
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i];
+          const b = nodes[j];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const d2 = dx * dx + dy * dy + 0.01;
+          if (d2 < 2600) {
+            const f = 18 / d2;
+            const fx = dx * f;
+            const fy = dy * f;
+            if (a !== dragging) { a.vx -= fx; a.vy -= fy; }
+            if (b !== dragging) { b.vx += fx; b.vy += fy; }
+          }
+        }
+      }
+      // Edge springs
+      for (const [a, b] of edges) {
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const f = (d - 75) * 0.0025;
+        const fx = (dx / d) * f;
+        const fy = (dy / d) * f;
+        if (a !== dragging) { a.vx += fx; a.vy += fy; }
+        if (b !== dragging) { b.vx -= fx; b.vy -= fy; }
+      }
+      // Integrate + damp + keep in bounds
+      for (const n of nodes) {
+        if (n === dragging) continue;
+        n.vx *= 0.84;
+        n.vy *= 0.84;
+        n.x = Math.max(24, Math.min(W - 24, n.x + n.vx));
+        n.y = Math.max(24, Math.min(H - 24, n.y + n.vy));
+      }
+
+      // Draw
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      const neighbors = new Set<string>();
+      if (hovered) {
+        neighbors.add(hovered.id);
+        for (const [a, b] of edges) {
+          if (a.id === hovered.id) neighbors.add(b.id);
+          if (b.id === hovered.id) neighbors.add(a.id);
+        }
+      }
+
+      // Edges
+      for (const [a, b] of edges) {
+        const inWing = activeWing === 'all' || a.wing === activeWing || b.wing === activeWing;
+        const isLit = hovered && (a.id === hovered.id || b.id === hovered.id);
+        ctx.strokeStyle = isLit
+          ? 'rgba(232, 191, 110, 0.72)'
+          : inWing
+            ? 'rgba(233, 223, 200, 0.16)'
+            : 'rgba(233, 223, 200, 0.04)';
+        ctx.lineWidth = isLit ? 1.6 : 0.9;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      // Nodes
+      ctx.font = '500 10px "JetBrains Mono Variable", ui-monospace, monospace';
+      for (const n of nodes) {
+        const matchesWing = activeWing === 'all' || n.wing === activeWing;
+        const isHot = hovered && neighbors.has(n.id);
+        const alpha = !matchesWing ? 0.16 : hovered ? (isHot ? 1 : 0.28) : 0.9;
+
+        ctx.fillStyle = `hsla(${n.hue}, 68%, 66%, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n === hovered ? n.r + 2.5 : n.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (n === hovered || n.id === 'grand-unified' || (activeWing !== 'all' && matchesWing)) {
+          ctx.fillStyle = `rgba(244, 235, 218, ${Math.min(1, alpha + 0.1)})`;
+          const alignRight = n.x > W * 0.58;
+          ctx.textAlign = alignRight ? 'right' : 'left';
+          ctx.fillText(n.title, n.x + (alignRight ? -10 : 10), n.y + 3);
+        }
+      }
+
+      if (!document.hidden) {
+        raf = requestAnimationFrame(stepAndDraw);
+      } else {
+        raf = 0;
+      }
+    }
+
+    function pickNode(clientX: number, clientY: number): SimNode | null {
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      let best: SimNode | null = null;
+      let bestD = 18;
+      for (const n of nodes) {
+        const d = Math.hypot(n.x - x, n.y - y);
+        if (d < bestD) {
+          bestD = d;
+          best = n;
+        }
+      }
+      return best;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const hit = pickNode(e.clientX, e.clientY);
+      if (hit) {
+        dragging = hit;
+        dragMoved = false;
+        hovered = hit;
+        showCard(hit);
+        canvas.setPointerCapture(e.pointerId);
+      }
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      if (dragging) {
+        dragMoved = true;
+        dragging.x = Math.max(20, Math.min(W - 20, e.clientX - rect.left));
+        dragging.y = Math.max(20, Math.min(H - 20, e.clientY - rect.top));
+        dragging.vx = 0;
+        dragging.vy = 0;
+        return;
+      }
+      const hit = pickNode(e.clientX, e.clientY);
+      if (hit !== hovered) {
+        hovered = hit;
+        canvas.style.cursor = hit ? 'pointer' : 'grab';
+        if (hit) showCard(hit);
+      }
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (dragging && !dragMoved) {
+        window.location.assign(`/projects/${dragging.id}`);
+      }
+      dragging = null;
+      if (canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-const-wing]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeWing = btn.dataset.constWing ?? 'all';
+        document.querySelectorAll<HTMLButtonElement>('[data-const-wing]').forEach((b) => {
+          b.classList.toggle('is-active', b === btn);
+        });
+      });
+    });
+
+    window.addEventListener('resize', resize, { passive: true });
+    raf = requestAnimationFrame(stepAndDraw);
+  }
+
+  setupConstellation();
+  document.addEventListener('astro:page-load', setupConstellation);
+</script>
+
+<style>
+  .lab-constellation {
+    margin-block: 2.5rem 3rem;
+    padding: clamp(1.2rem, 3vw, 2rem);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: #141a24;
+    color: #efe7d8;
+  }
+  .lab-constellation__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.8rem 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(239, 231, 216, 0.14);
+  }
+  .lab-constellation__head h2 {
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 3.2vw, 2.2rem);
+    color: #fff3db;
+    margin: 0.25rem 0 0;
+  }
+  .lab-constellation__head p {
+    max-width: 24rem;
+    font-size: 0.85rem;
+    color: #b8b0a1;
+    margin: 0;
+  }
+  .lab-constellation__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 1rem;
+  }
+  .lab-constellation__pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.26rem 0.62rem;
+    border: 1px solid rgba(239, 231, 216, 0.2);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #cfc6b5;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+  .lab-constellation__pill i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: hsl(var(--pill-hue, 40), 68%, 66%);
+  }
+  .lab-constellation__pill.is-active,
+  .lab-constellation__pill:hover {
+    background: rgba(232, 191, 110, 0.16);
+    border-color: rgba(232, 191, 110, 0.6);
+    color: #fff3db;
+  }
+  .lab-constellation__stage {
+    position: relative;
+    margin-top: 1rem;
+    border: 1px solid rgba(239, 231, 216, 0.12);
+    border-radius: 6px;
+    background: radial-gradient(circle at 50% 45%, #1c2433 0%, #10151e 75%);
+    overflow: hidden;
+  }
+  .lab-constellation__canvas {
+    display: block;
+    width: 100%;
+    touch-action: none;
+  }
+  .lab-constellation__card {
+    position: absolute;
+    left: 0.85rem;
+    bottom: 0.85rem;
+    max-width: min(21rem, calc(100% - 1.7rem));
+    padding: 0.75rem 0.95rem;
+    border: 1px solid rgba(232, 191, 110, 0.38);
+    border-radius: 6px;
+    background: rgba(16, 21, 30, 0.92);
+    backdrop-filter: blur(8px);
+  }
+  .lab-constellation__card-meta {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #e8bf6e;
+  }
+  .lab-constellation__card strong {
+    display: block;
+    margin-top: 0.2rem;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    color: #fff3db;
+  }
+  .lab-constellation__card p {
+    margin: 0.3rem 0 0.5rem;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    color: #cfc6b5;
+  }
+  .lab-constellation__card a {
+    color: #e8bf6e;
+    border-bottom-color: #e8bf6e;
+    font-size: 0.74rem;
+  }
+</style>

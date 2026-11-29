@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
+import CommandPalette from '../components/CommandPalette.astro';
 import interFontURL from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import spaceGroteskFontURL from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 
@@ -118,9 +119,21 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
       crossorigin
     />
     {preconnectWeather && <link rel="preconnect" href="https://api.open-meteo.com" />}
+    <script is:inline>
+      (function () {
+        try {
+          var m = localStorage.getItem('tomfoolery:sky-mode');
+          if (m === 'night' || m === 'golden' || m === 'paper') {
+            document.documentElement.dataset.skyMode = m;
+            document.documentElement.dataset.skyTheme = m;
+          }
+        } catch (e) {}
+      })();
+    </script>
     <ClientRouter />
   </head>
   <body class="min-h-screen bg-canvas text-ink font-body antialiased">
+    <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="glass-nav">
       <div class="site-header">
@@ -178,6 +191,23 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
             </nav>
           </details>
         </div>
+
+        <div class="site-tools">
+          <button
+            type="button"
+            class="site-tool-btn"
+            data-cmd-open
+            aria-label="Open command palette"
+            title="Search & jump (⌘K)"
+          >⌘K</button>
+          <button
+            type="button"
+            class="site-tool-btn"
+            data-sky-toggle
+            aria-label="Atmosphere mode: paper. Click to switch."
+            title="Cycle atmosphere: Paper / Dusk / Night / Live Sky"
+          >☀ paper</button>
+        </div>
       </div>
     </header>
     <main id="main-content" tabindex="-1" class="max-w-6xl mx-auto px-6 py-8 md:py-9 relative z-10" transition:name="main-content" transition:animate="fade">
@@ -208,10 +238,21 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
           title="Click for studio dispatch"
         >✦</button>
         <span class="colophon-easter-note" data-colophon-note aria-live="polite" hidden></span>
+        <button
+          type="button"
+          class="site-tool-btn ml-auto"
+          data-foley-toggle
+          aria-pressed="false"
+          title="Enable subtle procedural studio sound"
+        >🔇 studio sound: off</button>
       </p>
     </footer>
 
+    <CommandPalette />
+
     <script>
+      import { initAtmosphere } from '../scripts/atmosphere';
+      import { initFoley } from '../scripts/foley';
       // --- Scroll reveal (tiles/sections) ---
       function setupReveal() {
         const els = document.querySelectorAll('.reveal:not(.is-visible)');
@@ -324,6 +365,8 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
       }
 
       function initAll() {
+        initAtmosphere();
+        initFoley();
         setupReveal();
         setupKineticType();
         setupSiteIndex();

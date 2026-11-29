@@ -6,6 +6,7 @@ summary: One gold slider drives six live panels at once, each set to its distanc
 file: /projects/grand-unified.html
 image: /images/projects/grand-unified.png
 imageAlt: Six dark panels under one golden slider — a firefly field mid-pulse, a blue-and-white percolation lattice, a solid pink magnet, a purple bifurcation strip, walker trails in three dimensions, and a golden ant trail — all flipped at once.
+tomNote: "This is the centerpiece of Pip's Laboratory — dragging one golden slider and watching six completely different worlds cross their tipping point together."
 ---
 
 Piece after piece in the Allspark can be lined up as the same shape of machine — a simple rule, a dial, and a flip. This page is that line-up, built to be touched: an analogy, offered as a measurement program for testing whether the shared shape is real. One master slider sets the distance from the critical point, and six live systems hang off it. Drag it through zero and they change character together. Scattered fireflies lock into one pulse, plugged holes let the water through, a magnet's spins agree, the logistic map's doublings run out into chaos, the walkers' guarantee of coming home dissolves as the dimension rises, and the ant — on its own slower clock — trades ten thousand steps of mess for a road.

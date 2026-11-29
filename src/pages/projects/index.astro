@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
+import LabConstellation from '../../components/LabConstellation.astro';
 import { getCollection } from 'astro:content';
 
 /*
@@ -915,6 +916,28 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
   </div>
 
 </div>
+  <LabConstellation
+    nodes={entries.map((e) => {
+      const wId = wingOf(e);
+      const w = wingById.get(wId);
+      return {
+        id: e.id,
+        title: e.data.title,
+        wing: wId,
+        wingLabel: w?.label ?? 'The Cabinet',
+        hue: w?.hue ?? 60,
+        kind: kindLabel[e.data.kind] ?? e.data.kind,
+        summary: e.data.summary,
+        num: specimenNo.get(e.id) ?? '00',
+      };
+    })}
+    wings={WINGS.filter((w) => entries.some((e) => wingOf(e) === w.id)).map((w) => ({
+      id: w.id,
+      label: w.label,
+      hue: w.hue,
+    }))}
+  />
+
   <EntryTrail contextLinks={[
     { href: '/game', label: 'Moon Lander', note: 'the other playable thing here' },
     { href: '/art', label: 'Art shelf', note: 'quieter visual experiments' },

@@ -1,6 +1,9 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import photos from '../../data/snoopyPhotos.json';
+
+const firstDrawing = photos[0];
+const latestDrawing = photos[photos.length - 1];
 ---
 
 <Layout
@@ -20,6 +23,49 @@ import photos from '../../data/snoopyPhotos.json';
         are some of my recent ones.
       </p>
     </header>
+
+    {firstDrawing && latestDrawing && (
+      <section class="snoopy-compare" aria-labelledby="snoopy-compare-heading">
+        <div class="snoopy-compare__head">
+          <div>
+            <span class="editorial-kicker">Practice over time · Drawing 01 vs. {String(photos.length).padStart(2, '0')}</span>
+            <h2 id="snoopy-compare-heading">Then &amp; latest.</h2>
+          </div>
+          <p>Drag the divider to compare the very first Snoopy in the sketchbook against the latest one.</p>
+        </div>
+
+        <div class="snoopy-compare__frame" data-snoopy-compare style="--split: 50%">
+          <img
+            src={latestDrawing.thumbnail}
+            alt={`Latest drawing: ${latestDrawing.alt}`}
+            class="snoopy-compare__img snoopy-compare__img--after"
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="snoopy-compare__before">
+            <img
+              src={firstDrawing.thumbnail}
+              alt={`First drawing: ${firstDrawing.alt}`}
+              class="snoopy-compare__img"
+              loading="lazy"
+              decoding="async"
+            />
+          </div>
+          <div class="snoopy-compare__divider" aria-hidden="true"><span>⇄</span></div>
+          <span class="snoopy-compare__tag snoopy-compare__tag--left">№ 01</span>
+          <span class="snoopy-compare__tag snoopy-compare__tag--right">№ {String(photos.length).padStart(2, '0')}</span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value="50"
+            class="snoopy-compare__range"
+            data-snoopy-range
+            aria-label="Compare first Snoopy drawing with latest drawing"
+          />
+        </div>
+      </section>
+    )}
 
     <div class="editorial-art__grid" data-gallery>
       {photos.map((photo, index) => (
@@ -120,5 +166,122 @@ import photos from '../../data/snoopyPhotos.json';
     }
     document.addEventListener('astro:page-load', setupSnoopyGallery);
     setupSnoopyGallery();
+
+    function setupSnoopyCompare() {
+      const frame = document.querySelector<HTMLElement>('[data-snoopy-compare]');
+      const range = document.querySelector<HTMLInputElement>('[data-snoopy-range]');
+      if (!frame || !range || range.dataset.ready) return;
+      range.dataset.ready = 'true';
+      const sync = () => {
+        frame.style.setProperty('--split', `${range.value}%`);
+      };
+      range.addEventListener('input', sync);
+      sync();
+    }
+    document.addEventListener('astro:page-load', setupSnoopyCompare);
+    setupSnoopyCompare();
   </script>
+
+  <style>
+    .snoopy-compare {
+      margin-block: 0 2.5rem;
+      padding: clamp(1.1rem, 3vw, 1.75rem);
+      border: 1px solid var(--color-line);
+      border-radius: 10px;
+      background: var(--color-surface);
+    }
+    .snoopy-compare__head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 0.6rem 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .snoopy-compare__head h2 {
+      margin: 0.2rem 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.4rem, 2.8vw, 1.9rem);
+    }
+    .snoopy-compare__head p {
+      margin: 0;
+      max-width: 24rem;
+      font-size: 0.84rem;
+      color: var(--color-muted);
+    }
+    .snoopy-compare__frame {
+      position: relative;
+      width: min(100%, 34rem);
+      aspect-ratio: 4 / 3;
+      margin-inline: auto;
+      border: 1px solid var(--color-line);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--color-surface-2);
+      user-select: none;
+    }
+    .snoopy-compare__img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+    .snoopy-compare__before {
+      position: absolute;
+      inset: 0;
+      clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
+      pointer-events: none;
+    }
+    .snoopy-compare__divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split, 50%);
+      width: 2px;
+      background: var(--color-accent);
+      pointer-events: none;
+      transform: translateX(-1px);
+    }
+    .snoopy-compare__divider span {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 2rem;
+      height: 2rem;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      background: var(--color-surface);
+      border: 2px solid var(--color-accent);
+      color: var(--color-ink);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+    .snoopy-compare__tag {
+      position: absolute;
+      bottom: 0.6rem;
+      padding: 0.16rem 0.48rem;
+      border-radius: 3px;
+      background: rgba(17, 22, 31, 0.78);
+      color: #f9efdc;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      pointer-events: none;
+    }
+    .snoopy-compare__tag--left { left: 0.6rem; }
+    .snoopy-compare__tag--right { right: 0.6rem; }
+    .snoopy-compare__range {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: ew-resize;
+    }
+  </style>
 </Layout>

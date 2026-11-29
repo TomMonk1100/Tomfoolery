@@ -92,7 +92,7 @@ function fmt(date: Date) {
   <article class="editorial-page editorial-detail">
   <a href={`/${collection}`} class="editorial-detail__back">← {collection}</a>
   <header class="editorial-detail__head">
-  <h1>{d.title}</h1>
+  <h1 transition:name={`entry-title-${collection}-${entry.id}`}>{d.title}</h1>
   <p class="editorial-detail__meta">
     {d.date && <span>{fmt(new Date(d.date))}</span>}
     {d.datePublished && <span>Posted {fmt(new Date(d.datePublished))}</span>}
@@ -105,7 +105,7 @@ function fmt(date: Date) {
   </p>
 
   </header>
-  {d.image && (<img src={d.image} alt={d.imageAlt ?? d.title} class="editorial-detail__image" loading="lazy" />)}
+  {d.image && (<img src={d.image} alt={d.imageAlt ?? d.title} class="editorial-detail__image" loading="lazy" transition:name={`entry-img-${collection}-${entry.id}`} />)}
 
   <div class="editorial-detail__prose prose-body">
     <Content />
