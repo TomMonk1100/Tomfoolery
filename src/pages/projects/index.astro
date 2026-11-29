@@ -1212,9 +1212,11 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
       .room[data-active="cabinet"] .room-station[data-station="cabinet"] .room-station__plate { display: block; }
       .room-panel {
         position: fixed; top: auto; left: 0; right: 0; bottom: 0; width: auto;
-        max-height: 74dvh; border-left: 0; border-top: 3px solid var(--panel-accent, rgba(231, 220, 200, 0.2));
+        max-height: 48dvh; border-left: 0; border-top: 3px solid var(--panel-accent, rgba(231, 220, 200, 0.2));
         border-radius: 18px 18px 0 0; animation-name: room-sheet-up;
       }
+      .room-panel__head { padding: 0.85rem 1rem 0.7rem; }
+      .room-panel__body { padding: 0.85rem 1rem 1.1rem; }
       @keyframes room-sheet-up { from { transform: translateY(30px); opacity: 0; } }
       .room-bubble { font-size: 0.86rem; }
       .room-station__plate { bottom: 3px; }
@@ -1505,6 +1507,8 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
         const listView = document.querySelector('[data-listview]');
         const viewBtns = [...document.querySelectorAll('[data-view-btn]')];
         const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const MOBILE_MQ = window.matchMedia('(max-width: 56rem)');
+        const roomWrap = roomView.querySelector('.room-wrap');
         const HOME = { x: 51, y: 88.42 };
         const WELCOME = "Welcome in! I'm Pip — this is my laboratory. Click a bench, the tank, the window, the big machine… and I'll walk over and show you what's there.";
         const HELLOS = [
@@ -1580,6 +1584,51 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           sheets.forEach((el, key) => { el.hidden = key !== id; });
         };
 
+        const FOCUSABLE_SEL =
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+        const getPanelFocusable = () =>
+          [...panel.querySelectorAll(FOCUSABLE_SEL)].filter(
+            (el) => !el.hidden && !el.closest('[hidden]') && el.getClientRects().length > 0
+          );
+
+        /* Compute the rightmost % coordinate Pip can stand at on desktop so
+           his rendered silhouette (including depth scale) stays clear of the
+           open right-hand panel at any viewport width. */
+        const getDesktopSafeMaxX = () => {
+          const roomW = room.clientWidth;
+          const panelW = panel.offsetWidth;
+          if (!roomW || !panelW) return 52;
+          const pipHalf = (pip.offsetWidth || roomW * 0.11) * 0.55;
+          const gap = 16;
+          const maxPx = roomW - panelW - pipHalf - gap;
+          return Math.max(12, Math.min(88, (maxPx / roomW) * 100));
+        };
+
+        /* On mobile, pan the room horizontally to Pip's station and scroll
+           vertically so Pip stands clearly above the bottom sheet. */
+        const keepPipVisibleOnMobile = (targetX, targetY) => {
+          if (!MOBILE_MQ.matches) return;
+          const behavior = RM.matches ? 'auto' : 'smooth';
+          if (roomWrap && roomWrap.scrollWidth > roomWrap.clientWidth + 4) {
+            const pipPxX = (targetX / 100) * room.offsetWidth;
+            const desiredLeft = Math.max(
+              0,
+              Math.min(roomWrap.scrollWidth - roomWrap.clientWidth, pipPxX - roomWrap.clientWidth / 2)
+            );
+            roomWrap.scrollTo({ left: desiredLeft, behavior });
+          }
+          requestAnimationFrame(() => {
+            if (panel.hidden || !MOBILE_MQ.matches) return;
+            const roomRect = room.getBoundingClientRect();
+            const pipFeetDocY = window.scrollY + roomRect.top + (targetY / 100) * room.offsetHeight;
+            const sheetTop = window.innerHeight - panel.offsetHeight;
+            const targetScrollY = Math.max(0, pipFeetDocY - sheetTop + 16);
+            if (pipFeetDocY - window.scrollY > sheetTop - 12) {
+              window.scrollTo({ top: targetScrollY, behavior });
+            }
+          });
+        };
+
         const openStation = (btn) => {
           interacted = true; idle = 0; lastBtn = btn;
           const id = btn.dataset.station;
@@ -1589,20 +1638,33 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           panelTitle.textContent = btn.dataset.title || '';
           blurb.textContent = btn.dataset.blurb || '';
           panel.hidden = false;
+          panel.setAttribute('aria-modal', 'true');
           panel.style.setProperty('--panel-accent', btn.dataset.accent || '#e7b568');
+          closeBtn.focus({ preventScroll: true });
           const sx = parseFloat(btn.dataset.spotX);
           const sy = parseFloat(btn.dataset.spotY);
           const arrive = () => {
             say(btn.dataset.line || '', false, 16000);
             wave();
-            closeBtn.focus({ preventScroll: true });
+            if (!panel.hidden && !panel.contains(document.activeElement)) {
+              closeBtn.focus({ preventScroll: true });
+            }
           };
+          if (MOBILE_MQ.matches) {
+            keepPipVisibleOnMobile(sx, sy);
+            moveTo(sx, sy, arrive);
+            return;
+          }
+          const safeMaxX = getDesktopSafeMaxX();
           moveTo(sx, sy, () => {
             /* Right-side stations sit where the sheet lands: Pip steps
-               aside to present, so he is never hidden behind his own panel,
-               and his bubble re-anchors clear of the sheet too. */
-            if (sx > 60) {
-              moveTo(58.5, sy, () => { bubble.style.left = '40%'; arrive(); });
+               aside to present, so he is never hidden behind or overlapping
+               his own panel, and his bubble re-anchors clear of the sheet. */
+            if (sx > safeMaxX) {
+              moveTo(safeMaxX, sy, () => {
+                bubble.style.left = `${Math.max(22, Math.min(34, safeMaxX - 18))}%`;
+                arrive();
+              });
             } else arrive();
           });
         };
@@ -1610,6 +1672,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
         const closePanel = (goHome = true) => {
           if (panel.hidden) return;
           panel.hidden = true;
+          panel.setAttribute('aria-modal', 'false');
           room.dataset.active = '';
           hush();
           if (goHome) moveTo(HOME.x, HOME.y);
@@ -1617,9 +1680,35 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           else searchInput?.focus({ preventScroll: true });
         };
         closeBtn.addEventListener('click', () => closePanel(true));
-        document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && !panel.hidden) closePanel(true);
-        });
+        const onDocumentKeyDown = (e) => {
+          if (panel.hidden) return;
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closePanel(true);
+            return;
+          }
+          if (e.key !== 'Tab') return;
+          const searchOpen = Boolean(sheets.get('search') && !sheets.get('search').hidden);
+          if (searchOpen && document.activeElement === searchInput && e.shiftKey) return;
+          const focusables = getPanelFocusable();
+          if (focusables.length === 0) {
+            e.preventDefault();
+            return;
+          }
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (!panel.contains(document.activeElement)) {
+            e.preventDefault();
+            (e.shiftKey ? last : first).focus({ preventScroll: true });
+          } else if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus({ preventScroll: true });
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus({ preventScroll: true });
+          }
+        };
+        document.addEventListener('keydown', onDocumentKeyDown);
 
         roomView.querySelectorAll('[data-station]').forEach((btn) => {
           btn.addEventListener('click', () => openStation(btn));
@@ -1689,7 +1778,9 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
             panelTitle.textContent = 'Search the laboratory';
             blurb.textContent = 'Every piece in the room is in this index — the keystone, the fresh bench and all the benches.';
             panel.hidden = false;
-            moveTo(HOME.x, HOME.y, () => {
+            panel.setAttribute('aria-modal', 'false');
+            const searchX = MOBILE_MQ.matches ? HOME.x : Math.min(HOME.x, getDesktopSafeMaxX());
+            moveTo(searchX, HOME.y, () => {
               say(hits.length
                 ? `Found ${hits.length}. They're listed in the panel — tap one to open it.`
                 : `Nothing by that name in here. Try “flock”, “tide” or “tone”.`);
@@ -1704,7 +1795,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           if (listView) listView.hidden = !list;
           viewBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewBtn === v)));
           if (searchbox) searchbox.style.visibility = list ? 'hidden' : '';
-          if (list) { panel.hidden = true; hush(); }
+          if (list) { panel.hidden = true; panel.setAttribute('aria-modal', 'false'); hush(); }
           if (store) { try { localStorage.setItem('pip-lab-view', v); } catch { /* private mode */ } }
         };
         viewBtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.viewBtn)));
@@ -1722,7 +1813,10 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
             say(HINTS[hintIdx++ % HINTS.length], true);
           }
         }, 1000);
-        document.addEventListener('astro:before-swap', () => window.clearInterval(idleTimer), { once: true });
+        document.addEventListener('astro:before-swap', () => {
+          window.clearInterval(idleTimer);
+          document.removeEventListener('keydown', onDocumentKeyDown);
+        }, { once: true });
 
         requestAnimationFrame(() => {
           const wrap = roomView.querySelector('.room-wrap');
