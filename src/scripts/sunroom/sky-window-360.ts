@@ -78,8 +78,8 @@ const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 
 const PANO_IMAGE_SRC = '/images/sunroom/breckenridge-360.webp';
 const PANO_DEFAULT_W = 3600;
-const PANO_DEFAULT_H = 476;
-const PANO_HORIZON_FRAC = 264 / 476; // 0.5546218487...
+const PANO_DEFAULT_H = 508;
+const PANO_HORIZON_FRAC = 296 / 508; // 0.582677...
 
 const SAT_HIT_RADIUS_PX = 26;
 const PLANET_HIT_RADIUS_PX = 22;
@@ -138,6 +138,16 @@ interface LitWindow {
 interface BridgeVehicle {
   t0: number;
   speedTPerSec: number; // fraction of bridge length per sec (signed)
+  laneOffsetFrac: number;
+  kind: 'pickup' | 'sedan';
+  bodyRgb: RGB;
+}
+
+interface FarmRoadVehicle {
+  t0: number;
+  speedTPerSec: number; // + approaching foreground, - receding to hills
+  kind: 'pickup' | 'sedan';
+  bodyRgb: RGB;
 }
 
 // ---------------------------------------------------------------------------
@@ -475,33 +485,49 @@ void main() {
   float cosMoon = max(dot(viewDir, moonDir), 0.0);
   sky += vec3(0.32, 0.40, 0.56) * pow(cosMoon, 36.0) * 0.28 * moonVis;
 
-  // 5. Drifting volumetric-lit clouds
+  // 5. Richer, luminous drifting West Texas cumulus & high cirrus streaks
   if (altClamped > 0.2) {
-    vec2 cloudPlane = viewDir.xz / (max(viewDir.y, 0.03) + 0.16);
-    vec2 wind = vec2(u_cloudTime * 0.018, u_cloudTime * 0.006);
-    float c1 = fbm4(cloudPlane * 1.15 + wind);
-    float c2 = fbm4(cloudPlane * 2.45 - wind * 0.6 + vec2(5.2, 1.9));
-    float densityRaw = c1 * 0.72 + c2 * 0.28;
-    float horizonFade = smoothstep(0.5, 9.5, altClamped);
-    float cloudAlpha = smoothstep(0.50, 0.78, densityRaw) * horizonFade * 0.74;
+    vec2 cloudPlane = viewDir.xz / (max(viewDir.y, 0.04) + 0.18);
+    vec2 wind = vec2(u_cloudTime * 0.016, u_cloudTime * 0.005);
 
-    vec2 sunStep = normalize(sunDir.xz + vec2(0.0001)) * 0.085;
-    float densitySun = fbm4((cloudPlane + sunStep) * 1.15 + wind) * 0.72 + c2 * 0.28;
-    float rimLit = clamp((densityRaw - densitySun) * 4.2 + 0.58, 0.0, 1.0);
-    float forwardScatter = pow(cosSunPos, 5.0) * sunVisible;
+    // Layer A: High wispy cirrus streaks
+    vec2 cirrusUv = vec2(cloudPlane.x * 0.65 + cloudPlane.y * 0.35, cloudPlane.y * 2.15 - cloudPlane.x * 0.45);
+    float ciWarp = fbm4(cirrusUv * 0.9 + wind * 0.4);
+    float cirrusRaw = fbm4(cirrusUv * 1.65 + vec2(ciWarp * 0.65, -ciWarp * 0.4) + wind * 0.8);
+    float cirrusFade = smoothstep(3.0, 18.0, altClamped);
+    float cirrusAlpha = smoothstep(0.47, 0.76, cirrusRaw) * cirrusFade * 0.36;
 
-    vec3 dayCloudBase = vec3(0.60, 0.68, 0.79);
+    // Layer B: Sculpted fair-weather cumulus puffs with billow detail
+    float c1 = fbm4(cloudPlane * 0.95 + wind);
+    float c2 = fbm4(cloudPlane * 2.15 - wind * 0.55 + vec2(5.2, 1.9));
+    float c3 = fbm4(cloudPlane * 4.30 + wind * 1.15 + vec2(11.4, 3.7));
+    float densityRaw = c1 * 0.60 + c2 * 0.28 + c3 * 0.12;
+    float horizonFade = smoothstep(0.6, 10.5, altClamped);
+    float cloudAlpha = smoothstep(0.43, 0.72, densityRaw) * horizonFade * 0.84;
+
+    vec2 sunStep = normalize(sunDir.xz + vec2(0.0001)) * 0.095;
+    float densitySun = fbm4((cloudPlane + sunStep) * 0.95 + wind) * 0.60 + c2 * 0.28 + c3 * 0.12;
+    float rimLit = clamp((densityRaw - densitySun) * 4.6 + 0.54, 0.0, 1.0);
+    float topHighlight = smoothstep(0.48, 0.76, densityRaw) * smoothstep(2.0, 26.0, altClamped);
+    float forwardScatter = pow(cosSunPos, 4.5) * sunVisible;
+
+    vec3 dayCloudBase = vec3(0.66, 0.73, 0.84);
     vec3 dayCloudRim = vec3(1.00, 0.98, 0.94);
-    vec3 goldCloudBase = vec3(0.56, 0.36, 0.42);
-    vec3 goldCloudRim = vec3(1.00, 0.80, 0.52);
-    vec3 nightCloudBase = vec3(0.07, 0.10, 0.17);
-    vec3 nightCloudRim = vec3(0.20, 0.27, 0.40);
+    vec3 goldCloudBase = vec3(0.54, 0.35, 0.45);
+    vec3 goldCloudCoral = vec3(0.96, 0.56, 0.42);
+    vec3 goldCloudRim = vec3(1.00, 0.83, 0.50);
+    vec3 nightCloudBase = vec3(0.07, 0.11, 0.19);
+    vec3 nightCloudRim = vec3(0.26, 0.34, 0.49);
 
-    vec3 cBase = (dayCloudBase * dayW + goldCloudBase * (goldenW + twilightW * 0.7) + nightCloudBase * nightW) / totalW;
-    vec3 cRim = (dayCloudRim * dayW + goldCloudRim * (goldenW + twilightW * 0.7) + nightCloudRim * nightW) / totalW;
+    vec3 cGold = mix(goldCloudCoral, goldCloudRim, clamp(rimLit * 0.8 + forwardScatter * 0.45, 0.0, 1.0));
+    vec3 cBase = (dayCloudBase * dayW + goldCloudBase * (goldenW + twilightW * 0.75) + nightCloudBase * nightW) / totalW;
+    vec3 cRim = (dayCloudRim * dayW + cGold * (goldenW + twilightW * 0.75) + nightCloudRim * nightW) / totalW;
 
-    vec3 cloudCol = mix(cBase, cRim, clamp(rimLit + forwardScatter * 0.55, 0.0, 1.0));
-    float nightCloudAtten = mix(1.0, 0.42 + 0.45 * u_moonFrac, nightW);
+    float nightCloudAtten = mix(1.0, 0.30 + 0.42 * u_moonFrac, nightW);
+    vec3 cirrusCol = mix(cBase, cRim, 0.82);
+    sky = mix(sky, cirrusCol, cirrusAlpha * nightCloudAtten * 0.85);
+
+    vec3 cloudCol = mix(cBase, cRim, clamp(rimLit * 0.82 + topHighlight * 0.22 + forwardScatter * 0.52, 0.0, 1.0));
     sky = mix(sky, cloudCol, cloudAlpha * nightCloudAtten);
   }
 
@@ -730,27 +756,74 @@ function createSkyDomeRenderer(
       ctx.restore();
     }
 
-    const cloudBase: RGB = lerpRgb(
-      lerpRgb([22, 32, 52], [185, 118, 112], goldenFactor),
-      [252, 250, 244],
+    const cloudShadowCol: RGB = lerpRgb(
+      lerpRgb([22, 34, 58], [148, 92, 114], goldenFactor),
+      [168, 184, 212],
       dayFactor
     );
-    const cloudAlpha = lerp(0.14, 0.26, dayFactor + goldenFactor * 0.5);
-    for (let i = 0; i < 14; i++) {
-      const baseAz = wrap360(i * 27.5 + cloudTime * 0.8 + (i % 3) * 7);
+    const cloudLitCol: RGB = lerpRgb(
+      lerpRgb([68, 88, 126], [255, 198, 120], goldenFactor),
+      [255, 251, 242],
+      dayFactor
+    );
+    const nightCloudScale = lerp(1.0, 0.32 + 0.38 * lighting.moonFrac, nightFactor);
+
+    // High wispy cirrus streaks wrapping 360°
+    const cirrusAlpha = lerp(0.14, 0.26, dayFactor + goldenFactor * 0.65) * nightCloudScale;
+    for (let i = 0; i < 10; i++) {
+      const baseAz = wrap360(i * 36 + 11 + cloudTime * 0.45);
       const dAz = wrap180(baseAz - viewAz);
-      if (Math.abs(dAz) > 75) continue;
+      if (Math.abs(dAz) > 80) continue;
       const cx = width * (0.5 + dAz / FOV_DEG);
-      const cy = horizonY * (0.24 + ((i * 37) % 100) / 210);
-      const rw = 85 + (i % 4) * 38;
-      const rh = 16 + (i % 3) * 8;
-      const cg = ctx.createRadialGradient(cx, cy - rh * 0.2, rh * 0.2, cx, cy, rw);
-      cg.addColorStop(0, rgbStr(cloudBase, cloudAlpha));
-      cg.addColorStop(1, rgbStr(cloudBase, 0));
+      const cy = horizonY * (0.14 + ((i * 29) % 100) / 310);
+      const rw = 115 + (i % 3) * 42;
+      const rh = 7 + (i % 2) * 4;
+      const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, rw);
+      cg.addColorStop(0, rgbStr(cloudLitCol, cirrusAlpha));
+      cg.addColorStop(1, rgbStr(cloudLitCol, 0));
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.08 + (i % 3) * 0.04);
       ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, rw, rh, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Layered multi-puff fair-weather West Texas cumulus banks wrapping 360°
+    const cumulusAlpha = lerp(0.28, 0.48, dayFactor + goldenFactor * 0.6) * nightCloudScale;
+    for (let i = 0; i < 14; i++) {
+      const baseAz = wrap360(i * 25.7 + cloudTime * 0.72 + (i % 3) * 5);
+      const dAz = wrap180(baseAz - viewAz);
+      if (Math.abs(dAz) > 82) continue;
+      const cx = width * (0.5 + dAz / FOV_DEG);
+      const cy = horizonY * (0.30 + ((i * 41) % 100) / 215);
+      const span = 56 + (i % 4) * 20;
+      const sunShift = Math.sin(((sunAz - baseAz) * Math.PI) / 180) * 8;
+
+      const puffs: ReadonlyArray<readonly [number, number, number, number, boolean]> = [
+        [-span * 0.44, 4, span * 0.42, 12, false],
+        [span * 0.42, 5, span * 0.38, 11, false],
+        [0, 3, span * 0.54, 15, false],
+        [-span * 0.22 + sunShift * 0.4, -5, span * 0.36, 13, true],
+        [span * 0.16 + sunShift * 0.5, -7, span * 0.40, 15, true],
+      ];
+
+      for (const [ox, oy, rx, ry, isTop] of puffs) {
+        const px = cx + ox;
+        const py = cy + oy;
+        const col = isTop ? cloudLitCol : cloudShadowCol;
+        const a = isTop ? cumulusAlpha : cumulusAlpha * 0.76;
+        const pg = ctx.createRadialGradient(px, py - ry * 0.25, ry * 0.15, px, py, rx);
+        pg.addColorStop(0, rgbStr(col, a));
+        pg.addColorStop(0.58, rgbStr(col, a * 0.55));
+        pg.addColorStop(1, rgbStr(col, 0));
+        ctx.fillStyle = pg;
+        ctx.beginPath();
+        ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
@@ -1589,11 +1662,12 @@ function buildBurchHotelWindows(): LitWindow[] {
   const rand = seededRand(192901);
   const windows: LitWindow[] = [];
   const tints = ['#ffd782', '#ffbe5c', '#ffe6a6', '#ffc970'];
-  // 10-Story Burch Hotel brick facade: az 331.5..341.8, yFrac 0.19..0.52
-  const bayAzimuths = [332.0, 333.85, 335.7, 337.55, 339.4, 341.25];
+  // 10-Story Burch Hotel cream-stucco floors BELOW dark-brown crown fascia:
+  // az 332.0..341.2, yFrac 0.265..0.555
+  const bayAzimuths = [332.25, 333.95, 335.65, 337.35, 339.05, 340.75];
   const floors = 9;
   for (let f = 0; f < floors; f++) {
-    const yFrac = lerp(0.195, 0.515, f / (floors - 1));
+    const yFrac = lerp(0.268, 0.548, f / (floors - 1));
     const availableBays = bayAzimuths.slice();
     const countOnFloor = f % 3 === 1 ? 3 : 2 + (rand() > 0.55 ? 1 : 0);
     for (let k = 0; k < countOnFloor && availableBays.length > 0; k++) {
@@ -1603,7 +1677,7 @@ function buildBurchHotelWindows(): LitWindow[] {
         az,
         yFrac,
         wDeg: 0.44 + rand() * 0.12,
-        hFrac: 0.014 + rand() * 0.004,
+        hFrac: 0.013 + rand() * 0.004,
         tint: tints[Math.floor(rand() * tints.length)],
         alpha: 0.68 + rand() * 0.28,
         phase: rand() * Math.PI * 2,
@@ -1615,29 +1689,48 @@ function buildBurchHotelWindows(): LitWindow[] {
 
 const BURCH_HOTEL_WINDOWS = buildBurchHotelWindows();
 
-const WALKER_STOREFRONTS: readonly LitWindow[] = [
-  { az: 338.8, yFrac: 0.525, wDeg: 0.9, hFrac: 0.022, tint: '#ffc773', alpha: 0.78, phase: 0.4 },
-  { az: 340.6, yFrac: 0.526, wDeg: 1.1, hFrac: 0.022, tint: '#ffe09c', alpha: 0.85, phase: 1.7 },
-  { az: 342.4, yFrac: 0.525, wDeg: 0.9, hFrac: 0.020, tint: '#ffb95e', alpha: 0.72, phase: 2.9 },
-  { az: 10.4, yFrac: 0.522, wDeg: 1.0, hFrac: 0.022, tint: '#ffd282', alpha: 0.80, phase: 0.8 },
-  { az: 12.8, yFrac: 0.525, wDeg: 1.2, hFrac: 0.022, tint: '#ffe3a8', alpha: 0.75, phase: 2.1 },
-  { az: 15.6, yFrac: 0.524, wDeg: 0.9, hFrac: 0.021, tint: '#ffc36e', alpha: 0.82, phase: 3.5 },
-  { az: 18.8, yFrac: 0.527, wDeg: 1.1, hFrac: 0.020, tint: '#ffd68a', alpha: 0.74, phase: 4.2 },
-  { az: 21.8, yFrac: 0.528, wDeg: 0.9, hFrac: 0.020, tint: '#ffb960', alpha: 0.70, phase: 5.1 },
+const WALKER_STOREFRONT_WINDOWS: readonly LitWindow[] = [
+  { az: 338.8, yFrac: 0.556, wDeg: 0.9, hFrac: 0.020, tint: '#ffc773', alpha: 0.78, phase: 0.4 },
+  { az: 340.6, yFrac: 0.558, wDeg: 1.1, hFrac: 0.020, tint: '#ffe09c', alpha: 0.85, phase: 1.7 },
+  { az: 342.4, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffb95e', alpha: 0.72, phase: 2.9 },
+  { az: 10.4, yFrac: 0.554, wDeg: 1.0, hFrac: 0.020, tint: '#ffd282', alpha: 0.80, phase: 0.8 },
+  { az: 12.8, yFrac: 0.558, wDeg: 1.2, hFrac: 0.020, tint: '#ffe3a8', alpha: 0.75, phase: 2.1 },
+  { az: 15.6, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffc36e', alpha: 0.82, phase: 3.5 },
+  { az: 18.8, yFrac: 0.560, wDeg: 1.1, hFrac: 0.019, tint: '#ffd68a', alpha: 0.74, phase: 4.2 },
+  { az: 21.8, yFrac: 0.562, wDeg: 0.9, hFrac: 0.018, tint: '#ffb960', alpha: 0.70, phase: 5.1 },
 ];
 
 const COURTHOUSE_WINDOWS: readonly LitWindow[] = [
-  { az: 356.2, yFrac: 0.468, wDeg: 0.52, hFrac: 0.022, tint: '#ffd88a', alpha: 0.78, phase: 0.5 },
-  { az: 358.4, yFrac: 0.468, wDeg: 0.52, hFrac: 0.022, tint: '#ffe4a8', alpha: 0.84, phase: 1.1 },
-  { az: 1.4, yFrac: 0.492, wDeg: 0.56, hFrac: 0.024, tint: '#ffe8b4', alpha: 0.82, phase: 2.2 },
-  { az: 4.5, yFrac: 0.468, wDeg: 0.52, hFrac: 0.022, tint: '#ffd584', alpha: 0.76, phase: 3.1 },
-  { az: 7.2, yFrac: 0.472, wDeg: 0.52, hFrac: 0.020, tint: '#ffc972', alpha: 0.72, phase: 4.4 },
+  { az: 356.2, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd88a', alpha: 0.78, phase: 0.5 },
+  { az: 358.4, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffe4a8', alpha: 0.84, phase: 1.1 },
+  { az: 1.4, yFrac: 0.518, wDeg: 0.56, hFrac: 0.022, tint: '#ffe8b4', alpha: 0.82, phase: 2.2 },
+  { az: 4.5, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd584', alpha: 0.76, phase: 3.1 },
+  { az: 7.2, yFrac: 0.488, wDeg: 0.52, hFrac: 0.019, tint: '#ffc972', alpha: 0.72, phase: 4.4 },
 ];
 
+const BARN_LANTERN = {
+  az: 100.5,
+  yFrac: 0.61,
+} as const;
+
 const BRIDGE_VEHICLES: readonly BridgeVehicle[] = [
-  { t0: 0.14, speedTPerSec: 0.036 },
-  { t0: 0.62, speedTPerSec: -0.044 },
-  { t0: 0.79, speedTPerSec: 0.028 },
+  { t0: 0.08, speedTPerSec: 0.022, laneOffsetFrac: 0.0025, kind: 'pickup', bodyRgb: [224, 226, 230] },
+  { t0: 0.25, speedTPerSec: -0.026, laneOffsetFrac: -0.0025, kind: 'sedan', bodyRgb: [72, 92, 118] },
+  { t0: 0.43, speedTPerSec: 0.031, laneOffsetFrac: 0.0025, kind: 'sedan', bodyRgb: [158, 66, 56] },
+  { t0: 0.69, speedTPerSec: -0.034, laneOffsetFrac: -0.0025, kind: 'pickup', bodyRgb: [194, 168, 128] },
+  { t0: 0.81, speedTPerSec: 0.026, laneOffsetFrac: 0.0025, kind: 'pickup', bodyRgb: [58, 66, 78] },
+];
+
+const FARM_ROAD_WAYPOINTS: ReadonlyArray<readonly [number, number]> = [
+  [78.5, 0.635],
+  [69.5, 0.725],
+  [58.0, 0.870],
+  [48.5, 0.990],
+];
+
+const FARM_ROAD_VEHICLES: readonly FarmRoadVehicle[] = [
+  { t0: 0.22, speedTPerSec: 0.055, kind: 'pickup', bodyRgb: [164, 64, 54] },
+  { t0: 0.74, speedTPerSec: -0.048, kind: 'sedan', bodyRgb: [212, 214, 218] },
 ];
 
 interface PanoramaGeometry {
@@ -1730,6 +1823,129 @@ function drawLitWindows(
   }
 }
 
+function drawWestTexasBirds(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  viewAz: number,
+  lighting: SkyLighting,
+  animTime: number,
+  prefersReducedMotion: boolean
+): void {
+  const t = prefersReducedMotion ? 0 : animTime;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, metrics.width, metrics.horizonY + 6);
+  ctx.clip();
+
+  // 1. Daytime & Golden Hour: 2 lazy soaring West Texas red-tailed hawks + 6 distant lake birds
+  if (lighting.sunAlt > -0.5) {
+    const dayBirdAlpha = smoothstep(-0.5, 3.0, lighting.sunAlt);
+    const birdCol = lerpRgb([46, 36, 32], [28, 30, 38], lighting.dayFactor);
+
+    // 2 Soaring Hawks over East ranch hills & South oak meadow (az 100..185, alt 16..32)
+    const hawks: ReadonlyArray<{
+      centerAz: number;
+      centerAlt: number;
+      rxDeg: number;
+      ryDeg: number;
+      speed: number;
+      phase: number;
+      spanPx: number;
+    }> = [
+      { centerAz: 126, centerAlt: 25, rxDeg: 16, ryDeg: 5.0, speed: 0.14, phase: 0.4, spanPx: 14 },
+      { centerAz: 162, centerAlt: 21, rxDeg: 14, ryDeg: 4.2, speed: 0.11, phase: 2.7, spanPx: 12 },
+    ];
+
+    for (const h of hawks) {
+      const ang = t * h.speed + h.phase;
+      const az = h.centerAz + Math.sin(ang) * h.rxDeg;
+      const alt = h.centerAlt + Math.sin(ang * 2) * h.ryDeg;
+      const proj = projectSkyPoint(az, alt, viewAz, metrics);
+      if (Math.abs(proj.deltaAz) > FOV_DEG * 0.56) continue;
+
+      const vx = Math.cos(ang);
+      const bankTilt = clamp(vx * 0.28, -0.32, 0.32);
+      const lazyFlap = Math.sin(t * 1.9 + h.phase) * 0.18 + 0.12;
+      const w = h.spanPx * 0.5;
+
+      ctx.save();
+      ctx.translate(proj.x, proj.y);
+      ctx.rotate(bankTilt);
+      ctx.strokeStyle = rgbStr(birdCol, 0.78 * dayBirdAlpha);
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-w, -w * 0.28 * (1 + lazyFlap));
+      ctx.quadraticCurveTo(-w * 0.46, -w * 0.42 * (1 + lazyFlap), 0, 0);
+      ctx.quadraticCurveTo(w * 0.46, -w * 0.42 * (1 + lazyFlap), w, -w * 0.28 * (1 + lazyFlap));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Loose flock of 6 distant lake birds drifting across Hubbard Creek Reservoir & Lake Daniel (az 198..292, alt 5..15)
+    const LAKE_AZ_MIN = 198;
+    const LAKE_AZ_MAX = 292;
+    const LAKE_SPAN = LAKE_AZ_MAX - LAKE_AZ_MIN;
+    for (let i = 0; i < 6; i++) {
+      const rawU = (0.12 + i * 0.145 + t * (0.011 + (i % 2) * 0.003)) % 1;
+      const az = LAKE_AZ_MIN + rawU * LAKE_SPAN;
+      const alt = 7.2 + (i % 3) * 2.5 + Math.sin(t * 0.7 + i * 1.3) * 1.1;
+      const proj = projectSkyPoint(az, alt, viewAz, metrics);
+      if (Math.abs(proj.deltaAz) > FOV_DEG * 0.56) continue;
+
+      const edgeFade = smoothstep(0, 0.08, rawU) * smoothstep(1, 0.92, rawU);
+      const flap = Math.sin(t * 4.4 + i * 1.45);
+      const wingY = -2.2 * flap;
+      const halfSpan = 3.8 + (i % 2) * 1.1;
+
+      ctx.strokeStyle = rgbStr(birdCol, 0.62 * dayBirdAlpha * edgeFade);
+      ctx.lineWidth = 1.15;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(proj.x - halfSpan, proj.y + wingY);
+      ctx.quadraticCurveTo(proj.x - halfSpan * 0.45, proj.y - Math.abs(wingY) * 0.4 - 1.2, proj.x, proj.y);
+      ctx.quadraticCurveTo(proj.x + halfSpan * 0.45, proj.y - Math.abs(wingY) * 0.4 - 1.2, proj.x + halfSpan, proj.y + wingY);
+      ctx.stroke();
+    }
+  }
+
+  // 2. Dusk Twilight (sunAlt between -5 and +2.5): 5-6 agile dusk swifts / bats above South oak meadow (az 145..210, alt 4..14)
+  if (lighting.sunAlt > -5.2 && lighting.sunAlt < 2.8) {
+    const swiftAlpha =
+      smoothstep(-5.2, -2.5, lighting.sunAlt) * (1 - smoothstep(0.2, 2.8, lighting.sunAlt));
+    if (swiftAlpha > 0.02) {
+      for (let i = 0; i < 6; i++) {
+        const phase = i * 1.25;
+        const az = 177.5 + Math.sin(t * (0.42 + (i % 3) * 0.09) + phase) * 29;
+        const alt = 8.8 + Math.sin(t * (0.95 + (i % 2) * 0.3) + phase * 1.7) * 4.2;
+        const proj = projectSkyPoint(az, alt, viewAz, metrics);
+        if (Math.abs(proj.deltaAz) > FOV_DEG * 0.56) continue;
+
+        const flap = Math.sin(t * 11.5 + i * 2.1);
+        const wingY = -2.4 * flap;
+        const halfSpan = 3.6 + (i % 2) * 0.8;
+        const tilt = Math.cos(t * 0.45 + phase) * 0.25;
+
+        ctx.save();
+        ctx.translate(proj.x, proj.y);
+        ctx.rotate(tilt);
+        ctx.strokeStyle = `rgba(18, 22, 36, ${(0.76 * swiftAlpha).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-halfSpan, wingY);
+        ctx.quadraticCurveTo(-halfSpan * 0.45, -1.6, 0, 0);
+        ctx.quadraticCurveTo(halfSpan * 0.45, -1.6, halfSpan, wingY);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
 function drawBreckenridgeNightLights(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
@@ -1745,7 +1961,7 @@ function drawBreckenridgeNightLights(
 
   ctx.save();
 
-  // 1. 10-Story Burch Hotel (az 331..343, yFrac 0.17..0.54)
+  // 1. 10-Story Burch Hotel cream-stucco windows (az 332.0..341.2, yFrac 0.265..0.555)
   drawLitWindows(
     ctx,
     metrics,
@@ -1758,14 +1974,49 @@ function drawBreckenridgeNightLights(
     1.1
   );
 
+  // 1B. Iconic Glowing Emerald-Green Buckaroos "B" on Burch Hotel roof (az 338.15, yCenterFrac 0.0581)
+  if (lighting.nightFactor > 0.05) {
+    const bDelta = wrap180(338.15 - viewAz);
+    if (Math.abs(bDelta) <= FOV_DEG * 0.56) {
+      const bx = metrics.width * (0.5 + bDelta / FOV_DEG);
+      const by = geom.stripTopY + 0.0581 * geom.stripDrawH;
+      const bHeight = Math.max(10, (0.1102 - 0.0059) * geom.stripDrawH);
+      const bStrength = smoothstep(0.05, 0.55, lighting.nightFactor);
+
+      const outerR = bHeight * 1.45;
+      const emeraldAura = ctx.createRadialGradient(bx, by, 1, bx, by, outerR);
+      emeraldAura.addColorStop(0, `rgba(62, 255, 142, ${(0.52 * bStrength).toFixed(3)})`);
+      emeraldAura.addColorStop(0.42, `rgba(34, 232, 114, ${(0.24 * bStrength).toFixed(3)})`);
+      emeraldAura.addColorStop(1, 'rgba(34, 232, 114, 0)');
+      ctx.fillStyle = emeraldAura;
+      ctx.beginPath();
+      ctx.arc(bx, by, outerR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.font = `900 ${Math.round(bHeight * 0.88)}px Georgia, "Times New Roman", serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = `rgba(34, 232, 114, ${(0.95 * bStrength).toFixed(3)})`;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = `rgba(52, 246, 130, ${(0.92 * bStrength).toFixed(3)})`;
+      ctx.fillText('B', bx, by + 0.5);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = `rgba(186, 255, 212, ${(0.45 * bStrength).toFixed(3)})`;
+      ctx.lineWidth = 0.75;
+      ctx.strokeText('B', bx, by + 0.5);
+      ctx.restore();
+    }
+  }
+
   // 2. Stephens County Courthouse (az 353..12) uplight + Walker Street Storefronts (338..344, 9..24)
   {
     const courtDelta = wrap180(2.5 - viewAz);
     if (Math.abs(courtDelta) <= FOV_DEG * 0.64) {
       const cx = metrics.width * (0.5 + courtDelta / FOV_DEG);
-      const cy = geom.stripTopY + 0.505 * geom.stripDrawH;
+      const cy = geom.stripTopY + 0.525 * geom.stripDrawH;
       const rx = Math.max(18, (9.5 / FOV_DEG) * metrics.width);
-      const ry = Math.max(14, 0.105 * geom.stripDrawH);
+      const ry = Math.max(14, 0.10 * geom.stripDrawH);
       const uplight = ctx.createRadialGradient(cx, cy + ry * 0.35, 2, cx, cy, Math.max(rx, ry));
       uplight.addColorStop(0, `rgba(255, 206, 134, ${(0.24 * lightsAlpha).toFixed(3)})`);
       uplight.addColorStop(0.55, `rgba(255, 180, 96, ${(0.10 * lightsAlpha).toFixed(3)})`);
@@ -1794,17 +2045,17 @@ function drawBreckenridgeNightLights(
       lightsAlpha,
       animTime,
       prefersReducedMotion,
-      WALKER_STOREFRONTS,
+      WALKER_STOREFRONT_WINDOWS,
       1.15
     );
   }
 
-  // 3. 1920s Steel Oil Derrick (az 27.1, yFrac 0.109) — pulsing red aviation beacon
+  // 3. 1920s Steel Oil Derrick (az 26.40, yFrac 0.1693) — pulsing red aviation beacon
   {
-    const delta = wrap180(27.1 - viewAz);
+    const delta = wrap180(26.40 - viewAz);
     if (Math.abs(delta) <= FOV_DEG * 0.56) {
       const bx = metrics.width * (0.5 + delta / FOV_DEG);
-      const by = geom.stripTopY + 0.109 * geom.stripDrawH;
+      const by = geom.stripTopY + 0.1693 * geom.stripDrawH;
       const pulse = prefersReducedMotion
         ? 0.85
         : 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(animTime * 2.2), 1.4);
@@ -1826,17 +2077,15 @@ function drawBreckenridgeNightLights(
     }
   }
 
-  // 4. Red Ranch Barn (az 97..104, yFrac 0.58) — warm doorway lantern spill
+  // 4. Red Ranch Barn (az 97..104, yFrac 0.61) — warm doorway lantern spill
   {
-    const barnAz = 100.5;
-    const delta = wrap180(barnAz - viewAz);
+    const delta = wrap180(BARN_LANTERN.az - viewAz);
     if (Math.abs(delta) <= FOV_DEG * 0.58) {
       const lx = metrics.width * (0.5 + delta / FOV_DEG);
-      const ly = geom.stripTopY + 0.58 * geom.stripDrawH;
+      const ly = geom.stripTopY + BARN_LANTERN.yFrac * geom.stripDrawH;
       const spillH = Math.max(10, 0.065 * geom.stripDrawH);
       const spillW = Math.max(8, (2.4 / FOV_DEG) * metrics.width);
 
-      // Doorway light spill cone
       const spill = ctx.createLinearGradient(lx, ly, lx, ly + spillH);
       spill.addColorStop(0, `rgba(255, 206, 118, ${(0.52 * lightsAlpha).toFixed(3)})`);
       spill.addColorStop(1, 'rgba(255, 174, 72, 0)');
@@ -1865,75 +2114,297 @@ function drawBreckenridgeNightLights(
     }
   }
 
-  // 5. Mile-Long Bridge (US-180) over Hubbard Creek Reservoir (az 242..306, yFrac 0.655 -> 0.598)
+  ctx.restore();
+}
+
+function drawVehicleOnRoad(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  widthPx: number,
+  dirX: number,
+  tiltRad: number,
+  kind: 'pickup' | 'sedan',
+  bodyRgb: RGB,
+  lighting: SkyLighting,
+  lightsStrength: number,
+  alpha: number
+): void {
+  const w = Math.max(3, widthPx);
+  const h = w * (kind === 'pickup' ? 0.44 : 0.40);
+
+  const sunlit = lerpRgb(bodyRgb, [214, 152, 98], lighting.goldenFactor * 0.42);
+  const bodyCol = lerpRgb(sunlit, [14, 20, 34], lighting.nightFactor * 0.84);
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tiltRad);
+  ctx.scale(dirX, 1);
+
+  // Subtle road contact shadow
+  ctx.fillStyle = `rgba(6, 10, 18, ${(0.45 * alpha).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(0, h * 0.34, w * 0.56, Math.max(0.8, h * 0.14), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Crisp truck / sedan body silhouette
+  if (lighting.nightFactor < 0.88) {
+    ctx.fillStyle = rgbStr(bodyCol, alpha);
+    ctx.beginPath();
+    if (kind === 'pickup') {
+      ctx.moveTo(-w * 0.5, h * 0.25);
+      ctx.lineTo(-w * 0.5, -h * 0.14);
+      ctx.lineTo(-w * 0.04, -h * 0.14);
+      ctx.lineTo(0, -h * 0.52);
+      ctx.lineTo(w * 0.28, -h * 0.52);
+      ctx.lineTo(w * 0.36, -h * 0.18);
+      ctx.lineTo(w * 0.5, -h * 0.12);
+      ctx.lineTo(w * 0.5, h * 0.25);
+    } else {
+      ctx.moveTo(-w * 0.5, h * 0.25);
+      ctx.lineTo(-w * 0.48, -h * 0.12);
+      ctx.lineTo(-w * 0.28, -h * 0.16);
+      ctx.lineTo(-w * 0.14, -h * 0.48);
+      ctx.lineTo(w * 0.16, -h * 0.48);
+      ctx.lineTo(w * 0.32, -h * 0.16);
+      ctx.lineTo(w * 0.5, -h * 0.10);
+      ctx.lineTo(w * 0.5, h * 0.25);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle cab window glint in daytime/golden hour
+    if (w >= 5.5 && lightsStrength < 0.7) {
+      ctx.fillStyle = `rgba(186, 214, 240, ${(0.45 * alpha * (1 - lightsStrength)).toFixed(3)})`;
+      if (kind === 'pickup') {
+        ctx.fillRect(w * 0.04, -h * 0.42, w * 0.20, h * 0.22);
+      } else {
+        ctx.fillRect(-w * 0.12, -h * 0.38, w * 0.28, h * 0.20);
+      }
+    }
+
+    // Tiny wheels
+    if (w >= 5) {
+      const wheelR = Math.max(0.9, w * 0.11);
+      ctx.fillStyle = rgbStr([14, 16, 22], alpha);
+      ctx.beginPath();
+      ctx.arc(-w * 0.29, h * 0.24, wheelR, 0, Math.PI * 2);
+      ctx.arc(w * 0.29, h * 0.24, wheelR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Warm directional headlight beams + ruby-red taillights at dusk/night
+  if (lightsStrength > 0.02) {
+    const la = lightsStrength * alpha;
+    const headX = w * 0.49;
+    const headY = h * 0.04;
+    const beamLen = Math.max(10, w * 2.2);
+
+    const beam = ctx.createLinearGradient(headX, headY, headX + beamLen, headY + h * 0.2);
+    beam.addColorStop(0, `rgba(255, 246, 210, ${(0.38 * la).toFixed(3)})`);
+    beam.addColorStop(0.55, `rgba(255, 228, 168, ${(0.12 * la).toFixed(3)})`);
+    beam.addColorStop(1, 'rgba(255, 228, 168, 0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(headX, headY - h * 0.14);
+    ctx.lineTo(headX + beamLen, headY - h * 0.55);
+    ctx.lineTo(headX + beamLen, headY + h * 0.85);
+    ctx.lineTo(headX, headY + h * 0.18);
+    ctx.closePath();
+    ctx.fill();
+
+    const headR = Math.max(4.5, w * 0.68);
+    const headGlow = ctx.createRadialGradient(headX, headY, 0, headX, headY, headR);
+    headGlow.addColorStop(0, `rgba(255, 250, 228, ${(0.92 * la).toFixed(3)})`);
+    headGlow.addColorStop(0.45, `rgba(255, 226, 166, ${(0.34 * la).toFixed(3)})`);
+    headGlow.addColorStop(1, 'rgba(255, 226, 166, 0)');
+    ctx.fillStyle = headGlow;
+    ctx.beginPath();
+    ctx.arc(headX, headY, headR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(255, 252, 236, ${(0.96 * la).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(headX, headY, Math.max(0.9, w * 0.12), 0, Math.PI * 2);
+    ctx.fill();
+
+    const tailX = -w * 0.49;
+    const tailY = h * 0.02;
+    const tailR = Math.max(3.6, w * 0.52);
+    const tailGlow = ctx.createRadialGradient(tailX, tailY, 0, tailX, tailY, tailR);
+    tailGlow.addColorStop(0, `rgba(255, 62, 50, ${(0.82 * la).toFixed(3)})`);
+    tailGlow.addColorStop(1, 'rgba(255, 62, 50, 0)');
+    ctx.fillStyle = tailGlow;
+    ctx.beginPath();
+    ctx.arc(tailX, tailY, tailR, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = `rgba(255, 82, 68, ${(0.94 * la).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(tailX, tailY, Math.max(0.8, w * 0.10), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+function sampleCatmullRomPoint(
+  pts: ReadonlyArray<readonly [number, number]>,
+  u: number
+): { az: number; yFrac: number; dAz: number; dY: number } {
+  const n = pts.length - 1;
+  const scaled = clamp(u, 0, 1) * n;
+  const seg = Math.min(n - 1, Math.floor(scaled));
+  const t = scaled - seg;
+  const t2 = t * t;
+  const t3 = t2 * t;
+
+  const p0 = pts[Math.max(0, seg - 1)];
+  const p1 = pts[seg];
+  const p2 = pts[seg + 1];
+  const p3 = pts[Math.min(n, seg + 2)];
+
+  const interp = (v0: number, v1: number, v2: number, v3: number) =>
+    0.5 *
+    (2 * v1 +
+      (-v0 + v2) * t +
+      (2 * v0 - 5 * v1 + 4 * v2 - v3) * t2 +
+      (-v0 + 3 * v1 - 3 * v2 + v3) * t3);
+
+  const deriv = (v0: number, v1: number, v2: number, v3: number) =>
+    0.5 *
+    ((-v0 + v2) +
+      2 * (2 * v0 - 5 * v1 + 4 * v2 - v3) * t +
+      3 * (-v0 + 3 * v1 - 3 * v2 + v3) * t2);
+
+  return {
+    az: interp(p0[0], p1[0], p2[0], p3[0]),
+    yFrac: interp(p0[1], p1[1], p2[1], p3[1]),
+    dAz: deriv(p0[0], p1[0], p2[0], p3[0]),
+    dY: deriv(p0[1], p1[1], p2[1], p3[1]),
+  };
+}
+
+function drawBreckenridgeTraffic(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  geom: PanoramaGeometry,
+  viewAz: number,
+  lighting: SkyLighting,
+  animTime: number,
+  prefersReducedMotion: boolean
+): void {
+  const tAnim = prefersReducedMotion ? 0 : animTime;
+  const lightsStrength = clamp01((lighting.nightFactor - 0.12) / 0.55);
+  const vpScale = clamp(metrics.width / 860, 0.72, 1.35);
+
+  // 1. Mile-Long Bridge (US-180): exact roadway line (243, 0.695) -> (307, 0.644)
   {
-    const BRIDGE_AZ_START = 242;
-    const BRIDGE_AZ_END = 306;
+    const BRIDGE_AZ_START = 243;
+    const BRIDGE_AZ_END = 307;
     const BRIDGE_SPAN = BRIDGE_AZ_END - BRIDGE_AZ_START;
+    const bridgeSlope = Math.atan2(
+      (0.644 - 0.695) * geom.stripDrawH,
+      (BRIDGE_SPAN / FOV_DEG) * metrics.width
+    );
 
     for (let vIdx = 0; vIdx < BRIDGE_VEHICLES.length; vIdx++) {
       const car = BRIDGE_VEHICLES[vIdx];
-      const rawT = car.t0 + (prefersReducedMotion ? 0 : animTime * car.speedTPerSec);
+      const rawT = car.t0 + tAnim * car.speedTPerSec;
       const t = ((rawT % 1) + 1) % 1;
       const carAz = BRIDGE_AZ_START + t * BRIDGE_SPAN;
       const delta = wrap180(carAz - viewAz);
       if (Math.abs(delta) > FOV_DEG * 0.58) continue;
 
-      const dir = car.speedTPerSec >= 0 ? 1 : -1;
+      const edgeFade = smoothstep(0, 0.04, t) * smoothstep(1, 0.96, t);
+      if (edgeFade <= 0.01) continue;
+
+      const dirX = car.speedTPerSec >= 0 ? 1 : -1;
       const carX = metrics.width * (0.5 + delta / FOV_DEG);
-      const carY = geom.stripTopY + lerp(0.655, 0.598, t) * geom.stripDrawH;
+      const roadYFrac = lerp(0.695, 0.644, t) + car.laneOffsetFrac;
+      const carY = geom.stripTopY + roadYFrac * geom.stripDrawH;
+      const wPx = (car.kind === 'pickup' ? 9.2 : 7.6) * vpScale;
 
-      // Twin warm-white headlights at front, soft red taillights trailing
-      const headX = carX + dir * 2.2;
-      const tailX = carX - dir * 3.0;
+      drawVehicleOnRoad(
+        ctx,
+        carX,
+        carY,
+        wPx,
+        dirX,
+        bridgeSlope,
+        car.kind,
+        car.bodyRgb,
+        lighting,
+        lightsStrength,
+        edgeFade
+      );
 
-      const headGlow = ctx.createRadialGradient(headX, carY, 0, headX, carY, 7.5);
-      headGlow.addColorStop(0, `rgba(255, 248, 224, ${(0.88 * lightsAlpha).toFixed(3)})`);
-      headGlow.addColorStop(0.45, `rgba(255, 224, 168, ${(0.34 * lightsAlpha).toFixed(3)})`);
-      headGlow.addColorStop(1, 'rgba(255, 224, 168, 0)');
-      ctx.fillStyle = headGlow;
-      ctx.beginPath();
-      ctx.arc(headX, carY, 7.5, 0, Math.PI * 2);
-      ctx.fill();
+      // Delicate vertical headlight/taillight reflections shimmering on Hubbard Creek Reservoir below
+      if (lightsStrength > 0.05) {
+        const headX = carX + dirX * wPx * 0.48;
+        const tailX = carX - dirX * wPx * 0.48;
+        const reflTop = carY + 5;
+        const reflSpan = clamp(metrics.height - reflTop - 16, 8, 22);
+        for (let row = 0; row < 5; row++) {
+          const uRow = row / 4;
+          const ry = reflTop + uRow * reflSpan;
+          const ripple = prefersReducedMotion
+            ? 0
+            : Math.sin(animTime * 2.8 + vIdx * 2.1 + row * 1.45) * (1.1 + uRow * 1.3);
+          const rw = lerp(3.0, 5.8, uRow);
+          const ra = lightsStrength * edgeFade * (1 - uRow * 0.65) * 0.40;
 
-      ctx.fillStyle = `rgba(255, 250, 232, ${(0.94 * lightsAlpha).toFixed(3)})`;
-      ctx.fillRect(headX - 1.5, carY - 0.9, 1.4, 1.4);
-      ctx.fillRect(headX + 0.5, carY - 0.9, 1.4, 1.4);
+          ctx.fillStyle = `rgba(255, 236, 194, ${ra.toFixed(3)})`;
+          ctx.fillRect(headX + ripple - rw * 0.5, ry, rw, 1.1);
 
-      const tailGlow = ctx.createRadialGradient(tailX, carY, 0, tailX, carY, 5.5);
-      tailGlow.addColorStop(0, `rgba(255, 76, 62, ${(0.75 * lightsAlpha).toFixed(3)})`);
-      tailGlow.addColorStop(1, 'rgba(255, 76, 62, 0)');
-      ctx.fillStyle = tailGlow;
-      ctx.beginPath();
-      ctx.arc(tailX, carY, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = `rgba(255, 90, 72, ${(0.88 * lightsAlpha).toFixed(3)})`;
-      ctx.fillRect(tailX - 1.1, carY - 0.7, 1.2, 1.2);
-      ctx.fillRect(tailX + 0.4, carY - 0.7, 1.2, 1.2);
-
-      // Delicate vertical light reflections shimmering on the reservoir water below
-      const reflTop = carY + 4;
-      const reflSpan = clamp(metrics.height - reflTop - 16, 8, 24);
-      for (let row = 0; row < 5; row++) {
-        const uRow = row / 4;
-        const ry = reflTop + uRow * reflSpan;
-        const ripple = prefersReducedMotion
-          ? 0
-          : Math.sin(animTime * 2.8 + vIdx * 2.1 + row * 1.45) * (1.2 + uRow * 1.4);
-        const rw = lerp(3.4, 6.2, uRow);
-        const ra = lightsAlpha * (1 - uRow * 0.65) * 0.42;
-
-        ctx.fillStyle = `rgba(255, 236, 194, ${ra.toFixed(3)})`;
-        ctx.fillRect(headX + ripple - rw * 0.5, ry, rw, 1.1);
-
-        ctx.fillStyle = `rgba(255, 92, 76, ${(ra * 0.72).toFixed(3)})`;
-        ctx.fillRect(tailX - ripple * 0.7 - rw * 0.35, ry + 0.6, rw * 0.7, 1.0);
+          ctx.fillStyle = `rgba(255, 86, 70, ${(ra * 0.72).toFixed(3)})`;
+          ctx.fillRect(tailX - ripple * 0.7 - rw * 0.35, ry + 0.6, rw * 0.7, 1.0);
+        }
       }
     }
   }
 
-  ctx.restore();
+  // 2. East FM Country Road: (78.5, 0.635) -> (69.5, 0.725) -> (58.0, 0.870) -> (48.5, 0.990)
+  {
+    for (const car of FARM_ROAD_VEHICLES) {
+      const rawU = car.t0 + tAnim * car.speedTPerSec;
+      const u = ((rawU % 1) + 1) % 1;
+      const sample = sampleCatmullRomPoint(FARM_ROAD_WAYPOINTS, u);
+      const delta = wrap180(sample.az - viewAz);
+      if (Math.abs(delta) > FOV_DEG * 0.58) continue;
+
+      const edgeFade = smoothstep(0, 0.05, u) * smoothstep(1, 0.94, u);
+      if (edgeFade <= 0.01) continue;
+
+      const x = metrics.width * (0.5 + delta / FOV_DEG);
+      const y = geom.stripTopY + sample.yFrac * geom.stripDrawH;
+
+      const perspT = clamp01((sample.yFrac - 0.635) / (0.990 - 0.635));
+      const wPx = lerp(3.2, 14.5, Math.pow(perspT, 1.1)) * vpScale;
+
+      const travelSign = car.speedTPerSec >= 0 ? 1 : -1;
+      const vxPx = ((sample.dAz * travelSign) / FOV_DEG) * metrics.width;
+      const vyPx = sample.dY * travelSign * geom.stripDrawH;
+      const dirX = vxPx >= 0 ? 1 : -1;
+      const safeVx = Math.abs(vxPx) < 0.001 ? (vxPx < 0 ? -0.001 : 0.001) : vxPx;
+      const roadSlope = Math.atan(vyPx / safeVx) * 0.55;
+
+      drawVehicleOnRoad(
+        ctx,
+        x,
+        y,
+        wPx,
+        dirX,
+        roadSlope,
+        car.kind,
+        car.bodyRgb,
+        lighting,
+        lightsStrength,
+        edgeFade
+      );
+    }
+  }
 }
 
 function drawCompassStrip(
@@ -2535,6 +3006,14 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
       drawSunAndCrepuscularRays(sceneCtx, metrics, viewAzimuth, lighting);
       drawMoon(sceneCtx, metrics, viewAzimuth, currentDate, lighting);
+      drawWestTexasBirds(
+        sceneCtx,
+        metrics,
+        viewAzimuth,
+        lighting,
+        animTime,
+        prefersReducedMotion
+      );
 
       refreshPlanets();
       const nowMs = Date.now();
@@ -2594,11 +3073,20 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         constellationCandidates
       );
 
-      // Seamless 360° Breckenridge Illustrated Panorama + Horizon Haze + Night Lights
+      // Seamless 360° Breckenridge Illustrated Panorama + Horizon Haze + Night Lights + Traffic
       drawHorizonHazeRibbon(sceneCtx, metrics, viewAzimuth, lighting);
       const panoGeom = renderBreckenridgePanorama(sceneCtx, lighting);
       if (panoGeom) {
         drawBreckenridgeNightLights(
+          sceneCtx,
+          metrics,
+          panoGeom,
+          viewAzimuth,
+          lighting,
+          animTime,
+          prefersReducedMotion
+        );
+        drawBreckenridgeTraffic(
           sceneCtx,
           metrics,
           panoGeom,
