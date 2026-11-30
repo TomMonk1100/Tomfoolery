@@ -93,18 +93,119 @@ const archiveStars = [
     <div class="sunroom-workbench__window-wrap">
       <div class="sunroom-window sunroom-raking-card">
         <div class="sunroom-window__pane">
-          <canvas class="sunroom-window__canvas" data-sky-window aria-hidden="true"></canvas>
+          <canvas class="sunroom-window__gl" data-sky-gl aria-hidden="true"></canvas>
+          <canvas
+            class="sunroom-window__canvas"
+            data-sky-window
+            role="img"
+            aria-label="Interactive 360-degree live sky window over Breckenridge, Texas. Drag horizontally to look in any direction."
+          ></canvas>
           <div class="sunroom-window__sunbeam" aria-hidden="true"></div>
-          <div class="sunroom-window__mullions" aria-hidden="true"></div>
+          <div class="sunroom-window__glass" aria-hidden="true"></div>
+          <div class="sunroom-window__mullions" aria-hidden="true">
+            <svg
+              class="sunroom-window__mullions-svg"
+              viewBox="0 0 480 300"
+              preserveAspectRatio="none"
+              focusable="false"
+            >
+              <path
+                d="M 10 92 Q 240 42 470 92"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3.2"
+                stroke-linecap="round"
+              />
+              <path
+                d="M 10 93.5 Q 240 43.5 470 93.5"
+                fill="none"
+                stroke="rgba(255, 232, 186, 0.3)"
+                stroke-width="1"
+              />
+              <line x1="240" y1="4" x2="240" y2="66" stroke="currentColor" stroke-width="2.2" />
+              <line x1="158" y1="22" x2="180" y2="70" stroke="currentColor" stroke-width="1.8" />
+              <line x1="322" y1="22" x2="300" y2="70" stroke="currentColor" stroke-width="1.8" />
+              <line x1="56" y1="84" x2="56" y2="300" stroke="currentColor" stroke-width="2.6" />
+              <line x1="424" y1="84" x2="424" y2="300" stroke="currentColor" stroke-width="2.6" />
+            </svg>
+          </div>
           <span class="sunroom-window__badge" data-sky-window-badge aria-live="off">
-            32.76° N · Breckenridge
+            32.76° N · West Texas Noon (+44°)
           </span>
+          <span class="sunroom-window__heading" data-sky-heading-badge aria-live="off">
+            180° S · drag 360°
+          </span>
+          <div class="sunroom-window__telemetry" data-sat-telemetry hidden aria-live="polite"></div>
         </div>
 
         <div class="sunroom-window__sill">
-          <p class="sunroom-window__sill-note">
-            Live sky window facing south over Breckenridge oak country.
-          </p>
+          <div class="sunroom-window__sill-main">
+            <div class="sunroom-compass-bar" role="group" aria-label="Sky window compass and satellite filter">
+              <div class="sunroom-compass-bar__dirs">
+                <button
+                  type="button"
+                  class="sunroom-compass-btn"
+                  data-sky-dir="0"
+                  aria-pressed="false"
+                  title="Look North (0°)"
+                >
+                  N
+                </button>
+                <button
+                  type="button"
+                  class="sunroom-compass-btn"
+                  data-sky-dir="90"
+                  aria-pressed="false"
+                  title="Look East (90°)"
+                >
+                  E
+                </button>
+                <button
+                  type="button"
+                  class="sunroom-compass-btn"
+                  data-sky-dir="180"
+                  aria-pressed="true"
+                  title="Look South (180°)"
+                >
+                  S
+                </button>
+                <button
+                  type="button"
+                  class="sunroom-compass-btn"
+                  data-sky-dir="270"
+                  aria-pressed="false"
+                  title="Look West (270°)"
+                >
+                  W
+                </button>
+                <button
+                  type="button"
+                  class="sunroom-compass-btn sunroom-compass-btn--sun"
+                  data-sky-dir="sun"
+                  aria-pressed="false"
+                  title="Face the Sun"
+                >
+                  ☀ Sun
+                </button>
+              </div>
+
+              <button
+                type="button"
+                class="sunroom-sat-toggle"
+                data-sat-filter-toggle
+                aria-pressed="false"
+                title="Toggle between all visible satellites and ISS only"
+              >
+                <span data-sat-filter-label>🛰 All visible</span>
+                <span class="sunroom-sat-count" data-sat-count>0</span>
+              </button>
+            </div>
+
+            <p class="sunroom-window__sill-note" data-sky-sill-caption>
+              Facing south over Breckenridge oak country — drag sky to look 360°
+            </p>
+          </div>
+
           <figure class="sunroom-portrait">
             <div class="sunroom-portrait__frame">
               <img
@@ -147,6 +248,16 @@ const archiveStars = [
           <button type="button" class="sunroom-scrubber__reset" data-solar-reset hidden>
             Reset to live
           </button>
+        </div>
+
+        <div class="sunroom-passes" data-sat-passes>
+          <div class="sunroom-passes__head">
+            <span class="sunroom-passes__title">Visible passes over Breckenridge</span>
+            <span class="sunroom-passes__source" data-sat-passes-source>Scanning sky…</span>
+          </div>
+          <div class="sunroom-passes__list" data-sat-passes-list role="list">
+            <span class="sunroom-passes__empty">Calculating orbital passes…</span>
+          </div>
         </div>
       </div>
     </div>

@@ -121,33 +121,76 @@
   line-height: 1;
 }
 
-/* --- Live Breckenridge Sky Window & Sill Portrait --- */
+/* --- Live Breckenridge Arched Hearthwood Sky Window & Compass Sill --- */
 .sunroom-workbench__window-wrap {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
 .sunroom-window {
   position: relative;
-  padding: 0.75rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line);
-  border-radius: 18px 18px 12px 12px;
+  padding: 0.9rem 0.9rem 0;
+  border-radius: 170px 170px 16px 16px;
+  border: 1px solid #4d3019;
+  background:
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 225, 182, 0.045) 0px,
+      rgba(255, 225, 182, 0.045) 3px,
+      rgba(32, 18, 8, 0.06) 3px,
+      rgba(32, 18, 8, 0.06) 8px
+    ),
+    linear-gradient(155deg, #6e4a2c 0%, #8a5e39 46%, #56371e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 178, 0.34),
+    inset 0 -2px 0 rgba(28, 16, 7, 0.45),
+    var(--shadow-x, -4px) var(--shadow-y, 12px) var(--shadow-blur, 22px)
+      color-mix(in oklch, var(--color-ink) 14%, transparent);
+}
+
+:root[data-sky-theme="night"] .sunroom-window {
+  border-color: #1c140e;
+  background:
+    repeating-linear-gradient(
+      92deg,
+      rgba(232, 191, 110, 0.03) 0px,
+      rgba(232, 191, 110, 0.03) 3px,
+      rgba(10, 6, 3, 0.14) 3px,
+      rgba(10, 6, 3, 0.14) 8px
+    ),
+    linear-gradient(155deg, #2c2017 0%, #3c2b1e 50%, #241912 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 191, 110, 0.18),
+    inset 0 -2px 0 rgba(8, 5, 3, 0.65),
+    var(--shadow-x, -4px) var(--shadow-y, 12px) var(--shadow-blur, 22px) rgba(4, 7, 14, 0.55);
 }
 
 .sunroom-window__pane {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 10;
-  min-height: 13.5rem;
+  min-height: 14.5rem;
   overflow: hidden;
-  border-radius: 130px 130px 8px 8px;
-  border: 2px solid color-mix(in oklch, var(--color-ink) 20%, var(--color-line));
+  border-radius: 158px 158px 8px 8px;
+  border: 2px solid #3c2513;
   background: #141c2c;
+  box-shadow:
+    inset 0 10px 22px rgba(18, 10, 4, 0.52),
+    inset 0 0 0 1px rgba(255, 224, 178, 0.16),
+    0 1px 0 rgba(255, 224, 178, 0.24);
 }
 
+:root[data-sky-theme="night"] .sunroom-window__pane {
+  border-color: #16100b;
+  box-shadow:
+    inset 0 10px 26px rgba(4, 6, 12, 0.72),
+    inset 0 0 0 1px rgba(232, 191, 110, 0.12),
+    0 1px 0 rgba(232, 191, 110, 0.12);
+}
+
+.sunroom-window__gl,
 .sunroom-window__canvas {
   position: absolute;
   inset: 0;
@@ -156,9 +199,25 @@
   display: block;
 }
 
+.sunroom-window__gl {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.sunroom-window__canvas {
+  z-index: 1;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.sunroom-window__canvas:active {
+  cursor: grabbing;
+}
+
 .sunroom-window__sunbeam {
   position: absolute;
   inset: -35% -20%;
+  z-index: 2;
   pointer-events: none;
   background: linear-gradient(
     90deg,
@@ -174,74 +233,263 @@
   transition: transform 280ms ease, opacity 280ms ease;
 }
 
+.sunroom-window__glass {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      110% 75% at 22% 14%,
+      rgba(255, 250, 238, 0.14) 0%,
+      rgba(255, 250, 238, 0.04) 38%,
+      transparent 66%
+    ),
+    linear-gradient(
+      118deg,
+      rgba(255, 252, 244, 0.09) 0%,
+      transparent 28%,
+      transparent 74%,
+      rgba(255, 246, 224, 0.06) 100%
+    );
+}
+
 .sunroom-window__mullions {
   position: absolute;
   inset: 0;
+  z-index: 3;
   pointer-events: none;
+  color: rgba(94, 59, 32, 0.36);
+  opacity: 0.6;
+  filter: drop-shadow(var(--shadow-x, -3px) 4px 3px rgba(22, 13, 6, 0.2));
 }
 
-.sunroom-window__mullions::before,
-.sunroom-window__mullions::after {
-  content: "";
+:root[data-sky-theme="night"] .sunroom-window__mullions {
+  color: rgba(58, 40, 26, 0.44);
+  opacity: 0.56;
+}
+
+.sunroom-window__mullions-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sunroom-window__badge,
+.sunroom-window__heading,
+.sunroom-window__telemetry {
   position: absolute;
-  background: color-mix(in oklch, var(--color-surface) 38%, transparent);
-}
-
-.sunroom-window__mullions::before {
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 2px;
-  transform: translateX(-50%);
-}
-
-.sunroom-window__mullions::after {
-  left: 0;
-  right: 0;
-  top: 46%;
-  height: 2px;
+  z-index: 4;
+  padding: 0.24rem 0.58rem;
+  border-radius: 999px;
+  background: rgba(15, 20, 30, 0.74);
+  border: 1px solid rgba(249, 239, 220, 0.24);
+  color: #f9efdc;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.63rem;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
+  backdrop-filter: blur(5px);
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .sunroom-window__badge {
-  position: absolute;
-  left: 0.7rem;
-  bottom: 0.65rem;
-  z-index: 2;
-  padding: 0.25rem 0.55rem;
-  border-radius: 999px;
-  background: rgba(17, 22, 31, 0.76);
-  border: 1px solid rgba(249, 239, 220, 0.22);
-  color: #f9efdc;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
-  backdrop-filter: blur(4px);
+  top: 4.1rem;
+  left: 2.2rem;
+  max-width: calc(60% - 2.3rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Sill + Brass-framed Portrait Insert */
+.sunroom-window__heading {
+  top: 4.1rem;
+  right: 2.2rem;
+  color: #f3d599;
+  border-color: rgba(231, 181, 104, 0.34);
+}
+
+.sunroom-window__telemetry {
+  left: 0.75rem;
+  bottom: 0.7rem;
+  max-width: calc(100% - 8.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(12, 17, 27, 0.86);
+  border-color: rgba(231, 181, 104, 0.48);
+  color: #fff3da;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.6);
+}
+
+.sunroom-window__telemetry[hidden] {
+  display: none;
+}
+
+/* Warm Beveled Wooden Sill + Compass Controls + Brass Portrait */
 .sunroom-window__sill {
   position: relative;
+  margin: 0.65rem -0.45rem 0;
+  padding: 0.75rem 0.95rem 0.82rem;
+  border-radius: 6px 6px 14px 14px;
+  border-top: 1px solid rgba(255, 226, 180, 0.36);
+  border-bottom: 3px solid #3f2613;
+  background:
+    repeating-linear-gradient(
+      2deg,
+      rgba(255, 225, 182, 0.04) 0px,
+      rgba(255, 225, 182, 0.04) 2px,
+      rgba(26, 14, 6, 0.06) 2px,
+      rgba(26, 14, 6, 0.06) 7px
+    ),
+    linear-gradient(180deg, #8b5f3a 0%, #6d4829 52%, #52331a 100%);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 224, 178, 0.24),
+    0 10px 20px -10px rgba(24, 14, 7, 0.48);
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding-top: 0.55rem;
-  padding-inline: 0.25rem;
+  gap: 0.85rem;
+}
+
+:root[data-sky-theme="night"] .sunroom-window__sill {
+  border-top-color: rgba(232, 191, 110, 0.22);
+  border-bottom-color: #160f0a;
+  background:
+    repeating-linear-gradient(
+      2deg,
+      rgba(232, 191, 110, 0.025) 0px,
+      rgba(232, 191, 110, 0.025) 2px,
+      rgba(6, 4, 2, 0.14) 2px,
+      rgba(6, 4, 2, 0.14) 7px
+    ),
+    linear-gradient(180deg, #3e2d20 0%, #2f2117 55%, #221710 100%);
+}
+
+.sunroom-window__sill-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.sunroom-compass-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.sunroom-compass-bar__dirs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.sunroom-compass-btn,
+.sunroom-sat-toggle {
+  min-height: 36px;
+  padding: 0.28rem 0.56rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 228, 184, 0.45);
+  background: rgba(250, 240, 222, 0.94);
+  color: #26190e;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 5px rgba(18, 10, 4, 0.24);
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.sunroom-compass-btn {
+  min-width: 34px;
+}
+
+.sunroom-compass-btn:hover,
+.sunroom-sat-toggle:hover {
+  background: #fff8ea;
+  transform: translateY(-1px);
+}
+
+.sunroom-compass-btn[aria-pressed="true"],
+.sunroom-sat-toggle[aria-pressed="true"] {
+  background: linear-gradient(180deg, #f2cc7c 0%, #d4983f 100%);
+  border-color: #fce5b2;
+  color: #1c1208;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 225, 0.65),
+    0 2px 6px rgba(18, 10, 4, 0.32);
+}
+
+:root[data-sky-theme="night"] .sunroom-compass-btn,
+:root[data-sky-theme="night"] .sunroom-sat-toggle {
+  background: rgba(23, 30, 44, 0.92);
+  border-color: rgba(231, 181, 104, 0.36);
+  color: #f6ead4;
+}
+
+:root[data-sky-theme="night"] .sunroom-compass-btn:hover,
+:root[data-sky-theme="night"] .sunroom-sat-toggle:hover {
+  background: rgba(33, 43, 62, 0.96);
+}
+
+:root[data-sky-theme="night"] .sunroom-compass-btn[aria-pressed="true"],
+:root[data-sky-theme="night"] .sunroom-sat-toggle[aria-pressed="true"] {
+  background: linear-gradient(180deg, #e9be69 0%, #c88d38 100%);
+  border-color: #f6dc9c;
+  color: #1a1107;
+}
+
+.sunroom-compass-btn:focus-visible,
+.sunroom-sat-toggle:focus-visible {
+  outline: 2px solid #fff3d6;
+  outline-offset: 2px;
+}
+
+.sunroom-sat-count {
+  min-width: 1.25rem;
+  padding: 0.08rem 0.34rem;
+  border-radius: 999px;
+  background: rgba(38, 24, 12, 0.14);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.64rem;
+  text-align: center;
+}
+
+:root[data-sky-theme="night"] .sunroom-sat-count {
+  background: rgba(249, 239, 220, 0.14);
+}
+
+.sunroom-sat-toggle[aria-pressed="true"] .sunroom-sat-count {
+  background: rgba(28, 18, 8, 0.18);
 }
 
 .sunroom-window__sill-note {
-  color: var(--color-muted);
+  color: rgba(250, 239, 219, 0.92);
   font-family: var(--font-mono);
   font-size: 0.68rem;
-  line-height: 1.45;
-  padding-bottom: 0.15rem;
+  line-height: 1.4;
+  text-shadow: 0 1px 1px rgba(20, 11, 5, 0.45);
 }
 
 .sunroom-portrait {
   position: relative;
-  z-index: 3;
-  margin: -3.2rem 0.25rem 0 auto;
+  z-index: 5;
+  margin: -3.7rem 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -249,14 +497,21 @@
 }
 
 .sunroom-portrait__frame {
-  width: 6.75rem;
-  padding: 0.3rem;
-  background: var(--color-surface);
-  border: 2px solid color-mix(in oklch, var(--color-accent-mid) 70%, var(--color-ink));
+  width: 6.45rem;
+  padding: 0.28rem;
+  background: #f6ead4;
+  border: 2px solid #c99649;
   border-radius: 6px;
-  box-shadow: 0 12px 24px -12px rgba(20, 14, 10, 0.55);
+  box-shadow:
+    0 12px 24px -10px rgba(15, 9, 4, 0.65),
+    inset 0 0 0 1px rgba(92, 58, 26, 0.25);
   transform: rotate(1.8deg);
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-sky-theme="night"] .sunroom-portrait__frame {
+  background: #222938;
+  border-color: #b7873f;
 }
 
 .sunroom-portrait__frame:hover {
@@ -273,24 +528,25 @@
 }
 
 .sunroom-portrait figcaption {
-  margin-top: 0.35rem;
-  color: var(--color-muted);
+  margin-top: 0.3rem;
+  color: rgba(250, 239, 219, 0.92);
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  letter-spacing: 0.05em;
+  font-size: 0.61rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-align: right;
+  text-shadow: 0 1px 1px rgba(20, 11, 5, 0.5);
 }
 
-/* 24-Hour Solar Scrubber Bar */
+/* 24-Hour Solar Scrubber Bar & Visible Satellite Passes Tray */
 .sunroom-scrubber {
-  padding: 0.72rem 0.9rem;
-  border-radius: 10px;
+  padding: 0.78rem 0.95rem;
+  border-radius: 12px;
   background: var(--color-surface-2);
   border: 1px solid var(--color-line);
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
 .sunroom-scrubber__head {
@@ -363,6 +619,95 @@
 }
 
 .sunroom-scrubber__reset:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.sunroom-passes {
+  margin-top: 0.2rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed color-mix(in oklch, var(--color-line) 80%, var(--color-ink));
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.sunroom-passes__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.65rem;
+}
+
+.sunroom-passes__title {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sunroom-passes__source {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  opacity: 0.88;
+}
+
+.sunroom-passes__list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sunroom-passes__empty {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+}
+
+.sunroom-pass-chip {
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0.3rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.67rem;
+  font-weight: 600;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.sunroom-pass-chip:hover {
+  background: var(--color-canvas);
+  border-color: var(--color-accent);
+  transform: translateY(-1px);
+}
+
+.sunroom-pass-chip[aria-pressed="true"] {
+  background: color-mix(in oklch, var(--color-accent) 18%, var(--color-surface));
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-accent) 40%, transparent);
+}
+
+.sunroom-pass-chip:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -869,8 +1214,54 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .sunroom-window {
+    padding: 0.65rem 0.65rem 0;
+    border-radius: 108px 108px 14px 14px;
+  }
+
   .sunroom-window__pane {
-    border-radius: 92px 92px 8px 8px;
+    min-height: 13rem;
+    border-radius: 96px 96px 8px 8px;
+  }
+
+  .sunroom-window__badge,
+  .sunroom-window__heading {
+    top: 3.05rem;
+    font-size: 0.56rem;
+    padding: 0.18rem 0.44rem;
+  }
+
+  .sunroom-window__badge {
+    left: 1.1rem;
+    max-width: calc(60% - 1.15rem);
+  }
+
+  .sunroom-window__heading {
+    right: 1.1rem;
+  }
+
+  .sunroom-window__telemetry {
+    left: 0.55rem;
+    bottom: 0.55rem;
+    max-width: calc(100% - 6.8rem);
+    font-size: 0.58rem;
+  }
+
+  .sunroom-window__sill {
+    margin: 0.55rem -0.2rem 0;
+    padding: 0.68rem 0.72rem 0.75rem;
+    gap: 0.6rem;
+  }
+
+  .sunroom-compass-btn,
+  .sunroom-sat-toggle,
+  .sunroom-pass-chip {
+    min-height: 40px;
+  }
+
+  .sunroom-pass-chip {
+    white-space: normal;
+    text-align: left;
   }
 
   .sunroom-portrait {
@@ -878,7 +1269,7 @@
   }
 
   .sunroom-portrait__frame {
-    width: 5.5rem;
+    width: 5.25rem;
   }
 
   .sunroom-pip__link {
@@ -887,11 +1278,22 @@
   }
 }
 
+@media (pointer: coarse) {
+  .sunroom-compass-btn,
+  .sunroom-sat-toggle,
+  .sunroom-pass-chip {
+    min-height: 44px;
+  }
+}
+
 /* --- Reduced Motion Respect --- */
 @media (prefers-reduced-motion: reduce) {
   .sunroom-stamp,
   .sunroom-window__sunbeam,
   .sunroom-portrait__frame,
+  .sunroom-compass-btn,
+  .sunroom-sat-toggle,
+  .sunroom-pass-chip,
   .sunroom-artifact,
   .sunroom-artifact__link span,
   .sunroom-coffee__pour,

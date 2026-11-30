@@ -1,14 +1,17 @@
-import { moonIllumination, moonPosition, sunPosition } from '../sky/astro';
-import { cssRGB, ridgeColors, skyColors, starOpacity } from '../sky/sky';
 import {
-  BRECKENRIDGE_LAT,
-  BRECKENRIDGE_LON,
   getCurrentSolarState,
   previewSolarHour,
   type SolarState,
 } from '../atmosphere';
 import { dateForBreckenridgeHour } from '../solar-engine';
 import { playDialTick, playPaperFlick } from '../foley';
+import {
+  createSkyWindow360,
+  type SatelliteFilterMode,
+  type SkyWindow360Controller,
+  type SkyWindow360State,
+} from './sky-window-360';
+import type { SatelliteCatalogState, VisiblePass } from '../sky/satellites';
 
 interface StampMotto {
   line1: string;
@@ -29,15 +32,6 @@ interface SnoopyThumbItem {
   alt: string;
   index: number;
   displayNumber?: number;
-}
-
-interface SeedStar {
-  x: number;
-  y: number;
-  r: number;
-  alpha: number;
-  phase: number;
-  speed: number;
 }
 
 const STAMP_MOTTOS: readonly StampMotto[] = [
@@ -90,24 +84,20 @@ const PIP_POKE_LINES: readonly string[] = [
   'Bortle-3 skies out here in Breckenridge mean the Milky Way shows up right on cue after dusk.',
 ];
 
-const STAR_SEED: readonly SeedStar[] = Array.from({ length: 64 }, (_, i) => {
-  const s1 = Math.sin(i * 12.9898 + 1.23) * 43758.5453;
-  const s2 = Math.sin(i * 78.233 + 4.56) * 24634.6345;
-  const s3 = Math.sin(i * 45.164 + 7.89) * 19583.1928;
-  const frac = (n: number) => n - Math.floor(n);
-  return {
-    x: 0.04 + frac(s1) * 0.92,
-    y: 0.05 + frac(s2) * 0.66,
-    r: 0.65 + frac(s3) * 1.15,
-    alpha: 0.35 + frac(s1 + s2) * 0.55,
-    phase: frac(s2 + s3) * Math.PI * 2,
-    speed: 0.8 + frac(s1 + s3) * 1.4,
-  };
-});
+const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+const COMPASS_WORDS: Record<string, string> = {
+  N: 'north',
+  NE: 'northeast',
+  E: 'east',
+  SE: 'southeast',
+  S: 'south',
+  SW: 'southwest',
+  W: 'west',
+  NW: 'northwest',
+};
 
 let cleanupController: AbortController | null = null;
-let skyResizeObserver: ResizeObserver | null = null;
-let skyRaf = 0;
+let sky360: SkyWindow360Controller | null = null;
 let stampTimer = 0;
 let swirlTimer = 0;
 let waveTimer = 0;
@@ -144,70 +134,36 @@ function formatHour12(hourFloat: number): string {
   return `${h12}:${String(mins).padStart(2, '0')} ${suffix}`;
 }
 
-function normalizeAzimuth(az: number): number {
-  const mod = az % 360;
-  return mod < 0 ? mod + 360 : mod;
+function formatPassTime(date: Date): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Chicago',
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date);
+  } catch {
+    return formatHour12(getBreckenridgeHour(date));
+  }
 }
 
-function projectSkyPoint(
-  azimuthDeg: number,
-  altitudeDeg: number,
-  width: number,
-  horizonY: number
-): { x: number; y: number } {
-  const az = normalizeAzimuth(azimuthDeg);
-  // Map 60° (ENE) .. 180° (South) .. 300° (WNW) across window width
-  const clampedAz = Math.max(55, Math.min(305, az));
-  const x = ((clampedAz - 55) / 250) * width;
-  const altRatio = Math.max(-0.18, Math.min(1, altitudeDeg / 72));
-  const y = horizonY - altRatio * (horizonY - width * 0.08);
-  return { x, y };
+function compassFromAzimuth(az: number): string {
+  const norm = ((az % 360) + 360) % 360;
+  return COMPASS_LABELS[Math.round(norm / 45) % 8];
 }
 
-function drawOakHorizon(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  horizonY: number,
-  altitude: number
-): void {
-  const { far, near } = ridgeColors(altitude);
+function angularDistanceDeg(a: number, b: number): number {
+  const diff = ((((a - b) % 360) + 540) % 360) - 180;
+  return Math.abs(diff);
+}
 
-  // Distant limestone shelf
-  ctx.fillStyle = far;
-  ctx.beginPath();
-  ctx.moveTo(0, h);
-  ctx.lineTo(0, horizonY - 4);
-  ctx.quadraticCurveTo(w * 0.24, horizonY - 18, w * 0.48, horizonY - 6);
-  ctx.quadraticCurveTo(w * 0.74, horizonY + 4, w, horizonY - 12);
-  ctx.lineTo(w, h);
-  ctx.closePath();
-  ctx.fill();
-
-  // Foreground West Texas live-oak silhouette
-  ctx.fillStyle = near;
-  ctx.beginPath();
-  ctx.moveTo(0, h);
-  ctx.lineTo(0, horizonY + 8);
-  ctx.lineTo(w * 0.08, horizonY + 4);
-  // Left live oak crown
-  ctx.bezierCurveTo(w * 0.09, horizonY - 18, w * 0.19, horizonY - 22, w * 0.22, horizonY - 2);
-  ctx.lineTo(w * 0.34, horizonY + 6);
-  // Mid mesquite / oak cluster
-  ctx.bezierCurveTo(w * 0.37, horizonY - 9, w * 0.45, horizonY - 10, w * 0.48, horizonY + 4);
-  ctx.lineTo(w * 0.68, horizonY + 7);
-  // Right wide live oak crown
-  ctx.bezierCurveTo(w * 0.71, horizonY - 14, w * 0.84, horizonY - 20, w * 0.89, horizonY + 2);
-  ctx.lineTo(w, horizonY + 5);
-  ctx.lineTo(w, h);
-  ctx.closePath();
-  ctx.fill();
+function getPassKey(pass: VisiblePass): string {
+  return `${pass.sat.id}:${pass.peakTime.valueOf()}`;
 }
 
 export function teardownSunroomWorkbench(): void {
-  if (skyRaf) {
-    cancelAnimationFrame(skyRaf);
-    skyRaf = 0;
+  if (sky360) {
+    sky360.destroy();
+    sky360 = null;
   }
   if (stampTimer) {
     window.clearTimeout(stampTimer);
@@ -220,10 +176,6 @@ export function teardownSunroomWorkbench(): void {
   if (waveTimer) {
     window.clearTimeout(waveTimer);
     waveTimer = 0;
-  }
-  if (skyResizeObserver) {
-    skyResizeObserver.disconnect();
-    skyResizeObserver = null;
   }
   if (cleanupController) {
     cleanupController.abort();
@@ -313,16 +265,58 @@ export function initSunroomWorkbench(): void {
     }, { signal });
   }
 
-  // --- 2. Live Breckenridge Sky Window & 24h Solar Scrubber ---
-  const skyCanvas = root.querySelector<HTMLCanvasElement>('[data-sky-window]');
+  // --- 2. Live 360° Breckenridge Sky Window, Compass Sill & Satellite Passes ---
+  const skyGlCanvas = root.querySelector<HTMLCanvasElement>('[data-sky-gl]');
+  const skySceneCanvas = root.querySelector<HTMLCanvasElement>('[data-sky-window]');
   const skyBadge = root.querySelector<HTMLElement>('[data-sky-window-badge]');
+  const headingBadge = root.querySelector<HTMLElement>('[data-sky-heading-badge]');
+  const telemetryPill = root.querySelector<HTMLElement>('[data-sat-telemetry]');
+  const sillCaption = root.querySelector<HTMLElement>('[data-sky-sill-caption]');
+  const dirButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sky-dir]'));
+  const satFilterBtn = root.querySelector<HTMLButtonElement>('[data-sat-filter-toggle]');
+  const satFilterLabel = root.querySelector<HTMLElement>('[data-sat-filter-label]');
+  const satCountBadge = root.querySelector<HTMLElement>('[data-sat-count]');
+  const passesTitleEl = root.querySelector<HTMLElement>('.sunroom-passes__title');
+  const passesListEl = root.querySelector<HTMLElement>('[data-sat-passes-list]');
+  const passesSourceEl = root.querySelector<HTMLElement>('[data-sat-passes-source]');
   const scrubber = root.querySelector<HTMLInputElement>('[data-solar-scrubber]');
   const readout = root.querySelector<HTMLElement>('[data-solar-readout]');
   const resetBtn = root.querySelector<HTMLButtonElement>('[data-solar-reset]');
 
   let activeSolar: SolarState = getCurrentSolarState();
   let activePreviewHour: number | null = null;
+  let activePreviewDate: Date | null = null;
   let lastAnnouncedPhase = activeSolar.phaseLabel;
+  let satFilterMode: SatelliteFilterMode = 'all';
+  let activeFocusedPassKey: string | null = null;
+  let cachedPasses: VisiblePass[] = [];
+  let cachedPassSource: SatelliteCatalogState['source'] = 'fallback';
+
+  function isSkyLiveOrPreview(solar: SolarState): boolean {
+    return solar.isPreviewOverride || document.documentElement.dataset.skyMode === 'live';
+  }
+
+  function resolveSkyDate(): Date {
+    if (activePreviewDate) return activePreviewDate;
+    if (activePreviewHour !== null) return dateForBreckenridgeHour(activePreviewHour);
+    return new Date();
+  }
+
+  function syncDirButtons(viewAzimuth: number): void {
+    for (const btn of dirButtons) {
+      const rawDir = btn.dataset.skyDir ?? '';
+      let isPressed = false;
+      if (rawDir === 'sun') {
+        isPressed = angularDistanceDeg(viewAzimuth, activeSolar.azimuth) < 10;
+      } else {
+        const dirDeg = Number.parseFloat(rawDir);
+        if (Number.isFinite(dirDeg)) {
+          isPressed = angularDistanceDeg(viewAzimuth, dirDeg) < 12;
+        }
+      }
+      btn.setAttribute('aria-pressed', isPressed ? 'true' : 'false');
+    }
+  }
 
   function syncScrubberUi(hourValue: number, solar: SolarState): void {
     if (scrubber) {
@@ -339,182 +333,208 @@ export function initSunroomWorkbench(): void {
     if (resetBtn) {
       resetBtn.hidden = !solar.isPreviewOverride;
     }
+    if (sky360) {
+      syncDirButtons(sky360.getViewAzimuth());
+    }
   }
 
-  function renderSkyWindow(timeMs: number): boolean {
-    if (!skyCanvas) return false;
-    const rect = skyCanvas.getBoundingClientRect();
-    const w = Math.max(1, Math.round(rect.width));
-    const h = Math.max(1, Math.round(rect.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    if (skyCanvas.width !== Math.round(w * dpr) || skyCanvas.height !== Math.round(h * dpr)) {
-      skyCanvas.width = Math.round(w * dpr);
-      skyCanvas.height = Math.round(h * dpr);
+  function syncCompassUi(state: SkyWindow360State): void {
+    const roundedAz = Math.round(state.viewAzimuth) % 360;
+    if (headingBadge) {
+      headingBadge.textContent = `${roundedAz}° ${state.compassLabel} · drag 360°`;
     }
-
-    const ctx = skyCanvas.getContext('2d');
-    if (!ctx) return false;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const skyDate = activePreviewHour !== null
-      ? dateForBreckenridgeHour(activePreviewHour)
-      : new Date();
-    const savedMode = document.documentElement.dataset.skyMode;
-    const liveSun = sunPosition(skyDate, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-    const useAstronomicalSun = activeSolar.isPreviewOverride || savedMode === 'live';
-    const sunAlt = useAstronomicalSun ? liveSun.altitude : activeSolar.altitude;
-    const sunAz = useAstronomicalSun ? normalizeAzimuth(liveSun.azimuth) : activeSolar.azimuth;
-
-    const horizonY = h * 0.78;
-    const { top, bottom } = skyColors(sunAlt);
-
-    // 1. Sky gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY + 12);
-    skyGrad.addColorStop(0, cssRGB(top));
-    skyGrad.addColorStop(1, cssRGB(bottom));
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    // Warm horizon glow around sun azimuth at low sun
-    const sunPt = projectSkyPoint(sunAz, sunAlt, w, horizonY);
-    if (sunAlt > -8 && sunAlt < 24) {
-      const glowAlpha = Math.max(0, 0.35 * (1 - Math.abs(sunAlt - 4) / 20));
-      const glow = ctx.createRadialGradient(sunPt.x, Math.min(horizonY, sunPt.y), 4, sunPt.x, horizonY, w * 0.55);
-      glow.addColorStop(0, `rgba(255, 196, 112, ${glowAlpha.toFixed(3)})`);
-      glow.addColorStop(1, 'rgba(255, 196, 112, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, w, horizonY + 10);
+    if (sillCaption) {
+      const dirWord = COMPASS_WORDS[state.compassLabel] ?? state.compassLabel;
+      sillCaption.textContent = `Facing ${dirWord} over Breckenridge oak country — drag sky to look 360°`;
     }
-
-    // 2. Bortle-3 stars at night / twilight
-    const starsAlpha = starOpacity(sunAlt);
-    const tSec = timeMs * 0.001;
-    const animateStars = starsAlpha > 0 && !prefersReducedMotion();
-    if (starsAlpha > 0) {
-      for (const star of STAR_SEED) {
-        const twinkle = animateStars
-          ? 0.62 + 0.38 * Math.sin(tSec * star.speed + star.phase)
-          : 0.85;
-        const alpha = star.alpha * starsAlpha * twinkle;
-        ctx.fillStyle = `rgba(248, 240, 222, ${alpha.toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(star.x * w, star.y * horizonY, star.r, 0, Math.PI * 2);
-        ctx.fill();
-      }
+    if (satCountBadge) {
+      satCountBadge.textContent = String(state.activeSatCount);
     }
-
-    // 3. Subtle solar arc track across Breckenridge sky
-    ctx.save();
-    ctx.strokeStyle = sunAlt < -4
-      ? 'rgba(244, 232, 206, 0.14)'
-      : 'rgba(255, 250, 238, 0.28)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 5]);
-    ctx.beginPath();
-    let startedArc = false;
-    for (let hr = 5; hr <= 20; hr += 0.75) {
-      const arcSun = sunPosition(dateForBreckenridgeHour(hr, skyDate), BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-      if (arcSun.altitude < -2) continue;
-      const pt = projectSkyPoint(arcSun.azimuth, arcSun.altitude, w, horizonY);
-      if (!startedArc) {
-        ctx.moveTo(pt.x, pt.y);
-        startedArc = true;
+    if (telemetryPill) {
+      if (state.hoveredSat) {
+        const sat = state.hoveredSat;
+        const satDir = compassFromAzimuth(sat.azimuth);
+        const litStr = sat.sunlit ? 'sunlit' : 'in shadow';
+        telemetryPill.textContent = `🛰 ${sat.name} · ${Math.round(sat.altitude)}° ${satDir} · ${sat.rangeKm} km · ${litStr}`;
+        telemetryPill.hidden = false;
       } else {
-        ctx.lineTo(pt.x, pt.y);
+        telemetryPill.hidden = true;
+        telemetryPill.textContent = '';
       }
     }
-    ctx.stroke();
-    ctx.restore();
 
-    // 4. Moon disc with illuminated phase
-    const moon = moonPosition(skyDate, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-    if (moon.altitude > -3) {
-      const moonPt = projectSkyPoint(moon.azimuth, moon.altitude, w, horizonY);
-      const illum = moonIllumination(skyDate);
-      const moonR = Math.max(6, Math.min(9.5, w * 0.025));
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(moonPt.x, moonPt.y, moonR, 0, Math.PI * 2);
-      ctx.fillStyle = sunAlt < 0 ? '#f6ebd2' : 'rgba(250, 244, 230, 0.78)';
-      ctx.fill();
-
-      // Subtle dark limb clip based on illumination fraction
-      if (illum.fraction < 0.96) {
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = cssRGB(top);
-        ctx.beginPath();
-        const offset = (illum.waxing ? -1 : 1) * moonR * (0.35 + illum.fraction * 1.4);
-        ctx.arc(moonPt.x + offset, moonPt.y, moonR * 1.05, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    // 5. Sun disc + halo
-    if (sunAlt > -5) {
-      const sunR = Math.max(8, Math.min(13, w * 0.032));
-      const halo = ctx.createRadialGradient(sunPt.x, sunPt.y, sunR * 0.3, sunPt.x, sunPt.y, sunR * 4.2);
-      halo.addColorStop(0, sunAlt <= 10 ? 'rgba(255, 198, 110, 0.72)' : 'rgba(255, 248, 224, 0.78)');
-      halo.addColorStop(1, 'rgba(255, 220, 150, 0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(sunPt.x, sunPt.y, sunR * 4.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = sunAlt <= 8 ? '#ffd384' : '#fff7dc';
-      ctx.beginPath();
-      ctx.arc(sunPt.x, sunPt.y, sunR, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // 6. West Texas live-oak horizon silhouette
-    drawOakHorizon(ctx, w, h, horizonY, sunAlt);
-
-    return animateStars;
+    syncDirButtons(state.viewAzimuth);
   }
 
-  function scheduleSkyFrame(): void {
-    if (skyRaf) {
-      cancelAnimationFrame(skyRaf);
-      skyRaf = 0;
+  function syncPassChipSelection(): void {
+    if (!passesListEl) return;
+    passesListEl.querySelectorAll<HTMLButtonElement>('[data-pass-key]').forEach((chip) => {
+      const pressed = activeFocusedPassKey !== null && chip.dataset.passKey === activeFocusedPassKey;
+      chip.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+    });
+  }
+
+  function renderPassChips(
+    passes: readonly VisiblePass[] = cachedPasses,
+    source: SatelliteCatalogState['source'] = cachedPassSource
+  ): void {
+    cachedPasses = passes.slice();
+    cachedPassSource = source;
+
+    if (passesTitleEl) {
+      passesTitleEl.textContent =
+        satFilterMode === 'iss'
+          ? 'Visible ISS passes over Breckenridge'
+          : 'Visible passes over Breckenridge';
     }
-    const needsLoop = renderSkyWindow(performance.now());
-    if (needsLoop && !document.hidden && !prefersReducedMotion()) {
-      const tick = (ts: number) => {
-        if (document.hidden || prefersReducedMotion()) {
-          skyRaf = 0;
-          return;
-        }
-        const keepGoing = renderSkyWindow(ts);
-        if (keepGoing) {
-          skyRaf = requestAnimationFrame(tick);
-        } else {
-          skyRaf = 0;
-        }
-      };
-      skyRaf = requestAnimationFrame(tick);
+    if (passesSourceEl) {
+      passesSourceEl.textContent = source === 'fallback' ? 'Estimated orbit' : 'Live CelesTrak';
     }
+    if (!passesListEl) return;
+
+    const visiblePool =
+      satFilterMode === 'iss'
+        ? cachedPasses.filter((pass) => pass.sat.category === 'iss')
+        : cachedPasses;
+    const topPasses = visiblePool.slice(0, 4);
+    if (topPasses.length === 0) {
+      passesListEl.replaceChildren();
+      const empty = document.createElement('span');
+      empty.className = 'sunroom-passes__empty';
+      empty.textContent =
+        satFilterMode === 'iss'
+          ? 'No ISS passes in the next 24h window.'
+          : 'No bright passes in the next 24h window.';
+      passesListEl.appendChild(empty);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const pass of topPasses) {
+      const key = getPassKey(pass);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'sunroom-pass-chip';
+      chip.dataset.passKey = key;
+      chip.setAttribute('role', 'listitem');
+      chip.setAttribute(
+        'aria-pressed',
+        activeFocusedPassKey === key ? 'true' : 'false'
+      );
+
+      const peakTimeStr = formatPassTime(pass.peakTime);
+      const riseDir = compassFromAzimuth(pass.riseAz);
+      const setDir = compassFromAzimuth(pass.setAz);
+      const prefix = pass.sat.category === 'iss' ? '🛰 ' : '';
+      const peakDeg = Math.round(pass.peakAlt);
+
+      chip.textContent = `${prefix}${pass.label} · ${peakTimeStr} · ${peakDeg}° ${riseDir}→${setDir}`;
+      chip.title = `${pass.label} pass peaking at ${peakDeg}° (${compassFromAzimuth(pass.peakAz)}) at ${peakTimeStr}`;
+
+      chip.addEventListener('click', () => {
+        const passHour = getBreckenridgeHour(pass.peakTime);
+        activeFocusedPassKey = key;
+        activePreviewHour = passHour;
+        activePreviewDate = new Date(pass.peakTime.valueOf());
+        activeSolar = previewSolarHour(passHour);
+        lastAnnouncedPhase = activeSolar.phaseLabel;
+        syncScrubberUi(passHour, activeSolar);
+        syncPassChipSelection();
+
+        if (sky360) {
+          sky360.setSolarContext(activePreviewDate, activeSolar, true);
+          sky360.focusPass(pass);
+        }
+
+        playDialTick(1.1);
+        sayPip(`Eyes on the sky — ${pass.label} peaking at ${peakDeg}° over Breckenridge!`);
+      }, { signal });
+
+      fragment.appendChild(chip);
+    }
+
+    passesListEl.replaceChildren(fragment);
+  }
+
+  function pushSolarContextToSky(): void {
+    if (!sky360) return;
+    sky360.setSolarContext(resolveSkyDate(), activeSolar, isSkyLiveOrPreview(activeSolar));
   }
 
   const initialHour = getBreckenridgeHour();
   syncScrubberUi(initialHour, activeSolar);
-  scheduleSkyFrame();
 
-  if (skyCanvas && typeof ResizeObserver !== 'undefined') {
-    skyResizeObserver = new ResizeObserver(() => {
-      scheduleSkyFrame();
+  if (skyGlCanvas && skySceneCanvas) {
+    sky360 = createSkyWindow360({
+      skyCanvas: skyGlCanvas,
+      sceneCanvas: skySceneCanvas,
+      initialAzimuth: 180,
+      onStateChange: (state) => {
+        syncCompassUi(state);
+      },
+      onPassesLoaded: (passes, source) => {
+        renderPassChips(passes, source);
+      },
     });
-    skyResizeObserver.observe(skyCanvas);
+    pushSolarContextToSky();
+    renderPassChips(sky360.getPasses(), 'fallback');
+  }
+
+  for (const btn of dirButtons) {
+    btn.addEventListener('click', () => {
+      if (!sky360) return;
+      const rawDir = btn.dataset.skyDir ?? '';
+      if (rawDir === 'sun') {
+        sky360.faceSun(true);
+        playDialTick(1.0);
+        sayPip(`Swung the window toward the Texas sun (${Math.round(activeSolar.azimuth)}°).`);
+        return;
+      }
+      const dirDeg = Number.parseFloat(rawDir);
+      if (Number.isFinite(dirDeg)) {
+        sky360.setViewAzimuth(dirDeg, true);
+        playDialTick(0.95);
+      }
+    }, { signal });
+  }
+
+  if (satFilterBtn) {
+    satFilterBtn.addEventListener('click', () => {
+      satFilterMode = satFilterMode === 'all' ? 'iss' : 'all';
+      const isIssOnly = satFilterMode === 'iss';
+      satFilterBtn.setAttribute('aria-pressed', isIssOnly ? 'true' : 'false');
+      if (satFilterLabel) {
+        satFilterLabel.textContent = isIssOnly ? '🛰 ISS only' : '🛰 All visible';
+      }
+      if (isIssOnly && activeFocusedPassKey) {
+        const focused = cachedPasses.find((p) => getPassKey(p) === activeFocusedPassKey);
+        if (focused && focused.sat.category !== 'iss') {
+          activeFocusedPassKey = null;
+          sky360?.clearFocusedPass();
+        }
+      }
+      sky360?.setSatelliteFilter(satFilterMode);
+      renderPassChips();
+      playDialTick(isIssOnly ? 1.15 : 0.9);
+      sayPip(
+        isIssOnly
+          ? 'Filtered the sky tracker to ISS (Zarya) only.'
+          : 'Showing all bright satellites crossing Breckenridge.'
+      );
+    }, { signal });
   }
 
   if (scrubber) {
     scrubber.addEventListener('input', () => {
       const hour = Number.parseFloat(scrubber.value);
       if (!Number.isFinite(hour)) return;
+      activeFocusedPassKey = null;
+      activePreviewDate = null;
       activePreviewHour = hour;
+      sky360?.clearFocusedPass();
       activeSolar = previewSolarHour(hour);
       syncScrubberUi(hour, activeSolar);
+      syncPassChipSelection();
       playDialTick(1.05);
       if (activeSolar.phaseLabel !== lastAnnouncedPhase) {
         lastAnnouncedPhase = activeSolar.phaseLabel;
@@ -526,19 +546,23 @@ export function initSunroomWorkbench(): void {
           sayPip(`${activeSolar.phaseLabel} — crisp daylight across the desk.`);
         }
       }
-      scheduleSkyFrame();
+      pushSolarContextToSky();
     }, { signal });
   }
 
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
+      activeFocusedPassKey = null;
+      activePreviewDate = null;
       activePreviewHour = null;
+      sky360?.clearFocusedPass();
       activeSolar = previewSolarHour(null);
       lastAnnouncedPhase = activeSolar.phaseLabel;
       syncScrubberUi(getBreckenridgeHour(), activeSolar);
+      syncPassChipSelection();
       playDialTick(0.8);
       sayPip('Back on live Breckenridge sky time.');
-      scheduleSkyFrame();
+      pushSolarContextToSky();
     }, { signal });
   }
 
@@ -548,20 +572,13 @@ export function initSunroomWorkbench(): void {
     activeSolar = detail.solar;
     if (!detail.solar.isPreviewOverride) {
       activePreviewHour = null;
+      activePreviewDate = null;
+      activeFocusedPassKey = null;
+      sky360?.clearFocusedPass();
       syncScrubberUi(getBreckenridgeHour(), activeSolar);
+      syncPassChipSelection();
     }
-    scheduleSkyFrame();
-  }, { signal });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      if (skyRaf) {
-        cancelAnimationFrame(skyRaf);
-        skyRaf = 0;
-      }
-    } else {
-      scheduleSkyFrame();
-    }
+    pushSolarContextToSky();
   }, { signal });
 
   // --- 3. Artifact 01: Interactive Latte Pour ---
