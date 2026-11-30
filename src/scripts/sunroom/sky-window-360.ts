@@ -1,10 +1,16 @@
 /**
- * Sky Window v3 — 360° WebGL2 Atmospheric Sky Dome, Astronomical Sky,
- * Live Satellite Tracker, and 4-Plane Painterly Rim-Lit West Texas Horizon
+ * Sky Window v4 — 360° WebGL2 Atmospheric Sky Dome, Real Ephemeris Planets,
+ * Big Named Stars & Constellations, Clean ISS-Only Tracker, and Seamless
+ * Illustrated Breckenridge Panorama with Real-Time 24h Relighting & Night Lights
  * for Breckenridge, TX (32.7557° N, 98.9023° W).
  */
 
 import { moonIllumination, moonPosition, sunPosition } from '../sky/astro';
+import {
+  projectPlanets,
+  type PlanetId,
+  type ProjectedPlanet,
+} from '../sky/planets';
 import {
   FALLBACK_SATELLITES,
   findUpcomingVisiblePasses,
@@ -12,7 +18,6 @@ import {
   loadSatelliteCatalog,
   type OrbitalElement,
   type SatelliteCatalogState,
-  type SatelliteCategory,
   type SatellitePoint,
   type SatelliteTrack,
   type VisiblePass,
@@ -25,42 +30,39 @@ import {
 import type { SolarState } from '../solar-engine';
 
 // ---------------------------------------------------------------------------
-// Public API Types
+// Public API Types (Locked Contract)
 // ---------------------------------------------------------------------------
 
-export type SatelliteFilterMode = 'all' | 'iss';
-
 export interface SkyWindow360State {
-  viewAzimuth: number;       // 0..360 deg (0 = N, 90 = E, 180 = S, 270 = W)
-  compassLabel: string;      // 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW'
-  activeSatCount: number;
-  hoveredSat: {
+  viewAzimuth: number;
+  compassLabel: string;
+  landmarkLabel: string;
+  issOverhead: boolean;
+  hoveredTarget: {
     name: string;
-    category: SatelliteCategory;
-    altitude: number;
-    azimuth: number;
-    rangeKm: number;
-    sunlit: boolean;
+    detail: string;
   } | null;
+  visiblePlanets: ProjectedPlanet[];
 }
 
 export interface SkyWindow360Options {
   skyCanvas: HTMLCanvasElement;
   sceneCanvas: HTMLCanvasElement;
-  initialAzimuth?: number;   // default 180 (South)
+  initialAzimuth?: number; // default 180 (South) or 0 (North)
   onStateChange?: (state: SkyWindow360State) => void;
-  onPassesLoaded?: (passes: VisiblePass[], source: SatelliteCatalogState['source']) => void;
+  onIssPassesLoaded?: (passes: VisiblePass[], source: SatelliteCatalogState['source']) => void;
 }
 
 export interface SkyWindow360Controller {
   setSolarContext(date: Date, solar: SolarState, isLiveOrPreview: boolean): void;
   setViewAzimuth(azimuthDeg: number, animate?: boolean): void;
   faceSun(animate?: boolean): void;
-  setSatelliteFilter(mode: SatelliteFilterMode): void;
   focusPass(pass: VisiblePass): void;
   clearFocusedPass(): void;
+  focusPlanet(planetId: PlanetId): ProjectedPlanet | null;
   getViewAzimuth(): number;
-  getPasses(): VisiblePass[];
+  getIssPasses(): VisiblePass[];
+  getVisiblePlanets(): ProjectedPlanet[];
   destroy(): void;
 }
 
@@ -70,12 +72,19 @@ export interface SkyWindow360Controller {
 
 const BRECKENRIDGE_LAT = 32.7557;
 const BRECKENRIDGE_LON = -98.9023;
-const FOV_DEG = 108;
-const MAX_ALT_DEG = 66;
-const HORIZON_RATIO = 0.68;
-const TOP_PAD_PX = 12;
+const FOV_DEG = 96;
+const HORIZON_RATIO = 0.64;
 const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+
+const PANO_IMAGE_SRC = '/images/sunroom/breckenridge-360.webp';
+const PANO_DEFAULT_W = 3600;
+const PANO_DEFAULT_H = 476;
+const PANO_HORIZON_FRAC = 264 / 476; // 0.5546218487...
+
 const SAT_HIT_RADIUS_PX = 26;
+const PLANET_HIT_RADIUS_PX = 22;
+const POLARIS_HIP_ID = 11767;
+const PLANET_FOCUS_DURATION_MS = 3800;
 
 type RGB = readonly [number, number, number];
 
@@ -92,49 +101,17 @@ interface ScreenBeacon {
   y: number;
 }
 
+interface ScreenPlanet {
+  planet: ProjectedPlanet;
+  x: number;
+  y: number;
+}
+
 interface LabelBox {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
-}
-
-interface OakTuft {
-  dx: number;   // fraction of crownW
-  dy: number;   // fraction of crownH
-  rx: number;   // fraction of crownW
-  ry: number;   // fraction of crownH
-  rot: number;  // radians
-  alpha: number;
-  layer: 'shadow' | 'mid' | 'rim';
-}
-
-interface TreeBranch {
-  cx: number;
-  cy: number;
-  ex: number;
-  ey: number;
-  width: number;
-  twigs: ReadonlyArray<readonly [number, number]>;
-}
-
-interface TreeSeed {
-  az: number;
-  scale: number;
-  kind: 'live-oak' | 'mesquite';
-  lean: number;
-  depthOffset: number;
-  crownW: number;
-  crownH: number;
-  trunkH: number;
-  branches: TreeBranch[];
-  tufts: OakTuft[];
-}
-
-interface RanchLight {
-  az: number;
-  altOffset: number;
-  phase: number;
 }
 
 interface SkyLighting {
@@ -146,6 +123,21 @@ interface SkyLighting {
   moonFrac: number;
   moonAlt: number;
   moonAz: number;
+}
+
+interface LitWindow {
+  az: number;
+  yFrac: number;
+  wDeg: number;
+  hFrac: number;
+  tint: string;
+  alpha: number;
+  phase: number;
+}
+
+interface BridgeVehicle {
+  t0: number;
+  speedTPerSec: number; // fraction of bridge length per sec (signed)
 }
 
 // ---------------------------------------------------------------------------
@@ -175,13 +167,27 @@ function wrap360(deg: number): number {
 }
 
 function wrap180(deg: number): number {
-  const m = ((deg + 180) % 360 + 360) % 360 - 180;
+  const m = (((deg + 180) % 360) + 360) % 360 - 180;
   return m === -180 ? 180 : m;
 }
 
 function compassFromAzimuth(az: number): string {
   const idx = Math.round(wrap360(az) / 45) % 8;
   return COMPASS_LABELS[idx];
+}
+
+function landmarkFromAzimuth(az: number): string {
+  const w = wrap360(az);
+  if (w >= 325 || w < 35) {
+    return 'Downtown Breckenridge · Burch Hotel, Courthouse & Oil Derrick';
+  }
+  if (w >= 35 && w < 130) {
+    return 'Stephens County Ranch Road · Longhorns, Windmill & Pumpjack';
+  }
+  if (w >= 130 && w < 232) {
+    return 'Oak Country Meadow · Scout, Theo & Lake Daniel';
+  }
+  return 'Hubbard Creek Reservoir · The Mile-Long Bridge (US-180)';
 }
 
 function lerpRgb(a: RGB, b: RGB, t: number): RGB {
@@ -198,6 +204,14 @@ function rgbStr(c: RGB, alpha = 1): string {
   return `rgba(${c[0]},${c[1]},${c[2]},${alpha.toFixed(3)})`;
 }
 
+function hexToRgb(hex: string): RGB {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return [248, 249, 255];
+  const n = parseInt(clean, 16);
+  if (!Number.isFinite(n)) return [248, 249, 255];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
 function seededRand(seed: number): () => number {
   let s = seed | 0 || 1;
   return () => {
@@ -206,12 +220,15 @@ function seededRand(seed: number): () => number {
   };
 }
 
+function formatMagnitude(mag: number): string {
+  return mag < 0 ? `−${Math.abs(mag).toFixed(1)}` : mag.toFixed(1);
+}
+
 function computeSkyLighting(date: Date, solar: SolarState): SkyLighting {
   const sunAlt = solar.altitude;
   const sunAz = wrap360(solar.azimuth);
   const dayFactor = smoothstep(-3, 22, sunAlt);
   const nightFactor = smoothstep(2, -10, sunAlt);
-  // Peaks in dawn/dusk band (-3 .. +16 deg)
   const goldenUp = smoothstep(-5, 3, sunAlt);
   const goldenDown = 1 - smoothstep(7, 22, sunAlt);
   const goldenFactor = clamp01(goldenUp * goldenDown * 1.25);
@@ -231,6 +248,15 @@ function computeSkyLighting(date: Date, solar: SolarState): SkyLighting {
   };
 }
 
+function projectAltY(altDeg: number, horizonY: number): number {
+  const usableSky = Math.max(40, horizonY - 26);
+  if (altDeg <= 0) {
+    return horizonY - (altDeg / 90) * usableSky;
+  }
+  const norm = Math.min(1, altDeg / 90);
+  return horizonY - Math.pow(norm, 0.78) * usableSky;
+}
+
 function projectSkyPoint(
   az: number,
   alt: number,
@@ -239,19 +265,8 @@ function projectSkyPoint(
 ): { x: number; y: number; deltaAz: number } {
   const deltaAz = wrap180(az - viewAz);
   const x = metrics.width * (0.5 + deltaAz / FOV_DEG);
-  const y = metrics.horizonY - (alt / MAX_ALT_DEG) * (metrics.horizonY - TOP_PAD_PX);
+  const y = projectAltY(alt, metrics.horizonY);
   return { x, y, deltaAz };
-}
-
-function projectParallaxX(
-  worldAz: number,
-  viewAz: number,
-  parallax: number,
-  width: number
-): { x: number; deltaAz: number } {
-  const deltaAz = wrap180(worldAz - viewAz);
-  const x = width * (0.5 + (deltaAz * parallax) / FOV_DEG);
-  return { x, deltaAz };
 }
 
 function gmstRadians(date: Date): number {
@@ -259,6 +274,33 @@ function gmstRadians(date: Date): number {
   const t = d / 36525;
   const deg = 280.46061837 + 360.98564736629 * d + 0.000387933 * t * t - (t * t * t) / 38710000;
   return wrap360(deg) * (Math.PI / 180);
+}
+
+function boxOverlaps(a: LabelBox, b: LabelBox, padX = 5, padY = 3): boolean {
+  return !(
+    a.x2 < b.x1 - padX ||
+    a.x1 > b.x2 + padX ||
+    a.y2 < b.y1 - padY ||
+    a.y1 > b.y2 + padY
+  );
+}
+
+function tryReserveLabelBox(
+  occupied: LabelBox[],
+  candidates: readonly LabelBox[],
+  width: number,
+  maxY: number
+): LabelBox | null {
+  for (const cand of candidates) {
+    if (cand.x1 < 6 || cand.x2 > width - 6 || cand.y1 < 6 || cand.y2 > maxY) {
+      continue;
+    }
+    if (!occupied.some((b) => boxOverlaps(cand, b))) {
+      occupied.push(cand);
+      return cand;
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -293,9 +335,7 @@ uniform float u_lstRad;
 uniform float u_horizonRatio;
 
 const float PI = 3.14159265359;
-const float FOV_DEG = 108.0;
-const float MAX_ALT_DEG = 66.0;
-const float TOP_PAD = 12.0;
+const float FOV_DEG = 96.0;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -339,7 +379,11 @@ void main() {
   float yPx = v_uv.y * h;
 
   float az = u_viewAz + (v_uv.x - 0.5) * FOV_DEG;
-  float alt = ((horizonY - yPx) / max(horizonY - TOP_PAD, 1.0)) * MAX_ALT_DEG;
+  float usableSky = max(horizonY - 26.0, 40.0);
+  float skyFrac = (horizonY - yPx) / usableSky;
+  float alt = skyFrac <= 0.0
+    ? skyFrac * 90.0
+    : 90.0 * pow(min(skyFrac, 1.35), 1.0 / 0.78);
   float altClamped = max(alt, -12.0);
 
   vec3 viewDir = dirFromAzAlt(az, max(altClamped, 0.0));
@@ -349,16 +393,14 @@ void main() {
   float cosSun = dot(viewDir, sunDir);
   float cosSunPos = max(cosSun, 0.0);
 
-  // Horizontal directional alignment relative to sun azimuth
   float azRad = radians(az);
   float sunAzRad = radians(u_sunAz);
   float horizAlign = cos(azRad - sunAzRad);
   float sunward = smoothstep(-0.25, 1.0, horizAlign);
   float antiSun = smoothstep(0.1, -1.0, horizAlign);
 
-  float altNorm = clamp(altClamped / 66.0, 0.0, 1.0);
+  float altNorm = clamp(altClamped / 82.0, 0.0, 1.0);
   float horizonBand = exp(-max(altClamped, 0.0) * 0.085);
-  float lowBand = exp(-max(altClamped, 0.0) * 0.042);
 
   // Solar altitude regime weights
   float dayW = smoothstep(-2.0, 22.0, u_sunAlt);
@@ -368,28 +410,27 @@ void main() {
   float twilightW = smoothstep(-13.0, -3.5, u_sunAlt) * (1.0 - smoothstep(-3.0, 6.0, u_sunAlt));
   float nightW = smoothstep(1.0, -9.5, u_sunAlt);
 
-  // 1. Midday West Texas cerulean -> limestone horizon
-  vec3 dayZenith = vec3(0.133, 0.384, 0.659);   // #2262a8
+  // 1. Midday West Texas cerulean -> pale limestone horizon
+  vec3 dayZenith = vec3(0.133, 0.384, 0.659);
   vec3 dayMid = vec3(0.285, 0.535, 0.785);
-  vec3 dayHorizon = vec3(0.788, 0.875, 0.941);  // #c9dff0
+  vec3 dayHorizon = vec3(0.788, 0.875, 0.941);
   vec3 daySky = mix(dayMid, dayZenith, pow(altNorm, 0.72));
   daySky = mix(daySky, dayHorizon, pow(1.0 - altNorm, 2.45));
   daySky += vec3(0.14, 0.12, 0.08) * horizonBand * (0.35 + 0.65 * sunward);
 
   // 2. Golden Hour / Dawn directional gradient + Belt of Venus anti-solar arch
   vec3 goldZenith = mix(vec3(0.145, 0.255, 0.485), vec3(0.105, 0.165, 0.365), antiSun * 0.65);
-  vec3 goldSunMid = vec3(0.847, 0.549, 0.510);  // dusty rose-peach
-  vec3 goldSunHor = vec3(0.992, 0.698, 0.355);  // apricot/gold glow
+  vec3 goldSunMid = vec3(0.847, 0.549, 0.510);
+  vec3 goldSunHor = vec3(0.992, 0.698, 0.355);
   vec3 goldTerracotta = vec3(0.945, 0.470, 0.270);
-  vec3 goldAntiHor = vec3(0.210, 0.285, 0.475); // cool twilight cobalt opposite sun
-  vec3 beltVenus = vec3(0.785, 0.535, 0.655);   // anti-solar rose-violet arch
+  vec3 goldAntiHor = vec3(0.210, 0.285, 0.475);
+  vec3 beltVenus = vec3(0.785, 0.535, 0.655);
 
   vec3 goldHorizon = mix(goldAntiHor, mix(goldTerracotta, goldSunHor, sunward), sunward);
   vec3 goldMid = mix(vec3(0.275, 0.375, 0.585), goldSunMid, sunward * 0.9);
   vec3 goldSky = mix(goldMid, goldZenith, smoothstep(0.08, 0.85, altNorm));
   goldSky = mix(goldSky, goldHorizon, pow(1.0 - altNorm, 2.1));
 
-  // Belt of Venus band peaking ~4-14 deg opposite the sun
   float venusArch = exp(-pow((altClamped - 7.5) / 6.2, 2.0)) * antiSun;
   goldSky = mix(goldSky, beltVenus, venusArch * 0.48);
 
@@ -399,16 +440,14 @@ void main() {
   vec3 twiSky = mix(twiHor, twiZenith, smoothstep(0.0, 0.68, altNorm));
 
   // 4. Bortle-3 Night sky + Milky Way + WNW Breckenridge skyglow
-  vec3 nightZenith = vec3(0.024, 0.043, 0.086); // #060b16
-  vec3 nightHorizon = vec3(0.078, 0.125, 0.220); // #142038
+  vec3 nightZenith = vec3(0.024, 0.043, 0.086);
+  vec3 nightHorizon = vec3(0.078, 0.125, 0.220);
   vec3 nightSky = mix(nightHorizon, nightZenith, smoothstep(0.0, 0.62, altNorm));
 
-  // Subtle WNW Breckenridge town skyglow (~315 deg)
-  float wnwAlign = max(cos(azRad - radians(316.0)), 0.0);
+  float wnwAlign = max(cos(azRad - radians(335.0)), 0.0);
   float townGlow = pow(wnwAlign, 4.0) * exp(-max(altClamped, 0.0) * 0.14);
   nightSky += vec3(0.21, 0.13, 0.07) * townGlow * 0.62;
 
-  // Tilted diagonal Milky Way galactic dust band
   float galTilt = 0.52;
   vec3 galDir = viewDir;
   float cs = cos(u_lstRad * 0.35 + 0.8);
@@ -421,7 +460,6 @@ void main() {
   vec3 mwColor = vec3(0.18, 0.23, 0.36) * mwBand * (0.45 + 0.9 * mwCloud) * mwRift;
   nightSky += mwColor * nightW;
 
-  // Blend sky regimes cleanly
   float totalW = dayW + goldenW + twilightW + nightW + 0.0001;
   vec3 sky = (daySky * dayW + goldSky * goldenW + twiSky * twilightW + nightSky * nightW) / totalW;
 
@@ -437,7 +475,7 @@ void main() {
   float cosMoon = max(dot(viewDir, moonDir), 0.0);
   sky += vec3(0.32, 0.40, 0.56) * pow(cosMoon, 36.0) * 0.28 * moonVis;
 
-  // 5. Drifting volumetric-lit clouds (4-octave FBM in spherical sky coordinates)
+  // 5. Drifting volumetric-lit clouds
   if (altClamped > 0.2) {
     vec2 cloudPlane = viewDir.xz / (max(viewDir.y, 0.03) + 0.16);
     vec2 wind = vec2(u_cloudTime * 0.018, u_cloudTime * 0.006);
@@ -447,7 +485,6 @@ void main() {
     float horizonFade = smoothstep(0.5, 9.5, altClamped);
     float cloudAlpha = smoothstep(0.50, 0.78, densityRaw) * horizonFade * 0.74;
 
-    // Sample offset toward sun for self-shadowing & sunlit rims
     vec2 sunStep = normalize(sunDir.xz + vec2(0.0001)) * 0.085;
     float densitySun = fbm4((cloudPlane + sunStep) * 1.15 + wind) * 0.72 + c2 * 0.28;
     float rimLit = clamp((densityRaw - densitySun) * 4.2 + 0.58, 0.0, 1.0);
@@ -468,7 +505,6 @@ void main() {
     sky = mix(sky, cloudCol, cloudAlpha * nightCloudAtten);
   }
 
-  // Below horizon extension (under terrain planes / Lake Daniel basin)
   if (alt < 0.0) {
     float subFade = smoothstep(0.0, -14.0, alt);
     sky = mix(sky, sky * 0.45 + vec3(0.02, 0.03, 0.05), subFade * 0.7);
@@ -484,7 +520,8 @@ interface SkyDomeRenderer {
     viewAz: number,
     lighting: SkyLighting,
     cloudTime: number,
-    lstRad: number
+    lstRad: number,
+    sceneFallbackCtx?: CanvasRenderingContext2D | null
   ): void;
   destroy(): void;
 }
@@ -611,19 +648,21 @@ function createSkyDomeRenderer(
     'webglcontextrestored',
     () => {
       contextLost = false;
-      initWebGL();
+      if (!initWebGL()) {
+        gl = null;
+        if (!fallbackCtx) fallbackCtx = canvas.getContext('2d');
+      }
     },
     { signal }
   );
 
   const renderFallback2D = (
+    ctx: CanvasRenderingContext2D,
     metrics: ViewportMetrics,
     viewAz: number,
     lighting: SkyLighting,
     cloudTime: number
   ) => {
-    const ctx = fallbackCtx;
-    if (!ctx) return;
     const { width, height, dpr, horizonY } = metrics;
     ctx.save();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -660,7 +699,6 @@ function createSkyDomeRenderer(
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
-    // Directional solar glow in 2D fallback
     if (sunAlt > -5) {
       const sunProj = projectSkyPoint(sunAz, Math.max(sunAlt, -2), viewAz, metrics);
       const glowR = Math.max(width, height) * 0.55;
@@ -679,7 +717,6 @@ function createSkyDomeRenderer(
       ctx.fillRect(0, 0, width, horizonY + 20);
     }
 
-    // Subtle Milky Way diagonal band at night
     if (nightFactor > 0.25) {
       ctx.save();
       ctx.translate(width * 0.5, horizonY * 0.45);
@@ -693,7 +730,6 @@ function createSkyDomeRenderer(
       ctx.restore();
     }
 
-    // Soft layered 2D clouds wrapping 360 deg
     const cloudBase: RGB = lerpRgb(
       lerpRgb([22, 32, 52], [185, 118, 112], goldenFactor),
       [252, 250, 244],
@@ -721,7 +757,7 @@ function createSkyDomeRenderer(
   };
 
   return {
-    render(metrics, viewAz, lighting, cloudTime, lstRad) {
+    render(metrics, viewAz, lighting, cloudTime, lstRad, sceneFallbackCtx) {
       if (gl && program && vao && !contextLost) {
         const w = Math.max(1, Math.round(metrics.width * metrics.dpr));
         const h = Math.max(1, Math.round(metrics.height * metrics.dpr));
@@ -741,7 +777,10 @@ function createSkyDomeRenderer(
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.bindVertexArray(null);
       } else {
-        renderFallback2D(metrics, viewAz, lighting, cloudTime);
+        const targetCtx = fallbackCtx ?? sceneFallbackCtx ?? null;
+        if (targetCtx) {
+          renderFallback2D(targetCtx, metrics, viewAz, lighting, cloudTime);
+        }
       }
     },
 
@@ -757,12 +796,13 @@ function createSkyDomeRenderer(
       vao = null;
       vbo = null;
       loseExt = null;
+      fallbackCtx = null;
     },
   };
 }
 
 // ---------------------------------------------------------------------------
-// Layer 2A: Astronomical Sky (Stars, Constellations, Sun, Moon)
+// Layer 2A: Astronomical Sky (Stars, Constellations, Planets, Sun, Moon)
 // ---------------------------------------------------------------------------
 
 function drawStarsAndConstellations(
@@ -770,86 +810,149 @@ function drawStarsAndConstellations(
   metrics: ViewportMetrics,
   viewAz: number,
   starAlpha: number,
+  deepNightBoost: number,
   animTime: number,
+  prefersReducedMotion: boolean,
   stars: ProjectedStar[],
   constellations: ProjectedConstellation[]
-): void {
-  if (starAlpha <= 0.01) return;
+): {
+  majorStarCandidates: Array<{ star: ProjectedStar; x: number; y: number; alpha: number }>;
+  constellationCandidates: Array<{ name: string; x: number; y: number; alpha: number }>;
+} {
+  const majorStarCandidates: Array<{ star: ProjectedStar; x: number; y: number; alpha: number }> = [];
+  const constellationCandidates: Array<{ name: string; x: number; y: number; alpha: number }> = [];
+
+  if (starAlpha <= 0.01) {
+    return { majorStarCandidates, constellationCandidates };
+  }
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, metrics.width, metrics.horizonY + 8);
   ctx.clip();
 
-  // Whisper-subtle constellation lines
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = `rgba(195, 215, 248, ${(0.16 * starAlpha).toFixed(3)})`;
+  // 1. Delicate constellation guide lines (shown cleanly when >= 3 stars visible)
+  ctx.lineWidth = 1.05;
+  ctx.setLineDash([2.5, 3]);
+  ctx.strokeStyle = `rgba(186, 212, 250, ${((0.23 + 0.13 * deepNightBoost) * starAlpha).toFixed(3)})`;
   for (const constellation of constellations) {
+    const visibleVertices = new Map<number, { x: number; y: number }>();
+    for (const seg of constellation.segments) {
+      for (const st of [seg.from, seg.to]) {
+        if (st.altitude <= 1 || visibleVertices.has(st.id)) continue;
+        const p = projectSkyPoint(st.azimuth, st.altitude, viewAz, metrics);
+        if (Math.abs(p.deltaAz) <= FOV_DEG * 0.54) {
+          visibleVertices.set(st.id, { x: p.x, y: p.y });
+        }
+      }
+    }
+    if (visibleVertices.size < 3) continue;
+
     ctx.beginPath();
     for (const seg of constellation.segments) {
       if (seg.from.altitude < -4 && seg.to.altitude < -4) continue;
       const p1 = projectSkyPoint(seg.from.azimuth, seg.from.altitude, viewAz, metrics);
       const p2 = projectSkyPoint(seg.to.azimuth, seg.to.altitude, viewAz, metrics);
-      if (Math.abs(p1.deltaAz) > 76 && Math.abs(p2.deltaAz) > 76) continue;
-      if (Math.abs(p1.deltaAz - p2.deltaAz) > 120) continue;
+      if (Math.abs(p1.deltaAz) > 68 && Math.abs(p2.deltaAz) > 68) continue;
+      if (Math.abs(p1.deltaAz - p2.deltaAz) > 110) continue;
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
     }
     ctx.stroke();
-  }
 
-  // Real Hipparcos stars
+    // Centroid for faint constellation tag
+    let sumX = 0;
+    let sumY = 0;
+    for (const v of visibleVertices.values()) {
+      sumX += v.x;
+      sumY += v.y;
+    }
+    const cx = sumX / visibleVertices.size;
+    const cy = sumY / visibleVertices.size;
+    if (cx >= 24 && cx <= metrics.width - 24 && cy >= 16 && cy <= metrics.horizonY - 14) {
+      constellationCandidates.push({
+        name: constellation.name.toUpperCase(),
+        x: cx,
+        y: cy,
+        alpha: starAlpha,
+      });
+    }
+  }
+  ctx.setLineDash([]);
+
+  // 2. Real Hipparcos stars with B-V spectral color + big named stars diffraction spikes
   for (const star of stars) {
-    if (star.altitude <= 0.2) continue;
+    if (star.altitude <= 0.3) continue;
     const pos = projectSkyPoint(star.azimuth, star.altitude, viewAz, metrics);
     if (Math.abs(pos.deltaAz) > FOV_DEG * 0.56) continue;
 
-    // Gentle deterministic twinkle
-    const twinkle = 0.85 + 0.15 * Math.sin(animTime * 2.1 + star.id * 0.37);
-    const horizonFade = smoothstep(0.2, 7.5, star.altitude);
+    const twinkle = prefersReducedMotion
+      ? 1.0
+      : 0.85 + 0.15 * Math.sin(animTime * 2.2 + star.id * 0.37);
+    const horizonFade = smoothstep(0.3, 7.0, star.altitude);
     const magNorm = clamp01((3.4 - star.mag) / 4.8);
-    const radius = 0.9 + magNorm * 1.9;
-    const alpha = clamp01(starAlpha * horizonFade * twinkle * (0.45 + 0.55 * magNorm));
+    const isMajorStar = (star.mag <= 1.35 || star.id === POLARIS_HIP_ID) && Boolean(star.name);
+    const radius = isMajorStar ? 2.15 + magNorm * 2.05 : 0.95 + magNorm * 1.75;
+    const alpha = clamp01(
+      starAlpha * horizonFade * twinkle * (0.52 + 0.48 * magNorm + 0.08 * deepNightBoost)
+    );
 
-    if (star.mag < 1.2) {
-      // Soft diffraction halo + subtle 4-point cross flare
-      const haloR = radius * 5.2;
+    if (isMajorStar) {
+      const [sr, sg, sb] = hexToRgb(star.color);
+      // Luminous colored radial star halo
+      const haloR = radius * (6.4 + 0.6 * deepNightBoost);
       const halo = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, haloR);
-      halo.addColorStop(0, `rgba(255,255,255,${(alpha * 0.55).toFixed(3)})`);
-      halo.addColorStop(1, 'rgba(255,255,255,0)');
+      halo.addColorStop(0, `rgba(255, 255, 255, ${(Math.min(1, alpha * 0.9)).toFixed(3)})`);
+      halo.addColorStop(0.28, `rgba(${sr}, ${sg}, ${sb}, ${(alpha * 0.52).toFixed(3)})`);
+      halo.addColorStop(1, `rgba(${sr}, ${sg}, ${sb}, 0)`);
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(pos.x, pos.y, haloR, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = `rgba(235, 244, 255, ${(alpha * 0.42).toFixed(3)})`;
-      ctx.lineWidth = 0.8;
-      const flare = radius * 3.8;
-      ctx.beginPath();
-      ctx.moveTo(pos.x - flare, pos.y);
-      ctx.lineTo(pos.x + flare, pos.y);
-      ctx.moveTo(pos.x, pos.y - flare);
-      ctx.lineTo(pos.x, pos.y + flare);
-      ctx.stroke();
+      // Delicate tapered 4-point diffraction spikes
+      const spikeLen = radius * (star.mag < 0.3 ? 5.6 : 4.5);
+      const drawSpike = (dx: number, dy: number) => {
+        const sgGrad = ctx.createLinearGradient(
+          pos.x - dx * spikeLen,
+          pos.y - dy * spikeLen,
+          pos.x + dx * spikeLen,
+          pos.y + dy * spikeLen
+        );
+        sgGrad.addColorStop(0, `rgba(${sr}, ${sg}, ${sb}, 0)`);
+        sgGrad.addColorStop(0.5, `rgba(248, 252, 255, ${(Math.min(1, alpha * 0.82)).toFixed(3)})`);
+        sgGrad.addColorStop(1, `rgba(${sr}, ${sg}, ${sb}, 0)`);
+        ctx.strokeStyle = sgGrad;
+        ctx.lineWidth = star.mag < 0.3 ? 1.15 : 0.9;
+        ctx.beginPath();
+        ctx.moveTo(pos.x - dx * spikeLen, pos.y - dy * spikeLen);
+        ctx.lineTo(pos.x + dx * spikeLen, pos.y + dy * spikeLen);
+        ctx.stroke();
+      };
+      drawSpike(1, 0);
+      drawSpike(0, 1);
+
+      if (star.altitude > 2.5 && Math.abs(pos.deltaAz) <= FOV_DEG * 0.49) {
+        majorStarCandidates.push({ star, x: pos.x, y: pos.y, alpha });
+      }
     }
 
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = star.color;
+    ctx.fillStyle = isMajorStar ? '#ffffff' : star.color;
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Refined Polaris label when in view
-    if (star.id === 11767 && Math.abs(pos.deltaAz) < FOV_DEG * 0.49) {
-      ctx.globalAlpha = clamp01(starAlpha * 0.78);
-      ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = '#dce8ff';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('Polaris', pos.x + 7, pos.y - 1);
+    if (isMajorStar) {
+      ctx.globalAlpha = clamp01(alpha * 0.9);
+      ctx.strokeStyle = star.color;
+      ctx.lineWidth = 0.95;
+      ctx.stroke();
     }
   }
 
   ctx.restore();
+  return { majorStarCandidates, constellationCandidates };
 }
 
 function drawSunAndCrepuscularRays(
@@ -868,7 +971,6 @@ function drawSunAndCrepuscularRays(
   ctx.rect(0, 0, metrics.width, metrics.horizonY + 18);
   ctx.clip();
 
-  // Diagonal crepuscular sunbeam shafts when Sun is inside/near FOV
   if (lighting.sunAlt > -3) {
     const rayAngles = [-0.42, -0.22, -0.04, 0.14, 0.34];
     const rayLength = metrics.height * 0.85;
@@ -895,7 +997,6 @@ function drawSunAndCrepuscularRays(
     }
   }
 
-  // Layered warm atmospheric glow + crisp solar disc
   const glowR = lerp(84, 58, lighting.dayFactor);
   const glow = ctx.createRadialGradient(pos.x, pos.y, 4, pos.x, pos.y, glowR);
   const coreCol: RGB = lerpRgb([255, 198, 118], [255, 252, 236], lighting.dayFactor);
@@ -939,7 +1040,6 @@ function drawMoon(
   ctx.rect(0, 0, metrics.width, metrics.horizonY + 12);
   ctx.clip();
 
-  // Silver lunar halo
   const haloR = r * 4.4;
   const halo = ctx.createRadialGradient(pos.x, pos.y, r * 0.6, pos.x, pos.y, haloR);
   halo.addColorStop(0, `rgba(222, 234, 255, ${(0.34 * alpha * (0.3 + 0.7 * fraction)).toFixed(3)})`);
@@ -949,16 +1049,13 @@ function drawMoon(
   ctx.arc(pos.x, pos.y, haloR, 0, Math.PI * 2);
   ctx.fill();
 
-  // Clip to moon disc for accurate lit/dark terminator
   ctx.beginPath();
   ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
   ctx.clip();
 
-  // Subtle earthshine base
   ctx.fillStyle = `rgba(28, 38, 59, ${(0.88 * alpha).toFixed(3)})`;
   ctx.fillRect(pos.x - r - 1, pos.y - r - 1, r * 2 + 2, r * 2 + 2);
 
-  // Lit crescent / gibbous face
   const litColor = lighting.moonAlt < 10 ? '#f6ebd4' : '#edf2ff';
   ctx.fillStyle = litColor;
   ctx.globalAlpha = alpha;
@@ -967,31 +1064,12 @@ function drawMoon(
     const rx = Math.abs(1 - 2 * fraction) * r;
     const gibbous = fraction > 0.5;
     ctx.beginPath();
-    // Northern hemisphere: waxing is lit on the right (angles -PI/2 .. +PI/2)
     if (waxing) {
       ctx.arc(pos.x, pos.y, r, -Math.PI / 2, Math.PI / 2, false);
-      ctx.ellipse(
-        pos.x,
-        pos.y,
-        rx,
-        r,
-        0,
-        Math.PI / 2,
-        -Math.PI / 2,
-        gibbous ? false : true
-      );
+      ctx.ellipse(pos.x, pos.y, rx, r, 0, Math.PI / 2, -Math.PI / 2, !gibbous);
     } else {
       ctx.arc(pos.x, pos.y, r, Math.PI / 2, (Math.PI * 3) / 2, false);
-      ctx.ellipse(
-        pos.x,
-        pos.y,
-        rx,
-        r,
-        0,
-        -Math.PI / 2,
-        Math.PI / 2,
-        gibbous ? false : true
-      );
+      ctx.ellipse(pos.x, pos.y, rx, r, 0, -Math.PI / 2, Math.PI / 2, !gibbous);
     }
     ctx.closePath();
     ctx.fill();
@@ -1000,22 +1078,243 @@ function drawMoon(
   ctx.restore();
 }
 
+function planetVisibilityAlpha(planet: ProjectedPlanet, sunAlt: number): number {
+  if (planet.altitude <= 1 || planet.elongationDeg <= 7) return 0;
+  const horizonFade = smoothstep(1, 5.5, planet.altitude);
+  // Venus & Jupiter shine through bright dusk (sunAlt up to ~9 deg); others emerge below ~5 deg
+  const isBrightDuskPlanet = planet.id === 'venus' || planet.id === 'jupiter';
+  const twilightFade = isBrightDuskPlanet
+    ? smoothstep(9.5, 1.5, sunAlt) * 0.48 + smoothstep(3.5, -5, sunAlt) * 0.52
+    : smoothstep(5, -4.5, sunAlt);
+  return clamp01(horizonFade * twilightFade);
+}
+
+function drawPlanets(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  viewAz: number,
+  lighting: SkyLighting,
+  planets: readonly ProjectedPlanet[],
+  hoveredPlanetId: PlanetId | null,
+  focusedPlanetId: PlanetId | null,
+  focusRingAlpha: number,
+  animTime: number
+): {
+  screenPlanets: ScreenPlanet[];
+  planetLabels: Array<{ planet: ProjectedPlanet; x: number; y: number; alpha: number }>;
+} {
+  const screenPlanets: ScreenPlanet[] = [];
+  const planetLabels: Array<{ planet: ProjectedPlanet; x: number; y: number; alpha: number }> = [];
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, metrics.width, metrics.horizonY + 8);
+  ctx.clip();
+
+  for (const planet of planets) {
+    const alpha = planetVisibilityAlpha(planet, lighting.sunAlt);
+    if (alpha <= 0.02) continue;
+
+    const pos = projectSkyPoint(planet.azimuth, planet.altitude, viewAz, metrics);
+    if (Math.abs(pos.deltaAz) > FOV_DEG * 0.55) continue;
+
+    screenPlanets.push({ planet, x: pos.x, y: pos.y });
+    planetLabels.push({ planet, x: pos.x, y: pos.y, alpha });
+
+    const isHovered = hoveredPlanetId === planet.id;
+    const isFocused = focusedPlanetId === planet.id && focusRingAlpha > 0.02;
+    const [pr, pg, pb] = hexToRgb(planet.color);
+    const magBoost = clamp01((2.0 - planet.magnitude) / 6.5);
+    const coreR = (3.2 + magBoost * 1.8) * (isHovered ? 1.15 : 1);
+
+    // Multi-layered luminous planetary aura (14-22 px)
+    const outerHaloR = (14 + magBoost * 8) * (isHovered ? 1.18 : 1);
+    const outerHalo = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, outerHaloR);
+    outerHalo.addColorStop(0, `rgba(255, 255, 255, ${(alpha * 0.85).toFixed(3)})`);
+    outerHalo.addColorStop(0.25, `rgba(${pr}, ${pg}, ${pb}, ${(alpha * 0.54).toFixed(3)})`);
+    outerHalo.addColorStop(0.6, `rgba(${pr}, ${pg}, ${pb}, ${(alpha * 0.20).toFixed(3)})`);
+    outerHalo.addColorStop(1, `rgba(${pr}, ${pg}, ${pb}, 0)`);
+    ctx.fillStyle = outerHalo;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, outerHaloR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Saturn tilted elliptical rings (back arc, disc, front arc)
+    const ringRx = 10 * (isHovered ? 1.12 : 1);
+    const ringRy = 3.4 * (isHovered ? 1.12 : 1);
+    const ringTilt = -0.38;
+    if (planet.hasRings) {
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.90;
+      ctx.strokeStyle = '#f7e4a8';
+      ctx.lineWidth = 1.65;
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, ringRx, ringRy, ringTilt, Math.PI, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = alpha * 0.52;
+      ctx.strokeStyle = '#fff4d2';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, ringRx * 0.78, ringRy * 0.78, ringTilt, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Crisp bright planet disc core
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = planet.color;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Specular bright inner core
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.beginPath();
+    ctx.arc(pos.x - coreR * 0.15, pos.y - coreR * 0.15, coreR * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (planet.hasRings) {
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.96;
+      ctx.strokeStyle = '#f7e4a8';
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.ellipse(pos.x, pos.y, ringRx, ringRy, ringTilt, 0, Math.PI);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Soft golden highlight ring when focusPlanet() is active
+    if (isFocused) {
+      const ringPulse = 1 + 0.1 * Math.sin(animTime * 4.5);
+      const ringR = Math.max(coreR * 3.6 + 5, 17) * ringPulse;
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 217, 125, ${(0.88 * focusRingAlpha * alpha).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+  return { screenPlanets, planetLabels };
+}
+
+function drawSkyLabelsNonOverlapping(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  occupied: LabelBox[],
+  deepNightBoost: number,
+  planetLabels: ReadonlyArray<{ planet: ProjectedPlanet; x: number; y: number; alpha: number }>,
+  majorStars: ReadonlyArray<{ star: ProjectedStar; x: number; y: number; alpha: number }>,
+  constellations: ReadonlyArray<{ name: string; x: number; y: number; alpha: number }>
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, metrics.width, metrics.horizonY + 4);
+  ctx.clip();
+  ctx.lineJoin = 'round';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  const maxY = metrics.horizonY - 6;
+
+  // 1. Planet pills (highest priority after ISS)
+  ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+  for (const item of planetLabels) {
+    const label = `${item.planet.name} · ${Math.round(item.planet.altitude)}°`;
+    const tw = ctx.measureText(label).width;
+    const pw = tw + 12;
+    const ph = 17;
+    const ox = item.planet.hasRings ? 14 : 11;
+    const candidates: LabelBox[] = [
+      { x1: item.x + ox, y1: item.y - ph * 0.5, x2: item.x + ox + pw, y2: item.y + ph * 0.5 },
+      { x1: item.x - ox - pw, y1: item.y - ph * 0.5, x2: item.x - ox, y2: item.y + ph * 0.5 },
+      { x1: item.x - pw * 0.5, y1: item.y - 24, x2: item.x + pw * 0.5, y2: item.y - 7 },
+      { x1: item.x - pw * 0.5, y1: item.y + 9, x2: item.x + pw * 0.5, y2: item.y + 26 },
+    ];
+    const placed = tryReserveLabelBox(occupied, candidates, metrics.width, maxY);
+    if (!placed) continue;
+
+    const [pr, pg, pb] = hexToRgb(item.planet.color);
+    const cy = (placed.y1 + placed.y2) * 0.5;
+    ctx.globalAlpha = clamp01(0.35 + item.alpha * 0.65);
+    ctx.fillStyle = 'rgba(8, 13, 24, 0.78)';
+    ctx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.42)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(placed.x1, placed.y1, pw, ph, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = item.planet.color;
+    ctx.fillText(label, placed.x1 + 6, cy + 0.5);
+  }
+
+  // 2. Major bright star names (sorted brightest first, Polaris prioritized)
+  const sortedStars = majorStars.slice().sort((a, b) => {
+    if (a.star.id === POLARIS_HIP_ID) return -1;
+    if (b.star.id === POLARIS_HIP_ID) return 1;
+    return a.star.mag - b.star.mag;
+  });
+
+  ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  for (const item of sortedStars) {
+    const label = item.star.name;
+    if (!label) continue;
+    const tw = ctx.measureText(label).width;
+    const h = 13;
+    const candidates: LabelBox[] = [
+      { x1: item.x + 9, y1: item.y - h * 0.5, x2: item.x + 9 + tw, y2: item.y + h * 0.5 },
+      { x1: item.x - 9 - tw, y1: item.y - h * 0.5, x2: item.x - 9, y2: item.y + h * 0.5 },
+      { x1: item.x - tw * 0.5, y1: item.y - 18, x2: item.x + tw * 0.5, y2: item.y - 5 },
+    ];
+    const placed = tryReserveLabelBox(occupied, candidates, metrics.width, maxY);
+    if (!placed) continue;
+
+    const cy = (placed.y1 + placed.y2) * 0.5;
+    ctx.globalAlpha = clamp01(item.alpha * (0.88 + 0.12 * deepNightBoost));
+    ctx.strokeStyle = 'rgba(6, 10, 20, 0.86)';
+    ctx.lineWidth = 3.0;
+    ctx.strokeText(label, placed.x1, cy);
+    ctx.fillStyle = item.star.id === POLARIS_HIP_ID ? '#e6efff' : item.star.color;
+    ctx.fillText(label, placed.x1, cy);
+  }
+
+  // 3. Faint constellation name tags
+  ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  for (const c of constellations) {
+    const tw = ctx.measureText(c.name).width;
+    const h = 12;
+    const candidates: LabelBox[] = [
+      { x1: c.x - tw * 0.5, y1: c.y - h * 0.5, x2: c.x + tw * 0.5, y2: c.y + h * 0.5 },
+      { x1: c.x - tw * 0.5, y1: c.y - 18, x2: c.x + tw * 0.5, y2: c.y - 6 },
+    ];
+    const placed = tryReserveLabelBox(occupied, candidates, metrics.width, maxY);
+    if (!placed) continue;
+
+    const cy = (placed.y1 + placed.y2) * 0.5;
+    ctx.globalAlpha = clamp01(c.alpha * (0.60 + 0.16 * deepNightBoost));
+    ctx.strokeStyle = 'rgba(6, 10, 20, 0.78)';
+    ctx.lineWidth = 2.6;
+    ctx.strokeText(c.name, placed.x1, cy);
+    ctx.fillStyle = '#bdd4f8';
+    ctx.fillText(c.name, placed.x1, cy);
+  }
+
+  ctx.restore();
+}
+
 // ---------------------------------------------------------------------------
-// Layer 2B: Satellites & Passes Renderer
+// Layer 2B: Clean ISS-Only Trajectory & Beacon Renderer
 // ---------------------------------------------------------------------------
 
-function satelliteColor(category: SatelliteCategory): string {
-  switch (category) {
-    case 'iss':
-      return '#ffd97d';
-    case 'station':
-      return '#7ef2d4';
-    case 'telescope':
-      return '#8ec8ff';
-    default:
-      return '#e6edf7';
-  }
-}
+const ISS_COLOR = '#ffd97d';
 
 function splitWrapSegments(
   points: readonly SatellitePoint[],
@@ -1039,15 +1338,13 @@ function splitWrapSegments(
   return segments;
 }
 
-function drawSatelliteTrajectory(
+function drawIssTrajectory(
   ctx: CanvasRenderingContext2D,
   points: readonly SatellitePoint[],
-  category: SatelliteCategory,
   viewAz: number,
   metrics: ViewportMetrics,
   highlighted: boolean
 ): void {
-  const color = satelliteColor(category);
   const segments = splitWrapSegments(points, viewAz, metrics);
 
   ctx.save();
@@ -1058,7 +1355,6 @@ function drawSatelliteTrajectory(
   ctx.lineJoin = 'round';
 
   for (const seg of segments) {
-    // Draw sunlit & eclipsed runs cleanly
     let idx = 0;
     while (idx < seg.length - 1) {
       const runSunlit = seg[idx].sunlit;
@@ -1076,37 +1372,37 @@ function drawSatelliteTrajectory(
 
       if (runSunlit) {
         ctx.setLineDash([]);
-        ctx.shadowColor = color;
-        ctx.shadowBlur = highlighted ? 12 : 6;
-        ctx.strokeStyle = color;
-        ctx.globalAlpha = highlighted ? 0.95 : 0.62;
-        ctx.lineWidth = highlighted ? 2.4 : 1.5;
+        ctx.shadowColor = ISS_COLOR;
+        ctx.shadowBlur = highlighted ? 14 : 8;
+        ctx.strokeStyle = ISS_COLOR;
+        ctx.globalAlpha = highlighted ? 0.96 : 0.72;
+        ctx.lineWidth = highlighted ? 2.6 : 1.75;
         ctx.stroke();
       } else {
         ctx.setLineDash([4, 5]);
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(138, 156, 186, 0.45)';
-        ctx.globalAlpha = highlighted ? 0.78 : 0.45;
-        ctx.lineWidth = highlighted ? 1.6 : 1.1;
+        ctx.strokeStyle = 'rgba(148, 168, 200, 0.56)';
+        ctx.globalAlpha = highlighted ? 0.8 : 0.5;
+        ctx.lineWidth = highlighted ? 1.6 : 1.2;
         ctx.stroke();
       }
 
       idx = sliceEnd;
     }
 
-    // Subtle direction arrowheads along the arc
+    // Directional travel chevrons along the arc
     ctx.setLineDash([]);
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = highlighted ? 0.9 : 0.55;
-    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = ISS_COLOR;
+    ctx.globalAlpha = highlighted ? 0.92 : 0.65;
+    ctx.lineWidth = 1.3;
     const step = Math.max(4, Math.floor(seg.length / 4));
     for (let i = step; i < seg.length - 1; i += step) {
       const a = seg[i - 1];
       const b = seg[i];
       if (b.x < -20 || b.x > metrics.width + 20) continue;
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
-      const len = highlighted ? 6 : 4.5;
+      const len = highlighted ? 6.5 : 5;
       ctx.beginPath();
       ctx.moveTo(b.x - Math.cos(ang - 0.52) * len, b.y - Math.sin(ang - 0.52) * len);
       ctx.lineTo(b.x, b.y);
@@ -1123,9 +1419,9 @@ function drawFocusedPassBadges(
   pass: VisiblePass,
   viewAz: number,
   metrics: ViewportMetrics,
-  suppressPeakLabel: boolean
+  suppressPeakLabel: boolean,
+  occupiedBoxes: LabelBox[]
 ): void {
-  const color = satelliteColor(pass.sat.category);
   const riseProj = projectSkyPoint(pass.riseAz, 0, viewAz, metrics);
   const setProj = projectSkyPoint(pass.setAz, 0, viewAz, metrics);
   const peakProj = projectSkyPoint(pass.peakAz, pass.peakAlt, viewAz, metrics);
@@ -1136,20 +1432,20 @@ function drawFocusedPassBadges(
 
   const drawTick = (x: number, label: string) => {
     if (x < 12 || x > metrics.width - 12) return;
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = ISS_COLOR;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(x, metrics.horizonY - 7);
     ctx.lineTo(x, metrics.horizonY + 4);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(10, 16, 28, 0.78)';
+    ctx.fillStyle = 'rgba(10, 16, 28, 0.82)';
     const w = ctx.measureText(label).width + 10;
     ctx.beginPath();
     ctx.roundRect(x - w / 2, metrics.horizonY - 24, w, 15, 4);
     ctx.fill();
 
-    ctx.fillStyle = color;
+    ctx.fillStyle = ISS_COLOR;
     ctx.textAlign = 'center';
     ctx.fillText(label, x, metrics.horizonY - 16.5);
   };
@@ -1157,20 +1453,21 @@ function drawFocusedPassBadges(
   drawTick(riseProj.x, 'RISE');
   drawTick(setProj.x, 'SET');
 
-  // Peak elevation badge (omitted if active beacon is within 40px and renders combined pill)
   if (!suppressPeakLabel && peakProj.x >= 16 && peakProj.x <= metrics.width - 16) {
-    const badge = `${pass.label} Peak · ${Math.round(pass.peakAlt)}°`;
+    const badge = `ISS · ${Math.round(pass.peakAlt)}° Peak`;
     const bw = ctx.measureText(badge).width + 14;
     const bx = clamp(peakProj.x - bw / 2, 8, metrics.width - bw - 8);
-    const by = Math.max(10, peakProj.y - 26);
+    const by = peakProj.y < 34 ? peakProj.y + 10 : peakProj.y - 26;
 
-    ctx.fillStyle = color;
+    occupiedBoxes.push({ x1: bx, y1: by, x2: bx + bw, y2: by + 19 });
+
+    ctx.fillStyle = ISS_COLOR;
     ctx.beginPath();
     ctx.arc(peakProj.x, peakProj.y, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(10, 16, 28, 0.85)';
-    ctx.strokeStyle = color;
+    ctx.fillStyle = 'rgba(10, 16, 28, 0.88)';
+    ctx.strokeStyle = ISS_COLOR;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.roundRect(bx, by, bw, 19, 9);
@@ -1185,20 +1482,20 @@ function drawFocusedPassBadges(
   ctx.restore();
 }
 
-function drawSatellites(
+function drawIssOverlay(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
   viewAz: number,
   tracks: readonly SatelliteTrack[],
   focusedPass: VisiblePass | null,
-  hoveredSatName: string | null,
-  animTime: number
-): ScreenBeacon[] {
+  isHovered: boolean,
+  animTime: number,
+  prefersReducedMotion: boolean,
+  occupiedBoxes: LabelBox[]
+): { beacons: ScreenBeacon[]; combinedPeakSatId: number | null } {
   const beacons: ScreenBeacon[] = [];
-  const occupiedBoxes: LabelBox[] = [];
-
-  // Check if an active satellite beacon is within 40px of the focused pass's peak marker
   let combinedPeakSatId: number | null = null;
+
   if (focusedPass) {
     const peakProj = projectSkyPoint(focusedPass.peakAz, focusedPass.peakAlt, viewAz, metrics);
     for (const track of tracks) {
@@ -1209,32 +1506,14 @@ function drawSatellites(
         break;
       }
     }
-  }
 
-  if (focusedPass) {
-    drawSatelliteTrajectory(
-      ctx,
-      focusedPass.points,
-      focusedPass.sat.category,
-      viewAz,
-      metrics,
-      true
-    );
-    drawFocusedPassBadges(ctx, focusedPass, viewAz, metrics, combinedPeakSatId !== null);
+    drawIssTrajectory(ctx, focusedPass.points, viewAz, metrics, true);
   }
 
   for (const track of tracks) {
-    const isHovered = hoveredSatName === track.sat.name;
     const isSameAsFocused = focusedPass?.sat.id === track.sat.id;
     if (!isSameAsFocused) {
-      drawSatelliteTrajectory(
-        ctx,
-        track.points,
-        track.category,
-        viewAz,
-        metrics,
-        isHovered
-      );
+      drawIssTrajectory(ctx, track.points, viewAz, metrics, isHovered);
     }
 
     if (track.current.alt <= -0.5) continue;
@@ -1243,18 +1522,17 @@ function drawSatellites(
 
     beacons.push({ track, x: pos.x, y: pos.y });
 
-    const color = satelliteColor(track.category);
-    const pulse = 1 + 0.28 * Math.sin(animTime * 3.4 + track.sat.id);
-    const baseR = track.category === 'iss' ? 4.2 : 3.2;
+    const pulse = prefersReducedMotion ? 1 : 1 + 0.28 * Math.sin(animTime * 3.4);
+    const baseR = 4.4;
 
     ctx.save();
-    // Beacon glow
-    const glowR = baseR * (isHovered ? 4.8 : 3.4) * pulse;
+    // Pulsing golden ISS star-beacon halo
+    const glowR = baseR * (isHovered ? 5.2 : 3.8) * pulse;
     const glow = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, glowR);
-    glow.addColorStop(0, color);
-    glow.addColorStop(0.35, track.current.sunlit ? color : 'rgba(148,166,196,0.4)');
+    glow.addColorStop(0, ISS_COLOR);
+    glow.addColorStop(0.35, track.current.sunlit ? ISS_COLOR : 'rgba(148,166,196,0.4)');
     glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.globalAlpha = track.current.sunlit ? 0.65 : 0.35;
+    ctx.globalAlpha = track.current.sunlit ? 0.72 : 0.35;
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, glowR, 0, Math.PI * 2);
@@ -1263,1052 +1541,399 @@ function drawSatellites(
     // Crisp beacon core
     ctx.globalAlpha = 1;
     ctx.fillStyle = track.current.sunlit ? '#ffffff' : '#96a6bf';
-    ctx.strokeStyle = color;
-    ctx.lineWidth = isHovered ? 2.2 : 1.5;
+    ctx.strokeStyle = ISS_COLOR;
+    ctx.lineWidth = isHovered ? 2.2 : 1.6;
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, baseR, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // High-contrast pill label with vertical collision avoidance
+    // Single deduplicated ISS pill
     const isCombinedPeak = combinedPeakSatId === track.sat.id;
-    const showLabel =
-      isCombinedPeak ||
-      isHovered ||
-      track.category === 'iss' ||
-      track.category === 'station' ||
-      track.category === 'telescope' ||
-      track.isBright;
+    const text = isCombinedPeak
+      ? `ISS · ${Math.round(track.current.alt)}° Peak`
+      : `ISS · ${Math.round(track.current.alt)}°`;
+    ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
+    const tw = ctx.measureText(text).width;
+    const pw = tw + 14;
+    const ph = 18;
+    const lx = clamp(pos.x + 10, 6, metrics.width - pw - 6);
+    const ly = clamp(pos.y - ph * 0.5, 8, metrics.horizonY - ph - 6);
 
-    if (showLabel) {
-      const text = isCombinedPeak
-        ? `${track.label} · ${Math.round(track.current.alt)}° Peak`
-        : `${track.label} · ${Math.round(track.current.alt)}°`;
-      ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
-      const tw = ctx.measureText(text).width;
-      const pw = tw + 14;
-      const ph = 18;
-      const lx = clamp(pos.x + 10, 6, metrics.width - pw - 6);
-      let ly = clamp(pos.y - ph * 0.5, 8, metrics.horizonY - ph - 6);
+    occupiedBoxes.push({ x1: lx, y1: ly, x2: lx + pw, y2: ly + ph });
 
-      // Push vertically if colliding with an existing pill
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const box: LabelBox = { x1: lx, y1: ly, x2: lx + pw, y2: ly + ph };
-        const collides = occupiedBoxes.some(
-          (b) => !(box.x2 < b.x1 - 4 || box.x1 > b.x2 + 4 || box.y2 < b.y1 - 3 || box.y1 > b.y2 + 3)
-        );
-        if (!collides) break;
-        ly = ly - ph - 4;
-        if (ly < 8) ly = pos.y + 12 + attempt * (ph + 4);
-      }
-      occupiedBoxes.push({ x1: lx, y1: ly, x2: lx + pw, y2: ly + ph });
+    ctx.fillStyle = isHovered || isCombinedPeak ? 'rgba(18, 28, 46, 0.92)' : 'rgba(10, 16, 28, 0.82)';
+    ctx.strokeStyle = isHovered || isCombinedPeak ? ISS_COLOR : 'rgba(255, 217, 125, 0.42)';
+    ctx.lineWidth = isHovered || isCombinedPeak ? 1.3 : 1;
+    ctx.beginPath();
+    ctx.roundRect(lx, ly, pw, ph, 9);
+    ctx.fill();
+    ctx.stroke();
 
-      ctx.fillStyle = isHovered || isCombinedPeak ? 'rgba(18, 28, 46, 0.92)' : 'rgba(10, 16, 28, 0.78)';
-      ctx.strokeStyle = isHovered || isCombinedPeak ? color : 'rgba(255,255,255,0.18)';
-      ctx.lineWidth = isHovered || isCombinedPeak ? 1.25 : 1;
-      ctx.beginPath();
-      ctx.roundRect(lx, ly, pw, ph, 9);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = track.current.sunlit || isCombinedPeak ? color : '#b6c4da';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(text, lx + 7, ly + ph * 0.5 + 0.5);
-    }
+    ctx.fillStyle = track.current.sunlit || isCombinedPeak ? ISS_COLOR : '#b6c4da';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, lx + 7, ly + ph * 0.5 + 0.5);
 
     ctx.restore();
   }
 
-  return beacons;
+  return { beacons, combinedPeakSatId };
 }
 
 // ---------------------------------------------------------------------------
-// Layer 2C: 4-Plane Painterly Rim-Lit 360° West Texas Breckenridge Horizon
+// Layer 2C: Seamless 360° Breckenridge Illustrated Panorama + Night Lights
 // ---------------------------------------------------------------------------
 
-function buildTreeCatalog(): TreeSeed[] {
-  const rand = seededRand(20261130);
-  const trees: TreeSeed[] = [];
-
-  // Keep sightlines open over Lake Daniel (196..232), Windmill (72..82), Water Tower (304..330)
-  const isClearSightline = (az: number): boolean => {
-    if (az >= 195 && az <= 233) return true; // Lake Daniel
-    if (az >= 70 && az <= 85) return true;   // Ranch Windmill
-    if (az >= 303 && az <= 331) return true; // Water Tower & Town
-    if (az >= 122 && az <= 138) return true; // Prairie vista gap SE
-    return false;
-  };
-
-  // Non-uniform natural motte + solitary specimen placement around 360 deg
-  const candidateAzimuths: number[] = [];
-  let cursor = 6;
-  while (cursor < 358) {
-    candidateAzimuths.push(wrap360(cursor));
-    // Alternate between tight mottes (7..11 deg) and breathing prairie gaps (14..22 deg)
-    const isMotte = rand() > 0.56;
-    cursor += isMotte ? 6.5 + rand() * 5.0 : 13.5 + rand() * 9.5;
-  }
-
-  for (const baseAz of candidateAzimuths) {
-    const az = wrap360(baseAz + (rand() - 0.5) * 2.5);
-    if (isClearSightline(az)) continue;
-
-    const kind: 'live-oak' | 'mesquite' = rand() > 0.30 ? 'live-oak' : 'mesquite';
-    const scale = 0.62 + rand() * 0.68;
-    const crownW = (kind === 'live-oak' ? 56 : 44) * scale * (0.86 + rand() * 0.28);
-    const crownH = (kind === 'live-oak' ? 28 : 20) * scale * (0.84 + rand() * 0.28);
-    const trunkH = (kind === 'live-oak' ? 21 : 17) * scale * (0.82 + rand() * 0.32);
-    const lean = (rand() - 0.5) * 0.42;
-    const depthOffset = (rand() - 0.35) * 14;
-
-    // 3 asymmetrical primary limbs forking organically into distinct canopy lobes
-    const limbCount = kind === 'live-oak' ? 3 : 2 + (rand() > 0.5 ? 1 : 0);
-    const branches: TreeBranch[] = [];
-    const lobeCenters: Array<{ lx: number; ly: number; spreadX: number; spreadY: number }> = [];
-
-    for (let b = 0; b < limbCount; b++) {
-      const frac = limbCount === 1 ? 0 : (b / (limbCount - 1)) * 2 - 1;
-      const ex = frac * (0.44 + rand() * 0.16) + lean * 0.22;
-      const ey = -0.34 - (1 - Math.abs(frac)) * 0.22 - rand() * 0.14;
-      const cx = ex * 0.48 + (rand() - 0.5) * 0.14;
-      const cy = ey * 0.35 - 0.08;
-      const twigA: readonly [number, number] = [ex - 0.16 - rand() * 0.1, ey - 0.14 - rand() * 0.08];
-      const twigB: readonly [number, number] = [ex + 0.16 + rand() * 0.1, ey - 0.10 - rand() * 0.08];
-      branches.push({
-        cx,
-        cy,
-        ex,
-        ey,
-        width: (kind === 'live-oak' ? 2.5 : 1.9) * scale * (1 - Math.abs(frac) * 0.18),
-        twigs: [twigA, twigB],
-      });
-      lobeCenters.push({
-        lx: ex * 0.95,
-        ly: ey * 1.15 - 0.08,
-        spreadX: 0.34 + rand() * 0.10,
-        spreadY: 0.36 + rand() * 0.12,
-      });
-    }
-
-    // 42-54 small multi-scale stippled botanical tufts clustered around branch lobes
-    const tufts: OakTuft[] = [];
-    const tuftTotal = kind === 'live-oak' ? 44 + Math.floor(rand() * 11) : 36 + Math.floor(rand() * 9);
-    for (let t = 0; t < tuftTotal; t++) {
-      const lobe = lobeCenters[t % lobeCenters.length];
-      const ang = rand() * Math.PI * 2;
-      // Bias density inside lobe while leaving organic airy gaps near perimeter
-      const rad = Math.pow(rand(), 0.72);
-      const dx = lobe.lx + Math.cos(ang) * rad * lobe.spreadX;
-      const dy = lobe.ly + Math.sin(ang) * rad * lobe.spreadY;
-
-      const isOuter = rad > 0.72;
-      const rx = (isOuter ? 0.085 : 0.115) + rand() * 0.075;
-      const ry = (isOuter ? 0.095 : 0.125) + rand() * 0.085;
-      const rot = (rand() - 0.5) * 1.2;
-
-      const layer: OakTuft['layer'] =
-        dy > -0.14 ? 'shadow' : dy < -0.42 || (isOuter && dy < -0.22) ? 'rim' : 'mid';
-      const alpha = isOuter ? 0.56 + rand() * 0.28 : 0.78 + rand() * 0.18;
-      tufts.push({ dx, dy, rx, ry, rot, alpha, layer });
-    }
-
-    // Painter's order: deep under-canopy shadows -> mid foliage -> delicate outer rim tufts
-    const order: Record<OakTuft['layer'], number> = { shadow: 0, mid: 1, rim: 2 };
-    tufts.sort((a, b) => order[a.layer] - order[b.layer] || b.dy - a.dy);
-
-    trees.push({
-      az,
-      scale,
-      kind,
-      lean,
-      depthOffset,
-      crownW,
-      crownH,
-      trunkH,
-      branches,
-      tufts,
-    });
-  }
-  return trees;
-}
-
-const BRECKENRIDGE_TREES = buildTreeCatalog();
-
-const RANCH_LIGHTS: readonly RanchLight[] = [
-  { az: 306.5, altOffset: 5, phase: 0.2 },
-  { az: 311.8, altOffset: 7, phase: 1.4 },
-  { az: 316.2, altOffset: 4, phase: 2.7 },
-  { az: 322.5, altOffset: 6, phase: 4.1 },
-  { az: 326.8, altOffset: 8, phase: 5.3 },
-];
-
-/** Periodic continuous elevation profile for Plane 1 Cross Timbers Limestone Mesas. */
-function mesaElevationPx(worldAzDeg: number): number {
-  const a = (worldAzDeg * Math.PI) / 180;
-  // Base gentle Cross Timbers undulation
-  let h =
-    18 +
-    9.5 * Math.sin(a * 2 + 0.6) +
-    6.2 * Math.sin(a * 5 - 1.1) +
-    3.5 * Math.cos(a * 9 + 0.4) +
-    1.8 * Math.sin(a * 14 + 2.2);
-
-  // Flat-topped West Texas limestone mesa shoulders at specific bearings
-  const mesaPeak = (centerDeg: number, halfWidth: number, plateau: number) => {
-    const d = Math.abs(wrap180(worldAzDeg - centerDeg));
-    if (d >= halfWidth) return 0;
-    const t = 1 - d / halfWidth;
-    return plateau * smoothstep(0.0, 0.48, t);
-  };
-
-  h += mesaPeak(46, 22, 16);
-  h += mesaPeak(162, 26, 13);
-  h += mesaPeak(274, 24, 18);
-  return h;
-}
-
-/** Periodic continuous elevation profile for Plane 2 Mid-Ground West Texas Savanna. */
-function savannaElevationPx(worldAzDeg: number): number {
-  const a = (worldAzDeg * Math.PI) / 180;
-  let h =
-    10 +
-    6.4 * Math.sin(a * 3 - 0.4) +
-    4.0 * Math.cos(a * 7 + 1.3) +
-    2.1 * Math.sin(a * 11 - 0.7);
-
-  // Carve a natural basin around Lake Daniel (SSW 196..232)
-  const lakeDist = Math.abs(wrap180(worldAzDeg - 214));
-  if (lakeDist < 22) {
-    h *= lerp(0.18, 1.0, smoothstep(7, 22, lakeDist));
-  }
-  return h;
-}
-
-function drawLakeDaniel(
-  ctx: CanvasRenderingContext2D,
-  metrics: ViewportMetrics,
-  viewAz: number,
-  lighting: SkyLighting,
-  animTime: number
-): void {
-  const { deltaAz: lakeCenterDelta } = projectParallaxX(214, viewAz, 0.86, metrics.width);
-  if (Math.abs(lakeCenterDelta) > FOV_DEG * 0.85) return;
-
-  const { x: xL } = projectParallaxX(194, viewAz, 0.86, metrics.width);
-  const { x: xR } = projectParallaxX(234, viewAz, 0.86, metrics.width);
-  const lakeW = Math.max(20, xR - xL);
-  const lakeTop = metrics.horizonY + 6;
-  const lakeBot = Math.min(metrics.height - 22, metrics.horizonY + 40);
-  const midX = (xL + xR) * 0.5;
-  const midY = (lakeTop + lakeBot) * 0.5;
-
-  // Organic curved lake cove tucked behind rolling prairie banks (feathered left & right coves)
-  const buildShorePath = () => {
-    ctx.beginPath();
-    ctx.moveTo(xL, midY - 2);
-    ctx.bezierCurveTo(
-      xL + lakeW * 0.16,
-      lakeTop - 2,
-      xL + lakeW * 0.36,
-      lakeTop + 3,
-      midX,
-      lakeTop + 1
-    );
-    ctx.bezierCurveTo(
-      xL + lakeW * 0.68,
-      lakeTop - 1,
-      xR - lakeW * 0.14,
-      lakeTop + 4,
-      xR,
-      midY - 1
-    );
-    ctx.bezierCurveTo(
-      xR - lakeW * 0.12,
-      lakeBot - 2,
-      xL + lakeW * 0.66,
-      lakeBot + 4,
-      midX + lakeW * 0.04,
-      lakeBot + 1
-    );
-    ctx.bezierCurveTo(
-      xL + lakeW * 0.32,
-      lakeBot - 3,
-      xL + lakeW * 0.14,
-      lakeBot + 2,
-      xL,
-      midY - 2
-    );
-    ctx.closePath();
-  };
-
-  ctx.save();
-  buildShorePath();
-  ctx.clip();
-
-  // Live sky-reflection gradient across the water
-  const waterSkyDay: RGB = [118, 158, 194];
-  const waterSkyGold: RGB = [212, 138, 102];
-  const waterSkyNight: RGB = [20, 32, 56];
-  const topWater = lerpRgb(
-    lerpRgb(waterSkyNight, waterSkyGold, lighting.goldenFactor),
-    waterSkyDay,
-    lighting.dayFactor
-  );
-  const midWater = lerpRgb(
-    lerpRgb([14, 24, 44], [148, 96, 82], lighting.goldenFactor),
-    [68, 114, 154],
-    lighting.dayFactor
-  );
-  const deepWater = lerpRgb(midWater, [10, 18, 32], 0.45);
-
-  const wg = ctx.createLinearGradient(0, lakeTop, 0, lakeBot);
-  wg.addColorStop(0, rgbStr(topWater, 0.94));
-  wg.addColorStop(0.45, rgbStr(midWater, 0.96));
-  wg.addColorStop(1, rgbStr(deepWater, 0.98));
-  ctx.fillStyle = wg;
-  ctx.fillRect(xL - 8, lakeTop - 6, lakeW + 16, lakeBot - lakeTop + 14);
-
-  // Tapered horizontal water shimmer ripples (soft diamond-lens strokes, brighter along sun/moon column)
-  const reflectorAz = lighting.sunAlt > -3 ? lighting.sunAz : lighting.moonAz;
-  const reflAlpha =
-    lighting.sunAlt > -3
-      ? smoothstep(-3, 8, lighting.sunAlt) * 0.52
-      : lighting.moonAlt > 0
-        ? lighting.moonFrac * 0.34
-        : 0.10;
-  const { x: rawReflX } = projectParallaxX(reflectorAz, viewAz, 0.86, metrics.width);
-  const reflX = clamp(rawReflX, xL + lakeW * 0.16, xR - lakeW * 0.16);
-  const shimCol: RGB =
-    lighting.sunAlt > -3
-      ? lerpRgb([255, 208, 134], [255, 250, 234], lighting.dayFactor)
-      : [215, 228, 255];
-
-  for (let row = 0; row < 16; row++) {
-    const t = row / 15;
-    const y = lerp(lakeTop + 4, lakeBot - 4, t);
-    const wave = Math.sin(animTime * 1.9 + row * 1.7) * 5;
-    const halfW = lerp(10, 26, t) + Math.cos(animTime * 1.4 + row * 1.1) * 3.5;
-    const halfH = lerp(0.55, 1.05, t);
-    const cx = reflX + wave + Math.sin(row * 2.9) * 6;
-    const a = reflAlpha * (0.28 + 0.55 * (1 - t * 0.45));
-
-    ctx.fillStyle = rgbStr(shimCol, a);
-    ctx.beginPath();
-    ctx.moveTo(cx - halfW, y);
-    ctx.quadraticCurveTo(cx, y - halfH, cx + halfW, y);
-    ctx.quadraticCurveTo(cx, y + halfH, cx - halfW, y);
-    ctx.closePath();
-    ctx.fill();
-
-    // Subtle secondary ambient sky glints across the cove
-    if (row % 2 === 0) {
-      const glintX = lerp(xL + lakeW * 0.22, xR - lakeW * 0.22, ((row * 37) % 100) / 100);
-      const gw = 10 + (row % 3) * 5;
-      ctx.fillStyle = rgbStr(shimCol, a * 0.32);
-      ctx.beginPath();
-      ctx.moveTo(glintX - gw, y + 1);
-      ctx.quadraticCurveTo(glintX, y + 0.4, glintX + gw, y + 1);
-      ctx.quadraticCurveTo(glintX, y + 1.6, glintX - gw, y + 1);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-
-  // Feathered soft prairie banks & shoreline reeds overlapping both ends and near edge
-  const bankCol = lerpRgb(
-    lerpRgb([12, 18, 28], [58, 44, 32], lighting.goldenFactor),
-    [104, 86, 52],
-    lighting.dayFactor
-  );
-  const reedCol = lerpRgb(bankCol, [168, 144, 86], 0.38 * lighting.dayFactor + 0.3 * lighting.goldenFactor);
-
-  ctx.save();
-  // Soft left & right shoreline bank feathering
-  for (const [edgeX, dir] of [
-    [xL + 8, 1],
-    [xR - 8, -1],
-  ] as const) {
-    const fg = ctx.createRadialGradient(edgeX, midY, 2, edgeX + dir * 16, midY, 34);
-    fg.addColorStop(0, rgbStr(bankCol, 0.85));
-    fg.addColorStop(1, rgbStr(bankCol, 0));
-    ctx.fillStyle = fg;
-    ctx.beginPath();
-    ctx.ellipse(edgeX + dir * 8, midY + 2, 34, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Soft shoreline edge stroke & scattered tiny lakeside reeds
-  ctx.strokeStyle = rgbStr(bankCol, 0.42);
-  ctx.lineWidth = 2.2;
-  buildShorePath();
-  ctx.stroke();
-
-  ctx.strokeStyle = rgbStr(reedCol, 0.72);
-  ctx.lineWidth = 1;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 18; i++) {
-    const u = i / 17;
-    const rx = lerp(xL + 10, xR - 10, u);
-    const ry = lakeBot - 2 + Math.sin(u * Math.PI * 3) * 3;
-    if (u > 0.24 && u < 0.76 && i % 2 === 1) continue; // Keep center vista open
-    const sway = Math.sin(animTime * 1.4 + i) * 1.5;
-    for (let s = -1; s <= 1; s += 2) {
-      ctx.beginPath();
-      ctx.moveTo(rx + s * 2, ry + 3);
-      ctx.quadraticCurveTo(rx + s * 3 + sway * 0.5, ry - 4, rx + s * 4 + sway, ry - 8 - (i % 3) * 2);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-function drawRanchWindmill(
-  ctx: CanvasRenderingContext2D,
-  metrics: ViewportMetrics,
-  viewAz: number,
-  lighting: SkyLighting,
-  animTime: number
-): void {
-  const { x, deltaAz } = projectParallaxX(77, viewAz, 0.86, metrics.width);
-  if (Math.abs(deltaAz) > FOV_DEG * 0.72) return;
-
-  const groundY = metrics.horizonY - savannaElevationPx(77) + 4;
-  const towerH = 38;
-  const topY = groundY - towerH;
-
-  const silCol = lerpRgb(
-    lerpRgb([14, 20, 34], [52, 42, 34], lighting.goldenFactor),
-    [46, 48, 42],
-    lighting.dayFactor
-  );
-  const rimCol = lerpRgb(
-    lerpRgb([48, 66, 98], [224, 152, 92], lighting.goldenFactor),
-    [182, 194, 180],
-    lighting.dayFactor
-  );
-
-  ctx.save();
-  ctx.strokeStyle = rgbStr(silCol, 0.92);
-  ctx.lineWidth = 1.25;
-
-  // 4-leg tapered lattice tower
-  ctx.beginPath();
-  ctx.moveTo(x - 7, groundY);
-  ctx.lineTo(x - 1.5, topY);
-  ctx.moveTo(x + 7, groundY);
-  ctx.lineTo(x + 1.5, topY);
-  // Cross braces
-  for (let i = 1; i <= 3; i++) {
-    const f0 = (i - 1) / 3;
-    const f1 = i / 3;
-    const y0 = lerp(groundY, topY, f0);
-    const y1 = lerp(groundY, topY, f1);
-    const w0 = lerp(6.8, 1.8, f0);
-    const w1 = lerp(6.8, 1.8, f1);
-    ctx.moveTo(x - w0, y0);
-    ctx.lineTo(x + w1, y1);
-    ctx.moveTo(x + w0, y0);
-    ctx.lineTo(x - w1, y1);
-    ctx.moveTo(x - w1, y1);
-    ctx.lineTo(x + w1, y1);
-  }
-  ctx.stroke();
-
-  // Tail vane
-  ctx.fillStyle = rgbStr(silCol, 0.92);
-  ctx.beginPath();
-  ctx.moveTo(x + 2, topY - 1);
-  ctx.lineTo(x + 12, topY - 4);
-  ctx.lineTo(x + 13, topY + 2);
-  ctx.closePath();
-  ctx.fill();
-
-  // Slowly rotating 10-blade West Texas Aermotor wheel
-  const wheelR = 11.5;
-  const spin = animTime * 0.9;
-  ctx.strokeStyle = rgbStr(rimCol, 0.72);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(x, topY - 1, wheelR, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, topY - 1, wheelR * 0.45, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = rgbStr(silCol, 0.95);
-  ctx.lineWidth = 1.1;
-  for (let b = 0; b < 10; b++) {
-    const a = spin + (b / 10) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(x + Math.cos(a) * 2, topY - 1 + Math.sin(a) * 2);
-    ctx.lineTo(x + Math.cos(a) * wheelR, topY - 1 + Math.sin(a) * wheelR);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawWaterTowerAndTownLights(
-  ctx: CanvasRenderingContext2D,
-  metrics: ViewportMetrics,
-  viewAz: number,
-  lighting: SkyLighting,
-  animTime: number
-): void {
-  // Elevated Breckenridge water tower at WNW ~316 deg (Plane 2, 0.86x parallax)
-  const { x: towerX, deltaAz: towerDelta } = projectParallaxX(316, viewAz, 0.86, metrics.width);
-  if (Math.abs(towerDelta) <= FOV_DEG * 0.72) {
-    const x = towerX;
-    const groundY = metrics.horizonY - savannaElevationPx(316) + 5;
-    const tankW = 16;
-    const tankH = 12;
-    const legH = 22;
-    const tankTop = groundY - legH - tankH;
-
-    const silCol = lerpRgb(
-      lerpRgb([14, 21, 35], [58, 46, 42], lighting.goldenFactor),
-      [58, 66, 74],
-      lighting.dayFactor
-    );
-
-    ctx.save();
-    ctx.strokeStyle = rgbStr(silCol, 0.88);
-    ctx.lineWidth = 1.2;
-    // Braced legs + riser pipe
-    ctx.beginPath();
-    ctx.moveTo(x - 7, groundY);
-    ctx.lineTo(x - 5, tankTop + tankH);
-    ctx.moveTo(x + 7, groundY);
-    ctx.lineTo(x + 5, tankTop + tankH);
-    ctx.moveTo(x, groundY);
-    ctx.lineTo(x, tankTop + tankH);
-    ctx.moveTo(x - 6, groundY - legH * 0.5);
-    ctx.lineTo(x + 6, groundY - legH * 0.5);
-    ctx.stroke();
-
-    // Tank body + conical cap
-    ctx.fillStyle = rgbStr(silCol, 0.92);
-    ctx.beginPath();
-    ctx.roundRect(x - tankW * 0.5, tankTop, tankW, tankH, 3);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(x - tankW * 0.52, tankTop + 1);
-    ctx.lineTo(x, tankTop - 5.5);
-    ctx.lineTo(x + tankW * 0.52, tankTop + 1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Warm amber ranch porch lights glowing when sunAlt < 4 deg
-  if (lighting.sunAlt < 4) {
-    const glowVis = smoothstep(4, -4, lighting.sunAlt);
-    for (const light of RANCH_LIGHTS) {
-      const { x: lx, deltaAz: lDelta } = projectParallaxX(light.az, viewAz, 0.86, metrics.width);
-      if (Math.abs(lDelta) > FOV_DEG * 0.7) continue;
-      const ly = metrics.horizonY - savannaElevationPx(light.az) + light.altOffset;
-      const flicker = 0.86 + 0.14 * Math.sin(animTime * 2.6 + light.phase);
-      const a = glowVis * flicker;
-
-      const g = ctx.createRadialGradient(lx, ly, 0, lx, ly, 8);
-      g.addColorStop(0, `rgba(255, 208, 128, ${(0.95 * a).toFixed(3)})`);
-      g.addColorStop(0.35, `rgba(255, 166, 76, ${(0.45 * a).toFixed(3)})`);
-      g.addColorStop(1, 'rgba(255, 166, 76, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(lx, ly, 8, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-}
-
-function drawOakOrMesquite(
-  ctx: CanvasRenderingContext2D,
-  tree: TreeSeed,
-  x: number,
-  groundY: number,
-  lighting: SkyLighting
-): void {
-  const { sunAz, dayFactor, goldenFactor } = lighting;
-  // Relative horizontal sun direction for rim-lighting (-1 left, +1 right)
-  const sunSide = Math.sin(((sunAz - tree.az) * Math.PI) / 180);
-  const sunFacing = clamp01(0.5 + 0.5 * Math.cos(((sunAz - tree.az) * Math.PI) / 180));
-
-  const trunkBase: RGB = lerpRgb(
-    lerpRgb([8, 12, 20], [34, 24, 19], goldenFactor),
-    [46, 35, 26],
-    dayFactor
-  );
-  const trunkRim: RGB = lerpRgb(
-    lerpRgb([28, 40, 62], [142, 92, 52], goldenFactor),
-    [94, 76, 56],
-    dayFactor
-  );
-  const shadowLeaf: RGB = lerpRgb(
-    lerpRgb([6, 10, 17], [17, 23, 16], goldenFactor),
-    [26, 36, 21],
-    dayFactor
-  );
-  const midLeaf: RGB = lerpRgb(
-    lerpRgb([11, 17, 28], [34, 45, 28], goldenFactor),
-    [50, 66, 36],
-    dayFactor
-  );
-  const rimLeaf: RGB = lerpRgb(
-    lerpRgb([25, 38, 58], [168, 115, 60], goldenFactor),
-    [92, 114, 58],
-    dayFactor
-  );
-
-  const trunkTopY = groundY - tree.trunkH;
-  const forkX = x + tree.lean * tree.trunkH * 0.85;
-  const crownCenterY = trunkTopY - tree.crownH * 0.16;
-
-  ctx.save();
-
-  // 1. Tapered twisted bark trunk with subtle root flare (filled organic polygon)
-  const baseHalfW = Math.max(1.8, 3.6 * tree.scale);
-  const topHalfW = Math.max(0.9, 1.6 * tree.scale);
-  const ctrlX = x + tree.lean * tree.trunkH * 0.25;
-  const ctrlY = groundY - tree.trunkH * 0.52;
-
-  ctx.fillStyle = rgbStr(trunkBase);
-  ctx.beginPath();
-  ctx.moveTo(x - baseHalfW * 1.45, groundY + 4);
-  ctx.quadraticCurveTo(ctrlX - baseHalfW * 0.65, ctrlY, forkX - topHalfW, trunkTopY);
-  ctx.lineTo(forkX + topHalfW, trunkTopY);
-  ctx.quadraticCurveTo(ctrlX + baseHalfW * 0.65, ctrlY, x + baseHalfW * 1.45, groundY + 4);
-  ctx.closePath();
-  ctx.fill();
-
-  // Delicate bark sun-rim edge
-  if (dayFactor > 0.08 || goldenFactor > 0.12) {
-    const rimSide = sunSide >= 0 ? 1 : -1;
-    ctx.strokeStyle = rgbStr(trunkRim, 0.45 * (0.4 + 0.6 * sunFacing));
-    ctx.lineWidth = Math.max(0.8, 1.2 * tree.scale);
-    ctx.beginPath();
-    ctx.moveTo(x + rimSide * baseHalfW * 1.15, groundY + 3);
-    ctx.quadraticCurveTo(
-      ctrlX + rimSide * baseHalfW * 0.55,
-      ctrlY,
-      forkX + rimSide * topHalfW * 0.9,
-      trunkTopY
-    );
-    ctx.stroke();
-  }
-
-  // 2. Spreading gnarled primary limbs + crooked secondary twigs reaching into lobes
-  ctx.strokeStyle = rgbStr(trunkBase);
-  ctx.lineCap = 'round';
-  for (const br of tree.branches) {
-    const bx1 = forkX + br.cx * tree.crownW;
-    const by1 = trunkTopY + br.cy * tree.crownH;
-    const bex = forkX + br.ex * tree.crownW;
-    const bey = crownCenterY + br.ey * tree.crownH;
-
-    ctx.lineWidth = Math.max(1.2, br.width);
-    ctx.beginPath();
-    ctx.moveTo(forkX, trunkTopY + 1.5);
-    ctx.quadraticCurveTo(bx1, by1, bex, bey);
-    ctx.stroke();
-
-    ctx.lineWidth = Math.max(0.8, br.width * 0.55);
-    for (const [tx, ty] of br.twigs) {
-      ctx.beginPath();
-      ctx.moveTo(bex, bey);
-      ctx.quadraticCurveTo(
-        (bex + forkX + tx * tree.crownW) * 0.5,
-        (bey + crownCenterY + ty * tree.crownH) * 0.5 - 2,
-        forkX + tx * tree.crownW,
-        crownCenterY + ty * tree.crownH
-      );
-      ctx.stroke();
-    }
-  }
-
-  // 3. Multi-scale stippled botanical foliage tufts (36-54 delicate tufts, zero pancake cap)
-  for (const tuft of tree.tufts) {
-    const cx = forkX + tuft.dx * tree.crownW;
-    const cy = crownCenterY + tuft.dy * tree.crownH;
-    const rx = Math.max(2.6, tuft.rx * tree.crownW);
-    const ry = Math.max(2.0, tuft.ry * tree.crownH);
-    const sunAlign = clamp01(0.5 + 0.5 * tuft.dx * sunSide);
-
-    let col: RGB;
-    let alpha = tuft.alpha;
-    if (tuft.layer === 'shadow') {
-      col = lerpRgb(shadowLeaf, midLeaf, sunAlign * 0.25);
-    } else if (tuft.layer === 'mid') {
-      const lit = clamp01(0.15 + sunAlign * 0.45 * sunFacing);
-      col = lerpRgb(midLeaf, rimLeaf, lit * 0.52);
-    } else {
-      // Soft-feathered sunlit rim tufts (blended olive-gold, never flat solid yellow)
-      const rimWeight = clamp01(0.32 + 0.68 * sunAlign * (0.35 + 0.65 * sunFacing));
-      col = lerpRgb(midLeaf, rimLeaf, rimWeight);
-      alpha *= lerp(0.76, 0.92, rimWeight);
-    }
-
-    ctx.fillStyle = rgbStr(col, alpha);
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, tuft.rot, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle feathered outer highlight glint only on upper sunward tufts
-    if (tuft.layer === 'rim' && sunAlign > 0.58 && (dayFactor > 0.15 || goldenFactor > 0.15)) {
-      const glintAlpha = clamp01((dayFactor * 0.28 + goldenFactor * 0.42) * (sunAlign - 0.5) * 1.4);
-      ctx.fillStyle = rgbStr(lerpRgb(rimLeaf, [224, 174, 98], goldenFactor), glintAlpha);
-      ctx.beginPath();
-      ctx.ellipse(
-        cx + sunSide * rx * 0.14,
-        cy - ry * 0.14,
-        rx * 0.62,
-        ry * 0.52,
-        tuft.rot,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
-  }
-
-  ctx.restore();
-}
-
-function drawCedarFence(
-  ctx: CanvasRenderingContext2D,
-  metrics: ViewportMetrics,
-  viewAz: number,
-  lighting: SkyLighting
-): void {
-  const postCol = lerpRgb(
-    lerpRgb([10, 14, 22], [44, 34, 28], lighting.goldenFactor),
-    [76, 61, 46],
-    lighting.dayFactor
-  );
-  const wireCol = lerpRgb(postCol, [180, 165, 145], 0.35);
-
-  const postStepDeg = 4.5;
-  const startAz = Math.floor((viewAz - FOV_DEG * 0.6) / postStepDeg) * postStepDeg;
-  const endAz = viewAz + FOV_DEG * 0.6;
-  const posts: Array<{ x: number; y: number }> = [];
-
-  for (let az = startAz; az <= endAz; az += postStepDeg) {
-    const wAz = wrap360(az);
-    // Skip fence across Lake Daniel inlet & open vista gap
-    if ((wAz >= 195 && wAz <= 233) || (wAz >= 122 && wAz <= 136)) {
-      if (posts.length > 1) {
-        drawFenceRun(ctx, posts, postCol, wireCol);
-      }
-      posts.length = 0;
-      continue;
-    }
-    const delta = az - viewAz;
-    const x = metrics.width * (0.5 + delta / FOV_DEG);
-    const y = metrics.horizonY + 26 + 4 * Math.sin((wAz * Math.PI) / 180 * 3);
-    posts.push({ x, y });
-  }
-  if (posts.length > 1) {
-    drawFenceRun(ctx, posts, postCol, wireCol);
-  }
-}
-
-function drawFenceRun(
-  ctx: CanvasRenderingContext2D,
-  posts: Array<{ x: number; y: number }>,
-  postCol: RGB,
-  wireCol: RGB
-): void {
-  ctx.save();
-  // Wire rails
-  ctx.strokeStyle = rgbStr(wireCol, 0.45);
-  ctx.lineWidth = 0.8;
-  for (const offset of [4, 9, 14]) {
-    ctx.beginPath();
-    ctx.moveTo(posts[0].x, posts[0].y - offset);
-    for (let i = 1; i < posts.length; i++) {
-      ctx.lineTo(posts[i].x, posts[i].y - offset);
-    }
-    ctx.stroke();
-  }
-  // Weathered cedar posts
-  ctx.strokeStyle = rgbStr(postCol, 0.9);
-  ctx.lineWidth = 2.4;
-  ctx.lineCap = 'round';
-  for (const p of posts) {
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y + 4);
-    ctx.lineTo(p.x, p.y - 17);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-interface GrassBladeSeed {
-  offsetPx: number;
-  heightRatio: number;
-  curveLean: number;
-  width: number;
-  isCulm: boolean;
-  phase: number;
-}
-
-interface GrassClumpSeed {
-  az: number;
-  density: number;
-  blades: GrassBladeSeed[];
-}
-
-function buildGrassClumps(): GrassClumpSeed[] {
-  const rand = seededRand(989023);
-  const clumps: GrassClumpSeed[] = [];
-  let azCursor = 1.5;
-  while (azCursor < 359) {
-    const az = wrap360(azCursor);
-    const density = 0.55 + rand() * 0.75;
-    const bladeCount = 4 + Math.floor(rand() * 5);
-    const blades: GrassBladeSeed[] = [];
-    for (let b = 0; b < bladeCount; b++) {
-      const isCulm = b < 2 && rand() > 0.35;
-      blades.push({
-        offsetPx: (rand() - 0.5) * 14,
-        heightRatio: isCulm ? 0.068 + rand() * 0.042 : 0.030 + rand() * 0.036,
-        curveLean: (rand() - 0.38) * (isCulm ? 15 : 10),
-        width: isCulm ? 0.95 + rand() * 0.35 : 1.05 + rand() * 0.55,
-        isCulm,
+function buildBurchHotelWindows(): LitWindow[] {
+  const rand = seededRand(192901);
+  const windows: LitWindow[] = [];
+  const tints = ['#ffd782', '#ffbe5c', '#ffe6a6', '#ffc970'];
+  // 10-Story Burch Hotel brick facade: az 331.5..341.8, yFrac 0.19..0.52
+  const bayAzimuths = [332.0, 333.85, 335.7, 337.55, 339.4, 341.25];
+  const floors = 9;
+  for (let f = 0; f < floors; f++) {
+    const yFrac = lerp(0.195, 0.515, f / (floors - 1));
+    const availableBays = bayAzimuths.slice();
+    const countOnFloor = f % 3 === 1 ? 3 : 2 + (rand() > 0.55 ? 1 : 0);
+    for (let k = 0; k < countOnFloor && availableBays.length > 0; k++) {
+      const idx = Math.floor(rand() * availableBays.length);
+      const az = availableBays.splice(idx, 1)[0];
+      windows.push({
+        az,
+        yFrac,
+        wDeg: 0.44 + rand() * 0.12,
+        hFrac: 0.014 + rand() * 0.004,
+        tint: tints[Math.floor(rand() * tints.length)],
+        alpha: 0.68 + rand() * 0.28,
         phase: rand() * Math.PI * 2,
       });
     }
-    clumps.push({ az, density, blades });
-    // Irregular natural spacing: tight clusters alternating with open prairie dirt patches
-    azCursor += rand() > 0.45 ? 1.8 + rand() * 2.2 : 3.8 + rand() * 4.4;
   }
-  return clumps;
+  return windows.slice(0, 24);
 }
 
-const PRAIRIE_GRASS_CLUMPS = buildGrassClumps();
+const BURCH_HOTEL_WINDOWS = buildBurchHotelWindows();
 
-function drawFourPlaneBreckenridgeLandscape(
+const WALKER_STOREFRONTS: readonly LitWindow[] = [
+  { az: 338.8, yFrac: 0.525, wDeg: 0.9, hFrac: 0.022, tint: '#ffc773', alpha: 0.78, phase: 0.4 },
+  { az: 340.6, yFrac: 0.526, wDeg: 1.1, hFrac: 0.022, tint: '#ffe09c', alpha: 0.85, phase: 1.7 },
+  { az: 342.4, yFrac: 0.525, wDeg: 0.9, hFrac: 0.020, tint: '#ffb95e', alpha: 0.72, phase: 2.9 },
+  { az: 10.4, yFrac: 0.522, wDeg: 1.0, hFrac: 0.022, tint: '#ffd282', alpha: 0.80, phase: 0.8 },
+  { az: 12.8, yFrac: 0.525, wDeg: 1.2, hFrac: 0.022, tint: '#ffe3a8', alpha: 0.75, phase: 2.1 },
+  { az: 15.6, yFrac: 0.524, wDeg: 0.9, hFrac: 0.021, tint: '#ffc36e', alpha: 0.82, phase: 3.5 },
+  { az: 18.8, yFrac: 0.527, wDeg: 1.1, hFrac: 0.020, tint: '#ffd68a', alpha: 0.74, phase: 4.2 },
+  { az: 21.8, yFrac: 0.528, wDeg: 0.9, hFrac: 0.020, tint: '#ffb960', alpha: 0.70, phase: 5.1 },
+];
+
+const COURTHOUSE_WINDOWS: readonly LitWindow[] = [
+  { az: 356.2, yFrac: 0.468, wDeg: 0.52, hFrac: 0.022, tint: '#ffd88a', alpha: 0.78, phase: 0.5 },
+  { az: 358.4, yFrac: 0.468, wDeg: 0.52, hFrac: 0.022, tint: '#ffe4a8', alpha: 0.84, phase: 1.1 },
+  { az: 1.4, yFrac: 0.492, wDeg: 0.56, hFrac: 0.024, tint: '#ffe8b4', alpha: 0.82, phase: 2.2 },
+  { az: 4.5, yFrac: 0.468, wDeg: 0.52, hFrac: 0.022, tint: '#ffd584', alpha: 0.76, phase: 3.1 },
+  { az: 7.2, yFrac: 0.472, wDeg: 0.52, hFrac: 0.020, tint: '#ffc972', alpha: 0.72, phase: 4.4 },
+];
+
+const BRIDGE_VEHICLES: readonly BridgeVehicle[] = [
+  { t0: 0.14, speedTPerSec: 0.036 },
+  { t0: 0.62, speedTPerSec: -0.044 },
+  { t0: 0.79, speedTPerSec: 0.028 },
+];
+
+interface PanoramaGeometry {
+  stripTopY: number;
+  stripDrawH: number;
+  imgW: number;
+  imgH: number;
+}
+
+function getPanoramaGeometry(
+  metrics: ViewportMetrics,
+  imgW: number,
+  imgH: number
+): PanoramaGeometry {
+  const stripDrawH = (metrics.height - metrics.horizonY) / (1 - PANO_HORIZON_FRAC);
+  const stripTopY = metrics.height - stripDrawH;
+  return { stripTopY, stripDrawH, imgW, imgH };
+}
+
+function drawHorizonHazeRibbon(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
   viewAz: number,
-  lighting: SkyLighting,
-  animTime: number
+  lighting: SkyLighting
 ): void {
-  const { width, height, horizonY } = metrics;
-  const { dayFactor, goldenFactor, sunAz } = lighting;
+  const { width, horizonY } = metrics;
+  const sunDelta = Math.abs(wrap180(viewAz - lighting.sunAz));
+  const sunward = smoothstep(-0.25, 1.0, Math.cos((sunDelta * Math.PI) / 180));
 
-  // --- PLANE 1 (0.72x parallax): Distant Cross Timbers Limestone Mesas ---
-  {
-    const ridgeColTop = lerpRgb(
-      lerpRgb([25, 36, 58], [142, 96, 88], goldenFactor),
-      [118, 142, 168],
-      dayFactor
-    );
-    const ridgeColBot = lerpRgb(
-      lerpRgb([14, 22, 38], [66, 62, 82], goldenFactor),
-      [108, 128, 150],
-      dayFactor
-    );
-    const rimHighlight = lerpRgb(
-      lerpRgb([48, 66, 98], [238, 166, 108], goldenFactor),
-      [196, 212, 226],
-      dayFactor
-    );
+  const dayHor: RGB = [201, 223, 240];
+  const goldHor: RGB = lerpRgb([54, 73, 121], [250, 174, 92], sunward);
+  const nightHor: RGB = [20, 32, 56];
 
-    const pGrad = ctx.createLinearGradient(0, horizonY - 46, 0, horizonY + 18);
-    pGrad.addColorStop(0, rgbStr(ridgeColTop));
-    pGrad.addColorStop(1, rgbStr(ridgeColBot));
+  const baseHaze = lerpRgb(
+    lerpRgb(nightHor, goldHor, clamp01(lighting.goldenFactor + smoothstep(-10, 0, lighting.sunAlt) * 0.45)),
+    dayHor,
+    lighting.dayFactor
+  );
+  const peakAlpha = lerp(0.18, 0.24, lighting.goldenFactor + lighting.dayFactor * 0.4);
 
-    ctx.save();
+  const grad = ctx.createLinearGradient(0, horizonY - 14, 0, horizonY + 18);
+  grad.addColorStop(0, rgbStr(baseHaze, 0));
+  grad.addColorStop(0.45, rgbStr(baseHaze, peakAlpha));
+  grad.addColorStop(1, rgbStr(baseHaze, 0));
+
+  ctx.save();
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, horizonY - 14, width, 32);
+  ctx.restore();
+}
+
+function drawLitWindows(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  geom: PanoramaGeometry,
+  viewAz: number,
+  lightsAlpha: number,
+  animTime: number,
+  prefersReducedMotion: boolean,
+  windows: readonly LitWindow[],
+  bloomScale = 1
+): void {
+  for (const w of windows) {
+    const deltaAz = wrap180(w.az - viewAz);
+    if (Math.abs(deltaAz) > FOV_DEG * 0.58) continue;
+
+    const cx = metrics.width * (0.5 + deltaAz / FOV_DEG);
+    const cy = geom.stripTopY + w.yFrac * geom.stripDrawH;
+    const rw = Math.max(2.0, (w.wDeg / FOV_DEG) * metrics.width);
+    const rh = Math.max(1.8, w.hFrac * geom.stripDrawH);
+
+    const shimmer = prefersReducedMotion
+      ? 1
+      : 0.92 + 0.08 * Math.sin(animTime * 1.4 + w.phase);
+    const a = clamp01(lightsAlpha * w.alpha * shimmer);
+
+    const bloomR = Math.max(rw, rh) * 2.8 * bloomScale;
+    const bloom = ctx.createRadialGradient(cx, cy, 0, cx, cy, bloomR);
+    bloom.addColorStop(0, `rgba(255, 198, 102, ${(a * 0.34).toFixed(3)})`);
+    bloom.addColorStop(1, 'rgba(255, 198, 102, 0)');
+    ctx.fillStyle = bloom;
     ctx.beginPath();
-    const stepPx = 6;
-    for (let x = 0; x <= width + stepPx; x += stepPx) {
-      const worldAz = wrap360(viewAz + ((x / width - 0.5) * FOV_DEG) / 0.72);
-      const y = horizonY - mesaElevationPx(worldAz);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.lineTo(width + stepPx, height);
-    ctx.lineTo(0, height);
-    ctx.closePath();
-    ctx.fillStyle = pGrad;
+    ctx.arc(cx, cy, bloomR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Subtle sunlit upper limestone ledge stroke
-    const sunFacing = 0.35 + 0.65 * Math.max(0, Math.cos(((viewAz - sunAz) * Math.PI) / 180));
-    ctx.strokeStyle = rgbStr(rimHighlight, 0.42 * sunFacing);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    for (let x = 0; x <= width + stepPx; x += stepPx) {
-      const worldAz = wrap360(viewAz + ((x / width - 0.5) * FOV_DEG) / 0.72);
-      const y = horizonY - mesaElevationPx(worldAz);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    ctx.restore();
+    ctx.fillStyle = w.tint;
+    ctx.globalAlpha = a;
+    ctx.fillRect(cx - rw * 0.5, cy - rh * 0.5, rw, rh);
+    ctx.globalAlpha = 1;
   }
+}
 
-  // --- PLANE 2 (0.86x parallax): Mid-Ground West Texas Savanna + Landmarks ---
+function drawBreckenridgeNightLights(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  geom: PanoramaGeometry,
+  viewAz: number,
+  lighting: SkyLighting,
+  animTime: number,
+  prefersReducedMotion: boolean
+): void {
+  if (lighting.sunAlt >= 3) return;
+  const lightsAlpha = smoothstep(3, -5, lighting.sunAlt);
+  if (lightsAlpha <= 0.01) return;
+
+  ctx.save();
+
+  // 1. 10-Story Burch Hotel (az 331..343, yFrac 0.17..0.54)
+  drawLitWindows(
+    ctx,
+    metrics,
+    geom,
+    viewAz,
+    lightsAlpha,
+    animTime,
+    prefersReducedMotion,
+    BURCH_HOTEL_WINDOWS,
+    1.1
+  );
+
+  // 2. Stephens County Courthouse (az 353..12) uplight + Walker Street Storefronts (338..344, 9..24)
   {
-    const savTop = lerpRgb(
-      lerpRgb([16, 23, 36], [96, 68, 48], goldenFactor),
-      [168, 135, 78],
-      dayFactor
-    );
-    const savBot = lerpRgb(
-      lerpRgb([10, 15, 25], [46, 36, 28], goldenFactor),
-      [96, 82, 48],
-      dayFactor
-    );
-
-    const sGrad = ctx.createLinearGradient(0, horizonY - 22, 0, height);
-    sGrad.addColorStop(0, rgbStr(savTop));
-    sGrad.addColorStop(0.45, rgbStr(savBot));
-    sGrad.addColorStop(1, rgbStr(lerpRgb(savBot, [8, 12, 18], 0.45)));
-
-    ctx.save();
-    ctx.beginPath();
-    const stepPx = 6;
-    for (let x = 0; x <= width + stepPx; x += stepPx) {
-      const worldAz = wrap360(viewAz + ((x / width - 0.5) * FOV_DEG) / 0.86);
-      const y = horizonY - savannaElevationPx(worldAz);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.lineTo(width + stepPx, height);
-    ctx.lineTo(0, height);
-    ctx.closePath();
-    ctx.fillStyle = sGrad;
-    ctx.fill();
-
-    // Soft painterly grass-sweep strata
-    ctx.strokeStyle = rgbStr(lerpRgb(savTop, [224, 186, 112], goldenFactor * 0.5 + dayFactor * 0.2), 0.22);
-    ctx.lineWidth = 1.2;
-    for (let s = 1; s <= 3; s++) {
+    const courtDelta = wrap180(2.5 - viewAz);
+    if (Math.abs(courtDelta) <= FOV_DEG * 0.64) {
+      const cx = metrics.width * (0.5 + courtDelta / FOV_DEG);
+      const cy = geom.stripTopY + 0.505 * geom.stripDrawH;
+      const rx = Math.max(18, (9.5 / FOV_DEG) * metrics.width);
+      const ry = Math.max(14, 0.105 * geom.stripDrawH);
+      const uplight = ctx.createRadialGradient(cx, cy + ry * 0.35, 2, cx, cy, Math.max(rx, ry));
+      uplight.addColorStop(0, `rgba(255, 206, 134, ${(0.24 * lightsAlpha).toFixed(3)})`);
+      uplight.addColorStop(0.55, `rgba(255, 180, 96, ${(0.10 * lightsAlpha).toFixed(3)})`);
+      uplight.addColorStop(1, 'rgba(255, 180, 96, 0)');
+      ctx.fillStyle = uplight;
       ctx.beginPath();
-      for (let x = 0; x <= width + stepPx; x += stepPx) {
-        const worldAz = wrap360(viewAz + ((x / width - 0.5) * FOV_DEG) / 0.86);
-        const y = horizonY - savannaElevationPx(worldAz) + s * 14 + Math.sin(worldAz * 0.14 + s) * 3;
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
-    ctx.restore();
-
-    // Landmarks nestled in Plane 2
-    drawLakeDaniel(ctx, metrics, viewAz, lighting, animTime);
-    drawRanchWindmill(ctx, metrics, viewAz, lighting, animTime);
-    drawWaterTowerAndTownLights(ctx, metrics, viewAz, lighting, animTime);
+    drawLitWindows(
+      ctx,
+      metrics,
+      geom,
+      viewAz,
+      lightsAlpha,
+      animTime,
+      prefersReducedMotion,
+      COURTHOUSE_WINDOWS,
+      1.0
+    );
+    drawLitWindows(
+      ctx,
+      metrics,
+      geom,
+      viewAz,
+      lightsAlpha,
+      animTime,
+      prefersReducedMotion,
+      WALKER_STOREFRONTS,
+      1.15
+    );
   }
 
-  // --- PLANE 3 (1.0x parallax): Live Oaks, Mesquite Canopies & Cedar Ranch Fence ---
-  drawCedarFence(ctx, metrics, viewAz, lighting);
-  const visibleTrees: Array<{ tree: TreeSeed; x: number; groundY: number }> = [];
-  for (const tree of BRECKENRIDGE_TREES) {
-    const delta = wrap180(tree.az - viewAz);
-    if (Math.abs(delta) > FOV_DEG * 0.64) continue;
-    const x = width * (0.5 + delta / FOV_DEG);
-    const groundY = horizonY + 18 + tree.depthOffset + Math.sin((tree.az * Math.PI) / 180 * 4) * 4;
-    visibleTrees.push({ tree, x, groundY });
-  }
-  visibleTrees.sort((a, b) => a.groundY - b.groundY);
-  for (const item of visibleTrees) {
-    drawOakOrMesquite(ctx, item.tree, item.x, item.groundY, lighting);
-  }
-
-  // --- PLANE 4 (1.14x parallax): Foreground Wind-Swept Prairie Bluestem Clumps ---
+  // 3. 1920s Steel Oil Derrick (az 27.1, yFrac 0.109) — pulsing red aviation beacon
   {
-    const sillGroundCol = lerpRgb(
-      lerpRgb([10, 14, 22], [48, 35, 22], goldenFactor),
-      [78, 60, 34],
-      dayFactor
-    );
-    const grassBase = lerpRgb(
-      lerpRgb([9, 13, 21], [58, 42, 24], goldenFactor),
-      [104, 82, 40],
-      dayFactor
-    );
-    const grassTip = lerpRgb(
-      lerpRgb([24, 34, 52], [228, 158, 76], goldenFactor),
-      [204, 174, 96],
-      dayFactor
-    );
-    const seedCol = lerpRgb(
-      lerpRgb([30, 42, 64], [244, 184, 98], goldenFactor),
-      [226, 198, 124],
-      dayFactor
-    );
-    const grassFloorY = height;
+    const delta = wrap180(27.1 - viewAz);
+    if (Math.abs(delta) <= FOV_DEG * 0.56) {
+      const bx = metrics.width * (0.5 + delta / FOV_DEG);
+      const by = geom.stripTopY + 0.109 * geom.stripDrawH;
+      const pulse = prefersReducedMotion
+        ? 0.85
+        : 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(animTime * 2.2), 1.4);
 
-    ctx.save();
-    // Low warm golden-brown ground-cover wash blending into bottom window sill
-    const bankGrad = ctx.createLinearGradient(0, height - 28, 0, height);
-    bankGrad.addColorStop(0, rgbStr(sillGroundCol, 0));
-    bankGrad.addColorStop(0.55, rgbStr(sillGroundCol, 0.36));
-    bankGrad.addColorStop(1, rgbStr(lerpRgb(sillGroundCol, [12, 10, 8], 0.55), 0.92));
-    ctx.fillStyle = bankGrad;
-    ctx.fillRect(0, height - 28, width, 28);
-
-    ctx.lineCap = 'round';
-    for (const clump of PRAIRIE_GRASS_CLUMPS) {
-      const { x: cx, deltaAz } = projectParallaxX(clump.az, viewAz, 1.14, width);
-      if (Math.abs(deltaAz) > FOV_DEG * 0.58 || cx < -24 || cx > width + 24) continue;
-
-      const sunTrans = clamp01(0.35 + 0.65 * Math.cos(((sunAz - clump.az) * Math.PI) / 180));
-      const litFactor = sunTrans * (0.32 + goldenFactor * 0.62 + dayFactor * 0.38);
-
-      // Subtle dark root-mound shadow at clump base
-      ctx.fillStyle = rgbStr(lerpRgb(sillGroundCol, [6, 8, 12], 0.6), 0.42);
+      const outerR = 14 * (0.75 + 0.45 * pulse);
+      const redGlow = ctx.createRadialGradient(bx, by, 0, bx, by, outerR);
+      redGlow.addColorStop(0, `rgba(255, 76, 56, ${(0.88 * lightsAlpha * pulse).toFixed(3)})`);
+      redGlow.addColorStop(0.38, `rgba(255, 48, 36, ${(0.36 * lightsAlpha * pulse).toFixed(3)})`);
+      redGlow.addColorStop(1, 'rgba(255, 48, 36, 0)');
+      ctx.fillStyle = redGlow;
       ctx.beginPath();
-      ctx.ellipse(cx, grassFloorY - 1, 10 * clump.density, 3.2, 0, 0, Math.PI * 2);
+      ctx.arc(bx, by, outerR, 0, Math.PI * 2);
       ctx.fill();
 
-      for (const blade of clump.blades) {
-        const bx = cx + blade.offsetPx;
-        const bladeH = height * blade.heightRatio * clump.density;
-        const windWave =
-          Math.sin(animTime * 1.45 + clump.az * 0.12 + blade.phase) *
-          (blade.isCulm ? 5.2 : 3.2);
-        const lean = blade.curveLean + windWave;
-        const tipX = bx + lean;
-        const tipY = grassFloorY - bladeH;
-        const ctrlX = bx + lean * 0.35;
-        const ctrlY = grassFloorY - bladeH * 0.56;
+      ctx.fillStyle = `rgba(255, 212, 200, ${(0.95 * lightsAlpha * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
-        const bladeCol = lerpRgb(grassBase, grassTip, litFactor * (blade.isCulm ? 0.95 : 0.72));
-        ctx.strokeStyle = rgbStr(bladeCol, blade.isCulm ? 0.78 : 0.86);
-        ctx.lineWidth = blade.width;
-        ctx.beginPath();
-        ctx.moveTo(bx, grassFloorY);
-        ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
-        ctx.stroke();
+  // 4. Red Ranch Barn (az 97..104, yFrac 0.58) — warm doorway lantern spill
+  {
+    const barnAz = 100.5;
+    const delta = wrap180(barnAz - viewAz);
+    if (Math.abs(delta) <= FOV_DEG * 0.58) {
+      const lx = metrics.width * (0.5 + delta / FOV_DEG);
+      const ly = geom.stripTopY + 0.58 * geom.stripDrawH;
+      const spillH = Math.max(10, 0.065 * geom.stripDrawH);
+      const spillW = Math.max(8, (2.4 / FOV_DEG) * metrics.width);
 
-        // Feathered bluestem seed-head spikes near arching culm tips
-        if (blade.isCulm && bladeH > 14) {
-          const tipAngle = Math.atan2(tipY - ctrlY, tipX - ctrlX);
-          ctx.strokeStyle = rgbStr(seedCol, clamp01(0.45 + litFactor * 0.45));
-          ctx.lineWidth = 0.85;
-          for (let sp = 0; sp < 3; sp++) {
-            const tPos = 0.78 + sp * 0.085;
-            const sx = (1 - tPos) * (1 - tPos) * bx + 2 * (1 - tPos) * tPos * ctrlX + tPos * tPos * tipX;
-            const sy = (1 - tPos) * (1 - tPos) * grassFloorY + 2 * (1 - tPos) * tPos * ctrlY + tPos * tPos * tipY;
-            const sSide = sp % 2 === 0 ? 1 : -1;
-            ctx.beginPath();
-            ctx.moveTo(sx, sy);
-            ctx.lineTo(
-              sx + Math.cos(tipAngle + sSide * 0.52) * 3.8,
-              sy + Math.sin(tipAngle + sSide * 0.52) * 3.8
-            );
-            ctx.stroke();
-          }
-        }
+      // Doorway light spill cone
+      const spill = ctx.createLinearGradient(lx, ly, lx, ly + spillH);
+      spill.addColorStop(0, `rgba(255, 206, 118, ${(0.52 * lightsAlpha).toFixed(3)})`);
+      spill.addColorStop(1, 'rgba(255, 174, 72, 0)');
+      ctx.fillStyle = spill;
+      ctx.beginPath();
+      ctx.moveTo(lx - spillW * 0.35, ly);
+      ctx.lineTo(lx + spillW * 0.35, ly);
+      ctx.lineTo(lx + spillW * 0.85, ly + spillH);
+      ctx.lineTo(lx - spillW * 0.85, ly + spillH);
+      ctx.closePath();
+      ctx.fill();
+
+      const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, spillW * 0.9);
+      glow.addColorStop(0, `rgba(255, 224, 148, ${(0.88 * lightsAlpha).toFixed(3)})`);
+      glow.addColorStop(0.45, `rgba(255, 174, 76, ${(0.35 * lightsAlpha).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(255, 174, 76, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, spillW * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 242, 204, ${(0.95 * lightsAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 5. Mile-Long Bridge (US-180) over Hubbard Creek Reservoir (az 242..306, yFrac 0.655 -> 0.598)
+  {
+    const BRIDGE_AZ_START = 242;
+    const BRIDGE_AZ_END = 306;
+    const BRIDGE_SPAN = BRIDGE_AZ_END - BRIDGE_AZ_START;
+
+    for (let vIdx = 0; vIdx < BRIDGE_VEHICLES.length; vIdx++) {
+      const car = BRIDGE_VEHICLES[vIdx];
+      const rawT = car.t0 + (prefersReducedMotion ? 0 : animTime * car.speedTPerSec);
+      const t = ((rawT % 1) + 1) % 1;
+      const carAz = BRIDGE_AZ_START + t * BRIDGE_SPAN;
+      const delta = wrap180(carAz - viewAz);
+      if (Math.abs(delta) > FOV_DEG * 0.58) continue;
+
+      const dir = car.speedTPerSec >= 0 ? 1 : -1;
+      const carX = metrics.width * (0.5 + delta / FOV_DEG);
+      const carY = geom.stripTopY + lerp(0.655, 0.598, t) * geom.stripDrawH;
+
+      // Twin warm-white headlights at front, soft red taillights trailing
+      const headX = carX + dir * 2.2;
+      const tailX = carX - dir * 3.0;
+
+      const headGlow = ctx.createRadialGradient(headX, carY, 0, headX, carY, 7.5);
+      headGlow.addColorStop(0, `rgba(255, 248, 224, ${(0.88 * lightsAlpha).toFixed(3)})`);
+      headGlow.addColorStop(0.45, `rgba(255, 224, 168, ${(0.34 * lightsAlpha).toFixed(3)})`);
+      headGlow.addColorStop(1, 'rgba(255, 224, 168, 0)');
+      ctx.fillStyle = headGlow;
+      ctx.beginPath();
+      ctx.arc(headX, carY, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 250, 232, ${(0.94 * lightsAlpha).toFixed(3)})`;
+      ctx.fillRect(headX - 1.5, carY - 0.9, 1.4, 1.4);
+      ctx.fillRect(headX + 0.5, carY - 0.9, 1.4, 1.4);
+
+      const tailGlow = ctx.createRadialGradient(tailX, carY, 0, tailX, carY, 5.5);
+      tailGlow.addColorStop(0, `rgba(255, 76, 62, ${(0.75 * lightsAlpha).toFixed(3)})`);
+      tailGlow.addColorStop(1, 'rgba(255, 76, 62, 0)');
+      ctx.fillStyle = tailGlow;
+      ctx.beginPath();
+      ctx.arc(tailX, carY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 90, 72, ${(0.88 * lightsAlpha).toFixed(3)})`;
+      ctx.fillRect(tailX - 1.1, carY - 0.7, 1.2, 1.2);
+      ctx.fillRect(tailX + 0.4, carY - 0.7, 1.2, 1.2);
+
+      // Delicate vertical light reflections shimmering on the reservoir water below
+      const reflTop = carY + 4;
+      const reflSpan = clamp(metrics.height - reflTop - 16, 8, 24);
+      for (let row = 0; row < 5; row++) {
+        const uRow = row / 4;
+        const ry = reflTop + uRow * reflSpan;
+        const ripple = prefersReducedMotion
+          ? 0
+          : Math.sin(animTime * 2.8 + vIdx * 2.1 + row * 1.45) * (1.2 + uRow * 1.4);
+        const rw = lerp(3.4, 6.2, uRow);
+        const ra = lightsAlpha * (1 - uRow * 0.65) * 0.42;
+
+        ctx.fillStyle = `rgba(255, 236, 194, ${ra.toFixed(3)})`;
+        ctx.fillRect(headX + ripple - rw * 0.5, ry, rw, 1.1);
+
+        ctx.fillStyle = `rgba(255, 92, 76, ${(ra * 0.72).toFixed(3)})`;
+        ctx.fillRect(tailX - ripple * 0.7 - rw * 0.35, ry + 0.6, rw * 0.7, 1.0);
       }
     }
-    ctx.restore();
   }
+
+  ctx.restore();
 }
 
 function drawCompassStrip(
@@ -2372,7 +1997,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     sceneCanvas,
     initialAzimuth = 180,
     onStateChange,
-    onPassesLoaded,
+    onIssPassesLoaded,
   } = options;
 
   const sceneCtx = sceneCanvas.getContext('2d');
@@ -2380,6 +2005,14 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   const { signal } = abortController;
 
   const skyDome = createSkyDomeRenderer(skyCanvas, signal);
+
+  // Offscreen reusable buffer for source-atop 24-hour landscape relighting
+  const panoBuffer =
+    typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const panoBufferCtx = panoBuffer?.getContext('2d') ?? null;
+
+  let panoImg: HTMLImageElement | null = null;
+  let panoLoaded = false;
 
   // Reduced motion preference
   const motionQuery =
@@ -2397,9 +2030,12 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   };
 
   const syncCanvasDimensions = () => {
-    const rect = sceneCanvas.getBoundingClientRect();
-    const w = Math.max(1, Math.round(rect.width || sceneCanvas.clientWidth || 800));
-    const h = Math.max(1, Math.round(rect.height || sceneCanvas.clientHeight || 420));
+    const paneRect = skyCanvas.parentElement?.getBoundingClientRect();
+    const sceneRect = sceneCanvas.getBoundingClientRect();
+    const rectW = sceneRect.width || paneRect?.width || sceneCanvas.clientWidth || 800;
+    const rectH = sceneRect.height || paneRect?.height || sceneCanvas.clientHeight || 420;
+    const w = Math.max(1, Math.round(rectW));
+    const h = Math.max(1, Math.round(rectH));
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
 
     metrics = {
@@ -2411,6 +2047,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
     const backingW = Math.round(w * dpr);
     const backingH = Math.round(h * dpr);
+
+    skyCanvas.style.width = '100%';
+    skyCanvas.style.height = '100%';
     if (skyCanvas.width !== backingW || skyCanvas.height !== backingH) {
       skyCanvas.width = backingW;
       skyCanvas.height = backingH;
@@ -2418,6 +2057,10 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     if (sceneCanvas.width !== backingW || sceneCanvas.height !== backingH) {
       sceneCanvas.width = backingW;
       sceneCanvas.height = backingH;
+    }
+    if (panoBuffer && (panoBuffer.width !== backingW || panoBuffer.height !== backingH)) {
+      panoBuffer.width = backingW;
+      panoBuffer.height = backingH;
     }
   };
   syncCanvasDimensions();
@@ -2446,7 +2089,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   };
   let isLiveMode = true;
 
-  let filterMode: SatelliteFilterMode = 'all';
+  // Strictly ISS-only satellite catalog & upcoming passes
   let catalog: readonly OrbitalElement[] = FALLBACK_SATELLITES;
   let focusedPass: VisiblePass | null = null;
   let passes: VisiblePass[] = findUpcomingVisiblePasses(
@@ -2454,76 +2097,92 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     currentDate,
     BRECKENRIDGE_LAT,
     BRECKENRIDGE_LON,
-    { hoursAhead: 24, minPeakAlt: 10, maxPasses: 24, includeDaylightIss: true }
+    { hoursAhead: 24, minPeakAlt: 10, maxPasses: 16, issOnly: true, includeDaylightIss: true }
   );
 
-  // Cached astronomical & track data
+  // Cached astronomical & ISS data
   let lastStarDateMs = -Infinity;
   let cachedStars: ProjectedStar[] = [];
   let cachedConstellations: ProjectedConstellation[] = [];
 
+  let lastPlanetDateMs = -Infinity;
+  let cachedPlanets: ProjectedPlanet[] = [];
+  let visiblePlanets: ProjectedPlanet[] = [];
+
+  let focusedPlanetId: PlanetId | null = null;
+  let focusedPlanetUntilMs = 0;
+
   let lastTrackDateMs = -Infinity;
-  let lastTrackFilter: SatelliteFilterMode | null = null;
   let activeTracks: SatelliteTrack[] = [];
   let screenBeacons: ScreenBeacon[] = [];
+  let screenPlanets: ScreenPlanet[] = [];
 
   // Pointer hover state
   let pointerX: number | null = null;
   let pointerY: number | null = null;
-  let hoveredSat: SkyWindow360State['hoveredSat'] = null;
+  let hoveredTarget: SkyWindow360State['hoveredTarget'] = null;
+  let hoveredIss = false;
+  let hoveredPlanetId: PlanetId | null = null;
 
   // State emission deduplication
   let lastNotifiedAz = -999;
   let lastNotifiedCompass = '';
-  let lastNotifiedSatCount = -1;
-  let lastNotifiedHoverName: string | null = null;
-  let lastNotifiedHoverAlt = -999;
+  let lastNotifiedLandmark = '';
+  let lastNotifiedIssOverhead: boolean | null = null;
+  let lastNotifiedHoverKey = '';
+  let lastNotifiedPlanetsKey = '';
 
   const emitStateIfChanged = (force = false) => {
     if (!onStateChange) return;
     const roundedAz = wrap360(Number(viewAzimuth.toFixed(1)));
-    const label = compassFromAzimuth(roundedAz);
-    const satCount = activeTracks.length;
-    const hoverName = hoveredSat?.name ?? null;
-    const hoverAlt = hoveredSat ? Math.round(hoveredSat.altitude) : -999;
+    const compassLabel = compassFromAzimuth(roundedAz);
+    const landmarkLabel = landmarkFromAzimuth(roundedAz);
+    const issOverhead = activeTracks.some((t) => t.isAboveHorizon);
+    const hoverKey = hoveredTarget ? `${hoveredTarget.name}|${hoveredTarget.detail}` : '';
+    const planetsKey = visiblePlanets
+      .map((p) => `${p.id}:${Math.round(p.altitude)}:${Math.round(p.azimuth)}`)
+      .join(',');
 
     const changed =
       force ||
       Math.abs(wrap180(roundedAz - lastNotifiedAz)) >= 0.1 ||
-      label !== lastNotifiedCompass ||
-      satCount !== lastNotifiedSatCount ||
-      hoverName !== lastNotifiedHoverName ||
-      hoverAlt !== lastNotifiedHoverAlt;
+      compassLabel !== lastNotifiedCompass ||
+      landmarkLabel !== lastNotifiedLandmark ||
+      issOverhead !== lastNotifiedIssOverhead ||
+      hoverKey !== lastNotifiedHoverKey ||
+      planetsKey !== lastNotifiedPlanetsKey;
 
     if (!changed) return;
 
     lastNotifiedAz = roundedAz;
-    lastNotifiedCompass = label;
-    lastNotifiedSatCount = satCount;
-    lastNotifiedHoverName = hoverName;
-    lastNotifiedHoverAlt = hoverAlt;
+    lastNotifiedCompass = compassLabel;
+    lastNotifiedLandmark = landmarkLabel;
+    lastNotifiedIssOverhead = issOverhead;
+    lastNotifiedHoverKey = hoverKey;
+    lastNotifiedPlanetsKey = planetsKey;
 
     onStateChange({
       viewAzimuth: roundedAz,
-      compassLabel: label,
-      activeSatCount: satCount,
-      hoveredSat: hoveredSat ? { ...hoveredSat } : null,
+      compassLabel,
+      landmarkLabel,
+      issOverhead,
+      hoveredTarget: hoveredTarget ? { ...hoveredTarget } : null,
+      visiblePlanets: visiblePlanets.map((p) => ({ ...p })),
     });
   };
 
   const refreshTracks = (force = false) => {
     const nowMs = currentDate.valueOf();
-    if (!force && lastTrackFilter === filterMode && Math.abs(nowMs - lastTrackDateMs) < 500) {
+    if (!force && Math.abs(nowMs - lastTrackDateMs) < 500) {
       return;
     }
     lastTrackDateMs = nowMs;
-    lastTrackFilter = filterMode;
     activeTracks = getActiveSatelliteTracks(
       catalog,
       currentDate,
       BRECKENRIDGE_LAT,
       BRECKENRIDGE_LON,
-      { issOnly: filterMode === 'iss', windowMinutes: 6, stepSeconds: 15 }
+      { issOnly: true, windowMinutes: 6, stepSeconds: 15 }
     );
   };
 
@@ -2538,51 +2197,240 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     cachedConstellations = projected.constellations;
   };
 
+  const refreshPlanets = (force = false) => {
+    const nowMs = currentDate.valueOf();
+    if (!force && Math.abs(nowMs - lastPlanetDateMs) < 10_000 && cachedPlanets.length > 0) {
+      return;
+    }
+    lastPlanetDateMs = nowMs;
+    cachedPlanets = projectPlanets(currentDate, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+    visiblePlanets = cachedPlanets.filter((p) => p.altitude > 1 && p.elongationDeg > 7);
+  };
+
   const updateHoverHitTest = () => {
     if (pointerX === null || pointerY === null || isDragging) {
-      if (hoveredSat !== null) {
-        hoveredSat = null;
+      if (hoveredTarget !== null || hoveredIss || hoveredPlanetId !== null) {
+        hoveredTarget = null;
+        hoveredIss = false;
+        hoveredPlanetId = null;
+        sceneCanvas.style.cursor = isDragging ? 'grabbing' : 'grab';
         emitStateIfChanged();
       }
       return;
     }
 
-    let best: ScreenBeacon | null = null;
-    let bestDist = SAT_HIT_RADIUS_PX;
+    let bestDist = Infinity;
+    let nextTarget: SkyWindow360State['hoveredTarget'] = null;
+    let nextIss = false;
+    let nextPlanetId: PlanetId | null = null;
+
     for (const b of screenBeacons) {
       const d = Math.hypot(b.x - pointerX, b.y - pointerY);
-      if (d <= bestDist) {
+      if (d <= SAT_HIT_RADIUS_PX && d < bestDist) {
         bestDist = d;
-        best = b;
+        nextIss = true;
+        nextPlanetId = null;
+        const alt = Math.round(b.track.current.alt);
+        const az = Math.round(b.track.current.az);
+        const status = b.track.current.sunlit ? 'Sunlit' : 'Shadow';
+        nextTarget = {
+          name: b.track.label,
+          detail: `Alt ${alt}° · Az ${az}° ${compassFromAzimuth(az)} · ${status} · ${Math.round(b.track.current.rangeKm)} km`,
+        };
       }
     }
 
-    if (best) {
-      const nextHover = {
-        name: best.track.label,
-        category: best.track.category,
-        altitude: Math.round(best.track.current.alt * 10) / 10,
-        azimuth: Math.round(best.track.current.az * 10) / 10,
-        rangeKm: Math.round(best.track.current.rangeKm),
-        sunlit: best.track.current.sunlit,
-      };
-      if (
-        !hoveredSat ||
-        hoveredSat.name !== nextHover.name ||
-        Math.abs(hoveredSat.altitude - nextHover.altitude) > 0.2
-      ) {
-        hoveredSat = nextHover;
-        sceneCanvas.style.cursor = 'pointer';
-        emitStateIfChanged();
+    for (const sp of screenPlanets) {
+      const d = Math.hypot(sp.x - pointerX, sp.y - pointerY);
+      if (d <= PLANET_HIT_RADIUS_PX && d < bestDist) {
+        bestDist = d;
+        nextIss = false;
+        nextPlanetId = sp.planet.id;
+        const alt = Math.round(sp.planet.altitude);
+        const az = Math.round(sp.planet.azimuth);
+        nextTarget = {
+          name: sp.planet.name,
+          detail: `Alt ${alt}° · Az ${az}° ${compassFromAzimuth(az)} · Mag ${formatMagnitude(sp.planet.magnitude)}`,
+        };
       }
-    } else if (hoveredSat !== null) {
-      hoveredSat = null;
-      sceneCanvas.style.cursor = 'grab';
+    }
+
+    const changed =
+      nextIss !== hoveredIss ||
+      nextPlanetId !== hoveredPlanetId ||
+      nextTarget?.name !== hoveredTarget?.name ||
+      nextTarget?.detail !== hoveredTarget?.detail;
+
+    if (changed) {
+      hoveredTarget = nextTarget;
+      hoveredIss = nextIss;
+      hoveredPlanetId = nextPlanetId;
+      sceneCanvas.style.cursor = nextTarget ? 'pointer' : 'grab';
       emitStateIfChanged();
     }
   };
 
-  // Load live satellite catalog asynchronously
+  const renderBreckenridgePanorama = (
+    ctx: CanvasRenderingContext2D,
+    lighting: SkyLighting
+  ): PanoramaGeometry | null => {
+    if (!panoLoaded || !panoImg) return null;
+
+    const imgW = panoImg.naturalWidth || PANO_DEFAULT_W;
+    const imgH = panoImg.naturalHeight || PANO_DEFAULT_H;
+    const geom = getPanoramaGeometry(metrics, imgW, imgH);
+    const { width, height, dpr } = metrics;
+
+    const pxPerDeg = imgW / 360;
+    const srcTotalW = FOV_DEG * pxPerDeg;
+    const startAz = wrap360(viewAzimuth - FOV_DEG * 0.5);
+    const srcXStart = (startAz / 360) * imgW;
+
+    const drawSlices = (targetCtx: CanvasRenderingContext2D) => {
+      targetCtx.imageSmoothingEnabled = true;
+      if (srcXStart + srcTotalW <= imgW) {
+        targetCtx.drawImage(
+          panoImg!,
+          srcXStart,
+          0,
+          srcTotalW,
+          imgH,
+          0,
+          geom.stripTopY,
+          width,
+          geom.stripDrawH
+        );
+      } else {
+        const slice1SrcW = imgW - srcXStart;
+        const slice2SrcW = srcTotalW - slice1SrcW;
+        const slice1DestW = (slice1SrcW / srcTotalW) * width;
+        const slice2DestW = width - slice1DestW;
+
+        targetCtx.drawImage(
+          panoImg!,
+          srcXStart,
+          0,
+          slice1SrcW,
+          imgH,
+          0,
+          geom.stripTopY,
+          slice1DestW + 0.6,
+          geom.stripDrawH
+        );
+        targetCtx.drawImage(
+          panoImg!,
+          0,
+          0,
+          slice2SrcW,
+          imgH,
+          slice1DestW,
+          geom.stripTopY,
+          slice2DestW,
+          geom.stripDrawH
+        );
+      }
+    };
+
+    if (panoBuffer && panoBufferCtx) {
+      const backingW = panoBuffer.width;
+      const backingH = panoBuffer.height;
+
+      panoBufferCtx.save();
+      panoBufferCtx.setTransform(1, 0, 0, 1, 0, 0);
+      panoBufferCtx.clearRect(0, 0, backingW, backingH);
+      panoBufferCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      panoBufferCtx.globalCompositeOperation = 'source-over';
+      panoBufferCtx.globalAlpha = 1;
+
+      drawSlices(panoBufferCtx);
+
+      // Composite source-atop 24-hour atmospheric relighting so transparent sky stays 100% untouched
+      panoBufferCtx.globalCompositeOperation = 'source-atop';
+
+      // 1. Day sunlight crispness (sunAlt > 18)
+      if (lighting.dayFactor > 0.04) {
+        const dayGrad = panoBufferCtx.createLinearGradient(0, 0, width, 0);
+        for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+          const az = viewAzimuth + (u - 0.5) * FOV_DEG;
+          const sunward = 0.5 + 0.5 * Math.cos(((az - lighting.sunAz) * Math.PI) / 180);
+          dayGrad.addColorStop(
+            u,
+            `rgba(255, 242, 206, ${(lighting.dayFactor * (0.03 + 0.06 * sunward)).toFixed(3)})`
+          );
+        }
+        panoBufferCtx.fillStyle = dayGrad;
+        panoBufferCtx.fillRect(0, 0, width, height);
+      }
+
+      // 2. Golden Hour / Dawn directional amber-terracotta vs cool lavender-blue shadow
+      if (lighting.goldenFactor > 0.02) {
+        const goldGrad = panoBufferCtx.createLinearGradient(0, 0, width, 0);
+        for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+          const az = viewAzimuth + (u - 0.5) * FOV_DEG;
+          const sunward = clamp01(0.5 + 0.5 * Math.cos(((az - lighting.sunAz) * Math.PI) / 180));
+          const col = lerpRgb([64, 78, 134], [218, 118, 44], sunward);
+          const alpha = lighting.goldenFactor * lerp(0.32, 0.44, sunward);
+          goldGrad.addColorStop(u, rgbStr(col, alpha));
+        }
+        panoBufferCtx.fillStyle = goldGrad;
+        panoBufferCtx.fillRect(0, 0, width, height);
+
+        const groundGrad = panoBufferCtx.createLinearGradient(0, metrics.horizonY, 0, height);
+        groundGrad.addColorStop(0, 'rgba(32, 18, 14, 0)');
+        groundGrad.addColorStop(1, `rgba(28, 18, 16, ${(0.20 * lighting.goldenFactor).toFixed(3)})`);
+        panoBufferCtx.fillStyle = groundGrad;
+        panoBufferCtx.fillRect(0, metrics.horizonY, width, height - metrics.horizonY);
+      }
+
+      // 3. Twilight -> Bortle-3 Night (#0a1122 up to ~0.78 dark tint so daytime yellow grass turns moonlit dark)
+      const nightTintStrength = smoothstep(3, -10.5, lighting.sunAlt);
+      if (nightTintStrength > 0.01) {
+        const moonRelief = lighting.moonAlt > 2 ? 0.04 * lighting.moonFrac * lighting.nightFactor : 0;
+        const topAlpha = clamp01(nightTintStrength * 0.72 - moonRelief);
+        const midAlpha = clamp01(nightTintStrength * 0.78 - moonRelief * 0.6);
+        const botAlpha = clamp01(nightTintStrength * 0.84 - moonRelief * 0.3);
+
+        const nightGrad = panoBufferCtx.createLinearGradient(0, geom.stripTopY, 0, height);
+        nightGrad.addColorStop(0, `rgba(10, 17, 34, ${topAlpha.toFixed(3)})`);
+        nightGrad.addColorStop(PANO_HORIZON_FRAC, `rgba(10, 17, 34, ${midAlpha.toFixed(3)})`);
+        nightGrad.addColorStop(1, `rgba(8, 14, 28, ${botAlpha.toFixed(3)})`);
+        panoBufferCtx.fillStyle = nightGrad;
+        panoBufferCtx.fillRect(0, 0, width, height);
+      }
+
+      panoBufferCtx.restore();
+
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(panoBuffer, 0, 0);
+      ctx.restore();
+    } else {
+      ctx.save();
+      drawSlices(ctx);
+      ctx.restore();
+    }
+
+    return geom;
+  };
+
+  // Load Breckenridge 360° illustrated panorama
+  if (typeof Image !== 'undefined') {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (destroyed) return;
+      panoLoaded = true;
+      needsStaticRedraw = true;
+      scheduleFrame();
+    };
+    img.onerror = () => {
+      panoLoaded = false;
+    };
+    img.src = PANO_IMAGE_SRC;
+    panoImg = img;
+  }
+
+  // Load live ISS orbital catalog asynchronously
   let destroyed = false;
   void loadSatelliteCatalog().then((catState) => {
     if (destroyed) return;
@@ -2592,10 +2440,10 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       currentDate,
       BRECKENRIDGE_LAT,
       BRECKENRIDGE_LON,
-      { hoursAhead: 24, minPeakAlt: 10, maxPasses: 24, includeDaylightIss: true }
+      { hoursAhead: 24, minPeakAlt: 10, maxPasses: 16, issOnly: true, includeDaylightIss: true }
     );
     refreshTracks(true);
-    onPassesLoaded?.(passes, catState.source);
+    onIssPassesLoaded?.(passes, catState.source);
     emitStateIfChanged(true);
     scheduleFrame();
   });
@@ -2645,7 +2493,6 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
     // Advance live clock gently if in live mode without external ticks
     if (isLiveMode && !currentSolar.isPreviewOverride) {
-      // Keep date fresh if caller isn't pushing every frame
       const now = Date.now();
       if (Math.abs(now - currentDate.valueOf()) > 2000 && Math.abs(now - currentDate.valueOf()) < 60_000) {
         currentDate = new Date(now);
@@ -2655,44 +2502,125 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     const lighting = computeSkyLighting(currentDate, currentSolar);
     const lstRad = gmstRadians(currentDate) + BRECKENRIDGE_LON * (Math.PI / 180);
 
-    // Layer 1: WebGL2 / Fallback Sky Dome
-    skyDome.render(metrics, viewAzimuth, lighting, animTime, lstRad);
-
-    // Layer 2: Scene Canvas
+    // Layer 2 Prep
     if (sceneCtx) {
       sceneCtx.save();
       sceneCtx.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
       sceneCtx.clearRect(0, 0, metrics.width, metrics.height);
+      sceneCtx.restore();
+    }
 
-      const starAlpha = smoothstep(3, -10, lighting.sunAlt);
-      if (starAlpha > 0.01) {
-        refreshStars();
-        drawStarsAndConstellations(
-          sceneCtx,
-          metrics,
-          viewAzimuth,
-          starAlpha,
-          animTime,
-          cachedStars,
-          cachedConstellations
-        );
-      }
+    // Layer 1: WebGL2 / Fallback Sky Dome
+    skyDome.render(metrics, viewAzimuth, lighting, animTime, lstRad, sceneCtx);
+
+    // Layer 2: Astronomical Sky, Planets, ISS, Illustrated Panorama & Night Lights
+    if (sceneCtx) {
+      sceneCtx.save();
+      sceneCtx.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
+
+      const starAlpha = smoothstep(2, -9.5, lighting.sunAlt);
+      const deepNightBoost = smoothstep(-5, -11, lighting.sunAlt);
+      refreshStars();
+      const { majorStarCandidates, constellationCandidates } = drawStarsAndConstellations(
+        sceneCtx,
+        metrics,
+        viewAzimuth,
+        starAlpha,
+        deepNightBoost,
+        animTime,
+        prefersReducedMotion,
+        cachedStars,
+        cachedConstellations
+      );
 
       drawSunAndCrepuscularRays(sceneCtx, metrics, viewAzimuth, lighting);
       drawMoon(sceneCtx, metrics, viewAzimuth, currentDate, lighting);
 
+      refreshPlanets();
+      const nowMs = Date.now();
+      const focusRemain = focusedPlanetId ? Math.max(0, focusedPlanetUntilMs - nowMs) : 0;
+      if (focusRemain === 0) focusedPlanetId = null;
+      const focusRingAlpha =
+        focusRemain > 0 ? (prefersReducedMotion ? 0.9 : clamp01(focusRemain / 900)) : 0;
+
+      const { screenPlanets: nextScreenPlanets, planetLabels } = drawPlanets(
+        sceneCtx,
+        metrics,
+        viewAzimuth,
+        lighting,
+        cachedPlanets,
+        hoveredPlanetId,
+        focusedPlanetId,
+        focusRingAlpha,
+        animTime
+      );
+      screenPlanets = nextScreenPlanets;
+
       refreshTracks();
-      screenBeacons = drawSatellites(
+      const occupiedBoxes: LabelBox[] = [];
+      const { beacons, combinedPeakSatId } = drawIssOverlay(
         sceneCtx,
         metrics,
         viewAzimuth,
         activeTracks,
         focusedPass,
-        hoveredSat?.name ?? null,
-        animTime
+        hoveredIss,
+        animTime,
+        prefersReducedMotion,
+        occupiedBoxes
+      );
+      screenBeacons = beacons;
+
+      // Reserve peak badge box before placing planet & star labels so nothing overlaps
+      if (focusedPass && combinedPeakSatId === null) {
+        const peakProj = projectSkyPoint(focusedPass.peakAz, focusedPass.peakAlt, viewAzimuth, metrics);
+        if (peakProj.x >= 16 && peakProj.x <= metrics.width - 16) {
+          sceneCtx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const badge = `ISS · ${Math.round(focusedPass.peakAlt)}° Peak`;
+          const bw = sceneCtx.measureText(badge).width + 14;
+          const bx = clamp(peakProj.x - bw / 2, 8, metrics.width - bw - 8);
+          const by = peakProj.y < 34 ? peakProj.y + 10 : peakProj.y - 26;
+          occupiedBoxes.push({ x1: bx, y1: by, x2: bx + bw, y2: by + 19 });
+        }
+      }
+
+      drawSkyLabelsNonOverlapping(
+        sceneCtx,
+        metrics,
+        occupiedBoxes,
+        deepNightBoost,
+        planetLabels,
+        majorStarCandidates,
+        constellationCandidates
       );
 
-      drawFourPlaneBreckenridgeLandscape(sceneCtx, metrics, viewAzimuth, lighting, animTime);
+      // Seamless 360° Breckenridge Illustrated Panorama + Horizon Haze + Night Lights
+      drawHorizonHazeRibbon(sceneCtx, metrics, viewAzimuth, lighting);
+      const panoGeom = renderBreckenridgePanorama(sceneCtx, lighting);
+      if (panoGeom) {
+        drawBreckenridgeNightLights(
+          sceneCtx,
+          metrics,
+          panoGeom,
+          viewAzimuth,
+          lighting,
+          animTime,
+          prefersReducedMotion
+        );
+      }
+
+      // Draw focused pass RISE / SET / Peak badges cleanly above horizon silhouette
+      if (focusedPass) {
+        drawFocusedPassBadges(
+          sceneCtx,
+          focusedPass,
+          viewAzimuth,
+          metrics,
+          combinedPeakSatId !== null,
+          occupiedBoxes
+        );
+      }
+
       drawCompassStrip(sceneCtx, metrics, viewAzimuth);
       sceneCtx.restore();
     }
@@ -2729,6 +2657,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         })
       : null;
   resizeObserver?.observe(sceneCanvas);
+  if (skyCanvas.parentElement) {
+    resizeObserver?.observe(skyCanvas.parentElement);
+  }
 
   const intersectionObserver =
     typeof IntersectionObserver !== 'undefined'
@@ -2833,7 +2764,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   const endDrag = (e: PointerEvent) => {
     if (!isDragging) return;
     isDragging = false;
-    sceneCanvas.style.cursor = hoveredSat ? 'pointer' : 'grab';
+    sceneCanvas.style.cursor = hoveredTarget ? 'pointer' : 'grab';
     try {
       if (sceneCanvas.hasPointerCapture(e.pointerId)) {
         sceneCanvas.releasePointerCapture(e.pointerId);
@@ -2854,8 +2785,10 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     () => {
       pointerX = null;
       pointerY = null;
-      if (!isDragging && hoveredSat !== null) {
-        hoveredSat = null;
+      if (!isDragging && hoveredTarget !== null) {
+        hoveredTarget = null;
+        hoveredIss = false;
+        hoveredPlanetId = null;
         sceneCanvas.style.cursor = 'grab';
         emitStateIfChanged();
         if (prefersReducedMotion) scheduleFrame();
@@ -2881,7 +2814,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     { passive: false, signal }
   );
 
-  // Initial synchronous render & state notification
+  // Initial synchronous projection & render
+  refreshStars(true);
+  refreshPlanets(true);
   refreshTracks(true);
   emitStateIfChanged(true);
   scheduleFrame();
@@ -2892,6 +2827,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       currentSolar = solar;
       isLiveMode = isLiveOrPreview;
       refreshStars();
+      refreshPlanets();
       refreshTracks();
       needsStaticRedraw = true;
       emitStateIfChanged();
@@ -2915,15 +2851,6 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       this.setViewAzimuth(currentSolar.azimuth, animate);
     },
 
-    setSatelliteFilter(mode: SatelliteFilterMode): void {
-      if (filterMode === mode) return;
-      filterMode = mode;
-      refreshTracks(true);
-      needsStaticRedraw = true;
-      emitStateIfChanged(true);
-      scheduleFrame();
-    },
-
     focusPass(pass: VisiblePass): void {
       focusedPass = pass;
       this.setViewAzimuth(pass.peakAz, true);
@@ -2936,12 +2863,27 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       scheduleFrame();
     },
 
+    focusPlanet(planetId: PlanetId): ProjectedPlanet | null {
+      refreshPlanets();
+      const target = cachedPlanets.find((p) => p.id === planetId) ?? null;
+      if (!target) return null;
+      focusedPlanetId = target.id;
+      focusedPlanetUntilMs = Date.now() + PLANET_FOCUS_DURATION_MS;
+      this.setViewAzimuth(target.azimuth, true);
+      return { ...target };
+    },
+
     getViewAzimuth(): number {
       return wrap360(viewAzimuth);
     },
 
-    getPasses(): VisiblePass[] {
+    getIssPasses(): VisiblePass[] {
       return passes.slice();
+    },
+
+    getVisiblePlanets(): ProjectedPlanet[] {
+      refreshPlanets();
+      return visiblePlanets.map((p) => ({ ...p }));
     },
 
     destroy(): void {
@@ -2955,8 +2897,18 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       skyDome.destroy();
+      if (panoImg) {
+        panoImg.onload = null;
+        panoImg.onerror = null;
+        panoImg = null;
+      }
       screenBeacons = [];
+      screenPlanets = [];
       activeTracks = [];
+      cachedStars = [];
+      cachedConstellations = [];
+      cachedPlanets = [];
+      visiblePlanets = [];
     },
   };
 }

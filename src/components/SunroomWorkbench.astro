@@ -63,10 +63,29 @@ const archiveStars = [
     <div class="sunroom-workbench__intro">
       <span class="editorial-kicker">A personal journal from West Texas · 32.76° N</span>
       <h1 id="home-heading" data-kinetic>Things I make, collect, notice, and keep.</h1>
-      <p class="sunroom-workbench__lede">
-        I’m Tom. This is where coffee rituals, Pokémon cards, old stories, new experiments,
-        and the wide Texas sky end up together.
-      </p>
+
+      <div class="sunroom-author-strip">
+        <figure class="sunroom-author-portrait">
+          <img
+            src="/images/about-tom.webp"
+            srcset="/images/about-tom-480.webp 480w, /images/about-tom.webp 768w"
+            sizes="(min-width: 640px) 72px, 64px"
+            width="768"
+            height="1024"
+            alt="Tom standing outdoors in warm evening light, wearing a suit and tie."
+            loading="eager"
+            decoding="async"
+            fetchpriority="high"
+          />
+        </figure>
+        <div class="sunroom-author-copy">
+          <span class="sunroom-author-byline">Tom Muncie · Breckenridge, TX</span>
+          <p class="sunroom-workbench__lede">
+            I’m Tom. This is where coffee rituals, Pokémon cards, old stories, new experiments,
+            and the wide Texas sky end up together.
+          </p>
+        </div>
+      </div>
 
       <div class="sunroom-workbench__actions-row">
         <nav class="editorial-hero__actions" aria-label="Start exploring">
@@ -91,172 +110,125 @@ const archiveStars = [
     </div>
 
     <div class="sunroom-workbench__window-wrap">
-      <div class="sunroom-window sunroom-raking-card">
-        <div class="sunroom-window__pane">
-          <canvas class="sunroom-window__gl" data-sky-gl aria-hidden="true"></canvas>
+      <div class="sunroom-vista sunroom-raking-card">
+        <div class="sunroom-vista__viewport">
+          <canvas class="sunroom-vista__gl" data-sky-gl aria-hidden="true"></canvas>
           <canvas
-            class="sunroom-window__canvas"
+            class="sunroom-vista__canvas"
             data-sky-window
             role="img"
-            aria-label="Interactive 360-degree live sky window over Breckenridge, Texas. Drag horizontally to look in any direction."
+            aria-label="Interactive 360-degree live sky and Breckenridge horizon. Drag horizontally to look in any direction."
           ></canvas>
-          <div class="sunroom-window__sunbeam" aria-hidden="true"></div>
-          <div class="sunroom-window__glass" aria-hidden="true"></div>
-          <div class="sunroom-window__mullions" aria-hidden="true">
-            <svg
-              class="sunroom-window__mullions-svg"
-              viewBox="0 0 480 300"
-              preserveAspectRatio="none"
-              focusable="false"
-            >
-              <path
-                d="M 10 92 Q 240 42 470 92"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="3.2"
-                stroke-linecap="round"
-              />
-              <path
-                d="M 10 93.5 Q 240 43.5 470 93.5"
-                fill="none"
-                stroke="rgba(255, 232, 186, 0.3)"
-                stroke-width="1"
-              />
-              <line x1="240" y1="4" x2="240" y2="66" stroke="currentColor" stroke-width="2.2" />
-              <line x1="158" y1="22" x2="180" y2="70" stroke="currentColor" stroke-width="1.8" />
-              <line x1="322" y1="22" x2="300" y2="70" stroke="currentColor" stroke-width="1.8" />
-              <line x1="56" y1="84" x2="56" y2="300" stroke="currentColor" stroke-width="2.6" />
-              <line x1="424" y1="84" x2="424" y2="300" stroke="currentColor" stroke-width="2.6" />
-            </svg>
-          </div>
-          <span class="sunroom-window__badge" data-sky-window-badge aria-live="off">
+          <span class="sunroom-vista__badge" data-sky-window-badge aria-live="off">
             32.76° N · West Texas Noon (+44°)
           </span>
-          <span class="sunroom-window__heading" data-sky-heading-badge aria-live="off">
+          <span class="sunroom-vista__heading" data-sky-heading-badge aria-live="off">
             180° S · drag 360°
           </span>
-          <div class="sunroom-window__telemetry" data-sat-telemetry hidden aria-live="polite"></div>
-        </div>
-
-        <div class="sunroom-window__sill">
-          <div class="sunroom-window__sill-main">
-            <div class="sunroom-compass-bar" role="group" aria-label="Sky window compass and satellite filter">
-              <div class="sunroom-compass-bar__dirs">
-                <button
-                  type="button"
-                  class="sunroom-compass-btn"
-                  data-sky-dir="0"
-                  aria-pressed="false"
-                  title="Look North (0°)"
-                >
-                  N
-                </button>
-                <button
-                  type="button"
-                  class="sunroom-compass-btn"
-                  data-sky-dir="90"
-                  aria-pressed="false"
-                  title="Look East (90°)"
-                >
-                  E
-                </button>
-                <button
-                  type="button"
-                  class="sunroom-compass-btn"
-                  data-sky-dir="180"
-                  aria-pressed="true"
-                  title="Look South (180°)"
-                >
-                  S
-                </button>
-                <button
-                  type="button"
-                  class="sunroom-compass-btn"
-                  data-sky-dir="270"
-                  aria-pressed="false"
-                  title="Look West (270°)"
-                >
-                  W
-                </button>
-                <button
-                  type="button"
-                  class="sunroom-compass-btn sunroom-compass-btn--sun"
-                  data-sky-dir="sun"
-                  aria-pressed="false"
-                  title="Face the Sun"
-                >
-                  ☀ Sun
-                </button>
-              </div>
-
-              <button
-                type="button"
-                class="sunroom-sat-toggle"
-                data-sat-filter-toggle
-                aria-pressed="false"
-                title="Toggle between all visible satellites and ISS only"
-              >
-                <span data-sat-filter-label>🛰 All visible</span>
-                <span class="sunroom-sat-count" data-sat-count>0</span>
-              </button>
-            </div>
-
-            <p class="sunroom-window__sill-note" data-sky-sill-caption>
-              Facing south over Breckenridge oak country — drag sky to look 360°
-            </p>
-          </div>
-
-          <figure class="sunroom-portrait">
-            <div class="sunroom-portrait__frame">
-              <img
-                src="/images/about-tom.webp"
-                srcset="/images/about-tom-480.webp 480w, /images/about-tom.webp 768w"
-                sizes="(min-width: 1024px) 160px, 110px"
-                width="768"
-                height="1024"
-                alt="Tom standing outdoors in warm evening light, wearing a suit and tie."
-                loading="eager"
-                decoding="async"
-                fetchpriority="high"
-              />
-            </div>
-            <figcaption>Tom Muncie</figcaption>
-          </figure>
+          <div class="sunroom-vista__telemetry" data-sky-telemetry hidden aria-live="polite"></div>
         </div>
       </div>
 
-      <div class="sunroom-scrubber">
-        <div class="sunroom-scrubber__head">
-          <label for="sunroom-solar-range" class="sunroom-scrubber__title">
-            Scrub the Texas sun
-          </label>
-          <span class="sunroom-scrubber__readout" data-solar-readout>
-            12:00 PM · West Texas Noon
-          </span>
-        </div>
-        <div class="sunroom-scrubber__controls">
-          <input
-            id="sunroom-solar-range"
-            type="range"
-            min="0"
-            max="23.75"
-            step="0.25"
-            value="12"
-            data-solar-scrubber
-            aria-label="Scrub the Texas sun across 24 hours"
-          />
-          <button type="button" class="sunroom-scrubber__reset" data-solar-reset hidden>
-            Reset to live
-          </button>
+      <div class="sunroom-deck">
+        <div class="sunroom-deck__row sunroom-deck__nav">
+          <p class="sunroom-deck__landmark" data-sky-landmark>
+            Oak Country Meadow · Scout, Theo &amp; Lake Daniel
+          </p>
+          <div class="sunroom-compass-bar" role="group" aria-label="Look direction">
+            <button
+              type="button"
+              class="sunroom-compass-btn"
+              data-sky-dir="0"
+              aria-pressed="false"
+              title="Look North toward Breckenridge Town (0°)"
+            >
+              N · Town
+            </button>
+            <button
+              type="button"
+              class="sunroom-compass-btn"
+              data-sky-dir="90"
+              aria-pressed="false"
+              title="Look East toward Ranch & Pasture (90°)"
+            >
+              E · Ranch
+            </button>
+            <button
+              type="button"
+              class="sunroom-compass-btn"
+              data-sky-dir="180"
+              aria-pressed="true"
+              title="Look South over Oak Country Meadow (180°)"
+            >
+              S · Meadow
+            </button>
+            <button
+              type="button"
+              class="sunroom-compass-btn"
+              data-sky-dir="270"
+              aria-pressed="false"
+              title="Look West toward Mile-Long Bridge (270°)"
+            >
+              W · Bridge
+            </button>
+            <button
+              type="button"
+              class="sunroom-compass-btn sunroom-compass-btn--sun"
+              data-sky-dir="sun"
+              aria-pressed="false"
+              title="Face the Sun"
+            >
+              ☀ Sun
+            </button>
+          </div>
         </div>
 
-        <div class="sunroom-passes" data-sat-passes>
-          <div class="sunroom-passes__head">
-            <span class="sunroom-passes__title">Visible passes over Breckenridge</span>
-            <span class="sunroom-passes__source" data-sat-passes-source>Scanning sky…</span>
+        <div class="sunroom-deck__row sunroom-scrubber">
+          <div class="sunroom-scrubber__head">
+            <label for="sunroom-solar-range" class="sunroom-scrubber__title">
+              Scrub the Texas sun
+            </label>
+            <span class="sunroom-scrubber__readout" data-solar-readout>
+              12:00 PM · West Texas Noon
+            </span>
           </div>
-          <div class="sunroom-passes__list" data-sat-passes-list role="list">
-            <span class="sunroom-passes__empty">Calculating orbital passes…</span>
+          <div class="sunroom-scrubber__controls">
+            <input
+              id="sunroom-solar-range"
+              type="range"
+              min="0"
+              max="23.75"
+              step="0.25"
+              value="12"
+              data-solar-scrubber
+              aria-label="Scrub the Texas sun across 24 hours"
+            />
+            <button type="button" class="sunroom-scrubber__reset" data-solar-reset hidden>
+              Reset to live
+            </button>
+          </div>
+        </div>
+
+        <div class="sunroom-deck__row sunroom-sky-strip">
+          <div class="sunroom-sky-group">
+            <div class="sunroom-sky-group__head">
+              <span class="sunroom-sky-group__title">ISS Passes</span>
+              <span class="sunroom-sky-group__meta" data-iss-passes-source>Scanning sky…</span>
+              <span class="sunroom-sky-overhead" data-iss-overhead hidden>Overhead now</span>
+            </div>
+            <div class="sunroom-sky-group__list" data-iss-passes-list role="list">
+              <span class="sunroom-sky-empty">Calculating ISS passes…</span>
+            </div>
+          </div>
+
+          <div class="sunroom-sky-group">
+            <div class="sunroom-sky-group__head">
+              <span class="sunroom-sky-group__title" data-planet-group-title>Planets Tonight</span>
+              <span class="sunroom-sky-group__meta" data-planet-group-meta>9:00 PM sky</span>
+            </div>
+            <div class="sunroom-sky-group__list" data-planet-chips role="list">
+              <span class="sunroom-sky-empty">Locating planets…</span>
+            </div>
           </div>
         </div>
       </div>
