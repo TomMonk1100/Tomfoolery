@@ -4,6 +4,7 @@
 // navigation and a search box across the full archive. Data is month-chunked
 // JSON in /public/archive/. Supports ?date=MM-DD#tID deep links.
 import Layout from '../../layouts/Layout.astro';
+import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
 ---
 
 <Layout
@@ -12,11 +13,15 @@ import Layout from '../../layouts/Layout.astro';
   image="/images/social/archive-tweets.png"
   imageAlt="Old Tweets — 13,686 posts from 2008 through 2018."
 >
-  <a href="/archive" class="badge hover:text-ink transition-colors">← the vault</a>
-  <h1 class="font-display text-3xl md:text-4xl font-semibold mt-3">On This Day</h1>
-  <p class="mt-2 text-muted max-w-xl">
-    13,686 original tweets, 2008–2018 — served one calendar day at a time.
-  </p>
+  <header transition:name="sunroom-room-archive">
+    <a href="/archive" class="badge hover:text-ink transition-colors">← the vault</a>
+    <h1 class="font-display text-3xl md:text-4xl font-semibold mt-3">On This Day</h1>
+    <p class="mt-2 text-muted max-w-xl">
+      13,686 original tweets, 2008–2018 — served one calendar day at a time.
+    </p>
+  </header>
+
+  <DecadeTuningDial />
 
   <!-- Day navigation -->
   <div class="mt-6 flex items-center gap-3">
@@ -51,6 +56,9 @@ import Layout from '../../layouts/Layout.astro';
     let cur = { m: 0, d: 0 }; // 1-based month/day currently shown
     let dayReqId = 0;
     let searchReqId = 0;
+    let pageAbort = null;
+    let searchTimer = 0;
+    let hooksBound = false;
 
     function isValidCalendarDay(m, d) {
       if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1) return false;
@@ -106,6 +114,7 @@ import Layout from '../../layouts/Layout.astro';
       }
       const reqId = ++dayReqId;
       cur = { m, d };
+      window.dispatchEvent(new CustomEvent('tomfoolery:tweets-day', { detail: { m, d } }));
       const label = document.getElementById('day-label');
       const countEl = document.getElementById('day-count');
       const list = document.getElementById('tweet-list');
@@ -176,22 +185,52 @@ import Layout from '../../layouts/Layout.astro';
       });
     }
 
+    function cleanup() {
+      if (pageAbort) {
+        pageAbort.abort();
+        pageAbort = null;
+      }
+      if (searchTimer) {
+        clearTimeout(searchTimer);
+        searchTimer = 0;
+      }
+      dayReqId++;
+      searchReqId++;
+    }
+
     function init() {
       const prev = document.getElementById('prev-day');
-      if (!prev || prev.dataset.ready) return;
+      const next = document.getElementById('next-day');
+      const todayBtn = document.getElementById('today-btn');
+      const searchInput = document.getElementById('tweet-search');
+      if (!prev || !next || !todayBtn || !searchInput || prev.dataset.ready) return;
       prev.dataset.ready = 'true';
 
-      prev.addEventListener('click', () => { const n = shiftDay(cur.m, cur.d, -1); showDay(n.m, n.d); });
-      document.getElementById('next-day').addEventListener('click', () => { const n = shiftDay(cur.m, cur.d, 1); showDay(n.m, n.d); });
-      document.getElementById('today-btn').addEventListener('click', () => {
-        const now = new Date(); showDay(now.getMonth() + 1, now.getDate());
-      });
+      cleanup();
+      pageAbort = new AbortController();
+      const { signal } = pageAbort;
 
-      let timer;
-      document.getElementById('tweet-search').addEventListener('input', (e) => {
-        clearTimeout(timer);
-        timer = setTimeout(() => searchAll(e.target.value.trim().toLowerCase()), 250);
-      });
+      prev.addEventListener('click', () => { const n = shiftDay(cur.m, cur.d, -1); showDay(n.m, n.d); }, { signal });
+      next.addEventListener('click', () => { const n = shiftDay(cur.m, cur.d, 1); showDay(n.m, n.d); }, { signal });
+      todayBtn.addEventListener('click', () => {
+        const now = new Date(); showDay(now.getMonth() + 1, now.getDate());
+      }, { signal });
+
+      searchInput.addEventListener('input', (e) => {
+        clearTimeout(searchTimer);
+        const val = e.target && 'value' in e.target ? String(e.target.value) : '';
+        searchTimer = setTimeout(() => searchAll(val.trim().toLowerCase()), 250);
+      }, { signal });
+
+      window.addEventListener('tomfoolery:dial-date', (e) => {
+        const detail = e && 'detail' in e ? e.detail : null;
+        if (!detail) return;
+        const m = Number(detail.m);
+        const d = Number(detail.d);
+        if (!isValidCalendarDay(m, d)) return;
+        if (m === cur.m && d === cur.d) return;
+        showDay(m, d);
+      }, { signal });
 
       const params = new URLSearchParams(location.search);
       const dateParam = params.get('date');
@@ -204,7 +243,11 @@ import Layout from '../../layouts/Layout.astro';
       }
     }
 
-    document.addEventListener('astro:page-load', init);
+    if (!hooksBound) {
+      hooksBound = true;
+      document.addEventListener('astro:page-load', init);
+      document.addEventListener('astro:before-swap', cleanup);
+    }
     init();
   </script>
 
@@ -215,6 +258,7 @@ import Layout from '../../layouts/Layout.astro';
       padding: 0.35rem 0.9rem;
       font-family: var(--font-mono);
       font-size: 0.85rem;
+      white-space: nowrap;
       cursor: pointer;
       box-shadow: 2px 2px 0 var(--color-surface-2);
       transition: all 0.15s;

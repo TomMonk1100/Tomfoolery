@@ -1,0 +1,352 @@
+---
+/**
+ * LattePourToy.astro — Interactive PixiJS 8 Fluid Crema & Milk Toy
+ * Mounted directly in `/coffee` header with zero required props.
+ */
+---
+
+<section class="latte-toy sunroom-raking-card" data-latte-toy aria-label="Interactive latte art pour bench">
+  <div class="latte-toy__stage">
+    <div class="latte-toy__saucer" aria-hidden="true"></div>
+    <div class="latte-toy__handle" aria-hidden="true"></div>
+
+    <div class="latte-toy__steam" aria-hidden="true">
+      <span></span>
+      <span></span>
+      <span></span>
+    </div>
+
+    <div class="latte-toy__cup" data-latte-cup>
+      <canvas
+        data-latte-canvas
+        role="img"
+        aria-label="Interactive espresso and steamed milk cup: drag across the crema to swirl latte art"
+      ></canvas>
+    </div>
+  </div>
+
+  <div class="latte-toy__meta">
+    <p class="latte-toy__hint">Drag across the crema to swirl · or pour a preset</p>
+    <p class="latte-toy__status" data-latte-status aria-live="polite">
+      Rosetta poured — drag across the crema to swirl
+    </p>
+  </div>
+
+  <div class="latte-toy__controls" role="group" aria-label="Latte pour presets">
+    <button
+      type="button"
+      class="latte-toy__btn"
+      data-latte-preset="rosetta"
+      data-latte-pour
+      aria-pressed="true"
+    >
+      Re-pour Rosetta
+    </button>
+    <button
+      type="button"
+      class="latte-toy__btn"
+      data-latte-preset="heart"
+      data-latte-pour
+      aria-pressed="false"
+    >
+      Monk’s Heart
+    </button>
+    <button
+      type="button"
+      class="latte-toy__btn"
+      data-latte-preset="snoopy"
+      data-latte-pour
+      aria-pressed="false"
+    >
+      Scout / Snoopy Doodle
+    </button>
+  </div>
+</section>
+
+<style>
+  .latte-toy {
+    --latte-ceramic-hi: #fbf6ec;
+    --latte-ceramic-mid: #ebe0ce;
+    --latte-ceramic-lo: #d6c5ad;
+    --latte-saucer-hi: #f4ecde;
+    --latte-saucer-lo: #ddd0ba;
+    --latte-cup-shadow: rgba(34, 22, 12, 0.24);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+    width: 100%;
+    max-width: 24.5rem;
+    padding: clamp(1rem, 3vw, 1.45rem);
+    background: var(--color-surface);
+    border: 1px solid color-mix(in oklch, var(--color-line) 82%, var(--color-ink));
+    border-radius: var(--radius-xl, 10px);
+    color: var(--color-ink);
+    box-sizing: border-box;
+  }
+
+  :root[data-sky-theme="golden"] .latte-toy {
+    --latte-ceramic-hi: #fbf3e4;
+    --latte-ceramic-mid: #e8d8be;
+    --latte-ceramic-lo: #cfb999;
+    --latte-saucer-hi: #f2e5cf;
+    --latte-saucer-lo: #d7c3a4;
+    --latte-cup-shadow: rgba(38, 22, 10, 0.28);
+  }
+
+  :root[data-sky-theme="night"] .latte-toy {
+    --latte-ceramic-hi: #ebe2d2;
+    --latte-ceramic-mid: #cbbda6;
+    --latte-ceramic-lo: #9c8c75;
+    --latte-saucer-hi: #303a4b;
+    --latte-saucer-lo: #202836;
+    --latte-cup-shadow: rgba(5, 8, 14, 0.58);
+  }
+
+  .latte-toy__stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(240px, 66vw, 296px);
+    aspect-ratio: 1 / 1;
+    max-width: 100%;
+    flex-shrink: 0;
+  }
+
+  .latte-toy__saucer {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle at 34% 28%,
+        var(--latte-saucer-hi) 0%,
+        color-mix(in oklch, var(--latte-saucer-hi) 55%, var(--latte-saucer-lo)) 58%,
+        var(--latte-saucer-lo) 100%
+      );
+    border: 1px solid color-mix(in oklch, var(--color-line) 70%, var(--color-ink));
+    box-shadow:
+      var(--shadow-x, -4px) var(--shadow-y, 12px) 22px -6px var(--latte-cup-shadow),
+      inset 0 2px 6px rgba(255, 255, 255, 0.38),
+      inset 0 -4px 10px rgba(34, 22, 12, 0.14);
+  }
+
+  .latte-toy__saucer::after {
+    content: "";
+    position: absolute;
+    inset: 14%;
+    border-radius: 50%;
+    border: 1px solid color-mix(in oklch, var(--latte-saucer-lo) 75%, var(--color-ink));
+    box-shadow: inset 0 4px 12px rgba(34, 22, 12, 0.14);
+  }
+
+  .latte-toy__handle {
+    position: absolute;
+    right: 1.5%;
+    top: 50%;
+    width: 15%;
+    height: 24%;
+    transform: translateY(-50%);
+    border-radius: 0 999px 999px 0;
+    background: linear-gradient(
+      145deg,
+      var(--latte-ceramic-hi) 0%,
+      var(--latte-ceramic-mid) 58%,
+      var(--latte-ceramic-lo) 100%
+    );
+    border: 1px solid color-mix(in oklch, var(--latte-ceramic-lo) 70%, var(--color-ink));
+    box-shadow:
+      3px 5px 10px -2px var(--latte-cup-shadow),
+      inset 0 2px 3px rgba(255, 255, 255, 0.55);
+    z-index: 1;
+  }
+
+  .latte-toy__handle::after {
+    content: "";
+    position: absolute;
+    left: 22%;
+    top: 24%;
+    right: 26%;
+    bottom: 24%;
+    border-radius: 0 999px 999px 0;
+    background: var(--latte-saucer-hi);
+    box-shadow: inset 1px 2px 4px rgba(34, 22, 12, 0.22);
+  }
+
+  .latte-toy__steam {
+    position: absolute;
+    top: -0.7rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.7rem;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .latte-toy__steam span {
+    width: 3px;
+    height: 18px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to top,
+      color-mix(in oklch, var(--color-muted) 38%, transparent),
+      transparent
+    );
+    animation: latte-steam-rise 3.2s ease-in-out infinite;
+  }
+
+  .latte-toy__steam span:nth-child(2) {
+    height: 24px;
+    animation-delay: 0.9s;
+  }
+
+  .latte-toy__steam span:nth-child(3) {
+    height: 15px;
+    animation-delay: 1.8s;
+  }
+
+  @keyframes latte-steam-rise {
+    0% {
+      opacity: 0;
+      transform: translateY(2px) scaleX(1);
+    }
+    45% {
+      opacity: 0.55;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-16px) scaleX(1.7);
+    }
+  }
+
+  .latte-toy__cup {
+    position: relative;
+    z-index: 2;
+    width: 81%;
+    height: 81%;
+    padding: 10px;
+    border-radius: 50%;
+    background: linear-gradient(
+      145deg,
+      var(--latte-ceramic-hi) 0%,
+      var(--latte-ceramic-mid) 62%,
+      var(--latte-ceramic-lo) 100%
+    );
+    box-shadow:
+      0 10px 22px -6px var(--latte-cup-shadow),
+      inset 0 2px 4px rgba(255, 255, 255, 0.7),
+      inset 0 -3px 6px rgba(46, 26, 14, 0.22);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    box-sizing: border-box;
+  }
+
+  .latte-toy__cup:active {
+    cursor: grabbing;
+  }
+
+  .latte-toy__cup canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #b87241 0%, #5c3018 85%, #3d1d0c 100%);
+    box-shadow:
+      inset 0 4px 10px rgba(28, 12, 4, 0.55),
+      0 0 0 1px rgba(62, 32, 16, 0.3);
+    touch-action: none;
+  }
+
+  .latte-toy__meta {
+    width: 100%;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .latte-toy__hint {
+    margin: 0;
+    color: var(--color-ink);
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .latte-toy__status {
+    margin: 0;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.01em;
+    line-height: 1.4;
+    min-height: 1.4em;
+  }
+
+  .latte-toy__controls {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .latte-toy__btn {
+    min-height: 44px;
+    padding: 0.55rem 0.9rem;
+    border-radius: var(--radius-lg, 4px);
+    border: 1px solid color-mix(in oklch, var(--color-line) 72%, var(--color-ink));
+    background: var(--color-surface-2);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 0.82rem;
+    font-weight: 550;
+    line-height: 1.2;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      border-color 160ms ease,
+      transform 140ms ease;
+  }
+
+  .latte-toy__btn:hover {
+    border-color: var(--color-accent-ink);
+    background: color-mix(in oklch, var(--color-surface-2) 70%, var(--color-accent) 14%);
+  }
+
+  .latte-toy__btn[aria-pressed="true"] {
+    background: var(--color-ink);
+    color: var(--color-canvas);
+    border-color: var(--color-ink);
+  }
+
+  .latte-toy__btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .latte-toy__btn:active {
+    transform: translateY(1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .latte-toy__steam {
+      display: none;
+    }
+
+    .latte-toy__btn {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { initLattePourToys } from '../scripts/coffee/latte-fluid';
+
+  initLattePourToys();
+  document.addEventListener('astro:page-load', initLattePourToys);
+</script>

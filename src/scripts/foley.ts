@@ -150,8 +150,8 @@ export function playPour(): void {
 
 export function playCardRustle(): void {
   if (!isFoleyEnabled()) return;
-  if (!ctx || ctx.state !== 'running') return;
-  const ac = ctx;
+  const ac = ensureContext();
+  if (!ac) return;
   const now = ac.currentTime;
   const src = ac.createBufferSource();
   src.buffer = getNoiseBuffer(ac);
@@ -164,6 +164,97 @@ export function playCardRustle(): void {
   src.connect(filter).connect(gain).connect(ac.destination);
   src.start(now);
   src.stop(now + 0.065);
+}
+
+let lastPaperFlickTime = 0;
+let lastDialTickTime = 0;
+let lastSwirlToneTime = 0;
+
+export function __resetFoleyThrottlesForTest(): void {
+  lastPaperFlickTime = 0;
+  lastDialTickTime = 0;
+  lastSwirlToneTime = 0;
+}
+
+export function playPaperFlick(velocity = 1): void {
+  if (!isFoleyEnabled()) return;
+  const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (now - lastPaperFlickTime < 55) return; // ~18 triggers/sec max
+  lastPaperFlickTime = now;
+
+  const ac = ensureContext();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const clampedVel = Math.max(0.2, Math.min(3.0, velocity));
+
+  const src = ac.createBufferSource();
+  src.buffer = getNoiseBuffer(ac);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'highpass';
+  filter.frequency.value = 2200 * Math.sqrt(clampedVel);
+  const gain = ac.createGain();
+  const peakGain = 0.022 * clampedVel;
+  gain.gain.setValueAtTime(peakGain, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+
+  src.connect(filter).connect(gain).connect(ac.destination);
+  src.start(t);
+  src.stop(t + 0.05);
+}
+
+export function playDialTick(velocity = 1): void {
+  if (!isFoleyEnabled()) return;
+  const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (now - lastDialTickTime < 42) return; // ~24 triggers/sec max
+  lastDialTickTime = now;
+
+  const ac = ensureContext();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const clampedVel = Math.max(0.2, Math.min(3.0, velocity));
+
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = 'triangle';
+  const baseFreq = 1450 * clampedVel;
+  osc.frequency.setValueAtTime(baseFreq, t);
+  osc.frequency.exponentialRampToValueAtTime(520, t + 0.025);
+
+  gain.gain.setValueAtTime(0.04 * clampedVel, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+
+  osc.connect(gain).connect(ac.destination);
+  osc.start(t);
+  osc.stop(t + 0.03);
+}
+
+export function playSwirlTone(speed = 1): void {
+  if (!isFoleyEnabled()) return;
+  const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if (now - lastSwirlToneTime < 120) return;
+  lastSwirlToneTime = now;
+
+  const ac = ensureContext();
+  if (!ac) return;
+  const t = ac.currentTime;
+  const clampedSpeed = Math.max(0.2, Math.min(3.0, speed));
+
+  const src = ac.createBufferSource();
+  src.buffer = getNoiseBuffer(ac);
+  const filter = ac.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(800 * clampedSpeed, t);
+  filter.frequency.linearRampToValueAtTime(1400 * clampedSpeed, t + 0.1);
+  filter.Q.value = 1.8;
+
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(0.001, t);
+  gain.gain.linearRampToValueAtTime(0.035 * clampedSpeed, t + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+
+  src.connect(filter).connect(gain).connect(ac.destination);
+  src.start(t);
+  src.stop(t + 0.15);
 }
 
 export function playChime(): void {

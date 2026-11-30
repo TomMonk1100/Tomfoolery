@@ -7,6 +7,15 @@
  * user-selectable override persisted in localStorage.
  */
 import { sunPosition } from './sky/astro';
+import {
+  applySolarTokens,
+  computeSolarPalette,
+  computeSolarState,
+  dateForBreckenridgeHour,
+  type SolarState,
+} from './solar-engine';
+
+export type { SolarState };
 
 export const BRECKENRIDGE_LAT = 32.7557;
 export const BRECKENRIDGE_LON = -98.9023;
@@ -17,6 +26,8 @@ export type SkyMode = 'live' | 'paper' | 'golden' | 'night';
 export type ResolvedSkyTheme = 'paper' | 'golden' | 'night';
 
 const MODES: readonly SkyMode[] = ['live', 'paper', 'golden', 'night'];
+
+let currentSolarState: SolarState | null = null;
 
 export function computeBreckenridgeTheme(date: Date = new Date()): ResolvedSkyTheme {
   const { altitude } = sunPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
@@ -56,14 +67,55 @@ export function skyModeLabel(mode: SkyMode, resolved: ResolvedSkyTheme): string 
   return '☀ paper';
 }
 
-const THEME_META_COLOR: Record<ResolvedSkyTheme, string> = {
-  paper: '#FAF6EE',
-  golden: '#F5EBDC',
-  night: '#11161F',
-};
+function formatElevation(altitude: number): string {
+  const rounded = Math.round(altitude);
+  if (rounded < 0) return `−${Math.abs(rounded)}°`;
+  if (rounded > 0) return `+${rounded}°`;
+  return '0°';
+}
 
-export function applySkyMode(mode: SkyMode, persist = true): ResolvedSkyTheme {
-  const resolved = resolveSkyTheme(mode);
+function updateSkyToggleButtons(mode: SkyMode, solar: SolarState): void {
+  const previewGlyph =
+    solar.resolved === 'night' ? '☾' : solar.resolved === 'golden' ? '◐' : '☀';
+  const label = solar.isPreviewOverride
+    ? `${previewGlyph} preview`
+    : skyModeLabel(mode, solar.resolved);
+  const elev = formatElevation(solar.altitude);
+  document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
+    const labelEl = btn.querySelector<HTMLElement>('[data-sky-label]');
+    if (labelEl) {
+      labelEl.textContent = label;
+    } else {
+      btn.textContent = label;
+    }
+    const elevEl = btn.querySelector<HTMLElement>('[data-sky-elevation]');
+    if (elevEl) {
+      elevEl.textContent = elev;
+    }
+    btn.setAttribute(
+      'aria-label',
+      `Atmosphere mode: ${mode} (${solar.phaseLabel}, ${elev}). Click to switch.`
+    );
+    btn.setAttribute(
+      'title',
+      `Atmosphere: ${mode} — ${solar.phaseLabel} (${elev}) — click to cycle`
+    );
+  });
+}
+
+function applySkyModeInternal(
+  mode: SkyMode,
+  persist: boolean,
+  writeResolvedCache: boolean
+): ResolvedSkyTheme {
+  const solar = computeSolarState(
+    new Date(),
+    mode === 'live' ? undefined : { forcedTheme: mode }
+  );
+  const palette = computeSolarPalette(solar);
+  const resolved = solar.resolved;
+  currentSolarState = solar;
+
   if (persist) {
     try {
       localStorage.setItem(SKY_STORAGE_KEY, mode);
@@ -71,30 +123,75 @@ export function applySkyMode(mode: SkyMode, persist = true): ResolvedSkyTheme {
       // ignore
     }
   }
-  try {
-    localStorage.setItem(SKY_RESOLVED_STORAGE_KEY, resolved);
-  } catch {
-    // ignore
+  if (writeResolvedCache) {
+    try {
+      localStorage.setItem(SKY_RESOLVED_STORAGE_KEY, resolved);
+    } catch {
+      // ignore
+    }
   }
+
   const root = document.documentElement;
+  delete root.dataset.skyPreview;
   root.dataset.skyMode = mode;
   root.dataset.skyTheme = resolved;
+  applySolarTokens(root, solar, palette);
 
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = THEME_META_COLOR[resolved];
+  if (meta) meta.content = palette.themeColorHex;
 
-  document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
-    btn.textContent = skyModeLabel(mode, resolved);
-    btn.setAttribute(
-      'aria-label',
-      `Atmosphere mode: ${mode} (currently ${resolved}). Click to switch.`
-    );
-    btn.setAttribute('title', `Atmosphere: ${mode} (${resolved}) — click to cycle`);
-  });
-
+  updateSkyToggleButtons(mode, solar);
   syncCanvas(resolved);
-  window.dispatchEvent(new CustomEvent('tomfoolery:sky-change', { detail: { mode, resolved } }));
+  window.dispatchEvent(
+    new CustomEvent('tomfoolery:sky-change', { detail: { mode, resolved, solar } })
+  );
   return resolved;
+}
+
+export function applySkyMode(mode: SkyMode, persist = true): ResolvedSkyTheme {
+  return applySkyModeInternal(mode, persist, true);
+}
+
+export function getCurrentSolarState(): SolarState {
+  if (currentSolarState) return currentSolarState;
+  const mode = getSavedSkyMode();
+  return computeSolarState(
+    new Date(),
+    mode === 'live' ? undefined : { forcedTheme: mode }
+  );
+}
+
+export function previewSolarHour(hour: number | null): SolarState {
+  const root = document.documentElement;
+  if (hour === null) {
+    delete root.dataset.skyPreview;
+    const savedMode = getSavedSkyMode();
+    applySkyModeInternal(savedMode, false, false);
+    return getCurrentSolarState();
+  }
+
+  const clampedHour = Math.max(0, Math.min(24, hour));
+  const previewDate = dateForBreckenridgeHour(clampedHour);
+  const solar = computeSolarState(previewDate, { isPreviewOverride: true });
+  const palette = computeSolarPalette(solar);
+  currentSolarState = solar;
+
+  const savedMode = getSavedSkyMode();
+  root.dataset.skyTheme = solar.resolved;
+  root.dataset.skyPreview = 'true';
+  applySolarTokens(root, solar, palette);
+
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = palette.themeColorHex;
+
+  updateSkyToggleButtons(savedMode, solar);
+  syncCanvas(solar.resolved);
+  window.dispatchEvent(
+    new CustomEvent('tomfoolery:sky-change', {
+      detail: { mode: savedMode, resolved: solar.resolved, solar },
+    })
+  );
+  return solar;
 }
 
 // --- Reactive Ambient Canvas (Bortle-3 starfield in night, warm motes in golden) ---
@@ -167,7 +264,7 @@ function stopLoop() {
 }
 
 function startLoop() {
-  if (canvasRaf || !canvasEl || activeTheme === 'paper') return;
+  if (canvasRaf || !canvasEl || activeTheme === 'paper' || document.hidden) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     drawStaticFrame();
     return;
@@ -239,10 +336,7 @@ function syncCanvas(theme: ResolvedSkyTheme) {
   startLoop();
 }
 
-export function initAtmosphere() {
-  const mode = getSavedSkyMode();
-  applySkyMode(mode, false);
-
+function bindSkyToggles() {
   document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
     if (btn.dataset.skyBound) return;
     btn.dataset.skyBound = 'true';
@@ -252,6 +346,12 @@ export function initAtmosphere() {
       applySkyMode(next, true);
     });
   });
+}
+
+export function initAtmosphere() {
+  const mode = getSavedSkyMode();
+  applySkyMode(mode, false);
+  bindSkyToggles();
 
   if (installed) return;
   installed = true;
@@ -277,8 +377,14 @@ export function initAtmosphere() {
     else if (activeTheme !== 'paper') startLoop();
   });
 
+  document.addEventListener('astro:before-swap', () => {
+    stopLoop();
+    canvasEl = null;
+  });
+
   document.addEventListener('astro:after-swap', () => {
     const m = getSavedSkyMode();
     applySkyMode(m, false);
+    bindSkyToggles();
   });
 }

@@ -1,0 +1,153 @@
+/* ==========================================================================
+   The 32.76° N Sunroom — Solar Engine Tokens, View Transitions & Scroll Motion
+   ========================================================================== */
+
+:root {
+  --solar-altitude: 44;
+  --solar-azimuth: 152deg;
+  --shadow-x: -4px;
+  --shadow-y: 12px;
+  --shadow-blur: 22px;
+  --sun-beam-angle: -14deg;
+  --sun-beam-opacity: 0.14;
+}
+
+/* Subtle solar elevation readout inside [data-sky-toggle] */
+.sky-elev-readout {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.32rem;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-surface-2) 80%, transparent);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.62rem;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.sky-elev-readout:empty {
+  display: none;
+}
+
+@media (max-width: 420px) {
+  .sky-elev-readout {
+    display: none;
+  }
+}
+
+/* Preserve dark readable inks inside light-plated widgets (e.g. Outside daytime plate) even in night mode */
+:root[data-sky-theme="night"] [data-tone="light"] {
+  --color-accent-ink: #A64E28;
+  --color-gold-ink: #886018;
+  --color-moss-ink: #56703D;
+  --color-signal-ink: #556A20;
+}
+
+/* Tactile raking shadow driven by live Breckenridge solar geometry */
+.sunroom-raking-card {
+  box-shadow:
+    var(--shadow-x, -4px) var(--shadow-y, 12px) var(--shadow-blur, 22px)
+      color-mix(in oklch, var(--color-ink) 9%, transparent),
+    0 1px 2px color-mix(in oklch, var(--color-ink) 6%, transparent);
+  transition:
+    box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease;
+}
+
+/* Native Cross-Document & Named Room View Transitions */
+@view-transition {
+  navigation: auto;
+}
+
+@keyframes sunroom-vt-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes sunroom-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sunroom-room-fade-in {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+::view-transition-old(root) {
+  animation: 220ms cubic-bezier(0.4, 0, 1, 1) both sunroom-vt-out;
+}
+
+::view-transition-new(root) {
+  animation: 320ms cubic-bezier(0.22, 1, 0.36, 1) both sunroom-vt-in;
+}
+
+::view-transition-group(sunroom-room-coffee),
+::view-transition-group(sunroom-room-pokemon),
+::view-transition-group(sunroom-room-art),
+::view-transition-group(sunroom-room-archive),
+::view-transition-group(sunroom-room-projects) {
+  animation-duration: 360ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-new(sunroom-room-coffee),
+::view-transition-new(sunroom-room-pokemon),
+::view-transition-new(sunroom-room-art),
+::view-transition-new(sunroom-room-archive),
+::view-transition-new(sunroom-room-projects) {
+  animation: 320ms cubic-bezier(0.22, 1, 0.36, 1) both sunroom-room-fade-in;
+}
+
+/* Scroll-Driven Animations (strictly gated on support + motion preference) */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes sunroom-scroll-rise {
+      from {
+        opacity: 0.15;
+        transform: translateY(18px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .sunroom-scroll-reveal {
+      animation: sunroom-scroll-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 4% cover 26%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0.01ms !important;
+  }
+
+  .sunroom-raking-card {
+    transition: none;
+  }
+}

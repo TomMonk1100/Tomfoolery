@@ -1,0 +1,916 @@
+/* ==========================================================================
+   The 32.76° N Sunroom — Workbench Hero, Live Sky Window & Reactive Pip
+   ========================================================================== */
+
+.sunroom-workbench {
+  position: relative;
+  overflow-x: clip;
+  padding-block: clamp(1.5rem, 4vw, 3.25rem) clamp(2rem, 4.5vw, 3.5rem);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-line) 82%, var(--color-ink));
+}
+
+/* --- Top Row: Editorial Intro + Breckenridge Sky Window --- */
+.sunroom-workbench__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(1.75rem, 4vw, 3.75rem);
+}
+
+.sunroom-workbench__intro {
+  min-width: 0;
+}
+
+.sunroom-workbench__intro h1 {
+  max-width: 13ch;
+  margin-top: 0.85rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(2.45rem, 5.3vw, 4.9rem);
+  font-weight: 580;
+  letter-spacing: -0.055em;
+  line-height: 0.94;
+}
+
+.sunroom-workbench__lede {
+  max-width: 35rem;
+  margin-top: 1.35rem;
+  color: var(--color-muted);
+  font-size: clamp(1rem, 1.45vw, 1.16rem);
+  line-height: 1.62;
+}
+
+.sunroom-workbench__actions-row {
+  margin-top: 1.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+
+.sunroom-workbench__actions-row .editorial-hero__actions {
+  margin-top: 0;
+}
+
+.sunroom-workbench__actions-row .editorial-button,
+.sunroom-workbench__actions-row .editorial-text-link {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Tactile Breckenridge Field Stamp */
+.sunroom-stamp {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.55rem 0.78rem;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: #f9efdc;
+  background: #221a12;
+  border: 1px dashed rgba(249, 239, 220, 0.72);
+  outline: 4px solid #221a12;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  letter-spacing: 0.11em;
+  line-height: 1.35;
+  text-align: left;
+  transform: rotate(-5deg);
+  box-shadow: 0 10px 20px -10px rgba(34, 26, 18, 0.45);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+:root[data-sky-theme="night"] .sunroom-stamp {
+  background: #1d2636;
+  outline-color: #1d2636;
+  border-color: rgba(232, 191, 110, 0.65);
+}
+
+.sunroom-stamp:hover {
+  background: #33271c;
+}
+
+:root[data-sky-theme="night"] .sunroom-stamp:hover {
+  background: #263247;
+}
+
+.sunroom-stamp:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 5px;
+}
+
+.sunroom-stamp small {
+  font-size: 0.54rem;
+  color: rgba(249, 239, 220, 0.82);
+}
+
+.sunroom-stamp strong {
+  font-size: 0.64rem;
+  font-weight: 700;
+  color: #f9efdc;
+}
+
+.sunroom-stamp span {
+  display: block;
+  margin-top: 0.16rem;
+  color: #e7b568;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+/* --- Live Breckenridge Sky Window & Sill Portrait --- */
+.sunroom-workbench__window-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sunroom-window {
+  position: relative;
+  padding: 0.75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 18px 18px 12px 12px;
+}
+
+.sunroom-window__pane {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 13.5rem;
+  overflow: hidden;
+  border-radius: 130px 130px 8px 8px;
+  border: 2px solid color-mix(in oklch, var(--color-ink) 20%, var(--color-line));
+  background: #141c2c;
+}
+
+.sunroom-window__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sunroom-window__sunbeam {
+  position: absolute;
+  inset: -35% -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 16%,
+    color-mix(in oklch, var(--color-accent-mid) 36%, #fff5d6) 44%,
+    color-mix(in oklch, var(--color-accent) 22%, #fff5d6) 56%,
+    transparent 84%
+  );
+  opacity: var(--sun-beam-opacity, 0.14);
+  transform: rotate(var(--sun-beam-angle, -14deg));
+  transform-origin: 50% 8%;
+  mix-blend-mode: soft-light;
+  transition: transform 280ms ease, opacity 280ms ease;
+}
+
+.sunroom-window__mullions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sunroom-window__mullions::before,
+.sunroom-window__mullions::after {
+  content: "";
+  position: absolute;
+  background: color-mix(in oklch, var(--color-surface) 38%, transparent);
+}
+
+.sunroom-window__mullions::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+}
+
+.sunroom-window__mullions::after {
+  left: 0;
+  right: 0;
+  top: 46%;
+  height: 2px;
+}
+
+.sunroom-window__badge {
+  position: absolute;
+  left: 0.7rem;
+  bottom: 0.65rem;
+  z-index: 2;
+  padding: 0.25rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(17, 22, 31, 0.76);
+  border: 1px solid rgba(249, 239, 220, 0.22);
+  color: #f9efdc;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  backdrop-filter: blur(4px);
+}
+
+/* Sill + Brass-framed Portrait Insert */
+.sunroom-window__sill {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 0.55rem;
+  padding-inline: 0.25rem;
+}
+
+.sunroom-window__sill-note {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  padding-bottom: 0.15rem;
+}
+
+.sunroom-portrait {
+  position: relative;
+  z-index: 3;
+  margin: -3.2rem 0.25rem 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.sunroom-portrait__frame {
+  width: 6.75rem;
+  padding: 0.3rem;
+  background: var(--color-surface);
+  border: 2px solid color-mix(in oklch, var(--color-accent-mid) 70%, var(--color-ink));
+  border-radius: 6px;
+  box-shadow: 0 12px 24px -12px rgba(20, 14, 10, 0.55);
+  transform: rotate(1.8deg);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sunroom-portrait__frame:hover {
+  transform: rotate(0.4deg) translateY(-2px);
+}
+
+.sunroom-portrait__frame img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  display: block;
+  object-fit: cover;
+  object-position: center 26%;
+  border-radius: 3px;
+}
+
+.sunroom-portrait figcaption {
+  margin-top: 0.35rem;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: right;
+}
+
+/* 24-Hour Solar Scrubber Bar */
+.sunroom-scrubber {
+  padding: 0.72rem 0.9rem;
+  border-radius: 10px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.sunroom-scrubber__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+.sunroom-scrubber__title {
+  color: var(--color-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sunroom-scrubber__readout {
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.sunroom-scrubber__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.sunroom-scrubber__controls input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.sunroom-scrubber__controls input[type="range"]:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.sunroom-scrubber__reset {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.sunroom-scrubber__reset[hidden] {
+  display: none;
+}
+
+.sunroom-scrubber__reset:hover {
+  background: var(--color-canvas);
+  border-color: var(--color-accent);
+}
+
+.sunroom-scrubber__reset:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* --- Bottom Row: Four Tactile Desk Artifacts --- */
+.sunroom-desk {
+  margin-top: clamp(1.75rem, 3.5vw, 2.5rem);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.sunroom-artifact {
+  position: relative;
+  min-width: 0;
+  padding: 0.95rem 1rem 1.05rem;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sunroom-artifact:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in oklch, var(--color-accent) 45%, var(--color-line));
+  }
+}
+
+.sunroom-artifact:has(.sunroom-artifact__link:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.sunroom-artifact__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+
+.sunroom-artifact__num {
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sunroom-artifact__pill {
+  color: var(--color-accent-ink);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sunroom-artifact__stage {
+  position: relative;
+  border-radius: 8px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sunroom-artifact__title {
+  margin-top: 0.15rem;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.sunroom-artifact__link {
+  color: var(--color-ink);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding-block: 0.25rem;
+}
+
+.sunroom-artifact__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+}
+
+.sunroom-artifact__link:focus-visible {
+  outline: none;
+}
+
+.sunroom-artifact__link span {
+  color: var(--color-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  transition: transform 200ms ease;
+}
+
+.sunroom-artifact:hover .sunroom-artifact__link span {
+  transform: translate(3px, -3px);
+}
+
+.sunroom-artifact__caption {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-top: -0.25rem;
+}
+
+/* 01 · Coffee Re-pour */
+.sunroom-coffee__pour {
+  position: relative;
+  z-index: 2;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklch, var(--color-accent) 42%, var(--color-line));
+  background: var(--color-surface-2);
+  color: var(--color-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.sunroom-coffee__pour:hover {
+  background: var(--color-canvas);
+  transform: scale(1.03);
+}
+
+.sunroom-coffee__pour:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.sunroom-coffee__svg {
+  width: 90%;
+  height: 90%;
+  display: block;
+}
+
+.sunroom-coffee__svg.is-swirling [data-latte-foam] {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sunroom-latte-swirl 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes sunroom-latte-swirl {
+  0% {
+    transform: rotate(-18deg) scale(0.84);
+    opacity: 0.5;
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.sunroom-coffee__tag {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.45rem;
+  padding: 0.16rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(24, 18, 14, 0.76);
+  color: #f9efdc;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+}
+
+/* 02 · Pokémon Sun-Lit Holo Card */
+.sunroom-holo-stage {
+  perspective: 620px;
+}
+
+.sunroom-holo-card {
+  position: relative;
+  width: 58%;
+  aspect-ratio: 63 / 88;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid color-mix(in oklch, var(--color-accent-mid) 75%, var(--color-ink));
+  background: linear-gradient(155deg, #edc965, #d59b3e);
+  box-shadow: 0 12px 24px -10px rgba(24, 18, 12, 0.42);
+  transform: perspective(560px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.sunroom-holo-card img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.sunroom-holo-card__emblem {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sunroom-holo-card__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(255, 252, 232, 0.55) 0%,
+      rgba(160, 235, 220, 0.25) 28%,
+      rgba(240, 175, 210, 0.2) 52%,
+      transparent 75%
+    ),
+    linear-gradient(
+      calc(125deg + var(--sun-beam-angle, 0deg)),
+      transparent 22%,
+      rgba(255, 240, 180, 0.34) 48%,
+      transparent 72%
+    );
+  mix-blend-mode: overlay;
+  opacity: 0.85;
+  transition: opacity 200ms ease;
+}
+
+/* 03 · Daily Snoopy Scrubbable Sketchbook */
+.sunroom-snoopy-stage {
+  position: relative;
+  z-index: 2;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  user-select: none;
+}
+
+.sunroom-snoopy-stage__paper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #f6ecd7;
+}
+
+.sunroom-snoopy-stage__img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.sunroom-snoopy-stage__empty {
+  padding: 1rem;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
+.sunroom-snoopy-nav {
+  position: absolute;
+  inset-inline: 0.35rem;
+  bottom: 0.35rem;
+  z-index: 3;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+
+.sunroom-snoopy-btn {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(249, 239, 220, 0.35);
+  background: rgba(24, 18, 14, 0.76);
+  color: #f9efdc;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.sunroom-snoopy-btn:hover {
+  background: rgba(24, 18, 14, 0.92);
+  transform: scale(1.05);
+}
+
+.sunroom-snoopy-btn:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.sunroom-snoopy-hint {
+  pointer-events: none;
+  padding: 0.18rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(24, 18, 14, 0.72);
+  color: #f9efdc;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+}
+
+/* 04 · Archive Dial Starfield */
+.sunroom-dial-stage {
+  background: radial-gradient(circle at 50% 42%, #1d2842 0%, #101624 72%, #0b101b 100%);
+}
+
+.sunroom-dial__svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sunroom-dial__reticle {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sunroom-artifact--archive:hover .sunroom-dial__reticle {
+    transform: rotate(24deg);
+  }
+}
+
+/* --- Reactive Pip Companion Rail --- */
+.sunroom-pip-rail {
+  margin-top: 1.25rem;
+  padding: 0.85rem 1.05rem;
+  border-radius: 12px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.15rem;
+}
+
+.sunroom-pip__sprite {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.sunroom-pip__sprite:hover {
+  background: color-mix(in oklch, var(--color-surface) 75%, transparent);
+  transform: translateY(-2px);
+}
+
+.sunroom-pip__sprite:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.sunroom-pip__svg {
+  width: 44px;
+  height: 54px;
+  display: block;
+  overflow: visible;
+}
+
+.sunroom-pip__bob {
+  animation: sunroom-pip-bob 3.6s ease-in-out infinite;
+}
+
+.sunroom-pip__eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sunroom-pip-blink 4.8s infinite;
+}
+
+.sunroom-pip__arm {
+  transform-box: fill-box;
+  transform-origin: 17px 60px;
+}
+
+.sunroom-pip__sprite.is-waving .sunroom-pip__arm {
+  animation: sunroom-pip-wave 0.42s ease-in-out 2;
+}
+
+@keyframes sunroom-pip-bob {
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes sunroom-pip-blink {
+  0%, 91%, 100% {
+    transform: scaleY(1);
+  }
+  94.5% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes sunroom-pip-wave {
+  0%, 100% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(20deg);
+  }
+}
+
+.sunroom-pip__speech {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.sunroom-pip__name {
+  display: block;
+  color: var(--color-moss-ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sunroom-pip__bubble {
+  margin-top: 0.12rem;
+  color: var(--color-ink);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.sunroom-pip__link {
+  min-height: 44px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 650;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  white-space: nowrap;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.sunroom-pip__link:hover {
+  border-color: var(--color-accent);
+  background: var(--color-canvas);
+  transform: translateY(-1px);
+}
+
+.sunroom-pip__link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* --- Responsive Breakpoints --- */
+@media (max-width: 1023px) {
+  .sunroom-workbench__hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+
+  .sunroom-desk {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .sunroom-desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sunroom-window__pane {
+    border-radius: 92px 92px 8px 8px;
+  }
+
+  .sunroom-portrait {
+    margin-top: -2.4rem;
+  }
+
+  .sunroom-portrait__frame {
+    width: 5.5rem;
+  }
+
+  .sunroom-pip__link {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* --- Reduced Motion Respect --- */
+@media (prefers-reduced-motion: reduce) {
+  .sunroom-stamp,
+  .sunroom-window__sunbeam,
+  .sunroom-portrait__frame,
+  .sunroom-artifact,
+  .sunroom-artifact__link span,
+  .sunroom-coffee__pour,
+  .sunroom-holo-card,
+  .sunroom-snoopy-btn,
+  .sunroom-dial__reticle,
+  .sunroom-pip__sprite,
+  .sunroom-pip__link {
+    transition: none !important;
+  }
+
+  .sunroom-holo-card {
+    transform: none !important;
+  }
+
+  .sunroom-coffee__svg.is-swirling [data-latte-foam],
+  .sunroom-pip__bob,
+  .sunroom-pip__eyes,
+  .sunroom-pip__sprite.is-waving .sunroom-pip__arm {
+    animation: none !important;
+  }
+}

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./sunroom-solar.css";
+@import "./sunroom-workbench.css";
 
 /* Latin variable cuts are bundled with the site. This keeps the established
    type system without a render-blocking request to Google on every page. */

@@ -2,10 +2,20 @@
 import Layout from '../layouts/Layout.astro';
 import Outside from '../components/Outside.astro';
 import GameFeature from '../components/GameFeature.astro';
-import CuriosityCabinet from '../components/CuriosityCabinet.astro';
+import SunroomWorkbench from '../components/SunroomWorkbench.astro';
+import snoopyPhotos from '../data/snoopyPhotos.json';
+import { readFileSync } from 'node:fs';
 import { getCollection } from 'astro:content';
 
-type DatedEntry = { id: string; data: { title: string; date?: Date; dateAcquired?: Date; datePublished?: Date } };
+let tweetsMeta = { total: 13686, years: ['2008', '2018'] };
+try {
+  const raw = readFileSync(new URL('../../public/archive/tweets-meta.json', import.meta.url), 'utf-8');
+  tweetsMeta = JSON.parse(raw);
+} catch {
+  // fallback
+}
+
+type DatedEntry = { id: string; data: { title: string; date?: Date; dateAcquired?: Date; datePublished?: Date; image?: string } };
 
 function newest<T extends DatedEntry>(entries: T[], key: 'date' | 'dateAcquired' | 'datePublished') {
   return [...entries].sort((a, b) =>
@@ -46,6 +56,45 @@ const destinations = [
   { n: '06', href: '/archive', title: 'Archive', note: 'Old posts and ten years of tweets' },
   { n: '07', href: '/about', title: 'About', note: 'Work, animals, hobbies, and this place' },
 ];
+
+// Pick sample ~12 evenly spaced thumbnails from snoopyPhotos (always including first and latest)
+const snoopyThumbs = (() => {
+  if (!snoopyPhotos || snoopyPhotos.length === 0) return [];
+  const len = snoopyPhotos.length;
+  const count = Math.min(12, len);
+  const indices = new Set<number>();
+  indices.add(0);
+  indices.add(len - 1);
+  for (let i = 0; i < count; i++) {
+    indices.add(Math.round((i * (len - 1)) / (count - 1)));
+  }
+  return Array.from(indices)
+    .sort((a, b) => a - b)
+    .map((idx) => ({
+      thumbnail: snoopyPhotos[idx].thumbnail,
+      alt: snoopyPhotos[idx].alt,
+      index: idx + 1,
+    }));
+})();
+
+// Pick newest Pokémon entry that has an image, or newest overall
+const newestPokemon = (() => {
+  const sorted = [...pokemonEntries].sort((a, b) =>
+    (b.data.datePublished?.valueOf() ?? 0) - (a.data.datePublished?.valueOf() ?? 0)
+  );
+  const withImage = sorted.find((e) => e.data.image);
+  const chosen = withImage || sorted[0];
+  if (!chosen) return undefined;
+  return {
+    title: chosen.data.title,
+    image: chosen.data.image,
+    href: '/pokemon/' + chosen.id,
+  };
+})();
+
+const tweetYearsArr = tweetsMeta.years && tweetsMeta.years.length > 0
+  ? [String(tweetsMeta.years[0]), String(tweetsMeta.years[tweetsMeta.years.length - 1])] as [string, string]
+  : ['2008', '2018'];
 ---
 
 <Layout
@@ -54,55 +103,15 @@ const destinations = [
   preconnectWeather
 >
   <div class="editorial-home">
-    <section class="editorial-hero" aria-labelledby="home-heading">
-      <div class="editorial-hero__copy">
-        <span class="editorial-kicker">A personal journal from West Texas · 32.76° N</span>
-        <h1 id="home-heading" data-kinetic>Things I make, collect, notice, and keep.</h1>
-        <p>
-          I’m Tom. This is where coffee rituals, Pokémon cards, old stories,
-          new experiments, and the wide Texas sky end up together.
-        </p>
-        <nav class="editorial-hero__actions" aria-label="Start exploring">
-          <a href="/now" class="editorial-button">See what’s current <span aria-hidden="true">→</span></a>
-          <a href="/about" class="editorial-text-link">A little about me</a>
-        </nav>
-      </div>
-
-      <figure class="editorial-hero__portrait">
-        <svg class="editorial-hero__sun" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
-          <circle cx="80" cy="80" r="52" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 7" />
-          <circle cx="80" cy="80" r="31" fill="currentColor" />
-          <path d="M80 3v13m0 128v13M3 80h13m128 0h13M26 26l10 10m88 88 10 10M134 26l-10 10m-88 88-10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-        </svg>
-        <div class="editorial-photo-mat">
-          <img
-            src="/images/about-tom.webp"
-            srcset="/images/about-tom-480.webp 480w, /images/about-tom.webp 768w"
-            sizes="(min-width: 1024px) 34vw, calc(100vw - 3rem)"
-            width="768"
-            height="1024"
-            alt="Tom standing outdoors in warm evening light, wearing a suit and tie."
-            loading="eager"
-            decoding="async"
-            fetchpriority="high"
-          />
-        </div>
-        <button
-          type="button"
-          class="editorial-hero__stamp"
-          data-hero-stamp
-          aria-label="Stamp a new West Texas field note motto"
-          title="Click to stamp"
-        >
-          <small data-stamp-line1>FIELD NOTES</small>
-          <strong data-stamp-line2>NO. 001</strong>
-          <span data-stamp-glyph aria-hidden="true">✳</span>
-        </button>
-        <figcaption>Tom Muncie · Breckenridge, Texas</figcaption>
-      </figure>
-    </section>
-
-    <CuriosityCabinet />
+    <SunroomWorkbench
+      snoopyCount={snoopyPhotos.length}
+      snoopyThumbs={snoopyThumbs}
+      pokemonCount={pokemonEntries.length}
+      pokemonFeatured={newestPokemon}
+      projectCount={projectEntries.length}
+      tweetCount={tweetsMeta.total}
+      tweetYears={tweetYearsArr}
+    />
 
     <section class="editorial-feature-row" aria-label="Featured work">
       <a href="/coffee" class="editorial-photo-feature reveal">
@@ -205,38 +214,5 @@ const destinations = [
     </section>
   </div>
 
-  <script>
-    const STAMP_MOTTOS = [
-      { line1: 'FIELD NOTES', line2: 'NO. 001', glyph: '✳', angle: -7 },
-      { line1: 'DARK SKY', line2: 'BORTLE 3', glyph: '✦', angle: -4 },
-      { line1: 'ESPRESSO', line2: 'CALIBRATED', glyph: '☕', angle: -9 },
-      { line1: 'CERTIFIED', line2: 'TOMFOOLERY', glyph: '✷', angle: -5 },
-      { line1: 'SCOUT & THEO', line2: 'APPROVED', glyph: '🐾', angle: -8 },
-    ];
 
-    function initHomeStamp() {
-      const stamp = document.querySelector<HTMLButtonElement>('[data-hero-stamp]');
-      if (!stamp || stamp.dataset.bound) return;
-      stamp.dataset.bound = 'true';
-      let index = 0;
-      const l1 = stamp.querySelector<HTMLElement>('[data-stamp-line1]');
-      const l2 = stamp.querySelector<HTMLElement>('[data-stamp-line2]');
-      const glyph = stamp.querySelector<HTMLElement>('[data-stamp-glyph]');
-
-      stamp.addEventListener('click', () => {
-        index = (index + 1) % STAMP_MOTTOS.length;
-        const next = STAMP_MOTTOS[index];
-        if (l1) l1.textContent = next.line1;
-        if (l2) l2.textContent = next.line2;
-        if (glyph) glyph.textContent = next.glyph;
-        stamp.style.transform = `rotate(${next.angle}deg) scale(0.9)`;
-        window.setTimeout(() => {
-          stamp.style.transform = `rotate(${next.angle}deg) scale(1)`;
-        }, 120);
-      });
-    }
-
-    initHomeStamp();
-    document.addEventListener('astro:page-load', initHomeStamp);
-  </script>
 </Layout>

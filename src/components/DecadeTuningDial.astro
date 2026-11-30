@@ -1,0 +1,379 @@
+---
+/**
+ * DecadeTuningDial.astro — Interactive 13,686-Tweet Decade Observatory Dial
+ * Renders 2008–2018 tweets as a West Texas night-sky starfield with a brass
+ * tuning reticle and accessible calendar scrubber.
+ */
+const YEARS = [2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018];
+const MONTH_TICKS = ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov', 'Dec'];
+---
+
+<section
+  class="decade-dial sunroom-raking-card"
+  data-decade-dial
+  aria-label="Decade tuning dial across 13,686 tweets from 2008 to 2018"
+>
+  <header class="decade-dial__header">
+    <div class="decade-dial__title-group">
+      <span class="decade-dial__kicker">13,686 tweets · 2008–2018</span>
+      <span class="decade-dial__hint" data-dial-density-hint>Peak year 2010</span>
+    </div>
+
+    <div class="decade-dial__readouts">
+      <span class="decade-dial__date-badge" data-dial-date-label aria-live="polite">
+        January 1
+      </span>
+      <span class="decade-dial__count-badge" data-dial-day-count>
+        tuning…
+      </span>
+    </div>
+  </header>
+
+  <div class="decade-dial__instrument">
+    <div class="decade-dial__frame">
+      <div class="decade-dial__yaxis" aria-hidden="true">
+        <span>12 AM</span>
+        <span>12 PM</span>
+        <span>11 PM</span>
+      </div>
+
+      <div class="decade-dial__stage" data-dial-stage>
+        <canvas
+          class="decade-dial__canvas"
+          data-dial-canvas
+          role="img"
+          aria-label="Starfield of 13,686 tweets from 2008 to 2018 by time of day. Drag horizontally or click a star cluster to tune a calendar date."
+        ></canvas>
+        <span class="decade-dial__hover-pill" data-dial-hover aria-hidden="true"></span>
+      </div>
+    </div>
+
+    <div class="decade-dial__xaxis" aria-hidden="true">
+      {YEARS.map((yr, idx) => (
+        <span class:list={['decade-dial__year-tick', idx % 2 === 1 && 'decade-dial__year-tick--odd']}>
+          <span class="decade-dial__year-full">{yr}</span>
+          <span class="decade-dial__year-short">’{String(yr).slice(2)}</span>
+        </span>
+      ))}
+    </div>
+  </div>
+
+  <div class="decade-dial__scrubber">
+    <div class="decade-dial__scrubber-row">
+      <label class="decade-dial__scrubber-label" for="decade-dial-range">
+        Tune day
+      </label>
+      <div class="decade-dial__range-col">
+        <input
+          id="decade-dial-range"
+          class="decade-dial__range"
+          type="range"
+          min="1"
+          max="366"
+          value="1"
+          step="1"
+          data-dial-range
+          aria-label="Scrub calendar date across 13,686 tweets (Jan 1 to Dec 31)"
+        />
+        <div class="decade-dial__months" aria-hidden="true">
+          {MONTH_TICKS.map((m) => (
+            <span>{m}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .decade-dial {
+    --dial-brass: #b5842c;
+    --dial-brass-bright: #d9a441;
+    --dial-bezel: #182030;
+    --dial-bezel-border: #334059;
+    margin-top: 1.5rem;
+    max-width: 56rem;
+    width: 100%;
+    padding: clamp(0.85rem, 2.4vw, 1.25rem);
+    border-radius: var(--radius-xl, 10px);
+    border: 1px solid color-mix(in oklch, var(--color-line) 78%, var(--color-ink));
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-sizing: border-box;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  :root[data-sky-theme="night"] .decade-dial {
+    --dial-brass: #e0b25a;
+    --dial-brass-bright: #f2c86b;
+    --dial-bezel: #0f1522;
+    --dial-bezel-border: #2a364c;
+  }
+
+  .decade-dial__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .decade-dial__title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.75rem;
+    min-width: 0;
+  }
+
+  .decade-dial__kicker {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--color-ink);
+  }
+
+  .decade-dial__hint {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .decade-dial__readouts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .decade-dial__date-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklch, var(--color-accent-mid) 58%, var(--color-line));
+    background: color-mix(in oklch, var(--color-accent-mid) 14%, var(--color-surface-2));
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .decade-dial__count-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface-2);
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .decade-dial__instrument {
+    border-radius: 8px;
+    border: 1px solid var(--dial-bezel-border);
+    background: var(--dial-bezel);
+    padding: 0.5rem 0.6rem 0.45rem 0.45rem;
+    box-shadow: inset 0 2px 10px rgba(4, 7, 14, 0.45);
+  }
+
+  .decade-dial__frame {
+    display: grid;
+    grid-template-columns: 2.8rem minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.35rem;
+  }
+
+  .decade-dial__yaxis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0.4rem 0;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    line-height: 1;
+    color: #b8c2d4;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  .decade-dial__stage {
+    position: relative;
+    width: 100%;
+    height: 280px;
+    border-radius: 5px;
+    border: 1px solid rgba(224, 178, 90, 0.28);
+    background: linear-gradient(180deg, #070b14 0%, #0c1322 55%, #131b2b 100%);
+    overflow: hidden;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .decade-dial__stage:active {
+    cursor: grabbing;
+  }
+
+  .decade-dial__canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  .decade-dial__hover-pill {
+    position: absolute;
+    right: 0.5rem;
+    top: 0.45rem;
+    padding: 0.16rem 0.48rem;
+    border-radius: 999px;
+    background: rgba(10, 15, 27, 0.84);
+    border: 1px solid rgba(242, 197, 107, 0.42);
+    color: #f8ebd0;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    line-height: 1.3;
+  }
+
+  .decade-dial__hover-pill:empty {
+    display: none;
+  }
+
+  .decade-dial__xaxis {
+    display: grid;
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+    margin-left: 3.15rem;
+    padding-top: 0.42rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: #d7cfb9;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    user-select: none;
+  }
+
+  .decade-dial__year-tick {
+    min-width: 0;
+  }
+
+  .decade-dial__year-short {
+    display: none;
+  }
+
+  .decade-dial__scrubber {
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px dotted var(--color-line);
+  }
+
+  .decade-dial__scrubber-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .decade-dial__scrubber-label {
+    flex-shrink: 0;
+    padding-top: 0.85rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-muted);
+  }
+
+  .decade-dial__range-col {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .decade-dial__range {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    accent-color: var(--dial-brass);
+    cursor: pointer;
+  }
+
+  .decade-dial__range:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .decade-dial__months {
+    display: flex;
+    justify-content: space-between;
+    padding: 0 0.15rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--color-muted);
+    user-select: none;
+  }
+
+  @media (max-width: 600px) {
+    .decade-dial__frame {
+      grid-template-columns: 2.4rem minmax(0, 1fr);
+      gap: 0.25rem;
+    }
+
+    .decade-dial__yaxis {
+      font-size: 0.6rem;
+    }
+
+    .decade-dial__stage {
+      height: 220px;
+    }
+
+    .decade-dial__xaxis {
+      margin-left: 2.65rem;
+      font-size: 0.64rem;
+    }
+
+    .decade-dial__year-full {
+      display: none;
+    }
+
+    .decade-dial__year-short {
+      display: inline;
+    }
+
+    .decade-dial__months {
+      font-size: 0.64rem;
+    }
+
+    .decade-dial__scrubber-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.1rem;
+    }
+
+    .decade-dial__scrubber-label {
+      padding-top: 0;
+    }
+  }
+</style>
+
+<script>
+  import { initDecadeTuningDial } from '../scripts/archive/decade-dial';
+
+  initDecadeTuningDial();
+  document.addEventListener('astro:page-load', initDecadeTuningDial);
+</script>

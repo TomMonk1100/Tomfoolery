@@ -1,0 +1,472 @@
+---
+export interface Props {
+  snoopyCount: number;
+  snoopyThumbs: Array<{ thumbnail: string; alt: string; index: number }>;
+  pokemonCount: number;
+  pokemonFeatured?: { title: string; image?: string; href: string };
+  projectCount: number;
+  tweetCount: number;
+  tweetYears: [string, string];
+}
+
+const {
+  snoopyCount,
+  snoopyThumbs,
+  pokemonCount,
+  pokemonFeatured,
+  projectCount,
+  tweetCount,
+  tweetYears,
+} = Astro.props;
+
+const safeThumbs = Array.isArray(snoopyThumbs) ? snoopyThumbs : [];
+const isZeroBased = safeThumbs.some((item) => item.index === 0);
+const normalizedThumbs = safeThumbs.map((item) => ({
+  ...item,
+  displayNumber: isZeroBased ? item.index + 1 : item.index,
+}));
+const initialThumb = normalizedThumbs.length > 0
+  ? normalizedThumbs[normalizedThumbs.length - 1]
+  : undefined;
+
+const archiveTicks = Array.from({ length: 11 }, (_, i) => {
+  const angle = (-135 + i * 27) * (Math.PI / 180);
+  const r1 = 60;
+  const r2 = i % 2 === 0 ? 68 : 65;
+  return {
+    x1: (120 + Math.cos(angle) * r1).toFixed(1),
+    y1: (90 + Math.sin(angle) * r1).toFixed(1),
+    x2: (120 + Math.cos(angle) * r2).toFixed(1),
+    y2: (90 + Math.sin(angle) * r2).toFixed(1),
+  };
+});
+
+const archiveStars = [
+  { cx: 88, cy: 62, r: 1.4, o: 0.9 },
+  { cx: 102, cy: 48, r: 1.0, o: 0.7 },
+  { cx: 136, cy: 52, r: 1.6, o: 0.95 },
+  { cx: 156, cy: 70, r: 1.1, o: 0.75 },
+  { cx: 148, cy: 108, r: 1.4, o: 0.85 },
+  { cx: 118, cy: 122, r: 1.0, o: 0.7 },
+  { cx: 82, cy: 104, r: 1.5, o: 0.9 },
+  { cx: 96, cy: 86, r: 0.9, o: 0.65 },
+  { cx: 128, cy: 76, r: 1.2, o: 0.8 },
+  { cx: 141, cy: 89, r: 0.9, o: 0.6 },
+  { cx: 109, cy: 101, r: 1.1, o: 0.72 },
+  { cx: 68, cy: 84, r: 1.1, o: 0.6 },
+  { cx: 170, cy: 92, r: 1.2, o: 0.68 },
+];
+---
+
+<section class="sunroom-workbench" aria-labelledby="home-heading" data-sunroom-workbench>
+  <div class="sunroom-workbench__hero">
+    <div class="sunroom-workbench__intro">
+      <span class="editorial-kicker">A personal journal from West Texas · 32.76° N</span>
+      <h1 id="home-heading" data-kinetic>Things I make, collect, notice, and keep.</h1>
+      <p class="sunroom-workbench__lede">
+        I’m Tom. This is where coffee rituals, Pokémon cards, old stories, new experiments,
+        and the wide Texas sky end up together.
+      </p>
+
+      <div class="sunroom-workbench__actions-row">
+        <nav class="editorial-hero__actions" aria-label="Start exploring">
+          <a href="/now" class="editorial-button">
+            See what’s current <span aria-hidden="true">→</span>
+          </a>
+          <a href="/about" class="editorial-text-link">A little about me</a>
+        </nav>
+
+        <button
+          type="button"
+          class="sunroom-stamp"
+          data-hero-stamp
+          aria-label="Stamp a new West Texas field note motto"
+          title="Click to stamp"
+        >
+          <small data-stamp-line1>FIELD NOTES</small>
+          <strong data-stamp-line2>NO. 001</strong>
+          <span data-stamp-glyph aria-hidden="true">✳</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="sunroom-workbench__window-wrap">
+      <div class="sunroom-window sunroom-raking-card">
+        <div class="sunroom-window__pane">
+          <canvas class="sunroom-window__canvas" data-sky-window aria-hidden="true"></canvas>
+          <div class="sunroom-window__sunbeam" aria-hidden="true"></div>
+          <div class="sunroom-window__mullions" aria-hidden="true"></div>
+          <span class="sunroom-window__badge" data-sky-window-badge aria-live="off">
+            32.76° N · Breckenridge
+          </span>
+        </div>
+
+        <div class="sunroom-window__sill">
+          <p class="sunroom-window__sill-note">
+            Live sky window facing south over Breckenridge oak country.
+          </p>
+          <figure class="sunroom-portrait">
+            <div class="sunroom-portrait__frame">
+              <img
+                src="/images/about-tom.webp"
+                srcset="/images/about-tom-480.webp 480w, /images/about-tom.webp 768w"
+                sizes="(min-width: 1024px) 160px, 110px"
+                width="768"
+                height="1024"
+                alt="Tom standing outdoors in warm evening light, wearing a suit and tie."
+                loading="eager"
+                decoding="async"
+                fetchpriority="high"
+              />
+            </div>
+            <figcaption>Tom Muncie</figcaption>
+          </figure>
+        </div>
+      </div>
+
+      <div class="sunroom-scrubber">
+        <div class="sunroom-scrubber__head">
+          <label for="sunroom-solar-range" class="sunroom-scrubber__title">
+            Scrub the Texas sun
+          </label>
+          <span class="sunroom-scrubber__readout" data-solar-readout>
+            12:00 PM · West Texas Noon
+          </span>
+        </div>
+        <div class="sunroom-scrubber__controls">
+          <input
+            id="sunroom-solar-range"
+            type="range"
+            min="0"
+            max="23.75"
+            step="0.25"
+            value="12"
+            data-solar-scrubber
+            aria-label="Scrub the Texas sun across 24 hours"
+          />
+          <button type="button" class="sunroom-scrubber__reset" data-solar-reset hidden>
+            Reset to live
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sunroom-desk" aria-label="Workbench rooms">
+    <!-- 01 · Coffee -->
+    <article
+      class="sunroom-artifact sunroom-artifact--coffee sunroom-raking-card"
+      data-workbench-artifact="coffee"
+      transition:name="sunroom-room-coffee"
+    >
+      <div class="sunroom-artifact__top">
+        <span class="sunroom-artifact__num">01 / DAILY RITUAL</span>
+        <button
+          type="button"
+          class="sunroom-coffee__pour"
+          data-latte-pour
+          aria-label="Re-pour a new latte foam design"
+          title="Re-pour foam art"
+        >
+          Re-pour ↻
+        </button>
+      </div>
+
+      <div class="sunroom-artifact__stage">
+        <svg
+          class="sunroom-coffee__svg"
+          data-latte-cup
+          viewBox="0 0 240 165"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <ellipse cx="118" cy="144" rx="76" ry="10" fill="#1b1410" opacity="0.2" />
+          <ellipse cx="114" cy="136" rx="72" ry="12" fill="#d9b995" stroke="#251b19" stroke-width="2.5" />
+          <ellipse cx="114" cy="135" rx="52" ry="6" fill="#f7e8cb" />
+          <path d="M58 64h108l-9 63c-22 10-50 11-88 0Z" fill="#f5dfbf" stroke="#251b19" stroke-width="2.8" />
+          <path d="M68 82h9l5 35-9-2Z" fill="#fff5e3" opacity="0.65" />
+          <path d="M166 76c44-6 42 48-7 42" fill="none" stroke="#f5dfbf" stroke-width="14" />
+          <path d="M166 76c44-6 42 48-7 42" fill="none" stroke="#251b19" stroke-width="2.8" />
+          <ellipse cx="112" cy="66" rx="54" ry="16" fill="#fff0d5" stroke="#251b19" stroke-width="2.8" />
+          <ellipse cx="112" cy="66" rx="44" ry="11.5" fill="#9a5b35" />
+          <path
+            data-latte-foam
+            d="M90 66c12-10 32-10 44 0-13 8-31 8-44 0Zm8 0c7-5 21-5 28 0-8 5-20 5-28 0Zm14-11v20"
+            fill="none"
+            stroke="#fdf0d5"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span class="sunroom-coffee__tag" data-latte-design>Rosetta</span>
+      </div>
+
+      <h2 class="sunroom-artifact__title">
+        <a href="/coffee" class="sunroom-artifact__link">
+          Coffee <span aria-hidden="true">↗</span>
+        </a>
+      </h2>
+      <p class="sunroom-artifact__caption" data-latte-caption>
+        Rosetta pour · ceramic &amp; crema rituals.
+      </p>
+    </article>
+
+    <!-- 02 · Pokémon -->
+    <article
+      class="sunroom-artifact sunroom-artifact--pokemon sunroom-raking-card"
+      data-workbench-artifact="pokemon"
+      data-holo-card
+      transition:name="sunroom-room-pokemon"
+    >
+      <div class="sunroom-artifact__top">
+        <span class="sunroom-artifact__num">02 / BINDER</span>
+        <span class="sunroom-artifact__pill">{pokemonCount} cards</span>
+      </div>
+
+      <div class="sunroom-artifact__stage sunroom-holo-stage">
+        <div class="sunroom-holo-card" data-holo-surface>
+          {pokemonFeatured?.image ? (
+            <img
+              src={pokemonFeatured.image}
+              alt={pokemonFeatured.title}
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <svg
+              class="sunroom-holo-card__emblem"
+              viewBox="0 0 126 176"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <rect x="6" y="6" width="114" height="164" rx="7" fill="#edc965" stroke="#4c3820" stroke-width="2.5" />
+              <rect x="13" y="14" width="100" height="94" rx="4" fill="#f7e9bc" stroke="#6f522d" stroke-width="2" />
+              <circle cx="63" cy="61" r="28" fill="#d47b50" />
+              <path d="M35 61h56" stroke="#4c3820" stroke-width="3" />
+              <circle cx="63" cy="61" r="28" fill="none" stroke="#4c3820" stroke-width="3" />
+              <circle cx="63" cy="61" r="8.5" fill="#f7e9bc" stroke="#4c3820" stroke-width="3" />
+              <path d="M20 124h86M20 137h64M20 150h46" stroke="#78572c" stroke-width="3" stroke-linecap="round" />
+            </svg>
+          )}
+          <span class="sunroom-holo-card__sheen" aria-hidden="true"></span>
+        </div>
+      </div>
+
+      <h2 class="sunroom-artifact__title">
+        <a href="/pokemon" class="sunroom-artifact__link">
+          Pokémon <span aria-hidden="true">↗</span>
+        </a>
+      </h2>
+      <p class="sunroom-artifact__caption">
+        {pokemonFeatured
+          ? `${pokemonFeatured.title} · ${pokemonCount} cards filed.`
+          : `${pokemonCount} cards with a story attached.`}
+      </p>
+    </article>
+
+    <!-- 03 · Daily Snoopy -->
+    <article
+      class="sunroom-artifact sunroom-artifact--art sunroom-raking-card"
+      data-workbench-artifact="art"
+      transition:name="sunroom-room-art"
+    >
+      <div class="sunroom-artifact__top">
+        <span class="sunroom-artifact__num">03 / SKETCHBOOK</span>
+        <span class="sunroom-artifact__pill" data-snoopy-counter>
+          {initialThumb
+            ? `No. ${String(initialThumb.displayNumber).padStart(2, '0')} / ${snoopyCount}`
+            : `${snoopyCount} drawings`}
+        </span>
+      </div>
+
+      <div
+        class="sunroom-artifact__stage sunroom-snoopy-stage"
+        data-snoopy-stage
+        data-snoopy-thumbs={JSON.stringify(normalizedThumbs)}
+        data-snoopy-total={snoopyCount}
+      >
+        <div class="sunroom-snoopy-stage__paper">
+          {initialThumb ? (
+            <img
+              class="sunroom-snoopy-stage__img"
+              data-snoopy-img
+              src={initialThumb.thumbnail}
+              alt={initialThumb.alt}
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <p class="sunroom-snoopy-stage__empty">{snoopyCount} Snoopy ink sketches</p>
+          )}
+        </div>
+
+        {normalizedThumbs.length > 1 && (
+          <div class="sunroom-snoopy-nav">
+            <button
+              type="button"
+              class="sunroom-snoopy-btn"
+              data-snoopy-prev
+              aria-label="Previous Snoopy sketch"
+              title="Previous sketch"
+            >
+              ‹
+            </button>
+            <span class="sunroom-snoopy-hint" aria-hidden="true">Scrub</span>
+            <button
+              type="button"
+              class="sunroom-snoopy-btn"
+              data-snoopy-next
+              aria-label="Next Snoopy sketch"
+              title="Next sketch"
+            >
+              ›
+            </button>
+          </div>
+        )}
+      </div>
+
+      <h2 class="sunroom-artifact__title">
+        <a href="/art" class="sunroom-artifact__link">
+          Daily Snoopy <span aria-hidden="true">↗</span>
+        </a>
+      </h2>
+      <p class="sunroom-artifact__caption">
+        Scrub across {snoopyCount} sketchbook studies.
+      </p>
+    </article>
+
+    <!-- 04 · Archive Dial -->
+    <article
+      class="sunroom-artifact sunroom-artifact--archive sunroom-raking-card"
+      data-workbench-artifact="archive"
+      transition:name="sunroom-room-archive"
+    >
+      <div class="sunroom-artifact__top">
+        <span class="sunroom-artifact__num">04 / DARK SKY LOG</span>
+        <span class="sunroom-artifact__pill">{tweetYears[0]}–{tweetYears[1]}</span>
+      </div>
+
+      <div class="sunroom-artifact__stage sunroom-dial-stage">
+        <svg
+          class="sunroom-dial__svg"
+          viewBox="0 0 240 180"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle cx="120" cy="90" r="70" fill="none" stroke="#e7b568" stroke-width="1.2" opacity="0.55" />
+          <circle cx="120" cy="90" r="52" fill="none" stroke="#e7b568" stroke-width="0.9" stroke-dasharray="3 4" opacity="0.45" />
+          <circle cx="120" cy="90" r="28" fill="none" stroke="#f9efdc" stroke-width="0.8" opacity="0.28" />
+
+          {archiveTicks.map((tick) => (
+            <line
+              x1={tick.x1}
+              y1={tick.y1}
+              x2={tick.x2}
+              y2={tick.y2}
+              stroke="#e7b568"
+              stroke-width="1.3"
+              opacity="0.78"
+            />
+          ))}
+
+          {archiveStars.map((star) => (
+            <circle cx={star.cx} cy={star.cy} r={star.r} fill="#f9efdc" opacity={star.o} />
+          ))}
+
+          <g class="sunroom-dial__reticle">
+            <line x1="120" y1="30" x2="120" y2="150" stroke="#e7b568" stroke-width="0.9" opacity="0.5" />
+            <line x1="60" y1="90" x2="180" y2="90" stroke="#e7b568" stroke-width="0.9" opacity="0.5" />
+            <circle cx="120" cy="90" r="9" fill="none" stroke="#e7b568" stroke-width="1.4" />
+            <polygon points="120,22 116,31 124,31" fill="#e7b568" />
+          </g>
+
+          <text x="58" y="164" fill="#f9efdc" opacity="0.72" font-family="monospace" font-size="9">
+            {tweetYears[0]}
+          </text>
+          <text x="160" y="164" fill="#f9efdc" opacity="0.72" font-family="monospace" font-size="9">
+            {tweetYears[1]}
+          </text>
+        </svg>
+      </div>
+
+      <h2 class="sunroom-artifact__title">
+        <a href="/archive/tweets" class="sunroom-artifact__link">
+          Archive Dial <span aria-hidden="true">↗</span>
+        </a>
+      </h2>
+      <p class="sunroom-artifact__caption">
+        {tweetCount.toLocaleString('en-US')} tweets · {tweetYears[0]}–{tweetYears[1]}
+      </p>
+    </article>
+  </div>
+
+  <!-- Reactive Pip Companion on the Desk Edge -->
+  <aside
+    class="sunroom-pip-rail"
+    aria-label="Pip's workbench dispatch"
+    transition:name="sunroom-room-projects"
+  >
+    <button
+      type="button"
+      class="sunroom-pip__sprite"
+      data-pip-poke
+      aria-label="Say hello to Pip for a workbench dispatch"
+      title="Poke Pip"
+    >
+      <svg class="sunroom-pip__svg sunroom-pip__bob" viewBox="0 0 80 104" aria-hidden="true" focusable="false">
+        <defs>
+          <radialGradient id="workbenchPipBody" cx="38%" cy="28%" r="82%">
+            <stop offset="0%" stop-color="#f9ecc9" />
+            <stop offset="70%" stop-color="#eed9a8" />
+            <stop offset="100%" stop-color="#e2c184" />
+          </radialGradient>
+          <linearGradient id="workbenchPipLeaf" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#a5c94f" />
+            <stop offset="100%" stop-color="#7c9a2e" />
+          </linearGradient>
+        </defs>
+        <ellipse cx="40" cy="99" rx="23" ry="4.5" fill="#000" opacity="0.22" />
+        <g class="sunroom-pip__arm">
+          <path d="M17 60 Q6 54 5 44" fill="none" stroke="#e2c184" stroke-width="7" stroke-linecap="round" />
+          <circle cx="5" cy="42" r="5.2" fill="#eed9a8" />
+        </g>
+        <path d="M63 60 Q73 66 72 76" fill="none" stroke="#e2c184" stroke-width="7" stroke-linecap="round" />
+        <circle cx="72" cy="77" r="5.2" fill="#eed9a8" />
+        <ellipse cx="29" cy="94" rx="9" ry="3.6" fill="#8a6a34" />
+        <ellipse cx="51" cy="94" rx="9" ry="3.6" fill="#8a6a34" />
+        <ellipse cx="40" cy="66" rx="27" ry="31" fill="url(#workbenchPipBody)" />
+        <ellipse cx="30" cy="52" rx="9" ry="13" fill="#fff" opacity="0.22" />
+        <path d="M40 37 C40 30 39 26 38 20" fill="none" stroke="#7c9a2e" stroke-width="3.5" stroke-linecap="round" />
+        <path d="M39 21 C30 8 17 7 13 9 C15 20 28 26 39 21 Z" fill="url(#workbenchPipLeaf)" />
+        <path d="M41 19 C47 7 59 4 64 6 C63 17 51 24 41 19 Z" fill="url(#workbenchPipLeaf)" />
+        <g class="sunroom-pip__eyes">
+          <circle cx="30" cy="62" r="3.6" fill="#2b2013" />
+          <circle cx="50" cy="62" r="3.6" fill="#2b2013" />
+          <circle cx="31.2" cy="60.6" r="1.2" fill="#fff" />
+          <circle cx="51.2" cy="60.6" r="1.2" fill="#fff" />
+        </g>
+        <ellipse cx="22.5" cy="70" rx="4.6" ry="2.8" fill="#e89a7a" opacity="0.55" />
+        <ellipse cx="57.5" cy="70" rx="4.6" ry="2.8" fill="#e89a7a" opacity="0.55" />
+        <path d="M34 71 Q40 76.5 46 71" fill="none" stroke="#2b2013" stroke-width="2.4" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <div class="sunroom-pip__speech">
+      <span class="sunroom-pip__name">Pip · Workbench Sprout</span>
+      <p class="sunroom-pip__bubble" data-pip-bubble aria-live="polite">
+        Sunroom’s warmed up. Pick up anything on the desk, or scrub the Texas sun.
+      </p>
+    </div>
+
+    <a href="/projects" class="sunroom-pip__link">
+      {projectCount} experiments in Pip's Lab <span aria-hidden="true">→</span>
+    </a>
+  </aside>
+</section>
+
+<script>
+  import { initSunroomWorkbench } from '../scripts/sunroom/workbench';
+
+  document.addEventListener('astro:page-load', initSunroomWorkbench);
+</script>

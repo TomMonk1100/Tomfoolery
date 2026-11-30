@@ -127,6 +127,10 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
           if (t === 'night' || t === 'golden' || t === 'paper') {
             document.documentElement.dataset.skyMode = m;
             document.documentElement.dataset.skyTheme = t;
+            var metaTheme = document.querySelector('meta[name="theme-color"]');
+            if (metaTheme) {
+              metaTheme.setAttribute('content', t === 'night' ? '#11161F' : t === 'golden' ? '#F5EBDC' : '#FAF6EE');
+            }
           }
         } catch (e) {}
       })();
@@ -207,7 +211,7 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
             data-sky-toggle
             aria-label="Atmosphere mode: paper. Click to switch."
             title="Cycle atmosphere: Paper / Dusk / Night / Live Sky"
-          >☀ paper</button>
+          ><span data-sky-label>☀ paper</span><span class="sky-elev-readout" data-sky-elevation aria-live="off" aria-hidden="true"></span></button>
         </div>
       </div>
     </header>
