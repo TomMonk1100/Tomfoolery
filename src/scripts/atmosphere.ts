@@ -45,7 +45,7 @@ export function getSavedSkyMode(): SkyMode {
   } catch {
     // Ignore storage errors (private mode / sandboxed iframe).
   }
-  return 'paper';
+  return 'live';
 }
 
 export function resolveSkyTheme(mode: SkyMode, date: Date = new Date()): ResolvedSkyTheme {

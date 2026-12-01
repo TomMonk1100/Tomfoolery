@@ -1,4 +1,5 @@
 import {
+  applySkyMode,
   getCurrentSolarState,
   previewSolarHour,
   type SolarState,
@@ -340,7 +341,8 @@ export function initSunroomWorkbench(): void {
       skyBadge.textContent = `32.76° N · ${solar.phaseLabel} (${altSign})`;
     }
     if (resetBtn) {
-      resetBtn.hidden = !solar.isPreviewOverride;
+      resetBtn.hidden = !solar.isPreviewOverride
+        && document.documentElement.dataset.skyMode === 'live';
     }
     if (sky360) {
       syncDirButtons(sky360.getViewAzimuth());
@@ -701,7 +703,8 @@ export function initSunroomWorkbench(): void {
       activePreviewDate = null;
       activePreviewHour = null;
       sky360?.clearFocusedPass();
-      activeSolar = previewSolarHour(null);
+      applySkyMode('live', true);
+      activeSolar = getCurrentSolarState();
       lastAnnouncedPhase = activeSolar.phaseLabel;
       syncScrubberUi(getBreckenridgeHour(), activeSolar);
       syncPassChipSelection();
