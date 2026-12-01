@@ -313,13 +313,13 @@ export function initSunroomWorkbench(): void {
       } else {
         const dirDeg = Number.parseFloat(rawDir);
         if (dirDeg === 0) {
-          isPressed = normAz >= 305 || normAz < 42;
-        } else if (dirDeg === 85) {
-          isPressed = normAz >= 42 && normAz < 128;
-        } else if (dirDeg === 170) {
-          isPressed = normAz >= 128 && normAz < 205;
-        } else if (dirDeg === 247) {
-          isPressed = normAz >= 205 && normAz < 305;
+          isPressed = normAz >= 315 || normAz < 45;
+        } else if (dirDeg === 90) {
+          isPressed = normAz >= 45 && normAz < 135;
+        } else if (dirDeg === 180) {
+          isPressed = normAz >= 135 && normAz < 225;
+        } else if (dirDeg === 270) {
+          isPressed = normAz >= 225 && normAz < 315;
         } else if (Number.isFinite(dirDeg)) {
           isPressed = angularDistanceDeg(normAz, dirDeg) < 20;
         }
@@ -617,7 +617,7 @@ export function initSunroomWorkbench(): void {
     sky360 = createSkyWindow360({
       skyCanvas: skyGlCanvas,
       sceneCanvas: skySceneCanvas,
-      initialAzimuth: 247,
+      initialAzimuth: 270,
       onStateChange: (state) => {
         syncCompassUi(state);
       },

@@ -79,7 +79,7 @@ export interface SkyWindow360Controller {
 
 const BRECKENRIDGE_LAT = 32.7557;
 const BRECKENRIDGE_LON = -98.9023;
-const FOV_DEG = 96;
+const FOV_DEG = 88;
 const HORIZON_RATIO = 0.64;
 const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 
@@ -93,6 +93,7 @@ const PLANET_HIT_RADIUS_PX = 22;
 const SUN_HIT_RADIUS_PX = 24;
 const MOON_HIT_RADIUS_PX = 24;
 const STAR_HIT_RADIUS_PX = 18;
+const WILDLIFE_HIT_RADIUS_PX = 22;
 const POLARIS_HIP_ID = 11767;
 const PLANET_FOCUS_DURATION_MS = 3800;
 
@@ -135,6 +136,13 @@ interface ScreenMoon {
 
 interface ScreenStar {
   star: ProjectedStar;
+  x: number;
+  y: number;
+}
+
+interface ScreenWildlife {
+  name: string;
+  detail: string;
   x: number;
   y: number;
 }
@@ -253,13 +261,13 @@ function compassFromAzimuth(az: number): string {
 
 function landmarkFromAzimuth(az: number): string {
   const w = wrap360(az);
-  if (w >= 298 || w < 42) {
+  if (w >= 315 || w < 45) {
     return 'Stephens County Ranch Road · Longhorns, Windmill & Pumpjack';
   }
-  if (w >= 42 && w < 128) {
+  if (w >= 45 && w < 135) {
     return 'Hubbard Creek Reservoir · The Mile-Long Bridge (US-180)';
   }
-  if (w >= 128 && w < 205) {
+  if (w >= 135 && w < 225) {
     return 'Oak Country Meadow · Scout, Theo & Lake Daniel';
   }
   return 'Downtown Breckenridge · Burch Hotel, Courthouse & Oil Derrick';
@@ -420,7 +428,7 @@ uniform float u_lstRad;
 uniform float u_horizonRatio;
 
 const float PI = 3.14159265359;
-const float FOV_DEG = 96.0;
+const float FOV_DEG = 88.0;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -529,7 +537,7 @@ void main() {
   vec3 nightHorizon = vec3(0.078, 0.125, 0.220);
   vec3 nightSky = mix(nightHorizon, nightZenith, smoothstep(0.0, 0.62, altNorm));
 
-  float wnwAlign = max(cos(azRad - radians(247.0)), 0.0);
+  float wnwAlign = max(cos(azRad - radians(270.0)), 0.0);
   float townGlow = pow(wnwAlign, 4.0) * exp(-max(altClamped, 0.0) * 0.14);
   nightSky += vec3(0.21, 0.13, 0.07) * townGlow * 0.62;
 
@@ -2227,57 +2235,27 @@ function drawIssForegroundOverlay(
 // Layer 2C: Seamless 360° Breckenridge Illustrated Panorama + Night Lights
 // ---------------------------------------------------------------------------
 
-function buildBurchHotelWindows(): LitWindow[] {
-  const rand = seededRand(192901);
-  const windows: LitWindow[] = [];
-  const tints = ['#ffd782', '#ffbe5c', '#ffe6a6', '#ffc970'];
-  // 10-Story Burch Hotel cream-stucco floors BELOW dark-brown crown fascia (SW 219..228, yFrac 0.265..0.555)
-  const bayAzimuths = [219.25, 220.95, 222.65, 224.35, 226.05, 227.75];
-  const floors = 9;
-  for (let f = 0; f < floors; f++) {
-    const yFrac = lerp(0.268, 0.548, f / (floors - 1));
-    const availableBays = bayAzimuths.slice();
-    const countOnFloor = f % 3 === 1 ? 3 : 2 + (rand() > 0.55 ? 1 : 0);
-    for (let k = 0; k < countOnFloor && availableBays.length > 0; k++) {
-      const idx = Math.floor(rand() * availableBays.length);
-      const az = availableBays.splice(idx, 1)[0];
-      windows.push({
-        az,
-        yFrac,
-        wDeg: 0.44 + rand() * 0.12,
-        hFrac: 0.013 + rand() * 0.004,
-        tint: tints[Math.floor(rand() * tints.length)],
-        alpha: 0.68 + rand() * 0.28,
-        phase: rand() * Math.PI * 2,
-      });
-    }
-  }
-  return windows.slice(0, 24);
-}
-
-const BURCH_HOTEL_WINDOWS = buildBurchHotelWindows();
-
-const WALKER_STOREFRONT_WINDOWS: readonly LitWindow[] = [
-  { az: 225.8, yFrac: 0.556, wDeg: 0.9, hFrac: 0.020, tint: '#ffc773', alpha: 0.78, phase: 0.4 },
-  { az: 227.6, yFrac: 0.558, wDeg: 1.1, hFrac: 0.020, tint: '#ffe09c', alpha: 0.85, phase: 1.7 },
-  { az: 229.4, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffb95e', alpha: 0.72, phase: 2.9 },
-  { az: 257.4, yFrac: 0.554, wDeg: 1.0, hFrac: 0.020, tint: '#ffd282', alpha: 0.80, phase: 0.8 },
-  { az: 259.8, yFrac: 0.558, wDeg: 1.2, hFrac: 0.020, tint: '#ffe3a8', alpha: 0.75, phase: 2.1 },
-  { az: 262.6, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffc36e', alpha: 0.82, phase: 3.5 },
-  { az: 265.8, yFrac: 0.560, wDeg: 1.1, hFrac: 0.019, tint: '#ffd68a', alpha: 0.74, phase: 4.2 },
-  { az: 268.8, yFrac: 0.562, wDeg: 0.9, hFrac: 0.018, tint: '#ffb960', alpha: 0.70, phase: 5.1 },
+const QUIET_TOWN_WINDOWS: readonly LitWindow[] = [
+  // Burch Hotel (5 tastefully sparse rooms across left & right facades — quiet Texas night)
+  { az: 245.75, yFrac: 0.2707, wDeg: 0.48, hFrac: 0.0210, tint: '#f7c978', alpha: 0.88, phase: 0.4 },
+  { az: 245.05, yFrac: 0.4144, wDeg: 0.48, hFrac: 0.0210, tint: '#f2ba68', alpha: 0.84, phase: 1.7 },
+  { az: 248.30, yFrac: 0.2736, wDeg: 0.40, hFrac: 0.0195, tint: '#f9d48c', alpha: 0.86, phase: 2.9 },
+  { az: 254.90, yFrac: 0.3337, wDeg: 0.40, hFrac: 0.0175, tint: '#efc070', alpha: 0.78, phase: 4.1 },
+  { az: 249.50, yFrac: 0.4173, wDeg: 0.40, hFrac: 0.0195, tint: '#f5c474', alpha: 0.85, phase: 5.2 },
+  // Stephens County Courthouse (2 tall recessed east-wing windows)
+  { az: 280.00, yFrac: 0.4970, wDeg: 0.40, hFrac: 0.0290, tint: '#f6ca7c', alpha: 0.84, phase: 0.9 },
+  { az: 280.90, yFrac: 0.5010, wDeg: 0.40, hFrac: 0.0290, tint: '#eec070', alpha: 0.76, phase: 3.3 },
+  // Walker Street Brick Shop (1 cozy upstairs lamp)
+  { az: 255.20, yFrac: 0.5581, wDeg: 0.55, hFrac: 0.0210, tint: '#f4be6a', alpha: 0.82, phase: 2.2 },
 ];
 
-const COURTHOUSE_WINDOWS: readonly LitWindow[] = [
-  { az: 243.2, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd88a', alpha: 0.78, phase: 0.5 },
-  { az: 245.4, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffe4a8', alpha: 0.84, phase: 1.1 },
-  { az: 248.4, yFrac: 0.518, wDeg: 0.56, hFrac: 0.022, tint: '#ffe8b4', alpha: 0.82, phase: 2.2 },
-  { az: 251.5, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd584', alpha: 0.76, phase: 3.1 },
-  { az: 254.2, yFrac: 0.488, wDeg: 0.52, hFrac: 0.019, tint: '#ffc972', alpha: 0.72, phase: 4.4 },
-];
+const COURTHOUSE_STREETLAMP = {
+  az: 265.70,
+  yFrac: 0.6102,
+} as const;
 
 const BARN_LANTERN = {
-  az: 359.8,
+  az: 9.0,
   yFrac: 0.61,
 } as const;
 
@@ -2290,10 +2268,10 @@ const BRIDGE_VEHICLES: readonly BridgeVehicle[] = [
 ];
 
 const FARM_ROAD_WAYPOINTS: ReadonlyArray<readonly [number, number]> = [
-  [332.9, 0.635],
-  [321.9, 0.725],
-  [307.9, 0.870],
-  [296.3, 0.990],
+  [348.5, 0.635],
+  [339.5, 0.725],
+  [328.0, 0.870],
+  [318.5, 0.990],
 ];
 
 const FARM_ROAD_VEHICLES: readonly FarmRoadVehicle[] = [
@@ -2350,7 +2328,7 @@ function drawHorizonHazeRibbon(
   ctx.restore();
 }
 
-function drawLitWindows(
+function drawRecessedTownWindows(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
   geom: PanoramaGeometry,
@@ -2358,37 +2336,62 @@ function drawLitWindows(
   lightsAlpha: number,
   animTime: number,
   prefersReducedMotion: boolean,
-  windows: readonly LitWindow[],
-  bloomScale = 1
+  windows: readonly LitWindow[]
 ): void {
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+
   for (const w of windows) {
     const deltaAz = wrap180(w.az - viewAz);
     if (Math.abs(deltaAz) > FOV_DEG * 0.58) continue;
 
     const cx = metrics.width * (0.5 + deltaAz / FOV_DEG);
     const cy = geom.stripTopY + w.yFrac * geom.stripDrawH;
-    const rw = Math.max(2.0, (w.wDeg / FOV_DEG) * metrics.width);
-    const rh = Math.max(1.8, w.hFrac * geom.stripDrawH);
+    const rw = Math.max(2.4, (w.wDeg / FOV_DEG) * metrics.width);
+    const rh = Math.max(3.0, w.hFrac * geom.stripDrawH);
+    const x0 = cx - rw * 0.5;
+    const y0 = cy - rh * 0.5;
 
     const shimmer = prefersReducedMotion
       ? 1
-      : 0.92 + 0.08 * Math.sin(animTime * 1.4 + w.phase);
-    const a = clamp01(lightsAlpha * w.alpha * shimmer);
+      : 0.95 + 0.05 * Math.sin(animTime * 1.1 + w.phase);
+    const strength = clamp01(lightsAlpha * w.alpha * shimmer);
 
-    const bloomR = Math.max(rw, rh) * 2.8 * bloomScale;
-    const bloom = ctx.createRadialGradient(cx, cy, 0, cx, cy, bloomR);
-    bloom.addColorStop(0, `rgba(255, 198, 102, ${(a * 0.34).toFixed(3)})`);
-    bloom.addColorStop(1, 'rgba(255, 198, 102, 0)');
-    ctx.fillStyle = bloom;
+    const [tr, tg, tb] = hexToRgb(w.tint);
+
+    // 1. Vertical interior gradient: deeper warm amber top -> cozy incandescent lower 60%
+    const intGrad = ctx.createLinearGradient(0, y0, 0, y0 + rh);
+    intGrad.addColorStop(0, `rgba(190, 128, 56, ${(0.72 * strength).toFixed(3)})`);
+    intGrad.addColorStop(0.4, `rgba(${tr}, ${tg}, ${tb}, ${(0.84 * strength).toFixed(3)})`);
+    intGrad.addColorStop(1, `rgba(255, 214, 132, ${(0.92 * strength).toFixed(3)})`);
+    ctx.fillStyle = intGrad;
+    ctx.fillRect(x0, y0, rw, rh);
+
+    // 2. Crisp 1px dark recessed frame inset (top, left, right inner edges) + hairline crossbar
+    ctx.strokeStyle = `rgba(18, 16, 22, ${(0.62 * strength).toFixed(3)})`;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(cx, cy, bloomR, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(x0 + 0.5, y0 + rh);
+    ctx.lineTo(x0 + 0.5, y0 + 0.5);
+    ctx.lineTo(x0 + rw - 0.5, y0 + 0.5);
+    ctx.lineTo(x0 + rw - 0.5, y0 + rh);
+    ctx.stroke();
 
-    ctx.fillStyle = w.tint;
-    ctx.globalAlpha = a;
-    ctx.fillRect(cx - rw * 0.5, cy - rh * 0.5, rw, rh);
-    ctx.globalAlpha = 1;
+    ctx.strokeStyle = `rgba(36, 28, 22, ${(0.35 * strength).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 0.8, cy);
+    ctx.lineTo(x0 + rw - 0.8, cy);
+    ctx.stroke();
+
+    // 3. Whisper-thin warm bottom sill reflection (zero fuzzy halos)
+    ctx.strokeStyle = `rgba(255, 206, 120, ${(0.24 * strength).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x0 - 0.5, y0 + rh + 0.8);
+    ctx.lineTo(x0 + rw + 0.5, y0 + rh + 0.8);
+    ctx.stroke();
   }
+
+  ctx.restore();
 }
 
 function drawWestTexasBirds(
@@ -2421,8 +2424,8 @@ function drawWestTexasBirds(
       phase: number;
       spanPx: number;
     }> = [
-      { centerAz: 31, centerAlt: 25, rxDeg: 16, ryDeg: 5.0, speed: 0.14, phase: 0.4, spanPx: 14 },
-      { centerAz: 166, centerAlt: 21, rxDeg: 14, ryDeg: 4.2, speed: 0.11, phase: 2.7, spanPx: 12 },
+      { centerAz: 22, centerAlt: 25, rxDeg: 16, ryDeg: 5.0, speed: 0.14, phase: 0.4, spanPx: 14 },
+      { centerAz: 180, centerAlt: 21, rxDeg: 14, ryDeg: 4.2, speed: 0.11, phase: 2.7, spanPx: 12 },
     ];
 
     for (const h of hawks) {
@@ -2451,9 +2454,9 @@ function drawWestTexasBirds(
       ctx.restore();
     }
 
-    // Loose flock of 6 distant lake birds drifting across Hubbard Creek Reservoir & Lake Daniel (az 46..156, alt 5..15)
-    const LAKE_AZ_MIN = 46;
-    const LAKE_AZ_MAX = 156;
+    // Loose flock of 6 distant lake birds drifting across Hubbard Creek Reservoir & Lake Daniel (az 52..165, alt 5..15)
+    const LAKE_AZ_MIN = 52;
+    const LAKE_AZ_MAX = 165;
     const LAKE_SPAN = LAKE_AZ_MAX - LAKE_AZ_MIN;
     for (let i = 0; i < 6; i++) {
       const rawU = (0.12 + i * 0.145 + t * (0.011 + (i % 2) * 0.003)) % 1;
@@ -2478,14 +2481,14 @@ function drawWestTexasBirds(
     }
   }
 
-  // 2. Dusk Twilight (sunAlt between -5 and +2.5): 5-6 agile dusk swifts / bats above South oak meadow (az 135..200, alt 4..14)
+  // 2. Dusk Twilight (sunAlt between -5 and +2.5): 5-6 agile dusk swifts / bats above South oak meadow (az 145..215, alt 4..14)
   if (lighting.sunAlt > -5.2 && lighting.sunAlt < 2.8) {
     const swiftAlpha =
       smoothstep(-5.2, -2.5, lighting.sunAlt) * (1 - smoothstep(0.2, 2.8, lighting.sunAlt));
     if (swiftAlpha > 0.02) {
       for (let i = 0; i < 6; i++) {
         const phase = i * 1.25;
-        const az = 167.5 + Math.sin(t * (0.42 + (i % 3) * 0.09) + phase) * 29;
+        const az = 178.0 + Math.sin(t * (0.42 + (i % 3) * 0.09) + phase) * 28;
         const alt = 8.8 + Math.sin(t * (0.95 + (i % 2) * 0.3) + phase * 1.7) * 4.2;
         const proj = projectSkyPoint(az, alt, viewAz, metrics);
         if (Math.abs(proj.deltaAz) > FOV_DEG * 0.56) continue;
@@ -2515,22 +2518,22 @@ function drawWestTexasBirds(
 }
 
 const EXACT_GREEN_B_BULBS: readonly { az: number; yFrac: number; phase: number }[] = [
-  { az: 223.9, yFrac: 0.0602, phase: 0.0 },
-  { az: 223.9, yFrac: 0.0698, phase: 0.4 },
-  { az: 223.9, yFrac: 0.0794, phase: 0.8 },
-  { az: 223.9, yFrac: 0.0893, phase: 1.2 },
-  { az: 223.9, yFrac: 0.0992, phase: 1.6 },
-  { az: 223.9, yFrac: 0.1089, phase: 2.0 },
-  { az: 224.4, yFrac: 0.0598, phase: 2.4 },
-  { az: 224.9, yFrac: 0.0602, phase: 2.8 },
-  { az: 225.4, yFrac: 0.0648, phase: 3.2 },
-  { az: 225.4, yFrac: 0.0736, phase: 3.6 },
-  { az: 224.9, yFrac: 0.0813, phase: 4.0 },
-  { az: 224.4, yFrac: 0.0823, phase: 4.4 },
-  { az: 225.5, yFrac: 0.0900, phase: 4.8 },
-  { az: 225.5, yFrac: 0.0996, phase: 5.2 },
-  { az: 225.1, yFrac: 0.1085, phase: 5.6 },
-  { az: 224.6, yFrac: 0.1092, phase: 6.0 },
+  { az: 246.9, yFrac: 0.0602, phase: 0.0 },
+  { az: 246.9, yFrac: 0.0698, phase: 0.4 },
+  { az: 246.9, yFrac: 0.0794, phase: 0.8 },
+  { az: 246.9, yFrac: 0.0893, phase: 1.2 },
+  { az: 246.9, yFrac: 0.0992, phase: 1.6 },
+  { az: 246.9, yFrac: 0.1089, phase: 2.0 },
+  { az: 247.4, yFrac: 0.0598, phase: 2.4 },
+  { az: 247.9, yFrac: 0.0602, phase: 2.8 },
+  { az: 248.4, yFrac: 0.0648, phase: 3.2 },
+  { az: 248.4, yFrac: 0.0736, phase: 3.6 },
+  { az: 247.9, yFrac: 0.0813, phase: 4.0 },
+  { az: 247.4, yFrac: 0.0823, phase: 4.4 },
+  { az: 248.5, yFrac: 0.0900, phase: 4.8 },
+  { az: 248.5, yFrac: 0.0996, phase: 5.2 },
+  { az: 248.1, yFrac: 0.1085, phase: 5.6 },
+  { az: 247.6, yFrac: 0.1092, phase: 6.0 },
 ];
 
 interface WaterGlintSeed {
@@ -2544,20 +2547,20 @@ interface WaterGlintSeed {
 function buildWaterGlints(): WaterGlintSeed[] {
   const rand = seededRand(76424);
   const glints: WaterGlintSeed[] = [];
-  // Hubbard Creek Reservoir (East): az 49..123, yFrac 0.715..0.895
+  // Hubbard Creek Reservoir (East): az 56..130, yFrac 0.715..0.895
   for (let i = 0; i < 24; i++) {
     glints.push({
-      az: lerp(50, 122, (i + rand() * 0.75) / 24),
+      az: lerp(57, 129, (i + rand() * 0.75) / 24),
       yFrac: lerp(0.718, 0.890, rand()),
       baseW: 5 + rand() * 14,
       phase: rand() * Math.PI * 2,
       speed: 1.4 + rand() * 1.4,
     });
   }
-  // Lake Daniel (South): az 128..161, yFrac 0.645..0.725
+  // Lake Daniel (South): az 135..172, yFrac 0.645..0.725
   for (let i = 0; i < 10; i++) {
     glints.push({
-      az: lerp(130, 159, (i + rand() * 0.7) / 10),
+      az: lerp(137, 170, (i + rand() * 0.7) / 10),
       yFrac: lerp(0.648, 0.722, rand()),
       baseW: 4 + rand() * 10,
       phase: rand() * Math.PI * 2,
@@ -2646,8 +2649,8 @@ function drawBreckenridgeNightLights(
 
   ctx.save();
 
-  // 1. 10-Story Burch Hotel cream-stucco windows (az 332.0..341.2, yFrac 0.265..0.555)
-  drawLitWindows(
+  // 1. Quiet-Town Sunk-In Architectural Windows (8 measured panes, zero floating glow blobs)
+  drawRecessedTownWindows(
     ctx,
     metrics,
     geom,
@@ -2655,13 +2658,12 @@ function drawBreckenridgeNightLights(
     lightsAlpha,
     animTime,
     prefersReducedMotion,
-    BURCH_HOTEL_WINDOWS,
-    1.1
+    QUIET_TOWN_WINDOWS
   );
 
-  // 1B. 16 Individual Vintage Green Marquee Bulbs inside Burch Hotel "B" (az 223.9..225.5)
+  // 1B. 16 Individual Vintage Green Marquee Bulbs inside Burch Hotel "B" (az 246.9..248.5)
   if (lighting.nightFactor > 0.05) {
-    const centerDelta = wrap180(224.7 - viewAz);
+    const centerDelta = wrap180(247.7 - viewAz);
     if (Math.abs(centerDelta) <= FOV_DEG * 0.58) {
       const bStrength = smoothstep(0.05, 0.55, lighting.nightFactor);
       const bulbScale = clamp(metrics.height / 420, 0.78, 1.35);
@@ -2717,50 +2719,31 @@ function drawBreckenridgeNightLights(
     }
   }
 
-  // 2. Stephens County Courthouse (az 240..259) uplight + Walker Street Storefronts (225..231, 256..271)
+  // 2. Antique Courthouse Streetlamp Globe (az 265.70, yFrac 0.6102)
   {
-    const courtDelta = wrap180(249.5 - viewAz);
-    if (Math.abs(courtDelta) <= FOV_DEG * 0.64) {
-      const cx = metrics.width * (0.5 + courtDelta / FOV_DEG);
-      const cy = geom.stripTopY + 0.525 * geom.stripDrawH;
-      const rx = Math.max(18, (9.5 / FOV_DEG) * metrics.width);
-      const ry = Math.max(14, 0.10 * geom.stripDrawH);
-      const uplight = ctx.createRadialGradient(cx, cy + ry * 0.35, 2, cx, cy, Math.max(rx, ry));
-      uplight.addColorStop(0, `rgba(255, 206, 134, ${(0.24 * lightsAlpha).toFixed(3)})`);
-      uplight.addColorStop(0.55, `rgba(255, 180, 96, ${(0.10 * lightsAlpha).toFixed(3)})`);
-      uplight.addColorStop(1, 'rgba(255, 180, 96, 0)');
-      ctx.fillStyle = uplight;
+    const lampDelta = wrap180(COURTHOUSE_STREETLAMP.az - viewAz);
+    if (Math.abs(lampDelta) <= FOV_DEG * 0.56) {
+      const lx = metrics.width * (0.5 + lampDelta / FOV_DEG);
+      const ly = geom.stripTopY + COURTHOUSE_STREETLAMP.yFrac * geom.stripDrawH;
+      const haloR = 9;
+      const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, haloR);
+      glow.addColorStop(0, `rgba(255, 226, 156, ${(0.22 * lightsAlpha).toFixed(3)})`);
+      glow.addColorStop(1, 'rgba(255, 204, 118, 0)');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.arc(lx, ly, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(255, 242, 207, ${(0.94 * lightsAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
-    drawLitWindows(
-      ctx,
-      metrics,
-      geom,
-      viewAz,
-      lightsAlpha,
-      animTime,
-      prefersReducedMotion,
-      COURTHOUSE_WINDOWS,
-      1.0
-    );
-    drawLitWindows(
-      ctx,
-      metrics,
-      geom,
-      viewAz,
-      lightsAlpha,
-      animTime,
-      prefersReducedMotion,
-      WALKER_STOREFRONT_WINDOWS,
-      1.15
-    );
   }
 
-  // 3. 1920s Steel Oil Derrick (az 273.40, yFrac 0.1693) — pulsing red aviation beacon
+  // 3. 1920s Steel Oil Derrick (az 296.40, yFrac 0.1693) — pulsing red aviation beacon
   {
-    const delta = wrap180(273.40 - viewAz);
+    const delta = wrap180(296.40 - viewAz);
     if (Math.abs(delta) <= FOV_DEG * 0.56) {
       const bx = metrics.width * (0.5 + delta / FOV_DEG);
       const by = geom.stripTopY + 0.1693 * geom.stripDrawH;
@@ -3007,10 +2990,10 @@ function drawBreckenridgeTraffic(
   const lightsStrength = clamp01((lighting.nightFactor - 0.12) / 0.55);
   const vpScale = clamp(metrics.width / 860, 0.72, 1.35);
 
-  // 1. Mile-Long Bridge (US-180) over Hubbard Creek Reservoir (East): (56.0, 0.695) -> (120.0, 0.644)
+  // 1. Mile-Long Bridge (US-180) over Hubbard Creek Reservoir (East): (63.0, 0.695) -> (127.0, 0.644)
   {
-    const BRIDGE_AZ_START = 56.0;
-    const BRIDGE_AZ_END = 120.0;
+    const BRIDGE_AZ_START = 63.0;
+    const BRIDGE_AZ_END = 127.0;
     const BRIDGE_SPAN = BRIDGE_AZ_END - BRIDGE_AZ_START;
     const bridgeSlope = Math.atan2(
       (0.644 - 0.695) * geom.stripDrawH,
@@ -3073,7 +3056,7 @@ function drawBreckenridgeTraffic(
     }
   }
 
-  // 2. North FM Country Road: (332.9, 0.635) -> (321.9, 0.725) -> (307.9, 0.870) -> (296.3, 0.990)
+  // 2. North FM Country Road: (348.5, 0.635) -> (339.5, 0.725) -> (328.0, 0.870) -> (318.5, 0.990)
   {
     for (const car of FARM_ROAD_VEHICLES) {
       const rawU = car.t0 + tAnim * car.speedTPerSec;
@@ -3113,6 +3096,422 @@ function drawBreckenridgeTraffic(
       );
     }
   }
+}
+
+function evalWildlifePatrol(u: number): {
+  progress: number;
+  isMoving: boolean;
+  sniffAmt: number;
+} {
+  if (u < 0.32) {
+    const t = smoothstep(0, 0.32, u);
+    return { progress: 0.36 * t, isMoving: true, sniffAmt: 0 };
+  }
+  if (u < 0.46) {
+    const local = (u - 0.32) / 0.14;
+    return { progress: 0.36, isMoving: false, sniffAmt: Math.sin(local * Math.PI) };
+  }
+  if (u < 0.72) {
+    const t = smoothstep(0.46, 0.72, u);
+    return { progress: 0.36 + 0.36 * t, isMoving: true, sniffAmt: 0 };
+  }
+  if (u < 0.84) {
+    const local = (u - 0.72) / 0.12;
+    return { progress: 0.72, isMoving: false, sniffAmt: Math.sin(local * Math.PI) };
+  }
+  const t = smoothstep(0.84, 1.0, u);
+  return { progress: 0.72 + 0.28 * t, isMoving: true, sniffAmt: 0 };
+}
+
+function drawArmadillo(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  facing: 1 | -1,
+  isMoving: boolean,
+  sniffAmt: number,
+  animTime: number,
+  lighting: SkyLighting,
+  alpha: number,
+  isHovered: boolean
+): void {
+  const warmMix = smoothstep(-2, 12, lighting.sunAlt);
+  const duskMix = smoothstep(14, -2, lighting.sunAlt);
+  const shellBase = lerpRgb([118, 92, 68], [136, 108, 80], warmMix);
+  const shellLight = lerpRgb([162, 134, 102], [188, 154, 114], warmMix);
+  const shellDark = lerpRgb([74, 56, 42], [86, 65, 48], warmMix);
+  const rimTint: RGB = lerpRgb([244, 224, 186], [248, 194, 132], duskMix * 0.65);
+
+  const stride = isMoving ? Math.sin(animTime * 9.5) : 0;
+  const bobY = isMoving ? Math.abs(Math.sin(animTime * 9.5)) * 0.9 * scale : 0;
+  const headNod = isMoving
+    ? Math.sin(animTime * 4.5) * 0.04
+    : 0.16 + Math.sin(animTime * 8.2) * 0.09 * sniffAmt;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y - bobY);
+
+  if (isHovered) {
+    ctx.strokeStyle = 'rgba(244, 218, 160, 0.55)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.ellipse(0, -4 * scale, 18 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Soft grass contact shadow
+  ctx.fillStyle = 'rgba(18, 22, 14, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(0, 1.8 * scale, 13.5 * scale, 3.1 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.scale(facing * scale, scale);
+
+  // Segmented armored tail trailing behind
+  ctx.strokeStyle = rgbStr(shellDark, 0.95);
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-9.5, -3.2);
+  ctx.quadraticCurveTo(-14.5, -1.4, -18.2, 0.5);
+  ctx.stroke();
+  ctx.strokeStyle = rgbStr(shellBase, 0.9);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-9.8, -3.4);
+  ctx.quadraticCurveTo(-14.3, -1.7, -17.8, 0.2);
+  ctx.stroke();
+
+  // Four short scuttling legs (back pair darker, front pair slightly brighter)
+  const legPairs: ReadonlyArray<{ lx: number; phase: number; dark: boolean }> = [
+    { lx: -6.2, phase: stride * 2.1, dark: true },
+    { lx: 4.5, phase: -stride * 2.1, dark: true },
+    { lx: -4.4, phase: -stride * 2.1, dark: false },
+    { lx: 6.2, phase: stride * 2.1, dark: false },
+  ];
+  for (const leg of legPairs) {
+    ctx.fillStyle = rgbStr(leg.dark ? shellDark : shellBase, 0.96);
+    ctx.beginPath();
+    ctx.roundRect(leg.lx + leg.phase - 1.2, -3.2, 2.5, 4.6, 1.1);
+    ctx.fill();
+  }
+
+  // Armored carapace dome (painterly warm ochre/brown gradient)
+  const carapaceGrad = ctx.createLinearGradient(-10, -11, 10, -1);
+  carapaceGrad.addColorStop(0, rgbStr(shellBase, 1));
+  carapaceGrad.addColorStop(0.45, rgbStr(shellLight, 1));
+  carapaceGrad.addColorStop(1, rgbStr(shellDark, 1));
+  ctx.fillStyle = carapaceGrad;
+  ctx.beginPath();
+  ctx.moveTo(-10.5, -2.5);
+  ctx.bezierCurveTo(-10.2, -9.8, -4.5, -11.4, 0.5, -11.1);
+  ctx.bezierCurveTo(6.2, -10.8, 9.6, -7.8, 10.1, -2.4);
+  ctx.quadraticCurveTo(0, -1.5, -10.5, -2.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle sunlit top rim on carapace
+  ctx.strokeStyle = rgbStr(rimTint, 0.42);
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-8.4, -5.8);
+  ctx.bezierCurveTo(-5.2, -10.2, 3.8, -10.5, 8.2, -6.0);
+  ctx.stroke();
+
+  // Nine-band curved armor ridges across mid-shell
+  ctx.strokeStyle = rgbStr(shellDark, 0.72);
+  ctx.lineWidth = 0.85;
+  for (let b = -3.8; b <= 3.6; b += 1.48) {
+    ctx.beginPath();
+    ctx.moveTo(b - 0.9, -2.2);
+    ctx.quadraticCurveTo(b - 0.1, -6.9, b + 1.0, -10.4);
+    ctx.stroke();
+  }
+
+  // Pointed armored head & sniffing snout + tall alert ears
+  ctx.save();
+  ctx.translate(8.8, -4.4);
+  ctx.rotate(headNod);
+
+  // Twin leathery upright ears
+  ctx.fillStyle = rgbStr(shellDark, 0.96);
+  ctx.beginPath();
+  ctx.ellipse(-0.3, -3.5, 1.3, 3.1, -0.25, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = rgbStr(shellBase, 0.98);
+  ctx.beginPath();
+  ctx.ellipse(0.9, -3.2, 1.25, 2.9, -0.08, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pointed head/snout
+  ctx.fillStyle = rgbStr(shellLight, 0.98);
+  ctx.beginPath();
+  ctx.moveTo(-1.2, -2.2);
+  ctx.quadraticCurveTo(3.4, -2.0, 7.6, -0.2);
+  ctx.quadraticCurveTo(7.8, 0.7, 6.9, 1.1);
+  ctx.quadraticCurveTo(2.4, 1.9, -1.2, 1.7);
+  ctx.closePath();
+  ctx.fill();
+
+  // Dark beady eye & snout tip
+  ctx.fillStyle = '#241a12';
+  ctx.beginPath();
+  ctx.arc(2.6, -0.6, 0.75, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#473425';
+  ctx.beginPath();
+  ctx.arc(7.3, 0.4, 0.75, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle foreground grass tufts around feet so it sits embedded in the lawn
+  ctx.strokeStyle = 'rgba(72, 86, 46, 0.65)';
+  ctx.lineWidth = 1.0;
+  for (const gx of [-11, -3, 5, 11]) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 2.1);
+    ctx.lineTo(gx - 0.9, -0.8);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawOpossum(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  facing: 1 | -1,
+  isMoving: boolean,
+  sniffAmt: number,
+  animTime: number,
+  alpha: number,
+  isHovered: boolean
+): void {
+  const stride = isMoving ? Math.sin(animTime * 7.8) : 0;
+  const bobY = isMoving ? Math.abs(Math.sin(animTime * 7.8)) * 0.7 * scale : 0;
+  const headPitch = isMoving
+    ? Math.sin(animTime * 3.8) * 0.03
+    : 0.08 + Math.sin(animTime * 6.5) * 0.07 * sniffAmt;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y - bobY);
+
+  if (isHovered) {
+    ctx.strokeStyle = 'rgba(218, 232, 255, 0.58)';
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.ellipse(0, -4 * scale, 18 * scale, 11 * scale, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Soft moonlit contact shadow
+  ctx.fillStyle = 'rgba(6, 10, 18, 0.48)';
+  ctx.beginPath();
+  ctx.ellipse(0, 1.8 * scale, 13.5 * scale, 3.0 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.scale(facing * scale, scale);
+
+  // Long slim curving pinkish-gray prehensile tail
+  ctx.strokeStyle = 'rgba(202, 166, 174, 0.9)';
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-9.2, -3.2);
+  ctx.bezierCurveTo(-13.8, -2.8, -16.8, -0.4, -19.2, -2.0);
+  ctx.stroke();
+
+  // Four dark charcoal-gray opossum feet/legs
+  const feet: ReadonlyArray<{ lx: number; phase: number; dark: boolean }> = [
+    { lx: -6.0, phase: stride * 1.9, dark: true },
+    { lx: 4.4, phase: -stride * 1.9, dark: true },
+    { lx: -4.2, phase: -stride * 1.9, dark: false },
+    { lx: 6.0, phase: stride * 1.9, dark: false },
+  ];
+  for (const foot of feet) {
+    ctx.fillStyle = foot.dark ? '#383d48' : '#4a505e';
+    ctx.beginPath();
+    ctx.roundRect(foot.lx + foot.phase - 1.15, -3.4, 2.3, 4.7, 1.1);
+    ctx.fill();
+  }
+
+  // Shaggy silvery-gray fur body (moonlit cool top highlight, charcoal-gray lower flank)
+  const furGrad = ctx.createLinearGradient(-10, -10.5, 9, -1.5);
+  furGrad.addColorStop(0, '#cfd4dd');
+  furGrad.addColorStop(0.55, '#9ea5b2');
+  furGrad.addColorStop(1, '#6c727f');
+  ctx.fillStyle = furGrad;
+  ctx.beginPath();
+  ctx.moveTo(-10.0, -2.8);
+  ctx.bezierCurveTo(-9.8, -9.2, -4.0, -10.4, 1.0, -9.8);
+  ctx.bezierCurveTo(6.2, -9.2, 8.8, -6.5, 9.2, -2.5);
+  ctx.quadraticCurveTo(0, -1.5, -10.0, -2.8);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle shaggy fur wisps along back
+  ctx.strokeStyle = 'rgba(232, 238, 248, 0.48)';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(-7.2, -7.2);
+  ctx.lineTo(-5.0, -9.2);
+  ctx.lineTo(-2.5, -9.8);
+  ctx.lineTo(0.8, -9.7);
+  ctx.lineTo(4.0, -8.8);
+  ctx.stroke();
+
+  // Pale whitish pointed opossum head, dark rounded ears, pink nose & eye glint
+  ctx.save();
+  ctx.translate(8.4, -4.6);
+  ctx.rotate(headPitch);
+
+  // Dark rounded ears with pale tip highlights
+  ctx.fillStyle = '#2e333e';
+  ctx.beginPath();
+  ctx.ellipse(-0.4, -2.9, 1.5, 2.0, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#383d48';
+  ctx.beginPath();
+  ctx.ellipse(1.1, -2.7, 1.45, 1.95, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(222, 228, 238, 0.72)';
+  ctx.beginPath();
+  ctx.arc(1.2, -4.1, 0.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pale silvery-white pointed face
+  ctx.fillStyle = '#e7ebf2';
+  ctx.beginPath();
+  ctx.moveTo(-1.2, -2.2);
+  ctx.quadraticCurveTo(3.2, -1.9, 6.9, -0.1);
+  ctx.quadraticCurveTo(7.1, 0.7, 6.2, 1.2);
+  ctx.quadraticCurveTo(2.4, 2.0, -1.0, 1.6);
+  ctx.closePath();
+  ctx.fill();
+
+  // Muted-pink nose tip
+  ctx.fillStyle = '#e299a7';
+  ctx.beginPath();
+  ctx.arc(6.6, 0.4, 0.85, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark eye + tiny moonlit catchlight glint
+  ctx.fillStyle = '#191d24';
+  ctx.beginPath();
+  ctx.arc(2.5, -0.5, 0.85, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(248, 250, 255, 0.9)';
+  ctx.beginPath();
+  ctx.arc(2.75, -0.75, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // Moonlit foreground grass tips
+  ctx.strokeStyle = 'rgba(42, 54, 48, 0.72)';
+  ctx.lineWidth = 1.0;
+  for (const gx of [-10, -2, 5, 10]) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 2.1);
+    ctx.lineTo(gx - 0.8, -0.8);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawTexasWildlife(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  geom: PanoramaGeometry,
+  viewAz: number,
+  lighting: SkyLighting,
+  animTime: number,
+  prefersReducedMotion: boolean,
+  isHovered: boolean
+): ScreenWildlife | null {
+  const isDaytime = lighting.sunAlt > -2;
+  const scale = clamp(geom.stripDrawH / 362, 0.85, 1.3);
+
+  let az = 0;
+  let yFrac = 0.895;
+  let facing: 1 | -1 = 1;
+  let isMoving = false;
+  let sniffAmt = 0.6;
+  let alpha = 1;
+
+  if (prefersReducedMotion) {
+    az = isDaytime ? 198 : 250;
+    yFrac = 0.895;
+    facing = isDaytime ? 1 : -1;
+    isMoving = false;
+    sniffAmt = 0.5;
+    alpha = 1;
+  } else {
+    const cycleSec = 23;
+    const activeSec = 18;
+    const cycleIdx = Math.floor(animTime / cycleSec);
+    const cycleT = animTime % cycleSec;
+    if (cycleT >= activeSec) {
+      return null;
+    }
+
+    const zoneIdx = cycleIdx % 2;
+    const dirForward = Math.floor(cycleIdx / 2) % 2 === 0;
+    facing = dirForward ? 1 : -1;
+
+    const zones: readonly [number, number][] = isDaytime
+      ? [
+          [186, 214], // South Meadow
+          [332, 358], // North Ranch
+        ]
+      : [
+          [235, 262], // West Downtown grass edge
+          [184, 210], // South Meadow
+        ];
+
+    const [zMin, zMax] = zones[zoneIdx];
+    const startAz = dirForward ? zMin : zMax;
+    const endAz = dirForward ? zMax : zMin;
+    const patrol = evalWildlifePatrol(cycleT / activeSec);
+    az = lerp(startAz, endAz, patrol.progress);
+    yFrac = 0.895 + Math.sin(patrol.progress * Math.PI * 2 + zoneIdx * 1.3) * 0.004;
+    isMoving = patrol.isMoving;
+    sniffAmt = patrol.sniffAmt;
+    alpha = smoothstep(0, 0.9, cycleT) * smoothstep(activeSec, activeSec - 0.9, cycleT);
+  }
+
+  if (alpha <= 0.02) return null;
+
+  const delta = wrap180(az - viewAz);
+  if (Math.abs(delta) > FOV_DEG * 0.56) return null;
+
+  const x = metrics.width * (0.5 + delta / FOV_DEG);
+  const y = geom.stripTopY + yFrac * geom.stripDrawH;
+  if (y > metrics.height + 16 || y < geom.stripTopY) return null;
+
+  if (isDaytime) {
+    drawArmadillo(ctx, x, y, scale, facing, isMoving, sniffAmt, animTime, lighting, alpha, isHovered);
+    return {
+      name: 'Nine-Banded Armadillo',
+      detail: 'Daytime patrol · Sniffing the Breckenridge grass',
+      x,
+      y: y - 4 * scale,
+    };
+  }
+
+  drawOpossum(ctx, x, y, scale, facing, isMoving, sniffAmt, animTime, alpha, isHovered);
+  return {
+    name: 'Virginia Opossum',
+    detail: 'Nighttime visitor · Midnight Breckenridge patrol',
+    x,
+    y: y - 4 * scale,
+  };
 }
 
 function drawCompassStrip(
@@ -3298,6 +3697,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   let screenSun: ScreenSun | null = null;
   let screenMoon: ScreenMoon | null = null;
   let screenStars: ScreenStar[] = [];
+  let screenWildlife: ScreenWildlife | null = null;
 
   let showCelestialPaths = true;
   let cachedPaths: DailyCelestialPaths = buildDailyCelestialPaths(currentDate);
@@ -3315,6 +3715,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   let hoveredSun = false;
   let hoveredMoon = false;
   let hoveredStarId: number | null = null;
+  let hoveredWildlife = false;
 
   // State emission deduplication
   let lastNotifiedAz = -999;
@@ -3414,7 +3815,8 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         hoveredPlanetId !== null ||
         hoveredSun ||
         hoveredMoon ||
-        hoveredStarId !== null
+        hoveredStarId !== null ||
+        hoveredWildlife
       ) {
         hoveredTarget = null;
         hoveredIss = false;
@@ -3422,6 +3824,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         hoveredSun = false;
         hoveredMoon = false;
         hoveredStarId = null;
+        hoveredWildlife = false;
         sceneCanvas.style.cursor = isDragging ? 'grabbing' : 'grab';
         emitStateIfChanged();
       }
@@ -3434,6 +3837,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     let nextSun = false;
     let nextMoon = false;
     let nextStarId: number | null = null;
+    let nextWildlife = false;
 
     // 1. ISS beacon (highest priority)
     let bestIssDist = SAT_HIT_RADIUS_PX;
@@ -3516,12 +3920,25 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       }
     }
 
+    // 6. Foreground Breckenridge Texas wildlife Easter Eggs
+    if (!nextTarget && screenWildlife) {
+      const d = Math.hypot(screenWildlife.x - pointerX, screenWildlife.y - pointerY);
+      if (d <= WILDLIFE_HIT_RADIUS_PX) {
+        nextWildlife = true;
+        nextTarget = {
+          name: screenWildlife.name,
+          detail: screenWildlife.detail,
+        };
+      }
+    }
+
     const changed =
       nextIss !== hoveredIss ||
       nextPlanetId !== hoveredPlanetId ||
       nextSun !== hoveredSun ||
       nextMoon !== hoveredMoon ||
       nextStarId !== hoveredStarId ||
+      nextWildlife !== hoveredWildlife ||
       nextTarget?.name !== hoveredTarget?.name ||
       nextTarget?.detail !== hoveredTarget?.detail;
 
@@ -3532,6 +3949,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       hoveredSun = nextSun;
       hoveredMoon = nextMoon;
       hoveredStarId = nextStarId;
+      hoveredWildlife = nextWildlife;
       sceneCanvas.style.cursor = nextTarget ? 'pointer' : 'grab';
       emitStateIfChanged();
     }
@@ -3947,6 +4365,18 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
           animTime,
           prefersReducedMotion
         );
+        screenWildlife = drawTexasWildlife(
+          sceneCtx,
+          metrics,
+          panoGeom,
+          viewAzimuth,
+          lighting,
+          animTime,
+          prefersReducedMotion,
+          hoveredWildlife
+        );
+      } else {
+        screenWildlife = null;
       }
 
       // Foreground ISS ghost trace, moving beacon & RISE/Peak/SET pills above panorama
@@ -4134,6 +4564,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         hoveredSun = false;
         hoveredMoon = false;
         hoveredStarId = null;
+        hoveredWildlife = false;
         sceneCanvas.style.cursor = 'grab';
         emitStateIfChanged();
         if (prefersReducedMotion) scheduleFrame();
@@ -4263,6 +4694,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       screenSun = null;
       screenMoon = null;
       screenStars = [];
+      screenWildlife = null;
       activeTracks = [];
       cachedStars = [];
       cachedConstellations = [];
