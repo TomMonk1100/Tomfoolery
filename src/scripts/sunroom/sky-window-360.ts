@@ -5,7 +5,12 @@
  * for Breckenridge, TX (32.7557° N, 98.9023° W).
  */
 
-import { moonIllumination, moonPosition, sunPosition } from '../sky/astro';
+import {
+  moonIllumination,
+  moonPhaseName,
+  moonPosition,
+  sunPosition,
+} from '../sky/astro';
 import {
   projectPlanets,
   type PlanetId,
@@ -60,6 +65,8 @@ export interface SkyWindow360Controller {
   focusPass(pass: VisiblePass): void;
   clearFocusedPass(): void;
   focusPlanet(planetId: PlanetId): ProjectedPlanet | null;
+  setShowCelestialPaths(show: boolean): void;
+  getShowCelestialPaths(): boolean;
   getViewAzimuth(): number;
   getIssPasses(): VisiblePass[];
   getVisiblePlanets(): ProjectedPlanet[];
@@ -83,6 +90,9 @@ const PANO_HORIZON_FRAC = 296 / 508; // 0.582677...
 
 const SAT_HIT_RADIUS_PX = 26;
 const PLANET_HIT_RADIUS_PX = 22;
+const SUN_HIT_RADIUS_PX = 24;
+const MOON_HIT_RADIUS_PX = 24;
+const STAR_HIT_RADIUS_PX = 18;
 const POLARIS_HIP_ID = 11767;
 const PLANET_FOCUS_DURATION_MS = 3800;
 
@@ -105,6 +115,61 @@ interface ScreenPlanet {
   planet: ProjectedPlanet;
   x: number;
   y: number;
+}
+
+interface ScreenSun {
+  x: number;
+  y: number;
+  alt: number;
+  az: number;
+}
+
+interface ScreenMoon {
+  x: number;
+  y: number;
+  alt: number;
+  az: number;
+  fraction: number;
+  waxing: boolean;
+}
+
+interface ScreenStar {
+  star: ProjectedStar;
+  x: number;
+  y: number;
+}
+
+interface CelestialSample {
+  az: number;
+  alt: number;
+  tMs: number;
+}
+
+interface CelestialCrossing {
+  az: number;
+  alt: number;
+  timeLabel: string;
+}
+
+interface DailyCelestialPaths {
+  dayKey: string;
+  sunSamples: CelestialSample[];
+  moonSamples: CelestialSample[];
+  sunrise: CelestialCrossing | null;
+  solarNoon: CelestialCrossing | null;
+  sunset: CelestialCrossing | null;
+  moonrise: CelestialCrossing | null;
+  moonPeak: CelestialCrossing | null;
+  moonset: CelestialCrossing | null;
+}
+
+interface MeteorState {
+  startAz: number;
+  startAlt: number;
+  endAz: number;
+  endAlt: number;
+  age: number;
+  duration: number;
 }
 
 interface LabelBox {
@@ -232,6 +297,16 @@ function seededRand(seed: number): () => number {
 
 function formatMagnitude(mag: number): string {
   return mag < 0 ? `−${Math.abs(mag).toFixed(1)}` : mag.toFixed(1);
+}
+
+function formatSignedDeg(deg: number): string {
+  const r = Math.round(deg);
+  return r >= 0 ? `+${r}°` : `${r}°`;
+}
+
+function capitalizeFirst(text: string): string {
+  if (!text) return text;
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function computeSkyLighting(date: Date, solar: SolarState): SkyLighting {
@@ -875,8 +950,371 @@ function createSkyDomeRenderer(
 }
 
 // ---------------------------------------------------------------------------
-// Layer 2A: Astronomical Sky (Stars, Constellations, Planets, Sun, Moon)
+// Layer 2A: Astronomical Sky (24h Paths, Stars, Constellations, Meteor, Planets, Sun, Moon)
 // ---------------------------------------------------------------------------
+
+const CHICAGO_DAY_FMT =
+  typeof Intl !== 'undefined'
+    ? new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Chicago',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      })
+    : null;
+
+const CHICAGO_TIME_FMT =
+  typeof Intl !== 'undefined'
+    ? new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Chicago',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      })
+    : null;
+
+function getBreckenridgeDayInfo(date: Date): { dayKey: string; midnightMs: number } {
+  if (CHICAGO_DAY_FMT) {
+    try {
+      const parts = CHICAGO_DAY_FMT.formatToParts(date);
+      const getNum = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? NaN);
+      const getStr = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+      const y = getStr('year');
+      const m = getStr('month');
+      const d = getStr('day');
+      const hh = getNum('hour');
+      const mm = getNum('minute');
+      const ss = getNum('second');
+      if (y && m && d && Number.isFinite(hh) && Number.isFinite(mm) && Number.isFinite(ss)) {
+        const elapsedMs = ((hh % 24) * 3600 + mm * 60 + ss) * 1000;
+        const midnightMs = Math.round((date.valueOf() - elapsedMs) / 60_000) * 60_000;
+        return { dayKey: `${y}-${m}-${d}`, midnightMs };
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  const offsetMs = 6 * 3600 * 1000;
+  const shifted = new Date(date.valueOf() - offsetMs);
+  const y = shifted.getUTCFullYear();
+  const m = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getUTCDate()).padStart(2, '0');
+  const midnightMs =
+    Date.UTC(y, shifted.getUTCMonth(), shifted.getUTCDate(), 0, 0, 0) + offsetMs;
+  return { dayKey: `${y}-${m}-${d}`, midnightMs };
+}
+
+function formatLocalShortTime(tMs: number): string {
+  const dt = new Date(tMs);
+  if (CHICAGO_TIME_FMT) {
+    try {
+      return CHICAGO_TIME_FMT.format(dt)
+        .replace(/\s*AM$/i, 'a')
+        .replace(/\s*PM$/i, 'p');
+    } catch {
+      // Fallback below
+    }
+  }
+  const h24 = dt.getHours();
+  const ap = h24 >= 12 ? 'p' : 'a';
+  const h12 = h24 % 12 || 12;
+  const min = String(dt.getMinutes()).padStart(2, '0');
+  return `${h12}:${min}${ap}`;
+}
+
+function buildDailyCelestialPaths(date: Date): DailyCelestialPaths {
+  const { dayKey, midnightMs } = getBreckenridgeDayInfo(date);
+  const stepMs = 15 * 60_000;
+  const count = 97; // 24 hours in 15-minute intervals
+
+  const sunSamples: CelestialSample[] = [];
+  const moonSamples: CelestialSample[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const tMs = midnightMs + i * stepMs;
+    const sampleDate = new Date(tMs);
+    const sp = sunPosition(sampleDate, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+    const mp = moonPosition(sampleDate, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+    sunSamples.push({ az: wrap360(sp.azimuth), alt: sp.altitude, tMs });
+    moonSamples.push({ az: wrap360(mp.azimuth), alt: mp.altitude, tMs });
+  }
+
+  const analyze = (samples: readonly CelestialSample[]) => {
+    let rise: CelestialCrossing | null = null;
+    let set: CelestialCrossing | null = null;
+    let peak: CelestialCrossing | null = null;
+    let maxAlt = -90;
+
+    for (let i = 0; i < samples.length; i++) {
+      const cur = samples[i];
+      if (cur.alt > maxAlt) {
+        maxAlt = cur.alt;
+        if (cur.alt > 0) {
+          peak = { az: cur.az, alt: cur.alt, timeLabel: formatLocalShortTime(cur.tMs) };
+        }
+      }
+      if (i === 0) continue;
+      const prev = samples[i - 1];
+      if (!rise && prev.alt < 0 && cur.alt >= 0) {
+        const frac = (0 - prev.alt) / Math.max(1e-5, cur.alt - prev.alt);
+        const az = wrap360(prev.az + wrap180(cur.az - prev.az) * frac);
+        const tMs = prev.tMs + (cur.tMs - prev.tMs) * frac;
+        rise = { az, alt: 0, timeLabel: formatLocalShortTime(tMs) };
+      } else if (!set && prev.alt >= 0 && cur.alt < 0) {
+        const frac = (0 - prev.alt) / Math.min(-1e-5, cur.alt - prev.alt);
+        const az = wrap360(prev.az + wrap180(cur.az - prev.az) * frac);
+        const tMs = prev.tMs + (cur.tMs - prev.tMs) * frac;
+        set = { az, alt: 0, timeLabel: formatLocalShortTime(tMs) };
+      }
+    }
+
+    return { rise, set, peak };
+  };
+
+  const sunMeta = analyze(sunSamples);
+  const moonMeta = analyze(moonSamples);
+
+  return {
+    dayKey,
+    sunSamples,
+    moonSamples,
+    sunrise: sunMeta.rise,
+    solarNoon: sunMeta.peak,
+    sunset: sunMeta.set,
+    moonrise: moonMeta.rise,
+    moonPeak: moonMeta.peak,
+    moonset: moonMeta.set,
+  };
+}
+
+function drawAboveHorizonPath(
+  ctx: CanvasRenderingContext2D,
+  samples: readonly CelestialSample[],
+  viewAz: number,
+  metrics: ViewportMetrics,
+  strokeStyle: string,
+  lineWidth: number,
+  dash: number[]
+): void {
+  if (samples.length < 2) return;
+
+  ctx.save();
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.setLineDash(dash);
+
+  const visiblePoints: Array<{ az: number; alt: number } | null> = [];
+  for (let i = 0; i < samples.length; i++) {
+    const cur = samples[i];
+    if (i > 0) {
+      const prev = samples[i - 1];
+      if (prev.alt < 0 && cur.alt >= 0) {
+        const frac = (0 - prev.alt) / Math.max(1e-5, cur.alt - prev.alt);
+        visiblePoints.push({
+          az: wrap360(prev.az + wrap180(cur.az - prev.az) * frac),
+          alt: 0,
+        });
+      } else if (prev.alt >= 0 && cur.alt < 0) {
+        const frac = (0 - prev.alt) / Math.min(-1e-5, cur.alt - prev.alt);
+        visiblePoints.push({
+          az: wrap360(prev.az + wrap180(cur.az - prev.az) * frac),
+          alt: 0,
+        });
+        visiblePoints.push(null);
+      }
+    }
+    if (cur.alt >= 0) {
+      visiblePoints.push({ az: cur.az, alt: cur.alt });
+    } else if (visiblePoints.length > 0 && visiblePoints[visiblePoints.length - 1] !== null) {
+      visiblePoints.push(null);
+    }
+  }
+
+  ctx.beginPath();
+  let penDown = false;
+  let prevX = 0;
+
+  for (const pt of visiblePoints) {
+    if (!pt) {
+      penDown = false;
+      continue;
+    }
+    const proj = projectSkyPoint(pt.az, pt.alt, viewAz, metrics);
+    if (!penDown || Math.abs(proj.x - prevX) > metrics.width * 0.45) {
+      ctx.moveTo(proj.x, proj.y);
+    } else {
+      ctx.lineTo(proj.x, proj.y);
+    }
+    prevX = proj.x;
+    penDown = true;
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCelestialPathArcs(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  viewAz: number,
+  lighting: SkyLighting,
+  paths: DailyCelestialPaths
+): void {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, metrics.width, metrics.horizonY + 4);
+  ctx.clip();
+
+  const sunAlpha = lerp(0.18, 0.46, smoothstep(-8, 4, lighting.sunAlt));
+  drawAboveHorizonPath(
+    ctx,
+    paths.sunSamples,
+    viewAz,
+    metrics,
+    `rgba(255, 220, 145, ${sunAlpha.toFixed(3)})`,
+    1.25,
+    [2, 5]
+  );
+
+  const moonAlpha = lerp(0.20, 0.48, smoothstep(6, -6, lighting.sunAlt));
+  drawAboveHorizonPath(
+    ctx,
+    paths.moonSamples,
+    viewAz,
+    metrics,
+    `rgba(198, 214, 248, ${moonAlpha.toFixed(3)})`,
+    1.15,
+    [2, 6]
+  );
+
+  ctx.restore();
+}
+
+function drawCelestialPathLabels(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  viewAz: number,
+  lighting: SkyLighting,
+  paths: DailyCelestialPaths,
+  occupied: LabelBox[]
+): void {
+  const sunAlpha = lerp(0.22, 0.62, smoothstep(-8, 4, lighting.sunAlt));
+  const moonAlpha = lerp(0.24, 0.64, smoothstep(6, -6, lighting.sunAlt));
+  const maxY = metrics.horizonY - 4;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, metrics.width, metrics.horizonY + 4);
+  ctx.clip();
+  ctx.font = '600 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+
+  const markers: Array<{
+    crossing: CelestialCrossing | null;
+    prefix: string;
+    color: string;
+    alpha: number;
+    isPeak: boolean;
+  }> = [
+    { crossing: paths.sunrise, prefix: 'RISE', color: 'rgba(255, 224, 152, 0.95)', alpha: sunAlpha, isPeak: false },
+    { crossing: paths.solarNoon, prefix: 'NOON', color: 'rgba(255, 228, 165, 0.95)', alpha: sunAlpha, isPeak: true },
+    { crossing: paths.sunset, prefix: 'SET', color: 'rgba(255, 214, 142, 0.95)', alpha: sunAlpha, isPeak: false },
+    { crossing: paths.moonrise, prefix: 'MOONRISE', color: 'rgba(206, 220, 250, 0.92)', alpha: moonAlpha, isPeak: false },
+    { crossing: paths.moonset, prefix: 'MOONSET', color: 'rgba(206, 220, 250, 0.92)', alpha: moonAlpha, isPeak: false },
+  ];
+
+  for (const m of markers) {
+    if (!m.crossing) continue;
+    const proj = projectSkyPoint(m.crossing.az, m.crossing.alt, viewAz, metrics);
+    if (Math.abs(proj.deltaAz) > FOV_DEG * 0.49) continue;
+
+    // Subtle tick mark along path / horizon
+    ctx.globalAlpha = m.alpha;
+    ctx.strokeStyle = m.color;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    if (m.isPeak) {
+      ctx.arc(proj.x, proj.y, 2.2, 0, Math.PI * 2);
+    } else {
+      ctx.moveTo(proj.x, metrics.horizonY - 6);
+      ctx.lineTo(proj.x, metrics.horizonY);
+    }
+    ctx.stroke();
+
+    const text = `${m.prefix} ${m.crossing.timeLabel}`;
+    const tw = ctx.measureText(text).width;
+    const h = 11;
+    const baseY = m.isPeak ? proj.y - 12 : metrics.horizonY - 13;
+    const candidates: LabelBox[] = [
+      { x1: proj.x - tw * 0.5, y1: baseY - h * 0.5, x2: proj.x + tw * 0.5, y2: baseY + h * 0.5 },
+      { x1: proj.x + 6, y1: baseY - h * 0.5, x2: proj.x + 6 + tw, y2: baseY + h * 0.5 },
+      { x1: proj.x - 6 - tw, y1: baseY - h * 0.5, x2: proj.x - 6, y2: baseY + h * 0.5 },
+    ];
+    const placed = tryReserveLabelBox(occupied, candidates, metrics.width, maxY);
+    if (!placed) continue;
+
+    const cy = (placed.y1 + placed.y2) * 0.5;
+    ctx.strokeStyle = 'rgba(6, 10, 20, 0.78)';
+    ctx.lineWidth = 2.5;
+    ctx.strokeText(text, placed.x1, cy);
+    ctx.fillStyle = m.color;
+    ctx.fillText(text, placed.x1, cy);
+  }
+
+  ctx.restore();
+}
+
+function drawMeteor(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  viewAz: number,
+  meteor: MeteorState | null
+): void {
+  if (!meteor) return;
+  const p = clamp01(meteor.age / meteor.duration);
+  const fade = smoothstep(0, 0.16, p) * (1 - smoothstep(0.55, 1, p));
+  if (fade <= 0.01) return;
+
+  const headAz = lerp(meteor.startAz, meteor.endAz, p);
+  const headAlt = lerp(meteor.startAlt, meteor.endAlt, p);
+  const tailP = Math.max(0, p - 0.30);
+  const tailAz = lerp(meteor.startAz, meteor.endAz, tailP);
+  const tailAlt = lerp(meteor.startAlt, meteor.endAlt, tailP);
+
+  const head = projectSkyPoint(headAz, headAlt, viewAz, metrics);
+  const tail = projectSkyPoint(tailAz, tailAlt, viewAz, metrics);
+  if (Math.abs(head.deltaAz) > FOV_DEG * 0.6 && Math.abs(tail.deltaAz) > FOV_DEG * 0.6) return;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, metrics.width, metrics.horizonY);
+  ctx.clip();
+
+  const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+  grad.addColorStop(0, 'rgba(214, 232, 255, 0)');
+  grad.addColorStop(0.65, `rgba(255, 240, 205, ${(0.55 * fade).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(255, 255, 255, ${(0.95 * fade).toFixed(3)})`);
+
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(tail.x, tail.y);
+  ctx.lineTo(head.x, head.y);
+  ctx.stroke();
+
+  ctx.fillStyle = `rgba(255, 255, 255, ${(0.95 * fade).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.arc(head.x, head.y, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
 
 function drawStarsAndConstellations(
   ctx: CanvasRenderingContext2D,
@@ -887,16 +1325,19 @@ function drawStarsAndConstellations(
   animTime: number,
   prefersReducedMotion: boolean,
   stars: ProjectedStar[],
-  constellations: ProjectedConstellation[]
+  constellations: ProjectedConstellation[],
+  hoveredStarId: number | null
 ): {
   majorStarCandidates: Array<{ star: ProjectedStar; x: number; y: number; alpha: number }>;
   constellationCandidates: Array<{ name: string; x: number; y: number; alpha: number }>;
+  hoverableStars: ScreenStar[];
 } {
   const majorStarCandidates: Array<{ star: ProjectedStar; x: number; y: number; alpha: number }> = [];
   const constellationCandidates: Array<{ name: string; x: number; y: number; alpha: number }> = [];
+  const hoverableStars: ScreenStar[] = [];
 
   if (starAlpha <= 0.01) {
-    return { majorStarCandidates, constellationCandidates };
+    return { majorStarCandidates, constellationCandidates, hoverableStars };
   }
 
   ctx.save();
@@ -1010,6 +1451,16 @@ function drawStarsAndConstellations(
       }
     }
 
+    if (
+      starAlpha > 0.12 &&
+      star.name &&
+      (star.mag <= 1.45 || star.id === POLARIS_HIP_ID) &&
+      star.altitude > 3 &&
+      Math.abs(pos.deltaAz) <= FOV_DEG * 0.54
+    ) {
+      hoverableStars.push({ star, x: pos.x, y: pos.y });
+    }
+
     ctx.globalAlpha = alpha;
     ctx.fillStyle = isMajorStar ? '#ffffff' : star.color;
     ctx.beginPath();
@@ -1022,21 +1473,31 @@ function drawStarsAndConstellations(
       ctx.lineWidth = 0.95;
       ctx.stroke();
     }
+
+    if (hoveredStarId === star.id) {
+      ctx.globalAlpha = clamp01(0.45 + alpha * 0.5);
+      ctx.strokeStyle = '#e8f1ff';
+      ctx.lineWidth = 1.35;
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, Math.max(10, radius * 3.4), 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
-  return { majorStarCandidates, constellationCandidates };
+  return { majorStarCandidates, constellationCandidates, hoverableStars };
 }
 
 function drawSunAndCrepuscularRays(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
   viewAz: number,
-  lighting: SkyLighting
-): void {
-  if (lighting.sunAlt <= -4) return;
+  lighting: SkyLighting,
+  isHovered: boolean
+): ScreenSun | null {
+  if (lighting.sunAlt <= -4) return null;
   const pos = projectSkyPoint(lighting.sunAz, lighting.sunAlt, viewAz, metrics);
-  if (Math.abs(pos.deltaAz) > 74) return;
+  if (Math.abs(pos.deltaAz) > 74) return null;
 
   const vis = smoothstep(-4, 3, lighting.sunAlt);
   ctx.save();
@@ -1088,7 +1549,19 @@ function drawSunAndCrepuscularRays(
   ctx.arc(pos.x, pos.y, discR, 0, Math.PI * 2);
   ctx.fill();
 
+  if (isHovered && lighting.sunAlt >= -2) {
+    ctx.strokeStyle = 'rgba(255, 240, 190, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, discR + 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.restore();
+  if (lighting.sunAlt >= -2 && Math.abs(pos.deltaAz) <= FOV_DEG * 0.54) {
+    return { x: pos.x, y: pos.y, alt: lighting.sunAlt, az: lighting.sunAz };
+  }
+  return null;
 }
 
 function drawMoon(
@@ -1096,11 +1569,12 @@ function drawMoon(
   metrics: ViewportMetrics,
   viewAz: number,
   date: Date,
-  lighting: SkyLighting
-): void {
-  if (lighting.moonAlt <= -2) return;
+  lighting: SkyLighting,
+  isHovered: boolean
+): ScreenMoon | null {
+  if (lighting.moonAlt <= -2) return null;
   const pos = projectSkyPoint(lighting.moonAz, lighting.moonAlt, viewAz, metrics);
-  if (Math.abs(pos.deltaAz) > 65) return;
+  if (Math.abs(pos.deltaAz) > 65) return null;
 
   const { fraction, waxing } = moonIllumination(date);
   const altFade = smoothstep(-2, 4, lighting.moonAlt);
@@ -1121,6 +1595,14 @@ function drawMoon(
   ctx.beginPath();
   ctx.arc(pos.x, pos.y, haloR, 0, Math.PI * 2);
   ctx.fill();
+
+  if (isHovered) {
+    ctx.strokeStyle = 'rgba(224, 236, 255, 0.88)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, r + 5.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   ctx.beginPath();
   ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
@@ -1149,6 +1631,17 @@ function drawMoon(
   }
 
   ctx.restore();
+  if (Math.abs(pos.deltaAz) <= FOV_DEG * 0.54) {
+    return {
+      x: pos.x,
+      y: pos.y,
+      alt: lighting.moonAlt,
+      az: lighting.moonAz,
+      fraction,
+      waxing,
+    };
+  }
+  return null;
 }
 
 function planetVisibilityAlpha(planet: ProjectedPlanet, sunAlt: number): number {
@@ -1555,18 +2048,15 @@ function drawFocusedPassBadges(
   ctx.restore();
 }
 
-function drawIssOverlay(
+function drawIssBackArcs(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
   viewAz: number,
   tracks: readonly SatelliteTrack[],
   focusedPass: VisiblePass | null,
   isHovered: boolean,
-  animTime: number,
-  prefersReducedMotion: boolean,
   occupiedBoxes: LabelBox[]
-): { beacons: ScreenBeacon[]; combinedPeakSatId: number | null } {
-  const beacons: ScreenBeacon[] = [];
+): { combinedPeakSatId: number | null } {
   let combinedPeakSatId: number | null = null;
 
   if (focusedPass) {
@@ -1593,13 +2083,84 @@ function drawIssOverlay(
     const pos = projectSkyPoint(track.current.az, track.current.alt, viewAz, metrics);
     if (pos.x < -16 || pos.x > metrics.width + 16 || pos.y > metrics.horizonY + 6) continue;
 
+    // Reserve ISS pill box ahead of planet/star/constellation label placement
+    const isCombinedPeak = combinedPeakSatId === track.sat.id;
+    const text = isCombinedPeak
+      ? `ISS · ${Math.round(track.current.alt)}° Peak`
+      : `ISS · ${Math.round(track.current.alt)}°`;
+    ctx.save();
+    ctx.font = '600 10.5px system-ui, -apple-system, sans-serif';
+    const tw = ctx.measureText(text).width;
+    ctx.restore();
+    const pw = tw + 14;
+    const ph = 18;
+    const lx = clamp(pos.x + 10, 6, metrics.width - pw - 6);
+    const ly = clamp(pos.y - ph * 0.5, 8, metrics.horizonY - ph - 6);
+    occupiedBoxes.push({ x1: lx, y1: ly, x2: lx + pw, y2: ly + ph });
+  }
+
+  return { combinedPeakSatId };
+}
+
+function drawIssForegroundOverlay(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  viewAz: number,
+  tracks: readonly SatelliteTrack[],
+  focusedPass: VisiblePass | null,
+  combinedPeakSatId: number | null,
+  isHovered: boolean,
+  animTime: number,
+  prefersReducedMotion: boolean,
+  occupiedBoxes: LabelBox[]
+): ScreenBeacon[] {
+  const beacons: ScreenBeacon[] = [];
+
+  // 1. Subtle dashed golden ghost trace over the panorama so path remains traceable behind tall buildings
+  const drawGhostArc = (points: readonly SatellitePoint[], alpha: number) => {
+    const segments = splitWrapSegments(points, viewAz, metrics);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, metrics.width, metrics.horizonY + 4);
+    ctx.clip();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = ISS_COLOR;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.25;
+
+    for (const seg of segments) {
+      ctx.beginPath();
+      ctx.moveTo(seg[0].x, seg[0].y);
+      for (let i = 1; i < seg.length; i++) {
+        ctx.lineTo(seg[i].x, seg[i].y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  if (focusedPass) {
+    drawGhostArc(focusedPass.points, 0.36);
+  }
+  for (const track of tracks) {
+    if (focusedPass?.sat.id === track.sat.id) continue;
+    drawGhostArc(track.points, isHovered ? 0.35 : 0.28);
+  }
+
+  // 2. Crisp moving ISS beacon, halo, and pill above the panorama
+  for (const track of tracks) {
+    if (track.current.alt <= -0.5) continue;
+    const pos = projectSkyPoint(track.current.az, track.current.alt, viewAz, metrics);
+    if (pos.x < -16 || pos.x > metrics.width + 16 || pos.y > metrics.horizonY + 6) continue;
+
     beacons.push({ track, x: pos.x, y: pos.y });
 
     const pulse = prefersReducedMotion ? 1 : 1 + 0.28 * Math.sin(animTime * 3.4);
     const baseR = 4.4;
 
     ctx.save();
-    // Pulsing golden ISS star-beacon halo
     const glowR = baseR * (isHovered ? 5.2 : 3.8) * pulse;
     const glow = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, glowR);
     glow.addColorStop(0, ISS_COLOR);
@@ -1611,7 +2172,6 @@ function drawIssOverlay(
     ctx.arc(pos.x, pos.y, glowR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp beacon core
     ctx.globalAlpha = 1;
     ctx.fillStyle = track.current.sunlit ? '#ffffff' : '#96a6bf';
     ctx.strokeStyle = ISS_COLOR;
@@ -1621,7 +2181,6 @@ function drawIssOverlay(
     ctx.fill();
     ctx.stroke();
 
-    // Single deduplicated ISS pill
     const isCombinedPeak = combinedPeakSatId === track.sat.id;
     const text = isCombinedPeak
       ? `ISS · ${Math.round(track.current.alt)}° Peak`
@@ -1633,10 +2192,8 @@ function drawIssOverlay(
     const lx = clamp(pos.x + 10, 6, metrics.width - pw - 6);
     const ly = clamp(pos.y - ph * 0.5, 8, metrics.horizonY - ph - 6);
 
-    occupiedBoxes.push({ x1: lx, y1: ly, x2: lx + pw, y2: ly + ph });
-
-    ctx.fillStyle = isHovered || isCombinedPeak ? 'rgba(18, 28, 46, 0.92)' : 'rgba(10, 16, 28, 0.82)';
-    ctx.strokeStyle = isHovered || isCombinedPeak ? ISS_COLOR : 'rgba(255, 217, 125, 0.42)';
+    ctx.fillStyle = isHovered || isCombinedPeak ? 'rgba(18, 28, 46, 0.92)' : 'rgba(10, 16, 28, 0.84)';
+    ctx.strokeStyle = isHovered || isCombinedPeak ? ISS_COLOR : 'rgba(255, 217, 125, 0.45)';
     ctx.lineWidth = isHovered || isCombinedPeak ? 1.3 : 1;
     ctx.beginPath();
     ctx.roundRect(lx, ly, pw, ph, 9);
@@ -1651,7 +2208,19 @@ function drawIssOverlay(
     ctx.restore();
   }
 
-  return { beacons, combinedPeakSatId };
+  // 3. Focused pass RISE / Peak / SET badges crisp above panorama
+  if (focusedPass) {
+    drawFocusedPassBadges(
+      ctx,
+      focusedPass,
+      viewAz,
+      metrics,
+      combinedPeakSatId !== null,
+      occupiedBoxes
+    );
+  }
+
+  return beacons;
 }
 
 // ---------------------------------------------------------------------------
@@ -1946,6 +2515,123 @@ function drawWestTexasBirds(
   ctx.restore();
 }
 
+const EXACT_GREEN_B_BULBS: readonly { az: number; yFrac: number; phase: number }[] = [
+  { az: 336.9, yFrac: 0.0602, phase: 0.0 },
+  { az: 336.9, yFrac: 0.0698, phase: 0.4 },
+  { az: 336.9, yFrac: 0.0794, phase: 0.8 },
+  { az: 336.9, yFrac: 0.0893, phase: 1.2 },
+  { az: 336.9, yFrac: 0.0992, phase: 1.6 },
+  { az: 336.9, yFrac: 0.1089, phase: 2.0 },
+  { az: 337.4, yFrac: 0.0598, phase: 2.4 },
+  { az: 337.9, yFrac: 0.0602, phase: 2.8 },
+  { az: 338.4, yFrac: 0.0648, phase: 3.2 },
+  { az: 338.4, yFrac: 0.0736, phase: 3.6 },
+  { az: 337.9, yFrac: 0.0813, phase: 4.0 },
+  { az: 337.4, yFrac: 0.0823, phase: 4.4 },
+  { az: 338.5, yFrac: 0.0900, phase: 4.8 },
+  { az: 338.5, yFrac: 0.0996, phase: 5.2 },
+  { az: 338.1, yFrac: 0.1085, phase: 5.6 },
+  { az: 337.6, yFrac: 0.1092, phase: 6.0 },
+];
+
+interface WaterGlintSeed {
+  az: number;
+  yFrac: number;
+  baseW: number;
+  phase: number;
+  speed: number;
+}
+
+function buildWaterGlints(): WaterGlintSeed[] {
+  const rand = seededRand(76424);
+  const glints: WaterGlintSeed[] = [];
+  // Hubbard Creek Reservoir: az 236..310, yFrac 0.715..0.895
+  for (let i = 0; i < 24; i++) {
+    glints.push({
+      az: lerp(237, 309, (i + rand() * 0.75) / 24),
+      yFrac: lerp(0.718, 0.890, rand()),
+      baseW: 5 + rand() * 14,
+      phase: rand() * Math.PI * 2,
+      speed: 1.4 + rand() * 1.4,
+    });
+  }
+  // Lake Daniel: az 188..226, yFrac 0.655..0.730
+  for (let i = 0; i < 10; i++) {
+    glints.push({
+      az: lerp(190, 224, (i + rand() * 0.7) / 10),
+      yFrac: lerp(0.658, 0.726, rand()),
+      baseW: 4 + rand() * 10,
+      phase: rand() * Math.PI * 2,
+      speed: 1.3 + rand() * 1.3,
+    });
+  }
+  return glints;
+}
+
+const WATER_GLINT_SEEDS = buildWaterGlints();
+
+function drawWaterShimmer(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  geom: PanoramaGeometry,
+  viewAz: number,
+  lighting: SkyLighting,
+  animTime: number,
+  prefersReducedMotion: boolean
+): void {
+  const sunMode = lighting.sunAlt > -4;
+  const moonMode = !sunMode && lighting.moonAlt > 2 && lighting.moonFrac > 0.12;
+
+  const reflectorAz = sunMode ? lighting.sunAz : lighting.moonAz;
+  const modeStrength = sunMode
+    ? smoothstep(-4, 6, lighting.sunAlt)
+    : moonMode
+      ? smoothstep(-4, -9, lighting.sunAlt) *
+        smoothstep(2, 10, lighting.moonAlt) *
+        (0.28 + 0.72 * lighting.moonFrac) *
+        0.72
+      : 0.10;
+
+  if (modeStrength <= 0.02) return;
+
+  const glintColor: RGB = sunMode
+    ? lerpRgb([255, 198, 122], [255, 246, 214], lighting.dayFactor)
+    : moonMode
+      ? [218, 232, 255]
+      : [148, 174, 218];
+
+  const vpScale = clamp(metrics.width / 860, 0.72, 1.35);
+  const t = prefersReducedMotion ? 0 : animTime;
+
+  ctx.save();
+  for (const g of WATER_GLINT_SEEDS) {
+    const delta = wrap180(g.az - viewAz);
+    if (Math.abs(delta) > FOV_DEG * 0.56) continue;
+
+    const angDiff = Math.abs(wrap180(g.az - reflectorAz));
+    const colBoost = Math.exp(-(angDiff * angDiff) / (2 * 24 * 24));
+    const intensity = modeStrength * (0.18 + 0.82 * colBoost);
+
+    const rippleX = prefersReducedMotion ? 0 : Math.sin(t * g.speed + g.phase) * 3.4;
+    const twinkle = prefersReducedMotion
+      ? 0.88
+      : 0.58 + 0.42 * Math.sin(t * (g.speed * 1.45) + g.phase * 1.7);
+
+    const x = metrics.width * (0.5 + delta / FOV_DEG) + rippleX;
+    const y = geom.stripTopY + g.yFrac * geom.stripDrawH;
+    const w = clamp(g.baseW * (0.65 + 0.55 * colBoost) * vpScale, 4, 22);
+    const h = lerp(1.0, 1.75, colBoost);
+    const a = clamp01(intensity * twinkle * 0.54);
+    if (a <= 0.015) continue;
+
+    ctx.fillStyle = rgbStr(glintColor, a);
+    ctx.beginPath();
+    ctx.roundRect(x - w * 0.5, y - h * 0.5, w, h, h * 0.5);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawBreckenridgeNightLights(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
@@ -1974,37 +2660,60 @@ function drawBreckenridgeNightLights(
     1.1
   );
 
-  // 1B. Iconic Glowing Emerald-Green Buckaroos "B" on Burch Hotel roof (az 338.15, yCenterFrac 0.0581)
+  // 1B. 16 Individual Vintage Green Marquee Bulbs inside Burch Hotel "B" (az 336.9..338.5)
   if (lighting.nightFactor > 0.05) {
-    const bDelta = wrap180(338.15 - viewAz);
-    if (Math.abs(bDelta) <= FOV_DEG * 0.56) {
-      const bx = metrics.width * (0.5 + bDelta / FOV_DEG);
-      const by = geom.stripTopY + 0.0581 * geom.stripDrawH;
-      const bHeight = Math.max(10, (0.1102 - 0.0059) * geom.stripDrawH);
+    const centerDelta = wrap180(337.7 - viewAz);
+    if (Math.abs(centerDelta) <= FOV_DEG * 0.58) {
       const bStrength = smoothstep(0.05, 0.55, lighting.nightFactor);
+      const bulbScale = clamp(metrics.height / 420, 0.78, 1.35);
 
-      const outerR = bHeight * 1.45;
-      const emeraldAura = ctx.createRadialGradient(bx, by, 1, bx, by, outerR);
-      emeraldAura.addColorStop(0, `rgba(62, 255, 142, ${(0.52 * bStrength).toFixed(3)})`);
-      emeraldAura.addColorStop(0.42, `rgba(34, 232, 114, ${(0.24 * bStrength).toFixed(3)})`);
-      emeraldAura.addColorStop(1, 'rgba(34, 232, 114, 0)');
-      ctx.fillStyle = emeraldAura;
+      // Subtle warm-emerald ambient rooftop spill behind the sign
+      const spillX = metrics.width * (0.5 + centerDelta / FOV_DEG);
+      const spillY = geom.stripTopY + 0.084 * geom.stripDrawH;
+      const spillR = Math.max(18, 0.085 * geom.stripDrawH);
+      const roofSpill = ctx.createRadialGradient(spillX, spillY, 1, spillX, spillY, spillR);
+      roofSpill.addColorStop(0, `rgba(34, 224, 112, ${(0.14 * bStrength).toFixed(3)})`);
+      roofSpill.addColorStop(1, 'rgba(34, 224, 112, 0)');
+      ctx.fillStyle = roofSpill;
       ctx.beginPath();
-      ctx.arc(bx, by, outerR, 0, Math.PI * 2);
+      ctx.arc(spillX, spillY, spillR, 0, Math.PI * 2);
       ctx.fill();
 
+      // 16 individual bulbs traced cleanly with 'lighter' blend mode
       ctx.save();
-      ctx.font = `900 ${Math.round(bHeight * 0.88)}px Georgia, "Times New Roman", serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = `rgba(34, 232, 114, ${(0.95 * bStrength).toFixed(3)})`;
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = `rgba(52, 246, 130, ${(0.92 * bStrength).toFixed(3)})`;
-      ctx.fillText('B', bx, by + 0.5);
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = `rgba(186, 255, 212, ${(0.45 * bStrength).toFixed(3)})`;
-      ctx.lineWidth = 0.75;
-      ctx.strokeText('B', bx, by + 0.5);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const bulb of EXACT_GREEN_B_BULBS) {
+        const delta = wrap180(bulb.az - viewAz);
+        if (Math.abs(delta) > FOV_DEG * 0.56) continue;
+        const bx = metrics.width * (0.5 + delta / FOV_DEG);
+        const by = geom.stripTopY + bulb.yFrac * geom.stripDrawH;
+        const twinkle = prefersReducedMotion
+          ? 1
+          : 0.90 + 0.10 * Math.sin(animTime * 2.1 + bulb.phase);
+        const a = clamp01(bStrength * twinkle);
+
+        const haloR = 6.5 * bulbScale;
+        const halo = ctx.createRadialGradient(bx, by, 0, bx, by, haloR);
+        halo.addColorStop(0, `rgba(34, 212, 108, ${(0.38 * a).toFixed(3)})`);
+        halo.addColorStop(0.55, `rgba(34, 197, 94, ${(0.15 * a).toFixed(3)})`);
+        halo.addColorStop(1, 'rgba(34, 197, 94, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(bx, by, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp green glass bulb core
+        ctx.fillStyle = `rgba(74, 222, 128, ${(0.92 * a).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.8 * bulbScale, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Incandescent mint-white filament pinpoint
+        ctx.fillStyle = `rgba(236, 253, 245, ${(0.96 * a).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(bx, by, 0.75 * bulbScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
   }
@@ -2587,6 +3296,16 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   let activeTracks: SatelliteTrack[] = [];
   let screenBeacons: ScreenBeacon[] = [];
   let screenPlanets: ScreenPlanet[] = [];
+  let screenSun: ScreenSun | null = null;
+  let screenMoon: ScreenMoon | null = null;
+  let screenStars: ScreenStar[] = [];
+
+  let showCelestialPaths = true;
+  let cachedPaths: DailyCelestialPaths = buildDailyCelestialPaths(currentDate);
+
+  let activeMeteor: MeteorState | null = null;
+  let meteorCooldownSec = 6.5;
+  const meteorRand = seededRand(42019);
 
   // Pointer hover state
   let pointerX: number | null = null;
@@ -2594,6 +3313,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   let hoveredTarget: SkyWindow360State['hoveredTarget'] = null;
   let hoveredIss = false;
   let hoveredPlanetId: PlanetId | null = null;
+  let hoveredSun = false;
+  let hoveredMoon = false;
+  let hoveredStarId: number | null = null;
 
   // State emission deduplication
   let lastNotifiedAz = -999;
@@ -2678,29 +3400,49 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     visiblePlanets = cachedPlanets.filter((p) => p.altitude > 1 && p.elongationDeg > 7);
   };
 
+  const refreshCelestialPaths = () => {
+    const { dayKey } = getBreckenridgeDayInfo(currentDate);
+    if (cachedPaths.dayKey !== dayKey) {
+      cachedPaths = buildDailyCelestialPaths(currentDate);
+    }
+  };
+
   const updateHoverHitTest = () => {
     if (pointerX === null || pointerY === null || isDragging) {
-      if (hoveredTarget !== null || hoveredIss || hoveredPlanetId !== null) {
+      if (
+        hoveredTarget !== null ||
+        hoveredIss ||
+        hoveredPlanetId !== null ||
+        hoveredSun ||
+        hoveredMoon ||
+        hoveredStarId !== null
+      ) {
         hoveredTarget = null;
         hoveredIss = false;
         hoveredPlanetId = null;
+        hoveredSun = false;
+        hoveredMoon = false;
+        hoveredStarId = null;
         sceneCanvas.style.cursor = isDragging ? 'grabbing' : 'grab';
         emitStateIfChanged();
       }
       return;
     }
 
-    let bestDist = Infinity;
     let nextTarget: SkyWindow360State['hoveredTarget'] = null;
     let nextIss = false;
     let nextPlanetId: PlanetId | null = null;
+    let nextSun = false;
+    let nextMoon = false;
+    let nextStarId: number | null = null;
 
+    // 1. ISS beacon (highest priority)
+    let bestIssDist = SAT_HIT_RADIUS_PX;
     for (const b of screenBeacons) {
       const d = Math.hypot(b.x - pointerX, b.y - pointerY);
-      if (d <= SAT_HIT_RADIUS_PX && d < bestDist) {
-        bestDist = d;
+      if (d <= bestIssDist) {
+        bestIssDist = d;
         nextIss = true;
-        nextPlanetId = null;
         const alt = Math.round(b.track.current.alt);
         const az = Math.round(b.track.current.az);
         const status = b.track.current.sunlit ? 'Sunlit' : 'Shadow';
@@ -2711,24 +3453,76 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       }
     }
 
-    for (const sp of screenPlanets) {
-      const d = Math.hypot(sp.x - pointerX, sp.y - pointerY);
-      if (d <= PLANET_HIT_RADIUS_PX && d < bestDist) {
-        bestDist = d;
-        nextIss = false;
-        nextPlanetId = sp.planet.id;
-        const alt = Math.round(sp.planet.altitude);
-        const az = Math.round(sp.planet.azimuth);
+    // 2. Visible planets
+    if (!nextTarget) {
+      let bestPlanetDist = PLANET_HIT_RADIUS_PX;
+      for (const sp of screenPlanets) {
+        const d = Math.hypot(sp.x - pointerX, sp.y - pointerY);
+        if (d <= bestPlanetDist) {
+          bestPlanetDist = d;
+          nextPlanetId = sp.planet.id;
+          const alt = Math.round(sp.planet.altitude);
+          const az = Math.round(sp.planet.azimuth);
+          nextTarget = {
+            name: sp.planet.name,
+            detail: `Alt ${alt}° · Az ${az}° ${compassFromAzimuth(az)} · Mag ${formatMagnitude(sp.planet.magnitude)}`,
+          };
+        }
+      }
+    }
+
+    // 3. The Sun
+    if (!nextTarget && screenSun) {
+      const d = Math.hypot(screenSun.x - pointerX, screenSun.y - pointerY);
+      if (d <= SUN_HIT_RADIUS_PX) {
+        nextSun = true;
+        const az = Math.round(screenSun.az);
         nextTarget = {
-          name: sp.planet.name,
-          detail: `Alt ${alt}° · Az ${az}° ${compassFromAzimuth(az)} · Mag ${formatMagnitude(sp.planet.magnitude)}`,
+          name: 'The Sun',
+          detail: `Alt ${formatSignedDeg(screenSun.alt)} · Az ${az}° (${compassFromAzimuth(az)}) · ${currentSolar.phaseLabel}`,
         };
+      }
+    }
+
+    // 4. The Moon
+    if (!nextTarget && screenMoon) {
+      const d = Math.hypot(screenMoon.x - pointerX, screenMoon.y - pointerY);
+      if (d <= MOON_HIT_RADIUS_PX) {
+        nextMoon = true;
+        const pct = Math.round(screenMoon.fraction * 100);
+        const phase = capitalizeFirst(moonPhaseName(screenMoon.fraction, screenMoon.waxing));
+        const az = Math.round(screenMoon.az);
+        nextTarget = {
+          name: 'The Moon',
+          detail: `${phase} (${pct}% lit) · Alt ${formatSignedDeg(screenMoon.alt)} · Az ${az}°`,
+        };
+      }
+    }
+
+    // 5. Major named stars
+    if (!nextTarget) {
+      let bestStarDist = STAR_HIT_RADIUS_PX;
+      for (const ss of screenStars) {
+        const d = Math.hypot(ss.x - pointerX, ss.y - pointerY);
+        if (d <= bestStarDist && ss.star.name) {
+          bestStarDist = d;
+          nextStarId = ss.star.id;
+          const az = Math.round(ss.star.azimuth);
+          const northNote = ss.star.id === POLARIS_HIP_ID ? ' · North Star' : '';
+          nextTarget = {
+            name: ss.star.name,
+            detail: `Mag ${formatMagnitude(ss.star.mag)} · Alt ${formatSignedDeg(ss.star.altitude)} · Az ${az}° (${compassFromAzimuth(az)})${northNote}`,
+          };
+        }
       }
     }
 
     const changed =
       nextIss !== hoveredIss ||
       nextPlanetId !== hoveredPlanetId ||
+      nextSun !== hoveredSun ||
+      nextMoon !== hoveredMoon ||
+      nextStarId !== hoveredStarId ||
       nextTarget?.name !== hoveredTarget?.name ||
       nextTarget?.detail !== hoveredTarget?.detail;
 
@@ -2736,6 +3530,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       hoveredTarget = nextTarget;
       hoveredIss = nextIss;
       hoveredPlanetId = nextPlanetId;
+      hoveredSun = nextSun;
+      hoveredMoon = nextMoon;
+      hoveredStarId = nextStarId;
       sceneCanvas.style.cursor = nextTarget ? 'pointer' : 'grab';
       emitStateIfChanged();
     }
@@ -2992,20 +3789,59 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       const starAlpha = smoothstep(2, -9.5, lighting.sunAlt);
       const deepNightBoost = smoothstep(-5, -11, lighting.sunAlt);
       refreshStars();
-      const { majorStarCandidates, constellationCandidates } = drawStarsAndConstellations(
-        sceneCtx,
-        metrics,
-        viewAzimuth,
-        starAlpha,
-        deepNightBoost,
-        animTime,
-        prefersReducedMotion,
-        cachedStars,
-        cachedConstellations
-      );
+      const { majorStarCandidates, constellationCandidates, hoverableStars } =
+        drawStarsAndConstellations(
+          sceneCtx,
+          metrics,
+          viewAzimuth,
+          starAlpha,
+          deepNightBoost,
+          animTime,
+          prefersReducedMotion,
+          cachedStars,
+          cachedConstellations,
+          hoveredStarId
+        );
+      screenStars = hoverableStars;
 
-      drawSunAndCrepuscularRays(sceneCtx, metrics, viewAzimuth, lighting);
-      drawMoon(sceneCtx, metrics, viewAzimuth, currentDate, lighting);
+      // Subtle Bortle-3 Shooting Star (only when sunAlt < -12 and motion enabled)
+      if (lighting.sunAlt < -12 && !prefersReducedMotion) {
+        if (activeMeteor) {
+          activeMeteor.age += dt;
+          if (activeMeteor.age >= activeMeteor.duration) {
+            activeMeteor = null;
+          }
+        } else {
+          meteorCooldownSec -= dt;
+          if (meteorCooldownSec <= 0) {
+            const dirSign = meteorRand() > 0.5 ? 1 : -1;
+            const startAz = wrap360(viewAzimuth + (meteorRand() - 0.5) * 66);
+            const startAlt = 34 + meteorRand() * 38;
+            const spanAz = (14 + meteorRand() * 10) * dirSign;
+            const dropAlt = 8 + meteorRand() * 7;
+            activeMeteor = {
+              startAz,
+              startAlt,
+              endAz: startAz + spanAz,
+              endAlt: Math.max(16, startAlt - dropAlt),
+              age: 0,
+              duration: 0.65,
+            };
+            meteorCooldownSec = 18 + meteorRand() * 8;
+          }
+        }
+        drawMeteor(sceneCtx, metrics, viewAzimuth, activeMeteor);
+      } else {
+        activeMeteor = null;
+      }
+
+      if (showCelestialPaths) {
+        refreshCelestialPaths();
+        drawCelestialPathArcs(sceneCtx, metrics, viewAzimuth, lighting, cachedPaths);
+      }
+
+      screenSun = drawSunAndCrepuscularRays(sceneCtx, metrics, viewAzimuth, lighting, hoveredSun);
+      screenMoon = drawMoon(sceneCtx, metrics, viewAzimuth, currentDate, lighting, hoveredMoon);
       drawWestTexasBirds(
         sceneCtx,
         metrics,
@@ -3037,18 +3873,15 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
       refreshTracks();
       const occupiedBoxes: LabelBox[] = [];
-      const { beacons, combinedPeakSatId } = drawIssOverlay(
+      const { combinedPeakSatId } = drawIssBackArcs(
         sceneCtx,
         metrics,
         viewAzimuth,
         activeTracks,
         focusedPass,
         hoveredIss,
-        animTime,
-        prefersReducedMotion,
         occupiedBoxes
       );
-      screenBeacons = beacons;
 
       // Reserve peak badge box before placing planet & star labels so nothing overlaps
       if (focusedPass && combinedPeakSatId === null) {
@@ -3073,10 +3906,30 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         constellationCandidates
       );
 
-      // Seamless 360° Breckenridge Illustrated Panorama + Horizon Haze + Night Lights + Traffic
+      if (showCelestialPaths) {
+        drawCelestialPathLabels(
+          sceneCtx,
+          metrics,
+          viewAzimuth,
+          lighting,
+          cachedPaths,
+          occupiedBoxes
+        );
+      }
+
+      // Seamless 360° Breckenridge Illustrated Panorama + Horizon Haze + Water Shimmer + Night Lights + Traffic
       drawHorizonHazeRibbon(sceneCtx, metrics, viewAzimuth, lighting);
       const panoGeom = renderBreckenridgePanorama(sceneCtx, lighting);
       if (panoGeom) {
+        drawWaterShimmer(
+          sceneCtx,
+          metrics,
+          panoGeom,
+          viewAzimuth,
+          lighting,
+          animTime,
+          prefersReducedMotion
+        );
         drawBreckenridgeNightLights(
           sceneCtx,
           metrics,
@@ -3097,17 +3950,19 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         );
       }
 
-      // Draw focused pass RISE / SET / Peak badges cleanly above horizon silhouette
-      if (focusedPass) {
-        drawFocusedPassBadges(
-          sceneCtx,
-          focusedPass,
-          viewAzimuth,
-          metrics,
-          combinedPeakSatId !== null,
-          occupiedBoxes
-        );
-      }
+      // Foreground ISS ghost trace, moving beacon & RISE/Peak/SET pills above panorama
+      screenBeacons = drawIssForegroundOverlay(
+        sceneCtx,
+        metrics,
+        viewAzimuth,
+        activeTracks,
+        focusedPass,
+        combinedPeakSatId,
+        hoveredIss,
+        animTime,
+        prefersReducedMotion,
+        occupiedBoxes
+      );
 
       drawCompassStrip(sceneCtx, metrics, viewAzimuth);
       sceneCtx.restore();
@@ -3277,6 +4132,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         hoveredTarget = null;
         hoveredIss = false;
         hoveredPlanetId = null;
+        hoveredSun = false;
+        hoveredMoon = false;
+        hoveredStarId = null;
         sceneCanvas.style.cursor = 'grab';
         emitStateIfChanged();
         if (prefersReducedMotion) scheduleFrame();
@@ -3361,6 +4219,17 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       return { ...target };
     },
 
+    setShowCelestialPaths(show: boolean): void {
+      if (showCelestialPaths === show) return;
+      showCelestialPaths = show;
+      needsStaticRedraw = true;
+      scheduleFrame();
+    },
+
+    getShowCelestialPaths(): boolean {
+      return showCelestialPaths;
+    },
+
     getViewAzimuth(): number {
       return wrap360(viewAzimuth);
     },
@@ -3392,6 +4261,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       }
       screenBeacons = [];
       screenPlanets = [];
+      screenSun = null;
+      screenMoon = null;
+      screenStars = [];
       activeTracks = [];
       cachedStars = [];
       cachedConstellations = [];

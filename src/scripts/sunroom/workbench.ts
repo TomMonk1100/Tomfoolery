@@ -271,6 +271,7 @@ export function initSunroomWorkbench(): void {
   const telemetryPill = root.querySelector<HTMLElement>('[data-sky-telemetry]');
   const landmarkEl = root.querySelector<HTMLElement>('[data-sky-landmark]');
   const dirButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sky-dir]'));
+  const pathsToggleBtn = root.querySelector<HTMLButtonElement>('[data-sky-paths-toggle]');
   const issPassesListEl = root.querySelector<HTMLElement>('[data-iss-passes-list]');
   const issPassesSourceEl = root.querySelector<HTMLElement>('[data-iss-passes-source]');
   const issOverheadBadge = root.querySelector<HTMLElement>('[data-iss-overhead]');
@@ -636,6 +637,22 @@ export function initSunroomWorkbench(): void {
         sky360.setViewAzimuth(dirDeg, true);
         playDialTick(0.95);
       }
+    }, { signal });
+  }
+
+  if (pathsToggleBtn) {
+    let showPaths = sky360 ? sky360.getShowCelestialPaths() : true;
+    pathsToggleBtn.setAttribute('aria-pressed', showPaths ? 'true' : 'false');
+    pathsToggleBtn.addEventListener('click', () => {
+      showPaths = !showPaths;
+      pathsToggleBtn.setAttribute('aria-pressed', showPaths ? 'true' : 'false');
+      sky360?.setShowCelestialPaths(showPaths);
+      playDialTick(showPaths ? 1.08 : 0.88);
+      sayPip(
+        showPaths
+          ? 'Showing the 24-hour Sun & Moon paths across the sky.'
+          : 'Hid the 24-hour Sun & Moon arcs for an uncluttered sky.'
+      );
     }, { signal });
   }
 

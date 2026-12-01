@@ -357,6 +357,24 @@
   outline-offset: 2px;
 }
 
+[data-sky-paths-toggle][aria-pressed="true"] {
+  background: color-mix(in oklch, var(--color-accent-mid) 18%, var(--color-surface));
+  border-color: color-mix(in oklch, var(--color-accent-mid) 75%, var(--color-line));
+  color: var(--color-gold-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-accent-mid) 28%, transparent);
+}
+
+[data-sky-paths-toggle][aria-pressed="false"] {
+  background: var(--color-surface);
+  border-color: var(--color-line);
+  color: var(--color-muted);
+}
+
+[data-sky-paths-toggle][aria-pressed="false"]:hover {
+  color: var(--color-ink);
+  border-color: var(--color-accent);
+}
+
 /* 24-Hour Solar Scrubber Row */
 .sunroom-scrubber {
   display: flex;
