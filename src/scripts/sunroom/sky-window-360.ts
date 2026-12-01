@@ -253,16 +253,16 @@ function compassFromAzimuth(az: number): string {
 
 function landmarkFromAzimuth(az: number): string {
   const w = wrap360(az);
-  if (w >= 325 || w < 35) {
-    return 'Downtown Breckenridge · Burch Hotel, Courthouse & Oil Derrick';
-  }
-  if (w >= 35 && w < 130) {
+  if (w >= 298 || w < 42) {
     return 'Stephens County Ranch Road · Longhorns, Windmill & Pumpjack';
   }
-  if (w >= 130 && w < 232) {
+  if (w >= 42 && w < 128) {
+    return 'Hubbard Creek Reservoir · The Mile-Long Bridge (US-180)';
+  }
+  if (w >= 128 && w < 205) {
     return 'Oak Country Meadow · Scout, Theo & Lake Daniel';
   }
-  return 'Hubbard Creek Reservoir · The Mile-Long Bridge (US-180)';
+  return 'Downtown Breckenridge · Burch Hotel, Courthouse & Oil Derrick';
 }
 
 function lerpRgb(a: RGB, b: RGB, t: number): RGB {
@@ -529,7 +529,7 @@ void main() {
   vec3 nightHorizon = vec3(0.078, 0.125, 0.220);
   vec3 nightSky = mix(nightHorizon, nightZenith, smoothstep(0.0, 0.62, altNorm));
 
-  float wnwAlign = max(cos(azRad - radians(335.0)), 0.0);
+  float wnwAlign = max(cos(azRad - radians(247.0)), 0.0);
   float townGlow = pow(wnwAlign, 4.0) * exp(-max(altClamped, 0.0) * 0.14);
   nightSky += vec3(0.21, 0.13, 0.07) * townGlow * 0.62;
 
@@ -2231,9 +2231,8 @@ function buildBurchHotelWindows(): LitWindow[] {
   const rand = seededRand(192901);
   const windows: LitWindow[] = [];
   const tints = ['#ffd782', '#ffbe5c', '#ffe6a6', '#ffc970'];
-  // 10-Story Burch Hotel cream-stucco floors BELOW dark-brown crown fascia:
-  // az 332.0..341.2, yFrac 0.265..0.555
-  const bayAzimuths = [332.25, 333.95, 335.65, 337.35, 339.05, 340.75];
+  // 10-Story Burch Hotel cream-stucco floors BELOW dark-brown crown fascia (SW 219..228, yFrac 0.265..0.555)
+  const bayAzimuths = [219.25, 220.95, 222.65, 224.35, 226.05, 227.75];
   const floors = 9;
   for (let f = 0; f < floors; f++) {
     const yFrac = lerp(0.268, 0.548, f / (floors - 1));
@@ -2259,26 +2258,26 @@ function buildBurchHotelWindows(): LitWindow[] {
 const BURCH_HOTEL_WINDOWS = buildBurchHotelWindows();
 
 const WALKER_STOREFRONT_WINDOWS: readonly LitWindow[] = [
-  { az: 338.8, yFrac: 0.556, wDeg: 0.9, hFrac: 0.020, tint: '#ffc773', alpha: 0.78, phase: 0.4 },
-  { az: 340.6, yFrac: 0.558, wDeg: 1.1, hFrac: 0.020, tint: '#ffe09c', alpha: 0.85, phase: 1.7 },
-  { az: 342.4, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffb95e', alpha: 0.72, phase: 2.9 },
-  { az: 10.4, yFrac: 0.554, wDeg: 1.0, hFrac: 0.020, tint: '#ffd282', alpha: 0.80, phase: 0.8 },
-  { az: 12.8, yFrac: 0.558, wDeg: 1.2, hFrac: 0.020, tint: '#ffe3a8', alpha: 0.75, phase: 2.1 },
-  { az: 15.6, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffc36e', alpha: 0.82, phase: 3.5 },
-  { az: 18.8, yFrac: 0.560, wDeg: 1.1, hFrac: 0.019, tint: '#ffd68a', alpha: 0.74, phase: 4.2 },
-  { az: 21.8, yFrac: 0.562, wDeg: 0.9, hFrac: 0.018, tint: '#ffb960', alpha: 0.70, phase: 5.1 },
+  { az: 225.8, yFrac: 0.556, wDeg: 0.9, hFrac: 0.020, tint: '#ffc773', alpha: 0.78, phase: 0.4 },
+  { az: 227.6, yFrac: 0.558, wDeg: 1.1, hFrac: 0.020, tint: '#ffe09c', alpha: 0.85, phase: 1.7 },
+  { az: 229.4, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffb95e', alpha: 0.72, phase: 2.9 },
+  { az: 257.4, yFrac: 0.554, wDeg: 1.0, hFrac: 0.020, tint: '#ffd282', alpha: 0.80, phase: 0.8 },
+  { az: 259.8, yFrac: 0.558, wDeg: 1.2, hFrac: 0.020, tint: '#ffe3a8', alpha: 0.75, phase: 2.1 },
+  { az: 262.6, yFrac: 0.556, wDeg: 0.9, hFrac: 0.019, tint: '#ffc36e', alpha: 0.82, phase: 3.5 },
+  { az: 265.8, yFrac: 0.560, wDeg: 1.1, hFrac: 0.019, tint: '#ffd68a', alpha: 0.74, phase: 4.2 },
+  { az: 268.8, yFrac: 0.562, wDeg: 0.9, hFrac: 0.018, tint: '#ffb960', alpha: 0.70, phase: 5.1 },
 ];
 
 const COURTHOUSE_WINDOWS: readonly LitWindow[] = [
-  { az: 356.2, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd88a', alpha: 0.78, phase: 0.5 },
-  { az: 358.4, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffe4a8', alpha: 0.84, phase: 1.1 },
-  { az: 1.4, yFrac: 0.518, wDeg: 0.56, hFrac: 0.022, tint: '#ffe8b4', alpha: 0.82, phase: 2.2 },
-  { az: 4.5, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd584', alpha: 0.76, phase: 3.1 },
-  { az: 7.2, yFrac: 0.488, wDeg: 0.52, hFrac: 0.019, tint: '#ffc972', alpha: 0.72, phase: 4.4 },
+  { az: 243.2, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd88a', alpha: 0.78, phase: 0.5 },
+  { az: 245.4, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffe4a8', alpha: 0.84, phase: 1.1 },
+  { az: 248.4, yFrac: 0.518, wDeg: 0.56, hFrac: 0.022, tint: '#ffe8b4', alpha: 0.82, phase: 2.2 },
+  { az: 251.5, yFrac: 0.482, wDeg: 0.52, hFrac: 0.021, tint: '#ffd584', alpha: 0.76, phase: 3.1 },
+  { az: 254.2, yFrac: 0.488, wDeg: 0.52, hFrac: 0.019, tint: '#ffc972', alpha: 0.72, phase: 4.4 },
 ];
 
 const BARN_LANTERN = {
-  az: 100.5,
+  az: 359.8,
   yFrac: 0.61,
 } as const;
 
@@ -2291,10 +2290,10 @@ const BRIDGE_VEHICLES: readonly BridgeVehicle[] = [
 ];
 
 const FARM_ROAD_WAYPOINTS: ReadonlyArray<readonly [number, number]> = [
-  [78.5, 0.635],
-  [69.5, 0.725],
-  [58.0, 0.870],
-  [48.5, 0.990],
+  [332.9, 0.635],
+  [321.9, 0.725],
+  [307.9, 0.870],
+  [296.3, 0.990],
 ];
 
 const FARM_ROAD_VEHICLES: readonly FarmRoadVehicle[] = [
@@ -2412,7 +2411,7 @@ function drawWestTexasBirds(
     const dayBirdAlpha = smoothstep(-0.5, 3.0, lighting.sunAlt);
     const birdCol = lerpRgb([46, 36, 32], [28, 30, 38], lighting.dayFactor);
 
-    // 2 Soaring Hawks over East ranch hills & South oak meadow (az 100..185, alt 16..32)
+    // 2 Soaring Hawks over North ranch hills & South oak meadow
     const hawks: ReadonlyArray<{
       centerAz: number;
       centerAlt: number;
@@ -2422,13 +2421,13 @@ function drawWestTexasBirds(
       phase: number;
       spanPx: number;
     }> = [
-      { centerAz: 126, centerAlt: 25, rxDeg: 16, ryDeg: 5.0, speed: 0.14, phase: 0.4, spanPx: 14 },
-      { centerAz: 162, centerAlt: 21, rxDeg: 14, ryDeg: 4.2, speed: 0.11, phase: 2.7, spanPx: 12 },
+      { centerAz: 31, centerAlt: 25, rxDeg: 16, ryDeg: 5.0, speed: 0.14, phase: 0.4, spanPx: 14 },
+      { centerAz: 166, centerAlt: 21, rxDeg: 14, ryDeg: 4.2, speed: 0.11, phase: 2.7, spanPx: 12 },
     ];
 
     for (const h of hawks) {
       const ang = t * h.speed + h.phase;
-      const az = h.centerAz + Math.sin(ang) * h.rxDeg;
+      const az = wrap360(h.centerAz + Math.sin(ang) * h.rxDeg);
       const alt = h.centerAlt + Math.sin(ang * 2) * h.ryDeg;
       const proj = projectSkyPoint(az, alt, viewAz, metrics);
       if (Math.abs(proj.deltaAz) > FOV_DEG * 0.56) continue;
@@ -2452,9 +2451,9 @@ function drawWestTexasBirds(
       ctx.restore();
     }
 
-    // Loose flock of 6 distant lake birds drifting across Hubbard Creek Reservoir & Lake Daniel (az 198..292, alt 5..15)
-    const LAKE_AZ_MIN = 198;
-    const LAKE_AZ_MAX = 292;
+    // Loose flock of 6 distant lake birds drifting across Hubbard Creek Reservoir & Lake Daniel (az 46..156, alt 5..15)
+    const LAKE_AZ_MIN = 46;
+    const LAKE_AZ_MAX = 156;
     const LAKE_SPAN = LAKE_AZ_MAX - LAKE_AZ_MIN;
     for (let i = 0; i < 6; i++) {
       const rawU = (0.12 + i * 0.145 + t * (0.011 + (i % 2) * 0.003)) % 1;
@@ -2479,14 +2478,14 @@ function drawWestTexasBirds(
     }
   }
 
-  // 2. Dusk Twilight (sunAlt between -5 and +2.5): 5-6 agile dusk swifts / bats above South oak meadow (az 145..210, alt 4..14)
+  // 2. Dusk Twilight (sunAlt between -5 and +2.5): 5-6 agile dusk swifts / bats above South oak meadow (az 135..200, alt 4..14)
   if (lighting.sunAlt > -5.2 && lighting.sunAlt < 2.8) {
     const swiftAlpha =
       smoothstep(-5.2, -2.5, lighting.sunAlt) * (1 - smoothstep(0.2, 2.8, lighting.sunAlt));
     if (swiftAlpha > 0.02) {
       for (let i = 0; i < 6; i++) {
         const phase = i * 1.25;
-        const az = 177.5 + Math.sin(t * (0.42 + (i % 3) * 0.09) + phase) * 29;
+        const az = 167.5 + Math.sin(t * (0.42 + (i % 3) * 0.09) + phase) * 29;
         const alt = 8.8 + Math.sin(t * (0.95 + (i % 2) * 0.3) + phase * 1.7) * 4.2;
         const proj = projectSkyPoint(az, alt, viewAz, metrics);
         if (Math.abs(proj.deltaAz) > FOV_DEG * 0.56) continue;
@@ -2516,22 +2515,22 @@ function drawWestTexasBirds(
 }
 
 const EXACT_GREEN_B_BULBS: readonly { az: number; yFrac: number; phase: number }[] = [
-  { az: 336.9, yFrac: 0.0602, phase: 0.0 },
-  { az: 336.9, yFrac: 0.0698, phase: 0.4 },
-  { az: 336.9, yFrac: 0.0794, phase: 0.8 },
-  { az: 336.9, yFrac: 0.0893, phase: 1.2 },
-  { az: 336.9, yFrac: 0.0992, phase: 1.6 },
-  { az: 336.9, yFrac: 0.1089, phase: 2.0 },
-  { az: 337.4, yFrac: 0.0598, phase: 2.4 },
-  { az: 337.9, yFrac: 0.0602, phase: 2.8 },
-  { az: 338.4, yFrac: 0.0648, phase: 3.2 },
-  { az: 338.4, yFrac: 0.0736, phase: 3.6 },
-  { az: 337.9, yFrac: 0.0813, phase: 4.0 },
-  { az: 337.4, yFrac: 0.0823, phase: 4.4 },
-  { az: 338.5, yFrac: 0.0900, phase: 4.8 },
-  { az: 338.5, yFrac: 0.0996, phase: 5.2 },
-  { az: 338.1, yFrac: 0.1085, phase: 5.6 },
-  { az: 337.6, yFrac: 0.1092, phase: 6.0 },
+  { az: 223.9, yFrac: 0.0602, phase: 0.0 },
+  { az: 223.9, yFrac: 0.0698, phase: 0.4 },
+  { az: 223.9, yFrac: 0.0794, phase: 0.8 },
+  { az: 223.9, yFrac: 0.0893, phase: 1.2 },
+  { az: 223.9, yFrac: 0.0992, phase: 1.6 },
+  { az: 223.9, yFrac: 0.1089, phase: 2.0 },
+  { az: 224.4, yFrac: 0.0598, phase: 2.4 },
+  { az: 224.9, yFrac: 0.0602, phase: 2.8 },
+  { az: 225.4, yFrac: 0.0648, phase: 3.2 },
+  { az: 225.4, yFrac: 0.0736, phase: 3.6 },
+  { az: 224.9, yFrac: 0.0813, phase: 4.0 },
+  { az: 224.4, yFrac: 0.0823, phase: 4.4 },
+  { az: 225.5, yFrac: 0.0900, phase: 4.8 },
+  { az: 225.5, yFrac: 0.0996, phase: 5.2 },
+  { az: 225.1, yFrac: 0.1085, phase: 5.6 },
+  { az: 224.6, yFrac: 0.1092, phase: 6.0 },
 ];
 
 interface WaterGlintSeed {
@@ -2545,21 +2544,21 @@ interface WaterGlintSeed {
 function buildWaterGlints(): WaterGlintSeed[] {
   const rand = seededRand(76424);
   const glints: WaterGlintSeed[] = [];
-  // Hubbard Creek Reservoir: az 236..310, yFrac 0.715..0.895
+  // Hubbard Creek Reservoir (East): az 49..123, yFrac 0.715..0.895
   for (let i = 0; i < 24; i++) {
     glints.push({
-      az: lerp(237, 309, (i + rand() * 0.75) / 24),
+      az: lerp(50, 122, (i + rand() * 0.75) / 24),
       yFrac: lerp(0.718, 0.890, rand()),
       baseW: 5 + rand() * 14,
       phase: rand() * Math.PI * 2,
       speed: 1.4 + rand() * 1.4,
     });
   }
-  // Lake Daniel: az 188..226, yFrac 0.655..0.730
+  // Lake Daniel (South): az 128..161, yFrac 0.645..0.725
   for (let i = 0; i < 10; i++) {
     glints.push({
-      az: lerp(190, 224, (i + rand() * 0.7) / 10),
-      yFrac: lerp(0.658, 0.726, rand()),
+      az: lerp(130, 159, (i + rand() * 0.7) / 10),
+      yFrac: lerp(0.648, 0.722, rand()),
       baseW: 4 + rand() * 10,
       phase: rand() * Math.PI * 2,
       speed: 1.3 + rand() * 1.3,
@@ -2660,9 +2659,9 @@ function drawBreckenridgeNightLights(
     1.1
   );
 
-  // 1B. 16 Individual Vintage Green Marquee Bulbs inside Burch Hotel "B" (az 336.9..338.5)
+  // 1B. 16 Individual Vintage Green Marquee Bulbs inside Burch Hotel "B" (az 223.9..225.5)
   if (lighting.nightFactor > 0.05) {
-    const centerDelta = wrap180(337.7 - viewAz);
+    const centerDelta = wrap180(224.7 - viewAz);
     if (Math.abs(centerDelta) <= FOV_DEG * 0.58) {
       const bStrength = smoothstep(0.05, 0.55, lighting.nightFactor);
       const bulbScale = clamp(metrics.height / 420, 0.78, 1.35);
@@ -2718,9 +2717,9 @@ function drawBreckenridgeNightLights(
     }
   }
 
-  // 2. Stephens County Courthouse (az 353..12) uplight + Walker Street Storefronts (338..344, 9..24)
+  // 2. Stephens County Courthouse (az 240..259) uplight + Walker Street Storefronts (225..231, 256..271)
   {
-    const courtDelta = wrap180(2.5 - viewAz);
+    const courtDelta = wrap180(249.5 - viewAz);
     if (Math.abs(courtDelta) <= FOV_DEG * 0.64) {
       const cx = metrics.width * (0.5 + courtDelta / FOV_DEG);
       const cy = geom.stripTopY + 0.525 * geom.stripDrawH;
@@ -2759,9 +2758,9 @@ function drawBreckenridgeNightLights(
     );
   }
 
-  // 3. 1920s Steel Oil Derrick (az 26.40, yFrac 0.1693) — pulsing red aviation beacon
+  // 3. 1920s Steel Oil Derrick (az 273.40, yFrac 0.1693) — pulsing red aviation beacon
   {
-    const delta = wrap180(26.40 - viewAz);
+    const delta = wrap180(273.40 - viewAz);
     if (Math.abs(delta) <= FOV_DEG * 0.56) {
       const bx = metrics.width * (0.5 + delta / FOV_DEG);
       const by = geom.stripTopY + 0.1693 * geom.stripDrawH;
@@ -3008,10 +3007,10 @@ function drawBreckenridgeTraffic(
   const lightsStrength = clamp01((lighting.nightFactor - 0.12) / 0.55);
   const vpScale = clamp(metrics.width / 860, 0.72, 1.35);
 
-  // 1. Mile-Long Bridge (US-180): exact roadway line (243, 0.695) -> (307, 0.644)
+  // 1. Mile-Long Bridge (US-180) over Hubbard Creek Reservoir (East): (56.0, 0.695) -> (120.0, 0.644)
   {
-    const BRIDGE_AZ_START = 243;
-    const BRIDGE_AZ_END = 307;
+    const BRIDGE_AZ_START = 56.0;
+    const BRIDGE_AZ_END = 120.0;
     const BRIDGE_SPAN = BRIDGE_AZ_END - BRIDGE_AZ_START;
     const bridgeSlope = Math.atan2(
       (0.644 - 0.695) * geom.stripDrawH,
@@ -3074,7 +3073,7 @@ function drawBreckenridgeTraffic(
     }
   }
 
-  // 2. East FM Country Road: (78.5, 0.635) -> (69.5, 0.725) -> (58.0, 0.870) -> (48.5, 0.990)
+  // 2. North FM Country Road: (332.9, 0.635) -> (321.9, 0.725) -> (307.9, 0.870) -> (296.3, 0.990)
   {
     for (const car of FARM_ROAD_VEHICLES) {
       const rawU = car.t0 + tAnim * car.speedTPerSec;

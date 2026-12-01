@@ -303,15 +303,24 @@ export function initSunroomWorkbench(): void {
   }
 
   function syncDirButtons(viewAzimuth: number): void {
+    const normAz = ((viewAzimuth % 360) + 360) % 360;
     for (const btn of dirButtons) {
       const rawDir = btn.dataset.skyDir ?? '';
       let isPressed = false;
       if (rawDir === 'sun') {
-        isPressed = angularDistanceDeg(viewAzimuth, activeSolar.azimuth) < 10;
+        isPressed = angularDistanceDeg(normAz, activeSolar.azimuth) < 10;
       } else {
         const dirDeg = Number.parseFloat(rawDir);
-        if (Number.isFinite(dirDeg)) {
-          isPressed = angularDistanceDeg(viewAzimuth, dirDeg) < 12;
+        if (dirDeg === 0) {
+          isPressed = normAz >= 305 || normAz < 42;
+        } else if (dirDeg === 85) {
+          isPressed = normAz >= 42 && normAz < 128;
+        } else if (dirDeg === 170) {
+          isPressed = normAz >= 128 && normAz < 205;
+        } else if (dirDeg === 247) {
+          isPressed = normAz >= 205 && normAz < 305;
+        } else if (Number.isFinite(dirDeg)) {
+          isPressed = angularDistanceDeg(normAz, dirDeg) < 20;
         }
       }
       btn.setAttribute('aria-pressed', isPressed ? 'true' : 'false');
@@ -606,7 +615,7 @@ export function initSunroomWorkbench(): void {
     sky360 = createSkyWindow360({
       skyCanvas: skyGlCanvas,
       sceneCanvas: skySceneCanvas,
-      initialAzimuth: 180,
+      initialAzimuth: 247,
       onStateChange: (state) => {
         syncCompassUi(state);
       },
