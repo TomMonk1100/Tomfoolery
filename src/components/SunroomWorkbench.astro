@@ -109,7 +109,8 @@ const archiveStars = [
       </div>
     </div>
 
-    <div class="sunroom-workbench__window-wrap">
+    <div class="sunroom-vista-backdrop" data-sky-backdrop hidden aria-hidden="true"></div>
+    <div class="sunroom-workbench__window-wrap" data-sky-window-wrap>
       <div class="sunroom-vista sunroom-raking-card">
         <div class="sunroom-vista__viewport">
           <canvas class="sunroom-vista__gl" data-sky-gl aria-hidden="true"></canvas>
@@ -126,6 +127,31 @@ const archiveStars = [
             270° W · drag 360°
           </span>
           <div class="sunroom-vista__telemetry" data-sky-telemetry hidden aria-live="polite"></div>
+          <div class="sunroom-vista__actions">
+            <button
+              type="button"
+              class="sunroom-vista__action-btn"
+              data-sky-expand
+              aria-expanded="false"
+              aria-label="Expand Breckenridge Sky Window to theater view"
+              title="Expand Sky Window to big theater view"
+            >
+              <span aria-hidden="true" data-sky-expand-icon>⤢</span>
+              <span data-sky-expand-label>Expand</span>
+            </button>
+            <button
+              type="button"
+              class="sunroom-vista__action-btn"
+              data-sky-fullscreen
+              hidden
+              aria-pressed="false"
+              aria-label="Enter browser fullscreen"
+              title="Toggle native fullscreen"
+            >
+              <span aria-hidden="true">⛶</span>
+              <span data-sky-fullscreen-label>Fullscreen</span>
+            </button>
+          </div>
         </div>
       </div>
 

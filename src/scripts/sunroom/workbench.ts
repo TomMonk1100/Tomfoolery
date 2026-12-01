@@ -160,6 +160,12 @@ function getPassKey(pass: VisiblePass): string {
 }
 
 export function teardownSunroomWorkbench(): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.remove('is-sky-expanded');
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }
   if (sky360) {
     sky360.destroy();
     sky360 = null;
@@ -265,6 +271,13 @@ export function initSunroomWorkbench(): void {
   }
 
   // --- 2. Live 360° Breckenridge Sky Viewport, Observatory Deck, ISS & Planets ---
+  const windowWrap = root.querySelector<HTMLElement>('[data-sky-window-wrap]');
+  const skyBackdrop = root.querySelector<HTMLElement>('[data-sky-backdrop]');
+  const expandBtn = root.querySelector<HTMLButtonElement>('[data-sky-expand]');
+  const expandIconEl = root.querySelector<HTMLElement>('[data-sky-expand-icon]');
+  const expandLabelEl = root.querySelector<HTMLElement>('[data-sky-expand-label]');
+  const fullscreenBtn = root.querySelector<HTMLButtonElement>('[data-sky-fullscreen]');
+  const fullscreenLabelEl = root.querySelector<HTMLElement>('[data-sky-fullscreen-label]');
   const skyGlCanvas = root.querySelector<HTMLCanvasElement>('[data-sky-gl]');
   const skySceneCanvas = root.querySelector<HTMLCanvasElement>('[data-sky-window]');
   const skyBadge = root.querySelector<HTMLElement>('[data-sky-window-badge]');
@@ -629,6 +642,100 @@ export function initSunroomWorkbench(): void {
     renderIssPassChips(sky360.getIssPasses(), 'fallback');
     renderPlanetChips(sky360.getVisiblePlanets());
   }
+
+  let isExpanded = false;
+
+  function syncFullscreenUi(): void {
+    if (!fullscreenBtn) return;
+    const isFs = Boolean(windowWrap && document.fullscreenElement === windowWrap);
+    fullscreenBtn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+    if (fullscreenLabelEl) {
+      fullscreenLabelEl.textContent = isFs ? 'Exit Fullscreen' : 'Fullscreen';
+    }
+    fullscreenBtn.setAttribute(
+      'aria-label',
+      isFs ? 'Exit browser fullscreen' : 'Enter browser fullscreen'
+    );
+  }
+
+  function setExpanded(next: boolean): void {
+    if (!windowWrap || isExpanded === next) return;
+    isExpanded = next;
+    windowWrap.classList.toggle('is-expanded', next);
+    document.documentElement.classList.toggle('is-sky-expanded', next);
+    if (skyBackdrop) {
+      skyBackdrop.hidden = !next;
+    }
+    if (expandBtn) {
+      expandBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      expandBtn.setAttribute(
+        'aria-label',
+        next
+          ? 'Close theater view and return to sunroom workbench'
+          : 'Expand Breckenridge Sky Window to theater view'
+      );
+      expandBtn.title = next
+        ? 'Close theater view'
+        : 'Expand Sky Window to big theater view';
+    }
+    if (expandIconEl) {
+      expandIconEl.textContent = next ? '✕' : '⤢';
+    }
+    if (expandLabelEl) {
+      expandLabelEl.textContent = next ? 'Close' : 'Expand';
+    }
+    if (fullscreenBtn) {
+      fullscreenBtn.hidden = !(next && Boolean(document.fullscreenEnabled));
+    }
+    if (!next && document.fullscreenElement === windowWrap) {
+      document.exitFullscreen().catch(() => {});
+    }
+    syncFullscreenUi();
+    playDialTick(next ? 1.12 : 0.88);
+    sayPip(
+      next
+        ? 'Big sky mode — drag 360°, scrub the sun, or hunt for the armadillo and opossum!'
+        : 'Back to the sunroom workbench.'
+    );
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
+
+  if (expandBtn && windowWrap) {
+    expandBtn.addEventListener('click', () => {
+      setExpanded(!isExpanded);
+    }, { signal });
+  }
+
+  if (skyBackdrop) {
+    skyBackdrop.addEventListener('click', () => {
+      setExpanded(false);
+    }, { signal });
+  }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !isExpanded || document.fullscreenElement) return;
+    setExpanded(false);
+    expandBtn?.focus();
+  }, { signal });
+
+  if (fullscreenBtn && windowWrap) {
+    fullscreenBtn.addEventListener('click', () => {
+      if (document.fullscreenElement === windowWrap) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.fullscreenEnabled && windowWrap.requestFullscreen) {
+        windowWrap.requestFullscreen().catch(() => {});
+      }
+    }, { signal });
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    syncFullscreenUi();
+    window.requestAnimationFrame(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }, { signal });
 
   for (const btn of dirButtons) {
     btn.addEventListener('click', () => {

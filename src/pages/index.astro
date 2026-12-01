@@ -1,6 +1,5 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Outside from '../components/Outside.astro';
 import GameFeature from '../components/GameFeature.astro';
 import SunroomWorkbench from '../components/SunroomWorkbench.astro';
 import snoopyPhotos from '../data/snoopyPhotos.json';
@@ -100,7 +99,6 @@ const tweetYearsArr = tweetsMeta.years && tweetsMeta.years.length > 0
 <Layout
   image="/og.png"
   imageAlt="Tomfoolery over a warm West Texas landscape, with coffee, collections, old stories, and the sky traced beneath a sun-and-moon arc."
-  preconnectWeather
 >
   <div class="editorial-home">
     <SunroomWorkbench
@@ -135,18 +133,6 @@ const tweetYearsArr = tweetsMeta.years && tweetsMeta.years.length > 0
       <GameFeature />
     </section>
 
-    <header class="editorial-section-head editorial-section-head--outside">
-      <div>
-        <span class="editorial-kicker">The living almanac</span>
-        <h2>What the sky is doing.</h2>
-      </div>
-      <p>Local light, weather, Moon, and the next useful thing to look up for. Drag across the 24-hour curve to inspect any hour.</p>
-    </header>
-  </div>
-
-  <Outside />
-
-  <div class="editorial-home editorial-home--after-outside">
     <section class="editorial-notes" aria-labelledby="current-notes-heading">
       <header class="editorial-section-head">
         <div>
