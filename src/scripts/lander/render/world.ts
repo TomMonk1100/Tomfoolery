@@ -7,6 +7,7 @@ import { shade, LIGHT } from './palette';
 import { terrainYAt } from '../levels';
 import { addGlow } from './fx';
 import { litFill, metalStroke } from './ship';
+import type { SignalRelay, ThermalVent } from '../scoring';
 
 // Pure render — no gameplay mutation (§4.4). Asteroid position/collision are
 // computed in entities.ts::updateAsteroids/findAsteroidHit during the fixed
@@ -301,29 +302,227 @@ export function drawProjectileTracers(
   }
 }
 
-// §6.3 drones/companions — placeholder generic look (bee-striped/circle);
-// actual per-upgrade visuals arrive in Commit 4b once real upgrades own them.
+// v13 sculpted orbital sentinel drones (replacing placeholder bee circles):
+// metallic core, angled solar panels, and glowing amber/emerald scanner eye.
 export function drawDrones(ctx: CanvasRenderingContext2D, drones: Drone[], shipX: number, shipY: number) {
   const c = ctx;
   for (const d of drones) {
     if (!d.alive) continue;
     const { x, y } = droneWorldPos(shipX, shipY, d);
+    const accent = d.behavior === 'shoot' ? '#E49B52' : '#9FD152';
     c.save();
     c.translate(x, y);
+    c.rotate(d.angle * 0.4);
+
+    // Subtle scanner halo
+    c.fillStyle = d.behavior === 'shoot' ? 'rgba(228,155,82,0.22)' : 'rgba(159,209,82,0.22)';
+    c.beginPath();
+    c.arc(0, 0, 6.2, 0, Math.PI * 2);
+    c.fill();
+
+    // Angled solar wing panels
+    c.fillStyle = '#334C6B';
+    c.strokeStyle = '#9BC1E8';
+    c.lineWidth = 0.55;
+    c.fillRect(-7.5, -1.3, 4.2, 2.6);
+    c.strokeRect(-7.5, -1.3, 4.2, 2.6);
+    c.fillRect(3.3, -1.3, 4.2, 2.6);
+    c.strokeRect(3.3, -1.3, 4.2, 2.6);
+
+    // Sculpted hexagonal chassis
+    c.fillStyle = '#E8DFCC';
+    c.strokeStyle = '#221808';
+    c.lineWidth = 0.8;
     c.beginPath();
     c.arc(0, 0, 3.2, 0, Math.PI * 2);
-    c.fillStyle = d.behavior === 'shoot' ? '#C97B3D' : '#94B03D';
     c.fill();
-    c.strokeStyle = '#221808';
-    c.lineWidth = 0.7;
     c.stroke();
-    // bee-striped placeholder look
-    c.strokeStyle = '#221808';
-    c.lineWidth = 0.5;
-    c.beginPath(); c.moveTo(-2, -1); c.lineTo(2, -1); c.stroke();
-    c.beginPath(); c.moveTo(-2.4, 0.5); c.lineTo(2.4, 0.5); c.stroke();
+
+    // Glowing sensor eye
+    c.fillStyle = accent;
+    c.beginPath();
+    c.arc(0, 0, 1.5, 0, Math.PI * 2);
+    c.fill();
+
     c.restore();
   }
+}
+
+// v13 optional Signal Relay Rings — glowing orbital gates to fly through for fuel + bonus stardust.
+export function drawSignalRelays(
+  ctx: CanvasRenderingContext2D,
+  relays: SignalRelay[],
+  t: number,
+  degraded: boolean = false
+): void {
+  if (!relays.length) return;
+  const c = ctx;
+  for (const r of relays) {
+    if (r.collected) continue;
+    const pulse = degraded ? 0.75 : 0.72 + 0.28 * Math.sin(t * 3.6 + r.phase);
+    c.save();
+    c.translate(r.x, r.y);
+
+    // Soft additive halo
+    addGlow(c, degraded, () => {
+      const grad = c.createRadialGradient(0, 0, r.radius * 0.45, 0, 0, r.radius * 1.65);
+      grad.addColorStop(0, `rgba(116, 224, 245, ${(0.22 * pulse).toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(217, 164, 65, ${(0.12 * pulse).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(116, 224, 245, 0)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.arc(0, 0, r.radius * 1.65, 0, Math.PI * 2);
+      c.fill();
+    });
+
+    // Outer rotating segmented ring
+    c.save();
+    c.rotate(t * 0.9 + r.phase);
+    c.strokeStyle = '#74E0F5';
+    c.lineWidth = 2.0;
+    c.setLineDash([8, 6]);
+    c.beginPath();
+    c.arc(0, 0, r.radius, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+    c.restore();
+
+    // Inner steady gold guide ring
+    c.strokeStyle = `rgba(255, 208, 96, ${(0.65 * pulse).toFixed(3)})`;
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.arc(0, 0, r.radius * 0.72, 0, Math.PI * 2);
+    c.stroke();
+
+    // Subtle label pill
+    c.font = '600 9px "JetBrains Mono Variable", monospace';
+    c.textAlign = 'center';
+    c.fillStyle = 'rgba(244, 235, 218, 0.85)';
+    c.fillText('RELAY', 0, -r.radius - 7);
+    c.restore();
+  }
+}
+
+// v13 Lunar Thermal Updraft Vents — shimmering rising plumes that lift the ship
+export function drawThermalVents(
+  ctx: CanvasRenderingContext2D,
+  vents: ThermalVent[],
+  t: number,
+  degraded: boolean = false
+): void {
+  if (!vents.length) return;
+  const c = ctx;
+  for (const v of vents) {
+    const halfW = v.width * 0.5;
+    c.save();
+
+    // Soft rising column gradient
+    addGlow(c, degraded, () => {
+      const grad = c.createLinearGradient(v.x, v.groundY, v.x, v.groundY - v.height);
+      grad.addColorStop(0, 'rgba(104, 224, 214, 0.22)');
+      grad.addColorStop(0.55, 'rgba(130, 232, 198, 0.09)');
+      grad.addColorStop(1, 'rgba(130, 232, 198, 0)');
+      c.fillStyle = grad;
+      c.beginPath();
+      c.moveTo(v.x - halfW * 0.72, v.groundY + 2);
+      c.lineTo(v.x + halfW * 0.72, v.groundY + 2);
+      c.lineTo(v.x + halfW * 1.15, v.groundY - v.height);
+      c.lineTo(v.x - halfW * 1.15, v.groundY - v.height);
+      c.closePath();
+      c.fill();
+    });
+
+    // Glowing vent fissure on the lunar floor
+    c.fillStyle = '#6CE6D4';
+    c.globalAlpha = 0.78;
+    c.beginPath();
+    c.ellipse(v.x, v.groundY, halfW * 0.52, 3.2, 0, 0, Math.PI * 2);
+    c.fill();
+
+    // Rising upward chevron wisps so updraft direction reads at a glance
+    c.strokeStyle = 'rgba(148, 244, 224, 0.55)';
+    c.lineWidth = 1.3;
+    const count = 4;
+    for (let i = 0; i < count; i++) {
+      const u = ((t * 0.65 + v.phase + i / count) % 1);
+      const wy = v.groundY - 10 - u * (v.height - 16);
+      const sway = Math.sin(t * 2.4 + v.phase + i * 1.7) * 3.5;
+      const alpha = Math.sin(u * Math.PI) * 0.72;
+      c.globalAlpha = alpha;
+      c.beginPath();
+      c.moveTo(v.x + sway - 6, wy + 3);
+      c.lineTo(v.x + sway, wy - 2);
+      c.lineTo(v.x + sway + 6, wy + 3);
+      c.stroke();
+    }
+
+    c.restore();
+  }
+}
+
+// v13 Biome-specific living sky accents (aurora ribbons in Blue Rift,
+// canyon embers in Rust Basin, warm solar dust motes in First Light).
+export function drawBiomeAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  levelIdx: number,
+  t: number,
+  degraded: boolean
+): void {
+  if (degraded) return;
+  const band = Math.floor(levelIdx / 5) % 3;
+  ctx.save();
+
+  if (band === 2) {
+    // Blue Rift: shimmering polar aurora curtains across the upper sky
+    addGlow(ctx, false, () => {
+      for (let ribbon = 0; ribbon < 2; ribbon++) {
+        const baseY = height * (0.14 + ribbon * 0.08);
+        const grad = ctx.createLinearGradient(0, baseY - 26, 0, baseY + 42);
+        grad.addColorStop(0, 'rgba(92, 236, 198, 0)');
+        grad.addColorStop(0.45, ribbon === 0 ? 'rgba(92, 236, 198, 0.09)' : 'rgba(122, 184, 255, 0.075)');
+        grad.addColorStop(1, 'rgba(92, 236, 198, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(0, baseY + 34);
+        for (let x = 0; x <= width; x += 48) {
+          const wave = Math.sin(x * 0.008 + t * (0.45 + ribbon * 0.18) + ribbon * 2.1) * 16;
+          ctx.lineTo(x, baseY + wave);
+        }
+        ctx.lineTo(width, baseY + 48);
+        ctx.lineTo(0, baseY + 48);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+  } else if (band === 1) {
+    // Rust Basin: drifting warm canyon embers
+    addGlow(ctx, false, () => {
+      for (let i = 0; i < 14; i++) {
+        const px = ((i * 97 + t * (12 + (i % 4) * 5)) % (width + 40)) - 20;
+        const py = height * 0.25 + ((i * 61 + Math.sin(t * 0.7 + i) * 18) % (height * 0.6));
+        const a = 0.16 + 0.14 * Math.sin(t * 2.4 + i * 1.7);
+        ctx.fillStyle = `rgba(244, 152, 78, ${a.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.3 + (i % 2) * 0.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  } else {
+    // First Light: gentle golden horizon mist & sunlit motes
+    for (let i = 0; i < 12; i++) {
+      const px = ((i * 113 + t * (7 + (i % 3) * 3)) % (width + 30)) - 15;
+      const py = height * 0.18 + ((i * 73 + Math.cos(t * 0.5 + i) * 14) % (height * 0.55));
+      const a = 0.12 + 0.09 * Math.sin(t * 1.8 + i);
+      ctx.fillStyle = `rgba(244, 224, 174, ${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
 }
 
 // §6.1 re-exported so main.ts/render callers only need to import from
@@ -444,16 +643,49 @@ export function drawBonusPad(ctx: CanvasRenderingContext2D, terrain: Terrain, t:
   c.restore();
 }
 
-// v12 Commit 6: deck becomes a metal slab (rim-lit top edge, bolt dots,
-// support struts down to the terrain below), and the hatching becomes an
-// animated approach-chevron strip — "land here, center up."
-export function drawPad(ctx: CanvasRenderingContext2D, terrain: Terrain, cfg: LevelConfig, stats: ShipStats, t: number, degraded: boolean = false) {
+// v12 Commit 6 + v13 Volumetric Pad Floodlights:
+// deck metal slab + animated chevrons + volumetric upward guidance cones
+// that shift amber -> emerald lock-in green as the ship enters safe envelope.
+export function drawPad(
+  ctx: CanvasRenderingContext2D,
+  terrain: Terrain,
+  cfg: LevelConfig,
+  stats: ShipStats,
+  t: number,
+  degraded: boolean = false,
+  lockInStrength: number = 0
+) {
   const c = ctx;
   const pad = terrain.pad;
   const padVisible = !cfg.fog || stats.scanner;
   const w = pad.xEnd - pad.xStart;
   c.save();
   c.globalAlpha = padVisible ? 1 : 0.25;
+
+  // Volumetric upward beacon floodlights from both pad edges
+  if (padVisible) {
+    const lock = Math.max(0, Math.min(1, lockInStrength));
+    const rCol = Math.round(217 * (1 - lock) + 148 * lock);
+    const gCol = Math.round(164 * (1 - lock) + 206 * lock);
+    const bCol = Math.round(65 * (1 - lock) + 84 * lock);
+    const coneH = 54 + lock * 28;
+    addGlow(c, degraded, () => {
+      for (const side of [-1, 1] as const) {
+        const bx = side < 0 ? pad.xStart + 4 : pad.xEnd - 4;
+        const grad = c.createLinearGradient(bx, pad.y - 6, bx, pad.y - 6 - coneH);
+        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(0.14 + lock * 0.12).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
+        c.fillStyle = grad;
+        c.beginPath();
+        c.moveTo(bx - 2, pad.y - 6);
+        c.lineTo(bx + 2, pad.y - 6);
+        c.lineTo(bx + side * 6 + 15, pad.y - 6 - coneH);
+        c.lineTo(bx + side * 6 - 15, pad.y - 6 - coneH);
+        c.closePath();
+        c.fill();
+      }
+    });
+  }
 
   // Platform deck — metal slab.
   const deckGrad = c.createLinearGradient(0, pad.y - 4, 0, pad.y + 5);

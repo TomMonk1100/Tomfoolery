@@ -2,7 +2,7 @@
 title: Pólya Walks
 date: 2026-11-16
 kind: simulation
-summary: Random walks in one, two and three dimensions, and Pólya's split — certain return in 1D and 2D, only a 0.3405 chance in 3D. A 20,000-walk sweep at a 4,096-step horizon measured 0.9874, 0.7135 and 0.3326, with the horizon's own bias stated on the page.
+summary: "Compare a random wanderer in 1D, 2D, and 3D — guaranteed to find home on a flat map, yet likely to wander off forever in 3D space."
 file: /projects/polya-walks.html
 image: /images/projects/polya-walks.png
 imageAlt: Random-walk trails on a dark field — blue paths wandering outward, and a dense gold tangle at the centre where returned walkers pile up at the origin.

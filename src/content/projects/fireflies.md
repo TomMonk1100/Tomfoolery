@@ -2,7 +2,7 @@
 title: Fireflies
 date: 2026-10-25
 kind: simulation
-summary: A swarm of phase-coupled oscillators in the Kuramoto model — each firefly flashes at its own rate and feels either the whole swarm or only its neighbours, and synchrony emerges or it doesn't. Measured honestly — local coupling never reaches global sync, topping out at r = 0.424 where the global mode crosses 0.8.
+summary: "Watch a meadow of fireflies blinking at their own pace lock into a single shared heartbeat — or fail when they can only see close neighbors."
 file: /projects/fireflies.html
 image: /images/projects/fireflies.png
 imageAlt: Dozens of golden firefly dots at different brightnesses scattered over a dark navy field, some flashing large and bright.

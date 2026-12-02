@@ -2,7 +2,7 @@
 title: Minstrel — Novelty
 date: 2026-10-24
 kind: generative
-summary: Variety pressure applied to the harmony composer — a novelty bonus for fresh chord trigrams, swept across every strength. The sweep came back flat, and the honest result is better — the grammar holds 66 equally optimal progressions, and the famous 4-chord loop was one tie-break among many.
+summary: "A musical lab note testing what happens when you reward a chord-writing algorithm for variety — revealing 66 equally good loops."
 file: /projects/minstrel-novelty.html
 image: /images/projects/minstrel-novelty.png
 imageAlt: Charts from the novelty sweep — a flat coherence price across every lambda, and the distribution of the 66 optimal progressions by cycle length.

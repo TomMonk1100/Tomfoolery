@@ -2,7 +2,7 @@
 title: Instinct Field
 date: 2026-10-14
 kind: simulation
-summary: A scored-instinct ledger's rulebook, exercised on five invented archetype lessons — lessons gain confidence when confirmed, decay when silent, and retire below the line, over runs of 30 to 1,825 nights. Watch good instincts saturate, quiet ones fade to the floor, and contradicted ones leave the book. No real ledger record is shown.
+summary: "Watch simulated habits gain confidence when reinforced, fade when neglected, and retire when contradicted over hundreds of nights."
 file: /projects/instinct-field.html
 image: /images/projects/instinct-field.png
 imageAlt: A chart of instinct confidence lines over simulated nights — some climbing to saturation, some decaying to the floor, some dropping out at retirement.

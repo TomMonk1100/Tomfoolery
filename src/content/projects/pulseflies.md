@@ -2,7 +2,7 @@
 title: Pulseflies
 date: 2026-10-25
 kind: simulation
-summary: Pulse-coupled fireflies on the Mirollo–Strogatz mechanism — a flash kicks nearby phases forward, and the kick grows with phase, so near-threshold neighbours get dragged over it. Where phase coupling failed locally, pulse coupling syncs the lattice — r = 0.947 at ε = 0.05, with flash coincidence 0.988.
+summary: "Each firefly flash nudges nearby neighbors forward until even a neighborhood-only swarm pulses in unison."
 file: /projects/pulseflies.html
 image: /images/projects/pulseflies.png
 imageAlt: Green-gold firefly dots over a dark field in partial synchrony — some clustered in bright flashes while others stay dim.

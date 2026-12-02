@@ -115,8 +115,19 @@ const bench = rest.slice(0, 3);
 const benchIds = new Set(bench.map((e) => e.id));
 const wall = rest.filter((e) => !benchIds.has(e.id));
 
+const DEEP_CUT_SLUGS = new Set([
+  'ising-beta',
+  'minstrel-novelty',
+  'prime-gaps',
+  'instinct-field',
+  'pulseflies',
+  'tilings',
+]);
+const primaryWall = wall.filter((e) => !DEEP_CUT_SLUGS.has(e.id));
+const deepCutWall = wall.filter((e) => DEEP_CUT_SLUGS.has(e.id));
+
 const wallByWing = WINGS
-  .map((wing) => ({ wing, pieces: wall.filter((e) => wingOf(e) === wing.id) }))
+  .map((wing) => ({ wing, pieces: primaryWall.filter((e) => wingOf(e) === wing.id) }))
   .filter((g) => g.pieces.length > 0);
 
 /* Filter tallies cover the WHOLE collection (keystone and bench included) —
@@ -908,6 +919,35 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           </div>
         </section>
       ))}
+
+      {deepCutWall.length > 0 && (
+        <details class="lab-deep-cuts" data-bench="deep-cuts">
+          <summary class="lab-deep-cuts__summary">
+            <div>
+              <p class="lab-kicker">Companion studies &amp; lab notebooks · <span data-bench-count>{deepCutWall.length} deep cuts</span></p>
+              <h2>Lab reports &amp; measurement deep cuts</h2>
+            </div>
+            <span class="lab-deep-cuts__chev" aria-hidden="true">▾</span>
+          </summary>
+          <div class="lab-grid lab-deep-cuts__grid">
+            {deepCutWall.map((entry) => (
+              <article class="lab-card reveal" {...pieceAttrs(entry)}>
+                <div class="lab-card__media">
+                  {entry.data.image
+                    ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
+                    : <span class="lab-nopreview"><small>{kindLabel[entry.data.kind]}</small><em>Preview not yet filed</em></span>}
+                </div>
+                <div class="lab-card__body">
+                  <p class="lab-card__meta"><span>№ {specimenNo.get(entry.id)}</span><span>{kindLabel[entry.data.kind]}</span><span class="lab-card__date">{fmtMonth(entry.data.date)}</span></p>
+                  <h3><a href={`/projects/${entry.id}`}>{entry.data.title}</a></h3>
+                  <p class="lab-card__summary">{entry.data.summary}</p>
+                  <span class="lab-open" aria-hidden="true">Open the piece <span aria-hidden="true">→</span></span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </details>
+      )}
     </div>
 
     <div class="lab-empty" data-lab-empty hidden>
@@ -1420,6 +1460,37 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
 
     .lab-wall { container-type: inline-size; margin-top: 1rem; }
     .lab-bench-section { margin-top: clamp(2.6rem, 5vw, 4.2rem); }
+    .lab-deep-cuts {
+      margin-top: clamp(2.8rem, 5vw, 4.4rem);
+      border: 1px dashed var(--color-line);
+      border-radius: var(--radius-xl);
+      background: color-mix(in srgb, var(--color-surface-2) 45%, transparent);
+      padding: 0.4rem 1.2rem 1.2rem;
+    }
+    .lab-deep-cuts__summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 0.2rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .lab-deep-cuts__summary::-webkit-details-marker { display: none; }
+    .lab-deep-cuts__summary h2 {
+      margin: 0.15rem 0 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.15rem, 1.8vw, 1.4rem);
+      letter-spacing: -0.02em;
+    }
+    .lab-deep-cuts__chev {
+      font-size: 1rem;
+      color: var(--color-muted);
+      transition: transform 160ms ease;
+    }
+    .lab-deep-cuts[open] .lab-deep-cuts__chev { transform: rotate(180deg); }
+    .lab-deep-cuts__grid { margin-top: 1rem; }
     .lab-bench-dot {
       display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
       background: oklch(0.8 0.12 var(--hue)); margin-right: 0.55rem; vertical-align: 0.08em;
@@ -1872,6 +1943,9 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
             const inSection = [...section.querySelectorAll('.lab-card')];
             const visible = inSection.filter((c) => !c.hidden).length;
             section.hidden = visible === 0;
+            if (section instanceof HTMLDetailsElement && visible > 0 && (state.q || state.wing !== 'all' || state.kind !== 'all')) {
+              section.open = true;
+            }
             const label = section.querySelector('[data-bench-count]');
             if (label) {
               label.textContent =

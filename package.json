@@ -17,6 +17,7 @@
     "check:sky-plates": "node scripts/check-sky-plates.mjs",
     "check:tweet-starfield": "node scripts/build-tweet-starfield.mjs --check",
     "import:cards": "node scripts/import-cards.mjs",
+    "resolve:cards": "node scripts/resolve-card-images.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "family:check": "node scripts/family-access.mjs check",

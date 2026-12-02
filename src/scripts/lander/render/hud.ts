@@ -13,6 +13,7 @@ export interface HudEls {
   stardust: HTMLElement;
   attitude?: HTMLElement;
   landing?: HTMLElement;
+  streak?: HTMLElement;
 }
 
 export interface UpdateHudParams {
@@ -24,6 +25,7 @@ export interface UpdateHudParams {
   cfg: LevelConfig | undefined;
   bestFor: () => number;
   stardust: number;
+  streak?: number;
   // Narrow-viewport mode: drop the level *name* from the LVL chip ("3"
   // instead of "3 — First Light") so the HUD row never wraps or overlaps
   // the ALT/SPD chips on phone-width canvases.
@@ -74,6 +76,122 @@ export function updateHud(p: UpdateHudParams) {
   const evaluation = evaluateLanding({ vx: ship.vx, vy: ship.vy, angle: (ship as { angle?: number }).angle ?? 0, onPad, speedTolerance: stats.landingSpeedTol, angleTolerance: stats.landingAngleTol });
   const status = altitude >= 180 ? 'APPROACH' : evaluation.safe ? 'WITHIN LIMITS' : evaluation.reason === 'off-pad' ? 'LINE UP' : evaluation.reason === 'combined-speed' ? 'COMBINED SPEED' : evaluation.reason === 'vertical-speed' ? 'SLOW DESCENT' : evaluation.reason === 'horizontal-speed' ? 'REDUCE DRIFT' : 'LEVEL OUT';
   setText(hud.landing, status);
+  if (hud.streak) {
+    const s = p.streak ?? 0;
+    const mult = Math.min(2.0, 1.0 + Math.max(0, s - 1) * 0.15);
+    setText(hud.streak, s >= 2 ? `${s}× (${mult.toFixed(2)}×✨)` : s === 1 ? '1 CLEAN' : '—');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// v13 Diegetic Flight Ring around the lander:
+// Keeps the pilot's eyes on the ship during tense final approach with:
+//   1. Live velocity vector arrow (green / amber / red by landing envelope)
+//   2. Glide-slope pad alignment chevron below 220m
+//   3. Pulsing low-fuel warning arc below 20% fuel
+//   4. Aerodynamic re-entry heat bow-wave when falling fast (vy > 105 u/s)
+// ---------------------------------------------------------------------------
+export function drawDiegeticFlightHud(
+  ctx: CanvasRenderingContext2D,
+  ship: { x: number; y: number; vx: number; vy: number; angle: number; fuel: number },
+  stats: ShipStats,
+  terrain: Terrain | undefined,
+  t: number
+): void {
+  if (!terrain) return;
+  const c = ctx;
+  const alt = Math.max(0, terrainYAt(terrain.points, ship.x) - ship.y);
+  const speed = Math.hypot(ship.vx, ship.vy);
+  const fuelRatio = stats.maxFuel > 0 ? ship.fuel / stats.maxFuel : 1;
+
+  c.save();
+  c.translate(ship.x, ship.y);
+
+  // 1. Velocity vector arrow (shows exact drift + descent direction)
+  if (speed > 10) {
+    const vAng = Math.atan2(ship.vy, ship.vx);
+    const len = Math.min(34, 15 + speed * 0.16);
+    const safeSpeed = Math.abs(ship.vy) < stats.landingSpeedTol * 0.85 && Math.abs(ship.vx) < stats.landingSpeedTol * 0.85;
+    const warnSpeed = Math.abs(ship.vy) < stats.landingSpeedTol * 1.15;
+    const col = safeSpeed ? 'rgba(148, 176, 61, 0.82)' : warnSpeed ? 'rgba(217, 164, 65, 0.84)' : 'rgba(224, 114, 72, 0.9)';
+
+    c.save();
+    c.rotate(vAng);
+    c.strokeStyle = col;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(17, 0);
+    c.lineTo(len, 0);
+    c.stroke();
+
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(len + 4.5, 0);
+    c.lineTo(len - 1.5, -3.2);
+    c.lineTo(len - 1.5, 3.2);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+
+  // 2. Glide-slope pad alignment ring & chevron below 220m
+  if (alt < 220) {
+    const padCx = (terrain.pad.xStart + terrain.pad.xEnd) * 0.5;
+    const padY = terrain.pad.y;
+    const dx = padCx - ship.x;
+    const dy = padY - ship.y;
+    const padAng = Math.atan2(dy, dx);
+    const overPad = ship.x >= terrain.pad.xStart && ship.x <= terrain.pad.xEnd;
+    const ringAlpha = Math.min(1, (220 - alt) / 90) * 0.55;
+
+    c.strokeStyle = overPad
+      ? `rgba(148, 196, 72, ${(ringAlpha * 0.9).toFixed(3)})`
+      : `rgba(244, 235, 218, ${(ringAlpha * 0.42).toFixed(3)})`;
+    c.lineWidth = 1;
+    c.setLineDash([4, 5]);
+    c.beginPath();
+    c.arc(0, 0, 26, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+
+    // Pad direction tick on the ring
+    c.save();
+    c.rotate(padAng);
+    c.fillStyle = overPad ? '#9CE056' : '#F0C05A';
+    c.globalAlpha = Math.min(1, ringAlpha * 1.5);
+    c.beginPath();
+    c.moveTo(31, 0);
+    c.lineTo(25, -3.5);
+    c.lineTo(25, 3.5);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
+
+  // 3. Low-fuel pulsing amber arc (< 20%)
+  if (fuelRatio < 0.2 && ship.fuel > 0) {
+    const pulse = 0.45 + 0.55 * Math.abs(Math.sin(t * 7.5));
+    c.strokeStyle = `rgba(232, 132, 56, ${(0.78 * pulse).toFixed(3)})`;
+    c.lineWidth = 2.1;
+    c.beginPath();
+    c.arc(0, 0, 21, -Math.PI * 0.8, -Math.PI * 0.2);
+    c.stroke();
+  }
+
+  // 4. Aerodynamic re-entry heat bow-wave when plummeting fast (vy > 105)
+  if (ship.vy > 105) {
+    const heat = Math.min(1, (ship.vy - 105) / 85);
+    const grad = c.createRadialGradient(0, 12, 3, 0, 15, 22);
+    grad.addColorStop(0, `rgba(255, 214, 120, ${(0.55 * heat).toFixed(3)})`);
+    grad.addColorStop(0.5, `rgba(236, 108, 48, ${(0.34 * heat).toFixed(3)})`);
+    grad.addColorStop(1, 'rgba(236, 108, 48, 0)');
+    c.fillStyle = grad;
+    c.beginPath();
+    c.arc(0, 12, 22, 0.1 * Math.PI, 0.9 * Math.PI);
+    c.fill();
+  }
+
+  c.restore();
 }
 
 // ---------------------------------------------------------------------------

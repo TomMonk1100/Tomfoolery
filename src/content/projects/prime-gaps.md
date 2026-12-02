@@ -2,7 +2,7 @@
 title: Prime Gaps
 date: 2026-11-21
 kind: simulation
-summary: A segmented-sieve census of every prime gap up to 10⁸ — 5,761,455 primes, 440,312 twin-prime pairs, and 25 record gaps climbing from 1 to a maximal gap of 220 after the prime 47,326,693. The page sieves a live 200,000-wide window wherever you point it and draws the record staircase.
+summary: "Explore the unpredictable spaces between prime numbers across a live 200,000-number window and trace the record-breaking gaps."
 file: /projects/prime-gaps.html
 image: /images/projects/prime-gaps.png
 imageAlt: A staircase chart of the 25 record prime gaps up to 10⁸ — gap size climbing in steps against position on a log scale, ending at a gap of 220 after the prime 47,326,693.

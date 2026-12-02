@@ -2,7 +2,7 @@
 title: The Flock Flip
 date: 2026-11-16
 kind: simulation
-summary: Three hundred Vicsek agents steer toward the average heading of their neighbours while noise shoves every heading around — drag the noise dial and one flock assembles out of the milling, or melts. The flip sits at η_c = 1.648 at N=300, steep but smeared — parked at the flip for 2,000 steps, the order parameter wanders from 0.073 to 0.783, so whether the transition is truly continuous or weakly first-order cannot be settled at this size, and the page says so.
+summary: "Three hundred birds simply steer toward their neighbors. Drag distraction down to watch one unified flock snap into shape out of chaos."
 file: /projects/flock.html
 image: /images/projects/flock.png
 imageAlt: A dark canvas filled with one flock — hundreds of small green triangles, all pointing the same way and flowing together, under the title "the flock flip". The readout says phi = 0.966 at eta = 0.50, below the measured flip at 1.648.

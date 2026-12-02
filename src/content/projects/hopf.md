@@ -2,7 +2,7 @@
 title: The Oscillation Switch
 date: 2026-11-16
 kind: simulation
-summary: A Rosenzweig–MacArthur predator–prey meadow with one knob — K, how rich the meadow is. Feed the prey better and, past K_c = 3.0954, stillness turns into a limit cycle — the paradox of enrichment, live on a phase plane. Theory says the cycle's amplitude grows with exponent exactly 1/2; the measured fit says 0.5238, and the page prints the bend and explains it instead of rounding it away.
+summary: "Feed the prey in a predator–prey meadow and watch a peaceful balance suddenly tip into endless boom-and-bust waves."
 file: /projects/hopf.html
 image: /images/projects/hopf.png
 imageAlt: A dark phase plane under the title "the oscillation switch" — one glowing teal loop, the limit cycle at K = 4.200, above the switch at 3.0954, with a small white ring marking the balance point inside it and an orange dot for the meadow right now.

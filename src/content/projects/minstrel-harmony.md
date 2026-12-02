@@ -2,7 +2,7 @@
 title: Minstrel — Harmony
 date: 2026-10-23
 kind: generative
-summary: The Minstrel bench learns to compose — a progression invented by exact dynamic programming over a stated chord grammar, then voiced by the Minstrel engine under the strict classical rules. The grammar's own favourite loop, found by search rather than taste.
+summary: "Hear a tiny rule-based composer search through chord progressions to invent its own favorite four-part loop."
 file: /projects/minstrel-harmony.html
 image: /images/projects/minstrel-harmony.png
 imageAlt: A piano-roll grid of a twelve-chord progression cycling I, IV, ii, V, with the four voices listed beneath.

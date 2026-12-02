@@ -99,6 +99,52 @@
       action: () => applySkyMode('golden' as SkyMode, true),
     },
     {
+      id: 'act-random-pokemon',
+      title: '✦ Pull a random Pokémon card',
+      section: 'Surprise',
+      href: '/pokemon?pull=1',
+      summary: 'Jump to the card vault and rip a random card into the high-res lightbox.',
+      keywords: 'pokemon card pull pack random lucky gacha binder',
+      action: () => navigate('/pokemon?pull=1'),
+    },
+    {
+      id: 'act-random-pip',
+      title: "🎲 Surprise me: random Pip's Library toy",
+      section: 'Surprise',
+      href: '/projects/fireflies',
+      summary: "Jump straight into one of Pip's most playable visual toys.",
+      keywords: 'random lucky surprise pip toy project simulation play',
+      action: () => {
+        const favorites = [
+          'aurora',
+          'rainbow',
+          'snowflakes',
+          'fireflies',
+          'flock',
+          'lights-out',
+          'maze',
+          'shepard',
+          'bouba-kiki',
+          'metamers',
+          'formica',
+          'sandpile',
+          'allspark',
+          'night-garden',
+        ];
+        const pick = favorites[Math.floor(Math.random() * favorites.length)];
+        navigate(`/projects/${pick}`);
+      },
+    },
+    {
+      id: 'act-fireflies',
+      title: '✨ Release Breckenridge fireflies',
+      section: 'Surprise',
+      href: '#fireflies',
+      summary: 'Send a small swarm of West Texas meadow fireflies drifting across the screen.',
+      keywords: 'fireflies easter egg secret scout theo konami magic',
+      action: () => window.dispatchEvent(new CustomEvent('tomfoolery:fireflies')),
+    },
+    {
       id: 'act-sky-night',
       title: 'Atmosphere: Bortle-3 Dark Sky (Night)',
       section: 'Action',

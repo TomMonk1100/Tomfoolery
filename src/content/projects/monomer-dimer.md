@@ -2,7 +2,7 @@
 title: Monomers — Tilings with Holes
 date: 2026-11-21
 kind: simulation
-summary: Punch holes (monomers) in a chessboard and recount its domino tilings, live, after every click. The classic mutilated chessboard — 8×8 minus two opposite corners — has exactly 0 tilings, because the corners share a colour and every domino covers one light and one dark square. Remove two corners of opposite colours instead and the count is 2,436,304. On small boards a brute-force counter checks the exact DP and agrees.
+summary: "Click squares on a chessboard to punch holes and watch the exact count of domino tilings recalculate live — including the classic impossible corner puzzle."
 file: /projects/monomer-dimer.html
 image: /images/projects/monomer-dimer.png
 imageAlt: An 8×8 board with two pink crossed-out corner squares as holes, the rest covered by coloured dominoes, captioned with its exact tiling count of 2,436,304.

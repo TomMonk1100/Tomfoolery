@@ -5,10 +5,11 @@ const cssPath = path.resolve('src/styles/global.css');
 const cssContent = fs.readFileSync(cssPath, 'utf8');
 
 function parseCssVariables(css) {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const blocks = {};
   const regex = /([^{]+)\s*\{([^}]+)\}/g;
   let match;
-  while ((match = regex.exec(css)) !== null) {
+  while ((match = regex.exec(stripped)) !== null) {
     const selectors = match[1].trim();
     const body = match[2];
     

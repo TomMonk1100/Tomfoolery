@@ -2,7 +2,7 @@
 title: Lights Out
 date: 2026-11-21
 kind: toy
-summary: A playable Lights Out — press a cell and it toggles itself and its four neighbours — backed by an exact GF(2) solver, not a hint engine. The solver knows before you start whether your board can be cleared at all — on 5×5 only one board in four can (rank 23, nullity 2), on 4×4 only one in sixteen, and on 3×3 every board can. New boards are dealt guaranteed-solvable, the solve button plays one of the exactly 2^nullity solutions, and an unsolvable board gets told so, plainly.
+summary: "A playable Lights Out puzzle — click a tile to flip it and its neighbors, or ask the built-in solver for the exact winning moves."
 file: /projects/lights-out.html
 image: /images/projects/lights-out.png
 imageAlt: A real 5×5 Lights Out board from the seeded sweep beside its 13-press solution pattern, with the computed 5×5 facts — rank 23, nullity 2, one quarter of all boards solvable, four solutions each.

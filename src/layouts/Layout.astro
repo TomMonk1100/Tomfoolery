@@ -380,6 +380,89 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
         });
       }
 
+      function releaseMeadowFireflies() {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const toast = document.createElement('div');
+        toast.textContent = '✨ Breckenridge fireflies released — Scout & Theo approve.';
+        toast.style.cssText =
+          'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 16px;' +
+          'border-radius:999px;background:rgba(17,22,31,0.92);color:#efe7d8;border:1px solid rgba(226,168,92,0.5);' +
+          'font-family:var(--font-mono);font-size:12px;z-index:9999;box-shadow:0 12px 30px rgba(0,0,0,0.35);' +
+          'opacity:0;transition:opacity 240ms ease;';
+        document.body.appendChild(toast);
+        requestAnimationFrame(() => {
+          toast.style.opacity = '1';
+        });
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => toast.remove(), 260);
+        }, 3600);
+
+        if (reduced) return;
+
+        for (let i = 0; i < 28; i++) {
+          const ff = document.createElement('span');
+          const startX = Math.random() * window.innerWidth;
+          const startY = window.innerHeight * (0.25 + Math.random() * 0.7);
+          const dx = (Math.random() - 0.5) * 180;
+          const dy = -80 - Math.random() * 190;
+          const size = 4 + Math.random() * 5;
+          const dur = 2600 + Math.random() * 2200;
+          ff.style.cssText =
+            `position:fixed;left:${startX}px;top:${startY}px;width:${size}px;height:${size}px;` +
+            'border-radius:50%;pointer-events:none;z-index:9998;background:#fff5b8;' +
+            'box-shadow:0 0 12px 4px rgba(232,244,118,0.75);opacity:0;' +
+            `transition:transform ${dur}ms ease-out, opacity 600ms ease;`;
+          document.body.appendChild(ff);
+          setTimeout(() => {
+            ff.style.opacity = '0.95';
+            ff.style.transform = `translate(${dx}px, ${dy}px) scale(0.75)`;
+          }, i * 55);
+          setTimeout(() => {
+            ff.style.opacity = '0';
+            setTimeout(() => ff.remove(), 650);
+          }, i * 55 + dur - 650);
+        }
+      }
+
+      if (!(window as unknown as { __tomEggsBound?: boolean }).__tomEggsBound) {
+        (window as unknown as { __tomEggsBound?: boolean }).__tomEggsBound = true;
+
+        const KONAMI = [
+          'ArrowUp',
+          'ArrowUp',
+          'ArrowDown',
+          'ArrowDown',
+          'ArrowLeft',
+          'ArrowRight',
+          'ArrowLeft',
+          'ArrowRight',
+          'b',
+          'a',
+        ];
+        let konamiPos = 0;
+        document.addEventListener('keydown', (e) => {
+          const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+          if (k === KONAMI[konamiPos]) {
+            konamiPos++;
+            if (konamiPos === KONAMI.length) {
+              konamiPos = 0;
+              releaseMeadowFireflies();
+            }
+          } else {
+            konamiPos = k === KONAMI[0] ? 1 : 0;
+          }
+        });
+
+        window.addEventListener('tomfoolery:fireflies', releaseMeadowFireflies);
+
+        console.log(
+          '%c🌵 Howdy from Breckenridge, TX%c — Scout & Theo say hi. Try ↑↑↓↓←→←→BA anywhere on Tomfoolery.',
+          'background:#221A12;color:#FAF6EE;padding:4px 8px;border-radius:4px;font-weight:700;',
+          'color:#6F604A;font-family:monospace;'
+        );
+      }
+
       function initAll() {
         initAtmosphere();
         initFoley();

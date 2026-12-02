@@ -41,9 +41,10 @@ import {
 import { AudioEngine } from './audio/sfx';
 import { MusicEngine } from './audio/music';
 import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
-import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawBonusPad, drawProjectileTracers } from './render/world';
-import { updateHud as updateHudEl, drawAbilityPips } from './render/hud';
+import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawBonusPad, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
+import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud } from './render/hud';
 import { evaluateLanding } from './landing';
+import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, generateThermalVents, predictBallisticTrajectory, dailySeedForDate, type SignalRelay, type ThermalVent } from './scoring';
 import { upgradeListHtml, shopItemHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
 import { crashAdvice, flightLessonHtml, type LandingFailure } from './ui/mission';
 import { loadJSON, bestFor as bestForStored, saveBest, fetchLeaderboard as fetchLeaderboardRemote, submitScore as submitScoreRemote, writeSchemaTag } from './persistence';
@@ -52,7 +53,7 @@ import {
   createNoodlePile, checkNoodleSquish, applyNoodleSquish, NOODLE_SQUISH_VY, NoodlePool, decayNoodlePile,
 } from './noodles';
 import { LayerCache, blitSky, blitStars, blitRidge, blitTerrain } from './render/layers';
-import { addGlow } from './render/fx';
+import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, type ShockwaveRing, type FloatingCallout } from './render/fx';
 import { DegradationGuard, parallaxTransform } from './perf';
 import type {
   UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile, Particle,
@@ -84,6 +85,7 @@ export function initLanderGame(root: HTMLElement) {
     stardust: root.querySelector('[data-hud="stardust"]') as HTMLElement,
     attitude: root.querySelector('[data-hud="attitude"]') as HTMLElement,
     landing: root.querySelector('[data-hud="landing"]') as HTMLElement,
+    streak: root.querySelector('[data-hud="streak"]') as HTMLElement,
   };
   const overlay = root.querySelector('[data-overlay]') as HTMLElement;
   const overlayContent = root.querySelector('[data-overlay-content]') as HTMLElement;
@@ -219,6 +221,16 @@ export function initLanderGame(root: HTMLElement) {
   let asteroids: Asteroid[] = [];
   // §Commit 6: fuel canister pickups for this level — refuel + small stardust.
   let canisters: Canister[] = [];
+  let signalRelays: SignalRelay[] = [];
+  let thermalVents: ThermalVent[] = [];
+  let shockwaves: ShockwaveRing[] = [];
+  let callouts: FloatingCallout[] = [];
+  let cleanStreak = 0;
+  const unlockedSynergies = new Set<string>();
+  let nearMissCooldown = 0;
+  let touchdownSlowMoT = 0;
+  let landingSquishT = 0;
+  let dailyMode = false;
   // §5.1 Alien Diplomacy stack 2+: ally shots fired by friendly UFOs at
   // asteroids (never at the ship). Kept separate from hostile `projectiles`
   // so the existing ship-hit collision loop never has to special-case them.
@@ -617,7 +629,8 @@ export function initLanderGame(root: HTMLElement) {
   // (near the RAF loop) — hoisting via `let` at current position is fine
   // since calls only happen after init; do not reorder declarations.
 
-  function startRun() {
+  function startRun(isDaily: boolean = false) {
+    dailyMode = isDaily;
     // Focus the canvas so keyboard input goes to the game, not the page.
     canvas.tabIndex = -1;
     canvas.style.outline = 'none';
@@ -629,6 +642,10 @@ export function initLanderGame(root: HTMLElement) {
     runStats = { crashes: 0, landings: 0, skips: 0, stardustEarned: 0, startedAt: performance.now() };
     phoenixUsed = 0;
     valkyrieUsed = 0; // §7: Valkyrie Autopilot charges are per-run, not per-level
+    cleanStreak = 0;
+    unlockedSynergies.clear();
+    shockwaves = [];
+    callouts = [];
     music.ensure();
     loadLevel(0);
     if (!needsReadyDeck) {
@@ -664,6 +681,13 @@ export function initLanderGame(root: HTMLElement) {
   function loadLevel(idx: number) {
     levelIndex = idx;
     cfg = levelConfigFor(idx, difficulty);
+    if (dailyMode) {
+      cfg = {
+        ...cfg,
+        seed: ((cfg.seed ^ dailySeedForDate()) >>> 0) || 1,
+        name: `DAILY · ${cfg.name}`,
+      };
+    }
     terrain = generateTerrain(cfg, width, height);
     sky = generateSky(cfg, width, height);
     ship.x = width * 0.5;
@@ -712,6 +736,13 @@ export function initLanderGame(root: HTMLElement) {
     allyProjectiles = [];
     asteroids = generateAsteroids(cfg, width, height, S);
     canisters = generateCanisters(cfg, terrain, width, idx);
+    signalRelays = generateSignalRelays(cfg, terrain, width, height, idx);
+    thermalVents = generateThermalVents(cfg, terrain, width, height, idx, (x) => terrainYAt(terrain.points, x));
+    shockwaves = [];
+    callouts = [];
+    nearMissCooldown = 0;
+    touchdownSlowMoT = 0;
+    landingSquishT = 0;
     windPhase = Math.random() * 10;
     // Snap the camera back to the wide view so every level starts zoomed
     // out with the whole terrain (and the pad) visible.
@@ -1583,6 +1614,150 @@ export function initLanderGame(root: HTMLElement) {
 
     if (!hazardsFrozen) updateUfos(pdt);
 
+    // v13 FX & arcade loops: shockwaves, floating callouts, signal relays, near-misses, re-entry sparks
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      shockwaves[i].age += dt;
+      if (shockwaves[i].age >= shockwaves[i].duration) shockwaves.splice(i, 1);
+    }
+    for (let i = callouts.length - 1; i >= 0; i--) {
+      callouts[i].age += dt;
+      if (callouts[i].age >= callouts[i].duration) callouts.splice(i, 1);
+    }
+    if (nearMissCooldown > 0) nearMissCooldown = Math.max(0, nearMissCooldown - dt);
+    if (touchdownSlowMoT > 0) touchdownSlowMoT = Math.max(0, touchdownSlowMoT - dt);
+    if (landingSquishT > 0) landingSquishT = Math.max(0, landingSquishT - dt);
+
+    // v13 Lunar Thermal Updraft Vents: lift ship gently when flying through a plume
+    if (state === 'playing' && thermalVents.length > 0) {
+      for (const v of thermalVents) {
+        if (
+          Math.abs(ship.x - v.x) < v.width * 0.56 &&
+          ship.y > v.groundY - v.height &&
+          ship.y < v.groundY
+        ) {
+          const heightFactor = 1 - Math.max(0, (v.groundY - ship.y) / v.height) * 0.45;
+          ship.vy -= v.liftAccel * heightFactor * pdt;
+          if (!perfGuard.degraded && Math.random() < 0.25) {
+            particlePool.alloc(
+              ship.x + (Math.random() - 0.5) * 18,
+              ship.y + 8,
+              (Math.random() - 0.5) * 14,
+              -42 - Math.random() * 28,
+              '#82F0DC',
+              0.38,
+              1.6
+            );
+          }
+        }
+      }
+    }
+
+    // v13 Apollo-style directional regolith dust wash when hovering near the lunar surface
+    if (state === 'playing' && ship.thrusting && terrain && !perfGuard.degraded) {
+      const gyNow = terrainYAt(terrain.points, ship.x);
+      const altWash = gyNow - ship.y;
+      if (altWash > 0 && altWash < 95 && Math.random() < 0.55) {
+        const proximity = 1 - altWash / 95;
+        for (const side of [-1, 1] as const) {
+          const speedOut = (35 + proximity * 85) * (0.7 + Math.random() * 0.6);
+          particlePool.alloc(
+            ship.x + side * (6 + Math.random() * 10),
+            gyNow - 2,
+            side * speedOut,
+            -8 - Math.random() * 18 * proximity,
+            Math.random() < 0.5 ? '#C8BCA4' : '#9B8F78',
+            0.42 + Math.random() * 0.28,
+            2.2 + proximity * 2.4,
+            PARTICLE_SMOKE
+          );
+        }
+      }
+    }
+
+    // Bob & collect optional mid-air Signal Relay Rings
+    for (const r of signalRelays) {
+      if (r.collected) continue;
+      r.y = r.baseY + Math.sin(simTime * 1.8 + r.phase) * 7;
+      if (state === 'playing' && Math.hypot(ship.x - r.x, ship.y - r.y) < r.radius + 11 * S) {
+        r.collected = true;
+        const fuelGain = Math.round(stats.maxFuel * 0.15);
+        const dustGain = 8 + levelIndex * 2;
+        ship.fuel = Math.min(stats.maxFuel, ship.fuel + fuelGain);
+        stardustAdd(dustGain);
+        audio.select();
+        shockwaves.push({
+          x: r.x,
+          y: r.y,
+          radius: r.radius * 0.6,
+          maxRadius: r.radius * 2.8,
+          color: '#74E0F5',
+          age: 0,
+          duration: 0.45,
+          lineWidth: 2.6,
+        });
+        callouts.push({
+          x: r.x,
+          y: r.y - 12,
+          text: 'RELAY SYNCED!',
+          subtext: `+${fuelGain} fuel · +${dustGain}✨`,
+          color: '#74E0F5',
+          age: 0,
+          duration: 1.5,
+          scale: 1.05,
+        });
+        for (let k = 0; k < 12; k++) {
+          const ang = (Math.PI * 2 * k) / 12;
+          const spd = 45 + Math.random() * 55;
+          particlePool.alloc(r.x, r.y, Math.cos(ang) * spd, Math.sin(ang) * spd, k % 2 ? '#74E0F5' : '#FFC94A', 0.42, 1.8, PARTICLE_SPARK);
+        }
+      }
+    }
+
+    // Close-call near-miss reward against asteroids & hostile UFO shots
+    if (state === 'playing' && nearMissCooldown <= 0 && invulnT <= 0) {
+      let grazed = false;
+      for (const a of asteroids) {
+        if (!a.alive) continue;
+        const d = Math.hypot(ship.x - a.x, ship.y - a.y) - a.r - 8 * S;
+        if (d > 0 && d < 22) { grazed = true; break; }
+      }
+      if (!grazed) {
+        for (const p of projectiles) {
+          if (!p.alive) continue;
+          const d = Math.hypot(ship.x - p.x, ship.y - p.y) - 9 * S;
+          if (d > 0 && d < 22) { grazed = true; break; }
+        }
+      }
+      if (grazed) {
+        nearMissCooldown = 1.6;
+        stardustAdd(5);
+        callouts.push({
+          x: ship.x,
+          y: ship.y - 22,
+          text: 'CLOSE CALL!',
+          subtext: '+5✨',
+          color: '#FFC94A',
+          age: 0,
+          duration: 1.2,
+          scale: 0.96,
+        });
+      }
+    }
+
+    // Re-entry friction sparks when plummeting fast
+    if (state === 'playing' && ship.vy > 115 && !perfGuard.degraded && Math.random() < 0.35) {
+      particlePool.alloc(
+        ship.x + (Math.random() - 0.5) * 14 * S,
+        ship.y + 9 * S,
+        ship.vx * 0.25 + (Math.random() - 0.5) * 35,
+        -Math.abs(ship.vy) * 0.25 - 20,
+        Math.random() < 0.5 ? '#FFCA6B' : '#E86A38',
+        0.24,
+        1.4,
+        PARTICLE_SPARK
+      );
+    }
+
     // Fuel-out safety net — reserve chute fires once per level.
     if (ship.fuel <= 0 && stats.reserveCharges > 0 && !ship.reserveUsed && ship.vy > 80) {
       ship.reserveUsed = true;
@@ -1614,8 +1789,19 @@ export function initLanderGame(root: HTMLElement) {
       return;
     }
     runStats.crashes += 1;
+    cleanStreak = 0;
     lastCrashReason = reason;
     explode();
+    shockwaves.push({
+      x: ship.x,
+      y: ship.y,
+      radius: 6,
+      maxRadius: 68 * S,
+      color: '#E87442',
+      age: 0,
+      duration: 0.48,
+      lineWidth: 3.2,
+    });
     hitStopT = 0.07;
     audio.crash();
     haptic([40, 30, 60]);
@@ -1698,8 +1884,49 @@ export function initLanderGame(root: HTMLElement) {
       if (onBonus && !onPad) payout = Math.round(payout * 3);
       // §7 Stardust Condenser / Midas Hull: multiply the whole payout.
       payout = Math.round(payout * stats.stardustMult * stats.midasMult);
+
+      // v13 Landing style grading (S / A / B) + Clean Streak multiplier
+      const activePad = onBonus && !onPad && bp ? bp : terrain.pad;
+      const style = evaluateLandingStyle({
+        shipX: ship.x,
+        padX1: activePad.xStart,
+        padX2: activePad.xEnd,
+        impactSpeed: speed,
+        speedTolerance: stats.landingSpeedTol,
+        fuelRatio: stats.maxFuel > 0 ? ship.fuel / stats.maxFuel : 0,
+        streakBefore: cleanStreak,
+      });
+      cleanStreak = style.nextStreak;
+      payout = Math.round(payout * style.totalMult);
       stardustAdd(payout);
-      toasts.push({ text: `+${payout}✨`, t: 2.2 });
+
+      const gradeCol = style.grade === 'S' ? '#FFC94A' : style.grade === 'A' ? '#9CE056' : '#F4EBDA';
+      const subParts = [...style.tags];
+      if (style.nextStreak >= 2) subParts.push(`${style.nextStreak}× STREAK (${style.streakMult}×)`);
+      callouts.push({
+        x: ship.x,
+        y: ship.y - 26,
+        text: `${style.grade}-RANK · ${style.gradeLabel}! +${payout}✨`,
+        subtext: subParts.length ? subParts.join(' · ') : undefined,
+        color: gradeCol,
+        age: 0,
+        duration: 2.1,
+        scale: style.grade === 'S' ? 1.15 : 1.0,
+      });
+      shockwaves.push({
+        x: ship.x,
+        y: groundY,
+        radius: 10,
+        maxRadius: style.grade === 'S' ? 76 * S : 48 * S,
+        color: gradeCol,
+        age: 0,
+        duration: 0.55,
+        lineWidth: style.grade === 'S' ? 2.8 : 1.8,
+      });
+      if (style.grade === 'S') {
+        touchdownSlowMoT = 0.42;
+      }
+      toasts.push({ text: `${style.grade}-RANK +${payout}✨`, t: 2.2 });
 
       // Achievement checks
       unlockAch('ach_first');
@@ -1722,6 +1949,7 @@ export function initLanderGame(root: HTMLElement) {
       if (runStats.skips >= 3) unlockAch('ach_skip3');
 
       ship.vx = 0; ship.vy = 0; ship.angle = 0; ship.omega = 0; ship.throttle = 0;
+      landingSquishT = 0.36;
       state = 'levelComplete';
       celebrateT = 1.25;
       // levelIndex is advanced by loadLevel(levelIndex + levelsAdvanced) —
@@ -2197,6 +2425,12 @@ export function initLanderGame(root: HTMLElement) {
         const id = (btn as HTMLElement).dataset.pick as UpgradeId;
         pickedUpgrades.push(id);
         stats = computeStats(pickedUpgrades, difficulty);
+        const newSyns = findNewSynergies(pickedUpgrades, unlockedSynergies);
+        for (const syn of newSyns) {
+          unlockedSynergies.add(syn.id);
+          stardustAdd(syn.bonusDust);
+          toasts.push({ text: `⚡ SYNERGY: ${syn.name} (+${syn.bonusDust}✨)`, t: 3.0 });
+        }
         const def = UPGRADES.find((u) => u.id === id);
         if (def?.rarity === 'legendary') unlockAch('ach_gold');
         if (id === 'jalapeno_injectors') unlockAch('ach_spicy');
@@ -2410,6 +2644,7 @@ export function initLanderGame(root: HTMLElement) {
         <p>Descend through an illustrated lunar frontier. Find the lit station. Make the next one stranger.</p>
         ${diffButtonsHtml(difficulty, bestFor)}
         <button data-action="restart" data-autofocus class="mission-primary mt-5">start a descent</button>
+        <button data-action="daily" class="mission-link" style="color:#FFC94A">✦ daily challenge (${new Date().toISOString().slice(0, 10)})</button>
         <button data-action="lesson" class="mission-link">optional quick flight lesson</button>
         <div class="flex items-center justify-center gap-x-4 gap-y-2 mt-4 text-xs font-mono flex-wrap" style="color:#ded0b9">
           <button data-action="leaderboard" class="underline underline-offset-2">leaderboard</button>
@@ -2531,7 +2766,8 @@ export function initLanderGame(root: HTMLElement) {
     }
     if (target.dataset.shop) { handleShopAction(target.dataset.shop); return; }
     if (target.dataset.action === 'resume') resumeGame();
-    if (target.dataset.action === 'restart') startRun();
+    if (target.dataset.action === 'restart') startRun(false);
+    if (target.dataset.action === 'daily') startRun(true);
     if (target.dataset.action === 'begin-descent') beginDescent();
     if (target.dataset.action === 'lesson') showLessonScreen();
     if (target.dataset.action === 'back-to-menu') showStartScreen();
@@ -2693,7 +2929,13 @@ export function initLanderGame(root: HTMLElement) {
     ctx.clearRect(0, 0, width, height);
     ctx.save();
     if (shakeT > 0) {
-      ctx.translate((Math.random() - 0.5) * 9 * shakeT, (Math.random() - 0.5) * 9 * shakeT);
+      const mag = Math.min(1, shakeT) * Math.min(1, shakeT);
+      const sx = (Math.random() - 0.5) * 10 * mag;
+      const sy = (Math.random() - 0.5) * 10 * mag;
+      const rot = (Math.random() - 0.5) * 0.018 * mag;
+      ctx.translate(width / 2 + sx, height / 2 + sy);
+      ctx.rotate(rot);
+      ctx.translate(-width / 2, -height / 2);
     }
 
     if (!terrain) { ctx.restore(); return; }
@@ -2703,13 +2945,8 @@ export function initLanderGame(root: HTMLElement) {
     // HUD elements (pips, vignettes, banners, toasts) render after it pops.
     updateCamera(t);
 
-    // §8.1/v12 Commit 2: sky gradient + planet + horizon glow were
-    // previously rebuilt from scratch every frame; now prerendered once per
-    // loadLevel/resize into layerCache's offscreen canvas and just blitted
-    // here. Sky sits at "infinite" distance — blitted BEFORE the camera
-    // zoom/pan transform (still inside the shake-translate, so screen shake
-    // still reads) so it never pans or zooms with the ship.
     blitSky(ctx, layerCache);
+    drawBiomeAtmosphere(ctx, width, height, levelIndex, t, perfGuard.degraded);
 
     // v12 Commit 2: parallax depth planes, each feeling a fraction of the
     // camera's zoom/pan via withParallax's factor (0 = screen-fixed,
@@ -2734,8 +2971,21 @@ export function initLanderGame(root: HTMLElement) {
     if (noodlePile.length > 0) drawNoodlePiles(ctx, noodlePile, terrain.points);
 
     drawCritters(ctx, critters, t, ship.x, ship.y, ship.thrusting, celebrateT);
-    drawPad(ctx, terrain, cfg, stats, t, perfGuard.degraded);
+    drawThermalVents(ctx, thermalVents, t, perfGuard.degraded);
+    const padAltNow = Math.max(0, terrain.pad.y - ship.y);
+    const padAlignNow =
+      ship.x >= terrain.pad.xStart - stats.padBonus / 2 &&
+      ship.x <= terrain.pad.xEnd + stats.padBonus / 2;
+    const padSafeNow =
+      padAlignNow &&
+      Math.hypot(ship.vx, ship.vy) < stats.landingSpeedTol &&
+      Math.abs(normalizeAngle(ship.angle)) < stats.landingAngleTol;
+    const padLockIn = state === 'playing' && padAltNow < 220
+      ? (padSafeNow ? 1 : padAlignNow ? 0.45 : 0.15) * Math.min(1, (220 - padAltNow) / 140)
+      : state === 'levelComplete' ? 1 : 0;
+    drawPad(ctx, terrain, cfg, stats, t, perfGuard.degraded, padLockIn);
     drawCanisters(ctx, canisters, t, perfGuard.degraded);
+    drawSignalRelays(ctx, signalRelays, t, perfGuard.degraded);
     drawBonusPad(ctx, terrain, t, perfGuard.degraded);
 
     // Asteroids — pure blit; position/collision computed in the physics
@@ -2865,14 +3115,53 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Ship
+    // v13 Live Ballistic Trajectory Arc & Predicted Touchdown Reticle
+    if (state === 'playing' && terrain) {
+      const effMass = effectiveMass({ massSum: stats.massSum, areaSum: stats.areaSum });
+      const effArea = effectiveArea({ massSum: stats.massSum, areaSum: stats.areaSum });
+      const gNow = gravityAccel(cfg.gravity, stats.gravityMult, effMass);
+      const wNow = windAccel(currentWind(cfg, simTime), stats.windMult, effArea, effMass);
+      const preview = predictBallisticTrajectory({
+        x: renderShip.x,
+        y: renderShip.y,
+        vx: ship.vx,
+        vy: ship.vy,
+        ax: wNow,
+        ay: gNow,
+        terrain,
+        sampleGroundY: (px) => terrainYAt(terrain.points, px),
+        padBonus: stats.padBonus,
+      });
+      drawTrajectoryArc(ctx, preview, t);
+    }
+
+    // Ship (with tactile landing-gear spring compression on safe touchdown)
     if (state === 'start' || state === 'ready' || state === 'playing' || state === 'levelComplete' || state === 'paused') {
+      ctx.save();
+      if (landingSquishT > 0) {
+        const u = landingSquishT / 0.36;
+        const spring = Math.sin(u * Math.PI * 2.2) * u;
+        const sx = 1 + spring * 0.14;
+        const sy = 1 - spring * 0.20;
+        const footY = renderShip.y + 11 * S;
+        ctx.translate(renderShip.x, footY);
+        ctx.scale(sx, sy);
+        ctx.translate(-renderShip.x, -footY);
+      }
       drawShip({
         ctx, ship: renderShip, S, mood: currentMood(), shieldFlash, stats, pickedUpgrades,
         paint: equippedPaint(), pilotPhoto, faceMap, thrustT: shipThrustT,
         degraded: perfGuard.degraded, invulnT,
       });
+      ctx.restore();
     }
+
+    if (state === 'playing' && terrain) {
+      drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t);
+    }
+
+    drawShockwaves(ctx, shockwaves, perfGuard.degraded);
+    drawCallouts(ctx, callouts);
 
     // §Commit 3: baseline landing readability — a small readiness tick under
     // the ship near the ground, independent of any upgrade (Echo Altimeter
@@ -3204,6 +3493,11 @@ export function initLanderGame(root: HTMLElement) {
       ctx.restore();
     });
 
+    // v13 peripheral speed lines when diving fast
+    if (state === 'playing') {
+      drawSpeedLines(ctx, width, height, Math.hypot(ship.vx, ship.vy), t, perfGuard.degraded);
+    }
+
     // v12 Commit 1: vignette — LAST draw call, screen-space, one drawImage.
     if (vignetteCanvas) ctx.drawImage(vignetteCanvas, 0, 0);
   }
@@ -3211,6 +3505,7 @@ export function initLanderGame(root: HTMLElement) {
   function updateHud() {
     updateHudEl({
       hud, ship, stats, terrain, levelIndex, cfg, bestFor: () => bestFor(difficulty), stardust,
+      streak: cleanStreak,
       compact: width < 480,
     });
   }
@@ -3258,7 +3553,7 @@ export function initLanderGame(root: HTMLElement) {
 
     updateFrameTimers(frameDt);
 
-    accumulator += frameDt;
+    accumulator += touchdownSlowMoT > 0 ? frameDt * 0.42 : frameDt;
     while (accumulator >= DT) {
       step(DT);
       accumulator -= DT;

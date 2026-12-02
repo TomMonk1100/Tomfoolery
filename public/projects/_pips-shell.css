@@ -1,0 +1,291 @@
+/* Shared cohesive visual shell for Pip's Library interactive experiments.
+   Upgrades the raw developer-notebook pages into tactile, responsive,
+   play-first instruments that harmonize with TomSite. */
+
+:root {
+  --pip-bg: #13161f;
+  --pip-surface: #1a1f2c;
+  --pip-surface-2: #222838;
+  --pip-canvas-bg: #0c0f16;
+  --pip-border: rgba(235, 224, 204, 0.14);
+  --pip-border-strong: rgba(226, 168, 92, 0.42);
+  --pip-ink: #efe9dc;
+  --pip-muted: #a8b0c2;
+  --pip-accent: #e4a853;
+  --pip-accent-2: #7dcfff;
+  --pip-good: #9ece6a;
+  --pip-font-ui: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pip-font-display: "Space Grotesk Variable", system-ui, -apple-system, sans-serif;
+  --pip-font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body.pip-shell-ready {
+  background: var(--pip-bg) !important;
+  color: var(--pip-ink) !important;
+  font-family: var(--pip-font-ui) !important;
+  margin: 0 !important;
+  padding: 16px 18px 28px !important;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.pip-shell-ready .wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+/* Friendly play-first prompt bar */
+.pip-try-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 15px;
+  margin: 0 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--pip-border);
+  background: linear-gradient(135deg, rgba(228, 168, 83, 0.11), rgba(125, 207, 255, 0.06));
+}
+
+.pip-try-bar__prompt {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--pip-ink);
+  flex: 1 1 280px;
+}
+
+.pip-try-bar__prompt strong {
+  color: var(--pip-accent);
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.pip-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pip-preset-btn {
+  appearance: none;
+  border: 1px solid var(--pip-border-strong);
+  background: rgba(228, 168, 83, 0.12);
+  color: var(--pip-ink);
+  font-family: var(--pip-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease, border-color 140ms ease;
+}
+
+.pip-preset-btn:hover {
+  background: rgba(228, 168, 83, 0.24);
+  transform: translateY(-1px);
+}
+
+.pip-preset-btn.is-active {
+  background: var(--pip-accent);
+  color: #141720;
+  border-color: var(--pip-accent);
+}
+
+/* Upgraded cards, dials, canvases & controls */
+body.pip-shell-ready .card,
+body.pip-shell-ready .dial {
+  border: 1px solid var(--pip-border) !important;
+  border-radius: 12px !important;
+  background: var(--pip-surface) !important;
+  padding: 14px 16px !important;
+  margin-top: 0 !important;
+  margin-bottom: 12px !important;
+}
+
+body.pip-shell-ready .dial {
+  border-color: rgba(125, 207, 255, 0.34) !important;
+  background: linear-gradient(180deg, rgba(125, 207, 255, 0.07), var(--pip-surface)) !important;
+}
+
+body.pip-shell-ready .card canvas,
+body.pip-shell-ready canvas {
+  border-radius: 8px !important;
+  border-color: rgba(235, 224, 204, 0.12) !important;
+  background: var(--pip-canvas-bg);
+  touch-action: none;
+}
+
+body.pip-shell-ready .controls,
+body.pip-shell-ready .ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 12px;
+  font-family: var(--pip-font-ui);
+  font-size: 13px;
+  color: var(--pip-muted);
+}
+
+body.pip-shell-ready .controls label,
+body.pip-shell-ready .ctl label,
+body.pip-shell-ready .dial label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--pip-font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--pip-ink);
+}
+
+body.pip-shell-ready button,
+body.pip-shell-ready .controls button,
+body.pip-shell-ready .ctl button {
+  background: var(--pip-surface-2);
+  color: var(--pip-ink);
+  border: 1px solid var(--pip-border);
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-family: var(--pip-font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+body.pip-shell-ready button:hover {
+  background: #2b3246;
+  border-color: var(--pip-border-strong);
+}
+
+body.pip-shell-ready input[type="range"] {
+  accent-color: var(--pip-accent);
+  height: 6px;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+body.pip-shell-ready .ro,
+body.pip-shell-ready .controls span[id],
+body.pip-shell-ready .ctl span[id] {
+  font-family: var(--pip-font-mono);
+  font-size: 12.5px;
+  color: var(--pip-good);
+}
+
+body.pip-shell-ready .instr {
+  color: var(--pip-muted);
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+
+/* Collapsible drawers for plain-English guide & lab notebook */
+.pip-drawers {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pip-drawer {
+  border: 1px solid var(--pip-border);
+  border-radius: 12px;
+  background: var(--pip-surface);
+  overflow: hidden;
+}
+
+.pip-drawer > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  font-family: var(--pip-font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pip-ink);
+  user-select: none;
+}
+
+.pip-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pip-drawer > summary::after {
+  content: "▾";
+  color: var(--pip-muted);
+  transition: transform 160ms ease;
+}
+
+.pip-drawer[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.pip-drawer > summary:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.pip-drawer__body {
+  padding: 4px 16px 16px;
+  border-top: 1px solid var(--pip-border);
+  font-size: 14px;
+  color: var(--pip-muted);
+}
+
+.pip-drawer__body h1,
+.pip-drawer__body h2,
+.pip-drawer__body h3 {
+  font-family: var(--pip-font-display);
+  color: var(--pip-ink);
+  margin: 18px 0 8px;
+}
+
+.pip-drawer__body p {
+  font-family: var(--pip-font-ui);
+  color: var(--pip-muted);
+  line-height: 1.6;
+}
+
+.pip-drawer__body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-family: var(--pip-font-mono);
+  font-size: 12px;
+}
+
+.pip-drawer__body pre {
+  font-family: var(--pip-font-mono);
+  font-size: 11.5px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@media (max-width: 680px) {
+  body.pip-shell-ready {
+    padding: 10px 10px 22px !important;
+  }
+
+  .pip-try-bar {
+    padding: 10px 12px;
+  }
+
+  body.pip-shell-ready .card,
+  body.pip-shell-ready .dial {
+    padding: 10px 12px !important;
+  }
+
+  body.pip-shell-ready .controls input[type="range"],
+  body.pip-shell-ready .ctl input[type="range"] {
+    width: 100% !important;
+  }
+}

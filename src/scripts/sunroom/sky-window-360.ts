@@ -1954,6 +1954,17 @@ function drawPlanets(
   return { screenPlanets, planetLabels };
 }
 
+interface PlacedPlanetLabel {
+  planet: ProjectedPlanet;
+  x: number;
+  y: number;
+  alpha: number;
+  label: string;
+  placed: LabelBox;
+  pw: number;
+  ph: number;
+}
+
 function drawSkyLabelsNonOverlapping(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
@@ -1962,7 +1973,8 @@ function drawSkyLabelsNonOverlapping(
   planetLabels: ReadonlyArray<{ planet: ProjectedPlanet; x: number; y: number; alpha: number }>,
   majorStars: ReadonlyArray<{ star: ProjectedStar; x: number; y: number; alpha: number }>,
   constellations: ReadonlyArray<{ name: string; x: number; y: number; alpha: number }>
-): void {
+): PlacedPlanetLabel[] {
+  const placedPlanets: PlacedPlanetLabel[] = [];
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, metrics.width, metrics.horizonY + 4);
@@ -1973,7 +1985,9 @@ function drawSkyLabelsNonOverlapping(
 
   const maxY = metrics.horizonY - 6;
 
-  // 1. Planet pills (highest priority after ISS)
+  // 1. Reserve planet pill boxes first (highest priority after ISS);
+  // actual pills are painted in a foreground pass above the Breckenridge skyline
+  // so planet titles never get stuck behind tall buildings or trees.
   ctx.font = '600 11px system-ui, -apple-system, sans-serif';
   for (const item of planetLabels) {
     const label = `${item.planet.name} · ${Math.round(item.planet.altitude)}°`;
@@ -1990,19 +2004,16 @@ function drawSkyLabelsNonOverlapping(
     const placed = tryReserveLabelBox(occupied, candidates, metrics.width, maxY);
     if (!placed) continue;
 
-    const [pr, pg, pb] = hexToRgb(item.planet.color);
-    const cy = (placed.y1 + placed.y2) * 0.5;
-    ctx.globalAlpha = clamp01(0.35 + item.alpha * 0.65);
-    ctx.fillStyle = 'rgba(8, 13, 24, 0.78)';
-    ctx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.42)`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(placed.x1, placed.y1, pw, ph, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = item.planet.color;
-    ctx.fillText(label, placed.x1 + 6, cy + 0.5);
+    placedPlanets.push({
+      planet: item.planet,
+      x: item.x,
+      y: item.y,
+      alpha: item.alpha,
+      label,
+      placed,
+      pw,
+      ph,
+    });
   }
 
   // 2. Major bright star names (sorted brightest first, Polaris prioritized)
@@ -2054,6 +2065,65 @@ function drawSkyLabelsNonOverlapping(
     ctx.strokeText(c.name, placed.x1, cy);
     ctx.fillStyle = '#bdd4f8';
     ctx.fillText(c.name, placed.x1, cy);
+  }
+
+  ctx.restore();
+  return placedPlanets;
+}
+
+function drawPlanetLabelsForeground(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  placedPlanets: ReadonlyArray<PlacedPlanetLabel>
+): void {
+  if (placedPlanets.length === 0) return;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, metrics.width, metrics.horizonY + 8);
+  ctx.clip();
+  ctx.lineJoin = 'round';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+
+  for (const item of placedPlanets) {
+    const [pr, pg, pb] = hexToRgb(item.planet.color);
+    const pillAlpha = clamp01(0.48 + item.alpha * 0.52);
+    const cy = (item.placed.y1 + item.placed.y2) * 0.5;
+
+    // Subtle translucent ring at the planet's sky coordinate so when a planet sits
+    // behind a tall building or oak silhouette, its exact position still reads cleanly.
+    ctx.save();
+    ctx.globalAlpha = pillAlpha * 0.34;
+    ctx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.85)`;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath();
+    ctx.arc(item.x, item.y, item.planet.hasRings ? 8 : 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Foreground frosted-glass pill floating cleanly in front of buildings
+    ctx.save();
+    ctx.globalAlpha = pillAlpha;
+    ctx.shadowColor = 'rgba(4, 8, 18, 0.55)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 1;
+    ctx.fillStyle = 'rgba(8, 13, 24, 0.84)';
+    ctx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.55)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(item.placed.x1, item.placed.y1, item.pw, item.ph, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = pillAlpha;
+    ctx.fillStyle = item.planet.color;
+    ctx.fillText(item.label, item.placed.x1 + 6, cy + 0.5);
+    ctx.restore();
   }
 
   ctx.restore();
@@ -2980,6 +3050,105 @@ function drawBreckenridgeNightLights(
     }
   }
 
+  // 5. South Meadow Fireflies illuminating Scout (az ~179°) & Theo on the limestone rock (az ~171.4°)
+  {
+    const meadowCenterAz = 175.5;
+    const meadowDelta = wrap180(meadowCenterAz - viewAz);
+    if (Math.abs(meadowDelta) <= FOV_DEG * 0.62) {
+      const fireflyScale = clamp(metrics.height / 420, 0.78, 1.35);
+      const centerX = metrics.width * (0.5 + meadowDelta / FOV_DEG);
+      const centerY = geom.stripTopY + 0.835 * geom.stripDrawH;
+
+      // Soft warm breathing firefly light pool across Scout, Theo, and the pale rock
+      const breathe = prefersReducedMotion ? 0.92 : 0.88 + 0.12 * Math.sin(animTime * 0.9);
+      const poolRx = Math.max(46, (10.5 / FOV_DEG) * metrics.width);
+      const poolRy = Math.max(26, 0.135 * geom.stripDrawH);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(centerX, centerY);
+      ctx.scale(1, poolRy / poolRx);
+      const poolGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, poolRx);
+      poolGrad.addColorStop(0, `rgba(255, 228, 134, ${(0.20 * lightsAlpha * breathe).toFixed(3)})`);
+      poolGrad.addColorStop(0.5, `rgba(240, 212, 108, ${(0.09 * lightsAlpha * breathe).toFixed(3)})`);
+      poolGrad.addColorStop(1, 'rgba(232, 204, 96, 0)');
+      ctx.fillStyle = poolGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, poolRx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 11 orbiting Texas meadow fireflies drifting gently around Scout & Theo
+      const fireflies: ReadonlyArray<{
+        az: number;
+        yFrac: number;
+        driftAz: number;
+        driftY: number;
+        speed: number;
+        flashRate: number;
+        phase: number;
+        size: number;
+      }> = [
+        { az: 169.4, yFrac: 0.785, driftAz: 1.1, driftY: 0.024, speed: 0.52, flashRate: 1.45, phase: 0.2, size: 1.05 },
+        { az: 171.8, yFrac: 0.815, driftAz: 0.9, driftY: 0.018, speed: 0.64, flashRate: 1.80, phase: 1.4, size: 1.15 },
+        { az: 173.9, yFrac: 0.745, driftAz: 1.4, driftY: 0.026, speed: 0.45, flashRate: 1.32, phase: 2.7, size: 0.95 },
+        { az: 175.6, yFrac: 0.712, driftAz: 1.2, driftY: 0.022, speed: 0.58, flashRate: 1.62, phase: 3.9, size: 1.10 },
+        { az: 177.2, yFrac: 0.788, driftAz: 1.0, driftY: 0.020, speed: 0.48, flashRate: 1.50, phase: 5.1, size: 1.20 },
+        { az: 179.4, yFrac: 0.742, driftAz: 1.3, driftY: 0.025, speed: 0.61, flashRate: 1.74, phase: 0.9, size: 1.00 },
+        { az: 181.6, yFrac: 0.798, driftAz: 1.1, driftY: 0.020, speed: 0.54, flashRate: 1.40, phase: 2.2, size: 1.12 },
+        { az: 183.7, yFrac: 0.755, driftAz: 1.4, driftY: 0.024, speed: 0.43, flashRate: 1.66, phase: 4.5, size: 0.90 },
+        { az: 170.6, yFrac: 0.865, driftAz: 0.8, driftY: 0.014, speed: 0.50, flashRate: 1.55, phase: 3.1, size: 0.95 },
+        { az: 176.3, yFrac: 0.862, driftAz: 1.0, driftY: 0.016, speed: 0.56, flashRate: 1.38, phase: 5.7, size: 1.05 },
+        { az: 180.5, yFrac: 0.858, driftAz: 0.9, driftY: 0.015, speed: 0.47, flashRate: 1.72, phase: 1.8, size: 0.92 },
+      ];
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const ff of fireflies) {
+        const azNow = prefersReducedMotion
+          ? ff.az
+          : ff.az + Math.sin(animTime * ff.speed + ff.phase) * ff.driftAz;
+        const yNowFrac = prefersReducedMotion
+          ? ff.yFrac
+          : ff.yFrac + Math.cos(animTime * ff.speed * 0.83 + ff.phase * 1.3) * ff.driftY;
+
+        const dAz = wrap180(azNow - viewAz);
+        if (Math.abs(dAz) > FOV_DEG * 0.56) continue;
+
+        const fx = metrics.width * (0.5 + dAz / FOV_DEG);
+        const fy = geom.stripTopY + yNowFrac * geom.stripDrawH;
+
+        // Realistic firefly pulse: warm glow with gentle dips so the pair stays continuously lit
+        const pulseWave = prefersReducedMotion
+          ? 0.85
+          : 0.34 + 0.66 * Math.pow(0.5 + 0.5 * Math.sin(animTime * ff.flashRate + ff.phase * 2.1), 1.6);
+        const a = clamp01(lightsAlpha * pulseWave);
+        if (a <= 0.02) continue;
+
+        const haloR = (10.5 * ff.size) * fireflyScale * (0.82 + 0.28 * pulseWave);
+        const halo = ctx.createRadialGradient(fx, fy, 0, fx, fy, haloR);
+        halo.addColorStop(0, `rgba(255, 246, 168, ${(0.56 * a).toFixed(3)})`);
+        halo.addColorStop(0.38, `rgba(232, 244, 118, ${(0.24 * a).toFixed(3)})`);
+        halo.addColorStop(1, 'rgba(220, 238, 96, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(fx, fy, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 250, 200, ${(0.95 * a).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 1.45 * ff.size * fireflyScale, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 255, 242, ${(0.98 * a).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 0.65 * ff.size * fireflyScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
   ctx.restore();
 }
 
@@ -3233,6 +3402,7 @@ function drawBreckenridgeTraffic(
 
   // 2. North FM Country Road: (348.5, 0.635) -> (339.5, 0.725) -> (328.0, 0.870) -> (318.5, 0.990)
   {
+    const panoScale = clamp(geom.stripDrawH / 320, 0.72, 1.85);
     for (const car of FARM_ROAD_VEHICLES) {
       const rawU = car.t0 + tAnim * car.speedTPerSec;
       const u = ((rawU % 1) + 1) % 1;
@@ -3243,18 +3413,20 @@ function drawBreckenridgeTraffic(
       const edgeFade = smoothstep(0, 0.05, u) * smoothstep(1, 0.94, u);
       if (edgeFade <= 0.01) continue;
 
-      const x = metrics.width * (0.5 + delta / FOV_DEG);
+      const perspT = clamp01((sample.yFrac - 0.635) / (0.990 - 0.635));
+      const travelSign = car.speedTPerSec >= 0 ? 1 : -1;
+      const laneOffsetPx = travelSign * lerp(1.0, 9.5, perspT) * panoScale;
+      const x = metrics.width * (0.5 + delta / FOV_DEG) + laneOffsetPx;
       const y = geom.stripTopY + sample.yFrac * geom.stripDrawH;
 
-      const perspT = clamp01((sample.yFrac - 0.635) / (0.990 - 0.635));
-      const wPx = lerp(3.2, 14.5, Math.pow(perspT, 1.1)) * vpScale;
+      const nearWidth = car.kind === 'pickup' ? 34 : 29;
+      const wPx = lerp(4.2, nearWidth, Math.pow(perspT, 1.38)) * panoScale;
 
-      const travelSign = car.speedTPerSec >= 0 ? 1 : -1;
       const vxPx = ((sample.dAz * travelSign) / FOV_DEG) * metrics.width;
       const vyPx = sample.dY * travelSign * geom.stripDrawH;
       const dirX = vxPx >= 0 ? 1 : -1;
       const safeVx = Math.abs(vxPx) < 0.001 ? (vxPx < 0 ? -0.001 : 0.001) : vxPx;
-      const roadSlope = Math.atan(vyPx / safeVx) * 0.55;
+      const roadSlope = Math.atan(vyPx / safeVx) * 0.45;
 
       drawVehicleOnRoad(
         ctx,
@@ -3892,6 +4064,8 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   const panoBuffer =
     typeof document !== 'undefined' ? document.createElement('canvas') : null;
   const panoBufferCtx = panoBuffer?.getContext('2d') ?? null;
+  let meadowRevealCanvas: HTMLCanvasElement | null = null;
+  let meadowRevealCtx: CanvasRenderingContext2D | null = null;
 
   let panoImg: HTMLImageElement | null = null;
   let panoLoaded = false;
@@ -4002,6 +4176,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   let screenMoon: ScreenMoon | null = null;
   let screenStars: ScreenStar[] = [];
   let screenWildlife: ScreenWildlife | null = null;
+  let lastPanoGeom: PanoramaGeometry | null = null;
+  let lastSunAlt = 0;
+  const petReactions: Array<{ az: number; yFrac: number; text: string; color: string; bornAt: number }> = [];
 
   let showCelestialPaths = true;
   let cachedPaths: DailyCelestialPaths = buildDailyCelestialPaths(currentDate);
@@ -4243,6 +4420,24 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       }
     }
 
+    // 7. Scout & Theo in the South Oak Meadow (hoverable & pettable!)
+    if (!nextTarget && lastPanoGeom) {
+      const pets: ReadonlyArray<{ az: number; yFrac: number; r: number; name: string; detail: string }> = [
+        { az: 179.0, yFrac: 0.815, r: 34, name: 'Scout', detail: 'Golden boy on meadow patrol · click to pet 🐾' },
+        { az: 171.4, yFrac: 0.848, r: 26, name: 'Theo', detail: 'Black cat curled on the warm limestone · click to pet 🐈‍⬛' },
+      ];
+      for (const pet of pets) {
+        const dAz = wrap180(pet.az - viewAzimuth);
+        if (Math.abs(dAz) > FOV_DEG * 0.54) continue;
+        const px = metrics.width * (0.5 + dAz / FOV_DEG);
+        const py = lastPanoGeom.stripTopY + pet.yFrac * lastPanoGeom.stripDrawH;
+        if (Math.hypot(px - pointerX, py - pointerY) <= pet.r) {
+          nextTarget = { name: pet.name, detail: pet.detail };
+          break;
+        }
+      }
+    }
+
     const changed =
       nextIss !== hoveredIss ||
       nextPlanetId !== hoveredPlanetId ||
@@ -4400,6 +4595,66 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(panoBuffer, 0, 0);
       ctx.restore();
+
+      // Local feathered warm firefly illumination reveal for Scout & Theo in the South Meadow
+      // so Scout's golden coat and the pale limestone rock behind Theo remain crisp at night.
+      if (nightTintStrength > 0.04) {
+        const meadowDelta = wrap180(175.5 - viewAzimuth);
+        if (Math.abs(meadowDelta) <= FOV_DEG * 0.62) {
+          if (!meadowRevealCanvas && typeof document !== 'undefined') {
+            meadowRevealCanvas = document.createElement('canvas');
+            meadowRevealCtx = meadowRevealCanvas.getContext('2d');
+          }
+          if (meadowRevealCanvas && meadowRevealCtx) {
+            const centerX = width * (0.5 + meadowDelta / FOV_DEG);
+            const centerY = geom.stripTopY + 0.83 * geom.stripDrawH;
+            const rx = Math.max(54, (11.5 / FOV_DEG) * width);
+            const ry = Math.max(34, 0.165 * geom.stripDrawH);
+            const boxX = Math.floor(centerX - rx);
+            const boxY = Math.floor(centerY - ry);
+            const boxW = Math.max(16, Math.ceil(rx * 2));
+            const boxH = Math.max(16, Math.ceil(ry * 2));
+
+            if (meadowRevealCanvas.width !== boxW || meadowRevealCanvas.height !== boxH) {
+              meadowRevealCanvas.width = boxW;
+              meadowRevealCanvas.height = boxH;
+            }
+
+            meadowRevealCtx.save();
+            meadowRevealCtx.setTransform(1, 0, 0, 1, 0, 0);
+            meadowRevealCtx.clearRect(0, 0, boxW, boxH);
+            meadowRevealCtx.globalCompositeOperation = 'source-over';
+            meadowRevealCtx.globalAlpha = 1;
+            meadowRevealCtx.translate(-boxX, -boxY);
+            drawSlices(meadowRevealCtx);
+
+            // Warm firefly-lit color grading on the un-darkened meadow patch
+            meadowRevealCtx.globalCompositeOperation = 'source-atop';
+            meadowRevealCtx.fillStyle = `rgba(255, 214, 120, ${(0.22 * nightTintStrength).toFixed(3)})`;
+            meadowRevealCtx.fillRect(boxX, boxY, boxW, boxH);
+
+            // Soft radial feather mask
+            meadowRevealCtx.globalCompositeOperation = 'destination-in';
+            meadowRevealCtx.setTransform(1, 0, 0, 1, 0, 0);
+            meadowRevealCtx.translate(boxW * 0.5, boxH * 0.5);
+            meadowRevealCtx.scale(1, ry / rx);
+            const maskGrad = meadowRevealCtx.createRadialGradient(0, 0, rx * 0.14, 0, 0, rx);
+            maskGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+            maskGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.62)');
+            maskGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            meadowRevealCtx.fillStyle = maskGrad;
+            meadowRevealCtx.beginPath();
+            meadowRevealCtx.arc(0, 0, rx, 0, Math.PI * 2);
+            meadowRevealCtx.fill();
+            meadowRevealCtx.restore();
+
+            ctx.save();
+            ctx.globalAlpha = clamp01(0.54 * nightTintStrength);
+            ctx.drawImage(meadowRevealCanvas, boxX, boxY, boxW, boxH);
+            ctx.restore();
+          }
+        }
+      }
     } else {
       ctx.save();
       drawSlices(ctx);
@@ -4662,7 +4917,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         }
       }
 
-      drawSkyLabelsNonOverlapping(
+      const placedPlanetLabels = drawSkyLabelsNonOverlapping(
         sceneCtx,
         metrics,
         occupiedBoxes,
@@ -4686,6 +4941,8 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       // Seamless 360° Breckenridge Illustrated Panorama + Horizon Haze + Water Shimmer + Night Lights + Traffic
       drawHorizonHazeRibbon(sceneCtx, metrics, viewAzimuth, lighting);
       const panoGeom = renderBreckenridgePanorama(sceneCtx, lighting);
+      lastPanoGeom = panoGeom;
+      lastSunAlt = lighting.sunAlt;
       if (panoGeom) {
         drawWaterShimmer(
           sceneCtx,
@@ -4741,6 +4998,36 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         prefersReducedMotion,
         occupiedBoxes
       );
+
+      // Foreground planet title pills floating cleanly in front of Breckenridge buildings & trees
+      drawPlanetLabelsForeground(sceneCtx, metrics, placedPlanetLabels);
+
+      // Floating Scout & Theo pet reaction bubbles
+      if (petReactions.length > 0 && panoGeom) {
+        sceneCtx.save();
+        sceneCtx.font = '600 12px system-ui, -apple-system, sans-serif';
+        sceneCtx.textAlign = 'center';
+        sceneCtx.textBaseline = 'middle';
+        for (let i = petReactions.length - 1; i >= 0; i--) {
+          const r = petReactions[i];
+          const age = (performance.now() - r.bornAt) / 1000;
+          if (age >= 1.9) {
+            petReactions.splice(i, 1);
+            continue;
+          }
+          const dAz = wrap180(r.az - viewAzimuth);
+          if (Math.abs(dAz) > FOV_DEG * 0.56) continue;
+          const rx = metrics.width * (0.5 + dAz / FOV_DEG);
+          const ry = panoGeom.stripTopY + r.yFrac * panoGeom.stripDrawH - 18 - age * 22;
+          const alpha = clamp01(Math.min(age * 5, 1) * (1 - Math.max(0, (age - 1.1) / 0.8)));
+          sceneCtx.globalAlpha = alpha;
+          sceneCtx.shadowColor = 'rgba(6, 10, 18, 0.75)';
+          sceneCtx.shadowBlur = 5;
+          sceneCtx.fillStyle = r.color;
+          sceneCtx.fillText(r.text, rx, ry);
+        }
+        sceneCtx.restore();
+      }
 
       drawWeatherEffects(
         sceneCtx,
@@ -4846,6 +5133,9 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   sceneCanvas.style.cursor = 'grab';
   sceneCanvas.style.touchAction = 'pan-y';
 
+  let dragStartX = 0;
+  let dragStartY = 0;
+
   sceneCanvas.addEventListener(
     'pointerdown',
     (e) => {
@@ -4853,6 +5143,8 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       isDragging = true;
       targetAzimuth = null;
       velocityDegPerSec = 0;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
       dragLastX = e.clientX;
       dragLastTs = performance.now();
       sceneCanvas.style.cursor = 'grabbing';
@@ -4908,6 +5200,44 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     if (prefersReducedMotion || Math.abs(velocityDegPerSec) < 8) {
       velocityDegPerSec = 0;
     }
+
+    // Short click (not a pan drag): pet Scout/Theo or launch a night-sky shooting star!
+    if (e.type === 'pointerup' && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < 6) {
+      const rect = sceneCanvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      let petted = false;
+      if (lastPanoGeom) {
+        const scoutDelta = wrap180(179.0 - viewAzimuth);
+        const scoutX = metrics.width * (0.5 + scoutDelta / FOV_DEG);
+        const scoutY = lastPanoGeom.stripTopY + 0.815 * lastPanoGeom.stripDrawH;
+        const theoDelta = wrap180(171.4 - viewAzimuth);
+        const theoX = metrics.width * (0.5 + theoDelta / FOV_DEG);
+        const theoY = lastPanoGeom.stripTopY + 0.848 * lastPanoGeom.stripDrawH;
+        if (Math.abs(scoutDelta) <= FOV_DEG * 0.54 && Math.hypot(cx - scoutX, cy - scoutY) <= 36) {
+          petReactions.push({ az: 179.0, yFrac: 0.75, text: '♥ good boy, Scout!', color: '#ffd97d', bornAt: performance.now() });
+          petted = true;
+        } else if (Math.abs(theoDelta) <= FOV_DEG * 0.54 && Math.hypot(cx - theoX, cy - theoY) <= 28) {
+          petReactions.push({ az: 171.4, yFrac: 0.80, text: '✨ purr...', color: '#e8f57a', bornAt: performance.now() });
+          petted = true;
+        }
+      }
+
+      if (!petted && !prefersReducedMotion && lastSunAlt < -2 && cy < metrics.horizonY - 14) {
+        const clickAz = wrap360(viewAzimuth + (cx / Math.max(1, metrics.width) - 0.5) * FOV_DEG);
+        const clickAlt = clamp(((metrics.horizonY - cy) / Math.max(1, metrics.horizonY)) * 80, 10, 74);
+        const dir = meteorRand() < 0.5 ? 1 : -1;
+        activeMeteor = {
+          startAz: clickAz,
+          startAlt: clickAlt,
+          endAz: wrap360(clickAz + dir * (14 + meteorRand() * 12)),
+          endAlt: Math.max(4, clickAlt - (10 + meteorRand() * 10)),
+          age: 0,
+          duration: 0.65 + meteorRand() * 0.35,
+        };
+      }
+    }
+
     scheduleFrame();
   };
 

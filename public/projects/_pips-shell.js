@@ -1,0 +1,370 @@
+/* Progressive enhancement shell for Pip's Library projects:
+   1. Puts the live interactive canvas/controls above the fold.
+   2. Adds a friendly 1-sentence "Try this" prompt + 1-click presets.
+   3. Humanizes cryptic single-letter/Greek math slider labels.
+   4. Collapses walls of ELI5 text, raw sweep tables, ASCII dumps, and
+      methodology logs into clean drawers below the toy.
+   5. Fixes relative .html cross-links to navigate the parent Astro route.
+   6. Adds a touch-to-mouse shim for canvases that only bind mouse events. */
+(function () {
+  const CONFIG = {
+    fireflies: {
+      prompt: 'Watch scattered fireflies lock into one shared heartbeat. Slide Sync Pull up or switch to Local to see what breaks.',
+      presets: [
+        { label: 'Scattered chaos', slider: '#kSlider', value: 0.4 },
+        { label: 'Tipping point', slider: '#kSlider', value: 1.2 },
+        { label: 'Locked in unison', slider: '#kSlider', value: 2.1 },
+      ],
+      renames: [
+        ['order r =', 'Sync level ='],
+        ['K ', 'Sync pull (K) '],
+      ],
+    },
+    pulseflies: {
+      prompt: 'Each flash nudges nearby fireflies forward until the whole meadow pulses as one.',
+      presets: [
+        { label: 'Gentle nudge', slider: 'input[type="range"]', value: 0.03 },
+        { label: 'Medium pull', slider: 'input[type="range"]', value: 0.08 },
+        { label: 'Strong lock', slider: 'input[type="range"]', value: 0.16 },
+      ],
+      renames: [['ε', 'Nudge strength (ε)']],
+    },
+    flock: {
+      prompt: 'Every bird simply steers toward its neighbors. Drag Distraction down to watch one unified flock snap into shape.',
+      presets: [
+        { label: 'Milling crowd', slider: '#eta', value: 5.2 },
+        { label: 'On the fence', slider: '#eta', value: 1.65 },
+        { label: 'One tight flock', slider: '#eta', value: 0.35 },
+      ],
+      renames: [['THE DIAL — noise η (radians)', 'Distraction / Noise (η)']],
+    },
+    perc: {
+      prompt: 'Pour water across random open and blocked tiles — watch for the sudden threshold where a path breaks all the way through.',
+      presets: [
+        { label: 'Mostly blocked', slider: 'input[type="range"]', value: 0.45 },
+        { label: 'Tipping point', slider: 'input[type="range"]', value: 0.593 },
+        { label: 'Wide open', slider: 'input[type="range"]', value: 0.72 },
+      ],
+      renames: [
+        ['fill probability p', 'Open tiles (p)'],
+        ['lattice size N', 'Grid size'],
+      ],
+    },
+    'ising-fluct': {
+      prompt: 'Tiny magnets try to match their neighbors while heat scrambles them — find the boiling point where islands grow huge.',
+      presets: [
+        { label: 'Frozen aligned', slider: 'input[type="range"]', value: 1.8 },
+        { label: 'Critical storm', slider: 'input[type="range"]', value: 2.27 },
+        { label: 'Hot chaos', slider: 'input[type="range"]', value: 3.2 },
+      ],
+    },
+    'ising-beta': {
+      prompt: 'Slide the critical temperature to see how tightly a real 3D magnet simulation hugs the classic power-law curve.',
+    },
+    feigenbaum: {
+      prompt: 'A dead-simple population rule splits from steady → alternating → wild chaos as growth rate climbs.',
+      presets: [
+        { label: 'Steady', slider: 'input[type="range"]', value: 2.9 },
+        { label: '2-step bounce', slider: 'input[type="range"]', value: 3.2 },
+        { label: 'Edge of chaos', slider: 'input[type="range"]', value: 3.57 },
+        { label: 'Full chaos', slider: 'input[type="range"]', value: 3.9 },
+      ],
+    },
+    hopf: {
+      prompt: 'Predators and prey chase each other in endless boom-and-bust cycles. Slide Food Supply to tip them from calm into waves.',
+      renames: [['prey carrying capacity K', 'Food supply (K)']],
+    },
+    shepard: {
+      prompt: 'Turn on sound and listen to an auditory illusion — a staircase of tones that feels like it rises forever.',
+      renames: [['difference Δ', 'Pitch step (Δ)']],
+    },
+    aurora: {
+      prompt: 'Watch solar wind curtains shimmer across the polar sky — adjust the storm strength and altitude.',
+    },
+    rainbow: {
+      prompt: 'Trace how sunlight bends and bounces inside a single raindrop to paint both the primary and faint double rainbow.',
+    },
+    snowflakes: {
+      prompt: 'Grow six-sided snow crystals from water vapor — tweak temperature and humidity to shift from plates to feathery dendrites.',
+    },
+    tides: {
+      prompt: 'Scrub the Moon around Earth to watch high and low tides bulge — and see why spring tides peak at full and new moon.',
+    },
+    meanders: {
+      prompt: 'Watch a straight river carve sweeping S-bends and pinch off oxbow lakes on its own.',
+    },
+    waggle: {
+      prompt: 'See how a honeybee turns distance and sun angle into a figure-eight dance that sends the hive straight to flowers.',
+    },
+    'dawn-chorus': {
+      prompt: 'Listen to birds taking turns in the morning light so their songs never drown each other out.',
+    },
+    'lights-out': {
+      prompt: 'Click any tile to flip it and its neighbors — try to turn every light off, or ask the solver for the exact move plan.',
+    },
+    maze: {
+      prompt: 'Generate a fresh maze and watch different pathfinding strategies race from start to finish.',
+    },
+    'bouba-kiki': {
+      prompt: 'Match spiky vs. bubbly shapes to made-up words and see how strongly human brains agree on sound symbolism.',
+    },
+    metamers: {
+      prompt: 'Mix red, green, and blue light to fool your eyes into seeing the exact same color from two completely different spectra.',
+    },
+    sandpile: {
+      prompt: 'Drop grains of sand until the pile reaches the brink — then watch a single extra grain trigger cascading avalanches.',
+    },
+    sir: {
+      prompt: 'Watch an outbreak ripple through a crowd — adjust contagiousness and recovery to flatten or sharpen the curve.',
+    },
+    dla: {
+      prompt: 'Release wandering particles that freeze on contact, growing coral- and frost-like branches out of pure randomness.',
+    },
+    eca: {
+      prompt: 'Pick a tiny 1-line rule below and watch simple black-and-white cells weave triangles, stripes, or wild chaos.',
+    },
+    'langtons-ant': {
+      prompt: 'One ant follows two tiny rules on a grid — chaos for 10,000 steps, then suddenly it builds an endless diagonal highway.',
+    },
+    'polya-walks': {
+      prompt: 'Compare a random walker in 2D (always finds home) against 3D (can wander off forever).',
+    },
+    kaprekar: {
+      prompt: 'Pick any 4-digit number, sort its digits high minus low, and watch it inevitably collapse to 6174.',
+    },
+    'monomer-dimer': {
+      prompt: 'Click squares to punch holes in the board and watch how drastically the number of domino tilings changes.',
+    },
+    tilings: {
+      prompt: 'Resize the grid to count how many distinct ways dominoes can perfectly tile the rectangle.',
+    },
+    'continued-fractions': {
+      prompt: 'Watch irrational numbers unfold into nested fractions — and see why the golden ratio is the hardest to approximate.',
+    },
+    'prime-gaps': {
+      prompt: 'Explore the unpredictable spaces between prime numbers and how smoothly their average spacing grows.',
+    },
+    minstrel: {
+      prompt: 'Press Play to hear a tiny rule-based composer weave four-part harmonies on the fly.',
+    },
+    'minstrel-harmony': {
+      prompt: 'Step through a chord progression chosen by scoring every voice-leading path from start to finish.',
+    },
+    'minstrel-novelty': {
+      prompt: 'An interactive lab note exploring how strongly a novelty penalty changes (or fails to change) a chord grammar.',
+    },
+    'instinct-field': {
+      prompt: 'Explore how tiny local preference rules combine into smooth, large-scale patterns across a field.',
+    },
+    'grand-unified': {
+      prompt: 'Six classic tipping-point systems side by side — play with each mini-world and see the same sudden flip appear everywhere.',
+    },
+  };
+
+  function getSlug() {
+    const m = location.pathname.match(/\/([^/]+)\.html$/i);
+    return m ? m[1] : '';
+  }
+
+  function fixCrossLinks() {
+    document.querySelectorAll('a[href]').forEach((a) => {
+      const href = a.getAttribute('href') || '';
+      const m = href.match(/^(?:\.\/)?([a-z0-9-]+)\.html(#.*)?$/i);
+      if (m) {
+        a.setAttribute('href', `/projects/${m[1]}${m[2] || ''}`);
+        a.setAttribute('target', '_top');
+      }
+    });
+  }
+
+  function addTouchBridge() {
+    document.querySelectorAll('canvas').forEach((canvas) => {
+      const forward = (touchType, mouseType) => {
+        canvas.addEventListener(
+          touchType,
+          (e) => {
+            if (e.touches.length > 1) return;
+            const t = e.changedTouches[0];
+            if (!t) return;
+            const evt = new MouseEvent(mouseType, {
+              bubbles: true,
+              cancelable: true,
+              clientX: t.clientX,
+              clientY: t.clientY,
+            });
+            canvas.dispatchEvent(evt);
+          },
+          { passive: true }
+        );
+      };
+      forward('touchstart', 'mousedown');
+      forward('touchmove', 'mousemove');
+      forward('touchend', 'mouseup');
+    });
+  }
+
+  function humanizeLabels(renames) {
+    if (!renames || !renames.length) return;
+    const targets = document.querySelectorAll('label, .controls span, .ctl span');
+    targets.forEach((el) => {
+      for (const node of Array.from(el.childNodes)) {
+        if (node.nodeType === Node.TEXT_NODE && node.textContent) {
+          let txt = node.textContent;
+          for (const [from, to] of renames) {
+            if (txt.includes(from)) txt = txt.replace(from, to);
+          }
+          if (txt !== node.textContent) node.textContent = txt;
+        }
+      }
+    });
+  }
+
+  function enhance() {
+    fixCrossLinks();
+    addTouchBridge();
+
+    const slug = getSlug();
+    const cfg = CONFIG[slug] || {};
+    const wrap = document.querySelector('.wrap');
+
+    // Only apply full play-first notebook restructuring to .wrap notebook pages
+    if (!wrap) return;
+
+    document.body.classList.add('pip-shell-ready');
+
+    // 1. Find the top pasted "Explain it like I'm 5" box outside .wrap
+    const eli5Box = Array.from(document.body.children).find(
+      (el) => el !== wrap && el.tagName === 'DIV' && (el.textContent || '').includes("Explain it like I'm 5")
+    );
+
+    // 2. Identify primary interactive blocks inside .wrap (.dial, .card, or containers holding canvas/controls)
+    const children = Array.from(wrap.children);
+    const interactiveBlocks = [];
+    const introBlocks = [];
+    const trailingBlocks = [];
+    let seenInteractive = false;
+
+    for (const el of children) {
+      if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
+      const isInteractive =
+        el.classList.contains('dial') ||
+        el.classList.contains('card') ||
+        el.classList.contains('controls') ||
+        el.classList.contains('ctl') ||
+        el.classList.contains('stage') ||
+        el.classList.contains('grid') ||
+        el.querySelector('canvas, input[type="range"], button, audio');
+
+      if (isInteractive && !el.matches('table, pre, ul.notes')) {
+        seenInteractive = true;
+        interactiveBlocks.push(el);
+      } else if (!seenInteractive) {
+        introBlocks.push(el);
+      } else {
+        trailingBlocks.push(el);
+      }
+    }
+
+    // Only reorganize if we actually found interactive elements
+    if (interactiveBlocks.length === 0) return;
+
+    // 3. Build the friendly top "Try this" + Presets bar
+    const tryBar = document.createElement('div');
+    tryBar.className = 'pip-try-bar';
+
+    const promptText =
+      cfg.prompt ||
+      'Play with the controls below — open "How it works" underneath anytime for the plain-English story.';
+    const p = document.createElement('p');
+    p.className = 'pip-try-bar__prompt';
+    p.innerHTML = `<strong>Try this:</strong>${promptText}`;
+    tryBar.appendChild(p);
+
+    if (cfg.presets && cfg.presets.length) {
+      const presetWrap = document.createElement('div');
+      presetWrap.className = 'pip-presets';
+      const btns = [];
+      for (const preset of cfg.presets) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pip-preset-btn';
+        btn.textContent = preset.label;
+        btn.addEventListener('click', () => {
+          const slider = document.querySelector(preset.slider);
+          if (slider) {
+            slider.value = String(preset.value);
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+            slider.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          btns.forEach((b) => b.classList.toggle('is-active', b === btn));
+        });
+        btns.push(btn);
+        presetWrap.appendChild(btn);
+      }
+      tryBar.appendChild(presetWrap);
+    }
+
+    // 4. Reassemble .wrap in play-first order
+    wrap.insertBefore(tryBar, wrap.firstChild);
+    let anchor = tryBar;
+    for (const block of interactiveBlocks) {
+      anchor.insertAdjacentElement('afterend', block);
+      anchor = block;
+    }
+
+    // 5. Tuck ELI5 + intro + trailing lab receipts into neat collapsible drawers below the toy
+    const drawers = document.createElement('div');
+    drawers.className = 'pip-drawers';
+
+    if (eli5Box || introBlocks.length) {
+      const howDrawer = document.createElement('details');
+      howDrawer.className = 'pip-drawer';
+      const sum = document.createElement('summary');
+      sum.textContent = 'How it works (plain English)';
+      const body = document.createElement('div');
+      body.className = 'pip-drawer__body';
+      if (eli5Box) {
+        eli5Box.removeAttribute('style');
+        body.appendChild(eli5Box);
+      }
+      for (const el of introBlocks) {
+        // Skip duplicate lowercase h1 + date subtitle if already shown in Astro header
+        if (el.tagName === 'H1' || el.classList.contains('sub')) {
+          el.remove();
+          continue;
+        }
+        body.appendChild(el);
+      }
+      if (body.children.length > 0) {
+        howDrawer.append(sum, body);
+        drawers.appendChild(howDrawer);
+      }
+    }
+
+    if (trailingBlocks.length) {
+      const labDrawer = document.createElement('details');
+      labDrawer.className = 'pip-drawer';
+      const sum = document.createElement('summary');
+      sum.textContent = 'Lab notebook & measured data';
+      const body = document.createElement('div');
+      body.className = 'pip-drawer__body';
+      for (const el of trailingBlocks) {
+        body.appendChild(el);
+      }
+      labDrawer.append(sum, body);
+      drawers.appendChild(labDrawer);
+    }
+
+    if (drawers.children.length > 0) {
+      anchor.insertAdjacentElement('afterend', drawers);
+    }
+
+    humanizeLabels(cfg.renames);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', enhance);
+  } else {
+    enhance();
+  }
+})();

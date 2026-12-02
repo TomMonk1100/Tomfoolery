@@ -2,7 +2,7 @@
 title: Percolation
 date: 2026-11-02
 kind: simulation
-summary: Site percolation on a square lattice — cells fill at probability p, and the question is whether one cluster spans top to bottom. The sweep measured the transition sharpening with lattice size while the threshold sits at the literature value, p_c ≈ 0.593.
+summary: "Pour water across random open and blocked tiles and watch for the sudden tipping point where a path breaks all the way through."
 file: /projects/perc.html
 image: /images/projects/perc.png
 imageAlt: A dark lattice of blue-grey filled cells with one gold cluster spanning from the top row to the bottom.

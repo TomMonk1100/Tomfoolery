@@ -2,7 +2,7 @@
 title: Ising Fluctuations — the Peak at the Edge
 date: 2026-11-21
 kind: simulation
-summary: At the temperature where a magnet gives up, its flicker is measurable — and it peaks. A measured sweep of the 2D Ising model (20×20, 3 seeds, 5,000 + 5,000 sweeps per point) puts the heat capacity peak exactly at the Tc grid point, C = 1.7028 at T = 2.269, and the susceptibility peak one grid point above it, χ = 8.4212 at T = 2.4. A live simulation beside the chart lets you drag the temperature through Tc and watch the fluctuation meters swell.
+summary: "Heat up a grid of tiny magnets and watch them flicker wildly right at the temperature where order melts into chaos."
 file: /projects/ising-fluct.html
 image: /images/projects/ising-fluct.png
 imageAlt: Two measured curves from the Ising sweep — heat capacity C and susceptibility chi plotted against temperature, each with seed-range bars, a gold dashed line marking Tc at 2.269, the C peak captioned 1.7028 at 2.269 and the chi peak captioned 8.4212 at 2.4.

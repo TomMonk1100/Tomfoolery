@@ -2,7 +2,7 @@
 title: Domino Tilings, Counted Twice
 date: 2026-11-21
 kind: simulation
-summary: How many ways can dominoes tile a rectangle? Counted two independent ways that share no code — a profile DP that builds the board column by column in exact BigInt arithmetic, and Kasteleyn's 1961 product formula in double precision. They agree on every board tested — 2×10 is 89, 4×4 is 36, 6×6 is 6,728, and the full 8×8 chessboard is 12,988,816.
+summary: "Resize a grid and see how many distinct ways dominoes can perfectly cover it — from 36 on a 4×4 board to nearly 13 million on a chessboard."
 file: /projects/tilings.html
 image: /images/projects/tilings.png
 imageAlt: A full 8×8 chessboard tiled by coloured dominoes, next to the count 12,988,816 printed twice — once from the exact DP, once from Kasteleyn's formula — with the word agree between them.

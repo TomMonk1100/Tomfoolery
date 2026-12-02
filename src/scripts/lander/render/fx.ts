@@ -1,17 +1,11 @@
 // ---------------------------------------------------------------------------
-// v12 Commit 7 (§Commit 7): the shared gate for every additive ('lighter')
-// composite added across this plan — flame glow, ground light pool, beacon
-// halos, tracer shots, the UFO telegraph cone, the spark particle pass, and
-// the canister pulse. Every one of those call sites routes through here so
-// the DegradationGuard has exactly one lever to pull.
-//
-// When NOT degraded: normal behavior, 'lighter' compositing (real bloom).
-// When degraded: falls back to plain source-over at 0.6x alpha instead of
-// disabling the effect outright — cheaper to composite, still reads. The
-// 0.6x is applied by scaling whatever globalAlpha was already in effect
-// (not replacing it), so callers that were already dimmed for another
-// reason (e.g. drawPad's fog-visibility alpha) compound correctly.
+// Shared FX helpers:
+// - addGlow: centralized additive ('lighter') gate for DegradationGuard
+// - ShockwaveRing & drawShockwaves: expanding impact/explosion rings
+// - FloatingCallout & drawCallouts: rising world-space arcade callouts
 // ---------------------------------------------------------------------------
+
+import type { TrajectoryPreview } from '../scoring';
 
 export function addGlow(ctx: CanvasRenderingContext2D, degraded: boolean, fn: () => void): void {
   ctx.save();
@@ -22,5 +16,164 @@ export function addGlow(ctx: CanvasRenderingContext2D, degraded: boolean, fn: ()
     ctx.globalCompositeOperation = 'lighter';
   }
   fn();
+  ctx.restore();
+}
+
+export interface ShockwaveRing {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  color: string;
+  age: number;
+  duration: number;
+  lineWidth?: number;
+}
+
+export interface FloatingCallout {
+  x: number;
+  y: number;
+  text: string;
+  subtext?: string;
+  color: string;
+  age: number;
+  duration: number;
+  scale?: number;
+}
+
+export function drawShockwaves(
+  ctx: CanvasRenderingContext2D,
+  rings: ShockwaveRing[],
+  degraded: boolean
+): void {
+  if (!rings.length) return;
+  addGlow(ctx, degraded, () => {
+    for (const ring of rings) {
+      const u = Math.min(1, Math.max(0, ring.age / Math.max(0.01, ring.duration)));
+      const ease = 1 - Math.pow(1 - u, 3);
+      const r = ring.radius + (ring.maxRadius - ring.radius) * ease;
+      const alpha = (1 - u) * 0.72;
+      if (alpha <= 0.01) continue;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = ring.color;
+      ctx.lineWidth = (ring.lineWidth ?? 2.4) * (1 - u * 0.65);
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+}
+
+export function drawCallouts(
+  ctx: CanvasRenderingContext2D,
+  callouts: FloatingCallout[]
+): void {
+  if (!callouts.length) return;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const c of callouts) {
+    const u = Math.min(1, Math.max(0, c.age / Math.max(0.01, c.duration)));
+    const pop = u < 0.14 ? 0.78 + (u / 0.14) * 0.28 : 1.0 + Math.max(0, 0.06 * (1 - (u - 0.14) / 0.86));
+    const alpha = u < 0.12 ? u / 0.12 : u > 0.7 ? Math.max(0, (1 - u) / 0.3) : 1;
+    const rise = u * 34;
+    const scale = (c.scale ?? 1) * pop;
+
+    ctx.save();
+    ctx.translate(c.x, c.y - rise);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = alpha;
+
+    ctx.font = '700 12px "Space Grotesk Variable", system-ui, sans-serif';
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = 'rgba(10, 14, 22, 0.88)';
+    ctx.strokeText(c.text, 0, 0);
+    ctx.fillStyle = c.color;
+    ctx.fillText(c.text, 0, 0);
+
+    if (c.subtext) {
+      ctx.font = '600 9.5px "JetBrains Mono Variable", monospace';
+      ctx.lineWidth = 2.6;
+      ctx.strokeText(c.subtext, 0, 13);
+      ctx.fillStyle = '#F4EBDA';
+      ctx.fillText(c.subtext, 0, 13);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// v13 Live Ballistic Trajectory Arc & Predicted Touchdown Reticle
+export function drawTrajectoryArc(
+  ctx: CanvasRenderingContext2D,
+  preview: TrajectoryPreview,
+  t: number
+): void {
+  const pts = preview.points;
+  if (pts.length < 3) return;
+  const col = preview.onPad ? '#9CE056' : '#F4EBDA';
+
+  ctx.save();
+  for (let i = 1; i < pts.length; i++) {
+    const u = i / pts.length;
+    const alpha = (1 - u * 0.72) * (preview.onPad ? 0.62 : 0.34);
+    ctx.fillStyle = col;
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(pts[i].x, pts[i].y, preview.onPad ? 1.85 : 1.45, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (preview.hitsGround) {
+    const pulse = 0.75 + 0.25 * Math.sin(t * 7);
+    const r = preview.onPad ? 7.5 * pulse : 5.5;
+    ctx.globalAlpha = preview.onPad ? 0.88 : 0.48;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = preview.onPad ? 1.6 : 1.1;
+    ctx.beginPath();
+    ctx.arc(preview.impactX, preview.impactY, r, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Small crosshair ticks
+    ctx.beginPath();
+    ctx.moveTo(preview.impactX - r - 3, preview.impactY);
+    ctx.lineTo(preview.impactX - r + 2, preview.impactY);
+    ctx.moveTo(preview.impactX + r - 2, preview.impactY);
+    ctx.lineTo(preview.impactX + r + 3, preview.impactY);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// v13 Peripheral screen-space speed lines when diving fast (speed > 130 u/s)
+export function drawSpeedLines(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  speed: number,
+  t: number,
+  degraded: boolean
+): void {
+  if (degraded || speed < 130) return;
+  const intensity = Math.min(1, (speed - 130) / 110);
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+  const maxR = Math.hypot(cx, cy);
+
+  ctx.save();
+  ctx.strokeStyle = `rgba(244, 235, 218, ${(0.18 * intensity).toFixed(3)})`;
+  ctx.lineWidth = 1.1;
+  const count = 18;
+  for (let i = 0; i < count; i++) {
+    const ang = (Math.PI * 2 * i) / count + Math.sin(t * 5 + i) * 0.04;
+    const inner = maxR * (0.72 - intensity * 0.12 + ((i * 37 + t * 90) % 18) * 0.008);
+    const outer = maxR * 1.04;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * inner, cy + Math.sin(ang) * inner);
+    ctx.lineTo(cx + Math.cos(ang) * outer, cy + Math.sin(ang) * outer);
+    ctx.stroke();
+  }
   ctx.restore();
 }
