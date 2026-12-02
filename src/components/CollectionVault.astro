@@ -17,7 +17,6 @@ interface VaultCard {
 
 const imageMap = cardImagesData.images as Record<string, string>;
 
-// Group cards by set and build compact client payload
 const setMap = new Map<string, VaultCard[]>();
 for (const card of vault.cards as VaultCard[]) {
   if (!setMap.has(card.set)) setMap.set(card.set, []);
@@ -27,6 +26,14 @@ for (const card of vault.cards as VaultCard[]) {
 function numericOrder(num: string): number {
   const m = String(num || '').match(/(\d+)/);
   return m ? parseInt(m[1], 10) : 999999;
+}
+
+function hitRank(rarity: string): number {
+  if (/special illustration|hyper/i.test(rarity)) return 5;
+  if (/illustration rare|secret/i.test(rarity)) return 4;
+  if (/ultra rare|shiny/i.test(rarity)) return 3;
+  if (/double rare|holo/i.test(rarity)) return 2;
+  return 1;
 }
 
 const PINNED_SETS = ['Chaos Rising', 'Destined Rivals'];
@@ -48,12 +55,13 @@ const setsPayload = [...setMap.entries()]
 
     const previews: string[] = [];
     const seenPreview = new Set<string>();
-    for (const c of sortedCards) {
+    const byHit = [...sortedCards].sort((a, b) => hitRank(b.rarity) - hitRank(a.rarity));
+    for (const c of byHit) {
       const img = c.number ? imageMap[`${c.set}::${c.number}`] : undefined;
       if (img && !seenPreview.has(img)) {
         seenPreview.add(img);
         previews.push(img);
-        if (previews.length >= 4) break;
+        if (previews.length >= 3) break;
       }
     }
 
@@ -61,7 +69,6 @@ const setsPayload = [...setMap.entries()]
       name: setName,
       totalQty,
       uniqueCount: uniqueNumbers,
-      entryCount: sortedCards.length,
       latestDate,
       previews,
       badge:
@@ -94,107 +101,119 @@ const setsPayload = [...setMap.entries()]
     return b.totalQty - a.totalQty || a.name.localeCompare(b.name);
   });
 
-const rarities = Array.from(
-  new Set((vault.cards as VaultCard[]).map((c) => c.rarity).filter(Boolean))
-).sort((a, b) => a.localeCompare(b));
+// Curated Collector's Display Case: top 8 illustrated hits across the collection
+const displayHits = (vault.cards as VaultCard[])
+  .filter((c) => c.number && imageMap[`${c.set}::${c.number}`] && hitRank(c.rarity) >= 3)
+  .sort((a, b) => hitRank(b.rarity) - hitRank(a.rarity) || b.dateAdded.localeCompare(a.dateAdded))
+  .reduce<Array<VaultCard & { img: string }>>((acc, c) => {
+    const key = `${c.set}::${c.number}`;
+    if (!acc.some((x) => `${x.set}::${x.number}` === key) && acc.length < 8) {
+      acc.push({ ...c, img: imageMap[key] });
+    }
+    return acc;
+  }, []);
 
 const clientPayload = JSON.stringify({
-  updatedAt: vault.updatedAt,
   sets: setsPayload,
 });
 ---
 
-<section class="card-vault" id="card-vault" aria-labelledby="card-vault-heading">
-  <header class="card-vault__head">
-    <div>
-      <span class="editorial-kicker">
-        Card collection · {vault.totalCards.toLocaleString()} cards across {vault.setCount} sets
-      </span>
-      <h2 id="card-vault-heading">Browse by set.</h2>
-    </div>
-    <p class="card-vault__sub">
-      Click any set binder to open its cards, or search across the whole collection.
-      Click any card for full-resolution artwork.
-    </p>
-  </header>
-
-  <div class="card-vault__controls">
-    <label class="vault-search">
-      <span class="sr-only">Search cards or sets</span>
-      <input
-        type="search"
-        placeholder="Search card name, set, or #number…"
-        data-vault-search
-        autocomplete="off"
-      />
-    </label>
-
-    <label class="vault-select">
-      <span class="sr-only">Filter by rarity</span>
-      <select data-vault-rarity aria-label="Filter by rarity">
-        <option value="all">All rarities</option>
-        {rarities.map((r) => (
-          <option value={r}>{r}</option>
+<section class="vault-gallery" id="card-vault" aria-labelledby="vault-gallery-heading">
+  <!-- 1. Collector's Display Case (Top Hits) -->
+  {displayHits.length > 0 && (
+    <div class="display-case">
+      <div class="display-case__head">
+        <div>
+          <span class="editorial-kicker">Collector’s display case</span>
+          <h2>Favorite pulls &amp; hits.</h2>
+        </div>
+        <button type="button" class="rip-btn" data-vault-random>
+          ✦ Rip a random card
+        </button>
+      </div>
+      <div class="display-case__strip">
+        {displayHits.map((card) => (
+          <button
+            type="button"
+            class="frameless-card is-holo"
+            data-hit-set={card.set}
+            data-hit-num={card.number}
+            title={`${card.name} — ${card.set}`}
+          >
+            <img src={card.img} alt={`${card.name} (${card.set})`} loading="lazy" decoding="async" />
+          </button>
         ))}
-      </select>
-    </label>
+      </div>
+    </div>
+  )}
 
-    <label class="vault-select">
-      <span class="sr-only">Sort sets</span>
-      <select data-vault-sort aria-label="Sort sets">
-        <option value="featured">Pinned &amp; largest sets</option>
-        <option value="alpha">Set name (A–Z)</option>
-        <option value="recent">Most recently added</option>
-      </select>
-    </label>
-
-    <div class="vault-view-toggle" role="group" aria-label="Card display mode">
-      <button type="button" class="is-active" data-vault-view="grid" aria-pressed="true">
-        Art grid
-      </button>
-      <button type="button" data-vault-view="compact" aria-pressed="false">
-        Compact
-      </button>
+  <!-- 2. Open Binder Page Stage -->
+  <div class="binder-stage" data-binder-stage>
+    <div class="binder-stage__bar">
+      <div>
+        <span class="editorial-kicker" data-stage-kicker>Open binder</span>
+        <h2 id="vault-gallery-heading" data-stage-title>Chaos Rising</h2>
+      </div>
+      <div class="binder-stage__controls">
+        <span class="binder-stage__counts" data-stage-counts></span>
+        <button type="button" class="stage-btn" data-stage-all-toggle>Show all</button>
+        <div class="binder-stage__pager" data-stage-pager>
+          <button type="button" class="stage-btn" data-stage-prev aria-label="Previous binder page">← Prev</button>
+          <span data-stage-page-label>Page 1</span>
+          <button type="button" class="stage-btn" data-stage-next aria-label="Next binder page">Next →</button>
+        </div>
+      </div>
     </div>
 
-    <button type="button" class="vault-pull-btn" data-vault-random title="Rip a random card from your collection">
-      ✦ Pull random card
-    </button>
+    <div class="binder-pockets" data-stage-grid></div>
   </div>
 
-  <div class="card-vault__status-bar">
-    <p data-vault-status>
-      Showing {setsPayload.length} sets · {vault.totalCards.toLocaleString()} total cards
-    </p>
-    <div class="card-vault__status-actions">
-      <button type="button" class="vault-text-btn" data-vault-collapse-all>Collapse all</button>
-      <button type="button" class="vault-text-btn" data-vault-reset hidden>Reset filters</button>
+  <!-- 3. Visual Binder-Cover Shelf -->
+  <div class="shelf-browser">
+    <div class="shelf-browser__head">
+      <div>
+        <span class="editorial-kicker">All {vault.setCount} sets · {vault.totalCards.toLocaleString()} cards</span>
+        <h3>Switch binders or search the vault.</h3>
+      </div>
+
+      <div class="shelf-browser__tools">
+        <input
+          type="search"
+          class="shelf-search"
+          placeholder="Search any card, set, or #number…"
+          data-vault-search
+          autocomplete="off"
+        />
+      </div>
     </div>
+
+    <div class="shelf-filters" role="group" aria-label="Filter sets">
+      <button type="button" class="shelf-pill is-active" data-shelf-filter="major" aria-pressed="true">Major sets</button>
+      <button type="button" class="shelf-pill" data-shelf-filter="all" aria-pressed="false">All {vault.setCount} sets</button>
+      <button type="button" class="shelf-pill" data-shelf-filter="hits" aria-pressed="false">Hits &amp; holos</button>
+      <button type="button" class="shelf-pill" data-shelf-filter="small" aria-pressed="false">Small &amp; singles</button>
+    </div>
+
+    <p class="shelf-status" data-vault-status></p>
+
+    <div class="shelf-grid" data-shelf-grid></div>
   </div>
 
-  <div class="vault-sets" data-vault-sets></div>
-
-  <div class="vault-empty" data-vault-empty hidden>
-    <p>No cards match that search or filter.</p>
-    <button type="button" class="vault-text-btn" data-vault-reset-empty>Clear filters</button>
-  </div>
-
-  <!-- High-Res Card Lightbox -->
+  <!-- 4. High-Res Archival Slab Lightbox -->
   <dialog class="card-lightbox" data-card-lightbox aria-label="Card details">
     <div class="card-lightbox__shell">
-      <button type="button" class="card-lightbox__close" data-lightbox-close aria-label="Close">
-        ✕
-      </button>
+      <button type="button" class="card-lightbox__close" data-lightbox-close aria-label="Close">✕</button>
       <div class="card-lightbox__art" data-lightbox-art></div>
       <div class="card-lightbox__info">
         <span class="card-lightbox__set" data-lightbox-set></span>
         <h3 data-lightbox-name></h3>
         <dl class="card-lightbox__facts" data-lightbox-facts></dl>
         <div class="card-lightbox__nav">
-          <button type="button" data-lightbox-prev>← Previous</button>
+          <button type="button" data-lightbox-prev>← Prev</button>
           <span data-lightbox-counter></span>
           <button type="button" data-lightbox-next>Next →</button>
         </div>
+        <button type="button" class="rip-btn rip-btn--full" data-lightbox-random>✦ Pull another random card</button>
       </div>
     </div>
   </dialog>
@@ -219,94 +238,77 @@ const clientPayload = JSON.stringify({
     name: string;
     totalQty: number;
     uniqueCount: number;
-    entryCount: number;
     latestDate: string;
     previews: string[];
     badge: 'active' | 'complete' | null;
     cards: CompactCard[];
   }
 
-  interface VaultPayload {
-    updatedAt: string;
-    sets: SetGroup[];
-  }
-
   let cleanupVault: (() => void) | null = null;
-  let vaultPageLoadBound = false;
+  let vaultBound = false;
+
+  const PAGE_SIZE = 18;
 
   function toHiRes(url: string): string {
-    if (!url) return '';
-    if (url.endsWith('.png') && !url.endsWith('_hires.png')) {
-      return url.replace(/\.png$/, '_hires.png');
-    }
-    return url;
+    return url && url.endsWith('.png') && !url.endsWith('_hires.png')
+      ? url.replace(/\.png$/, '_hires.png')
+      : url;
   }
 
-  function isHoloVariant(variant: string, rarity: string): boolean {
-    const s = `${variant} ${rarity}`.toLowerCase();
-    return (
-      s.includes('holo') ||
-      s.includes('illustration') ||
-      s.includes('hyper') ||
-      s.includes('ultra') ||
-      s.includes('shiny') ||
-      s.includes('double rare') ||
-      s.includes('secret')
-    );
+  function isHolo(v: string, r: string): boolean {
+    return /holo|illustration|hyper|ultra|shiny|double rare|secret/i.test(`${v} ${r}`);
   }
 
-  function createFallbackSleeve(card: CompactCard, setName: string): HTMLElement {
-    const sleeve = document.createElement('div');
-    sleeve.className = 'poke-sleeve-fallback';
-    const numEl = document.createElement('span');
-    numEl.className = 'poke-sleeve-fallback__num';
-    numEl.textContent = card.num ? `#${card.num}` : 'SEALED';
-    const nameEl = document.createElement('strong');
-    nameEl.textContent = card.n;
-    const setEl = document.createElement('span');
-    setEl.className = 'poke-sleeve-fallback__set';
-    setEl.textContent = setName;
-    sleeve.append(numEl, nameEl, setEl);
-    return sleeve;
+  function makeFallbackSleeve(card: CompactCard, setName: string): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'sleeve-fallback';
+    el.innerHTML = `<span>${card.num ? '#' + card.num : 'SEALED'}</span><strong>${card.n}</strong><span>${setName}</span>`;
+    return el;
   }
 
-  function setupCollectionVault(): void {
+  function setupVault(): void {
     cleanupVault?.();
     cleanupVault = null;
 
-    const root = document.querySelector<HTMLElement>('.card-vault');
+    const root = document.querySelector<HTMLElement>('.vault-gallery');
     const payloadEl = root?.querySelector<HTMLScriptElement>('[data-vault-payload]');
-    const setsContainer = root?.querySelector<HTMLElement>('[data-vault-sets]');
-    const emptyEl = root?.querySelector<HTMLElement>('[data-vault-empty]');
-    const statusEl = root?.querySelector<HTMLElement>('[data-vault-status]');
+    const stageEl = root?.querySelector<HTMLElement>('[data-binder-stage]');
+    const stageKicker = root?.querySelector<HTMLElement>('[data-stage-kicker]');
+    const stageTitle = root?.querySelector<HTMLElement>('[data-stage-title]');
+    const stageCounts = root?.querySelector<HTMLElement>('[data-stage-counts]');
+    const stageGrid = root?.querySelector<HTMLElement>('[data-stage-grid]');
+    const stagePager = root?.querySelector<HTMLElement>('[data-stage-pager]');
+    const stagePageLabel = root?.querySelector<HTMLElement>('[data-stage-page-label]');
+    const stagePrev = root?.querySelector<HTMLButtonElement>('[data-stage-prev]');
+    const stageNext = root?.querySelector<HTMLButtonElement>('[data-stage-next]');
+    const stageAllBtn = root?.querySelector<HTMLButtonElement>('[data-stage-all-toggle]');
+    const shelfGrid = root?.querySelector<HTMLElement>('[data-shelf-grid]');
     const searchInput = root?.querySelector<HTMLInputElement>('[data-vault-search]');
-    const raritySelect = root?.querySelector<HTMLSelectElement>('[data-vault-rarity]');
-    const sortSelect = root?.querySelector<HTMLSelectElement>('[data-vault-sort]');
-    const collapseAllBtn = root?.querySelector<HTMLButtonElement>('[data-vault-collapse-all]');
-    const resetBtn = root?.querySelector<HTMLButtonElement>('[data-vault-reset]');
-    const resetEmptyBtn = root?.querySelector<HTMLButtonElement>('[data-vault-reset-empty]');
-    const randomBtn = root?.querySelector<HTMLButtonElement>('[data-vault-random]');
-    const viewButtons = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-vault-view]') ?? []);
+    const statusEl = root?.querySelector<HTMLElement>('[data-vault-status]');
+    const filterButtons = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-shelf-filter]') ?? []);
+    const randomBtns = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-vault-random], [data-lightbox-random]') ?? []);
+    const hitButtons = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-hit-set]') ?? []);
     const lightbox = root?.querySelector<HTMLDialogElement>('[data-card-lightbox]');
 
-    if (!root || !payloadEl || !setsContainer) return;
+    if (!root || !payloadEl || !stageGrid || !shelfGrid) return;
 
-    let payload: VaultPayload;
+    let sets: SetGroup[] = [];
     try {
-      payload = JSON.parse(payloadEl.textContent || '{}');
+      sets = JSON.parse(payloadEl.textContent || '{}').sets || [];
     } catch {
       return;
     }
 
-    const openSets = new Set<string>(['Chaos Rising']);
-    let smallSetsExpanded = false;
-    let viewMode: 'grid' | 'compact' = 'grid';
+    let activeSetName = sets[0]?.name || 'Chaos Rising';
+    let activeFilter: 'major' | 'all' | 'hits' | 'small' = 'major';
+    let page = 0;
+    let showAllInStage = false;
     let lightboxCards: Array<{ setName: string; card: CompactCard }> = [];
     let lightboxIdx = 0;
 
-    function openLightbox(setName: string, cards: CompactCard[], idx: number): void {
-      if (!lightbox) return;
-      lightboxCards = cards.map((card) => ({ setName, card }));
+    function openLightbox(items: Array<{ setName: string; card: CompactCard }>, idx: number): void {
+      if (!lightbox || !items.length) return;
+      lightboxCards = items;
       lightboxIdx = idx;
       renderLightbox();
       if (!lightbox.open) lightbox.showModal();
@@ -334,16 +336,15 @@ const clientPayload = JSON.stringify({
           img.src = toHiRes(item.card.img);
           img.alt = `${item.card.n} (${item.setName})`;
           img.onerror = () => {
-            if (img.src !== item.card.img) {
-              img.src = item.card.img;
-            } else {
+            if (img.src !== item.card.img) img.src = item.card.img;
+            else {
               artBox.innerHTML = '';
-              artBox.append(createFallbackSleeve(item.card, item.setName));
+              artBox.append(makeFallbackSleeve(item.card, item.setName));
             }
           };
           artBox.append(img);
         } else {
-          artBox.append(createFallbackSleeve(item.card, item.setName));
+          artBox.append(makeFallbackSleeve(item.card, item.setName));
         }
       }
 
@@ -355,25 +356,82 @@ const clientPayload = JSON.stringify({
           ['Condition', item.card.c || 'Near Mint'],
           ['Grade', item.card.g || 'Ungraded'],
           ['Quantity', `×${item.card.q || 1}`],
-          ['Added', item.card.d || '—'],
         ];
-        factsEl.innerHTML = rows
-          .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
-          .join('');
+        factsEl.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
       }
     }
 
-    function buildCardNode(card: CompactCard, setName: string, setCards: CompactCard[], idx: number): HTMLElement {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = viewMode === 'grid' ? 'poke-card' : 'poke-row';
-      if (viewMode === 'grid' && isHoloVariant(card.v, card.r)) {
-        btn.classList.add('is-holo');
+    function renderStage(): void {
+      const q = (searchInput?.value || '').trim().toLowerCase();
+      let displayCards: Array<{ setName: string; card: CompactCard }> = [];
+
+      if (q) {
+        for (const s of sets) {
+          const setHit = s.name.toLowerCase().includes(q);
+          for (const c of s.cards) {
+            if (setHit || c.n.toLowerCase().includes(q) || c.num.toLowerCase().includes(q) || c.r.toLowerCase().includes(q)) {
+              displayCards.push({ setName: s.name, card: c });
+            }
+          }
+        }
+        if (stageKicker) stageKicker.textContent = 'Search results';
+        if (stageTitle) stageTitle.textContent = `“${searchInput?.value.trim()}”`;
+      } else if (activeFilter === 'hits') {
+        for (const s of sets) {
+          for (const c of s.cards) {
+            if (/illustration|hyper|ultra|secret|shiny/i.test(c.r)) {
+              displayCards.push({ setName: s.name, card: c });
+            }
+          }
+        }
+        if (stageKicker) stageKicker.textContent = 'Filtered collection';
+        if (stageTitle) stageTitle.textContent = 'Hits & Illustration Rares';
+      } else {
+        const activeSet = sets.find((s) => s.name === activeSetName) || sets[0];
+        if (activeSet) {
+          displayCards = activeSet.cards.map((card) => ({ setName: activeSet.name, card }));
+          if (stageKicker) {
+            stageKicker.textContent =
+              activeSet.badge === 'active'
+                ? 'Active master binder'
+                : activeSet.badge === 'complete'
+                  ? '✓ Completed master binder'
+                  : 'Open set binder';
+          }
+          if (stageTitle) stageTitle.textContent = activeSet.name;
+        }
       }
 
-      if (viewMode === 'grid') {
+      const totalPages = Math.max(1, Math.ceil(displayCards.length / PAGE_SIZE));
+      if (page >= totalPages) page = totalPages - 1;
+      if (page < 0) page = 0;
+
+      const slice = showAllInStage
+        ? displayCards
+        : displayCards.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+      if (stageCounts) stageCounts.textContent = `${displayCards.length} cards`;
+      if (stagePageLabel) stagePageLabel.textContent = `Page ${page + 1} / ${totalPages}`;
+      if (stagePager) stagePager.hidden = showAllInStage || totalPages <= 1;
+      if (stageAllBtn) {
+        stageAllBtn.hidden = totalPages <= 1;
+        stageAllBtn.textContent = showAllInStage ? 'Binder pages' : `Show all (${displayCards.length})`;
+      }
+      if (stagePrev) stagePrev.disabled = page === 0;
+      if (stageNext) stageNext.disabled = page >= totalPages - 1;
+
+      stageGrid.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      const baseOffset = showAllInStage ? 0 : page * PAGE_SIZE;
+
+      slice.forEach((entry, i) => {
+        const { setName, card } = entry;
+        const pocket = document.createElement('button');
+        pocket.type = 'button';
+        pocket.className = 'binder-pocket' + (isHolo(card.v, card.r) ? ' is-holo' : '');
+
         const frame = document.createElement('div');
-        frame.className = 'poke-card__art';
+        frame.className = 'binder-pocket__card';
 
         if (card.img) {
           const img = document.createElement('img');
@@ -383,344 +441,135 @@ const clientPayload = JSON.stringify({
           img.decoding = 'async';
           img.onerror = () => {
             frame.innerHTML = '';
-            frame.append(createFallbackSleeve(card, setName));
+            frame.append(makeFallbackSleeve(card, setName));
           };
           frame.append(img);
         } else {
-          frame.append(createFallbackSleeve(card, setName));
+          frame.append(makeFallbackSleeve(card, setName));
         }
 
         if (card.q > 1) {
           const qty = document.createElement('span');
-          qty.className = 'poke-card__qty';
+          qty.className = 'binder-pocket__qty';
           qty.textContent = `×${card.q}`;
           frame.append(qty);
         }
 
-        const meta = document.createElement('div');
-        meta.className = 'poke-card__meta';
-        const title = document.createElement('strong');
-        title.textContent = card.n;
-        const sub = document.createElement('span');
-        const numPart = card.num ? `#${card.num}` : 'Sealed';
-        const varPart = card.v && card.v !== 'Normal' ? ` · ${card.v}` : '';
-        sub.textContent = `${numPart}${varPart}`;
-        meta.append(title, sub);
+        const cap = document.createElement('span');
+        cap.className = 'binder-pocket__label';
+        cap.textContent = `${card.num ? '#' + card.num + ' · ' : ''}${card.n}`;
 
-        btn.append(frame, meta);
-      } else {
-        const num = document.createElement('span');
-        num.className = 'poke-row__num';
-        num.textContent = card.num || 'Sealed';
-        const name = document.createElement('strong');
-        name.className = 'poke-row__name';
-        name.textContent = card.n;
-        const variant = document.createElement('span');
-        variant.className = 'poke-row__meta';
-        variant.textContent = [card.r, card.v !== 'Normal' ? card.v : ''].filter(Boolean).join(' · ');
-        const qty = document.createElement('span');
-        qty.className = 'poke-row__qty';
-        qty.textContent = `×${card.q}`;
-        btn.append(num, name, variant, qty);
-      }
-
-      btn.addEventListener('click', () => openLightbox(setName, setCards, idx));
-      return btn;
-    }
-
-    function buildSetDrawer(setGroup: SetGroup, matchingCards: CompactCard[], forceOpen: boolean): HTMLElement {
-      const details = document.createElement('details');
-      details.className = 'vault-set';
-      details.dataset.setName = setGroup.name;
-      const shouldOpen = forceOpen || openSets.has(setGroup.name);
-      details.open = shouldOpen;
-
-      const summary = document.createElement('summary');
-      summary.className = 'vault-set__head';
-
-      const left = document.createElement('div');
-      left.className = 'vault-set__title-wrap';
-
-      const titleRow = document.createElement('div');
-      titleRow.className = 'vault-set__title-row';
-
-      const h3 = document.createElement('h3');
-      h3.textContent = setGroup.name;
-      titleRow.append(h3);
-
-      if (setGroup.badge === 'active') {
-        const badge = document.createElement('span');
-        badge.className = 'vault-set__badge is-active';
-        badge.textContent = 'Active binder';
-        titleRow.append(badge);
-      } else if (setGroup.badge === 'complete') {
-        const badge = document.createElement('span');
-        badge.className = 'vault-set__badge is-complete';
-        badge.textContent = '✓ Complete';
-        titleRow.append(badge);
-      }
-
-      const counts = document.createElement('span');
-      counts.className = 'vault-set__counts';
-      const matchTotalQty = matchingCards.reduce((s, c) => s + (c.q || 1), 0);
-      counts.textContent =
-        matchingCards.length === setGroup.cards.length
-          ? `${setGroup.totalQty.toLocaleString()} cards · ${setGroup.uniqueCount} unique`
-          : `${matchingCards.length} matching (${matchTotalQty} cards)`;
-
-      left.append(titleRow, counts);
-
-      const right = document.createElement('div');
-      right.className = 'vault-set__right';
-
-      if (setGroup.previews.length > 0) {
-        const strip = document.createElement('div');
-        strip.className = 'vault-set__previews';
-        strip.setAttribute('aria-hidden', 'true');
-        for (const src of setGroup.previews.slice(0, 3)) {
-          const img = document.createElement('img');
-          img.src = src;
-          img.alt = '';
-          img.loading = 'lazy';
-          img.decoding = 'async';
-          img.onerror = () => img.remove();
-          strip.append(img);
-        }
-        right.append(strip);
-      }
-
-      const chev = document.createElement('span');
-      chev.className = 'vault-set__chev';
-      chev.setAttribute('aria-hidden', 'true');
-      chev.textContent = '▾';
-      right.append(chev);
-
-      summary.append(left, right);
-      details.append(summary);
-
-      const body = document.createElement('div');
-      body.className = viewMode === 'grid' ? 'vault-set__grid' : 'vault-set__list';
-      details.append(body);
-
-      let populated = false;
-      const populate = () => {
-        if (populated) return;
-        populated = true;
-        const frag = document.createDocumentFragment();
-        matchingCards.forEach((card, idx) => {
-          frag.append(buildCardNode(card, setGroup.name, matchingCards, idx));
-        });
-        body.append(frag);
-      };
-
-      if (shouldOpen) populate();
-
-      details.addEventListener('toggle', () => {
-        if (details.open) {
-          openSets.add(setGroup.name);
-          populate();
-        } else {
-          openSets.delete(setGroup.name);
-        }
+        pocket.append(frame, cap);
+        pocket.addEventListener('click', () => openLightbox(displayCards, baseOffset + i));
+        frag.append(pocket);
       });
 
-      return details;
+      if (slice.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'stage-empty';
+        empty.textContent = 'No cards match that search.';
+        frag.append(empty);
+      }
+
+      stageGrid.append(frag);
     }
 
-    function render(): void {
+    function renderShelf(): void {
       const q = (searchInput?.value || '').trim().toLowerCase();
-      const rarity = raritySelect?.value || 'all';
-      const sort = sortSelect?.value || 'featured';
-      const isFiltering = Boolean(q || rarity !== 'all');
-
-      if (resetBtn) resetBtn.hidden = !isFiltering && sort === 'featured';
-
-      let filteredSets = payload.sets
-        .map((setGroup) => {
-          const setMatches = q ? setGroup.name.toLowerCase().includes(q) : false;
-          const cards = setGroup.cards.filter((card) => {
-            if (rarity !== 'all' && card.r !== rarity) return false;
-            if (!q || setMatches) return true;
-            return (
-              card.n.toLowerCase().includes(q) ||
-              card.num.toLowerCase().includes(q) ||
-              card.v.toLowerCase().includes(q) ||
-              card.r.toLowerCase().includes(q)
-            );
-          });
-          return { setGroup, cards };
-        })
-        .filter((x) => x.cards.length > 0);
-
-      if (sort === 'alpha') {
-        filteredSets = [...filteredSets].sort((a, b) => a.setGroup.name.localeCompare(b.setGroup.name));
-      } else if (sort === 'recent') {
-        filteredSets = [...filteredSets].sort(
-          (a, b) => b.setGroup.latestDate.localeCompare(a.setGroup.latestDate) || b.setGroup.totalQty - a.setGroup.totalQty
+      let list = sets;
+      if (q) {
+        list = sets.filter(
+          (s) =>
+            s.name.toLowerCase().includes(q) ||
+            s.cards.some((c) => c.n.toLowerCase().includes(q) || c.num.toLowerCase().includes(q))
         );
+      } else if (activeFilter === 'major') {
+        list = sets.filter((s) => s.totalQty >= 10 || s.badge !== null);
+      } else if (activeFilter === 'small') {
+        list = sets.filter((s) => s.totalQty < 10 && s.badge === null);
       }
 
-      const totalMatchedCards = filteredSets.reduce(
-        (sum, x) => sum + x.cards.reduce((s, c) => s + (c.q || 1), 0),
-        0
-      );
-
-      if (statusEl) {
-        const easterNotes: Record<string, string> = {
-          pikachu: ' · ⚡ Classic choice — Pikachu is always watching from the binder.',
-          slowpoke: ' · 🩷 Slowpoke approves… eventually.',
-          charizard: ' · 🔥 Still the undisputed binder heavyweight.',
-          mew: ' · ✨ Mythical pull energy detected.',
-          snorlax: ' · 💤 Taking a nap across two binder slots.',
-          eevee: ' · 🌟 Eight evolutions, zero bad choices.',
-        };
-        const easter = easterNotes[q] || '';
-        statusEl.textContent =
-          (isFiltering
-            ? `Found ${totalMatchedCards.toLocaleString()} cards across ${filteredSets.length} sets`
-            : `Showing ${filteredSets.length} sets · ${totalMatchedCards.toLocaleString()} total cards`) + easter;
-      }
-
-      setsContainer.innerHTML = '';
-
-      if (filteredSets.length === 0) {
-        if (emptyEl) emptyEl.hidden = false;
-        return;
-      }
-      if (emptyEl) emptyEl.hidden = true;
-
-      const frag = document.createDocumentFragment();
-      const majorSets = isFiltering ? filteredSets : filteredSets.filter((x) => x.setGroup.totalQty >= 3);
-      const smallSets = isFiltering ? [] : filteredSets.filter((x) => x.setGroup.totalQty < 3);
-
-      const autoExpand = isFiltering && filteredSets.length <= 12;
-
-      for (const { setGroup, cards } of majorSets) {
-        frag.append(buildSetDrawer(setGroup, cards, autoExpand));
-      }
-
-      if (smallSets.length > 0) {
-        const smallCardSum = smallSets.reduce((s, x) => s + x.setGroup.totalQty, 0);
-        const smallDetails = document.createElement('details');
-        smallDetails.className = 'vault-small-group';
-        smallDetails.open = smallSetsExpanded;
-
-        const sum = document.createElement('summary');
-        sum.className = 'vault-small-group__summary';
-        sum.innerHTML = `<span>Small sets &amp; single pulls (${smallSets.length} sets · ${smallCardSum} cards)</span><span aria-hidden="true">▾</span>`;
-        smallDetails.append(sum);
-
-        const inner = document.createElement('div');
-        inner.className = 'vault-small-group__body';
-        smallDetails.append(inner);
-
-        let populatedSmall = false;
-        const populateSmall = () => {
-          if (populatedSmall) return;
-          populatedSmall = true;
-          const sFrag = document.createDocumentFragment();
-          for (const { setGroup, cards } of smallSets) {
-            sFrag.append(buildSetDrawer(setGroup, cards, false));
-          }
-          inner.append(sFrag);
-        };
-
-        if (smallSetsExpanded) populateSmall();
-        smallDetails.addEventListener('toggle', () => {
-          smallSetsExpanded = smallDetails.open;
-          if (smallDetails.open) populateSmall();
-        });
-
-        frag.append(smallDetails);
-      }
-
-      setsContainer.append(frag);
-    }
-
-    const onSearch = () => render();
-    const onRarity = () => render();
-    const onSort = () => render();
-    const onCollapseAll = () => {
-      openSets.clear();
-      smallSetsExpanded = false;
-      render();
-    };
-    const onReset = () => {
-      if (searchInput) searchInput.value = '';
-      if (raritySelect) raritySelect.value = 'all';
-      if (sortSelect) sortSelect.value = 'featured';
-      render();
-    };
-
-    const onJump = (e: Event) => {
-      const setName = (e as CustomEvent<{ set: string }>).detail?.set;
-      if (!setName) return;
-      if (searchInput) searchInput.value = '';
-      if (raritySelect) raritySelect.value = 'all';
-      openSets.add(setName);
-      render();
-      const target = setsContainer.querySelector<HTMLElement>(`[data-set-name="${CSS.escape(setName)}"]`);
-      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-
-    const viewHandlers: Array<() => void> = [];
-    for (const btn of viewButtons) {
-      const h = () => {
-        const mode = btn.dataset.vaultView === 'compact' ? 'compact' : 'grid';
-        if (mode === viewMode) return;
-        viewMode = mode;
-        viewButtons.forEach((b) => {
-          const active = b.dataset.vaultView === viewMode;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-pressed', String(active));
-        });
-        render();
+      const easterNotes: Record<string, string> = {
+        pikachu: ' · ⚡ Classic choice — Pikachu is always watching from the binder.',
+        slowpoke: ' · 🩷 Slowpoke approves… eventually.',
+        charizard: ' · 🔥 Still the undisputed binder heavyweight.',
+        mew: ' · ✨ Mythical pull energy detected.',
       };
-      btn.addEventListener('click', h);
-      viewHandlers.push(() => btn.removeEventListener('click', h));
-    }
+      if (statusEl) {
+        statusEl.textContent = `Showing ${list.length} binders${easterNotes[q] || ''}`;
+      }
 
-    const closeBtn = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-close]');
-    const prevBtn = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
-    const nextBtn = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-next]');
-    const onClose = () => lightbox?.close();
-    const onPrev = () => {
-      if (!lightboxCards.length) return;
-      lightboxIdx = (lightboxIdx - 1 + lightboxCards.length) % lightboxCards.length;
-      renderLightbox();
-    };
-    const onNext = () => {
-      if (!lightboxCards.length) return;
-      lightboxIdx = (lightboxIdx + 1) % lightboxCards.length;
-      renderLightbox();
-    };
-    const onDialogClick = (e: MouseEvent) => {
-      if (e.target === lightbox) lightbox?.close();
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!lightbox?.open) return;
-      if (e.key === 'ArrowLeft') onPrev();
-      else if (e.key === 'ArrowRight') onNext();
-    };
+      shelfGrid.innerHTML = '';
+      const frag = document.createDocumentFragment();
+
+      for (const s of list) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'shelf-binder' + (s.name === activeSetName && !q && activeFilter !== 'hits' ? ' is-selected' : '');
+
+        const fan = document.createElement('div');
+        fan.className = 'shelf-binder__fan';
+        if (s.previews.length > 0) {
+          s.previews.forEach((src, i) => {
+            const img = document.createElement('img');
+            img.src = src;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.decoding = 'async';
+            img.style.setProperty('--i', String(i));
+            img.onerror = () => img.remove();
+            fan.append(img);
+          });
+        } else {
+          fan.innerHTML = '<span class="shelf-binder__empty">TCG</span>';
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'shelf-binder__meta';
+        const badgeHtml =
+          s.badge === 'active'
+            ? '<span class="shelf-tag is-active">Active</span>'
+            : s.badge === 'complete'
+              ? '<span class="shelf-tag is-done">✓ Done</span>'
+              : '';
+        meta.innerHTML = `${badgeHtml}<strong>${s.name}</strong><span>${s.totalQty} cards · ${s.uniqueCount} unique</span>`;
+
+        card.append(fan, meta);
+        card.addEventListener('click', () => {
+          activeSetName = s.name;
+          if (activeFilter === 'hits') activeFilter = 'major';
+          if (searchInput) searchInput.value = '';
+          page = 0;
+          showAllInStage = false;
+          renderStage();
+          renderShelf();
+          stageEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        frag.append(card);
+      }
+
+      shelfGrid.append(frag);
+    }
 
     const onRandomPull = () => {
       const pool: Array<{ setName: string; card: CompactCard }> = [];
       const hits: Array<{ setName: string; card: CompactCard }> = [];
-      for (const s of payload.sets) {
+      for (const s of sets) {
         for (const c of s.cards) {
           if (!c.img) continue;
           const entry = { setName: s.name, card: c };
           pool.push(entry);
-          if (isHoloVariant(c.v, c.r)) hits.push(entry);
+          if (isHolo(c.v, c.r)) hits.push(entry);
         }
       }
-      const chosenPool = hits.length > 0 && Math.random() < 0.65 ? hits : pool;
-      if (!chosenPool.length) return;
-      const pick = chosenPool[Math.floor(Math.random() * chosenPool.length)];
-      const setObj = payload.sets.find((s) => s.name === pick.setName);
+      const chosen = hits.length > 0 && Math.random() < 0.7 ? hits : pool;
+      if (!chosen.length) return;
+      const pick = chosen[Math.floor(Math.random() * chosen.length)];
+      const setObj = sets.find((s) => s.name === pick.setName);
       if (!setObj) return;
+      const items = setObj.cards.map((c) => ({ setName: setObj.name, card: c }));
       const idx = Math.max(0, setObj.cards.indexOf(pick.card));
-      openLightbox(setObj.name, setObj.cards, idx);
+      openLightbox(items, idx);
     };
 
     const artEl = lightbox?.querySelector<HTMLElement>('[data-lightbox-art]');
@@ -740,23 +589,90 @@ const clientPayload = JSON.stringify({
       artEl.classList.remove('is-tilting');
     };
 
+    const onSearch = () => {
+      page = 0;
+      renderStage();
+      renderShelf();
+    };
+
+    const onPrevPage = () => { page = Math.max(0, page - 1); renderStage(); };
+    const onNextPage = () => { page += 1; renderStage(); };
+    const onAllToggle = () => { showAllInStage = !showAllInStage; renderStage(); };
+
+    const onJump = (e: Event) => {
+      const setName = (e as CustomEvent<{ set: string }>).detail?.set;
+      if (!setName) return;
+      activeSetName = setName;
+      if (searchInput) searchInput.value = '';
+      if (activeFilter === 'hits') activeFilter = 'major';
+      page = 0;
+      showAllInStage = false;
+      renderStage();
+      renderShelf();
+      stageEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const filterHandlers: Array<() => void> = [];
+    for (const btn of filterButtons) {
+      const h = () => {
+        activeFilter = (btn.dataset.shelfFilter || 'major') as typeof activeFilter;
+        filterButtons.forEach((b) => {
+          const active = b.dataset.shelfFilter === activeFilter;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-pressed', String(active));
+        });
+        page = 0;
+        renderStage();
+        renderShelf();
+      };
+      btn.addEventListener('click', h);
+      filterHandlers.push(() => btn.removeEventListener('click', h));
+    }
+
+    const hitHandlers: Array<() => void> = [];
+    for (const btn of hitButtons) {
+      const h = () => {
+        const sName = btn.dataset.hitSet;
+        const num = btn.dataset.hitNum;
+        const setObj = sets.find((s) => s.name === sName);
+        if (!setObj) return;
+        const items = setObj.cards.map((c) => ({ setName: setObj.name, card: c }));
+        const idx = Math.max(0, setObj.cards.findIndex((c) => c.number === num));
+        openLightbox(items, idx);
+      };
+      btn.addEventListener('click', h);
+      hitHandlers.push(() => btn.removeEventListener('click', h));
+    }
+
+    const closeBtn = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-close]');
+    const lbPrev = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
+    const lbNext = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-next]');
+    const onClose = () => lightbox?.close();
+    const onLbPrev = () => { lightboxIdx = (lightboxIdx - 1 + lightboxCards.length) % lightboxCards.length; renderLightbox(); };
+    const onLbNext = () => { lightboxIdx = (lightboxIdx + 1) % lightboxCards.length; renderLightbox(); };
+    const onDialogClick = (e: MouseEvent) => { if (e.target === lightbox) lightbox?.close(); };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!lightbox?.open) return;
+      if (e.key === 'ArrowLeft') onLbPrev();
+      else if (e.key === 'ArrowRight') onLbNext();
+    };
+
     searchInput?.addEventListener('input', onSearch);
-    raritySelect?.addEventListener('change', onRarity);
-    sortSelect?.addEventListener('change', onSort);
-    collapseAllBtn?.addEventListener('click', onCollapseAll);
-    resetBtn?.addEventListener('click', onReset);
-    resetEmptyBtn?.addEventListener('click', onReset);
-    randomBtn?.addEventListener('click', onRandomPull);
+    stagePrev?.addEventListener('click', onPrevPage);
+    stageNext?.addEventListener('click', onNextPage);
+    stageAllBtn?.addEventListener('click', onAllToggle);
+    randomBtns.forEach((b) => b.addEventListener('click', onRandomPull));
     window.addEventListener('vault:open-set', onJump);
     closeBtn?.addEventListener('click', onClose);
-    prevBtn?.addEventListener('click', onPrev);
-    nextBtn?.addEventListener('click', onNext);
+    lbPrev?.addEventListener('click', onLbPrev);
+    lbNext?.addEventListener('click', onLbNext);
     lightbox?.addEventListener('click', onDialogClick);
     artEl?.addEventListener('mousemove', onArtMove);
     artEl?.addEventListener('mouseleave', onArtLeave);
     window.addEventListener('keydown', onKeyDown);
 
-    render();
+    renderStage();
+    renderShelf();
 
     if (new URLSearchParams(window.location.search).get('pull') === '1') {
       setTimeout(onRandomPull, 120);
@@ -764,485 +680,439 @@ const clientPayload = JSON.stringify({
 
     cleanupVault = () => {
       searchInput?.removeEventListener('input', onSearch);
-      raritySelect?.removeEventListener('change', onRarity);
-      sortSelect?.removeEventListener('change', onSort);
-      collapseAllBtn?.removeEventListener('click', onCollapseAll);
-      resetBtn?.removeEventListener('click', onReset);
-      resetEmptyBtn?.removeEventListener('click', onReset);
-      randomBtn?.removeEventListener('click', onRandomPull);
+      stagePrev?.removeEventListener('click', onPrevPage);
+      stageNext?.removeEventListener('click', onNextPage);
+      stageAllBtn?.removeEventListener('click', onAllToggle);
+      randomBtns.forEach((b) => b.removeEventListener('click', onRandomPull));
       window.removeEventListener('vault:open-set', onJump);
       closeBtn?.removeEventListener('click', onClose);
-      prevBtn?.removeEventListener('click', onPrev);
-      nextBtn?.removeEventListener('click', onNext);
+      lbPrev?.removeEventListener('click', onLbPrev);
+      lbNext?.removeEventListener('click', onLbNext);
       lightbox?.removeEventListener('click', onDialogClick);
       artEl?.removeEventListener('mousemove', onArtMove);
       artEl?.removeEventListener('mouseleave', onArtLeave);
       window.removeEventListener('keydown', onKeyDown);
-      viewHandlers.forEach((fn) => fn());
+      filterHandlers.forEach((fn) => fn());
+      hitHandlers.forEach((fn) => fn());
     };
   }
 
-  setupCollectionVault();
-  if (!vaultPageLoadBound) {
-    vaultPageLoadBound = true;
-    document.addEventListener('astro:page-load', setupCollectionVault);
+  setupVault();
+  if (!vaultBound) {
+    vaultBound = true;
+    document.addEventListener('astro:page-load', setupVault);
   }
 </script>
 
 <style>
-  .card-vault {
+  .vault-gallery {
     display: grid;
-    gap: 1.15rem;
+    gap: 2.25rem;
     padding-top: 1.5rem;
     border-top: 1px solid var(--color-line);
   }
 
-  .card-vault__head {
+  /* 1. Collector's Display Case */
+  .display-case {
+    display: grid;
+    gap: 0.9rem;
+  }
+
+  .display-case__head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: flex-end;
-    gap: 0.75rem 1.5rem;
+    gap: 0.75rem;
   }
 
-  .card-vault__head h2 {
-    margin: 0.2rem 0 0;
+  .display-case__head h2,
+  .binder-stage__bar h2 {
+    margin: 0.15rem 0 0;
     font-family: var(--font-display);
-    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+    font-size: clamp(1.3rem, 2.2vw, 1.7rem);
     letter-spacing: -0.025em;
     color: var(--color-ink);
   }
 
-  .card-vault__sub {
-    margin: 0;
-    max-width: 44ch;
-    font-size: 0.9rem;
-    color: var(--color-muted);
-    line-height: 1.5;
+  .display-case__strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 0.85rem;
   }
 
-  .card-vault__controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: center;
-  }
-
-  .vault-search {
-    flex: 1 1 230px;
-  }
-
-  .vault-search input,
-  .vault-select select {
-    width: 100%;
-    padding: 0.56rem 0.8rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-family: var(--font-body);
-    font-size: 0.86rem;
-  }
-
-  .vault-select {
-    flex: 0 1 180px;
-  }
-
-  .vault-view-toggle {
-    display: inline-flex;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    background: var(--color-surface);
-  }
-
-  .vault-view-toggle button {
-    padding: 0.52rem 0.78rem;
-    border: 0;
-    background: transparent;
-    color: var(--color-muted);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    cursor: pointer;
-  }
-
-  .vault-view-toggle button.is-active {
-    background: var(--color-ink);
-    color: var(--color-canvas);
-  }
-
-  .vault-pull-btn {
-    padding: 0.54rem 0.9rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 48%, var(--color-line));
-    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
-    color: var(--color-accent-ink);
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform 150ms ease, background-color 150ms ease;
-  }
-
-  .vault-pull-btn:hover {
-    transform: translateY(-1px);
-    background: color-mix(in srgb, var(--color-accent) 20%, var(--color-surface));
-  }
-
-  .card-vault__status-bar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    color: var(--color-muted);
-  }
-
-  .card-vault__status-bar p {
-    margin: 0;
-  }
-
-  .card-vault__status-actions {
-    display: flex;
-    gap: 0.75rem;
-  }
-
-  .vault-text-btn {
-    border: 0;
-    background: transparent;
-    color: var(--color-accent-ink);
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+  .frameless-card {
+    position: relative;
     padding: 0;
-  }
-
-  .vault-sets {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  :global(.vault-set) {
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-xl);
-    background: var(--color-surface);
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
     overflow: hidden;
-  }
-
-  :global(.vault-set[open]) {
-    border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-line));
-  }
-
-  :global(.vault-set__head) {
-    list-style: none;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.9rem 1.15rem;
-    cursor: pointer;
-    user-select: none;
-    transition: background-color 140ms ease;
-  }
-
-  :global(.vault-set__head::-webkit-details-marker) {
-    display: none;
-  }
-
-  :global(.vault-set__head:hover) {
-    background: var(--color-surface-2);
-  }
-
-  :global(.vault-set__title-wrap) {
-    display: grid;
-    gap: 0.2rem;
-    min-width: 0;
-  }
-
-  :global(.vault-set__title-row) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  :global(.vault-set__title-row h3) {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
-    letter-spacing: -0.015em;
-    color: var(--color-ink);
-  }
-
-  :global(.vault-set__badge) {
-    padding: 0.14rem 0.5rem;
-    border-radius: 999px;
-    font-family: var(--font-mono);
-    font-size: 0.65rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
-  :global(.vault-set__badge.is-active) {
-    background: color-mix(in srgb, var(--color-accent) 14%, transparent);
-    color: var(--color-accent-ink);
-  }
-
-  :global(.vault-set__badge.is-complete) {
-    background: color-mix(in srgb, var(--color-accent-2) 16%, transparent);
-    color: var(--color-moss-ink);
-  }
-
-  :global(.vault-set__counts) {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--color-muted);
-  }
-
-  :global(.vault-set__right) {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    flex-shrink: 0;
-  }
-
-  :global(.vault-set__previews) {
-    display: flex;
-    align-items: center;
-  }
-
-  :global(.vault-set__previews img) {
-    width: 28px;
-    height: 39px;
-    object-fit: cover;
-    border-radius: 3px;
-    border: 1px solid var(--color-line);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-    margin-left: -8px;
-    background: var(--color-surface-2);
-  }
-
-  :global(.vault-set__previews img:first-child) {
-    margin-left: 0;
-  }
-
-  :global(.vault-set__chev) {
-    font-size: 0.9rem;
-    color: var(--color-muted);
-    transition: transform 160ms ease;
-  }
-
-  :global(.vault-set[open] .vault-set__chev) {
-    transform: rotate(180deg);
-  }
-
-  :global(.vault-set__grid) {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
-    gap: 0.85rem;
-    padding: 0.9rem 1.15rem 1.2rem;
-    border-top: 1px solid var(--color-line);
-    background: color-mix(in srgb, var(--color-canvas) 65%, var(--color-surface));
-  }
-
-  :global(.vault-set__list) {
-    display: grid;
-    gap: 0.35rem;
-    padding: 0.85rem 1.15rem 1.1rem;
-    border-top: 1px solid var(--color-line);
-    background: color-mix(in srgb, var(--color-canvas) 65%, var(--color-surface));
-  }
-
-  :global(.poke-card) {
-    position: relative;
-    display: grid;
-    gap: 0.45rem;
-    padding: 0.42rem;
-    border-radius: 10px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    text-align: left;
-    cursor: pointer;
-    transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
-  }
-
-  :global(.poke-card:hover) {
-    transform: translateY(-3px);
-    border-color: var(--color-accent);
-    box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.3);
-  }
-
-  :global(.poke-card__art) {
-    position: relative;
     aspect-ratio: 245 / 342;
-    border-radius: 6px;
-    overflow: hidden;
-    background: var(--color-surface-2);
+    cursor: pointer;
+    box-shadow: 0 10px 22px -12px rgba(20, 14, 8, 0.42);
+    transition: transform 180ms ease, box-shadow 180ms ease;
   }
 
-  :global(.poke-card__art img) {
+  .frameless-card:hover {
+    transform: translateY(-5px) rotate(-1deg);
+    box-shadow: 0 16px 28px -10px rgba(20, 14, 8, 0.5);
+  }
+
+  .frameless-card img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
   }
 
-  :global(.poke-card.is-holo .poke-card__art::after) {
+  .rip-btn {
+    padding: 0.54rem 1rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--color-accent) 55%, var(--color-line));
+    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
+    color: var(--color-accent-ink);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 140ms ease, background-color 140ms ease;
+  }
+
+  .rip-btn:hover {
+    transform: translateY(-1px);
+    background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface));
+  }
+
+  .rip-btn--full {
+    margin-top: 0.75rem;
+    width: 100%;
+  }
+
+  /* 2. Open Archival Binder Stage */
+  .binder-stage {
+    display: grid;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: 16px;
+    border: 1px solid var(--color-line);
+    background: linear-gradient(180deg, #211d19, #191613);
+    color: #f4ecdd;
+    box-shadow: 0 18px 40px -24px rgba(18, 12, 8, 0.55);
+  }
+
+  .binder-stage .editorial-kicker {
+    color: #e4a853;
+  }
+
+  .binder-stage h2 {
+    color: #faf4e8;
+  }
+
+  .binder-stage__bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.85rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid rgba(255, 245, 228, 0.12);
+  }
+
+  .binder-stage__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: #c5baa8;
+  }
+
+  .binder-stage__pager {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .stage-btn {
+    padding: 0.38rem 0.72rem;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 245, 228, 0.2);
+    background: rgba(255, 245, 228, 0.08);
+    color: #faf4e8;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    cursor: pointer;
+  }
+
+  .stage-btn:hover:not(:disabled) {
+    background: rgba(255, 245, 228, 0.16);
+  }
+
+  .stage-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .binder-pockets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
+    gap: 0.9rem;
+  }
+
+  :global(.binder-pocket) {
+    display: grid;
+    gap: 0.38rem;
+    padding: 0.35rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 245, 228, 0.1);
+    background: rgba(255, 255, 255, 0.03);
+    text-align: left;
+    cursor: pointer;
+    transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  }
+
+  :global(.binder-pocket:hover) {
+    transform: translateY(-4px);
+    border-color: rgba(228, 168, 83, 0.6);
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  :global(.binder-pocket__card) {
+    position: relative;
+    aspect-ratio: 245 / 342;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #12100e;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.binder-pocket__card img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  :global(.binder-pocket.is-holo .binder-pocket__card::after) {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(
-      125deg,
-      rgba(255, 255, 255, 0) 32%,
-      rgba(255, 240, 190, 0.22) 50%,
-      rgba(255, 255, 255, 0) 68%
-    );
     pointer-events: none;
-    opacity: 0.55;
+    background: linear-gradient(125deg, transparent 30%, rgba(255, 242, 195, 0.25) 50%, transparent 70%);
+    opacity: 0.45;
     transition: opacity 180ms ease;
   }
 
-  :global(.poke-card.is-holo:hover .poke-card__art::after) {
+  :global(.binder-pocket.is-holo:hover .binder-pocket__card::after) {
     opacity: 0.95;
   }
 
-  :global(.poke-card__qty) {
+  :global(.binder-pocket__qty) {
     position: absolute;
     top: 6px;
     right: 6px;
-    padding: 0.12rem 0.38rem;
+    padding: 0.12rem 0.42rem;
     border-radius: 999px;
-    background: rgba(14, 18, 28, 0.85);
-    color: #faf6ee;
+    background: rgba(14, 16, 22, 0.88);
+    color: #faf4e8;
     font-family: var(--font-mono);
-    font-size: 0.66rem;
+    font-size: 0.72rem;
     font-weight: 700;
   }
 
-  :global(.poke-card__meta) {
-    display: grid;
-    gap: 0.1rem;
-    padding: 0 0.15rem 0.1rem;
-  }
-
-  :global(.poke-card__meta strong) {
-    font-size: 0.8rem;
-    color: var(--color-ink);
-    line-height: 1.25;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  :global(.poke-card__meta span) {
+  :global(.binder-pocket__label) {
     font-family: var(--font-mono);
-    font-size: 0.66rem;
-    color: var(--color-muted);
+    font-size: 0.72rem;
+    color: #d6cbb9;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    padding: 0 0.15rem;
   }
 
-  :global(.poke-sleeve-fallback) {
+  :global(.sleeve-fallback) {
     width: 100%;
     height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 0.65rem;
-    background: linear-gradient(155deg, var(--color-surface-2), var(--color-canvas));
-    border: 1px dashed var(--color-line);
-    border-radius: 6px;
+    padding: 0.6rem;
+    background: #28231e;
+    color: #f4ecdd;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+
+  :global(.stage-empty) {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 2rem;
+    color: #c5baa8;
+  }
+
+  /* 3. Visual Binder-Cover Shelf */
+  .shelf-browser {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .shelf-browser__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 0.85rem;
+  }
+
+  .shelf-browser__head h3 {
+    margin: 0.15rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
     color: var(--color-ink);
   }
 
-  :global(.poke-sleeve-fallback__num),
-  :global(.poke-sleeve-fallback__set) {
+  .shelf-search {
+    min-width: min(290px, 100%);
+    padding: 0.56rem 0.85rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 0.88rem;
+  }
+
+  .shelf-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .shelf-pill {
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+    color: var(--color-ink);
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.76rem;
+    cursor: pointer;
+  }
+
+  .shelf-pill.is-active {
+    background: var(--color-ink);
+    color: var(--color-canvas);
+    border-color: var(--color-ink);
+  }
+
+  .shelf-status {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
     color: var(--color-muted);
   }
 
-  :global(.poke-sleeve-fallback strong) {
-    font-family: var(--font-display);
-    font-size: 0.86rem;
-    line-height: 1.2;
+  .shelf-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.85rem;
   }
 
-  :global(.poke-row) {
-    display: grid;
-    grid-template-columns: 76px minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  :global(.shelf-binder) {
+    display: flex;
     align-items: center;
-    gap: 0.65rem;
-    padding: 0.5rem 0.7rem;
-    border-radius: var(--radius-lg);
+    gap: 0.85rem;
+    padding: 0.85rem 0.95rem;
+    border-radius: 12px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
     text-align: left;
     cursor: pointer;
+    transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
   }
 
-  :global(.poke-row:hover) {
+  :global(.shelf-binder:hover) {
+    transform: translateY(-2px);
     border-color: var(--color-accent);
+    box-shadow: 0 10px 22px -16px rgba(34, 24, 14, 0.35);
+  }
+
+  :global(.shelf-binder.is-selected) {
+    border-color: var(--color-ink);
     background: var(--color-surface-2);
   }
 
-  :global(.poke-row__num),
-  :global(.poke-row__meta),
-  :global(.poke-row__qty) {
+  :global(.shelf-binder__fan) {
+    position: relative;
+    width: 68px;
+    height: 64px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+  }
+
+  :global(.shelf-binder__fan img) {
+    position: absolute;
+    width: 40px;
+    height: 56px;
+    object-fit: cover;
+    border-radius: 4px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.24);
+    left: calc(var(--i) * 12px);
+    transform: rotate(calc((var(--i) - 1) * 8deg));
+  }
+
+  :global(.shelf-binder__empty) {
+    width: 44px;
+    height: 56px;
+    border-radius: 4px;
+    border: 1px dashed var(--color-line);
+    display: grid;
+    place-items: center;
     font-family: var(--font-mono);
     font-size: 0.72rem;
     color: var(--color-muted);
   }
 
-  :global(.poke-row__name) {
-    font-size: 0.84rem;
-    color: var(--color-ink);
-  }
-
-  :global(.vault-small-group) {
-    border: 1px dashed var(--color-line);
-    border-radius: var(--radius-xl);
-    padding: 0.35rem 0.5rem;
-    background: color-mix(in srgb, var(--color-surface-2) 45%, transparent);
-  }
-
-  :global(.vault-small-group__summary) {
-    list-style: none;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 0.55rem 0.65rem;
-    cursor: pointer;
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-    color: var(--color-muted);
-  }
-
-  :global(.vault-small-group__summary::-webkit-details-marker) {
-    display: none;
-  }
-
-  :global(.vault-small-group__body) {
+  :global(.shelf-binder__meta) {
     display: grid;
-    gap: 0.6rem;
-    padding: 0.45rem 0.35rem 0.5rem;
+    gap: 0.16rem;
+    min-width: 0;
   }
 
-  .vault-empty {
-    padding: 2rem 1rem;
-    text-align: center;
-    border: 1px dashed var(--color-line);
-    border-radius: var(--radius-xl);
+  :global(.shelf-binder__meta strong) {
+    font-family: var(--font-display);
+    font-size: 0.94rem;
+    color: var(--color-ink);
+    line-height: 1.25;
+  }
+
+  :global(.shelf-binder__meta span) {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
     color: var(--color-muted);
   }
 
-  /* Lightbox */
+  :global(.shelf-tag) {
+    width: fit-content;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.68rem !important;
+    font-weight: 600;
+  }
+
+  :global(.shelf-tag.is-active) {
+    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+    color: var(--color-accent-ink) !important;
+  }
+
+  :global(.shelf-tag.is-done) {
+    background: color-mix(in srgb, var(--color-accent-2) 18%, transparent);
+    color: var(--color-moss-ink) !important;
+  }
+
+  /* 4. Lightbox */
   .card-lightbox {
     padding: 0;
     border: 1px solid var(--color-line);
@@ -1255,7 +1125,7 @@ const clientPayload = JSON.stringify({
   }
 
   .card-lightbox::backdrop {
-    background: rgba(10, 14, 22, 0.72);
+    background: rgba(10, 14, 22, 0.74);
     backdrop-filter: blur(4px);
   }
 
@@ -1272,8 +1142,8 @@ const clientPayload = JSON.stringify({
     position: absolute;
     top: 0.85rem;
     right: 0.9rem;
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
     border-radius: 999px;
     border: 1px solid var(--color-line);
     background: var(--color-surface-2);
@@ -1289,7 +1159,6 @@ const clientPayload = JSON.stringify({
     background: var(--color-surface-2);
     box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
     transition: transform 160ms ease-out;
-    transform-style: preserve-3d;
   }
 
   .card-lightbox__art::after {
@@ -1299,12 +1168,7 @@ const clientPayload = JSON.stringify({
     pointer-events: none;
     opacity: 0;
     transition: opacity 180ms ease;
-    background: radial-gradient(
-      circle at var(--glare-x, 50%) var(--glare-y, 50%),
-      rgba(255, 248, 210, 0.34),
-      rgba(165, 224, 255, 0.12) 32%,
-      transparent 62%
-    );
+    background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgba(255, 248, 210, 0.34), rgba(165, 224, 255, 0.12) 32%, transparent 62%);
     mix-blend-mode: screen;
   }
 
@@ -1321,9 +1185,9 @@ const clientPayload = JSON.stringify({
 
   .card-lightbox__set {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     color: var(--color-accent-ink);
   }
 
@@ -1331,7 +1195,6 @@ const clientPayload = JSON.stringify({
     margin: 0.25rem 0 0.85rem;
     font-family: var(--font-display);
     font-size: 1.45rem;
-    letter-spacing: -0.02em;
   }
 
   :global(.card-lightbox__facts) {
@@ -1343,27 +1206,27 @@ const clientPayload = JSON.stringify({
 
   :global(.card-lightbox__facts dt) {
     font-family: var(--font-mono);
-    font-size: 0.66rem;
+    font-size: 0.72rem;
     text-transform: uppercase;
     color: var(--color-muted);
   }
 
   :global(.card-lightbox__facts dd) {
     margin: 0.1rem 0 0;
-    font-size: 0.86rem;
+    font-size: 0.88rem;
     color: var(--color-ink);
     font-weight: 500;
   }
 
   .card-lightbox__nav {
-    margin-top: 1.25rem;
-    padding-top: 0.9rem;
+    margin-top: 1.1rem;
+    padding-top: 0.85rem;
     border-top: 1px solid var(--color-line);
     display: flex;
     align-items: center;
     justify-content: space-between;
     font-family: var(--font-mono);
-    font-size: 0.74rem;
+    font-size: 0.76rem;
     color: var(--color-muted);
   }
 
@@ -1374,27 +1237,14 @@ const clientPayload = JSON.stringify({
     background: var(--color-surface-2);
     color: var(--color-ink);
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     cursor: pointer;
   }
 
   @media (max-width: 680px) {
-    :global(.vault-set__grid) {
+    .binder-pockets {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.6rem;
-      padding: 0.75rem;
-    }
-
-    :global(.vault-set__previews) {
-      display: none;
-    }
-
-    :global(.poke-row) {
-      grid-template-columns: 60px minmax(0, 1fr) auto;
-    }
-
-    :global(.poke-row__meta) {
-      display: none;
     }
 
     .card-lightbox__shell {

@@ -66,7 +66,7 @@ const archiveStars = [
   <div class="sunroom-workbench__hero">
     <div class="sunroom-workbench__intro">
       <span class="editorial-kicker">A personal journal from West Texas · 32.76° N</span>
-      <h1 id="home-heading" data-kinetic>Things I make, collect, notice, and keep.</h1>
+      <h1 id="home-heading">Things I make, collect, notice, and keep.</h1>
 
       <div class="sunroom-author-strip">
         <figure class="sunroom-author-portrait">
@@ -98,18 +98,6 @@ const archiveStars = [
           </a>
           <a href="/about" class="editorial-text-link">A little about me</a>
         </nav>
-
-        <button
-          type="button"
-          class="sunroom-stamp"
-          data-hero-stamp
-          aria-label="Stamp a new West Texas field note motto"
-          title="Click to stamp"
-        >
-          <small data-stamp-line1>FIELD NOTES</small>
-          <strong data-stamp-line2>NO. 001</strong>
-          <span data-stamp-glyph aria-hidden="true">✳</span>
-        </button>
       </div>
     </div>
 
@@ -315,7 +303,6 @@ const archiveStars = [
     <article
       class="sunroom-artifact sunroom-artifact--coffee sunroom-raking-card"
       data-workbench-artifact="coffee"
-      transition:name="sunroom-room-coffee"
     >
       <div class="sunroom-artifact__top">
         <span class="sunroom-artifact__num">01 / DAILY RITUAL</span>
@@ -334,10 +321,18 @@ const archiveStars = [
         <svg
           class="sunroom-coffee__svg"
           data-latte-cup
+          data-latte-pour
           viewBox="0 0 240 165"
-          aria-hidden="true"
-          focusable="false"
+          role="button"
+          tabindex="0"
+          aria-label="Click cup to re-pour latte art"
+          style="cursor: pointer; position: relative; z-index: 2;"
         >
+          <defs>
+            <clipPath id="sunroom-espresso-clip">
+              <ellipse cx="112" cy="66" rx="43" ry="11" />
+            </clipPath>
+          </defs>
           <ellipse cx="118" cy="144" rx="76" ry="10" fill="#1b1410" opacity="0.2" />
           <ellipse cx="114" cy="136" rx="72" ry="12" fill="#d9b995" stroke="#251b19" stroke-width="2.5" />
           <ellipse cx="114" cy="135" rx="52" ry="6" fill="#f7e8cb" />
@@ -346,16 +341,18 @@ const archiveStars = [
           <path d="M166 76c44-6 42 48-7 42" fill="none" stroke="#f5dfbf" stroke-width="14" />
           <path d="M166 76c44-6 42 48-7 42" fill="none" stroke="#251b19" stroke-width="2.8" />
           <ellipse cx="112" cy="66" rx="54" ry="16" fill="#fff0d5" stroke="#251b19" stroke-width="2.8" />
-          <ellipse cx="112" cy="66" rx="44" ry="11.5" fill="#9a5b35" />
-          <path
-            data-latte-foam
-            d="M90 66c12-10 32-10 44 0-13 8-31 8-44 0Zm8 0c7-5 21-5 28 0-8 5-20 5-28 0Zm14-11v20"
-            fill="none"
-            stroke="#fdf0d5"
-            stroke-width="2.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
+          <ellipse cx="112" cy="66" rx="44" ry="11.5" fill="#8b4f2b" />
+          <g clip-path="url(#sunroom-espresso-clip)">
+            <path
+              data-latte-foam
+              d="M90 66c12-8 32-8 44 0-13 6-31 6-44 0Zm8 0c7-4 21-4 28 0-8 4-20 4-28 0Zm14-9v18"
+              fill="rgba(253, 240, 213, 0.28)"
+              stroke="#fdf0d5"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </g>
         </svg>
         <span class="sunroom-coffee__tag" data-latte-design>Rosetta</span>
       </div>

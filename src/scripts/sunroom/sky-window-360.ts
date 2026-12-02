@@ -89,8 +89,16 @@ export interface SkyWindow360Controller {
 
 const BRECKENRIDGE_LAT = 32.7557;
 const BRECKENRIDGE_LON = -98.9023;
-const FOV_DEG = 88;
+let FOV_DEG = 88;
 const HORIZON_RATIO = 0.64;
+
+function computeAspectFov(width: number, height: number): number {
+  const horizonY = height * HORIZON_RATIO;
+  const stripDrawH = (height - horizonY) / (1 - PANO_HORIZON_FRAC);
+  const naturalPxPerDeg = (stripDrawH / PANO_DEFAULT_H) * (PANO_DEFAULT_W / 360);
+  if (!Number.isFinite(naturalPxPerDeg) || naturalPxPerDeg <= 0.1) return 88;
+  return clamp(width / naturalPxPerDeg, 62, 138);
+}
 const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 
 const PANO_IMAGE_SRC = '/images/sunroom/breckenridge-360.webp';
@@ -504,6 +512,7 @@ uniform float u_moonFrac;
 uniform float u_cloudTime;
 uniform float u_lstRad;
 uniform float u_horizonRatio;
+uniform float u_fovDeg;
 uniform float u_cloudCover;
 uniform float u_overcast;
 uniform float u_storm;
@@ -511,7 +520,6 @@ uniform float u_lightning;
 uniform float u_lightningAz;
 
 const float PI = 3.14159265359;
-const float FOV_DEG = 88.0;
 
 float hash21(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -554,7 +562,7 @@ void main() {
   float horizonY = h * u_horizonRatio;
   float yPx = v_uv.y * h;
 
-  float az = u_viewAz + (v_uv.x - 0.5) * FOV_DEG;
+  float az = u_viewAz + (v_uv.x - 0.5) * u_fovDeg;
   float usableSky = max(horizonY - 26.0, 40.0);
   float skyFrac = (horizonY - yPx) / usableSky;
   float alt = skyFrac <= 0.0
@@ -780,6 +788,7 @@ function createSkyDomeRenderer(
   let uCloudTime: WebGLUniformLocation | null = null;
   let uLstRad: WebGLUniformLocation | null = null;
   let uHorizonRatio: WebGLUniformLocation | null = null;
+  let uFovDeg: WebGLUniformLocation | null = null;
   let uCloudCover: WebGLUniformLocation | null = null;
   let uOvercast: WebGLUniformLocation | null = null;
   let uStorm: WebGLUniformLocation | null = null;
@@ -845,6 +854,7 @@ function createSkyDomeRenderer(
       uCloudTime = gl.getUniformLocation(prog, 'u_cloudTime');
       uLstRad = gl.getUniformLocation(prog, 'u_lstRad');
       uHorizonRatio = gl.getUniformLocation(prog, 'u_horizonRatio');
+      uFovDeg = gl.getUniformLocation(prog, 'u_fovDeg');
       uCloudCover = gl.getUniformLocation(prog, 'u_cloudCover');
       uOvercast = gl.getUniformLocation(prog, 'u_overcast');
       uStorm = gl.getUniformLocation(prog, 'u_storm');
@@ -1091,6 +1101,7 @@ function createSkyDomeRenderer(
         gl.uniform1f(uCloudTime, cloudTime);
         gl.uniform1f(uLstRad, lstRad);
         gl.uniform1f(uHorizonRatio, HORIZON_RATIO);
+        gl.uniform1f(uFovDeg, FOV_DEG);
         gl.uniform1f(uCloudCover, clamp01(weather.cloudCover / 100));
         gl.uniform1f(uOvercast, weather.overcastFactor);
         gl.uniform1f(uStorm, weather.stormFactor);
@@ -2513,15 +2524,17 @@ const BRIDGE_VEHICLES: readonly BridgeVehicle[] = [
 ];
 
 const FARM_ROAD_WAYPOINTS: ReadonlyArray<readonly [number, number]> = [
-  [348.5, 0.635],
-  [339.5, 0.725],
-  [328.0, 0.870],
-  [318.5, 0.990],
+  [345.0, 0.680],
+  [341.4, 0.738],
+  [336.7, 0.787],
+  [330.8, 0.837],
+  [324.6, 0.945],
+  [322.0, 0.995],
 ];
 
 const FARM_ROAD_VEHICLES: readonly FarmRoadVehicle[] = [
-  { t0: 0.22, speedTPerSec: 0.055, kind: 'pickup', bodyRgb: [164, 64, 54] },
-  { t0: 0.74, speedTPerSec: -0.048, kind: 'sedan', bodyRgb: [212, 214, 218] },
+  { t0: 0.18, speedTPerSec: 0.044, kind: 'pickup', bodyRgb: [162, 68, 56] },
+  { t0: 0.68, speedTPerSec: -0.040, kind: 'sedan', bodyRgb: [208, 206, 198] },
 ];
 
 interface PanoramaGeometry {
@@ -3321,6 +3334,142 @@ function sampleCatmullRomPoint(
   };
 }
 
+function drawPerspectiveVehicle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  widthPx: number,
+  approaching: boolean,
+  kind: 'pickup' | 'sedan',
+  bodyRgb: RGB,
+  lighting: SkyLighting,
+  lightsStrength: number,
+  alpha: number
+): void {
+  const w = Math.max(5.5, widthPx);
+  const h = w * (kind === 'pickup' ? 0.78 : 0.68);
+  const sunlit = lerpRgb(bodyRgb, [214, 152, 98], lighting.goldenFactor * 0.42);
+  const bodyCol = lerpRgb(sunlit, [18, 25, 42], lighting.nightFactor * 0.80);
+  const roofCol = lerpRgb(bodyCol, [245, 236, 218], 0.18 * (1 - lighting.nightFactor * 0.7));
+  const darkCol = lerpRgb(bodyCol, [10, 14, 24], 0.52);
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Grounded contact shadow directly beneath tires
+  ctx.fillStyle = `rgba(6, 10, 18, ${(0.48 * alpha).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(0, h * 0.34, w * 0.56, Math.max(1.5, h * 0.16), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tire silhouettes (left & right)
+  const tireW = Math.max(1.6, w * 0.18);
+  const tireH = Math.max(2.0, h * 0.28);
+  ctx.fillStyle = rgbStr([16, 18, 24], alpha);
+  ctx.fillRect(-w * 0.46, h * 0.08, tireW, tireH);
+  ctx.fillRect(w * 0.46 - tireW, h * 0.08, tireW, tireH);
+
+  // Lower body / bumper / fender block
+  ctx.fillStyle = rgbStr(bodyCol, alpha);
+  ctx.beginPath();
+  ctx.roundRect(-w * 0.48, -h * 0.18, w * 0.96, h * 0.38, Math.max(1.5, w * 0.08));
+  ctx.fill();
+
+  // Subtle lower bumper trim
+  ctx.fillStyle = rgbStr(darkCol, alpha);
+  ctx.fillRect(-w * 0.46, h * 0.09, w * 0.92, Math.max(1.2, h * 0.10));
+
+  // Upper cab / roof
+  const cabTopW = kind === 'pickup' ? w * 0.72 : w * 0.66;
+  const cabBotW = kind === 'pickup' ? w * 0.82 : w * 0.80;
+  const cabTopY = kind === 'pickup' ? -h * 0.56 : -h * 0.50;
+  ctx.fillStyle = rgbStr(roofCol, alpha);
+  ctx.beginPath();
+  ctx.moveTo(-cabBotW * 0.5, -h * 0.16);
+  ctx.lineTo(-cabTopW * 0.5, cabTopY);
+  ctx.lineTo(cabTopW * 0.5, cabTopY);
+  ctx.lineTo(cabBotW * 0.5, -h * 0.16);
+  ctx.closePath();
+  ctx.fill();
+
+  // Windshield (approaching) or rear window (receding)
+  const glassCol = lerpRgb([46, 60, 76], [14, 20, 32], lighting.nightFactor * 0.75);
+  ctx.fillStyle = rgbStr(glassCol, alpha * 0.92);
+  ctx.beginPath();
+  ctx.moveTo(-cabBotW * 0.42, -h * 0.18);
+  ctx.lineTo(-cabTopW * 0.41, cabTopY + h * 0.08);
+  ctx.lineTo(cabTopW * 0.41, cabTopY + h * 0.08);
+  ctx.lineTo(cabBotW * 0.42, -h * 0.18);
+  ctx.closePath();
+  ctx.fill();
+
+  if (approaching) {
+    // Front grille
+    ctx.fillStyle = rgbStr([26, 28, 34], alpha * 0.85);
+    ctx.fillRect(-w * 0.24, -h * 0.09, w * 0.48, h * 0.15);
+
+    // Twin headlights (warm daytime lens + glowing beams at dusk/night)
+    const lx = w * 0.34;
+    const ly = -h * 0.02;
+    if (lightsStrength > 0.04) {
+      const la = lightsStrength * alpha;
+      const beamH = Math.max(14, w * 1.35);
+      const beamSpread = w * 0.42;
+      for (const side of [-1, 1] as const) {
+        const hx = side * lx;
+        const beam = ctx.createLinearGradient(hx, ly, hx + side * beamSpread * 0.3, ly + beamH);
+        beam.addColorStop(0, `rgba(255, 246, 210, ${(0.34 * la).toFixed(3)})`);
+        beam.addColorStop(0.6, `rgba(255, 226, 160, ${(0.10 * la).toFixed(3)})`);
+        beam.addColorStop(1, 'rgba(255, 226, 160, 0)');
+        ctx.fillStyle = beam;
+        ctx.beginPath();
+        ctx.moveTo(hx - w * 0.06, ly);
+        ctx.lineTo(hx + w * 0.06, ly);
+        ctx.lineTo(hx + beamSpread * 0.65, ly + beamH);
+        ctx.lineTo(hx - beamSpread * 0.65, ly + beamH);
+        ctx.closePath();
+        ctx.fill();
+
+        const rGlow = Math.max(4, w * 0.24);
+        const glow = ctx.createRadialGradient(hx, ly, 0, hx, ly, rGlow);
+        glow.addColorStop(0, `rgba(255, 252, 234, ${(0.95 * la).toFixed(3)})`);
+        glow.addColorStop(1, 'rgba(255, 224, 154, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(hx, ly, rGlow, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = `rgba(255, 248, 220, ${(0.88 * alpha).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(-lx, ly, Math.max(1.2, w * 0.07), 0, Math.PI * 2);
+    ctx.arc(lx, ly, Math.max(1.2, w * 0.07), 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Receding rear view: subtle tailgate seam & twin ruby taillights
+    const tx = w * 0.36;
+    const ty = -h * 0.03;
+    if (lightsStrength > 0.04) {
+      const la = lightsStrength * alpha;
+      const rGlow = Math.max(3.5, w * 0.22);
+      for (const side of [-1, 1] as const) {
+        const glow = ctx.createRadialGradient(side * tx, ty, 0, side * tx, ty, rGlow);
+        glow.addColorStop(0, `rgba(255, 68, 56, ${(0.88 * la).toFixed(3)})`);
+        glow.addColorStop(1, 'rgba(255, 52, 42, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(side * tx, ty, rGlow, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = `rgba(232, 54, 46, ${(0.92 * alpha).toFixed(3)})`;
+    ctx.fillRect(-tx - w * 0.07, ty - h * 0.06, Math.max(1.8, w * 0.12), Math.max(1.4, h * 0.12));
+    ctx.fillRect(tx - w * 0.05, ty - h * 0.06, Math.max(1.8, w * 0.12), Math.max(1.4, h * 0.12));
+  }
+
+  ctx.restore();
+}
+
 function drawBreckenridgeTraffic(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
@@ -3332,17 +3481,29 @@ function drawBreckenridgeTraffic(
 ): void {
   const tAnim = prefersReducedMotion ? 0 : animTime;
   const lightsStrength = clamp01((lighting.nightFactor - 0.12) / 0.55);
-  const vpScale = clamp(metrics.width / 860, 0.72, 1.35);
+  const panoScale = clamp(geom.stripDrawH / 320, 0.78, 1.85);
 
-  // 1. Mile-Long Bridge (US-180) over Hubbard Creek Reservoir (East): (63.0, 0.695) -> (127.0, 0.644)
+  // 1. Mile-Long Bridge (US-180) over Hubbard Creek Reservoir (East): (63.0, 0.695) -> (127.0, 0.660)
+  // Depth-sorted far lane before near lane so eastbound & westbound traffic never overlap awkwardly.
   {
     const BRIDGE_AZ_START = 63.0;
     const BRIDGE_AZ_END = 127.0;
     const BRIDGE_SPAN = BRIDGE_AZ_END - BRIDGE_AZ_START;
     const bridgeSlope = Math.atan2(
-      (0.644 - 0.695) * geom.stripDrawH,
+      (0.660 - 0.695) * geom.stripDrawH,
       (BRIDGE_SPAN / FOV_DEG) * metrics.width
     );
+
+    const bridgeDrawList: Array<{
+      vIdx: number;
+      car: BridgeVehicle;
+      t: number;
+      carX: number;
+      carY: number;
+      wPx: number;
+      dirX: number;
+      edgeFade: number;
+    }> = [];
 
     for (let vIdx = 0; vIdx < BRIDGE_VEHICLES.length; vIdx++) {
       const car = BRIDGE_VEHICLES[vIdx];
@@ -3357,38 +3518,47 @@ function drawBreckenridgeTraffic(
 
       const dirX = car.speedTPerSec >= 0 ? 1 : -1;
       const carX = metrics.width * (0.5 + delta / FOV_DEG);
-      const roadYFrac = lerp(0.695, 0.644, t) + car.laneOffsetFrac;
+      const laneSep = lerp(0.007, 0.0035, t);
+      const laneSign = car.speedTPerSec >= 0 ? 1 : -1;
+      const roadYFrac = lerp(0.695, 0.660, t) + laneSign * laneSep;
       const carY = geom.stripTopY + roadYFrac * geom.stripDrawH;
-      const wPx = (car.kind === 'pickup' ? 9.2 : 7.6) * vpScale;
+      const baseW = car.kind === 'pickup' ? lerp(15.0, 10.0, t) : lerp(13.0, 8.5, t);
+      const wPx = baseW * panoScale;
 
+      bridgeDrawList.push({ vIdx, car, t, carX, carY, wPx, dirX, edgeFade });
+    }
+
+    bridgeDrawList.sort((a, b) => a.carY - b.carY);
+
+    for (const item of bridgeDrawList) {
       drawVehicleOnRoad(
         ctx,
-        carX,
-        carY,
-        wPx,
-        dirX,
+        item.carX,
+        item.carY,
+        item.wPx,
+        item.dirX,
         bridgeSlope,
-        car.kind,
-        car.bodyRgb,
+        item.car.kind,
+        item.car.bodyRgb,
         lighting,
         lightsStrength,
-        edgeFade
+        item.edgeFade
       );
 
       // Delicate vertical headlight/taillight reflections shimmering on Hubbard Creek Reservoir below
       if (lightsStrength > 0.05) {
-        const headX = carX + dirX * wPx * 0.48;
-        const tailX = carX - dirX * wPx * 0.48;
-        const reflTop = carY + 5;
+        const headX = item.carX + item.dirX * item.wPx * 0.48;
+        const tailX = item.carX - item.dirX * item.wPx * 0.48;
+        const reflTop = item.carY + 5;
         const reflSpan = clamp(metrics.height - reflTop - 16, 8, 22);
         for (let row = 0; row < 5; row++) {
           const uRow = row / 4;
           const ry = reflTop + uRow * reflSpan;
           const ripple = prefersReducedMotion
             ? 0
-            : Math.sin(animTime * 2.8 + vIdx * 2.1 + row * 1.45) * (1.1 + uRow * 1.3);
+            : Math.sin(animTime * 2.8 + item.vIdx * 2.1 + row * 1.45) * (1.1 + uRow * 1.3);
           const rw = lerp(3.0, 5.8, uRow);
-          const ra = lightsStrength * edgeFade * (1 - uRow * 0.65) * 0.40;
+          const ra = lightsStrength * item.edgeFade * (1 - uRow * 0.65) * 0.40;
 
           ctx.fillStyle = `rgba(255, 236, 194, ${ra.toFixed(3)})`;
           ctx.fillRect(headX + ripple - rw * 0.5, ry, rw, 1.1);
@@ -3400,9 +3570,18 @@ function drawBreckenridgeTraffic(
     }
   }
 
-  // 2. North FM Country Road: (348.5, 0.635) -> (339.5, 0.725) -> (328.0, 0.870) -> (318.5, 0.990)
+  // 2. North FM Country Road: calibrated to painted double-yellow centerline,
+  // US right-hand lanes (-travelSign), 3/4 front/rear perspective vehicles, sorted far-to-near.
   {
-    const panoScale = clamp(geom.stripDrawH / 320, 0.72, 1.85);
+    const farmDrawList: Array<{
+      car: FarmRoadVehicle;
+      x: number;
+      y: number;
+      wPx: number;
+      approaching: boolean;
+      edgeFade: number;
+    }> = [];
+
     for (const car of FARM_ROAD_VEHICLES) {
       const rawU = car.t0 + tAnim * car.speedTPerSec;
       const u = ((rawU % 1) + 1) % 1;
@@ -3410,36 +3589,37 @@ function drawBreckenridgeTraffic(
       const delta = wrap180(sample.az - viewAz);
       if (Math.abs(delta) > FOV_DEG * 0.58) continue;
 
-      const edgeFade = smoothstep(0, 0.05, u) * smoothstep(1, 0.94, u);
+      const edgeFade = smoothstep(0, 0.06, u) * smoothstep(1, 0.94, u);
       if (edgeFade <= 0.01) continue;
 
-      const perspT = clamp01((sample.yFrac - 0.635) / (0.990 - 0.635));
-      const travelSign = car.speedTPerSec >= 0 ? 1 : -1;
-      const laneOffsetPx = travelSign * lerp(1.0, 9.5, perspT) * panoScale;
+      const perspT = clamp01((sample.yFrac - 0.680) / (0.995 - 0.680));
+      const approaching = car.speedTPerSec >= 0;
+      // US right-hand traffic: approaching car is in viewer's LEFT lane (-X), receding is in RIGHT lane (+X)
+      const laneSign = approaching ? -1 : 1;
+      const laneOffsetPx = laneSign * lerp(5.5, 38.0, perspT) * panoScale;
       const x = metrics.width * (0.5 + delta / FOV_DEG) + laneOffsetPx;
       const y = geom.stripTopY + sample.yFrac * geom.stripDrawH;
 
-      const nearWidth = car.kind === 'pickup' ? 34 : 29;
-      const wPx = lerp(4.2, nearWidth, Math.pow(perspT, 1.38)) * panoScale;
+      const nearWidth = car.kind === 'pickup' ? 52 : 46;
+      const wPx = lerp(6.5, nearWidth, Math.pow(perspT, 1.35)) * panoScale;
 
-      const vxPx = ((sample.dAz * travelSign) / FOV_DEG) * metrics.width;
-      const vyPx = sample.dY * travelSign * geom.stripDrawH;
-      const dirX = vxPx >= 0 ? 1 : -1;
-      const safeVx = Math.abs(vxPx) < 0.001 ? (vxPx < 0 ? -0.001 : 0.001) : vxPx;
-      const roadSlope = Math.atan(vyPx / safeVx) * 0.45;
+      farmDrawList.push({ car, x, y, wPx, approaching, edgeFade });
+    }
 
-      drawVehicleOnRoad(
+    farmDrawList.sort((a, b) => a.y - b.y);
+
+    for (const item of farmDrawList) {
+      drawPerspectiveVehicle(
         ctx,
-        x,
-        y,
-        wPx,
-        dirX,
-        roadSlope,
-        car.kind,
-        car.bodyRgb,
+        item.x,
+        item.y,
+        item.wPx,
+        item.approaching,
+        item.car.kind,
+        item.car.bodyRgb,
         lighting,
         lightsStrength,
-        edgeFade
+        item.edgeFade
       );
     }
   }
@@ -4100,6 +4280,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       dpr,
       horizonY: Math.round(h * HORIZON_RATIO),
     };
+    FOV_DEG = computeAspectFov(w, h);
 
     const backingW = Math.round(w * dpr);
     const backingH = Math.round(h * dpr);
@@ -5079,6 +5260,17 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   resizeObserver?.observe(sceneCanvas);
   if (skyCanvas.parentElement) {
     resizeObserver?.observe(skyCanvas.parentElement);
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener(
+      'resize',
+      () => {
+        syncCanvasDimensions();
+        needsStaticRedraw = true;
+        scheduleFrame();
+      },
+      { signal }
+    );
   }
 
   const intersectionObserver =

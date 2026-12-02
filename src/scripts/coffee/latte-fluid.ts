@@ -1,1874 +1,628 @@
-import { playCardRustle, playPour, playSwirlTone } from '../foley';
+/**
+ * High-resolution incompressible radial-bloom + pull-through fluid marbling
+ * engine for LattePourToy.astro.
+ *
+ * Uses exact area-preserving radial displacement (the classic digital marbling
+ * algorithm) so holding in place blooms crisp ivory microfoam rings that push
+ * golden tiger-striped crema outward with ZERO gray-soup smearing, and pulling
+ * through carves razor-sharp heart clefts, tulip stacks, and rosetta leaves.
+ */
 
-export type LattePreset = 'rosetta' | 'heart' | 'snoopy';
-export type LatteTool = 'pitcher' | 'etch';
+type ToolMode = 'pour' | 'etch';
+type OrderId = 'heart' | 'tulip' | 'rosetta' | 'free';
 
-const GRID = 128;
-const SIZE = GRID * GRID;
-const CUP_CENTER = 63.5;
-const CUP_RADIUS = 60.5;
-const ENERGY_EPSILON = 0.06;
-const SLEEP_FRAMES_THRESHOLD = 10;
-const MAX_UNDO_HISTORY = 15;
+const GRID = 260; // 260x260 pigment buffer (~67k pixels) -> crisp & 60fps on every device
 
-// Precomputed cup geometry, crema base, rim shadow, and glossy surface highlight.
-const insideMask = new Uint8Array(SIZE);
-const cupAlpha = new Uint8Array(SIZE);
-const cremaBase = new Float32Array(SIZE);
-const rimShadow = new Float32Array(SIZE);
-const glossHighlight = new Float32Array(SIZE);
-
-function initCupGeometry(): void {
-  for (let y = 0; y < GRID; y++) {
-    for (let x = 0; x < GRID; x++) {
-      const i = y * GRID + x;
-      const dx = x - CUP_CENTER;
-      const dy = y - CUP_CENTER;
-      const dist = Math.hypot(dx, dy);
-      const rNorm = dist / CUP_RADIUS;
-
-      if (dist <= CUP_RADIUS) {
-        insideMask[i] = 1;
-        const edge = Math.max(0, Math.min(1, (CUP_RADIUS - dist) / 1.5));
-        cupAlpha[i] = Math.round(edge * 255);
-
-        // Warm radial crema base: rich espresso rim transitioning to golden caramel center
-        const radial = Math.max(0, 1 - Math.pow(rNorm, 1.85));
-        const mottle =
-          Math.sin(x * 0.27 + y * 0.19) * 0.04 +
-          Math.cos(x * 0.43 - y * 0.37) * 0.03;
-        cremaBase[i] = Math.max(0, Math.min(1, 0.22 + radial * 0.68 + mottle));
-
-        // Subtle recessed inner rim shadow (stronger near top-left wall & outer rim)
-        const ao = rNorm > 0.8 ? Math.pow((rNorm - 0.8) / 0.2, 1.6) * 0.34 : 0;
-        const topRim =
-          rNorm > 0.72
-            ? Math.max(0, (-dx * 0.55 - dy * 0.83) / (dist + 1e-4)) *
-              ((rNorm - 0.72) / 0.28) *
-              0.14
-            : 0;
-        rimShadow[i] = Math.min(0.45, ao + topRim);
-
-        // Soft glossy liquid highlight crescent in upper-left quadrant
-        const hx = (x - (CUP_CENTER - 20)) / 22;
-        const hy = (y - (CUP_CENTER - 22)) / 14;
-        const angle = -0.58;
-        const rx = hx * Math.cos(angle) - hy * Math.sin(angle);
-        const ry = hx * Math.sin(angle) + hy * Math.cos(angle);
-        const hDist = rx * rx + ry * ry;
-        glossHighlight[i] = hDist < 1 ? Math.pow(1 - hDist, 2.2) * 0.11 : 0;
-      } else {
-        insideMask[i] = 0;
-        cupAlpha[i] = 0;
-      }
-    }
-  }
+interface Color3 {
+  r: number;
+  g: number;
+  b: number;
 }
 
-initCupGeometry();
+const MILK: Color3 = { r: 251, g: 245, b: 233 };
 
-function clamp(val: number, min: number, max: number): number {
-  return val < min ? min : val > max ? max : val;
-}
+function createCremaBuffer(size: number): Uint8ClampedArray {
+  const buf = new Uint8ClampedArray(size * size * 4);
+  const half = size * 0.5;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (x - half) / half;
+      const dy = (y - half) / half;
+      const r = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
-  return t * t * (3 - 2 * t);
-}
+      // Rich tiger-striped espresso crema (dark roast rim -> warm hazelnut center)
+      const stripe =
+        Math.sin(dx * 11 + Math.cos(dy * 9) * 1.4) * 0.5 +
+        Math.sin((dx * 7 - dy * 8) + Math.sin(ang * 3) * 0.8) * 0.5;
+      const rim = Math.max(0, Math.min(1, (r - 0.58) / 0.42));
+      const baseR = 148 + stripe * 14 - rim * 44;
+      const baseG = 86 + stripe * 10 - rim * 32;
+      const baseB = 42 + stripe * 6 - rim * 20;
 
-interface SimSnapshot {
-  u: Float32Array;
-  v: Float32Array;
-  dye: Float32Array;
-  dark: Float32Array;
-  cocoa: Float32Array;
-}
-
-interface HistoryEntry {
-  sim: SimSnapshot;
-  preset: LattePreset | null;
-  statusText: string;
-}
-
-class LatteSimulation {
-  readonly u = new Float32Array(SIZE);
-  readonly v = new Float32Array(SIZE);
-  readonly uPrev = new Float32Array(SIZE);
-  readonly vPrev = new Float32Array(SIZE);
-  readonly dye = new Float32Array(SIZE);
-  readonly dyePrev = new Float32Array(SIZE);
-  readonly dark = new Float32Array(SIZE);
-  readonly darkPrev = new Float32Array(SIZE);
-  readonly cocoa = new Float32Array(SIZE);
-  readonly cocoaPrev = new Float32Array(SIZE);
-  readonly div = new Float32Array(SIZE);
-  readonly p = new Float32Array(SIZE);
-  readonly curl = new Float32Array(SIZE);
-  readonly rgba = new Uint8ClampedArray(SIZE * 4);
-
-  resetToCrema(): void {
-    this.u.fill(0);
-    this.v.fill(0);
-    this.uPrev.fill(0);
-    this.vPrev.fill(0);
-    this.dye.fill(0);
-    this.dyePrev.fill(0);
-    this.dark.fill(0);
-    this.darkPrev.fill(0);
-    this.cocoa.fill(0);
-    this.cocoaPrev.fill(0);
-    this.div.fill(0);
-    this.p.fill(0);
-    this.curl.fill(0);
-  }
-
-  snapshot(): SimSnapshot {
-    return {
-      u: new Float32Array(this.u),
-      v: new Float32Array(this.v),
-      dye: new Float32Array(this.dye),
-      dark: new Float32Array(this.dark),
-      cocoa: new Float32Array(this.cocoa),
-    };
-  }
-
-  restore(snap: SimSnapshot): void {
-    this.u.set(snap.u);
-    this.v.set(snap.v);
-    this.uPrev.set(snap.u);
-    this.vPrev.set(snap.v);
-    this.dye.set(snap.dye);
-    this.dyePrev.set(snap.dye);
-    this.dark.set(snap.dark);
-    this.darkPrev.set(snap.dark);
-    this.cocoa.set(snap.cocoa);
-    this.cocoaPrev.set(snap.cocoa);
-    this.div.fill(0);
-    this.p.fill(0);
-    this.curl.fill(0);
-  }
-
-  splat(
-    gx: number,
-    gy: number,
-    radius: number,
-    dyeDelta: number,
-    darkDelta: number,
-    vx: number,
-    vy: number
-  ): void {
-    const rCeil = Math.ceil(radius);
-    const minX = Math.max(1, Math.floor(gx - rCeil));
-    const maxX = Math.min(GRID - 2, Math.ceil(gx + rCeil));
-    const minY = Math.max(1, Math.floor(gy - rCeil));
-    const maxY = Math.min(GRID - 2, Math.ceil(gy + rCeil));
-    const invR2 = 1 / Math.max(0.25, radius * radius);
-
-    for (let y = minY; y <= maxY; y++) {
-      const dy = y - gy;
-      for (let x = minX; x <= maxX; x++) {
-        const i = y * GRID + x;
-        if (!insideMask[i]) continue;
-        const dx = x - gx;
-        const d2 = (dx * dx + dy * dy) * invR2;
-        if (d2 >= 1) continue;
-
-        const w = Math.pow(1 - d2, 1.75);
-        if (dyeDelta !== 0) {
-          this.dye[i] = clamp(this.dye[i] + dyeDelta * w, 0, 1);
-        }
-        if (darkDelta !== 0) {
-          this.dark[i] = clamp(this.dark[i] + darkDelta * w, 0, 1);
-          if (darkDelta > 0) {
-            this.dye[i] = clamp(this.dye[i] - darkDelta * w * 0.55, 0, 1);
-          }
-        }
-        if (vx !== 0 || vy !== 0) {
-          this.u[i] = clamp(this.u[i] + vx * w, -110, 110);
-          this.v[i] = clamp(this.v[i] + vy * w, -110, 110);
-        }
-      }
+      const idx = (y * size + x) * 4;
+      buf[idx] = Math.max(0, Math.min(255, Math.round(baseR)));
+      buf[idx + 1] = Math.max(0, Math.min(255, Math.round(baseG)));
+      buf[idx + 2] = Math.max(0, Math.min(255, Math.round(baseB)));
+      buf[idx + 3] = 255;
     }
   }
-
-  splatEllipse(
-    gx: number,
-    gy: number,
-    rx: number,
-    ry: number,
-    angle: number,
-    dyeDelta: number,
-    darkDelta: number,
-    vx = 0,
-    vy = 0
-  ): void {
-    const bound = Math.ceil(Math.max(rx, ry) + 1);
-    const minX = Math.max(1, Math.floor(gx - bound));
-    const maxX = Math.min(GRID - 2, Math.ceil(gx + bound));
-    const minY = Math.max(1, Math.floor(gy - bound));
-    const maxY = Math.min(GRID - 2, Math.ceil(gy + bound));
-    const cosA = Math.cos(-angle);
-    const sinA = Math.sin(-angle);
-
-    for (let y = minY; y <= maxY; y++) {
-      const dy = y - gy;
-      for (let x = minX; x <= maxX; x++) {
-        const i = y * GRID + x;
-        if (!insideMask[i]) continue;
-        const dx = x - gx;
-        const lx = (dx * cosA - dy * sinA) / rx;
-        const ly = (dx * sinA + dy * cosA) / ry;
-        const d2 = lx * lx + ly * ly;
-        if (d2 >= 1) continue;
-
-        const w = Math.pow(1 - d2, 1.5);
-        if (dyeDelta !== 0) {
-          this.dye[i] = clamp(this.dye[i] + dyeDelta * w, 0, 1);
-        }
-        if (darkDelta !== 0) {
-          this.dark[i] = clamp(this.dark[i] + darkDelta * w, 0, 1);
-          if (darkDelta > 0) {
-            this.dye[i] = clamp(this.dye[i] - darkDelta * w * 0.65, 0, 1);
-          }
-        }
-        if (vx !== 0 || vy !== 0) {
-          this.u[i] = clamp(this.u[i] + vx * w, -110, 110);
-          this.v[i] = clamp(this.v[i] + vy * w, -110, 110);
-        }
-      }
-    }
-  }
-
-  splatSegment(
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    radius: number,
-    dyeDelta: number,
-    darkDelta: number,
-    vx: number,
-    vy: number
-  ): void {
-    const dist = Math.hypot(x1 - x0, y1 - y0);
-    const steps = Math.max(1, Math.ceil(dist / Math.max(1.2, radius * 0.45)));
-    const scale = 1 / steps;
-    for (let s = 0; s <= steps; s++) {
-      const t = steps === 0 ? 1 : s / steps;
-      this.splat(
-        x0 + (x1 - x0) * t,
-        y0 + (y1 - y0) * t,
-        radius,
-        dyeDelta * scale,
-        darkDelta * scale,
-        vx * scale,
-        vy * scale
-      );
-    }
-  }
-
-  /** Fine needle drag for Toothpick Etch: keeps line density even across drag speeds. */
-  etchSegment(
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    radius: number,
-    darkDelta: number,
-    vx: number,
-    vy: number
-  ): void {
-    const dist = Math.hypot(x1 - x0, y1 - y0);
-    const steps = Math.min(64, Math.max(1, Math.ceil(dist / 0.6)));
-    const velScale = 1 / steps;
-    const dotDark = darkDelta * (steps > 1 ? 0.65 : 1);
-    for (let s = 0; s <= steps; s++) {
-      const t = steps === 0 ? 1 : s / steps;
-      this.splat(
-        x0 + (x1 - x0) * t,
-        y0 + (y1 - y0) * t,
-        radius,
-        0,
-        dotDark,
-        vx * velScale,
-        vy * velScale
-      );
-    }
-  }
-
-  splatCocoa(gx: number, gy: number, radius: number, cocoaDelta: number): void {
-    const rCeil = Math.ceil(radius);
-    const minX = Math.max(1, Math.floor(gx - rCeil));
-    const maxX = Math.min(GRID - 2, Math.ceil(gx + rCeil));
-    const minY = Math.max(1, Math.floor(gy - rCeil));
-    const maxY = Math.min(GRID - 2, Math.ceil(gy + rCeil));
-    const invR2 = 1 / Math.max(0.2, radius * radius);
-
-    for (let y = minY; y <= maxY; y++) {
-      const dy = y - gy;
-      for (let x = minX; x <= maxX; x++) {
-        const i = y * GRID + x;
-        if (!insideMask[i]) continue;
-        const dx = x - gx;
-        const d2 = (dx * dx + dy * dy) * invR2;
-        if (d2 >= 1) continue;
-        const w = Math.pow(1 - d2, 1.5);
-        this.cocoa[i] = clamp(this.cocoa[i] + cocoaDelta * w, 0, 1);
-      }
-    }
-  }
-
-  dustCocoa(): void {
-    const count = 210;
-    for (let k = 0; k < count; k++) {
-      const angle = Math.random() * Math.PI * 2;
-      const rNorm = Math.pow(Math.random(), 0.72);
-      const dist = rNorm * (CUP_RADIUS - 3.5);
-      const gx = CUP_CENTER + Math.cos(angle) * dist;
-      const gy = CUP_CENTER + Math.sin(angle) * dist;
-      const radius = 0.75 + Math.random() * 0.85;
-      const amount = 0.28 + Math.random() * 0.48;
-      this.splatCocoa(gx, gy, radius, amount);
-    }
-  }
-
-  private sampleBilinear(field: Float32Array, x: number, y: number): number {
-    const cx = clamp(x, 1, GRID - 2.001);
-    const cy = clamp(y, 1, GRID - 2.001);
-    const x0 = Math.floor(cx);
-    const y0 = Math.floor(cy);
-    const sx = cx - x0;
-    const sy = cy - y0;
-    const i00 = y0 * GRID + x0;
-    const i10 = i00 + 1;
-    const i01 = i00 + GRID;
-    const i11 = i01 + 1;
-    const top = field[i00] + sx * (field[i10] - field[i00]);
-    const bot = field[i01] + sx * (field[i11] - field[i01]);
-    return top + sy * (bot - top);
-  }
-
-  private projectVelocity(): void {
-    for (let y = 1; y < GRID - 1; y++) {
-      const row = y * GRID;
-      for (let x = 1; x < GRID - 1; x++) {
-        const i = row + x;
-        if (!insideMask[i]) {
-          this.div[i] = 0;
-          this.p[i] = 0;
-          continue;
-        }
-        this.div[i] =
-          -0.5 *
-          (this.u[i + 1] - this.u[i - 1] + (this.v[i + GRID] - this.v[i - GRID]));
-        this.p[i] = 0;
-      }
-    }
-
-    for (let iter = 0; iter < 5; iter++) {
-      for (let y = 1; y < GRID - 1; y++) {
-        const row = y * GRID;
-        for (let x = 1; x < GRID - 1; x++) {
-          const i = row + x;
-          if (!insideMask[i]) continue;
-          this.p[i] =
-            (this.div[i] +
-              this.p[i - 1] +
-              this.p[i + 1] +
-              this.p[i - GRID] +
-              this.p[i + GRID]) *
-            0.25;
-        }
-      }
-    }
-
-    for (let y = 1; y < GRID - 1; y++) {
-      const row = y * GRID;
-      for (let x = 1; x < GRID - 1; x++) {
-        const i = row + x;
-        if (!insideMask[i]) {
-          this.u[i] = 0;
-          this.v[i] = 0;
-          continue;
-        }
-        this.u[i] -= 0.5 * (this.p[i + 1] - this.p[i - 1]);
-        this.v[i] -= 0.5 * (this.p[i + GRID] - this.p[i - GRID]);
-      }
-    }
-  }
-
-  step(dt: number): number {
-    // 1. Vorticity confinement for organic creamy curl
-    for (let y = 1; y < GRID - 1; y++) {
-      const row = y * GRID;
-      for (let x = 1; x < GRID - 1; x++) {
-        const i = row + x;
-        if (!insideMask[i]) {
-          this.curl[i] = 0;
-          continue;
-        }
-        this.curl[i] =
-          0.5 *
-          (this.v[i + 1] - this.v[i - 1] - (this.u[i + GRID] - this.u[i - GRID]));
-      }
-    }
-
-    const vorticityStrength = 0.24;
-    for (let y = 2; y < GRID - 2; y++) {
-      const row = y * GRID;
-      for (let x = 2; x < GRID - 2; x++) {
-        const i = row + x;
-        if (!insideMask[i]) continue;
-        const dwDx =
-          0.5 * (Math.abs(this.curl[i + 1]) - Math.abs(this.curl[i - 1]));
-        const dwDy =
-          0.5 * (Math.abs(this.curl[i + GRID]) - Math.abs(this.curl[i - GRID]));
-        const len = Math.hypot(dwDx, dwDy) + 1e-5;
-        const nx = dwDx / len;
-        const ny = dwDy / len;
-        const c = this.curl[i];
-        this.u[i] = clamp(
-          this.u[i] + ny * c * vorticityStrength * dt * 60,
-          -110,
-          110
-        );
-        this.v[i] = clamp(
-          this.v[i] - nx * c * vorticityStrength * dt * 60,
-          -110,
-          110
-        );
-      }
-    }
-
-    // 2. Gentle viscosity diffusion + viscous damping
-    this.uPrev.set(this.u);
-    this.vPrev.set(this.v);
-    const visc = 0.085;
-    const damp = Math.pow(0.955, dt * 60);
-    for (let y = 1; y < GRID - 1; y++) {
-      const row = y * GRID;
-      for (let x = 1; x < GRID - 1; x++) {
-        const i = row + x;
-        if (!insideMask[i]) {
-          this.u[i] = 0;
-          this.v[i] = 0;
-          continue;
-        }
-        const uAvg =
-          (this.uPrev[i - 1] +
-            this.uPrev[i + 1] +
-            this.uPrev[i - GRID] +
-            this.uPrev[i + GRID]) *
-          0.25;
-        const vAvg =
-          (this.vPrev[i - 1] +
-            this.vPrev[i + 1] +
-            this.vPrev[i - GRID] +
-            this.vPrev[i + GRID]) *
-          0.25;
-        this.u[i] = (this.uPrev[i] + (uAvg - this.uPrev[i]) * visc) * damp;
-        this.v[i] = (this.vPrev[i] + (vAvg - this.vPrev[i]) * visc) * damp;
-      }
-    }
-
-    // 3. Incompressibility projection
-    this.projectVelocity();
-
-    // 4. Semi-Lagrangian velocity & dye advection
-    this.uPrev.set(this.u);
-    this.vPrev.set(this.v);
-    this.dyePrev.set(this.dye);
-    this.darkPrev.set(this.dark);
-    this.cocoaPrev.set(this.cocoa);
-
-    let energy = 0;
-    for (let y = 1; y < GRID - 1; y++) {
-      const row = y * GRID;
-      for (let x = 1; x < GRID - 1; x++) {
-        const i = row + x;
-        if (!insideMask[i]) continue;
-
-        const velX = this.uPrev[i];
-        const velY = this.vPrev[i];
-        let bx = x - dt * velX;
-        let by = y - dt * velY;
-
-        // Keep backtrace sample inside the circular cup wall
-        const bdx = bx - CUP_CENTER;
-        const bdy = by - CUP_CENTER;
-        const bDist = Math.hypot(bdx, bdy);
-        if (bDist > CUP_RADIUS - 0.75) {
-          const scale = (CUP_RADIUS - 0.75) / bDist;
-          bx = CUP_CENTER + bdx * scale;
-          by = CUP_CENTER + bdy * scale;
-        }
-
-        const nu = this.sampleBilinear(this.uPrev, bx, by);
-        const nv = this.sampleBilinear(this.vPrev, bx, by);
-        this.u[i] = nu;
-        this.v[i] = nv;
-        energy += nu * nu + nv * nv;
-
-        this.dye[i] = this.sampleBilinear(this.dyePrev, bx, by);
-        this.dark[i] = this.sampleBilinear(this.darkPrev, bx, by);
-        this.cocoa[i] = this.sampleBilinear(this.cocoaPrev, bx, by);
-      }
-    }
-
-    // 5. Final light projection for smooth circular eddies
-    this.projectVelocity();
-
-    return energy / SIZE;
-  }
-
-  renderRgba(): void {
-    // Espresso-brown #5c3018 -> Caramel crema #b87241 -> Steamed microfoam #fbf2e1
-    const espR = 92;
-    const espG = 48;
-    const espB = 24;
-
-    const carR = 184;
-    const carG = 114;
-    const carB = 65;
-
-    const foamR = 251;
-    const foamG = 242;
-    const foamB = 225;
-
-    const etchR = 54;
-    const etchG = 26;
-    const etchB = 12;
-
-    const cocoaR = 116;
-    const cocoaG = 60;
-    const cocoaB = 28;
-
-    for (let i = 0; i < SIZE; i++) {
-      const a = cupAlpha[i];
-      const off = i * 4;
-      if (a === 0) {
-        this.rgba[off] = 0;
-        this.rgba[off + 1] = 0;
-        this.rgba[off + 2] = 0;
-        this.rgba[off + 3] = 0;
-        continue;
-      }
-
-      // Crema base gradient between #5c3018 and #b87241
-      const cMix = cremaBase[i];
-      let r = espR + (carR - espR) * cMix;
-      let g = espG + (carG - espG) * cMix;
-      let b = espB + (carB - espB) * cMix;
-
-      // Blend milk microfoam smoothly through caramel crema into #fbf2e1
-      const foam = this.dye[i];
-      if (foam > 0.001) {
-        const midMix = smoothstep(0.0, 0.45, foam);
-        const topMix = smoothstep(0.28, 0.94, foam);
-        const rMid = r + (carR + 18 - r) * midMix;
-        const gMid = g + (carG + 18 - g) * midMix;
-        const bMid = b + (carB + 14 - b) * midMix;
-        r = rMid + (foamR - rMid) * topMix;
-        g = gMid + (foamG - gMid) * topMix;
-        b = bMid + (foamB - bMid) * topMix;
-      }
-
-      // Blend espresso etching / contrast channel
-      const darkAmt = this.dark[i];
-      if (darkAmt > 0.001) {
-        const dMix = smoothstep(0.0, 0.9, darkAmt);
-        r = r + (etchR - r) * dMix;
-        g = g + (etchG - g) * dMix;
-        b = b + (etchB - b) * dMix;
-      }
-
-      // Blend warm cocoa dust sprinkle
-      const cocoaAmt = this.cocoa[i];
-      if (cocoaAmt > 0.001) {
-        const cPowder = smoothstep(0.0, 0.85, cocoaAmt) * 0.88;
-        r = r + (cocoaR - r) * cPowder;
-        g = g + (cocoaG - g) * cPowder;
-        b = b + (cocoaB - b) * cPowder;
-      }
-
-      // Apply subtle inner rim shadow and glossy micro-highlight
-      const shadow = 1 - rimShadow[i];
-      const gloss = glossHighlight[i];
-      r = clamp(r * shadow + (255 - r) * gloss, 0, 255);
-      g = clamp(g * shadow + (248 - g) * gloss, 0, 255);
-      b = clamp(b * shadow + (236 - b) * gloss, 0, 255);
-
-      this.rgba[off] = Math.round(r);
-      this.rgba[off + 1] = Math.round(g);
-      this.rgba[off + 2] = Math.round(b);
-      this.rgba[off + 3] = a;
-    }
-  }
-}
-
-type PourStep = (sim: LatteSimulation) => void;
-
-function buildPresetSteps(preset: LattePreset): PourStep[] {
-  const steps: PourStep[] = [];
-
-  if (preset === 'rosetta') {
-    // Classic multi-leaf wiggle pour sweeping bottom -> top
-    const leafSteps = 34;
-    for (let s = 0; s < leafSteps; s++) {
-      steps.push((sim) => {
-        const t = s / (leafSteps - 1);
-        const y = 94 - t * 53;
-        const wiggle = Math.sin(t * Math.PI * 10.5);
-        const amp = 14.5 * (1 - t * 0.42);
-        const x = CUP_CENTER + wiggle * amp;
-        const radius = 7.6 - t * 2.2;
-        sim.splat(x, y, radius, 0.72, 0, wiggle * 16, -9);
-      });
-    }
-    // Top cupped heart-bud
-    for (let s = 0; s < 5; s++) {
-      steps.push((sim) => {
-        sim.splat(CUP_CENTER, 34, 6.4, 0.55, 0, 0, -4);
-      });
-    }
-    // Crisp pull-through stem down the center
-    const stemSteps = 9;
-    for (let s = 0; s < stemSteps; s++) {
-      steps.push((sim) => {
-        const t0 = s / stemSteps;
-        const t1 = (s + 1) / stemSteps;
-        const y0 = 24 + t0 * 78;
-        const y1 = 24 + t1 * 78;
-        sim.splatSegment(CUP_CENTER, y0, CUP_CENTER, y1, 2.2, 0.85, 0, 0, 56);
-      });
-    }
-    return steps;
-  }
-
-  if (preset === 'heart') {
-    // Plump centered steamed-milk pour building twin lobes
-    const pourSteps = 22;
-    for (let s = 0; s < pourSteps; s++) {
-      steps.push((sim) => {
-        const t = s / (pourSteps - 1);
-        const mainR = 11 + t * 17;
-        sim.splat(CUP_CENTER, 59, mainR, 0.24, 0, 0, 2);
-        sim.splat(CUP_CENTER - 12.5, 51.5, 11.5, 0.16, 0, -5, -3);
-        sim.splat(CUP_CENTER + 12.5, 51.5, 11.5, 0.16, 0, 5, -3);
-      });
-    }
-    // Pull-through carving top cleft and drawing the pointed bottom tip
-    const cutSteps = 12;
-    for (let s = 0; s < cutSteps; s++) {
-      steps.push((sim) => {
-        const t0 = s / cutSteps;
-        const t1 = (s + 1) / cutSteps;
-        const y0 = 24 + t0 * 78;
-        const y1 = 24 + t1 * 78;
-        if (y1 <= 48) {
-          // Carve crisp top cleft in dark espresso crema
-          sim.splatSegment(CUP_CENTER, y0, CUP_CENTER, y1, 2.8, -0.5, 0.45, 0, 58);
-        } else {
-          // Pull fine pointed milk tail at the bottom
-          sim.splatSegment(CUP_CENTER, y0, CUP_CENTER, y1, 2.2, 0.72, 0, 0, 54);
-        }
-      });
-    }
-    return steps;
-  }
-
-  // 'snoopy' — Scout / Snoopy Doodle with floppy ear, snout, eye dot, collar, and heart accent
-  const headSteps = 14;
-  for (let s = 0; s < headSteps; s++) {
-    steps.push((sim) => {
-      // Cranium & muzzle in steamed microfoam
-      sim.splatEllipse(53, 52, 16.5, 15.5, 0, 0.34, 0, 1.5, 0.5);
-      sim.splatEllipse(73.5, 55.5, 15.5, 11, 0.06, 0.34, 0, 2, 0.5);
-      sim.splatEllipse(53, 73, 11.5, 9.5, 0.1, 0.26, 0, 0, 1.5);
-      // Floating mini foam heart accent
-      sim.splat(88, 35, 3.8, 0.28, 0, 0, 0);
-      sim.splat(93.5, 35, 3.8, 0.28, 0, 0, 0);
-      sim.splatSegment(90.7, 36.5, 90.7, 42, 2.4, 0.28, 0, 0, 1.5);
-    });
-  }
-
-  const etchSteps = 8;
-  for (let s = 0; s < etchSteps; s++) {
-    steps.push((sim) => {
-      // Floppy espresso-etched ear
-      sim.splatEllipse(44, 61.5, 6.4, 12.2, -0.22, 0, 0.48, 0, 0);
-      // Nose tip
-      sim.splat(88.5, 52.5, 3.7, 0, 0.52, 0, 0);
-      // Little eye dot
-      sim.splat(63.5, 47.5, 2.2, 0, 0.55, 0, 0);
-      // Smile line
-      sim.splatSegment(69, 63, 78, 61.5, 1.35, 0, 0.35, 0, 0);
-      // Collar accent
-      sim.splatSegment(44.5, 74.5, 61.5, 73.5, 1.9, 0, 0.34, 0, 0);
-    });
-  }
-
-  return steps;
-}
-
-const PRESET_STATUS_LABELS: Record<LattePreset, string> = {
-  rosetta: 'Rosetta poured — drag across the crema to swirl',
-  heart: 'Monk’s Heart poured — drag across the crema to swirl',
-  snoopy: 'Scout / Snoopy Doodle poured — drag across the crema to swirl',
-};
-
-interface SteamWisp {
-  sprite: import('pixi.js').Sprite;
-  phase: number;
-  speed: number;
-  xBase: number;
-  driftAmp: number;
-  scaleX: number;
-  scaleY: number;
-}
-
-interface PixiRuntime {
-  app: import('pixi.js').Application;
-  fluidSprite: import('pixi.js').Sprite;
-  fluidTexture: import('pixi.js').Texture;
-  meniscusSprite: import('pixi.js').Sprite;
-  meniscusTexture: import('pixi.js').Texture;
-  sheenSprite: import('pixi.js').Sprite;
-  sheenTexture: import('pixi.js').Texture;
-  steamLayer: import('pixi.js').Container;
-  steamTexture: import('pixi.js').Texture;
-  steamWisps: SteamWisp[];
-}
-
-interface LatteToyInstance {
-  root: HTMLElement;
-  stageEl: HTMLElement;
-  canvas: HTMLCanvasElement;
-  statusEl: HTMLElement | null;
-  presetButtons: HTMLButtonElement[];
-  toolButtons: HTMLButtonElement[];
-  cocoaBtn: HTMLButtonElement | null;
-  undoBtn: HTMLButtonElement | null;
-  saveBtn: HTMLButtonElement | null;
-  lockBtn: HTMLButtonElement | null;
-  offscreen: HTMLCanvasElement;
-  offCtx: CanvasRenderingContext2D;
-  imageData: ImageData;
-  sim: LatteSimulation;
-  pourQueue: PourStep[];
-  history: HistoryEntry[];
-  activePreset: LattePreset | null;
-  activeTool: LatteTool;
-  isTouchLocked: boolean;
-  activePointerId: number | null;
-  pendingTouchHintId: number | null;
-  pendingTouchX: number;
-  pendingTouchY: number;
-  abortController: AbortController;
-  intersectionObserver: IntersectionObserver;
-  resizeObserver: ResizeObserver | null;
-  dprMediaCleanup: (() => void) | null;
-  reducedMotionQuery: MediaQueryList;
-  pixi: PixiRuntime | null;
-  ctx2d: CanvasRenderingContext2D | null;
-  mode: 'pending' | 'pixi' | 'canvas2d' | 'reduced';
-  displaySize: number;
-  dpr: number;
-  isVisible: boolean;
-  isFluidSleeping: boolean;
-  quietFrames: number;
-  rafId: number;
-  lastTime: number;
-  isDragging: boolean;
-  hasNotifiedFreehand: boolean;
-  lastGridX: number;
-  lastGridY: number;
-  initialized: boolean;
-  destroyed: boolean;
-  destroy: () => void;
-}
-
-const activeInstances = new Map<HTMLElement, LatteToyInstance>();
-let swapHookBound = false;
-
-function getTargetDpr(): number {
-  return Math.min(window.devicePixelRatio || 1, 2);
+  return buf;
 }
 
 /**
- * Measure the content box inside `.latte-toy__cup` (subtracting its 10px
- * ceramic rim padding and border) so Pixi's inline canvas dimensions fit
- * inside the rim with zero overflow.
+ * Incompressible radial milk drop: every pixel outside radius R maps backward
+ * from sqrt(d^2 - R^2), preserving total area and pushing crema outward crisply.
  */
-function getDisplaySize(stageEl: HTMLElement, canvas: HTMLCanvasElement): number {
-  const cs = getComputedStyle(stageEl);
-  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-  const borderX =
-    (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
-  const borderY =
-    (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
-  const rect = stageEl.getBoundingClientRect();
-  const boxW = stageEl.clientWidth ? stageEl.clientWidth - padX : rect.width - padX - borderX;
-  const boxH = stageEl.clientHeight ? stageEl.clientHeight - padY : rect.height - padY - borderY;
-  const contentSize = Math.min(boxW || 0, boxH || 0);
-  const raw = Math.floor(contentSize > 0 ? contentSize : canvas.clientWidth || 240);
-  return Math.max(140, raw);
-}
-
-function createMeniscusCanvas(size = 256): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
-
-  const half = size * 0.5;
-  const r = size * 0.49;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(half, half, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  // Recessed dark ceramic inner-rim meniscus shadow
-  const rimGrad = ctx.createRadialGradient(half, half, r * 0.72, half, half, r);
-  rimGrad.addColorStop(0, 'rgba(30, 14, 5, 0)');
-  rimGrad.addColorStop(0.55, 'rgba(30, 14, 5, 0.08)');
-  rimGrad.addColorStop(0.85, 'rgba(26, 12, 4, 0.24)');
-  rimGrad.addColorStop(1, 'rgba(18, 7, 2, 0.46)');
-  ctx.fillStyle = rimGrad;
-  ctx.fillRect(0, 0, size, size);
-
-  // Subtle top-left inner ceramic wall cast shadow
-  const wallGrad = ctx.createLinearGradient(0, 0, size * 0.75, size * 0.75);
-  wallGrad.addColorStop(0, 'rgba(24, 10, 3, 0.22)');
-  wallGrad.addColorStop(0.35, 'rgba(24, 10, 3, 0.03)');
-  wallGrad.addColorStop(1, 'rgba(24, 10, 3, 0)');
-  ctx.fillStyle = wallGrad;
-  ctx.fillRect(0, 0, size, size);
-
-  // Delicate wet meniscus specular ring near lower-right ceramic contact edge
-  ctx.strokeStyle = 'rgba(255, 242, 218, 0.22)';
-  ctx.lineWidth = Math.max(1.5, size * 0.01);
-  ctx.beginPath();
-  ctx.arc(half, half, r - size * 0.012, Math.PI * 0.06, Math.PI * 0.62);
-  ctx.stroke();
-
-  ctx.restore();
-  return c;
-}
-
-function createSheenCanvas(size = 256): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
-
-  const half = size * 0.5;
-  const r = size * 0.48;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(half, half, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  // Primary warm glossy crema specular sheen in upper-left quadrant
-  ctx.save();
-  ctx.translate(size * 0.34, size * 0.3);
-  ctx.rotate(-0.56);
-  const sheenGrad = ctx.createRadialGradient(0, 0, size * 0.02, 0, 0, size * 0.27);
-  sheenGrad.addColorStop(0, 'rgba(255, 248, 234, 0.24)');
-  sheenGrad.addColorStop(0.45, 'rgba(255, 244, 224, 0.11)');
-  sheenGrad.addColorStop(1, 'rgba(255, 244, 224, 0)');
-  ctx.scale(1.35, 0.68);
-  ctx.fillStyle = sheenGrad;
-  ctx.beginPath();
-  ctx.arc(0, 0, size * 0.27, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Secondary micro-highlight crescent near upper rim
-  ctx.strokeStyle = 'rgba(255, 250, 240, 0.18)';
-  ctx.lineWidth = Math.max(2, size * 0.015);
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(half, half, r * 0.87, Math.PI * 1.12, Math.PI * 1.44);
-  ctx.stroke();
-
-  ctx.restore();
-  return c;
-}
-
-function createSteamWispCanvas(size = 96): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = size;
-  c.height = size;
-  const ctx = c.getContext('2d');
-  if (!ctx) return c;
-
-  const half = size * 0.5;
-  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, 'rgba(255, 249, 240, 0.42)');
-  grad.addColorStop(0.42, 'rgba(255, 246, 232, 0.18)');
-  grad.addColorStop(1, 'rgba(255, 246, 232, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-  return c;
-}
-
-function syncPixiLayout(instance: LatteToyInstance): void {
-  const pixi = instance.pixi;
-  if (!pixi) return;
-  const size = instance.displaySize;
-  pixi.fluidSprite.width = size;
-  pixi.fluidSprite.height = size;
-  pixi.meniscusSprite.width = size;
-  pixi.meniscusSprite.height = size;
-  pixi.sheenSprite.width = size;
-  pixi.sheenSprite.height = size;
-}
-
-function updateSteamWisps(instance: LatteToyInstance, dt: number): void {
-  const pixi = instance.pixi;
-  if (!pixi) return;
-
-  if (instance.reducedMotionQuery.matches) {
-    pixi.steamLayer.visible = false;
-    return;
-  }
-
-  pixi.steamLayer.visible = true;
-  const size = instance.displaySize;
-  for (const wisp of pixi.steamWisps) {
-    wisp.phase = (wisp.phase + dt * wisp.speed) % 1;
-    const t = wisp.phase;
-    const sway = Math.sin(t * Math.PI * 2 + wisp.xBase * 9) * wisp.driftAmp * size;
-    wisp.sprite.x = wisp.xBase * size + sway;
-    wisp.sprite.y = (0.66 - t * 0.52) * size;
-    const grow = 0.72 + t * 0.65;
-    wisp.sprite.width = size * wisp.scaleX * grow;
-    wisp.sprite.height = size * wisp.scaleY * grow;
-    wisp.sprite.alpha = Math.sin(t * Math.PI) * 0.22;
-  }
-}
-
-function replaceCanvasFor2DFallback(instance: LatteToyInstance): HTMLCanvasElement {
-  const old = instance.canvas;
-  const fresh = old.cloneNode(false) as HTMLCanvasElement;
-  old.replaceWith(fresh);
-  instance.canvas = fresh;
-  return fresh;
-}
-
-function setupCanvas2DContext(instance: LatteToyInstance): CanvasRenderingContext2D | null {
-  let ctx = instance.canvas.getContext('2d');
-  if (!ctx) {
-    const fresh = replaceCanvasFor2DFallback(instance);
-    ctx = fresh.getContext('2d');
-  }
-  if (!ctx) return null;
-  syncCanvas2DBackingSize(instance, ctx);
-  instance.ctx2d = ctx;
-  return ctx;
-}
-
-function syncCanvas2DBackingSize(
-  instance: LatteToyInstance,
-  ctx: CanvasRenderingContext2D
+function applyMilkDrop(
+  src: Uint8ClampedArray,
+  dst: Uint8ClampedArray,
+  size: number,
+  cx: number,
+  cy: number,
+  dropR: number,
+  milkColor: Color3 = MILK
 ): void {
-  const dpr = getTargetDpr();
-  const target = Math.round(instance.displaySize * dpr);
-  if (instance.canvas.width !== target || instance.canvas.height !== target) {
-    instance.canvas.width = target;
-    instance.canvas.height = target;
-  }
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-}
+  const r2 = dropR * dropR;
+  const maxCheck = Math.min(size, Math.ceil(dropR * 6.5));
+  const x0 = Math.max(0, Math.floor(cx - maxCheck));
+  const x1 = Math.min(size - 1, Math.ceil(cx + maxCheck));
+  const y0 = Math.max(0, Math.floor(cy - maxCheck));
+  const y1 = Math.min(size - 1, Math.ceil(cy + maxCheck));
 
-function paintFrame(instance: LatteToyInstance, uploadSim = true): void {
-  if (uploadSim) {
-    instance.sim.renderRgba();
-    instance.imageData.data.set(instance.sim.rgba);
-    instance.offCtx.putImageData(instance.imageData, 0, 0);
-  }
+  dst.set(src);
 
-  if (instance.mode === 'pixi' && instance.pixi) {
-    if (uploadSim) {
-      instance.pixi.fluidTexture.source.update();
-    }
-    instance.pixi.app.renderer.render(instance.pixi.app.stage);
-    return;
-  }
+  for (let y = y0; y <= y1; y++) {
+    const dy = y - cy;
+    const dy2 = dy * dy;
+    const rowOff = y * size;
+    for (let x = x0; x <= x1; x++) {
+      const dx = x - cx;
+      const d2 = dx * dx + dy2;
+      const dstIdx = (rowOff + x) * 4;
 
-  const ctx = instance.ctx2d ?? setupCanvas2DContext(instance);
-  if (!ctx) return;
-  syncCanvas2DBackingSize(instance, ctx);
-  const size = instance.displaySize;
-  ctx.clearRect(0, 0, size, size);
-  ctx.drawImage(instance.offscreen, 0, 0, size, size);
-}
-
-function runPourSynchronously(instance: LatteToyInstance): void {
-  while (instance.pourQueue.length > 0) {
-    const stepFn = instance.pourQueue.shift();
-    stepFn?.(instance.sim);
-    instance.sim.step(1 / 60);
-  }
-  for (let i = 0; i < 4; i++) {
-    instance.sim.step(1 / 60);
-  }
-  instance.isFluidSleeping = true;
-  instance.quietFrames = SLEEP_FRAMES_THRESHOLD;
-  if (instance.pixi) {
-    instance.pixi.steamLayer.visible = false;
-  }
-  paintFrame(instance, true);
-}
-
-function stopLoop(instance: LatteToyInstance): void {
-  if (instance.rafId) {
-    cancelAnimationFrame(instance.rafId);
-    instance.rafId = 0;
-  }
-}
-
-function wakeAndSchedule(instance: LatteToyInstance, wakeFluid = true): void {
-  if (instance.destroyed) return;
-  if (wakeFluid) {
-    instance.isFluidSleeping = false;
-    instance.quietFrames = 0;
-  }
-
-  if (instance.reducedMotionQuery.matches || instance.mode === 'reduced') {
-    runPourSynchronously(instance);
-    return;
-  }
-
-  if (!instance.isVisible || document.hidden || instance.mode === 'pending') {
-    return;
-  }
-
-  if (instance.rafId) return;
-  instance.lastTime = performance.now();
-
-  const tick = (now: number) => {
-    instance.rafId = 0;
-    if (instance.destroyed || !instance.isVisible || document.hidden) return;
-    if (instance.reducedMotionQuery.matches) {
-      instance.mode = 'reduced';
-      runPourSynchronously(instance);
-      return;
-    }
-
-    const dt = Math.min(0.032, Math.max(0.008, (now - instance.lastTime) / 1000));
-    instance.lastTime = now;
-
-    if (!instance.isFluidSleeping) {
-      if (instance.pourQueue.length > 0) {
-        const stepsPerFrame = instance.pourQueue.length > 20 ? 2 : 1;
-        for (let i = 0; i < stepsPerFrame && instance.pourQueue.length > 0; i++) {
-          const fn = instance.pourQueue.shift();
-          fn?.(instance.sim);
+      if (d2 <= r2) {
+        // Soft 1.5px anti-aliased velvety edge on the freshly poured milk
+        const d = Math.sqrt(d2);
+        const edge = Math.max(0, Math.min(1, (dropR - d) / 1.4));
+        const inv = 1 - edge;
+        dst[dstIdx] = Math.round(milkColor.r * edge + src[dstIdx] * inv);
+        dst[dstIdx + 1] = Math.round(milkColor.g * edge + src[dstIdx + 1] * inv);
+        dst[dstIdx + 2] = Math.round(milkColor.b * edge + src[dstIdx + 2] * inv);
+        dst[dstIdx + 3] = 255;
+      } else {
+        // Area-preserving inverse radial displacement
+        const scale = Math.sqrt(1 - r2 / d2);
+        const sx = cx + dx * scale;
+        const sy = cy + dy * scale;
+        const ix = Math.floor(sx);
+        const iy = Math.floor(sy);
+        if (ix >= 0 && ix < size - 1 && iy >= 0 && iy < size - 1) {
+          const fx = sx - ix;
+          const fy = sy - iy;
+          const i00 = (iy * size + ix) * 4;
+          const i10 = i00 + 4;
+          const i01 = i00 + size * 4;
+          const i11 = i01 + 4;
+          const w00 = (1 - fx) * (1 - fy);
+          const w10 = fx * (1 - fy);
+          const w01 = (1 - fx) * fy;
+          const w11 = fx * fy;
+          dst[dstIdx] = Math.round(src[i00] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11);
+          dst[dstIdx + 1] = Math.round(src[i00 + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11);
+          dst[dstIdx + 2] = Math.round(src[i00 + 2] * w00 + src[i10 + 2] * w10 + src[i01 + 2] * w01 + src[i11 + 2] * w11);
+          dst[dstIdx + 3] = 255;
         }
       }
-
-      const energy = instance.sim.step(dt);
-
-      if (instance.pourQueue.length === 0 && !instance.isDragging && energy < ENERGY_EPSILON) {
-        instance.quietFrames += 1;
-      } else {
-        instance.quietFrames = 0;
-      }
-
-      if (instance.quietFrames >= SLEEP_FRAMES_THRESHOLD) {
-        instance.isFluidSleeping = true;
-      }
-
-      if (instance.mode === 'pixi' && instance.pixi) {
-        updateSteamWisps(instance, dt);
-      }
-      paintFrame(instance, true);
-    } else if (instance.mode === 'pixi' && instance.pixi) {
-      // Fluid is settled: only animate lightweight steam wisps in PixiJS
-      updateSteamWisps(instance, dt);
-      paintFrame(instance, false);
-    } else {
-      return;
     }
-
-    if (instance.isFluidSleeping && instance.mode !== 'pixi') {
-      return;
-    }
-
-    instance.rafId = requestAnimationFrame(tick);
-  };
-
-  instance.rafId = requestAnimationFrame(tick);
-}
-
-function setStatusText(instance: LatteToyInstance, text?: string): void {
-  if (instance.statusEl && text) {
-    instance.statusEl.textContent = text;
   }
 }
 
-function setActivePresetUI(
-  instance: LatteToyInstance,
-  preset: LattePreset | null,
-  statusText?: string
+/**
+ * Crisp directional pull-through / etching tine displacement:
+ * pulls foam & crema cleanly along the stroke direction with Gaussian falloff.
+ */
+function applyTinePull(
+  src: Uint8ClampedArray,
+  dst: Uint8ClampedArray,
+  size: number,
+  xA: number,
+  yA: number,
+  xB: number,
+  yB: number,
+  radius: number,
+  strength: number
 ): void {
-  instance.activePreset = preset;
-  for (const btn of instance.presetButtons) {
-    const isMatch = preset !== null && btn.dataset.lattePreset === preset;
-    btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-  }
-  setStatusText(instance, statusText);
-}
+  const vx = xB - xA;
+  const vy = yB - yA;
+  const segLen = Math.hypot(vx, vy);
+  if (segLen < 0.25) return;
 
-function setActiveTool(instance: LatteToyInstance, tool: LatteTool): void {
-  instance.activeTool = tool;
-  instance.stageEl.dataset.latteTool = tool;
-  for (const btn of instance.toolButtons) {
-    const isMatch = btn.dataset.latteTool === tool;
-    btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-  }
-  setStatusText(
-    instance,
-    tool === 'etch'
-      ? 'Toothpick Etch active — draw fine espresso lines & faces'
-      : 'Milk Pitcher active — drag across the crema to swirl'
-  );
-}
+  const inv2Sigma2 = 1 / (2 * radius * radius);
+  const pad = Math.ceil(radius * 3.1);
+  const x0 = Math.max(0, Math.floor(Math.min(xA, xB) - pad));
+  const x1 = Math.min(size - 1, Math.ceil(Math.max(xA, xB) + pad));
+  const y0 = Math.max(0, Math.floor(Math.min(yA, yB) - pad));
+  const y1 = Math.min(size - 1, Math.ceil(Math.max(yA, yB) + pad));
 
-function syncUndoButton(instance: LatteToyInstance): void {
-  if (!instance.undoBtn) return;
-  instance.undoBtn.disabled = instance.history.length === 0;
-}
+  dst.set(src);
 
-function pushUndoSnapshot(instance: LatteToyInstance): void {
-  const entry: HistoryEntry = {
-    sim: instance.sim.snapshot(),
-    preset: instance.activePreset,
-    statusText: instance.statusEl?.textContent ?? PRESET_STATUS_LABELS.rosetta,
-  };
-  instance.history.push(entry);
-  if (instance.history.length > MAX_UNDO_HISTORY) {
-    instance.history.shift();
-  }
-  syncUndoButton(instance);
-}
+  for (let y = y0; y <= y1; y++) {
+    const rowOff = y * size;
+    for (let x = x0; x <= x1; x++) {
+      // Closest point on segment AB
+      const t = Math.max(0, Math.min(1, ((x - xA) * vx + (y - yA) * vy) / (segLen * segLen)));
+      const px = xA + t * vx;
+      const py = yA + t * vy;
+      const d2 = (x - px) * (x - px) + (y - py) * (y - py);
+      const w = Math.exp(-d2 * inv2Sigma2) * strength;
+      if (w < 0.008) continue;
 
-function undoLastAction(instance: LatteToyInstance): void {
-  if (instance.destroyed || instance.history.length === 0) return;
-  const entry = instance.history.pop();
-  if (!entry) return;
-  instance.pourQueue.length = 0;
-  instance.sim.restore(entry.sim);
-  setActivePresetUI(instance, entry.preset, 'Undid last pour or stroke');
-  syncUndoButton(instance);
-  paintFrame(instance, true);
-  if (instance.mode !== 'pending') {
-    wakeAndSchedule(instance, true);
-  }
-}
-
-function dustCocoa(instance: LatteToyInstance): void {
-  if (instance.destroyed) return;
-  pushUndoSnapshot(instance);
-  instance.pourQueue.length = 0;
-  instance.sim.dustCocoa();
-  setActivePresetUI(instance, null, 'Cocoa powder dusted over the crema');
-  playCardRustle();
-  paintFrame(instance, true);
-  if (instance.mode !== 'pending') {
-    wakeAndSchedule(instance, true);
-  }
-}
-
-function saveLattePng(instance: LatteToyInstance): void {
-  if (instance.destroyed) return;
-  const exportSize = 512;
-  const out = document.createElement('canvas');
-  out.width = exportSize;
-  out.height = exportSize;
-  const ctx = out.getContext('2d');
-  if (!ctx) return;
-
-  // Ensure offscreen fluid canvas reflects current sim state
-  instance.sim.renderRgba();
-  instance.imageData.data.set(instance.sim.rgba);
-  instance.offCtx.putImageData(instance.imageData, 0, 0);
-
-  const half = exportSize * 0.5;
-  const outerR = exportSize * 0.47;
-  const innerR = exportSize * 0.415;
-
-  // Soft drop shadow beneath ceramic cup rim
-  ctx.save();
-  ctx.shadowColor = 'rgba(34, 22, 12, 0.28)';
-  ctx.shadowBlur = 24;
-  ctx.shadowOffsetX = -4;
-  ctx.shadowOffsetY = 10;
-  const rimGrad = ctx.createLinearGradient(0, 0, exportSize, exportSize);
-  rimGrad.addColorStop(0, '#fbf6ec');
-  rimGrad.addColorStop(0.62, '#ebe0ce');
-  rimGrad.addColorStop(1, '#d6c5ad');
-  ctx.fillStyle = rimGrad;
-  ctx.beginPath();
-  ctx.arc(half, half, outerR, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Subtle rim highlight border
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(half, half, outerR - 1, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Clip & draw current crema + latte art inside ceramic rim
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(half, half, innerR, 0, Math.PI * 2);
-  ctx.clip();
-
-  const innerBox = innerR * 2;
-  const inset = half - innerR;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(instance.offscreen, inset, inset, innerBox, innerBox);
-
-  // Add meniscus & glossy sheen overlays (without rising steam)
-  const meniscus = createMeniscusCanvas(exportSize);
-  const sheen = createSheenCanvas(exportSize);
-  ctx.drawImage(meniscus, inset, inset, innerBox, innerBox);
-  ctx.drawImage(sheen, inset, inset, innerBox, innerBox);
-  ctx.restore();
-
-  const triggerDownload = (url: string, revoke: boolean) => {
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'tomfoolery-latte-art.png';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    if (revoke) {
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-    setStatusText(instance, 'Saved latte art PNG');
-  };
-
-  if (typeof out.toBlob === 'function') {
-    out.toBlob((blob) => {
-      if (blob) {
-        triggerDownload(URL.createObjectURL(blob), true);
-      } else {
-        triggerDownload(out.toDataURL('image/png'), false);
-      }
-    }, 'image/png');
-  } else {
-    triggerDownload(out.toDataURL('image/png'), false);
-  }
-}
-
-function triggerPreset(
-  instance: LatteToyInstance,
-  preset: LattePreset,
-  options: { playSound?: boolean; recordUndo?: boolean } = {}
-): void {
-  if (instance.destroyed) return;
-  if (options.recordUndo) {
-    pushUndoSnapshot(instance);
-  }
-  instance.sim.resetToCrema();
-  instance.pourQueue = buildPresetSteps(preset);
-  setActivePresetUI(instance, preset, PRESET_STATUS_LABELS[preset]);
-  if (options.playSound) {
-    playPour();
-  }
-  if (instance.mode !== 'pending') {
-    wakeAndSchedule(instance, true);
-  }
-}
-
-function syncRendererSize(instance: LatteToyInstance): void {
-  if (instance.destroyed) return;
-  const nextSize = getDisplaySize(instance.stageEl, instance.canvas);
-  const nextDpr = getTargetDpr();
-  if (nextSize === instance.displaySize && nextDpr === instance.dpr) return;
-
-  instance.displaySize = nextSize;
-  instance.dpr = nextDpr;
-
-  if (instance.pixi) {
-    try {
-      instance.pixi.app.renderer.resolution = nextDpr;
-      instance.pixi.app.renderer.resize(nextSize, nextSize, nextDpr);
-      syncPixiLayout(instance);
-    } catch {
-      // ignore resize errors if tearing down
-    }
-  }
-  if (instance.initialized) {
-    paintFrame(instance, false);
-  }
-}
-
-function bindDprWatcher(instance: LatteToyInstance): void {
-  const register = () => {
-    instance.dprMediaCleanup?.();
-    instance.dprMediaCleanup = null;
-    if (instance.destroyed || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
-    const onDprChange = () => {
-      syncRendererSize(instance);
-      register();
-    };
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', onDprChange, { once: true });
-      instance.dprMediaCleanup = () => mq.removeEventListener('change', onDprChange);
-    }
-  };
-  register();
-}
-
-async function initializeRenderer(instance: LatteToyInstance): Promise<void> {
-  if (instance.initialized || instance.destroyed) return;
-  instance.initialized = true;
-  instance.displaySize = getDisplaySize(instance.stageEl, instance.canvas);
-  instance.dpr = getTargetDpr();
-
-  if (instance.reducedMotionQuery.matches) {
-    instance.mode = 'reduced';
-    setupCanvas2DContext(instance);
-    runPourSynchronously(instance);
-    return;
-  }
-
-  try {
-    const PIXI = await import('pixi.js');
-    if (instance.destroyed) return;
-
-    const app = new PIXI.Application();
-    await app.init({
-      canvas: instance.canvas,
-      width: instance.displaySize,
-      height: instance.displaySize,
-      backgroundAlpha: 0,
-      preference: 'webgpu',
-      antialias: true,
-      autoDensity: true,
-      autoStart: false,
-      resolution: instance.dpr,
-    });
-
-    if (instance.destroyed) {
-      try {
-        app.destroy(
-          { removeView: false },
-          { children: true, texture: true, textureSource: true }
-        );
-      } catch {
-        // ignore teardown errors on aborted init
-      }
-      return;
-    }
-
-    const fluidTexture = PIXI.Texture.from(instance.offscreen);
-    fluidTexture.source.style.scaleMode = 'linear';
-    const fluidSprite = new PIXI.Sprite(fluidTexture);
-
-    const meniscusTexture = PIXI.Texture.from(createMeniscusCanvas(256));
-    meniscusTexture.source.style.scaleMode = 'linear';
-    const meniscusSprite = new PIXI.Sprite(meniscusTexture);
-
-    const sheenTexture = PIXI.Texture.from(createSheenCanvas(256));
-    sheenTexture.source.style.scaleMode = 'linear';
-    const sheenSprite = new PIXI.Sprite(sheenTexture);
-
-    const steamLayer = new PIXI.Container();
-    const steamTexture = PIXI.Texture.from(createSteamWispCanvas(96));
-    steamTexture.source.style.scaleMode = 'linear';
-
-    const wispConfigs = [
-      { phase: 0.08, speed: 0.17, xBase: 0.38, driftAmp: 0.03, scaleX: 0.24, scaleY: 0.34 },
-      { phase: 0.32, speed: 0.14, xBase: 0.54, driftAmp: 0.036, scaleX: 0.28, scaleY: 0.4 },
-      { phase: 0.58, speed: 0.19, xBase: 0.46, driftAmp: 0.025, scaleX: 0.22, scaleY: 0.32 },
-      { phase: 0.81, speed: 0.15, xBase: 0.62, driftAmp: 0.028, scaleX: 0.21, scaleY: 0.3 },
-    ];
-    const steamWisps: SteamWisp[] = wispConfigs.map((cfg) => {
-      const sp = new PIXI.Sprite(steamTexture);
-      sp.anchor.set(0.5);
-      sp.alpha = 0;
-      steamLayer.addChild(sp);
-      return { sprite: sp, ...cfg };
-    });
-
-    app.stage.addChild(fluidSprite, meniscusSprite, sheenSprite, steamLayer);
-
-    instance.pixi = {
-      app,
-      fluidSprite,
-      fluidTexture,
-      meniscusSprite,
-      meniscusTexture,
-      sheenSprite,
-      sheenTexture,
-      steamLayer,
-      steamTexture,
-      steamWisps,
-    };
-    syncPixiLayout(instance);
-    updateSteamWisps(instance, 0);
-    instance.mode = 'pixi';
-  } catch {
-    // Seamless Canvas 2D fallback when WebGPU/WebGL2 is unavailable (e.g. headless/software)
-    if (instance.destroyed) return;
-    instance.pixi = null;
-    instance.mode = 'canvas2d';
-    setupCanvas2DContext(instance);
-  }
-
-  paintFrame(instance, true);
-  wakeAndSchedule(instance, true);
-}
-
-function pointerToGrid(
-  instance: LatteToyInstance,
-  e: PointerEvent
-): { x: number; y: number } {
-  const rect = instance.canvas.getBoundingClientRect();
-  const w = rect.width || instance.displaySize;
-  const h = rect.height || instance.displaySize;
-  const nx = clamp((e.clientX - rect.left) / w, 0, 1);
-  const ny = clamp((e.clientY - rect.top) / h, 0, 1);
-  return {
-    x: nx * (GRID - 1),
-    y: ny * (GRID - 1),
-  };
-}
-
-function bindInteractions(instance: LatteToyInstance): void {
-  const { signal } = instance.abortController;
-
-  for (const btn of instance.presetButtons) {
-    btn.addEventListener(
-      'click',
-      () => {
-        const preset = btn.dataset.lattePreset as LattePreset | undefined;
-        if (!preset) return;
-        // Avoid double-triggering when foley.ts handles [data-latte-pour] on document click
-        const handledByGlobalFoley = btn.hasAttribute('data-latte-pour');
-        triggerPreset(instance, preset, {
-          playSound: !handledByGlobalFoley,
-          recordUndo: true,
-        });
-      },
-      { signal }
-    );
-  }
-
-  for (const btn of instance.toolButtons) {
-    btn.addEventListener(
-      'click',
-      () => {
-        const tool = btn.dataset.latteTool as LatteTool | undefined;
-        if (!tool) return;
-        setActiveTool(instance, tool);
-      },
-      { signal }
-    );
-  }
-
-  instance.cocoaBtn?.addEventListener('click', () => dustCocoa(instance), { signal });
-  instance.undoBtn?.addEventListener('click', () => undoLastAction(instance), { signal });
-  instance.saveBtn?.addEventListener('click', () => saveLattePng(instance), { signal });
-
-  instance.lockBtn?.addEventListener(
-    'click',
-    () => {
-      instance.isTouchLocked = !instance.isTouchLocked;
-      instance.stageEl.dataset.latteLocked = instance.isTouchLocked ? 'true' : 'false';
-      if (instance.lockBtn) {
-        instance.lockBtn.setAttribute('aria-pressed', instance.isTouchLocked ? 'true' : 'false');
-        instance.lockBtn.textContent = instance.isTouchLocked
-          ? 'Unlock scroll'
-          : 'Lock cup to stir';
-      }
-      setStatusText(
-        instance,
-        instance.isTouchLocked
-          ? 'Cup locked for touch drawing — tap Unlock scroll to scroll past'
-          : 'Scroll unlocked — tap Lock cup to stir to draw with touch'
-      );
-    },
-    { signal }
-  );
-
-  instance.stageEl.addEventListener(
-    'pointerdown',
-    (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-
-      // On touch devices, keep vertical page scroll free until user locks the cup to stir
-      if (e.pointerType === 'touch') {
-        instance.root.dataset.hasTouch = 'true';
-        if (!instance.isTouchLocked) {
-          instance.pendingTouchHintId = e.pointerId;
-          instance.pendingTouchX = e.clientX;
-          instance.pendingTouchY = e.clientY;
-          return;
-        }
-      }
-
-      // Single active pointer only — prevent multi-touch velocity spikes
-      if (instance.activePointerId !== null) return;
-
-      instance.activePointerId = e.pointerId;
-      instance.isDragging = true;
-      instance.hasNotifiedFreehand = false;
-      instance.pourQueue.length = 0;
-      pushUndoSnapshot(instance);
-
-      try {
-        instance.stageEl.setPointerCapture(e.pointerId);
-      } catch {
-        // ignore if pointer capture is unsupported
-      }
-
-      const pt = pointerToGrid(instance, e);
-      instance.lastGridX = pt.x;
-      instance.lastGridY = pt.y;
-
-      if (instance.activeTool === 'etch') {
-        instance.sim.splat(pt.x, pt.y, 1.5, 0, 0.56, 0, 0);
-        playSwirlTone(1.4);
-      } else {
-        instance.sim.splat(pt.x, pt.y, 4.2, 0.24, 0, 0, 0);
-        playSwirlTone(0.75);
-      }
-
-      if (instance.reducedMotionQuery.matches || instance.mode === 'reduced') {
-        instance.sim.step(1 / 60);
-        paintFrame(instance, true);
-      } else {
-        wakeAndSchedule(instance, true);
-      }
-    },
-    { signal }
-  );
-
-  instance.stageEl.addEventListener(
-    'pointermove',
-    (e: PointerEvent) => {
-      if (!instance.isDragging || e.pointerId !== instance.activePointerId) return;
-      const pt = pointerToGrid(instance, e);
-      const dx = pt.x - instance.lastGridX;
-      const dy = pt.y - instance.lastGridY;
-      const dist = Math.hypot(dx, dy);
-
-      if (dist < 0.25) return;
-
-      if (instance.activeTool === 'etch') {
-        const vx = clamp(dx * 3.5, -28, 28);
-        const vy = clamp(dy * 3.5, -28, 28);
-        instance.sim.etchSegment(
-          instance.lastGridX,
-          instance.lastGridY,
-          pt.x,
-          pt.y,
-          1.45,
-          0.44,
-          vx,
-          vy
-        );
-      } else {
-        const vx = clamp(dx * 11, -90, 90);
-        const vy = clamp(dy * 11, -90, 90);
-        instance.sim.splatSegment(
-          instance.lastGridX,
-          instance.lastGridY,
-          pt.x,
-          pt.y,
-          3.6,
-          0.17,
-          0,
-          vx,
-          vy
-        );
-      }
-
-      if (!instance.hasNotifiedFreehand) {
-        instance.hasNotifiedFreehand = true;
-        setActivePresetUI(
-          instance,
-          null,
-          instance.activeTool === 'etch'
-            ? 'Toothpick etching — switch to Milk Pitcher to pour foam'
-            : 'Freehand swirl — pick a preset to re-pour fresh crema'
-        );
-      }
-
-      instance.lastGridX = pt.x;
-      instance.lastGridY = pt.y;
-
-      const speed = clamp(dist / 5, 0.3, 2.8);
-      playSwirlTone(instance.activeTool === 'etch' ? clamp(speed * 1.4, 0.5, 3) : speed);
-
-      if (instance.reducedMotionQuery.matches || instance.mode === 'reduced') {
-        instance.sim.step(1 / 60);
-        paintFrame(instance, true);
-      } else {
-        wakeAndSchedule(instance, true);
-      }
-    },
-    { signal }
-  );
-
-  const endDrag = (e: PointerEvent) => {
-    if (e.pointerId === instance.pendingTouchHintId) {
-      instance.pendingTouchHintId = null;
-      if (e.type === 'pointerup') {
-        const moved = Math.hypot(
-          e.clientX - instance.pendingTouchX,
-          e.clientY - instance.pendingTouchY
-        );
-        if (moved < 10) {
-          setStatusText(instance, 'Tap “Lock cup to stir” to swirl & etch without scrolling');
-        }
-      }
-      return;
-    }
-
-    if (!instance.isDragging || e.pointerId !== instance.activePointerId) return;
-    instance.activePointerId = null;
-    instance.isDragging = false;
-    try {
-      if (instance.stageEl.hasPointerCapture(e.pointerId)) {
-        instance.stageEl.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      // ignore
-    }
-  };
-
-  instance.stageEl.addEventListener('pointerup', endDrag, { signal });
-  instance.stageEl.addEventListener('pointercancel', endDrag, { signal });
-  instance.stageEl.addEventListener('lostpointercapture', endDrag, { signal });
-
-  window.addEventListener('resize', () => syncRendererSize(instance), { signal });
-  bindDprWatcher(instance);
-
-  document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (document.hidden) {
-        stopLoop(instance);
-      } else if (
-        instance.isVisible &&
-        (instance.mode === 'pixi' || !instance.isFluidSleeping || instance.pourQueue.length > 0)
-      ) {
-        wakeAndSchedule(instance, false);
-      }
-    },
-    { signal }
-  );
-
-  const onMotionChange = () => {
-    if (instance.reducedMotionQuery.matches) {
-      stopLoop(instance);
-      instance.mode = 'reduced';
-      runPourSynchronously(instance);
-    } else if (instance.pixi) {
-      instance.mode = 'pixi';
-      if (instance.isVisible) {
-        wakeAndSchedule(instance, !instance.isFluidSleeping || instance.pourQueue.length > 0);
-      }
-    } else if (instance.initialized) {
-      instance.mode = 'canvas2d';
-      if (instance.isVisible && (!instance.isFluidSleeping || instance.pourQueue.length > 0)) {
-        wakeAndSchedule(instance, true);
+      const sx = x - vx * w;
+      const sy = y - vy * w;
+      const ix = Math.floor(sx);
+      const iy = Math.floor(sy);
+      if (ix >= 0 && ix < size - 1 && iy >= 0 && iy < size - 1) {
+        const fx = sx - ix;
+        const fy = sy - iy;
+        const i00 = (iy * size + ix) * 4;
+        const i10 = i00 + 4;
+        const i01 = i00 + size * 4;
+        const i11 = i01 + 4;
+        const w00 = (1 - fx) * (1 - fy);
+        const w10 = fx * (1 - fy);
+        const w01 = (1 - fx) * fy;
+        const w11 = fx * fy;
+        const dstIdx = (rowOff + x) * 4;
+        dst[dstIdx] = Math.round(src[i00] * w00 + src[i10] * w10 + src[i01] * w01 + src[i11] * w11);
+        dst[dstIdx + 1] = Math.round(src[i00 + 1] * w00 + src[i10 + 1] * w10 + src[i01 + 1] * w01 + src[i11 + 1] * w11);
+        dst[dstIdx + 2] = Math.round(src[i00 + 2] * w00 + src[i10 + 2] * w10 + src[i01 + 2] * w01 + src[i11 + 2] * w11);
+        dst[dstIdx + 3] = 255;
       }
     }
-  };
-
-  if (typeof instance.reducedMotionQuery.addEventListener === 'function') {
-    instance.reducedMotionQuery.addEventListener('change', onMotionChange, { signal });
   }
 }
 
-function createLatteToyInstance(root: HTMLElement): LatteToyInstance | null {
-  const stageEl = root.querySelector<HTMLElement>('[data-latte-cup]');
+const ORDER_GUIDES: Record<OrderId, { hint: string; steps: string }> = {
+  heart: {
+    hint: 'Heart: Hold center to bloom a round pool, then pull straight down through it.',
+    steps: '1. Hold center · 2. Pull down',
+  },
+  tulip: {
+    hint: 'Tulip: Hold 3 spots from bottom to top to stack petals, then pull straight down.',
+    steps: '1. Stack 3 blooms · 2. Pull down',
+  },
+  rosetta: {
+    hint: 'Rosetta: Hold and wiggle side-to-side moving up, then slice straight down the middle.',
+    steps: '1. Wiggle upward · 2. Slice down',
+  },
+  free: {
+    hint: 'Free pour: Press & hold to bloom milk, drag fast or use Pull & Etch to sculpt.',
+    steps: 'Free pour',
+  },
+};
+
+export function mountLattePourToy(root: HTMLElement): () => void {
   const canvas = root.querySelector<HTMLCanvasElement>('[data-latte-canvas]');
-  if (!stageEl || !canvas) return null;
+  const statusEl = root.querySelector<HTMLElement>('[data-latte-status]');
+  const toolButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-tool-btn]'));
+  const orderButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-order]'));
+  const demoBtn = root.querySelector<HTMLButtonElement>('[data-latte-demo]');
+  const resetBtn = root.querySelector<HTMLButtonElement>('[data-latte-reset]');
+  const undoBtn = root.querySelector<HTMLButtonElement>('[data-latte-undo]');
+  const serveBtn = root.querySelector<HTMLButtonElement>('[data-latte-serve]');
+
+  if (!canvas) return () => {};
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return () => {};
 
   const offscreen = document.createElement('canvas');
   offscreen.width = GRID;
   offscreen.height = GRID;
   const offCtx = offscreen.getContext('2d');
-  if (!offCtx) return null;
+  if (!offCtx) return () => {};
 
-  const imageData = offCtx.createImageData(GRID, GRID);
-  const sim = new LatteSimulation();
-  const statusEl = root.querySelector<HTMLElement>('[data-latte-status]');
-  const presetButtons = Array.from(
-    root.querySelectorAll<HTMLButtonElement>('[data-latte-preset]')
-  );
-  const toolButtons = Array.from(
-    root.querySelectorAll<HTMLButtonElement>('[data-latte-tool]')
-  );
-  const cocoaBtn = root.querySelector<HTMLButtonElement>('[data-latte-cocoa]');
-  const undoBtn = root.querySelector<HTMLButtonElement>('[data-latte-undo]');
-  const saveBtn = root.querySelector<HTMLButtonElement>('[data-latte-save]');
-  const lockBtn = root.querySelector<HTMLButtonElement>('[data-latte-lock]');
-  const abortController = new AbortController();
-  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let front: Uint8ClampedArray = createCremaBuffer(GRID);
+  let back: Uint8ClampedArray = new Uint8ClampedArray(front.length);
+  const imgData = offCtx.createImageData(GRID, GRID);
 
-  const instance: LatteToyInstance = {
-    root,
-    stageEl,
-    canvas,
-    statusEl,
-    presetButtons,
-    toolButtons,
-    cocoaBtn,
-    undoBtn,
-    saveBtn,
-    lockBtn,
-    offscreen,
-    offCtx,
-    imageData,
-    sim,
-    pourQueue: [],
-    history: [],
-    activePreset: 'rosetta',
-    activeTool: 'pitcher',
-    isTouchLocked: false,
-    activePointerId: null,
-    pendingTouchHintId: null,
-    pendingTouchX: 0,
-    pendingTouchY: 0,
-    abortController,
-    intersectionObserver: null as unknown as IntersectionObserver,
-    resizeObserver: null,
-    dprMediaCleanup: null,
-    reducedMotionQuery,
-    pixi: null,
-    ctx2d: null,
-    mode: 'pending',
-    displaySize: getDisplaySize(stageEl, canvas),
-    dpr: getTargetDpr(),
-    isVisible: false,
-    isFluidSleeping: false,
-    quietFrames: 0,
-    rafId: 0,
-    lastTime: 0,
-    isDragging: false,
-    hasNotifiedFreehand: false,
-    lastGridX: CUP_CENTER,
-    lastGridY: CUP_CENTER,
-    initialized: false,
-    destroyed: false,
-    destroy() {
-      if (this.destroyed) return;
-      this.destroyed = true;
-      stopLoop(this);
-      this.intersectionObserver.disconnect();
-      this.resizeObserver?.disconnect();
-      this.dprMediaCleanup?.();
-      this.dprMediaCleanup = null;
-      this.abortController.abort();
+  const undoStack: Uint8ClampedArray[] = [];
+  let activeTool: ToolMode = 'pour';
+  let activeOrder: OrderId = 'heart';
+  let hasPoured = false;
+  let isDown = false;
+  let lastPt: { x: number; y: number } | null = null;
+  let holdPt: { x: number; y: number } | null = null;
+  let pointerHover: { x: number; y: number } | null = null;
+  let demoTimer: number | null = null;
+  let rafId = 0;
+  let destroyed = false;
 
-      if (this.pixi) {
-        try {
-          this.pixi.app.ticker?.stop?.();
-          this.pixi.app.destroy(
-            { removeView: false },
-            { children: true, texture: true, textureSource: true }
-          );
-        } catch {
-          // Guard against rapid swap mid-init or lost context
-        }
-        this.pixi = null;
-      }
-      this.ctx2d = null;
-    },
+  const setStatus = (msg: string) => {
+    if (statusEl) statusEl.textContent = msg;
   };
 
-  stageEl.dataset.latteTool = 'pitcher';
-  stageEl.dataset.latteLocked = 'false';
-  syncUndoButton(instance);
+  const syncUndoBtn = () => {
+    if (undoBtn) undoBtn.disabled = undoStack.length === 0;
+  };
 
-  // Queue initial Rosetta auto-pour so the cup greets the visitor immediately
-  triggerPreset(instance, 'rosetta', { playSound: false, recordUndo: false });
-  bindInteractions(instance);
+  const pushUndo = () => {
+    undoStack.push(new Uint8ClampedArray(front));
+    if (undoStack.length > 10) undoStack.shift();
+    syncUndoBtn();
+  };
 
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.target !== root) continue;
-        instance.isVisible = entry.isIntersecting;
-        if (entry.isIntersecting) {
-          if (!instance.initialized) {
-            void initializeRenderer(instance);
-          } else if (
-            !document.hidden &&
-            (instance.mode === 'pixi' || !instance.isFluidSleeping || instance.pourQueue.length > 0)
-          ) {
-            wakeAndSchedule(instance, false);
-          }
+  const swapBuffers = () => {
+    const tmp = front;
+    front = back;
+    back = tmp;
+  };
+
+  const dropMilk = (gx: number, gy: number, r: number) => {
+    applyMilkDrop(front, back, GRID, gx, gy, r);
+    swapBuffers();
+    hasPoured = true;
+  };
+
+  const pullThrough = (xA: number, yA: number, xB: number, yB: number, r: number, str: number) => {
+    applyTinePull(front, back, GRID, xA, yA, xB, yB, r, str);
+    swapBuffers();
+    hasPoured = true;
+  };
+
+  const stopDemo = () => {
+    if (demoTimer !== null) {
+      window.clearInterval(demoTimer);
+      demoTimer = null;
+    }
+  };
+
+  const resetShot = (keepOrder = true) => {
+    stopDemo();
+    pushUndo();
+    front = createCremaBuffer(GRID);
+    hasPoured = false;
+    setStatus(keepOrder ? ORDER_GUIDES[activeOrder].hint : 'Fresh espresso shot ready.');
+  };
+
+  const runDemoPour = (order: OrderId) => {
+    stopDemo();
+    pushUndo();
+    front = createCremaBuffer(GRID);
+    hasPoured = true;
+    const c = GRID * 0.5;
+    let step = 0;
+
+    setStatus(`Pouring a demo ${order === 'free' ? 'rosetta' : order}…`);
+    demoTimer = window.setInterval(() => {
+      if (destroyed) {
+        stopDemo();
+        return;
+      }
+
+      if (order === 'heart') {
+        if (step < 14) {
+          dropMilk(c, c - 4, 14);
+        } else if (step < 24) {
+          const y0 = c - 46 + (step - 14) * 10;
+          pullThrough(c, y0, c, y0 + 13, 18, 0.88);
         } else {
-          stopLoop(instance);
+          stopDemo();
+          setStatus('Heart poured! Try pulling your own or click Fresh Shot.');
+        }
+      } else if (order === 'tulip') {
+        if (step < 8) dropMilk(c, c + 24, 14);
+        else if (step < 15) dropMilk(c, c - 2, 13.5);
+        else if (step < 21) dropMilk(c, c - 26, 12.5);
+        else if (step < 31) {
+          const y0 = c - 46 + (step - 21) * 10;
+          pullThrough(c, y0, c, y0 + 13, 16, 0.9);
+        } else {
+          stopDemo();
+          setStatus('Three-tier Tulip poured! Click Fresh Shot to try it yourself.');
+        }
+      } else {
+        // Rosetta (also used for free demo)
+        if (step < 22) {
+          const u = step / 21;
+          const wiggle = Math.sin(step * 1.45) * (20 - u * 10);
+          const y = c + 36 - u * 64;
+          dropMilk(c + wiggle, y, 10.5 - u * 2.2);
+          if (step > 0) {
+            pullThrough(c + wiggle * 0.6, y + 6, c + wiggle, y, 13, 0.42);
+          }
+        } else if (step < 34) {
+          const y0 = c - 52 + (step - 22) * 10;
+          pullThrough(c, y0, c, y0 + 14, 15, 0.92);
+        } else {
+          stopDemo();
+          setStatus('Rosetta poured! Drag to etch details or click Fresh Shot.');
         }
       }
-    },
-    { threshold: 0.05 }
-  );
+      step++;
+    }, 45);
+  };
 
-  instance.intersectionObserver = observer;
-  observer.observe(root);
+  const toGrid = (clientX: number, clientY: number) => {
+    const rect = canvas.getBoundingClientRect();
+    const u = (clientX - rect.left) / Math.max(1, rect.width);
+    const v = (clientY - rect.top) / Math.max(1, rect.height);
+    return {
+      x: Math.max(12, Math.min(GRID - 12, u * GRID)),
+      y: Math.max(12, Math.min(GRID - 12, v * GRID)),
+    };
+  };
 
-  if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => syncRendererSize(instance));
-    ro.observe(stageEl);
-    instance.resizeObserver = ro;
-  }
-
-  return instance;
-}
-
-export function initLattePourToys(): void {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
-
-  // Prune any detached instances first
-  for (const [el, inst] of activeInstances.entries()) {
-    if (!el.isConnected) {
-      inst.destroy();
-      activeInstances.delete(el);
+  const onPointerDown = (e: PointerEvent) => {
+    stopDemo();
+    e.preventDefault();
+    canvas.setPointerCapture?.(e.pointerId);
+    pushUndo();
+    const pt = toGrid(e.clientX, e.clientY);
+    isDown = true;
+    lastPt = pt;
+    holdPt = pt;
+    pointerHover = pt;
+    if (activeTool === 'pour') {
+      dropMilk(pt.x, pt.y, 11.5);
     }
-  }
+  };
 
-  if (!swapHookBound) {
-    swapHookBound = true;
-    document.addEventListener('astro:before-swap', destroyLattePourToys);
-  }
+  const onPointerMove = (e: PointerEvent) => {
+    const pt = toGrid(e.clientX, e.clientY);
+    pointerHover = pt;
+    if (!isDown || !lastPt) return;
+    e.preventDefault();
+    const dist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
 
-  document.querySelectorAll<HTMLElement>('[data-latte-toy]').forEach((root) => {
-    if (activeInstances.has(root)) return;
-    const inst = createLatteToyInstance(root);
-    if (inst) {
-      activeInstances.set(root, inst);
+    if (activeTool === 'pour') {
+      if (dist > 8) {
+        // Fast drag while pouring -> natural pull-through cut!
+        pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 15, 0.82);
+        dropMilk(pt.x, pt.y, 6.2);
+      } else if (dist > 2.2) {
+        pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 14, 0.45);
+        dropMilk(pt.x, pt.y, 9.2);
+      }
+    } else {
+      if (dist > 1.2) {
+        pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 13, 0.92);
+      }
     }
-  });
-}
+    lastPt = pt;
+    holdPt = pt;
+  };
 
-export function destroyLattePourToys(): void {
-  for (const inst of activeInstances.values()) {
-    inst.destroy();
+  const onPointerUp = () => {
+    isDown = false;
+    lastPt = null;
+    holdPt = null;
+  };
+
+  const onPointerLeave = () => {
+    pointerHover = null;
+    onPointerUp();
+  };
+
+  const drawGuideOverlay = (w: number, h: number) => {
+    if (hasPoured || activeOrder === 'free') return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 245, 224, 0.46)';
+    ctx.fillStyle = 'rgba(255, 245, 224, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    if (activeOrder === 'heart') {
+      ctx.beginPath();
+      ctx.arc(cx, cy - h * 0.02, w * 0.14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - h * 0.22);
+      ctx.lineTo(cx, cy + h * 0.25);
+      ctx.stroke();
+    } else if (activeOrder === 'tulip') {
+      for (const dy of [0.10, -0.02, -0.12]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy + h * dy, w * 0.08, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - h * 0.22);
+      ctx.lineTo(cx, cy + h * 0.25);
+      ctx.stroke();
+    } else if (activeOrder === 'rosetta') {
+      ctx.beginPath();
+      for (let i = 0; i <= 18; i++) {
+        const u = i / 18;
+        const x = cx + Math.sin(u * Math.PI * 5) * w * 0.12 * (1 - u * 0.4);
+        const y = cy + h * 0.18 - u * h * 0.34;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const renderFrame = (ts: number) => {
+    if (destroyed) return;
+
+    // Continuous velvety bloom while holding pointer steady in Pour mode!
+    if (isDown && activeTool === 'pour' && holdPt) {
+      dropMilk(holdPt.x, holdPt.y, 7.6);
+    }
+
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(120, Math.round(rect.width * dpr));
+    const h = Math.max(120, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+
+    imgData.data.set(front);
+    offCtx.putImageData(imgData, 0, 0);
+
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.5, w * 0.5, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(offscreen, 0, 0, w, h);
+
+    // Subtle raking sunlight sheen & cup rim vignette
+    const sheen = ctx.createRadialGradient(w * 0.32, h * 0.28, w * 0.05, w * 0.5, h * 0.5, w * 0.52);
+    sheen.addColorStop(0, 'rgba(255, 250, 238, 0.14)');
+    sheen.addColorStop(0.65, 'rgba(255, 250, 238, 0)');
+    sheen.addColorStop(1, 'rgba(28, 16, 8, 0.26)');
+    ctx.fillStyle = sheen;
+    ctx.fillRect(0, 0, w, h);
+
+    drawGuideOverlay(w, h);
+
+    // Subtle rising steam wisp
+    const t = ts * 0.001;
+    ctx.strokeStyle = 'rgba(255, 250, 240, 0.14)';
+    ctx.lineWidth = Math.max(2, w * 0.012);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 2; i++) {
+      const sx = w * (0.38 + i * 0.24) + Math.sin(t * 1.1 + i * 2) * w * 0.03;
+      ctx.beginPath();
+      ctx.moveTo(sx, h * 0.62);
+      ctx.quadraticCurveTo(sx + Math.cos(t + i) * w * 0.05, h * 0.44, sx - Math.sin(t + i) * w * 0.04, h * 0.24);
+      ctx.stroke();
+    }
+
+    // Visual cursor ring (pitcher spout vs fine etching needle)
+    if (pointerHover) {
+      const px = (pointerHover.x / GRID) * w;
+      const py = (pointerHover.y / GRID) * h;
+      ctx.strokeStyle = activeTool === 'pour' ? 'rgba(255, 248, 230, 0.85)' : 'rgba(226, 152, 82, 0.9)';
+      ctx.lineWidth = 1.6 * dpr;
+      ctx.beginPath();
+      ctx.arc(px, py, (activeTool === 'pour' ? 9 : 4.5) * dpr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+    rafId = requestAnimationFrame(renderFrame);
+  };
+
+  const scoreAndServe = () => {
+    let milkPixels = 0;
+    let totalCircle = 0;
+    let symDiff = 0;
+    const half = GRID * 0.5;
+    for (let y = 0; y < GRID; y += 2) {
+      for (let x = 0; x < GRID; x += 2) {
+        if (Math.hypot(x - half, y - half) > half * 0.92) continue;
+        totalCircle++;
+        const idx = (y * GRID + x) * 4;
+        const lum = front[idx] * 0.3 + front[idx + 1] * 0.59 + front[idx + 2] * 0.11;
+        if (lum > 180) milkPixels++;
+        const mx = Math.min(GRID - 1, Math.max(0, GRID - 1 - x));
+        const mIdx = (y * GRID + mx) * 4;
+        symDiff += Math.abs(front[idx] - front[mIdx]);
+      }
+    }
+    const coverage = milkPixels / Math.max(1, totalCircle);
+    const avgSym = 1 - Math.min(1, symDiff / Math.max(1, totalCircle * 90));
+    const stars = coverage < 0.05 ? 1 : coverage > 0.14 && coverage < 0.68 && avgSym > 0.72 ? 3 : 2;
+    const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    const quips = [
+      'Pure espresso shot — bold choice!',
+      'Cozy morning pour — warm crema contrast.',
+      'Café-ready microfoam! Scout & Theo approve.',
+    ];
+    setStatus(`${starStr} ${quips[stars - 1]} (Saved PNG)`);
+
+    try {
+      const link = document.createElement('a');
+      link.download = `tomfoolery-latte-${activeOrder}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch {
+      // Ignore download errors in restricted contexts
+    }
+  };
+
+  const toolHandlers: Array<() => void> = [];
+  for (const btn of toolButtons) {
+    const h = () => {
+      activeTool = btn.dataset.latteToolBtn === 'etch' ? 'etch' : 'pour';
+      toolButtons.forEach((b) => {
+        const active = b.dataset.latteToolBtn === activeTool;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      setStatus(
+        activeTool === 'pour'
+          ? 'Pour Milk: press & hold to bloom, drag fast to cut through.'
+          : 'Pull & Etch: drag cleanly through foam to draw stems & details.'
+      );
+    };
+    btn.addEventListener('click', h);
+    toolHandlers.push(() => btn.removeEventListener('click', h));
   }
-  activeInstances.clear();
+
+  const orderHandlers: Array<() => void> = [];
+  for (const btn of orderButtons) {
+    const h = () => {
+      const next = (btn.dataset.latteOrder || 'heart') as OrderId;
+      activeOrder = next;
+      orderButtons.forEach((b) => {
+        const active = b.dataset.latteOrder === activeOrder;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      setStatus(ORDER_GUIDES[activeOrder].hint);
+    };
+    btn.addEventListener('click', h);
+    orderHandlers.push(() => btn.removeEventListener('click', h));
+  }
+
+  const onDemo = () => runDemoPour(activeOrder);
+  const onReset = () => resetShot(true);
+  const onUndo = () => {
+    stopDemo();
+    const prev = undoStack.pop();
+    if (prev) {
+      front = prev;
+      syncUndoBtn();
+      setStatus('Undid last pour.');
+    }
+  };
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('pointerleave', onPointerLeave);
+  demoBtn?.addEventListener('click', onDemo);
+  resetBtn?.addEventListener('click', onReset);
+  undoBtn?.addEventListener('click', onUndo);
+  serveBtn?.addEventListener('click', scoreAndServe);
+
+  rafId = requestAnimationFrame(renderFrame);
+
+  return () => {
+    destroyed = true;
+    stopDemo();
+    cancelAnimationFrame(rafId);
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointercancel', onPointerUp);
+    canvas.removeEventListener('pointerleave', onPointerLeave);
+    demoBtn?.removeEventListener('click', onDemo);
+    resetBtn?.removeEventListener('click', onReset);
+    undoBtn?.removeEventListener('click', onUndo);
+    serveBtn?.removeEventListener('click', scoreAndServe);
+    toolHandlers.forEach((fn) => fn());
+    orderHandlers.forEach((fn) => fn());
+  };
 }

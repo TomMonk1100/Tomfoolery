@@ -1,105 +1,151 @@
 ---
 import tracker from '../data/chaos-rising.json';
 import vault from '../data/collection-vault.json';
+import cardImagesData from '../data/card-images.json';
 
+const imageMap = cardImagesData.images as Record<string, string>;
 const chaosPct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTotal) * 100));
 const chasingNumbers = tracker.missingNumbers ?? [];
+
+function pickShowcaseArts(setName: string, count = 3): string[] {
+  const cards = vault.cards.filter((c) => c.set === setName && c.number);
+  // Prefer high-rarity / secret / illustration cards for the binder cover fan
+  const ranked = [...cards].sort((a, b) => {
+    const score = (r: string) =>
+      /special illustration|hyper/i.test(r) ? 4 :
+      /illustration|ultra|secret/i.test(r) ? 3 :
+      /double rare|holo/i.test(r) ? 2 : 1;
+    return score(b.rarity) - score(a.rarity);
+  });
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const c of ranked) {
+    const url = imageMap[`${setName}::${c.number}`];
+    if (url && !seen.has(url)) {
+      seen.add(url);
+      out.push(url);
+      if (out.length >= count) break;
+    }
+  }
+  return out;
+}
+
+const chaosArts = pickShowcaseArts('Chaos Rising', 3);
+const destinedArts = pickShowcaseArts('Destined Rivals', 3);
 
 const destinedCards = vault.cards.filter((c) => c.set === 'Destined Rivals');
 const destinedUnique = new Set(destinedCards.map((c) => c.number).filter(Boolean)).size;
 const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0);
 ---
 
-<section class="binder-shelf" aria-labelledby="binder-shelf-heading">
-  <div class="binder-shelf__header">
-    <span class="editorial-kicker">Completionist shelf</span>
-    <h2 id="binder-shelf-heading">Master set binders.</h2>
+<section class="binder-desk" aria-labelledby="binder-desk-heading">
+  <div class="binder-desk__head">
+    <span class="editorial-kicker">On the desk · Master set binders</span>
+    <h2 id="binder-desk-heading">Two binders that matter.</h2>
   </div>
 
-  <div class="binder-shelf__grid">
+  <div class="binder-desk__grid">
     <!-- Active Binder: Chaos Rising -->
-    <article class="binder-card binder-card--active">
-      <div class="binder-card__top">
-        <span class="binder-pill binder-pill--active">● Working on now</span>
-        <span class="binder-card__pct">{chaosPct}%</span>
-      </div>
+    <article class="tactile-binder tactile-binder--active">
+      <div class="tactile-binder__spine" aria-hidden="true"></div>
+      <div class="tactile-binder__inner">
+        <div class="tactile-binder__header">
+          <div class="tactile-binder__copy">
+            <span class="binder-badge binder-badge--active">● Working on now · {chaosPct}%</span>
+            <h3>{tracker.setName}</h3>
+            <p class="tactile-binder__stats">
+              <strong>{tracker.collectedCount}</strong> / {tracker.targetTotal} unique · {tracker.baseOwned}/{tracker.baseTotal} base · {tracker.secretOwned}/{tracker.secretTotal} secret
+            </p>
+          </div>
+          {chaosArts.length > 0 && (
+            <div class="binder-fan" aria-hidden="true">
+              {chaosArts.map((src, i) => (
+                <img src={src} alt="" loading="eager" decoding="async" style={`--i:${i}`} />
+              ))}
+            </div>
+          )}
+        </div>
 
-      <h3>{tracker.setName}</h3>
-      <p class="binder-card__meta">
-        <strong>{tracker.collectedCount}</strong> / {tracker.targetTotal} unique · {tracker.baseOwned}/{tracker.baseTotal} base · {tracker.secretOwned}/{tracker.secretTotal} secret · {tracker.totalVariants} variants
-      </p>
-
-      <div
-        class="binder-card__bar"
-        role="progressbar"
-        aria-label={`Chaos Rising progress: ${tracker.collectedCount} of ${tracker.targetTotal} unique cards (${chaosPct}%)`}
-        aria-valuenow={chaosPct}
-        aria-valuemin="0"
-        aria-valuemax="100"
-      >
-        <span style={`width: ${chaosPct}%`}></span>
-      </div>
-
-      <div class="binder-card__actions">
-        <button
-          type="button"
-          class="binder-jump-btn"
-          data-vault-jump="Chaos Rising"
+        <div
+          class="tactile-binder__bar"
+          role="progressbar"
+          aria-label={`Chaos Rising progress: ${tracker.collectedCount} of ${tracker.targetTotal} unique cards (${chaosPct}%)`}
+          aria-valuenow={chaosPct}
+          aria-valuemin="0"
+          aria-valuemax="100"
         >
-          Open Chaos Rising cards ↓
-        </button>
+          <span style={`width: ${chaosPct}%`}></span>
+        </div>
 
         {chasingNumbers.length > 0 && (
-          <details class="binder-chasing">
-            <summary>Still chasing ({chasingNumbers.length})</summary>
-            <ul class="binder-chasing__list">
+          <div class="chase-pockets">
+            <span class="chase-pockets__label">Empty sleeves still chasing ({chasingNumbers.length}):</span>
+            <ul class="chase-pockets__grid">
               {chasingNumbers.map((num) => (
-                <li>#{num}</li>
+                <li class="chase-pocket" title={`Missing slot #${num}`}>
+                  <span>#{num}</span>
+                </li>
               ))}
             </ul>
-          </details>
+          </div>
         )}
+
+        <div class="tactile-binder__foot">
+          <button type="button" class="binder-open-btn" data-vault-jump="Chaos Rising">
+            Open Chaos Rising binder →
+          </button>
+        </div>
       </div>
     </article>
 
     <!-- Completed Binder: Destined Rivals -->
-    <article class="binder-card binder-card--done">
-      <div class="binder-card__top">
-        <button
-          type="button"
-          class="binder-pill binder-pill--done binder-pill--btn"
-          data-celebrate-badge
-          title="Click to celebrate completing Destined Rivals!"
+    <article class="tactile-binder tactile-binder--done">
+      <div class="tactile-binder__spine tactile-binder__spine--done" aria-hidden="true"></div>
+      <div class="tactile-binder__inner">
+        <div class="tactile-binder__header">
+          <div class="tactile-binder__copy">
+            <button
+              type="button"
+              class="binder-badge binder-badge--done"
+              data-celebrate-badge
+              title="Click to celebrate completing Destined Rivals!"
+            >
+              ✓ Completed · 100%
+            </button>
+            <h3>Destined Rivals</h3>
+            <p class="tactile-binder__stats">
+              <strong>{destinedUnique}</strong> / {destinedUnique} unique · {destinedTotalQty.toLocaleString()} cards sleeved
+            </p>
+          </div>
+          {destinedArts.length > 0 && (
+            <div class="binder-fan" aria-hidden="true">
+              {destinedArts.map((src, i) => (
+                <img src={src} alt="" loading="eager" decoding="async" style={`--i:${i}`} />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div
+          class="tactile-binder__bar tactile-binder__bar--done"
+          role="progressbar"
+          aria-label={`Destined Rivals master set completed: ${destinedUnique} of ${destinedUnique} unique cards`}
+          aria-valuenow="100"
+          aria-valuemin="0"
+          aria-valuemax="100"
         >
-          ✓ Completed
-        </button>
-        <span class="binder-card__pct binder-card__pct--done">100%</span>
-      </div>
+          <span style="width: 100%"></span>
+        </div>
 
-      <h3>Destined Rivals</h3>
-      <p class="binder-card__meta">
-        <strong>{destinedUnique}</strong> / {destinedUnique} unique · {destinedTotalQty.toLocaleString()} total cards sleeved
-      </p>
+        <p class="tactile-binder__note">
+          Every base card, illustration rare, and secret slot filled and sleeved on the shelf.
+        </p>
 
-      <div
-        class="binder-card__bar binder-card__bar--done"
-        role="progressbar"
-        aria-label={`Destined Rivals master set completed: ${destinedUnique} of ${destinedUnique} unique cards (100%)`}
-        aria-valuenow="100"
-        aria-valuemin="0"
-        aria-valuemax="100"
-      >
-        <span style="width: 100%"></span>
-      </div>
-
-      <div class="binder-card__actions">
-        <button
-          type="button"
-          class="binder-jump-btn binder-jump-btn--subtle"
-          data-vault-jump="Destined Rivals"
-        >
-          Browse Destined Rivals ↓
-        </button>
+        <div class="tactile-binder__foot">
+          <button type="button" class="binder-open-btn binder-open-btn--ghost" data-vault-jump="Destined Rivals">
+            Flip through Destined Rivals →
+          </button>
+        </div>
       </div>
     </article>
   </div>
@@ -114,9 +160,8 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     cleanupShelf = null;
 
     const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-vault-jump]'));
-    if (!buttons.length) return;
-
     const handlers: Array<() => void> = [];
+
     for (const btn of buttons) {
       const onClick = () => {
         const setName = btn.dataset.vaultJump;
@@ -133,10 +178,10 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const rect = celebrateBtn.getBoundingClientRect();
         const colors = ['#7c9a2e', '#b8862e', '#c2673a', '#5f7a45', '#e4a853'];
-        for (let i = 0; i < 18; i++) {
+        for (let i = 0; i < 20; i++) {
           const dot = document.createElement('span');
-          const angle = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.4;
-          const dist = 28 + Math.random() * 44;
+          const angle = (Math.PI * 2 * i) / 20 + (Math.random() - 0.5) * 0.4;
+          const dist = 30 + Math.random() * 48;
           dot.style.cssText = `
             position:fixed; left:${rect.left + rect.width * 0.5}px; top:${rect.top + rect.height * 0.5}px;
             width:6px; height:6px; border-radius:${i % 2 ? '50%' : '1px'};
@@ -166,12 +211,12 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
 </script>
 
 <style>
-  .binder-shelf {
+  .binder-desk {
     display: grid;
     gap: 1.1rem;
   }
 
-  .binder-shelf__header h2 {
+  .binder-desk__head h2 {
     margin: 0.2rem 0 0;
     font-family: var(--font-display);
     font-size: clamp(1.35rem, 2.2vw, 1.75rem);
@@ -179,107 +224,126 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     color: var(--color-ink);
   }
 
-  .binder-shelf__grid {
+  .binder-desk__grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    gap: 1rem;
-    align-items: start;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    gap: 1.15rem;
+    align-items: stretch;
   }
 
-  .binder-card {
+  .tactile-binder {
+    position: relative;
     display: grid;
-    gap: 0.7rem;
-    padding: 1.2rem 1.25rem;
-    border-radius: var(--radius-xl);
+    grid-template-columns: 14px minmax(0, 1fr);
+    border-radius: 14px;
+    overflow: hidden;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
+    box-shadow: 0 14px 32px -22px rgba(34, 24, 14, 0.32);
   }
 
-  .binder-card--active {
-    border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-line));
-    box-shadow: 0 10px 26px -18px rgba(var(--color-accent-rgb), 0.35);
+  .tactile-binder__spine {
+    background: linear-gradient(180deg, var(--color-accent), #8f4320);
+    box-shadow: inset -2px 0 6px rgba(0, 0, 0, 0.25);
   }
 
-  .binder-card--done {
-    background: color-mix(in srgb, var(--color-accent-2) 6%, var(--color-surface));
-    border-color: color-mix(in srgb, var(--color-accent-2) 38%, var(--color-line));
+  .tactile-binder__spine--done {
+    background: linear-gradient(180deg, var(--color-accent-2), #3f552d);
   }
 
-  .binder-card__top {
+  .tactile-binder__inner {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1.2rem 1.3rem;
   }
 
-  .binder-pill {
-    display: inline-flex;
-    align-items: center;
+  .tactile-binder__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .tactile-binder__copy {
+    display: grid;
     gap: 0.3rem;
-    padding: 0.22rem 0.6rem;
+    min-width: 0;
+  }
+
+  .binder-badge {
+    width: fit-content;
+    padding: 0.25rem 0.65rem;
     border-radius: 999px;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
     font-weight: 600;
+    letter-spacing: 0.03em;
   }
 
-  .binder-pill--active {
+  .binder-badge--active {
     background: color-mix(in srgb, var(--color-accent) 14%, transparent);
     color: var(--color-accent-ink);
-    border: 1px solid color-mix(in srgb, var(--color-accent) 32%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-accent) 34%, transparent);
   }
 
-  .binder-pill--done {
+  .binder-badge--done {
     background: color-mix(in srgb, var(--color-accent-2) 16%, transparent);
     color: var(--color-moss-ink);
-    border: 1px solid color-mix(in srgb, var(--color-accent-2) 38%, transparent);
-  }
-
-  .binder-pill--btn {
+    border: 1px solid color-mix(in srgb, var(--color-accent-2) 40%, transparent);
     cursor: pointer;
-    transition: transform 140ms ease, filter 140ms ease;
+    transition: transform 140ms ease;
   }
 
-  .binder-pill--btn:hover {
+  .binder-badge--done:hover {
     transform: scale(1.04);
-    filter: brightness(1.06);
   }
 
-  .binder-card__pct {
+  .tactile-binder h3 {
+    margin: 0.1rem 0 0;
     font-family: var(--font-display);
-    font-size: 1.35rem;
-    font-weight: 700;
-    letter-spacing: -0.03em;
-    color: var(--color-accent-ink);
-  }
-
-  .binder-card__pct--done {
-    color: var(--color-moss-ink);
-  }
-
-  .binder-card h3 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.2rem;
+    font-size: 1.3rem;
     letter-spacing: -0.02em;
     color: var(--color-ink);
   }
 
-  .binder-card__meta {
+  .tactile-binder__stats {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.74rem;
+    font-size: 0.78rem;
     color: var(--color-muted);
-    line-height: 1.5;
+    line-height: 1.45;
   }
 
-  .binder-card__meta strong {
+  .tactile-binder__stats strong {
     color: var(--color-ink);
   }
 
-  .binder-card__bar {
+  .binder-fan {
+    position: relative;
+    width: 92px;
+    height: 82px;
+    flex-shrink: 0;
+  }
+
+  .binder-fan img {
+    position: absolute;
+    width: 52px;
+    height: 73px;
+    object-fit: cover;
+    border-radius: 5px;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+    top: 4px;
+    left: calc(var(--i) * 18px);
+    transform: rotate(calc((var(--i) - 1) * 8deg));
+    transition: transform 180ms ease;
+  }
+
+  .tactile-binder:hover .binder-fan img {
+    transform: rotate(calc((var(--i) - 1) * 11deg)) translateY(-2px);
+  }
+
+  .tactile-binder__bar {
     height: 9px;
     border-radius: 999px;
     overflow: hidden;
@@ -287,88 +351,98 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     border: 1px solid var(--color-line);
   }
 
-  .binder-card__bar span {
+  .tactile-binder__bar span {
     display: block;
     height: 100%;
     border-radius: 999px;
     background: linear-gradient(90deg, var(--color-accent), var(--color-accent-mid));
   }
 
-  .binder-card__bar--done span {
+  .tactile-binder__bar--done span {
     background: linear-gradient(90deg, var(--color-accent-2), var(--color-signal));
   }
 
-  .binder-card__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 0.65rem 1rem;
-    margin-top: 0.2rem;
+  .chase-pockets {
+    display: grid;
+    gap: 0.45rem;
   }
 
-  .binder-jump-btn {
-    padding: 0.44rem 0.85rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-ink);
-    background: var(--color-ink);
-    color: var(--color-canvas);
+  .chase-pockets__label {
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    cursor: pointer;
-    transition: opacity 150ms ease, transform 150ms ease;
-  }
-
-  .binder-jump-btn:hover {
-    opacity: 0.88;
-    transform: translateY(-1px);
-  }
-
-  .binder-jump-btn--subtle {
-    background: var(--color-surface);
-    color: var(--color-ink);
-    border-color: var(--color-line);
-  }
-
-  .binder-jump-btn--subtle:hover {
-    border-color: var(--color-ink);
-    opacity: 1;
-  }
-
-  .binder-chasing {
-    flex: 1 1 100%;
-    margin-top: 0.15rem;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     color: var(--color-muted);
   }
 
-  .binder-chasing summary {
-    cursor: pointer;
-    color: var(--color-accent-ink);
-    user-select: none;
-  }
-
-  .binder-chasing__list {
+  .chase-pockets__grid {
     list-style: none;
-    margin: 0.5rem 0 0;
+    margin: 0;
     padding: 0;
     display: flex;
     flex-wrap: wrap;
     gap: 0.35rem;
   }
 
-  .binder-chasing__list li {
-    padding: 0.18rem 0.48rem;
-    border-radius: var(--radius-md);
-    border: 1px dashed color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
-    background: var(--color-surface-2);
-    color: var(--color-ink);
-    font-size: 0.68rem;
+  .chase-pocket {
+    width: 44px;
+    height: 54px;
+    border-radius: 5px;
+    border: 1.5px dashed color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
+    background: color-mix(in srgb, var(--color-surface-2) 70%, transparent);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--color-accent-ink);
   }
 
-  @media (max-width: 760px) {
-    .binder-shelf__grid {
+  .tactile-binder__note {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--color-muted);
+    line-height: 1.5;
+  }
+
+  .tactile-binder__foot {
+    margin-top: auto;
+    padding-top: 0.25rem;
+  }
+
+  .binder-open-btn {
+    padding: 0.5rem 0.95rem;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-ink);
+    background: var(--color-ink);
+    color: var(--color-canvas);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: transform 140ms ease, opacity 140ms ease;
+  }
+
+  .binder-open-btn:hover {
+    opacity: 0.9;
+    transform: translateY(-1px);
+  }
+
+  .binder-open-btn--ghost {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    border-color: var(--color-line);
+  }
+
+  .binder-open-btn--ghost:hover {
+    border-color: var(--color-ink);
+    opacity: 1;
+  }
+
+  @media (max-width: 820px) {
+    .binder-desk__grid {
       grid-template-columns: 1fr;
+    }
+
+    .binder-fan {
+      display: none;
     }
   }
 </style>

@@ -58,25 +58,25 @@ const STAMP_MOTTOS: readonly StampMotto[] = [
 const LATTE_POURS: readonly LattePourDesign[] = [
   {
     name: 'Rosetta',
-    path: 'M90 76c12-10 32-10 44 0-13 8-31 8-44 0Zm8 0c7-5 21-5 28 0-8 5-20 5-28 0Zm14-11v20',
+    path: 'M90 66c12-8 32-8 44 0-13 6-31 6-44 0Zm8 0c7-4 21-4 28 0-8 4-20 4-28 0Zm14-9v18',
     caption: 'Rosetta pour · ceramic & crema rituals.',
     pipNote: 'Fresh rosetta on the bench. Espresso machine is warm and Scout is hoping for crumbs.',
   },
   {
     name: 'Heart',
-    path: 'M112 85c-18-7-22-17-11-20 6-2 11 3 11 7 0-4 5-9 11-7 11 3 7 13-11 20Z',
+    path: 'M112 74c-16-4-20-12-10-14 5-1 10 2 10 5 0-3 5-6 10-5 10 2 6 10-10 14Z',
     caption: 'Monk’s head heart · steamed milk & steady hands.',
     pipNote: 'Monk’s head heart—clean crema contrast. Theo barely blinked from the warm router.',
   },
   {
     name: 'Tulip',
-    path: 'M112 65c-15 2-18 14 0 21 18-7 15-19 0-21Zm-9 5c-6 4-4 10 9 13 13-3 15-9 9-13m-9-6v22',
+    path: 'M112 58c-14 1-16 10 0 15 16-5 14-14 0-15Zm-8 4c-5 3-3 7 8 9 11-2 13-6 8-9m-8-4v15',
     caption: 'Three-tier tulip · morning pour at the bench.',
-    pipNote: 'Three-tier tulip! Next stop is the full fluid latte cup inside the Coffee gallery.',
+    pipNote: 'Three-tier tulip! Next stop is the full barista pour bench inside Coffee.',
   },
   {
     name: 'Snoopy',
-    path: 'M98 78c0-7 8-12 16-11 6 1 11 5 11 9 0 4-5 7-11 7-6 0-16-1-16-5Zm19-7c4-1 7 2 6 6m-14-3a1.5 1.5 0 1 0 0 .1Zm-10 3c-4 1-6 5-3 7',
+    path: 'M96 67c0-5 8-8 16-7 6 1 11 3 11 6 0 3-5 5-11 5-6 0-16-1-16-4Zm19-5c4-1 7 1 6 4m-13-2a1.3 1.3 0 1 0 0 .1Zm-10 2c-3 1-5 3-2 5',
     caption: 'Snoopy foam doodle · Scout approves from the floor.',
     pipNote: 'A tiny Snoopy in the foam! Even Scout gave that pour a tail wag.',
   },
@@ -1317,17 +1317,16 @@ export function initSunroomWorkbench(): void {
   }, { signal });
 
   // --- 3. Artifact 01: Interactive Latte Pour ---
-  const pourBtn = root.querySelector<HTMLButtonElement>('[data-latte-pour]');
+  const pourTriggers = Array.from(root.querySelectorAll<HTMLElement>('[data-latte-pour]'));
   const foamPath = root.querySelector<SVGPathElement>('[data-latte-foam]');
   const cupSvg = root.querySelector<SVGSVGElement>('[data-latte-cup]');
   const designLabel = root.querySelector<HTMLElement>('[data-latte-design]');
   const coffeeCaption = root.querySelector<HTMLElement>('[data-latte-caption]');
 
-  if (pourBtn && foamPath) {
+  if (pourTriggers.length > 0 && foamPath) {
     let pourIdx = 0;
-    pourBtn.addEventListener('click', (event) => {
+    const triggerPour = (event: Event) => {
       event.preventDefault();
-      event.stopPropagation();
       pourIdx = (pourIdx + 1) % LATTE_POURS.length;
       const next = LATTE_POURS[pourIdx];
       foamPath.setAttribute('d', next.path);
@@ -1343,7 +1342,16 @@ export function initSunroomWorkbench(): void {
         }, 460);
       }
       sayPip(next.pipNote);
-    }, { signal });
+    };
+
+    for (const el of pourTriggers) {
+      el.addEventListener('click', triggerPour, { signal });
+      if (el.tagName.toLowerCase() === 'svg') {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') triggerPour(e);
+        }, { signal });
+      }
+    }
   }
 
   // --- 4. Artifact 02: Sun-Lit Holo Pokémon Card ---

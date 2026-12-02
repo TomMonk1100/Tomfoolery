@@ -175,35 +175,6 @@ const tweetYearsArr = tweetsMeta.years && tweetsMeta.years.length > 0
         <a href={`/archive/blog/${rediscovered.id}`} class="editorial-text-link">Read from the archive →</a>
       </section>
     )}
-
-    <div class="chapter-divider" aria-hidden="true">
-      <span></span>
-      <svg viewBox="0 0 24 24" width="16" height="16">
-        <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8Z" fill="none" stroke="currentColor" stroke-width="1.5" />
-      </svg>
-      <span></span>
-    </div>
-
-    <section class="editorial-index" aria-labelledby="site-index-heading">
-      <header class="editorial-section-head">
-        <div>
-          <span class="editorial-kicker">The rest of the cabinet</span>
-          <h2 id="site-index-heading">Keep wandering.</h2>
-        </div>
-        <p>Every room in the house, indexed like an almanac table of contents.</p>
-      </header>
-      <nav aria-label="Explore Tomfoolery">
-        {destinations.map((item) => (
-          <a href={item.href}>
-            <span>§ {item.n}</span>
-            <strong>{item.title}</strong>
-            <i class="editorial-index__leader" aria-hidden="true"></i>
-            <small>{item.note}</small>
-            <b aria-hidden="true">↗</b>
-          </a>
-        ))}
-      </nav>
-    </section>
   </div>
 
 

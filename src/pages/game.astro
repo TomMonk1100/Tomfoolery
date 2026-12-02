@@ -40,16 +40,12 @@ import Layout from '../layouts/Layout.astro';
                handles overflow on the narrowest phones exactly like the
                other chips. -->
           <div class="flight-panel pointer-events-none" aria-label="Flight instruments">
-            <div class="flight-mission pointer-events-auto"><span>MISSION</span><b><span data-hud="level">1</span> / <span data-hud="best">—</span></b></div>
+            <div class="flight-mission pointer-events-auto"><span>LVL</span><b><span data-hud="level">1</span></b></div>
             <div class="flight-vitals">
               <div><span>FUEL</span><b data-hud="fuel">100</b><i><i data-hud="fuel-bar" style="width:100%"></i></i></div>
-              <div><span>ALT</span><b data-hud="altitude">—</b></div>
-              <div><span>DESCENT</span><b data-hud="speed">0 u/s</b></div>
-              <div><span>DRIFT</span><b data-hud="drift">0 u/s</b></div>
-              <div><span>ATTITUDE</span><b data-hud="attitude">0°</b></div>
+              <div><span>SPEED</span><b data-hud="speed">0 u/s</b></div>
               <div><span>STREAK</span><b data-hud="streak">—</b></div>
             </div>
-            <div class="flight-status"><span>LANDING</span><b data-hud="landing">APPROACH</b></div>
             <button type="button" data-settings class="flight-settings pointer-events-auto" aria-label="Open flight settings">≡</button>
           </div>
 

@@ -346,7 +346,8 @@
 }
 
 /* Theater / Expanded & Native Fullscreen Sky Mode */
-:root.is-sky-expanded {
+:root.is-sky-expanded,
+:root.is-sky-expanded body {
   overflow: hidden;
 }
 
@@ -365,7 +366,7 @@
   position: fixed;
   inset: 0;
   z-index: 190;
-  background: rgba(8, 12, 20, 0.82);
+  background: rgba(8, 12, 20, 0.84);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -376,41 +377,56 @@
 
 .sunroom-workbench__window-wrap.is-expanded {
   position: fixed;
-  inset: clamp(0.6rem, 2vw, 1.4rem);
+  inset: clamp(0.5rem, 1.4vw, 1.15rem);
   z-index: 200;
-  max-width: 1680px;
+  max-width: 1760px;
   margin-inline: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: clamp(0.6rem, 1.2vw, 0.95rem);
-  background: color-mix(in oklch, var(--color-canvas) 95%, transparent);
+  gap: 0.55rem;
+  padding: clamp(0.55rem, 1vw, 0.8rem);
+  background: color-mix(in oklch, var(--color-canvas) 96%, transparent);
   border: 1px solid var(--color-line);
-  border-radius: 20px;
+  border-radius: 18px;
   box-shadow: 0 36px 96px -20px rgba(0, 0, 0, 0.78);
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .sunroom-workbench__window-wrap.is-expanded .sunroom-vista {
-  flex: 1 1 auto;
-  min-height: 260px;
+  flex: 1 1 0%;
+  min-height: 0;
   display: flex;
+  flex-direction: column;
 }
 
 .sunroom-workbench__window-wrap.is-expanded .sunroom-vista__viewport {
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   width: 100%;
-  height: 100%;
+  height: auto;
+  min-height: 0;
   aspect-ratio: auto;
-  min-height: 260px;
+}
+
+.sunroom-workbench__window-wrap.is-expanded .sunroom-vista__actions {
+  top: 0.75rem;
+  bottom: auto;
+  right: 0.75rem;
 }
 
 .sunroom-workbench__window-wrap.is-expanded .sunroom-deck {
   flex: 0 0 auto;
+  padding: 0.55rem 0.8rem;
+  max-height: 26vh;
+  overflow-y: auto;
+}
+
+.sunroom-workbench__window-wrap.is-expanded .sunroom-deck__wx,
+.sunroom-workbench__window-wrap.is-expanded .sunroom-deck__sky-row {
+  display: none;
 }
 
 .sunroom-workbench__window-wrap.is-expanded .sunroom-vista__telemetry {
-  max-width: calc(100% - 14.5rem);
+  max-width: calc(100% - 2rem);
 }
 
 .sunroom-workbench__window-wrap:fullscreen {
@@ -419,8 +435,36 @@
   max-width: none;
   border-radius: 0;
   border: none;
-  padding: 0.85rem;
+  padding: 0.65rem;
   background: var(--color-canvas);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sunroom-workbench__window-wrap:fullscreen .sunroom-vista {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sunroom-workbench__window-wrap:fullscreen .sunroom-vista__viewport {
+  flex: 1 1 0%;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.sunroom-workbench__window-wrap:fullscreen .sunroom-deck {
+  flex: 0 0 auto;
+  padding: 0.5rem 0.75rem;
+}
+
+.sunroom-workbench__window-wrap:fullscreen .sunroom-deck__wx,
+.sunroom-workbench__window-wrap:fullscreen .sunroom-deck__sky-row {
+  display: none;
 }
 
 /* Sleek Observatory Deck (Paper / Golden / Night native surfaces) */

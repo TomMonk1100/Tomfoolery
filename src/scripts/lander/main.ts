@@ -395,7 +395,7 @@ export function initLanderGame(root: HTMLElement) {
   // ship slightly above the viewport center and clamping the view to the
   // world bounds so the prerendered layers always fill the screen. Render-
   // only: physics, input, and the DOM HUD are untouched.
-  const CAM_MAX_ZOOM = 1.6;
+  const CAM_MAX_ZOOM = 1.12;
   let camZoom = 1, camX = 0, camY = 0, camLastT = 0;
   function updateCamera(t: number) {
     if (state === 'paused') { camLastT = t; return; }
@@ -648,23 +648,11 @@ export function initLanderGame(root: HTMLElement) {
     callouts = [];
     music.ensure();
     loadLevel(0);
-    if (!needsReadyDeck) {
-      state = 'playing';
-      setOverlay(null);
-      applySound();
-      if (musicOn) music.start();
-      return;
-    }
-    state = 'ready';
-    setOverlay(`
-      <div class="mission-ready mission-ready--dock text-center max-w-sm mx-auto">
-        <p class="mission-kicker">flight deck · level 1</p>
-        <h2>Find the station.</h2>
-        <p>The approach panel is live. Green means your descent and attitude are safe.</p>
-        <div class="mission-readout"><span>PAD</span><b>CHEVRONS LIT</b><span>MODE</span><b>${DIFF_MODS[difficulty].label.toUpperCase()}</b></div>
-        <button data-action="begin-descent" data-autofocus class="mission-primary">begin descent</button>
-        <button data-action="lesson" class="mission-link">show the quick flight lesson</button>
-      </div>`);
+    needsReadyDeck = false;
+    state = 'playing';
+    setOverlay(null);
+    applySound();
+    if (musicOn) music.start();
   }
 
   function beginDescent() {
@@ -700,7 +688,7 @@ export function initLanderGame(root: HTMLElement) {
     // the HUD. height*0.05 gives a meaningfully higher spawn (and scales up
     // nicely on taller/desktop canvases), clamped to a 40px floor so it
     // never tucks in under the HUD on short screens.
-    ship.y = Math.max(40, height * 0.05);
+    ship.y = Math.max(84, height * 0.14);
     ship.vx = (Math.random() - 0.5) * 20;
     ship.vy = 10;
     ship.angle = 0;
@@ -1270,16 +1258,18 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Responsive rotational inertia: manual input targets a bounded angular
-    // velocity, then eases into a short, deliberate settle on release.
-    const targetOmega = ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 2.6 * stats.rotMult;
+    // Crisp, snappy rotation with subtle upright settle near 0° when releasing keys
+    const targetOmega = ((input.right ? 1 : 0) - (input.left ? 1 : 0)) * 3.6 * stats.rotMult;
     if (valkyrieActive && terrain) {
       runValkyrieAutopilot(effPdt);
       ship.omega = 0;
     } else {
-      const response = targetOmega === 0 ? 24 : 18;
+      const response = targetOmega === 0 ? 42 : 36;
       ship.omega += (targetOmega - ship.omega) * (1 - Math.exp(-response * effPdt));
       ship.angle = normalizeAngle(ship.angle + clampRotationDelta(ship.omega * effPdt));
+      if (targetOmega === 0 && Math.abs(ship.angle) < 0.055 && Math.abs(ship.omega) < 0.25) {
+        ship.angle *= Math.exp(-18 * effPdt);
+      }
     }
 
     // --- §4.2 Mass & drag model -------------------------------------------
@@ -1319,9 +1309,12 @@ export function initLanderGame(root: HTMLElement) {
       ship.vy = (dy / d) * speed;
     }
 
-    // Thrust
-    const throttleRate = input.thrust && ship.fuel > 0 ? 1 / 0.06 : -1 / 0.04;
-    ship.throttle = Math.max(0, Math.min(1, ship.throttle + throttleRate * effPdt));
+    // Zero-lag thrust: immediate ignition on press, crisp cutoff on release
+    if (input.thrust && ship.fuel > 0 && !valkyrieActive) {
+      ship.throttle = 1;
+    } else {
+      ship.throttle = Math.max(0, ship.throttle - (1 / 0.025) * effPdt);
+    }
     if (ship.fuel <= 0 || valkyrieActive) ship.throttle = 0;
     ship.thrusting = ship.throttle > 0 && ship.fuel > 0 && !valkyrieActive;
     const autopilotThrusting = valkyrieActive && valkyrieThrustOn;
@@ -1806,7 +1799,7 @@ export function initLanderGame(root: HTMLElement) {
     audio.crash();
     haptic([40, 30, 60]);
     state = 'crashed';
-    crashTimerId = window.setTimeout(showCrashScreen, 600);
+    crashTimerId = window.setTimeout(showCrashScreen, 320);
   }
 
   function handleTouchdown(groundY: number) {
@@ -1951,7 +1944,7 @@ export function initLanderGame(root: HTMLElement) {
       ship.vx = 0; ship.vy = 0; ship.angle = 0; ship.omega = 0; ship.throttle = 0;
       landingSquishT = 0.36;
       state = 'levelComplete';
-      celebrateT = 1.25;
+      celebrateT = 0.65;
       // levelIndex is advanced by loadLevel(levelIndex + levelsAdvanced) —
       // stash the target so showLevelComplete's "pick an upgrade" flow (and
       // skipUpgrade) both advance by the right amount for Big Crunch.
@@ -2302,18 +2295,13 @@ export function initLanderGame(root: HTMLElement) {
     setOverlay(`
       <div class="text-center">
         <p class="badge badge-signal">landed — level ${levelIndex + 1} clear</p>
-        <h2 class="font-display text-3xl font-semibold mt-2">Pick one</h2>
-        <p class="text-xs text-muted mt-1">Every boon has a cost. Rarer finds, bigger swings — gold ones are an event.</p>
-        <div class="flex items-center justify-center gap-3 mt-3 max-w-sm mx-auto">
-          <div class="upg-timerbar flex-1"><div data-upg-bar style="width:100%"></div></div>
-          <span class="font-mono text-sm tabular-nums" data-upg-secs>${UPGRADE_PICK_SECONDS}</span>
-        </div>
+        <h2 class="font-display text-3xl font-semibold mt-2">Pick an upgrade</h2>
+        <p class="text-xs text-muted mt-1">Take your time — choose a module or travel light for bonus stardust.</p>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5" data-upgrade-choices style="grid-auto-rows:1fr;"></div>
         <button data-action="skip-upgrade" class="mt-4 text-xs font-mono text-muted hover:text-ink transition-colors cursor-pointer underline underline-offset-2">▶ skip — travel light · +15✨</button>
       </div>
     `);
     renderUpgradeChoices();
-    startUpgradeCountdown();
   }
 
   function startUpgradeCountdown() {
@@ -2821,6 +2809,16 @@ export function initLanderGame(root: HTMLElement) {
     if (state === 'playing' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
       e.preventDefault();
     }
+    if (state === 'crashed' && !e.repeat && (e.key === 'r' || e.key === 'R' || e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      startRun(dailyMode);
+      return;
+    }
+    if (state === 'start' && !e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      startRun(false);
+      return;
+    }
     if (e.key === 'Escape' && state === 'levelComplete') {
       // §5.3: Escape triggers skip while the upgrade-choice overlay is open.
       skipUpgrade();
@@ -3076,7 +3074,7 @@ export function initLanderGame(root: HTMLElement) {
     // after everything else on the ground but before the ship itself — the
     // engine visibly lights the ground on descent, and the shadow is the
     // single biggest depth cue in the game (also doubles as a landing aid).
-    const shipThrustT = Math.min(1, thrustHeldT / 0.25);
+    const shipThrustT = Math.min(1, thrustHeldT / 0.05);
     if (terrain && (state === 'playing' || state === 'levelComplete' || state === 'paused')) {
       const groundYNow = terrainYAt(terrain.points, ship.x);
       const altNow2 = groundYNow - ship.y;
@@ -3131,6 +3129,8 @@ export function initLanderGame(root: HTMLElement) {
         terrain,
         sampleGroundY: (px) => terrainYAt(terrain.points, px),
         padBonus: stats.padBonus,
+        dt: 0.12,
+        maxSteps: 7,
       });
       drawTrajectoryArc(ctx, preview, t);
     }
@@ -3154,10 +3154,6 @@ export function initLanderGame(root: HTMLElement) {
         degraded: perfGuard.degraded, invulnT,
       });
       ctx.restore();
-    }
-
-    if (state === 'playing' && terrain) {
-      drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t);
     }
 
     drawShockwaves(ctx, shockwaves, perfGuard.degraded);
@@ -3492,11 +3488,6 @@ export function initLanderGame(root: HTMLElement) {
       ctx.fillText(toast.text, width / 2, ty + 2);
       ctx.restore();
     });
-
-    // v13 peripheral speed lines when diving fast
-    if (state === 'playing') {
-      drawSpeedLines(ctx, width, height, Math.hypot(ship.vx, ship.vy), t, perfGuard.degraded);
-    }
 
     // v12 Commit 1: vignette — LAST draw call, screen-space, one drawImage.
     if (vignetteCanvas) ctx.drawImage(vignetteCanvas, 0, 0);
