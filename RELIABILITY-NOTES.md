@@ -23,7 +23,7 @@ Updated September 4, 2026 with the `/api/scores` function changes.
   system; separate serverless instances can have separate counters, and the
   client still supplies the score.
 
-Focused regression coverage lives in `netlify/functions/scores.test.mjs` and
+Focused regression coverage lives in `netlify/tests/scores.test.mjs` and
 covers invalid payloads, bounded bodies, existing-score retention, corrupt
 legacy data, and concurrent conditional-write conflicts. The package test
 script includes the function tests so `npm run verify` runs them.

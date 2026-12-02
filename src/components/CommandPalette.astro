@@ -44,6 +44,7 @@
 
 <script>
   import { applySkyMode, type SkyMode } from '../scripts/atmosphere';
+  import { navigate } from 'astro:transitions/client';
 
   interface SearchItem {
     id: string;
@@ -238,7 +239,11 @@
       if (item.action) {
         item.action();
       } else {
-        window.location.assign(item.href);
+        try {
+          navigate(item.href);
+        } catch {
+          window.location.assign(item.href);
+        }
       }
     }
 

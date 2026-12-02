@@ -30,12 +30,12 @@ export const GET: APIRoute = async () => {
       keywords: 'home index sky weather moon iss sunset breckenridge texas almanac',
     },
     {
-      id: 'room-outside',
-      title: 'Outside — Live Breckenridge Sky',
+      id: 'room-sky-window',
+      title: 'Sky Window — Live 360° Breckenridge Sky',
       section: 'Room',
-      href: '/#outside-band',
-      summary: 'Live solar arc, moon phase, temperature curve, UV, wind, and ISS passes.',
-      keywords: 'outside weather sky sun moon sunset sunrise astronomy stars forecast',
+      href: '/#sky-window',
+      summary: 'Interactive 360° live Breckenridge sky window with real-time weather and astronomy telemetry.',
+      keywords: 'sky window outside weather 360 degrees sun moon astronomy forecast telemetry breckenridge',
     },
     {
       id: 'room-now',

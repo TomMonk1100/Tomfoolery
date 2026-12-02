@@ -6,7 +6,12 @@
  * daylight-saving boundary falls inside the chart.
  */
 
-import type { RibbonWindow } from './ribbon';
+export interface RibbonWindow {
+  start: Date;
+  end: Date;
+  durationMinutes: number;
+  focusMinute: number;
+}
 
 const HOUR_MS = 60 * 60_000;
 const STORM_CODES = new Set([65, 82, 95, 96, 99]);

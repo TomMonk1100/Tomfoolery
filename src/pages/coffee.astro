@@ -38,6 +38,48 @@ const photos = [
   newPhoto('latte-rosetta-closeup', 1050, 1400, 480, 'A close view of a layered latte art leaf that ends in a tiny smiling face.', 'A tiny smile at the end.'),
   newPhoto('latte-bear-handheld', 1050, 1400, 480, 'A hand holding a white cup with a bear face in its latte foam.', 'Bear to go.'),
 ];
+
+type CoffeeFilterKey = 'all' | 'rosettas' | 'snoopy' | 'faces' | 'scout';
+type CoffeeCategory = Exclude<CoffeeFilterKey, 'all'>;
+
+const PHOTO_CATEGORIES: Record<string, readonly CoffeeCategory[]> = {
+  '/images/coffee/latte-snoopy-flower.webp': ['snoopy'],
+  '/images/coffee/latte-rosetta-doorway.webp': ['rosettas'],
+  '/images/coffee/latte-bear-face.webp': ['faces'],
+  '/images/coffee/latte-breakfast.webp': ['faces'],
+  '/images/coffee/latte-smile-desk.webp': ['faces'],
+  '/images/coffee/latte-with-scout.webp': ['rosettas', 'scout'],
+  '/images/coffee/latte-dog-flower.webp': ['snoopy'],
+  '/images/coffee/latte-quiet-face.webp': ['faces'],
+  '/images/coffee/latte-desk-rosetta.webp': ['rosettas'],
+  '/images/coffee/latte-smile-blue-cup.webp': ['faces'],
+  '/images/coffee/latte-with-flowers.webp': ['faces'],
+  '/images/coffee/latte-rosetta-cards.webp': ['rosettas'],
+  '/images/coffee/latte-rosetta.webp': ['rosettas'],
+  '/images/coffee/latte-sleepy-face.webp': ['faces'],
+  '/images/coffee/latte-doodle-hi.webp': ['snoopy'],
+  '/images/coffee/latte-ghost-smile.webp': ['faces'],
+  '/images/coffee/latte-avocado-toast.webp': ['faces'],
+  '/images/coffee/latte-heart-brown-cup.webp': ['rosettas'],
+  '/images/coffee/latte-doodle-heart.webp': ['snoopy'],
+  '/images/coffee/latte-snoopy-hi.webp': ['snoopy'],
+  '/images/coffee/latte-soft-face.webp': ['faces'],
+  '/images/coffee/latte-rosetta-closeup.webp': ['rosettas', 'faces'],
+  '/images/coffee/latte-bear-handheld.webp': ['faces'],
+};
+
+const taggedPhotos = photos.map((photo) => ({
+  ...photo,
+  categories: PHOTO_CATEGORIES[photo.src] ?? [],
+}));
+
+const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
+  { key: 'all', label: 'All' },
+  { key: 'rosettas', label: 'Rosettas' },
+  { key: 'snoopy', label: 'Snoopy & Dogs' },
+  { key: 'faces', label: 'Faces' },
+  { key: 'scout', label: 'With Scout' },
+];
 ---
 
 <Layout
@@ -61,9 +103,38 @@ const photos = [
       </div>
     </header>
 
+    <div class="editorial-coffee__filter-bar">
+      <div class="editorial-coffee__filters" role="group" aria-label="Filter latte art photographs">
+        {FILTERS.map((filter) => {
+          const count =
+            filter.key === 'all'
+              ? taggedPhotos.length
+              : taggedPhotos.filter((p) => p.categories.includes(filter.key as CoffeeCategory)).length;
+          return (
+            <button
+              type="button"
+              class="editorial-coffee__filter"
+              data-coffee-filter={filter.key}
+              aria-pressed={filter.key === 'all' ? 'true' : 'false'}
+            >
+              <span>{filter.label}</span>
+              <span class="editorial-coffee__filter-count" aria-hidden="true">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p class="editorial-coffee__filter-status" data-coffee-filter-status aria-live="polite">
+        Showing all {photos.length} photographs
+      </p>
+    </div>
+
     <div class="editorial-coffee__grid" data-gallery>
-      {photos.map((photo, index) => (
-        <figure class:list={['editorial-gallery-item', 'reveal', index === 0 && 'editorial-gallery-item--lead']}>
+      {taggedPhotos.map((photo, index) => (
+        <figure
+          class:list={['editorial-gallery-item', 'reveal', index === 0 && 'editorial-gallery-item--lead']}
+          data-gallery-item
+          data-categories={photo.categories.join(',')}
+        >
           <button
             type="button"
             data-gallery-open={String(index)}
@@ -72,7 +143,7 @@ const photos = [
             <img
               src={photo.src}
               srcset={photo.srcset}
-              sizes={index === 0 ? '(min-width: 900px) 58vw, calc(100vw - 3rem)' : '(min-width: 900px) 28vw, calc(100vw - 3rem)'}
+              sizes="(min-width: 900px) 30vw, (min-width: 560px) 46vw, calc(100vw - 3rem)"
               width={photo.width}
               height={photo.height}
               alt={photo.alt}
@@ -89,14 +160,14 @@ const photos = [
 
     <dialog class="editorial-viewer editorial-viewer--ceramic" data-gallery-dialog="coffee" aria-label="Coffee photograph viewer">
       <div class="editorial-viewer__bar">
-        <p data-gallery-count>Photograph 1 of {photos.length}</p>
+        <p data-gallery-count aria-live="polite">Photograph 1 of {photos.length}</p>
         <button type="button" data-gallery-close aria-label="Close image viewer">Close ✕</button>
       </div>
       <figure class="editorial-viewer__figure">
         <div class="editorial-viewer__mat">
           <img data-gallery-image src={photos[0].src} alt={photos[0].alt} />
         </div>
-        <figcaption class="editorial-viewer__caption" data-gallery-caption>{photos[0].caption}</figcaption>
+        <figcaption class="editorial-viewer__caption" data-gallery-caption aria-live="polite">{photos[0].caption}</figcaption>
       </figure>
       <div class="editorial-viewer__nav">
         <button type="button" data-gallery-prev>← Previous</button>
@@ -104,7 +175,7 @@ const photos = [
       </div>
     </dialog>
 
-    <script type="application/json" data-gallery-data="coffee" set:html={JSON.stringify(photos)}></script>
+    <script type="application/json" data-gallery-data="coffee" set:html={JSON.stringify(taggedPhotos)}></script>
   </article>
 
   <style>
@@ -124,7 +195,109 @@ const photos = [
       justify-content: center;
     }
 
-    /* Ceramic mat full-bleed spread viewer styling */
+    /* Filter pills bar */
+    .editorial-coffee__filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem 1.25rem;
+      margin-top: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .editorial-coffee__filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .editorial-coffee__filter {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 0.5rem 0.95rem;
+      border-radius: 999px;
+      border: 1px solid color-mix(in oklch, var(--color-line) 80%, var(--color-ink));
+      background: var(--mat-paper, var(--color-surface-2));
+      color: var(--color-ink);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+    .editorial-coffee__filter:hover {
+      border-color: var(--color-accent-ink);
+      background: color-mix(in oklch, var(--mat-paper, var(--color-surface-2)) 75%, var(--color-accent) 14%);
+    }
+    .editorial-coffee__filter[aria-pressed="true"] {
+      background: var(--color-ink);
+      color: var(--color-canvas);
+      border-color: var(--color-ink);
+    }
+    .editorial-coffee__filter:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+    .editorial-coffee__filter-count {
+      opacity: 0.68;
+      font-size: 0.68rem;
+    }
+    .editorial-coffee__filter-status {
+      margin: 0;
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    /* Natural aspect ratio gallery grid (no cropping of portrait or landscape frames) */
+    .editorial-coffee__grid {
+      margin-top: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
+      gap: 1.25rem;
+      align-items: start;
+    }
+    .editorial-coffee__grid .editorial-gallery-item {
+      grid-column: auto;
+      grid-row: auto;
+      margin-bottom: 0;
+    }
+    .editorial-coffee__grid .editorial-gallery-item[hidden] {
+      display: none;
+    }
+    .editorial-coffee__grid .editorial-gallery-item button {
+      background: var(--mat-paper, var(--color-surface-2));
+      border-color: var(--mat-paper, var(--color-surface-2));
+    }
+    .editorial-coffee__grid .editorial-gallery-item img,
+    .editorial-coffee__grid .editorial-gallery-item--lead img {
+      width: 100%;
+      height: auto;
+      aspect-ratio: auto;
+      object-fit: contain;
+    }
+
+    /* Ceramic mat full-bleed spread viewer (native top-layer dialog, crisp CSS animation) */
+    @keyframes coffee-viewer-in {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    @keyframes coffee-viewer-backdrop-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
     .editorial-viewer--ceramic {
       width: min(92vw, 66rem);
       height: min(90dvh, 52rem);
@@ -139,9 +312,15 @@ const photos = [
         0 2px 6px rgba(22, 16, 10, 0.12);
       gap: 0.75rem;
     }
+    .editorial-viewer--ceramic[open] {
+      animation: coffee-viewer-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
     .editorial-viewer--ceramic::backdrop {
       background: rgba(24, 18, 12, 0.62);
       backdrop-filter: blur(6px);
+    }
+    .editorial-viewer--ceramic[open]::backdrop {
+      animation: coffee-viewer-backdrop-in 180ms ease-out both;
     }
     :global(:root[data-sky-theme="night"]) .editorial-viewer--ceramic::backdrop {
       background: rgba(8, 11, 16, 0.82);
@@ -185,6 +364,7 @@ const photos = [
       grid-template-rows: minmax(0, 1fr) auto;
       gap: 0.75rem;
       place-items: stretch;
+      touch-action: pan-y;
     }
     .editorial-viewer--ceramic .editorial-viewer__mat {
       min-height: 0;
@@ -193,7 +373,7 @@ const photos = [
       place-items: center;
       border-radius: 8px;
       border: 1px solid var(--color-line);
-      background: var(--color-surface-2);
+      background: var(--mat-paper, var(--color-surface-2));
       box-shadow: inset 0 1px 0 color-mix(in oklch, var(--color-canvas) 60%, transparent);
       overflow: hidden;
     }
@@ -212,6 +392,16 @@ const photos = [
       line-height: 1.5;
       text-align: center;
     }
+    @media (prefers-reduced-motion: reduce) {
+      .editorial-viewer--ceramic[open],
+      .editorial-viewer--ceramic[open]::backdrop {
+        animation: none;
+      }
+      .editorial-coffee__filter,
+      .editorial-viewer--ceramic button {
+        transition: none;
+      }
+    }
     @media (max-width: 640px) {
       .editorial-viewer--ceramic {
         width: 100vw;
@@ -229,34 +419,91 @@ const photos = [
     let cleanupCoffeePage: (() => void) | null = null;
 
     function setupCoffeeGallery() {
-      if (cleanupCoffeePage) cleanupCoffeePage();
+      if (cleanupCoffeePage) {
+        cleanupCoffeePage();
+        cleanupCoffeePage = null;
+      }
 
       const dialog = document.querySelector<HTMLDialogElement>('[data-gallery-dialog="coffee"]');
       const dataEl = document.querySelector<HTMLScriptElement>('[data-gallery-data="coffee"]');
       if (!dialog || !dataEl || dialog.dataset.ready) return;
       dialog.dataset.ready = 'true';
 
-      const photos: Array<{ src: string; alt: string; caption: string }> = JSON.parse(dataEl.textContent || '[]');
-      if (photos.length === 0) return;
+      const photos: Array<{ src: string; alt: string; caption: string; categories?: string[] }> = JSON.parse(
+        dataEl.textContent || '[]'
+      );
+      if (photos.length === 0) {
+        delete dialog.dataset.ready;
+        return;
+      }
+
+      const controller = new AbortController();
+      const { signal } = controller;
 
       const image = dialog.querySelector<HTMLImageElement>('[data-gallery-image]');
       const caption = dialog.querySelector<HTMLElement>('[data-gallery-caption]');
       const count = dialog.querySelector<HTMLElement>('[data-gallery-count]');
       const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-close]');
-      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const prevBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-prev]');
+      const nextBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-next]');
+      const figureEl = dialog.querySelector<HTMLElement>('.editorial-viewer__figure') ?? dialog;
+
+      const filterButtons = document.querySelectorAll<HTMLButtonElement>('[data-coffee-filter]');
+      const filterStatus = document.querySelector<HTMLElement>('[data-coffee-filter-status]');
+      const galleryItems = document.querySelectorAll<HTMLElement>('[data-gallery-item]');
       const preloaded = new Set<string>();
 
-      let current = 0;
-      let openedIndex = 0;
-      let isTransitioning = false;
+      let activeFilter = 'all';
+      let visibleIndices: number[] = photos.map((_, i) => i);
+      let currentPos = 0;
       let returnFocus: HTMLElement | null = null;
-      let activeMorphSource: HTMLImageElement | null = null;
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let trackingTouch = false;
 
-      const canMorph = () =>
-        typeof document.startViewTransition === 'function' && !reducedMotionQuery.matches;
+      const filterLabels: Record<string, string> = {
+        all: 'all',
+        rosettas: 'Rosettas',
+        snoopy: 'Snoopy & Dogs',
+        faces: 'Faces',
+        scout: 'With Scout',
+      };
 
-      const preload = (index: number) => {
-        const target = photos[(index + photos.length) % photos.length];
+      const applyFilter = (key: string) => {
+        activeFilter = key;
+        const nextVisible: number[] = [];
+
+        galleryItems.forEach((item, index) => {
+          const cats = (item.dataset.categories || '').split(',').filter(Boolean);
+          const matches = key === 'all' || cats.includes(key);
+          item.hidden = !matches;
+          if (matches) {
+            item.classList.add('is-visible');
+            nextVisible.push(index);
+          }
+        });
+
+        visibleIndices = nextVisible.length > 0 ? nextVisible : photos.map((_, i) => i);
+
+        filterButtons.forEach((btn) => {
+          const isMatch = btn.dataset.coffeeFilter === activeFilter;
+          btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+        });
+
+        if (filterStatus) {
+          const label = filterLabels[activeFilter] ?? activeFilter;
+          const total = nextVisible.length;
+          filterStatus.textContent =
+            activeFilter === 'all'
+              ? `Showing all ${total} photographs`
+              : `Showing ${total} ${label} ${total === 1 ? 'photograph' : 'photographs'}`;
+        }
+      };
+
+      const preload = (pos: number) => {
+        if (visibleIndices.length === 0) return;
+        const photoIdx = visibleIndices[(pos + visibleIndices.length) % visibleIndices.length];
+        const target = photos[photoIdx];
         if (!target || preloaded.has(target.src)) return;
         preloaded.add(target.src);
         const img = new Image();
@@ -264,175 +511,157 @@ const photos = [
         img.src = target.src;
       };
 
-      const show = (index: number) => {
-        current = (index + photos.length) % photos.length;
-        const photo = photos[current];
+      const showPosition = (pos: number) => {
+        if (visibleIndices.length === 0) return;
+        currentPos = (pos + visibleIndices.length) % visibleIndices.length;
+        const photoIdx = visibleIndices[currentPos];
+        const photo = photos[photoIdx];
+        if (!photo) return;
         if (image) {
           image.src = photo.src;
           image.alt = photo.alt;
         }
         if (caption) caption.textContent = photo.caption;
-        if (count) count.textContent = `Photograph ${current + 1} of ${photos.length}`;
-        preload(current - 1);
-        preload(current + 1);
+        if (count) count.textContent = `Photograph ${currentPos + 1} of ${visibleIndices.length}`;
+        preload(currentPos - 1);
+        preload(currentPos + 1);
       };
 
-      const clearMorphNames = () => {
-        if (image) image.style.viewTransitionName = '';
-        if (activeMorphSource) {
-          activeMorphSource.style.viewTransitionName = '';
-          activeMorphSource = null;
-        }
-      };
-
-      const openSpread = (index: number, trigger: HTMLElement, sourceImg: HTMLImageElement | null) => {
-        if (dialog.open || isTransitioning) return;
+      const openSpread = (photoIndex: number, trigger: HTMLElement) => {
+        if (dialog.open) return;
         returnFocus = trigger;
-        openedIndex = (index + photos.length) % photos.length;
-        clearMorphNames();
-
-        if (!canMorph() || !sourceImg || !image) {
-          show(openedIndex);
-          dialog.showModal();
-          closeBtn?.focus({ preventScroll: true });
-          return;
-        }
-
-        const vtName = `coffee-photo-${openedIndex}`;
-        isTransitioning = true;
-        activeMorphSource = sourceImg;
-        sourceImg.style.viewTransitionName = vtName;
-
-        try {
-          const transition = document.startViewTransition(() => {
-            sourceImg.style.viewTransitionName = '';
-            show(openedIndex);
-            dialog.showModal();
-            image.style.viewTransitionName = vtName;
-          });
-          transition.updateCallbackDone.then(() => closeBtn?.focus({ preventScroll: true })).catch(() => {});
-          transition.finished
-            .catch(() => {})
-            .finally(() => {
-              sourceImg.style.viewTransitionName = '';
-              image.style.viewTransitionName = '';
-              activeMorphSource = null;
-              isTransitioning = false;
-            });
-        } catch {
-          clearMorphNames();
-          isTransitioning = false;
-          show(openedIndex);
-          if (!dialog.open) dialog.showModal();
-          closeBtn?.focus({ preventScroll: true });
-        }
+        const pos = visibleIndices.indexOf(photoIndex);
+        showPosition(pos >= 0 ? pos : 0);
+        dialog.showModal();
+        closeBtn?.focus({ preventScroll: true });
       };
 
       const closeSpread = () => {
-        if (!dialog.open || isTransitioning) return;
-
-        const destImg = document.querySelector<HTMLImageElement>(`[data-gallery-open="${current}"] img`);
-        const canUseDest = Boolean(destImg && destImg.isConnected && destImg.offsetParent !== null);
-
-        if (!canMorph() || !image || !destImg || !canUseDest) {
-          clearMorphNames();
-          dialog.close();
-          return;
-        }
-
-        const vtName = `coffee-photo-${current}`;
-        isTransitioning = true;
-        activeMorphSource = destImg;
-        image.style.viewTransitionName = vtName;
-
-        try {
-          const transition = document.startViewTransition(() => {
-            image.style.viewTransitionName = '';
-            dialog.close();
-            destImg.style.viewTransitionName = vtName;
-          });
-          transition.finished
-            .catch(() => {})
-            .finally(() => {
-              destImg.style.viewTransitionName = '';
-              image.style.viewTransitionName = '';
-              activeMorphSource = null;
-              isTransitioning = false;
-            });
-        } catch {
-          clearMorphNames();
-          isTransitioning = false;
-          if (dialog.open) dialog.close();
-        }
+        if (!dialog.open) return;
+        dialog.close();
       };
 
-      const openButtons = document.querySelectorAll<HTMLButtonElement>('[data-gallery-open]');
-      const openHandlers = new Map<HTMLButtonElement, () => void>();
-
-      openButtons.forEach((button) => {
-        const idx = Number(button.getAttribute('data-gallery-open'));
-        const img = button.querySelector<HTMLImageElement>('img');
-        const handler = () => openSpread(idx, button, img);
-        button.addEventListener('click', handler);
-        openHandlers.set(button, handler);
+      filterButtons.forEach((btn) => {
+        btn.addEventListener(
+          'click',
+          () => {
+            const key = btn.dataset.coffeeFilter || 'all';
+            applyFilter(key);
+          },
+          { signal }
+        );
       });
 
-      const prevBtn = dialog.querySelector('[data-gallery-prev]');
-      const nextBtn = dialog.querySelector('[data-gallery-next]');
-      const closeDialogBtn = dialog.querySelector('[data-gallery-close]');
+      document.querySelectorAll<HTMLButtonElement>('[data-gallery-open]').forEach((button) => {
+        const idx = Number(button.getAttribute('data-gallery-open') || 0);
+        button.addEventListener('click', () => openSpread(idx, button), { signal });
+      });
 
-      const onPrev = () => show(current - 1);
-      const onNext = () => show(current + 1);
-      const onCloseClick = () => closeSpread();
-      const onBackdropClick = (event: MouseEvent) => { if (event.target === dialog) closeSpread(); };
-      const onKeydown = (event: KeyboardEvent) => {
-        if (event.key === 'ArrowLeft') { event.preventDefault(); show(current - 1); }
-        if (event.key === 'ArrowRight') { event.preventDefault(); show(current + 1); }
-        if (event.key === 'Escape') { event.preventDefault(); closeSpread(); }
-      };
-      const onCancel = (event: Event) => { event.preventDefault(); closeSpread(); };
-      const onCloseEvent = () => returnFocus?.focus();
+      prevBtn?.addEventListener('click', () => showPosition(currentPos - 1), { signal });
+      nextBtn?.addEventListener('click', () => showPosition(currentPos + 1), { signal });
+      closeBtn?.addEventListener('click', () => closeSpread(), { signal });
 
-      prevBtn?.addEventListener('click', onPrev);
-      nextBtn?.addEventListener('click', onNext);
-      closeDialogBtn?.addEventListener('click', onCloseClick);
-      dialog.addEventListener('click', onBackdropClick);
-      dialog.addEventListener('keydown', onKeydown);
-      dialog.addEventListener('cancel', onCancel);
-      dialog.addEventListener('close', onCloseEvent);
+      dialog.addEventListener(
+        'click',
+        (event) => {
+          if (event.target === dialog) closeSpread();
+        },
+        { signal }
+      );
 
-      // Touch swipe support on dialog figure
-      let touchStartX = 0;
-      const figureEl = dialog.querySelector('figure');
-      const onTouchStart = (e: TouchEvent) => { touchStartX = e.touches[0].clientX; };
-      const onTouchEnd = (e: TouchEvent) => {
-        const diff = e.changedTouches[0].clientX - touchStartX;
-        if (Math.abs(diff) > 50) {
-          if (diff > 0) show(current - 1);
-          else show(current + 1);
-        }
-      };
-      figureEl?.addEventListener('touchstart', onTouchStart, { passive: true });
-      figureEl?.addEventListener('touchend', onTouchEnd, { passive: true });
+      dialog.addEventListener(
+        'cancel',
+        (event) => {
+          event.preventDefault();
+          closeSpread();
+        },
+        { signal }
+      );
+
+      dialog.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            closeSpread();
+            return;
+          }
+          if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            showPosition(currentPos - 1);
+          } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            showPosition(currentPos + 1);
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            showPosition(0);
+          } else if (event.key === 'End') {
+            event.preventDefault();
+            showPosition(visibleIndices.length - 1);
+          }
+        },
+        { signal }
+      );
+
+      dialog.addEventListener(
+        'close',
+        () => {
+          if (returnFocus?.isConnected) {
+            returnFocus.focus({ preventScroll: true });
+          }
+          returnFocus = null;
+        },
+        { signal }
+      );
+
+      figureEl.addEventListener(
+        'touchstart',
+        (event) => {
+          if (event.touches.length !== 1) {
+            trackingTouch = false;
+            return;
+          }
+          trackingTouch = true;
+          touchStartX = event.touches[0].clientX;
+          touchStartY = event.touches[0].clientY;
+        },
+        { signal, passive: true }
+      );
+
+      figureEl.addEventListener(
+        'touchend',
+        (event) => {
+          if (!trackingTouch || event.changedTouches.length === 0) return;
+          trackingTouch = false;
+          const dx = event.changedTouches[0].clientX - touchStartX;
+          const dy = event.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+            showPosition(dx < 0 ? currentPos + 1 : currentPos - 1);
+          }
+        },
+        { signal, passive: true }
+      );
+
+      figureEl.addEventListener(
+        'touchcancel',
+        () => {
+          trackingTouch = false;
+        },
+        { signal, passive: true }
+      );
 
       cleanupCoffeePage = () => {
-        openHandlers.forEach((handler, btn) => btn.removeEventListener('click', handler));
-        prevBtn?.removeEventListener('click', onPrev);
-        nextBtn?.removeEventListener('click', onNext);
-        closeDialogBtn?.removeEventListener('click', onCloseClick);
-        dialog.removeEventListener('click', onBackdropClick);
-        dialog.removeEventListener('keydown', onKeydown);
-        dialog.removeEventListener('cancel', onCancel);
-        dialog.removeEventListener('close', onCloseEvent);
-        figureEl?.removeEventListener('touchstart', onTouchStart);
-        figureEl?.removeEventListener('touchend', onTouchEnd);
-        dialog.dataset.ready = '';
+        controller.abort();
+        if (dialog.open) dialog.close();
+        delete dialog.dataset.ready;
       };
-
-      window.addEventListener('astro:before-swap', cleanupCoffeePage, { once: true });
     }
 
     document.addEventListener('astro:page-load', setupCoffeeGallery);
+    document.addEventListener('astro:before-swap', () => {
+      cleanupCoffeePage?.();
+      cleanupCoffeePage = null;
+    });
     setupCoffeeGallery();
   </script>
 </Layout>

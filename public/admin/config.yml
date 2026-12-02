@@ -26,6 +26,7 @@ collections:
       - { label: Tag, name: tag, widget: select, options: ["coffee", "retreat", "life", "update", "photo"], required: false }
       - { label: Location, name: location, widget: string, required: false }
       - { label: Image, name: image, widget: image, required: false }
+      - { label: "Image Alt", name: imageAlt, widget: string, required: false }
       - { label: Body, name: body, widget: markdown }
 
   - name: art
@@ -39,6 +40,7 @@ collections:
       - { label: Category, name: category, widget: select, options: ["coffee-art", "hand-drawn", "ai-art"] }
       - { label: Date, name: date, widget: datetime, format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false, required: false }
       - { label: Image, name: image, widget: image, required: false }
+      - { label: "Image Alt", name: imageAlt, widget: string, required: false }
       - { label: Body, name: body, widget: markdown }
 
   - name: pokemon
@@ -71,5 +73,7 @@ collections:
       - { label: "Playable file (path under /projects/)", name: file, widget: string, hint: "e.g. /projects/formica.html — upload the single-file HTML to public/projects/ via git" }
       - { label: Thumbnail, name: image, widget: image, required: false }
       - { label: "Thumbnail Alt", name: imageAlt, widget: string, required: false }
+      - { label: Wing, name: wing, widget: select, options: ["number", "swarms", "critical", "earth", "senses", "workbench", "cabinet"], required: false }
+      - { label: Featured, name: featured, widget: boolean, required: false }
       - { label: "Tom's Margin Note", name: tomNote, widget: text, required: false }
       - { label: Notes, name: body, widget: markdown, required: false }

@@ -5,10 +5,13 @@
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
 import { getCollection, render } from 'astro:content';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { stripMarkdown } from '../../utils/rss.utils';
 
 export async function getStaticPaths() {
   const entryTime = (entry: { data: unknown }, collection: string) => {
-    const data = entry.data as { date?: Date; dateAcquired?: Date };
+    const data = entry.data as { date?: Date; datePublished?: Date; dateAcquired?: Date };
     const date = collection === 'pokemon' ? (data.datePublished ?? data.dateAcquired) : data.date;
     return date?.valueOf() ?? Number.NEGATIVE_INFINITY;
   };
@@ -79,33 +82,108 @@ const contextualLinks = collection === 'now'
 function fmt(date: Date) {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 }
+
+function buildMetaDescription(body: string | undefined, fallback: string, maxLength = 150): string {
+  const plain = stripMarkdown(body);
+  if (!plain) return fallback;
+  if (plain.length <= maxLength) return plain;
+  const cut = plain.slice(0, maxLength + 1);
+  const boundary = cut.replace(/\s+\S*$/, '').trimEnd();
+  return `${boundary || plain.slice(0, maxLength).trimEnd()}…`;
+}
+
+function readImageDimensions(src: string | undefined): { width: number; height: number } | null {
+  if (!src || !src.startsWith('/')) return null;
+  try {
+    const filePath = resolve(process.cwd(), 'public', src.replace(/^\/+/, ''));
+    const buf = readFileSync(filePath);
+    if (buf.length >= 24 && buf.toString('ascii', 1, 4) === 'PNG') {
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+    }
+    if (buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') {
+      const chunk = buf.toString('ascii', 12, 16);
+      if (chunk === 'VP8 ' && buf.length >= 30) {
+        return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+      }
+      if (chunk === 'VP8L' && buf.length >= 25) {
+        const b = buf.readUInt32LE(21);
+        return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 };
+      }
+      if (chunk === 'VP8X' && buf.length >= 30) {
+        const width = 1 + (buf[24] | (buf[25] << 8) | (buf[26] << 16));
+        const height = 1 + (buf[27] | (buf[28] << 8) | (buf[29] << 16));
+        return { width, height };
+      }
+    }
+    if (buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < buf.length) {
+        if (buf[i] !== 0xff) break;
+        const marker = buf[i + 1];
+        if (marker >= 0xc0 && marker <= 0xc3) {
+          return { width: buf.readUInt16BE(i + 7), height: buf.readUInt16BE(i + 5) };
+        }
+        const len = buf.readUInt16BE(i + 2);
+        if (len < 2) break;
+        i += 2 + len;
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+const description = buildMetaDescription(entry.body, d.title);
+const imageDimensions = readImageDimensions(d.image);
+const hasMeta = Boolean(
+  d.date || d.datePublished || d.dateAcquired || d.location || d.tag || d.set || d.category || d.grade
+);
 ---
 
 <Layout
   title={`${d.title} — Tomfoolery`}
-  description={d.title}
+  description={description}
   image={`/images/social/${collection}.png`}
   imageAlt={socialImageAlt}
   contentType="article"
   publishedTime={d.datePublished ?? d.date ?? d.dateAcquired}
 >
   <article class="editorial-page editorial-detail">
-  <a href={`/${collection}`} class="editorial-detail__back">← {collection}</a>
+  <a href={`/${collection}`} class="editorial-detail__back">← {collectionLabel}</a>
   <header class="editorial-detail__head">
   <h1 transition:name={`entry-title-${collection}-${entry.id}`}>{d.title}</h1>
-  <p class="editorial-detail__meta">
-    {d.date && <span>{fmt(new Date(d.date))}</span>}
-    {d.datePublished && <span>Posted {fmt(new Date(d.datePublished))}</span>}
-    {d.dateAcquired && <span>{fmt(new Date(d.dateAcquired))}</span>}
-    {d.location && <span>{d.location}</span>}
-    {d.tag && <span class="badge-signal">{d.tag}</span>}
-    {d.set && <span>{d.set}</span>}
-    {d.category && <span>{d.category}</span>}
-    {d.grade && <span class="badge-signal">{d.grade}</span>}
-  </p>
+  {hasMeta && (
+    <p class="editorial-detail__meta">
+      {d.date && <span class="editorial-detail__meta-primary">{fmt(new Date(d.date))}</span>}
+      {d.datePublished && <span class="editorial-detail__meta-primary">Posted {fmt(new Date(d.datePublished))}</span>}
+      {d.dateAcquired && (
+        <span class={d.datePublished ? undefined : 'editorial-detail__meta-primary'}>
+          {d.datePublished ? `Acquired ${fmt(new Date(d.dateAcquired))}` : fmt(new Date(d.dateAcquired))}
+        </span>
+      )}
+      {d.location && <span>{d.location}</span>}
+      {d.tag && <span class="badge-signal">{d.tag}</span>}
+      {d.set && <span>{d.set}</span>}
+      {d.category && <span>{d.category}</span>}
+      {d.grade && <span class="badge-signal">{d.grade}</span>}
+    </p>
+  )}
 
   </header>
-  {d.image && (<img src={d.image} alt={d.imageAlt ?? d.title} class="editorial-detail__image" loading="lazy" transition:name={`entry-img-${collection}-${entry.id}`} />)}
+  {d.image && (
+    <img
+      src={d.image}
+      alt={d.imageAlt ?? d.title}
+      width={imageDimensions?.width}
+      height={imageDimensions?.height}
+      class="editorial-detail__image"
+      loading="eager"
+      decoding="async"
+      fetchpriority="high"
+      transition:name={`entry-img-${collection}-${entry.id}`}
+    />
+  )}
 
   <div class="editorial-detail__prose prose-body">
     <Content />
@@ -127,3 +205,60 @@ function fmt(date: Date) {
   />
   </article>
 </Layout>
+
+<style>
+  .editorial-detail__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding-block: 0.2rem;
+    transition: color 160ms ease;
+  }
+  .editorial-detail__back:hover {
+    color: var(--color-ink);
+  }
+  .editorial-detail__back:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+    border-radius: var(--radius-md);
+  }
+  .editorial-detail__meta {
+    margin-top: 1.35rem;
+    padding: 0.65rem 0.9rem;
+    align-items: center;
+    gap: 0.45rem 0.9rem;
+    background: color-mix(in srgb, var(--color-surface) 84%, transparent);
+    border: 1px solid var(--color-line);
+    border-left: 2px solid var(--color-accent);
+    border-radius: var(--radius-md);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .editorial-detail__meta-primary {
+    color: var(--color-ink);
+    font-weight: 550;
+  }
+  .editorial-detail__meta .badge-signal {
+    padding: 0.14rem 0.5rem;
+    border: 1px solid rgba(var(--color-signal-rgb), 0.4);
+    border-radius: var(--radius-md);
+    background: rgba(var(--color-signal-rgb), 0.1);
+    color: var(--color-signal-ink);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .editorial-detail__image {
+    height: auto;
+    border-color: var(--color-surface);
+    border-radius: var(--radius-md);
+    outline: 1px solid var(--color-line);
+  }
+  .editorial-detail__image:not([width]) {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+  }
+  :global(:root[data-sky-theme="night"]) .editorial-detail__image {
+    box-shadow: 0 20px 48px -28px rgba(0, 0, 0, 0.75);
+  }
+</style>

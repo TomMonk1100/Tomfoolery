@@ -2,11 +2,11 @@
  * WebGL Holographic Foil Shader for Pokémon Binder Cards.
  *
  * Overlays a lightweight procedural cosmos-holo + rainbow diffraction WebGL
- * canvas (`mix-blend-mode: color-dodge`) onto `[data-binder-card]` elements.
+ * canvas (`mix-blend-mode: screen`) onto `[data-binder-card]` elements.
  * Reacts smoothly to desktop pointer tilt, mobile DeviceOrientationEvent
- * gyroscope tilt, and Breckenridge's live solar azimuth/elevation (`u_sunAngle`,
- * `u_sunWarmth`), with automatic fallback if WebGL is unavailable or
- * prefers-reduced-motion is enabled.
+ * gyroscope tilt (with opt-in iOS `requestPermission()`), and Breckenridge's
+ * live solar azimuth/elevation (`u_sunAngle`, `u_sunWarmth`), with automatic
+ * fallback if WebGL is unavailable or prefers-reduced-motion is enabled.
  */
 import { getCurrentSolarState, type SolarState } from './atmosphere';
 
@@ -197,6 +197,15 @@ const MAX_ACTIVE_CONTEXTS = 4;
 let activeInstances: HoloInstance[] = [];
 let rafId = 0;
 let globalBound = false;
+let gyroBound = false;
+
+export type HoloGyroStatus = 'unsupported' | 'prompt' | 'granted' | 'denied';
+
+type DeviceOrientationWithPermission = typeof DeviceOrientationEvent & {
+  requestPermission?: () => Promise<'granted' | 'denied'>;
+};
+
+let gyroPermissionStatus: HoloGyroStatus = 'prompt';
 
 let sunAngleX = 0.5;
 let sunAngleY = 0.7;
@@ -334,6 +343,68 @@ function tickHolo(ts: number) {
   }
 }
 
+function getDeviceOrientationCtor(): DeviceOrientationWithPermission | null {
+  if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return null;
+  return window.DeviceOrientationEvent as DeviceOrientationWithPermission;
+}
+
+function bindDeviceOrientation(): void {
+  if (gyroBound || !('DeviceOrientationEvent' in window)) return;
+  gyroBound = true;
+  window.addEventListener('deviceorientation', (e) => {
+    if (document.hidden || e.gamma == null || e.beta == null) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const pageCards = document.querySelectorAll<HTMLElement>('[data-binder-card]');
+    if (pageCards.length === 0) return;
+    const gx = clamp01((e.gamma + 35) / 70);
+    const gy = clamp01((e.beta - 20) / 70);
+    let count = 0;
+    for (const card of pageCards) {
+      const rect = card.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0 || rect.bottom < 0 || rect.top > window.innerHeight) continue;
+      const inst = ensureInstance(card);
+      if (!inst) continue;
+      inst.tx = gx;
+      inst.ty = gy;
+      inst.targetIntensity = 0.65;
+      count += 1;
+      if (count >= MAX_ACTIVE_CONTEXTS) break;
+    }
+    resumeHoloLoopIfNeeded();
+  }, { passive: true });
+}
+
+export function getHoloGyroStatus(): HoloGyroStatus {
+  const ctor = getDeviceOrientationCtor();
+  if (!ctor) return 'unsupported';
+  if (typeof ctor.requestPermission === 'function') {
+    return gyroPermissionStatus;
+  }
+  return 'granted';
+}
+
+export async function requestHoloGyroPermission(): Promise<HoloGyroStatus> {
+  const ctor = getDeviceOrientationCtor();
+  if (!ctor) return 'unsupported';
+  if (typeof ctor.requestPermission !== 'function') {
+    bindDeviceOrientation();
+    return 'granted';
+  }
+  try {
+    const result = await ctor.requestPermission();
+    if (result === 'granted') {
+      gyroPermissionStatus = 'granted';
+      bindDeviceOrientation();
+      return 'granted';
+    }
+    gyroPermissionStatus = 'denied';
+    return 'denied';
+  } catch {
+    gyroPermissionStatus = 'denied';
+    return 'denied';
+  }
+}
+
 export function initHoloCards(): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
@@ -398,27 +469,9 @@ export function initHoloCards(): void {
 
     document.addEventListener('astro:before-swap', disposeAllHolo);
 
-    if ('DeviceOrientationEvent' in window) {
-      window.addEventListener('deviceorientation', (e) => {
-        if (document.hidden || e.gamma == null || e.beta == null) return;
-        const pageCards = document.querySelectorAll<HTMLElement>('[data-binder-card]');
-        if (pageCards.length === 0) return;
-        const gx = clamp01((e.gamma + 35) / 70);
-        const gy = clamp01((e.beta - 20) / 70);
-        let count = 0;
-        for (const card of pageCards) {
-          const rect = card.getBoundingClientRect();
-          if (rect.width === 0 || rect.height === 0 || rect.bottom < 0 || rect.top > window.innerHeight) continue;
-          const inst = ensureInstance(card);
-          if (!inst) continue;
-          inst.tx = gx;
-          inst.ty = gy;
-          inst.targetIntensity = 0.65;
-          count += 1;
-          if (count >= MAX_ACTIVE_CONTEXTS) break;
-        }
-        resumeHoloLoopIfNeeded();
-      }, { passive: true });
+    const ctor = getDeviceOrientationCtor();
+    if (ctor && typeof ctor.requestPermission !== 'function') {
+      bindDeviceOrientation();
     }
   }
 }

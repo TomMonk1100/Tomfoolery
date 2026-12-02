@@ -1,49 +1,173 @@
 {
   "setName": "Mega Evolution: Chaos Rising",
-  "targetTotal": 180,
-  "collectedCount": 42,
+  "targetTotal": 122,
+  "collectedCount": 111,
+  "totalVariants": 179,
+  "baseOwned": 83,
+  "baseTotal": 86,
+  "secretOwned": 28,
+  "secretTotal": 36,
+  "reverseHolos": 68,
+  "missingNumbers": [
+    "003",
+    "055",
+    "065",
+    "099",
+    "101",
+    "106",
+    "108",
+    "109",
+    "111",
+    "113",
+    "118"
+  ],
   "highlights": [
     {
-      "number": "001",
-      "name": "Pikachu Binder Lead",
-      "rarity": "Favorite",
+      "number": "116/086",
+      "name": "Mega Greninja ex",
+      "rarity": "Special Illustration Rare",
       "status": "pulled",
-      "note": "Anchor page of the current binder — still one of the cleanest pages to flip open."
+      "note": "Crown jewel of the Chaos Rising master set pulls — absolute masterpiece artwork."
     },
     {
-      "number": "019",
-      "name": "Slowpoke Showcase",
-      "rarity": "Favorite",
+      "number": "122/086",
+      "name": "Mega Greninja ex",
+      "rarity": "Mega Hyper Rare",
       "status": "pulled",
-      "note": "Impossible not to smile at Slowpoke artwork; permanently sleeved in the front row."
+      "note": "The shimmering gold-etched secret rare that anchors the binder's final showcase page."
     },
     {
-      "number": "064",
-      "name": "Mega Evolution Illustration Rare",
+      "number": "119/086",
+      "name": "Cinccino ex",
+      "rarity": "Special Illustration Rare",
+      "status": "pulled",
+      "note": "Exquisite café scene illustration rare with immaculate texture work."
+    },
+    {
+      "number": "117/086",
+      "name": "Mega Floette ex",
+      "rarity": "Special Illustration Rare",
+      "status": "pulled",
+      "note": "Vibrant floral tapestry design sparkling under light."
+    },
+    {
+      "number": "120/086",
+      "name": "AZ's Tranquility",
+      "rarity": "Special Illustration Rare",
+      "status": "pulled",
+      "note": "Emotional full-art trainer highlight featuring AZ and Floette."
+    },
+    {
+      "number": "121/086",
+      "name": "Roxie's Performance",
+      "rarity": "Special Illustration Rare",
+      "status": "pulled",
+      "note": "Dynamic concert stage full-art trainer with striking pop-art color palette."
+    },
+    {
+      "number": "088/086",
+      "name": "Froakie",
       "rarity": "Illustration Rare",
-      "status": "chasing",
-      "note": "Top of the want list for the Chaos Rising master set."
-    },
-    {
-      "number": "112",
-      "name": "Full Art Trainer",
-      "rarity": "Ultra Rare",
       "status": "pulled",
-      "note": "Unexpected evening pack pull at the desk beside a half-finished latte."
+      "note": "Playful water bubbles illustration rare showing Froakie in its element."
     },
     {
-      "number": "148",
-      "name": "Special Illustration Chase",
-      "rarity": "SIR",
-      "status": "chasing",
-      "note": "Holding an empty sleeve in the binder waiting for this one."
+      "number": "089/086",
+      "name": "Frogadier",
+      "rarity": "Illustration Rare",
+      "status": "pulled",
+      "note": "Stealthy rooftop illustration rare bridging the evolution line perfectly."
     },
     {
-      "number": "175",
-      "name": "Hyper Rare Gold",
-      "rarity": "Hyper Rare",
+      "number": "091/086",
+      "name": "Xerneas",
+      "rarity": "Illustration Rare",
+      "status": "pulled",
+      "note": "Majestic forest guardian illustration rare glowing with prismatic aura."
+    },
+    {
+      "number": "090/086",
+      "name": "Ampharos",
+      "rarity": "Illustration Rare",
+      "status": "pulled",
+      "note": "Warm lighthouse glow illustration rare illuminating the coastal path."
+    },
+    {
+      "number": "003",
+      "name": "Chasing Slot #003",
+      "rarity": "Secret / Missing",
       "status": "chasing",
-      "note": "The final gold corner slot to cap off the set."
+      "note": "Target number 003 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "055",
+      "name": "Chasing Slot #055",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 055 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "065",
+      "name": "Chasing Slot #065",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 065 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "099",
+      "name": "Chasing Slot #099",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 099 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "101",
+      "name": "Chasing Slot #101",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 101 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "106",
+      "name": "Chasing Slot #106",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 106 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "108",
+      "name": "Chasing Slot #108",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 108 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "109",
+      "name": "Chasing Slot #109",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 109 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "111",
+      "name": "Chasing Slot #111",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 111 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "113",
+      "name": "Chasing Slot #113",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 113 awaiting acquisition to close the gap."
+    },
+    {
+      "number": "118",
+      "name": "Chasing Slot #118",
+      "rarity": "Secret / Missing",
+      "status": "chasing",
+      "note": "Target number 118 awaiting acquisition to close the gap."
     }
   ]
 }

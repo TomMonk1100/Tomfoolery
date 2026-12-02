@@ -1,5 +1,8 @@
 # Agent handoff — tommuncie.com
 
+> [!NOTE]
+> **Current state note:** Realtime Breckenridge weather now lives in the 360° Sky Window (`SunroomWorkbench.astro`), `/game-legacy` & `/game-next` were retired, and `npm run import:cards` updates the Pokémon/TCG vault.
+
 You have been asked to work on Adam's personal site. This document is
 everything you need. Read all of section 1 before touching anything.
 

@@ -1,6 +1,7 @@
-import { playPour, playSwirlTone } from '../foley';
+import { playCardRustle, playPour, playSwirlTone } from '../foley';
 
 export type LattePreset = 'rosetta' | 'heart' | 'snoopy';
+export type LatteTool = 'pitcher' | 'etch';
 
 const GRID = 128;
 const SIZE = GRID * GRID;
@@ -8,6 +9,7 @@ const CUP_CENTER = 63.5;
 const CUP_RADIUS = 60.5;
 const ENERGY_EPSILON = 0.06;
 const SLEEP_FRAMES_THRESHOLD = 10;
+const MAX_UNDO_HISTORY = 15;
 
 // Precomputed cup geometry, crema base, rim shadow, and glossy surface highlight.
 const insideMask = new Uint8Array(SIZE);
@@ -74,6 +76,20 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
+interface SimSnapshot {
+  u: Float32Array;
+  v: Float32Array;
+  dye: Float32Array;
+  dark: Float32Array;
+  cocoa: Float32Array;
+}
+
+interface HistoryEntry {
+  sim: SimSnapshot;
+  preset: LattePreset | null;
+  statusText: string;
+}
+
 class LatteSimulation {
   readonly u = new Float32Array(SIZE);
   readonly v = new Float32Array(SIZE);
@@ -83,6 +99,8 @@ class LatteSimulation {
   readonly dyePrev = new Float32Array(SIZE);
   readonly dark = new Float32Array(SIZE);
   readonly darkPrev = new Float32Array(SIZE);
+  readonly cocoa = new Float32Array(SIZE);
+  readonly cocoaPrev = new Float32Array(SIZE);
   readonly div = new Float32Array(SIZE);
   readonly p = new Float32Array(SIZE);
   readonly curl = new Float32Array(SIZE);
@@ -97,6 +115,34 @@ class LatteSimulation {
     this.dyePrev.fill(0);
     this.dark.fill(0);
     this.darkPrev.fill(0);
+    this.cocoa.fill(0);
+    this.cocoaPrev.fill(0);
+    this.div.fill(0);
+    this.p.fill(0);
+    this.curl.fill(0);
+  }
+
+  snapshot(): SimSnapshot {
+    return {
+      u: new Float32Array(this.u),
+      v: new Float32Array(this.v),
+      dye: new Float32Array(this.dye),
+      dark: new Float32Array(this.dark),
+      cocoa: new Float32Array(this.cocoa),
+    };
+  }
+
+  restore(snap: SimSnapshot): void {
+    this.u.set(snap.u);
+    this.v.set(snap.v);
+    this.uPrev.set(snap.u);
+    this.vPrev.set(snap.v);
+    this.dye.set(snap.dye);
+    this.dyePrev.set(snap.dye);
+    this.dark.set(snap.dark);
+    this.darkPrev.set(snap.dark);
+    this.cocoa.set(snap.cocoa);
+    this.cocoaPrev.set(snap.cocoa);
     this.div.fill(0);
     this.p.fill(0);
     this.curl.fill(0);
@@ -218,6 +264,71 @@ class LatteSimulation {
         vx * scale,
         vy * scale
       );
+    }
+  }
+
+  /** Fine needle drag for Toothpick Etch: keeps line density even across drag speeds. */
+  etchSegment(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    radius: number,
+    darkDelta: number,
+    vx: number,
+    vy: number
+  ): void {
+    const dist = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.min(64, Math.max(1, Math.ceil(dist / 0.6)));
+    const velScale = 1 / steps;
+    const dotDark = darkDelta * (steps > 1 ? 0.65 : 1);
+    for (let s = 0; s <= steps; s++) {
+      const t = steps === 0 ? 1 : s / steps;
+      this.splat(
+        x0 + (x1 - x0) * t,
+        y0 + (y1 - y0) * t,
+        radius,
+        0,
+        dotDark,
+        vx * velScale,
+        vy * velScale
+      );
+    }
+  }
+
+  splatCocoa(gx: number, gy: number, radius: number, cocoaDelta: number): void {
+    const rCeil = Math.ceil(radius);
+    const minX = Math.max(1, Math.floor(gx - rCeil));
+    const maxX = Math.min(GRID - 2, Math.ceil(gx + rCeil));
+    const minY = Math.max(1, Math.floor(gy - rCeil));
+    const maxY = Math.min(GRID - 2, Math.ceil(gy + rCeil));
+    const invR2 = 1 / Math.max(0.2, radius * radius);
+
+    for (let y = minY; y <= maxY; y++) {
+      const dy = y - gy;
+      for (let x = minX; x <= maxX; x++) {
+        const i = y * GRID + x;
+        if (!insideMask[i]) continue;
+        const dx = x - gx;
+        const d2 = (dx * dx + dy * dy) * invR2;
+        if (d2 >= 1) continue;
+        const w = Math.pow(1 - d2, 1.5);
+        this.cocoa[i] = clamp(this.cocoa[i] + cocoaDelta * w, 0, 1);
+      }
+    }
+  }
+
+  dustCocoa(): void {
+    const count = 210;
+    for (let k = 0; k < count; k++) {
+      const angle = Math.random() * Math.PI * 2;
+      const rNorm = Math.pow(Math.random(), 0.72);
+      const dist = rNorm * (CUP_RADIUS - 3.5);
+      const gx = CUP_CENTER + Math.cos(angle) * dist;
+      const gy = CUP_CENTER + Math.sin(angle) * dist;
+      const radius = 0.75 + Math.random() * 0.85;
+      const amount = 0.28 + Math.random() * 0.48;
+      this.splatCocoa(gx, gy, radius, amount);
     }
   }
 
@@ -368,6 +479,7 @@ class LatteSimulation {
     this.vPrev.set(this.v);
     this.dyePrev.set(this.dye);
     this.darkPrev.set(this.dark);
+    this.cocoaPrev.set(this.cocoa);
 
     let energy = 0;
     for (let y = 1; y < GRID - 1; y++) {
@@ -399,6 +511,7 @@ class LatteSimulation {
 
         this.dye[i] = this.sampleBilinear(this.dyePrev, bx, by);
         this.dark[i] = this.sampleBilinear(this.darkPrev, bx, by);
+        this.cocoa[i] = this.sampleBilinear(this.cocoaPrev, bx, by);
       }
     }
 
@@ -425,6 +538,10 @@ class LatteSimulation {
     const etchR = 54;
     const etchG = 26;
     const etchB = 12;
+
+    const cocoaR = 116;
+    const cocoaG = 60;
+    const cocoaB = 28;
 
     for (let i = 0; i < SIZE; i++) {
       const a = cupAlpha[i];
@@ -463,6 +580,15 @@ class LatteSimulation {
         r = r + (etchR - r) * dMix;
         g = g + (etchG - g) * dMix;
         b = b + (etchB - b) * dMix;
+      }
+
+      // Blend warm cocoa dust sprinkle
+      const cocoaAmt = this.cocoa[i];
+      if (cocoaAmt > 0.001) {
+        const cPowder = smoothstep(0.0, 0.85, cocoaAmt) * 0.88;
+        r = r + (cocoaR - r) * cPowder;
+        g = g + (cocoaG - g) * cPowder;
+        b = b + (cocoaB - b) * cPowder;
       }
 
       // Apply subtle inner rim shadow and glossy micro-highlight
@@ -591,10 +717,27 @@ const PRESET_STATUS_LABELS: Record<LattePreset, string> = {
   snoopy: 'Scout / Snoopy Doodle poured — drag across the crema to swirl',
 };
 
+interface SteamWisp {
+  sprite: import('pixi.js').Sprite;
+  phase: number;
+  speed: number;
+  xBase: number;
+  driftAmp: number;
+  scaleX: number;
+  scaleY: number;
+}
+
 interface PixiRuntime {
   app: import('pixi.js').Application;
-  sprite: import('pixi.js').Sprite;
-  texture: import('pixi.js').Texture;
+  fluidSprite: import('pixi.js').Sprite;
+  fluidTexture: import('pixi.js').Texture;
+  meniscusSprite: import('pixi.js').Sprite;
+  meniscusTexture: import('pixi.js').Texture;
+  sheenSprite: import('pixi.js').Sprite;
+  sheenTexture: import('pixi.js').Texture;
+  steamLayer: import('pixi.js').Container;
+  steamTexture: import('pixi.js').Texture;
+  steamWisps: SteamWisp[];
 }
 
 interface LatteToyInstance {
@@ -603,21 +746,36 @@ interface LatteToyInstance {
   canvas: HTMLCanvasElement;
   statusEl: HTMLElement | null;
   presetButtons: HTMLButtonElement[];
+  toolButtons: HTMLButtonElement[];
+  cocoaBtn: HTMLButtonElement | null;
+  undoBtn: HTMLButtonElement | null;
+  saveBtn: HTMLButtonElement | null;
+  lockBtn: HTMLButtonElement | null;
   offscreen: HTMLCanvasElement;
   offCtx: CanvasRenderingContext2D;
   imageData: ImageData;
   sim: LatteSimulation;
   pourQueue: PourStep[];
+  history: HistoryEntry[];
+  activePreset: LattePreset | null;
+  activeTool: LatteTool;
+  isTouchLocked: boolean;
+  activePointerId: number | null;
+  pendingTouchHintId: number | null;
+  pendingTouchX: number;
+  pendingTouchY: number;
   abortController: AbortController;
   intersectionObserver: IntersectionObserver;
   resizeObserver: ResizeObserver | null;
+  dprMediaCleanup: (() => void) | null;
   reducedMotionQuery: MediaQueryList;
   pixi: PixiRuntime | null;
   ctx2d: CanvasRenderingContext2D | null;
   mode: 'pending' | 'pixi' | 'canvas2d' | 'reduced';
   displaySize: number;
+  dpr: number;
   isVisible: boolean;
-  isSleeping: boolean;
+  isFluidSleeping: boolean;
   quietFrames: number;
   rafId: number;
   lastTime: number;
@@ -633,10 +791,167 @@ interface LatteToyInstance {
 const activeInstances = new Map<HTMLElement, LatteToyInstance>();
 let swapHookBound = false;
 
+function getTargetDpr(): number {
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
+/**
+ * Measure the content box inside `.latte-toy__cup` (subtracting its 10px
+ * ceramic rim padding and border) so Pixi's inline canvas dimensions fit
+ * inside the rim with zero overflow.
+ */
 function getDisplaySize(stageEl: HTMLElement, canvas: HTMLCanvasElement): number {
+  const cs = getComputedStyle(stageEl);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const borderX =
+    (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+  const borderY =
+    (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
   const rect = stageEl.getBoundingClientRect();
-  const raw = Math.round(rect.width || canvas.clientWidth || 260);
-  return Math.max(200, raw);
+  const boxW = stageEl.clientWidth ? stageEl.clientWidth - padX : rect.width - padX - borderX;
+  const boxH = stageEl.clientHeight ? stageEl.clientHeight - padY : rect.height - padY - borderY;
+  const contentSize = Math.min(boxW || 0, boxH || 0);
+  const raw = Math.floor(contentSize > 0 ? contentSize : canvas.clientWidth || 240);
+  return Math.max(140, raw);
+}
+
+function createMeniscusCanvas(size = 256): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+
+  const half = size * 0.5;
+  const r = size * 0.49;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(half, half, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Recessed dark ceramic inner-rim meniscus shadow
+  const rimGrad = ctx.createRadialGradient(half, half, r * 0.72, half, half, r);
+  rimGrad.addColorStop(0, 'rgba(30, 14, 5, 0)');
+  rimGrad.addColorStop(0.55, 'rgba(30, 14, 5, 0.08)');
+  rimGrad.addColorStop(0.85, 'rgba(26, 12, 4, 0.24)');
+  rimGrad.addColorStop(1, 'rgba(18, 7, 2, 0.46)');
+  ctx.fillStyle = rimGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle top-left inner ceramic wall cast shadow
+  const wallGrad = ctx.createLinearGradient(0, 0, size * 0.75, size * 0.75);
+  wallGrad.addColorStop(0, 'rgba(24, 10, 3, 0.22)');
+  wallGrad.addColorStop(0.35, 'rgba(24, 10, 3, 0.03)');
+  wallGrad.addColorStop(1, 'rgba(24, 10, 3, 0)');
+  ctx.fillStyle = wallGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Delicate wet meniscus specular ring near lower-right ceramic contact edge
+  ctx.strokeStyle = 'rgba(255, 242, 218, 0.22)';
+  ctx.lineWidth = Math.max(1.5, size * 0.01);
+  ctx.beginPath();
+  ctx.arc(half, half, r - size * 0.012, Math.PI * 0.06, Math.PI * 0.62);
+  ctx.stroke();
+
+  ctx.restore();
+  return c;
+}
+
+function createSheenCanvas(size = 256): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+
+  const half = size * 0.5;
+  const r = size * 0.48;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(half, half, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Primary warm glossy crema specular sheen in upper-left quadrant
+  ctx.save();
+  ctx.translate(size * 0.34, size * 0.3);
+  ctx.rotate(-0.56);
+  const sheenGrad = ctx.createRadialGradient(0, 0, size * 0.02, 0, 0, size * 0.27);
+  sheenGrad.addColorStop(0, 'rgba(255, 248, 234, 0.24)');
+  sheenGrad.addColorStop(0.45, 'rgba(255, 244, 224, 0.11)');
+  sheenGrad.addColorStop(1, 'rgba(255, 244, 224, 0)');
+  ctx.scale(1.35, 0.68);
+  ctx.fillStyle = sheenGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Secondary micro-highlight crescent near upper rim
+  ctx.strokeStyle = 'rgba(255, 250, 240, 0.18)';
+  ctx.lineWidth = Math.max(2, size * 0.015);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(half, half, r * 0.87, Math.PI * 1.12, Math.PI * 1.44);
+  ctx.stroke();
+
+  ctx.restore();
+  return c;
+}
+
+function createSteamWispCanvas(size = 96): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c;
+
+  const half = size * 0.5;
+  const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
+  grad.addColorStop(0, 'rgba(255, 249, 240, 0.42)');
+  grad.addColorStop(0.42, 'rgba(255, 246, 232, 0.18)');
+  grad.addColorStop(1, 'rgba(255, 246, 232, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return c;
+}
+
+function syncPixiLayout(instance: LatteToyInstance): void {
+  const pixi = instance.pixi;
+  if (!pixi) return;
+  const size = instance.displaySize;
+  pixi.fluidSprite.width = size;
+  pixi.fluidSprite.height = size;
+  pixi.meniscusSprite.width = size;
+  pixi.meniscusSprite.height = size;
+  pixi.sheenSprite.width = size;
+  pixi.sheenSprite.height = size;
+}
+
+function updateSteamWisps(instance: LatteToyInstance, dt: number): void {
+  const pixi = instance.pixi;
+  if (!pixi) return;
+
+  if (instance.reducedMotionQuery.matches) {
+    pixi.steamLayer.visible = false;
+    return;
+  }
+
+  pixi.steamLayer.visible = true;
+  const size = instance.displaySize;
+  for (const wisp of pixi.steamWisps) {
+    wisp.phase = (wisp.phase + dt * wisp.speed) % 1;
+    const t = wisp.phase;
+    const sway = Math.sin(t * Math.PI * 2 + wisp.xBase * 9) * wisp.driftAmp * size;
+    wisp.sprite.x = wisp.xBase * size + sway;
+    wisp.sprite.y = (0.66 - t * 0.52) * size;
+    const grow = 0.72 + t * 0.65;
+    wisp.sprite.width = size * wisp.scaleX * grow;
+    wisp.sprite.height = size * wisp.scaleY * grow;
+    wisp.sprite.alpha = Math.sin(t * Math.PI) * 0.22;
+  }
 }
 
 function replaceCanvasFor2DFallback(instance: LatteToyInstance): HTMLCanvasElement {
@@ -663,7 +978,7 @@ function syncCanvas2DBackingSize(
   instance: LatteToyInstance,
   ctx: CanvasRenderingContext2D
 ): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = getTargetDpr();
   const target = Math.round(instance.displaySize * dpr);
   if (instance.canvas.width !== target || instance.canvas.height !== target) {
     instance.canvas.width = target;
@@ -674,13 +989,17 @@ function syncCanvas2DBackingSize(
   ctx.imageSmoothingQuality = 'high';
 }
 
-function paintFrame(instance: LatteToyInstance): void {
-  instance.sim.renderRgba();
-  instance.imageData.data.set(instance.sim.rgba);
-  instance.offCtx.putImageData(instance.imageData, 0, 0);
+function paintFrame(instance: LatteToyInstance, uploadSim = true): void {
+  if (uploadSim) {
+    instance.sim.renderRgba();
+    instance.imageData.data.set(instance.sim.rgba);
+    instance.offCtx.putImageData(instance.imageData, 0, 0);
+  }
 
   if (instance.mode === 'pixi' && instance.pixi) {
-    instance.pixi.texture.source.update();
+    if (uploadSim) {
+      instance.pixi.fluidTexture.source.update();
+    }
     instance.pixi.app.renderer.render(instance.pixi.app.stage);
     return;
   }
@@ -702,9 +1021,12 @@ function runPourSynchronously(instance: LatteToyInstance): void {
   for (let i = 0; i < 4; i++) {
     instance.sim.step(1 / 60);
   }
-  instance.isSleeping = true;
+  instance.isFluidSleeping = true;
   instance.quietFrames = SLEEP_FRAMES_THRESHOLD;
-  paintFrame(instance);
+  if (instance.pixi) {
+    instance.pixi.steamLayer.visible = false;
+  }
+  paintFrame(instance, true);
 }
 
 function stopLoop(instance: LatteToyInstance): void {
@@ -714,10 +1036,12 @@ function stopLoop(instance: LatteToyInstance): void {
   }
 }
 
-function wakeAndSchedule(instance: LatteToyInstance): void {
+function wakeAndSchedule(instance: LatteToyInstance, wakeFluid = true): void {
   if (instance.destroyed) return;
-  instance.isSleeping = false;
-  instance.quietFrames = 0;
+  if (wakeFluid) {
+    instance.isFluidSleeping = false;
+    instance.quietFrames = 0;
+  }
 
   if (instance.reducedMotionQuery.matches || instance.mode === 'reduced') {
     runPourSynchronously(instance);
@@ -743,25 +1067,40 @@ function wakeAndSchedule(instance: LatteToyInstance): void {
     const dt = Math.min(0.032, Math.max(0.008, (now - instance.lastTime) / 1000));
     instance.lastTime = now;
 
-    if (instance.pourQueue.length > 0) {
-      const stepsPerFrame = instance.pourQueue.length > 20 ? 2 : 1;
-      for (let i = 0; i < stepsPerFrame && instance.pourQueue.length > 0; i++) {
-        const fn = instance.pourQueue.shift();
-        fn?.(instance.sim);
+    if (!instance.isFluidSleeping) {
+      if (instance.pourQueue.length > 0) {
+        const stepsPerFrame = instance.pourQueue.length > 20 ? 2 : 1;
+        for (let i = 0; i < stepsPerFrame && instance.pourQueue.length > 0; i++) {
+          const fn = instance.pourQueue.shift();
+          fn?.(instance.sim);
+        }
       }
-    }
 
-    const energy = instance.sim.step(dt);
-    paintFrame(instance);
+      const energy = instance.sim.step(dt);
 
-    if (instance.pourQueue.length === 0 && !instance.isDragging && energy < ENERGY_EPSILON) {
-      instance.quietFrames += 1;
+      if (instance.pourQueue.length === 0 && !instance.isDragging && energy < ENERGY_EPSILON) {
+        instance.quietFrames += 1;
+      } else {
+        instance.quietFrames = 0;
+      }
+
+      if (instance.quietFrames >= SLEEP_FRAMES_THRESHOLD) {
+        instance.isFluidSleeping = true;
+      }
+
+      if (instance.mode === 'pixi' && instance.pixi) {
+        updateSteamWisps(instance, dt);
+      }
+      paintFrame(instance, true);
+    } else if (instance.mode === 'pixi' && instance.pixi) {
+      // Fluid is settled: only animate lightweight steam wisps in PixiJS
+      updateSteamWisps(instance, dt);
+      paintFrame(instance, false);
     } else {
-      instance.quietFrames = 0;
+      return;
     }
 
-    if (instance.quietFrames >= SLEEP_FRAMES_THRESHOLD) {
-      instance.isSleeping = true;
+    if (instance.isFluidSleeping && instance.mode !== 'pixi') {
       return;
     }
 
@@ -771,26 +1110,180 @@ function wakeAndSchedule(instance: LatteToyInstance): void {
   instance.rafId = requestAnimationFrame(tick);
 }
 
+function setStatusText(instance: LatteToyInstance, text?: string): void {
+  if (instance.statusEl && text) {
+    instance.statusEl.textContent = text;
+  }
+}
+
 function setActivePresetUI(
   instance: LatteToyInstance,
   preset: LattePreset | null,
   statusText?: string
 ): void {
+  instance.activePreset = preset;
   for (const btn of instance.presetButtons) {
     const isMatch = preset !== null && btn.dataset.lattePreset === preset;
     btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
   }
-  if (instance.statusEl && statusText) {
-    instance.statusEl.textContent = statusText;
+  setStatusText(instance, statusText);
+}
+
+function setActiveTool(instance: LatteToyInstance, tool: LatteTool): void {
+  instance.activeTool = tool;
+  instance.stageEl.dataset.latteTool = tool;
+  for (const btn of instance.toolButtons) {
+    const isMatch = btn.dataset.latteTool === tool;
+    btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+  }
+  setStatusText(
+    instance,
+    tool === 'etch'
+      ? 'Toothpick Etch active — draw fine espresso lines & faces'
+      : 'Milk Pitcher active — drag across the crema to swirl'
+  );
+}
+
+function syncUndoButton(instance: LatteToyInstance): void {
+  if (!instance.undoBtn) return;
+  instance.undoBtn.disabled = instance.history.length === 0;
+}
+
+function pushUndoSnapshot(instance: LatteToyInstance): void {
+  const entry: HistoryEntry = {
+    sim: instance.sim.snapshot(),
+    preset: instance.activePreset,
+    statusText: instance.statusEl?.textContent ?? PRESET_STATUS_LABELS.rosetta,
+  };
+  instance.history.push(entry);
+  if (instance.history.length > MAX_UNDO_HISTORY) {
+    instance.history.shift();
+  }
+  syncUndoButton(instance);
+}
+
+function undoLastAction(instance: LatteToyInstance): void {
+  if (instance.destroyed || instance.history.length === 0) return;
+  const entry = instance.history.pop();
+  if (!entry) return;
+  instance.pourQueue.length = 0;
+  instance.sim.restore(entry.sim);
+  setActivePresetUI(instance, entry.preset, 'Undid last pour or stroke');
+  syncUndoButton(instance);
+  paintFrame(instance, true);
+  if (instance.mode !== 'pending') {
+    wakeAndSchedule(instance, true);
+  }
+}
+
+function dustCocoa(instance: LatteToyInstance): void {
+  if (instance.destroyed) return;
+  pushUndoSnapshot(instance);
+  instance.pourQueue.length = 0;
+  instance.sim.dustCocoa();
+  setActivePresetUI(instance, null, 'Cocoa powder dusted over the crema');
+  playCardRustle();
+  paintFrame(instance, true);
+  if (instance.mode !== 'pending') {
+    wakeAndSchedule(instance, true);
+  }
+}
+
+function saveLattePng(instance: LatteToyInstance): void {
+  if (instance.destroyed) return;
+  const exportSize = 512;
+  const out = document.createElement('canvas');
+  out.width = exportSize;
+  out.height = exportSize;
+  const ctx = out.getContext('2d');
+  if (!ctx) return;
+
+  // Ensure offscreen fluid canvas reflects current sim state
+  instance.sim.renderRgba();
+  instance.imageData.data.set(instance.sim.rgba);
+  instance.offCtx.putImageData(instance.imageData, 0, 0);
+
+  const half = exportSize * 0.5;
+  const outerR = exportSize * 0.47;
+  const innerR = exportSize * 0.415;
+
+  // Soft drop shadow beneath ceramic cup rim
+  ctx.save();
+  ctx.shadowColor = 'rgba(34, 22, 12, 0.28)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetX = -4;
+  ctx.shadowOffsetY = 10;
+  const rimGrad = ctx.createLinearGradient(0, 0, exportSize, exportSize);
+  rimGrad.addColorStop(0, '#fbf6ec');
+  rimGrad.addColorStop(0.62, '#ebe0ce');
+  rimGrad.addColorStop(1, '#d6c5ad');
+  ctx.fillStyle = rimGrad;
+  ctx.beginPath();
+  ctx.arc(half, half, outerR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle rim highlight border
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(half, half, outerR - 1, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Clip & draw current crema + latte art inside ceramic rim
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(half, half, innerR, 0, Math.PI * 2);
+  ctx.clip();
+
+  const innerBox = innerR * 2;
+  const inset = half - innerR;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(instance.offscreen, inset, inset, innerBox, innerBox);
+
+  // Add meniscus & glossy sheen overlays (without rising steam)
+  const meniscus = createMeniscusCanvas(exportSize);
+  const sheen = createSheenCanvas(exportSize);
+  ctx.drawImage(meniscus, inset, inset, innerBox, innerBox);
+  ctx.drawImage(sheen, inset, inset, innerBox, innerBox);
+  ctx.restore();
+
+  const triggerDownload = (url: string, revoke: boolean) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'tomfoolery-latte-art.png';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    if (revoke) {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    setStatusText(instance, 'Saved latte art PNG');
+  };
+
+  if (typeof out.toBlob === 'function') {
+    out.toBlob((blob) => {
+      if (blob) {
+        triggerDownload(URL.createObjectURL(blob), true);
+      } else {
+        triggerDownload(out.toDataURL('image/png'), false);
+      }
+    }, 'image/png');
+  } else {
+    triggerDownload(out.toDataURL('image/png'), false);
   }
 }
 
 function triggerPreset(
   instance: LatteToyInstance,
   preset: LattePreset,
-  options: { playSound?: boolean } = {}
+  options: { playSound?: boolean; recordUndo?: boolean } = {}
 ): void {
   if (instance.destroyed) return;
+  if (options.recordUndo) {
+    pushUndoSnapshot(instance);
+  }
   instance.sim.resetToCrema();
   instance.pourQueue = buildPresetSteps(preset);
   setActivePresetUI(instance, preset, PRESET_STATUS_LABELS[preset]);
@@ -798,14 +1291,56 @@ function triggerPreset(
     playPour();
   }
   if (instance.mode !== 'pending') {
-    wakeAndSchedule(instance);
+    wakeAndSchedule(instance, true);
   }
+}
+
+function syncRendererSize(instance: LatteToyInstance): void {
+  if (instance.destroyed) return;
+  const nextSize = getDisplaySize(instance.stageEl, instance.canvas);
+  const nextDpr = getTargetDpr();
+  if (nextSize === instance.displaySize && nextDpr === instance.dpr) return;
+
+  instance.displaySize = nextSize;
+  instance.dpr = nextDpr;
+
+  if (instance.pixi) {
+    try {
+      instance.pixi.app.renderer.resolution = nextDpr;
+      instance.pixi.app.renderer.resize(nextSize, nextSize, nextDpr);
+      syncPixiLayout(instance);
+    } catch {
+      // ignore resize errors if tearing down
+    }
+  }
+  if (instance.initialized) {
+    paintFrame(instance, false);
+  }
+}
+
+function bindDprWatcher(instance: LatteToyInstance): void {
+  const register = () => {
+    instance.dprMediaCleanup?.();
+    instance.dprMediaCleanup = null;
+    if (instance.destroyed || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    const onDprChange = () => {
+      syncRendererSize(instance);
+      register();
+    };
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onDprChange, { once: true });
+      instance.dprMediaCleanup = () => mq.removeEventListener('change', onDprChange);
+    }
+  };
+  register();
 }
 
 async function initializeRenderer(instance: LatteToyInstance): Promise<void> {
   if (instance.initialized || instance.destroyed) return;
   instance.initialized = true;
   instance.displaySize = getDisplaySize(instance.stageEl, instance.canvas);
+  instance.dpr = getTargetDpr();
 
   if (instance.reducedMotionQuery.matches) {
     instance.mode = 'reduced';
@@ -828,7 +1363,7 @@ async function initializeRenderer(instance: LatteToyInstance): Promise<void> {
       antialias: true,
       autoDensity: true,
       autoStart: false,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      resolution: instance.dpr,
     });
 
     if (instance.destroyed) {
@@ -843,15 +1378,52 @@ async function initializeRenderer(instance: LatteToyInstance): Promise<void> {
       return;
     }
 
-    const texture = PIXI.Texture.from(instance.offscreen);
-    texture.source.style.scaleMode = 'linear';
+    const fluidTexture = PIXI.Texture.from(instance.offscreen);
+    fluidTexture.source.style.scaleMode = 'linear';
+    const fluidSprite = new PIXI.Sprite(fluidTexture);
 
-    const sprite = new PIXI.Sprite(texture);
-    sprite.width = instance.displaySize;
-    sprite.height = instance.displaySize;
-    app.stage.addChild(sprite);
+    const meniscusTexture = PIXI.Texture.from(createMeniscusCanvas(256));
+    meniscusTexture.source.style.scaleMode = 'linear';
+    const meniscusSprite = new PIXI.Sprite(meniscusTexture);
 
-    instance.pixi = { app, sprite, texture };
+    const sheenTexture = PIXI.Texture.from(createSheenCanvas(256));
+    sheenTexture.source.style.scaleMode = 'linear';
+    const sheenSprite = new PIXI.Sprite(sheenTexture);
+
+    const steamLayer = new PIXI.Container();
+    const steamTexture = PIXI.Texture.from(createSteamWispCanvas(96));
+    steamTexture.source.style.scaleMode = 'linear';
+
+    const wispConfigs = [
+      { phase: 0.08, speed: 0.17, xBase: 0.38, driftAmp: 0.03, scaleX: 0.24, scaleY: 0.34 },
+      { phase: 0.32, speed: 0.14, xBase: 0.54, driftAmp: 0.036, scaleX: 0.28, scaleY: 0.4 },
+      { phase: 0.58, speed: 0.19, xBase: 0.46, driftAmp: 0.025, scaleX: 0.22, scaleY: 0.32 },
+      { phase: 0.81, speed: 0.15, xBase: 0.62, driftAmp: 0.028, scaleX: 0.21, scaleY: 0.3 },
+    ];
+    const steamWisps: SteamWisp[] = wispConfigs.map((cfg) => {
+      const sp = new PIXI.Sprite(steamTexture);
+      sp.anchor.set(0.5);
+      sp.alpha = 0;
+      steamLayer.addChild(sp);
+      return { sprite: sp, ...cfg };
+    });
+
+    app.stage.addChild(fluidSprite, meniscusSprite, sheenSprite, steamLayer);
+
+    instance.pixi = {
+      app,
+      fluidSprite,
+      fluidTexture,
+      meniscusSprite,
+      meniscusTexture,
+      sheenSprite,
+      sheenTexture,
+      steamLayer,
+      steamTexture,
+      steamWisps,
+    };
+    syncPixiLayout(instance);
+    updateSteamWisps(instance, 0);
     instance.mode = 'pixi';
   } catch {
     // Seamless Canvas 2D fallback when WebGPU/WebGL2 is unavailable (e.g. headless/software)
@@ -861,8 +1433,8 @@ async function initializeRenderer(instance: LatteToyInstance): Promise<void> {
     setupCanvas2DContext(instance);
   }
 
-  paintFrame(instance);
-  wakeAndSchedule(instance);
+  paintFrame(instance, true);
+  wakeAndSchedule(instance, true);
 }
 
 function pointerToGrid(
@@ -891,19 +1463,76 @@ function bindInteractions(instance: LatteToyInstance): void {
         if (!preset) return;
         // Avoid double-triggering when foley.ts handles [data-latte-pour] on document click
         const handledByGlobalFoley = btn.hasAttribute('data-latte-pour');
-        triggerPreset(instance, preset, { playSound: !handledByGlobalFoley });
+        triggerPreset(instance, preset, {
+          playSound: !handledByGlobalFoley,
+          recordUndo: true,
+        });
       },
       { signal }
     );
   }
 
+  for (const btn of instance.toolButtons) {
+    btn.addEventListener(
+      'click',
+      () => {
+        const tool = btn.dataset.latteTool as LatteTool | undefined;
+        if (!tool) return;
+        setActiveTool(instance, tool);
+      },
+      { signal }
+    );
+  }
+
+  instance.cocoaBtn?.addEventListener('click', () => dustCocoa(instance), { signal });
+  instance.undoBtn?.addEventListener('click', () => undoLastAction(instance), { signal });
+  instance.saveBtn?.addEventListener('click', () => saveLattePng(instance), { signal });
+
+  instance.lockBtn?.addEventListener(
+    'click',
+    () => {
+      instance.isTouchLocked = !instance.isTouchLocked;
+      instance.stageEl.dataset.latteLocked = instance.isTouchLocked ? 'true' : 'false';
+      if (instance.lockBtn) {
+        instance.lockBtn.setAttribute('aria-pressed', instance.isTouchLocked ? 'true' : 'false');
+        instance.lockBtn.textContent = instance.isTouchLocked
+          ? 'Unlock scroll'
+          : 'Lock cup to stir';
+      }
+      setStatusText(
+        instance,
+        instance.isTouchLocked
+          ? 'Cup locked for touch drawing — tap Unlock scroll to scroll past'
+          : 'Scroll unlocked — tap Lock cup to stir to draw with touch'
+      );
+    },
+    { signal }
+  );
+
   instance.stageEl.addEventListener(
     'pointerdown',
     (e: PointerEvent) => {
-      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+      // On touch devices, keep vertical page scroll free until user locks the cup to stir
+      if (e.pointerType === 'touch') {
+        instance.root.dataset.hasTouch = 'true';
+        if (!instance.isTouchLocked) {
+          instance.pendingTouchHintId = e.pointerId;
+          instance.pendingTouchX = e.clientX;
+          instance.pendingTouchY = e.clientY;
+          return;
+        }
+      }
+
+      // Single active pointer only — prevent multi-touch velocity spikes
+      if (instance.activePointerId !== null) return;
+
+      instance.activePointerId = e.pointerId;
       instance.isDragging = true;
       instance.hasNotifiedFreehand = false;
       instance.pourQueue.length = 0;
+      pushUndoSnapshot(instance);
 
       try {
         instance.stageEl.setPointerCapture(e.pointerId);
@@ -915,9 +1544,20 @@ function bindInteractions(instance: LatteToyInstance): void {
       instance.lastGridX = pt.x;
       instance.lastGridY = pt.y;
 
-      instance.sim.splat(pt.x, pt.y, 4.2, 0.22, 0, 0, 0);
-      playSwirlTone(0.75);
-      wakeAndSchedule(instance);
+      if (instance.activeTool === 'etch') {
+        instance.sim.splat(pt.x, pt.y, 1.5, 0, 0.56, 0, 0);
+        playSwirlTone(1.4);
+      } else {
+        instance.sim.splat(pt.x, pt.y, 4.2, 0.24, 0, 0, 0);
+        playSwirlTone(0.75);
+      }
+
+      if (instance.reducedMotionQuery.matches || instance.mode === 'reduced') {
+        instance.sim.step(1 / 60);
+        paintFrame(instance, true);
+      } else {
+        wakeAndSchedule(instance, true);
+      }
     },
     { signal }
   );
@@ -925,7 +1565,7 @@ function bindInteractions(instance: LatteToyInstance): void {
   instance.stageEl.addEventListener(
     'pointermove',
     (e: PointerEvent) => {
-      if (!instance.isDragging) return;
+      if (!instance.isDragging || e.pointerId !== instance.activePointerId) return;
       const pt = pointerToGrid(instance, e);
       const dx = pt.x - instance.lastGridX;
       const dy = pt.y - instance.lastGridY;
@@ -933,26 +1573,43 @@ function bindInteractions(instance: LatteToyInstance): void {
 
       if (dist < 0.25) return;
 
-      const vx = clamp(dx * 12, -95, 95);
-      const vy = clamp(dy * 12, -95, 95);
-      instance.sim.splatSegment(
-        instance.lastGridX,
-        instance.lastGridY,
-        pt.x,
-        pt.y,
-        3.6,
-        0.16,
-        0,
-        vx,
-        vy
-      );
+      if (instance.activeTool === 'etch') {
+        const vx = clamp(dx * 3.5, -28, 28);
+        const vy = clamp(dy * 3.5, -28, 28);
+        instance.sim.etchSegment(
+          instance.lastGridX,
+          instance.lastGridY,
+          pt.x,
+          pt.y,
+          1.45,
+          0.44,
+          vx,
+          vy
+        );
+      } else {
+        const vx = clamp(dx * 11, -90, 90);
+        const vy = clamp(dy * 11, -90, 90);
+        instance.sim.splatSegment(
+          instance.lastGridX,
+          instance.lastGridY,
+          pt.x,
+          pt.y,
+          3.6,
+          0.17,
+          0,
+          vx,
+          vy
+        );
+      }
 
       if (!instance.hasNotifiedFreehand) {
         instance.hasNotifiedFreehand = true;
         setActivePresetUI(
           instance,
           null,
-          'Freehand swirl — pick a preset to re-pour fresh crema'
+          instance.activeTool === 'etch'
+            ? 'Toothpick etching — switch to Milk Pitcher to pour foam'
+            : 'Freehand swirl — pick a preset to re-pour fresh crema'
         );
       }
 
@@ -960,20 +1617,35 @@ function bindInteractions(instance: LatteToyInstance): void {
       instance.lastGridY = pt.y;
 
       const speed = clamp(dist / 5, 0.3, 2.8);
-      playSwirlTone(speed);
+      playSwirlTone(instance.activeTool === 'etch' ? clamp(speed * 1.4, 0.5, 3) : speed);
 
       if (instance.reducedMotionQuery.matches || instance.mode === 'reduced') {
         instance.sim.step(1 / 60);
-        paintFrame(instance);
+        paintFrame(instance, true);
       } else {
-        wakeAndSchedule(instance);
+        wakeAndSchedule(instance, true);
       }
     },
     { signal }
   );
 
   const endDrag = (e: PointerEvent) => {
-    if (!instance.isDragging) return;
+    if (e.pointerId === instance.pendingTouchHintId) {
+      instance.pendingTouchHintId = null;
+      if (e.type === 'pointerup') {
+        const moved = Math.hypot(
+          e.clientX - instance.pendingTouchX,
+          e.clientY - instance.pendingTouchY
+        );
+        if (moved < 10) {
+          setStatusText(instance, 'Tap “Lock cup to stir” to swirl & etch without scrolling');
+        }
+      }
+      return;
+    }
+
+    if (!instance.isDragging || e.pointerId !== instance.activePointerId) return;
+    instance.activePointerId = null;
     instance.isDragging = false;
     try {
       if (instance.stageEl.hasPointerCapture(e.pointerId)) {
@@ -986,6 +1658,10 @@ function bindInteractions(instance: LatteToyInstance): void {
 
   instance.stageEl.addEventListener('pointerup', endDrag, { signal });
   instance.stageEl.addEventListener('pointercancel', endDrag, { signal });
+  instance.stageEl.addEventListener('lostpointercapture', endDrag, { signal });
+
+  window.addEventListener('resize', () => syncRendererSize(instance), { signal });
+  bindDprWatcher(instance);
 
   document.addEventListener(
     'visibilitychange',
@@ -994,9 +1670,9 @@ function bindInteractions(instance: LatteToyInstance): void {
         stopLoop(instance);
       } else if (
         instance.isVisible &&
-        (!instance.isSleeping || instance.pourQueue.length > 0)
+        (instance.mode === 'pixi' || !instance.isFluidSleeping || instance.pourQueue.length > 0)
       ) {
-        wakeAndSchedule(instance);
+        wakeAndSchedule(instance, false);
       }
     },
     { signal }
@@ -1009,13 +1685,13 @@ function bindInteractions(instance: LatteToyInstance): void {
       runPourSynchronously(instance);
     } else if (instance.pixi) {
       instance.mode = 'pixi';
-      if (instance.isVisible && (!instance.isSleeping || instance.pourQueue.length > 0)) {
-        wakeAndSchedule(instance);
+      if (instance.isVisible) {
+        wakeAndSchedule(instance, !instance.isFluidSleeping || instance.pourQueue.length > 0);
       }
     } else if (instance.initialized) {
       instance.mode = 'canvas2d';
-      if (instance.isVisible && (!instance.isSleeping || instance.pourQueue.length > 0)) {
-        wakeAndSchedule(instance);
+      if (instance.isVisible && (!instance.isFluidSleeping || instance.pourQueue.length > 0)) {
+        wakeAndSchedule(instance, true);
       }
     }
   };
@@ -1042,6 +1718,13 @@ function createLatteToyInstance(root: HTMLElement): LatteToyInstance | null {
   const presetButtons = Array.from(
     root.querySelectorAll<HTMLButtonElement>('[data-latte-preset]')
   );
+  const toolButtons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>('[data-latte-tool]')
+  );
+  const cocoaBtn = root.querySelector<HTMLButtonElement>('[data-latte-cocoa]');
+  const undoBtn = root.querySelector<HTMLButtonElement>('[data-latte-undo]');
+  const saveBtn = root.querySelector<HTMLButtonElement>('[data-latte-save]');
+  const lockBtn = root.querySelector<HTMLButtonElement>('[data-latte-lock]');
   const abortController = new AbortController();
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -1051,21 +1734,36 @@ function createLatteToyInstance(root: HTMLElement): LatteToyInstance | null {
     canvas,
     statusEl,
     presetButtons,
+    toolButtons,
+    cocoaBtn,
+    undoBtn,
+    saveBtn,
+    lockBtn,
     offscreen,
     offCtx,
     imageData,
     sim,
     pourQueue: [],
+    history: [],
+    activePreset: 'rosetta',
+    activeTool: 'pitcher',
+    isTouchLocked: false,
+    activePointerId: null,
+    pendingTouchHintId: null,
+    pendingTouchX: 0,
+    pendingTouchY: 0,
     abortController,
     intersectionObserver: null as unknown as IntersectionObserver,
     resizeObserver: null,
+    dprMediaCleanup: null,
     reducedMotionQuery,
     pixi: null,
     ctx2d: null,
     mode: 'pending',
     displaySize: getDisplaySize(stageEl, canvas),
+    dpr: getTargetDpr(),
     isVisible: false,
-    isSleeping: false,
+    isFluidSleeping: false,
     quietFrames: 0,
     rafId: 0,
     lastTime: 0,
@@ -1081,6 +1779,8 @@ function createLatteToyInstance(root: HTMLElement): LatteToyInstance | null {
       stopLoop(this);
       this.intersectionObserver.disconnect();
       this.resizeObserver?.disconnect();
+      this.dprMediaCleanup?.();
+      this.dprMediaCleanup = null;
       this.abortController.abort();
 
       if (this.pixi) {
@@ -1099,8 +1799,12 @@ function createLatteToyInstance(root: HTMLElement): LatteToyInstance | null {
     },
   };
 
+  stageEl.dataset.latteTool = 'pitcher';
+  stageEl.dataset.latteLocked = 'false';
+  syncUndoButton(instance);
+
   // Queue initial Rosetta auto-pour so the cup greets the visitor immediately
-  triggerPreset(instance, 'rosetta', { playSound: false });
+  triggerPreset(instance, 'rosetta', { playSound: false, recordUndo: false });
   bindInteractions(instance);
 
   const observer = new IntersectionObserver(
@@ -1113,9 +1817,9 @@ function createLatteToyInstance(root: HTMLElement): LatteToyInstance | null {
             void initializeRenderer(instance);
           } else if (
             !document.hidden &&
-            (!instance.isSleeping || instance.pourQueue.length > 0)
+            (instance.mode === 'pixi' || !instance.isFluidSleeping || instance.pourQueue.length > 0)
           ) {
-            wakeAndSchedule(instance);
+            wakeAndSchedule(instance, false);
           }
         } else {
           stopLoop(instance);
@@ -1129,24 +1833,7 @@ function createLatteToyInstance(root: HTMLElement): LatteToyInstance | null {
   observer.observe(root);
 
   if (typeof ResizeObserver !== 'undefined') {
-    const ro = new ResizeObserver(() => {
-      if (instance.destroyed) return;
-      const nextSize = getDisplaySize(instance.stageEl, instance.canvas);
-      if (nextSize === instance.displaySize) return;
-      instance.displaySize = nextSize;
-      if (instance.pixi) {
-        try {
-          instance.pixi.app.renderer.resize(nextSize, nextSize);
-          instance.pixi.sprite.width = nextSize;
-          instance.pixi.sprite.height = nextSize;
-        } catch {
-          // ignore resize errors if tearing down
-        }
-      }
-      if (instance.initialized) {
-        paintFrame(instance);
-      }
-    });
+    const ro = new ResizeObserver(() => syncRendererSize(instance));
     ro.observe(stageEl);
     instance.resizeObserver = ro;
   }

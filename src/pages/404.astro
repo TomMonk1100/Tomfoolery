@@ -10,18 +10,21 @@
 import Layout from '../layouts/Layout.astro';
 
 const suggestions = [
-  { href: '/', label: 'the hub', blurb: 'Everything, in one grid.' },
-  { href: '/now', label: 'now', blurb: 'What I am up to lately — photos and retreats live here now.' },
-  { href: '/coffee', label: 'coffee', blurb: 'The latte gallery.' },
-  { href: '/projects', label: 'the workshop', blurb: 'Small interactive toys, simulations, and games built by Pip.' },
-  { href: '/archive', label: 'the archive', blurb: 'Old blog posts and a decade of tweets.' },
-  { href: '/game', label: 'moon lander', blurb: 'Since you are already lost, you may as well crash a ship.' },
+  { href: '/', label: 'The Hub', blurb: 'Everything, in one grid.' },
+  { href: '/now', label: 'Now', blurb: 'What I am up to lately — dispatches, desk shelf, and notes.' },
+  { href: '/coffee', label: 'Coffee', blurb: 'Lattes, foam doodles, and ritual.' },
+  { href: '/pokemon', label: 'Pokémon', blurb: 'Binder cards and the stories attached to them.' },
+  { href: '/art', label: 'Art', blurb: 'Drawings and visual experiments.' },
+  { href: '/projects', label: 'Projects', blurb: 'Interactive toys, simulations, and games.' },
+  { href: '/archive', label: 'Archive', blurb: 'Old posts and a decade of tweets.' },
+  { href: '/game', label: 'Moon Lander', blurb: 'Since you are already lost, you may as well crash a ship.' },
+  { href: '/about', label: 'About', blurb: 'Work, animals, hobbies, and this place.' },
 ];
 ---
 
 <Layout
   title="Page not found — Tomfoolery"
-  description="That page does not exist. Here is the way back."
+  description="Lost on the back roads outside Breckenridge. Here is the way back."
   image="/images/social/404.png"
   imageAlt="Nothing here — the useful way back to Tomfoolery."
   noindex
@@ -29,14 +32,13 @@ const suggestions = [
   <section class="py-6 md:py-12">
     <span class="badge">404</span>
     <h1 class="font-display text-3xl md:text-5xl font-semibold tracking-tight mt-3">
-      Nothing here.
+      Lost on the back roads outside Breckenridge.
     </h1>
     <p class="mt-4 max-w-xl text-muted text-lg">
-      Either that page never existed or it moved somewhere better. No harm done —
-      here is where everything actually lives.
+      That page isn’t here. No harm done — every primary room is waiting just down the road.
     </p>
 
-    <ul class="mt-9 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-3xl">
+    <ul class="mt-9 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl">
       {suggestions.map((s) => (
         <li>
           <a href={s.href} class="tile reveal is-visible flex flex-col justify-between min-h-[110px]">

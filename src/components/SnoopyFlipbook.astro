@@ -75,6 +75,8 @@ const firstPhoto = photos[0];
           class="snoopy-flipbook__img"
           data-flipbook-img
           src={firstPhoto.thumbnail}
+          srcset={`${firstPhoto.thumbnail} ${firstPhoto.thumbWidth || 700}w, ${firstPhoto.src} ${firstPhoto.width || 1600}w`}
+          sizes="(min-width: 960px) 52vw, calc(100vw - 3rem)"
           alt={firstPhoto.alt}
           width={firstPhoto.width}
           height={firstPhoto.height}
@@ -177,7 +179,9 @@ const firstPhoto = photos[0];
     root.dataset.flipbookReady = 'true';
 
     const totalLabel = String(total).padStart(2, '0');
-    const preloaded = new Set<string>([photos[0].thumbnail]);
+    const getPreloadUrl = (photo: (typeof photos)[number]) =>
+      (window.devicePixelRatio || 1) > 1 ? photo.src : photo.thumbnail;
+    const preloaded = new Set<string>([getPreloadUrl(photos[0])]);
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     let currentIndex = 0;
@@ -195,11 +199,13 @@ const firstPhoto = photos[0];
       for (const offset of [-2, -1, 1, 2]) {
         const targetIndex = ((centerIndex + offset) % total + total) % total;
         const photo = photos[targetIndex];
-        if (!photo || preloaded.has(photo.thumbnail)) continue;
-        preloaded.add(photo.thumbnail);
+        if (!photo) continue;
+        const preloadUrl = getPreloadUrl(photo);
+        if (preloaded.has(preloadUrl)) continue;
+        preloaded.add(preloadUrl);
         const preloadImg = new Image();
         preloadImg.decoding = 'async';
-        preloadImg.src = photo.thumbnail;
+        preloadImg.src = preloadUrl;
       }
     };
 
@@ -208,6 +214,7 @@ const firstPhoto = photos[0];
       if (!photo) return;
 
       img.src = photo.thumbnail;
+      img.srcset = `${photo.thumbnail} ${photo.thumbWidth || 700}w, ${photo.src} ${photo.width || 1600}w`;
       img.alt = photo.alt;
       img.width = photo.width;
       img.height = photo.height;

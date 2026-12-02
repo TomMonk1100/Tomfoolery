@@ -6,18 +6,25 @@ import {
 } from '../atmosphere';
 import { dateForBreckenridgeHour } from '../solar-engine';
 import { playDialTick, playPaperFlick } from '../foley';
-import {
-  createSkyWindow360,
-  type SkyWindow360Controller,
-  type SkyWindow360State,
-} from './sky-window-360';
 import { sunPosition } from '../sky/astro';
+import {
+  assessSunsetPotential,
+  parseOpenMeteoHourly,
+  validateForecastHours,
+  type ForecastHour,
+  type SunsetPotentialBand,
+} from '../sky/forecast';
 import {
   projectPlanets,
   type PlanetId,
   type ProjectedPlanet,
 } from '../sky/planets';
 import type { SatelliteCatalogState, VisiblePass } from '../sky/satellites';
+import type {
+  SkyWeatherState,
+  SkyWindow360Controller,
+  SkyWindow360State,
+} from './sky-window-360';
 
 interface StampMotto {
   line1: string;
@@ -94,12 +101,78 @@ const BRECKENRIDGE_LAT = 32.7557;
 const BRECKENRIDGE_LON = -98.9023;
 const TONIGHT_SCAN_HOURS = [20, 22, 23.75, 5.5] as const;
 const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
+const COMPASS_16_LABELS = [
+  'N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE',
+  'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW',
+] as const;
+
+const WEATHER_CACHE_KEY = 'sunroom:breckenridge-weather:v1';
+const WEATHER_CACHE_TTL_MS = 30 * 60_000;
+const WEATHER_REFRESH_MS = 15 * 60_000;
+const WEATHER_TIMEOUT_MS = 12_000;
+
+const WMO_LABELS: Record<number, string> = {
+  0: 'Clear Sky',
+  1: 'Mainly Clear',
+  2: 'Partly Cloudy',
+  3: 'Overcast',
+  45: 'Fog',
+  48: 'Rime Fog',
+  51: 'Light Drizzle',
+  53: 'Drizzle',
+  55: 'Heavy Drizzle',
+  56: 'Freezing Drizzle',
+  57: 'Heavy Freezing Drizzle',
+  61: 'Light Rain',
+  63: 'Rain',
+  65: 'Heavy Rain',
+  66: 'Freezing Rain',
+  67: 'Heavy Freezing Rain',
+  71: 'Light Snow',
+  73: 'Snow',
+  75: 'Heavy Snow',
+  77: 'Snow Grains',
+  80: 'Rain Showers',
+  81: 'Rain Showers',
+  82: 'Violent Showers',
+  85: 'Snow Showers',
+  86: 'Heavy Snow Showers',
+  95: 'Thunderstorm',
+  96: 'Thunderstorm & Hail',
+  99: 'Thunderstorm & Hail',
+};
+
+const SUNSET_BAND_LABELS: Readonly<Record<SunsetPotentialBand, string>> = {
+  promising: 'Promising',
+  mixed: 'Mixed',
+  subtle: 'Subtle',
+  obscured: 'Obscured',
+};
+
+interface BreckenridgeWeatherSnapshot {
+  observedAt: number;
+  temperature: number;
+  apparentTemperature: number;
+  humidity: number;
+  weatherCode: number;
+  cloudCover: number;
+  windSpeed: number;
+  windDirection: number;
+  hourly: ForecastHour[];
+}
+
+interface InertRecord {
+  el: HTMLElement;
+  prevInert: boolean;
+}
 
 let cleanupController: AbortController | null = null;
 let sky360: SkyWindow360Controller | null = null;
 let stampTimer = 0;
 let swirlTimer = 0;
 let waveTimer = 0;
+let weatherRefreshTimer = 0;
+let inertRecords: InertRecord[] = [];
 let swapHookBound = false;
 
 function prefersReducedMotion(): boolean {
@@ -150,6 +223,170 @@ function compassFromAzimuth(az: number): string {
   return COMPASS_LABELS[Math.round(norm / 45) % 8];
 }
 
+function compass16FromAzimuth(az: number): string {
+  const norm = ((az % 360) + 360) % 360;
+  return COMPASS_16_LABELS[Math.round(norm / 22.5) % 16];
+}
+
+function formatWmoLabel(code: number): string {
+  return WMO_LABELS[Math.round(code)] ?? 'Fair';
+}
+
+function breckenridgeWeatherUrl(): string {
+  const url = new URL('https://api.open-meteo.com/v1/forecast');
+  url.searchParams.set('latitude', String(BRECKENRIDGE_LAT));
+  url.searchParams.set('longitude', String(BRECKENRIDGE_LON));
+  url.searchParams.set(
+    'current',
+    'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m'
+  );
+  url.searchParams.set(
+    'hourly',
+    'temperature_2m,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,precipitation_probability,weather_code'
+  );
+  url.searchParams.set('temperature_unit', 'fahrenheit');
+  url.searchParams.set('wind_speed_unit', 'mph');
+  url.searchParams.set('timezone', 'America/Chicago');
+  url.searchParams.set('timeformat', 'unixtime');
+  url.searchParams.set('forecast_days', '2');
+  return url.toString();
+}
+
+function boundedNumber(val: unknown, min: number, max: number): number | null {
+  return typeof val === 'number' && Number.isFinite(val) && val >= min && val <= max
+    ? val
+    : null;
+}
+
+function validateWeatherSnapshot(
+  input: unknown,
+  now = Date.now()
+): BreckenridgeWeatherSnapshot | null {
+  if (!input || typeof input !== 'object') return null;
+  const rec = input as Partial<BreckenridgeWeatherSnapshot>;
+  const observedAt = boundedNumber(rec.observedAt, 0, now + 60_000);
+  if (observedAt === null) return null;
+  const age = now - observedAt;
+  if (age < -60_000 || age > WEATHER_CACHE_TTL_MS) return null;
+
+  const temperature = boundedNumber(rec.temperature, -150, 160);
+  const apparentTemperature = boundedNumber(rec.apparentTemperature, -180, 200);
+  const humidity = boundedNumber(rec.humidity, 0, 100);
+  const weatherCode = boundedNumber(rec.weatherCode, 0, 99);
+  const cloudCover = boundedNumber(rec.cloudCover, 0, 100);
+  const windSpeed = boundedNumber(rec.windSpeed, 0, 300);
+  const windDirection = boundedNumber(rec.windDirection, 0, 360);
+
+  if (
+    temperature === null ||
+    apparentTemperature === null ||
+    humidity === null ||
+    weatherCode === null ||
+    cloudCover === null ||
+    windSpeed === null ||
+    windDirection === null
+  ) {
+    return null;
+  }
+
+  const hourly = validateForecastHours(rec.hourly, {
+    minAt: observedAt - 24 * 3600_000,
+    maxAt: observedAt + 56 * 3600_000,
+  });
+
+  return {
+    observedAt,
+    temperature,
+    apparentTemperature,
+    humidity,
+    weatherCode,
+    cloudCover,
+    windSpeed,
+    windDirection,
+    hourly,
+  };
+}
+
+function parseOpenMeteoWeatherPayload(
+  payload: unknown,
+  now = Date.now()
+): BreckenridgeWeatherSnapshot | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const root = payload as { current?: Record<string, unknown>; hourly?: Record<string, unknown> };
+  const cur = root.current;
+  if (!cur || typeof cur !== 'object') return null;
+
+  const hourly = parseOpenMeteoHourly(root.hourly);
+  return validateWeatherSnapshot(
+    {
+      observedAt: now,
+      temperature: cur.temperature_2m,
+      apparentTemperature: cur.apparent_temperature,
+      humidity: cur.relative_humidity_2m,
+      weatherCode: cur.weather_code,
+      cloudCover: cur.cloud_cover,
+      windSpeed: cur.wind_speed_10m,
+      windDirection: cur.wind_direction_10m,
+      hourly,
+    },
+    now
+  );
+}
+
+function readWeatherCache(): BreckenridgeWeatherSnapshot | null {
+  try {
+    const raw = window.localStorage.getItem(WEATHER_CACHE_KEY);
+    if (!raw) return null;
+    return validateWeatherSnapshot(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+function writeWeatherCache(snapshot: BreckenridgeWeatherSnapshot): void {
+  try {
+    window.localStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+function findNextSunsetAt(nowMs: number): number | null {
+  const stepMs = 5 * 60_000;
+  let prev = sunPosition(new Date(nowMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+  for (let offset = stepMs; offset <= 26 * 3600_000; offset += stepMs) {
+    const tMs = nowMs + offset;
+    const cur = sunPosition(new Date(tMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+    if (prev.altitude >= 0 && cur.altitude < 0) {
+      const frac = (0 - prev.altitude) / Math.min(-1e-5, cur.altitude - prev.altitude);
+      return tMs - stepMs + frac * stepMs;
+    }
+    prev = cur;
+  }
+  return null;
+}
+
+function releaseInertBackground(): void {
+  for (const record of inertRecords) {
+    record.el.inert = record.prevInert;
+  }
+  inertRecords = [];
+}
+
+function applyInertBackground(overlayEl: HTMLElement, backdropEl: HTMLElement | null): void {
+  releaseInertBackground();
+  let cur: HTMLElement | null = overlayEl;
+  while (cur && cur.parentElement && cur !== document.body) {
+    const parent: HTMLElement = cur.parentElement;
+    for (const child of Array.from(parent.children)) {
+      if (child === cur || child === backdropEl || !(child instanceof HTMLElement)) continue;
+      inertRecords.push({ el: child, prevInert: child.inert });
+      child.inert = true;
+    }
+    cur = parent;
+  }
+}
+
 function angularDistanceDeg(a: number, b: number): number {
   const diff = ((((a - b) % 360) + 540) % 360) - 180;
   return Math.abs(diff);
@@ -160,6 +397,7 @@ function getPassKey(pass: VisiblePass): string {
 }
 
 export function teardownSunroomWorkbench(): void {
+  releaseInertBackground();
   if (typeof document !== 'undefined') {
     document.documentElement.classList.remove('is-sky-expanded');
     if (document.fullscreenElement) {
@@ -182,6 +420,10 @@ export function teardownSunroomWorkbench(): void {
     window.clearTimeout(waveTimer);
     waveTimer = 0;
   }
+  if (weatherRefreshTimer) {
+    window.clearInterval(weatherRefreshTimer);
+    weatherRefreshTimer = 0;
+  }
   if (cleanupController) {
     cleanupController.abort();
     cleanupController = null;
@@ -191,8 +433,9 @@ export function teardownSunroomWorkbench(): void {
 export function initSunroomWorkbench(): void {
   teardownSunroomWorkbench();
 
-  const root = document.querySelector<HTMLElement>('[data-sunroom-workbench]');
-  if (!root) return;
+  const rootEl = document.querySelector<HTMLElement>('[data-sunroom-workbench]');
+  if (!rootEl) return;
+  const root: HTMLElement = rootEl;
 
   if (!swapHookBound) {
     swapHookBound = true;
@@ -283,6 +526,14 @@ export function initSunroomWorkbench(): void {
   const skyBadge = root.querySelector<HTMLElement>('[data-sky-window-badge]');
   const headingBadge = root.querySelector<HTMLElement>('[data-sky-heading-badge]');
   const telemetryPill = root.querySelector<HTMLElement>('[data-sky-telemetry]');
+  const weatherPill = root.querySelector<HTMLElement>('[data-sky-weather-pill]');
+  const weatherSummaryEl = root.querySelector<HTMLElement>('[data-weather-summary]');
+  const weatherTempEl = root.querySelector<HTMLElement>('[data-weather-temp]');
+  const weatherFeelsEl = root.querySelector<HTMLElement>('[data-weather-feels]');
+  const weatherHumidityEl = root.querySelector<HTMLElement>('[data-weather-humidity]');
+  const weatherWindEl = root.querySelector<HTMLElement>('[data-weather-wind]');
+  const weatherRainEl = root.querySelector<HTMLElement>('[data-weather-rain]');
+  const weatherSunsetEl = root.querySelector<HTMLElement>('[data-weather-sunset]');
   const landmarkEl = root.querySelector<HTMLElement>('[data-sky-landmark]');
   const dirButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sky-dir]'));
   const pathsToggleBtn = root.querySelector<HTMLButtonElement>('[data-sky-paths-toggle]');
@@ -305,6 +556,8 @@ export function initSunroomWorkbench(): void {
   let cachedIssPasses: VisiblePass[] = [];
   let cachedPassSource: SatelliteCatalogState['source'] = 'fallback';
   let lastPlanetListKey = '';
+  let latestSkyWeather: SkyWeatherState | null = null;
+  let activeWeatherSnapshot: BreckenridgeWeatherSnapshot | null = null;
 
   function isSkyLiveOrPreview(solar: SolarState): boolean {
     return solar.isPreviewOverride || document.documentElement.dataset.skyMode === 'live';
@@ -459,6 +712,7 @@ export function initSunroomWorkbench(): void {
       planetChipsEl.replaceChildren();
       const empty = document.createElement('span');
       empty.className = 'sunroom-sky-empty';
+      empty.setAttribute('role', 'listitem');
       empty.textContent = 'No naked-eye planets clear of the sun tonight.';
       planetChipsEl.appendChild(empty);
       return;
@@ -564,6 +818,7 @@ export function initSunroomWorkbench(): void {
       issPassesListEl.replaceChildren();
       const empty = document.createElement('span');
       empty.className = 'sunroom-sky-empty';
+      empty.setAttribute('role', 'listitem');
       empty.textContent = 'No visible ISS passes in the next 24h window.';
       issPassesListEl.appendChild(empty);
       return;
@@ -618,6 +873,149 @@ export function initSunroomWorkbench(): void {
     issPassesListEl.replaceChildren(fragment);
   }
 
+  function applyWeatherSnapshot(
+    snapshot: BreckenridgeWeatherSnapshot | null,
+    isOffline = false
+  ): void {
+    if (!snapshot) {
+      if (weatherPill) {
+        weatherPill.hidden = true;
+        weatherPill.textContent = '';
+      }
+      if (weatherSummaryEl) {
+        weatherSummaryEl.textContent = isOffline ? 'Unavailable offline' : 'Weather unavailable';
+      }
+      if (weatherTempEl) weatherTempEl.textContent = '—';
+      if (weatherFeelsEl) weatherFeelsEl.textContent = '—';
+      if (weatherHumidityEl) weatherHumidityEl.textContent = '—';
+      if (weatherWindEl) weatherWindEl.textContent = '—';
+      if (weatherRainEl) weatherRainEl.textContent = '—';
+      if (weatherSunsetEl) {
+        weatherSunsetEl.textContent = 'Unavailable';
+        weatherSunsetEl.removeAttribute('title');
+      }
+      return;
+    }
+
+    activeWeatherSnapshot = snapshot;
+    const nowMs = Date.now();
+    const condLabel = formatWmoLabel(snapshot.weatherCode);
+    const windDir = compass16FromAzimuth(snapshot.windDirection);
+    const tempRounded = Math.round(snapshot.temperature);
+    const feelsRounded = Math.round(snapshot.apparentTemperature);
+    const humidityRounded = Math.round(snapshot.humidity);
+    const windRounded = Math.round(snapshot.windSpeed);
+
+    if (weatherPill) {
+      weatherPill.textContent = `${tempRounded}°F · ${condLabel} · ${windRounded} mph ${windDir}`;
+      weatherPill.hidden = false;
+    }
+    if (weatherSummaryEl) {
+      weatherSummaryEl.textContent = isOffline
+        ? `${tempRounded}°F · ${condLabel} (cached)`
+        : `${tempRounded}°F · ${condLabel}`;
+    }
+    if (weatherTempEl) weatherTempEl.textContent = `${tempRounded}°F`;
+    if (weatherFeelsEl) weatherFeelsEl.textContent = `${feelsRounded}°F`;
+    if (weatherHumidityEl) weatherHumidityEl.textContent = `${humidityRounded}%`;
+    if (weatherWindEl) weatherWindEl.textContent = `${windRounded} mph ${windDir}`;
+
+    // Nearest hourly rain chance
+    if (weatherRainEl) {
+      let nearestHour: ForecastHour | null = null;
+      let nearestDiff = Infinity;
+      for (const h of snapshot.hourly) {
+        const diff = Math.abs(h.at - nowMs);
+        if (diff <= 65 * 60_000 && diff < nearestDiff && h.precipitationProbability !== null) {
+          nearestDiff = diff;
+          nearestHour = h;
+        }
+      }
+      weatherRainEl.textContent =
+        nearestHour && nearestHour.precipitationProbability !== null
+          ? `${Math.round(nearestHour.precipitationProbability)}%`
+          : '—';
+    }
+
+    // Sunset potential via src/scripts/sky/forecast.ts
+    if (weatherSunsetEl) {
+      const nextSunset = findNextSunsetAt(nowMs);
+      const potential =
+        nextSunset !== null ? assessSunsetPotential(snapshot.hourly, nextSunset) : null;
+      if (nextSunset !== null && potential) {
+        const sunsetTimeStr = formatPassTime(new Date(nextSunset));
+        weatherSunsetEl.textContent = `${SUNSET_BAND_LABELS[potential.band]} · ${sunsetTimeStr}`;
+        weatherSunsetEl.title = 'Cloud-layer estimate around sunset, not a visibility guarantee.';
+      } else {
+        weatherSunsetEl.textContent = 'Unavailable';
+        weatherSunsetEl.removeAttribute('title');
+      }
+    }
+
+    latestSkyWeather = {
+      cloudCover: snapshot.cloudCover,
+      weatherCode: snapshot.weatherCode,
+      windSpeedMph: snapshot.windSpeed,
+      windDirectionDeg: snapshot.windDirection,
+      temperatureF: snapshot.temperature,
+      isOffline,
+    };
+    sky360?.setWeather(latestSkyWeather);
+  }
+
+  async function refreshBreckenridgeWeather(forceFetch = false): Promise<void> {
+    if (signal.aborted || !root.isConnected) return;
+
+    const cached = readWeatherCache();
+    if (cached) {
+      applyWeatherSnapshot(cached, typeof navigator !== 'undefined' && navigator.onLine === false);
+      if (!forceFetch && Date.now() - cached.observedAt < WEATHER_REFRESH_MS) {
+        return;
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!cached && !activeWeatherSnapshot) {
+        applyWeatherSnapshot(null, true);
+      }
+      return;
+    }
+
+    const fetchController = new AbortController();
+    const onParentAbort = () => fetchController.abort();
+    signal.addEventListener('abort', onParentAbort, { once: true });
+    const timeoutId = window.setTimeout(() => fetchController.abort(), WEATHER_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(breckenridgeWeatherUrl(), {
+        signal: fetchController.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!response.ok) throw new Error(`Weather HTTP ${response.status}`);
+      const payload: unknown = await response.json();
+      if (signal.aborted || !root.isConnected) return;
+      const parsed = parseOpenMeteoWeatherPayload(payload, Date.now());
+      if (parsed) {
+        writeWeatherCache(parsed);
+        applyWeatherSnapshot(parsed, false);
+      } else if (!cached && !activeWeatherSnapshot) {
+        applyWeatherSnapshot(null, false);
+      }
+    } catch {
+      if (signal.aborted || !root.isConnected) return;
+      if (cached) {
+        applyWeatherSnapshot(cached, true);
+      } else if (activeWeatherSnapshot) {
+        applyWeatherSnapshot(activeWeatherSnapshot, true);
+      } else {
+        applyWeatherSnapshot(null, typeof navigator !== 'undefined' && navigator.onLine === false);
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+      signal.removeEventListener('abort', onParentAbort);
+    }
+  }
+
   function pushSolarContextToSky(): void {
     if (!sky360) return;
     sky360.setSolarContext(resolveSkyDate(), activeSolar, isSkyLiveOrPreview(activeSolar));
@@ -626,24 +1024,62 @@ export function initSunroomWorkbench(): void {
   const initialHour = getBreckenridgeHour();
   syncScrubberUi(initialHour, activeSolar);
 
+  let showPaths = true;
+
   if (skyGlCanvas && skySceneCanvas) {
-    sky360 = createSkyWindow360({
-      skyCanvas: skyGlCanvas,
-      sceneCanvas: skySceneCanvas,
-      initialAzimuth: 270,
-      onStateChange: (state) => {
-        syncCompassUi(state);
-      },
-      onIssPassesLoaded: (passes, source) => {
-        renderIssPassChips(passes, source);
-      },
-    });
-    pushSolarContextToSky();
-    renderIssPassChips(sky360.getIssPasses(), 'fallback');
-    renderPlanetChips(sky360.getVisiblePlanets());
+    void import('./sky-window-360')
+      .then(({ createSkyWindow360 }) => {
+        if (signal.aborted || !root.isConnected) return;
+        sky360 = createSkyWindow360({
+          skyCanvas: skyGlCanvas,
+          sceneCanvas: skySceneCanvas,
+          initialAzimuth: 270,
+          onStateChange: (state) => {
+            syncCompassUi(state);
+          },
+          onIssPassesLoaded: (passes, source) => {
+            renderIssPassChips(passes, source);
+          },
+        });
+        sky360.setShowCelestialPaths(showPaths);
+        if (latestSkyWeather) {
+          sky360.setWeather(latestSkyWeather);
+        }
+        pushSolarContextToSky();
+        renderIssPassChips(sky360.getIssPasses(), 'fallback');
+        renderPlanetChips(sky360.getVisiblePlanets());
+        syncScrubberUi(activePreviewHour ?? getBreckenridgeHour(), activeSolar);
+      })
+      .catch(() => {
+        // Degrade gracefully if 360° sky chunk fails to load
+      });
   }
 
+  void refreshBreckenridgeWeather(false);
+  weatherRefreshTimer = window.setInterval(() => {
+    void refreshBreckenridgeWeather(true);
+  }, WEATHER_REFRESH_MS);
+  window.addEventListener('online', () => {
+    void refreshBreckenridgeWeather(true);
+  }, { signal });
+
   let isExpanded = false;
+
+  function getFocusableInOverlay(): HTMLElement[] {
+    if (!windowWrap) return [];
+    const selector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      'summary',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+    return Array.from(windowWrap.querySelectorAll<HTMLElement>(selector)).filter(
+      (el) => !el.hidden && el.getClientRects().length > 0 && !el.closest('[hidden]')
+    );
+  }
 
   function syncFullscreenUi(): void {
     if (!fullscreenBtn) return;
@@ -665,6 +1101,17 @@ export function initSunroomWorkbench(): void {
     document.documentElement.classList.toggle('is-sky-expanded', next);
     if (skyBackdrop) {
       skyBackdrop.hidden = !next;
+    }
+    if (next) {
+      windowWrap.setAttribute('role', 'dialog');
+      windowWrap.setAttribute('aria-modal', 'true');
+      windowWrap.setAttribute('aria-label', 'Breckenridge Sky Window theater view');
+      applyInertBackground(windowWrap, skyBackdrop);
+    } else {
+      windowWrap.removeAttribute('role');
+      windowWrap.removeAttribute('aria-modal');
+      windowWrap.removeAttribute('aria-label');
+      releaseInertBackground();
     }
     if (expandBtn) {
       expandBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
@@ -697,6 +1144,13 @@ export function initSunroomWorkbench(): void {
         ? 'Big sky mode — drag 360°, scrub the sun, or hunt for the armadillo and opossum!'
         : 'Back to the sunroom workbench.'
     );
+    if (next) {
+      if (!windowWrap.contains(document.activeElement)) {
+        expandBtn?.focus();
+      }
+    } else {
+      expandBtn?.focus();
+    }
     window.requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));
     });
@@ -715,9 +1169,31 @@ export function initSunroomWorkbench(): void {
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || !isExpanded || document.fullscreenElement) return;
-    setExpanded(false);
-    expandBtn?.focus();
+    if (!isExpanded) return;
+    if (event.key === 'Escape' && !document.fullscreenElement) {
+      event.preventDefault();
+      setExpanded(false);
+      return;
+    }
+    if (event.key === 'Tab' && windowWrap) {
+      const focusable = getFocusableInOverlay();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !windowWrap.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !windowWrap.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
   }, { signal });
 
   if (fullscreenBtn && windowWrap) {
@@ -759,7 +1235,6 @@ export function initSunroomWorkbench(): void {
   }
 
   if (pathsToggleBtn) {
-    let showPaths = sky360 ? sky360.getShowCelestialPaths() : true;
     pathsToggleBtn.setAttribute('aria-pressed', showPaths ? 'true' : 'false');
     pathsToggleBtn.addEventListener('click', () => {
       showPaths = !showPaths;

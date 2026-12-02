@@ -4,23 +4,30 @@ import EntryTrail from '../../components/EntryTrail.astro';
 import { getCollection, render } from 'astro:content';
 
 export async function getStaticPaths() {
-  const entries = (await getCollection('projects')).sort(
+  const allEntries = await getCollection('projects');
+  const entries = [...allEntries].sort(
     (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
   );
+  const byAccession = [...allEntries].sort(
+    (a, b) => a.data.date.valueOf() - b.data.date.valueOf() || a.id.localeCompare(b.id)
+  );
+  const specimenNo = new Map(byAccession.map((e, i) => [e.id, String(i + 1).padStart(2, '0')]));
+
   return entries.map((entry, index) => ({
     params: { slug: entry.id },
     props: {
       entry,
+      accessionNo: specimenNo.get(entry.id) ?? '01',
+      pieceCount: entries.length,
       newerEntry: entries[index - 1] ?? null,
       olderEntry: entries[index + 1] ?? null,
     },
   }));
 }
 
-const { entry, newerEntry, olderEntry } = Astro.props;
+const { entry, accessionNo, pieceCount, newerEntry, olderEntry } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data;
-const pieceCount = (await getCollection('projects')).length;
 
 const kindLabel: Record<string, string> = {
   simulation: 'Simulation',
@@ -54,15 +61,46 @@ function fmt(date: Date) {
       <p class="editorial-detail__lede">{d.summary}</p>
     </header>
 
-    <figure class="project-player">
-      <iframe
-        src={d.file}
-        title={`${d.title} — interactive piece`}
-        loading="lazy"
-        allow="autoplay"
-      ></iframe>
-      <figcaption>
-        <a href={d.file} target="_blank" rel="noopener" class="editorial-text-link">Open full screen →</a>
+    <figure class="specimen-frame" data-specimen-frame>
+      <div class="specimen-toolbar">
+        <div class="specimen-toolbar__id">
+          <span class="specimen-toolbar__accession">№ {accessionNo}</span>
+          <span class="specimen-toolbar__sep" aria-hidden="true">·</span>
+          <span class="specimen-toolbar__title">{d.title}</span>
+        </div>
+        <div class="specimen-toolbar__actions">
+          <button
+            type="button"
+            class="specimen-btn"
+            data-specimen-reset
+            aria-label={`Reset ${d.title}`}
+          >
+            Reset
+          </button>
+          <button
+            type="button"
+            class="specimen-btn"
+            data-specimen-fullscreen
+            aria-pressed="false"
+            aria-label={`Toggle fullscreen for ${d.title}`}
+          >
+            Fullscreen
+          </button>
+        </div>
+      </div>
+      <div class="specimen-viewport">
+        <iframe
+          src={d.file}
+          data-specimen-src={d.file}
+          title={`${d.title} — interactive piece`}
+          loading="lazy"
+          allow="autoplay; fullscreen"
+          allowfullscreen
+        ></iframe>
+      </div>
+      <figcaption class="specimen-caption">
+        <span class="specimen-caption__kind">{kindLabel[d.kind]} · {fmt(new Date(d.date))}</span>
+        <a href={d.file} target="_blank" rel="noopener" class="editorial-text-link">Open in new tab →</a>
       </figcaption>
     </figure>
 
@@ -97,22 +135,284 @@ function fmt(date: Date) {
   </article>
 </Layout>
 
-<style>
-  .project-player {
-    margin: 2rem 0;
+<script>
+  let specimenAbort: AbortController | null = null;
+  let specimenHooksBound = false;
+
+  function syncFullscreenButton(frame: HTMLElement, btn: HTMLButtonElement | null) {
+    if (!btn) return;
+    const isFs =
+      document.fullscreenElement === frame ||
+      frame.classList.contains('is-expanded');
+    btn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+    btn.textContent = isFs ? 'Exit fullscreen' : 'Fullscreen';
   }
-  .project-player iframe {
+
+  function exitExpandedFallback(frame: HTMLElement) {
+    if (frame.classList.contains('is-expanded')) {
+      frame.classList.remove('is-expanded');
+      document.documentElement.style.removeProperty('overflow');
+    }
+  }
+
+  function cleanupSpecimens() {
+    if (specimenAbort) {
+      specimenAbort.abort();
+      specimenAbort = null;
+    }
+    document.querySelectorAll<HTMLElement>('[data-specimen-frame]').forEach((frame) => {
+      exitExpandedFallback(frame);
+      if (document.fullscreenElement === frame && typeof document.exitFullscreen === 'function') {
+        void document.exitFullscreen().catch(() => {});
+      }
+    });
+  }
+
+  function initSpecimens() {
+    const frames = document.querySelectorAll<HTMLElement>('[data-specimen-frame]');
+    if (!frames.length) return;
+
+    cleanupSpecimens();
+    specimenAbort = new AbortController();
+    const { signal } = specimenAbort;
+
+    frames.forEach((frame) => {
+      const iframe = frame.querySelector<HTMLIFrameElement>('iframe[data-specimen-src]');
+      const resetBtn = frame.querySelector<HTMLButtonElement>('[data-specimen-reset]');
+      const fsBtn = frame.querySelector<HTMLButtonElement>('[data-specimen-fullscreen]');
+
+      if (resetBtn && iframe) {
+        resetBtn.addEventListener(
+          'click',
+          () => {
+            const src = iframe.dataset.specimenSrc || iframe.getAttribute('src');
+            if (!src) return;
+            const resolved = new URL(src, window.location.href).href;
+            if (iframe.contentWindow && iframe.src === resolved) {
+              try {
+                iframe.contentWindow.location.replace(resolved);
+                return;
+              } catch {
+                // fall through to src reassignment
+              }
+            }
+            iframe.src = resolved;
+          },
+          { signal }
+        );
+      }
+
+      if (fsBtn) {
+        syncFullscreenButton(frame, fsBtn);
+
+        fsBtn.addEventListener(
+          'click',
+          async () => {
+            if (document.fullscreenElement === frame) {
+              try {
+                await document.exitFullscreen?.();
+              } catch {
+                // ignore fullscreen exit failure
+              }
+              syncFullscreenButton(frame, fsBtn);
+              return;
+            }
+
+            if (frame.classList.contains('is-expanded')) {
+              exitExpandedFallback(frame);
+              syncFullscreenButton(frame, fsBtn);
+              return;
+            }
+
+            if (typeof frame.requestFullscreen === 'function' && document.fullscreenEnabled !== false) {
+              try {
+                await frame.requestFullscreen();
+                syncFullscreenButton(frame, fsBtn);
+                return;
+              } catch {
+                // fall back to expanded viewport overlay
+              }
+            }
+
+            frame.classList.add('is-expanded');
+            document.documentElement.style.overflow = 'hidden';
+            syncFullscreenButton(frame, fsBtn);
+          },
+          { signal }
+        );
+
+        document.addEventListener(
+          'fullscreenchange',
+          () => {
+            syncFullscreenButton(frame, fsBtn);
+          },
+          { signal }
+        );
+
+        document.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'Escape' && frame.classList.contains('is-expanded')) {
+              exitExpandedFallback(frame);
+              syncFullscreenButton(frame, fsBtn);
+            }
+          },
+          { signal }
+        );
+      }
+    });
+  }
+
+  if (!specimenHooksBound) {
+    specimenHooksBound = true;
+    document.addEventListener('astro:page-load', initSpecimens);
+    document.addEventListener('astro:before-swap', cleanupSpecimens);
+  }
+  initSpecimens();
+</script>
+
+<style>
+  .specimen-frame {
+    margin: 2rem 0;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-xl, 10px);
+    background: var(--color-surface);
+    overflow: hidden;
+    box-shadow: 0 18px 44px -28px rgba(34, 26, 18, 0.35);
+  }
+  :root[data-sky-theme="night"] .specimen-frame {
+    box-shadow: 0 22px 52px -24px rgba(4, 7, 14, 0.72);
+  }
+  .specimen-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    padding: 0.55rem 0.85rem;
+    background: var(--color-surface-2);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .specimen-toolbar__id {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    min-width: 0;
+    flex: 1 1 12rem;
+  }
+  .specimen-toolbar__accession {
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--color-gold-ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .specimen-toolbar__sep {
+    flex: 0 0 auto;
+    color: var(--color-faint);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+  .specimen-toolbar__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .specimen-toolbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex: 0 0 auto;
+  }
+  .specimen-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-lg, 4px);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+  .specimen-btn:hover {
+    border-color: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+  .specimen-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .specimen-btn[aria-pressed="true"] {
+    background: var(--tint-accent-bg);
+    border-color: var(--color-accent);
+    color: var(--color-accent-ink);
+  }
+  .specimen-viewport {
+    background: #0d0f14;
+  }
+  .specimen-viewport iframe {
     display: block;
     width: 100%;
     height: min(78vh, 760px);
     min-height: 440px;
-    border: 1px solid var(--color-line);
-    border-radius: 2px;
+    border: 0;
     background: #0d0f14;
   }
-  .project-player figcaption {
-    margin-top: 0.75rem;
-    text-align: right;
+  .specimen-caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 0.85rem;
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+  .specimen-caption__kind {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--color-muted);
+  }
+  .specimen-frame:fullscreen,
+  .specimen-frame.is-expanded {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    margin: 0;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-canvas);
+  }
+  .specimen-frame:fullscreen .specimen-viewport,
+  .specimen-frame.is-expanded .specimen-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+  }
+  .specimen-frame:fullscreen iframe,
+  .specimen-frame.is-expanded iframe {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
   }
   .tom-margin-note {
     margin: 0 0 2rem;
@@ -144,9 +444,18 @@ function fmt(date: Date) {
     margin-top: 0.75rem;
   }
   @media (max-width: 720px) {
-    .project-player iframe {
+    .specimen-viewport iframe {
       height: 72vh;
       min-height: 380px;
+    }
+    .specimen-btn {
+      min-height: 44px;
+      padding: 0.45rem 0.75rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .specimen-btn {
+      transition: none;
     }
   }
 </style>

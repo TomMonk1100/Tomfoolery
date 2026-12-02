@@ -1,4 +1,5 @@
 ---
+import { getCollection } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import SnoopyFlipbook from '../../components/SnoopyFlipbook.astro';
 import photos from '../../data/snoopyPhotos.json';
@@ -6,6 +7,41 @@ import photos from '../../data/snoopyPhotos.json';
 const firstDrawing = photos[0];
 const latestDrawing = photos[photos.length - 1];
 const totalLabel = String(photos.length).padStart(2, '0');
+
+const artEntries = (await getCollection('art')).sort((a, b) => {
+  const aTime = a.data.date?.valueOf() ?? Number.NEGATIVE_INFINITY;
+  const bTime = b.data.date?.valueOf() ?? Number.NEGATIVE_INFINITY;
+  if (aTime !== bTime) return bTime - aTime;
+  return a.id.localeCompare(b.id);
+});
+
+const categoryLabels: Record<string, string> = {
+  'hand-drawn': 'Hand-drawn',
+  'coffee-art': 'Coffee art',
+  'ai-art': 'AI art',
+};
+
+function formatEntryDate(date?: Date) {
+  if (!date) return null;
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function excerptFromMarkdown(body?: string, maxLength = 155) {
+  if (!body) return '';
+  const plain = body
+    .replace(/^#+\s+/gm, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[*_`>#~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain.length <= maxLength) return plain;
+  return `${plain.slice(0, maxLength).replace(/\s+\S*$/, '')}…`;
+}
 ---
 
 <Layout
@@ -42,6 +78,10 @@ const totalLabel = String(photos.length).padStart(2, '0');
           <div class="snoopy-compare__frame" data-snoopy-compare style="--split: 50%">
             <img
               src={latestDrawing.thumbnail}
+              srcset={`${latestDrawing.thumbnail} ${latestDrawing.thumbWidth || 700}w, ${latestDrawing.src} ${latestDrawing.width || 1600}w`}
+              sizes="(min-width: 960px) 34rem, calc(100vw - 3rem)"
+              width={latestDrawing.width}
+              height={latestDrawing.height}
               alt={`Latest drawing: ${latestDrawing.alt}`}
               class="snoopy-compare__img snoopy-compare__img--after"
               loading="lazy"
@@ -50,6 +90,10 @@ const totalLabel = String(photos.length).padStart(2, '0');
             <div class="snoopy-compare__before">
               <img
                 src={firstDrawing.thumbnail}
+                srcset={`${firstDrawing.thumbnail} ${firstDrawing.thumbWidth || 700}w, ${firstDrawing.src} ${firstDrawing.width || 1600}w`}
+                sizes="(min-width: 960px) 34rem, calc(100vw - 3rem)"
+                width={firstDrawing.width}
+                height={firstDrawing.height}
                 alt={`First drawing: ${firstDrawing.alt}`}
                 class="snoopy-compare__img"
                 loading="lazy"
@@ -98,16 +142,59 @@ const totalLabel = String(photos.length).padStart(2, '0');
       ))}
     </div>
 
+    {artEntries.length > 0 && (
+      <section class="art-loose-sheets" aria-labelledby="loose-sheets-heading">
+        <header class="editorial-section-head">
+          <div>
+            <span class="editorial-kicker">Book II · {artEntries.length} {artEntries.length === 1 ? 'note' : 'notes'}</span>
+            <h2 id="loose-sheets-heading">Loose Sheets &amp; Studio Notes.</h2>
+          </div>
+          <p>Calendar pages, side sketches, and visual notes tucked behind the Daily Snoopy sketchbook.</p>
+        </header>
+
+        <div class="art-loose-sheets__grid">
+          {artEntries.map((entry) => {
+            const categoryLabel = categoryLabels[entry.data.category] ?? entry.data.category;
+            const dateLabel = formatEntryDate(entry.data.date);
+            const excerpt = excerptFromMarkdown(entry.body);
+            return (
+              <a href={`/art/${entry.id}`} class="art-sheet-card reveal">
+                {entry.data.image && (
+                  <div class="art-sheet-card__media">
+                    <img src={entry.data.image} alt={entry.data.title} loading="lazy" decoding="async" />
+                  </div>
+                )}
+                <div class="art-sheet-card__body">
+                  <div class="art-sheet-card__meta">
+                    <span class="editorial-note__badge">{categoryLabel}</span>
+                    {dateLabel && entry.data.date && (
+                      <time datetime={entry.data.date.toISOString()}>{dateLabel}</time>
+                    )}
+                  </div>
+                  <h3>{entry.data.title}</h3>
+                  {excerpt && <p class="art-sheet-card__excerpt">{excerpt}</p>}
+                  <span class="art-sheet-card__footer">
+                    <span>Read studio note</span>
+                    <span class="art-sheet-card__arrow" aria-hidden="true">↗</span>
+                  </span>
+                </div>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
     <dialog class="editorial-viewer editorial-viewer--paper" data-gallery-dialog="art" aria-label="Snoopy drawing viewer">
       <div class="editorial-viewer__bar">
-        <p data-gallery-count>No. 01 / {totalLabel}</p>
+        <p data-gallery-count aria-live="polite">No. 01 / {totalLabel}</p>
         <button type="button" data-gallery-close aria-label="Close drawing viewer">Close ✕</button>
       </div>
       <figure class="editorial-viewer__figure">
         <div class="editorial-viewer__mat">
           <img data-gallery-image src={photos[0]?.src ?? ''} alt={photos[0]?.alt ?? ''} />
         </div>
-        <figcaption class="editorial-viewer__caption" data-gallery-caption>{photos[0]?.alt ?? ''}</figcaption>
+        <figcaption class="editorial-viewer__caption" data-gallery-caption aria-live="polite">{photos[0]?.alt ?? ''}</figcaption>
       </figure>
       <div class="editorial-viewer__nav">
         <button type="button" data-gallery-prev>← Previous</button>
@@ -121,14 +208,17 @@ const totalLabel = String(photos.length).padStart(2, '0');
   <script>
     let cleanupArtPage: (() => void) | null = null;
 
-    function setupSnoopyGallery() {
+    function setupSnoopyGallery(signal: AbortSignal): (() => void) | null {
       const dialog = document.querySelector<HTMLDialogElement>('[data-gallery-dialog="art"]');
       const dataEl = document.querySelector<HTMLScriptElement>('[data-gallery-data="art"]');
-      if (!dialog || !dataEl || dialog.dataset.ready) return;
+      if (!dialog || !dataEl || dialog.dataset.ready) return null;
       dialog.dataset.ready = 'true';
 
       const photos: Array<{ src: string; alt: string }> = JSON.parse(dataEl.textContent || '[]');
-      if (photos.length === 0) return;
+      if (photos.length === 0) {
+        delete dialog.dataset.ready;
+        return null;
+      }
 
       const image = dialog.querySelector<HTMLImageElement>('[data-gallery-image]');
       const count = dialog.querySelector<HTMLElement>('[data-gallery-count]');
@@ -136,19 +226,15 @@ const totalLabel = String(photos.length).padStart(2, '0');
       const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-close]');
       const prevBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-prev]');
       const nextBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-next]');
-      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const figureEl = dialog.querySelector<HTMLElement>('.editorial-viewer__figure') ?? dialog;
       const preloaded = new Set<string>();
       const totalLabel = String(photos.length).padStart(2, '0');
 
       let current = 0;
-      let openedIndex = 0;
-      let openedFromFlipbook = false;
-      let isTransitioning = false;
       let returnFocus: HTMLElement | null = null;
-      let activeMorphSource: HTMLImageElement | null = null;
-
-      const canMorph = () =>
-        typeof document.startViewTransition === 'function' && !reducedMotionQuery.matches;
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let trackingTouch = false;
 
       const preload = (index: number) => {
         const target = photos[(index + photos.length) % photos.length];
@@ -177,164 +263,167 @@ const totalLabel = String(photos.length).padStart(2, '0');
         preload(current + 1);
       };
 
-      const clearMorphNames = () => {
-        if (image) image.style.viewTransitionName = '';
-        if (activeMorphSource) {
-          activeMorphSource.style.viewTransitionName = '';
-          activeMorphSource = null;
-        }
-      };
-
-      const openSpread = (
-        index: number,
-        trigger: HTMLElement,
-        sourceImg: HTMLImageElement | null,
-        fromFlipbook: boolean,
-      ) => {
-        if (dialog.open || isTransitioning) return;
+      const openSpread = (index: number, trigger: HTMLElement) => {
+        if (dialog.open) return;
         returnFocus = trigger;
-        openedFromFlipbook = fromFlipbook;
-        openedIndex = (index + photos.length) % photos.length;
-        clearMorphNames();
-
-        if (!canMorph() || !sourceImg || !image) {
-          show(openedIndex);
-          dialog.showModal();
-          closeBtn?.focus({ preventScroll: true });
-          return;
-        }
-
-        const vtName = `snoopy-photo-${openedIndex}`;
-        isTransitioning = true;
-        activeMorphSource = sourceImg;
-        sourceImg.style.viewTransitionName = vtName;
-
-        try {
-          const transition = document.startViewTransition(() => {
-            sourceImg.style.viewTransitionName = '';
-            show(openedIndex);
-            dialog.showModal();
-            image.style.viewTransitionName = vtName;
-          });
-          transition.updateCallbackDone
-            .then(() => closeBtn?.focus({ preventScroll: true }))
-            .catch(() => {});
-          transition.finished.finally(() => {
-            sourceImg.style.viewTransitionName = '';
-            image.style.viewTransitionName = '';
-            activeMorphSource = null;
-            isTransitioning = false;
-          });
-        } catch {
-          clearMorphNames();
-          isTransitioning = false;
-          show(openedIndex);
-          if (!dialog.open) dialog.showModal();
-          closeBtn?.focus({ preventScroll: true });
-        }
+        show(index);
+        dialog.showModal();
+        closeBtn?.focus({ preventScroll: true });
       };
 
       const closeSpread = () => {
-        if (!dialog.open || isTransitioning) return;
-
-        const destImg =
-          openedFromFlipbook && current === openedIndex
-            ? document.querySelector<HTMLImageElement>('[data-flipbook-img]')
-            : document.querySelector<HTMLImageElement>(`[data-gallery-open="${current}"] img`);
-
-        const canUseDest = Boolean(destImg && destImg.isConnected && destImg.offsetParent !== null);
-
-        if (!canMorph() || !image || !destImg || !canUseDest) {
-          clearMorphNames();
-          dialog.close();
-          return;
-        }
-
-        const vtName = `snoopy-photo-${current}`;
-        isTransitioning = true;
-        activeMorphSource = destImg;
-        image.style.viewTransitionName = vtName;
-
-        try {
-          const transition = document.startViewTransition(() => {
-            image.style.viewTransitionName = '';
-            dialog.close();
-            destImg.style.viewTransitionName = vtName;
-          });
-          transition.finished.finally(() => {
-            image.style.viewTransitionName = '';
-            destImg.style.viewTransitionName = '';
-            activeMorphSource = null;
-            isTransitioning = false;
-          });
-        } catch {
-          clearMorphNames();
-          isTransitioning = false;
-          if (dialog.open) dialog.close();
-        }
+        if (!dialog.open) return;
+        dialog.close();
       };
 
       document.querySelectorAll<HTMLButtonElement>('[data-gallery-open]').forEach((button) => {
-        button.addEventListener('click', () => {
-          const index = Number(button.getAttribute('data-gallery-open') || 0);
-          const thumb = button.querySelector<HTMLImageElement>('img');
-          openSpread(index, button, thumb, false);
-        });
+        button.addEventListener(
+          'click',
+          () => {
+            const index = Number(button.getAttribute('data-gallery-open') || 0);
+            openSpread(index, button);
+          },
+          { signal },
+        );
       });
 
       const flipbookOpenBtn = document.querySelector<HTMLButtonElement>('[data-flipbook-open]');
-      flipbookOpenBtn?.addEventListener('click', () => {
-        const index = Number(flipbookOpenBtn.dataset.activeIndex || 0);
-        const flipbookImg = document.querySelector<HTMLImageElement>('[data-flipbook-img]');
-        openSpread(index, flipbookOpenBtn, flipbookImg, true);
-      });
+      flipbookOpenBtn?.addEventListener(
+        'click',
+        () => {
+          const index = Number(flipbookOpenBtn.dataset.activeIndex || 0);
+          openSpread(index, flipbookOpenBtn);
+        },
+        { signal },
+      );
 
-      prevBtn?.addEventListener('click', () => show(current - 1));
-      nextBtn?.addEventListener('click', () => show(current + 1));
-      closeBtn?.addEventListener('click', () => closeSpread());
-      dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) closeSpread();
-      });
-      dialog.addEventListener('cancel', (event) => {
-        event.preventDefault();
-        closeSpread();
-      });
-      dialog.addEventListener('keydown', (event) => {
-        if (event.key === 'ArrowLeft') {
-          event.preventDefault();
-          show(current - 1);
-        }
-        if (event.key === 'ArrowRight') {
-          event.preventDefault();
-          show(current + 1);
-        }
-      });
-      dialog.addEventListener('close', () => {
-        returnFocus?.focus({ preventScroll: true });
-      });
+      prevBtn?.addEventListener('click', () => show(current - 1), { signal });
+      nextBtn?.addEventListener('click', () => show(current + 1), { signal });
+      closeBtn?.addEventListener('click', () => closeSpread(), { signal });
 
-      cleanupArtPage = () => {
-        clearMorphNames();
-        isTransitioning = false;
+      dialog.addEventListener(
+        'click',
+        (event) => {
+          if (event.target === dialog) closeSpread();
+        },
+        { signal },
+      );
+
+      dialog.addEventListener(
+        'cancel',
+        (event) => {
+          event.preventDefault();
+          closeSpread();
+        },
+        { signal },
+      );
+
+      dialog.addEventListener(
+        'keydown',
+        (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            closeSpread();
+            return;
+          }
+          if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            show(current - 1);
+          } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            show(current + 1);
+          } else if (event.key === 'Home') {
+            event.preventDefault();
+            show(0);
+          } else if (event.key === 'End') {
+            event.preventDefault();
+            show(photos.length - 1);
+          }
+        },
+        { signal },
+      );
+
+      dialog.addEventListener(
+        'close',
+        () => {
+          if (returnFocus?.isConnected) {
+            returnFocus.focus({ preventScroll: true });
+          }
+          returnFocus = null;
+        },
+        { signal },
+      );
+
+      figureEl.addEventListener(
+        'touchstart',
+        (event) => {
+          if (event.touches.length !== 1) {
+            trackingTouch = false;
+            return;
+          }
+          trackingTouch = true;
+          touchStartX = event.touches[0].clientX;
+          touchStartY = event.touches[0].clientY;
+        },
+        { signal, passive: true },
+      );
+
+      figureEl.addEventListener(
+        'touchend',
+        (event) => {
+          if (!trackingTouch || event.changedTouches.length === 0) return;
+          trackingTouch = false;
+          const dx = event.changedTouches[0].clientX - touchStartX;
+          const dy = event.changedTouches[0].clientY - touchStartY;
+          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+            show(dx < 0 ? current + 1 : current - 1);
+          }
+        },
+        { signal, passive: true },
+      );
+
+      figureEl.addEventListener(
+        'touchcancel',
+        () => {
+          trackingTouch = false;
+        },
+        { signal, passive: true },
+      );
+
+      return () => {
         if (dialog.open) dialog.close();
+        delete dialog.dataset.ready;
       };
     }
 
-    function setupSnoopyCompare() {
+    function setupSnoopyCompare(signal: AbortSignal): (() => void) | null {
       const frame = document.querySelector<HTMLElement>('[data-snoopy-compare]');
       const range = document.querySelector<HTMLInputElement>('[data-snoopy-range]');
-      if (!frame || !range || range.dataset.ready) return;
+      if (!frame || !range || range.dataset.ready) return null;
       range.dataset.ready = 'true';
       const sync = () => {
         frame.style.setProperty('--split', `${range.value}%`);
       };
-      range.addEventListener('input', sync);
+      range.addEventListener('input', sync, { signal });
       sync();
+      return () => {
+        delete range.dataset.ready;
+      };
     }
 
     function initArtPage() {
-      setupSnoopyGallery();
-      setupSnoopyCompare();
+      cleanupArtPage?.();
+      cleanupArtPage = null;
+
+      const controller = new AbortController();
+      const galleryCleanup = setupSnoopyGallery(controller.signal);
+      const compareCleanup = setupSnoopyCompare(controller.signal);
+
+      cleanupArtPage = () => {
+        controller.abort();
+        galleryCleanup?.();
+        compareCleanup?.();
+      };
     }
 
     document.addEventListener('astro:page-load', initArtPage);
@@ -398,7 +487,7 @@ const totalLabel = String(photos.length).padStart(2, '0');
       border: 1px solid var(--color-line);
       border-radius: 6px;
       overflow: hidden;
-      background: #fbf6ea;
+      background: var(--mat-paper, var(--color-surface-2));
       user-select: none;
     }
 
@@ -407,13 +496,14 @@ const totalLabel = String(photos.length).padStart(2, '0');
       inset: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       pointer-events: none;
     }
 
     .snoopy-compare__before {
       position: absolute;
       inset: 0;
+      background: var(--mat-paper, var(--color-surface-2));
       clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
       pointer-events: none;
     }
@@ -481,7 +571,150 @@ const totalLabel = String(photos.length).padStart(2, '0');
       box-shadow: 0 0 0 3px var(--color-accent), 0 4px 12px rgba(0, 0, 0, 0.25);
     }
 
-    /* Warm View-Transitioned Paper Spread Viewer */
+    /* Chronological left-to-right sketchbook grid override (replaces CSS columns) */
+    .editorial-art__grid {
+      margin-top: 1.5rem;
+      columns: auto;
+      column-gap: normal;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .editorial-art__grid .editorial-gallery-item {
+      grid-column: auto;
+      width: 100%;
+      margin-bottom: 0;
+      display: block;
+      position: relative;
+      break-inside: auto;
+    }
+
+    /* Book II: Loose Sheets & Studio Notes */
+    .art-loose-sheets {
+      margin-top: clamp(3.25rem, 6vw, 5rem);
+    }
+
+    .art-loose-sheets__grid {
+      margin-top: 1.5rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+      gap: 1.25rem;
+    }
+
+    .art-sheet-card {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      background: var(--color-surface);
+      border: 1px solid var(--color-line);
+      border-left: 3px dashed color-mix(in oklch, var(--color-accent) 45%, transparent);
+      border-radius: 2px 10px 10px 2px;
+      box-shadow: 0 12px 26px -22px color-mix(in oklch, var(--color-ink) 45%, transparent);
+      overflow: hidden;
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .art-sheet-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--color-accent);
+      background: var(--color-surface-2);
+    }
+
+    .art-sheet-card:focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 3px;
+    }
+
+    .art-sheet-card__media {
+      aspect-ratio: 16 / 10;
+      background: var(--mat-paper, var(--color-surface-2));
+      border-bottom: 1px solid var(--color-line);
+      overflow: hidden;
+    }
+
+    .art-sheet-card__media img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .art-sheet-card__body {
+      padding: 1.25rem 1.35rem 1.15rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .art-sheet-card__meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      color: var(--color-muted);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .art-sheet-card__body h3 {
+      margin: 0;
+      color: var(--color-ink);
+      font-family: var(--font-display);
+      font-size: clamp(1.2rem, 1.9vw, 1.48rem);
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+
+    .art-sheet-card__excerpt {
+      margin: 0;
+      color: var(--color-muted);
+      font-size: 0.9rem;
+      line-height: 1.58;
+    }
+
+    .art-sheet-card__footer {
+      margin-top: auto;
+      padding-top: 0.6rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--color-accent-ink);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .art-sheet-card__arrow {
+      font-size: 0.95rem;
+      transition: transform 180ms ease;
+    }
+
+    .art-sheet-card:hover .art-sheet-card__arrow {
+      transform: translate(3px, -3px);
+    }
+
+    /* Warm Paper Spread Viewer (native top-layer dialog, CSS animation without ViewTransition collision) */
+    @keyframes art-viewer-in {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes art-viewer-backdrop-in {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
     .editorial-viewer--paper {
       width: min(92vw, 66rem);
       height: min(90dvh, 52rem);
@@ -497,9 +730,17 @@ const totalLabel = String(photos.length).padStart(2, '0');
       gap: 0.75rem;
     }
 
+    .editorial-viewer--paper[open] {
+      animation: art-viewer-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
     .editorial-viewer--paper::backdrop {
       background: rgba(24, 18, 12, 0.62);
       backdrop-filter: blur(6px);
+    }
+
+    .editorial-viewer--paper[open]::backdrop {
+      animation: art-viewer-backdrop-in 180ms ease-out both;
     }
 
     :global(:root[data-sky-theme="night"]) .editorial-viewer--paper::backdrop {
@@ -549,6 +790,7 @@ const totalLabel = String(photos.length).padStart(2, '0');
       grid-template-rows: minmax(0, 1fr) auto;
       gap: 0.75rem;
       place-items: stretch;
+      touch-action: pan-y;
     }
 
     .editorial-viewer--paper .editorial-viewer__mat {
@@ -581,6 +823,18 @@ const totalLabel = String(photos.length).padStart(2, '0');
       font-size: 0.92rem;
       line-height: 1.5;
       text-align: center;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .editorial-viewer--paper[open],
+      .editorial-viewer--paper[open]::backdrop {
+        animation: none;
+      }
+
+      .art-sheet-card,
+      .art-sheet-card__arrow {
+        transition: none;
+      }
     }
 
     @media (max-width: 640px) {

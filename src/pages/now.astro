@@ -3,12 +3,20 @@ import Layout from '../layouts/Layout.astro';
 import { getCollection } from 'astro:content';
 import fieldSlips from '../data/field-slips.json';
 
-const lastUpdated = 'Nov 29, 2026';
-
 const posts = (await getCollection('now')).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
 );
 const slipTags = [...new Set(fieldSlips.slips.map((s) => s.tag))];
+
+const newestEntryDate = posts[0]?.data.date?.valueOf() ?? 0;
+const newestSlipDate = fieldSlips.slips.reduce((max, s) => {
+  const d = new Date(`${s.date}T12:00:00Z`).valueOf();
+  return d > max ? d : max;
+}, 0);
+const latestTimestamp = Math.max(newestEntryDate, newestSlipDate);
+const lastUpdated = latestTimestamp > 0
+  ? new Date(latestTimestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  : 'Nov 29, 2026';
 
 function fmt(date: Date) {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -121,7 +129,7 @@ function fmtShort(iso: string) {
         {posts.map((post, i) => (
           <a href={`/now/${post.id}`} class="tile reveal flex gap-4 items-start" style={`transition-delay: ${Math.min(i * 60, 300)}ms`}>
             {post.data.image && (
-              <img src={post.data.image} alt={post.data.title} class="w-20 h-20 object-cover rounded-sm border border-line shrink-0" loading="lazy" transition:name={`entry-img-now-${post.id}`} />
+              <img src={post.data.image === '/images/now-bats.webp' ? '/images/now-bats-640.webp' : post.data.image} alt="" class="w-20 h-20 object-cover rounded-sm border border-line shrink-0" loading="lazy" transition:name={`entry-img-now-${post.id}`} />
             )}
             <div>
               <p class="flex flex-wrap items-center gap-2 text-xs font-mono text-muted">
@@ -225,7 +233,10 @@ function fmtShort(iso: string) {
       gap: 0.35rem;
     }
     .field-slips__pill {
-      padding: 0.22rem 0.6rem;
+      padding: 0.35rem 0.75rem;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
       border: 1px solid var(--color-line);
       border-radius: 999px;
       background: var(--color-surface);

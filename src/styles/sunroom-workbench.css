@@ -218,6 +218,7 @@
 
 .sunroom-vista__badge,
 .sunroom-vista__heading,
+.sunroom-vista__weather,
 .sunroom-vista__telemetry {
   position: absolute;
   z-index: 4;
@@ -243,6 +244,20 @@
   max-width: calc(64% - 0.85rem);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sunroom-vista__weather {
+  top: 2.65rem;
+  left: 0.75rem;
+  max-width: calc(100% - 1.5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f9efdc;
+  border-color: rgba(249, 239, 220, 0.24);
+}
+
+.sunroom-vista__weather[hidden] {
+  display: none;
 }
 
 .sunroom-vista__heading {
@@ -513,6 +528,102 @@
 [data-sky-paths-toggle][aria-pressed="false"]:hover {
   color: var(--color-ink);
   border-color: var(--color-accent);
+}
+
+/* Collapsible Breckenridge Weather Strip */
+.sunroom-weather {
+  width: 100%;
+}
+
+.sunroom-weather__summary {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  min-height: 36px;
+  padding: 0.15rem 0;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.sunroom-weather__summary::-webkit-details-marker {
+  display: none;
+}
+
+.sunroom-weather__summary::after {
+  content: "▾";
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1;
+  transition: transform 160ms ease;
+}
+
+.sunroom-weather[open] .sunroom-weather__summary::after {
+  transform: rotate(180deg);
+}
+
+.sunroom-weather__summary:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.sunroom-weather__title {
+  color: var(--color-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sunroom-weather__summary-meta {
+  margin-left: auto;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.sunroom-weather__grid {
+  margin: 0.45rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+
+.sunroom-weather__item {
+  min-width: 0;
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+.sunroom-weather__item dt {
+  margin: 0;
+  color: var(--color-muted);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 620;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sunroom-weather__item dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+  font-weight: 620;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 /* 24-Hour Solar Scrubber Row */
@@ -907,9 +1018,8 @@
 /* 03 · Daily Snoopy Scrubbable Sketchbook */
 .sunroom-snoopy-stage {
   position: relative;
-  z-index: 2;
   touch-action: pan-y;
-  cursor: ew-resize;
+  cursor: pointer;
   user-select: none;
 }
 
@@ -1182,6 +1292,7 @@
   }
 
   .sunroom-vista__badge,
+  .sunroom-vista__weather,
   .sunroom-vista__heading {
     top: 0.55rem;
     font-size: 0.56rem;
@@ -1191,6 +1302,16 @@
   .sunroom-vista__badge {
     left: 0.55rem;
     max-width: calc(62% - 0.7rem);
+  }
+
+  .sunroom-vista__weather {
+    top: 2.2rem;
+    left: 0.55rem;
+    max-width: calc(100% - 1.1rem);
+  }
+
+  .sunroom-weather__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .sunroom-vista__heading {
@@ -1259,6 +1380,7 @@
   .sunroom-vista__action-btn,
   .sunroom-compass-btn,
   .sunroom-sky-chip,
+  .sunroom-weather__summary::after,
   .sunroom-scrubber__reset,
   .sunroom-artifact,
   .sunroom-artifact__link span,

@@ -43,6 +43,10 @@
   --color-gold-ink: #886018;
   --color-moss-ink: #56703D;
   --color-signal-ink: #556A20;
+  --mat-paper: #FAF5EC;
+  --sleeve-surface: rgba(255, 255, 255, 0.78);
+  --leader-color: rgba(111, 96, 74, 0.38);
+  --tint-accent-bg: rgba(194, 103, 58, 0.10);
 }
 
 /* Tactile raking shadow driven by live Breckenridge solar geometry */

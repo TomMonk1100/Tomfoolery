@@ -19,7 +19,6 @@ export default defineConfig({
       filter: (page) => {
         const { pathname } = new URL(page);
         if (pathname === "/family" || pathname.startsWith("/family/")) return false;
-        if (pathname === "/game-next/" || pathname === "/game-legacy/") return false;
         return true;
       },
     }),

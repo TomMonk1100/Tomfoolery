@@ -9,7 +9,7 @@ import {
   validateForecastHours,
   type ForecastHour,
 } from '../forecast';
-import type { RibbonWindow } from '../ribbon';
+import type { RibbonWindow } from '../forecast';
 
 const HOUR = 60 * 60_000;
 const START = Date.parse('2026-07-27T12:00:00.000Z');

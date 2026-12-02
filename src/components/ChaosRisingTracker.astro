@@ -2,6 +2,8 @@
 import tracker from '../data/chaos-rising.json';
 
 const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTotal) * 100));
+const pulledCards = tracker.highlights.filter((card) => card.status === 'pulled');
+const chasingCards = tracker.highlights.filter((card) => card.status === 'chasing');
 ---
 
 <section class="chaos-tracker" aria-labelledby="chaos-tracker-heading">
@@ -13,71 +15,143 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     <div class="chaos-tracker__meter">
       <div class="chaos-tracker__numbers">
         <strong>{tracker.collectedCount}</strong>
-        <span>/ {tracker.targetTotal} cards ({pct}%)</span>
+        <span>/ {tracker.targetTotal} unique · {pct}%</span>
       </div>
       <div
         class="chaos-tracker__bar"
         role="progressbar"
-        aria-label={`Master set progress: ${tracker.collectedCount} of ${tracker.targetTotal} cards`}
+        aria-label={`Master set progress: ${tracker.collectedCount} of ${tracker.targetTotal} unique cards (${pct}%)`}
         aria-valuenow={pct}
         aria-valuemin="0"
         aria-valuemax="100"
       >
         <span style={`width: ${pct}%`}></span>
       </div>
+      <p class="chaos-tracker__breakdown">
+        {tracker.baseOwned}/{tracker.baseTotal} base · {tracker.secretOwned}/{tracker.secretTotal} secret · {tracker.totalVariants} variants
+      </p>
     </div>
   </header>
 
   <div class="chaos-tracker__filters" role="group" aria-label="Filter tracked cards">
-    <button type="button" class="chaos-tracker__pill is-active" data-chaos-filter="all" aria-pressed="true">All ({tracker.highlights.length})</button>
-    <button type="button" class="chaos-tracker__pill" data-chaos-filter="pulled" aria-pressed="false">Pulled</button>
-    <button type="button" class="chaos-tracker__pill" data-chaos-filter="chasing" aria-pressed="false">Chasing</button>
+    <button type="button" class="chaos-tracker__pill is-active" data-chaos-filter="all" aria-pressed="true">
+      All ({tracker.highlights.length})
+    </button>
+    <button type="button" class="chaos-tracker__pill" data-chaos-filter="pulled" aria-pressed="false">
+      Pulled ({pulledCards.length})
+    </button>
+    <button type="button" class="chaos-tracker__pill" data-chaos-filter="chasing" aria-pressed="false">
+      Chasing ({chasingCards.length})
+    </button>
   </div>
 
-  <ul class="chaos-tracker__grid" data-chaos-grid>
-    {tracker.highlights.map((card) => (
-      <li class="chaos-tracker__slot" data-chaos-status={card.status}>
-        <div class="chaos-tracker__slot-top">
-          <span class="chaos-tracker__num">#{card.number}</span>
-          <span class:list={['chaos-tracker__badge', card.status === 'pulled' ? 'is-pulled' : 'is-chasing']}>
-            {card.status === 'pulled' ? '✓ pulled' : '◎ chasing'}
-          </span>
-        </div>
-        <h3>{card.name}</h3>
-        <p class="chaos-tracker__rarity">{card.rarity}</p>
-        <p class="chaos-tracker__note">{card.note}</p>
-      </li>
-    ))}
-  </ul>
+  <div class="chaos-tracker__sections" data-chaos-grid>
+    <div class="chaos-tracker__group" data-chaos-group="pulled">
+      <div class="chaos-tracker__group-head">
+        <h3>Pulled highlights</h3>
+        <span>{pulledCards.length} sleeved</span>
+      </div>
+      <ul class="chaos-tracker__grid">
+        {pulledCards.map((card) => (
+          <li class="chaos-tracker__slot is-pulled" data-chaos-status="pulled">
+            <div class="chaos-tracker__slot-top">
+              <span class="chaos-tracker__num">#{card.number}</span>
+              <span class="chaos-tracker__badge is-pulled">✓ pulled</span>
+            </div>
+            <h4>{card.name}</h4>
+            <p class="chaos-tracker__rarity">{card.rarity}</p>
+            <p class="chaos-tracker__note">{card.note}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div class="chaos-tracker__group" data-chaos-group="chasing">
+      <div class="chaos-tracker__group-head">
+        <h3>Chasing slots</h3>
+        <span>{chasingCards.length} remaining</span>
+      </div>
+      <ul class="chaos-tracker__grid">
+        {chasingCards.map((card) => (
+          <li class="chaos-tracker__slot is-chasing" data-chaos-status="chasing">
+            <div class="chaos-tracker__slot-top">
+              <span class="chaos-tracker__num">#{card.number}</span>
+              <span class="chaos-tracker__badge is-chasing">◎ chasing</span>
+            </div>
+            <h4>{card.name}</h4>
+            <p class="chaos-tracker__rarity">{card.rarity}</p>
+            <p class="chaos-tracker__note">{card.note}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
 </section>
 
 <script>
-  function setupChaosTracker() {
-    const grid = document.querySelector<HTMLElement>('[data-chaos-grid]');
-    if (!grid || grid.dataset.ready) return;
-    grid.dataset.ready = 'true';
+  let cleanupChaosTracker: (() => void) | null = null;
+  let chaosPageLoadBound = false;
 
-    const buttons = document.querySelectorAll<HTMLButtonElement>('[data-chaos-filter]');
-    const slots = grid.querySelectorAll<HTMLElement>('[data-chaos-status]');
+  function setupChaosTracker(): void {
+    cleanupChaosTracker?.();
+    cleanupChaosTracker = null;
 
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const filter = btn.dataset.chaosFilter ?? 'all';
-        buttons.forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-        slots.forEach((slot) => {
-          const match = filter === 'all' || slot.dataset.chaosStatus === filter;
-          slot.hidden = !match;
-        });
-      });
-    });
+    const root = document.querySelector<HTMLElement>('.chaos-tracker');
+    const grid = root?.querySelector<HTMLElement>('[data-chaos-grid]');
+    if (!root || !grid) return;
+
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-chaos-filter]'));
+    const groups = Array.from(grid.querySelectorAll<HTMLElement>('[data-chaos-group]'));
+    const slots = Array.from(grid.querySelectorAll<HTMLElement>('[data-chaos-status]'));
+
+    const applyFilter = (filter: string) => {
+      for (const btn of buttons) {
+        const active = (btn.dataset.chaosFilter ?? 'all') === filter;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      for (const slot of slots) {
+        const match = filter === 'all' || slot.dataset.chaosStatus === filter;
+        slot.hidden = !match;
+      }
+      for (const group of groups) {
+        const kind = group.dataset.chaosGroup;
+        group.hidden = filter !== 'all' && kind !== filter;
+      }
+    };
+
+    for (const btn of buttons) {
+      btn.addEventListener(
+        'click',
+        () => {
+          applyFilter(btn.dataset.chaosFilter ?? 'all');
+        },
+        { signal }
+      );
+    }
+
+    cleanupChaosTracker = () => {
+      ac.abort();
+    };
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        cleanupChaosTracker?.();
+        cleanupChaosTracker = null;
+      },
+      { once: true, signal }
+    );
   }
 
   setupChaosTracker();
-  document.addEventListener('astro:page-load', setupChaosTracker);
+  if (!chaosPageLoadBound) {
+    chaosPageLoadBound = true;
+    document.addEventListener('astro:page-load', setupChaosTracker);
+  }
 </script>
 
 <style>
@@ -86,7 +160,7 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     padding: clamp(1.25rem, 3vw, 2rem);
     border: 1px solid var(--color-line);
     border-radius: 10px;
-    background: var(--color-surface);
+    background: var(--sleeve-surface);
   }
   .chaos-tracker__head {
     display: flex;
@@ -103,7 +177,7 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     font-size: clamp(1.5rem, 3vw, 2.1rem);
   }
   .chaos-tracker__meter {
-    min-width: min(100%, 16rem);
+    min-width: min(100%, 19rem);
   }
   .chaos-tracker__numbers {
     display: flex;
@@ -112,6 +186,7 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     font-family: var(--font-mono);
     font-size: 0.78rem;
     color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
   }
   .chaos-tracker__numbers strong {
     font-size: 1.35rem;
@@ -130,20 +205,33 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     height: 100%;
     background: linear-gradient(90deg, var(--color-accent), var(--color-accent-mid));
   }
+  .chaos-tracker__breakdown {
+    margin: 0.45rem 0 0;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
   .chaos-tracker__filters {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 1rem;
+    gap: 0.5rem;
+    margin-top: 1.1rem;
   }
   .chaos-tracker__pill {
-    padding: 0.25rem 0.65rem;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border: 1px solid var(--color-line);
     border-radius: 999px;
     background: var(--color-canvas);
     color: var(--color-muted);
     font-family: var(--font-mono);
-    font-size: 0.7rem;
+    font-size: 0.74rem;
+    letter-spacing: 0.03em;
     cursor: pointer;
     transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
   }
@@ -153,9 +241,36 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     color: var(--color-ink);
     background: var(--color-surface-2);
   }
+  .chaos-tracker__sections {
+    display: grid;
+    gap: 1.5rem;
+    margin-top: 1.3rem;
+  }
+  .chaos-tracker__group[hidden] {
+    display: none;
+  }
+  .chaos-tracker__group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+  .chaos-tracker__group-head h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: var(--color-ink);
+  }
+  .chaos-tracker__group-head span {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
   .chaos-tracker__grid {
     list-style: none;
-    margin: 1.15rem 0 0;
+    margin: 0;
     padding: 0;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
@@ -165,7 +280,14 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     padding: 0.9rem 1rem;
     border: 1px solid var(--color-line);
     border-radius: 6px;
-    background: var(--color-canvas);
+    background: var(--color-surface);
+  }
+  .chaos-tracker__slot.is-chasing {
+    border-style: dashed;
+    background: var(--mat-paper);
+  }
+  .chaos-tracker__slot[hidden] {
+    display: none;
   }
   .chaos-tracker__slot-top {
     display: flex;
@@ -179,7 +301,7 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     color: var(--color-muted);
   }
   .chaos-tracker__badge {
-    padding: 0.12rem 0.42rem;
+    padding: 0.14rem 0.46rem;
     border-radius: 999px;
     font-size: 0.62rem;
     text-transform: uppercase;
@@ -193,10 +315,11 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     color: var(--color-accent-ink);
     background: rgba(var(--color-accent-rgb), 0.14);
   }
-  .chaos-tracker__slot h3 {
+  .chaos-tracker__slot h4 {
     margin: 0.45rem 0 0.1rem;
     font-size: 0.96rem;
     font-family: var(--font-display);
+    color: var(--color-ink);
   }
   .chaos-tracker__rarity {
     margin: 0;
@@ -209,5 +332,11 @@ const pct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTot
     font-size: 0.8rem;
     line-height: 1.45;
     color: var(--color-muted);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chaos-tracker__pill {
+      transition: none;
+    }
   }
 </style>

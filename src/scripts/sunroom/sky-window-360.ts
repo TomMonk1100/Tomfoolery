@@ -58,8 +58,18 @@ export interface SkyWindow360Options {
   onIssPassesLoaded?: (passes: VisiblePass[], source: SatelliteCatalogState['source']) => void;
 }
 
+export interface SkyWeatherState {
+  cloudCover: number; // 0..100
+  weatherCode: number; // WMO weather code (0..99)
+  windSpeedMph: number; // mph
+  windDirectionDeg?: number; // 0..360
+  temperatureF?: number;
+  isOffline?: boolean;
+}
+
 export interface SkyWindow360Controller {
   setSolarContext(date: Date, solar: SolarState, isLiveOrPreview: boolean): void;
+  setWeather(state: SkyWeatherState | null): void;
   setViewAzimuth(azimuthDeg: number, animate?: boolean): void;
   faceSun(animate?: boolean): void;
   focusPass(pass: VisiblePass): void;
@@ -196,6 +206,74 @@ interface SkyLighting {
   moonFrac: number;
   moonAlt: number;
   moonAz: number;
+}
+
+type PrecipKind = 'none' | 'drizzle' | 'rain' | 'heavy-rain' | 'snow';
+
+interface ResolvedSkyWeather {
+  cloudCover: number;
+  weatherCode: number;
+  windSpeedMph: number;
+  windDirectionDeg: number;
+  overcastFactor: number;
+  stormFactor: number;
+  precipKind: PrecipKind;
+  isThunderstorm: boolean;
+}
+
+const DEFAULT_SKY_WEATHER: ResolvedSkyWeather = {
+  cloudCover: 28,
+  weatherCode: 1,
+  windSpeedMph: 8,
+  windDirectionDeg: 180,
+  overcastFactor: 0,
+  stormFactor: 0,
+  precipKind: 'none',
+  isThunderstorm: false,
+};
+
+function resolveSkyWeather(state: SkyWeatherState | null): ResolvedSkyWeather {
+  if (!state) return DEFAULT_SKY_WEATHER;
+  const cloudCover = clamp(Number.isFinite(state.cloudCover) ? state.cloudCover : 28, 0, 100);
+  const weatherCode = clamp(Math.round(Number.isFinite(state.weatherCode) ? state.weatherCode : 1), 0, 99);
+  const windSpeedMph = clamp(Number.isFinite(state.windSpeedMph) ? state.windSpeedMph : 8, 0, 150);
+  const windDirectionDeg = wrap360(Number.isFinite(state.windDirectionDeg ?? 180) ? (state.windDirectionDeg ?? 180) : 180);
+
+  let precipKind: PrecipKind = 'none';
+  if (weatherCode >= 51 && weatherCode <= 57) {
+    precipKind = 'drizzle';
+  } else if (weatherCode === 65 || weatherCode === 67 || weatherCode === 82 || weatherCode >= 95) {
+    precipKind = 'heavy-rain';
+  } else if ((weatherCode >= 61 && weatherCode <= 66) || (weatherCode >= 80 && weatherCode <= 81)) {
+    precipKind = 'rain';
+  } else if ((weatherCode >= 71 && weatherCode <= 77) || weatherCode === 85 || weatherCode === 86) {
+    precipKind = 'snow';
+  }
+
+  const isThunderstorm = weatherCode === 95 || weatherCode === 96 || weatherCode === 99;
+  const stormFactor = isThunderstorm
+    ? 1.0
+    : precipKind === 'heavy-rain'
+      ? 0.55
+      : precipKind === 'rain'
+        ? 0.25
+        : 0;
+  const codeOvercast =
+    weatherCode === 3 || weatherCode === 45 || weatherCode === 48 || precipKind !== 'none'
+      ? 0.35
+      : 0;
+  const overcastFactor = clamp01(smoothstep(52, 95, cloudCover) * 0.7 + codeOvercast);
+
+  return {
+    cloudCover,
+    weatherCode,
+    windSpeedMph,
+    windDirectionDeg,
+    overcastFactor,
+    stormFactor,
+    precipKind,
+    isThunderstorm,
+  };
 }
 
 interface LitWindow {
@@ -426,6 +504,11 @@ uniform float u_moonFrac;
 uniform float u_cloudTime;
 uniform float u_lstRad;
 uniform float u_horizonRatio;
+uniform float u_cloudCover;
+uniform float u_overcast;
+uniform float u_storm;
+uniform float u_lightning;
+uniform float u_lightningAz;
 
 const float PI = 3.14159265359;
 const float FOV_DEG = 88.0;
@@ -551,20 +634,30 @@ void main() {
   float mwCloud = fbm4(vec2(galRot.z * 3.8 + 2.0, galLat * 7.5 + 4.0));
   float mwRift = 1.0 - 0.55 * exp(-pow((galLat - 0.02 * (mwCloud - 0.5)) / 0.055, 2.0));
   vec3 mwColor = vec3(0.18, 0.23, 0.36) * mwBand * (0.45 + 0.9 * mwCloud) * mwRift;
-  nightSky += mwColor * nightW;
+  float mwCloudAtten = 1.0 - smoothstep(0.35, 0.95, u_cloudCover) * 0.85;
+  nightSky += mwColor * nightW * mwCloudAtten;
 
   float totalW = dayW + goldenW + twilightW + nightW + 0.0001;
   vec3 sky = (daySky * dayW + goldSky * goldenW + twiSky * twilightW + nightSky * nightW) / totalW;
 
+  // Overcast atmospheric wash
+  if (u_overcast > 0.005) {
+    vec3 overcastDay = vec3(0.62, 0.67, 0.74);
+    vec3 overcastGold = vec3(0.46, 0.40, 0.44);
+    vec3 overcastNight = vec3(0.05, 0.07, 0.12);
+    vec3 overcastCol = (overcastDay * dayW + overcastGold * (goldenW + twilightW * 0.75) + overcastNight * nightW) / totalW;
+    sky = mix(sky, overcastCol, u_overcast * 0.46);
+  }
+
   // Mie forward solar aureole
-  float sunVisible = smoothstep(-6.0, 4.0, u_sunAlt);
+  float sunVisible = smoothstep(-6.0, 4.0, u_sunAlt) * (1.0 - u_overcast * 0.68);
   float mieWide = pow(cosSunPos, 6.0) * 0.26 + pow(cosSunPos, 22.0) * 0.42;
   float mieCore = pow(cosSunPos, 110.0) * 0.65;
   vec3 mieColor = mix(vec3(1.0, 0.66, 0.32), vec3(1.0, 0.95, 0.84), dayW);
   sky += mieColor * (mieWide + mieCore) * sunVisible * (0.55 + 0.75 * goldenW + 0.25 * dayW);
 
   // Subtle lunar glow at night
-  float moonVis = smoothstep(-2.0, 8.0, u_moonAlt) * nightW * (0.25 + 0.75 * u_moonFrac);
+  float moonVis = smoothstep(-2.0, 8.0, u_moonAlt) * nightW * (0.25 + 0.75 * u_moonFrac) * (1.0 - u_overcast * 0.6);
   float cosMoon = max(dot(viewDir, moonDir), 0.0);
   sky += vec3(0.32, 0.40, 0.56) * pow(cosMoon, 36.0) * 0.28 * moonVis;
 
@@ -572,13 +665,15 @@ void main() {
   if (altClamped > 0.2) {
     vec2 cloudPlane = viewDir.xz / (max(viewDir.y, 0.04) + 0.18);
     vec2 wind = vec2(u_cloudTime * 0.016, u_cloudTime * 0.005);
+    float cover = clamp(u_cloudCover + u_storm * 0.25, 0.0, 1.0);
+    float covOpacity = smoothstep(0.02, 0.22, cover) * mix(0.45, 1.0, cover);
 
     // Layer A: High wispy cirrus streaks
     vec2 cirrusUv = vec2(cloudPlane.x * 0.65 + cloudPlane.y * 0.35, cloudPlane.y * 2.15 - cloudPlane.x * 0.45);
     float ciWarp = fbm4(cirrusUv * 0.9 + wind * 0.4);
     float cirrusRaw = fbm4(cirrusUv * 1.65 + vec2(ciWarp * 0.65, -ciWarp * 0.4) + wind * 0.8);
     float cirrusFade = smoothstep(3.0, 18.0, altClamped);
-    float cirrusAlpha = smoothstep(0.47, 0.76, cirrusRaw) * cirrusFade * 0.36;
+    float cirrusAlpha = smoothstep(mix(0.64, 0.36, cover), mix(0.84, 0.66, cover), cirrusRaw) * cirrusFade * 0.42 * covOpacity;
 
     // Layer B: Sculpted fair-weather cumulus puffs with billow detail
     float c1 = fbm4(cloudPlane * 0.95 + wind);
@@ -586,7 +681,7 @@ void main() {
     float c3 = fbm4(cloudPlane * 4.30 + wind * 1.15 + vec2(11.4, 3.7));
     float densityRaw = c1 * 0.60 + c2 * 0.28 + c3 * 0.12;
     float horizonFade = smoothstep(0.6, 10.5, altClamped);
-    float cloudAlpha = smoothstep(0.43, 0.72, densityRaw) * horizonFade * 0.84;
+    float cloudAlpha = smoothstep(mix(0.66, 0.24, cover), mix(0.84, 0.56, cover), densityRaw) * horizonFade * 0.92 * covOpacity;
 
     vec2 sunStep = normalize(sunDir.xz + vec2(0.0001)) * 0.095;
     float densitySun = fbm4((cloudPlane + sunStep) * 0.95 + wind) * 0.60 + c2 * 0.28 + c3 * 0.12;
@@ -606,12 +701,25 @@ void main() {
     vec3 cBase = (dayCloudBase * dayW + goldCloudBase * (goldenW + twilightW * 0.75) + nightCloudBase * nightW) / totalW;
     vec3 cRim = (dayCloudRim * dayW + cGold * (goldenW + twilightW * 0.75) + nightCloudRim * nightW) / totalW;
 
-    float nightCloudAtten = mix(1.0, 0.30 + 0.42 * u_moonFrac, nightW);
+    if (u_storm > 0.01) {
+      vec3 stormBase = mix(vec3(0.14, 0.17, 0.24), vec3(0.05, 0.07, 0.12), nightW);
+      vec3 stormRim = mix(vec3(0.32, 0.37, 0.47), vec3(0.14, 0.18, 0.26), nightW);
+      cBase = mix(cBase, stormBase, u_storm * 0.86);
+      cRim = mix(cRim, stormRim, u_storm * 0.82);
+    }
+
+    float nightCloudAtten = mix(1.0, 0.30 + 0.42 * u_moonFrac + u_storm * 0.22, nightW);
     vec3 cirrusCol = mix(cBase, cRim, 0.82);
     sky = mix(sky, cirrusCol, cirrusAlpha * nightCloudAtten * 0.85);
 
     vec3 cloudCol = mix(cBase, cRim, clamp(rimLit * 0.82 + topHighlight * 0.22 + forwardScatter * 0.52, 0.0, 1.0));
     sky = mix(sky, cloudCol, cloudAlpha * nightCloudAtten);
+
+    if (u_lightning > 0.005) {
+      float flashAlign = pow(max(cos(azRad - radians(u_lightningAz)), 0.0), 3.0);
+      float flashAlt = smoothstep(0.5, 24.0, altClamped) * (1.0 - smoothstep(42.0, 78.0, altClamped));
+      sky += vec3(0.72, 0.82, 1.0) * u_lightning * (0.28 + 0.55 * flashAlign) * (0.35 + 0.65 * cloudAlpha) * flashAlt;
+    }
   }
 
   if (alt < 0.0) {
@@ -630,6 +738,9 @@ interface SkyDomeRenderer {
     lighting: SkyLighting,
     cloudTime: number,
     lstRad: number,
+    weather: ResolvedSkyWeather,
+    lightningPulse: number,
+    lightningAz: number,
     sceneFallbackCtx?: CanvasRenderingContext2D | null
   ): void;
   destroy(): void;
@@ -669,6 +780,11 @@ function createSkyDomeRenderer(
   let uCloudTime: WebGLUniformLocation | null = null;
   let uLstRad: WebGLUniformLocation | null = null;
   let uHorizonRatio: WebGLUniformLocation | null = null;
+  let uCloudCover: WebGLUniformLocation | null = null;
+  let uOvercast: WebGLUniformLocation | null = null;
+  let uStorm: WebGLUniformLocation | null = null;
+  let uLightning: WebGLUniformLocation | null = null;
+  let uLightningAz: WebGLUniformLocation | null = null;
 
   const initWebGL = (): boolean => {
     try {
@@ -729,6 +845,11 @@ function createSkyDomeRenderer(
       uCloudTime = gl.getUniformLocation(prog, 'u_cloudTime');
       uLstRad = gl.getUniformLocation(prog, 'u_lstRad');
       uHorizonRatio = gl.getUniformLocation(prog, 'u_horizonRatio');
+      uCloudCover = gl.getUniformLocation(prog, 'u_cloudCover');
+      uOvercast = gl.getUniformLocation(prog, 'u_overcast');
+      uStorm = gl.getUniformLocation(prog, 'u_storm');
+      uLightning = gl.getUniformLocation(prog, 'u_lightning');
+      uLightningAz = gl.getUniformLocation(prog, 'u_lightningAz');
       return true;
     } catch {
       return false;
@@ -770,7 +891,10 @@ function createSkyDomeRenderer(
     metrics: ViewportMetrics,
     viewAz: number,
     lighting: SkyLighting,
-    cloudTime: number
+    cloudTime: number,
+    weather: ResolvedSkyWeather,
+    lightningPulse: number,
+    lightningAz: number
   ) => {
     const { width, height, dpr, horizonY } = metrics;
     ctx.save();
@@ -779,6 +903,7 @@ function createSkyDomeRenderer(
     const { sunAlt, sunAz, dayFactor, goldenFactor, nightFactor } = lighting;
     const sunDelta = Math.abs(wrap180(viewAz - sunAz));
     const sunward = clamp01(1 - sunDelta / 120);
+    const coverNorm = clamp01(weather.cloudCover / 100);
 
     const zenithDay: RGB = [34, 98, 168];
     const zenithGold: RGB = [34, 58, 118];
@@ -808,6 +933,16 @@ function createSkyDomeRenderer(
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);
 
+    if (weather.overcastFactor > 0.01) {
+      const washCol = lerpRgb(
+        lerpRgb([14, 19, 32], [116, 102, 112], goldenFactor),
+        [158, 171, 189],
+        dayFactor
+      );
+      ctx.fillStyle = rgbStr(washCol, weather.overcastFactor * 0.45);
+      ctx.fillRect(0, 0, width, height);
+    }
+
     if (sunAlt > -5) {
       const sunProj = projectSkyPoint(sunAz, Math.max(sunAlt, -2), viewAz, metrics);
       const glowR = Math.max(width, height) * 0.55;
@@ -820,41 +955,56 @@ function createSkyDomeRenderer(
         glowR
       );
       const glowCol: RGB = goldenFactor > 0.35 ? [255, 178, 92] : [255, 242, 210];
-      sunGlow.addColorStop(0, rgbStr(glowCol, 0.48 * smoothstep(-5, 6, sunAlt)));
+      sunGlow.addColorStop(
+        0,
+        rgbStr(glowCol, 0.48 * smoothstep(-5, 6, sunAlt) * (1 - weather.overcastFactor * 0.65))
+      );
       sunGlow.addColorStop(1, rgbStr(glowCol, 0));
       ctx.fillStyle = sunGlow;
       ctx.fillRect(0, 0, width, horizonY + 20);
     }
 
-    if (nightFactor > 0.25) {
+    if (nightFactor > 0.25 && coverNorm < 0.9) {
       ctx.save();
       ctx.translate(width * 0.5, horizonY * 0.45);
       ctx.rotate(-0.48);
       const mwGrad = ctx.createLinearGradient(0, -90, 0, 90);
       mwGrad.addColorStop(0, 'rgba(62,78,122,0)');
-      mwGrad.addColorStop(0.5, `rgba(62,78,122,${(0.22 * nightFactor).toFixed(3)})`);
+      mwGrad.addColorStop(
+        0.5,
+        `rgba(62,78,122,${(0.22 * nightFactor * (1 - coverNorm * 0.85)).toFixed(3)})`
+      );
       mwGrad.addColorStop(1, 'rgba(62,78,122,0)');
       ctx.fillStyle = mwGrad;
       ctx.fillRect(-width, -90, width * 2, 180);
       ctx.restore();
     }
 
-    const cloudShadowCol: RGB = lerpRgb(
+    let cloudShadowCol: RGB = lerpRgb(
       lerpRgb([22, 34, 58], [148, 92, 114], goldenFactor),
       [168, 184, 212],
       dayFactor
     );
-    const cloudLitCol: RGB = lerpRgb(
+    let cloudLitCol: RGB = lerpRgb(
       lerpRgb([68, 88, 126], [255, 198, 120], goldenFactor),
       [255, 251, 242],
       dayFactor
     );
-    const nightCloudScale = lerp(1.0, 0.32 + 0.38 * lighting.moonFrac, nightFactor);
+    if (weather.stormFactor > 0.01) {
+      const stormBase = lerpRgb([14, 18, 30], [36, 44, 60], dayFactor);
+      const stormRim = lerpRgb([38, 48, 70], [82, 95, 120], dayFactor);
+      cloudShadowCol = lerpRgb(cloudShadowCol, stormBase, weather.stormFactor * 0.85);
+      cloudLitCol = lerpRgb(cloudLitCol, stormRim, weather.stormFactor * 0.8);
+    }
+
+    const nightCloudScale = lerp(1.0, 0.32 + 0.38 * lighting.moonFrac + weather.stormFactor * 0.2, nightFactor);
+    const covOpacity = smoothstep(0.02, 0.25, coverNorm) * lerp(0.45, 1.15, coverNorm);
 
     // High wispy cirrus streaks wrapping 360°
-    const cirrusAlpha = lerp(0.14, 0.26, dayFactor + goldenFactor * 0.65) * nightCloudScale;
-    for (let i = 0; i < 10; i++) {
-      const baseAz = wrap360(i * 36 + 11 + cloudTime * 0.45);
+    const cirrusAlpha = lerp(0.14, 0.28, dayFactor + goldenFactor * 0.65) * nightCloudScale * covOpacity;
+    const cirrusCount = Math.round(lerp(2, 12, coverNorm));
+    for (let i = 0; i < cirrusCount; i++) {
+      const baseAz = wrap360(i * (360 / Math.max(1, cirrusCount)) + 11 + cloudTime * 0.45);
       const dAz = wrap180(baseAz - viewAz);
       if (Math.abs(dAz) > 80) continue;
       const cx = width * (0.5 + dAz / FOV_DEG);
@@ -874,15 +1024,16 @@ function createSkyDomeRenderer(
       ctx.restore();
     }
 
-    // Layered multi-puff fair-weather West Texas cumulus banks wrapping 360°
-    const cumulusAlpha = lerp(0.28, 0.48, dayFactor + goldenFactor * 0.6) * nightCloudScale;
-    for (let i = 0; i < 14; i++) {
-      const baseAz = wrap360(i * 25.7 + cloudTime * 0.72 + (i % 3) * 5);
+    // Layered multi-puff West Texas cumulus banks wrapping 360°
+    const cumulusAlpha = clamp01(lerp(0.28, 0.56, dayFactor + goldenFactor * 0.6) * nightCloudScale * covOpacity);
+    const bankCount = Math.round(lerp(0, 18, clamp01(coverNorm + weather.stormFactor * 0.25)));
+    for (let i = 0; i < bankCount; i++) {
+      const baseAz = wrap360(i * (360 / Math.max(1, bankCount)) + cloudTime * 0.72 + (i % 3) * 5);
       const dAz = wrap180(baseAz - viewAz);
       if (Math.abs(dAz) > 82) continue;
       const cx = width * (0.5 + dAz / FOV_DEG);
-      const cy = horizonY * (0.30 + ((i * 41) % 100) / 215);
-      const span = 56 + (i % 4) * 20;
+      const cy = horizonY * (0.28 + ((i * 41) % 100) / 215);
+      const span = (56 + (i % 4) * 20) * lerp(0.85, 1.32, coverNorm);
       const sunShift = Math.sin(((sunAz - baseAz) * Math.PI) / 180) * 8;
 
       const puffs: ReadonlyArray<readonly [number, number, number, number, boolean]> = [
@@ -909,11 +1060,21 @@ function createSkyDomeRenderer(
       }
     }
 
+    if (lightningPulse > 0.01) {
+      const dAz = wrap180(lightningAz - viewAz);
+      const cx = width * (0.5 + dAz / FOV_DEG);
+      const flashGrad = ctx.createRadialGradient(cx, horizonY * 0.45, 8, cx, horizonY * 0.45, width * 0.75);
+      flashGrad.addColorStop(0, `rgba(205, 224, 255, ${(lightningPulse * 0.48).toFixed(3)})`);
+      flashGrad.addColorStop(1, `rgba(180, 205, 255, ${(lightningPulse * 0.12).toFixed(3)})`);
+      ctx.fillStyle = flashGrad;
+      ctx.fillRect(0, 0, width, horizonY);
+    }
+
     ctx.restore();
   };
 
   return {
-    render(metrics, viewAz, lighting, cloudTime, lstRad, sceneFallbackCtx) {
+    render(metrics, viewAz, lighting, cloudTime, lstRad, weather, lightningPulse, lightningAz, sceneFallbackCtx) {
       if (gl && program && vao && !contextLost) {
         const w = Math.max(1, Math.round(metrics.width * metrics.dpr));
         const h = Math.max(1, Math.round(metrics.height * metrics.dpr));
@@ -930,12 +1091,26 @@ function createSkyDomeRenderer(
         gl.uniform1f(uCloudTime, cloudTime);
         gl.uniform1f(uLstRad, lstRad);
         gl.uniform1f(uHorizonRatio, HORIZON_RATIO);
+        gl.uniform1f(uCloudCover, clamp01(weather.cloudCover / 100));
+        gl.uniform1f(uOvercast, weather.overcastFactor);
+        gl.uniform1f(uStorm, weather.stormFactor);
+        gl.uniform1f(uLightning, lightningPulse);
+        gl.uniform1f(uLightningAz, lightningAz);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         gl.bindVertexArray(null);
       } else {
         const targetCtx = fallbackCtx ?? sceneFallbackCtx ?? null;
         if (targetCtx) {
-          renderFallback2D(targetCtx, metrics, viewAz, lighting, cloudTime);
+          renderFallback2D(
+            targetCtx,
+            metrics,
+            viewAz,
+            lighting,
+            cloudTime,
+            weather,
+            lightningPulse,
+            lightningAz
+          );
         }
       }
     },
@@ -3514,6 +3689,135 @@ function drawTexasWildlife(
   };
 }
 
+function drawWeatherEffects(
+  ctx: CanvasRenderingContext2D,
+  metrics: ViewportMetrics,
+  viewAz: number,
+  lighting: SkyLighting,
+  animTime: number,
+  weather: ResolvedSkyWeather,
+  lightningPulse: number,
+  lightningAz: number,
+  prefersReducedMotion: boolean
+): void {
+  const { width, height, horizonY } = metrics;
+
+  // Distant forked storm lightning bolt on active flash
+  if (weather.isThunderstorm && lightningPulse > 0.08 && !prefersReducedMotion) {
+    const dAz = wrap180(lightningAz - viewAz);
+    if (Math.abs(dAz) < FOV_DEG * 0.6) {
+      const bx = width * (0.5 + dAz / FOV_DEG);
+      const startY = horizonY * 0.14;
+      const endY = horizonY * 0.78;
+      ctx.save();
+      ctx.strokeStyle = `rgba(224, 236, 255, ${(lightningPulse * 0.85).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(180, 210, 255, 0.9)';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(bx, startY);
+      const segs = 6;
+      let cx = bx;
+      let cy = startY;
+      for (let i = 1; i <= segs; i++) {
+        const t = i / segs;
+        const jitter = ((i % 2 === 0 ? 1 : -1) * (5 + ((i * 7) % 6))) * (1 - t * 0.3);
+        cx += jitter;
+        cy = lerp(startY, endY, t);
+        ctx.lineTo(cx, cy);
+        if (i === 3) {
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(cx + 12, cy + 20);
+          ctx.moveTo(cx, cy);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  if (weather.precipKind === 'none') return;
+
+  const t = prefersReducedMotion ? 0 : animTime;
+  const isSnow = weather.precipKind === 'snow';
+  const count =
+    weather.precipKind === 'heavy-rain'
+      ? 110
+      : weather.precipKind === 'rain'
+        ? 72
+        : weather.precipKind === 'snow'
+          ? 52
+          : 38;
+
+  const speedY = isSnow
+    ? 44
+    : weather.precipKind === 'heavy-rain'
+      ? 680
+      : weather.precipKind === 'rain'
+        ? 520
+        : 360;
+  const windSlant = clamp(0.14 + weather.windSpeedMph * 0.012, 0.14, 0.55);
+  const streakLen = isSnow
+    ? 3
+    : weather.precipKind === 'heavy-rain'
+      ? 22
+      : weather.precipKind === 'rain'
+        ? 16
+        : 10;
+
+  const rainRgb: RGB = lerpRgb(
+    lerpRgb([175, 195, 224], [242, 206, 178], lighting.goldenFactor),
+    [226, 236, 248],
+    lighting.dayFactor
+  );
+  const baseAlpha =
+    (weather.precipKind === 'heavy-rain'
+      ? 0.42
+      : weather.precipKind === 'rain'
+        ? 0.34
+        : weather.precipKind === 'snow'
+          ? 0.58
+          : 0.25) * (prefersReducedMotion ? 0.65 : 1);
+
+  ctx.save();
+  if (isSnow) {
+    ctx.fillStyle = rgbStr(rainRgb, baseAlpha);
+    for (let i = 0; i < count; i++) {
+      const seedX = ((i * 73.17) % 1);
+      const seedY = ((i * 37.91) % 1);
+      const drift = Math.sin(t * 1.4 + i) * 14 + t * speedY * windSlant;
+      const x = (((seedX * (width + 60) + drift) % (width + 60)) + (width + 60)) % (width + 60) - 30;
+      const y = ((seedY * (height + 40) + t * speedY * (0.85 + (i % 3) * 0.12)) % (height + 40)) - 20;
+      ctx.beginPath();
+      ctx.arc(x, y, 1.4 + (i % 2) * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.lineCap = 'round';
+    ctx.lineWidth = weather.precipKind === 'heavy-rain' ? 1.25 : 1.0;
+    ctx.strokeStyle = rgbStr(rainRgb, baseAlpha);
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const seedX = ((i * 61.37) % 1);
+      const seedY = ((i * 29.73) % 1);
+      const depthScale = 0.78 + (i % 4) * 0.14;
+      const fall = t * speedY * depthScale;
+      const y = ((seedY * (height + 80) + fall) % (height + 80)) - 40;
+      const x =
+        (((seedX * (width + 120) - fall * windSlant) % (width + 120)) + (width + 120)) %
+          (width + 120) -
+        60;
+      const len = streakLen * depthScale;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - len * windSlant, y + len);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawCompassStrip(
   ctx: CanvasRenderingContext2D,
   metrics: ViewportMetrics,
@@ -3705,6 +4009,13 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   let activeMeteor: MeteorState | null = null;
   let meteorCooldownSec = 6.5;
   const meteorRand = seededRand(42019);
+
+  let resolvedWeather: ResolvedSkyWeather = DEFAULT_SKY_WEATHER;
+  let cloudTime = 0;
+  let lightningCooldownSec = 3.2;
+  let lightningAgeSec = -1;
+  let lightningAz = 250;
+  const lightningRand = seededRand(8191);
 
   // Pointer hover state
   let pointerX: number | null = null;
@@ -4153,6 +4464,33 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
     if (!prefersReducedMotion) {
       animTime += dt;
+      const windDriftScale = clamp(0.35 + resolvedWeather.windSpeedMph / 12, 0.35, 3.2);
+      cloudTime += dt * windDriftScale;
+    }
+
+    let lightningPulse = 0;
+    if (resolvedWeather.isThunderstorm && !prefersReducedMotion) {
+      if (lightningAgeSec >= 0) {
+        lightningAgeSec += dt;
+        const duration = 0.36;
+        if (lightningAgeSec >= duration) {
+          lightningAgeSec = -1;
+          lightningCooldownSec = 5.5 + lightningRand() * 8.0;
+        } else {
+          const p1 = Math.exp(-lightningAgeSec * 14);
+          const p2 = 0.78 * Math.exp(-Math.abs(lightningAgeSec - 0.14) * 26);
+          lightningPulse = clamp01(p1 + p2);
+        }
+      } else {
+        lightningCooldownSec -= dt;
+        if (lightningCooldownSec <= 0) {
+          lightningAgeSec = 0;
+          lightningAz = wrap360(viewAzimuth + (lightningRand() - 0.5) * 70);
+          lightningPulse = 1;
+        }
+      }
+    } else {
+      lightningAgeSec = -1;
     }
 
     // Programmatic smooth pan tween
@@ -4196,15 +4534,26 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     }
 
     // Layer 1: WebGL2 / Fallback Sky Dome
-    skyDome.render(metrics, viewAzimuth, lighting, animTime, lstRad, sceneCtx);
+    skyDome.render(
+      metrics,
+      viewAzimuth,
+      lighting,
+      cloudTime,
+      lstRad,
+      resolvedWeather,
+      lightningPulse,
+      lightningAz,
+      sceneCtx
+    );
 
     // Layer 2: Astronomical Sky, Planets, ISS, Illustrated Panorama & Night Lights
     if (sceneCtx) {
       sceneCtx.save();
       sceneCtx.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
 
-      const starAlpha = smoothstep(2, -9.5, lighting.sunAlt);
-      const deepNightBoost = smoothstep(-5, -11, lighting.sunAlt);
+      const starCloudAtten = 1 - smoothstep(35, 95, resolvedWeather.cloudCover) * 0.88;
+      const starAlpha = smoothstep(2, -9.5, lighting.sunAlt) * starCloudAtten;
+      const deepNightBoost = smoothstep(-5, -11, lighting.sunAlt) * starCloudAtten;
       refreshStars();
       const { majorStarCandidates, constellationCandidates, hoverableStars } =
         drawStarsAndConstellations(
@@ -4391,6 +4740,18 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         animTime,
         prefersReducedMotion,
         occupiedBoxes
+      );
+
+      drawWeatherEffects(
+        sceneCtx,
+        metrics,
+        viewAzimuth,
+        lighting,
+        animTime,
+        resolvedWeather,
+        lightningPulse,
+        lightningAz,
+        prefersReducedMotion
       );
 
       drawCompassStrip(sceneCtx, metrics, viewAzimuth);
@@ -4607,6 +4968,15 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       refreshTracks();
       needsStaticRedraw = true;
       emitStateIfChanged();
+      scheduleFrame();
+    },
+
+    setWeather(state: SkyWeatherState | null): void {
+      resolvedWeather = resolveSkyWeather(state);
+      if (!resolvedWeather.isThunderstorm) {
+        lightningAgeSec = -1;
+      }
+      needsStaticRedraw = true;
       scheduleFrame();
     },
 

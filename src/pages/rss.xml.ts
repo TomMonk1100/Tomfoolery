@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import { stripMarkdown } from '../utils/rss.utils';
 
 interface FeedItem {
   title: string;
@@ -19,22 +20,17 @@ function escapeXml(value: string): string {
 }
 
 function summarizeMarkdown(body: string | undefined, fallback: string): string {
-  if (!body) return fallback;
-  const plain = body
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[`*_>#~-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const plain = stripMarkdown(body);
   if (!plain) return fallback;
   return plain.length > 260 ? `${plain.slice(0, 257).trimEnd()}…` : plain;
 }
 
 export const GET: APIRoute = async ({ site, url }) => {
   const origin = site ?? new URL(url.origin);
-  const [nowEntries, pokemonEntries, projectEntries, blogEntries] = await Promise.all([
+  const [nowEntries, pokemonEntries, artEntries, projectEntries, blogEntries] = await Promise.all([
     getCollection('now'),
     getCollection('pokemon'),
+    getCollection('art'),
     getCollection('projects'),
     getCollection('pastBlog'),
   ]);
@@ -56,6 +52,15 @@ export const GET: APIRoute = async ({ site, url }) => {
         pubDate: (entry.data.datePublished ?? entry.data.dateAcquired) as Date,
         description: summarizeMarkdown(entry.body, entry.data.title),
         category: 'Pokémon',
+      })),
+    ...artEntries
+      .filter((entry) => Boolean(entry.data.date))
+      .map((entry) => ({
+        title: entry.data.title,
+        link: new URL(`/art/${entry.id}`, origin).toString(),
+        pubDate: entry.data.date as Date,
+        description: summarizeMarkdown(entry.body, entry.data.title),
+        category: 'Art',
       })),
     ...projectEntries.map((entry) => ({
       title: entry.data.title,

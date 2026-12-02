@@ -17,9 +17,12 @@ try {
 type DatedEntry = { id: string; data: { title: string; date?: Date; dateAcquired?: Date; datePublished?: Date; image?: string } };
 
 function newest<T extends DatedEntry>(entries: T[], key: 'date' | 'dateAcquired' | 'datePublished') {
-  return [...entries].sort((a, b) =>
-    (b.data[key]?.valueOf() ?? 0) - (a.data[key]?.valueOf() ?? 0)
-  )[0];
+  return [...entries].sort((a, b) => {
+    const aVal = (a.data[key] ?? a.data.dateAcquired ?? a.data.datePublished)?.valueOf() ?? 0;
+    const bVal = (b.data[key] ?? b.data.dateAcquired ?? b.data.datePublished)?.valueOf() ?? 0;
+    if (bVal !== aVal) return bVal - aVal;
+    return a.id.localeCompare(b.id);
+  })[0];
 }
 
 function monthYear(date?: Date) {
@@ -78,9 +81,12 @@ const snoopyThumbs = (() => {
 
 // Pick newest Pokémon entry that has an image, or newest overall
 const newestPokemon = (() => {
-  const sorted = [...pokemonEntries].sort((a, b) =>
-    (b.data.datePublished?.valueOf() ?? 0) - (a.data.datePublished?.valueOf() ?? 0)
-  );
+  const sorted = [...pokemonEntries].sort((a, b) => {
+    const aDate = (a.data.datePublished ?? a.data.dateAcquired)?.valueOf() ?? 0;
+    const bDate = (b.data.datePublished ?? b.data.dateAcquired)?.valueOf() ?? 0;
+    if (bDate !== aDate) return bDate - aDate;
+    return a.id.localeCompare(b.id);
+  });
   const withImage = sorted.find((e) => e.data.image);
   const chosen = withImage || sorted[0];
   if (!chosen) return undefined;

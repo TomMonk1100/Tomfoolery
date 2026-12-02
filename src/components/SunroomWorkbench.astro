@@ -29,6 +29,10 @@ const initialThumb = normalizedThumbs.length > 0
   ? normalizedThumbs[normalizedThumbs.length - 1]
   : undefined;
 
+const pokemonThumbSrc = pokemonFeatured?.image
+  ? pokemonFeatured.image.replace(/-binder\.webp$/, '-binder-640.webp')
+  : undefined;
+
 const archiveTicks = Array.from({ length: 11 }, (_, i) => {
   const angle = (-135 + i * 27) * (Math.PI / 180);
   const r1 = 60;
@@ -110,7 +114,7 @@ const archiveStars = [
     </div>
 
     <div class="sunroom-vista-backdrop" data-sky-backdrop hidden aria-hidden="true"></div>
-    <div class="sunroom-workbench__window-wrap" data-sky-window-wrap>
+    <div id="sky-window" class="sunroom-workbench__window-wrap" data-sky-window-wrap>
       <div class="sunroom-vista sunroom-raking-card">
         <div class="sunroom-vista__viewport">
           <canvas class="sunroom-vista__gl" data-sky-gl aria-hidden="true"></canvas>
@@ -123,6 +127,7 @@ const archiveStars = [
           <span class="sunroom-vista__badge" data-sky-window-badge aria-live="off">
             32.76° N · West Texas Noon (+44°)
           </span>
+          <span class="sunroom-vista__weather" data-sky-weather-pill hidden aria-live="off"></span>
           <span class="sunroom-vista__heading" data-sky-heading-badge aria-live="off">
             270° W · drag 360°
           </span>
@@ -218,6 +223,41 @@ const archiveStars = [
           </div>
         </div>
 
+        <div class="sunroom-deck__row sunroom-weather-row">
+          <details class="sunroom-weather" data-weather-details>
+            <summary class="sunroom-weather__summary">
+              <span class="sunroom-weather__title">Breckenridge Weather</span>
+              <span class="sunroom-weather__summary-meta" data-weather-summary>Loading forecast…</span>
+            </summary>
+            <dl class="sunroom-weather__grid">
+              <div class="sunroom-weather__item">
+                <dt>Temp</dt>
+                <dd data-weather-temp>—</dd>
+              </div>
+              <div class="sunroom-weather__item">
+                <dt>Feels like</dt>
+                <dd data-weather-feels>—</dd>
+              </div>
+              <div class="sunroom-weather__item">
+                <dt>Humidity</dt>
+                <dd data-weather-humidity>—</dd>
+              </div>
+              <div class="sunroom-weather__item">
+                <dt>Wind</dt>
+                <dd data-weather-wind>—</dd>
+              </div>
+              <div class="sunroom-weather__item">
+                <dt>Rain</dt>
+                <dd data-weather-rain>—</dd>
+              </div>
+              <div class="sunroom-weather__item">
+                <dt>Sunset potential</dt>
+                <dd data-weather-sunset>—</dd>
+              </div>
+            </dl>
+          </details>
+        </div>
+
         <div class="sunroom-deck__row sunroom-scrubber">
           <div class="sunroom-scrubber__head">
             <label for="sunroom-solar-range" class="sunroom-scrubber__title">
@@ -252,7 +292,7 @@ const archiveStars = [
               <span class="sunroom-sky-overhead" data-iss-overhead hidden>Overhead now</span>
             </div>
             <div class="sunroom-sky-group__list" data-iss-passes-list role="list">
-              <span class="sunroom-sky-empty">Calculating ISS passes…</span>
+              <span class="sunroom-sky-empty" role="listitem">Calculating ISS passes…</span>
             </div>
           </div>
 
@@ -262,7 +302,7 @@ const archiveStars = [
               <span class="sunroom-sky-group__meta" data-planet-group-meta>9:00 PM sky</span>
             </div>
             <div class="sunroom-sky-group__list" data-planet-chips role="list">
-              <span class="sunroom-sky-empty">Locating planets…</span>
+              <span class="sunroom-sky-empty" role="listitem">Locating planets…</span>
             </div>
           </div>
         </div>
@@ -339,15 +379,15 @@ const archiveStars = [
     >
       <div class="sunroom-artifact__top">
         <span class="sunroom-artifact__num">02 / BINDER</span>
-        <span class="sunroom-artifact__pill">{pokemonCount} cards</span>
+        <span class="sunroom-artifact__pill">{pokemonCount} stories</span>
       </div>
 
       <div class="sunroom-artifact__stage sunroom-holo-stage">
         <div class="sunroom-holo-card" data-holo-surface>
-          {pokemonFeatured?.image ? (
+          {pokemonThumbSrc ? (
             <img
-              src={pokemonFeatured.image}
-              alt={pokemonFeatured.title}
+              src={pokemonThumbSrc}
+              alt={pokemonFeatured?.title ?? 'Featured Pokémon binder'}
               loading="lazy"
               decoding="async"
             />
@@ -378,8 +418,8 @@ const archiveStars = [
       </h2>
       <p class="sunroom-artifact__caption">
         {pokemonFeatured
-          ? `${pokemonFeatured.title} · ${pokemonCount} cards filed.`
-          : `${pokemonCount} cards with a story attached.`}
+          ? `${pokemonFeatured.title} · ${pokemonCount} stories filed.`
+          : `${pokemonCount} stories with a tale attached.`}
       </p>
     </article>
 

@@ -123,9 +123,20 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
       (function () {
         try {
           var m = localStorage.getItem('tomfoolery:sky-mode');
-          var t = m === 'live' ? localStorage.getItem('tomfoolery:sky-resolved') : m;
+          var t = (!m || m === 'live') ? localStorage.getItem('tomfoolery:sky-resolved') : m;
+          if (!t) {
+            var now = new Date();
+            var h = Number(
+              new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                hour: 'numeric',
+                hour12: false,
+              }).format(now)
+            );
+            t = h < 6 || h >= 20 ? 'night' : h === 6 || h >= 18 ? 'golden' : 'paper';
+          }
           if (t === 'night' || t === 'golden' || t === 'paper') {
-            document.documentElement.dataset.skyMode = m;
+            document.documentElement.dataset.skyMode = m || 'live';
             document.documentElement.dataset.skyTheme = t;
             var metaTheme = document.querySelector('meta[name="theme-color"]');
             if (metaTheme) {

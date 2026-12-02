@@ -1,0 +1,825 @@
+---
+import vault from '../data/collection-vault.json';
+
+interface VaultCard {
+  category: string;
+  set: string;
+  name: string;
+  number: string;
+  rarity: string;
+  variant: string;
+  grade: string;
+  condition: string;
+  qty: number;
+  dateAdded: string;
+}
+
+type RarityBucket = 'sir-hyper' | 'ir-ultra' | 'rare' | 'common-uncommon' | 'other';
+
+function classifyRarity(rarity: string): RarityBucket {
+  const r = rarity.trim();
+  if (/special illustration|hyper|secret/i.test(r)) return 'sir-hyper';
+  if (/illustration|ultra|double rare|super rare|mythic|leader|legendary/i.test(r)) return 'ir-ultra';
+  if (/rare/i.test(r)) return 'rare';
+  if (/^(common|uncommon)$/i.test(r)) return 'common-uncommon';
+  return 'other';
+}
+
+function isGradedCard(grade: string): boolean {
+  const g = grade.trim().toLowerCase();
+  return g !== '' && g !== 'ungraded' && g !== 'raw';
+}
+
+const sortedCards = ([...(vault.cards as VaultCard[])]).sort((a, b) => {
+  const catCmp = a.category.localeCompare(b.category);
+  if (catCmp !== 0) return catCmp;
+  const setCmp = a.set.localeCompare(b.set);
+  if (setCmp !== 0) return setCmp;
+  const numCmp = a.number.localeCompare(b.number, undefined, { numeric: true, sensitivity: 'base' });
+  if (numCmp !== 0) return numCmp;
+  const nameCmp = a.name.localeCompare(b.name);
+  if (nameCmp !== 0) return nameCmp;
+  return a.variant.localeCompare(b.variant);
+});
+
+const categories = vault.categories ?? [];
+const sets = ([...(vault.sets ?? [])]).sort((a, b) => a.set.localeCompare(b.set));
+const showCategoryTabs = categories.length > 1;
+const INITIAL_VISIBLE_LIMIT = 24;
+
+const filterPills = [
+  { id: 'all', label: `All (${sortedCards.length})` },
+  { id: 'sir-hyper', label: 'SIR & Hyper' },
+  { id: 'ir-ultra', label: 'IR & Ultra' },
+  { id: 'rare', label: 'Rare' },
+  { id: 'common-uncommon', label: 'Common / Uncommon' },
+  { id: 'graded', label: 'Graded' },
+];
+---
+
+<section class="collection-vault" data-vault-root aria-labelledby="collection-vault-heading">
+  <header class="collection-vault__head">
+    <div>
+      <span class="editorial-kicker">Collection vault · Updated {vault.updatedAt}</span>
+      <h2 id="collection-vault-heading">Every card catalogued.</h2>
+    </div>
+    <p class="collection-vault__summary">
+      <strong>{vault.totalCards}</strong>
+      <span>cards across {vault.totalEntries} binder entries · {sets.length} {sets.length === 1 ? 'set' : 'sets'}</span>
+    </p>
+  </header>
+
+  {showCategoryTabs && (
+    <div class="collection-vault__tabs" role="tablist" aria-label="Filter by collection category">
+      <button
+        type="button"
+        role="tab"
+        class="collection-vault__tab is-active"
+        data-vault-category="all"
+        aria-selected="true"
+      >
+        All ({vault.totalCards})
+      </button>
+      {categories.map((cat) => (
+        <button
+          type="button"
+          role="tab"
+          class="collection-vault__tab"
+          data-vault-category={cat.category}
+          aria-selected="false"
+        >
+          {cat.category} ({cat.count})
+        </button>
+      ))}
+    </div>
+  )}
+
+  <div class="collection-vault__controls">
+    <div class="collection-vault__field collection-vault__field--search">
+      <label class="collection-vault__label" for="vault-search">Search vault</label>
+      <input
+        id="vault-search"
+        type="search"
+        class="collection-vault__input"
+        data-vault-search
+        placeholder="Name, #number, variant, or set…"
+        autocomplete="off"
+      />
+    </div>
+
+    <div class="collection-vault__field collection-vault__field--set">
+      <label class="collection-vault__label" for="vault-set">Set</label>
+      <select id="vault-set" class="collection-vault__select" data-vault-set>
+        <option value="all">All sets ({sets.length})</option>
+        {sets.map((s) => (
+          <option value={s.set} data-set-category={s.category}>
+            {s.set} ({s.count})
+          </option>
+        ))}
+      </select>
+    </div>
+  </div>
+
+  <div class="collection-vault__pills" role="group" aria-label="Filter by rarity or grade">
+    {filterPills.map((pill, idx) => (
+      <button
+        type="button"
+        class:list={['collection-vault__pill', idx === 0 && 'is-active']}
+        data-vault-filter={pill.id}
+        aria-pressed={idx === 0 ? 'true' : 'false'}
+      >
+        {pill.label}
+      </button>
+    ))}
+  </div>
+
+  <div class="collection-vault__status-row">
+    <p class="collection-vault__count" data-vault-count aria-live="polite">
+      Showing {Math.min(INITIAL_VISIBLE_LIMIT, sortedCards.length)} of {sortedCards.length} entries ({vault.totalCards} cards)
+    </p>
+    <button
+      type="button"
+      class="collection-vault__reset"
+      data-vault-reset
+      hidden
+    >
+      Reset filters
+    </button>
+  </div>
+
+  <ul class="collection-vault__grid" data-vault-grid>
+    {sortedCards.map((card, index) => {
+      const bucket = classifyRarity(card.rarity);
+      const graded = isGradedCard(card.grade);
+      const searchBlob = `${card.name} ${card.number} ${card.set} ${card.category} ${card.rarity} ${card.variant} ${card.grade}`.toLowerCase();
+      return (
+        <li
+          class:list={[
+            'collection-vault__card',
+            bucket === 'sir-hyper' && 'is-chase-tier',
+            graded && 'is-graded',
+          ]}
+          data-vault-card
+          data-category={card.category}
+          data-set={card.set}
+          data-rarity-bucket={bucket}
+          data-graded={graded ? 'true' : 'false'}
+          data-qty={card.qty}
+          data-search={searchBlob}
+          hidden={index >= INITIAL_VISIBLE_LIMIT}
+        >
+          <div class="collection-vault__card-top">
+            <span class="collection-vault__num">#{card.number || '—'}</span>
+            <div class="collection-vault__badges">
+              {showCategoryTabs && (
+                <span class="collection-vault__tag is-category">{card.category}</span>
+              )}
+              {card.qty > 1 && (
+                <span class="collection-vault__tag is-qty" aria-label={`Quantity ${card.qty}`}>
+                  ×{card.qty}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <h3>{card.name}</h3>
+          <p class="collection-vault__set">{card.set}</p>
+
+          <dl class="collection-vault__meta">
+            <div>
+              <dt>Rarity</dt>
+              <dd class="is-rarity">{card.rarity || '—'}</dd>
+            </div>
+            <div>
+              <dt>Finish</dt>
+              <dd>{card.variant || 'Normal'}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd class={graded ? 'is-graded-val' : undefined}>
+                {graded ? card.grade : `${card.condition} · ${card.grade}`}
+              </dd>
+            </div>
+          </dl>
+        </li>
+      );
+    })}
+  </ul>
+
+  <div class="collection-vault__empty" data-vault-empty hidden>
+    <p>No cards in the vault match those filters.</p>
+    <button type="button" class="collection-vault__action-btn" data-vault-empty-reset>
+      Clear all filters
+    </button>
+  </div>
+
+  {sortedCards.length > INITIAL_VISIBLE_LIMIT && (
+    <div class="collection-vault__more" data-vault-more-wrap>
+      <button type="button" class="collection-vault__action-btn" data-vault-more>
+        Show all {sortedCards.length} entries
+      </button>
+    </div>
+  )}
+</section>
+
+<script>
+  const INITIAL_LIMIT = 24;
+  let cleanupVault: (() => void) | null = null;
+  let vaultPageLoadBound = false;
+
+  function setupCollectionVault(): void {
+    cleanupVault?.();
+    cleanupVault = null;
+
+    const root = document.querySelector<HTMLElement>('[data-vault-root]');
+    if (!root) return;
+
+    const ac = new AbortController();
+    const { signal } = ac;
+
+    const searchInput = root.querySelector<HTMLInputElement>('[data-vault-search]');
+    const setSelect = root.querySelector<HTMLSelectElement>('[data-vault-set]');
+    const categoryTabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vault-category]'));
+    const filterButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-vault-filter]'));
+    const cards = Array.from(root.querySelectorAll<HTMLElement>('[data-vault-card]'));
+    const countEl = root.querySelector<HTMLElement>('[data-vault-count]');
+    const resetBtn = root.querySelector<HTMLButtonElement>('[data-vault-reset]');
+    const emptyEl = root.querySelector<HTMLElement>('[data-vault-empty]');
+    const emptyResetBtn = root.querySelector<HTMLButtonElement>('[data-vault-empty-reset]');
+    const moreWrap = root.querySelector<HTMLElement>('[data-vault-more-wrap]');
+    const moreBtn = root.querySelector<HTMLButtonElement>('[data-vault-more]');
+
+    let activeCategory = 'all';
+    let activeSet = 'all';
+    let activeFilter = 'all';
+    let searchQuery = '';
+    let showAll = false;
+
+    function syncSetOptionsForCategory(): void {
+      if (!setSelect) return;
+      const options = Array.from(setSelect.options);
+      let activeStillVisible = activeSet === 'all';
+      for (const opt of options) {
+        if (opt.value === 'all') continue;
+        const optCat = opt.dataset.setCategory ?? '';
+        const matchesCat = activeCategory === 'all' || optCat === activeCategory;
+        opt.hidden = !matchesCat;
+        opt.disabled = !matchesCat;
+        if (opt.value === activeSet && matchesCat) {
+          activeStillVisible = true;
+        }
+      }
+      if (!activeStillVisible) {
+        activeSet = 'all';
+        setSelect.value = 'all';
+      }
+    }
+
+    function applyVaultFilters(): void {
+      const q = searchQuery.trim().toLowerCase();
+      const hasActiveFilters =
+        activeCategory !== 'all' ||
+        activeSet !== 'all' ||
+        activeFilter !== 'all' ||
+        q !== '';
+
+      const matching: HTMLElement[] = [];
+      let matchingQty = 0;
+
+      for (const card of cards) {
+        const cat = card.dataset.category ?? '';
+        const set = card.dataset.set ?? '';
+        const bucket = card.dataset.rarityBucket ?? '';
+        const graded = card.dataset.graded === 'true';
+        const blob = card.dataset.search ?? '';
+        const qty = Number(card.dataset.qty ?? 1) || 1;
+
+        const matchCategory = activeCategory === 'all' || cat === activeCategory;
+        const matchSet = activeSet === 'all' || set === activeSet;
+        const matchFilter =
+          activeFilter === 'all' ||
+          (activeFilter === 'graded' ? graded : bucket === activeFilter);
+        const matchQuery = q === '' || blob.includes(q);
+
+        if (matchCategory && matchSet && matchFilter && matchQuery) {
+          matching.push(card);
+          matchingQty += qty;
+        } else {
+          card.hidden = true;
+        }
+      }
+
+      const limit = showAll || hasActiveFilters ? matching.length : INITIAL_LIMIT;
+      let visibleCount = 0;
+      for (let i = 0; i < matching.length; i++) {
+        const isShown = i < limit;
+        matching[i].hidden = !isShown;
+        if (isShown) visibleCount += 1;
+      }
+
+      if (countEl) {
+        if (matching.length === 0) {
+          countEl.textContent = `0 matching entries of ${cards.length}`;
+        } else if (visibleCount < matching.length) {
+          countEl.textContent = `Showing ${visibleCount} of ${matching.length} entries (${matchingQty} cards)`;
+        } else {
+          countEl.textContent = `Showing ${matching.length} ${matching.length === 1 ? 'entry' : 'entries'} (${matchingQty} cards)`;
+        }
+      }
+
+      if (resetBtn) {
+        resetBtn.hidden = !hasActiveFilters;
+      }
+      if (emptyEl) {
+        emptyEl.hidden = matching.length > 0;
+      }
+      if (moreWrap && moreBtn) {
+        const canToggleMore = !hasActiveFilters && matching.length > INITIAL_LIMIT;
+        moreWrap.hidden = !canToggleMore;
+        if (canToggleMore) {
+          moreBtn.textContent = showAll
+            ? `Show first ${INITIAL_LIMIT} entries`
+            : `Show all ${matching.length} entries`;
+        }
+      }
+    }
+
+    function resetAll(): void {
+      activeCategory = 'all';
+      activeSet = 'all';
+      activeFilter = 'all';
+      searchQuery = '';
+      showAll = false;
+      if (searchInput) searchInput.value = '';
+      if (setSelect) setSelect.value = 'all';
+      for (const tab of categoryTabs) {
+        const active = (tab.dataset.vaultCategory ?? 'all') === 'all';
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      }
+      for (const btn of filterButtons) {
+        const active = (btn.dataset.vaultFilter ?? 'all') === 'all';
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+      syncSetOptionsForCategory();
+      applyVaultFilters();
+    }
+
+    searchInput?.addEventListener(
+      'input',
+      () => {
+        searchQuery = searchInput.value;
+        applyVaultFilters();
+      },
+      { signal }
+    );
+
+    setSelect?.addEventListener(
+      'change',
+      () => {
+        activeSet = setSelect.value || 'all';
+        applyVaultFilters();
+      },
+      { signal }
+    );
+
+    for (const tab of categoryTabs) {
+      tab.addEventListener(
+        'click',
+        () => {
+          activeCategory = tab.dataset.vaultCategory ?? 'all';
+          for (const t of categoryTabs) {
+            const active = t === tab;
+            t.classList.toggle('is-active', active);
+            t.setAttribute('aria-selected', active ? 'true' : 'false');
+          }
+          syncSetOptionsForCategory();
+          applyVaultFilters();
+        },
+        { signal }
+      );
+    }
+
+    for (const btn of filterButtons) {
+      btn.addEventListener(
+        'click',
+        () => {
+          activeFilter = btn.dataset.vaultFilter ?? 'all';
+          for (const b of filterButtons) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+          }
+          applyVaultFilters();
+        },
+        { signal }
+      );
+    }
+
+    moreBtn?.addEventListener(
+      'click',
+      () => {
+        showAll = !showAll;
+        applyVaultFilters();
+      },
+      { signal }
+    );
+
+    resetBtn?.addEventListener('click', resetAll, { signal });
+    emptyResetBtn?.addEventListener('click', resetAll, { signal });
+
+    syncSetOptionsForCategory();
+    applyVaultFilters();
+
+    cleanupVault = () => {
+      ac.abort();
+    };
+
+    document.addEventListener(
+      'astro:before-swap',
+      () => {
+        cleanupVault?.();
+        cleanupVault = null;
+      },
+      { once: true, signal }
+    );
+  }
+
+  setupCollectionVault();
+  if (!vaultPageLoadBound) {
+    vaultPageLoadBound = true;
+    document.addEventListener('astro:page-load', setupCollectionVault);
+  }
+</script>
+
+<style>
+  .collection-vault {
+    margin-block: 2.5rem 3rem;
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    background: var(--sleeve-surface);
+  }
+
+  .collection-vault__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 1rem 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .collection-vault__head h2 {
+    margin: 0.2rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 3vw, 2.1rem);
+  }
+
+  .collection-vault__summary {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .collection-vault__summary strong {
+    font-size: 1.35rem;
+    color: var(--color-ink);
+  }
+
+  .collection-vault__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 1.1rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .collection-vault__tab {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 0.95rem;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background: var(--mat-paper);
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .collection-vault__tab.is-active,
+  .collection-vault__tab:hover {
+    border-color: var(--color-accent);
+    background: var(--color-surface);
+    color: var(--color-ink);
+  }
+
+  .collection-vault__controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(12rem, 1fr);
+    gap: 0.85rem 1rem;
+    margin-top: 1.15rem;
+  }
+
+  .collection-vault__field {
+    display: grid;
+    gap: 0.35rem;
+  }
+
+  .collection-vault__label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .collection-vault__input,
+  .collection-vault__select {
+    min-height: 44px;
+    width: 100%;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+  }
+
+  .collection-vault__input::placeholder {
+    color: var(--color-muted);
+  }
+
+  .collection-vault__input:focus-visible,
+  .collection-vault__select:focus-visible,
+  .collection-vault__pill:focus-visible,
+  .collection-vault__tab:focus-visible,
+  .collection-vault__reset:focus-visible,
+  .collection-vault__action-btn:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .collection-vault__pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+  }
+
+  .collection-vault__pill {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0.5rem 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-canvas);
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+  }
+
+  .collection-vault__pill.is-active,
+  .collection-vault__pill:hover {
+    border-color: var(--color-accent);
+    color: var(--color-ink);
+    background: var(--color-surface-2);
+  }
+
+  .collection-vault__status-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-top: 1rem;
+  }
+
+  .collection-vault__count {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .collection-vault__reset {
+    min-height: 44px;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--color-accent-ink);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+
+  .collection-vault__reset[hidden] {
+    display: none;
+  }
+
+  .collection-vault__grid {
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 0.85rem;
+  }
+
+  .collection-vault__card {
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    background: var(--color-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .collection-vault__card.is-chase-tier {
+    background: var(--mat-paper);
+    border-color: color-mix(in oklch, var(--color-accent) 42%, var(--color-line));
+  }
+
+  .collection-vault__card[hidden] {
+    display: none;
+  }
+
+  .collection-vault__card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .collection-vault__num {
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .collection-vault__badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .collection-vault__tag {
+    padding: 0.12rem 0.44rem;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
+  }
+
+  .collection-vault__tag.is-category {
+    background: var(--color-surface-2);
+    color: var(--color-ink);
+    border: 1px solid var(--color-line);
+  }
+
+  .collection-vault__tag.is-qty {
+    background: rgba(var(--color-signal-rgb), 0.15);
+    color: var(--color-signal-ink);
+  }
+
+  .collection-vault__card h3 {
+    margin: 0.1rem 0 0;
+    font-family: var(--font-display);
+    font-size: 0.98rem;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+
+  .collection-vault__set {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--color-muted);
+  }
+
+  .collection-vault__meta {
+    margin: 0.45rem 0 0;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--color-line);
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .collection-vault__meta > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.75rem;
+    font-size: 0.74rem;
+  }
+
+  .collection-vault__meta dt {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+  }
+
+  .collection-vault__meta dd {
+    margin: 0;
+    text-align: right;
+    color: var(--color-ink);
+  }
+
+  .collection-vault__meta dd.is-rarity {
+    color: var(--color-gold-ink);
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+  }
+
+  .collection-vault__meta dd.is-graded-val {
+    color: var(--color-accent-ink);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+
+  .collection-vault__empty {
+    margin-top: 1.25rem;
+    padding: 1.75rem 1.25rem;
+    border: 1px dashed var(--color-line);
+    border-radius: 8px;
+    background: var(--mat-paper);
+    text-align: center;
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+  }
+
+  .collection-vault__empty[hidden] {
+    display: none;
+  }
+
+  .collection-vault__empty p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+  }
+
+  .collection-vault__more {
+    margin-top: 1.25rem;
+    display: flex;
+    justify-content: center;
+  }
+
+  .collection-vault__more[hidden] {
+    display: none;
+  }
+
+  .collection-vault__action-btn {
+    min-height: 44px;
+    padding: 0.55rem 1.15rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .collection-vault__action-btn:hover {
+    border-color: var(--color-accent);
+    background: var(--color-surface-2);
+  }
+
+  @media (max-width: 720px) {
+    .collection-vault__controls {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .collection-vault__tab,
+    .collection-vault__pill,
+    .collection-vault__action-btn {
+      transition: none;
+    }
+  }
+</style>

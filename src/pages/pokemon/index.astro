@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
 import ChaosRisingTracker from '../../components/ChaosRisingTracker.astro';
+import CollectionVault from '../../components/CollectionVault.astro';
 import { getCollection } from 'astro:content';
 
 const entries = (await getCollection('pokemon')).sort((a, b) =>
@@ -10,6 +11,35 @@ const entries = (await getCollection('pokemon')).sort((a, b) =>
 );
 
 type PokemonEntry = (typeof entries)[number];
+
+interface ResponsiveBinderImage {
+  src: string;
+  srcset?: string;
+  sizes?: string;
+  width?: number;
+  height?: number;
+}
+
+const RESPONSIVE_BINDER_IMAGES: Record<string, ResponsiveBinderImage> = {
+  '/images/pokemon/pikachu-binder.webp': {
+    src: '/images/pokemon/pikachu-binder-1200.webp',
+    srcset: '/images/pokemon/pikachu-binder-640.webp 640w, /images/pokemon/pikachu-binder-1200.webp 1200w',
+    sizes: '(max-width: 859px) 86vw, 31rem',
+    width: 1200,
+    height: 900,
+  },
+  '/images/pokemon/slowpoke-binder.webp': {
+    src: '/images/pokemon/slowpoke-binder-1200.webp',
+    srcset: '/images/pokemon/slowpoke-binder-640.webp 640w, /images/pokemon/slowpoke-binder-1200.webp 1200w',
+    sizes: '(max-width: 859px) 86vw, 31rem',
+    width: 1200,
+    height: 773,
+  },
+};
+
+function getBinderImageProps(image: string): ResponsiveBinderImage {
+  return RESPONSIVE_BINDER_IMAGES[image] ?? { src: image };
+}
 
 interface BinderSpread {
   index: number;
@@ -79,6 +109,16 @@ for (let i = 0; i < entries.length; i += 2) {
           </button>
         </div>
 
+        <button
+          type="button"
+          class="binder-tilt-btn"
+          data-holo-tilt-btn
+          aria-pressed="false"
+          hidden
+        >
+          Tilt with phone
+        </button>
+
         {spreads.length > 0 && (
           <div class="binder-nav" data-binder-nav>
             <button
@@ -146,15 +186,22 @@ for (let i = 0; i < entries.length; i += 2) {
                   ]}
                 >
                   <span class="editorial-card-record__sheen" aria-hidden="true"></span>
-                  {spread.left.entry.data.image ? (
-                    <img
-                      src={spread.left.entry.data.image}
-                      alt={spread.left.entry.data.imageAlt ?? spread.left.entry.data.title}
-                      loading={spread.left.entryIndex === 0 ? 'eager' : 'lazy'}
-                      decoding="async"
-                      transition:name={`entry-img-pokemon-${spread.left.entry.id}`}
-                    />
-                  ) : (
+                  {spread.left.entry.data.image ? (() => {
+                    const img = getBinderImageProps(spread.left.entry.data.image);
+                    return (
+                      <img
+                        src={img.src}
+                        srcset={img.srcset}
+                        sizes={img.sizes}
+                        width={img.width}
+                        height={img.height}
+                        alt={spread.left.entry.data.imageAlt ?? spread.left.entry.data.title}
+                        loading={spread.index === 0 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        transition:name={`entry-img-pokemon-${spread.left.entry.id}`}
+                      />
+                    );
+                  })() : (
                     <span class="editorial-card-record__type">
                       <small>Binder story</small>
                       <b>{String(spread.left.entryIndex + 1).padStart(2, '0')}</b>
@@ -224,15 +271,22 @@ for (let i = 0; i < entries.length; i += 2) {
                     ]}
                   >
                     <span class="editorial-card-record__sheen" aria-hidden="true"></span>
-                    {spread.right.entry.data.image ? (
-                      <img
-                        src={spread.right.entry.data.image}
-                        alt={spread.right.entry.data.imageAlt ?? spread.right.entry.data.title}
-                        loading="lazy"
-                        decoding="async"
-                        transition:name={`entry-img-pokemon-${spread.right.entry.id}`}
-                      />
-                    ) : (
+                    {spread.right.entry.data.image ? (() => {
+                      const img = getBinderImageProps(spread.right.entry.data.image);
+                      return (
+                        <img
+                          src={img.src}
+                          srcset={img.srcset}
+                          sizes={img.sizes}
+                          width={img.width}
+                          height={img.height}
+                          alt={spread.right.entry.data.imageAlt ?? spread.right.entry.data.title}
+                          loading={spread.index === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          transition:name={`entry-img-pokemon-${spread.right.entry.id}`}
+                        />
+                      );
+                    })() : (
                       <span class="editorial-card-record__type">
                         <small>Binder story</small>
                         <b>{String(spread.right.entryIndex + 1).padStart(2, '0')}</b>
@@ -286,6 +340,8 @@ for (let i = 0; i < entries.length; i += 2) {
 
     <ChaosRisingTracker />
 
+    <CollectionVault />
+
     <EntryTrail contextLinks={[
       { href: '/now', label: 'What is current', note: 'including the collection goal' },
       { href: '/art', label: 'Art shelf', note: 'another place for visual things' },
@@ -293,7 +349,11 @@ for (let i = 0; i < entries.length; i += 2) {
   </article>
 
   <script>
-    import { initHoloCards } from '../../scripts/holo-shader';
+    import {
+      getHoloGyroStatus,
+      initHoloCards,
+      requestHoloGyroPermission,
+    } from '../../scripts/holo-shader';
     import { playPaperFlick } from '../../scripts/foley';
 
     type BinderView = 'spreads' | 'all';
@@ -305,6 +365,28 @@ for (let i = 0; i < entries.length; i += 2) {
       if (!(target instanceof HTMLElement)) return false;
       const tag = target.tagName;
       return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+    }
+
+    function readSpreadFromUrl(total: number): number {
+      if (total <= 0) return 0;
+      const raw = new URLSearchParams(window.location.search).get('spread');
+      if (!raw) return 0;
+      const parsed = Number.parseInt(raw, 10);
+      if (!Number.isFinite(parsed) || parsed < 1) return 0;
+      return Math.min(total - 1, parsed - 1);
+    }
+
+    function persistSpreadInUrl(spreadIndex: number): void {
+      const url = new URL(window.location.href);
+      if (spreadIndex <= 0) {
+        if (!url.searchParams.has('spread')) return;
+        url.searchParams.delete('spread');
+      } else {
+        const nextVal = String(spreadIndex + 1);
+        if (url.searchParams.get('spread') === nextVal) return;
+        url.searchParams.set('spread', nextVal);
+      }
+      window.history.replaceState(window.history.state, '', url.toString());
     }
 
     function initBinderPage(): void {
@@ -327,8 +409,9 @@ for (let i = 0; i < entries.length; i += 2) {
       const navEl = shell.querySelector<HTMLElement>('[data-binder-nav]');
       const pipBtns = Array.from(shell.querySelectorAll<HTMLButtonElement>('[data-binder-pip]'));
       const viewBtns = Array.from(shell.querySelectorAll<HTMLButtonElement>('[data-binder-view-btn]'));
+      const tiltBtn = shell.querySelector<HTMLButtonElement>('[data-holo-tilt-btn]');
 
-      let activeSpread = 0;
+      let activeSpread = readSpreadFromUrl(spreadEls.length);
       let currentView: BinderView = 'spreads';
       let flipOutTimer = 0;
       let flipInTimer = 0;
@@ -336,6 +419,41 @@ for (let i = 0; i < entries.length; i += 2) {
       const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
       const desktopBinderQuery = window.matchMedia('(min-width: 860px)');
       const finePointerQuery = window.matchMedia('(pointer: fine)');
+
+      if (tiltBtn && !reducedMotionQuery.matches) {
+        const hasPermissionPrompt =
+          'DeviceOrientationEvent' in window &&
+          typeof (DeviceOrientationEvent as unknown as { requestPermission?: unknown }).requestPermission === 'function';
+        const status = getHoloGyroStatus();
+        if (hasPermissionPrompt) {
+          tiltBtn.hidden = false;
+          if (status === 'granted') {
+            tiltBtn.textContent = 'Phone tilt on';
+            tiltBtn.setAttribute('aria-pressed', 'true');
+            tiltBtn.disabled = true;
+          } else if (status === 'denied') {
+            tiltBtn.textContent = 'Tilt blocked';
+            tiltBtn.setAttribute('aria-pressed', 'false');
+            tiltBtn.disabled = true;
+          }
+          tiltBtn.addEventListener(
+            'click',
+            async () => {
+              const result = await requestHoloGyroPermission();
+              if (result === 'granted') {
+                tiltBtn.textContent = 'Phone tilt on';
+                tiltBtn.setAttribute('aria-pressed', 'true');
+                tiltBtn.disabled = true;
+              } else if (result === 'denied') {
+                tiltBtn.textContent = 'Tilt blocked';
+                tiltBtn.setAttribute('aria-pressed', 'false');
+                tiltBtn.disabled = true;
+              }
+            },
+            { signal }
+          );
+        }
+      }
 
       function clearFlipTimers() {
         if (flipOutTimer) {
@@ -416,6 +534,7 @@ for (let i = 0; i < entries.length; i += 2) {
         const canAnimate3D = !reducedMotionQuery.matches && desktopBinderQuery.matches;
         if (!canAnimate3D) {
           activeSpread = clamped;
+          persistSpreadInUrl(activeSpread);
           syncSpreadUI();
           return;
         }
@@ -429,6 +548,7 @@ for (let i = 0; i < entries.length; i += 2) {
 
         prevSpreadEl.classList.add(outClass);
         activeSpread = clamped;
+        persistSpreadInUrl(activeSpread);
 
         if (readoutEl) {
           readoutEl.textContent = `Spread ${activeSpread + 1} of ${total}`;
@@ -486,6 +606,7 @@ for (let i = 0; i < entries.length; i += 2) {
         'keydown',
         (event) => {
           if (currentView !== 'spreads' || !shell.isConnected) return;
+          if (document.querySelector('dialog[open]')) return;
           if (event.metaKey || event.ctrlKey || event.altKey) return;
           if (isEditableTarget(event.target)) return;
           if (event.key === 'ArrowLeft') {
@@ -572,15 +693,24 @@ for (let i = 0; i < entries.length; i += 2) {
       width: 100%;
       height: 100%;
       pointer-events: none;
-      mix-blend-mode: color-dodge;
+      mix-blend-mode: screen;
+      opacity: 0.6;
       z-index: 3;
+    }
+
+    .editorial-card-record--photo .holo-webgl {
+      opacity: 0.48;
     }
 
     .binder-shell {
       margin-top: clamp(2.4rem, 5vw, 4.2rem);
+      position: relative;
+      isolation: isolate;
     }
 
     .binder-controls {
+      position: relative;
+      z-index: 10;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -602,6 +732,7 @@ for (let i = 0; i < entries.length; i += 2) {
 
     .binder-toggle-btn,
     .binder-nav-btn,
+    .binder-tilt-btn,
     .binder-pip {
       font-family: var(--font-mono);
       font-size: 0.72rem;
@@ -613,6 +744,33 @@ for (let i = 0; i < entries.length; i += 2) {
         color 180ms ease,
         border-color 180ms ease,
         transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .binder-tilt-btn {
+      min-height: 44px;
+      padding: 0.44rem 0.95rem;
+      border: 1px solid var(--color-line);
+      background: var(--color-surface);
+      color: var(--color-ink);
+    }
+
+    .binder-tilt-btn[hidden] {
+      display: none;
+    }
+
+    .binder-tilt-btn:hover:not(:disabled) {
+      border-color: var(--color-accent);
+      color: var(--color-accent-ink, var(--color-accent));
+    }
+
+    .binder-tilt-btn[aria-pressed='true'] {
+      border-color: var(--color-signal-ink);
+      background: rgba(var(--color-signal-rgb), 0.14);
+      color: var(--color-signal-ink);
+    }
+
+    .binder-tilt-btn:disabled {
+      cursor: default;
     }
 
     .binder-toggle-btn {
@@ -697,17 +855,21 @@ for (let i = 0; i < entries.length; i += 2) {
       color: var(--color-ink);
     }
 
-    /* 3D Binder Stage */
+    /* 3D Binder Stage (contained clipping + z-index below .binder-controls) */
     .binder-stage {
-      perspective: 1400px;
-      transform-style: preserve-3d;
       position: relative;
+      z-index: 1;
+      isolation: isolate;
+      overflow: hidden;
+      padding: 2px 10px 26px;
+      margin: -2px -10px -26px;
     }
 
     .binder-spread {
       display: grid;
       grid-template-columns: minmax(0, 1fr) 2.75rem minmax(0, 1fr);
       align-items: stretch;
+      perspective: 1600px;
       transform-style: preserve-3d;
       padding: clamp(0.85rem, 2vw, 1.35rem);
       border-radius: 1.45rem;
@@ -730,11 +892,14 @@ for (let i = 0; i < entries.length; i += 2) {
 
     .binder-page {
       position: relative;
+      z-index: 1;
       min-width: 0;
       padding: clamp(1.25rem, 2.5vw, 2.2rem);
       background: var(--color-surface);
       border: 1px solid var(--color-line);
+      -webkit-backface-visibility: hidden;
       backface-visibility: hidden;
+      transform-style: flat;
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -788,6 +953,7 @@ for (let i = 0; i < entries.length; i += 2) {
     /* Center stitched leather & brass-ring spine */
     .binder-spine {
       position: relative;
+      z-index: 3;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -883,14 +1049,14 @@ for (let i = 0; i < entries.length; i += 2) {
         filter: brightness(1);
       }
       to {
-        transform: rotateY(-88deg);
+        transform: rotateY(-82deg);
         filter: brightness(0.84);
       }
     }
 
     @keyframes binderTurnNextIn {
       from {
-        transform: rotateY(88deg);
+        transform: rotateY(82deg);
         filter: brightness(0.84);
       }
       to {
@@ -905,14 +1071,14 @@ for (let i = 0; i < entries.length; i += 2) {
         filter: brightness(1);
       }
       to {
-        transform: rotateY(88deg);
+        transform: rotateY(82deg);
         filter: brightness(0.84);
       }
     }
 
     @keyframes binderTurnPrevIn {
       from {
-        transform: rotateY(-88deg);
+        transform: rotateY(-82deg);
         filter: brightness(0.84);
       }
       to {
@@ -922,29 +1088,37 @@ for (let i = 0; i < entries.length; i += 2) {
     }
 
     .binder-spread.is-turning-next-out .binder-page--right {
+      z-index: 2;
       animation: binderTurnNextOut 185ms cubic-bezier(0.4, 0, 0.85, 0.55) forwards;
     }
 
     .binder-spread.is-turning-next-in .binder-page--left {
+      z-index: 2;
       animation: binderTurnNextIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     .binder-spread.is-turning-prev-out .binder-page--left {
+      z-index: 2;
       animation: binderTurnPrevOut 185ms cubic-bezier(0.4, 0, 0.85, 0.55) forwards;
     }
 
     .binder-spread.is-turning-prev-in .binder-page--right {
+      z-index: 2;
       animation: binderTurnPrevIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
     /* "All entries" continuous editorial mode */
     [data-binder-view='all'] .binder-stage {
-      perspective: none;
+      overflow: visible;
+      padding: 0;
+      margin: 0;
       display: grid;
       gap: clamp(3rem, 7vw, 6rem);
     }
 
     [data-binder-view='all'] .binder-spread {
+      perspective: none;
+      transform-style: flat;
       display: grid;
       grid-template-columns: 1fr;
       gap: clamp(3rem, 7vw, 6rem);
@@ -977,11 +1151,15 @@ for (let i = 0; i < entries.length; i += 2) {
     /* Graceful stacked responsive fallback on mobile (< 860px) */
     @media (max-width: 859px) {
       .binder-stage {
-        perspective: none;
         overflow-x: clip;
+        overflow-y: visible;
+        padding: 0;
+        margin: 0;
       }
 
       .binder-spread {
+        perspective: none;
+        transform-style: flat;
         grid-template-columns: minmax(0, 1fr);
         gap: 1.25rem;
         padding: 0.75rem;
@@ -1033,6 +1211,7 @@ for (let i = 0; i < entries.length; i += 2) {
       .editorial-card-record,
       .binder-toggle-btn,
       .binder-nav-btn,
+      .binder-tilt-btn,
       .binder-pip {
         transition: none !important;
       }

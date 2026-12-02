@@ -24,14 +24,14 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
   <DecadeTuningDial />
 
   <!-- Day navigation -->
-  <div class="mt-6 flex items-center gap-3">
-    <button id="prev-day" class="day-nav" aria-label="previous day">← prev</button>
-    <div class="text-center min-w-[12rem]">
+  <div class="day-nav-bar mt-6">
+    <button id="prev-day" class="day-nav" type="button" aria-label="previous day">← prev</button>
+    <div class="day-nav-bar__date">
       <div id="day-label" class="font-display text-2xl font-semibold">&nbsp;</div>
       <div id="day-count" class="font-mono text-xs text-muted">&nbsp;</div>
     </div>
-    <button id="next-day" class="day-nav" aria-label="next day">next →</button>
-    <button id="today-btn" class="day-nav hidden" title="back to today">today</button>
+    <button id="next-day" class="day-nav" type="button" aria-label="next day">next →</button>
+    <button id="today-btn" class="day-nav hidden" type="button" title="back to today">today</button>
   </div>
 
   <ol id="tweet-list" class="mt-6 space-y-6 max-w-xl"></ol>
@@ -51,26 +51,33 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
   </div>
 
   <script>
+    type TweetRecord = {
+      id: string;
+      ts: string;
+      text: string;
+      urls?: string[];
+    };
+
     const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    const monthCache = {};
+    const monthPromises = new Map<string, Promise<TweetRecord[]>>();
     let cur = { m: 0, d: 0 }; // 1-based month/day currently shown
-    let dayReqId = 0;
+    let renderSeq = 0;
     let searchReqId = 0;
-    let pageAbort = null;
+    let pageAbort: AbortController | null = null;
     let searchTimer = 0;
     let hooksBound = false;
 
-    function isValidCalendarDay(m, d) {
+    function isValidCalendarDay(m: number, d: number) {
       if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1) return false;
       const dt = new Date(Date.UTC(2012, m - 1, d));
       return dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
     }
 
-    function esc(s) {
+    function esc(s: string) {
       return String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
     }
 
-    function linkify(text, urls) {
+    function linkify(text: string, urls?: string[]) {
       let i = 0;
       return esc(text).replace(/https?:\/\/t\.co\/\w+/g, (m) => {
         const candidate = urls && urls[i] ? urls[i] : m;
@@ -81,16 +88,30 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       });
     }
 
-    async function getMonth(m) {
+    function getMonth(m: number): Promise<TweetRecord[]> {
       const key = String(m).padStart(2, '0');
-      if (!monthCache[key]) {
-        const res = await fetch('/archive/tweets-m' + key + '.json');
-        monthCache[key] = res.ok ? await res.json() : [];
-      }
-      return monthCache[key];
+      const cached = monthPromises.get(key);
+      if (cached) return cached;
+
+      const promise = (async () => {
+        try {
+          const res = await fetch('/archive/tweets-m' + key + '.json');
+          if (!res.ok) {
+            throw new Error('Failed to load tweets month ' + key + ': ' + res.status);
+          }
+          const data: unknown = await res.json();
+          return Array.isArray(data) ? (data as TweetRecord[]) : [];
+        } catch (err) {
+          monthPromises.delete(key);
+          throw err;
+        }
+      })();
+
+      monthPromises.set(key, promise);
+      return promise;
     }
 
-    function tweetCard(t, withYear, includeId = true) {
+    function tweetCard(t: TweetRecord, withYear: boolean, includeId = true) {
       const time = t.ts.slice(11, 16);
       const date = withYear ? t.ts.slice(0, 10) + ' · ' : '';
       const idAttr = includeId ? ' id="t' + esc(t.id) + '"' : '';
@@ -99,20 +120,20 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
         '<p class="mt-1 font-mono text-xs text-muted">' + esc(date + time) + '</p></li>';
     }
 
-    function shiftDay(m, d, delta) {
+    function shiftDay(m: number, d: number, delta: number) {
       // navigate calendar month-days; year 2012 chosen as leap so Feb 29 exists
       const dt = new Date(Date.UTC(2012, m - 1, d));
       dt.setUTCDate(dt.getUTCDate() + delta);
       return { m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
     }
 
-    async function showDay(m, d, anchor) {
+    async function showDay(m: number, d: number, anchor?: string) {
       if (!isValidCalendarDay(m, d)) {
         const now = new Date();
         m = now.getMonth() + 1;
         d = now.getDate();
       }
-      const reqId = ++dayReqId;
+      const seq = ++renderSeq;
       cur = { m, d };
       window.dispatchEvent(new CustomEvent('tomfoolery:tweets-day', { detail: { m, d } }));
       const label = document.getElementById('day-label');
@@ -132,8 +153,19 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       history.replaceState(null, '', url.pathname + url.search + (anchor ? '#' + anchor : ''));
 
       const mmdd = '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-      const hits = (await getMonth(m)).filter((t) => t.ts.slice(4, 10) === mmdd);
-      if (reqId !== dayReqId) return;
+      let monthTweets: TweetRecord[];
+      try {
+        monthTweets = await getMonth(m);
+      } catch {
+        if (seq !== renderSeq) return;
+        countEl.textContent = 'could not load tweets';
+        list.innerHTML = '<li class="text-muted text-sm font-mono">could not load ' +
+          MONTH_NAMES[m - 1] + '. try again.</li>';
+        return;
+      }
+      if (seq !== renderSeq) return;
+
+      const hits = monthTweets.filter((t) => t.ts.slice(4, 10) === mmdd);
 
       if (hits.length === 0) {
         countEl.textContent = 'no tweets on this day';
@@ -143,7 +175,7 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       }
       countEl.textContent = hits.length + ' tweet' + (hits.length === 1 ? '' : 's') + ' across the years';
 
-      const byYear = {};
+      const byYear: Record<string, TweetRecord[]> = {};
       hits.forEach((t) => (byYear[t.ts.slice(0, 4)] = byYear[t.ts.slice(0, 4)] || []).push(t));
       list.innerHTML = Object.keys(byYear).sort().reverse().map((y) =>
         '<li><h2 class="font-display text-lg font-semibold border-b border-dotted border-line pb-1">' +
@@ -159,7 +191,7 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       }
     }
 
-    async function searchAll(q) {
+    async function searchAll(q: string) {
       const reqId = ++searchReqId;
       const status = document.getElementById('search-status');
       const out = document.getElementById('search-results');
@@ -167,7 +199,14 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       out.innerHTML = '';
       if (q.length < 2) { status.textContent = ''; return; }
       status.textContent = 'digging through ten years…';
-      const months = await Promise.all(Array.from({ length: 12 }, (_, i) => getMonth(i + 1)));
+      let months: TweetRecord[][];
+      try {
+        months = await Promise.all(Array.from({ length: 12 }, (_, i) => getMonth(i + 1)));
+      } catch {
+        if (reqId !== searchReqId) return;
+        status.textContent = 'could not load archive for search';
+        return;
+      }
       if (reqId !== searchReqId) return;
       const hits = months.flat().filter((t) => t.text.toLowerCase().includes(q)).sort((a, b) => a.ts < b.ts ? -1 : 1);
       status.textContent = hits.length + ' tweet' + (hits.length === 1 ? '' : 's') + ' match' +
@@ -191,10 +230,10 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
         pageAbort = null;
       }
       if (searchTimer) {
-        clearTimeout(searchTimer);
+        window.clearTimeout(searchTimer);
         searchTimer = 0;
       }
-      dayReqId++;
+      renderSeq++;
       searchReqId++;
     }
 
@@ -217,13 +256,13 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       }, { signal });
 
       searchInput.addEventListener('input', (e) => {
-        clearTimeout(searchTimer);
+        window.clearTimeout(searchTimer);
         const val = e.target && 'value' in e.target ? String(e.target.value) : '';
-        searchTimer = setTimeout(() => searchAll(val.trim().toLowerCase()), 250);
+        searchTimer = window.setTimeout(() => searchAll(val.trim().toLowerCase()), 250);
       }, { signal });
 
       window.addEventListener('tomfoolery:dial-date', (e) => {
-        const detail = e && 'detail' in e ? e.detail : null;
+        const detail = e && 'detail' in e ? (e as CustomEvent<{ m?: unknown; d?: unknown }>).detail : null;
         if (!detail) return;
         const m = Number(detail.m);
         const d = Number(detail.d);
@@ -252,16 +291,35 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
   </script>
 
   <style>
+    .day-nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      max-width: 100%;
+    }
+    .day-nav-bar__date {
+      text-align: center;
+      min-width: 12rem;
+      max-width: 100%;
+    }
     .day-nav {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
       border: 1px solid var(--color-line);
       background: var(--color-surface);
-      padding: 0.35rem 0.9rem;
+      padding: 0.45rem 0.9rem;
       font-family: var(--font-mono);
       font-size: 0.85rem;
       white-space: nowrap;
       cursor: pointer;
       box-shadow: 2px 2px 0 var(--color-surface-2);
-      transition: all 0.15s;
+      transition: border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
+    }
+    .day-nav.hidden {
+      display: none;
     }
     .day-nav:hover { border-color: var(--color-accent); color: var(--color-accent-ink); }
     .day-nav:active { box-shadow: none; transform: translate(2px, 2px); }
@@ -274,6 +332,31 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
     .tweet-hit {
       border-color: var(--color-accent);
       box-shadow: 3px 3px 0 var(--color-accent);
+    }
+    @media (max-width: 520px) {
+      .day-nav-bar {
+        gap: 0.45rem;
+      }
+      .day-nav-bar__date {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      #day-label {
+        font-size: 1.25rem;
+        line-height: 1.2;
+      }
+      .day-nav {
+        padding: 0.45rem 0.6rem;
+        font-size: 0.8rem;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .day-nav {
+        transition: none;
+      }
+      .day-nav:active {
+        transform: none;
+      }
     }
   </style>
 </Layout>

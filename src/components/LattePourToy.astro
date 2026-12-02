@@ -10,26 +10,77 @@
     <div class="latte-toy__saucer" aria-hidden="true"></div>
     <div class="latte-toy__handle" aria-hidden="true"></div>
 
-    <div class="latte-toy__steam" aria-hidden="true">
-      <span></span>
-      <span></span>
-      <span></span>
-    </div>
-
-    <div class="latte-toy__cup" data-latte-cup>
+    <div class="latte-toy__cup" data-latte-cup data-latte-tool="pitcher" data-latte-locked="false">
       <canvas
         data-latte-canvas
         role="img"
-        aria-label="Interactive espresso and steamed milk cup: drag across the crema to swirl latte art"
+        aria-label="Interactive espresso and steamed milk cup: drag across the crema to pour milk or etch latte art"
       ></canvas>
     </div>
   </div>
 
   <div class="latte-toy__meta">
-    <p class="latte-toy__hint">Drag across the crema to swirl · or pour a preset</p>
+    <p class="latte-toy__hint">Drag across the crema to pour or etch · or choose a preset</p>
     <p class="latte-toy__status" data-latte-status aria-live="polite">
       Rosetta poured — drag across the crema to swirl
     </p>
+  </div>
+
+  <div class="latte-toy__lock-row">
+    <button
+      type="button"
+      class="latte-toy__btn latte-toy__btn--compact"
+      data-latte-lock
+      aria-pressed="false"
+    >
+      Lock cup to stir
+    </button>
+  </div>
+
+  <div class="latte-toy__toolbar">
+    <div class="latte-toy__group" role="group" aria-label="Drawing tool">
+      <button
+        type="button"
+        class="latte-toy__btn latte-toy__btn--compact"
+        data-latte-tool="pitcher"
+        aria-pressed="true"
+      >
+        Milk Pitcher
+      </button>
+      <button
+        type="button"
+        class="latte-toy__btn latte-toy__btn--compact"
+        data-latte-tool="etch"
+        aria-pressed="false"
+      >
+        Toothpick Etch
+      </button>
+    </div>
+
+    <div class="latte-toy__group" role="group" aria-label="Cup actions">
+      <button
+        type="button"
+        class="latte-toy__btn latte-toy__btn--compact"
+        data-latte-cocoa
+      >
+        Cocoa Dust
+      </button>
+      <button
+        type="button"
+        class="latte-toy__btn latte-toy__btn--compact"
+        data-latte-undo
+        disabled
+      >
+        Undo
+      </button>
+      <button
+        type="button"
+        class="latte-toy__btn latte-toy__btn--compact"
+        data-latte-save
+      >
+        Save PNG
+      </button>
+    </div>
   </div>
 
   <div class="latte-toy__controls" role="group" aria-label="Latte pour presets">
@@ -74,11 +125,11 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1rem;
+    gap: 0.85rem;
     width: 100%;
-    max-width: 24.5rem;
+    max-width: 25.5rem;
     padding: clamp(1rem, 3vw, 1.45rem);
-    background: var(--color-surface);
+    background: var(--mat-paper, var(--color-surface));
     border: 1px solid color-mix(in oklch, var(--color-line) 82%, var(--color-ink));
     border-radius: var(--radius-xl, 10px);
     color: var(--color-ink);
@@ -107,7 +158,7 @@
     position: relative;
     display: grid;
     place-items: center;
-    width: clamp(240px, 66vw, 296px);
+    width: clamp(232px, 64vw, 292px);
     aspect-ratio: 1 / 1;
     max-width: 100%;
     flex-shrink: 0;
@@ -173,53 +224,6 @@
     box-shadow: inset 1px 2px 4px rgba(34, 22, 12, 0.22);
   }
 
-  .latte-toy__steam {
-    position: absolute;
-    top: -0.7rem;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    gap: 0.7rem;
-    pointer-events: none;
-    z-index: 3;
-  }
-
-  .latte-toy__steam span {
-    width: 3px;
-    height: 18px;
-    border-radius: 999px;
-    background: linear-gradient(
-      to top,
-      color-mix(in oklch, var(--color-muted) 38%, transparent),
-      transparent
-    );
-    animation: latte-steam-rise 3.2s ease-in-out infinite;
-  }
-
-  .latte-toy__steam span:nth-child(2) {
-    height: 24px;
-    animation-delay: 0.9s;
-  }
-
-  .latte-toy__steam span:nth-child(3) {
-    height: 15px;
-    animation-delay: 1.8s;
-  }
-
-  @keyframes latte-steam-rise {
-    0% {
-      opacity: 0;
-      transform: translateY(2px) scaleX(1);
-    }
-    45% {
-      opacity: 0.55;
-    }
-    100% {
-      opacity: 0;
-      transform: translateY(-16px) scaleX(1.7);
-    }
-  }
-
   .latte-toy__cup {
     position: relative;
     z-index: 2;
@@ -241,16 +245,24 @@
     touch-action: none;
     user-select: none;
     box-sizing: border-box;
+    overflow: hidden;
   }
 
   .latte-toy__cup:active {
     cursor: grabbing;
   }
 
+  .latte-toy__cup[data-latte-tool="etch"],
+  .latte-toy__cup[data-latte-tool="etch"]:active {
+    cursor: crosshair;
+  }
+
   .latte-toy__cup canvas {
     display: block;
     width: 100%;
     height: 100%;
+    max-width: 100%;
+    max-height: 100%;
     border-radius: 50%;
     overflow: hidden;
     background: radial-gradient(circle at 50% 45%, #b87241 0%, #5c3018 85%, #3d1d0c 100%);
@@ -260,12 +272,40 @@
     touch-action: none;
   }
 
+  @media (pointer: coarse), (hover: none) {
+    .latte-toy__cup[data-latte-locked="false"],
+    .latte-toy__cup[data-latte-locked="false"] canvas {
+      touch-action: pan-y;
+    }
+
+    .latte-toy__cup[data-latte-locked="true"],
+    .latte-toy__cup[data-latte-locked="true"] canvas {
+      touch-action: none;
+    }
+  }
+
+  .latte-toy__lock-row {
+    display: none;
+    justify-content: center;
+    width: 100%;
+  }
+
+  @media (pointer: coarse), (hover: none) {
+    .latte-toy__lock-row {
+      display: flex;
+    }
+  }
+
+  .latte-toy[data-has-touch="true"] .latte-toy__lock-row {
+    display: flex;
+  }
+
   .latte-toy__meta {
     width: 100%;
     text-align: center;
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
+    gap: 0.2rem;
   }
 
   .latte-toy__hint {
@@ -286,16 +326,25 @@
     min-height: 1.4em;
   }
 
+  .latte-toy__toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    width: 100%;
+  }
+
+  .latte-toy__group,
   .latte-toy__controls {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
     width: 100%;
   }
 
   .latte-toy__btn {
     min-height: 44px;
+    min-width: 44px;
     padding: 0.55rem 0.9rem;
     border-radius: var(--radius-lg, 4px);
     border: 1px solid color-mix(in oklch, var(--color-line) 72%, var(--color-ink));
@@ -313,7 +362,12 @@
       transform 140ms ease;
   }
 
-  .latte-toy__btn:hover {
+  .latte-toy__btn--compact {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  .latte-toy__btn:hover:not(:disabled) {
     border-color: var(--color-accent-ink);
     background: color-mix(in oklch, var(--color-surface-2) 70%, var(--color-accent) 14%);
   }
@@ -324,20 +378,21 @@
     border-color: var(--color-ink);
   }
 
+  .latte-toy__btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
   .latte-toy__btn:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
-  .latte-toy__btn:active {
+  .latte-toy__btn:active:not(:disabled) {
     transform: translateY(1px);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .latte-toy__steam {
-      display: none;
-    }
-
     .latte-toy__btn {
       transition: none;
     }
