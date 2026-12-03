@@ -1765,20 +1765,21 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           if (searchOpen && document.activeElement === searchInput && e.shiftKey) return;
           const focusables = getPanelFocusable();
           if (focusables.length === 0) {
-            e.preventDefault();
+            if (!searchOpen) e.preventDefault();
             return;
           }
           const first = focusables[0];
           const last = focusables[focusables.length - 1];
           if (!panel.contains(document.activeElement)) {
+            if (searchOpen && document.activeElement !== searchInput) return;
             e.preventDefault();
             (e.shiftKey ? last : first).focus({ preventScroll: true });
           } else if (e.shiftKey && document.activeElement === first) {
             e.preventDefault();
-            last.focus({ preventScroll: true });
+            (searchOpen && searchInput ? searchInput : last).focus({ preventScroll: true });
           } else if (!e.shiftKey && document.activeElement === last) {
             e.preventDefault();
-            first.focus({ preventScroll: true });
+            (searchOpen && searchInput ? searchInput : first).focus({ preventScroll: true });
           }
         };
         document.addEventListener('keydown', onDocumentKeyDown);
@@ -1886,19 +1887,23 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
             say(HINTS[hintIdx++ % HINTS.length], true);
           }
         }, 1000);
-        document.addEventListener('astro:before-swap', () => {
-          window.clearInterval(idleTimer);
-          document.removeEventListener('keydown', onDocumentKeyDown);
-        }, { once: true });
-
         requestAnimationFrame(() => {
           const wrap = roomView.querySelector('.room-wrap');
           if (wrap && wrap.scrollWidth > wrap.clientWidth + 4) {
             wrap.scrollLeft = (wrap.scrollWidth - wrap.clientWidth) / 2;
           }
         });
-        window.setTimeout(() => wave(), 450);
-        window.setTimeout(() => { if (!interacted) say(WELCOME, true); }, 950);
+        const waveTimer = window.setTimeout(() => wave(), 450);
+        const welcomeTimer = window.setTimeout(() => { if (!interacted) say(WELCOME, true); }, 950);
+        document.addEventListener('astro:before-swap', () => {
+          window.clearInterval(idleTimer);
+          window.clearTimeout(walkTimer);
+          window.clearTimeout(hintHush);
+          window.clearTimeout(searchTimer);
+          window.clearTimeout(waveTimer);
+          window.clearTimeout(welcomeTimer);
+          document.removeEventListener('keydown', onDocumentKeyDown);
+        }, { once: true });
       };
       document.addEventListener('astro:page-load', init);
       if (document.readyState !== 'loading') init();
@@ -2085,16 +2090,24 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           };
           resize();
           let resizeTimer = 0;
+          const ambientAbort = new AbortController();
+          const { signal } = ambientAbort;
           window.addEventListener('resize', () => {
             window.clearTimeout(resizeTimer);
             resizeTimer = window.setTimeout(resize, 200);
-          }, { passive: true });
-          root.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true });
-          root.addEventListener('pointerleave', () => { pointer = null; });
-          new IntersectionObserver(([entry]) => { intersecting = entry.isIntersecting; sync(); }, { threshold: 0 }).observe(root);
-          document.addEventListener('visibilitychange', sync);
-          motionMq.addEventListener?.('change', sync);
-          document.addEventListener('astro:before-swap', () => { if (raf) cancelAnimationFrame(raf); }, { once: true });
+          }, { passive: true, signal });
+          root.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true, signal });
+          root.addEventListener('pointerleave', () => { pointer = null; }, { signal });
+          const io = new IntersectionObserver(([entry]) => { intersecting = entry.isIntersecting; sync(); }, { threshold: 0 });
+          io.observe(root);
+          document.addEventListener('visibilitychange', sync, { signal });
+          motionMq.addEventListener?.('change', sync, { signal });
+          document.addEventListener('astro:before-swap', () => {
+            if (raf) cancelAnimationFrame(raf);
+            window.clearTimeout(resizeTimer);
+            ambientAbort.abort();
+            io.disconnect();
+          }, { once: true });
         }
       };
       document.addEventListener('astro:page-load', init);

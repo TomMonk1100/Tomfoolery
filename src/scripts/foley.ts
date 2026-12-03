@@ -299,8 +299,7 @@ export function initFoley(): void {
 
   document.addEventListener('click', (e) => {
     if (!isFoleyEnabled() || !(e.target instanceof Element)) return;
-    if (e.target.closest('[data-hero-stamp]')) playStamp();
-    else if (e.target.closest('[data-latte-pour]')) playPour();
+    if (e.target.closest('[data-latte-pour]')) playPour();
     else if (e.target.closest('[data-colophon-egg], [data-moon-trigger]')) playChime();
     else if (e.target.closest('[data-sky-toggle], [data-cmd-open]')) playClick();
   });

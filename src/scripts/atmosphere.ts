@@ -216,6 +216,7 @@ let smoothY = 0.5;
 let activeTheme: ResolvedSkyTheme = 'paper';
 let canvasEl: HTMLCanvasElement | null = null;
 let installed = false;
+let appliedOnSwap = false;
 
 function seedParticles(w: number, h: number, theme: ResolvedSkyTheme): Particle[] {
   const count = theme === 'night' ? Math.min(90, Math.max(40, Math.round((w * h) / 18000))) : 28;
@@ -349,6 +350,11 @@ function bindSkyToggles() {
 }
 
 export function initAtmosphere() {
+  if (appliedOnSwap) {
+    appliedOnSwap = false;
+    bindSkyToggles();
+    return;
+  }
   const mode = getSavedSkyMode();
   applySkyMode(mode, false);
   bindSkyToggles();
@@ -386,5 +392,6 @@ export function initAtmosphere() {
     const m = getSavedSkyMode();
     applySkyMode(m, false);
     bindSkyToggles();
+    appliedOnSwap = true;
   });
 }

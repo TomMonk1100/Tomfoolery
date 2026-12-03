@@ -26,13 +26,6 @@ import type {
   SkyWindow360State,
 } from './sky-window-360';
 
-interface StampMotto {
-  line1: string;
-  line2: string;
-  glyph: string;
-  angle: number;
-}
-
 interface LattePourDesign {
   name: string;
   path: string;
@@ -46,14 +39,6 @@ interface SnoopyThumbItem {
   index: number;
   displayNumber?: number;
 }
-
-const STAMP_MOTTOS: readonly StampMotto[] = [
-  { line1: 'FIELD NOTES', line2: 'NO. 001', glyph: '✳', angle: -5 },
-  { line1: 'DARK SKY', line2: 'BORTLE 3', glyph: '✦', angle: -3 },
-  { line1: 'ESPRESSO', line2: 'CALIBRATED', glyph: '☕', angle: -7 },
-  { line1: 'CERTIFIED', line2: 'TOMFOOLERY', glyph: '✷', angle: -4 },
-  { line1: 'SCOUT & THEO', line2: 'APPROVED', glyph: '🐾', angle: -6 },
-];
 
 const LATTE_POURS: readonly LattePourDesign[] = [
   {
@@ -168,7 +153,6 @@ interface InertRecord {
 
 let cleanupController: AbortController | null = null;
 let sky360: SkyWindow360Controller | null = null;
-let stampTimer = 0;
 let swirlTimer = 0;
 let waveTimer = 0;
 let weatherRefreshTimer = 0;
@@ -408,10 +392,6 @@ export function teardownSunroomWorkbench(): void {
     sky360.destroy();
     sky360 = null;
   }
-  if (stampTimer) {
-    window.clearTimeout(stampTimer);
-    stampTimer = 0;
-  }
   if (swirlTimer) {
     window.clearTimeout(swirlTimer);
     swirlTimer = 0;
@@ -485,35 +465,7 @@ export function initSunroomWorkbench(): void {
     card.addEventListener('focusin', () => sayPip(line), { signal });
   });
 
-  // --- 1. Hero Field Stamp ---
-  const stampBtn = root.querySelector<HTMLButtonElement>('[data-hero-stamp]');
-  if (stampBtn) {
-    let stampIdx = 0;
-    const l1 = stampBtn.querySelector<HTMLElement>('[data-stamp-line1]');
-    const l2 = stampBtn.querySelector<HTMLElement>('[data-stamp-line2]');
-    const glyph = stampBtn.querySelector<HTMLElement>('[data-stamp-glyph]');
-
-    stampBtn.addEventListener('click', () => {
-      stampIdx = (stampIdx + 1) % STAMP_MOTTOS.length;
-      const next = STAMP_MOTTOS[stampIdx];
-      if (l1) l1.textContent = next.line1;
-      if (l2) l2.textContent = next.line2;
-      if (glyph) glyph.textContent = next.glyph;
-
-      if (prefersReducedMotion()) {
-        stampBtn.style.transform = `rotate(${next.angle}deg)`;
-      } else {
-        stampBtn.style.transform = `rotate(${next.angle}deg) scale(0.9)`;
-        if (stampTimer) window.clearTimeout(stampTimer);
-        stampTimer = window.setTimeout(() => {
-          stampBtn.style.transform = `rotate(${next.angle}deg) scale(1)`;
-        }, 120);
-      }
-      sayPip(`Stamped: ${next.line1} · ${next.line2}.`);
-    }, { signal });
-  }
-
-  // --- 2. Live 360° Breckenridge Sky Viewport, Observatory Deck, ISS & Planets ---
+  // --- 1. Live 360° Breckenridge Sky Viewport, Observatory Deck, ISS & Planets ---
   const windowWrap = root.querySelector<HTMLElement>('[data-sky-window-wrap]');
   const skyBackdrop = root.querySelector<HTMLElement>('[data-sky-backdrop]');
   const expandBtn = root.querySelector<HTMLButtonElement>('[data-sky-expand]');
@@ -1463,6 +1415,7 @@ export function initSunroomWorkbench(): void {
       };
 
       snoopyStage.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
         if ((event.target as Element)?.closest('button')) return;
         isDragging = true;
         scrubFromPointer(event.clientX);

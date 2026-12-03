@@ -30,11 +30,15 @@ export class AudioEngine {
   }
 
   ensure() {
-    if (this.ctx) return;
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      return;
+    }
     const shared = getAudioCtx();
     if (!shared) { this.enabled = false; return; }
     try {
       this.ctx = shared;
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       this.out = this.ctx.createGain();
       this.out.gain.value = 0.9 * this.vol;
       this.out.connect(this.ctx.destination);
@@ -51,6 +55,7 @@ export class AudioEngine {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.out || !this.noiseBuffer || this.thrustNodes) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const t0 = this.ctx.currentTime;
 
     const noise = this.ctx.createBufferSource();
@@ -101,17 +106,29 @@ export class AudioEngine {
   stopThrust() {
     if (!this.ctx || !this.thrustNodes) return;
     const { noise, sub, lfo, gain } = this.thrustNodes;
-    gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.15);
+    const now = this.ctx.currentTime;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
     setTimeout(() => {
       try { noise.stop(); sub.stop(); lfo.stop(); } catch (e) {}
     }, 200);
     this.thrustNodes = null;
   }
 
+  dispose() {
+    this.stopThrust();
+    try { this.out?.disconnect(); } catch (e) {}
+    this.out = null;
+    this.noiseBuffer = null;
+    this.ctx = null;
+  }
+
   private tone(freq: number, dur: number, type: OscillatorType, delay = 0, vol = 0.08, sweepTo?: number) {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.out) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const t0 = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -131,6 +148,7 @@ export class AudioEngine {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.out || !this.noiseBuffer) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     const t0 = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;

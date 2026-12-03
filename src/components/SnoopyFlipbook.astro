@@ -134,7 +134,7 @@ const firstPhoto = photos[0];
       </div>
     </div>
 
-    <script type="application/json" data-flipbook-data set:html={JSON.stringify(photos)}></script>
+    <script type="application/json" data-flipbook-data set:html={JSON.stringify(photos).replace(/</g, '\\u003c')}></script>
   </section>
 )}
 
@@ -370,6 +370,7 @@ const firstPhoto = photos[0];
 
     const endDrag = (e: PointerEvent) => {
       if (!isDragging) return;
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
       isDragging = false;
       stage.classList.remove('is-dragging');
       if (activePointerId !== null) {
@@ -560,6 +561,10 @@ const firstPhoto = photos[0];
     background: var(--color-accent);
     border-color: var(--color-accent);
     color: #fffaf2;
+  }
+
+  :global(:root[data-sky-theme='night']) .snoopy-flipbook__btn--play[aria-pressed='true'] {
+    color: #18120c;
   }
 
   .snoopy-flipbook__btn--open {

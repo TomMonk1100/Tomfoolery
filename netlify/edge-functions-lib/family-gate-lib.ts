@@ -82,7 +82,11 @@ export function safeNextPath(raw: string | null | undefined): string {
   const trimmed = raw.trim();
   if (!trimmed.startsWith("/") || trimmed.startsWith("//")) return "/family";
   if (trimmed.includes("\\")) return "/family";
-  return trimmed.split("#")[0] || "/family";
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return "/family";
+  const clean = trimmed.split("#")[0] || "/family";
+  const pathname = clean.split("?")[0];
+  if (pathname === AUTH_PATH) return "/family";
+  return clean;
 }
 
 function escapeHtml(s: string): string {
@@ -202,7 +206,12 @@ export async function gateResponse(
   const url = new URL(request.url);
 
   if (url.pathname === AUTH_PATH && request.method === "POST") {
-    const form = await request.formData();
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return gatePage("/family", true);
+    }
     const attempt = String(form.get("password") ?? "");
     const nextPath = safeNextPath(String(form.get("next") ?? "/family"));
     if (await passwordMatches(attempt, password)) {
@@ -228,7 +237,25 @@ export async function gateResponse(
     presented &&
     timingSafeEqual(presented, await expectedCookieValue(password))
   ) {
-    return next();
+    const upstream = await next();
+    const headers = new Headers(upstream.headers);
+    headers.set("Cache-Control", "private, no-store");
+    const existingVary = headers.get("Vary");
+    if (!existingVary) {
+      headers.set("Vary", "Cookie");
+    } else if (
+      !existingVary
+        .split(",")
+        .map((v) => v.trim().toLowerCase())
+        .includes("cookie")
+    ) {
+      headers.set("Vary", `${existingVary}, Cookie`);
+    }
+    return new Response(upstream.body, {
+      status: upstream.status,
+      statusText: upstream.statusText,
+      headers,
+    });
   }
   return gatePage(url.pathname + url.search);
 }

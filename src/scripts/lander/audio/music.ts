@@ -14,6 +14,7 @@ export class MusicEngine {
   delay: DelayNode | null = null;
   padFilter: BiquadFilterNode | null = null;
   droneNodes: { osc: OscillatorNode; gain: GainNode }[] = [];
+  lfo: OscillatorNode | null = null;
   running = false;
   enabled = true;
   tension = 0;
@@ -99,6 +100,7 @@ export class MusicEngine {
     lfo.connect(lfoGain);
     this.droneNodes.forEach(({ osc }) => lfoGain.connect(osc.frequency));
     lfo.start();
+    this.lfo = lfo;
 
     this.padFilter = ctx.createBiquadFilter();
     this.padFilter.type = 'lowpass';
@@ -231,5 +233,33 @@ export class MusicEngine {
     this.enabled = on;
     if (!on) this.stop();
     else this.start();
+  }
+
+  dispose() {
+    this.stop();
+    for (const { osc, gain } of this.droneNodes) {
+      try { osc.stop(); } catch (e) {}
+      try { osc.disconnect(); } catch (e) {}
+      try { gain.disconnect(); } catch (e) {}
+    }
+    this.droneNodes = [];
+    if (this.lfo) {
+      try { this.lfo.stop(); } catch (e) {}
+      try { this.lfo.disconnect(); } catch (e) {}
+      this.lfo = null;
+    }
+    try { this.master?.disconnect(); } catch (e) {}
+    try { this.dry?.disconnect(); } catch (e) {}
+    try { this.wet?.disconnect(); } catch (e) {}
+    try { this.reverb?.disconnect(); } catch (e) {}
+    try { this.delay?.disconnect(); } catch (e) {}
+    try { this.padFilter?.disconnect(); } catch (e) {}
+    this.master = null;
+    this.dry = null;
+    this.wet = null;
+    this.reverb = null;
+    this.delay = null;
+    this.padFilter = null;
+    this.ctx = null;
   }
 }

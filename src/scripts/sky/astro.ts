@@ -30,9 +30,15 @@ function rightAscension(l: number, b: number): number {
   );
 }
 
+function clampUnit(x: number): number {
+  return Math.max(-1, Math.min(1, x));
+}
+
 function declination(l: number, b: number): number {
   return Math.asin(
-    Math.sin(b) * Math.cos(OBLIQUITY) + Math.cos(b) * Math.sin(OBLIQUITY) * Math.sin(l)
+    clampUnit(
+      Math.sin(b) * Math.cos(OBLIQUITY) + Math.cos(b) * Math.sin(OBLIQUITY) * Math.sin(l)
+    )
   );
 }
 
@@ -43,7 +49,9 @@ function siderealTime(d: number, lw: number): number {
 
 function altitude(H: number, phi: number, dec: number): number {
   return Math.asin(
-    Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)
+    clampUnit(
+      Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H)
+    )
   );
 }
 
@@ -102,8 +110,10 @@ export function moonIllumination(date: Date): { fraction: number; waxing: boolea
 
   // Geocentric elongation between sun and moon.
   const phi = Math.acos(
-    Math.sin(s.dec) * Math.sin(m.dec) +
-    Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra)
+    clampUnit(
+      Math.sin(s.dec) * Math.sin(m.dec) +
+      Math.cos(s.dec) * Math.cos(m.dec) * Math.cos(s.ra - m.ra)
+    )
   );
   // Phase angle at the moon (sun–moon–earth).
   const inc = Math.atan2(SUN_DIST_KM * Math.sin(phi), m.dist - SUN_DIST_KM * Math.cos(phi));

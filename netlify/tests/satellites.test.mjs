@@ -119,11 +119,23 @@ describe('satellites function and normalization', () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60, s-maxage=300');
     expect(body.stale).toBe(true);
     expect(body.satellites.length).toBe(1);
   });
 
-  it('returns 405 on POST and 204 on OPTIONS', async () => {
+  it('returns 503 with no-store when upstream fails and no cache exists', async () => {
+    const store = new FakeStore(null);
+    const fetchImpl = vi.fn().mockRejectedValue(new Error('Network failure'));
+
+    const handler = createSatellitesHandler({ fetchImpl, getStoreImpl: () => store });
+    const res = await handler(new Request('https://example.test/api/satellites'));
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('returns 405 with no-store on POST and 204 on OPTIONS', async () => {
     const handler = createSatellitesHandler();
     
     const optionsRes = await handler(new Request('https://example.test/api/satellites', { method: 'OPTIONS' }));
@@ -131,5 +143,6 @@ describe('satellites function and normalization', () => {
 
     const postRes = await handler(new Request('https://example.test/api/satellites', { method: 'POST' }));
     expect(postRes.status).toBe(405);
+    expect(postRes.headers.get('cache-control')).toBe('no-store');
   });
 });

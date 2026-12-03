@@ -113,7 +113,7 @@ export function createSatellitesHandler({ fetchImpl = globalThis.fetch, getStore
     if (req.method !== 'GET') {
       return new Response(JSON.stringify({ error: 'Method not allowed' }), {
         status: 405,
-        headers: JSON_HEADERS,
+        headers: { ...JSON_HEADERS, 'cache-control': 'no-store' },
       });
     }
 
@@ -151,18 +151,17 @@ export function createSatellitesHandler({ fetchImpl = globalThis.fetch, getStore
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 7000);
-      let res;
+      let json;
       try {
-        res = await fetchImpl(CELESTRAK_URL, { signal: controller.signal });
+        const res = await fetchImpl(CELESTRAK_URL, { signal: controller.signal });
+        if (!res.ok) {
+          throw new Error(`Upstream status ${res.status}`);
+        }
+        json = await res.json();
       } finally {
         clearTimeout(timeoutId);
       }
 
-      if (!res.ok) {
-        throw new Error(`Upstream status ${res.status}`);
-      }
-
-      const json = await res.json();
       const satellites = normalizeVisualCatalog(json);
       if (satellites.length === 0) {
         throw new Error('Empty satellite catalog normalized');
@@ -190,13 +189,13 @@ export function createSatellitesHandler({ fetchImpl = globalThis.fetch, getStore
       if (cached) {
         return new Response(JSON.stringify({ ...cached, stale: true }), {
           status: 200,
-          headers: JSON_HEADERS,
+          headers: { ...JSON_HEADERS, 'cache-control': 'public, max-age=60, s-maxage=300' },
         });
       }
 
       return new Response(JSON.stringify({ error: 'satellite catalog unavailable' }), {
         status: 503,
-        headers: JSON_HEADERS,
+        headers: { ...JSON_HEADERS, 'cache-control': 'no-store' },
       });
     }
   };

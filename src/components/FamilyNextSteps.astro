@@ -19,5 +19,5 @@ const tasks=[{id:MARK,index:0,title:'Establish Mark’s parents'},{id:GLORIA,ind
     <li>Mark and Gloria’s original marriage register confirms their ceremony on 15 January 1960, but names no parents. The 1956 passenger list links Gloria with Eleene’s traveling group without explicitly stating their relationship.</li>
   </ul><p>Availability inquiries were sent to Tarrant County Archives and Wyoming State Archives on 10 October. Copies have not yet been obtained; the inquiries add no parentage proof.</p></details>
   <h3 class="family-next-title">The next records that could close a gap</h3>
-  <ol>{tasks.map(task=><li><h3><a href={`/family/?focus=${task.id}`}>{task.title}</a></h3><p>{recentRecordTargets[task.index].target}</p><details><summary>Evidence and remaining question</summary><p>{recentRecordTargets[task.index].limit}</p></details></li>)}</ol>
+  <ol>{tasks.map(task=><li><h4><a href={`/family/?focus=${task.id}`}>{task.title}</a></h4><p>{recentRecordTargets[task.index].target}</p><details><summary>Evidence and remaining question</summary><p>{recentRecordTargets[task.index].limit}</p></details></li>)}</ol>
 </section>

@@ -186,6 +186,30 @@ describe('physics: swept terrain collision (§9.3b, no-tunneling)', () => {
     expect(result.y).toBeGreaterThan(y0);
     expect(result.y).toBeLessThan(y1);
   });
+
+  it('brackets contact on a narrow spike when both endpoints are above terrain', () => {
+    const spikeTerrain: Terrain = {
+      points: [
+        { x: 0, y: 400 },
+        { x: 180, y: 400 },
+        { x: 200, y: 200 },
+        { x: 220, y: 400 },
+        { x: 500, y: 400 },
+      ],
+      ridge: [],
+      ridgeNear: [],
+      pad: { xStart: 350, xEnd: 430, y: 400, vx: 0, baseX: 350, range: 0 },
+      width: 500,
+      height: 500,
+    };
+    // Segment flies horizontally from x=100 to x=350 at y=240: both endpoints
+    // are well above y=400, while t=0.4 (x=200) intersects the spike at y=200.
+    const result = sweptGroundContact(spikeTerrain, 100, 240, 250, 0, 350, 240, 250, 0, 10);
+    expect(result.hit).toBe(true);
+    expect(result.x).toBeGreaterThanOrEqual(180);
+    expect(result.x).toBeLessThanOrEqual(210);
+    expect(result.t).toBeLessThan(0.5);
+  });
 });
 
 describe('physics: swept segment-vs-circle (projectile -> ship)', () => {

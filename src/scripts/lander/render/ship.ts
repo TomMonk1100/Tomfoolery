@@ -1135,30 +1135,8 @@ export function drawShipModules(
       c.stroke();
     });
   }
-  if (owned.has('pocket_moon')) {
-    // Orbiting cratered moonlet — actual orbit position is computed in
-    // main.ts (moonAngle); this draws it at the current orbit sample so it
-    // always tracks the live gameplay position rather than a canned loop.
-    drawModule(c, n('pocket_moon'), 0, 0, rarityColorOf('pocket_moon'), () => {
-      const stacks = n('pocket_moon');
-      const r = 32 + 6 * (stacks - 1);
-      const mx = Math.cos(t * 0.9) * r;
-      const my = Math.sin(t * 0.9) * r;
-      const moonR = 3 + 0.4 * (stacks - 1);
-      c.fillStyle = '#8a8a9a';
-      c.beginPath(); c.arc(mx, my, moonR, 0, Math.PI * 2); c.fill();
-      // v12 Commit 8 (animation pass): crescent shadow, matching the
-      // planet treatment from Commit 1 — lit from the same global LIGHT.
-      c.save();
-      c.beginPath(); c.arc(mx, my, moonR, 0, Math.PI * 2); c.clip();
-      c.beginPath(); c.arc(mx + LIGHT.x * moonR * 0.45, my + LIGHT.y * moonR * 0.45, moonR, 0, Math.PI * 2);
-      c.fillStyle = 'rgba(0,0,0,0.35)';
-      c.fill();
-      c.restore();
-      c.fillStyle = 'rgba(59,44,22,0.4)';
-      c.beginPath(); c.arc(mx - 0.8, my - 0.6, 0.9, 0, Math.PI * 2); c.fill();
-    });
-  }
+  // Pocket Moon is rendered in world space inside drawShip() after the hull
+  // transform pops, so its visual orbit matches the physics hitbox exactly.
   if (owned.has('valkyrie_autopilot')) {
     drawModule(c, n('valkyrie_autopilot'), 0, -16.2, rarityColorOf('valkyrie_autopilot'), () => {
       // winged helmet antenna
@@ -1253,6 +1231,9 @@ export interface DrawShipParams {
   // + defaults to 0/off for callers that haven't been updated. Drives a
   // steady soft golden glow so it's obvious you're temporarily safe.
   invulnT?: number;
+  // Pocket Moon live orbit angle (radians, world-space) from main.ts so the
+  // visual moonlet tracks the exact physics hitbox.
+  moonAngle?: number;
 }
 
 export function drawShip(p: DrawShipParams) {
@@ -1503,6 +1484,29 @@ export function drawShip(p: DrawShipParams) {
   c.fill();
 
   c.restore();
+
+  // Pocket Moon rendered in world space (unrotated, unscaled orbit radius)
+  // so its visual position matches the physics hitbox in main.ts.
+  if (stats.pocketMoon > 0) {
+    const stacks = stats.pocketMoon;
+    const angle = p.moonAngle ?? (performance.now() / 1000) * 0.9;
+    const orbitR = 32 + 6 * (stacks - 1);
+    const mx = ship.x + Math.cos(angle) * orbitR;
+    const my = ship.y + Math.sin(angle) * orbitR;
+    const moonR = (3 + 0.4 * (stacks - 1)) * S;
+    c.save();
+    c.fillStyle = '#8a8a9a';
+    c.beginPath(); c.arc(mx, my, moonR, 0, Math.PI * 2); c.fill();
+    c.save();
+    c.beginPath(); c.arc(mx, my, moonR, 0, Math.PI * 2); c.clip();
+    c.beginPath(); c.arc(mx + LIGHT.x * moonR * 0.45, my + LIGHT.y * moonR * 0.45, moonR, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(0,0,0,0.35)';
+    c.fill();
+    c.restore();
+    c.fillStyle = 'rgba(59,44,22,0.4)';
+    c.beginPath(); c.arc(mx - 0.8 * S, my - 0.6 * S, 0.9 * S, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
 }
 
 // ---------------------------------------------------------------------------

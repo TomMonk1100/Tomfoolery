@@ -109,8 +109,9 @@ const archiveStars = [
           <canvas
             class="sunroom-vista__canvas"
             data-sky-window
+            tabindex="0"
             role="img"
-            aria-label="Interactive 360-degree live sky and Breckenridge horizon. Drag horizontally to look in any direction."
+            aria-label="Interactive 360-degree live sky and Breckenridge horizon. Drag horizontally or use Left and Right arrow keys to look in any direction."
           ></canvas>
           <span class="sunroom-vista__badge" data-sky-window-badge aria-live="off">
             32.76° N · West Texas Noon (+44°)
@@ -260,8 +261,8 @@ const archiveStars = [
               id="sunroom-solar-range"
               type="range"
               min="0"
-              max="23.75"
-              step="0.25"
+              max="23.9"
+              step="0.1"
               value="12"
               data-solar-scrubber
               aria-label="Scrub the Texas sun across 24 hours"

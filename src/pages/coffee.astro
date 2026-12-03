@@ -175,7 +175,7 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       </div>
     </dialog>
 
-    <script type="application/json" data-gallery-data="coffee" set:html={JSON.stringify(taggedPhotos)}></script>
+    <script type="application/json" data-gallery-data="coffee" set:html={JSON.stringify(taggedPhotos).replace(/</g, '\\u003c')}></script>
   </article>
 
   <style>

@@ -2,7 +2,7 @@
 .family-page [hidden] { display: none !important; }
 .family-page a { color: var(--color-accent-ink); text-underline-offset: .22em; }
 .family-page a:hover { text-decoration: underline; }
-.family-page :is(a, button, input, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-accent-ink); outline-offset: 3px; }
+.family-page :is(a, button, input, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--color-accent-ink); outline-offset: 3px; }
 .family-page :is(h1, h2, h3) { font-family: var(--font-display); letter-spacing: -.035em; }
 .family-page [id] { scroll-margin-top: 6rem; }
 .family-lead { margin-bottom: 2rem; max-width: 50rem; }

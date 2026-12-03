@@ -358,6 +358,7 @@ const { nodes, wings } = Astro.props;
     }
 
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
       const hit = pickNode(e.clientX, e.clientY);
       if (hit) {
         const pt = canvasPoint(e.clientX, e.clientY);
@@ -405,6 +406,15 @@ const { nodes, wings } = Astro.props;
         window.location.assign(`/projects/${dragging.id}`);
       }
       dragging = null;
+      if (canvas.hasPointerCapture(e.pointerId)) {
+        canvas.releasePointerCapture(e.pointerId);
+      }
+      wake();
+    });
+
+    canvas.addEventListener('pointercancel', (e) => {
+      dragging = null;
+      dragMoved = false;
       if (canvas.hasPointerCapture(e.pointerId)) {
         canvas.releasePointerCapture(e.pointerId);
       }
@@ -499,11 +509,13 @@ const { nodes, wings } = Astro.props;
       }
       window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
+      document.removeEventListener('astro:before-swap', cleanup);
       io?.disconnect();
     }
 
     window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
+    document.addEventListener('astro:before-swap', cleanup, { once: true });
 
     if (reducedMotion) {
       for (let i = 0; i < 80; i++) stepPhysics();

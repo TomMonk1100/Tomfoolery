@@ -9,6 +9,7 @@ import {
   dailySeedForDate,
 } from '../scoring';
 import { levelConfigFor, generateTerrain, terrainYAt } from '../levels';
+import { UPGRADES } from '../upgrades';
 
 describe('lander v13 scoring, relays & synergies', () => {
   it('awards S-rank PERFECT with BULLSEYE + FEATHER TOUCH + streak multiplier', () => {
@@ -62,7 +63,13 @@ describe('lander v13 scoring, relays & synergies', () => {
     expect(generateSignalRelays(cfg5, t5, 960, 560, 5)).toHaveLength(2);
   });
 
-  it('detects newly unlocked upgrade synergies without re-triggering', () => {
+  it('detects newly unlocked upgrade synergies without re-triggering and uses only valid UpgradeIds', () => {
+    const validIds = new Set(UPGRADES.map((u) => u.id));
+    for (const syn of UPGRADE_SYNERGIES) {
+      expect(validIds.has(syn.requires[0])).toBe(true);
+      expect(validIds.has(syn.requires[1])).toBe(true);
+    }
+
     const unlocked = new Set<string>();
     const first = findNewSynergies(['spaghetti_engine', 'boost_thrusters'], unlocked);
     expect(first.map((s) => s.id)).toEqual(['carb_overload']);

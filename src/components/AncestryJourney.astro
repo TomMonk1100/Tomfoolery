@@ -36,16 +36,20 @@ const gapsByChild = audit.ids.filter(id => missingParents(ancestryPeople[id]).le
       root.querySelector('.ancestry-trail-window')?.scrollTo({top:0});
       root.querySelector('[data-ancestry-status]')!.textContent = `${select.selectedOptions[0].textContent} · supported connections`;
     });
+    const openAncestorDetails = (el: Element | null) => {
+      for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+        if (node instanceof HTMLDetailsElement) node.open = true;
+      }
+    };
     const revealGap = () => {
       const target = document.getElementById(location.hash.slice(1));
       if (!target || target === root || !root.contains(target)) return;
-      let parent: HTMLElement | null = target;
-      while (parent && parent !== root) { if (parent instanceof HTMLDetailsElement) parent.open = true; parent = parent.parentElement; }
+      openAncestorDetails(target);
       target.scrollIntoView({block:'center'});
     };
     root.addEventListener('click', event => {
       const target = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href^="#gap-"]') : null;
-      if (target) { const gap = document.getElementById(target.hash.slice(1)); if (gap) { root.querySelector<HTMLDetailsElement>('.ancestry-gaps')!.open = true; (gap as HTMLDetailsElement).open = true; } }
+      if (target) { const gap = document.getElementById(target.hash.slice(1)); if (gap) { openAncestorDetails(gap); gap.scrollIntoView({block:'center'}); } }
     });
     window.addEventListener('hashchange', revealGap);
     revealGap();

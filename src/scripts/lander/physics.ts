@@ -91,24 +91,21 @@ function penetrates(terrain: Terrain, x: number, y: number, hitboxOffset: number
 }
 
 // Sample the terrain along a motion segment (5-point parametric sampling)
-// and report whether the segment crosses the terrain polyline anywhere
-// between t=0 and t=1 (in addition to the endpoint penetration check).
-function segmentCrossesTerrain(
+// and return the first parametric t in (0, 1] where the segment penetrates
+// the terrain polyline, or null if no intermediate sample crosses it.
+function firstCrossingSampleT(
   terrain: Terrain,
   x0: number, y0: number, x1: number, y1: number,
   hitboxOffset: number
-): boolean {
+): number | null {
   const SAMPLES = 5;
-  let prevSign = Math.sign((y0 + hitboxOffset) - terrainYAt(terrain.points, x0)) || -1;
   for (let i = 1; i <= SAMPLES; i++) {
     const t = i / SAMPLES;
     const x = x0 + (x1 - x0) * t;
     const y = y0 + (y1 - y0) * t;
-    const sign = Math.sign((y + hitboxOffset) - terrainYAt(terrain.points, x)) || prevSign;
-    if (sign !== prevSign && sign >= 0) return true;
-    prevSign = sign;
+    if (penetrates(terrain, x, y, hitboxOffset)) return t;
   }
-  return false;
+  return null;
 }
 
 // Given the ship's position before and after a physics step, detect whether
@@ -124,22 +121,24 @@ export function sweptGroundContact(
   x1: number, y1: number, vx1: number, vy1: number,
   hitboxOffset: number
 ): SweptContactResult {
-  const endPenetrates = penetrates(terrain, x1, y1, hitboxOffset);
-  const crossed = endPenetrates || segmentCrossesTerrain(terrain, x0, y0, x1, y1, hitboxOffset);
-
-  if (!crossed) {
-    return { hit: false, x: x1, y: y1, t: 1, vx: vx1, vy: vy1 };
-  }
-
-  // Binary search for the contact parameter t in [0,1]. lo = last known-good
-  // (non-penetrating) t, hi = known-penetrating t (start at 0/1 unless the
-  // start itself already penetrates, in which case contact is immediate).
-  let lo = 0;
-  let hi = 1;
   const startPenetrates = penetrates(terrain, x0, y0, hitboxOffset);
   if (startPenetrates) {
     return { hit: true, x: x0, y: y0, t: 0, vx: vx0, vy: vy0 };
   }
+
+  const crossingT = firstCrossingSampleT(terrain, x0, y0, x1, y1, hitboxOffset);
+  const endPenetrates = crossingT === 1 || penetrates(terrain, x1, y1, hitboxOffset);
+
+  if (crossingT === null && !endPenetrates) {
+    return { hit: false, x: x1, y: y1, t: 1, vx: vx1, vy: vy1 };
+  }
+
+  // Binary search for the contact parameter t in [lo, hi], guaranteed to
+  // bracket a non-penetrating lo and a penetrating hi even when a fast
+  // segment crosses a narrow canyon spike and exits before t = 1.
+  const hiStart = crossingT ?? 1;
+  let lo = Math.max(0, hiStart - 1 / 5);
+  let hi = hiStart;
 
   for (let i = 0; i < 4; i++) {
     const mid = (lo + hi) / 2;

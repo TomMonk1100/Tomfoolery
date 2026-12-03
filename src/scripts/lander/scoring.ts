@@ -1,5 +1,5 @@
 import { mulberry32 } from './rng';
-import type { LevelConfig, Terrain } from './types';
+import type { LevelConfig, Terrain, UpgradeId } from './types';
 
 export type LandingGrade = 'S' | 'A' | 'B';
 
@@ -61,7 +61,7 @@ export interface TrajectoryPreview {
 export interface UpgradeSynergy {
   id: string;
   name: string;
-  requires: readonly [string, string];
+  requires: readonly [UpgradeId, UpgradeId];
   bonusDust: number;
   tagline: string;
 }
@@ -84,7 +84,7 @@ export const UPGRADE_SYNERGIES: readonly UpgradeSynergy[] = [
   {
     id: 'zero_g_ballet',
     name: 'Zero-G Ballet',
-    requires: ['chrono_brake', 'feather_frame'],
+    requires: ['chrono_crystal', 'feather_gear'],
     bonusDust: 25,
     tagline: 'Weightless slow-motion precision',
   },
@@ -98,14 +98,14 @@ export const UPGRADE_SYNERGIES: readonly UpgradeSynergy[] = [
   {
     id: 'soft_earth',
     name: 'Soft Earth',
-    requires: ['terraformer', 'bouncy_legs'],
+    requires: ['terraformer', 'boomerang_hull'],
     bonusDust: 25,
     tagline: 'No canyon too rough to bounce off',
   },
   {
     id: 'orbital_swarm',
     name: 'Orbital Swarm',
-    requires: ['drone_bay', 'twin_turrets'],
+    requires: ['swarm_drones', 'mothership_favor'],
     bonusDust: 30,
     tagline: 'Full perimeter air-defense escort',
   },

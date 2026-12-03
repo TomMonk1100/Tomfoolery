@@ -46,7 +46,7 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       autocomplete="off"
       class="mt-2 w-full bg-surface border border-line px-3 py-2 font-mono text-sm focus:outline-none focus:border-accent"
     />
-    <div id="search-status" class="mt-2 font-mono text-xs text-muted"></div>
+    <div id="search-status" class="mt-2 font-mono text-xs text-muted" role="status" aria-live="polite"></div>
     <ol id="search-results" class="mt-4 space-y-4"></ol>
   </div>
 
@@ -212,13 +212,25 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
       status.textContent = hits.length + ' tweet' + (hits.length === 1 ? '' : 's') + ' match' +
         (hits.length === 1 ? 'es' : '') + (hits.length > 100 ? ' (showing first 100)' : '');
       out.innerHTML = hits.slice(0, 100).map((t) => tweetCard(t, true, false)).join('');
-      // clicking a search result's date jumps the day view to that date
+      // clicking or activating a search result jumps the day view to that date
       out.querySelectorAll('.tweet-card').forEach((el, i) => {
         const t = hits[i];
-        el.addEventListener('click', (event) => {
-          if (event.target instanceof Element && event.target.closest('a')) return;
+        const openResult = () => {
           showDay(parseInt(t.ts.slice(5, 7), 10), parseInt(t.ts.slice(8, 10), 10), 't' + t.id);
           window.scrollTo({ top: 0 });
+        };
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('role', 'button');
+        el.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('a')) return;
+          openResult();
+        });
+        el.addEventListener('keydown', (event) => {
+          const key = (event as KeyboardEvent).key;
+          if (key !== 'Enter' && key !== ' ') return;
+          if (event.target instanceof Element && event.target.closest('a')) return;
+          event.preventDefault();
+          openResult();
         });
         el.classList.add('cursor-pointer');
       });

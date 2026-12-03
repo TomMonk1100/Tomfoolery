@@ -195,8 +195,12 @@ export function createScoresHandler({ storeFactory = getStore, now = () => Date.
 
     const store = storeFactory(STORE_OPTIONS);
     if (req.method === 'GET') {
-      const entry = await store.getWithMetadata(SCORES_KEY, { type: 'json', consistency: 'strong' });
-      return response(rankScores(entry?.data).slice(0, 25));
+      try {
+        const entry = await store.getWithMetadata(SCORES_KEY, { type: 'json', consistency: 'strong' });
+        return response(rankScores(entry?.data).slice(0, 25));
+      } catch {
+        return response({ error: 'temporarily unavailable' }, 503, { 'retry-after': '1' });
+      }
     }
 
     if (req.method === 'POST') {

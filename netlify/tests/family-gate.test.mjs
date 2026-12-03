@@ -77,6 +77,15 @@ describe("safeNextPath", () => {
   it("strips fragments", () => {
     expect(safeNextPath("/family#top")).toBe("/family");
   });
+  it("blocks ASCII control characters", () => {
+    expect(safeNextPath("/family\r\nSet-Cookie: a=1")).toBe("/family");
+    expect(safeNextPath("/family/\x00test")).toBe("/family");
+    expect(safeNextPath("/family/\x7ftest")).toBe("/family");
+  });
+  it("blocks redirecting back to the auth endpoint", () => {
+    expect(safeNextPath("/family/__auth")).toBe("/family");
+    expect(safeNextPath("/family/__auth?retry=1")).toBe("/family");
+  });
 });
 
 describe("expectedCookieValue", () => {
@@ -141,17 +150,38 @@ describe("gateResponse", () => {
     expect(html).toContain('name="next" value="/family/person/x/?tab=sources&amp;sort=date"');
   });
 
-  it("serves content with a valid cookie even alongside a malformed cookie", async () => {
+  it("serves content with a valid cookie even alongside a malformed cookie and sets private no-store + Vary Cookie", async () => {
     const value = await expectedCookieValue(PASSWORD);
     const res = await gateResponse(
       new Request("https://tommuncie.com/family", {
         headers: { cookie: `broken=%ZZ; ${COOKIE_NAME}=${value}` },
       }),
       PASSWORD,
-      next,
+      async () =>
+        new Response("secret content", {
+          status: 200,
+          headers: { "cache-control": "public, max-age=3600", vary: "Accept-Encoding" },
+        }),
     );
     expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("vary")).toBe("Accept-Encoding, Cookie");
     expect(await res.text()).toBe("secret content");
+  });
+
+  it("handles malformed form data on POST /family/__auth without throwing", async () => {
+    const res = await gateResponse(
+      new Request("https://tommuncie.com/family/__auth", {
+        method: "POST",
+        headers: { "content-type": "multipart/form-data; boundary=broken" },
+        body: "not valid multipart",
+      }),
+      PASSWORD,
+      next,
+    );
+    expect(res.status).toBe(401);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.text()).toContain("didn\u2019t match");
   });
 
   it("rejects a forged cookie", async () => {

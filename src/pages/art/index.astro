@@ -202,7 +202,7 @@ function excerptFromMarkdown(body?: string, maxLength = 155) {
       </div>
     </dialog>
 
-    <script type="application/json" data-gallery-data="art" set:html={JSON.stringify(photos)}></script>
+    <script type="application/json" data-gallery-data="art" set:html={JSON.stringify(photos).replace(/</g, '\\u003c')}></script>
   </article>
 
   <script>

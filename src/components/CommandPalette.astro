@@ -163,7 +163,10 @@
     if (indexCache) return indexCache;
     if (!indexPromise) {
       indexPromise = fetch('/search-index.json')
-        .then((r) => (r.ok ? r.json() : []))
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
         .then((data: SearchItem[]) => {
           indexCache = [...data, ...QUICK_ACTIONS];
           return indexCache;
@@ -295,6 +298,7 @@
 
     async function runFilter() {
       const all = await loadIndex();
+      if (!dialog?.open) return;
       const q = (input?.value ?? '').trim().toLowerCase();
       const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
       const scored = all
@@ -314,7 +318,7 @@
         input.value = '';
         dialog.showModal();
         await runFilter();
-        input.focus();
+        if (dialog.open) input.focus();
       }
     }
 
@@ -355,9 +359,15 @@
       globalKeysBound = true;
       document.addEventListener('keydown', (e) => {
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-          e.preventDefault();
           const currentDialog = document.querySelector<HTMLDialogElement>('[data-cmd-palette]');
-          if (!currentDialog) return;
+          if (
+            !currentDialog ||
+            currentDialog.inert ||
+            document.documentElement.classList.contains('is-sky-expanded')
+          ) {
+            return;
+          }
+          e.preventDefault();
           if (currentDialog.open) currentDialog.close();
           else {
             const openBtn = document.querySelector<HTMLButtonElement>('[data-cmd-open]');

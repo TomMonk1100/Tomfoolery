@@ -207,6 +207,10 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   if (!shelfBound) {
     shelfBound = true;
     document.addEventListener('astro:page-load', setupBinderShelf);
+    document.addEventListener('astro:before-swap', () => {
+      cleanupShelf?.();
+      cleanupShelf = null;
+    });
   }
 </script>
 

@@ -73,7 +73,11 @@ export function updateHud(p: UpdateHudParams) {
   setText(hud.attitude, `${attitude}°`);
   const altitude = terrain ? Math.max(0, terrainYAt(terrain.points, ship.x) - ship.y) : Infinity;
   const onPad = !!terrain && ship.x > terrain.pad.xStart - stats.padBonus / 2 && ship.x < terrain.pad.xEnd + stats.padBonus / 2;
-  const evaluation = evaluateLanding({ vx: ship.vx, vy: ship.vy, angle: (ship as { angle?: number }).angle ?? 0, onPad, speedTolerance: stats.landingSpeedTol, angleTolerance: stats.landingAngleTol });
+  const evaluation = evaluateLanding({
+    vx: ship.vx, vy: ship.vy, angle: (ship as { angle?: number }).angle ?? 0, onPad,
+    speedTolerance: stats.landingSpeedTol, angleTolerance: stats.landingAngleTol,
+    padVelocity: onPad && terrain ? { vx: terrain.pad.vx, vy: 0 } : undefined,
+  });
   const status = altitude >= 180 ? 'APPROACH' : evaluation.safe ? 'WITHIN LIMITS' : evaluation.reason === 'off-pad' ? 'LINE UP' : evaluation.reason === 'combined-speed' ? 'COMBINED SPEED' : evaluation.reason === 'vertical-speed' ? 'SLOW DESCENT' : evaluation.reason === 'horizontal-speed' ? 'REDUCE DRIFT' : 'LEVEL OUT';
   setText(hud.landing, status);
   if (hud.streak) {

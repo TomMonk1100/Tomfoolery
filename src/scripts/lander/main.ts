@@ -42,7 +42,7 @@ import { AudioEngine } from './audio/sfx';
 import { MusicEngine } from './audio/music';
 import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
 import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawBonusPad, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
-import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud } from './render/hud';
+import { updateHud as updateHudEl, drawAbilityPips } from './render/hud';
 import { evaluateLanding } from './landing';
 import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, generateThermalVents, predictBallisticTrajectory, dailySeedForDate, type SignalRelay, type ThermalVent } from './scoring';
 import { upgradeListHtml, shopItemHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
@@ -53,12 +53,12 @@ import {
   createNoodlePile, checkNoodleSquish, applyNoodleSquish, NOODLE_SQUISH_VY, NoodlePool, decayNoodlePile,
 } from './noodles';
 import { LayerCache, blitSky, blitStars, blitRidge, blitTerrain } from './render/layers';
-import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, type ShockwaveRing, type FloatingCallout } from './render/fx';
+import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, type ShockwaveRing, type FloatingCallout } from './render/fx';
 import { DegradationGuard, parallaxTransform } from './perf';
 import type {
   UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile, Particle,
   ShipStats, FaceMap, Mood, GameState, Difficulty, ScoreRow, Toast, UpgradeDef, Rarity, RunStats,
-  Drone, Noodle, AbilityDef, Canister,
+  Drone, Noodle, AbilityDef, AbilityId, Canister,
 } from './types';
 
 // --- Main game -----------------------------------------------------------------
@@ -309,6 +309,8 @@ export function initLanderGame(root: HTMLElement) {
   let pilotPhoto: HTMLCanvasElement | null = null;
   let faceMap: FaceMap = DEFAULT_FACE;
   let cameraStream: MediaStream | null = null;
+  let disposed = false;
+  const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let stardust = 0;
   try { stardust = parseInt(localStorage.getItem('lander-stardust') || '0', 10) || 0; } catch (e) {}
@@ -327,6 +329,9 @@ export function initLanderGame(root: HTMLElement) {
     trail: 'trail_ember',
     sky: 'sky_hearthwood',
   });
+  if (!Array.isArray(cosmetics.owned)) {
+    cosmetics.owned = ['paint_classic', 'trail_ember', 'sky_hearthwood'];
+  }
   function saveCosmetics() {
     try { localStorage.setItem('lander-cosmetics', JSON.stringify(cosmetics)); } catch (e) {}
   }
@@ -516,6 +521,7 @@ export function initLanderGame(root: HTMLElement) {
     let h = Math.round(w * aspect);
     const maxH = Math.round(vh * (portrait ? 0.78 : 0.72));
     if (h > maxH && maxH > 160) h = maxH;
+    if (Math.abs(w - width) < 2 && Math.abs(h - height) < 2) return;
     const oldW = width, oldH = height;
     width = w;
     height = h;
@@ -532,11 +538,23 @@ export function initLanderGame(root: HTMLElement) {
       terrain = generateTerrain(cfg, width, height);
       sky = generateSky(cfg, width, height);
       rebuildLayers();
-      if ((state === 'playing' || state === 'levelComplete') && oldW > 0 && oldH > 0) {
-        ship.x = ship.x / oldW * width;
-        ship.y = ship.y / oldH * height;
-        const gy = terrainYAt(terrain.points, ship.x);
-        if (ship.y > gy - 12 * S) ship.y = gy - 40;
+      if (oldW > 0 && oldH > 0) {
+        const sx = width / oldW;
+        const sy = height / oldH;
+        if (state === 'playing' || state === 'levelComplete' || state === 'paused') {
+          ship.x *= sx;
+          ship.y *= sy;
+          const gy = terrainYAt(terrain.points, ship.x);
+          if (ship.y > gy - 12 * S) ship.y = gy - 40;
+        }
+        for (const a of asteroids) { a.baseX *= sx; a.baseY *= sy; a.x *= sx; a.y *= sy; }
+        for (const u of ufos) { u.x *= sx; u.y *= sy; u.baseY *= sy; }
+        for (const p of projectiles) { p.x *= sx; p.y *= sy; }
+        for (const ap of allyProjectiles) { ap.x *= sx; ap.y *= sy; }
+        for (const c of canisters) { c.x *= sx; c.y *= sy; }
+        for (const r of signalRelays) { r.x *= sx; r.y *= sy; r.baseY *= sy; }
+        for (const cr of critters) { cr.x *= sx; cr.baseY = terrainYAt(terrain.points, cr.x); }
+        for (const v of thermalVents) { v.x *= sx; v.groundY = terrainYAt(terrain.points, v.x); }
       }
       syncRenderPose();
     }
@@ -594,14 +612,21 @@ export function initLanderGame(root: HTMLElement) {
       // way back short of manually scrolling up. Snap the game back into
       // view under the nav every time an overlay opens — #lander-root's
       // scroll-margin-top (game.astro) keeps this clear of the sticky nav.
-      if (state !== 'start' && state !== 'ready') root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (state !== 'start' && state !== 'ready') {
+        root.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+      }
     }
+  }
+
+  function clearInputs() {
+    input.left = input.right = input.thrust = false;
+    root.querySelectorAll('[data-touch].is-pressed').forEach((el) => el.classList.remove('is-pressed'));
   }
 
   function pauseGame() {
     if (state !== 'playing') return;
     state = 'paused';
-    input.left = input.right = input.thrust = false;
+    clearInputs();
     ship.throttle = 0;
     syncRenderPose();
     audio.stopThrust();
@@ -668,6 +693,7 @@ export function initLanderGame(root: HTMLElement) {
 
   function loadLevel(idx: number) {
     levelIndex = idx;
+    stats = computeStats(pickedUpgrades, difficulty);
     cfg = levelConfigFor(idx, difficulty);
     if (dailyMode) {
       cfg = {
@@ -758,6 +784,17 @@ export function initLanderGame(root: HTMLElement) {
     dropTankJettisoned = false;
     nanoAirborneT = 0;
     valkyrieActive = false;
+    valkyrieThrustOn = false;
+    timeBankT = 0;
+    singularityT = 0;
+    grapplingT = 0;
+    kickPendingLeft = false;
+    kickPendingRight = false;
+    thrustHeldT = 0;
+    shieldFlash = 0;
+    hitStopT = 0;
+    phoenixFlashT = 0;
+    ship.thrusting = false;
     landedWithDice = false;
     landedWithAutopilot = false;
     moonAngle = 0;
@@ -801,12 +838,19 @@ export function initLanderGame(root: HTMLElement) {
   // per-run (not reset between levels) — its remaining charges carry over,
   // computed as stats.phoenixCharges-style: owned stacks minus valkyrieUsed.
   function syncAbilityDefStates() {
-    abilityDefStates = stats.abilityDefs.map((id) => {
+    const counts = new Map<AbilityId, number>();
+    for (const id of stats.abilityDefs) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    abilityDefStates = Array.from(counts.entries()).map(([id, stacks]) => {
       if (id === 'valkyrie_autopilot') {
         const totalStacks = pickedUpgrades.filter((u) => u === 'valkyrie_autopilot').length;
         return { id, charges: Math.max(0, totalStacks - valkyrieUsed), maxCharges: totalStacks, cooldown: 0, maxCooldown: 0 };
       }
-      return { id, charges: 1, maxCharges: 1, cooldown: 0, maxCooldown: 8 };
+      if (id === 'time_bank' || id === 'singularity_anchor') {
+        return { id, charges: 1, maxCharges: 1, cooldown: 0, maxCooldown: 8 };
+      }
+      return { id, charges: stacks, maxCharges: stacks, cooldown: 0, maxCooldown: 8 };
     });
     updateAbilityButtonVisibility();
   }
@@ -825,9 +869,20 @@ export function initLanderGame(root: HTMLElement) {
     if (state !== 'playing' || !terrain) return;
     const def = resolveReadyAbility(abilityDefStates);
     if (!def) return;
+    const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
+
+    // Precondition checks before consuming a charge.
+    if (def.id === 'grappling_hook' && Math.hypot(padCx - ship.x, terrain.pad.y - ship.y) > 240) {
+      toasts.push({ text: '🪝 too far from pad (>240m)', t: 1.5 });
+      return;
+    }
+    if (def.id === 'wormhole_pocket' && ship.fuel < 12) {
+      toasts.push({ text: '🌀 need 12 fuel for wormhole', t: 1.5 });
+      return;
+    }
+
     consumeAbilityCharge(def);
     audio.select();
-    const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
     switch (def.id) {
       case 'valkyrie_autopilot':
         // §7 implementation notes: PD controller, target pad center,
@@ -845,28 +900,35 @@ export function initLanderGame(root: HTMLElement) {
         const dx = padCx - ship.x;
         const dist2Pad = Math.hypot(dx, terrain.pad.y - ship.y) || 1;
         const jump = Math.min(dist, dist2Pad);
-        ship.x += (dx / dist2Pad) * jump;
+        const nextX = Math.max(6 * S, Math.min(width - 6 * S, ship.x + (dx / dist2Pad) * jump));
+        const destGy = terrainYAt(terrain.points, nextX);
+        ship.x = nextX;
+        if (ship.y > destGy - 14 * S) {
+          ship.y = Math.max(18 * S, destGy - 20 * S);
+        }
         ship.fuel = Math.max(0, ship.fuel - 12);
         shakeT = Math.max(shakeT, 0.15);
         break;
       }
-      case 'time_bank':
+      case 'time_bank': {
         // 3s of 0.5x slow-mo on demand (+3s bank per stack). Fuel drains
         // at real time during (handled in step() via raw dt for burn).
-        timeBankT += 3;
+        const stacks = Math.max(1, pickedUpgrades.filter((u) => u === 'time_bank').length);
+        timeBankT += 3 * stacks;
         break;
-      case 'singularity_anchor':
+      }
+      case 'singularity_anchor': {
         // Freeze all hazards (UFOs/projectiles/asteroids) 4s/level (+2s
         // per stack).
-        singularityT += 4;
+        const stacks = Math.max(1, pickedUpgrades.filter((u) => u === 'singularity_anchor').length);
+        singularityT += 4 + 2 * (stacks - 1);
         break;
+      }
       case 'grappling_hook':
-        // Fire hook at the pad if within 240px, winch at 90px/s.
-        if (Math.hypot(padCx - ship.x, terrain.pad.y - ship.y) <= 240) {
-          grapplingT = 3;
-          grapplingTargetX = padCx;
-          grapplingTargetY = terrain.pad.y - 12 * S;
-        }
+        // Fire hook at the pad (already verified within 240px above), winch at 90px/s.
+        grapplingT = 3;
+        grapplingTargetX = padCx;
+        grapplingTargetY = terrain.pad.y - 12 * S;
         break;
     }
   }
@@ -1661,7 +1723,8 @@ export function initLanderGame(root: HTMLElement) {
             Math.random() < 0.5 ? '#C8BCA4' : '#9B8F78',
             0.42 + Math.random() * 0.28,
             2.2 + proximity * 2.4,
-            PARTICLE_SMOKE
+            12,
+            { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 3 : 6 }
           );
         }
       }
@@ -1701,7 +1764,11 @@ export function initLanderGame(root: HTMLElement) {
         for (let k = 0; k < 12; k++) {
           const ang = (Math.PI * 2 * k) / 12;
           const spd = 45 + Math.random() * 55;
-          particlePool.alloc(r.x, r.y, Math.cos(ang) * spd, Math.sin(ang) * spd, k % 2 ? '#74E0F5' : '#FFC94A', 0.42, 1.8, PARTICLE_SPARK);
+          particlePool.alloc(
+            r.x, r.y, Math.cos(ang) * spd, Math.sin(ang) * spd,
+            k % 2 ? '#74E0F5' : '#FFC94A', 0.42, 1.8, 30,
+            { kind: PARTICLE_SPARK }
+          );
         }
       }
     }
@@ -1747,7 +1814,8 @@ export function initLanderGame(root: HTMLElement) {
         Math.random() < 0.5 ? '#FFCA6B' : '#E86A38',
         0.24,
         1.4,
-        PARTICLE_SPARK
+        20,
+        { kind: PARTICLE_SPARK }
       );
     }
 
@@ -1784,6 +1852,11 @@ export function initLanderGame(root: HTMLElement) {
     runStats.crashes += 1;
     cleanStreak = 0;
     lastCrashReason = reason;
+    clearInputs();
+    ship.thrusting = false;
+    ship.throttle = 0;
+    audio.stopThrust();
+    music.duck(false);
     explode();
     shockwaves.push({
       x: ship.x,
@@ -1833,20 +1906,27 @@ export function initLanderGame(root: HTMLElement) {
     // requirement than a normal safe landing).
     let effSpeedTol = stats.landingSpeedTol;
     if (onAnyPad && stats.stickyPadStacks > 0) effSpeedTol *= Math.pow(1.2, stats.stickyPadStacks);
+    const padVelocity = onPad ? { vx: terrain.pad.vx, vy: 0 } : undefined;
+    const relSpeed = padVelocity ? Math.hypot(ship.vx - padVelocity.vx, ship.vy - padVelocity.vy) : speed;
     let sliding = false;
-    if (onAnyPad && stats.slideLanding > 0 && angle < stats.landingAngleTol / 2 && speed < effSpeedTol * stats.slideLandingMult) {
+    if (onAnyPad && stats.slideLanding > 0 && angle < stats.landingAngleTol / 2 && relSpeed < effSpeedTol * stats.slideLandingMult) {
       sliding = true;
       effSpeedTol = effSpeedTol * stats.slideLandingMult;
     }
     const landing = evaluateLanding({
       vx: ship.vx, vy: ship.vy, angle: ship.angle, onPad: onAnyPad,
       speedTolerance: effSpeedTol, angleTolerance: stats.landingAngleTol,
+      padVelocity,
     });
     const safe = landing.safe;
 
     ship.y = groundY - 9 * S;
 
     if (safe) {
+      clearInputs();
+      ship.thrusting = false;
+      audio.stopThrust();
+      music.duck(false);
       runStats.landings += 1;
       landedWithDice = stats.cosmicDiceStacks > 0 && !!cosmicDiceRoll;
       if (sliding) { ship.vx *= 0.3; ship.vy = 0; shakeT = Math.max(shakeT, 0.1); }
@@ -1884,7 +1964,7 @@ export function initLanderGame(root: HTMLElement) {
         shipX: ship.x,
         padX1: activePad.xStart,
         padX2: activePad.xEnd,
-        impactSpeed: speed,
+        impactSpeed: landing.totalSpeed,
         speedTolerance: stats.landingSpeedTol,
         fuelRatio: stats.maxFuel > 0 ? ship.fuel / stats.maxFuel : 0,
         streakBefore: cleanStreak,
@@ -2541,7 +2621,7 @@ export function initLanderGame(root: HTMLElement) {
     });
     const list = overlayContent.querySelector('[data-lb-list]') as HTMLElement | null;
     const rows = lbCache ?? await fetchLeaderboard();
-    if (!list) return;
+    if (!list || !list.isConnected) return;
     if (!rows || rows.length === 0) {
       list.innerHTML = `<p class="text-muted text-center text-xs">${
         lbOffline
@@ -2652,8 +2732,10 @@ export function initLanderGame(root: HTMLElement) {
   function showSettings() {
     let sfxStored = '90', musicStored = '75';
     try { sfxStored = localStorage.getItem('lander-sfx-vol') ?? '90'; musicStored = localStorage.getItem('lander-music-vol') ?? '75'; } catch {}
-    const sfxVolume = Math.max(0, Math.min(100, parseInt(sfxStored, 10) || 90));
-    const musicVolume = Math.max(0, Math.min(100, parseInt(musicStored, 10) || 75));
+    const sfxParsed = parseInt(sfxStored, 10);
+    const musicParsed = parseInt(musicStored, 10);
+    const sfxVolume = Math.max(0, Math.min(100, Number.isNaN(sfxParsed) ? 90 : sfxParsed));
+    const musicVolume = Math.max(0, Math.min(100, Number.isNaN(musicParsed) ? 75 : musicParsed));
     setOverlay(`<div class="mission-ready max-w-sm mx-auto"><p class="mission-kicker">flight settings</p><h2>Sound and controls</h2>
       <label class="block mt-5 text-sm">Effects <button data-action="toggle-sfx" class="mission-link" style="float:right;margin:0">${sfxOn ? 'on' : 'off'}</button><input data-setting="sfx" type="range" min="0" max="100" value="${sfxVolume}" class="w-full mt-2" /></label>
       <label class="block mt-5 text-sm">Music <button data-action="toggle-music" class="mission-link" style="float:right;margin:0">${musicOn ? 'on' : 'off'}</button><input data-setting="music" type="range" min="0" max="100" value="${musicVolume}" class="w-full mt-2" /></label>
@@ -2692,7 +2774,12 @@ export function initLanderGame(root: HTMLElement) {
       return;
     }
     try {
-      cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      if (disposed || !video?.isConnected) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      cameraStream = stream;
       if (video) video.srcObject = cameraStream;
       if (status) status.textContent = 'Center your face in the circle, then snap.';
       if (snapBtn) snapBtn.disabled = false;
@@ -2759,7 +2846,12 @@ export function initLanderGame(root: HTMLElement) {
     if (target.dataset.action === 'begin-descent') beginDescent();
     if (target.dataset.action === 'lesson') showLessonScreen();
     if (target.dataset.action === 'back-to-menu') showStartScreen();
-    if (target.dataset.action === 'close-settings') { if (state === 'paused') resumeGame(); else showStartScreen(); }
+    if (target.dataset.action === 'close-settings') {
+      if (state === 'paused') resumeGame();
+      else if (state === 'levelComplete') showLevelComplete();
+      else if (state === 'crashed') showCrashScreen();
+      else showStartScreen();
+    }
     if (target.dataset.action === 'toggle-sfx') { sfxOn = !sfxOn; try { localStorage.setItem('lander-sfx', sfxOn ? '1' : '0'); } catch {} applySound(); showSettings(); }
     if (target.dataset.action === 'toggle-music') { musicOn = !musicOn; try { localStorage.setItem('lander-music', musicOn ? '1' : '0'); } catch {} applySound(); showSettings(); }
     if (target.dataset.action === 'menu') showStartScreen();
@@ -2809,12 +2901,13 @@ export function initLanderGame(root: HTMLElement) {
     if (state === 'playing' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
       e.preventDefault();
     }
-    if (state === 'crashed' && !e.repeat && (e.key === 'r' || e.key === 'R' || e.key === ' ' || e.key === 'Enter')) {
+    const onInteractive = !!target?.closest('button, a, summary');
+    if (state === 'crashed' && !e.repeat && (e.key === 'r' || e.key === 'R' || (!onInteractive && (e.key === ' ' || e.key === 'Enter')))) {
       e.preventDefault();
       startRun(dailyMode);
       return;
     }
-    if (state === 'start' && !e.repeat && (e.key === ' ' || e.key === 'Enter')) {
+    if (state === 'start' && !e.repeat && !onInteractive && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();
       startRun(false);
       return;
@@ -2846,6 +2939,7 @@ export function initLanderGame(root: HTMLElement) {
   }
   window.addEventListener('keydown', keydown);
   window.addEventListener('keyup', keyup);
+  window.addEventListener('blur', clearInputs);
 
   // bindTouch also toggles a `.is-pressed` class for immediate visual
   // feedback on tap (mobile browsers don't reliably show :active once
@@ -2926,7 +3020,8 @@ export function initLanderGame(root: HTMLElement) {
 
     ctx.clearRect(0, 0, width, height);
     ctx.save();
-    if (shakeT > 0) {
+    const reducedMotion = prefersReducedMotion();
+    if (shakeT > 0 && !reducedMotion) {
       const mag = Math.min(1, shakeT) * Math.min(1, shakeT);
       const sx = (Math.random() - 0.5) * 10 * mag;
       const sy = (Math.random() - 0.5) * 10 * mag;
@@ -2953,7 +3048,7 @@ export function initLanderGame(root: HTMLElement) {
     // everything else below still gets the full 1.0 transform, unchanged.
     // Twinkle (and, per §Commit 7, the parallax itself) is disabled when
     // the degradation guard is tripped.
-    withParallax(0.12, () => blitStars(ctx!, layerCache, t, !perfGuard.degraded));
+    withParallax(0.12, () => blitStars(ctx!, layerCache, t, !perfGuard.degraded && !reducedMotion));
     withParallax(0.3, () => blitRidge(ctx!, layerCache, 'far'));
     withParallax(0.55, () => blitRidge(ctx!, layerCache, 'near'));
 
@@ -3117,8 +3212,9 @@ export function initLanderGame(root: HTMLElement) {
     if (state === 'playing' && terrain) {
       const effMass = effectiveMass({ massSum: stats.massSum, areaSum: stats.areaSum });
       const effArea = effectiveArea({ massSum: stats.massSum, areaSum: stats.areaSum });
-      const gNow = gravityAccel(cfg.gravity, stats.gravityMult, effMass);
-      const wNow = windAccel(currentWind(cfg, simTime), stats.windMult, effArea, effMass);
+      const gravitySign = gravityFlipActiveT > 0 ? -1 : 1;
+      const gNow = gravitySign * gravityAccel(cfg.gravity, clampGravityProduct(cfg.gravity, stats.gravityMult), effMass);
+      const wNow = windAccel(currentWind(cfg, windPhase), stats.windMult, effArea, effMass);
       const preview = predictBallisticTrajectory({
         x: renderShip.x,
         y: renderShip.y,
@@ -3151,7 +3247,7 @@ export function initLanderGame(root: HTMLElement) {
       drawShip({
         ctx, ship: renderShip, S, mood: currentMood(), shieldFlash, stats, pickedUpgrades,
         paint: equippedPaint(), pilotPhoto, faceMap, thrustT: shipThrustT,
-        degraded: perfGuard.degraded, invulnT,
+        degraded: perfGuard.degraded, invulnT, moonAngle,
       });
       ctx.restore();
     }
@@ -3359,10 +3455,12 @@ export function initLanderGame(root: HTMLElement) {
     // --- end of world-space rendering: pop the dynamic-camera transform ---
     ctx.restore();
 
-    // §6.2 Active-ability cooldown pips — screen-space, just above where the
-    // DOM fuel bar sits (bottom HUD strip), only when abilities are owned.
+    // §6.2 Active-ability cooldown pips — screen-space, lifted above
+    // .touch-controls on coarse-pointer / narrow screens so buttons never overlap.
+    const hasTouchControls = window.matchMedia('(pointer: coarse)').matches || width <= 720;
+    const bottomHudOffset = hasTouchControls ? 116 : 34;
     if (stats.abilityDefs.length > 0) {
-      drawAbilityPips(ctx, abilityDefStates, 10, height - 34);
+      drawAbilityPips(ctx, abilityDefStates, 10, height - bottomHudOffset);
     }
 
     // Chrono Crystal bullet-time: cool-toned vignette + indicator (screen)
@@ -3376,21 +3474,21 @@ export function initLanderGame(root: HTMLElement) {
       ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
       ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(123, 167, 199, 0.9)';
-      ctx.fillText('⌛ chrono', width - 12, height - 12);
+      ctx.fillText('⌛ chrono', width - 12, height - (hasTouchControls ? 116 : 12));
       ctx.restore();
     }
 
-    // §7 Valkyrie Autopilot OSD text (screen-space)
+    // §7 Valkyrie Autopilot OSD text (screen-space, clear of .flight-panel)
     if (valkyrieActive) {
       ctx.save();
       ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(94, 214, 214, 0.9)';
-      ctx.fillText('🤖 autopilot engaged', width / 2, 40);
+      ctx.fillText('🤖 autopilot engaged', width / 2, 78);
       ctx.restore();
     }
 
-    // Wind indicator
+    // Wind indicator (clear of .flight-panel)
     if ((cfg.wind > 0 || cfg.windGust > 0) && state === 'playing') {
       const w = currentWind(cfg, windPhase) * stats.windMult;
       const mag = Math.abs(w);
@@ -3400,7 +3498,7 @@ export function initLanderGame(root: HTMLElement) {
         ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(185,164,128,0.85)';
-        ctx.fillText(`wind ${arrows}`, width / 2, 20);
+        ctx.fillText(`wind ${arrows}`, width / 2, 62);
         ctx.restore();
       }
     }
@@ -3470,7 +3568,7 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Toast queue (achievements, stardust payouts) — drawn unshaken, top center
+    // Toast queue (achievements, stardust payouts) — drawn unshaken, top center below .flight-panel
     toasts.slice(0, 4).forEach((toast, i) => {
       const alpha = Math.min(1, toast.t / 0.5) * Math.min(1, (4.4 - toast.t) * 2.4);
       ctx.save();
@@ -3478,7 +3576,7 @@ export function initLanderGame(root: HTMLElement) {
       ctx.font = `${Math.max(12, Math.round(width / 60))}px "JetBrains Mono Variable", monospace`;
       ctx.textAlign = 'center';
       const tw = ctx.measureText(toast.text).width;
-      const ty = 38 + i * (Math.max(12, Math.round(width / 60)) + 16);
+      const ty = 76 + i * (Math.max(12, Math.round(width / 60)) + 16);
       ctx.fillStyle = 'rgba(23, 16, 9, 0.85)';
       ctx.fillRect(width / 2 - tw / 2 - 12, ty - 15, tw + 24, 24);
       ctx.strokeStyle = 'rgba(217, 164, 65, 0.5)';
@@ -3595,6 +3693,7 @@ export function initLanderGame(root: HTMLElement) {
   raf = requestAnimationFrame(loop);
 
   return function cleanup() {
+    disposed = true;
     clearUpgradeTimer();
     window.clearTimeout(crashTimerId);
     window.clearTimeout(vvResizeT);
@@ -3604,9 +3703,10 @@ export function initLanderGame(root: HTMLElement) {
     window.removeEventListener('orientationchange', onOrientation);
     window.removeEventListener('keydown', keydown);
     window.removeEventListener('keyup', keyup);
+    window.removeEventListener('blur', clearInputs);
     document.removeEventListener('visibilitychange', onVisibilityChange);
-    audio.stopThrust();
-    music.stop();
+    audio.dispose();
+    music.dispose();
     stopCameraStream();
   };
 }

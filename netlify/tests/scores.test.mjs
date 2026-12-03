@@ -99,4 +99,18 @@ describe('leaderboard conditional writes', () => {
     expect(normalizeScores([{ name: 'A', level: '4', difficulty: 'cadet', ts: 2 }, { level: 3 }]))
       .toEqual([{ name: 'A', level: 4, difficulty: 'cadet', ts: 2 }]);
   });
+
+  it('returns 503 with retry-after when GET store read fails', async () => {
+    const failingStore = {
+      async getWithMetadata() {
+        throw new Error('blob store outage');
+      },
+    };
+    const handler = handlerFor(failingStore);
+    const res = await handler(request('GET'));
+    expect(res.status).toBe(503);
+    expect(res.headers.get('retry-after')).toBe('1');
+    expect(res.headers.get('content-type')).toBe('application/json');
+    expect(await res.json()).toEqual({ error: 'temporarily unavailable' });
+  });
 });

@@ -226,7 +226,15 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let back: Uint8ClampedArray = new Uint8ClampedArray(front.length);
   const imgData = offCtx.createImageData(GRID, GRID);
 
-  const undoStack: Uint8ClampedArray[] = [];
+  interface UndoSnapshot {
+    buffer: Uint8ClampedArray;
+    hasPoured: boolean;
+  }
+
+  const STEP_MS = 1000 / 60;
+  const undoStack: UndoSnapshot[] = [];
+  const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let reducedMotion = reducedMotionQuery.matches;
   let activeTool: ToolMode = 'pour';
   let activeOrder: OrderId = 'heart';
   let hasPoured = false;
@@ -236,6 +244,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let pointerHover: { x: number; y: number } | null = null;
   let demoTimer: number | null = null;
   let rafId = 0;
+  let lastFrameTs = 0;
+  let pourAccumMs = 0;
+  let inView = true;
   let destroyed = false;
 
   const setStatus = (msg: string) => {
@@ -247,7 +258,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const pushUndo = () => {
-    undoStack.push(new Uint8ClampedArray(front));
+    undoStack.push({ buffer: new Uint8ClampedArray(front), hasPoured });
     if (undoStack.length > 10) undoStack.shift();
     syncUndoBtn();
   };
@@ -258,16 +269,32 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     back = tmp;
   };
 
+  const stopLoop = () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    lastFrameTs = 0;
+    pourAccumMs = 0;
+  };
+
+  const shouldAnimate = () =>
+    !destroyed && inView && !document.hidden && (!reducedMotion || (isDown && activeTool === 'pour'));
+
+  let requestRender = () => {};
+
   const dropMilk = (gx: number, gy: number, r: number) => {
     applyMilkDrop(front, back, GRID, gx, gy, r);
     swapBuffers();
     hasPoured = true;
+    requestRender();
   };
 
   const pullThrough = (xA: number, yA: number, xB: number, yB: number, r: number, str: number) => {
     applyTinePull(front, back, GRID, xA, yA, xB, yB, r, str);
     swapBuffers();
     hasPoured = true;
+    requestRender();
   };
 
   const stopDemo = () => {
@@ -279,10 +306,11 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   const resetShot = (keepOrder = true) => {
     stopDemo();
-    pushUndo();
+    if (hasPoured) pushUndo();
     front = createCremaBuffer(GRID);
     hasPoured = false;
     setStatus(keepOrder ? ORDER_GUIDES[activeOrder].hint : 'Fresh espresso shot ready.');
+    requestRender();
   };
 
   const runDemoPour = (order: OrderId) => {
@@ -363,15 +391,21 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     lastPt = pt;
     holdPt = pt;
     pointerHover = pt;
+    lastFrameTs = 0;
+    pourAccumMs = 0;
     if (activeTool === 'pour') {
       dropMilk(pt.x, pt.y, 11.5);
     }
+    syncLoop();
   };
 
   const onPointerMove = (e: PointerEvent) => {
     const pt = toGrid(e.clientX, e.clientY);
     pointerHover = pt;
-    if (!isDown || !lastPt) return;
+    if (!isDown || !lastPt) {
+      if (reducedMotion) requestRender();
+      return;
+    }
     e.preventDefault();
     const dist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
 
@@ -397,6 +431,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     isDown = false;
     lastPt = null;
     holdPt = null;
+    lastFrameTs = 0;
+    pourAccumMs = 0;
+    syncLoop();
+    if (reducedMotion) requestRender();
   };
 
   const onPointerLeave = () => {
@@ -445,13 +483,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     ctx.restore();
   };
 
-  const renderFrame = (ts: number) => {
+  const paintCanvas = (ts: number) => {
     if (destroyed) return;
-
-    // Continuous velvety bloom while holding pointer steady in Pour mode!
-    if (isDown && activeTool === 'pour' && holdPt) {
-      dropMilk(holdPt.x, holdPt.y, 7.6);
-    }
 
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -484,17 +517,19 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
     drawGuideOverlay(w, h);
 
-    // Subtle rising steam wisp
-    const t = ts * 0.001;
-    ctx.strokeStyle = 'rgba(255, 250, 240, 0.14)';
-    ctx.lineWidth = Math.max(2, w * 0.012);
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 2; i++) {
-      const sx = w * (0.38 + i * 0.24) + Math.sin(t * 1.1 + i * 2) * w * 0.03;
-      ctx.beginPath();
-      ctx.moveTo(sx, h * 0.62);
-      ctx.quadraticCurveTo(sx + Math.cos(t + i) * w * 0.05, h * 0.44, sx - Math.sin(t + i) * w * 0.04, h * 0.24);
-      ctx.stroke();
+    // Subtle rising steam wisp (omitted under prefers-reduced-motion)
+    if (!reducedMotion) {
+      const t = ts * 0.001;
+      ctx.strokeStyle = 'rgba(255, 250, 240, 0.14)';
+      ctx.lineWidth = Math.max(2, w * 0.012);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 2; i++) {
+        const sx = w * (0.38 + i * 0.24) + Math.sin(t * 1.1 + i * 2) * w * 0.03;
+        ctx.beginPath();
+        ctx.moveTo(sx, h * 0.62);
+        ctx.quadraticCurveTo(sx + Math.cos(t + i) * w * 0.05, h * 0.44, sx - Math.sin(t + i) * w * 0.04, h * 0.24);
+        ctx.stroke();
+      }
     }
 
     // Visual cursor ring (pitcher spout vs fine etching needle)
@@ -509,7 +544,56 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     }
 
     ctx.restore();
+  };
+
+  const renderFrame = (ts: number) => {
+    rafId = 0;
+    if (!shouldAnimate()) {
+      lastFrameTs = 0;
+      pourAccumMs = 0;
+      return;
+    }
+
+    // Continuous velvety bloom while holding pointer steady in Pour mode,
+    // fixed-timestep throttled (~60Hz) so 120Hz displays pour at the same rate.
+    if (isDown && activeTool === 'pour' && holdPt) {
+      if (lastFrameTs > 0) {
+        const dt = Math.min(50, Math.max(0, ts - lastFrameTs));
+        pourAccumMs += dt;
+        let steps = 0;
+        while (pourAccumMs >= STEP_MS && steps < 3) {
+          applyMilkDrop(front, back, GRID, holdPt.x, holdPt.y, 7.6);
+          swapBuffers();
+          hasPoured = true;
+          pourAccumMs -= STEP_MS;
+          steps++;
+        }
+      }
+      lastFrameTs = ts;
+    } else {
+      lastFrameTs = 0;
+      pourAccumMs = 0;
+    }
+
+    paintCanvas(ts);
     rafId = requestAnimationFrame(renderFrame);
+  };
+
+  function syncLoop(): void {
+    if (shouldAnimate()) {
+      if (!rafId) rafId = requestAnimationFrame(renderFrame);
+    } else {
+      stopLoop();
+    }
+  }
+
+  requestRender = () => {
+    if (destroyed) return;
+    if (shouldAnimate()) {
+      if (!rafId) rafId = requestAnimationFrame(renderFrame);
+    } else if (inView && !document.hidden) {
+      paintCanvas(performance.now());
+    }
   };
 
   const scoreAndServe = () => {
@@ -580,6 +664,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
         b.setAttribute('aria-pressed', String(active));
       });
       setStatus(ORDER_GUIDES[activeOrder].hint);
+      requestRender();
     };
     btn.addEventListener('click', h);
     orderHandlers.push(() => btn.removeEventListener('click', h));
@@ -591,11 +676,49 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     stopDemo();
     const prev = undoStack.pop();
     if (prev) {
-      front = prev;
+      front = prev.buffer;
+      hasPoured = prev.hasPoured;
       syncUndoBtn();
       setStatus('Undid last pour.');
+      requestRender();
     }
   };
+
+  const onVisibilityChange = () => {
+    syncLoop();
+    if (!document.hidden && inView && reducedMotion) {
+      paintCanvas(performance.now());
+    }
+  };
+
+  const onMotionChange = () => {
+    reducedMotion = reducedMotionQuery.matches;
+    syncLoop();
+    if (reducedMotion && inView && !document.hidden) {
+      paintCanvas(performance.now());
+    }
+  };
+
+  const onResize = () => {
+    if (reducedMotion && inView && !document.hidden) {
+      paintCanvas(performance.now());
+    }
+  };
+
+  let io: IntersectionObserver | null = null;
+  if ('IntersectionObserver' in window) {
+    io = new IntersectionObserver(
+      (entries) => {
+        inView = entries.some((entry) => entry.isIntersecting);
+        syncLoop();
+        if (inView && !document.hidden && reducedMotion) {
+          paintCanvas(performance.now());
+        }
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(root);
+  }
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
@@ -606,13 +729,18 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   resetBtn?.addEventListener('click', onReset);
   undoBtn?.addEventListener('click', onUndo);
   serveBtn?.addEventListener('click', scoreAndServe);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('resize', onResize, { passive: true });
+  reducedMotionQuery.addEventListener?.('change', onMotionChange);
 
-  rafId = requestAnimationFrame(renderFrame);
+  paintCanvas(performance.now());
+  syncLoop();
 
   return () => {
     destroyed = true;
     stopDemo();
-    cancelAnimationFrame(rafId);
+    stopLoop();
+    io?.disconnect();
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointermove', onPointerMove);
     canvas.removeEventListener('pointerup', onPointerUp);
@@ -622,6 +750,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     resetBtn?.removeEventListener('click', onReset);
     undoBtn?.removeEventListener('click', onUndo);
     serveBtn?.removeEventListener('click', scoreAndServe);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    window.removeEventListener('resize', onResize);
+    reducedMotionQuery.removeEventListener?.('change', onMotionChange);
     toolHandlers.forEach((fn) => fn());
     orderHandlers.forEach((fn) => fn());
   };

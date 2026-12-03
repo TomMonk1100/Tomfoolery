@@ -994,18 +994,32 @@ function normalizeElementRecord(raw: unknown): OrbitalElement | null {
     typeof r.argPerigee === 'number' &&
     typeof r.meanAnomaly === 'number'
   ) {
+    const trimmedName = r.name.trim();
     const epochMs = Date.parse(r.epoch);
-    if (!Number.isFinite(epochMs)) return null;
+    if (
+      !trimmedName ||
+      !Number.isFinite(epochMs) ||
+      !Number.isFinite(r.id) ||
+      !Number.isFinite(r.meanMotion) ||
+      r.meanMotion <= 0 ||
+      !Number.isFinite(r.eccentricity) ||
+      !Number.isFinite(r.inclination) ||
+      !Number.isFinite(r.raan) ||
+      !Number.isFinite(r.argPerigee) ||
+      !Number.isFinite(r.meanAnomaly)
+    ) {
+      return null;
+    }
     const category: SatelliteCategory =
       r.category === 'iss' ||
       r.category === 'station' ||
       r.category === 'telescope' ||
       r.category === 'bright'
         ? r.category
-        : classifySatellite(r.id, r.name);
+        : classifySatellite(r.id, trimmedName);
     return {
       id: r.id,
-      name: r.name.trim(),
+      name: trimmedName,
       category,
       epoch: new Date(epochMs).toISOString(),
       meanMotion: r.meanMotion,
@@ -1014,7 +1028,7 @@ function normalizeElementRecord(raw: unknown): OrbitalElement | null {
       raan: r.raan,
       argPerigee: r.argPerigee,
       meanAnomaly: r.meanAnomaly,
-      bstar: typeof r.bstar === 'number' ? r.bstar : undefined,
+      bstar: typeof r.bstar === 'number' && Number.isFinite(r.bstar) ? r.bstar : undefined,
     };
   }
 

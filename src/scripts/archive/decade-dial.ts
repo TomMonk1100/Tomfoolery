@@ -721,10 +721,10 @@ function paintCanvas2DOverlay(instance: DecadeDialInstance, nowMs: number): void
 }
 
 function paintFrame(instance: DecadeDialInstance, nowMs = performance.now()): void {
-  if (instance.destroyed) return;
-  if (instance.mode === 'pixi' && instance.pixi) {
+  if (instance.destroyed || instance.mode === 'pending') return;
+  if (instance.pixi) {
     paintPixiOverlay(instance, nowMs);
-  } else if (instance.mode !== 'pending') {
+  } else {
     paintCanvas2DOverlay(instance, nowMs);
   }
 }

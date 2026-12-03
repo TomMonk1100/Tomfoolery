@@ -703,6 +703,7 @@
 .editorial-button:hover { transform: translateY(-2px); color: var(--color-canvas); background: var(--color-accent-ink); border-color: var(--color-accent-ink); }
 .editorial-button--light { color: #221A12; background: #FAF6EE; border-color: #FAF6EE; }
 .editorial-button--light:hover { color: #fff; background: var(--color-accent); border-color: var(--color-accent); }
+:root[data-sky-theme="night"] .editorial-button--light:hover { color: #18120c; }
 
 .editorial-text-link {
   width: fit-content;

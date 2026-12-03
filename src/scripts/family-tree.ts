@@ -44,9 +44,16 @@ function initFamilyTree() {
   let selected: string | undefined;
   let view: Viewport = { x: 0, y: 0, scale: 1 };
   let fitted = true;
+  let needsInitialLayout = true;
   let suppressClickUntil = 0;
   const size = () => ({ width: stage.clientWidth, height: stage.clientHeight });
   const options = (): GraphOptions => Object.fromEntries(Object.entries(toggles).map(([key, input]) => [key, input.checked])) as unknown as GraphOptions;
+
+  function openAncestorDetails(el: Element | null) {
+    for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+      if (node instanceof HTMLDetailsElement) node.open = true;
+    }
+  }
 
   function paintView() {
     world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
@@ -54,17 +61,27 @@ function initFamilyTree() {
     root.querySelector<HTMLButtonElement>('[data-zoom-out]')!.disabled = view.scale <= .15;
     root.querySelector<HTMLButtonElement>('[data-zoom-in]')!.disabled = view.scale >= 2;
   }
-  function fit() { fitted = true; view = fitGraph(size(), graph); paintView(); }
+  function fit() {
+    fitted = true;
+    const area = size();
+    if (!area.width || !area.height) return;
+    view = fitGraph(area, graph);
+    paintView();
+  }
   function focusNode(id: string, scale = Math.max(.8, view.scale)) {
     const node = graph.nodes.find(node => node.id === id);
     if (!node) return;
-    fitted = false; view = centerOn(node, size(), scale); paintView();
+    const area = size();
+    if (!area.width || !area.height) return;
+    fitted = false; view = centerOn(node, area, scale); paintView();
   }
   function familyView() {
+    const area = size();
+    if (!area.width || !area.height) return;
     const couple = graph.nodes.filter(node => ['p001','p002'].includes(node.id));
     const center = { ...couple[0], x: (couple[0].x + couple[1].x) / 2 };
     fitted = false;
-    view = centerOn(center, size(), size().width < 600 ? .7 : 1);
+    view = centerOn(center, area, area.width < 600 ? .7 : 1);
     paintView();
   }
   function highlightSelection() {
@@ -104,6 +121,7 @@ function initFamilyTree() {
     if (refit) fit();
   }
   function revealPerson(id: string) {
+    openAncestorDetails(explorer);
     const researchTree = root.querySelector<HTMLDetailsElement>('.shared-research-tree');
     if (researchTree) researchTree.open = true;
     const person = personById[id];
@@ -141,10 +159,10 @@ function initFamilyTree() {
   }
   function readHash() {
     if (location.hash.startsWith('#person-')) selectPerson(location.hash.slice(8), false);
-    else {
+    else if (location.hash.length > 1) {
       const target = document.getElementById(location.hash.slice(1));
       if (target?.closest('.family-sources')) {
-        root.querySelector<HTMLDetailsElement>('.family-sources')!.open = true;
+        openAncestorDetails(target);
         target.scrollIntoView({ block: 'start' });
       }
     }
@@ -161,10 +179,12 @@ function initFamilyTree() {
       event.preventDefault(); closeProfile();
       setExpanded(false);
       const id = link.getAttribute('href')!.slice(1);
-      root.querySelector<HTMLDetailsElement>('.family-sources')!.open = true;
-      const target = document.getElementById(id)!;
-      history.pushState(null, '', `#${id}`); target.scrollIntoView({ block: 'start' });
-      target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true });
+      const target = document.getElementById(id);
+      if (target) {
+        openAncestorDetails(target);
+        history.pushState(null, '', `#${id}`); target.scrollIntoView({ block: 'start' });
+        target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true });
+      }
     } else if (link?.matches('.family-back')) {
       event.preventDefault(); closeProfile(); stage.focus({ preventScroll: true });
     }
@@ -233,12 +253,13 @@ function initFamilyTree() {
   }, { passive: false, signal });
 
   const pointers = new Map<number, { x: number; y: number }>();
+  let dragged = false;
   let panStart: { x: number; y: number; view: Viewport } | undefined;
   let pinch: { distance: number; anchorX: number; anchorY: number; scale: number } | undefined;
   const point = (event: PointerEvent) => { const rect = stage.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top }; };
   stage.addEventListener('pointerdown', event => {
-    if (event.button !== 0) return;
-    const p = point(event); pointers.set(event.pointerId, p); panStart = { ...p, view: { ...view } };
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    const p = point(event); pointers.set(event.pointerId, p); panStart = { ...p, view: { ...view } }; dragged = false;
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
       pinch = { distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), anchorX: (x - view.x) / view.scale, anchorY: (y - view.y) / view.scale, scale: view.scale };
@@ -251,20 +272,32 @@ function initFamilyTree() {
       const [a, b] = [...pointers.values()]; fitted = false;
       const scale = clampScale(pinch.scale * Math.hypot(a.x - b.x, a.y - b.y) / pinch.distance);
       view = { scale, x: (a.x + b.x) / 2 - pinch.anchorX * scale, y: (a.y + b.y) / 2 - pinch.anchorY * scale };
-      suppressClickUntil = Date.now() + 300;
-    } else if (panStart && Math.hypot(p.x - panStart.x, p.y - panStart.y) > 4) {
+      dragged = true; suppressClickUntil = Date.now() + 300;
+    } else if (panStart && (dragged || Math.hypot(p.x - panStart.x, p.y - panStart.y) > 4)) {
       fitted = false; view = { ...panStart.view, x: panStart.view.x + p.x - panStart.x, y: panStart.view.y + p.y - panStart.y };
-      suppressClickUntil = Date.now() + 300;
+      dragged = true; suppressClickUntil = Date.now() + 300;
     } else return;
-    stage.setPointerCapture(event.pointerId); stage.classList.add('is-panning'); paintView();
+    if (!stage.hasPointerCapture(event.pointerId)) { try { stage.setPointerCapture(event.pointerId); } catch {} }
+    stage.classList.add('is-panning'); paintView();
   }, { signal });
   const endPointer = (event: PointerEvent) => {
-    pointers.delete(event.pointerId); pinch = undefined; stage.classList.remove('is-panning');
+    if (stage.hasPointerCapture(event.pointerId)) { try { stage.releasePointerCapture(event.pointerId); } catch {} }
+    pointers.delete(event.pointerId); pinch = undefined;
+    if (pointers.size === 0) stage.classList.remove('is-panning');
+    view = { ...view, scale: clampScale(view.scale) };
     const remaining = [...pointers.values()][0]; panStart = remaining ? { ...remaining, view: { ...view } } : undefined;
+    if (dragged) suppressClickUntil = Date.now() + 300;
+    if (pointers.size === 0) dragged = false;
   };
   window.addEventListener('pointerup', endPointer, { signal });
   window.addEventListener('pointercancel', endPointer, { signal });
   const resize = new ResizeObserver(() => {
+    const area = size();
+    if (!area.width || !area.height) return;
+    if (needsInitialLayout) {
+      needsInitialLayout = false;
+      if (area.width < 600) { familyView(); return; }
+    }
     if (fitted) fit();
     else paintView();
   });
@@ -274,7 +307,13 @@ function initFamilyTree() {
   document.addEventListener('astro:before-swap', () => {
     closeProfile(); setExpanded(false); controller.abort(); resize.disconnect(); document.body.classList.remove('family-map-open'); delete root.dataset.initialized;
   }, { once: true, signal });
-  renderGraph(); if (size().width < 600) familyView(); readHash();
+  renderGraph();
+  const initialSize = size();
+  if (initialSize.width > 0 && initialSize.height > 0) {
+    needsInitialLayout = false;
+    if (initialSize.width < 600) familyView();
+  }
+  readHash();
 }
 
 document.addEventListener('astro:page-load', initFamilyTree);

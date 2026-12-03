@@ -270,7 +270,19 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
       import { initAtmosphere } from '../scripts/atmosphere';
       import { initFoley } from '../scripts/foley';
       // --- Scroll reveal (tiles/sections) ---
+      let revealObserver: IntersectionObserver | null = null;
+      let kineticObserver: IntersectionObserver | null = null;
+
+      function disconnectObservers() {
+        revealObserver?.disconnect();
+        revealObserver = null;
+        kineticObserver?.disconnect();
+        kineticObserver = null;
+      }
+
       function setupReveal() {
+        revealObserver?.disconnect();
+        revealObserver = null;
         const els = document.querySelectorAll('.reveal:not(.is-visible)');
         if (!('IntersectionObserver' in window) || els.length === 0) {
           document.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-visible'));
@@ -287,11 +299,14 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
           },
           { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
         );
+        revealObserver = io;
         els.forEach((el) => io.observe(el));
       }
 
       // --- Kinetic type: split [data-kinetic] elements into word spans ---
       function setupKineticType() {
+        kineticObserver?.disconnect();
+        kineticObserver = null;
         document.querySelectorAll('[data-kinetic]:not([data-kinetic-done])').forEach((el) => {
           const text = el.textContent ?? '';
           const words = text.split(/(\s+)/);
@@ -327,6 +342,7 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
           },
           { threshold: 0.1 }
         );
+        kineticObserver = io;
         kineticEls.forEach((el) => io.observe(el));
       }
 
@@ -472,6 +488,7 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
         setupColophonEgg();
       }
 
+      document.addEventListener('astro:before-swap', disconnectObservers);
       document.addEventListener('astro:page-load', initAll);
     </script>
   </body>

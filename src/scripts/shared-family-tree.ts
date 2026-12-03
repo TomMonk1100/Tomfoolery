@@ -70,12 +70,16 @@ function init(){
       for(const node of members){const person=sharedById[node.id],li=document.createElement('li'),button=document.createElement('button'),name=document.createElement('strong'),dates=document.createElement('span'),badge=document.createElement('small');button.type='button';button.dataset.sharedOpen=node.id;name.textContent=mapPersonLabel(node.id);dates.textContent=lifeYears(person.dates)||'Dates not recorded';badge.textContent=person.kind==='unknown'?'Research gap':personBadge(node.id);button.append(name,dates,badge);for(const edge of graph.edges.filter(e=>e.to===node.id&&(e.role==='raised'||e.role==='biological'))){const role=document.createElement('small');role.textContent=`${edge.role==='raised'?'Raised by':'Biological father'}: ${preferredName(edge.from)}`;button.append(role);}if(node.id===focus)button.setAttribute('aria-current','true');li.append(button);ul.append(li);}section.append(ul);list.append(section);}
     fit();if(size().width<600&&!options.whole&&!compact){center(focus);view.y+=70;paint();}
   }
-  function refocus(id:string){if(!sharedById[id]&&browsePeople[id]){mode='family';sharedById=explorerPeople(mode,gapInput.checked);}if(!sharedById[id])return;focus=id;options.whole=false;if(depth.value==='all'){depth.value='2';options.ancestors=2;}dialog.close();popup.hidden=true;search.value='';const url=new URL(location.href);url.searchParams.set('focus',id);history.replaceState(null,'',url);draw();}
+  let openRequestId=0;
+  const openAncestorDetails=(el:Element|null)=>{for(let node:Element|null=el;node&&node!==document.body;node=node.parentElement)if(node instanceof HTMLDetailsElement)node.open=true;};
+  function refocus(id:string){if(!sharedById[id]&&browsePeople[id]){mode='family';sharedById=explorerPeople(mode,gapInput.checked);}if(!sharedById[id])return;openRequestId++;focus=id;options.whole=false;if(depth.value==='all'){depth.value='2';options.ancestors=2;}dialog.close();popup.hidden=true;search.value='';const url=new URL(location.href);url.searchParams.set('focus',id);history.replaceState(null,'',url);draw();}
   function selectPanel(name:string){root.querySelectorAll<HTMLElement>('[data-panel]').forEach(panel=>panel.hidden=panel.dataset.panel!==name);root.querySelectorAll<HTMLButtonElement>('[data-panel-tab]').forEach(button=>{button.setAttribute('aria-selected',String(button.dataset.panelTab===name));button.tabIndex=button.dataset.panelTab===name?0:-1;});}
   async function openPerson(id:string){
-    const p=sharedById[id]||browsePeople[id];if(!p)return;selected=id;
-    if(p.kind!=='unknown'&&!panels[id]){try{const response=await fetch(`/family/details/${encodeURIComponent(id)}.json`,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw new Error('Details unavailable');panels[id]=await response.json();}catch{if(selected!==id)return;}}
-    if(selected!==id||!root.isConnected)return;const data=panels[id];
+    const p=sharedById[id]||browsePeople[id];if(!p)return;
+    const requestId=++openRequestId;
+    selected=id;
+    if(p.kind!=='unknown'&&!panels[id]){try{const response=await fetch(`/family/details/${encodeURIComponent(id)}.json`,{credentials:'same-origin',cache:'no-store'});if(!response.ok)throw new Error('Details unavailable');panels[id]=await response.json();}catch{if(requestId!==openRequestId||selected!==id)return;}}
+    if(requestId!==openRequestId||selected!==id||!root.isConnected)return;const data=panels[id];
     get('[data-shared-person-name]').textContent=p.kind==='unknown'?'Unfilled parent position':preferredName(id);
     get('[data-shared-dates]').textContent=lifeYears(p.dates)||'Dates not recorded';get('[data-shared-kind]').textContent=p.kind==='unknown'?'Research gap':personBadge(id);
     get('[data-shared-provenance]').textContent='Evidence labels apply to specific connections. Recorded dates, aliases and other claims may still need corroboration.';
@@ -101,9 +105,23 @@ function init(){
     if(mode==='supported'){const note=document.createElement('p');note.textContent='Connections below include the recorded family account for comparison. Only supported connections are drawn in Supported ancestry.';relatives.prepend(note);}
     selectPanel('biography');popup.hidden=true;if(!dialog.open)dialog.showModal();get('[data-shared-person-name]').focus({preventScroll:true});
   }
-  root.addEventListener('click',e=>{if(!(e.target instanceof Element))return;if(e.target.closest('a[href="#italian-research"]')){const section=document.getElementById('italian-research') as HTMLDetailsElement;section.open=true;}const t=e.target.closest<HTMLElement>('[data-shared-person],[data-shared-open],[data-shared-focus]');if(t&&e instanceof MouseEvent&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();if(Date.now()<suppress)return;const id=t.dataset.sharedPerson||t.dataset.sharedOpen||t.dataset.sharedFocus!;if(t.dataset.sharedFocus){refocus(id);}else openPerson(id);}}, {signal});
+  root.addEventListener('click',e=>{if(!(e.target instanceof Element))return;if(e.target.closest('a[href="#italian-research"]')){openAncestorDetails(document.getElementById('italian-research'));}const t=e.target.closest<HTMLElement>('[data-shared-person],[data-shared-open],[data-shared-focus]');if(t&&e instanceof MouseEvent&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){e.preventDefault();if(Date.now()<suppress)return;const id=t.dataset.sharedPerson||t.dataset.sharedOpen||t.dataset.sharedFocus!;if(t.dataset.sharedFocus){refocus(id);}else openPerson(id);}}, {signal});
   get('[data-shared-profile]').addEventListener('click',()=>dialog.close(),{signal});
-  dialog.addEventListener('click',e=>{if(e.target instanceof Element){const link=e.target.closest<HTMLAnchorElement>('a[href]');if(link&&(link.dataset.connectionEvidence||new URL(link.href,location.href).hash))dialog.close();}},{signal});
+  dialog.addEventListener('close',()=>{openRequestId++;},{signal});
+  dialog.addEventListener('click',e=>{if(e.target===dialog){dialog.close();return;}if(e.target instanceof Element){const link=e.target.closest<HTMLAnchorElement>('a[href]');if(link&&(link.dataset.connectionEvidence||new URL(link.href,location.href).hash)){dialog.close();if(expanded&&new URL(link.href,location.href).pathname===location.pathname)fullscreen(false);}}},{signal});
+  document.addEventListener('click',e=>{
+    if(e.target instanceof Node&&!get('.family-search-wrap').contains(e.target))popup.hidden=true;
+    if(e.defaultPrevented||!(e.target instanceof Element)||!(e instanceof MouseEvent)||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
+    const link=e.target.closest<HTMLAnchorElement>('a[href]');if(!link)return;
+    let url:URL;try{url=new URL(link.href,location.href);}catch{return;}
+    if(url.origin!==location.origin||url.pathname!==location.pathname||url.hash.length<=1)return;
+    let id:string;try{id=decodeURIComponent(url.hash.slice(1));}catch{id=url.hash.slice(1);}
+    const target=document.getElementById(id);if(!target)return;
+    const wasExpanded=expanded;
+    if(expanded&&(explorer.contains(link)||dialog.contains(link)))fullscreen(false);
+    openAncestorDetails(target);
+    if(wasExpanded||location.hash===url.hash)requestAnimationFrame(()=>target.scrollIntoView({block:'center'}));
+  },{signal});
   root.querySelectorAll<HTMLButtonElement>('[data-panel-tab]').forEach((button,index)=>{button.addEventListener('click',()=>selectPanel(button.dataset.panelTab!),{signal});button.addEventListener('keydown',e=>{const tabs=Array.from(root.querySelectorAll<HTMLButtonElement>('[data-panel-tab]'));let next=index;if(e.key==='ArrowRight')next=(index+1)%tabs.length;else if(e.key==='ArrowLeft')next=(index+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;e.preventDefault();selectPanel(tabs[next].dataset.panelTab!);tabs[next].focus();},{signal});});
   get('[data-back-to-me]').addEventListener('click',()=>{options={...SHARED_DEFAULT};depth.value='2';children.checked=true;siblings.checked=false;refocus(ADAM);},{signal});
   get('[data-compact-toggle]').addEventListener('click',()=>setCompact(!compact),{signal});
@@ -129,19 +147,21 @@ function init(){
   stage.addEventListener('pointermove',e=>{
     if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pointers.size===2&&pinch){const[a,b]=[...pointers.values()],r=stage.getBoundingClientRect(),scale=sharedScale(pinch.scale*Math.hypot(a.x-b.x,a.y-b.y)/pinch.distance);view={scale,x:(a.x+b.x)/2-r.left-pinch.anchorX*scale,y:(a.y+b.y)/2-r.top-pinch.anchorY*scale};}
-    else if(panStart&&Math.hypot(e.clientX-panStart.x,e.clientY-panStart.y)>4){view={...panStart.view,x:panStart.view.x+e.clientX-panStart.x,y:panStart.view.y+e.clientY-panStart.y};}
+    else if(panStart&&(dragged||Math.hypot(e.clientX-panStart.x,e.clientY-panStart.y)>4)){view={...panStart.view,x:panStart.view.x+e.clientX-panStart.x,y:panStart.view.y+e.clientY-panStart.y};}
     else return;
-    fitted=false;dragged=true;suppress=Date.now()+300;stage.setPointerCapture(e.pointerId);stage.classList.add('is-panning');paint();
+    fitted=false;dragged=true;suppress=Date.now()+300;
+    if(!stage.hasPointerCapture(e.pointerId)){try{stage.setPointerCapture(e.pointerId);}catch{}}
+    stage.classList.add('is-panning');paint();
   },{signal});
-  const endPointer=(e:PointerEvent)=>{if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);pointers.delete(e.pointerId);pinch=undefined;stage.classList.remove('is-panning');const remaining=[...pointers.values()][0];panStart=remaining?{...remaining,view:{...view}}:undefined;if(dragged)suppress=Date.now()+300;};
+  const endPointer=(e:PointerEvent)=>{if(stage.hasPointerCapture(e.pointerId)){try{stage.releasePointerCapture(e.pointerId);}catch{}}pointers.delete(e.pointerId);pinch=undefined;if(pointers.size===0)stage.classList.remove('is-panning');const bounds=size();if(bounds.width&&bounds.height)view=constrainSharedViewport(view,bounds,graph);const remaining=[...pointers.values()][0];panStart=remaining?{...remaining,view:{...view}}:undefined;if(dragged)suppress=Date.now()+300;if(pointers.size===0)dragged=false;};
   window.addEventListener('pointerup',endPointer,{signal});window.addEventListener('pointercancel',endPointer,{signal});
-  stage.addEventListener('wheel',e=>{e.preventDefault();const delta=sharedWheelPixels(e,stage.clientHeight);if(e.ctrlKey||e.metaKey){const r=stage.getBoundingClientRect();zoom(view.scale*Math.exp(-delta.y*.003),{x:e.clientX-r.left,y:e.clientY-r.top});}else{view.x-=delta.x;view.y-=delta.y;fitted=false;paint();}},{signal,passive:false});
+  stage.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey&&!expanded)return;e.preventDefault();const delta=sharedWheelPixels(e,stage.clientHeight);if(e.ctrlKey||e.metaKey){const r=stage.getBoundingClientRect();zoom(view.scale*Math.exp(-delta.y*.003),{x:e.clientX-r.left,y:e.clientY-r.top});}else{view.x-=delta.x;view.y-=delta.y;fitted=false;paint();}},{signal,passive:false});
   const explorer=get('.family-explorer'),marker=document.createComment('shared family position');explorer.before(marker);const full=document.createElement('dialog');full.className='family-fullscreen-host';full.setAttribute('aria-label','Full screen family tree');root.append(full);let expanded=false;
-  function fullscreen(on:boolean){expanded=on;if(on){full.append(explorer,dialog);full.showModal();explorer.classList.add('family-expanded');document.body.classList.add('family-map-open');}else{marker.after(explorer);root.append(dialog);explorer.classList.remove('family-expanded');full.close();document.body.classList.remove('family-map-open');}get('[data-shared-fullscreen]').textContent=on?'Exit full screen':'Full screen';requestAnimationFrame(()=>{fit();if(size().width<600&&!options.whole){center(focus);view.y+=70;paint();}});}
+  function fullscreen(on:boolean){expanded=on;if(on){full.append(explorer,dialog);full.showModal();explorer.classList.add('family-expanded');document.body.classList.add('family-map-open');}else{marker.after(explorer);root.append(dialog);explorer.classList.remove('family-expanded');full.close();document.body.classList.remove('family-map-open');}get('[data-shared-fullscreen]').textContent=on?'Exit full screen':'Full screen';requestAnimationFrame(()=>{if(!compact){fit();if(size().width<600&&!options.whole){center(focus);view.y+=70;paint();}}});}
   get('[data-shared-fullscreen]').addEventListener('click',()=>fullscreen(!expanded),{signal});full.addEventListener('cancel',e=>{e.preventDefault();fullscreen(false);},{signal});
   const observer=new ResizeObserver(()=>{if(fitted)fit();else paint();});observer.observe(stage);setCompact(compact);draw();
-  const revealMapGap=()=>{const target=document.getElementById(location.hash.slice(1));if(!target)return;for(let parent=target.parentElement;parent;parent=parent.parentElement)if(parent instanceof HTMLDetailsElement)parent.open=true;target.scrollIntoView({block:'center'});};
+  const revealMapGap=()=>{const hash=location.hash.slice(1);if(!hash)return;const target=document.getElementById(hash);if(!target)return;openAncestorDetails(target);target.scrollIntoView({block:'center'});};
   window.addEventListener('hashchange',revealMapGap,{signal});revealMapGap();
-  document.addEventListener('astro:before-swap',()=>{controller.abort();if(frame)cancelAnimationFrame(frame);observer.disconnect();dialog.close();full.close();document.body.classList.remove('family-map-open');},{once:true});
+  document.addEventListener('astro:before-swap',()=>{if(expanded)fullscreen(false);controller.abort();if(frame)cancelAnimationFrame(frame);observer.disconnect();dialog.close();full.close();document.body.classList.remove('family-map-open');delete root.dataset.initialized;},{once:true});
 }
 init();document.addEventListener('astro:page-load',init);

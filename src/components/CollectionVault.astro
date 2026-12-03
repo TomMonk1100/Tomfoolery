@@ -115,7 +115,7 @@ const displayHits = (vault.cards as VaultCard[])
 
 const clientPayload = JSON.stringify({
   sets: setsPayload,
-});
+}).replace(/</g, '\\u003c');
 ---
 
 <section class="vault-gallery" id="card-vault" aria-labelledby="vault-gallery-heading">
@@ -172,7 +172,7 @@ const clientPayload = JSON.stringify({
   <div class="shelf-browser">
     <div class="shelf-browser__head">
       <div>
-        <span class="editorial-kicker">All {vault.setCount} sets · {vault.totalCards.toLocaleString()} cards</span>
+        <span class="editorial-kicker">All {setsPayload.length} sets · {vault.totalCards.toLocaleString()} cards</span>
         <h3>Switch binders or search the vault.</h3>
       </div>
 
@@ -181,6 +181,7 @@ const clientPayload = JSON.stringify({
           type="search"
           class="shelf-search"
           placeholder="Search any card, set, or #number…"
+          aria-label="Search cards, sets, or rarities"
           data-vault-search
           autocomplete="off"
         />
@@ -189,12 +190,12 @@ const clientPayload = JSON.stringify({
 
     <div class="shelf-filters" role="group" aria-label="Filter sets">
       <button type="button" class="shelf-pill is-active" data-shelf-filter="major" aria-pressed="true">Major sets</button>
-      <button type="button" class="shelf-pill" data-shelf-filter="all" aria-pressed="false">All {vault.setCount} sets</button>
+      <button type="button" class="shelf-pill" data-shelf-filter="all" aria-pressed="false">All {setsPayload.length} sets</button>
       <button type="button" class="shelf-pill" data-shelf-filter="hits" aria-pressed="false">Hits &amp; holos</button>
       <button type="button" class="shelf-pill" data-shelf-filter="small" aria-pressed="false">Small &amp; singles</button>
     </div>
 
-    <p class="shelf-status" data-vault-status></p>
+    <p class="shelf-status" data-vault-status aria-live="polite"></p>
 
     <div class="shelf-grid" data-shelf-grid></div>
   </div>
@@ -262,7 +263,13 @@ const clientPayload = JSON.stringify({
   function makeFallbackSleeve(card: CompactCard, setName: string): HTMLElement {
     const el = document.createElement('div');
     el.className = 'sleeve-fallback';
-    el.innerHTML = `<span>${card.num ? '#' + card.num : 'SEALED'}</span><strong>${card.n}</strong><span>${setName}</span>`;
+    const numSpan = document.createElement('span');
+    numSpan.textContent = card.num ? `#${card.num}` : 'SEALED';
+    const nameEl = document.createElement('strong');
+    nameEl.textContent = card.n;
+    const setSpan = document.createElement('span');
+    setSpan.textContent = setName;
+    el.append(numSpan, nameEl, setSpan);
     return el;
   }
 
@@ -305,13 +312,29 @@ const clientPayload = JSON.stringify({
     let showAllInStage = false;
     let lightboxCards: Array<{ setName: string; card: CompactCard }> = [];
     let lightboxIdx = 0;
+    let lightboxTrigger: HTMLElement | null = null;
+    const closeBtn = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-close]');
+    const lbPrev = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
+    const lbNext = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-next]');
+
+    function syncFilterPills(): void {
+      filterButtons.forEach((b) => {
+        const active = b.dataset.shelfFilter === activeFilter;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    }
 
     function openLightbox(items: Array<{ setName: string; card: CompactCard }>, idx: number): void {
       if (!lightbox || !items.length) return;
       lightboxCards = items;
       lightboxIdx = idx;
       renderLightbox();
-      if (!lightbox.open) lightbox.showModal();
+      if (!lightbox.open) {
+        lightboxTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        lightbox.showModal();
+        closeBtn?.focus();
+      }
     }
 
     function renderLightbox(): void {
@@ -349,6 +372,7 @@ const clientPayload = JSON.stringify({
       }
 
       if (factsEl) {
+        factsEl.replaceChildren();
         const rows: Array<[string, string]> = [
           ['Card #', item.card.num || 'Sealed'],
           ['Rarity', item.card.r || '—'],
@@ -357,7 +381,15 @@ const clientPayload = JSON.stringify({
           ['Grade', item.card.g || 'Ungraded'],
           ['Quantity', `×${item.card.q || 1}`],
         ];
-        factsEl.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+        for (const [k, v] of rows) {
+          const row = document.createElement('div');
+          const dt = document.createElement('dt');
+          dt.textContent = k;
+          const dd = document.createElement('dd');
+          dd.textContent = v;
+          row.append(dt, dd);
+          factsEl.append(row);
+        }
       }
     }
 
@@ -481,7 +513,12 @@ const clientPayload = JSON.stringify({
         list = sets.filter(
           (s) =>
             s.name.toLowerCase().includes(q) ||
-            s.cards.some((c) => c.n.toLowerCase().includes(q) || c.num.toLowerCase().includes(q))
+            s.cards.some(
+              (c) =>
+                c.n.toLowerCase().includes(q) ||
+                c.num.toLowerCase().includes(q) ||
+                c.r.toLowerCase().includes(q)
+            )
         );
       } else if (activeFilter === 'major') {
         list = sets.filter((s) => s.totalQty >= 10 || s.badge !== null);
@@ -526,18 +563,23 @@ const clientPayload = JSON.stringify({
 
         const meta = document.createElement('div');
         meta.className = 'shelf-binder__meta';
-        const badgeHtml =
-          s.badge === 'active'
-            ? '<span class="shelf-tag is-active">Active</span>'
-            : s.badge === 'complete'
-              ? '<span class="shelf-tag is-done">✓ Done</span>'
-              : '';
-        meta.innerHTML = `${badgeHtml}<strong>${s.name}</strong><span>${s.totalQty} cards · ${s.uniqueCount} unique</span>`;
+        if (s.badge === 'active' || s.badge === 'complete') {
+          const tag = document.createElement('span');
+          tag.className = s.badge === 'active' ? 'shelf-tag is-active' : 'shelf-tag is-done';
+          tag.textContent = s.badge === 'active' ? 'Active' : '✓ Done';
+          meta.append(tag);
+        }
+        const nameStrong = document.createElement('strong');
+        nameStrong.textContent = s.name;
+        const countSpan = document.createElement('span');
+        countSpan.textContent = `${s.totalQty} cards · ${s.uniqueCount} unique`;
+        meta.append(nameStrong, countSpan);
 
         card.append(fan, meta);
         card.addEventListener('click', () => {
           activeSetName = s.name;
           if (activeFilter === 'hits') activeFilter = 'major';
+          syncFilterPills();
           if (searchInput) searchInput.value = '';
           page = 0;
           showAllInStage = false;
@@ -605,6 +647,7 @@ const clientPayload = JSON.stringify({
       activeSetName = setName;
       if (searchInput) searchInput.value = '';
       if (activeFilter === 'hits') activeFilter = 'major';
+      syncFilterPills();
       page = 0;
       showAllInStage = false;
       renderStage();
@@ -616,11 +659,8 @@ const clientPayload = JSON.stringify({
     for (const btn of filterButtons) {
       const h = () => {
         activeFilter = (btn.dataset.shelfFilter || 'major') as typeof activeFilter;
-        filterButtons.forEach((b) => {
-          const active = b.dataset.shelfFilter === activeFilter;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-pressed', String(active));
-        });
+        if (searchInput && searchInput.value) searchInput.value = '';
+        syncFilterPills();
         page = 0;
         renderStage();
         renderShelf();
@@ -637,24 +677,32 @@ const clientPayload = JSON.stringify({
         const setObj = sets.find((s) => s.name === sName);
         if (!setObj) return;
         const items = setObj.cards.map((c) => ({ setName: setObj.name, card: c }));
-        const idx = Math.max(0, setObj.cards.findIndex((c) => c.number === num));
+        const idx = Math.max(0, setObj.cards.findIndex((c) => c.num === num));
         openLightbox(items, idx);
       };
       btn.addEventListener('click', h);
       hitHandlers.push(() => btn.removeEventListener('click', h));
     }
 
-    const closeBtn = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-close]');
-    const lbPrev = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
-    const lbNext = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-next]');
     const onClose = () => lightbox?.close();
+    const onDialogClose = () => {
+      if (lightboxTrigger && lightboxTrigger.isConnected) {
+        lightboxTrigger.focus();
+      }
+      lightboxTrigger = null;
+    };
     const onLbPrev = () => { lightboxIdx = (lightboxIdx - 1 + lightboxCards.length) % lightboxCards.length; renderLightbox(); };
     const onLbNext = () => { lightboxIdx = (lightboxIdx + 1) % lightboxCards.length; renderLightbox(); };
     const onDialogClick = (e: MouseEvent) => { if (e.target === lightbox) lightbox?.close(); };
     const onKeyDown = (e: KeyboardEvent) => {
       if (!lightbox?.open) return;
-      if (e.key === 'ArrowLeft') onLbPrev();
-      else if (e.key === 'ArrowRight') onLbNext();
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        onLbPrev();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        onLbNext();
+      }
     };
 
     searchInput?.addEventListener('input', onSearch);
@@ -667,6 +715,7 @@ const clientPayload = JSON.stringify({
     lbPrev?.addEventListener('click', onLbPrev);
     lbNext?.addEventListener('click', onLbNext);
     lightbox?.addEventListener('click', onDialogClick);
+    lightbox?.addEventListener('close', onDialogClose);
     artEl?.addEventListener('mousemove', onArtMove);
     artEl?.addEventListener('mouseleave', onArtLeave);
     window.addEventListener('keydown', onKeyDown);
@@ -674,11 +723,23 @@ const clientPayload = JSON.stringify({
     renderStage();
     renderShelf();
 
+    let pullTimer: number | null = null;
     if (new URLSearchParams(window.location.search).get('pull') === '1') {
-      setTimeout(onRandomPull, 120);
+      pullTimer = window.setTimeout(onRandomPull, 120);
     }
 
+    const onBeforeSwap = () => {
+      cleanupVault?.();
+      cleanupVault = null;
+    };
+    document.addEventListener('astro:before-swap', onBeforeSwap, { once: true });
+
     cleanupVault = () => {
+      if (pullTimer !== null) {
+        window.clearTimeout(pullTimer);
+        pullTimer = null;
+      }
+      document.removeEventListener('astro:before-swap', onBeforeSwap);
       searchInput?.removeEventListener('input', onSearch);
       stagePrev?.removeEventListener('click', onPrevPage);
       stageNext?.removeEventListener('click', onNextPage);
@@ -689,6 +750,7 @@ const clientPayload = JSON.stringify({
       lbPrev?.removeEventListener('click', onLbPrev);
       lbNext?.removeEventListener('click', onLbNext);
       lightbox?.removeEventListener('click', onDialogClick);
+      lightbox?.removeEventListener('close', onDialogClose);
       artEl?.removeEventListener('mousemove', onArtMove);
       artEl?.removeEventListener('mouseleave', onArtLeave);
       window.removeEventListener('keydown', onKeyDown);

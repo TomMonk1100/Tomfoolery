@@ -49,7 +49,7 @@ function fmt(date: Date) {
         autocomplete="off"
         class="mt-2 w-full bg-surface border border-line px-3 py-2 font-mono text-sm focus:outline-none focus:border-accent"
       />
-      <div id="search-status" class="mt-2 font-mono text-xs text-muted"></div>
+      <div id="search-status" class="mt-2 font-mono text-xs text-muted" role="status" aria-live="polite"></div>
       <ul id="search-results" class="mt-2 space-y-3"></ul>
     </div>
 
@@ -132,22 +132,32 @@ function fmt(date: Date) {
       return out + esc(raw.slice(last));
     }
 
+    let archiveSearchCleanup: (() => void) | null = null;
+    let archiveSearchHooksBound = false;
+
     function setupSearch() {
+      archiveSearchCleanup?.();
+      archiveSearchCleanup = null;
+
       const input = document.getElementById('archive-search') as HTMLInputElement | null;
       const status = document.getElementById('search-status');
       const list = document.getElementById('search-results');
       if (!input || !status || !list || input.dataset.ready) return;
       input.dataset.ready = 'true';
 
-      let timer: number;
+      let timer = 0;
+      let searchReqId = 0;
+      const controller = new AbortController();
       input.addEventListener('input', () => {
         clearTimeout(timer);
+        const reqId = ++searchReqId;
         timer = window.setTimeout(async () => {
           const q = input.value.trim().toLowerCase();
           list.innerHTML = '';
           if (q.length < 2) { status.textContent = ''; return; }
           status.textContent = 'digging through the vault…';
           await loadCorpus();
+          if (reqId !== searchReqId) return;
           if (!corpus) { status.textContent = 'could not load archive data.'; return; }
 
           const blogHits = corpus.blog.filter(
@@ -178,10 +188,24 @@ function fmt(date: Date) {
           status.textContent = `${blogHits.length} blog post${blogHits.length === 1 ? '' : 's'}, ${tweetHits.length} tweet${tweetHits.length === 1 ? '' : 's'}${blogHits.length > 10 || tweetHits.length > 40 ? ' (showing first matches)' : ''}`;
           list.innerHTML = shown.join('');
         }, 250);
-      });
+      }, { signal: controller.signal });
+
+      archiveSearchCleanup = () => {
+        clearTimeout(timer);
+        searchReqId += 1;
+        controller.abort();
+        delete input.dataset.ready;
+      };
     }
 
-    document.addEventListener('astro:page-load', setupSearch);
+    if (!archiveSearchHooksBound) {
+      archiveSearchHooksBound = true;
+      document.addEventListener('astro:page-load', setupSearch);
+      document.addEventListener('astro:before-swap', () => {
+        archiveSearchCleanup?.();
+        archiveSearchCleanup = null;
+      });
+    }
     setupSearch();
 
     function setupArchiveYear() {
