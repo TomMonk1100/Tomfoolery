@@ -81,12 +81,12 @@ export const UPGRADES: UpgradeDef[] = [
 ];
 
 export const PAINTS: PaintDef[] = [
-  { id: 'paint_classic',  name: 'Classic Cream',  price: 0,    hullTop: '#F4EBDA', hullBot: '#D9C6A3', stroke: '#C97B3D' },
-  { id: 'paint_midnight', name: 'Midnight Iron',  price: 250,  hullTop: '#B8C4D4', hullBot: '#5E6B7E', stroke: '#7BA7C7' },
-  { id: 'paint_jalapeno', name: 'Jalapeño Fresh', price: 250,  hullTop: '#D9E8B8', hullBot: '#7C8F5C', stroke: '#94B03D' },
-  { id: 'paint_copper',   name: 'Sunset Copper',  price: 350,  hullTop: '#F0C8A0', hullBot: '#C97B3D', stroke: '#8a4a20' },
-  { id: 'paint_violet',   name: 'Royal Violet',   price: 500,  hullTop: '#D8C4E8', hullBot: '#9B6BB3', stroke: '#B07BD6' },
-  { id: 'paint_gold',     name: 'Gold Standard',  price: 1500, hullTop: '#FFE9B0', hullBot: '#D9A441', stroke: '#FFC94A' },
+  { id: 'paint_classic',  name: 'Apollo Ceramic', price: 0,    hullTop: '#FCF8EE', hullBot: '#D6CEBC', stroke: '#E8A849' },
+  { id: 'paint_midnight', name: 'Midnight Iron',  price: 250,  hullTop: '#C4D4E8', hullBot: '#5E728C', stroke: '#74C0FC' },
+  { id: 'paint_jalapeno', name: 'Jalapeño Fresh', price: 250,  hullTop: '#E2F2C2', hullBot: '#749854', stroke: '#9CE056' },
+  { id: 'paint_copper',   name: 'Sunset Copper',  price: 350,  hullTop: '#F8D0A8', hullBot: '#C97238', stroke: '#F09D51' },
+  { id: 'paint_violet',   name: 'Royal Violet',   price: 500,  hullTop: '#E2CEF2', hullBot: '#8D5CA8', stroke: '#C68BF0' },
+  { id: 'paint_gold',     name: 'Gold Standard',  price: 1500, hullTop: '#FFF0B8', hullBot: '#D9A441', stroke: '#FFD460' },
 ];
 
 export const TRAILS: TrailDef[] = [
@@ -99,10 +99,10 @@ export const TRAILS: TrailDef[] = [
 ];
 
 export const SKIES: SkyDef[] = [
-  { id: 'sky_hearthwood', name: 'Hearthwood',     price: 0,   top: '#101724', mid: '#202b35', bot: '#362419', star: '#F4EBDA' },
-  { id: 'sky_bloodmoon',  name: 'Blood Moon',     price: 400, top: '#241010', mid: '#1a0d0d', bot: '#120a0a', star: '#F4D8D8', planet: ['#a04a30', '#401812'] },
-  { id: 'sky_emerald',    name: 'Emerald Nebula', price: 400, top: '#0e1a12', mid: '#0d150e', bot: '#0a100b', star: '#D8F4DD', planet: ['#4a7c5a', '#16301e'] },
-  { id: 'sky_void',       name: 'The Deep Void',  price: 700, top: '#0a0a12', mid: '#08080e', bot: '#06060a', star: '#E8E8FF', planet: ['#3a3a5a', '#12121f'] },
+  { id: 'sky_hearthwood', name: 'Twilight Basin', price: 0,   top: '#070B19', mid: '#162547', bot: '#56384B', star: '#FFF7E8', planet: ['#F0B078', '#4F2D4B'] },
+  { id: 'sky_bloodmoon',  name: 'Blood Moon',     price: 400, top: '#140812', mid: '#321422', bot: '#682B2B', star: '#FFE0D8', planet: ['#E06A4A', '#44161D'] },
+  { id: 'sky_emerald',    name: 'Emerald Nebula', price: 400, top: '#061216', mid: '#0F2A33', bot: '#244A47', star: '#DCFCE7', planet: ['#6AD4A8', '#153A34'] },
+  { id: 'sky_void',       name: 'The Deep Void',  price: 700, top: '#05060F', mid: '#0E1226', bot: '#212242', star: '#E8ECFF', planet: ['#8896D8', '#1C1E3C'] },
 ];
 
 export const ACHIEVEMENTS: AchievementDef[] = [

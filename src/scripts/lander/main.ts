@@ -42,9 +42,14 @@ import { AudioEngine } from './audio/sfx';
 import { MusicEngine } from './audio/music';
 import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
 import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawBonusPad, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
-import { updateHud as updateHudEl, drawAbilityPips } from './render/hud';
+import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud } from './render/hud';
 import { evaluateLanding } from './landing';
-import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, generateThermalVents, predictBallisticTrajectory, dailySeedForDate, type SignalRelay, type ThermalVent } from './scoring';
+import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, findPendingSynergies, UPGRADE_SYNERGIES, generateThermalVents, predictBallisticTrajectory, dailySeedForDate, type SignalRelay, type ThermalVent } from './scoring';
+import {
+  CHASSIS_LIST, CHARM_LIST, getChassis, getCharm, rankForXp,
+  defaultMetaState, sanitizeMetaState, advanceContracts, pickRadioChatter, recordDiscovery,
+  type MetaState, type ChassisId, type CharmId, type ContractEvent,
+} from './meta';
 import { upgradeListHtml, shopItemHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
 import { crashAdvice, flightLessonHtml, type LandingFailure } from './ui/mission';
 import { loadJSON, bestFor as bestForStored, saveBest, fetchLeaderboard as fetchLeaderboardRemote, submitScore as submitScoreRemote, writeSchemaTag } from './persistence';
@@ -53,7 +58,7 @@ import {
   createNoodlePile, checkNoodleSquish, applyNoodleSquish, NOODLE_SQUISH_VY, NoodlePool, decayNoodlePile,
 } from './noodles';
 import { LayerCache, blitSky, blitStars, blitRidge, blitTerrain } from './render/layers';
-import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, type ShockwaveRing, type FloatingCallout } from './render/fx';
+import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, type ShockwaveRing, type FloatingCallout } from './render/fx';
 import { DegradationGuard, parallaxTransform } from './perf';
 import type {
   UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile, Particle,
@@ -362,6 +367,64 @@ export function initLanderGame(root: HTMLElement) {
   let pilotName = '';
   try { pilotName = localStorage.getItem('lander-pilot') || ''; } catch (e) {}
 
+  // --- Meta Progression: Pilot Rank, Ship Chassis, Co-Pilot Charms, Contracts & Codex ---
+  let meta: MetaState = sanitizeMetaState(loadJSON('lander-meta-v1', defaultMetaState()));
+  function saveMeta() {
+    try { localStorage.setItem('lander-meta-v1', JSON.stringify(meta)); } catch (e) {}
+  }
+  const activeChassis = () => getChassis(meta.chassis);
+  const activeCharm = () => getCharm(meta.charm);
+  function grantXp(amount: number) {
+    if (amount <= 0) return;
+    const before = rankForXp(meta.xp).current.level;
+    meta.xp += Math.round(amount);
+    const after = rankForXp(meta.xp).current;
+    saveMeta();
+    if (after.level > before) {
+      const promoBonus = after.level * 50;
+      stardustAdd(promoBonus);
+      toasts.push({ text: `🎖 RANK UP: ${after.badge} ${after.title}! +${promoBonus}✨`, t: 4.8 });
+      audio.raritySting(4);
+    }
+  }
+  function processContracts(ev: ContractEvent) {
+    const done = advanceContracts(meta, ev);
+    if (done.length > 0) {
+      for (const c of done) {
+        stardustAdd(c.rewardDust);
+        grantXp(c.rewardXp);
+        toasts.push({ text: `📋 CONTRACT: ${c.title} (+${c.rewardDust}✨)`, t: 4.2 });
+      }
+      audio.raritySting(3);
+    }
+    saveMeta();
+  }
+  function applyChassisAndCharmStats() {
+    const ch = activeChassis();
+    const cm = activeCharm();
+    stats.maxFuel = Math.max(40, stats.maxFuel + ch.fuelBonus);
+    stats.landingSpeedTol = Math.max(25, stats.landingSpeedTol * ch.speedTolMult);
+    stats.rotMult = Math.max(0.4, stats.rotMult * ch.rotMult * (1 + cm.rotBonus));
+    stats.thrustPower = Math.max(80, stats.thrustPower * ch.thrustMult);
+    stats.massSum += ch.massDelta;
+    stats.padBonus += cm.padBonusExtra;
+    stats.fuelRegen += ch.passiveFuelRegen;
+  }
+
+  let activeRadioLine = '';
+  let lastLandingSummary: {
+    grade: 'S' | 'A' | 'B';
+    gradeLabel: string;
+    tags: string[];
+    streak: number;
+    streakMult: number;
+    payout: number;
+    xpGained: number;
+    radioLine: string;
+  } | null = null;
+  let rerollUsedThisOffer = false;
+  let activeShopTab: 'chassis' | 'charms' | 'cosmetics' | 'codex' = 'chassis';
+
   // --- Global leaderboard client (Netlify Function + Blobs at /api/scores).
   // Fully optional: if the endpoint isn't there, everything degrades to
   // local bests and the leaderboard screen says so.
@@ -602,8 +665,14 @@ export function initLanderGame(root: HTMLElement) {
       if (!restoreFocus && document.activeElement instanceof HTMLElement) restoreFocus = document.activeElement;
       overlay.classList.remove('hidden');
       overlayContent.innerHTML = html;
-      const initialFocus = overlayContent.querySelector<HTMLElement>('[data-autofocus], button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
-      initialFocus?.focus({ preventScroll: true });
+      // Avoid forcing an autofocus outline on initial Start screen paint (Space/Enter
+      // already launch via window keydown); preserve autofocus for modal transitions.
+      if (state !== 'start') {
+        const initialFocus =
+          overlayContent.querySelector<HTMLElement>('[data-autofocus]') ??
+          overlayContent.querySelector<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+        initialFocus?.focus({ preventScroll: true });
+      }
       // Crash/level-complete/shop screens can be taller than the canvas and
       // scroll internally (overlay has overflow-y-auto), but if the player
       // had scrolled the *page* down mid-flight (chasing the ship lower on
@@ -663,7 +732,20 @@ export function initLanderGame(root: HTMLElement) {
     window.clearTimeout(crashTimerId);
     levelIndex = 0;
     pickedUpgrades = [];
+    meta.totalRuns += 1;
+    saveMeta();
+    if (activeChassis().startsWithRandomUncommon) {
+      const pool = UPGRADES.filter((u) => u.rarity === 'uncommon' || u.rarity === 'rare');
+      const bonusUpg = pool[Math.floor(Math.random() * pool.length)];
+      if (bonusUpg) {
+        pickedUpgrades.push(bonusUpg.id);
+        recordDiscovery(meta, bonusUpg.id);
+        saveMeta();
+        toasts.push({ text: `☕ ESPRESSO BAY: +${bonusUpg.icon} ${bonusUpg.name}`, t: 3.6 });
+      }
+    }
     stats = computeStats(pickedUpgrades, difficulty);
+    applyChassisAndCharmStats();
     runStats = { crashes: 0, landings: 0, skips: 0, stardustEarned: 0, startedAt: performance.now() };
     phoenixUsed = 0;
     valkyrieUsed = 0; // §7: Valkyrie Autopilot charges are per-run, not per-level
@@ -694,7 +776,9 @@ export function initLanderGame(root: HTMLElement) {
   function loadLevel(idx: number) {
     levelIndex = idx;
     stats = computeStats(pickedUpgrades, difficulty);
+    applyChassisAndCharmStats();
     cfg = levelConfigFor(idx, difficulty);
+    activeRadioLine = pickRadioChatter('intro', meta.charm, cfg, idx);
     if (dailyMode) {
       cfg = {
         ...cfg,
@@ -714,7 +798,7 @@ export function initLanderGame(root: HTMLElement) {
     // the HUD. height*0.05 gives a meaningfully higher spawn (and scales up
     // nicely on taller/desktop canvases), clamped to a 40px floor so it
     // never tucks in under the HUD on short screens.
-    ship.y = Math.max(84, height * 0.14);
+    ship.y = Math.max(122, height * 0.20);
     ship.vx = (Math.random() - 0.5) * 20;
     ship.vy = 10;
     ship.angle = 0;
@@ -979,38 +1063,37 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   function emitThrusterParticles() {
-    const colors = stats.spicyFlame ? ['#94B03D', '#D9E8B8'] : trailColors();
-    const count = emitCount(3);
+    const colors = stats.spicyFlame ? ['#9CE056', '#E4F8C8'] : ['#FFF4D6', ...trailColors()];
+    const count = emitCount(4);
     for (let i = 0; i < count; i++) {
-      const spread = (Math.random() - 0.5) * 0.6;
-      const speed = (70 + Math.random() * 50) * S;
+      const spread = (Math.random() - 0.5) * 0.22;
+      const speed = (165 + Math.random() * 85) * S;
       const a = ship.angle + Math.PI + spread;
       particlePool.alloc(
-        ship.x - Math.sin(ship.angle) * 12 * S,
-        ship.y + Math.cos(ship.angle) * 12 * S,
-        Math.sin(a) * speed + ship.vx * 0.3,
-        -Math.cos(a) * speed + ship.vy * 0.3,
+        ship.x - Math.sin(ship.angle) * 11 * S + (Math.random() - 0.5) * 1.4 * S,
+        ship.y + Math.cos(ship.angle) * 11 * S + (Math.random() - 0.5) * 1.4 * S,
+        Math.sin(a) * speed + ship.vx * 0.65,
+        -Math.cos(a) * speed + ship.vy * 0.65,
         colors[Math.floor(Math.random() * colors.length)],
-        0.35 + Math.random() * 0.3,
-        (1.5 + Math.random() * 2) * S
+        0.14 + Math.random() * 0.14,
+        (0.75 + Math.random() * 0.85) * S,
+        0,
+        { kind: PARTICLE_SPARK }
       );
     }
 
-    // v12 Commit 5: every 4th thruster-particle emission also leaves a
-    // faint dissipating smoke plume trailing the flame.
+    // Soft dissipating cryo-vapor plume trailing the incandescent sparks
     if (thrusterParticleTick % 4 === 0) {
       particlePool.alloc(
-        ship.x - Math.sin(ship.angle) * 12 * S,
-        ship.y + Math.cos(ship.angle) * 12 * S,
-        ship.vx * 0.2,
-        ship.vy * 0.2 + 10,
-        'rgba(80,66,42,0.4)',
-        0.8,
-        (2 + Math.random()) * S,
+        ship.x - Math.sin(ship.angle) * 13 * S,
+        ship.y + Math.cos(ship.angle) * 13 * S,
+        ship.vx * 0.18 + (Math.random() - 0.5) * 12,
+        ship.vy * 0.18 + 12,
+        'rgba(182, 200, 228, 0.22)',
+        0.65,
+        (1.4 + Math.random() * 0.9) * S,
         0,
-        // §Commit 7 gate 4: smoke `grow` halves under degradation (smoke
-        // overdraw is the expensive part of the particle vocabulary).
-        { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 5 : 10 }
+        { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 4 : 8 }
       );
     }
   }
@@ -1664,6 +1747,29 @@ export function initLanderGame(root: HTMLElement) {
         } else {
           destroyShip();
         }
+      } else if (!hit && invulnT <= 0 && nearMissCooldown <= 0 && Math.hypot(ship.vx, ship.vy) > 35) {
+        const graze = asteroids.find((a) => a.alive && Math.hypot(a.x - ship.x, a.y - ship.y) < a.r + 24 * S);
+        if (graze) {
+          nearMissCooldown = 1.8;
+          stardustAdd(5);
+          grantXp(5);
+          const sub =
+            meta.charm === 'charm_scout' ? 'SCOUT: WOOF! TOO CLOSE!' :
+            meta.charm === 'charm_theo' ? 'THEO: *UNBOTHERED PURR*' :
+            meta.charm === 'charm_thermos' ? "DIDN'T SPILL A DROP" :
+            meta.charm === 'charm_buckaroo' ? 'YEEHAW! CLOSE SHAVE!' :
+            'DARING NEAR MISS';
+          callouts.push({
+            x: ship.x,
+            y: ship.y - 22,
+            text: 'CLOSE CALL! +5✨',
+            subtext: sub,
+            color: '#FFC94A',
+            age: 0,
+            duration: 1.45,
+            scale: 0.92,
+          });
+        }
       }
     }
 
@@ -1740,6 +1846,8 @@ export function initLanderGame(root: HTMLElement) {
         const dustGain = 8 + levelIndex * 2;
         ship.fuel = Math.min(stats.maxFuel, ship.fuel + fuelGain);
         stardustAdd(dustGain);
+        grantXp(15);
+        processContracts({ relays: 1 });
         audio.select();
         shockwaves.push({
           x: r.x,
@@ -1970,8 +2078,34 @@ export function initLanderGame(root: HTMLElement) {
         streakBefore: cleanStreak,
       });
       cleanStreak = style.nextStreak;
-      payout = Math.round(payout * style.totalMult);
+      const chStyleMult = activeChassis().styleDustMult;
+      const streakCharmMult = style.nextStreak >= 2 ? 1 + activeCharm().streakDustBonus : 1;
+      payout = Math.round(payout * style.totalMult * chStyleMult * streakCharmMult);
       stardustAdd(payout);
+
+      const xpGained = 20 + (levelIndex + 1) * 5 + (style.grade === 'S' ? 20 : style.grade === 'A' ? 8 : 0);
+      meta.totalLandings += 1;
+      if (style.grade === 'S') meta.totalSRanks += 1;
+      grantXp(xpGained);
+      processContracts({
+        landings: 1,
+        sRanks: style.grade === 'S' ? 1 : 0,
+        reachedLevel: completed,
+        fuelSaver: style.tags.includes('FUEL SAVER') ? 1 : 0,
+      });
+
+      const radioLine = pickRadioChatter(style.grade === 'S' ? 's_rank' : 'landing', meta.charm, cfg, levelIndex);
+      lastLandingSummary = {
+        grade: style.grade,
+        gradeLabel: style.gradeLabel,
+        tags: style.tags,
+        streak: style.nextStreak,
+        streakMult: style.streakMult,
+        payout,
+        xpGained,
+        radioLine,
+      };
+      rerollUsedThisOffer = false;
 
       const gradeCol = style.grade === 'S' ? '#FFC94A' : style.grade === 'A' ? '#9CE056' : '#F4EBDA';
       const subParts = [...style.tags];
@@ -2372,13 +2506,38 @@ export function initLanderGame(root: HTMLElement) {
 
   function showLevelComplete() {
     ensureUpgradeCardStyles();
+    const sum = lastLandingSummary;
+    const gradeColor = sum?.grade === 'S' ? '#FFC94A' : sum?.grade === 'A' ? '#9CE056' : '#E9DFC8';
+    const debriefHtml = sum ? `
+      <div class="mt-2 mx-auto max-w-lg px-3 py-2 rounded-lg text-left font-mono text-xs flex flex-wrap items-center justify-between gap-2"
+        style="background:rgba(16,25,35,0.78);border:1px solid rgba(255,231,186,0.28);">
+        <div class="flex items-center gap-2">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;border:1.5px solid ${gradeColor};color:${gradeColor};font-weight:800;font-size:0.95rem;">${sum.grade}</span>
+          <div>
+            <div style="color:${gradeColor};font-weight:700;letter-spacing:.06em">${sum.gradeLabel} LANDING${sum.streak >= 2 ? ` · ${sum.streak}× STREAK` : ''}</div>
+            <div style="color:#c7b89f;font-size:0.7rem">${sum.tags.length ? sum.tags.join(' · ') : 'SAFE TOUCHDOWN'}</div>
+          </div>
+        </div>
+        <div class="text-right">
+          <div style="color:#FFC94A;font-weight:700">+${sum.payout}✨</div>
+          <div style="color:#9CE056;font-size:0.68rem">+${sum.xpGained} XP</div>
+        </div>
+      </div>
+      <p class="mt-2 font-mono text-xs italic" style="color:#d7e79d;opacity:0.9">${sum.radioLine}</p>
+    ` : '';
+    const rerollBtnHtml = !rerollUsedThisOffer && stardust >= 25
+      ? `<button data-action="reroll-upgrades" class="text-xs font-mono hover:text-ink transition-colors cursor-pointer underline underline-offset-2" style="color:#FFC94A">🎲 reroll offer (25✨) <span class="hidden sm:inline opacity-75">[R]</span></button>`
+      : '';
     setOverlay(`
       <div class="text-center">
         <p class="badge badge-signal">landed — level ${levelIndex + 1} clear</p>
-        <h2 class="font-display text-3xl font-semibold mt-2">Pick an upgrade</h2>
-        <p class="text-xs text-muted mt-1">Take your time — choose a module or travel light for bonus stardust.</p>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-5" data-upgrade-choices style="grid-auto-rows:1fr;"></div>
-        <button data-action="skip-upgrade" class="mt-4 text-xs font-mono text-muted hover:text-ink transition-colors cursor-pointer underline underline-offset-2">▶ skip — travel light · +15✨</button>
+        ${debriefHtml}
+        <h2 class="font-display text-2xl sm:text-3xl font-semibold mt-3">Pick an upgrade</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4" data-upgrade-choices style="grid-auto-rows:1fr;"></div>
+        <div class="mt-4 flex items-center justify-center gap-5 flex-wrap">
+          ${rerollBtnHtml}
+          <button data-action="skip-upgrade" class="text-xs font-mono text-muted hover:text-ink transition-colors cursor-pointer underline underline-offset-2">▶ skip — travel light · +15✨</button>
+        </div>
       </div>
     `);
     renderUpgradeChoices();
@@ -2436,7 +2595,12 @@ export function initLanderGame(root: HTMLElement) {
   // divide by the adjusted total, not the original one). Rebalanced from
   // 3^stacks in Commit 4 of the v11 plan.
   function rarityWeight(rarity: Rarity): number {
-    return starForgeRarityWeight(rarity, RARITY[rarity].weight, stats.starForgeStacks);
+    let w = starForgeRarityWeight(rarity, RARITY[rarity].weight, stats.starForgeStacks);
+    const rareBoost = activeCharm().rareWeightBonus;
+    if (rareBoost > 0 && (rarity === 'rare' || rarity === 'epic' || rarity === 'legendary')) {
+      w *= 1 + rareBoost;
+    }
+    return w;
   }
   // §7 Lucky Antenna: +1 upgrade choice per offer, ×n stacks, capped at 6
   // cards rendered (plan §7 table + §10 item 6 resolution).
@@ -2463,20 +2627,26 @@ export function initLanderGame(root: HTMLElement) {
     const container = overlayContent.querySelector('[data-upgrade-choices]');
     if (!container) return;
     const choices = rollUpgradeChoices();
-    container.innerHTML = choices.map((u) => {
+    container.innerHTML = choices.map((u, idx) => {
       const r = RARITY[u.rarity];
       const rank = RARITY_RANK.indexOf(u.rarity);
       const glowPx = rank >= 4 ? 30 : rank >= 3 ? 22 : rank >= 2 ? 14 : 0;
       const label = rank >= 4 ? `✦ ${r.label} ✦` : r.label;
       const n = pickedUpgrades.filter((x) => x === u.id).length;
+      const pendingSyns = findPendingSynergies(pickedUpgrades, u.id, unlockedSynergies);
+      const synBadge = pendingSyns.length > 0
+        ? `<div class="mt-1 px-2 py-0.5 rounded font-mono text-[10px] font-bold" style="background:#1c2b1e;color:#9CE056;border:1px solid #9CE056">⚡ SYNERGY: ${pendingSyns[0].name}</div>`
+        : '';
       return `
-      <button class="upg-card" data-pick="${u.id}"
+      <button class="upg-card" data-pick="${u.id}" data-pick-index="${idx + 1}"
         style="--uc:${r.color};--uc-tint:${r.color}26;--uc-glow:${glowPx}px;--uc-glowc:${glowPx ? `${r.color}${rank >= 4 ? '66' : '44'}` : 'transparent'};">
+        <span class="hidden sm:inline-block font-mono text-[10px] font-bold px-1.5 py-0.5 rounded" style="position:absolute;top:8px;left:8px;background:rgba(34,24,8,0.12);color:#5D5140;border:1px solid rgba(59,44,22,0.22)">${idx + 1}</span>
         ${upgradeEmblemSvg(u)}
         ${n > 0 ? `<div class="upg-owned">owned ×${n}</div>` : ''}
         <span class="upg-body">
           <span class="upg-name">${u.name}</span>
           <span class="upg-desc">${u.desc}</span>
+          ${synBadge}
           <span class="upg-rarity">${label}</span>
         </span>
       </button>
@@ -2493,11 +2663,18 @@ export function initLanderGame(root: HTMLElement) {
         const id = (btn as HTMLElement).dataset.pick as UpgradeId;
         pickedUpgrades.push(id);
         stats = computeStats(pickedUpgrades, difficulty);
+        applyChassisAndCharmStats();
         const newSyns = findNewSynergies(pickedUpgrades, unlockedSynergies);
+        recordDiscovery(meta, id, newSyns.map((s) => s.id));
+        saveMeta();
         for (const syn of newSyns) {
           unlockedSynergies.add(syn.id);
           stardustAdd(syn.bonusDust);
-          toasts.push({ text: `⚡ SYNERGY: ${syn.name} (+${syn.bonusDust}✨)`, t: 3.0 });
+          grantXp(40);
+          toasts.push({ text: `⚡ SYNERGY: ${syn.name} (+${syn.bonusDust}✨)`, t: 3.4 });
+        }
+        if (newSyns.length > 0) {
+          processContracts({ synergies: newSyns.length });
         }
         const def = UPGRADES.find((u) => u.id === id);
         if (def?.rarity === 'legendary') unlockAch('ach_gold');
@@ -2517,13 +2694,22 @@ export function initLanderGame(root: HTMLElement) {
     const mm = Math.floor(el / 60000);
     const ss = String(Math.floor(el / 1000) % 60).padStart(2, '0');
     const advice = crashAdvice(lastCrashReason);
+    const rk = rankForXp(meta.xp);
+    const crashRadio = pickRadioChatter('crash', meta.charm, cfg, levelIndex);
     setOverlay(`
       <div class="mission-ready text-center max-w-lg mx-auto">
         <p class="mission-kicker">flight ended · ${cfg.name}</p>
         <h2>${advice.title}</h2>
         <p>${advice.detail}</p>
         <p class="text-sm mt-2" style="color:#d7e79d">Next time: ${advice.next}</p>
-        <div class="mission-readout"><span>REACHED</span><b>LEVEL ${reached}</b><span>FLIGHT</span><b>${mm}:${ss}</b><span>LANDINGS</span><b>${runStats.landings}</b><span>STARDUST</span><b>✨ ${runStats.stardustEarned}</b></div>
+        <p class="mt-2 font-mono text-xs italic" style="color:#c7b89f">${crashRadio}</p>
+        <div class="mission-readout">
+          <span>REACHED</span><b>LEVEL ${reached}</b>
+          <span>FLIGHT</span><b>${mm}:${ss}</b>
+          <span>LANDINGS</span><b>${runStats.landings}</b>
+          <span>STARDUST</span><b>✨ ${runStats.stardustEarned}</b>
+          <span>PILOT RANK</span><b>${rk.current.badge} ${rk.current.title}</b>
+        </div>
         ${upgradeListHtml(pickedUpgrades)}
         <button data-action="restart" data-autofocus class="mission-primary mt-5">retry the descent</button>
         <details class="mt-4 text-left"><summary class="cursor-pointer text-xs font-mono" style="color:#ded0b9">post this run to the casual leaderboard · best level ${best}</summary>
@@ -2533,7 +2719,10 @@ export function initLanderGame(root: HTMLElement) {
           <button data-action="submit-score" class="tile px-4 py-2 cursor-pointer font-mono text-sm">🌍 post to leaderboard</button>
         </div>
         <p class="text-xs text-muted mt-1" data-lb-status></p></details>
-        <div><button data-action="menu" class="mission-link">back to mission select</button></div>
+        <div class="flex items-center justify-center gap-4 mt-3">
+          <button data-action="shop" class="mission-link" style="margin:0">hangar · ✨${stardust}</button>
+          <button data-action="menu" class="mission-link" style="margin:0">back to mission select</button>
+        </div>
       </div>
     `);
   }
@@ -2593,7 +2782,7 @@ export function initLanderGame(root: HTMLElement) {
     const filterBtnClass = (active: boolean) =>
       `cursor-pointer px-2 py-1.5 ${active ? 'text-ink underline underline-offset-2' : 'text-muted hover:text-ink transition-colors'}`;
     setOverlay(`
-      <div class="mission-ready text-center max-w-md mx-auto">
+      <div class="mission-ready text-center max-w-[476px] mx-auto">
         <p class="badge badge-signal">🌍 global leaderboard</p>
         <h2 class="font-display text-2xl font-semibold mt-2">Deepest descents, worldwide</h2>
         <div class="flex items-center justify-center gap-3 mt-3 text-xs font-mono" data-lb-filters>
@@ -2654,31 +2843,215 @@ export function initLanderGame(root: HTMLElement) {
     `);
   }
 
-  // --- Hangar Shop (cosmetics, paid in Stardust) ---
+  // Inline SVG spacecraft silhouettes for the Breckenridge Orbital Hangar
+  function chassisThumbSvg(id: ChassisId): string {
+    const extra =
+      id === 'chassis_longhorn'
+        ? `<path d="M13 18 Q6 16 4 10 M35 18 Q42 16 44 10" fill="none" stroke="#F5B64E" stroke-width="2.2" stroke-linecap="round"/>`
+        : id === 'chassis_jackrabbit'
+          ? `<polygon points="20,11 24,3 28,11" fill="#F5B64E" stroke="#162038" stroke-width="1"/>
+             <polygon points="14,29 4,38 17,34" fill="#E5A93E" stroke="#162038" stroke-width="1"/>
+             <polygon points="34,29 44,38 31,34" fill="#E5A93E" stroke="#162038" stroke-width="1"/>`
+          : id === 'chassis_espresso'
+            ? `<path d="M18 11 A6 6 0 0 1 30 11 Z" fill="#C87A45" stroke="#162038" stroke-width="1"/>
+               <line x1="30" y1="10" x2="38" y2="8" stroke="#F5B64E" stroke-width="1.8" stroke-linecap="round"/>
+               <path d="M23 5 Q21 2 24 0" fill="none" stroke="#FFF7E8" stroke-width="1.2" opacity="0.7"/>`
+            : '';
+    return `<svg width="40" height="40" viewBox="0 0 48 48" class="shrink-0 rounded-lg" style="background:radial-gradient(circle at 50% 42%,rgba(44,64,104,0.7),rgba(11,17,32,0.95));border:1px solid rgba(245,182,78,0.28)" aria-hidden="true">
+      ${extra}
+      <line x1="17" y1="31" x2="10" y2="41" stroke="#8FA2C2" stroke-width="2" stroke-linecap="round"/>
+      <line x1="31" y1="31" x2="38" y2="41" stroke="#8FA2C2" stroke-width="2" stroke-linecap="round"/>
+      <rect x="7" y="40" width="6" height="2.2" rx="1" fill="#F5B64E"/>
+      <rect x="35" y="40" width="6" height="2.2" rx="1" fill="#F5B64E"/>
+      <path d="M24 10 C32 10 35 19 34 28 L31 35 L24 32 L17 35 L14 28 C13 19 16 10 24 10 Z" fill="#FCF8EE" stroke="#E8A849" stroke-width="1.5"/>
+      <rect x="15" y="27" width="18" height="5" rx="1" fill="#D49234"/>
+      <circle cx="24" cy="20" r="5.5" fill="#6AA8C8" stroke="#162038" stroke-width="1.2"/>
+      <path d="M21 17 A3.5 3.5 0 0 1 25 16" fill="none" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round" opacity="0.75"/>
+    </svg>`;
+  }
+
+  // --- Breckenridge Hangar (Chassis, Co-Pilots, Cosmetics & Discovery Codex) ---
   function showShop(statusMsg = '') {
-    setOverlay(`
-      <div class="mission-ready text-center max-w-md mx-auto">
-        <p class="badge badge-signal">🛒 hangar shop</p>
-        <h2 class="font-display text-2xl font-semibold mt-2">✨ ${stardust} stardust</h2>
-        <p class="text-xs text-muted mt-1">Earned with every landing — deeper levels pay more.</p>
-        ${statusMsg ? `<p class="text-xs mt-2" style="color:var(--color-accent-ink)">${statusMsg}</p>` : ''}
-        <div class="mt-4 text-left">
-          <p class="badge">ship paint</p>
-          ${PAINTS.map((p) => shopItemHtml('paint', p.id, p.name, p.price, `linear-gradient(135deg,${p.hullTop},${p.hullBot})`, cosmetics)).join('')}
-          <p class="badge mt-4">thruster trail</p>
-          ${TRAILS.map((td) => shopItemHtml('trail', td.id, td.name, td.price, trailSwatch(td), cosmetics)).join('')}
-          <p class="badge mt-4">sky theme</p>
-          ${SKIES.map((sk) => shopItemHtml('sky', sk.id, sk.name, sk.price, `linear-gradient(180deg,${sk.top},${sk.bot})`, cosmetics)).join('')}
+    const tabBtn = (id: typeof activeShopTab, label: string) => {
+      const active = activeShopTab === id;
+      return `<button data-shop-tab="${id}" class="px-3 py-1.5 font-mono text-xs cursor-pointer rounded-full transition-colors" style="${
+        active
+          ? 'background:linear-gradient(100deg,#E28743,#F5B64E);color:#16100A;font-weight:700;'
+          : 'background:rgba(16,25,44,0.8);color:#C4D1E6;border:1px solid rgba(166,184,212,0.25);'
+      }">${label}</button>`;
+    };
+
+    let bodyHtml = '';
+    if (activeShopTab === 'chassis') {
+      bodyHtml = CHASSIS_LIST.map((ch) => {
+        const owned = meta.ownedChassis.includes(ch.id);
+        const equipped = meta.chassis === ch.id;
+        const canAfford = stardust >= ch.price;
+        const action = equipped
+          ? `<span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full" style="color:#74EC98;background:rgba(116,236,152,0.12);border:1px solid rgba(116,236,152,0.35)">active</span>`
+          : owned
+            ? `<button data-shop="equip:chassis:${ch.id}" class="hangar-pill px-3 py-1.5 cursor-pointer">equip</button>`
+            : `<button data-shop="buy:chassis:${ch.id}" class="hangar-pill ${canAfford ? 'hangar-pill--accent' : ''} px-3 py-1.5 cursor-pointer" style="${canAfford ? '' : 'color:#B5C5DF;border-color:rgba(166,184,212,0.3)'}">${canAfford ? '✨' : '🔒 ✨'} ${ch.price}</button>`;
+        return `
+          <div class="py-2 border-b last:border-b-0 flex items-center justify-between gap-3" style="border-color:rgba(166,184,212,0.16)">
+            <div class="flex items-center gap-2.5 min-w-0 text-left">
+              ${chassisThumbSvg(ch.id)}
+              <div class="min-w-0">
+                <div class="font-display font-semibold text-sm leading-tight" style="color:#FFF7E8">${ch.name} <span class="font-mono text-[10px]" style="color:#F5B64E">· ${ch.tag}</span></div>
+                <div class="text-[11px] mt-0.5 leading-snug" style="color:#B5C5DF">${ch.blurb}</div>
+                <div class="font-mono text-[10.5px] mt-0.5" style="color:#74EC98">${ch.perks}</div>
+              </div>
+            </div>
+            <div class="shrink-0">${action}</div>
+          </div>`;
+      }).join('');
+    } else if (activeShopTab === 'charms') {
+      bodyHtml = CHARM_LIST.map((cm) => {
+        const owned = meta.ownedCharms.includes(cm.id);
+        const equipped = meta.charm === cm.id;
+        const canAfford = stardust >= cm.price;
+        const action = equipped
+          ? `<span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full" style="color:#74EC98;background:rgba(116,236,152,0.12);border:1px solid rgba(116,236,152,0.35)">on board</span>`
+          : owned
+            ? `<button data-shop="equip:charm:${cm.id}" class="hangar-pill px-3 py-1.5 cursor-pointer">bring</button>`
+            : `<button data-shop="buy:charm:${cm.id}" class="hangar-pill ${canAfford ? 'hangar-pill--accent' : ''} px-3 py-1.5 cursor-pointer" style="${canAfford ? '' : 'opacity:0.52'}">✨ ${cm.price}</button>`;
+        return `
+          <div class="py-2.5 border-b last:border-b-0 flex items-center justify-between gap-3" style="border-color:rgba(166,184,212,0.16)">
+            <div class="text-left min-w-0">
+              <div class="font-display font-semibold text-sm" style="color:#FFF7E8">${cm.icon} ${cm.name}</div>
+              <div class="text-xs mt-0.5" style="color:#B5C5DF">${cm.blurb}</div>
+              <div class="font-mono text-[11px] mt-1" style="color:#74EC98">${cm.perk}</div>
+            </div>
+            <div class="shrink-0">${action}</div>
+          </div>`;
+      }).join('');
+    } else if (activeShopTab === 'cosmetics') {
+      bodyHtml = `
+        <p class="mission-kicker mb-1">ship paint</p>
+        ${PAINTS.map((p) => shopItemHtml('paint', p.id, p.name, p.price, `linear-gradient(135deg,${p.hullTop},${p.hullBot})`, cosmetics)).join('')}
+        <p class="mission-kicker mt-4 mb-1">thruster trail</p>
+        ${TRAILS.map((td) => shopItemHtml('trail', td.id, td.name, td.price, trailSwatch(td), cosmetics)).join('')}
+        <p class="mission-kicker mt-4 mb-1">sky theme</p>
+        ${SKIES.map((sk) => shopItemHtml('sky', sk.id, sk.name, sk.price, `linear-gradient(180deg,${sk.top},${sk.bot})`, cosmetics)).join('')}
+      `;
+    } else {
+      const discUpg = meta.discoveredUpgrades.length;
+      const discSyn = meta.discoveredSynergies.length;
+      const sRate = meta.totalLandings > 0 ? Math.round((meta.totalSRanks / meta.totalLandings) * 100) : 0;
+      bodyHtml = `
+        <div class="grid grid-cols-4 gap-1.5 mb-3 text-center font-mono text-[11px]">
+          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
+            <div style="color:#A6B8D4;font-size:9px">RUNS</div>
+            <div style="color:#FFF7E8;font-weight:700">${meta.totalRuns}</div>
+          </div>
+          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
+            <div style="color:#A6B8D4;font-size:9px">LANDINGS</div>
+            <div style="color:#74EC98;font-weight:700">${meta.totalLandings}</div>
+          </div>
+          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
+            <div style="color:#A6B8D4;font-size:9px">S-RANKS</div>
+            <div style="color:#F5B64E;font-weight:700">${meta.totalSRanks} (${sRate}%)</div>
+          </div>
+          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
+            <div style="color:#A6B8D4;font-size:9px">CONTRACTS</div>
+            <div style="color:#74EC98;font-weight:700">${meta.completedContracts}</div>
+          </div>
         </div>
-        <p class="text-xs text-muted mt-4">Stardust packs for real money aren't wired up yet — that needs a payment
-        account only Tom can create. Until then: land more, earn more.</p>
-        <button data-action="menu" class="tile mt-4 px-6 py-2 inline-block cursor-pointer font-mono text-sm">back</button>
+        <div class="font-mono text-xs mb-2 flex flex-wrap justify-between gap-2" style="color:#74EC98">
+          <span>MODULES DISCOVERED: ${discUpg} / ${UPGRADES.length}</span>
+          <span>SYNERGIES: ${discSyn} / ${UPGRADE_SYNERGIES.length}</span>
+        </div>
+        <div class="grid grid-cols-9 gap-1 mb-4">
+          ${UPGRADES.map((u) => {
+            const seen = meta.discoveredUpgrades.includes(u.id);
+            const rc = RARITY[u.rarity].color;
+            return `<div title="${seen ? `${u.name} (${RARITY[u.rarity].label})` : 'Undiscovered module'}"
+              class="flex items-center justify-center rounded text-sm"
+              style="height:28px;background:${seen ? 'rgba(255,248,232,0.12)' : 'rgba(10,16,30,0.6)'};border:1px solid ${seen ? rc : 'rgba(166,184,212,0.14)'};opacity:${seen ? 1 : 0.35};">
+              ${seen ? u.icon : '·'}
+            </div>`;
+          }).join('')}
+        </div>
+        <p class="mission-kicker mb-2">upgrade synergies</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
+          ${UPGRADE_SYNERGIES.map((s) => {
+            const seen = meta.discoveredSynergies.includes(s.id);
+            const u1 = UPGRADES.find((u) => u.id === s.requires[0]);
+            const u2 = UPGRADES.find((u) => u.id === s.requires[1]);
+            return `<div class="p-2 rounded-lg border" style="background:rgba(10,16,30,0.7);border-color:rgba(166,184,212,0.2);opacity:${seen ? 1 : 0.62}">
+              <div class="font-mono text-xs font-bold" style="color:${seen ? '#74EC98' : '#A6B8D4'}">${seen ? '⚡ ' : '🔒 '}${s.name}</div>
+              <div class="text-[11px] mt-0.5" style="color:#C4D1E6">${u1?.icon ?? ''} ${u1?.name ?? s.requires[0]} + ${u2?.icon ?? ''} ${u2?.name ?? s.requires[1]}</div>
+            </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    setOverlay(`
+      <div class="mission-ready text-center max-w-xl mx-auto flex flex-col" style="max-height:min(88vh,575px);">
+        <div class="shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <p class="mission-kicker">Breckenridge Orbital Hangar</p>
+            <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full" style="background:rgba(245,182,78,0.16);color:#FFD470;border:1px solid rgba(245,182,78,0.42)">✨ ${stardust} stardust</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2.5 w-full">
+            ${tabBtn('chassis', '🚀 Chassis')}
+            ${tabBtn('charms', '⭐ Co-Pilots')}
+            ${tabBtn('cosmetics', '🎨 Cosmetics')}
+            ${tabBtn('codex', '📖 Codex')}
+          </div>
+          ${statusMsg ? `<p class="text-xs mt-2 font-mono" style="color:#F5B64E">${statusMsg}</p>` : ''}
+        </div>
+        <div class="mt-2.5 text-left flex-1 min-h-0 overflow-y-auto lander-scroll pr-1">${bodyHtml}</div>
+        <div class="shrink-0 pt-2.5 mt-2 border-t flex justify-center" style="border-color:rgba(166,184,212,0.18)">
+          <button data-action="menu" data-autofocus class="hangar-pill px-6 py-2 text-xs">← back to launchpad</button>
+        </div>
       </div>
     `);
   }
 
   function handleShopAction(spec: string) {
-    const [verb, kind, id] = spec.split(':') as [string, 'paint' | 'trail' | 'sky', string];
+    const [verb, kind, id] = spec.split(':') as [string, 'paint' | 'trail' | 'sky' | 'chassis' | 'charm', string];
+    if (kind === 'chassis') {
+      const ch = CHASSIS_LIST.find((x) => x.id === id);
+      if (!ch) return;
+      if (verb === 'buy') {
+        if (meta.ownedChassis.includes(ch.id)) return;
+        if (stardust < ch.price) { showShop(`Not enough stardust — ${ch.name} costs ✨${ch.price}.`); return; }
+        stardustAdd(-ch.price);
+        meta.ownedChassis.push(ch.id);
+        meta.chassis = ch.id;
+        saveMeta();
+        audio.raritySting(3);
+        showShop(`Commissioned ${ch.name}!`);
+      } else if (verb === 'equip' && meta.ownedChassis.includes(ch.id)) {
+        meta.chassis = ch.id;
+        saveMeta();
+        audio.select();
+        showShop();
+      }
+      return;
+    }
+    if (kind === 'charm') {
+      const cm = CHARM_LIST.find((x) => x.id === id);
+      if (!cm) return;
+      if (verb === 'buy') {
+        if (meta.ownedCharms.includes(cm.id)) return;
+        if (stardust < cm.price) { showShop(`Not enough stardust — ${cm.name} costs ✨${cm.price}.`); return; }
+        stardustAdd(-cm.price);
+        meta.ownedCharms.push(cm.id);
+        meta.charm = cm.id;
+        saveMeta();
+        audio.raritySting(3);
+        showShop(`${cm.icon} ${cm.name} is now aboard!`);
+      } else if (verb === 'equip' && meta.ownedCharms.includes(cm.id)) {
+        meta.charm = cm.id;
+        saveMeta();
+        audio.select();
+        showShop();
+      }
+      return;
+    }
     const list = kind === 'paint' ? PAINTS : kind === 'trail' ? TRAILS : SKIES;
     const item = (list as { id: string; price: number }[]).find((x) => x.id === id);
     if (!item) return;
@@ -2705,21 +3078,49 @@ export function initLanderGame(root: HTMLElement) {
   function showStartScreen() {
     state = 'start';
     music.stop();
+    const rk = rankForXp(meta.xp);
+    const ch = activeChassis();
+    const cm = activeCharm();
+    const xpPct = Math.round(rk.progress * 100);
+    const contractsHtml = meta.contracts.map((c) => {
+      const pct = Math.min(100, Math.round((c.progress / Math.max(1, c.target)) * 100));
+      return `<div class="flex items-center justify-between gap-2 text-[11px] font-mono py-1">
+        <span style="color:#ded0b9">${c.title}</span>
+        <span style="color:#9CE056;white-space:nowrap">${c.progress}/${c.target} · +${c.rewardDust}✨</span>
+      </div><div style="height:3px;background:rgba(255,255,255,0.12);border-radius:2px;overflow:hidden;margin-bottom:4px;"><div style="width:${pct}%;height:100%;background:#d9a441;"></div></div>`;
+    }).join('');
     setOverlay(`
-      <div class="mission-ready text-center max-w-md mx-auto">
-        <p class="mission-kicker">Tomfoolery presents</p>
-        <h2>Moon<br/>Lander</h2>
-        <p>Descend through an illustrated lunar frontier. Find the lit station. Make the next one stranger.</p>
+      <div class="mission-ready text-center max-w-[476px] mx-auto">
+        <p class="mission-kicker">Breckenridge Space Program · Tomfoolery</p>
+        <h2>Moon Lander</h2>
+        <div class="mt-2 px-3 py-2 rounded text-left font-mono text-xs" style="background:rgba(16,25,35,0.72);border:1px solid rgba(255,231,186,0.22);">
+          <div class="flex items-center justify-between gap-2">
+            <span style="color:#fff3db;font-weight:700">${rk.current.badge} ${rk.current.title}</span>
+            <span style="color:#d9a441">${rk.next ? `${rk.intoRank}/${rk.span} XP` : 'MAX RANK'}</span>
+          </div>
+          <div class="mt-1.5" style="height:4px;background:rgba(255,255,255,0.14);border-radius:2px;overflow:hidden;">
+            <div style="width:${xpPct}%;height:100%;background:linear-gradient(90deg,#d58645,#FFC94A);"></div>
+          </div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px]" style="color:#c7b89f">
+            <span>${ch.icon} ${ch.name}</span>
+            <span>${cm.icon} ${cm.name}</span>
+          </div>
+        </div>
         ${diffButtonsHtml(difficulty, bestFor)}
-        <button data-action="restart" data-autofocus class="mission-primary mt-5">start a descent</button>
+        <button data-action="restart" data-autofocus class="mission-primary mt-4">start a descent</button>
         <button data-action="daily" class="mission-link" style="color:#FFC94A">✦ daily challenge (${new Date().toISOString().slice(0, 10)})</button>
-        <button data-action="lesson" class="mission-link">optional quick flight lesson</button>
-        <div class="flex items-center justify-center gap-x-4 gap-y-2 mt-4 text-xs font-mono flex-wrap" style="color:#ded0b9">
-          <button data-action="leaderboard" class="underline underline-offset-2">leaderboard</button>
-          <button data-action="achievements" class="underline underline-offset-2">achievements ${ACHIEVEMENTS.filter((a) => achievements[a.id]).length}/${ACHIEVEMENTS.length}</button>
-          <button data-action="shop" class="underline underline-offset-2">hangar · ✨${stardust}</button>
-          <button data-action="open-selfie" class="underline underline-offset-2">${pilotPhoto ? 'pilot portrait' : 'pilot selfie'}</button>
-          <button data-action="toggle-controls" class="underline underline-offset-2">touch: ${touchLayout}</button>
+        <details class="mt-3 text-left px-3 py-2 rounded" style="background:rgba(16,25,35,0.55);border:1px solid rgba(255,231,186,0.16);">
+          <summary class="cursor-pointer font-mono text-xs" style="color:#d7e79d">📋 Flight Contracts (${meta.contracts.length} active · ${meta.completedContracts} cleared)</summary>
+          <div class="mt-2">${contractsHtml}</div>
+        </details>
+        <div class="mt-3 flex flex-col items-center gap-2">
+          <button data-action="shop" class="hangar-pill hangar-pill--accent px-4 py-1.5">🚀 Breckenridge Hangar · ✨${stardust}</button>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full">
+            <button data-action="leaderboard" class="hangar-pill justify-center whitespace-nowrap px-2">🏆 ranks</button>
+            <button data-action="achievements" class="hangar-pill justify-center whitespace-nowrap px-2">🎖 badges ${ACHIEVEMENTS.filter((a) => achievements[a.id]).length}/${ACHIEVEMENTS.length}</button>
+            <button data-action="open-selfie" class="hangar-pill justify-center whitespace-nowrap px-2">📷 ${pilotPhoto ? 'portrait' : 'selfie'}</button>
+            <button data-action="lesson" class="hangar-pill justify-center whitespace-nowrap px-2">📖 manual</button>
+          </div>
         </div>
       </div>
     `);
@@ -2830,7 +3231,7 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   overlay?.addEventListener('click', (e) => {
-    const target = (e.target as HTMLElement).closest('[data-action],[data-diff],[data-shop]') as HTMLElement | null;
+    const target = (e.target as HTMLElement).closest('[data-action],[data-diff],[data-shop],[data-shop-tab]') as HTMLElement | null;
     if (!target) return;
     if (target.dataset.diff) {
       difficulty = target.dataset.diff as Difficulty;
@@ -2839,7 +3240,20 @@ export function initLanderGame(root: HTMLElement) {
       showStartScreen();
       return;
     }
+    if (target.dataset.shopTab) {
+      activeShopTab = target.dataset.shopTab as typeof activeShopTab;
+      audio.select();
+      showShop();
+      return;
+    }
     if (target.dataset.shop) { handleShopAction(target.dataset.shop); return; }
+    if (target.dataset.action === 'reroll-upgrades' && state === 'levelComplete' && !rerollUsedThisOffer && stardust >= 25) {
+      rerollUsedThisOffer = true;
+      stardustAdd(-25);
+      audio.select();
+      showLevelComplete();
+      return;
+    }
     if (target.dataset.action === 'resume') resumeGame();
     if (target.dataset.action === 'restart') startRun(false);
     if (target.dataset.action === 'daily') startRun(true);
@@ -2916,6 +3330,20 @@ export function initLanderGame(root: HTMLElement) {
       // §5.3: Escape triggers skip while the upgrade-choice overlay is open.
       skipUpgrade();
       return;
+    }
+    if (state === 'levelComplete' && !e.repeat) {
+      if (e.key >= '1' && e.key <= '6') {
+        const card = overlayContent.querySelector(`[data-pick-index="${e.key}"]`) as HTMLButtonElement | null;
+        if (card) { e.preventDefault(); card.click(); return; }
+      }
+      if ((e.key === 'r' || e.key === 'R') && !rerollUsedThisOffer && stardust >= 25) {
+        e.preventDefault();
+        rerollUsedThisOffer = true;
+        stardustAdd(-25);
+        audio.select();
+        showLevelComplete();
+        return;
+      }
     }
     if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && (state === 'playing' || state === 'paused')) {
       if (state === 'playing') pauseGame(); else resumeGame();
@@ -3231,6 +3659,55 @@ export function initLanderGame(root: HTMLElement) {
       drawTrajectoryArc(ctx, preview, t);
     }
 
+    // Downward landing spotlight cone on final approach (< 140m)
+    if (state === 'playing' && terrain) {
+      const groundBelow = terrainYAt(terrain.points, renderShip.x);
+      const alt = groundBelow - renderShip.y;
+      if (alt > 8 && alt < 140) {
+        const overPad = renderShip.x >= terrain.pad.xStart - stats.padBonus / 2 && renderShip.x <= terrain.pad.xEnd + stats.padBonus / 2;
+        const speedOk = Math.hypot(ship.vx, ship.vy) < stats.landingSpeedTol;
+        const angleOk = Math.abs(normalizeAngle(ship.angle)) < stats.landingAngleTol;
+        const locked = overPad && speedOk && angleOk;
+        const alpha = Math.min(1, (140 - alt) / 90) * (locked ? 0.24 : 0.16);
+        const spread = 14 + alt * 0.24;
+        const beamGrad = ctx.createLinearGradient(renderShip.x, renderShip.y + 8 * S, renderShip.x, groundBelow);
+        beamGrad.addColorStop(0, locked ? `rgba(156, 224, 86, ${alpha.toFixed(3)})` : `rgba(255, 240, 200, ${alpha.toFixed(3)})`);
+        beamGrad.addColorStop(1, locked ? 'rgba(156, 224, 86, 0.02)' : 'rgba(255, 240, 200, 0.01)');
+        ctx.save();
+        ctx.fillStyle = beamGrad;
+        ctx.beginPath();
+        ctx.moveTo(renderShip.x - 4 * S, renderShip.y + 8 * S);
+        ctx.lineTo(renderShip.x + 4 * S, renderShip.y + 8 * S);
+        ctx.lineTo(renderShip.x + spread, groundBelow);
+        ctx.lineTo(renderShip.x - spread, groundBelow);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Dynamic rocket engine ground-illumination bounce pool when thrusting near lunar surface
+    if (state === 'playing' && terrain && renderShip.thrusting) {
+      const gy = terrainYAt(terrain.points, renderShip.x);
+      const alt = gy - renderShip.y;
+      if (alt > 4 && alt < 190) {
+        const proximity = 1 - alt / 190;
+        const poolR = 28 + proximity * 56;
+        const flicker = 0.85 + Math.random() * 0.25;
+        ctx.save();
+        ctx.globalCompositeOperation = perfGuard.degraded ? 'source-over' : 'lighter';
+        const g = ctx.createRadialGradient(renderShip.x, gy, 2, renderShip.x, gy, poolR);
+        g.addColorStop(0, `rgba(255, 204, 112, ${(0.34 * proximity * flicker).toFixed(3)})`);
+        g.addColorStop(0.55, `rgba(232, 126, 62, ${(0.12 * proximity * flicker).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(232, 126, 62, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(renderShip.x, gy + 2, poolR, poolR * 0.28, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     // Ship (with tactile landing-gear spring compression on safe touchdown)
     if (state === 'start' || state === 'ready' || state === 'playing' || state === 'levelComplete' || state === 'paused') {
       ctx.save();
@@ -3244,12 +3721,18 @@ export function initLanderGame(root: HTMLElement) {
         ctx.scale(sx, sy);
         ctx.translate(-renderShip.x, -footY);
       }
+      const rotDir: -1 | 0 | 1 = state === 'playing' ? (input.left ? -1 : input.right ? 1 : 0) : 0;
       drawShip({
         ctx, ship: renderShip, S, mood: currentMood(), shieldFlash, stats, pickedUpgrades,
         paint: equippedPaint(), pilotPhoto, faceMap, thrustT: shipThrustT,
         degraded: perfGuard.degraded, invulnT, moonAngle,
+        chassisId: meta.chassis, charmId: meta.charm, rotDir,
       });
       ctx.restore();
+      // v13 Diegetic flight ring around the lander (velocity vector, glide-slope ring, low-fuel arc, re-entry glow)
+      if (state === 'playing') {
+        drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t);
+      }
     }
 
     drawShockwaves(ctx, shockwaves, perfGuard.degraded);
@@ -3455,6 +3938,11 @@ export function initLanderGame(root: HTMLElement) {
     // --- end of world-space rendering: pop the dynamic-camera transform ---
     ctx.restore();
 
+    // High-speed dive peripheral lines (screen-space)
+    if (state === 'playing') {
+      drawSpeedLines(ctx, width, height, Math.hypot(ship.vx, ship.vy), t, reducedMotion);
+    }
+
     // §6.2 Active-ability cooldown pips — screen-space, lifted above
     // .touch-controls on coarse-pointer / narrow screens so buttons never overlap.
     const hasTouchControls = window.matchMedia('(pointer: coarse)').matches || width <= 720;
@@ -3503,26 +3991,69 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Level intro banner
+    // Level intro hazard tags + CAPCOM radio strip — strictly clear of the ship and HUD!
     if (introT > 0 && state === 'playing') {
       const a = introT > 1.9 ? (2.4 - introT) / 0.5 : introT < 0.7 ? introT / 0.7 : 1;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, a));
-      ctx.textAlign = 'center';
-      ctx.font = `600 ${Math.max(15, Math.round(width / 34))}px "Space Grotesk Variable", sans-serif`;
-      ctx.fillStyle = '#F4EBDA';
-      ctx.fillText(`Level ${levelIndex + 1} — ${cfg.name}`, width / 2, height * 0.3);
-      ctx.font = `${Math.max(10, Math.round(width / 72))}px "JetBrains Mono Variable", monospace`;
-      ctx.fillStyle = '#B9A480';
+
+      // Only draw compact amber hazard pills below the LVL chip when hazards exist (zero duplicate title!)
       const tags: string[] = [];
-      if (cfg.surge) tags.unshift('⚠ surge · +50%✨');
-      if (cfg.movingPad) tags.push('moving pad');
-      if (cfg.fog) tags.push('fog');
-      if (cfg.asteroids) tags.push('debris');
-      if (cfg.ufos) tags.push('hostiles');
-      if (cfg.wind > 8) tags.push('wind');
+      if (cfg.surge) tags.unshift('⚠ SURGE +50%✨');
+      if (cfg.movingPad) tags.push('MOVING PAD');
+      if (cfg.fog) tags.push('FOG');
+      if (cfg.asteroids) tags.push('DEBRIS');
+      if (cfg.ufos) tags.push('HOSTILES');
+      if (cfg.wind > 8) tags.push('WIND');
       if (cosmicDiceRoll) tags.push(`🎲 ${cosmicDiceRoll.up}×2 / ${cosmicDiceRoll.down}×0.5`);
-      if (tags.length) ctx.fillText(tags.join(' · '), width / 2, height * 0.3 + Math.max(20, width / 34));
+
+      if (tags.length) {
+        ctx.textAlign = 'left';
+        ctx.font = `600 10px "JetBrains Mono Variable", monospace`;
+        const tagLine = tags.join(' · ');
+        const tw = ctx.measureText(tagLine).width + 16;
+        ctx.fillStyle = 'rgba(12, 18, 36, 0.78)';
+        ctx.strokeStyle = 'rgba(245, 182, 78, 0.42)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (typeof (ctx as any).roundRect === 'function') {
+          (ctx as any).roundRect(14, 62, tw, 20, 6);
+        } else {
+          ctx.rect(14, 62, tw, 20);
+        }
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFD470';
+        ctx.fillText(tagLine, 22, 75);
+      }
+
+      // Sleek bottom-left CAPCOM radio pill (above touch controls, completely clear of flight path)
+      if (activeRadioLine) {
+        const radioY = height - (hasTouchControls ? 124 : 20);
+        ctx.textAlign = 'left';
+        ctx.font = `500 11px "JetBrains Mono Variable", monospace`;
+        const textW = Math.min(width - 48, ctx.measureText(activeRadioLine).width + 28);
+        ctx.fillStyle = 'rgba(8, 13, 28, 0.82)';
+        ctx.strokeStyle = 'rgba(116, 236, 152, 0.42)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (typeof (ctx as any).roundRect === 'function') {
+          (ctx as any).roundRect(14, radioY - 14, textW, 22, 8);
+        } else {
+          ctx.rect(14, radioY - 14, textW, 22);
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        // Live green telemetry dot
+        ctx.fillStyle = '#74EC98';
+        ctx.beginPath();
+        ctx.arc(24, radioY - 3, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#E6F4EA';
+        ctx.fillText(activeRadioLine, 33, radioY + 1);
+      }
       ctx.restore();
     }
 

@@ -170,6 +170,18 @@ export function drawDiegeticFlightHud(
     c.closePath();
     c.fill();
     c.restore();
+
+    // Crisp PAD LOCK micro-tag when aligned over pad inside safe landing envelope
+    const safeSpeed = Math.abs(ship.vy) < stats.landingSpeedTol && Math.abs(ship.vx) < stats.landingSpeedTol;
+    const levelOk = Math.abs(ship.angle) < stats.landingAngleTol;
+    if (alt < 120 && overPad && safeSpeed && levelOk) {
+      c.save();
+      c.font = '700 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+      c.textAlign = 'center';
+      c.fillStyle = 'rgba(156, 224, 86, 0.92)';
+      c.fillText('PAD LOCK', 0, 38);
+      c.restore();
+    }
   }
 
   // 3. Low-fuel pulsing amber arc (< 20%)

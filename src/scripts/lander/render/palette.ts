@@ -18,9 +18,9 @@ export type EnvironmentPreset = { name: 'First Light' | 'Rust Basin' | 'Blue Rif
 /** Authored visual bands only; collision terrain remains untouched. */
 export function environmentPreset(levelIndex: number): EnvironmentPreset {
   const band = Math.floor(levelIndex / 5) % 3;
-  if (band === 1) return { name: 'Rust Basin', farRidge: '#6b4a42', nearRidge: '#563c38', rock: '#795744', rockDark: '#3f2924', highlight: '#E9DFC8' };
-  if (band === 2) return { name: 'Blue Rift', farRidge: '#455d70', nearRidge: '#344656', rock: '#596775', rockDark: '#293744', highlight: '#D4EEF1' };
-  return { name: 'First Light', farRidge: '#344656', nearRidge: '#45515B', rock: '#796653', rockDark: '#3f382f', highlight: '#E9DFC8' };
+  if (band === 1) return { name: 'Rust Basin', farRidge: '#4A2B3D', nearRidge: '#331D2D', rock: '#6B3D3A', rockDark: '#23131A', highlight: '#F8C48B' };
+  if (band === 2) return { name: 'Blue Rift', farRidge: '#1E3C58', nearRidge: '#132940', rock: '#264E66', rockDark: '#0C1B2A', highlight: '#A4F5F2' };
+  return { name: 'First Light', farRidge: '#253456', nearRidge: '#192440', rock: '#2E3B56', rockDark: '#111829', highlight: '#F4D8A6' };
 }
 
 // Parses a `#rrggbb` hex color, multiplies each channel by (1 + amt)

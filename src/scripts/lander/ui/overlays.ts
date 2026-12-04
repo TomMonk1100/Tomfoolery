@@ -24,13 +24,15 @@ export function shopItemHtml(
   // px-3 py-2.5 (not the tighter px-2 py-1 badges use elsewhere) keeps this
   // at/near the 44px touch-target minimum — these are tappable purchase
   // actions on a scrolling mobile list, not inline text badges.
-  const action = equipped ? '' : owned
-    ? `<button data-shop="equip:${kind}:${id}" class="badge border border-line px-3 py-2.5 cursor-pointer hover:border-accent">equip</button>`
-    : `<button data-shop="buy:${kind}:${id}" class="badge border border-line px-3 py-2.5 cursor-pointer hover:border-accent">✨ ${price}</button>`;
+  const action = equipped
+    ? `<span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full" style="color:#74EC98;background:rgba(116,236,152,0.12);border:1px solid rgba(116,236,152,0.35)">equipped</span>`
+    : owned
+      ? `<button data-shop="equip:${kind}:${id}" class="hangar-pill px-3 py-1.5 cursor-pointer">equip</button>`
+      : `<button data-shop="buy:${kind}:${id}" class="hangar-pill hangar-pill--accent px-3 py-1.5 cursor-pointer">✨ ${price}</button>`;
   return `
-    <div class="flex items-center gap-3 py-2 border-b border-line">
-      <span class="inline-block w-9 h-5 border border-line shrink-0" style="background:${swatch}"></span>
-      <span class="flex-1 text-left font-mono text-sm ${equipped ? 'badge-signal' : 'text-ink'}">${name}${equipped ? ' · equipped' : ''}</span>
+    <div class="flex items-center gap-3 py-2 border-b" style="border-color:rgba(166,184,212,0.16)">
+      <span class="inline-block w-9 h-5 rounded border shrink-0" style="background:${swatch};border-color:rgba(255,247,232,0.28)"></span>
+      <span class="flex-1 text-left font-mono text-xs sm:text-sm" style="color:${equipped ? '#74EC98' : '#FFF7E8'}">${name}</span>
       ${action}
     </div>`;
 }
@@ -44,13 +46,13 @@ export function trailSwatch(td: TrailDef): string {
 }
 
 export function diffButtonsHtml(difficulty: Difficulty, bestFor: (d: Difficulty) => number): string {
-  return `<div class="flex gap-2 justify-center mt-4">${(Object.keys(DIFF_MODS) as Difficulty[]).map((d) => {
+  return `<div class="flex gap-2 justify-center mt-3">${(Object.keys(DIFF_MODS) as Difficulty[]).map((d) => {
     const mod = DIFF_MODS[d];
     const active = d === difficulty;
-    return `<button data-diff="${d}" class="tile px-4 py-2 cursor-pointer text-center" style="${active ? 'border-color: var(--color-accent);' : 'border-color:var(--color-line);background:var(--color-surface-2);'}">
-      <div class="font-mono text-sm">${mod.label}</div>
-      <div class="text-xs text-muted mt-0.5">${mod.blurb}</div>
-      <div class="text-xs font-mono mt-1 badge-signal">best: ${bestFor(d) || '—'}</div>
+    return `<button data-diff="${d}" class="diff-card${active ? ' is-active' : ''}">
+      <div class="diff-card-title">${mod.label}</div>
+      <div class="diff-card-blurb">${mod.blurb}</div>
+      <div class="diff-card-best">best: ${bestFor(d) || '—'}</div>
     </button>`;
   }).join('')}</div>`;
 }

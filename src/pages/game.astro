@@ -97,7 +97,6 @@ import Layout from '../layouts/Layout.astro';
           <button type="button" data-share aria-label="Share Moon Lander" title="Share this game" class="cursor-pointer hover:text-ink transition-colors">↗ share</button>
           <button type="button" data-controls-toggle aria-label="Toggle touch control layout" title="Touch control layout" class="cursor-pointer hover:text-ink transition-colors">◇ controls</button>
           <button type="button" data-pause aria-label="Pause" title="Pause (Esc/P)" class="cursor-pointer hover:opacity-80 transition-opacity">Ⅱ pause</button>
-          <button type="button" data-settings class="cursor-pointer hover:opacity-80 transition-opacity">≡ settings</button>
         </div>
       </div>
 
@@ -116,40 +115,175 @@ import Layout from '../layouts/Layout.astro';
 </Layout>
 
 <style is:global>
-  /* Moon Lander is deliberately its own night-flight instrument system. The
-     warm editorial page stays outside this namespace. */
-  .game-console { --game-ink: #E9DFC8; --game-muted: #b9c4c8; --game-line: rgba(233, 223, 200, .27); --game-panel: rgba(16, 25, 35, .82); }
-  .lander-stage { background: #101923; border-color: #45515B; box-shadow: 0 16px 34px rgba(10, 18, 25, .3); }
-  .flight-panel { position: absolute; inset: .7rem; display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: .55rem; color: var(--game-ink); font: 600 10px/1.1 "JetBrains Mono Variable", monospace; letter-spacing: .08em; }
-  .flight-panel span { color: var(--game-muted); font-size: .72em; }
-  .flight-panel b { display: block; margin-top: .28rem; color: var(--game-ink); font-size: 1.04em; letter-spacing: .04em; }
-  .flight-mission, .flight-status, .flight-vitals > div, .flight-settings { background: var(--game-panel); border: 1px solid var(--game-line); box-shadow: 0 1px 0 rgba(255,255,255,.08) inset; }
-  .flight-mission, .flight-status { padding: .5rem .58rem; }
-  .flight-vitals { display: flex; justify-content: center; gap: .32rem; min-width: 0; }
-  .flight-vitals > div { min-width: 3.55rem; padding: .48rem .48rem .42rem; }
-  .flight-vitals i { display: block; margin-top: .32rem; width: 100%; height: 3px; background: rgba(255,255,255,.2); }
-  .flight-vitals i i { margin: 0; height: 100%; background: #a7c56a; transition: width .12s linear; }
-  .flight-status b { color: #d7e79d; }
-  .flight-settings { width: 2.45rem; height: 2.45rem; color: var(--game-ink); cursor: pointer; font-size: 1rem; }
-  .lander-overlay { background: linear-gradient(120deg, rgba(13, 12, 16, .28), rgba(13, 12, 16, .62) 48%, rgba(20, 14, 9, .82)); backdrop-filter: blur(2px); }
-  .lander-overlay > div { max-width: 42rem; color: var(--game-ink); text-shadow: 0 1px 14px rgba(0,0,0,.9); }
-  .lander-overlay .tile { color: #3b2917; text-shadow: none; }
-  .mission-kicker { margin: 0; color: #d9a441; font: 600 11px/1.2 "JetBrains Mono Variable", monospace; letter-spacing: .13em; text-transform: uppercase; }
-  .mission-ready, .mission-lesson { padding: clamp(1.1rem, 4vw, 2.2rem); border: 1px solid rgba(255, 231, 186, .34); background: linear-gradient(145deg, rgba(27, 29, 35, .87), rgba(39, 25, 14, .82)); box-shadow: 0 14px 40px rgba(0,0,0,.28); }
-  .mission-ready--dock { margin: 3rem auto auto !important; }
-  .mission-ready h2, .mission-lesson h2 { margin: .45rem 0 .55rem; color: #fff3db; font: 600 clamp(1.7rem, 5vw, 2.5rem)/.95 "Space Grotesk Variable", sans-serif; }
-  .mission-ready p:not(.mission-kicker), .mission-lesson li { color: #ded0b9; font-size: .9rem; line-height: 1.5; }
-  .mission-readout { display: grid; grid-template-columns: 1fr auto; gap: .45rem .9rem; margin: 1.35rem 0; padding: .75rem; border-top: 1px solid var(--game-line); border-bottom: 1px solid var(--game-line); color: #c7b89f; font: 11px/1.2 "JetBrains Mono Variable", monospace; text-align: left; letter-spacing: .08em; }
-  .mission-readout b { color: #d7e79d; text-align: right; }
-  .mission-primary { display: block; width: 100%; padding: .85rem 1rem; border: 1px solid #eed092; background: linear-gradient(100deg, #d58645, #d9a441); color: #24170c; cursor: pointer; font: 700 .82rem/1 "JetBrains Mono Variable", monospace; letter-spacing: .1em; text-transform: uppercase; }
-  .mission-link { margin-top: .9rem; border: 0; background: transparent; color: #e3d0ad; cursor: pointer; font: 500 .75rem/1.4 "JetBrains Mono Variable", monospace; text-decoration: underline; text-underline-offset: .25rem; }
+  /* v14 Retro-Futurist JPL Aerospace Telemetry & Glassmorphic Overlays */
+  .game-console {
+    --game-ink: #FFF7E8;
+    --game-muted: #A6B8D4;
+    --game-accent: #F5B64E;
+    --game-emerald: #74EC98;
+    --game-line: rgba(245, 214, 158, 0.22);
+    --game-panel: rgba(9, 15, 29, 0.72);
+  }
+  .lander-stage {
+    background: #070B19;
+    border: 1px solid rgba(245, 182, 78, 0.26);
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(3, 7, 18, 0.58), 0 0 0 1px rgba(130, 178, 232, 0.08) inset;
+  }
+  .flight-panel {
+    position: absolute;
+    inset: .75rem .85rem auto;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: stretch;
+    gap: .65rem;
+    color: var(--game-ink);
+    font: 600 10px/1.1 "JetBrains Mono Variable", monospace;
+    letter-spacing: .08em;
+  }
+  .flight-panel span { color: #B4C6E0; font-size: .74em; text-transform: uppercase; }
+  .flight-panel b { display: block; margin-top: .22rem; color: var(--game-ink); font-size: 1.08em; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  .flight-mission, .flight-settings {
+    min-height: 46px;
+    background: linear-gradient(180deg, rgba(16, 26, 48, 0.86), rgba(9, 15, 29, 0.9));
+    border: 1px solid rgba(245, 200, 128, 0.28);
+    border-top-color: rgba(245, 200, 128, 0.44);
+    border-radius: 10px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(3, 7, 18, 0.45), 0 1px 0 rgba(255, 245, 224, 0.16) inset;
+  }
+  .flight-mission { display: flex; flex-direction: column; justify-content: center; padding: .42rem .9rem; }
+  .flight-vitals {
+    min-height: 46px;
+    display: inline-flex;
+    align-items: stretch;
+    justify-self: center;
+    background: linear-gradient(180deg, rgba(16, 26, 48, 0.86), rgba(9, 15, 29, 0.9));
+    border: 1px solid rgba(245, 200, 128, 0.28);
+    border-top-color: rgba(245, 200, 128, 0.44);
+    border-radius: 10px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(3, 7, 18, 0.45), 0 1px 0 rgba(255, 245, 224, 0.16) inset;
+    overflow: hidden;
+    min-width: 0;
+  }
+  .flight-vitals > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 5.1rem;
+    padding: .42rem .9rem;
+    border-right: 1px solid rgba(245, 214, 158, 0.14);
+  }
+  .flight-vitals > div:last-child { border-right: 0; }
+  .flight-vitals i { display: block; margin-top: .34rem; width: 100%; height: 4px; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; }
+  .flight-vitals i i { margin: 0; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F5B64E, #74EC98); box-shadow: 0 0 8px rgba(116, 236, 152, 0.45); transition: width .12s linear; }
+  .flight-status b { color: var(--game-emerald); }
+  .flight-settings {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--game-ink);
+    cursor: pointer;
+    font-size: 1.05rem;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .flight-settings:hover { border-color: var(--game-accent); background: rgba(245, 182, 78, 0.14); }
+  .lander-overlay {
+    background: radial-gradient(circle at 50% 42%, rgba(12, 18, 36, 0.45), rgba(6, 10, 22, 0.82));
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .lander-overlay > div { max-width: 42rem; color: var(--game-ink); text-shadow: none; }
+  .lander-overlay .tile {
+    color: var(--game-ink);
+    background: rgba(16, 25, 44, 0.88);
+    border: 1px solid var(--game-line);
+    border-radius: 10px;
+    text-shadow: none;
+  }
+  .mission-kicker { margin: 0; color: var(--game-accent); font: 600 10px/1.2 "JetBrains Mono Variable", monospace; letter-spacing: .16em; text-transform: uppercase; }
+  .mission-ready, .mission-lesson {
+    padding: clamp(1rem, 3vw, 1.55rem);
+    border: 1px solid rgba(245, 182, 78, 0.28);
+    border-top: 2px solid rgba(245, 182, 78, 0.65);
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(14, 22, 42, 0.92), rgba(9, 14, 28, 0.94));
+    box-shadow: 0 24px 64px rgba(2, 6, 16, 0.65), 0 1px 0 rgba(255, 245, 224, 0.08) inset;
+  }
+  .mission-ready--dock { margin: 2.2rem auto auto !important; }
+  .mission-ready h2, .mission-lesson h2 { margin: .32rem 0 .45rem; color: #FFF7E8; font: 700 clamp(1.55rem, 4.2vw, 2.25rem)/.98 "Space Grotesk Variable", sans-serif; letter-spacing: -0.02em; }
+  .mission-ready p:not(.mission-kicker), .mission-lesson li { color: #C4D1E6; font-size: .86rem; line-height: 1.48; }
+  .mission-readout { display: grid; grid-template-columns: 1fr auto; gap: .42rem .9rem; margin: 1rem 0; padding: .7rem .85rem; border-radius: 10px; background: rgba(7, 11, 24, 0.6); border: 1px solid var(--game-line); color: #A6B8D4; font: 11px/1.2 "JetBrains Mono Variable", monospace; text-align: left; letter-spacing: .06em; }
+  .mission-readout b { color: var(--game-emerald); text-align: right; }
+  .mission-primary {
+    display: block;
+    width: 100%;
+    padding: .8rem 1rem;
+    border: 1px solid #FAD38B;
+    border-radius: 10px;
+    background: linear-gradient(100deg, #E28743, #F5B64E);
+    color: #16100A;
+    cursor: pointer;
+    font: 700 .82rem/1 "JetBrains Mono Variable", monospace;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    box-shadow: 0 8px 24px rgba(245, 182, 78, 0.25);
+    transition: transform .12s ease, filter .12s ease;
+  }
+  .mission-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
+  .mission-link { margin-top: .65rem; border: 0; background: transparent; color: #F5C878; cursor: pointer; font: 500 .75rem/1.4 "JetBrains Mono Variable", monospace; text-decoration: underline; text-underline-offset: .25rem; }
+  .diff-card {
+    flex: 1;
+    min-width: 0;
+    padding: .58rem .5rem;
+    border-radius: 10px;
+    border: 1px solid rgba(166, 184, 212, 0.24);
+    background: rgba(11, 18, 34, 0.78);
+    color: #FFF7E8;
+    cursor: pointer;
+    text-align: center;
+    transition: border-color .15s ease, background .15s ease, transform .12s ease;
+  }
+  .diff-card:hover { border-color: rgba(245, 182, 78, 0.55); transform: translateY(-1px); }
+  .diff-card.is-active {
+    border-color: #F5B64E;
+    background: linear-gradient(180deg, rgba(245, 182, 78, 0.2), rgba(226, 135, 67, 0.1));
+    box-shadow: 0 0 0 1px rgba(245, 182, 78, 0.35) inset, 0 6px 18px rgba(245, 182, 78, 0.14);
+  }
+  .diff-card-title { font: 700 0.8rem/1.1 "JetBrains Mono Variable", monospace; color: #FFF7E8; letter-spacing: .04em; }
+  .diff-card-blurb { font-size: 0.68rem; line-height: 1.25; color: #B5C5DF; margin-top: .22rem; }
+  .diff-card-best { font: 600 0.68rem/1.1 "JetBrains Mono Variable", monospace; color: #74EC98; margin-top: .32rem; }
+  .hangar-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .34rem .62rem;
+    border-radius: 999px;
+    border: 1px solid rgba(166, 184, 212, 0.26);
+    background: rgba(13, 21, 39, 0.78);
+    color: #E2ECF8;
+    cursor: pointer;
+    font: 600 0.7rem/1 "JetBrains Mono Variable", monospace;
+    transition: border-color .14s ease, background .14s ease, color .14s ease;
+  }
+  .hangar-pill:hover { border-color: #F5B64E; color: #FFF7E8; background: rgba(245, 182, 78, 0.14); }
+  .hangar-pill--accent { border-color: rgba(245, 182, 78, 0.55); color: #FFD470; background: rgba(245, 182, 78, 0.12); }
+  .lander-scroll { scrollbar-width: thin; scrollbar-color: rgba(245, 182, 78, 0.35) transparent; }
+  .lander-scroll::-webkit-scrollbar { width: 5px; }
+  .lander-scroll::-webkit-scrollbar-thumb { background: rgba(245, 182, 78, 0.35); border-radius: 99px; }
   .mission-lesson { text-align: left; }
-  .mission-lesson ol { margin: 1.1rem 0 0; padding-left: 1.25rem; }
-  .mission-lesson li { margin: .7rem 0; }
-  .mission-lesson b { color: #fff3db; }
+  .mission-lesson ol { margin: 1rem 0 0; padding-left: 1.25rem; }
+  .mission-lesson li { margin: .65rem 0; }
+  .mission-lesson b { color: #FFF7E8; }
   .game-command-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.4rem; margin-top: .8rem; color: var(--color-muted); font: 500 11px/1.4 "JetBrains Mono Variable", monospace; }
   .game-command-bar button { color: inherit; }
-  .game-command-bar button:focus-visible, .flight-settings:focus-visible, .mission-primary:focus-visible, .mission-link:focus-visible, .touch-btn:focus-visible { outline: 2px solid #d9a441; outline-offset: 3px; }
+  .mission-primary:focus:not(:focus-visible) { outline: none; }
+  .game-command-bar button:focus-visible, .flight-settings:focus-visible, .mission-primary:focus-visible, .mission-link:focus-visible, .touch-btn:focus-visible { outline: 2px solid #F5B64E; outline-offset: 2px; }
   /* On phones, break the game out of the page gutters so the canvas gets
      every available pixel — the tile's side borders/rounding go with it. */
   @media (max-width: 720px) {

@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { moduleScale, countStacks } from '../render/ship';
+import { describe, it, expect, vi } from 'vitest';
+import { moduleScale, countStacks, drawShip, DEFAULT_FACE } from '../render/ship';
+import { computeStats } from '../stats';
+import { PAINTS } from '../upgrades';
+import { CHASSIS_LIST, CHARM_LIST } from '../meta';
 import type { UpgradeId } from '../types';
 
 describe('render/ship: §5.2 moduleScale(n) — linear, unbounded per-stack growth', () => {
@@ -40,5 +43,55 @@ describe('render/ship: countStacks — per-upgrade pick tally used to key module
 
   it('empty picks produce an empty map', () => {
     expect(countStacks([]).size).toBe(0);
+  });
+});
+
+function mockCtx(): CanvasRenderingContext2D {
+  const grad = { addColorStop: vi.fn() };
+  const stub = new Proxy(
+    {
+      createLinearGradient: vi.fn(() => grad),
+      createRadialGradient: vi.fn(() => grad),
+    } as Record<string, unknown>,
+    {
+      get(target, prop: string) {
+        if (prop in target) return target[prop];
+        const fn = vi.fn();
+        target[prop] = fn;
+        return fn;
+      },
+      set(target, prop: string, value: unknown) {
+        target[prop] = value;
+        return true;
+      },
+    }
+  );
+  return stub as unknown as CanvasRenderingContext2D;
+}
+
+describe('render/ship: drawShip with Breckenridge chassis silhouettes and co-pilot charms', () => {
+  it('renders every chassis and charm combination cleanly without throwing', () => {
+    const ctx = mockCtx();
+    const stats = computeStats([], 'pilot');
+    for (const ch of CHASSIS_LIST) {
+      for (const cm of CHARM_LIST) {
+        expect(() =>
+          drawShip({
+            ctx,
+            ship: { x: 200, y: 150, angle: 0.1, thrusting: false },
+            S: 2,
+            mood: 'neutral',
+            shieldFlash: 0,
+            stats,
+            pickedUpgrades: [],
+            paint: PAINTS[0],
+            pilotPhoto: null,
+            faceMap: DEFAULT_FACE,
+            chassisId: ch.id,
+            charmId: cm.id,
+          })
+        ).not.toThrow();
+      }
+    }
   });
 });

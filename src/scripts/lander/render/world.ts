@@ -163,10 +163,10 @@ export function drawCritters(
 
       c.rotate(leanRot + spin);
       const bodyPath = () => { c.beginPath(); c.arc(jitter + leanX, 0, 2.8, 0, Math.PI * 2); };
-      litFill(c, bodyPath, '#7C8F5C', 0.14);
-      metalStroke(c, bodyPath, '#7C8F5C');
+      litFill(c, bodyPath, '#567898', 0.18);
+      metalStroke(c, bodyPath, '#9BC2E0');
 
-      c.strokeStyle = '#3B2C16';
+      c.strokeStyle = '#1B2840';
       c.lineWidth = 0.7;
       c.beginPath();
       c.moveTo(-1.8 + jitter + leanX, 2); c.lineTo(-2.8 + jitter + leanX, 4);
@@ -177,7 +177,7 @@ export function drawCritters(
       c.moveTo(1 + leanX, -2.3); c.lineTo(1.6 + leanX, -4.3);
       c.stroke();
       if (!blinking) {
-        c.fillStyle = '#94B03D';
+        c.fillStyle = '#74EC98';
         c.beginPath(); c.arc(-1.6 + leanX, -4.6, 0.65, 0, Math.PI * 2); c.fill();
         c.beginPath(); c.arc(1.6 + leanX, -4.6, 0.65, 0, Math.PI * 2); c.fill();
       }
@@ -643,9 +643,9 @@ export function drawBonusPad(ctx: CanvasRenderingContext2D, terrain: Terrain, t:
   c.restore();
 }
 
-// v12 Commit 6 + v13 Volumetric Pad Floodlights:
-// deck metal slab + animated chevrons + volumetric upward guidance cones
-// that shift amber -> emerald lock-in green as the ship enters safe envelope.
+// v14 Retro-Futurist Lunar Outpost Landing Deck:
+// Ground-bounce floodlight pool, cross-braced steel trusses, hazard-chevron fascia,
+// glowing emerald/amber runway deck edge, volumetric guidance curtains, and comms mast.
 export function drawPad(
   ctx: CanvasRenderingContext2D,
   terrain: Terrain,
@@ -659,101 +659,175 @@ export function drawPad(
   const pad = terrain.pad;
   const padVisible = !cfg.fog || stats.scanner;
   const w = pad.xEnd - pad.xStart;
+  const midX = (pad.xStart + pad.xEnd) * 0.5;
+  const lock = Math.max(0, Math.min(1, lockInStrength));
+  const rCol = Math.round(245 * (1 - lock) + 116 * lock);
+  const gCol = Math.round(182 * (1 - lock) + 236 * lock);
+  const bCol = Math.round(78 * (1 - lock) + 152 * lock);
+  const accentHex = lock > 0.5 ? '#74EC98' : '#F5B64E';
+
   c.save();
   c.globalAlpha = padVisible ? 1 : 0.25;
 
-  // Volumetric upward beacon floodlights from both pad edges
+  // 1. Warm radial ground-bounce light pool across surrounding lunar regolith
+  // Scaled coordinate transform ensures the radial gradient fades to EXACT 0.000 alpha
+  // along the squashed ellipse perimeter (zero hard edge!).
   if (padVisible) {
-    const lock = Math.max(0, Math.min(1, lockInStrength));
-    const rCol = Math.round(217 * (1 - lock) + 148 * lock);
-    const gCol = Math.round(164 * (1 - lock) + 206 * lock);
-    const bCol = Math.round(65 * (1 - lock) + 84 * lock);
-    const coneH = 54 + lock * 28;
+    addGlow(c, degraded, () => {
+      c.save();
+      c.translate(midX, pad.y + 4);
+      c.scale(1, 0.26);
+      const rad = w * 1.15;
+      const pool = c.createRadialGradient(0, 0, rad * 0.08, 0, 0, rad);
+      pool.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(0.28 + lock * 0.12).toFixed(3)})`);
+      pool.addColorStop(0.5, `rgba(${rCol},${gCol},${bCol},0.10)`);
+      pool.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
+      c.fillStyle = pool;
+      c.beginPath();
+      c.arc(0, 0, rad, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    });
+
+    // 2. Volumetric upward beacon floodlights from both pad stanchions
+    const coneH = 68 + lock * 34;
     addGlow(c, degraded, () => {
       for (const side of [-1, 1] as const) {
         const bx = side < 0 ? pad.xStart + 4 : pad.xEnd - 4;
-        const grad = c.createLinearGradient(bx, pad.y - 6, bx, pad.y - 6 - coneH);
-        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(0.14 + lock * 0.12).toFixed(3)})`);
+        const grad = c.createLinearGradient(bx, pad.y - 8, bx, pad.y - 8 - coneH);
+        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(0.22 + lock * 0.14).toFixed(3)})`);
+        grad.addColorStop(0.6, `rgba(${rCol},${gCol},${bCol},${(0.06 + lock * 0.04).toFixed(3)})`);
         grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
         c.fillStyle = grad;
         c.beginPath();
-        c.moveTo(bx - 2, pad.y - 6);
-        c.lineTo(bx + 2, pad.y - 6);
-        c.lineTo(bx + side * 6 + 15, pad.y - 6 - coneH);
-        c.lineTo(bx + side * 6 - 15, pad.y - 6 - coneH);
+        c.moveTo(bx - 2.5, pad.y - 8);
+        c.lineTo(bx + 2.5, pad.y - 8);
+        c.lineTo(bx + side * 8 + 18, pad.y - 8 - coneH);
+        c.lineTo(bx + side * 8 - 18, pad.y - 8 - coneH);
         c.closePath();
         c.fill();
       }
     });
   }
 
-  // Platform deck — metal slab.
-  const deckGrad = c.createLinearGradient(0, pad.y - 4, 0, pad.y + 5);
-  deckGrad.addColorStop(0, shade('#5a4a2a', 0.15));
-  deckGrad.addColorStop(1, '#33260f');
-  c.fillStyle = deckGrad;
-  c.fillRect(pad.xStart, pad.y - 3, w, 8);
-
-  // Rim light along the top edge.
-  c.strokeStyle = 'rgba(244,235,218,0.25)';
-  c.lineWidth = 1;
-  c.beginPath();
-  c.moveTo(pad.xStart, pad.y - 3);
-  c.lineTo(pad.xEnd, pad.y - 3);
-  c.stroke();
-  c.strokeStyle = '#94B03D';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(pad.xStart, pad.y - 3);
-  c.lineTo(pad.xEnd, pad.y - 3);
-  c.stroke();
-
-  // Bolt dots along the face.
-  c.fillStyle = 'rgba(20,12,4,0.6)';
-  for (let i = 0; i < 4; i++) {
-    const bx = pad.xStart + w * (0.15 + i * 0.23);
+  // 3. Cross-braced steel support legs anchored cleanly into the lunar terrain
+  c.strokeStyle = '#1B2538';
+  c.lineWidth = 2.2;
+  for (const sx of [pad.xStart + 4, pad.xEnd - 4]) {
+    const gy = terrainYAt(terrain.points, sx);
+    const footY = Math.max(gy + 2, pad.y + 10);
     c.beginPath();
-    c.arc(bx, pad.y + 3, 1, 0, Math.PI * 2);
+    c.moveTo(sx, pad.y + 5);
+    c.lineTo(sx, footY);
+    c.stroke();
+    // Angled diagonal brace
+    const inward = sx < midX ? 8 : -8;
+    c.lineWidth = 1.2;
+    c.strokeStyle = '#3B4B6B';
+    c.beginPath();
+    c.moveTo(sx, footY - 3);
+    c.lineTo(sx + inward, pad.y + 5);
+    c.stroke();
+    c.lineWidth = 2.2;
+    c.strokeStyle = '#1B2538';
+  }
+
+  // 4. Heavy titanium landing deck slab + hazard chevron fascia
+  const deckGrad = c.createLinearGradient(0, pad.y - 4, 0, pad.y + 6);
+  deckGrad.addColorStop(0, '#3D4D6B');
+  deckGrad.addColorStop(0.45, '#253147');
+  deckGrad.addColorStop(1, '#121928');
+  c.fillStyle = deckGrad;
+  c.fillRect(pad.xStart, pad.y - 3, w, 9);
+
+  // Subtle amber/dark hazard stripes along the lower deck lip
+  c.save();
+  c.beginPath();
+  c.rect(pad.xStart + 2, pad.y + 1, w - 4, 4);
+  c.clip();
+  c.fillStyle = 'rgba(245, 182, 78, 0.35)';
+  for (let hx = pad.xStart - 6; hx < pad.xEnd + 6; hx += 10) {
+    c.beginPath();
+    c.moveTo(hx, pad.y + 5);
+    c.lineTo(hx + 4, pad.y + 5);
+    c.lineTo(hx + 7, pad.y + 1);
+    c.lineTo(hx + 3, pad.y + 1);
+    c.closePath();
     c.fill();
   }
+  c.restore();
 
-  // Support struts at the deck ends, down to the terrain.
-  c.strokeStyle = '#33260f';
-  c.lineWidth = 2;
-  for (const sx of [pad.xStart + 2, pad.xEnd - 2]) {
-    const groundY = terrainYAt(terrain.points, sx);
-    if (groundY > pad.y + 5) {
+  // Illuminated landing deck top rail (glows amber -> emerald on lock-in)
+  c.strokeStyle = accentHex;
+  c.lineWidth = 2.4;
+  c.beginPath();
+  c.moveTo(pad.xStart, pad.y - 3);
+  c.lineTo(pad.xEnd, pad.y - 3);
+  c.stroke();
+  c.strokeStyle = 'rgba(255, 250, 236, 0.72)';
+  c.lineWidth = 0.8;
+  c.beginPath();
+  c.moveTo(pad.xStart + 2, pad.y - 3.6);
+  c.lineTo(pad.xEnd - 2, pad.y - 3.6);
+  c.stroke();
+
+  // Animated inward runway chevrons
+  drawApproachChevrons(c, pad.xStart, pad.xEnd, pad.y - 3, t, `rgba(${rCol},${gCol},${bCol},0.72)`);
+
+  // 5. Left-side miniature lunar outpost A-frame comms tower (moonlit titanium + amber apex beacon)
+  const mastX = pad.xStart - 16;
+  const mastBaseY = terrainYAt(terrain.points, mastX);
+  c.strokeStyle = '#8FA4C8';
+  c.lineWidth = 1.3;
+  c.beginPath();
+  c.moveTo(mastX - 3.6, mastBaseY + 1);
+  c.lineTo(mastX, pad.y - 16);
+  c.lineTo(mastX + 3.6, mastBaseY + 1);
+  c.moveTo(mastX - 2.2, pad.y - 6.5);
+  c.lineTo(mastX + 2.2, pad.y - 6.5);
+  c.moveTo(mastX - 1.2, pad.y - 11.5);
+  c.lineTo(mastX + 1.2, pad.y - 11.5);
+  c.stroke();
+  // Crisp amber-gold telemetry beacon LED at tower apex
+  const mastBlink = Math.sin(t * 4.2) > -0.15;
+  c.fillStyle = mastBlink ? '#FFE08A' : '#4E5D78';
+  c.beginPath();
+  c.arc(mastX, pad.y - 17, 1.8, 0, Math.PI * 2);
+  c.fill();
+  if (mastBlink && padVisible) {
+    addGlow(c, degraded, () => {
+      const sg = c.createRadialGradient(mastX, pad.y - 17, 0.6, mastX, pad.y - 17, 8.5);
+      sg.addColorStop(0, 'rgba(255, 218, 122, 0.58)');
+      sg.addColorStop(0.5, 'rgba(255, 192, 92, 0.16)');
+      sg.addColorStop(1, 'rgba(255, 192, 92, 0)');
+      c.fillStyle = sg;
       c.beginPath();
-      c.moveTo(sx, pad.y + 5);
-      c.lineTo(sx, groundY);
-      c.stroke();
-    }
+      c.arc(mastX, pad.y - 17, 8.5, 0, Math.PI * 2);
+      c.fill();
+    });
   }
 
-  // Animated approach chevrons — replaces the old static hatching.
-  drawApproachChevrons(c, pad.xStart, pad.xEnd, pad.y - 3, t, 'rgba(148,176,61,0.5)');
-
-  // Blinking beacon lights on both ends — halo now additive, radius 8.
-  const blink = Math.floor(t * 2) % 2 === 0;
+  // 6. Pad corner floodlight stanchions + pulsing beacons
+  const blink = Math.floor(t * 2.2) % 2 === 0;
   for (const bx of [pad.xStart + 3, pad.xEnd - 3]) {
+    c.strokeStyle = '#7488AD';
+    c.lineWidth = 1.3;
     c.beginPath();
-    c.arc(bx, pad.y - 6, 2.2, 0, Math.PI * 2);
-    c.fillStyle = blink ? '#94B03D' : '#3B2C16';
+    c.moveTo(bx, pad.y - 3);
+    c.lineTo(bx, pad.y - 8);
+    c.stroke();
+    c.beginPath();
+    c.arc(bx, pad.y - 8.5, 2.3, 0, Math.PI * 2);
+    c.fillStyle = blink ? accentHex : '#323F58';
     c.fill();
     if (blink && padVisible) {
       addGlow(c, degraded, () => {
         c.beginPath();
-        c.arc(bx, pad.y - 6, 8, 0, Math.PI * 2);
-        c.fillStyle = 'rgba(148,176,61,0.18)';
+        c.arc(bx, pad.y - 8.5, 9.5, 0, Math.PI * 2);
+        c.fillStyle = `rgba(${rCol},${gCol},${bCol},0.28)`;
         c.fill();
       });
     }
-    c.strokeStyle = '#8a6a3c';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(bx, pad.y - 4);
-    c.lineTo(bx, pad.y - 2);
-    c.stroke();
   }
   c.restore();
 }

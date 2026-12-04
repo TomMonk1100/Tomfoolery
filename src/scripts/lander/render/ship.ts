@@ -1,4 +1,5 @@
 import type { FaceMap, Mood, PaintDef, ShipStats, UpgradeId } from '../types';
+import type { ChassisId, CharmId } from '../meta';
 import { RARITY } from '../stats';
 import { UPGRADES } from '../upgrades';
 import { addGlow } from './fx';
@@ -1234,6 +1235,11 @@ export interface DrawShipParams {
   // Pocket Moon live orbit angle (radians, world-space) from main.ts so the
   // visual moonlet tracks the exact physics hitbox.
   moonAngle?: number;
+  // v13 Breckenridge Hangar: equipped ship chassis silhouette & cabin co-pilot charm.
+  chassisId?: ChassisId;
+  charmId?: CharmId;
+  // v14 RCS attitude thruster visual feedback (-1 rotating left, +1 rotating right, 0 idle).
+  rotDir?: -1 | 0 | 1;
 }
 
 export function drawShip(p: DrawShipParams) {
@@ -1252,22 +1258,27 @@ export function drawShip(p: DrawShipParams) {
     c.stroke();
   }
 
-  // Spawn-grace immunity: a steady soft golden glow behind the ship — no
-  // pulsing, no flicker (the earlier version did both and it read as
-  // distracting rather than reassuring). Full brightness for the first part
-  // of the window, then a smooth one-second fade-out so it doesn't cut off
-  // abruptly right as immunity ends.
+  // Spawn-grace immunity: crisp holographic perimeter shield ring with generous
+  // clearance (r=25) so hull, legs, plume, and RCS cones read completely unobstructed.
   const invulnT = p.invulnT ?? 0;
   if (invulnT > 0) {
     const fadeOut = Math.min(1, invulnT);
-    const glowR = 27;
-    const glow = c.createRadialGradient(0, -1, 0, 0, -1, glowR);
-    glow.addColorStop(0, `rgba(217, 164, 74, ${0.4 * fadeOut})`);
-    glow.addColorStop(1, 'rgba(217, 164, 74, 0)');
+    c.save();
+    c.strokeStyle = `rgba(116, 236, 152, ${(0.38 * fadeOut).toFixed(3)})`;
+    c.lineWidth = 0.8;
+    c.setLineDash([5, 6]);
+    c.beginPath();
+    c.arc(0, -1, 25, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+    const glow = c.createRadialGradient(0, -1, 17, 0, -1, 25.5);
+    glow.addColorStop(0, 'rgba(116, 236, 152, 0)');
+    glow.addColorStop(1, `rgba(116, 236, 152, ${(0.05 * fadeOut).toFixed(3)})`);
     c.fillStyle = glow;
     c.beginPath();
-    c.arc(0, -1, glowR, 0, Math.PI * 2);
+    c.arc(0, -1, 25, 0, Math.PI * 2);
     c.fill();
+    c.restore();
   }
 
   // Star Core aura — a soft golden halo behind everything. §7 table: "nose
@@ -1310,78 +1321,215 @@ export function drawShip(p: DrawShipParams) {
       c.fill();
     });
 
-    const outerLen = (16 + flicker * 6) * thrustT;
+    const outerLen = (16 + flicker * 4.2) * thrustT;
 
-    // Outer flame — half-width 5.
+    // Outer flame — blazing rose-amber plasma wash anchored at bell exit (y=8.8)
     c.beginPath();
-    c.moveTo(-5, 7.5);
-    c.quadraticCurveTo(0, 7.5 + outerLen, 5, 7.5);
+    c.moveTo(-4.4, 8.8);
+    c.quadraticCurveTo(0, 8.8 + outerLen, 4.4, 8.8);
     c.closePath();
-    c.fillStyle = spicy ? `rgba(148, ${greenAmt}, 61, 0.35)` : 'rgba(217, 164, 65, 0.35)';
+    c.fillStyle = spicy ? `rgba(148, ${greenAmt}, 61, 0.36)` : 'rgba(235, 118, 68, 0.38)';
     c.fill();
 
-    // Mid flame — 0.72x size.
+    // Mid flame — golden-amber plasma jet (0.72x size)
     c.beginPath();
-    c.moveTo(-3.6, 7.5);
-    c.quadraticCurveTo(0, 7.5 + outerLen * 0.72, 3.6, 7.5);
+    c.moveTo(-3.1, 8.8);
+    c.quadraticCurveTo(0, 8.8 + outerLen * 0.72, 3.1, 8.8);
     c.closePath();
-    c.fillStyle = spicy ? `rgba(124, ${greenAmt}, 92, 0.7)` : 'rgba(201, 123, 61, 0.7)';
+    c.fillStyle = spicy ? `rgba(124, ${greenAmt}, 92, 0.75)` : 'rgba(248, 178, 72, 0.8)';
     c.fill();
 
-    // Core flame — 0.4x size.
+    // Core flame — incandescent white-hot Mach diamond core (0.42x size)
     c.beginPath();
-    c.moveTo(-2, 7.5);
-    c.quadraticCurveTo(0, 7.5 + outerLen * 0.4, 2, 7.5);
+    c.moveTo(-1.7, 8.8);
+    c.quadraticCurveTo(0, 8.8 + outerLen * 0.42, 1.7, 8.8);
     c.closePath();
-    c.fillStyle = spicy ? 'rgba(224, 245, 200, 0.9)' : 'rgba(244, 235, 218, 0.9)';
+    c.fillStyle = spicy ? 'rgba(232, 255, 214, 0.96)' : 'rgba(255, 252, 240, 0.96)';
     c.fill();
   }
 
-  // Engine nozzle
+  // v14 Sculpted Rocket Engine Bell Nozzle (metallic cone + glowing throat)
   c.beginPath();
-  c.ellipse(0, 7.5, 3.4, 2, 0, 0, Math.PI * 2);
-  c.fillStyle = '#221808';
+  c.moveTo(-2.6, 5.2);
+  c.lineTo(2.6, 5.2);
+  c.lineTo(4.0, 9.2);
+  c.lineTo(-4.0, 9.2);
+  c.closePath();
+  const bellGrad = c.createLinearGradient(-4, 5, 4, 9);
+  bellGrad.addColorStop(0, '#5A6984');
+  bellGrad.addColorStop(0.5, '#253045');
+  bellGrad.addColorStop(1, '#121826');
+  c.fillStyle = bellGrad;
   c.fill();
-  // v12 Commit 8: inner emissive ring while thrusting.
+  c.strokeStyle = '#0B101B';
+  c.lineWidth = 0.7;
+  c.stroke();
+
   if (ship.thrusting) {
     emissive(c, () => {
-      c.strokeStyle = 'rgba(217,164,65,0.6)';
-      c.lineWidth = 0.6;
+      c.fillStyle = 'rgba(255, 224, 146, 0.85)';
       c.beginPath();
-      c.ellipse(0, 7.5, 2, 1.1, 0, 0, Math.PI * 2);
-      c.stroke();
+      c.ellipse(0, 9.1, 2.7, 0.9, 0, 0, Math.PI * 2);
+      c.fill();
     }, p.degraded ?? false);
   }
 
-  // v12 Commit 8: landing legs — two-tone struts (litFill triangles instead
-  // of bare strokes) with foot pads and a knee-joint highlight dot.
+  // v14 Articulated Hydraulic A-Frame Landing Gear + Shock Pistons + Wide Footpads
   for (const side of [-1, 1]) {
-    const kneeX = side * 5.5, kneeY = 5, footX = side * 9, footY = 10;
-    const strutPath = () => {
-      c.beginPath();
-      c.moveTo(kneeX, kneeY);
-      c.lineTo(footX, footY);
-      c.lineTo(footX - side * 0.9, footY - 0.5);
-      c.closePath();
-    };
-    litFill(c, strutPath, '#8a6a3c', 0.18);
-    c.strokeStyle = '#8a6a3c';
-    c.lineWidth = 1.1;
-    c.beginPath(); c.moveTo(footX - side * 1.6, footY); c.lineTo(footX + side * 1.6, footY); c.stroke();
-    c.fillStyle = 'rgba(244,235,218,0.5)';
-    c.beginPath(); c.arc(kneeX, kneeY, 0.4, 0, Math.PI * 2); c.fill();
+    const hipX = side * 6.2, hipY = 3.2;
+    const lowerX = side * 5.2, lowerY = 6.4;
+    const footX = side * 10.6, footY = 10.8;
+
+    // Secondary cross-brace strut
+    c.strokeStyle = '#33425E';
+    c.lineWidth = 1.0;
+    c.beginPath();
+    c.moveTo(lowerX, lowerY);
+    c.lineTo(footX - side * 1.4, footY - 1.2);
+    c.stroke();
+
+    // Primary angled hydraulic leg
+    c.strokeStyle = '#8FA2C2';
+    c.lineWidth = 1.6;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(hipX, hipY);
+    c.lineTo(footX, footY);
+    c.stroke();
+
+    // Chrome hydraulic shock piston highlight on upper half
+    c.strokeStyle = '#EBF2FC';
+    c.lineWidth = 0.75;
+    c.beginPath();
+    c.moveTo(hipX + side * 0.5, hipY + 0.8);
+    c.lineTo(hipX + side * 2.2, hipY + 3.6);
+    c.stroke();
+
+    // Articulated wide footpad dish
+    c.fillStyle = '#D9A441';
+    c.strokeStyle = '#182032';
+    c.lineWidth = 0.75;
+    c.beginPath();
+    c.moveTo(footX - side * 2.4, footY + 0.6);
+    c.lineTo(footX + side * 2.2, footY + 0.6);
+    c.lineTo(footX + side * 1.5, footY - 0.9);
+    c.lineTo(footX - side * 1.6, footY - 0.9);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.lineCap = 'butt';
   }
 
-  // Side fins
-  c.fillStyle = '#7C8F5C';
-  c.strokeStyle = '#3B2C16';
-  c.lineWidth = 0.8;
-  c.beginPath();
-  c.moveTo(-6.5, 5.5); c.lineTo(-11, 9.5); c.lineTo(-4.5, 8);
-  c.closePath(); c.fill(); c.stroke();
-  c.beginPath();
-  c.moveTo(6.5, 5.5); c.lineTo(11, 9.5); c.lineTo(4.5, 8);
-  c.closePath(); c.fill(); c.stroke();
+  // v14 Live Cold-Gas RCS Attitude Thruster Puffs when rotating (unmistakable luminous ice-cyan cones)
+  if (p.rotDir) {
+    const dir = p.rotDir; // -1 = rotating CCW (fire top-right & bottom-left), +1 = rotating CW
+    c.save();
+    const puff = (px: number, py: number, dx: number, dy: number) => {
+      const len = 15 + Math.random() * 6;
+      addGlow(c, p.degraded ?? false, () => {
+        const g = c.createLinearGradient(px, py, px + dx * len, py + dy * len);
+        g.addColorStop(0, 'rgba(240, 252, 255, 0.98)');
+        g.addColorStop(0.4, 'rgba(116, 224, 255, 0.75)');
+        g.addColorStop(1, 'rgba(116, 224, 255, 0)');
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(px + dx * len - dy * 4.2, py + dy * len + dx * 4.2);
+        c.lineTo(px + dx * len + dy * 4.2, py + dy * len - dx * 4.2);
+        c.closePath();
+        c.fill();
+      });
+      // Razor-bright incandescent jet core
+      c.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+      c.lineWidth = 1.4;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(px, py);
+      c.lineTo(px + dx * len * 0.58, py + dy * len * 0.58);
+      c.stroke();
+    };
+    if (dir < 0) {
+      puff(8.2, -6.5, 1, -0.22);
+      puff(-8.0, 3.8, -1, 0.22);
+    } else {
+      puff(-8.2, -6.5, -1, -0.22);
+      puff(8.0, 3.8, 1, 0.22);
+    }
+    c.restore();
+  }
+
+  // Side fins (Jackrabbit MK-III extends into swept desert-racer delta wings)
+  c.fillStyle = p.chassisId === 'chassis_jackrabbit' ? '#E5A93E' : '#354563';
+  c.strokeStyle = '#141C2D';
+  c.lineWidth = 0.85;
+  if (p.chassisId === 'chassis_jackrabbit') {
+    c.beginPath();
+    c.moveTo(-6.8, 2.5); c.lineTo(-14.6, 10.6); c.lineTo(-4.8, 7.6);
+    c.closePath(); c.fill(); c.stroke();
+    c.beginPath();
+    c.moveTo(6.8, 2.5); c.lineTo(14.6, 10.6); c.lineTo(4.8, 7.6);
+    c.closePath(); c.fill(); c.stroke();
+  } else {
+    c.beginPath();
+    c.moveTo(-6.8, 3.8); c.lineTo(-10.8, 8.8); c.lineTo(-4.8, 7.2);
+    c.closePath(); c.fill(); c.stroke();
+    c.beginPath();
+    c.moveTo(6.8, 3.8); c.lineTo(10.8, 8.8); c.lineTo(4.8, 7.2);
+    c.closePath(); c.fill(); c.stroke();
+  }
+
+  // Chassis-specific structural silhouette (Longhorn rollbars / Espresso copper dome / Jackrabbit spire)
+  if (p.chassisId === 'chassis_longhorn') {
+    // Reinforced brass bull-horn rollbars sweeping off upper shoulders + heavy side rails
+    c.strokeStyle = '#D9A441';
+    c.lineWidth = 1.45;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-6.2, -9.5); c.quadraticCurveTo(-11.8, -10.5, -13.2, -14.2);
+    c.moveTo(6.2, -9.5); c.quadraticCurveTo(11.8, -10.5, 13.2, -14.2);
+    c.stroke();
+    c.strokeStyle = '#8a6a3c';
+    c.lineWidth = 1.1;
+    c.beginPath();
+    c.moveTo(-8.8, -1); c.lineTo(-8.2, 6.2);
+    c.moveTo(8.8, -1); c.lineTo(8.2, 6.2);
+    c.stroke();
+    c.lineCap = 'butt';
+  } else if (p.chassisId === 'chassis_jackrabbit') {
+    // Aerodynamic pointed nosecone spire
+    c.fillStyle = '#E5B454';
+    c.strokeStyle = '#3B2C16';
+    c.lineWidth = 0.7;
+    c.beginPath();
+    c.moveTo(-2.6, -13.2); c.lineTo(0, -18.2); c.lineTo(2.6, -13.2);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (p.chassisId === 'chassis_espresso') {
+    // Copper portafilter pressure-dome cap + side steam wand
+    c.fillStyle = '#C87A45';
+    c.strokeStyle = '#3B2C16';
+    c.lineWidth = 0.75;
+    c.beginPath();
+    c.arc(0, -13.8, 3.3, Math.PI, 0);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Portafilter handle stub on right
+    c.strokeStyle = '#3B2C16';
+    c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(3.2, -14.4); c.lineTo(7.2, -15.4); c.stroke();
+    // Gentle curling espresso steam wisp when main engine is idle
+    if (!ship.thrusting) {
+      const wave = Math.sin(performance.now() * 0.006) * 1.4;
+      c.strokeStyle = 'rgba(244, 235, 218, 0.45)';
+      c.lineWidth = 0.75;
+      c.beginPath();
+      c.moveTo(-1, -17.2);
+      c.quadraticCurveTo(-1 + wave, -20.2, 0.4 - wave * 0.6, -23.0);
+      c.stroke();
+    }
+  }
 
   // Main hull — bulbous dome, big cockpit. Colors come from the
   // equipped paint job (Hangar Shop cosmetic).
@@ -1425,19 +1573,47 @@ export function drawShip(p: DrawShipParams) {
   c.stroke();
   c.restore();
 
-  // Panel lines
-  c.strokeStyle = 'rgba(59, 44, 22, 0.35)';
-  c.lineWidth = 0.5;
-  c.beginPath(); c.moveTo(-7.2, 1.5); c.lineTo(7.2, 1.5); c.stroke();
-  c.beginPath(); c.moveTo(-6.2, 4.4); c.lineTo(6.2, 4.4); c.stroke();
-  // v12 Commit 8: rivet dots along the panel lines.
-  c.fillStyle = 'rgba(20,12,4,0.4)';
-  for (const px of [-7.2, -3.6, 0, 3.6, 7.2]) {
-    c.beginPath(); c.arc(px, 1.5, 0.25, 0, Math.PI * 2); c.fill();
+  // Panel lines + Apollo gold-foil Kapton descent skirt band
+  c.save();
+  c.beginPath();
+  c.moveTo(0, -14);
+  c.bezierCurveTo(6.5, -14, 9, -7, 8, 0);
+  c.lineTo(6.5, 8);
+  c.lineTo(0, 5.5);
+  c.lineTo(-6.5, 8);
+  c.lineTo(-8, 0);
+  c.bezierCurveTo(-9, -7, -6.5, -14, 0, -14);
+  c.closePath();
+  c.clip();
+
+  // Burnished gold-foil Kapton lower service module skirt
+  const foilGrad = c.createLinearGradient(-7, 2, 7, 7);
+  foilGrad.addColorStop(0, '#F5C45E');
+  foilGrad.addColorStop(0.45, '#D49234');
+  foilGrad.addColorStop(1, '#8F5A1C');
+  c.fillStyle = foilGrad;
+  c.fillRect(-9, 2.2, 18, 7);
+
+  // Dark titanium structural waist collar separating ascent & descent stages
+  c.fillStyle = '#253147';
+  c.fillRect(-9, 0.8, 18, 1.8);
+  c.restore();
+
+  // Crisp metallic seam + rivets
+  c.strokeStyle = 'rgba(20, 28, 44, 0.55)';
+  c.lineWidth = 0.6;
+  c.beginPath(); c.moveTo(-7.6, 0.8); c.lineTo(7.6, 0.8); c.stroke();
+  c.beginPath(); c.moveTo(-7.2, 2.6); c.lineTo(7.2, 2.6); c.stroke();
+  c.fillStyle = 'rgba(255, 244, 218, 0.55)';
+  for (const px of [-5.8, -2.9, 0, 2.9, 5.8]) {
+    c.beginPath(); c.arc(px, 1.7, 0.28, 0, Math.PI * 2); c.fill();
   }
-  for (const px of [-6.2, -3.1, 0, 3.1, 6.2]) {
-    c.beginPath(); c.arc(px, 4.4, 0.25, 0, Math.PI * 2); c.fill();
-  }
+
+  // Port (red) and Starboard (emerald) aerospace navigation lights on flanks
+  c.fillStyle = '#FF5C6C';
+  c.beginPath(); c.arc(-7.8, -1.2, 0.9, 0, Math.PI * 2); c.fill();
+  c.fillStyle = '#5EEAD4';
+  c.beginPath(); c.arc(7.8, -1.2, 0.9, 0, Math.PI * 2); c.fill();
 
   // Upgrade hardware — every owned upgrade is visible on the hull.
   drawShipModules(c, pickedUpgrades, stats, undefined, undefined, p.degraded ?? false);
@@ -1482,6 +1658,48 @@ export function drawShip(p: DrawShipParams) {
   c.arc(0, -13.2, 1.1, 0, Math.PI * 2);
   c.fillStyle = '#94B03D';
   c.fill();
+
+  // v13 Co-Pilot Cabin Charm exterior insignia / pennant
+  if (p.charmId === 'charm_buckaroo') {
+    const flutter = Math.sin(performance.now() * 0.011) * 1.3;
+    c.strokeStyle = '#DED0B9';
+    c.lineWidth = 0.75;
+    c.beginPath();
+    c.moveTo(4.5, -11.8);
+    c.lineTo(6.8, -17.4);
+    c.stroke();
+    c.fillStyle = '#3D7A4A';
+    c.beginPath();
+    c.moveTo(6.8, -17.4);
+    c.lineTo(13.2, -16.1 + flutter);
+    c.lineTo(6.2, -14.4);
+    c.closePath();
+    c.fill();
+  } else if (p.charmId === 'charm_scout') {
+    // Golden paw-print emblem on lower-left hull flank
+    c.fillStyle = '#F2B84B';
+    c.beginPath(); c.arc(-3.6, 3.2, 1.1, 0, Math.PI * 2); c.fill();
+    for (const [dx, dy] of [[-1.1, -1.2], [0, -1.6], [1.1, -1.2]]) {
+      c.beginPath(); c.arc(-3.6 + dx, 3.2 + dy, 0.45, 0, Math.PI * 2); c.fill();
+    }
+  } else if (p.charmId === 'charm_theo') {
+    // Sleek black-cat silhouette emblem on lower-right hull flank
+    c.fillStyle = '#1E1D24';
+    c.beginPath(); c.arc(3.6, 3.1, 1.35, 0, Math.PI * 2); c.fill();
+    c.beginPath();
+    c.moveTo(2.4, 2.2); c.lineTo(2.7, 1.0); c.lineTo(3.4, 2.0);
+    c.moveTo(4.8, 2.2); c.lineTo(4.5, 1.0); c.lineTo(3.8, 2.0);
+    c.fill();
+    c.fillStyle = '#F4C14E';
+    c.beginPath(); c.arc(3.15, 3.0, 0.3, 0, Math.PI * 2); c.arc(4.05, 3.0, 0.3, 0, Math.PI * 2); c.fill();
+  } else if (p.charmId === 'charm_thermos') {
+    // Copper espresso mug badge centered on lower hull band
+    c.fillStyle = '#C87A45';
+    c.fillRect(-1.5, 2.0, 3.0, 2.3);
+    c.strokeStyle = '#F4EBDA';
+    c.lineWidth = 0.5;
+    c.beginPath(); c.arc(1.6, 3.1, 0.7, -Math.PI / 2, Math.PI / 2); c.stroke();
+  }
 
   c.restore();
 

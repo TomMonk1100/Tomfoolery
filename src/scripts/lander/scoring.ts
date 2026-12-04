@@ -109,6 +109,34 @@ export const UPGRADE_SYNERGIES: readonly UpgradeSynergy[] = [
     bonusDust: 30,
     tagline: 'Full perimeter air-defense escort',
   },
+  {
+    id: 'tex_mex_afterburner',
+    name: 'Tex-Mex Afterburner',
+    requires: ['jalapeno_injectors', 'overdrive_core'],
+    bonusDust: 35,
+    tagline: 'Spicy West Texas rocket fuel at maximum thrust',
+  },
+  {
+    id: 'midnight_espresso',
+    name: 'Midnight Espresso',
+    requires: ['fuel_scoop', 'chrono_crystal'],
+    bonusDust: 30,
+    tagline: 'Slow-motion focus with endless tank regen',
+  },
+  {
+    id: 'ranch_rodeo',
+    name: 'Ranch Hand Rodeo',
+    requires: ['grappling_hook', 'rocket_skates'],
+    bonusDust: 30,
+    tagline: 'Lasso the pad and slide in like a pro',
+  },
+  {
+    id: 'pasta_nebula',
+    name: 'Pasta Nebula',
+    requires: ['spaghetti_engine', 'gravity_flip'],
+    bonusDust: 35,
+    tagline: 'Zero-gravity al dente chaos across the moon',
+  },
 ];
 
 /**
@@ -225,6 +253,23 @@ export function findNewSynergies(
   return UPGRADE_SYNERGIES.filter(
     (s) => !unlockedIds.has(s.id) && owned.has(s.requires[0]) && owned.has(s.requires[1])
   );
+}
+
+/**
+ * Returns any synergies that picking `candidateId` right now would immediately
+ * complete (used to badge upgrade cards with "⚡ SYNERGY").
+ */
+export function findPendingSynergies(
+  pickedIds: ReadonlyArray<string>,
+  candidateId: UpgradeId,
+  unlockedIds: ReadonlySet<string>
+): UpgradeSynergy[] {
+  const owned = new Set(pickedIds);
+  return UPGRADE_SYNERGIES.filter((s) => {
+    if (unlockedIds.has(s.id)) return false;
+    const [a, b] = s.requires;
+    return (a === candidateId && owned.has(b)) || (b === candidateId && owned.has(a));
+  });
 }
 
 /**
