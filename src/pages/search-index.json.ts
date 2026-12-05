@@ -102,6 +102,14 @@ export const GET: APIRoute = async () => {
       keywords: 'game play moon lander rocket ship arcade roguelite leaderboard',
     },
     {
+      id: 'room-cafe',
+      title: 'Warm Stone Café — Play',
+      section: 'Room',
+      href: '/cafe',
+      summary: 'Lo-fi sandwich & coffee shop incremental roguelike with totally normal human regulars.',
+      keywords: 'cafe coffee sandwich lizard incremental clicker roguelike game warm stone',
+    },
+    {
       id: 'room-about',
       title: 'About Tom',
       section: 'Room',
