@@ -408,7 +408,7 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       text-transform: uppercase;
     }
 
-    /* Natural aspect ratio gallery grid (no cropping of portrait or landscape frames) */
+    /* Uniform contact-sheet gallery grid (click opens uncropped frame in lightbox) */
     .editorial-coffee__grid {
       margin-top: 0;
       display: grid;
@@ -432,8 +432,8 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
     .editorial-coffee__grid .editorial-gallery-item--lead img {
       width: 100%;
       height: auto;
-      aspect-ratio: auto;
-      object-fit: contain;
+      aspect-ratio: 4 / 5;
+      object-fit: cover;
     }
 
     /* Ceramic mat full-bleed spread viewer (native top-layer dialog, crisp CSS animation) */

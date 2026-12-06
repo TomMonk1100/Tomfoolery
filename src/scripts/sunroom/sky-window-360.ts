@@ -92,16 +92,27 @@ const BRECKENRIDGE_LON = -98.9023;
 let FOV_DEG = 88;
 const HORIZON_RATIO = 0.64;
 
-function computeAspectFov(width: number, height: number): number {
-  const horizonY = height * HORIZON_RATIO;
+function computeHorizonRatio(height: number): number {
+  if (height <= 720) return HORIZON_RATIO;
+  return lerp(HORIZON_RATIO, 0.695, smoothstep(720, 1650, height));
+}
+
+function computeAspectFov(width: number, height: number, horizonRatio = computeHorizonRatio(height)): number {
+  const horizonY = height * horizonRatio;
   const stripDrawH = (height - horizonY) / (1 - PANO_HORIZON_FRAC);
   const naturalPxPerDeg = (stripDrawH / PANO_DEFAULT_H) * (PANO_DEFAULT_W / 360);
   if (!Number.isFinite(naturalPxPerDeg) || naturalPxPerDeg <= 0.1) return 84;
-  return clamp(width / naturalPxPerDeg, 62, 86);
+  return clamp(width / naturalPxPerDeg, 76, 102);
 }
+
+function computeUiScale(metrics: ViewportMetrics): number {
+  return clamp(Math.min(metrics.width / 740, metrics.height / 450), 0.94, 1.85);
+}
+
 const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
 
 const PANO_IMAGE_SRC = '/images/sunroom/breckenridge-360.webp';
+const PANO_UHD_IMAGE_SRC = '/images/sunroom/breckenridge-360-uhd.webp';
 const PANO_DEFAULT_W = 3600;
 const PANO_DEFAULT_H = 508;
 const PANO_HORIZON_FRAC = 296 / 508; // 0.582677...
@@ -122,6 +133,7 @@ interface ViewportMetrics {
   height: number;
   dpr: number;
   horizonY: number;
+  horizonRatio: number;
 }
 
 interface ScreenBeacon {
@@ -542,7 +554,7 @@ float fbm4(vec2 p) {
   float v = 0.0;
   float amp = 0.5;
   mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < 5; i++) {
     v += amp * noise2(p);
     p = rot * p * 2.03 + vec2(17.1, 31.7);
     amp *= 0.5;
@@ -651,6 +663,7 @@ void main() {
   // Procedural Bortle-3 background pinpoint starfield (two crisp scales with spectral tint)
   if (nightW > 0.04 && altClamped > 1.5) {
     float azWrap = mod(az, 360.0);
+    float starSharp = clamp(u_resolution.y / 540.0, 1.0, 2.15);
     vec2 skyGridA = vec2(azWrap * 1.45, altClamped * 1.45);
     vec2 cellA = floor(skyGridA);
     vec2 fA = fract(skyGridA);
@@ -658,7 +671,7 @@ void main() {
     if (seedA > 0.83) {
       vec2 jitterA = vec2(hash21(cellA + vec2(3.7, 11.2)), hash21(cellA + vec2(17.9, 5.4))) * 0.72 + 0.14;
       float dA = length(fA - jitterA);
-      float coreA = smoothstep(0.11, 0.015, dA);
+      float coreA = smoothstep(0.11 / starSharp, 0.015 / starSharp, dA);
       float twA = 0.78 + 0.22 * sin(u_cloudTime * (1.1 + seedA * 2.4) + seedA * 62.0);
       vec3 tintA = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.91, 0.78), hash21(cellA + vec2(29.1, 41.3)));
       float hFadeA = smoothstep(1.5, 11.0, altClamped);
@@ -672,7 +685,7 @@ void main() {
     if (seedB > 0.86) {
       vec2 jitterB = vec2(hash21(cellB + vec2(9.1, 23.4)), hash21(cellB + vec2(31.7, 13.6))) * 0.72 + 0.14;
       float dB = length(fB - jitterB);
-      float coreB = smoothstep(0.12, 0.02, dB);
+      float coreB = smoothstep(0.12 / starSharp, 0.02 / starSharp, dB);
       float hFadeB = smoothstep(3.0, 15.0, altClamped);
       float mwBoost = 1.0 + mwBand * 0.9;
       nightSky += vec3(0.84, 0.90, 1.0) * coreB * hFadeB * 0.34 * mwBoost * nightW * mwCloudAtten;
@@ -771,7 +784,9 @@ void main() {
     sky = mix(sky, sky * 0.45 + vec3(0.02, 0.03, 0.05), subFade * 0.7);
   }
 
-  fragColor = vec4(clamp(sky, 0.0, 1.0), 1.0);
+  // Subtle screen-space dithering prevents 8-bit sky gradient banding on large 4K displays
+  float dither = (hash21(gl_FragCoord.xy + vec2(fract(u_cloudTime * 3.17) * 19.0)) - 0.5) / 255.0;
+  fragColor = vec4(clamp(sky + vec3(dither), 0.0, 1.0), 1.0);
 }
 `;
 
@@ -1136,7 +1151,7 @@ function createSkyDomeRenderer(
         gl.uniform1f(uMoonFrac, lighting.moonFrac);
         gl.uniform1f(uCloudTime, cloudTime);
         gl.uniform1f(uLstRad, lstRad);
-        gl.uniform1f(uHorizonRatio, HORIZON_RATIO);
+        gl.uniform1f(uHorizonRatio, metrics.horizonRatio);
         gl.uniform1f(uFovDeg, FOV_DEG);
         gl.uniform1f(uCloudCover, clamp01(weather.cloudCover / 100));
         gl.uniform1f(uOvercast, weather.overcastFactor);
@@ -1426,18 +1441,18 @@ function drawCelestialPathArcs(
 
 function skylineClearancePx(azDeg: number, metrics: ViewportMetrics): number {
   const az = wrap360(azDeg);
-  const scale = clamp(metrics.height / 360, 0.85, 1.85);
-  // Burch Hotel tower (240°-262°)
-  if (az >= 240 && az <= 262) return 148 * scale;
-  // Stephens County Courthouse & downtown roofs (262°-280°)
-  if (az > 262 && az < 280) return 84 * scale;
-  // Oil Derrick & Breckenridge Water Tower (280°-308°)
-  if (az >= 280 && az <= 308) return 118 * scale;
-  // North Ranch Barn & Windmill (355°-15°)
-  if (az >= 355 || az <= 15) return 52 * scale;
-  // South Oak Meadow live-oak canopy (186°-216°)
-  if (az >= 186 && az <= 216) return 48 * scale;
-  return 22 * scale;
+  const stripDrawH = (metrics.height - metrics.horizonY) / (1 - PANO_HORIZON_FRAC);
+  // Burch Hotel tower + neon B sign (236°-264°)
+  if (az >= 236 && az <= 264) return Math.max(92, stripDrawH * 0.58);
+  // Stephens County Courthouse & downtown roofs (264°-281°)
+  if (az > 264 && az < 281) return Math.max(64, stripDrawH * 0.36);
+  // Oil Derrick & Breckenridge Water Tower (281°-312°)
+  if (az >= 281 && az <= 312) return Math.max(84, stripDrawH * 0.48);
+  // North Ranch Barn & Windmill (352°-18°)
+  if (az >= 352 || az <= 18) return Math.max(44, stripDrawH * 0.25);
+  // South Oak Meadow live-oak canopy (184°-218°)
+  if (az >= 184 && az <= 218) return Math.max(42, stripDrawH * 0.23);
+  return Math.max(24, stripDrawH * 0.12);
 }
 
 function drawCelestialPathLabels(
@@ -1450,13 +1465,22 @@ function drawCelestialPathLabels(
 ): void {
   const sunAlpha = lerp(0.58, 0.92, smoothstep(-10, 4, lighting.sunAlt));
   const moonAlpha = lerp(0.62, 0.92, smoothstep(8, -6, lighting.sunAlt));
+  const uiScale = computeUiScale(metrics);
+  const fontSize = Math.round(9.5 * uiScale * 10) / 10;
   const maxY = metrics.horizonY - 8;
+  const topSafeY = Math.round(52 * uiScale);
+
+  // Reserve HUD pill zones so canvas celestial labels never collide with top-left/top-right HTML badges
+  occupied.push(
+    { x1: 0, y1: 0, x2: Math.min(metrics.width * 0.56, 300 * uiScale), y2: Math.round(84 * uiScale) },
+    { x1: Math.max(0, metrics.width - 210 * uiScale), y1: 0, x2: metrics.width, y2: Math.round(48 * uiScale) }
+  );
 
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, metrics.width, metrics.horizonY + 4);
   ctx.clip();
-  ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = `600 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
 
@@ -1483,17 +1507,20 @@ function drawCelestialPathLabels(
     const clearance = skylineClearancePx(m.crossing.az, metrics);
     const text = `${m.prefix} ${m.crossing.timeLabel}`;
     const tw = ctx.measureText(text).width;
-    const pw = tw + 10;
-    const ph = 15;
+    const padX = Math.round(6 * uiScale);
+    const pw = tw + padX * 2;
+    const ph = Math.round(16 * uiScale);
     const baseY = m.isPeak
-      ? Math.max(24, proj.y - 15)
-      : Math.max(28, metrics.horizonY - clearance);
+      ? Math.max(topSafeY, proj.y - Math.round(16 * uiScale))
+      : Math.max(topSafeY, metrics.horizonY - clearance);
+    const shiftX = Math.round(12 * uiScale);
     const candidates: LabelBox[] = [
       { x1: proj.x - pw * 0.5, y1: baseY - ph * 0.5, x2: proj.x + pw * 0.5, y2: baseY + ph * 0.5 },
-      { x1: proj.x + 10, y1: baseY - ph * 0.5, x2: proj.x + 10 + pw, y2: baseY + ph * 0.5 },
-      { x1: proj.x - 10 - pw, y1: baseY - ph * 0.5, x2: proj.x - 10, y2: baseY + ph * 0.5 },
-      { x1: proj.x + 42, y1: Math.max(82, baseY + 12) - ph * 0.5, x2: proj.x + 42 + pw, y2: Math.max(82, baseY + 12) + ph * 0.5 },
-      { x1: proj.x - pw * 0.5, y1: baseY - ph * 1.6, x2: proj.x + pw * 0.5, y2: baseY - ph * 0.6 },
+      { x1: proj.x - pw * 0.5, y1: baseY - ph * 1.9, x2: proj.x + pw * 0.5, y2: baseY - ph * 0.9 },
+      { x1: proj.x + shiftX, y1: baseY - ph * 0.5, x2: proj.x + shiftX + pw, y2: baseY + ph * 0.5 },
+      { x1: proj.x - shiftX - pw, y1: baseY - ph * 0.5, x2: proj.x - shiftX, y2: baseY + ph * 0.5 },
+      { x1: proj.x + shiftX, y1: baseY - ph * 1.9, x2: proj.x + shiftX + pw, y2: baseY - ph * 0.9 },
+      { x1: proj.x - shiftX - pw, y1: baseY - ph * 1.9, x2: proj.x - shiftX, y2: baseY - ph * 0.9 },
     ];
     const placed = tryReserveLabelBox(occupied, candidates, metrics.width, maxY);
     if (!placed) continue;
@@ -1501,17 +1528,17 @@ function drawCelestialPathLabels(
     // Subtle tick / leader line from pill to horizon or peak dot
     ctx.globalAlpha = m.alpha * 0.72;
     ctx.strokeStyle = m.color;
-    ctx.lineWidth = 1.05;
+    ctx.lineWidth = Math.max(1, 1.05 * uiScale);
     ctx.beginPath();
     if (m.isPeak) {
-      ctx.arc(proj.x, proj.y, 2.3, 0, Math.PI * 2);
-    } else if (clearance <= 26) {
+      ctx.arc(proj.x, proj.y, 2.3 * uiScale, 0, Math.PI * 2);
+    } else if (clearance <= 28) {
       ctx.moveTo(proj.x, placed.y2 + 2);
       ctx.lineTo(proj.x, metrics.horizonY - 1);
     } else {
-      ctx.setLineDash([2, 3]);
+      ctx.setLineDash([2 * uiScale, 3 * uiScale]);
       ctx.moveTo(proj.x, placed.y2 + 2);
-      ctx.lineTo(proj.x, Math.min(metrics.horizonY - 2, placed.y2 + 16));
+      ctx.lineTo(proj.x, Math.min(metrics.horizonY - 2, placed.y2 + 16 * uiScale));
     }
     ctx.stroke();
     ctx.setLineDash([]);
@@ -1519,19 +1546,19 @@ function drawCelestialPathLabels(
     const rx = placed.x1;
     const ry = placed.y1;
     const cy = (placed.y1 + placed.y2) * 0.5;
-    const radius = 5;
+    const radius = Math.round(5 * uiScale);
 
     ctx.globalAlpha = m.alpha;
     ctx.beginPath();
     ctx.roundRect(rx, ry, pw, ph, radius);
-    ctx.fillStyle = 'rgba(10, 15, 26, 0.76)';
+    ctx.fillStyle = 'rgba(10, 15, 26, 0.78)';
     ctx.fill();
     ctx.strokeStyle = m.border;
-    ctx.lineWidth = 0.85;
+    ctx.lineWidth = Math.max(0.85, 0.85 * uiScale);
     ctx.stroke();
 
     ctx.fillStyle = m.color;
-    ctx.fillText(text, rx + 5, cy + 0.5);
+    ctx.fillText(text, rx + padX, cy + 0.5);
   }
 
   ctx.restore();
@@ -4274,17 +4301,18 @@ function drawCompassStrip(
   viewAz: number
 ): void {
   const { width, height } = metrics;
-  const stripY = height - 24;
+  const uiScale = computeUiScale(metrics);
+  const stripY = height - Math.round(24 * uiScale);
 
   ctx.save();
-  const bg = ctx.createLinearGradient(0, stripY - 12, 0, height);
+  const bg = ctx.createLinearGradient(0, stripY - 12 * uiScale, 0, height);
   bg.addColorStop(0, 'rgba(6, 10, 18, 0)');
   bg.addColorStop(0.55, 'rgba(6, 10, 18, 0.44)');
   bg.addColorStop(1, 'rgba(6, 10, 18, 0.76)');
   ctx.fillStyle = bg;
-  ctx.fillRect(0, stripY - 12, width, 36);
+  ctx.fillRect(0, stripY - 12 * uiScale, width, 36 * uiScale);
 
-  ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.font = `600 ${Math.round(10 * uiScale * 10) / 10}px ui-monospace, SFMono-Regular, Menlo, monospace`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'bottom';
   ctx.lineJoin = 'round';
@@ -4526,11 +4554,31 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
   let prefersReducedMotion = motionQuery?.matches ?? false;
 
   // Viewport sizing
+  const initH = Math.max(1, sceneCanvas.clientHeight || 420);
+  const initRatio = computeHorizonRatio(initH);
   let metrics: ViewportMetrics = {
     width: Math.max(1, sceneCanvas.clientWidth || 800),
-    height: Math.max(1, sceneCanvas.clientHeight || 420),
+    height: initH,
     dpr: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1,
-    horizonY: Math.round((sceneCanvas.clientHeight || 420) * HORIZON_RATIO),
+    horizonY: Math.round(initH * initRatio),
+    horizonRatio: initRatio,
+  };
+
+  let panoUhdRequested = false;
+  const maybeUpgradePanoramaToUhd = () => {
+    if (panoUhdRequested || typeof Image === 'undefined') return;
+    if (metrics.width * metrics.dpr < 1400 && metrics.height < 680) return;
+    panoUhdRequested = true;
+    const uhd = new Image();
+    uhd.decoding = 'async';
+    uhd.onload = () => {
+      if (destroyed) return;
+      panoImg = uhd;
+      panoLoaded = true;
+      needsStaticRedraw = true;
+      scheduleFrame();
+    };
+    uhd.src = PANO_UHD_IMAGE_SRC;
   };
 
   const syncCanvasDimensions = () => {
@@ -4541,14 +4589,16 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     const w = Math.max(1, Math.round(rectW));
     const h = Math.max(1, Math.round(rectH));
     const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    const horizonRatio = computeHorizonRatio(h);
 
     metrics = {
       width: w,
       height: h,
       dpr,
-      horizonY: Math.round(h * HORIZON_RATIO),
+      horizonY: Math.round(h * horizonRatio),
+      horizonRatio,
     };
-    FOV_DEG = computeAspectFov(w, h);
+    FOV_DEG = computeAspectFov(w, h, horizonRatio);
 
     const backingW = Math.round(w * dpr);
     const backingH = Math.round(h * dpr);
@@ -4567,6 +4617,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       panoBuffer.width = backingW;
       panoBuffer.height = backingH;
     }
+    maybeUpgradePanoramaToUhd();
   };
   syncCanvasDimensions();
 
@@ -4872,7 +4923,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     // 7. Scout & Theo in the South Oak Meadow (hoverable & pettable!)
     if (!nextTarget && lastPanoGeom) {
       const pets: ReadonlyArray<{ az: number; yFrac: number; r: number; name: string; detail: string }> = [
-        { az: 179.0, yFrac: 0.815, r: 34, name: 'Scout', detail: 'Golden boy on meadow patrol · click to pet 🐾' },
+        { az: 179.0, yFrac: 0.815, r: 34, name: 'Scout', detail: 'Sweet 14-year-old girl on meadow patrol · click to pet 🐾' },
         { az: 171.4, yFrac: 0.848, r: 26, name: 'Theo', detail: 'Black cat curled on the warm limestone · click to pet 🐈‍⬛' },
       ];
       for (const pet of pets) {
@@ -4928,6 +4979,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
     const drawSlices = (targetCtx: CanvasRenderingContext2D) => {
       targetCtx.imageSmoothingEnabled = true;
+      targetCtx.imageSmoothingQuality = 'high';
       if (srcXStart + srcTotalW <= imgW) {
         targetCtx.drawImage(
           panoImg!,
@@ -4987,30 +5039,6 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       // Composite source-atop 24-hour atmospheric relighting so transparent sky stays 100% untouched
       panoBufferCtx.globalCompositeOperation = 'source-atop';
 
-      // 0. Subtle cross-plate color harmonization across the 4 inter-cardinal transitions (45°, 135°, 225°, 315°)
-      // Gently pulls adjacent biome edges toward a shared midpoint tone so panning feels continuous.
-      const seamBridgeTones: ReadonlyArray<{ az: number; rgb: RGB; alpha: number }> = [
-        { az: 45, rgb: [112, 134, 118], alpha: 0.18 },   // Ranch olive <-> Lake teal
-        { az: 135, rgb: [142, 152, 128], alpha: 0.20 },  // Lake blue <-> Meadow sage-gold
-        { az: 225, rgb: [138, 126, 98], alpha: 0.16 },   // Meadow oak <-> Town limestone
-        { az: 315, rgb: [122, 126, 98], alpha: 0.16 },   // Town grass <-> Ranch pasture
-      ];
-      const bridgeHalfW = Math.max(64, (13.5 / FOV_DEG) * width);
-      for (const b of seamBridgeTones) {
-        const dAz = wrap180(b.az - viewAzimuth);
-        if (Math.abs(dAz) > FOV_DEG * 0.64) continue;
-        const bx = width * (0.5 + dAz / FOV_DEG);
-        const bg = panoBufferCtx.createLinearGradient(bx - bridgeHalfW, 0, bx + bridgeHalfW, 0);
-        const a = b.alpha * (1 - lighting.nightFactor * 0.55);
-        bg.addColorStop(0, rgbStr(b.rgb, 0));
-        bg.addColorStop(0.32, rgbStr(b.rgb, a * 0.48));
-        bg.addColorStop(0.5, rgbStr(b.rgb, a));
-        bg.addColorStop(0.68, rgbStr(b.rgb, a * 0.48));
-        bg.addColorStop(1, rgbStr(b.rgb, 0));
-        panoBufferCtx.fillStyle = bg;
-        panoBufferCtx.fillRect(bx - bridgeHalfW, geom.stripTopY, bridgeHalfW * 2, height - geom.stripTopY);
-      }
-
       // 1. Day sunlight crispness (sunAlt > 18)
       if (lighting.dayFactor > 0.04) {
         const dayGrad = panoBufferCtx.createLinearGradient(0, 0, width, 0);
@@ -5027,23 +5055,24 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       }
 
       // 2. Golden Hour / Dawn directional amber-terracotta vs cool indigo dusk shadow
+      // Keep glaze subtle (0.14–0.22) so dark ink outlines & foliage stay rich and crisp instead of milky/faded.
       if (lighting.goldenFactor > 0.02) {
         const goldGrad = panoBufferCtx.createLinearGradient(0, 0, width, 0);
         for (const u of [0, 0.25, 0.5, 0.75, 1]) {
           const az = viewAzimuth + (u - 0.5) * FOV_DEG;
           const sunward = clamp01(0.5 + 0.5 * Math.cos(((az - lighting.sunAz) * Math.PI) / 180));
-          const col = lerpRgb([46, 56, 108], [224, 114, 42], sunward);
-          const alpha = lighting.goldenFactor * lerp(0.42, 0.52, sunward);
+          const col = lerpRgb([34, 44, 92], [218, 102, 32], sunward);
+          const alpha = lighting.goldenFactor * lerp(0.14, 0.22, sunward);
           goldGrad.addColorStop(u, rgbStr(col, alpha));
         }
         panoBufferCtx.fillStyle = goldGrad;
         panoBufferCtx.fillRect(0, 0, width, height);
 
-        // Warm low-horizon dusk bounce along the distant ridge & water surface
+        // Subtle warm low-horizon bounce & grounded foreground shadow
         const rimGrad = panoBufferCtx.createLinearGradient(0, metrics.horizonY - 12, 0, height);
-        rimGrad.addColorStop(0, `rgba(246, 146, 78, ${(0.22 * lighting.goldenFactor).toFixed(3)})`);
-        rimGrad.addColorStop(0.32, `rgba(186, 98, 76, ${(0.10 * lighting.goldenFactor).toFixed(3)})`);
-        rimGrad.addColorStop(1, `rgba(22, 16, 26, ${(0.34 * lighting.goldenFactor).toFixed(3)})`);
+        rimGrad.addColorStop(0, `rgba(242, 138, 68, ${(0.10 * lighting.goldenFactor).toFixed(3)})`);
+        rimGrad.addColorStop(0.32, `rgba(176, 86, 60, ${(0.04 * lighting.goldenFactor).toFixed(3)})`);
+        rimGrad.addColorStop(1, `rgba(18, 12, 22, ${(0.22 * lighting.goldenFactor).toFixed(3)})`);
         panoBufferCtx.fillStyle = rimGrad;
         panoBufferCtx.fillRect(0, metrics.horizonY - 12, width, height - (metrics.horizonY - 12));
       }
@@ -5072,7 +5101,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
       ctx.restore();
 
       // Local feathered warm oil-lantern illumination reveal for Scout & Theo in the South Meadow
-      // so Scout's golden coat and the pale limestone rock behind Theo glow naturally by lantern light.
+      // so Scout's warm ginger-tan coat and the pale limestone rock behind Theo glow naturally by lantern light.
       if (nightTintStrength > 0.04) {
         const meadowDelta = wrap180(173.8 - viewAzimuth);
         if (Math.abs(meadowDelta) <= FOV_DEG * 0.64) {
@@ -5090,14 +5119,17 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
             const boxW = Math.max(16, Math.ceil(rx * 2));
             const boxH = Math.max(16, Math.ceil(ry * 2));
 
-            if (meadowRevealCanvas.width !== boxW || meadowRevealCanvas.height !== boxH) {
-              meadowRevealCanvas.width = boxW;
-              meadowRevealCanvas.height = boxH;
+            const backingBoxW = Math.max(16, Math.ceil(boxW * dpr));
+            const backingBoxH = Math.max(16, Math.ceil(boxH * dpr));
+            if (meadowRevealCanvas.width !== backingBoxW || meadowRevealCanvas.height !== backingBoxH) {
+              meadowRevealCanvas.width = backingBoxW;
+              meadowRevealCanvas.height = backingBoxH;
             }
 
             meadowRevealCtx.save();
             meadowRevealCtx.setTransform(1, 0, 0, 1, 0, 0);
-            meadowRevealCtx.clearRect(0, 0, boxW, boxH);
+            meadowRevealCtx.clearRect(0, 0, backingBoxW, backingBoxH);
+            meadowRevealCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             meadowRevealCtx.globalCompositeOperation = 'source-over';
             meadowRevealCtx.globalAlpha = 1;
             meadowRevealCtx.translate(-boxX, -boxY);
@@ -5110,7 +5142,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
             // Soft radial feather mask
             meadowRevealCtx.globalCompositeOperation = 'destination-in';
-            meadowRevealCtx.setTransform(1, 0, 0, 1, 0, 0);
+            meadowRevealCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
             meadowRevealCtx.translate(boxW * 0.5, boxH * 0.5);
             meadowRevealCtx.scale(1, ry / rx);
             const maskGrad = meadowRevealCtx.createRadialGradient(0, 0, rx * 0.14, 0, 0, rx);
@@ -5125,6 +5157,8 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
 
             ctx.save();
             ctx.globalAlpha = clamp01(0.54 * nightTintStrength);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(meadowRevealCanvas, boxX, boxY, boxW, boxH);
             ctx.restore();
           }
@@ -5139,15 +5173,19 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
     return geom;
   };
 
-  // Load Breckenridge 360° illustrated panorama
+  // Load Breckenridge 360° illustrated panorama (1x immediate + UHD 2x auto-upgrade for HiDPI/4K)
   if (typeof Image !== 'undefined') {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       if (destroyed) return;
-      panoLoaded = true;
-      needsStaticRedraw = true;
-      scheduleFrame();
+      if (!panoImg || panoImg === img) {
+        panoImg = img;
+        panoLoaded = true;
+        needsStaticRedraw = true;
+        scheduleFrame();
+      }
+      maybeUpgradePanoramaToUhd();
     };
     img.onerror = () => {
       panoLoaded = false;
@@ -5723,7 +5761,7 @@ export function createSkyWindow360(options: SkyWindow360Options): SkyWindow360Co
         const theoX = metrics.width * (0.5 + theoDelta / FOV_DEG);
         const theoY = lastPanoGeom.stripTopY + 0.848 * lastPanoGeom.stripDrawH;
         if (Math.abs(scoutDelta) <= FOV_DEG * 0.54 && Math.hypot(cx - scoutX, cy - scoutY) <= 36) {
-          petReactions.push({ az: 179.0, yFrac: 0.75, text: '♥ good boy, Scout!', color: '#ffd97d', bornAt: performance.now() });
+          petReactions.push({ az: 179.0, yFrac: 0.75, text: '♥ good girl, Scout!', color: '#ffd97d', bornAt: performance.now() });
           petted = true;
         } else if (Math.abs(theoDelta) <= FOV_DEG * 0.54 && Math.hypot(cx - theoX, cy - theoY) <= 28) {
           petReactions.push({ az: 171.4, yFrac: 0.80, text: '✨ purr...', color: '#e8f57a', bornAt: performance.now() });

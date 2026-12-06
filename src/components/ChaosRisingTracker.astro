@@ -381,14 +381,14 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.85rem, 1fr));
     gap: 0.35rem;
   }
 
   .chase-pocket {
-    width: 44px;
-    height: 54px;
+    min-width: 2.75rem;
+    height: 3.4rem;
     border-radius: 5px;
     border: 1.5px dashed color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
     background: color-mix(in srgb, var(--color-surface-2) 70%, transparent);

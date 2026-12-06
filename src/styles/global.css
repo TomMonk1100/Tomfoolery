@@ -71,6 +71,8 @@
    segments). Outside @theme on purpose — these feed hand-written rules,
    they shouldn't generate utility classes. */
 :root {
+  --site-max-w: 72rem;
+  --site-pad-x: clamp(1rem, 2.4vw, 2rem);
   --color-accent-rgb: 194, 103, 58;
   --color-accent-mid-rgb: 184, 134, 46;
   --color-accent-2-rgb: 95, 122, 69;
@@ -80,6 +82,31 @@
   --sleeve-surface: rgba(255, 255, 255, 0.78);
   --leader-color: rgba(111, 96, 74, 0.38);
   --tint-accent-bg: rgba(194, 103, 58, 0.10);
+}
+
+/* Fluid multi-tier scaling for wide desktop, 2K/QHD, ultrawide, and 4K screens */
+@media (min-width: 1600px) {
+  :root {
+    --site-max-w: 80rem;
+  }
+}
+
+@media (min-width: 2048px) {
+  html {
+    font-size: 112.5%; /* 18px base on 2K/QHD */
+  }
+  :root {
+    --site-max-w: 88rem;
+  }
+}
+
+@media (min-width: 3000px) {
+  html {
+    font-size: 131.25%; /* 21px base on 4K UHD */
+  }
+  :root {
+    --site-max-w: 112rem;
+  }
 }
 
 /* Wave 1: Circadian Sky Atmosphere — Golden Hour & Bortle-3 Dark Sky overrides */
@@ -164,6 +191,7 @@
     font-family: var(--font-heading);
     font-weight: 600;
     letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 }
 
@@ -277,11 +305,17 @@
     background-color: color-mix(in srgb, var(--glass-nav-bg) 65%, var(--color-canvas) 35%);
   }
 
+  .site-container {
+    width: min(var(--site-max-w, 72rem), 100%);
+    margin-inline: auto;
+    padding-inline: var(--site-pad-x, 1.5rem);
+  }
+
   .site-header {
-    width: min(72rem, 100%);
+    width: min(var(--site-max-w, 72rem), 100%);
     min-height: 3.35rem;
     margin-inline: auto;
-    padding: 0.58rem 1.5rem;
+    padding: 0.58rem var(--site-pad-x, 1.5rem);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -500,10 +534,10 @@
     transform: translateY(0);
   }
 
-  @media (max-width: 780px) {
+  @media (max-width: 900px) {
     .site-header {
       min-height: 3.25rem;
-      padding-inline: 0.9rem;
+      padding-inline: 0.95rem;
       gap: 0.45rem;
       flex-wrap: nowrap;
     }
@@ -681,6 +715,7 @@
   letter-spacing: .11em;
   line-height: 1.4;
   text-transform: uppercase;
+  text-wrap: balance;
 }
 
 .editorial-button {
@@ -882,6 +917,9 @@
 .editorial-coffee__lead h1 { max-width: none; }
 .editorial-art__lead h1 { max-width: none; }
 .editorial-art__grid { margin-top: 1.5rem; columns: 3; column-gap: 1.25rem; }
+@media (min-width: 1800px) {
+  .editorial-art__grid { columns: 4; }
+}
 .editorial-art__grid .editorial-gallery-item { width: 100%; margin-bottom: 1.25rem; display: inline-block; position: relative; break-inside: avoid; }
 .editorial-art__grid .editorial-gallery-item:nth-child(odd) button { transform: rotate(-.4deg); }
 .editorial-art__grid .editorial-gallery-item:nth-child(even) button { transform: rotate(.4deg); }
