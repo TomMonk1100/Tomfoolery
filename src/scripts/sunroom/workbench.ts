@@ -151,8 +151,18 @@ interface InertRecord {
   prevInert: boolean;
 }
 
+type SkyWindow360ZoomController = SkyWindow360Controller & {
+  setZoom?: (zoom: number, animate?: boolean) => void;
+  getZoom?: () => number;
+  resetZoom?: (animate?: boolean) => void;
+};
+
+type SkyWindow360ZoomState = SkyWindow360State & {
+  zoom?: number;
+};
+
 let cleanupController: AbortController | null = null;
-let sky360: SkyWindow360Controller | null = null;
+let sky360: SkyWindow360ZoomController | null = null;
 let swirlTimer = 0;
 let waveTimer = 0;
 let weatherRefreshTimer = 0;
@@ -473,6 +483,10 @@ export function initSunroomWorkbench(): void {
   const expandLabelEl = root.querySelector<HTMLElement>('[data-sky-expand-label]');
   const fullscreenBtn = root.querySelector<HTMLButtonElement>('[data-sky-fullscreen]');
   const fullscreenLabelEl = root.querySelector<HTMLElement>('[data-sky-fullscreen-label]');
+  const zoomGroupEl = root.querySelector<HTMLElement>('[data-sky-zoom-group]');
+  const zoomOutBtn = root.querySelector<HTMLButtonElement>('[data-sky-zoom-out]');
+  const zoomResetBtn = root.querySelector<HTMLButtonElement>('[data-sky-zoom-reset]');
+  const zoomInBtn = root.querySelector<HTMLButtonElement>('[data-sky-zoom-in]');
   const skyGlCanvas = root.querySelector<HTMLCanvasElement>('[data-sky-gl]');
   const skySceneCanvas = root.querySelector<HTMLCanvasElement>('[data-sky-window]');
   const skyBadge = root.querySelector<HTMLElement>('[data-sky-window-badge]');
@@ -728,7 +742,7 @@ export function initSunroomWorkbench(): void {
     planetChipsEl.replaceChildren(fragment);
   }
 
-  function syncCompassUi(state: SkyWindow360State): void {
+  function syncCompassUi(state: SkyWindow360ZoomState): void {
     const roundedAz = Math.round(state.viewAzimuth) % 360;
     if (headingBadge) {
       headingBadge.textContent = `${roundedAz}° ${state.compassLabel} · drag 360°`;
@@ -746,6 +760,17 @@ export function initSunroomWorkbench(): void {
       } else {
         telemetryPill.hidden = true;
         telemetryPill.textContent = '';
+      }
+    }
+    if (typeof state.zoom === 'number') {
+      if (zoomResetBtn) {
+        zoomResetBtn.textContent = `${state.zoom.toFixed(1)}×`;
+      }
+      if (zoomOutBtn) {
+        zoomOutBtn.disabled = state.zoom <= 0.86;
+      }
+      if (zoomInBtn) {
+        zoomInBtn.disabled = state.zoom >= 1.84;
       }
     }
 
@@ -1034,8 +1059,11 @@ export function initSunroomWorkbench(): void {
   }
 
   function syncFullscreenUi(): void {
-    if (!fullscreenBtn) return;
     const isFs = Boolean(windowWrap && document.fullscreenElement === windowWrap);
+    if (zoomGroupEl) {
+      zoomGroupEl.hidden = !(isExpanded || isFs);
+    }
+    if (!fullscreenBtn) return;
     fullscreenBtn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
     if (fullscreenLabelEl) {
       fullscreenLabelEl.textContent = isFs ? 'Exit Fullscreen' : 'Fullscreen';
@@ -1064,6 +1092,10 @@ export function initSunroomWorkbench(): void {
       windowWrap.removeAttribute('aria-modal');
       windowWrap.removeAttribute('aria-label');
       releaseInertBackground();
+      sky360?.resetZoom?.(true);
+    }
+    if (zoomGroupEl) {
+      zoomGroupEl.hidden = !next;
     }
     if (expandBtn) {
       expandBtn.setAttribute('aria-expanded', next ? 'true' : 'false');
@@ -1106,6 +1138,30 @@ export function initSunroomWorkbench(): void {
     window.requestAnimationFrame(() => {
       window.dispatchEvent(new Event('resize'));
     });
+  }
+
+  if (zoomOutBtn) {
+    zoomOutBtn.addEventListener('click', () => {
+      if (!sky360?.setZoom || !sky360?.getZoom) return;
+      sky360.setZoom(sky360.getZoom() - 0.15, true);
+      playDialTick(0.9);
+    }, { signal });
+  }
+
+  if (zoomInBtn) {
+    zoomInBtn.addEventListener('click', () => {
+      if (!sky360?.setZoom || !sky360?.getZoom) return;
+      sky360.setZoom(sky360.getZoom() + 0.15, true);
+      playDialTick(1.12);
+    }, { signal });
+  }
+
+  if (zoomResetBtn) {
+    zoomResetBtn.addEventListener('click', () => {
+      if (!sky360?.resetZoom) return;
+      sky360.resetZoom(true);
+      playDialTick(0.95);
+    }, { signal });
   }
 
   if (expandBtn && windowWrap) {

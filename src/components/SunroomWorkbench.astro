@@ -122,6 +122,29 @@ const archiveStars = [
           </span>
           <div class="sunroom-vista__telemetry" data-sky-telemetry hidden aria-live="polite"></div>
           <div class="sunroom-vista__actions">
+            <div class="sunroom-vista__zoom-group" data-sky-zoom-group hidden role="group" aria-label="Optical sky zoom">
+              <button
+                type="button"
+                class="sunroom-vista__zoom-btn"
+                data-sky-zoom-out
+                aria-label="Zoom out sky window"
+                title="Zoom out (-)"
+              >−</button>
+              <button
+                type="button"
+                class="sunroom-vista__zoom-readout"
+                data-sky-zoom-reset
+                aria-label="Reset zoom to 1.0x"
+                title="Reset zoom to 1.0x (0)"
+              >1.0×</button>
+              <button
+                type="button"
+                class="sunroom-vista__zoom-btn"
+                data-sky-zoom-in
+                aria-label="Zoom in sky window"
+                title="Zoom in (+)"
+              >+</button>
+            </div>
             <button
               type="button"
               class="sunroom-vista__action-btn"
