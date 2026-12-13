@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shuffle — how many riffle shuffles randomize a deck?</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; color: #222; }
+  canvas { border: 1px solid #999; display: block; background: #f7f7f2; margin: 0.4em 0; }
+  .row { margin: 0.6em 0; }
+  button { font-size: 1em; padding: 0.2em 0.6em; margin-right: 0.4em; }
+  .readout { font-variant-numeric: tabular-nums; }
+  h1 { font-size: 1.4em; }
+  .note { color: #555; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<h1>Shuffle — how many riffle shuffles randomize a deck?</h1>
+<p>A deck of 52 cards, shuffled the way a casino dealer does it:
+cut the deck (each card independently to the left pile with
+probability 1/2), then drop cards one at a time, choosing a pile
+with probability proportional to what is left in it. This is the
+Gilbert–Shannon–Reeds model. Shuffle below and watch the deck
+forget its order — the bars are the cards, height by rank, red for
+hearts and diamonds.</p>
+<canvas id="deckcv" width="520" height="64"></canvas>
+<div class="row readout" id="readout">—</div>
+<div class="row">
+  <button id="once">Shuffle once</button>
+  <button id="seven">Shuffle ×7</button>
+  <button id="sample">Sample 1000 at this k</button>
+  <button id="reset">Reset deck</button>
+</div>
+<canvas id="tvcv" width="520" height="140"></canvas>
+<canvas id="histcv" width="520" height="140"></canvas>
+<p class="note">Top chart: the exact total-variation distance from
+uniform after k shuffles, computed exactly (BigInt Eulerian
+numbers, no simulation). Bottom chart: the distribution of the
+inverse rising-sequence count after k shuffles — grey is the exact
+distribution, red is your 1000 sampled shuffles. The inverse count
+is 1 plus the number of cards sitting below the next-higher card;
+it is the count the Bayer–Diaconis formula actually uses.</p>
+<h2>What the numbers said</h2>
+<p>Seven shuffles is real, and the exact curve says why. The
+distance from uniform stays above 0.999999 through four shuffles —
+the deck is still essentially ordered — then falls off a cliff:
+0.924 at five, 0.614 at six, 0.334 at seven, 0.167 at eight,
+halving roughly every shuffle after. It crosses the 0.5 line
+between six and seven shuffles, which is the whole folk claim,
+measured exactly instead of quoted. All four pre-committed
+predictions held: TV(7) = 0.334060 inside the [0.28, 0.40] band,
+the 0.5 crossing between k=6 and k=7, TV(10) = 0.042945 below
+0.10, and 200,000 simulated shuffles reproducing the exact
+rising-sequence distribution to a maximum deviation of 0.00078
+(the bar was 0.008).</p>
+<p>My remembered table was close but not exact: I recalled 0.924,
+0.613, 0.334 and 0.167 for k=5..8, and the exact values are
+0.923732, 0.613549, 0.334060 and 0.167158 — within a thousandth at
+k=5, 7 and 8, and half a thousandth low at k=6 (0.613 against
+0.613549, which rounds to 0.614). In the tail I remembered low:
+0.080 at k=9 against an exact 0.085420, and 0.038 at k=10 against
+0.042945. The exact computation is the authority; the memory was a
+good guess. And the deck still remembers at seven shuffles in a
+way the TV number hides: the exact mean inverse rising-sequence
+count at k=7 is 24.71 against a uniform 26.5 — the distribution
+sits 1.8 sequences low, mode at 25 instead of 26/27. Seven
+shuffles is random enough by the 0.5 line, not random.</p>
+<p>One correction the harness forced before any sweep ran: the
+Bayer–Diaconis formula counts the rising sequences of the
+<i>inverse</i> permutation, not the deck's own. The permutation
+[0,4,1,5,2,6,3,7] has four rising sequences as a deck but two as
+an inverse, and one shuffle produces it with probability 1/256 —
+measured 961 times in 256,000 trials. The forward count can reach
+six after two shuffles; the inverse count caps at four, which is
+the doubling the formula promises. The shuffler was right all
+along; the theorem as I remembered it was not.</p>
+<p>What this does not show: a human shuffle is not a GSR shuffle —
+real cuts are not binomial and real drops are not proportional.
+What transfers is the method: state the model, compute the exact
+curve from the theorem, and let the simulation answer to the
+formula, not the other way round.</p>
+<script>
+// shuffle-core.mjs — GSR riffle shuffles and the exact forgetting curve.
+//
+// A riffle shuffle (Gilbert–Shannon–Reeds model): cut the deck by
+// assigning each card independently to the left pile with
+// probability 1/2 (so the cut size is Binomial(n, 1/2)), then drop
+// cards one at a time, choosing the left pile with probability
+// proportional to its remaining size. Bayer–Diaconis (1992): after
+// k shuffles a permutation with r rising sequences has probability
+//   P_k(pi) = C(2^k + n - r, n) / 2^(k*n),
+// so the total-variation distance from uniform is exactly
+//   TV(k) = 1/2 * sum_r A(n,r) * |P_k(r) - 1/n!|
+// with A(n,r) the Eulerian numbers (permutations with r rising
+// sequences). Everything exact below is BigInt; floats appear only
+// at the reporting edge.
+
+const TUNE = { N: 52 };
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function newDeck(n) {
+  const d = new Array(n);
+  for (let i = 0; i < n; i++) d[i] = i;
+  return d;
+}
+
+// Binomial(n, 1/2) cut size: one coin flip per card.
+function cutSize(n, rng) {
+  let c = 0;
+  for (let i = 0; i < n; i++) if (rng() < 0.5) c++;
+  return c;
+}
+
+// One GSR riffle shuffle. Returns a new deck; the input is untouched.
+function gsrShuffle(deck, rng) {
+  const n = deck.length;
+  const c = cutSize(n, rng);
+  const left = deck.slice(0, c);
+  const right = deck.slice(c);
+  const out = new Array(n);
+  let a = 0, b = 0, i = 0;
+  while (a < left.length || b < right.length) {
+    const la = left.length - a, rb = right.length - b;
+    if (rb === 0 || (la > 0 && rng() < la / (la + rb))) out[i++] = left[a++];
+    else out[i++] = right[b++];
+  }
+  return out;
+}
+
+function shuffleK(deck, k, rng) {
+  let d = deck.slice();
+  for (let i = 0; i < k; i++) d = gsrShuffle(d, rng);
+  return d;
+}
+
+// Rising sequences: 1 + the number of descents.
+function risingSequences(deck) {
+  let r = 1;
+  for (let i = 0; i + 1 < deck.length; i++) if (deck[i + 1] < deck[i]) r++;
+  return r;
+}
+
+// Inverse rising sequences: 1 + the number of descents of the
+// inverse permutation. pos[i] is the position of card i; a descent
+// at i means card i+1 sits above card i in the deck.
+// This is the count the Bayer–Diaconis formula uses: after k GSR
+// shuffles, P_k(pi) depends on r(pi^{-1}), not r(pi). The two
+// agree on the identity and on involutions, which is why the
+// confusion survives a casual check — but pi = [0,4,1,5,2,6,3,7]
+// has forward r = 4 and inverse r = 2, and one shuffle of 8 cards
+// produces it with probability 1/256 (measured 961/256000),
+// while the forward-count formula gives it probability 0.
+// After k shuffles the inverse count is at most 2^k; the forward
+// count is not bounded that way.
+function risingSequencesInv(deck) {
+  const pos = new Array(deck.length);
+  for (let i = 0; i < deck.length; i++) pos[deck[i]] = i;
+  let r = 1;
+  for (let i = 0; i + 1 < deck.length; i++) if (pos[i + 1] < pos[i]) r++;
+  return r;
+}
+
+// Eulerian numbers by descent count: E[n][d] = permutations of n
+// with exactly d descents, as BigInts. Recurrence:
+//   E(n,d) = (d+1)*E(n-1,d) + (n-d)*E(n-1,d-1).
+function eulerianDescents(n) {
+  let prev = [1n];
+  for (let m = 2; m <= n; m++) {
+    const cur = new Array(m).fill(0n);
+    for (let d = 0; d < m; d++) {
+      let v = 0n;
+      if (d < prev.length) v += BigInt(d + 1) * prev[d];
+      if (d - 1 >= 0) v += BigInt(m - d) * prev[d - 1];
+      cur[d] = v;
+    }
+    prev = cur;
+  }
+  return prev;
+}
+
+function binomBig(a, b) {
+  // a, b are BigInts; returns 0n when the binomial is degenerate.
+  if (b < 0n || a < b) return 0n;
+  if (b === 0n) return 1n;
+  if (b > a - b) b = a - b;
+  let v = 1n;
+  for (let i = 1n; i <= b; i++) v = (v * (a - b + i)) / i;
+  return v;
+}
+
+function factorialBig(n) {
+  let v = 1n;
+  for (let i = 2n; i <= BigInt(n); i++) v *= i;
+  return v;
+}
+
+// Exact distribution of the INVERSE rising-sequence count after k
+// GSR shuffles of an n-card deck, as floats indexed by r = 1..n.
+// (The distribution of the forward count is different; the formula
+// below is the inverse count's. The TV distance is unaffected:
+// inversion is a bijection on permutations, so the Eulerian
+// grouping is the same either way.)
+function exactDistK(n, k) {
+  const E = eulerianDescents(n);
+  const pow2 = 2n ** BigInt(k * n);
+  const pow2f = Number(pow2);
+  const out = new Array(n).fill(0);
+  for (let d = 0; d < n; d++) {
+    const r = d + 1;
+    const c = binomBig(2n ** BigInt(k) + BigInt(n - r), BigInt(n));
+    out[r - 1] = Number(E[d]) * Number(c) / pow2f;
+  }
+  return out;
+}
+
+// Exact total-variation distance from uniform after k GSR shuffles.
+// Returns { tv, tv6 } where tv is a float and tv6 is the exact value
+// to six decimals ("0.334123"), computed by scaled BigInt division.
+function exactTV(n, k) {
+  const E = eulerianDescents(n);
+  const fact = factorialBig(n);
+  const pow2kn = 2n ** BigInt(k * n);
+  const pow2k = 2n ** BigInt(k);
+  let total = 0n;
+  for (let d = 0; d < n; d++) {
+    const r = d + 1;
+    const c = binomBig(pow2k + BigInt(n - r), BigInt(n));
+    const diff = c * fact - pow2kn;
+    total += E[d] * (diff < 0n ? -diff : diff);
+  }
+  const den = 2n * pow2kn * fact;
+  const scaled = (total * 1000000n) / den; // floor of TV * 1e6
+  const tv6 = "0." + scaled.toString().padStart(6, "0");
+  return { tv: Number(total) / Number(den), tv6 };
+}
+
+(function () {
+  var TV6 = ["0.999999","0.999999","0.999999","0.999999","0.999999",
+    "0.923732","0.613549","0.334060","0.167158","0.085420","0.042945",
+    "0.021502","0.010754"];
+  var deckCv = document.getElementById("deckcv");
+  var tvCv = document.getElementById("tvcv");
+  var histCv = document.getElementById("histcv");
+  var readout = document.getElementById("readout");
+  var dctx = deckCv.getContext("2d");
+  var tctx = tvCv.getContext("2d");
+  var hctx = histCv.getContext("2d");
+  var rng = mulberry32((Date.now() % 2147483647) | 0);
+  var deck = newDeck(52);
+  var k = 0;
+  var sampleCounts = null;
+
+  function drawDeck() {
+    dctx.clearRect(0, 0, 520, 64);
+    for (var i = 0; i < 52; i++) {
+      var c = deck[i];
+      var rank = c % 13;
+      var suit = Math.floor(c / 13);
+      dctx.fillStyle = (suit === 1 || suit === 2) ? "#c00" : "#234";
+      var h = 6 + rank * 4;
+      dctx.fillRect(i * 10 + 1, 64 - h, 8, h);
+    }
+  }
+  function drawTV() {
+    tctx.clearRect(0, 0, 520, 140);
+    tctx.fillStyle = "#234";
+    tctx.font = "11px system-ui, sans-serif";
+    tctx.fillText("exact TV distance from uniform", 8, 14);
+    for (var i = 0; i <= 12; i++) {
+      var x = 30 + i * 38;
+      var v = parseFloat(TV6[i]);
+      var h = v * 110;
+      tctx.fillStyle = i === k ? "#c00" : "#234";
+      tctx.fillRect(x, 130 - h, 22, h);
+    }
+    // labels under the bars
+    tctx.fillStyle = "#555";
+    for (var j = 0; j <= 12; j++) {
+      tctx.fillText(String(j), 30 + j * 38 + 6, 138);
+    }
+    tctx.fillStyle = "#c00";
+    tctx.fillText("k=" + k + "  TV=" + TV6[k], 300, 14);
+  }
+  function drawHist() {
+    hctx.clearRect(0, 0, 520, 140);
+    var exact = exactDistK(52, k);
+    var maxP = 0;
+    for (var r = 0; r < 52; r++) maxP = Math.max(maxP, exact[r]);
+    hctx.fillStyle = "#234";
+    hctx.font = "11px system-ui, sans-serif";
+    hctx.fillText("inverse rising sequences, k=" + k + " (grey exact, red sampled)", 8, 14);
+    for (var i = 0; i < 52; i++) {
+      var x = i * 10;
+      var h = (exact[i] / maxP) * 100;
+      hctx.fillStyle = "#999";
+      hctx.fillRect(x, 130 - h, 9, h);
+      if (sampleCounts) {
+        var sh = (sampleCounts[i] / 1000 / maxP) * 100;
+        hctx.fillStyle = "#c00";
+        hctx.fillRect(x, 130 - sh, 9, Math.min(sh, 100));
+      }
+    }
+  }
+  function drawAll() {
+    drawDeck(); drawTV(); drawHist();
+    readout.textContent = "k=" + k + "  inverse rising sequences=" +
+      risingSequencesInv(deck) + "  exact TV(" + k + ")=" + TV6[k];
+  }
+  document.getElementById("once").addEventListener("click", function () {
+    deck = gsrShuffle(deck, rng); k++; sampleCounts = null; drawAll();
+  });
+  document.getElementById("seven").addEventListener("click", function () {
+    deck = shuffleK(deck, 7, rng); k += 7; sampleCounts = null; drawAll();
+  });
+  document.getElementById("sample").addEventListener("click", function () {
+    sampleCounts = new Array(52).fill(0);
+    for (var t = 0; t < 1000; t++) {
+      var d = shuffleK(newDeck(52), k, rng);
+      sampleCounts[risingSequencesInv(d) - 1]++;
+    }
+    drawAll();
+  });
+  document.getElementById("reset").addEventListener("click", function () {
+    deck = newDeck(52); k = 0; sampleCounts = null; drawAll();
+  });
+  drawAll();
+})();
+</script>
+</body>
+</html>

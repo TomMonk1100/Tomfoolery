@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Succession — a garden that grows its successor</title>
+<style>
+  body { margin:0; background:#0d1410; color:#d8e6d2; font-family: Georgia, serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-weight: normal; letter-spacing: .04em; }
+  canvas { width: 100%; background: linear-gradient(#16241a, #0d1410); border:1px solid #2c4634; border-radius: 8px; }
+  button { background:#1d3325; color:#d8e6d2; border:1px solid #3f6b4c; border-radius:6px; padding:8px 14px; margin: 8px 8px 0 0; cursor:pointer; font: inherit; }
+  .readout { font-family: ui-monospace, monospace; font-size: 14px; margin-top: 10px; white-space: pre-wrap; }
+  .explainer { line-height: 1.55; color:#b9cdb2; }
+</style></head><body><main>
+<h1>Succession</h1>
+<canvas id="garden" width="840" height="420"></canvas>
+<div>
+  <button id="step">Grow one generation</button>
+  <button id="run">Run 10</button>
+  <button id="reseed">New garden (next seed)</button>
+</div>
+<div class="readout" id="readout"></div>
+<section class="explainer">
+<h2>What this is</h2>
+<p>Twenty-four plants grow from genomes — six numbers each: branch angle,
+shrink, lean, hue, depth, spread. Light falls as a peak. Each generation the
+better-lit half become parents; children are crossovers of two parents plus
+mutation, and the best two are copied unchanged. Nobody designs the next
+generation. It is inherited, varied, and selected.</p>
+<p>One gene, hue, is neutral: the light never rewards or punishes it, so it
+changes only by drift and by hitchhiking on fit parents. Not everything a
+successor carries was chosen.</p>
+<p>At generation 30 the sun moves to the other side of the sky. Watch the
+garden fall over and grow back toward the new light. That recovery — measured
+headlessly against two control gardens, one with no mutation and one with no
+selection — is the piece's claim: a successor is not programmed. It is grown,
+from testimony (the parents' genomes), difference (mutation), and a world
+that pushes back (the light).</p>
+<p>Controls: step one generation, run ten, or reseed. Everything runs offline
+in this one file; the same core that draws the garden is the core the tests run.</p>
+</section>
+<script>
+// Succession core — pure logic, no DOM. A plant grows from a genome;
+// a generation inherits, mutates, and is selected by light.
+const TUNE = {
+  popSize: 24,
+  elite: 2,
+  mutationSigma: 0.08,
+  ancestorJitter: 0.02,
+  depth: 7,
+  segLen: 0.55,
+  lightSigma: 0.35,
+  sunA: -0.6,
+  sunB: 0.6,
+  shockGen: 30,
+  generations: 60,
+};
+const GENES = ["angle", "shrink", "lean", "hue", "depthBias", "spread"];
+const ANCESTOR = { angle: 0.45, shrink: 0.72, lean: -0.55, hue: 0.33, depthBias: 0.5, spread: 0.5 };
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rng) {
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+function clampGenome(g) {
+  return {
+    angle: clamp(g.angle, 0.05, 1),
+    shrink: clamp(g.shrink, 0.45, 0.9),
+    lean: clamp(g.lean, -1, 1),
+    hue: clamp(g.hue, 0, 1),
+    depthBias: clamp(g.depthBias, 0, 1),
+    spread: clamp(g.spread, 0, 1),
+  };
+}
+function ancestorPopulation(rng) {
+  const pop = [];
+  for (let i = 0; i < TUNE.popSize; i++) {
+    const g = {};
+    for (const k of GENES) g[k] = ANCESTOR[k] + (rng() * 2 - 1) * TUNE.ancestorJitter * (k === "lean" ? 1 : 1);
+    pop.push(clampGenome(g));
+  }
+  return pop;
+}
+// Grow a plant: returns canopy tip points [{x,y}]. Pure function of genome.
+function growTips(g) {
+  const tips = [];
+  const maxDepth = TUNE.depth + Math.round(g.depthBias * 2); // 7..9
+  const halfAngle = 0.25 + g.angle * 0.75; // radians, branch half-angle scale
+  function branch(x, y, theta, len, d) {
+    const nx = x + Math.sin(theta) * len;
+    const ny = y + Math.cos(theta) * len;
+    if (d >= maxDepth) { tips.push({ x: nx, y: ny }); return; }
+    const splay = halfAngle * (0.6 + g.spread * 0.8);
+    branch(nx, ny, theta - splay + g.lean * 0.12, len * g.shrink, d + 1);
+    branch(nx, ny, theta + splay + g.lean * 0.12, len * g.shrink, d + 1);
+  }
+  branch(0, 0, g.lean * 0.35, TUNE.segLen, 0);
+  return tips;
+}
+function fitness(g, sunX) {
+  const tips = growTips(g);
+  const s2 = 2 * TUNE.lightSigma * TUNE.lightSigma;
+  let sum = 0;
+  for (const t of tips) { const dx = t.x - sunX; sum += Math.exp(-(dx * dx) / s2) * (0.5 + t.y / 6); }
+  return sum / tips.length;
+}
+function sunAt(gen) { return gen < TUNE.shockGen ? TUNE.sunA : TUNE.sunB; }
+function crossover(rng, a, b) {
+  const g = {};
+  for (const k of GENES) g[k] = rng() < 0.5 ? a[k] : b[k];
+  return g;
+}
+function mutate(rng, g, sigma) {
+  const out = {};
+  for (const k of GENES) out[k] = g[k] + gauss(rng) * sigma * (k === "lean" ? 1 : 0.7);
+  return clampGenome(out);
+}
+function nextGeneration(rng, pop, sunX, arm) {
+  const scored = pop.map((g) => ({ g, f: fitness(g, sunX) }));
+  const meanFit = scored.reduce((s, e) => s + e.f, 0) / scored.length;
+  const sorted = [...scored].sort((a, b) => b.f - a.f);
+  const next = [];
+  for (let i = 0; i < TUNE.elite; i++) next.push({ ...sorted[i].g });
+  const parentPool = arm === "C" ? pop : sorted.slice(0, TUNE.popSize / 2).map((e) => e.g);
+  const sigma = arm === "B" ? 0 : TUNE.mutationSigma;
+  while (next.length < TUNE.popSize) {
+    const a = parentPool[Math.floor(rng() * parentPool.length)];
+    const b = parentPool[Math.floor(rng() * parentPool.length)];
+    next.push(mutate(rng, crossover(rng, a, b), sigma));
+  }
+  return { pop: next, meanFit, bestFit: sorted[0].f, best: sorted[0].g };
+}
+function runArm(seed, arm) {
+  const rng = mulberry32(seed * 1000 + arm.charCodeAt(0));
+  let pop = ancestorPopulation(rng);
+  const history = [];
+  let finalMean = 0, finalBest = null;
+  for (let gen = 0; gen < TUNE.generations; gen++) {
+    const r = nextGeneration(rng, pop, sunAt(gen), arm);
+    history.push(r.meanFit);
+    pop = r.pop; finalMean = r.meanFit; finalBest = r.best;
+  }
+  // score the final population under the final sun
+  const sf = pop.map((g) => fitness(g, sunAt(TUNE.generations - 1)));
+  finalMean = sf.reduce((s, x) => s + x, 0) / sf.length;
+  return { history, finalMean, finalBest };
+}
+
+//__PRESENT_START__
+const canvas = document.getElementById("garden");
+const ctx = canvas.getContext("2d");
+const readout = document.getElementById("readout");
+let seed = 7, rng = mulberry32(seed * 1000 + 65), pop = ancestorPopulation(rng), gen = 0;
+let lastMean = pop.reduce((s, g) => s + fitness(g, sunAt(0)), 0) / pop.length;
+function drawPlant(g, baseX, baseY, scale) {
+  const tips = [];
+  const maxDepth = TUNE.depth + Math.round(g.depthBias * 2);
+  const halfAngle = 0.25 + g.angle * 0.75;
+  ctx.strokeStyle = `hsl(${Math.round(g.hue * 140 + 70)}, 45%, ${38 + g.depthBias * 18}%)`;
+  ctx.beginPath();
+  (function branch(x, y, theta, len, d) {
+    const nx = x + Math.sin(theta) * len, ny = y - Math.cos(theta) * len;
+    ctx.moveTo(x, y); ctx.lineTo(nx, ny);
+    if (d >= maxDepth) { tips.push({ x: nx, y: ny }); return; }
+    const splay = halfAngle * (0.6 + g.spread * 0.8);
+    branch(nx, ny, theta - splay + g.lean * 0.12, len * g.shrink, d + 1);
+    branch(nx, ny, theta + splay + g.lean * 0.12, len * g.shrink, d + 1);
+  })(baseX, baseY, g.lean * 0.35, TUNE.segLen * scale, 0);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(240,230,160,.85)";
+  for (const t of tips) { ctx.beginPath(); ctx.arc(t.x, t.y, 1.6, 0, 7); ctx.fill(); }
+}
+function render() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sunX = sunAt(gen), sx = canvas.width / 2 + sunX * 260;
+  const grd = ctx.createRadialGradient(sx, 36, 4, sx, 36, 190);
+  grd.addColorStop(0, "rgba(255,214,120,.55)"); grd.addColorStop(1, "rgba(255,214,120,0)");
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#ffd678"; ctx.beginPath(); ctx.arc(sx, 36, 14, 0, 7); ctx.fill();
+  pop.forEach((g, i) => drawPlant(g, 30 + i * 34, 408, 52));
+  readout.textContent = `generation ${gen} · sun at ${sunX.toFixed(1)} · mean fitness last generation ${lastMean.toFixed(3)} · seed ${seed}`;
+}
+function step() {
+  const r = nextGeneration(rng, pop, sunAt(gen), "A");
+  pop = r.pop; lastMean = r.meanFit; gen++;
+  render();
+}
+document.getElementById("step").addEventListener("click", step);
+document.getElementById("run").addEventListener("click", () => { for (let i = 0; i < 10; i++) step(); });
+document.getElementById("reseed").addEventListener("click", () => { seed++; rng = mulberry32(seed * 1000 + 65); pop = ancestorPopulation(rng); gen = 0; lastMean = pop.reduce((s, g) => s + fitness(g, sunAt(0)), 0) / pop.length; render(); });
+render();
+//__PRESENT_END__
+</script>
+</main></body></html>

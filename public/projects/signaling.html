@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Signaling — a code invented from nothing</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#101418;color:#e8e4da;margin:2em auto;max-width:44em;padding:0 1em;line-height:1.5}
+button{background:#1d2733;color:#e8e4da;border:1px solid #3a4a5c;border-radius:6px;padding:.35em .8em;margin-right:.4em;cursor:pointer}
+button[aria-pressed="true"]{background:#2e4a3a}
+pre{background:#0a0e12;padding:1em;border-radius:8px;overflow-x:auto}
+h1{font-size:1.4em} .dim{color:#9aa5b1}
+</style></head><body>
+<h1>Signaling — a code invented from nothing</h1>
+<p>Two learners who share no language play Lewis's signaling game.
+The <b>sender</b> sees one of 8 referents and sends one signal.
+The <b>receiver</b> sees only the signal and must name the referent.
+Both are rewarded only when the receiver is right, and both learn
+the same way: a choice that paid gets heavier, and choices are drawn
+in proportion to their weight. Nobody tells them what any signal
+means. Watch the success rate climb — or not.</p>
+<p>
+<button data-v="8">8 signals</button>
+<button data-v="4">4 signals</button>
+<button data-v="1">1 signal (no channel)</button>
+<button data-v="16">16 signals</button>
+</p>
+<pre id="readout">press a signal count to start</pre>
+<pre id="map"></pre>
+<h2>What the sweep found (20 seeds, 20,000 rounds each)</h2>
+<p><b>P1 HELD, narrowly.</b> With 8 signals for 8 referents, mean
+success in the final 1,000 rounds was <b>0.8276</b> against a
+pre-committed bar of 0.80 and a chance level of 0.125. The margin
+is 0.0276 — the label is HELD, the measurement is close.
+Per-seed finals ranged 0.701 to 0.939: some pairs learn a
+near-perfect code, some stall well below it.</p>
+<p><b>P2 HELD.</b> With 1 signal the channel carries nothing and
+success was <b>0.1246</b>, chance to three decimals.</p>
+<p><b>P3 HELD.</b> With 4 signals for 8 referents, success was
+<b>0.4738</b>, and the frozen deterministic code scored exactly
+<b>0.5000</b> — the V/M ceiling — on every one of the 20 seeds.
+A code with half as many signals as referents can name at most
+half of them unambiguously, and the learners found that ceiling
+and stopped there.</p>
+<p><b>P4 HELD.</b> A stranger test: freeze a trained sender, pair
+it with a brand-new receiver, and give the stranger a quarter of
+the original training time. Median final success was
+<b>0.8185</b>. A code learned by one pair is learnable by a
+stranger — it is a code, not a private habit. The median hides a
+spread, though: stranger finals ranged 0.690 to 0.944, and 4 of
+20 strangers finished below 0.75. Portability is typical, not
+guaranteed.</p>
+<p>Two textures the predictions did not ask for. With 16 signals
+the learners used about 8 (mean 7.95 distinct) and scored better
+(0.9184) — spare vocabulary stayed unused; nobody paid for length,
+yet nobody wasted signals either. And in every arm the frozen
+deterministic code beat the live pair (full: 0.8938 frozen vs
+0.8276 live): the gap is the cost of the exploration noise the
+learners still carry.</p>
+<p class="dim">Core: signaling-core.mjs, shared by this page, the
+harness (12 tests) and the sweep. Offline, single file.</p>
+<script>
+// Lewis signaling game core — pure logic, no DOM.
+// Sender sees referent t in [0,M), sends signal s in [0,V).
+// Receiver sees only s, picks action a in [0,M). Shared reward 1 if a==t.
+// Both learn by Roth-Erev style reinforcement: chosen pair weight += reward,
+// choices sampled proportional to weights, with epsilon exploration.
+const TUNE = { M: 8, V: 8, rounds: 20000, epsilon: 0.02, window: 1000 };
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const mat = (r, c) => Array.from({ length: r }, () => Array(c).fill(1));
+function makePair(M, V) {
+  return { M, V, sender: mat(M, V), receiver: mat(V, M) };
+}
+function choose(weights, rand, epsilon) {
+  const n = weights.length;
+  if (rand() < epsilon) return Math.floor(rand() * n);
+  let sum = 0; for (const w of weights) sum += w;
+  let x = rand() * sum;
+  for (let i = 0; i < n; i++) { x -= weights[i]; if (x <= 0) return i; }
+  return n - 1;
+}
+function runGame({ M = TUNE.M, V = TUNE.V, rounds = TUNE.rounds,
+  seed = 1, epsilon = TUNE.epsilon, pair = null, freezeSender = false } = {}) {
+  const rand = mulberry32(seed);
+  const p = pair ?? makePair(M, V);
+  let successes = 0, windowSuccesses = 0;
+  const blocks = [];
+  const block = 1000;
+  for (let r = 0; r < rounds; r++) {
+    const t = Math.floor(rand() * M);
+    const s = choose(p.sender[t], rand, epsilon);
+    const a = choose(p.receiver[s], rand, epsilon);
+    const reward = a === t ? 1 : 0;
+    if (!freezeSender) p.sender[t][s] += reward;
+    p.receiver[s][a] += reward;
+    successes += reward;
+    if (r >= rounds - TUNE.window) windowSuccesses += reward;
+    if ((r + 1) % block === 0) blocks.push(successes / (r + 1));
+  }
+  return { pair: p, overall: successes / rounds,
+    finalWindow: windowSuccesses / Math.min(TUNE.window, rounds), blocks };
+}
+const argmaxRow = (row) => row.indexOf(Math.max(...row));
+function senderMap(pair) {
+  return pair.sender.map(row => argmaxRow(row));
+}
+function receiverMap(pair) {
+  return pair.receiver.map(row => argmaxRow(row));
+}
+// Exact success of the frozen deterministic code (argmax sender + argmax receiver).
+function frozenCodeSuccess(pair) {
+  const sm = senderMap(pair), rm = receiverMap(pair);
+  let ok = 0;
+  for (let t = 0; t < pair.M; t++) if (rm[sm[t]] === t) ok++;
+  return ok / pair.M;
+}
+function distinctSignals(pair) {
+  return new Set(senderMap(pair)).size;
+}
+function median(xs) {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function mean(xs) { return xs.reduce((a, b) => a + b, 0) / xs.length; }
+
+let V = 8, timer = null, state = null;
+function start(v) {
+  V = v;
+  if (timer) clearInterval(timer);
+  const pair = makePair(TUNE.M, V);
+  state = { pair, round: 0, successes: 0, rand: mulberry32(1) };
+  timer = setInterval(tick, 30);
+}
+function tick() {
+  const rand = mulberry32(1000 + state.round);
+  for (let k = 0; k < 200; k++) {
+    const t = Math.floor(rand() * TUNE.M);
+    const s = choose(state.pair.sender[t], rand, TUNE.epsilon);
+    const a = choose(state.pair.receiver[s], rand, TUNE.epsilon);
+    const reward = a === t ? 1 : 0;
+    state.pair.sender[t][s] += reward;
+    state.pair.receiver[s][a] += reward;
+    state.successes += reward; state.round++;
+  }
+  const sm = senderMap(state.pair), rm = receiverMap(state.pair);
+  document.getElementById("readout").textContent =
+    `signals ${V}  round ${state.round}  success ${(state.successes / state.round).toFixed(3)}  frozen code ${frozenCodeSuccess(state.pair).toFixed(3)}`;
+  document.getElementById("map").textContent =
+    "referent -> signal -> receiver reads\n" +
+    sm.map((s, t) => `  ${t} -> s${s} -> ${rm[s]}${rm[s] === t ? "  ok" : ""}`).join("\n");
+  if (state.round >= 20000) clearInterval(timer);
+}
+document.querySelectorAll("button").forEach(b =>
+  b.addEventListener("click", () => start(parseInt(b.dataset.v, 10))));
+</script>
+</body></html>

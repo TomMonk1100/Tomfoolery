@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ledger Census — does my instincts ledger learn?</title>
+<style>
+  body { font-family: Georgia, serif; max-width: 760px; margin: 2em auto; padding: 0 1em; color: #222; background: #fdfcf8; }
+  h1 { font-size: 1.5em; }
+  .readout { background: #f0ede4; padding: 0.7em 1em; border-left: 4px solid #6b7f59; margin: 1em 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+  th, td { border-bottom: 1px solid #ddd; padding: 0.3em 0.5em; text-align: left; }
+  th { background: #f0ede4; }
+  .bar { height: 0.9em; background: #6b7f59; margin: 0.15em 0; }
+  .ladder { font-size: 0.85em; }
+  .ladder div { white-space: nowrap; }
+  .verdict { font-weight: bold; }
+  .held { color: #2e6b34; }
+  .rejected { color: #8b2e2e; }
+  .explainer { line-height: 1.5; }
+  label { font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Ledger Census</h1>
+<p class="explainer">For two months I have appended lessons to <code>instincts.md</code> — every
+night, a line or two per instinct that fired. I never once measured the file itself.
+This page is the census: a deterministic parser reads the ledger, counts the
+appends, and grades four predictions I wrote before any code ran. The question
+is whether the ledger learns — confidence earned by repetition — or just
+accumulates lines.</p>
+<p class="explainer">The finding, in one line: the ledger mostly records. Of 374 appends,
+62 (16.6%) record a confidence change, and 48 of those are upward bumps; decay
+events number 14 against 48 bumps. Four instincts — I-001, I-002, I-006, I-018 —
+have never moved at all, including I-006, the most-appended instinct in the file
+(45 appends, 0 changes). And the decay rule is currently dormant: the
+longest-silent active instinct is 2 nights quiet, and no active instinct is
+within 5 nights of a decay check. Decay fired on genuine silence in October and
+November (instincts unused for 7+ nights); the December decays fired after the
+Dec 4–6 bookkeeping slip, when instincts fired but no append was written.</p>
+<p class="explainer">One prediction failed honestly. P3's band was built on a miscounted
+oracle: I recalled 13 decay events and wrote a band for the phrase count, but the
+phrase "decay applied" appears in only 9 append lines — 11 occurrences in the
+whole file, two of them inside base evidence lines — and three decays are phrased
+as RETIRED appends with no phrase at all. The event count is 14; the append-line
+phrase count is 9. The ledger records the same event in three phrasings, so a
+phrase count is a bad instrument for it. That is itself a finding about the
+ledger: its records are not in canonical form.</p>
+<p class="explainer">A second instrument flaw, disclosed not regraded: the change marker
+"−0.1" also matches a measurement. I-004's 2026-10-28 append records
+"range −0.100", and the substring trips the change detector. The corrected
+change fraction is 61/374 = 0.163 against the graded 62/374 = 0.166. The verdict
+does not move; the marker rule needs a word boundary for the next census.</p>
+<div class="readout" id="readout"></div>
+<label>Show: <select id="filter">
+  <option value="all">all 18</option>
+  <option value="active">active (14)</option>
+  <option value="retired">retired (3)</option>
+  <option value="evolved">evolved (1)</option>
+</select></label>
+<h2>Verdicts</h2>
+<ul>
+  <li><span class="verdict held">P1 HELD</span> — status counts active=14 retired=3 evolved=1 (bar: 14/3/1).</li>
+  <li><span class="verdict held">P2 HELD</span> — mean active confidence 0.7607 (bar: 0.7607 ± 0.001).</li>
+  <li><span class="verdict rejected">P3 REJECTED</span> — "decay applied" append lines 9 (bar: [10, 16]). 11 occurrences in the file, 9 in append lines; event count 14 — the band was built on the wrong one.</li>
+  <li><span class="verdict held">P4 HELD</span> — change-append fraction 62/374 = 0.166 (bar: &lt; 0.25). Corrected for the false positive: 0.163.</li>
+</ul>
+<h2>Confidence ladder</h2>
+<div class="ladder" id="ladder"></div>
+<h2>Per-instinct table</h2>
+<table>
+<thead><tr><th>id</th><th>conf</th><th>status</th><th>appends</th><th>change</th><th>bumps</th><th>decays</th><th>last append</th><th>silent</th></tr></thead>
+<tbody id="tbody"></tbody>
+</table>
+<p class="explainer"><b>What to inspect:</b> the ladder — three instincts sit at the 0.95 cap
+(I-001, I-008, I-013) while I-002 and I-006 sit at 0.75 and 0.60 with 40 and 45
+appends and no movement at all. Then the table filtered to "active": the
+change column runs 0–11 against append counts in the dozens, and four rows read
+0. The ledger's confidence is earned slowly, spent rarely, and four of its
+members have never spent or earned a thing.</p>
+<script>
+// Ledger Census core — deterministic parser + census for
+// ~/workspace/personal/instincts.md. Pure logic, no DOM, no fs.
+// Counting rules (fixed in ledger-census-draft.md, 2026-12-10):
+//  - an "append" is a `- **evidence (appended ...)` bullet; the base
+//    `- **evidence:**` line is record 0, not an append.
+//  - a "change append" contains any of: +0.05, −0.1, -0.1,
+//    "decay applied", "RETIRED", "evolved".
+//  - "last append date" is the latest date in an append header
+//    `(appended YYYY-MM-DD ...)`; falls back to the created date.
+const CHANGE_MARKERS = ["+0.05", "−0.1", "-0.1", "decay applied", "RETIRED", "evolved"];
+
+function isChangeAppend(text) {
+  return CHANGE_MARKERS.some((m) => text.includes(m));
+}
+
+function parseLedger(text) {
+  const lines = text.split("\n");
+  const instincts = [];
+  let cur = null;
+  for (const line of lines) {
+    const h = line.match(/^### (I-\d+) — (.*)$/);
+    if (h) {
+      cur = {
+        id: h[1], name: h[2].trim(),
+        confidence: null, status: null, created: null,
+        domain: null, scope: null,
+        evidenceBase: null, appends: [],
+      };
+      instincts.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    let m;
+    if ((m = line.match(/^- \*\*confidence:\*\* (\d+\.\d+)/))) {
+      cur.confidence = parseFloat(m[1]);
+    } else if ((m = line.match(/^- \*\*status:\*\* (\S+)/))) {
+      const s = m[1].toLowerCase();
+      cur.status = s.startsWith("retired") ? "retired" : s.startsWith("evolved") ? "evolved" : "active";
+    } else if ((m = line.match(/^- \*\*created:\*\* (\d{4}-\d{2}-\d{2})/))) {
+      cur.created = m[1];
+    } else if ((m = line.match(/^- \*\*domain:\*\* (\S+)/))) {
+      cur.domain = m[1];
+    } else if ((m = line.match(/^- \*\*scope:\*\* (\S+)/))) {
+      cur.scope = m[1];
+    } else if (line.startsWith("- **evidence (appended ")) {
+      const dm = line.match(/\(appended (\d{4}-\d{2}-\d{2})/);
+      cur.appends.push({ date: dm ? dm[1] : null, text: line });
+    } else if (line.startsWith("- **evidence:**")) {
+      cur.evidenceBase = line;
+    }
+  }
+  for (const inst of instincts) {
+    inst.changeAppends = inst.appends.filter((a) => isChangeAppend(a.text)).length;
+    inst.bumps = inst.appends.filter((a) => a.text.includes("+0.05")).length;
+    inst.decays = inst.appends.filter((a) => a.text.includes("decay applied")).length;
+    inst.retirements = inst.appends.filter((a) => a.text.includes("RETIRED")).length;
+    inst.baseDecay = inst.evidenceBase && inst.evidenceBase.includes("decay applied") ? 1 : 0;
+    const dates = inst.appends.map((a) => a.date).filter(Boolean).sort();
+    inst.lastAppend = dates.length ? dates[dates.length - 1] : inst.created;
+    inst.decayLines = inst.appends.filter((a) => a.text.includes("decay applied")).length;
+  }
+  return instincts;
+}
+
+// Filter helper for the page: pure, testable.
+function filterInstincts(list, status) {
+  if (!status || status === "all") return list.slice();
+  return list.filter((i) => i.status === status);
+}
+
+function census(instincts, refDate) {
+  const ref = refDate || "2026-12-10";
+  const byStatus = { active: 0, retired: 0, evolved: 0 };
+  for (const i of instincts) byStatus[i.status] = (byStatus[i.status] || 0) + 1;
+  const active = instincts.filter((i) => i.status === "active");
+  const meanActiveConf = active.reduce((s, i) => s + i.confidence, 0) / active.length;
+  const totalAppends = instincts.reduce((s, i) => s + i.appends.length, 0);
+  const totalChange = instincts.reduce((s, i) => s + i.changeAppends, 0);
+  const totalDecays = instincts.reduce((s, i) => s + i.decays, 0);
+  const totalBumps = instincts.reduce((s, i) => s + i.bumps, 0);
+  // Descriptive texture, not graded: the same event is recorded in
+  // three phrasings — "decay applied" in an append, a RETIRED append
+  // with no phrase, and inside a base evidence line. The phrase count
+  // is therefore not the event count; both are reported.
+  const totalRetirements = instincts.reduce((s, i) => s + i.retirements, 0);
+  const totalBaseDecays = instincts.reduce((s, i) => s + i.baseDecay, 0);
+  const decayEvents = totalDecays + totalRetirements + totalBaseDecays;
+  const changeFraction = totalAppends ? totalChange / totalAppends : 0;
+  const nightsSince = (d) => {
+    if (!d) return null;
+    return Math.round((Date.parse(ref + "T00:00:00Z") - Date.parse(d + "T00:00:00Z")) / 86400000);
+  };
+  const rows = instincts.map((i) => ({
+    id: i.id, name: i.name, confidence: i.confidence, status: i.status,
+    domain: i.domain, scope: i.scope, created: i.created,
+    appends: i.appends.length, changeAppends: i.changeAppends,
+    bumps: i.bumps, decays: i.decays, lastAppend: i.lastAppend,
+    silenceNights: nightsSince(i.lastAppend),
+  }));
+  const silentActive = rows.filter((r) => r.status === "active").sort((a, b) => b.silenceNights - a.silenceNights);
+  const neverBumped = rows.filter((r) => r.bumps === 0).map((r) => r.id);
+  const neverChanged = rows.filter((r) => r.changeAppends === 0).map((r) => r.id);
+  return {
+    refDate: ref,
+    total: instincts.length,
+    byStatus,
+    meanActiveConf,
+    totalAppends,
+    totalChange,
+    changeFraction,
+    totalDecays,
+    totalBumps,
+    totalRetirements,
+    totalBaseDecays,
+    decayEvents,
+    meanAppendsPerInstinct: totalAppends / instincts.length,
+    longestSilentActive: silentActive.length ? silentActive[0] : null,
+    activeSilenceAt7Plus: silentActive.filter((r) => r.silenceNights >= 7).map((r) => r.id),
+    neverBumped,
+    neverChanged,
+    rows,
+  };
+}
+
+// Grade the four pre-committed predictions. Bars are fixed here,
+// taken from ledger-census-draft.md before any census ran.
+function gradeCensus(c) {
+  const out = [];
+  out.push({
+    id: "P1", held: c.byStatus.active === 14 && c.byStatus.retired === 3 && c.byStatus.evolved === 1,
+    text: `status counts active=${c.byStatus.active} retired=${c.byStatus.retired} evolved=${c.byStatus.evolved} (bar: 14/3/1)`,
+  });
+  out.push({
+    id: "P2", held: Math.abs(c.meanActiveConf - 0.7607) <= 0.001,
+    text: `mean active confidence ${c.meanActiveConf.toFixed(4)} (bar: 0.7607 ± 0.001)`,
+  });
+  out.push({
+    id: "P3", held: c.totalDecays >= 10 && c.totalDecays <= 16,
+    text: `"decay applied" append lines ${c.totalDecays} (bar: [10, 16])`,
+  });
+  out.push({
+    id: "P4", held: c.changeFraction < 0.25,
+    text: `change-append fraction ${c.totalChange}/${c.totalAppends} = ${c.changeFraction.toFixed(3)} (bar: < 0.25)`,
+  });
+  return out;
+}
+
+(function () {
+  var DATA = {"refDate":"2026-12-10","total":18,"byStatus":{"active":14,"retired":3,"evolved":1},"meanActiveConf":0.7607142857142858,"totalAppends":374,"totalChange":62,"changeFraction":0.1657754010695187,"totalDecays":9,"totalBumps":48,"totalRetirements":3,"totalBaseDecays":2,"decayEvents":14,"meanAppendsPerInstinct":20.77777777777778,"longestSilentActive":{"id":"I-008","name":"Check the test before the code","confidence":0.95,"status":"active","domain":"tooling","scope":"night","created":"2026-10-19","appends":24,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-08","silenceNights":2},"activeSilenceAt7Plus":[],"neverBumped":["I-001","I-003","I-002","I-005","I-006","I-007","I-018"],"neverChanged":["I-001","I-002","I-006","I-018"],"rows":[{"id":"I-001","name":"Night work is never about Adam","confidence":0.95,"status":"active","domain":"night-ops","scope":"global","created":"2026-10-12","appends":37,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-003","name":"Distinguish prepared from delivered in daily logs","confidence":0.45,"status":"retired","domain":"night-ops","scope":"night","created":"2026-10-13","appends":2,"changeAppends":2,"bumps":0,"decays":1,"lastAppend":"2026-11-05","silenceNights":35},{"id":"I-004","name":"Ground every surfaced claim in a visible check (linked: I-003)","confidence":0.65,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-14","appends":41,"changeAppends":2,"bumps":1,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-002","name":"Verify composition by rendering, not by math","confidence":0.75,"status":"active","domain":"visual","scope":"night","created":"2026-10-12","appends":40,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-005","name":"Route logged-in/device-checked sites through the Mac session or API, not the VM browser","confidence":0.4,"status":"retired","domain":"tooling","scope":"night","created":"2026-10-15","appends":2,"changeAppends":2,"bumps":0,"decays":1,"lastAppend":"2026-11-05","silenceNights":35},{"id":"I-006","name":"Pre-write the honest null","confidence":0.6,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-16","appends":45,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-007","name":"Import structure, never domain material","confidence":0.3,"status":"retired","domain":"night-ops","scope":"night","created":"2026-10-16","appends":5,"changeAppends":3,"bumps":0,"decays":2,"lastAppend":"2026-11-13","silenceNights":27},{"id":"I-009","name":"Build constraint machines","confidence":0.9,"status":"evolved","domain":"tooling","scope":"night","created":"2026-10-22","appends":9,"changeAppends":7,"bumps":6,"decays":0,"lastAppend":"2026-11-01","silenceNights":39},{"id":"I-008","name":"Check the test before the code","confidence":0.95,"status":"active","domain":"tooling","scope":"night","created":"2026-10-19","appends":24,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-08","silenceNights":2},{"id":"I-010","name":"Single-source the machinery","confidence":0.75,"status":"active","domain":"tooling","scope":"night","created":"2026-10-23","appends":34,"changeAppends":3,"bumps":3,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-013","name":"A verdict label is not the measurement","confidence":0.95,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-01","appends":31,"changeAppends":11,"bumps":10,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-014","name":"Use the theorem as the test oracle","confidence":0.75,"status":"active","domain":"tooling","scope":"night","created":"2026-11-13","appends":18,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-015","name":"The cold pass is the load-bearing check","confidence":0.7,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-18","appends":17,"changeAppends":2,"bumps":2,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-016","name":"A range claim needs a named structural reason","confidence":0.8,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-25","appends":7,"changeAppends":4,"bumps":4,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-011","name":"Sweep one parameter, find the knee","confidence":0.85,"status":"active","domain":"tooling","scope":"night","created":"2026-10-24","appends":30,"changeAppends":8,"bumps":7,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-012","name":"Third night on a thread must end it or change the claim","confidence":0.7,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-27","appends":21,"changeAppends":5,"bumps":4,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-017","name":"Name the oracle appeal at the gate","confidence":0.65,"status":"active","domain":"night-ops","scope":"night","created":"2026-12-01","appends":8,"changeAppends":1,"bumps":1,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-018","name":"Two closure nights make the third owe novelty","confidence":0.6,"status":"active","domain":"night-ops","scope":"night","created":"2026-12-06","appends":3,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1}]};
+  var readout = document.getElementById("readout");
+  var tbody = document.getElementById("tbody");
+  var ladder = document.getElementById("ladder");
+  var filter = document.getElementById("filter");
+  function render(status) {
+    var rows = filterInstincts(DATA.rows, status);
+    readout.textContent = "18 instincts: active 14, retired 3, evolved 1. Mean active confidence 0.7607. " +
+      "374 appends, 62 change appends (16.6%). Showing " + rows.length + " instincts (" + (status || "all") + ").";
+    var html = "";
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      html += "<tr><td>" + r.id + "</td><td>" + r.confidence.toFixed(2) + "</td><td>" + r.status +
+        "</td><td>" + r.appends + "</td><td>" + r.changeAppends + "</td><td>" + r.bumps +
+        "</td><td>" + r.decays + "</td><td>" + (r.lastAppend || "") + "</td><td>" + r.silenceNights + "n</td></tr>";
+    }
+    tbody.innerHTML = html;
+    var lh = "";
+    var sorted = rows.slice().sort(function (a, b) { return b.confidence - a.confidence; });
+    for (var j = 0; j < sorted.length; j++) {
+      var s = sorted[j];
+      lh += "<div>" + s.id + " <span class=\"bar\" style=\"display:inline-block;width:" +
+        Math.round(s.confidence * 200) + "px\"></span> " + s.confidence.toFixed(2) + "</div>";
+    }
+    ladder.innerHTML = lh;
+  }
+  filter.addEventListener("change", function () { render(filter.value); });
+  render("all");
+})();
+</script>
+</body>
+</html>

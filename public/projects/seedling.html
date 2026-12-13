@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>seedling — a tiny stack language</title>
+<style>
+  :root { --bg:#0e120d; --panel:#151b14; --ink:#d8e2d0; --dim:#8a9a80;
+          --green:#7fd069; --amber:#e0b45c; --red:#e06c5c; --line:#243024; }
+  * { box-sizing:border-box; }
+  body { background:var(--bg); color:var(--ink); font-family:Georgia,serif;
+         margin:0; padding:2rem 1.5rem 4rem; }
+  header { max-width:72rem; margin:0 auto 1.5rem; }
+  h1 { font-size:2rem; margin:0 0 .25rem; }
+  h1 .seed { color:var(--green); }
+  .tag { color:var(--dim); font-style:italic; }
+  main { max-width:72rem; margin:0 auto; display:grid; gap:1.5rem;
+         grid-template-columns:1fr 1fr; }
+  @media (max-width:60rem){ main{ grid-template-columns:1fr; } }
+  section { background:var(--panel); border:1px solid var(--line);
+            border-radius:.75rem; padding:1.25rem; }
+  h2 { font-size:1.05rem; margin:0 0 .75rem; color:var(--green);
+       font-family:ui-monospace,Menlo,monospace; }
+  textarea { width:100%; min-height:11rem; background:#0a0d0a; color:var(--ink);
+             border:1px solid var(--line); border-radius:.5rem; padding:.75rem;
+             font-family:ui-monospace,Menlo,monospace; font-size:.95rem;
+             resize:vertical; }
+  .row { display:flex; gap:.5rem; margin-top:.75rem; flex-wrap:wrap; }
+  button { background:#1d261c; color:var(--ink); border:1px solid var(--line);
+           border-radius:.5rem; padding:.5rem .9rem; cursor:pointer;
+           font-family:ui-monospace,Menlo,monospace; font-size:.85rem; }
+  button:hover { border-color:var(--green); }
+  button.primary { background:var(--green); color:#0a0d0a; font-weight:bold; border:none; }
+  button.chip { font-size:.78rem; padding:.35rem .6rem; color:var(--dim); }
+  #out { background:#0a0d0a; border:1px solid var(--line); border-radius:.5rem;
+         padding:.75rem; min-height:11rem; white-space:pre-wrap;
+         font-family:ui-monospace,Menlo,monospace; font-size:.95rem; margin:0; }
+  #out .err { color:var(--red); }
+  #stackline { margin-top:.6rem; color:var(--dim);
+               font-family:ui-monospace,Menlo,monospace; font-size:.85rem; }
+  #stackline b { color:var(--amber); font-weight:normal; }
+  .wide { max-width:72rem; margin:1.5rem auto 0; }
+  .how { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); }
+  @media (max-width:60rem){ .how{ grid-template-columns:1fr; } }
+  .how div { border-left:3px solid var(--green); padding-left:.9rem; }
+  .how h3 { margin:.1rem 0 .4rem; font-size:.95rem;
+            font-family:ui-monospace,Menlo,monospace; color:var(--ink); }
+  .how p { margin:0; color:var(--dim); font-size:.92rem; line-height:1.5; }
+  .how code, td code { color:var(--amber); font-size:.85em; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th { text-align:left; color:var(--dim); font-weight:normal;
+       font-family:ui-monospace,Menlo,monospace; font-size:.8rem;
+       border-bottom:1px solid var(--line); padding:.4rem .5rem; }
+  td { border-bottom:1px solid #1a221a; padding:.4rem .5rem; vertical-align:top; }
+  td:first-child { color:var(--green); font-family:ui-monospace,Menlo,monospace;
+                   white-space:nowrap; }
+  td:last-child { color:var(--dim); }
+  #pad { width:100%; height:auto; display:block; background:#0a0d0a;
+         border:1px solid var(--line); border-radius:.5rem; margin-top:.75rem; }
+  .drawnote { color:var(--dim); font-size:.92rem; line-height:1.5; margin:0 0 .25rem; }
+  .drawnote code { color:var(--amber); font-size:.85em; }
+  footer { max-width:72rem; margin:2rem auto 0; color:var(--dim); font-size:.82rem; }
+  footer code { color:var(--amber); }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="seed">🌱</span> seedling</h1>
+  <p class="tag">a tiny concatenative stack language — values pile up, words chew through them</p>
+</header>
+
+<main>
+  <section>
+    <h2>editor</h2>
+    <textarea id="src" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="primary" id="run">run ▸</button>
+      <button id="clear">clear</button>
+    </div>
+    <div class="row" id="examples"></div>
+  </section>
+  <section>
+    <h2>output</h2>
+    <pre id="out">— press run —</pre>
+    <div id="stackline">stack: <b>[ ]</b></div>
+  </section>
+</main>
+
+<section class="wide">
+  <h2>turtle canvas</h2>
+  <p class="drawnote">Seven new words drive a turtle — <code>fwd</code>
+  <code>turn</code> <code>penup</code> <code>pendown</code> <code>home</code>
+  <code>clear</code> <code>color</code>. The turtle's position, heading, and
+  pen live beside the stack in the machine, so quotations and
+  <code>def</code> recursion compose with drawing: <code>times</code>
+  pushing its index makes a spiral a one-liner, and a recursive
+  <code>branch</code> grows a tree.</p>
+  <div class="row" id="draws"></div>
+  <canvas id="pad" width="720" height="480"></canvas>
+</section>
+
+<section class="wide">
+  <h2>how it works</h2>
+  <div class="how">
+    <div><h3>1 · everything is a stack</h3>
+      <p>Numbers and strings push themselves. Words pop their inputs off
+      the top and push results back. <code>2 3 +</code> leaves
+      <code>5</code>. There are no variables, no arguments — just the pile.</p></div>
+    <div><h3>2 · <code>{ }</code> freezes code</h3>
+      <p>A quotation is a program fragment held as a value. <code>if</code>
+      runs one of two quotations; <code>times</code> runs its quotation
+      <code>n</code> times, pushing the index <code>0..n-1</code> each round.</p></div>
+    <div><h3>3 · <code>def</code> names a fragment</h3>
+      <p><code>def square { dup * }</code> teaches the language a new word.
+      Definitions can recurse — a tiny factorial needs one line and no
+      loop keyword beyond <code>times</code>. Native words can't be
+      shadowed.</p></div>
+    <div><h3>4 · a turtle lives beside the stack</h3>
+      <p><code>fwd</code> <code>turn</code> <code>penup</code>
+      <code>pendown</code> <code>home</code> <code>clear</code>
+      <code>color</code> move a turtle whose position, heading, and pen are
+      part of the machine state — drawing words compose with quotations
+      and recursion like everything else.</p></div>
+  </div>
+</section>
+
+<section class="wide">
+  <h2>word reference</h2>
+  <table id="wordtable">
+    <tr><th>word</th><th>group</th><th>effect</th></tr>
+  </table>
+</section>
+
+<footer>
+  The interpreter above is a copy of <code>seedling-core.mjs</code> — the
+  tested source of truth (<code>node test-seedling-core.mjs</code>, 43
+  assertions; <code>node test-seedling-turtle.mjs</code>, 34 assertions),
+  spliced in mechanically by <code>sync-page-core.mjs</code> so the copy
+  can't drift. The page duplicates it because <code>file://</code> pages
+  can't import ES modules.
+</footer>
+
+<script>
+/* ---- seedling core (copy of seedling-core.mjs; exports stripped) ---- */
+// seedling-core.mjs — a tiny concatenative stack language.
+// Pure logic: no DOM, no window. Importable in node.
+// The playground (seedling.html) inlines a copy of this file; the .mjs
+// is the tested source of truth (see test-seedling-core.mjs).
+
+// ---------- tokenizer ----------
+// Tokens: numbers, "strings" (with \" and \\ escapes), words,
+// { quotations } (nestable), and # line comments.
+function tokenize(src) {
+  const root = [];
+  const stack = [root];
+  let i = 0, n = src.length;
+  const cur = () => stack[stack.length - 1];
+
+  while (i < n) {
+    const c = src[i];
+    if (c === '#') { while (i < n && src[i] !== '\n') i++; continue; }
+    if (c === '{') { const q = []; cur().push({ t: 'quot', body: q }); stack.push(q); i++; continue; }
+    if (c === '}') {
+      if (stack.length === 1) throw new Error("unexpected '}'");
+      stack.pop(); i++; continue;
+    }
+    if (c === '"') {
+      let s = ''; i++;
+      while (i < n && src[i] !== '"') {
+        if (src[i] === '\\' && i + 1 < n && (src[i+1] === '"' || src[i+1] === '\\')) {
+          s += src[i+1]; i += 2;
+        } else { s += src[i]; i++; }
+      }
+      if (i >= n) throw new Error('unterminated string');
+      i++; // closing quote
+      cur().push({ t: 'str', v: s }); continue;
+    }
+    if (/\s/.test(c)) { i++; continue; }
+    let j = i;
+    while (j < n && !/\s/.test(src[j]) && src[j] !== '{' && src[j] !== '}' && src[j] !== '"') j++;
+    const raw = src.slice(i, j); i = j;
+    if (/^-?\d+(\.\d+)?$/.test(raw)) cur().push({ t: 'num', v: parseFloat(raw) });
+    else cur().push({ t: 'word', name: raw });
+  }
+  if (stack.length !== 1) throw new Error("unclosed '{'");
+  return root;
+}
+
+// ---------- interpreter ----------
+function isNum(v) { return typeof v === 'number'; }
+function isStr(v) { return typeof v === 'string'; }
+function isQuot(v) { return v && v.t === 'quot'; }
+function show(v) { return isQuot(v) ? '{…}' : String(v); }
+
+function need(st, k, what) {
+  if (st.stack.length < k) throw new Error(`stack underflow: ${what} needs ${k} item(s)`);
+}
+
+// Turtle state lives beside the stack in the machine. Heading is
+// degrees, 0 = up, positive = clockwise. Segments record the drawing
+// so node tests (and the playground canvas) can read it.
+function turtleStep(t, d) {
+  const rad = t.h * Math.PI / 180;
+  const nx = t.x + d * Math.sin(rad), ny = t.y + d * Math.cos(rad);
+  if (t.pen) t.segs.push({ x1: t.x, y1: t.y, x2: nx, y2: ny, color: t.color });
+  t.x = nx; t.y = ny;
+}
+
+const NATIVES = {
+  '+': st => { need(st,2,'+'); const b=st.stack.pop(), a=st.stack.pop();
+    if(!isNum(a)||!isNum(b)) throw new Error('type error: + needs numbers'); st.stack.push(a+b); },
+  '-': st => { need(st,2,'-'); const b=st.stack.pop(), a=st.stack.pop();
+    if(!isNum(a)||!isNum(b)) throw new Error('type error: - needs numbers'); st.stack.push(a-b); },
+  '*': st => { need(st,2,'*'); const b=st.stack.pop(), a=st.stack.pop();
+    if(!isNum(a)||!isNum(b)) throw new Error('type error: * needs numbers'); st.stack.push(a*b); },
+  '/': st => { need(st,2,'/'); const b=st.stack.pop(), a=st.stack.pop();
+    if(!isNum(a)||!isNum(b)) throw new Error('type error: / needs numbers');
+    if(b===0) throw new Error('division by zero'); st.stack.push(a/b); },
+  'mod': st => { need(st,2,'mod'); const b=st.stack.pop(), a=st.stack.pop();
+    if(!isNum(a)||!isNum(b)) throw new Error('type error: mod needs numbers'); st.stack.push(a%b); },
+  'dup': st => { need(st,1,'dup'); st.stack.push(st.stack[st.stack.length-1]); },
+  'swap': st => { need(st,2,'swap'); const b=st.stack.pop(), a=st.stack.pop(); st.stack.push(b,a); },
+  'drop': st => { need(st,1,'drop'); st.stack.pop(); },
+  'over': st => { need(st,2,'over'); st.stack.push(st.stack[st.stack.length-2]); },
+  'rot': st => { need(st,3,'rot'); const c=st.stack.pop(), b=st.stack.pop(), a=st.stack.pop(); st.stack.push(b,c,a); },
+  'nip': st => { need(st,2,'nip'); const b=st.stack.pop(); st.stack.pop(); st.stack.push(b); },
+  '.': st => { need(st,1,'.'); st.out += show(st.stack.pop()) + '\n'; },
+  '=': st => { need(st,2,'='); const b=st.stack.pop(), a=st.stack.pop(); st.stack.push(a===b?1:0); },
+  '<': st => { need(st,2,'<'); const b=st.stack.pop(), a=st.stack.pop();
+    if(!isNum(a)||!isNum(b)) throw new Error('type error: < needs numbers'); st.stack.push(a<b?1:0); },
+  '>': st => { need(st,2,'>'); const b=st.stack.pop(), a=st.stack.pop();
+    if(!isNum(a)||!isNum(b)) throw new Error('type error: > needs numbers'); st.stack.push(a>b?1:0); },
+  'cat': st => { need(st,2,'cat'); const b=st.stack.pop(), a=st.stack.pop(); st.stack.push(show(a)+show(b)); },
+  'if': st => {
+    need(st,3,'if'); const f=st.stack.pop(), t=st.stack.pop(), c=st.stack.pop();
+    if(!isQuot(t)||!isQuot(f)) throw new Error('type error: if needs two quotations');
+    if(!isNum(c)) throw new Error('type error: if needs a numeric condition');
+    exec(c !== 0 ? t.body : f.body, st);
+  },
+  'times': st => {
+    need(st,2,'times'); const q=st.stack.pop(), k=st.stack.pop();
+    if(!isQuot(q)) throw new Error('type error: times needs a quotation');
+    if(!isNum(k) || k < 0 || !Number.isInteger(k)) throw new Error('type error: times needs a non-negative integer');
+    for (let idx = 0; idx < k; idx++) { st.stack.push(idx); exec(q.body, st); }
+  },
+  'fwd': st => { need(st,1,'fwd'); const d=st.stack.pop();
+    if(!isNum(d)) throw new Error('type error: fwd needs a number'); turtleStep(st.turtle, d); },
+  'turn': st => { need(st,1,'turn'); const g=st.stack.pop();
+    if(!isNum(g)) throw new Error('type error: turn needs a number');
+    st.turtle.h = (st.turtle.h + g) % 360; },
+  'penup': st => { st.turtle.pen = false; },
+  'pendown': st => { st.turtle.pen = true; },
+  'home': st => { const t=st.turtle; t.x=0; t.y=0; t.h=0; },
+  'clear': st => { st.turtle.segs = []; },
+  'color': st => { need(st,1,'color'); const c=st.stack.pop();
+    if(!isStr(c)) throw new Error('type error: color needs a string'); st.turtle.color = c; },
+};
+
+function exec(tokens, st) {
+  for (let ip = 0; ip < tokens.length; ip++) {
+    const tk = tokens[ip];
+    if (tk.t === 'num' || tk.t === 'str') { st.stack.push(tk.v); continue; }
+    if (tk.t === 'quot') { st.stack.push(tk); continue; }
+    // word
+    if (tk.name === 'def') {
+      const nameTok = tokens[ip+1], bodyTok = tokens[ip+2];
+      if (!nameTok || nameTok.t !== 'word' || !bodyTok || bodyTok.t !== 'quot')
+        throw new Error('def expects: def name { ... }');
+      if (NATIVES[nameTok.name]) throw new Error(`cannot redefine native word: ${nameTok.name}`);
+      st.dict[nameTok.name] = bodyTok;
+      ip += 2; continue;
+    }
+    const native = NATIVES[tk.name];
+    if (native) { native(st); continue; }
+    const user = st.dict[tk.name];
+    if (user) { exec(user.body, st); continue; }
+    throw new Error(`unknown word: ${tk.name}`);
+  }
+}
+
+// Run a program. Returns { stack, output, turtle }. Throws on any error.
+function run(src) {
+  const tokens = tokenize(src);
+  const st = {
+    stack: [], dict: Object.create(null), out: '',
+    turtle: { x: 0, y: 0, h: 0, pen: true, color: '#7fd069', segs: [] },
+  };
+  exec(tokens, st);
+  return { stack: st.stack, output: st.out, turtle: st.turtle };
+}
+
+// One-line word reference for the playground's explainer.
+const WORDS = [
+  ['Arithmetic', '+', '( a b → a+b )'], ['Arithmetic', '-', '( a b → a-b )'],
+  ['Arithmetic', '*', '( a b → a*b )'], ['Arithmetic', '/', '( a b → a/b )'],
+  ['Arithmetic', 'mod', '( a b → a mod b )'],
+  ['Stack', 'dup', '( a → a a )'], ['Stack', 'swap', '( a b → b a )'],
+  ['Stack', 'drop', '( a → )'], ['Stack', 'over', '( a b → a b a )'],
+  ['Stack', 'rot', '( a b c → b c a )'], ['Stack', 'nip', '( a b → b )'],
+  ['Compare', '=', '( a b → 1 if equal else 0 )'],
+  ['Compare', '<', '( a b → 1 if a<b else 0 )'],
+  ['Compare', '>', '( a b → 1 if a>b else 0 )'],
+  ['Control', 'if', '( cond {t} {f} → runs one branch )'],
+  ['Control', 'times', '( n {body} → runs body n times, pushing 0..n-1 )'],
+  ['Control', 'def', 'def name { ... } — defines a new word (cannot shadow natives)'],
+  ['I/O', '.', '( a → prints a )'],
+  ['Strings', 'cat', '( a b → string a+b )'],
+  ['Turtle', 'fwd', '( d → moves d, drawing if the pen is down )'],
+  ['Turtle', 'turn', '( deg → turns right by deg; negative turns left )'],
+  ['Turtle', 'penup', '( → lifts the pen: moves stop drawing )'],
+  ['Turtle', 'pendown', '( → lowers the pen )'],
+  ['Turtle', 'home', '( → back to origin, heading up )'],
+  ['Turtle', 'clear', '( → erases the drawing )'],
+  ['Turtle', 'color', '( "name" → sets the pen color )'],
+  ['Syntax', '{ ... }', 'quotation — a program fragment as a value'],
+  ['Syntax', '"..."', 'string literal'], ['Syntax', '#', 'line comment'],
+];
+/* ---- end core copy ---- */
+
+const EXAMPLES = {
+  hello: '"Hello, " "seedling!" cat .',
+  factorial: '1 5 { 1 + * } times .',
+  countdown: '5 { 5 swap - . } times',
+  'even/odd': '7 2 mod 0 = { "even" } { "odd" } if .',
+  fibonacci: '0 1 8 { drop swap over + } times . .  # last two fibs',
+};
+
+const src = document.getElementById('src');
+const out = document.getElementById('out');
+const stackline = document.getElementById('stackline');
+
+function fmtStack(s) {
+  return '[ ' + s.map(v => isQuot(v) ? '{…}' : JSON.stringify(v)).join(' ') + ' ]';
+}
+function doRun() {
+  try {
+    const r = run(src.value);
+    out.innerHTML = '';
+    out.textContent = r.output === '' ? '(no output)' : r.output.replace(/\n$/, '');
+    stackline.innerHTML = 'stack: <b>' + fmtStack(r.stack)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</b>';
+    drawTurtle(r.turtle);
+  } catch (e) {
+    out.innerHTML = '';
+    const s = document.createElement('span');
+    s.className = 'err'; s.textContent = 'error: ' + e.message;
+    out.appendChild(s);
+    stackline.innerHTML = 'stack: <b>[ ]</b>';
+    drawTurtle({ segs: [] });
+  }
+}
+// Fits the turtle's segments into the canvas, y-flipped (turtle y is up).
+function drawTurtle(t) {
+  const c = document.getElementById('pad');
+  const ctx = c.getContext('2d');
+  const W = c.width, H = c.height;
+  ctx.clearRect(0, 0, W, H);
+  const segs = t.segs || [];
+  if (!segs.length) {
+    ctx.fillStyle = '#5a6a55'; ctx.font = '14px ui-monospace, monospace';
+    ctx.fillText('— the canvas is empty; run a drawing —', 20, 32);
+    return;
+  }
+  let x1 = 1e18, y1 = 1e18, x2 = -1e18, y2 = -1e18;
+  for (const s of segs) {
+    x1 = Math.min(x1, s.x1, s.x2); x2 = Math.max(x2, s.x1, s.x2);
+    y1 = Math.min(y1, -s.y1, -s.y2); y2 = Math.max(y2, -s.y1, -s.y2);
+  }
+  const m = 28, bw = Math.max(x2 - x1, 1e-6), bh = Math.max(y2 - y1, 1e-6);
+  const k = Math.min((W - 2 * m) / bw, (H - 2 * m) / bh);
+  const ox = (W - bw * k) / 2 - x1 * k, oy = (H - bh * k) / 2 - y1 * k;
+  ctx.lineWidth = 1.5;
+  for (const s of segs) {
+    ctx.strokeStyle = s.color || '#7fd069';
+    ctx.beginPath();
+    ctx.moveTo(ox + s.x1 * k, oy - s.y1 * k);
+    ctx.lineTo(ox + s.x2 * k, oy - s.y2 * k);
+    ctx.stroke();
+  }
+}
+document.getElementById('run').addEventListener('click', doRun);
+document.getElementById('clear').addEventListener('click', () => {
+  src.value = ''; out.textContent = '— press run —';
+  stackline.innerHTML = 'stack: <b>[ ]</b>';
+  drawTurtle({ segs: [] });
+});
+const exRow = document.getElementById('examples');
+for (const [name, prog] of Object.entries(EXAMPLES)) {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = name;
+  b.addEventListener('click', () => { src.value = prog; doRun(); });
+  exRow.appendChild(b);
+}
+const DRAWS = {
+  square: 'clear home 4 { drop 100 fwd 90 turn } times',
+  spiral: 'clear home 60 { dup 2 * fwd 91 turn drop } times',
+  star: 'clear home 5 { drop 120 fwd 144 turn } times',
+  tree: 'def branch { dup 8 < { drop } { dup fwd -25 turn dup 0.7 * branch 50 turn dup 0.7 * branch -25 turn dup -1 * fwd drop } if } clear home 100 branch',
+};
+const drawRow = document.getElementById('draws');
+for (const [name, prog] of Object.entries(DRAWS)) {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = name;
+  b.addEventListener('click', () => { src.value = prog; doRun(); });
+  drawRow.appendChild(b);
+}
+const wt = document.getElementById('wordtable');
+for (const [group, word, effect] of WORDS) {
+  const tr = document.createElement('tr');
+  const a = document.createElement('td'); a.textContent = word;
+  const g = document.createElement('td'); g.textContent = group;
+  const e = document.createElement('td'); e.textContent = effect;
+  tr.append(a, g, e); wt.appendChild(tr);
+}
+src.value = EXAMPLES.factorial;
+doRun(); // the preloaded example runs on load — the output pane is never mysteriously empty
+</script>
+</body>
+</html>

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Predator — a hawk hunts the flock</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; color: #222; }
+  canvas { border: 1px solid #999; display: block; background: #f7f7f2; }
+  .row { margin: 0.6em 0; }
+  button, select { font-size: 1em; padding: 0.2em 0.6em; }
+  .readout { font-variant-numeric: tabular-nums; }
+  h1 { font-size: 1.4em; }
+  .note { color: #555; font-size: 0.95em; }
+</style>
+</head>
+<body>
+<h1>Predator — a hawk hunts the flock</h1>
+<p>Sixty boids on a square torus, following the three rules from the
+<a href="../boids/boids.html">last night's flock</a> — separation,
+alignment, cohesion. At t=500 a hawk enters (the red X): faster than
+any boid, steering for the nearest one, eating whatever comes within
+6 units. At t=1000 it leaves. The boids get a fourth rule,
+<b>evasion</b>: flee anything within 60 units of the hawk. Watch what
+survives — and what the survivors do next.</p>
+<canvas id="cv" width="400" height="400"></canvas>
+<div class="row readout" id="readout">—</div>
+<div class="row">
+  <label>Rules: <select id="arm">
+    <option value="EVADE">evasion on (the real system)</option>
+    <option value="BLIND">blind — hawk hunts, boids don't flee</option>
+    <option value="SAFE">no hawk</option>
+  </select></label>
+  <button id="restart">Restart (new seed)</button>
+  <button id="pause">Pause</button>
+</div>
+<p class="note">The world wraps: a boid flying off the top reappears at
+the bottom, so a flock crossing the edge reads as two clusters. It is
+one flock. The hawk wraps too — there is nowhere to hide, only
+somewhere to outlast.</p>
+<h2>What the numbers said</h2>
+<p>Eight seeds, 1500 steps each, hawk hunting t=500–1000. With
+evasion the hawk eats 29.6 of 60 boids on average; without it, all
+60, in all eight seeds — the blind flock is annihilated, extinct
+between t=837 and t=986. The pre-committed bar (evasion loses at
+most half what blindness loses) holds at 29.6/60 = 0.49 — by
+four-tenths of a boid. The label is HELD; the honest sentence is
+that evasion is the difference between losing half the flock and
+losing all of it.</p>
+<p>After the hawk leaves, the survivors re-form to alignment 0.979,
+against 0.869 for the flock that was never attacked — the attacked
+flock ends up <i>more</i> aligned than the safe one. During the bout
+alignment dips to 0.260 on average, against 0.530 for the safe
+flock's own minimum in the same window. It bends, then re-forms
+tighter than it started. One reading: the hawk eats the
+stragglers, and evasion points the survivors the same way — what
+is left flies one way. The data cannot separate those two
+mechanisms; both are consistent with the numbers above. The blind
+flock, by contrast, barely dips at all (0.555 against the safe
+flock's 0.530) — it dies aligned. Cohesion holds it together
+while the hawk eats it from the inside; evasion is what scatters
+the flock, and also what saves it.</p>
+<p>The split prediction failed, and the failure is the finding's
+other half. The flock was supposed to split into two or more extra
+pieces under attack; it does so in only one seed of eight, so the
+verdict stands REJECTED as printed. The bar assumed the flock was
+one piece before contact. It is not: at the 50-unit link radius the
+flock at t=500 is already 1–4 pieces (mean 2.4) — the "split" the
+bar wanted to measure was already there as a formation artifact.
+And the blind flock's half of the bar "holds" in all eight seeds
+only because an annihilated flock has no pieces left to count. That
+half is vacuous, not a finding.</p>
+<p>Two design notes, because the instrument matters. The first
+design let the hawk hunt forever; it ate the whole flock in seed 3
+by t=1492, which answers a different question ("can 60 boids
+outrun a faster predator forever?": trivially no). The hunt is now
+a bounded bout. And the first pilot showed the blind flock going
+extinct at both hawk speeds tried (5.2 and 4.6, extinct t=837–986
+either way) — speed is not the mechanism. Without evasion,
+cohesion herds boids toward the flock's center, and once the hawk
+is inside, the flock feeds it. Evasion is not a refinement of
+flocking. It is what keeps flocking alive.</p>
+<p>What this does not show: real predators get tired, real prey have
+somewhere to hide, and a torus has neither. What transfers is the
+method: state the rules, ablate one at a time, and let the controls
+do the arguing.</p>
+<script>
+// Boids — Reynolds flocking, pure core (no DOM, no window).
+// State in, state out; seeded RNG so runs are reproducible.
+
+const TUNE = {
+  WORLD: 400,        // square torus side
+  N: 60,             // boids
+  PERCEPTION: 50,    // neighbour radius
+  MAX_SPEED: 4,
+  MIN_SPEED: 1,
+  MAX_FORCE: 0.2,
+  W_SEP: 1.5,
+  W_ALIGN: 1.0,
+  W_COH: 1.0,
+};
+
+// mulberry32 — small seeded PRNG.
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Minimum-image displacement on the torus: shortest signed offset
+// from a to b along one axis.
+function torusDelta(a, b, world) {
+  let d = b - a;
+  if (d > world / 2) d -= world;
+  if (d < -world / 2) d += world;
+  return d;
+}
+
+function wrap(v, world) {
+  v %= world;
+  return v < 0 ? v + world : v;
+}
+
+function mag(x, y) { return Math.hypot(x, y); }
+
+function limit(x, y, max) {
+  const m = mag(x, y);
+  if (m <= max || m === 0) return [x, y];
+  return [x * max / m, y * max / m];
+}
+
+// One boid: { x, y, vx, vy }.
+function createFlock(seed, opts = {}) {
+  const t = { ...TUNE, ...opts };
+  const rng = mulberry32(seed);
+  const boids = [];
+  for (let i = 0; i < t.N; i++) {
+    const ang = rng() * Math.PI * 2;
+    const sp = t.MIN_SPEED + rng() * (t.MAX_SPEED - t.MIN_SPEED);
+    boids.push({
+      x: rng() * t.WORLD,
+      y: rng() * t.WORLD,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp,
+    });
+  }
+  return { boids, t: 0, tune: t };
+}
+
+// Steering vectors for boid i, from its neighbours. Returned
+// unweighted; the caller applies W_SEP/W_ALIGN/W_COH.
+// Each rule returns a steering acceleration (desired - velocity),
+// limited to MAX_FORCE. A rule with no neighbours returns [0, 0].
+function separationSteer(f, i) {
+  const { boids, tune } = f;
+  const b = boids[i];
+  let sx = 0, sy = 0, count = 0;
+  for (let j = 0; j < boids.length; j++) {
+    if (j === i) continue;
+    const dx = torusDelta(b.x, boids[j].x, tune.WORLD);
+    const dy = torusDelta(b.y, boids[j].y, tune.WORLD);
+    const d = mag(dx, dy);
+    if (d > 0 && d < tune.PERCEPTION) {
+      // Push away, harder the closer the neighbour.
+      sx += -dx / (d * d);
+      sy += -dy / (d * d);
+      count++;
+    }
+  }
+  if (count === 0) return [0, 0];
+  const [dx, dy] = limit(sx, sy, tune.MAX_SPEED);
+  return limit(dx - b.vx, dy - b.vy, tune.MAX_FORCE);
+}
+
+function alignmentSteer(f, i) {
+  const { boids, tune } = f;
+  const b = boids[i];
+  let ax = 0, ay = 0, count = 0;
+  for (let j = 0; j < boids.length; j++) {
+    if (j === i) continue;
+    const dx = torusDelta(b.x, boids[j].x, tune.WORLD);
+    const dy = torusDelta(b.y, boids[j].y, tune.WORLD);
+    if (mag(dx, dy) < tune.PERCEPTION) {
+      ax += boids[j].vx;
+      ay += boids[j].vy;
+      count++;
+    }
+  }
+  if (count === 0) return [0, 0];
+  const [dx, dy] = limit(ax / count, ay / count, tune.MAX_SPEED);
+  return limit(dx - b.vx, dy - b.vy, tune.MAX_FORCE);
+}
+
+function cohesionSteer(f, i) {
+  const { boids, tune } = f;
+  const b = boids[i];
+  let cx = 0, cy = 0, count = 0;
+  for (let j = 0; j < boids.length; j++) {
+    if (j === i) continue;
+    const dx = torusDelta(b.x, boids[j].x, tune.WORLD);
+    const dy = torusDelta(b.y, boids[j].y, tune.WORLD);
+    if (mag(dx, dy) < tune.PERCEPTION) {
+      // Neighbour position relative to b, on the torus.
+      cx += dx;
+      cy += dy;
+      count++;
+    }
+  }
+  if (count === 0) return [0, 0];
+  const [dx, dy] = limit(cx / count, cy / count, tune.MAX_SPEED);
+  return limit(dx - b.vx, dy - b.vy, tune.MAX_FORCE);
+}
+
+// arms: { sep, align, coh } — false removes that rule.
+function step(f, arms = { sep: true, align: true, coh: true }) {
+  const { boids, tune } = f;
+  const accs = boids.map((_, i) => {
+    let ax = 0, ay = 0;
+    if (arms.sep) {
+      const [sx, sy] = separationSteer(f, i);
+      ax += tune.W_SEP * sx; ay += tune.W_SEP * sy;
+    }
+    if (arms.align) {
+      const [ax2, ay2] = alignmentSteer(f, i);
+      ax += tune.W_ALIGN * ax2; ay += tune.W_ALIGN * ay2;
+    }
+    if (arms.coh) {
+      const [cx, cy] = cohesionSteer(f, i);
+      ax += tune.W_COH * cx; ay += tune.W_COH * cy;
+    }
+    return [ax, ay];
+  });
+  for (let i = 0; i < boids.length; i++) {
+    const b = boids[i];
+    let [vx, vy] = limit(b.vx + accs[i][0], b.vy + accs[i][1], tune.MAX_SPEED);
+    const sp = mag(vx, vy);
+    if (sp < tune.MIN_SPEED && sp > 0) { vx *= tune.MIN_SPEED / sp; vy *= tune.MIN_SPEED / sp; }
+    if (sp === 0) { vx = tune.MIN_SPEED; vy = 0; }
+    b.vx = vx; b.vy = vy;
+    b.x = wrap(b.x + vx, tune.WORLD);
+    b.y = wrap(b.y + vy, tune.WORLD);
+  }
+  f.t++;
+  return f;
+}
+
+function run(seed, steps, arms, opts) {
+  const f = createFlock(seed, opts);
+  for (let s = 0; s < steps; s++) step(f, arms);
+  return f;
+}
+
+// Order parameter: |mean unit velocity| — 0 random, 1 unanimous.
+function meanAlignment(f) {
+  let sx = 0, sy = 0;
+  for (const b of f.boids) {
+    const m = mag(b.vx, b.vy) || 1;
+    sx += b.vx / m; sy += b.vy / m;
+  }
+  return mag(sx, sy) / f.boids.length;
+}
+
+// Pairwise distances on the torus (minimum image). Spread is the
+// RMS pairwise distance; minDist the closest pair.
+function pairwiseStats(f) {
+  const { boids, tune } = f;
+  let sumSq = 0, min = Infinity, n = 0;
+  for (let i = 0; i < boids.length; i++) {
+    for (let j = i + 1; j < boids.length; j++) {
+      const dx = torusDelta(boids[i].x, boids[j].x, tune.WORLD);
+      const dy = torusDelta(boids[i].y, boids[j].y, tune.WORLD);
+      const d = mag(dx, dy);
+      sumSq += d * d;
+      if (d < min) min = d;
+      n++;
+    }
+  }
+  return { rms: Math.sqrt(sumSq / n), min };
+}
+
+// Predator — a hawk hunts the boids flock.
+// Pure core (no DOM, no window). Imports the flocking machinery
+// from last night's boids core and adds only three things:
+// pursuit (the hawk), evasion (the flock's fourth rule), catch.
+// State in, state out; seeded RNG so runs are reproducible.
+
+
+const PTUNE = {
+  ...TUNE,
+  PRED_SPEED: 4.6,   // 1.15x boid MAX_SPEED (5.2 -> 4.6 per pilot amendment 2)
+  PRED_FORCE: 0.3,   // hawk turns faster than a boid (MAX_FORCE 0.2)
+  CATCH_R: 6,        // hawk eats inside this radius
+  EVADE_R: 60,       // boids flee inside this radius
+  W_EVADE: 2.0,      // evasion outweighs alignment/cohesion
+  ENTRY_T: 500,      // hawk enters once the flock has formed
+  EXIT_T: 1000,      // hawk leaves after a bounded bout (see draft amendment)
+};
+
+// (mag, limit, wrap come from the boids core — one definition each.)
+
+// Evasion steering for boid i: flee directly away from the hawk.
+// Same shape as the other rules (desired - velocity, limited to
+// MAX_FORCE); the caller applies W_EVADE. No hawk, or hawk too
+// far: [0, 0].
+function evasionSteer(f, i) {
+  const { boids, tune, predator } = f;
+  if (!predator) return [0, 0];
+  const b = boids[i];
+  const dx = torusDelta(predator.x, b.x, tune.WORLD);
+  const dy = torusDelta(predator.y, b.y, tune.WORLD);
+  const d = mag(dx, dy);
+  if (d >= tune.EVADE_R || d === 0) return [0, 0];
+  const [ux, uy] = limit(dx, dy, tune.MAX_SPEED);
+  return limit(ux - b.vx, uy - b.vy, tune.MAX_FORCE);
+}
+
+// Nearest surviving boid to the hawk, by torus distance. -1 if none.
+function nearestBoid(f) {
+  const { boids, tune, predator } = f;
+  let best = -1, bestD = Infinity;
+  for (let i = 0; i < boids.length; i++) {
+    const dx = torusDelta(predator.x, boids[i].x, tune.WORLD);
+    const dy = torusDelta(predator.y, boids[i].y, tune.WORLD);
+    const d = mag(dx, dy);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+// One hawk step: steer toward the nearest boid at PRED_SPEED,
+// accel limited to PRED_FORCE, position wrapped. No boids left:
+// the hawk holds still.
+function stepPredator(f) {
+  const { tune, predator } = f;
+  if (!predator || f.boids.length === 0) return f;
+  const i = nearestBoid(f);
+  if (i < 0) return f;
+  const b = f.boids[i];
+  const dx = torusDelta(predator.x, b.x, tune.WORLD);
+  const dy = torusDelta(predator.y, b.y, tune.WORLD);
+  const [ux, uy] = limit(dx, dy, tune.PRED_SPEED);
+  let [ax, ay] = limit(ux - predator.vx, uy - predator.vy, tune.PRED_FORCE);
+  let [vx, vy] = limit(predator.vx + ax, predator.vy + ay, tune.PRED_SPEED);
+  predator.vx = vx; predator.vy = vy;
+  predator.x = wrap(predator.x + vx, tune.WORLD);
+  predator.y = wrap(predator.y + vy, tune.WORLD);
+  return f;
+}
+
+// Create a hunt: a flock plus a hawk waiting offstage. The hawk
+// spawns at (WORLD/2, 0) heading in, at ENTRY_T. Fixed spawn so
+// seeds differ only in the flock.
+function createHunt(seed, opts = {}) {
+  const tune = { ...PTUNE, ...opts };
+  const f = createFlock(seed, opts);
+  f.tune = tune;
+  f.predator = null;
+  f.eaten = 0;
+  f.extinctAt = null;
+  return f;
+}
+
+function spawnPredator(f) {
+  const { tune } = f;
+  f.predator = { x: tune.WORLD / 2, y: 0, vx: 0, vy: 2 };
+}
+
+// arms: { sep, align, coh, evade, predator } — false removes that
+// rule; predator:false runs the SAFE arm (no hawk at all).
+function stepHunt(f, arms = { sep: true, align: true, coh: true, evade: true, predator: true }) {
+  const { boids, tune } = f;
+  if (arms.predator && f.predator === null && f.t >= tune.ENTRY_T && f.t < tune.EXIT_T) spawnPredator(f);
+  if (arms.predator && f.predator !== null && f.t >= tune.EXIT_T) f.predator = null;
+  const accs = boids.map((_, i) => {
+    let ax = 0, ay = 0;
+    if (arms.sep) {
+      const [sx, sy] = separationSteer(f, i);
+      ax += tune.W_SEP * sx; ay += tune.W_SEP * sy;
+    }
+    if (arms.align) {
+      const [ax2, ay2] = alignmentSteer(f, i);
+      ax += tune.W_ALIGN * ax2; ay += tune.W_ALIGN * ay2;
+    }
+    if (arms.coh) {
+      const [cx, cy] = cohesionSteer(f, i);
+      ax += tune.W_COH * cx; ay += tune.W_COH * cy;
+    }
+    if (arms.evade) {
+      const [ex, ey] = evasionSteer(f, i);
+      ax += tune.W_EVADE * ex; ay += tune.W_EVADE * ey;
+    }
+    return [ax, ay];
+  });
+  for (let i = 0; i < boids.length; i++) {
+    const b = boids[i];
+    let [vx, vy] = limit(b.vx + accs[i][0], b.vy + accs[i][1], tune.MAX_SPEED);
+    const sp = mag(vx, vy);
+    if (sp < tune.MIN_SPEED && sp > 0) { vx *= tune.MIN_SPEED / sp; vy *= tune.MIN_SPEED / sp; }
+    if (sp === 0) { vx = tune.MIN_SPEED; vy = 0; }
+    b.vx = vx; b.vy = vy;
+    b.x = wrap(b.x + vx, tune.WORLD);
+    b.y = wrap(b.y + vy, tune.WORLD);
+  }
+  if (f.predator) {
+    stepPredator(f);
+    // Catch: boids inside CATCH_R of the hawk are removed.
+    const p = f.predator;
+    const survivors = [];
+    for (const b of boids) {
+      const dx = torusDelta(p.x, b.x, tune.WORLD);
+      const dy = torusDelta(p.y, b.y, tune.WORLD);
+      if (mag(dx, dy) <= tune.CATCH_R) f.eaten++;
+      else survivors.push(b);
+    }
+    f.boids = survivors;
+    if (f.boids.length === 0 && f.extinctAt === null) f.extinctAt = f.t + 1;
+  }
+  f.t++;
+  return f;
+}
+
+// Run a hunt to T steps, sampling alignment and component count
+// every `sampleEvery` steps. Returns the final flock plus the
+// time series. Sampling is part of the core so the sweep, the
+// render, and the page all read the same numbers.
+function runHunt(seed, steps, arms, opts = {}, sampleEvery = 10) {
+  const f = createHunt(seed, opts);
+  const series = [];
+  const sample = () => {
+    series.push({
+      t: f.t,
+      A: f.boids.length > 0 ? meanAlignment(f) : null,
+      n: f.boids.length,
+      C: componentCount(f),
+      eaten: f.eaten,
+    });
+  };
+  sample();
+  for (let s = 0; s < steps; s++) {
+    stepHunt(f, arms);
+    if (f.t % sampleEvery === 0) sample();
+    if (f.boids.length === 0) break;
+  }
+  if (f.t % sampleEvery !== 0) sample();
+  return { f, series };
+}
+
+// Connected components of the flock, edges between boids closer
+// than `link` (default PERCEPTION — the flock's own interaction
+// scale). BFS over the torus-distance graph.
+function componentCount(f, link = null) {
+  const { boids, tune } = f;
+  const r = link ?? tune.PERCEPTION;
+  const n = boids.length;
+  if (n === 0) return 0;
+  const seen = new Array(n).fill(false);
+  let comps = 0;
+  for (let i = 0; i < n; i++) {
+    if (seen[i]) continue;
+    comps++;
+    const stack = [i];
+    seen[i] = true;
+    while (stack.length) {
+      const a = stack.pop();
+      for (let j = 0; j < n; j++) {
+        if (seen[j]) continue;
+        const dx = torusDelta(boids[a].x, boids[j].x, tune.WORLD);
+        const dy = torusDelta(boids[a].y, boids[j].y, tune.WORLD);
+        if (mag(dx, dy) < r) { seen[j] = true; stack.push(j); }
+      }
+    }
+  }
+  return comps;
+}
+
+(function () {
+  var cv = document.getElementById("cv");
+  var ctx = cv.getContext("2d");
+  var readout = document.getElementById("readout");
+  var armSel = document.getElementById("arm");
+  var ARMS = {
+    EVADE: { sep: true, align: true, coh: true, evade: true, predator: true },
+    BLIND: { sep: true, align: true, coh: true, evade: false, predator: true },
+    SAFE: { sep: true, align: true, coh: true, evade: true, predator: false },
+  };
+  var seed = 3;
+  var hunt = createHunt(seed);
+  var paused = false;
+  function arms() { return ARMS[armSel.value]; }
+  function hawkStatus() {
+    if (!arms().predator) return "no hawk";
+    if (hunt.t < PTUNE.ENTRY_T) return "hawk arrives t=" + PTUNE.ENTRY_T;
+    if (hunt.t < PTUNE.EXIT_T) return "hawk hunting";
+    return "hawk gone";
+  }
+  function draw() {
+    ctx.clearRect(0, 0, 400, 400);
+    ctx.fillStyle = "#234";
+    for (var i = 0; i < hunt.boids.length; i++) {
+      var b = hunt.boids[i];
+      var a = Math.atan2(b.vy, b.vx);
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(7, 0); ctx.lineTo(-5, -4); ctx.lineTo(-5, 4); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    if (hunt.predator) {
+      var p = hunt.predator;
+      ctx.strokeStyle = "#c00";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 7, p.y - 7); ctx.lineTo(p.x + 7, p.y + 7);
+      ctx.moveTo(p.x - 7, p.y + 7); ctx.lineTo(p.x + 7, p.y - 7);
+      ctx.stroke();
+    }
+    var A = hunt.boids.length ? meanAlignment(hunt).toFixed(3) : "—";
+    readout.textContent = "t=" + hunt.t + "  alignment=" + A +
+      "  n=" + hunt.boids.length + "  eaten=" + hunt.eaten + "  " + hawkStatus();
+  }
+  function frame() {
+    if (!paused) { stepHunt(hunt, arms()); draw(); }
+    requestAnimationFrame(frame);
+  }
+  document.getElementById("restart").addEventListener("click", function () {
+    seed = (seed * 9301 + 49297) % 233280 + 1;
+    hunt = createHunt(seed);
+    draw();
+  });
+  document.getElementById("pause").addEventListener("click", function () {
+    paused = !paused;
+    this.textContent = paused ? "Resume" : "Pause";
+  });
+  armSel.addEventListener("change", function () { hunt = createHunt(seed); draw(); });
+  draw();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

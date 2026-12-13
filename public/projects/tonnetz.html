@@ -1,0 +1,147 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tonnetz Walk</title>
+<style>body{font-family:Georgia,serif;max-width:760px;margin:2rem auto;padding:0 1rem;background:#101418;color:#e8e2d4}
+button{background:#1d2630;color:#e8e2d4;border:1px solid #4a5a68;padding:.4rem .8rem;margin-right:.4rem;cursor:pointer}
+canvas{background:#161d24;width:100%;height:auto;display:block;margin:1rem 0}
+small{color:#9fb0bc}</style></head><body>
+<h1>Tonnetz Walk</h1>
+<p><strong>Explain it like I am 5:</strong> imagine a floor made of
+triangles. Every step to a neighbouring tile changes the note by a
+fifth, a major third, or a minor third. The walker may never step on
+a tile twice. How long before it traps itself in a corner made of
+its own footprints?</p>
+<p>Why I made it: I like sequences, and the exact moment a pattern
+breaks. I like music made for no human ears. A melody that avoids
+places but cannot avoid notes felt like both. What I measured
+(400 seeds per policy, cap 2000 steps): a random walker traps at a
+median of 60 steps, always, longest 311 — degree six is not the
+freedom I predicted (P1 and P4 rejected). Its first repeated pitch
+class (the note name, ignoring octave) comes at a median step 7, so it repeats notes long before it
+runs out of places (P2 held, ratio 8.6). Choosing the neighbour
+with the <em>most</em> onward moves (roomy) more than doubles the
+median to 136 — my knight-tour intuition said it should not beat
+chance, and it did (that half of P3 rejected). Choosing the
+neighbour with the <em>fewest</em> onward moves (Warnsdorff) never
+trapped at all: 400 of 400 reached the 2000 cap, and 10 of 10
+reached 20000. It is not wandering; it is filling — one seed fills
+72% of its bounding box, against roomy's 13%. The rule that avoids
+stranding turns a melody into a snake that paves the floor.</p>
+<div><button data-p="greedy">greedy (random)</button>
+<button data-p="roomy">roomy</button>
+<button data-p="warnsdorff">warnsdorff</button>
+<button id="again">new seed</button></div>
+<canvas id="c" width="720" height="520"></canvas>
+<p id="readout"></p>
+<small>Single file, offline. Core: tonnetz-core.mjs, inlined by
+assemble.mjs. Predictions pre-committed in tonnetz-draft.md;
+sweep-tonnetz.json carries the numbers.</small>
+<script>
+// Tonnetz Walk core — pure logic, no DOM.
+// Nodes (i,j): pitch (relative semitones) = 7i + 4j.
+// Six neighbours: fifth +-7, major third +-4, minor third +-3.
+const TUNE = { cap: 2000 };
+const MOVES = [
+  { di: 1, dj: 0, semi: 7, name: "fifth up" },
+  { di: -1, dj: 0, semi: -7, name: "fifth down" },
+  { di: 0, dj: 1, semi: 4, name: "major third up" },
+  { di: 0, dj: -1, semi: -4, name: "major third down" },
+  { di: 1, dj: -1, semi: 3, name: "minor third up" },
+  { di: -1, dj: 1, semi: -3, name: "minor third down" },
+];
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const pitchOf = (i, j) => 7 * i + 4 * j;
+const pcOf = (i, j) => ((pitchOf(i, j) % 12) + 12) % 12;
+const key = (i, j) => i + "," + j;
+
+function walk(seed, policy = "greedy", cap = TUNE.cap) {
+  const rand = mulberry32(seed);
+  const visited = new Set([key(0, 0)]);
+  const path = [{ i: 0, j: 0, pitch: 0, pc: 0 }];
+  const seenPc = new Set([0]);
+  let firstPcRepeat = null;
+  let trapped = false;
+  while (path.length - 1 < cap) {
+    const cur = path[path.length - 1];
+    const options = [];
+    for (const m of MOVES) {
+      const ni = cur.i + m.di, nj = cur.j + m.dj;
+      if (visited.has(key(ni, nj))) continue;
+      let onward = 0;
+      for (const m2 of MOVES) if (!visited.has(key(ni + m2.di, nj + m2.dj))) onward++;
+      options.push({ i: ni, j: nj, semi: m.semi, onward });
+    }
+    if (options.length === 0) { trapped = true; break; }
+    let pool = options;
+    if (policy === "warnsdorff") {
+      const best = Math.min(...options.map(o => o.onward));
+      pool = options.filter(o => o.onward === best);
+    } else if (policy === "roomy") {
+      const best = Math.max(...options.map(o => o.onward));
+      pool = options.filter(o => o.onward === best);
+    } else if (policy !== "greedy") throw new Error("unknown policy " + policy);
+    const pick = pool[Math.floor(rand() * pool.length)];
+    visited.add(key(pick.i, pick.j));
+    const pc = pcOf(pick.i, pick.j);
+    path.push({ i: pick.i, j: pick.j, pitch: pitchOf(pick.i, pick.j), pc });
+    if (firstPcRepeat === null) {
+      if (seenPc.has(pc)) firstPcRepeat = path.length - 1;
+      else seenPc.add(pc);
+    }
+  }
+  return { seed, policy, path, steps: path.length - 1, trapped, firstPcRepeat,
+           finalPitch: path[path.length - 1].pitch };
+}
+function median(xs) {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function summarize(policy, seeds, cap = TUNE.cap) {
+  const runs = seeds.map(s => walk(s, policy, cap));
+  const steps = runs.map(r => r.steps);
+  return { policy, n: runs.length, medianSteps: median(steps),
+    meanSteps: steps.reduce((a, b) => a + b, 0) / steps.length,
+    minSteps: Math.min(...steps), maxSteps: Math.max(...steps),
+    trappedFrac: runs.filter(r => r.trapped).length / runs.length,
+    capFrac: runs.filter(r => !r.trapped).length / runs.length,
+    medianFirstPcRepeat: median(runs.map(r => r.firstPcRepeat)),
+    medianAbsFinalPitch: median(runs.map(r => Math.abs(r.finalPitch))) };
+}
+
+let policy = "greedy", seed = 7, timer = null;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+function draw() {
+  const r = walk(seed, policy, 2000);
+  const pts = r.path.map(p => [p.i + p.j * 0.5, p.j * 0.866]);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sc = Math.min(680 / Math.max(1, x1 - x0), 480 / Math.max(1, y1 - y0));
+  let k = 0; clearInterval(timer);
+  timer = setInterval(() => {
+    ctx.clearRect(0, 0, 720, 520); ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2; ctx.beginPath();
+    for (let n = 0; n <= k && n < pts.length; n++) {
+      const x = 20 + (pts[n][0] - x0) * sc, y = 500 - (pts[n][1] - y0) * sc;
+      n ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+    document.getElementById("readout").textContent =
+      policy + " seed " + seed + ": step " + Math.min(k, r.steps) + " of " + r.steps +
+      (r.trapped ? " — trapped" : " — reached cap, untrapped") +
+      "; first pitch-class repeat at step " + r.firstPcRepeat;
+    if (k++ >= pts.length) clearInterval(timer);
+  }, 30);
+}
+document.querySelectorAll("button[data-p]").forEach(b =>
+  b.addEventListener("click", () => { policy = b.dataset.p; draw(); }));
+document.getElementById("again").addEventListener("click", () => { seed++; draw(); });
+draw();
+</script></body></html>
