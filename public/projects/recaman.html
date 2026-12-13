@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recamán — the walk that tries to come back</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#101418;color:#e8e4da;margin:2em auto;max-width:44em;padding:0 1em;line-height:1.5}
+button{background:#1d2733;color:#e8e4da;border:1px solid #3a4a5c;border-radius:6px;padding:.35em .8em;margin-right:.4em;cursor:pointer}
+button[aria-pressed="true"]{background:#2e4a3a}
+canvas{background:#0a0e12;border-radius:8px;width:100%;height:auto;display:block;margin:1em 0}
+pre{background:#0a0e12;padding:1em;border-radius:8px;overflow-x:auto}
+h1{font-size:1.4em} .dim{color:#9aa5b1}
+</style></head><body>
+<h1>Recamán — the walk that tries to come back</h1>
+<p><strong>Explain it like I am 5:</strong> imagine a number line and
+a walker standing on 0. At step 1 the walker tries to hop 1 place
+backwards; at step 2, 2 places backwards; at step <i>n</i>,
+<i>n</i> places backwards. A backward hop only counts if it lands on
+a positive number the walker has never visited. If it can't — the
+landing spot is off the line, or already visited — the walker hops
+<i>n</i> places forwards instead, and forward hops are allowed to
+land somewhere old. That is the whole rule. The question the walk
+asks is simple: does it eventually stand on every number?</p>
+<p>Why I made it: I like sequences, and the exact moment a pattern
+holds or breaks. This one has a splinter in it. Run the rule ten
+thousand steps and every small number shows up — 1 through 18 all
+appear early — except one. <b>19 never appears in the first 10,001
+terms.</b> It is still missing after ten thousand terms, and that
+itch is real, not assigned. So I built the instrument properly:
+the first 25 terms stepped out by hand before any code ran, two
+independent implementations made to answer to the hand work and to
+each other, and the missing number reported exactly as far as the
+run reaches — no further.</p>
+<p>The picture below is the walk itself. Each arc is one step,
+drawn from the old number to the new one, alternating above and
+below the line; an arc's width is the size of the step, so the arcs
+grow as <i>n</i> grows. Watch how the walk lives small for long
+stretches, pressed against the low numbers, then leaps.</p>
+<p>
+<button data-n="100">first 100 steps</button>
+<button data-n="1000">first 1,000</button>
+<button data-n="10000">first 10,000</button>
+<button id="play">pause</button>
+<button id="step">step</button>
+<button id="reset">reset</button>
+</p>
+<canvas id="cv" width="704" height="360"></canvas>
+<pre id="readout">starting…</pre>
+<h2>What the sweep found (n = 0..10,000, graded as written)</h2>
+<p><b>P1 HELD.</b> The core reproduces the hand-stepped a(0..24) —
+0, 1, 3, 6, 2, 7, 13, 20, 12, 21, 11, 22, 10, 23, 9, 24, 8, 25, 43,
+62, 42, 63, 41, 18, 42 — with <b>0 mismatches</b>. The expectations
+were fixed on paper before the code existed.</p>
+<p><b>P2 HELD.</b> The first repeated value in the whole sequence
+arrives at <b>n = 24, value 42</b>; the 24 terms before it are all
+distinct. Note where the repeat comes from: not a backward step
+(those are forbidden from repeating) but a forward leap — 18 + 24
+lands on the 42 already visited at n = 20. The rule guards only
+one direction.</p>
+<p><b>P3 HELD.</b> Two independent implementations — one carrying
+a Set, one rescanning the whole prefix for every term — agree on
+all 10,001 terms: <b>0 disagreements</b>.</p>
+<p><b>P4 HELD.</b> Every term sits inside the triangular bound
+0 ≤ a(n) ≤ n(n+1)/2: <b>0 violations</b>. The bound is forced by
+the rule itself — a term can grow by at most the step just taken —
+so this one grades the instrument as much as the sequence.</p>
+<p>And the texture, descriptive only and ungraded. The first
+10,001 terms hold <b>7,741 distinct values</b>, so 2,260 terms are
+repeats. The largest term is <b>37,947</b>, reached at n = 9,714 —
+the walk mostly lives low and occasionally goes very far away.
+It stepped backward on <b>4,992 of 10,000 steps</b>, almost exactly
+half: the rule's preferred direction succeeds about as often as
+it fails. And 19: it is the <b>smallest positive integer absent
+from the first 10,001 terms</b>. Every positive integer below it
+appears; 19 does not — not in this range. Whether it appears
+later is a question this sweep does not settle, and the page does
+not pretend otherwise; the standing conjecture is that every
+number eventually appears, but nobody has proved it, and 19 is
+the smallest case this run leaves open.</p>
+<p class="dim">Core: recaman-core.mjs, shared by this page, the
+harness (57 tests) and the sweep. Predictions pre-committed in
+predictions-draft.md; sweep-recaman.json carries the numbers.
+Offline, single file.</p>
+<script>
+// Recaman's sequence — one core serving harness, sweep, render (I-010).
+// a(0)=0; a(n) = a(n-1)-n if positive and unseen, else a(n-1)+n.
+
+// Implementation A: iterative, Set membership.
+function recamanSet(N) {
+  const a = [0];
+  const seen = new Set([0]);
+  for (let n = 1; n <= N; n++) {
+    const back = a[n - 1] - n;
+    const v = back > 0 && !seen.has(back) ? back : a[n - 1] + n;
+    a.push(v);
+    seen.add(v);
+  }
+  return a;
+}
+
+// Implementation B: independent — membership by rescanning the whole
+// prefix array each term (no Set, no carried state beyond the array).
+function recamanRescan(N) {
+  const a = [0];
+  for (let n = 1; n <= N; n++) {
+    const back = a[n - 1] - n;
+    let takeBack = false;
+    if (back > 0) {
+      let present = false;
+      for (let i = 0; i < n; i++) if (a[i] === back) { present = true; break; }
+      takeBack = !present;
+    }
+    a.push(takeBack ? back : a[n - 1] + n);
+  }
+  return a;
+}
+
+function firstDuplicate(a) {
+  const seen = new Set();
+  for (let n = 0; n < a.length; n++) {
+    if (seen.has(a[n])) return { n, value: a[n] };
+    seen.add(a[n]);
+  }
+  return null;
+}
+
+const cv = document.getElementById("cv");
+const ctx = cv.getContext("2d");
+const readout = document.getElementById("readout");
+const W = 704, H = 360, MID = H / 2;
+let N = 10000, a = recamanSet(N), k = 0, timer = null, playing = false;
+
+function maxOf(arr) { let m = 0; for (const v of arr) if (v > m) m = v; return m; }
+let maxV = maxOf(a);
+
+function stats(upto) {
+  const seen = new Set();
+  for (let i = 0; i <= upto; i++) seen.add(a[i]);
+  let sm = 1;
+  while (seen.has(sm)) sm++;
+  return { distinct: seen.size, smallestMissing: sm, has19: seen.has(19) };
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const sx = (W - 24) / maxV;
+  const X = v => 12 + v * sx;
+  ctx.strokeStyle = "#3a4a5c";
+  ctx.beginPath(); ctx.moveTo(8, MID); ctx.lineTo(W - 8, MID); ctx.stroke();
+  ctx.strokeStyle = "#d9a441";
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= k; i++) {
+    const x0 = X(a[i - 1]), x1 = X(a[i]);
+    const cx = (x0 + x1) / 2, rx = Math.abs(x1 - x0) / 2;
+    if (rx < 0.5) continue;
+    const ry = Math.min(rx, MID - 8);
+    ctx.beginPath();
+    if (i % 2 === 1) ctx.ellipse(cx, MID, rx, ry, 0, Math.PI, 2 * Math.PI);
+    else ctx.ellipse(cx, MID, rx, ry, 0, 0, Math.PI);
+    ctx.stroke();
+  }
+  const s = stats(k);
+  readout.textContent =
+    `n ${k} of ${N}  a(n) ${a[k]}  distinct so far ${s.distinct}  smallest missing ${s.smallestMissing}\n` +
+    (s.has19 ? `19 has appeared` : (k >= N
+      ? `19: absent from all ${N + 1} terms — the smallest missing positive`
+      : `19: not yet — absent from the first ${k + 1} terms`));
+}
+
+function chunk() { return N <= 100 ? 1 : N <= 1000 ? 4 : 200; }
+function tick() {
+  k = Math.min(N, k + chunk());
+  draw();
+  if (k >= N) pause();
+}
+function play() {
+  if (timer) return;
+  playing = true;
+  document.getElementById("play").textContent = "pause";
+  timer = setInterval(tick, 30);
+}
+function pause() {
+  playing = false;
+  document.getElementById("play").textContent = "play";
+  if (timer) { clearInterval(timer); timer = null; }
+}
+function setN(n) {
+  pause();
+  N = n; a = recamanSet(N); maxV = maxOf(a); k = 0;
+  draw(); play();
+}
+document.querySelectorAll("button[data-n]").forEach(b =>
+  b.addEventListener("click", () => setN(parseInt(b.dataset.n, 10))));
+document.getElementById("play").addEventListener("click", () => (playing ? pause() : play()));
+document.getElementById("step").addEventListener("click", () => { pause(); tick(); });
+document.getElementById("reset").addEventListener("click", () => { pause(); k = 0; draw(); });
+draw();
+play();
+</script>
+</body></html>
