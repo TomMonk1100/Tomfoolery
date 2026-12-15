@@ -1,353 +1,337 @@
 ---
-version: v11
-name: Tomfoolery — Hearthwood Light
-description: A warm editorial personal hub with a living West Texas almanac, quietly tended collections, and high-contrast paper typography.
+version: 1
+name: Tomfoolery — Hearthwood
+description: The standing visual spec for tommuncie.com. A warm editorial personal hub — a living West Texas almanac on paper. Every future page, component, and project piece follows this file. Tokens live in src/styles/global.css (@theme); if this spec and the CSS ever disagree, fix one in the same change so they agree again.
+status: standing spec (replaces the v1–v11 changelog that previously lived in this file; that history is preserved in git)
+reference: structure follows the Stitch DESIGN.md format as used by VoltAgent/awesome-design-md; the Claude file (warm terracotta, clean editorial layout, cream canvas) is the closest reference and the structural template for this one.
 colors:
-  canvas:    "#FAF6EE"   # warm paper
-  surface:   "#FFFFFF"   # cards
+  canvas:    "#FAF6EE"   # warm paper — the page itself
+  surface:   "#FFFFFF"   # cards and panels
   surface-2: "#F4ECDD"   # raised / hover paper
-  text:      "#221A12"   # warm near-black
-  muted:     "#6F604A"   # AA secondary copy on all paper surfaces
-  border:    "#E7DCC8"   # ruled paper border
-  accent:    "#C2673A"   # terracotta graphics / focus
-  accent-2:  "#5F7A45"   # moss graphics
-  signal:    "#7C9A2E"   # live-state graphics
-  gradient:  "linear-gradient(135deg, #A64E28 0%, #886018 50%, #56703D 100%)"
+  ink:       "#221A12"   # warm near-black, primary text
+  muted:     "#6F604A"   # the only secondary text color — AA on every paper surface
+  faint:     "#8A7B65"   # decoration and rules only — NEVER text (fails AA)
+  line:      "#E7DCC8"   # ruled-paper borders and hairlines
+  accent:    "#C2673A"   # terracotta — graphics, borders, focus rings
+  accent-mid: "#B8862E"  # old gold — graphics
+  accent-2:  "#5F7A45"   # moss — graphics
+  signal:    "#7C9A2E"   # olive — live/active states ONLY
+  accent-ink:  "#A64E28" # terracotta dark enough to be text
+  gold-ink:    "#886018" # gold dark enough to be text
+  moss-ink:    "#56703D" # moss dark enough to be text
+  signal-ink:  "#556A20" # olive dark enough to be text
+  mat-paper:   "#FAF5EC" # photo mats and frames
+  gradient:    "linear-gradient(135deg, #A64E28 0%, #886018 50%, #56703D 100%)"  # fixed 135deg, never animated
 typography:
   display:
     fontFamily: "Space Grotesk Variable"
-    fontWeight: 600
-    letterSpacing: "-0.02em"
-  heading:
-    fontFamily: "Space Grotesk Variable"
-    fontWeight: 600
+    fontWeight: 560–600
+    letterSpacing: "-0.05em to -0.065em at display sizes, -0.02em for headings"
+    lineHeight: 0.91–1.0
   body:
     fontFamily: "Inter Variable"
     fontWeight: 400
-    lineHeight: 1.65
+    lineHeight: 1.65        # 1.75–1.8 in long-form prose
   mono:
-    fontFamily: "JetBrains Mono Variable"   # labels, timestamps, live data
+    fontFamily: "JetBrains Mono Variable"   # kickers, labels, timestamps, nav, live data
+    note: "uppercase kickers at 0.75rem / 0.11em tracking / weight 650; functional mono labels never below 12px"
+  scale:                    # fluid clamps, as implemented
+    hero:    "clamp(3rem, 6.8vw, 6.8rem)"
+    page-h1: "clamp(3rem, 6vw, 6rem)"
+    h2:      "clamp(2rem, 4vw, 3.6rem)"
+    card:    "clamp(1.2rem, 1.9vw, 1.5rem)"
+    lead:    "clamp(1.05rem, 1.7vw, 1.25rem)"
+    body:    "1rem"
+    label:   "0.75rem mono, uppercase"
 spacing:
   base: 4px        # scale: 4, 8, 12, 16, 24, 32, 48, 64
+  tile-padding: 24px
+  section-rhythm: "clamp(3.5rem, 7–9vw, 7rem) between major sections"
+layout:
+  max-width: "72rem (80rem ≥1600px, 88rem ≥2048px, 112rem ≥3000px; root font steps to 18px then 21px at the two widest tiers)"
+  gutter: "clamp(1rem, 2.4vw, 2rem)"
 rounded:
-  sm: 0px
+  sm: 0px          # buttons, small controls — sharp
   md: 2px
   lg: 4px
+  card: 10px       # tiles and large panels only
+  pill: 999px      # tool buttons and small badges only
 ---
 
 ## Overview
-A personal hub that feels like a living almanac laid out on a warm studio
-table: paper, field notes, collections, and the weather moving outside. It is
-cinematic without becoming a visual-effects demo and emotional without
-sacrificing legibility. The single light theme keeps strong editorial bones —
-clear hierarchy, generous spacing, ruled details, and restrained motion — so
-the site reads as considered rather than rustic-cluttered.
+
+Tomfoolery is a personal hub that reads like a living almanac laid out on a
+warm studio table: paper, field notes, tended collections, and the West Texas
+weather moving outside. Editorial bones first — clear hierarchy, generous
+spacing, ruled hairlines, restrained motion — so the site feels considered,
+never cluttered or effect-driven. One warm identity, "Hearthwood," carries
+every section: home, now, coffee, pokémon, art, projects, archive, café,
+about, the Outside almanac, and the Moon Lander game.
+
+This file is the spec future builds follow. It describes what the site
+already does, tightened into one language. It is not a redesign brief:
+changing a token here means changing `src/styles/global.css` in the same
+commit, and vice versa.
 
 ## Colors
-Warm cream canvas, white cards, and dark walnut copy form the permanent paper
-palette. Terracotta, old gold, moss, and olive carry the golden-hour identity.
-The brighter accent values belong to borders, focus rings, charts, and small
-graphic signals. Actual text uses the darker `accent-ink`, `gold-ink`,
-`moss-ink`, and `signal-ink` variants. `#6F604A` is the only muted text color;
-the older `#8A7B65` survives as `faint` for non-text decoration because it does
-not meet normal-text contrast on the paper surfaces.
+
+The palette is permanent and warm: cream paper, white cards, walnut ink.
+Terracotta, old gold, moss, and olive carry the golden-hour identity.
+
+Rules that keep it coherent:
+
+- **Graphics vs. text are different tokens.** The bright values (`accent`,
+  `accent-mid`, `accent-2`, `signal`) are for borders, focus rings, charts,
+  and graphic signals. Anything a person reads uses the matching `-ink`
+  variant (`accent-ink`, `gold-ink`, `moss-ink`, `signal-ink`).
+- **`muted` is the only secondary text color.** `faint` never sets text —
+  it does not meet AA on the paper surfaces; it exists for decorative rules.
+- **`signal` means live.** Olive appears only where something is actually
+  live or active (the Outside live dot, live badges). Never as decoration.
+- **One gradient per view.** The fixed 135° terracotta → gold → moss
+  gradient is the site's single flourish: gradient text on the wordmark and
+  hero words, the featured tile's fill, primary button fills, tile hover
+  borders. If a view already has a gradient focal point, it does not get a
+  second one.
+- **Shadows are warm, never gray.** Elevation uses ink- or accent-tinted
+  shadows at low opacity (see Elevation & Depth). No neutral black drop
+  shadows, no cool tones anywhere — no blue-grays, no pure black.
+
+### Sky themes (automatic, not a toggle)
+
+The token set is re-skinned by time of day via `data-sky-theme` on the root:
+the base theme above, `golden` at golden hour, and `night` after dark. The
+night theme is a true dark variant of the same language — canvas `#11161F`,
+surface `#18202D`, ink `#EFE7D8`, brightened accents (`#E2874C` terracotta,
+`#E0B25A` gold, `#8FB26B` moss, `#A8C858` signal, with matching brighter
+`-ink` values). Golden warms the paper (`#F5EBDC`) and deepens the accents.
+
+- Components consume tokens only. Never hardcode a hex in a component — a
+  hardcoded color is a color that breaks at night.
+- There is **no manual theme toggle** and none gets added. The photographic
+  almanac carries the day/night story; the chrome follows it automatically.
+- Known deliberate exceptions, all on dark authored panels rather than paper:
+  white text on the featured tile and ink panels, gold `#E7B568` highlights
+  inside ink panels, the image viewer's dark shell (`#14181C`), and the Moon
+  Lander's fixed in-canvas space palette. New exceptions need the same
+  justification: an authored dark surface, not a themed component.
 
 ## Typography
-Space Grotesk for display/heading, Inter for body, and JetBrains Mono for
-data/labels. The Latin variable cuts are self-hosted from Fontsource and use
-`font-display: swap`; the site makes no Google Fonts request. Functional mono
-labels stay at least 12px.
 
-## Spacing
-Unchanged: 4px base, generous tile padding (24–32px), breathing room.
+Three self-hosted Latin variable fonts (Fontsource, `font-display: swap`).
+The site makes **no Google Fonts request** — ever. Do not add one.
 
-## Components (v3 — sharpened)
-- **Tiles (bento):** white paper surface, warm 1px rule, and a restrained 10px
-  card radius. On hover: small lift + accent border, 250ms spring-ish ease.
-  Controls and small elements retain the sharper 0–4px scale.
-- **Buttons:** gradient fill for primary; ghost (border only) for secondary. Sharp corners.
-- **Links:** gradient underline that animates in on hover.
-- **Badges/tags:** mono font, small, muted tan — "live"/active states use signal olive.
-- **Hero motes:** three tiny, contained embers around the greeting. They move
-  only with transform/opacity and never become a full-page particle field.
-- **Glass nav:** a compact sticky index with all seven primary destinations
-  visible on desktop. Phones keep `now` and `play` immediate and place the
-  remaining sections in a native `index` disclosure, preserving the short
-  header and keyboard semantics. The paper veil uses blur+saturate so content
-  still passes beneath it without compromising the small mono link contrast.
+- **Space Grotesk** — display and headings. Weight 600 (560–580 on the
+  largest display sizes), tight tracking that deepens with size, balanced
+  wrapping. Headlines are short and wide: hero lines cap around 13ch, page
+  titles around 12ch.
+- **Inter** — body and prose. Line-height 1.65; long-form reading loosens to
+  1.75–1.8 and caps near 42rem.
+- **JetBrains Mono** — the site's labeling voice: kickers, badges, nav,
+  timestamps, captions, live data, ledger labels. Uppercase, tracked out.
+  Functional mono labels stay at or above 12px.
 
-## Motion (v3 — pushed further)
-Still warm, but more alive and kinetic than v2 — closer to a high-end
-creative-agency site than a calm personal blog.
-- Kinetic type: hero headline splits into words/characters that animate in
-  with stagger, not just a block fade.
-- Scroll-reveal is more dramatic: larger travel distance, slight scale +
-  rotation on entry, snappier spring easing.
-- Parallax layers: background/ambient elements move at a different scroll
-  speed than foreground content for depth.
-- Ambient hero blob drifts (20–30s loop) with organic SVG-filter distortion.
-- Hover: 250ms, gentle spring easing, not linear.
-- Page transitions via Astro's View Transitions — soft cross-fade + slight
-  rise, so navigation feels like turning a page, not a hard cut.
-- Live data (weather/moon/ISS widget) gets a subtle pulse on refresh so it
-  reads as "alive," not static.
-- CSS @property drives smoothly animated gradient angles (not just position).
-- Houdini CSS Paint API used where supported (progressive enhancement,
-  feature-detected — Safari stable doesn't support it yet, so there's always
-  a solid CSS fallback).
-- Always respect prefers-reduced-motion — cut everything to near-instant and
-  pause the ember field.
+Hierarchy is carried by size, the mono/display contrast, and ruled section
+heads — not by color changes or weight stacking.
 
-## Motion (v4 — creative agency pass)
-Layered on top of v3 rather than replacing it — same warm/organic feel, more
-autonomous life to the page.
-- **Magnetic tiles:** bento tiles subtly pull toward the cursor within a
-  ~130px radius (translate, not scale), released with a springy ease.
-  Disabled under prefers-reduced-motion and on coarse-pointer (touch)
-  devices.
-- **Scroll-velocity reactive text:** elements tagged `data-scroll-fx` skew
-  and blur proportional to how fast the page is currently scrolling, decaying
-  smoothly back to rest — reads as inertia, not a fixed per-position effect.
-- **Autonomous orbit field:** *(superseded in v6 — folded into the lava lamp
-  system below; three separate ambient-motion layers running at once was
-  part of what made the hero feel too busy.)*
-- **Flicker-hover:** the gradient "Tom" wordmark and nav logo get a brief
-  warm-toned flicker (opacity/brightness/saturation steps, not RGB glitch)
-  on hover — a candlelight flicker, not a broken-screen glitch, to stay on
-  the Hearthwood side of "glitchy."
-- **Distortion page transitions:** the existing SVG feTurbulence/
-  feDisplacementMap filter now also runs during the view-transition
-  fade, so navigating between pages has a subtle organic ripple instead of a
-  plain cross-fade. Progressive enhancement — falls back to the plain v3
-  cross-fade wherever the filter isn't supported.
+## Layout & Spacing
 
-## Theming — Hearthwood Light
-There is one CSS-custom-property-driven light theme. Tailwind's `@theme`
-registers the warm-paper tokens so utilities and hand-written components share
-the same source of truth. Do not restore the removed dark-mode toggle: the
-photographic almanac already carries its own authored day/night contrast
-treatment, while the surrounding site remains a stable editorial surface.
-The in-canvas Moon Lander continues to use a fixed space palette by design.
+- 4px base scale (4 / 8 / 12 / 16 / 24 / 32 / 48 / 64). No off-scale values.
+- Content column: `--site-max-w` (72rem, widening on very large screens per
+  the frontmatter) with fluid gutters. Sections breathe: major blocks are
+  separated by the clamp rhythm in the frontmatter, tiles get 24px padding,
+  note cards ~20px.
+- Section heads follow one pattern: mono kicker, display H2, an optional
+  muted standfirst, and a hairline rule under the whole head.
+- Hairlines are 1px `line`; editorial rules use the slightly deepened
+  color-mix of line and ink. Dotted leaders belong to index rows.
 
-## Outside — living almanac (v11)
+## Elevation & Depth
 
-A cinematic/editorial field report fixed to Breckenridge, Texas. The background
-is a 32-frame photographic atlas: clear, scattered, overcast, and storm weather
-families across night, predawn, sunrise, morning, noon, golden hour, sunset, and
-blue hour. Local solar calculations choose the authored moment; live Open-Meteo
-conditions choose its weather family.
+Depth comes from paper layering, not from heavy shadow:
 
-- **Photographic, not synthetic.** No CSS/SVG landscape, procedural cloud
-  volume, or baked celestial object. Two decoded raster slots hold only the
-  current and next plate and make a short opacity handoff near a solar boundary.
-- **Living celestial truth.** Local astronomy updates the daylight countdown,
-  textured Moon-phase portrait, and rolling 24-hour chart once a minute. The
-  fixed-camera plate has no calibrated bearing or field of view, so the browser
-  does not pretend to project a free-moving celestial body into it. The shared
-  SVG is data visualization only. Its window runs from six hours behind now to
-  eighteen hours ahead; strong above-horizon Sun and Moon curves become quiet
-  dotted continuations below the horizon and pass through a labelled midnight
-  without a calendar-day seam. A thin Open-Meteo temperature model shares the
-  same time axis in the chart's lower band and uses a minimum 12°F display
-  range so small fluctuations are not exaggerated. The formal language says
-  "above horizon" because weather and daylight still govern real-world
-  visibility.
-- **Sunset potential, not a promise.** The next real astronomical sunset is
-  sampled against low-, mid-, and high-cloud layers, rain probability, and
-  storm codes. The tested heuristic reports Promising, Mixed, Subtle, or
-  Obscured; incomplete layer data reports unavailable. It never claims a
-  colorful sunset or clear view as fact.
-- **Editorial hierarchy.** Location masthead → large current conditions →
-  sunset/sunrise countdown → paper-ledger Night Watch and fixed chart key →
-  rolling celestial and temperature field lines → lunar visibility sentence →
-  one ruled four-chapter ledger (Exposure, Air, Water, Sunset potential) → ISS
-  sentence. The Moon
-  portrait no longer floats over the photographed landscape. Local warm/dark
-  washes protect the copy without flattening the whole image. The desktop
-  calibration above 1080px uses a 1440×200 plot and a 680–760px band; tablet
-  retains 1440×240, while mobile retains its taller 600×240 plot and split
-  composition.
-- **Truthful location scope.** The old geolocation control is removed until
-  another location has its own atlas; Texas imagery must never be relabeled as
-  New York or another city.
-- **Mobile art direction.** A 460px cinematic scene hands off to Night Watch,
-  the full-width non-scrolling chart, and the ledger on warm paper. Supporting
-  type stays at least 12px and the chart uses a dedicated 600×240 coordinate
-  system. Every plate has real condition-aware crops at 720×960 for narrow
-  phones and 960×768 for wider mobile.
-- **Progressive enhancement.** The photographic solar moment, daylight
-  countdown, lunar phase, and celestial chart work with no network. The
-  current plate request starts before the low-priority Moon texture and
-  deferred ribbon/ISS work. Weather refreshes every 15 minutes; a fully
-  validated 30-minute snapshot can fill a repeat visit immediately and is
-  visibly labelled as a recent reading while the live refresh runs. ISS
-  remains optional.
+- Resting cards sit flat on the canvas with a 1px `line` border.
+- Hover lifts are small (−3 to −4px) with a warm, diffuse shadow, e.g. the
+  tile's `0 8px 30px -12px rgba(accent, 0.35)`.
+- Photographs sit on `mat-paper` mats with deep soft shadows
+  (`0 28px 60px -35px rgba(34, 26, 18, 0.55)`) and a slight rotation
+  (1–1.4°) that settles toward straight on hover.
+- A fixed SVG paper-grain overlay at 2.5% opacity textures the whole site.
+  It is the only full-page texture; do not add others.
+
+## Shapes
+
+A deliberate hybrid: **cards are soft, controls are sharp.**
+
+- Tiles, panels, and large features: 10px radius.
+- Buttons, inputs, small elements: 0–4px. Primary editorial buttons are
+  fully sharp-cornered.
+- Pills (999px) are reserved for the small tool buttons in the header and
+  for tiny badges. Nothing else goes pill-shaped.
+
+## Components
+
+States are part of the component. A component without its hover, focus, and
+current states defined is unfinished.
+
+- **Tile (bento card):** white surface, 1px `line` border, 10px radius,
+  24px padding. Hover: −3px lift, `surface-2` fill, gradient border glow
+  fades in, warm shadow. Transition 250–300ms with a gentle spring ease
+  (`cubic-bezier(0.34, 1.2, 0.64, 1)`).
+- **Featured tile:** the one gradient-filled tile in a grid; white text,
+  white-at-85% badges. Exactly one per view (see Colors).
+- **Note cards (sleeves):** translucent white sleeve surface, dashed 3px
+  accent left border, asymmetric radius (2px left, 10px right), mono meta
+  row top and bottom. Hover: −4px lift to solid surface.
+- **Buttons:** primary = ink fill, canvas text, mono 0.78rem, min-height
+  2.9rem, sharp corners; hover lifts −2px and the fill becomes
+  `accent-ink`. On dark panels use the light variant (paper fill, ink text;
+  hover fills `accent`). Gradient fill is an acceptable primary variant
+  where the view has no other gradient focal point.
+- **Text links:** ink text with a 1px accent underline (offset, animated
+  scaleX in nav). Prose links use `accent-ink` with a 1px underline.
+- **Badges/tags:** mono, uppercase, 0.75rem, `muted`. Live/active badges use
+  `signal-ink`. Nothing else gets the signal color.
+- **Kickers:** mono, uppercase, 0.11em tracking, weight 650, `accent-ink`.
+  Every section head and feature opens with one.
+- **Nav (glass header):** sticky, paper-glass (blur 14px, saturate 140%)
+  over a hairline bottom border. Desktop shows all destinations in mono;
+  phones keep `now` and `play` direct and fold the rest into a native
+  `index` disclosure. Current page: ink text plus the accent underline.
+- **Index rows:** number in `accent-ink` mono, display title, dotted leader,
+  italic muted note, accent arrow. Hover: +4px slide and a `surface-2` wash;
+  the arrow nudges up-right.
+- **Photo features & galleries:** images on `mat-paper` mats or thick mat
+  borders; art-gallery pieces get a small tape strip and a ±0.4° alternating
+  tilt; captions are mono, uppercase, muted, set under or over the image —
+  never in Inter, never centered on the photo itself except on the dark
+  photo-feature card, whose copy sits bottom-left over a bottom shade.
+- **Dark panels:** ink-filled blocks (rediscovery band, archive feature,
+  exhibit placard, game feature) invert the language: paper-colored text,
+  gold `#E7B568` kickers, light-variant buttons. Under the night theme they
+  become bordered surfaces instead of ink blocks.
+- **Focus (all interactive elements):** 2px solid `accent` outline, 2–4px
+  offset. Always visible, never removed, never replaced with a color change
+  alone.
+- **Skip link:** mono, ink block on canvas text, slides in on focus.
+
+## Motion
+
+Warm and alive, but disciplined. The governing principle: **composite,
+never repaint.**
+
+- Animate `transform` and `opacity` only. Never animate layout properties,
+  gradient angles, or `border-radius` under blur — each has caused visible
+  flicker here before and was removed for it.
+- Scroll reveal: rise 28px with a slight settle from scale 0.97, 700ms
+  `cubic-bezier(0.16, 1, 0.3, 1)`. No rotation, no skew, no blur.
+- Hero type is kinetic: words stagger in at 45ms intervals. Blocks do not
+  fade in as slabs.
+- Page transitions (Astro View Transitions): clean cross-fade plus an 8px
+  rise — 260ms out, 380ms in. No filter/distortion transitions.
+- Ambient life is contained: three small ember motes in the hero, a slowly
+  rotating sun mark (42s), a candlelight flicker on the wordmark's "Tom"
+  on hover only, and a 2.4s pulse on genuinely live indicators. No
+  full-page particle fields, no magnetic cursor effects, nothing that
+  moves the reading surface.
+- `prefers-reduced-motion` collapses everything to near-instant and stops
+  ambient animation. Every new animation ships with that behavior intact.
+
+## The Outside almanac
+
+The home page's living field report for Breckenridge, Texas, and the site's
+signature piece. Its rules are invariants, not style preferences:
+
+- **Photographic, not synthetic.** The background is an authored raster
+  atlas (weather family × solar moment). No CSS/SVG landscapes, procedural
+  clouds, or projected celestial bodies in the plate.
+- **Truthful data language.** The chart is data visualization and says so:
+  "above horizon," dotted continuations below it, a labelled midnight.
+  Sunset quality is a heuristic verdict (Promising / Mixed / Subtle /
+  Obscured / unavailable) — never stated as a promised outcome.
+- **Instrument-panel order:** masthead → current conditions → countdown →
+  Night Watch ledger and chart key → celestial/temperature chart → lunar
+  sentence → four-chapter ledger (Exposure, Air, Water, Sunset potential)
+  → ISS sentence. Supporting type never below 12px.
+- **Progressive enhancement:** solar moment, countdown, lunar phase, and
+  the chart work with no network; weather refreshes on a 15-minute cadence
+  and cached readings are labelled as recent, never passed off as live.
+- **Location scope is honest.** The atlas is Breckenridge's. Texas imagery
+  is never relabelled as another place; a new location needs its own atlas.
 
 ## Moon Lander (`/game`)
-A full canvas-based roguelite mini-game, styled to match Hearthwood rather
-than a typical neon arcade aesthetic — warm terrain fill, campfire-colored
-ship flame, moss/terracotta HUD accents, a gradient-shaded hull with cockpit
-glass and side fins. Ten hand-tuned levels of escalating difficulty (gravity,
-wind, terrain shape, fog-of-war, moving pads, drifting asteroids, and — in
-the last four levels — patrolling UFOs that telegraph and fire aimed shots),
-procedural terrain seeded per level so layout is consistent across runs, plus
-seeded decorative alien wildlife (little cow- and scurrier-shaped critters)
-grazing the surface, purely cosmetic. Landing successfully offers a pick of
-1-of-3 roguelite upgrades that persist for the rest of the run; crashing ends
-the run and shows a stats recap. All sound — SFX plus a slow, evolving
-ambient score in the spirit of old Metroid Prime environmental music (sub
-drone, filtered pad, sparse metallic pings, synthetic reverb) — is
-synthesized live via the Web Audio API, no audio files; a mute toggle
-persists via localStorage. Touch controls appear automatically on
-narrow/coarse-pointer viewports, canvas height clamps on short/landscape
-mobile screens, and the game's tile is excluded from the site-wide
-magnetic-hover effect so the viewport itself never drifts with the cursor
-mid-flight. Keyboard (arrows/WASD/space) is primary on desktop.
 
-**Selfie cockpit (v6):** a "take a pilot selfie" link on the title screen
-opens a circular live camera preview (`getUserMedia`, mirrored like a real
-mirror); "Snap" crops the frame to a circle and stores it in memory for the
-session. The ship's hull was redesigned from a plain triangle to a bulbous
-dome specifically to give the cockpit window room to be large enough that
-the selfie actually reads as a face during flight, not a decal. No camera →
-falls back to a simple helmet-silhouette default. "Change photo" retakes;
-otherwise the same photo carries across levels and across restarts within
-the session (not persisted to disk/localStorage — intentionally session-only).
+Styled to Hearthwood, not to neon-arcade convention: warm terrain, a
+campfire-colored flame, moss/terracotta HUD accents, and the site's gradient
+on the hull. The in-canvas palette is fixed (it does not follow sky themes)
+— the one sanctioned exception, because the canvas is a night sky by
+subject. The game's tile is excluded from site-wide hover motion so the
+viewport never drifts mid-flight. Sound is synthesized live (Web Audio, no
+audio files), with separate persisted SFX and music toggles.
 
-## v7 — Professional polish pass (2026-07-01)
+## Imagery & voice
 
-**Motion principle: composite, never repaint.** Every ambient animation now
-animates `transform`/`opacity` only (GPU-composited). Removed the three
-flash/stutter sources: (1) hero lava-lamp blobs no longer animate
-`border-radius` under a 46px container blur — softness is baked into each
-blob's radial gradient, shapes are static, only long-period (30–48s)
-transform drift remains; (2) the animated Houdini `@property` gradient angle
-on `.gradient-text` is gone — fixed 135° gradient (animating it repainted
-the clipped text every frame, a known flicker source); (3) `flicker-hover`
-and scroll-velocity skew/blur removed entirely — deliberate flicker reads as
-a defect, not a flourish. Scroll reveals lost their rotate() tilt; page
-transitions are a clean fade + rise with no SVG turbulence displacement.
+- **Photographs are Tom's own.** Site imagery is photos Tom took himself —
+  his latte art, his cards in his hand. No stock, no screenshots, no
+  duplicates, no digital card renders.
+- Project pages open with an "explain it like I'm 5" section, then a
+  section in Pip's own words on why the piece exists and why it interested
+  Pip. That structure is part of the design language.
+- Copy voice matches the tokens: plain, warm, specific. Labels say what the
+  thing is; data is stated as measured, with its limits named.
 
-**Outside widget as instrument panel.** One header row (live dot, location,
-opt-in location button) → current conditions (large temp + condition +
-feels/H/L, then a hairline-divided six-cell stat strip: humidity, wind, UV,
-rain, clouds, moon) → two matching sky charts. The ISS chart now plots the
-real predicted pass: a static trajectory whose apex height is the pass's
-peak elevation on the same scale as the dashed reference dome (90° = dome
-top), with rise/set compass labels and times. The old ping-pong animated
-dot (pure decoration) is gone. Sun chart gained sunrise/sunset time labels.
+## Responsive behavior
 
-**Moon Lander v7.** Fixed the moving-pad bug (pad travel origin was mutated
-alongside the pad edges, so the reversal check never fired and the pad slid
-under the terrain — the pad now ping-pongs across a pre-flattened corridor
-it can never leave). All 10 levels re-audited: fog levels don't stack UFOs,
-pad-travel corridors are clamped inside canyon floors, terrain blends into
-pad edges instead of cliffing. Upgrade system expanded to 12, each with an
-explicit tradeoff (weight → gravity, power draw → fuel burn, handling →
-rotation/wind) shown as ▲/▼ lines on the pick cards; benefits always
-outweigh costs, and stat clamps keep stacked drawbacks from ever bricking
-the ship. New: Storm Dampeners, Fuel Scoop, Precision Jets, scanner
-guidance line that punches through fog, and an on-canvas wind indicator.
+- Breakpoints in use: 1023px (hero/feature grids stack), 900px (header
+  switches to the mobile index), 760/700px (editorial grids single-column),
+  440px (galleries single-column, viewer goes full-screen).
+- Mobile keeps the editorial hierarchy — display type scales by clamp, it
+  does not shrink into a different design. The Outside section has its own
+  authored mobile composition (cinematic scene → Night Watch → full-width
+  chart → ledger on paper) rather than a squeezed desktop layout.
+- Touch targets: nav links and buttons hold ~2.25–2.9rem minimum heights;
+  the game shows touch controls on narrow or coarse-pointer viewports.
 
-## v8 — Moon Lander overhaul (2026-07-01)
+## Accessibility
 
-Endless roguelite: the fixed 10-level array is now a deterministic procedural
-generator (`levelConfigFor(idx, difficulty)`) — pressures unlock on a schedule
-(wind → asteroids → canyon → moving pads → fog → UFOs), ramp over ~15 levels,
-then creep forever under hard caps. Three difficulty modes (Cadet/Pilot/Ace)
-retune gravity, wind, pad width, hazard counts, and landing tolerances in
-parallel; best level persists per mode in localStorage.
+- Contrast: body text is `ink` on paper; secondary text is `muted` and
+  nothing lighter sets text. Colored text uses the `-ink` variants. The
+  theme contrast check (`npm run check:contrast`) must pass on any token
+  change.
+- Focus rings per Components. Keyboard semantics are native (`details`,
+  real links and buttons) — do not rebuild them as divs.
+- Reduced motion per Motion. Live regions and the skip link follow the
+  patterns already in `src/styles/a11y-fallbacks.css` and the layout.
 
-Mobile-first sizing: canvas fills its container (full-bleed through the page
-gutters below 720px), goes taller on portrait (aspect 1.15 vs 0.62), and the
-ship render/collision scale (1.35–1.8x) tracks canvas width so it reads
-everywhere. Touch buttons enlarged.
+## Do's and Don'ts
 
-Reactive pilot: selfie eyes/mouth located once at capture via the FaceDetector
-API (proportional fallback — the capture UI centers the face), then the
-cockpit re-renders expressions live by resampling photo regions: bulged eyes +
-dropped jaw under thrust, squinted eyes + lifted mouth corners on touchdown
-(1.25s celebration with confetti before the upgrade pick). The default
-no-selfie pilot is a cartoon face with the same three moods.
+**Do**
+- Build from the tokens in `global.css`; add a token before adding a value.
+- Use `-ink` variants for any colored text; keep `signal` for live states.
+- Give every interactive element its hover, focus, and current states.
+- Keep one gradient focal point per view.
+- Photograph, don't synthesize, when the subject is the real world.
+- Update this file in the same change as any token or component change.
 
-Graphics: twinkling starfield + seeded planet (some ringed) + background ridge
-silhouette per level, platform-style pad with deck hatching and blinking
-beacons, layered flame with radial glow, ground dust when thrusting low,
-screen shake on impacts, level intro banner listing the level's hazards.
+**Don't**
+- No dark-mode toggle, no additional themes beyond the sky system.
+- No Google Fonts or any external font request.
+- No cool colors, gray shadows, or pure black.
+- No animated gradient angles, no layout-property animation, no full-page
+  particle fields, no magnetic/tilt hover gimmicks on reading surfaces.
+- No `faint` text, no sub-12px functional mono, no centered body prose.
+- No stock imagery, no screenshots as site photography.
+- No hardcoded hex in components — tokens or the named dark-panel
+  exceptions only.
 
-Audio: thrust is now looped noise through an LFO-wobbled bandpass + sub osc
-(was a bare lowpassed sawtooth — the "low hum"). Landing/crash/laser one-shots
-have real envelopes. Music adds minor-add9 chord swells and pentatonic plucks
-through a feedback delay over the existing drone/reverb. SFX and music have
-SEPARATE toggles (🔊/🎵) persisted as lander-sfx / lander-music (legacy
-lander-muted migrates).
+## Known gaps & exceptions
 
-## v9 — Bigger pilot, fair fog, rarity powerups (2026-07-01)
-
-Ship scale raised to 1.6–2.3x (canvas-width scaled) with a ~30px cockpit so
-the live pilot expressions are unmissable. Fog reworked from "near-black wall
-with a small hole" to a fair veil: lighter (0.74 vs 0.88), bigger visibility
-bubble (~240px+), terrain silhouette faintly readable through it, and the
-pad's beacon lights pulse through the murk. Scanner remains the hard counter.
-
-Upgrades: 19 total across five rarity tiers — common (tan), uncommon (green),
-rare (blue), epic (purple), legendary (gold) — with weighted drops
-(100/55/22/9/3.5; owned upgrades roll at half weight). Rare+ cards render
-with tier-colored borders and glow; a fanfare sting plays when one is
-offered (bigger for epic, full shimmer for legendary). New wacky powerups:
-Jalapeño Injectors (rare — +30% thrust, spicy-green exhaust / +12% burn),
-Boomerang Hull (rare — bounce off terrain once per level / −15 fuel per
-bounce), Alien Embassy Plates (rare — UFOs hold fire and run green lights /
-gravity +5%), Chrono Crystal (epic — world runs 75% speed below 120m / fuel
-drains at full speed), Overdrive Core (epic — +55% thrust +20% rotation /
-+22% burn), Phoenix Feather (legendary — one golden-flash revive per run /
-−10 max fuel), Star Core (legendary — all stats +12%, gravity −8%, golden
-aura / UFO shots 20% faster). All crash paths route through a single
-destroyShip() so the Phoenix intercepts terrain, asteroid, and projectile
-deaths alike.
-
-## v10 — Volume, worldwide leaderboard, ship modules, achievements, Hangar Shop (2026-07-01)
-
-Sound: independent volume sliders for SFX and music (below the canvas, next
-to the mute toggles), persisted as lander-sfx-vol / lander-music-vol and
-applied through per-channel master gain buses.
-
-Global leaderboard: a pre-bundled Netlify Function (netlify/functions/
-scores.mjs, esbuild + @netlify/blobs, strong consistency) serves GET/POST
-/api/scores backed by Netlify Blobs. One row per pilot name+difficulty
-(keeps best), top 100 stored, top 25 served. Client: post from the crash
-screen (pilot name persisted), browse from the start screen; degrades
-gracefully to local bests if the endpoint is unreachable. CRITICAL deploy
-note: manual deploys replace everything, so every deploy zip MUST include
-netlify.toml + the bundled function or the API vanishes.
-
-Ship modules: every owned upgrade adds visible hardware — saddle tanks,
-aux nozzles, belly magnet, spinning gyro ring, slung anchor, shoulder dish,
-feathered struts, chute pack, vent slats, nose intake, RCS pods, jalapeño
-decal, boomerang chevron, embassy antenna (pulsing green orb), orbiting
-chrono crystal, glowing overdrive core, gold feather decal, spinning nose
-star, and an idle shield shimmer.
-
-Achievements: 15, persisted locally, +25✨ each, unlocked via landings,
-milestones (5/10/20, Ace-5), style (feather touch, bullseye, fumes,
-time-lord), and events (legendary pull, phoenix revive, bounce, selfie).
-In-canvas toast queue announces unlocks.
-
-Hangar Shop: cosmetics bought with Stardust earned per landing
-((5 + 2×level) × difficulty multiplier; achievements pay a bonus) — 6 hull
-paints, 6 thruster trails (incl. animated Prism rainbow and Stardust), 4 sky
-themes that recolor sky/stars/planet. Owned/equipped persisted locally.
-Real-money Stardust packs are deliberately NOT wired: that requires a
-payment provider account only Adam can create; the catalog/price data model
-is ready for it.
-
-## v10.1 — Fog removed, bigger playfield, shop scroll fix (2026-07-01)
-
-Fog is disabled (config plumbing, overlay renderer, and beacon-pulse code all
-kept dormant for a future gentler variant); level 8 renamed Ashen Fog →
-Ashen Plains; Scanner re-described as the pad guidance line. Playfield now
-spans the full page column (max-w-4xl wrapper removed) with the canvas cap
-raised 1000 → 1200px. Fixed the overlay clipping that truncated the Hangar
-Shop: flex items-center clips the top of overflowing content, so the overlay
-now centers via m-auto on the child, which keeps tall screens fully
-scrollable.
+- The family section carries its own stylesheets (`family.css`,
+  `shared-family.css`) and a password gate; it follows this spec's palette
+  but predates parts of the component language.
+- A few dark authored surfaces (image viewer, game feature panel, card
+  type-faces) use literal hex values; they are listed under Colors as
+  sanctioned exceptions, not a pattern to extend.
+- The Sunroom pieces (solar/workbench styles) are experimental project
+  surfaces with their own stylesheets; they borrow tokens but are not
+  templates for site pages.
