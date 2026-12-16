@@ -460,7 +460,7 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       color: var(--color-ink);
       background: var(--color-surface);
       border: 1px solid var(--color-line);
-      border-radius: 12px;
+      border-radius: 10px;
       box-shadow:
         0 28px 70px -24px rgba(22, 16, 10, 0.42),
         0 2px 6px rgba(22, 16, 10, 0.12);
@@ -470,14 +470,14 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       animation: coffee-viewer-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .editorial-viewer--ceramic::backdrop {
-      background: rgba(24, 18, 12, 0.62);
+      background: rgba(34, 26, 18, 0.62);
       backdrop-filter: blur(6px);
     }
     .editorial-viewer--ceramic[open]::backdrop {
       animation: coffee-viewer-backdrop-in 180ms ease-out both;
     }
     :global(:root[data-sky-theme="night"]) .editorial-viewer--ceramic::backdrop {
-      background: rgba(8, 11, 16, 0.82);
+      background: rgba(17, 22, 31, 0.82);
     }
     .editorial-viewer--ceramic .editorial-viewer__bar,
     .editorial-viewer--ceramic .editorial-viewer__nav {
@@ -496,7 +496,7 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       color: var(--color-ink);
       background: var(--color-surface-2);
       border: 1px solid var(--color-line);
-      border-radius: 6px;
+      border-radius: 4px;
       font-family: var(--font-mono);
       font-size: 0.74rem;
       letter-spacing: 0.04em;
@@ -525,7 +525,7 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       padding: clamp(0.5rem, 1.8vw, 1.15rem);
       display: grid;
       place-items: center;
-      border-radius: 8px;
+      border-radius: 10px;
       border: 1px solid var(--color-line);
       background: var(--mat-paper, var(--color-surface-2));
       box-shadow: inset 0 1px 0 color-mix(in oklch, var(--color-canvas) 60%, transparent);

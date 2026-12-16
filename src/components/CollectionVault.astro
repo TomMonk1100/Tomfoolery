@@ -808,7 +808,7 @@ const clientPayload = JSON.stringify({
     padding: 0;
     border: 0;
     background: transparent;
-    border-radius: 8px;
+    border-radius: 10px;
     overflow: hidden;
     aspect-ratio: 245 / 342;
     cursor: pointer;
@@ -1086,7 +1086,7 @@ const clientPayload = JSON.stringify({
     align-items: center;
     gap: 0.85rem;
     padding: 0.85rem 0.95rem;
-    border-radius: 12px;
+    border-radius: 10px;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
     text-align: left;
@@ -1120,7 +1120,7 @@ const clientPayload = JSON.stringify({
     height: 56px;
     object-fit: cover;
     border-radius: 4px;
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.24);
+    box-shadow: 0 4px 10px rgba(34, 26, 18, 0.24);
     left: calc(var(--i) * 12px);
     transform: rotate(calc((var(--i) - 1) * 8deg));
   }
@@ -1178,16 +1178,16 @@ const clientPayload = JSON.stringify({
   .card-lightbox {
     padding: 0;
     border: 1px solid var(--color-line);
-    border-radius: 16px;
+    border-radius: 10px;
     background: var(--color-surface);
     color: var(--color-ink);
     max-width: min(760px, 94vw);
     width: 100%;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 24px 64px rgba(34, 26, 18, 0.45);
   }
 
   .card-lightbox::backdrop {
-    background: rgba(10, 14, 22, 0.74);
+    background: rgba(34, 26, 18, 0.74);
     backdrop-filter: blur(4px);
   }
 
@@ -1216,10 +1216,10 @@ const clientPayload = JSON.stringify({
   .card-lightbox__art {
     position: relative;
     aspect-ratio: 245 / 342;
-    border-radius: 12px;
+    border-radius: 10px;
     overflow: hidden;
     background: var(--color-surface-2);
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 12px 28px rgba(34, 26, 18, 0.28);
     transition: transform 160ms ease-out;
   }
 

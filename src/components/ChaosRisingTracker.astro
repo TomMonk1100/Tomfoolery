@@ -184,7 +184,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
           const dist = 30 + Math.random() * 48;
           dot.style.cssText = `
             position:fixed; left:${rect.left + rect.width * 0.5}px; top:${rect.top + rect.height * 0.5}px;
-            width:6px; height:6px; border-radius:${i % 2 ? '50%' : '1px'};
+            width:6px; height:6px; border-radius:${i % 2 ? '50%' : '2px'};
             background:${colors[i % colors.length]}; pointer-events:none; z-index:9999;
             transition: transform 680ms cubic-bezier(.15,.85,.3,1), opacity 680ms ease;
           `;
@@ -239,7 +239,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     position: relative;
     display: grid;
     grid-template-columns: 14px minmax(0, 1fr);
-    border-radius: 14px;
+    border-radius: 10px;
     overflow: hidden;
     border: 1px solid var(--color-line);
     background: var(--color-surface);
@@ -247,12 +247,12 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   }
 
   .tactile-binder__spine {
-    background: linear-gradient(180deg, var(--color-accent), #8f4320);
-    box-shadow: inset -2px 0 6px rgba(0, 0, 0, 0.25);
+    background: linear-gradient(180deg, var(--color-accent), var(--color-accent-ink));
+    box-shadow: inset -2px 0 6px rgba(34, 26, 18, 0.25);
   }
 
   .tactile-binder__spine--done {
-    background: linear-gradient(180deg, var(--color-accent-2), #3f552d);
+    background: linear-gradient(180deg, var(--color-accent-2), var(--color-moss-ink));
   }
 
   .tactile-binder__inner {
@@ -335,8 +335,8 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     width: 52px;
     height: 73px;
     object-fit: cover;
-    border-radius: 5px;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+    border-radius: 4px;
+    box-shadow: 0 6px 14px rgba(34, 26, 18, 0.28);
     top: 4px;
     left: calc(var(--i) * 18px);
     transform: rotate(calc((var(--i) - 1) * 8deg));
@@ -389,7 +389,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   .chase-pocket {
     min-width: 2.75rem;
     height: 3.4rem;
-    border-radius: 5px;
+    border-radius: 4px;
     border: 1.5px dashed color-mix(in srgb, var(--color-accent) 45%, var(--color-line));
     background: color-mix(in srgb, var(--color-surface-2) 70%, transparent);
     display: grid;
