@@ -365,3 +365,17 @@ describe("login throttle (pen test F1)", () => {
     expect(right.status).toBe(303);
   });
 });
+
+describe("gate page security headers", () => {
+  it("gatePage carries CSP frame protection, nosniff, and referrer policy", async () => {
+    const res = gatePage("/family");
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("default-src 'none'");
+    expect(res.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("referrer-policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
+  });
+});

@@ -159,8 +159,7 @@ export function throttledPage(retryAfterSeconds: number): Response {
   return new Response(html, {
     status: 429,
     headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "private, no-store",
+      ...GATE_PAGE_HEADERS,
       "retry-after": String(retryAfterSeconds),
     },
   });
@@ -200,6 +199,23 @@ export function safeNextPath(raw: string | null | undefined): string {
   if (pathname === AUTH_PATH) return "/family";
   return clean;
 }
+
+/**
+ * Security headers for the pages this function generates itself (gate,
+ * throttle, not-configured). netlify.toml's [[headers]] rules do NOT apply
+ * to edge-function-generated responses — verified live 2026-12-16: the
+ * deployed gate page carried HSTS only. These pages are self-contained
+ * (one inline <style>, one same-origin form), so their CSP can be strict.
+ */
+const GATE_PAGE_HEADERS: Record<string, string> = {
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "private, no-store",
+  "content-security-policy":
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'self'; base-uri 'none'",
+  "x-frame-options": "SAMEORIGIN",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+};
 
 function escapeHtml(s: string): string {
   return s
@@ -272,10 +288,7 @@ export function gatePage(nextPath: string, failed = false): Response {
 </html>`;
   return new Response(html, {
     status: 401,
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "private, no-store",
-    },
+    headers: { ...GATE_PAGE_HEADERS },
   });
 }
 
@@ -288,10 +301,7 @@ function notConfiguredPage(): Response {
       "</body></html>",
     {
       status: 503,
-      headers: {
-        "content-type": "text/html; charset=utf-8",
-        "cache-control": "private, no-store",
-      },
+      headers: { ...GATE_PAGE_HEADERS },
     },
   );
 }
