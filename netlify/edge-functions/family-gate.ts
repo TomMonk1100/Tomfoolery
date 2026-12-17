@@ -66,13 +66,58 @@ export default async function handler(
   context: EdgeContext,
 ): Promise<Response> {
   const password = Netlify.env.get("FAMILY_PAGE_PASSWORD") ?? "";
+  // TEMPORARY diagnostic (2026-12-16, F1 live-verification): the first
+  // deployed throttle never engaged live. The x-gate-throttle-debug header
+  // on auth responses reports where the chain breaks — no IP, store
+  // construction error, or a named store-op error. Remove once diagnosed.
+  let debug = "no-ip";
   let throttle: ThrottleOptions | undefined;
   if (context.ip) {
+    debug = "ip-ok";
     try {
-      throttle = { store: blobsThrottleStore(), clientKey: context.ip };
-    } catch {
+      const raw = blobsThrottleStore();
+      debug = "store-created";
+      const store: ThrottleStore = {
+        async get(key: string) {
+          try {
+            return await raw.get(key);
+          } catch (e) {
+            debug = `get-error:${(e as Error).name}`;
+            throw e;
+          }
+        },
+        async set(key: string, record: ThrottleRecord) {
+          try {
+            await raw.set(key, record);
+          } catch (e) {
+            debug = `set-error:${(e as Error).name}`;
+            throw e;
+          }
+        },
+        async delete(key: string) {
+          try {
+            await raw.delete(key);
+          } catch (e) {
+            debug = `delete-error:${(e as Error).name}`;
+            throw e;
+          }
+        },
+      };
+      throttle = { store, clientKey: context.ip };
+    } catch (e) {
+      debug = `ctor-error:${(e as Error).name}`;
       throttle = undefined;
     }
   }
-  return gateResponse(request, password, () => context.next(), throttle);
+  const response = await gateResponse(
+    request,
+    password,
+    () => context.next(),
+    throttle,
+  );
+  const url = new URL(request.url);
+  if (url.pathname === "/family/__auth") {
+    response.headers.set("x-gate-throttle-debug", debug);
+  }
+  return response;
 }
