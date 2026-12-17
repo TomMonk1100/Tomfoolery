@@ -32,6 +32,8 @@ import {
  * spread across edge isolates still counts against one record. Any Blobs
  * error degrades to "no throttle" (the lib also swallows store errors);
  * the password check itself never depends on the store.
+ * Verified live 2026-12-16: 10 junk attempts from one IP returned 401,
+ * the 11th and 12th returned 429 with Retry-After 900.
  */
 function blobsThrottleStore(): ThrottleStore {
   const store = getStore({
@@ -66,58 +68,13 @@ export default async function handler(
   context: EdgeContext,
 ): Promise<Response> {
   const password = Netlify.env.get("FAMILY_PAGE_PASSWORD") ?? "";
-  // TEMPORARY diagnostic (2026-12-16, F1 live-verification): the first
-  // deployed throttle never engaged live. The x-gate-throttle-debug header
-  // on auth responses reports where the chain breaks — no IP, store
-  // construction error, or a named store-op error. Remove once diagnosed.
-  let debug = "no-ip";
   let throttle: ThrottleOptions | undefined;
   if (context.ip) {
-    debug = "ip-ok";
     try {
-      const raw = blobsThrottleStore();
-      debug = "store-created";
-      const store: ThrottleStore = {
-        async get(key: string) {
-          try {
-            return await raw.get(key);
-          } catch (e) {
-            debug = `get-error:${(e as Error).name}`;
-            throw e;
-          }
-        },
-        async set(key: string, record: ThrottleRecord) {
-          try {
-            await raw.set(key, record);
-          } catch (e) {
-            debug = `set-error:${(e as Error).name}`;
-            throw e;
-          }
-        },
-        async delete(key: string) {
-          try {
-            await raw.delete(key);
-          } catch (e) {
-            debug = `delete-error:${(e as Error).name}`;
-            throw e;
-          }
-        },
-      };
-      throttle = { store, clientKey: context.ip };
-    } catch (e) {
-      debug = `ctor-error:${(e as Error).name}`;
+      throttle = { store: blobsThrottleStore(), clientKey: context.ip };
+    } catch {
       throttle = undefined;
     }
   }
-  const response = await gateResponse(
-    request,
-    password,
-    () => context.next(),
-    throttle,
-  );
-  const url = new URL(request.url);
-  if (url.pathname === "/family/__auth") {
-    response.headers.set("x-gate-throttle-debug", debug);
-  }
-  return response;
+  return gateResponse(request, password, () => context.next(), throttle);
 }
