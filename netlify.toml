@@ -54,3 +54,27 @@
   from = "/retreats/*"
   to = "/now"
   status = 301
+
+# Security headers (pen test 2026-12-16, F2). The CSP is fitted to what the
+# built site actually loads: Astro ships inline scripts/styles on most
+# pages (hence 'unsafe-inline' for script/style — the policy's real teeth
+# here are frame-ancestors, object-src, base-uri and form-action), fonts
+# are self-hosted via @fontsource, and the only external images are the
+# Pokemon card CDNs. HSTS is already sent by Netlify and is left as is.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.scrydex.com https://images.pokemontcg.io; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    X-Frame-Options = "SAMEORIGIN"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# The Sveltia CMS at /admin/ loads its app from unpkg and talks to the
+# GitHub API, so it gets its own CSP (later, more specific rules override
+# the sitewide Content-Security-Policy for these paths). The other
+# hardening headers from the sitewide block still apply.
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.github.com https://unpkg.com; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"

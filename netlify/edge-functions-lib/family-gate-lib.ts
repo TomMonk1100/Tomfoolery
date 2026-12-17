@@ -9,7 +9,7 @@
 export const COOKIE_NAME = "__Host-tf-family";
 const GATE_CONTEXT = "tomfoolery-family-gate-v1";
 const AUTH_PATH = "/family/__auth";
-const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // one year
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days (pen test 2026-12-16, F3)
 
 const encoder = new TextEncoder();
 
@@ -52,6 +52,118 @@ export async function passwordMatches(
   if (!attempt || !password) return false;
   const [a, b] = await Promise.all([sha256Hex(attempt), sha256Hex(password)]);
   return timingSafeEqual(a, b);
+}
+
+/**
+ * Login throttling (pen test 2026-12-16, F1). The store is supplied by the
+ * edge-function wiring (Netlify Blobs in production, an in-memory fake in
+ * tests); this module stays dependency-free. Policy: THROTTLE_MAX_FAILS
+ * failed attempts from one client key inside THROTTLE_WINDOW_MS lock that
+ * key out for THROTTLE_LOCKOUT_MS. A successful login clears the record.
+ * All store errors are swallowed by gateResponse — throttling is
+ * best-effort and must never break or weaken the gate itself.
+ */
+export interface ThrottleRecord {
+  fails: number;
+  windowStart: number;
+  lockedUntil: number;
+}
+
+export interface ThrottleStore {
+  get(key: string): Promise<ThrottleRecord | null>;
+  set(key: string, record: ThrottleRecord): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
+export interface ThrottleOptions {
+  store: ThrottleStore;
+  /** Identifies the client (an IP address in production). Hashed before use as a store key. */
+  clientKey: string;
+  /** Injectable clock for tests; defaults to Date.now(). */
+  now?: number;
+}
+
+export const THROTTLE_MAX_FAILS = 10;
+export const THROTTLE_WINDOW_MS = 15 * 60 * 1000;
+export const THROTTLE_LOCKOUT_MS = 15 * 60 * 1000;
+
+/** Store key for a client: a hash, so raw IPs are never persisted. */
+export async function throttleKeyFor(clientKey: string): Promise<string> {
+  return `ip-${await sha256Hex(clientKey)}`;
+}
+
+/** Milliseconds of lockout remaining, or 0 when the client may try. */
+export function lockoutRemainingMs(
+  record: ThrottleRecord | null,
+  now: number,
+): number {
+  if (!record) return 0;
+  return Math.max(0, record.lockedUntil - now);
+}
+
+/** The record after one more failed attempt at `now`. */
+export function recordFailure(
+  record: ThrottleRecord | null,
+  now: number,
+): ThrottleRecord {
+  if (!record || now - record.windowStart >= THROTTLE_WINDOW_MS) {
+    return { fails: 1, windowStart: now, lockedUntil: 0 };
+  }
+  const fails = record.fails + 1;
+  return {
+    fails,
+    windowStart: record.windowStart,
+    lockedUntil:
+      fails >= THROTTLE_MAX_FAILS ? now + THROTTLE_LOCKOUT_MS : record.lockedUntil,
+  };
+}
+
+/** The "too many attempts" page, shown while a client key is locked out. */
+export function throttledPage(retryAfterSeconds: number): Response {
+  const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Family — private · Tomfoolery</title>
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: #FAF6EE; color: #2E2A23;
+    font-family: ui-sans-serif, system-ui, sans-serif; padding: 1.5rem;
+  }
+  .gate {
+    width: min(26rem, 100%); background: #FFFDF8;
+    border: 1px solid #E4DCCB; border-radius: 14px;
+    padding: 2rem; box-shadow: 0 12px 40px rgba(80, 66, 40, .10);
+  }
+  .kicker {
+    font-family: ui-monospace, monospace; font-size: .72rem;
+    letter-spacing: .22em; text-transform: uppercase; color: #8A7A5C;
+  }
+  h1 { font-size: 1.4rem; margin: .6rem 0 .4rem; }
+  p { font-size: .92rem; line-height: 1.55; color: #5C5344; margin: 0; }
+</style>
+</head>
+<body>
+  <main class="gate">
+    <span class="kicker">Tomfoolery</span>
+    <h1>Too many attempts</h1>
+    <p>There have been several incorrect password attempts. Please wait about ${minutes} minute${minutes === 1 ? "" : "s"} and try again.</p>
+  </main>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 429,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "private, no-store",
+      "retry-after": String(retryAfterSeconds),
+    },
+  });
 }
 
 export function parseCookies(header: string | null): Record<string, string> {
@@ -199,6 +311,7 @@ export async function gateResponse(
   request: Request,
   password: string,
   next: () => Promise<Response>,
+  throttle?: ThrottleOptions,
 ): Promise<Response> {
   // Fail closed: without a configured password nobody reads anything.
   if (!password) return notConfiguredPage();
@@ -206,6 +319,26 @@ export async function gateResponse(
   const url = new URL(request.url);
 
   if (url.pathname === AUTH_PATH && request.method === "POST") {
+    // Throttle check first: a locked-out client gets 429 even with the
+    // right password, so the lockout can't be probed around. Store errors
+    // skip throttling entirely — the gate decision below is unaffected.
+    let throttleKey: string | null = null;
+    let throttleRecord: ThrottleRecord | null = null;
+    const now = throttle?.now ?? Date.now();
+    if (throttle) {
+      try {
+        throttleKey = await throttleKeyFor(throttle.clientKey);
+        throttleRecord = await throttle.store.get(throttleKey);
+        const remainingMs = lockoutRemainingMs(throttleRecord, now);
+        if (remainingMs > 0) {
+          return throttledPage(Math.ceil(remainingMs / 1000));
+        }
+      } catch {
+        throttleKey = null;
+        throttleRecord = null;
+      }
+    }
+
     let form: FormData;
     try {
       form = await request.formData();
@@ -215,6 +348,13 @@ export async function gateResponse(
     const attempt = String(form.get("password") ?? "");
     const nextPath = safeNextPath(String(form.get("next") ?? "/family"));
     if (await passwordMatches(attempt, password)) {
+      if (throttle && throttleKey) {
+        try {
+          await throttle.store.delete(throttleKey);
+        } catch {
+          // Best effort: a stale failure record is not a gate failure.
+        }
+      }
       const response = new Response(null, {
         status: 303,
         headers: {
@@ -227,6 +367,16 @@ export async function gateResponse(
         buildAuthCookie(await expectedCookieValue(password)),
       );
       return response;
+    }
+    if (throttle && throttleKey) {
+      try {
+        await throttle.store.set(
+          throttleKey,
+          recordFailure(throttleRecord, now),
+        );
+      } catch {
+        // Best effort: throttling must never break the gate response.
+      }
     }
     return gatePage(nextPath, true);
   }

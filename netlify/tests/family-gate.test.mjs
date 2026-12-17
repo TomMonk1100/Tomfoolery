@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   COOKIE_NAME,
+  THROTTLE_MAX_FAILS,
   buildAuthCookie,
   expectedCookieValue,
   gatePage,
   gateResponse,
+  lockoutRemainingMs,
   parseCookies,
   passwordMatches,
+  recordFailure,
   safeNextPath,
+  throttleKeyFor,
   timingSafeEqual,
 } from "../edge-functions-lib/family-gate-lib.ts";
 
@@ -226,5 +230,138 @@ describe("gateResponse", () => {
     expect(res.status).toBe(401);
     expect(res.headers.get("set-cookie")).toBeNull();
     expect(await res.text()).toContain("didn\u2019t match");
+  });
+});
+
+describe("buildAuthCookie lifetime (pen test F3)", () => {
+  it("expires after 30 days, not a year", () => {
+    const c = buildAuthCookie("abc123");
+    expect(c).toContain("Max-Age=2592000");
+    expect(c).not.toContain("Max-Age=31536000");
+  });
+});
+
+describe("login throttle (pen test F1)", () => {
+  const T0 = 1_700_000_000_000;
+
+  function memoryStore() {
+    const map = new Map();
+    return {
+      map,
+      async get(key) {
+        return map.get(key) ?? null;
+      },
+      async set(key, record) {
+        map.set(key, record);
+      },
+      async delete(key) {
+        map.delete(key);
+      },
+    };
+  }
+
+  function postForm(fields) {
+    return new Request("https://tommuncie.com/family/__auth", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(fields),
+    });
+  }
+
+  const next = async () => new Response("secret content", { status: 200 });
+
+  it("recordFailure locks on the Nth failure inside the window", () => {
+    let rec = null;
+    for (let i = 0; i < THROTTLE_MAX_FAILS - 1; i++) {
+      rec = recordFailure(rec, T0 + i * 1000);
+      expect(lockoutRemainingMs(rec, T0 + i * 1000)).toBe(0);
+    }
+    rec = recordFailure(rec, T0 + 10_000);
+    expect(lockoutRemainingMs(rec, T0 + 10_000)).toBeGreaterThan(0);
+  });
+
+  it("recordFailure starts a fresh window after the old one expires", () => {
+    const old = { fails: 9, windowStart: T0, lockedUntil: 0 };
+    const rec = recordFailure(old, T0 + 16 * 60 * 1000);
+    expect(rec.fails).toBe(1);
+    expect(rec.lockedUntil).toBe(0);
+  });
+
+  it("throttleKeyFor hashes the client key", async () => {
+    const key = await throttleKeyFor("203.0.113.7");
+    expect(key).not.toContain("203.0.113.7");
+    expect(key).toMatch(/^ip-[0-9a-f]{64}$/);
+  });
+
+  it("returns 429 after THROTTLE_MAX_FAILS wrong passwords, even for the right one", async () => {
+    const store = memoryStore();
+    const throttle = { store, clientKey: "203.0.113.7", now: T0 };
+    for (let i = 0; i < THROTTLE_MAX_FAILS; i++) {
+      const res = await gateResponse(
+        postForm({ password: "wrong", next: "/family" }),
+        PASSWORD,
+        next,
+        throttle,
+      );
+      expect(res.status).toBe(401);
+    }
+    const locked = await gateResponse(
+      postForm({ password: PASSWORD, next: "/family" }),
+      PASSWORD,
+      next,
+      throttle,
+    );
+    expect(locked.status).toBe(429);
+    expect(Number(locked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(locked.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("a successful login clears the failure record", async () => {
+    const store = memoryStore();
+    const throttle = { store, clientKey: "198.51.100.9", now: T0 };
+    await gateResponse(
+      postForm({ password: "wrong", next: "/family" }),
+      PASSWORD,
+      next,
+      throttle,
+    );
+    expect(store.map.size).toBe(1);
+    const res = await gateResponse(
+      postForm({ password: PASSWORD, next: "/family" }),
+      PASSWORD,
+      next,
+      throttle,
+    );
+    expect(res.status).toBe(303);
+    expect(store.map.size).toBe(0);
+  });
+
+  it("a broken throttle store never breaks the gate", async () => {
+    const broken = {
+      async get() {
+        throw new Error("blobs down");
+      },
+      async set() {
+        throw new Error("blobs down");
+      },
+      async delete() {
+        throw new Error("blobs down");
+      },
+    };
+    const throttle = { store: broken, clientKey: "192.0.2.1", now: T0 };
+    const wrong = await gateResponse(
+      postForm({ password: "wrong", next: "/family" }),
+      PASSWORD,
+      next,
+      throttle,
+    );
+    expect(wrong.status).toBe(401);
+    const right = await gateResponse(
+      postForm({ password: PASSWORD, next: "/family" }),
+      PASSWORD,
+      next,
+      throttle,
+    );
+    expect(right.status).toBe(303);
   });
 });
