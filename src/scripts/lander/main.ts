@@ -1141,20 +1141,62 @@ export function initLanderGame(root: HTMLElement) {
   // emission (1+12+18+14+20=65) stays close to the v11 budget (50).
   // v12 Commit 5: a satisfying ground "poof" under the landing confetti —
   // 16 dust dots kicked outward both directions along the ground.
+  // Swarm Round 3 pass 1: layered contact event — fast ground sheet,
+  // additive contact sparks, and a growing smoke billow that settles.
   function emitLandingDustRing(groundY: number) {
-    const count = emitCount(16);
-    for (let i = 0; i < count; i++) {
+    // Fast ground-hugging regolith sheet kicked outward in both directions
+    const sheetCount = emitCount(12);
+    for (let i = 0; i < sheetCount; i++) {
       const dir = i % 2 === 0 ? 1 : -1;
-      const speed = 40 + Math.random() * 70; // 40..110
+      const speed = (65 + Math.random() * 85) * S;
       particlePool.alloc(
-        ship.x + (Math.random() - 0.5) * 10 * S,
-        groundY - 2,
+        ship.x + dir * (4 + Math.random() * 8) * S,
+        groundY - (1 + Math.random() * 2) * S,
         dir * speed,
-        -(5 + Math.random() * 15), // vy -5..-20
-        Math.random() > 0.5 ? 'rgba(185,164,128,0.5)' : 'rgba(122,100,70,0.5)',
-        0.5 + Math.random() * 0.4,
-        (2 + Math.random() * 2) * S,
-        14
+        -(8 + Math.random() * 18) * S,
+        Math.random() > 0.45 ? 'rgba(220,200,164,0.88)' : 'rgba(196,174,136,0.82)',
+        0.38 + Math.random() * 0.28,
+        (1.8 + Math.random() * 1.8) * S,
+        55
+      );
+    }
+
+    // Immediate surface-skimming contact streaks legible across t=0 and the next frames
+    const sparkCount = emitCount(8);
+    for (let i = 0; i < sparkCount; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const speed = (90 + Math.random() * 100) * S;
+      particlePool.alloc(
+        ship.x + dir * (3 + Math.random() * 8) * S,
+        groundY - (1 + Math.random() * 1.5) * S,
+        dir * speed,
+        -(6 + Math.random() * 18) * S,
+        Math.random() > 0.4 ? '#FFF4DC' : '#FFC94A',
+        0.28 + Math.random() * 0.18,
+        (2.1 + Math.random() * 0.9) * S,
+        85,
+        { kind: PARTICLE_SPARK }
+      );
+    }
+
+    // Irregular, low-hugging dust billow built from varied small-to-medium puffs
+    const billowCount = emitCount(16);
+    const billowTones = ['214,194,158', '196,174,136', '176,154,118'];
+    for (let i = 0; i < billowCount; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const speed = (10 + Math.random() * 46) * S;
+      const tone = billowTones[Math.floor(Math.random() * billowTones.length)];
+      const alpha = (0.32 + Math.random() * 0.56).toFixed(2);
+      particlePool.alloc(
+        ship.x + dir * (2 + Math.random() * 14) * S,
+        groundY - (1 + Math.random() * 3.5) * S,
+        dir * speed,
+        -(2 + Math.random() * 11) * S,
+        `rgba(${tone},${alpha})`,
+        0.45 + Math.random() * 0.50,
+        (1.8 + Math.random() * 3.4) * S,
+        0,
+        { kind: PARTICLE_SMOKE, grow: (3.2 + Math.random() * 5.0) * S }
       );
     }
   }
@@ -1258,18 +1300,35 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   function confetti() {
-    const colors = ['#94B03D', '#D9A441', '#C97B3D', '#F4EBDA', '#7C8F5C'];
-    const count = emitCount(26);
-    for (let i = 0; i < count; i++) {
-      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
-      const speed = (60 + Math.random() * 120) * S;
+    const chunkColors = ['#FFC94A', '#E2B04A', '#E87442', '#F4EBDA', '#C97B3D'];
+    const chunkCount = emitCount(24);
+    for (let i = 0; i < chunkCount; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+      const speed = (85 + Math.random() * 105) * S;
       particlePool.alloc(
         ship.x, ship.y - 8 * S,
         Math.cos(a) * speed, Math.sin(a) * speed,
-        colors[Math.floor(Math.random() * colors.length)],
-        0.8 + Math.random() * 0.6,
-        (1.5 + Math.random() * 2.2) * S,
-        110
+        chunkColors[Math.floor(Math.random() * chunkColors.length)],
+        0.85 + Math.random() * 0.45,
+        (2.2 + Math.random() * 2.0) * S,
+        420,
+        { kind: PARTICLE_CHUNK, vrot: (Math.random() - 0.5) * 14 }
+      );
+    }
+
+    const sparkColors = ['#FFC94A', '#F4EBDA', '#E87442'];
+    const sparkCount = emitCount(12);
+    for (let i = 0; i < sparkCount; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      const speed = (110 + Math.random() * 115) * S;
+      particlePool.alloc(
+        ship.x, ship.y - 8 * S,
+        Math.cos(a) * speed, Math.sin(a) * speed,
+        sparkColors[Math.floor(Math.random() * sparkColors.length)],
+        0.35 + Math.random() * 0.3,
+        (1.4 + Math.random() * 0.8) * S,
+        320,
+        { kind: PARTICLE_SPARK }
       );
     }
   }
@@ -2156,12 +2215,12 @@ export function initLanderGame(root: HTMLElement) {
       shockwaves.push({
         x: ship.x,
         y: groundY,
-        radius: 10,
-        maxRadius: style.grade === 'S' ? 76 * S : 48 * S,
+        radius: 8 * S,
+        maxRadius: style.grade === 'S' ? 96 * S : 64 * S,
         color: gradeCol,
         age: 0,
-        duration: 0.55,
-        lineWidth: style.grade === 'S' ? 2.8 : 1.8,
+        duration: 0.62,
+        lineWidth: style.grade === 'S' ? 6.5 : 4.5,
       });
       if (style.grade === 'S') {
         touchdownSlowMoT = 0.42;
@@ -2191,7 +2250,7 @@ export function initLanderGame(root: HTMLElement) {
       ship.vx = 0; ship.vy = 0; ship.angle = 0; ship.omega = 0; ship.throttle = 0;
       landingSquishT = 0.36;
       state = 'levelComplete';
-      celebrateT = 0.65;
+      celebrateT = 1.15;
       // levelIndex is advanced by loadLevel(levelIndex + levelsAdvanced) —
       // stash the target so showLevelComplete's "pick an upgrade" flow (and
       // skipUpgrade) both advance by the right amount for Big Crunch.
