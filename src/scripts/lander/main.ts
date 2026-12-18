@@ -1160,64 +1160,97 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   function explode() {
-    const flashCount = emitCount(1);
-    for (let i = 0; i < flashCount; i++) {
-      particlePool.alloc(ship.x, ship.y, 0, 0, '#FFF6E0', 0.09, 26 * S);
+    const flashLayers = [
+      { color: 'rgba(232,116,66,0.14)', life: 0.15, size: 24 * S },
+      { color: 'rgba(255,178,72,0.34)', life: 0.12, size: 16.5 * S },
+      { color: 'rgba(255,224,130,0.68)', life: 0.095, size: 10.5 * S },
+      { color: '#FFF9EC', life: 0.07, size: 6 * S },
+    ];
+    const flashCount = Math.min(flashLayers.length, emitCount(flashLayers.length));
+    for (const layer of flashLayers.slice(flashLayers.length - flashCount)) {
+      particlePool.alloc(ship.x, ship.y, 0, 0, layer.color, layer.life, layer.size);
     }
 
-    const chunkCount = emitCount(12);
+    const chunkColors = ['#E2B04A', '#EFE4CE', '#5A4326', '#3B2C16'];
+    const chunkCount = emitCount(14);
     for (let i = 0; i < chunkCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const speed = (40 + Math.random() * 160) * S;
+      const speed = (40 + Math.random() * 90) * S;
+      const color = chunkColors[Math.floor(Math.random() * chunkColors.length)] ?? '#5A4326';
       particlePool.alloc(
-        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed,
-        Math.random() > 0.5 ? '#5a4326' : '#3B2C16',
-        0.9 + Math.random() * 0.5,
-        (2 + Math.random() * 3) * S,
-        60,
-        { kind: PARTICLE_CHUNK, vrot: (Math.random() - 0.5) * 12 }
+        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed * 0.75 - 15 * S,
+        color,
+        0.75 + Math.random() * 0.45,
+        (2.2 + Math.random() * 2.2) * S,
+        320,
+        { kind: PARTICLE_CHUNK, vrot: (Math.random() - 0.5) * 16 }
       );
     }
 
-    const sparkCount = emitCount(18);
+    const sparkColors = ['#FFF2B8', '#FFC94A', '#F08A3C'];
+    const sparkCount = emitCount(20);
     for (let i = 0; i < sparkCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const speed = (40 + Math.random() * 160) * 1.4 * S;
+      const speed = (90 + Math.random() * 210) * S;
+      const color = sparkColors[Math.floor(Math.random() * sparkColors.length)] ?? '#FFC94A';
       particlePool.alloc(
-        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed,
-        '#FFC94A',
-        0.5 + Math.random() * 0.7,
-        (2 + Math.random() * 3) * S,
-        60,
+        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed - 25 * S,
+        color,
+        0.32 + Math.random() * 0.55,
+        (1.2 + Math.random() * 1.4) * S,
+        85,
         { kind: PARTICLE_SPARK }
       );
     }
 
-    const smokeCount = emitCount(14);
+    const smokeCount = emitCount(12);
     for (let i = 0; i < smokeCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const speed = (20 + Math.random() * 60) * S;
+      const speed = (8 + Math.random() * 28) * S;
+      const alpha = (0.26 + Math.random() * 0.18).toFixed(2);
+      const color = Math.random() > 0.45
+        ? `rgba(188,170,142,${alpha})`
+        : `rgba(148,132,110,${alpha})`;
       particlePool.alloc(
-        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed,
-        `rgba(60,48,30,${(0.35 + Math.random() * 0.3).toFixed(2)})`,
-        1.2 + Math.random() * 0.6,
-        (2 + Math.random() * 3) * S,
-        60,
+        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed * 0.4 - (4 + Math.random() * 10) * S,
+        color,
+        0.85 + Math.random() * 0.45,
+        (2.2 + Math.random() * 2.4) * S,
+        16,
         // §Commit 7 gate 4: smoke `grow` halves under degradation.
-        { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 9 : 18 }
+        { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 4 : 8 }
       );
     }
 
-    const dotCount = emitCount(20);
+    const emberColors = ['#E87442', '#F2A33C', '#FFC94A', '#F4EBDA'];
+    const dotCount = emitCount(16);
     for (let i = 0; i < dotCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const speed = (40 + Math.random() * 160) * S;
+      const speed = (65 + Math.random() * 175) * S;
+      const color = emberColors[Math.floor(Math.random() * emberColors.length)] ?? '#E87442';
       particlePool.alloc(
-        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed,
-        Math.random() > 0.5 ? '#C97B3D' : (Math.random() > 0.5 ? '#94B03D' : '#F4EBDA'),
-        0.5 + Math.random() * 0.7,
-        (2 + Math.random() * 3) * S,
-        60
+        ship.x, ship.y, Math.cos(a) * speed, Math.sin(a) * speed - 30 * S,
+        color,
+        0.55 + Math.random() * 0.65,
+        (0.9 + Math.random() * 1.4) * S,
+        75
+      );
+    }
+
+    const dustCount = emitCount(22);
+    for (let i = 0; i < dustCount; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      const vx = dir * (25 + Math.random() * 165) * S;
+      const vy = -(6 + Math.random() * 28) * S;
+      particlePool.alloc(
+        ship.x + (Math.random() - 0.5) * 10 * S,
+        ship.y + 4 * S,
+        vx,
+        vy,
+        Math.random() > 0.45 ? 'rgba(196,174,136,0.48)' : 'rgba(148,124,88,0.42)',
+        0.55 + Math.random() * 0.5,
+        (1.3 + Math.random() * 2.0) * S,
+        14
       );
     }
 
@@ -1942,7 +1975,7 @@ export function initLanderGame(root: HTMLElement) {
     if (stats.phoenixCharges > phoenixUsed) {
       phoenixUsed += 1;
       explode();
-      hitStopT = 0.07;
+      hitStopT = 0.095;
       phoenixFlashT = 0.9;
       ship.x = width * 0.5;
       ship.y = height * 0.12;
@@ -1969,18 +2002,18 @@ export function initLanderGame(root: HTMLElement) {
     shockwaves.push({
       x: ship.x,
       y: ship.y,
-      radius: 6,
-      maxRadius: 68 * S,
-      color: '#E87442',
+      radius: 10,
+      maxRadius: 92 * S,
+      color: '#FF9B4A',
       age: 0,
-      duration: 0.48,
-      lineWidth: 3.2,
+      duration: 0.38,
+      lineWidth: 4.5,
     });
-    hitStopT = 0.07;
+    hitStopT = 0.095;
     audio.crash();
     haptic([40, 30, 60]);
     state = 'crashed';
-    crashTimerId = window.setTimeout(showCrashScreen, 320);
+    crashTimerId = window.setTimeout(showCrashScreen, 1050);
   }
 
   function handleTouchdown(groundY: number) {
