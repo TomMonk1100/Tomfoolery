@@ -389,6 +389,22 @@ export class LayerCache {
     const ctx = c.getContext('2d')!;
     ctx.clearRect(0, 0, width, height);
 
+    const segHash = (idx: number): number => {
+      let h = (Math.imul(cfg.seed | 0, 374761393) + Math.imul(idx + 1, 668265263)) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    };
+
+    const withAlpha = (hex: string, a: number): string => {
+      const clean = hex.replace('#', '');
+      const full = clean.length === 3
+        ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
+        : clean;
+      const n = parseInt(full, 16);
+      if (Number.isNaN(n)) return `rgba(244, 218, 178, ${a.toFixed(3)})`;
+      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a.toFixed(3)})`;
+    };
+
     // Base silhouette fill — establishes the shape the slope quads tile
     // over and gives the composited passes below something to key off of.
     ctx.beginPath();
@@ -418,11 +434,12 @@ export class LayerCache {
       ctx.lineTo(p1.x + 0.75, height);
       ctx.lineTo(p0.x - 0.75, height);
       ctx.closePath();
-      ctx.fillStyle = shade(preset.rock, lit * 0.22);
+      const segJitter = (segHash(i) - 0.5) * 0.056;
+      ctx.fillStyle = shade(preset.rock, lit * 0.22 + segJitter);
       ctx.fill();
     }
 
-    // 2. Depth gradient + geological strata + sculpted lunar craters — all
+    // 2. Depth gradient + geological strata + regolith mottling + sculpted lunar craters — all
     // composited via source-atop so they stay strictly inside the terrain silhouette.
     ctx.save();
     ctx.globalCompositeOperation = 'source-atop';
@@ -452,6 +469,36 @@ export class LayerCache {
       ctx.fill();
     }
 
+    // Large-scale regolith mottling (isolated RNG stream, balanced mid-ground + deeper foreground)
+    ctx.globalAlpha = 1;
+    const mottleRng = mulberry32(cfg.seed * 919 + 37);
+    const mottleLight = shade(preset.rock, 0.10);
+    const mottleCount = Math.max(34, Math.round(width / 30));
+    for (let i = 0; i < mottleCount; i++) {
+      const mx = mottleRng() * width;
+      const surfY = terrainYAt(terrain.points, mx);
+      const depthSpan = Math.max(24, height - surfY);
+      const u = mottleRng();
+      const depthBias = (i >> 1) % 2 === 0 ? Math.sqrt(u) : u;
+      const my = surfY + 12 + depthBias * Math.max(12, depthSpan - 12);
+      const r = 42 + mottleRng() * 88;
+      const alpha = 0.08 + mottleRng() * 0.05;
+      const baseHex = i % 2 === 0 ? preset.rockDark : mottleLight;
+
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.scale(1, 0.65);
+      const mGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+      mGrad.addColorStop(0, withAlpha(baseHex, alpha));
+      mGrad.addColorStop(0.55, withAlpha(baseHex, alpha * 0.42));
+      mGrad.addColorStop(1, withAlpha(baseHex, 0));
+      ctx.fillStyle = mGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Organic multi-scale lunar craters (wide soft mare basins + clustered micro-craters)
     // Blended subtly into the geological strata so they feel sculpted, not stamped.
     ctx.globalAlpha = 1;
@@ -471,21 +518,35 @@ export class LayerCache {
       ctx.rotate(tilt);
 
       // Subtle outer ejecta rim highlight on sunlit lower-right arc
-      ctx.strokeStyle = isLarge ? 'rgba(244, 218, 178, 0.14)' : 'rgba(244, 218, 178, 0.18)';
+      ctx.strokeStyle = isLarge ? 'rgba(244, 218, 178, 0.22)' : 'rgba(244, 218, 178, 0.26)';
       ctx.lineWidth = isLarge ? 1.5 : 1.0;
       ctx.beginPath();
       ctx.ellipse(0.8, 0.8, rx, ry, 0, 0.08 * Math.PI, 0.92 * Math.PI);
       ctx.stroke();
 
       // Soft shadowed crater bowl
-      const cGrad = ctx.createLinearGradient(0, -ry, 0, ry);
-      cGrad.addColorStop(0, isLarge ? 'rgba(6, 10, 22, 0.36)' : 'rgba(6, 10, 22, 0.44)');
-      cGrad.addColorStop(0.65, 'rgba(12, 18, 34, 0.14)');
-      cGrad.addColorStop(1, 'rgba(244, 218, 178, 0.04)');
+      const cGrad = ctx.createLinearGradient(-rx * 0.22, -ry, rx * 0.22, ry);
+      cGrad.addColorStop(0, isLarge ? 'rgba(6, 10, 22, 0.50)' : 'rgba(6, 10, 22, 0.58)');
+      cGrad.addColorStop(0.65, 'rgba(12, 18, 34, 0.18)');
+      cGrad.addColorStop(1, 'rgba(244, 218, 178, 0.06)');
       ctx.fillStyle = cGrad;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Soft inner shadow crescent on upper-left wall (away from upper-left LIGHT)
+      ctx.clip();
+      const cresGrad = ctx.createLinearGradient(-rx * 0.65, -ry, rx * 0.15, ry * 0.25);
+      cresGrad.addColorStop(0, isLarge ? 'rgba(6, 10, 22, 0.32)' : 'rgba(6, 10, 22, 0.36)');
+      cresGrad.addColorStop(0.65, 'rgba(6, 10, 22, 0.10)');
+      cresGrad.addColorStop(1, 'rgba(6, 10, 22, 0)');
+      ctx.strokeStyle = cresGrad;
+      ctx.lineWidth = Math.max(1.8, ry * 0.65);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0.92 * Math.PI, 1.82 * Math.PI);
+      ctx.stroke();
+
       ctx.restore();
     }
 
@@ -630,8 +691,6 @@ export class LayerCache {
 
     this.terrainCanvas = c;
   }
-
-  // Full rebuild of all three layers — call on loadLevel/resize.
   build(input: LayerBuildInput): void {
     this.width = input.width;
     this.height = input.height;
