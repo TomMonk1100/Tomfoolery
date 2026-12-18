@@ -29,7 +29,7 @@ import { mulberry32 } from './rng';
 import { RARITY, DIFF_MODS, computeStats, clampGravityProduct, chronoTimeScale, rollCosmicDice as rollCosmicDiceStat, starForgeRarityWeight } from './stats';
 import { UPGRADES, PAINTS, TRAILS, SKIES, ACHIEVEMENTS } from './upgrades';
 import { levelConfigFor, terrainYAt, generateTerrain, generateSky, generateCritters, generateUfos, generateCanisters } from './levels';
-import { ParticlePool, PARTICLE_SMOKE, PARTICLE_SPARK, PARTICLE_CHUNK } from './particles';
+import { ParticlePool, PARTICLE_DOT, PARTICLE_SMOKE, PARTICLE_SPARK, PARTICLE_CHUNK } from './particles';
 import {
   generateAsteroids, updateAsteroids, findAsteroidHit, type Asteroid,
   buildDronePool, updateDrones, terraform,
@@ -1118,20 +1118,77 @@ export function initLanderGame(root: HTMLElement) {
     }
   }
 
-  function emitDust(groundY: number) {
-    const count = emitCount(2);
+  let dustAccum = 0;
+
+  function emitDust(groundY: number, alt = 0) {
+    const t = 1 - Math.max(0, alt) / (80 * S);
+    if (t <= 0) {
+      dustAccum = 0;
+      return;
+    }
+
+    const intensity = t * Math.sqrt(t);
+    const budgetScale = emitCount(10) / 10;
+    const degraded = perfGuard.degraded;
+    dustAccum += 4.0 * intensity * budgetScale * (degraded ? 0.9 : 1);
+    const count = Math.floor(dustAccum);
+    if (count <= 0) return;
+    dustAccum -= count;
+
+    const sampleDx = 12 * S;
+    const slopeR = Math.max(-0.6, Math.min(0.6, (terrainYAt(terrain.points, ship.x + sampleDx) - groundY) / sampleDx));
+    const slopeL = Math.max(-0.6, Math.min(0.6, (terrainYAt(terrain.points, ship.x - sampleDx) - groundY) / sampleDx));
+
     for (let i = 0; i < count; i++) {
-      const dir = Math.random() > 0.5 ? 1 : -1;
-      particlePool.alloc(
-        ship.x + (Math.random() - 0.5) * 20 * S,
-        groundY - 2,
-        dir * (30 + Math.random() * 60),
-        -(10 + Math.random() * 30),
-        Math.random() > 0.5 ? 'rgba(185,164,128,0.5)' : 'rgba(122,100,70,0.5)',
-        0.5 + Math.random() * 0.5,
-        (2 + Math.random() * 3) * S,
-        14
-      );
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const slope = side > 0 ? slopeR : slopeL;
+      const px = ship.x + side * (1.5 + Math.random() * (5 + 10 * (1 - t))) * S;
+      const py = terrainYAt(terrain.points, px);
+      const isHaze = !degraded && Math.random() < 0.18;
+
+      if (isHaze) {
+        const speed = (18 + 30 * intensity) * S * (0.6 + Math.random() * 0.7);
+        const vx = side * speed + ship.vx * 0.25;
+        const vy = slope * speed * 0.5 + 3.5 * S;
+        const alpha = (0.18 + 0.12 * intensity).toFixed(2);
+        const color = Math.random() < 0.5
+          ? `rgba(196,174,136,${alpha})`
+          : `rgba(176,154,118,${alpha})`;
+        particlePool.alloc(
+          px,
+          py - 1.5 * S,
+          vx,
+          vy,
+          color,
+          0.9 + Math.random() * 0.5,
+          (1.4 + Math.random() * 1.0) * S,
+          0,
+          { kind: PARTICLE_SMOKE, grow: (2.2 + Math.random() * 1.8) * S }
+        );
+      } else {
+        const speed = (45 + 65 * intensity) * S * (0.65 + Math.random() * 0.7);
+        const vx = side * speed + ship.vx * 0.35;
+        const lift = (2.8 + Math.random() * 3.8 + 1.8 * intensity) * S;
+        const vy = slope * speed - lift;
+        const alpha = Math.min(0.82, 0.30 + 0.36 * intensity + Math.random() * 0.16).toFixed(2);
+        const r = Math.random();
+        const color = r < 0.35
+          ? `rgba(214,194,158,${alpha})`
+          : r < 0.75
+            ? `rgba(196,174,136,${alpha})`
+            : `rgba(158,136,102,${alpha})`;
+        particlePool.alloc(
+          px,
+          py - (0.5 + Math.random() * 1.5) * S,
+          vx,
+          vy,
+          color,
+          0.65 + Math.random() * 0.45,
+          (0.65 + Math.random() * 1.15) * S,
+          7.5 * S,
+          { kind: PARTICLE_DOT }
+        );
+      }
     }
   }
 
@@ -1840,7 +1897,9 @@ export function initLanderGame(root: HTMLElement) {
 
     // Ground proximity dust while thrusting
     const groundY = terrainYAt(terrain.points, ship.x);
-    if (ship.thrusting && groundY - ship.y < 80 * S) emitDust(groundY);
+    const dustAlt = groundY - ship.y;
+    if (ship.thrusting && dustAlt < 80 * S) emitDust(groundY, dustAlt);
+    else dustAccum = 0;
 
     // Ground collision (swept contact above already resolved tunneling;
     // this still routes into the existing touchdown/crash logic).
