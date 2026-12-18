@@ -9,18 +9,7 @@ import Layout from '../layouts/Layout.astro';
   imageAlt="Moon Lander on Tomfoolery — an endless little flight under a Texas night sky."
 >
   <div class="reveal is-visible game-page">
-    <!-- On phones the canvas must be the first thing under the nav — no
-         scrolling to reach the action (the in-canvas title screen already
-         introduces the game). The header lives here for sm+ viewports and
-         moves into a collapsible section below the game on mobile. -->
-    <div class="hidden sm:block">
-      <span class="badge">interactive field note</span>
-      <h1 class="font-display text-3xl md:text-4xl font-semibold mt-2">Moon Lander</h1>
-      <p class="text-muted mt-2 text-sm">
-        A small illustrated descent through stranger and stranger lunar weather. Land softly, tune the ship, and see how deep the signal goes.
-      </p>
-    </div>
-
+    <h1 class="sr-only">Moon Lander</h1>
     <div id="lander-root" class="mt-0 sm:mt-6 relative game-console" aria-label="Moon Lander game">
       <div class="game-bleed">
         <div class="tile !p-0 overflow-hidden relative lander-stage">
@@ -71,13 +60,13 @@ import Layout from '../layouts/Layout.astro';
                  full-width one-thumb-per-edge layout (Scott's preference) -->
           <div class="touch-controls absolute inset-x-0 bottom-0 items-end justify-between gap-3 p-3 sm:p-4 select-none pointer-events-none">
             <div data-tc-zone="left" class="flex items-end gap-2 pointer-events-auto">
-              <button type="button" data-touch="left" class="touch-btn" aria-label="Rotate left">⟲</button>
-              <button type="button" data-touch="right" class="touch-btn" aria-label="Rotate right">⟳</button>
+              <button type="button" data-touch="left" class="touch-btn" aria-label="Rotate left"><svg aria-hidden="true" width="26" height="26" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path  d="M-8 0a8 8 0 1 1 2 5M-9 -7l1 7 7 -1"/></svg></button>
+              <button type="button" data-touch="right" class="touch-btn" aria-label="Rotate right"><svg aria-hidden="true" width="26" height="26" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path transform="scale(-1 1)" d="M-8 0a8 8 0 1 1 2 5M-9 -7l1 7 7 -1"/></svg></button>
             </div>
             <div data-tc-zone="mid" class="flex flex-col items-center gap-2 pointer-events-auto empty:hidden"></div>
             <div data-tc-zone="right" class="flex flex-col items-center gap-2 pointer-events-auto empty:hidden">
               <button type="button" data-touch="ability" class="touch-btn touch-btn-ability hidden" aria-label="Use ability">◈</button>
-              <button type="button" data-touch="thrust" class="touch-btn touch-btn-thrust" aria-label="Thrust">▲</button>
+              <button type="button" data-touch="thrust" class="touch-btn touch-btn-thrust" aria-label="Thrust"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="currentColor"><path d="M16 3L29 21L16 15L3 21ZM16 19L25 24V28L16 24L7 28V24Z"/></svg></button>
             </div>
           </div>
 
@@ -93,30 +82,20 @@ import Layout from '../layouts/Layout.astro';
       </div>
 
       <div class="game-command-bar">
-        <p data-controls-copy>Flight controls: rotate ← → · thrust Space</p>
+        <p data-controls-copy>← → Rotate · Space Thrust</p>
         <div class="flex items-center gap-4">
-          <button type="button" data-share aria-label="Share Moon Lander" title="Share this game" class="cursor-pointer hover:text-ink transition-colors">↗ share</button>
-          <button type="button" data-controls-toggle aria-label="Toggle touch control layout" title="Touch control layout" class="cursor-pointer hover:text-ink transition-colors">◇ controls</button>
-          <button type="button" data-pause aria-label="Pause" title="Pause (Esc/P)" class="cursor-pointer hover:opacity-80 transition-opacity">Ⅱ pause</button>
+          <button type="button" data-share aria-label="Share Moon Lander" title="Share this game" class="cursor-pointer hover:text-ink transition-colors">Share</button>
+          <button type="button" data-controls-toggle aria-label="Toggle touch control layout" title="Touch control layout" class="cursor-pointer hover:text-ink transition-colors">Layout</button>
+          <button type="button" data-pause aria-label="Pause" title="Pause (Esc/P)" class="cursor-pointer hover:opacity-80 transition-opacity">Pause</button>
         </div>
       </div>
 
-      <!-- Mobile-only: the page header relocated below the game so the
-           canvas is first. Collapsed by default. -->
-      <details class="sm:hidden mt-4">
-        <summary class="font-display font-semibold cursor-pointer select-none">
-          <span class="badge mr-2">play</span>About Moon Lander
-        </summary>
-        <p class="text-muted mt-2 text-sm">
-          A cinematic little lunar roguelite: land on the lit station, choose an upgrade, and press deeper into the signal.
-        </p>
-      </details>
     </div>
   </div>
 </Layout>
 
 <style is:global>
-  /* v14 Retro-Futurist JPL Aerospace Telemetry & Glassmorphic Overlays */
+
   .game-console {
     --game-ink: #FFF7E8;
     --game-muted: #A6B8D4;
@@ -133,67 +112,28 @@ import Layout from '../layouts/Layout.astro';
   }
   .flight-panel {
     position: absolute;
-    inset: .75rem .85rem auto;
+    inset: 0 0 auto;
     display: grid;
     grid-template-columns: auto 1fr auto;
-    align-items: stretch;
-    gap: .65rem;
-    color: var(--game-ink);
-    font: 600 10px/1.1 "JetBrains Mono Variable", monospace;
-    letter-spacing: .08em;
-  }
-  .flight-panel span { color: #B4C6E0; font-size: .74em; text-transform: uppercase; }
-  .flight-panel b { display: block; margin-top: .22rem; color: var(--game-ink); font-size: 1.08em; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-  .flight-mission, .flight-settings {
-    min-height: 46px;
-    background: linear-gradient(180deg, rgba(16, 26, 48, 0.86), rgba(9, 15, 29, 0.9));
-    border: 1px solid rgba(245, 200, 128, 0.28);
-    border-top-color: rgba(245, 200, 128, 0.44);
-    border-radius: 10px;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 8px 24px rgba(3, 7, 18, 0.45), 0 1px 0 rgba(255, 245, 224, 0.16) inset;
-  }
-  .flight-mission { display: flex; flex-direction: column; justify-content: center; padding: .42rem .9rem; }
-  .flight-vitals {
-    min-height: 46px;
-    display: inline-flex;
-    align-items: stretch;
-    justify-self: center;
-    background: linear-gradient(180deg, rgba(16, 26, 48, 0.86), rgba(9, 15, 29, 0.9));
-    border: 1px solid rgba(245, 200, 128, 0.28);
-    border-top-color: rgba(245, 200, 128, 0.44);
-    border-radius: 10px;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 8px 24px rgba(3, 7, 18, 0.45), 0 1px 0 rgba(255, 245, 224, 0.16) inset;
-    overflow: hidden;
-    min-width: 0;
-  }
-  .flight-vitals > div {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 5.1rem;
-    padding: .42rem .9rem;
-    border-right: 1px solid rgba(245, 214, 158, 0.14);
-  }
-  .flight-vitals > div:last-child { border-right: 0; }
-  .flight-vitals i { display: block; margin-top: .34rem; width: 100%; height: 4px; border-radius: 99px; background: rgba(255,255,255,.16); overflow: hidden; }
-  .flight-vitals i i { margin: 0; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #F5B64E, #74EC98); box-shadow: 0 0 8px rgba(116, 236, 152, 0.45); transition: width .12s linear; }
-  .flight-status b { color: var(--game-emerald); }
-  .flight-settings {
-    width: 46px;
-    height: 46px;
-    display: flex;
     align-items: center;
-    justify-content: center;
-    color: var(--game-ink);
-    cursor: pointer;
-    font-size: 1.05rem;
-    transition: border-color .15s ease, background .15s ease;
+    padding: 0 12px;
+    background: #101922;
+    color: #fff3dc;
+    font: 600 13px/1.15 "JetBrains Mono Variable", monospace;
+    font-variant-numeric: tabular-nums;
   }
-  .flight-settings:hover { border-color: var(--game-accent); background: rgba(245, 182, 78, 0.14); }
+  .flight-panel div > span { display: block; color: #aec1ce; font-size: 9px; letter-spacing: .1em; }
+  .flight-vitals { display: flex; gap: clamp(12px, 4vw, 52px); justify-self: center; }
+  .flight-vitals > div { position: relative; min-width: 4ch; }
+  .flight-vitals > div:nth-child(2) { width: 8ch; }
+  .flight-vitals i { display: block; width: 100%; height: 2px; background: #485561; }
+  .flight-vitals i i { background: #ff8657; }
+  .flight-settings { width: 44px; height: 44px; color: inherit; cursor: pointer; font-size: 21px; }
+  .flight-settings:hover { color: #ff8657; }
+  @media (max-width: 760px) {
+    .flight-panel { padding: 0 6px 0 12px; font-size: 12px; }
+    .flight-vitals > div:last-child { display: none; }
+  }
   .lander-overlay {
     background: radial-gradient(circle at 50% 42%, rgba(12, 18, 36, 0.45), rgba(6, 10, 22, 0.82));
     backdrop-filter: blur(4px);
@@ -211,9 +151,9 @@ import Layout from '../layouts/Layout.astro';
   .mission-ready, .mission-lesson {
     padding: clamp(1rem, 3vw, 1.55rem);
     border: 1px solid rgba(245, 182, 78, 0.28);
-    border-top: 2px solid rgba(245, 182, 78, 0.65);
-    border-radius: 16px;
-    background: linear-gradient(160deg, rgba(14, 22, 42, 0.92), rgba(9, 14, 28, 0.94));
+    border-top: 3px solid #ff643e;
+    border-radius: 4px;
+    background: #101922;
     box-shadow: 0 24px 64px rgba(2, 6, 16, 0.65), 0 1px 0 rgba(255, 245, 224, 0.08) inset;
   }
   .mission-ready--dock { margin: 2.2rem auto auto !important; }
@@ -225,40 +165,19 @@ import Layout from '../layouts/Layout.astro';
     display: block;
     width: 100%;
     padding: .8rem 1rem;
-    border: 1px solid #FAD38B;
+    border: none;
     border-radius: 10px;
-    background: linear-gradient(100deg, #E28743, #F5B64E);
+    background: #ff7049;
     color: #16100A;
     cursor: pointer;
     font: 700 .82rem/1 "JetBrains Mono Variable", monospace;
     letter-spacing: .12em;
     text-transform: uppercase;
-    box-shadow: 0 8px 24px rgba(245, 182, 78, 0.25);
+
     transition: transform .12s ease, filter .12s ease;
   }
   .mission-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
   .mission-link { margin-top: .65rem; border: 0; background: transparent; color: #F5C878; cursor: pointer; font: 500 .75rem/1.4 "JetBrains Mono Variable", monospace; text-decoration: underline; text-underline-offset: .25rem; }
-  .diff-card {
-    flex: 1;
-    min-width: 0;
-    padding: .58rem .5rem;
-    border-radius: 10px;
-    border: 1px solid rgba(166, 184, 212, 0.24);
-    background: rgba(11, 18, 34, 0.78);
-    color: #FFF7E8;
-    cursor: pointer;
-    text-align: center;
-    transition: border-color .15s ease, background .15s ease, transform .12s ease;
-  }
-  .diff-card:hover { border-color: rgba(245, 182, 78, 0.55); transform: translateY(-1px); }
-  .diff-card.is-active {
-    border-color: #F5B64E;
-    background: linear-gradient(180deg, rgba(245, 182, 78, 0.2), rgba(226, 135, 67, 0.1));
-    box-shadow: 0 0 0 1px rgba(245, 182, 78, 0.35) inset, 0 6px 18px rgba(245, 182, 78, 0.14);
-  }
-  .diff-card-title { font: 700 0.8rem/1.1 "JetBrains Mono Variable", monospace; color: #FFF7E8; letter-spacing: .04em; }
-  .diff-card-blurb { font-size: 0.68rem; line-height: 1.25; color: #B5C5DF; margin-top: .22rem; }
-  .diff-card-best { font: 600 0.68rem/1.1 "JetBrains Mono Variable", monospace; color: #74EC98; margin-top: .32rem; }
   .hangar-pill {
     display: inline-flex;
     align-items: center;
@@ -282,15 +201,14 @@ import Layout from '../layouts/Layout.astro';
   .mission-lesson li { margin: .65rem 0; }
   .mission-lesson b { color: #FFF7E8; }
   .game-command-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.4rem; margin-top: .8rem; color: var(--color-muted); font: 500 11px/1.4 "JetBrains Mono Variable", monospace; }
-  .game-command-bar button { color: inherit; }
+  .game-command-bar button { color: inherit; min-height: 44px; }
   .mission-primary:focus:not(:focus-visible) { outline: none; }
   .game-command-bar button:focus-visible, .flight-settings:focus-visible, .mission-primary:focus-visible, .mission-link:focus-visible, .touch-btn:focus-visible { outline: 2px solid #F5B64E; outline-offset: 2px; }
   /* On phones, break the game out of the page gutters so the canvas gets
      every available pixel — the tile's side borders/rounding go with it. */
   @media (max-width: 720px) {
     .game-bleed {
-      margin-left: -1.5rem;
-      margin-right: -1.5rem;
+      margin-inline: calc(50% - 50vw);
     }
     .game-bleed > .tile {
       border-left: none;
@@ -334,8 +252,8 @@ import Layout from '../layouts/Layout.astro';
      play). env(safe-area-inset-bottom) keeps buttons clear of the
      home-indicator bar on notched phones. */
   .touch-btn {
-    width: 3.25rem;
-    height: 3.25rem;
+    width: 3.5rem;
+    height: 3.5rem;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -350,7 +268,7 @@ import Layout from '../layouts/Layout.astro';
     width: 4.5rem;
     height: 4.5rem;
   }
-  .touch-btn-thrust { color: #101923; background: #E0B665; border-color: #E9DFC8; }
+  .touch-btn-thrust { color: #101923; background: #ff7049; border-color: #ff997a; }
   .touch-btn-ability {
     width: 2.75rem;
     height: 2.75rem;
@@ -388,20 +306,83 @@ import Layout from '../layouts/Layout.astro';
   }
 
   @media (max-width: 520px) {
-    .flight-panel { inset: .32rem .48rem auto; grid-template-columns: auto 1fr auto; gap: .32rem; font-size: 10px; align-items: start; }
-    .flight-mission, .flight-status { padding: .38rem; }
-    .flight-vitals, .flight-mission { min-height: 0; gap: 0; }
-    .flight-vitals > div { min-width: 0; padding: .2rem .5rem; white-space: nowrap; }
-    .flight-vitals i { margin-top: 2px; height: 2px; }
-    .flight-panel b { margin-top: 1px; }
-    .flight-mission { padding: .22rem .5rem; }
-    .flight-vitals > div:nth-child(4) { display: none; }
-    .flight-vitals > div:first-child { width: 3rem; }
-    .flight-vitals > div:nth-child(2) { width: 4.5rem; }
-    .flight-vitals > div:nth-child(3) { width: 3.5rem; border-right: 0; }
-    .flight-settings { width: 2rem; height: 2rem; }
     .mission-ready, .mission-lesson { padding: 1rem; }
   }
+  .lander-overlay:has(.launch) {
+    container-type: size;
+    padding: 0;
+    background: #101922;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .lander-overlay:has(.launch) > div { max-width: none; }
+  .launch {
+    margin: auto;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5cqw;
+    color: #fff3dc;
+    font-family: "Space Grotesk Variable", sans-serif;
+  }
+  .launch-art { order: 2; width: min(48cqw, 90cqh); }
+  .launch-menu { width: clamp(275px, 36cqw, 340px); }
+  .launch h2 {
+    color: inherit;
+    font: 700 min(8.2cqw, 15cqh, 90px)/.85 "Space Grotesk Variable", sans-serif;
+    text-transform: uppercase;
+    letter-spacing: -.068em;
+    margin: 0 0 .32em -.05em;
+  }
+  .launch button, .pilot-options button { cursor: pointer; min-height: 44px; }
+  .launch button:focus-visible, .pilot-options button:focus-visible { outline: 2px solid #fff3dc; outline-offset: 3px; }
+  .launch-note { color: #bacbd7; text-align: center; font-size: 13px; margin: 0 0 12px; }
+  .launch-diff { display: flex; gap: 4px; }
+  .launch-diff button {
+    flex: 1;
+    color: #b6c5d0;
+    font-size: 15px;
+    font-weight: 600;
+    border-top: 2px solid #374552;
+  }
+  .launch-diff [aria-pressed=true] { border-color: #ff643e; color: #fff3dc; }
+  .launch-play {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    height: clamp(48px, 9cqh, 62px);
+    margin: 8px 0;
+    background: #ff6945;
+    color: #101922;
+    border-radius: 4px;
+    font-size: 23px;
+    font-weight: 700;
+  }
+  .launch-play:hover { background: #ff9663; }
+  .launch nav { display: flex; justify-content: space-between; font-size: 14px; }
+  .launch nav button:hover, .launch-diff button:hover, .pilot-options button:hover { color: #ff9367; }
+  .pilot-log { max-width: 400px; margin: auto; }
+  .pilot-options { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0; }
+  .pilot-options button { text-align: left; border-bottom: 1px solid #485561; }
+  @container (max-aspect-ratio: 6/5) {
+    .launch { flex-direction: column; gap: 0; padding: 6px 14px; }
+    .launch-art { order: 0; width: min(80cqw, 450px, max(90px, 100cqh - 275px)); }
+    .launch-menu { width: min(100%, 340px); }
+    .launch h2 { font-size: min(11.8cqw, 48px); text-align: center; margin: 0 auto .54em; }
+    .launch h2 br { display: none; }
+    .launch h2 br + span { margin-left: .19em; }
+  }
+  @container (min-aspect-ratio: 6/5) and (max-width: 740px) {
+    .launch-art { width: 36cqw; }
+    .launch-menu { width: 50cqw; }
+    .launch nav { font-size: 12px; }
+  }
+  .game-console:has(.launch) [data-pause],
+  .game-console:has(.launch) [data-controls-copy] { display: none; }
+  @media (pointer: coarse) { .game-command-bar [data-controls-copy] { display: none; } }
 </style>
 
 <script>

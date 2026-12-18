@@ -26,7 +26,7 @@
 import { mulberry32 } from '../rng';
 import { shouldRebuild, REBUILD_INTERVAL_S } from '../entities';
 import { terrainYAt } from '../levels';
-import { shade, depthTint, environmentPreset, LIGHT } from './palette';
+import { depthTint, environmentPreset, LIGHT } from './palette';
 import type { LevelConfig, SkyDef, Star, Terrain } from '../types';
 
 export { REBUILD_INTERVAL_S };
@@ -50,28 +50,39 @@ export function splitStars(stars: Star[]): [Star[], Star[]] {
 }
 
 function paintStarSubset(ctx: CanvasRenderingContext2D, subset: Star[], skyTheme: SkyDef) {
-  const tints = [skyTheme.star, '#DCEBFF', '#FFE7BA', '#FFFFFF'];
-  for (let i = 0; i < subset.length; i++) {
-    const s = subset[i];
-    const col = tints[i % tints.length];
-    ctx.fillStyle = col;
-    ctx.globalAlpha = Math.min(1, s.bright * 1.15);
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-    ctx.fill();
-    // 4-point diffraction sparkle on the brightest hero stars
-    if (s.r >= 1.3 && s.bright > 0.65) {
-      const arm = s.r * 3.4;
-      ctx.globalAlpha = s.bright * 0.52;
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 0.7;
+  ctx.fillStyle = skyTheme.star;
+  for (const s of subset) {
+    ctx.globalAlpha = Math.min(1, s.bright * 1.3);
+    if (s.r > 1.3 && s.bright > 0.5) {
+      // Four tapered points like a star cut from a block of lino.
       ctx.beginPath();
-      ctx.moveTo(s.x - arm, s.y); ctx.lineTo(s.x + arm, s.y);
-      ctx.moveTo(s.x, s.y - arm); ctx.lineTo(s.x, s.y + arm);
-      ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        const radius = s.r * (i % 2 ? 0.6 : 2.9);
+        ctx.lineTo(s.x + Math.cos(a) * radius * 0.8, s.y + Math.sin(a) * radius);
+      }
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r * 0.77, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
   ctx.globalAlpha = 1;
+}
+
+// Each landscape is separated into the same five inks. The palest ink is
+// reserved for the playable ground. Background peaks never use it.
+function landscapeInks(level: number) {
+  const preset = environmentPreset(level);
+  switch (preset.name) {
+    case 'Rust Basin':
+      return { black: '#200F20', shadow: '#4C2436', rock: '#9D4740', sun: '#E37750', chalk: '#FFD89B' };
+    case 'Blue Rift':
+      return { black: '#081728', shadow: '#0B3652', rock: '#186080', sun: '#42AAA9', chalk: '#C4F2DE' };
+    default:
+      return { black: '#0A1427', shadow: '#142F4B', rock: '#315D78', sun: '#76A1AD', chalk: '#FFE3AB' };
+  }
 }
 
 export interface LayerBuildInput {
@@ -89,10 +100,10 @@ export interface LayerBuildInput {
 // corridor. Its disc also masks the more distant stars on the moving plane.
 function skyPlanet(input: LayerBuildInput) {
   const { width, height, planet } = input;
-  const r = Math.min(width * 0.107, height * 0.12, Math.max(planet.r * 1.65, 42));
+  const r = Math.min(width * 0.10, height * 0.106);
   const side = planet.x < width / 2 ? -1 : 1;
-  const offset = Math.min(width / 2 - r - 8, Math.max(width * 0.23, Math.abs(planet.x - width / 2)));
-  return { ...planet, x: width * 0.5 + side * offset, y: Math.max(height * 0.225, planet.y), r };
+  const offset = Math.min(0.30, Math.max(width < height ? 0.286 : 0.23, Math.abs(planet.x / width - 0.5)));
+  return { ...planet, x: width * (0.5 + side * offset), y: height * 0.265, r };
 }
 
 export class LayerCache {
@@ -109,172 +120,119 @@ export class LayerCache {
   private lastRebuildTime = 0;
   private lastInput: LayerBuildInput | null = null;
 
-  // (a) sky gradient + Milky Way nebula + atmospheric horizon glow + ringed planet
+  // Broad, flat color separations like a printed travel poster. Only the
+  // small star layer twinkles. The halftone and orbital lines stay still.
   private buildSkyLayer(input: LayerBuildInput) {
     const { width, height, skyTheme, levelIndex } = input;
     const planet = skyPlanet(input);
     const c = makeOffscreen(width, height);
     const ctx = c.getContext('2d', { alpha: false })!;
+    const twilight = skyTheme.id === 'sky_hearthwood';
+    const sky = twilight ? '#0C2037' : skyTheme.top;
+    const middle = twilight ? '#193E5B' : skyTheme.mid;
+    const low = twilight ? '#7095A1' : skyTheme.bot;
+    const paper = '#FFE7B0';
+    const orange = twilight ? '#F26743' : (skyTheme.planet ?? planet.hue)[0];
 
-    // Rich 5-stop twilight cosmos gradient
-    const grad = ctx.createLinearGradient(0, 0, 0, height);
-    grad.addColorStop(0, skyTheme.top);
-    grad.addColorStop(0.28, shade(skyTheme.top, 0.25));
-    grad.addColorStop(0.38, skyTheme.mid);
-    grad.addColorStop(0.56, skyTheme.bot);
-    grad.addColorStop(1, shade(skyTheme.bot, -0.35));
-    ctx.fillStyle = grad;
-    ctx.fillRect(-10, -10, width + 20, height + 20);
-
-    // Subtle diagonal Milky Way / cosmic nebula veil
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const neb1 = ctx.createRadialGradient(width * 0.26, height * 0.24, 10, width * 0.28, height * 0.28, width * 0.42);
-    neb1.addColorStop(0, 'rgba(92, 132, 212, 0.16)');
-    neb1.addColorStop(0.5, 'rgba(138, 86, 168, 0.08)');
-    neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = neb1;
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
+    // The arcs share a centre well below the frame. Their horizon dips
+    // underneath the planet and opens more negative space above the pad.
+    const side = planet.x < width / 2 ? -1 : 1;
+    const horizon = (x: number) => height * (0.385 + 0.085 * side * (x / width - 0.5)
+      + 0.10 * (x / width - 0.5) ** 2);
+    for (const [depth, color] of [[0, middle], [0.077, low]] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      for (let x = 0; x < width; x += 6) ctx.lineTo(x, horizon(x) + depth * height);
+      ctx.lineTo(width, horizon(width) + depth * height);
+      ctx.lineTo(width, height);
+      ctx.fill();
+      // A regular offset dot screen softens the edge without a digital glow.
+      ctx.beginPath();
+      for (let row = 0; row < 10; row++) {
+        const r = (10 - row) * 0.146;
+        for (let x = (row % 2) * 2; x < width; x += 4) {
+          const y = horizon(x) + depth * height - row * 3;
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+    }
 
-    const neb2 = ctx.createRadialGradient(width * 0.68, height * 0.42, 8, width * 0.65, height * 0.44, width * 0.36);
-    neb2.addColorStop(0, 'rgba(228, 146, 98, 0.13)');
-    neb2.addColorStop(0.55, 'rgba(126, 78, 128, 0.07)');
-    neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = neb2;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-
-    // Static pinpricks and a diffuse star stream behind the brighter
-    // twinkling stars. The glow is baked into this sky, even on mobile.
     const rand = mulberry32(input.cfg.seed * 761 + 33);
-    ctx.save();
     ctx.fillStyle = skyTheme.star;
-    for (let i = 0; i < width * height / 760; i++) {
+    for (let i = 0; i < width * height / 4100; i++) {
       const x = rand() * width;
-      const y = i % 2 === 0 ? rand() * height * 0.58 :
-        height * (0.36 - 0.24 * x / width + (rand() + rand() - 1) * 0.14);
-      const size = 0.42 + rand() ** 3;
-      ctx.globalAlpha = 0.11 + rand() * 0.46;
+      const y = rand() * height * 0.43;
+      const size = 0.6 + rand() * 0.8;
+      ctx.globalAlpha = 0.4 + rand() * 0.48;
       ctx.fillRect(x, y, size, size);
     }
-    ctx.restore();
+    ctx.globalAlpha = 1;
 
-    // Warm lunar-twilight horizon bloom pooling seamlessly behind the distant ridges
-    // (fillRect covers full 0..height so the radial gradient NEVER hard-clips!)
-    const horizonY = height * 0.53;
-    const hGlow = ctx.createRadialGradient(width * 0.5, horizonY, width * 0.04, width * 0.5, horizonY, Math.min(width * 0.62, height * 0.62));
-    hGlow.addColorStop(0, 'rgba(244, 168, 106, 0.30)');
-    hGlow.addColorStop(0.45, 'rgba(186, 102, 114, 0.14)');
-    hGlow.addColorStop(0.8, 'rgba(92, 62, 110, 0.04)');
-    hGlow.addColorStop(1, 'rgba(92, 62, 110, 0)');
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = hGlow;
-    ctx.fillRect(0, 0, width, height);
-    ctx.restore();
-
-    // Ringed gas giant / crescent planet with atmospheric limb halo & two-pass rings
-    const plHue = skyTheme.planet ?? planet.hue;
-    const plR = planet.r;
-
-    // Atmospheric outer limb halo (silky 4-stop exponential falloff, zero disc edge)
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    const atm = ctx.createRadialGradient(planet.x - plR * 0.18, planet.y - plR * 0.18, plR * 0.82, planet.x, planet.y, plR * 2.55);
-    atm.addColorStop(0, 'rgba(248, 198, 140, 0.28)');
-    atm.addColorStop(0.32, 'rgba(148, 184, 232, 0.11)');
-    atm.addColorStop(0.68, 'rgba(110, 146, 212, 0.025)');
-    atm.addColorStop(1, 'rgba(110, 146, 212, 0)');
-    ctx.fillStyle = atm;
-    ctx.beginPath();
-    ctx.arc(planet.x, planet.y, plR * 2.55, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Back half of planetary ring (drawn BEHIND planet sphere)
-    if (planet.ring) {
-      ctx.save();
-      ctx.translate(planet.x, planet.y);
-      ctx.rotate(-0.32);
-      ctx.beginPath();
-      ctx.ellipse(0, 0, plR * 1.85, plR * 0.42, 0, Math.PI, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(244, 212, 164, 0.34)';
-      ctx.lineWidth = 4.5;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, plR * 1.56, plR * 0.35, 0, Math.PI, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(196, 224, 248, 0.22)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Planet sphere + subtle horizontal cloud bands + crescent terminator
-    const plGrad = ctx.createRadialGradient(
-      planet.x - plR * 0.36, planet.y - plR * 0.36, plR * 0.1, planet.x, planet.y, plR
-    );
-    plGrad.addColorStop(0, plHue[0]);
-    plGrad.addColorStop(0.7, shade(plHue[0], -0.22));
-    plGrad.addColorStop(1, plHue[1]);
-    ctx.beginPath();
-    ctx.arc(planet.x, planet.y, plR, 0, Math.PI * 2);
-    ctx.fillStyle = plGrad;
-    ctx.fill();
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(planet.x, planet.y, plR, 0, Math.PI * 2);
-    ctx.clip();
-    // Looking down on the cloud belts, each latitude curves around the
-    // globe. The dark limb rolls off smoothly towards the unlit hemisphere.
+    // Ring and cloud bands are drawn in a shared tilted plane. Splitting
+    // the ring at its nodes lets the disc occlude the far side cleanly.
+    const r = planet.r;
+    const hasRing = planet.ring || levelIndex === 0;
     ctx.save();
     ctx.translate(planet.x, planet.y);
-    ctx.rotate(-0.32);
-    for (let y = -plR; y < plR; y += 0.8 + rand() * 2.4) {
-      ctx.beginPath();
-      ctx.moveTo(-plR, y);
-      ctx.quadraticCurveTo(0, y + plR * 0.28, plR, y);
-      ctx.lineWidth = 0.4 + rand() ** 2 * 3.2;
-      ctx.strokeStyle = rand() > 0.55 ? '#FFF1D5' : '#290F34';
-      ctx.globalAlpha = 0.06 + rand() * 0.23;
-      ctx.stroke();
-    }
-    ctx.restore();
-    const nightX = planet.x - LIGHT.x * plR * 0.78;
-    const nightY = planet.y - LIGHT.y * plR * 0.78;
-    const night = ctx.createRadialGradient(nightX, nightY, 0, nightX, nightY, plR * 1.6);
-    night.addColorStop(0, '#060D21F5');
-    night.addColorStop(0.54, '#0B1024EB');
-    night.addColorStop(0.67, '#15132C99');
-    night.addColorStop(0.82, '#28153618');
-    night.addColorStop(1, '#FFF8CC33');
-    ctx.fillStyle = night;
-    ctx.fillRect(planet.x - plR, planet.y - plR, plR * 2, plR * 2);
-    // Crisp sunlit rim arc on upper-left limb
-    ctx.strokeStyle = 'rgba(255, 238, 206, 0.55)';
-    ctx.lineWidth = 1.6;
+    ctx.rotate(-0.36);
+    const ring = (front: boolean) => {
+      if (!hasRing) return;
+      const start = front ? 0 : Math.PI;
+      for (const scale of [1.51, 1.69]) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * scale, r * scale * 0.185, 0, start, start + Math.PI);
+        ctx.lineWidth = scale < 1.6 ? r * 0.079 : 1;
+        ctx.strokeStyle = front ? paper : '#CD925E';
+        ctx.stroke();
+      }
+    };
+    ring(false);
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(planet.x, planet.y, plR - 0.8, Math.PI * 0.9, Math.PI * 1.65);
-    ctx.stroke();
-    ctx.restore();
-
-    // Front half of planetary ring (drawn IN FRONT of planet sphere)
-    if (planet.ring) {
-      ctx.save();
-      ctx.translate(planet.x, planet.y);
-      ctx.rotate(-0.32);
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = orange;
+    ctx.fill();
+    ctx.clip();
+    const band = (y: number, width: number, color: string) => {
       ctx.beginPath();
-      ctx.ellipse(0, 0, plR * 1.85, plR * 0.42, 0, 0, Math.PI);
-      ctx.strokeStyle = 'rgba(248, 220, 174, 0.52)';
-      ctx.lineWidth = 4.5;
+      ctx.moveTo(-r, r * y);
+      ctx.quadraticCurveTo(0, r * (y + 0.41), r, r * y);
+      ctx.lineWidth = r * width;
+      ctx.strokeStyle = color;
       ctx.stroke();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, plR * 1.56, plR * 0.35, 0, 0, Math.PI);
-      ctx.strokeStyle = 'rgba(216, 236, 255, 0.32)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.restore();
+    };
+    band(-0.94, 0.23, paper);
+    band(-0.70, 0.12, '#FFB657');
+    band(-0.57, 0.035, paper);
+    band(-0.37, 0.17, '#FFB657');
+    band(-0.27, 0.043, paper);
+    band(0.22, 0.10, '#FFB657');
+    // A crescent of deep shadow on the trailing limb, printed in sky ink.
+    ctx.beginPath();
+    ctx.arc(r * 0.48, r * 0.42, r * 0.93, 0, Math.PI * 2);
+    ctx.fillStyle = twilight ? '#762F3D' : (skyTheme.planet ?? planet.hue)[1];
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = orange;
+    ctx.beginPath();
+    for (let y = -r; y <= r; y += 3) {
+      for (let x = -r; x < r; x += 3) {
+        const d = Math.hypot(x - r * 0.48, y - r * 0.42);
+        const radius = Math.max(0, (d / r - 0.59) * 4);
+        if (radius === 0) continue;
+        ctx.moveTo(x + radius, y);
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+      }
     }
+    ctx.fill();
+    ctx.restore();
+    ring(true);
+    ctx.restore();
 
     // Depth tint — deeper runs read subtly colder/moodier, on TOP of the
     // equipped sky theme (never replaces it — I5).
@@ -292,36 +250,37 @@ export class LayerCache {
   // closer fold can hide a distant slope. Only the finished image moves.
   private buildRidge(input: LayerBuildInput, far: boolean) {
     const { width, height, terrain, levelIndex, cfg } = input;
-    const preset = environmentPreset(levelIndex);
+    const inks = landscapeInks(levelIndex);
     const c = makeOffscreen(width, height);
     const ctx = c.getContext('2d')!;
     const points = far ? terrain.ridge : terrain.ridgeNear;
     const rand = mulberry32(cfg.seed * 907 + (far ? 1 : 2));
-    const base = far ? preset.farRidge : preset.nearRidge;
+    const base = far ? inks.rock : inks.shadow;
     const w = c.width, h = c.height;
     const image = ctx.createImageData(w, h);
     if (!image) return c;
     const pixels = image.data;
     const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
     const [r, g, b] = channels(base);
-    const [lr, lg, lb] = channels(preset.highlight);
+    const [lr, lg, lb] = channels(far ? inks.sun : inks.rock);
 
     // Average the level's peaks over a short distance so that the moon's
     // rolling foothills keep the same silhouette on narrow phone screens.
     const crest = new Float32Array(w);
-    const horizon = points.reduce((sum, p) => sum + p.y, 0) / points.length;
+    const horizon = points.reduce((sum, p) => sum + p.y, 0) / points.length + height * 0.035;
     const spread = Math.max(7, width * 0.021);
     for (let x = 0; x < w; x++) {
       const left = terrainYAt(points, Math.max(0, x - spread));
       const right = terrainYAt(points, Math.min(width, x + spread));
       const y = (left + 2 * terrainYAt(points, x) + right) * 0.25;
-      crest[x] = (y - horizon) * (far ? 0.64 : 0.55);
+      const basin = 1 - Math.abs(x / w - 0.5) * 2;
+      crest[x] = (y - horizon) * (far ? 0.62 : 0.52) + (basin - 0.4) * height * 0.07;
     }
 
     // Octaves of seeded displacement give the highlands large undulations,
     // smaller outcrops and the last few pixels of broken stone at the crest.
     const depth = Math.min(164, Math.ceil(height * 0.31));
-    const bands = [48, 22, 10, 5, 2].map(size => {
+    const bands = [59, 26, 12, 5].map(size => {
       const stride = Math.ceil(w / size) + 2;
       const noise = new Float32Array(stride * (Math.ceil(depth / size) + 2));
       for (let i = 0; i < noise.length; i++) noise[i] = (rand() - 0.5) * size * 0.73;
@@ -351,15 +310,15 @@ export class LayerCache {
         row[x] = y;
         shadow = Math.min(shadow + 0.42, y);
         const sun = Math.max(0, Math.min(1, 0.18 + dx * LIGHT.x - dz * 0.17));
-        const light = (shadow < y - 0.8 ? sun * 0.10 : sun) * (1 - distance) * (far ? 0.43 : 0.29);
-        const ambient = (far ? 1.29 : 1.15) - distance * 0.37 + (rand() - 0.5) * 0.085;
+        const lit = shadow > y - 0.8 && sun * (1 - distance) > 0.34;
+
         const from = Math.max(0, Math.floor(z === 0 ? y : Math.min(y, last[x])));
         const to = z === depth ? h : Math.min(h, Math.ceil(y) + 1);
         for (let py = from; py < to; py++) {
           const offset = (py * w + x) * 4;
-          pixels[offset] = r * ambient + lr * light;
-          pixels[offset + 1] = g * ambient + lg * light;
-          pixels[offset + 2] = b * ambient + lb * light;
+          pixels[offset] = lit ? lr : r;
+          pixels[offset + 1] = lit ? lg : g;
+          pixels[offset + 2] = lit ? lb : b;
           pixels[offset + 3] = 255;
         }
         last[x] = y;
@@ -375,7 +334,7 @@ export class LayerCache {
     const planet = skyPlanet(input);
     const clearance = planet.r + Math.max(width, height) * 0.045;
     const [subsetA, subsetB] = splitStars(stars.filter(s =>
-      Math.hypot(s.x - planet.x, s.y - planet.y) > clearance
+      s.y < height * 0.445 && Math.hypot(s.x - planet.x, s.y - planet.y) > clearance
     ));
     const ca = makeOffscreen(width, height);
     const cb = makeOffscreen(width, height);
@@ -385,336 +344,170 @@ export class LayerCache {
     this.starCanvasB = cb;
   }
 
-  // (c) terrain fill + stroke + surface texture — the layer noodle piles
-  // and terraform() invalidate (terrain.points mutates in place under
-  // both mechanics).
-  //
-  // v12 Commit 3: slope-lit terrain. Per-segment outward normals are dotted
-  // against the global LIGHT direction to shade each ground quad, a
-  // composited depth gradient restores the "ground gets darker with depth"
-  // read on top, the top edge re-strokes per-segment lit/shadow instead of
-  // one flat color, boulders (a new isolated rng) sit in the corridor gaps,
-  // scratch texture gains per-stroke width/alpha variance, and canyon walls
-  // get an ambient-occlusion pool at their base.
+  // The top of the lithograph follows the collision polyline exactly,
+  // including any edits to the ground made while playing.
   private buildTerrainLayer(input: LayerBuildInput) {
-    const { width, height, cfg, terrain, levelIndex } = input;
-    const preset = environmentPreset(levelIndex);
+    const { width, height, terrain, levelIndex, cfg } = input;
+    const ink = landscapeInks(levelIndex);
     const c = makeOffscreen(width, height);
     const ctx = c.getContext('2d')!;
-    ctx.clearRect(0, 0, width, height);
-
-    const segHash = (idx: number): number => {
-      let h = (Math.imul(cfg.seed | 0, 374761393) + Math.imul(idx + 1, 668265263)) | 0;
-      h = Math.imul(h ^ (h >>> 13), 1274126177);
-      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-    };
-
-    const withAlpha = (hex: string, a: number): string => {
-      const clean = hex.replace('#', '');
-      const full = clean.length === 3
-        ? clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2]
-        : clean;
-      const n = parseInt(full, 16);
-      if (Number.isNaN(n)) return `rgba(244, 218, 178, ${a.toFixed(3)})`;
-      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a.toFixed(3)})`;
-    };
-
-    // Base silhouette fill — establishes the shape the slope quads tile
-    // over and gives the composited passes below something to key off of.
+    const rand = mulberry32(cfg.seed * 919 + 37);
+    const points = terrain.points;
+    // One continuous plane, receding from a dark foreground towards a
+    // narrow sunlit edge. Broken shadows below the lip follow local slope.
     ctx.beginPath();
     ctx.moveTo(0, height);
-    terrain.points.forEach((p) => ctx.lineTo(p.x, p.y));
+    for (const p of points) ctx.lineTo(p.x, p.y);
     ctx.lineTo(width, height);
     ctx.closePath();
-    ctx.fillStyle = preset.rockDark;
+    const ground = ctx.createLinearGradient(0, height * 0.70, 0, height);
+    ground.addColorStop(0, ink.rock);
+    ground.addColorStop(0.6, ink.shadow);
+    ground.addColorStop(1, ink.black);
+    ctx.fillStyle = ground;
     ctx.fill();
-
-    // 1. Slope shading — each segment's outward (upward-facing) normal
-    // dotted against LIGHT decides how bright that patch of ground reads.
-    // Quads overlap 0.75px on each side to hide seams between segments.
-    const lits: number[] = [];
-    for (let i = 0; i < terrain.points.length - 1; i++) {
-      const p0 = terrain.points[i], p1 = terrain.points[i + 1];
-      let dx = p1.x - p0.x, dy = p1.y - p0.y;
-      const len = Math.hypot(dx, dy) || 1;
-      dx /= len; dy /= len;
-      let nx = -dy, ny = dx;
-      if (ny > 0) { nx = -nx; ny = -ny; } // keep the normal pointing "up" on screen
-      const lit = nx * LIGHT.x + ny * LIGHT.y;
-      lits.push(lit);
-      ctx.beginPath();
-      ctx.moveTo(p0.x - 0.75, p0.y);
-      ctx.lineTo(p1.x + 0.75, p1.y);
-      ctx.lineTo(p1.x + 0.75, height);
-      ctx.lineTo(p0.x - 0.75, height);
-      ctx.closePath();
-      const segJitter = (segHash(i) - 0.5) * 0.056;
-      ctx.fillStyle = shade(preset.rock, lit * 0.22 + segJitter);
-      ctx.fill();
-    }
-
-    // 2. Depth gradient + geological strata + regolith mottling + sculpted lunar craters — all
-    // composited via source-atop so they stay strictly inside the terrain silhouette.
     ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.globalAlpha = 0.88;
-    const groundGrad = ctx.createLinearGradient(0, height * 0.52, 0, height);
-    groundGrad.addColorStop(0, shade(preset.rock, 0.8));
-    groundGrad.addColorStop(0.38, shade(preset.rock, 0.5));
-    groundGrad.addColorStop(1, preset.rockDark);
-    ctx.fillStyle = groundGrad;
-    ctx.fillRect(0, 0, width, height);
+    ctx.clip();
+    ctx.beginPath();
+    for (const p of points) ctx.lineTo(p.x, p.y);
+    for (let i = points.length - 1; i >= 0; i--) {
+      const p = points[i];
+      ctx.lineTo(p.x, p.y + 3 + (1 + Math.sin(p.x * 0.05)) * 2 + rand() * 3);
+    }
+    ctx.fillStyle = ink.sun;
+    ctx.globalAlpha = 0.55;
+    ctx.fill();
+    ctx.globalAlpha = 1;
 
-    // Subsurface geological mineral strata bands
-    ctx.globalAlpha = 0.18;
-    const strataRng = mulberry32(cfg.seed * 733 + 11);
-    for (let s = 0; s < 3; s++) {
-      const depthOff = 24 + s * 34;
+    // The shadow of a peak descends over the strata below it. Walls facing
+    // away from the low sun particularly stand out in the canyon levels.
+    ctx.fillStyle = ink.black;
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const sun = (dy * LIGHT.x - dx * LIGHT.y) / (Math.hypot(dx, dy) || 1);
+      if (sun > 0.38) continue;
       ctx.beginPath();
-      ctx.moveTo(0, height);
-      for (let i = 0; i < terrain.points.length; i++) {
-        const pt = terrain.points[i];
-        const wave = Math.sin(pt.x * 0.014 + s * 2.1) * 7;
-        ctx.lineTo(pt.x, pt.y + depthOff + wave);
-      }
-      ctx.lineTo(width, height);
-      ctx.closePath();
-      ctx.fillStyle = s % 2 === 0 ? preset.rockDark : shade(preset.rock, -0.25);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.lineTo(b.x + dx * 0.76, b.y + 8);
+      ctx.lineTo(a.x + dx * 0.7, b.y + 16);
       ctx.fill();
     }
 
-    // Large-scale regolith mottling (isolated RNG stream, balanced mid-ground + deeper foreground)
-    ctx.globalAlpha = 1;
-    const mottleRng = mulberry32(cfg.seed * 919 + 37);
-    const mottleLight = shade(preset.rock, 0.10);
-    const mottleCount = Math.max(34, Math.round(width / 30));
-    for (let i = 0; i < mottleCount; i++) {
-      const mx = mottleRng() * width;
-      const surfY = terrainYAt(terrain.points, mx);
-      const depthSpan = Math.max(24, height - surfY);
-      const u = mottleRng();
-      const depthBias = (i >> 1) % 2 === 0 ? Math.sqrt(u) : u;
-      const my = surfY + 12 + depthBias * Math.max(12, depthSpan - 12);
-      const r = 42 + mottleRng() * 88;
-      const alpha = 0.08 + mottleRng() * 0.05;
-      const baseHex = i % 2 === 0 ? preset.rockDark : mottleLight;
-
+    // A hollow impact has its dark wall towards the sun and a lighter
+    // floor on the opposite side. The raised outer lip casts a flat shadow.
+    const count = Math.max(2, Math.round(width / 184));
+    for (let i = 0; i < count * 10; i++) {
+      const hero = i < count;
+      const x = hero ? (i + 0.22 + rand() * 0.56) * width / count : width * rand();
+      const surface = terrainYAt(points, x);
+      const depth = hero ? 0.23 + rand() * 0.52 : rand() * 0.85;
+      const y = surface + 16 + Math.max(0, height - surface - 26) * depth;
+      const rx = hero ? Math.min(width / count * 0.23, 24 + rand() * 24) : 2 + rand() ** 2 * 12;
+      const ry = rx * (0.23 + depth * 0.18);
       ctx.save();
-      ctx.translate(mx, my);
-      ctx.scale(1, 0.65);
-      const mGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-      mGrad.addColorStop(0, withAlpha(baseHex, alpha));
-      mGrad.addColorStop(0.55, withAlpha(baseHex, alpha * 0.42));
-      mGrad.addColorStop(1, withAlpha(baseHex, 0));
-      ctx.fillStyle = mGrad;
+      ctx.translate(x, y);
+      ctx.rotate((rand() - 0.5) * 0.16);
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.ellipse(rx * 0.12, ry * 0.24, rx * 1.06, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = ink.black + '99';
       ctx.fill();
-      ctx.restore();
-    }
-
-    // Organic multi-scale lunar craters (wide soft mare basins + clustered micro-craters)
-    // Blended subtly into the geological strata so they feel sculpted, not stamped.
-    ctx.globalAlpha = 1;
-    const craterCount = Math.round(width / 19);
-    for (let i = 0; i < craterCount; i++) {
-      const cx = (0.04 + strataRng() * 0.92) * width;
-      const surfY = terrainYAt(terrain.points, cx);
-      const depthSpan = Math.max(24, height - surfY - 22);
-      const cy = surfY + 14 + strataRng() * depthSpan;
-      const isLarge = i < width / 210;
-      const rx = isLarge ? (24 + strataRng() * 26) : (2 + strataRng() ** 2 * 14);
-      const ry = rx * (0.28 + strataRng() * 0.12);
-      const tilt = (strataRng() - 0.5) * 0.16;
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(tilt);
-
-      // Subtle outer ejecta rim highlight on sunlit lower-right arc
-      ctx.strokeStyle = isLarge ? 'rgba(242, 224, 201, 0.45)' : 'rgba(203, 223, 254, 0.34)';
-      ctx.lineWidth = isLarge ? 1.5 : 1.0;
-      ctx.beginPath();
-      ctx.ellipse(0.8, 0.8, rx, ry, 0, 0.08 * Math.PI, 0.92 * Math.PI);
-      ctx.stroke();
-
-      // Soft shadowed crater bowl
-      const cGrad = ctx.createLinearGradient(-rx * 0.22, -ry, rx * 0.22, ry);
-      cGrad.addColorStop(0, isLarge ? 'rgba(6, 10, 22, 0.50)' : 'rgba(6, 10, 22, 0.58)');
-      cGrad.addColorStop(0.65, 'rgba(12, 18, 34, 0.18)');
-      cGrad.addColorStop(1, 'rgba(212, 223, 242, 0.18)');
-      ctx.fillStyle = cGrad;
       ctx.beginPath();
       ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      const bowl = ctx.createLinearGradient(-ry * 0.49, -ry, ry * 0.49, ry);
+      bowl.addColorStop(0, ink.black);
+      bowl.addColorStop(0.45, ink.shadow);
+      bowl.addColorStop(1, ink.rock);
+      ctx.fillStyle = bowl;
       ctx.fill();
-
-      // Soft inner shadow crescent on upper-left wall (away from upper-left LIGHT)
-      ctx.clip();
-      const cresGrad = ctx.createLinearGradient(-rx * 0.65, -ry, rx * 0.15, ry * 0.25);
-      cresGrad.addColorStop(0, isLarge ? 'rgba(6, 10, 22, 0.32)' : 'rgba(6, 10, 22, 0.36)');
-      cresGrad.addColorStop(0.65, 'rgba(6, 10, 22, 0.10)');
-      cresGrad.addColorStop(1, 'rgba(6, 10, 22, 0)');
-      ctx.strokeStyle = cresGrad;
-      ctx.lineWidth = Math.max(1.8, ry * 0.65);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0.92 * Math.PI, 1.82 * Math.PI);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    // Scattered chips, each with a small cast shadow to its lower right.
-    for (let i = 0; i < width * 1.6; i++) {
-      const x = strataRng() * width;
-      const y = height * (0.59 + strataRng() * 0.41);
-      const size = 0.5 + strataRng() ** 4 * 3;
-      ctx.fillStyle = 'rgba(3, 9, 26, 0.52)';
-      ctx.fillRect(x, y, size * 1.9, size * 0.42);
-      ctx.fillStyle = 'rgba(226, 229, 252, 0.36)';
-      ctx.fillRect(x, y - size * 0.32, size, size * 0.46);
-    }
-    // Regolith dust grain along the upper 26px of lunar crust
-    ctx.fillStyle = 'rgba(248, 226, 190, 0.11)';
-    for (let i = 0; i < 65; i++) {
-      const gx = strataRng() * width;
-      const gy = terrainYAt(terrain.points, gx) + 3 + strataRng() * 24;
-      const gr = 0.6 + strataRng() * 1.1;
-      ctx.beginPath();
-      ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 6. Canyon AO — an ambient-occlusion pool at the base of each wall
-    // (inner 60px, nearest the gap), also composited via source-atop so it
-    // only darkens terrain pixels that actually exist there.
-    if (cfg.terrain === 'canyon') {
       ctx.save();
-      ctx.globalCompositeOperation = 'source-atop';
-      const aoTop = height * 0.15;
-      const drawAo = (x0: number, x1: number) => {
-        const g = ctx.createLinearGradient(0, aoTop, 0, height);
-        g.addColorStop(0, 'rgba(0,0,0,0)');
-        g.addColorStop(1, 'rgba(0,0,0,0.3)');
-        ctx.fillStyle = g;
-        ctx.fillRect(x0, aoTop, x1 - x0, height - aoTop);
-      };
-      drawAo(width * 0.32 - 60, width * 0.32);
-      drawAo(width * 0.68, width * 0.68 + 60);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, Math.PI * 0.77, Math.PI * 1.72);
+      ctx.lineWidth = Math.max(1.2, ry * 0.56);
+      ctx.strokeStyle = ink.black;
+      ctx.stroke();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0.04, Math.PI * 0.83);
+      ctx.lineWidth = hero ? 1.3 : 0.75;
+      ctx.strokeStyle = hero ? ink.chalk + 'BA' : ink.sun;
+      ctx.stroke();
       ctx.restore();
     }
 
-    // 3. Surface highlight — luminous sunlit rim glow + crisp lit/shadow contour.
-    ctx.save();
-    ctx.lineCap = 'round';
-    for (let i = 0; i < terrain.points.length - 1; i++) {
-      const p0 = terrain.points[i], p1 = terrain.points[i + 1];
-      const lit = lits[i];
-      if (lit > -0.15) {
-        const strength = Math.max(0.25, Math.min(1, (lit + 0.25) / 1.1));
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.strokeStyle = `rgba(248, 220, 174, ${(0.22 * strength).toFixed(3)})`;
-        ctx.lineWidth = 5;
-        ctx.stroke();
+    // Gravel grounds the bowls and gives a sense of scale between them.
+    for (let i = 0; i < width * 0.91; i++) {
+      const x = rand() * width;
+      const y = height * (0.64 + rand() * 0.36);
+      const size = 0.6 + rand() ** 3 * 2.1;
+      ctx.fillStyle = ink.black + 'BB';
+      ctx.fillRect(x, y, size * 1.9, size * 0.44);
+      ctx.fillStyle = ink.sun + '9A';
+      ctx.fillRect(x, y - size * 0.4, size, size * 0.46);
+    }
 
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.strokeStyle = shade(preset.highlight, (strength - 0.5) * 0.2);
-        ctx.lineWidth = 1.25;
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.strokeStyle = shade(preset.rock, -0.18);
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
+    // Break up the shadows with tapering patches of printed stipple.
+    ctx.fillStyle = ink.rock;
+    ctx.beginPath();
+    for (let i = 0; i < width / 62; i++) {
+      const x = rand() * width;
+      const y = terrainYAt(points, x) + 45 + rand() * height * 0.17;
+      const size = 5 + rand() * 8;
+      for (let row = 0; row < 5; row++) {
+        for (let col = 0; col < size - row * 1.8; col++) {
+          const r = 0.82 - row * 0.13;
+          const px = x + col * 3 + row * 1.5;
+          const py = y + row * 2.5 - col * 0.2;
+          ctx.moveTo(px + r, py);
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+        }
       }
     }
+    ctx.fill();
     ctx.restore();
 
-    // 4. Boulders — an isolated rng (never interleaved with any gameplay
-    // stream, I1), rejected from the pad corridor and bonus-pad zone.
-    const halfW = cfg.padWidth / 2;
-    const padLo = terrain.pad.baseX - (terrain.pad.range + halfW + 20);
-    const padHi = terrain.pad.baseX + (terrain.pad.range + halfW + 20);
-    const bonusLo = terrain.bonusPad ? terrain.bonusPad.xStart - 20 : null;
-    const bonusHi = terrain.bonusPad ? terrain.bonusPad.xEnd + 20 : null;
-    const br = mulberry32(cfg.seed * 431 + 19);
-    const boulderCount = Math.ceil(width / 63);
-    const facingAng = Math.atan2(LIGHT.y, LIGHT.x);
-    const angDist = (a: number, b: number) => {
-      let d = Math.abs(a - b) % (Math.PI * 2);
-      if (d > Math.PI) d = Math.PI * 2 - d;
-      return d;
-    };
-    let placed = 0, guard = 0;
-    while (placed < boulderCount && guard < boulderCount * 8) {
-      guard++;
-      const x = br() * width;
-      if (x > padLo && x < padHi) continue;
-      if (bonusLo !== null && x > bonusLo && x < (bonusHi as number)) continue;
-      const y = terrainYAt(terrain.points, x);
-      const sides = 5 + Math.floor(br() * 2); // 5 or 6
-      const baseR = 2 + br() ** 2 * 9;
-      const verts: { x: number; y: number; ang: number }[] = [];
-      for (let k = 0; k < sides; k++) {
-        const ang = (k / sides) * Math.PI * 2;
-        const jitter = 1 + (br() - 0.5) * 0.55;
-        const r = baseR * jitter;
-        verts.push({ x: x + Math.cos(ang) * r, y: y + Math.sin(ang) * r * 0.72, ang });
-      }
+    ctx.beginPath();
+    for (const p of points) ctx.lineTo(p.x, p.y);
+    ctx.lineWidth = 1.15;
+    ctx.strokeStyle = ink.chalk;
+    ctx.stroke();
+
+    // Low, angular basalt clusters cast a long shadow to the right.
+    // Avoid the full moving-pad corridor and any secondary deck.
+    const padClearance = terrain.pad.range + cfg.padWidth / 2 + 20;
+    const bonus = terrain.bonusPad;
+    for (let i = 0; i < width / 39; i++) {
+      const x = rand() * width;
+      if (Math.abs(x - terrain.pad.baseX) < padClearance) continue;
+      if (bonus && x > bonus.xStart - 20 && x < bonus.xEnd + 20) continue;
+      const y = terrainYAt(points, x) + 2;
+      const size = 2.5 + rand() ** 2 * 9;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size, size);
+      ctx.fillStyle = ink.black;
       ctx.beginPath();
-      verts.forEach((v, k) => (k === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
-      ctx.closePath();
-      ctx.fillStyle = shade(preset.rock, -0.25);
+      ctx.moveTo(-1, 0);
+      ctx.lineTo(-0.52, -0.81);
+      ctx.lineTo(0.18, -0.98);
+      ctx.lineTo(0.88, -0.15);
+      ctx.lineTo(2.55, 0.31);
+      ctx.lineTo(0.15, 0.27);
       ctx.fill();
-
-      // Lit-side facet: the 2 vertices nearest the light-facing direction.
-      const sorted = [...verts].sort((a, b) => angDist(a.ang, facingAng) - angDist(b.ang, facingAng));
-      const facet = sorted.slice(0, 2);
-      if (facet.length === 2) {
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(facet[0].x, facet[0].y);
-        ctx.lineTo(facet[1].x, facet[1].y);
-        ctx.closePath();
-        ctx.fillStyle = shade(preset.highlight, -0.18);
-        ctx.fill();
-      }
-
-      // Contact shadow.
+      ctx.fillStyle = ink.chalk;
       ctx.beginPath();
-      ctx.ellipse(x, y + baseR * 0.3, baseR * 0.9, baseR * 0.35, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(10,6,2,0.35)';
+      ctx.moveTo(-1, 0);
+      ctx.lineTo(-0.52, -0.81);
+      ctx.lineTo(0.18, -0.98);
+      ctx.lineTo(-0.3, -0.61);
       ctx.fill();
-
-      placed++;
+      ctx.restore();
     }
-
-    // 5. Scratch texture — per-stroke width/alpha variance from the same
-    // texRand stream (extra calls are safe: used nowhere else).
-    const texRand = mulberry32(cfg.seed * 77 + 1);
-    for (let i = 0; i < 26; i++) {
-      const x = texRand() * width;
-      const y = terrainYAt(terrain.points, x) + 6 + texRand() * 26;
-      if (y > height - 4) continue;
-      const lw = 0.6 + texRand() * 1.0; // 0.6..1.6
-      const alpha = 0.25 + texRand() * 0.3; // 0.25..0.55
-      ctx.strokeStyle = `rgba(74, 54, 32, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = lw;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + 4 + texRand() * 8, y + (texRand() - 0.5) * 3);
-      ctx.stroke();
-    }
-
     this.terrainCanvas = c;
   }
+
   build(input: LayerBuildInput): void {
     this.width = input.width;
     this.height = input.height;

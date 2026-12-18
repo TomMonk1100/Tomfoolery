@@ -1,3 +1,4 @@
+import { poster } from './ui/poster';
 // ---------------------------------------------------------------------------
 // Moon Lander Roguelite — vanilla Canvas2D + Web Audio, no dependencies.
 // Earth-tone ("Hearthwood") visual style to match the rest of the site.
@@ -50,7 +51,7 @@ import {
   defaultMetaState, sanitizeMetaState, advanceContracts, pickRadioChatter, recordDiscovery,
   type MetaState, type ChassisId, type CharmId, type ContractEvent,
 } from './meta';
-import { upgradeListHtml, shopItemHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
+import { shopItemHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
 import { crashAdvice, flightLessonHtml, type LandingFailure } from './ui/mission';
 import { loadJSON, bestFor as bestForStored, saveBest, fetchLeaderboard as fetchLeaderboardRemote, submitScore as submitScoreRemote, writeSchemaTag } from './persistence';
 import { resolveReadyAbility, tickAbilityCooldowns, consumeAbilityCharge } from './abilities';
@@ -411,7 +412,7 @@ export function initLanderGame(root: HTMLElement) {
     stats.fuelRegen += ch.passiveFuelRegen;
   }
 
-  let activeRadioLine = '';
+
   let lastLandingSummary: {
     grade: 'S' | 'A' | 'B';
     gradeLabel: string;
@@ -692,6 +693,47 @@ export function initLanderGame(root: HTMLElement) {
     root.querySelectorAll('[data-touch].is-pressed').forEach((el) => el.classList.remove('is-pressed'));
   }
 
+  // This stylesheet leaves the DOM with the active flight overlay.
+  function flightSheet(contents: string) {
+    return `
+      <style>
+        .flight-sheet {
+          --ink:#101922; --paper:#fff3dc; --poppy:#ff643e;
+          --rule:1px solid #fff3dc42;
+          max-width:25rem; margin:auto; padding:clamp(1rem, 4vw, 1.6rem);
+          background:var(--ink); color:var(--paper); text-align:left;
+          border-top:4px solid var(--poppy); font:500 .9rem/1.4 var(--font-body);
+        }
+        .flight-sheet h2 {margin:.4rem 0 .75rem; color:inherit; font:700 clamp(1.5rem, 7vw, 2.25rem)/1 var(--font-display); letter-spacing:-.04em; text-wrap:balance}
+        .flight-sheet .sheet-level, .flight-sheet .sheet-data, .flight-sheet .upg-rarity {
+          font:600 .69rem/1.5 var(--font-mono); text-transform:uppercase; letter-spacing:.07em;
+        }
+        .flight-sheet .sheet-level {color:var(--poppy)}
+        .flight-sheet .sheet-data {display:flex; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem}
+        .flight-sheet .flight-stats {margin-top:1rem; padding:.65rem 0; border-block:var(--rule)}
+        .flight-sheet .flight-stats b {display:block; font-size:1.06rem; letter-spacing:0}
+        .flight-sheet button, .flight-sheet summary {cursor:pointer; min-height:44px; font:600 .81rem/1.25 var(--font-body); color:inherit}
+        .flight-sheet summary {padding:.85rem 0; border-top:var(--rule)}
+        .flight-sheet .sheet-main {display:flex; align-items:center; justify-content:space-between; padding:0 18px; border-radius:4px; width:100%; background:var(--poppy); color:var(--ink); font:700 1.3rem/1.1 var(--font-display); margin-top:1.1rem; min-height:48px}
+        .flight-sheet .sheet-actions {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 .65rem; padding-top:.25rem}
+        .flight-sheet .sheet-actions button {text-decoration:underline; text-underline-offset:.25em}
+        .flight-sheet input {min-width:0; width:9rem; padding:.6rem; font:500 .87rem var(--font-mono); background:var(--paper); color:var(--ink)}
+        .flight-sheet :is(button,summary,input):focus-visible {outline:2px solid var(--paper); outline-offset:2px}
+        .flight-sheet :is(button,summary):hover {color:var(--poppy)}
+        .flight-sheet .sheet-main:hover {background:var(--paper); color:var(--ink)}
+        .flight-sheet [data-upgrade-choices] {border-block:var(--rule)}
+        .flight-sheet .upg-card {display:flex; align-items:baseline; gap:.8rem; padding:.72rem 0; text-align:left; width:100%}
+        .flight-sheet .upg-card + .upg-card {border-top:var(--rule)}
+        .flight-sheet .upg-index {font:700 .88rem/1 var(--font-mono); color:var(--poppy)}
+        .flight-sheet .upg-name {font:700 1rem/1.15 var(--font-display)}
+        .flight-sheet .upg-rarity {display:inline-block; margin-left:.6rem; color:#cdc6b9; font-size:.625rem}
+        .flight-sheet .upg-desc {display:block; margin-top:.2rem; color:var(--paper); font-weight:400; line-height:1.4}
+        .flight-sheet .upg-combo {display:block; margin-top:.2rem; color:var(--poppy)}
+        .flight-sheet:has([data-upgrade-choices]) {max-width:32rem}
+      </style>
+      <div class="flight-sheet">${contents}</div>`;
+  }
+
   function pauseGame() {
     if (state !== 'playing') return;
     state = 'paused';
@@ -700,16 +742,15 @@ export function initLanderGame(root: HTMLElement) {
     syncRenderPose();
     audio.stopThrust();
     music.duck(false);
-    setOverlay(`
-      <div class="mission-ready text-center max-w-sm mx-auto">
-        <p class="mission-kicker">flight paused</p>
-        <h2>Take a breath.</h2>
-        <button data-action="resume" data-autofocus class="mission-primary mt-5">resume descent</button>
-        <div class="flex items-center justify-center gap-4 mt-4 text-xs font-mono">
-          <button data-action="restart" class="text-muted hover:text-ink transition-colors cursor-pointer underline underline-offset-2">restart run</button>
-          <button data-action="menu" class="text-muted hover:text-ink transition-colors cursor-pointer underline underline-offset-2">back to menu</button>
-        </div>
-      </div>`);
+    setOverlay(flightSheet(`
+      <p class="sheet-level">Level ${levelIndex + 1} · ${cfg.name}</p>
+      <h2>Paused</h2>
+      <button data-action="resume" data-autofocus class="sheet-main">Resume <span aria-hidden="true">↗</span></button>
+      <div class="sheet-actions">
+        <button data-action="restart">Restart run</button>
+        <button data-action="menu">Main menu</button>
+      </div>
+    `));
   }
   function resumeGame() {
     if (state !== 'paused') return;
@@ -758,6 +799,8 @@ export function initLanderGame(root: HTMLElement) {
     needsReadyDeck = false;
     state = 'playing';
     setOverlay(null);
+    // Returning from a long menu can leave the instruments under the sticky nav.
+    root.scrollIntoView({ block: 'start', behavior: 'instant' });
     applySound();
     if (musicOn) music.start();
   }
@@ -778,7 +821,7 @@ export function initLanderGame(root: HTMLElement) {
     stats = computeStats(pickedUpgrades, difficulty);
     applyChassisAndCharmStats();
     cfg = levelConfigFor(idx, difficulty);
-    activeRadioLine = pickRadioChatter('intro', meta.charm, cfg, idx);
+
     if (dailyMode) {
       cfg = {
         ...cfg,
@@ -1064,7 +1107,7 @@ export function initLanderGame(root: HTMLElement) {
 
   function emitThrusterParticles() {
     const colors = stats.spicyFlame ? ['#9CE056', '#E4F8C8'] : ['#FFF4D6', ...trailColors()];
-    const count = emitCount(8);
+    const count = emitCount(2);
     const sinA = Math.sin(ship.angle);
     const cosA = Math.cos(ship.angle);
     const ex = -sinA;
@@ -1118,21 +1161,20 @@ export function initLanderGame(root: HTMLElement) {
       );
     }
 
-    // Continuous faint tail wash widening gently with distance to ~110-160 px in climb
-    const tailCount = emitCount(4);
+    // Keep one short streak at the plume tip.
+    const tailCount = 1;
     for (let i = 0; i < tailCount; i++) {
-      const isTip = i === 0 || (i === 1 && tailCount > 2 && thrusterParticleTick % 3 === 0);
       const sNorm = Math.random() - Math.random();
       const edge = Math.abs(sNorm);
-      const axialSpeed = (isTip ? 395 + Math.random() * 60 : 380 + Math.random() * 65) * S;
-      const latSpeed = sNorm * (isTip ? 0.145 : 0.115) * axialSpeed;
+      const axialSpeed = (395 + Math.random() * 60) * S;
+      const latSpeed = sNorm * 0.145 * axialSpeed;
       const ax = (10.5 + Math.random() * 2.8) * S;
       const lat = sNorm * 0.95 * S;
       const px = ship.x + ex * ax + rx * lat;
       const py = ship.y + ey * ax + ry * lat;
       const vx = ex * axialSpeed + rx * latSpeed + ship.vx * 0.72;
       const vy = ey * axialSpeed + ry * latSpeed + ship.vy * 0.72;
-      let life = isTip ? 0.17 + Math.random() * 0.02 : 0.128 + Math.random() * 0.024;
+      let life = 0.11 + Math.random() * 0.02;
 
       if (vy > 1 && groundY < Infinity) {
         const dist = groundY - py - 2;
@@ -2701,120 +2743,29 @@ export function initLanderGame(root: HTMLElement) {
   // --- Overlays ---
 
   // --- Upgrade picker ------------------------------------------------------
-  // Redesigned card screen: large illustrated cards (inline SVG emblems, no
-  // external images), bold names, one plain-English line per upgrade
-  // (u.desc), hover lift + rarity glow, a "Pick one" heading and a visible
-  // countdown. When the countdown runs out the run auto-skips ("travel
-  // light") so the game never stalls.
   const UPGRADE_PICK_SECONDS = 20;
   let upgradeTimerId = 0;
   function clearUpgradeTimer() {
     if (upgradeTimerId) { window.clearInterval(upgradeTimerId); upgradeTimerId = 0; }
   }
-  function ensureUpgradeCardStyles() {
-    if (document.getElementById('upg-card-style')) return;
-    const st = document.createElement('style');
-    st.id = 'upg-card-style';
-    st.textContent = `
-      .upg-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;
-        padding:20px 14px 16px;border:1.5px solid var(--uc);border-radius:16px;text-align:center;
-        cursor:pointer;width:100%;
-        background:linear-gradient(160deg,var(--uc-tint) 0%,rgba(255,255,255,0) 46%),linear-gradient(180deg,#FDF8ED,#F1E6CF);
-        box-shadow:0 2px 10px -6px rgba(34,26,18,.25),0 0 var(--uc-glow) var(--uc-glowc);
-        transition:transform .16s ease,box-shadow .16s ease;}
-      .upg-card:hover,.upg-card:focus-visible{transform:translateY(-6px) scale(1.03);
-        box-shadow:0 14px 32px -10px rgba(34,26,18,.35),0 0 calc(var(--uc-glow) + 12px) var(--uc-glowc);}
-      .upg-card:active{transform:translateY(-2px) scale(1.01);}
-      .upg-card .upg-emblem{filter:drop-shadow(0 3px 6px rgba(34,26,18,.18));transition:transform .16s ease;}
-      .upg-card:hover .upg-emblem{transform:scale(1.07);}
-      .upg-name{font-weight:700;font-size:1.02rem;line-height:1.2;color:var(--color-ink);}
-      .upg-desc{font-size:.8rem;line-height:1.35;color:#5D5140;}
-      .upg-rarity{margin-top:auto;font-family:var(--font-mono);font-size:.75rem;font-weight:650;
-        letter-spacing:.12em;text-transform:uppercase;color:var(--color-muted);}
-      .upg-body{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;flex:1;}
-      .upg-timerbar{height:6px;border-radius:3px;background:var(--color-line);overflow:hidden;}
-      .upg-timerbar>div{height:100%;border-radius:3px;transition:width .1s linear;
-        background:linear-gradient(90deg,var(--color-accent-mid),var(--color-accent));}
-      .upg-owned{position:absolute;top:8px;right:8px;font-family:var(--font-mono);font-size:.75rem;font-weight:650;letter-spacing:.04em;color:var(--color-ink);background:var(--color-surface-2);border:1px solid var(--uc);padding:2px 8px;border-radius:999px;}
-      /* Mobile: horizontal compact cards — emblem left, text right — so a
-         full offer (3-6 cards) fits the overlay with minimal scrolling and
-         every card stays a big, easy tap target. */
-      @media (max-width: 520px){
-        .upg-card{flex-direction:row;text-align:left;padding:12px 14px;gap:12px;align-items:center;}
-        .upg-card .upg-emblem{width:60px;height:60px;flex-shrink:0;}
-        .upg-body{align-items:flex-start;gap:4px;}
-        .upg-name{font-size:.95rem;}
-        .upg-desc{font-size:.76rem;}
-        .upg-rarity{margin-top:2px;}
-        .upg-card:hover{transform:none;}
-      }
-    `;
-    document.head.appendChild(st);
-  }
-
-  // Inline SVG emblem: hex badge on a tinted ring in the rarity color, the
-  // upgrade glyph centered, radiating spokes for epic+ tiers.
-  function upgradeEmblemSvg(u: UpgradeDef): string {
-    const c = RARITY[u.rarity].color;
-    const rank = RARITY_RANK.indexOf(u.rarity);
-    const cx = 42, cy = 42;
-    const hex = Array.from({ length: 6 }, (_, i) => {
-      const a = (Math.PI / 3) * i - Math.PI / 2;
-      return `${(cx + Math.cos(a) * 29).toFixed(1)},${(cy + Math.sin(a) * 29).toFixed(1)}`;
-    }).join(' ');
-    const rays = rank >= 3
-      ? Array.from({ length: 8 }, (_, i) => {
-          const a = (Math.PI / 4) * i + Math.PI / 8;
-          const x1 = cx + Math.cos(a) * 33, y1 = cy + Math.sin(a) * 33;
-          const x2 = cx + Math.cos(a) * 40, y2 = cy + Math.sin(a) * 40;
-          return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${c}" stroke-width="${rank >= 4 ? 3 : 2.2}" stroke-linecap="round" opacity="0.85"/>`;
-        }).join('')
-      : '';
-    return `<svg class="upg-emblem" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
-      <circle cx="${cx}" cy="${cy}" r="31" fill="${c}16" stroke="${c}55" stroke-width="1.5"/>
-      <polygon points="${hex}" fill="#FFFDF6" stroke="${c}" stroke-width="2"/>
-      ${rays}
-      <text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="central" font-size="30">${u.icon}</text>
-    </svg>`;
-  }
-
   function showLevelComplete() {
-    ensureUpgradeCardStyles();
     const sum = lastLandingSummary;
-    const gradeColor = sum?.grade === 'S' ? '#FFC94A' : sum?.grade === 'A' ? '#9CE056' : '#E9DFC8';
-    const debriefHtml = sum ? `
-      <div class="mt-2 mx-auto max-w-lg px-3 py-2 rounded-lg text-left font-mono text-xs flex flex-wrap items-center justify-between gap-2"
-        style="background:rgba(16,25,35,0.78);border:1px solid rgba(255,231,186,0.28);">
-        <div class="flex items-center gap-2">
-          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;border:1.5px solid ${gradeColor};color:${gradeColor};font-weight:800;font-size:0.95rem;">${sum.grade}</span>
-          <div>
-            <div style="color:${gradeColor};font-weight:700;letter-spacing:.06em">${sum.gradeLabel} LANDING${sum.streak >= 2 ? ` · ${sum.streak}× STREAK` : ''}</div>
-            <div style="color:#c7b89f;font-size:0.7rem">${sum.tags.length ? sum.tags.join(' · ') : 'SAFE TOUCHDOWN'}</div>
-          </div>
-        </div>
-        <div class="text-right">
-          <div style="color:#FFC94A;font-weight:700">+${sum.payout}✨</div>
-          <div style="color:#9CE056;font-size:0.68rem">+${sum.xpGained} XP</div>
-        </div>
+    const reroll = !rerollUsedThisOffer && stardust >= 25;
+    setOverlay(flightSheet(`
+      <p class="sheet-level">Level ${levelIndex + 1}${sum ? ` · ${sum.gradeLabel} landing (${sum.grade})` : ' clear'}</p>
+      ${sum ? `<p class="sheet-data">
+        <span>+${sum.payout} stardust · +${sum.xpGained} XP</span>
+        ${sum.streak >= 2 ? `<span>${sum.streak}× streak</span>` : ''}
+      </p>` : ''}
+      <h2>Pick an upgrade</h2>
+      <div data-upgrade-choices></div>
+      <div class="sheet-actions">
+        ${reroll ? '<button data-action="reroll-upgrades" aria-keyshortcuts="R" title="Reroll (R)">Reroll (−25 stardust)</button>' : ''}
+        <button data-action="skip-upgrade" aria-keyshortcuts="Escape" title="Skip (Esc)">Skip (+15 stardust)</button>
       </div>
-      <p class="mt-2 font-mono text-xs italic" style="color:#d7e79d;opacity:0.9">${sum.radioLine}</p>
-    ` : '';
-    const rerollBtnHtml = !rerollUsedThisOffer && stardust >= 25
-      ? `<button data-action="reroll-upgrades" class="text-xs font-mono hover:text-ink transition-colors cursor-pointer underline underline-offset-2" style="color:#FFC94A">🎲 reroll offer (25✨) <span class="hidden sm:inline opacity-75">[R]</span></button>`
-      : '';
-    setOverlay(`
-      <div class="text-center">
-        <p class="badge badge-signal">landed — level ${levelIndex + 1} clear</p>
-        ${debriefHtml}
-        <h2 class="font-display text-2xl sm:text-3xl font-semibold mt-3">Pick an upgrade</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4" data-upgrade-choices style="grid-auto-rows:1fr;"></div>
-        <div class="mt-4 flex items-center justify-center gap-5 flex-wrap">
-          ${rerollBtnHtml}
-          <button data-action="skip-upgrade" class="text-xs font-mono text-muted hover:text-ink transition-colors cursor-pointer underline underline-offset-2">▶ skip — travel light · +15✨</button>
-        </div>
-      </div>
-    `);
+    `));
     renderUpgradeChoices();
+    overlayContent.querySelector<HTMLElement>('[data-pick]')?.focus({ preventScroll: true });
   }
 
   function startUpgradeCountdown() {
@@ -2902,29 +2853,18 @@ export function initLanderGame(root: HTMLElement) {
     if (!container) return;
     const choices = rollUpgradeChoices();
     container.innerHTML = choices.map((u, idx) => {
-      const r = RARITY[u.rarity];
-      const rank = RARITY_RANK.indexOf(u.rarity);
-      const glowPx = rank >= 4 ? 30 : rank >= 3 ? 22 : rank >= 2 ? 14 : 0;
-      const label = rank >= 4 ? `✦ ${r.label} ✦` : r.label;
       const n = pickedUpgrades.filter((x) => x === u.id).length;
-      const pendingSyns = findPendingSynergies(pickedUpgrades, u.id, unlockedSynergies);
-      const synBadge = pendingSyns.length > 0
-        ? `<div class="mt-1 px-2 py-0.5 rounded font-mono text-[10px] font-bold" style="background:#1c2b1e;color:#9CE056;border:1px solid #9CE056">⚡ SYNERGY: ${pendingSyns[0].name}</div>`
-        : '';
+      const pending = findPendingSynergies(pickedUpgrades, u.id, unlockedSynergies);
       return `
-      <button class="upg-card" data-pick="${u.id}" data-pick-index="${idx + 1}"
-        style="--uc:${r.color};--uc-tint:${r.color}26;--uc-glow:${glowPx}px;--uc-glowc:${glowPx ? `${r.color}${rank >= 4 ? '66' : '44'}` : 'transparent'};">
-        <span class="hidden sm:inline-block font-mono text-[10px] font-bold px-1.5 py-0.5 rounded" style="position:absolute;top:8px;left:8px;background:rgba(34,24,8,0.12);color:#5D5140;border:1px solid rgba(59,44,22,0.22)">${idx + 1}</span>
-        ${upgradeEmblemSvg(u)}
-        ${n > 0 ? `<div class="upg-owned">owned ×${n}</div>` : ''}
-        <span class="upg-body">
-          <span class="upg-name">${u.name}</span>
-          <span class="upg-desc">${u.desc}</span>
-          ${synBadge}
-          <span class="upg-rarity">${label}</span>
-        </span>
-      </button>
-    `;
+        <button class="upg-card" data-pick="${u.id}" data-pick-index="${idx + 1}" aria-keyshortcuts="${idx + 1}">
+          <span class="upg-index">${idx + 1}</span>
+          <span>
+            <span class="upg-name">${u.name}</span>
+            <span class="upg-rarity">${RARITY[u.rarity].label}${n ? ` · owned ×${n}` : ''}</span>
+            <span class="upg-desc">${u.desc}</span>
+            ${pending.length ? `<span class="upg-combo">Unlocks ${pending[0].name}</span>` : ''}
+          </span>
+        </button>`;
     }).join('');
 
     // Rare+ offers announce themselves
@@ -2968,37 +2908,40 @@ export function initLanderGame(root: HTMLElement) {
     const mm = Math.floor(el / 60000);
     const ss = String(Math.floor(el / 1000) % 60).padStart(2, '0');
     const advice = crashAdvice(lastCrashReason);
+    const equipment = [...new Set(pickedUpgrades)].map((id) => {
+      const count = pickedUpgrades.filter((pick) => pick === id).length;
+      const name = UPGRADES.find((u) => u.id === id)?.name;
+      return count > 1 ? `${name} ×${count}` : name;
+    });
     const rk = rankForXp(meta.xp);
-    const crashRadio = pickRadioChatter('crash', meta.charm, cfg, levelIndex);
-    setOverlay(`
-      <div class="mission-ready text-center max-w-lg mx-auto">
-        <p class="mission-kicker">flight ended · ${cfg.name}</p>
-        <h2>${advice.title}</h2>
-        <p>${advice.detail}</p>
-        <p class="text-sm mt-2" style="color:#d7e79d">Next time: ${advice.next}</p>
-        <p class="mt-2 font-mono text-xs italic" style="color:#c7b89f">${crashRadio}</p>
-        <div class="mission-readout">
-          <span>REACHED</span><b>LEVEL ${reached}</b>
-          <span>FLIGHT</span><b>${mm}:${ss}</b>
-          <span>LANDINGS</span><b>${runStats.landings}</b>
-          <span>STARDUST</span><b>✨ ${runStats.stardustEarned}</b>
-          <span>PILOT RANK</span><b>${rk.current.badge} ${rk.current.title}</b>
-        </div>
-        ${upgradeListHtml(pickedUpgrades)}
-        <button data-action="restart" data-autofocus class="mission-primary mt-5">retry the descent</button>
-        <details class="mt-4 text-left"><summary class="cursor-pointer text-xs font-mono" style="color:#ded0b9">post this run to the casual leaderboard · best level ${best}</summary>
-        <div class="flex items-center justify-center gap-2 mt-3 flex-wrap">
-          <input data-lb-name maxlength="12" placeholder="pilot name" value="${pilotName.replace(/"/g, '')}"
-            class="bg-canvas border border-line px-3 py-2 font-mono text-sm w-36 text-center" />
-          <button data-action="submit-score" class="tile px-4 py-2 cursor-pointer font-mono text-sm">🌍 post to leaderboard</button>
-        </div>
-        <p class="text-xs text-muted mt-1" data-lb-status></p></details>
-        <div class="flex items-center justify-center gap-4 mt-3">
-          <button data-action="shop" class="mission-link" style="margin:0">hangar · ✨${stardust}</button>
-          <button data-action="menu" class="mission-link" style="margin:0">back to mission select</button>
-        </div>
+    setOverlay(flightSheet(`
+      <p class="sheet-level">Level ${reached} · ${cfg.name}</p>
+      <h2>${advice.title}</h2>
+      <p>${advice.next}</p>
+      <div class="sheet-data flight-stats">
+        <span>Time<b>${mm}:${ss}</b></span>
+        <span>Landings<b>${runStats.landings}</b></span>
+        <span>Stardust<b>+${runStats.stardustEarned}</b></span>
       </div>
-    `);
+      <button data-action="restart" data-autofocus class="sheet-main">Try again <span aria-hidden="true">↗</span></button>
+      <div class="sheet-actions">
+        <button data-action="shop">Hangar</button>
+        <button data-action="menu">Main menu</button>
+      </div>
+      <details>
+        <summary>Post to leaderboard</summary>
+        <div class="sheet-actions">
+          <input data-lb-name maxlength="12" aria-label="Pilot name" placeholder="Pilot name" value="${pilotName.replace(/"/g, '')}" />
+          <button data-action="submit-score">Post score</button>
+        </div>
+        <p data-lb-status role="status"></p>
+      </details>
+      <details>
+        <summary>Flight log · ${rk.current.title}</summary>
+        <p>Best level ${best}</p>
+        ${equipment.length ? `<p>${equipment.join(' · ')}</p>` : ''}
+      </details>
+    `));
   }
 
   async function handleScoreSubmit() {
@@ -3020,7 +2963,7 @@ export function initLanderGame(root: HTMLElement) {
       if (status) status.textContent = '';
       audio.select();
     } else {
-      if (btn) { btn.disabled = false; btn.textContent = '🌍 post to leaderboard'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Post score'; }
       if (status) status.textContent = 'Leaderboard unreachable right now — your local best is saved.';
     }
   }
@@ -3278,7 +3221,7 @@ export function initLanderGame(root: HTMLElement) {
         </div>
         <div class="mt-2.5 text-left flex-1 min-h-0 overflow-y-auto lander-scroll pr-1">${bodyHtml}</div>
         <div class="shrink-0 pt-2.5 mt-2 border-t flex justify-center" style="border-color:rgba(166,184,212,0.18)">
-          <button data-action="menu" data-autofocus class="hangar-pill px-6 py-2 text-xs">← back to launchpad</button>
+          <button data-action="menu" data-autofocus class="hangar-pill px-6 py-2 text-xs">Back</button>
         </div>
       </div>
     `);
@@ -3352,52 +3295,40 @@ export function initLanderGame(root: HTMLElement) {
   function showStartScreen() {
     state = 'start';
     music.stop();
-    const rk = rankForXp(meta.xp);
-    const ch = activeChassis();
-    const cm = activeCharm();
-    const xpPct = Math.round(rk.progress * 100);
-    const contractsHtml = meta.contracts.map((c) => {
-      const pct = Math.min(100, Math.round((c.progress / Math.max(1, c.target)) * 100));
-      return `<div class="flex items-center justify-between gap-2 text-[11px] font-mono py-1">
-        <span style="color:#ded0b9">${c.title}</span>
-        <span style="color:#9CE056;white-space:nowrap">${c.progress}/${c.target} · +${c.rewardDust}✨</span>
-      </div><div style="height:3px;background:rgba(255,255,255,0.12);border-radius:2px;overflow:hidden;margin-bottom:4px;"><div style="width:${pct}%;height:100%;background:#d9a441;"></div></div>`;
-    }).join('');
     setOverlay(`
-      <div class="mission-ready text-center max-w-[476px] mx-auto">
-        <p class="mission-kicker">Breckenridge Space Program · Tomfoolery</p>
-        <h2>Moon Lander</h2>
-        <div class="mt-2 px-3 py-2 rounded text-left font-mono text-xs" style="background:rgba(16,25,35,0.72);border:1px solid rgba(255,231,186,0.22);">
-          <div class="flex items-center justify-between gap-2">
-            <span style="color:#fff3db;font-weight:700">${rk.current.badge} ${rk.current.title}</span>
-            <span style="color:#d9a441">${rk.next ? `${rk.intoRank}/${rk.span} XP` : 'MAX RANK'}</span>
-          </div>
-          <div class="mt-1.5" style="height:4px;background:rgba(255,255,255,0.14);border-radius:2px;overflow:hidden;">
-            <div style="width:${xpPct}%;height:100%;background:linear-gradient(90deg,#d58645,#FFC94A);"></div>
-          </div>
-          <div class="mt-1.5 flex items-center justify-between text-[11px]" style="color:#c7b89f">
-            <span>${ch.icon} ${ch.name}</span>
-            <span>${cm.icon} ${cm.name}</span>
-          </div>
+      <section class="launch">
+        ${poster}
+        <div class="launch-menu">
+          <h2>Moon<br><span>Lander</span></h2>
+          ${diffButtonsHtml(difficulty, bestFor)}
+          <button class="launch-play" data-action="restart" data-autofocus>Play <span aria-hidden="true">↗</span></button>
+          <nav aria-label="Game options">
+            <button data-action="daily">Daily</button>
+            <button data-action="shop">Hangar</button>
+            <button data-action="lesson">How to play</button>
+            <button data-action="pilot">More</button>
+          </nav>
         </div>
-        ${diffButtonsHtml(difficulty, bestFor)}
-        <button data-action="restart" data-autofocus class="mission-primary mt-4">start a descent</button>
-        <button data-action="daily" class="mission-link" style="color:#FFC94A">✦ daily challenge (${new Date().toISOString().slice(0, 10)})</button>
-        <details class="mt-3 text-left px-3 py-2 rounded" style="background:rgba(16,25,35,0.55);border:1px solid rgba(255,231,186,0.16);">
-          <summary class="cursor-pointer font-mono text-xs" style="color:#d7e79d">📋 Flight Contracts (${meta.contracts.length} active · ${meta.completedContracts} cleared)</summary>
-          <div class="mt-2">${contractsHtml}</div>
-        </details>
-        <div class="mt-3 flex flex-col items-center gap-2">
-          <button data-action="shop" class="hangar-pill hangar-pill--accent px-4 py-1.5">🚀 Breckenridge Hangar · ✨${stardust}</button>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full">
-            <button data-action="leaderboard" class="hangar-pill justify-center whitespace-nowrap px-2">🏆 ranks</button>
-            <button data-action="achievements" class="hangar-pill justify-center whitespace-nowrap px-2">🎖 badges ${ACHIEVEMENTS.filter((a) => achievements[a.id]).length}/${ACHIEVEMENTS.length}</button>
-            <button data-action="open-selfie" class="hangar-pill justify-center whitespace-nowrap px-2">📷 ${pilotPhoto ? 'portrait' : 'selfie'}</button>
-            <button data-action="lesson" class="hangar-pill justify-center whitespace-nowrap px-2">📖 manual</button>
-          </div>
-        </div>
-      </div>
+      </section>
     `);
+  }
+
+  function showPilot() {
+    const rk = rankForXp(meta.xp);
+    setOverlay(`<section class="mission-ready pilot-log">
+      <h2>${rk.current.title}</h2>
+      <p>${rk.next ? `${rk.intoRank} / ${rk.span} XP` : 'Max rank'} · ${stardust} stardust</p>
+      <p>${activeChassis().name} · ${activeCharm().name}</p>
+      <div class="pilot-options">
+        <button data-action="leaderboard">Leaderboard</button>
+        <button data-action="achievements">Badges (${ACHIEVEMENTS.filter(a => achievements[a.id]).length}/${ACHIEVEMENTS.length})</button>
+        <button data-action="open-selfie">Pilot photo</button>
+        <button data-action="shop">Hangar</button>
+      </div>
+      <h3>Contracts · ${meta.completedContracts} completed</h3>
+      ${meta.contracts.map(c => `<p>${c.title} · ${c.progress}/${c.target} · +${c.rewardDust}</p>`).join('')}
+      <button data-action="back-to-menu" class="mission-primary mt-5">Back</button>
+    </section>`);
   }
 
   function showLessonScreen() {
@@ -3507,6 +3438,7 @@ export function initLanderGame(root: HTMLElement) {
   overlay?.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest('[data-action],[data-diff],[data-shop],[data-shop-tab]') as HTMLElement | null;
     if (!target) return;
+    if (target.dataset.action === 'pilot') { showPilot(); return; }
     if (target.dataset.diff) {
       difficulty = target.dataset.diff as Difficulty;
       try { localStorage.setItem('lander-diff', difficulty); } catch (err) {}
@@ -4292,7 +4224,7 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Level intro hazard tags + CAPCOM radio strip — strictly clear of the ship and HUD!
+    // Only announce hazards at launch.
     if (introT > 0 && state === 'playing') {
       const a = introT > 1.9 ? (2.4 - introT) / 0.5 : introT < 0.7 ? introT / 0.7 : 1;
       ctx.save();
@@ -4328,34 +4260,6 @@ export function initLanderGame(root: HTMLElement) {
         ctx.fillText(tagLine, 22, 75);
       }
 
-      // Sleek bottom-left CAPCOM radio pill (above touch controls, completely clear of flight path)
-      if (activeRadioLine) {
-        const radioY = height - (hasTouchControls ? 124 : 20);
-        ctx.textAlign = 'left';
-        ctx.font = `500 11px "JetBrains Mono Variable", monospace`;
-        const message = width < 520 ? activeRadioLine.replace(/^BRECKENRIDGE CAPCOM: */, "") : activeRadioLine;
-        const textW = Math.min(width - 48, ctx.measureText(message).width + 28);
-        ctx.fillStyle = 'rgba(8, 13, 28, 0.82)';
-        ctx.strokeStyle = 'rgba(116, 236, 152, 0.42)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        if (typeof (ctx as any).roundRect === 'function') {
-          (ctx as any).roundRect(14, radioY - 14, textW, 22, 8);
-        } else {
-          ctx.rect(14, radioY - 14, textW, 22);
-        }
-        ctx.fill();
-        ctx.stroke();
-
-        // Live green telemetry dot
-        ctx.fillStyle = '#74EC98';
-        ctx.beginPath();
-        ctx.arc(24, radioY - 3, 2.6, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#E6F4EA';
-        ctx.fillText(message, 33, radioY + 1, Math.max(1, textW - 28));
-      }
       ctx.restore();
     }
 

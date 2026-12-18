@@ -46,15 +46,11 @@ export function trailSwatch(td: TrailDef): string {
 }
 
 export function diffButtonsHtml(difficulty: Difficulty, bestFor: (d: Difficulty) => number): string {
-  return `<div class="flex gap-2 justify-center mt-3">${(Object.keys(DIFF_MODS) as Difficulty[]).map((d) => {
+  return `<div class="launch-diff" role="group" aria-label="Difficulty">${(Object.keys(DIFF_MODS) as Difficulty[]).map(d => {
     const mod = DIFF_MODS[d];
-    const active = d === difficulty;
-    return `<button data-diff="${d}" class="diff-card${active ? ' is-active' : ''}">
-      <div class="diff-card-title">${mod.label}</div>
-      <div class="diff-card-blurb">${mod.blurb}</div>
-      <div class="diff-card-best">best: ${bestFor(d) || '—'}</div>
-    </button>`;
-  }).join('')}</div>`;
+    const best = bestFor(d);
+    return `<button data-diff="${d}" aria-pressed="${d === difficulty}" title="${mod.blurb}${best ? ' · Best ' + best : ''}">${mod.label}</button>`;
+  }).join('')}</div><p class="launch-note">${DIFF_MODS[difficulty].blurb}</p>`;
 }
 
 export { PAINTS, TRAILS, SKIES };
