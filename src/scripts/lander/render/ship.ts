@@ -21,20 +21,7 @@ export function countStacks(pickedUpgrades: UpgradeId[]): Map<UpgradeId, number>
   return counts;
 }
 
-// §8.3: reuse the Star Core aura's gradient object instead of calling
-// createRadialGradient() every single frame the aura is visible. Gradient
-// coordinates below are drawn inside the ship's already-scaled/rotated
-// local space (drawShip does c.scale(S, S) before this runs), so the
-// gradient's shape depends only on `auraR` (which only changes when the
-// Star Core stack count changes — i.e. at most once per pick, not per
-// frame), never on S directly. `CanvasGradient` objects are safe to reuse
-// across frames on the same 2D context (there is exactly one game canvas
-// context for the life of a session), so caching keyed on auraR is exact
-// — no staleness risk, unlike the thrust flame's glow gradient just below
-// it, which deliberately recomputes every frame because its radius is
-// driven by a random flicker value (that IS the animation; caching it
-// would freeze the flame and remove the flicker effect entirely, which
-// the plan's §8 performance work is not meant to trade away).
+// Gradient coordinates are local to the lander, independent of world position.
 let cachedAuraGradient: { r: number; grad: CanvasGradient } | null = null;
 function getAuraGradient(c: CanvasRenderingContext2D, auraR: number): CanvasGradient {
   if (cachedAuraGradient && cachedAuraGradient.r === auraR) return cachedAuraGradient.grad;
@@ -52,7 +39,7 @@ function getAuraGradient(c: CanvasRenderingContext2D, auraR: number): CanvasGrad
 let cachedHullGradient: { id: string; grad: CanvasGradient } | null = null;
 function getHullGradient(c: CanvasRenderingContext2D, paint: PaintDef): CanvasGradient {
   if (cachedHullGradient && cachedHullGradient.id === paint.id) return cachedHullGradient.grad;
-  const grad = c.createLinearGradient(0, -14, 0, 8);
+  const grad = c.createLinearGradient(-7, -10, 8, 2);
   grad.addColorStop(0, paint.hullTop);
   grad.addColorStop(0.55, shade(paint.hullTop, -0.08));
   grad.addColorStop(1, paint.hullBot);
@@ -153,38 +140,48 @@ export function drawPhotoFace(
 
 // Cartoon face for the default (no-selfie) pilot — same moods.
 export function drawDefaultPilot(c: CanvasRenderingContext2D, cockCY: number, cockR: number, mood: Mood) {
-  // helmet
-  c.fillStyle = 'rgba(34, 24, 8, 0.85)';
+  // The pilot's visor doubles as a dark display, so expressions stay
+  // legible in the smallest (roughly 20px) cockpit on phones.
+  c.save();
+  c.translate(0, cockCY);
+  c.scale(cockR, cockR);
+  c.fillStyle = '#E6EEF6';
   c.beginPath();
-  c.arc(0, cockCY + 0.4, cockR * 0.62, 0, Math.PI * 2);
+  c.ellipse(0, 0.08, 0.83, 0.84, 0, 0, Math.PI * 2);
   c.fill();
-  // face plate
-  c.fillStyle = '#E8D9BC';
+  c.fillStyle = '#FFAC4C';
+  c.fillRect(-0.9, -0.17, 1.8, 0.42);
+  const visor = c.createLinearGradient(0, -0.6, 0, 0.6);
+  visor.addColorStop(0, '#206281');
+  visor.addColorStop(0.45, '#07192D');
+  visor.addColorStop(1, '#0E243C');
+  c.fillStyle = visor;
   c.beginPath();
-  c.arc(0, cockCY + 0.6, cockR * 0.46, 0, Math.PI * 2);
+  c.ellipse(0, 0.06, 0.73, 0.63, 0, 0, Math.PI * 2);
   c.fill();
-  const ex = cockR * 0.2, ey = cockCY + 0.25;
-  c.fillStyle = '#221808';
-  if (mood === 'surprised') {
-    c.beginPath(); c.arc(-ex, ey, cockR * 0.12, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.arc(ex, ey, cockR * 0.12, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.ellipse(0, cockCY + cockR * 0.28, cockR * 0.1, cockR * 0.15, 0, 0, Math.PI * 2); c.fill();
-  } else if (mood === 'happy') {
-    c.strokeStyle = '#221808';
-    c.lineWidth = cockR * 0.07;
-    c.beginPath(); c.arc(-ex, ey + 0.02 * cockR, cockR * 0.1, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
-    c.beginPath(); c.arc(ex, ey + 0.02 * cockR, cockR * 0.1, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
-    c.beginPath(); c.arc(0, cockCY + cockR * 0.18, cockR * 0.2, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
-  } else {
-    c.beginPath(); c.arc(-ex, ey, cockR * 0.07, 0, Math.PI * 2); c.fill();
-    c.beginPath(); c.arc(ex, ey, cockR * 0.07, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#221808';
-    c.lineWidth = cockR * 0.06;
+  c.fillStyle = c.strokeStyle = '#ABF8FF';
+  c.lineCap = 'round';
+  c.lineWidth = 0.115;
+  for (const x of [-0.29, 0.29]) {
     c.beginPath();
-    c.moveTo(-cockR * 0.12, cockCY + cockR * 0.32);
-    c.lineTo(cockR * 0.12, cockCY + cockR * 0.32);
+    if (mood === 'happy') {
+      c.arc(x, 0.04, 0.13, Math.PI, Math.PI * 2);
+      c.stroke();
+    } else {
+      c.ellipse(x, 0, mood === 'surprised' ? 0.15 : 0.095, 0.16, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  c.beginPath();
+  if (mood === 'surprised') {
+    c.ellipse(0, 0.35, 0.11, 0.14, 0, 0, Math.PI * 2);
+    c.fill();
+  } else {
+    c.moveTo(-0.17, 0.3);
+    c.quadraticCurveTo(0, mood === 'happy' ? 0.58 : 0.36, 0.17, 0.3);
     c.stroke();
   }
+  c.restore();
 }
 
 // §5.2: linear, unbounded per-stack growth. n=1 -> 1.0x (no visible change
@@ -1240,12 +1237,98 @@ export interface DrawShipParams {
   charmId?: CharmId;
   // v14 RCS attitude thruster visual feedback (-1 rotating left, +1 rotating right, 0 idle).
   rotDir?: -1 | 0 | 1;
+  time?: number;
+  groundYAt?: (x: number) => number;
+}
+
+// Trace the exhaust axis in world coordinates so the jet meets the slope
+// below the nozzle, even when braking sideways. Length is in hull units.
+function drawDownwash(p: DrawShipParams, time: number): number {
+  const { ctx: c, ship, S, groundYAt } = p;
+  const dx = -Math.sin(ship.angle), dy = Math.cos(ship.angle);
+  if (!groundYAt || dy < 0.35 || groundYAt(ship.x) - ship.y > 95 * S) return Infinity;
+  let lo = 0, hi = 70;
+  const clearance = (d: number) => groundYAt(ship.x + d * dx * S) - ship.y - d * dy * S;
+  if (clearance(hi) > 0) return Infinity;
+  for (let i = 0; i < 8; i++) {
+    const mid = (lo + hi) / 2;
+    if (clearance(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  const impact = ship.x + hi * dx * S;
+  const strength = (1 - hi / 70) * dy * (p.thrustT ?? 1);
+  if (!p.degraded && strength > 0.03) {
+    c.save();
+    const alpha = c.globalAlpha * strength;
+    const y = groundYAt(impact);
+    c.translate(impact, y);
+    c.scale(S, S);
+    // Thin, grazing sheets of grains catch the light as they fan out.
+    c.lineCap = 'round';
+    for (let i = 0; i < 42; i++) {
+      const side = i % 2 ? -1 : 1;
+      const seed = (i * 0.618034) % 1;
+      const u = (time * (1.8 + seed) + i * 0.413) % 1;
+      const x = side * u * (20 + 44 * seed) * (1 + side * dx * 0.42);
+      const h = (groundYAt(impact + x * S) - y) / S - 1 - u * (1 - u) * (4 + i % 9 * 4);
+      c.globalAlpha = alpha * (1 - u) * 0.8;
+      c.strokeStyle = i % 3 ? '#E1E6F0' : '#FFD89B';
+      c.lineWidth = 0.45 + seed * 0.55;
+      c.beginPath();
+      c.moveTo(x, h);
+      c.lineTo(x + side * (0.7 + 3 * seed), h + (u - 0.5) * 1.6);
+      c.stroke();
+    }
+    c.restore();
+  }
+  return Math.max(0, lo - 8.3);
+}
+
+function drawEngine(p: DrawShipParams, time: number, clearance: number) {
+  const { ctx: c, stats } = p;
+  const throttle = Math.max(0, Math.min(1, p.thrustT ?? 1));
+  const pulse = 1 + Math.sin(time * 38) * 0.07 + Math.sin(time * 71) * 0.04;
+  const length = Math.min(clearance, (6 + 33 * throttle) * pulse);
+  if (length <= 0) return;
+  const green = Math.min(255, 176 + stats.spicyStacks * 14);
+  const hue = stats.spicyFlame ? `141, ${green}, 68` : '255, 131, 46';
+  c.save();
+  c.translate(0, 8.3);
+  addGlow(c, p.degraded ?? false, () => {
+    c.scale(1, (9 + length) / 20);
+    const halo = c.createRadialGradient(0, 5, 0, 0, 5, 16);
+    halo.addColorStop(0, `rgba(${hue}, 0.66)`);
+    halo.addColorStop(0.45, `rgba(${hue}, 0.2)`);
+    halo.addColorStop(1, `rgba(${hue}, 0)`);
+    c.fillStyle = halo;
+    c.fillRect(-16, -11, 32, 32);
+  });
+  const jet = c.createLinearGradient(0, 0, 0, length);
+  jet.addColorStop(0, '#FFFFF4');
+  jet.addColorStop(0.2, stats.spicyFlame ? '#C9FF99' : '#FFE193');
+  jet.addColorStop(0.53, `rgba(${hue},0.8)`);
+  jet.addColorStop(1, `rgba(${hue},0)`);
+  c.fillStyle = jet;
+  c.beginPath();
+  c.moveTo(-3.2, 0);
+  c.bezierCurveTo(-5, length * 0.3, -1.4, length * 0.66, Math.sin(time * 29), length);
+  c.bezierCurveTo(1.4, length * 0.66, 5, length * 0.3, 3.2, 0);
+  c.fill();
+  c.fillStyle = '#FFFFEE';
+  c.beginPath();
+  c.moveTo(-2.4, 0);
+  c.lineTo(0, length * 0.54);
+  c.lineTo(2.4, 0);
+  c.fill();
+  c.restore();
 }
 
 export function drawShip(p: DrawShipParams) {
   const { ship, S, mood, shieldFlash, stats, pickedUpgrades, paint, pilotPhoto, faceMap } = p;
   const c = p.ctx;
   c.save();
+  const time = p.time ?? performance.now() / 1000;
+  const clearance = ship.thrusting ? drawDownwash(p, time) : Infinity;
   c.translate(ship.x, ship.y);
   c.rotate(ship.angle);
   c.scale(S, S);
@@ -1292,68 +1375,14 @@ export function drawShip(p: DrawShipParams) {
     c.fill();
   }
 
-  // Thrust flame FIRST (behind the hull): layered + glow.
-  // Jalapeño Injectors turn the exhaust spicy-green — §7 table: "greener per
-  // stack", so the green channel ramps up (capped visually at 255) with
-  // spicyStacks rather than being a flat on/off color.
-  //
-  // v12 Commit 4: three nested tapered flame shapes (outer/mid/core) instead
-  // of two, all scaled by `thrustT` so held thrust ramps the flame in over
-  // 0.25s instead of popping to full size; the glow gradient now draws with
-  // additive ('lighter') compositing for real bloom instead of flat alpha.
-  if (ship.thrusting) {
-    const thrustT = Math.max(0, Math.min(1, p.thrustT ?? 1));
-    const flicker = 6 + Math.random() * 7;
-    const spicy = stats.spicyFlame;
-    const greenAmt = Math.min(255, 176 + stats.spicyStacks * 14);
-    const glowColor = spicy ? `148, ${greenAmt}, 61` : '217, 164, 65';
-
-    // Additive glow — actual bloom. §Commit 7: routed through addGlow so it
-    // falls back to a cheap source-over fill under the degradation guard.
-    const glowR = Math.max(0.5, (18 + flicker) * thrustT);
-    addGlow(c, p.degraded ?? false, () => {
-      const glow = c.createRadialGradient(0, 10, 1, 0, 12, glowR);
-      glow.addColorStop(0, `rgba(${glowColor}, 0.5)`);
-      glow.addColorStop(1, `rgba(${glowColor}, 0)`);
-      c.fillStyle = glow;
-      c.beginPath();
-      c.arc(0, 12, glowR, 0, Math.PI * 2);
-      c.fill();
-    });
-
-    const outerLen = (16 + flicker * 4.2) * thrustT;
-
-    // Outer flame — blazing rose-amber plasma wash anchored at bell exit (y=8.8)
-    c.beginPath();
-    c.moveTo(-4.4, 8.8);
-    c.quadraticCurveTo(0, 8.8 + outerLen, 4.4, 8.8);
-    c.closePath();
-    c.fillStyle = spicy ? `rgba(148, ${greenAmt}, 61, 0.36)` : 'rgba(235, 118, 68, 0.38)';
-    c.fill();
-
-    // Mid flame — golden-amber plasma jet (0.72x size)
-    c.beginPath();
-    c.moveTo(-3.1, 8.8);
-    c.quadraticCurveTo(0, 8.8 + outerLen * 0.72, 3.1, 8.8);
-    c.closePath();
-    c.fillStyle = spicy ? `rgba(124, ${greenAmt}, 92, 0.75)` : 'rgba(248, 178, 72, 0.8)';
-    c.fill();
-
-    // Core flame — incandescent white-hot Mach diamond core (0.42x size)
-    c.beginPath();
-    c.moveTo(-1.7, 8.8);
-    c.quadraticCurveTo(0, 8.8 + outerLen * 0.42, 1.7, 8.8);
-    c.closePath();
-    c.fillStyle = spicy ? 'rgba(232, 255, 214, 0.96)' : 'rgba(255, 252, 240, 0.96)';
-    c.fill();
-  }
+  if (ship.thrusting) drawEngine(p, time, clearance);
 
   // v14 Sculpted Rocket Engine Bell Nozzle (metallic cone + glowing throat)
   c.beginPath();
   c.moveTo(-2.6, 5.2);
   c.lineTo(2.6, 5.2);
-  c.lineTo(4.0, 9.2);
-  c.lineTo(-4.0, 9.2);
+  c.lineTo(4.0, 8.3);
+  c.lineTo(-4.0, 8.3);
   c.closePath();
   const bellGrad = c.createLinearGradient(-4, 5, 4, 9);
   bellGrad.addColorStop(0, '#5A6984');
@@ -1369,19 +1398,19 @@ export function drawShip(p: DrawShipParams) {
     emissive(c, () => {
       c.fillStyle = 'rgba(255, 224, 146, 0.85)';
       c.beginPath();
-      c.ellipse(0, 9.1, 2.7, 0.9, 0, 0, Math.PI * 2);
+      c.ellipse(0, 8.3, 2.7, 0.9, 0, 0, Math.PI * 2);
       c.fill();
     }, p.degraded ?? false);
   }
 
   // v14 Articulated Hydraulic A-Frame Landing Gear + Shock Pistons + Wide Footpads
   for (const side of [-1, 1]) {
-    const hipX = side * 6.2, hipY = 3.2;
-    const lowerX = side * 5.2, lowerY = 6.4;
-    const footX = side * 10.6, footY = 10.8;
+    const hipX = side * 9.2, hipY = 0.5;
+    const lowerX = side * 5.2, lowerY = 4.5;
+    const footX = side * 13, footY = 8.55;
 
     // Secondary cross-brace strut
-    c.strokeStyle = '#33425E';
+    c.strokeStyle = '#AD8752';
     c.lineWidth = 1.0;
     c.beginPath();
     c.moveTo(lowerX, lowerY);
@@ -1389,7 +1418,7 @@ export function drawShip(p: DrawShipParams) {
     c.stroke();
 
     // Primary angled hydraulic leg
-    c.strokeStyle = '#8FA2C2';
+    c.strokeStyle = '#BAC6D1';
     c.lineWidth = 1.6;
     c.lineCap = 'round';
     c.beginPath();
@@ -1406,12 +1435,12 @@ export function drawShip(p: DrawShipParams) {
     c.stroke();
 
     // Articulated wide footpad dish
-    c.fillStyle = '#D9A441';
+    c.fillStyle = '#FFCB65';
     c.strokeStyle = '#182032';
     c.lineWidth = 0.75;
     c.beginPath();
-    c.moveTo(footX - side * 2.4, footY + 0.6);
-    c.lineTo(footX + side * 2.2, footY + 0.6);
+    c.moveTo(footX - side * 2.7, footY + 0.6);
+    c.lineTo(footX + side * 2.7, footY + 0.6);
     c.lineTo(footX + side * 1.5, footY - 0.9);
     c.lineTo(footX - side * 1.6, footY - 0.9);
     c.closePath();
@@ -1425,7 +1454,7 @@ export function drawShip(p: DrawShipParams) {
     const dir = p.rotDir; // -1 = rotating CCW (fire top-right & bottom-left), +1 = rotating CW
     c.save();
     const puff = (px: number, py: number, dx: number, dy: number) => {
-      const len = 15 + Math.random() * 6;
+      const len = 16 + Math.sin(time * 41) * 2;
       addGlow(c, p.degraded ?? false, () => {
         const g = c.createLinearGradient(px, py, px + dx * len, py + dy * len);
         g.addColorStop(0, 'rgba(240, 252, 255, 0.98)');
@@ -1458,24 +1487,29 @@ export function drawShip(p: DrawShipParams) {
     c.restore();
   }
 
-  // Side fins (Jackrabbit MK-III extends into swept desert-racer delta wings)
-  c.fillStyle = p.chassisId === 'chassis_jackrabbit' ? '#E5A93E' : '#354563';
-  c.strokeStyle = '#141C2D';
-  c.lineWidth = 0.85;
-  if (p.chassisId === 'chassis_jackrabbit') {
-    c.beginPath();
-    c.moveTo(-6.8, 2.5); c.lineTo(-14.6, 10.6); c.lineTo(-4.8, 7.6);
-    c.closePath(); c.fill(); c.stroke();
-    c.beginPath();
-    c.moveTo(6.8, 2.5); c.lineTo(14.6, 10.6); c.lineTo(4.8, 7.6);
-    c.closePath(); c.fill(); c.stroke();
-  } else {
-    c.beginPath();
-    c.moveTo(-6.8, 3.8); c.lineTo(-10.8, 8.8); c.lineTo(-4.8, 7.2);
-    c.closePath(); c.fill(); c.stroke();
-    c.beginPath();
-    c.moveTo(6.8, 3.8); c.lineTo(10.8, 8.8); c.lineTo(4.8, 7.2);
-    c.closePath(); c.fill(); c.stroke();
+  // Attitude-control housings and swept Jackrabbit fins.
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    c.fillStyle = '#394B65';
+    c.fillRect(6, -7.5, 4.25, 9.5);
+    c.fillStyle = side < 0 ? '#FBF4E7' : '#A4B7CD';
+    c.fillRect(7.5, -6.7, 3, 4.5);
+    c.fillStyle = paint.stroke;
+    c.fillRect(8, -6.6, 2.5, 1.1);
+    if (p.chassisId === 'chassis_jackrabbit') {
+      c.beginPath();
+      c.moveTo(7, 0.5);
+      c.lineTo(15.5, 7);
+      c.lineTo(5, 5.5);
+      c.closePath();
+      c.fillStyle = '#E5A93E';
+      c.fill();
+      c.strokeStyle = '#141C2D';
+      c.lineWidth = 0.8;
+      c.stroke();
+    }
+    c.restore();
   }
 
   // Chassis-specific structural silhouette (Longhorn rollbars / Espresso copper dome / Jackrabbit spire)
@@ -1531,89 +1565,48 @@ export function drawShip(p: DrawShipParams) {
     }
   }
 
-  // Main hull — bulbous dome, big cockpit. Colors come from the
-  // equipped paint job (Hangar Shop cosmetic).
-  // v12 Commit 8: 3-stop gradient, cached per paint id (getHullGradient).
-  const hullGrad = getHullGradient(c, paint);
-  c.beginPath();
-  c.moveTo(0, -14);
-  c.bezierCurveTo(6.5, -14, 9, -7, 8, 0);
-  c.lineTo(6.5, 8);
-  c.lineTo(0, 5.5);
-  c.lineTo(-6.5, 8);
-  c.lineTo(-8, 0);
-  c.bezierCurveTo(-9, -7, -6.5, -14, 0, -14);
-  c.closePath();
-  c.fillStyle = hullGrad;
-  c.fill();
-  c.strokeStyle = paint.stroke;
-  c.lineWidth = 1.4;
+  // Flat roof and chamfered cabin sides above a separate descent stage.
+  // Keep strong light and dark planes even at 1.6x scale.
+  const plate = (fill: string | CanvasGradient, ...xy: number[]) => {
+    c.beginPath();
+    c.moveTo(xy[0], xy[1]);
+    for (let i = 2; i < xy.length; i += 2) c.lineTo(xy[i], xy[i + 1]);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  };
+  plate(getHullGradient(c, paint), -8.5, 1.6, -8.5, -8, -4.6, -13.8,
+    4.6, -13.8, 8.5, -8, 8.5, 1.6);
+  c.strokeStyle = '#111D30';
+  c.lineWidth = 0.8;
   c.stroke();
-
-  // v12 Commit 4: hull rim light — a soft highlight along the upper-left
-  // contour, consistent with the global LIGHT direction (upper-left sun).
-  // Clipped to the hull shape so it never draws outside it.
-  c.save();
-  c.beginPath();
-  c.moveTo(0, -14);
-  c.bezierCurveTo(6.5, -14, 9, -7, 8, 0);
-  c.lineTo(6.5, 8);
-  c.lineTo(0, 5.5);
-  c.lineTo(-6.5, 8);
-  c.lineTo(-8, 0);
-  c.bezierCurveTo(-9, -7, -6.5, -14, 0, -14);
-  c.closePath();
-  c.clip();
-  c.beginPath();
-  c.moveTo(-6.5, 8);
-  c.lineTo(-8, 0);
-  c.bezierCurveTo(-9, -7, -6.5, -14, 0, -14);
-  c.strokeStyle = 'rgba(244, 235, 218, 0.35)';
-  c.lineWidth = 1.2;
-  c.stroke();
-  c.restore();
-
-  // Panel lines + Apollo gold-foil Kapton descent skirt band
-  c.save();
-  c.beginPath();
-  c.moveTo(0, -14);
-  c.bezierCurveTo(6.5, -14, 9, -7, 8, 0);
-  c.lineTo(6.5, 8);
-  c.lineTo(0, 5.5);
-  c.lineTo(-6.5, 8);
-  c.lineTo(-8, 0);
-  c.bezierCurveTo(-9, -7, -6.5, -14, 0, -14);
-  c.closePath();
-  c.clip();
-
-  // Burnished gold-foil Kapton lower service module skirt
-  const foilGrad = c.createLinearGradient(-7, 2, 7, 7);
-  foilGrad.addColorStop(0, '#F5C45E');
-  foilGrad.addColorStop(0.45, '#D49234');
-  foilGrad.addColorStop(1, '#8F5A1C');
-  c.fillStyle = foilGrad;
-  c.fillRect(-9, 2.2, 18, 7);
-
-  // Dark titanium structural waist collar separating ascent & descent stages
-  c.fillStyle = '#253147';
-  c.fillRect(-9, 0.8, 18, 1.8);
-  c.restore();
-
-  // Crisp metallic seam + rivets
-  c.strokeStyle = 'rgba(20, 28, 44, 0.55)';
-  c.lineWidth = 0.6;
-  c.beginPath(); c.moveTo(-7.6, 0.8); c.lineTo(7.6, 0.8); c.stroke();
-  c.beginPath(); c.moveTo(-7.2, 2.6); c.lineTo(7.2, 2.6); c.stroke();
-  c.fillStyle = 'rgba(255, 244, 218, 0.55)';
-  for (const px of [-5.8, -2.9, 0, 2.9, 5.8]) {
-    c.beginPath(); c.arc(px, 1.7, 0.28, 0, Math.PI * 2); c.fill();
+  plate('rgba(255,255,255,0.72)', -8.5, -8, -4.6, -13.8, 4.6, -13.8,
+    3, -12.6, -3.6, -12.6);
+  plate('rgba(22,43,72,0.45)', 4.6, -13.8, 8.5, -8, 8.5, 1.5,
+    6.2, 1.5, 6.7, -8, 3, -12.6);
+  c.fillStyle = '#202B42';
+  c.fillRect(-9.3, 0.5, 18.6, 5.5);
+  const foil = c.createLinearGradient(-9, 2, 9, 5);
+  foil.addColorStop(0, '#AA5A1C');
+  foil.addColorStop(0.16, '#FFEAA1');
+  foil.addColorStop(0.32, '#E9A045');
+  foil.addColorStop(0.65, '#FFD471');
+  foil.addColorStop(1, '#8E4713');
+  plate(foil, -9, 1.7, 9, 1.7, 9, 4.8, 6, 5.7, -6, 5.7, -9, 4.8);
+  plate('#AB5A21', -9, 1.7, -6.4, 5.6, -6.3, 1.7);
+  plate('#FFF1BE', -6.2, 5.6, -5, 1.7, -3, 5.6);
+  plate('#8E451E', 6, 1.7, 8, 4.9, 6, 5.6);
+  c.fillStyle = '#213650';
+  c.fillRect(-2.15, 2.2, 4.3, 2.9);
+  c.fillStyle = paint.stroke;
+  c.fillRect(-1.5, 2.7, 3, 0.55);
+  c.fillRect(-1.5, 4, 3, 0.55);
+  for (const side of [-1, 1]) {
+    c.fillStyle = side < 0 ? '#FF5B46' : '#58FFE0';
+    c.beginPath();
+    c.arc(9.5 * side, -0.65, 1, 0, Math.PI * 2);
+    c.fill();
   }
-
-  // Port (red) and Starboard (emerald) aerospace navigation lights on flanks
-  c.fillStyle = '#FF5C6C';
-  c.beginPath(); c.arc(-7.8, -1.2, 0.9, 0, Math.PI * 2); c.fill();
-  c.fillStyle = '#5EEAD4';
-  c.beginPath(); c.arc(7.8, -1.2, 0.9, 0, Math.PI * 2); c.fill();
 
   // Upgrade hardware — every owned upgrade is visible on the hull.
   drawShipModules(c, pickedUpgrades, stats, undefined, undefined, p.degraded ?? false);
@@ -1621,7 +1614,7 @@ export function drawShip(p: DrawShipParams) {
   // Cockpit — enlarged again in v9: with ship scale up to 2.3x this is
   // a ~30px porthole, so the pilot's expressions genuinely read.
   const cockR = 6.6;
-  const cockCY = -4.6;
+  const cockCY = -5.35;
   c.save();
   c.beginPath();
   c.ellipse(0, cockCY, cockR, cockR * 1.05, 0, 0, Math.PI * 2);
@@ -1631,8 +1624,8 @@ export function drawShip(p: DrawShipParams) {
     drawPhotoFace(c, -cockR, cockCY - cockR * 1.05, cockR * 2, cockR * 2.1, mood, pilotPhoto, faceMap);
   } else {
     const glassGrad = c.createRadialGradient(-1.4, cockCY - 1.6, 0.5, 0, cockCY, cockR * 1.3);
-    glassGrad.addColorStop(0, '#E4F1EA');
-    glassGrad.addColorStop(1, '#5B7A85');
+    glassGrad.addColorStop(0, '#475F78');
+    glassGrad.addColorStop(1, '#071628');
     c.fillStyle = glassGrad;
     c.fillRect(-cockR, cockCY - cockR, cockR * 2, cockR * 2);
     drawDefaultPilot(c, cockCY, cockR, mood);
@@ -1642,21 +1635,25 @@ export function drawShip(p: DrawShipParams) {
   // Cockpit rim + glass highlight
   c.beginPath();
   c.ellipse(0, cockCY, cockR, cockR * 1.05, 0, 0, Math.PI * 2);
-  c.strokeStyle = '#221808';
+  c.strokeStyle = '#132035';
   c.lineWidth = 0.9;
   c.stroke();
-  // v12 Commit 4: cockpit glass specular arc, brightened to alpha 0.5 —
-  // upper-left of the canopy, consistent with the global LIGHT direction.
   c.beginPath();
-  c.ellipse(-1.8, cockCY - cockR * 0.55, cockR * 0.5, cockR * 0.2, -0.4, 0, Math.PI * 2);
-  c.strokeStyle = 'rgba(244, 235, 218, 0.5)';
-  c.lineWidth = 0.8;
+  c.arc(0, cockCY, cockR - 0.65, Math.PI * 1.09, Math.PI * 1.46);
+  c.strokeStyle = 'rgba(205, 246, 255, 0.8)';
+  c.lineWidth = 0.75;
   c.stroke();
 
-  // Nose light
+  // Offset antenna with a small pulsing red beacon.
   c.beginPath();
-  c.arc(0, -13.2, 1.1, 0, Math.PI * 2);
-  c.fillStyle = '#94B03D';
+  c.moveTo(-5.6, -11.7);
+  c.lineTo(-7.4, -16.5);
+  c.lineWidth = 0.72;
+  c.strokeStyle = '#D6DEE8';
+  c.stroke();
+  c.beginPath();
+  c.arc(-7.4, -16.5, 0.98, 0, Math.PI * 2);
+  c.fillStyle = Math.sin(time * 5) > 0.55 ? '#FFE4BD' : '#FF5F4D';
   c.fill();
 
   // v13 Co-Pilot Cabin Charm exterior insignia / pennant

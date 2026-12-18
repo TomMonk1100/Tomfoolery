@@ -44,6 +44,7 @@ import Layout from '../layouts/Layout.astro';
             <div class="flight-vitals">
               <div><span>FUEL</span><b data-hud="fuel">100</b><i><i data-hud="fuel-bar" style="width:100%"></i></i></div>
               <div><span>SPEED</span><b data-hud="speed">0 u/s</b></div>
+              <div><span>ALT</span><b data-hud="altitude">—</b></div>
               <div><span>STREAK</span><b data-hud="streak">—</b></div>
             </div>
             <button type="button" data-settings class="flight-settings pointer-events-auto" aria-label="Open flight settings">≡</button>
@@ -387,11 +388,17 @@ import Layout from '../layouts/Layout.astro';
   }
 
   @media (max-width: 520px) {
-    .flight-panel { inset: .48rem; grid-template-columns: auto 1fr auto; gap: .32rem; font-size: 8px; }
+    .flight-panel { inset: .32rem .48rem auto; grid-template-columns: auto 1fr auto; gap: .32rem; font-size: 10px; align-items: start; }
     .flight-mission, .flight-status { padding: .38rem; }
-    .flight-vitals { gap: 2px; }
-    .flight-vitals > div { min-width: 0; padding: .36rem .34rem; }
+    .flight-vitals, .flight-mission { min-height: 0; gap: 0; }
+    .flight-vitals > div { min-width: 0; padding: .2rem .5rem; white-space: nowrap; }
+    .flight-vitals i { margin-top: 2px; height: 2px; }
+    .flight-panel b { margin-top: 1px; }
+    .flight-mission { padding: .22rem .5rem; }
     .flight-vitals > div:nth-child(4) { display: none; }
+    .flight-vitals > div:first-child { width: 3rem; }
+    .flight-vitals > div:nth-child(2) { width: 4.5rem; }
+    .flight-vitals > div:nth-child(3) { width: 3.5rem; border-right: 0; }
     .flight-settings { width: 2rem; height: 2rem; }
     .mission-ready, .mission-lesson { padding: 1rem; }
   }

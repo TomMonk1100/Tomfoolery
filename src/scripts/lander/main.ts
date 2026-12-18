@@ -2120,29 +2120,6 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // v13 Apollo-style directional regolith dust wash when hovering near the lunar surface
-    if (state === 'playing' && ship.thrusting && terrain && !perfGuard.degraded) {
-      const gyNow = terrainYAt(terrain.points, ship.x);
-      const altWash = gyNow - ship.y;
-      if (altWash > 0 && altWash < 95 && Math.random() < 0.55) {
-        const proximity = 1 - altWash / 95;
-        for (const side of [-1, 1] as const) {
-          const speedOut = (35 + proximity * 85) * (0.7 + Math.random() * 0.6);
-          particlePool.alloc(
-            ship.x + side * (6 + Math.random() * 10),
-            gyNow - 2,
-            side * speedOut,
-            -8 - Math.random() * 18 * proximity,
-            Math.random() < 0.5 ? '#C8BCA4' : '#9B8F78',
-            0.42 + Math.random() * 0.28,
-            2.2 + proximity * 2.4,
-            12,
-            { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 3 : 6 }
-          );
-        }
-      }
-    }
-
     // Bob & collect optional mid-air Signal Relay Rings
     for (const r of signalRelays) {
       if (r.collected) continue;
@@ -3942,7 +3919,7 @@ export function initLanderGame(root: HTMLElement) {
       const groundYNow = terrainYAt(terrain.points, ship.x);
       const altNow2 = groundYNow - ship.y;
 
-      if (ship.thrusting && altNow2 < 120) {
+      if (ship.thrusting && Math.cos(ship.angle) > 0.35 && altNow2 < 120) {
         const spicy = stats.spicyFlame;
         const greenAmt = Math.min(255, 176 + stats.spicyStacks * 14);
         const flameColor = spicy ? `148, ${greenAmt}, 61` : '217, 164, 65';
@@ -3965,11 +3942,16 @@ export function initLanderGame(root: HTMLElement) {
       }
 
       if (altNow2 < 280) {
-        const shadowAlpha = 0.30 * (1 - altNow2 / 280);
+        const clearance = Math.max(0, altNow2 - 9 * S);
+        const shadowAlpha = 0.64 * (1 - clearance / 280);
         if (shadowAlpha > 0.003) {
           const hw = 26 * S * (0.35 + 0.65 * (1 - altNow2 / 280));
           ctx.beginPath();
-          ctx.ellipse(ship.x, groundYNow - 1, hw, hw * 0.22, 0, 0, Math.PI * 2);
+          // The key light comes from the upper left. Follow the relief under the projected footprint.
+          const x = Math.min(width, renderShip.x + 0.22 * clearance);
+          const surface = (px: number) => terrainYAt(terrain.points, px);
+          const slope = Math.atan2(surface(x + hw) - surface(x - hw), 2 * hw);
+          ctx.ellipse(x, surface(x) + 2, hw, hw * 0.22, slope, 0, Math.PI * 2);
           ctx.fillStyle = `rgba(10, 6, 2, ${shadowAlpha})`;
           ctx.fill();
         }
@@ -4026,28 +4008,6 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Dynamic rocket engine ground-illumination bounce pool when thrusting near lunar surface
-    if (state === 'playing' && terrain && renderShip.thrusting) {
-      const gy = terrainYAt(terrain.points, renderShip.x);
-      const alt = gy - renderShip.y;
-      if (alt > 4 && alt < 190) {
-        const proximity = 1 - alt / 190;
-        const poolR = 28 + proximity * 56;
-        const flicker = 0.85 + Math.random() * 0.25;
-        ctx.save();
-        ctx.globalCompositeOperation = perfGuard.degraded ? 'source-over' : 'lighter';
-        const g = ctx.createRadialGradient(renderShip.x, gy, 2, renderShip.x, gy, poolR);
-        g.addColorStop(0, `rgba(255, 204, 112, ${(0.34 * proximity * flicker).toFixed(3)})`);
-        g.addColorStop(0.55, `rgba(232, 126, 62, ${(0.12 * proximity * flicker).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(232, 126, 62, 0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.ellipse(renderShip.x, gy + 2, poolR, poolR * 0.28, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
     // Ship (with tactile landing-gear spring compression on safe touchdown)
     if (state === 'start' || state === 'ready' || state === 'playing' || state === 'levelComplete' || state === 'paused') {
       ctx.save();
@@ -4063,6 +4023,7 @@ export function initLanderGame(root: HTMLElement) {
       }
       const rotDir: -1 | 0 | 1 = state === 'playing' ? (input.left ? -1 : input.right ? 1 : 0) : 0;
       drawShip({
+        time: t, groundYAt: terrain ? (x) => terrainYAt(terrain.points, x) : undefined,
         ctx, ship: renderShip, S, mood: currentMood(), shieldFlash, stats, pickedUpgrades,
         paint: equippedPaint(), pilotPhoto, faceMap, thrustT: shipThrustT,
         degraded: perfGuard.degraded, invulnT, moonAngle,
@@ -4372,7 +4333,8 @@ export function initLanderGame(root: HTMLElement) {
         const radioY = height - (hasTouchControls ? 124 : 20);
         ctx.textAlign = 'left';
         ctx.font = `500 11px "JetBrains Mono Variable", monospace`;
-        const textW = Math.min(width - 48, ctx.measureText(activeRadioLine).width + 28);
+        const message = width < 520 ? activeRadioLine.replace(/^BRECKENRIDGE CAPCOM: */, "") : activeRadioLine;
+        const textW = Math.min(width - 48, ctx.measureText(message).width + 28);
         ctx.fillStyle = 'rgba(8, 13, 28, 0.82)';
         ctx.strokeStyle = 'rgba(116, 236, 152, 0.42)';
         ctx.lineWidth = 1;
@@ -4392,7 +4354,7 @@ export function initLanderGame(root: HTMLElement) {
         ctx.fill();
 
         ctx.fillStyle = '#E6F4EA';
-        ctx.fillText(activeRadioLine, 33, radioY + 1);
+        ctx.fillText(message, 33, radioY + 1, Math.max(1, textW - 28));
       }
       ctx.restore();
     }

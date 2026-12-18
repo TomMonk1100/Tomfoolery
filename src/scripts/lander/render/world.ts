@@ -577,28 +577,27 @@ export function drawCanisters(ctx: CanvasRenderingContext2D, canisters: Canister
   }
 }
 
-// v12 Commit 6: shared chevron drawer — 3 per side, sweeping inward (offset
-// by (t*26)%14), used by both the main pad and the bonus pad.
+// Inward lights remain evenly spaced on narrow and moving decks.
 function drawApproachChevrons(c: CanvasRenderingContext2D, xStart: number, xEnd: number, y: number, t: number, color: string) {
-  const midX = (xStart + xEnd) / 2;
+  const mid = (xStart + xEnd) / 2;
+  const count = Math.min(4, Math.max(1, Math.floor((mid - xStart - 6) / 11)));
+  const gap = (mid - xStart - 7) / count;
+  c.save();
   c.strokeStyle = color;
-  c.lineWidth = 1.5;
-  const chevOffset = (t * 26) % 14;
-  const drawChevron = (cx: number, dir: number) => {
+  c.lineWidth = 1.9;
+  const opacity = c.globalAlpha;
+  for (let i = 0; i < count; i++) {
+    c.globalAlpha = opacity * (0.70 + 0.30 * Math.cos(t * 5 - i * 1.7));
     c.beginPath();
-    c.moveTo(cx - dir * 3, y - 4);
-    c.lineTo(cx + dir * 3, y);
-    c.lineTo(cx - dir * 3, y + 4);
+    for (const dir of [1, -1]) {
+      const x = mid - dir * (count - i - 0.5) * gap;
+      c.moveTo(x - dir * 2, y - 3);
+      c.lineTo(x + dir * 1, y);
+      c.lineTo(x - dir * 2, y + 3);
+    }
     c.stroke();
-  };
-  const leftSpan = midX - xStart - 10;
-  const rightSpan = xEnd - midX - 10;
-  if (leftSpan > 0) {
-    for (let i = 0; i < 3; i++) drawChevron(xStart + 6 + ((i * 14 + chevOffset) % leftSpan), 1);
   }
-  if (rightSpan > 0) {
-    for (let i = 0; i < 3; i++) drawChevron(xEnd - 6 - ((i * 14 + chevOffset) % rightSpan), -1);
-  }
+  c.restore();
 }
 
 // §Commit 6: the optional secondary "bonus" pad — a thin deck line with
@@ -639,7 +638,7 @@ export function drawBonusPad(ctx: CanvasRenderingContext2D, terrain: Terrain, t:
   c.font = '12px "JetBrains Mono Variable", monospace';
   c.textAlign = 'center';
   c.fillStyle = '#FFC94A';
-  c.fillText('×3✨', (bp.xStart + bp.xEnd) / 2, bp.y - 12);
+  c.fillText('×3', (bp.xStart + bp.xEnd) / 2, bp.y - 12);
   c.restore();
 }
 
@@ -664,7 +663,7 @@ export function drawPad(
   const rCol = Math.round(245 * (1 - lock) + 116 * lock);
   const gCol = Math.round(182 * (1 - lock) + 236 * lock);
   const bCol = Math.round(78 * (1 - lock) + 152 * lock);
-  const accentHex = lock > 0.5 ? '#74EC98' : '#F5B64E';
+  const accentHex = lock > 0.5 ? '#74FFAD' : '#FFBD47';
 
   c.save();
   c.globalAlpha = padVisible ? 1 : 0.25;
@@ -690,13 +689,13 @@ export function drawPad(
     });
 
     // 2. Volumetric upward beacon floodlights from both pad stanchions
-    const coneH = 68 + lock * 34;
+    const coneH = 86 + lock * 28;
     addGlow(c, degraded, () => {
       for (const side of [-1, 1] as const) {
         const bx = side < 0 ? pad.xStart + 4 : pad.xEnd - 4;
         const grad = c.createLinearGradient(bx, pad.y - 8, bx, pad.y - 8 - coneH);
-        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(0.22 + lock * 0.14).toFixed(3)})`);
-        grad.addColorStop(0.6, `rgba(${rCol},${gCol},${bCol},${(0.06 + lock * 0.04).toFixed(3)})`);
+        grad.addColorStop(0, `rgba(${rCol},${gCol},${bCol},${(0.42 + lock * 0.11).toFixed(3)})`);
+        grad.addColorStop(0.6, `rgba(${rCol},${gCol},${bCol},${(0.10 + lock * 0.04).toFixed(3)})`);
         grad.addColorStop(1, `rgba(${rCol},${gCol},${bCol},0)`);
         c.fillStyle = grad;
         c.beginPath();
@@ -732,47 +731,24 @@ export function drawPad(
     c.strokeStyle = '#1B2538';
   }
 
-  // 4. Heavy titanium landing deck slab + hazard chevron fascia
-  const deckGrad = c.createLinearGradient(0, pad.y - 4, 0, pad.y + 6);
-  deckGrad.addColorStop(0, '#3D4D6B');
-  deckGrad.addColorStop(0.45, '#253147');
-  deckGrad.addColorStop(1, '#121928');
-  c.fillStyle = deckGrad;
-  c.fillRect(pad.xStart, pad.y - 3, w, 9);
-
-  // Subtle amber/dark hazard stripes along the lower deck lip
-  c.save();
+  // The rail rests at the physical landing height. A dark fascia keeps
+  // the approach lights legible over both lit ground and deep shadow.
+  c.fillStyle = 'rgba(6, 10, 23, 0.62)';
   c.beginPath();
-  c.rect(pad.xStart + 2, pad.y + 1, w - 4, 4);
-  c.clip();
-  c.fillStyle = 'rgba(245, 182, 78, 0.35)';
-  for (let hx = pad.xStart - 6; hx < pad.xEnd + 6; hx += 10) {
-    c.beginPath();
-    c.moveTo(hx, pad.y + 5);
-    c.lineTo(hx + 4, pad.y + 5);
-    c.lineTo(hx + 7, pad.y + 1);
-    c.lineTo(hx + 3, pad.y + 1);
-    c.closePath();
-    c.fill();
-  }
-  c.restore();
-
-  // Illuminated landing deck top rail (glows amber -> emerald on lock-in)
-  c.strokeStyle = accentHex;
-  c.lineWidth = 2.4;
-  c.beginPath();
-  c.moveTo(pad.xStart, pad.y - 3);
-  c.lineTo(pad.xEnd, pad.y - 3);
-  c.stroke();
-  c.strokeStyle = 'rgba(255, 250, 236, 0.72)';
-  c.lineWidth = 0.8;
-  c.beginPath();
-  c.moveTo(pad.xStart + 2, pad.y - 3.6);
-  c.lineTo(pad.xEnd - 2, pad.y - 3.6);
-  c.stroke();
-
-  // Animated inward runway chevrons
-  drawApproachChevrons(c, pad.xStart, pad.xEnd, pad.y - 3, t, `rgba(${rCol},${gCol},${bCol},0.72)`);
+  c.ellipse(midX + 4, pad.y + 11, w * 0.61, 5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = '#080E1E';
+  c.fillRect(pad.xStart - 1, pad.y - 3, w + 2, 15);
+  c.fillStyle = '#56627B';
+  c.fillRect(pad.xStart, pad.y + 11, w, 1);
+  c.fillStyle = accentHex;
+  c.fillRect(pad.xStart, pad.y - 2, w, 4);
+  c.fillRect(pad.xStart, pad.y, 3, 10);
+  c.fillRect(pad.xEnd - 3, pad.y, 3, 10);
+  c.fillRect(midX - 1.5, pad.y + 3.5, 3, 6);
+  c.fillStyle = '#FFFDEC';
+  c.fillRect(pad.xStart + 1, pad.y - 1.5, w - 2, 1.5);
+  drawApproachChevrons(c, pad.xStart, pad.xEnd, pad.y + 6.5, t, accentHex);
 
   // 5. Left-side miniature lunar outpost A-frame comms tower (moonlit titanium + amber apex beacon)
   const mastX = pad.xStart - 16;
@@ -808,7 +784,7 @@ export function drawPad(
   }
 
   // 6. Pad corner floodlight stanchions + pulsing beacons
-  const blink = Math.floor(t * 2.2) % 2 === 0;
+  const pulse = 0.7 + Math.cos(t * 4.5) * 0.3;
   for (const bx of [pad.xStart + 3, pad.xEnd - 3]) {
     c.strokeStyle = '#7488AD';
     c.lineWidth = 1.3;
@@ -818,14 +794,16 @@ export function drawPad(
     c.stroke();
     c.beginPath();
     c.arc(bx, pad.y - 8.5, 2.3, 0, Math.PI * 2);
-    c.fillStyle = blink ? accentHex : '#323F58';
+    c.fillStyle = '#FFFDE5';
     c.fill();
-    if (blink && padVisible) {
+    if (padVisible && !degraded) {
       addGlow(c, degraded, () => {
-        c.beginPath();
-        c.arc(bx, pad.y - 8.5, 9.5, 0, Math.PI * 2);
-        c.fillStyle = `rgba(${rCol},${gCol},${bCol},0.28)`;
-        c.fill();
+        const light = c.createRadialGradient(bx, pad.y - 8.5, 1, bx, pad.y - 8.5, 14);
+        light.addColorStop(0, accentHex);
+        light.addColorStop(1, accentHex + '00');
+        c.globalAlpha = pulse;
+        c.fillStyle = light;
+        c.fillRect(bx - 14, pad.y - 22.5, 28, 28);
       });
     }
   }
