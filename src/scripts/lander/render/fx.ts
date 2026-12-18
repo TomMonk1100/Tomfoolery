@@ -50,14 +50,17 @@ export function drawShockwaves(
   addGlow(ctx, degraded, () => {
     for (const ring of rings) {
       const u = Math.min(1, Math.max(0, ring.age / Math.max(0.01, ring.duration)));
-      const ease = 1 - Math.pow(1 - u, 3);
+      const ease = u * (0.8 + u * (1.4 - 1.2 * u));
       const r = ring.radius + (ring.maxRadius - ring.radius) * ease;
-      const alpha = (1 - u) * 0.72;
+      const u2 = u * u;
+      const t = Math.max(0, (u - 0.75) * 4);
+      const fade = (1 - u2) * (1 - t * t);
+      const alpha = fade * 0.72;
       if (alpha <= 0.01) continue;
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.strokeStyle = ring.color;
-      ctx.lineWidth = (ring.lineWidth ?? 2.4) * (1 - u * 0.65);
+      ctx.lineWidth = (ring.lineWidth ?? 2.4) * (0.35 + 0.65 * fade);
       ctx.beginPath();
       ctx.arc(ring.x, ring.y, r, 0, Math.PI * 2);
       ctx.stroke();

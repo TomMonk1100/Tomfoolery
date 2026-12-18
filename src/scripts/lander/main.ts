@@ -1064,36 +1064,126 @@ export function initLanderGame(root: HTMLElement) {
 
   function emitThrusterParticles() {
     const colors = stats.spicyFlame ? ['#9CE056', '#E4F8C8'] : ['#FFF4D6', ...trailColors()];
-    const count = emitCount(4);
+    const count = emitCount(8);
+    const sinA = Math.sin(ship.angle);
+    const cosA = Math.cos(ship.angle);
+    const ex = -sinA;
+    const ey = cosA;
+    const rx = cosA;
+    const ry = sinA;
+    const nozzleX = ship.x + ex * 11 * S;
+    const nozzleY = ship.y + ey * 11 * S;
+
+    let groundY = terrain ? terrainYAt(terrain.points, nozzleX) : Infinity;
+    if (terrain && groundY - nozzleY < 60 * S && ey > 0.15 && Math.abs(ex) > 0.05) {
+      const proj = Math.min(Math.max(groundY - nozzleY, 0), 50 * S);
+      const hitGroundY = terrainYAt(terrain.points, nozzleX + (ex / ey) * proj);
+      if (hitGroundY < groundY) groundY = hitGroundY;
+    }
+
     for (let i = 0; i < count; i++) {
-      const spread = (Math.random() - 0.5) * 0.22;
-      const speed = (165 + Math.random() * 85) * S;
+      const sNorm = Math.random() - Math.random();
+      const edge = Math.abs(sNorm);
+      const spread = sNorm * 0.068;
+      const speed = (210 + (1 - edge) * 55 + Math.random() * 45) * S;
       const a = ship.angle + Math.PI + spread;
+      const ax = (10.5 + Math.random() * 2.2) * S;
+      const lat = sNorm * 0.9 * S;
+      const px = ship.x + ex * ax + rx * lat;
+      const py = ship.y + ey * ax + ry * lat;
+      const vx = Math.sin(a) * speed + ship.vx * 0.72;
+      const vy = -Math.cos(a) * speed + ship.vy * 0.72;
+      let life = 0.082 + (1 - edge) * 0.028 + Math.random() * 0.024;
+
+      if (vy > 1 && groundY < Infinity) {
+        const dist = groundY - py - 2;
+        if (dist <= 0) continue;
+        const ratio = (2.4 * dist) / vy;
+        if (ratio < 1) {
+          const tHit = -Math.log(1 - ratio) / 2.4243;
+          if (tHit < life) life = tHit;
+        }
+      }
+
       particlePool.alloc(
-        ship.x - Math.sin(ship.angle) * 11 * S + (Math.random() - 0.5) * 1.4 * S,
-        ship.y + Math.cos(ship.angle) * 11 * S + (Math.random() - 0.5) * 1.4 * S,
-        Math.sin(a) * speed + ship.vx * 0.65,
-        -Math.cos(a) * speed + ship.vy * 0.65,
+        px,
+        py,
+        vx,
+        vy,
         colors[Math.floor(Math.random() * colors.length)],
-        0.14 + Math.random() * 0.14,
-        (0.75 + Math.random() * 0.85) * S,
+        life,
+        (0.75 + (1 - edge) * 0.55) * S,
         0,
         { kind: PARTICLE_SPARK }
       );
     }
 
-    // Soft dissipating cryo-vapor plume trailing the incandescent sparks
-    if (thrusterParticleTick % 4 === 0) {
+    // Continuous faint tail wash widening gently with distance to ~110-160 px in climb
+    const tailCount = emitCount(4);
+    for (let i = 0; i < tailCount; i++) {
+      const isTip = i === 0 || (i === 1 && tailCount > 2 && thrusterParticleTick % 3 === 0);
+      const sNorm = Math.random() - Math.random();
+      const edge = Math.abs(sNorm);
+      const axialSpeed = (isTip ? 395 + Math.random() * 60 : 380 + Math.random() * 65) * S;
+      const latSpeed = sNorm * (isTip ? 0.145 : 0.115) * axialSpeed;
+      const ax = (10.5 + Math.random() * 2.8) * S;
+      const lat = sNorm * 0.95 * S;
+      const px = ship.x + ex * ax + rx * lat;
+      const py = ship.y + ey * ax + ry * lat;
+      const vx = ex * axialSpeed + rx * latSpeed + ship.vx * 0.72;
+      const vy = ey * axialSpeed + ry * latSpeed + ship.vy * 0.72;
+      let life = isTip ? 0.17 + Math.random() * 0.02 : 0.128 + Math.random() * 0.024;
+
+      if (vy > 1 && groundY < Infinity) {
+        const dist = groundY - py - 2;
+        if (dist <= 0) continue;
+        const ratio = (2.4 * dist) / vy;
+        if (ratio < 1) {
+          const tHit = -Math.log(1 - ratio) / 2.4243;
+          if (tHit < life) life = tHit;
+        }
+      }
+
       particlePool.alloc(
-        ship.x - Math.sin(ship.angle) * 13 * S,
-        ship.y + Math.cos(ship.angle) * 13 * S,
-        ship.vx * 0.18 + (Math.random() - 0.5) * 12,
-        ship.vy * 0.18 + 12,
-        'rgba(182, 200, 228, 0.22)',
-        0.65,
-        (1.4 + Math.random() * 0.9) * S,
+        px,
+        py,
+        vx,
+        vy,
+        colors[Math.floor(Math.random() * colors.length)],
+        life,
+        (0.4 + (1 - edge) * 0.25) * S,
         0,
-        { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 4 : 8 }
+        { kind: PARTICLE_SPARK }
+      );
+    }
+
+    // Subtle, short-lived cryo-vapor wisp trailing sustained burns
+    if (thrusterParticleTick % 8 === 7) {
+      const smokeX = nozzleX + ex * 2 * S;
+      const smokeY = nozzleY + ey * 2 * S;
+      const smokeSize = (0.95 + Math.random() * 0.45) * S;
+      const smokeSpeed = 52 * S;
+      const svx = ex * smokeSpeed + ship.vx * 0.55 + (Math.random() - 0.5) * 10;
+      const svy = ey * smokeSpeed + ship.vy * 0.55;
+      let smokeLife = 0.19;
+
+      if (svy > 1 && groundY < Infinity) {
+        const smokeDist = groundY - smokeY - smokeSize * 1.5;
+        if (smokeDist <= 0) return;
+        const tSmoke = smokeDist / svy;
+        if (tSmoke < smokeLife) smokeLife = tSmoke;
+      }
+
+      particlePool.alloc(
+        smokeX,
+        smokeY,
+        svx,
+        svy,
+        'rgba(182, 200, 228, 0.11)',
+        smokeLife,
+        smokeSize,
+        0,
+        { kind: PARTICLE_SMOKE, grow: perfGuard.degraded ? 2 : 4 }
       );
     }
   }
@@ -1476,15 +1566,19 @@ export function initLanderGame(root: HTMLElement) {
       for (const toast of toasts) toast.t -= frameDt;
       toasts = toasts.filter((x) => x.t > 0);
     }
-    if (state === 'levelComplete') {
-      simulateParticles(frameDt);
-      if (celebrateT > 0) {
-        celebrateT -= frameDt;
-        if (celebrateT <= 0) showLevelComplete();
-      }
-      return;
-    }
     if (state !== 'playing') {
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        shockwaves[i].age += frameDt;
+        if (shockwaves[i].age >= shockwaves[i].duration) shockwaves.splice(i, 1);
+      }
+      if (state === 'levelComplete') {
+        simulateParticles(frameDt);
+        if (celebrateT > 0) {
+          celebrateT -= frameDt;
+          if (celebrateT <= 0) showLevelComplete();
+        }
+        return;
+      }
       slowmoActive = false;
       simulateParticles(frameDt);
       return;
@@ -2326,12 +2420,12 @@ export function initLanderGame(root: HTMLElement) {
       shockwaves.push({
         x: ship.x,
         y: groundY,
-        radius: 8 * S,
-        maxRadius: style.grade === 'S' ? 96 * S : 64 * S,
+        radius: 4 * S,
+        maxRadius: style.grade === 'S' ? 54 * S : 40 * S,
         color: gradeCol,
         age: 0,
-        duration: 0.62,
-        lineWidth: style.grade === 'S' ? 6.5 : 4.5,
+        duration: 0.55,
+        lineWidth: style.grade === 'S' ? 3.2 : 2.4,
       });
       if (style.grade === 'S') {
         touchdownSlowMoT = 0.42;
@@ -3757,14 +3851,57 @@ export function initLanderGame(root: HTMLElement) {
       if (p.kind === PARTICLE_SPARK) {
         // §Commit 7: routed through addGlow so the degradation guard can
         // fall back to a cheap source-over stroke instead of additive.
+        // Round 17 pass 3: starting from pass 1 (ramp 0.20, width 8.5,
+        // trail 0.8 untouched so alpha >= 0.34 off-2 strokes never widen),
+        // narrow the cutoff taper to [0.10, 0.32] and raise wash coeff to
+        // 0.36 so alpha <= 0.20 cutoff remnants drop further in lit AREA
+        // while alpha 0.25-0.35 recovers dy 90-120 climb presence.
+        // High-alpha sparks (alpha >= 0.45) stay byte-identical.
+        // (globalAlpha is set BEFORE addGlow exactly as the original —
+        // addGlow multiplies it by 0.6 in degraded mode — and the callback
+        // reads that effective alpha back as a0, preserving the dimming.)
+        const dx = p.vx * 0.02;
+        const dy = p.vy * 0.02;
         ctx.globalAlpha = alpha;
         addGlow(ctx, perfGuard.degraded, () => {
+          const a0 = ctx.globalAlpha;
           ctx.strokeStyle = p.color;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - p.vx * 0.02, p.y - p.vy * 0.02);
-          ctx.stroke();
+          if (alpha < 0.45) {
+            const t = Math.min(1, (0.45 - alpha) / 0.2);
+            const s = t * t * (3 - 2 * t);
+            const prevCap = ctx.lineCap;
+            ctx.lineCap = 'round';
+            if (!perfGuard.degraded) {
+              const segSq = dx * dx + dy * dy;
+              const velGate = segSq >= 9 ? 1 : segSq / 9;
+              const ws = s * velGate;
+              const ct = alpha < 0.32 ? Math.max(0, (alpha - 0.1) / 0.22) : 1;
+              const cutoff = ct * ct;
+              if (ws * cutoff > 0.001) {
+                const wShape = ws * ct;
+                const trailScale = 1 + wShape * 0.8;
+                ctx.globalAlpha = a0 * ws * 0.36 * cutoff;
+                ctx.lineWidth = 1.5 + wShape * 8.5;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x - dx * trailScale, p.y - dy * trailScale);
+                ctx.stroke();
+              }
+            }
+            ctx.globalAlpha = a0 * (1 - s * 0.14);
+            ctx.lineWidth = 1.5 + s * (perfGuard.degraded ? 1.5 : 1.0);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - dx, p.y - dy);
+            ctx.stroke();
+            ctx.lineCap = prevCap;
+          } else {
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - dx, p.y - dy);
+            ctx.stroke();
+          }
         });
         lastParticleColor = '';
         continue;
