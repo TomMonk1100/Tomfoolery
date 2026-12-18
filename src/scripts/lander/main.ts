@@ -1202,15 +1202,77 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   function explode() {
+    const flashAngle = Math.random() * Math.PI * 2;
+    const lobeAngle = flashAngle + 2.0 + Math.random() * 0.9;
     const flashLayers = [
-      { color: 'rgba(232,116,66,0.14)', life: 0.15, size: 24 * S },
-      { color: 'rgba(255,178,72,0.34)', life: 0.12, size: 16.5 * S },
-      { color: 'rgba(255,224,130,0.68)', life: 0.095, size: 10.5 * S },
-      { color: '#FFF9EC', life: 0.07, size: 6 * S },
+      {
+        color: 'rgba(232,116,66,0.09)',
+        life: 0.125,
+        size: 23.5 * S,
+        dx: Math.cos(flashAngle + 1.1) * 2.4 * S,
+        dy: Math.sin(flashAngle + 1.1) * 1.9 * S,
+      },
+      {
+        color: 'rgba(244,146,64,0.12)',
+        life: 0.11,
+        size: 19 * S,
+        dx: Math.cos(lobeAngle + 1.3) * 2.7 * S,
+        dy: Math.sin(lobeAngle + 1.3) * 2.1 * S,
+      },
+      {
+        color: 'rgba(255,174,72,0.16)',
+        life: 0.098,
+        size: 15.5 * S,
+        dx: Math.cos(flashAngle - 0.6) * 2.8 * S,
+        dy: Math.sin(flashAngle - 0.6) * 2.2 * S,
+      },
+      {
+        color: 'rgba(255,194,86,0.26)',
+        life: 0.088,
+        size: 12.5 * S,
+        dx: Math.cos(flashAngle) * 3.4 * S,
+        dy: Math.sin(flashAngle) * 2.7 * S,
+      },
+      {
+        color: 'rgba(255,212,108,0.32)',
+        life: 0.08,
+        size: 11 * S,
+        dx: Math.cos(lobeAngle) * 3.0 * S,
+        dy: Math.sin(lobeAngle) * 2.4 * S,
+      },
+      {
+        color: 'rgba(255,230,152,0.48)',
+        life: 0.072,
+        size: 9 * S,
+        dx: (Math.random() - 0.5) * 2.2 * S,
+        dy: (Math.random() - 0.5) * 1.8 * S,
+      },
+      {
+        color: 'rgba(255,244,206,0.74)',
+        life: 0.062,
+        size: 7.2 * S,
+        dx: (Math.random() - 0.5) * 1.3 * S,
+        dy: (Math.random() - 0.5) * 1.1 * S,
+      },
+      {
+        color: '#FFF9EC',
+        life: 0.055,
+        size: 5.8 * S,
+        dx: 0,
+        dy: 0,
+      },
     ];
     const flashCount = Math.min(flashLayers.length, emitCount(flashLayers.length));
     for (const layer of flashLayers.slice(flashLayers.length - flashCount)) {
-      particlePool.alloc(ship.x, ship.y, 0, 0, layer.color, layer.life, layer.size);
+      particlePool.alloc(
+        ship.x + layer.dx,
+        ship.y + layer.dy,
+        0,
+        0,
+        layer.color,
+        layer.life,
+        layer.size
+      );
     }
 
     const chunkColors = ['#E2B04A', '#EFE4CE', '#5A4326', '#3B2C16'];
@@ -2058,16 +2120,6 @@ export function initLanderGame(root: HTMLElement) {
     audio.stopThrust();
     music.duck(false);
     explode();
-    shockwaves.push({
-      x: ship.x,
-      y: ship.y,
-      radius: 10,
-      maxRadius: 92 * S,
-      color: '#FF9B4A',
-      age: 0,
-      duration: 0.38,
-      lineWidth: 4.5,
-    });
     hitStopT = 0.095;
     audio.crash();
     haptic([40, 30, 60]);
