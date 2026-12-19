@@ -44,7 +44,7 @@ import { MusicEngine } from './audio/music';
 import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
 import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawBonusPad, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
 import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud } from './render/hud';
-import { evaluateLanding } from './landing';
+import { assessApproach } from './landing';
 import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, findPendingSynergies, UPGRADE_SYNERGIES, generateThermalVents, predictBallisticTrajectory, dailySeedForDate, type SignalRelay, type ThermalVent } from './scoring';
 import {
   CHASSIS_LIST, CHARM_LIST, getChassis, getCharm, rankForXp,
@@ -84,6 +84,7 @@ export function initLanderGame(root: HTMLElement) {
     fuel: root.querySelector('[data-hud="fuel"]') as HTMLElement,
     fuelBar: root.querySelector('[data-hud="fuel-bar"]') as HTMLElement,
     altitude: root.querySelector('[data-hud="altitude"]') as HTMLElement,
+    limit: root.querySelector('[data-hud="limit"]') as HTMLElement,
     speed: root.querySelector('[data-hud="speed"]') as HTMLElement,
     drift: root.querySelector('[data-hud="drift"]') as HTMLElement,
     level: root.querySelector('[data-hud="level"]') as HTMLElement,
@@ -2302,15 +2303,7 @@ export function initLanderGame(root: HTMLElement) {
   function handleTouchdown(groundY: number) {
     let speed = Math.hypot(ship.vx, ship.vy);
     const angle = Math.abs(normalizeAngle(ship.angle));
-    const onPad = ship.x > terrain.pad.xStart - stats.padBonus / 2 &&
-                  ship.x < terrain.pad.xEnd + stats.padBonus / 2;
-    // §Commit 6: the optional high-risk/high-reward bonus pad counts as a
-    // valid landing surface everywhere onPad currently gates the safe-
-    // landing logic; onBonus is also tracked separately so a safe landing
-    // there can pay out its own 3x bonus below.
     const bp = terrain.bonusPad;
-    const onBonus = !!bp && ship.x > bp.xStart - stats.padBonus / 2 && ship.x < bp.xEnd + stats.padBonus / 2;
-    const onAnyPad = onPad || onBonus;
 
     // §7 Valkyrie Autopilot: guaranteed landing — clamp touchdown velocity
     // to tolerance so it's never a gamble (§7 implementation notes).
@@ -2323,25 +2316,7 @@ export function initLanderGame(root: HTMLElement) {
       landedWithAutopilot = true;
     }
 
-    // §7 Sticky Landing Pads: horizontal speed forgiven ×1.2^stacks while on
-    // the pad (applied to the effective speed check, not the real velocity).
-    // §7 Rocket Skates: too-fast-but-level landings convert to a slide —
-    // speed tol ×2 (via slideLandingMult) when angle < tol/2 (tighter angle
-    // requirement than a normal safe landing).
-    let effSpeedTol = stats.landingSpeedTol;
-    if (onAnyPad && stats.stickyPadStacks > 0) effSpeedTol *= Math.pow(1.2, stats.stickyPadStacks);
-    const padVelocity = onPad ? { vx: terrain.pad.vx, vy: 0 } : undefined;
-    const relSpeed = padVelocity ? Math.hypot(ship.vx - padVelocity.vx, ship.vy - padVelocity.vy) : speed;
-    let sliding = false;
-    if (onAnyPad && stats.slideLanding > 0 && angle < stats.landingAngleTol / 2 && relSpeed < effSpeedTol * stats.slideLandingMult) {
-      sliding = true;
-      effSpeedTol = effSpeedTol * stats.slideLandingMult;
-    }
-    const landing = evaluateLanding({
-      vx: ship.vx, vy: ship.vy, angle: ship.angle, onPad: onAnyPad,
-      speedTolerance: effSpeedTol, angleTolerance: stats.landingAngleTol,
-      padVelocity,
-    });
+    const { onPad, onBonus, sliding, landing } = assessApproach(ship, terrain, stats);
     const safe = landing.safe;
 
     ship.y = groundY - 9 * S;
@@ -3700,13 +3675,9 @@ export function initLanderGame(root: HTMLElement) {
     drawCritters(ctx, critters, t, ship.x, ship.y, ship.thrusting, celebrateT);
     drawThermalVents(ctx, thermalVents, t, perfGuard.degraded);
     const padAltNow = Math.max(0, terrain.pad.y - ship.y);
-    const padAlignNow =
-      ship.x >= terrain.pad.xStart - stats.padBonus / 2 &&
-      ship.x <= terrain.pad.xEnd + stats.padBonus / 2;
-    const padSafeNow =
-      padAlignNow &&
-      Math.hypot(ship.vx, ship.vy) < stats.landingSpeedTol &&
-      Math.abs(normalizeAngle(ship.angle)) < stats.landingAngleTol;
+    const approach = assessApproach(ship, terrain, stats);
+    const padAlignNow = approach.onPad;
+    const padSafeNow = padAlignNow && approach.landing.safe;
     const padLockIn = state === 'playing' && padAltNow < 220
       ? (padSafeNow ? 1 : padAlignNow ? 0.45 : 0.15) * Math.min(1, (220 - padAltNow) / 140)
       : state === 'levelComplete' ? 1 : 0;
@@ -3918,10 +3889,7 @@ export function initLanderGame(root: HTMLElement) {
       const groundBelow = terrainYAt(terrain.points, renderShip.x);
       const alt = groundBelow - renderShip.y;
       if (alt > 8 && alt < 140) {
-        const overPad = renderShip.x >= terrain.pad.xStart - stats.padBonus / 2 && renderShip.x <= terrain.pad.xEnd + stats.padBonus / 2;
-        const speedOk = Math.hypot(ship.vx, ship.vy) < stats.landingSpeedTol;
-        const angleOk = Math.abs(normalizeAngle(ship.angle)) < stats.landingAngleTol;
-        const locked = overPad && speedOk && angleOk;
+        const locked = approach.landing.safe;
         const alpha = Math.min(1, (140 - alt) / 90) * (locked ? 0.24 : 0.16);
         const spread = 14 + alt * 0.24;
         const beamGrad = ctx.createLinearGradient(renderShip.x, renderShip.y + 8 * S, renderShip.x, groundBelow);
@@ -3948,14 +3916,14 @@ export function initLanderGame(root: HTMLElement) {
         const spring = Math.sin(u * Math.PI * 2.2) * u;
         const sx = 1 + spring * 0.14;
         const sy = 1 - spring * 0.20;
-        const footY = renderShip.y + 11 * S;
+        const footY = renderShip.y + 9 * S;
         ctx.translate(renderShip.x, footY);
         ctx.scale(sx, sy);
         ctx.translate(-renderShip.x, -footY);
       }
       const rotDir: -1 | 0 | 1 = state === 'playing' ? (input.left ? -1 : input.right ? 1 : 0) : 0;
       drawShip({
-        time: t, groundYAt: terrain ? (x) => terrainYAt(terrain.points, x) : undefined,
+        time: t, reducedMotion, groundYAt: terrain ? (x) => terrainYAt(terrain.points, x) : undefined,
         ctx, ship: renderShip, S, mood: currentMood(), shieldFlash, stats, pickedUpgrades,
         paint: equippedPaint(), pilotPhoto, faceMap, thrustT: shipThrustT,
         degraded: perfGuard.degraded, invulnT, moonAngle,
@@ -3964,36 +3932,12 @@ export function initLanderGame(root: HTMLElement) {
       ctx.restore();
       // v13 Diegetic flight ring around the lander (velocity vector, glide-slope ring, low-fuel arc, re-entry glow)
       if (state === 'playing') {
-        drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t);
+        drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t, approach, S);
       }
     }
 
     drawShockwaves(ctx, shockwaves, perfGuard.degraded);
     drawCallouts(ctx, callouts);
-
-    // §Commit 3: baseline landing readability — a small readiness tick under
-    // the ship near the ground, independent of any upgrade (Echo Altimeter
-    // still adds the numeric px/s readout + touchdown forecast on top).
-    if (state === 'playing' && terrain && terrainYAt(terrain.points, ship.x) - ship.y < 140) {
-      const spd = Math.hypot(ship.vx, ship.vy);
-      const speedOk = spd < stats.landingSpeedTol;
-      const angleOk = Math.abs(normalizeAngle(ship.angle)) < stats.landingAngleTol;
-      const col = speedOk && angleOk ? '#94B03D' : speedOk || angleOk ? '#D9A441' : '#C97B3D';
-      ctx.save();
-      ctx.globalAlpha = 0.75;
-      ctx.fillStyle = col;
-      const barW = 14, barH = 3, barR = 1.5;
-      const bx = ship.x - barW / 2, by = ship.y + 15 * S;
-      ctx.beginPath();
-      if (typeof (ctx as any).roundRect === 'function') {
-        (ctx as any).roundRect(bx, by, barW, barH, barR);
-      } else {
-        (ctx as any).rect(bx, by, barW, barH);
-      }
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.restore();
-    }
 
     // Fog overlay — v9 fairness rework. The old fog was a near-black wall
     // with a small hole ("unviewable"). Now: a lighter veil, a much bigger
@@ -4136,11 +4080,11 @@ export function initLanderGame(root: HTMLElement) {
       ctx.arc(forecastX, forecastY - 3, 4, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      const spd = Math.hypot(ship.vx, ship.vy);
+      const spd = approach.landing.totalSpeed;
       ctx.font = `${Math.max(10, Math.round(width / 80))}px "JetBrains Mono Variable", monospace`;
       ctx.textAlign = 'left';
-      ctx.fillStyle = spd < stats.landingSpeedTol ? '#94B03D' : '#C97B3D';
-      ctx.fillText(`${Math.round(spd)} px/s`, ship.x + 14 * S, ship.y);
+      ctx.fillStyle = spd < approach.limit ? '#74efbf' : '#ff8657';
+      ctx.fillText(`${Math.round(spd)} u/s`, ship.x + 14 * S, ship.y);
       ctx.restore();
     }
 

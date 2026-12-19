@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateLanding } from '../landing';
+import { assessApproach, evaluateLanding } from '../landing';
 
 const base = { vx: 0, vy: 0, angle: 0, onPad: true, speedTolerance: 10, angleTolerance: 0.2 };
 
@@ -16,5 +16,36 @@ describe('evaluateLanding', () => {
   it('requires a pad and evaluates moving-pad contact relatively', () => {
     expect(evaluateLanding({ ...base, onPad: false }).reason).toBe('off-pad');
     expect(evaluateLanding({ ...base, vx: 42, vy: 12, padVelocity: { vx: 42, vy: 12 } }).safe).toBe(true);
+  });
+});
+
+describe('approach and touchdown agreement', () => {
+  const terrain = {
+    pad: { xStart: 100, xEnd: 160, y: 200, vx: 20, baseX: 100, range: 50 },
+    bonusPad: { xStart: 20, xEnd: 50, y: 205 },
+  };
+  const stats = { padBonus: 0, landingSpeedTol: 10, landingAngleTol: 0.2,
+    stickyPadStacks: 0, slideLanding: 0, slideLandingMult: 2 };
+  const ship = { x: 120, vx: 20, vy: 8, angle: 0 };
+
+  it('rejects diagonal approaches even when each component passes', () => {
+    expect(assessApproach(ship, terrain, stats).landing.safe).toBe(true);
+    expect(assessApproach({ ...ship, vx: 28 }, terrain, stats).landing.reason).toBe('combined-speed');
+  });
+
+  it('keeps strict edges, widened pads and stationary bonus pads distinct', () => {
+    const edge = { ...ship, x: 100 };
+    expect(assessApproach(edge, terrain, stats).landing.safe).toBe(false);
+    expect(assessApproach(edge, terrain, { ...stats, padBonus: 2 }).landing.safe).toBe(true);
+    const bonus = assessApproach({ ...ship, x: 30, vx: 0 }, terrain, stats);
+    expect(bonus.target).toBe(terrain.bonusPad);
+    expect(bonus.landing.safe).toBe(true);
+  });
+
+  it('combines sticky pads and skates only within the slide angle', () => {
+    const fast = { ...ship, vy: 22 };
+    const gear = { ...stats, stickyPadStacks: 1, slideLanding: 1 };
+    expect(assessApproach(fast, terrain, gear).landing.safe).toBe(true);
+    expect(assessApproach({ ...fast, angle: 0.11 }, terrain, gear).landing.safe).toBe(false);
   });
 });

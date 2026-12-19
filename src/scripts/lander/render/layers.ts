@@ -106,7 +106,64 @@ function skyPlanet(input: LayerBuildInput) {
   return { ...planet, x: width * (0.5 + side * offset), y: height * 0.265, r };
 }
 
+// Sample a slanted lattice at several scales. Alternating the shear keeps
+// different scales of rock from breaking on the same vertical seams.
+function reliefField(w: number, h: number, scales: number[], rand: () => number, squash: number) {
+  const field = new Float32Array(w * h);
+  for (const [level, size] of scales.entries()) {
+    const skew = level % 2 ? -0.61 : 0.43;
+    const stride = Math.ceil((w + h * Math.abs(skew)) / size) + 2;
+    const strength = size * (0.96 - level * 0.11);
+    const noise = new Float32Array(stride * (Math.ceil(h / (size * squash)) + 2));
+    for (let i = 0; i < noise.length; i++) noise[i] = (rand() - 0.5) * strength;
+    for (let z = 0; z < h; z++) {
+      const v = z / (size * squash);
+      const row = Math.floor(v) * stride;
+      const f = v % 1;
+      const t = f * f * (3 - 2 * f);
+      const offset = (skew < 0 ? z - h : z) * skew;
+      for (let x = 0; x < w; x++) {
+        const u = (x + offset) / size;
+        const i = row + Math.floor(u);
+        const a = u - Math.floor(u);
+        const b = a * a * (3 - 2 * a);
+        const top = noise[i] + b * (noise[i + 1] - noise[i]);
+        const bottom = noise[i + stride] + b * (noise[i + stride + 1] - noise[i + stride]);
+        field[z * w + x] += top + t * (bottom - top);
+      }
+    }
+  }
+  return field;
+}
+
+// A broken ring of ejecta surrounds each shallow bowl. Cut large basins
+// first so subsequent small impacts can chip their rims.
+function impact(field: Float32Array, w: number, x: number, y: number, radius: number,
+  squash: number, rand: () => number) {
+  const ry = radius * squash;
+  const lean = (rand() - 0.5) * 0.24;
+  const age = 0.55 + rand() * 0.48;
+  const bound = radius * 1.68;
+  const right = Math.min(w, x + bound);
+  const bottom = Math.min(field.length / w, y + ry * 1.85);
+  for (let py = Math.max(0, Math.floor(y - ry * 1.85)); py < bottom; py++) {
+    const v = (py - y) / ry;
+    for (let px = Math.max(0, Math.floor(x - bound)); px < right; px++) {
+      const u = (px - x) / radius;
+      const i = py * w + px;
+      const d = Math.sqrt(u * u + (v + u * lean) ** 2);
+      if (d > 1.65) continue;
+      const r = d + Math.max(-0.055, Math.min(0.055, field[i] * 0.015));
+      const bowl = Math.max(-0.22, (r * r - 1) * 0.255);
+      const apron = Math.max(0, (1.65 - r) / 0.65);
+      const h = r < 1 ? bowl + 0.085 : apron * apron * 0.085;
+      field[i] += radius * h * age;
+    }
+  }
+}
+
 export class LayerCache {
+  private regolith: HTMLCanvasElement | null = null;
   skyCanvas: HTMLCanvasElement | null = null;
   starCanvasA: HTMLCanvasElement | null = null;
   starCanvasB: HTMLCanvasElement | null = null;
@@ -246,8 +303,9 @@ export class LayerCache {
     this.skyCanvas = c;
   }
 
-  // Project a rocky height field from the horizon towards the player. A
-  // closer fold can hide a distant slope. Only the finished image moves.
+  // The sun grazes the peaks from the left. Trace one line of terrain at
+  // a time, front slopes obscuring the more distant ones. A sparse second
+  // pass of ink along the terminator gives the cut edges a printed texture.
   private buildRidge(input: LayerBuildInput, far: boolean) {
     const { width, height, terrain, levelIndex, cfg } = input;
     const inks = landscapeInks(levelIndex);
@@ -255,66 +313,43 @@ export class LayerCache {
     const ctx = c.getContext('2d')!;
     const points = far ? terrain.ridge : terrain.ridgeNear;
     const rand = mulberry32(cfg.seed * 907 + (far ? 1 : 2));
-    const base = far ? inks.rock : inks.shadow;
     const w = c.width, h = c.height;
     const image = ctx.createImageData(w, h);
     if (!image) return c;
     const pixels = image.data;
     const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-    const [r, g, b] = channels(base);
+    const [r, g, b] = channels(far ? inks.rock : inks.shadow);
     const [lr, lg, lb] = channels(far ? inks.sun : inks.rock);
-
-    // Average the level's peaks over a short distance so that the moon's
-    // rolling foothills keep the same silhouette on narrow phone screens.
-    const crest = new Float32Array(w);
     const horizon = points.reduce((sum, p) => sum + p.y, 0) / points.length + height * 0.035;
-    const spread = Math.max(7, width * 0.021);
+    const spread = Math.max(14, width * 0.018);
+    const crest = new Float32Array(w);
     for (let x = 0; x < w; x++) {
       const left = terrainYAt(points, Math.max(0, x - spread));
       const right = terrainYAt(points, Math.min(width, x + spread));
       const y = (left + 2 * terrainYAt(points, x) + right) * 0.25;
       const basin = 1 - Math.abs(x / w - 0.5) * 2;
-      crest[x] = (y - horizon) * (far ? 0.62 : 0.52) + (basin - 0.4) * height * 0.07;
+      crest[x] = (y - horizon) * (far ? 0.66 : 0.52) + (basin - 0.4) * height * 0.07;
     }
 
-    // Octaves of seeded displacement give the highlands large undulations,
-    // smaller outcrops and the last few pixels of broken stone at the crest.
-    const depth = Math.min(164, Math.ceil(height * 0.31));
-    const bands = [59, 26, 12, 5].map(size => {
-      const stride = Math.ceil(w / size) + 2;
-      const noise = new Float32Array(stride * (Math.ceil(depth / size) + 2));
-      for (let i = 0; i < noise.length; i++) noise[i] = (rand() - 0.5) * size * 0.73;
-      return { size, stride, noise };
-    });
+    const depth = Math.min(132, Math.ceil(height * 0.25));
+    const field = reliefField(w, depth, [73, 35, 16, 7, 3], rand, 0.94);
     const last = new Float32Array(w);
-    const row = new Float32Array(w);
-    for (let z = 0; z <= depth; z++) {
-      row.fill(0);
-      for (const { size, stride, noise } of bands) {
-        const y = Math.floor(z / size) * stride;
-        const f = (z % size) / size;
-        for (let x = 0; x < w; x++) {
-          const i = Math.floor(x / size) + y;
-          const t = (x % size) / size;
-          const a = noise[i] + t * (noise[i + 1] - noise[i]);
-          const b = noise[i + stride] + t * (noise[i + stride + 1] - noise[i + stride]);
-          row[x] += a + f * (b - a);
-        }
-      }
-      const distance = z / depth;
+    for (let z = 0; z < depth; z++) {
+      const dist = z / depth;
       let shadow = h;
+      let prev = 0;
       for (let x = 0; x < w; x++) {
-        const y = horizon + z * 0.76 + (crest[x] + row[x]) * (1 - distance * 0.55);
-        const dx = x > 0 ? y - row[x - 1] : 0;
+        const y = horizon + z * 0.74 + (crest[x] + field[z * w + x] * 0.68) * (1 - dist * 0.7);
+        const dx = x > 0 ? y - prev : 0;
         const dz = z > 0 ? y - last[x] : 0;
-        row[x] = y;
-        shadow = Math.min(shadow + 0.42, y);
-        const sun = Math.max(0, Math.min(1, 0.18 + dx * LIGHT.x - dz * 0.17));
-        const lit = shadow > y - 0.8 && sun * (1 - distance) > 0.34;
-
+        prev = y;
+        shadow = Math.min(shadow + 0.65, y);
+        const sun = dx * LIGHT.x - dz * 0.11 - dist * 0.28;
         const from = Math.max(0, Math.floor(z === 0 ? y : Math.min(y, last[x])));
-        const to = z === depth ? h : Math.min(h, Math.ceil(y) + 1);
+        const to = z === depth - 1 ? h : Math.min(h, Math.ceil(y) + 1);
         for (let py = from; py < to; py++) {
+          const stipple = (x + (py & 2)) % 4 === 0 && (py & 1) === 0;
+          const lit = shadow > y - 0.9 && sun > (stipple ? -0.11 : 0.078);
           const offset = (py * w + x) * 4;
           pixels[offset] = lit ? lr : r;
           pixels[offset + 1] = lit ? lg : g;
@@ -322,6 +357,70 @@ export class LayerCache {
           pixels[offset + 3] = 255;
         }
         last[x] = y;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    return c;
+  }
+
+  // Cast the long shadows of the crater rims across a single relief map,
+  // then quantize it into the landscape inks. Keep this plate across
+  // terrain edits: only its clipping edge and surface stones can change.
+  private buildRegolith(input: LayerBuildInput) {
+    const { width, height, cfg, levelIndex } = input;
+    const ink = landscapeInks(levelIndex);
+    const rand = mulberry32(cfg.seed * 919 + 47);
+    const top = Math.max(0, Math.floor(cfg.terrain === 'canyon' ? height * 0.65 :
+      Math.min(...input.terrain.points.map(p => p.y)) - 20));
+    const c = makeOffscreen(width, height - top);
+    const ctx = c.getContext('2d')!;
+    const w = c.width, h = c.height;
+    const image = ctx.createImageData(w, h);
+    if (!image) return c;
+    const field = reliefField(w, h, [94, 42, 18, 7, 3], mulberry32(cfg.seed * 919 + 41), 0.39);
+    for (let i = 0; i < field.length; i++) field[i] *= 0.042;
+    const span = height * 0.28;
+    const count = Math.max(2, Math.round(w / 270));
+    for (let i = 0; i < count; i++) {
+      const depth = i % 2 ? 0.22 + rand() * 0.32 : 0.52 + rand() * 0.39;
+      const x = (i + 0.22 + rand() * 0.56) * w / count;
+      const y = h - span * (1 - depth);
+      const r = Math.min(w / count * 0.37, (0.30 + rand() * 0.34) * span) * (0.58 + depth * 0.65);
+      impact(field, w, x, y, r, 0.21 + depth * 0.14, rand);
+    }
+    for (let i = 0; i < w * span / 840; i++) {
+      const depth = rand() * 1.5 - 0.44;
+      const r = (2.5 + rand() ** 5 * 20) * (0.65 + depth * 0.52);
+      impact(field, w, rand() * w, h - span * (1 - depth), r, 0.25 + depth * 0.15, rand);
+    }
+
+    // Reserve chalk for the actual collision lip, even on freshly cut rims.
+    const colors = [ink.black, ink.shadow, ink.rock, ink.sun].map(hex =>
+      [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
+    const pixels = image.data;
+    for (let z = 0; z < h; z++) {
+      const depth = Math.max(0, 1 - (h - z) / span);
+      let shadow = -Infinity;
+      for (let x = 0; x < w; x++) {
+        const i = z * w + x;
+        const rise = field[i];
+        const dx = x === 0 ? 0 : rise - field[i - 1];
+        const dz = z === 0 ? 0 : rise - field[i - w];
+        shadow = Math.max(rise, shadow - 0.163);
+        const light = -dx * LIGHT.x - dz * 0.12 * LIGHT.y;
+        const dot = (x + (z & 2)) % 5 === 0 && (z & 1) === 0;
+        const tone = 2 - depth * 1.24 + light * 8.5 + (dot ? 0.32 : 0);
+        const rgb = colors[shadow - rise > 0.16 ? 0 : Math.max(0, Math.min(3, Math.round(tone)))];
+        const y = z - Math.round(rise * 0.72);
+        const last = z === 0 ? 0 : z - 1 - Math.round(field[i - w] * 0.72);
+        const to = z === h - 1 ? h - 1 : y;
+        for (let py = Math.max(0, Math.min(y, last)); py <= to; py++) {
+          const offset = (py * w + x) * 4;
+          pixels[offset] = rgb[0];
+          pixels[offset + 1] = rgb[1];
+          pixels[offset + 2] = rgb[2];
+          pixels[offset + 3] = 255;
+        }
       }
     }
     ctx.putImageData(image, 0, 0);
@@ -354,20 +453,60 @@ export class LayerCache {
     const rand = mulberry32(cfg.seed * 919 + 37);
     const points = terrain.points;
     // One continuous plane, receding from a dark foreground towards a
-    // narrow sunlit edge. Broken shadows below the lip follow local slope.
+    // narrow sunlit edge. All of the relief stays below the collision line.
     ctx.beginPath();
     ctx.moveTo(0, height);
     for (const p of points) ctx.lineTo(p.x, p.y);
     ctx.lineTo(width, height);
     ctx.closePath();
-    const ground = ctx.createLinearGradient(0, height * 0.70, 0, height);
-    ground.addColorStop(0, ink.rock);
-    ground.addColorStop(0.6, ink.shadow);
-    ground.addColorStop(1, ink.black);
-    ctx.fillStyle = ground;
+    ctx.fillStyle = ink.rock;
     ctx.fill();
     ctx.save();
     ctx.clip();
+    if (this.regolith) ctx.drawImage(this.regolith, 0, height - this.regolith.height);
+    if (cfg.terrain === 'canyon') {
+      // The floor is horizontal but the cliffs expose layers of basalt.
+      // Break the ends of the strata into facets along the near-vertical
+      // walls, keeping the side that faces the sun a shade lighter.
+      const fracture = mulberry32(cfg.seed * 433 + 16);
+      for (const side of [-1, 1]) {
+        ctx.save();
+        if (side === 1) {
+          ctx.translate(width, 0);
+          ctx.scale(-1, 1);
+        }
+        const dark = side === -1 ? ink.black : ink.shadow;
+        const face = side === -1 ? ink.shadow : ink.rock;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        for (let x = 0; x < width * 0.5 + 24; x += 5 + fracture() * 16) {
+          const foot = height * (0.69 + 0.13 * x / width) + Math.sin(x * 0.039) * 5;
+          ctx.lineTo(x, foot + fracture() * 8);
+        }
+        ctx.lineTo(width * 0.5, 0);
+        ctx.clip();
+        ctx.fillStyle = face;
+        ctx.fill();
+        for (let y = height * 0.18; y < height * 0.69; y += 13 + fracture() * 35) {
+          const reach = width * (0.15 + fracture() * 0.23);
+          const dip = 6 + fracture() * 19;
+          const slope = (fracture() - 0.5) * 0.19;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          for (let x = 0; x < reach; x += 6 + fracture() * 16) {
+            ctx.lineTo(x, y + x * slope + fracture() * 4);
+          }
+          ctx.lineTo(reach, y + reach * slope);
+          ctx.lineTo(reach * 0.77, y + reach * slope * 0.77 + dip * 0.35);
+          ctx.lineTo(reach * 0.82, y + reach * slope * 0.82 + dip * 0.48);
+          ctx.lineTo(0, y + dip);
+          ctx.fillStyle = dark;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    // The narrow sunlit shelf hugs the actual collision line.
     ctx.beginPath();
     for (const p of points) ctx.lineTo(p.x, p.y);
     for (let i = points.length - 1; i >= 0; i--) {
@@ -378,94 +517,15 @@ export class LayerCache {
     ctx.globalAlpha = 0.55;
     ctx.fill();
     ctx.globalAlpha = 1;
-
-    // The shadow of a peak descends over the strata below it. Walls facing
-    // away from the low sun particularly stand out in the canyon levels.
-    ctx.fillStyle = ink.black;
-    for (let i = 1; i < points.length; i++) {
-      const a = points[i - 1], b = points[i];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const sun = (dy * LIGHT.x - dx * LIGHT.y) / (Math.hypot(dx, dy) || 1);
-      if (sun > 0.38) continue;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.lineTo(b.x + dx * 0.76, b.y + 8);
-      ctx.lineTo(a.x + dx * 0.7, b.y + 16);
-      ctx.fill();
-    }
-
-    // A hollow impact has its dark wall towards the sun and a lighter
-    // floor on the opposite side. The raised outer lip casts a flat shadow.
-    const count = Math.max(2, Math.round(width / 184));
-    for (let i = 0; i < count * 10; i++) {
-      const hero = i < count;
-      const x = hero ? (i + 0.22 + rand() * 0.56) * width / count : width * rand();
-      const surface = terrainYAt(points, x);
-      const depth = hero ? 0.23 + rand() * 0.52 : rand() * 0.85;
-      const y = surface + 16 + Math.max(0, height - surface - 26) * depth;
-      const rx = hero ? Math.min(width / count * 0.23, 24 + rand() * 24) : 2 + rand() ** 2 * 12;
-      const ry = rx * (0.23 + depth * 0.18);
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate((rand() - 0.5) * 0.16);
-      ctx.beginPath();
-      ctx.ellipse(rx * 0.12, ry * 0.24, rx * 1.06, ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = ink.black + '99';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
-      const bowl = ctx.createLinearGradient(-ry * 0.49, -ry, ry * 0.49, ry);
-      bowl.addColorStop(0, ink.black);
-      bowl.addColorStop(0.45, ink.shadow);
-      bowl.addColorStop(1, ink.rock);
-      ctx.fillStyle = bowl;
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, Math.PI * 0.77, Math.PI * 1.72);
-      ctx.lineWidth = Math.max(1.2, ry * 0.56);
-      ctx.strokeStyle = ink.black;
-      ctx.stroke();
-      ctx.restore();
-      ctx.beginPath();
-      ctx.ellipse(0, 0, rx, ry, 0, 0.04, Math.PI * 0.83);
-      ctx.lineWidth = hero ? 1.3 : 0.75;
-      ctx.strokeStyle = hero ? ink.chalk + 'BA' : ink.sun;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Gravel grounds the bowls and gives a sense of scale between them.
-    for (let i = 0; i < width * 0.91; i++) {
+    for (let i = 0; i < width * 0.53; i++) {
       const x = rand() * width;
       const y = height * (0.64 + rand() * 0.36);
-      const size = 0.6 + rand() ** 3 * 2.1;
-      ctx.fillStyle = ink.black + 'BB';
-      ctx.fillRect(x, y, size * 1.9, size * 0.44);
-      ctx.fillStyle = ink.sun + '9A';
-      ctx.fillRect(x, y - size * 0.4, size, size * 0.46);
+      const size = 0.6 + rand() ** 4 * 2.1;
+      ctx.fillStyle = ink.black;
+      ctx.fillRect(x, y, size * 2.7, size * 0.55);
+      ctx.fillStyle = ink.sun;
+      ctx.fillRect(x, y - size * 0.45, size, size * 0.54);
     }
-
-    // Break up the shadows with tapering patches of printed stipple.
-    ctx.fillStyle = ink.rock;
-    ctx.beginPath();
-    for (let i = 0; i < width / 62; i++) {
-      const x = rand() * width;
-      const y = terrainYAt(points, x) + 45 + rand() * height * 0.17;
-      const size = 5 + rand() * 8;
-      for (let row = 0; row < 5; row++) {
-        for (let col = 0; col < size - row * 1.8; col++) {
-          const r = 0.82 - row * 0.13;
-          const px = x + col * 3 + row * 1.5;
-          const py = y + row * 2.5 - col * 0.2;
-          ctx.moveTo(px + r, py);
-          ctx.arc(px, py, r, 0, Math.PI * 2);
-        }
-      }
-    }
-    ctx.fill();
     ctx.restore();
 
     ctx.beginPath();
@@ -482,6 +542,8 @@ export class LayerCache {
       const x = rand() * width;
       if (Math.abs(x - terrain.pad.baseX) < padClearance) continue;
       if (bonus && x > bonus.xStart - 20 && x < bonus.xEnd + 20) continue;
+      if (Math.abs(terrainYAt(points, Math.max(0, x - 5)) -
+        terrainYAt(points, Math.min(width, x + 5))) > 8) continue;
       const y = terrainYAt(points, x) + 2;
       const size = 2.5 + rand() ** 2 * 9;
       ctx.save();
@@ -516,6 +578,7 @@ export class LayerCache {
     this.buildStarLayers(input);
     this.ridgeFarCanvas = this.buildRidge(input, true);
     this.ridgeNearCanvas = this.buildRidge(input, false);
+    this.regolith = this.buildRegolith(input);
     this.buildTerrainLayer(input);
     this.dirty = false;
   }

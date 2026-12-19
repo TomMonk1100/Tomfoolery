@@ -32,16 +32,20 @@ function getAuraGradient(c: CanvasRenderingContext2D, auraR: number): CanvasGrad
   return aura;
 }
 
-// Paint colors are immutable, so one cabin gradient lasts until the next repaint.
-let cachedHullGradient: { id: string; grad: CanvasGradient } | null = null;
-function getHullGradient(c: CanvasRenderingContext2D, paint: PaintDef): CanvasGradient {
-  if (cachedHullGradient && cachedHullGradient.id === paint.id) return cachedHullGradient.grad;
-  const grad = c.createLinearGradient(-9, -8, 10, -4);
-  grad.addColorStop(0, paint.hullTop);
-  grad.addColorStop(0.58, paint.hullTop);
-  grad.addColorStop(1, paint.hullBot);
-  cachedHullGradient = { id: paint.id, grad };
-  return grad;
+// The run pushes into one mutable array as upgrades are selected. Snapshot
+// the IDs, so a replacement or a retry also invalidates the cached mounts.
+let mountedIds: UpgradeId[] = [];
+let mountedCounts = new Map<UpgradeId, number>();
+function mountsFor(ids: UpgradeId[]) {
+  if (ids.length !== mountedIds.length || ids.some((id, i) => id !== mountedIds[i])) {
+    mountedIds = ids.slice();
+    mountedCounts = countStacks(ids);
+  }
+  return mountedCounts;
+}
+
+function footPosition(wide: boolean) {
+  return wide ? 20 : 15.9;
 }
 
 // --- Pilot face mapping -----------------------------------------------------------
@@ -136,9 +140,11 @@ export function drawPhotoFace(
 }
 
 // Two warm running lights double as the pilot's eyes behind the dark visor.
-export function drawDefaultPilot(c: CanvasRenderingContext2D, cockCY: number, cockR: number, mood: Mood) {
+export function drawDefaultPilot(
+  c: CanvasRenderingContext2D, cockCY: number, cockR: number, mood: Mood, gaze = 0, blink = 0
+) {
   c.save();
-  c.translate(0, cockCY);
+  c.translate(gaze * cockR * 0.11, cockCY);
   c.scale(cockR, cockR);
   c.fillStyle = c.strokeStyle = '#FFF4CF';
   c.lineCap = 'round';
@@ -149,8 +155,9 @@ export function drawDefaultPilot(c: CanvasRenderingContext2D, cockCY: number, co
       c.arc(x, 0.03, 0.14, Math.PI, Math.PI * 2);
       c.stroke();
     } else {
-      const r = mood === 'surprised' ? 0.145 : 0.098;
-      c.roundRect(x - r, -0.21, r * 2, 0.37, r);
+      const r = mood === 'surprised' ? 0.158 : 0.117;
+      const h = mood === 'surprised' ? 0.4 : 0.414 - blink * 0.32;
+      c.roundRect(x - r, -h / 2 - 0.04, r * 2, h, r);
       c.fill();
     }
   }
@@ -293,41 +300,49 @@ export function drawShipModules(
   stats: ShipStats,
   stackCounts?: Map<UpgradeId, number>,
   rarityColorOf: (id: UpgradeId) => string = defaultRarityColorOf,
-  degraded: boolean = false
+  degraded: boolean = false,
+  t = performance.now() / 1000,
+  ship?: DrawShipParams['ship']
 ) {
-  const owned = new Set(pickedUpgrades);
-  const t = performance.now() / 1000;
-  const counts = stackCounts ?? countStacks(pickedUpgrades);
-  const n = (id: UpgradeId) => counts.get(id) ?? (owned.has(id) ? 1 : 0);
+  if (pickedUpgrades.length === 0 && stats.shieldCharges === 0) return;
+  const owned = stackCounts ?? mountsFor(pickedUpgrades);
+  const foot = footPosition(owned.has('wide_legs'));
+  const n = (id: UpgradeId) => owned.get(id) ?? 0;
 
   if (owned.has('fuel_tank')) {
-    const stacks = n('fuel_tank');
-    const color = rarityColorOf('fuel_tank');
-    // Saddle tanks on both flanks — each anchored to its own flank so
-    // growth pushes outward, away from the hull centerline/cockpit.
+    // External saddles carry a vertical sight glass showing remaining fuel.
+    const ratio = Math.min(1, Math.max(0, (ship?.fuel ?? stats.maxFuel) / Math.max(1, stats.maxFuel)));
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 8.9, 2.6, color, () => {
-        // v12 Commit 8: metal body — litFill + metalStroke.
-        const path = () => { c.beginPath(); c.ellipse(side * 8.9, 2.6, 1.5, 3.4, side * 0.12, 0, Math.PI * 2); };
-        litFill(c, path, '#D9C6A3');
-        metalStroke(c, path, '#D9C6A3');
+      drawModule(c, n('fuel_tank'), side * 10, -5, rarityColorOf('fuel_tank'), () => {
+        c.scale(side, 1);
+        c.fillStyle = side < 0 ? '#FFF3DC' : '#CCDBDA';
+        c.strokeStyle = '#101922';
+        c.lineWidth = 0.92;
+        c.beginPath();
+        c.roundRect(10.2, -11.75, 6.1, 13, 2.6);
+        c.fill(); c.stroke();
+        c.fillStyle = '#101922';
+        c.fillRect(10.1, -8.7, 6.3, 1);
+        c.fillRect(10.1, -2.8, 6.3, 1);
+        c.fillRect(11.7, -8, 3.15, 5.5);
+        c.fillStyle = ratio < 0.25 ? '#FF623D' : '#5CDCBF';
+        c.fillRect(12.12, -2.8 - ratio * 4.85, 2.3, 4.85 * ratio);
       });
     }
   }
   if (owned.has('boost_thrusters')) {
-    const stacks = n('boost_thrusters');
-    const color = rarityColorOf('boost_thrusters');
-    // Twin auxiliary nozzles beside the main engine — anchored at the
-    // engine skirt (below the hull), so growth pushes further down/out.
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 3.9, 8.4, color, () => {
-        c.fillStyle = '#221808';
+      drawModule(c, n('boost_thrusters'), side * 5, 6.9, rarityColorOf('boost_thrusters'), () => {
+        c.scale(side, 1);
+        c.fillStyle = '#FF623D';
+        c.strokeStyle = '#101922';
+        c.lineWidth = 0.8;
         c.beginPath();
-        c.moveTo(side * 3.4, 7);
-        c.lineTo(side * 5.4, 9.6);
-        c.lineTo(side * 2.4, 8.6);
-        c.closePath();
-        c.fill();
+        c.moveTo(5.8, 2.25); c.lineTo(8.3, 2.25);
+        c.lineTo(9.6, 6.9); c.lineTo(4.6, 6.9);
+        c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = ship?.thrusting ? '#FFF5CE' : '#B0C5D2';
+        c.fillRect(5.1, 5.72, 3.9, 1);
       });
     }
   }
@@ -389,19 +404,18 @@ export function drawShipModules(
     });
   }
   if (owned.has('feather_gear')) {
-    const stacks = n('feather_gear');
-    const color = rarityColorOf('feather_gear');
-    // Feather tufts on the landing struts
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 8, 8, color, () => {
-        c.strokeStyle = 'rgba(244, 235, 218, 0.85)';
+      drawModule(c, n('feather_gear'), side * foot, 7, rarityColorOf('feather_gear'), () => {
+        c.scale(side, 1);
+        c.fillStyle = '#FFF3DC';
+        c.strokeStyle = '#101922';
         c.lineWidth = 0.7;
-        for (let i = 0; i < 3; i++) {
-          c.beginPath();
-          c.moveTo(side * (7.6 + i * 0.8), 9.4);
-          c.quadraticCurveTo(side * (8.4 + i * 0.8), 8, side * (8 + i * 0.8), 6.6 + i * 0.4);
-          c.stroke();
-        }
+        c.beginPath();
+        c.moveTo(foot - 1, 6.7);
+        c.quadraticCurveTo(foot, 0.9, foot + 5.6, -0.1);
+        c.lineTo(foot + 4.2, 3.1); c.lineTo(foot + 1.9, 4.1);
+        c.lineTo(foot + 3.8, 4.2); c.lineTo(foot + 2, 6.7);
+        c.closePath(); c.fill(); c.stroke();
       });
     }
   }
@@ -446,13 +460,22 @@ export function drawShipModules(
     });
   }
   if (owned.has('precision_jets')) {
-    const stacks = n('precision_jets');
-    const color = rarityColorOf('precision_jets');
-    // RCS thruster pods at four corners
-    for (const [px, py] of [[-6.6, -8.5], [6.6, -8.5], [-7.4, 3.6], [7.4, 3.6]] as [number, number][]) {
-      drawModule(c, stacks, px, py, color, () => {
-        c.fillStyle = '#F4EBDA';
-        c.beginPath(); c.arc(px, py, 0.7, 0, Math.PI * 2); c.fill();
+    const mount = owned.has('fuel_tank') ? 16 : 12;
+    for (const side of [-1, 1]) {
+      drawModule(c, n('precision_jets'), side * mount, -6.35, rarityColorOf('precision_jets'), () => {
+        c.scale(side, 1);
+        c.fillStyle = '#275381';
+        c.strokeStyle = '#101922';
+        c.lineWidth = 0.8;
+        for (const y of [-8.8, -3.9]) {
+          c.beginPath();
+          c.moveTo(mount - 0.5, y - 0.9); c.lineTo(mount + 4.6, y - 2);
+          c.lineTo(mount + 4.6, y + 2); c.lineTo(mount - 0.5, y + 0.9);
+          c.closePath(); c.fill(); c.stroke();
+          c.fillStyle = '#B6F7FF';
+          c.fillRect(mount + 3.25, y - 1.64, 1.05, 3.28);
+          c.fillStyle = '#275381';
+        }
       });
     }
   }
@@ -599,15 +622,11 @@ export function drawShipModules(
     });
   }
   if (owned.has('wide_legs')) {
-    const stacks = n('wide_legs');
-    const color = rarityColorOf('wide_legs');
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 11, 10.5, color, () => {
-        // splayed longer legs
-        c.strokeStyle = '#8a6a3c';
-        c.lineWidth = 1;
-        c.beginPath(); c.moveTo(side * 5.5, 6); c.lineTo(side * 11.5, 10.5); c.stroke();
-        c.beginPath(); c.moveTo(side * 13, 10.5); c.lineTo(side * 10, 10.5); c.stroke();
+      drawModule(c, n('wide_legs'), side * foot, 9, rarityColorOf('wide_legs'), () => {
+        c.scale(side, 1);
+        c.fillStyle = '#FFB84F';
+        c.fillRect(foot - 4.35, 6.9, 8.7, 1.5);
       });
     }
   }
@@ -620,12 +639,15 @@ export function drawShipModules(
     });
   }
   if (owned.has('bumper_skids')) {
-    drawModule(c, n('bumper_skids'), 0, 10.4, rarityColorOf('bumper_skids'), () => {
-      // sled rails under feet
-      c.strokeStyle = '#B9A480';
-      c.lineWidth = 1.1;
-      c.beginPath(); c.moveTo(-10.8, 10.4); c.lineTo(10.8, 10.4); c.stroke();
-    });
+    for (const side of [-1, 1]) {
+      drawModule(c, n('bumper_skids'), side * foot, 9, rarityColorOf('bumper_skids'), () => {
+        c.scale(side, 1);
+        c.lineWidth = 1.6;
+        c.strokeStyle = '#F8B057';
+        c.beginPath(); c.moveTo(foot - 5.5, 8.2); c.lineTo(foot + 3.6, 8.2);
+        c.lineTo(foot + 5.6, 6.1); c.stroke();
+      });
+    }
   }
   if (owned.has('trim_flaps')) {
     const stacks = n('trim_flaps');
@@ -641,18 +663,27 @@ export function drawShipModules(
     }
   }
   if (owned.has('solar_wings')) {
-    const stacks = n('solar_wings');
-    const color = rarityColorOf('solar_wings');
+    // Keep the cells above the gas jets even with both saddle tanks fitted.
+    const charging = ship && !ship.thrusting && (ship.fuel ?? 0) < stats.maxFuel;
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 13, -1, color, () => {
-        // v12 Commit 8: cloth/organic — softer facet (0.14) + shimmer alpha,
-        // metalStroke on the spar (the strut) only.
-        const shimmer = 0.85 * (0.85 + 0.15 * Math.sin(t * 2));
-        const path = () => { c.beginPath(); c.rect(side * 9, -4, side * 8, 6); };
-        litFill(c, path, `rgba(255, 233, 176, ${shimmer.toFixed(3)})`, 0.14);
-        c.strokeStyle = '#D9A441';
-        c.lineWidth = 0.5;
-        c.beginPath(); c.moveTo(side * 9, -1); c.lineTo(side * 17, -1); c.stroke(); // spar
+      drawModule(c, n('solar_wings'), side * 11, -10, rarityColorOf('solar_wings'), () => {
+        c.scale(side, 1);
+        c.strokeStyle = '#FFCF7C';
+        c.lineWidth = 1.15;
+        c.beginPath(); c.moveTo(10.2, -9); c.lineTo(14.4, -14.6); c.stroke();
+        c.translate(14.25, -14.6);
+        c.rotate(-0.19);
+        c.fillStyle = '#235286';
+        c.fillRect(0, -3.25, 13.2, 6.5);
+        c.strokeRect(0, -3.25, 13.2, 6.5);
+        if (charging) {
+          c.fillStyle = 'rgba(187, 253, 255, 0.65)';
+          c.fillRect(Math.floor((t * 4) % 3) * 4.4, -3.25, 4.4, 6.5);
+        }
+        c.fillStyle = '#A1D4E4';
+        c.fillRect(0, -0.3, 13.2, 0.6);
+        c.fillRect(4.1, -3.25, 0.6, 6.5);
+        c.fillRect(8.5, -3.25, 0.6, 6.5);
       });
     }
   }
@@ -674,13 +705,10 @@ export function drawShipModules(
     }
   }
   if (owned.has('sticky_pads')) {
-    const stacks = n('sticky_pads');
-    const color = rarityColorOf('sticky_pads');
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 8, 10.6, color, () => {
-        // goo drips on feet
-        c.fillStyle = 'rgba(148, 176, 61, 0.7)';
-        c.beginPath(); c.ellipse(side * 8, 10.6, 1.1, 1.6, 0, 0, Math.PI * 2); c.fill();
+      drawModule(c, n('sticky_pads'), side * foot, 9, rarityColorOf('sticky_pads'), () => {
+        c.fillStyle = '#B3DD58';
+        c.beginPath(); c.roundRect(side * foot - 3.8, 6.75, 7.6, 2.2, 1); c.fill();
       });
     }
   }
@@ -799,11 +827,11 @@ export function drawShipModules(
     const stacks = n('gecko_struts');
     const color = rarityColorOf('gecko_struts');
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 8.4, 10.6, color, () => {
+      drawModule(c, stacks, side * foot, 9, color, () => {
         // green toe-pad feet
         c.fillStyle = '#94B03D';
         for (let i = -1; i <= 1; i++) {
-          c.beginPath(); c.ellipse(side * 8.4 + i * 0.8, 10.6, 0.5, 0.8, 0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.ellipse(side * foot + i * 2.1, 7.9, 1, 1.1, 0, 0, Math.PI * 2); c.fill();
         }
       });
     }
@@ -1038,12 +1066,12 @@ export function drawShipModules(
     const stacks = n('rocket_skates');
     const color = rarityColorOf('rocket_skates');
     for (const side of [-1, 1]) {
-      drawModule(c, stacks, side * 8, 10.8, color, () => {
+      drawModule(c, stacks, side * foot, 9, color, () => {
         // wheeled skates on feet, sparks on slide
         c.fillStyle = '#221808';
-        c.fillRect(side * 6.6, 10.2, side * 3, 1.2);
+        c.fillRect(side * (foot - 3), 6.7, side * 6, 1.7);
         c.fillStyle = '#B9A480';
-        c.beginPath(); c.arc(side * 7, 11.4, 0.6, 0, Math.PI * 2); c.arc(side * 9, 11.4, 0.6, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.arc(side * (foot - 1.7), 8, 1, 0, Math.PI * 2); c.arc(side * (foot + 1.7), 8, 1, 0, Math.PI * 2); c.fill();
       });
     }
   }
@@ -1189,7 +1217,7 @@ export function drawShipModules(
 
 export interface DrawShipParams {
   ctx: CanvasRenderingContext2D;
-  ship: { x: number; y: number; angle: number; thrusting: boolean };
+  ship: { x: number; y: number; angle: number; thrusting: boolean; fuel?: number };
   S: number;
   mood: Mood;
   shieldFlash: number;
@@ -1202,6 +1230,7 @@ export interface DrawShipParams {
   thrustT?: number;
   // Low-detail devices skip the grain spray and use cheaper glow blending.
   degraded?: boolean;
+  reducedMotion?: boolean;
   // Seconds of spawn immunity left. Fades the shield at either side.
   invulnT?: number;
   // Physics orbit angle in radians, in world coordinates.
@@ -1213,6 +1242,10 @@ export interface DrawShipParams {
   time?: number;
   groundYAt?: (x: number) => number;
 }
+
+// Local coordinates shared by the bell, its exhaust and terrain clipping.
+// Leave two clear units between the rim and the contact plane at y = 9.
+const BELL_Y = 7;
 
 // Trace the exhaust axis in world coordinates so the jet meets the slope
 // below the nozzle, even when braking sideways. Length is in hull units.
@@ -1230,7 +1263,7 @@ function drawDownwash(p: DrawShipParams, time: number): number {
   }
   const impact = ship.x + hi * dx * S;
   const strength = (1 - hi / 70) * dy * (p.thrustT ?? 1);
-  if (!p.degraded && strength > 0.03) {
+  if (!p.degraded && !p.reducedMotion && strength > 0.03) {
     c.save();
     const alpha = c.globalAlpha * strength;
     const y = groundYAt(impact);
@@ -1242,65 +1275,127 @@ function drawDownwash(p: DrawShipParams, time: number): number {
       const side = i % 2 ? -1 : 1;
       const seed = (i * 0.618034) % 1;
       const u = (time * (1.8 + seed) + i * 0.413) % 1;
-      const x = side * u * (20 + 44 * seed) * (1 + side * dx * 0.42);
-      const h = (groundYAt(impact + x * S) - y) / S - 1 - u * (1 - u) * (4 + i % 9 * 4);
-      c.globalAlpha = alpha * (1 - u) * 0.66;
+      const x = side * u * (27 + 44 * seed) * (1 + side * dx * 0.42);
+      const h = (groundYAt(impact + x * S) - y) / S - 1 - u * (1 - u) * (3 + i % 9 * 2.8);
+      c.globalAlpha = alpha * (1 - u) * 0.85;
       c.strokeStyle = i % 3 ? '#E1E6F0' : '#FFD89B';
       c.lineWidth = 0.45 + seed * 0.55;
       c.beginPath();
       c.moveTo(x, h);
-      c.lineTo(x + side * (0.7 + 3 * seed), h + (u - 0.5) * 1.6);
+      c.lineTo(x + side * (1.4 + 5.2 * seed), h + (u - 0.5) * 1.6);
       c.stroke();
     }
     c.restore();
   }
-  return Math.max(0, lo - 8.3);
+  return Math.max(0, lo - BELL_Y);
+}
+
+// The exhaust is drawn in normalized coordinates. Scaling its length keeps
+// both color ramps reusable through the throttle cycle and on final approach.
+let engineColors: { hue: string; halo: CanvasGradient; plume: CanvasGradient } | undefined;
+function getEngineColors(c: CanvasRenderingContext2D, stats: ShipStats) {
+  const green = Math.min(255, 176 + stats.spicyStacks * 14);
+  const hue = stats.spicyFlame ? `141, ${green}, 68` : '255, 94, 43';
+  if (engineColors?.hue === hue) return engineColors;
+  const halo = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  halo.addColorStop(0, `rgba(${hue}, 0.5)`);
+  halo.addColorStop(0.45, `rgba(${hue}, 0.13)`);
+  halo.addColorStop(1, `rgba(${hue}, 0)`);
+  const plume = c.createLinearGradient(0, 0, 0, 1);
+  plume.addColorStop(0, stats.spicyFlame ? '#EEFFBE' : '#FFF2BF');
+  plume.addColorStop(0.32, stats.spicyFlame ? '#B6F261' : '#FFBA50');
+  plume.addColorStop(0.71, `rgba(${hue}, 0.93)`);
+  plume.addColorStop(1, `rgba(${hue}, 0.17)`);
+  return engineColors = { hue, halo, plume };
 }
 
 function drawEngine(p: DrawShipParams, time: number, clearance: number) {
   const { ctx: c, stats } = p;
   const throttle = Math.max(0, Math.min(1, p.thrustT ?? 1));
-  const pulse = 1 + Math.sin(time * 29) * 0.04 + Math.sin(time * 51) * 0.02;
-  const length = Math.min(clearance, (5 + 27 * throttle) * pulse);
+  const pulse = Math.sin(time * 28) * 0.06 + Math.sin(time * 47) * 0.035;
+  const length = Math.min(clearance, (6 + 26 * throttle) * (1 + pulse));
   if (length <= 0) return;
-  const green = Math.min(255, 176 + stats.spicyStacks * 14);
-  const hue = stats.spicyFlame ? `141, ${green}, 68` : '255, 104, 44';
+  const { halo, plume } = getEngineColors(c, stats);
   c.save();
-  c.translate(0, 8.3);
-  addGlow(c, p.degraded ?? false, () => {
-    c.scale(0.8, (8 + length) / 21);
-    const halo = c.createRadialGradient(0, 5, 0, 0, 5, 16);
-    halo.addColorStop(0, `rgba(${hue}, 0.48)`);
-    halo.addColorStop(0.45, `rgba(${hue}, 0.10)`);
-    halo.addColorStop(1, `rgba(${hue}, 0)`);
-    c.fillStyle = halo;
-    c.fillRect(-16, -11, 32, 32);
-  });
-  const jet = c.createLinearGradient(0, 0, 0, length);
-  jet.addColorStop(0, '#FFFFF4');
-  jet.addColorStop(0.15, stats.spicyFlame ? '#C9FF99' : '#FFE193');
-  jet.addColorStop(0.49, `rgba(${hue},0.73)`);
-  jet.addColorStop(1, `rgba(${hue},0)`);
-  c.fillStyle = jet;
+  c.translate(0, BELL_Y);
+  if (!p.degraded) {
+    addGlow(c, false, () => {
+      c.translate(0, length * 0.22);
+      c.scale(10 + throttle * 4, 5 + length * 0.78);
+      c.fillStyle = halo;
+      c.fillRect(-1, -1, 2, 2);
+    });
+  }
+  c.scale(0.86 + throttle * 0.14, length);
+  // A pair of turbulent edges around a steady white-hot core. Endpoints
+  // stay within the terrain intersection even at the lowest clearances.
+  const shear = Math.sin(time * 37) * 0.56;
+  c.fillStyle = plume;
+  c.beginPath();
+  c.moveTo(-3.45, 0);
+  c.lineTo(-4.3, 0.16);
+  c.lineTo(-2.8, 0.55 + pulse);
+  c.lineTo(-2.44, 0.42);
+  c.lineTo(shear, 1);
+  c.lineTo(2.54, 0.44);
+  c.lineTo(2.9, 0.6 - pulse);
+  c.lineTo(4.3, 0.16);
+  c.lineTo(3.45, 0);
+  c.fill();
+  c.fillStyle = stats.spicyFlame ? '#E3FF9F' : '#FFE496';
   c.beginPath();
   c.moveTo(-3.2, 0);
-  c.bezierCurveTo(-3.8, length * 0.28, -0.9, length * 0.74, 0, length);
-  c.bezierCurveTo(0.9, length * 0.74, 3.8, length * 0.28, 3.2, 0);
+  c.lineTo(-2.5, 0.26);
+  c.lineTo(shear * 0.5, 0.78 - pulse * 0.65);
+  c.lineTo(2.5, 0.26);
+  c.lineTo(3.2, 0);
   c.fill();
-  c.fillStyle = '#FFFFEE';
+  c.fillStyle = '#FFFFF5';
   c.beginPath();
-  c.moveTo(-2.4, 0);
-  c.lineTo(0, length * 0.42);
-  c.lineTo(2.4, 0);
+  c.moveTo(-2.7, 0);
+  c.lineTo(0, 0.49 + pulse);
+  c.lineTo(2.7, 0);
   c.fill();
+  c.restore();
+}
+
+// Two plumes opposed across the centerline form a torque couple. The lower
+// jet clears the strut. Both emerge from the tips of the same nozzle pods.
+function drawAttitudeJets(c: CanvasRenderingContext2D, dir: -1 | 1, time: number, degraded: boolean, nozzle: number) {
+  c.save();
+  c.scale(-dir, 1);
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    c.translate(nozzle, side > 0 ? -8.8 : -3.9);
+    const length = 10.8 + Math.sin(time * 36 + side) * 1.6;
+    addGlow(c, degraded, () => {
+      c.fillStyle = 'rgba(99, 214, 255, 0.26)';
+      c.beginPath();
+      c.moveTo(0, -0.72);
+      c.lineTo(length, -1.8);
+      c.lineTo(length * 0.7, 0);
+      c.lineTo(length, 1.8);
+      c.lineTo(0, 0.72);
+      c.fill();
+    });
+    c.fillStyle = '#C0F7FF';
+    c.beginPath();
+    c.moveTo(0, -0.95);
+    c.lineTo(length * 0.86, 0);
+    c.lineTo(0, 0.95);
+    c.fill();
+    c.restore();
+  }
   c.restore();
 }
 
 export function drawShip(p: DrawShipParams) {
   const { ship, S, mood, shieldFlash, stats, pickedUpgrades, paint, pilotPhoto, faceMap } = p;
   const c = p.ctx;
+  const mounts = mountsFor(pickedUpgrades);
   c.save();
-  const time = p.time ?? performance.now() / 1000;
+  const time = p.reducedMotion ? 0 : p.time ?? performance.now() / 1000;
   const clearance = ship.thrusting ? drawDownwash(p, time) : Infinity;
   c.translate(ship.x, ship.y);
   c.rotate(ship.angle);
@@ -1342,15 +1437,16 @@ export function drawShip(p: DrawShipParams) {
 
   if (ship.thrusting) drawEngine(p, time, clearance);
 
-  const ink = '#121B2B';
-  const ivory = '#FFF3D9';
+  const ink = '#101922';
+  const ivory = '#FFF3DC';
+  const gold = paint.id === 'paint_classic' ? '#FFB84F' : paint.stroke;
   const accent = paint.id === 'paint_classic' ? '#FF582C' : paint.stroke;
   const shadow = paint.id === 'paint_classic' ? '#AD321E' : shade(accent, -0.37);
   c.lineJoin = 'round';
   c.lineCap = 'round';
 
   // Solid enamel plates with an ink keyline. All geometry is ship-local.
-  const plate = (fill: string | CanvasGradient, stroke: number, ...xy: number[]) => {
+  const plate = (fill: string, stroke: number, ...xy: number[]) => {
     c.beginPath();
     c.moveTo(xy[0], xy[1]);
     for (let i = 2; i < xy.length; i += 2) c.lineTo(xy[i], xy[i + 1]);
@@ -1372,80 +1468,49 @@ export function drawShip(p: DrawShipParams) {
     c.stroke();
   };
 
-  // A visibly flared nozzle leaves a gap between the bell and the feet.
-  plate('#303D4A', 0.95, -2.6, 3, 2.6, 3, 4.5, 7.6, -4.5, 7.6);
-  plate('#8E9CA1', 0, -2.5, 4, -1.4, 4, -2.3, 7.1, -3.7, 7.1);
-  strut(ink, 1.4, -4.3, 7.8, 4.3, 7.8);
-  if (ship.thrusting) {
-    strut(stats.spicyFlame ? '#C9FF99' : '#FFD58B', 1.1, -3.35, 8.1, 3.35, 8.1);
-  }
+  // Reflect the burn on the inner bell and lower braces. Keep the outer
+  // silhouette and footpads still so the player can judge ground clearance.
+  const hot = stats.spicyFlame ? '#D6FF99' : '#FFD68F';
+  plate('#43576B', 0.9, -2.8, 2, 2.8, 2, 4.65, 6.5, -4.65, 6.5);
+  plate('#A8BBC5', 0, -2.6, 3.4, -1.28, 3.4, -2.1, 6.5, -4, 6.5);
+  plate(ink, 0, 1.8, 3.4, 3.2, 3.4, 4.2, 6.5, 2.6, 6.5);
+  strut(ink, 1.5, -4.25, BELL_Y - 0.5, 4.25, BELL_Y - 0.5);
+  strut(ship.thrusting ? hot : '#7F94A1', 0.97, -3.7, BELL_Y - 0.2, 3.7, BELL_Y - 0.2);
 
-  // Outriggers pivot at the shoulders. The spring and lower brace enclose
-  // a triangle of visible sky even at the smallest phone scale.
+  const foot = footPosition(mounts.has('wide_legs'));
+  const span = foot - 10.5;
+  // Open trusses, telescoping pistons and broad, level contact shoes.
   for (const side of [-1, 1]) {
     c.save();
     c.scale(side, 1);
-    strut(ink, 1.65, 6.3, 2.1, 14.7, 7.2);
-    strut('#BDAD91', 0.78, 6.3, 2.1, 14.7, 7.2);
-    strut(ink, 2.65, 10.8, -1, 14.8, 7.55);
-    strut(side === -1 ? ivory : '#DBD2BE', 1.4, 10.8, -1, 14.8, 7.55);
-    strut(ink, 3.6, 11.2, 0.2, 12.7, 3.3);
-    strut(accent, 2.2, 11.2, 0.2, 12.7, 3.3);
-    plate(ink, 0.85, 11.55, 8.8, 12.7, 7.25, 16.3, 7.25, 18, 8.8);
-    strut(ivory, 0.92, 12.8, 7.65, 16.4, 7.65);
+    strut(ink, 1.9, 5.4, 2.55, foot, 7.6);
+    strut(ship.thrusting ? hot : '#A8BBC5', 0.85, 5.4, 2.55, foot, 7.6);
+    strut(ink, 2.65, 10.5, -2.4, foot, 7.7);
+    strut(side < 0 ? ivory : '#B6C5CA', 1.35, 10.5, -2.4, foot, 7.7);
+    strut(ink, 3.35, 10.5 + span * 0.22, -0.2, 10.5 + span * 0.53, 2.9);
+    strut(accent, 1.9, 10.5 + span * 0.22, -0.2, 10.5 + span * 0.53, 2.9);
+    plate(ivory, 0.9, foot - 3.55, 8.55, foot - 2, 6.55, foot + 2, 6.55, foot + 3.55, 8.55);
     c.restore();
   }
 
-  // Opposed cold-gas jets indicate the direction of the applied torque.
-  if (p.rotDir) {
-    const dir = p.rotDir; // -1 = rotating CCW (fire top-right & bottom-left), +1 = rotating CW
-    c.save();
-    const puff = (px: number, py: number, dx: number, dy: number) => {
-      const len = 13 + Math.sin(time * 33);
-      addGlow(c, p.degraded ?? false, () => {
-        const g = c.createLinearGradient(px, py, px + dx * len, py + dy * len);
-        g.addColorStop(0, 'rgba(240, 252, 255, 0.98)');
-        g.addColorStop(0.4, 'rgba(116, 224, 255, 0.75)');
-        g.addColorStop(1, 'rgba(116, 224, 255, 0)');
-        c.fillStyle = g;
-        c.beginPath();
-        c.moveTo(px, py);
-        c.lineTo(px + dx * len - dy * 2.9, py + dy * len + dx * 2.9);
-        c.lineTo(px + dx * len + dy * 2.9, py + dy * len - dx * 2.9);
-        c.closePath();
-        c.fill();
-      });
-      // Razor-bright incandescent jet core
-      c.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-      c.lineWidth = 1.4;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(px, py);
-      c.lineTo(px + dx * len * 0.58, py + dy * len * 0.58);
-      c.stroke();
-    };
-    if (dir < 0) {
-      puff(11.8, -6.5, 1, -0.22);
-      puff(-11.8, 2.7, -1, 0.22);
-    } else {
-      puff(-11.8, -6.5, -1, -0.22);
-      puff(11.8, 2.7, 1, 0.22);
-    }
-    c.restore();
-  }
-
-  // Matching poppy-orange attitude-control pods with ceramic nose caps.
+  const tankSpan = mounts.has('fuel_tank') ? 6.3 * moduleScale(mounts.get('fuel_tank')!) : 0;
+  const nozzle = mounts.has('precision_jets')
+    ? (tankSpan ? 16 : 12) + 4.6 * moduleScale(mounts.get('precision_jets')!)
+    : Math.max(13.5, 10 + tankSpan);
+  if (p.rotDir) drawAttitudeJets(c, p.rotDir, time, !!p.degraded, nozzle);
   for (const side of [-1, 1]) {
     c.save();
     c.scale(side, 1);
     if (p.chassisId === 'chassis_jackrabbit') {
       plate('#E5A93E', 0.9, 7, -1, 17.8, 5.8, 6.5, 3.8);
     }
-    plate(accent, 1, 7.3, -8.8, 11.4, -8.8, 13, -6.2, 13, -1,
-      11.35, 0.55, 7.3, 0.55);
-    plate(side < 0 ? ivory : '#DED3BC', 0, 8, -8.4, 11.2, -8.4, 12.4, -6.3, 8, -6.3);
-    plate(shadow, 0, 11.5, -5.9, 12.45, -5.9, 12.45, -1.1, 11.5, -0.1);
-    strut(ink, 1.2, 10, -1.7, 12.6, -1.7);
+    // Four reaction-control outlets, paired on the ascent stage.
+    plate(side < 0 ? accent : shadow, 1, 7, -10.1, 11, -10.1, 12.5, -8.8,
+      12.5, -2.2, 7, -2.2);
+    plate(side < 0 ? ivory : '#A8BBC5', 0, 8, -9.6, 10.8, -9.6, 12.1, -8.1, 8, -8.1);
+    for (const y of [-8.8, -3.9]) {
+      plate('#8096A8', 0.7, 11.65, y - 0.52, 13.6, y - 1.1, 13.6, y + 1.1, 11.65, y + 0.52);
+    }
     c.restore();
   }
 
@@ -1502,89 +1567,71 @@ export function drawShip(p: DrawShipParams) {
     }
   }
 
-  // The capsule is one continuous pale shape. A hard shadow on the
-  // starboard side defines the pressure shell against the dark window.
-  c.beginPath();
-  c.moveTo(-9.7, -0.5);
-  c.lineTo(-8.85, -8.8);
-  c.bezierCurveTo(-8.35, -13, -5.5, -15.25, -2, -15.25);
-  c.lineTo(2, -15.25);
-  c.bezierCurveTo(5.5, -15.25, 8.35, -13, 8.85, -8.8);
-  c.lineTo(9.7, -0.5);
-  c.quadraticCurveTo(9.7, 2.5, 6.6, 3);
-  c.lineTo(-6.6, 3);
-  c.quadraticCurveTo(-9.7, 2.5, -9.7, -0.5);
-  c.closePath();
-  c.fillStyle = getHullGradient(c, paint);
-  c.fill();
-  c.strokeStyle = ink;
-  c.lineWidth = 1.15;
-  c.stroke();
-  c.save();
-  c.clip();
-  c.beginPath();
-  c.moveTo(2.7, -15.3);
-  c.bezierCurveTo(8, -13.2, 7.7, -1.1, 5.25, 1.2);
-  c.lineTo(10, 1.2);
-  c.lineTo(10, -15.3);
-  c.fillStyle = 'rgba(37,42,58,0.22)';
-  c.fill();
-  plate(accent, 0, -5.7, -16, -2.45, -16, -4.2, -12, -7.4, -12);
-  plate(accent, 0, -1.45, -16, -0.2, -16, -1.95, -12, -3.2, -12);
-  c.restore();
+  // Faceted ceramic ascent stage, with the same cut shoulders, brass
+  // descent stage and round window as the launch poster.
+  plate(paint.hullTop, 1.2, -10.5, -0.8, -9.15, -10.9, -4.7, -16,
+    4.7, -16, 9.15, -10.9, 10.5, -0.8);
+  const facet = paint.id === 'paint_classic' ? '#A8BBC5' : paint.hullBot;
+  plate(facet, 0, 4.5, -15.22, 8.55, -10.65, 9.85, -1.1, 5.35, -1.1);
+  plate(accent, 0, -8.15, -11.15, -4.42, -15.4, -2.25, -15.4, -5.9, -11.15);
+  plate(accent, 0, -4.92, -11.15, -1.23, -15.4, 0.05, -15.4, -3.6, -11.15);
 
-  // Waist seam, propulsion module and the two recessed exhaust vents.
-  plate(ink, 0.9, -9.55, 0, 9.55, 0, 9.1, 2.3, 6.7, 4.9, -6.7, 4.9, -9.1, 2.3);
-  plate(accent, 0, -9, 0.85, 9, 0.85, 6.65, 4.1, -6.65, 4.1);
-  plate(shadow, 0, 6, 0.85, 9, 0.85, 6.65, 4.1, 4.9, 4.1);
-  if (p.charmId !== 'charm_thermos') {
-    strut(ink, 0.8, -1.5, 1.9, 1.5, 1.9);
-    strut(ink, 0.8, -1.5, 3.1, 1.5, 3.1);
+  // The rim stays horizontal when level and the foil panels fold away
+  // from the light. Heavy bands read even at the smallest phone scale.
+  plate(gold, 1.15, -11.6, -2.35, 11.6, -2.35, 11.6, 1.6, 8.2, 3.7,
+    -8.2, 3.7, -11.6, 1.6);
+  plate('rgba(129,50,28,0.35)', 0, 4.45, 3.1, 8.8, -1.75, 11, -1.75, 11, 1.35, 8, 3.1);
+  plate('rgba(255,247,206,0.5)', 0, -11, 1.2, -11, -1.75, -6.5, -1.75);
+  for (const side of [-1, 1]) {
+    strut(ink, 1.13, side * 7.55, -2.1, side * 7.55, 3.2);
+    strut(ink, 0.7, side * 9.55, -2.1, side * 9.55, 2.5);
   }
 
-  // Upgrade hardware — every owned upgrade is visible on the hull.
-  drawShipModules(c, pickedUpgrades, stats, undefined, undefined, p.degraded ?? false);
+  // Mount upgrades under the pilot glass to keep the expression visible.
+  drawShipModules(c, pickedUpgrades, stats, mounts, undefined, p.degraded, time, ship);
 
-  // The broad visor reads as a single piece of curved smoked glass.
-  // Give the player's own portrait a taller, nearly square opening.
-  const cockCY = -6.35;
-  const cockR = pilotPhoto ? 6.25 : 7.2;
-  const halfHeight = pilotPhoto ? 6.1 : 4.9;
+  const cockCY = -6.85;
+  const cockR = pilotPhoto ? 6.55 : 6.2;
   c.save();
   c.beginPath();
-  c.roundRect(-cockR, cockCY - halfHeight, 2 * cockR, 2 * halfHeight, 4.2);
+  c.arc(0, cockCY, cockR + 0.53, 0, Math.PI * 2);
+  c.fillStyle = ivory;
+  c.fill();
   c.strokeStyle = ink;
-  c.lineWidth = 1.4;
+  c.lineWidth = 1.35;
   c.stroke();
+  c.beginPath();
+  c.arc(0, cockCY, cockR - 0.4, 0, Math.PI * 2);
   c.clip();
   if (pilotPhoto) {
-    drawPhotoFace(c, -cockR, cockCY - halfHeight, cockR * 2, halfHeight * 2, mood, pilotPhoto, faceMap);
+    drawPhotoFace(c, -cockR, cockCY - cockR, cockR * 2, cockR * 2, mood, pilotPhoto, faceMap);
   } else {
-    const glass = c.createLinearGradient(-2, -11, 0, -1);
-    glass.addColorStop(0, '#405666');
-    glass.addColorStop(0.45, '#162339');
-    glass.addColorStop(1, '#0A1222');
-    c.fillStyle = glass;
-    c.fillRect(-cockR, cockCY - halfHeight, cockR * 2, 2 * halfHeight);
-    plate('rgba(135,182,196,0.21)', 0, -7.5, -12, 1.3, -12, -7.5, -6.2);
-    drawDefaultPilot(c, cockCY + 0.25, cockR, mood);
+    // Reflection of the distant ridges stays level as the capsule turns.
+    c.fillStyle = '#132538';
+    c.fillRect(-cockR, cockCY - cockR, cockR * 2, cockR * 2);
+    c.save();
+    c.translate(0, cockCY);
+    c.rotate(-ship.angle);
+    plate('#4B7491', 0, -7, -7, 7, -7, 7, 0.3, 4, -2.5, 2, -1.6, -1.25, -3.2, -7, 0);
+    plate('#213C55', 0, -7, 2.4, -1.8, 4.1, 7, 2.4, 7, 7, -7, 7);
+    c.restore();
+    const blink = ship.thrusting ? 0 : Math.max(0, 1 - Math.abs(time % 4.6 - 3.3) / 0.095);
+    drawDefaultPilot(c, cockCY + 0.65, cockR, mood, p.rotDir, blink);
+    c.translate(-2.9, cockCY - 3.35);
+    const glint = 1 + Math.sin(time * 3) * 0.14;
+    c.scale(glint, glint);
+    plate(ivory, 0, 0, -1.68, 0.35, -0.35, 1.6, 0, 0.35, 0.35, 0, 1.68, -0.35, 0.35, -1.6, 0, -0.35, -0.35);
   }
   c.restore();
-  c.beginPath();
-  c.moveTo(-cockR + 1.4, cockCY - halfHeight + 2.7);
-  c.quadraticCurveTo(-cockR + 2.1, cockCY - halfHeight + 1, -cockR + 4.4, cockCY - halfHeight + 1);
-  c.strokeStyle = 'rgba(255,247,219,0.7)';
-  c.lineWidth = 0.72;
-  c.stroke();
 
-  // Short whip aerial with a high-visibility enamel tip.
-  strut(ink, 1.55, -6.25, -13.5, -8.2, -18);
-  strut(ivory, 0.86, -6.25, -13.5, -8.2, -18);
+  // A short mast with a pulsing position light.
+  strut(ink, 1.68, -6.5, -13.6, -9.1, -20);
+  strut(ivory, 0.8, -6.5, -13.6, -9.1, -20);
   c.beginPath();
-  c.arc(-8.2, -18, 1.32, 0, Math.PI * 2);
-  c.fillStyle = Math.sin(time * 4.6) > 0.82 ? '#FFE3A8' : accent;
+  c.arc(-9.1, -20, 1.45, 0, Math.PI * 2);
+  c.fillStyle = Math.sin(time * 4) > 0.8 ? ivory : accent;
   c.fill();
-  c.lineWidth = 0.6;
+  c.lineWidth = 0.69;
   c.strokeStyle = ink;
   c.stroke();
 
@@ -1605,13 +1652,15 @@ export function drawShip(p: DrawShipParams) {
     c.closePath();
     c.fill();
   } else if (p.charmId === 'charm_scout') {
+    c.translate(0, -1);
     // Golden paw-print emblem on lower-left hull flank
-    c.fillStyle = '#F2B84B';
+    c.fillStyle = '#8E382A';
     c.beginPath(); c.arc(-3.6, 3.2, 1.1, 0, Math.PI * 2); c.fill();
     for (const [dx, dy] of [[-1.1, -1.2], [0, -1.6], [1.1, -1.2]]) {
       c.beginPath(); c.arc(-3.6 + dx, 3.2 + dy, 0.45, 0, Math.PI * 2); c.fill();
     }
   } else if (p.charmId === 'charm_theo') {
+    c.translate(0, -1);
     // Sleek black-cat silhouette emblem on lower-right hull flank
     c.fillStyle = '#1E1D24';
     c.beginPath(); c.arc(3.6, 3.1, 1.35, 0, Math.PI * 2); c.fill();
@@ -1622,6 +1671,7 @@ export function drawShip(p: DrawShipParams) {
     c.fillStyle = '#F4C14E';
     c.beginPath(); c.arc(3.15, 3.0, 0.3, 0, Math.PI * 2); c.arc(4.05, 3.0, 0.3, 0, Math.PI * 2); c.fill();
   } else if (p.charmId === 'charm_thermos') {
+    c.translate(0, -1);
     // Copper espresso mug badge centered on lower hull band
     c.fillStyle = '#C87A45';
     c.fillRect(-1.5, 2.0, 3.0, 2.3);

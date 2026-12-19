@@ -41,3 +41,32 @@ export function evaluateLanding(input: LandingEvaluationInput): LandingEvaluatio
   if (angle >= input.angleTolerance) return { safe: false, reason: 'tilt', totalSpeed, verticalSpeed, horizontalSpeed, angle };
   return { safe: true, reason: 'safe', totalSpeed, verticalSpeed, horizontalSpeed, angle };
 }
+
+type ApproachStats = Pick<import('./types').ShipStats,
+  'padBonus' | 'landingSpeedTol' | 'landingAngleTol' | 'stickyPadStacks' | 'slideLanding' | 'slideLandingMult'>;
+type ApproachTerrain = Pick<import('./types').Terrain, 'pad' | 'bonusPad'>;
+
+/** The same pad bounds, upgrades and relative velocity drive the instruments and contact. */
+export function assessApproach(
+  ship: { x: number; vx: number; vy: number; angle: number },
+  terrain: ApproachTerrain, stats: ApproachStats
+) {
+  const covers = (p: { xStart: number; xEnd: number }) =>
+    ship.x > p.xStart - stats.padBonus / 2 && ship.x < p.xEnd + stats.padBonus / 2;
+  const onPad = covers(terrain.pad);
+  const onBonus = !!terrain.bonusPad && covers(terrain.bonusPad);
+  const aligned = onPad || onBonus;
+  const target = !onPad && onBonus && terrain.bonusPad ? terrain.bonusPad : terrain.pad;
+  const relativeX = ship.vx - (onPad ? terrain.pad.vx : 0);
+  let limit = stats.landingSpeedTol;
+  if (aligned && stats.stickyPadStacks > 0) limit *= 1.2 ** stats.stickyPadStacks;
+  const canSlide = aligned && stats.slideLanding > 0 &&
+    Math.abs(normalizedAngle(ship.angle)) < stats.landingAngleTol / 2;
+  if (canSlide) limit *= stats.slideLandingMult;
+  const sliding = canSlide && Math.hypot(relativeX, ship.vy) < limit;
+  const landing = evaluateLanding({
+    vx: relativeX, vy: ship.vy, angle: ship.angle, onPad: aligned,
+    speedTolerance: limit, angleTolerance: stats.landingAngleTol,
+  });
+  return { onPad, onBonus, target, sliding, limit, relativeX, landing };
+}

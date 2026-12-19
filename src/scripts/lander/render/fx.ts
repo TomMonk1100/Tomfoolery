@@ -116,7 +116,8 @@ export function drawTrajectoryArc(
 ): void {
   const pts = preview.points;
   if (pts.length < 3) return;
-  const col = preview.onPad ? '#9CE056' : '#F4EBDA';
+  // The reticle predicts position only. Reserve green for a verified safe approach.
+  const col = preview.onPad ? '#ffca63' : '#F4EBDA';
 
   ctx.save();
   for (let i = 1; i < pts.length; i++) {

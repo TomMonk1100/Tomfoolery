@@ -32,7 +32,7 @@ import Layout from '../layouts/Layout.astro';
             <div class="flight-mission pointer-events-auto"><span>LVL</span><b><span data-hud="level">1</span></b></div>
             <div class="flight-vitals">
               <div><span>FUEL</span><b data-hud="fuel">100</b><i><i data-hud="fuel-bar" style="width:100%"></i></i></div>
-              <div><span>SPEED</span><b data-hud="speed">0 u/s</b></div>
+              <div><span>SPEED <strong data-hud="limit" title="Touch down below this speed"></strong></span><b data-hud="speed">0 u/s</b></div>
               <div><span>ALT</span><b data-hud="altitude">—</b></div>
               <div><span>STREAK</span><b data-hud="streak">—</b></div>
             </div>
@@ -125,7 +125,9 @@ import Layout from '../layouts/Layout.astro';
   .flight-panel div > span { display: block; color: #aec1ce; font-size: 9px; letter-spacing: .1em; }
   .flight-vitals { display: flex; gap: clamp(12px, 4vw, 52px); justify-self: center; }
   .flight-vitals > div { position: relative; min-width: 4ch; }
-  .flight-vitals > div:nth-child(2) { width: 8ch; }
+  .flight-vitals > div:nth-child(2) { min-width: 9ch; }
+  .flight-vitals strong { font-size: 11px; color: #74efbf; letter-spacing: 0; }
+  .flight-vitals b { white-space: nowrap; }
   .flight-vitals i { display: block; width: 100%; height: 2px; background: #485561; }
   .flight-vitals i i { background: #ff8657; }
   .flight-settings { width: 44px; height: 44px; color: inherit; cursor: pointer; font-size: 21px; }
