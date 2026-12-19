@@ -44,6 +44,10 @@ function mountsFor(ids: UpgradeId[]) {
   return mountedCounts;
 }
 
+function jetMount(tanks: number) {
+  return tanks ? 10 + 6.3 * moduleScale(tanks) : 12;
+}
+
 function footPosition(wide: boolean) {
   return wide ? 20 : 15.9;
 }
@@ -302,7 +306,8 @@ export function drawShipModules(
   rarityColorOf: (id: UpgradeId) => string = defaultRarityColorOf,
   degraded: boolean = false,
   t = performance.now() / 1000,
-  ship?: DrawShipParams['ship']
+  ship?: DrawShipParams['ship'],
+  dropTankJettisoned = false
 ) {
   if (pickedUpgrades.length === 0 && stats.shieldCharges === 0) return;
   const owned = stackCounts ?? mountsFor(pickedUpgrades);
@@ -347,16 +352,16 @@ export function drawShipModules(
     }
   }
   if (owned.has('magnetic_pad')) {
-    drawModule(c, n('magnetic_pad'), 0, 10, rarityColorOf('magnetic_pad'), () => {
+    drawModule(c, n('magnetic_pad'), 0, 9, rarityColorOf('magnetic_pad'), () => {
       // Horseshoe magnet under the belly
-      c.strokeStyle = '#C97B3D';
-      c.lineWidth = 1.2;
+      c.strokeStyle = '#F05135';
+      c.lineWidth = 1.8;
       c.beginPath();
-      c.arc(0, 9.4, 2.2, Math.PI, 0);
+      c.arc(0, 6.6, 2.2, Math.PI, 0);
       c.stroke();
       c.strokeStyle = '#F4EBDA';
-      c.beginPath(); c.moveTo(-2.2, 9.4); c.lineTo(-2.2, 10.6); c.stroke();
-      c.beginPath(); c.moveTo(2.2, 9.4); c.lineTo(2.2, 10.6); c.stroke();
+      c.beginPath(); c.moveTo(-2.2, 6.6); c.lineTo(-2.2, 7.95); c.stroke();
+      c.beginPath(); c.moveTo(2.2, 6.6); c.lineTo(2.2, 7.95); c.stroke();
     });
   }
   if (owned.has('gyro')) {
@@ -374,21 +379,25 @@ export function drawShipModules(
     });
   }
   if (owned.has('gravity_anchor')) {
-    drawModule(c, n('gravity_anchor'), 0, 11, rarityColorOf('gravity_anchor'), () => {
+    drawModule(c, n('gravity_anchor'), 6.8, 9, rarityColorOf('gravity_anchor'), () => {
       // Tiny anchor slung under the hull
-      c.strokeStyle = '#B9A480';
-      c.lineWidth = 0.9;
-      c.beginPath(); c.moveTo(0, 8.6); c.lineTo(0, 12); c.stroke();
-      c.beginPath(); c.arc(0, 11.6, 1.6, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
-      c.beginPath(); c.arc(0, 9, 0.55, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = '#BDD8E4';
+      c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(6.8, 3.2); c.lineTo(6.8, 7.4); c.stroke();
+      c.beginPath(); c.arc(6.8, 6.1, 2.2, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
+      c.beginPath(); c.arc(6.8, 4, 0.85, 0, Math.PI * 2); c.stroke();
     });
   }
   if (owned.has('scanner')) {
-    drawModule(c, n('scanner'), 6.8, -9.4, rarityColorOf('scanner'), () => {
+    drawModule(c, n('scanner'), 9.8, -15.8, rarityColorOf('scanner'), () => {
       // Shoulder dish, tilted skyward. v12 Commit 8: metal mount + dish
       // (litFill/metalStroke), an emissive rim, and a slow sweep rotation.
       c.save();
-      c.translate(6.8, -9.4);
+      c.translate(9.8, -15.8);
+      c.strokeStyle = '#FFE4B5';
+      c.lineWidth = 1.15;
+      c.beginPath(); c.moveTo(-2, 4); c.lineTo(0, 0); c.stroke();
+      c.scale(1.95, 1.95);
       c.rotate(-0.5 + Math.sin(t * 0.6) * 0.15);
       c.strokeStyle = '#B9A480';
       c.lineWidth = 0.8;
@@ -460,7 +469,7 @@ export function drawShipModules(
     });
   }
   if (owned.has('precision_jets')) {
-    const mount = owned.has('fuel_tank') ? 16 : 12;
+    const mount = jetMount(n('fuel_tank'));
     for (const side of [-1, 1]) {
       drawModule(c, n('precision_jets'), side * mount, -6.35, rarityColorOf('precision_jets'), () => {
         c.scale(side, 1);
@@ -725,7 +734,7 @@ export function drawShipModules(
       });
     }
   }
-  if (owned.has('drop_tanks')) {
+  if (owned.has('drop_tanks') && !dropTankJettisoned) {
     const stacks = n('drop_tanks');
     const color = rarityColorOf('drop_tanks');
     for (const side of [-1, 1]) {
@@ -762,11 +771,11 @@ export function drawShipModules(
     }
   }
   if (owned.has('tractor_winch')) {
-    drawModule(c, n('tractor_winch'), 0, 9.5, rarityColorOf('tractor_winch'), () => {
+    drawModule(c, n('tractor_winch'), 0, 9, rarityColorOf('tractor_winch'), () => {
       // v12 Commit 8: metal drum — litFill + metalStroke.
-      const path = () => { c.beginPath(); c.arc(0, 9.5, 1.6, 0, Math.PI * 2); };
-      litFill(c, path, '#8a6a3c');
-      metalStroke(c, path, '#8a6a3c');
+      const path = () => { c.beginPath(); c.arc(-6.8, 6.3, 2.15, 0, Math.PI * 2); };
+      litFill(c, path, '#E1B668');
+      metalStroke(c, path, '#E1B668');
     });
   }
   if (owned.has('cloud_seeder')) {
@@ -777,15 +786,18 @@ export function drawShipModules(
     });
   }
   if (owned.has('vampire_coils')) {
-    drawModule(c, n('vampire_coils'), -6.8, -1, rarityColorOf('vampire_coils'), () => {
+    drawModule(c, n('vampire_coils'), -11.4, -5, rarityColorOf('vampire_coils'), () => {
       // v12 Commit 8: emissive coil arc, flickering.
-      const flicker = Math.max(0.2, 0.5 + Math.sin(t * 11) * 0.3 + Math.sin(t * 23) * 0.15);
+      const flicker = Math.max(0.65, 0.5 + Math.sin(t * 11) * 0.3 + Math.sin(t * 23) * 0.15);
+      c.strokeStyle = '#7C152B';
+      c.lineWidth = 2.3;
+      c.beginPath(); c.ellipse(-11.4, -5, 3.3, 5.8, 0, 0, Math.PI * 2); c.stroke();
       emissive(c, () => {
         c.save();
-        c.strokeStyle = `rgba(201, 123, 61, ${flicker.toFixed(3)})`;
-        c.lineWidth = 0.7;
-        c.setLineDash([1.4, 1]);
-        c.beginPath(); c.ellipse(-6.8, -1, 1.5, 3.4, 0, 0, Math.PI * 2); c.stroke();
+        c.strokeStyle = `rgba(255, 45, 71, ${flicker.toFixed(3)})`;
+        c.lineWidth = 1.4;
+        c.setLineDash([3, 1]);
+        c.beginPath(); c.ellipse(-11.4, -5, 3.3, 5.8, 0, 0, Math.PI * 2); c.stroke();
         c.restore();
       }, degraded);
     });
@@ -847,17 +859,17 @@ export function drawShipModules(
 
   // --- Rare (10 new) ---
   if (owned.has('spaghetti_engine')) {
-    drawModule(c, n('spaghetti_engine'), 0, 9.6, rarityColorOf('spaghetti_engine'), () => {
+    drawModule(c, n('spaghetti_engine'), 0, 9, rarityColorOf('spaghetti_engine'), () => {
       // pasta pot with lid that rattles (amplitude driven by a fast sine —
       // reads as "rattling" continuously since the pot is always over a
       // hot engine; no direct thrust-state plumbed into this draw call).
       const rattle = Math.sin(t * 30) * 0.3;
       c.fillStyle = '#7C8F5C';
-      c.beginPath(); c.ellipse(0, 9.6 + rattle, 2.4, 1.4, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(0, 5.3 + rattle, 2.4, 1.4, 0, 0, Math.PI * 2); c.fill();
       c.strokeStyle = '#3B2C16';
       c.lineWidth = 0.4;
-      c.beginPath(); c.ellipse(0, 9.6 + rattle, 2.4, 1.4, 0, 0, Math.PI * 2); c.stroke();
-      c.beginPath(); c.arc(0, 8.6 + rattle, 0.5, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(0, 5.3 + rattle, 2.4, 1.4, 0, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.arc(0, 3.9 + rattle, 0.5, 0, Math.PI * 2); c.fill();
     });
   }
   if (owned.has('grappling_hook')) {
@@ -923,15 +935,20 @@ export function drawShipModules(
     });
   }
   if (owned.has('tailwind_turbine')) {
-    drawModule(c, n('tailwind_turbine'), 0, -5, rarityColorOf('tailwind_turbine'), () => {
+    drawModule(c, n('tailwind_turbine'), 6, -14, rarityColorOf('tailwind_turbine'), () => {
       // spinning turbine (spins with wind)
       c.save();
-      c.translate(0, -5);
+      c.strokeStyle = '#FFF3DC';
+      c.lineWidth = 1.1;
+      c.beginPath(); c.moveTo(6, -13); c.lineTo(10, -18); c.stroke();
+      c.translate(10, -18);
+      c.fillStyle = '#152538';
+      c.beginPath(); c.arc(0, 0, 4, 0, Math.PI * 2); c.fill(); c.stroke();
       c.rotate(t * 6);
-      c.strokeStyle = '#B9A480';
-      c.lineWidth = 0.6;
+      c.strokeStyle = '#FFD17F';
+      c.lineWidth = 1.45;
       for (let i = 0; i < 4; i++) {
-        c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos((i / 4) * Math.PI * 2) * 2, Math.sin((i / 4) * Math.PI * 2) * 2); c.stroke();
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos((i / 4) * Math.PI * 2) * 3, Math.sin((i / 4) * Math.PI * 2) * 3); c.stroke();
       }
       c.restore();
     });
@@ -990,12 +1007,12 @@ export function drawShipModules(
       // bakes in a fixed 0.45x alpha multiplier, so the tint alpha is scaled
       // up to compensate and keep the same progressive-gold-per-stack read.
       const stacks = n('midas_hull');
-      const desiredAlpha = Math.min(0.55, 0.15 * stacks);
+      const desiredAlpha = Math.min(0.9, 0.55 * stacks);
       const tintAlpha = Math.min(1, desiredAlpha / 0.45);
       const path = () => {
         c.beginPath();
-        c.moveTo(0, -13); c.bezierCurveTo(5.5, -13, 7.5, -7, 6.8, 0);
-        c.lineTo(0, 4.5); c.lineTo(-6.8, 0); c.bezierCurveTo(-7.5, -7, -5.5, -13, 0, -13);
+        c.moveTo(0, -16); c.bezierCurveTo(7.5, -16, 9.5, -7, 10, 0);
+        c.lineTo(0, 4.5); c.lineTo(-10, 0); c.bezierCurveTo(-9.5, -7, -7.5, -16, 0, -16);
         c.closePath();
       };
       glassFill(c, path, `rgba(255, 201, 74, ${tintAlpha.toFixed(3)})`);
@@ -1035,10 +1052,10 @@ export function drawShipModules(
     });
   }
   if (owned.has('terraformer')) {
-    drawModule(c, n('terraformer'), 0, 10.8, rarityColorOf('terraformer'), () => {
+    drawModule(c, n('terraformer'), 0, 9, rarityColorOf('terraformer'), () => {
       // plow blade + dust jets
-      c.fillStyle = '#8a6a3c';
-      c.beginPath(); c.moveTo(-5, 10.4); c.lineTo(5, 10.4); c.lineTo(3.2, 12); c.lineTo(-3.2, 12); c.closePath(); c.fill();
+      c.fillStyle = '#C58343';
+      c.beginPath(); c.moveTo(-5, 5.5); c.lineTo(5, 5.5); c.lineTo(3.2, 8.4); c.lineTo(-3.2, 8.4); c.closePath(); c.fill();
     });
   }
   if (owned.has('singularity_anchor')) {
@@ -1078,15 +1095,15 @@ export function drawShipModules(
 
   // --- Legendary (10 new) ---
   if (owned.has('black_hole_engine')) {
-    drawModule(c, n('black_hole_engine'), 0, 8.5, rarityColorOf('black_hole_engine'), () => {
+    drawModule(c, n('black_hole_engine'), 0, 5.9, rarityColorOf('black_hole_engine'), () => {
       // warping dark vortex nozzle
       c.save();
-      c.rotate(t * 4);
-      const grad = c.createRadialGradient(0, 8.5, 0.2, 0, 8.5, 2.6);
+
+      const grad = c.createRadialGradient(0, 5.9, 0.2, 0, 5.9, 2.6);
       grad.addColorStop(0, '#000000');
       grad.addColorStop(1, 'rgba(59, 44, 22, 0)');
       c.fillStyle = grad;
-      c.beginPath(); c.arc(0, 8.5, 2.6, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(0, 5.9, 2.6, 0, Math.PI * 2); c.fill();
       c.restore();
     });
   }
@@ -1231,6 +1248,7 @@ export interface DrawShipParams {
   // Low-detail devices skip the grain spray and use cheaper glow blending.
   degraded?: boolean;
   reducedMotion?: boolean;
+  dropTankJettisoned?: boolean;
   // Seconds of spawn immunity left. Fades the shield at either side.
   invulnT?: number;
   // Physics orbit angle in radians, in world coordinates.
@@ -1306,7 +1324,8 @@ function getEngineColors(c: CanvasRenderingContext2D, stats: ShipStats) {
   plume.addColorStop(0.32, stats.spicyFlame ? '#B6F261' : '#FFBA50');
   plume.addColorStop(0.71, `rgba(${hue}, 0.93)`);
   plume.addColorStop(1, `rgba(${hue}, 0.17)`);
-  return engineColors = { hue, halo, plume };
+  engineColors = { hue, halo, plume };
+  return engineColors;
 }
 
 function drawEngine(p: DrawShipParams, time: number, clearance: number) {
@@ -1361,13 +1380,13 @@ function drawEngine(p: DrawShipParams, time: number, clearance: number) {
 
 // Two plumes opposed across the centerline form a torque couple. The lower
 // jet clears the strut. Both emerge from the tips of the same nozzle pods.
-function drawAttitudeJets(c: CanvasRenderingContext2D, dir: -1 | 1, time: number, degraded: boolean, nozzle: number) {
+function drawAttitudeJets(c: CanvasRenderingContext2D, dir: -1 | 1, time: number, degraded: boolean, nozzle: number, scale: number) {
   c.save();
   c.scale(-dir, 1);
   for (const side of [-1, 1]) {
     c.save();
     c.scale(side, 1);
-    c.translate(nozzle, side > 0 ? -8.8 : -3.9);
+    c.translate(nozzle, -6.35 - side * 2.45 * scale);
     const length = 10.8 + Math.sin(time * 36 + side) * 1.6;
     addGlow(c, degraded, () => {
       c.fillStyle = 'rgba(99, 214, 255, 0.26)';
@@ -1493,11 +1512,12 @@ export function drawShip(p: DrawShipParams) {
     c.restore();
   }
 
-  const tankSpan = mounts.has('fuel_tank') ? 6.3 * moduleScale(mounts.get('fuel_tank')!) : 0;
-  const nozzle = mounts.has('precision_jets')
-    ? (tankSpan ? 16 : 12) + 4.6 * moduleScale(mounts.get('precision_jets')!)
-    : Math.max(13.5, 10 + tankSpan);
-  if (p.rotDir) drawAttitudeJets(c, p.rotDir, time, !!p.degraded, nozzle);
+  if (p.rotDir) {
+    const mount = jetMount(mounts.get('fuel_tank') ?? 0);
+    const jets = mounts.get('precision_jets') ?? 0;
+    const nozzle = jets ? mount + 4.6 * moduleScale(jets) : Math.max(13.5, mount);
+    drawAttitudeJets(c, p.rotDir, time, !!p.degraded, nozzle, moduleScale(jets));
+  }
   for (const side of [-1, 1]) {
     c.save();
     c.scale(side, 1);
@@ -1588,7 +1608,7 @@ export function drawShip(p: DrawShipParams) {
   }
 
   // Mount upgrades under the pilot glass to keep the expression visible.
-  drawShipModules(c, pickedUpgrades, stats, mounts, undefined, p.degraded, time, ship);
+  drawShipModules(c, pickedUpgrades, stats, mounts, undefined, p.degraded, time, ship, p.dropTankJettisoned);
 
   const cockCY = -6.85;
   const cockR = pilotPhoto ? 6.55 : 6.2;

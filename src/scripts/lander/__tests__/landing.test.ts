@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { touchdownAdvice } from '../ui/mission';
 import { assessApproach, evaluateLanding } from '../landing';
 
 const base = { vx: 0, vy: 0, angle: 0, onPad: true, speedTolerance: 10, angleTolerance: 0.2 };
@@ -40,6 +41,17 @@ describe('approach and touchdown agreement', () => {
     const bonus = assessApproach({ ...ship, x: 30, vx: 0 }, terrain, stats);
     expect(bonus.target).toBe(terrain.bonusPad);
     expect(bonus.landing.safe).toBe(true);
+  });
+
+  it('explains the actual miss and corrects drift relative to the moving pad', () => {
+    const advice = (x: number, vx: number) => touchdownAdvice(
+      assessApproach({ ...ship, x, vx }, terrain, stats), x, stats.landingAngleTol
+    ).next;
+    expect(advice(80, 0)).toContain('left of the flags');
+    expect(advice(170, 0)).toContain('right of the flags');
+    expect(advice(120, 5)).toContain('Tilt right');
+    expect(advice(120, 35)).toContain('Tilt left');
+    expect(advice(120, 35)).toContain('17 u/s at contact');
   });
 
   it('combines sticky pads and skates only within the slide angle', () => {

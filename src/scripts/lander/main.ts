@@ -52,7 +52,7 @@ import {
   type MetaState, type ChassisId, type CharmId, type ContractEvent,
 } from './meta';
 import { shopItemHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
-import { crashAdvice, flightLessonHtml, type LandingFailure } from './ui/mission';
+import { collisionAdvice, flightLessonHtml, touchdownAdvice } from './ui/mission';
 import { loadJSON, bestFor as bestForStored, saveBest, fetchLeaderboard as fetchLeaderboardRemote, submitScore as submitScoreRemote, writeSchemaTag } from './persistence';
 import { resolveReadyAbility, tickAbilityCooldowns, consumeAbilityCharge } from './abilities';
 import {
@@ -306,7 +306,7 @@ export function initLanderGame(root: HTMLElement) {
   let kickPendingRight = false;
   let valkyrieThrustOn = false;      // set by runValkyrieAutopilot() each tick — whether the PD controller wants thrust
   let crashTimerId = 0;              // tracked so the crash-screen setTimeout can be cleared on restart/cleanup (Commit 1b)
-  let lastCrashReason: LandingFailure = 'hazard';
+  let lastCrashAdvice = collisionAdvice;
   let restoreFocus: HTMLElement | null = null;
   // The ready deck teaches a first flight, then retries return straight to
   // the descent. It is deliberately session-local: saved games stay intact.
@@ -2265,7 +2265,7 @@ export function initLanderGame(root: HTMLElement) {
 
   // Central destruction path: Phoenix Feather intercepts any lethal hit,
   // once per run — golden flash, back to the top with 60% fuel.
-  function destroyShip(reason: LandingFailure = 'hazard') {
+  function destroyShip(advice = collisionAdvice) {
     if (stats.phoenixCharges > phoenixUsed) {
       phoenixUsed += 1;
       explode();
@@ -2286,7 +2286,7 @@ export function initLanderGame(root: HTMLElement) {
     }
     runStats.crashes += 1;
     cleanStreak = 0;
-    lastCrashReason = reason;
+    lastCrashAdvice = advice;
     clearInputs();
     ship.thrusting = false;
     ship.throttle = 0;
@@ -2316,7 +2316,8 @@ export function initLanderGame(root: HTMLElement) {
       landedWithAutopilot = true;
     }
 
-    const { onPad, onBonus, sliding, landing } = assessApproach(ship, terrain, stats);
+    const contact = assessApproach(ship, terrain, stats);
+    const { onPad, onBonus, sliding, landing } = contact;
     const safe = landing.safe;
 
     ship.y = groundY - 9 * S;
@@ -2525,7 +2526,7 @@ export function initLanderGame(root: HTMLElement) {
           return;
         }
       }
-      destroyShip(landing.reason === 'off-pad' ? 'off-pad' : landing.reason === 'tilt' ? 'tilted' : 'too-fast');
+      destroyShip(touchdownAdvice(contact, ship.x, stats.landingAngleTol));
     }
   }
 
@@ -2882,7 +2883,7 @@ export function initLanderGame(root: HTMLElement) {
     const el = Math.max(0, performance.now() - runStats.startedAt);
     const mm = Math.floor(el / 60000);
     const ss = String(Math.floor(el / 1000) % 60).padStart(2, '0');
-    const advice = crashAdvice(lastCrashReason);
+    const advice = lastCrashAdvice;
     const equipment = [...new Set(pickedUpgrades)].map((id) => {
       const count = pickedUpgrades.filter((pick) => pick === id).length;
       const name = UPGRADES.find((u) => u.id === id)?.name;
@@ -3923,7 +3924,7 @@ export function initLanderGame(root: HTMLElement) {
       }
       const rotDir: -1 | 0 | 1 = state === 'playing' ? (input.left ? -1 : input.right ? 1 : 0) : 0;
       drawShip({
-        time: t, reducedMotion, groundYAt: terrain ? (x) => terrainYAt(terrain.points, x) : undefined,
+        time: t, reducedMotion, dropTankJettisoned, groundYAt: terrain ? (x) => terrainYAt(terrain.points, x) : undefined,
         ctx, ship: renderShip, S, mood: currentMood(), shieldFlash, stats, pickedUpgrades,
         paint: equippedPaint(), pilotPhoto, faceMap, thrustT: shipThrustT,
         degraded: perfGuard.degraded, invulnT, moonAngle,
