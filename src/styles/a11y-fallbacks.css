@@ -5,8 +5,7 @@
 /* 1. Reduced Motion Safety */
 @media (prefers-reduced-motion: reduce) {
   .reveal,
-  .reveal.is-visible,
-  .kinetic-word {
+  .reveal.is-visible {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
@@ -16,8 +15,7 @@
 
 /* 2. No-JS / Scripting Fallbacks */
 @media (scripting: none) {
-  .reveal,
-  .kinetic-word {
+  .reveal {
     opacity: 1 !important;
     transform: none !important;
   }

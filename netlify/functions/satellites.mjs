@@ -104,8 +104,6 @@ export function normalizeVisualCatalog(rows) {
 
 export function createSatellitesHandler({ fetchImpl = globalThis.fetch, getStoreImpl = getStore, now = Date.now } = {}) {
   return async function handler(req) {
-    const url = new URL(req.url);
-
     if (req.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: JSON_HEADERS });
     }

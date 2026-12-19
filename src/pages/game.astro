@@ -392,25 +392,15 @@ import Layout from '../layouts/Layout.astro';
 
   let cleanup: (() => void) | null = null;
 
-  // Page-scoped viewport meta restored on navigation away (avoid locking
-  // pinch-zoom for accessibility).
-  const VIEWPORT_DEFAULT = 'width=device-width, initial-scale=1';
-  const VIEWPORT_GAME = 'width=device-width, initial-scale=1';
-  function setViewport(content: string) {
-    document.querySelector('meta[name="viewport"]')?.setAttribute('content', content);
-  }
-
   function boot() {
     const root = document.getElementById('lander-root');
     if (!root) return;
-    setViewport(VIEWPORT_GAME);
     cleanup?.();
     cleanup = initLanderGame(root);
   }
 
   document.addEventListener('astro:page-load', boot);
   document.addEventListener('astro:before-swap', () => {
-    setViewport(VIEWPORT_DEFAULT);
     cleanup?.();
     cleanup = null;
   });

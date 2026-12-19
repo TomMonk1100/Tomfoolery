@@ -1875,6 +1875,8 @@ export function initCafeGame(root: HTMLElement): () => void {
   window.addEventListener(
     'keydown',
     (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('dialog[open]')) return;
       const target = e.target;
       if (target instanceof HTMLElement) {
         const tag = target.tagName;
@@ -1893,6 +1895,7 @@ export function initCafeGame(root: HTMLElement): () => void {
       }
 
       if (e.code !== 'Space' && e.key !== ' ') return;
+      if (target instanceof HTMLElement && target.closest('button, a, summary')) return;
       e.preventDefault();
       if (e.repeat) return;
       performCraft();

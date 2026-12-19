@@ -7,7 +7,7 @@ const cssContent = fs.readFileSync(cssPath, 'utf8');
 function parseCssVariables(css) {
   const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
   const blocks = {};
-  const regex = /([^{]+)\s*\{([^}]+)\}/g;
+  const regex = /([^{}]+)\s*\{([^{}]+)\}/g;
   let match;
   while ((match = regex.exec(stripped)) !== null) {
     const selectors = match[1].trim();
@@ -41,15 +41,20 @@ for (const [sel, vars] of Object.entries(blocks)) {
   }
 }
 
-const goldenVars = { ...defaultVars };
-if (blocks[':root[data-sky-theme="golden"]']) {
-  Object.assign(goldenVars, blocks[':root[data-sky-theme="golden"]']);
+const goldenBlock = blocks[':root[data-sky-theme="golden"]'];
+if (!goldenBlock || Object.keys(goldenBlock).length === 0) {
+  console.error('❌ Contrast check failed: Missing or empty :root[data-sky-theme="golden"] block.');
+  process.exit(1);
 }
 
-const nightVars = { ...defaultVars };
-if (blocks[':root[data-sky-theme="night"]']) {
-  Object.assign(nightVars, blocks[':root[data-sky-theme="night"]']);
+const nightBlock = blocks[':root[data-sky-theme="night"]'];
+if (!nightBlock || Object.keys(nightBlock).length === 0) {
+  console.error('❌ Contrast check failed: Missing or empty :root[data-sky-theme="night"] block.');
+  process.exit(1);
 }
+
+const goldenVars = { ...defaultVars, ...goldenBlock };
+const nightVars = { ...defaultVars, ...nightBlock };
 
 const themes = [
   { name: 'Default (Hearthwood)', vars: defaultVars },

@@ -3487,6 +3487,8 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   function keydown(e: KeyboardEvent) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (document.querySelector('dialog[open]')) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
     // While actually flying, game keys must never scroll the page. This
@@ -4366,8 +4368,10 @@ export function initLanderGame(root: HTMLElement) {
     vvResizeT = window.setTimeout(resize, 60);
   }
   window.visualViewport?.addEventListener('resize', onVisualViewportResize);
+  let orientationTimerId = 0;
   function onOrientation() {
-    setTimeout(resize, 150);
+    window.clearTimeout(orientationTimerId);
+    orientationTimerId = window.setTimeout(resize, 150);
   }
   window.addEventListener('orientationchange', onOrientation);
   applySound();
@@ -4379,6 +4383,7 @@ export function initLanderGame(root: HTMLElement) {
     clearUpgradeTimer();
     window.clearTimeout(crashTimerId);
     window.clearTimeout(vvResizeT);
+    window.clearTimeout(orientationTimerId);
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
     window.visualViewport?.removeEventListener('resize', onVisualViewportResize);

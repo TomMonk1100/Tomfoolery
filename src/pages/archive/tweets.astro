@@ -335,13 +335,15 @@ import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
     }
     .day-nav:hover { border-color: var(--color-accent); color: var(--color-accent-ink); }
     .day-nav:active { box-shadow: none; transform: translate(2px, 2px); }
-    .tweet-card {
+    #tweet-list :global(.tweet-card),
+    #search-results :global(.tweet-card) {
       border: 1px solid var(--color-line);
       background: var(--color-surface);
       padding: 0.85rem 1rem;
       box-shadow: 3px 3px 0 var(--color-surface-2);
     }
-    .tweet-hit {
+    #tweet-list :global(.tweet-hit),
+    #search-results :global(.tweet-hit) {
       border-color: var(--color-accent);
       box-shadow: 3px 3px 0 var(--color-accent);
     }

@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
+import snoopyPhotos from '../data/snoopyPhotos.json';
 
 export interface SearchItem {
   id: string;
@@ -50,7 +51,7 @@ export const GET: APIRoute = async () => {
       title: 'Coffee — Latte Art Gallery',
       section: 'Room',
       href: '/coffee',
-      summary: '23 photographs of faces, hearts, rosettas, and foam doodles.',
+      summary: '100 photographs of faces, hearts, rosettas, and foam doodles.',
       keywords: 'coffee latte espresso foam rosetta art gallery drinks morning ritual',
     },
     {
@@ -66,7 +67,7 @@ export const GET: APIRoute = async () => {
       title: 'Art — Daily Snoopy Sketchbook',
       section: 'Room',
       href: '/art',
-      summary: '36 Daily Snoopy drawings and hand-drawn experiments.',
+      summary: `${snoopyPhotos.length} Daily Snoopy drawings and hand-drawn experiments.`,
       keywords: 'art snoopy drawings sketchbook ink doodles hand drawn',
     },
     {

@@ -24,6 +24,7 @@ const now = defineCollection({
     tag: z.string().optional(),
     location: z.string().optional(),
     image: z.string().optional(),
+    imageAlt: z.string().optional(),
   }),
 });
 
@@ -34,6 +35,7 @@ const art = defineCollection({
     category: z.enum(['coffee-art', 'hand-drawn', 'ai-art']),
     date: z.coerce.date().optional(),
     image: z.string().optional(),
+    imageAlt: z.string().optional(),
   }),
 });
 

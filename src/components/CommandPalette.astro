@@ -2,6 +2,9 @@
 // Universal Observatory Command Palette (⌘K / Ctrl+K).
 // Fetches /search-index.json lazily on first open and provides fuzzy +
 // synonym-expanded navigation across every public room, project, card, and essay.
+import { getCollection } from 'astro:content';
+
+const projectCount = (await getCollection('projects')).length;
 ---
 
 <dialog
@@ -29,7 +32,7 @@
     </div>
 
     <div class="cmd-palette__meta" data-cmd-meta>
-      <span>Type to search rooms, 43 lab pieces, archive essays, or atmosphere commands</span>
+      <span>Type to search rooms, {projectCount} lab pieces, archive essays, or atmosphere commands</span>
     </div>
 
     <ul id="cmd-palette-list" class="cmd-palette__list" data-cmd-list role="listbox" aria-label="Search results"></ul>

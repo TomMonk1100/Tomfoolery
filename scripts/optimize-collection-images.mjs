@@ -3,8 +3,8 @@ import path from 'path';
 import sharp from 'sharp';
 
 const targets = [
-  { name: 'pikachu-binder.webp', dir: 'public/images/pokemon', widths: [640, 1200] },
-  { name: 'slowpoke-binder.webp', dir: 'public/images/pokemon', widths: [640, 1200] },
+  { name: 'pikachu-binder.webp', dir: 'public/images/pokemon', widths: [640] },
+  { name: 'slowpoke-binder.webp', dir: 'public/images/pokemon', widths: [640] },
   { name: 'now-bats.webp', dir: 'public/images', widths: [640] }
 ];
 

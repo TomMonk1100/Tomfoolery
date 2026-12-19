@@ -49,7 +49,7 @@ const cards = [
     kicker: 'PLAY',
     detail: 'an endless little flight with real tradeoffs',
     accent: '#D9A441',
-    photo: 'images/outside/plates/clear/night-desktop.webp',
+    photo: 'assets/social-sources/game-night.webp',
     position: 'centre',
   },
   {
@@ -179,7 +179,7 @@ if (checkOnly) {
 
 let changed = 0;
 for (const card of cards) {
-  const source = card.photo && path.join(publicRoot, card.photo);
+  const source = card.photo && path.join(card.photo.startsWith('assets/') ? root : publicRoot, card.photo);
   let pipeline;
   if (source && card.portrait) {
     const portrait = await sharp(source)

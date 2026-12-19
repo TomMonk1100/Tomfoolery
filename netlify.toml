@@ -59,16 +59,31 @@
 # built site actually loads: Astro ships inline scripts/styles on most
 # pages (hence 'unsafe-inline' for script/style — the policy's real teeth
 # here are frame-ancestors, object-src, base-uri and form-action), fonts
-# are self-hosted via @fontsource, and the only external images are the
-# Pokemon card CDNs. HSTS is already sent by Netlify and is left as is.
+# are self-hosted via @fontsource, the only external images are the Pokemon
+# card CDNs, and connect-src allows the read-only weather/astronomy endpoints
+# (Open-Meteo, Pollux Labs ISS pass enrichment, CelesTrak). HSTS is already
+# sent by Netlify and is left as is.
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.scrydex.com https://images.pokemontcg.io; font-src 'self'; connect-src 'self'; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://images.scrydex.com https://images.pokemontcg.io; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://iss-api.polluxlabs.io https://celestrak.org; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
     X-Frame-Options = "SAMEORIGIN"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# Moon Lander's optional in-memory "Pilot photo" selfie feature (getUserMedia)
+# needs same-origin camera permission on /game while keeping camera=() disabled
+# sitewide.
+[[headers]]
+  for = "/game"
+  [headers.values]
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+
+[[headers]]
+  for = "/game/*"
+  [headers.values]
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
 
 # The Sveltia CMS at /admin/ loads its app from unpkg and talks to the
 # GitHub API, so it gets its own CSP (later, more specific rules override

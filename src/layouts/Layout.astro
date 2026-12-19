@@ -272,13 +272,10 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
       import { initFoley } from '../scripts/foley';
       // --- Scroll reveal (tiles/sections) ---
       let revealObserver: IntersectionObserver | null = null;
-      let kineticObserver: IntersectionObserver | null = null;
 
       function disconnectObservers() {
         revealObserver?.disconnect();
         revealObserver = null;
-        kineticObserver?.disconnect();
-        kineticObserver = null;
       }
 
       function setupReveal() {
@@ -302,49 +299,6 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
         );
         revealObserver = io;
         els.forEach((el) => io.observe(el));
-      }
-
-      // --- Kinetic type: split [data-kinetic] elements into word spans ---
-      function setupKineticType() {
-        kineticObserver?.disconnect();
-        kineticObserver = null;
-        document.querySelectorAll('[data-kinetic]:not([data-kinetic-done])').forEach((el) => {
-          const text = el.textContent ?? '';
-          const words = text.split(/(\s+)/);
-          const frag = document.createDocumentFragment();
-          words.forEach((w, i) => {
-            if (w.trim() === '') {
-              frag.appendChild(document.createTextNode(w));
-            } else {
-              const span = document.createElement('span');
-              span.className = 'kinetic-word';
-              span.style.setProperty('--i', String(i));
-              span.textContent = w;
-              frag.appendChild(span);
-            }
-          });
-          el.replaceChildren(frag);
-          el.setAttribute('data-kinetic-done', 'true');
-        });
-
-        const kineticEls = document.querySelectorAll('.kinetic-word:not(.is-visible)');
-        if (!('IntersectionObserver' in window)) {
-          kineticEls.forEach((el) => el.classList.add('is-visible'));
-          return;
-        }
-        const io = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                io.unobserve(entry.target);
-              }
-            });
-          },
-          { threshold: 0.1 }
-        );
-        kineticObserver = io;
-        kineticEls.forEach((el) => io.observe(el));
       }
 
       // --- Mobile index (<details class="site-index">) auto-close ---
@@ -484,7 +438,6 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
         initAtmosphere();
         initFoley();
         setupReveal();
-        setupKineticType();
         setupSiteIndex();
         setupColophonEgg();
       }
