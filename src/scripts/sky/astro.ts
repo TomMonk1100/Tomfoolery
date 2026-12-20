@@ -86,12 +86,43 @@ export function sunPosition(date: Date, lat: number, lon: number): Horizontal {
   return { altitude: altitude(H, phi, c.dec) / RAD, azimuth: (azimuth(H, phi, c.dec) / RAD) % 360 };
 }
 
-/** Moon altitude and azimuth in DEGREES. */
+/** Mean equatorial radius of Earth, km — used for topocentric lunar parallax. */
+const EARTH_RADIUS_KM = 6378.14;
+
+/**
+ * Topocentric Moon altitude and azimuth in DEGREES.
+ * Applies geocentric-to-topocentric parallax (Meeus ch. 40), correcting the
+ * ~0.9°–1.0° horizon shift relative to an Earth-center observer.
+ */
 export function moonPosition(date: Date, lat: number, lon: number): Horizontal {
   const lw = RAD * -lon, phi = RAD * lat, d = toDays(date);
   const c = moonCoords(d);
-  const H = siderealTime(d, lw) - c.ra;
-  return { altitude: altitude(H, phi, c.dec) / RAD, azimuth: (azimuth(H, phi, c.dec) / RAD) % 360 };
+  const lst = siderealTime(d, lw);
+  const H = lst - c.ra;
+
+  // Geocentric-to-topocentric equatorial parallax (spherical Earth approximation, <0.005° vs ellipsoid).
+  const sinPi = clampUnit(EARTH_RADIUS_KM / c.dist);
+  const cosPhi = Math.cos(phi);
+  const sinPhi = Math.sin(phi);
+  const cosDec = Math.cos(c.dec);
+  const sinDec = Math.sin(c.dec);
+  const cosH = Math.cos(H);
+  const sinH = Math.sin(H);
+
+  const deltaRa = Math.atan2(
+    -cosPhi * sinPi * sinH,
+    cosDec - cosPhi * sinPi * cosH
+  );
+  const raTopo = c.ra + deltaRa;
+  const decTopo = Math.atan2(
+    (sinDec - sinPhi * sinPi) * Math.cos(deltaRa),
+    cosDec - cosPhi * sinPi * cosH
+  );
+  const hTopo = lst - raTopo;
+
+  const altDeg = altitude(hTopo, phi, decTopo) / RAD;
+  const azDeg = ((azimuth(hTopo, phi, decTopo) / RAD) % 360 + 360) % 360;
+  return { altitude: altDeg, azimuth: azDeg };
 }
 
 /** Geocentric Earth-Moon distance in kilometers (~356,500–406,700 km). */

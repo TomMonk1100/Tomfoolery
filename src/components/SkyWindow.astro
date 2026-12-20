@@ -1,0 +1,683 @@
+---
+export interface Props {
+  variant?: 'inline' | 'standalone';
+}
+
+const { variant = 'inline' } = Astro.props;
+const isStandalone = variant === 'standalone';
+---
+
+<div
+  class:list={['sky-v2', isStandalone && 'sky-v2--standalone']}
+  data-sky-v2-root
+  data-sky-variant={variant}
+>
+  <div class="sky-v2__backdrop" data-sky-modal-backdrop hidden aria-hidden="true"></div>
+
+  <div class="sky-v2__frame">
+    <div class="sky-v2__stage" data-sky-stage>
+      <!-- Immediate painted HTML LCP & no-JS fallback (zero blank white box!) -->
+      <img
+        class="sky-v2__poster"
+        data-sky-poster-v2
+        src="/images/sunroom/v2/town-poster-v2.webp"
+        width="1280"
+        height="720"
+        alt="Illustrated panoramic view of Breckenridge, Texas showing Walker Street, Stephens County Courthouse, the water tower, and Hubbard Creek Reservoir."
+        loading="eager"
+        decoding="async"
+        fetchpriority="high"
+      />
+      <canvas class="sky-v2__gl" data-sky-gl-v2 aria-hidden="true"></canvas>
+      <canvas
+        class="sky-v2__living"
+        data-sky-living-v2
+        tabindex="0"
+        role="img"
+        aria-label="Interactive 360-degree Breckenridge Sky Window. Drag to look around including straight overhead, or use arrow keys, plus and minus to zoom, H for horizon, and U to look up."
+      ></canvas>
+
+      <!-- Subtle Settle In corner clock overlay (only shown when Settle In is active) -->
+      <div class="sky-v2__settle-overlay" data-sky-settle-overlay hidden aria-live="off">
+        <span class="sky-v2__settle-clock" data-sky-settle-clock></span>
+        <span class="sky-v2__settle-next" data-sky-settle-next></span>
+      </div>
+
+      <!-- Discreet bottom-centered hover tooltip (never overlaps Burch rooftop B!) -->
+      <div class="sky-v2__hover-pill" data-sky-hover-pill hidden aria-live="polite"></div>
+
+      <!-- Quiet ephemeral notice (Field Notes, Postcard, Save chair, Wake Lock) -->
+      <div class="sky-v2__toast" data-sky-toast hidden role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- Chrome deck: sits BELOW canvas in Home/inline mode so art stays completely unobstructed -->
+    <div class="sky-v2__chrome">
+      <div class="sky-v2__status-row">
+        <div class="sky-v2__status-copy">
+          <strong class="sky-v2__status-line" data-sky-status-line>
+            278° W · Breckenridge, TX · Live
+          </strong>
+          <span class="sky-v2__status-sub" data-sky-status-sub>
+            Stephens County Courthouse, Walker St &amp; Hubbard Creek · Illustrated horizon
+          </span>
+        </div>
+        <div class="sky-v2__top-actions">
+          <button
+            type="button"
+            class="sky-v2__btn"
+            data-sky-preset="lookup"
+            title="Look directly overhead (U)"
+          >
+            Look up
+          </button>
+          <button
+            type="button"
+            class="sky-v2__btn"
+            data-sky-pause-btn
+            aria-pressed="false"
+          >
+            Pause
+          </button>
+          <button
+            type="button"
+            class="sky-v2__btn"
+            data-sky-settle-btn
+            aria-pressed="false"
+          >
+            Settle in
+          </button>
+          {!isStandalone ? (
+            <>
+              <button
+                type="button"
+                class="sky-v2__btn sky-v2__btn--primary"
+                data-sky-expand-btn
+                aria-expanded="false"
+              >
+                Expand
+              </button>
+              <a
+                href="/sky/"
+                target="_blank"
+                rel="noopener"
+                class="sky-v2__link-btn"
+                title="Open Breckenridge Sky Window in a new tab"
+              >
+                New tab ↗
+              </a>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                class="sky-v2__btn"
+                data-sky-fullscreen-btn
+                title="Toggle fullscreen"
+              >
+                Fullscreen
+              </button>
+              <a href="/" class="sky-v2__link-btn">← Home</a>
+            </>
+          )}
+        </div>
+      </div>
+
+      <!-- Compass & View Switcher -->
+      <div class="sky-v2__nav-row" role="group" aria-label="Compass direction and views">
+        <button type="button" class="sky-v2__btn" data-sky-preset="north" aria-pressed="false">N · Ranch</button>
+        <button type="button" class="sky-v2__btn" data-sky-preset="east" aria-pressed="false">E · Sunrise</button>
+        <button type="button" class="sky-v2__btn" data-sky-preset="south" aria-pressed="false">S · Meadow</button>
+        <button type="button" class="sky-v2__btn" data-sky-preset="burch" aria-pressed="false">Burch B</button>
+        <button type="button" class="sky-v2__btn" data-sky-preset="west" aria-pressed="true">W · Town</button>
+        <button type="button" class="sky-v2__btn" data-sky-preset="sun">Sun</button>
+        <span class="sky-v2__sep" aria-hidden="true"></span>
+        <button type="button" class="sky-v2__btn" data-sky-view-btn="town" aria-pressed="true">Town 360°</button>
+        <button type="button" class="sky-v2__btn" data-sky-view-btn="bridge-study" aria-pressed="false">Bridge Study</button>
+      </div>
+
+      <!-- Explore Controls & Drawer Toggles -->
+      <div class="sky-v2__tools-row">
+        <div class="sky-v2__zoom-group" role="group" aria-label="Zoom">
+          <button type="button" class="sky-v2__btn sky-v2__btn--sq" data-sky-zoom-out aria-label="Zoom out">−</button>
+          <button type="button" class="sky-v2__btn" data-sky-zoom-readout aria-label="Reset zoom to 1.0x">1.0×</button>
+          <button type="button" class="sky-v2__btn sky-v2__btn--sq" data-sky-zoom-in aria-label="Zoom in">+</button>
+        </div>
+
+        <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="tonight" aria-expanded="false">Tonight &amp; Weather</button>
+        <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="notes" aria-expanded="false">Field Notes</button>
+        <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="settings" aria-expanded="false">Display &amp; Sound</button>
+        <button type="button" class="sky-v2__btn" data-sky-paths-btn aria-pressed="false">Paths</button>
+        <button type="button" class="sky-v2__btn" data-sky-polaris-btn aria-pressed="false">Polaris Check</button>
+        <button type="button" class="sky-v2__btn" data-sky-timelapse-btn>Watch last light</button>
+        <button type="button" class="sky-v2__btn" data-sky-postcard-btn>Save postcard</button>
+      </div>
+
+      <!-- Integer-minute DST-aware Texas Solar Scrubber -->
+      <div class="sky-v2__scrub-row">
+        <label for={`sky-range-${variant}`} class="sky-v2__scrub-label">Texas sun</label>
+        <input
+          id={`sky-range-${variant}`}
+          class="sky-v2__range"
+          type="range"
+          min="0"
+          max="1435"
+          step="5"
+          value="720"
+          data-sky-minute-range
+          aria-label="Preview Breckenridge sky by time of day (5-minute steps)"
+        />
+        <span class="sky-v2__scrub-readout" data-sky-minute-readout>Live time</span>
+        <button type="button" class="sky-v2__btn" data-sky-return-live hidden>Return to live</button>
+      </div>
+
+      <!-- Drawer: Tonight & Weather -->
+      <section class="sky-v2__drawer" data-sky-drawer="tonight" hidden aria-label="Tonight astronomy and Breckenridge weather">
+        <div class="sky-v2__drawer-grid">
+          <div>
+            <h3>Weather</h3>
+            <p class="sky-v2__meta">
+              <span data-sky-wx-summary>Loading weather…</span> · <span data-sky-wx-age>—</span>
+            </p>
+            <dl class="sky-v2__wx-dl" data-sky-wx-grid></dl>
+            <p class="sky-v2__attribution">
+              <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather by Open-Meteo</a>
+              <span> · Public API (non-commercial / CC BY 4.0)</span>
+            </p>
+          </div>
+          <div>
+            <h3>ISS Passes <span class="sky-v2__meta" data-sky-iss-source></span></h3>
+            <ul class="sky-v2__list" data-sky-iss-list>
+              <li class="sky-v2__empty">Calculating passes…</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Planets Tonight (Upcoming dark sky)</h3>
+            <ul class="sky-v2__list" data-sky-planet-list>
+              <li class="sky-v2__empty">Scanning evening through dawn…</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Drawer: Field Notes (accessible index of all discoveries & Easter eggs) -->
+      <section class="sky-v2__drawer" data-sky-drawer="notes" hidden aria-label="Breckenridge Field Notes">
+        <h3>Field Notes</h3>
+        <p class="sky-v2__meta">
+          Quiet seasonal and evening details tucked into the horizon. Seasonal ground tint is illustrated scenery.
+        </p>
+        <ul class="sky-v2__notes-grid" data-sky-notes-list></ul>
+      </section>
+
+      <!-- Drawer: Second-Monitor Display, Quality, Audio & Saved Chair -->
+      <section class="sky-v2__drawer" data-sky-drawer="settings" hidden aria-label="Display, sound and saved view">
+        <div class="sky-v2__settings-grid">
+          <label class="sky-v2__field">
+            <span>Quality tier</span>
+            <select data-sky-quality-select>
+              <option value="auto">Auto</option>
+              <option value="low">Low power</option>
+              <option value="high">High detail</option>
+            </select>
+          </label>
+          <label class="sky-v2__field">
+            <span>Settle In overlay</span>
+            <select data-sky-settle-mode>
+              <option value="view">Just view</option>
+              <option value="clock">Clock only</option>
+              <option value="clock-next" selected>Clock + next light</option>
+            </select>
+          </label>
+          <button type="button" class="sky-v2__btn" data-sky-audio-btn aria-pressed="false">Window sounds</button>
+          <button type="button" class="sky-v2__btn" data-sky-wake-btn aria-pressed="false">Keep screen awake</button>
+          <button type="button" class="sky-v2__btn" data-sky-chair-btn>Remember this chair</button>
+          <button type="button" class="sky-v2__btn" data-sky-forget-chair-btn hidden>Forget view</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { initAllSkyWindows } from '../scripts/sunroom/sky/ui-controller';
+
+  document.addEventListener('astro:page-load', initAllSkyWindows);
+  if (document.readyState !== 'loading') initAllSkyWindows();
+</script>
+
+<style>
+  .sky-v2 {
+    position: relative;
+    width: 100%;
+    font-family: var(--font-sans, 'Inter Variable', sans-serif);
+    color: var(--ink, #2d2219);
+  }
+
+  .sky-v2__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgba(12, 16, 24, 0.88);
+    backdrop-filter: blur(8px);
+  }
+
+  .sky-v2__frame {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(59, 43, 32, 0.18);
+    background: #f6efe0;
+    box-shadow: 0 10px 30px rgba(34, 24, 16, 0.12);
+  }
+
+  .sky-v2__stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #101620;
+    overflow: hidden;
+    transition: opacity 220ms ease;
+  }
+
+  /* Quiet, calm Home mode (`inline`, not expanded): hide deep Explore rows until Expand or /sky/! */
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__tools-row,
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__scrub-row,
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__sep,
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) [data-sky-preset='burch'],
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) [data-sky-preset='sun'],
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) [data-sky-view-btn] {
+    display: none;
+  }
+
+  .sky-v2__stage.is-view-dissolving {
+    opacity: 0.25;
+  }
+
+  .sky-v2__poster,
+  .sky-v2__gl,
+  .sky-v2__living {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+
+  .sky-v2__poster { z-index: 0; }
+  .sky-v2__gl { z-index: 1; }
+  .sky-v2__living { z-index: 2; }
+  .sky-v2__living:focus-visible {
+    outline: 3px solid #f0b35e;
+    outline-offset: -3px;
+  }
+
+  .sky-v2__chrome {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 14px 12px;
+    background: rgba(246, 239, 224, 0.96);
+    border-top: 1px solid rgba(59, 43, 32, 0.14);
+    transition: opacity 260ms ease, transform 260ms ease;
+  }
+
+  .sky-v2__status-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .sky-v2__status-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 220px;
+  }
+
+  .sky-v2__status-line {
+    font-family: var(--font-mono, 'JetBrains Mono Variable', monospace);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #241b13;
+  }
+
+  .sky-v2__status-sub {
+    font-size: 0.82rem;
+    color: #4f3f32;
+  }
+
+  .sky-v2__top-actions,
+  .sky-v2__nav-row,
+  .sky-v2__tools-row,
+  .sky-v2__zoom-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sky-v2__sep {
+    width: 1px;
+    height: 24px;
+    background: rgba(59, 43, 32, 0.22);
+    margin: 0 4px;
+  }
+
+  .sky-v2__btn,
+  .sky-v2__link-btn,
+  :global(.sky-v2__chip-btn),
+  :global(.sky-v2__chip-link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(59, 43, 32, 0.26);
+    background: #fffaf0;
+    color: #241b13;
+    font-family: var(--font-mono, 'JetBrains Mono Variable', monospace);
+    font-size: 0.76rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .sky-v2__btn--sq { padding: 0; }
+  .sky-v2__btn:hover,
+  .sky-v2__link-btn:hover,
+  :global(.sky-v2__chip-btn:hover),
+  :global(.sky-v2__chip-link:hover) { background: #efe4ce; }
+  .sky-v2__btn[aria-pressed='true'],
+  .sky-v2__btn[aria-expanded='true'],
+  .sky-v2__btn--primary {
+    background: #2b2118;
+    color: #f9efdc;
+    border-color: #2b2118;
+  }
+  .sky-v2__btn:focus-visible,
+  .sky-v2__link-btn:focus-visible,
+  :global(.sky-v2__list-btn:focus-visible),
+  :global(.sky-v2__chip-btn:focus-visible),
+  :global(.sky-v2__chip-link:focus-visible) {
+    outline: 2px solid #b55824;
+    outline-offset: 2px;
+  }
+
+  .sky-v2__scrub-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sky-v2__scrub-label,
+  .sky-v2__scrub-readout {
+    font-family: var(--font-mono, 'JetBrains Mono Variable', monospace);
+    font-size: 0.76rem;
+    color: #3a2d22;
+  }
+
+  .sky-v2__range {
+    flex: 1 1 200px;
+    min-height: 44px;
+    accent-color: #8f4722;
+    cursor: pointer;
+  }
+
+  .sky-v2__drawer {
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(59, 43, 32, 0.2);
+    background: #fffaf0;
+  }
+
+  .sky-v2__drawer h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-display, 'Space Grotesk Variable', sans-serif);
+    font-size: 0.95rem;
+    color: #241b13;
+  }
+
+  .sky-v2__meta,
+  .sky-v2__attribution {
+    margin: 0 0 8px;
+    font-size: 0.8rem;
+    color: #4f3f32;
+  }
+
+  .sky-v2__attribution a {
+    color: #6b3315;
+    text-decoration: underline;
+  }
+
+  .sky-v2__drawer-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+
+  .sky-v2__wx-dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+    margin: 0 0 10px;
+    font-size: 0.82rem;
+  }
+  .sky-v2__wx-dl :global(dt) { color: #5b4b3d; font-family: var(--font-mono, monospace); font-size: 0.75rem; }
+  .sky-v2__wx-dl :global(dd) { margin: 0; font-weight: 600; color: #241b13; }
+
+  .sky-v2__list,
+  .sky-v2__notes-grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sky-v2__notes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 10px;
+  }
+
+  .sky-v2__notes-grid :global(.sky-v2__note-item) {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(59, 43, 32, 0.18);
+    background: #f8f2e4;
+    font-size: 0.82rem;
+  }
+  .sky-v2__notes-grid :global(.sky-v2__note-item strong) {
+    color: #241b13;
+    font-family: var(--font-display, 'Space Grotesk Variable', sans-serif);
+    font-size: 0.9rem;
+  }
+  .sky-v2__notes-grid :global(.sky-v2__note-cue) {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.75rem;
+    color: #5b4b3d;
+  }
+  .sky-v2__notes-grid :global(.sky-v2__note-item p) { margin: 0; color: #2d2219; line-height: 1.4; }
+  .sky-v2__notes-grid :global(.sky-v2__note-actions) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+
+  .sky-v2__list :global(.sky-v2__list-btn) {
+    width: 100%;
+    text-align: left;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 9px;
+    border: 1px solid rgba(59, 43, 32, 0.22);
+    background: #f8f2e4;
+    color: #241b13;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.75rem;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+  .sky-v2__list :global(.sky-v2__list-btn:hover) { background: #ede0c6; }
+  .sky-v2__list :global(.sky-v2__empty) { font-size: 0.82rem; color: #5b4b3d; }
+
+  .sky-v2__settings-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .sky-v2__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.75rem;
+    color: #3a2d22;
+  }
+  .sky-v2__field select {
+    min-height: 44px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(59, 43, 32, 0.28);
+    background: #fffaf0;
+    color: #241b13;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.76rem;
+  }
+
+  .sky-v2__hover-pill,
+  .sky-v2__toast {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 4;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(14, 19, 29, 0.86);
+    border: 1px solid rgba(249, 239, 220, 0.28);
+    color: #f9efdc;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.76rem;
+    white-space: nowrap;
+    max-width: calc(100% - 28px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  .sky-v2__toast { bottom: 54px; }
+
+  .sky-v2__settle-overlay {
+    position: absolute;
+    right: 22px;
+    top: 20px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    padding: 10px 16px;
+    border-radius: 14px;
+    background: rgba(12, 16, 24, 0.62);
+    border: 1px solid rgba(249, 239, 220, 0.2);
+    color: #f9efdc;
+    pointer-events: none;
+    transition: opacity 240ms ease;
+  }
+  .sky-v2.is-settle-in:not(.is-controls-hidden) .sky-v2__settle-overlay {
+    opacity: 0.92;
+  }
+  .sky-v2__settle-clock {
+    font-family: var(--font-display, 'Space Grotesk Variable', sans-serif);
+    font-size: 1.45rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .sky-v2__settle-next {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.76rem;
+    opacity: 0.9;
+  }
+
+  /* Expanded Theater & Standalone Second-Monitor Mode */
+  .sky-v2.is-expanded .sky-v2__frame,
+  .sky-v2--standalone .sky-v2__frame {
+    position: fixed;
+    inset: 0;
+    z-index: 950;
+    border-radius: 0;
+    border: 0;
+    display: flex;
+    flex-direction: column;
+    background: #0e131d;
+  }
+
+  .sky-v2.is-expanded .sky-v2__stage,
+  .sky-v2--standalone .sky-v2__stage {
+    flex: 1 1 auto;
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+
+  .sky-v2.is-expanded .sky-v2__chrome,
+  .sky-v2--standalone .sky-v2__chrome {
+    flex: 0 0 auto;
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .sky-v2.is-expanded .sky-v2__chrome.has-open-drawer,
+  .sky-v2--standalone .sky-v2__chrome.has-open-drawer {
+    max-height: 70vh;
+  }
+
+  @media (max-width: 640px) {
+    .sky-v2.is-expanded .sky-v2__chrome:not(.has-open-drawer),
+    .sky-v2--standalone .sky-v2__chrome:not(.has-open-drawer) {
+      max-height: 40vh;
+    }
+
+    .sky-v2.is-settle-in .sky-v2__chrome {
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+    }
+  }
+
+  /* Settle In auto-hide chrome floats over bottom edge so canvas fills 100% monitor! */
+  .sky-v2.is-settle-in .sky-v2__chrome {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 5;
+    border-radius: 16px;
+    border: 1px solid rgba(59, 43, 32, 0.28);
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    max-height: 62vh;
+    overflow-y: auto;
+  }
+
+  .sky-v2.is-settle-in.is-controls-hidden .sky-v2__chrome {
+    opacity: 0;
+    transform: translateY(18px);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sky-v2__stage,
+    .sky-v2__chrome {
+      transition: none;
+    }
+  }
+</style>

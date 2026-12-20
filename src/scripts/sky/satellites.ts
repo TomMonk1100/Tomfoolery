@@ -9,6 +9,7 @@
  */
 
 import { sunPosition } from './astro';
+import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from './observer';
 
 export type SatelliteCategory = 'iss' | 'station' | 'telescope' | 'bright';
 
@@ -106,9 +107,6 @@ const RAD2DEG = 180 / Math.PI;
 const TWO_PI = Math.PI * 2;
 const OBLIQUITY = 23.4397 * DEG2RAD;
 
-const BRECKENRIDGE_LAT = 32.7557;
-const BRECKENRIDGE_LON = -98.9023;
-
 const CATALOG_CACHE_KEY = 'tomfoolery:sat-catalog-v1';
 const CATALOG_TTL_MS = 4 * 60 * 60 * 1000;
 const OUTSIDE_ISS_CACHE_KEY = 'outside:breckenridge-iss';
@@ -124,6 +122,24 @@ const POLLUX_ISS_URL =
 // ---------------------------------------------------------------------------
 
 const FALLBACK_EPOCH = '2026-11-30T12:00:00.000Z';
+
+export const STALE_EPOCH_MS = 48 * 60 * 60 * 1000;
+
+/** Return true when orbital element epoch is missing, invalid, or >48h old. */
+export function isEpochStale(epochIso: string | undefined, refDate = new Date()): boolean {
+  if (!epochIso) return true;
+  const ms = Date.parse(epochIso);
+  if (!Number.isFinite(ms)) return true;
+  return Math.abs(refDate.valueOf() - ms) > STALE_EPOCH_MS;
+}
+
+/** Honest pass visibility label distinguishing daylight/unlit/stale passes. */
+export function passVisibilityLabel(pass: VisiblePass, refDate = new Date()): string {
+  if (isEpochStale(pass.sat.epoch, refDate)) return 'Estimated pass (stale elements)';
+  if (pass.daylight) return 'Daylight pass';
+  if (pass.sunlitPeak) return 'Likely visible';
+  return 'Pass above horizon';
+}
 
 export const FALLBACK_SATELLITES: readonly OrbitalElement[] = [
   {

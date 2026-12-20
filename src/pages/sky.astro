@@ -1,0 +1,26 @@
+---
+import SkyWindow from '../components/SkyWindow.astro';
+import '../styles/global.css';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/jetbrains-mono';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Breckenridge Sky Window · Tomfoolery</title>
+    <meta
+      name="description"
+      content="A quiet, full-viewport 360° live sky and horizon over Breckenridge, Texas — built for second monitors, calm weather checks, and starwatching."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:title" content="Breckenridge Sky Window · Tomfoolery" />
+    <meta property="og:image" content="/images/sunroom/v2/town-poster-v2.webp" />
+  </head>
+  <body style="margin:0;padding:0;background:#0e131d;overflow:hidden;">
+    <SkyWindow variant="standalone" />
+  </body>
+</html>

@@ -1,0 +1,152 @@
+{
+  "version": "v2-town-tiled-6x4k-1",
+  "viewId": "town",
+  "azMinDeg": 0,
+  "azSpanDeg": 360,
+  "wraps360": true,
+  "topAltDeg": 36,
+  "bottomAltDeg": -45,
+  "widthPx": 4096,
+  "heightPx": 1024,
+  "masterPxPerDeg": 68.27,
+  "albedo": "/images/sunroom/v2/town-overview-v2.webp",
+  "overview": "/images/sunroom/v2/town-overview-v2.webp",
+  "mask": "/images/sunroom/v2/town-overview-mask-v2.png",
+  "poster": "/images/sunroom/v2/town-poster-v2.webp",
+  "overviewBytes": 765476,
+  "overviewMaskBytes": 53984,
+  "posterBytes": 106120,
+  "totalTileBytes": 4652890,
+  "northSeamDelta": 2.7,
+  "alphaAudit": {
+    "components": 8,
+    "tiny": 2
+  },
+  "tiles": [
+    {
+      "id": "town-tile-0",
+      "azMinDeg": 0,
+      "azSpanDeg": 60,
+      "gutterDeg": 0.5,
+      "widthPx": 4096,
+      "heightPx": 2048,
+      "maskWidthPx": 2048,
+      "maskHeightPx": 1024,
+      "albedo": "/images/sunroom/v2/town-tiles/town-tile-0.webp",
+      "mask": "/images/sunroom/v2/town-tiles/town-mask-0.png",
+      "albedoBytes": 740156,
+      "maskBytes": 12986,
+      "alphaAudit": {
+        "components": 1,
+        "tiny": 0
+      }
+    },
+    {
+      "id": "town-tile-1",
+      "azMinDeg": 60,
+      "azSpanDeg": 60,
+      "gutterDeg": 0.5,
+      "widthPx": 4096,
+      "heightPx": 2048,
+      "maskWidthPx": 2048,
+      "maskHeightPx": 1024,
+      "albedo": "/images/sunroom/v2/town-tiles/town-tile-1.webp",
+      "mask": "/images/sunroom/v2/town-tiles/town-mask-1.png",
+      "albedoBytes": 641696,
+      "maskBytes": 9921,
+      "alphaAudit": {
+        "components": 1,
+        "tiny": 0
+      }
+    },
+    {
+      "id": "town-tile-2",
+      "azMinDeg": 120,
+      "azSpanDeg": 60,
+      "gutterDeg": 0.5,
+      "widthPx": 4096,
+      "heightPx": 2048,
+      "maskWidthPx": 2048,
+      "maskHeightPx": 1024,
+      "albedo": "/images/sunroom/v2/town-tiles/town-tile-2.webp",
+      "mask": "/images/sunroom/v2/town-tiles/town-mask-2.png",
+      "albedoBytes": 743028,
+      "maskBytes": 19814,
+      "alphaAudit": {
+        "components": 1,
+        "tiny": 0
+      }
+    },
+    {
+      "id": "town-tile-3",
+      "azMinDeg": 180,
+      "azSpanDeg": 60,
+      "gutterDeg": 0.5,
+      "widthPx": 4096,
+      "heightPx": 2048,
+      "maskWidthPx": 2048,
+      "maskHeightPx": 1024,
+      "albedo": "/images/sunroom/v2/town-tiles/town-tile-3.webp",
+      "mask": "/images/sunroom/v2/town-tiles/town-mask-3.png",
+      "albedoBytes": 842830,
+      "maskBytes": 34362,
+      "alphaAudit": {
+        "components": 1,
+        "tiny": 0
+      }
+    },
+    {
+      "id": "town-tile-4",
+      "azMinDeg": 240,
+      "azSpanDeg": 60,
+      "gutterDeg": 0.5,
+      "widthPx": 4096,
+      "heightPx": 2048,
+      "maskWidthPx": 2048,
+      "maskHeightPx": 1024,
+      "albedo": "/images/sunroom/v2/town-tiles/town-tile-4.webp",
+      "mask": "/images/sunroom/v2/town-tiles/town-mask-4.png",
+      "albedoBytes": 853324,
+      "maskBytes": 44282,
+      "alphaAudit": {
+        "components": 1,
+        "tiny": 0
+      }
+    },
+    {
+      "id": "town-tile-5",
+      "azMinDeg": 300,
+      "azSpanDeg": 60,
+      "gutterDeg": 0.5,
+      "widthPx": 4096,
+      "heightPx": 2048,
+      "maskWidthPx": 2048,
+      "maskHeightPx": 1024,
+      "albedo": "/images/sunroom/v2/town-tiles/town-tile-5.webp",
+      "mask": "/images/sunroom/v2/town-tiles/town-mask-5.png",
+      "albedoBytes": 831856,
+      "maskBytes": 52330,
+      "alphaAudit": {
+        "components": 3,
+        "tiny": 2
+      }
+    }
+  ],
+  "anchors": {
+    "northWindmill": {
+      "azDeg": 354.5,
+      "hubAltDeg": 10.21,
+      "radiusDeg": 3.1
+    },
+    "northPumpjack": {
+      "azDeg": 12.2,
+      "pivotAltDeg": 0.7,
+      "spanDeg": 5
+    },
+    "burchSign": {
+      "azDeg": 208,
+      "altDeg": 19.99,
+      "heightDeg": 3.7
+    }
+  }
+}

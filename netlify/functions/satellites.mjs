@@ -15,6 +15,18 @@ const JSON_HEADERS = {
 
 const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+function normalizeGpEpochUtc(rawEpoch) {
+  if (typeof rawEpoch !== 'string') return null;
+  const trimmed = rawEpoch.trim();
+  if (!trimmed) return null;
+  // CelesTrak GP JSON epochs often omit trailing 'Z' (always UTC per CCSDS OMM).
+  const hasZone = /[Zz]|[+-]\d{2}:?\d{2}$/.test(trimmed);
+  const iso = hasZone ? trimmed : `${trimmed}Z`;
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms).toISOString();
+}
+
 export function normalizeVisualCatalog(rows) {
   if (!Array.isArray(rows)) return [];
   const valid = [];
@@ -24,6 +36,10 @@ export function normalizeVisualCatalog(rows) {
     if (!Number.isInteger(noradId) || noradId <= 0) continue;
     const name = typeof row.OBJECT_NAME === 'string' ? row.OBJECT_NAME.trim() : '';
     if (!name) continue;
+
+    // Never fabricate a missing/invalid EPOCH as `now` (breaks SGP4 accuracy & staleness checks).
+    const epoch = normalizeGpEpochUtc(row.EPOCH);
+    if (!epoch) continue;
 
     const meanMotion = Number(row.MEAN_MOTION);
     const eccentricity = Number(row.ECCENTRICITY);
@@ -43,11 +59,13 @@ export function normalizeVisualCatalog(rows) {
     else if (noradId === 48274) category = 'station';
     else if (noradId === 20580) category = 'telescope';
 
+    const optFinite = (v) => (v !== undefined && v !== null && Number.isFinite(Number(v)) ? Number(v) : undefined);
+
     valid.push({
       id: noradId,
       name,
       category,
-      epoch: typeof row.EPOCH === 'string' ? row.EPOCH : new Date().toISOString(),
+      epoch,
       meanMotion,
       eccentricity,
       inclination,
@@ -55,6 +73,13 @@ export function normalizeVisualCatalog(rows) {
       argPerigee,
       meanAnomaly,
       bstar: Number(row.BSTAR ?? 0),
+      meanMotionDot: optFinite(row.MEAN_MOTION_DOT),
+      meanMotionDdot: optFinite(row.MEAN_MOTION_DDOT),
+      revAtEpoch: optFinite(row.REV_AT_EPOCH),
+      elementSetNo: optFinite(row.ELEMENT_SET_NO),
+      ephemerisType: optFinite(row.EPHEMERIS_TYPE),
+      classificationType: typeof row.CLASSIFICATION_TYPE === 'string' ? row.CLASSIFICATION_TYPE.trim() : undefined,
+      objectId: typeof row.OBJECT_ID === 'string' ? row.OBJECT_ID.trim() : undefined,
     });
   }
 

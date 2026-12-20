@@ -1032,13 +1032,16 @@ export function initSunroomWorkbench(): void {
       });
   }
 
-  void refreshBreckenridgeWeather(false);
-  weatherRefreshTimer = window.setInterval(() => {
-    void refreshBreckenridgeWeather(true);
-  }, WEATHER_REFRESH_MS);
-  window.addEventListener('online', () => {
-    void refreshBreckenridgeWeather(true);
-  }, { signal });
+  const hasSkyV2 = Boolean(root.querySelector('[data-sky-v2-root]'));
+  if (!hasSkyV2) {
+    void refreshBreckenridgeWeather(false);
+    weatherRefreshTimer = window.setInterval(() => {
+      void refreshBreckenridgeWeather(true);
+    }, WEATHER_REFRESH_MS);
+    window.addEventListener('online', () => {
+      void refreshBreckenridgeWeather(true);
+    }, { signal });
+  }
 
   let isExpanded = false;
 

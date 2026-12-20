@@ -9,9 +9,7 @@
 import type { ResolvedSkyTheme } from './atmosphere';
 import { sunPosition } from './sky/astro';
 
-const BRECKENRIDGE_LAT = 32.7557;
-const BRECKENRIDGE_LON = -98.9023;
-const BRECKENRIDGE_TZ = 'America/Chicago';
+import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON, BRECKENRIDGE_TZ } from './sky/observer';
 
 export interface SolarState {
   altitude: number;
@@ -205,7 +203,8 @@ function resolvePhaseLabel(altitude: number, azimuth: number): string {
   if (altitude <= 12) {
     return azimuth < 180 ? 'Limestone Dawn' : 'Terracotta Dusk';
   }
-  if (altitude >= 38) return 'West Texas Noon';
+  const distFromMeridian = Math.abs((((azimuth - 180) % 360) + 540) % 360 - 180);
+  if (altitude >= 38 || (altitude >= 25 && distFromMeridian <= 24)) return 'West Texas Noon';
   return azimuth < 180 ? 'Morning Paper' : 'Late Afternoon';
 }
 

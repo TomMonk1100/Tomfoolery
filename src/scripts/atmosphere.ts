@@ -15,10 +15,10 @@ import {
   type SolarState,
 } from './solar-engine';
 
+import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from './sky/observer';
+export { BRECKENRIDGE_LAT, BRECKENRIDGE_LON };
 export type { SolarState };
 
-export const BRECKENRIDGE_LAT = 32.7557;
-export const BRECKENRIDGE_LON = -98.9023;
 export const SKY_STORAGE_KEY = 'tomfoolery:sky-mode';
 export const SKY_RESOLVED_STORAGE_KEY = 'tomfoolery:sky-resolved';
 
@@ -217,6 +217,20 @@ let activeTheme: ResolvedSkyTheme = 'paper';
 let canvasEl: HTMLCanvasElement | null = null;
 let installed = false;
 let appliedOnSwap = false;
+let suspendCount = 0;
+
+/**
+ * Temporarily suspend the ambient site-wide particle canvas when an opaque
+ * full-viewport sky theater or standalone `/sky/` page covers it (ref-counted).
+ */
+export function suspendAtmosphereCanvas(suspended: boolean): void {
+  suspendCount = Math.max(0, suspendCount + (suspended ? 1 : -1));
+  if (suspendCount > 0) {
+    stopLoop();
+  } else if (canvasEl && activeTheme !== 'paper' && !document.hidden) {
+    startLoop();
+  }
+}
 
 function seedParticles(w: number, h: number, theme: ResolvedSkyTheme): Particle[] {
   const count = theme === 'night' ? Math.min(90, Math.max(40, Math.round((w * h) / 18000))) : 28;
@@ -265,7 +279,7 @@ function stopLoop() {
 }
 
 function startLoop() {
-  if (canvasRaf || !canvasEl || activeTheme === 'paper' || document.hidden) return;
+  if (suspendCount > 0 || canvasRaf || !canvasEl || activeTheme === 'paper' || document.hidden) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     drawStaticFrame();
     return;
@@ -332,7 +346,7 @@ function syncCanvas(theme: ResolvedSkyTheme) {
   canvasEl = document.getElementById('atmosphere-canvas') as HTMLCanvasElement | null;
   if (!canvasEl) return;
   stopLoop();
-  if (theme === 'paper') return;
+  if (theme === 'paper' || suspendCount > 0) return;
   resizeCanvas();
   startLoop();
 }
@@ -380,7 +394,7 @@ export function initAtmosphere() {
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopLoop();
-    else if (activeTheme !== 'paper') startLoop();
+    else if (activeTheme !== 'paper' && suspendCount === 0) startLoop();
   });
 
   document.addEventListener('astro:before-swap', () => {

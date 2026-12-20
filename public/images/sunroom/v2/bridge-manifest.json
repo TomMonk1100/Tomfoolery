@@ -1,0 +1,27 @@
+{
+  "version": "v2-bridge-2",
+  "viewId": "bridge-study",
+  "azMinDeg": 0,
+  "azSpanDeg": 180,
+  "wraps360": false,
+  "topAltDeg": 28,
+  "bottomAltDeg": -28,
+  "widthPx": 4096,
+  "heightPx": 1536,
+  "albedo": "/images/sunroom/v2/bridge-albedo-v2.webp",
+  "mask": "/images/sunroom/v2/bridge-mask-v2.png",
+  "poster": "/images/sunroom/v2/bridge-poster-v2.webp",
+  "albedoBytes": 637290,
+  "maskBytes": 37778,
+  "posterBytes": 105208,
+  "alphaAudit": {
+    "components": 1,
+    "tiny": 0
+  },
+  "bridgeSpline": {
+    "startAzDeg": 18,
+    "startAltDeg": -4.6,
+    "endAzDeg": 162,
+    "endAltDeg": -1.8
+  }
+}

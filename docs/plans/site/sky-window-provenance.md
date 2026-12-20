@@ -1,0 +1,32 @@
+# Breckenridge Sky Window — Source, Rights & Integration Inventory (Step 0)
+
+Updated: 2026-12-19 (Phase 0 baseline commit `eab3d46`)
+
+## 1. Source & Rights Ledger
+
+| Asset / Data Source | Path / Origin | License / Rights Status | Use in Overhaul |
+| --- | --- | --- | --- |
+| Legacy panoramas (`breckenridge-360.webp`, `breckenridge-360-uhd.webp`) | `public/images/sunroom/` (owner's site repo) | Existing repo asset; preserved untouched for rollback | Reference & fallback only; not upscaled into v2 |
+| New v2 artwork plates (Phase 2–3) | `assets/sunroom/v2/` → `public/images/sunroom/v2/` | Original artwork authored for Tomfoolery via deterministic procedural/vector compositing + 10 original generated ink-and-watercolor plates (inspected for zero text hallucinations & artifacts). **HTTP 429 disclosure:** `image-generator` returned `RESOURCE_EXHAUSTED` after 10 plates; Scout & Theo were preserved from the owner's existing `public/images/sunroom/breckenridge-360-uhd.webp` via solid polygon silhouette matting, outer fringe shave, and warmth harmonization, and `pecan`/`scrub` mott variants were composited from `west-live-oak-a.png` (no straight crop cuts or flat SVG blobs). | Runtime v2 tiled scene (`6 × 4096×2048`), overview, bridge study, companion masks, LCP poster |
+| Geographic reference bearings | UNT historical photo record (Courthouse), THC SE-1122 (Burch Hotel), TPWD 2015 Table 2 (Bob Clark / US-180 & Paul Prater Landings), TWDB (Lake Daniel) | Public factual coordinates cited for bearing verification only; **NO historical photographs copied or redistributed** | `src/scripts/sunroom/sky/landmarks.ts` metadata & unit tests |
+| Hipparcos bright star catalog (~140 stars) | `src/scripts/sky/stars.ts` | Public astronomical coordinates & B-V indices | Runtime bright star & constellation layer |
+| Standish / JPL planetary elements | `src/scripts/sky/planets.ts` | Published scientific orbital elements (1800–2050 AD) | Runtime 5 naked-eye planets |
+| Weather forecast data | `https://api.open-meteo.com/v1/forecast` | Open-Meteo (CC BY 4.0 attribution required) | Live weather & hourly cloud layers — linked **"Weather by Open-Meteo"** credit added beside displayed weather |
+| ISS orbital GP/OMM catalog | `https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=json` via `netlify/functions/satellites.mjs` | Public CelesTrak GP/OMM data cached centrally in Netlify Blobs (6h TTL) | Pure-TS J2-perturbed Keplerian LEO propagator (`src/scripts/sky/satellites.ts`) with secular nodal/apsidal precession, GMST, umbra test, `isEpochStale` (>48h), and daylight/visibility labeling; optional future upgrade to full `satellite.js` SGP4 |
+| Fonts | `@fontsource-variable/inter`, `space-grotesk`, `jetbrains-mono` | Self-hosted SIL OFL variable fonts (no Google Fonts request) | All HTML & canvas HUD typography |
+| Ambient soundscape (Phase 6) | `src/scripts/sunroom/sky/audio.ts` (Web Audio synthesis) | 100% original procedural synthesis (no external audio files) | Opt-in silent-by-default soundscape |
+
+*Note: `scripts/clean-pano-alpha.mjs` is an untracked machine-specific legacy script referencing local paths outside the repo. It is NOT part of this pipeline and is never run or modified.*
+
+## 2. Theme, Lifecycle & Event Integration Inventory
+
+| File / Surface | Public Exports / Hooks / Storage Keys | Integration Rule for Overhaul |
+| --- | --- | --- |
+| `src/layouts/Layout.astro` | `<ClientRouter />`, `#atmosphere-canvas`, `[data-sky-toggle]`, `[data-colophon-egg]`, `[data-foley-toggle]`, Konami firefly listener (`tomfoolery:fireflies`), inline pre-paint sky theme script | **Preserve intact.** Suspend `#atmosphere-canvas` loop cleanly when opaque theater or `/sky/` is active; restore on close/swap. Note: `Layout.astro` already ships `[data-sky-toggle]` (pre-existing divergence from `DESIGN.md:111`); do not break or remove it. |
+| `src/scripts/atmosphere.ts` | `BRECKENRIDGE_LAT`, `BRECKENRIDGE_LON`, `SKY_STORAGE_KEY` (`tomfoolery:sky-mode`), `SKY_RESOLVED_STORAGE_KEY` (`tomfoolery:sky-resolved`), `applySkyMode`, `previewSolarHour`, `getCurrentSolarState`, `initAtmosphere`, `tomfoolery:sky-change` event | Re-export `BRECKENRIDGE_LAT`/`LON` from `src/scripts/sky/observer.ts`. Keep all exports & events working. Ensure Sky Window `preview` & `Return to now` NEVER overwrite persisted `tomfoolery:sky-mode`. Add `suspendAtmosphereCanvas(bool)` helper for opaque theater / `/sky/`. |
+| `src/scripts/solar-engine.ts` | `SolarState`, `computeSolarState`, `computeSolarPalette`, `applySolarTokens`, `dateForBreckenridgeHour`, `CANONICAL_FORCED_GEOMETRY` | Re-export observer constants. Fix `resolvePhaseLabel` so winter solstice noon (~33.8°) is labeled `"West Texas Noon"` (by solar transit proximity, not hardcoded `altitude >= 38°`). Keep Sky Window astronomy strictly independent of `forcedTheme` synthetic sun overrides! |
+| `src/scripts/foley.ts` | `FOLEY_STORAGE_KEY` (`tomfoolery:foley`), `playDialTick`, `playPaperFlick`, `playChime`, etc. | Separate ambient **Window sounds** switch (`off` by default) from click foley; reuse single shared `AudioContext` with isolated gain bus owned/disposed by Sky Window. |
+| `src/components/CommandPalette.astro` & `src/pages/search-index.json.ts` | Room entry `room-sky-window` (`/#sky-window`) | Keep `/#sky-window` and add standalone `/sky/` route (`Sky Window — Fullscreen / Second Monitor`). Never index `/family`. |
+| `src/components/SunroomWorkbench.astro` & `src/scripts/sunroom/workbench.ts` | `#sky-window`, `[data-sunroom-workbench]`, `WEATHER_CACHE_KEY` (`sunroom:breckenridge-weather:v1`), `initSunroomWorkbench`, `teardownSunroomWorkbench`, Pip, coffee/pokemon/snoopy/archive cards | Extract reusable `<SkyWindow />` component with scoped root; keep `#sky-window` anchor & unrelated desk cards/Pip intact. Split sky logic out of `workbench.ts`. |
+| `netlify.toml` | `Content-Security-Policy` (`worker-src 'self'`, no `blob:`, no `'wasm-unsafe-eval'`), `Permissions-Policy`, `/api/satellites` bundling | **Do NOT weaken CSP or permissions.** Pure JS J2 propagator & static same-origin workers only; no WASM/KTX2 transcoders. |
+| `src/styles/global.css` | Hearthwood tokens (`--color-canvas`, `--color-ink`, `--color-muted`, `--color-accent*`, `--color-signal*`), `data-sky-theme="golden" | "night"`, self-hosted fonts | All new paper-surface controls use CSS tokens only; all functional mono labels `>= 12px` (`0.75rem`); touch targets `>= 44×44px`. Over-sky glass HUD uses documented dark-surface exception with `>= 4.5:1` contrast. |

@@ -13,8 +13,8 @@ import type { SolarState } from '../../solar-engine';
 // Constants
 // ---------------------------------------------------------------------------
 
-export const BRECKENRIDGE_LAT = 32.7557;
-export const BRECKENRIDGE_LON = -98.9023;
+import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from '../../sky/observer';
+export { BRECKENRIDGE_LAT, BRECKENRIDGE_LON };
 
 export const PANO_IMAGE_SRC = '/images/sunroom/breckenridge-360.webp';
 export const PANO_UHD_IMAGE_SRC = '/images/sunroom/breckenridge-360-uhd.webp';

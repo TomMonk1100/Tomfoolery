@@ -361,9 +361,43 @@ function normalizeDeg(deg: number): number {
 }
 
 /**
+ * Rigorous IAU 1976 / Meeus eq. 21.3 equatorial precession from J2000.0
+ * to mean equinox of date `date`. Corrects the ~0.36° drift accumulated by 2026.
+ */
+export function precessJ2000ToDate(
+  raRad: number,
+  decRad: number,
+  date: Date
+): { raRad: number; decRad: number } {
+  const T = toDays(date) / 36525;
+  const T2 = T * T;
+  const T3 = T2 * T;
+  const arcsecToRad = Math.PI / (180 * 3600);
+  const zeta = (2306.2181 * T + 0.30188 * T2 + 0.017998 * T3) * arcsecToRad;
+  const z = (2306.2181 * T + 1.09468 * T2 + 0.018203 * T3) * arcsecToRad;
+  const theta = (2004.3109 * T - 0.42665 * T2 - 0.041833 * T3) * arcsecToRad;
+
+  const cosDec = Math.cos(decRad);
+  const sinDec = Math.sin(decRad);
+  const cosRaZ = Math.cos(raRad + zeta);
+  const sinRaZ = Math.sin(raRad + zeta);
+  const cosTh = Math.cos(theta);
+  const sinTh = Math.sin(theta);
+
+  const A = cosDec * sinRaZ;
+  const B = cosTh * cosDec * cosRaZ - sinTh * sinDec;
+  const C = sinTh * cosDec * cosRaZ + cosTh * sinDec;
+
+  return {
+    raRad: Math.atan2(A, B) + z,
+    decRad: Math.asin(Math.max(-1, Math.min(1, C))),
+  };
+}
+
+/**
  * Project the bright star catalog and 7 constellation stick-figures into
  * topocentric horizontal coordinates (azimuth CW from North, altitude in deg)
- * at observer `(lat, lon)` for `date`.
+ * at observer `(lat, lon)` for `date`, including J2000 -> date precession.
  */
 export function projectStarCatalog(
   date: Date,
@@ -379,8 +413,9 @@ export function projectStarCatalog(
   const stars: ProjectedStar[] = [];
 
   for (const star of BRIGHT_STARS) {
-    const raRad = star.raHours * 15 * DEG2RAD;
-    const decRad = star.decDeg * DEG2RAD;
+    const precessed = precessJ2000ToDate(star.raHours * 15 * DEG2RAD, star.decDeg * DEG2RAD, date);
+    const raRad = precessed.raRad;
+    const decRad = precessed.decRad;
     const sinDec = Math.sin(decRad);
     const cosDec = Math.cos(decRad);
 
