@@ -21,11 +21,16 @@ not a snapshot of its history.
 ```bash
 git add <specific paths>
 git commit -m "..."
-git push origin main          # Netlify builds and publishes automatically, ~15s
+git push origin main          # a poller on Tom's desktop builds and deploys it
 ```
 
-That's it. The site is git-linked to `github.com/TomMonk1100/Tomfoolery`.
-Pushing to `main` triggers a Netlify build. There is no separate deploy step.
+That's it. The site lives in `github.com/TomMonk1100/Tomfoolery`. Pushing to
+`main` is the deploy: a poller on Tom's desktop checks `main` about once a
+minute, runs `npm ci && npm run build && npm run verify` on the desktop,
+ships the built site to the server (a droplet) over a restricted SSH key, and
+swaps it live atomically with a health check and automatic rollback. There is
+no separate deploy step. Netlify is retired (Dec 20, 2026) — DNS points at
+the droplet, which serves https://tommuncie.com itself.
 
 ### What went wrong this morning, so you don't repeat it
 
@@ -53,7 +58,7 @@ ceases to exist in production.
 | `netlify deploy` / `netlify deploy --prod` | Replaces the entire live site with your local copy. This is exactly what broke it. |
 | Drag-and-drop deploy at app.netlify.com | Same failure mode. |
 | Netlify MCP `deploy-site` | Same. Also fails from sandboxes with opaque 400/404s. |
-| Publish `dist/` anywhere, ever | `dist/` is build output. Netlify builds it itself. |
+| Publish `dist/` anywhere, ever | `dist/` is build output. The deploy pipeline builds it from source. |
 | `git add -A` or `git add .` | See §5 — sweeps in unrelated files and a 7MB photo folder. |
 | `git push --force` | No. |
 | Commit `HANDOFF.md` | Gitignored deliberately. Leave it alone entirely — do not read it, move it, or reference it. |
@@ -66,21 +71,26 @@ npm run verify      # atlas/assets gates + typecheck + 232 tests + production bu
 
 Every gate must pass. `verify` checks the photographic atlas, content image
 paths, tracked social cards, types, tests, and production build; if any step fails, fix it before
-pushing — a broken build means Netlify publishes nothing and the site silently
-keeps serving the previous version. `netlify.toml` runs the same `verify`
-command so the production build cannot bypass the atlas/test gates.
+pushing — a broken build means the deploy pipeline ships nothing and the site
+silently keeps serving the previous release. The pipeline runs the same
+`verify` command on the desktop, so the production build cannot bypass the
+atlas/test gates.
 
 ### After every push, verify live
 
-Do not assume the deploy worked. Netlify has published broken states before.
+Do not assume the deploy worked. Deploys have silently failed before.
 
 ```bash
-sleep 30
+sleep 120   # the poller checks every ~60s; build + ship takes about a minute more
 for u in / /coffee /archive /archive/tweets /now /about /art /pokemon /game \
          /api/scores /robots.txt /sitemap-index.xml; do
   echo "$(curl -s -o /dev/null -w '%{http_code}' -L https://tommuncie.com$u)  $u"
 done
 # every one must be 200
+
+# the release the droplet is currently serving — its timestamp/short SHA
+# should correspond to the commit you just pushed
+curl -s https://tommuncie.com/healthz.txt
 
 # the archive is the canary — it must report exactly 30
 curl -sL https://tommuncie.com/archive \
@@ -118,7 +128,7 @@ src/
     render/  audio/  ui/  __tests__/
   styles/global.css             design tokens + component classes
   content/                      markdown collections (now, pokemon, art, pastBlog)
-netlify/functions/scores.mjs    leaderboard API, /api/scores
+netlify/functions/scores.mjs    retired — reference copy of the /api/scores API (live API runs on the droplet, §4)
 scripts/build-social-cards.mjs  tracked 1200×630 card generator + size guard
 scripts/check-content-assets.mjs frontmatter image-path release guard
 ```
@@ -261,7 +271,12 @@ Adam wants this area sharper. These were offered and not done:
 
 `src/pages/game.astro` (shell) + `src/scripts/lander/` (logic).
 Endless procedural canvas-2D roguelite. ~130 tests. Leaderboard at
-`/api/scores` via `netlify/functions/scores.mjs` + Netlify Blobs.
+`/api/scores`, served by a small Node service in the droplet's Docker stack
+(code on the droplet at `/opt/livesync/api/`) with the scores in a
+file-backed store on a Docker volume; the satellite catalog at
+`/api/satellites` runs in the same service. The sources under
+`netlify/functions/` in this repo are the retired Netlify implementation,
+kept as reference only — editing them changes nothing live.
 
 ### Decisions to preserve unless Adam says otherwise
 

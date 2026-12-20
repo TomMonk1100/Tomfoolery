@@ -8,11 +8,21 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
-## Publishing budget
+## Publishing
 
-Netlify publishing allowance is limited. Batch completed changes into as few
-production pushes as possible, verify locally first, and check the resulting
-deployment without triggering another build. Avoid publishing intermediate work.
+**Commit to git and push to `main`. Never deploy any other way.** A poller on
+Tom's desktop checks `main` about once a minute; on a new commit it runs
+`npm ci && npm run build && npm run verify` on the desktop, ships the built
+site to the droplet server over a restricted SSH key, and swaps it live
+atomically with a health check and automatic rollback. The site is live at
+https://tommuncie.com a few minutes after a push. Netlify is retired
+(Dec 20, 2026) — the droplet serves the site itself.
+
+Every push to `main` is a real production deploy, so batch completed changes
+into as few pushes as possible and verify locally first. Never push
+intermediate work. After pushing, load the changed page at
+https://tommuncie.com and confirm the change is visible — a broken build
+simply never deploys and the previous release keeps serving.
 
 ## Private family tree access
 
