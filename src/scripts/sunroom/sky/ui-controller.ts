@@ -4,7 +4,7 @@
  *
  * Guarantees:
  * - Controls stay hidden until a deliberate tap or keyboard command
- * - Scene dragging and zoom remain available while controls are hidden
+ * - Fixed illustrated scenes can be selected from the dock
  * - Opaque theater / standalone suspends `atmosphere.ts` via ref-counted `suspendAtmosphereCanvas`
  * - Zero `tomfoolery:sky-mode` mutation on Preview / Light Study / Reset
  * - Full keyboard focus trap inside expanded dialog & clean `astro:before-swap` teardown
@@ -17,7 +17,7 @@ import { formatWmoLabel } from '../../sky/weather-client';
 import { FIELD_NOTES } from './events';
 import { SkyWindowEngine, type SkyEngineUiSnapshot } from './engine-v2';
 import type { QualityTier } from './scheduler';
-import type { SceneViewId } from './landmarks';
+import { anchorsForView, type SceneViewId } from './landmarks';
 import type { TravelMode } from './windows';
 
 const VIEW_LABELS: Record<SceneViewId, string> = {
@@ -80,8 +80,6 @@ function mountSkyWindow(root: HTMLElement): () => void {
   const settleOverlay = q('[data-sky-settle-overlay]');
   const settleClock = q('[data-sky-settle-clock]');
   const settleNext = q('[data-sky-settle-next]');
-  const hoverPill = q('[data-sky-hover-pill]');
-  const zoomReadout = q('[data-sky-zoom-readout]');
   const scrubInput = q<HTMLInputElement>('[data-sky-minute-range]');
   const scrubReadout = q('[data-sky-minute-readout]');
   const liveBtn = q('[data-sky-return-live]');
@@ -89,8 +87,6 @@ function mountSkyWindow(root: HTMLElement): () => void {
   const expandBtn = q<HTMLButtonElement>('[data-sky-expand-btn]');
   const settleBtn = q<HTMLButtonElement>('[data-sky-settle-btn]');
   const fsBtn = q<HTMLButtonElement>('[data-sky-fullscreen-btn]');
-  const pathsBtn = q<HTMLButtonElement>('[data-sky-paths-btn]');
-  const polarisBtn = q<HTMLButtonElement>('[data-sky-polaris-btn]');
   const audioBtn = q<HTMLButtonElement>('[data-sky-audio-btn]');
   const wakeBtn = q<HTMLButtonElement>('[data-sky-wake-btn]');
   const chairBtn = q<HTMLButtonElement>('[data-sky-chair-btn]');
@@ -133,31 +129,36 @@ function mountSkyWindow(root: HTMLElement): () => void {
       li.className = 'sky-v2__note-item';
       const title = document.createElement('strong');
       title.textContent = note.title;
-      const cue = document.createElement('span');
-      cue.className = 'sky-v2__note-cue';
-      cue.textContent = note.cue;
       const cap = document.createElement('p');
+      const view = (Object.keys(VIEW_LABELS) as SceneViewId[]).find((id) =>
+        anchorsForView(id).some((anchor) => anchor.id === note.anchorId)
+      );
       cap.textContent = note.caption;
+      const location = document.createElement('span');
+      location.className = 'sky-v2__note-cue';
+      location.textContent = view ? VIEW_LABELS[view] : 'General note';
       const actRow = document.createElement('div');
       actRow.className = 'sky-v2__note-actions';
-      const showBtn = document.createElement('button');
-      showBtn.type = 'button';
-      showBtn.className = 'sky-v2__chip-btn';
-      showBtn.textContent = 'Look here';
-      showBtn.addEventListener('click', () => {
-        engine.triggerFieldNote(note.id);
-        closeToolsToScene();
-        setDrawer(null);
-      }, { signal });
-      actRow.appendChild(showBtn);
+      if (view) {
+        const showBtn = document.createElement('button');
+        showBtn.type = 'button';
+        showBtn.className = 'sky-v2__chip-btn';
+        showBtn.textContent = 'Open location';
+        showBtn.addEventListener('click', () => {
+          engine.setTravelMode('stay');
+          engine.switchView(view);
+          closeToolsToScene();
+        }, { signal });
+        actRow.appendChild(showBtn);
+      }
       if (note.href) {
         const link = document.createElement('a');
         link.href = note.href;
         link.className = 'sky-v2__chip-link';
-        link.textContent = 'Open →';
+        link.textContent = note.href === '/game' ? 'Open Moon Lander →' : 'Open link →';
         actRow.appendChild(link);
       }
-      li.append(title, cue, cap, actRow);
+      li.append(title, location, cap, actRow);
       frag.appendChild(li);
     }
     notesListEl.appendChild(frag);
@@ -174,15 +175,14 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (settleOverlay) settleOverlay.hidden = controlsRevealed || settleDisplayMode === 'view';
     if (settleNext) settleNext.hidden = settleDisplayMode !== 'clock-next';
     if (toastEl && !controlsRevealed) toastEl.hidden = true;
-    if (hoverPill && !controlsRevealed) hoverPill.hidden = true;
     settleBtn?.setAttribute('aria-pressed', String(!controlsRevealed));
     const label = q('[data-sky-hide-label]');
     if (label) label.textContent = 'Hide controls';
     else if (settleBtn) settleBtn.textContent = 'Hide controls';
     if (!controlsRevealed) {
-      livingCanvas.setAttribute('aria-label', 'Interactive sky scene. Drag to look around, use plus or minus to zoom. Tap the scene or press C to show controls.');
+      livingCanvas.setAttribute('aria-label', 'Illustrated sky scene. Click or press C to show controls.');
     } else {
-      livingCanvas.setAttribute('aria-label', `Interactive ${VIEW_LABELS[displayedView ?? 'town']} window. Drag or use arrow keys to look around, and plus or minus to zoom. Press C to hide controls.`);
+      livingCanvas.setAttribute('aria-label', `${VIEW_LABELS[displayedView ?? 'town']} illustrated window. Press C to hide controls.`);
     }
   };
 
@@ -224,42 +224,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
     syncSettleClasses();
   };
 
-  // Preserve scene input for drags and pinch gestures. A tap is cancelled
-  // before the engine's pointerup handler can activate a scene hotspot.
-  let quietPointer: { id: number; x: number; y: number; moved: boolean } | null = null;
-  let suppressSceneClick = false;
-  root.addEventListener('pointerdown', (e) => {
-    suppressSceneClick = false;
-    if (controlsRevealed || e.target !== livingCanvas || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (quietPointer) {
-      quietPointer.moved = true;
-      return;
-    }
-    quietPointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
-  }, { capture: true, signal });
-  root.addEventListener('pointermove', (e) => {
-    if (!quietPointer || e.pointerId !== quietPointer.id) return;
-    if (Math.hypot(e.clientX - quietPointer.x, e.clientY - quietPointer.y) >= 6) quietPointer.moved = true;
-  }, { capture: true, signal });
-  root.addEventListener('pointerup', (e) => {
-    if (!quietPointer || e.pointerId !== quietPointer.id) return;
-    const tap = !quietPointer.moved && Math.hypot(e.clientX - quietPointer.x, e.clientY - quietPointer.y) < 6;
-    quietPointer = null;
-    if (!tap || controlsRevealed) return;
-    e.stopPropagation();
-    livingCanvas.dispatchEvent(new PointerEvent('pointercancel', { pointerId: e.pointerId, bubbles: true }));
-    suppressSceneClick = true;
-    revealControls();
-  }, { capture: true, signal });
-  root.addEventListener('pointercancel', (e) => {
-    if (quietPointer?.id === e.pointerId) quietPointer = null;
-  }, { capture: true, signal });
+  // A deliberate click on the scene restores the hidden controls.
   root.addEventListener('click', (e) => {
-    if (suppressSceneClick && e.detail !== 0) {
-      suppressSceneClick = false;
-      e.preventDefault();
-      e.stopPropagation();
-    }
+    if (controlsRevealed || e.target !== livingCanvas) return;
+    e.stopPropagation();
+    revealControls();
   }, { capture: true, signal });
   document.addEventListener('pointerdown', (e) => {
     if (toolsPanel && !toolsPanel.hidden && !toolsPanel.contains(e.target as Node) && !toolsToggle?.contains(e.target as Node)) {
@@ -336,7 +305,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
       if (popout) popout.href = `/sky/?quiet=1&view=${snap.viewId}`;
       if (controlsRevealed) livingCanvas.setAttribute(
         'aria-label',
-        `Interactive ${VIEW_LABELS[snap.viewId]} window. Drag or use arrow keys to look around, and plus or minus to zoom. Press C to hide controls.`
+        `${VIEW_LABELS[snap.viewId]} illustrated window. Press C to hide controls.`
       );
       viewButtons.forEach((button) => {
         button.setAttribute('aria-pressed', String(button.dataset.skyViewBtn === snap.viewId));
@@ -355,7 +324,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
           : snap.timeMode === 'paused'
             ? 'Paused'
             : 'Preview';
-      const heading = `${VIEW_LABELS[snap.viewId]} · ${Math.round(snap.yawDeg) % 360}° ${snap.compassLabel}`;
+      const heading = VIEW_LABELS[snap.viewId];
       statusLine.textContent = `${heading} · ${snap.localTimeText} ${snap.tzAbbr} · ${modeTag}`;
     }
     if (statusSub) {
@@ -367,18 +336,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
       : snap.weatherEffectiveIsLive ? 'Weather unavailable' : 'Light study';
     if (settleClock) settleClock.textContent = snap.localTimeText;
     if (settleNext) settleNext.textContent = `${snap.phaseLabel} · ${snap.nextEventText}`;
-    if (hoverPill) {
-      hoverPill.hidden = !controlsRevealed || !snap.hoveredText;
-      hoverPill.textContent = snap.hoveredText ?? '';
-    }
-    if (zoomReadout) zoomReadout.textContent = `${snap.zoom.toFixed(1)}×`;
     if (liveBtn) liveBtn.hidden = snap.timeMode === 'live';
     if (pauseBtn) {
       pauseBtn.setAttribute('aria-pressed', snap.paused ? 'true' : 'false');
       pauseBtn.textContent = snap.paused ? 'Resume' : 'Pause';
     }
-    if (pathsBtn) pathsBtn.setAttribute('aria-pressed', snap.pathsEnabled ? 'true' : 'false');
-    if (polarisBtn) polarisBtn.setAttribute('aria-pressed', snap.polarisCheck ? 'true' : 'false');
     if (audioBtn) {
       audioBtn.setAttribute('aria-pressed', snap.audioEnabled ? 'true' : 'false');
       audioBtn.textContent = snap.audioEnabled ? 'Sounds: On' : 'Window sounds';
@@ -387,17 +349,6 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (qualitySel && document.activeElement !== qualitySel) {
       qualitySel.value = snap.qualityTier;
     }
-
-    root.querySelectorAll<HTMLButtonElement>('[data-sky-preset]').forEach((button) => {
-      const preset = button.dataset.skyPreset;
-      const hit =
-        (preset === 'north' && (snap.yawDeg < 22 || snap.yawDeg > 338)) ||
-        (preset === 'east' && snap.yawDeg >= 68 && snap.yawDeg <= 112) ||
-        (preset === 'south' && snap.yawDeg >= 158 && snap.yawDeg <= 202) ||
-        (preset === 'west' && snap.yawDeg >= 248 && snap.yawDeg <= 292) ||
-        (preset === 'burch' && snap.viewId === 'town' && snap.yawDeg >= 203 && snap.yawDeg <= 220);
-      if (preset !== 'sun' && preset !== 'lookup') button.setAttribute('aria-pressed', String(hit));
-    });
 
     // Scrubber readout (integer minute, DST-aware label)
     if (scrubInput && document.activeElement !== scrubInput) {
@@ -466,22 +417,12 @@ function mountSkyWindow(root: HTMLElement): () => void {
       } else {
         for (const pass of snap.issPasses.slice(0, 3)) {
           const li = document.createElement('li');
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'sky-v2__list-btn';
           const lbl = passVisibilityLabel(pass);
           const dayTag = new Intl.DateTimeFormat('en-US', {
             timeZone: BRECKENRIDGE_TZ,
             weekday: 'short',
           }).format(pass.peakTime);
-          btn.textContent = `${pass.label} · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
-          btn.addEventListener('click', () => {
-            engine.previewExactInstant(pass.peakTime.valueOf(), pass.peakAz, pass.peakAlt);
-            closeToolsToScene();
-            setDrawer(null);
-            showToast(`Previewing exact ${pass.label} peak (${lbl}). Live weather hidden.`);
-          }, { signal });
-          li.appendChild(btn);
+          li.textContent = `${pass.label} · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
           issListEl.appendChild(li);
         }
       }
@@ -500,17 +441,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
       } else {
         for (const entry of snap.tonightPlanets) {
           const li = document.createElement('li');
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'sky-v2__list-btn';
-          btn.textContent = `${entry.planet.name} · best ${entry.localLabel} · ${Math.round(entry.planet.altitude)}° (mag ${entry.planet.magnitude.toFixed(1)})`;
-          btn.addEventListener('click', () => {
-            engine.previewExactInstant(entry.utcMs, entry.planet.azimuth, entry.planet.altitude);
-            closeToolsToScene();
-            setDrawer(null);
-            showToast(`Previewing ${entry.planet.name} at ${entry.localLabel}.`);
-          }, { signal });
-          li.appendChild(btn);
+          li.textContent = `${entry.planet.name} · best ${entry.localLabel} · ${Math.round(entry.planet.altitude)}° (mag ${entry.planet.magnitude.toFixed(1)})`;
           planetListEl.appendChild(li);
         }
       }
@@ -527,24 +458,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
     posterImg,
     surfaceMode: variant === 'standalone' ? 'standalone' : 'inline',
     onUiUpdate: renderUi,
-    onDiscoveryNote: (note) => {
-      if (isExpanded && !isSettleIn) showToast(`${note.title} — ${note.cue}`);
-    },
   });
 
   populateFieldNotes();
 
   // Wire controls
-  root.querySelectorAll<HTMLButtonElement>('[data-sky-preset]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const id = b.dataset.skyPreset;
-      if (id === 'lookup') engine.lookUp();
-      else if (id === 'sun') engine.faceSun();
-      else if (id) engine.goToPreset(id);
-      closeToolsToScene();
-    }, { signal });
-  });
-
   viewButtons.forEach((button) => {
     button.addEventListener('click', () => {
       const view = button.dataset.skyViewBtn as SceneViewId;
@@ -567,10 +485,6 @@ function mountSkyWindow(root: HTMLElement): () => void {
     }, { signal });
   });
 
-  q('[data-sky-zoom-in]')?.addEventListener('click', () => engine.setZoom(Number(zoomReadout?.textContent?.replace('×', '') || 1) + 0.18), { signal });
-  q('[data-sky-zoom-out]')?.addEventListener('click', () => engine.setZoom(Number(zoomReadout?.textContent?.replace('×', '') || 1) - 0.18), { signal });
-  q('[data-sky-zoom-readout]')?.addEventListener('click', () => engine.setZoom(1.0), { signal });
-
   scrubInput?.addEventListener('input', () => {
     const mins = Number(scrubInput.value);
     if (Number.isFinite(mins)) engine.setPreviewMinutes(mins);
@@ -579,9 +493,8 @@ function mountSkyWindow(root: HTMLElement): () => void {
   liveBtn?.addEventListener('click', () => engine.returnToLive(), { signal });
   q('[data-sky-timelapse-btn]')?.addEventListener('click', () => {
     closeToolsToScene();
-    setDrawer(null);
+    engine.setPaused(false);
     engine.watchLastLight();
-    showToast('Watching golden hour into blue hour (~12s).');
   }, { signal });
   pauseBtn?.addEventListener('click', () => {
     const isPaused = pauseBtn.getAttribute('aria-pressed') === 'true';
@@ -604,14 +517,6 @@ function mountSkyWindow(root: HTMLElement): () => void {
         showToast('Fullscreen request blocked by browser.');
       });
     }
-  }, { signal });
-  pathsBtn?.addEventListener('click', () => {
-    engine.setPathsEnabled(pathsBtn.getAttribute('aria-pressed') !== 'true');
-  }, { signal });
-  polarisBtn?.addEventListener('click', () => {
-    const next = polarisBtn.getAttribute('aria-pressed') !== 'true';
-    engine.setPolarisCheck(next);
-    if (next) showToast('Polaris circles ~0.7° from the north celestial pole (32.8° N).');
   }, { signal });
   audioBtn?.addEventListener('click', () => {
     const want = audioBtn.getAttribute('aria-pressed') !== 'true';
@@ -646,11 +551,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
   }, { signal });
   chairBtn?.addEventListener('click', () => {
     const ok = engine.rememberChair();
-    showToast(ok ? 'Chair saved locally. Reopens on live Texas time.' : 'Storage unavailable — view not saved.');
+    showToast(ok ? 'View saved locally. Reopens on live Texas time.' : 'Storage unavailable. View not saved.');
   }, { signal });
   forgetChairBtn?.addEventListener('click', () => {
     engine.forgetChair();
-    showToast('Saved chair cleared.');
+    showToast('Saved view cleared.');
   }, { signal });
   postcardBtn?.addEventListener('click', async () => {
     const blob = await engine.capturePostcardBlob();

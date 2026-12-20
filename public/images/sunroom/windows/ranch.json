@@ -1,40 +1,21 @@
 {
-  "version": "four-windows-1",
+  "version": "fixed-windows-2",
+  "projection": "flat",
   "viewId": "ranch",
+  "horizon": 0.51,
   "azMinDeg": -90,
   "azSpanDeg": 180,
   "wraps360": false,
   "topAltDeg": 40,
   "bottomAltDeg": -45,
-  "widthPx": 4096,
-  "heightPx": 1934,
-  "maskWidthPx": 2048,
-  "maskHeightPx": 967,
+  "widthPx": 1672,
+  "heightPx": 940,
+  "maskWidthPx": 836,
+  "maskHeightPx": 470,
   "albedo": "/images/sunroom/windows/ranch.webp",
   "mask": "/images/sunroom/windows/ranch-mask.png",
   "poster": "/images/sunroom/windows/ranch-poster.webp",
-  "albedoBytes": 1252492,
-  "maskBytes": 40121,
-  "posterBytes": 57682,
-  "anchors": {
-    "northWindmill": {
-      "azDeg": 337,
-      "hubAltDeg": 10,
-      "radiusDeg": 3.6
-    },
-    "northPumpjack": {
-      "azDeg": 21,
-      "pivotAltDeg": 0.4,
-      "spanDeg": 10
-    },
-    "burchSign": {
-      "azDeg": 208,
-      "altDeg": 22,
-      "heightDeg": 3
-    }
-  },
-  "alphaAudit": {
-    "components": 5,
-    "tiny": 0
-  }
+  "albedoBytes": 517360,
+  "maskBytes": 8665,
+  "posterBytes": 141294
 }

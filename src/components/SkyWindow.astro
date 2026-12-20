@@ -15,6 +15,7 @@ const isStandalone = variant === 'standalone';
   <div class="sky-v2__backdrop" data-sky-modal-backdrop hidden aria-hidden="true"></div>
 
   <div class="sky-v2__frame">
+    <div class="sky-v2__viewport">
     <div class="sky-v2__stage" data-sky-stage>
       <!-- Immediate painted HTML LCP & no-JS fallback (zero blank white box!) -->
       <img
@@ -34,7 +35,7 @@ const isStandalone = variant === 'standalone';
         data-sky-living-v2
         tabindex="0"
         role="img"
-        aria-label="Interactive downtown Breckenridge window. Drag or use arrow keys to look around, plus and minus to zoom, H for horizon, and U to look up."
+        aria-label="Illustrated downtown Breckenridge window. Press C to hide controls."
       ></canvas>
 
       <!-- Subtle Settle In corner clock overlay (only shown when Settle In is active) -->
@@ -43,13 +44,11 @@ const isStandalone = variant === 'standalone';
         <span class="sky-v2__settle-next" data-sky-settle-next></span>
       </div>
 
-      <!-- Discreet bottom-centered hover tooltip (never overlaps Burch rooftop B!) -->
-      <div class="sky-v2__hover-pill" data-sky-hover-pill hidden aria-live="polite"></div>
-
-      <!-- Quiet ephemeral notice (Field Notes, Postcard, Save chair, Wake Lock) -->
+      <!-- Status notices -->
       <div class="sky-v2__toast" data-sky-toast hidden role="status" aria-live="polite"></div>
     </div>
 
+    </div>
     <div class="sky-v2__chrome">
       <div class="sky-v2__dock">
         <div class="sky-v2__now">
@@ -57,7 +56,7 @@ const isStandalone = variant === 'standalone';
             <strong data-sky-clock>Breckenridge</strong>
             <span data-sky-weather></span>
           </div>
-          <button type="button" class="sky-v2__btn" data-sky-return-live hidden>Go live</button>
+          <button type="button" class="sky-v2__btn" data-sky-return-live hidden>Return to live</button>
         </div>
 
         <div class="sky-v2__places" role="group" aria-label="Window locations">
@@ -87,7 +86,7 @@ const isStandalone = variant === 'standalone';
             <button type="button" class="sky-v2__action" data-sky-expand-btn aria-expanded="false">Expand</button>
           )}
           <button type="button" class="sky-v2__action sky-v2__hide" data-sky-settle-btn aria-pressed="false"
-            title="Hide controls (C). Click the scene or press Escape to bring them back." aria-keyshortcuts="C">
+            title="Hide controls (C). Click the scene or press C to bring them back." aria-keyshortcuts="C">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3l18 18M9 5.5a11 11 0 0 1 13 6.5 15 15 0 0 1-3.5 4.2M6 6.8A15 15 0 0 0 2 12q5 9 14 6M10 10a3 3 0 0 0 4 4"/></svg>
             <span data-sky-hide-label>Hide controls</span>
           </button>
@@ -112,31 +111,19 @@ const isStandalone = variant === 'standalone';
             <button type="button" class="sky-v2__btn" data-sky-travel="day" aria-pressed="false" title="Follow the light from dawn to night">Follow the day</button>
           </div>
           <div class="sky-v2__scrub-row">
-            <label for={`sky-range-${variant}`} class="sky-v2__label">Texas sun</label>
-            <input id={`sky-range-${variant}`} class="sky-v2__range" type="range" min="0" max="1435" step="5" value="720" data-sky-minute-range aria-label="Preview Breckenridge sky by time of day (5-minute steps)" />
+            <label for={`sky-range-${variant}`} class="sky-v2__label">Time of day</label>
+            <input id={`sky-range-${variant}`} class="sky-v2__range" type="range" min="0" max="1435" step="5" value="720" data-sky-minute-range aria-label="Preview Breckenridge time of day in 5-minute steps" />
             <span class="sky-v2__scrub-readout" data-sky-minute-readout>Live time</span>
           </div>
-          <div class="sky-v2__row" role="group" aria-label="View and zoom">
+          <div class="sky-v2__row" role="group" aria-label="Scene controls">
             <button type="button" class="sky-v2__btn" data-sky-pause-btn aria-pressed="false">Pause</button>
-            <button type="button" class="sky-v2__btn" data-sky-preset="lookup" title="Look directly overhead (U)">Look up</button>
-            <button type="button" class="sky-v2__btn" data-sky-preset="sun">Sun</button>
-            <button type="button" class="sky-v2__btn" data-sky-preset="burch">Burch B</button>
-            <div class="sky-v2__zoom-group" role="group" aria-label="Zoom">
-              <button type="button" class="sky-v2__btn" data-sky-zoom-out aria-label="Zoom out">−</button>
-              <button type="button" class="sky-v2__btn" data-sky-zoom-readout aria-label="Reset zoom to 1.0x">1.0×</button>
-              <button type="button" class="sky-v2__btn" data-sky-zoom-in aria-label="Zoom in">+</button>
-            </div>
-          </div>
-          <div class="sky-v2__row">
-            <button type="button" class="sky-v2__btn" data-sky-paths-btn aria-pressed="false">Paths</button>
-            <button type="button" class="sky-v2__btn" data-sky-polaris-btn aria-pressed="false">Polaris check</button>
-            <button type="button" class="sky-v2__btn" data-sky-timelapse-btn>Watch last light</button>
+            <button type="button" class="sky-v2__btn" data-sky-timelapse-btn>Watch sunset</button>
             <button type="button" class="sky-v2__btn" data-sky-postcard-btn>Save postcard</button>
           </div>
           <div class="sky-v2__row sky-v2__tabs">
-            <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="tonight" aria-expanded="false">Tonight &amp; weather</button>
+            <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="tonight" aria-expanded="false">Weather &amp; tonight</button>
             <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="notes" aria-expanded="false">Field notes</button>
-            <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="settings" aria-expanded="false">Display &amp; sound</button>
+            <button type="button" class="sky-v2__btn" data-sky-drawer-toggle="settings" aria-expanded="false">Settings</button>
           </div>
       <!-- Drawer: Tonight & Weather -->
       <section class="sky-v2__drawer" data-sky-drawer="tonight" hidden aria-label="Tonight astronomy and Breckenridge weather">
@@ -167,11 +154,11 @@ const isStandalone = variant === 'standalone';
         </div>
       </section>
 
-      <!-- Drawer: Field Notes (accessible index of all discoveries & Easter eggs) -->
+      <!-- Field notes for the illustrated locations -->
       <section class="sky-v2__drawer" data-sky-drawer="notes" hidden aria-label="Breckenridge Field Notes">
         <h3>Field Notes</h3>
         <p class="sky-v2__meta">
-          Quiet seasonal and evening details tucked into the horizon. Seasonal ground tint is illustrated scenery.
+          Notes on the places and details in the illustrated views.
         </p>
         <ul class="sky-v2__notes-grid" data-sky-notes-list></ul>
       </section>
@@ -197,7 +184,7 @@ const isStandalone = variant === 'standalone';
           </label>
           <button type="button" class="sky-v2__btn" data-sky-audio-btn aria-pressed="false">Window sounds</button>
           <button type="button" class="sky-v2__btn" data-sky-wake-btn aria-pressed="false">Keep screen awake</button>
-          <button type="button" class="sky-v2__btn" data-sky-chair-btn>Remember this chair</button>
+          <button type="button" class="sky-v2__btn" data-sky-chair-btn>Save this view</button>
           <button type="button" class="sky-v2__btn" data-sky-forget-chair-btn hidden>Forget view</button>
         </div>
       </section>
@@ -273,6 +260,7 @@ const isStandalone = variant === 'standalone';
   .sky-v2__poster { z-index: 0; object-position: center 15%; }
   .sky-v2__gl { z-index: 1; }
   .sky-v2__living { z-index: 2; }
+  .sky-v2__living.is-over-detail { cursor: pointer; }
   .sky-v2__living:focus-visible {
     outline: 3px solid #f0b35e;
     outline-offset: -3px;
@@ -290,7 +278,7 @@ const isStandalone = variant === 'standalone';
     line-height: 1.35;
   }
   .sky-v2__dock, .sky-v2__actions, .sky-v2__places, .sky-v2__row,
-  .sky-v2__now, .sky-v2__scrub-row, .sky-v2__panel-head, .sky-v2__zoom-group {
+  .sky-v2__now, .sky-v2__scrub-row, .sky-v2__panel-head {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -376,8 +364,16 @@ const isStandalone = variant === 'standalone';
     flex-direction: column;
     background: #0e131d;
   }
-  .sky-v2:is(.is-expanded,.sky-v2--standalone) .sky-v2__stage {
+  .sky-v2:is(.is-expanded,.sky-v2--standalone) .sky-v2__viewport {
     flex: 1 1 auto;
+    min-height: 0;
+    container-type: size;
+  }
+  .sky-v2:is(.is-expanded,.sky-v2--standalone) .sky-v2__stage {
+    /* A very wide monitor can otherwise crop both the sign and the sidewalk. */
+    height: 100%;
+    max-width: 265cqh;
+    margin-inline: auto;
     aspect-ratio: auto;
     min-height: 0;
   }
@@ -393,7 +389,7 @@ const isStandalone = variant === 'standalone';
     box-shadow: 0 10px 42px #20140740;
     padding: 0 15px 12px;
   }
-  .sky-v2.is-controls-hidden :is(.sky-v2__chrome,.sky-v2__hover-pill,.sky-v2__toast) { display: none; }
+  .sky-v2.is-controls-hidden :is(.sky-v2__chrome,.sky-v2__toast) { display: none; }
   .sky-v2.is-controls-hidden .sky-v2__living { cursor: none; outline: none; }
   .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__dock {
     flex-wrap: wrap; gap: 6px;
@@ -531,7 +527,7 @@ const isStandalone = variant === 'standalone';
     cursor: pointer;
   }
   .sky-v2__list :global(.sky-v2__list-btn:hover) { background: #ede0c6; }
-  .sky-v2__list :global(.sky-v2__empty) { font-size: 0.82rem; color: #5b4b3d; }
+  .sky-v2__list li { font-size: 0.82rem; color: #5b4b3d; }
 
   .sky-v2__settings-grid {
     display: flex;
@@ -559,7 +555,6 @@ const isStandalone = variant === 'standalone';
     font-size: 0.76rem;
   }
 
-  .sky-v2__hover-pill,
   .sky-v2__toast {
     position: absolute;
     left: 50%;
@@ -604,6 +599,7 @@ const isStandalone = variant === 'standalone';
     font-weight: 600;
     letter-spacing: -0.02em;
   }
+
   .sky-v2__settle-next {
     font-family: var(--font-mono, monospace);
     font-size: 0.76rem;

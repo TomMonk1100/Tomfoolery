@@ -184,14 +184,14 @@ export function resolveReferenceBearing(featureId: string) {
 }
 
 /**
- * Scene anchors belong to independent 180-degree panoramas. Bearings are
+ * Scene anchors belong to independent illustrations. Bearings are
  * illustrative framing coordinates, with public geographic references retained
  * where appropriate.
  */
 export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   {
     id: 'ranch-north', viewId: 'ranch', label: 'North Ranch',
-    caption: 'Stephens County · Windmill & pumpjack',
+    caption: 'Stephens County · Windmill & cattle',
     centerAzDeg: 0, spanAzDeg: 64, baseAltDeg: -22, topAltDeg: 18,
     precisionClass: 'illustrative', occlusionOpaque: false,
   },
@@ -216,7 +216,7 @@ export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   },
   {
     id: 'burch-hotel-illust', viewId: 'town', label: 'Burch Hotel',
-    caption: 'Burch Hotel & the green B',
+    caption: 'First National Bank · Former Burch Hotel',
     centerAzDeg: 208, spanAzDeg: 18, baseAltDeg: -8, topAltDeg: 32,
     precisionClass: 'illustrative', geographicRefId: 'burch-hotel',
     isInteractive: true, occlusionOpaque: true,
@@ -267,7 +267,7 @@ export function anchorsForView(viewId: SceneViewId): readonly IllustratedAnchor[
 export const CAMERA_PRESETS: readonly CameraPreset[] = [
   {
     id: 'north', viewId: 'ranch', label: 'Ranch', shortLabel: 'Ranch',
-    title: 'Look toward ranchland, windmill, pumpjack & Polaris',
+    title: 'Look toward ranchland, windmill & Polaris',
     yawDeg: 0, pitchDeg: 4, subjectId: 'ranch-north',
     fitWidthDeg: 64, fitHeightDeg: 34, centerAltDeg: 2, isPrimaryNav: true,
   },

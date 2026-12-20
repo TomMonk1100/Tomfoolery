@@ -10,10 +10,10 @@ import sharp from 'sharp';
 const publicRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../public');
 const manifestDir = path.join(publicRoot, 'images/sunroom/windows');
 const windows = [
-  { id: 'ranch', center: 0, height: 1934 },
-  { id: 'homestead', center: 90, height: 1934 },
-  { id: 'town', center: 212, height: 1934 },
-  { id: 'bridge-study', center: 290, height: 1536 },
+  { id: 'ranch', center: 0, height: 940 },
+  { id: 'homestead', center: 90, height: 940 },
+  { id: 'town', center: 212, height: 940 },
+  { id: 'bridge-study', center: 290, height: 940 },
 ];
 const budgets = { albedo: 2 * 1024 * 1024, mask: 512 * 1024, poster: 180 * 1024 };
 let failures = 0;
@@ -107,25 +107,21 @@ async function validate({ id, center, height }) {
   const manifest = JSON.parse(await fs.readFile(path.join(manifestDir, `${id}.json`), 'utf8'));
   check(manifest.viewId === id, `viewId must be ${id}`);
   check(manifest.azMinDeg === center - 90, `azMinDeg must be ${center - 90}`);
-  check(manifest.azSpanDeg === 180 && manifest.wraps360 === false, 'projection must span 180 degrees without wrapping');
-  check(manifest.widthPx === 4096 && manifest.heightPx === height, `manifest dimensions must be 4096×${height}`);
+  check(manifest.azSpanDeg === 180 && manifest.wraps360 === false, 'sky reference sector must not wrap');
+  check(manifest.widthPx === 1672 && manifest.heightPx === height, `manifest dimensions must be 1672×${height}`);
   check(Number.isFinite(manifest.topAltDeg) && Number.isFinite(manifest.bottomAltDeg)
     && manifest.topAltDeg > manifest.bottomAltDeg, 'altitude bounds must be ordered');
 
   const albedo = await checkAsset(manifest, 'albedo');
   const mask = await checkAsset(manifest, 'mask');
   const poster = await checkAsset(manifest, 'poster');
-  check(albedo.meta.width === 4096 && albedo.meta.height === height && albedo.meta.hasAlpha,
+  check(albedo.meta.width === 1672 && albedo.meta.height === height && albedo.meta.hasAlpha,
     'albedo must have expected dimensions and alpha');
-  check(mask.meta.width === 2048 && mask.meta.height === height / 2, 'mask must be half-resolution');
+  check(mask.meta.width === 836 && mask.meta.height === height / 2, 'mask must be half-resolution');
   check(poster.meta.width === 1280 && poster.meta.height === 720, 'poster must be 1280×720');
-  if (id === 'bridge-study') {
-    check(manifest.bridgeSpline?.startAzDeg === 242 && manifest.bridgeSpline?.endAzDeg === 343,
-      'bridge spline endpoints must be 242° and 343°');
-    check(Number.isFinite(manifest.bridgeSpline?.startAltDeg) && Number.isFinite(manifest.bridgeSpline?.endAltDeg),
-      'bridge spline altitudes must be finite');
-  }
-  if (albedo.meta.width === 4096 && albedo.meta.height === height) await checkAlpha(albedo.file, 4096, height);
+  check(manifest.projection === 'flat' && manifest.horizon > .4 && manifest.horizon < .8,
+    'expected a flat illustration with a calibrated horizon');
+  if (albedo.meta.width === 1672 && albedo.meta.height === height) await checkAlpha(albedo.file, 1672, height);
 }
 
 for (const window of windows) {

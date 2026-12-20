@@ -1,40 +1,21 @@
 {
-  "version": "four-windows-1",
+  "version": "fixed-windows-2",
+  "projection": "flat",
   "viewId": "homestead",
+  "horizon": 0.48,
   "azMinDeg": 0,
   "azSpanDeg": 180,
   "wraps360": false,
   "topAltDeg": 40,
   "bottomAltDeg": -45,
-  "widthPx": 4096,
-  "heightPx": 1934,
-  "maskWidthPx": 2048,
-  "maskHeightPx": 967,
+  "widthPx": 1672,
+  "heightPx": 940,
+  "maskWidthPx": 836,
+  "maskHeightPx": 470,
   "albedo": "/images/sunroom/windows/homestead.webp",
   "mask": "/images/sunroom/windows/homestead-mask.png",
   "poster": "/images/sunroom/windows/homestead-poster.webp",
-  "albedoBytes": 1832108,
-  "maskBytes": 43209,
-  "posterBytes": 160946,
-  "anchors": {
-    "northWindmill": {
-      "azDeg": 337,
-      "hubAltDeg": 10,
-      "radiusDeg": 3.6
-    },
-    "northPumpjack": {
-      "azDeg": 21,
-      "pivotAltDeg": 0.4,
-      "spanDeg": 10
-    },
-    "burchSign": {
-      "azDeg": 208,
-      "altDeg": 22,
-      "heightDeg": 3
-    }
-  },
-  "alphaAudit": {
-    "components": 7,
-    "tiny": 0
-  }
+  "albedoBytes": 826314,
+  "maskBytes": 9008,
+  "posterBytes": 182266
 }

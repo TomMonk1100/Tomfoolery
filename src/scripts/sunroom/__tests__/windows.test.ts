@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampWindowYaw, scheduledWindow, windowForAzimuth, WINDOW_CENTERS, WANDER_DWELL_MS } from '../sky/windows';
+import { paintingFrame, clampWindowYaw, scheduledWindow, windowForAzimuth, WINDOW_CENTERS, WANDER_DWELL_MS } from '../sky/windows';
 
 describe('Sky window navigation', () => {
   it('maps bearings to the closest panorama across north', () => {
@@ -33,5 +33,21 @@ describe('Sky window navigation', () => {
     expect(scheduledWindow('day', 0, 8, 17, 'town')).toBe('bridge-study');
     expect(scheduledWindow('day', 0, -8, 19, 'town')).toBe('town');
     expect(scheduledWindow('day', 0, -20, 22, 'town')).toBe('ranch');
+  });
+});
+
+describe('Fixed illustration framing', () => {
+  it.each([[1280,720],[390,844],[3440,1440],[5120,1440]])('covers %i by %i without stretching', (w,h) => {
+    // Match the stage's 265cqh upper bound for extra wide monitors.
+    w = Math.min(w, 2.65 * h);
+    const rect = paintingFrame(w,h);
+    expect(rect.w / rect.h).toBeCloseTo(16/9);
+    expect(rect.x).toBeLessThanOrEqual(0);
+    expect(rect.y).toBeLessThanOrEqual(0);
+    expect(rect.x+rect.w).toBeGreaterThanOrEqual(w);
+    expect(rect.y+rect.h).toBeGreaterThanOrEqual(h);
+    expect(rect.x+rect.w*.5).toBeCloseTo(w*.5);
+    expect(rect.y+rect.h*.335).toBeGreaterThan(0);
+    expect(rect.y+rect.h*.86).toBeLessThan(h);
   });
 });

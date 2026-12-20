@@ -2,13 +2,13 @@
  * Unified Breckenridge Sky Window Engine (v2) — Phases 4, 5, 6, 7 & 8.
  *
  * Orchestrates:
- * - WebGL2 atmosphere and a single bounded panorama and mask for the active view
- * - Preloaded view transitions and field-of-view-aware camera limits
+ * - WebGL2 atmosphere and a single flat landscape and mask for the active view
+ * - Preloaded view transitions with fixed compositions
  * - Fresh Canvas 2D fallback element on WebGL2 unavailable (NEVER glCanvas.getContext('2d')!)
- * - Living Breckenridge overlay (windmill, pumpjack, two-stage Burch B, lantern/moth, Scout/Theo, traffic, fireflies, wildlife, birds, meteor)
+ * - Living Breckenridge overlay (windmill, Burch B, lantern/moth, Scout/Theo, traffic, fireflies, birds, meteor)
  * - Lazy on-demand Celestial Guide overlay (paths OFF by default, zero allocation when off!)
  * - Demand-driven SkyFrameScheduler (60/30 active, 12 calm settled, 0 paused/hidden/offscreen/reduced-motion)
- * - Unified pointer/touch/keyboard camera input (`camera-v2.ts` + `input.ts`)
+ * - Pointer hit testing for scene discoveries
  * - Optional Web Audio ambient soundscape (strictly OFF by default)
  * - Seeded QuietEventScheduler + Field Notes triggers + Remember this chair + Postcard PNG export
  * - Coalesced Open-Meteo weather client (`effectiveWeather` suppressed over Preview/Light Study!)
@@ -52,20 +52,18 @@ import {
   type BreckenridgeWeatherSnapshot,
 } from '../../sky/weather-client';
 import { SkyAmbientAudio } from './audio';
-import { WINDOW_CENTERS, clampWindowYaw, scheduledWindow, windowForAzimuth, type TravelMode } from './windows';
+import { paintingFrame, WINDOW_CENTERS, scheduledWindow, windowForAzimuth, type TravelMode } from './windows';
 import {
   azAltToDir,
   createRectilinearCamera,
   horizonPitchForRatio,
   projectDirection,
   screenToAzAlt,
-  slerpDirection,
-  dirToAzAlt,
   type RectilinearCamera,
 } from './camera-v2';
 import { CelestialGuideOverlay } from './celestial-overlay';
 import { FIELD_NOTES, QuietEventScheduler, type FieldNoteEntry } from './events';
-import { createSkyInputController, type InteractionSurfaceMode } from './input';
+import type { InteractionSurfaceMode } from './input';
 import {
   CAMERA_PRESETS,
   compassLabelFromYaw,
@@ -74,9 +72,7 @@ import {
 } from './landmarks';
 import {
   LivingBreckenridgeLayer,
-  type BridgeSplineSpec,
   type LivingMeteor,
-  type TownAnchorSet,
 } from './living-v2';
 import {
   createSkyWorldRenderer,
@@ -88,9 +84,6 @@ import { computeSkyLighting, gmstRadians, resolveSkyWeather, type SkyWeatherStat
 
 export interface SavedChairView {
   viewId: SceneViewId;
-  yawDeg: number;
-  pitchDeg: number;
-  zoom: number;
 }
 
 export interface TonightEventRow {
@@ -163,6 +156,7 @@ export interface SkyEngineOptions {
 
 interface TownManifestJson {
   version: string;
+  horizon: number;
   viewId: SceneViewId;
   azMinDeg: number;
   azSpanDeg: number;
@@ -174,8 +168,6 @@ interface TownManifestJson {
   albedo: string;
   mask: string;
   poster: string;
-  anchors?: TownAnchorSet;
-  bridgeSpline?: BridgeSplineSpec;
 }
 
 const SAVED_CHAIR_KEY = 'tomfoolery:sky-chair-windows';
@@ -195,32 +187,13 @@ function readTravelMode(): TravelMode {
   }
 }
 
-const DEFAULT_TOWN_ANCHORS: TownAnchorSet = {
-  northWindmill: { azDeg: 337, hubAltDeg: 10, radiusDeg: 3.6 },
-  northPumpjack: { azDeg: 21, pivotAltDeg: 0.4, spanDeg: 10 },
-  burchSign: { azDeg: 208.0, altDeg: 20.02, heightDeg: 2.8 },
-};
-const DEFAULT_BRIDGE_SPLINE: BridgeSplineSpec = {
-  startAzDeg: 242,
-  startAltDeg: -3.6,
-  endAzDeg: 343,
-  endAltDeg: -1.3,
-};
-
 function readSavedChair(): SavedChairView | null {
   try {
     const raw = localStorage.getItem(SAVED_CHAIR_KEY);
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<SavedChairView>;
-    if (!isSceneViewId(p.viewId) || typeof p.yawDeg !== 'number' || typeof p.pitchDeg !== 'number') {
-      return null;
-    }
-    return {
-      viewId: p.viewId,
-      yawDeg: p.yawDeg,
-      pitchDeg: p.pitchDeg,
-      zoom: typeof p.zoom === 'number' ? p.zoom : 1.0,
-    };
+    if (!isSceneViewId(p.viewId)) return null;
+    return { viewId: p.viewId };
   } catch {
     return null;
   }
@@ -325,7 +298,6 @@ export class SkyWindowEngine {
   private readonly events = new QuietEventScheduler(75_000);
   private readonly scheduler: SkyFrameScheduler;
   private readonly weatherClient: BreckenridgeWeatherClient;
-  private readonly input: ReturnType<typeof createSkyInputController>;
 
   private renderer: SkyWorldRenderer | null = null;
   private fallback2dCanvas: HTMLCanvasElement | null = null;
@@ -337,17 +309,6 @@ export class SkyWindowEngine {
   private yawDeg = 212;
   private pitchDeg = 4;
   private zoom = 1.0;
-  private velYaw = 0;
-  private velPitch = 0;
-  private lastMotionFrameMs: number | null = null;
-  private animPose: {
-    startDir: { x: number; y: number; z: number };
-    endDir: { x: number; y: number; z: number };
-    startZoom: number;
-    endZoom: number;
-    startedMs: number;
-    durationMs: number;
-  } | null = null;
 
   private width = 800;
   private height = 420;
@@ -356,15 +317,10 @@ export class SkyWindowEngine {
 
   private activeManifest: TownManifestJson | null = null;
   private activeImage: HTMLImageElement | null = null;
-  private fallbackSource: ImageData | null = null;
-  private fallbackPixels: ImageData | null = null;
-  private fallbackSurface: HTMLCanvasElement | null = null;
-  private fallbackKey = '';
   private switchGeneration = 0;
   private requestedView: SceneViewId | null = null;
   private wanderStartedMs = Date.now();
   private travelPausedAtMs: number | null = null;
-  private activePointers = new Set<number>();
   private travelRetryAfterMs = 0;
   private travelTimer: number | null = null;
   private initialLoadRetryTimer: number | null = null;
@@ -434,22 +390,15 @@ export class SkyWindowEngine {
       );
     }
 
-    // Restore saved chair pose (always opens on live time, never old preview!)
+    // Remember only the selected scene. Its composition is always fixed.
     const saved = readSavedChair();
-    if (opts.initialView) {
-      this.viewId = opts.initialView;
-      this.yawDeg = WINDOW_CENTERS[this.viewId];
-    } else if (saved) {
-      this.viewId = saved.viewId;
-      this.yawDeg = saved.yawDeg;
-      this.pitchDeg = saved.pitchDeg;
-      this.zoom = saved.zoom;
-    }
+    this.viewId = opts.initialView ?? saved?.viewId ?? 'town';
+    this.yawDeg = WINDOW_CENTERS[this.viewId];
+    this.zoom = 1;
 
     this.width = Math.max(1, Math.round(opts.host.clientWidth || 800));
     this.height = Math.max(1, Math.round(opts.host.clientHeight || 420));
     this.dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
-    this.yawDeg = this.clampYawForView(this.yawDeg);
     this.currentCam = this.buildCamera();
 
     this.guides = new CelestialGuideOverlay(opts.host);
@@ -482,60 +431,20 @@ export class SkyWindowEngine {
       },
     });
 
-    // Keep automatic transitions out of an active gesture, including while
-    // an asynchronously loaded panorama is waiting to be committed.
-    this.livingCanvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button === 0) this.activePointers.add(e.pointerId);
-    }, { capture: true, signal: this.ac.signal });
-    const releasePointer = (e: PointerEvent) => this.activePointers.delete(e.pointerId);
-    window.addEventListener('pointerup', releasePointer, { capture: true, signal: this.ac.signal });
-    window.addEventListener('pointercancel', releasePointer, { capture: true, signal: this.ac.signal });
-    this.livingCanvas.addEventListener('lostpointercapture', releasePointer, { signal: this.ac.signal });
-    window.addEventListener('blur', () => this.activePointers.clear(), { signal: this.ac.signal });
-
-    this.input = createSkyInputController(
-      this.livingCanvas,
-      {
-        getCamera: () => this.currentCam,
-        getSurfaceMode: () => this.surfaceMode,
-        onPanDelta: (dYaw, dPitch) => {
-          this.yawDeg = this.clampYawForView(this.yawDeg + dYaw);
-          this.pitchDeg = Math.max(this.currentCam.minPitchDeg, Math.min(90, this.pitchDeg + dPitch));
-          this.scheduler.invalidate(350);
-        },
-        onSetInertia: (vy, vp) => {
-          this.velYaw = vy;
-          this.velPitch = vp;
-          this.lastMotionFrameMs = performance.now();
-          if (Math.abs(vy) > 0.2 || Math.abs(vp) > 0.2) this.scheduler.invalidate(900);
-        },
-        onCancelAnimation: () => {
-          this.animPose = null;
-          this.velYaw = 0;
-          this.velPitch = 0;
-        },
-        onZoomStep: (mult) => {
-          this.zoom = Math.max(this.currentCam.minZoom, Math.min(this.currentCam.maxZoom, this.zoom * mult));
-          this.yawDeg = this.clampYawForView(this.yawDeg);
-          this.scheduler.invalidate(250);
-        },
-        onResetZoom: () => {
-          this.zoom = 1.0;
-          this.yawDeg = this.clampYawForView(this.yawDeg);
-          this.scheduler.invalidate(250);
-        },
-        onResetHome: () => this.goToPreset('west'),
-        onLevelHorizon: () => {
-          this.pitchDeg = horizonPitchForRatio(this.height, this.currentCam.baseVFovDeg, 0.62);
-          this.scheduler.invalidate(300);
-        },
-        onLookUpStep: () => this.lookUp(),
-        onHoverMove: (x, y) => this.handleHover(x, y),
-        onPrimaryClick: (x, y) => this.handlePrimaryClick(x, y),
-        onInteractionActivity: () => {},
-      },
-      this.ac.signal
-    );
+    // Scene interaction uses native clicks and pointer movement without camera gestures.
+    const pointerPosition = (e: MouseEvent) => {
+      const rect = this.livingCanvas.getBoundingClientRect();
+      return { x: (e.clientX - rect.left) * this.width / rect.width, y: (e.clientY - rect.top) * this.height / rect.height };
+    };
+    this.livingCanvas.addEventListener('pointermove', (e) => {
+      const { x, y } = pointerPosition(e);
+      this.handleHover(x, y);
+    }, { signal: this.ac.signal });
+    this.livingCanvas.addEventListener('pointerleave', () => this.handleHover(null, null), { signal: this.ac.signal });
+    this.livingCanvas.addEventListener('click', (e) => {
+      const { x, y } = pointerPosition(e);
+      this.handlePrimaryClick(x, y);
+    }, { signal: this.ac.signal });
 
     this.weatherClient = new BreckenridgeWeatherClient((res) => {
       this.weatherSnapshot = res.snapshot;
@@ -624,13 +533,17 @@ export class SkyWindowEngine {
     return 'auto';
   }
 
-  private clampYawForView(yaw: number): number {
-    const cam = createRectilinearCamera(this.width, this.height, this.dpr, yaw, this.pitchDeg, this.zoom);
-    return clampWindowYaw(this.viewId, yaw, cam.hFovDeg);
-  }
-
   private buildCamera(): RectilinearCamera {
-    return createRectilinearCamera(this.width, this.height, this.dpr, this.yawDeg, this.pitchDeg, this.zoom);
+    // The sky meets each painted skyline even when wide displays crop the foreground.
+    const horizon = this.activeManifest?.viewId === this.viewId ? this.activeManifest.horizon : .53;
+    const frame = paintingFrame(this.width, this.height);
+    const screenHorizon = (frame.y + horizon * frame.h) / this.height;
+    const base = createRectilinearCamera(this.width, this.height, this.dpr, WINDOW_CENTERS[this.viewId], 0, 1);
+    const pitch = horizonPitchForRatio(this.height, base.baseVFovDeg, screenHorizon);
+    this.yawDeg = WINDOW_CENTERS[this.viewId];
+    this.pitchDeg = pitch;
+    this.zoom = 1;
+    return createRectilinearCamera(this.width, this.height, this.dpr, this.yawDeg, pitch, 1);
   }
 
   private syncSize(): void {
@@ -641,7 +554,6 @@ export class SkyWindowEngine {
     this.width = w;
     this.height = h;
     this.dpr = dpr;
-    this.yawDeg = this.clampYawForView(this.yawDeg);
     this.currentCam = this.buildCamera();
     const bw = this.currentCam.backingWidth;
     const bh = this.currentCam.backingHeight;
@@ -694,9 +606,8 @@ export class SkyWindowEngine {
     this.renderer?.clearActiveTiles();
     this.renderer?.setAtlasImages(image, mask, spec);
     this.activeManifest = manifest;
+    this.currentCam = this.buildCamera();
     this.activeImage = image;
-    this.fallbackSource = null;
-    this.fallbackKey = '';
     if (this.posterImg) {
       this.posterImg.src = manifest.poster;
       this.posterImg.hidden = !this.contextLost;
@@ -748,7 +659,6 @@ export class SkyWindowEngine {
 
   setSurfaceMode(mode: InteractionSurfaceMode): void {
     this.surfaceMode = mode;
-    this.input.syncTouchPolicy();
     this.scheduler.invalidate(100);
   }
 
@@ -788,28 +698,23 @@ export class SkyWindowEngine {
   }
 
   /** Public navigation is a manual selection and leaves automatic travel. */
-  switchView(next: SceneViewId, pose?: { yawDeg: number; pitchDeg: number; zoom?: number }): void {
+  switchView(next: SceneViewId, _pose?: { yawDeg: number; pitchDeg: number; zoom?: number }): void {
     if (!isSceneViewId(next)) return;
     this.setTravelMode('stay');
-    this.requestView(next, pose);
+    this.requestView(next);
   }
 
-  private requestView(next: SceneViewId, pose?: { yawDeg: number; pitchDeg: number; zoom?: number }, onCommit?: () => void, automatic = false): void {
+  private requestView(next: SceneViewId, onCommit?: () => void, automatic = false): void {
     this.cancelPendingSwitch();
     const generation = this.switchGeneration;
     if (this.viewId === next) {
-      this.animateTo(
-        pose?.yawDeg ?? WINDOW_CENTERS[next],
-        pose?.pitchDeg ?? ({ ranch: 3, homestead: 1, town: 4, 'bridge-study': 1 }[next]),
-        pose?.zoom ?? 1
-      );
       onCommit?.();
       return;
     }
     this.requestedView = next;
     void this.loadViewAssets(next).then((assets) => {
       if (this.disposed || generation !== this.switchGeneration) return;
-      const blocked = () => this.activePointers.size > 0 || (automatic && this.scheduler.getStats().paused);
+      const blocked = () => automatic && this.scheduler.getStats().paused;
       const beginTransition = () => {
         this.pendingSwitchTimer = null;
         if (this.disposed || generation !== this.switchGeneration) return;
@@ -829,13 +734,7 @@ export class SkyWindowEngine {
           return;
         }
         this.viewId = next;
-        this.zoom = pose?.zoom ?? 1;
-        this.pitchDeg = pose?.pitchDeg ?? ({ ranch: 3, homestead: 1, town: 4, 'bridge-study': 1 }[next]);
-        this.yawDeg = this.clampYawForView(pose?.yawDeg ?? WINDOW_CENTERS[next]);
         this.currentCam = this.buildCamera();
-        this.animPose = null;
-        this.velYaw = 0;
-        this.velPitch = 0;
         this.events.clearActive();
         this.lastActiveEventId = null;
         this.speechBubble = null;
@@ -860,51 +759,31 @@ export class SkyWindowEngine {
 
   private updateTravel(utcMs: number, sunAltDeg: number, hour24: number): void {
     if (this.travelMode === 'stay' || this.requestedView || !this.activeManifest ||
-      this.activePointers.size || this.scheduler.getStats().paused || Date.now() < this.travelRetryAfterMs) return;
+      this.scheduler.getStats().paused || Date.now() < this.travelRetryAfterMs) return;
     const time = this.travelMode === 'wander' ? Date.now() - this.wanderStartedMs : utcMs;
     const next = scheduledWindow(this.travelMode, time, sunAltDeg, hour24, this.viewId);
-    if (next !== this.viewId) this.requestView(next, undefined, undefined, true);
+    if (next !== this.viewId) this.requestView(next, undefined, true);
   }
 
   goToPreset(presetId: string): void {
-    const p = CAMERA_PRESETS.find((x) => x.id === presetId);
-    if (!p) return;
-    this.setTravelMode('stay');
-    if (p.viewId !== this.viewId) {
-      this.switchView(p.viewId, p);
-      return;
-    }
-    this.animateTo(p.yawDeg, p.pitchDeg, 1.0);
+    const preset = CAMERA_PRESETS.find((x) => x.id === presetId);
+    if (preset) this.switchView(preset.viewId);
   }
 
-  aimAtAzAlt(azDeg: number, altDeg: number, zoom = 1.15): void {
-    const targetView = windowForAzimuth(azDeg);
-    const pitchDeg = Math.max(this.currentCam.minPitchDeg, Math.min(90, altDeg));
-    if (targetView !== this.viewId && Math.abs((((this.clampYawForView(azDeg) - azDeg) % 360) + 540) % 360 - 180) > 1) {
-      this.switchView(targetView, { yawDeg: azDeg, pitchDeg, zoom });
-      return;
-    }
-    this.animateTo(azDeg, pitchDeg, zoom);
+  // Existing navigation controls can select a scene without moving its composition.
+  aimAtAzAlt(azDeg: number, _altDeg: number, _zoom = 1): void {
+    this.switchView(windowForAzimuth(azDeg));
   }
 
-  lookUp(): void {
-    this.animateTo(this.yawDeg, 90, 1.0);
-  }
+  lookUp(): void {}
 
   faceSun(): void {
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
     const sun = sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-    this.aimAtAzAlt(sun.azimuth, Math.max(2, sun.altitude), 1.0);
+    this.aimAtAzAlt(sun.azimuth, sun.altitude);
   }
 
-  setZoom(nextZoom: number): void {
-    this.animPose = null;
-    this.zoom = Math.max(this.currentCam.minZoom, Math.min(this.currentCam.maxZoom, nextZoom));
-    this.yawDeg = this.clampYawForView(this.yawDeg);
-    this.currentCam = this.buildCamera();
-    this.scheduler.invalidate(250);
-    this.emitUi(true);
-  }
+  setZoom(_nextZoom: number): void {}
 
   setPreviewMinutes(minutesFromMidnight: number): void {
     const nowParts = getZoneWallParts(new Date(), BRECKENRIDGE_TZ);
@@ -963,8 +842,6 @@ export class SkyWindowEngine {
     this.timelapseToUtcMs = sunsetUtc + 45 * 60_000;
     this.timelapseStartMs = performance.now();
     this.timelapseActive = true;
-    const sunset = sunPosition(new Date(sunsetUtc), BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-    this.switchView('bridge-study', { yawDeg: sunset.azimuth, pitchDeg: 6, zoom: 1 });
     this.scheduler.invalidate(13_000);
     this.emitUi(true);
   }
@@ -993,8 +870,7 @@ export class SkyWindowEngine {
   setPolarisCheck(enabled: boolean): void {
     this.polarisCheck = enabled;
     if (enabled) {
-      if (this.viewId !== 'ranch') this.switchView('ranch', { yawDeg: 0, pitchDeg: 32 });
-      else this.animateTo(0, 32, 1.0);
+      if (this.viewId !== 'ranch') this.switchView('ranch');
     }
     this.scheduler.invalidate(120);
     this.emitUi(true);
@@ -1014,12 +890,7 @@ export class SkyWindowEngine {
   }
 
   rememberChair(): boolean {
-    const ok = writeSavedChair({
-      viewId: this.viewId,
-      yawDeg: +this.yawDeg.toFixed(1),
-      pitchDeg: +this.pitchDeg.toFixed(1),
-      zoom: +this.zoom.toFixed(2),
-    });
+    const ok = writeSavedChair({ viewId: this.viewId });
     this.emitUi(true);
     return ok;
   }
@@ -1032,16 +903,16 @@ export class SkyWindowEngine {
   triggerFieldNote(noteId: string): void {
     const note = FIELD_NOTES.find((n) => n.id === noteId);
     if (!note) return;
-    const poses: Record<string, { view: SceneViewId; yawDeg: number; pitchDeg: number; zoom: number }> = {
-      'b-comes-on': { view: 'town', yawDeg: 208, pitchDeg: 12, zoom: 1.15 },
-      'last-warm-patch': { view: 'homestead', yawDeg: 90.7, pitchDeg: -8.5, zoom: 1.05 },
-      'moth-duty': { view: 'homestead', yawDeg: 82.7, pitchDeg: -9.2, zoom: 1.05 },
-      'wildlife-patrol': { view: 'homestead', yawDeg: 90.7, pitchDeg: -8.5, zoom: 1.05 },
-      'scout-knows-road': { view: 'homestead', yawDeg: 90.7, pitchDeg: -8.5, zoom: 1.05 },
-      'late-pickup': { view: 'town', yawDeg: 237, pitchDeg: 2, zoom: 1 },
-      'light-still-on': { view: 'town', yawDeg: 234, pitchDeg: 4, zoom: 1.18 },
-      'crossing-guard': { view: 'bridge-study', yawDeg: 290, pitchDeg: 1, zoom: 1 },
-      'north-star-lesson': { view: 'ranch', yawDeg: 0, pitchDeg: 32.8, zoom: 1 },
+    const noteViews: Record<string, SceneViewId> = {
+      'b-comes-on': 'town',
+      'last-warm-patch': 'homestead',
+      'moth-duty': 'homestead',
+      'wildlife-patrol': 'homestead',
+      'scout-knows-road': 'homestead',
+      'late-pickup': 'town',
+      'light-still-on': 'town',
+      'crossing-guard': 'bridge-study',
+      'north-star-lesson': 'ranch',
     };
     const finish = () => {
       if (note.id === 'north-star-lesson') {
@@ -1054,10 +925,10 @@ export class SkyWindowEngine {
       this.onDiscoveryNote?.(note);
       this.scheduler.invalidate(800);
     };
-    const pose = poses[noteId];
-    if (pose) {
+    const view = noteViews[noteId];
+    if (view) {
       this.setTravelMode('stay');
-      this.requestView(pose.view, pose, finish);
+      this.requestView(view, finish);
     } else {
       finish();
     }
@@ -1095,30 +966,6 @@ export class SkyWindowEngine {
     return new Promise((resolve) => out.toBlob((blob) => resolve(blob), 'image/png'));
   }
 
-  private animateTo(targetYaw: number, targetPitch: number, targetZoom: number): void {
-    const startDir = azAltToDir(this.yawDeg, this.pitchDeg);
-    const endDir = azAltToDir(this.clampYawForView(targetYaw), Math.max(-12, Math.min(90, targetPitch)));
-    this.velYaw = 0;
-    this.velPitch = 0;
-    if (this.prefersReducedMotion) {
-      this.yawDeg = this.clampYawForView(targetYaw);
-      this.pitchDeg = Math.max(this.currentCam.minPitchDeg, Math.min(90, targetPitch));
-      this.zoom = Math.max(this.currentCam.minZoom, Math.min(this.currentCam.maxZoom, targetZoom));
-      this.animPose = null;
-      this.scheduler.invalidate(80);
-      return;
-    }
-    this.animPose = {
-      startDir,
-      endDir,
-      startZoom: this.zoom,
-      endZoom: Math.max(this.currentCam.minZoom, Math.min(this.currentCam.maxZoom, targetZoom)),
-      startedMs: performance.now(),
-      durationMs: 650,
-    };
-    this.scheduler.invalidate(750);
-  }
-
   private showSpeech(text: string, azDeg: number, altDeg: number, durationMs = 4200): void {
     this.speechBubble = { text, azDeg, altDeg, untilMs: Date.now() + durationMs };
     this.scheduler.invalidate(durationMs + 200);
@@ -1139,6 +986,7 @@ export class SkyWindowEngine {
   private handleHover(x: number | null, y: number | null): void {
     if (x === null || y === null) {
       if (this.hoveredText !== null) {
+        this.livingCanvas.classList.remove('is-over-detail');
         this.hoveredText = null;
         this.emitUi(true);
       }
@@ -1152,6 +1000,7 @@ export class SkyWindowEngine {
       }
     }
     if (found !== this.hoveredText) {
+      this.livingCanvas.classList.toggle('is-over-detail', !!found);
       this.hoveredText = found;
       this.emitUi(true);
     }
@@ -1232,29 +1081,6 @@ export class SkyWindowEngine {
 
   private renderFrame(nowPerfMs: number): void {
     if (this.disposed) return;
-    const motionDt = this.lastMotionFrameMs === null ? 1 / 60 :
-      Math.max(0, Math.min(0.1, (nowPerfMs - this.lastMotionFrameMs) / 1000));
-    this.lastMotionFrameMs = nowPerfMs;
-
-    // 1. Advance smooth camera animation or inertia
-    if (this.animPose) {
-      const t = Math.min(1, (nowPerfMs - this.animPose.startedMs) / this.animPose.durationMs);
-      const ease = t * t * (3 - 2 * t);
-      const dir = slerpDirection(this.animPose.startDir, this.animPose.endDir, ease);
-      const azAlt = dirToAzAlt(dir, this.yawDeg);
-      this.yawDeg = this.clampYawForView(azAlt.azDeg);
-      this.pitchDeg = Math.max(this.currentCam.minPitchDeg, Math.min(90, azAlt.altDeg));
-      this.zoom = this.animPose.startZoom + (this.animPose.endZoom - this.animPose.startZoom) * ease;
-      if (t >= 1) this.animPose = null;
-    } else if (Math.abs(this.velYaw) > 0.05 || Math.abs(this.velPitch) > 0.05) {
-      const dt = motionDt;
-      this.yawDeg = this.clampYawForView(this.yawDeg + this.velYaw * dt);
-      this.pitchDeg = Math.max(this.currentCam.minPitchDeg, Math.min(90, this.pitchDeg + this.velPitch * dt));
-      const damp = Math.pow(0.08, dt);
-      this.velYaw *= damp;
-      this.velPitch *= damp;
-    }
-
     // 2. Bounded "Watch the last light" time-lapse
     if (this.timelapseActive) {
       const p = Math.min(1, (nowPerfMs - this.timelapseStartMs) / 12_000);
@@ -1262,9 +1088,6 @@ export class SkyWindowEngine {
       this.clock.setPreviewInstant(utc, false);
       if (p >= 1) this.timelapseActive = false;
     }
-
-    this.yawDeg = this.clampYawForView(this.yawDeg);
-    this.currentCam = this.buildCamera();
 
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
     const wxRaw: SkyWeatherState | null = snap.weather
@@ -1315,7 +1138,7 @@ export class SkyWindowEngine {
 
     // Poll quiet autonomous event scheduler (wait 20s after mount so opening view stays calm & quiet!)
     const wallParts = getZoneWallParts(date, BRECKENRIDGE_TZ);
-    this.updateTravel(snap.utcMs, sun.altitude, wallParts.hour);
+    if (snap.mode === 'live') this.updateTravel(snap.utcMs, sun.altitude, wallParts.hour);
     const dateKey = `${wallParts.year}-${String(wallParts.month).padStart(2, '0')}-${String(wallParts.day).padStart(2, '0')}`;
     const activeEvt =
       wallNowMs - this.mountWallMs >= 20_000
@@ -1363,7 +1186,7 @@ export class SkyWindowEngine {
     const lCtx = this.livingCanvas.getContext('2d');
     if (lCtx) {
       const bubble =
-        this.speechBubble && wallNowMs < this.speechBubble.untilMs
+        this.speechBubble && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
           ? {
               text: this.speechBubble.text,
               azDeg: this.speechBubble.azDeg,
@@ -1386,8 +1209,6 @@ export class SkyWindowEngine {
         nowMs: wallNowMs,
         month1to12: wallParts.month,
         prefersReducedMotion: this.prefersReducedMotion,
-        anchors: this.activeManifest?.anchors ?? DEFAULT_TOWN_ANCHORS,
-        bridgeSpline: this.activeManifest?.bridgeSpline ?? DEFAULT_BRIDGE_SPLINE,
         activeEventId: activeEvt?.id ?? null,
         mothResting: this.mothResting,
         konamiFireflyUntilMs: this.konamiFireflyUntilMs,
@@ -1561,63 +1382,12 @@ export class SkyWindowEngine {
     if (!img || !manifest) return;
     if (this.posterImg) this.posterImg.hidden = true;
 
-    // Reproject the bounded equirectangular image through the same camera rays
-    // used by the WebGL renderer. A modest buffer keeps the fallback responsive.
-    if (!this.fallbackSource) {
-      const source = document.createElement('canvas');
-      source.width = Math.min(1536, img.naturalWidth);
-      source.height = Math.max(1, Math.round(source.width * img.naturalHeight / img.naturalWidth));
-      const srcCtx = source.getContext('2d', { willReadFrequently: true });
-      if (!srcCtx) return;
-      srcCtx.drawImage(img, 0, 0, source.width, source.height);
-      this.fallbackSource = srcCtx.getImageData(0, 0, source.width, source.height);
-    }
-    const rw = Math.max(1, Math.min(560, Math.round(w)));
-    const rh = Math.max(1, Math.round(rw * h / w));
-    if (!this.fallbackSurface || this.fallbackSurface.width !== rw || this.fallbackSurface.height !== rh) {
-      this.fallbackSurface = document.createElement('canvas');
-      this.fallbackSurface.width = rw;
-      this.fallbackSurface.height = rh;
-      this.fallbackPixels = new ImageData(rw, rh);
-      this.fallbackKey = '';
-    }
-    const out = this.fallbackPixels;
-    const surfaceCtx = this.fallbackSurface.getContext('2d');
-    if (!out || !surfaceCtx) return;
-    const cam = this.currentCam;
-    const key = [this.viewId, cam.yawDeg, cam.pitchDeg, cam.zoom, rw, rh, Math.round(day * 100)].join(':');
-    if (key !== this.fallbackKey) {
-      this.fallbackKey = key;
-      const src = this.fallbackSource;
-      const d = out.data;
-      d.fill(0);
-      const rad = Math.PI / 180;
-      for (let y = 0; y < rh; y++) {
-        const cy = (0.5 - (y + 0.5) / rh) * cam.height / cam.focalPx;
-        for (let x = 0; x < rw; x++) {
-          const cx = ((x + 0.5) / rw - 0.5) * cam.width / cam.focalPx;
-          const dx = cam.forward.x + cx * cam.right.x + cy * cam.up.x;
-          const dy = cam.forward.y + cx * cam.right.y + cy * cam.up.y;
-          const dz = cam.forward.z + cx * cam.right.z + cy * cam.up.z;
-          const az = Math.atan2(dx, dz) / rad;
-          const alt = Math.atan2(dy, Math.hypot(dx, dz)) / rad;
-          const offset = ((az - manifest.azMinDeg) % 360 + 360) % 360;
-          const v = (manifest.topAltDeg - alt) / (manifest.topAltDeg - manifest.bottomAltDeg);
-          if (offset > manifest.azSpanDeg || v < 0) continue;
-          const sx = Math.min(src.width - 1, Math.floor(offset / manifest.azSpanDeg * src.width));
-          const sy = Math.min(src.height - 1, Math.floor(v * src.height));
-          const si = (sy * src.width + sx) * 4;
-          const di = (y * rw + x) * 4;
-          const shade = 0.46 + day * 0.54;
-          d[di] = src.data[si] * shade;
-          d[di + 1] = src.data[si + 1] * shade;
-          d[di + 2] = src.data[si + 2] * shade;
-          d[di + 3] = src.data[si + 3];
-        }
-      }
-      surfaceCtx.putImageData(out, 0, 0);
-    }
-    ctx.drawImage(this.fallbackSurface, 0, 0, w, h);
+    const {x,y,w: paintW,h: paintH} = paintingFrame(w,h);
+    const shade = 0.46 + day * 0.54;
+    ctx.save();
+    ctx.filter = `brightness(${shade})`;
+    ctx.drawImage(img, x, y, paintW, paintH);
+    ctx.restore();
   }
 
   destroy(): void {
@@ -1635,7 +1405,6 @@ export class SkyWindowEngine {
     this.resizeObs?.disconnect();
     this.weatherClient.dispose();
     this.scheduler.dispose();
-    this.input.destroy();
     this.audio.dispose();
     this.guides.releaseCanvas?.();
     this.renderer?.destroy();
@@ -1645,8 +1414,5 @@ export class SkyWindowEngine {
     this.switchGeneration++;
     this.activeManifest = null;
     this.activeImage = null;
-    this.fallbackSource = null;
-    this.fallbackPixels = null;
-    this.fallbackSurface = null;
   }
 }

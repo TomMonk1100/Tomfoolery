@@ -1,29 +1,21 @@
 {
-  "version": "four-windows-1",
+  "version": "fixed-windows-2",
+  "projection": "flat",
   "viewId": "bridge-study",
+  "horizon": 0.47,
   "azMinDeg": 200,
   "azSpanDeg": 180,
   "wraps360": false,
-  "topAltDeg": 28,
-  "bottomAltDeg": -28,
-  "widthPx": 4096,
-  "heightPx": 1536,
-  "albedo": "/images/sunroom/v2/bridge-albedo-v2.webp",
-  "mask": "/images/sunroom/v2/bridge-mask-v2.png",
-  "poster": "/images/sunroom/v2/bridge-poster-v2.webp",
-  "albedoBytes": 799640,
-  "maskBytes": 35317,
-  "posterBytes": 107854,
-  "alphaAudit": {
-    "components": 1,
-    "tiny": 0
-  },
-  "bridgeSpline": {
-    "startAzDeg": 242,
-    "startAltDeg": -3.6,
-    "endAzDeg": 343,
-    "endAltDeg": -1.3
-  },
-  "maskWidthPx": 2048,
-  "maskHeightPx": 768
+  "topAltDeg": 40,
+  "bottomAltDeg": -45,
+  "widthPx": 1672,
+  "heightPx": 940,
+  "maskWidthPx": 836,
+  "maskHeightPx": 470,
+  "albedo": "/images/sunroom/windows/bridge-study.webp",
+  "mask": "/images/sunroom/windows/bridge-study-mask.png",
+  "poster": "/images/sunroom/windows/bridge-study-poster.webp",
+  "albedoBytes": 487528,
+  "maskBytes": 46600,
+  "posterBytes": 130336
 }

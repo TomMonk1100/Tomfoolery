@@ -1,3 +1,4 @@
+import { paintingFrame } from './windows';
 /**
  * Single-Context WebGL2 World Renderer (v2) for the Breckenridge Sky Window.
  *
@@ -728,7 +729,7 @@ void main() {
 `;
 
 // ---------------------------------------------------------------------------
-// Pass 4: World-Space Illustrated Panorama, Companion Masks, Water & Apron
+// Pass 4: Screen-space illustrated landscape, companion mask and water
 // ---------------------------------------------------------------------------
 const ATLAS_FRAG = `#version 300 es
 precision highp float;
@@ -737,23 +738,11 @@ out vec4 fragColor;
 ${GLSL_CAMERA_AND_MATH}
 
 uniform sampler2D u_atlas;
+uniform vec4 u_painting;
 uniform sampler2D u_mask;
 uniform sampler2D u_skyLut;
-uniform int u_tileCount;
-uniform sampler2D u_tile0;
-uniform sampler2D u_tile1;
-uniform sampler2D u_tile2;
-uniform sampler2D u_tileMask0;
-uniform sampler2D u_tileMask1;
-uniform sampler2D u_tileMask2;
-uniform vec3 u_tileBounds0; // (azMinDeg, azSpanDeg, gutterDeg)
-uniform vec3 u_tileBounds1;
-uniform vec3 u_tileBounds2;
-uniform vec3 u_tileHasMask; // 1.0 if slot carries its own companion mask, else 0.0 (never map 360° mask onto 60° tile UV!)
 uniform int u_useRgbm;
 uniform int u_hasMask;
-uniform vec4 u_atlasBounds; // (azMinDeg, azSpanDeg, topAltDeg, bottomAltDeg)
-uniform int u_wraps360;
 
 uniform float u_sunAltRad;
 uniform float u_sunAzRad;
@@ -782,147 +771,18 @@ vec3 sampleSkyLutSimple(vec3 dir) {
   return u_useRgbm == 1 ? t.rgb * t.a * 6.0 : t.rgb;
 }
 
-float hashAp(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-float noiseAp(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hashAp(i), hashAp(i + vec2(1.0, 0.0)), u.x),
-    mix(hashAp(i + vec2(0.0, 1.0)), hashAp(i + vec2(1.0, 1.0)), u.x),
-    u.y
-  );
-}
-float fbmAp(vec2 p) {
-  float v = 0.0, a = 0.5;
-  mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
-    v += a * noiseAp(p);
-    p = rot * p * 2.04 + vec2(13.7, 29.1);
-    a *= 0.5;
-  }
-  return v;
-}
-
 void main() {
   vec3 ray = fragToWorldRay(gl_FragCoord.xy);
   vec2 azAlt = rayToAzAltDeg(ray);
   float az = azAlt.x;
   float alt = azAlt.y;
 
-  float azMin = u_atlasBounds.x;
-  float azSpan = u_atlasBounds.y;
-  float topAlt = u_atlasBounds.z;
-  float botAlt = u_atlasBounds.w;
-
-  // Continuous unwrapped azimuth offset for derivative-safe mip sampling (textureGrad)
-  float dAz = az - azMin;
-  if (u_wraps360 == 1) {
-    dAz = mod(dAz, 360.0);
-    if (dAz < 0.0) dAz += 360.0;
-  } else {
-    if (dAz > 180.0) dAz -= 360.0;
-    if (dAz < -180.0) dAz += 360.0;
-  }
-
-  float uRaw = dAz / max(azSpan, 1.0);
-  float vRaw = (topAlt - alt) / max(topAlt - botAlt, 1.0);
-
-  // Compute screen-space gradients UNCONDITIONALLY BEFORE any early return (strict GLSL ES 3.00!)
-  vec2 gradX = dFdx(vec2(uRaw, vRaw));
-  vec2 gradY = dFdy(vec2(uRaw, vRaw));
-  if (abs(gradX.x) > 0.5) gradX.x = 0.0;
-  if (abs(gradY.x) > 0.5) gradY.x = 0.0;
-  float uSamp = u_wraps360 == 1 ? fract(uRaw) : clamp(uRaw, 0.0, 1.0);
-  float vClamped = clamp(vRaw, 0.0, 1.0);
-  vec4 tex = textureGrad(u_atlas, vec2(uSamp, vClamped), gradX, gradY);
-  vec4 mask = u_hasMask == 1
-    ? textureGrad(u_mask, vec2(uSamp, vClamped), gradX, gradY)
-    : vec4(0.0, 0.0, 0.5, 0.35);
-
-  // Override seamlessly with matching 68 px/deg progressive tile (with wrapped 0.5° gutter!)
-  if (u_tileCount > 0 && u_wraps360 == 1 && vRaw >= 0.0 && vRaw <= 1.0) {
-    float azW = mod(az, 360.0);
-    if (azW < 0.0) azW += 360.0;
-
-    float d0 = mod(azW - u_tileBounds0.x + 360.0, 360.0);
-    if (d0 >= 0.0 && d0 < u_tileBounds0.y) {
-      float tot0 = u_tileBounds0.y + u_tileBounds0.z * 2.0;
-      float tu0 = (d0 + u_tileBounds0.z) / tot0;
-      float s0 = 360.0 / tot0;
-      tex = textureGrad(u_tile0, vec2(tu0, vClamped), vec2(gradX.x * s0, gradX.y), vec2(gradY.x * s0, gradY.y));
-      mask = u_tileHasMask.x > 0.5
-        ? textureGrad(u_tileMask0, vec2(tu0, vClamped), vec2(gradX.x * s0, gradX.y), vec2(gradY.x * s0, gradY.y))
-        : vec4(0.0, 0.0, 0.5, 0.35);
-    } else if (u_tileCount > 1) {
-      float d1 = mod(azW - u_tileBounds1.x + 360.0, 360.0);
-      if (d1 >= 0.0 && d1 < u_tileBounds1.y) {
-        float tot1 = u_tileBounds1.y + u_tileBounds1.z * 2.0;
-        float tu1 = (d1 + u_tileBounds1.z) / tot1;
-        float s1 = 360.0 / tot1;
-        tex = textureGrad(u_tile1, vec2(tu1, vClamped), vec2(gradX.x * s1, gradX.y), vec2(gradY.x * s1, gradY.y));
-        mask = u_tileHasMask.y > 0.5
-          ? textureGrad(u_tileMask1, vec2(tu1, vClamped), vec2(gradX.x * s1, gradX.y), vec2(gradY.x * s1, gradY.y))
-          : vec4(0.0, 0.0, 0.5, 0.35);
-      } else if (u_tileCount > 2) {
-        float d2 = mod(azW - u_tileBounds2.x + 360.0, 360.0);
-        if (d2 >= 0.0 && d2 < u_tileBounds2.y) {
-          float tot2 = u_tileBounds2.y + u_tileBounds2.z * 2.0;
-          float tu2 = (d2 + u_tileBounds2.z) / tot2;
-          float s2 = 360.0 / tot2;
-          tex = textureGrad(u_tile2, vec2(tu2, vClamped), vec2(gradX.x * s2, gradX.y), vec2(gradY.x * s2, gradY.y));
-          mask = u_tileHasMask.z > 0.5
-            ? textureGrad(u_tileMask2, vec2(tu2, vClamped), vec2(gradX.x * s2, gradX.y), vec2(gradY.x * s2, gradY.y))
-            : vec4(0.0, 0.0, 0.5, 0.35);
-        }
-      }
-    }
-  }
-
-  // Blend the last strip of painted ground into the procedural foreground
-  // before the atlas ends. Both surfaces receive the same scene lighting.
+  // DOM images are uploaded without UNPACK_FLIP_Y_WEBGL, so texture v=0
+  // addresses the original painting's top row. WebGL fragments start at bottom left.
+  vec2 artUv = (fragToCssPx(gl_FragCoord.xy) - u_painting.xy) / u_painting.zw;
+  vec4 tex = texture(u_atlas, artUv);
+  vec4 mask = u_hasMask == 1 ? texture(u_mask, artUv) : vec4(0.0, 0.0, 0.5, 0.35);
   vec3 albedo = srgbToLinear(tex.rgb);
-  if (alt < botAlt + 4.0 && u_unlitMode == 0) {
-    float dropDeg = botAlt - alt;
-    float depthT = smoothstep(0.0, 28.0, dropDeg);
-
-    // Isotropic 2D multi-octave painted limestone/prairie-grass texture in angular coords
-    vec2 wp = vec2(az * 0.34, alt * 0.34);
-    float wLarge = fbmAp(wp * 0.90);
-    float wMid = fbmAp(wp * 2.4 + vec2(4.3, -2.1));
-    float wFine = noiseAp(wp * 6.2 + vec2(wMid * 1.4, -wMid * 0.9));
-    float tuft = noiseAp(wp * 11.5);
-
-    vec3 dryStraw = srgbToLinear(vec3(0.84, 0.74, 0.56));
-    vec3 warmOchre = srgbToLinear(vec3(0.73, 0.59, 0.41));
-    vec3 sageScrub = srgbToLinear(vec3(0.56, 0.54, 0.39));
-    vec3 limeStone = srgbToLinear(vec3(0.89, 0.85, 0.76));
-
-    vec3 wash = mix(warmOchre, dryStraw, smoothstep(0.28, 0.72, wLarge));
-    wash = mix(wash, sageScrub, smoothstep(0.58, 0.84, wMid) * 0.38);
-    wash = mix(wash, limeStone, smoothstep(0.74, 0.92, wFine) * 0.28);
-    // Carry actual grass strokes below the atlas instead of a smooth noise floor.
-    float fieldV = 0.915 + 0.069 * sin(dropDeg * 0.32 + wLarge * 2.1);
-    float fieldU = uSamp + (wFine - 0.5) * 0.006 + 0.015 * wMid;
-    vec3 field = srgbToLinear(textureLod(u_atlas, vec2(fieldU, fieldV), 0.0).rgb);
-    wash = mix(wash, field, 0.83) * (0.90 + 0.16 * tuft);
-
-    float fadeToWash = smoothstep(-4.0, 0.0, dropDeg + wMid * 1.8);
-    albedo = mix(albedo, wash * mix(1.0, 0.74, depthT), fadeToWash);
-    mask = mix(mask, vec4(0.0, 0.0, 0.5, 0.55), fadeToWash);
-    tex.a = mix(tex.a, 1.0, fadeToWash);
-  } else if (vRaw < 0.0 || vRaw > 1.0) {
-    fragColor = vec4(0.0);
-    return;
-  }
-  if (u_wraps360 == 0 && (uRaw < 0.0 || uRaw > 1.0)) {
-    fragColor = vec4(0.0);
-    return;
-  }
 
   if (tex.a < 0.008) {
     fragColor = vec4(0.0);
@@ -1041,6 +901,8 @@ void main() {
     col += vec3(0.55, 0.28, 0.06) * emissiveMask * u_emissiveLevel * 0.26;
   }
 
+  float tube = (1.0 - smoothstep(0.06, 0.49, mask.b)) * u_emissiveLevel;
+  col += vec3(0.18, 2.2, 0.54) * tube;
   fragColor = vec4(max(col, vec3(0.0)) * tex.a * u_hdrGain, tex.a);
 }
 `;
@@ -1389,12 +1251,9 @@ export function createSkyWorldRenderer(
       ...camNames, 'u_cloudMap', 'u_cloudSqrtPack', 'u_hdrGain',
     ]);
     uAtlas = cacheUniforms(atlasProg, [
-      ...camNames, 'u_atlas', 'u_mask', 'u_skyLut',
-      'u_tileCount', 'u_tile0', 'u_tile1', 'u_tile2',
-      'u_tileMask0', 'u_tileMask1', 'u_tileMask2',
-      'u_tileBounds0', 'u_tileBounds1', 'u_tileBounds2', 'u_tileHasMask',
+      ...camNames, 'u_painting', 'u_atlas', 'u_mask', 'u_skyLut',
       'u_useRgbm', 'u_hasMask',
-      'u_atlasBounds', 'u_wraps360', 'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
+      'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
       'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
       'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_emissiveLevel',
       'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
@@ -1781,12 +1640,14 @@ export function createSkyWorldRenderer(
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
 
-      // 4. Illustrated Panorama + Data Mask + Water + Apron
+      // 4. Screen-space landscape + data mask + water
       if (atlasUploaded && atlasTex) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(atlasProg);
         bindCamUniforms(uAtlas, camera);
+        const frame = paintingFrame(camera.width, camera.height);
+        gl.uniform4f(uAtlas.u_painting, frame.x, frame.y, frame.w, frame.h);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, atlasTex);
         gl.uniform1i(uAtlas.u_atlas, 0);
@@ -1797,43 +1658,8 @@ export function createSkyWorldRenderer(
         gl.bindTexture(gl.TEXTURE_2D, lutTex);
         gl.uniform1i(uAtlas.u_skyLut, 2);
 
-        const activeSlots = activeTileIds
-          .map((id) => tileCache.get(id))
-          .filter((x): x is UploadedTile => Boolean(x))
-          .slice(0, 3);
-        gl.uniform1i(uAtlas.u_tileCount, activeSlots.length);
-        for (let k = 0; k < 3; k++) {
-          const slot = activeSlots[k];
-          gl.activeTexture(gl.TEXTURE3 + k);
-          gl.bindTexture(gl.TEXTURE_2D, slot ? slot.tex : atlasTex);
-          gl.uniform1i(uAtlas[`u_tile${k}`], 3 + k);
-          gl.activeTexture(gl.TEXTURE6 + k);
-          gl.bindTexture(gl.TEXTURE_2D, slot?.maskTex ?? maskTex ?? atlasTex);
-          gl.uniform1i(uAtlas[`u_tileMask${k}`], 6 + k);
-          gl.uniform3f(
-            uAtlas[`u_tileBounds${k}`],
-            slot ? slot.azMinDeg : -999,
-            slot ? slot.azSpanDeg : 0,
-            slot ? slot.gutterDeg : 0
-          );
-        }
-        gl.uniform3f(
-          uAtlas.u_tileHasMask,
-          activeSlots[0]?.maskTex ? 1.0 : 0.0,
-          activeSlots[1]?.maskTex ? 1.0 : 0.0,
-          activeSlots[2]?.maskTex ? 1.0 : 0.0
-        );
-
         gl.uniform1i(uAtlas.u_useRgbm, lutUsesFloat ? 0 : 1);
         gl.uniform1i(uAtlas.u_hasMask, hasMask ? 1 : 0);
-        gl.uniform4f(
-          uAtlas.u_atlasBounds,
-          atlasSpec.azMinDeg,
-          atlasSpec.azSpanDeg,
-          atlasSpec.topAltDeg,
-          atlasSpec.bottomAltDeg
-        );
-        gl.uniform1i(uAtlas.u_wraps360, atlasSpec.wraps360 ? 1 : 0);
         gl.uniform1f(uAtlas.u_sunAltRad, sunAltRad);
         gl.uniform1f(uAtlas.u_sunAzRad, sunAzRad);
         gl.uniform1f(uAtlas.u_moonAltRad, moonAltRad);
