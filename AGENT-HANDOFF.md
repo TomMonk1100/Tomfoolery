@@ -107,7 +107,9 @@ If `/archive` returns anything other than 30, or `/api/scores` is not 200,
 **Family section (retired Dec 20, 2026):** the `/family` tree, its password
 gate, and the `family:check` / `family:fetch` tooling were removed from the
 repo and the live site. The full section is archived outside the repo at
-`~/workspace/tomfoolery-archive/family-section-2026-12-20/` on Tom's machine.
+`~/workspace/tomfoolery-archive/family-section-2026-12-20/` on Tom's machine;
+the import notes and record scans are at
+`~/workspace/tomfoolery-archive/family-import-research-2026-12-20/`.
 Do not rebuild or re-add any of it without Tom's explicit say-so.
 
 Astro 7 + Tailwind 4. Static output. Node ≥ 22.12.

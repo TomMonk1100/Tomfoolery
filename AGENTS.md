@@ -30,6 +30,9 @@ The `/family` section was removed from the site and the repo on
 Dec 20, 2026. The full section — pages, gate, tooling, and the
 `family:check` / `family:fetch` scripts — is archived outside the repo at
 `~/workspace/tomfoolery-archive/family-section-2026-12-20/` on Tom's machine.
+The genealogy import notes and record scans that fed the section are
+archived separately at
+`~/workspace/tomfoolery-archive/family-import-research-2026-12-20/`.
 Do not recreate family pages or tooling without Tom's explicit say-so.
 Do not open the unrelated ignored `HANDOFF.md`.
 
