@@ -39,7 +39,7 @@ const debugArg = process.argv.find((a) => a.startsWith('--debug-out='));
 const DEBUG_DIR = debugArg ? debugArg.split('=')[1] : null;
 if (DEBUG_DIR) fs.mkdirSync(DEBUG_DIR, { recursive: true });
 
-const INK = '#3b2b20';
+const INK = '#4a3829';
 const TILE_COUNT = 6;
 const TILE_SPAN_DEG = 60;
 const TILE_GUTTER_DEG = 0.5; // 0.5° real wrapped neighbor pixels on each side (zero seam filtering!)
@@ -48,12 +48,29 @@ const TILE_H = 2048;
 const TILE_MASK_W = 2048;
 const TILE_MASK_H = 1024;
 
-async function loadKeyedTrimmed(filename, opts = {}) {
+async function loadKeyedTrimmed(filename, opts = {}, upperHoleCutoffFrac = 0) {
   const { data, info } = await sharp(path.join(RAW_DIR, filename))
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
   const keyed = keyWhiteBackground(data, info.width, info.height, opts);
+  // Targeted upper-canopy hole clearing: removes pure white sky trapped between tree leaves
+  // WITHOUT punching holes in cream clapboard, limestone walls, or brick facades below!
+  if (upperHoleCutoffFrac > 0) {
+    const maxY = Math.floor(info.height * upperHoleCutoffFrac);
+    for (let y = 0; y < maxY; y++) {
+      for (let x = 0; x < info.width; x++) {
+        const i = (y * info.width + x) * 4;
+        if (keyed[i + 3] < 200) continue;
+        const r = keyed[i], g = keyed[i + 1], b = keyed[i + 2];
+        const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+        const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        if (lum >= 242 && maxC - minC <= 14) {
+          keyed[i + 3] = 0;
+        }
+      }
+    }
+  }
   const bounds = getOpaqueBounds(keyed, info.width, info.height, 14, 6);
   const cropped = await sharp(keyed, {
     raw: { width: info.width, height: info.height, channels: 4 },
@@ -234,205 +251,9 @@ function addWindowGlow(canvas, cw, ch, mask, mw, mh, box, fracX, fracY, fracW, f
 // Precision Hand-Inked Architectural, Mechanical & Native Texas Botanical SVGs
 // ---------------------------------------------------------------------------
 
-function buildDerrickSvg(targetW, targetH) {
-  const cx = targetW * 0.5;
-  const topW = targetW * 0.14;
-  const botW = targetW * 0.68;
-  const yTop = targetH * 0.08;
-  const yBot = targetH * 0.945;
-  const tiers = 9;
-  const steel = '#5a6357';
-  const lines = [];
-  const xL = (t) => cx - (topW + (botW - topW) * Math.pow(t, 1.08)) * 0.5;
-  const xR = (t) => cx + (topW + (botW - topW) * Math.pow(t, 1.08)) * 0.5;
-  const yAt = (t) => yTop + (yBot - yTop) * t;
-
-  // Compact weathered limestone-concrete footings grounded gently into dust tufts (Phase 3B polish!)
-  const fH = targetH * 0.032;
-  const fW = targetW * 0.105;
-  lines.push(
-    `<rect x="${xL(1) - fW * 0.45}" y="${yBot - 2}" width="${fW}" height="${fH}" rx="2" fill="#c7bba6" stroke="${INK}" stroke-width="1.8" stroke-opacity="0.72"/>`,
-    `<rect x="${xR(1) - fW * 0.55}" y="${yBot - 2}" width="${fW}" height="${fH}" rx="2" fill="#c7bba6" stroke="${INK}" stroke-width="1.8" stroke-opacity="0.72"/>`,
-    `<rect x="${cx - fW * 0.48}" y="${yBot - 1}" width="${fW * 0.96}" height="${fH * 0.85}" rx="2" fill="#b8ac98" stroke="${INK}" stroke-width="1.6" stroke-opacity="0.68"/>`
-  );
-  for (let i = 0; i < tiers; i++) {
-    const t0 = i / tiers, t1 = (i + 1) / tiers;
-    const xl0 = xL(t0), xr0 = xR(t0), y0 = yAt(t0);
-    const xl1 = xL(t1), xr1 = xR(t1), y1 = yAt(t1);
-    const sw = (2.4 + t1 * 1.9) * (targetW / 123);
-    lines.push(
-      `<line x1="${xl0}" y1="${y0}" x2="${xr0}" y2="${y0}" stroke="${steel}" stroke-width="${sw + 1.2}"/>`,
-      `<line x1="${xl0}" y1="${y0}" x2="${xr0}" y2="${y0}" stroke="${INK}" stroke-width="${sw * 0.62}"/>`,
-      `<line x1="${xl0}" y1="${y0}" x2="${xr1}" y2="${y1}" stroke="${steel}" stroke-width="${sw * 0.78}"/>`,
-      `<line x1="${xr0}" y1="${y0}" x2="${xl1}" y2="${y1}" stroke="${steel}" stroke-width="${sw * 0.78}"/>`,
-      `<line x1="${xl0}" y1="${y0}" x2="${xr1}" y2="${y1}" stroke="${INK}" stroke-width="${sw * 0.46}"/>`,
-      `<line x1="${xr0}" y1="${y0}" x2="${xl1}" y2="${y1}" stroke="${INK}" stroke-width="${sw * 0.46}"/>`
-    );
-  }
-  const s = targetW / 123;
-  lines.push(
-    `<line x1="${cx - topW * 0.25}" y1="${yTop}" x2="${cx - botW * 0.22}" y2="${yBot}" stroke="#6f7568" stroke-width="${2.0 * s}" opacity="0.72"/>`,
-    `<line x1="${cx + topW * 0.25}" y1="${yTop}" x2="${cx + botW * 0.22}" y2="${yBot}" stroke="#6f7568" stroke-width="${2.0 * s}" opacity="0.72"/>`,
-    `<line x1="${xL(0)}" y1="${yTop}" x2="${xL(1)}" y2="${yBot}" stroke="${steel}" stroke-width="${6.5 * s}" stroke-linecap="round"/>`,
-    `<line x1="${xR(0)}" y1="${yTop}" x2="${xR(1)}" y2="${yBot}" stroke="${steel}" stroke-width="${6.5 * s}" stroke-linecap="round"/>`,
-    `<line x1="${xL(0)}" y1="${yTop}" x2="${xL(1)}" y2="${yBot}" stroke="${INK}" stroke-width="${2.2 * s}" stroke-linecap="round"/>`,
-    `<line x1="${xR(0)}" y1="${yTop}" x2="${xR(1)}" y2="${yBot}" stroke="${INK}" stroke-width="${2.2 * s}" stroke-linecap="round"/>`
-  );
-  const py = yAt(0.32), pL = xL(0.32) - 12 * s, pR = xR(0.32) + 12 * s;
-  lines.push(
-    `<rect x="${pL}" y="${py - 6 * s}" width="${pR - pL}" height="${9 * s}" fill="#6f6659" stroke="${INK}" stroke-width="${1.9 * s}"/>`,
-    `<line x1="${pL}" y1="${py - 18 * s}" x2="${pR}" y2="${py - 18 * s}" stroke="${INK}" stroke-width="${1.6 * s}"/>`,
-    `<line x1="${pL}" y1="${py - 18 * s}" x2="${pL}" y2="${py - 6 * s}" stroke="${INK}" stroke-width="${1.6 * s}"/>`,
-    `<line x1="${pR}" y1="${py - 18 * s}" x2="${pR}" y2="${py - 6 * s}" stroke="${INK}" stroke-width="${1.6 * s}"/>`
-  );
-  const cw = topW * 1.45;
-  lines.push(
-    `<rect x="${cx - cw * 0.5}" y="${yTop - 10 * s}" width="${cw}" height="${18 * s}" rx="1" fill="#4f564c" stroke="${INK}" stroke-width="${2.0 * s}"/>`,
-    `<path d="M${cx - cw * 0.35},${yTop - 10 * s} L${cx},${yTop - 30 * s} L${cx + cw * 0.35},${yTop - 10 * s}" fill="none" stroke="${INK}" stroke-width="${2.0 * s}"/>`,
-    `<circle cx="${cx}" cy="${yTop - 34 * s}" r="${5.2 * s}" fill="#9c3f32" stroke="${INK}" stroke-width="${1.8 * s}"/>`,
-    `<rect x="${xL(1) + 16 * s}" y="${yBot - 28 * s}" width="${botW * 0.42}" height="${30 * s}" fill="#8b7d6b" stroke="${INK}" stroke-width="${1.9 * s}"/>`,
-    `<line x1="${xL(1) + 12 * s}" y1="${yBot - 28 * s}" x2="${xL(1) + 16 * s + botW * 0.42 + 4 * s}" y2="${yBot - 35 * s}" stroke="${INK}" stroke-width="${2.1 * s}"/>`
-  );
-  return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${targetW}" height="${targetH}" viewBox="0 0 ${targetW} ${targetH}">${lines.join('')}</svg>`,
-    beaconRel: { x: cx / targetW, y: (yTop - 34 * s) / targetH },
-  };
-}
-
-function buildWaterTowerSvg(targetW, targetH) {
-  const s = targetW / 141;
-  const cx = targetW * 0.5;
-  const tankRx = targetW * 0.39;
-  const tankRy = targetH * 0.165;
-  const tankCy = targetH * 0.255;
-  const bowlBotY = tankCy + tankRy * 1.16;
-  const groundY = targetH * 0.945;
-  const legTop = [-0.82, -0.45, -0.14, 0.14, 0.45, 0.82].map((f) => cx + f * tankRx * 0.92);
-  const legBot = [-1.02, -0.58, -0.19, 0.19, 0.58, 1.02].map((f) => cx + f * tankRx * 0.96);
-
-  const legs = [];
-  for (let i = 0; i < 3; i++) {
-    const t0 = i / 3, t1 = (i + 1) / 3;
-    const y0 = bowlBotY + (groundY - bowlBotY) * t0;
-    const y1 = bowlBotY + (groundY - bowlBotY) * t1;
-    const xl0 = legTop[0] + (legBot[0] - legTop[0]) * t0;
-    const xr0 = legTop[5] + (legBot[5] - legTop[5]) * t0;
-    const xl1 = legTop[0] + (legBot[0] - legTop[0]) * t1;
-    const xr1 = legTop[5] + (legBot[5] - legTop[5]) * t1;
-    legs.push(
-      `<line x1="${xl0}" y1="${y0}" x2="${xr0}" y2="${y0}" stroke="#9aa6af" stroke-width="${2.4 * s}"/>`,
-      `<line x1="${xl0}" y1="${y0}" x2="${xr0}" y2="${y0}" stroke="${INK}" stroke-width="${1.1 * s}"/>`,
-      `<line x1="${xl0}" y1="${y0}" x2="${xr1}" y2="${y1}" stroke="#7e8b95" stroke-width="${1.2 * s}" opacity="0.72"/>`,
-      `<line x1="${xr0}" y1="${y0}" x2="${xl1}" y2="${y1}" stroke="#7e8b95" stroke-width="${1.2 * s}" opacity="0.72"/>`
-    );
-  }
-  legs.push(`<rect x="${cx - 10 * s}" y="${bowlBotY - 12 * s}" width="${20 * s}" height="${groundY - bowlBotY + 12 * s}" fill="url(#riserGrad)" stroke="${INK}" stroke-width="${1.8 * s}"/>`);
-  for (let i = 0; i < 6; i++) {
-    const outer = i === 0 || i === 5;
-    legs.push(
-      `<line x1="${legTop[i]}" y1="${tankCy + tankRy * 0.45}" x2="${legBot[i]}" y2="${groundY}" stroke="#c2cbd1" stroke-width="${(outer ? 8 : 6) * s}" stroke-linecap="round"/>`,
-      `<line x1="${legTop[i]}" y1="${tankCy + tankRy * 0.45}" x2="${legBot[i]}" y2="${groundY}" stroke="${INK}" stroke-width="${(outer ? 2.0 : 1.4) * s}" stroke-linecap="round"/>`,
-      `<rect x="${legBot[i] - 7 * s}" y="${groundY - 3 * s}" width="${14 * s}" height="${10 * s}" rx="1.5" fill="#c7bba6" stroke="${INK}" stroke-width="${1.6 * s}" stroke-opacity="0.78"/>`
-    );
-  }
-
-  const word = 'BRECKENRIDGE';
-  const weights = word.split('').map((c) => (c === 'I' ? 0.56 : c === 'E' || c === 'R' || c === 'K' ? 0.96 : 1.0));
-  const totalW = weights.reduce((a, b) => a + b, 0);
-  let acc = 0;
-  const glyphEls = word.split('').map((ch, idx) => {
-    const center = acc + weights[idx] * 0.5;
-    acc += weights[idx];
-    const u = (center / totalW) * 2 - 1;
-    const gx = cx + u * tankRx * 0.78;
-    const gy = tankCy + 4 * s + (1 - u * u) * tankRy * 0.09;
-    const rot = -u * 5.0;
-    return `<text x="${gx.toFixed(1)}" y="${gy.toFixed(1)}" text-anchor="middle" font-family="Space Grotesk, Helvetica Neue, Arial, sans-serif" font-weight="600" font-size="${Math.round(targetW * 0.068)}" fill="#3a332b" transform="rotate(${rot.toFixed(2)} ${gx.toFixed(1)} ${gy.toFixed(1)})">${ch}</text>`;
-  }).join('');
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${targetW}" height="${targetH}" viewBox="0 0 ${targetW} ${targetH}">
-    <defs>
-      <linearGradient id="tankGrad" x1="0" y1="0" x2="1" y2="0.18">
-        <stop offset="0%" stop-color="#f2ecdf"/><stop offset="46%" stop-color="#e3e4df"/>
-        <stop offset="80%" stop-color="#c4cac9"/><stop offset="100%" stop-color="#a5afb2"/>
-      </linearGradient>
-      <linearGradient id="riserGrad" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#e4dfd4"/><stop offset="65%" stop-color="#bfc5c4"/><stop offset="100%" stop-color="#96a0a2"/>
-      </linearGradient>
-      <filter id="paperGrain" x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="${(0.065 / s).toFixed(4)}" numOctaves="3" seed="11" result="n"/>
-        <feColorMatrix type="matrix" values="0 0 0 0 0.44 0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 0.16 0" in="n" result="grain"/>
-        <feComposite in="grain" in2="SourceAlpha" operator="in" result="clippedGrain"/>
-        <feBlend in="SourceGraphic" in2="clippedGrain" mode="multiply"/>
-      </filter>
-    </defs>
-    ${legs.join('')}
-    <line x1="${cx}" y1="${tankCy - tankRy - 22 * s}" x2="${cx}" y2="${tankCy - tankRy + 2 * s}" stroke="${INK}" stroke-width="${2.0 * s}"/>
-    <circle cx="${cx}" cy="${tankCy - tankRy - 24 * s}" r="${3.8 * s}" fill="#c2c8c5" stroke="${INK}" stroke-width="${1.5 * s}"/>
-    <g filter="url(#paperGrain)">
-      <ellipse cx="${cx}" cy="${tankCy}" rx="${tankRx}" ry="${tankRy}" fill="url(#tankGrad)" stroke="${INK}" stroke-width="${2.1 * s}"/>
-      <path d="M${cx - tankRx * 1.07},${tankCy + tankRy * 0.25} Q${cx},${tankCy + tankRy * 0.44} ${cx + tankRx * 1.07},${tankCy + tankRy * 0.25}" fill="none" stroke="#96a0a3" stroke-width="${5.6 * s}"/>
-      <path d="M${cx - tankRx * 1.07},${tankCy + tankRy * 0.25} Q${cx},${tankCy + tankRy * 0.44} ${cx + tankRx * 1.07},${tankCy + tankRy * 0.25}" fill="none" stroke="${INK}" stroke-width="${1.7 * s}"/>
-      <path d="M${cx - tankRx * 1.06},${tankCy + tankRy * 0.14} Q${cx},${tankCy + tankRy * 0.33} ${cx + tankRx * 1.06},${tankCy + tankRy * 0.14}" fill="none" stroke="${INK}" stroke-width="${1.15 * s}"/>
-      <path d="M${cx - tankRx * 0.94},${tankCy - tankRy * 0.32} Q${cx},${tankCy - tankRy * 0.18} ${cx + tankRx * 0.94},${tankCy - tankRy * 0.32}" fill="none" stroke="#7d8688" stroke-width="${1.0 * s}" opacity="0.52"/>
-      ${glyphEls}
-    </g>
-  </svg>`;
-}
-
-/** Static North Ranch Aermotor-style windmill tower (rotor & tail vane spin live in Phase 5!). */
-function buildWindmillTowerSvg(targetW, targetH) {
-  const s = targetW / 105;
-  const cx = targetW * 0.5;
-  const topY = targetH * 0.12;
-  const botY = targetH * 0.95;
-  const topW = targetW * 0.11;
-  const botW = targetW * 0.58;
-  const xL = (t) => cx - (topW + (botW - topW) * t) * 0.5;
-  const xR = (t) => cx + (topW + (botW - topW) * t) * 0.5;
-  const yAt = (t) => topY + (botY - topY) * t;
-  const p = [];
-  for (let i = 0; i < 6; i++) {
-    const t0 = i / 6, t1 = (i + 1) / 6;
-    p.push(
-      `<line x1="${xL(t0)}" y1="${yAt(t0)}" x2="${xR(t0)}" y2="${yAt(t0)}" stroke="${INK}" stroke-width="${1.5 * s}"/>`,
-      `<line x1="${xL(t0)}" y1="${yAt(t0)}" x2="${xR(t1)}" y2="${yAt(t1)}" stroke="#6c736b" stroke-width="${1.2 * s}"/>`,
-      `<line x1="${xR(t0)}" y1="${yAt(t0)}" x2="${xL(t1)}" y2="${yAt(t1)}" stroke="#6c736b" stroke-width="${1.2 * s}"/>`
-    );
-  }
-  p.push(
-    `<line x1="${xL(0)}" y1="${topY}" x2="${xL(1)}" y2="${botY}" stroke="#87908c" stroke-width="${4.6 * s}" stroke-linecap="round"/>`,
-    `<line x1="${xR(0)}" y1="${topY}" x2="${xR(1)}" y2="${botY}" stroke="#87908c" stroke-width="${4.6 * s}" stroke-linecap="round"/>`,
-    `<line x1="${xL(0)}" y1="${topY}" x2="${xL(1)}" y2="${botY}" stroke="${INK}" stroke-width="${1.8 * s}" stroke-linecap="round"/>`,
-    `<line x1="${xR(0)}" y1="${topY}" x2="${xR(1)}" y2="${botY}" stroke="${INK}" stroke-width="${1.8 * s}" stroke-linecap="round"/>`,
-    `<rect x="${cx - 4 * s}" y="${topY - 2 * s}" width="${8 * s}" height="${botY - topY + 2 * s}" fill="#6e685e" stroke="${INK}" stroke-width="${1.1 * s}"/>`,
-    `<rect x="${cx - 11 * s}" y="${topY - 8 * s}" width="${22 * s}" height="${10 * s}" rx="${1.5 * s}" fill="#777f7d" stroke="${INK}" stroke-width="${1.6 * s}"/>`
-  );
-  return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${targetW}" height="${targetH}" viewBox="0 0 ${targetW} ${targetH}">${p.join('')}</svg>`,
-    hubRelY: (topY - 4 * s) / targetH,
-  };
-}
-
-/** Static Pumpjack base / Samson post / concrete pad (beam, horsehead & crank animate live in Phase 5!). */
-function buildPumpjackBaseSvg(targetW, targetH) {
-  const s = targetW / 155;
-  const cx = targetW * 0.5;
-  const gY = targetH * 0.92;
-  const pivotY = targetH * 0.30;
-  return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${targetW}" height="${targetH}" viewBox="0 0 ${targetW} ${targetH}">
-      <rect x="${targetW * 0.14}" y="${gY - 5 * s}" width="${targetW * 0.72}" height="${14 * s}" rx="${2 * s}" fill="#bdb19b" stroke="${INK}" stroke-width="${2.0 * s}"/>
-      <rect x="${targetW * 0.22}" y="${gY - 40 * s}" width="${12 * s}" height="${36 * s}" fill="#6b6359" stroke="${INK}" stroke-width="${1.6 * s}"/>
-      <rect x="${targetW * 0.65}" y="${gY - 34 * s}" width="${34 * s}" height="${30 * s}" rx="${2 * s}" fill="#6b7268" stroke="${INK}" stroke-width="${1.8 * s}"/>
-      <line x1="${cx - 26 * s}" y1="${gY - 4 * s}" x2="${cx}" y2="${pivotY}" stroke="#59534c" stroke-width="${8 * s}" stroke-linecap="round"/>
-      <line x1="${cx + 26 * s}" y1="${gY - 4 * s}" x2="${cx}" y2="${pivotY}" stroke="#59534c" stroke-width="${8 * s}" stroke-linecap="round"/>
-      <line x1="${cx - 26 * s}" y1="${gY - 4 * s}" x2="${cx}" y2="${pivotY}" stroke="${INK}" stroke-width="${2.0 * s}"/>
-      <line x1="${cx + 26 * s}" y1="${gY - 4 * s}" x2="${cx}" y2="${pivotY}" stroke="${INK}" stroke-width="${2.0 * s}"/>
-      <circle cx="${cx}" cy="${pivotY}" r="${6 * s}" fill="#8b7d6b" stroke="${INK}" stroke-width="${1.8 * s}"/>
-    </svg>`,
-    pivotRelY: pivotY / targetH,
-  };
+async function transparentPlate(name) {
+  const { data, info } = await sharp(path.join(RAW_DIR, name)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { rgba: data, w: info.width, h: info.height };
 }
 
 /** Burch Hotel rooftop open horizontal iron channel rails + muted unlit glass B (live emerald glow in Phase 5!). */
@@ -529,10 +350,10 @@ function buildStreetlampSvg(w, h) {
   const cx = w * 0.5;
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-      <rect x="${cx - 7 * s}" y="${h * 0.76}" width="${14 * s}" height="${h * 0.21}" rx="${2 * s}" fill="#3d3832" stroke="${INK}" stroke-width="${1.6 * s}"/>
-      <rect x="${cx - 3 * s}" y="${h * 0.22}" width="${6 * s}" height="${h * 0.56}" fill="#413b35" stroke="${INK}" stroke-width="${1.4 * s}"/>
-      <ellipse cx="${cx}" cy="${h * 0.17}" rx="${10 * s}" ry="${12 * s}" fill="#f0e7cf" stroke="${INK}" stroke-width="${1.8 * s}"/>
-      <path d="M${cx - 11 * s},${h * 0.12} L${cx},${h * 0.05} L${cx + 11 * s},${h * 0.12} Z" fill="#3b352f" stroke="${INK}" stroke-width="${1.6 * s}"/>
+      <rect x="${cx - 5.2 * s}" y="${h * 0.78}" width="${10.4 * s}" height="${h * 0.20}" rx="${1.5 * s}" fill="#453d34" stroke="${INK}" stroke-width="${1.2 * s}"/>
+      <rect x="${cx - 2.1 * s}" y="${h * 0.22}" width="${4.2 * s}" height="${h * 0.58}" fill="#4a4239" stroke="${INK}" stroke-width="${1.0 * s}"/>
+      <ellipse cx="${cx}" cy="${h * 0.17}" rx="${7.5 * s}" ry="${9.5 * s}" fill="#f0e5c8" stroke="${INK}" stroke-width="${1.35 * s}"/>
+      <path d="M${cx - 8.5 * s},${h * 0.125} L${cx},${h * 0.055} L${cx + 8.5 * s},${h * 0.125} Z" fill="#413931" stroke="${INK}" stroke-width="${1.25 * s}"/>
     </svg>`,
     globeRel: { x: 0.5, y: 0.17 },
   };
@@ -555,112 +376,113 @@ function buildOilLanternPostSvg(w, h) {
 function buildRoadSignSvg(w, h) {
   const s = w / 148;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-    <rect x="${w * 0.18}" y="${h * 0.20}" width="${10 * s}" height="${h * 0.78}" rx="${1.5 * s}" fill="#7c6248" stroke="${INK}" stroke-width="${1.9 * s}"/>
-    <polygon points="${w * 0.05},${h * 0.21} ${w * 0.88},${h * 0.21} ${w * 0.98},${h * 0.335} ${w * 0.88},${h * 0.46} ${w * 0.05},${h * 0.46}" fill="#ece2cd" stroke="${INK}" stroke-width="${2.0 * s}"/>
-    <text x="${w * 0.46}" y="${h * 0.345}" text-anchor="middle" dominant-baseline="middle" font-family="Space Grotesk, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="${(11.2 * s).toFixed(1)}" letter-spacing="${(0.4 * s).toFixed(2)}" fill="#2e241b">HUBBARD CREEK</text>
-    <rect x="${w * 0.12}" y="${h * 0.49}" width="${w * 0.62}" height="${h * 0.16}" rx="${2 * s}" fill="#d9cbb0" stroke="${INK}" stroke-width="${1.8 * s}"/>
-    <text x="${w * 0.43}" y="${h * 0.575}" text-anchor="middle" dominant-baseline="middle" font-family="JetBrains Mono, Menlo, monospace" font-weight="600" font-size="${(10.0 * s).toFixed(1)}" fill="#2b2118">US-180 W · 6 MI</text>
+    <defs>
+      <filter id="sgnGrain" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="${(0.055 / s).toFixed(4)}" numOctaves="3" seed="23" result="n"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0.44 0 0 0 0 0.36 0 0 0 0 0.26 0 0 0 0.20 0" in="n" result="g"/>
+        <feComposite in="g" in2="SourceAlpha" operator="in" result="cg"/>
+        <feBlend in="SourceGraphic" in2="cg" mode="multiply"/>
+      </filter>
+    </defs>
+    <g filter="url(#sgnGrain)">
+      <rect x="${w * 0.18}" y="${h * 0.20}" width="${10 * s}" height="${h * 0.78}" rx="${1.5 * s}" fill="#7c6248" stroke="${INK}" stroke-width="${1.7 * s}"/>
+      <polygon points="${w * 0.05},${h * 0.21} ${w * 0.88},${h * 0.21} ${w * 0.98},${h * 0.335} ${w * 0.88},${h * 0.46} ${w * 0.05},${h * 0.46}" fill="#e6dac3" stroke="${INK}" stroke-width="${1.75 * s}"/>
+      <text x="${w * 0.46}" y="${h * 0.345}" text-anchor="middle" dominant-baseline="middle" font-family="Space Grotesk, Helvetica Neue, Arial, sans-serif" font-weight="700" font-size="${(11.2 * s).toFixed(1)}" letter-spacing="${(0.4 * s).toFixed(2)}" fill="#3d3023">HUBBARD CREEK</text>
+      <rect x="${w * 0.12}" y="${h * 0.49}" width="${w * 0.62}" height="${h * 0.16}" rx="${2 * s}" fill="#d5c6aa" stroke="${INK}" stroke-width="${1.6 * s}"/>
+      <text x="${w * 0.43}" y="${h * 0.575}" text-anchor="middle" dominant-baseline="middle" font-family="JetBrains Mono, Menlo, monospace" font-weight="600" font-size="${(10.0 * s).toFixed(1)}" fill="#3b2f22">US-180 W · 6 MI</text>
+    </g>
   </svg>`;
 }
 
-/** Draw utility poles & crisp fine catenary wires into a cropped SVG region (avoids 24576px SVG buffer!). */
-function buildPolesAndWiresSvg(xOff, yOff, rw, rh, poles, wireScale) {
-  const parts = [];
-  for (let i = 0; i < poles.length - 1; i++) {
-    const a = poles[i], b = poles[i + 1];
-    const sag = 20 + (poles.length - i) * 7;
-    for (const off of [-0.4, 0.4]) {
-      const x1 = a.x - xOff + off * a.armW, y1 = a.topY - yOff + a.armOff;
-      const x2 = b.x - xOff + off * b.armW, y2 = b.topY - yOff + b.armOff;
-      parts.push(`<path d="M${x1},${y1} Q${(x1 + x2) * 0.5},${(y1 + y2) * 0.5 + sag} ${x2},${y2}" fill="none" stroke="${INK}" stroke-width="${(1.85 * wireScale).toFixed(2)}" opacity="0.80"/>`);
-    }
-  }
-  for (const p of poles) {
-    parts.push(
-      `<rect x="${p.x - xOff - p.thick * 0.5}" y="${p.topY - yOff}" width="${p.thick}" height="${p.botY - p.topY}" fill="#65503e" stroke="${INK}" stroke-width="${(1.5 * wireScale).toFixed(2)}"/>`,
-      `<rect x="${p.x - xOff - p.armW * 0.5}" y="${p.topY - yOff + p.armOff - 3 * wireScale}" width="${p.armW}" height="${6 * wireScale}" fill="#65503e" stroke="${INK}" stroke-width="${(1.3 * wireScale).toFixed(2)}"/>`
-    );
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${rw}" height="${rh}" viewBox="0 0 ${rw} ${rh}">${parts.join('')}</svg>`;
-}
+/** Cohesive watercolor-textured Walker Street sidewalk, curb & worn brick/asphalt main road (with joints & shoulder tufts!). */
+function buildWalkerStreetApronSvg(w, h, pxPerDegX, altToY) {
+  const curTop = altToY(-4.35);
+  const curBot = altToY(-5.15);
+  const rdBot = altToY(-7.45);
+  const shBot = altToY(-8.75);
+  const fadeL = Math.round(7.5 * pxPerDegX);
+  const fadeR = Math.round(8.5 * pxPerDegX);
 
-/** Opaque road-free prairie grass wash across startY..h with smooth straight-alpha top ramp. */
-async function buildPaintedLowerPrairie(w, h, startY, samplePaths) {
-  const strips = [];
-  for (const p of samplePaths) {
-    const { data, info } = await sharp(path.join(RAW_DIR, p)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const cropW = Math.round(info.width * 0.44);
-    const cropL = Math.round(info.width * 0.54);
-    const bandH = Math.round(info.height * 0.24);
-    const band = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
-      .extract({ left: cropL, top: info.height - bandH - 18, width: cropW, height: bandH })
-      .blur(0.55)
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    strips.push(band);
+  // Subtle architectural sidewalk expansion joints + gentle foreground grass-shoulder speckles
+  const joints = [];
+  for (let x = fadeL * 0.6; x < w - fadeR * 0.6; x += Math.round(1.65 * pxPerDegX)) {
+    joints.push(`<line x1="${x}" y1="${curTop + 1}" x2="${x - 3}" y2="${curBot}" stroke="${INK}" stroke-width="0.9" stroke-opacity="0.22"/>`);
   }
-
-  // Generate at 4096-wide tileable loop then repeat smoothly across W (6× faster at 24576px!)
-  const unitW = Math.min(w, 4096);
-  const washTopY = Math.max(0, startY - 90);
-  const rgbUnit = new Uint8Array(unitW * h * 4);
-  for (let y = washTopY; y < h; y++) {
-    const t = Math.min(1, Math.max(0, (y - washTopY) / Math.max(1, h - washTopY)));
-    const r = Math.round(220 - t * 24), g = Math.round(196 - t * 24), b = Math.round(150 - t * 22);
-    for (let x = 0; x < unitW; x++) {
-      const i = (y * unitW + x) * 4;
-      rgbUnit[i] = r; rgbUnit[i + 1] = g; rgbUnit[i + 2] = b; rgbUnit[i + 3] = 255;
-    }
-  }
-
-  const tileW = 1024, tileH = 440;
-  const stripH = h - startY;
-  if (stripH > 0) {
-    for (let row = 0; row < Math.ceil((stripH + 90) / (tileH * 0.62)); row++) {
-      const dy = Math.max(0, startY - 88 + Math.round(row * tileH * 0.62));
-      const count = Math.ceil(unitW / (tileW * 0.70)) + 1;
-      for (let col = 0; col < count; col++) {
-        const src = strips[(row * 3 + col) % strips.length];
-        let pipe = sharp(src.data, { raw: { width: src.info.width, height: src.info.height, channels: 4 } })
-          .resize(tileW, tileH, { fit: 'cover' });
-        if ((row + col) % 2 === 1) pipe = pipe.flop();
-        if ((row + col * 2) % 3 === 0) pipe = pipe.flip();
-        const buf = await pipe.raw().toBuffer({ resolveWithObject: true });
-        const dxBase = Math.round(col * tileW * 0.70 - (row % 2) * 340);
-        for (let sy = 0; sy < tileH; sy++) {
-          const y = dy + sy;
-          if (y < washTopY || y >= h) continue;
-          const fy = Math.min(1, sy / 90, (tileH - 1 - sy) / 90);
-          for (let sx = 0; sx < tileW; sx++) {
-            const x = ((dxBase + sx) % unitW + unitW) % unitW;
-            const fx = Math.min(1, sx / 140, (tileW - 1 - sx) / 140);
-            const alpha = fy * fx * (fy * fx) * 0.72;
-            if (alpha < 0.01) continue;
-            const si = (sy * tileW + sx) * 4;
-            const di = (y * unitW + x) * 4;
-            rgbUnit[di] = Math.round(rgbUnit[di] * (1 - alpha) + buf.data[si] * alpha);
-            rgbUnit[di + 1] = Math.round(rgbUnit[di + 1] * (1 - alpha) + buf.data[si + 1] * alpha);
-            rgbUnit[di + 2] = Math.round(rgbUnit[di + 2] * (1 - alpha) + buf.data[si + 2] * alpha);
-          }
-        }
+  const crosswalk = [];
+  const cwX = Math.round((267.4 - 181.5) * pxPerDegX);
+  if (cwX > 0 && cwX < w) {
+    for (let i = 0; i < 5; i++) {
+      const y = curBot + 6 + i * 10;
+      if (y < rdBot - 4) {
+        crosswalk.push(`<rect x="${cwX - 24}" y="${y}" width="48" height="4.5" rx="1" fill="#e6dcc5" opacity="0.34"/>`);
       }
     }
   }
-
-  const out = new Uint8Array(w * h * 4);
-  for (let y = washTopY; y < h; y++) {
-    const f = y < startY ? Math.min(1, (y - washTopY) / Math.max(1, startY - washTopY)) : 1;
-    const smoothA = Math.round(255 * f * f * (3 - 2 * f));
-    for (let x = 0; x < w; x++) {
-      const si = (y * unitW + (x % unitW)) * 4;
-      const di = (y * w + x) * 4;
-      out[di] = rgbUnit[si];
-      out[di + 1] = rgbUnit[si + 1];
-      out[di + 2] = rgbUnit[si + 2];
-      out[di + 3] = smoothA;
-    }
+  const tufts = [];
+  const grit = [];
+  let s = 4471;
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let x = fadeL * 0.4; x < w - fadeR * 0.4; x += Math.round(1.1 * pxPerDegX + r() * 1.4 * pxPerDegX)) {
+    const ty = rdBot - 4 + r() * 14;
+    const hT = 7 + r() * 11;
+    tufts.push(`<path d="M${x},${ty + hT} Q${x - 4},${ty + hT * 0.4} ${x - 7},${ty} M${x},${ty + hT} Q${x + 1},${ty + hT * 0.35} ${x + 3},${ty - 2} M${x},${ty + hT} Q${x + 5},${ty + hT * 0.4} ${x + 8},${ty + 2}" fill="none" stroke="#6f6a4d" stroke-width="1.35" stroke-opacity="0.48" stroke-linecap="round"/>`);
   }
-  return out;
+  // Subtle hand-inked weathered asphalt gravel speckles & fine hairline tar cracks
+  for (let i = 0; i < 420; i++) {
+    const gx = Math.round(fadeL * 0.25 + r() * (w - fadeL * 0.5));
+    const gy = Math.round(curBot + 4 + r() * (rdBot - curBot - 4));
+    const gw = 1.4 + r() * 4.2;
+    const dark = r() > 0.42;
+    grit.push(`<ellipse cx="${gx}" cy="${gy}" rx="${gw.toFixed(1)}" ry="0.9" fill="${dark ? '#695d4c' : '#e6dac1'}" opacity="${(0.14 + r() * 0.14).toFixed(2)}"/>`);
+  }
+  for (let x = fadeL * 0.5; x < w - fadeR * 0.5; x += Math.round(3.8 * pxPerDegX + r() * 4.5 * pxPerDegX)) {
+    const cy = curBot + 10 + r() * (rdBot - curBot - 22);
+    const dx1 = 12 + r() * 20, dy1 = (r() - 0.5) * 14;
+    const dx2 = 28 + r() * 34, dy2 = (r() - 0.5) * 18;
+    grit.push(`<path d="M${x},${cy} q${(dx1 * 0.5).toFixed(0)},${dy1.toFixed(0)} ${dx1.toFixed(0)},${(dy1 * 0.4).toFixed(0)} t${dx2.toFixed(0)},${dy2.toFixed(0)}" fill="none" stroke="#5d5041" stroke-width="0.9" stroke-opacity="0.22" stroke-linecap="round"/>`);
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+    <defs>
+      <linearGradient id="wsFade" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="${((fadeL / w) * 100).toFixed(1)}%" stop-color="#fff" stop-opacity="1"/>
+        <stop offset="${(((w - fadeR) / w) * 100).toFixed(1)}%" stop-color="#fff" stop-opacity="1"/>
+        <stop offset="100%" stop-color="#fff" stop-opacity="0"/>
+      </linearGradient>
+      <mask id="wsMask"><rect x="0" y="0" width="${w}" height="${h}" fill="url(#wsFade)"/></mask>
+      <linearGradient id="sidewalkGrad" x1="0" y1="${curTop}" x2="0" y2="${curBot}" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#d8ccb5"/>
+        <stop offset="72%" stop-color="#e0d6c2"/>
+        <stop offset="100%" stop-color="#c0b49d"/>
+      </linearGradient>
+      <linearGradient id="roadGrad" x1="0" y1="${curBot}" x2="0" y2="${shBot}" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#9e9382"/>
+        <stop offset="22%" stop-color="#b2a693"/>
+        <stop offset="56%" stop-color="#c0b39b"/>
+        <stop offset="82%" stop-color="#cdbca0" stop-opacity="0.78"/>
+        <stop offset="100%" stop-color="#d3c1a2" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="wsGrain" x="0%" y="0%" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.095" numOctaves="4" seed="41" result="n"/>
+        <feColorMatrix type="matrix" values="0 0 0 0 0.42 0 0 0 0 0.34 0 0 0 0 0.24 0 0 0 0.32 0" in="n" result="g"/>
+        <feComposite in="g" in2="SourceAlpha" operator="in" result="cg"/>
+        <feBlend in="SourceGraphic" in2="cg" mode="multiply"/>
+      </filter>
+    </defs>
+    <g mask="url(#wsMask)" filter="url(#wsGrain)">
+      <rect x="0" y="${curBot}" width="${w}" height="${shBot - curBot}" fill="url(#roadGrad)"/>
+      <rect x="0" y="${curTop}" width="${w}" height="${curBot - curTop}" fill="url(#sidewalkGrad)"/>
+      <line x1="0" y1="${curTop + 1}" x2="${w}" y2="${curTop + 1}" stroke="${INK}" stroke-width="1.2" stroke-opacity="0.30"/>
+      ${joints.join('')}
+      <line x1="0" y1="${curBot}" x2="${w}" y2="${curBot}" stroke="${INK}" stroke-width="1.7" stroke-opacity="0.50"/>
+      <line x1="0" y1="${(curBot + rdBot) * 0.5}" x2="${w}" y2="${(curBot + rdBot) * 0.5}" stroke="#edd29a" stroke-width="3" stroke-opacity="0.8" stroke-dasharray="74 101"/>
+      <line x1="0" y1="${rdBot}" x2="${w}" y2="${rdBot}" stroke="#877b69" stroke-width="1.1" stroke-opacity="0.22"/>
+      ${crosswalk.join('')}
+      ${grit.join('')}
+      ${tufts.join('')}
+    </g>
+  </svg>`;
 }
 
 /**
@@ -669,7 +491,7 @@ async function buildPaintedLowerPrairie(w, h, startY, samplePaths) {
  */
 async function loadOwnerScoutTheoCutout() {
   const { data, info } = await sharp('public/images/sunroom/breckenridge-360-uhd.webp')
-    .extract({ left: 3260, top: 690, width: 490, height: 320 })
+    .extract({ left: 3260, top: 690, width: 550, height: 320 })
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
@@ -677,8 +499,8 @@ async function loadOwnerScoutTheoCutout() {
 
   const scoutPoly = [
     [214,44],[234,33],[252,36],[268,38],[284,36],[301,52],[299,66],[290,68],[293,76],
-    [314,96],[352,102],[404,96],[434,94],[456,108],[472,132],[488,160],[489,179],[468,158],
-    [455,142],[464,172],[478,202],[486,230],[483,252],[466,261],[456,255],[459,241],
+    [314,96],[352,102],[404,96],[434,94],[456,108],[472,132],[488,160],[507,168],[535,172],[525,180],[503,182],[484,175],[468,158],
+    [461,142],[462,185],[474,211],[474,256],[455,264],[452,256],[461,243],
     [451,222],[435,196],[422,175],[415,196],[420,223],[416,238],[402,244],[401,234],
     [407,223],[403,198],[391,164],[399,153],[374,169],[348,186],[324,193],[324,242],
     [321,262],[311,274],[298,273],[299,259],[307,246],[304,205],[294,204],[292,248],
@@ -768,12 +590,12 @@ function extractWrappedCrop(src, sw, sh, x0, y0, cw, ch) {
 }
 
 /** Generate a cohesive pre-lit HTML LCP / no-JS poster WebP directly from a master panorama. */
-async function buildPosterWebp(masterRgba, mw, mh, centerFracX, cropFracW, outPath, skyTopRgb, skyBotRgb) {
+async function buildPosterWebp(masterRgba, mw, mh, centerFracX, cropFracW, outPath, skyTopRgb, skyBotRgb, quality = 82) {
   const cw = Math.round(mw * cropFracW);
   const ch = Math.round((cw * 9) / 16);
   const cx = Math.round(mw * centerFracX);
   const x0 = Math.floor(cx - cw * 0.5);
-  const y0 = Math.max(0, Math.round(mh * 0.14));
+  const y0 = Math.max(0, Math.round(mh * 0.08));
 
   const pw = 1280, ph = 720;
   const out = new Uint8Array(pw * ph * 4);
@@ -796,7 +618,7 @@ async function buildPosterWebp(masterRgba, mw, mh, centerFracX, cropFracW, outPa
   blitOver(out, pw, ph, scaled, pw, ph, 0, 0, false);
 
   await sharp(out, { raw: { width: pw, height: ph, channels: 4 } })
-    .webp({ quality: 82, effort: 5 })
+    .webp({ quality, effort: 5 })
     .toFile(outPath);
   return fs.statSync(outPath).size;
 }
@@ -825,36 +647,45 @@ async function buildTown360() {
   // Load museum-grade raw plates
   const courthouseRaw = await loadKeyedTrimmed('west-courthouse.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 32 });
   const shopsRaw = await loadKeyedTrimmed('west-walker-shops.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 32 });
+  const burchLeftRaw = await loadKeyedTrimmed('burch-left-shops.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 32 });
+  const walkerRightRaw = await loadKeyedTrimmed('walker-right-block.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 32 });
+  const transitionRaw = await loadKeyedTrimmed('street-transition-block.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 26 }, 0.56);
+  const cottagesRaw = await loadKeyedTrimmed('south-edge-cottages.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 26 }, 0.54);
   const oakRaw = await loadKeyedTrimmed('west-live-oak-a.png', { borderLumMin: 236, borderChromaMax: 26, softFeatherBand: 24, keyInteriorHoles: true, holeLumMin: 244, holeChromaMax: 14, minHoleArea: 3, stripTinyIslands: 18 });
   const barnRaw = await loadKeyedTrimmed('north-red-barn.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 32 });
   const burchRaw = await loadKeyedTrimmed('ssw-burch-hotel.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 32 });
   const longhornRaw = await loadKeyedTrimmed('north-longhorns.png', { borderLumMin: 240, borderChromaMax: 22, softFeatherBand: 16, keyInteriorHoles: false, stripTinyIslands: 24 });
   const scoutTheoRaw = await loadOwnerScoutTheoCutout();
 
-  const northTerr = await loadKeyedFull('north-ranch-terrain.png', { borderLumMin: 240, borderChromaMax: 20, softFeatherBand: 18, keyInteriorHoles: false, stripTinyIslands: 40, floodFromBottom: false }, 22);
-  const eastTerr = await loadKeyedFull('east-sunrise-terrain.png', { borderLumMin: 240, borderChromaMax: 20, softFeatherBand: 18, keyInteriorHoles: false, stripTinyIslands: 40, floodFromBottom: false }, 22);
-  const dtTerr = await loadKeyedFull('west-downtown-terrain.png', { borderLumMin: 240, borderChromaMax: 20, softFeatherBand: 18, keyInteriorHoles: false, stripTinyIslands: 40, floodFromBottom: false }, 22);
-  const nwTerr = await loadKeyedFull('west-nw-terrain-reservoir.png', { borderLumMin: 240, borderChromaMax: 20, softFeatherBand: 18, keyInteriorHoles: false, stripTinyIslands: 40, floodFromBottom: false }, 22);
+  const prairie = await loadKeyedFull('prairie.png', terrainKey, 12);
+  const east = await loadKeyedFull('oak-hills.png', { ...terrainKey, keyInteriorHoles: true });
 
-  // 1. Continuous road-free lower prairie (-15°..-45°)
-  const horizonBotY = Math.round(altToY(-15));
-  console.log('1. Painting lower foreground prairie (-15°..-45°)...');
-  const lowerPrairie = await buildPaintedLowerPrairie(W, H, horizonBotY, ['west-downtown-terrain.png', 'east-sunrise-terrain.png']);
-  blitOver(canvas, W, H, lowerPrairie, W, H, 0, 0, false);
-
-  const placeTerrain = async (plate, startAz, spanDeg, bottomAlt, fadeLeftDeg, fadeRightDeg, flop = false) => {
-    const tw = Math.round(spanDeg * pxPerDegX);
-    // Keep terrain height proportional to altitude span; `fit: 'fill'` prevents sharp's default 'cover' crop!
-    const targetH = Math.round((plate.h / plate.w) * (spanDeg * 22.76));
-    let p = sharp(plate.rgba, { raw: { width: plate.w, height: plate.h, channels: 4 } }).resize(tw, targetH, { fit: 'fill' });
-    if (flop) p = p.flop();
-    const buf = await p.raw().toBuffer({ resolveWithObject: true });
-    const oy = Math.round(altToY(bottomAlt) - targetH);
-    blitTerrainBand(canvas, W, H, buf.data, tw, targetH, Math.round(azToX(startAz)), oy, Math.round(fadeLeftDeg * pxPerDegX), Math.round(fadeRightDeg * pxPerDegX), true);
-  };
+  // Register the painted horizon independently of horizontal coverage.
+  async function ground(plate, start, span, heightDeg, flip = false, margin = 0.035) {
+    const width = Math.round(span * pxPerDegX);
+    const height = Math.round(heightDeg * pxPerDegY);
+    const inset = Math.floor(plate.w * margin);
+    const pixels = await sharp(plate.rgba, { raw: { width: plate.w, height: plate.h, channels: 4 } })
+      .extract({ left: inset, top: 0, width: plate.w - 2 * inset, height: plate.h })
+      .resize(width, height, { fit: 'fill' }).flop(flip).raw().toBuffer();
+    const fade = Math.round((plate === east ? 18 : 8) * pxPerDegX);
+    // Keep the oak silhouette opaque above the ridge. A broad crossfade
+    // through the upper branches would make the sky visible through the trunk.
+    if (plate === east) {
+      for (let y = 0; y < height; y++) {
+        const depth = Math.max(0, Math.min(1, (y / height - 0.31) / 0.25));
+        const right = Math.round(pxPerDegX * (1.5 + depth * 11));
+        for (let i = 0; i < right; i++) {
+          const t = i / right;
+          pixels[((y + 1) * width - 1 - i) * 4 + 3] *= t * t * (3 - 2 * t);
+        }
+      }
+    }
+    blitTerrainBand(canvas, W, H, pixels, width, height, Math.round(azToX(start)), H - height, fade, plate === east ? 0 : fade, true, 0);
+  }
 
 /** Build 2 distinct hand-painted watercolor tree/scrub plates straight from real painted foliage (ZERO flat SVG blobs!). */
-async function buildPaintedTreeVariants(oakRaw, nwRaw) {
+async function buildPaintedTreeVariants(oakRaw) {
   // 1. Tall rounded Texas pecan/cottonwood: narrow upright crown built by layering two offset painted oak canopy boughs
   const pw = 420, ph = 390;
   const pCanvas = new Uint8Array(pw * ph * 4);
@@ -902,7 +733,7 @@ async function buildPaintedTreeVariants(oakRaw, nwRaw) {
   for (let y = 0; y < sh; y++) {
     for (let x = 0; x < sw; x++) {
       const i = (y * sw + x) * 4;
-      if (nwRaw && sCanvas[i + 3] > 0 && y > sh - 8) {
+      if (sCanvas[i + 3] > 0 && y > sh - 8) {
         sCanvas[i + 3] = Math.round(sCanvas[i + 3] * (sh - 1 - y) / 7);
       }
     }
@@ -913,22 +744,58 @@ async function buildPaintedTreeVariants(oakRaw, nwRaw) {
   };
 }
 
-  console.log('2. Assembling 360° horizon ring (zero NW double-exposure, zero floating Lake Daniel)...');
-  // Consistent 92° base spans across ALL 360° so horizon ridge heights match seamlessly (ZERO step behind windmill!)
-  await placeTerrain(dtTerr, 348, 92, -17.0, 10, 10, true);
-  await placeTerrain(dtTerr, 60, 92, -17.1, 10, 10, false);
-  await placeTerrain(dtTerr, 132, 92, -17.2, 10, 10, true);
-  await placeTerrain(dtTerr, 204, 88, -17.2, 10, 12, false);
-  // Single clean un-mirrored US-180 East sunrise road centered straight at 90°
-  await placeTerrain(eastTerr, 34, 112, -16.8, 22, 22, false);
-  // Clean NW Hubbard Creek Reservoir + Callahan Divide mesas (282°..348° — zero dtTerr road underneath!)
-  await placeTerrain(nwTerr, 282, 66, -17.2, 8, 6, false);
-  // North Ranch centered at 0° (340°..399°)
-  await placeTerrain(northTerr, 340, 59, -17.0, 6, 18, false);
+  // Compress the distant hills into the few degrees above the pasture.
+  // Otherwise the barn and herd appear to sit on a distant ridge. Crop the
+  // left border trees that would protrude above the lake and eastern oak.
+  async function pasture(name, start, span, horizon, meadow) {
+    const plate = await loadKeyedFull(name, terrainKey);
+    const inset = Math.round(plate.w * 0.245);
+    const width = plate.w - inset;
+    const split = Math.round(plate.h * meadow);
+    const strip = (top, height, degrees) => sharp(plate.rgba, {
+      raw: { width: plate.w, height: plate.h, channels: 4 },
+    }).extract({ left: inset, top, width, height })
+      .resize(width, Math.round(degrees * pxPerDegY), { fit: 'fill' }).raw().toBuffer();
+    const ridgeHeight = 4 * meadow / (meadow - horizon);
+    const ridge = await strip(0, split, ridgeHeight);
+    const field = await strip(split, plate.h - split, 41);
+    const rgba = Buffer.concat([ridge, field]);
+    await ground({ rgba, w: width, h: rgba.length / (4 * width) }, start, span, 41 + ridgeHeight, false, 0);
+  }
+  await pasture('range.png', 321, 125, 0.39, 0.61);
+  await pasture('grassland.png', 115, 111, 0.45, 0.58);
+  await ground(prairie, 204, 140, 83, false, 0.156);
+  await ground(east, 33, 114, 67, false, 0);
+
+  // Start the near shoulder below the painted shrub line. Keep the
+  // original foreground scale at the shore and in the southern meadow.
+  const shoulder = Math.round(altToY(-5));
+  const grass = Math.round(altToY(-17));
+  for (let y = shoulder; y < H - 1; y++) {
+    const source = grass + (y - shoulder) * (H - 1 - grass) / (H - 1 - shoulder);
+    const f = source % 1;
+    for (let x = Math.round(azToX(186)); x < azToX(296); x++) {
+      const az = x / pxPerDegX;
+      const t = Math.min(1, (az - 186) / 13, (296 - az) / 12, (y - shoulder) / pxPerDegY);
+      const blend = t * t * (3 - 2 * t);
+      const dst = (y * W + x) * 4, src = (Math.floor(source) * W + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const value = canvas[src + c] * (1 - f) + canvas[src + W * 4 + c] * f;
+        canvas[dst + c] += (value - canvas[dst + c]) * blend;
+      }
+    }
+  }
+
+  // The lake sits beyond a wooded ridge, well behind the nearer ranch.
+  const bay = await loadKeyedFull('hubbard.png', terrainKey);
+  const bayW = Math.round(62 * pxPerDegX), bayH = Math.round(25 * pxPerDegY);
+  const bayPixels = await sharp(bay.rgba, { raw: { width: bay.w, height: bay.h, channels: 4 } })
+    .resize(bayW, bayH, { fit: 'fill' }).raw().toBuffer();
+  blitTerrainBand(canvas, W, H, bayPixels, bayW, bayH, Math.round(azToX(285)), Math.round(altToY(9.5)), 535, 575, false, 110);
 
   // Hubbard Creek Reservoir calm slate-teal water mask across 292°..346° down to -22°
   for (let my = Math.floor(altToY(1.0) * 0.5); my < Math.floor(altToY(-22.0) * 0.5); my++) {
-    for (let mx = Math.floor(azToX(292) * 0.5); mx < Math.floor(azToX(346) * 0.5); mx++) {
+    for (let mx = Math.floor(azToX(288) * 0.5); mx < Math.floor(azToX(346) * 0.5); mx++) {
       const ci = (my * 2 * W + mx * 2) * 4;
       const r = canvas[ci], g = canvas[ci + 1], b = canvas[ci + 2], a = canvas[ci + 3];
       if (a < 200) continue;
@@ -985,37 +852,40 @@ async function renderSvgPhysical(svg, targetW, targetH) {
 }
 
   // Build genuinely hand-painted watercolor tree variants from real foliage (ZERO flat SVG cartoon blobs!)
-  const { pecan, scrub } = await buildPaintedTreeVariants(oakRaw, nwTerr);
+  const { pecan, scrub } = await buildPaintedTreeVariants(oakRaw);
 
   // --- North Ranch (338°..26°) ---
-  await placePlate(oakRaw, 338.5, -5.0, 10.5, { shadowAlpha: 0.22, porosityByte: 130 });
-  const barnBox = await placePlate(barnRaw, 348.5, -5.5, 13.5, { shadowAlpha: 0.30, porosityByte: 185, normalGradient: 50 });
+  const mesquite = await transparentPlate('mesquite.png');
+  await placePlate(mesquite, 342, -9, 21, { shadowAlpha: 0.19, porosityByte: 130 });
+  const barnBox = await placePlate(barnRaw, 3.1, -6.8, 12.0, { shadowAlpha: 0.30, porosityByte: 185, normalGradient: 50 });
   addWindowGlow(canvas, W, H, mask, MW, MH, barnBox, 0.52, 0.56, 0.08, 0.14, 165, true);
 
-  const wmPhysW = Math.round(4.6 * 68.27), wmPhysH = Math.round(18.0 * 68.27);
-  const wmW = Math.round(4.6 * pxPerDegX), wmH = Math.round(18.0 * pxPerDegY);
-  const wmData = buildWindmillTowerSvg(wmPhysW, wmPhysH);
-  const wmBuf = await renderSvgPhysical(wmData.svg, wmW, wmH);
-  const wmOx = Math.round(azToX(354.5) - wmW * 0.5), wmOy = Math.round(altToY(-5.8) - wmH);
-  drawContactShadow(canvas, W, H, azToX(354.5), altToY(-5.6), wmW * 0.45, 7, 0.24, true);
-  blitOver(canvas, W, H, wmBuf.data, wmW, wmH, wmOx, wmOy, true);
-  stampOpaqueMask(mask, MW, MH, wmBuf.data, wmW, wmH, wmOx, wmOy, 0.5, 0.5, 55, 0, true);
+  // Both machines are drawn as complete articulated assemblies in living-v2.
+  drawContactShadow(canvas, W, H, azToX(354.5), altToY(-5.8), 2 * pxPerDegX, 9, 0.24, true);
+  drawContactShadow(canvas, W, H, azToX(15.5), altToY(-6.1), 5.2 * pxPerDegX, 9, 0.26, true);
 
-  const pjPhysW = Math.round(6.8 * 68.27), pjPhysH = Math.round(9.0 * 68.27);
-  const pjW = Math.round(6.8 * pxPerDegX), pjH = Math.round(9.0 * pxPerDegY);
-  const pjData = buildPumpjackBaseSvg(pjPhysW, pjPhysH);
-  const pjBuf = await renderSvgPhysical(pjData.svg, pjW, pjH);
-  const pjOx = Math.round(azToX(12.2) - pjW * 0.5), pjOy = Math.round(altToY(-5.6) - pjH);
-  drawContactShadow(canvas, W, H, azToX(12.2), altToY(-5.4), pjW * 0.46, 7, 0.26, true);
-  blitOver(canvas, W, H, pjBuf.data, pjW, pjH, pjOx, pjOy, true);
-  stampOpaqueMask(mask, MW, MH, pjBuf.data, pjW, pjH, pjOx, pjOy, 0.5, 0.5, 55, 0, true);
+  await placePlate(longhornRaw, 25.5, -7.5, 5.4, { shadowAlpha: 0.24, porosityByte: 150 });
 
-  await placePlate(longhornRaw, 25.5, -5.8, 10.6, { shadowAlpha: 0.24, porosityByte: 150 });
+  // --- Unified South Edge & Historic Downtown Breckenridge (156°..296°, ONE continuous Walker Street!) ---
+  await placePlate(mesquite, 152, -11, 19, { flop: true, shadowAlpha: 0.17, porosityByte: 130 });
+  await placePlate(await transparentPlate('water-tower.png'), 253.7, -4.2, 13.8, { shadowAlpha: 0.18 });
 
-  // --- South Meadow: Scout, Theo, Oil Lantern & DISTINCT hand-painted native flora ---
-  await placePlate(oakRaw, 166.5, -4.6, 13.0, { flop: true, shadowAlpha: 0.24, porosityByte: 130 });
-  await placePlate(scrub, 195.5, -4.7, 11.4, { shadowAlpha: 0.22, porosityByte: 130 });
-  await placePlate(scoutTheoRaw, 181.5, -12.6, 13.8, { shadow: false, porosityByte: 145 });
+  // Continuous watercolor sidewalk curb & main street starting cleanly at the shops (`181.5°..294°`)
+  // so the south-edge cottages & Scout/Theo stay nestled on peaceful meadow grass!
+  const wsStartAz = 181.5, wsEndAz = 294;
+  const wsW = Math.round((wsEndAz - wsStartAz) * pxPerDegX);
+  const wsSvg = buildWalkerStreetApronSvg(wsW, H, pxPerDegX, altToY);
+  const wsBuf = await sharp(Buffer.from(wsSvg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  blitOver(canvas, W, H, wsBuf.data, wsW, H, Math.round(azToX(wsStartAz)), 0, true);
+
+  // Quiet town-edge cottages tapering cleanly into south meadow (164.8°..184.4°)
+  const cotBox = await placePlate(cottagesRaw, 174.6, -4.5, 19.6, { shadowAlpha: 0.26, normalGradient: 45, porosityByte: 175 });
+  addWindowGlow(canvas, W, H, mask, MW, MH, cotBox, 0.155, 0.728, 0.044, 0.130, 195, true, 140);
+  addWindowGlow(canvas, W, H, mask, MW, MH, cotBox, 0.340, 0.728, 0.088, 0.128, 210, true, 140);
+  addWindowGlow(canvas, W, H, mask, MW, MH, cotBox, 0.555, 0.745, 0.029, 0.115, 180, true, 140);
+  addWindowGlow(canvas, W, H, mask, MW, MH, cotBox, 0.695, 0.745, 0.030, 0.115, 175, true, 140);
+
+  // Scout, Theo & porch oil lantern grounded cleanly in front of the cottage yard edge!
 
   const lanW = Math.round(2.1 * pxPerDegX), lanH = Math.round(5.8 * pxPerDegY);
   const { svg: lanSvg, lampRel } = buildOilLanternPostSvg(144, 444);
@@ -1025,9 +895,40 @@ async function renderSvgPhysical(svg, targetW, targetH) {
   stampOpaqueMask(mask, MW, MH, lanBuf.data, lanW, lanH, lanOx, lanOy, 0.5, 0.5, 155, 0, true);
   paintMaskCircle(mask, MW, MH, Math.floor((lanOx + lampRel.x * lanW) * 0.5), Math.floor((lanOy + lampRel.y * lanH) * 0.5), 22, 255, true);
 
-  // --- SSW Burch Hotel & Open Texas Approach (NO duplicated Walker St clone!) ---
-  const burchBox = await placePlate(burchRaw, 208.0, -4.6, 15.0, { shadowAlpha: 0.34, porosityByte: 198, normalGradient: 74 });
-  // Pixel-measured SINGLE glass panes from burch-trim-grid.png (lumMax=118 keeps limestone piers 100% dark!)
+  // Burch Hotel flanking left block (188°..201°, 1 -> 1.5 -> 2 story matching buff brick!)
+  const bLeftBox = await placePlate(burchLeftRaw, 194.5, -4.5, 13.0, { shadowAlpha: 0.30, normalGradient: 68, porosityByte: 198 });
+  for (const [fx, fy, fw, fh, str] of [
+    [0.065, 0.708, 0.072, 0.180, 195],
+    [0.270, 0.708, 0.072, 0.180, 175],
+    [0.428, 0.446, 0.048, 0.088, 200],
+    [0.402, 0.722, 0.145, 0.165, 225],
+    [0.678, 0.285, 0.048, 0.200, 190],
+    [0.875, 0.285, 0.048, 0.200, 215],
+    [0.660, 0.708, 0.072, 0.185, 205],
+  ]) {
+    addWindowGlow(canvas, W, H, mask, MW, MH, bLeftBox, fx, fy, fw, fh, str, true, 140);
+  }
+
+  // Burch Hotel flanking right block placed slightly behind Burch's corner return (215°..232°)
+  const wRightBox = await placePlate(walkerRightRaw, 223.5, -4.5, 17.0, { shadowAlpha: 0.30, normalGradient: 68, porosityByte: 200 });
+  for (const [fx, fy, fw, fh, str] of [
+    [0.118, 0.272, 0.036, 0.200, 205],
+    [0.206, 0.272, 0.036, 0.200, 220],
+    [0.080, 0.658, 0.052, 0.185, 215],
+    [0.228, 0.658, 0.052, 0.185, 195],
+    [0.326, 0.328, 0.029, 0.155, 190],
+    [0.426, 0.328, 0.029, 0.155, 220],
+    [0.318, 0.752, 0.072, 0.130, 205],
+    [0.625, 0.398, 0.029, 0.145, 185],
+    [0.556, 0.752, 0.058, 0.130, 215],
+    [0.778, 0.398, 0.029, 0.145, 200],
+    [0.858, 0.752, 0.058, 0.130, 190],
+  ]) {
+    addWindowGlow(canvas, W, H, mask, MW, MH, wRightBox, fx, fy, fw, fh, str, true, 140);
+  }
+
+  // Burch Hotel crown (200.2°..215.8°, 7-story landmark flush between matching 2-story brick shoulders!)
+  const burchBox = await placePlate(burchRaw, 208.0, -4.5, 13.2, { shadowAlpha: 0.34, porosityByte: 198, normalGradient: 74 });
   const burchPanes = [
     [0.246, 0.179, 0.046, 0.045, 225],
     [0.456, 0.173, 0.044, 0.045, 210],
@@ -1047,8 +948,8 @@ async function renderSvgPhysical(svg, targetW, targetH) {
   }
 
   // Rooftop unlit steel truss + B (exact programmatic anchor from bSignOy!)
-  const bSignPhysW = Math.round(4.6 * 68.27), bSignPhysH = Math.round(7.4 * 68.27);
-  const bSignW = Math.round(4.6 * pxPerDegX), bSignH = Math.round(7.4 * pxPerDegY);
+  const bSignPhysW = Math.round(3.9 * 68.27), bSignPhysH = Math.round(6.25 * 68.27);
+  const bSignW = Math.round(3.9 * pxPerDegX), bSignH = Math.round(6.25 * pxPerDegY);
   const bSignData = buildBurchSignSvg(bSignPhysW, bSignPhysH);
   const bSignBuf = await renderSvgPhysical(bSignData.svg, bSignW, bSignH);
   const bSignOx = Math.round(azToX(208.0) - bSignW * 0.5);
@@ -1056,69 +957,88 @@ async function renderSvgPhysical(svg, targetW, targetH) {
   blitOver(canvas, W, H, bSignBuf.data, bSignW, bSignH, bSignOx, bSignOy, true);
   stampOpaqueMask(mask, MW, MH, bSignBuf.data, bSignW, bSignH, bSignOx, bSignOy, 0.5, 0.5, 55, 0, true);
 
-  // Open SW approach with painted pecan & low scrub cluster (zero cartoon blobs, zero cloned Walker St!)
-  await placePlate(pecan, 232.0, -4.7, 10.6, { shadowAlpha: 0.22, porosityByte: 130 });
-  await placePlate(scrub, 250.5, -4.7, 10.0, { flop: true, shadowAlpha: 0.20, porosityByte: 125 });
+  // Street transition block bridging Walker St East → Courthouse Square (232.55°..249.05°)
+  const trBox = await placePlate(transitionRaw, 240.8, -4.5, 16.5, { shadowAlpha: 0.28, normalGradient: 58, porosityByte: 190 });
+  for (const [fx, fy, fw, fh, str] of [
+    [0.142, 0.662, 0.072, 0.165, 215],
+    [0.338, 0.662, 0.078, 0.165, 205],
+    [0.745, 0.622, 0.068, 0.078, 175],
+    [0.822, 0.622, 0.068, 0.078, 175],
+  ]) {
+    addWindowGlow(canvas, W, H, mask, MW, MH, trBox, fx, fy, fw, fh, str, true, 140);
+  }
 
-  // --- West Downtown & NW Hubbard Creek (native 68.27 px/deg hero clarity!) ---
-  const shopsBox = await placePlate(shopsRaw, 263.2, -4.5, 11.0, { shadowAlpha: 0.30, normalGradient: 72, porosityByte: 205 });
-  const chBox = await placePlate(courthouseRaw, 274.5, -4.6, 16.5, { shadowAlpha: 0.32, normalGradient: 82, porosityByte: 195 });
+  // --- West Downtown Courthouse Square & NW Hubbard Creek (256.8°..296°) ---
+  const shopsBox = await placePlate(shopsRaw, 262.1, -4.5, 9.0, { shadowAlpha: 0.30, normalGradient: 72, porosityByte: 205 });
+  const chBox = await placePlate(courthouseRaw, 275.4, -4.6, 14.2, { shadowAlpha: 0.32, normalGradient: 82, porosityByte: 195 });
   addWindowGlow(canvas, W, H, mask, MW, MH, chBox, 0.145, 0.415, 0.048, 0.12, 235, true, 145);
   addWindowGlow(canvas, W, H, mask, MW, MH, chBox, 0.608, 0.398, 0.052, 0.12, 225, true, 145);
   addWindowGlow(canvas, W, H, mask, MW, MH, chBox, 0.688, 0.592, 0.050, 0.12, 240, true, 145);
   addWindowGlow(canvas, W, H, mask, MW, MH, chBox, 0.375, 0.620, 0.075, 0.15, 200, true, 145);
   addWindowGlow(canvas, W, H, mask, MW, MH, shopsBox, 0.245, 0.315, 0.068, 0.15, 230, true, 145);
   addWindowGlow(canvas, W, H, mask, MW, MH, shopsBox, 0.712, 0.355, 0.068, 0.15, 220, true, 145);
-  await placePlate(oakRaw, 283.4, -4.2, 9.2, { flop: true, shadowAlpha: 0.22, porosityByte: 130 });
+  await placePlate(oakRaw, 284.2, -4.3, 8.6, { flop: true, shadowAlpha: 0.22, porosityByte: 130 });
 
-  const dPhysW = Math.round(5.4 * 68.27), dPhysH = Math.round(19.5 * 68.27);
-  const dW = Math.round(5.4 * pxPerDegX), dH = Math.round(19.5 * pxPerDegY);
-  const { svg: dSvg, beaconRel } = buildDerrickSvg(dPhysW, dPhysH);
-  const dBuf = await renderSvgPhysical(dSvg, dW, dH);
-  const dOx = Math.round(azToX(288.2) - dW * 0.5), dOy = Math.round(altToY(-5.1) - dH);
-  drawContactShadow(canvas, W, H, azToX(288.2), altToY(-5.0), dW * 0.48, 11, 0.30, true);
-  blitOver(canvas, W, H, dBuf.data, dW, dH, dOx, dOy, true);
-  stampOpaqueMask(mask, MW, MH, dBuf.data, dW, dH, dOx, dOy, 0.5, 0.5, 55, 0, true);
-  paintMaskCircle(mask, MW, MH, Math.floor((dOx + beaconRel.x * dW) * 0.5), Math.floor((dOy + beaconRel.y * dH) * 0.5), 11, 255, true);
+  const rig = await sharp(path.join(RAW_DIR, 'rig.png')).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const tower = await placePlate({ rgba: rig.data, w: rig.info.width, h: rig.info.height }, 289.5, -5, 11.5,
+    { shadowAlpha: 0.32, porosityByte: 60 });
+  paintMaskCircle(mask, MW, MH, Math.floor((tower.ox + tower.w * 0.515) / 2), Math.floor((tower.oy + 5) / 2), 7, 235, true);
 
-  const wtPhysW = Math.round(6.2 * 68.27), wtPhysH = Math.round(16.8 * 68.27);
-  const wtW = Math.round(6.2 * pxPerDegX), wtH = Math.round(16.8 * pxPerDegY);
-  const wtBuf = await renderSvgPhysical(buildWaterTowerSvg(wtPhysW, wtPhysH), wtW, wtH);
-  const wtOx = Math.round(azToX(294.4) - wtW * 0.5), wtOy = Math.round(altToY(-4.2) - wtH);
-  drawContactShadow(canvas, W, H, azToX(294.4), altToY(-4.0), wtW * 0.42, 7, 0.18, true);
-  blitOver(canvas, W, H, wtBuf.data, wtW, wtH, wtOx, wtOy, true);
-  stampOpaqueMask(mask, MW, MH, wtBuf.data, wtW, wtH, wtOx, wtOy, 0.5, 0.5, 55, 0, true);
-
-  const slW = Math.round(2.0 * pxPerDegX), slH = Math.round(6.0 * pxPerDegY);
+  // Authentic ~12ft cast-iron acorn streetlamp rhythm linking Walker Street sidewalk (6 warm pools!)
+  const slW = Math.round(1.22 * pxPerDegX), slH = Math.round(3.85 * pxPerDegY);
   const { svg: slSvg, globeRel } = buildStreetlampSvg(138, 456);
   const slBuf = await renderSvgPhysical(slSvg, slW, slH);
-  const slOx = Math.round(azToX(268.3) - slW * 0.5), slOy = Math.round(altToY(-4.6) - slH);
-  blitOver(canvas, W, H, slBuf.data, slW, slH, slOx, slOy, true);
-  stampOpaqueMask(mask, MW, MH, slBuf.data, slW, slH, slOx, slOy, 0.5, 0.5, 55, 0, true);
-  paintMaskCircle(mask, MW, MH, Math.floor((slOx + globeRel.x * slW) * 0.5), Math.floor((slOy + globeRel.y * slH) * 0.5), 18, 255, true);
+  for (const lampAz of [187.5, 201.2, 214.8, 232.2, 249.5, 267.4]) {
+    const slOx = Math.round(azToX(lampAz) - slW * 0.5), slOy = Math.round(altToY(-4.75) - slH);
+    blitOver(canvas, W, H, slBuf.data, slW, slH, slOx, slOy, true);
+    stampOpaqueMask(mask, MW, MH, slBuf.data, slW, slH, slOx, slOy, 0.5, 0.5, 55, 0, true);
+    paintMaskCircle(mask, MW, MH, Math.floor((slOx + globeRel.x * slW) * 0.5), Math.floor((slOy + globeRel.y * slH) * 0.5), 18, 255, true);
+  }
 
-  const sgW = Math.round(6.5 * pxPerDegX), sgH = Math.round(4.4 * pxPerDegY);
-  const sgBuf = await renderSvgPhysical(buildRoadSignSvg(444, 336), sgW, sgH);
-  const sgOx = Math.round(azToX(292.6) - sgW * 0.25), sgOy = Math.round(altToY(-5.8) - sgH);
-  blitOver(canvas, W, H, sgBuf.data, sgW, sgH, sgOx, sgOy, true);
-  stampOpaqueMask(mask, MW, MH, sgBuf.data, sgW, sgH, sgOx, sgOy, 0.5, 0.5, 165, 0, true);
+  // A straight line on a horizontal plane satisfies tan(alt) = k cos(az - normal).
+  // Reproject both pavement and its adjoining foundations; the upper skyline
+  // and distant grass remain fixed. Sample the light mask in lockstep.
+  function projectStreet(pixels, width, height) {
+    const ppd = height / (TOP_ALT - BOT_ALT);
+    for (let x = Math.floor(width * 181.5 / 360); x < width * 294 / 360; x++) {
+      const az = x * 360 / width;
+      const edge = Math.max(0, Math.min(1, (az - 181.5) / 6, (294 - az) / 6));
+      const scale = 1 + edge * (Math.cos((az - 237.75) * Math.PI / 180) - 1);
+      // Read toward the bottom so source rows are never overwritten early.
+      for (let y = Math.ceil(TOP_ALT * ppd); y < (TOP_ALT + 18) * ppd; y++) {
+        const depth = y / ppd - TOP_ALT;
+        const source = Math.atan(Math.tan(depth * Math.PI / 180) / scale) * 180 / Math.PI;
+        const weight = Math.max(0, Math.min(1, (18 - depth) / (18 - 9 * scale)));
+        const sy = y + (source - depth) * weight;
+        const a = (Math.floor(sy) * width + x) * 4;
+        const f = sy % 1;
+        const dest = (y * width + x) * 4;
+        for (let c = 0; c < 4; c++) pixels[dest + c] = Math.round(pixels[a+c] * (1-f) + pixels[a+c+4*width] * f);
+      }
+    }
+  }
+  projectStreet(canvas, W, H);
+  projectStreet(mask, MW, MH);
+  await placePlate(mesquite, 185.8, -6.5, 12.5, { shadowAlpha: 0.22 });
+  await placePlate(scrub, 290.8, -8.9, 16.2, { shadowAlpha: 0.18 });
+  // The pets are the closest subjects. Composite them last, clear of the tree line.
+  drawContactShadow(canvas, W, H, azToX(184.4), altToY(-13.2), 4.6 * pxPerDegX, 0.8 * pxPerDegY, 0.46, true);
+  await placePlate(scoutTheoRaw, 181.5, -15, 18.4, { shadowAlpha: 0.27, porosityByte: 145 });
 
-  // NW utility poles rendered at physical proportions (1:1 crisp circular sag & balanced arms!)
-  const pAz0 = 297.5, pAz1 = 312.5, pAlt0 = 7.0, pAlt1 = -6.5;
-  const pPhysW = Math.round((pAz1 - pAz0) * 68.27), pPhysH = Math.round((pAlt0 - pAlt1) * 68.27);
-  const pToX = (az) => (az - pAz0) * 68.27;
-  const pToY = (alt) => (pAlt0 - alt) * 68.27;
-  const poleSvg = buildPolesAndWiresSvg(0, 0, pPhysW, pPhysH, [
-    { x: pToX(298.8), topY: pToY(5.6), botY: pToY(-5.6), armW: 108, thick: 18, armOff: 21 },
-    { x: pToX(303.6), topY: pToY(4.2), botY: pToY(-5.0), armW: 84, thick: 14.4, armOff: 15 },
-    { x: pToX(307.9), topY: pToY(3.1), botY: pToY(-4.5), armW: 66, thick: 11.4, armOff: 12 },
-    { x: pToX(311.2), topY: pToY(2.2), botY: pToY(-4.2), armW: 48, thick: 9.0, armOff: 12 },
-  ], 2.2);
-  const poleDstW = Math.round((pAz1 - pAz0) * pxPerDegX);
-  const poleDstH = Math.round((pAlt0 - pAlt1) * pxPerDegY);
-  const polesBuf = await renderSvgPhysical(poleSvg, poleDstW, poleDstH);
-  blitOver(canvas, W, H, polesBuf.data, poleDstW, poleDstH, Math.floor(azToX(pAz0)), Math.floor(altToY(pAlt0)), false);
-  stampOpaqueMask(mask, MW, MH, polesBuf.data, poleDstW, poleDstH, Math.floor(azToX(pAz0)), Math.floor(altToY(pAlt0)), 0.5, 0.5, 150, 0, false);
+  // Seal any tiny semi-transparent ground pinholes below -5.5°.
+  const groundSolidY = Math.round(altToY(-5.5));
+  for (let y = groundSolidY; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      if (canvas[i + 3] < 255) {
+        const a = canvas[i + 3] / 255;
+        canvas[i] = Math.round(canvas[i] * a + 206 * (1 - a));
+        canvas[i + 1] = Math.round(canvas[i + 1] * a + 186 * (1 - a));
+        canvas[i + 2] = Math.round(canvas[i + 2] * a + 146 * (1 - a));
+        canvas[i + 3] = 255;
+      }
+    }
+  }
 
   // 4. Enforce exact north wrap on BOTH canvas & mask (0° == 360°)
   const seamW = 64;
@@ -1253,14 +1173,14 @@ async function renderSvgPhysical(svg, targetW, targetH) {
   }
   const northSeamDelta = seamCnt > 0 ? +(seamSum / seamCnt).toFixed(2) : 0;
 
-  // HTML LCP / no-JS poster (1280×720 <= 180 KiB)
+  // HTML LCP / no-JS poster (1280×720 <= 180 KiB — generous sky above Burch `B` -> Walker St -> Courthouse!)
   const posterPath = path.join(OUT_DIR, 'town-poster-v2.webp');
   const posterBytes = await buildPosterWebp(
     ovBuf,
     4096,
     1024,
-    290 / 360,
-    92 / 360,
+    251 / 360,
+    108 / 360,
     posterPath,
     [136, 178, 224],
     [244, 214, 178]
@@ -1270,18 +1190,18 @@ async function renderSvgPhysical(svg, targetW, targetH) {
   const anchors = {
     northWindmill: {
       azDeg: 354.5,
-      hubAltDeg: +yToAlt(wmOy + wmData.hubRelY * wmH).toFixed(2),
-      radiusDeg: 3.1,
+      hubAltDeg: 9.2,
+      radiusDeg: 3.4,
     },
     northPumpjack: {
-      azDeg: 12.2,
-      pivotAltDeg: +yToAlt(pjOy + pjData.pivotRelY * pjH).toFixed(2),
-      spanDeg: 5.0,
+      azDeg: 15.5,
+      pivotAltDeg: 0.4,
+      spanDeg: 9.6,
     },
     burchSign: {
       azDeg: 208.0,
       altDeg: +yToAlt(bSignOy + bSignData.letterRelY * bSignH).toFixed(2),
-      heightDeg: +(bSignData.letterHeightFrac * 7.4).toFixed(2),
+      heightDeg: +(bSignData.letterHeightFrac * 6.25).toFixed(2),
     },
   };
 
@@ -1292,7 +1212,7 @@ async function renderSvgPhysical(svg, targetW, targetH) {
   }
 
   const manifest = {
-    version: 'v2-town-tiled-6x4k-1',
+    version: 'v2-town-tiled-6x4k-8',
     viewId: 'town',
     azMinDeg: 0,
     azSpanDeg: 360,
@@ -1330,6 +1250,41 @@ async function renderSvgPhysical(svg, targetW, targetH) {
 // WORLD B: BRIDGE STUDY VIEW (4096×1536, 0°..180°, +28°..-28°)
 // ---------------------------------------------------------------------------
 
+const terrainKey = { borderLumMin: 240, borderChromaMax: 20, softFeatherBand: 18,
+  keyInteriorHoles: false, stripTinyIslands: 40, floodFromBottom: false };
+
+// Project the painted crossing as a physical straight line across the bay.
+// A linear combination of sin and cos is a great circle on the viewing sphere.
+function bridgeAltitude(az) {
+  const rad = Math.PI / 180;
+  return Math.atan((Math.tan(-3.6 * rad) * Math.sin((143 - az) * rad)
+    + Math.tan(-1.3 * rad) * Math.sin((az - 42) * rad)) / Math.sin(101 * rad)) / rad;
+}
+
+async function paintReservoir() {
+  const lake = await loadKeyedFull('hubbard.png', terrainKey);
+  const w = 4096, h = 1536;
+  const src = await sharp(lake.rgba, {raw:{width:lake.w,height:lake.h,channels:4}})
+    .resize(w, h, {fit:'fill'}).raw().toBuffer();
+  const out = Buffer.alloc(src.length);
+  for (let x = 0; x < w; x++) {
+    const az = x * 180 / w;
+    const position = Math.min(143, Math.max(42, az));
+    const linearAlt = -3.6 + 2.3 * (position - 42) / 101;
+    const correction = linearAlt - bridgeAltitude(position);
+    for (let y = 0; y < h; y++) {
+      const alt = 28 - y * 56 / h;
+      const weight = Math.max(0, Math.min(1, (12 - Math.abs(alt + 3)) / 8));
+      const sy = (20 - alt - weight * correction) * h / 50;
+      if (sy < 0 || sy >= h - 1) continue;
+      const a = (Math.floor(sy) * w + x) * 4;
+      const f = sy % 1;
+      for (let c = 0; c < 4; c++) out[(y*w+x)*4+c] = Math.round(src[a+c]*(1-f)+src[a+4*w+c]*f);
+    }
+  }
+  return out;
+}
+
 async function buildBridgeStudy() {
   console.log('\n=== Building World B: Hubbard Creek Mile-Long Bridge Study (4096×1536) ===');
   const W = 4096, H = 1536;
@@ -1346,40 +1301,7 @@ async function buildBridgeStudy() {
     mask[i] = 0; mask[i + 1] = 0; mask[i + 2] = 128; mask[i + 3] = 150;
   }
 
-  const nwTerr = await loadKeyedFull('west-nw-terrain-reservoir.png', { borderLumMin: 240, borderChromaMax: 20, softFeatherBand: 18, keyInteriorHoles: false, stripTinyIslands: 40, floodFromBottom: false });
-  const lowerPrairie = await buildPaintedLowerPrairie(W, H, Math.round(altToY(-11.5)), ['west-nw-terrain-reservoir.png', 'west-downtown-terrain.png']);
-  blitOver(canvas, W, H, lowerPrairie, W, H, 0, 0, false);
-
-  // Align left/right wings and center bay to a SINGLE unified horizon elevation (ZERO fuzzy sky overhang!)
-  const wingW = Math.round(W * 0.34);
-  const wingH = Math.round((nwTerr.h / nwTerr.w) * wingW);
-  const centerCropW = Math.round(W * 0.72);
-  const centerCropH = Math.round((nwTerr.h / nwTerr.w) * centerCropW);
-  const baseBotY = Math.round(altToY(-17.5));
-  // Align horizon crests seamlessly rather than stacking mismatched raw tops
-  const cOy = Math.round(baseBotY - centerCropH * 0.78);
-  const wOy = Math.round(baseBotY - wingH - 12);
-
-  const leftWing = await sharp(nwTerr.rgba, { raw: { width: nwTerr.w, height: nwTerr.h, channels: 4 } }).resize(wingW, wingH).raw().toBuffer({ resolveWithObject: true });
-  const rightWing = await sharp(nwTerr.rgba, { raw: { width: nwTerr.w, height: nwTerr.h, channels: 4 } }).resize(wingW, wingH).flop().raw().toBuffer({ resolveWithObject: true });
-  const centerBuf = await sharp(nwTerr.rgba, { raw: { width: nwTerr.w, height: nwTerr.h, channels: 4 } }).resize(centerCropW, centerCropH).raw().toBuffer({ resolveWithObject: true });
-
-  // Lay wings solidly edge-to-edge (zero fade to magenta on x=0 or x=W!), then blend center bay cleanly over the seam!
-  blitTerrainBand(canvas, W, H, leftWing.data, wingW, wingH, 0, wOy, 0, 220, false, 100);
-  blitTerrainBand(canvas, W, H, rightWing.data, wingW, wingH, W - wingW, wOy, 220, 0, false, 100);
-  blitTerrainBand(canvas, W, H, centerBuf.data, centerCropW, centerCropH, Math.round((W - centerCropW) * 0.5), cOy, 260, 260, false, 140);
-
-  // Remove stray outer semi-transparent sky wisps near left & right margins of Bridge Study matte
-  // AND trim outer fade-in alpha so mesas meet left/right edges cleanly
-  const bW = Math.round(W * 0.34);
-  for (let y = 0; y < Math.round(altToY(0.5)); y++) {
-    for (let x = 0; x < W; x++) {
-      const i = (y * W + x) * 4;
-      if (canvas[i + 3] > 0 && canvas[i + 3] < 215 && (x < bW || x > W - bW)) {
-        canvas[i + 3] = 0;
-      }
-    }
-  }
+  canvas.set(await paintReservoir());
 
   // Water-mask detection extended ALL THE WAY DOWN to BOT_ALT (-28°) — ZERO -14° reflection cutoff!
   for (let my = Math.floor(altToY(0.5) * 0.5); my < MH; my++) {
@@ -1396,57 +1318,6 @@ async function buildBridgeStudy() {
     }
   }
 
-  // Grounded limestone embankment abutment on the LEFT approach (0°..22°) + hand-inked US-180 Mile-Long Bridge deck!
-  const bStartX = azToX(18), bStartY = altToY(-4.6);
-  const bEndX = azToX(162), bEndY = altToY(-1.8);
-  const deckParts = [];
-
-  // Left highway earth-and-limestone embankment slope supporting left approach cleanly to edge of view!
-  deckParts.push(
-    `<path d="M0,${bStartY - 8} L${bStartX + 4},${bStartY - 7} L${bStartX + 8},${bStartY + 11} Q${bStartX * 0.55},${bStartY + 62} 0,${bStartY + 108} Z" fill="#c7b597" stroke="${INK}" stroke-width="1.8" stroke-opacity="0.72"/>`,
-    `<path d="M0,${bStartY - 7} L${bStartX + 2},${bStartY - 6} L${bStartX + 2},${bStartY + 11} L0,${bStartY + 18} Z" fill="#d2c8b4" stroke="${INK}" stroke-width="1.8"/>`,
-    `<line x1="0" y1="${bStartY - 16}" x2="${bStartX}" y2="${bStartY - 16}" stroke="#6c665c" stroke-width="2.0"/>`
-  );
-
-  // Also extend far right deck gracefully to right abutment edge (162°..180°)
-  deckParts.push(
-    `<path d="M${bEndX - 4},${bEndY - 3} L${W},${bEndY - 2} L${W},${bEndY + 6} L${bEndX - 4},${bEndY + 5} Z" fill="#d2c8b4" stroke="${INK}" stroke-width="1.6"/>`
-  );
-
-  const pierCount = 22;
-  for (let i = 0; i <= pierCount; i++) {
-    const t = i / pierCount;
-    const x = bStartX + (bEndX - bStartX) * t;
-    const topY = bStartY + (bEndY - bStartY) * t;
-    const pierH = Math.max(18, 92 * (1 - t * 0.58));
-    const pw = Math.max(4, 14 * (1 - t * 0.62));
-    // Skip first pier hidden cleanly inside embankment abutment
-    if (i === 0) continue;
-    deckParts.push(
-      `<rect x="${x - pw * 0.5}" y="${topY + 5}" width="${pw}" height="${pierH}" fill="#b3aa98" stroke="${INK}" stroke-width="1.3"/>`,
-      `<rect x="${x - pw * 0.68}" y="${topY + 3}" width="${pw * 1.36}" height="${Math.max(4, 8 * (1 - t * 0.5))}" fill="#c6bda9" stroke="${INK}" stroke-width="1.2"/>`,
-      t >= 0.44
-        ? `<ellipse cx="${x}" cy="${topY + pierH + 6}" rx="${pw * 1.35}" ry="3.2" fill="#465e66" opacity="0.48"/>`
-        : `<ellipse cx="${x}" cy="${topY + pierH + 6}" rx="${pw * 1.15}" ry="2.6" fill="#706149" opacity="0.32"/>`
-    );
-  }
-  for (let i = 0; i <= 54; i++) {
-    const t = i / 54;
-    const x = bStartX + (bEndX - bStartX) * t;
-    const y = bStartY + (bEndY - bStartY) * t;
-    deckParts.push(`<line x1="${x}" y1="${y - 6}" x2="${x}" y2="${y - 16 + t * 6}" stroke="${INK}" stroke-width="${Math.max(0.9, 1.8 * (1 - t * 0.5))}"/>`);
-  }
-  deckParts.push(
-    `<polygon points="${bStartX},${bStartY - 7} ${bEndX},${bEndY - 3} ${bEndX},${bEndY + 5} ${bStartX},${bStartY + 12}" fill="#d2c8b4" stroke="${INK}" stroke-width="2.0"/>`,
-    `<line x1="${bStartX}" y1="${bStartY + 3}" x2="${bEndX}" y2="${bEndY + 1}" stroke="#9a907d" stroke-width="2.0"/>`,
-    `<line x1="${bStartX}" y1="${bStartY - 16}" x2="${bEndX}" y2="${bEndY - 8}" stroke="#6c665c" stroke-width="2.0"/>`,
-    `<line x1="${bStartX}" y1="${bStartY - 16}" x2="${bEndX}" y2="${bEndY - 8}" stroke="${INK}" stroke-width="1.15"/>`
-  );
-  const bridgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">${deckParts.join('')}</svg>`;
-  const bridgeBuf = await sharp(Buffer.from(bridgeSvg)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  blitOver(canvas, W, H, bridgeBuf.data, W, H, 0, 0, false);
-  stampOpaqueMask(mask, MW, MH, bridgeBuf.data, W, H, 0, 0, 0.5, 0.5, 180, 0, false);
-
   purgeTinyDust(canvas, W, H, 6);
   bleedRgbIntoTransparent(canvas, W, H, 20);
   const audit = auditAlphaComponents(canvas, W, H);
@@ -1460,7 +1331,7 @@ async function buildBridgeStudy() {
   const posterBytes = await buildPosterWebp(canvas, W, H, 0.5, 0.52, posterPath, [120, 168, 218], [238, 208, 176]);
 
   const manifest = {
-    version: 'v2-bridge-2',
+    version: 'v2-bridge-4',
     viewId: 'bridge-study',
     azMinDeg: 0,
     azSpanDeg: 180,
@@ -1477,10 +1348,10 @@ async function buildBridgeStudy() {
     posterBytes,
     alphaAudit: audit,
     bridgeSpline: {
-      startAzDeg: 18,
-      startAltDeg: -4.6,
-      endAzDeg: 162,
-      endAltDeg: -1.8,
+      startAzDeg: 42,
+      startAltDeg: -3.6,
+      endAzDeg: 143,
+      endAltDeg: -1.3,
     },
   };
   fs.writeFileSync(path.join(OUT_DIR, 'bridge-manifest.json'), JSON.stringify(manifest, null, 2));
@@ -1497,7 +1368,9 @@ async function main() {
   await buildBridgeStudy();
 }
 
-main().catch((err) => {
+import { pathToFileURL } from "node:url";
+export { buildBurchSignSvg, buildOilLanternPostSvg, loadOwnerScoutTheoCutout, drawContactShadow, blitOver, purgeTinyDust, paintMaskCircle, buildPosterWebp };
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch((err) => {
   console.error(err);
   process.exit(1);
 });

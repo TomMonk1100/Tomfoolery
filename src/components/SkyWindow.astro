@@ -20,10 +20,10 @@ const isStandalone = variant === 'standalone';
       <img
         class="sky-v2__poster"
         data-sky-poster-v2
-        src="/images/sunroom/v2/town-poster-v2.webp"
+        src="/images/sunroom/windows/town-poster.webp"
         width="1280"
         height="720"
-        alt="Illustrated panoramic view of Breckenridge, Texas showing Walker Street, Stephens County Courthouse, the water tower, and Hubbard Creek Reservoir."
+        alt="Illustrated view of downtown Breckenridge, Texas."
         loading="eager"
         decoding="async"
         fetchpriority="high"
@@ -34,7 +34,7 @@ const isStandalone = variant === 'standalone';
         data-sky-living-v2
         tabindex="0"
         role="img"
-        aria-label="Interactive 360-degree Breckenridge Sky Window. Drag to look around including straight overhead, or use arrow keys, plus and minus to zoom, H for horizon, and U to look up."
+        aria-label="Interactive downtown Breckenridge window. Drag or use arrow keys to look around, plus and minus to zoom, H for horizon, and U to look up."
       ></canvas>
 
       <!-- Subtle Settle In corner clock overlay (only shown when Settle In is active) -->
@@ -55,10 +55,10 @@ const isStandalone = variant === 'standalone';
       <div class="sky-v2__status-row">
         <div class="sky-v2__status-copy">
           <strong class="sky-v2__status-line" data-sky-status-line>
-            278° W · Breckenridge, TX · Live
+            Downtown · Breckenridge, TX · Live
           </strong>
           <span class="sky-v2__status-sub" data-sky-status-sub>
-            Stephens County Courthouse, Walker St &amp; Hubbard Creek · Illustrated horizon
+            Four illustrated views under one Texas sky
           </span>
         </div>
         <div class="sky-v2__top-actions">
@@ -122,21 +122,32 @@ const isStandalone = variant === 'standalone';
         </div>
       </div>
 
-      <!-- Compass & View Switcher -->
-      <div class="sky-v2__nav-row" role="group" aria-label="Compass direction and views">
-        <button type="button" class="sky-v2__btn" data-sky-preset="north" aria-pressed="false">N · Ranch</button>
-        <button type="button" class="sky-v2__btn" data-sky-preset="east" aria-pressed="false">E · Sunrise</button>
-        <button type="button" class="sky-v2__btn" data-sky-preset="south" aria-pressed="false">S · Meadow</button>
-        <button type="button" class="sky-v2__btn" data-sky-preset="burch" aria-pressed="false">Burch B</button>
-        <button type="button" class="sky-v2__btn" data-sky-preset="west" aria-pressed="true">W · Town</button>
-        <button type="button" class="sky-v2__btn" data-sky-preset="sun">Sun</button>
-        <span class="sky-v2__sep" aria-hidden="true"></span>
-        <button type="button" class="sky-v2__btn" data-sky-view-btn="town" aria-pressed="true">Town 360°</button>
-        <button type="button" class="sky-v2__btn" data-sky-view-btn="bridge-study" aria-pressed="false">Bridge Study</button>
+      <div class="sky-v2__navigation">
+        <div class="sky-v2__control-group" role="group" aria-label="Window locations">
+          <span class="sky-v2__group-label">Location</span>
+          <div class="sky-v2__nav-row">
+            <button type="button" class="sky-v2__btn" data-sky-view-btn="ranch" aria-pressed="false">Ranch</button>
+            <button type="button" class="sky-v2__btn" data-sky-view-btn="homestead" aria-pressed="false">Homestead</button>
+            <button type="button" class="sky-v2__btn" data-sky-view-btn="town" aria-pressed="true">Downtown</button>
+            <button type="button" class="sky-v2__btn" data-sky-view-btn="bridge-study" aria-pressed="false">Hubbard Creek</button>
+          </div>
+        </div>
+        <div class="sky-v2__control-group" role="group" aria-label="Travel mode">
+          <span class="sky-v2__group-label">Travel</span>
+          <div class="sky-v2__nav-row">
+            <button type="button" class="sky-v2__btn" data-sky-travel="stay" aria-pressed="true" title="Keep the current location">Stay here</button>
+            <button type="button" class="sky-v2__btn" data-sky-travel="wander" aria-pressed="false" title="Visit locations automatically">Wander</button>
+            <button type="button" class="sky-v2__btn" data-sky-travel="day" aria-pressed="false" title="Change locations with the time of day">Follow the day</button>
+          </div>
+        </div>
       </div>
 
       <!-- Explore Controls & Drawer Toggles -->
       <div class="sky-v2__tools-row">
+        <div class="sky-v2__compass-group" role="group" aria-label="Sky and landmark presets">
+          <button type="button" class="sky-v2__btn" data-sky-preset="sun">Sun</button>
+          <button type="button" class="sky-v2__btn" data-sky-preset="burch">Burch B</button>
+        </div>
         <div class="sky-v2__zoom-group" role="group" aria-label="Zoom">
           <button type="button" class="sky-v2__btn sky-v2__btn--sq" data-sky-zoom-out aria-label="Zoom out">−</button>
           <button type="button" class="sky-v2__btn" data-sky-zoom-readout aria-label="Reset zoom to 1.0x">1.0×</button>
@@ -252,6 +263,8 @@ const isStandalone = variant === 'standalone';
     color: var(--ink, #2d2219);
   }
 
+  .sky-v2 [hidden] { display: none !important; }
+
   .sky-v2__backdrop {
     position: fixed;
     inset: 0;
@@ -283,8 +296,7 @@ const isStandalone = variant === 'standalone';
   .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__scrub-row,
   .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__sep,
   .sky-v2:not(.is-expanded):not(.sky-v2--standalone) [data-sky-preset='burch'],
-  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) [data-sky-preset='sun'],
-  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) [data-sky-view-btn] {
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) [data-sky-preset='sun'] {
     display: none;
   }
 
@@ -303,7 +315,7 @@ const isStandalone = variant === 'standalone';
     object-fit: cover;
   }
 
-  .sky-v2__poster { z-index: 0; }
+  .sky-v2__poster { z-index: 0; object-position: center 15%; }
   .sky-v2__gl { z-index: 1; }
   .sky-v2__living { z-index: 2; }
   .sky-v2__living:focus-visible {
@@ -357,6 +369,42 @@ const isStandalone = variant === 'standalone';
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
+  }
+
+  .sky-v2__navigation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 22px;
+    padding: 8px 0;
+    border-top: 1px solid rgba(59, 43, 32, 0.14);
+    border-bottom: 1px solid rgba(59, 43, 32, 0.14);
+  }
+
+  .sky-v2__control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .sky-v2__group-label {
+    font-family: var(--font-mono, monospace);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #594534;
+  }
+
+  .sky-v2__compass-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__navigation {
+    gap: 8px 16px;
   }
 
   .sky-v2__sep {
@@ -609,6 +657,13 @@ const isStandalone = variant === 'standalone';
     opacity: 0.9;
   }
 
+  .sky-v2__compass-group { flex: none; flex-wrap: nowrap; }
+  @media (min-width: 641px) {
+    .sky-v2__control-group { flex-direction: row; align-items: center; gap: 10px; }
+    .sky-v2__tools-row { flex-wrap: nowrap; overflow-x: auto; flex: none; }
+    .sky-v2__zoom-group { flex-wrap: nowrap; flex: none; }
+  }
+
   /* Expanded Theater & Standalone Second-Monitor Mode */
   .sky-v2.is-expanded .sky-v2__frame,
   .sky-v2--standalone .sky-v2__frame {
@@ -642,9 +697,79 @@ const isStandalone = variant === 'standalone';
   }
 
   @media (max-width: 640px) {
+    .sky-v2__navigation {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      align-items: start;
+    }
+    .sky-v2__nav-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sky-v2__control-group[aria-label="Travel mode"] .sky-v2__nav-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .sky-v2__nav-row .sky-v2__btn {
+      padding: 0 5px;
+      white-space: normal;
+      text-align: center;
+    }
+    .sky-v2__status-copy { min-width: 0; order: 0; }
+    .sky-v2__status-row { display: contents; }
+    .sky-v2__navigation { flex: none; gap: 6px; padding: 6px 0; }
+    .sky-v2__group-label { display: none; }
+    .sky-v2__nav-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+    .sky-v2__nav-row .sky-v2__btn { font-size: 0.695rem; padding: 0 2px; overflow-wrap: anywhere; }
+    .sky-v2__chrome { gap: 5px; padding: 8px; }
+    .sky-v2__status-sub { font-size: 0.74rem; }
+    .sky-v2__scrub-row { gap: 4px; }
+    .sky-v2__scrub-readout { font-size: 0.68rem; }
+    .sky-v2__range { min-width: 0; flex: 1 1 130px; }
+    .sky-v2__top-actions { flex-wrap: nowrap; overflow-x: auto; }
+    .sky-v2__top-actions > * { flex: none; }
+    .sky-v2__top-actions { flex: none; }
+  }
+
+  @media (max-width: 640px) {
     .sky-v2.is-expanded .sky-v2__chrome:not(.has-open-drawer),
     .sky-v2--standalone .sky-v2__chrome:not(.has-open-drawer) {
-      max-height: 40vh;
+      max-height: 41vh;
+    }
+
+    .sky-v2.is-expanded .sky-v2__status-row,
+    .sky-v2--standalone .sky-v2__status-row,
+    .sky-v2.is-expanded .sky-v2__tools-row,
+    .sky-v2--standalone .sky-v2__tools-row,
+    .sky-v2.is-expanded .sky-v2__scrub-row,
+    .sky-v2--standalone .sky-v2__scrub-row {
+      flex: 0 0 auto;
+    }
+
+    .sky-v2.is-expanded .sky-v2__top-actions,
+    .sky-v2--standalone .sky-v2__top-actions,
+    .sky-v2.is-expanded .sky-v2__tools-row,
+    .sky-v2--standalone .sky-v2__tools-row,
+    .sky-v2.is-expanded .sky-v2__zoom-group,
+    .sky-v2--standalone .sky-v2__zoom-group {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      min-height: 46px;
+      padding-bottom: 2px;
+    }
+
+    .sky-v2.is-expanded .sky-v2__zoom-group,
+    .sky-v2--standalone .sky-v2__zoom-group {
+      flex: 0 0 auto;
+      overflow-x: visible;
+    }
+
+    .sky-v2.is-expanded .sky-v2__btn,
+    .sky-v2--standalone .sky-v2__btn,
+    .sky-v2.is-expanded .sky-v2__link-btn,
+    .sky-v2--standalone .sky-v2__link-btn {
+      flex: 0 0 auto;
     }
 
     .sky-v2.is-settle-in .sky-v2__chrome {

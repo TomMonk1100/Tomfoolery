@@ -17,6 +17,15 @@ import { formatWmoLabel } from '../../sky/weather-client';
 import { FIELD_NOTES } from './events';
 import { SkyWindowEngine, type SkyEngineUiSnapshot } from './engine-v2';
 import type { QualityTier } from './scheduler';
+import type { SceneViewId } from './landmarks';
+import type { TravelMode } from './windows';
+
+const VIEW_LABELS: Record<SceneViewId, string> = {
+  ranch: 'Ranch',
+  homestead: 'Homestead',
+  town: 'Downtown',
+  'bridge-study': 'Hubbard Creek',
+};
 
 const mountedRoots = new WeakMap<HTMLElement, () => void>();
 
@@ -90,6 +99,8 @@ function mountSkyWindow(root: HTMLElement): () => void {
   const qualitySel = q<HTMLSelectElement>('[data-sky-quality-select]');
   const settleModeSel = q<HTMLSelectElement>('[data-sky-settle-mode]');
   const backdrop = root.querySelector<HTMLElement>('[data-sky-modal-backdrop]');
+  const viewButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sky-view-btn]'));
+  const travelButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-sky-travel]'));
 
   // Populate static Field Notes drawer (zero popups — calm still study index!)
   let toastTimer: number | null = null;
@@ -261,8 +272,27 @@ function mountSkyWindow(root: HTMLElement): () => void {
 
   let lastIssKey = '';
   let lastPlanetKey = '';
+  let displayedView: SkyEngineUiSnapshot['viewId'] | null = null;
+  let displayedTravel: TravelMode | null = null;
 
   const renderUi = (snap: SkyEngineUiSnapshot) => {
+    if (displayedView !== snap.viewId) {
+      displayedView = snap.viewId;
+      root.dataset.skyActiveView = snap.viewId;
+      livingCanvas.setAttribute(
+        'aria-label',
+        `Interactive ${VIEW_LABELS[snap.viewId]} window. Drag or use arrow keys to look around, and plus or minus to zoom.`
+      );
+      viewButtons.forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.skyViewBtn === snap.viewId));
+      });
+    }
+    if (displayedTravel !== snap.travelMode) {
+      displayedTravel = snap.travelMode;
+      travelButtons.forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.skyTravel === snap.travelMode));
+      });
+    }
     if (statusLine) {
       const modeTag =
         snap.timeMode === 'live'
@@ -270,7 +300,8 @@ function mountSkyWindow(root: HTMLElement): () => void {
           : snap.timeMode === 'paused'
             ? 'Paused'
             : 'Preview';
-      statusLine.textContent = `${Math.round(snap.yawDeg)}° ${snap.compassLabel} · ${snap.localTimeText} ${snap.tzAbbr} · ${modeTag}`;
+      const heading = `${VIEW_LABELS[snap.viewId]} · ${Math.round(snap.yawDeg) % 360}° ${snap.compassLabel}`;
+      statusLine.textContent = `${heading} · ${snap.localTimeText} ${snap.tzAbbr} · ${modeTag}`;
     }
     if (statusSub) {
       statusSub.textContent = `${snap.sceneCaption} · ${snap.weatherSummary}`;
@@ -298,19 +329,15 @@ function mountSkyWindow(root: HTMLElement): () => void {
       qualitySel.value = snap.qualityTier;
     }
 
-    // Highlight active view / compass preset buttons
-    root.querySelectorAll<HTMLButtonElement>('[data-sky-view-btn]').forEach((b) => {
-      b.setAttribute('aria-pressed', b.dataset.skyViewBtn === snap.viewId ? 'true' : 'false');
-    });
-    root.querySelectorAll<HTMLButtonElement>('[data-sky-preset]').forEach((b) => {
-      const p = b.dataset.skyPreset;
+    root.querySelectorAll<HTMLButtonElement>('[data-sky-preset]').forEach((button) => {
+      const preset = button.dataset.skyPreset;
       const hit =
-        (p === 'north' && (snap.yawDeg < 22 || snap.yawDeg > 338)) ||
-        (p === 'east' && snap.yawDeg >= 68 && snap.yawDeg <= 112) ||
-        (p === 'south' && snap.yawDeg >= 158 && snap.yawDeg <= 202) ||
-        (p === 'west' && snap.yawDeg >= 248 && snap.yawDeg <= 292) ||
-        (p === 'burch' && snap.yawDeg >= 203 && snap.yawDeg <= 220);
-      b.setAttribute('aria-pressed', hit && snap.viewId === 'town' ? 'true' : 'false');
+        (preset === 'north' && (snap.yawDeg < 22 || snap.yawDeg > 338)) ||
+        (preset === 'east' && snap.yawDeg >= 68 && snap.yawDeg <= 112) ||
+        (preset === 'south' && snap.yawDeg >= 158 && snap.yawDeg <= 202) ||
+        (preset === 'west' && snap.yawDeg >= 248 && snap.yawDeg <= 292) ||
+        (preset === 'burch' && snap.viewId === 'town' && snap.yawDeg >= 203 && snap.yawDeg <= 220);
+      if (preset !== 'sun' && preset !== 'lookup') button.setAttribute('aria-pressed', String(hit));
     });
 
     // Scrubber readout (integer minute, DST-aware label)
@@ -388,11 +415,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
             timeZone: BRECKENRIDGE_TZ,
             weekday: 'short',
           }).format(pass.peakTime);
-          btn.textContent = `ISS · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
+          btn.textContent = `${pass.label} · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
           btn.addEventListener('click', () => {
             engine.previewExactInstant(pass.peakTime.valueOf(), pass.peakAz, pass.peakAlt);
             setDrawer(null);
-            showToast(`Previewing exact ISS peak (${lbl}). Live weather hidden.`);
+            showToast(`Previewing exact ${pass.label} peak (${lbl}). Live weather hidden.`);
           }, { signal });
           li.appendChild(btn);
           issListEl.appendChild(li);
@@ -453,10 +480,17 @@ function mountSkyWindow(root: HTMLElement): () => void {
     }, { signal });
   });
 
-  root.querySelectorAll<HTMLButtonElement>('[data-sky-view-btn]').forEach((b) => {
-    b.addEventListener('click', () => {
-      const v = b.dataset.skyViewBtn;
-      if (v === 'town' || v === 'bridge-study') engine.switchView(v);
+  viewButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const view = button.dataset.skyViewBtn as SceneViewId;
+      if (view in VIEW_LABELS) engine.switchView(view);
+    }, { signal });
+  });
+
+  travelButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      const mode = button.dataset.skyTravel as TravelMode;
+      if (mode === 'stay' || mode === 'wander' || mode === 'day') engine.setTravelMode(mode);
     }, { signal });
   });
 

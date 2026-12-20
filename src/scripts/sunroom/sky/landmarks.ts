@@ -17,7 +17,15 @@ import {
   wrap360,
 } from '../../sky/observer';
 
-export type SceneViewId = 'town' | 'bridge-study';
+export type SceneViewId = 'ranch' | 'homestead' | 'town' | 'bridge-study';
+
+/** Each independent panorama spans 180 degrees about its center. */
+export const SCENE_VIEW_CENTERS: Readonly<Record<SceneViewId, number>> = {
+  ranch: 0,
+  homestead: 90,
+  town: 212,
+  'bridge-study': 290,
+};
 export type PrecisionClass = 'derived-neighborhood' | 'derived-landmark' | 'provisional' | 'illustrative';
 export type VisibilityClass = 'direction-only' | 'hero' | 'foreground' | 'distant-water';
 
@@ -176,273 +184,161 @@ export function resolveReferenceBearing(featureId: string) {
 }
 
 /**
- * Illustrated scene anchors for the redesigned, geographically truthful v2 panorama.
- *
- * Notice the major correction vs legacy:
- * - Hubbard Creek Reservoir & sunset hills sweep **W–NW (290°–340°)** instead of East!
- * - East (90°) is the quiet **US-180 sunrise road toward Caddo**.
- * - Courthouse & Walker Street sit **West (258°–290°)** with honest road direction toward Hubbard Creek.
- * - Burch Hotel sits in the illustrative south-southwest town flank (**197°–219°**, center `208°`),
- *   keeping Scout, Theo & the meadow clearing cleanly separated to the south (`170°–195°`) and
- *   Lake Daniel SSE (`150°–170°`). Live oaks & brick storefronts bridge `220°–258°` seamlessly.
- * - North (`340°–20°`) is the Stephens County ranch, red barn, windmill, pumpjack & Polaris sky.
+ * Scene anchors belong to independent 180-degree panoramas. Bearings are
+ * illustrative framing coordinates, with public geographic references retained
+ * where appropriate.
  */
 export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   {
-    id: 'ranch-north',
-    viewId: 'town',
-    label: 'North Ranch',
-    caption: 'Stephens County Ranch · Barn, Windmill, Pumpjack & Polaris',
-    centerAzDeg: 0,
-    spanAzDeg: 40,
-    baseAltDeg: -22,
-    topAltDeg: 18,
-    precisionClass: 'illustrative',
-    occlusionOpaque: false,
+    id: 'ranch-north', viewId: 'ranch', label: 'North Ranch',
+    caption: 'Stephens County · Windmill & pumpjack',
+    centerAzDeg: 0, spanAzDeg: 64, baseAltDeg: -22, topAltDeg: 18,
+    precisionClass: 'illustrative', occlusionOpaque: false,
   },
   {
-    id: 'sunrise-road-east',
-    viewId: 'town',
-    label: 'Sunrise Road',
-    caption: 'East toward Caddo · US-180 Gravel Shoulder & Scissor-Tailed Sky',
-    centerAzDeg: 90,
-    spanAzDeg: 68,
-    baseAltDeg: -24,
-    topAltDeg: 7,
+    id: 'sunrise-road-east', viewId: 'homestead', label: 'Sunrise Hills',
+    caption: 'East toward Caddo · Live Oaks & Rolling Hills',
+    centerAzDeg: 125, spanAzDeg: 44, baseAltDeg: -24, topAltDeg: 7,
     precisionClass: 'illustrative',
   },
   {
-    id: 'lake-daniel-sse',
-    viewId: 'town',
-    label: 'Toward Lake Daniel',
-    caption: 'Southern Hills · Toward Lake Daniel (SSE)',
-    centerAzDeg: 162,
-    spanAzDeg: 28,
-    baseAltDeg: -10,
-    topAltDeg: 6,
-    precisionClass: 'derived-landmark',
-    geographicRefId: 'lake-daniel',
+    id: 'homestead-house', viewId: 'homestead', label: 'Homestead',
+    caption: 'Homestead · The front porch',
+    centerAzDeg: 49, spanAzDeg: 55, baseAltDeg: -26, topAltDeg: 16,
+    precisionClass: 'illustrative', occlusionOpaque: true,
   },
   {
-    id: 'meadow-pets',
-    viewId: 'town',
-    label: 'Scout & Theo',
-    caption: 'Oak Country Meadow · Scout, Theo & the Porch Lantern',
-    centerAzDeg: 182,
-    spanAzDeg: 26,
-    baseAltDeg: -26,
-    topAltDeg: 12,
-    precisionClass: 'illustrative',
-    isInteractive: true,
-    accessibleAction: 'Visit Scout and Theo in the meadow',
+    id: 'meadow-pets', viewId: 'homestead', label: 'Scout & Theo',
+    caption: 'Homestead · Scout, Theo & the Porch Lantern',
+    centerAzDeg: 90, spanAzDeg: 38, baseAltDeg: -26, topAltDeg: 10,
+    precisionClass: 'illustrative', isInteractive: true,
+    accessibleAction: 'Visit Scout and Theo at the homestead',
   },
   {
-    id: 'burch-hotel-illust',
-    viewId: 'town',
-    label: 'Burch Hotel',
-    caption: 'Downtown Breckenridge · Former Burch Hotel & Green B (illustrative)',
-    centerAzDeg: 208,
-    spanAzDeg: 22,
-    baseAltDeg: -8,
-    topAltDeg: 32,
-    precisionClass: 'illustrative',
-    geographicRefId: 'burch-hotel',
-    isInteractive: true,
-    occlusionOpaque: true,
+    id: 'burch-hotel-illust', viewId: 'town', label: 'Burch Hotel',
+    caption: 'Burch Hotel & the green B',
+    centerAzDeg: 208, spanAzDeg: 18, baseAltDeg: -8, topAltDeg: 32,
+    precisionClass: 'illustrative', geographicRefId: 'burch-hotel',
+    isInteractive: true, occlusionOpaque: true,
     accessibleAction: 'Inspect the Burch Hotel and rooftop B sign',
   },
   {
-    id: 'walker-oaks-sw',
-    viewId: 'town',
-    label: 'Walker Street Approach',
-    caption: 'South-West Breckenridge · Live Oaks, Brick Shops & Streetlamp',
-    centerAzDeg: 238,
-    spanAzDeg: 38,
-    baseAltDeg: -12,
-    topAltDeg: 14,
-    precisionClass: 'illustrative',
-    occlusionOpaque: false,
+    id: 'walker-oaks-sw', viewId: 'town', label: 'Walker Street',
+    caption: 'Walker Street · Historic brick storefronts',
+    centerAzDeg: 225, spanAzDeg: 28, baseAltDeg: -10, topAltDeg: 12,
+    precisionClass: 'illustrative', occlusionOpaque: true,
   },
   {
-    id: 'courthouse-west',
-    viewId: 'town',
-    label: 'Courthouse & Walker St',
+    id: 'courthouse-west', viewId: 'town', label: 'Courthouse & Walker St',
     caption: 'Downtown Breckenridge · Stephens County Courthouse & Derrick',
-    centerAzDeg: 274.5,
-    spanAzDeg: 36,
-    baseAltDeg: -10,
-    topAltDeg: 22,
-    precisionClass: 'derived-neighborhood',
-    geographicRefId: 'stephens-courthouse',
-    isInteractive: true,
-    occlusionOpaque: true,
+    centerAzDeg: 240, spanAzDeg: 34, baseAltDeg: -10, topAltDeg: 22,
+    precisionClass: 'illustrative', geographicRefId: 'stephens-courthouse',
+    isInteractive: true, occlusionOpaque: true,
     accessibleAction: 'Inspect Stephens County Courthouse',
   },
   {
-    id: 'hubbard-creek-nw',
-    viewId: 'town',
-    label: 'Hubbard Creek (NW)',
+    id: 'hubbard-creek-nw', viewId: 'town', label: 'Hubbard Creek (NW)',
     caption: 'West & Northwest · Toward Hubbard Creek Reservoir',
-    centerAzDeg: 316,
-    spanAzDeg: 46,
-    baseAltDeg: -14,
-    topAltDeg: 8,
-    precisionClass: 'derived-landmark',
-    geographicRefId: 'paul-prater-landing',
-    relatedView: 'bridge-study',
-    isInteractive: true,
+    centerAzDeg: 290, spanAzDeg: 30, baseAltDeg: -14, topAltDeg: 8,
+    precisionClass: 'derived-landmark', geographicRefId: 'paul-prater-landing',
+    relatedView: 'bridge-study', isInteractive: true,
     accessibleAction: 'Open the Hubbard Creek Mile-Long Bridge study view',
   },
 ];
 
-/**
- * Bridge study view from `HUBBARD_BRIDGE_OBSERVER` (west ramp / Bob Clark Landing).
- * Note: looking straight back toward the town origin is ~97.3° ESE; `centerAzDeg: 90`
- * is an explicitly illustrative east-looking framing of the Mile-Long Bridge deck.
- */
 export const BRIDGE_STUDY_ANCHORS: readonly IllustratedAnchor[] = [
   {
-    id: 'mile-long-bridge',
-    viewId: 'bridge-study',
+    id: 'mile-long-bridge', viewId: 'bridge-study',
     label: 'Mile-Long Bridge (US-180)',
-    caption: 'Hubbard Creek Reservoir · Mile-Long Bridge Study View (illustrative)',
-    centerAzDeg: 90,
-    spanAzDeg: 110,
-    baseAltDeg: -18,
-    topAltDeg: 8,
-    precisionClass: 'illustrative',
-    isInteractive: true,
+    caption: 'Hubbard Creek Reservoir · Mile-Long Bridge',
+    centerAzDeg: 290, spanAzDeg: 110, baseAltDeg: -18, topAltDeg: 8,
+    precisionClass: 'illustrative', isInteractive: true,
     accessibleAction: 'Read field note about the Mile-Long Bridge',
   },
 ];
 
+/** Return only anchors belonging to the selected panorama. */
+export function anchorsForView(viewId: SceneViewId): readonly IllustratedAnchor[] {
+  return viewId === 'bridge-study'
+    ? BRIDGE_STUDY_ANCHORS
+    : TOWN_ILLUSTRATED_ANCHORS.filter((anchor) => anchor.viewId === viewId);
+}
+
 export const CAMERA_PRESETS: readonly CameraPreset[] = [
   {
-    id: 'north',
-    viewId: 'town',
-    label: 'North · Ranch',
-    shortLabel: 'N · Ranch',
-    title: 'Look North toward ranchland, windmill, pumpjack & Polaris',
-    yawDeg: 0,
-    pitchDeg: 4,
-    subjectId: 'ranch-north',
-    fitWidthDeg: 64,
-    fitHeightDeg: 34,
-    centerAltDeg: 2,
-    isPrimaryNav: true,
+    id: 'north', viewId: 'ranch', label: 'Ranch', shortLabel: 'Ranch',
+    title: 'Look toward ranchland, windmill, pumpjack & Polaris',
+    yawDeg: 0, pitchDeg: 4, subjectId: 'ranch-north',
+    fitWidthDeg: 64, fitHeightDeg: 34, centerAltDeg: 2, isPrimaryNav: true,
   },
   {
-    id: 'east',
-    viewId: 'town',
-    label: 'East · Sunrise',
-    shortLabel: 'E · Sunrise',
-    title: 'Look East down the low sunrise road toward Caddo',
-    yawDeg: 90,
-    pitchDeg: 6,
-    subjectId: 'sunrise-road-east',
-    fitWidthDeg: 70,
-    fitHeightDeg: 34,
-    centerAltDeg: 3,
-    isPrimaryNav: true,
+    id: 'east', viewId: 'homestead', label: 'Homestead', shortLabel: 'Homestead',
+    title: 'Look toward the homestead, porch, Scout & Theo',
+    yawDeg: 90, pitchDeg: 2, subjectId: 'homestead-house',
+    fitWidthDeg: 54, fitHeightDeg: 36, centerAltDeg: -4, isPrimaryNav: true,
   },
   {
-    id: 'south',
-    viewId: 'town',
-    label: 'South · Meadow',
-    shortLabel: 'S · Meadow',
-    title: 'Look South over Oak Country Meadow, Scout, Theo & toward Lake Daniel',
-    yawDeg: 180,
-    pitchDeg: -2,
-    subjectId: 'meadow-pets',
-    fitWidthDeg: 54,
-    fitHeightDeg: 36,
-    centerAltDeg: -4,
-    isPrimaryNav: true,
+    id: 'west', viewId: 'town', label: 'Town', shortLabel: 'Town',
+    title: 'Look toward downtown Breckenridge and the courthouse',
+    yawDeg: 212, pitchDeg: 4, subjectId: 'burch-hotel-illust',
+    fitWidthDeg: 66, fitHeightDeg: 44, centerAltDeg: 8, isPrimaryNav: true,
   },
   {
-    id: 'west',
-    viewId: 'town',
-    label: 'West · Town',
-    shortLabel: 'W · Town',
-    title: 'Look West toward Courthouse, Walker Street, Derrick & Hubbard Creek',
-    yawDeg: 266,
-    pitchDeg: 7,
-    subjectId: 'courthouse-west',
-    fitWidthDeg: 66,
-    fitHeightDeg: 44,
-    centerAltDeg: 8,
-    isPrimaryNav: true,
+    id: 'nw-lake', viewId: 'bridge-study', label: 'Bridge', shortLabel: 'Bridge',
+    title: 'Look toward Hubbard Creek Reservoir and the Mile-Long Bridge',
+    yawDeg: 290, pitchDeg: 4, subjectId: 'mile-long-bridge',
+    fitWidthDeg: 82, fitHeightDeg: 32, centerAltDeg: 2, isPrimaryNav: true,
+  },
+  // Retain established preset IDs for saved preferences and deep links.
+  {
+    id: 'south', viewId: 'homestead', label: 'Scout & Theo', shortLabel: 'Pets',
+    title: 'Frame Scout, Theo & the porch',
+    yawDeg: 100, pitchDeg: -2, subjectId: 'meadow-pets',
+    fitWidthDeg: 34, fitHeightDeg: 36, centerAltDeg: -4,
   },
   {
-    id: 'nw-lake',
-    viewId: 'town',
-    label: 'NW · Reservoir',
-    shortLabel: 'NW · Lake',
-    title: 'Look Northwest toward Hubbard Creek Reservoir & June sunset hills',
-    yawDeg: 318,
-    pitchDeg: 6,
-    subjectId: 'hubbard-creek-nw',
-    fitWidthDeg: 64,
-    fitHeightDeg: 32,
-    centerAltDeg: 2,
-    isPrimaryNav: true,
-  },
-  {
-    id: 'burch',
-    viewId: 'town',
-    label: 'Burch Hotel',
-    shortLabel: 'Burch',
+    id: 'burch', viewId: 'town', label: 'Burch Hotel', shortLabel: 'Burch',
     title: 'Frame the Burch Hotel crown and rooftop green B sign',
-    yawDeg: 208,
-    pitchDeg: 11,
-    subjectId: 'burch-hotel-illust',
-    fitWidthDeg: 28,
-    fitHeightDeg: 42,
-    centerAltDeg: 12,
+    yawDeg: 208, pitchDeg: 11, subjectId: 'burch-hotel-illust',
+    fitWidthDeg: 28, fitHeightDeg: 42, centerAltDeg: 12,
   },
   {
-    id: 'courthouse',
-    viewId: 'town',
-    label: 'Courthouse',
-    shortLabel: 'Courthouse',
+    id: 'courthouse', viewId: 'town', label: 'Courthouse', shortLabel: 'Courthouse',
     title: 'Frame Stephens County Courthouse',
-    yawDeg: 274.5,
-    pitchDeg: 6,
-    subjectId: 'courthouse-west',
-    fitWidthDeg: 42,
-    fitHeightDeg: 34,
-    centerAltDeg: 6,
+    yawDeg: 240, pitchDeg: 6, subjectId: 'courthouse-west',
+    fitWidthDeg: 42, fitHeightDeg: 34, centerAltDeg: 6,
   },
   {
-    id: 'lookup',
-    viewId: 'town',
-    label: 'Look Up',
-    shortLabel: 'Look up',
-    title: 'Tilt skyward to 65° overhead context',
-    yawDeg: 274.5,
-    pitchDeg: 65,
+    id: 'lookup', viewId: 'town', label: 'Look Up', shortLabel: 'Look up',
+    title: 'Tilt skyward to 65° overhead context', yawDeg: 212, pitchDeg: 65,
   },
   {
-    id: 'zenith',
-    viewId: 'town',
-    label: 'Straight Up',
-    shortLabel: 'Zenith',
-    title: 'Look straight overhead (+90°)',
-    yawDeg: 0,
-    pitchDeg: 90,
+    id: 'zenith', viewId: 'town', label: 'Straight Up', shortLabel: 'Zenith',
+    title: 'Look straight overhead (+90°)', yawDeg: 0, pitchDeg: 90,
   },
   {
-    id: 'bridge-default',
-    viewId: 'bridge-study',
-    label: 'At the Bridge',
-    shortLabel: 'Bridge',
+    id: 'bridge-default', viewId: 'bridge-study', label: 'At the Bridge', shortLabel: 'Bridge',
     title: 'Study view across Hubbard Creek Reservoir Mile-Long Bridge (US-180)',
-    yawDeg: 90,
-    pitchDeg: 4,
-    subjectId: 'mile-long-bridge',
-    fitWidthDeg: 82,
-    fitHeightDeg: 32,
-    centerAltDeg: 2,
+    yawDeg: 290, pitchDeg: 4, subjectId: 'mile-long-bridge',
+    fitWidthDeg: 82, fitHeightDeg: 32, centerAltDeg: 2,
+  },
+];
+
+// Legacy full-circle town lookups for callers outside its 180-degree view.
+const LEGACY_TOWN_ANCHORS: readonly IllustratedAnchor[] = [
+  ...TOWN_ILLUSTRATED_ANCHORS.filter((anchor) => anchor.viewId === 'town' || anchor.viewId === 'ranch')
+    .map((anchor) => anchor.id === 'hubbard-creek-nw' ? { ...anchor, centerAzDeg: 316, spanAzDeg: 46 } : anchor),
+  {
+    id: 'sunrise-road-east', viewId: 'town', label: 'Sunrise Hills',
+    caption: 'East toward Caddo · Live Oaks & Rolling Hills',
+    centerAzDeg: 90, spanAzDeg: 68, baseAltDeg: -24, topAltDeg: 7,
+    precisionClass: 'illustrative',
+  },
+  {
+    id: 'lake-daniel-sse', viewId: 'town', label: 'Toward Lake Daniel',
+    caption: 'Southern Hills · Toward Lake Daniel (SSE)',
+    centerAzDeg: 162, spanAzDeg: 28, baseAltDeg: -10, topAltDeg: 6,
+    precisionClass: 'derived-landmark', geographicRefId: 'lake-daniel',
   },
 ];
 
@@ -477,7 +373,12 @@ export function resolveSceneCaption(
     };
   }
 
-  const anchors = viewId === 'bridge-study' ? BRIDGE_STUDY_ANCHORS : TOWN_ILLUSTRATED_ANCHORS;
+  // Older callers may still ask for captions outside the town panorama.
+  // Preserve their geographic lookup while keeping visible views independent.
+  const townOffset = angularDistDeg(yawDeg, SCENE_VIEW_CENTERS.town);
+  const anchors = viewId === 'town' && townOffset > 90
+    ? LEGACY_TOWN_ANCHORS
+    : anchorsForView(viewId);
   const wYaw = wrap360(yawDeg);
 
   let best = anchors[0];

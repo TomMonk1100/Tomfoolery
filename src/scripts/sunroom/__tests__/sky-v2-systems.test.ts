@@ -4,7 +4,25 @@ import { precessJ2000ToDate, projectStarCatalog } from '../../sky/stars';
 import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from '../../sky/observer';
 import { computeSolarState } from '../../solar-engine';
 import { SkyTileCache } from '../sky/tiles';
+import { anchorsForView, CAMERA_PRESETS, resolveSceneCaption, SCENE_VIEW_CENTERS } from '../sky/landmarks';
 import { QuietEventScheduler, FIELD_NOTES } from '../sky/events';
+import { FALLBACK_SATELLITES, findUpcomingVisiblePasses } from '../../sky/satellites';
+
+describe('Independent sky panoramas', () => {
+  it('uses the intended centers and keeps subjects in their own views', () => {
+    expect(SCENE_VIEW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 212, 'bridge-study': 290 });
+    for (const view of ['ranch', 'homestead', 'town', 'bridge-study'] as const) {
+      expect(anchorsForView(view).length).toBeGreaterThan(0);
+      expect(anchorsForView(view).every((anchor) => anchor.viewId === view)).toBe(true);
+    }
+    expect(resolveSceneCaption('ranch', 0, 4).anchorId).toBe('ranch-north');
+    expect(resolveSceneCaption('homestead', 100, 0).anchorId).toBe('meadow-pets');
+    expect(resolveSceneCaption('town', 208, 4).anchorId).toBe('burch-hotel-illust');
+    expect(resolveSceneCaption('town', 240, 4).anchorId).toBe('courthouse-west');
+    expect(resolveSceneCaption('bridge-study', 290, 4).anchorId).toBe('mile-long-bridge');
+    expect(CAMERA_PRESETS.filter((preset) => preset.isPrimaryNav)).toHaveLength(4);
+  });
+});
 
 describe('Phase 4–8 pure astronomy & systems', () => {
   it('fixes winter solstice noon label to West Texas Noon instead of Morning Paper', () => {
@@ -90,5 +108,20 @@ describe('Phase 4–8 pure astronomy & systems', () => {
     });
     expect(gap).toBeNull();
     vi.restoreAllMocks();
+  });
+
+  it('never emits physically impossible <85-minute-apart ISS passes when issOnly is enabled', () => {
+    const passes = findUpcomingVisiblePasses(
+      FALLBACK_SATELLITES,
+      new Date('2026-12-19T00:00:00Z'),
+      BRECKENRIDGE_LAT,
+      BRECKENRIDGE_LON,
+      { hoursAhead: 48, issOnly: true, includeDaylightIss: true }
+    );
+    expect(passes.every((p) => p.sat.category === 'iss')).toBe(true);
+    for (let i = 1; i < passes.length; i++) {
+      const gapMin = (passes[i].peakTime.valueOf() - passes[i - 1].peakTime.valueOf()) / 60_000;
+      expect(gapMin).toBeGreaterThanOrEqual(85);
+    }
   });
 });

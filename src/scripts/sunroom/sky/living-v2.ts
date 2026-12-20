@@ -5,24 +5,12 @@
  * WebGL2 world pass and adapts its ink/fill luminance to the live solar altitude & weather tint
  * so nothing ever looks like a pasted sticker!
  *
- * Town 360° (`town`):
- *   - Articulated Aermotor multi-blade windmill rotor + wind-aligned tail vane (`northWindmill`)
- *   - Articulated oilfield pumpjack walking beam, horsehead, pitman & crank (`northPumpjack`)
- *   - Burch Hotel emerald neon `B` with authentic two-stage dusk warm-up (`2° -> -4°`, off in daylight)
- *   - Oil lantern warm glow pool + moth duty loop (`174.2°, -10.8°`)
- *   - Scout & Theo subtle golden-hour warm patch + alert ear cue before farm road truck + tap bubbles
- *   - Calm twilight/night fireflies (+ gentle Konami burst)
- *   - Farm road late pickup beams, quiet wildlife silhouettes (armadillo dusk / opossum midnight)
- *   - Soaring scissor-tailed flycatchers / hawk silhouettes
- *   - Single deliberate shooting star (*Make a wish* on open dark-sky tap)
- *   - Subtle seasonal scenery palette tint (honestly documented as illustrated scenery)
- *
- * Bridge Study (`bridge-study`):
- *   - US-180 Mile-Long Bridge traffic headlights/taillights occluded by foreground guardrail line
- *     with broken horizontal water reflections shimmering below across Hubbard Creek
- *   - Quiet water sparkles & gliding lake heron/gulls
+ * Independent ranch, homestead, town and bridge illustrations share the
+ * camera projection and live solar/weather lighting.
  */
 
+import type { SceneViewId } from './landmarks';
+import { drawPumpjack, drawWindmill } from './ranch-machinery';
 import { azAltToDir, projectDirection, type RectilinearCamera } from './camera-v2';
 
 export interface TownAnchorSet {
@@ -59,7 +47,7 @@ export interface LivingHitTarget {
 }
 
 export interface LivingFrameState {
-  readonly viewId: 'town' | 'bridge-study';
+  readonly viewId: SceneViewId;
   readonly camera: RectilinearCamera;
   readonly sunAltDeg: number;
   readonly windSpeedMph: number;
@@ -101,16 +89,6 @@ function sceneInkColor(sunAltDeg: number, alpha = 1): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-function sceneSteelColor(sunAltDeg: number, light = 0.52, alpha = 1): string {
-  const day = smooth(-5, 18, sunAltDeg);
-  const gold = smooth(-5, 3, sunAltDeg) * (1 - smooth(6, 22, sunAltDeg));
-  const base = 36 + day * (150 * light) + gold * 18;
-  const r = Math.round(Math.min(255, base + gold * 34));
-  const g = Math.round(Math.min(255, base + gold * 8));
-  const b = Math.round(Math.min(255, base + (1 - day) * 14 - gold * 10));
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
 function angularPx(camera: RectilinearCamera, deg: number): number {
   return Math.tan((deg * Math.PI) / 180) * camera.focalPx;
 }
@@ -141,87 +119,46 @@ export class LivingBreckenridgeLayer {
     const nightW = 1 - smooth(-8, 1, sunAltDeg);
     const goldW = smooth(-2, 2.5, sunAltDeg) * (1 - smooth(8, 22, sunAltDeg));
 
-    // Ultra-subtle seasonal atmospheric wash (honestly disclosed as illustrated scenery)
-    if (viewId === 'town' && sunAltDeg > -6) {
-      const m = state.month1to12;
-      const seasonalTint =
-        m >= 3 && m <= 5
-          ? 'rgba(130, 168, 112, 0.035)' // spring sage
-          : m >= 9 && m <= 11
-            ? 'rgba(182, 128, 72, 0.038)' // October rust
-            : m === 12 || m <= 2
-              ? 'rgba(176, 194, 214, 0.032)' // pale January frost
-              : 'rgba(204, 178, 118, 0.028)'; // dry July straw
-      ctx.fillStyle = seasonalTint;
-      ctx.fillRect(0, camera.height * 0.56, camera.width, camera.height * 0.44);
+    // Ultra-subtle seasonal ground wash strictly below projected horizon (never tints zenith sky!)
+    if (viewId !== 'bridge-study' && sunAltDeg > -6 && camera.pitchDeg < 35) {
+      const hzPt = proj(camera.yawDeg, 0);
+      const topY = hzPt.inFront ? Math.max(0, Math.min(camera.height, hzPt.y)) : 0;
+      if (topY < camera.height - 2) {
+        const m = state.month1to12;
+        const seasonalTint =
+          m >= 3 && m <= 5
+            ? 'rgba(130, 168, 112, 0.035)' // spring sage
+            : m >= 9 && m <= 11
+              ? 'rgba(182, 128, 72, 0.038)' // October rust
+              : m === 12 || m <= 2
+                ? 'rgba(176, 194, 214, 0.032)' // pale January frost
+                : 'rgba(204, 178, 118, 0.028)'; // dry July straw
+        ctx.fillStyle = seasonalTint;
+        ctx.fillRect(0, topY, camera.width, camera.height - topY);
+      }
     }
 
-    if (viewId === 'town') {
-      // 1. North Ranch articulated Aermotor Windmill rotor & tail vane
+    if (viewId === 'ranch') {
+      // Project local axes independently so the feet follow the ground even
+      // near the edge of a wide field of view or while looking up.
+      const mount = (az: number, alt: number, halfWidth: number, units: number, floor: number, height: number) => {
+        const center = proj(az, alt);
+        const left = proj(az - halfWidth, alt), right = proj(az + halfWidth, alt);
+        const base = proj(az, floor);
+        if (![center, left, right, base].every(p => p.inFront) ||
+            right.x < -camera.width * 0.2 || left.x > camera.width * 1.2) return false;
+        ctx.save();
+        ctx.transform((right.x - left.x) / units, (right.y - left.y) / units,
+          (base.x - center.x) / height, (base.y - center.y) / height, center.x, center.y);
+        return true;
+      };
       const wm = state.anchors.northWindmill;
       const wmP = proj(wm.azDeg, wm.hubAltDeg);
-      const wmR = Math.max(10, angularPx(camera, wm.radiusDeg * 0.88));
-      if (wmP.inFront && wmP.x > -80 && wmP.x < camera.width + 80) {
-        const spinRate = Math.max(0.28, Math.min(3.8, 0.25 + state.windSpeedMph * 0.14));
-        const angle = prefersReducedMotion ? 0.35 : animTimeSec * spinRate;
-        const vaneSwing = Math.sin(state.windDirectionDeg * (Math.PI / 180)) * 0.52;
-        const foreshorten = Math.max(0.45, Math.abs(Math.cos(vaneSwing)));
-
-        ctx.save();
-        ctx.translate(wmP.x, wmP.y);
-        // Tail vane behind hub
-        ctx.strokeStyle = sceneInkColor(sunAltDeg, 0.9);
-        ctx.lineWidth = Math.max(1.2, wmR * 0.06);
-        const vaneDir = vaneSwing >= 0 ? 1 : -1;
-        const vaneLen = wmR * (0.95 + Math.abs(vaneSwing) * 0.55);
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(vaneDir * vaneLen, -wmR * 0.04);
-        ctx.stroke();
-        ctx.fillStyle = sceneSteelColor(sunAltDeg, 0.62, 0.95);
-        ctx.beginPath();
-        ctx.moveTo(vaneDir * vaneLen * 0.72, -wmR * 0.04);
-        ctx.lineTo(vaneDir * vaneLen * 1.24, -wmR * 0.30);
-        ctx.lineTo(vaneDir * vaneLen * 1.24, wmR * 0.22);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Outer tension rings & 12 angled galvanized blades
-        ctx.scale(foreshorten, 1);
-        ctx.strokeStyle = sceneInkColor(sunAltDeg, 0.85);
-        ctx.lineWidth = Math.max(1.1, wmR * 0.055);
-        ctx.beginPath();
-        ctx.arc(0, 0, wmR, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(0, 0, wmR * 0.42, 0, Math.PI * 2);
-        ctx.stroke();
-
-        const blades = 12;
-        for (let i = 0; i < blades; i++) {
-          const a = angle + (i * Math.PI * 2) / blades;
-          ctx.save();
-          ctx.rotate(a);
-          ctx.fillStyle = sceneSteelColor(sunAltDeg, i % 2 === 0 ? 0.76 : 0.62, 0.94);
-          ctx.beginPath();
-          ctx.moveTo(wmR * 0.22, -wmR * 0.055);
-          ctx.lineTo(wmR * 0.98, -wmR * 0.145);
-          ctx.lineTo(wmR * 0.98, wmR * 0.04);
-          ctx.lineTo(wmR * 0.22, wmR * 0.045);
-          ctx.closePath();
-          ctx.fill();
-          ctx.strokeStyle = sceneInkColor(sunAltDeg, 0.72);
-          ctx.lineWidth = Math.max(0.7, wmR * 0.028);
-          ctx.stroke();
-          ctx.restore();
-        }
-        ctx.fillStyle = sceneInkColor(sunAltDeg, 0.96);
-        ctx.beginPath();
-        ctx.arc(0, 0, Math.max(2.5, wmR * 0.13), 0, Math.PI * 2);
-        ctx.fill();
+      const wmR = angularPx(camera, wm.radiusDeg);
+      if (mount(wm.azDeg, wm.hubAltDeg, wm.radiusDeg, 64, -5.8, 145)) {
+        const rate = Math.min(2, Math.max(0, state.windSpeedMph * 0.085));
+        drawWindmill(ctx, prefersReducedMotion ? 0.35 : animTimeSec * rate, dayW, state.windDirectionDeg * Math.PI / 180);
         ctx.restore();
-
         targets.push({
           id: 'windmill-north',
           kind: 'landmark',
@@ -236,71 +173,10 @@ export class LivingBreckenridgeLayer {
       // 2. North Ranch articulated Oilfield Pumpjack (walking beam, horsehead, pitman, crank)
       const pj = state.anchors.northPumpjack;
       const pjP = proj(pj.azDeg, pj.pivotAltDeg);
-      const pjSpan = Math.max(18, angularPx(camera, pj.spanDeg));
-      if (pjP.inFront && pjP.x > -100 && pjP.x < camera.width + 100) {
-        const theta = prefersReducedMotion ? 0.18 : animTimeSec * 0.92; // ~6.8s West Texas rhythm
-        const beamTilt = Math.sin(theta) * 0.24;
-        const leftLen = pjSpan * 0.56;
-        const rightLen = pjSpan * 0.44;
-        const dropH = pjSpan * 0.58;
-        const crankX = rightLen * 0.86;
-        const crankY = dropH * 0.88;
-        const crankR = pjSpan * 0.12;
-        const pinX = crankX + Math.cos(theta) * crankR;
-        const pinY = crankY + Math.sin(theta) * crankR;
-        const beamRx = Math.cos(beamTilt) * rightLen;
-        const beamRy = Math.sin(beamTilt) * rightLen;
-        const beamLx = -Math.cos(beamTilt) * leftLen;
-        const beamLy = -Math.sin(beamTilt) * leftLen;
-
-        ctx.save();
-        ctx.translate(pjP.x, pjP.y);
-        // Rotating counterweight & crank wheel
-        ctx.strokeStyle = sceneInkColor(sunAltDeg, 0.9);
-        ctx.lineWidth = Math.max(1.4, pjSpan * 0.032);
-        ctx.fillStyle = sceneSteelColor(sunAltDeg, 0.34, 0.95);
-        ctx.beginPath();
-        ctx.arc(crankX, crankY, crankR * 1.15, theta - 0.8, theta + 0.8);
-        ctx.lineTo(crankX, crankY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Pitman arm
-        ctx.lineWidth = Math.max(1.6, pjSpan * 0.034);
-        ctx.beginPath();
-        ctx.moveTo(pinX, pinY);
-        ctx.lineTo(beamRx, beamRy);
-        ctx.stroke();
-
-        // Bridle wire hanging straight down from horsehead tip to wellhead stuffing box
-        ctx.lineWidth = Math.max(1.0, pjSpan * 0.016);
-        ctx.beginPath();
-        ctx.moveTo(beamLx - pjSpan * 0.08, beamLy + pjSpan * 0.04);
-        ctx.lineTo(-leftLen - pjSpan * 0.06, dropH * 0.98);
-        ctx.stroke();
-
-        // Walking beam + curved horsehead
-        ctx.save();
-        ctx.rotate(beamTilt);
-        ctx.fillStyle = sceneSteelColor(sunAltDeg, 0.36, 0.98);
-        ctx.strokeStyle = sceneInkColor(sunAltDeg, 0.92);
-        ctx.lineWidth = Math.max(1.4, pjSpan * 0.025);
-        ctx.beginPath();
-        ctx.rect(-leftLen, -pjSpan * 0.05, leftLen + rightLen, pjSpan * 0.10);
-        ctx.fill();
-        ctx.stroke();
-        // Curved horsehead casting
-        ctx.beginPath();
-        ctx.moveTo(-leftLen + pjSpan * 0.02, -pjSpan * 0.16);
-        ctx.quadraticCurveTo(-leftLen - pjSpan * 0.15, -pjSpan * 0.02, -leftLen - pjSpan * 0.05, pjSpan * 0.22);
-        ctx.lineTo(-leftLen + pjSpan * 0.05, pjSpan * 0.14);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+      const pjSpan = angularPx(camera, pj.spanDeg);
+      if (mount(pj.azDeg, pj.pivotAltDeg, pj.spanDeg / 2, 130, -6.1, 65)) {
+        drawPumpjack(ctx, prefersReducedMotion ? 0.7 : animTimeSec * 2 * Math.PI / 7, dayW);
         ctx.restore();
-        ctx.restore();
-
         targets.push({
           id: 'pumpjack-north',
           kind: 'landmark',
@@ -312,6 +188,9 @@ export class LivingBreckenridgeLayer {
         });
       }
 
+    }
+
+    if (viewId === 'town') {
       // 3. Burch Hotel green neon `B` — two-stage dusk warm-up (2° -> -4°, 100% OFF in daylight!)
       const bSign = state.anchors.burchSign;
       const bP = proj(bSign.azDeg, bSign.altDeg);
@@ -355,8 +234,11 @@ export class LivingBreckenridgeLayer {
         });
       }
 
-      // 4. South Meadow Oil Lantern glow pool + Moth duty loop (174.2°, -10.8°)
-      const lanP = proj(174.2, -10.2);
+    }
+
+    if (viewId === 'homestead') {
+      // Homestead lantern and pets share the foreground placement in this view.
+      const lanP = proj(82.7, -10.2);
       if (lanP.inFront && sunAltDeg < 2.5) {
         const lanOn = smooth(2.5, -2.5, sunAltDeg);
         const flicker = prefersReducedMotion ? 1 : 0.94 + 0.06 * Math.sin(animTimeSec * 4.3 + Math.sin(animTimeSec * 1.7));
@@ -399,8 +281,8 @@ export class LivingBreckenridgeLayer {
       }
 
       // 5. Scout & Theo warm-patch highlight + interactive targets
-      const theoP = proj(179.4, -10.8);
-      const scoutP = proj(182.2, -9.8);
+      const theoP = proj(86.4, -11.1);
+      const scoutP = proj(91.9, -9.2);
       if (goldW > 0.1 && theoP.inFront && state.rainIntensity < 0.3) {
         const pr = Math.max(24, angularPx(camera, 4.6));
         const pg = ctx.createRadialGradient(theoP.x, theoP.y + 4, 2, theoP.x, theoP.y + 4, pr);
@@ -431,7 +313,7 @@ export class LivingBreckenridgeLayer {
           y: scoutP.y,
           radiusPx: 32,
           label: 'Scout',
-          detail: roadAlert ? 'Ears perked — someone coming up the lane' : 'Resting in the South Meadow',
+          detail: roadAlert ? 'Ears perked — someone coming up the lane' : 'Resting by the porch',
         });
         if (roadAlert && !prefersReducedMotion) {
           ctx.fillStyle = 'rgba(249, 239, 220, 0.85)';
@@ -447,7 +329,7 @@ export class LivingBreckenridgeLayer {
         const konamiBoost = state.nowMs < state.konamiFireflyUntilMs ? 22 : 0;
         const count = 9 + konamiBoost;
         for (let i = 0; i < count; i++) {
-          const az = 160 + fracHash(i * 3.1) * 58 + Math.sin(animTimeSec * 0.22 + i * 1.9) * 2.2;
+          const az = 77 + fracHash(i * 3.1) * 28 + Math.sin(animTimeSec * 0.22 + i * 1.9) * 2.2;
           const alt = -12 + fracHash(i * 5.7) * 9.5 + Math.cos(animTimeSec * 0.31 + i * 1.3) * 0.9;
           const fp = proj(az, alt);
           if (!fp.inFront) continue;
@@ -464,13 +346,27 @@ export class LivingBreckenridgeLayer {
         }
       }
 
-      // 7. Scheduled Farm Road Late Pickup beams (north or east ranch lane)
-      if ((state.activeEventId === 'late-pickup' || state.activeEventId === 'scout-knows-road') && sunAltDeg < -2) {
+    }
+
+    if (viewId === 'town') {
+      // Follow the projected centerline of Walker Street.
+      if (state.activeEventId === 'late-pickup' && sunAltDeg < -2) {
         const cycle = prefersReducedMotion ? 0.48 : (animTimeSec % 16) / 16;
-        const truckAz = 356.5 + cycle * 9.5;
-        const truckP = proj(truckAz, -5.8);
+        const truckAz = 178 + cycle * 68;
+        const rad = Math.PI / 180;
+        const truckP = proj(truckAz, Math.atan(Math.tan(-6.3 * rad) * Math.cos((truckAz - 212) * rad)) / rad);
         if (truckP.inFront) {
-          const beamR = Math.max(20, angularPx(camera, 2.8));
+          const unit = angularPx(camera, 0.18);
+          ctx.save();
+          ctx.translate(truckP.x, truckP.y);
+          ctx.scale(unit, unit);
+          ctx.fillStyle = '#292632';
+          ctx.fillRect(-13, -3, 14, 3.5);
+          ctx.fillRect(-7, -5, 5, 2);
+          ctx.fillStyle = '#bb5142';
+          ctx.fillRect(-13, -2.5, 1, 1);
+          ctx.restore();
+          const beamR = Math.max(12, angularPx(camera, 1.6));
           const tg = ctx.createRadialGradient(truckP.x, truckP.y, 2, truckP.x, truckP.y, beamR);
           tg.addColorStop(0, 'rgba(255, 244, 206, 0.88)');
           tg.addColorStop(0.45, 'rgba(248, 214, 138, 0.25)');
@@ -482,13 +378,16 @@ export class LivingBreckenridgeLayer {
         }
       }
 
+    }
+
+    if (viewId === 'homestead' || viewId === 'ranch') {
       // 8. Quiet twilight armadillo / midnight opossum silhouettes
       if ((sunAltDeg <= 0 && sunAltDeg >= -12) || state.activeEventId === 'wildlife-patrol') {
         const isLateNight = sunAltDeg < -10;
         const wAz = prefersReducedMotion
           ? (isLateNight ? 186.5 : 171.2)
           : (isLateNight ? 184 + Math.sin(animTimeSec * 0.08) * 5.0 : 169 + Math.sin(animTimeSec * 0.09) * 4.5);
-        const wp = proj(wAz, -13.2);
+        const wp = proj(viewId === 'homestead' ? wAz - 91.5 : wAz + 175, -13.2);
         if (wp.inFront) {
           ctx.save();
           ctx.translate(wp.x, wp.y);
@@ -512,11 +411,35 @@ export class LivingBreckenridgeLayer {
         }
       }
 
+    }
+
+    if (viewId !== 'bridge-study') {
+      // A few windblown strands catch low sunlight over the ranch pasture.
+      if (viewId === 'ranch' && !prefersReducedMotion && goldW > 0.12 &&
+          state.windSpeedMph > 2 && state.rainIntensity < 0.2) {
+        ctx.save();
+        ctx.lineWidth = 0.8;
+        for (let i = 0; i < 7; i++) {
+          const phase = (animTimeSec * Math.min(0.12, state.windSpeedMph * 0.009) + fracHash(i * 8.2)) % 1;
+          const az = -19 + phase * 38;
+          const alt = -9 - fracHash(i * 4.3) * 4 + Math.sin(phase * Math.PI * 2 + i) * 0.5;
+          const p = proj(az, alt);
+          if (!p.inFront || p.x < -8 || p.x > camera.width + 8) continue;
+          ctx.strokeStyle = `rgba(231, 192, 117, ${Math.sin(phase * Math.PI) * goldW * 0.38})`;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + 4, p.y - 1.2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // 9. Soaring West Texas birds (peaceful wide loops, never frantic!)
       if (dayW > 0.15 && state.rainIntensity < 0.25 && !prefersReducedMotion) {
         const birdCount = state.overcastFactor > 0.65 ? 1 : 3;
         for (let b = 0; b < birdCount; b++) {
-          const az = ((animTimeSec * (1.2 + b * 0.35) + b * 118) % 360);
+          const sceneCenter = viewId === 'ranch' ? 0 : viewId === 'homestead' ? 90 : 212;
+          const az = sceneCenter + Math.sin(animTimeSec * (0.035 + b * 0.008) + b * 2.1) * 27;
           const alt = 11 + b * 3.8 + Math.sin(animTimeSec * 0.4 + b * 2.1) * 1.4;
           const bp = proj(az, alt);
           if (!bp.inFront) continue;
@@ -533,9 +456,30 @@ export class LivingBreckenridgeLayer {
           ctx.restore();
         }
       }
-    } else {
+    }
+
+    if (viewId === 'bridge-study') {
       // --- Bridge Study (`bridge-study`): US-180 traffic behind guardrail + water reflections ---
       const sp = state.bridgeSpline;
+      // Short, low-contrast daylight glints below the bridge suggest ripples.
+      if (dayW > 0.12 && state.rainIntensity < 0.3) {
+        ctx.save();
+        for (let i = 0; i < 9; i++) {
+          const t = 0.12 + fracHash(i * 6.7) * 0.76;
+          const az = sp.startAzDeg + (sp.endAzDeg - sp.startAzDeg) * t;
+          const rad = Math.PI / 180;
+          const span = (sp.endAzDeg - sp.startAzDeg) * rad;
+          if (Math.abs(Math.sin(span)) < 0.00001) continue;
+          const bridgeAlt = Math.atan((Math.tan(sp.startAltDeg * rad) * Math.sin(span * (1 - t))
+            + Math.tan(sp.endAltDeg * rad) * Math.sin(span * t)) / Math.sin(span)) / rad;
+          const p = proj(az, bridgeAlt - 3.5 - fracHash(i * 3.2) * 3);
+          if (!p.inFront || p.x < -12 || p.x > camera.width + 12) continue;
+          const shimmer = prefersReducedMotion ? 0.65 : 0.55 + 0.35 * Math.sin(animTimeSec * 0.8 + i * 2);
+          ctx.fillStyle = `rgba(243, 224, 172, ${dayW * shimmer * 0.22})`;
+          ctx.fillRect(p.x, p.y, 4 + fracHash(i * 9.1) * 8, 1);
+        }
+        ctx.restore();
+      }
       const carCount = prefersReducedMotion ? 1 : 2;
       for (let c = 0; c < carCount; c++) {
         const dir = c === 0 ? 1 : -1;
@@ -543,15 +487,34 @@ export class LivingBreckenridgeLayer {
         const tRaw = prefersReducedMotion ? 0.56 : ((animTimeSec * speed + c * 0.42) % 1);
         const t = dir === 1 ? tRaw : 1 - tRaw;
         const az = sp.startAzDeg + (sp.endAzDeg - sp.startAzDeg) * t;
-        const alt = sp.startAltDeg + (sp.endAltDeg - sp.startAltDeg) * t;
-        const cp = proj(az, alt + 0.16);
+        // Intersect the view sphere with the plane through the bridge and observer.
+        const rad = Math.PI / 180;
+        const span = (sp.endAzDeg - sp.startAzDeg) * rad;
+        const alt = Math.atan((Math.tan(sp.startAltDeg * rad) * Math.sin(span * (1 - t))
+          + Math.tan(sp.endAltDeg * rad) * Math.sin(span * t)) / Math.sin(span)) / rad;
+        const cp = proj(az, alt);
         if (!cp.inFront) continue;
 
         ctx.save();
         // Low muted silhouette body tucked behind top bridge guardrail rail
-        const scale = 1 - t * 0.45;
-        ctx.fillStyle = sceneInkColor(sunAltDeg, 0.72);
-        ctx.fillRect(cp.x - 8 * scale, cp.y - 4 * scale, 16 * scale, 4.5 * scale);
+        const scale = angularPx(camera, 0.074) * (1 - t * 0.45);
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+        ctx.scale(dir * scale, scale);
+        ctx.fillStyle = sceneInkColor(sunAltDeg, 0.9);
+        ctx.beginPath();
+        ctx.moveTo(-8, 0);
+        ctx.lineTo(-8, -3);
+        ctx.lineTo(-5, -3.5);
+        ctx.lineTo(-3, -6);
+        ctx.lineTo(2, -6);
+        ctx.lineTo(5, -3);
+        ctx.lineTo(8, -2);
+        ctx.lineTo(8, 0);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(242,215,165,0.55)';
+        ctx.fillRect(-2.5, -5, 4.5, 1.8);
+        ctx.restore();
 
         if (sunAltDeg < 2) {
           const glow = smooth(2, -3, sunAltDeg);
@@ -572,9 +535,9 @@ export class LivingBreckenridgeLayer {
           ctx.fill();
 
           // Broken horizontal shimmer reflection directly across Hubbard Creek water below
-          if (t > 0.44) {
+          if (t > 0.04 && t < 0.96) {
             for (let k = 0; k < 5; k++) {
-              const ry = cp.y + 18 + k * 9;
+              const ry = proj(az, alt - 2.6 * (1 - t * 0.58) - k * 0.32).y;
               const rx = headX + (prefersReducedMotion ? 0 : Math.sin(animTimeSec * 2.4 + k * 1.9) * 3.5);
               ctx.fillStyle = `rgba(255, 226, 158, ${(0.28 - k * 0.045) * glow})`;
               ctx.fillRect(rx - (8 - k) * scale, ry, (16 - k * 2) * scale, 2.2);
@@ -582,17 +545,6 @@ export class LivingBreckenridgeLayer {
           }
         }
         ctx.restore();
-      }
-      // Subtle foreground guardrail cap line so cars stay tucked behind it
-      const gA = proj(sp.startAzDeg, sp.startAltDeg + 0.14);
-      const gB = proj(sp.endAzDeg, sp.endAltDeg + 0.14);
-      if (gA.inFront && gB.inFront) {
-        ctx.strokeStyle = sceneInkColor(sunAltDeg, 0.35);
-        ctx.lineWidth = 1.25;
-        ctx.beginPath();
-        ctx.moveTo(gA.x, gA.y);
-        ctx.lineTo(gB.x, gB.y);
-        ctx.stroke();
       }
     }
 

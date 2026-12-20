@@ -65,10 +65,10 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     id: 'late-pickup',
     title: 'The late pickup',
     category: 'first-five',
-    anchorId: 'sunrise-road-east',
-    cue: 'Nighttime along the farm road or bridge',
-    caption: 'Headlights crest the rise, hold still for a quiet beat near the ranch gate, dim to parking lamps, and ease along toward town.',
-    reducedMotionText: 'Still study: warm twin beams resting by the wooden ranch gate along the gravel shoulder.',
+    anchorId: 'walker-oaks-sw',
+    cue: 'After dark on Walker Street',
+    caption: 'A pickup passes the darkened storefronts on Walker Street. Scout hears it first.',
+    reducedMotionText: 'Still study: headlights under the streetlamps on Walker Street.',
     maxSunAltDeg: -4,
   },
   {
@@ -88,6 +88,7 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     category: 'reserve',
     anchorId: 'meadow-pets',
     cue: 'Just before a pickup enters the road',
+    maxSunAltDeg: -2,
     caption: 'Scout lifts her ears a beat before distant headlights clear the cedar line — tied directly to the scheduled truck.',
     reducedMotionText: 'Still study: Scout looking alertly down the road lane.',
   },
@@ -116,7 +117,8 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     title: 'The crossing guard',
     category: 'reserve',
     anchorId: 'mile-long-bridge',
-    cue: 'Bridge Study view · calm night',
+    cue: 'Hubbard Creek after dark',
+    maxSunAltDeg: -2,
     caption: 'One pair of warm headlights traces the Mile-Long Bridge behind the foreground guardrail while its broken reflection skips across Hubbard Creek.',
     reducedMotionText: 'Still study: reflection ribbon under the US-180 bridge span at dusk.',
   },
@@ -165,7 +167,7 @@ export interface EventScheduleContext {
   readonly sunAltDeg: number;
   readonly rainIntensity: number;
   readonly nowMs: number;
-  readonly viewId: 'town' | 'bridge-study';
+  readonly viewId: import('./landmarks').SceneViewId;
 }
 
 export interface ActiveSceneEvent {
@@ -192,6 +194,11 @@ export class QuietEventScheduler {
     return this.active;
   }
 
+  /** Clear any currently active scene story event (e.g., when switching Town <-> Bridge views). */
+  clearActive(): void {
+    this.active = null;
+  }
+
   /** Manually trigger a deliberate visitor discovery (e.g., wishing star or clicking a Field Note). */
   trigger(id: string, nowMs: number, durationMs = 6000): ActiveSceneEvent {
     this.active = { id, startedAtMs: nowMs, durationMs };
@@ -216,7 +223,12 @@ export class QuietEventScheduler {
         return false;
       }
       if (note.id === 'crossing-guard' && ctx.viewId !== 'bridge-study') return false;
-      if (note.anchorId && note.anchorId !== 'mile-long-bridge' && ctx.viewId !== 'town') return false;
+      if (note.anchorId) {
+        const location = note.anchorId === 'mile-long-bridge' ? 'bridge-study'
+          : note.anchorId === 'meadow-pets' ? 'homestead'
+          : note.anchorId === 'ranch-north' ? 'ranch' : 'town';
+        if (location !== ctx.viewId) return false;
+      }
       if (note.minSunAltDeg !== undefined && ctx.sunAltDeg < note.minSunAltDeg) return false;
       if (note.maxSunAltDeg !== undefined && ctx.sunAltDeg > note.maxSunAltDeg) return false;
       if (note.maxRainIntensity !== undefined && ctx.rainIntensity > note.maxRainIntensity) return false;

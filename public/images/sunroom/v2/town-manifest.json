@@ -1,5 +1,5 @@
 {
-  "version": "v2-town-tiled-6x4k-1",
+  "version": "v2-town-tiled-6x4k-8",
   "viewId": "town",
   "azMinDeg": 0,
   "azSpanDeg": 360,
@@ -13,14 +13,14 @@
   "overview": "/images/sunroom/v2/town-overview-v2.webp",
   "mask": "/images/sunroom/v2/town-overview-mask-v2.png",
   "poster": "/images/sunroom/v2/town-poster-v2.webp",
-  "overviewBytes": 765476,
-  "overviewMaskBytes": 53984,
-  "posterBytes": 106120,
-  "totalTileBytes": 4652890,
-  "northSeamDelta": 2.7,
+  "overviewBytes": 832942,
+  "overviewMaskBytes": 79761,
+  "posterBytes": 112476,
+  "totalTileBytes": 4587304,
+  "northSeamDelta": 2.06,
   "alphaAudit": {
-    "components": 8,
-    "tiny": 2
+    "components": 14,
+    "tiny": 6
   },
   "tiles": [
     {
@@ -34,8 +34,8 @@
       "maskHeightPx": 1024,
       "albedo": "/images/sunroom/v2/town-tiles/town-tile-0.webp",
       "mask": "/images/sunroom/v2/town-tiles/town-mask-0.png",
-      "albedoBytes": 740156,
-      "maskBytes": 12986,
+      "albedoBytes": 545090,
+      "maskBytes": 12961,
       "alphaAudit": {
         "components": 1,
         "tiny": 0
@@ -52,11 +52,11 @@
       "maskHeightPx": 1024,
       "albedo": "/images/sunroom/v2/town-tiles/town-tile-1.webp",
       "mask": "/images/sunroom/v2/town-tiles/town-mask-1.png",
-      "albedoBytes": 641696,
+      "albedoBytes": 914352,
       "maskBytes": 9921,
       "alphaAudit": {
-        "components": 1,
-        "tiny": 0
+        "components": 3,
+        "tiny": 1
       }
     },
     {
@@ -70,11 +70,11 @@
       "maskHeightPx": 1024,
       "albedo": "/images/sunroom/v2/town-tiles/town-tile-2.webp",
       "mask": "/images/sunroom/v2/town-tiles/town-mask-2.png",
-      "albedoBytes": 743028,
-      "maskBytes": 19814,
+      "albedoBytes": 927074,
+      "maskBytes": 33585,
       "alphaAudit": {
-        "components": 1,
-        "tiny": 0
+        "components": 3,
+        "tiny": 2
       }
     },
     {
@@ -88,11 +88,11 @@
       "maskHeightPx": 1024,
       "albedo": "/images/sunroom/v2/town-tiles/town-tile-3.webp",
       "mask": "/images/sunroom/v2/town-tiles/town-mask-3.png",
-      "albedoBytes": 842830,
-      "maskBytes": 34362,
+      "albedoBytes": 618348,
+      "maskBytes": 59945,
       "alphaAudit": {
-        "components": 1,
-        "tiny": 0
+        "components": 2,
+        "tiny": 1
       }
     },
     {
@@ -106,11 +106,11 @@
       "maskHeightPx": 1024,
       "albedo": "/images/sunroom/v2/town-tiles/town-tile-4.webp",
       "mask": "/images/sunroom/v2/town-tiles/town-mask-4.png",
-      "albedoBytes": 853324,
-      "maskBytes": 44282,
+      "albedoBytes": 864072,
+      "maskBytes": 58913,
       "alphaAudit": {
-        "components": 1,
-        "tiny": 0
+        "components": 3,
+        "tiny": 2
       }
     },
     {
@@ -124,29 +124,29 @@
       "maskHeightPx": 1024,
       "albedo": "/images/sunroom/v2/town-tiles/town-tile-5.webp",
       "mask": "/images/sunroom/v2/town-tiles/town-mask-5.png",
-      "albedoBytes": 831856,
-      "maskBytes": 52330,
+      "albedoBytes": 718368,
+      "maskBytes": 80436,
       "alphaAudit": {
-        "components": 3,
-        "tiny": 2
+        "components": 2,
+        "tiny": 0
       }
     }
   ],
   "anchors": {
     "northWindmill": {
       "azDeg": 354.5,
-      "hubAltDeg": 10.21,
-      "radiusDeg": 3.1
+      "hubAltDeg": 9.2,
+      "radiusDeg": 3.4
     },
     "northPumpjack": {
-      "azDeg": 12.2,
-      "pivotAltDeg": 0.7,
-      "spanDeg": 5
+      "azDeg": 15.5,
+      "pivotAltDeg": 0.4,
+      "spanDeg": 9.6
     },
     "burchSign": {
       "azDeg": 208,
-      "altDeg": 19.99,
-      "heightDeg": 3.7
+      "altDeg": 16.98,
+      "heightDeg": 3.13
     }
   }
 }

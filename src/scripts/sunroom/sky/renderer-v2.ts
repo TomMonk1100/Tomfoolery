@@ -883,12 +883,12 @@ void main() {
     }
   }
 
-  // Seamless isotropic 2D watercolor prairie apron fills botAlt..-89° with ZERO barcode streaks!
-  if (vRaw > 1.0 && u_unlitMode == 0) {
+  // Blend the last strip of painted ground into the procedural foreground
+  // before the atlas ends. Both surfaces receive the same scene lighting.
+  vec3 albedo = srgbToLinear(tex.rgb);
+  if (alt < botAlt + 4.0 && u_unlitMode == 0) {
     float dropDeg = botAlt - alt;
     float depthT = smoothstep(0.0, 28.0, dropDeg);
-    float fadeToWash = smoothstep(0.0, 0.35, dropDeg);
-    vec3 edgeCol = srgbToLinear(tex.rgb);
 
     // Isotropic 2D multi-octave painted limestone/prairie-grass texture in angular coords
     vec2 wp = vec2(az * 0.34, alt * 0.34);
@@ -905,21 +905,17 @@ void main() {
     vec3 wash = mix(warmOchre, dryStraw, smoothstep(0.28, 0.72, wLarge));
     wash = mix(wash, sageScrub, smoothstep(0.58, 0.84, wMid) * 0.38);
     wash = mix(wash, limeStone, smoothstep(0.74, 0.92, wFine) * 0.28);
-    wash *= 0.90 + 0.16 * tuft;
+    // Carry actual grass strokes below the atlas instead of a smooth noise floor.
+    float fieldV = 0.915 + 0.069 * sin(dropDeg * 0.32 + wLarge * 2.1);
+    float fieldU = uSamp + (wFine - 0.5) * 0.006 + 0.015 * wMid;
+    vec3 field = srgbToLinear(textureLod(u_atlas, vec2(fieldU, fieldV), 0.0).rgb);
+    wash = mix(wash, field, 0.83) * (0.90 + 0.16 * tuft);
 
-    float sunAltDeg = degrees(u_sunAltRad);
-    float dayW = smoothstep(-2.0, 20.0, sunAltDeg);
-    float goldW = smoothstep(-6.0, 3.0, sunAltDeg) * oneMinusSmoothstep(7.0, 24.0, sunAltDeg);
-    vec3 tint = mix(vec3(0.04, 0.06, 0.12), vec3(1.0, 0.98, 0.93), dayW);
-    tint = mix(tint, vec3(0.95, 0.58, 0.34), goldW * 0.65);
-    tint *= 1.0 - u_rainIntensity * 0.28;
-
-    vec3 ap = mix(edgeCol, wash, fadeToWash) * tint * mix(1.0, 0.74, depthT);
-    fragColor = vec4(max(ap, vec3(0.0)) * u_hdrGain, 1.0);
-    return;
-  }
-
-  if (vRaw < 0.0 || vRaw > 1.0) {
+    float fadeToWash = smoothstep(-4.0, 0.0, dropDeg + wMid * 1.8);
+    albedo = mix(albedo, wash * mix(1.0, 0.74, depthT), fadeToWash);
+    mask = mix(mask, vec4(0.0, 0.0, 0.5, 0.55), fadeToWash);
+    tex.a = mix(tex.a, 1.0, fadeToWash);
+  } else if (vRaw < 0.0 || vRaw > 1.0) {
     fragColor = vec4(0.0);
     return;
   }
@@ -932,9 +928,6 @@ void main() {
     fragColor = vec4(0.0);
     return;
   }
-
-  // Texture stores RGB with clean edge-bleed in sRGB -> convert strictly to linear!
-  vec3 albedo = srgbToLinear(tex.rgb);
 
   if (u_unlitMode == 1) {
     // Raw unlit review mode: show exact straight alpha composited over u_rawMatteBg!
@@ -1001,7 +994,9 @@ void main() {
     float ndv = clamp(abs(ray.y), 0.0, 1.0);
     float fresnel = clamp(0.16 + 0.76 * pow(max(1.0 - ndv, 0.0), 3.4), 0.0, 0.88);
     vec3 waterBase = mix(vec3(0.012, 0.026, 0.044), vec3(0.055, 0.125, 0.175), dayW + goldW * 0.4);
-    vec3 waterCol = mix(waterBase, reflCol * 0.85, fresnel);
+    // Keep the painted wavelets and pier shadows under the moving reflection.
+    vec3 reflectedSky = mix(waterBase, reflCol * 0.85, fresnel);
+    vec3 waterCol = mix(col, reflectedSky, 0.21 + goldW * 0.28 + nightW * 0.18);
 
     // Directional anisotropic rippled Sun & Moon glitter paths (strictly ZERO at night without Moon!)
     float sunVisWater = smoothstep(-3.0, 5.0, sunAltDeg) * (1.0 - u_overcast * 0.82);
@@ -1318,6 +1313,10 @@ export function createSkyWorldRenderer(
     return { tex, fbo };
   };
 
+  // Panorama tiles have different horizontal and vertical sampling densities.
+  const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+  const maxAnisotropy = anisotropy ? Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+
   const uploadTexture = (
     img: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
     mipmap: boolean,
@@ -1336,7 +1335,10 @@ export function createSkyWorldRenderer(
       mipmap ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR
     );
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-    if (mipmap) gl.generateMipmap(gl.TEXTURE_2D);
+    if (mipmap) {
+      if (anisotropy) gl.texParameterf(gl.TEXTURE_2D, anisotropy.TEXTURE_MAX_ANISOTROPY_EXT, maxAnisotropy);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
     return tex;
   };
 

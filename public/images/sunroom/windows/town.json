@@ -1,0 +1,40 @@
+{
+  "version": "four-windows-1",
+  "viewId": "town",
+  "azMinDeg": 122,
+  "azSpanDeg": 180,
+  "wraps360": false,
+  "topAltDeg": 40,
+  "bottomAltDeg": -45,
+  "widthPx": 4096,
+  "heightPx": 1934,
+  "maskWidthPx": 2048,
+  "maskHeightPx": 967,
+  "albedo": "/images/sunroom/windows/town.webp",
+  "mask": "/images/sunroom/windows/town-mask.png",
+  "poster": "/images/sunroom/windows/town-poster.webp",
+  "albedoBytes": 1130044,
+  "maskBytes": 41131,
+  "posterBytes": 95472,
+  "anchors": {
+    "northWindmill": {
+      "azDeg": 337,
+      "hubAltDeg": 10,
+      "radiusDeg": 3.6
+    },
+    "northPumpjack": {
+      "azDeg": 21,
+      "pivotAltDeg": 0.4,
+      "spanDeg": 10
+    },
+    "burchSign": {
+      "azDeg": 208,
+      "altDeg": 20.02120429815762,
+      "heightDeg": 2.8
+    }
+  },
+  "alphaAudit": {
+    "components": 1,
+    "tiny": 0
+  }
+}

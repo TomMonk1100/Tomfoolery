@@ -148,6 +148,34 @@ async function validateManifest(manifestName, options = {}) {
   }
 
   const raw = await sharp(albedoPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  // A valid texture can still have a missing lake. Sample the central span
+  // in both projections and require a pale deck over a cool band of water.
+  if (manifest.viewId === 'town' || manifest.viewId === 'bridge-study') {
+    const town = manifest.viewId === 'town';
+    const { width, height } = raw.info;
+    let hits = 0;
+    for (let i = 0; i < 60; i++) {
+      const t = 0.15 + 0.7 * i / 59;
+      const rad = Math.PI / 180;
+      const az = town ? 285 + 62 * (42 + 101 * t) / 180 : 42 + 101 * t;
+      const alt = town ? -2.3 + 1.15 * t : Math.atan((Math.tan(-3.6 * rad) * Math.sin(101 * rad * (1 - t))
+        + Math.tan(-1.3 * rad) * Math.sin(101 * rad * t)) / Math.sin(101 * rad)) / rad;
+      const x = Math.round(az / manifest.azSpanDeg * width);
+      const y = Math.round((manifest.topAltDeg - alt) / (manifest.topAltDeg - manifest.bottomAltDeg) * height);
+      const cool = row => {
+        const k = (row * width + x) * 4;
+        return raw.data[k + 2] - raw.data[k];
+      };
+      const red = row => raw.data[(row * width + x) * 4];
+      const water = y + (town ? 32 : 110);
+      const radius = town ? 3 : 9;
+      let deck = 0;
+      for (let row = y - radius; row <= y + radius; row++) deck = Math.max(deck, red(row));
+      if (deck > red(water) + 28 && cool(water) > 15) hits++;
+    }
+    if (hits < 48) fail(`Bridge over reservoir missing or misaligned (${hits}/60 samples)`);
+    else ok(`Bridge over reservoir present (${hits}/60 samples)`);
+  }
   const audit = auditAlphaComponents(raw.data, raw.info.width, raw.info.height);
   const maxTiny = options.maxTinyComponents ?? 350;
   if (audit.tiny > maxTiny) {
