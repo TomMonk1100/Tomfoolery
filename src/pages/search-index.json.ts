@@ -20,7 +20,7 @@ export const GET: APIRoute = async () => {
     getCollection('pastBlog'),
   ]);
 
-  // Strictly public routes only — never index /family.
+  // Strictly public routes only.
   const rooms: SearchItem[] = [
     {
       id: 'room-home',

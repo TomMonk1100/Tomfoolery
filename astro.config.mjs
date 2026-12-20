@@ -12,16 +12,8 @@ import sitemap from '@astrojs/sitemap';
 // https://astro.build/config
 export default defineConfig({
   site: 'https://tommuncie.com',
-  // The family-history section is password-gated and must never be indexed:
-  // keep its URLs out of the sitemap entirely.
   integrations: [
-    sitemap({
-      filter: (page) => {
-        const { pathname } = new URL(page);
-        if (pathname === "/family" || pathname.startsWith("/family/")) return false;
-        return true;
-      },
-    }),
+    sitemap(),
   ],
   vite: {
     plugins: [tailwindcss()]

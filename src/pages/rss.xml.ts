@@ -35,7 +35,6 @@ export const GET: APIRoute = async ({ site, url }) => {
     getCollection('pastBlog'),
   ]);
 
-  // Never include `/family` in the public RSS feed.
   const items: FeedItem[] = [
     ...nowEntries.map((entry) => ({
       title: entry.data.title,
