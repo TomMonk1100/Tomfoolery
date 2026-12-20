@@ -269,7 +269,8 @@ export type Mood = 'neutral' | 'surprised' | 'happy';
 // --- Main game -----------------------------------------------------------------
 export type GameState = 'start' | 'ready' | 'playing' | 'levelComplete' | 'crashed' | 'paused';
 
-// --- Global leaderboard client (Netlify Function + Blobs at /api/scores).
+// --- Global leaderboard client (/api/scores, served by the droplet's API
+// service; leaderboard lives in a file-backed store).
 export interface ScoreRow { name: string; level: number; difficulty: Difficulty; }
 
 export interface Toast { text: string; t: number; }

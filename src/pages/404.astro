@@ -1,12 +1,12 @@
 ---
-// Custom 404. Netlify serves this automatically for a static build — the
-// default was Netlify's own generic branded "Page not found", which reads as
+// Custom 404. Caddy serves this automatically for a static build — the
+// platform default was a generic branded "Page not found", which reads as
 // "this site is broken" rather than "that page moved".
 //
 // The suggestion list doubles as a recovery path for the two sections that
 // have moved before: /photos and /retreats were folded into /now (301s live
-// in netlify.toml), and /coffee briefly redirected away during the July IA
-// prune before coming back as a real page.
+// in the droplet's Caddyfile), and /coffee briefly redirected away during the
+// July IA prune before coming back as a real page.
 import Layout from '../layouts/Layout.astro';
 
 const suggestions = [

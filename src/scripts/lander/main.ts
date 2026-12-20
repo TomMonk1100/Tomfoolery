@@ -427,7 +427,8 @@ export function initLanderGame(root: HTMLElement) {
   let rerollUsedThisOffer = false;
   let activeShopTab: 'chassis' | 'charms' | 'cosmetics' | 'codex' = 'chassis';
 
-  // --- Global leaderboard client (Netlify Function + Blobs at /api/scores).
+  // --- Global leaderboard client (/api/scores, served by the droplet's API
+  // service; leaderboard lives in a file-backed store).
   // Fully optional: if the endpoint isn't there, everything degrades to
   // local bests and the leaderboard screen says so.
   let lbCache: ScoreRow[] | null = null;

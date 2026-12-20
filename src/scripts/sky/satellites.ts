@@ -1288,7 +1288,7 @@ export async function loadSatelliteCatalog(): Promise<SatelliteCatalogState> {
 
   const hint = readOutsideIssHint();
 
-  // 1. Try Netlify Function /api/satellites first
+  // 1. Try the droplet API service at /api/satellites first
   try {
     const apiPayload = await fetchJsonWithTimeout('/api/satellites', FETCH_TIMEOUT_MS);
     const satellites = normalizeCatalogPayload(apiPayload);
@@ -1308,7 +1308,8 @@ export async function loadSatelliteCatalog(): Promise<SatelliteCatalogState> {
     // Fall through to CelesTrak direct fetch
   }
 
-  // 2. Try CelesTrak GP JSON directly (for local astro dev without Netlify Functions)
+  // 2. Try CelesTrak GP JSON directly (fallback when the API service is
+  // unreachable, e.g. local astro dev)
   try {
     const celestrakPayload = await fetchJsonWithTimeout(
       CELESTRAK_VISUAL_URL,
