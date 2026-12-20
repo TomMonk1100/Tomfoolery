@@ -3,8 +3,8 @@
  * to `SkyWindowEngine` (v2).
  *
  * Guarantees:
- * - Settle In auto-hide (~4s) unless focused, hovered, pinned, or a drawer is open
- * - First tap during hidden Settle In reveals controls WITHOUT triggering hidden buttons
+ * - Controls stay hidden until a deliberate tap or keyboard command
+ * - Scene dragging and zoom remain available while controls are hidden
  * - Opaque theater / standalone suspends `atmosphere.ts` via ref-counted `suspendAtmosphereCanvas`
  * - Zero `tomfoolery:sky-mode` mutation on Preview / Light Study / Reset
  * - Full keyboard focus trap inside expanded dialog & clean `astro:before-swap` teardown
@@ -51,8 +51,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
   let isExpanded = variant === 'standalone';
   let isSettleIn = false;
   let controlsRevealed = true;
-  let hideTimer: number | null = null;
-  let settleDisplayMode: 'view' | 'clock' | 'clock-next' = 'clock-next';
+  let settleDisplayMode: 'view' | 'clock' | 'clock-next' = 'view';
+  try {
+    const savedMode = localStorage.getItem('sky-window-quiet-clock');
+    if (savedMode === 'clock' || savedMode === 'clock-next') settleDisplayMode = savedMode;
+  } catch { /* Storage can be unavailable. */ }
   let activeDrawer: 'tonight' | 'notes' | 'settings' | null = null;
   let wakeLockSentinel: WakeLockSentinel | null = null;
   let atmosphereSuspended = false;
@@ -67,6 +70,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
   // Element refs
   const q = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel);
   const chromeEl = q('.sky-v2__chrome');
+  const toolsPanel = q('[data-sky-tools-panel]');
+  const toolsToggle = q<HTMLButtonElement>('[data-sky-tools-toggle]');
+  const toolsClose = q<HTMLButtonElement>('[data-sky-tools-close]');
+  const clockEl = q('[data-sky-clock]');
+  const weatherEl = q('[data-sky-weather]');
   const statusLine = q('[data-sky-status-line]');
   const statusSub = q('[data-sky-status-sub]');
   const settleOverlay = q('[data-sky-settle-overlay]');
@@ -105,7 +113,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
   // Populate static Field Notes drawer (zero popups — calm still study index!)
   let toastTimer: number | null = null;
   const showToast = (msg: string) => {
-    if (!toastEl) return;
+    if (!toastEl || !controlsRevealed) return;
     toastEl.textContent = msg;
     toastEl.hidden = false;
     if (toastTimer !== null) window.clearTimeout(toastTimer);
@@ -138,6 +146,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
       showBtn.textContent = 'Look here';
       showBtn.addEventListener('click', () => {
         engine.triggerFieldNote(note.id);
+        closeToolsToScene();
         setDrawer(null);
       }, { signal });
       actRow.appendChild(showBtn);
@@ -154,64 +163,109 @@ function mountSkyWindow(root: HTMLElement): () => void {
     notesListEl.appendChild(frag);
   };
 
-  // Auto-hide timer for Settle In mode (~4s idle)
   const syncSettleClasses = () => {
     root.classList.toggle('is-settle-in', isSettleIn);
-    root.classList.toggle('is-controls-hidden', isSettleIn && !controlsRevealed);
-    if (settleOverlay) {
-      settleOverlay.hidden = !(isSettleIn && settleDisplayMode !== 'view');
+    root.classList.toggle('is-controls-hidden', !controlsRevealed);
+    if (chromeEl) {
+      chromeEl.inert = !controlsRevealed;
+      if (controlsRevealed) chromeEl.removeAttribute('aria-hidden');
+      else chromeEl.setAttribute('aria-hidden', 'true');
     }
-    if (settleNext) {
-      settleNext.hidden = settleDisplayMode !== 'clock-next';
-    }
-    settleBtn?.setAttribute('aria-pressed', isSettleIn ? 'true' : 'false');
-    if (settleBtn) {
-      settleBtn.textContent = isSettleIn ? 'Exit settle in' : 'Settle in';
+    if (settleOverlay) settleOverlay.hidden = controlsRevealed || settleDisplayMode === 'view';
+    if (settleNext) settleNext.hidden = settleDisplayMode !== 'clock-next';
+    if (toastEl && !controlsRevealed) toastEl.hidden = true;
+    if (hoverPill && !controlsRevealed) hoverPill.hidden = true;
+    settleBtn?.setAttribute('aria-pressed', String(!controlsRevealed));
+    const label = q('[data-sky-hide-label]');
+    if (label) label.textContent = 'Hide controls';
+    else if (settleBtn) settleBtn.textContent = 'Hide controls';
+    if (!controlsRevealed) {
+      livingCanvas.setAttribute('aria-label', 'Interactive sky scene. Drag to look around, use plus or minus to zoom. Tap the scene or press C to show controls.');
+    } else {
+      livingCanvas.setAttribute('aria-label', `Interactive ${VIEW_LABELS[displayedView ?? 'town']} window. Drag or use arrow keys to look around, and plus or minus to zoom. Press C to hide controls.`);
     }
   };
 
-  const resetHideTimer = () => {
-    if (hideTimer !== null) window.clearTimeout(hideTimer);
-    if (!isSettleIn || activeDrawer !== null) return;
-    hideTimer = window.setTimeout(() => {
-      const focusedInside = root.querySelector('.sky-v2__chrome :focus-visible');
-      const hoveredInside = root.querySelector('.sky-v2__chrome:hover');
-      if (focusedInside || hoveredInside || activeDrawer !== null) {
-        resetHideTimer();
-        return;
+  const setTools = (open: boolean, returnFocus = false) => {
+    if (!toolsPanel || !toolsToggle) return;
+    if (!open && activeDrawer) setDrawer(null);
+    toolsPanel.hidden = !open;
+    toolsToggle.setAttribute('aria-expanded', String(open));
+    if (returnFocus || (!open && toolsPanel.contains(document.activeElement))) toolsToggle.focus();
+  };
+
+  const closeToolsToScene = () => {
+    if (!toolsPanel || toolsPanel.hidden) return;
+    const focusInPanel = toolsPanel.contains(document.activeElement);
+    if (activeDrawer) {
+      for (const drawer of root.querySelectorAll<HTMLElement>('[data-sky-drawer]')) {
+        if (!drawer.hidden && drawer.contains(document.activeElement)) livingCanvas.focus();
       }
-      controlsRevealed = false;
-      syncSettleClasses();
-    }, 4200);
+    }
+    setTools(false);
+    if (focusInPanel) livingCanvas.focus();
   };
 
-  const revealControls = () => {
+  const revealControls = (focusButton = false) => {
+    isSettleIn = false;
     controlsRevealed = true;
     syncSettleClasses();
-    resetHideTimer();
+    if (focusButton) window.requestAnimationFrame(() => settleBtn?.focus());
   };
 
-  // First tap in hidden Settle In reveals controls WITHOUT triggering hidden buttons!
-  root.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (isSettleIn && !controlsRevealed) {
-        e.preventDefault();
-        e.stopPropagation();
-        revealControls();
-        return;
-      }
-      resetHideTimer();
-    },
-    { capture: true, signal }
-  );
+  const hideControls = () => {
+    if (!isExpanded && variant === 'inline') setExpanded(true);
+    setTools(false);
+    if (activeDrawer) setDrawer(null);
+    isSettleIn = true;
+    controlsRevealed = false;
+    // Move focus before making the controls inert.
+    if (chromeEl?.contains(document.activeElement) || toolsPanel?.contains(document.activeElement)) livingCanvas.focus();
+    syncSettleClasses();
+  };
 
-  root.addEventListener('pointermove', () => {
-    if (isSettleIn) revealControls();
-  }, { signal });
-  root.addEventListener('focusin', () => {
-    if (isSettleIn) revealControls();
-  }, { signal });
+  // Preserve scene input for drags and pinch gestures. A tap is cancelled
+  // before the engine's pointerup handler can activate a scene hotspot.
+  let quietPointer: { id: number; x: number; y: number; moved: boolean } | null = null;
+  let suppressSceneClick = false;
+  root.addEventListener('pointerdown', (e) => {
+    suppressSceneClick = false;
+    if (controlsRevealed || e.target !== livingCanvas || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (quietPointer) {
+      quietPointer.moved = true;
+      return;
+    }
+    quietPointer = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+  }, { capture: true, signal });
+  root.addEventListener('pointermove', (e) => {
+    if (!quietPointer || e.pointerId !== quietPointer.id) return;
+    if (Math.hypot(e.clientX - quietPointer.x, e.clientY - quietPointer.y) >= 6) quietPointer.moved = true;
+  }, { capture: true, signal });
+  root.addEventListener('pointerup', (e) => {
+    if (!quietPointer || e.pointerId !== quietPointer.id) return;
+    const tap = !quietPointer.moved && Math.hypot(e.clientX - quietPointer.x, e.clientY - quietPointer.y) < 6;
+    quietPointer = null;
+    if (!tap || controlsRevealed) return;
+    e.stopPropagation();
+    livingCanvas.dispatchEvent(new PointerEvent('pointercancel', { pointerId: e.pointerId, bubbles: true }));
+    suppressSceneClick = true;
+    revealControls();
+  }, { capture: true, signal });
+  root.addEventListener('pointercancel', (e) => {
+    if (quietPointer?.id === e.pointerId) quietPointer = null;
+  }, { capture: true, signal });
+  root.addEventListener('click', (e) => {
+    if (suppressSceneClick && e.detail !== 0) {
+      suppressSceneClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, { capture: true, signal });
+  document.addEventListener('pointerdown', (e) => {
+    if (toolsPanel && !toolsPanel.hidden && !toolsPanel.contains(e.target as Node) && !toolsToggle?.contains(e.target as Node)) {
+      setTools(false);
+    }
+  }, { capture: true, signal });
 
   const setDrawer = (next: typeof activeDrawer) => {
     activeDrawer = activeDrawer === next ? null : next;
@@ -226,14 +280,12 @@ function mountSkyWindow(root: HTMLElement): () => void {
       b.setAttribute('aria-expanded', b.dataset.skyDrawerToggle === activeDrawer ? 'true' : 'false');
     }
     if (openedEl !== null) {
-      revealControls();
       const target = openedEl;
       window.requestAnimationFrame(() => {
         target.scrollIntoView({ behavior: 'auto', block: 'nearest' });
       });
     } else {
       if (chromeEl) chromeEl.scrollTop = 0;
-      resetHideTimer();
     }
   };
 
@@ -256,6 +308,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
       root.removeAttribute('aria-label');
       isSettleIn = false;
       controlsRevealed = true;
+      setTools(false);
       setDrawer(null);
       syncSettleClasses();
       if (document.fullscreenElement === root) {
@@ -279,9 +332,11 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (displayedView !== snap.viewId) {
       displayedView = snap.viewId;
       root.dataset.skyActiveView = snap.viewId;
-      livingCanvas.setAttribute(
+      const popout = q<HTMLAnchorElement>('[data-sky-popout]');
+      if (popout) popout.href = `/sky/?quiet=1&view=${snap.viewId}`;
+      if (controlsRevealed) livingCanvas.setAttribute(
         'aria-label',
-        `Interactive ${VIEW_LABELS[snap.viewId]} window. Drag or use arrow keys to look around, and plus or minus to zoom.`
+        `Interactive ${VIEW_LABELS[snap.viewId]} window. Drag or use arrow keys to look around, and plus or minus to zoom. Press C to hide controls.`
       );
       viewButtons.forEach((button) => {
         button.setAttribute('aria-pressed', String(button.dataset.skyViewBtn === snap.viewId));
@@ -306,10 +361,14 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (statusSub) {
       statusSub.textContent = `${snap.sceneCaption} · ${snap.weatherSummary}`;
     }
-    if (settleClock) settleClock.textContent = `${snap.localTimeText} ${snap.tzAbbr}`;
+    if (clockEl) clockEl.textContent = snap.localTimeText;
+    if (weatherEl) weatherEl.textContent = snap.weatherEffectiveIsLive && snap.weatherSnapshot
+      ? `${Math.round(snap.weatherSnapshot.temperatureF)}°F · ${formatWmoLabel(snap.weatherSnapshot.weatherCode)}`
+      : snap.weatherEffectiveIsLive ? 'Weather unavailable' : 'Light study';
+    if (settleClock) settleClock.textContent = snap.localTimeText;
     if (settleNext) settleNext.textContent = `${snap.phaseLabel} · ${snap.nextEventText}`;
     if (hoverPill) {
-      hoverPill.hidden = !snap.hoveredText;
+      hoverPill.hidden = !controlsRevealed || !snap.hoveredText;
       hoverPill.textContent = snap.hoveredText ?? '';
     }
     if (zoomReadout) zoomReadout.textContent = `${snap.zoom.toFixed(1)}×`;
@@ -418,6 +477,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
           btn.textContent = `${pass.label} · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
           btn.addEventListener('click', () => {
             engine.previewExactInstant(pass.peakTime.valueOf(), pass.peakAz, pass.peakAlt);
+            closeToolsToScene();
             setDrawer(null);
             showToast(`Previewing exact ${pass.label} peak (${lbl}). Live weather hidden.`);
           }, { signal });
@@ -446,6 +506,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
           btn.textContent = `${entry.planet.name} · best ${entry.localLabel} · ${Math.round(entry.planet.altitude)}° (mag ${entry.planet.magnitude.toFixed(1)})`;
           btn.addEventListener('click', () => {
             engine.previewExactInstant(entry.utcMs, entry.planet.azimuth, entry.planet.altitude);
+            closeToolsToScene();
             setDrawer(null);
             showToast(`Previewing ${entry.planet.name} at ${entry.localLabel}.`);
           }, { signal });
@@ -456,7 +517,10 @@ function mountSkyWindow(root: HTMLElement): () => void {
     }
   };
 
+  const query = new URLSearchParams(window.location.search);
+  const viewParam = variant === 'standalone' ? query.get('view') : null;
   engine = new SkyWindowEngine({
+    initialView: viewParam && Object.hasOwn(VIEW_LABELS, viewParam) ? viewParam as SceneViewId : undefined,
     host,
     glCanvas,
     livingCanvas,
@@ -477,6 +541,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
       if (id === 'lookup') engine.lookUp();
       else if (id === 'sun') engine.faceSun();
       else if (id) engine.goToPreset(id);
+      closeToolsToScene();
     }, { signal });
   });
 
@@ -491,6 +556,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     button.addEventListener('click', () => {
       const mode = button.dataset.skyTravel as TravelMode;
       if (mode === 'stay' || mode === 'wander' || mode === 'day') engine.setTravelMode(mode);
+      closeToolsToScene();
     }, { signal });
   });
 
@@ -512,6 +578,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
 
   liveBtn?.addEventListener('click', () => engine.returnToLive(), { signal });
   q('[data-sky-timelapse-btn]')?.addEventListener('click', () => {
+    closeToolsToScene();
     setDrawer(null);
     engine.watchLastLight();
     showToast('Watching golden hour into blue hour (~12s).');
@@ -522,13 +589,9 @@ function mountSkyWindow(root: HTMLElement): () => void {
   }, { signal });
   expandBtn?.addEventListener('click', () => setExpanded(!isExpanded), { signal });
   backdrop?.addEventListener('click', () => setExpanded(false), { signal });
-  settleBtn?.addEventListener('click', () => {
-    if (!isExpanded && variant === 'inline') setExpanded(true);
-    isSettleIn = !isSettleIn;
-    controlsRevealed = true;
-    syncSettleClasses();
-    resetHideTimer();
-  }, { signal });
+  settleBtn?.addEventListener('click', hideControls, { signal });
+  toolsToggle?.addEventListener('click', () => setTools(Boolean(toolsPanel?.hidden)), { signal });
+  toolsClose?.addEventListener('click', () => setTools(false, true), { signal });
   fsBtn?.addEventListener('click', () => {
     if (!document.fullscreenEnabled) {
       showToast('Fullscreen isn’t supported in this browser — using theater fill instead.');
@@ -606,8 +669,10 @@ function mountSkyWindow(root: HTMLElement): () => void {
   qualitySel?.addEventListener('change', () => {
     engine.setQualityTier(qualitySel.value as QualityTier);
   }, { signal });
+  if (settleModeSel) settleModeSel.value = settleDisplayMode;
   settleModeSel?.addEventListener('change', () => {
-    settleDisplayMode = settleModeSel.value as typeof settleDisplayMode;
+    settleDisplayMode = settleModeSel.value === 'clock-next' ? 'clock-next' : settleModeSel.value === 'clock' ? 'clock' : 'view';
+    try { localStorage.setItem('sky-window-quiet-clock', settleDisplayMode); } catch { /* Storage can be unavailable. */ }
     syncSettleClasses();
   }, { signal });
 
@@ -617,7 +682,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
         root.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
         )
-      ).filter((el) => el.offsetParent !== null && !el.closest('[hidden]'));
+      ).filter((el) => el.offsetParent !== null && !el.closest('[hidden], [inert]'));
       if (focusable.length > 0) {
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
@@ -631,30 +696,62 @@ function mountSkyWindow(root: HTMLElement): () => void {
       }
       return;
     }
-    if (e.key === 'Escape') {
-      if (activeDrawer) {
+    const inPlayer = root.contains(document.activeElement);
+    if ((e.key === 'c' || e.key === 'C') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat &&
+      (isExpanded || variant === 'standalone' || inPlayer)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      if (controlsRevealed) hideControls();
+      else revealControls(true);
+      return;
+    }
+    if (e.key === 'Escape' && (isExpanded || variant === 'standalone' || inPlayer)) {
+      if (!controlsRevealed) {
+        e.preventDefault();
+        revealControls(true);
+      } else if (activeDrawer) {
+        const toggle = q<HTMLButtonElement>(`[data-sky-drawer-toggle="${activeDrawer}"]`);
         setDrawer(null);
-      } else if (isSettleIn) {
-        isSettleIn = false;
-        controlsRevealed = true;
-        syncSettleClasses();
+        toggle?.focus();
+      } else if (toolsPanel && !toolsPanel.hidden) {
+        setTools(false, true);
       } else if (isExpanded && variant === 'inline' && !document.fullscreenElement) {
         setExpanded(false);
       }
     }
   }, { signal });
 
+  document.addEventListener('fullscreenchange', () => {
+    if (fsBtn) {
+      const fullscreen = document.fullscreenElement === root;
+      fsBtn.setAttribute('aria-pressed', String(fullscreen));
+      fsBtn.title = fullscreen ? 'Exit fullscreen' : 'Fullscreen';
+      fsBtn.setAttribute('aria-label', fsBtn.title);
+    }
+    window.dispatchEvent(new Event('resize'));
+  }, { signal });
+
   const cleanup = () => {
-    if (hideTimer !== null) window.clearTimeout(hideTimer);
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     void wakeLockSentinel?.release?.().catch(() => {});
     setAtmosphereSuspended(false);
     document.documentElement.classList.remove('is-sky-expanded');
     ac.abort();
+    if (chromeEl) {
+      chromeEl.inert = false;
+      chromeEl.removeAttribute('aria-hidden');
+    }
+    root.classList.remove('is-settle-in', 'is-controls-hidden', 'is-expanded');
     engine.destroy();
     mountedRoots.delete(root);
   };
 
+  if (variant === 'standalone' && query.get('quiet') === '1') {
+    hideControls();
+  } else {
+    syncSettleClasses();
+  }
   document.addEventListener('astro:before-swap', cleanup, { once: true, signal });
   return cleanup;
 }

@@ -339,6 +339,7 @@ export class SkyWindowEngine {
   private zoom = 1.0;
   private velYaw = 0;
   private velPitch = 0;
+  private lastMotionFrameMs: number | null = null;
   private animPose: {
     startDir: { x: number; y: number; z: number };
     endDir: { x: number; y: number; z: number };
@@ -361,9 +362,12 @@ export class SkyWindowEngine {
   private fallbackKey = '';
   private switchGeneration = 0;
   private requestedView: SceneViewId | null = null;
-  private lastTravelSlot = -1;
+  private wanderStartedMs = Date.now();
+  private travelPausedAtMs: number | null = null;
+  private activePointers = new Set<number>();
   private travelRetryAfterMs = 0;
   private travelTimer: number | null = null;
+  private initialLoadRetryTimer: number | null = null;
 
   private prefersReducedMotion = false;
   private pathsEnabled = false; // Paths strictly OFF by default per DESIGN.md & spec!
@@ -478,6 +482,17 @@ export class SkyWindowEngine {
       },
     });
 
+    // Keep automatic transitions out of an active gesture, including while
+    // an asynchronously loaded panorama is waiting to be committed.
+    this.livingCanvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button === 0) this.activePointers.add(e.pointerId);
+    }, { capture: true, signal: this.ac.signal });
+    const releasePointer = (e: PointerEvent) => this.activePointers.delete(e.pointerId);
+    window.addEventListener('pointerup', releasePointer, { capture: true, signal: this.ac.signal });
+    window.addEventListener('pointercancel', releasePointer, { capture: true, signal: this.ac.signal });
+    this.livingCanvas.addEventListener('lostpointercapture', releasePointer, { signal: this.ac.signal });
+    window.addEventListener('blur', () => this.activePointers.clear(), { signal: this.ac.signal });
+
     this.input = createSkyInputController(
       this.livingCanvas,
       {
@@ -491,6 +506,7 @@ export class SkyWindowEngine {
         onSetInertia: (vy, vp) => {
           this.velYaw = vy;
           this.velPitch = vp;
+          this.lastMotionFrameMs = performance.now();
           if (Math.abs(vy) > 0.2 || Math.abs(vp) > 0.2) this.scheduler.invalidate(900);
         },
         onCancelAnimation: () => {
@@ -694,9 +710,18 @@ export class SkyWindowEngine {
       const assets = await this.loadViewAssets(initialView);
       if (this.disposed || this.viewId !== initialView || this.activeManifest) return;
       this.bindViewAssets(assets);
+      if (this.travelMode === 'wander') {
+        this.wanderStartedMs = Date.now();
+        if (this.travelPausedAtMs !== null) this.travelPausedAtMs = this.wanderStartedMs;
+      }
       this.scheduler.invalidate(250);
     } catch {
-      if (!this.disposed && this.viewId === initialView && !this.activeManifest && this.posterImg) this.posterImg.hidden = false;
+      if (this.disposed || this.viewId !== initialView || this.activeManifest) return;
+      if (this.posterImg) this.posterImg.hidden = false;
+      this.initialLoadRetryTimer = window.setTimeout(() => {
+        this.initialLoadRetryTimer = null;
+        if (!this.disposed && this.viewId === initialView && !this.activeManifest) void this.loadInitialView();
+      }, 30_000);
     }
   }
 
@@ -728,9 +753,13 @@ export class SkyWindowEngine {
   }
 
   setTravelMode(mode: TravelMode): void {
-    if (mode !== this.travelMode) this.cancelPendingSwitch();
+    if (mode !== this.travelMode) {
+      this.cancelPendingSwitch();
+      this.wanderStartedMs = Date.now();
+      if (this.travelPausedAtMs !== null) this.travelPausedAtMs = this.wanderStartedMs;
+      this.travelRetryAfterMs = 0;
+    }
     this.travelMode = mode;
-    this.lastTravelSlot = -1;
     try { localStorage.setItem(TRAVEL_MODE_KEY, mode); } catch { /* Storage may be unavailable. */ }
     if (mode === 'stay') this.cancelPendingSwitch();
     this.syncTravelTimer();
@@ -765,7 +794,7 @@ export class SkyWindowEngine {
     this.requestView(next, pose);
   }
 
-  private requestView(next: SceneViewId, pose?: { yawDeg: number; pitchDeg: number; zoom?: number }, onCommit?: () => void): void {
+  private requestView(next: SceneViewId, pose?: { yawDeg: number; pitchDeg: number; zoom?: number }, onCommit?: () => void, automatic = false): void {
     this.cancelPendingSwitch();
     const generation = this.switchGeneration;
     if (this.viewId === next) {
@@ -780,10 +809,25 @@ export class SkyWindowEngine {
     this.requestedView = next;
     void this.loadViewAssets(next).then((assets) => {
       if (this.disposed || generation !== this.switchGeneration) return;
-      if (!this.prefersReducedMotion) this.host.classList.add('is-view-dissolving');
+      const blocked = () => this.activePointers.size > 0 || (automatic && this.scheduler.getStats().paused);
+      const beginTransition = () => {
+        this.pendingSwitchTimer = null;
+        if (this.disposed || generation !== this.switchGeneration) return;
+        if (blocked()) {
+          this.pendingSwitchTimer = window.setTimeout(beginTransition, 100);
+          return;
+        }
+        if (!this.prefersReducedMotion) this.host.classList.add('is-view-dissolving');
+        this.pendingSwitchTimer = window.setTimeout(commit, this.prefersReducedMotion ? 0 : 180);
+      };
       const commit = () => {
         this.pendingSwitchTimer = null;
         if (this.disposed || generation !== this.switchGeneration) return;
+        if (blocked()) {
+          this.host.classList.remove('is-view-dissolving');
+          this.pendingSwitchTimer = window.setTimeout(beginTransition, 100);
+          return;
+        }
         this.viewId = next;
         this.zoom = pose?.zoom ?? 1;
         this.pitchDeg = pose?.pitchDeg ?? ({ ranch: 3, homestead: 1, town: 4, 'bridge-study': 1 }[next]);
@@ -796,6 +840,7 @@ export class SkyWindowEngine {
         this.lastActiveEventId = null;
         this.speechBubble = null;
         this.bindViewAssets(assets);
+        if (automatic && this.travelMode === 'wander') this.wanderStartedMs = Date.now();
         onCommit?.();
         // Draw the new atlas before revealing the stage.
         this.renderFrame(performance.now());
@@ -804,28 +849,21 @@ export class SkyWindowEngine {
         this.scheduler.invalidate(350);
         this.emitUi(true);
       };
-      this.pendingSwitchTimer = window.setTimeout(commit, this.prefersReducedMotion ? 0 : 180);
+      beginTransition();
     }).catch(() => {
       if (generation !== this.switchGeneration || this.disposed) return;
       this.requestedView = null;
-      this.lastTravelSlot = -1;
       this.travelRetryAfterMs = Date.now() + 30_000;
       this.host.classList.remove('is-view-dissolving');
     });
   }
 
   private updateTravel(utcMs: number, sunAltDeg: number, hour24: number): void {
-    if (this.travelMode === 'stay' || this.requestedView || !this.activeManifest || Date.now() < this.travelRetryAfterMs) return;
-    let next: SceneViewId;
-    if (this.travelMode === 'wander') {
-      const slot = Math.floor(Date.now() / (20 * 60_000));
-      if (slot === this.lastTravelSlot) return;
-      this.lastTravelSlot = slot;
-      next = scheduledWindow('wander', slot * 1_200_000, sunAltDeg, hour24, this.viewId);
-    } else {
-      next = scheduledWindow(this.travelMode, utcMs, sunAltDeg, hour24, this.viewId);
-    }
-    if (next !== this.viewId) this.requestView(next);
+    if (this.travelMode === 'stay' || this.requestedView || !this.activeManifest ||
+      this.activePointers.size || this.scheduler.getStats().paused || Date.now() < this.travelRetryAfterMs) return;
+    const time = this.travelMode === 'wander' ? Date.now() - this.wanderStartedMs : utcMs;
+    const next = scheduledWindow(this.travelMode, time, sunAltDeg, hour24, this.viewId);
+    if (next !== this.viewId) this.requestView(next, undefined, undefined, true);
   }
 
   goToPreset(presetId: string): void {
@@ -932,8 +970,16 @@ export class SkyWindowEngine {
   }
 
   setPaused(paused: boolean): void {
-    if (paused) this.clock.pause();
-    else this.clock.resume();
+    if (paused) {
+      if (this.travelPausedAtMs === null) this.travelPausedAtMs = Date.now();
+      this.clock.pause();
+    } else {
+      if (this.travelPausedAtMs !== null) {
+        this.wanderStartedMs += Date.now() - this.travelPausedAtMs;
+        this.travelPausedAtMs = null;
+      }
+      this.clock.resume();
+    }
     this.scheduler.setPaused(paused);
     this.emitUi(true);
   }
@@ -1186,6 +1232,9 @@ export class SkyWindowEngine {
 
   private renderFrame(nowPerfMs: number): void {
     if (this.disposed) return;
+    const motionDt = this.lastMotionFrameMs === null ? 1 / 60 :
+      Math.max(0, Math.min(0.1, (nowPerfMs - this.lastMotionFrameMs) / 1000));
+    this.lastMotionFrameMs = nowPerfMs;
 
     // 1. Advance smooth camera animation or inertia
     if (this.animPose) {
@@ -1198,7 +1247,7 @@ export class SkyWindowEngine {
       this.zoom = this.animPose.startZoom + (this.animPose.endZoom - this.animPose.startZoom) * ease;
       if (t >= 1) this.animPose = null;
     } else if (Math.abs(this.velYaw) > 0.05 || Math.abs(this.velPitch) > 0.05) {
-      const dt = 0.016;
+      const dt = motionDt;
       this.yawDeg = this.clampYawForView(this.yawDeg + this.velYaw * dt);
       this.pitchDeg = Math.max(this.currentCam.minPitchDeg, Math.min(90, this.pitchDeg + this.velPitch * dt));
       const damp = Math.pow(0.08, dt);
@@ -1573,6 +1622,8 @@ export class SkyWindowEngine {
 
   destroy(): void {
     this.disposed = true;
+    if (this.initialLoadRetryTimer !== null) window.clearTimeout(this.initialLoadRetryTimer);
+    this.initialLoadRetryTimer = null;
     if (this.travelTimer !== null) window.clearInterval(this.travelTimer);
     this.travelTimer = null;
     if (this.pendingSwitchTimer !== null) {

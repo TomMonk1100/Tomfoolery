@@ -2,6 +2,8 @@ import { SCENE_VIEW_CENTERS, type SceneViewId } from './landmarks';
 
 export const WINDOW_CENTERS = SCENE_VIEW_CENTERS;
 export type TravelMode = 'stay' | 'wander' | 'day';
+export const WANDER_DWELL_MS = 20 * 60_000;
+const WANDER_ORDER: readonly SceneViewId[] = ['ranch', 'homestead', 'town', 'bridge-study'];
 
 function offset(from: number, to: number) {
   return ((to - from + 180) % 360 + 360) % 360 - 180;
@@ -21,12 +23,12 @@ export function clampWindowYaw(id: SceneViewId, yaw: number, hFovDeg: number) {
 }
 
 // Solar altitude makes the evening handoffs follow the seasons in Breckenridge.
-export function scheduledWindow(mode: TravelMode, utcMs: number, sunAltDeg: number,
+export function scheduledWindow(mode: TravelMode, elapsedMs: number, sunAltDeg: number,
   hour24: number, current: SceneViewId): SceneViewId {
   if (mode === 'stay') return current;
   if (mode === 'wander') {
-    const order: SceneViewId[] = ['ranch', 'homestead', 'town', 'bridge-study'];
-    return order[Math.floor(utcMs / 1_200_000) % order.length];
+    if (elapsedMs < WANDER_DWELL_MS) return current;
+    return WANDER_ORDER[(WANDER_ORDER.indexOf(current) + 1) % WANDER_ORDER.length];
   }
   if (hour24 < 12) return sunAltDeg < 6 ? 'ranch' : 'homestead';
   if (sunAltDeg < -15) return 'ranch';

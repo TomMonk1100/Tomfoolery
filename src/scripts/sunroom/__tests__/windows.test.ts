@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampWindowYaw, scheduledWindow, windowForAzimuth, WINDOW_CENTERS } from '../sky/windows';
+import { clampWindowYaw, scheduledWindow, windowForAzimuth, WINDOW_CENTERS, WANDER_DWELL_MS } from '../sky/windows';
 
 describe('Sky window navigation', () => {
   it('maps bearings to the closest panorama across north', () => {
@@ -21,9 +21,12 @@ describe('Sky window navigation', () => {
 
   it('supports stay, timed wander and daylight schedules', () => {
     expect(scheduledWindow('stay', 0, 20, 14, 'town')).toBe('town');
-    expect([0, 1, 2, 3, 4].map((i) =>
-      scheduledWindow('wander', i * 1_200_000, 20, 14, 'town')
-    )).toEqual(['ranch', 'homestead', 'town', 'bridge-study', 'ranch']);
+    expect(scheduledWindow('wander', 0, 20, 14, 'town')).toBe('town');
+    expect(scheduledWindow('wander', WANDER_DWELL_MS - 1, 20, 14, 'town')).toBe('town');
+    expect(scheduledWindow('wander', WANDER_DWELL_MS, 20, 14, 'town')).toBe('bridge-study');
+    expect((['ranch', 'homestead', 'town', 'bridge-study'] as const).map((view) =>
+      scheduledWindow('wander', WANDER_DWELL_MS, 20, 14, view)
+    )).toEqual(['homestead', 'town', 'bridge-study', 'ranch']);
     expect(scheduledWindow('day', 0, 2, 8, 'town')).toBe('ranch');
     expect(scheduledWindow('day', 0, 12, 10, 'town')).toBe('homestead');
     expect(scheduledWindow('day', 0, 22, 14, 'town')).toBe('town');
