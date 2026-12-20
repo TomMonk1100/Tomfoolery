@@ -326,9 +326,9 @@ audio files), with separate persisted SFX and music toggles.
 
 ## Known gaps & exceptions
 
-- The family section carries its own stylesheets (`family.css`,
-  `shared-family.css`) and a password gate; it follows this spec's palette
-  but predates parts of the component language.
+- The family section was removed from the site on Dec 20, 2026 and archived
+  outside the repo; its dedicated stylesheets (`family.css`,
+  `shared-family.css`) and password gate went with it.
 - A few dark authored surfaces (image viewer, game feature panel, card
   type-faces) use literal hex values; they are listed under Colors as
   sanctioned exceptions, not a pattern to extend.

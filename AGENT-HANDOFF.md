@@ -104,12 +104,11 @@ If `/archive` returns anything other than 30, or `/api/scores` is not 200,
 
 ## 2. Project shape
 
-**Family work:** read `docs/family-access.md` and
-`docs/family-import/NEXT-SESSION.md`. The live tree is now password protected;
-anonymous `/family/` checks should return 401. Use `npm run family:check`
-for both anonymous and authenticated verification. The ignored local
-`.env.family.local` supplies the password on Tom's Mac; never print or commit
-it. The tree source remains available for local editing.
+**Family section (retired Dec 20, 2026):** the `/family` tree, its password
+gate, and the `family:check` / `family:fetch` tooling were removed from the
+repo and the live site. The full section is archived outside the repo at
+`~/workspace/tomfoolery-archive/family-section-2026-12-20/` on Tom's machine.
+Do not rebuild or re-add any of it without Tom's explicit say-so.
 
 Astro 7 + Tailwind 4. Static output. Node ≥ 22.12.
 
