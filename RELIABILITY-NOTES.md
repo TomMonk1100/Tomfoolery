@@ -3,8 +3,10 @@
 Updated September 4, 2026 with the `/api/scores` function changes.
 
 > **Status (Dec 20, 2026):** these notes describe the retired Netlify
-> implementation, kept in this repo as a reference copy under
-> `netlify/functions/`. The live `/api/scores` API is a port of that function
+> implementation. Its sources were removed from this repo the same day and
+> are archived at
+> `~/workspace/tomfoolery-archive/netlify-leftovers-2026-12-20/` on Tom's
+> machine. The live `/api/scores` API is a port of that function
 > running as a Node service on the droplet (code in `/opt/livesync/api/` on
 > the droplet), with a file-backed store reproducing the Blobs etag semantics
 > in place of Netlify Blobs itself. The payload rules and limits below still

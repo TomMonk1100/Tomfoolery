@@ -127,7 +127,7 @@ src/
     render/  audio/  ui/  __tests__/
   styles/global.css             design tokens + component classes
   content/                      markdown collections (now, pokemon, art, pastBlog)
-netlify/functions/scores.mjs    retired — reference copy of the /api/scores API (live API runs on the droplet, §4)
+                                (no netlify/ dir — retired API sources are archived outside the repo; live APIs run on the droplet, §4)
 scripts/build-social-cards.mjs  tracked 1200×630 card generator + size guard
 scripts/check-content-assets.mjs frontmatter image-path release guard
 ```
@@ -273,9 +273,10 @@ Endless procedural canvas-2D roguelite. ~130 tests. Leaderboard at
 `/api/scores`, served by a small Node service in the droplet's Docker stack
 (code on the droplet at `/opt/livesync/api/`) with the scores in a
 file-backed store on a Docker volume; the satellite catalog at
-`/api/satellites` runs in the same service. The sources under
-`netlify/functions/` in this repo are the retired Netlify implementation,
-kept as reference only — editing them changes nothing live.
+`/api/satellites` runs in the same service. The retired Netlify function
+sources were removed from this repo on Dec 20, 2026 and are archived at
+`~/workspace/tomfoolery-archive/netlify-leftovers-2026-12-20/` on Tom's
+machine, as reference only — the live code is the droplet service.
 
 ### Decisions to preserve unless Adam says otherwise
 

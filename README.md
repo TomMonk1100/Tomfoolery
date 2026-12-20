@@ -7,8 +7,6 @@ Tom's personal Astro site, including the living almanac and Moon Lander.
 - `src/` — pages, components, styles, and browser-side features
 - `public/` — published images and static assets
 - `assets/` — source image materials
-- `netlify/` and `netlify.toml` — retired Netlify configuration; hosting and
-  the score/satellite APIs now run on the droplet (see `AGENTS.md`)
 - `scripts/` — build and release checks
 - `docs/` — guides, reviews, and historical implementation plans
 
