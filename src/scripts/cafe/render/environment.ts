@@ -1,5 +1,3 @@
-import type { ChaosStage } from '../types';
-
 export interface RainDrop {
   x: number;
   y: number;
@@ -20,19 +18,9 @@ export interface DustMote {
 export interface EnvironmentDrawState {
   nowSec: number;
   shiftProgress: number; // 0..1
-  comboOverdrive: boolean;
-  thermalMode: boolean;
-  sunlampCount: number;
-  terrariumCount: number;
-  solariumCount: number;
-  roasteryCount: number;
-  coldBrewCount: number;
-  parallaxX: number; // -6..6
-  parallaxY: number; // -4..4
   rainDrops: RainDrop[];
   dustMotes: DustMote[];
-  activeBossName: string | null;
-  chaosStage: ChaosStage;
+  /** The horse has arrived: vines, floating mugs and a new menu. */
   horseActive: boolean;
 }
 
@@ -76,8 +64,8 @@ interface SkylineBuilding {
   seed: number;
 }
 
-const BASE_W = 960;
-const BASE_H = 560;
+export const BASE_W = 960;
+export const BASE_H = 560;
 
 const WIN_X = 120;
 const WIN_Y = 82;
@@ -166,10 +154,6 @@ const NEAR_BUILDINGS: readonly SkylineBuilding[] = [
   { x: 370, w: 80, h: 60, roof: 'step', seed: 83 },
   { x: 448, w: 86, h: 68, roof: 'flat', seed: 107 }
 ];
-
-function isHorseChaosActive(state: EnvironmentDrawState): boolean {
-  return state.chaosStage >= 4 || state.horseActive;
-}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -921,7 +905,7 @@ interface NeonSignConfig {
 function getNeonSignConfig(state: EnvironmentDrawState): NeonSignConfig {
   const { nowSec } = state;
 
-  if (isHorseChaosActive(state)) {
+  if (state.horseActive) {
     const words = ['HORSE', 'NEIGH', 'ESPRESSO'] as const;
     const palettes = [
       { stroke: '#ff52dc', core: '#ffe6fa', glowRgb: '255, 82, 220' },
@@ -938,32 +922,6 @@ function getNeonSignConfig(state: EnvironmentDrawState): NeonSignConfig {
       core: pal.core,
       glowRgb: pal.glowRgb,
       alpha: buzz
-    };
-  }
-
-  if (state.chaosStage >= 3) {
-    const pulse = 0.86 + 0.14 * Math.sin(nowSec * 2.8);
-    return {
-      text: 'SHED',
-      stroke: '#3cf096',
-      core: '#dcffed',
-      glowRgb: '60, 240, 150',
-      alpha: pulse
-    };
-  }
-
-  if (state.chaosStage >= 2) {
-    const phase = (nowSec * 0.42) % 2;
-    const word = phase < 1 ? 'WARM' : 'BASK';
-    const edgeDist = Math.min(phase % 1, 1 - (phase % 1));
-    const flickerDip = edgeDist < 0.08 ? 0.45 + 0.5 * Math.sin(nowSec * 42) : 1.0;
-    const microFlicker = Math.sin(nowSec * 17.3) > 0.94 ? 0.62 : 1.0;
-    return {
-      text: word,
-      stroke: '#ffb844',
-      core: '#fff1c6',
-      glowRgb: '255, 184, 68',
-      alpha: clamp(0.92 * flickerDip * microFlicker, 0.35, 1)
     };
   }
 
@@ -1238,8 +1196,8 @@ function drawBayWindowAndSky(
   }
 
   const baseLine = winY + WIN_H;
-  const showAmberEyes = state.chaosStage >= 2 || state.horseActive;
-  const horseChaos = isHorseChaosActive(state);
+  const showAmberEyes = state.horseActive;
+  const horseChaos = state.horseActive;
   const neonConfig = getNeonSignConfig(state);
 
   // 3-plane parallax skyline (shifted by parallaxX * 0.6 across layers)
@@ -1470,67 +1428,6 @@ function drawBayWindowAndSky(
   drawWetSillReflections(ctx, state.nowSec, winX, winY, neonConfig, sky.windowGlow);
 }
 
-function drawSolariumCanopy(
-  ctx: CanvasRenderingContext2D,
-  nowSec: number,
-  px: number,
-  py: number
-): void {
-  const cx = WIN_X + px * 0.25 - 12;
-  const cy = WIN_Y + py * 0.25 - 26;
-  const cw = WIN_W + 24;
-
-  ctx.save();
-  // Tinted conservatory glass canopy above window
-  const glassGrad = ctx.createLinearGradient(cx, cy, cx, cy + 44);
-  glassGrad.addColorStop(0, 'rgba(164, 224, 194, 0.16)');
-  glassGrad.addColorStop(1, 'rgba(248, 224, 160, 0.05)');
-  ctx.fillStyle = glassGrad;
-  ctx.beginPath();
-  ctx.moveTo(cx + 18, cy);
-  ctx.lineTo(cx + cw - 18, cy);
-  ctx.lineTo(cx + cw, cy + 32);
-  ctx.lineTo(cx, cy + 32);
-  ctx.closePath();
-  ctx.fill();
-
-  // Iron & brass conservatory ribs
-  ctx.strokeStyle = '#36423a';
-  ctx.lineWidth = 2.4;
-  ctx.stroke();
-  for (let i = 1; i <= 5; i++) {
-    const t = i / 6;
-    ctx.beginPath();
-    ctx.moveTo(lerp(cx + 18, cx + cw - 18, t), cy);
-    ctx.lineTo(lerp(cx, cx + cw, t), cy + 32);
-    ctx.stroke();
-  }
-
-  // Hanging conservatory vines swaying gently
-  for (let v = 0; v < 7; v++) {
-    const vx = cx + 28 + v * 58;
-    const sway = Math.sin(nowSec * 1.6 + v * 1.1) * 3.5;
-    const vineLen = 20 + (v % 3) * 10;
-    ctx.strokeStyle = '#3f6e44';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(vx, cy + 30);
-    ctx.quadraticCurveTo(vx + sway * 0.5, cy + 30 + vineLen * 0.5, vx + sway, cy + 30 + vineLen);
-    ctx.stroke();
-
-    ctx.fillStyle = v % 2 === 0 ? '#5c9353' : '#73ab65';
-    for (let k = 1; k <= 3; k++) {
-      const kt = k / 3.2;
-      const lx = vx + sway * kt + (k % 2 === 0 ? 4 : -4);
-      const ly = cy + 30 + vineLen * kt;
-      ctx.beginPath();
-      ctx.ellipse(lx, ly, 4.2, 2.2, k * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  ctx.restore();
-}
-
 function drawChalkboardMenu(
   ctx: CanvasRenderingContext2D,
   state: EnvironmentDrawState,
@@ -1601,7 +1498,6 @@ function drawChalkboardMenu(
   ctx.lineTo(sx + sw - 18, sy + 22);
   ctx.stroke();
 
-  // Dynamic menu items based on chaosStage & horseActive
   const items: Array<{ label: string; price: string; labelColor: string; priceColor: string }> = [
     { label: 'DRIP ROAST', price: '$2', labelColor: 'rgba(236, 232, 222, 0.88)', priceColor: 'rgba(246, 204, 134, 0.9)' },
     { label: 'SUNLATTE', price: '$5', labelColor: 'rgba(236, 232, 222, 0.88)', priceColor: 'rgba(246, 204, 134, 0.9)' },
@@ -1609,7 +1505,7 @@ function drawChalkboardMenu(
     { label: 'CRICKET TEA', price: '$4', labelColor: 'rgba(236, 232, 222, 0.88)', priceColor: 'rgba(246, 204, 134, 0.9)' }
   ];
 
-  if (state.chaosStage >= 1 || state.horseActive) {
+  if (state.horseActive) {
     items.push({
       label: 'EXTRA CRICKETS',
       price: '+$1',
@@ -1617,7 +1513,7 @@ function drawChalkboardMenu(
       priceColor: 'rgba(202, 240, 172, 0.9)'
     });
   }
-  if (isHorseChaosActive(state)) {
+  if (state.horseActive) {
     items.push({
       label: 'HAY OAT LATTE',
       price: '$9',
@@ -1879,200 +1775,6 @@ function drawBackBarAndShelves(
   ctx.restore();
 }
 
-function drawTerrariumStation(
-  ctx: CanvasRenderingContext2D,
-  nowSec: number,
-  px: number,
-  py: number
-): void {
-  const tx = 58 + px * 0.42;
-  const ty = 224 + py * 0.42;
-  const tw = 56;
-  const th = 148;
-
-  ctx.save();
-  // Wood cabinet stand
-  ctx.fillStyle = '#331c12';
-  ctx.fillRect(tx + 2, ty + th - 36, tw - 4, 36);
-
-  // Glass enclosure
-  const glassGrad = ctx.createLinearGradient(tx, ty, tx + tw, ty + th - 36);
-  glassGrad.addColorStop(0, 'rgba(84, 148, 108, 0.28)');
-  glassGrad.addColorStop(1, 'rgba(28, 64, 44, 0.45)');
-  ctx.fillStyle = glassGrad;
-  ctx.fillRect(tx, ty, tw, th - 36);
-
-  // Warm grow-light wash inside terrarium
-  const glow = ctx.createRadialGradient(tx + tw * 0.5, ty + 14, 4, tx + tw * 0.5, ty + 32, 62);
-  glow.addColorStop(0, 'rgba(208, 245, 168, 0.34)');
-  glow.addColorStop(1, 'rgba(120, 210, 130, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(tx, ty, tw, th - 36);
-
-  // Moss & soil bed
-  ctx.fillStyle = '#2b2016';
-  ctx.fillRect(tx + 3, ty + th - 52, tw - 6, 16);
-  ctx.fillStyle = '#4e8a47';
-  for (let i = 0; i < 6; i++) {
-    ctx.beginPath();
-    ctx.arc(tx + 8 + i * 8, ty + th - 51, 6, Math.PI, 0);
-    ctx.fill();
-  }
-
-  // Swaying ferns
-  for (let f = 0; f < 4; f++) {
-    const fx = tx + 11 + f * 11;
-    const sway = Math.sin(nowSec * 1.5 + f) * 2.5;
-    ctx.strokeStyle = '#5ea155';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(fx, ty + th - 52);
-    ctx.quadraticCurveTo(fx + sway * 0.5, ty + 52, fx + sway, ty + 24 + (f % 2) * 12);
-    ctx.stroke();
-
-    ctx.fillStyle = f % 2 === 0 ? '#72ba66' : '#4a8546';
-    for (let k = 0; k < 4; k++) {
-      const ly = ty + 34 + k * 12;
-      ctx.beginPath();
-      ctx.ellipse(fx + sway * 0.6 + (k % 2 === 0 ? 5 : -5), ly, 5, 2.2, k * 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Brass & dark wood frame
-  ctx.strokeStyle = '#4f3120';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(tx, ty, tw, th - 36);
-
-  // Specular glass highlight
-  ctx.strokeStyle = 'rgba(235, 255, 240, 0.25)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(tx + 5, ty + 6);
-  ctx.lineTo(tx + 5, ty + th - 42);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawColdBrewTower(
-  ctx: CanvasRenderingContext2D,
-  nowSec: number,
-  px: number,
-  py: number
-): void {
-  const cx = 774 + px * 0.35;
-  const cy = 324 + py * 0.35;
-
-  ctx.save();
-  // Walnut & brass stand
-  ctx.fillStyle = '#3b2114';
-  ctx.fillRect(cx - 18, cy - 4, 36, 5);
-  ctx.fillStyle = '#c48f48';
-  ctx.fillRect(cx - 14, cy - 68, 3, 64);
-  ctx.fillRect(cx + 11, cy - 68, 3, 64);
-  ctx.fillRect(cx - 15, cy - 69, 30, 3);
-
-  // Upper ice glass globe
-  ctx.fillStyle = 'rgba(182, 222, 242, 0.45)';
-  ctx.beginPath();
-  ctx.arc(cx, cy - 56, 9, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Middle coffee bloom chamber
-  ctx.fillStyle = 'rgba(84, 42, 24, 0.84)';
-  roundedRectPath(ctx, cx - 7, cy - 42, 14, 15, 3);
-  ctx.fill();
-
-  // Lower cold brew carafe
-  ctx.fillStyle = 'rgba(54, 24, 14, 0.9)';
-  roundedRectPath(ctx, cx - 9, cy - 22, 18, 18, 4);
-  ctx.fill();
-
-  // Glass highlight & brass tap
-  ctx.fillStyle = 'rgba(255, 248, 232, 0.32)';
-  ctx.fillRect(cx - 6, cy - 20, 2, 13);
-  ctx.fillStyle = '#d49d52';
-  ctx.fillRect(cx + 8, cy - 12, 6, 2.5);
-
-  // Animated falling cold-brew droplet
-  const dropProgress = (nowSec * 1.15) % 1;
-  const dropY = lerp(cy - 27, cy - 21, dropProgress);
-  ctx.fillStyle = '#9a542d';
-  ctx.beginPath();
-  ctx.arc(cx, dropY, 1.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawRoasteryDrum(
-  ctx: CanvasRenderingContext2D,
-  nowSec: number,
-  px: number,
-  py: number
-): void {
-  const rx = 864 + px * 0.35;
-  const ry = 324 + py * 0.35;
-
-  ctx.save();
-  // Copper exhaust flue going up toward ceiling
-  const flueGrad = ctx.createLinearGradient(rx - 7, 0, rx + 7, 0);
-  flueGrad.addColorStop(0, '#783c20');
-  flueGrad.addColorStop(0.5, '#c87344');
-  flueGrad.addColorStop(1, '#582914');
-  ctx.fillStyle = flueGrad;
-  ctx.fillRect(rx - 5, 72 + py * 0.25, 10, ry - 72 - 48);
-
-  // Cast-iron roaster pedestal & firebox
-  ctx.fillStyle = '#232429';
-  roundedRectPath(ctx, rx - 24, ry - 32, 48, 32, 4);
-  ctx.fill();
-
-  // Warm firebox ember slit
-  const emberPulse = 0.72 + 0.28 * Math.sin(nowSec * 5.2);
-  ctx.fillStyle = `rgba(255, 128, 46, ${emberPulse})`;
-  roundedRectPath(ctx, rx - 12, ry - 14, 24, 6, 2);
-  ctx.fill();
-
-  // Cast-iron cylindrical roasting drum
-  const drumGrad = ctx.createLinearGradient(rx - 22, ry - 66, rx + 22, ry - 34);
-  drumGrad.addColorStop(0, '#44464f');
-  drumGrad.addColorStop(0.5, '#2b2d34');
-  drumGrad.addColorStop(1, '#1a1b20');
-  ctx.fillStyle = drumGrad;
-  roundedRectPath(ctx, rx - 22, ry - 64, 44, 34, 8);
-  ctx.fill();
-
-  // Brass bands & hopper funnel
-  ctx.fillStyle = '#c48b45';
-  ctx.fillRect(rx - 20, ry - 64, 4, 34);
-  ctx.fillRect(rx + 16, ry - 64, 4, 34);
-  ctx.beginPath();
-  ctx.moveTo(rx - 10, ry - 76);
-  ctx.lineTo(rx + 10, ry - 76);
-  ctx.lineTo(rx + 5, ry - 64);
-  ctx.lineTo(rx - 5, ry - 64);
-  ctx.closePath();
-  ctx.fill();
-
-  // Spinning sight-glass viewport showing tumbling beans
-  ctx.fillStyle = '#18100c';
-  ctx.beginPath();
-  ctx.arc(rx, ry - 47, 9, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#c48b45';
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-
-  ctx.fillStyle = '#8b4e29';
-  for (let b = 0; b < 4; b++) {
-    const angle = nowSec * 2.8 + (b * Math.PI) / 2;
-    ctx.beginPath();
-    ctx.arc(rx + Math.cos(angle) * 4, ry - 47 + Math.sin(angle) * 4, 2, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
 function drawBoothSeat(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -2143,10 +1845,7 @@ function drawBoothsAndHeatLamps(
   const boothCenters = [196 + px * 0.45, 404 + px * 0.45];
   const boothTopY = 294 + py * 0.42;
   const lampY = 224 + py * 0.4;
-  const hasSunlamps = state.sunlampCount > 0;
-  const lampStrength = hasSunlamps
-    ? clamp(0.38 + state.sunlampCount * 0.14, 0.38, 1.0)
-    : 0.14;
+  const lampStrength = 0.52;
 
   for (const bx of boothCenters) {
     // Overhead basking heat lamp cord & copper shade
@@ -2159,8 +1858,8 @@ function drawBoothsAndHeatLamps(
     ctx.stroke();
 
     const shadeGrad = ctx.createLinearGradient(bx - 18, lampY, bx + 18, lampY + 12);
-    shadeGrad.addColorStop(0, hasSunlamps ? '#cc883a' : '#654935');
-    shadeGrad.addColorStop(1, hasSunlamps ? '#8c5320' : '#402c1f');
+    shadeGrad.addColorStop(0, '#cc883a');
+    shadeGrad.addColorStop(1, '#8c5320');
     ctx.fillStyle = shadeGrad;
     ctx.beginPath();
     ctx.moveTo(bx - 19, lampY + 13);
@@ -2172,20 +1871,18 @@ function drawBoothsAndHeatLamps(
 
     // Glowing UV/Amber bulb core
     const bulbPulse = 0.88 + 0.12 * Math.sin(state.nowSec * 3.8 + bx);
-    ctx.fillStyle = hasSunlamps
-      ? `rgba(255, 224, 134, ${0.85 * bulbPulse})`
-      : 'rgba(255, 198, 128, 0.35)';
+    ctx.fillStyle = `rgba(255, 224, 134, ${0.85 * bulbPulse})`;
     ctx.beginPath();
     ctx.arc(bx, lampY + 12, 5.5, 0, Math.PI);
     ctx.fill();
 
-    // Warm basking cone (slightly warmer & richer at Stage 2+)
-    const stageWarmMult = state.chaosStage >= 2 || state.horseActive ? 1.24 : 1.0;
-    const coneInnerRgb = state.chaosStage >= 2 || state.horseActive ? '255, 168, 56' : '255, 180, 74';
+    // Warm basking cone
+    const warmMult = state.horseActive ? 1.24 : 1.0;
+    const coneInnerRgb = state.horseActive ? '255, 168, 56' : '255, 180, 74';
     ctx.globalCompositeOperation = 'lighter';
     const cone = ctx.createLinearGradient(bx, lampY + 12, bx, boothTopY + 94);
-    cone.addColorStop(0, `rgba(${coneInnerRgb}, ${clamp(0.38 * lampStrength * bulbPulse * stageWarmMult, 0, 0.65)})`);
-    cone.addColorStop(0.65, `rgba(255, 148, 52, ${0.14 * lampStrength * stageWarmMult})`);
+    cone.addColorStop(0, `rgba(${coneInnerRgb}, ${clamp(0.38 * lampStrength * bulbPulse * warmMult, 0, 0.65)})`);
+    cone.addColorStop(0.65, `rgba(255, 148, 52, ${0.14 * lampStrength * warmMult})`);
     cone.addColorStop(1, 'rgba(255, 140, 42, 0)');
     ctx.fillStyle = cone;
     ctx.beginPath();
@@ -2282,7 +1979,7 @@ function drawOvergrownCeilingVinesAndMist(
   py: number
 ): void {
   const { nowSec } = state;
-  const withFlowers = isHorseChaosActive(state);
+  const withFlowers = state.horseActive;
   const backTopY = 68 + py * 0.25;
 
   // Stage 3+: subtle emerald-gold atmospheric mist
@@ -2476,8 +2173,8 @@ function drawEdisonPendants(
     { x: 862 + px * 0.55, y: 128 + py * 0.45, radius: 88 }
   ];
 
-  const horseChaos = isHorseChaosActive(state);
-  const boost = sky.lampBoost * (state.comboOverdrive ? 1.25 : 1) * (horseChaos ? 1.18 : 1);
+  const horseChaos = state.horseActive;
+  const boost = sky.lampBoost * (horseChaos ? 1.18 : 1);
 
   for (let i = 0; i < pendants.length; i++) {
     const p = pendants[i];
@@ -2548,8 +2245,7 @@ function drawVolumetricGodRays(
 ): void {
   const winX = WIN_X + px * 0.25;
   const winY = WIN_Y + py * 0.25;
-  const overdriveGain = state.comboOverdrive ? 1.45 : 1.0;
-  const baseAlpha = sky.beamAlpha * overdriveGain;
+  const baseAlpha = sky.beamAlpha;
 
   const shafts = [
     { topX1: winX + 18, topX2: winX + 126, botX1: winX + 95, botX2: winX + 245, mult: 0.95 },
@@ -2575,7 +2271,7 @@ function drawVolumetricGodRays(
   }
 
   // Stage 4: sweeping prismatic amber/magenta/emerald fever-dream light shafts
-  if (isHorseChaosActive(state)) {
+  if (state.horseActive) {
     const feverShafts = [
       { baseTop: winX + 70, wTop: 72, baseBot: 210, wBot: 170, speed: 1.3, phase: 0.0, rgb: '255, 188, 68' },
       { baseTop: winX + 200, wTop: 78, baseBot: 420, wBot: 185, speed: 1.7, phase: 2.1, rgb: '255, 86, 204' },
@@ -2626,7 +2322,7 @@ function drawDustMotes(
       (Math.abs(mx - 196) < 64 || Math.abs(mx - 404) < 64) && my > 225 && my < 385;
     const litMult = inSunShaft || inLampCone ? 1.0 : 0.34;
     const twinkle = 0.55 + 0.45 * Math.sin(state.nowSec * 2.4 + mote.phase);
-    const alpha = clamp((state.comboOverdrive ? 0.65 : 0.45) * litMult * twinkle, 0.04, 0.85);
+    const alpha = clamp(0.45 * litMult * twinkle, 0.04, 0.85);
 
     ctx.fillStyle = `rgba(255, 224, 154, ${alpha})`;
     ctx.beginPath();
@@ -2636,137 +2332,27 @@ function drawDustMotes(
   ctx.restore();
 }
 
-function drawOverdriveAndThermalOverlays(
-  ctx: CanvasRenderingContext2D,
-  state: EnvironmentDrawState
-): void {
-  if (state.comboOverdrive) {
-    ctx.save();
-    const pulse = 0.78 + 0.22 * Math.sin(state.nowSec * 4.2);
-    ctx.globalCompositeOperation = 'lighter';
-    const overGrad = ctx.createRadialGradient(BASE_W * 0.5, BASE_H * 0.45, 60, BASE_W * 0.5, BASE_H * 0.45, 560);
-    overGrad.addColorStop(0, `rgba(255, 194, 84, ${0.14 * pulse})`);
-    overGrad.addColorStop(0.65, `rgba(245, 146, 48, ${0.09 * pulse})`);
-    overGrad.addColorStop(1, 'rgba(210, 96, 24, 0.02)');
-    ctx.fillStyle = overGrad;
-    ctx.fillRect(0, 0, BASE_W, BASE_H);
-    ctx.restore();
-  }
-
-  if (state.thermalMode) {
-    ctx.save();
-    // Cool indigo-emerald thermal lens tint so thermal patron silhouettes pop
-    const thermalGrad = ctx.createLinearGradient(0, 0, 0, BASE_H);
-    thermalGrad.addColorStop(0, 'rgba(10, 32, 48, 0.48)');
-    thermalGrad.addColorStop(0.6, 'rgba(12, 46, 54, 0.42)');
-    thermalGrad.addColorStop(1, 'rgba(8, 24, 38, 0.52)');
-    ctx.fillStyle = thermalGrad;
-    ctx.fillRect(0, 0, BASE_W, BASE_H);
-
-    // Subtle emerald vignette
-    const vig = ctx.createRadialGradient(BASE_W * 0.5, BASE_H * 0.5, 220, BASE_W * 0.5, BASE_H * 0.5, 580);
-    vig.addColorStop(0, 'rgba(24, 110, 102, 0)');
-    vig.addColorStop(1, 'rgba(12, 68, 72, 0.28)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, BASE_W, BASE_H);
-    ctx.restore();
-  }
-}
-
-function drawBossPlacard(
-  ctx: CanvasRenderingContext2D,
-  bossName: string,
-  nowSec: number
-): void {
-  const pw = 292;
-  const ph = 34;
-  const px = (BASE_W - pw) * 0.5;
-  const py = 12;
-  const pulse = 0.72 + 0.28 * Math.sin(nowSec * 5.0);
-
-  ctx.save();
-  // Drop shadow
-  ctx.fillStyle = 'rgba(10, 4, 4, 0.55)';
-  roundedRectPath(ctx, px + 2, py + 4, pw, ph, 7);
-  ctx.fill();
-
-  // Warm crimson placard gradient
-  const bg = ctx.createLinearGradient(px, py, px, py + ph);
-  bg.addColorStop(0, '#6e1920');
-  bg.addColorStop(1, '#3d0c11');
-  ctx.fillStyle = bg;
-  roundedRectPath(ctx, px, py, pw, ph, 6);
-  ctx.fill();
-
-  // Brass/crimson border
-  ctx.strokeStyle = `rgba(244, 152, 116, ${0.65 + 0.25 * pulse})`;
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  // Alert indicator LEDs
-  ctx.fillStyle = `rgba(255, 116, 98, ${pulse})`;
-  ctx.beginPath();
-  ctx.arc(px + 16, py + ph * 0.5, 3.5, 0, Math.PI * 2);
-  ctx.arc(px + pw - 16, py + ph * 0.5, 3.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Typography
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'bold 9px "Courier New", monospace';
-  ctx.fillStyle = '#f6c39c';
-  ctx.fillText('INSPECTOR ALERT', BASE_W * 0.5, py + 11);
-
-  ctx.font = 'bold 12px Georgia, serif';
-  ctx.fillStyle = '#fff1e0';
-  ctx.fillText(bossName.toUpperCase(), BASE_W * 0.5, py + 24);
-  ctx.restore();
-}
-
 /**
  * Renders the 2.5D lo-fi coffeehouse interior behind patrons and foreground counter.
  */
 export function drawEnvironment(
   ctx: CanvasRenderingContext2D,
-  W: number,
-  H: number,
   state: EnvironmentDrawState
 ): void {
-  const px = clamp(state.parallaxX, -6, 6);
-  const py = clamp(state.parallaxY, -4, 4);
+  const px = 0;
+  const py = 0;
   const sky = sampleSky(state.shiftProgress);
 
   ctx.save();
-  if (W !== BASE_W || H !== BASE_H) {
-    ctx.scale(W / BASE_W, H / BASE_H);
-  }
-
   drawRoomShell(ctx, px, py);
   drawCeilingFan(ctx, state.nowSec, px, py);
   drawWindowBrickPiers(ctx, px, py);
   drawBayWindowAndSky(ctx, state, sky, px, py);
-
-  if (state.solariumCount > 0) {
-    drawSolariumCanopy(ctx, state.nowSec, px, py);
-  }
-
   drawChalkboardMenu(ctx, state, px, py);
   drawBackBarAndShelves(ctx, state, px, py);
 
-  if (state.terrariumCount > 0) {
-    drawTerrariumStation(ctx, state.nowSec, px, py);
-  }
-  if (state.coldBrewCount > 0) {
-    drawColdBrewTower(ctx, state.nowSec, px, py);
-  }
-  if (state.roasteryCount > 0) {
-    drawRoasteryDrum(ctx, state.nowSec, px, py);
-  }
-
-  if (state.chaosStage >= 3 || state.horseActive) {
+  if (state.horseActive) {
     drawOvergrownCeilingVinesAndMist(ctx, state, px, py);
-  }
-  if (isHorseChaosActive(state)) {
     drawLevitatingMugs(ctx, state.nowSec, px, py);
   }
 
@@ -2774,11 +2360,5 @@ export function drawEnvironment(
   drawEdisonPendants(ctx, state, sky, px, py);
   drawVolumetricGodRays(ctx, state, sky, px, py);
   drawDustMotes(ctx, state, px);
-  drawOverdriveAndThermalOverlays(ctx, state);
-
-  if (state.activeBossName) {
-    drawBossPlacard(ctx, state.activeBossName, state.nowSec);
-  }
-
   ctx.restore();
 }

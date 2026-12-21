@@ -11,14 +11,10 @@ export class CafeAudio {
   private ambientTimer: number | null = null;
   private ambientNode: { stop(): void } | null = null;
   private chordIndex = 0;
-  private chaosLevel = 0;
+  private horse = false;
 
   constructor(initialMuted = false) {
     this.muted = initialMuted;
-  }
-
-  public isMuted(): boolean {
-    return this.muted;
   }
 
   public setMuted(muted: boolean): void {
@@ -33,14 +29,11 @@ export class CafeAudio {
     }
   }
 
-  public setChaosLevel(stage: number): void {
-    const oldChaos = this.chaosLevel;
-    this.chaosLevel = stage;
-    const wasStage4 = oldChaos === 4;
-    const isStage4 = stage === 4;
-    const cadenceChanged = (oldChaos <= 1 && stage >= 2) || (oldChaos >= 2 && stage <= 1) || wasStage4 !== isStage4;
-
-    if (cadenceChanged && !this.muted && this.ambientTimer !== null) {
+  /** Picks up the tempo once the horse arrives. */
+  public setHorse(active: boolean): void {
+    if (this.horse === active) return;
+    this.horse = active;
+    if (!this.muted && this.ambientTimer !== null) {
       this.stopAmbient();
       this.startAmbient();
     }
@@ -92,12 +85,12 @@ export class CafeAudio {
 
   // --- Sound Effects ---
 
-  public playCraft(): void {
+  public playCup(): void {
     const ctx = this.ensureCtx();
     if (!ctx || this.muted || !this.masterGain) return;
     try {
       const now = ctx.currentTime;
-      // Warm muffled ceramic cup thud + panini tap (low triangle + filtered noise)
+      // Warm muffled ceramic cup on wood
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const filter = ctx.createBiquadFilter();
@@ -123,91 +116,7 @@ export class CafeAudio {
     }
   }
 
-  public playBuy(): void {
-    const ctx = this.ensureCtx();
-    if (!ctx || this.muted || !this.masterGain) return;
-    try {
-      const now = ctx.currentTime;
-      // Soft vintage brass bell / register tap (sine pair)
-      [880, 1320].forEach((freq, i) => {
-        if (!ctx || !this.masterGain) return;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + i * 0.02);
-
-        gain.gain.setValueAtTime(0.15, now + i * 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.02 + 0.4);
-
-        osc.connect(gain);
-        gain.connect(this.masterGain);
-
-        osc.start(now + i * 0.02);
-        osc.stop(now + i * 0.02 + 0.4);
-      });
-    } catch {}
-  }
-
-  public playUpgrade(): void {
-    const ctx = this.ensureCtx();
-    if (!ctx || this.muted || !this.masterGain) return;
-    try {
-      const now = ctx.currentTime;
-      // Warm two-note chord sparkle
-      [523.25, 659.25].forEach((freq, i) => {
-        if (!ctx || !this.masterGain) return;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + i * 0.08);
-
-        gain.gain.setValueAtTime(0.12, now + i * 0.08);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
-
-        osc.connect(gain);
-        gain.connect(this.masterGain);
-
-        osc.start(now + i * 0.08);
-        osc.stop(now + i * 0.08 + 0.35);
-      });
-    } catch {}
-  }
-
-  public playGolden(): void {
-    const ctx = this.ensureCtx();
-    if (!ctx || this.muted || !this.masterGain) return;
-    try {
-      const now = ctx.currentTime;
-      // Cozy 4-note Rhodes arpeggio shimmer (Fmaj7 chord tones: F4, A4, C5, E5)
-      const freqs = [349.23, 440.0, 523.25, 659.25];
-      freqs.forEach((freq, i) => {
-        if (!ctx || !this.masterGain) return;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const filter = ctx.createBiquadFilter();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now + i * 0.06);
-
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1200, now + i * 0.06);
-
-        gain.gain.setValueAtTime(0.1, now + i * 0.06);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.5);
-
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(this.masterGain);
-
-        osc.start(now + i * 0.06);
-        osc.stop(now + i * 0.06 + 0.5);
-      });
-    } catch {}
-  }
-
-  public playTellCaught(): void {
+  public playRight(): void {
     const ctx = this.ensureCtx();
     if (!ctx || this.muted || !this.masterGain) return;
     try {
@@ -231,7 +140,7 @@ export class CafeAudio {
     } catch {}
   }
 
-  public playShiftBell(): void {
+  public playDoorChime(): void {
     const ctx = this.ensureCtx();
     if (!ctx || this.muted || !this.masterGain) return;
     try {
@@ -257,64 +166,27 @@ export class CafeAudio {
     } catch {}
   }
 
-  public playDraftPick(): void {
+  public playWrong(): void {
     const ctx = this.ensureCtx();
     if (!ctx || this.muted || !this.masterGain) return;
     try {
       const now = ctx.currentTime;
-      // Tactile cardstock snap (short filtered noise burst)
-      const bufferSize = ctx.sampleRate * 0.03;
-      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = Math.random() * 2 - 1;
-      }
-
-      const noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1500, now);
-      filter.Q.setValueAtTime(3, now);
-
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.25, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.masterGain);
-
-      noise.start(now);
-    } catch {}
-  }
-
-  public playSubtleFlick(): void {
-    const ctx = this.ensureCtx();
-    if (!ctx || this.muted || !this.masterGain) return;
-    try {
-      const now = ctx.currentTime;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      const filter = ctx.createBiquadFilter();
-
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(2400, now);
-      osc.frequency.exponentialRampToValueAtTime(800, now + 0.02);
-
-      filter.type = 'highpass';
-      filter.frequency.setValueAtTime(1000, now);
-
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.masterGain);
-
-      osc.start(now);
-      osc.stop(now + 0.03);
+      // Two sagging notes: oh no
+      [233.08, 174.61].forEach((freq, i) => {
+        if (!this.masterGain) return;
+        const at = now + i * 0.16;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, at);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.86, at + 0.3);
+        gain.gain.setValueAtTime(0.28, at);
+        gain.gain.exponentialRampToValueAtTime(0.001, at + 0.34);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(at);
+        osc.stop(at + 0.35);
+      });
     } catch {}
   }
 
@@ -385,9 +257,7 @@ export class CafeAudio {
   // --- Ambient Lo-Fi Loop ---
 
   private getCadenceMs(): number {
-    if (this.chaosLevel >= 4) return 1500;
-    if (this.chaosLevel >= 2) return 2400;
-    return 3200;
+    return this.horse ? 1500 : 3200;
   }
 
   private startAmbient(): void {
@@ -454,24 +324,16 @@ export class CafeAudio {
     if (!ctx || this.muted || !this.masterGain) return;
 
     let chords: number[][];
-    if (this.chaosLevel >= 4) {
-      // Stage 4: Lively upbeat double-time groove (Fmaj7 -> G7 -> Am7 -> Cmaj9)
+    if (this.horse) {
+      // Lively upbeat double-time groove (Fmaj7 -> G7 -> Am7 -> Cmaj9)
       chords = [
         [349.23, 440.0, 523.25, 659.25], // Fmaj7
         [392.0, 493.88, 587.33, 698.46],  // G7
         [440.0, 523.25, 659.25, 783.99],  // Am7
         [523.25, 659.25, 783.99, 987.77]  // Cmaj9
       ];
-    } else if (this.chaosLevel >= 2) {
-      // Stage 2-3: Richer/warmer voicing with subtle 9th/11th shimmer
-      chords = [
-        [174.61, 220.0, 261.63, 329.63, 392.0],  // Fmaj9
-        [164.81, 196.0, 246.94, 293.66, 440.0],  // Em11
-        [146.83, 174.61, 220.0, 261.63, 329.63], // Dm9
-        [130.81, 164.81, 196.0, 246.94, 293.66]  // Cmaj9
-      ];
     } else {
-      // Stage 0-1: Calm standard lo-fi chords
+      // Calm standard lo-fi chords
       chords = [
         [174.61, 220.0, 261.63, 329.63], // Fmaj7
         [164.81, 196.0, 246.94, 293.66], // Em7
@@ -485,21 +347,21 @@ export class CafeAudio {
 
     try {
       const now = ctx.currentTime;
-      const decayDuration = this.chaosLevel >= 4 ? 1.4 : (this.chaosLevel >= 2 ? 2.2 : 2.8);
+      const decayDuration = this.horse ? 1.4 : 2.8;
       freqs.forEach((freq) => {
         if (!ctx || !this.masterGain) return;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         const filter = ctx.createBiquadFilter();
 
-        osc.type = this.chaosLevel >= 4 ? 'triangle' : 'sine';
+        osc.type = this.horse ? 'triangle' : 'sine';
         osc.frequency.setValueAtTime(freq, now);
 
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(this.chaosLevel >= 4 ? 1400 : 800, now);
+        filter.frequency.setValueAtTime(this.horse ? 1400 : 800, now);
 
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(this.chaosLevel >= 4 ? 0.03 : 0.035, now + 0.3);
+        gain.gain.linearRampToValueAtTime(this.horse ? 0.03 : 0.035, now + 0.3);
         gain.gain.exponentialRampToValueAtTime(0.001, now + decayDuration);
 
         osc.connect(filter);

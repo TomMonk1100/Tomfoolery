@@ -1,86 +1,46 @@
-import type { SaveData } from '../types';
+export const SAVE_KEY = 'tomfoolery:warm-stone-cafe:v2';
 
-export const SAVE_KEY = 'tomfoolery:warm-stone-cafe:v1';
+export interface Save {
+  /** The next night to play. */
+  night: number;
+  bestTips: number;
+  /** Ids of every lizard served correctly at least once. */
+  met: string[];
+  muted: boolean;
+}
 
-export function saveGame(data: SaveData): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+export function freshSave(): Save {
+  return { night: 1, bestTips: 0, met: [], muted: true };
+}
+
+export function parseSave(raw: string | null): Save {
+  const save = freshSave();
+  if (!raw) return save;
   try {
-    data.meta.lastSavedAt = Date.now();
-    window.localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-  } catch (err) {
-    console.error('Failed to save game:', err);
+    const data = JSON.parse(raw) as Partial<Record<keyof Save, unknown>> | null;
+    if (!data || typeof data !== 'object') return save;
+    if (Number.isInteger(data.night) && (data.night as number) >= 1) save.night = data.night as number;
+    if (typeof data.bestTips === 'number' && data.bestTips >= 0) save.bestTips = data.bestTips;
+    if (Array.isArray(data.met)) save.met = [...new Set(data.met.filter((id): id is string => typeof id === 'string'))];
+    if (typeof data.muted === 'boolean') save.muted = data.muted;
+  } catch {
+    // A damaged save just means starting over.
+  }
+  return save;
+}
+
+export function loadSave(): Save {
+  try {
+    return parseSave(window.localStorage.getItem(SAVE_KEY));
+  } catch {
+    return freshSave();
   }
 }
 
-export function loadGame(): SaveData | null {
-  if (typeof window === 'undefined' || !window.localStorage) return null;
+export function storeSave(save: Save): void {
   try {
-    const raw = window.localStorage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as SaveData;
-    if (!parsed || typeof parsed !== 'object' || !parsed.meta || !parsed.run) {
-      return null;
-    }
-    return parsed;
-  } catch (err) {
-    console.error('Failed to load game:', err);
-    return null;
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+  } catch {
+    // Private browsing: the night still plays, it just isn't remembered.
   }
-}
-
-export function exportSave(data: SaveData): string {
-  try {
-    const json = JSON.stringify(data);
-    if (typeof btoa === 'function') {
-      return btoa(unescape(encodeURIComponent(json)));
-    }
-    return Buffer.from(json, 'utf-8').toString('base64');
-  } catch (err) {
-    console.error('Failed to export save:', err);
-    return '';
-  }
-}
-
-export function importSave(encoded: string): SaveData | null {
-  try {
-    let json = '';
-    if (typeof atob === 'function') {
-      json = decodeURIComponent(escape(atob(encoded.trim())));
-    } else {
-      json = Buffer.from(encoded.trim(), 'base64').toString('utf-8');
-    }
-    const parsed = JSON.parse(json) as SaveData;
-    if (!parsed || typeof parsed !== 'object' || !parsed.meta || !parsed.run) {
-      return null;
-    }
-    return parsed;
-  } catch (err) {
-    console.error('Failed to import save:', err);
-    return null;
-  }
-}
-
-export function clearSave(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.removeItem(SAVE_KEY);
-  } catch (err) {
-    console.error('Failed to clear save:', err);
-  }
-}
-
-export function computeOfflineEarnings(
-  save: SaveData,
-  nowMs: number,
-  cps: number,
-  offlineEfficiency: number
-): { seconds: number; earned: number } {
-  const lastTime = save.meta.lastSavedAt || nowMs;
-  const elapsedSec = Math.max(0, (nowMs - lastTime) / 1000);
-  if (elapsedSec < 30) {
-    return { seconds: 0, earned: 0 };
-  }
-  const cappedSec = Math.min(elapsedSec, 14400); // 4 hours max
-  const earned = cappedSec * cps * Math.max(0, offlineEfficiency);
-  return { seconds: Math.floor(cappedSec), earned };
 }
