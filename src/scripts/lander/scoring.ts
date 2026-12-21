@@ -1,4 +1,5 @@
 import { mulberry32 } from './rng';
+import { nearSite, terrainYAt } from './levels';
 import type { LevelConfig, Terrain, UpgradeId } from './types';
 
 export type LandingGrade = 'S' | 'A' | 'B';
@@ -211,21 +212,18 @@ export function generateSignalRelays(
 ): SignalRelay[] {
   if (levelIdx < 1) return [];
   const rand = mulberry32((cfg.seed * 131 + 17) >>> 0);
-  const count = levelIdx >= 4 ? 2 : 1;
+  const count = levelIdx >= 4 ? 3 : 2;
   const relays: SignalRelay[] = [];
 
-  const padCenter = (terrain.pad.xStart + terrain.pad.xEnd) * 0.5;
   const marginX = Math.max(64, width * 0.12);
 
   for (let i = 0; i < count; i++) {
     // Place off-center in interesting approach corridors
     let x = marginX + rand() * (width - marginX * 2);
-    if (Math.abs(x - padCenter) < 55) {
-      x = x < width * 0.5 ? Math.max(marginX, padCenter - 95) : Math.min(width - marginX, padCenter + 95);
-    }
-    const minY = Math.max(84, height * 0.22);
-    const maxY = Math.min(height * 0.58, terrain.pad.y - 105);
-    const baseY = maxY > minY ? minY + rand() * (maxY - minY) : height * 0.34;
+    for (let n = 0; n < 12 && nearSite(terrain, x, 90); n++) x = marginX + rand() * (width - marginX * 2);
+    const minY = Math.max(84, height * 0.2);
+    const maxY = Math.min(height * 0.58, terrainYAt(terrain.points, x) - 70);
+    const baseY = maxY > minY ? minY + rand() * (maxY - minY) : minY;
     relays.push({
       id: i + 1,
       x,
@@ -292,18 +290,14 @@ export function generateThermalVents(
 
   for (let i = 0; i < count; i++) {
     let x = marginX + rand() * (width - marginX * 2);
-    // Keep vents safely away from the landing pad itself
-    if (x > terrain.pad.xStart - 52 && x < terrain.pad.xEnd + 52) {
-      x = x < width * 0.5
-        ? Math.max(marginX, terrain.pad.xStart - 72)
-        : Math.min(width - marginX, terrain.pad.xEnd + 72);
-    }
+    // Keep vents safely away from every pad
+    for (let n = 0; n < 12 && nearSite(terrain, x, 120); n++) x = marginX + rand() * (width - marginX * 2);
     const groundY = sampleGroundY(x);
     vents.push({
       x,
       groundY,
       width: 34 + rand() * 14,
-      height: Math.min(height * 0.48, 170 + rand() * 60),
+      height: Math.min(height * 0.34, 170 + rand() * 60),
       liftAccel: 58 + rand() * 22,
       phase: rand() * Math.PI * 2,
     });
@@ -355,16 +349,16 @@ export function predictBallisticTrajectory(params: {
   }
 
   const pad = params.terrain.pad;
-  const bp = params.terrain.bonusPad;
   const onMain = x >= pad.xStart - padBonus / 2 && x <= pad.xEnd + padBonus / 2;
-  const onBonus = !!bp && x >= bp.xStart - padBonus / 2 && x <= bp.xEnd + padBonus / 2;
+  const onSite = [params.terrain.start, ...params.terrain.camps].some(
+    (p) => x >= p.xStart - padBonus / 2 && x <= p.xEnd + padBonus / 2);
 
   return {
     points,
     impactX: x,
     impactY: y,
     hitsGround,
-    onPad: hitsGround && (onMain || onBonus),
+    onPad: hitsGround && (onMain || onSite),
   };
 }
 

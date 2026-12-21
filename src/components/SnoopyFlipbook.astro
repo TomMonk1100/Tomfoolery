@@ -80,7 +80,7 @@ const firstPhoto = photos[0];
           alt={firstPhoto.alt}
           width={firstPhoto.width}
           height={firstPhoto.height}
-          decoding="async"
+          decoding="sync"
           draggable="false"
         />
       </div>
@@ -179,9 +179,9 @@ const firstPhoto = photos[0];
     root.dataset.flipbookReady = 'true';
 
     const totalLabel = String(total).padStart(2, '0');
-    const getPreloadUrl = (photo: (typeof photos)[number]) =>
-      (window.devicePixelRatio || 1) > 1 ? photo.src : photo.thumbnail;
-    const preloaded = new Set<string>([getPreloadUrl(photos[0])]);
+    const buildSrcset = (photo: (typeof photos)[number]) =>
+      `${photo.thumbnail} ${photo.thumbWidth || 700}w, ${photo.src} ${photo.width || 1600}w`;
+    const preloaded = new Map<string, HTMLImageElement>();
     const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     let currentIndex = 0;
@@ -200,12 +200,15 @@ const firstPhoto = photos[0];
         const targetIndex = ((centerIndex + offset) % total + total) % total;
         const photo = photos[targetIndex];
         if (!photo) continue;
-        const preloadUrl = getPreloadUrl(photo);
-        if (preloaded.has(preloadUrl)) continue;
-        preloaded.add(preloadUrl);
+        if (preloaded.has(photo.src)) continue;
+        // Use the page image's own srcset and sizes so the browser preloads the
+        // same file it will show; a mismatch leaves a blank page mid-flip.
         const preloadImg = new Image();
         preloadImg.decoding = 'async';
-        preloadImg.src = preloadUrl;
+        preloadImg.sizes = img.sizes;
+        preloadImg.srcset = buildSrcset(photo);
+        preloadImg.src = photo.thumbnail;
+        preloaded.set(photo.src, preloadImg);
       }
     };
 
@@ -214,7 +217,7 @@ const firstPhoto = photos[0];
       if (!photo) return;
 
       img.src = photo.thumbnail;
-      img.srcset = `${photo.thumbnail} ${photo.thumbWidth || 700}w, ${photo.src} ${photo.width || 1600}w`;
+      img.srcset = buildSrcset(photo);
       img.alt = photo.alt;
       img.width = photo.width;
       img.height = photo.height;
@@ -295,7 +298,7 @@ const firstPhoto = photos[0];
       lastAutoTick = performance.now();
       if (playBtn) {
         playBtn.setAttribute('aria-pressed', 'true');
-        playBtn.textContent = '❚❚ Pause flipbook';
+        playBtn.textContent = '❚❚ Pause';
       }
       root.classList.add('is-playing');
       rafId = requestAnimationFrame(tickPlayback);
@@ -557,8 +560,13 @@ const firstPhoto = photos[0];
     border-color: var(--color-accent);
   }
 
-  .snoopy-flipbook__btn--play[aria-pressed='true'] {
-    background: var(--color-accent);
+  .snoopy-flipbook__btn--play {
+    min-width: 10.5rem;
+  }
+
+  .snoopy-flipbook__btn--play[aria-pressed='true'],
+  .snoopy-flipbook__btn--play[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--color-accent-ink);
     border-color: var(--color-accent);
     color: #fffaf2;
   }

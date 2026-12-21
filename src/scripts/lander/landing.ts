@@ -44,7 +44,7 @@ export function evaluateLanding(input: LandingEvaluationInput): LandingEvaluatio
 
 type ApproachStats = Pick<import('./types').ShipStats,
   'padBonus' | 'landingSpeedTol' | 'landingAngleTol' | 'stickyPadStacks' | 'slideLanding' | 'slideLandingMult'>;
-type ApproachTerrain = Pick<import('./types').Terrain, 'pad' | 'bonusPad'>;
+type ApproachTerrain = Pick<import('./types').Terrain, 'pad' | 'camps' | 'start'>;
 
 /** The same pad bounds, upgrades and relative velocity drive the instruments and contact. */
 export function assessApproach(
@@ -54,9 +54,12 @@ export function assessApproach(
   const covers = (p: { xStart: number; xEnd: number }) =>
     ship.x > p.xStart - stats.padBonus / 2 && ship.x < p.xEnd + stats.padBonus / 2;
   const onPad = covers(terrain.pad);
-  const onBonus = !!terrain.bonusPad && covers(terrain.bonusPad);
-  const aligned = onPad || onBonus;
-  const target = !onPad && onBonus && terrain.bonusPad ? terrain.bonusPad : terrain.pad;
+  const camp = terrain.camps.find(covers);
+  const onStart = covers(terrain.start);
+  const aligned = onPad || !!camp || onStart;
+  // Nearest pad: what the ship would be aiming for from here.
+  const away = (p: { xStart: number; xEnd: number }) => Math.abs((p.xStart + p.xEnd) / 2 - ship.x);
+  const target = [terrain.pad, ...terrain.camps, terrain.start].reduce((a, b) => (away(b) < away(a) ? b : a));
   const relativeX = ship.vx - (onPad ? terrain.pad.vx : 0);
   let limit = stats.landingSpeedTol;
   if (aligned && stats.stickyPadStacks > 0) limit *= 1.2 ** stats.stickyPadStacks;
@@ -68,5 +71,5 @@ export function assessApproach(
     vx: relativeX, vy: ship.vy, angle: ship.angle, onPad: aligned,
     speedTolerance: limit, angleTolerance: stats.landingAngleTol,
   });
-  return { onPad, onBonus, target, sliding, limit, relativeX, landing };
+  return { onPad, camp, onStart, target, sliding, limit, relativeX, landing };
 }

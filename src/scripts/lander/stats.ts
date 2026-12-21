@@ -8,10 +8,10 @@ export const RARITY: Record<Rarity, { label: string; color: string; weight: numb
   legendary: { label: 'legendary', color: '#FFC94A', weight: 3.5 },
 };
 
-const DIFF_MODS: Record<Difficulty, { grav: number; wind: number; pad: number; hazard: number; tol: number; label: string; icon: string; blurb: string }> = {
-  cadet: { grav: 0.85, wind: 0.7,  pad: 1.25, hazard: 0.6, tol: 1.15, label: 'Cadet', icon: '🟢', blurb: 'Lower gravity, wider pads' },
-  pilot: { grav: 1,    wind: 1,    pad: 1,    hazard: 1,   tol: 1,    label: 'Pilot', icon: '🟡', blurb: 'Standard gravity and pad width' },
-  ace:   { grav: 1.12, wind: 1.25, pad: 0.85, hazard: 1.3, tol: 0.95, label: 'Ace',   icon: '🔴', blurb: 'Stronger winds, narrower pads' },
+const DIFF_MODS: Record<Difficulty, { ships: number; level: number; grav: number; wind: number; pad: number; hazard: number; tol: number; label: string; icon: string; blurb: string }> = {
+  cadet: { ships: 4, level: 3,   grav: 0.85, wind: 0.7,  pad: 1.25, hazard: 0.6, tol: 1.15, label: 'Cadet', icon: '🟢', blurb: '4 ships, self-levelling, low gravity' },
+  pilot: { ships: 3, level: 1.6, grav: 1,    wind: 1,    pad: 1,    hazard: 1,   tol: 1,    label: 'Pilot', icon: '🟡', blurb: '3 ships, standard gravity' },
+  ace:   { ships: 2, level: 0,   grav: 1.12, wind: 1.25, pad: 0.85, hazard: 1.3, tol: 0.95, label: 'Ace',   icon: '🔴', blurb: '2 ships, no levelling, strong wind' },
 };
 
 export { DIFF_MODS };

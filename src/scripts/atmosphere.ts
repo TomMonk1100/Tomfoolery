@@ -94,7 +94,7 @@ function updateSkyToggleButtons(mode: SkyMode, solar: SolarState): void {
     }
     btn.setAttribute(
       'aria-label',
-      `Atmosphere mode: ${mode} (${solar.phaseLabel}, ${elev}). Click to switch.`
+      `Sky colors: ${mode === 'golden' ? 'dusk' : mode} (${solar.phaseLabel}, ${elev}). Click to switch.`
     );
     btn.setAttribute(
       'title',

@@ -206,7 +206,7 @@ See `docs/plans/site/sky-fixed-scenes.md` for art direction and references.
 - **Never call `getContext('2d')` on the WebGL2 canvas.** The Canvas 2D fallback uses a separate lazily mounted canvas (`fallback2dCanvas`).
 - **Motion rule (site-wide):** Animate only `transform` and `opacity` in CSS, and respect `prefers-reduced-motion` across animations, dissolves, beacons, and `"Look up"` transitions.
 - **`.full-bleed` requires `overflow-x: clip` on `html, body`** (in `global.css`). `hidden` breaks the sticky nav.
-- **Legacy assets note:** The retired `public/images/sunroom/v2/` artwork and `breckenridge-360*.webp` panoramas have been removed; recover them from Git history if needed. The old 360° engine (`sky-window-360.ts`) still names the panoramas, but never starts because no page renders its `[data-sky-gl]` canvas.
+- **Legacy assets note:** The retired `public/images/sunroom/v2/` artwork and `breckenridge-360*.webp` panoramas have been removed; recover them from Git history if needed. The old 360° engine (`sky-window-360.ts`, its helper modules, controls and styles) was removed on Dec 21, 2026; `workbench.ts` now only drives the desk cards and Pip. Keep `scripts/build-sky-assets.mjs` and `scripts/sky-art-utils.mjs`: `build-sky-windows.mjs` imports from both.
 
 ---
 

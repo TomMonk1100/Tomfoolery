@@ -23,7 +23,11 @@ describe('evaluateLanding', () => {
 describe('approach and touchdown agreement', () => {
   const terrain = {
     pad: { xStart: 100, xEnd: 160, y: 200, vx: 20, baseX: 100, range: 50 },
-    bonusPad: { xStart: 20, xEnd: 50, y: 205 },
+    start: { xStart: -90, xEnd: -50, y: 205 },
+    camps: [{
+      xStart: 20, xEnd: 50, y: 205, crew: { name: 'Scout', kind: 'dog' as const },
+      status: 'waiting' as const, board: 0, fuel: 0, visited: false,
+    }],
   };
   const stats = { padBonus: 0, landingSpeedTol: 10, landingAngleTol: 0.2,
     stickyPadStacks: 0, slideLanding: 0, slideLandingMult: 2 };
@@ -34,20 +38,21 @@ describe('approach and touchdown agreement', () => {
     expect(assessApproach({ ...ship, vx: 28 }, terrain, stats).landing.reason).toBe('combined-speed');
   });
 
-  it('keeps strict edges, widened pads and stationary bonus pads distinct', () => {
+  it('keeps strict edges, widened pads and stationary camps distinct', () => {
     const edge = { ...ship, x: 100 };
     expect(assessApproach(edge, terrain, stats).landing.safe).toBe(false);
     expect(assessApproach(edge, terrain, { ...stats, padBonus: 2 }).landing.safe).toBe(true);
-    const bonus = assessApproach({ ...ship, x: 30, vx: 0 }, terrain, stats);
-    expect(bonus.target).toBe(terrain.bonusPad);
-    expect(bonus.landing.safe).toBe(true);
+    const camp = assessApproach({ ...ship, x: 30, vx: 0 }, terrain, stats);
+    expect(camp.camp).toBe(terrain.camps[0]);
+    expect(camp.target).toBe(terrain.camps[0]);
+    expect(camp.landing.safe).toBe(true);
   });
 
   it('explains the actual miss and corrects drift relative to the moving pad', () => {
     const advice = (x: number, vx: number) => touchdownAdvice(
       assessApproach({ ...ship, x, vx }, terrain, stats), x, stats.landingAngleTol
     ).next;
-    expect(advice(80, 0)).toContain('left of the flags');
+    expect(advice(92, 0)).toContain('left of the flags');
     expect(advice(170, 0)).toContain('right of the flags');
     expect(advice(120, 5)).toContain('Tilt right');
     expect(advice(120, 35)).toContain('Tilt left');

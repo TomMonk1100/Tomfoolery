@@ -80,22 +80,3 @@ describe('levels-v11: §Commit 6 fuel canisters', () => {
     }
   });
 });
-
-describe('levels-v11: §Commit 6 bonus pad', () => {
-  it('when present, sits far enough from the main pad center and within bounds (probed across many levels; skipped where absent)', () => {
-    const width = 900, height = 500;
-    let sawOne = false;
-    for (let idx = 0; idx < 60; idx++) {
-      const cfg = levelConfigFor(idx, 'pilot');
-      const terrain = generateTerrain(cfg, width, height);
-      if (!terrain.bonusPad) continue;
-      sawOne = true;
-      const padCenter = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
-      const bpCenter = (terrain.bonusPad.xStart + terrain.bonusPad.xEnd) / 2;
-      expect(Math.abs(bpCenter - padCenter)).toBeGreaterThan(width * 0.28);
-      expect(terrain.bonusPad.xStart).toBeGreaterThan(0);
-      expect(terrain.bonusPad.xEnd).toBeLessThan(width);
-    }
-    expect(sawOne).toBe(true);
-  });
-});

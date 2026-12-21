@@ -43,11 +43,10 @@ export interface Asteroid {
 const SPAWN_SAFE_Y_FRAC = 0.55;
 const SPAWN_SAFE_X_RADIUS = 110;
 
-export function generateAsteroids(cfg: LevelConfig, width: number, height: number, S: number): Asteroid[] {
+export function generateAsteroids(cfg: LevelConfig, width: number, height: number, S: number, spawnX = width * 0.5): Asteroid[] {
   if (cfg.asteroids <= 0) return [];
   const rand = mulberry32(cfg.seed * 71);
   const list: Asteroid[] = [];
-  const spawnX = width * 0.5;
   for (let i = 0; i < cfg.asteroids; i++) {
     let baseX = rand() * width;
     const baseY = height * (0.15 + rand() * 0.35);

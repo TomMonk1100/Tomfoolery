@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { ParticlePool, MAX_PARTICLES, PARTICLE_DOT } from '../particles';
-import { parallaxTransform } from '../perf';
 import { shade } from '../render/palette';
 import { generateAsteroids } from '../entities';
 import { levelConfigFor } from '../levels';
@@ -113,37 +112,3 @@ describe('render/palette: shade() — hex lighten/darken (v12 Commit 1)', () => 
   });
 });
 
-// ---------------------------------------------------------------------------
-// v12 §4 item 1(d): withParallax's underlying pure transform math —
-// identity at camZoom===1 for any factor; factor 1.0 matches the existing
-// full-camera transform at any zoom; factor 0 is always screen-fixed.
-// ---------------------------------------------------------------------------
-describe('perf: parallaxTransform — identity at camZoom===1, matches full camera at factor 1.0 (v12 Commit 2)', () => {
-  it('camZoom===1 collapses to the same transform for any factor', () => {
-    const width = 800, height = 480, camX = width / 2, camY = height / 2, camZoom = 1;
-    for (const factor of [0, 0.12, 0.3, 0.55, 1]) {
-      const m = parallaxTransform(factor, camX, camY, camZoom, width, height);
-      expect(m.z).toBeCloseTo(1, 10);
-      expect(m.tx1).toBeCloseTo(width / 2, 10);
-      expect(m.ty1).toBeCloseTo(height / 2, 10);
-      expect(m.tx2).toBeCloseTo(-camX, 10);
-      expect(m.ty2).toBeCloseTo(-camY, 10);
-    }
-  });
-
-  it('at camZoom !== 1, factor 1.0 matches the existing full-camera transform exactly', () => {
-    const width = 800, height = 480, camX = 420, camY = 300, camZoom = 1.6;
-    const m = parallaxTransform(1, camX, camY, camZoom, width, height);
-    expect(m.z).toBeCloseTo(camZoom, 10);
-    expect(m.tx2).toBeCloseTo(-camX, 10);
-    expect(m.ty2).toBeCloseTo(-camY, 10);
-  });
-
-  it('factor 0 is screen-fixed ("infinite distance") regardless of camZoom/camX/camY', () => {
-    const width = 800, height = 480;
-    const m = parallaxTransform(0, 999, 111, 2.4, width, height);
-    expect(m.z).toBeCloseTo(1, 10);
-    expect(m.tx2).toBeCloseTo(-width / 2, 10);
-    expect(m.ty2).toBeCloseTo(-height / 2, 10);
-  });
-});

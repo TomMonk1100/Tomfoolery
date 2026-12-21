@@ -32,11 +32,11 @@ export const GET: APIRoute = async () => {
     },
     {
       id: 'room-sky-window',
-      title: 'Sky Window — Live 360° Breckenridge Sky',
+      title: 'Sky Window — Live Breckenridge Sky',
       section: 'Room',
       href: '/sky/',
-      summary: 'Interactive 360° live Breckenridge sky window with Bridge Study, Settle In mode, weather, Moon, planets, and ISS passes.',
-      keywords: 'sky window outside weather 360 degrees sun moon astronomy forecast telemetry breckenridge bridge second monitor settle in',
+      summary: 'Four painted views of Breckenridge under a live sky: weather, Moon, planets, and ISS passes.',
+      keywords: 'sky window outside weather sun moon astronomy forecast breckenridge ranch homestead downtown hubbard creek bridge second monitor quiet',
     },
     {
       id: 'room-now',

@@ -182,7 +182,7 @@ const handPhotos = [
   }
   .editorial-pokemon__hand-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
     gap: 1.25rem;
   }
   .editorial-pokemon__hand-item {
@@ -203,7 +203,7 @@ const handPhotos = [
   }
   .editorial-pokemon__hand-item figcaption span {
     margin-right: 0.5rem;
-    opacity: 0.55;
+    color: var(--color-muted);
     font-variant-numeric: tabular-nums;
   }
 </style>

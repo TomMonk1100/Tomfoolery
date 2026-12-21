@@ -71,7 +71,8 @@ export function drawShockwaves(
 
 export function drawCallouts(
   ctx: CanvasRenderingContext2D,
-  callouts: FloatingCallout[]
+  callouts: FloatingCallout[],
+  textScale = 1
 ): void {
   if (!callouts.length) return;
   ctx.save();
@@ -82,7 +83,7 @@ export function drawCallouts(
     const pop = u < 0.14 ? 0.78 + (u / 0.14) * 0.28 : 1.0 + Math.max(0, 0.06 * (1 - (u - 0.14) / 0.86));
     const alpha = u < 0.12 ? u / 0.12 : u > 0.7 ? Math.max(0, (1 - u) / 0.3) : 1;
     const rise = u * 34;
-    const scale = (c.scale ?? 1) * pop;
+    const scale = (c.scale ?? 1) * pop * textScale;
 
     ctx.save();
     ctx.translate(c.x, c.y - rise);

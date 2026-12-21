@@ -4,7 +4,7 @@ import Layout from '../layouts/Layout.astro';
 
 <Layout
   title="Moon Lander — Tomfoolery"
-  description="An endless roguelite Moon Lander — procedurally harder levels, upgrades with real tradeoffs."
+  description="Fly across the moon, pick up stranded crew and get them home. Upgrades between flights, no two runs alike."
   image="/images/social/game.png"
   imageAlt="Moon Lander on Tomfoolery — an endless little flight under a Texas night sky."
 >
@@ -33,7 +33,8 @@ import Layout from '../layouts/Layout.astro';
             <div class="flight-vitals">
               <div><span>FUEL</span><b data-hud="fuel">100</b><i><i data-hud="fuel-bar" style="width:100%"></i></i></div>
               <div><span>SPEED <strong data-hud="limit" title="Touch down below this speed"></strong></span><b data-hud="speed">0 u/s</b></div>
-              <div><span>ALT</span><b data-hud="altitude">—</b></div>
+              <div><span>CREW</span><b data-hud="crew">0/1</b></div>
+              <div><span>SHIPS</span><b data-hud="ships">3</b></div>
               <div><span>STREAK</span><b data-hud="streak">—</b></div>
             </div>
             <button type="button" data-settings class="flight-settings pointer-events-auto" aria-label="Open flight settings">≡</button>

@@ -192,3 +192,6 @@ export function clampRotationDelta(delta: number): number {
   if (delta < -MAX_ROTATION_PER_TICK) return -MAX_ROTATION_PER_TICK;
   return delta;
 }
+
+/** Fuel per second at full throttle: enough for about thirteen seconds of burn. */
+export const FUEL_BURN = 7.5;

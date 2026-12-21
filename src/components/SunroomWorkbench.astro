@@ -259,7 +259,7 @@ const archiveStars = [
               src={initialThumb.thumbnail}
               alt={initialThumb.alt}
               loading="lazy"
-              decoding="async"
+              decoding="sync"
             />
           ) : (
             <p class="sunroom-snoopy-stage__empty">{snoopyCount} Snoopy ink sketches</p>

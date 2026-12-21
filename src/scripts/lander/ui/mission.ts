@@ -24,6 +24,13 @@ export function touchdownAdvice(contact: ReturnType<typeof assessApproach>, x: n
 }
 
 export function flightLessonHtml(touch: boolean): string {
-  const controls = touch ? 'Tap the arrows to rotate. Hold the orange button to slow down.' : 'Rotate with ← and →. Hold Space or ↑ to slow down.';
-  return `<div class="mission-lesson"><h2>How to play</h2><ol><li>${controls}</li><li>Aim between the flags. Use short bursts to keep your speed in the green.</li><li>Touch down upright with both feet on the pad.</li></ol><button data-action="back-to-menu" class="mission-primary">Back</button></div>`;
+  const controls = touch
+    ? 'Hold the orange button for thrust. The arrows tilt the ship.'
+    : 'Hold Space or ↑ for thrust. Tilt with ← and →.';
+  return `<div class="mission-lesson"><h2>How to play</h2><ol>
+    <li>${controls} Tilt and thrust to travel, then tilt back to stop.</li>
+    <li>Land at each camp to pick up its crew and refuel. Come down upright, between the flags, with your speed in the green.</li>
+    <li>Land at base to finish the level. Each rescue adds an upgrade choice. You can leave someone behind if fuel is tight.</li>
+    <li>If you crash, a spare ship starts from your last pad.</li>
+  </ol><button data-action="back-to-menu" class="mission-primary">Back</button></div>`;
 }

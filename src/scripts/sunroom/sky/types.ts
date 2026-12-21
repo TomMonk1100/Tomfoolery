@@ -1,62 +1,10 @@
 /**
- * Shared constants, public/internal types, and pure math/color/sky helpers
- * for the Breckenridge 360° Sky Window modules.
+ * Shared types and pure math/color/lighting helpers for the Sky Window modules.
  */
 
 import { moonIllumination, moonPosition } from '../../sky/astro';
-import type { PlanetId, ProjectedPlanet } from '../../sky/planets';
-import type { SatelliteCatalogState, SatelliteTrack, VisiblePass } from '../../sky/satellites';
-import type { ProjectedStar } from '../../sky/stars';
-import type { SolarState } from '../../solar-engine';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from '../../sky/observer';
-export { BRECKENRIDGE_LAT, BRECKENRIDGE_LON };
-
-export const PANO_IMAGE_SRC = '/images/sunroom/breckenridge-360.webp';
-export const PANO_UHD_IMAGE_SRC = '/images/sunroom/breckenridge-360-uhd.webp';
-export const PANO_DEFAULT_W = 3600;
-export const PANO_DEFAULT_H = 508;
-export const PANO_HORIZON_FRAC = 296 / 508; // 0.582677...
-
-export const COMPASS_LABELS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
-
-export const POLARIS_HIP_ID = 11767;
-export const SAT_HIT_RADIUS_PX = 26;
-export const PLANET_HIT_RADIUS_PX = 22;
-export const SUN_HIT_RADIUS_PX = 24;
-export const MOON_HIT_RADIUS_PX = 24;
-export const STAR_HIT_RADIUS_PX = 18;
-export const WILDLIFE_HIT_RADIUS_PX = 22;
-export const PLANET_FOCUS_DURATION_MS = 3800;
-
-// ---------------------------------------------------------------------------
-// Public API Types
-// ---------------------------------------------------------------------------
-
-export interface SkyWindow360State {
-  viewAzimuth: number;
-  compassLabel: string;
-  landmarkLabel: string;
-  issOverhead: boolean;
-  hoveredTarget: {
-    name: string;
-    detail: string;
-  } | null;
-  visiblePlanets: ProjectedPlanet[];
-  zoom?: number;
-}
-
-export interface SkyWindow360Options {
-  skyCanvas: HTMLCanvasElement;
-  sceneCanvas: HTMLCanvasElement;
-  initialAzimuth?: number; // default 180 (South) or 0 (North)
-  onStateChange?: (state: SkyWindow360State) => void;
-  onIssPassesLoaded?: (passes: VisiblePass[], source: SatelliteCatalogState['source']) => void;
-}
+import type { SolarState } from '../../solar-engine';
 
 export interface SkyWeatherState {
   cloudCover: number; // 0..100
@@ -67,128 +15,7 @@ export interface SkyWeatherState {
   isOffline?: boolean;
 }
 
-export interface SkyWindow360Controller {
-  setSolarContext(date: Date, solar: SolarState, isLiveOrPreview: boolean): void;
-  setWeather(state: SkyWeatherState | null): void;
-  setViewAzimuth(azimuthDeg: number, animate?: boolean): void;
-  faceSun(animate?: boolean): void;
-  focusPass(pass: VisiblePass): void;
-  clearFocusedPass(): void;
-  focusPlanet(planetId: PlanetId): ProjectedPlanet | null;
-  setShowCelestialPaths(show: boolean): void;
-  getShowCelestialPaths(): boolean;
-  getViewAzimuth(): number;
-  setZoom(zoom: number, animate?: boolean): void;
-  getZoom(): number;
-  resetZoom(animate?: boolean): void;
-  getIssPasses(): VisiblePass[];
-  getVisiblePlanets(): ProjectedPlanet[];
-  destroy(): void;
-}
-
-// ---------------------------------------------------------------------------
-// Camera & Internal Scene Types
-// ---------------------------------------------------------------------------
-
-export interface SkyCameraMetrics {
-  width: number;
-  height: number;
-  dpr: number;
-  aspect: number;
-  zoom: number;
-  horizonRatio: number;
-  horizonY: number;
-  usableSky: number;
-  stripTopY: number;
-  stripDrawH: number;
-  pxPerDeg: number;
-  fovDeg: number;
-  uiScale: number;
-  panoScale: number;
-}
-
 export type RGB = readonly [number, number, number];
-
-export interface ScreenBeacon {
-  track: SatelliteTrack;
-  x: number;
-  y: number;
-}
-
-export interface ScreenPlanet {
-  planet: ProjectedPlanet;
-  x: number;
-  y: number;
-}
-
-export interface ScreenSun {
-  x: number;
-  y: number;
-  alt: number;
-  az: number;
-}
-
-export interface ScreenMoon {
-  x: number;
-  y: number;
-  alt: number;
-  az: number;
-  fraction: number;
-  waxing: boolean;
-}
-
-export interface ScreenStar {
-  star: ProjectedStar;
-  x: number;
-  y: number;
-}
-
-export interface ScreenWildlife {
-  name: string;
-  detail: string;
-  x: number;
-  y: number;
-}
-
-export interface CelestialSample {
-  az: number;
-  alt: number;
-  tMs: number;
-}
-
-export interface CelestialCrossing {
-  az: number;
-  alt: number;
-  timeLabel: string;
-}
-
-export interface DailyCelestialPaths {
-  dayKey: string;
-  sunSamples: CelestialSample[];
-  moonSamples: CelestialSample[];
-  sunrise: CelestialCrossing | null;
-  solarNoon: CelestialCrossing | null;
-  sunset: CelestialCrossing | null;
-  moonrise: CelestialCrossing | null;
-  moonPeak: CelestialCrossing | null;
-  moonset: CelestialCrossing | null;
-}
-
-export interface MeteorState {
-  startAz: number;
-  startAlt: number;
-  endAz: number;
-  endAlt: number;
-  age: number;
-  duration: number;
-}
-
-export interface LabelBox {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-}
 
 export interface SkyLighting {
   sunAlt: number;
@@ -271,35 +98,6 @@ export function resolveSkyWeather(state: SkyWeatherState | null): ResolvedSkyWea
   };
 }
 
-export interface LitWindow {
-  az: number;
-  yFrac: number;
-  wDeg: number;
-  hFrac: number;
-  tint: string;
-  alpha: number;
-  phase: number;
-}
-
-export interface BridgeVehicle {
-  t0: number;
-  speedTPerSec: number; // fraction of bridge length per sec (signed)
-  laneOffsetFrac: number;
-  kind: 'pickup' | 'sedan';
-  bodyRgb: RGB;
-}
-
-export interface FarmRoadVehicle {
-  t0: number;
-  speedTPerSec: number; // + approaching foreground, - receding to hills
-  kind: 'pickup' | 'sedan';
-  bodyRgb: RGB;
-}
-
-// ---------------------------------------------------------------------------
-// Math, Color & Sky Helpers
-// ---------------------------------------------------------------------------
-
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -327,67 +125,9 @@ export function wrap180(deg: number): number {
   return m === -180 ? 180 : m;
 }
 
-export function compassFromAzimuth(az: number): string {
-  const idx = Math.round(wrap360(az) / 45) % 8;
-  return COMPASS_LABELS[idx];
-}
-
-export function landmarkFromAzimuth(az: number): string {
-  const w = wrap360(az);
-  if (w >= 315 || w < 45) {
-    return 'Stephens County Ranch Road · Longhorns, Windmill & Pumpjack';
-  }
-  if (w >= 45 && w < 135) {
-    return 'Hubbard Creek Reservoir · The Mile-Long Bridge (US-180)';
-  }
-  if (w >= 135 && w < 225) {
-    return 'Oak Country Meadow · Scout, Theo & Lake Daniel';
-  }
-  return 'Downtown Breckenridge · Burch Hotel, Courthouse & Oil Derrick';
-}
-
-export function lerpRgb(a: RGB, b: RGB, t: number): RGB {
-  const k = clamp01(t);
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * k),
-    Math.round(a[1] + (b[1] - a[1]) * k),
-    Math.round(a[2] + (b[2] - a[2]) * k),
-  ];
-}
-
 export function rgbStr(c: RGB, alpha = 1): string {
   if (alpha >= 0.999) return `rgb(${c[0]},${c[1]},${c[2]})`;
   return `rgba(${c[0]},${c[1]},${c[2]},${alpha.toFixed(3)})`;
-}
-
-export function hexToRgb(hex: string): RGB {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return [248, 249, 255];
-  const n = parseInt(clean, 16);
-  if (!Number.isFinite(n)) return [248, 249, 255];
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-export function seededRand(seed: number): () => number {
-  let s = seed | 0 || 1;
-  return () => {
-    s = (s * 1664525 + 1013904223) | 0;
-    return ((s >>> 0) % 100000) / 100000;
-  };
-}
-
-export function formatMagnitude(mag: number): string {
-  return mag < 0 ? `−${Math.abs(mag).toFixed(1)}` : mag.toFixed(1);
-}
-
-export function formatSignedDeg(deg: number): string {
-  const r = Math.round(deg);
-  return r >= 0 ? `+${r}°` : `${r}°`;
-}
-
-export function capitalizeFirst(text: string): string {
-  if (!text) return text;
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function computeSkyLighting(date: Date, solar: SolarState): SkyLighting {
@@ -419,31 +159,4 @@ export function gmstRadians(date: Date): number {
   const t = d / 36525;
   const deg = 280.46061837 + 360.98564736629 * d + 0.000387933 * t * t - (t * t * t) / 38710000;
   return wrap360(deg) * (Math.PI / 180);
-}
-
-export function boxOverlaps(a: LabelBox, b: LabelBox, padX = 5, padY = 3): boolean {
-  return !(
-    a.x2 < b.x1 - padX ||
-    a.x1 > b.x2 + padX ||
-    a.y2 < b.y1 - padY ||
-    a.y1 > b.y2 + padY
-  );
-}
-
-export function tryReserveLabelBox(
-  occupied: LabelBox[],
-  candidates: readonly LabelBox[],
-  width: number,
-  maxY: number
-): LabelBox | null {
-  for (const cand of candidates) {
-    if (cand.x1 < 6 || cand.x2 > width - 6 || cand.y1 < 6 || cand.y2 > maxY) {
-      continue;
-    }
-    if (!occupied.some((b) => boxOverlaps(cand, b))) {
-      occupied.push(cand);
-      return cand;
-    }
-  }
-  return null;
 }
