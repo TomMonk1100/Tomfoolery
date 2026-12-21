@@ -16,9 +16,7 @@ export const LANDSCAPE_DETAILS = {
   },
   bridge: {
     road: [[0, 0.658], [0.25, 0.611], [0.5, 0.564], [0.7, 0.538], [0.83, 0.515]],
-    rings: [[0.59, 0.82], [0.72, 0.73], [0.86, 0.80]],
   },
-  swallows: [0.56, 0.32],
 } as const;
 
 export interface LivingMeteor {
@@ -237,27 +235,39 @@ export class LivingBreckenridgeLayer {
       }
       addTarget('burch-neon-b', 'sign', p, Math.max(24, bSize),
         'Burch Hotel Neon B', sunAltDeg < -2 ? 'Emerald rooftop sign glowing for evening' : 'First National Bank on Walker Street');
-      if (!prefersReducedMotion && dayW > 0.15 && state.rainIntensity < 0.25) {
-        const center = LANDSCAPE_DETAILS.swallows;
-        for (let i = 0; i < 3; i++) {
-          // Stagger crossings and alternate direction on each visit.
-          const local = animTimeSec + i * 1.7;
-          const pass = Math.floor(local / 27);
-          const t = (local % 27) / (10 + i * 0.6);
-          if (t > 1) continue;
-          const dir = pass % 2 === 0 ? 1 : -1;
-          const u = dir > 0 ? t : 1 - t;
-          const arc = Math.sin(u * Math.PI);
-          const v = center[1] + (i - 1) * 0.012 - 0.024 * arc + 0.012 * u;
-          const b = point([center[0] - 0.16 + 0.32 * u, v]);
-          const slope = (-0.024 * Math.PI * Math.cos(u * Math.PI) + 0.012) * b.paintH / (0.32 * b.paintW);
-          const heading = Math.atan(slope);
-          const beatGroup = smooth(-0.25, 0.55, Math.sin(local * 1.9 + i));
-          const beat = Math.sin(local * (19 + i * 1.3)) * beatGroup;
-          const fade = smooth(0, 0.08, t) * (1 - smooth(0.92, 1, t));
-          drawSwallow(ctx, b.x, b.y, Math.max(2.2, b.paintW * (0.0028 + i * 0.00025)),
-            heading, dir, Math.cos(u * Math.PI) * 0.5, beat, sceneInkColor(sunAltDeg, 0.55 * dayW * fade));
-        }
+    }
+
+    if ((viewId === 'ranch' || viewId === 'town') && !prefersReducedMotion &&
+      dayW > 0.15 && state.rainIntensity < 0.25) {
+      // Each visit has its own pause, direction, height and loosely spaced birds.
+      // The upper sky keeps crossings clear of rooftops and the windmill wheel.
+      const period = 42;
+      const clock = animTimeSec + (viewId === 'town' ? 13 : 0);
+      const visit = Math.floor(clock / period);
+      const elapsed = clock - visit * period;
+      const seed = visit * 19 + (viewId === 'town' ? 103 : 7);
+      const start = 2 + fracHash(seed) * 10;
+      const count = 1 + Math.floor(fracHash(seed + 1) * 3);
+      const dir = fracHash(seed + 2) < 0.5 ? 1 : -1;
+      const height = 0.15 + fracHash(seed + 3) * 0.065;
+      const curve = 0.018 + fracHash(seed + 4) * 0.035;
+      for (let i = 0; i < count; i++) {
+        const local = elapsed - start - i * (0.75 + fracHash(seed + 5) * 0.8);
+        const duration = 9 + fracHash(seed + 6) * 5 + i * 0.35;
+        const t = local / duration;
+        if (t <= 0 || t >= 1) continue;
+        const u = dir > 0 ? t : 1 - t;
+        const x0 = 0.06;
+        const span = 0.88;
+        const phase = Math.PI * u;
+        const v = height + i * 0.009 - curve * Math.sin(phase) + 0.012 * u;
+        const b = point([x0 + span * u, v]);
+        const slope = (-curve * Math.PI * Math.cos(phase) + 0.012) * b.paintH / (span * b.paintW);
+        const beatGroup = smooth(-0.25, 0.55, Math.sin(local * 1.9 + i));
+        const beat = Math.sin(local * (19 + i * 1.3)) * beatGroup;
+        const fade = smooth(0, 0.09, t) * (1 - smooth(0.91, 1, t));
+        drawSwallow(ctx, b.x, b.y, Math.max(2.2, b.paintW * (0.0028 + i * 0.00025)),
+          Math.atan(slope), dir, Math.cos(phase) * 0.5, beat, sceneInkColor(sunAltDeg, 0.55 * dayW * fade));
       }
     }
 
@@ -296,11 +306,17 @@ export class LivingBreckenridgeLayer {
         state.activeEventId === 'late-pickup' || state.activeEventId === 'scout-knows-road'
           ? 'Ears perked — someone coming up the lane' : 'Resting by the porch');
 
-      if (dayW > 0.15 && state.rainIntensity < 0.25) {
-        const t = prefersReducedMotion ? 0 : animTimeSec;
-        const b = point([pets[0] + Math.sin(t * 1.25) * 0.022, pets[1] - 0.035 + Math.cos(t * 1.8) * 0.012]);
-        const wing = prefersReducedMotion ? 1 : 0.25 + Math.abs(Math.sin(t * 8)) * 0.75;
+      if (!prefersReducedMotion && dayW > 0.15 && state.rainIntensity < 0.25) {
+        const t = animTimeSec;
+        // Let the butterfly wander away from the porch between visits.
+        const visit = Math.floor(t / 34);
+        const phase = (t % 34) / (15 + 7 * fracHash(visit + 18));
+        const side = fracHash(visit + 32) < .5 ? -1 : 1;
+        const b = point([pets[0] + side * (.21 * (phase - .5) + .017 * Math.sin(t * 1.25)),
+          pets[1] - .06 + Math.sin(t * .7) * .026 + Math.cos(t * 1.8) * .011]);
+        const wing = .25 + Math.abs(Math.sin(t * 8)) * .75;
         ctx.save();
+        ctx.globalAlpha = smooth(0, .1, phase) * (1 - smooth(.85, 1, phase)) * dayW;
         ctx.translate(b.x, b.y);
         ctx.rotate(Math.sin(t * 1.25) * 0.3);
         const size = Math.max(2, b.paintW * 0.0025);
@@ -341,15 +357,17 @@ export class LivingBreckenridgeLayer {
     }
 
     if (viewId === 'bridge-study') {
-      const { road, rings } = LANDSCAPE_DETAILS.bridge;
-      addTarget('boat', 'landmark', point([.91,.597]), 21, 'Hubbard Creek', 'A good day to forget your phone.');
+      const { road } = LANDSCAPE_DETAILS.bridge;
+      addTarget('hubbard-creek', 'landmark', point([.79,.76]), 30, 'Hubbard Creek', 'Watch the quiet water for an occasional fish rise.');
       // One distant vehicle at a time, with a variable quiet interval between trips.
       const slot = Math.floor((animTimeSec + 9) / 37);
       const elapsed = (animTimeSec + 9) % 37 - fracHash(slot + 7) * 8;
-      const trip = prefersReducedMotion ? 0.42 : elapsed / (10 + fracHash(slot + 19) * 4);
+      const trip = prefersReducedMotion ? -1 : elapsed / (19 + fracHash(slot + 19) * 7);
       if (trip >= 0 && trip <= 1) {
-        const forward = prefersReducedMotion || slot % 2 === 0;
-        const progress = forward ? trip : 1 - trip;
+        const forward = fracHash(slot + 53) > .48;
+        // Equal distances on the roadway occupy less and less of the picture.
+        const distance = forward ? trip : 1 - trip;
+        const progress = distance / (.38 + .62 * distance);
         const roadPos = roadPoint(road, progress);
         const p = point(roadPos.uv);
         const unit = p.paintW * 0.00123 * (1 - progress * 0.82);
@@ -382,28 +400,41 @@ export class LivingBreckenridgeLayer {
         }
         ctx.restore();
       }
-      if (state.rainIntensity < 0.5) {
-        for (let i = 0; i < rings.length; i++) {
-          const p = point(rings[i]);
-          if (!p.visible) continue;
-          const period = 9 + i * 3.7;
-          const local = (animTimeSec + i * 4.1) % period;
-          const phase = prefersReducedMotion ? 0.55 : local / 2.8;
-          if (phase > 1) continue;
-          const r = p.paintW * (0.002 + phase * 0.009);
-          ctx.save();
-          const alpha = Math.sin(phase * Math.PI) * 0.26;
-          ctx.strokeStyle = `rgba(231, 218, 177, ${alpha})`;
-          ctx.lineWidth = Math.max(0.6, p.paintW * 0.00065);
-          ctx.beginPath();
-          ctx.ellipse(p.x, p.y, r, r * 0.25, 0, Math.PI * 0.08, Math.PI * 1.8);
-          ctx.stroke();
-          // A broken glint catches the near edge of the ripple.
-          ctx.strokeStyle = `rgba(252, 231, 178, ${alpha * 0.8})`;
-          ctx.beginPath();
-          ctx.ellipse(p.x, p.y, r * 0.8, r * 0.2, 0, Math.PI * 0.25, Math.PI * 0.65);
-          ctx.stroke();
-          ctx.restore();
+      // Fish rise sporadically in the open water. Each rise has its own position,
+      // delay and size, with a long still interval before the next one.
+      if (!prefersReducedMotion && state.rainIntensity < 0.35 && dayW > 0.08) {
+        const interval = 18;
+        const riseSlot = Math.floor((animTimeSec + 4) / interval);
+        const elapsed = (animTimeSec + 4) % interval - 2 - fracHash(riseSlot + 43) * 9;
+        const duration = 2.1 + fracHash(riseSlot + 72) * 1.2;
+        if (elapsed >= 0 && elapsed < duration) {
+          // Keep the source coordinates inside the open water below the road.
+          const u = .58 + fracHash(riseSlot + 101) * .31;
+          const v = .72 + fracHash(riseSlot + 137) * .12;
+          const p = point([u, v]);
+          if (p.visible) {
+            const phase = elapsed / duration;
+            const strength = dayW * (1 - state.rainIntensity / .35);
+            const size = p.paintW * (.006 + fracHash(riseSlot + 169) * .005);
+            ctx.save();
+            // The outer ripple travels faster, while a weaker inner ripple follows.
+            for (let ring = 0; ring < 2; ring++) {
+              const t = (phase - ring * .18) / (1 - ring * .18);
+              if (t <= 0 || t >= 1) continue;
+              const radius = size * (.12 + t * .95) * (1 - ring * .19);
+              const alpha = Math.sin(t * Math.PI) * .23 * strength * (1 - ring * .3);
+              ctx.lineWidth = Math.max(.55, p.paintW * .00055);
+              ctx.strokeStyle = `rgba(231, 218, 177, ${alpha})`;
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y, radius, radius * .24, 0, .12, Math.PI * 1.72);
+              ctx.stroke();
+              ctx.strokeStyle = `rgba(252, 231, 178, ${alpha * .7})`;
+              ctx.beginPath();
+              ctx.ellipse(p.x, p.y, radius, radius * .24, 0, Math.PI * .26, Math.PI * .59);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
         }
       }
     }

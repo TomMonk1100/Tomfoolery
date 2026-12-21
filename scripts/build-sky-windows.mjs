@@ -30,10 +30,9 @@ function makeMask(id, pixels) {
     const m = y * W + x * 2;
     const [r,g,b] = pixels.subarray(i,i+3);
     if (id === 'bridge-study' && y > 499) {
-      // Cool water between the piers. Exclude the road, the boat and warm shore.
+      // Cool water between the piers. Exclude the road and warm shore.
       const deckY = 618 - .097 * x;
       if (x < 1398 && y > deckY - 17 && y < deckY + 41 - .024*x) continue;
-      if (x > 1490 && x < 1555 && y > 547 && y < 571) continue;
       mask[m+1] = Math.max(0,Math.min(255,(Math.min(g,b)-r+1)*15));
     }
     if (id === 'town') {

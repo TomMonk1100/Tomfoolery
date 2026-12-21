@@ -1,3 +1,4 @@
+import { CloudDrift } from './cloud-drift';
 import { paintingFrame } from './windows';
 /**
  * Single-Context WebGL2 World Renderer (v2) for the Breckenridge Sky Window.
@@ -7,7 +8,7 @@ import { paintingFrame } from './windows';
  *           automatic RGBM RGBA8 packed fallback otherwise). Rebuilt only on meaningful
  *           solar/weather changes.
  * - Pass 2: Cached 512×512 zenith-centered hemispherical paraboloid Cloud Map
- *           (wind-aligned cirrus + Beer-Lambert cumulus + horizon mist). Zero zenith
+ *           (high cirrus + Beer-Lambert cumulus + horizon mist). Zero zenith
  *           pinching, zero 0°/360° seam, 100% camera-rotation invariant, updated 6–10 Hz.
  * - Pass 3: Main linear-light world pass (sky LUT, sharp solar disk + Mie corona,
  *           Sun-tangent-oriented Moon with earthshine/maria, subtle Bortle-3 Milky Way
@@ -259,8 +260,7 @@ precision highp float;
 in vec2 v_uv;
 out vec4 fragColor;
 
-uniform float u_cloudTime;
-uniform float u_windDirRad;
+uniform vec2 u_cloudTravel;
 uniform float u_cloudCover;
 uniform float u_overcast;
 uniform float u_storm;
@@ -340,17 +340,13 @@ void main() {
 
   // Flat sky plane projection with finite horizon clamp so clouds recede naturally toward horizon
   vec2 plane = viewDir.xz / (max(viewDir.y, 0.045) + 0.19);
-  // Wind blows FROM u_windDirRad -> clouds travel TOWARD (-sin, -cos)
-  vec2 windMove = vec2(-sin(u_windDirRad), -cos(u_windDirRad));
-  vec2 windPerp = vec2(-windMove.y, windMove.x);
-  // Texture sampling offset subtracts travel vector so texture actually moves along windMove!
-  vec2 drift = windMove * u_cloudTime * 0.015;
+  vec2 drift = u_cloudTravel * 0.015;
   float cover = clamp(u_cloudCover + u_storm * 0.28, 0.0, 1.0);
   float covOp = smoothstep(0.02, 0.20, cover) * mix(0.48, 1.0, cover);
 
-  // Layer A: High wispy cirrus aligned STRICTLY in wind frame (fixed coordinate-frame bug!)
-  vec2 ciBase = vec2(dot(plane, windMove) * 0.55, dot(plane, windPerp) * 2.15);
-  vec2 ciDrift = vec2(-u_cloudTime * 0.012, 0.0); // moves strictly along windMove axis!
+  // The texture axes stay fixed when a front changes the wind.
+  vec2 ciBase = plane * vec2(0.55, 2.15);
+  vec2 ciDrift = -u_cloudTravel * vec2(0.012, 0.047);
   float ciWarp = fbm5(ciBase * 0.9 + ciDrift * 0.5);
   float ciRaw = fbm5(ciBase * 1.65 + vec2(ciWarp * 0.65, -ciWarp * 0.35) + ciDrift);
   float ciFade = smoothstep(2.5, 16.0, altDeg);
@@ -756,7 +752,7 @@ uniform float u_stormGlowAzRad;
 uniform float u_rainIntensity;
 uniform float u_animTime;
 uniform float u_cloudCover;
-uniform float u_windDirRad;
+uniform vec2 u_cloudTravel;
 uniform float u_emissiveLevel;
 uniform int u_unlitMode;
 uniform vec3 u_rawMatteBg;
@@ -855,9 +851,8 @@ void main() {
   // Direction-space coordinates keep the illumination attached to the panorama.
   float brokenCloud = smoothstep(0.04, 0.32, u_cloudCover) * (1.0 - u_overcast);
   if (brokenCloud * dayW > 0.01) {
-    vec2 wind = vec2(-sin(u_windDirRad), -cos(u_windDirRad));
     vec2 cloudPos = ray.xz * 2.6 + ray.y * vec2(2.1, 1.3);
-    float cloudShade = surfaceNoise(cloudPos - wind * u_animTime * 0.012);
+    float cloudShade = surfaceNoise(cloudPos - u_cloudTravel * 0.012);
     lightCol *= 1.0 - 0.19 * brokenCloud * dayW * smoothstep(0.30, 0.76, cloudShade);
   }
 
@@ -873,9 +868,9 @@ void main() {
     // wavelets without the parallel highlight bands of angular sine waves.
     float grazing = max(-ray.y, 0.10);
     vec2 waterPos = ray.xz / grazing;
-    vec2 drift = vec2(0.035, 0.018) * u_animTime;
+    vec2 drift = u_cloudTravel * vec2(0.056, 0.095);
     float slopeX = surfaceNoise(waterPos * vec2(1.8, 4.2) - drift) - 0.5;
-    float slopeZ = surfaceNoise(waterPos * vec2(2.6, 5.1) + drift * 0.8 + vec2(9.3, 4.7)) - 0.5;
+    float slopeZ = surfaceNoise(waterPos * vec2(2.6, 5.1) - drift * 1.17 + vec2(9.3, 4.7)) - 0.5;
     float slopeStrength = (0.075 + u_rainIntensity * 0.065) * mix(0.45, 1.0, smoothstep(0.02, 0.22, -ray.y));
     vec3 waterNormal = normalize(vec3(slopeX * slopeStrength, 1.0, slopeZ * slopeStrength));
     vec3 reflDir = reflect(ray, waterNormal);
@@ -890,6 +885,16 @@ void main() {
     // Keep the painted wavelets and pier shadows under the moving reflection.
     vec3 reflectedSky = mix(waterBase, reflCol * 0.85, fresnel);
     vec3 waterCol = mix(col, reflectedSky, 0.21 + goldW * 0.28 + nightW * 0.18);
+
+    // Short wave crests catch and release light. Vary luminance only, never
+    // displace the painting. Project travel onto the west-facing lake view.
+    vec2 screenDrift = vec2(dot(u_cloudTravel, vec2(.342, .940)),
+                            dot(u_cloudTravel, vec2(.940, -.342)));
+    float crest = surfaceNoise(artUv * vec2(168.0, 410.0) - screenDrift * vec2(.65, .82));
+    float shine = smoothstep(.27, .67, lum);
+    float daylight = (dayW + .55 * goldW) * (1.0 - .55 * u_overcast);
+    waterCol *= 1.0 + (crest - .5) * (.16 + .54 * shine) * daylight;
+    waterCol += vec3(.12, .11, .085) * smoothstep(.76, .98, crest) * daylight * shine;
 
     // A soft reflection and a restrained glint follow the perturbed normal.
     float sunVisWater = smoothstep(-3.0, 5.0, sunAltDeg) * (1.0 - u_overcast * 0.82);
@@ -1179,6 +1184,7 @@ export function createSkyWorldRenderer(
   // Dirty-tracking keys
   let lastLutKey = '';
   let lastCloudKey = '';
+  const drift = new CloudDrift();
   let lastCloudTime = -1;
 
   const createFboTarget = (w: number, h: number, useHalfFloat: boolean) => {
@@ -1266,7 +1272,7 @@ export function createSkyWorldRenderer(
       'u_sunAltRad', 'u_sunAzRad', 'u_overcast', 'u_cloudCover', 'u_storm', 'u_townGlowAzRad', 'u_useRgbm',
     ]);
     uCloudMap = cacheUniforms(cloudMapProg, [
-      'u_cloudTime', 'u_windDirRad', 'u_cloudCover', 'u_overcast', 'u_storm',
+      'u_cloudTravel', 'u_cloudCover', 'u_overcast', 'u_storm',
       'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad', 'u_moonAzRad', 'u_moonFrac',
       'u_stormGlow', 'u_stormGlowAzRad', 'u_cloudSqrtPack',
     ]);
@@ -1286,7 +1292,7 @@ export function createSkyWorldRenderer(
       'u_useRgbm', 'u_hasMask',
       'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
       'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
-      'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_windDirRad', 'u_emissiveLevel',
+      'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_cloudTravel', 'u_emissiveLevel',
       'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
     ]);
     uPost = cacheUniforms(postProg, [
@@ -1578,8 +1584,9 @@ export function createSkyWorldRenderer(
       }
 
       // 2. Update Hemispherical Cloud Map at ~8 Hz (or immediately on time/weather change)
-      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${weather.windDirectionDeg.toFixed(0)}|${state.stormGlow.toFixed(2)}`;
-      if (cloudKey !== lastCloudKey || Math.abs(state.cloudTimeSec - lastCloudTime) >= 0.125) {
+      drift.advance(state.cloudTimeSec, windDirRad, state.prefersReducedMotion);
+      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${state.stormGlow.toFixed(2)}`;
+      if (cloudKey !== lastCloudKey || (!state.prefersReducedMotion && Math.abs(state.cloudTimeSec - lastCloudTime) >= 0.125)) {
         lastCloudKey = cloudKey;
         lastCloudTime = state.cloudTimeSec;
         cloudRebuilds++;
@@ -1587,8 +1594,7 @@ export function createSkyWorldRenderer(
         gl.viewport(0, 0, 512, 512);
         gl.disable(gl.BLEND);
         gl.useProgram(cloudMapProg);
-        gl.uniform1f(uCloudMap.u_cloudTime, state.cloudTimeSec);
-        gl.uniform1f(uCloudMap.u_windDirRad, windDirRad);
+        gl.uniform2f(uCloudMap.u_cloudTravel, drift.x, drift.z);
         gl.uniform1f(uCloudMap.u_cloudCover, cloudCoverNorm);
         gl.uniform1f(uCloudMap.u_overcast, weather.overcastFactor);
         gl.uniform1f(uCloudMap.u_storm, weather.stormFactor);
@@ -1703,7 +1709,7 @@ export function createSkyWorldRenderer(
         gl.uniform1f(uAtlas.u_rainIntensity, rainIntensity);
         gl.uniform1f(uAtlas.u_animTime, state.prefersReducedMotion ? 0 : state.animTimeSec);
         gl.uniform1f(uAtlas.u_cloudCover, cloudCoverNorm);
-        gl.uniform1f(uAtlas.u_windDirRad, windDirRad);
+        gl.uniform2f(uAtlas.u_cloudTravel, drift.x, drift.z);
 
         const defaultEmissive = Math.max(0, Math.min(1, (2.5 - lighting.sunAlt) / 9.5));
         gl.uniform1f(uAtlas.u_emissiveLevel, state.emissiveLevel ?? defaultEmissive);

@@ -128,6 +128,7 @@ async function validate({ id, center, height }) {
     check(sample(536,508)>sample(890,508) && sample(548,508)===0, 'porch rooms should have distinct lighting');
   } else if (id === 'bridge-study') {
     check(sample(980,720,1)>0 && sample(740,550,1)===0, 'water reflection must avoid the deck');
+    check(sample(1520,560,1)>0 && sample(1540,560,1)>0, "open water must reflect across the former boat position");
   }
   check(poster.meta.width === 1280 && poster.meta.height === 720, 'poster must be 1280×720');
   check(manifest.projection === 'flat' && manifest.horizon > .4 && manifest.horizon < .8,
