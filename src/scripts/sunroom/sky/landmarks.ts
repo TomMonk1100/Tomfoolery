@@ -230,7 +230,7 @@ export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   },
   {
     id: 'walker-derrick', viewId: 'town', label: 'Walker Street derrick',
-    caption: 'Downtown Breckenridge · Oil derrick and mural',
+    caption: 'Downtown Breckenridge · Oil derrick on Walker Street',
     centerAzDeg: 174, spanAzDeg: 16, baseAltDeg: -10, topAltDeg: 22,
     precisionClass: 'illustrative',
     isInteractive: true, occlusionOpaque: true,

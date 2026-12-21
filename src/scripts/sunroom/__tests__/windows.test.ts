@@ -58,7 +58,7 @@ describe('Fixed illustration framing', () => {
 
 it.each([[375,812],[390,700],[1280,720],[2560,1080]])('keeps the B in the downtown crop at %i by %i', (w,h) => {
   const frame = paintingFrame(w,h,'town');
-  expect(frame.x + frame.w * 388/1672).toBeGreaterThan(0);
-  expect(frame.x + frame.w * 424/1672).toBeLessThan(w);
-  expect(frame.y + frame.h * 128/940).toBeGreaterThan(0);
+  expect(frame.x + frame.w * 346/1672).toBeGreaterThan(0);
+  expect(frame.x + frame.w * 386/1672).toBeLessThan(w);
+  expect(frame.y + frame.h * 116/940).toBeGreaterThan(0);
 });

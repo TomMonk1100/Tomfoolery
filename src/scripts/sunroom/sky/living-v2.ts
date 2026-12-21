@@ -8,16 +8,16 @@ import { azAltToDir, projectDirection, type RectilinearCamera } from './camera-v
 export const LANDSCAPE_DETAILS = {
   windmill: { hub: [0.38, 0.38], baseY: 0.61 },
   ranchBarn: [896 / 1672, 535 / 940] as const,
-  burch: { center: [406 / 1672, 150 / 940], height: 43 / 940 },
+  burch: { center: [366 / 1672, 142 / 940], height: 43 / 940 },
   townBeacons: [
-    [534 / 1672, 157 / 940],
-    [1006 / 1672, 257 / 940],
+    [516 / 1672, 141 / 940],
+    [1054 / 1672, 365 / 940],
   ] as const,
   // Red-lens centers of the two Rose Ave signal heads, in source pixels; amber and green follow to the right.
   townSignals: {
-    heads: [[73.8, 614.9], [133.8, 617.3]] as const,
-    lensStep: [12.9, -0.3] as const,
-    lensRadius: 2.6,
+    heads: [[779.2, 636.5], [840, 638.5]] as const,
+    lensStep: [9.8, -0.1] as const,
+    lensRadius: 2.1,
   },
   homestead: {
     pets: [0.50, 0.76],
@@ -329,9 +329,10 @@ export class LivingBreckenridgeLayer {
         const airBoost = 1 + state.rainIntensity * 0.45 + state.overcastFactor * 0.18;
         // Restrained warm storefront air halation softening the glass-to-awning boundary
         for (const [u, v, wF, hF, str] of [
-          [0.30, 0.815, 0.085, 0.048, 0.052],
-          [0.502, 0.818, 0.036, 0.036, 0.034],
-          [0.778, 0.820, 0.044, 0.038, 0.042],
+          [0.275, 0.775, 0.060, 0.036, 0.046],
+          [0.115, 0.830, 0.070, 0.052, 0.046],
+          [0.770, 0.820, 0.060, 0.050, 0.046],
+          [0.610, 0.775, 0.028, 0.026, 0.032],
         ] as const) {
           const sp = point([u, v]);
           if (!sp.visible) continue;
@@ -352,11 +353,10 @@ export class LivingBreckenridgeLayer {
         }
         // Subtle warm storefront bounce across the dark Thurber brick lane (clear & rainy nights)
         for (const [u, rxF, str] of [
-          [0.30, 0.11, 0.062],
-          [0.21, 0.055, 0.036],
-          [0.502, 0.055, 0.038],
-          [0.778, 0.068, 0.048],
-          [0.935, 0.048, 0.026],
+          [0.24, 0.090, 0.050],
+          [0.36, 0.060, 0.030],
+          [0.68, 0.060, 0.034],
+          [0.78, 0.080, 0.048],
         ] as const) {
           const bp = point([u, 0.925]);
           if (!bp.visible) continue;
@@ -395,7 +395,7 @@ export class LivingBreckenridgeLayer {
         }
         // Faint vertical emerald neon reflection on wet brick beneath the Burch B during rain
         if (state.rainIntensity > 0.08 && stageNeon > 0.05) {
-          const np = point([406 / 1672, 0.935]);
+          const np = point([366 / 1672, 0.935]);
           if (np.visible) {
             const nrX = np.paintW * 0.018;
             const nrY = np.paintH * 0.056;
@@ -485,7 +485,7 @@ export class LivingBreckenridgeLayer {
       });
       addTarget('thurber-brick', 'landmark', point([.47,.94]), 45,
         'Walker Street', 'Three downtown blocks are paved with Thurber brick.');
-      addTarget('walker-derrick', 'landmark', point([1003/1672,440/940]), 36,
+      addTarget('walker-derrick', 'landmark', point([1054/1672,500/940]), 36,
         'Walker Street derrick', 'A reminder of Breckenridge’s oil boom.');
       const p = point(LANDSCAPE_DETAILS.burch.center);
       const bSize = p.paintH * LANDSCAPE_DETAILS.burch.height;
@@ -512,11 +512,11 @@ export class LivingBreckenridgeLayer {
         ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2);
         ctx.fill();
 
-        // Emerald neon spill clipped strictly BELOW the perspective parapet roofline (zero left-sky wedge).
-        const roofPt = point([412 / 1672, 190 / 940]);
-        const pL = point([336 / 1672, 218 / 940]);
-        const pC = point([384 / 1672, 177 / 940]);
-        const pR = point([560 / 1672, 185 / 940]);
+        // Emerald neon spill clipped strictly below the parapet roofline (zero left-sky wedge).
+        const roofPt = point([368 / 1672, 177 / 940]);
+        const pL = point([317 / 1672, 164 / 940]);
+        const pC = point([366 / 1672, 164 / 940]);
+        const pR = point([545 / 1672, 164 / 940]);
         if (roofPt.visible && pC.visible) {
           const rx = bSize * 1.75;
           const ry = bSize * 0.72;

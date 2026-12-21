@@ -14,94 +14,8 @@ const scenes = [
   ['town', 160, .75], ['homestead', 90, .48], ['ranch', 0, .51], ['bridge-study', 270, .47],
 ];
 
-// Pixel-verified Burch Hotel front facade columns (inner glass bounds inside brick recesses).
-const burchFrontCols = [
-  [415, 428], [467, 479], [499, 510], [531, 542], [562, 572], [607, 619],
-];
-// Exact top-of-glass y at Col 0 (x=421) and gentle right-hand perspective drop per row.
-const burchFrontRows = [
-  [319, 336, 0.042], [365, 382, 0.037], [410, 428, 0.032],
-  [454, 472, 0.026], [498, 517, 0.021], [543, 561, 0.016],
-  [587, 605, 0.011], [631, 650, 0.008], [676, 694, 0.005],
-];
-// Curated lit offices on the Burch front facade [row, col, baseLevel, blindFrac, lampSide].
-// Balanced golden-amber office hierarchy (82..130) with varied quiet and active desks.
-const burchLitFront = [
-  [0, 0, 108, 0.22, -1], [0, 5, 92, 0.35, 1],
-  [1, 0, 128, 0.14, 1],  [1, 4, 112, 0.28, -1],
-  [2, 1, 124, 0.18, -1], [2, 2, 100, 0.30, 1],
-  [3, 4, 118, 0.24, 1],  [3, 5, 94, 0.12, -1],
-  [5, 1, 130, 0.16, 1],  [5, 2, 108, 0.25, -1], [5, 3, 90, 0.34, 1],
-  [6, 0, 120, 0.20, -1], [6, 5, 104, 0.26, 1],
-  [7, 3, 116, 0.18, -1],
-  [8, 2, 86, 0.28, 1],
-];
-
-// Burch Hotel penthouse glass panes (5 individual panes strictly between verified mullions 480, 506, 530, 554).
-const burchPenthousePanes = [
-  [462, 478, 278, 302, 76],
-  [485, 503, 279, 303, 98],
-  [510, 528, 280, 304, 106],
-  [533, 551, 281, 305, 88],
-  [557, 573, 282, 305, 62],
-];
-
-// Perspective-calibrated Burch left-facade column centers & smooth half-widths [cx, hw, topRow0Y, botRow8Y]
-// (avoids half-res x+=2 parity aliasing across narrow foreshortened columns).
-const burchLeftCols = [
-  [326.5, 1.75, 357, 686], [336.0, 1.85, 350, 684], [345.0, 1.95, 344, 682],
-  [354.5, 2.05, 338, 680], [364.0, 2.15, 331, 678], [374.5, 2.30, 324, 676],
-];
-// Curated quiet lit offices on the left perspective facade [row, col, level].
-const burchLitLeft = [
-  [0, 3, 84], [0, 4, 96],
-  [2, 1, 80], [2, 5, 100],
-  [4, 3, 98], [4, 4, 88],
-  [5, 0, 78],
-  [6, 5, 104],
-  [7, 1, 84], [7, 2, 92],
-];
-
-// Curated 2nd-story windows across the middle & Rose Ave historic blocks.
-// [x0, x1, y0, y1, level, midMullionX, sashRailY, lampSide, shadeFrac]
-const upperShops = [
-  // Middle pale-stone building (2nd story double-hung sashes — varied cozy brightness)
-  [679, 688, 661, 697, 98, 0, 679, -0.15, 0.14],
-  [719, 728, 657, 694, 74, 0, 675, 0.18, 0.30],
-  // Middle cream-brick building (2nd story wide window)
-  [816, 836, 633, 674, 108, 827, 654, -0.18, 0.18],
-  // Rose Ave tan-brick block (Window 2 dark; varied lamp offset & shades so panes feel lived-in)
-  [1130, 1156, 613, 656, 104, 1142, 635, -0.22, 0.24],
-  [1233, 1265, 600, 649, 116, 1249, 624, 0.16, 0.12],
-  [1290, 1326, 594, 645, 92, 1308, 619, -0.14, 0.34],
-  // Orange-brick corner block (Windows 2 & 3 boarded; Window 4 is glazed only between its side boards)
-  [1379, 1403, 599, 651, 102, 1391, 625, 0.14, 0.22],
-  [1593, 1618, 579, 637, 108, 0, 608, -0.16, 0.16],
-];
-
-// Curated small-town evening ground-floor storefront bays (mix of warm focal shops & quiet/closed storefronts;
-// exact verified mullions & transoms, zero strip-mall blowout).
-// [x0, x1, y0, y1, level, mullionsX[], transomY, floorFadeY, floorMin]
-const storefrontBays = [
-  // Burch Bank left corner wrap bays (subtler side glow)
-  [319, 374, 730, 798, 76, [331, 345, 358], 746, 786, 0.52],
-  // Burch Bank front lobby left of double doors
-  [400, 484, 730, 800, 98, [425, 453], 745, 788, 0.56],
-  // Burch Bank front glass double entry doors + upper transom (warm focal entry; stops at x=523 before right jamb)
-  [489, 523, 730, 799, 110, [506], 745, 786, 0.58],
-  // Burch Bank front lobby right of double doors
-  [531, 606, 730, 800, 92, [554, 582], 745, 788, 0.54],
-  // (Far-left brick shop & middle green-awning shop intentionally closed/dark for authentic small-town rhythm)
-  // Middle narrow red-brick shop (quiet warm nightlight)
-  [745, 784, 736, 796, 68, [765], 752, 786, 0.48],
-  // Middle cream-brick gallery display window (verified mullions 834, 856)
-  [809, 872, 735, 796, 98, [834, 856], 751, 786, 0.54],
-  // Rose Ave dark-awning shop right bay & glass door (warm focal café/shop, clear of dark pickup)
-  [1258, 1339, 735, 799, 104, [1272, 1293, 1317], 750, 788, 0.56],
-  // Rose Ave white-awning corner shop (dim closing-time back light; fades cleanly behind iron railing y>=778)
-  [1508, 1580, 726, 792, 72, [1546], 743, 772, 0.14],
-  [1584, 1637, 724, 792, 72, [1603], 742, 772, 0.14],
-];
+// Bounds of the rooftop neon B in town.png.
+const burchSign = { x0: 346, x1: 386, y0: 116, y1: 164 };
 
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 function smoothstep(a, b, x) {
@@ -176,15 +90,14 @@ function decontaminateSilhouetteEdges(rgba, w, h) {
 
 /**
  * Box-blur selected channels of the half-res companion mask so normalBias (B) and porosity (A)
- * never produce razor-sharp rectangular shading bands (bounds-safe, strictly preserving B=0 neon sentinel).
+ * never produce razor-sharp rectangular shading bands (bounds-safe).
  */
-function smoothMaskChannels(mask, w, h, channels, preserveNeonB = false) {
+function smoothMaskChannels(mask, w, h, channels) {
   const src = new Uint8Array(mask);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const idx = (y * w + x) * 4;
       for (const ch of channels) {
-        if (ch === 2 && preserveNeonB && src[idx + 2] < 20) continue;
         let sum = 0, count = 0;
         for (let dy = -2; dy <= 2; dy++) {
           const ny = y + dy;
@@ -193,7 +106,6 @@ function smoothMaskChannels(mask, w, h, channels, preserveNeonB = false) {
             const nx = x + dx;
             if (nx < 0 || nx >= w) continue;
             const ni = (ny * w + nx) * 4;
-            if (ch === 2 && preserveNeonB && src[ni + 2] < 20) continue;
             sum += src[ni + ch];
             count++;
           }
@@ -311,132 +223,6 @@ function makeMask(id, pixels, petsOverlay = null) {
       }
     }
 
-    if (id === 'town') {
-      // Perspective-sloped Thurber brick street curb (higher on the left vanishing street, lower on the right).
-      const curbY = 800 + (x - 320) * 0.025;
-      const streetT = smoothstep(curbY - 18, curbY + 24, y);
-      mask[m + 3] = Math.round(152 + streetT * 64);
-
-      // Perspective-fitted Burch tower wall normals (tapered left wall x:318..384, main facade x:384..622, y:190..795).
-      const leftWallMinX = 316 + (795 - Math.min(795, y)) * 0.02;
-      if (x >= leftWallMinX && x < 384 && y >= 195 && y <= 798 && pixels[i + 3] > 220) mask[m + 2] = 78;
-      else if (x >= 384 && x <= 622 && y >= 195 && y <= 798 && pixels[i + 3] > 220) mask[m + 2] = 162;
-
-      // 1. Burch Penthouse: 5 exact calibrated glass panes strictly between mullions (no binary lum artifacts).
-      if (x >= 460 && x <= 576 && y >= 276 && y <= 307) {
-        for (const [l, ri, t, bt, lvl] of burchPenthousePanes) {
-          if (x >= l && x <= ri && y >= t && y <= bt) {
-            const u = (x - l) / Math.max(1, ri - l);
-            const v = (y - t) / Math.max(1, bt - t);
-            const edge = Math.min(1, (x - l + 1) / 2.5, (ri - x + 1) / 2.5, (y - t + 1) / 2.5, (bt - y + 1) / 2.5);
-            const ceilGlow = 0.72 + 0.34 * Math.exp(-((v - 0.34) ** 2) * 5.2) * (0.85 + 0.15 * Math.sin(u * Math.PI));
-            mask[m] = Math.max(mask[m], Math.round(lvl * ceilGlow * edge));
-          }
-        }
-      }
-
-      // 2. Burch Left Perspective Facade: perspective-true slanted openings with parity-free smooth width.
-      if (x >= 322 && x <= 379 && y >= 320 && y <= 702) {
-        for (const [row, col, lvl] of burchLitLeft) {
-          const [cx, hw, top0, bot8] = burchLeftCols[col];
-          const dx = Math.abs(x - cx);
-          if (dx > hw) continue;
-          const y0 = top0 + (row / 8) * (bot8 - top0);
-          const y1 = y0 + 18;
-          if (y >= y0 && y <= y1) {
-            const v = (y - y0) / 18;
-            const wx = clamp01(1.18 - dx / hw);
-            const lamp = 0.78 + 0.28 * Math.exp(-((v - 0.52) ** 2) * 4.0);
-            const edgeY = Math.min(1, (y - y0 + 1) / 2.5, (y1 - y + 1) / 2.5);
-            mask[m] = Math.max(mask[m], Math.round(lvl * lamp * wx * edgeY));
-          }
-        }
-      }
-
-      // 3. Burch Front Facade (9x6): exact pixel-calibrated recessed offices with smooth blinds & sill bounce.
-      if (x >= 410 && x <= 624 && y >= 316 && y <= 704) {
-        for (const [row, col, lvl, blindFrac, lampSide] of burchLitFront) {
-          const [l, ri] = burchFrontCols[col];
-          if (x < l - 2 || x > ri + 2) continue;
-          const [ry0, ry1, slope] = burchFrontRows[row];
-          const shift = Math.round(((l + ri) * 0.5 - 421) * slope);
-          const t = ry0 + shift, bt = ry1 + shift;
-          if (x >= l && x <= ri && y >= t && y <= bt) {
-            const u = (x - l) / Math.max(1, ri - l);
-            const v = (y - t) / Math.max(1, bt - t);
-            const edge = Math.min(1, (x - l + 1) / 2.2, (ri - x + 1) / 2.2, (y - t + 1) / 2.2, (bt - y + 1) / 2.2);
-            const lamp = 0.72 + 0.36 * Math.exp(-(((u - (0.5 + lampSide * 0.16)) ** 2) * 3.2 + ((v - 0.58) ** 2) * 3.8));
-            const blind = 0.58 + 0.42 * smoothstep(blindFrac - 0.10, blindFrac + 0.10, v);
-            mask[m] = Math.max(mask[m], Math.round(lvl * lamp * blind * edge));
-          } else if (y > bt && y <= bt + 5 && x >= l - 1 && x <= ri + 1) {
-            // Subtle Tier-1 warm limestone sill bounce directly beneath each lit tower office.
-            const sillFall = Math.exp(-(((y - bt) / 2.4) ** 2)) * (1 - Math.abs(x - (l + ri) * 0.5) / ((ri - l) * 0.72));
-            if (sillFall > 0.05) mask[m] = Math.max(mask[m], Math.round(20 * sillFall));
-          }
-        }
-      }
-
-      // 4. Second-story historic windows (middle & Rose Ave blocks): crisp wooden sash bars & subtle sill bounce.
-      if (y >= 578 && y <= 706) {
-        for (const [l, ri, t, bt, lvl, midX, railY, lampSide, shadeFrac] of upperShops) {
-          if (x >= l && x <= ri && y >= t && y <= bt) {
-            const u = (x - l) / Math.max(1, ri - l);
-            const v = (y - t) / Math.max(1, bt - t);
-            const edge = Math.min(1, (x - l + 1) / 2.5, (ri - x + 1) / 2.5, (y - t + 1) / 2.5, (bt - y + 1) / 2.5);
-            // Crisp dark wooden center mullion & horizontal meeting rail silhouettes.
-            const mullionAtten = midX > 0 && Math.abs(x - midX) <= 2 ? 0.12 : 1.0;
-            const railAtten = railY > 0 && Math.abs(y - railY) <= 1.5 ? 0.18 : 1.0;
-            const interior = 0.66 + 0.42 * Math.exp(-(((u - (0.5 + lampSide)) ** 2) * 2.4 + ((v - 0.58) ** 2) * 3.0));
-            const topShade = 0.68 + 0.32 * smoothstep(shadeFrac - 0.10, shadeFrac + 0.14, v);
-            mask[m] = Math.max(mask[m], Math.round(lvl * interior * topShade * edge * mullionAtten * railAtten));
-          } else if (y > bt && y <= bt + 6 && x >= l - 1 && x <= ri + 1) {
-            const sillFall = Math.exp(-(((y - bt) / 2.8) ** 2)) * (1 - Math.abs(x - (l + ri) * 0.5) / ((ri - l) * 0.75));
-            if (sillFall > 0.05) mask[m] = Math.max(mask[m], Math.round(22 * sillFall));
-          }
-        }
-      }
-
-      // 5. Full calibrated ground-floor storefronts (crisp metalwork, zero binary cutout jaggies — shader handles full-res lum).
-      if (y >= 722 && y <= 804) {
-        for (const [l, ri, t, bt, lvl, mullions, transomY, floorFadeY, floorMin] of storefrontBays) {
-          if (x >= l && x <= ri && y >= t && y <= bt) {
-            const u = (x - l) / Math.max(1, ri - l);
-            const v = (y - t) / Math.max(1, bt - t);
-            const edge = Math.min(1, (x - l + 1) / 2.8, (ri - x + 1) / 2.8, (y - t + 1) / 2.8, (bt - y + 1) / 2.8);
-            let frameAtten = 1.0;
-            for (const mx of mullions) {
-              if (Math.abs(x - mx) <= 2) frameAtten = Math.min(frameAtten, 0.08);
-            }
-            if (Math.abs(y - transomY) <= 1.5) frameAtten = Math.min(frameAtten, 0.12);
-            const pool = 0.66 + 0.38 * Math.exp(-(((u - 0.5) ** 2) * 1.6 + ((v - 0.36) ** 2) * 3.4));
-            const lowerSilhouette = y > floorFadeY ? 1.0 - (1.0 - floorMin) * smoothstep(floorFadeY, bt, y) : 1.0;
-            mask[m] = Math.max(mask[m], Math.round(lvl * pool * lowerSilhouette * edge * frameAtten));
-          }
-        }
-      }
-
-      // 6. Soft Tier-1 warm sidewalk & curb spill strictly in front of lit storefronts (fades cleanly to 0).
-      if (y >= 792 && y <= 862) {
-        const curbClip = smoothstep(792, 804, y);
-        let spill = 0;
-        // Burch bank entrance & sidewalk
-        spill = Math.max(spill, 34 * Math.exp(-(((x - 504) / 76) ** 2 + ((y - 807) / 14) ** 2)));
-        spill = Math.max(spill, 18 * Math.exp(-(((x - 348) / 36) ** 2 + ((y - 805) / 11) ** 2)));
-        // Middle cream gallery shop sidewalk
-        spill = Math.max(spill, 24 * Math.exp(-(((x - 840) / 42) ** 2 + ((y - 806) / 12) ** 2)));
-        // Rose Ave right lit shopfront sidewalk
-        spill = Math.max(spill, 28 * Math.exp(-(((x - 1300) / 54) ** 2 + ((y - 808) / 13) ** 2)));
-        // Corner shop under white awning (gentle spill behind iron railing)
-        spill = Math.max(spill, 12 * Math.exp(-(((x - 1565) / 52) ** 2 + ((y - 808) / 11) ** 2)));
-        if (spill > 0.5) {
-          mask[m] = Math.max(mask[m], Math.round(spill * curbClip));
-        }
-      }
-
-      // Reserve strict B=0 sentinel for the green glass tubing of the bank sign (town only).
-      if (x >= 388 && x <= 424 && y >= 128 && y <= 172 && pixels[i + 3] > 100 && g > r + 18) mask[m + 2] = 0;
-    }
-
     if (id === 'homestead') {
       // Sloped tin roof trapezoid (excludes oak canopy above the right eaves).
       const roofTopY = x < 340 ? 316 + (340 - x) * 0.52 : 316 + (x - 340) * 0.14;
@@ -493,7 +279,26 @@ function makeMask(id, pixels, petsOverlay = null) {
 
   if (id === 'bridge-study') fillBridgeWaterHoles(mask, pixels);
   // Feather B (normalBias) & A (porosity) to eliminate any sharp shading seams across surfaces.
-  smoothMaskChannels(mask, MW, MH, [2, 3], id === 'town');
+  smoothMaskChannels(mask, MW, MH, [2, 3]);
+  return mask;
+}
+
+/**
+ * Downtown's mask is drawn in the same perspective as the painting, so it ships as a source image
+ * (assets/sunroom/windows/town-mask.png, same channel contract). Only the neon sentinel is derived here.
+ */
+async function loadTownMask(art) {
+  const file = 'assets/sunroom/windows/town-mask.png';
+  const { data: mask, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (info.width !== MW || info.height !== MH) throw new Error(`${file} must be ${MW}x${MH}`);
+  // Keep every ordinary normal clear of the neon threshold, then reserve B=0 for the green sign tubing.
+  for (let i = 2; i < mask.length; i += 4) mask[i] = Math.max(32, Math.min(224, mask[i]));
+  smoothMaskChannels(mask, MW, MH, [2, 3]);
+  const { x0, x1, y0, y1 } = burchSign;
+  for (let y = y0; y <= y1; y += 2) for (let x = x0; x <= x1; x += 2) {
+    const i = (y * W + x) * 4;
+    if (art[i + 3] > 100 && art[i + 1] > art[i] + 18) mask[((y / 2) * MW + x / 2) * 4 + 2] = 0;
+  }
   return mask;
 }
 
@@ -502,23 +307,13 @@ for (const [id, center, horizon] of scenes) {
   const meta = await source.metadata();
   if (meta.width !== W || Math.abs(meta.height - H) > 1) throw new Error('Recalibrate anchors for ' + id);
   const pixels = await source.extract({ left: 0, top: 0, width: W, height: H }).ensureAlpha().raw().toBuffer();
-  const art = keyWhiteBackground(pixels, W, H, {
+  // town.png carries its own sky transparency; the other paintings sit on white paper.
+  const art = id === 'town' ? Buffer.from(pixels) : keyWhiteBackground(pixels, W, H, {
     borderLumMin: 234, borderChromaMax: 24, softFeatherBand: 20, keyInteriorHoles: true,
     holeLumMin: 240, holeChromaMax: 20, minHoleArea: 1, stripTinyIslands: 3, floodFromBottom: false,
   });
   // Preserve sunlit slivers in water, grasses and storefronts below the skyline.
   for (let i = Math.floor((horizon + .025) * H) * W * 4 + 3; i < art.length; i += 4) art[i] = 255;
-  if (id === 'town') {
-    // White lettering, awnings and headlights are paint, not sky holes.
-    for (let y = 320; y < H; y++) for (let x = 0; x < W; x++) {
-      const sign = x >= 179 && x <= 235 && y >= 595 && y <= 611; // Rose Ave blade
-      if (sign || (x > 1108 && y > 580) || (x >= 320 && x <= 618 && y > 320) ||
-          (x >= 320 && y > 632) || y > 743) {
-        const i = (y * W + x) * 4;
-        art[i] = pixels[i]; art[i + 1] = pixels[i + 1]; art[i + 2] = pixels[i + 2]; art[i + 3] = 255;
-      }
-    }
-  }
   let petsOverlay = null;
   if (id === 'homestead') {
     // Heal any white-bulb interior hole keyed inside the solid house wall / porch lantern (above y=horizon+0.025).
@@ -565,7 +360,7 @@ for (const [id, center, horizon] of scenes) {
   decontaminateSilhouetteEdges(art, W, H);
   // 16px RGB edge bleed keeps all WebGL mipmap levels free of white-paper fringe.
   bleedRgbIntoTransparent(art, W, H, 16);
-  const mask = makeMask(id, art, petsOverlay);
+  const mask = id === 'town' ? await loadTownMask(art) : makeMask(id, art, petsOverlay);
   const image = await sharp(art, { raw }).webp({ quality: 96, alphaQuality: 100, effort: 6 }).toFile(out + '/' + id + '.webp');
   const companion = await sharp(mask, { raw: { width: MW, height: MH, channels: 4 } }).png().toFile(out + '/' + id + '-mask.png');
   const sky = Buffer.from('<svg width="1672" height="940" xmlns="http://www.w3.org/2000/svg"><linearGradient id="a" x2="0" y2="1"><stop stop-color="#659ad1"/><stop offset="' + horizon + '" stop-color="#fae4c4"/></linearGradient><rect width="100%" height="100%" fill="url(#a)"/></svg>');
