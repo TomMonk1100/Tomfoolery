@@ -77,7 +77,7 @@ const ARTIFACT_DISPATCHES: Record<string, string> = {
 const PIP_POKE_LINES: readonly string[] = [
   'Scout’s guarding the porch and Theo’s supervising from the warm power brick.',
   'Pip’s Lab is humming—there’s a whole workshop of interactive toys down the hall.',
-  'Try dragging the Texas sun slider under the window to watch the room shadows shift.',
+  'Try opening Tools and dragging the Time of day slider to watch the room shadows shift.',
   'Everything on this desk opens into a real room. Pick up whatever catches the light.',
   'Bortle-3 skies out here in Breckenridge mean the Milky Way shows up right on cue after dusk.',
 ];

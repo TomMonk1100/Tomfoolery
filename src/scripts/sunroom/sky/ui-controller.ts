@@ -412,7 +412,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
       if (snap.issPasses.length === 0) {
         const li = document.createElement('li');
         li.className = 'sky-v2__empty';
-        li.textContent = 'No upcoming ISS passes above threshold in the next 24h.';
+        li.textContent = 'No upcoming ISS passes above threshold in the next 48h.';
         issListEl.appendChild(li);
       } else {
         for (const pass of snap.issPasses.slice(0, 3)) {
