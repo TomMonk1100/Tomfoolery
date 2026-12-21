@@ -15,7 +15,7 @@
   "albedo": "/images/sunroom/windows/town.webp",
   "mask": "/images/sunroom/windows/town-mask.png",
   "poster": "/images/sunroom/windows/town-poster.webp",
-  "albedoBytes": 405544,
-  "maskBytes": 31652,
-  "posterBytes": 102122
+  "albedoBytes": 406542,
+  "maskBytes": 31488,
+  "posterBytes": 103034
 }

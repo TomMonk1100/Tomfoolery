@@ -13,6 +13,12 @@ export const LANDSCAPE_DETAILS = {
     [534 / 1672, 157 / 940],
     [1006 / 1672, 257 / 940],
   ] as const,
+  // Red-lens centers of the two Rose Ave signal heads, in source pixels; amber and green follow to the right.
+  townSignals: {
+    heads: [[73.8, 614.9], [133.8, 617.3]] as const,
+    lensStep: [12.9, -0.3] as const,
+    lensRadius: 2.6,
+  },
   homestead: {
     pets: [0.50, 0.76],
     theo: [0.464, 0.794],
@@ -409,10 +415,12 @@ export class LivingBreckenridgeLayer {
         ctx.restore();
       }
 
-      for (const [x, y] of [[1186, 487], [1336, 501]]) {
-        const lamp = point([(x + lens * 19.5) / 1672, (y + lens * 1.6) / 940]);
+      const { heads, lensStep, lensRadius } = LANDSCAPE_DETAILS.townSignals;
+      for (const [x, y] of heads) {
+        const lampU = (x + lens * lensStep[0]) / 1672;
+        const lamp = point([lampU, (y + lens * lensStep[1]) / 940]);
         if (!lamp.visible) continue;
-        const r = lamp.paintW * 3.8 / 1672;
+        const r = lamp.paintW * lensRadius / 1672;
         // Wide visor-offset atmospheric scatter (shifted slightly downward by hood visor)
         const wideR = r * 5.2 * (1 + state.rainIntensity * 0.55 + state.overcastFactor * 0.25);
         const wide = ctx.createRadialGradient(lamp.x, lamp.y + r * 0.35, 0, lamp.x, lamp.y + r * 0.35, wideR);
@@ -435,7 +443,7 @@ export class LivingBreckenridgeLayer {
 
         // Vertically elongated specular traffic-light reflection column on wet Thurber brick courses.
         if (wetSheen > 0.03) {
-          const brick = point([(x + lens * 19.5) / 1672, 0.935]);
+          const brick = point([lampU, 0.935]);
           if (brick.visible) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';

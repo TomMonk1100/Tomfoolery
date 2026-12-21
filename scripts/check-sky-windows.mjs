@@ -138,7 +138,7 @@ async function validate({ id, center, height }) {
   if (id === 'town') {
     check(sample(410,760)>0 && sample(422,328)>0, 'Walker Street glazing and bank windows should light at dusk');
     check(sample(494,290)>60 && sample(582,290)===0, 'Burch penthouse glass lights cleanly without brick bleed');
-    check(sample(1298,598)>25 && sample(1298,628)>55 && sample(1576,622)>55 && sample(1590,608)===0, 'Rose Ave upper windows stay unclipped on both sides of the green pole');
+    check(sample(1298,598)>25 && sample(1298,628)>55 && sample(1606,622)>55 && sample(1582,608)===0, 'corner-block upper windows light only their glass, not the side boards');
     check(sample(392,146,2)===0 && sample(400,142,2)===128, 'B neon stays inside the tube');
     check(sample(350,450,2)>=32 && sample(500,450,2)>=128, 'facade normals stay outside the neon sentinel');
     check(sample(834,894)===0, 'street should stay unlit');

@@ -74,10 +74,9 @@ const upperShops = [
   [1130, 1156, 613, 656, 104, 1142, 635, -0.22, 0.24],
   [1233, 1265, 600, 649, 116, 1249, 624, 0.16, 0.12],
   [1290, 1326, 594, 645, 92, 1308, 619, -0.14, 0.34],
-  // Rose Ave orange-brick block (Windows 2 & 3 boarded; Window 4 cleanly spans behind green pole x=1583..1600)
+  // Orange-brick corner block (Windows 2 & 3 boarded; Window 4 is glazed only between its side boards)
   [1379, 1403, 599, 651, 102, 1391, 625, 0.14, 0.22],
-  [1572, 1581, 583, 637, 104, 0, 608, 0.20, 0.16],
-  [1602, 1631, 581, 637, 108, 0, 607, -0.16, 0.16],
+  [1593, 1618, 579, 637, 108, 0, 608, -0.16, 0.16],
 ];
 
 // Curated small-town evening ground-floor storefront bays (mix of warm focal shops & quiet/closed storefronts;
@@ -101,7 +100,7 @@ const storefrontBays = [
   [1258, 1339, 735, 799, 104, [1272, 1293, 1317], 750, 788, 0.56],
   // Rose Ave white-awning corner shop (dim closing-time back light; fades cleanly behind iron railing y>=778)
   [1508, 1580, 726, 792, 72, [1546], 743, 772, 0.14],
-  [1602, 1637, 724, 792, 72, [], 742, 772, 0.14],
+  [1584, 1637, 724, 792, 72, [1603], 742, 772, 0.14],
 ];
 
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
@@ -512,7 +511,7 @@ for (const [id, center, horizon] of scenes) {
   if (id === 'town') {
     // White lettering, awnings and headlights are paint, not sky holes.
     for (let y = 320; y < H; y++) for (let x = 0; x < W; x++) {
-      const sign = x >= 1453 && x <= 1515 && y >= 498 + .12 * (x - 1453) && y <= 518 + .12 * (x - 1453);
+      const sign = x >= 179 && x <= 235 && y >= 595 && y <= 611; // Rose Ave blade
       if (sign || (x > 1108 && y > 580) || (x >= 320 && x <= 618 && y > 320) ||
           (x >= 320 && y > 632) || y > 743) {
         const i = (y * W + x) * 4;
