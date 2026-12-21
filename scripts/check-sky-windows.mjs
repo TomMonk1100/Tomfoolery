@@ -128,7 +128,7 @@ async function validate({ id, center, height }) {
       const idx = (my * mask.meta.width + mx) * 4;
       if (rgba[idx + 3] < 50) badPorosity++;
       if (rgba[idx + 2] < 25) {
-        const inBurchSign = id === 'town' && mx >= 190 && mx <= 216 && my >= 60 && my <= 90;
+        const inBurchSign = id === 'town' && mx >= 569 && mx <= 589 && my >= 70 && my <= 94;
         if (!inBurchSign) strayNeon++;
       }
     }
@@ -136,11 +136,14 @@ async function validate({ id, center, height }) {
   check(strayNeon === 0, `${id} mask has ${strayNeon} stray B<25 pixel(s) outside the Burch neon B`);
   check(badPorosity === 0, `${id} mask has ${badPorosity} corrupted porosity pixel(s) with A<50`);
   if (id === 'town') {
-    check(sample(410,760)>0 && sample(422,328)>0, 'Walker Street glazing and bank windows should light at dusk');
-    check(sample(494,290)>60 && sample(582,290)===0, 'Burch penthouse glass lights cleanly without brick bleed');
-    check(sample(1298,598)>25 && sample(1298,628)>55 && sample(1576,622)>55 && sample(1590,608)===0, 'Rose Ave upper windows stay unclipped on both sides of the green pole');
-    check(sample(392,146,2)===0 && sample(400,142,2)===128, 'B neon stays inside the tube');
-    check(sample(350,450,2)>=32 && sample(500,450,2)>=128, 'facade normals stay outside the neon sentinel');
+    check(sample(1190,730)>0, 'bank lobby should light at dusk');
+    check(sample(1120,366)>60 && sample(1120,410)===0, 'Burch tower offices light individually');
+    check(sample(1465,765)>40 && sample(1525,740)===0, "Neri's front window lights without spilling onto the white brick");
+    check(sample(1535,610)>20 && sample(1535,610)<80, "Neri's sign should glow softly");
+    check(sample(1062,450,2)>=32 && sample(1230,450,2)>=128, 'facade normals stay outside the neon sentinel');
+    let tube = 0;
+    for (let y = 140; y <= 188; y += 2) for (let x = 1138; x <= 1178; x += 2) if (sample(x, y, 2) === 0) tube++;
+    check(tube > 60 && tube < 320, `neon sentinel should cover only the B tubing (${tube} samples)`);
     check(sample(834,894)===0, 'street should stay unlit');
   } else if (id === 'homestead') {
     const albRgba = await sharp(albedo.file).ensureAlpha().raw().toBuffer();

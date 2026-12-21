@@ -8,11 +8,19 @@ import { azAltToDir, projectDirection, type RectilinearCamera } from './camera-v
 export const LANDSCAPE_DETAILS = {
   windmill: { hub: [0.38, 0.38], baseY: 0.61 },
   ranchBarn: [896 / 1672, 535 / 940] as const,
-  burch: { center: [406 / 1672, 150 / 940], height: 43 / 940 },
+  burch: { center: [1158 / 1672, 165 / 940], height: 43 / 940 },
   townBeacons: [
-    [534 / 1672, 157 / 940],
-    [1006 / 1672, 257 / 940],
+    [1251 / 1672, 163 / 940],
+    [634 / 1672, 365 / 940],
   ] as const,
+  // Red-lens centers of the two Walker Street signal heads, in source pixels; amber and green follow to the right.
+  // Cross heads serve Breckenridge Avenue. They are seen edge-on, so each shows one glint of its current color.
+  townSignals: {
+    heads: [[906, 637.5], [954.2, 637.5]] as const,
+    crossHeads: [[726, 638.7], [716.2, 634.3], [1092.4, 628.5], [1107.4, 623.3]] as const,
+    lensStep: [9.9, 0] as const,
+    lensRadius: 2.5,
+  },
   homestead: {
     pets: [0.50, 0.76],
     theo: [0.464, 0.794],
@@ -306,10 +314,11 @@ export class LivingBreckenridgeLayer {
     }
 
     if (landscapeAlpha > 0.01 && viewId === 'town') {
-      // The paired Rose Avenue signal heads share one illustrative cycle.
+      // One illustrative cycle runs the 4-way: Breckenridge Avenue is red while Walker Street is green or amber.
       const phase = prefersReducedMotion ? 0 : animTimeSec % 68;
       const lens = phase < 34 ? 2 : phase < 38 ? 1 : 0;
       const rgb = ['255,65,36', '255,183,34', '52,238,152'][lens];
+      const crossRgb = phase < 38 ? '255,65,36' : phase < 64 ? '52,238,152' : '255,183,34';
       const coreRgb = ['255,222,208', '255,244,198', '212,255,236'][lens];
       const wetSheen = state.rainIntensity > 0.06
         ? clamp01(state.rainIntensity * (0.45 + 0.55 * nightW))
@@ -323,9 +332,14 @@ export class LivingBreckenridgeLayer {
         const airBoost = 1 + state.rainIntensity * 0.45 + state.overcastFactor * 0.18;
         // Restrained warm storefront air halation softening the glass-to-awning boundary
         for (const [u, v, wF, hF, str] of [
-          [0.30, 0.815, 0.085, 0.048, 0.052],
-          [0.502, 0.818, 0.036, 0.036, 0.034],
-          [0.778, 0.820, 0.044, 0.038, 0.042],
+          [0.700, 0.775, 0.045, 0.034, 0.044],
+          [0.757, 0.790, 0.036, 0.038, 0.036],
+          [0.815, 0.715, 0.036, 0.040, 0.046],
+          [0.875, 0.812, 0.036, 0.044, 0.042],
+          [0.975, 0.830, 0.040, 0.054, 0.046],
+          [0.240, 0.815, 0.060, 0.046, 0.042],
+          [0.060, 0.830, 0.060, 0.056, 0.042],
+          [0.400, 0.775, 0.028, 0.026, 0.032],
         ] as const) {
           const sp = point([u, v]);
           if (!sp.visible) continue;
@@ -346,11 +360,10 @@ export class LivingBreckenridgeLayer {
         }
         // Subtle warm storefront bounce across the dark Thurber brick lane (clear & rainy nights)
         for (const [u, rxF, str] of [
-          [0.30, 0.11, 0.062],
-          [0.21, 0.055, 0.036],
-          [0.502, 0.055, 0.038],
-          [0.778, 0.068, 0.048],
-          [0.935, 0.048, 0.026],
+          [0.78, 0.090, 0.050],
+          [0.68, 0.060, 0.032],
+          [0.36, 0.060, 0.032],
+          [0.26, 0.080, 0.046],
         ] as const) {
           const bp = point([u, 0.925]);
           if (!bp.visible) continue;
@@ -389,7 +402,7 @@ export class LivingBreckenridgeLayer {
         }
         // Faint vertical emerald neon reflection on wet brick beneath the Burch B during rain
         if (state.rainIntensity > 0.08 && stageNeon > 0.05) {
-          const np = point([406 / 1672, 0.935]);
+          const np = point([1158 / 1672, 0.935]);
           if (np.visible) {
             const nrX = np.paintW * 0.018;
             const nrY = np.paintH * 0.056;
@@ -409,10 +422,23 @@ export class LivingBreckenridgeLayer {
         ctx.restore();
       }
 
-      for (const [x, y] of [[1186, 487], [1336, 501]]) {
-        const lamp = point([(x + lens * 19.5) / 1672, (y + lens * 1.6) / 940]);
+      const { heads, crossHeads, lensStep, lensRadius } = LANDSCAPE_DETAILS.townSignals;
+      for (const [x, y] of crossHeads) {
+        const lamp = point([x / 1672, y / 940]);
         if (!lamp.visible) continue;
-        const r = lamp.paintW * 3.8 / 1672;
+        const r = lamp.paintW * lensRadius * 1.5 / 1672;
+        const glint = ctx.createRadialGradient(lamp.x, lamp.y, 0, lamp.x, lamp.y, r);
+        glint.addColorStop(0, `rgba(${crossRgb},${(0.55 + 0.35 * nightW).toFixed(3)})`);
+        glint.addColorStop(0.35, `rgba(${crossRgb},${(0.20 + 0.18 * nightW).toFixed(3)})`);
+        glint.addColorStop(1, `rgba(${crossRgb},0)`);
+        ctx.fillStyle = glint;
+        ctx.fillRect(lamp.x - r, lamp.y - r, r * 2, r * 2);
+      }
+      for (const [x, y] of heads) {
+        const lampU = (x + lens * lensStep[0]) / 1672;
+        const lamp = point([lampU, (y + lens * lensStep[1]) / 940]);
+        if (!lamp.visible) continue;
+        const r = lamp.paintW * lensRadius / 1672;
         // Wide visor-offset atmospheric scatter (shifted slightly downward by hood visor)
         const wideR = r * 5.2 * (1 + state.rainIntensity * 0.55 + state.overcastFactor * 0.25);
         const wide = ctx.createRadialGradient(lamp.x, lamp.y + r * 0.35, 0, lamp.x, lamp.y + r * 0.35, wideR);
@@ -435,7 +461,7 @@ export class LivingBreckenridgeLayer {
 
         // Vertically elongated specular traffic-light reflection column on wet Thurber brick courses.
         if (wetSheen > 0.03) {
-          const brick = point([(x + lens * 19.5) / 1672, 0.935]);
+          const brick = point([lampU, 0.935]);
           if (brick.visible) {
             ctx.save();
             ctx.globalCompositeOperation = 'lighter';
@@ -477,8 +503,12 @@ export class LivingBreckenridgeLayer {
       });
       addTarget('thurber-brick', 'landmark', point([.47,.94]), 45,
         'Walker Street', 'Three downtown blocks are paved with Thurber brick.');
-      addTarget('walker-derrick', 'landmark', point([1003/1672,440/940]), 36,
+      addTarget('walker-derrick', 'landmark', point([634/1672,500/940]), 36,
         'Walker Street derrick', 'A reminder of Breckenridge’s oil boom.');
+      addTarget('neris-courtyard', 'landmark', point([1500/1672,600/940]), 60,
+        "Neri's Courtyard", 'Bar and grill at 223 West Walker, with a fountain and string lights in the courtyard next door.');
+      addTarget('bertie-and-olif', 'landmark', point([1250/1672,700/940]), 32,
+        'Bertie & Olif', 'The boutique at 207 West Walker Street.');
       const p = point(LANDSCAPE_DETAILS.burch.center);
       const bSize = p.paintH * LANDSCAPE_DETAILS.burch.height;
       if (p.visible && stageNeon > 0.01) {
@@ -504,11 +534,11 @@ export class LivingBreckenridgeLayer {
         ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2);
         ctx.fill();
 
-        // Emerald neon spill clipped strictly BELOW the perspective parapet roofline (zero left-sky wedge).
-        const roofPt = point([412 / 1672, 190 / 940]);
-        const pL = point([336 / 1672, 218 / 940]);
-        const pC = point([384 / 1672, 177 / 940]);
-        const pR = point([560 / 1672, 185 / 940]);
+        // Emerald neon spill clipped strictly below the parapet roofline (zero left-sky wedge).
+        const roofPt = point([1158 / 1672, 200 / 940]);
+        const pL = point([1100 / 1672, 187 / 940]);
+        const pC = point([1158 / 1672, 187 / 940]);
+        const pR = point([1322 / 1672, 187 / 940]);
         if (roofPt.visible && pC.visible) {
           const rx = bSize * 1.75;
           const ry = bSize * 0.72;
