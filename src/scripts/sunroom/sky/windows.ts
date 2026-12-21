@@ -44,6 +44,6 @@ export function paintingFrame(width: number, height: number, viewId?: SceneViewI
   const w = Math.max(width, height * 16 / 9);
   const h = w * 9 / 16;
   // Keep the bank, rooftop B and the 200 block shops in the portrait crop of Walker Street.
-  if (viewId === 'town') return { x: (width - w) * .815, y: (height - h) * .45, w, h };
+  if (viewId === 'town') return { x: (width - w) * .87, y: (height - h) * .45, w, h };
   return { x: (width - w) / 2, y: (height - h) * .63, w, h };
 }

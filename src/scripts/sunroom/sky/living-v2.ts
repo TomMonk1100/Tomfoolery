@@ -13,11 +13,13 @@ export const LANDSCAPE_DETAILS = {
     [1251 / 1672, 163 / 940],
     [634 / 1672, 365 / 940],
   ] as const,
-  // Red-lens centers of the two Rose Ave signal heads, in source pixels; amber and green follow to the right.
+  // Red-lens centers of the two Walker Street signal heads, in source pixels; amber and green follow to the right.
+  // Cross heads serve Breckenridge Avenue. They are seen edge-on, so each shows one glint of its current color.
   townSignals: {
-    heads: [[819.6, 641.5], [873.5, 640]] as const,
-    lensStep: [10.2, -0.2] as const,
-    lensRadius: 2.1,
+    heads: [[906, 637.5], [954.2, 637.5]] as const,
+    crossHeads: [[726, 638.7], [716.2, 634.3], [1092.4, 628.5], [1107.4, 623.3]] as const,
+    lensStep: [9.9, 0] as const,
+    lensRadius: 2.5,
   },
   homestead: {
     pets: [0.50, 0.76],
@@ -312,10 +314,11 @@ export class LivingBreckenridgeLayer {
     }
 
     if (landscapeAlpha > 0.01 && viewId === 'town') {
-      // The paired Rose Avenue signal heads share one illustrative cycle.
+      // One illustrative cycle runs the 4-way: Breckenridge Avenue is red while Walker Street is green or amber.
       const phase = prefersReducedMotion ? 0 : animTimeSec % 68;
       const lens = phase < 34 ? 2 : phase < 38 ? 1 : 0;
       const rgb = ['255,65,36', '255,183,34', '52,238,152'][lens];
+      const crossRgb = phase < 38 ? '255,65,36' : phase < 64 ? '52,238,152' : '255,183,34';
       const coreRgb = ['255,222,208', '255,244,198', '212,255,236'][lens];
       const wetSheen = state.rainIntensity > 0.06
         ? clamp01(state.rainIntensity * (0.45 + 0.55 * nightW))
@@ -331,8 +334,9 @@ export class LivingBreckenridgeLayer {
         for (const [u, v, wF, hF, str] of [
           [0.700, 0.775, 0.045, 0.034, 0.044],
           [0.757, 0.790, 0.036, 0.038, 0.036],
-          [0.838, 0.720, 0.050, 0.050, 0.050],
-          [0.921, 0.820, 0.060, 0.050, 0.046],
+          [0.815, 0.715, 0.036, 0.040, 0.046],
+          [0.875, 0.812, 0.036, 0.044, 0.042],
+          [0.975, 0.830, 0.040, 0.054, 0.046],
           [0.240, 0.815, 0.060, 0.046, 0.042],
           [0.060, 0.830, 0.060, 0.056, 0.042],
           [0.400, 0.775, 0.028, 0.026, 0.032],
@@ -418,7 +422,18 @@ export class LivingBreckenridgeLayer {
         ctx.restore();
       }
 
-      const { heads, lensStep, lensRadius } = LANDSCAPE_DETAILS.townSignals;
+      const { heads, crossHeads, lensStep, lensRadius } = LANDSCAPE_DETAILS.townSignals;
+      for (const [x, y] of crossHeads) {
+        const lamp = point([x / 1672, y / 940]);
+        if (!lamp.visible) continue;
+        const r = lamp.paintW * lensRadius * 1.5 / 1672;
+        const glint = ctx.createRadialGradient(lamp.x, lamp.y, 0, lamp.x, lamp.y, r);
+        glint.addColorStop(0, `rgba(${crossRgb},${(0.55 + 0.35 * nightW).toFixed(3)})`);
+        glint.addColorStop(0.35, `rgba(${crossRgb},${(0.20 + 0.18 * nightW).toFixed(3)})`);
+        glint.addColorStop(1, `rgba(${crossRgb},0)`);
+        ctx.fillStyle = glint;
+        ctx.fillRect(lamp.x - r, lamp.y - r, r * 2, r * 2);
+      }
       for (const [x, y] of heads) {
         const lampU = (x + lens * lensStep[0]) / 1672;
         const lamp = point([lampU, (y + lens * lensStep[1]) / 940]);
@@ -490,9 +505,9 @@ export class LivingBreckenridgeLayer {
         'Walker Street', 'Three downtown blocks are paved with Thurber brick.');
       addTarget('walker-derrick', 'landmark', point([634/1672,500/940]), 36,
         'Walker Street derrick', 'A reminder of Breckenridge’s oil boom.');
-      addTarget('neris-courtyard', 'landmark', point([1400/1672,700/940]), 36,
-        "Neri's Courtyard", 'Fountain, red umbrellas and string lights beside the old Bealls building.');
-      addTarget('bertie-and-olif', 'landmark', point([1266/1672,725/940]), 32,
+      addTarget('neris-courtyard', 'landmark', point([1500/1672,600/940]), 60,
+        "Neri's Courtyard", 'Bar and grill at 223 West Walker, with a fountain and string lights in the courtyard next door.');
+      addTarget('bertie-and-olif', 'landmark', point([1250/1672,700/940]), 32,
         'Bertie & Olif', 'The boutique at 207 West Walker Street.');
       const p = point(LANDSCAPE_DETAILS.burch.center);
       const bSize = p.paintH * LANDSCAPE_DETAILS.burch.height;

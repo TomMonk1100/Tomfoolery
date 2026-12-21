@@ -67,7 +67,7 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     category: 'first-five',
     anchorId: 'walker-oaks-sw',
     cue: 'Over the rooftops',
-    caption: 'Watch for swallows above the bank. Across Rose Avenue, the old oil derrick recalls the boom years.',
+    caption: 'Watch for swallows above the bank. Across Breckenridge Avenue, the old oil derrick recalls the boom years.',
     reducedMotionText: 'Over the rooftops.',
     minSunAltDeg: 2,
     maxRainIntensity: 0.25,

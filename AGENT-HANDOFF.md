@@ -174,7 +174,7 @@ See `docs/plans/site/sky-fixed-scenes.md` for art direction and references.
 |---|---|---|---|---|
 | `ranch` | Ranch | `0°` (N) | `0.51` | Open pasture, red hay barn, animated Canvas 2D stock windmill, Polaris view |
 | `homestead` | Homestead | `90°` (E) | `0.48` | Limestone ranch house, porch lantern + moth, Scout & Theo, butterfly, fireflies; frames sunrise |
-| `town` | Downtown | `160°` (SSE) | `0.75` | Walker Street Thurber brick, former Burch Hotel + emerald `B`, oil derrick, Rose Ave signals |
+| `town` | Downtown | `160°` (SSE) | `0.75` | Walker Street Thurber brick, former Burch Hotel + emerald `B`, oil derrick, 4-way signal at Breckenridge Ave |
 | `bridge-study` | Hubbard Creek | `270°` (W) | `0.47` | US-180 Mile-Long Bridge over reservoir, passing car, fish rises, water tower; **shifted from 290° to 270° on Dec 21** so both winter (~242°) and summer (~298°) sunsets set inside the frame |
 
 ### Architecture & Dec 21, 2026 changes (handoff for following agents)
