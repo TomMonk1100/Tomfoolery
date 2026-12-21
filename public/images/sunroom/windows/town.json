@@ -1,5 +1,5 @@
 {
-  "version": "fixed-windows-2",
+  "version": "fixed-windows-3",
   "projection": "flat",
   "viewId": "town",
   "horizon": 0.75,
@@ -15,7 +15,7 @@
   "albedo": "/images/sunroom/windows/town.webp",
   "mask": "/images/sunroom/windows/town-mask.png",
   "poster": "/images/sunroom/windows/town-poster.webp",
-  "albedoBytes": 407136,
-  "maskBytes": 16153,
-  "posterBytes": 101896
+  "albedoBytes": 405544,
+  "maskBytes": 20288,
+  "posterBytes": 102122
 }

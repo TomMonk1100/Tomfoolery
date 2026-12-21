@@ -25,4 +25,15 @@ describe('GLSL ES 3.00 portability guard (v2 shaders)', () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it('guards pow() bases against literal 0.0 to avoid ANGLE/mobile NaN', () => {
+    const violations: string[] = [];
+    const rx = /pow\s*\(\s*max\s*\([^,]+,\s*0(?:\.0+)?\s*\)/g;
+    for (const file of files) {
+      const src = fs.readFileSync(file, 'utf8');
+      const hits = src.match(rx) ?? [];
+      for (const h of hits) violations.push(`${path.basename(file)}: ${h}`);
+    }
+    expect(violations).toEqual([]);
+  });
 });

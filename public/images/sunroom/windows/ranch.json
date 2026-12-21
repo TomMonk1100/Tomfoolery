@@ -1,5 +1,5 @@
 {
-  "version": "fixed-windows-2",
+  "version": "fixed-windows-3",
   "projection": "flat",
   "viewId": "ranch",
   "horizon": 0.51,
@@ -15,7 +15,7 @@
   "albedo": "/images/sunroom/windows/ranch.webp",
   "mask": "/images/sunroom/windows/ranch-mask.png",
   "poster": "/images/sunroom/windows/ranch-poster.webp",
-  "albedoBytes": 517360,
-  "maskBytes": 10948,
-  "posterBytes": 141294
+  "albedoBytes": 513432,
+  "maskBytes": 13476,
+  "posterBytes": 140938
 }

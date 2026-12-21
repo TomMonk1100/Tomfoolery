@@ -120,8 +120,24 @@ async function validate({ id, center, height }) {
   check(mask.meta.width === 836 && mask.meta.height === height / 2, 'mask must be half-resolution');
   const rgba = await sharp(mask.file).ensureAlpha().raw().toBuffer();
   const sample = (x,y,c=0) => rgba[(Math.floor(y/2)*mask.meta.width + Math.floor(x/2))*4+c];
+  // Guard against OOB blur corruption along mask borders (no stray B<25 neon sentinels or A<50 holes).
+  let strayNeon = 0;
+  let badPorosity = 0;
+  for (let my = 0; my < mask.meta.height; my++) {
+    for (let mx = 0; mx < mask.meta.width; mx++) {
+      const idx = (my * mask.meta.width + mx) * 4;
+      if (rgba[idx + 3] < 50) badPorosity++;
+      if (rgba[idx + 2] < 25) {
+        const inBurchSign = id === 'town' && mx >= 190 && mx <= 216 && my >= 60 && my <= 90;
+        if (!inBurchSign) strayNeon++;
+      }
+    }
+  }
+  check(strayNeon === 0, `${id} mask has ${strayNeon} stray B<25 pixel(s) outside the Burch neon B`);
+  check(badPorosity === 0, `${id} mask has ${badPorosity} corrupted porosity pixel(s) with A<50`);
   if (id === 'town') {
     check(sample(410,760)>0 && sample(422,328)>0, 'Walker Street glazing and bank windows should light at dusk');
+    check(sample(1306,596)>0, 'Rose Ave upper-story windows should stay unclipped above y=604');
     check(sample(392,146,2)===0 && sample(400,142,2)===128, 'B neon stays inside the tube');
     check(sample(350,450,2)>=32 && sample(500,450,2)>=128, 'facade normals stay outside the neon sentinel');
     check(sample(834,894)===0, 'street should stay unlit');

@@ -59,6 +59,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
   } catch { /* Storage can be unavailable. */ }
   let activeDrawer: 'tonight' | 'notes' | 'settings' | null = null;
   let wakeLockSentinel: WakeLockSentinel | null = null;
+  let wakePending = false;
   let atmosphereSuspended = false;
 
   const setAtmosphereSuspended = (next: boolean) => {
@@ -113,14 +114,14 @@ function mountSkyWindow(root: HTMLElement): () => void {
 
   // Populate static Field Notes drawer (zero popups — calm still study index!)
   let toastTimer: number | null = null;
-  const showToast = (msg: string) => {
-    if (!toastEl || !controlsRevealed) return;
+  const showToast = (msg: string, allowInQuiet = false, durationMs = 3400) => {
+    if (!toastEl || (!controlsRevealed && !allowInQuiet)) return;
     toastEl.textContent = msg;
     toastEl.hidden = false;
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => {
       toastEl.hidden = true;
-    }, 3400);
+    }, durationMs);
   };
 
   let engine: SkyWindowEngine;
@@ -178,14 +179,13 @@ function mountSkyWindow(root: HTMLElement): () => void {
     }
     if (settleOverlay) settleOverlay.hidden = controlsRevealed || settleDisplayMode === 'view';
     if (settleNext) settleNext.hidden = settleDisplayMode !== 'clock-next';
-    if (toastEl && !controlsRevealed) toastEl.hidden = true;
     if (hoverChipEl && !controlsRevealed) hoverChipEl.hidden = true;
     settleBtn?.setAttribute('aria-pressed', String(!controlsRevealed));
     const label = q('[data-sky-hide-label]');
     if (label) label.textContent = 'Hide controls';
     else if (settleBtn) settleBtn.textContent = 'Hide controls';
     if (!controlsRevealed) {
-      livingCanvas.setAttribute('aria-label', 'Illustrated sky scene. Click or press C to show controls.');
+      livingCanvas.setAttribute('aria-label', 'Illustrated sky scene. Click or press Enter, Space, or C to show controls.');
     } else {
       livingCanvas.setAttribute('aria-label', `${VIEW_LABELS[displayedView ?? 'town']} illustrated window. Press C to hide controls.`);
     }
@@ -218,7 +218,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (focusButton) window.requestAnimationFrame(() => settleBtn?.focus());
   };
 
-  const hideControls = () => {
+  const hideControls = (showHint = true) => {
     if (!isExpanded && variant === 'inline') setExpanded(true);
     setTools(false);
     if (activeDrawer) setDrawer(null);
@@ -227,14 +227,21 @@ function mountSkyWindow(root: HTMLElement): () => void {
     // Move focus before making the controls inert.
     if (chromeEl?.contains(document.activeElement) || toolsPanel?.contains(document.activeElement)) livingCanvas.focus();
     syncSettleClasses();
+    if (showHint) showToast('Controls hidden — click or press C to bring them back.', true, 2600);
   };
 
-  // A deliberate click on the scene restores the hidden controls.
+  // A deliberate click or keyboard Enter/Space on the scene restores hidden controls.
   root.addEventListener('click', (e) => {
     if (controlsRevealed || e.target !== livingCanvas) return;
     e.stopPropagation();
     revealControls();
   }, { capture: true, signal });
+  livingCanvas.addEventListener('keydown', (e) => {
+    if (!controlsRevealed && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      revealControls(true);
+    }
+  }, { signal });
   document.addEventListener('pointerdown', (e) => {
     if (toolsPanel && !toolsPanel.hidden && !toolsPanel.contains(e.target as Node) && !toolsToggle?.contains(e.target as Node)) {
       setTools(false);
@@ -343,13 +350,24 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (statusSub) {
       statusSub.textContent = `${snap.sceneCaption} · ${snap.weatherSummary}`;
     }
-    if (clockEl) clockEl.textContent = snap.localTimeText;
-    if (weatherEl) weatherEl.textContent = snap.weatherEffectiveIsLive && snap.weatherSnapshot
-      ? `${Math.round(snap.weatherSnapshot.temperatureF)}°F · ${formatWmoLabel(snap.weatherSnapshot.weatherCode)}`
-      : snap.weatherEffectiveIsLive ? 'Weather unavailable' : 'Light study';
+    if (clockEl) clockEl.textContent = `${snap.localTimeText} ${snap.tzAbbr}`;
+    if (weatherEl) {
+      if (!snap.weatherEffectiveIsLive) {
+        weatherEl.textContent = 'Light study';
+      } else if (snap.weatherSnapshot) {
+        const recent = snap.weatherIsOffline ? ' · Recent' : '';
+        weatherEl.textContent = `${Math.round(snap.weatherSnapshot.temperatureF)}°F · ${formatWmoLabel(snap.weatherSnapshot.weatherCode)}${recent}`;
+      } else {
+        weatherEl.textContent = snap.weatherIsOffline ? 'Weather unavailable' : 'Loading weather…';
+      }
+    }
     if (settleClock) settleClock.textContent = snap.localTimeText;
     if (settleNext) settleNext.textContent = `${snap.phaseLabel} · ${snap.nextEventText}`;
     if (liveBtn) liveBtn.hidden = snap.timeMode === 'live';
+    for (const tb of root.querySelectorAll<HTMLButtonElement>('[data-sky-timelapse-btn]')) {
+      const kind = tb.dataset.skyTimelapseBtn === 'sunrise' ? 'sunrise' : 'sunset';
+      tb.setAttribute('aria-pressed', String(snap.timelapseActive && snap.timelapseKind === kind));
+    }
     isLookingUp = snap.isLookingUp;
     if (lookUpBtn) {
       lookUpBtn.setAttribute('aria-pressed', snap.isLookingUp ? 'true' : 'false');
@@ -395,7 +413,9 @@ function mountSkyWindow(root: HTMLElement): () => void {
           const local = getZoneWallParts(new Date(time), BRECKENRIDGE_TZ);
           scrubInput.style.setProperty(kind === 'sunrise' ? '--rise' : '--set', ((local.hour*60+local.minute)/1435*100)+'%');
           const button = q(`[data-sky-timelapse-btn="${kind}"]`);
-          if (button) button.title = 'Preview ' + kind + ' around ' + formatLocalTime(time) + ' in this view';
+          if (button) {
+            button.title = 'Preview ' + kind + (kind === 'sunrise' ? ' over Homestead' : ' over Hubbard Creek') + ' around ' + formatLocalTime(time);
+          }
         }
       }
       const step = Math.min(1435, Math.round(snap.minutesLocal / 5) * 5);
@@ -475,7 +495,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
           btn.textContent = `${pass.label} · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
           btn.addEventListener('click', () => {
             engine.setPathsEnabled(true);
-            engine.previewExactInstant(pass.peakTime.valueOf(), pass.peakAz, pass.peakAlt);
+            engine.previewExactInstant(pass.peakTime.valueOf(), pass.peakAz, pass.peakAlt, pass.label);
             closeToolsToScene();
             showToast(`Previewing ${pass.label} pass · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf())}`);
           }, { signal });
@@ -504,7 +524,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
           btn.textContent = `${entry.planet.name} · best ${entry.localLabel} · ${Math.round(entry.planet.altitude)}° (mag ${entry.planet.magnitude.toFixed(1)})`;
           btn.addEventListener('click', () => {
             engine.setPathsEnabled(true);
-            engine.previewExactInstant(entry.utcMs, entry.planet.azimuth, entry.planet.altitude);
+            engine.previewExactInstant(entry.utcMs, entry.planet.azimuth, entry.planet.altitude, entry.planet.name);
             closeToolsToScene();
             showToast(`Previewing ${entry.planet.name} · ${entry.localLabel}`);
           }, { signal });
@@ -575,8 +595,10 @@ function mountSkyWindow(root: HTMLElement): () => void {
   }, { signal });
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sky-timelapse-btn]')) {
     button.addEventListener('click', () => {
+      const kind = button.dataset.skyTimelapseBtn === 'sunrise' ? 'sunrise' : 'sunset';
       closeToolsToScene();
-      engine.watchLight(button.dataset.skyTimelapseBtn === 'sunrise' ? 'sunrise' : 'sunset');
+      engine.watchLight(kind);
+      showToast(kind === 'sunrise' ? 'Watching sunrise over Homestead…' : 'Watching sunset over Hubbard Creek…');
     }, { signal });
   }
   pauseBtn?.addEventListener('click', () => {
@@ -585,7 +607,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
   }, { signal });
   expandBtn?.addEventListener('click', () => setExpanded(!isExpanded), { signal });
   backdrop?.addEventListener('click', () => setExpanded(false), { signal });
-  settleBtn?.addEventListener('click', hideControls, { signal });
+  settleBtn?.addEventListener('click', () => hideControls(true), { signal });
   toolsToggle?.addEventListener('click', () => setTools(Boolean(toolsPanel?.hidden)), { signal });
   toolsClose?.addEventListener('click', () => setTools(false, true), { signal });
   fsBtn?.addEventListener('click', () => {
@@ -607,6 +629,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     showToast(ok ? 'Calm ambient sounds on (off in other tabs).' : 'Window sounds muted.');
   }, { signal });
   wakeBtn?.addEventListener('click', async () => {
+    if (wakePending) return;
     const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinel> } };
     if (wakeLockSentinel) {
       await wakeLockSentinel.release().catch(() => {});
@@ -619,17 +642,25 @@ function mountSkyWindow(root: HTMLElement): () => void {
       showToast('Screen Wake Lock unavailable in this browser.');
       return;
     }
+    wakePending = true;
     try {
-      wakeLockSentinel = await nav.wakeLock.request('screen');
+      const sentinel = await nav.wakeLock.request('screen');
+      if (signal.aborted) {
+        void sentinel.release().catch(() => {});
+        return;
+      }
+      wakeLockSentinel = sentinel;
       wakeBtn.setAttribute('aria-pressed', 'true');
       wakeBtn.textContent = 'Screen awake: On';
-      wakeLockSentinel.addEventListener('release', () => {
-        wakeLockSentinel = null;
+      sentinel.addEventListener('release', () => {
+        if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
         wakeBtn.setAttribute('aria-pressed', 'false');
         wakeBtn.textContent = 'Keep screen awake';
-      });
+      }, { signal });
     } catch {
       showToast('Could not activate Screen Wake Lock.');
+    } finally {
+      wakePending = false;
     }
   }, { signal });
   chairBtn?.addEventListener('click', () => {
@@ -648,8 +679,10 @@ function mountSkyWindow(root: HTMLElement): () => void {
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
+    const localParts = getZoneWallParts(new Date(), BRECKENRIDGE_TZ);
+    const localIso = `${localParts.year}-${String(localParts.month).padStart(2, '0')}-${String(localParts.day).padStart(2, '0')}`;
     a.href = url;
-    a.download = `breckenridge-sky-${new Date().toISOString().slice(0, 10)}.png`;
+    a.download = `breckenridge-sky-${localIso}.png`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     showToast('Postcard PNG saved.');
@@ -700,6 +733,9 @@ function mountSkyWindow(root: HTMLElement): () => void {
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       e.preventDefault();
       engine.toggleLookUp();
+      if (!controlsRevealed) {
+        showToast(isLookingUp ? 'Looking up at the sky' : 'Looking at horizon', true, 2000);
+      }
       return;
     }
     if (e.key === 'Escape' && (isExpanded || variant === 'standalone' || inPlayer)) {

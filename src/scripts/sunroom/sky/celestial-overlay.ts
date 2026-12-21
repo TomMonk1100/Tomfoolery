@@ -20,6 +20,12 @@ import type { ProjectedConstellation, ProjectedStar } from '../../sky/stars';
 import type { ProjectedPlanet } from '../../sky/planets';
 import type { SatelliteTrack } from '../../sky/satellites';
 
+export interface GuideFocusTarget {
+  readonly label: string;
+  readonly azDeg: number;
+  readonly altDeg: number;
+}
+
 export interface GuideOverlayState {
   readonly enabled: boolean;
   readonly camera: RectilinearCamera;
@@ -32,9 +38,10 @@ export interface GuideOverlayState {
   readonly constellations: readonly ProjectedConstellation[];
   readonly planets: readonly ProjectedPlanet[];
   readonly satellites: readonly SatelliteTrack[];
-  readonly sunArc?: ReadonlyArray<{ az: number; alt: number }>;
-  readonly moonArc?: ReadonlyArray<{ az: number; alt: number }>;
+  readonly sunArcs?: ReadonlyArray<ReadonlyArray<{ az: number; alt: number }>>;
+  readonly moonArcs?: ReadonlyArray<ReadonlyArray<{ az: number; alt: number }>>;
   readonly showPolarisCheck?: boolean;
+  readonly focusTarget?: GuideFocusTarget | null;
 }
 
 export class CelestialGuideOverlay {
@@ -119,27 +126,32 @@ export class CelestialGuideOverlay {
       ctx.restore();
     };
 
-    // 1. Sun & Moon diurnal paths
-    if (state.enabled && state.sunArc && state.sunArc.length > 1) {
-      drawSphericalPolyline(state.sunArc, 'rgba(246, 200, 118, 0.62)', [5, 5], 1.4);
+    // 1. Segmented Sun & Moon diurnal paths (never draws a bogus horizon chord across night!)
+    if (state.enabled && state.sunArcs) {
+      for (const arc of state.sunArcs) {
+        if (arc.length > 1) drawSphericalPolyline(arc, 'rgba(246, 200, 118, 0.62)', [5, 5], 1.4);
+      }
     }
-    if (state.enabled && state.moonArc && state.moonArc.length > 1) {
-      drawSphericalPolyline(state.moonArc, 'rgba(196, 214, 240, 0.48)', [3, 6], 1.15);
+    if (state.enabled && state.moonArcs) {
+      for (const arc of state.moonArcs) {
+        if (arc.length > 1) drawSphericalPolyline(arc, 'rgba(196, 214, 240, 0.48)', [3, 6], 1.15);
+      }
     }
 
-    // 2. Constellations at night
+    // 2. Constellations at night (Big Dipper also draws when Polaris Check is enabled alone!)
     const isDark = state.sunAltDeg < -4;
-    if (state.enabled && isDark) {
+    if ((state.enabled || state.showPolarisCheck) && isDark) {
       for (const c of state.constellations) {
         const isBigDipper = c.id === 'ursa-major';
-        if (state.showPolarisCheck && !isBigDipper) continue;
+        if (state.showPolarisCheck && !state.enabled && !isBigDipper) continue;
         ctx.save();
         ctx.strokeStyle = isBigDipper && state.showPolarisCheck
-          ? 'rgba(246, 204, 126, 0.85)'
+          ? 'rgba(246, 204, 126, 0.88)'
           : 'rgba(195, 212, 238, 0.36)';
-        ctx.lineWidth = isBigDipper && state.showPolarisCheck ? 1.6 : 1.0;
+        ctx.lineWidth = isBigDipper && state.showPolarisCheck ? 1.7 : 1.0;
         ctx.beginPath();
         for (const segDef of c.segments) {
+          if (segDef.from.altitude <= 0 && segDef.to.altitude <= 0) continue;
           const a = azAltToDir(segDef.from.azimuth, segDef.from.altitude);
           const b = azAltToDir(segDef.to.azimuth, segDef.to.altitude);
           const seg = clipAndSubdivideSegment(a, b, camera);
@@ -152,22 +164,17 @@ export class CelestialGuideOverlay {
       }
     }
 
-    // 3. Polaris North Check pointer line (Merak -> Dubhe -> Polaris)
+    // 3. Polaris North Check pointer line (above-horizon Merak -> Dubhe -> Polaris)
     if (state.showPolarisCheck) {
       const merak = state.stars.find((s) => s.id === 53910);
       const dubhe = state.stars.find((s) => s.id === 54061);
       const polaris = state.stars.find((s) => s.id === 11767);
-      if (merak && dubhe && polaris) {
-        drawSphericalPolyline(
-          [
-            { az: merak.azimuth, alt: merak.altitude },
-            { az: dubhe.azimuth, alt: dubhe.altitude },
-            { az: polaris.azimuth, alt: polaris.altitude },
-          ],
-          'rgba(246, 204, 126, 0.88)',
-          [6, 4],
-          1.75
-        );
+      const ptrPts: Array<{ az: number; alt: number }> = [];
+      if (merak && merak.altitude > 0) ptrPts.push({ az: merak.azimuth, alt: merak.altitude });
+      if (dubhe && dubhe.altitude > 0) ptrPts.push({ az: dubhe.azimuth, alt: dubhe.altitude });
+      if (polaris && polaris.altitude > 0) ptrPts.push({ az: polaris.azimuth, alt: polaris.altitude });
+      if (ptrPts.length >= 2) {
+        drawSphericalPolyline(ptrPts, 'rgba(246, 204, 126, 0.88)', [6, 4], 1.75);
       }
       if (polaris && polaris.altitude > 0) {
         const p = projectDirection(azAltToDir(polaris.azimuth, polaris.altitude), camera);
@@ -184,7 +191,7 @@ export class CelestialGuideOverlay {
       }
     }
 
-    // 4. Sun, Moon, bright planets & ISS labels
+    // 4. Sun, Moon, bright planets & ISS discs + labels
     if (state.enabled) {
       if (state.sunAltDeg > -2) {
         const p = projectDirection(azAltToDir(state.sunAzDeg, state.sunAltDeg), camera);
@@ -198,7 +205,24 @@ export class CelestialGuideOverlay {
         for (const pl of state.planets) {
           if (pl.altitude < 2) continue;
           const p = projectDirection(azAltToDir(pl.azimuth, pl.altitude), camera);
-          if (p.inFront) drawPill(p.x, p.y - 18, `${pl.name} · ${Math.round(pl.altitude)}°`, '#f3dfb6');
+          if (!p.inFront || p.x < 10 || p.x > camera.width - 10 || p.y < 10 || p.y > camera.height - 10) continue;
+          // Draw magnitude-scaled planet disc + subtle halo so labels point to a real celestial body!
+          const radius = Math.max(2.4, Math.min(5.2, 4.0 - pl.magnitude * 0.45));
+          const glow = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, radius * 3.2);
+          glow.addColorStop(0, pl.color);
+          glow.addColorStop(0.4, `${pl.color}88`);
+          glow.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.save();
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius * 3.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fffaf0';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius * 0.65, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          drawPill(p.x, p.y - 20, `${pl.name} · ${Math.round(pl.altitude)}°`, '#f3dfb6');
         }
       }
       for (const sat of state.satellites) {
@@ -213,14 +237,44 @@ export class CelestialGuideOverlay {
         if (sat.current.alt > 0) {
           const p = projectDirection(azAltToDir(sat.current.az, sat.current.alt), camera);
           if (p.inFront) {
+            const isIss = sat.category === 'iss';
+            const r = isIss ? 4.2 : 2.6;
+            const halo = ctx.createRadialGradient(p.x, p.y, 0.5, p.x, p.y, r * 3.0);
+            halo.addColorStop(0, isIss ? 'rgba(140, 245, 206, 0.95)' : 'rgba(215, 232, 250, 0.8)');
+            halo.addColorStop(1, 'rgba(140, 245, 206, 0)');
+            ctx.save();
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r * 3.0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
             drawPill(
               p.x,
-              p.y - 20,
+              p.y - 22,
               `${sat.label} · ${Math.round(sat.current.alt)}°`,
-              sat.category === 'iss' ? '#86ebc6' : '#d5e4f5'
+              isIss ? '#86ebc6' : '#d5e4f5'
             );
           }
         }
+      }
+    }
+
+    // 5. Off-screen preview directional indicator (when a previewed planet/ISS lies outside the fixed window frustum)
+    if (state.focusTarget && state.enabled) {
+      const ft = state.focusTarget;
+      const p = projectDirection(azAltToDir(ft.azDeg, ft.altDeg), camera);
+      const onScreen = p.inFront && p.x >= 28 && p.x <= camera.width - 28 && p.y >= 24 && p.y <= camera.height - 28;
+      if (!onScreen) {
+        const diff = ((((ft.azDeg - camera.yawDeg) % 360) + 540) % 360) - 180;
+        const goRight = diff >= 0;
+        const edgeX = goRight ? camera.width - 108 : 108;
+        const edgeY = Math.max(36, Math.min(camera.height - 56, p.inFront ? p.y : camera.height * 0.28));
+        const arrow = goRight ? `${ft.label} (${Math.round(ft.altDeg)}°) →` : `← ${ft.label} (${Math.round(ft.altDeg)}°)`;
+        drawPill(edgeX, edgeY, arrow, '#f6cc7e');
       }
     }
   }

@@ -35,9 +35,12 @@ export class SkyAmbientAudio {
   private mutedByPeer = false;
   private tabId = Math.random().toString(36).slice(2);
   private channel: BroadcastChannel | null = null;
+  private suspendTimer: number | null = null;
+  private readonly onStateChange?: () => void;
   private disposed = false;
 
-  constructor() {
+  constructor(onStateChange?: () => void) {
+    this.onStateChange = onStateChange;
     try {
       if (typeof BroadcastChannel !== 'undefined') {
         this.channel = new BroadcastChannel(CHANNEL_NAME);
@@ -46,6 +49,7 @@ export class SkyAmbientAudio {
           if (data?.type === 'active' && data.tabId && data.tabId !== this.tabId) {
             this.mutedByPeer = true;
             this.applyMuted();
+            this.onStateChange?.();
           }
         };
       }
@@ -122,6 +126,10 @@ export class SkyAmbientAudio {
   dispose(): void {
     this.disposed = true;
     this.enabled = false;
+    if (this.suspendTimer !== null) {
+      window.clearTimeout(this.suspendTimer);
+      this.suspendTimer = null;
+    }
     this.channel?.close();
     this.channel = null;
     try {
@@ -137,8 +145,24 @@ export class SkyAmbientAudio {
 
   private applyMuted(): void {
     if (!this.ctx || !this.master) return;
-    const target = this.enabled && !this.mutedByPeer ? 0.35 : 0;
-    this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.25);
+    const active = this.enabled && !this.mutedByPeer;
+    const target = active ? 0.35 : 0;
+    this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.2);
+    if (this.suspendTimer !== null) {
+      window.clearTimeout(this.suspendTimer);
+      this.suspendTimer = null;
+    }
+    if (active) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume?.().catch(() => {});
+    } else {
+      // Suspend AudioContext once gain ramps down so muted soundscape burns zero background DSP/battery.
+      this.suspendTimer = window.setTimeout(() => {
+        this.suspendTimer = null;
+        if (!this.disposed && !(this.enabled && !this.mutedByPeer) && this.ctx?.state === 'running') {
+          void this.ctx.suspend?.().catch(() => {});
+        }
+      }, 480);
+    }
   }
 
   private ensureGraph(): void {

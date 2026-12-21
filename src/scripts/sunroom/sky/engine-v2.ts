@@ -42,6 +42,7 @@ import {
   loadSatelliteCatalog,
   type OrbitalElement,
   type SatelliteCatalogState,
+  type SatelliteTrack,
   type VisiblePass,
 } from '../../sky/satellites';
 import { SceneClock, type QualityTier as ClockQualityTier } from '../../sky/scene-clock';
@@ -62,10 +63,11 @@ import {
   screenToAzAlt,
   type RectilinearCamera,
 } from './camera-v2';
-import { CelestialGuideOverlay } from './celestial-overlay';
+import { CelestialGuideOverlay, type GuideFocusTarget } from './celestial-overlay';
 import { FIELD_NOTES, QuietEventScheduler, type FieldNoteEntry } from './events';
 import type { InteractionSurfaceMode } from './input';
 import {
+  anchorsForView,
   CAMERA_PRESETS,
   compassLabelFromYaw,
   resolveSceneCaption,
@@ -140,6 +142,7 @@ export interface SkyEngineUiSnapshot {
   resolvedQuality: ResolvedQuality;
   hasSavedChair: boolean;
   timelapseActive: boolean;
+  timelapseKind: 'sunrise' | 'sunset' | null;
   usingFallback2d: boolean;
   contextLost: boolean;
   lastDrawMs: number;
@@ -252,7 +255,7 @@ function scanUpcomingNightPlanets(
   const best = new Map<PlanetId, { planet: ProjectedPlanet; utcMs: number; localLabel: string }>();
   const stepMs = 30 * 60_000;
   let enteredDark = false;
-  for (let i = 0; i <= 36; i++) {
+  for (let i = 0; i <= 48; i++) {
     const ms = startMs + i * stepMs;
     const d = new Date(ms);
     const sunAlt = sunPosition(d, BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
@@ -286,7 +289,7 @@ export class SkyWindowEngine {
   private readonly clock = new SceneClock({ observer: BRECKENRIDGE_TOWN_OBSERVER });
   private readonly living = new LivingBreckenridgeLayer();
   private readonly guides: CelestialGuideOverlay;
-  private readonly audio = new SkyAmbientAudio();
+  private readonly audio = new SkyAmbientAudio(() => this.emitUi(true));
   private readonly events = new QuietEventScheduler(75_000);
   private readonly scheduler: SkyFrameScheduler;
   private readonly weatherClient: BreckenridgeWeatherClient;
@@ -343,12 +346,18 @@ export class SkyWindowEngine {
     stars: [],
     constellations: [],
   };
+  private cachedGuidePlanetsKey = '';
+  private cachedGuidePlanets: ProjectedPlanet[] = [];
+  private cachedSatTracksKey = '';
+  private cachedSatTracks: SatelliteTrack[] = [];
   private cachedArcsKey = '';
-  private cachedSunArc: Array<{ az: number; alt: number }> = [];
-  private cachedMoonArc: Array<{ az: number; alt: number }> = [];
+  private cachedSunArcs: Array<Array<{ az: number; alt: number }>> = [];
+  private cachedMoonArcs: Array<Array<{ az: number; alt: number }>> = [];
+  private focusTarget: GuideFocusTarget | null = null;
   private cachedNextEventText = '';
   private cachedNextEventMinute = -1;
   private timelapseActive = false;
+  private timelapseKind: 'sunrise' | 'sunset' | null = null;
   private timelapseStartMs = 0;
   private timelapsePausedAtMs: number | null = null;
   private timelapseFromUtcMs = 0;
@@ -508,6 +517,10 @@ export class SkyWindowEngine {
       this.intersectionObs = new IntersectionObserver(
         (entries) => {
           const hit = entries[0]?.isIntersecting ?? true;
+          if (hit) {
+            this.clock.resetFrameAnchor();
+            this.scheduler.invalidate(0);
+          }
           this.scheduler.setVisible(hit);
         },
         { threshold: 0.02 }
@@ -541,7 +554,8 @@ export class SkyWindowEngine {
     const screenHorizon = (frame.y + horizon * frame.h) / this.height;
     const base = createRectilinearCamera(this.width, this.height, this.dpr, WINDOW_CENTERS[this.viewId], 0, 1);
     const horizonPitch = horizonPitchForRatio(this.height, base.baseVFovDeg, screenHorizon);
-    const pitch = horizonPitch + this.lookUpMix * (54 - horizonPitch);
+    // 58° aligns with resolveSceneCaption()'s Overhead threshold while framing constellations & Polaris cleanly.
+    const pitch = this.lookUpMix >= 1 ? 58 : horizonPitch + this.lookUpMix * (58 - horizonPitch);
     this.yawDeg = WINDOW_CENTERS[this.viewId];
     this.pitchDeg = pitch;
     this.zoom = 1;
@@ -551,7 +565,8 @@ export class SkyWindowEngine {
   private syncSize(): void {
     const w = Math.max(1, Math.round(this.host.clientWidth || 800));
     const h = Math.max(1, Math.round(this.host.clientHeight || 420));
-    const dprCap = this.scheduler.getStats().resolvedQuality === 'low' ? 1 : 2;
+    const rq = this.scheduler.getStats().resolvedQuality;
+    const dprCap = rq === 'low' ? 1 : rq === 'medium' ? 1.5 : 2;
     const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, dprCap);
     this.width = w;
     this.height = h;
@@ -645,6 +660,7 @@ export class SkyWindowEngine {
       if (this.disposed) return;
       this.satellites = cat.satellites;
       this.issSource = cat.source;
+      this.cachedSatTracksKey = '';
       const iss = this.satellites.find((s) => s.category === 'iss') ?? FALLBACK_SATELLITES[0];
       void iss;
       this.issPasses = findUpcomingVisiblePasses(this.satellites, new Date(), BRECKENRIDGE_LAT, BRECKENRIDGE_LON, {
@@ -758,6 +774,7 @@ export class SkyWindowEngine {
       beginTransition();
     }).catch(() => {
       if (generation !== this.switchGeneration || this.disposed) return;
+      if (next === 'ranch' && this.polarisCheck) this.polarisCheck = false;
       this.requestedView = null;
       this.travelRetryAfterMs = Date.now() + 30_000;
       this.emitUi(true);
@@ -844,15 +861,21 @@ export class SkyWindowEngine {
       BRECKENRIDGE_TZ
     );
     this.timelapseActive = false;
+    this.timelapseKind = null;
+    this.focusTarget = null;
     this.previewExactInstant(utcMs);
   }
 
-  previewExactInstant(utcMs: number, focusAzDeg?: number, focusAltDeg?: number): void {
+  previewExactInstant(utcMs: number, focusAzDeg?: number, focusAltDeg?: number, focusLabel?: string): void {
     this.timelapseActive = false;
+    this.timelapseKind = null;
     if (this.travelPausedAtMs !== null) this.setPaused(false);
     this.clock.setPreviewInstant(utcMs, false);
     if (focusAzDeg !== undefined && focusAltDeg !== undefined) {
+      this.focusTarget = focusLabel ? { label: focusLabel, azDeg: focusAzDeg, altDeg: focusAltDeg } : null;
       this.aimAtAzAlt(focusAzDeg, Math.max(0, focusAltDeg), 1.15);
+    } else {
+      this.focusTarget = null;
     }
     this.scheduler.invalidate(350);
     this.emitUi(true);
@@ -860,6 +883,8 @@ export class SkyWindowEngine {
 
   returnToLive(): void {
     this.timelapseActive = false;
+    this.timelapseKind = null;
+    this.focusTarget = null;
     if (this.travelPausedAtMs !== null) this.setPaused(false);
     this.clock.returnToLive();
     this.scheduler.invalidate(350);
@@ -867,20 +892,34 @@ export class SkyWindowEngine {
   }
 
   watchLight(kind: 'sunrise' | 'sunset'): void {
-    const {from, to} = solarStudyRange(Date.now(), kind);
+    const { from, to } = solarStudyRange(Date.now(), kind);
+    const targetView: SceneViewId = kind === 'sunrise' ? 'homestead' : 'bridge-study';
     this.cancelPendingSwitch();
+    this.timelapseActive = false;
+    this.timelapseKind = null;
     this.setPaused(false);
-    if (this.prefersReducedMotion) {
-      this.previewExactInstant(kind === 'sunrise' ? from + 45*60_000 : from + 50*60_000);
-      return;
+    this.focusTarget = null;
+    const startStudy = () => {
+      this.setLookUpLevel(0);
+      if (this.prefersReducedMotion) {
+        this.previewExactInstant(kind === 'sunrise' ? from + 45 * 60_000 : from + 50 * 60_000);
+        return;
+      }
+      this.timelapseFromUtcMs = from;
+      this.timelapseToUtcMs = to;
+      this.timelapseStartMs = performance.now();
+      this.clock.setPreviewInstant(from, false);
+      this.timelapseActive = true;
+      this.timelapseKind = kind;
+      this.scheduler.invalidate(13_000);
+      this.emitUi(true);
+    };
+    if (this.viewId !== targetView) {
+      this.setTravelMode('stay');
+      this.requestView(targetView, startStudy);
+    } else {
+      startStudy();
     }
-    this.timelapseFromUtcMs = from;
-    this.timelapseToUtcMs = to;
-    this.timelapseStartMs = performance.now();
-    this.clock.setPreviewInstant(from, false);
-    this.timelapseActive = true;
-    this.scheduler.invalidate(13_000);
-    this.emitUi(true);
   }
 
   setPaused(paused: boolean): void {
@@ -915,15 +954,27 @@ export class SkyWindowEngine {
   setPolarisCheck(enabled: boolean): void {
     this.polarisCheck = enabled;
     if (enabled) {
-      const tiltForPolaris = () => this.setLookUpLevel(0.65);
+      // If it's currently daylight, preview tonight's dark sky so Polaris & Big Dipper are actually visible!
+      const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
+      const sunAlt = sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
+      if (sunAlt > -6) {
+        const { to } = solarStudyRange(Date.now(), 'sunset');
+        this.timelapseActive = false;
+        this.timelapseKind = null;
+        this.clock.setPreviewInstant(to + 40 * 60_000, false);
+      }
+      const tiltForPolaris = () => {
+        if (this.polarisCheck) this.setLookUpLevel(0.65);
+      };
       if (this.viewId !== 'ranch') {
         this.setTravelMode('stay');
         this.requestView('ranch', tiltForPolaris);
       } else {
         tiltForPolaris();
       }
-    } else if (this.lookUpTarget > 0) {
-      this.setLookUpLevel(0);
+    } else {
+      if (this.requestedView === 'ranch') this.cancelPendingSwitch();
+      if (this.lookUpTarget > 0) this.setLookUpLevel(0);
     }
     this.scheduler.invalidate(180);
     this.emitUi(true);
@@ -931,7 +982,7 @@ export class SkyWindowEngine {
 
   setAudioEnabled(enabled: boolean): boolean {
     const res = this.audio.setEnabled(enabled);
-    this.syncAudioMix();
+    if (res) this.syncAudioMix();
     this.emitUi(true);
     return res;
   }
@@ -956,35 +1007,42 @@ export class SkyWindowEngine {
   triggerFieldNote(noteId: string): void {
     const note = FIELD_NOTES.find((n) => n.id === noteId);
     if (!note) return;
-    const noteViews: Record<string, SceneViewId> = {
-      'b-comes-on': 'town',
-      'last-warm-patch': 'homestead',
-      'moth-duty': 'homestead',
-      'wildlife-patrol': 'homestead',
-      'scout-knows-road': 'homestead',
-      'late-pickup': 'town',
-      'light-still-on': 'town',
-      'crossing-guard': 'bridge-study',
-      'north-star-lesson': 'ranch',
-    };
+    // Derive target view dynamically from anchorsForView() so every location note (incl. Still water) resolves cleanly.
+    const view = note.anchorId
+      ? VIEW_IDS.find((id) => anchorsForView(id).some((a) => a.id === note.anchorId))
+      : undefined;
+    // Preview dark sky automatically when the visitor deliberately clicks a night-only discovery during daylight.
+    const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
+    const sunAlt = sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
+    const isNightNote = note.id === 'make-a-wish' || note.id === 'moth-duty' || note.id === 'b-comes-on' || note.id === 'wildlife-patrol';
+    if (isNightNote && sunAlt > -3) {
+      const { to } = solarStudyRange(Date.now(), 'sunset');
+      this.timelapseActive = false;
+      this.timelapseKind = null;
+      const offsetMs = note.id === 'b-comes-on' ? 0 : 45 * 60_000;
+      this.clock.setPreviewInstant(to + offsetMs, false);
+    }
     const finish = () => {
       if (note.id === 'north-star-lesson') {
         this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.windmill.hub }, 5200);
       } else if (note.id === 'make-a-wish') {
-        this.setLookUpLevel(0.8);
+        this.setLookUpLevel(0.82);
         this.spawnMeteor(this.yawDeg - 14, 38);
-      } else if (note.id === 'b-comes-on') {
+      } else if (note.id === 'b-comes-on' || note.id === 'light-still-on') {
         this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.burch.center }, 5200);
-      } else if (note.id === 'last-warm-patch' || note.id === 'scout-knows-road') {
+      } else if (note.id === 'late-pickup') {
+        this.showSpeech(note.caption, { uv: [1003 / 1672, 440 / 940] }, 5200);
+      } else if (note.id === 'last-warm-patch' || note.id === 'scout-knows-road' || note.id === 'wildlife-patrol') {
         this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.homestead.pets }, 5200);
       } else if (note.id === 'moth-duty') {
         this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.homestead.lantern }, 5200);
+      } else if (note.id === 'crossing-guard' || note.id === 'seasonal-ground') {
+        this.showSpeech(note.caption, { uv: [0.62, 0.62] }, 5200);
       }
       this.events.trigger(noteId, Date.now(), 9500);
       this.onDiscoveryNote?.(note);
       this.scheduler.invalidate(800);
     };
-    const view = noteViews[noteId];
     if (view) {
       this.setTravelMode('stay');
       this.requestView(view, finish);
@@ -1002,11 +1060,11 @@ export class SkyWindowEngine {
     out.height = this.currentCam.backingHeight;
     const ctx = out.getContext('2d');
     if (!ctx) return null;
-    if (!this.contextLost && this.renderer) {
+    if (!this.contextLost && this.renderer && this.glCanvas.width > 0 && this.glCanvas.height > 0) {
       ctx.drawImage(this.glCanvas, 0, 0);
     } else if (this.fallback2dCanvas && !this.renderer) {
       ctx.drawImage(this.fallback2dCanvas, 0, 0, out.width, out.height);
-    } else if (this.posterImg?.complete) {
+    } else if (this.posterImg?.complete && this.posterImg.naturalWidth > 0) {
       ctx.drawImage(this.posterImg, 0, 0, out.width, out.height);
     }
     ctx.drawImage(this.livingCanvas, 0, 0);
@@ -1015,19 +1073,26 @@ export class SkyWindowEngine {
       ctx.drawImage(guideCanvas, 0, 0, out.width, out.height);
     }
 
-    // Subtle postcard footer credit strip
+    // Subtle postcard footer credit strip with Breckenridge local date & honest source label
     const barH = Math.max(36, Math.round(out.height * 0.06));
-    ctx.fillStyle = 'rgba(14, 19, 29, 0.78)';
+    ctx.fillStyle = 'rgba(14, 19, 29, 0.80)';
     ctx.fillRect(0, out.height - barH, out.width, barH);
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
+    const parts = getZoneWallParts(new Date(snap.utcMs), BRECKENRIDGE_TZ);
+    const localDate = `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
     const placeLabel = this.lookUpTarget >= 0.5
       ? `${VIEW_DISPLAY_NAMES[this.viewId]} · Overhead Sky`
       : VIEW_DISPLAY_NAMES[this.viewId];
-    const text = `${placeLabel} · Breckenridge, TX · tommuncie.com · ${formatLocalTime(snap.utcMs, { includeTz: true })} · Weather by Open-Meteo`;
+    const sourceSuffix = !snap.isLiveDataAllowed
+      ? ' · Light study preview'
+      : this.weatherSnapshot
+        ? ' · Weather by Open-Meteo'
+        : '';
+    const text = `${placeLabel} · Breckenridge, TX · ${localDate} ${formatLocalTime(snap.utcMs, { includeTz: true })}${sourceSuffix} · tommuncie.com`;
     ctx.fillStyle = '#f6efe0';
     ctx.font = `500 ${Math.max(12, Math.round(barH * 0.36))}px "JetBrains Mono Variable", monospace`;
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, 20, out.height - barH * 0.5);
+    ctx.fillText(text, 20, out.height - barH * 0.5, Math.max(80, out.width - 40));
 
     return new Promise((resolve) => out.toBlob((blob) => resolve(blob), 'image/png'));
   }
@@ -1160,23 +1225,29 @@ export class SkyWindowEngine {
 
   private renderFrame(nowPerfMs: number): void {
     if (this.disposed) return;
-    // 1. Smoothly ease "Look up" stargazing tilt (instant under prefers-reduced-motion)
+    // 1. Smoothly ease "Look up" stargazing tilt (clamped t>=0 avoids VSync-timestamp reversal!)
     if (Math.abs(this.lookUpMix - this.lookUpTarget) > 0.001) {
-      const t = this.prefersReducedMotion ? 1 : Math.min(1, (nowPerfMs - this.lookUpAnimStartMs) / 650);
+      const t = this.prefersReducedMotion ? 1 : Math.max(0, Math.min(1, (nowPerfMs - this.lookUpAnimStartMs) / 650));
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       this.lookUpMix = this.lookUpAnimFrom + (this.lookUpTarget - this.lookUpAnimFrom) * eased;
-      if (t >= 1) this.lookUpMix = this.lookUpTarget;
+      const finishedLookUp = t >= 1;
+      if (finishedLookUp) this.lookUpMix = this.lookUpTarget;
+      else this.scheduler.invalidate(120);
       this.currentCam = this.buildCamera();
+      if (finishedLookUp) this.emitUi(true);
     }
 
-    // 2. Bounded "Watch the last light" time-lapse
+    // 2. Bounded "Watch sunrise / sunset" time-lapse (clamped p>=0 avoids negative-jump frame 1!)
     if (this.timelapseActive && this.timelapsePausedAtMs === null) {
-      const p = Math.min(1, (nowPerfMs - this.timelapseStartMs) / 12_000);
+      const p = Math.max(0, Math.min(1, (nowPerfMs - this.timelapseStartMs) / 12_000));
       const utc = this.timelapseFromUtcMs + (this.timelapseToUtcMs - this.timelapseFromUtcMs) * p;
       this.clock.setPreviewInstant(utc, false);
       if (p >= 1) {
         this.timelapseActive = false;
+        this.timelapseKind = null;
         this.emitUi(true);
+      } else {
+        this.scheduler.invalidate(250);
       }
     }
 
@@ -1251,25 +1322,24 @@ export class SkyWindowEngine {
     }
 
     // 3. Render WebGL2 world pass
+    let stormGlow = 0;
+    let stormGlowAzDeg = 278;
+    if (weather.stormFactor > 0.35) {
+      if (this.prefersReducedMotion) {
+        stormGlow = 0.1;
+      } else {
+        const cycle = 19;
+        const slot = Math.floor(snap.animTimeSec / cycle);
+        const local = snap.animTimeSec - slot * cycle;
+        const offset = 3 + ((Math.sin(slot * 78.233) * 43758.5453) % 1 + 1) % 1 * 11;
+        const swell = Math.exp(-Math.pow((local - offset) / 0.65, 2));
+        stormGlow = 0.06 + 0.32 * swell * weather.stormFactor;
+        stormGlowAzDeg = wrap360(WINDOW_CENTERS[this.viewId] - 24 + (slot % 5) * 12);
+      }
+    }
     if (this.renderer && !this.contextLost) {
       const lstRad = gmstRadians(date) + BRECKENRIDGE_LON * (Math.PI / 180);
       const yearsSinceJ2000 = (date.valueOf() - Date.UTC(2000, 0, 1, 12, 0)) / (365.25 * 86400_000);
-      // Rare, soft distant thunderhead sheet-lightning swell during active storms (never harsh strobe).
-      let stormGlow = 0;
-      let stormGlowAzDeg = 278;
-      if (weather.stormFactor > 0.35) {
-        if (this.prefersReducedMotion) {
-          stormGlow = 0.1;
-        } else {
-          const cycle = 19;
-          const slot = Math.floor(snap.animTimeSec / cycle);
-          const local = snap.animTimeSec - slot * cycle;
-          const offset = 3 + ((Math.sin(slot * 78.233) * 43758.5453) % 1 + 1) % 1 * 11;
-          const swell = Math.exp(-Math.pow((local - offset) / 0.65, 2));
-          stormGlow = 0.06 + 0.32 * swell * weather.stormFactor;
-          stormGlowAzDeg = wrap360(WINDOW_CENTERS[this.viewId] - 24 + (slot % 5) * 12);
-        }
-      }
       this.renderer.render({
         viewId: this.viewId,
         camera: this.currentCam,
@@ -1311,6 +1381,10 @@ export class SkyWindowEngine {
         viewId: this.viewId,
         camera: this.currentCam,
         sunAltDeg: sun.altitude,
+        sunAzDeg: wrap360(sun.azimuth),
+        moonAltDeg: lighting.moonAlt,
+        moonFrac: lighting.moonFrac,
+        stormGlow,
         windSpeedMph: weather.windSpeedMph,
         windDirectionDeg: weather.windDirectionDeg,
         rainIntensity,
@@ -1328,40 +1402,79 @@ export class SkyWindowEngine {
       });
     }
 
-    // 5. Lazy on-demand Celestial Guide overlay (0 canvas allocation when OFF!)
+    // 5. Lazy on-demand Celestial Guide overlay (0 canvas allocation when OFF; planets/SGP4 strictly gated & cached!)
     if (this.pathsEnabled || this.polarisCheck) {
-      const moon = moonPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-      const planets = projectPlanets(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-      const satTracks = getActiveSatelliteTracks(this.satellites, date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON, { issOnly: false });
-      const arcKey = `${Math.floor(snap.utcMs / 600_000)}`;
-      if (arcKey !== this.cachedArcsKey) {
-        this.cachedArcsKey = arcKey;
-        const saList: Array<{ az: number; alt: number }> = [];
-        const maList: Array<{ az: number; alt: number }> = [];
-        for (let h = 0; h < 24; h += 0.5) {
-          const dt = new Date(date.valueOf() + (h - 12) * 3600_000);
-          const sa = sunPosition(dt, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-          const ma = moonPosition(dt, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-          if (sa.altitude > -1) saList.push({ az: sa.azimuth, alt: sa.altitude });
-          if (ma.altitude > -1) maList.push({ az: ma.azimuth, alt: ma.altitude });
+      let moonAlt = 0;
+      let moonAz = 0;
+      let moonLabel: string | undefined;
+      if (this.pathsEnabled) {
+        const moon = moonPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+        moonAlt = moon.altitude;
+        moonAz = moon.azimuth;
+        const mIllum = moonIllumination(date);
+        moonLabel = `${moonPhaseName(mIllum.fraction, mIllum.waxing)} · ${Math.round(moon.altitude)}°`;
+
+        const plKey = `${Math.floor(snap.utcMs / 60_000)}`;
+        if (plKey !== this.cachedGuidePlanetsKey) {
+          this.cachedGuidePlanetsKey = plKey;
+          this.cachedGuidePlanets = projectPlanets(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
         }
-        this.cachedSunArc = saList;
-        this.cachedMoonArc = maList;
+
+        // Throttle full-catalog SGP4 propagation to every 3s of scene time instead of 60Hz per frame!
+        const satKey = `${Math.floor(snap.utcMs / 3_000)}:${this.satellites.length}`;
+        if (satKey !== this.cachedSatTracksKey) {
+          this.cachedSatTracksKey = satKey;
+          this.cachedSatTracks = getActiveSatelliteTracks(this.satellites, date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON, { issOnly: false });
+        }
+
+        const arcKey = `${Math.floor(snap.utcMs / 600_000)}`;
+        if (arcKey !== this.cachedArcsKey) {
+          this.cachedArcsKey = arcKey;
+          // Segment contiguous above-horizon arcs so night never connects sunset straight to sunrise!
+          const sunArcs: Array<Array<{ az: number; alt: number }>> = [];
+          const moonArcs: Array<Array<{ az: number; alt: number }>> = [];
+          let curSun: Array<{ az: number; alt: number }> = [];
+          let curMoon: Array<{ az: number; alt: number }> = [];
+          for (let h = 0; h <= 24; h += 0.5) {
+            const dt = new Date(date.valueOf() + (h - 12) * 3600_000);
+            const sa = sunPosition(dt, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+            const ma = moonPosition(dt, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
+            if (sa.altitude > -1) {
+              curSun.push({ az: sa.azimuth, alt: sa.altitude });
+            } else if (curSun.length > 0) {
+              sunArcs.push(curSun);
+              curSun = [];
+            }
+            if (ma.altitude > -1) {
+              curMoon.push({ az: ma.azimuth, alt: ma.altitude });
+            } else if (curMoon.length > 0) {
+              moonArcs.push(curMoon);
+              curMoon = [];
+            }
+          }
+          if (curSun.length > 0) sunArcs.push(curSun);
+          if (curMoon.length > 0) moonArcs.push(curMoon);
+          this.cachedSunArcs = sunArcs;
+          this.cachedMoonArcs = moonArcs;
+        }
       }
+
       this.guides.render({
         enabled: this.pathsEnabled,
         camera: this.currentCam,
         sunAltDeg: sun.altitude,
         sunAzDeg: sun.azimuth,
-        moonAltDeg: moon.altitude,
-        moonAzDeg: moon.azimuth,
+        moonAltDeg: moonAlt,
+        moonAzDeg: moonAz,
+        moonLabel,
         stars: this.cachedStars.stars,
         constellations: this.cachedStars.constellations,
-        planets,
-        satellites: satTracks,
-        sunArc: this.cachedSunArc,
-        moonArc: this.cachedMoonArc,
+        planets: this.pathsEnabled ? this.cachedGuidePlanets : [],
+        satellites: this.pathsEnabled ? this.cachedSatTracks : [],
+        sunArcs: this.pathsEnabled ? this.cachedSunArcs : [],
+        moonArcs: this.pathsEnabled ? this.cachedMoonArcs : [],
         showPolarisCheck: this.polarisCheck,
+        focusTarget: this.focusTarget,
       });
     } else {
       this.guides.render({
@@ -1376,6 +1489,7 @@ export class SkyWindowEngine {
         planets: [],
         satellites: [],
         showPolarisCheck: false,
+        focusTarget: null,
       });
     }
 
@@ -1435,7 +1549,7 @@ export class SkyWindowEngine {
       moonFrac: mIllum.fraction,
       moonAltDeg: moon.altitude,
       weatherSummary:
-        snap.mode !== 'live'
+        !snap.isLiveDataAllowed
           ? 'Light study (live weather hidden in preview)'
           : this.weatherSnapshot
             ? `${Math.round(this.weatherSnapshot.temperatureF)}°F · ${formatWmoLabel(this.weatherSnapshot.weatherCode)} · ${Math.round(this.weatherSnapshot.windSpeedMph)}\u00A0mph`
@@ -1464,6 +1578,7 @@ export class SkyWindowEngine {
       resolvedQuality: stats.resolvedQuality,
       hasSavedChair: Boolean(readSavedChair()),
       timelapseActive: this.timelapseActive,
+      timelapseKind: this.timelapseKind,
       usingFallback2d: !this.renderer,
       contextLost: this.contextLost,
       lastDrawMs: diag?.lastDrawMs ?? 0,

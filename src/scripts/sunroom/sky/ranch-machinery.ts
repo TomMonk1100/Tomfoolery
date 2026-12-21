@@ -2,31 +2,43 @@
 export interface WindmillAtmosphere {
   readonly day: number;
   readonly gold?: number;
+  readonly twilight?: number;
   readonly overcast?: number;
+  readonly moonVis?: number;
+  readonly stormGlow?: number;
+  readonly rain?: number;
 }
 
 function hardware(ctx: CanvasRenderingContext2D, atmo: WindmillAtmosphere) {
   const day = atmo.day;
   const gold = (atmo.gold ?? 0) * (1 - (atmo.overcast ?? 0) * 0.65);
+  const twi = atmo.twilight ?? 0;
   const overcast = atmo.overcast ?? 0;
+  const moonVis = atmo.moonVis ?? 0;
+  const stormGlow = atmo.stormGlow ?? 0;
+  const rain = atmo.rain ?? 0;
 
   const pigment = (r: number, g: number, b: number) => {
-    // Match the WebGL2 sky palette: cool navy night, warm terracotta-amber golden hour,
-    // and desaturated slate-pearl under overcast skies.
-    let rr = 15 + day * (r - 15);
-    let gg = 19 + day * (g - 19);
-    let bb = 29 + day * (b - 29);
+    // Match the WebGL2 sky palette: cool navy night, twilight blue-violet, warm golden hour,
+    // moonlight lift (scaled by surface albedo so blades retain subtle highlights), storm flash & overcast.
+    const moonGain = 0.35 + 0.65 * (r / 255);
+    const nightBaseR = 15 + moonVis * 16 * moonGain + stormGlow * 28;
+    const nightBaseG = 19 + moonVis * 20 * moonGain + stormGlow * 34;
+    const nightBaseB = 29 + moonVis * 28 * moonGain + stormGlow * 48;
+    let rr = nightBaseR + day * (r - nightBaseR) + twi * (r * 0.22 + 12);
+    let gg = nightBaseG + day * (g - nightBaseG) + twi * (g * 0.24 + 16);
+    let bb = nightBaseB + day * (b - nightBaseB) + twi * (b * 0.34 + 34);
     if (gold > 0.01) {
       rr += gold * (r * 0.28 + 38 - rr * 0.14);
       gg += gold * (g * 0.06 + 8 - gg * 0.14);
       bb += gold * (-bb * 0.28);
     }
-    if (overcast > 0.01) {
+    const ocAmt = Math.min(0.85, overcast * (0.42 + 0.25 * day) + rain * 0.22);
+    if (ocAmt > 0.01) {
       const lum = 0.299 * rr + 0.587 * gg + 0.114 * bb;
-      const oc = overcast * (0.42 + 0.25 * day);
-      rr = rr + (lum * 0.88 - rr) * oc;
-      gg = gg + (lum * 0.91 - gg) * oc;
-      bb = bb + (lum * 0.98 - bb) * oc;
+      rr = rr + (lum * 0.86 - rr) * ocAmt;
+      gg = gg + (lum * 0.90 - gg) * ocAmt;
+      bb = bb + (lum * 0.98 - bb) * ocAmt;
     }
     return `rgb(${Math.round(Math.max(0, Math.min(255, rr)))},${Math.round(Math.max(0, Math.min(255, gg)))},${Math.round(Math.max(0, Math.min(255, bb)))})`;
   };
@@ -103,6 +115,10 @@ export function drawWindmill(
   for (let y = 27; y < 145; y += 4) line(-leg(y), y, 4 - leg(y), y, 0.8);
   line(-10, 22, 10, 22, 2.4);
   line(-10, 21, 10, 21, 0.8, sun);
+  // Subtly foreshorten tail vane with wind bearing so it responds gently alongside the wheel.
+  const tailScale = 0.86 + 0.14 * Math.sin(wind * 0.5 + 0.9);
+  ctx.save();
+  ctx.scale(tailScale, 1);
   line(0, 0, 55, -10, 1.8);
   line(0, 1, 55, 6, 1.4);
   plate(zinc, 29, -5, 59, -13, 59, 9, 29, 4);
@@ -112,6 +128,7 @@ export function drawWindmill(
   // Small rivets and worn edges remain attached to the stationary tail.
   for (const [x, y] of [[33, -2], [49, -6], [55, 4]]) wheel(x, y, 0.85, oxide);
   line(43, 3, 49, 4, 0.65, oxide);
+  ctx.restore();
   ctx.scale(0.82 + 0.1 * Math.cos(wind), 1);
   ctx.rotate(angle);
   wheel(0, 0, 27);

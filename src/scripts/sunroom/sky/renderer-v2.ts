@@ -208,7 +208,7 @@ void main() {
   vec3 nightHor = vec3(0.0085, 0.0165, 0.0390);
   vec3 nightSky = mix(nightHor, nightZen, smoothstep(0.0, 0.60, altT));
   float westAlign = max(cos(azRad - u_townGlowAzRad), 0.0);
-  float townGlow = pow(max(westAlign, 0.0), 5.0) * exp(-altAbove * 0.17);
+  float townGlow = pow(max(westAlign, 1e-5), 5.0) * exp(-altAbove * 0.17);
   nightSky += vec3(0.055, 0.029, 0.011) * townGlow * 0.75;
 
   vec3 sky = (daySky * dayW + goldSky * goldenW + twiSky * twiW + nightSky * nightW) / totalW;
@@ -250,6 +250,7 @@ in vec2 v_uv;
 out vec4 fragColor;
 
 uniform vec2 u_cloudTravel;
+uniform vec2 u_windDir;
 uniform float u_cloudCover;
 uniform float u_overcast;
 uniform float u_storm;
@@ -333,22 +334,25 @@ void main() {
   float cover = clamp(u_cloudCover + u_storm * 0.28, 0.0, 1.0);
   float covOp = smoothstep(0.02, 0.20, cover) * mix(0.48, 1.0, cover);
 
-  // The texture axes stay fixed when a front changes the wind.
-  vec2 ciBase = plane * vec2(0.55, 2.15);
-  vec2 ciDrift = -u_cloudTravel * vec2(0.012, 0.047);
+  // Rotate cirrus streaks smoothly with upper-level flow rather than locking East-West.
+  mat2 ciRot = mat2(u_windDir.x, -u_windDir.y, u_windDir.y, u_windDir.x);
+  vec2 ciBase = (ciRot * plane) * vec2(0.58, 2.05);
+  vec2 ciDrift = -(ciRot * u_cloudTravel) * vec2(0.014, 0.042);
   float ciWarp = fbm5(ciBase * 0.9 + ciDrift * 0.5);
   float ciRaw = fbm5(ciBase * 1.65 + vec2(ciWarp * 0.65, -ciWarp * 0.35) + ciDrift);
-  float ciFade = smoothstep(2.5, 16.0, altDeg);
+  float ciFade = smoothstep(1.8, 14.0, altDeg);
   float ciWhisper = (1.0 - nightW * 0.80) * 0.26 * (1.0 - u_overcast * 0.6);
   float ciAlpha = smoothstep(mix(0.57, 0.32, cover), mix(0.84, 0.64, cover), ciRaw)
     * ciFade * 0.52 * max(covOp, ciWhisper);
 
-  // Layer B: Sculpted West Texas cumulus with Beer-Lambert optical depth & sun march
+  // Layer B: Sculpted West Texas cumulus with billow upper octaves & multi-layer sun march
   float c1 = fbm5(plane * 0.95 - drift);
-  float c2 = fbm5(plane * 2.10 - drift * 1.25 + vec2(5.2, 1.9));
+  float c2Raw = fbm5(plane * 2.10 - drift * 1.25 + vec2(5.2, 1.9));
+  float c2 = mix(c2Raw, 1.0 - abs(2.0 * c2Raw - 1.0), 0.28);
   float c3 = fbm5(plane * 4.25 - drift * 1.6 + vec2(11.4, 3.7));
-  float densRaw = c1 * 0.58 + c2 * 0.29 + c3 * 0.13;
-  float horFade = smoothstep(0.3, 8.5, altDeg);
+  float densRaw = c1 * 0.56 + c2 * 0.31 + c3 * 0.13;
+  // Let overcast and storm decks reach all the way down near the Texas horizon.
+  float horFade = smoothstep(0.15, mix(5.5, 2.4, clamp(u_overcast + u_storm * 0.5, 0.0, 1.0)), altDeg);
 
   float loT = mix(0.62, 0.20, cover);
   float hiT = mix(0.82, 0.54, cover);
@@ -357,10 +361,13 @@ void main() {
   float cumAlpha = (1.0 - exp(-optDepth * 1.6)) * horFade * 0.96;
 
   vec2 sunHoriz = normalize(sunDir.xz + vec2(1e-5, 2e-5));
-  float densSun = fbm5((plane + sunHoriz * 0.11) * 0.95 - drift) * 0.58 + c2 * 0.29 + c3 * 0.13;
+  float c1Sun = fbm5((plane + sunHoriz * 0.11) * 0.95 - drift);
+  float c2SunRaw = fbm5((plane + sunHoriz * 0.065) * 2.10 - drift * 1.25 + vec2(5.2, 1.9));
+  float c2Sun = mix(c2SunRaw, 1.0 - abs(2.0 * c2SunRaw - 1.0), 0.28);
+  float densSun = c1Sun * 0.56 + c2Sun * 0.31 + c3 * 0.13;
   float sunOpt = max(densSun - loT, 0.0) * 3.5;
   float beerLit = exp(-sunOpt * 1.15);
-  float rimLit = clamp((densRaw - densSun) * 4.4 + 0.52, 0.0, 1.0);
+  float rimLit = clamp((densRaw - densSun) * 4.8 + 0.52, 0.0, 1.0);
   float topHi = smoothstep(0.46, 0.78, densRaw) * smoothstep(2.0, 28.0, altDeg);
 
   float hgDual = hgPhase(cosSun, 0.72) * 0.48 + hgPhase(cosSun, -0.22) * 0.52;
@@ -403,7 +410,7 @@ void main() {
   // Soft distant storm cloud brightening (never strobe!)
   if (u_stormGlow > 0.005) {
     float viewAz = atan(viewDir.x, viewDir.z);
-    float fAlign = pow(max(cos(viewAz - u_stormGlowAzRad), 0.0), 3.0);
+    float fAlign = pow(max(cos(viewAz - u_stormGlowAzRad), 1e-5), 3.0);
     float fAlt = smoothstep(2.0, 20.0, altDeg) * oneMinusSmoothstep(42.0, 78.0, altDeg);
     cumCol += vec3(0.28, 0.34, 0.48) * u_stormGlow * (0.25 + 0.75 * fAlign) * fAlt;
   }
@@ -474,7 +481,7 @@ float fbm4(vec2 p) {
 vec3 sampleSkyLut(vec3 dir) {
   float az = atan(dir.x, dir.z);
   float relAz = mod(az - u_sunAzRad + PI, TWO_PI) - PI;
-  float u = clamp(relAz / TWO_PI + 0.5, 0.0, 1.0);
+  float u = relAz / TWO_PI + 0.5;
   float altNorm = clamp(asin(clamp(dir.y, -1.0, 1.0)) / (PI * 0.5), -1.0, 1.0);
   float s = sign(altNorm) * sqrt(abs(altNorm));
   float v = clamp(s * 0.5 + 0.5, 0.0, 1.0);
@@ -487,8 +494,9 @@ vec3 horizonToEquatorial(vec3 hDir) {
   float uH = cp * hDir.y - sp * hDir.z;
   float vH = -hDir.x;
   float wH = sp * hDir.y + cp * hDir.z;
-  float cl = cos(u_lstRad + u_precessRad);
-  float sl = sin(u_lstRad + u_precessRad);
+  // Convert of-date horizon coordinates back to J2000 galactic epoch (subtract RA precession).
+  float cl = cos(u_lstRad - u_precessRad);
+  float sl = sin(u_lstRad - u_precessRad);
   return normalize(vec3(cl * uH + sl * vH, sl * uH - cl * vH, wH));
 }
 
@@ -598,11 +606,14 @@ void main() {
         float maria = fbm4(mp * 2.6 + vec2(3.1, -1.7)) * 0.65 + fbm4(mp * 5.8 + vec2(-2.2, 4.3)) * 0.35;
         vec3 albedo = mix(vec3(0.58, 0.56, 0.52), vec3(0.96, 0.92, 0.84), smoothstep(0.30, 0.72, maria));
         float ndl = dot(nSphere, toSun);
-        // Smooth physical terminator shading matching true Earth-Moon-Sun geometry
+        // Smooth physical terminator shading matching true Earth-Moon-Sun geometry.
+        // In daylight, add sunlit lunar radiance over blue sky so the unlit limb never punches a dark gray hole.
         float litMask = smoothstep(-0.02, 0.14, ndl);
         vec3 earthshine = vec3(0.055, 0.072, 0.105) * nightW * (1.0 - litMask) * albedo;
-        vec3 moonCol = albedo * (litMask * 1.65 * mix(0.45, 1.0, nightW) + 0.08 * dayW) + earthshine;
-        sky = mix(sky, moonCol, edge * moonVis * (0.32 + 0.68 * nightW));
+        vec3 nightMoon = albedo * (litMask * 1.65) + earthshine;
+        vec3 dayMoonAdd = albedo * litMask * 0.72 * (1.0 - nightW * 0.65);
+        sky = mix(sky, nightMoon, edge * moonVis * nightW);
+        sky += dayMoonAdd * edge * moonVis * (1.0 - nightW);
       }
     }
   }
@@ -730,6 +741,7 @@ uniform int u_useRgbm;
 uniform int u_hasMask;
 uniform int u_neonMaskEnabled;
 uniform float u_landscapeOpacity;
+uniform float u_hazeScale;
 
 uniform float u_sunAltRad;
 uniform float u_sunAzRad;
@@ -767,7 +779,7 @@ float surfaceNoise(vec2 p) {
 vec3 sampleSkyLutSimple(vec3 dir) {
   float az = atan(dir.x, dir.z);
   float relAz = mod(az - u_sunAzRad + PI, TWO_PI) - PI;
-  float u = clamp(relAz / TWO_PI + 0.5, 0.0, 1.0);
+  float u = relAz / TWO_PI + 0.5;
   float altNorm = clamp(asin(clamp(dir.y, -1.0, 1.0)) / (PI * 0.5), -1.0, 1.0);
   float s = sign(altNorm) * sqrt(abs(altNorm));
   float v = clamp(s * 0.5 + 0.5, 0.0, 1.0);
@@ -781,15 +793,16 @@ void main() {
   float az = azAlt.x;
   float alt = azAlt.y;
 
-  // DOM images are uploaded without UNPACK_FLIP_Y_WEBGL, so texture v=0
-  // addresses the original painting's top row. WebGL fragments start at bottom left.
+  // Compute mipmap gradients unconditionally before any early return so Look up edge never hits non-uniform LOD UB.
   vec2 artUv = (fragToCssPx(gl_FragCoord.xy) - u_painting.xy) / u_painting.zw;
+  vec2 ddx = dFdx(artUv);
+  vec2 ddy = dFdy(artUv);
   if (u_landscapeOpacity <= 0.005 || artUv.x < 0.0 || artUv.x > 1.0 || artUv.y < 0.0 || artUv.y > 1.0) {
     fragColor = vec4(0.0);
     return;
   }
-  vec4 tex = texture(u_atlas, artUv);
-  vec4 mask = u_hasMask == 1 ? texture(u_mask, artUv) : vec4(0.0, 0.0, 0.5, 0.35);
+  vec4 tex = textureGrad(u_atlas, artUv, ddx, ddy);
+  vec4 mask = u_hasMask == 1 ? textureGrad(u_mask, artUv, ddx, ddy) : vec4(0.0, 0.0, 0.5, 0.35);
   vec3 albedo = srgbToLinear(tex.rgb);
 
   if (tex.a < 0.008) {
@@ -807,10 +820,11 @@ void main() {
   float waterMask = mask.g;
   // Strict B=0 sentinel on Downtown (u_neonMaskEnabled == 1) marks the emerald rooftop B tubing
   // without colliding with directional facade normals in [32..224] ([0.125..0.875]).
-  float tube = u_neonMaskEnabled == 1
-    ? (1.0 - smoothstep(0.02, 0.10, mask.b)) * (1.0 - smoothstep(0.02, 0.08, waterMask)) * u_emissiveLevel
+  float isNeon = u_neonMaskEnabled == 1
+    ? (1.0 - smoothstep(0.02, 0.10, mask.b)) * (1.0 - smoothstep(0.02, 0.08, waterMask))
     : 0.0;
-  float normalBias = mix((mask.b - 0.5) * 2.0, 0.0, clamp(tube * 2.0, 0.0, 1.0));
+  float tube = isNeon * u_emissiveLevel;
+  float normalBias = mix((mask.b - 0.5) * 2.0, 0.0, isNeon);
   float porosity = mask.a;
 
   float sunAltDeg = degrees(u_sunAltRad);
@@ -835,15 +849,20 @@ void main() {
 
   // Linear-light physical ground illumination matched 1:1 to sky LUT!
   vec3 dayLight = mix(vec3(0.84, 0.89, 1.00), vec3(1.16, 1.08, 0.94), sunSide * 0.65 + faceDot * 0.35);
-  vec3 goldLight = mix(vec3(0.28, 0.32, 0.54), vec3(1.42, 0.72, 0.32), pow(max(sunSide * 0.72 + faceDot * 0.28, 0.0), 1.15));
+  vec3 goldLight = mix(vec3(0.28, 0.32, 0.54), vec3(1.42, 0.72, 0.32), pow(max(sunSide * 0.72 + faceDot * 0.28, 1e-5), 1.15));
   vec3 twiLight = mix(vec3(0.11, 0.16, 0.30), vec3(0.46, 0.26, 0.22), sunSide * 0.65);
-  vec3 nightLight = vec3(0.026, 0.042, 0.088) + vec3(0.036, 0.048, 0.075) * moonVis * (0.35 + 0.65 * (0.5 + 0.5 * moonHorizAlign));
+  vec3 nightLight = vec3(0.028, 0.045, 0.092) + vec3(0.036, 0.048, 0.075) * moonVis * (0.35 + 0.65 * (0.5 + 0.5 * moonHorizAlign));
 
   vec3 lightCol = (dayLight * dayW + goldLight * goldW + twiLight * twiW + nightLight * nightW) / totalW;
 
+  // Painterly contrast compression under night & overcast so baked midday shadows soften naturally.
+  float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+  float softContrast = clamp(nightW * 0.78 + twiW * 0.35 + u_overcast * 0.42, 0.0, 0.88);
+  vec3 softAlbedo = pow(max(albedo, vec3(1e-4)), vec3(0.82)) * 0.92;
+  albedo = mix(albedo, softAlbedo, softContrast);
+
   // Overcast cools and softens directional contrast
   float ocDesat = u_overcast * (1.0 - 0.6 * nightW);
-  float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
   albedo = mix(albedo, vec3(lum * 0.95, lum * 0.98, lum * 1.04), ocDesat * 0.34);
   lightCol *= mix(1.0, 0.66, u_overcast * (0.7 * dayW + 0.45 * goldW));
 
@@ -857,9 +876,13 @@ void main() {
   }
 
   vec3 col = albedo * lightCol;
+  // Golden-hour split-tone: subtle cool cobalt shadow fill + warm amber highlight lift.
+  float shadowMask = 1.0 - smoothstep(0.08, 0.42, lum);
+  col += vec3(0.016, 0.024, 0.056) * shadowMask * (goldW * 0.65 + twiW * 0.45) * (1.0 - u_overcast * 0.6);
+  col += zenCol * 0.16 * shadowMask * nightW;
 
   // Gentle warm rim glow on tall silhouettes facing low sunset sun
-  float rimFactor = goldW * (1.0 - u_overcast * 0.7) * smoothstep(-2.0, 18.0, alt) * pow(max(sunSide, 0.0), 1.8);
+  float rimFactor = goldW * (1.0 - u_overcast * 0.7) * smoothstep(-2.0, 18.0, alt) * pow(max(sunSide, 1e-5), 1.8);
   col += vec3(0.42, 0.16, 0.04) * rimFactor * smoothstep(0.18, 0.85, lum);
 
   // Dynamic water shading (NO baked bright noon sparkles!)
@@ -880,7 +903,7 @@ void main() {
 
     // Schlick Fresnel (gentle at grazing reservoir angle)
     float ndv = clamp(abs(ray.y), 0.0, 1.0);
-    float fresnel = clamp(0.16 + 0.76 * pow(max(1.0 - ndv, 0.0), 3.4), 0.0, 0.88);
+    float fresnel = clamp(0.16 + 0.76 * pow(max(1.0 - ndv, 1e-5), 3.4), 0.0, 0.88);
     vec3 waterBase = mix(vec3(0.012, 0.026, 0.044), vec3(0.055, 0.125, 0.175), dayW + goldW * 0.4);
     // Keep the painted wavelets and pier shadows under the moving reflection.
     vec3 reflectedSky = mix(waterBase, reflCol * 0.85, fresnel);
@@ -898,11 +921,11 @@ void main() {
     // A soft reflection and a restrained glint follow the perturbed normal.
     float sunVisWater = smoothstep(-3.0, 5.0, sunAltDeg) * (1.0 - u_overcast * 0.82);
     vec3 sunRefl = normalize(vec3(sunDir.x, max(0.02, sunDir.y), sunDir.z));
-    float sunAlign = max(dot(reflDir, sunRefl), 0.0);
+    float sunAlign = max(dot(reflDir, sunRefl), 1e-5);
     float specSun = (pow(sunAlign, 48.0) * 0.34 + pow(sunAlign, 180.0) * 0.26) * sunVisWater;
     waterCol += mix(vec3(1.55, 0.56, 0.14), vec3(1.5, 1.4, 1.15), dayW) * specSun;
 
-    float moonAlign = max(dot(reflDir, normalize(vec3(moonDir.x, max(0.02, moonDir.y), moonDir.z))), 0.0);
+    float moonAlign = max(dot(reflDir, normalize(vec3(moonDir.x, max(0.02, moonDir.y), moonDir.z))), 1e-5);
     float moonSpec = (pow(moonAlign, 40.0) * 0.34 + pow(moonAlign, 130.0) * 0.20) * moonVis * nightW * (1.0 - u_overcast * 0.82);
     waterCol += vec3(0.55, 0.68, 0.90) * moonSpec;
 
@@ -917,10 +940,10 @@ void main() {
     col += zenCol * wet * 0.08 * oneMinusSmoothstep(-25.0, -3.0, alt);
   }
 
-  // Soft distant horizon aerial haze (NO artificial tile-seam mist!)
-  float distHaze = exp(-abs(alt - 0.5) * 0.42) * mix(0.08, 0.34, clamp(u_overcast * 0.7 + u_rainIntensity * 0.45, 0.0, 1.0));
-  distHaze *= (1.0 - emissiveMask * 0.75) * (1.0 - waterMask * 0.4);
-  col = mix(col, horCol, clamp(distHaze, 0.0, 0.45));
+  // Soft distant horizon aerial haze (attenuated by per-scene depth u_hazeScale so foreground buildings stay crisp!)
+  float distHaze = exp(-abs(alt - 0.5) * 0.45) * mix(0.06, 0.28, clamp(u_overcast * 0.7 + u_rainIntensity * 0.45, 0.0, 1.0)) * u_hazeScale;
+  distHaze *= (1.0 - emissiveMask * 0.78) * (1.0 - waterMask * 0.45);
+  col = mix(col, horCol, clamp(distHaze, 0.0, 0.38));
 
   // Distant soft storm brightening on silhouetted faces
   if (u_stormGlow > 0.005) {
@@ -928,12 +951,17 @@ void main() {
     col += vec3(0.18, 0.24, 0.38) * u_stormGlow * fAlign * (0.25 + 0.75 * smoothstep(0.0, 0.7, lum));
   }
 
-  // Soft warm amber window interiors (never flat clipped white-yellow boxes!)
+  // Soft warm amber window interiors with smooth per-room tungsten/amber hue variation (zero grid seams!).
   if (emissiveMask > 0.02 && u_emissiveLevel > 0.005) {
     float flick = 0.96 + 0.04 * sin(u_animTime * 1.4 + az * 3.1);
-    vec3 warmWindow = vec3(0.95, 0.48, 0.12) * flick;
+    float roomSeed = surfaceNoise(artUv * vec2(18.0, 12.0));
+    vec3 tungsten = vec3(0.98, 0.60, 0.22);
+    vec3 deepAmber = vec3(0.92, 0.40, 0.09);
+    vec3 warmWhite = vec3(0.98, 0.76, 0.44);
+    vec3 roomHue = roomSeed < 0.55 ? mix(deepAmber, tungsten, roomSeed / 0.55) : mix(tungsten, warmWhite, (roomSeed - 0.55) / 0.45);
+    vec3 warmWindow = roomHue * flick;
     col = mix(col, warmWindow, clamp(emissiveMask * u_emissiveLevel * 0.88, 0.0, 0.88));
-    col += vec3(0.55, 0.28, 0.06) * emissiveMask * u_emissiveLevel * 0.26;
+    col += roomHue * 0.45 * emissiveMask * u_emissiveLevel * 0.26;
   }
 
   col += vec3(0.18, 2.2, 0.54) * tube;
@@ -954,6 +982,7 @@ uniform sampler2D u_sceneHdr;
 uniform vec2 u_cssSize;
 uniform vec2 u_backingSize;
 uniform float u_rainIntensity;
+uniform vec3 u_rainTint;
 uniform float u_windDirRad;
 uniform float u_camYawRad;
 uniform float u_animTime;
@@ -997,30 +1026,33 @@ void main() {
 
   hdr /= max(u_hdrGain, 0.05);
 
-  // Restrained atmospheric rain streaks (yaw-relative world wind slant, zero strobe!)
+  // Restrained atmospheric rain streaks (solar-tinted, float32-wrap-safe for multi-hour sessions!)
   if (u_rainIntensity > 0.02) {
     vec2 css = vec2(v_uv.x * u_cssSize.x, (1.0 - v_uv.y) * u_cssSize.y);
+    float rainT = mod(u_animTime, 3600.0);
     float slant = (sin(u_windDirRad - u_camYawRad) * 0.28 + 0.08) * (0.65 + 0.55 * u_rainIntensity);
-    vec2 r1 = vec2(css.x + css.y * slant, css.y - u_animTime * 620.0);
+    vec2 r1 = vec2(css.x + css.y * slant, css.y - rainT * 620.0);
     vec2 cell1 = floor(r1 / vec2(22.0, 86.0));
     vec2 f1 = fract(r1 / vec2(22.0, 86.0));
     float h1 = hash21(cell1);
     float drop1 = oneMinusSmoothstep(0.0, 0.042, abs(f1.x - (0.2 + 0.6 * h1)))
       * smoothstep(0.0, 0.22, f1.y) * oneMinusSmoothstep(0.62, 1.0, f1.y)
-      * step(1.0 - u_rainIntensity * 0.62, h1);
+      * step(1.0 - u_rainIntensity * 0.62, h1) * (0.65 + 0.35 * fract(h1 * 17.3));
 
-    vec2 r2 = vec2(css.x + css.y * slant * 1.18, css.y - u_animTime * 860.0);
+    vec2 r2 = vec2(css.x + css.y * slant * 1.18, css.y - rainT * 860.0);
     vec2 cell2 = floor(r2 / vec2(38.0, 128.0));
     vec2 f2 = fract(r2 / vec2(38.0, 128.0));
     float h2 = hash21(cell2 + vec2(9.1, 3.7));
     float drop2 = oneMinusSmoothstep(0.0, 0.030, abs(f2.x - (0.2 + 0.6 * h2)))
       * smoothstep(0.0, 0.20, f2.y) * oneMinusSmoothstep(0.56, 1.0, f2.y)
-      * step(1.0 - u_rainIntensity * 0.50, h2);
+      * step(1.0 - u_rainIntensity * 0.50, h2) * (0.6 + 0.4 * fract(h2 * 13.7));
 
-    float rainAlpha = (drop1 * 0.26 + drop2 * 0.34) * u_rainIntensity;
-    hdr += vec3(0.48, 0.56, 0.68) * rainAlpha;
+    float rainAlpha = (drop1 * 0.24 + drop2 * 0.32) * u_rainIntensity;
+    // Raindrops subtly catch local scene light (windows, lantern, Burch B) even at midnight!
+    vec3 dropLight = u_rainTint + hdr * 0.35;
+    hdr += dropLight * rainAlpha;
     // Cool storm-afternoon contrast shift during active rain
-    hdr *= mix(1.0, 0.74, u_rainIntensity * 0.60);
+    hdr *= mix(1.0, 0.78, u_rainIntensity * 0.55);
   }
 
   vec3 mapped = acesToneMap(hdr * 0.96);
@@ -1096,9 +1128,12 @@ export function createSkyWorldRenderer(
   });
   if (!gl) return null;
 
-  const hasFloat = Boolean(gl.getExtension('EXT_color_buffer_float'));
-  const hasHalfFloat = Boolean(gl.getExtension('EXT_color_buffer_half_float'));
-  const floatLutSupported = hasFloat || hasHalfFloat;
+  // Extensions must be re-queried inside initResources() after any webglcontextrestored!
+  let hasFloat = false;
+  let hasHalfFloat = false;
+  let floatLutSupported = false;
+  let anisotropy: EXT_texture_filter_anisotropic | null = null;
+  let maxAnisotropy = 1;
 
   let lost = false;
   let lutRebuilds = 0;
@@ -1173,12 +1208,12 @@ export function createSkyWorldRenderer(
   const drift = new CloudDrift();
   let lastCloudTime = -1;
 
-  const createFboTarget = (w: number, h: number, useHalfFloat: boolean) => {
+  const createFboTarget = (w: number, h: number, useHalfFloat: boolean, wrapS: number = gl.CLAMP_TO_EDGE) => {
     const tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrapS);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (useHalfFloat && (hasFloat || hasHalfFloat)) {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
@@ -1197,10 +1232,6 @@ export function createSkyWorldRenderer(
     }
     return { tex, fbo };
   };
-
-  // Panorama tiles have different horizontal and vertical sampling densities.
-  const anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
-  const maxAnisotropy = anisotropy ? Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
 
   const uploadTexture = (
     img: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
@@ -1232,6 +1263,13 @@ export function createSkyWorldRenderer(
   let hdrUsesFloat = false;
 
   const initResources = (): boolean => {
+    // Re-query WebGL2 extensions on every init/restore per spec so context restore never hits GL_INVALID_ENUM.
+    hasFloat = Boolean(gl.getExtension('EXT_color_buffer_float'));
+    hasHalfFloat = Boolean(gl.getExtension('EXT_color_buffer_half_float'));
+    floatLutSupported = hasFloat || hasHalfFloat;
+    anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+    maxAnisotropy = anisotropy ? Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+
     // Reset stale handles from any lost WebGL context so recovery rebuilds EVERYTHING cleanly!
     hdrTex = null;
     hdrFbo = null;
@@ -1258,7 +1296,7 @@ export function createSkyWorldRenderer(
       'u_sunAltRad', 'u_sunAzRad', 'u_overcast', 'u_cloudCover', 'u_storm', 'u_townGlowAzRad', 'u_useRgbm',
     ]);
     uCloudMap = cacheUniforms(cloudMapProg, [
-      'u_cloudTravel', 'u_cloudCover', 'u_overcast', 'u_storm',
+      'u_cloudTravel', 'u_windDir', 'u_cloudCover', 'u_overcast', 'u_storm',
       'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad', 'u_moonAzRad', 'u_moonFrac',
       'u_stormGlow', 'u_stormGlowAzRad', 'u_cloudSqrtPack',
     ]);
@@ -1275,14 +1313,14 @@ export function createSkyWorldRenderer(
     ]);
     uAtlas = cacheUniforms(atlasProg, [
       ...camNames, 'u_painting', 'u_atlas', 'u_mask', 'u_skyLut',
-      'u_useRgbm', 'u_hasMask', 'u_neonMaskEnabled', 'u_landscapeOpacity',
+      'u_useRgbm', 'u_hasMask', 'u_neonMaskEnabled', 'u_landscapeOpacity', 'u_hazeScale',
       'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
       'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
       'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_cloudTravel', 'u_emissiveLevel',
       'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
     ]);
     uPost = cacheUniforms(postProg, [
-      'u_sceneHdr', 'u_cssSize', 'u_backingSize', 'u_rainIntensity',
+      'u_sceneHdr', 'u_cssSize', 'u_backingSize', 'u_rainIntensity', 'u_rainTint',
       'u_windDirRad', 'u_camYawRad', 'u_animTime', 'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
     ]);
 
@@ -1320,12 +1358,12 @@ export function createSkyWorldRenderer(
     gl.vertexAttribDivisor(4, 1);
     gl.bindVertexArray(null);
 
-    // Sky-View LUT: float16 if available, else automatic RGBM RGBA8
-    let lut = floatLutSupported ? createFboTarget(256, 128, true) : null;
+    // Sky-View LUT: float16 if available, else automatic RGBM RGBA8; REPEAT wrapS eliminates anti-solar seam!
+    let lut = floatLutSupported ? createFboTarget(256, 128, true, gl.REPEAT) : null;
     if (lut) {
       lutUsesFloat = true;
     } else {
-      lut = createFboTarget(256, 128, false);
+      lut = createFboTarget(256, 128, false, gl.REPEAT);
       lutUsesFloat = false;
     }
     if (!lut) return false;
@@ -1430,9 +1468,9 @@ export function createSkyWorldRenderer(
   canvas.addEventListener(
     'webglcontextrestored',
     () => {
-      lost = false;
-      initResources();
-      onContextEvent?.(false);
+      const ok = initResources();
+      lost = !ok;
+      onContextEvent?.(!ok);
     },
     { signal }
   );
@@ -1514,7 +1552,7 @@ export function createSkyWorldRenderer(
 
       // 2. Update Hemispherical Cloud Map at ~8 Hz (or immediately on time/weather change)
       drift.advance(state.cloudTimeSec, windDirRad, state.prefersReducedMotion);
-      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${state.stormGlow.toFixed(2)}`;
+      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${lighting.moonAz.toFixed(1)}|${lighting.moonFrac.toFixed(2)}|${weather.windDirectionDeg.toFixed(0)}|${state.stormGlow.toFixed(2)}`;
       if (cloudKey !== lastCloudKey || (!state.prefersReducedMotion && Math.abs(state.cloudTimeSec - lastCloudTime) >= 0.125)) {
         lastCloudKey = cloudKey;
         lastCloudTime = state.cloudTimeSec;
@@ -1524,6 +1562,9 @@ export function createSkyWorldRenderer(
         gl.disable(gl.BLEND);
         gl.useProgram(cloudMapProg);
         gl.uniform2f(uCloudMap.u_cloudTravel, drift.x, drift.z);
+        // Gentle prevailing upper-level angle blended subtly with wind direction for organic cirrus flow.
+        const ciAngle = 0.55 + Math.sin(windDirRad) * 0.35;
+        gl.uniform2f(uCloudMap.u_windDir, Math.cos(ciAngle), Math.sin(ciAngle));
         gl.uniform1f(uCloudMap.u_cloudCover, cloudCoverNorm);
         gl.uniform1f(uCloudMap.u_overcast, weather.overcastFactor);
         gl.uniform1f(uCloudMap.u_storm, weather.stormFactor);
@@ -1631,6 +1672,9 @@ export function createSkyWorldRenderer(
         gl.uniform1i(uAtlas.u_hasMask, hasMask ? 1 : 0);
         gl.uniform1i(uAtlas.u_neonMaskEnabled, state.viewId === 'town' ? 1 : 0);
         gl.uniform1f(uAtlas.u_landscapeOpacity, landscapeOpacity);
+        // Keep aerial horizon haze rich over open ranch/reservoir horizons and light over close buildings.
+        const hazeScale = state.viewId === 'town' ? 0.25 : state.viewId === 'homestead' ? 0.42 : 0.92;
+        gl.uniform1f(uAtlas.u_hazeScale, hazeScale);
         gl.uniform1f(uAtlas.u_sunAltRad, sunAltRad);
         gl.uniform1f(uAtlas.u_sunAzRad, sunAzRad);
         gl.uniform1f(uAtlas.u_moonAltRad, moonAltRad);
@@ -1666,6 +1710,14 @@ export function createSkyWorldRenderer(
       gl.uniform2f(uPost.u_cssSize, camera.width, camera.height);
       gl.uniform2f(uPost.u_backingSize, bw, bh);
       gl.uniform1f(uPost.u_rainIntensity, state.prefersReducedMotion ? 0 : rainIntensity);
+      // Scale rain streak brightness to solar altitude & moonlight so midnight rain never glares neon-white.
+      const dayT = Math.max(0, Math.min(1, (lighting.sunAlt + 3) / 18));
+      const goldT = Math.max(0, Math.min(1, (lighting.sunAlt + 5) / 7)) * (1 - Math.max(0, Math.min(1, (lighting.sunAlt - 6) / 14)));
+      const moonLift = Math.max(0, Math.min(1, lighting.moonAlt / 25)) * lighting.moonFrac * 0.03;
+      const rainR = 0.032 + dayT * 0.36 + goldT * 0.14 + moonLift;
+      const rainG = 0.044 + dayT * 0.42 + goldT * 0.07 + moonLift * 1.1;
+      const rainB = 0.072 + dayT * 0.48 - goldT * 0.03 + moonLift * 1.3;
+      gl.uniform3f(uPost.u_rainTint, rainR, rainG, rainB);
       gl.uniform1f(uPost.u_windDirRad, windDirRad);
       gl.uniform1f(uPost.u_camYawRad, camera.yawDeg * d2r);
       gl.uniform1f(uPost.u_animTime, state.animTimeSec);

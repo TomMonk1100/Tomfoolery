@@ -20,7 +20,7 @@ export const LANDSCAPE_DETAILS = {
     lantern: [0.405, 0.486],
   },
   bridge: {
-    road: [[0, 0.658], [0.25, 0.611], [0.5, 0.564], [0.7, 0.538], [0.83, 0.515]],
+    road: [[0, 0.646], [0.25, 0.602], [0.5, 0.562], [0.7, 0.526], [0.83, 0.506]],
     waterTowerBeacon: [953 / 1672, 399 / 940] as const,
   },
 } as const;
@@ -49,6 +49,10 @@ export interface LivingFrameState {
   readonly viewId: SceneViewId;
   readonly camera: RectilinearCamera;
   readonly sunAltDeg: number;
+  readonly sunAzDeg?: number;
+  readonly moonAltDeg?: number;
+  readonly moonFrac?: number;
+  readonly stormGlow?: number;
   readonly windSpeedMph: number;
   readonly windDirectionDeg: number;
   readonly rainIntensity: number; // 0..1
@@ -227,7 +231,9 @@ export class LivingBreckenridgeLayer {
 
     const dayW = smooth(-2, 18, sunAltDeg);
     const goldW = smooth(-6, 2.5, sunAltDeg) * (1 - smooth(6.5, 24, sunAltDeg));
+    const twiW = smooth(-12, -3, sunAltDeg) * (1 - smooth(-2.5, 6, sunAltDeg));
     const nightW = 1 - smooth(-8, 1, sunAltDeg);
+    const moonVis = smooth(2, 15, state.moonAltDeg ?? -10) * (state.moonFrac ?? 0) * nightW;
     const lookUpMix = clamp01(state.lookUpMix ?? 0);
     const landscapeAlpha = clamp01(1 - Math.max(0, (lookUpMix - 0.15) / 0.75));
     const point = (uv: readonly [number, number]) => landscapePoint(camera, viewId, uv, lookUpMix);
@@ -249,16 +255,27 @@ export class LivingBreckenridgeLayer {
       const scale = (base.y - p.y) / 145;
       if (p.visible || base.visible) {
         ctx.save();
-        ctx.fillStyle = `rgba(48,33,21,${0.12 + dayW * 0.14})`;
+        // Ground contact shadow angled opposite the Sun's east-west bearing (fades out at night).
+        const sunVisShadow = clamp01(dayW + goldW * 0.85);
+        const sunSkew = -Math.sin(((state.sunAzDeg ?? 180) * Math.PI) / 180) * (1 - dayW * 0.4) * 28 * scale * sunVisShadow;
+        ctx.fillStyle = `rgba(38,27,18,${(0.04 + dayW * 0.21 + goldW * 0.08) * (1 - state.overcastFactor * 0.45)})`;
         ctx.beginPath();
-        ctx.ellipse(base.x,base.y,22*scale,2.5*scale,0,0,Math.PI*2);
+        ctx.ellipse(base.x + sunSkew * 0.45, base.y + 1, 22 * scale + Math.abs(sunSkew) * 0.48, 2.8 * scale, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.translate(p.x, p.y);
         ctx.scale(scale, scale);
         drawWindmill(
           ctx,
           prefersReducedMotion ? 0.35 : this.wheelAngle,
-          { day: dayW, gold: goldW, overcast: state.overcastFactor },
+          {
+            day: dayW,
+            gold: goldW,
+            twilight: twiW,
+            overcast: state.overcastFactor,
+            moonVis,
+            stormGlow: state.stormGlow ?? 0,
+            rain: state.rainIntensity,
+          },
           this.windBearing ?? 0
         );
         ctx.restore();
@@ -281,7 +298,10 @@ export class LivingBreckenridgeLayer {
       const phase = prefersReducedMotion ? 0 : animTimeSec % 68;
       const lens = phase < 34 ? 2 : phase < 38 ? 1 : 0;
       const rgb = ['255,65,36', '255,183,34', '52,238,152'][lens];
-      const wetSheen = clamp01(state.rainIntensity * 0.9 + nightW * 0.32);
+      // Show a genuine wet-brick reflection when raining, and only a faint whisper on dry clear nights.
+      const wetSheen = state.rainIntensity > 0.06
+        ? clamp01(state.rainIntensity * (0.45 + 0.55 * nightW))
+        : nightW * 0.07;
       for (const [x,y] of [[1186,487],[1336,501]]) {
         const lamp = point([(x + lens*19.5)/1672, (y + lens*1.6)/940]);
         if (!lamp.visible) continue;
@@ -294,15 +314,15 @@ export class LivingBreckenridgeLayer {
         ctx.fillStyle = halo;
         ctx.fillRect(lamp.x-r*3,lamp.y-r*3,r*6,r*6);
 
-        // Soft traffic-light sheen reflected on wet or darkened Thurber brick street below.
-        if (wetSheen > 0.08) {
-          const brick = point([(x + lens * 19.5) / 1672, 0.915]);
+        // Perspective-elongated traffic-light reflection on wet Thurber brick street below.
+        if (wetSheen > 0.04) {
+          const brick = point([(x + lens * 19.5) / 1672, 0.918]);
           if (brick.visible) {
-            const rx = lamp.paintW * 0.036;
-            const ry = lamp.paintH * 0.026;
+            const rx = lamp.paintW * 0.048;
+            const ry = lamp.paintH * 0.016;
             const sg = ctx.createRadialGradient(brick.x, brick.y, 1, brick.x, brick.y, rx);
-            sg.addColorStop(0, `rgba(${rgb},${(0.11 * wetSheen).toFixed(3)})`);
-            sg.addColorStop(0.55, `rgba(${rgb},${(0.045 * wetSheen).toFixed(3)})`);
+            sg.addColorStop(0, `rgba(${rgb},${(0.14 * wetSheen).toFixed(3)})`);
+            sg.addColorStop(0.55, `rgba(${rgb},${(0.05 * wetSheen).toFixed(3)})`);
             sg.addColorStop(1, `rgba(${rgb},0)`);
             ctx.save();
             ctx.translate(brick.x, brick.y);
@@ -420,34 +440,44 @@ export class LivingBreckenridgeLayer {
         // Let the butterfly wander away from the porch between visits.
         const visit = Math.floor(t / 34);
         const phase = (t % 34) / (15 + 7 * fracHash(visit + 18));
-        const side = fracHash(visit + 32) < .5 ? -1 : 1;
-        const b = point([pets[0] + side * (.21 * (phase - .5) + .017 * Math.sin(t * 1.25)),
-          pets[1] - .06 + Math.sin(t * .7) * .026 + Math.cos(t * 1.8) * .011]);
-        const wing = .25 + Math.abs(Math.sin(t * 8)) * .75;
-        ctx.save();
-        ctx.globalAlpha = smooth(0, .1, phase) * (1 - smooth(.85, 1, phase)) * dayW;
-        ctx.translate(b.x, b.y);
-        ctx.rotate(Math.sin(t * 1.25) * 0.3);
-        const size = Math.max(2, b.paintW * 0.0025);
-        ctx.fillStyle = 'rgba(226, 150, 70, 0.9)';
-        ctx.strokeStyle = 'rgba(70, 46, 29, 0.8)';
-        ctx.lineWidth = 0.8;
-        for (const side of [-1, 1]) {
-          ctx.beginPath();
-          ctx.ellipse(side * size * wing, -size * 0.4, size * wing, size * 1.25, side * 0.45, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+        if (phase > 0 && phase < 1) {
+          const side = fracHash(visit + 32) < .5 ? -1 : 1;
+          const b = point([pets[0] + side * (.21 * (phase - .5) + .017 * Math.sin(t * 1.25)),
+            pets[1] - .06 + Math.sin(t * .7) * .026 + Math.cos(t * 1.8) * .011]);
+          const wing = .25 + Math.abs(Math.sin(t * 8)) * .75;
+          ctx.save();
+          ctx.globalAlpha = landscapeAlpha * smooth(0, .1, phase) * (1 - smooth(.85, 1, phase)) * dayW;
+          ctx.translate(b.x, b.y);
+          ctx.rotate(Math.sin(t * 1.25) * 0.3);
+          const size = Math.max(2, b.paintW * 0.0025);
+          ctx.fillStyle = 'rgba(226, 150, 70, 0.9)';
+          ctx.strokeStyle = 'rgba(70, 46, 29, 0.8)';
+          ctx.lineWidth = 0.8;
+          for (const wingSide of [-1, 1]) {
+            ctx.beginPath();
+            ctx.ellipse(wingSide * size * wing, -size * 0.4, size * wing, size * 1.25, wingSide * 0.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#493527';
+          ctx.fillRect(-0.7, -size, 1.4, size * 2);
+          ctx.restore();
         }
-        ctx.fillStyle = '#493527';
-        ctx.fillRect(-0.7, -size, 1.4, size * 2);
-        ctx.restore();
       }
       if (nightW > 0.15 && state.rainIntensity < 0.22 && !prefersReducedMotion) {
+        // Drift fireflies near the wildflower borders, stone path, fence line, and live oak shadow.
         const boost = state.nowMs < state.konamiFireflyUntilMs ? 22 : 0;
-        for (let i = 0; i < 9 + boost; i++) {
+        for (let i = 0; i < 10 + boost; i++) {
+          const onLeftBorder = i % 2 === 0;
+          const baseU = onLeftBorder
+            ? 0.07 + fracHash(i * 3.1) * 0.27
+            : 0.64 + fracHash(i * 3.7) * 0.29;
+          const baseV = onLeftBorder
+            ? 0.66 + fracHash(i * 5.7) * 0.24
+            : 0.56 + fracHash(i * 6.1) * 0.28;
           const fp = point([
-            0.32 + fracHash(i * 3.1) * 0.36 + Math.sin(animTimeSec * 0.22 + i * 1.9) * 0.012,
-            0.66 + fracHash(i * 5.7) * 0.23 + Math.cos(animTimeSec * 0.31 + i * 1.3) * 0.008,
+            baseU + Math.sin(animTimeSec * 0.22 + i * 1.9) * 0.014,
+            baseV + Math.cos(animTimeSec * 0.31 + i * 1.3) * 0.010,
           ]);
           if (!fp.visible) continue;
           const pulse = Math.max(0, Math.sin(animTimeSec * (1.2 + fracHash(i) * 1.1) + i * 4.2));
@@ -487,26 +517,39 @@ export class LivingBreckenridgeLayer {
         const tripAlpha = smooth(0, .035, trip) * (1 - smooth(.92, 1, trip));
         const glow = sunAltDeg < 2 ? smooth(2, -3, sunAltDeg) : 0;
 
-        // Broken headlight & taillight reflection streaks on the open reservoir water below the bridge.
-        if (glow > 0.04 && roadPos.uv[0] > 0.24 && roadPos.uv[0] < 0.80) {
-          const pierDrop = p.paintH * (0.048 * (1 - progress * 0.65));
+        // Soft broken headlight & taillight reflection shimmer strictly on open water below bridge piers.
+        if (glow > 0.04 && roadPos.uv[0] > 0.39 && roadPos.uv[0] < 0.80) {
+          const pierDrop = p.paintH * (0.104 * (1 - progress * 0.56));
           const reflTop = p.y + pierDrop;
-          const reflLen = p.paintH * (0.095 * (1 - progress * 0.55));
+          const reflLen = p.paintH * (0.092 * (1 - progress * 0.55));
           const dirSign = forward ? 1 : -1;
           const headX = p.x + dirSign * unit * 9;
           const tailX = p.x - dirSign * unit * 8;
+          const shoreClear = smooth(0.39, 0.46, roadPos.uv[0]);
           ctx.save();
-          ctx.globalAlpha = landscapeAlpha * tripAlpha * glow;
+          ctx.globalAlpha = landscapeAlpha * tripAlpha * glow * shoreClear;
           for (let s = 0; s < 5; s++) {
             const frac = s / 4;
             const sy = reflTop + frac * reflLen;
             const wobble = Math.sin(animTimeSec * 4.2 + s * 1.9 + progress * 14) * (1.8 + frac * 3.0);
             const fade = (1 - frac * 0.72);
-            const hw = Math.max(1.5, unit * (2.6 + frac * 2.4));
-            ctx.fillStyle = `rgba(255, 224, 152, ${(0.34 * fade).toFixed(3)})`;
-            ctx.fillRect(headX + wobble - hw * 0.5, sy, hw, Math.max(1.2, unit * 0.85));
-            ctx.fillStyle = `rgba(232, 74, 54, ${(0.28 * fade).toFixed(3)})`;
-            ctx.fillRect(tailX - wobble * 0.7 - hw * 0.4, sy + 1, hw * 0.8, Math.max(1.1, unit * 0.75));
+            const rx = Math.max(2.4, unit * (3.2 + frac * 2.8));
+            const ry = Math.max(1.0, unit * 0.75);
+            const drawStreak = (cx: number, cy: number, rgbStr: string, alpha: number) => {
+              const g = ctx.createRadialGradient(cx, cy, 0.2, cx, cy, rx);
+              g.addColorStop(0, `rgba(${rgbStr},${alpha.toFixed(3)})`);
+              g.addColorStop(1, `rgba(${rgbStr},0)`);
+              ctx.save();
+              ctx.translate(cx, cy);
+              ctx.scale(1, ry / Math.max(1, rx));
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.arc(0, 0, rx, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            };
+            drawStreak(headX + wobble, sy, '255,224,152', 0.34 * fade);
+            drawStreak(tailX - wobble * 0.7, sy + 1.5, '232,74,54', 0.26 * fade);
           }
           ctx.restore();
         }
@@ -543,7 +586,9 @@ export class LivingBreckenridgeLayer {
         ctx.lineTo(8, 0);
         ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = 'rgba(242,215,165,0.55)';
+        // Dim cabin glass at night so it never glows like a bright cream rectangle.
+        const glassVis = clamp01(dayW + goldW * 0.65);
+        ctx.fillStyle = `rgba(242,215,165,${(0.08 + 0.45 * glassVis).toFixed(2)})`;
         ctx.fillRect(-2.5, -5, 4.5, 1.8);
         if (glow > 0.01) {
           ctx.fillStyle = `rgba(255, 225, 155, ${0.86 * glow})`;

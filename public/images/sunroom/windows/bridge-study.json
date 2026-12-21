@@ -1,5 +1,5 @@
 {
-  "version": "fixed-windows-2",
+  "version": "fixed-windows-3",
   "projection": "flat",
   "viewId": "bridge-study",
   "horizon": 0.47,
@@ -15,7 +15,7 @@
   "albedo": "/images/sunroom/windows/bridge-study.webp",
   "mask": "/images/sunroom/windows/bridge-study-mask.png",
   "poster": "/images/sunroom/windows/bridge-study-poster.webp",
-  "albedoBytes": 486924,
-  "maskBytes": 47466,
-  "posterBytes": 130238
+  "albedoBytes": 486686,
+  "maskBytes": 50142,
+  "posterBytes": 130216
 }

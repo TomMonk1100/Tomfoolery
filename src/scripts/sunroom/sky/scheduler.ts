@@ -87,6 +87,7 @@ export class SkyFrameScheduler {
     if (this.paused === paused) return;
     this.paused = paused;
     if (paused) {
+      this.activeUntilMs = 0;
       this.cancelScheduled();
     } else {
       this.scheduleNext(performance.now());
@@ -116,7 +117,8 @@ export class SkyFrameScheduler {
   setReducedMotion(reduced: boolean): void {
     if (this.prefersReducedMotion === reduced) return;
     this.prefersReducedMotion = reduced;
-    if (reduced && performance.now() >= this.activeUntilMs) {
+    if (reduced) {
+      this.activeUntilMs = 0;
       this.cancelScheduled();
     } else {
       this.scheduleNext(performance.now());
@@ -143,7 +145,8 @@ export class SkyFrameScheduler {
     if (this.disposed) return;
     const now = performance.now();
     this.dirty = true;
-    if (keepActiveMs > 0) {
+    // Never spin 60fps active cadence while paused or under prefers-reduced-motion: draw 1 dirty frame only.
+    if (keepActiveMs > 0 && !this.paused && !this.prefersReducedMotion) {
       this.activeUntilMs = Math.max(this.activeUntilMs, now + keepActiveMs);
     }
     if (!this.canDraw()) return;

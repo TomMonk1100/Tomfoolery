@@ -30,7 +30,7 @@ export function scheduledWindow(mode: TravelMode, elapsedMs: number, sunAltDeg: 
     if (elapsedMs < WANDER_DWELL_MS) return current;
     return WANDER_ORDER[(WANDER_ORDER.indexOf(current) + 1) % WANDER_ORDER.length];
   }
-  if (hour24 < 12) return sunAltDeg < 6 ? 'ranch' : 'homestead';
+  if (hour24 < 12) return sunAltDeg < -6 ? 'ranch' : sunAltDeg < 18 ? 'homestead' : 'town';
   if (sunAltDeg < -15) return 'ranch';
   if (sunAltDeg < -3) return 'town';
   if (sunAltDeg < 14) return 'bridge-study';

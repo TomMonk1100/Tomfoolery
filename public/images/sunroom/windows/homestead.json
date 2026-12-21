@@ -1,5 +1,5 @@
 {
-  "version": "fixed-windows-2",
+  "version": "fixed-windows-3",
   "projection": "flat",
   "viewId": "homestead",
   "horizon": 0.48,
@@ -15,7 +15,7 @@
   "albedo": "/images/sunroom/windows/homestead.webp",
   "mask": "/images/sunroom/windows/homestead-mask.png",
   "poster": "/images/sunroom/windows/homestead-poster.webp",
-  "albedoBytes": 826010,
-  "maskBytes": 17344,
-  "posterBytes": 182124
+  "albedoBytes": 810028,
+  "maskBytes": 19344,
+  "posterBytes": 179552
 }

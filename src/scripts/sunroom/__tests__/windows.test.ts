@@ -29,8 +29,10 @@ describe('Sky window navigation', () => {
     expect((['ranch', 'homestead', 'town', 'bridge-study'] as const).map((view) =>
       scheduledWindow('wander', WANDER_DWELL_MS, 20, 14, view)
     )).toEqual(['homestead', 'town', 'bridge-study', 'ranch']);
-    expect(scheduledWindow('day', 0, 2, 8, 'town')).toBe('ranch');
-    expect(scheduledWindow('day', 0, 12, 10, 'town')).toBe('homestead');
+    expect(scheduledWindow('day', 0, -10, 5, 'town')).toBe('ranch');
+    expect(scheduledWindow('day', 0, 2, 7, 'town')).toBe('homestead');
+    expect(scheduledWindow('day', 0, 12, 9, 'town')).toBe('homestead');
+    expect(scheduledWindow('day', 0, 22, 11, 'town')).toBe('town');
     expect(scheduledWindow('day', 0, 22, 14, 'town')).toBe('town');
     expect(scheduledWindow('day', 0, 8, 17, 'town')).toBe('bridge-study');
     expect(scheduledWindow('day', 0, -8, 19, 'town')).toBe('town');
