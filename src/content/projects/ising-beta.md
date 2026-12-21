@@ -5,7 +5,14 @@ kind: simulation
 summary: "Drag the tipping-point temperature of a 3D magnet simulation and watch how cleanly real data hugs a classic curve."
 file: /projects/ising-beta.html
 image: /images/projects/ising-beta.png
-imageAlt: Measured magnetisation points for two lattice sizes with a green corrected power-law fit threading them, titled "measuring β — the 3d ising retest".
+imageAlt: "A glowing curve climbing to the right over a field of small arrows, most of them pointing up."
+guide:
+  question: "Does a magnet fade away in a predictable way?"
+  idea: "Heat a magnet and it loses its strength at one exact temperature. This checks how neatly simulated measurements follow the curve on the way there."
+  try:
+    - "Drag the critical temperature a little to each side."
+    - "Press central to come back to the best estimate."
+  notice: "A tiny change in that temperature moves the answer, which is why it is hard to measure."
 ---
 
 Just below its critical temperature, a magnet's strength grows as M ~ t^β, and β is universal — the same for every magnet. Measuring it on a finite lattice is a trap: the lattice rounds the corner near Tc, the rounding bends the curve, and a plain power-law fit reads the bend as a smaller exponent. It returns β = 0.241, confidently wrong. The correction term the theory prescribes, fitted to the same points, returns 0.3495 at L=32 and 0.3478 at L=24.

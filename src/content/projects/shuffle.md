@@ -5,8 +5,16 @@ kind: simulation
 summary: How many riffle shuffles does a 52-card deck actually need? This page computes the exact distance from a perfectly random deck after each shuffle — no sampling, no estimates, the full arithmetic done in exact integers. Four shuffles barely dents it. Seven is where it turns.
 file: /projects/shuffle.html
 image: /images/projects/shuffle.png
-imageAlt: A deck drawn as bars by rank and suit colour above the exact TV-distance chart — flat near one through five shuffles, then falling steeply to near zero by twelve.
+imageAlt: "A deck laid out in four rows after one shuffle, with long runs of cards still in order and a colored band under each card showing where it started."
 wing: number
+guide:
+  question: "How many shuffles does it take to really mix a deck?"
+  idea: "A riffle shuffle leaves long runs of cards still in order. It takes about seven to break them up."
+  try:
+    - "Press \"Shuffle once\" and look for the runs."
+    - "Press \"Shuffle to 7.\""
+    - "Press \"Shuffle 1,000 decks\" to check the math."
+  notice: "The chart barely moves for four shuffles and then drops fast."
 ---
 
 In plain terms: shuffle a deck and ask how close it is to truly random, where every one of the 52! orders is equally likely. The honest way to answer is not to shuffle a million times and guess — it is to count. A riffle shuffle's randomness is fully described by how many rising sequences it leaves, and those can be counted exactly, so the distance from random after k shuffles is a number you can compute to the last digit. This page does that, in exact big-integer arithmetic (120 core checks, 13 on the page itself).

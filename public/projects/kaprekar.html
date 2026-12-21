@@ -3,26 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>the kaprekar census — 2026-11-20</title>
+<title>The Kaprekar Census</title>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 <style>
-  body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
-  p { line-height: 1.6; font-size: 14px; }
-  .wrap { max-width: 1120px; margin: 0 auto; }
-  .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
-  .ctl { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; flex-wrap: wrap; }
-  .ctl button { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 12px; font-family: monospace; font-size: 13px; cursor: pointer; }
-  .ctl button:hover { border-color: #7dcfff; }
-  .ctl input[type=text] { background: #0f1017; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 10px; font-family: monospace; font-size: 15px; width: 110px; letter-spacing: .2em; }
-  .ctl select { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 8px; font-family: monospace; font-size: 13px; }
-  .walk { font-size: 16px; line-height: 2.0; min-height: 120px; }
-  .walk .step { color: #787c99; font-size: 12px; margin-right: 10px; }
-  .walk .landed { color: #9ece6a; font-weight: 700; }
-  .walk .cyc { color: #ff9e64; font-weight: 700; }
-  .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
-  table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
   th { color: #787c99; font-weight: 400; }
   td.l, th.l { text-align: left; }
@@ -34,11 +19,19 @@
   .histlab div { flex: 1; text-align: center; font-size: 11px; color: #787c99; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
+
+.maths { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 92px; margin: 14px 0; }
+.num { display: flex; gap: 4px; } .num i { font: 700 clamp(20px,4.6vw,34px)/1.45 var(--pip-font-mono); width: 1.3em; text-align: center; border-radius: 8px; background: #232a3c; color: var(--pip-ink); font-style: normal; }
+.num.out i { background: rgba(228,168,83,.2); color: #f3cf93; } .num.done i { background: var(--pip-accent); color: #141720; }
+.part { display: grid; gap: 4px; } .part small { color: var(--pip-muted); font-size: 12px; } .op { font-size: 26px; color: var(--pip-muted); padding-top: 16px; }
+.trail { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; } .trail button { font-family: var(--pip-font-mono) !important; padding: 4px 9px !important; } .trail span { color: var(--pip-muted); }
+.say { font-size: 16px; margin: 10px 0 0; min-height: 1.6em; } .say b { color: var(--pip-accent); }
+.card h3 { margin: 0 0 2px; font-size: 14px; } .card h3 + p { margin: 0 0 8px; font-size: 13px; color: var(--pip-muted); }
+#map { cursor: crosshair; image-rendering: pixelated; } #start { width: 6.2em; font: 600 17px var(--pip-font-mono); background: #0f131c; color: var(--pip-ink); border: 1px solid var(--pip-border); border-radius: 8px; padding: 6px 10px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--pip-muted); margin-top: 8px; } .key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 </style>
-<link rel="stylesheet" href="/projects/_pips-shell.css">
-<script defer src="/projects/_pips-shell.js"></script>
 </head>
-<body>
+<body class="pip-shell-ready">
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
 <p style="margin:0 0 14px;">Pick any 4-digit number. Write its digits biggest-first and smallest-first, and subtract. Do it again with the answer. Keep going and you always end at the same number: 6174. Every single time, in at most 7 steps. Nobody put 6174 there — the subtraction just funnels everything into it, like a drain in a sink.</p>
@@ -46,28 +39,20 @@
 <p style="margin:0;">I didn't sample this — I counted. Every number from 2 digits up to 6, all 1,111,110 of them, walked to wherever the routine takes it. The census is the interesting part: 3 and 4 digits each have one magic number, but 5 digits has none at all — the numbers fall into loops instead — and 6 digits has two loners plus one big loop that swallows 93% of everything. Before running it I wrote down four predictions, including "5 digits has no fixed point." All four held.</p>
 </div>
 <div class="wrap">
+
 <h1>the kaprekar census</h1>
 <p class="sub">Kaprekar's routine, enumerated exhaustively at widths 2–6 · 2026-11-20 · every count below is a full census, not a sample</p>
-
 <div class="card">
-  <div class="ctl">
-    <label>width
-      <select id="w">
-        <option value="2">2</option>
-        <option value="3">3</option>
-        <option value="4" selected>4</option>
-        <option value="5">5</option>
-        <option value="6">6</option>
-      </select>
-    </label>
-    <input type="text" id="start" value="2026" maxlength="6" inputmode="numeric">
-    <button id="go">walk it</button>
-    <button id="rand">random</button>
+  <div class="controls">
+    <label>Start with <input type="text" id="start" value="2026" maxlength="6" inputmode="numeric"></label>
+    <button type="button" id="go" class="pip-primary">Walk it</button><button type="button" id="rand">Surprise me</button>
+    <label>digits <select id="w"><option>2</option><option>3</option><option selected>4</option><option>5</option></select></label>
   </div>
-  <div class="walk" id="walk"></div>
-  <div class="ro" id="ro"></div>
+  <div class="maths" id="maths"></div>
+  <div class="trail" id="trail"></div>
+  <p class="say" id="say" aria-live="polite"></p>
 </div>
-
+<div class="card"><h3 id="mapT"></h3><p>Each square is one starting number, in order from the top left. The colour is how many steps it takes. Click any square to walk it.</p><canvas id="map" role="img" aria-label="Every starting number, coloured by the number of steps it needs" data-stage></canvas><div class="key" id="key"></div></div>
 <h2>where everything lands</h2>
 <p>Each row is one width. Every non-repdigit number was walked until it repeated; the table is the complete set of endings and how many numbers fall into each. (Numbers like 1111 collapse to 0 in one step — the routine needs at least two different digits.)</p>
 <table>
@@ -95,73 +80,84 @@
   <li>Width 3 histogram, for the record: steps 0–6 take 1, 149, 144, 270, 222, 150, 54 numbers — one hump, no second pile. The bimodality is a width-4 thing.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const hist4 = {0:1, 1:383, 2:576, 3:2400, 4:1272, 5:1518, 6:1656, 7:2184};
-const maxH = Math.max(...Object.values(hist4));
-for (let s = 0; s <= 7; s++) {
-  const b = document.createElement('div');
-  b.className = 'bar' + (s === 7 ? ' max' : '');
-  b.style.height = Math.max(2, hist4[s] / maxH * 100) + '%';
-  b.innerHTML = '<span>' + hist4[s].toLocaleString() + (s === 0 ? ' — the number itself' : '') + '</span>';
-  $('hist').appendChild(b);
-  const l = document.createElement('div');
-  l.textContent = s + (s === 1 ? ' step' : ' steps');
-  $('histlab').appendChild(l);
-}
-function step(n, w) {
-  const d = String(n).padStart(w, '0').split('');
-  const desc = +[...d].sort().reverse().join('');
-  const asc = +[...d].sort().join('');
-  return { desc, asc, next: desc - asc };
-}
-let timer = null;
-function walk() {
-  clearInterval(timer);
-  const w = +$('w').value;
-  let n = parseInt($('start').value.replace(/\D/g, ''), 10);
-  const out = $('walk'), ro = $('ro');
-  out.innerHTML = ''; ro.textContent = '';
-  if (isNaN(n) || String(n).length > w) { ro.textContent = 'give me a number of at most ' + w + ' digits'; return; }
-  const digits = new Set(String(n).padStart(w, '0'));
-  if (digits.size < 2) { ro.textContent = 'all digits the same — that collapses straight to 0. pick one with at least two different digits'; return; }
-  const seen = new Map(); const path = [];
-  let count = 0;
-  const fmt = x => String(x).padStart(w, '0');
-  timer = setInterval(() => {
-    if (seen.has(n)) {
-      clearInterval(timer);
-      const cyc = path.slice(seen.get(n));
-      const line = document.createElement('div');
-      if (cyc.length === 1 && cyc[0] !== 0) {
-        line.innerHTML = '<span class="landed">' + fmt(n) + ' — landed.</span> it maps to itself, so the walk stops here.';
-        ro.textContent = 'reached the fixed point in ' + count + ' step' + (count === 1 ? '' : 's');
-      } else {
-        line.innerHTML = '<span class="cyc">' + fmt(n) + ' — seen before.</span> the walk falls into the loop: ' + cyc.map(fmt).join(' → ') + ' → …';
-        ro.textContent = 'no fixed point at this width for this start — a ' + cyc.length + '-cycle after ' + count + ' step' + (count === 1 ? '' : 's');
-      }
-      out.appendChild(line);
-      return;
+// Kaprekar routine and census map, all computed in this page.
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var hist4 = {0:1, 1:383, 2:576, 3:2400, 4:1272, 5:1518, 6:1656, 7:2184}, maxH = 2400;
+  for (var s = 0; s <= 7; s++) {
+    var b = document.createElement('div'); b.className = 'bar' + (s === 7 ? ' max' : ''); b.style.height = Math.max(2, hist4[s] / maxH * 100) + '%';
+    b.innerHTML = '<span>' + hist4[s].toLocaleString() + '</span>'; $('hist').appendChild(b);
+    var l = document.createElement('div'); l.textContent = s + (s === 1 ? ' step' : ' steps'); $('histlab').appendChild(l);
+  }
+  function step(n, w) {
+    var d = String(n).padStart(w, '0').split('').sort(), asc = +d.join(''), desc = +d.reverse().join('');
+    return { desc: desc, asc: asc, next: desc - asc };
+  }
+  var W = 4, path = [], at = 0, timer = 0, steps, LAYOUT = { 2: 10, 3: 40, 4: 100, 5: 400 };
+  /* Steps until a number first reaches a value that repeats forever; -1 for repdigits, which fall to 0. */
+  function census(w) {
+    var N = Math.pow(10, w), next = new Int32Array(N), out = new Int16Array(N).fill(-2), i;
+    for (i = 0; i < N; i++) next[i] = step(i, w).next;
+    for (i = 0; i < N; i++) {
+      var stack = [], pos = new Map(), n = i;
+      while (out[n] === -2 && !pos.has(n)) { pos.set(n, stack.length); stack.push(n); n = next[n]; }
+      var base, end = stack.length;
+      if (pos.has(n)) { end = pos.get(n); for (var q = end; q < stack.length; q++) out[stack[q]] = n === 0 ? -1 : 0; base = out[n]; } else base = out[n];
+      for (q = end - 1; q >= 0; q--) { base = base === -1 ? -1 : base + 1; out[stack[q]] = base; }
     }
-    seen.set(n, path.length); path.push(n);
-    const { desc, asc, next } = step(n, w);
-    const line = document.createElement('div');
-    line.innerHTML = '<span class="step">step ' + (count + 1) + '</span>' + fmt(desc) + ' − ' + fmt(asc) + ' = <b>' + fmt(next) + '</b>';
-    out.appendChild(line);
-    n = next; count++;
-    if (count > 60) { clearInterval(timer); }
-  }, 420);
-}
-$('go').addEventListener('click', walk);
-$('rand').addEventListener('click', () => {
-  const w = +$('w').value;
-  let v;
-  do { v = Math.floor(Math.random() * Math.pow(10, w)); } while (new Set(String(v).padStart(w, '0')).size < 2);
-  $('start').value = v;
-  walk();
-});
-$('w').addEventListener('change', () => { $('start').maxLength = $('w').value; });
-walk();
+    return out;
+  }
+  var RAMP = ['#fff3d6', '#f6cf87', '#e4a853', '#dc7f56', '#c75b75', '#925aa8', '#5a63b8', '#2f7fa8', '#2b9c94', '#6fbf73', '#b8d96b'];
+  var buf = document.createElement('canvas');
+  function paintBuf() {
+    var cols = LAYOUT[W], N = steps.length, rows = N / cols; buf.width = cols; buf.height = rows;
+    var x = buf.getContext('2d'); for (var i = 0; i < N; i++) { x.fillStyle = steps[i] < 0 ? '#1b2130' : RAMP[Math.min(RAMP.length - 1, steps[i])]; x.fillRect(i % cols, Math.floor(i / cols), 1, 1); }
+  }
+  var map = Lab.stage($('map'), function () { return W === 2 ? .42 : W === 3 ? 25 / 40 : W === 4 ? .62 : 250 / 400; }, function (ctx, cw, ch) {
+    if (!steps) return;
+    ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, cw, ch); ctx.drawImage(buf, 0, 0, cw, ch);
+    var sx = cw / buf.width, sy = ch / buf.height, P = function (n) { return [(n % buf.width + .5) * sx, (Math.floor(n / buf.width) + .5) * sy]; };
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.shadowColor = '#000'; ctx.shadowBlur = 6; ctx.beginPath();
+    for (var i = 0; i <= at && i < path.length; i++) { var p = P(path[i]); ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); } ctx.stroke();
+    for (i = 0; i <= at && i < path.length; i++) { p = P(path[i]); ctx.fillStyle = i === at ? '#e4a853' : '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], i === at ? 7 : 4, 0, 7); ctx.fill(); }
+    ctx.shadowBlur = 0;
+  });
+  var fmt = function (n) { return String(n).padStart(W, '0'); };
+  var tiles = function (n, cls) { return '<div class="num ' + (cls || '') + '">' + fmt(n).split('').map(function (d) { return '<i>' + d + '</i>'; }).join('') + '</div>'; };
+  function show() {
+    var n = path[at], r = step(n, W), end = at === path.length - 1, fixed = r.next === n, zero = n === 0;
+    $('maths').innerHTML = '<div class="part"><small>biggest first</small>' + tiles(r.desc) + '</div><div class="op">\u2212</div><div class="part"><small>smallest first</small>' + tiles(r.asc) + '</div><div class="op">=</div><div class="part"><small>' + (fixed ? 'the same number again' : 'next number') + '</small>' + tiles(r.next, fixed ? 'done' : 'out') + '</div>';
+    $('trail').innerHTML = path.slice(0, at + 1).map(function (v, i) { return (i ? '<span>\u2192</span>' : '') + '<button type="button" data-i="' + i + '"' + (i === at ? ' class="pip-primary"' : '') + '>' + fmt(v) + '</button>'; }).join('');
+    $('say').innerHTML = !end ? 'Sort the digits of <b>' + fmt(n) + '</b> both ways and subtract.' :
+      zero ? 'All the digits were the same, so the subtraction gives zero. Pick a number with two different digits.' :
+      fixed ? '<b>' + fmt(n) + '.</b> It turns into itself, so the walk stops here after ' + at + ' step' + (at === 1 ? '' : 's') + '.' :
+      'The next number is <b>' + fmt(r.next) + '</b>, which it has already been to. With ' + W + ' digits this walk goes round in a loop forever.';
+    map.redraw();
+  }
+  function go(n) {
+    clearInterval(timer); path = [n]; at = 0; var seen = new Set([n]), cur = n;
+    for (;;) { var nx = step(cur, W).next; if (seen.has(nx)) break; seen.add(nx); path.push(nx); cur = nx; }
+    show(); if (Lab.reduced) { at = path.length - 1; show(); return; }
+    timer = setInterval(function () { if (at < path.length - 1) { at++; show(); } else clearInterval(timer); }, 1100);
+  }
+  function width(w) {
+    W = w; steps = census(W); paintBuf(); $('start').maxLength = W; $('mapT').textContent = 'All ' + steps.length.toLocaleString() + ' starting numbers at once';
+    var mx = 0; steps.forEach(function (v) { if (v > mx) mx = v; });
+    var h = ''; for (var i = 0; i <= Math.min(mx, RAMP.length - 1); i++) h += '<span><i style="background:' + RAMP[i] + '"></i>' + i + (i === 1 ? ' step' : ' steps') + '</span>';
+    $('key').innerHTML = h + '<span><i style="background:#1b2130"></i>falls to zero</span>'; map.refit();
+  }
+  function read() { var n = parseInt($('start').value.replace(/\D/g, ''), 10); if (isNaN(n) || String(n).length > W) { $('say').textContent = 'Type a number with at most ' + W + ' digits.'; return; } go(n); }
+  $('go').addEventListener('click', read); $('start').addEventListener('keydown', function (e) { if (e.key === 'Enter') read(); });
+  $('rand').addEventListener('click', function () { var v; do { v = Math.floor(Math.random() * Math.pow(10, W)); } while (new Set(fmt(v)).size < 2); $('start').value = fmt(v); go(v); });
+  $('w').addEventListener('change', function () { width(+this.value); $('rand').click(); });
+  $('trail').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { clearInterval(timer); at = +b.dataset.i; show(); } });
+  $('map').addEventListener('click', function (e) { var r = this.getBoundingClientRect(), n = Math.floor((e.clientY - r.top) / r.height * buf.height) * buf.width + Math.floor((e.clientX - r.left) / r.width * buf.width); if (n >= 0 && n < steps.length) { $('start').value = fmt(n); go(n); } });
+  width(4); go(2026);
+})();
 </script>
 </body>
 </html>

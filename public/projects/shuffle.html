@@ -1,19 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shuffle — how many riffle shuffles randomize a deck?</title>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; color: #222; }
-  canvas { border: 1px solid #999; display: block; background: #f7f7f2; margin: 0.4em 0; }
-  .row { margin: 0.6em 0; }
-  button { font-size: 1em; padding: 0.2em 0.6em; margin-right: 0.4em; }
-  .readout { font-variant-numeric: tabular-nums; }
-  h1 { font-size: 1.4em; }
-  .note { color: #555; font-size: 0.95em; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.two h3 { margin: 0 0 2px; font-size: 14px; } .two p { margin: 0 0 6px; font-size: 13px; color: var(--pip-muted); }
+.say { font-size: 16px; margin: 0 0 10px; min-height: 1.6em; } .say b { color: var(--pip-accent); }
+@media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
 </style>
 </head>
-<body>
+<body class="pip-shell-ready">
+<div class="wrap">
 <h1>Shuffle — how many riffle shuffles randomize a deck?</h1>
 <p>A deck of 52 cards, shuffled the way a casino dealer does it:
 cut the deck (each card independently to the left pile with
@@ -22,16 +23,21 @@ with probability proportional to what is left in it. This is the
 Gilbert–Shannon–Reeds model. Shuffle below and watch the deck
 forget its order — the bars are the cards, height by rank, red for
 hearts and diamonds.</p>
-<canvas id="deckcv" width="520" height="64"></canvas>
-<div class="row readout" id="readout">—</div>
-<div class="row">
-  <button id="once">Shuffle once</button>
-  <button id="seven">Shuffle ×7</button>
-  <button id="sample">Sample 1000 at this k</button>
-  <button id="reset">Reset deck</button>
+<div class="card">
+  <p class="say" id="say" aria-live="polite"></p>
+  <canvas id="deck" role="img" aria-label="All 52 cards in their current order, coloured by where they started" data-stage></canvas>
+  <div class="controls">
+    <button type="button" id="once" class="pip-primary">Shuffle once</button>
+    <button type="button" id="seven">Shuffle to 7</button>
+    <button type="button" id="reset">Back to a new deck</button>
+    <span class="ro" id="readout"></span>
+  </div>
 </div>
-<canvas id="tvcv" width="520" height="140"></canvas>
-<canvas id="histcv" width="520" height="140"></canvas>
+<div class="card two">
+  <div><h3>How much order is left</h3><p>100% means the shuffled deck is still easy to tell from a random one.</p><canvas id="tv" role="img" aria-label="Exact distance from random after 0 to 12 shuffles"></canvas></div>
+  <div><h3>The clue the deck leaves behind</h3><p>How many runs of cards are still in order. Grey is the exact answer; gold is 1,000 decks shuffled here.</p><canvas id="hist" role="img" aria-label="Distribution of leftover ordered runs"></canvas>
+  <div class="controls"><button type="button" id="sample">Shuffle 1,000 decks</button></div></div>
+</div>
 <p class="note">Top chart: the exact total-variation distance from
 uniform after k shuffles, computed exactly (BigInt Eulerian
 numbers, no simulation). Bottom chart: the distribution of the
@@ -78,6 +84,8 @@ real cuts are not binomial and real drops are not proportional.
 What transfers is the method: state the model, compute the exact
 curve from the theorem, and let the simulation answer to the
 formula, not the other way round.</p>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // shuffle-core.mjs — GSR riffle shuffles and the exact forgetting curve.
 //
@@ -241,97 +249,91 @@ function exactTV(n, k) {
   const tv6 = "0." + scaled.toString().padStart(6, "0");
   return { tv: Number(total) / Number(den), tv6 };
 }
-
+</script>
+<script>
 (function () {
-  var TV6 = ["0.999999","0.999999","0.999999","0.999999","0.999999",
-    "0.923732","0.613549","0.334060","0.167158","0.085420","0.042945",
-    "0.021502","0.010754"];
-  var deckCv = document.getElementById("deckcv");
-  var tvCv = document.getElementById("tvcv");
-  var histCv = document.getElementById("histcv");
-  var readout = document.getElementById("readout");
-  var dctx = deckCv.getContext("2d");
-  var tctx = tvCv.getContext("2d");
-  var hctx = histCv.getContext("2d");
+  var $ = function (id) { return document.getElementById(id); }, C = Lab.c;
+  var MAX = 12, TV = [];
+  for (var i = 0; i <= MAX; i++) TV.push(exactTV(52, i));
   var rng = mulberry32((Date.now() % 2147483647) | 0);
-  var deck = newDeck(52);
-  var k = 0;
-  var sampleCounts = null;
+  var deck = newDeck(52), from = null, k = 0, prog = 1, queue = 0, sample = null, dist = exactDistK(52, 0);
+  var SUITS = ['\u2660', '\u2665', '\u2666', '\u2663'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  /* A card keeps the colour of the place it started, so leftover order shows as leftover gradient. */
+  var tint = function (c) { return 'hsl(' + (28 + c / 51 * 250) + ',62%,62%)'; };
 
-  function drawDeck() {
-    dctx.clearRect(0, 0, 520, 64);
+  var deckView = Lab.stage($('deck'), function (w) { return w < 560 ? 1.12 : .5; }, function (ctx, W, H) {
+    ctx.clearRect(0, 0, W, H);
+    var cols = W < 560 ? 9 : 13, rows = Math.ceil(52 / cols), g = W < 560 ? 4 : 7;
+    var cw = (W - g * (cols - 1)) / cols, ch = (H - g * (rows - 1)) / rows;
+    var at = function (i) { return [(i % cols) * (cw + g), Math.floor(i / cols) * (ch + g)]; };
+    var e = prog < .5 ? 2 * prog * prog : 1 - Math.pow(-2 * prog + 2, 2) / 2;
+    var was = null;
+    if (from && prog < 1) { was = []; from.forEach(function (c, i) { was[c] = i; }); }
+    deck.forEach(function (c, i) {
+      var p = at(i), x = p[0], y = p[1];
+      if (was) { var q = at(was[c]); x = q[0] + (p[0] - q[0]) * e; y = q[1] + (p[1] - q[1]) * e - Math.sin(e * Math.PI) * 14; }
+      var suit = Math.floor(c / 13), red = suit === 1 || suit === 2;
+      ctx.fillStyle = '#f6efe0'; ctx.beginPath(); ctx.roundRect(x, y, cw, ch, 5); ctx.fill();
+      ctx.save(); ctx.clip(); ctx.fillStyle = tint(c); ctx.fillRect(x, y + ch * .76, cw, ch * .24); ctx.restore();
+      ctx.fillStyle = red ? '#b8342f' : '#26221d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = Lab.font(Math.min(17, cw * .36), 650); ctx.fillText(RANKS[c % 13], x + cw / 2, y + ch * .22);
+      ctx.font = Lab.font(Math.min(22, cw * .46)); ctx.fillText(SUITS[suit], x + cw / 2, y + ch * .53);
+    });
+  });
+  var tvView = Lab.stage($('tv'), .56, function (ctx, W, H) {
+    var L = 40, B = 34, T = 14, bw = (W - L) / (MAX + 1), Y = function (v) { return H - B - v * (H - B - T); };
+    ctx.clearRect(0, 0, W, H); ctx.font = Lab.font(11); ctx.textBaseline = 'middle';
+    [0, .5, 1].forEach(function (v) {
+      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke();
+      ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.fillText(v * 100 + '%', L - 6, Y(v));
+    });
+    ctx.textAlign = 'center';
+    TV.forEach(function (d, i) {
+      ctx.fillStyle = i === k ? C.gold : i < k ? 'rgba(228,168,83,.38)' : 'rgba(125,207,255,.3)';
+      ctx.beginPath(); ctx.roundRect(L + i * bw + 2, Y(d.tv), bw - 4, Math.max(1, H - B - Y(d.tv)), [3, 3, 0, 0]); ctx.fill();
+      ctx.fillStyle = i === k ? C.gold : C.muted; ctx.fillText(i, L + (i + .5) * bw, H - B + 11);
+    });
+    ctx.fillStyle = C.muted; ctx.fillText('number of shuffles', L + (W - L) / 2, H - 7);
+  });
+  var histView = Lab.stage($('hist'), .5, function (ctx, W, H) {
+    var B = 32, bw = W / 52, mx = Math.max.apply(null, dist), Y = function (p) { return Math.min(1, p / mx) * (H - B - 10); };
+    ctx.clearRect(0, 0, W, H);
     for (var i = 0; i < 52; i++) {
-      var c = deck[i];
-      var rank = c % 13;
-      var suit = Math.floor(c / 13);
-      dctx.fillStyle = (suit === 1 || suit === 2) ? "#c00" : "#234";
-      var h = 6 + rank * 4;
-      dctx.fillRect(i * 10 + 1, 64 - h, 8, h);
+      ctx.fillStyle = 'rgba(168,176,194,.42)'; ctx.fillRect(i * bw, H - B - Y(dist[i]), bw - 1, Y(dist[i]));
+      if (sample) { var h = Y(sample[i] / 1000); ctx.fillStyle = C.gold; ctx.fillRect(i * bw + bw * .25, H - B - h, bw * .5, h); }
     }
-  }
-  function drawTV() {
-    tctx.clearRect(0, 0, 520, 140);
-    tctx.fillStyle = "#234";
-    tctx.font = "11px system-ui, sans-serif";
-    tctx.fillText("exact TV distance from uniform", 8, 14);
-    for (var i = 0; i <= 12; i++) {
-      var x = 30 + i * 38;
-      var v = parseFloat(TV6[i]);
-      var h = v * 110;
-      tctx.fillStyle = i === k ? "#c00" : "#234";
-      tctx.fillRect(x, 130 - h, 22, h);
-    }
-    // labels under the bars
-    tctx.fillStyle = "#555";
-    for (var j = 0; j <= 12; j++) {
-      tctx.fillText(String(j), 30 + j * 38 + 6, 138);
-    }
-    tctx.fillStyle = "#c00";
-    tctx.fillText("k=" + k + "  TV=" + TV6[k], 300, 14);
-  }
-  function drawHist() {
-    hctx.clearRect(0, 0, 520, 140);
-    var exact = exactDistK(52, k);
-    var maxP = 0;
-    for (var r = 0; r < 52; r++) maxP = Math.max(maxP, exact[r]);
-    hctx.fillStyle = "#234";
-    hctx.font = "11px system-ui, sans-serif";
-    hctx.fillText("inverse rising sequences, k=" + k + " (grey exact, red sampled)", 8, 14);
-    for (var i = 0; i < 52; i++) {
-      var x = i * 10;
-      var h = (exact[i] / maxP) * 100;
-      hctx.fillStyle = "#999";
-      hctx.fillRect(x, 130 - h, 9, h);
-      if (sampleCounts) {
-        var sh = (sampleCounts[i] / 1000 / maxP) * 100;
-        hctx.fillStyle = "#c00";
-        hctx.fillRect(x, 130 - sh, 9, Math.min(sh, 100));
-      }
-    }
-  }
-  function drawAll() {
-    drawDeck(); drawTV(); drawHist();
-    readout.textContent = "k=" + k + "  inverse rising sequences=" +
-      risingSequencesInv(deck) + "  exact TV(" + k + ")=" + TV6[k];
-  }
-  document.getElementById("once").addEventListener("click", function () {
-    deck = gsrShuffle(deck, rng); k++; sampleCounts = null; drawAll();
+    ctx.fillStyle = C.muted; ctx.font = Lab.font(11); ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left'; ctx.fillText('1 run', 0, H - B + 11); ctx.textAlign = 'right'; ctx.fillText('52 runs', W, H - B + 11);
   });
-  document.getElementById("seven").addEventListener("click", function () {
-    deck = shuffleK(deck, 7, rng); k += 7; sampleCounts = null; drawAll();
+  function words() {
+    return k === 0 ? 'A brand-new deck. The colour bands run smoothly from the first card to the last.' :
+      k < 5 ? 'After <b>' + k + '</b>: it looks mixed, but the deck still remembers almost everything. Follow the colours.' :
+      k < 7 ? 'After <b>' + k + '</b>: the memory has started to crack.' :
+      k === 7 ? '<b>Seven shuffles.</b> The famous answer: most of the old order is gone.' :
+      'After <b>' + k + '</b>: each extra shuffle now removes about half of whatever is left.';
+  }
+  function sync() {
+    dist = exactDistK(52, k);
+    $('say').innerHTML = words();
+    $('readout').textContent = 'order left: ' + (TV[k].tv > .9999 ? 'more than 99.99' : (TV[k].tv * 100).toFixed(1)) + '% · ordered runs in this deck: ' + risingSequencesInv(deck);
+    $('once').disabled = $('seven').disabled = k >= MAX;
+    if (k >= 7) $('seven').disabled = true;
+    tvView.redraw(); histView.redraw(); deckView.redraw();
+  }
+  function shuffle() { from = deck; deck = gsrShuffle(deck, rng); k++; sample = null; prog = Lab.reduced ? 1 : 0; sync(); }
+  $('once').addEventListener('click', function () { queue = 0; if (k < MAX) shuffle(); });
+  $('seven').addEventListener('click', function () { queue = 7 - k; });
+  $('reset').addEventListener('click', function () { deck = newDeck(52); from = null; k = 0; queue = 0; prog = 1; sample = null; sync(); });
+  $('sample').addEventListener('click', function () {
+    sample = new Array(52).fill(0);
+    for (var t = 0; t < 1000; t++) sample[risingSequencesInv(shuffleK(newDeck(52), k, rng)) - 1]++;
+    histView.redraw();
   });
-  document.getElementById("sample").addEventListener("click", function () {
-    sampleCounts = new Array(52).fill(0);
-    for (var t = 0; t < 1000; t++) {
-      var d = shuffleK(newDeck(52), k, rng);
-      sampleCounts[risingSequencesInv(d) - 1]++;
-    }
-    drawAll();
+  Lab.loop(function (dt) {
+    if (prog < 1) { prog = Math.min(1, prog + dt / (queue > 0 ? .45 : .8)); deckView.redraw(); }
+    else if (queue > 0) { queue--; if (k < MAX) shuffle(); }
   });
-  document.getElementById("reset").addEventListener("click", function () {
-    deck = newDeck(52); k = 0; sampleCounts = null; drawAll();
-  });
-  drawAll();
+  sync();
 })();
 </script>
 </body>

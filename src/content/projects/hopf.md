@@ -5,7 +5,14 @@ kind: simulation
 summary: "Feed the prey in a predator–prey meadow and watch a peaceful balance suddenly tip into endless boom-and-bust waves."
 file: /projects/hopf.html
 image: /images/projects/hopf.png
-imageAlt: A dark phase plane under the title "the oscillation switch" — one glowing teal loop, the limit cycle at K = 4.200, above the switch at 3.0954, with a small white ring marking the balance point inside it and an orange dot for the meadow right now.
+imageAlt: "A green meadow dotted with white rabbits and orange foxes."
+guide:
+  question: "What happens when you feed the rabbits too well?"
+  idea: "More grass means more rabbits, and more rabbits means more foxes. Past a certain point the meadow stops settling down and swings between boom and crash."
+  try:
+    - "Slide to thin grass, press \"nudge the meadow,\" and watch it calm down."
+    - "Slide to rich grass and wait."
+  notice: "The chart called \"The last few seasons.\" The lines go flat on one side of the switch and make waves forever on the other."
 ---
 
 Prey grow logistically; predators eat with a saturating Holling type-II response. The balance point itself never moves with K — only its stability does. Start lean and a nudge dies away in a settling spiral. Drag the dial slowly through the switch and each loop comes back the same size instead: a limit cycle is born, rabbits boom, foxes boom, both crash, repeat. The state is not reset when you drag, so the meadow answers the new richness from wherever it was.

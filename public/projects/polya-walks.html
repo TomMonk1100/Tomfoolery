@@ -53,7 +53,7 @@
   numbers are in the table.</p>
 
   <div class="card">
-    <canvas id="cv" width="1040" height="520"></canvas>
+    <canvas id="cv" width="1040" height="520" data-stage></canvas>
     <div class="ctl">
       <button id="dim1">1D</button><button id="dim2" class="on">2D</button><button id="dim3">3D</button>
       <button id="playBtn">Pause</button>
@@ -92,6 +92,7 @@
   </ul>
 </div>
 
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // Simple symmetric random walks in d dimensions — one core for
 // harness, sweep, and render. No copied stepping logic anywhere.
@@ -166,7 +167,7 @@ const POLYA_3D = 0.34053732955099953; // known return probability, d=3
 
 
 var cv = document.getElementById('cv');
-var ctx = cv.getContext('2d');
+var ctx = null, view = null, PW = 960, PH = 480;
 var DIM = 2;
 var NW = 40;              // live sample size — an illustration, not the measurement
 var HORIZON = 4096;       // same horizon as the measured sweep
@@ -232,47 +233,47 @@ function fitScale() {
     if (Math.abs(hu[0]) > mx) mx = Math.abs(hu[0]);
     if (Math.abs(hu[1]) > my) my = Math.abs(hu[1]);
   }
-  return Math.min(14, (cv.width / 2 - 20) / mx, (cv.height / 2 - 20) / my);
+  return Math.min(14, (PW / 2 - 20) / mx, (PH / 2 - 20) / my);
 }
 function project(p) {
   var u = projectRaw(p);
-  return [cv.width / 2 + u[0] * scale, cv.height / 2 + u[1] * scale];
+  return [PW / 2 + u[0] * scale, PH / 2 + u[1] * scale];
+}
+function paint(x, W, H) {
+  ctx = x; PW = W; PH = H;
+  Lab.ink(x, W, H);
+  scale = fitScale();
+  var o = project([0, 0, 0]);
+  if (DIM === 1) {
+    var beam = x.createLinearGradient(W / 2 - 40, 0, W / 2 + 40, 0);
+    beam.addColorStop(0, 'rgba(245,196,104,0)'); beam.addColorStop(.5, 'rgba(245,196,104,.35)'); beam.addColorStop(1, 'rgba(245,196,104,0)');
+    x.fillStyle = beam; x.fillRect(W / 2 - 40, 0, 80, H);
+  } else Lab.glow(x, o[0], o[1], Math.min(W, H) * .32, '245,196,104', .55);
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  // still out first, so the ones that made it home are drawn on top
+  [false, true].forEach(function (home) {
+    walkers.forEach(function (w, i) {
+      if (!!w.home !== home) return;
+      var pts = w.trail.map(function (q) { q = q.slice(); if (DIM === 1) q[3] = 30 + i * 9; return project(q); });
+      var parts = 5, len = Math.ceil(pts.length / parts);
+      for (var k = 0; k < parts; k++) {
+        var seg = pts.slice(k * len, (k + 1) * len + 1); if (seg.length < 2) continue;
+        x.beginPath(); seg.forEach(function (q, j) { j ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); });
+        x.strokeStyle = home ? Lab.ramp(.8, .1 + .1 * k) : Lab.ramp(.24 + .05 * k, .25 + .16 * k);
+        x.lineWidth = home ? 1.2 : 1.6; x.stroke();
+      }
+      if (!home) { var h = pts[pts.length - 1]; Lab.glow(x, h[0], h[1], 11, '184,140,255', 1); }
+    });
+  });
+  if (DIM !== 1) Lab.glow(x, o[0], o[1], 26, '245,196,104', 1);
+  Lab.label(x, 'home', o[0], DIM === 1 ? 20 : o[1] + 28, { align: 'center' });
 }
 function draw() {
-  ctx.fillStyle = '#0f1017';
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  scale = fitScale();
-  // origin marker: a line across the rows in 1D, a ring otherwise
-  ctx.strokeStyle = '#ffd94a';
-  ctx.beginPath();
-  if (DIM === 1) {
-    ctx.moveTo(cv.width / 2, 16); ctx.lineTo(cv.width / 2, cv.height - 16);
-  } else {
-    var o = project([0, 0, 0]);
-    ctx.arc(o[0], o[1], 6, 0, 2 * Math.PI);
-  }
-  ctx.stroke();
-  for (var i = 0; i < walkers.length; i++) {
-    var w = walkers[i];
-    ctx.beginPath();
-    for (var j = 0; j < w.trail.length; j++) {
-      var q = w.trail[j].slice();
-      if (DIM === 1) q[3] = 30 + i * 9;
-      var xy = project(q);
-      if (j === 0) ctx.moveTo(xy[0], xy[1]); else ctx.lineTo(xy[0], xy[1]);
-    }
-    ctx.strokeStyle = w.home ? 'rgba(255,217,74,0.9)' : 'rgba(125,207,255,0.45)';
-    ctx.stroke();
-    var head = w.pos.slice();
-    if (DIM === 1) head[3] = 30 + i * 9;
-    var hp = project(head);
-    ctx.fillStyle = w.home ? '#ffd94a' : '#cfe4ff';
-    ctx.fillRect(hp[0] - 2, hp[1] - 2, 4, 4);
-  }
+  if (!view) view = Lab.stage(cv, Lab.wide, paint); else view.redraw();
   var home = 0;
   for (var i = 0; i < walkers.length; i++) if (walkers[i].home) home++;
   stepEl.textContent = t.toLocaleString('en-US');
-  homeEl.textContent = home + ' / ' + NW + ' home (' + (home / NW).toFixed(3) + ')';
+  homeEl.textContent = home + ' of ' + NW + ' have found their way home';
   // highlight the measured-sweep row for the current horizon
   var rows = document.querySelectorAll('#sweepTable tr[data-t]');
   rows.forEach(function (r) {

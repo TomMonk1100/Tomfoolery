@@ -14,7 +14,7 @@
   .hud {
     position: fixed; pointer-events: none; user-select: none;
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    color: rgba(200, 215, 235, 0.55);
+    color: rgba(200, 215, 235, 0.8);
   }
   #levelname {
     top: 16px; left: 20px; font-size: 13px; letter-spacing: 0.35em;
@@ -23,7 +23,7 @@
   #levelname b { color: rgba(255, 217, 138, 0.85); font-weight: 400; }
   #hint {
     bottom: 16px; left: 0; right: 0; text-align: center;
-    font-size: 12px; letter-spacing: 0.18em; color: rgba(200, 215, 235, 0.35);
+    font-size: 12px; letter-spacing: 0.06em; font-size: 14px; color: rgba(222, 232, 245, 0.85);
   }
   #attempts {
     top: 16px; right: 20px; font-size: 12px; letter-spacing: 0.2em;
@@ -57,6 +57,7 @@
 <div class="hud" id="hint">drag back from the pad &amp; release to launch</div>
 <div id="dots"></div>
 <div id="banner"></div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 "use strict";
 //__CORE_START__
@@ -435,12 +436,15 @@ function createGame() {
   // --- drawing ---
   function drawBackground(t) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    ctx.fillStyle = "#04060c";
-    ctx.fillRect(0, 0, W, H);
+    Lab.ink(ctx, W, H);
+    [[.72, .2, .5, "94,72,160", .3], [.15, .9, .45, "184,86,146", .16]].forEach(function (n) {
+      const r = Math.max(W, H) * n[2], g = ctx.createRadialGradient(W * n[0], H * n[1], 0, W * n[0], H * n[1], r);
+      g.addColorStop(0, "rgba(" + n[3] + "," + n[4] + ")"); g.addColorStop(1, "rgba(" + n[3] + ",0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    });
     ctx.save();
     for (const st of stars) {
       const tw = 0.45 + 0.55 * Math.sin(t * st.s + st.p);
-      ctx.fillStyle = "rgba(170,190,225," + (0.5 * tw).toFixed(3) + ")";
+      ctx.fillStyle = "rgba(255,243,214," + (0.75 * tw).toFixed(3) + ")";
       ctx.beginPath();
       ctx.arc(X(st.x), Y(st.y), st.r * SC, 0, 6.2832);
       ctx.fill();
@@ -455,15 +459,15 @@ function createGame() {
       ctx.save();
       // glow
       let g = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.6);
-      g.addColorStop(0, "rgba(150,170,220,0.14)");
-      g.addColorStop(1, "rgba(150,170,220,0)");
+      g.addColorStop(0, "rgba(238,130,98,0.3)");
+      g.addColorStop(1, "rgba(238,130,98,0)");
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r * 2.6, 0, 6.2832); ctx.fill();
       // body
       g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-      g.addColorStop(0, "#2a3550");
-      g.addColorStop(0.7, "#141b2e");
-      g.addColorStop(1, "#0a0e1a");
+      g.addColorStop(0, Lab.ramp(.78));
+      g.addColorStop(0.45, Lab.ramp(.46));
+      g.addColorStop(1, Lab.ramp(.08));
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
       // rim
@@ -479,7 +483,8 @@ function createGame() {
     const x = X(L.launch.x), y = Y(L.launch.y);
     const pulse = 1 + 0.12 * Math.sin(t * 2.4);
     ctx.save();
-    ctx.strokeStyle = "rgba(255,217,138,0.75)";
+    Lab.glow(ctx, x, y, 60 * SC, "245,196,104", .8);
+    ctx.strokeStyle = "rgba(255,217,138,0.95)";
     ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.arc(x, y, 13 * SC * pulse, 0, 6.2832); ctx.stroke();
     ctx.fillStyle = "rgba(255,217,138,0.9)";
@@ -492,13 +497,14 @@ function createGame() {
     const x = X(L.target.x), y = Y(L.target.y), r = L.target.r * SC;
     const pulse = 1 + 0.08 * Math.sin(t * 2.0);
     ctx.save();
-    ctx.strokeStyle = "rgba(150,232,168,0.8)";
+    Lab.glow(ctx, x, y, r * 2.6, "125,207,255", .55);
+    ctx.strokeStyle = "rgba(170,226,255,0.95)";
     ctx.lineWidth = 2;
     ctx.setLineDash([10 * SC, 7 * SC]);
     ctx.lineDashOffset = -t * 22 * SC;
     ctx.beginPath(); ctx.arc(x, y, r * pulse, 0, 6.2832); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(150,232,168,0.10)";
+    ctx.fillStyle = "rgba(125,207,255,0.16)";
     ctx.beginPath(); ctx.arc(x, y, r * pulse, 0, 6.2832); ctx.fill();
     ctx.restore();
   }
@@ -554,7 +560,7 @@ function createGame() {
     ctx.lineTo(X(aim.cx), Y(aim.cy));
     ctx.stroke();
     // predicted path
-    ctx.fillStyle = won ? "rgba(150,232,168,0.55)" : "rgba(200,215,235,0.30)";
+    ctx.fillStyle = won ? "rgba(170,226,255,0.7)" : "rgba(200,215,235,0.30)";
     const pts = r.points;
     const stride = Math.max(1, Math.floor(pts.length / 220));
     for (let i = 0; i < pts.length; i += stride) {

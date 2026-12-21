@@ -8,6 +8,33 @@
    6. Adds a touch-to-mouse shim for canvases that only bind mouse events. */
 (function () {
   const CONFIG = {
+    collatz: {
+      prompt: 'Pick a number and watch it climb. Every one anybody has tried comes back down to 1.',
+    },
+    succession: {
+      prompt: 'Run 10 generations three or four times. At generation 30 the sun moves, and the garden has to start over.',
+    },
+    boids: {
+      prompt: 'Switch off one habit at a time and see what the flock loses.',
+    },
+    predator: {
+      prompt: 'Skip to the hawk, then compare it with birds that never notice.',
+    },
+    shuffle: {
+      prompt: 'Shuffle once, then shuffle to seven. Watch how much of the old order is left.',
+    },
+    signaling: {
+      prompt: 'Watch two learners agree on words, then start them over and see if they pick the same ones.',
+    },
+    recaman: {
+      prompt: 'Let it run and follow the arcs back and forth along the number line.',
+    },
+    tonnetz: {
+      prompt: 'Turn the sound on and compare a random walk with one that heads for open space.',
+    },
+    'ledger-census': {
+      prompt: 'Look for the gold squares. Those are the only notes that changed anything.',
+    },
     fireflies: {
       prompt: 'Watch scattered fireflies lock into one shared heartbeat. Slide Sync Pull up or switch to Local to see what breaks.',
       presets: [
@@ -39,14 +66,14 @@
       renames: [['THE DIAL — noise η (radians)', 'Distraction / Noise (η)']],
     },
     perc: {
-      prompt: 'Pour water across random open and blocked tiles — watch for the sudden threshold where a path breaks all the way through.',
+      prompt: 'Pour water in at the top. Slide the ground more open or more blocked and see when it first gets through.',
       presets: [
         { label: 'Mostly blocked', slider: 'input[type="range"]', value: 0.45 },
         { label: 'Tipping point', slider: 'input[type="range"]', value: 0.593 },
         { label: 'Wide open', slider: 'input[type="range"]', value: 0.72 },
       ],
       renames: [
-        ['fill probability p', 'Open tiles (p)'],
+        ['THE DIAL — fill probability p', 'How much of the ground is open'],
         ['lattice size N', 'Grid size'],
       ],
     },
@@ -71,45 +98,44 @@
       ],
     },
     hopf: {
-      prompt: 'Predators and prey chase each other in endless boom-and-bust cycles. Slide Food Supply to tip them from calm into waves.',
-      renames: [['prey carrying capacity K', 'Food supply (K)']],
+      prompt: 'Slide the meadow from thin grass to rich grass and wait. Past the switch, the rabbits and foxes stop settling down.',
     },
     shepard: {
-      prompt: 'Turn on sound and listen to an auditory illusion — a staircase of tones that feels like it rises forever.',
+      prompt: 'Press play and follow the lanterns up the stairs. They never reach the top.',
       renames: [['difference Δ', 'Pitch step (Δ)']],
     },
     aurora: {
       prompt: 'Watch solar wind curtains shimmer across the polar sky — adjust the storm strength and altitude.',
     },
     rainbow: {
-      prompt: 'Trace how sunlight bends and bounces inside a single raindrop to paint both the primary and faint double rainbow.',
+      prompt: 'Raise the sun and watch the rainbow sink into the ground.',
     },
     snowflakes: {
-      prompt: 'Grow six-sided snow crystals from water vapor — tweak temperature and humidity to shift from plates to feathery dendrites.',
+      prompt: 'Click around the weather map and watch which crystal grows.',
     },
     tides: {
-      prompt: 'Scrub the Moon around Earth to watch high and low tides bulge — and see why spring tides peak at full and new moon.',
+      prompt: 'Watch the boat through one day, then press play to move through the month.',
     },
     meanders: {
       prompt: 'Watch a straight river carve sweeping S-bends and pinch off oxbow lakes on its own.',
     },
     waggle: {
-      prompt: 'See how a honeybee turns distance and sun angle into a figure-eight dance that sends the hive straight to flowers.',
+      prompt: 'Drag the flowers around the hive and watch the bee change her dance to match.',
     },
     'dawn-chorus': {
-      prompt: 'Listen to birds taking turns in the morning light so their songs never drown each other out.',
+      prompt: 'Press a bird to hear its song and follow the notes as they light up.',
     },
     'lights-out': {
-      prompt: 'Click any tile to flip it and its neighbors — try to turn every light off, or ask the solver for the exact move plan.',
+      prompt: 'Click a window to flip it and its neighbors. Try to get the whole building to sleep.',
     },
     maze: {
-      prompt: 'Generate a fresh maze and watch different pathfinding strategies race from start to finish.',
+      prompt: 'Press solve to light up the one way through, or walk it yourself.',
     },
     'bouba-kiki': {
       prompt: 'Match spiky vs. bubbly shapes to made-up words and see how strongly human brains agree on sound symbolism.',
     },
     metamers: {
-      prompt: 'Mix red, green, and blue light to fool your eyes into seeing the exact same color from two completely different spectra.',
+      prompt: 'Look for the seam between the two lights, then take out one spike.',
     },
     sandpile: {
       prompt: 'Drop grains of sand until the pile reaches the brink — then watch a single extra grain trigger cascading avalanches.',
@@ -130,7 +156,7 @@
       prompt: 'Compare a random walker in 2D (always finds home) against 3D (can wander off forever).',
     },
     kaprekar: {
-      prompt: 'Pick any 4-digit number, sort its digits high minus low, and watch it inevitably collapse to 6174.',
+      prompt: 'Type any number, press Walk it, and keep pressing until it stops changing.',
     },
     'monomer-dimer': {
       prompt: 'Click squares to punch holes in the board and watch how drastically the number of domino tilings changes.',
@@ -139,22 +165,22 @@
       prompt: 'Resize the grid to count how many distinct ways dominoes can perfectly tile the rectangle.',
     },
     'continued-fractions': {
-      prompt: 'Watch irrational numbers unfold into nested fractions — and see why the golden ratio is the hardest to approximate.',
+      prompt: 'Pick a number and watch it get cut into squares. Fewer squares means an easier fraction.',
     },
     'prime-gaps': {
-      prompt: 'Explore the unpredictable spaces between prime numbers and how smoothly their average spacing grows.',
+      prompt: 'Jump to the longest gap, then try starting near 1,300 to see how crowded it used to be.',
     },
     minstrel: {
-      prompt: 'Press Play to hear a tiny rule-based composer weave four-part harmonies on the fly.',
+      prompt: 'Press Play and follow the four coloured voices.',
     },
     'minstrel-harmony': {
-      prompt: 'Step through a chord progression chosen by scoring every voice-leading path from start to finish.',
+      prompt: 'Press Step to move one chord at a time and see how little each voice has to travel.',
     },
     'minstrel-novelty': {
-      prompt: 'An interactive lab note exploring how strongly a novelty penalty changes (or fails to change) a chord grammar.',
+      prompt: 'Push the slider towards more variety, then press play and listen for a difference.',
     },
     'instinct-field': {
-      prompt: 'Explore how tiny local preference rules combine into smooth, large-scale patterns across a field.',
+      prompt: 'Follow one lesson across the nights and see whether it grows, fades or gets let go.',
     },
     'grand-unified': {
       prompt: 'Six classic tipping-point systems side by side — play with each mini-world and see the same sudden flip appear everywhere.',
@@ -169,9 +195,9 @@
   function fixCrossLinks() {
     document.querySelectorAll('a[href]').forEach((a) => {
       const href = a.getAttribute('href') || '';
-      const m = href.match(/^(?:\.\/)?([a-z0-9-]+)\.html(#.*)?$/i);
+      const m = href.match(/^(?:\.\/|\/projects\/)?([a-z0-9-]+)(?:\.html)?\/?(#.*)?$/i);
       if (m) {
-        a.setAttribute('href', `/projects/${m[1]}${m[2] || ''}`);
+        a.setAttribute('href', `/projects/${m[1]}/${m[2] || ''}`);
         a.setAttribute('target', '_top');
       }
     });
@@ -231,6 +257,7 @@
     if (!wrap) return;
 
     document.body.classList.add('pip-shell-ready');
+    if (window.parent !== window) document.body.classList.add('pip-embedded');
 
     // 1. Find the top pasted "Explain it like I'm 5" box outside .wrap
     const eli5Box = Array.from(document.body.children).find(
@@ -280,6 +307,7 @@
     p.innerHTML = `<strong>Try this:</strong>${promptText}`;
     tryBar.appendChild(p);
 
+    let presetBar = null;
     if (cfg.presets && cfg.presets.length) {
       const presetWrap = document.createElement('div');
       presetWrap.className = 'pip-presets';
@@ -301,13 +329,37 @@
         btns.push(btn);
         presetWrap.appendChild(btn);
       }
-      tryBar.appendChild(presetWrap);
+      presetBar = presetWrap;
     }
 
     // 4. Reassemble .wrap in play-first order
     wrap.insertBefore(tryBar, wrap.firstChild);
     let anchor = tryBar;
+
+    // The picture comes first in every piece: whatever is marked data-stage is
+    // lifted into one shared frame, and the controls follow underneath.
+    const staged = Array.from(wrap.querySelectorAll('[data-stage]'));
+    if (staged.length) {
+      const stage = document.createElement('div');
+      stage.className = 'pip-stage';
+      tryBar.insertAdjacentElement('afterend', stage);
+      staged.forEach((el) => {
+        const from = el.parentElement;
+        stage.appendChild(el);
+        if (!from.children.length && !from.textContent.trim()) {
+          const i = interactiveBlocks.indexOf(from);
+          if (i >= 0) interactiveBlocks.splice(i, 1);
+          from.remove();
+        }
+      });
+      anchor = stage;
+    }
+    if (presetBar) {
+      anchor.insertAdjacentElement('afterend', presetBar);
+      anchor = presetBar;
+    }
     for (const block of interactiveBlocks) {
+      if (block.closest('.pip-stage')) continue;
       anchor.insertAdjacentElement('afterend', block);
       anchor = block;
     }

@@ -41,14 +41,14 @@
 <p class="sub">period-doubling in the logistic map, with the four measured bifurcations marked · 2026-11-21</p>
 
 <h2>the bifurcation diagram, computed live</h2>
-<p>Each column is one value of r; the dots are where the population ends up after the transient — the first iterates, thrown away while the population settles — dies away. One dot means a steady rhythm, two means a 2-beat, then 4, 8, 16 — and past the gold ticks the doublings pile up so fast the picture turns to weather. The gold ticks are my four measured bifurcation points. Click anywhere on the diagram to measure the period at that r. Zoom in and the same ladder appears again, smaller — the diagram is self-similar.</p>
+<p>Each column is one value of r; the dots are where the population ends up after the transient — the first iterates, thrown away while the population settles — dies away. One dot means a steady rhythm, two means a 2-beat, then 4, 8, 16 — and past the dashed lines the doublings pile up so fast the picture turns to weather. The dashed lines are my four measured bifurcation points. Click anywhere on the diagram to measure the period at that r. Zoom in and the same ladder appears again, smaller — the diagram is self-similar.</p>
 <div class="card">
   <div class="ctl">
     <button id="full" class="on">full range r ∈ [2.8, 4.0]</button>
     <button id="zoom">zoom r ∈ [3.4, 3.58]</button>
     <span style="color:#787c99">click the diagram to probe a period</span>
   </div>
-  <canvas id="diag" height="420"></canvas>
+  <canvas id="diag" height="420" data-stage></canvas>
   <div class="ctl">
     <label>r <input type="range" id="rslider" min="2.8" max="4" step="0.002" value="3.2" style="width:340px;accent-color:#7dcfff;vertical-align:middle;"></label>
     <span id="rval" style="color:#e0af68">r = 3.20000</span>
@@ -75,9 +75,10 @@
   <li>The bifurcation locations come from bisection at bracket width 10<sup>−5</sup>; read the last digits as "within about 0.00001", not as exact. A stability re-check with a shorter transient moved them by at most 0.000059.</li>
   <li>Only two ratios are measured here — 4.657 and 4.6633. Feigenbaum's δ ≈ 4.669 itself is literature, not something this page derives; what the page shows is two measured ratios closing on it from below.</li>
   <li>The period readout uses the core's cluster counter (tolerance 0.01 over 256 kept iterates). At high periods neighbouring orbit values merge under that tolerance — that merging is exactly why the bifurcation points were located with the return-gap test instead.</li>
-  <li>The diagram is recomputed on every render with a shorter transient (600 iterates) than the measurements used, so individual dots near a bifurcation can sit a hair off the gold tick. The ticks are the measured values; the dots are the sketch.</li>
+  <li>The diagram is recomputed on every render with a shorter transient (600 iterates) than the measurements used, so individual dots near a bifurcation can sit a hair off the dashed line. The ticks are the measured values; the dots are the sketch.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 // ---- measured data, inlined exactly from sweep-feigenbaum.json ----
@@ -113,48 +114,45 @@ function period(x0, r, opts = {}) {
 // ---- live bifurcation diagram ----
 let range = [2.8, 4.0];
 let probeR = null;
-function render() {
-  const cv = $('diag'), W = cv.clientWidth || 1076, H = 420;
-  cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#16161e'; ctx.fillRect(0, 0, W, H);
-  const [r0, r1] = range;
-  const img = ctx.createImageData(W, H);
-  const d = img.data;
-  for (let px = 0; px < W; px++) {
-    const r = r0 + (r1 - r0) * px / (W - 1);
-    const vals = attractor(0.37, r, { transient: 600, keep: 140 });
-    for (const v of vals) {
-      const py = Math.floor((1 - v) * (H - 1));
-      const idx = (py * W + px) * 4;
-      d[idx] = 125; d[idx + 1] = 207; d[idx + 2] = 255; d[idx + 3] = 190;
+let diagram_ = { id: '', cv: null };
+const diagram = Lab.stage($('diag'), Lab.wide, (x, W, H) => {
+  const [r0, r1] = range, d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(W * d), h = Math.round(H * d), foot = Math.round(26 * d), hh = h - foot;
+  const id = w + 'x' + h + ':' + r0;
+  if (diagram_.id !== id) {
+    // Count how often each height is visited, then light it by how often.
+    const hits = new Float32Array(w * h), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    for (let px = 0; px < w; px++) for (const v of attractor(0.37, r0 + (r1 - r0) * px / (w - 1), { transient: 600, keep: 260 })) {
+      const y = 6 * d + (1 - v) * (hh - 12 * d), k = Math.floor(y), f = y - k;
+      if (k >= 0 && k + 1 < h) { hits[k * w + px] += 1 - f; hits[(k + 1) * w + px] += f; }
     }
+    const c2 = cv.getContext('2d'), img = c2.createImageData(w, h), p = img.data;
+    for (let i = 0; i < hits.length; i++) if (hits[i] > 0) {
+      const t = Math.min(1, Math.log1p(hits[i] * 1.6) / 4.2), c = Lab.rampRGB(.28 + .72 * t);
+      p[i * 4] = c[0]; p[i * 4 + 1] = c[1]; p[i * 4 + 2] = c[2]; p[i * 4 + 3] = 255 * Math.min(1, .35 + t * 1.3);
+    }
+    c2.putImageData(img, 0, 0); diagram_ = { id, cv };
   }
-  ctx.putImageData(img, 0, 0);
-  // axis labels
-  ctx.fillStyle = '#787c99'; ctx.font = '11px monospace';
+  Lab.ink(x, W, H);
+  x.drawImage(diagram_.cv, 0, 0, W, H);
+  x.fillStyle = Lab.c.muted; x.font = Lab.font(12);
   for (let i = 0; i <= 4; i++) {
-    const r = r0 + (r1 - r0) * i / 4;
-    const x = i / 4 * (W - 1);
-    ctx.fillText(r.toFixed(r1 - r0 < 0.5 ? 3 : 2), Math.min(x + 2, W - 40), H - 6);
+    x.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
+    x.fillText((r0 + (r1 - r0) * i / 4).toFixed(r1 - r0 < 0.5 ? 3 : 1), i / 4 * W + (i === 0 ? 8 : i === 4 ? -8 : 0), H - 9);
   }
-  ctx.fillText('x', 6, 14);
-  // measured bifurcation ticks
-  const ticks = [['b4', BIF.b4], ['b8', BIF.b8], ['b16', BIF.b16], ['b32', BIF.b32]];
-  ctx.font = '11px monospace';
-  ticks.forEach(([name, rv], i) => {
-    if (rv < r0 || rv > r1) return;
-    const x = (rv - r0) / (r1 - r0) * (W - 1);
-    const ly = (i % 2 === 0) ? 13 : 29; // stagger so b16/b32 labels don't collide
-    ctx.strokeStyle = '#e0af68'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ly + 3); ctx.stroke();
-    ctx.fillStyle = '#e0af68';
-    ctx.fillText(name, Math.min(x + 3, W - 30), ly);
+  [['4', BIF.b4], ['8', BIF.b8], ['16', BIF.b16], ['32', BIF.b32]].forEach(([name, rv], i) => {
+    if (rv < r0 || rv > r1 || (r1 - r0 > 1 && i > 1)) return;
+    const X = (rv - r0) / (r1 - r0) * W;
+    x.strokeStyle = 'rgba(255,243,214,.28)'; x.lineWidth = 1; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(X, 26); x.lineTo(X, H - 26); x.stroke(); x.setLineDash([]);
+    Lab.label(x, i ? name : 'splits into ' + name, X + (i ? 0 : 0), 18, { align: i ? 'center' : 'right', size: 12 });
   });
   if (probeR !== null && probeR >= r0 && probeR <= r1) {
-    const x = (probeR - r0) / (r1 - r0) * (W - 1);
-    ctx.strokeStyle = '#f7768e'; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    const X = (probeR - r0) / (r1 - r0) * W;
+    x.strokeStyle = 'rgba(255,243,214,.75)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(X, 0); x.lineTo(X, H - 26); x.stroke();
+    const at = period(0.37, probeR);
+    if (at.count <= 32) at.values.forEach((v) => Lab.glow(x, X, 6 + (1 - v) * (H - 26 - 12), 16, '245,196,104', 1));
   }
-}
+});
+function render() { diagram.redraw(); }
 function probe(r) {
   probeR = r;
   const rs = $('rslider');
@@ -163,10 +161,10 @@ function probe(r) {
   const p = period(0.37, r);
   const ro = $('ro');
   let msg;
-  if (p.count >= 128) msg = 'no small period found — the orbit reads as chaotic at this tolerance';
-  else if (p.count === 1) msg = 'period <b>1</b> — a single fixed point';
-  else msg = 'period <b>' + p.count + '</b> — the orbit cycles through ' + p.count + ' values';
-  ro.innerHTML = 'at r = <b>' + r.toFixed(5) + '</b>: ' + msg + ' (cluster counter, tol 0.01; read counts above 32 as "long or chaotic")';
+  if (p.count >= 128) msg = 'the population never settles. It just keeps wandering';
+  else if (p.count === 1) msg = 'the population settles on <b>1</b> size and stays there';
+  else msg = 'the population bounces between <b>' + p.count + '</b> sizes, over and over';
+  ro.innerHTML = 'At growth rate <b>' + r.toFixed(3) + '</b>: ' + msg + '.';
   render();
 }
 $('diag').addEventListener('click', ev => {

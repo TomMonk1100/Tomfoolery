@@ -44,6 +44,7 @@
 <div class="card warn"><b>Harmonic prediction from published constituents — not a live observation; wind, pressure and river flow move real water.</b> Heights are in metres relative to mean sea level. This is not an official NOAA prediction — see the notes at the bottom for exactly what was simplified.</div>
 
 <div class="card">
+  <canvas id="pier" data-stage></canvas>
   <canvas id="month" width="1040" height="260"></canvas>
   <div class="ctl">
     <label>day <input type="range" id="day" min="0" max="29" step="1" value="0"></label>
@@ -52,7 +53,7 @@
     <button id="play">▶ play — advance the day</button>
     <span id="daylab"></span>
   </div>
-  <p style="font-size:13px;color:#787c99;margin:10px 0 0;">The day scrubber zooms into a single day: the green curve below is that one day, with its high and low times and heights marked. Press play and the day advances on its own.</p>
+  <p style="font-size:13px;color:#787c99;margin:10px 0 0;">The day scrubber zooms into a single day: the curve below is that one day, with its highs and lows marked. Press play and the day advances on its own.</p>
   <div class="ctl" id="toggles" style="margin-top:12px;">
     <span><b>constituents on/off</b> — untick a wave and both curves are redrawn without it. Try unticking M2: on a day that had two highs, the second daily tide vanishes, because what is left is mostly the once-a-day waves.</span>
   </div>
@@ -144,6 +145,7 @@
   <li>Times are shown in UTC. Galveston is on CST in November, UTC−6 — subtract 6 hours for local clock time.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 const START_MS = Date.UTC(2026, 10, 21, 0, 0, 0);
 const RAW = [
@@ -175,23 +177,31 @@ const fmtT = (tH) => {
   const d = new Date(START_MS + tH * 3600000);
   return d.toISOString().slice(5, 10) + ' ' + String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' UTC';
 };
-function drawMonth(sel) {
-  const cv = $('month'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
-  ctx.fillStyle = '#16161e'; ctx.fillRect(0, 0, W, H);
-  let mn = 1e9, mx = -1e9;
-  for (let t = 0; t <= 720; t += 0.25) { const h = heightAt(t); mn = Math.min(mn, h); mx = Math.max(mx, h); }
-  const pad = 0.05; mn -= pad; mx += pad;
-  const X = t => 34 + (W - 44) * t / 720, Y = h => 8 + (H - 30) * (mx - h) / (mx - mn);
-  ctx.strokeStyle = '#2a2d3e'; ctx.beginPath(); ctx.moveTo(34, Y(0)); ctx.lineTo(W - 10, Y(0)); ctx.stroke();
-  ctx.fillStyle = '#787c99'; ctx.font = '11px monospace'; ctx.fillText('0 m', 2, Y(0) + 4);
-  ctx.fillStyle = 'rgba(125,207,255,0.12)'; ctx.fillRect(X(sel * 24), 8, X(24) - X(0), H - 38);
-  ctx.strokeStyle = '#7dcfff'; ctx.lineWidth = 1.4; ctx.beginPath();
-  for (let t = 0; t <= 720; t += 0.25) { const x = X(t), y = Y(heightAt(t)); t === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-  ctx.stroke(); ctx.lineWidth = 1;
-  ctx.fillStyle = '#787c99';
-  for (let d = 0; d <= 30; d += 5) { const dt = new Date(START_MS + d * 86400000); ctx.fillText(dt.toISOString().slice(5, 10), X(d * 24) - 12, H - 8); }
-  ctx.fillText('30 days · height (m, rel. MSL)', W - 250, 20);
+// One yardstick for every picture: the highest and lowest water of the month.
+let reach = { off: null, mn: -1, mx: 1 };
+function monthReach() {
+  const id = [...OFF].sort().join();
+  if (reach.off !== id) {
+    let mn = 1e9, mx = -1e9;
+    for (let t = 0; t <= 720; t += 0.25) { const h = heightAt(t); mn = Math.min(mn, h); mx = Math.max(mx, h); }
+    reach = { off: id, mn: mn - .04, mx: mx + .04 };
+  }
+  return reach;
 }
+function water(x, H) {
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(96,170,220,.95)'); g.addColorStop(1, 'rgba(38,43,96,.35)'); return g;
+}
+const month = Lab.stage($('month'), (w) => (w < 560 ? .42 : .24), (x, W, H) => {
+  Lab.ink(x, W, H);
+  const sel = +$('day').value, { mn, mx } = monthReach(), foot = 24, X = (t) => t / 720 * W, Y = (h) => 8 + (H - foot - 10) * (mx - h) / (mx - mn);
+  x.fillStyle = 'rgba(245,196,104,.2)'; x.fillRect(X(sel * 24), 0, X(24), H - foot);
+  x.beginPath(); x.moveTo(0, H - foot); for (let t = 0; t <= 720; t += .5) x.lineTo(X(t), Y(heightAt(t))); x.lineTo(W, H - foot); x.fillStyle = water(x, H); x.fill();
+  x.save(); x.beginPath(); x.rect(X(sel * 24), 0, X(24), H - foot); x.clip();
+  x.beginPath(); x.moveTo(0, H - foot); for (let t = sel * 24 - 1; t <= sel * 24 + 25; t += .2) x.lineTo(X(t), Y(heightAt(t))); x.lineTo(W, H - foot); x.fillStyle = Lab.ramp(.8, .85); x.fill(); x.restore();
+  x.fillStyle = Lab.c.muted; x.font = Lab.font(12); const each = W < 560 ? 10 : 5;
+  for (let d = 0; d < 30; d += each) x.fillText(new Date(START_MS + d * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }), X(d * 24) + 4, H - 7);
+});
+function drawMonth() { month.redraw(); }
 function extrema(t0, t1) {
   const out = []; let hp = heightAt(t0), tc = t0 + 0.05, hc = heightAt(tc);
   for (let t = t0 + 0.1; t <= t1 + 1e-9; t += 0.05) {
@@ -202,44 +212,43 @@ function extrema(t0, t1) {
   }
   return out;
 }
-function drawDay(day) {
-  const cv = $('dayc'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
-  ctx.fillStyle = '#16161e'; ctx.fillRect(0, 0, W, H);
-  let mn = 1e9, mx = -1e9;
-  for (let t = day * 24; t <= (day + 1) * 24; t += 0.1) { const h = heightAt(t); mn = Math.min(mn, h); mx = Math.max(mx, h); }
-  const pad = 0.06; mn -= pad; mx += pad;
-  const X = t => 30 + (W - 40) * (t - day * 24) / 24, Y = h => 8 + (H - 28) * (mx - h) / (mx - mn);
-  ctx.strokeStyle = '#2a2d3e'; ctx.beginPath(); ctx.moveTo(30, Y(0)); ctx.lineTo(W - 10, Y(0)); ctx.stroke();
-  ctx.strokeStyle = '#9ece6a'; ctx.lineWidth = 1.6; ctx.beginPath();
-  for (let t = day * 24; t <= (day + 1) * 24; t += 0.1) { const x = X(t), y = Y(heightAt(t)); t === day * 24 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
-  ctx.stroke(); ctx.lineWidth = 1;
-  ctx.fillStyle = '#787c99'; ctx.font = '11px monospace';
-  for (let hh = 0; hh <= 24; hh += 6) ctx.fillText(String(hh).padStart(2, '0') + ':00', X(day * 24 + hh) - 12, H - 6);
-  const ex = extrema(day * 24, (day + 1) * 24);
-  for (const e of ex) {
-    ctx.fillStyle = e.k === 'high' ? '#e0af68' : '#f7768e';
-    ctx.beginPath(); ctx.arc(X(e.t), Y(e.h), 4, 0, 7); ctx.fill();
+const dayView = Lab.stage($('dayc'), .36, (x, W, H) => {
+  Lab.ink(x, W, H);
+  const day = +$('day').value, { mn, mx } = monthReach(), foot = 24, X = (t) => (t - day * 24) / 24 * W, Y = (h) => 30 + (H - foot - 44) * (mx - h) / (mx - mn);
+  x.beginPath(); x.moveTo(0, H - foot); for (let t = day * 24; t <= day * 24 + 24; t += .1) x.lineTo(X(t), Y(heightAt(t))); x.lineTo(W, H - foot); x.fillStyle = water(x, H); x.fill();
+  x.fillStyle = Lab.c.muted; x.font = Lab.font(12);
+  for (let hh = 0; hh < 24; hh += 6) x.fillText(String(hh).padStart(2, '0') + ':00', X(day * 24 + hh) + 4, H - 7);
+  for (const e of extrema(day * 24, day * 24 + 24)) {
+    Lab.glow(x, X(e.t), Y(e.h), 14, '245,196,104', 1);
+    Lab.label(x, e.k, Math.max(18, Math.min(W - 18, X(e.t))), Y(e.h) - 12, { align: 'center', size: 12 });
   }
+});
+function drawDay(day) {
+  if (Lab.reduced) setTimeout(() => pier.redraw());
+  dayView.redraw();
+  const ex = extrema(day * 24, (day + 1) * 24);
   const d = new Date(START_MS + day * 86400000);
   $('daylab').textContent = d.toISOString().slice(0, 10) + ' (day ' + (day + 1) + ' of 30)';
   $('ro').innerHTML = ex.map(e => (e.k === 'high' ? '▲ high ' : '▼ low ') + fmtT(e.t) + ' · ' + (e.h >= 0 ? '+' : '') + e.h.toFixed(2) + ' m').join('<br>') || 'no turning point inside this day in the model';
   drawMoon(START_MS + (day + 0.5) * 86400000);
   drawMonth(day);
 }
+/* The lit part is half a disc plus or minus an ellipse, which is what the real
+   edge of the shadow looks like from here. */
+function paintMoon(x, cx, cy, R, frac) {
+  x.fillStyle = '#2b2f55'; x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+  const c = Math.cos(2 * Math.PI * frac), right = frac < .5;
+  x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(cx, cy, R, -Math.PI / 2, Math.PI / 2, !right);
+  x.ellipse(cx, cy, Math.abs(c) * R, R, 0, Math.PI / 2, -Math.PI / 2, right ? c > 0 : c < 0); x.fill();
+}
+const moonView = Lab.stage($('moon'), 1, (x, W, H) => {
+  Lab.ink(x, W, H); const a = moonAge(START_MS + (+$('day').value + .5) * 86400000);
+  Lab.glow(x, W / 2, H / 2, W * .5, '255,243,214', .25); paintMoon(x, W / 2, H / 2, W * .3, a / SYNODIC);
+});
 function drawMoon(ms) {
-  const cv = $('moon'), ctx = cv.getContext('2d'), W = cv.width, cx = W / 2, cy = W / 2, R = 62;
-  ctx.fillStyle = '#16161e'; ctx.fillRect(0, 0, W, W);
-  const a = moonAge(ms), frac = a / SYNODIC, illum = (1 - Math.cos(2 * Math.PI * frac)) / 2;
-  ctx.strokeStyle = '#2a2d3e'; ctx.beginPath(); ctx.arc(cx, cy, R + 8, 0, 7); ctx.stroke();
-  ctx.fillStyle = '#24283b'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
-  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.clip();
-  ctx.fillStyle = '#e0af68';
-  const w = R * 2 * illum;
-  if (frac < 0.5) ctx.fillRect(cx, cy - R, w, R * 2); else ctx.fillRect(cx - w, cy - R, w, R * 2);
-  // terminator shading approximation: darken the unlit part of the lit half minimally
-  ctx.restore();
-  ctx.strokeStyle = '#787c99'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
-  $('moonlab').textContent = moonName(a) + ' · age ' + a.toFixed(1) + ' d · ' + Math.round(illum * 100) + '% lit';
+  const a = moonAge(ms), illum = (1 - Math.cos(2 * Math.PI * a / SYNODIC)) / 2;
+  moonView.redraw();
+  $('moonlab').textContent = moonName(a) + ', ' + Math.round(illum * 100) + '% lit';
 }
 // constituent toggles: one checkbox per constituent in the table above
 CONS.forEach(c => {
@@ -260,6 +269,45 @@ $('play').addEventListener('click', () => {
 $('day').addEventListener('input', () => drawDay(+$('day').value));
 $('prev').addEventListener('click', () => { const v = Math.max(0, +$('day').value - 1); $('day').value = v; drawDay(v); });
 $('next').addEventListener('click', () => { const v = Math.min(29, +$('day').value + 1); $('day').value = v; drawDay(v); });
+// ---- the pier: a day of tide in about fourteen seconds ----
+let hour = 6;
+const mix = (a, b, f) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * f)).join(',') + ')';
+const pier = Lab.stage($('pier'), Lab.wide, (x, W, H) => {
+  const day = +$('day').value, t = day * 24 + hour, h = heightAt(t), { mn, mx } = monthReach();
+  // Galveston in November runs six hours behind the clock the model uses.
+  const local = (hour + 18) % 24, sun = Math.max(0, Math.min(1, (Math.cos((local - 12.2) / 24 * 2 * Math.PI) + .12) * 1.8)), dusk = Math.max(0, 1 - Math.abs(sun - .3) * 3.2);
+  const g = x.createLinearGradient(0, 0, 0, H * .75);
+  g.addColorStop(0, mix([13, 17, 40], [70, 112, 168], sun)); g.addColorStop(1, mix([[46, 42, 84], [168, 196, 214]][0], [168, 196, 214], sun));
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const warm = x.createLinearGradient(0, H * .3, 0, H * .72); warm.addColorStop(0, 'rgba(238,130,98,0)'); warm.addColorStop(1, 'rgba(238,130,98,' + dusk * .75 + ')'); x.fillStyle = warm; x.fillRect(0, 0, W, H);
+  const r = Lab.seeded(3); for (let i = 0; i < 90; i++) { x.fillStyle = 'rgba(255,243,214,' + (1 - sun) * r() * .8 + ')'; x.fillRect(r() * W, r() * H * .5, 1.4, 1.4); }
+  const age = moonAge(START_MS + t * 3600000), R = Math.min(W, H) * .075, mxp = W * .82, myp = H * .2;
+  x.globalAlpha = 1 - sun * .55; Lab.glow(x, mxp, myp, R * 4, '255,243,214', .3); paintMoon(x, mxp, myp, R, age / SYNODIC); x.globalAlpha = 1;
+  const lo = H * .9, hi = H * .56, Y = (v) => lo - (v - mn) / (mx - mn) * (lo - hi), level = Y(h), deck = H * .43;
+  const wave = (px, k) => Math.sin(px / W * 22 + hour * 5 * k + k) * H * .006 + Math.sin(px / W * 9 - hour * 3 * k) * H * .006;
+  const sea = (dy, col, k) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W; i += 6) x.lineTo(i, level + dy + wave(i, k)); x.lineTo(W, H); x.fill(); };
+  sea(-H * .018, mix([40, 58, 112], [86, 146, 184], sun), .7);
+  // pier: posts wet up to the month's high water
+  const end = W * .56, posts = 6;
+  for (let i = 0; i < posts; i++) {
+    const px = W * .04 + i * (end - W * .07) / (posts - 1), pw = Math.max(6, W * .013);
+    x.fillStyle = mix([58, 46, 58], [122, 92, 74], sun); x.fillRect(px, deck, pw, H - deck);
+    x.fillStyle = 'rgba(18,26,34,.5)'; x.fillRect(px, Y(mx), pw, H);
+  }
+  x.fillStyle = mix([74, 58, 66], [150, 114, 88], sun); x.fillRect(0, deck - H * .03, end, H * .035);
+  x.strokeStyle = x.fillStyle; x.lineWidth = Math.max(2, W * .003); x.beginPath(); for (let i = 0; i < 9; i++) { x.moveTo(end * i / 8.2 + 4, deck); x.lineTo(end * i / 8.2 + 4, deck - H * .1); } x.moveTo(0, deck - H * .1); x.lineTo(end, deck - H * .1); x.stroke();
+  Lab.glow(x, end - 8, deck - H * .13, H * .16, '245,196,104', 1 - sun * .8);
+  // boat
+  const bx = W * .72, by = level + wave(bx, 1.1), b = Math.min(W, H) * .1; x.save(); x.translate(bx, by); x.rotate(Math.sin(hour * 6) * .035);
+  x.strokeStyle = '#2a2233'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -b * 1.9); x.stroke();
+  x.fillStyle = mix([196, 180, 190], [255, 246, 226], sun); x.beginPath(); x.moveTo(3, -b * 1.85); x.quadraticCurveTo(b * .95, -b * .9, b * .85, -b * .3); x.lineTo(3, -b * .3); x.fill(); x.globalAlpha = .8; x.beginPath(); x.moveTo(-4, -b * 1.6); x.lineTo(-b * .65, -b * .3); x.lineTo(-4, -b * .3); x.fill(); x.globalAlpha = 1;
+  x.fillStyle = '#c4566a'; x.beginPath(); x.moveTo(-b, -b * .2); x.lineTo(b * 1.1, -b * .2); x.quadraticCurveTo(b * .8, b * .3, b * .5, b * .3); x.lineTo(-b * .6, b * .3); x.fill(); x.restore();
+  sea(0, mix([26, 40, 88], [48, 112, 160], sun) .replace('rgb', 'rgba').replace(')', ',.9)'), 1.1); sea(H * .06, mix([18, 28, 66], [34, 88, 138], sun), 1.5);
+  // the high and low marks for the month
+  [[mx, 'highest this month'], [mn, 'lowest this month']].forEach(([v, s]) => { const y = Y(v); x.strokeStyle = 'rgba(255,243,214,.55)'; x.setLineDash([4, 5]); x.lineWidth = 1; x.beginPath(); x.moveTo(W * .84, y); x.lineTo(W, y); x.stroke(); x.setLineDash([]); Lab.label(x, s, W - 10, y - 6, { align: 'right', size: 12 }); });
+  Lab.label(x, String(Math.floor(local)).padStart(2, '0') + ':00 in Galveston', 16, 26);
+});
+if (!Lab.reduced) Lab.loop((dt) => { hour = (hour + dt * 24 / 14) % 24; pier.redraw(); });
 drawDay(0);
 </script>
 </body>

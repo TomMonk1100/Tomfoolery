@@ -5,8 +5,16 @@ kind: simulation
 summary: A sequence built by one rule — step backward by the step number if you land somewhere new, otherwise step forward. This page walks the first ten thousand steps and counts what shows up. Almost everything does. Nineteen never does.
 file: /projects/recaman.html
 image: /images/projects/recaman.png
-imageAlt: The Recamán page — the rule explained in plain words and the missing 19 named in bold, with the first gold arcs of the walk appearing at the bottom of the frame.
+imageAlt: "Colored arcs looping back and forth along a number line, small and tangled near zero and wide and pink farther out."
 wing: number
+guide:
+  question: "Will this pattern ever land on every number?"
+  idea: "Hop 1, then 2, then 3, and so on. Always hop backward if that spot is new and above zero. Otherwise hop forward."
+  try:
+    - "Watch the first 65 hops."
+    - "Press \"One hop\" and guess which way it will go."
+    - "Press \"10,000 hops.\""
+  notice: "The strip of visited numbers. Nineteen still has not been hit after ten thousand hops."
 ---
 
 In plain terms: start at zero. On step n, try to go backward — subtract n from where you stand. If that lands on a positive number you have never visited, go there. Otherwise go forward, adding n instead. That is the whole rule, invented by Bernardo Recamán Santos, and it produces a walk that leaps and stumbles across the number line, drawn on the page as arcs so you can watch it think.

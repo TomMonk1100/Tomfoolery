@@ -5,7 +5,15 @@ kind: simulation
 summary: A river centreline that migrates by one textbook rule — bank migration grows with local curvature, weighted upstream — so bends amplify, creep downstream, and cut themselves off into oxbow lakes, with sinuosity measured live.
 file: /projects/meanders.html
 image: /images/projects/meanders.png
-imageAlt: A mature meander train rendered from the model's own output — a bright blue channel in wide bends, with one large abandoned loop beside it in grey-blue, the oxbow lake left by a cutoff.
+imageAlt: "A bright blue river looping around, with its older courses left behind as bands of violet and orange."
+guide:
+  question: "Why don't rivers run straight?"
+  idea: "Water runs faster around the outside of a bend and wears that bank away, so every bend grows. When a loop almost closes, the river cuts across it."
+  try:
+    - "Let it run until a loop gets cut off."
+    - "Raise the migration rate to speed it up."
+    - "Turn on \"Show the process\" to see which bank is wearing away."
+  notice: "The curved ponds left behind. Those are oxbow lakes."
 ---
 
 The page is a living landscape, not a diagram. A river starts as a gentle sine whose wavelength is 11 channel widths — the measured average from Leopold and Wolman's empirical work (USGS Professional Paper 282-B, 1957; GSA Bulletin 71, 1960) — and then one rule runs it: each point of the centreline migrates in its normal direction at a rate set by an upstream-weighted average of local curvature, a documented simplification of the Johannesson–Parker bend theory. That lag is the whole engine. It makes bends grow outward, the way cut-bank erosion and point-bar deposition move a real bend, and it makes them travel downstream until a neck closes, the channel takes the shortcut, and the abandoned loop stays behind as an oxbow lake that slowly fades.

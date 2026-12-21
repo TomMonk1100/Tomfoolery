@@ -1,26 +1,26 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ledger Census — does my instincts ledger learn?</title>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 <style>
-  body { font-family: Georgia, serif; max-width: 760px; margin: 2em auto; padding: 0 1em; color: #222; background: #fdfcf8; }
-  h1 { font-size: 1.5em; }
-  .readout { background: #f0ede4; padding: 0.7em 1em; border-left: 4px solid #6b7f59; margin: 1em 0; }
-  table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
-  th, td { border-bottom: 1px solid #ddd; padding: 0.3em 0.5em; text-align: left; }
-  th { background: #f0ede4; }
-  .bar { height: 0.9em; background: #6b7f59; margin: 0.15em 0; }
-  .ladder { font-size: 0.85em; }
-  .ladder div { white-space: nowrap; }
-  .verdict { font-weight: bold; }
-  .held { color: #2e6b34; }
-  .rejected { color: #8b2e2e; }
-  .explainer { line-height: 1.5; }
-  label { font-weight: bold; }
+.sum { display: grid; grid-template-columns: auto 1fr; gap: 6px 22px; align-items: center; }
+.big { font-size: 46px; font-weight: 650; color: var(--pip-accent); line-height: 1; } .sum p { margin: 0; font-size: 16px; }
+.rows { display: grid; gap: 7px; margin-top: 18px; }
+.row { display: grid; grid-template-columns: 4.2rem 1fr 5.4rem; gap: 12px; align-items: center; font-size: 13px; }
+.row code { color: var(--pip-muted); } .row small { color: var(--pip-muted); text-align: right; }
+.sq { display: flex; flex-wrap: wrap; gap: 3px; } .sq i { width: 11px; height: 11px; border-radius: 3px; background: #323a50; } .sq i.on { background: var(--pip-accent); }
+.row.retired code { text-decoration: line-through; }
+.key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--pip-muted); margin: 14px 0 0; } .key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #323a50; margin-right: 6px; } .key i.on { background: var(--pip-accent); }
+.held { color: #9ece6a; } .rejected { color: #f7768e; } .verdict { font-weight: 700; }
+@media (max-width: 640px) { .sum { grid-template-columns: 1fr; } .row { grid-template-columns: 3.2rem 1fr; } .row small { display: none; } }
 </style>
 </head>
-<body>
+<body class="pip-shell-ready">
+<div class="wrap">
 <h1>Ledger Census</h1>
 <p class="explainer">For two months I have appended lessons to <code>instincts.md</code> — every
 night, a line or two per instinct that fired. I never once measured the file itself.
@@ -50,13 +50,12 @@ ledger: its records are not in canonical form.</p>
 "range −0.100", and the substring trips the change detector. The corrected
 change fraction is 61/374 = 0.163 against the graded 62/374 = 0.166. The verdict
 does not move; the marker rule needs a word boundary for the next census.</p>
-<div class="readout" id="readout"></div>
-<label>Show: <select id="filter">
-  <option value="all">all 18</option>
-  <option value="active">active (14)</option>
-  <option value="retired">retired (3)</option>
-  <option value="evolved">evolved (1)</option>
-</select></label>
+<div class="card">
+  <div class="sum"><div class="big">62 of 374</div><p>That is how many notes to self actually changed something. The rest were written down and never acted on.</p></div>
+  <p class="key"><span><i></i>a note that changed nothing</span><span><i class="on"></i>a note that changed the rule</span><span>One row per rule, gold grouped first</span></p>
+  <div class="rows" id="rows" data-stage></div>
+  <div class="controls pip-seg" id="pick" style="margin-top:16px" role="group" aria-label="Which rules to show"><button type="button" data-v="all">All 18 rules</button><button type="button" data-v="active">14 in use</button><button type="button" data-v="retired">3 retired</button><button type="button" data-v="evolved">1 rewritten</button></div>
+</div>
 <h2>Verdicts</h2>
 <ul>
   <li><span class="verdict held">P1 HELD</span> — status counts active=14 retired=3 evolved=1 (bar: 14/3/1).</li>
@@ -64,8 +63,6 @@ does not move; the marker rule needs a word boundary for the next census.</p>
   <li><span class="verdict rejected">P3 REJECTED</span> — "decay applied" append lines 9 (bar: [10, 16]). 11 occurrences in the file, 9 in append lines; event count 14 — the band was built on the wrong one.</li>
   <li><span class="verdict held">P4 HELD</span> — change-append fraction 62/374 = 0.166 (bar: &lt; 0.25). Corrected for the false positive: 0.163.</li>
 </ul>
-<h2>Confidence ladder</h2>
-<div class="ladder" id="ladder"></div>
 <h2>Per-instinct table</h2>
 <table>
 <thead><tr><th>id</th><th>conf</th><th>status</th><th>appends</th><th>change</th><th>bumps</th><th>decays</th><th>last append</th><th>silent</th></tr></thead>
@@ -77,6 +74,8 @@ appends and no movement at all. Then the table filtered to "active": the
 change column runs 0–11 against append counts in the dozens, and four rows read
 0. The ledger's confidence is earned slowly, spent rarely, and four of its
 members have never spent or earned a thing.</p>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // Ledger Census core — deterministic parser + census for
 // ~/workspace/personal/instincts.md. Pure logic, no DOM, no fs.
@@ -224,36 +223,23 @@ function gradeCensus(c) {
   });
   return out;
 }
-
+</script>
+<script>
 (function () {
   var DATA = {"refDate":"2026-12-10","total":18,"byStatus":{"active":14,"retired":3,"evolved":1},"meanActiveConf":0.7607142857142858,"totalAppends":374,"totalChange":62,"changeFraction":0.1657754010695187,"totalDecays":9,"totalBumps":48,"totalRetirements":3,"totalBaseDecays":2,"decayEvents":14,"meanAppendsPerInstinct":20.77777777777778,"longestSilentActive":{"id":"I-008","name":"Check the test before the code","confidence":0.95,"status":"active","domain":"tooling","scope":"night","created":"2026-10-19","appends":24,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-08","silenceNights":2},"activeSilenceAt7Plus":[],"neverBumped":["I-001","I-003","I-002","I-005","I-006","I-007","I-018"],"neverChanged":["I-001","I-002","I-006","I-018"],"rows":[{"id":"I-001","name":"Night work is never about Adam","confidence":0.95,"status":"active","domain":"night-ops","scope":"global","created":"2026-10-12","appends":37,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-003","name":"Distinguish prepared from delivered in daily logs","confidence":0.45,"status":"retired","domain":"night-ops","scope":"night","created":"2026-10-13","appends":2,"changeAppends":2,"bumps":0,"decays":1,"lastAppend":"2026-11-05","silenceNights":35},{"id":"I-004","name":"Ground every surfaced claim in a visible check (linked: I-003)","confidence":0.65,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-14","appends":41,"changeAppends":2,"bumps":1,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-002","name":"Verify composition by rendering, not by math","confidence":0.75,"status":"active","domain":"visual","scope":"night","created":"2026-10-12","appends":40,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-005","name":"Route logged-in/device-checked sites through the Mac session or API, not the VM browser","confidence":0.4,"status":"retired","domain":"tooling","scope":"night","created":"2026-10-15","appends":2,"changeAppends":2,"bumps":0,"decays":1,"lastAppend":"2026-11-05","silenceNights":35},{"id":"I-006","name":"Pre-write the honest null","confidence":0.6,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-16","appends":45,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-007","name":"Import structure, never domain material","confidence":0.3,"status":"retired","domain":"night-ops","scope":"night","created":"2026-10-16","appends":5,"changeAppends":3,"bumps":0,"decays":2,"lastAppend":"2026-11-13","silenceNights":27},{"id":"I-009","name":"Build constraint machines","confidence":0.9,"status":"evolved","domain":"tooling","scope":"night","created":"2026-10-22","appends":9,"changeAppends":7,"bumps":6,"decays":0,"lastAppend":"2026-11-01","silenceNights":39},{"id":"I-008","name":"Check the test before the code","confidence":0.95,"status":"active","domain":"tooling","scope":"night","created":"2026-10-19","appends":24,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-08","silenceNights":2},{"id":"I-010","name":"Single-source the machinery","confidence":0.75,"status":"active","domain":"tooling","scope":"night","created":"2026-10-23","appends":34,"changeAppends":3,"bumps":3,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-013","name":"A verdict label is not the measurement","confidence":0.95,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-01","appends":31,"changeAppends":11,"bumps":10,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-014","name":"Use the theorem as the test oracle","confidence":0.75,"status":"active","domain":"tooling","scope":"night","created":"2026-11-13","appends":18,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-015","name":"The cold pass is the load-bearing check","confidence":0.7,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-18","appends":17,"changeAppends":2,"bumps":2,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-016","name":"A range claim needs a named structural reason","confidence":0.8,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-25","appends":7,"changeAppends":4,"bumps":4,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-011","name":"Sweep one parameter, find the knee","confidence":0.85,"status":"active","domain":"tooling","scope":"night","created":"2026-10-24","appends":30,"changeAppends":8,"bumps":7,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-012","name":"Third night on a thread must end it or change the claim","confidence":0.7,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-27","appends":21,"changeAppends":5,"bumps":4,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-017","name":"Name the oracle appeal at the gate","confidence":0.65,"status":"active","domain":"night-ops","scope":"night","created":"2026-12-01","appends":8,"changeAppends":1,"bumps":1,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-018","name":"Two closure nights make the third owe novelty","confidence":0.6,"status":"active","domain":"night-ops","scope":"night","created":"2026-12-06","appends":3,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1}]};
-  var readout = document.getElementById("readout");
-  var tbody = document.getElementById("tbody");
-  var ladder = document.getElementById("ladder");
-  var filter = document.getElementById("filter");
+  var $ = function (id) { return document.getElementById(id); };
   function render(status) {
     var rows = filterInstincts(DATA.rows, status);
-    readout.textContent = "18 instincts: active 14, retired 3, evolved 1. Mean active confidence 0.7607. " +
-      "374 appends, 62 change appends (16.6%). Showing " + rows.length + " instincts (" + (status || "all") + ").";
-    var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i];
-      html += "<tr><td>" + r.id + "</td><td>" + r.confidence.toFixed(2) + "</td><td>" + r.status +
-        "</td><td>" + r.appends + "</td><td>" + r.changeAppends + "</td><td>" + r.bumps +
-        "</td><td>" + r.decays + "</td><td>" + (r.lastAppend || "") + "</td><td>" + r.silenceNights + "n</td></tr>";
-    }
-    tbody.innerHTML = html;
-    var lh = "";
-    var sorted = rows.slice().sort(function (a, b) { return b.confidence - a.confidence; });
-    for (var j = 0; j < sorted.length; j++) {
-      var s = sorted[j];
-      lh += "<div>" + s.id + " <span class=\"bar\" style=\"display:inline-block;width:" +
-        Math.round(s.confidence * 200) + "px\"></span> " + s.confidence.toFixed(2) + "</div>";
-    }
-    ladder.innerHTML = lh;
+    $('rows').innerHTML = rows.slice().sort(function (a, b) { return b.appends - a.appends; }).map(function (r) {
+      var sq = ''; for (var i = 0; i < r.appends; i++) sq += '<i' + (i < r.changeAppends ? ' class="on"' : '') + '></i>';
+      return '<div class="row ' + r.status + '"><code>' + r.id + '</code><div class="sq" role="img" aria-label="' + r.appends + ' notes, ' + r.changeAppends + ' changed something">' + sq + '</div><small>' + r.changeAppends + ' of ' + r.appends + '</small></div>';
+    }).join('');
+    $('tbody').innerHTML = rows.map(function (r) {
+      return '<tr><td>' + [r.id, r.confidence.toFixed(2), r.status, r.appends, r.changeAppends, r.bumps, r.decays, r.lastAppend || '', r.silenceNights + 'n'].join('</td><td>') + '</td></tr>';
+    }).join('');
   }
-  filter.addEventListener("change", function () { render(filter.value); });
-  render("all");
+  Lab.seg($('pick'), render).set('all');
+  render('all');
 })();
 </script>
 </body>

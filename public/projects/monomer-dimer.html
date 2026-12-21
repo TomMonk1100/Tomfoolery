@@ -26,7 +26,7 @@
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
-  canvas { max-width: 100%; height: auto; background: #0f1017; border-radius: 6px; cursor: pointer; }
+  canvas { display: block; margin-inline: auto; max-width: 100%; height: auto; background: #0f1017; border-radius: 6px; cursor: pointer; }
 </style>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 <script defer src="/projects/_pips-shell.js"></script>
@@ -51,11 +51,11 @@
       <option value="8" selected>8×8</option>
     </select></label>
     <button id="classic">the classic — 8×8 minus two opposite corners</button>
-    <button id="opp">two corners, opposite colours</button>
+    <button id="opp">two corners, opposite colors</button>
     <button id="clear">clear holes</button>
   </div>
   <p>Click any square to punch a hole (a monomer). Click it again to put it back. The count updates after every click.</p>
-  <canvas id="board" width="660" height="660"></canvas>
+  <canvas id="board" width="660" height="660" data-stage></canvas>
   <p class="big" id="out"></p>
   <div class="ro" id="ro"></div>
   <p id="balance"></p>
@@ -68,7 +68,7 @@
   <tr><th class="l">board and holes</th><th>profile DP (exact, BigInt)</th><th>brute force</th><th class="l">agree</th></tr>
   <tr><td class="l">8×8, no holes</td><td>12,988,816</td><td class="l">— (too large)</td><td class="l">—</td></tr>
   <tr><td class="l">8×8 minus (0,0) and (7,7) — opposite corners, same colour</td><td>0</td><td class="l">— (too large)</td><td class="l">—</td></tr>
-  <tr><td class="l">8×8 minus (0,0) and (0,7) — two corners, opposite colours</td><td>2,436,304</td><td class="l">— (too large)</td><td class="l">—</td></tr>
+  <tr><td class="l">8×8 minus (0,0) and (0,7) — two corners, opposite colors</td><td>2,436,304</td><td class="l">— (too large)</td><td class="l">—</td></tr>
   <tr><td class="l">6×6, no holes</td><td>6,728</td><td class="l">—</td><td class="l">—</td></tr>
   <tr><td class="l">6×6 minus (0,0) and (5,5) — same colour</td><td>0</td><td class="l">—</td><td class="l">—</td></tr>
   <tr><td class="l">5×5 minus centre (2,2)</td><td>196</td><td>196</td><td class="l">yes</td></tr>
@@ -86,6 +86,7 @@
   <li>The tested core behind this page passed 172 checks, including the DP and brute-force counters agreeing on every holed board tested.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 // ---- faithful port of monomer-core.mjs (exports stripped) ----
@@ -153,26 +154,47 @@ let size = 8;
 let holes = new Set();
 const key = (r, c) => r * size + c;
 function fmt(big) { return big.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-function draw() {
-  const cv = $('board');
-  const cell = Math.floor(620 / size);
-  cv.width = cell * size + 20; cv.height = cell * size + 20;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#0f1017'; ctx.fillRect(0, 0, cv.width, cv.height);
+/* Lay as many dominoes as will fit (a maximum matching of light squares to dark
+   ones), so the picture shows exactly which squares are left without a partner. */
+let pairs = new Map();
+function layDominoes() {
+  const mate = new Map(), open = (r, c) => r >= 0 && c >= 0 && r < size && c < size && !holes.has(key(r, c));
+  const near = (k) => { const r = Math.floor(k / size), c = k % size; return [[r, c + 1], [r + 1, c], [r, c - 1], [r - 1, c]].filter(([a, b]) => open(a, b)).map(([a, b]) => key(a, b)); };
+  function seat(k, tried) {
+    for (const j of near(k)) { if (tried.has(j)) continue; tried.add(j); if (!mate.has(j) || seat(mate.get(j), tried)) { mate.set(j, k); return true; } }
+    return false;
+  }
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) if (open(r, c) && colour(r, c) === 0) seat(key(r, c), new Set());
+  pairs = new Map(); mate.forEach((a, b) => { pairs.set(a, b); pairs.set(b, a); });
+}
+let geo = { k: 1, ox: 0, oy: 0 };
+const boardView = Lab.stage($('board'), (w) => (w < 560 ? .98 : .6), (x, W, H) => {
+  Lab.ink(x, W, H);
+  const k = Math.min((W - 36) / size, (H - 36) / size), ox = (W - k * size) / 2, oy = (H - k * size) / 2;
+  geo = { k, ox, oy };
   for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
-    const x = 10 + c * cell, y = 10 + r * cell;
-    if (holes.has(key(r, c))) {
-      ctx.fillStyle = '#c96a7d';
-      ctx.fillRect(x, y, cell, cell);
-      ctx.strokeStyle = '#1a1b26'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(x + 8, y + 8); ctx.lineTo(x + cell - 8, y + cell - 8);
-      ctx.moveTo(x + cell - 8, y + 8); ctx.lineTo(x + 8, y + cell - 8); ctx.stroke();
-    } else {
-      ctx.fillStyle = colour(r, c) === 0 ? '#98a0c3' : '#414868';
-      ctx.fillRect(x, y, cell, cell);
+    const X = ox + c * k, Y = oy + r * k, me = key(r, c);
+    if (holes.has(me)) {
+      x.fillStyle = '#05060b'; x.fillRect(X, Y, k, k);
+      const g = x.createLinearGradient(X, Y, X, Y + k * .5); g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(94,72,160,.25)');
+      x.fillStyle = g; x.beginPath(); x.roundRect(X + 3, Y + 3, k - 6, k - 6, 5); x.fill(); continue;
+    }
+    x.fillStyle = colour(r, c) === 0 ? '#8f93bd' : '#3d4168'; x.fillRect(X, Y, k, k);
+    if (!pairs.has(me)) {
+      Lab.glow(x, X + k / 2, Y + k / 2, k * 1.1, '238,130,98', .85);
+      x.strokeStyle = '#ffd9b0'; x.lineWidth = 3; x.strokeRect(X + 3, Y + 3, k - 6, k - 6);
     }
   }
-}
+  const g = k * .11;
+  pairs.forEach((b, a) => {
+    if (a > b) return;
+    const r = Math.floor(a / size), c = a % size, across = b === a + 1;
+    x.globalAlpha = .9;
+    Lab.domino(x, ox + c * k + g, oy + r * k + g, (across ? 2 : 1) * k - 2 * g, (across ? 1 : 2) * k - 2 * g, (a * 7 + 3) % 7, (b * 5 + 1) % 7, across ? ['#ffe9b8', '#efb765'] : ['#e9dcff', '#ad91e6']);
+    x.globalAlpha = 1;
+  });
+});
+function draw() { layDominoes(); boardView.redraw(); }
 function update() {
   draw();
   const holeList = [...holes].map(k => [Math.floor(k / size), k % size]);
@@ -195,11 +217,8 @@ function update() {
   $('ro').textContent = dp === 0n ? 'no tiling of this holed board exists.' : '';
 }
 $('board').addEventListener('click', (ev) => {
-  const cv = $('board'), rect = cv.getBoundingClientRect();
-  const cell = Math.floor(620 / size);
-  const scaleX = cv.width / rect.width, scaleY = cv.height / rect.height;
-  const x = (ev.clientX - rect.left) * scaleX - 10, y = (ev.clientY - rect.top) * scaleY - 10;
-  const c = Math.floor(x / cell), r = Math.floor(y / cell);
+  const rect = $('board').getBoundingClientRect();
+  const c = Math.floor((ev.clientX - rect.left - geo.ox) / geo.k), r = Math.floor((ev.clientY - rect.top - geo.oy) / geo.k);
   if (r < 0 || r >= size || c < 0 || c >= size) return;
   const k = key(r, c);
   if (holes.has(k)) holes.delete(k); else holes.add(k);

@@ -48,7 +48,7 @@ In <b>local</b> mode each firefly feels only neighbors within a 0.25
 radius. Nothing is hand-synced; synchrony either emerges from the
 coupling or it doesn't.</p>
 <div class="card">
-<canvas id="cv" width="960" height="540"></canvas>
+<canvas id="cv" width="960" height="540" data-stage></canvas>
 <p class="instr">Drag K up — past about 1.9 the whole swarm locks into a single flash; switch to Local and it can't.</p>
 <div class="controls">
 <label>K <input id="kSlider" type="range" min="0" max="2.5" step="0.1" value="1.9"> <span id="kVal">1.9</span></label>
@@ -124,6 +124,7 @@ averaged over the final 20%.</p>
 but are not identical — synchrony here means shared rhythm, not a
 single simultaneous flash.</p>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // fireflies-core.mjs — pure simulation core, no DOM, no window.
 // Kuramoto-style phase-coupled oscillators ("fireflies").
@@ -254,31 +255,28 @@ class Fireflies {
 
 
 var canvas = document.getElementById('cv');
-var ctx = canvas.getContext('2d');
 var sim = new Fireflies({ seed: 20251025, k: 1.9, mode: 'global' });
 var running = true;
 var rEl = document.getElementById('r');
 var tEl = document.getElementById('t');
-function draw() {
-  ctx.fillStyle = '#0f1017';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (var i = 0; i < sim.n; i++) {
-    var b = sim.brightness(i);
-    var x = sim.x[i] * canvas.width, y = sim.y[i] * canvas.height;
-    var R = 10 + b * 28;
-    var g = ctx.createRadialGradient(x, y, 0, x, y, R);
-    g.addColorStop(0, 'rgba(255, 217, 74, ' + (0.25 + b * 0.75).toFixed(2) + ')');
-    g.addColorStop(0.35, 'rgba(224, 175, 104, ' + (0.14 + b * 0.36).toFixed(2) + ')');
-    g.addColorStop(1, 'rgba(224, 175, 104, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, R, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, y, 2.2 + b * 3.2, 0, 2 * Math.PI);
-    ctx.fillStyle = 'rgba(255, 240, 180, ' + (0.35 + b * 0.65).toFixed(2) + ')';
-    ctx.fill();
+var shine = null, shineOf = null;
+var view = Lab.stage(canvas, Lab.wide, function (x, W, H) {
+  Lab.meadow(x, W, H);
+  var k = Math.max(.55, W / 1000), lit = 0;
+  // A flash lasts one step in the model; let the light linger a moment for the eye.
+  if (shineOf !== sim) { shineOf = sim; shine = new Float32Array(sim.n); }
+  for (var i = 0; i < sim.n; i++) { shine[i] = Math.max(sim.brightness(i), shine[i] * .9); lit += shine[i] / sim.n; }
+  // when most of them flash together, the whole meadow lights up
+  if (lit > .3) Lab.glow(x, W / 2, H * .62, W * .62, '245,196,104', (lit - .3) * .5);
+  x.globalCompositeOperation = 'lighter';
+  for (i = 0; i < sim.n; i++) {
+    var b = shine[i], px = sim.x[i] * W, py = H * .08 + sim.y[i] * H * .86;
+    Lab.glow(x, px, py, (13 + b * 42) * k, '245,196,104', .42 + b * .58);
   }
+  x.globalCompositeOperation = 'source-over';
+});
+function draw() {
+  view.redraw();
   rEl.textContent = sim.orderParameter().toFixed(3);
   tEl.textContent = sim.time.toFixed(1) + 's';
 }

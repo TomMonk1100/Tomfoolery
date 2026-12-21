@@ -3,22 +3,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Succession — a garden that grows its successor</title>
 <style>
-  body { margin:0; background:#0d1410; color:#d8e6d2; font-family: Georgia, serif; }
-  main { max-width: 880px; margin: 0 auto; padding: 24px 16px 48px; }
-  h1 { font-weight: normal; letter-spacing: .04em; }
-  canvas { width: 100%; background: linear-gradient(#16241a, #0d1410); border:1px solid #2c4634; border-radius: 8px; }
-  button { background:#1d3325; color:#d8e6d2; border:1px solid #3f6b4c; border-radius:6px; padding:8px 14px; margin: 8px 8px 0 0; cursor:pointer; font: inherit; }
-  .readout { font-family: ui-monospace, monospace; font-size: 14px; margin-top: 10px; white-space: pre-wrap; }
-  .explainer { line-height: 1.55; color:#b9cdb2; }
-</style></head><body><main>
+  
+</style>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script src="/projects/_pips-shell.js"></script></head><body><div class="wrap">
 <h1>Succession</h1>
-<canvas id="garden" width="840" height="420"></canvas>
-<div>
+<div class="card">
+<canvas id="garden" data-stage></canvas>
+<div class="controls">
   <button id="step">Grow one generation</button>
   <button id="run">Run 10</button>
-  <button id="reseed">New garden (next seed)</button>
+  <button id="reseed">New garden</button>
 </div>
 <div class="readout" id="readout"></div>
+</div>
 <section class="explainer">
 <h2>What this is</h2>
 <p>Twenty-four plants grow from genomes — six numbers each: branch angle,
@@ -38,6 +36,7 @@ that pushes back (the light).</p>
 <p>Controls: step one generation, run ten, or reseed. Everything runs offline
 in this one file; the same core that draws the garden is the core the tests run.</p>
 </section>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // Succession core — pure logic, no DOM. A plant grows from a genome;
 // a generation inherits, mutates, and is selected by light.
@@ -159,37 +158,40 @@ function runArm(seed, arm) {
 
 //__PRESENT_START__
 const canvas = document.getElementById("garden");
-const ctx = canvas.getContext("2d");
 const readout = document.getElementById("readout");
 let seed = 7, rng = mulberry32(seed * 1000 + 65), pop = ancestorPopulation(rng), gen = 0;
 let lastMean = pop.reduce((s, g) => s + fitness(g, sunAt(0)), 0) / pop.length;
-function drawPlant(g, baseX, baseY, scale) {
-  const tips = [];
-  const maxDepth = TUNE.depth + Math.round(g.depthBias * 2);
-  const halfAngle = 0.25 + g.angle * 0.75;
-  ctx.strokeStyle = `hsl(${Math.round(g.hue * 140 + 70)}, 45%, ${38 + g.depthBias * 18}%)`;
-  ctx.beginPath();
+function drawPlant(ctx, g, baseX, baseY, scale) {
+  const tips = [], maxDepth = TUNE.depth + Math.round(g.depthBias * 2), halfAngle = 0.25 + g.angle * 0.75, hue = Math.round(g.hue * 140 + 70);
+  ctx.lineCap = 'round';
   (function branch(x, y, theta, len, d) {
     const nx = x + Math.sin(theta) * len, ny = y - Math.cos(theta) * len;
-    ctx.moveTo(x, y); ctx.lineTo(nx, ny);
-    if (d >= maxDepth) { tips.push({ x: nx, y: ny }); return; }
+    ctx.strokeStyle = `hsl(${hue}, ${38 + d * 4}%, ${26 + g.depthBias * 12 + d * 6}%)`; ctx.lineWidth = Math.max(.8, 5.4 * Math.pow(.62, d));
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+    if (d >= maxDepth) { tips.push([nx, ny]); return; }
     const splay = halfAngle * (0.6 + g.spread * 0.8);
     branch(nx, ny, theta - splay + g.lean * 0.12, len * g.shrink, d + 1);
     branch(nx, ny, theta + splay + g.lean * 0.12, len * g.shrink, d + 1);
   })(baseX, baseY, g.lean * 0.35, TUNE.segLen * scale, 0);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(240,230,160,.85)";
-  for (const t of tips) { ctx.beginPath(); ctx.arc(t.x, t.y, 1.6, 0, 7); ctx.fill(); }
+  tips.forEach(([x, y], i) => { if (i % 5 === 0) Lab.glow(ctx, x, y, 9, '255,226,150', .35); ctx.fillStyle = i % 3 ? 'rgba(255,243,214,.9)' : 'rgba(238,150,130,.9)'; ctx.beginPath(); ctx.arc(x, y, 1.9, 0, 7); ctx.fill(); });
 }
+let sunNow = sunAt(0);
+const garden = Lab.stage(canvas, .5, (x, W, H) => {
+  const k = W / 840, sx = 420 + sunNow * 300;
+  x.save(); x.scale(k, k);
+  const sky = x.createLinearGradient(0, 0, 0, 420); sky.addColorStop(0, '#1b2350'); sky.addColorStop(.6, '#6b4a78'); sky.addColorStop(1, '#d98a6a'); x.fillStyle = sky; x.fillRect(0, 0, 840, 420);
+  Lab.glow(x, sx, 70, 330, '255,206,120', .75); Lab.glow(x, sx, 70, 70, '255,226,150', 1); x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(sx, 70, 20, 0, 7); x.fill();
+  [[318, 26, 5, '#4a3a63'], [350, 18, 8, '#33294d'], [396, 7, 6, '#1b1a30']].forEach(([y, a, f, col], i) => { x.fillStyle = col; x.beginPath(); x.moveTo(0, 420); for (let q = 0; q <= 840; q += 10) x.lineTo(q, y - a * Math.sin(q / 840 * f + i * 1.7)); x.lineTo(840, 420); x.fill(); });
+  pop.forEach((g, i) => drawPlant(x, g, 30 + i * 34, 404 + (i % 3) * 5, 52));
+  x.restore();
+});
+let slide = null;
 function render() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const sunX = sunAt(gen), sx = canvas.width / 2 + sunX * 260;
-  const grd = ctx.createRadialGradient(sx, 36, 4, sx, 36, 190);
-  grd.addColorStop(0, "rgba(255,214,120,.55)"); grd.addColorStop(1, "rgba(255,214,120,0)");
-  ctx.fillStyle = grd; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#ffd678"; ctx.beginPath(); ctx.arc(sx, 36, 14, 0, 7); ctx.fill();
-  pop.forEach((g, i) => drawPlant(g, 30 + i * 34, 408, 52));
-  readout.textContent = `generation ${gen} · sun at ${sunX.toFixed(1)} · mean fitness last generation ${lastMean.toFixed(3)} · seed ${seed}`;
+  readout.textContent = `Generation ${gen}. Light score: ${Math.round(lastMean * 100)} out of 100.`;
+  const to = sunAt(gen);
+  if (slide) slide.stop();
+  if (Lab.reduced || Math.abs(to - sunNow) < .01) { sunNow = to; garden.redraw(); return; }
+  slide = Lab.loop((dt) => { sunNow += (to - sunNow) * Math.min(1, dt * 4); if (Math.abs(to - sunNow) < .01) { sunNow = to; slide.stop(); } garden.redraw(); });
 }
 function step() {
   const r = nextGeneration(rng, pop, sunAt(gen), "A");
@@ -202,4 +204,4 @@ document.getElementById("reseed").addEventListener("click", () => { seed++; rng 
 render();
 //__PRESENT_END__
 </script>
-</main></body></html>
+</div></body></html>

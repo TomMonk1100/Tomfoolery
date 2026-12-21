@@ -45,9 +45,9 @@
 
 <div class="card">
   <div class="ctl">
-    <label>sun elevation <input type="range" id="sun" min="0" max="52" step="0.1" value="12"> <span id="sunVal">12.0°</span></label>
+    <label>height of the sun <input type="range" id="sun" min="0" max="52" step="0.1" value="12"> <span id="sunVal">12.0°</span></label>
   </div>
-  <canvas id="scene" width="1060" height="480"></canvas>
+  <canvas id="scene" width="1060" height="480" data-stage></canvas>
   <div class="ro" id="sceneRo"></div>
 </div>
 
@@ -63,7 +63,7 @@
     </div>
   </div>
   <div class="ctl">
-    <label>impact parameter <input type="range" id="impact" min="0" max="0.99" step="0.005" value="0.86"> <span id="impactVal">0.860</span></label>
+    <label>where the light hits <input type="range" id="impact" min="0" max="0.99" step="0.005" value="0.86"> <span id="impactVal">0.860</span></label>
     <label>colour
       <select id="colour">
         <option value="0">red</option>
@@ -74,9 +74,9 @@
         <option value="5">violet</option>
       </select>
     </label>
-    <button id="k1" class="on">1 reflection (primary)</button>
-    <button id="k2">2 reflections (secondary)</button>
-    <button id="snap">snap to the rainbow ray</button>
+    <button id="k1" class="on">bounce once (main bow)</button>
+    <button id="k2">bounce twice (second bow)</button>
+    <button id="snap">jump to the rainbow ray</button>
   </div>
   <div class="ro" id="dropRo"></div>
 </div>
@@ -100,6 +100,7 @@
   <li>Sources: OpenStax, <i>University Physics Vol. 3</i>, §1.5 (indices of water); Mungan, "Rainbows", US Naval Academy, 1999; HyperPhysics rainbow pages (Georgia State); Millersville ESCI 340 Lesson 13 (Alexander's dark band); Nussenzveig, "The Theory of the Rainbow", <i>Scientific American</i>, 1977; Jackson, <i>Physics Reports</i> 320 (1999); Minnaert, <i>Light and Color in the Outdoors</i>; Cowley, atoptics.co.uk.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const RAD = Math.PI / 180, DEG = 180 / Math.PI;
@@ -140,52 +141,40 @@ const BOWS = COLOURS.map(col => ({ ...col, primary: rainbowAngle(col.n, 1), seco
 }
 
 // ---- scene ----
+/* A continuous band: hue runs red to violet between the computed red and violet radii. */
+function bandColour(f) { return 'hsl(' + (f * 275) + ',88%,' + (60 - 6 * Math.sin(f * Math.PI)) + '%)'; }
+const drops = Array.from({ length: 170 }, (_, i) => [((i * 97.13) % 100) / 100, ((i * 57.71) % 100) / 100, .5 + ((i * 31.7) % 10) / 20]);
+let rainT = 0;
+const sceneView = Lab.stage($('scene'), w => w < 560 ? .8 : .47, (ctx, W, H) => {
+  const sun = +$('sun').value, ground = H * .84, scale = Math.min((W / 2 - 6) / 54, (ground - 8) / 54), cx = W / 2, cy = ground + sun * scale;
+  const low = Math.max(0, 1 - sun / 25);
+  const sky = ctx.createLinearGradient(0, 0, 0, ground); sky.addColorStop(0, '#2b3848'); sky.addColorStop(.7, '#55677a'); sky.addColorStop(1, low > .5 ? '#b08d72' : '#8597a3');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, ground); ctx.clip();
+  const rP = BOWS[0].primary.angle * scale, rV = BOWS[5].primary.angle * scale, sR = BOWS[0].secondary.angle * scale, sV = BOWS[5].secondary.angle * scale;
+  const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, rV); glow.addColorStop(0, 'rgba(255,246,225,.26)'); glow.addColorStop(1, 'rgba(255,246,225,.13)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, rV, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(12,18,28,.3)'; ctx.beginPath(); ctx.arc(cx, cy, sR, 0, 7); ctx.arc(cx, cy, rP, 0, 7, true); ctx.fill();
+  const band = (r0, r1, alpha) => { const n = 44, d = (r1 - r0) / n; ctx.lineWidth = Math.abs(d) + 1; for (let i = 0; i < n; i++) { const f = (i + .5) / n; ctx.globalAlpha = alpha * Math.min(1, Math.sin(f * Math.PI) * 2.2); ctx.strokeStyle = bandColour(f); ctx.beginPath(); ctx.arc(cx, cy, r0 + d * (i + .5), 0, 7); ctx.stroke(); } ctx.globalAlpha = 1; };
+  band(sR, sV, .3); band(rP, rV, .78);
+  ctx.strokeStyle = 'rgba(214,228,240,.2)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (const [x, y, v] of drops) { const px = x * W, py = ((y + rainT * v) % 1) * ground; ctx.moveTo(px, py); ctx.lineTo(px - 2, py + 9); } ctx.stroke();
+  ctx.restore();
+  const hill = (y, a, f, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x < W + 8; x += 8) ctx.lineTo(x, y - a * Math.sin(x / W * f + a) - a * .4 * Math.sin(x / W * f * 2.7)); ctx.lineTo(W + 8, H); ctx.fill(); };
+  hill(ground - 2, H * .012, 7, '#4b5a45'); hill(ground + H * .045, H * .014, 5, '#36432f'); hill(ground + H * .1, H * .01, 9, '#232e20');
+  /* you, with your shadow pointing at the centre of the bow */
+  const fy = H - 6, ph = H * .085; ctx.fillStyle = '#0d120f'; ctx.beginPath(); ctx.arc(cx, fy - ph, ph * .16, 0, 7); ctx.fill(); ctx.beginPath(); ctx.roundRect(cx - ph * .15, fy - ph * .82, ph * .3, ph * .82, 3); ctx.fill();
+  ctx.font = Lab.font(W < 560 ? 11 : 13, 550); ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 5; ctx.fillStyle = '#fbf5e8';
+  if (cy - (rP + sR) / 2 > 6) ctx.fillText('no light sent your way here', cx, cy - (rP + sR) / 2 + 4);
+  if (rP < sun * scale + 2) ctx.fillText('The sun is too high. The whole bow is below the horizon.', cx, H * .4);
+  ctx.textAlign = 'left'; ctx.fillText('you, with the sun behind you', cx + 16, fy - 8); ctx.shadowBlur = 0;
+});
 function drawScene() {
-  const cv = $('scene'), ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, horizon = 400, scale = 5.2;
-  const sun = +$('sun').value;
-  $('sunVal').textContent = sun.toFixed(1) + '°';
-  const cx = W / 2, cy = horizon + sun * scale; // antisolar point
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = '#10121d'; ctx.fillRect(0, 0, W, horizon);
-  ctx.fillStyle = '#0c1410'; ctx.fillRect(0, horizon, W, H - horizon);
-  // Alexander's dark band: annulus between primary red edge and secondary red edge
-  const rP = BOWS[0].primary.angle * scale, rS = BOWS[0].secondary.angle * scale;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, W, horizon); ctx.clip();
-  ctx.beginPath(); ctx.arc(cx, cy, rS, 0, Math.PI * 2); ctx.arc(cx, cy, rP, 0, Math.PI * 2, true);
-  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
-  ctx.restore();
-  // bows, clipped above the horizon
-  ctx.save();
-  ctx.beginPath(); ctx.rect(0, 0, W, horizon); ctx.clip();
-  ctx.lineWidth = 5;
-  for (const bow of ['secondary', 'primary']) {
-    for (const r of BOWS) {
-      const rad = r[bow].angle * scale, top = r[bow].angle - sun;
-      if (top <= 0) continue;
-      ctx.globalAlpha = bow === 'secondary' ? 0.72 * Math.min(1, top / 8 + 0.25) : Math.min(1, top / 8 + 0.25);
-      ctx.strokeStyle = r.css;
-      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.stroke();
-    }
-  }
-  ctx.restore();
-  ctx.globalAlpha = 1;
-  // horizon + antisolar point
-  ctx.strokeStyle = '#2a2d3e'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.moveTo(0, horizon); ctx.lineTo(W, horizon); ctx.stroke();
-  ctx.fillStyle = '#787c99';
-  ctx.beginPath(); ctx.arc(cx, Math.min(cy, H - 6), 3, 0, Math.PI * 2); ctx.fill();
-  ctx.font = '12px monospace'; ctx.fillStyle = '#787c99';
-  ctx.fillText('antisolar point (' + sun.toFixed(1) + '° below horizon)', cx + 10, Math.min(cy, H - 10));
-  ctx.fillText('horizon', 10, horizon - 8);
-  if (BOWS[0].primary.angle - sun > 0) ctx.fillText("Alexander's dark band", cx + rP + 14, horizon - rP * 0.72);
+  const sun = +$('sun').value; $('sunVal').textContent = sun.toFixed(1) + '°'; sceneView.redraw();
   const pTop = BOWS[0].primary.angle - sun, sTop = BOWS[BOWS.length - 1].secondary.angle - sun;
-  $('sceneRo').textContent =
-    'primary top: ' + (pTop > 0 ? pTop.toFixed(1) + '° above the horizon' : 'below the horizon — gone from level ground') +
-    ' · secondary top: ' + (sTop > 0 ? sTop.toFixed(1) + '° above the horizon' : 'below the horizon') +
-    ' · primary dies at sun ' + BOWS[0].primary.angle.toFixed(2) + '°, secondary red edge at ' + BOWS[0].secondary.angle.toFixed(2) + '°';
+  $('sceneRo').textContent = 'main bow: ' + (pTop > 0 ? 'reaches ' + pTop.toFixed(1) + '° up' : 'below the horizon') + ' · second bow: ' + (sTop > 0 ? 'reaches ' + sTop.toFixed(1) + '° up' : 'below the horizon') + ' · the main bow disappears once the sun is higher than ' + BOWS[0].primary.angle.toFixed(2) + '°';
 }
+if (!Lab.reduced) Lab.loop(dt => { rainT += dt * 1.1; sceneView.redraw(); });
 
 // ---- droplet + deviation curve ----
 let K = 1;
@@ -222,6 +211,8 @@ function drawDrop() {
   const cv = $('drop'), ctx = cv.getContext('2d');
   const cx = 196, cy = 180, R = 130;
   ctx.clearRect(0, 0, cv.width, cv.height);
+  const water = ctx.createRadialGradient(cx - 40, cy - 45, 8, cx, cy, R); water.addColorStop(0, 'rgba(190,228,255,.32)'); water.addColorStop(1, 'rgba(70,130,190,.2)');
+  ctx.fillStyle = water; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
   ctx.strokeStyle = '#7dcfff'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#787c99'; ctx.font = '12px monospace';
@@ -250,7 +241,7 @@ function drawDrop() {
   c2.fillStyle = '#c0caf5';
   c2.beginPath(); c2.arc(X(iNow), Y(dNow), 4, 0, Math.PI * 2); c2.fill();
   c2.fillStyle = '#787c99'; c2.font = '12px monospace';
-  c2.fillText('deviation D vs incidence i — ' + col.name + ', ' + K + ' reflection' + (K > 1 ? 's' : ''), x0, 16);
+  c2.fillText('how far the light is turned — ' + col.name + ', ' + K + ' reflection' + (K > 1 ? 's' : ''), x0, 16);
   c2.fillText('green dot: minimum (the rainbow ray) · white dot: your ray', x0, y0 + 26);
   $('dropRo').textContent = 'incidence ' + iNow.toFixed(1) + '° · deviation ' + dNow.toFixed(1) +
     '° · bow angle |180° − D| = ' + Math.abs(180 - dNow).toFixed(2) + '° · minimum for ' + col.name +

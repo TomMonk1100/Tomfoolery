@@ -54,14 +54,14 @@
     </label>
     <button id="run">run it</button>
   </div>
-  <p style="font-size:13px;color:#787c99;margin:8px 0 0;">Start options: single seed cell = one black cell in the middle; seeded random = a shuffled starting row — the rule doesn't change, the starting row does.</p>
-  <canvas id="cv" width="1005" height="500"></canvas>
+  <p style="font-size:13px;color:#787c99;margin:8px 0 0;">Start options: single seed cell = one lit cell in the middle; seeded random = a shuffled starting row — the rule doesn't change, the starting row does.</p>
+  <canvas id="cv" width="1005" height="500" data-stage></canvas>
   <div class="ro" id="ro"></div>
 </div>
 
 <div class="card">
   <h2 style="margin-top:2px">damage spreading — how far one flipped cell's effect reaches</h2>
-  <p>Same rule, same starting row, twice — except that in the second copy exactly one cell, in the centre, is flipped. Below, <span class="sw" style="background:#7dcfff"></span>blue cells are on in both copies, and <span class="sw" style="background:#f7768e"></span>pink cells are where the two copies disagree. The pink region is the damage: how far one flipped cell's influence travels.</p>
+  <p>Same rule, same starting row, twice — except that in the second copy exactly one cell, in the centre, is flipped. Below, <span class="sw" style="background:#7dcfff"></span>dim cells are on in both copies, and <span class="sw" style="background:#f7768e"></span>orange cells are where the two copies disagree. The orange region is the damage: how far one flipped cell's influence travels.</p>
   <canvas id="dmg" width="1005" height="500"></canvas>
   <div class="ro" id="dmgro"></div>
 </div>
@@ -75,6 +75,7 @@
   <li>The random start is seeded (mulberry32, seed 11), so every visitor sees the same starting row and the damage numbers above are reproducible exactly.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // ---- inlined core: faithful port of eca-core.mjs (exports stripped) ----
 function mulberry32(seed) {
@@ -117,51 +118,41 @@ function makeInit(kind) {
   }
   return randomInit(N, mulberry32(11));
 }
-function drawHist(canvas, hist, colour) {
-  const ctx = canvas.getContext('2d');
-  const cw = canvas.width / N, ch = canvas.height / hist.length;
-  ctx.fillStyle = '#0f1017';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = colour;
-  for (let t = 0; t < hist.length; t++) {
-    for (let i = 0; i < N; i++) {
-      if (hist[t][i]) ctx.fillRect(i * cw, t * ch, Math.ceil(cw), Math.ceil(ch));
-    }
+
+let hist = [], alt = [], shown = 0, live = null;
+function paintRows(x, W, H, upto, compare) {
+  Lab.ink(x, W, H);
+  const cw = W / N, ch = H / hist.length, g = Math.min(cw, ch) > 3.4 ? .7 : 0;
+  for (let t = 0; t < Math.min(upto, hist.length); t++) for (let i = 0; i < N; i++) {
+    const hit = compare && hist[t][i] !== alt[t][i];
+    if (!hist[t][i] && !hit) continue;
+    x.fillStyle = compare ? (hit ? Lab.ramp(.72) : 'rgba(125,140,200,.2)') : Lab.ramp(.22 + .68 * t / hist.length);
+    x.fillRect(i * cw, t * ch, cw - g + .35, ch - g + .35);
   }
 }
+const main = Lab.stage($('cv'), 100 / 201, (x, W, H) => paintRows(x, W, H, shown, false));
+const damage = Lab.stage($('dmg'), 100 / 201, (x, W, H) => { if (alt.length) paintRows(x, W, H, 1e9, true); });
 function runAll() {
   let rule = Math.max(0, Math.min(255, Math.floor(+$('rule').value || 0)));
   $('rule').value = rule;
   document.querySelectorAll('.preset').forEach(b =>
     b.classList.toggle('on', +b.dataset.rule === rule));
   const init = makeInit($('init').value);
-  const hist = history(rule, init, STEPS);
-  drawHist($('cv'), hist, '#7dcfff');
-  let live = 0;
-  for (const v of hist[hist.length - 1]) live += v;
+  hist = history(rule, init, STEPS);
+  if (live) live.stop();
+  shown = Lab.reduced ? 1e9 : 1;
+  if (!Lab.reduced) live = Lab.loop((dt) => { shown += dt * 70; main.redraw(); if (shown > hist.length) live.stop(); });
+  let on = 0;
+  for (const v of hist[hist.length - 1]) on += v;
   $('ro').textContent = 'rule ' + rule + ' · ' + $('init').value + ' start · after ' + STEPS +
-    ' steps the last row has ' + live + ' of ' + N + ' cells on';
+    ' steps the last row has ' + on + ' of ' + N + ' cells on';
   // damage: second copy with centre cell flipped
-  const alt = init.slice();
-  alt[(N - 1) / 2] ^= 1;
-  const histB = history(rule, alt, STEPS);
-  const cv = $('dmg'), ctx = cv.getContext('2d');
-  const cw = cv.width / N, ch = cv.height / hist.length;
-  ctx.fillStyle = '#0f1017';
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  for (let t = 0; t < hist.length; t++) {
-    for (let i = 0; i < N; i++) {
-      if (hist[t][i] !== histB[t][i]) {
-        ctx.fillStyle = '#f7768e';
-        ctx.fillRect(i * cw, t * ch, Math.ceil(cw), Math.ceil(ch));
-      } else if (hist[t][i]) {
-        ctx.fillStyle = '#7dcfff';
-        ctx.fillRect(i * cw, t * ch, Math.ceil(cw), Math.ceil(ch));
-      }
-    }
-  }
-  const finalDmg = hamming(hist[hist.length - 1], histB[histB.length - 1]);
-  const midDmg = hamming(hist[50], histB[50]);
+  const poked = init.slice();
+  poked[(N - 1) / 2] ^= 1;
+  alt = history(rule, poked, STEPS);
+  main.redraw(); damage.redraw();
+  const finalDmg = hamming(hist[hist.length - 1], alt[alt.length - 1]);
+  const midDmg = hamming(hist[50], alt[50]);
   $('dmgro').innerHTML = 'rule ' + rule + ': one flipped centre cell → damage at step 50: ' + midDmg +
     ' cells · at step ' + STEPS + ': <span class="dmg">' + finalDmg + ' of ' + N + ' cells differ</span>' +
     (finalDmg <= 1 ? ' — the rule contains the insult.' :

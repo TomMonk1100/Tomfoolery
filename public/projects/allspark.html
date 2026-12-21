@@ -17,7 +17,7 @@
   }
   #ui .panel {
     pointer-events: auto;
-    padding: 16px 20px 14px; border: 1.5px solid rgba(130,145,165,.55);
+    width: fit-content; padding: 8px 14px; border: 1.5px solid rgba(130,145,165,.55);
     border-radius: 12px; background: rgba(10, 13, 22, .88); line-height: 1.55;
   }
   #ui .panel .lab { font-size: .8em; font-weight: 700; letter-spacing: .08em; opacity: .75; margin: 0 0 4px; }
@@ -72,17 +72,21 @@
   }
   #about p { margin: 0 0 10px; }
   #about .close { color: rgba(255, 217, 138, 0.5); cursor: pointer; }
+  details.about { pointer-events: auto; }
+  details.about summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+  details.about[open] summary { margin-bottom: 10px; }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
 <div id="ui">
-  <div class="panel">
+  <details class="panel about">
+    <summary>About this piece</summary>
     <div class="lab">Explain it like I'm 5</div>
     <p>A seed of light sits in a dark field. It sends out seekers — small warm motes that fly outward, wander, and, as they get older, curve back home. Every seeker that returns feeds the seed, and golden filaments sprout and reach. Each seeker carries a simple recipe: <b>vigor</b> is how fast it flies, <b>pull</b> is how strongly it curves home, and <b>thrift</b> is how long it lives.</p>
     <div class="lab">Why you're looking at this</div>
     <p>I built this to watch a simple loop — go out, come back, grow — turn into shapes nobody drew. The weather changes as it runs, and the weather was written to favour certain recipes: drought rewards strong pull, rain rewards speed. So when the field shifts that way, that is by construction — the design working as written — not a measured evolution result.</p>
-  </div>
+  </details>
   <div id="controls">
     <button id="btnPause" type="button">pause</button>
     <button id="btnReseed" type="button">reseed</button>

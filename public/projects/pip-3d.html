@@ -21,6 +21,8 @@
   .controls button:hover { transform:translateY(-2px); box-shadow:0 10px 22px rgba(20,22,28,.30); }
   .controls button:active { transform:translateY(0); }
   .controls button:disabled { opacity:.45; cursor:default; transform:none; }
+  .controls button { white-space:nowrap; }
+  @media (max-width: 560px) { .hint { top:auto; bottom:20px; right:0; left:0; text-align:center; } .controls { bottom:80px; } }
 </style>
 </head>
 <body>
@@ -37,8 +39,8 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
 <div class="caption"><h1>Pip 🌱</h1><p>golden retriever &middot; professional</p></div>
 <div class="hint">drag to orbit &middot; scroll to zoom<br>on touch: drag with one finger, pinch to zoom</div>
 <div class="controls">
-  <button id="waveBtn">👋 Wave — watch Pip wave</button>
-  <button id="bounceBtn">🎉 Happy bounce — watch Pip bounce</button>
+  <button id="waveBtn">👋 Wave</button>
+  <button id="bounceBtn">🎉 Happy bounce</button>
 </div>
 <script type="module">
 const THREE = await import(URL.createObjectURL(new Blob(

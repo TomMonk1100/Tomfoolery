@@ -68,6 +68,15 @@ const projects = defineCollection({
     wing: z.enum(['number', 'swarms', 'critical', 'earth', 'senses', 'workbench', 'cabinet']).optional(),
     featured: z.boolean().optional(),
     tomNote: z.string().optional(),
+    // The plain-English way in, shown beside the piece. Every part is
+    // optional and the page falls back to `summary`. See
+    // docs/pips-laboratory.md for how to write one.
+    guide: z.object({
+      question: z.string().optional(),
+      idea: z.string().optional(),
+      try: z.array(z.string()).optional(),
+      notice: z.string().optional(),
+    }).optional(),
   }),
 });
 

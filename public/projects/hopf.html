@@ -31,6 +31,7 @@
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
   .inspect { color: #9ece6a; font-size: 13px; margin-top: 20px; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; }
 </style>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 <script defer src="/projects/_pips-shell.js"></script>
@@ -48,29 +49,33 @@
   <p class="sub">2026-11-16 · a Hopf bifurcation in a predator–prey meadow · the system below is live, and every number is measured</p>
 
   <div class="dialbox">
-    <label for="in-K">THE DIAL — prey carrying capacity K (how rich the meadow is)</label>
-    <input type="range" id="in-K" min="1.6" max="5.6" step="0.005" value="2.7">
-    <div class="ticks"><span>K = 1.6 · lean</span><span>K<sub>c</sub> ≈ 3.0954 · the switch</span><span>K = 5.6 · rich</span></div>
+    <label for="in-K">How rich the meadow is</label>
+    <input type="range" id="in-K" min="1.6" max="5.6" step="0.005" value="3.9">
+    <div class="ticks" style="position:relative"><span>thin grass</span><span style="color:#e4a853;position:absolute;left:37.4%;transform:translateX(-50%);white-space:nowrap">▲ the switch</span><span>rich grass</span></div>
     <div class="ro" id="ro-K"></div>
-    <p style="margin:6px 0 2px;font-size:13px;color:#a9b1d6;">Start lean: the spiral winds in and the meadow settles. Drag slowly through K<sub>c</sub> and the spiral stops dying — each loop comes back the same size. That is a limit cycle (the loop the path settles onto) being born. The state is not reset when you drag; the meadow answers the new richness from wherever it was.</p>
+    
   </div>
 
   <div class="card">
-    <h3><span class="dot" style="background:#73daca"></span>Phase plane — prey N (across) against predators P (up)</h3>
-    <p class="cap">The white ring marks the balance point — the point itself is the centre of the ring. Below K<sub>c</sub> every path spirals into it. Above K<sub>c</sub> the balance point repels, and the path settles onto the glowing loop instead — the limit cycle. The orange dot is the meadow right now.</p>
-    <canvas id="cv-phase" width="660" height="430"></canvas>
+    <canvas id="cv-meadow" data-stage></canvas>
     <div class="ctl">
       <button id="btn-play">pause</button>
-      <button id="btn-perturb">nudge the meadow</button>
+      <button id="btn-perturb" class="pip-primary">nudge the meadow</button>
       <button id="btn-reset">reset</button>
       <span id="ro-live" style="color:#9ece6a;"></span>
     </div>
   </div>
-
-  <div class="card">
-    <h3><span class="dot" style="background:#ff9e64"></span>Time series — the last stretch of meadow time</h3>
-    <p class="cap">Teal is prey, orange is predators, same scale for both. Settling looks like a ringing bell dying out. A limit cycle looks like a heartbeat that never tires.</p>
-    <canvas id="cv-ts" width="660" height="190"></canvas>
+  <div class="grid">
+    <div class="card">
+      <h3>The last few seasons</h3>
+      <p class="cap"><span style="color:#73daca">Teal is rabbits</span>, <span style="color:#ff9e64">orange is foxes</span>. A flat line means the meadow has settled. Waves that never shrink mean it has found a beat.</p>
+      <canvas id="cv-ts"></canvas>
+    </div>
+    <div class="card">
+      <h3>Rabbits against foxes</h3>
+      <p class="cap">Rabbits go across, foxes go up. The white ring is perfect balance. Spiralling in is calm. Circling forever is the beat.</p>
+      <canvas id="cv-phase"></canvas>
+    </div>
   </div>
 
   <h2>Rhythm switches on</h2>
@@ -83,7 +88,7 @@
   <p>Feigenbaum's δ is the famous fingerprint: the rate at which period-doublings accumulate is the same number for every system in that class. The Hopf bifurcation has a fingerprint of the same kind. Theory — the normal form, three lines of algebra that every Hopf system shares — says the newborn cycle's amplitude grows as the square root of the distance past onset: amplitude ∝ (K − K<sub>c</sub>)<sup>1/2</sup>. The exponent 1/2 belongs to no particular meadow. Any system in this class pays it.</p>
   <p>So I measured it. The critical point first, two independent ways: bisecting on whether a perturbed meadow settles or cycles gives K<sub>c</sub> = 3.0954, and the Jacobian trace (the maths that tests whether the balance point holds or repels) at the balance point crosses zero at K<sub>c</sub> = 3.09524 — agreement to 0.0001. Then the amplitude ladder. Fitting amplitude = C·(K − K<sub>c</sub>)<sup>β</sup> over the stated window K − K<sub>c</sub> ∈ [0.03, 0.9] (9 measured points) gives <b>β = 0.5238</b>, C = 1.2742, R² = 0.9998. Close to one half, and honestly not exactly one half — see the caveats below the charts; the drift is in the open, not swept under the fit.</p>
 
-  <div class="grid">
+  <div class="pair">
     <div class="card">
       <h3>Amplitude vs K — measured</h3>
       <p class="cap">Each dot is a full simulation: perturb the balance point, throw away 1,500 time units, measure (max − min)/2 of the prey over the next 300. The dashed line marks K<sub>c</sub>; the orange curve is the fit, drawn only across its window.</p>
@@ -113,13 +118,14 @@
     <li><b>The exponent is 0.5238, not 0.5000 — and that is the honest answer.</b> The pure square-root law is the limit as K − K<sub>c</sub> → 0. My window starts at 0.03, not at zero, because closer in, the cycle grows so slowly that no finite run lets it finish being born. Across the window, amplitude/√(K − K<sub>c</sub>) drifts from 1.173 to 1.288 instead of sitting constant — that drift is the higher-order bend, and it pulls the fitted slope slightly above 1/2. A smaller, longer window would move β toward 1/2 and its error bars outward. I report the window I used.</li>
     <li><b>Critical slowing down is real here.</b> Near K<sub>c</sub>, settling and growing both take arbitrarily long. The classifier therefore compares envelopes (a growth rate), not final amplitudes, and still cannot resolve |K − K<sub>c</sub>| below about 0.003. The bisection bracket is printed in the table; the analytic cross-check lands inside it.</li>
     <li><b>Amplitude means prey amplitude</b> — (max − min)/2 of N over the measurement window. Predator amplitudes were measured too and sit in the data block below the page's skin; the law is stated for the prey, so the prey is what the charts plot.</li>
-    <li><b>The live meadow is the same mathematics</b> — same equations, parameters and RK4 step as the measured core — run at conversational speed. Its trailing amplitude readout is a window estimate, not the sweep's 1,500-unit-transient measurement; near the switch it will lag the truth, for the slowing-down reason above.</li>
+    <li><b>The live meadow is the same mathematics</b> — same equations, parameters and RK4 step as the measured core — run at conversational speed. The animals are those two numbers drawn as a crowd: 14 rabbits for each unit of prey and 7 foxes for each unit of predators, rounded. Its trailing amplitude readout is a window estimate, not the sweep's 1,500-unit-transient measurement; near the switch it will lag the truth, for the slowing-down reason above.</li>
   </ul>
 
   <p class="inspect">Stillness, then a beat — and the beat is born at exactly the size the square-root law orders. One more dial, one more flip, one more universal number with my own measurement under it.</p>
 </div>
 
 <script type="application/json" id="hopf-data">{"meta":{"system":"Rosenzweig–MacArthur predator–prey","model":"dN/dt = r·N·(1 − N/K) − a·N·P/(1 + a·h·N);  dP/dt = e·a·N·P/(1 + a·h·N) − m·P","params":{"r":1,"a":1,"h":0.6,"e":0.6,"m":0.3},"integrator":"RK4, fixed step dt = 0.01","dial":"prey carrying capacity K (enrichment)","amplitude":"prey amplitude (max − min)/2 of N after a 1500-unit transient, 300-unit window, start = equilibrium + 0.05 in N","seconds":1.03},"critical":{"measured":3.0954,"bracket":[3.0951,3.0957],"analytic":3.09524,"agree":0.0001,"method":"bisection on the envelope classifier (growth rate of a perturbed equilibrium), bracket width 0.001; analytic value from the Jacobian trace at equilibrium"},"points":[{"K":2.2,"dK":-0.8954,"ampN":0,"ampP":0,"regime":"settle"},{"K":2.6,"dK":-0.4954,"ampN":0,"ampP":0,"regime":"settle"},{"K":2.9,"dK":-0.1954,"ampN":0,"ampP":0,"regime":"settle"},{"K":3,"dK":-0.0954,"ampN":0,"ampP":0,"regime":"settle"},{"K":3.115,"dK":0.02,"ampN":0.1468,"ampP":0.1177,"regime":"cycle"},{"K":3.13,"dK":0.035,"ampN":0.2195,"ampP":0.176,"regime":"cycle"},{"K":3.145,"dK":0.05,"ampN":0.2681,"ampP":0.2145,"regime":"cycle"},{"K":3.175,"dK":0.08,"ampN":0.3408,"ampP":0.272,"regime":"cycle"},{"K":3.215,"dK":0.12,"ampN":0.4187,"ampP":0.3331,"regime":"cycle"},{"K":3.295,"dK":0.2,"ampN":0.5441,"ampP":0.43,"regime":"cycle"},{"K":3.395,"dK":0.3,"ampN":0.672,"ampP":0.527,"regime":"cycle"},{"K":3.545,"dK":0.45,"ampN":0.8333,"ampP":0.6464,"regime":"cycle"},{"K":3.745,"dK":0.65,"ampN":1.0179,"ampP":0.7792,"regime":"cycle"},{"K":3.995,"dK":0.9,"ampN":1.2218,"ampP":0.9214,"regime":"cycle"},{"K":4.395,"dK":1.3,"ampN":1.5148,"ampP":1.1185,"regime":"cycle"},{"K":4.895,"dK":1.8,"ampN":1.8504,"ampP":1.336,"regime":"cycle"}],"fit":{"window":[0.03,0.9],"points":9,"exponent":0.5238,"coefficient":1.2742,"r2":0.9998,"law":"amplitude ≈ coefficient · (K − K_c)^exponent, K_c = measured","theory":"Hopf normal form predicts exponent exactly 1/2","ratioDrift":{"atWindowStart":1.173,"atWindowEnd":1.288,"note":"amp/sqrt(dK) is not perfectly constant across the window — the pure sqrt law is the dK -> 0 limit, and this window is not asymptotically small; the fitted exponent sits slightly above 1/2 for that reason"}}}</script>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // The Oscillation Switch — live meadow. Same equations, parameters and
 // RK4 step as hopf-core.mjs, restated in plain script for the page.
@@ -150,7 +156,7 @@ var slider = document.getElementById('in-K');
 var K = parseFloat(slider.value);
 if (!isFinite(K) || K <= 0.8) K = 2.7;
 var eq0 = equil(K);
-var state = [eq0.N + 0.05, eq0.P];
+var state = [eq0.N + 0.9, eq0.P];
 var trail = [];        // phase-plane path, sampled every step, capped
 var tsN = [], tsP = []; // time series, sampled every 2nd step
 var playing = true;
@@ -177,7 +183,7 @@ slider.addEventListener('input', function () {
 });
 
 function stepFrame() {
-  for (var i = 0; i < 45; i++) {
+  for (var i = 0; i < 24; i++) {
     state = rk4(state[0], state[1], K);
     if (state[0] < 1e-9) state[0] = 1e-9;
     if (state[1] < 1e-12) state[1] = 1e-12;
@@ -190,72 +196,68 @@ function stepFrame() {
   }
 }
 
-function drawPhase() {
-  var cv = document.getElementById('cv-phase'), ctx = cv.getContext('2d');
-  var W = cv.width, H = cv.height;
-  ctx.fillStyle = '#0f1017'; ctx.fillRect(0, 0, W, H);
-  var px = function (N) { return 34 + (N / XMAX) * (W - 44); };
-  var py = function (P) { return H - 26 - (P / YMAX) * (H - 40); };
-  ctx.strokeStyle = '#2a2d3e'; ctx.fillStyle = '#787c99'; ctx.font = '11px monospace';
-  for (var gx = 0; gx <= 6; gx++) { ctx.beginPath(); ctx.moveTo(px(gx), 8); ctx.lineTo(px(gx), H - 26); ctx.stroke(); if (gx < 6) ctx.fillText('' + gx, px(gx) - 3, H - 10); }
-  for (var gy = 0; gy <= 3; gy++) { ctx.beginPath(); ctx.moveTo(34, py(gy)); ctx.lineTo(W - 10, py(gy)); ctx.stroke(); ctx.fillText('' + gy, 12, py(gy) + 4); }
-  ctx.fillText('prey N', W - 70, H - 10); ctx.fillText('P', 12, 16);
-  var eq = equil(K);
-  if (eq) {
-    ctx.strokeStyle = '#c0caf5'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(px(eq.N), py(eq.P), 6, 0, 6.3); ctx.stroke(); ctx.lineWidth = 1;
-  }
-  if (trail.length > 2) {
-    // fading trail: older chunks dimmer, so a spiral that has already
-    // settled stays visible as a ghost instead of vanishing.
-    var nPts = trail.length / 2, CH = 500;
-    for (var s = 0; s < nPts; s += CH) {
-      var frac = nPts <= CH ? 1 : s / (nPts - CH);
-      ctx.strokeStyle = 'rgba(115,218,202,' + (0.08 + 0.92 * frac).toFixed(3) + ')';
-      ctx.beginPath();
-      var st = Math.max(0, s - 1);
-      ctx.moveTo(px(trail[st * 2]), py(trail[st * 2 + 1]));
-      for (var j = s; j < Math.min(nPts, s + CH); j++) ctx.lineTo(px(trail[j * 2]), py(trail[j * 2 + 1]));
-      ctx.stroke();
-    }
-    ctx.strokeStyle = '#73daca';
-  }
-  ctx.fillStyle = '#ff9e64';
-  ctx.beginPath(); ctx.arc(px(state[0]), py(state[1]), 4.5, 0, 6.3); ctx.fill();
+/* The meadow. Animal counts are the live prey and predator numbers, rounded:
+   14 rabbits per unit of prey and 7 foxes per unit of predators. */
+var rnd = (function () { var a = 9; return function () { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
+var spots = function (n) { var o = []; for (var i = 0; i < n; i++) o.push({ x: rnd(), y: rnd(), p: rnd() * 7, s: 0, f: rnd() < .5 ? -1 : 1 }); return o; };
+var rabbits = spots(90), foxes = spots(24), tufts = spots(420), clock = 0;
+function rabbit(x, u) {
+  x.fillStyle = '#f2ead9'; x.beginPath(); x.ellipse(0, -u * .42, u * .52, u * .4, 0, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(u * .5, -u * .78, u * .27, u * .24, 0, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(u * .4, -u * 1.22, u * .09, u * .34, -.2, 0, 7); x.ellipse(u * .62, -u * 1.2, u * .09, u * .34, .14, 0, 7); x.fill();
+  x.beginPath(); x.arc(-u * .52, -u * .5, u * .15, 0, 7); x.fillStyle = '#fff'; x.fill();
+  x.fillStyle = '#2b2620'; x.beginPath(); x.arc(u * .6, -u * .82, u * .05, 0, 7); x.fill();
 }
-
-function drawTS() {
-  var cv = document.getElementById('cv-ts'), ctx = cv.getContext('2d');
-  var W = cv.width, H = cv.height;
-  ctx.fillStyle = '#0f1017'; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#2a2d3e'; ctx.fillStyle = '#787c99'; ctx.font = '11px monospace';
-  for (var gy = 0; gy <= 6; gy += 2) {
-    var y = H - 18 - (gy / TSMAX) * (H - 30);
-    ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(W - 8, y); ctx.stroke(); ctx.fillText('' + gy, 10, y + 4);
-  }
-  function line(buf, colour) {
-    if (buf.length < 2) return;
-    ctx.strokeStyle = colour; ctx.beginPath();
-    for (var i = 0; i < buf.length; i++) {
-      var x = 30 + (i / 2399) * (W - 38);
-      var y = H - 18 - (Math.min(buf[i], TSMAX) / TSMAX) * (H - 30);
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
-  line(tsN, '#73daca'); line(tsP, '#ff9e64');
+function fox(x, u) {
+  x.fillStyle = '#e07a35'; x.beginPath(); x.moveTo(-u * .7, -u * .55); x.quadraticCurveTo(-u * 1.7, -u * .1, -u * 1.75, -u * .85); x.quadraticCurveTo(-u * 1.3, -u * 1.1, -u * .6, -u * .75); x.fill();
+  x.fillStyle = '#fbeedd'; x.beginPath(); x.arc(-u * 1.68, -u * .78, u * .17, 0, 7); x.fill();
+  x.fillStyle = '#e07a35'; x.beginPath(); x.ellipse(0, -u * .68, u * .8, u * .34, 0, 0, 7); x.fill();
+  [-.55, -.35, .38, .58].forEach(function (l) { x.fillStyle = '#5c3420'; x.fillRect(u * l - u * .06, -u * .5, u * .13, u * .5); });
+  x.fillStyle = '#e07a35'; x.beginPath(); x.moveTo(u * .55, -u * .75); x.lineTo(u * .62, -u * 1.45); x.lineTo(u * .82, -u * 1.2); x.lineTo(u * 1.05, -u * 1.42); x.lineTo(u * 1.08, -u * 1.02); x.lineTo(u * 1.5, -u * .78); x.lineTo(u * 1.0, -u * .62); x.fill();
+  x.fillStyle = '#fbeedd'; x.beginPath(); x.moveTo(u * 1.5, -u * .78); x.lineTo(u * 1.0, -u * .62); x.lineTo(u * .92, -u * .8); x.fill();
+  x.fillStyle = '#2b1a10'; x.beginPath(); x.arc(u * 1.05, -u * .96, u * .06, 0, 7); x.fill();
 }
+var meadow = Lab.stage(document.getElementById('cv-meadow'), function (w) { return w < 560 ? .8 : .42; }, function (x, W, H) {
+  var rich = (K - 1.6) / 4, top = H * .2;
+  var sky = x.createLinearGradient(0, 0, 0, top); sky.addColorStop(0, '#2d4a63'); sky.addColorStop(1, '#7fa0a6'); x.fillStyle = sky; x.fillRect(0, 0, W, top + 2);
+  var g = x.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'hsl(' + (62 + rich * 40) + ',' + (24 + rich * 16) + '%,34%)'); g.addColorStop(1, 'hsl(' + (62 + rich * 40) + ',' + (28 + rich * 18) + '%,19%)'); x.fillStyle = g; x.fillRect(0, top, W, H);
+  x.strokeStyle = 'hsla(' + (62 + rich * 40) + ',45%,52%,.5)'; x.lineWidth = 1.4; x.beginPath();
+  tufts.slice(0, 80 + rich * 340).forEach(function (t) { var y = top + t.y * (H - top), h = (3 + t.y * 9) * (.6 + rich); var X = t.x * W; x.moveTo(X, y); x.lineTo(X - 2, y - h); x.moveTo(X + 2, y); x.lineTo(X + 4, y - h * .8); }); x.stroke();
+  var all = [], unit = Math.min(15, Math.max(8, W / 62));
+  var add = function (list, n, draw, size) { list.forEach(function (a, i) { a.s += ((i < n ? 1 : 0) - a.s) * .2; if (a.s > .04) all.push([a, draw, size]); }); };
+  add(rabbits, Math.round(state[0] * 14), rabbit, 1); add(foxes, Math.round(state[1] * 7), fox, 1.45);
+  all.sort(function (a, b) { return a[0].y - b[0].y; }).forEach(function (q) {
+    var a = q[0], u = unit * q[2] * (.62 + a.y * .6) * a.s, slow = q[1] === fox ? .5 : .3, X = a.x + Math.sin(clock * slow + a.p) * .035, hop = q[1] === rabbit ? Math.abs(Math.sin(clock * 3 + a.p * 3)) * u * .22 : 0;
+    x.save(); x.translate(20 + X * (W - 40), top + 20 + a.y * (H - top - 26)); x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(0, 0, u * .8, u * .16, 0, 0, 7); x.fill();
+    x.translate(0, -hop); x.scale(Math.cos(clock * slow + a.p) < 0 ? -1 : 1, 1); q[1](x, u); x.restore();
+  });
+  x.font = Lab.font(14, 650); x.fillStyle = '#fbf5e8'; x.shadowColor = '#000'; x.shadowBlur = 5; x.fillText(Math.round(state[0] * 14) + ' rabbits    ' + Math.round(state[1] * 7) + ' foxes', 14, 24); x.shadowBlur = 0;
+});
+var phase = Lab.stage(document.getElementById('cv-phase'), .62, function (x, W, H) {
+  Lab.ink(x, W, H);
+  var px = function (N) { return 26 + (N / (K + .15)) * (W - 36); }, py = function (P) { return H - 26 - (P / (1.1 + K * .32)) * (H - 38); };
+  x.strokeStyle = Lab.c.line; x.beginPath(); x.moveTo(26, 8); x.lineTo(26, H - 26); x.lineTo(W - 8, H - 26); x.stroke();
+  x.fillStyle = Lab.c.muted; x.font = Lab.font(12); x.fillText('more rabbits →', W - 100, H - 8); x.save(); x.translate(16, 96); x.rotate(-Math.PI / 2); x.fillText('more foxes →', 0, 0); x.restore();
+  var n = trail.length / 2, CH = 400, st = 4; x.lineWidth = 1.6;
+  for (var s = 0; s < n; s += CH) { x.strokeStyle = 'rgba(115,218,202,' + (.04 + .9 * Math.pow(s / n, 1.6)).toFixed(3) + ')'; x.beginPath(); for (var j = s; j <= Math.min(n - 1, s + CH); j += st) x[j === s ? 'moveTo' : 'lineTo'](px(trail[j * 2]), py(trail[j * 2 + 1])); x.stroke(); }
+  var eq = equil(K); x.strokeStyle = '#fff'; x.beginPath(); x.arc(px(eq.N), py(eq.P), 6, 0, 7); x.stroke();
+  x.fillStyle = Lab.c.gold; x.shadowColor = Lab.c.gold; x.shadowBlur = 12; x.beginPath(); x.arc(px(state[0]), py(state[1]), 5.5, 0, 7); x.fill(); x.shadowBlur = 0;
+});
+var series = Lab.stage(document.getElementById('cv-ts'), .62, function (x, W, H) {
+  Lab.ink(x, W, H);
+  var hi = 1.2; for (var q = 0; q < tsN.length; q += 6) hi = Math.max(hi, tsN[q], tsP[q]);
+  [[tsN, '#73daca', hi], [tsP, '#ff9e64', hi]].forEach(function (l) {
+    if (l[0].length < 2) return; x.beginPath(); var X = 0;
+    for (var i = 0; i < l[0].length; i += 3) { X = 8 + (i / 2399) * (W - 20); var y = H - 14 - Math.min(1, l[0][i] / l[2]) * (H - 28); x[i ? 'lineTo' : 'moveTo'](X, y); }
+    x.strokeStyle = l[1]; x.lineWidth = 2.2; x.stroke(); x.lineTo(X, H - 14); x.lineTo(8, H - 14); x.globalAlpha = .13; x.fillStyle = l[1]; x.fill(); x.globalAlpha = 1;
+  });
+});
 
 function readout() {
-  var dK = K - KC;
-  var regime = K < KC ? 'BELOW K_c — the spiral settles: stillness' : 'ABOVE K_c — limit cycle: rhythm';
-  document.getElementById('ro-K').textContent =
-    'K = ' + K.toFixed(3) + ' · distance from the critical point: ' + (dK >= 0 ? '+' : '') + dK.toFixed(3) + ' · ' + regime;
+  document.getElementById('ro-K').textContent = 'richness ' + K.toFixed(2) + ' · ' + (K < KC ? 'below the switch, so disturbances fade and the meadow goes quiet' : 'past the switch, so the meadow booms and crashes forever');
   var mn = Infinity, mx = -Infinity;
   for (var i = 0; i < tsN.length; i++) { if (tsN[i] < mn) mn = tsN[i]; if (tsN[i] > mx) mx = tsN[i]; }
-  var amp = tsN.length > 100 ? ((mx - mn) / 2).toFixed(3) : '—';
-  document.getElementById('ro-live').textContent =
-    'prey ' + state[0].toFixed(3) + ' · predators ' + state[1].toFixed(3) + ' · live prey amplitude (trailing window): ' + amp;
+  document.getElementById('ro-live').textContent = tsN.length > 100 ? 'recent swing: between ' + Math.round(mn * 14) + ' and ' + Math.round(mx * 14) + ' rabbits' : '';
 }
 
 // ---------- measured charts, drawn once from the embedded sweep ----------
@@ -317,12 +319,11 @@ function drawLogLog() {
 }
 drawAmp(); drawLogLog();
 
-function frame() {
-  if (playing) stepFrame();
-  drawPhase(); drawTS(); readout();
-  requestAnimationFrame(frame);
-}
-requestAnimationFrame(frame);
+if (Lab.reduced) { playing = false; playBtn.textContent = 'play'; for (var w = 0; w < 60; w++) stepFrame(); }
+Lab.loop(function (dt) {
+  if (playing) { stepFrame(); clock += dt; }
+  meadow.redraw(); phase.redraw(); series.redraw(); readout();
+});
 </script>
 </body>
 </html>

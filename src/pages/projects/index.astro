@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
 import LabConstellation from '../../components/LabConstellation.astro';
 import { getCollection } from 'astro:content';
+import { WINGS, accessionNumbers, askOf, kindLabel, wingById, wingOf, type Project } from '../../utils/laboratory';
 
 /*
   PIP'S LABORATORY — the projects index.
@@ -12,12 +13,12 @@ import { getCollection } from 'astro:content';
   piece, drop in one new src/content/projects/<slug>.md (plus its standalone
   public/projects/<slug>.html and public/images/projects/<slug>.png) and it
   appears here with ZERO edits to this file:
-    - The newest three pieces after the keystone automatically take the "Newest on the bench"
-      shelf; the keystone bench shows the entry with `featured: true` in its
+    - The newest three pieces after the keystone sit on the fresh bench in the
+      room and wear a "New" tag in the list; the keystone bench shows the entry with `featured: true` in its
       frontmatter (falling back to the slug `grand-unified`, then the newest).
     - Every piece is shelved on a themed bench ("wing"). Its wing is, in
       order: the optional `wing:` frontmatter field (an enum in the schema —
-      a typo fails the build loudly), the SLUG_WING map below, or the
+      a typo fails the build loudly), the SLUG_WING map in src/utils/laboratory.ts, or the
       default `cabinet` bench ("The Cabinet — unclassified"). An unknown
       slug therefore always lands somewhere visible.
     - Specimen numbers are accession numbers by filing date: oldest piece
@@ -25,13 +26,16 @@ import { getCollection } from 'astro:content';
       appends at the end and no existing number changes; a deliberately
       backdated entry takes its chronological place and renumbers the
       pieces younger than it.
-    - Counts, stats, filter tallies and the live result count are computed
+    - Counts, filter tallies and the live result count are computed
       from the whole collection at build time. Never hand-write a number.
   SCOPE OF THE ZERO-EDIT PROMISE: it holds for new projects within the
   existing four kinds and seven wings. A genuinely new kind or wing is a
-  deliberate edit (schema enum + label/wing metadata here) — by design.
+  deliberate edit (schema enum + WINGS in src/utils/laboratory.ts) — by design.
   Nothing validates that a new entry's `file:`/`image:` belong to its slug;
   check them when filing the entry.
+  An optional `guide:` block (question, idea, try, notice) is what makes a
+  piece easy to walk up to. Without one, the summary is used everywhere.
+  How to write one: docs/pips-laboratory.md
   Wing ids: number | swarms | critical | earth | senses | workbench | cabinet.
 */
 
@@ -41,68 +45,15 @@ const entries = (await getCollection('projects')).sort(
   (a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.id.localeCompare(b.id)
 );
 
-const kindLabel: Record<string, string> = {
-  simulation: 'Simulation',
-  game: 'Game',
-  toy: 'Toy',
-  generative: 'Generative',
-};
-
-interface WingMeta { id: string; label: string; blurb: string; hue: number }
-const WINGS: WingMeta[] = [
-  { id: 'number',    label: 'Number & Pattern',    blurb: 'Counts, cycles and records — arithmetic with its sleeves rolled up.', hue: 78 },
-  { id: 'swarms',    label: 'Swarms & Simple Rules', blurb: 'One small rule each, repeated until behaviour shows up.', hue: 145 },
-  { id: 'critical',  label: 'Critical Points',     blurb: 'Dials with a flip in them — and the measurements that pinned the flip down.', hue: 350 },
-  { id: 'earth',     label: 'Earth & Sky',         blurb: 'Rainbows, tides, snow and rivers — the world outside, modelled honestly.', hue: 205 },
-  { id: 'senses',    label: 'Sound, Sight & Mind', blurb: 'What ears and eyes actually receive, and the shortcuts the brain takes with it.', hue: 285 },
-  { id: 'workbench', label: 'The Workbench',       blurb: 'Generative pieces and playable things — made to be touched, not just watched.', hue: 32 },
-  { id: 'cabinet',   label: 'The Cabinet',         blurb: 'Filed, but not yet classified. Every laboratory has one drawer like this.', hue: 60 },
-];
-const wingById = new Map(WINGS.map((w) => [w.id, w]));
-
-/* Explicit slug → wing map. A slug missing here (and without a `wing:`
-   frontmatter field) falls back to the Cabinet — never to nowhere. */
-const SLUG_WING: Record<string, string> = {
-  'collatz': 'number', 'kaprekar': 'number', 'prime-gaps': 'number',
-  'continued-fractions': 'number', 'feigenbaum': 'number', 'tilings': 'number',
-  'monomer-dimer': 'number',
-  'flock': 'swarms', 'fireflies': 'swarms', 'pulseflies': 'swarms',
-  'hopf': 'swarms', 'formica': 'swarms', 'langtons-ant': 'swarms',
-  'eca': 'swarms', 'dla': 'swarms', 'sandpile': 'swarms', 'sir': 'swarms',
-  'perc': 'critical', 'ising-beta': 'critical', 'ising-fluct': 'critical',
-  'instinct-field': 'critical', 'polya-walks': 'critical',
-  'grand-unified': 'critical',
-  'rainbow': 'earth', 'tides': 'earth', 'snowflakes': 'earth',
-  'aurora': 'earth', 'meanders': 'earth',
-  'shepard': 'senses', 'bouba-kiki': 'senses', 'metamers': 'senses',
-  'dawn-chorus': 'senses', 'waggle': 'senses',
-  'allspark': 'workbench', 'chain': 'workbench', 'night-garden': 'workbench',
-  'silt': 'workbench', 'minstrel': 'workbench', 'minstrel-harmony': 'workbench',
-  'minstrel-novelty': 'workbench', 'lights-out': 'workbench', 'maze': 'workbench',
-  'pip-3d': 'workbench',
-};
-
 /* Optional wide hero crops for a keystone, keyed by slug. Presentation only:
    a featured piece without an entry here simply uses its preview image. */
 const FEATURED_HERO: Record<string, string> = {
   'grand-unified': '/images/projects/grand-unified-hero.png',
 };
 
-type Entry = (typeof entries)[number];
-const wingOf = (e: Entry): string => {
-  const declared = (e.data as { wing?: string }).wing;
-  if (declared && wingById.has(declared)) return declared;
-  return SLUG_WING[e.id] ?? 'cabinet';
-};
+const specimenNo = accessionNumbers(entries);
 
-/* Accession numbers: oldest → № 01, newest → highest. Appending a piece
-   never renumbers an existing specimen. Same tie-break as the main sort. */
-const byAccession = [...entries].sort(
-  (a, b) => a.data.date.valueOf() - b.data.date.valueOf() || a.id.localeCompare(b.id)
-);
-const specimenNo = new Map(byAccession.map((e, i) => [e.id, String(i + 1).padStart(2, '0')]));
-
-const featuredFlagged = entries.filter((e) => (e.data as { featured?: boolean }).featured);
+const featuredFlagged = entries.filter((e) => e.data.featured);
 if (featuredFlagged.length > 1) {
   console.warn(`[laboratory] ${featuredFlagged.length} entries claim featured: true; the newest wins, the rest are shelved normally.`);
 }
@@ -113,44 +64,19 @@ const featured =
 const rest = entries.filter((e) => e.id !== featured?.id);
 const bench = rest.slice(0, 3);
 const benchIds = new Set(bench.map((e) => e.id));
-const wall = rest.filter((e) => !benchIds.has(e.id));
 
-const DEEP_CUT_SLUGS = new Set([
-  'ising-beta',
-  'minstrel-novelty',
-  'prime-gaps',
-  'instinct-field',
-  'pulseflies',
-  'tilings',
-]);
-const primaryWall = wall.filter((e) => !DEEP_CUT_SLUGS.has(e.id));
-const deepCutWall = wall.filter((e) => DEEP_CUT_SLUGS.has(e.id));
-
-const wallByWing = WINGS
-  .map((wing) => ({ wing, pieces: primaryWall.filter((e) => wingOf(e) === wing.id) }))
+/* Three easy ways in, shown above the full list. Swap a slug to change a pick;
+   a slug that no longer exists is skipped and the newest pieces fill in. */
+const START_HERE = ['metamers', 'waggle', 'perc'];
+const picks = START_HERE.map((id) => entries.find((e) => e.id === id)).filter((e): e is Project => !!e);
+const startHere = [...picks, ...entries.filter((e) => !picks.includes(e))].slice(0, 3);
+const shelves = WINGS
+  .map((wing) => ({ wing, pieces: entries.filter((e) => wingOf(e) === wing.id) }))
   .filter((g) => g.pieces.length > 0);
-
-/* Filter tallies cover the WHOLE collection (keystone and bench included) —
-   the controls filter every piece on the page, so the counts must too. */
-const wingTallies = WINGS
-  .map((wing) => ({ wing, n: entries.filter((e) => wingOf(e) === wing.id).length }))
-  .filter((t) => t.n > 0);
-const kindCounts = Object.entries(kindLabel)
-  .map(([kind, label]) => ({ kind, label, n: entries.filter((e) => e.data.kind === kind).length }))
-  .filter((k) => k.n > 0);
-const benchCount = wallByWing.length + (featured ? 1 : 0); /* wall benches + the main bench */
 const newest = entries[0];
 const fmtMonth = (d: Date) => d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const searchText = (e: Entry) =>
-  `${e.data.title} ${e.data.summary} ${kindLabel[e.data.kind]} ${wingById.get(wingOf(e))?.label ?? ''}`.toLowerCase();
-const pieceAttrs = (e: Entry) => ({
-  'data-piece': true,
-  'data-wing': wingOf(e),
-  'data-kind': e.data.kind,
-  'data-date': e.data.date.valueOf(),
-  'data-title': e.data.title.toLowerCase(),
-  'data-search': searchText(e),
-});
+const searchText = (e: Project) =>
+  `${e.data.title} ${askOf(e)} ${e.data.guide?.idea ?? ''} ${e.data.summary} ${kindLabel[e.data.kind]} ${wingById.get(wingOf(e))?.label ?? ''}`.toLowerCase();
 
 /* ── THE ROOM — point-and-click presentation ──────────────────────────────
    The /projects index is a room Pip lives in. Stations in the room are
@@ -159,7 +85,7 @@ const pieceAttrs = (e: Entry) => ({
    panel sheet listing that wing's pieces. Furniture in the scene is drawn
    per wing id and rendered only while that wing holds pieces.
    A new PROJECT still shelves itself with zero edits (it joins its wing's
-   sheet, the search index and every count). A new WING is the same
+   sheet, the full list and every count). A new WING is the same
    deliberate edit as before — schema enum + WINGS entry — plus one
    STATION_META entry and one furniture group in the scene below; a wing
    missing STATION_META falls back to a centre-room spot so it can never
@@ -199,34 +125,14 @@ const BENCH_META = {
   line: 'Fresh specimens, still warm. The three newest pieces after the keystone — they have not even been shelved yet.',
 };
 
-const hasWing = (id: string) => entries.some((e) => wingOf(e) === id);
-const roomStations = WINGS
-  .map((wing) => ({ wing, pieces: entries.filter((e) => wingOf(e) === wing.id), meta: STATION_META[wing.id] ?? STATION_FALLBACK }))
-  .filter((s) => s.pieces.length > 0);
+const hasWing = (id: string) => shelves.some((g) => g.wing.id === id);
+const roomStations = shelves.map((g) => ({ ...g, meta: STATION_META[g.wing.id] ?? STATION_FALLBACK }));
 const pctX = (v: number) => `${((v / 1200) * 100).toFixed(2)}%`;
 const pctY = (v: number) => `${((v / 760) * 100).toFixed(2)}%`;
 const chalkLatest = newest
   ? (newest.data.title.length > 24 ? `${newest.data.title.slice(0, 23)}…` : newest.data.title)
   : '';
 
-/* The whole collection as a search index for the room's panel. Covers the
-   keystone, the bench and every wing — the same whole-collection rule the
-   list view's controls follow. `<` is escaped so a summary can never break
-   out of the script island. */
-const roomPieces = entries.map((e) => ({
-  slug: e.id,
-  no: specimenNo.get(e.id),
-  title: e.data.title,
-  kind: kindLabel[e.data.kind],
-  wing: wingById.get(wingOf(e))?.label ?? '',
-  date: fmtMonth(e.data.date),
-  summary: e.data.summary,
-  image: e.data.image ?? null,
-  imageAlt: e.data.imageAlt ?? e.data.title,
-  href: `/projects/${e.id}/`,
-  search: searchText(e),
-}));
-const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
 ---
 
 <Layout
@@ -239,21 +145,10 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
     <p class="room-kicker">Pip's laboratory · {entries.length} experiments on file</p>
     <h1 class="room-title">Pip's Laboratory.</h1>
     <p class="room-lede">
-      This is my room — I'm Pip, the sprout who keeps it. Every experiment I've
-      built lives somewhere in here: on a bench, in a jar, in the tank, out the
-      window. Click a station and I'll walk over and show you what's shelved
-      there. Everything runs in your browser; mind the tank.
+      I'm Pip, and I build small experiments in my spare time. Each one starts
+      with a question and gives you something to poke at. Click around the room,
+      or <a href="#all">skip to the full list</a>.
     </p>
-    <div class="room-toolbar">
-      <div class="room-searchbox" data-room-searchbox>
-        <label class="room-sr" for="room-search-input">Search experiments</label>
-        <input id="room-search-input" type="search" placeholder="Search the laboratory…" autocomplete="off" data-room-search />
-      </div>
-      <div class="room-toggle" role="group" aria-label="Choose how to browse the laboratory">
-        <button type="button" data-view-btn="room" aria-pressed="true">The room</button>
-        <button type="button" data-view-btn="list" aria-pressed="false">List view</button>
-      </div>
-    </div>
   </header>
 
   <section data-roomview aria-label="The laboratory room — explore by clicking a station">
@@ -734,7 +629,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
                   : <span class="room-card__nopic">{kindLabel[featured.data.kind]} · preview not yet filed</span>}
                 <p class="room-card__meta">№ {specimenNo.get(featured.id)} · {kindLabel[featured.data.kind]} · {fmtMonth(featured.data.date)} · {wingById.get(wingOf(featured))?.label}</p>
                 <h3>{featured.data.title}</h3>
-                <p class="room-feature__summary">{featured.data.summary}</p>
+                <p class="room-feature__summary">{askOf(featured)}</p>
                 <a class="room-feature__open" href={`/projects/${featured.id}/`}>Open the piece <span aria-hidden="true">→</span></a>
               </article>
               <p class="room-sheet__note">The keystone is also shelved with its own bench — Critical Points — and counted there like everything else in the room.</p>
@@ -751,7 +646,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
                     <span class="room-card__body">
                       <span class="room-card__meta">№ {specimenNo.get(entry.id)} · {kindLabel[entry.data.kind]} · {wingById.get(wingOf(entry))?.label}</span>
                       <span class="room-card__title">{entry.data.title}</span>
-                      <span class="room-card__summary">{entry.data.summary}</span>
+                      <span class="room-card__summary">{askOf(entry)}</span>
                     </span>
                   </a>
                 </li>
@@ -771,7 +666,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
                       <span class="room-card__body">
                         <span class="room-card__meta">№ {specimenNo.get(entry.id)} · {kindLabel[entry.data.kind]} · {fmtMonth(entry.data.date)}</span>
                         <span class="room-card__title">{entry.data.title}</span>
-                        <span class="room-card__summary">{entry.data.summary}</span>
+                        <span class="room-card__summary">{askOf(entry)}</span>
                       </span>
                     </a>
                   </li>
@@ -779,184 +674,76 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
               </ul>
             </section>
           ))}
-          <section class="room-sheet" data-sheet="search" hidden>
-            <p class="room-search-status" data-search-status role="status"></p>
-            <ul class="room-cards" data-search-results></ul>
-          </section>
         </div>
       </div>
     </div>
     <p class="room-pan-hint" aria-hidden="true">← drag the room sideways to explore →</p>
-    <script type="application/json" id="room-pieces" set:html={roomJson}></script>
   </section>
 
-<div data-listview hidden>
-  <div class="lab" data-lab>
-    <canvas class="lab-ambient" data-lab-ambient aria-hidden="true"></canvas>
-    <div class="lab-progress" aria-hidden="true"></div>
+  <section class="shelf-start" aria-labelledby="start-heading">
+    <header class="editorial-section-head">
+      <div>
+        <p class="editorial-kicker">New here?</p>
+        <h2 id="start-heading">Start with one of these.</h2>
+      </div>
+      <p>No math needed. Each one makes sense in about a minute.</p>
+    </header>
+    <ul class="shelf-picks">
+      {startHere.map((entry) => (
+        <li class="shelf-card shelf-card--pick">
+          {entry.data.image && <img src={entry.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
+          <h3><a href={`/projects/${entry.id}/`}>{askOf(entry)}</a></h3>
+          <p class="shelf-card__meta">{entry.data.title}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
 
-    <header class="lab-head">
-      <p class="lab-kicker">Pip's laboratory · {entries.length} experiments on file</p>
-      <h2>The Laboratory.</h2>
-      <p class="lab-lede">
-        This is where Pip — the AI that helps Tom tend this site — keeps its own
-        work: small machines built to test one honest question each. Every piece
-        runs entirely in your browser. Nothing to install, no accounts. Pick a
-        specimen off the bench and open it.
-      </p>
-      <dl class="lab-stats" aria-label="Laboratory notebook">
-        <div><dt>Experiments</dt><dd>{entries.length}</dd></div>
-        <div><dt>Benches</dt><dd>{benchCount}</dd></div>
-        {kindCounts.map((k) => (
-          <div><dt>{k.label}s</dt><dd>{k.n}</dd></div>
-        ))}
-        <div class="lab-stats__wide"><dt>Latest entry</dt><dd>{newest?.data.title} · {newest && fmtMonth(newest.data.date)}</dd></div>
-      </dl>
+  <section class="shelf" id="all" data-shelf aria-labelledby="shelf-heading">
+    <header class="editorial-section-head">
+      <div>
+        <p class="editorial-kicker">Everything on file</p>
+        <h2 id="shelf-heading">All {entries.length} experiments.</h2>
+      </div>
+      <p>Every experiment is an answer to a question. Pick one you've wondered about.</p>
     </header>
 
-    {featured && (
-      <section class="lab-main-bench" data-main-bench aria-label="The main bench">
-        <article class="lab-keystone reveal" {...pieceAttrs(featured)}>
-          <div class="lab-keystone__media">
-            {(FEATURED_HERO[featured.id] ?? featured.data.image)
-              ? <img src={FEATURED_HERO[featured.id] ?? featured.data.image} alt={featured.data.imageAlt ?? featured.data.title} loading="eager" decoding="async" />
-              : <span class="lab-nopreview"><small>{kindLabel[featured.data.kind]}</small><em>Preview not yet filed</em></span>}
-            <span class="lab-live"><span class="lab-live__dot"></span>On the main bench</span>
-          </div>
-          <div class="lab-keystone__copy">
-            <p class="lab-kicker">The keystone · {kindLabel[featured.data.kind]}</p>
-            <h2><a href={`/projects/${featured.id}/`}>{featured.data.title}</a></h2>
-            <p class="lab-keystone__meta">№ {specimenNo.get(featured.id)} · {fmtMonth(featured.data.date)} · {wingById.get(wingOf(featured))?.label}</p>
-            <p class="lab-keystone__summary">{featured.data.summary}</p>
-            <span class="lab-open" aria-hidden="true">Open the piece <span aria-hidden="true">→</span></span>
-          </div>
-        </article>
+    <div class="shelf-find">
+      <label class="shelf-search">
+        <span class="room-sr">Search experiments</span>
+        <input type="search" placeholder="Try birds, prime, or music" autocomplete="off" data-shelf-search />
+      </label>
+      <div class="shelf-chips" role="group" aria-label="Show one bench">
+        <button type="button" data-shelf-wing="all" aria-pressed="true">All <span>{entries.length}</span></button>
+        {shelves.map(({ wing, pieces }) => (
+          <button type="button" data-shelf-wing={wing.id} aria-pressed="false">{wing.label} <span>{pieces.length}</span></button>
+        ))}
+      </div>
+      <p class="room-sr" role="status" data-shelf-status></p>
+    </div>
 
-        {bench.length > 0 && (
-          <div class="lab-running" data-running>
-            <h2 class="lab-running__title">Newest on the bench</h2>
-            <div class="lab-running__grid">
-              {bench.map((entry) => (
-                <article class="lab-mini reveal" {...pieceAttrs(entry)}>
-                  <div class="lab-mini__media">
-                    {entry.data.image
-                      ? <img src={entry.data.image} alt={entry.data.imageAlt ?? entry.data.title} loading="lazy" decoding="async" />
-                      : <span class="lab-nopreview"><small>{kindLabel[entry.data.kind]}</small><em>Preview not yet filed</em></span>}
-                  </div>
-                  <div class="lab-mini__body">
-                    <p class="lab-mini__meta">№ {specimenNo.get(entry.id)} · {wingById.get(wingOf(entry))?.label}</p>
-                    <h3><a href={`/projects/${entry.id}/`}>{entry.data.title}</a></h3>
-                    <p class="lab-mini__date">{fmtMonth(entry.data.date)} · {kindLabel[entry.data.kind]}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        )}
+    {shelves.map(({ wing, pieces }) => (
+      <section class="shelf-bench" data-shelf-bench={wing.id} aria-labelledby={`bench-${wing.id}`}>
+        <header>
+          <h3 id={`bench-${wing.id}`}>{wing.label}</h3>
+          <p>{wing.blurb}</p>
+        </header>
+        <ul class="shelf-grid">
+          {pieces.map((entry) => (
+            <li class="shelf-card" data-shelf-text={searchText(entry)}>
+              {entry.data.image
+                ? <img src={entry.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />
+                : <span class="shelf-card__nopic">Preview not filed yet</span>}
+              <h4><a href={`/projects/${entry.id}/`}>{askOf(entry)}</a></h4>
+              <p class="shelf-card__meta">{benchIds.has(entry.id) && <span class="shelf-card__new">New</span>}{entry.data.title}</p>
+            </li>
+          ))}
+        </ul>
       </section>
-    )}
+    ))}
+    <p class="shelf-none" data-shelf-none hidden>Nothing here matches that. Try a shorter word.</p>
+  </section>
 
-    <section class="lab-controls" aria-label="Find an experiment">
-      <div class="lab-controls__row">
-        <div class="lab-search">
-          <label class="lab-sr" for="lab-search-input">Search experiments</label>
-          <input id="lab-search-input" type="search" placeholder="Search the laboratory…" autocomplete="off" aria-describedby="lab-count" data-lab-search />
-        </div>
-        <label class="lab-sort">
-          <span>Sort within each bench</span>
-          <select data-lab-sort>
-            <option value="new">Newest first</option>
-            <option value="old">Oldest first</option>
-            <option value="az">A – Z</option>
-          </select>
-        </label>
-      </div>
-      <div class="lab-rail-row">
-        <span class="lab-rail-label" aria-hidden="true">Bench</span>
-        <div class="lab-rail" role="radiogroup" aria-label="Filter by bench">
-          <button type="button" class="lab-chip is-active" role="radio" aria-checked="true" tabindex="0" data-wing-filter="all">All benches <span class="lab-chip__n">{entries.length}</span></button>
-          {wingTallies.map(({ wing, n }) => (
-            <button type="button" class="lab-chip" role="radio" aria-checked="false" tabindex="-1" style={`--hue:${wing.hue}`} data-wing-filter={wing.id}>{wing.label} <span class="lab-chip__n">{n}</span></button>
-          ))}
-        </div>
-      </div>
-      <div class="lab-rail-row">
-        <span class="lab-rail-label" aria-hidden="true">Kind</span>
-        <div class="lab-rail" role="radiogroup" aria-label="Filter by kind">
-          <button type="button" class="lab-chip is-active" role="radio" aria-checked="true" tabindex="0" data-kind-filter="all">All kinds <span class="lab-chip__n">{entries.length}</span></button>
-          {kindCounts.map((k) => (
-            <button type="button" class="lab-chip" role="radio" aria-checked="false" tabindex="-1" data-kind-filter={k.kind}>{k.label}s <span class="lab-chip__n">{k.n}</span></button>
-          ))}
-        </div>
-      </div>
-      <p class="lab-count" id="lab-count" role="status" aria-live="polite" data-lab-count>{entries.length} experiments in the laboratory — the controls search and filter all of them.</p>
-    </section>
-
-    <div class="lab-wall" data-lab-wall>
-      {wallByWing.map(({ wing, pieces }, wi) => (
-        <section class="lab-bench-section" style={`--hue:${wing.hue}`} data-bench={wing.id} aria-label={wing.label}>
-          <header class="lab-bench-head reveal">
-            <p class="lab-kicker"><span class="lab-bench-dot" aria-hidden="true"></span>Bench {String(wi + 1).padStart(2, '0')} · <span data-bench-count>{pieces.length} on this bench</span></p>
-            <h2>{wing.label}</h2>
-            <p>{wing.blurb}</p>
-          </header>
-          <div class="lab-grid">
-            {pieces.map((entry) => (
-              <article class="lab-card reveal" {...pieceAttrs(entry)}>
-                <div class="lab-card__media">
-                  {entry.data.image
-                    ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
-                    : <span class="lab-nopreview"><small>{kindLabel[entry.data.kind]}</small><em>Preview not yet filed</em></span>}
-                </div>
-                <div class="lab-card__body">
-                  <p class="lab-card__meta"><span>№ {specimenNo.get(entry.id)}</span><span>{kindLabel[entry.data.kind]}</span><span class="lab-card__date">{fmtMonth(entry.data.date)}</span></p>
-                  <h3><a href={`/projects/${entry.id}/`}>{entry.data.title}</a></h3>
-                  <p class="lab-card__summary">{entry.data.summary}</p>
-                  <span class="lab-open" aria-hidden="true">Open the piece <span aria-hidden="true">→</span></span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
-
-      {deepCutWall.length > 0 && (
-        <details class="lab-deep-cuts" data-bench="deep-cuts">
-          <summary class="lab-deep-cuts__summary">
-            <div>
-              <p class="lab-kicker">Companion studies &amp; lab notebooks · <span data-bench-count>{deepCutWall.length} deep cuts</span></p>
-              <h2>Lab reports &amp; measurement deep cuts</h2>
-            </div>
-            <span class="lab-deep-cuts__chev" aria-hidden="true">▾</span>
-          </summary>
-          <div class="lab-grid lab-deep-cuts__grid">
-            {deepCutWall.map((entry) => (
-              <article class="lab-card reveal" {...pieceAttrs(entry)}>
-                <div class="lab-card__media">
-                  {entry.data.image
-                    ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
-                    : <span class="lab-nopreview"><small>{kindLabel[entry.data.kind]}</small><em>Preview not yet filed</em></span>}
-                </div>
-                <div class="lab-card__body">
-                  <p class="lab-card__meta"><span>№ {specimenNo.get(entry.id)}</span><span>{kindLabel[entry.data.kind]}</span><span class="lab-card__date">{fmtMonth(entry.data.date)}</span></p>
-                  <h3><a href={`/projects/${entry.id}/`}>{entry.data.title}</a></h3>
-                  <p class="lab-card__summary">{entry.data.summary}</p>
-                  <span class="lab-open" aria-hidden="true">Open the piece <span aria-hidden="true">→</span></span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </details>
-      )}
-    </div>
-
-    <div class="lab-empty" data-lab-empty hidden>
-      <p>No specimens in the laboratory match that. The laboratory is large; the search was narrow.</p>
-      <button type="button" class="lab-reset" data-lab-reset>Clear search &amp; filters</button>
-    </div>
-  </div>
-
-</div>
   <LabConstellation
     nodes={entries.map((e) => {
       const wId = wingOf(e);
@@ -968,7 +755,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
         wingLabel: w?.label ?? 'The Cabinet',
         hue: w?.hue ?? 60,
         kind: kindLabel[e.data.kind] ?? e.data.kind,
-        summary: e.data.summary,
+        summary: askOf(e),
         num: specimenNo.get(e.id) ?? '00',
       };
     })}
@@ -990,34 +777,14 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
     .room-head { margin-top: 0.5rem; }
     .room-kicker {
       font-family: var(--font-mono); font-size: 0.72rem; font-weight: 650;
-      letter-spacing: 0.13em; text-transform: uppercase; color: #b07f2e;
+      letter-spacing: 0.13em; text-transform: uppercase; color: var(--color-gold-ink);
     }
     .room-title {
       font-family: var(--font-display); font-weight: 570; letter-spacing: -0.05em;
       font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 0.95; margin-top: 0.55rem;
     }
-    .room-lede { max-width: 40rem; margin-top: 1rem; font-size: 1.05rem; line-height: 1.7; opacity: 0.82; }
-    .room-toolbar {
-      display: flex; flex-wrap: wrap; gap: 0.9rem 1.4rem; align-items: center;
-      margin-top: 1.5rem;
-    }
-    .room-searchbox { flex: 1 1 16rem; max-width: 28rem; }
-    .room-searchbox input {
-      width: 100%; font: inherit; font-size: 0.95rem; color: #f3ead9;
-      background: #171208; border: 1px solid rgba(90, 64, 38, 0.55); border-radius: 10px;
-      padding: 0.68rem 1rem;
-    }
-    .room-searchbox input::placeholder { color: #9a8a6d; }
-    .room-toggle {
-      display: inline-flex; border: 1px solid rgba(90, 64, 38, 0.55);
-      border-radius: 999px; overflow: hidden; background: #171208;
-    }
-    .room-toggle button {
-      font-family: var(--font-mono); font-size: 0.75rem; font-weight: 650; letter-spacing: 0.05em;
-      color: #c2b294; background: transparent; border: 0; padding: 0.6rem 1.05rem; cursor: pointer;
-      transition: background-color 200ms ease, color 200ms ease;
-    }
-    .room-toggle button[aria-pressed="true"] { background: #e7b568; color: #171208; }
+    .room-lede { max-width: 40rem; margin-top: 1rem; font-size: 1.05rem; line-height: 1.7; color: var(--color-muted); }
+    .room-lede a { color: var(--color-accent-ink); text-decoration: underline; text-underline-offset: 0.18em; }
     .room-sr {
       position: absolute; width: 1px; height: 1px; overflow: hidden;
       clip: rect(0 0 0 0); white-space: nowrap;
@@ -1100,6 +867,14 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
     .room-bubble::after {
       content: ""; position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%);
       border: 8px solid transparent; border-top-color: #f7efdb; border-bottom: 0;
+    }
+    /* Greetings and idle hints sit beside Pip on the rug, clear of the shelves. */
+    @media (min-width: 56.01rem) {
+      .room-bubble[data-idle="1"] { top: auto; bottom: 9%; left: 58.5% !important; max-width: 36%; transform: none; }
+      .room-bubble[data-idle="1"]::after {
+        left: -7px; bottom: 1rem; transform: none;
+        border: 8px solid transparent; border-right-color: #f7efdb; border-left: 0;
+      }
     }
     .room-bubble p { margin: 0; }
     .room-bubble__x {
@@ -1188,7 +963,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
       border-bottom: 1px solid rgba(231, 181, 104, 0.65); padding-bottom: 0.2rem;
     }
     .room-sheet__note { color: #9a8a6d; font-size: 0.8rem; line-height: 1.55; margin-top: 1rem; }
-    .room-search-status { font-family: var(--font-mono); font-size: 0.74rem; color: #c2b294; margin-bottom: 0.9rem; }
+
 
     .twinkle { animation: twinkle 3.4s ease-in-out infinite; }
     .tw2 { animation-delay: 1.1s; } .tw3 { animation-delay: 2.2s; }
@@ -1205,24 +980,15 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
 
     .room a:focus-visible, .room button:focus-visible,
     .room-panel button:focus-visible, .room-panel a:focus-visible,
-    .room-head button:focus-visible, .room-head input:focus-visible {
+    .room-head a:focus-visible {
       outline: 2px solid #e7b568; outline-offset: 3px;
     }
     [hidden] { display: none !important; }
 
-    /* The list view's demoted heading keeps the old h1 styling. */
-    .lab-head h2 {
-      font-family: var(--font-display); font-weight: 570; letter-spacing: -0.05em;
-      font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.95; margin-top: 0.6rem;
-    }
-
     @media (max-width: 56rem) {
-      /* The header steps aside on a phone: Pip's bubble is the intro here. */
       .room-title { font-size: 2.15rem; }
-      .room-lede { display: none; }
       /* The greeting fits inside the visible slice of the panned room. */
       .room-bubble { max-width: 300px; font-size: 0.84rem; }
-      .room-toolbar { margin-top: 1.1rem; }
       /* The room keeps a legible size and pans sideways, point-and-click
          style, instead of shrinking into a thumbnail. */
       .room-wrap { overflow-x: auto; scrollbar-width: none; }
@@ -1277,284 +1043,62 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
     }
   </style>
   <style>
-    .lab {
-      --lab-bg: #14100b;
-      --lab-bg-2: #1a140d;
-      --lab-surface: #201910;
-      --lab-ink: #f3ead9;
-      --lab-muted: #c2b294;
-      --lab-faint: #9a8a6d;
-      --lab-line: rgba(231, 220, 200, 0.16);
-      --lab-gold: #e7b568;
-      position: relative;
-      isolation: isolate;
-      overflow: clip;
-      border: 1px solid #2b2115;
-      border-radius: 24px;
-      background:
-        radial-gradient(120% 60% at 50% -10%, rgba(231, 181, 104, 0.13), transparent 60%),
-        linear-gradient(180deg, var(--lab-bg-2), var(--lab-bg) 30%);
-      color: var(--lab-ink);
-      padding: clamp(1.5rem, 4vw, 3.5rem);
-      margin-top: 0.5rem;
-      box-shadow: 0 30px 80px -30px rgba(34, 26, 18, 0.55);
-    }
-    /* Ambient bench light: a viewport-height canvas that sticks inside the
-       chamber, so its bitmap stays small no matter how tall the page grows. */
-    .lab-ambient {
-      position: sticky; top: 0; height: 100vh; width: 100%;
-      margin-bottom: -100vh; z-index: -1; pointer-events: none; opacity: 0.55;
-      display: block;
-    }
-    .lab-progress {
-      position: absolute; top: 0; left: 0; height: 2px; width: 100%;
-      background: linear-gradient(90deg, var(--lab-gold), #7c9a2e);
-      transform-origin: 0 50%; transform: scaleX(0); opacity: 0.8;
-    }
-    @supports (animation-timeline: scroll()) {
-      .lab-progress { animation: lab-progress linear both; animation-timeline: scroll(root block); }
-      @keyframes lab-progress { to { transform: scaleX(1); } }
-    }
-    .lab-sr {
-      position: absolute; width: 1px; height: 1px; overflow: hidden;
-      clip: rect(0 0 0 0); white-space: nowrap;
-    }
-    .lab-kicker {
-      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 650;
-      letter-spacing: 0.13em; text-transform: uppercase; color: var(--lab-gold);
-    }
-    .lab-head h1 {
-      font-family: var(--font-display); font-weight: 570; letter-spacing: -0.05em;
-      font-size: clamp(2.8rem, 6vw, 5.2rem); line-height: 0.95; margin-top: 0.6rem;
-    }
-    .lab-lede { max-width: 38rem; margin-top: 1.1rem; color: var(--lab-muted); font-size: 1.05rem; line-height: 1.7; }
-    .lab-stats {
-      display: flex; flex-wrap: wrap; gap: 0; margin-top: 2.2rem;
-      border-top: 1px solid var(--lab-line); border-bottom: 1px solid var(--lab-line);
-    }
-    .lab-stats > div { padding: 0.9rem 1.4rem 0.9rem 0; margin-right: 1.4rem; }
-    .lab-stats dt {
-      font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.1em;
-      text-transform: uppercase; color: var(--lab-faint);
-    }
-    .lab-stats dd { font-family: var(--font-display); font-size: 1.35rem; font-weight: 560; margin-top: 0.15rem; }
-    .lab-stats__wide dd { font-size: 1.05rem; padding-top: 0.3rem; }
+    .shelf-start, .shelf { margin-top: clamp(3.5rem, 8vw, 6.5rem); scroll-margin-top: 5rem; }
+    .shelf-picks, .shelf-grid { list-style: none; margin: 0; padding: 0; display: grid; }
+    .shelf-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; margin-top: 1.75rem; }
+    .shelf-grid { grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 2.25rem 1.5rem; }
 
-    .lab-main-bench { margin-top: clamp(2.5rem, 5vw, 4rem); }
-    .lab-keystone {
-      position: relative;
-      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 0.9fr);
-      gap: clamp(1.5rem, 4vw, 3rem); align-items: center;
+    .shelf-card { position: relative; }
+    .shelf-card img, .shelf-card__nopic {
+      display: block; width: 100%; height: auto; aspect-ratio: 1440 / 686; object-fit: cover;
+      border-radius: var(--radius-xl); background: #0d0f14;
     }
-    .lab-keystone__media, .lab-mini__media, .lab-card__media {
-      display: block; position: relative; overflow: hidden; border-radius: 12px;
-      border: 1px solid var(--lab-line); background: #0d0a07;
+    .shelf-card__nopic { display: grid; place-items: center; color: #d9d0bf; font-size: 0.85rem; }
+    .shelf-card :is(h3, h4) {
+      margin-top: 0.8rem; font-family: var(--font-display); font-size: 1.1rem; font-weight: 560;
+      letter-spacing: -0.02em; line-height: 1.25; text-wrap: balance; color: var(--color-ink);
     }
-    .lab-keystone__media {
-      border: 2px solid color-mix(in srgb, var(--lab-gold) 55%, transparent);
-      box-shadow: 0 24px 60px -24px rgba(231, 181, 104, 0.35);
-      aspect-ratio: 1170 / 752;
+    .shelf-card--pick h3 { margin-top: 1rem; font-size: clamp(1.25rem, 2vw, 1.6rem); letter-spacing: -0.03em; line-height: 1.15; }
+    /* One tab stop per piece: the link stretches over the whole card. */
+    .shelf-card a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-xl); }
+    .shelf-card a:hover { color: var(--color-accent-ink); }
+    .shelf-card a:focus-visible { outline: none; }
+    .shelf-card a:focus-visible::after { outline: 2px solid var(--color-accent); outline-offset: 4px; }
+    .shelf-card__meta { margin-top: 0.35rem; color: var(--color-muted); font-size: 0.875rem; }
+    .shelf-card__new {
+      margin-right: 0.5rem; padding: 0.1rem 0.4rem; border-radius: var(--radius-lg);
+      background: var(--tint-accent-bg); color: var(--color-accent-ink); font-size: 0.75rem; font-weight: 600;
     }
-    .lab-keystone__media img, .lab-mini__media img, .lab-card__media img {
-      display: block; width: 100%; height: 100%; object-fit: cover;
-      transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    .lab-mini__media img, .lab-card__media img { aspect-ratio: 1440 / 686; }
-    .lab-keystone:hover .lab-keystone__media img { transform: scale(1.03); }
-    .lab-live {
-      position: absolute; left: 0.8rem; bottom: 0.8rem;
-      display: inline-flex; align-items: center; gap: 0.45rem;
-      font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.09em; text-transform: uppercase;
-      color: #eaf5d8; background: rgba(13, 10, 7, 0.72); border: 1px solid var(--lab-line);
-      padding: 0.35rem 0.6rem; border-radius: 999px; backdrop-filter: blur(4px);
-    }
-    .lab-live__dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #a5c94f; display: inline-block; }
-    .lab-keystone__copy h2 {
-      font-family: var(--font-display); font-size: clamp(1.9rem, 3.4vw, 3rem);
-      font-weight: 560; letter-spacing: -0.04em; line-height: 1.02; margin-top: 0.5rem;
-    }
-    .lab-keystone__copy h2 a, .lab-card h3 a, .lab-mini h3 a { color: inherit; text-decoration: none; }
-    .lab-keystone__copy h2 a:hover, .lab-card h3 a:hover, .lab-mini h3 a:hover { color: var(--lab-gold); }
-    /* One tab stop per piece: the title link stretches over its article. */
-    .lab-keystone__copy h2 a::after, .lab-card h3 a::after, .lab-mini h3 a::after {
-      content: ""; position: absolute; inset: 0;
-    }
-    .lab-keystone__meta {
-      font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em;
-      text-transform: uppercase; color: var(--lab-muted); margin-top: 0.7rem;
-    }
-    .lab-keystone__summary { color: var(--lab-muted); line-height: 1.65; margin-top: 0.9rem; }
-    .lab-open {
-      display: inline-block; margin-top: 1.1rem; font-family: var(--font-mono);
-      font-size: 0.8rem; font-weight: 600; color: var(--lab-gold);
-      border-bottom: 1px solid color-mix(in srgb, var(--lab-gold) 65%, transparent);
-      padding-bottom: 0.2rem;
-    }
-    .lab-running { margin-top: clamp(2.2rem, 4vw, 3.2rem); }
-    .lab-running__title {
-      font-family: var(--font-mono); font-size: 0.75rem; font-weight: 650;
-      letter-spacing: 0.13em; text-transform: uppercase; color: var(--lab-ink);
-    }
-    .lab-running__grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.2rem; margin-top: 1rem;
-    }
-    .lab-mini, .lab-card {
-      position: relative;
-      background: linear-gradient(180deg, var(--lab-surface), #1b150e);
-      border: 1px solid var(--lab-line); border-radius: 14px; overflow: hidden;
-      display: flex; flex-direction: column;
-      transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1), border-color 250ms ease, box-shadow 350ms ease;
-    }
-    .lab-mini:hover, .lab-card:hover, .lab-mini:focus-within, .lab-card:focus-within {
-      transform: translateY(-5px);
-      border-color: color-mix(in srgb, var(--lab-gold) 60%, transparent);
-      box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.6);
-    }
-    .lab-mini__media, .lab-card__media { border: 0; border-radius: 0; border-bottom: 1px solid var(--lab-line); }
-    .lab-mini:hover .lab-mini__media img, .lab-card:hover .lab-card__media img { transform: scale(1.05); }
-    .lab-mini__body { padding: 1rem 1.1rem 1.15rem; }
-    .lab-mini h3 { font-family: var(--font-display); font-size: 1.25rem; font-weight: 560; letter-spacing: -0.02em; margin-top: 0.3rem; }
-    .lab-mini__meta {
-      font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.08em;
-      text-transform: uppercase; color: var(--lab-gold);
-    }
-    .lab-mini__date { font-family: var(--font-mono); font-size: 0.7rem; color: var(--lab-faint); margin-top: 0.25rem; }
 
-    .lab-controls {
-      margin-top: clamp(2.5rem, 5vw, 4rem); padding-top: 1.6rem;
-      border-top: 1px solid var(--lab-line);
-      display: grid; gap: 0.9rem;
+    .shelf-find { display: grid; gap: 1rem; margin-top: 1.5rem; }
+    .shelf-search input {
+      width: min(100%, 26rem); padding: 0.7rem 0.9rem; font: inherit; color: var(--color-ink);
+      background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg);
     }
-    .lab-controls__row { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: end; }
-    .lab-search { flex: 1 1 18rem; max-width: 30rem; }
-    .lab-search input {
-      width: 100%; background: rgba(13, 10, 7, 0.6);
-      border: 1px solid var(--lab-line); border-radius: 10px; color: var(--lab-ink);
-      font: inherit; font-size: 0.95rem; padding: 0.7rem 1rem;
+    .shelf-search input::placeholder { color: var(--color-muted); opacity: 1; }
+    .shelf-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .shelf-chips button {
+      min-height: 2.5rem; padding: 0.4rem 0.85rem; border: 1px solid var(--color-line); border-radius: var(--radius-lg);
+      background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: 0.875rem; cursor: pointer;
     }
-    .lab-search input::placeholder { color: var(--lab-faint); }
-    .lab-sort { display: grid; gap: 0.35rem; }
-    .lab-sort > span {
-      font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.1em;
-      text-transform: uppercase; color: var(--lab-faint);
-    }
-    .lab-sort select {
-      background: rgba(13, 10, 7, 0.6); color: var(--lab-ink); border: 1px solid var(--lab-line);
-      border-radius: 10px; font-family: var(--font-mono); font-size: 0.75rem; padding: 0.55rem 0.7rem; cursor: pointer;
-    }
-    .lab-rail-row { display: flex; gap: 0.9rem; align-items: baseline; }
-    .lab-rail-label {
-      flex: 0 0 3.2rem; font-family: var(--font-mono); font-size: 0.65rem; font-weight: 650;
-      letter-spacing: 0.12em; text-transform: uppercase; color: var(--lab-faint); padding-top: 0.5rem;
-    }
-    .lab-rail { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-    .lab-chip {
-      --chip: var(--lab-gold);
-      font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em;
-      color: var(--lab-muted); background: transparent; border: 1px solid var(--lab-line);
-      border-radius: 999px; padding: 0.45rem 0.85rem; cursor: pointer;
-      transition: color 200ms ease, border-color 200ms ease, background-color 200ms ease;
-    }
-    .lab-chip[data-wing-filter]:not([data-wing-filter="all"]) { --chip: oklch(0.82 0.12 var(--hue)); }
-    .lab-chip:hover { color: var(--lab-ink); border-color: var(--chip); }
-    .lab-chip.is-active { color: #171208; background: var(--chip); border-color: transparent; }
-    .lab-chip__n { opacity: 0.65; font-weight: 500; }
-    .lab-count { font-family: var(--font-mono); font-size: 0.72rem; color: var(--lab-faint); min-height: 1em; }
+    .shelf-chips button span { color: var(--color-muted); font-variant-numeric: tabular-nums; }
+    .shelf-chips button:hover { border-color: var(--color-accent); }
+    .shelf-chips button[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-canvas); }
+    .shelf-chips button[aria-pressed="true"] span { color: inherit; opacity: 0.75; }
+    .shelf-search input:focus-visible, .shelf-chips button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
-    .lab-wall { container-type: inline-size; margin-top: 1rem; }
-    .lab-bench-section { margin-top: clamp(2.6rem, 5vw, 4.2rem); }
-    .lab-deep-cuts {
-      margin-top: clamp(2.8rem, 5vw, 4.4rem);
-      border: 1px dashed var(--color-line);
-      border-radius: var(--radius-xl);
-      background: color-mix(in srgb, var(--color-surface-2) 45%, transparent);
-      padding: 0.4rem 1.2rem 1.2rem;
-    }
-    .lab-deep-cuts__summary {
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0.85rem 0.2rem;
-      cursor: pointer;
-      user-select: none;
-    }
-    .lab-deep-cuts__summary::-webkit-details-marker { display: none; }
-    .lab-deep-cuts__summary h2 {
-      margin: 0.15rem 0 0;
-      font-family: var(--font-display);
-      font-size: clamp(1.15rem, 1.8vw, 1.4rem);
-      letter-spacing: -0.02em;
-    }
-    .lab-deep-cuts__chev {
-      font-size: 1rem;
-      color: var(--color-muted);
-      transition: transform 160ms ease;
-    }
-    .lab-deep-cuts[open] .lab-deep-cuts__chev { transform: rotate(180deg); }
-    .lab-deep-cuts__grid { margin-top: 1rem; }
-    .lab-bench-dot {
-      display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
-      background: oklch(0.8 0.12 var(--hue)); margin-right: 0.55rem; vertical-align: 0.08em;
-    }
-    .lab-bench-head h2 {
-      font-family: var(--font-display); font-size: clamp(1.7rem, 3vw, 2.5rem);
-      font-weight: 560; letter-spacing: -0.035em; margin-top: 0.4rem; color: var(--lab-ink);
-    }
-    .lab-bench-head > p:last-child { color: var(--lab-muted); max-width: 36rem; margin-top: 0.4rem; line-height: 1.6; }
-    .lab-grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 1.2rem; margin-top: 1.4rem;
-    }
-    @container (max-width: 56rem) { .lab-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @container (max-width: 34rem) { .lab-grid { grid-template-columns: minmax(0, 1fr); } }
-    .lab-card__body { padding: 1.1rem 1.2rem 1.3rem; display: flex; flex-direction: column; flex: 1; }
-    .lab-card__meta {
-      display: flex; gap: 0.9rem; font-family: var(--font-mono); font-size: 0.7rem;
-      letter-spacing: 0.08em; text-transform: uppercase; color: var(--lab-muted);
-    }
-    .lab-card__meta span:first-child { color: oklch(0.8 0.11 var(--hue, 45)); }
-    .lab-card__meta .lab-card__date { color: var(--lab-faint); }
-    .lab-card h3 { font-family: var(--font-display); font-size: 1.3rem; font-weight: 560; letter-spacing: -0.02em; line-height: 1.15; margin-top: 0.45rem; }
-    .lab-card__summary {
-      color: var(--lab-muted); font-size: 0.9rem; line-height: 1.6; margin-top: 0.55rem;
-      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
-    }
-    .lab-card .lab-open { align-self: flex-start; margin-top: auto; padding-top: 1rem; border-bottom-width: 1px; }
-    .lab-card__body .lab-open { margin-top: auto; }
-    .lab-nopreview {
-      display: grid; place-items: center; gap: 0.3rem; aspect-ratio: 1440 / 686;
-      color: var(--lab-faint); font-family: var(--font-mono); font-size: 0.7rem; text-align: center;
-    }
-    .lab-empty { margin-top: 3rem; text-align: center; color: var(--lab-muted); }
-    .lab-reset {
-      margin-top: 1rem; font-family: var(--font-mono); font-size: 0.78rem; font-weight: 600;
-      color: #171208; background: var(--lab-gold); border: 0; border-radius: 999px;
-      padding: 0.6rem 1.1rem; cursor: pointer;
-    }
-    .lab a:focus-visible, .lab button:focus-visible, .lab input:focus-visible, .lab select:focus-visible {
-      outline: 2px solid var(--lab-gold); outline-offset: 3px;
-    }
-    [hidden] { display: none !important; }
+    .shelf-bench { margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--color-line); }
+    .shelf-bench > header { margin-bottom: 1.4rem; }
+    .shelf-bench > header h3 { font-family: var(--font-display); font-size: clamp(1.5rem, 2.6vw, 2rem); font-weight: 560; letter-spacing: -0.04em; }
+    .shelf-bench > header p { margin-top: 0.25rem; color: var(--color-muted); }
+    .shelf-none { margin-top: 3rem; color: var(--color-muted); }
 
-    @media (max-width: 56rem) {
-      .lab-keystone { grid-template-columns: 1fr; }
-      .lab-running__grid { grid-template-columns: 1fr; }
-      .lab-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.5rem; padding-block: 0.6rem; }
-      .lab-stats > div { padding: 0.5rem 0; margin-right: 0; }
-      .lab-stats__wide { grid-column: 1 / -1; }
-      .lab-live { font-size: 0.58rem; padding: 0.28rem 0.5rem; left: 0.55rem; bottom: 0.55rem; }
-      .lab-rail-row { flex-direction: column; gap: 0.3rem; }
-      .lab-rail-label { padding-top: 0; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .lab *, .lab *::before, .lab *::after {
-        animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-      }
-      .lab-progress { display: none; }
+    @media (max-width: 48rem) {
+      .shelf-picks { grid-template-columns: 1fr; }
+      .shelf-grid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1.75rem 1rem; }
+      .shelf-grid .shelf-card h4 { font-size: 1rem; }
+      .shelf-chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding: 3px 1rem; scrollbar-width: none; }
+      .shelf-chips button { flex: none; min-height: 2.75rem; }
     }
   </style>
 
@@ -1579,15 +1123,11 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
         const sheets = new Map(
           [...roomView.querySelectorAll('[data-sheet]')].map((s) => [s.dataset.sheet, s])
         );
-        const searchInput = document.querySelector('[data-room-search]');
-        const searchbox = document.querySelector('[data-room-searchbox]');
-        const listView = document.querySelector('[data-listview]');
-        const viewBtns = [...document.querySelectorAll('[data-view-btn]')];
         const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
         const MOBILE_MQ = window.matchMedia('(max-width: 56rem)');
         const roomWrap = roomView.querySelector('.room-wrap');
         const HOME = { x: 51, y: 88.42 };
-        const WELCOME = "Welcome in! I'm Pip — this is my laboratory. Click a bench, the tank, the window, the big machine… and I'll walk over and show you what's there.";
+        const WELCOME = "Hi, I'm Pip! Click anything in the room and I'll walk over and show you what I keep there.";
         const HELLOS = [
           "That's me. Pip. I keep the lab, run the experiments, and sweep up the numbers.",
           'I grew a new leaf this week. Growth is kind of my whole thing.',
@@ -1600,11 +1140,6 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           'The jars hum when the flock inside agrees. Listen closely at the shelf.',
           'Everything in the tank already flipped once, on the record. The panel has the measurements.',
         ];
-
-        let pieces = [];
-        try {
-          pieces = JSON.parse(document.getElementById('room-pieces')?.textContent || '[]');
-        } catch { pieces = []; }
 
         let lastBtn = null;
         let interacted = false;
@@ -1753,8 +1288,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           room.dataset.active = '';
           hush();
           if (goHome) moveTo(HOME.x, HOME.y);
-          if (lastBtn) lastBtn.focus({ preventScroll: true });
-          else searchInput?.focus({ preventScroll: true });
+          lastBtn?.focus({ preventScroll: true });
         };
         closeBtn.addEventListener('click', () => closePanel(true));
         const onDocumentKeyDown = (e) => {
@@ -1765,25 +1299,22 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
             return;
           }
           if (e.key !== 'Tab') return;
-          const searchOpen = Boolean(sheets.get('search') && !sheets.get('search').hidden);
-          if (searchOpen && document.activeElement === searchInput && e.shiftKey) return;
           const focusables = getPanelFocusable();
           if (focusables.length === 0) {
-            if (!searchOpen) e.preventDefault();
+            e.preventDefault();
             return;
           }
           const first = focusables[0];
           const last = focusables[focusables.length - 1];
           if (!panel.contains(document.activeElement)) {
-            if (searchOpen && document.activeElement !== searchInput) return;
             e.preventDefault();
             (e.shiftKey ? last : first).focus({ preventScroll: true });
           } else if (e.shiftKey && document.activeElement === first) {
             e.preventDefault();
-            (searchOpen && searchInput ? searchInput : last).focus({ preventScroll: true });
+            last.focus({ preventScroll: true });
           } else if (!e.shiftKey && document.activeElement === last) {
             e.preventDefault();
-            (searchOpen && searchInput ? searchInput : first).focus({ preventScroll: true });
+            first.focus({ preventScroll: true });
           }
         };
         document.addEventListener('keydown', onDocumentKeyDown);
@@ -1801,85 +1332,6 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           wave();
           say(HELLOS[helloIdx++ % HELLOS.length], false, 9000);
         });
-
-        /* ── Search: one index over the whole room ── */
-        const resultsEl = roomView.querySelector('[data-search-results]');
-        const statusEl = roomView.querySelector('[data-search-status]');
-        const buildCard = (p) => {
-          const li = document.createElement('li');
-          const a = document.createElement('a');
-          a.className = 'room-card';
-          a.href = p.href;
-          if (p.image) {
-            const img = document.createElement('img');
-            img.src = p.image; img.alt = ''; img.loading = 'lazy';
-            a.append(img);
-          } else {
-            const s = document.createElement('span');
-            s.className = 'room-card__nopic'; s.textContent = p.kind;
-            a.append(s);
-          }
-          const body = document.createElement('span'); body.className = 'room-card__body';
-          const meta = document.createElement('span'); meta.className = 'room-card__meta';
-          meta.textContent = `№ ${p.no} · ${p.kind} · ${p.wing}`;
-          const title = document.createElement('span'); title.className = 'room-card__title';
-          title.textContent = p.title;
-          const sum = document.createElement('span'); sum.className = 'room-card__summary';
-          sum.textContent = p.summary;
-          body.append(meta, title, sum);
-          a.append(body);
-          li.append(a);
-          return li;
-        };
-        let searchTimer = 0;
-        searchInput?.addEventListener('input', () => {
-          window.clearTimeout(searchTimer);
-          searchTimer = window.setTimeout(() => {
-            const q = searchInput.value.trim().toLowerCase();
-            interacted = true; idle = 0;
-            if (q.length < 2) {
-              statusEl.textContent = '';
-              resultsEl.replaceChildren();
-              if (!panel.hidden && sheets.get('search') && !sheets.get('search').hidden) closePanel(false);
-              return;
-            }
-            const hits = pieces.filter((p) => p.search.includes(q));
-            resultsEl.replaceChildren(...hits.map(buildCard));
-            statusEl.textContent = hits.length
-              ? `${hits.length} of ${pieces.length} experiments match “${q}”.`
-              : `Nothing in the laboratory matches “${q}”. Try a shorter word — or ask a bench.`;
-            lastBtn = null;
-            room.dataset.active = '';
-            panel.style.setProperty('--panel-accent', '#e7b568');
-            showSheet('search');
-            kicker.textContent = "Pip's index";
-            panelTitle.textContent = 'Search the laboratory';
-            blurb.textContent = 'Every piece in the room is in this index — the keystone, the fresh bench and all the benches.';
-            panel.hidden = false;
-            panel.setAttribute('aria-modal', 'false');
-            const searchX = MOBILE_MQ.matches ? HOME.x : Math.min(HOME.x, getDesktopSafeMaxX());
-            moveTo(searchX, HOME.y, () => {
-              say(hits.length
-                ? `Found ${hits.length}. They're listed in the panel — tap one to open it.`
-                : `Nothing by that name in here. Try “flock”, “tide” or “tone”.`);
-            });
-          }, 160);
-        });
-
-        /* ── Room / list view toggle ── */
-        const setView = (v, store = true) => {
-          const list = v === 'list';
-          roomView.hidden = list;
-          if (listView) listView.hidden = !list;
-          viewBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.viewBtn === v)));
-          if (searchbox) searchbox.style.visibility = list ? 'hidden' : '';
-          if (list) { panel.hidden = true; panel.setAttribute('aria-modal', 'false'); hush(); }
-          if (store) { try { localStorage.setItem('pip-lab-view', v); } catch { /* private mode */ } }
-        };
-        viewBtns.forEach((b) => b.addEventListener('click', () => setView(b.dataset.viewBtn)));
-        try {
-          if (localStorage.getItem('pip-lab-view') === 'list') setView('list', false);
-        } catch { /* private mode */ }
 
         /* ── Idle life: a wave now and then, a hint if you linger ── */
         roomView.addEventListener('pointerdown', () => { interacted = true; idle = 0; }, true);
@@ -1903,7 +1355,6 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           window.clearInterval(idleTimer);
           window.clearTimeout(walkTimer);
           window.clearTimeout(hintHush);
-          window.clearTimeout(searchTimer);
           window.clearTimeout(waveTimer);
           window.clearTimeout(welcomeTimer);
           document.removeEventListener('keydown', onDocumentKeyDown);
@@ -1915,209 +1366,47 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
     })();
   </script>
   <script>
-    (() => {
-      const init = () => {
-        const root = document.querySelector('[data-lab]');
-        if (!root || root.dataset.labInit) return;
-        root.dataset.labInit = '1';
+    /* The full list: one bench at a time, narrowed by the search box. */
+    const initShelf = () => {
+      const shelf = document.querySelector<HTMLElement>('[data-shelf]');
+      if (!shelf || shelf.dataset.ready) return;
+      shelf.dataset.ready = '1';
+      const search = shelf.querySelector<HTMLInputElement>('[data-shelf-search]')!;
+      const chips = [...shelf.querySelectorAll<HTMLButtonElement>('[data-shelf-wing]')];
+      const benches = [...shelf.querySelectorAll<HTMLElement>('[data-shelf-bench]')];
+      const status = shelf.querySelector<HTMLElement>('[data-shelf-status]')!;
+      const none = shelf.querySelector<HTMLElement>('[data-shelf-none]')!;
+      let wing = 'all';
 
-        const pieces = [...root.querySelectorAll('[data-piece]')];
-        const sections = [...root.querySelectorAll('[data-bench]')];
-        const mainBench = root.querySelector('[data-main-bench]');
-        const running = root.querySelector('[data-running]');
-        const keystone = root.querySelector('.lab-keystone');
-        const minis = [...root.querySelectorAll('.lab-mini')];
-        const countEl = root.querySelector('[data-lab-count]');
-        const emptyEl = root.querySelector('[data-lab-empty]');
-        const searchEl = root.querySelector('[data-lab-search]');
-        const sortEl = root.querySelector('[data-lab-sort]');
-        const total = pieces.length;
-        const state = { wing: 'all', kind: 'all', q: '', sort: 'new' };
-        let firstApply = true;
-        let countTimer = 0;
-
-        const matches = (el) =>
-          (state.wing === 'all' || el.dataset.wing === state.wing) &&
-          (state.kind === 'all' || el.dataset.kind === state.kind) &&
-          (state.q === '' || el.dataset.search.includes(state.q));
-
-        const apply = () => {
-          let shown = 0;
-          for (const el of pieces) {
-            const ok = matches(el);
-            el.hidden = !ok;
-            if (ok) shown += 1;
+      const apply = () => {
+        const words = search.value.toLowerCase().split(/\s+/).filter(Boolean)
+          // "birds" should find "bird" too.
+          .map((w) => (w.length > 3 ? w.replace(/s$/, '') : w));
+        let shown = 0;
+        for (const bench of benches) {
+          const inBench = wing === 'all' || bench.dataset.shelfBench === wing;
+          let here = 0;
+          for (const card of bench.querySelectorAll<HTMLElement>('[data-shelf-text]')) {
+            const ok = inBench && words.every((w) => card.dataset.shelfText!.includes(w));
+            card.hidden = !ok;
+            if (ok) here += 1;
           }
-          for (const section of sections) {
-            const inSection = [...section.querySelectorAll('.lab-card')];
-            const visible = inSection.filter((c) => !c.hidden).length;
-            section.hidden = visible === 0;
-            if (section instanceof HTMLDetailsElement && visible > 0 && (state.q || state.wing !== 'all' || state.kind !== 'all')) {
-              section.open = true;
-            }
-            const label = section.querySelector('[data-bench-count]');
-            if (label) {
-              label.textContent =
-                visible === inSection.length
-                  ? `${inSection.length} on this bench`
-                  : `${visible} of ${inSection.length} on this bench`;
-            }
-          }
-          if (running) running.hidden = minis.every((m) => m.hidden);
-          if (mainBench) mainBench.hidden = (keystone?.hidden ?? true) && minis.every((m) => m.hidden);
-          if (emptyEl) emptyEl.hidden = shown !== 0;
-          if (countEl && !firstApply) {
-            window.clearTimeout(countTimer);
-            countTimer = window.setTimeout(() => {
-              countEl.textContent =
-                shown === total
-                  ? `${total} experiments in the laboratory — the controls search and filter all of them.`
-                  : `Showing ${shown} of ${total} experiments.`;
-            }, 300);
-          }
-          firstApply = false;
-        };
-
-        const sortCards = () => {
-          for (const section of sections) {
-            const grid = section.querySelector('.lab-grid');
-            if (!grid) continue;
-            const sorted = [...grid.querySelectorAll('.lab-card')].sort((a, b) => {
-              if (state.sort === 'az') return a.dataset.title.localeCompare(b.dataset.title);
-              const d = Number(a.dataset.date) - Number(b.dataset.date);
-              return state.sort === 'old' ? d : -d;
-            });
-            sorted.forEach((c) => grid.appendChild(c));
-          }
-        };
-
-        /* Radio-group behaviour: one selection per rail, roving tabindex,
-           arrow keys move the selection (ARIA radio pattern). */
-        const setupRadioGroup = (attr, key) => {
-          const group = root.querySelector(`[aria-label="Filter by ${key === 'wing' ? 'bench' : 'kind'}"]`);
-          const buttons = [...root.querySelectorAll(`[${attr}]`)];
-          if (!group || buttons.length === 0) return;
-          const select = (btn, focus = false) => {
-            state[key] = btn.getAttribute(attr);
-            buttons.forEach((b) => {
-              const active = b === btn;
-              b.classList.toggle('is-active', active);
-              b.setAttribute('aria-checked', String(active));
-              b.tabIndex = active ? 0 : -1;
-            });
-            if (focus) btn.focus();
-            apply();
-          };
-          buttons.forEach((btn, i) => {
-            btn.addEventListener('click', () => select(btn));
-            btn.addEventListener('keydown', (e) => {
-              let next = null;
-              if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = buttons[(i + 1) % buttons.length];
-              else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = buttons[(i - 1 + buttons.length) % buttons.length];
-              else if (e.key === 'Home') next = buttons[0];
-              else if (e.key === 'End') next = buttons[buttons.length - 1];
-              if (next) { e.preventDefault(); select(next, true); }
-            });
-          });
-          return (btn) => select(btn);
-        };
-        const selectWing = setupRadioGroup('data-wing-filter', 'wing');
-        const selectKind = setupRadioGroup('data-kind-filter', 'kind');
-
-        searchEl?.addEventListener('input', () => {
-          state.q = searchEl.value.trim().toLowerCase();
-          apply();
-        });
-        sortEl?.addEventListener('change', () => {
-          state.sort = sortEl.value;
-          sortCards();
-          apply();
-        });
-        root.querySelector('[data-lab-reset]')?.addEventListener('click', () => {
-          state.sort = 'new';
-          if (sortEl) sortEl.value = 'new';
-          sortCards();
-          if (searchEl) searchEl.value = '';
-          state.q = '';
-          selectWing?.(root.querySelector('[data-wing-filter="all"]'));
-          selectKind?.(root.querySelector('[data-kind-filter="all"]'));
-          apply();
-          searchEl?.focus();
-        });
-        apply();
-
-        /* Ambient bench light: slow dust motes on a viewport-height canvas.
-           One derived pause state (hidden tab OR off-screen OR reduced
-           motion); the loop fully stops when paused. */
-        const canvas = root.querySelector('[data-lab-ambient]');
-        if (canvas) {
-          const ctx = canvas.getContext('2d');
-          const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
-          let w = 0, h = 0, raf = 0, intersecting = false, pointer = null;
-          const motes = Array.from({ length: 55 }, () => ({
-            x: Math.random(), y: Math.random(),
-            r: 0.6 + Math.random() * 1.7,
-            s: 0.008 + Math.random() * 0.03,
-            drift: (Math.random() - 0.5) * 0.01,
-            a: 0.12 + Math.random() * 0.3,
-          }));
-          const resize = () => {
-            w = root.clientWidth; h = window.innerHeight;
-            canvas.width = Math.max(1, w);
-            canvas.height = Math.max(1, h);
-          };
-          const draw = () => {
-            ctx.clearRect(0, 0, w, h);
-            const rect = canvas.getBoundingClientRect();
-            for (const m of motes) {
-              m.y -= m.s / 100; m.x += m.drift / 100;
-              if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
-              if (m.x < -0.02) m.x = 1.02; if (m.x > 1.02) m.x = -0.02;
-              const px = m.x * w, py = m.y * h;
-              let near = 0;
-              if (pointer) {
-                const dx = px - (pointer.x - rect.left), dy = py - (pointer.y - rect.top);
-                near = Math.max(0, 1 - Math.hypot(dx, dy) / 190);
-              }
-              ctx.beginPath();
-              ctx.arc(px, py, m.r + near * 1.6, 0, Math.PI * 2);
-              ctx.fillStyle = `rgba(231, 197, 130, ${(m.a + near * 0.35).toFixed(3)})`;
-              ctx.fill();
-            }
-          };
-          const loop = () => { draw(); raf = requestAnimationFrame(loop); };
-          const sync = () => {
-            const shouldRun = intersecting && !document.hidden && !motionMq.matches;
-            if (shouldRun && !raf) loop();
-            if (!shouldRun && raf) { cancelAnimationFrame(raf); raf = 0; }
-            if (motionMq.matches) ctx.clearRect(0, 0, w, h);
-          };
-          resize();
-          let resizeTimer = 0;
-          const ambientAbort = new AbortController();
-          const { signal } = ambientAbort;
-          window.addEventListener('resize', () => {
-            window.clearTimeout(resizeTimer);
-            resizeTimer = window.setTimeout(resize, 200);
-          }, { passive: true, signal });
-          root.addEventListener('pointermove', (e) => { pointer = { x: e.clientX, y: e.clientY }; }, { passive: true, signal });
-          root.addEventListener('pointerleave', () => { pointer = null; }, { signal });
-          const io = new IntersectionObserver(([entry]) => { intersecting = entry.isIntersecting; sync(); }, { threshold: 0 });
-          io.observe(root);
-          document.addEventListener('visibilitychange', sync, { signal });
-          motionMq.addEventListener?.('change', sync, { signal });
-          document.addEventListener('astro:before-swap', () => {
-            if (raf) cancelAnimationFrame(raf);
-            window.clearTimeout(resizeTimer);
-            ambientAbort.abort();
-            io.disconnect();
-          }, { once: true });
+          bench.hidden = here === 0;
+          shown += here;
         }
+        none.hidden = shown > 0;
+        status.textContent = `${shown} experiments shown`;
       };
-      document.addEventListener('astro:page-load', init);
-      if (document.readyState !== 'loading') init();
-      else document.addEventListener('DOMContentLoaded', init);
-    })();
+      search.addEventListener('input', apply);
+      chips.forEach((chip) => chip.addEventListener('click', () => {
+        wing = chip.dataset.shelfWing!;
+        chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+        apply();
+      }));
+      if (search.value) apply();
+    };
+    initShelf();
+    document.addEventListener('astro:page-load', initShelf);
   </script>
   <script>
     import { initLabAtmosphere } from '../../scripts/lab/lab-atmosphere';

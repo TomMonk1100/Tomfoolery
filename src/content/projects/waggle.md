@@ -5,7 +5,15 @@ kind: simulation
 summary: A honeybee returning from food dances a figure eight on the vertical comb — the waggle run tilted from straight-up by the angle of the food from the sun, its duration growing with distance — and this page runs that code both ways, encoding a food location into a dance and decoding a dance back into a location through one shared core.
 file: /projects/waggle.html
 image: /images/projects/waggle.png
-imageAlt: Two panels on a dark background — left, a figure-eight dance path on the comb with its straight waggle run in amber, tilted 40 degrees from a dashed vertical gravity line; right, a top-down sky map with the sun at 100 degrees and food at 140 degrees, the same 40 degree angle marked between them.
+imageAlt: "On the left, a map with a hive, a flower and the sun. On the right, a bee dancing on honeycomb, with the same gold angle marked in both."
+guide:
+  question: "How does a bee give directions?"
+  idea: "She dances. The tilt tells the others which way to fly compared to the sun, and how long she waggles tells them how far."
+  try:
+    - "Drag the flowers around the hive."
+    - "Press \"right outside the hive\" and she stops giving directions."
+    - "Read the second dance and work out where you would fly."
+  notice: "The gold wedge is the same angle in both pictures."
 ---
 
 Karl von Frisch decoded the dance in *The Dance Language and Orientation of Bees* (1967): on the vertical comb in the dark, up stands in for the sun, so the waggle run's angle from vertical copies the angle between the food and the sun's azimuth, and the run's duration carries the distance. The page gives you both directions — place food on a map and watch the bee dance it, or set a dance angle and duration and read out where the food is — with a still diagram holding the comb view and the sky view side by side so the copied angle is visible, not just asserted.

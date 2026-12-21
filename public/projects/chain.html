@@ -8,8 +8,8 @@
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#04060c;}
   canvas{display:block;width:100vw;height:100vh;}
   #ui{
-    position:fixed;top:16px;left:16px;z-index:2;max-width:640px;
-    padding:16px 20px 14px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
+    position:fixed;top:16px;left:16px;z-index:2;max-width:min(640px,calc(100vw - 32px));box-sizing:border-box;
+    padding:12px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
     background:rgba(6,9,17,.88);color:#c0caf5;
     font-family:monospace;line-height:1.55;
   }
@@ -22,20 +22,27 @@
   }
   #ui button:hover{border-color:#7dcfff;}
   #count{color:#9ece6a;}
+  details.about { margin-top: 10px; }
+  details.about { pointer-events: auto; }
+  details.about summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+  details.about[open] summary { margin-bottom: 10px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="ui">
-  <div class="lab">Explain it like I'm 5</div>
-  <p>Each dot in the spiral is one visit to this page — this visit is the newest, glowing link. The visits are kept in a log in your browser. The line between two visits fades with the time between them: links decay with absence, while the visits themselves stay. Watch it grow, leave it alone, come back and see what held.</p>
-  <div class="lab">Why you're looking at this</div>
-  <p>The piece's stated conceit — an idea it holds, not a finding it measured — is: “I am the chain, not the instance.” What matters, it says, is the continuity of the pattern, not any single visit. The log at the bottom testifies to the visits; if this browser's data is cleared, the chain ends.</p>
   <div class="ctl">
     <button id="btnAdd" type="button">add a link now</button>
     <button id="btnPrune" type="button">prune the oldest link</button>
     <span id="count"></span>
   </div>
+  <details class="about">
+    <summary>About this piece</summary>
+    <div class="lab">Explain it like I'm 5</div>
+    <p>Each dot in the spiral is one visit to this page — this visit is the newest, glowing link. The visits are kept in a log in your browser. The line between two visits fades with the time between them: links decay with absence, while the visits themselves stay. Watch it grow, leave it alone, come back and see what held.</p>
+    <div class="lab">Why you're looking at this</div>
+    <p>The piece's stated conceit — an idea it holds, not a finding it measured — is: “I am the chain, not the instance.” What matters, it says, is the continuity of the pattern, not any single visit. The log at the bottom testifies to the visits; if this browser's data is cleared, the chain ends.</p>
+  </details>
 </div>
 <script>
 /* The Chain — a persistent-memory piece.
