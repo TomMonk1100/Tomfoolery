@@ -23,7 +23,7 @@ export type SceneViewId = 'ranch' | 'homestead' | 'town' | 'bridge-study';
 export const SCENE_VIEW_CENTERS: Readonly<Record<SceneViewId, number>> = {
   ranch: 0,
   homestead: 90,
-  town: 212,
+  town: 160, // Illustrative view across Walker toward the southeast.
   'bridge-study': 290,
 };
 export type PrecisionClass = 'derived-neighborhood' | 'derived-landmark' | 'provisional' | 'illustrative';
@@ -217,24 +217,24 @@ export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   {
     id: 'burch-hotel-illust', viewId: 'town', label: 'Burch Hotel',
     caption: 'First National Bank · Former Burch Hotel',
-    centerAzDeg: 208, spanAzDeg: 18, baseAltDeg: -8, topAltDeg: 32,
+    centerAzDeg: 134, spanAzDeg: 20, baseAltDeg: -8, topAltDeg: 32,
     precisionClass: 'illustrative', geographicRefId: 'burch-hotel',
     isInteractive: true, occlusionOpaque: true,
     accessibleAction: 'Inspect the Burch Hotel and rooftop B sign',
   },
   {
     id: 'walker-oaks-sw', viewId: 'town', label: 'Walker Street',
-    caption: 'Walker Street · Historic brick storefronts',
-    centerAzDeg: 225, spanAzDeg: 28, baseAltDeg: -10, topAltDeg: 12,
+    caption: 'Walker Street · Thurber brick paving',
+    centerAzDeg: 160, spanAzDeg: 24, baseAltDeg: -10, topAltDeg: 12,
     precisionClass: 'illustrative', occlusionOpaque: true,
   },
   {
-    id: 'courthouse-west', viewId: 'town', label: 'Courthouse & Walker St',
-    caption: 'Downtown Breckenridge · Stephens County Courthouse & Derrick',
-    centerAzDeg: 240, spanAzDeg: 34, baseAltDeg: -10, topAltDeg: 22,
-    precisionClass: 'illustrative', geographicRefId: 'stephens-courthouse',
+    id: 'walker-derrick', viewId: 'town', label: 'Walker Street derrick',
+    caption: 'Downtown Breckenridge · Oil derrick and mural',
+    centerAzDeg: 174, spanAzDeg: 16, baseAltDeg: -10, topAltDeg: 22,
+    precisionClass: 'illustrative',
     isInteractive: true, occlusionOpaque: true,
-    accessibleAction: 'Inspect Stephens County Courthouse',
+    accessibleAction: 'Inspect the Walker Street derrick',
   },
   {
     id: 'hubbard-creek-nw', viewId: 'town', label: 'Hubbard Creek (NW)',
@@ -279,8 +279,8 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
   },
   {
     id: 'west', viewId: 'town', label: 'Town', shortLabel: 'Town',
-    title: 'Look toward downtown Breckenridge and the courthouse',
-    yawDeg: 212, pitchDeg: 4, subjectId: 'burch-hotel-illust',
+    title: 'Look across Walker Street toward the bank and derrick',
+    yawDeg: 160, pitchDeg: 4, subjectId: 'burch-hotel-illust',
     fitWidthDeg: 66, fitHeightDeg: 44, centerAltDeg: 8, isPrimaryNav: true,
   },
   {
@@ -299,18 +299,18 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
   {
     id: 'burch', viewId: 'town', label: 'Burch Hotel', shortLabel: 'Burch',
     title: 'Frame the Burch Hotel crown and rooftop green B sign',
-    yawDeg: 208, pitchDeg: 11, subjectId: 'burch-hotel-illust',
+    yawDeg: 134, pitchDeg: 11, subjectId: 'burch-hotel-illust',
     fitWidthDeg: 28, fitHeightDeg: 42, centerAltDeg: 12,
   },
   {
-    id: 'courthouse', viewId: 'town', label: 'Courthouse', shortLabel: 'Courthouse',
-    title: 'Frame Stephens County Courthouse',
-    yawDeg: 240, pitchDeg: 6, subjectId: 'courthouse-west',
+    id: 'derrick', viewId: 'town', label: 'Walker Street derrick', shortLabel: 'Derrick',
+    title: 'Frame the Walker Street derrick',
+    yawDeg: 174, pitchDeg: 6, subjectId: 'walker-derrick',
     fitWidthDeg: 42, fitHeightDeg: 34, centerAltDeg: 6,
   },
   {
     id: 'lookup', viewId: 'town', label: 'Look Up', shortLabel: 'Look up',
-    title: 'Tilt skyward to 65° overhead context', yawDeg: 212, pitchDeg: 65,
+    title: 'Tilt skyward to 65° overhead context', yawDeg: 160, pitchDeg: 65,
   },
   {
     id: 'zenith', viewId: 'town', label: 'Straight Up', shortLabel: 'Zenith',
@@ -376,7 +376,7 @@ export function resolveSceneCaption(
   // Older callers may still ask for captions outside the town panorama.
   // Preserve their geographic lookup while keeping visible views independent.
   const townOffset = angularDistDeg(yawDeg, SCENE_VIEW_CENTERS.town);
-  const anchors = viewId === 'town' && townOffset > 90
+  const anchors = viewId === 'town' && (townOffset > 90 || angularDistDeg(yawDeg, 90) < 34)
     ? LEGACY_TOWN_ANCHORS
     : anchorsForView(viewId);
   const wYaw = wrap360(yawDeg);

@@ -291,7 +291,7 @@ export class SkyWindowEngine {
 
   private viewId: SceneViewId = 'town';
   private travelMode: TravelMode = readTravelMode();
-  private yawDeg = 212;
+  private yawDeg = WINDOW_CENTERS.town;
   private pitchDeg = 4;
   private zoom = 1.0;
 
@@ -525,7 +525,7 @@ export class SkyWindowEngine {
   private buildCamera(): RectilinearCamera {
     // The sky meets each painted skyline even when wide displays crop the foreground.
     const horizon = this.activeManifest?.viewId === this.viewId ? this.activeManifest.horizon : .53;
-    const frame = paintingFrame(this.width, this.height);
+    const frame = paintingFrame(this.width, this.height, this.viewId);
     const screenHorizon = (frame.y + horizon * frame.h) / this.height;
     const base = createRectilinearCamera(this.width, this.height, this.dpr, WINDOW_CENTERS[this.viewId], 0, 1);
     const pitch = horizonPitchForRatio(this.height, base.baseVFovDeg, screenHorizon);
@@ -1161,6 +1161,7 @@ export class SkyWindowEngine {
       const lstRad = gmstRadians(date) + BRECKENRIDGE_LON * (Math.PI / 180);
       const yearsSinceJ2000 = (date.valueOf() - Date.UTC(2000, 0, 1, 12, 0)) / (365.25 * 86400_000);
       this.renderer.render({
+        viewId: this.viewId,
         camera: this.currentCam,
         lighting,
         weather,
@@ -1384,7 +1385,7 @@ export class SkyWindowEngine {
     if (!img || !manifest) return;
     if (this.posterImg) this.posterImg.hidden = true;
 
-    const {x,y,w: paintW,h: paintH} = paintingFrame(w,h);
+    const {x,y,w: paintW,h: paintH} = paintingFrame(w,h,this.viewId);
     const shade = 0.46 + day * 0.54;
     ctx.save();
     ctx.filter = `brightness(${shade})`;

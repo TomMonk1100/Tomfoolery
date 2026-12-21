@@ -3,7 +3,7 @@ import { paintingFrame, clampWindowYaw, scheduledWindow, windowForAzimuth, WINDO
 
 describe('Sky window navigation', () => {
   it('maps bearings to the closest panorama across north', () => {
-    expect(WINDOW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 212, 'bridge-study': 290 });
+    expect(WINDOW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 160, 'bridge-study': 290 });
     expect(windowForAzimuth(350)).toBe('ranch');
     expect(windowForAzimuth(92)).toBe('homestead');
     expect(windowForAzimuth(208)).toBe('town');
@@ -16,7 +16,7 @@ describe('Sky window navigation', () => {
     expect(clampWindowYaw('ranch', 120, 60)).toBe(59.75);
     expect(clampWindowYaw('ranch', 240, 60)).toBe(300.25);
     expect(clampWindowYaw('bridge-study', 10, 60)).toBe(349.75);
-    expect(clampWindowYaw('town', 250, 180)).toBe(212);
+    expect(clampWindowYaw('town', 250, 180)).toBe(160);
   });
 
   it('supports stay, timed wander and daylight schedules', () => {
@@ -50,4 +50,11 @@ describe('Fixed illustration framing', () => {
     expect(rect.y+rect.h*.335).toBeGreaterThan(0);
     expect(rect.y+rect.h*.86).toBeLessThan(h);
   });
+});
+
+it.each([[375,812],[390,700],[1280,720],[2560,1080]])('keeps the B in the downtown crop at %i by %i', (w,h) => {
+  const frame = paintingFrame(w,h,'town');
+  expect(frame.x + frame.w * 388/1672).toBeGreaterThan(0);
+  expect(frame.x + frame.w * 424/1672).toBeLessThan(w);
+  expect(frame.y + frame.h * 128/940).toBeGreaterThan(0);
 });

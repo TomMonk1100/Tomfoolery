@@ -40,8 +40,10 @@ export function scheduledWindow(mode: TravelMode, elapsedMs: number, sunAltDeg: 
 // The canvas, shader and interactive details share one undistorted cover crop.
 // Favor the lower part of the painting on ultrawide screens to keep the porch
 // steps and the base of the bank visible.
-export function paintingFrame(width: number, height: number) {
+export function paintingFrame(width: number, height: number, viewId?: SceneViewId) {
   const w = Math.max(width, height * 16 / 9);
   const h = w * 9 / 16;
+  // Keep the bank and rooftop B in the portrait crop of Walker Street.
+  if (viewId === 'town') return { x: (width - w) * .245, y: (height - h) * .45, w, h };
   return { x: (width - w) / 2, y: (height - h) * .63, w, h };
 }

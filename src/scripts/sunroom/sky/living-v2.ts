@@ -7,7 +7,7 @@ import { azAltToDir, projectDirection, type RectilinearCamera } from './camera-v
 // Top-left source UV coordinates. Adjust these after the final paintings are available.
 export const LANDSCAPE_DETAILS = {
   windmill: { hub: [0.38, 0.38], baseY: 0.61 },
-  burch: { center: [0.450, 0.335], height: 0.039 },
+  burch: { center: [406/1672, 150/940], height: 43/940 },
   homestead: {
     pets: [0.50, 0.76],
     theo: [0.464, 0.794],
@@ -81,9 +81,9 @@ function sceneInkColor(sunAltDeg: number, alpha = 1): string {
 }
 
 /** Map source UV to CSS pixels exactly as the landscape shader does. */
-function landscapePoint(camera: RectilinearCamera, uv: readonly [number, number]) {
+function landscapePoint(camera: RectilinearCamera, viewId: SceneViewId, uv: readonly [number, number]) {
   const { width, height } = camera;
-  const {x: left, y: top, w: paintW, h: paintH} = paintingFrame(width, height);
+  const {x: left, y: top, w: paintW, h: paintH} = paintingFrame(width, height, viewId);
   const x = left + uv[0] * paintW;
   const y = top + uv[1] * paintH;
   return { x, y, paintW, paintH, visible: x >= -32 && x <= width + 32 && y >= -32 && y <= height + 32 };
@@ -186,7 +186,7 @@ export class LivingBreckenridgeLayer {
 
     const dayW = smooth(-2, 18, sunAltDeg);
     const nightW = 1 - smooth(-8, 1, sunAltDeg);
-    const point = (uv: readonly [number, number]) => landscapePoint(camera, uv);
+    const point = (uv: readonly [number, number]) => landscapePoint(camera, viewId, uv);
     const addTarget = (
       id: string, kind: LivingHitTarget['kind'],
       p: { x: number; y: number; visible: boolean }, radiusPx: number,
@@ -216,6 +216,26 @@ export class LivingBreckenridgeLayer {
     }
 
     if (viewId === 'town') {
+      // The paired Rose Avenue signal heads share one illustrative cycle.
+      const phase = prefersReducedMotion ? 0 : animTimeSec % 68;
+      const lens = phase < 34 ? 2 : phase < 38 ? 1 : 0;
+      const rgb = ['255,65,36', '255,183,34', '52,238,152'][lens];
+      for (const [x,y] of [[1186,487],[1336,501]]) {
+        const lamp = point([(x + lens*19.5)/1672, (y + lens*1.6)/940]);
+        if (!lamp.visible) continue;
+        const r = lamp.paintW * 3.8/1672;
+        const halo = ctx.createRadialGradient(lamp.x,lamp.y,0,lamp.x,lamp.y,r*3);
+        halo.addColorStop(0, 'rgba('+rgb+',1)');
+        halo.addColorStop(.24, 'rgba('+rgb+',.92)');
+        halo.addColorStop(.37, 'rgba('+rgb+','+(.12+.26*nightW)+')');
+        halo.addColorStop(1, 'rgba('+rgb+',0)');
+        ctx.fillStyle = halo;
+        ctx.fillRect(lamp.x-r*3,lamp.y-r*3,r*6,r*6);
+      }
+      addTarget('thurber-brick', 'landmark', point([.47,.94]), 45,
+        'Walker Street', 'Three downtown blocks are paved with Thurber brick.');
+      addTarget('walker-derrick', 'landmark', point([1003/1672,440/940]), 36,
+        'Walker Street derrick', 'A reminder of Breckenridge’s oil boom.');
       const p = point(LANDSCAPE_DETAILS.burch.center);
       const bSize = p.paintH * LANDSCAPE_DETAILS.burch.height;
       const stage1 = smooth(2.2, -0.2, sunAltDeg);
@@ -249,7 +269,8 @@ export class LivingBreckenridgeLayer {
       const start = 2 + fracHash(seed) * 10;
       const count = 1 + Math.floor(fracHash(seed + 1) * 3);
       const dir = fracHash(seed + 2) < 0.5 ? 1 : -1;
-      const height = 0.15 + fracHash(seed + 3) * 0.065;
+      const height = viewId === 'town' ? .089 + fracHash(seed + 3)*.019
+        : .15 + fracHash(seed + 3)*.065;
       const curve = 0.018 + fracHash(seed + 4) * 0.035;
       for (let i = 0; i < count; i++) {
         const local = elapsed - start - i * (0.75 + fracHash(seed + 5) * 0.8);

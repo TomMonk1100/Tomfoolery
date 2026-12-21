@@ -10,17 +10,17 @@ const out = 'public' + base;
 const W = 1672, H = 940;
 const raw = {width: W, height: H, channels: 4};
 const scenes = [
-  ['town', 212, .71], ['homestead', 90, .48], ['ranch', 0, .51], ['bridge-study', 290, .47],
+  ['town', 160, .75], ['homestead', 90, .48], ['ranch', 0, .51], ['bridge-study', 290, .47],
 ];
 
-// Measured glazing inside storefront mullions, kept clear of pedestrians,
-// hanging baskets, parked vehicles and the painted oilfield mural.
+// Walker Street, in source pixels. Keep light inside individual panes.
 const shops = [
-  [109,118,763,781], [122,130,763,781], [144,150,772,790],
-  [196,204,694,706], [216,223,695,706], [232,240,694,706],
-  [307,317,765,785], [328,336,769,787], [385,398,763,782],
-  [631,638,778,793], [1158,1165,765,786], [1184,1189,765,782],
-  [1207,1216,766,786], [1242,1246,772,785], [1278,1284,771,784],
+  [318,325,753,776], [347,352,753,779], [402,421,752,775],
+  [428,448,753,774], [489,500,750,770], [511,522,750,770],
+  [556,565,750,774], [570,581,750,774], [639,644,756,784],
+  [749,760,755,781], [816,832,755,778], [854,868,752,780],
+  [1182,1196,739,757], [1258,1268,762,797], [1299,1315,749,777],
+  [1323,1333,746,771], [1373,1380,767,800], [1520,1534,751,776],
 ];
 
 function makeMask(id, pixels) {
@@ -36,25 +36,36 @@ function makeMask(id, pixels) {
       mask[m+1] = Math.max(0,Math.min(255,(Math.min(g,b)-r+1)*15));
     }
     if (id === 'town') {
-      // Window centers measured on the north facade. Leave most offices dark.
-      const col = [765,806,833,861,888,928].findIndex(cx => Math.abs(cx-x)<6);
-      const row = [460,500,538,576,612,649,685,720].findIndex(cy => Math.abs(cy-y)<8);
-      if (row>=0 && col>=0 && (row*13 + col*7 + row*col)%11<3) {
-        // A few floor lamps, a few brighter offices. No identical lit grid.
-        mask[m] = 62 + (row*27 + col*19)%62 + Math.round((y%6)*2);
+      // The upper windows converge toward the west edge of the tower.
+      if (x>=410 && x<=624 && y>=315 && y<=699) {
+        const xs = [422,474,506,537,568,614];
+        const col = xs.findIndex(cx => Math.abs(cx-x) < 7);
+        const row = Math.round((y-328)/45);
+        const cy = 328 + row*44.8 + (x-422)*.045*(1-row/8);
+        if (col>=0 && row<=8 && Math.abs(y-cy)<10 && (row*13+col*7+row*col)%11<3) {
+          const dx=x-xs[col], dy=y-cy;
+          const lamp=Math.exp(-(((dx+(col%2?3:-3))/6)**2 + ((dy-4)/8)**2));
+          const blind=dy<((row*3+col)%7-9) ? .26 : 1;
+          mask[m] = Math.round((18 + (row*27+col*19)%28 + 43*lamp)*blind);
+        }
       }
-      if (y>690 && y<795) {
+      if (y>=738 && y<=800) {
         for (const [l,r,t,b] of shops) {
-          if (x>=l && x<=r && y>=t && y<=b) mask[m] = Math.round(32 + (l%24) + 22*(y-t)/(b-t));
-        }
-        for (const [cx,cy] of [[160,705],[1640,729]]) {
-          const d = Math.hypot(x-cx,y-cy);
-          if (d<20) mask[m] = Math.round(180*Math.exp(-d*d/20)+32*Math.exp(-d*d/170));
+          if (x>=l && x<=r && y>=t && y<=b) {
+            const glass = Math.min(1, (r-x+1)/4, (x-l+1)/4);
+            const lamp = Math.exp(-(((y-t)/(b-t)-.28)**2)*5);
+            mask[m] = Math.round((14 + l%18 + 30*lamp)*glass*(.55+Math.min(.45,g/210)));
+          }
         }
       }
-      if (y>759 && y<790 && [763,781,799,816,881,901].some(px=>Math.abs(x-px)<6)) mask[m]=40;
+      // A little spill on the recessed bank entrance and sidewalk.
+      if (x>=355 && x<636 && y>=776 && y<829) {
+        const spill = 19*Math.exp(-(((x-506)/50)**2 + ((y-806)/9)**2))
+          + 11*Math.exp(-(((x-426)/37)**2 + ((y-804)/7)**2));
+        mask[m] = Math.max(mask[m],Math.round(spill));
+      }
       // Reserve low blue for the green glass tubing of the bank sign.
-      if (x>738 && x<767 && y>295 && y<336 && g>r+18) mask[m+2]=0;
+      if (x>=388 && x<=424 && y>=128 && y<=172 && pixels[i+3]>100 && g>r+18) mask[m+2]=0;
     }
     if (id === 'homestead') {
       const lamp = Math.hypot(x-677,y-458);
@@ -83,6 +94,17 @@ for (const [id, center, horizon] of scenes) {
   });
   // Preserve sunlit slivers in water, grasses and storefronts below the skyline.
   for (let i = Math.floor((horizon+.025)*H)*W*4+3; i<art.length; i+=4) art[i]=255;
+  if (id==='town') {
+    // White lettering, awnings and headlights are paint, not sky holes.
+    for (let y=320; y<H; y++) for (let x=0; x<W; x++) {
+      const sign = x>=1453 && x<=1515 && y>=498+.12*(x-1453) && y<=518+.12*(x-1453);
+      if (sign || (x>1108 && y>580) || (x>=320 && x<=618 && y>320) ||
+          (x>=320 && y>632) || y>743) {
+        const i=(y*W+x)*4;
+        art[i]=pixels[i]; art[i+1]=pixels[i+1]; art[i+2]=pixels[i+2]; art[i+3]=255;
+      }
+    }
+  }
   if (id==='homestead') {
     const p = await loadOwnerScoutTheoCutout();
     const pets = await sharp(p.rgba,{raw:{width:p.w,height:p.h,channels:4}}).resize(216).raw().toBuffer({resolveWithObject:true});

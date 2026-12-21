@@ -2,8 +2,8 @@
   "version": "fixed-windows-2",
   "projection": "flat",
   "viewId": "town",
-  "horizon": 0.71,
-  "azMinDeg": 122,
+  "horizon": 0.75,
+  "azMinDeg": 70,
   "azSpanDeg": 180,
   "wraps360": false,
   "topAltDeg": 40,
@@ -15,7 +15,7 @@
   "albedo": "/images/sunroom/windows/town.webp",
   "mask": "/images/sunroom/windows/town-mask.png",
   "poster": "/images/sunroom/windows/town-poster.webp",
-  "albedoBytes": 345548,
-  "maskBytes": 10562,
-  "posterBytes": 93176
+  "albedoBytes": 407136,
+  "maskBytes": 13830,
+  "posterBytes": 101896
 }

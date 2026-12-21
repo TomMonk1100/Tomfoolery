@@ -44,6 +44,7 @@ export interface PanoramaAtlasSpec {
 }
 
 export interface SkyRenderFrameState {
+  viewId?: import('./landmarks').SceneViewId;
   camera: RectilinearCamera;
   lighting: SkyLighting;
   weather: ResolvedSkyWeather;
@@ -1683,7 +1684,7 @@ export function createSkyWorldRenderer(
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(atlasProg);
         bindCamUniforms(uAtlas, camera);
-        const frame = paintingFrame(camera.width, camera.height);
+        const frame = paintingFrame(camera.width, camera.height, state.viewId);
         gl.uniform4f(uAtlas.u_painting, frame.x, frame.y, frame.w, frame.h);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, atlasTex);

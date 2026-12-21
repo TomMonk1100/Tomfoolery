@@ -10,15 +10,15 @@ import { FALLBACK_SATELLITES, findUpcomingVisiblePasses } from '../../sky/satell
 
 describe('Independent sky panoramas', () => {
   it('uses the intended centers and keeps subjects in their own views', () => {
-    expect(SCENE_VIEW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 212, 'bridge-study': 290 });
+    expect(SCENE_VIEW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 160, 'bridge-study': 290 });
     for (const view of ['ranch', 'homestead', 'town', 'bridge-study'] as const) {
       expect(anchorsForView(view).length).toBeGreaterThan(0);
       expect(anchorsForView(view).every((anchor) => anchor.viewId === view)).toBe(true);
     }
     expect(resolveSceneCaption('ranch', 0, 4).anchorId).toBe('ranch-north');
     expect(resolveSceneCaption('homestead', 100, 0).anchorId).toBe('meadow-pets');
-    expect(resolveSceneCaption('town', 208, 4).anchorId).toBe('burch-hotel-illust');
-    expect(resolveSceneCaption('town', 240, 4).anchorId).toBe('courthouse-west');
+    expect(resolveSceneCaption('town', 134, 4).anchorId).toBe('burch-hotel-illust');
+    expect(resolveSceneCaption('town', 174, 4).anchorId).toBe('walker-derrick');
     expect(resolveSceneCaption('bridge-study', 290, 4).anchorId).toBe('mile-long-bridge');
     expect(CAMERA_PRESETS.filter((preset) => preset.isPrimaryNav)).toHaveLength(4);
   });

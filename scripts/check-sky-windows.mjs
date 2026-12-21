@@ -12,7 +12,7 @@ const manifestDir = path.join(publicRoot, 'images/sunroom/windows');
 const windows = [
   { id: 'ranch', center: 0, height: 940 },
   { id: 'homestead', center: 90, height: 940 },
-  { id: 'town', center: 212, height: 940 },
+  { id: 'town', center: 160, height: 940 },
   { id: 'bridge-study', center: 290, height: 940 },
 ];
 const budgets = { albedo: 2 * 1024 * 1024, mask: 512 * 1024, poster: 180 * 1024 };
@@ -121,7 +121,8 @@ async function validate({ id, center, height }) {
   const rgba = await sharp(mask.file).ensureAlpha().raw().toBuffer();
   const sample = (x,y,c=0) => rgba[(Math.floor(y/2)*mask.meta.width + Math.floor(x/2))*4+c];
   if (id === 'town') {
-    check(sample(114,770)>0 && sample(160,705)>80, 'shop glazing and lamp should light at dusk');
+    check(sample(410,760)>0 && sample(422,328)>0, 'Walker Street glazing and bank windows should light at dusk');
+    check(sample(392,146,2)===0 && sample(400,142,2)===128, 'B neon stays inside the tube');
     check(sample(834,894)===0, 'street should stay unlit');
   } else if (id === 'homestead') {
     check(sample(677,458)>180 && sample(677,458)>sample(690,458), 'porch light should taper');
