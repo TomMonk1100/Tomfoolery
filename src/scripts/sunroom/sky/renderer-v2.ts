@@ -818,13 +818,14 @@ void main() {
 
   float emissiveMask = mask.r;
   float waterMask = mask.g;
-  // Strict B=0 sentinel on Downtown (u_neonMaskEnabled == 1) marks the emerald rooftop B tubing
-  // without colliding with directional facade normals in [32..224] ([0.125..0.875]).
-  float isNeon = u_neonMaskEnabled == 1
-    ? (1.0 - smoothstep(0.02, 0.10, mask.b)) * (1.0 - smoothstep(0.02, 0.08, waterMask))
+  // Relaxed half-res B=0 spatial region gate (strictly below facade normal 78/255 = 0.306)
+  // combined with full-res painted green-tube extraction for razor-sharp 1672x940 anti-aliased neon edges.
+  float neonRegion = u_neonMaskEnabled == 1
+    ? (1.0 - smoothstep(0.06, 0.26, mask.b)) * (1.0 - smoothstep(0.02, 0.08, waterMask))
     : 0.0;
-  float tube = isNeon * u_emissiveLevel;
-  float normalBias = mix((mask.b - 0.5) * 2.0, 0.0, isNeon);
+  float atlasGreenTube = smoothstep(0.025, 0.12, tex.g - max(tex.r, tex.b * 0.82));
+  float isNeon = neonRegion * atlasGreenTube;
+  float normalBias = mix((mask.b - 0.5) * 2.0, 0.0, neonRegion);
   float porosity = mask.a;
 
   float sunAltDeg = degrees(u_sunAltRad);
@@ -932,12 +933,13 @@ void main() {
     col = mix(col, waterCol, waterMask);
   }
 
-  // Rain darkening on porous limestone, brick & dirt road
+  // Rain darkening on porous limestone, brick & dirt road + grazing Fresnel wet horizon sheen
   if (u_rainIntensity > 0.01) {
     float wet = u_rainIntensity * porosity * (1.0 - waterMask);
     col *= 1.0 - wet * 0.36;
-    // Soft wet sky sheen on horizontal stone/road
-    col += zenCol * wet * 0.08 * oneMinusSmoothstep(-25.0, -3.0, alt);
+    float roadMask = oneMinusSmoothstep(-28.0, -2.0, alt);
+    float grazingFresnel = pow(max(1.0 - abs(ray.y), 1e-5), 3.2);
+    col += mix(zenCol, horCol, 0.72) * wet * (0.10 + 0.18 * grazingFresnel) * roadMask;
   }
 
   // Soft distant horizon aerial haze (attenuated by per-scene depth u_hazeScale so foreground buildings stay crisp!)
@@ -951,20 +953,63 @@ void main() {
     col += vec3(0.18, 0.24, 0.38) * u_stormGlow * fAlign * (0.25 + 0.75 * smoothstep(0.0, 0.7, lum));
   }
 
-  // Soft warm amber window interiors with smooth per-room tungsten/amber hue variation (zero grid seams!).
-  if (emissiveMask > 0.02 && u_emissiveLevel > 0.005) {
-    float flick = 0.96 + 0.04 * sin(u_animTime * 1.4 + az * 3.1);
-    float roomSeed = surfaceNoise(artUv * vec2(18.0, 12.0));
-    vec3 tungsten = vec3(0.98, 0.60, 0.22);
-    vec3 deepAmber = vec3(0.92, 0.40, 0.09);
-    vec3 warmWhite = vec3(0.98, 0.76, 0.44);
-    vec3 roomHue = roomSeed < 0.55 ? mix(deepAmber, tungsten, roomSeed / 0.55) : mix(tungsten, warmWhite, (roomSeed - 0.55) / 0.45);
-    vec3 warmWindow = roomHue * flick;
-    col = mix(col, warmWindow, clamp(emissiveMask * u_emissiveLevel * 0.88, 0.0, 0.88));
-    col += roomHue * 0.45 * emissiveMask * u_emissiveLevel * 0.26;
+  // Physically calibrated 3-tier nocturnal lighting with zero hard cliff & zero ACES cream blowout:
+  // - Tier 1 (0..0.24): Linear amber architectural spill multiplying matte albedo (porch stone, hay, sidewalks, sills).
+  // - Tier 2 (0.16..0.86): Linear-light 2100K-2700K transmissive interior glass preserving full-res mullions & displays.
+  // - Tier 3 (0.80..1.00): Hot incandescent lantern filament core (Homestead porch bulb & Ranch barn bulb).
+  if (emissiveMask > 0.002 && u_emissiveLevel > 0.005) {
+    float flick = 0.975 + 0.025 * sin(u_animTime * 1.3 + az * 3.1);
+    float roomSeed = surfaceNoise(artUv * vec2(14.0, 14.0));
+    // True linear-light incandescent chromaticities so ACES tonemaps to rich amber/gold, never bleached cream.
+    vec3 deepAmber = vec3(0.94, 0.24, 0.026);
+    vec3 tungsten  = vec3(1.00, 0.36, 0.068);
+    vec3 warmGold  = vec3(1.00, 0.48, 0.115);
+    vec3 roomHue = roomSeed < 0.50
+      ? mix(deepAmber, tungsten, roomSeed / 0.50)
+      : mix(tungsten, warmGold, (roomSeed - 0.50) / 0.50);
+
+    // Organic dusk stagger: storefronts wake first at sunset; upper offices drift on through civil twilight.
+    float roomDelay = (1.0 - smoothstep(0.68, 0.85, artUv.y)) * 0.22 * roomSeed;
+    float roomRamp = smoothstep(roomDelay, min(1.0, roomDelay + 0.58), u_emissiveLevel);
+    float roomEmit = roomRamp * roomRamp;
+    float globalEmit = u_emissiveLevel * u_emissiveLevel;
+
+    float glassMask = smoothstep(0.16, 0.36, emissiveMask);
+
+    // Tier 1: Smooth architectural light spill onto matte surfaces (attenuates cleanly inside glass panes).
+    float spillNorm = clamp(emissiveMask / 0.24, 0.0, 1.0);
+    float spillCurve = spillNorm * spillNorm * (3.0 - 2.0 * spillNorm);
+    vec3 surfaceAlbedo = max(albedo, vec3(0.05));
+    col += surfaceAlbedo * vec3(1.15, 0.44, 0.09)
+         * (0.62 * pow(max(spillCurve, 1e-5), 1.45)) * (1.0 - glassMask * 0.85)
+         * globalEmit * flick;
+
+    // Tier 2: Transmissive interior glass modulated by full-res painted luminance (keeps mullions & silhouettes crisp).
+    if (glassMask > 0.001) {
+      float glassStrength = clamp((emissiveMask - 0.16) / 0.64, 0.0, 1.0);
+      float paintedDetail = mix(0.28, 0.98, smoothstep(0.012, 0.14, lum))
+                          * mix(0.88, 1.04, smoothstep(0.14, 0.45, lum));
+      vec3 warmWindow = roomHue * flick * paintedDetail * (0.34 + 0.54 * glassStrength);
+      col *= 1.0 - glassMask * roomEmit * 0.72;
+      col += warmWindow * glassMask * roomEmit;
+    }
+
+    // Tier 3: Hot incandescent bulb filament core (naturally warms toward gold-white under ACES).
+    float bulbCore = smoothstep(0.80, 0.98, emissiveMask);
+    if (bulbCore > 0.001) {
+      col += vec3(1.55, 0.88, 0.34) * (bulbCore * bulbCore) * globalEmit * flick;
+    }
   }
 
-  col += vec3(0.18, 2.2, 0.54) * tube;
+  // Vintage emerald neon glass wall + glowing mint-emerald filament core (full-res anti-aliased).
+  if (isNeon > 0.002 && u_emissiveLevel > 0.02) {
+    float neonOn = smoothstep(0.04, 0.68, u_emissiveLevel);
+    float neonCurve = neonOn * neonOn;
+    float filament = smoothstep(0.32, 0.74, tex.g);
+    vec3 neonCol = vec3(0.025, 1.35, 0.16) + vec3(0.18, 0.90, 0.30) * filament;
+    col += neonCol * isNeon * neonCurve;
+  }
+
   float outA = tex.a * u_landscapeOpacity;
   fragColor = vec4(max(col, vec3(0.0)) * outA * u_hdrGain, outA);
 }
@@ -1689,7 +1734,8 @@ export function createSkyWorldRenderer(
         gl.uniform1f(uAtlas.u_cloudCover, cloudCoverNorm);
         gl.uniform2f(uAtlas.u_cloudTravel, drift.x, drift.z);
 
-        const defaultEmissive = Math.max(0, Math.min(1, (2.5 - lighting.sunAlt) / 9.5));
+        const eT = Math.max(0, Math.min(1, (2.0 - lighting.sunAlt) / 8.5));
+        const defaultEmissive = eT * eT * (3 - 2 * eT);
         gl.uniform1f(uAtlas.u_emissiveLevel, state.emissiveLevel ?? defaultEmissive);
         gl.uniform1i(uAtlas.u_unlitMode, unlit);
         gl.uniform3f(uAtlas.u_rawMatteBg, bg[0], bg[1], bg[2]);

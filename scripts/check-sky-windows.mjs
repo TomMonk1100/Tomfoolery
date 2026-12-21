@@ -137,11 +137,15 @@ async function validate({ id, center, height }) {
   check(badPorosity === 0, `${id} mask has ${badPorosity} corrupted porosity pixel(s) with A<50`);
   if (id === 'town') {
     check(sample(410,760)>0 && sample(422,328)>0, 'Walker Street glazing and bank windows should light at dusk');
-    check(sample(1306,596)>0, 'Rose Ave upper-story windows should stay unclipped above y=604');
+    check(sample(494,290)>60 && sample(582,290)===0, 'Burch penthouse glass lights cleanly without brick bleed');
+    check(sample(1298,598)>25 && sample(1298,628)>55 && sample(1576,622)>55 && sample(1590,608)===0, 'Rose Ave upper windows stay unclipped on both sides of the green pole');
     check(sample(392,146,2)===0 && sample(400,142,2)===128, 'B neon stays inside the tube');
     check(sample(350,450,2)>=32 && sample(500,450,2)>=128, 'facade normals stay outside the neon sentinel');
     check(sample(834,894)===0, 'street should stay unlit');
   } else if (id === 'homestead') {
+    const albRgba = await sharp(albedo.file).ensureAlpha().raw().toBuffer();
+    const bulbAlpha = albRgba[(458 * 1672 + 677) * 4 + 3];
+    check(bulbAlpha === 255, `homestead porch lantern bulb must stay opaque (got alpha=${bulbAlpha})`);
     check(sample(677,458)>180 && sample(677,458)>sample(690,458), 'porch light should taper');
     check(sample(536,508)>sample(890,508) && sample(548,508)===0, 'porch rooms should have distinct lighting');
     check(sample(296,478)>0 && sample(304,478)===0, 'left gable window should light inside its panes');

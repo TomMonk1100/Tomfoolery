@@ -107,7 +107,7 @@ function landscapePoint(
   return { x, y, paintW, paintH, visible: x >= -32 && x <= width + 32 && y >= -32 && y <= height + 32 };
 }
 
-/** Subtle slow aviation warning beacon (steady dim ember under reduced motion). */
+/** Crisp FAA aviation warning beacon with pinpoint hot core and misty weather bloom. */
 function drawAviationBeacon(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -116,21 +116,33 @@ function drawAviationBeacon(
   nightStrength: number,
   animTimeSec: number,
   phaseOffset: number,
-  prefersReducedMotion: boolean
+  prefersReducedMotion: boolean,
+  rainIntensity = 0
 ) {
   if (nightStrength <= 0.02) return;
   const pulse = prefersReducedMotion
     ? 0.55
     : Math.pow(0.5 + 0.5 * Math.sin(animTimeSec * 1.65 + phaseOffset), 3.0);
-  const a = (0.14 + 0.76 * pulse) * nightStrength;
-  const r = Math.max(4.5, paintW * 0.0052);
-  const g = ctx.createRadialGradient(x, y, 0.5, x, y, r * 2.2);
-  g.addColorStop(0, `rgba(255, 118, 92, ${Math.min(1, a * 1.1)})`);
-  g.addColorStop(0.28, `rgba(235, 52, 42, ${a * 0.72})`);
-  g.addColorStop(1, 'rgba(210, 32, 28, 0)');
-  ctx.fillStyle = g;
+  const a = (0.14 + 0.78 * pulse) * nightStrength;
+  const r = Math.max(3.6, paintW * 0.0044);
+  const bloomR = r * 2.8 * (1 + rainIntensity * 0.55);
+  // Wide misty outer scatter
+  const outer = ctx.createRadialGradient(x, y, 0.5, x, y, bloomR);
+  outer.addColorStop(0, `rgba(255, 48, 36, ${Math.min(1, a * 0.28)})`);
+  outer.addColorStop(0.45, `rgba(225, 36, 28, ${a * 0.12})`);
+  outer.addColorStop(1, 'rgba(200, 24, 20, 0)');
+  ctx.fillStyle = outer;
   ctx.beginPath();
-  ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
+  ctx.arc(x, y, bloomR, 0, Math.PI * 2);
+  ctx.fill();
+  // Crisp pinpoint incandescent core
+  const core = ctx.createRadialGradient(x, y, 0, x, y, r * 1.25);
+  core.addColorStop(0, `rgba(255, 214, 194, ${Math.min(1, a * 1.05)})`);
+  core.addColorStop(0.24, `rgba(255, 52, 38, ${Math.min(1, a * 0.92)})`);
+  core.addColorStop(1, 'rgba(220, 32, 24, 0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.25, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -298,48 +310,170 @@ export class LivingBreckenridgeLayer {
       const phase = prefersReducedMotion ? 0 : animTimeSec % 68;
       const lens = phase < 34 ? 2 : phase < 38 ? 1 : 0;
       const rgb = ['255,65,36', '255,183,34', '52,238,152'][lens];
-      // Show a genuine wet-brick reflection when raining, and only a faint whisper on dry clear nights.
+      const coreRgb = ['255,222,208', '255,244,198', '212,255,236'][lens];
       const wetSheen = state.rainIntensity > 0.06
         ? clamp01(state.rainIntensity * (0.45 + 0.55 * nightW))
-        : nightW * 0.07;
-      for (const [x,y] of [[1186,487],[1336,501]]) {
-        const lamp = point([(x + lens*19.5)/1672, (y + lens*1.6)/940]);
-        if (!lamp.visible) continue;
-        const r = lamp.paintW * 3.8/1672;
-        const halo = ctx.createRadialGradient(lamp.x,lamp.y,0,lamp.x,lamp.y,r*3);
-        halo.addColorStop(0, 'rgba('+rgb+',1)');
-        halo.addColorStop(.24, 'rgba('+rgb+',.92)');
-        halo.addColorStop(.37, 'rgba('+rgb+','+(.12+.26*nightW)+')');
-        halo.addColorStop(1, 'rgba('+rgb+',0)');
-        ctx.fillStyle = halo;
-        ctx.fillRect(lamp.x-r*3,lamp.y-r*3,r*6,r*6);
+        : nightW * 0.05;
+      const stageNeon = smooth(2.0, -6.5, sunAltDeg);
 
-        // Perspective-elongated traffic-light reflection on wet Thurber brick street below.
-        if (wetSheen > 0.04) {
-          const brick = point([(x + lens * 19.5) / 1672, 0.918]);
-          if (brick.visible) {
-            const rx = lamp.paintW * 0.048;
-            const ry = lamp.paintH * 0.016;
-            const sg = ctx.createRadialGradient(brick.x, brick.y, 1, brick.x, brick.y, rx);
-            sg.addColorStop(0, `rgba(${rgb},${(0.14 * wetSheen).toFixed(3)})`);
-            sg.addColorStop(0.55, `rgba(${rgb},${(0.05 * wetSheen).toFixed(3)})`);
-            sg.addColorStop(1, `rgba(${rgb},0)`);
+      // Subtle warm storefront air-halation + Thurber brick street bounce (additive so overlapping pools blend cleanly).
+      if (nightW > 0.03) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const airBoost = 1 + state.rainIntensity * 0.45 + state.overcastFactor * 0.18;
+        // Restrained warm storefront air halation softening the glass-to-awning boundary
+        for (const [u, v, wF, hF, str] of [
+          [0.30, 0.815, 0.085, 0.048, 0.052],
+          [0.502, 0.818, 0.036, 0.036, 0.034],
+          [0.778, 0.820, 0.044, 0.038, 0.042],
+        ] as const) {
+          const sp = point([u, v]);
+          if (!sp.visible) continue;
+          const rx = sp.paintW * wF;
+          const ry = sp.paintH * hF;
+          const hg = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, rx));
+          hg.addColorStop(0, `rgba(255, 162, 54, ${(str * nightW * airBoost).toFixed(3)})`);
+          hg.addColorStop(0.55, `rgba(235, 128, 34, ${(str * 0.36 * nightW * airBoost).toFixed(3)})`);
+          hg.addColorStop(1, 'rgba(220, 110, 24, 0)');
+          ctx.save();
+          ctx.translate(sp.x, sp.y);
+          ctx.scale(1, ry / Math.max(1, rx));
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        // Subtle warm storefront bounce across the dark Thurber brick lane (clear & rainy nights)
+        for (const [u, rxF, str] of [
+          [0.30, 0.11, 0.062],
+          [0.21, 0.055, 0.036],
+          [0.502, 0.055, 0.038],
+          [0.778, 0.068, 0.048],
+          [0.935, 0.048, 0.026],
+        ] as const) {
+          const bp = point([u, 0.925]);
+          if (!bp.visible) continue;
+          const rx = bp.paintW * rxF;
+          const ry = bp.paintH * 0.042;
+          const bg = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, rx));
+          bg.addColorStop(0, `rgba(240, 148, 44, ${(str * nightW).toFixed(3)})`);
+          bg.addColorStop(0.6, `rgba(215, 118, 28, ${(str * 0.35 * nightW).toFixed(3)})`);
+          bg.addColorStop(1, 'rgba(190, 96, 20, 0)');
+          ctx.save();
+          ctx.translate(bp.x, bp.y);
+          ctx.scale(1, ry / Math.max(1, rx));
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Glossy vertical wet-brick specular column during rain
+          if (state.rainIntensity > 0.06) {
+            const colRx = bp.paintW * 0.022;
+            const colRy = bp.paintH * 0.062;
+            const wg = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, colRy));
+            wg.addColorStop(0, `rgba(255, 174, 68, ${(str * 2.1 * wetSheen).toFixed(3)})`);
+            wg.addColorStop(0.55, `rgba(235, 134, 38, ${(str * 0.85 * wetSheen).toFixed(3)})`);
+            wg.addColorStop(1, 'rgba(210, 108, 24, 0)');
             ctx.save();
-            ctx.translate(brick.x, brick.y);
-            ctx.scale(1, ry / Math.max(1, rx));
-            ctx.fillStyle = sg;
+            ctx.translate(bp.x, bp.y);
+            ctx.scale(colRx / Math.max(1, colRy), 1);
+            ctx.fillStyle = wg;
             ctx.beginPath();
-            ctx.arc(0, 0, rx, 0, Math.PI * 2);
+            ctx.arc(0, 0, colRy, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
         }
+        // Faint vertical emerald neon reflection on wet brick beneath the Burch B during rain
+        if (state.rainIntensity > 0.08 && stageNeon > 0.05) {
+          const np = point([406 / 1672, 0.935]);
+          if (np.visible) {
+            const nrX = np.paintW * 0.018;
+            const nrY = np.paintH * 0.056;
+            const ng = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, nrY));
+            ng.addColorStop(0, `rgba(48, 224, 128, ${(0.058 * wetSheen * stageNeon).toFixed(3)})`);
+            ng.addColorStop(1, 'rgba(24, 160, 88, 0)');
+            ctx.save();
+            ctx.translate(np.x, np.y);
+            ctx.scale(nrX / Math.max(1, nrY), 1);
+            ctx.fillStyle = ng;
+            ctx.beginPath();
+            ctx.arc(0, 0, nrY, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+        ctx.restore();
       }
-      // Subtle slow red aviation beacons on the Burch roof mast and Walker St oil derrick crown.
-      const beaconOn = smooth(2.5, -2.5, sunAltDeg);
+
+      for (const [x, y] of [[1186, 487], [1336, 501]]) {
+        const lamp = point([(x + lens * 19.5) / 1672, (y + lens * 1.6) / 940]);
+        if (!lamp.visible) continue;
+        const r = lamp.paintW * 3.8 / 1672;
+        // Wide visor-offset atmospheric scatter (shifted slightly downward by hood visor)
+        const wideR = r * 5.2 * (1 + state.rainIntensity * 0.55 + state.overcastFactor * 0.25);
+        const wide = ctx.createRadialGradient(lamp.x, lamp.y + r * 0.35, 0, lamp.x, lamp.y + r * 0.35, wideR);
+        wide.addColorStop(0, `rgba(${rgb},${(0.11 * nightW).toFixed(3)})`);
+        wide.addColorStop(0.5, `rgba(${rgb},${(0.04 * nightW).toFixed(3)})`);
+        wide.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = wide;
+        ctx.beginPath();
+        ctx.arc(lamp.x, lamp.y + r * 0.35, wideR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp luminous lens disk with hot core
+        const halo = ctx.createRadialGradient(lamp.x, lamp.y, 0, lamp.x, lamp.y, r * 2.2);
+        halo.addColorStop(0, `rgba(${coreRgb},1)`);
+        halo.addColorStop(0.22, `rgba(${rgb},0.94)`);
+        halo.addColorStop(0.45, `rgba(${rgb},${(0.14 + 0.28 * nightW).toFixed(3)})`);
+        halo.addColorStop(1, `rgba(${rgb},0)`);
+        ctx.fillStyle = halo;
+        ctx.fillRect(lamp.x - r * 2.2, lamp.y - r * 2.2, r * 4.4, r * 4.4);
+
+        // Vertically elongated specular traffic-light reflection column on wet Thurber brick courses.
+        if (wetSheen > 0.03) {
+          const brick = point([(x + lens * 19.5) / 1672, 0.935]);
+          if (brick.visible) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const rx = lamp.paintW * 0.015;
+            const ry = lamp.paintH * 0.056;
+            const sg = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, ry));
+            sg.addColorStop(0, `rgba(${rgb},${(0.17 * wetSheen).toFixed(3)})`);
+            sg.addColorStop(0.55, `rgba(${rgb},${(0.06 * wetSheen).toFixed(3)})`);
+            sg.addColorStop(1, `rgba(${rgb},0)`);
+            ctx.save();
+            ctx.translate(brick.x, brick.y);
+            ctx.scale(rx / Math.max(1, ry), 1);
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(0, 0, ry, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            // Subtle broken horizontal brick-course shimmer glints along the reflection column
+            if (state.rainIntensity > 0.06) {
+              for (let k = 0; k < 4; k++) {
+                const sway = prefersReducedMotion ? 0 : Math.sin(animTimeSec * 2.1 + k * 1.9 + x * 0.01) * 2.4;
+                const bandY = brick.y + (k - 1.5) * ry * 0.42;
+                const bandW = rx * (1.15 - Math.abs(k - 1.5) * 0.22);
+                ctx.fillStyle = `rgba(${rgb},${(0.16 * wetSheen).toFixed(3)})`;
+                ctx.beginPath();
+                ctx.ellipse(brick.x + sway, bandY, bandW, Math.max(1.2, ry * 0.05), 0, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+        }
+      }
+      // Crisp slow FAA red aviation beacons on the Burch roof mast and Walker St oil derrick crown.
+      const beaconOn = smooth(1.5, -5.5, sunAltDeg);
       LANDSCAPE_DETAILS.townBeacons.forEach((uv, idx) => {
         const bp = point(uv);
-        if (bp.visible) drawAviationBeacon(ctx, bp.x, bp.y, bp.paintW, beaconOn, animTimeSec, idx * 2.1, prefersReducedMotion);
+        if (bp.visible) drawAviationBeacon(ctx, bp.x, bp.y, bp.paintW, beaconOn, animTimeSec, idx * 2.1, prefersReducedMotion, state.rainIntensity);
       });
       addTarget('thurber-brick', 'landmark', point([.47,.94]), 45,
         'Walker Street', 'Three downtown blocks are paved with Thurber brick.');
@@ -347,20 +481,60 @@ export class LivingBreckenridgeLayer {
         'Walker Street derrick', 'A reminder of Breckenridge’s oil boom.');
       const p = point(LANDSCAPE_DETAILS.burch.center);
       const bSize = p.paintH * LANDSCAPE_DETAILS.burch.height;
-      const stage1 = smooth(2.2, -0.2, sunAltDeg);
-      const stage2 = smooth(0.4, -3.8, sunAltDeg);
-      if (p.visible && sunAltDeg <= 2.2) {
-        // The letter is painted in the artwork. Only illuminate its existing tubes.
+      if (p.visible && stageNeon > 0.01) {
+        // Two-tier saturated emerald bloom around the painted B (never washes out the dark interior loops).
         const breath = prefersReducedMotion ? 1 : 0.96 + 0.04 * Math.sin(animTimeSec * 1.15);
-        const r = bSize * (0.85 + stage2 * .65);
-        const grad = ctx.createRadialGradient(p.x, p.y, bSize * 0.08, p.x, p.y, r);
-        grad.addColorStop(0, `rgba(124, 246, 178, ${(0.1 * stage1 + 0.15 * stage2) * breath})`);
-        grad.addColorStop(0.45, `rgba(48, 206, 128, ${(0.08 * stage1 + 0.18 * stage2) * breath})`);
-        grad.addColorStop(1, 'rgba(32, 160, 102, 0)');
-        ctx.fillStyle = grad;
+        const rOuter = bSize * (2.4 + state.rainIntensity * 1.1);
+        const outerG = ctx.createRadialGradient(p.x, p.y, bSize * 0.15, p.x, p.y, rOuter);
+        outerG.addColorStop(0, `rgba(24, 185, 98, ${(0.085 * stageNeon * breath).toFixed(3)})`);
+        outerG.addColorStop(0.5, `rgba(18, 145, 76, ${(0.032 * stageNeon * breath).toFixed(3)})`);
+        outerG.addColorStop(1, 'rgba(14, 110, 60, 0)');
+        ctx.fillStyle = outerG;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, rOuter, 0, Math.PI * 2);
         ctx.fill();
+
+        const rInner = bSize * 1.05;
+        const innerG = ctx.createRadialGradient(p.x, p.y, bSize * 0.10, p.x, p.y, rInner);
+        innerG.addColorStop(0, `rgba(42, 232, 126, ${(0.16 * stageNeon * breath).toFixed(3)})`);
+        innerG.addColorStop(0.55, `rgba(28, 195, 108, ${(0.08 * stageNeon * breath).toFixed(3)})`);
+        innerG.addColorStop(1, 'rgba(20, 140, 82, 0)');
+        ctx.fillStyle = innerG;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rInner, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Emerald neon spill clipped strictly BELOW the perspective parapet roofline (zero left-sky wedge).
+        const roofPt = point([412 / 1672, 190 / 940]);
+        const pL = point([336 / 1672, 218 / 940]);
+        const pC = point([384 / 1672, 177 / 940]);
+        const pR = point([560 / 1672, 185 / 940]);
+        if (roofPt.visible && pC.visible) {
+          const rx = bSize * 1.75;
+          const ry = bSize * 0.72;
+          const wetMetal = 1 + state.rainIntensity * 0.45;
+          const pBotY = roofPt.y + ry * 2.2;
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(pL.x, pL.y);
+          ctx.lineTo(pC.x, pC.y);
+          ctx.lineTo(pR.x, pR.y);
+          ctx.lineTo(pR.x, pBotY);
+          ctx.lineTo(pL.x, pBotY);
+          ctx.closePath();
+          ctx.clip();
+          const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, rx));
+          rg.addColorStop(0, `rgba(56, 224, 134, ${(0.18 * stageNeon * breath * wetMetal).toFixed(3)})`);
+          rg.addColorStop(0.55, `rgba(28, 178, 98, ${(0.07 * stageNeon * breath * wetMetal).toFixed(3)})`);
+          rg.addColorStop(1, 'rgba(18, 128, 74, 0)');
+          ctx.translate(roofPt.x, roofPt.y);
+          ctx.scale(1, ry / Math.max(1, rx));
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(0, 0, rx, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
       addTarget('burch-neon-b', 'sign', p, Math.max(24, bSize),
         'Burch Hotel Neon B', sunAltDeg < -2 ? 'Emerald rooftop sign glowing for evening' : 'First National Bank on Walker Street');
@@ -499,7 +673,7 @@ export class LivingBreckenridgeLayer {
       const { road, waterTowerBeacon } = LANDSCAPE_DETAILS.bridge;
       const wt = point(waterTowerBeacon);
       if (wt.visible) {
-        drawAviationBeacon(ctx, wt.x, wt.y, wt.paintW, smooth(2.5, -2.5, sunAltDeg), animTimeSec, 1.1, prefersReducedMotion);
+        drawAviationBeacon(ctx, wt.x, wt.y, wt.paintW, smooth(2.5, -2.5, sunAltDeg), animTimeSec, 1.1, prefersReducedMotion, state.rainIntensity);
       }
       addTarget('hubbard-creek', 'landmark', point([.79,.76]), 30, 'Hubbard Creek', 'Watch the quiet water for an occasional fish rise.');
       // One distant vehicle at a time, with a variable quiet interval between trips.
@@ -536,7 +710,7 @@ export class LivingBreckenridgeLayer {
             const rx = Math.max(2.4, unit * (3.2 + frac * 2.8));
             const ry = Math.max(1.0, unit * 0.75);
             const drawStreak = (cx: number, cy: number, rgbStr: string, alpha: number) => {
-              const g = ctx.createRadialGradient(cx, cy, 0.2, cx, cy, rx);
+              const g = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, rx));
               g.addColorStop(0, `rgba(${rgbStr},${alpha.toFixed(3)})`);
               g.addColorStop(1, `rgba(${rgbStr},0)`);
               ctx.save();
