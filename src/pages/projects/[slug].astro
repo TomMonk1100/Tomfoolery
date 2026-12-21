@@ -118,12 +118,12 @@ function fmt(date: Date) {
     <EntryTrail
       ariaLabel="More from the workshop"
       newer={newerEntry ? {
-        href: `/projects/${newerEntry.id}`,
+        href: `/projects/${newerEntry.id}/`,
         eyebrow: 'Newer in Projects',
         title: newerEntry.data.title,
       } : null}
       older={olderEntry ? {
-        href: `/projects/${olderEntry.id}`,
+        href: `/projects/${olderEntry.id}/`,
         eyebrow: 'Older in Projects',
         title: olderEntry.data.title,
       } : null}

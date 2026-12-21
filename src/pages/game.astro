@@ -158,6 +158,13 @@ import Layout from '../layouts/Layout.astro';
     background: #101922;
     box-shadow: 0 24px 64px rgba(2, 6, 16, 0.65), 0 1px 0 rgba(255, 245, 224, 0.08) inset;
   }
+
+  /* Fix 2: Leaderboard and achievements use site theme utilities (text-ink, text-muted, bg-surface-2)
+     that flip with circadian themes, but the panel is always dark navy. Override these to use
+     the panel's own palette so content is readable in all themes. */
+  .mission-ready .text-ink { color: #FFF7E8; }
+  .mission-ready .text-muted { color: #A6B8D4; }
+  .mission-ready .bg-surface-2 { background-color: rgba(7, 11, 24, 0.6); }
   .mission-ready--dock { margin: 2.2rem auto auto !important; }
   .mission-ready h2, .mission-lesson h2 { margin: .32rem 0 .45rem; color: #FFF7E8; font: 700 clamp(1.55rem, 4.2vw, 2.25rem)/.98 "Space Grotesk Variable", sans-serif; letter-spacing: -0.02em; }
   .mission-ready p:not(.mission-kicker), .mission-lesson li { color: #C4D1E6; font-size: .86rem; line-height: 1.48; }

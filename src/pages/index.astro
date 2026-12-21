@@ -141,7 +141,7 @@ const tweetYearsArr = tweetsMeta.years && tweetsMeta.years.length > 0
 
       <div class="editorial-notes__grid">
         {currentNotes.map((item) => item.entry && (
-          <a href={`${item.hrefBase}/${item.entry.id}`} class="editorial-note reveal">
+          <a href={`${item.hrefBase}/${item.entry.id}/`} class="editorial-note reveal">
             <span class="editorial-note__meta">
               <span class="editorial-note__badge">{item.section}</span>
               <time datetime={item.entry.data[item.key]?.toISOString()}>{monthYear(item.entry.data[item.key])}</time>

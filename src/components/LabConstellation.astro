@@ -199,7 +199,7 @@ const { nodes, wings } = Astro.props;
       if (metaEl) metaEl.textContent = `№ ${n.num} · ${n.wingLabel} · ${n.kind}`;
       if (titleEl) titleEl.textContent = n.title;
       if (summaryEl) summaryEl.textContent = n.summary;
-      if (linkEl) linkEl.href = `/projects/${n.id}`;
+      if (linkEl) linkEl.href = `/projects/${n.id}/`;
     }
 
     function stepPhysics(): number {
@@ -403,7 +403,7 @@ const { nodes, wings } = Astro.props;
 
     canvas.addEventListener('pointerup', (e) => {
       if (dragging && !dragMoved) {
-        window.location.assign(`/projects/${dragging.id}`);
+        window.location.assign(`/projects/${dragging.id}/`);
       }
       dragging = null;
       if (canvas.hasPointerCapture(e.pointerId)) {
@@ -438,7 +438,7 @@ const { nodes, wings } = Astro.props;
         drawFrame();
       } else if ((e.key === 'Enter' || e.key === ' ') && hovered) {
         e.preventDefault();
-        window.location.assign(`/projects/${hovered.id}`);
+        window.location.assign(`/projects/${hovered.id}/`);
       } else if (e.key === 'Escape') {
         hovered = null;
         showCard(null);

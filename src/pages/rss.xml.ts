@@ -63,7 +63,7 @@ export const GET: APIRoute = async ({ site, url }) => {
       })),
     ...projectEntries.map((entry) => ({
       title: entry.data.title,
-      link: new URL(`/projects/${entry.id}`, origin).toString(),
+      link: new URL(`/projects/${entry.id}/`, origin).toString(),
       pubDate: entry.data.date,
       description: entry.data.summary,
       category: 'Projects',

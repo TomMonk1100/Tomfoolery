@@ -128,7 +128,7 @@ export const GET: APIRoute = async () => {
         id: `lab-${p.id}`,
         title: p.data.title,
         section: 'Lab',
-        href: `/projects/${p.id}`,
+        href: `/projects/${p.id}/`,
         summary: p.data.summary,
         keywords: `${p.id} ${p.data.kind} ${(p.data as Record<string, unknown>).wing ?? ''} pip lab simulation interactive`,
       })),

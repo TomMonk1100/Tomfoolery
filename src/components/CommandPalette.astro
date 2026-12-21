@@ -114,7 +114,7 @@ const projectCount = (await getCollection('projects')).length;
       id: 'act-random-pip',
       title: "🎲 Surprise me: random Pip's Library toy",
       section: 'Surprise',
-      href: '/projects/fireflies',
+      href: '/projects/fireflies/',
       summary: "Jump straight into one of Pip's most playable visual toys.",
       keywords: 'random lucky surprise pip toy project simulation play',
       action: () => {
@@ -135,7 +135,7 @@ const projectCount = (await getCollection('projects')).length;
           'night-garden',
         ];
         const pick = favorites[Math.floor(Math.random() * favorites.length)];
-        navigate(`/projects/${pick}`);
+        navigate(`/projects/${pick}/`);
       },
     },
     {

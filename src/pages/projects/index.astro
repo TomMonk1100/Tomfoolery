@@ -223,7 +223,7 @@ const roomPieces = entries.map((e) => ({
   summary: e.data.summary,
   image: e.data.image ?? null,
   imageAlt: e.data.imageAlt ?? e.data.title,
-  href: `/projects/${e.id}`,
+  href: `/projects/${e.id}/`,
   search: searchText(e),
 }));
 const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
@@ -735,7 +735,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
                 <p class="room-card__meta">№ {specimenNo.get(featured.id)} · {kindLabel[featured.data.kind]} · {fmtMonth(featured.data.date)} · {wingById.get(wingOf(featured))?.label}</p>
                 <h3>{featured.data.title}</h3>
                 <p class="room-feature__summary">{featured.data.summary}</p>
-                <a class="room-feature__open" href={`/projects/${featured.id}`}>Open the piece <span aria-hidden="true">→</span></a>
+                <a class="room-feature__open" href={`/projects/${featured.id}/`}>Open the piece <span aria-hidden="true">→</span></a>
               </article>
               <p class="room-sheet__note">The keystone is also shelved with its own bench — Critical Points — and counted there like everything else in the room.</p>
             </section>
@@ -744,7 +744,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
             <ul class="room-cards">
               {bench.map((entry) => (
                 <li>
-                  <a class="room-card" href={`/projects/${entry.id}`}>
+                  <a class="room-card" href={`/projects/${entry.id}/`}>
                     {entry.data.image
                       ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
                       : <span class="room-card__nopic">{kindLabel[entry.data.kind]}</span>}
@@ -764,7 +764,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
               <ul class="room-cards">
                 {pieces.map((entry) => (
                   <li>
-                    <a class="room-card" href={`/projects/${entry.id}`}>
+                    <a class="room-card" href={`/projects/${entry.id}/`}>
                       {entry.data.image
                         ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
                         : <span class="room-card__nopic">{kindLabel[entry.data.kind]}</span>}
@@ -825,7 +825,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
           </div>
           <div class="lab-keystone__copy">
             <p class="lab-kicker">The keystone · {kindLabel[featured.data.kind]}</p>
-            <h2><a href={`/projects/${featured.id}`}>{featured.data.title}</a></h2>
+            <h2><a href={`/projects/${featured.id}/`}>{featured.data.title}</a></h2>
             <p class="lab-keystone__meta">№ {specimenNo.get(featured.id)} · {fmtMonth(featured.data.date)} · {wingById.get(wingOf(featured))?.label}</p>
             <p class="lab-keystone__summary">{featured.data.summary}</p>
             <span class="lab-open" aria-hidden="true">Open the piece <span aria-hidden="true">→</span></span>
@@ -845,7 +845,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
                   </div>
                   <div class="lab-mini__body">
                     <p class="lab-mini__meta">№ {specimenNo.get(entry.id)} · {wingById.get(wingOf(entry))?.label}</p>
-                    <h3><a href={`/projects/${entry.id}`}>{entry.data.title}</a></h3>
+                    <h3><a href={`/projects/${entry.id}/`}>{entry.data.title}</a></h3>
                     <p class="lab-mini__date">{fmtMonth(entry.data.date)} · {kindLabel[entry.data.kind]}</p>
                   </div>
                 </article>
@@ -910,7 +910,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
                 </div>
                 <div class="lab-card__body">
                   <p class="lab-card__meta"><span>№ {specimenNo.get(entry.id)}</span><span>{kindLabel[entry.data.kind]}</span><span class="lab-card__date">{fmtMonth(entry.data.date)}</span></p>
-                  <h3><a href={`/projects/${entry.id}`}>{entry.data.title}</a></h3>
+                  <h3><a href={`/projects/${entry.id}/`}>{entry.data.title}</a></h3>
                   <p class="lab-card__summary">{entry.data.summary}</p>
                   <span class="lab-open" aria-hidden="true">Open the piece <span aria-hidden="true">→</span></span>
                 </div>
@@ -939,7 +939,7 @@ const roomJson = JSON.stringify(roomPieces).replace(/</g, '\\u003c');
                 </div>
                 <div class="lab-card__body">
                   <p class="lab-card__meta"><span>№ {specimenNo.get(entry.id)}</span><span>{kindLabel[entry.data.kind]}</span><span class="lab-card__date">{fmtMonth(entry.data.date)}</span></p>
-                  <h3><a href={`/projects/${entry.id}`}>{entry.data.title}</a></h3>
+                  <h3><a href={`/projects/${entry.id}/`}>{entry.data.title}</a></h3>
                   <p class="lab-card__summary">{entry.data.summary}</p>
                   <span class="lab-open" aria-hidden="true">Open the piece <span aria-hidden="true">→</span></span>
                 </div>

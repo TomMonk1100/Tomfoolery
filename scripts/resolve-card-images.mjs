@@ -268,8 +268,27 @@ async function main() {
       cards = await fetchJson(`${RAW_BASE}/cards/en/${encodeURIComponent(setObj.id)}.json`);
     }
     if (!Array.isArray(cards)) {
-      const res = await fetchJson(`https://api.pokemontcg.io/v2/cards?q=set.id:${encodeURIComponent(setObj.id)}&pageSize=250`);
-      if (Array.isArray(res?.data)) cards = res.data;
+      // Paginate the API fallback to avoid silently truncating sets over 250 cards.
+      // Request pages until accumulated count reaches totalCount or a page returns <250 entries.
+      const pageSize = 250;
+      let allCards = [];
+      let page = 1;
+      let totalCount = Infinity;
+      
+      while (allCards.length < totalCount) {
+        const res = await fetchJson(`https://api.pokemontcg.io/v2/cards?q=set.id:${encodeURIComponent(setObj.id)}&pageSize=${pageSize}&page=${page}`);
+        if (!res || !Array.isArray(res.data)) break;
+        
+        allCards = allCards.concat(res.data);
+        totalCount = res.totalCount || Infinity;
+        
+        // If the page returned fewer than pageSize entries, we've reached the end
+        if (res.data.length < pageSize) break;
+        page++;
+      }
+      
+      // Keep existing behavior: if no usable data, cards stays null
+      if (allCards.length > 0) cards = allCards;
     }
     if (Array.isArray(cards)) cardsBySetId.set(setObj.id, cards);
   });
