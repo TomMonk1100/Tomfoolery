@@ -1,3 +1,4 @@
+import { solarStudyRange } from './solar-study';
 /**
  * DOM UI Controller binding `<SkyWindow />` (`inline` theater + `/sky/` standalone)
  * to `SkyWindowEngine` (v2).
@@ -293,11 +294,18 @@ function mountSkyWindow(root: HTMLElement): () => void {
   };
 
   let lastIssKey = '';
-  let lastPlanetKey = '';
+  let lastPlanetKey: string | undefined;
+  let lastWeatherKey = '';
+  let lightDate = '';
   let displayedView: SkyEngineUiSnapshot['viewId'] | null = null;
+  let pending: SceneViewId | null = null;
   let displayedTravel: TravelMode | null = null;
 
   const renderUi = (snap: SkyEngineUiSnapshot) => {
+    if (pending !== snap.pendingView) {
+      pending = snap.pendingView;
+      for (const b of viewButtons) b.setAttribute('aria-busy', String(b.dataset.skyViewBtn === pending));
+    }
     if (displayedView !== snap.viewId) {
       displayedView = snap.viewId;
       root.dataset.skyActiveView = snap.viewId;
@@ -351,11 +359,24 @@ function mountSkyWindow(root: HTMLElement): () => void {
     }
 
     // Scrubber readout (integer minute, DST-aware label)
-    if (scrubInput && document.activeElement !== scrubInput) {
-      const parts = getZoneWallParts(new Date(), BRECKENRIDGE_TZ);
-      if (snap.timeMode === 'live') {
-        scrubInput.value = String(parts.hour * 60 + parts.minute);
+    if (scrubInput) {
+      const now = new Date();
+      const today = getZoneWallParts(now, BRECKENRIDGE_TZ);
+      const dayKey = [today.year, today.month, today.day].join('/');
+      if (dayKey !== lightDate) {
+        lightDate = dayKey;
+        for (const kind of ['sunrise', 'sunset'] as const) {
+          const { from } = solarStudyRange(now.valueOf(), kind);
+          const time = from + (kind === 'sunrise' ? 45 : 50) * 60_000;
+          const local = getZoneWallParts(new Date(time), BRECKENRIDGE_TZ);
+          scrubInput.style.setProperty(kind === 'sunrise' ? '--rise' : '--set', ((local.hour*60+local.minute)/1435*100)+'%');
+          const button = q(`[data-sky-timelapse-btn="${kind}"]`);
+          if (button) button.title = 'Preview ' + kind + ' around ' + formatLocalTime(time) + ' in this view';
+        }
       }
+      const step = Math.min(1435, Math.round(snap.minutesLocal / 5) * 5);
+      if (scrubInput.valueAsNumber !== step) scrubInput.valueAsNumber = step;
+      scrubInput.setAttribute('aria-valuetext', snap.localTimeText + ' ' + snap.tzAbbr);
     }
     if (scrubReadout) {
       scrubReadout.textContent = `${snap.localTimeText} ${snap.tzAbbr} · ${snap.phaseLabel}`;
@@ -370,7 +391,9 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (wxAgeEl) {
       wxAgeEl.textContent = snap.weatherEffectiveIsLive ? snap.weatherAgeText : 'Light study mode';
     }
-    if (wxGridEl) {
+    const weatherKey = [snap.weatherEffectiveIsLive, snap.weatherSnapshot?.observedAtMs, snap.moonPhaseText, Math.round(snap.moonFrac*100)].join('|');
+    if (wxGridEl && weatherKey !== lastWeatherKey) {
+      lastWeatherKey = weatherKey;
       wxGridEl.replaceChildren();
       if (snap.weatherSnapshot && snap.weatherEffectiveIsLive) {
         const ws = snap.weatherSnapshot;
@@ -458,6 +481,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     posterImg,
     surfaceMode: variant === 'standalone' ? 'standalone' : 'inline',
     onUiUpdate: renderUi,
+    onViewError: view => showToast(`Couldn’t load ${VIEW_LABELS[view]}. Select it again to retry.`),
   });
 
   populateFieldNotes();
@@ -491,11 +515,12 @@ function mountSkyWindow(root: HTMLElement): () => void {
   }, { signal });
 
   liveBtn?.addEventListener('click', () => engine.returnToLive(), { signal });
-  q('[data-sky-timelapse-btn]')?.addEventListener('click', () => {
-    closeToolsToScene();
-    engine.setPaused(false);
-    engine.watchLastLight();
-  }, { signal });
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sky-timelapse-btn]')) {
+    button.addEventListener('click', () => {
+      closeToolsToScene();
+      engine.watchLight(button.dataset.skyTimelapseBtn === 'sunrise' ? 'sunrise' : 'sunset');
+    }, { signal });
+  }
   pauseBtn?.addEventListener('click', () => {
     const isPaused = pauseBtn.getAttribute('aria-pressed') === 'true';
     engine.setPaused(!isPaused);

@@ -755,10 +755,27 @@ uniform float u_stormGlow;
 uniform float u_stormGlowAzRad;
 uniform float u_rainIntensity;
 uniform float u_animTime;
+uniform float u_cloudCover;
+uniform float u_windDirRad;
 uniform float u_emissiveLevel;
 uniform int u_unlitMode;
 uniform vec3 u_rawMatteBg;
 uniform float u_hdrGain;
+
+// Smooth, nonperiodic value noise for small water slopes and broad cloud shadows.
+float surfaceHash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float surfaceNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(surfaceHash(i), surfaceHash(i + vec2(1.0, 0.0)), f.x),
+             mix(surfaceHash(i + vec2(0.0, 1.0)), surfaceHash(i + vec2(1.0)), f.x), f.y);
+}
 
 vec3 sampleSkyLutSimple(vec3 dir) {
   float az = atan(dir.x, dir.z);
@@ -834,6 +851,16 @@ void main() {
   albedo = mix(albedo, vec3(lum * 0.95, lum * 0.98, lum * 1.04), ocDesat * 0.34);
   lightCol *= mix(1.0, 0.66, u_overcast * (0.7 * dayW + 0.45 * goldW));
 
+  // A broad, slowly drifting shadow softens direct daylight under broken cloud.
+  // Direction-space coordinates keep the illumination attached to the panorama.
+  float brokenCloud = smoothstep(0.04, 0.32, u_cloudCover) * (1.0 - u_overcast);
+  if (brokenCloud * dayW > 0.01) {
+    vec2 wind = vec2(-sin(u_windDirRad), -cos(u_windDirRad));
+    vec2 cloudPos = ray.xz * 2.6 + ray.y * vec2(2.1, 1.3);
+    float cloudShade = surfaceNoise(cloudPos - wind * u_animTime * 0.012);
+    lightCol *= 1.0 - 0.19 * brokenCloud * dayW * smoothstep(0.30, 0.76, cloudShade);
+  }
+
   vec3 col = albedo * lightCol;
 
   // Gentle warm rim glow on tall silhouettes facing low sunset sun
@@ -842,12 +869,18 @@ void main() {
 
   // Dynamic water shading (NO baked bright noon sparkles!)
   if (waterMask > 0.04) {
-    float waveA = sin(az * 3.8 + alt * 26.0 - u_animTime * 2.1);
-    float waveB = sin(az * 7.2 - alt * 44.0 + u_animTime * 1.45);
-    float ripple = (waveA * 0.6 + waveB * 0.4) * (0.015 + u_rainIntensity * 0.018);
-
-    // Reflect sky ray across perturbed horizontal water normal
-    vec3 reflDir = normalize(vec3(ray.x + ripple, max(0.02, -ray.y + 0.04 + abs(ripple) * 0.6), ray.z));
+    // Project onto a horizontal plane. Two advected noise fields give irregular
+    // wavelets without the parallel highlight bands of angular sine waves.
+    float grazing = max(-ray.y, 0.10);
+    vec2 waterPos = ray.xz / grazing;
+    vec2 drift = vec2(0.035, 0.018) * u_animTime;
+    float slopeX = surfaceNoise(waterPos * vec2(1.8, 4.2) - drift) - 0.5;
+    float slopeZ = surfaceNoise(waterPos * vec2(2.6, 5.1) + drift * 0.8 + vec2(9.3, 4.7)) - 0.5;
+    float slopeStrength = (0.075 + u_rainIntensity * 0.065) * mix(0.45, 1.0, smoothstep(0.02, 0.22, -ray.y));
+    vec3 waterNormal = normalize(vec3(slopeX * slopeStrength, 1.0, slopeZ * slopeStrength));
+    vec3 reflDir = reflect(ray, waterNormal);
+    reflDir.y = max(reflDir.y, 0.02);
+    reflDir = normalize(reflDir);
     vec3 reflCol = sampleSkyLutSimple(reflDir);
 
     // Schlick Fresnel (gentle at grazing reservoir angle)
@@ -858,18 +891,16 @@ void main() {
     vec3 reflectedSky = mix(waterBase, reflCol * 0.85, fresnel);
     vec3 waterCol = mix(col, reflectedSky, 0.21 + goldW * 0.28 + nightW * 0.18);
 
-    // Directional anisotropic rippled Sun & Moon glitter paths (strictly ZERO at night without Moon!)
+    // A soft reflection and a restrained glint follow the perturbed normal.
     float sunVisWater = smoothstep(-3.0, 5.0, sunAltDeg) * (1.0 - u_overcast * 0.82);
-    float azDiffSun = cos(radians(az) - u_sunAzRad);
-    float glitterSun = pow(max(azDiffSun, 0.0), 10.0) * exp(-sq((alt + 4.5) / 8.5)) * (0.65 + 0.35 * sin(alt * 32.0 + u_animTime * 2.2));
     vec3 sunRefl = normalize(vec3(sunDir.x, max(0.02, sunDir.y), sunDir.z));
-    float specSun = (pow(max(dot(reflDir, sunRefl), 0.0), 36.0) + glitterSun * 0.52) * sunVisWater;
-    waterCol += mix(vec3(1.55, 0.56, 0.14), vec3(1.5, 1.4, 1.15), dayW) * specSun * 1.10;
+    float sunAlign = max(dot(reflDir, sunRefl), 0.0);
+    float specSun = (pow(sunAlign, 48.0) * 0.34 + pow(sunAlign, 180.0) * 0.26) * sunVisWater;
+    waterCol += mix(vec3(1.55, 0.56, 0.14), vec3(1.5, 1.4, 1.15), dayW) * specSun;
 
-    float azDiffMoon = cos(radians(az) - u_moonAzRad);
-    float glitterMoon = pow(max(azDiffMoon, 0.0), 10.0) * exp(-sq((alt + 4.5) / 8.5)) * (0.65 + 0.35 * sin(alt * 28.0 - u_animTime * 1.5));
-    float moonSpec = (pow(max(dot(reflDir, normalize(vec3(moonDir.x, max(0.02, moonDir.y), moonDir.z))), 0.0), 32.0) + glitterMoon * 0.48) * moonVis * nightW * (1.0 - u_overcast * 0.82);
-    waterCol += vec3(0.55, 0.68, 0.90) * moonSpec * 0.95;
+    float moonAlign = max(dot(reflDir, normalize(vec3(moonDir.x, max(0.02, moonDir.y), moonDir.z))), 0.0);
+    float moonSpec = (pow(moonAlign, 40.0) * 0.34 + pow(moonAlign, 130.0) * 0.20) * moonVis * nightW * (1.0 - u_overcast * 0.82);
+    waterCol += vec3(0.55, 0.68, 0.90) * moonSpec;
 
     col = mix(col, waterCol, waterMask);
   }
@@ -1255,7 +1286,7 @@ export function createSkyWorldRenderer(
       'u_useRgbm', 'u_hasMask',
       'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
       'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
-      'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_emissiveLevel',
+      'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_windDirRad', 'u_emissiveLevel',
       'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
     ]);
     uPost = cacheUniforms(postProg, [
@@ -1671,6 +1702,8 @@ export function createSkyWorldRenderer(
         gl.uniform1f(uAtlas.u_stormGlowAzRad, state.stormGlowAzDeg * d2r);
         gl.uniform1f(uAtlas.u_rainIntensity, rainIntensity);
         gl.uniform1f(uAtlas.u_animTime, state.prefersReducedMotion ? 0 : state.animTimeSec);
+        gl.uniform1f(uAtlas.u_cloudCover, cloudCoverNorm);
+        gl.uniform1f(uAtlas.u_windDirRad, windDirRad);
 
         const defaultEmissive = Math.max(0, Math.min(1, (2.5 - lighting.sunAlt) / 9.5));
         gl.uniform1f(uAtlas.u_emissiveLevel, state.emissiveLevel ?? defaultEmissive);

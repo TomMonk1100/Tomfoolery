@@ -118,6 +118,17 @@ async function validate({ id, center, height }) {
   check(albedo.meta.width === 1672 && albedo.meta.height === height && albedo.meta.hasAlpha,
     'albedo must have expected dimensions and alpha');
   check(mask.meta.width === 836 && mask.meta.height === height / 2, 'mask must be half-resolution');
+  const rgba = await sharp(mask.file).ensureAlpha().raw().toBuffer();
+  const sample = (x,y,c=0) => rgba[(Math.floor(y/2)*mask.meta.width + Math.floor(x/2))*4+c];
+  if (id === 'town') {
+    check(sample(114,770)>0 && sample(160,705)>80, 'shop glazing and lamp should light at dusk');
+    check(sample(834,894)===0, 'street should stay unlit');
+  } else if (id === 'homestead') {
+    check(sample(677,458)>180 && sample(677,458)>sample(690,458), 'porch light should taper');
+    check(sample(536,508)>sample(890,508) && sample(548,508)===0, 'porch rooms should have distinct lighting');
+  } else if (id === 'bridge-study') {
+    check(sample(980,720,1)>0 && sample(740,550,1)===0, 'water reflection must avoid the deck');
+  }
   check(poster.meta.width === 1280 && poster.meta.height === 720, 'poster must be 1280×720');
   check(manifest.projection === 'flat' && manifest.horizon > .4 && manifest.horizon < .8,
     'expected a flat illustration with a calibrated horizon');

@@ -1,3 +1,4 @@
+import { nextSunTransition, solarStudyRange } from './solar-study';
 /**
  * Unified Breckenridge Sky Window Engine (v2) — Phases 4, 5, 6, 7 & 8.
  *
@@ -100,6 +101,8 @@ export interface TonightEventRow {
 
 export interface SkyEngineUiSnapshot {
   viewId: SceneViewId;
+  pendingView: SceneViewId | null;
+  minutesLocal: number;
   travelMode: TravelMode;
   yawDeg: number;
   pitchDeg: number;
@@ -150,6 +153,7 @@ export interface SkyEngineOptions {
   posterImg?: HTMLImageElement | null;
   surfaceMode: InteractionSurfaceMode;
   initialView?: SceneViewId;
+  onViewError?: (view: SceneViewId) => void;
   onUiUpdate: (snap: SkyEngineUiSnapshot) => void;
   onDiscoveryNote?: (note: FieldNoteEntry) => void;
 }
@@ -230,26 +234,6 @@ function loadImg(url: string): Promise<HTMLImageElement> {
   });
 }
 
-function computeNextSunTransitionLabel(nowMs: number): string {
-  const stepMs = 10 * 60_000;
-  const curAlt = sunPosition(new Date(nowMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
-  const rising =
-    sunPosition(new Date(nowMs + 15 * 60_000), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude >= curAlt;
-  for (let i = 1; i <= 144; i++) {
-    const t = nowMs + i * stepMs;
-    const alt = sunPosition(new Date(t), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
-    if (curAlt > -0.83 && alt <= -0.83) {
-      return `Sunset ${formatLocalTime(t)}`;
-    }
-    if (curAlt <= -0.83 && alt > -0.83) {
-      return `Sunrise ${formatLocalTime(t)}`;
-    }
-    if (curAlt > -6 && alt <= -6 && !rising) {
-      return `Dusk ends ${formatLocalTime(t)}`;
-    }
-  }
-  return rising ? 'Daylight approaching' : 'Night settling in';
-}
 
 /**
  * Compute planets for the upcoming evening -> following dawn strictly (NEVER mixes past 5:30 AM!).
@@ -283,6 +267,7 @@ function scanUpcomingNightPlanets(
 }
 
 export class SkyWindowEngine {
+  private readonly onViewError?: (view: SceneViewId) => void;
   private readonly host: HTMLElement;
   private readonly glCanvas: HTMLCanvasElement;
   private readonly livingCanvas: HTMLCanvasElement;
@@ -354,6 +339,7 @@ export class SkyWindowEngine {
   private cachedNextEventMinute = -1;
   private timelapseActive = false;
   private timelapseStartMs = 0;
+  private timelapsePausedAtMs: number | null = null;
   private timelapseFromUtcMs = 0;
   private timelapseToUtcMs = 0;
   private konamiSeq = 0;
@@ -367,6 +353,7 @@ export class SkyWindowEngine {
 
   constructor(opts: SkyEngineOptions) {
     this.host = opts.host;
+    this.onViewError = opts.onViewError;
     this.glCanvas = opts.glCanvas;
     this.livingCanvas = opts.livingCanvas;
     this.posterImg = opts.posterImg ?? null;
@@ -383,6 +370,7 @@ export class SkyWindowEngine {
         (e) => {
           this.prefersReducedMotion = e.matches;
           this.clock.setMotionPolicy(e.matches ? 'reduced' : 'full');
+          this.syncTravelTimer();
           this.scheduler.setReducedMotion(e.matches);
           this.scheduler.invalidate(0);
         },
@@ -392,6 +380,7 @@ export class SkyWindowEngine {
 
     // Remember only the selected scene. Its composition is always fixed.
     const saved = readSavedChair();
+    if (opts.initialView) this.travelMode = 'stay';
     this.viewId = opts.initialView ?? saved?.viewId ?? 'town';
     this.yawDeg = WINDOW_CENTERS[this.viewId];
     this.zoom = 1;
@@ -626,9 +615,11 @@ export class SkyWindowEngine {
         if (this.travelPausedAtMs !== null) this.travelPausedAtMs = this.wanderStartedMs;
       }
       this.scheduler.invalidate(250);
+      this.emitUi(true);
     } catch {
       if (this.disposed || this.viewId !== initialView || this.activeManifest) return;
       if (this.posterImg) this.posterImg.hidden = false;
+      if (!this.requestedView) this.onViewError?.(initialView);
       this.initialLoadRetryTimer = window.setTimeout(() => {
         this.initialLoadRetryTimer = null;
         if (!this.disposed && this.viewId === initialView && !this.activeManifest) void this.loadInitialView();
@@ -680,7 +671,7 @@ export class SkyWindowEngine {
   private syncTravelTimer(): void {
     if (this.travelTimer !== null) window.clearInterval(this.travelTimer);
     this.travelTimer = null;
-    if (this.travelMode !== 'stay') {
+    if (this.travelMode !== 'stay' || this.prefersReducedMotion) {
       // Reduced-motion scenes have no ambient frames. Reevaluate travel
       // periodically without starting a continuous animation loop.
       this.travelTimer = window.setInterval(() => {
@@ -707,11 +698,12 @@ export class SkyWindowEngine {
   private requestView(next: SceneViewId, onCommit?: () => void, automatic = false): void {
     this.cancelPendingSwitch();
     const generation = this.switchGeneration;
-    if (this.viewId === next) {
+    if (this.viewId === next && this.activeManifest) {
       onCommit?.();
       return;
     }
     this.requestedView = next;
+    this.emitUi(true);
     void this.loadViewAssets(next).then((assets) => {
       if (this.disposed || generation !== this.switchGeneration) return;
       const blocked = () => automatic && this.scheduler.getStats().paused;
@@ -753,6 +745,8 @@ export class SkyWindowEngine {
       if (generation !== this.switchGeneration || this.disposed) return;
       this.requestedView = null;
       this.travelRetryAfterMs = Date.now() + 30_000;
+      this.emitUi(true);
+      if (!automatic) this.onViewError?.(next);
       this.host.classList.remove('is-view-dissolving');
     });
   }
@@ -799,13 +793,12 @@ export class SkyWindowEngine {
       BRECKENRIDGE_TZ
     );
     this.timelapseActive = false;
-    this.clock.setPreviewInstant(utcMs, false);
-    this.scheduler.invalidate(300);
-    this.emitUi(true);
+    this.previewExactInstant(utcMs);
   }
 
   previewExactInstant(utcMs: number, focusAzDeg?: number, focusAltDeg?: number): void {
     this.timelapseActive = false;
+    if (this.travelPausedAtMs !== null) this.setPaused(false);
     this.clock.setPreviewInstant(utcMs, false);
     if (focusAzDeg !== undefined && focusAltDeg !== undefined) {
       this.aimAtAzAlt(focusAzDeg, Math.max(0, focusAltDeg), 1.15);
@@ -816,31 +809,24 @@ export class SkyWindowEngine {
 
   returnToLive(): void {
     this.timelapseActive = false;
+    if (this.travelPausedAtMs !== null) this.setPaused(false);
     this.clock.returnToLive();
     this.scheduler.invalidate(350);
     this.emitUi(true);
   }
 
-  /** Bounded "Watch the last light" time-lapse centered around today's real sunset (~12s). */
-  watchLastLight(): void {
-    const now = new Date();
-    const parts = getZoneWallParts(now, BRECKENRIDGE_TZ);
-    // Find today's real solar sunset crossing (`alt` crosses 0° descending) so July & December both work!
-    const dayStartUtc = resolveLocalWallTimeToUtcMs(parts.year, parts.month, parts.day, 12, 0, 0, BRECKENRIDGE_TZ);
-    let sunsetUtc = resolveLocalWallTimeToUtcMs(parts.year, parts.month, parts.day, 18, 0, 0, BRECKENRIDGE_TZ);
-    let prevAlt = sunPosition(new Date(dayStartUtc), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
-    for (let m = 5; m <= 660; m += 5) {
-      const t = dayStartUtc + m * 60_000;
-      const alt = sunPosition(new Date(t), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
-      if (prevAlt >= -0.83 && alt < -0.83) {
-        sunsetUtc = t;
-        break;
-      }
-      prevAlt = alt;
+  watchLight(kind: 'sunrise' | 'sunset'): void {
+    const {from, to} = solarStudyRange(Date.now(), kind);
+    this.cancelPendingSwitch();
+    this.setPaused(false);
+    if (this.prefersReducedMotion) {
+      this.previewExactInstant(kind === 'sunrise' ? from + 45*60_000 : from + 50*60_000);
+      return;
     }
-    this.timelapseFromUtcMs = sunsetUtc - 50 * 60_000;
-    this.timelapseToUtcMs = sunsetUtc + 45 * 60_000;
+    this.timelapseFromUtcMs = from;
+    this.timelapseToUtcMs = to;
     this.timelapseStartMs = performance.now();
+    this.clock.setPreviewInstant(from, false);
     this.timelapseActive = true;
     this.scheduler.invalidate(13_000);
     this.emitUi(true);
@@ -848,6 +834,7 @@ export class SkyWindowEngine {
 
   setPaused(paused: boolean): void {
     if (paused) {
+      if (this.timelapseActive) this.timelapsePausedAtMs ??= performance.now();
       if (this.travelPausedAtMs === null) this.travelPausedAtMs = Date.now();
       this.clock.pause();
     } else {
@@ -855,9 +842,16 @@ export class SkyWindowEngine {
         this.wanderStartedMs += Date.now() - this.travelPausedAtMs;
         this.travelPausedAtMs = null;
       }
+      if (this.timelapsePausedAtMs !== null) {
+        if (this.timelapseActive) {
+          this.timelapseStartMs += performance.now() - this.timelapsePausedAtMs;
+        }
+        this.timelapsePausedAtMs = null;
+      }
       this.clock.resume();
     }
     this.scheduler.setPaused(paused);
+    if (!paused && this.timelapseActive) this.scheduler.invalidate(13_000);
     this.emitUi(true);
   }
 
@@ -1082,11 +1076,14 @@ export class SkyWindowEngine {
   private renderFrame(nowPerfMs: number): void {
     if (this.disposed) return;
     // 2. Bounded "Watch the last light" time-lapse
-    if (this.timelapseActive) {
+    if (this.timelapseActive && this.timelapsePausedAtMs === null) {
       const p = Math.min(1, (nowPerfMs - this.timelapseStartMs) / 12_000);
       const utc = this.timelapseFromUtcMs + (this.timelapseToUtcMs - this.timelapseFromUtcMs) * p;
       this.clock.setPreviewInstant(utc, false);
-      if (p >= 1) this.timelapseActive = false;
+      if (p >= 1) {
+        this.timelapseActive = false;
+        this.emitUi(true);
+      }
     }
 
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
@@ -1269,7 +1266,9 @@ export class SkyWindowEngine {
     }
 
     if (this.audio.isEnabled()) this.syncAudioMix();
-    if (nowPerfMs - this.lastUiEmitMs >= 160) this.emitUi(false);
+    // Static controls need updates at minute boundaries, not on every animation frame.
+    if (Math.floor(snap.utcMs / 60_000) !== this.cachedNextEventMinute ||
+        (this.timelapseActive && nowPerfMs - this.lastUiEmitMs >= 160)) this.emitUi(false);
   }
 
   private emitUi(force: boolean): void {
@@ -1284,16 +1283,17 @@ export class SkyWindowEngine {
     const mIllum = moonIllumination(d);
     const parts = getZoneWallParts(d, BRECKENRIDGE_TZ);
 
-    const pKey = `${Math.floor(snap.utcMs / 600_000)}`;
+    const pKey = String(Math.floor(Date.now() / 600_000));
     if (pKey !== this.cachedPlanetsKey) {
       this.cachedPlanetsKey = pKey;
-      this.cachedPlanets = scanUpcomingNightPlanets(d);
+      // Tonight follows the real local evening even while previewing a different hour.
+      this.cachedPlanets = scanUpcomingNightPlanets(new Date());
     }
 
-    const nextMin = Math.floor(Date.now() / 60_000);
+    const nextMin = Math.floor(snap.utcMs / 60_000);
     if (nextMin !== this.cachedNextEventMinute) {
       this.cachedNextEventMinute = nextMin;
-      this.cachedNextEventText = computeNextSunTransitionLabel(Date.now());
+      this.cachedNextEventText = nextSunTransition(snap.utcMs);
     }
 
     const iss = this.satellites.find((s) => s.category === 'iss') ?? FALLBACK_SATELLITES[0];
@@ -1303,6 +1303,8 @@ export class SkyWindowEngine {
 
     this.onUiUpdate({
       viewId: this.viewId,
+      pendingView: this.requestedView,
+      minutesLocal: parts.hour * 60 + parts.minute,
       travelMode: this.travelMode,
       yawDeg: this.yawDeg,
       pitchDeg: this.pitchDeg,

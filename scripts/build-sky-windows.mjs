@@ -13,6 +13,16 @@ const scenes = [
   ['town', 212, .71], ['homestead', 90, .48], ['ranch', 0, .51], ['bridge-study', 290, .47],
 ];
 
+// Measured glazing inside storefront mullions, kept clear of pedestrians,
+// hanging baskets, parked vehicles and the painted oilfield mural.
+const shops = [
+  [109,118,763,781], [122,130,763,781], [144,150,772,790],
+  [196,204,694,706], [216,223,695,706], [232,240,694,706],
+  [307,317,765,785], [328,336,769,787], [385,398,763,782],
+  [631,638,778,793], [1158,1165,765,786], [1184,1189,765,782],
+  [1207,1216,766,786], [1242,1246,772,785], [1278,1284,771,784],
+];
+
 function makeMask(id, pixels) {
   const mask = Buffer.alloc(W * H, Buffer.from([0,0,128,155]));
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
@@ -30,15 +40,34 @@ function makeMask(id, pixels) {
       // Window centers measured on the north facade. Leave most offices dark.
       const col = [765,806,833,861,888,928].findIndex(cx => Math.abs(cx-x)<6);
       const row = [460,500,538,576,612,649,685,720].findIndex(cy => Math.abs(cy-y)<8);
-      if (row>=0 && col>=0 && (row*13 + col*7 + row*col)%11<3 ) mask[m]=123;
+      if (row>=0 && col>=0 && (row*13 + col*7 + row*col)%11<3) {
+        // A few floor lamps, a few brighter offices. No identical lit grid.
+        mask[m] = 62 + (row*27 + col*19)%62 + Math.round((y%6)*2);
+      }
+      if (y>690 && y<795) {
+        for (const [l,r,t,b] of shops) {
+          if (x>=l && x<=r && y>=t && y<=b) mask[m] = Math.round(32 + (l%24) + 22*(y-t)/(b-t));
+        }
+        for (const [cx,cy] of [[160,705],[1640,729]]) {
+          const d = Math.hypot(x-cx,y-cy);
+          if (d<20) mask[m] = Math.round(180*Math.exp(-d*d/20)+32*Math.exp(-d*d/170));
+        }
+      }
       if (y>759 && y<790 && [763,781,799,816,881,901].some(px=>Math.abs(x-px)<6)) mask[m]=40;
       // Reserve low blue for the green glass tubing of the bank sign.
       if (x>738 && x<767 && y>295 && y<336 && g>r+18) mask[m+2]=0;
     }
     if (id === 'homestead') {
-      if (Math.hypot(x-677,y-458)<8) mask[m]=255;
-      if (y>447 && y<528 && [527,540,557,570,890,902,917,928].some(px=>Math.abs(x-px)<5)
-        && Math.abs(y-490)>3 ) mask[m]=83;
+      const lamp = Math.hypot(x-677,y-458);
+      if (lamp<36) mask[m]=Math.round(205*Math.exp(-lamp*lamp/42)+43*Math.exp(-lamp*lamp/430));
+      // Each sash is two by two. Preserve the chair, muntins and tree reflections.
+      const left = x>=522 && x<=575 && Math.abs(x-549)>2 && y>=442 && y<=530;
+      const right = x>=885 && x<=928 && Math.abs(x-906)>2 && y>=450 && y<=529;
+      if ((left || right) && Math.abs(y-(left?486:490))>2 && !(left && y>518 && x>560)) {
+        const reflection = Math.max(0,Math.min(1,(r-60)/106));
+        const pool = Math.exp(-(((x-(left?536:918))/23)**2 + ((y-508)/32)**2));
+        mask[m]=Math.round((left ? 47 : 31)*(1-.55*reflection)*(.75+pool));
+      }
     }
   }
   return mask;

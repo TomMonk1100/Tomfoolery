@@ -75,16 +75,24 @@ export function drawWindmill(ctx: CanvasRenderingContext2D, angle: number, day: 
   plate(oxide, 51, -11, 59, -13, 59, 9, 51, 8);
   line(31, -4, 58, -12, 1, sun);
   line(34, 0, 55, -1, 0.8, steel);
+  // Small rivets and worn edges remain attached to the stationary tail.
+  for (const [x, y] of [[33, -2], [49, -6], [55, 4]]) wheel(x, y, 0.85, oxide);
+  line(43, 3, 49, 4, 0.65, oxide);
   ctx.scale(0.82 + 0.1 * Math.cos(wind), 1);
   ctx.rotate(angle);
   wheel(0, 0, 27);
   wheel(0, 0, 12);
   for (let i = 0; i < 18; i++) {
     if (i % 3 === 0) line(0, 0, 0, -30, 1.5);
-    const lit = Math.cos(angle + i * Math.PI / 9) > -0.2;
-    plate(lit ? zinc : steel, -1.7, -11, -5.1, -31.6, 3.1, -32, 1.2, -12);
-    line(-1.3, -12, -4.5, -31, 1, lit ? sun : zinc);
-    line(-4, -30, 3, -30, 1.5, oxide);
+    // Blend the patina as each blade turns through the light.
+    const light = 0.5 + 0.5 * Math.cos(angle + i * Math.PI / 9 - 0.4);
+    const tint = (lo: number, hi: number, dark: number) => Math.round(dark + day * (lo + (hi - lo) * light - dark));
+    const blade = `rgb(${tint(92, 178, 15)},${tint(105, 179, 19)},${tint(104, 163, 29)})`;
+    plate(blade, -1.7, -11, -5.1, -31.6, 3.1, -32, 1.2, -12);
+    const glancing = `rgb(${Math.round(15 + day * (163 + 64 * light))},${Math.round(19 + day * (160 + 41 * light))},${Math.round(29 + day * (134 + 6 * light))})`;
+    line(-1.3, -12, -4.5, -31, 0.7, glancing);
+    line(-4, -30, 3, -30, 1.1, oxide);
+    if (i % 3 === 1) line(-2.8, -25, -1, -23, 0.65, oxide);
     ctx.rotate(Math.PI / 9);
   }
   wheel(0, 0, 4.8, oxide);

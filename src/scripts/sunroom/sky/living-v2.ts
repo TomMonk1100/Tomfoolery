@@ -97,8 +97,80 @@ function fracHash(n: number): number {
   return s - Math.floor(s);
 }
 
+/** A brief crossing, with short wing beats separated by glides. */
+function drawSwallow(ctx: CanvasRenderingContext2D, x: number, y: number, size: number,
+  heading: number, direction: number, bank: number, beat: number, ink: string) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(heading);
+  ctx.scale(direction, 1);
+  ctx.scale(size, size);
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineWidth = 0.16;
+  ctx.lineCap = 'round';
+  const lift = -0.38 - beat * 0.52;
+  // Unequal wing arcs suggest the near and far wing during a turn.
+  for (const side of [-1, 1]) {
+    const tip = lift + side * bank * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(0.15, 0);
+    ctx.quadraticCurveTo(-0.12, tip - 0.25, -0.92, tip * side);
+    ctx.quadraticCurveTo(-0.48, -0.12, -0.15, 0.12);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.moveTo(0.35, 0);
+  ctx.lineTo(0.06, -0.13);
+  ctx.lineTo(-0.34, 0);
+  ctx.lineTo(-0.66, 0.21);
+  ctx.lineTo(-0.34, 0.12);
+  ctx.lineTo(-0.55, 0.32);
+  ctx.lineTo(-0.13, 0.1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Interpolate by painted distance, keeping speed even across road segments. */
+function roadPoint(road: readonly (readonly [number, number])[], progress: number) {
+  const lengths = road.slice(1).map((p, i) => Math.hypot((p[0] - road[i][0]) * 16 / 9, p[1] - road[i][1]));
+  let distance = clamp01(progress) * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (distance <= lengths[i] || i === lengths.length - 1) {
+      const t = clamp01(distance / lengths[i]);
+      const a = road[i], b = road[i + 1];
+      return { uv: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] as const,
+        slope: Math.atan2(b[1] - a[1], (b[0] - a[0]) * 16 / 9) };
+    }
+    distance -= lengths[i];
+  }
+  return { uv: road[0], slope: 0 };
+}
+
 export class LivingBreckenridgeLayer {
   private lastTargets: LivingHitTarget[] = [];
+  private windTime: number | null = null;
+  private wheelAngle = 0.35;
+  private wheelRate = 0;
+  private windBearing: number | null = null;
+
+  /** Integrate velocity so a change in the weather never jumps the wheel. */
+  private advanceWind(state: LivingFrameState) {
+    const time = state.animTimeSec;
+    const bearing = state.windDirectionDeg * Math.PI / 180;
+    const dt = this.windTime === null ? 0 : Math.max(0, Math.min(0.1, time - this.windTime));
+    this.windTime = time;
+    if (this.windBearing === null) this.windBearing = bearing;
+    if (state.prefersReducedMotion) return;
+    const ease = 1 - Math.exp(-dt / 1.8);
+    const delta = Math.atan2(Math.sin(bearing - this.windBearing), Math.cos(bearing - this.windBearing));
+    this.windBearing += delta * ease;
+    const targetRate = Math.min(2, Math.max(0, state.windSpeedMph * 0.085));
+    const oldRate = this.wheelRate;
+    this.wheelRate += (targetRate - this.wheelRate) * ease;
+    this.wheelAngle = (this.wheelAngle + (oldRate + this.wheelRate) * 0.5 * dt) % (Math.PI * 2);
+  }
 
   getHitTargets(): readonly LivingHitTarget[] {
     return this.lastTargets;
@@ -106,6 +178,7 @@ export class LivingBreckenridgeLayer {
 
   render(ctx: CanvasRenderingContext2D, state: LivingFrameState): LivingHitResult {
     const { camera, sunAltDeg, animTimeSec, prefersReducedMotion, viewId } = state;
+    this.advanceWind(state);
     const dpr = camera.backingWidth / Math.max(1, camera.width);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, camera.width, camera.height);
@@ -137,8 +210,7 @@ export class LivingBreckenridgeLayer {
         ctx.fill();
         ctx.translate(p.x, p.y);
         ctx.scale(scale, scale);
-        const rate = Math.min(2, Math.max(0, state.windSpeedMph * 0.085));
-        drawWindmill(ctx, prefersReducedMotion ? 0.35 : animTimeSec * rate, dayW, state.windDirectionDeg * Math.PI / 180);
+        drawWindmill(ctx, prefersReducedMotion ? 0.35 : this.wheelAngle, dayW, this.windBearing ?? 0);
         ctx.restore();
         addTarget('windmill-north', 'landmark', p, Math.max(22, scale * 34),
           'North Ranch Windmill', `${Math.round(state.windSpeedMph)} mph breeze turning the wheel`);
@@ -168,20 +240,23 @@ export class LivingBreckenridgeLayer {
       if (!prefersReducedMotion && dayW > 0.15 && state.rainIntensity < 0.25) {
         const center = LANDSCAPE_DETAILS.swallows;
         for (let i = 0; i < 3; i++) {
-          const t = animTimeSec * (0.13 + i * 0.012) + i * 2.1;
-          const b = point([center[0] + Math.sin(t) * 0.07, center[1] + Math.cos(t * 1.3) * 0.026]);
-          const size = b.paintW * 0.0035;
-          const flap = Math.sin(animTimeSec * 5 + i) * size * 0.45;
-          ctx.save();
-          ctx.translate(b.x, b.y);
-          ctx.strokeStyle = sceneInkColor(sunAltDeg, 0.55 * dayW);
-          ctx.lineWidth = Math.max(0.8, size * 0.18);
-          ctx.beginPath();
-          ctx.moveTo(-size, flap);
-          ctx.quadraticCurveTo(-size * 0.5, -size * 0.6, 0, 0);
-          ctx.quadraticCurveTo(size * 0.5, -size * 0.6, size, flap);
-          ctx.stroke();
-          ctx.restore();
+          // Stagger crossings and alternate direction on each visit.
+          const local = animTimeSec + i * 1.7;
+          const pass = Math.floor(local / 27);
+          const t = (local % 27) / (10 + i * 0.6);
+          if (t > 1) continue;
+          const dir = pass % 2 === 0 ? 1 : -1;
+          const u = dir > 0 ? t : 1 - t;
+          const arc = Math.sin(u * Math.PI);
+          const v = center[1] + (i - 1) * 0.012 - 0.024 * arc + 0.012 * u;
+          const b = point([center[0] - 0.16 + 0.32 * u, v]);
+          const slope = (-0.024 * Math.PI * Math.cos(u * Math.PI) + 0.012) * b.paintH / (0.32 * b.paintW);
+          const heading = Math.atan(slope);
+          const beatGroup = smooth(-0.25, 0.55, Math.sin(local * 1.9 + i));
+          const beat = Math.sin(local * (19 + i * 1.3)) * beatGroup;
+          const fade = smooth(0, 0.08, t) * (1 - smooth(0.92, 1, t));
+          drawSwallow(ctx, b.x, b.y, Math.max(2.2, b.paintW * (0.0028 + i * 0.00025)),
+            heading, dir, Math.cos(u * Math.PI) * 0.5, beat, sceneInkColor(sunAltDeg, 0.55 * dayW * fade));
         }
       }
     }
@@ -268,18 +343,21 @@ export class LivingBreckenridgeLayer {
     if (viewId === 'bridge-study') {
       const { road, rings } = LANDSCAPE_DETAILS.bridge;
       addTarget('boat', 'landmark', point([.91,.597]), 21, 'Hubbard Creek', 'A good day to forget your phone.');
-      // A short pass followed by a quiet interval.
-      const cycle = prefersReducedMotion ? 0.5 : (animTimeSec % 38) / 12;
-      if (cycle <= 1) {
-        const segment = Math.min(road.length - 2, Math.floor(cycle * (road.length - 1)));
-        const t = cycle * (road.length - 1) - segment;
-        const start = road[segment], end = road[segment + 1];
-        const p = point([start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t]);
-        const unit = p.paintW * 0.00123 * (1 - cycle * 0.82);
+      // One distant vehicle at a time, with a variable quiet interval between trips.
+      const slot = Math.floor((animTimeSec + 9) / 37);
+      const elapsed = (animTimeSec + 9) % 37 - fracHash(slot + 7) * 8;
+      const trip = prefersReducedMotion ? 0.42 : elapsed / (10 + fracHash(slot + 19) * 4);
+      if (trip >= 0 && trip <= 1) {
+        const forward = prefersReducedMotion || slot % 2 === 0;
+        const progress = forward ? trip : 1 - trip;
+        const roadPos = roadPoint(road, progress);
+        const p = point(roadPos.uv);
+        const unit = p.paintW * 0.00123 * (1 - progress * 0.82);
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.globalAlpha = 1 - smooth(.94, 1, cycle);
-        ctx.rotate(-0.09);
+        ctx.globalAlpha = smooth(0, .035, trip) * (1 - smooth(.92, 1, trip));
+        ctx.rotate(roadPos.slope);
+        if (!forward) ctx.scale(-1, 1);
         ctx.scale(unit, unit);
         ctx.fillStyle = sceneInkColor(sunAltDeg, 0.9);
         ctx.beginPath();
@@ -308,13 +386,22 @@ export class LivingBreckenridgeLayer {
         for (let i = 0; i < rings.length; i++) {
           const p = point(rings[i]);
           if (!p.visible) continue;
-          const phase = prefersReducedMotion ? 0.55 : (animTimeSec * 0.22 + i * 0.31) % 1;
+          const period = 9 + i * 3.7;
+          const local = (animTimeSec + i * 4.1) % period;
+          const phase = prefersReducedMotion ? 0.55 : local / 2.8;
+          if (phase > 1) continue;
           const r = p.paintW * (0.002 + phase * 0.009);
           ctx.save();
-          ctx.strokeStyle = `rgba(231, 218, 177, ${(1 - phase) * 0.36})`;
-          ctx.lineWidth = 1;
+          const alpha = Math.sin(phase * Math.PI) * 0.26;
+          ctx.strokeStyle = `rgba(231, 218, 177, ${alpha})`;
+          ctx.lineWidth = Math.max(0.6, p.paintW * 0.00065);
           ctx.beginPath();
-          ctx.ellipse(p.x, p.y, r, r * 0.25, 0, 0, Math.PI * 2);
+          ctx.ellipse(p.x, p.y, r, r * 0.25, 0, Math.PI * 0.08, Math.PI * 1.8);
+          ctx.stroke();
+          // A broken glint catches the near edge of the ripple.
+          ctx.strokeStyle = `rgba(252, 231, 178, ${alpha * 0.8})`;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y, r * 0.8, r * 0.2, 0, Math.PI * 0.25, Math.PI * 0.65);
           ctx.stroke();
           ctx.restore();
         }
