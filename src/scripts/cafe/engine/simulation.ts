@@ -21,6 +21,14 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { SPELL_MAP, createInitialMarket } from '../data/spells';
 import { PATRONS } from '../data/patrons';
 
+const GOLDEN_EVENT_LABELS: Record<GoldenEventType, string> = {
+  golden_croissant: 'Golden Croissant!',
+  rush_order: 'Rush Order!',
+  lucky_tip: 'Lucky Tip!',
+  veil_slip: 'Veil Slip!'
+};
+
+
 export function getMetaRank(meta: MetaState, nodeId: string): number {
   return meta.metaRanks[nodeId] || 0;
 }
@@ -464,7 +472,7 @@ export function tickRun(
     }
   }
 
-  run.steamMana = Math.min(run.maxSteamMana, (run.steamMana || 100) + (run.horseActive ? 5.6 : 2.8) * dt);
+  run.steamMana = Math.min(run.maxSteamMana, (run.steamMana ?? 100) + (run.horseActive ? 5.6 : 2.8) * dt);
 
   // Basker spawning logic
   run.baskerCooldown = (run.baskerCooldown ?? 24) - dt;
@@ -572,7 +580,7 @@ export function tickRun(
     const horseLabels = ['Galloping Croissant!', 'Hoof-Pressed Rush!', 'Equine Tip Jar!', 'Total Veil Collapse!'];
     const label = run.horseActive
       ? horseLabels[Math.floor((rng ? rng() : Math.random()) * horseLabels.length)]
-      : (type === 'golden_croissant' ? 'Golden Croissant!' : 'Rush Order!');
+      : GOLDEN_EVENT_LABELS[type];
     const event: GoldenEvent = {
       id: 'golden_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       type,
@@ -863,7 +871,7 @@ export function tapHorse(
     const horseLabels = ['Galloping Croissant!', 'Hoof-Pressed Rush!', 'Equine Tip Jar!', 'Total Veil Collapse!'];
     const label = run.horseActive
       ? horseLabels[Math.floor((rng ? rng() : Math.random()) * horseLabels.length)]
-      : 'Golden Croissant!';
+      : GOLDEN_EVENT_LABELS[type];
     spawnedGolden = {
       id: 'golden_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       type,
@@ -1060,13 +1068,15 @@ export function sellMarketShares(run: RunState, stockId: string, qty: number): n
   if (sellQty <= 0) return 0;
 
   const gain = stock.price * sellQty;
+  const costBasis = stock.avgCost * sellQty;
+  const profit = Math.max(0, gain - costBasis);
   stock.shares -= sellQty;
   if (stock.shares === 0) {
     stock.avgCost = 0;
   }
   run.cash += gain;
-  run.shiftEarned += gain;
-  run.totalEarnedRun += gain;
+  run.shiftEarned += profit;
+  run.totalEarnedRun += profit;
   return gain;
 }
 
