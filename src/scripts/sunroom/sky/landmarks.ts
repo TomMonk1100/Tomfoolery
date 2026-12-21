@@ -217,7 +217,7 @@ export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   {
     id: 'burch-hotel-illust', viewId: 'town', label: 'Burch Hotel',
     caption: 'First National Bank · Former Burch Hotel',
-    centerAzDeg: 134, spanAzDeg: 20, baseAltDeg: -8, topAltDeg: 32,
+    centerAzDeg: 186, spanAzDeg: 20, baseAltDeg: -8, topAltDeg: 32,
     precisionClass: 'illustrative', geographicRefId: 'burch-hotel',
     isInteractive: true, occlusionOpaque: true,
     accessibleAction: 'Inspect the Burch Hotel and rooftop B sign',
@@ -231,7 +231,7 @@ export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   {
     id: 'walker-derrick', viewId: 'town', label: 'Walker Street derrick',
     caption: 'Downtown Breckenridge · Oil derrick on Walker Street',
-    centerAzDeg: 174, spanAzDeg: 16, baseAltDeg: -10, topAltDeg: 22,
+    centerAzDeg: 140, spanAzDeg: 16, baseAltDeg: -10, topAltDeg: 22,
     precisionClass: 'illustrative',
     isInteractive: true, occlusionOpaque: true,
     accessibleAction: 'Inspect the Walker Street derrick',
@@ -279,7 +279,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
   },
   {
     id: 'west', viewId: 'town', label: 'Town', shortLabel: 'Town',
-    title: 'Look across Walker Street toward the bank and derrick',
+    title: 'Look down Walker Street toward the bank and derrick',
     yawDeg: 160, pitchDeg: 4, subjectId: 'burch-hotel-illust',
     fitWidthDeg: 66, fitHeightDeg: 44, centerAltDeg: 8, isPrimaryNav: true,
   },
@@ -299,13 +299,13 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
   {
     id: 'burch', viewId: 'town', label: 'Burch Hotel', shortLabel: 'Burch',
     title: 'Frame the Burch Hotel crown and rooftop green B sign',
-    yawDeg: 134, pitchDeg: 11, subjectId: 'burch-hotel-illust',
+    yawDeg: 186, pitchDeg: 11, subjectId: 'burch-hotel-illust',
     fitWidthDeg: 28, fitHeightDeg: 42, centerAltDeg: 12,
   },
   {
     id: 'derrick', viewId: 'town', label: 'Walker Street derrick', shortLabel: 'Derrick',
     title: 'Frame the Walker Street derrick',
-    yawDeg: 174, pitchDeg: 6, subjectId: 'walker-derrick',
+    yawDeg: 140, pitchDeg: 6, subjectId: 'walker-derrick',
     fitWidthDeg: 42, fitHeightDeg: 34, centerAltDeg: 6,
   },
   {

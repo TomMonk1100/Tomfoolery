@@ -17,8 +17,8 @@ describe('Independent sky panoramas', () => {
     }
     expect(resolveSceneCaption('ranch', 0, 4).anchorId).toBe('ranch-north');
     expect(resolveSceneCaption('homestead', 100, 0).anchorId).toBe('meadow-pets');
-    expect(resolveSceneCaption('town', 134, 4).anchorId).toBe('burch-hotel-illust');
-    expect(resolveSceneCaption('town', 174, 4).anchorId).toBe('walker-derrick');
+    expect(resolveSceneCaption('town', 186, 4).anchorId).toBe('burch-hotel-illust');
+    expect(resolveSceneCaption('town', 140, 4).anchorId).toBe('walker-derrick');
     expect(resolveSceneCaption('bridge-study', 270, 4).anchorId).toBe('mile-long-bridge');
     expect(CAMERA_PRESETS.filter((preset) => preset.isPrimaryNav)).toHaveLength(4);
   });

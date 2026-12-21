@@ -128,7 +128,7 @@ async function validate({ id, center, height }) {
       const idx = (my * mask.meta.width + mx) * 4;
       if (rgba[idx + 3] < 50) badPorosity++;
       if (rgba[idx + 2] < 25) {
-        const inBurchSign = id === 'town' && mx >= 173 && mx <= 193 && my >= 58 && my <= 82;
+        const inBurchSign = id === 'town' && mx >= 569 && mx <= 589 && my >= 70 && my <= 94;
         if (!inBurchSign) strayNeon++;
       }
     }
@@ -136,12 +136,13 @@ async function validate({ id, center, height }) {
   check(strayNeon === 0, `${id} mask has ${strayNeon} stray B<25 pixel(s) outside the Burch neon B`);
   check(badPorosity === 0, `${id} mask has ${badPorosity} corrupted porosity pixel(s) with A<50`);
   if (id === 'town') {
-    check(sample(470,730)>0, 'bank lobby should light at dusk');
-    check(sample(316,350)>60 && sample(316,396)===0, 'Burch tower offices light individually');
-    check(sample(1454,600)>40 && sample(1400,600)===0, 'right-hand upper windows light only their own glass');
-    check(sample(366,250,2)>=32 && sample(500,450,2)>=128, 'facade normals stay outside the neon sentinel');
+    check(sample(1190,730)>0, 'bank lobby should light at dusk');
+    check(sample(1120,366)>60 && sample(1120,410)===0, 'Burch tower offices light individually');
+    check(sample(1540,790)>40 && sample(1640,790)===0, "Neri's front window lights without spilling onto the white brick");
+    check(sample(1400,670)>20 && sample(1400,670)<80, "Neri's courtyard sign should glow softly");
+    check(sample(1062,450,2)>=32 && sample(1230,450,2)>=128, 'facade normals stay outside the neon sentinel');
     let tube = 0;
-    for (let y = 116; y <= 164; y += 2) for (let x = 346; x <= 386; x += 2) if (sample(x, y, 2) === 0) tube++;
+    for (let y = 140; y <= 188; y += 2) for (let x = 1138; x <= 1178; x += 2) if (sample(x, y, 2) === 0) tube++;
     check(tube > 60 && tube < 320, `neon sentinel should cover only the B tubing (${tube} samples)`);
     check(sample(834,894)===0, 'street should stay unlit');
   } else if (id === 'homestead') {

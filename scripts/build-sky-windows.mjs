@@ -15,7 +15,7 @@ const scenes = [
 ];
 
 // Bounds of the rooftop neon B in town.png.
-const burchSign = { x0: 346, x1: 386, y0: 116, y1: 164 };
+const burchSign = { x0: 1138, x1: 1178, y0: 140, y1: 188 };
 
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
 function smoothstep(a, b, x) {

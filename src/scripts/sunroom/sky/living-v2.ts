@@ -8,15 +8,15 @@ import { azAltToDir, projectDirection, type RectilinearCamera } from './camera-v
 export const LANDSCAPE_DETAILS = {
   windmill: { hub: [0.38, 0.38], baseY: 0.61 },
   ranchBarn: [896 / 1672, 535 / 940] as const,
-  burch: { center: [366 / 1672, 142 / 940], height: 43 / 940 },
+  burch: { center: [1158 / 1672, 165 / 940], height: 43 / 940 },
   townBeacons: [
-    [516 / 1672, 141 / 940],
-    [1054 / 1672, 365 / 940],
+    [1251 / 1672, 163 / 940],
+    [634 / 1672, 365 / 940],
   ] as const,
   // Red-lens centers of the two Rose Ave signal heads, in source pixels; amber and green follow to the right.
   townSignals: {
-    heads: [[779.2, 636.5], [840, 638.5]] as const,
-    lensStep: [9.8, -0.1] as const,
+    heads: [[819.6, 641.5], [873.5, 640]] as const,
+    lensStep: [10.2, -0.2] as const,
     lensRadius: 2.1,
   },
   homestead: {
@@ -329,10 +329,13 @@ export class LivingBreckenridgeLayer {
         const airBoost = 1 + state.rainIntensity * 0.45 + state.overcastFactor * 0.18;
         // Restrained warm storefront air halation softening the glass-to-awning boundary
         for (const [u, v, wF, hF, str] of [
-          [0.275, 0.775, 0.060, 0.036, 0.046],
-          [0.115, 0.830, 0.070, 0.052, 0.046],
-          [0.770, 0.820, 0.060, 0.050, 0.046],
-          [0.610, 0.775, 0.028, 0.026, 0.032],
+          [0.700, 0.775, 0.045, 0.034, 0.044],
+          [0.757, 0.790, 0.036, 0.038, 0.036],
+          [0.838, 0.720, 0.050, 0.050, 0.050],
+          [0.921, 0.820, 0.060, 0.050, 0.046],
+          [0.240, 0.815, 0.060, 0.046, 0.042],
+          [0.060, 0.830, 0.060, 0.056, 0.042],
+          [0.400, 0.775, 0.028, 0.026, 0.032],
         ] as const) {
           const sp = point([u, v]);
           if (!sp.visible) continue;
@@ -353,10 +356,10 @@ export class LivingBreckenridgeLayer {
         }
         // Subtle warm storefront bounce across the dark Thurber brick lane (clear & rainy nights)
         for (const [u, rxF, str] of [
-          [0.24, 0.090, 0.050],
-          [0.36, 0.060, 0.030],
-          [0.68, 0.060, 0.034],
-          [0.78, 0.080, 0.048],
+          [0.78, 0.090, 0.050],
+          [0.68, 0.060, 0.032],
+          [0.36, 0.060, 0.032],
+          [0.26, 0.080, 0.046],
         ] as const) {
           const bp = point([u, 0.925]);
           if (!bp.visible) continue;
@@ -395,7 +398,7 @@ export class LivingBreckenridgeLayer {
         }
         // Faint vertical emerald neon reflection on wet brick beneath the Burch B during rain
         if (state.rainIntensity > 0.08 && stageNeon > 0.05) {
-          const np = point([366 / 1672, 0.935]);
+          const np = point([1158 / 1672, 0.935]);
           if (np.visible) {
             const nrX = np.paintW * 0.018;
             const nrY = np.paintH * 0.056;
@@ -485,8 +488,12 @@ export class LivingBreckenridgeLayer {
       });
       addTarget('thurber-brick', 'landmark', point([.47,.94]), 45,
         'Walker Street', 'Three downtown blocks are paved with Thurber brick.');
-      addTarget('walker-derrick', 'landmark', point([1054/1672,500/940]), 36,
+      addTarget('walker-derrick', 'landmark', point([634/1672,500/940]), 36,
         'Walker Street derrick', 'A reminder of Breckenridge’s oil boom.');
+      addTarget('neris-courtyard', 'landmark', point([1400/1672,700/940]), 36,
+        "Neri's Courtyard", 'Fountain, red umbrellas and string lights beside the old Bealls building.');
+      addTarget('bertie-and-olif', 'landmark', point([1266/1672,725/940]), 32,
+        'Bertie & Olif', 'The boutique at 207 West Walker Street.');
       const p = point(LANDSCAPE_DETAILS.burch.center);
       const bSize = p.paintH * LANDSCAPE_DETAILS.burch.height;
       if (p.visible && stageNeon > 0.01) {
@@ -513,10 +520,10 @@ export class LivingBreckenridgeLayer {
         ctx.fill();
 
         // Emerald neon spill clipped strictly below the parapet roofline (zero left-sky wedge).
-        const roofPt = point([368 / 1672, 177 / 940]);
-        const pL = point([317 / 1672, 164 / 940]);
-        const pC = point([366 / 1672, 164 / 940]);
-        const pR = point([545 / 1672, 164 / 940]);
+        const roofPt = point([1158 / 1672, 200 / 940]);
+        const pL = point([1100 / 1672, 187 / 940]);
+        const pC = point([1158 / 1672, 187 / 940]);
+        const pR = point([1322 / 1672, 187 / 940]);
         if (roofPt.visible && pC.visible) {
           const rx = bSize * 1.75;
           const ry = bSize * 0.72;
