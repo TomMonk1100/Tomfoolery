@@ -2466,6 +2466,7 @@ export function initLanderGame(root: HTMLElement) {
       toasts.push({ text: `🦎 +${payout}✨ · gecko landing`, t: 2 });
       ship.fuel = Math.min(stats.maxFuel, ship.fuel + 15);
       ship.vx = 0; ship.vy = 0; ship.angle = 0;
+      ship.y = groundY - 10 * S; // lift off the ground hitbox so the next swept tick isn't a t=0 re-contact
       shakeT = 0.1;
     } else if (stats.cheeseDrillCharges > cheeseUsed) {
       // §7 Cheese Drill: touchdown anywhere drills +15 fuel — does NOT
@@ -2473,6 +2474,7 @@ export function initLanderGame(root: HTMLElement) {
       cheeseUsed += 1;
       ship.fuel = Math.min(stats.maxFuel, ship.fuel + 15);
       ship.vx = 0; ship.vy = -30; ship.angle = 0;
+      ship.y = groundY - 10 * S; // lift off the ground hitbox so the next swept tick isn't a t=0 re-contact
       shakeT = 0.15;
       toasts.push({ text: '🧀 +15 fuel · drilled', t: 1.6 });
     } else if (stats.bounceCharges > bouncesUsed && speed < stats.landingSpeedTol * 2.2) {
@@ -2491,12 +2493,14 @@ export function initLanderGame(root: HTMLElement) {
       shieldFlash = 0.5;
       ship.vy = -Math.abs(ship.vy) * 0.35;
       ship.vx *= 0.4;
+      ship.y = groundY - 10 * S; // lift off the ground hitbox so the next swept tick isn't a t=0 re-contact
       shakeT = 0.25;
     } else if (stats.bubbleWrapCharges > bubbleWrapUsed) {
       // §7 Bubble Wrap Hull: fatal impact -> huge slow bounce.
       bubbleWrapUsed += 1;
       ship.vy = Math.max(-80, ship.vy * -0.4);
       ship.vx *= 0.5;
+      ship.y = groundY - 10 * S; // lift off the ground hitbox so the next swept tick isn't a t=0 re-contact
       shakeT = 0.25;
       emitDust(groundY);
     } else if (noodlePile.length > 0 && checkNoodleSquish(noodlePile, terrain.points, ship.x).squish) {
@@ -2508,6 +2512,7 @@ export function initLanderGame(root: HTMLElement) {
       applyNoodleSquish(noodlePile, result);
       ship.vx = 0;
       ship.vy = NOODLE_SQUISH_VY;
+      ship.y = groundY - 10 * S; // lift off the ground hitbox so the next swept tick isn't a t=0 re-contact
       shakeT = 0.15;
       emitDust(groundY);
       audio.splat();
@@ -2523,6 +2528,7 @@ export function initLanderGame(root: HTMLElement) {
         }
         if (saved) {
           ship.vx = 0; ship.vy = -40;
+          ship.y = groundY - 10 * S; // lift off the ground hitbox so the next swept tick isn't a t=0 re-contact
           shakeT = 0.2;
           return;
         }

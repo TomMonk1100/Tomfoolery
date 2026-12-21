@@ -181,9 +181,13 @@ export class BreckenridgeWeatherClient {
 
   start(): void {
     if (this.cached) {
+      // Report stale when the browser is offline OR the cached snapshot is
+      // at least REFRESH_MS old (same convention as fetchNow()).
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      const ageMs = Date.now() - this.cached.observedAtMs;
       this.onUpdate({
         snapshot: this.cached,
-        isStaleOrOffline: typeof navigator !== 'undefined' && navigator.onLine === false,
+        isStaleOrOffline: offline || ageMs >= REFRESH_MS,
         errorMessage: null,
       });
     }

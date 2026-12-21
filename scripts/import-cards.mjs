@@ -79,7 +79,8 @@ export function parseCollectrCsv(csvText) {
     const grade = gradeIdx >= 0 ? cols[gradeIdx] || 'Ungraded' : 'Ungraded';
     const condition = condIdx >= 0 ? cols[condIdx] || 'Near Mint' : 'Near Mint';
     const qtyRaw = qtyIdx >= 0 ? cols[qtyIdx] : '1';
-    const qty = parseInt(qtyRaw, 10) || 1;
+    const qtyNum = parseInt(qtyRaw, 10);
+    const qty = Number.isNaN(qtyNum) ? 1 : qtyNum; // a parsed 0 stays 0; only a NaN parse defaults to 1
     const dateAdded = dateIdx >= 0 ? cols[dateIdx] || '' : '';
 
     if (!name && !number) continue;
@@ -152,7 +153,12 @@ export function generateCollectionData(cards) {
 
 // CLI Execution
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
-  const csvPath = process.argv[2] || path.join(process.cwd(), 'docs/plans/site/chaos-rising-import-2026-12-01.csv');
+  // The CSV path is the first argument that does not start with `--`.
+  const csvPath =
+    process.argv
+      .slice(2)
+      .find((arg) => !arg.startsWith('--')) ??
+    path.join(process.cwd(), 'docs/plans/site/chaos-rising-import-2026-12-01.csv');
   console.log(`Reading CSV from: ${csvPath}`);
   
   if (!fs.existsSync(csvPath)) {
@@ -169,6 +175,54 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
 
   // Filter for Chaos Rising collection or generate full collection-vault
   const chaosCards = cards.filter(c => c.set.toLowerCase().includes('chaos rising'));
+
+  // Derive Chaos Rising metrics from the parsed rows so re-running the
+  // importer with a new CSV never leaves the stats stale.
+  // Base set = card numbers 001-086, secret = 087-122.
+  const BASE_MIN = 1;
+  const BASE_MAX = 86;
+  const SECRET_MIN = 87;
+  const SECRET_MAX = 122;
+  const isBaseCard = (n) => n >= BASE_MIN && n <= BASE_MAX;
+  const isSecretCard = (n) => n >= SECRET_MIN && n <= SECRET_MAX;
+  const isReverseHolo = (variant) => /reverse\s*ho?lo/i.test(String(variant || ''));
+
+  // totalVariants is a distinct-variant count: the number of parsed
+  // Chaos Rising rows (distinct variant entries in the export), NOT a
+  // physical-copy count. The 179 it replaced equals 111 collected numbers
+  // + 68 reverse holos; sum-of-qty figures live in generateCollectionData()
+  // as totalCards, with totalEntries the row count.
+  const totalVariants = chaosCards.length;
+
+  // A card number counts toward reverseHolos if ANY parsed row for that
+  // number is a reverse holo (any-row rule, not first-occurrence-wins).
+  const revHoloNumbers = new Set(); // numeric card ids with >=1 reverse-holo row
+  const ownedNumbers = new Set(); // numeric card ids present in the export
+  for (const c of chaosCards) {
+    const parsed = parseInt(c.number, 10);
+    if (!Number.isFinite(parsed)) continue;
+    ownedNumbers.add(parsed);
+    if (isReverseHolo(c.variant)) revHoloNumbers.add(parsed);
+  }
+
+  let baseOwned = 0;
+  let secretOwned = 0;
+  let reverseHolos = 0;
+  const missingNumbers = [];
+  for (let n = BASE_MIN; n <= SECRET_MAX; n++) {
+    if (!ownedNumbers.has(n)) {
+      missingNumbers.push(String(n).padStart(3, '0'));
+      continue;
+    }
+    if (revHoloNumbers.has(n)) reverseHolos += 1;
+    if (isBaseCard(n)) baseOwned += 1;
+    else if (isSecretCard(n)) secretOwned += 1;
+  }
+
+  const baseTotal = BASE_MAX - BASE_MIN + 1;
+  const secretTotal = SECRET_MAX - SECRET_MIN + 1;
+  const targetTotal = baseTotal + secretTotal;
+  const collectedCount = baseOwned + secretOwned;
   
   // Generate collection-vault.json
   const vaultData = generateCollectionData(cards);
@@ -333,15 +387,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
 
   const chaosRisingData = {
     setName: "Mega Evolution: Chaos Rising",
-    targetTotal: 122,
-    collectedCount: 111,
-    totalVariants: 179,
-    baseOwned: 83,
-    baseTotal: 86,
-    secretOwned: 28,
-    secretTotal: 36,
-    reverseHolos: 68,
-    missingNumbers: ["003", "055", "065", "099", "101", "106", "108", "109", "111", "113", "118"],
+    targetTotal,
+    collectedCount,
+    totalVariants,
+    baseOwned,
+    baseTotal,
+    secretOwned,
+    secretTotal,
+    reverseHolos,
+    missingNumbers,
     highlights
   };
 

@@ -1221,6 +1221,17 @@ function writeLocalStorageCatalog(state: SatelliteCatalogState): void {
   }
 }
 
+function isIssPassHintExpired(
+  hint: OfficialIssPassHint,
+  refMs = Date.now()
+): boolean {
+  const riseMs = Date.parse(hint.riseTime);
+  const setMs = hint.setTime ? Date.parse(hint.setTime) : NaN;
+  if (!Number.isFinite(riseMs)) return true;
+  const endMs = Number.isFinite(setMs) ? setMs : riseMs;
+  return endMs <= refMs;
+}
+
 let officialIssRefreshStarted = false;
 
 function scheduleOfficialIssEnrichment(): void {
@@ -1235,7 +1246,10 @@ function scheduleOfficialIssEnrichment(): void {
         payload && typeof payload === 'object'
           ? (payload as { passes?: unknown[] }).passes
           : null;
-      if (!Array.isArray(passes) || passes.length === 0) return;
+      if (!Array.isArray(passes) || passes.length === 0) {
+        officialIssRefreshStarted = false; // unusable payload: allow a retry on a later catalog load
+        return;
+      }
       const first = passes[0] as {
         rise?: { time?: string; compass?: string };
         culmination?: { time?: string; elevation_deg?: number };
@@ -1243,7 +1257,10 @@ function scheduleOfficialIssEnrichment(): void {
         visible_duration_sec?: number;
         duration_sec?: number;
       };
-      if (!first?.rise?.time) return;
+      if (!first?.rise?.time) {
+        officialIssRefreshStarted = false; // unusable payload: allow a retry on a later catalog load
+        return;
+      }
       const hint: OfficialIssPassHint = {
         riseTime: first.rise.time,
         peakTime: first.culmination?.time,
@@ -1253,6 +1270,12 @@ function scheduleOfficialIssEnrichment(): void {
         peakElevationDeg: first.culmination?.elevation_deg,
         durationSec: first.visible_duration_sec ?? first.duration_sec,
       };
+      // Only cache the hint if its times parse and the pass has not
+      // already ended; otherwise allow a retry on a later catalog load.
+      if (isIssPassHintExpired(hint)) {
+        officialIssRefreshStarted = false;
+        return;
+      }
       if (memoryCatalogCache) {
         memoryCatalogCache = {
           ...memoryCatalogCache,
@@ -1264,7 +1287,9 @@ function scheduleOfficialIssEnrichment(): void {
       }
     })
     .catch(() => {
-      // Auxiliary hint is strictly non-blocking
+      // Auxiliary hint is strictly non-blocking; reset the latch so a
+      // later catalog load can retry the fetch.
+      officialIssRefreshStarted = false;
     });
 }
 
@@ -1272,10 +1297,14 @@ export async function loadSatelliteCatalog(): Promise<SatelliteCatalogState> {
   const now = Date.now();
 
   if (memoryCatalogCache && memoryCatalogCache.expiresAt > now) {
+    const cachedHint =
+      memoryCatalogCache.state.nextOfficialIssPass ?? readOutsideIssHint();
     return {
       ...memoryCatalogCache.state,
+      // Drop a hint whose pass has already ended, falling back the same
+      // way the code does when the hint is absent.
       nextOfficialIssPass:
-        memoryCatalogCache.state.nextOfficialIssPass ?? readOutsideIssHint(),
+        cachedHint && !isIssPassHintExpired(cachedHint) ? cachedHint : null,
     };
   }
 
