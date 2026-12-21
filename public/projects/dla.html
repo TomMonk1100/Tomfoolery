@@ -48,7 +48,7 @@
     <label>target <input type="number" id="target" value="3000" min="100" max="8000" step="100"></label>
     <button id="restart">restart with these</button>
   </div>
-  <canvas id="cv" width="720" height="720"></canvas>
+  <canvas id="cv" width="720" height="720" data-stage></canvas>
   <div class="ro" id="ro"></div>
   <div class="ro" id="dimro" style="color:#c0caf5"></div>
 </div>
@@ -67,6 +67,7 @@
   <li>Growth is incremental — a small batch of particles per animation frame — so a 3,000-particle cluster takes some seconds to finish. The dimension is recomputed as it grows, so you can watch the estimate move.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // ---- inlined core: faithful port of dla-core.mjs (exports stripped) ----
 function mulberry32(seed) {
@@ -165,30 +166,30 @@ function boxDimension(points) {
 }
 // ---- page wiring ----
 const $ = id => document.getElementById(id);
-const cv = $('cv'), ctx = cv.getContext('2d');
 let dla, rng, running = true, target = 3000, drawn = 0;
 function reset(seed) {
   dla = new DLA();
   rng = mulberry32(seed);
   drawn = 0;
-  ctx.fillStyle = '#0f1017';
-  ctx.fillRect(0, 0, cv.width, cv.height);
 }
-function drawNew() {
-  const scale = cv.width / (2 * (dla.maxR + 6) || 12);
-  // redraw all when scale shrinks noticeably; cheap enough at this size
-  ctx.fillStyle = '#0f1017';
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  const cx = cv.width / 2, cy = cv.height / 2;
-  const cell = Math.max(1.6, scale);
+let zoom = 0;
+const frost = Lab.stage($('cv'), Lab.wide, (x, W, H) => {
+  Lab.ink(x, W, H);
+  if (!dla) return;
+  const want = Math.min(H / (2 * (dla.maxR + 5)), 12);
+  zoom = zoom ? zoom + (want - zoom) * .08 : want;
+  const cx = W / 2, cy = H / 2, r = Math.max(1, zoom * .56), n = Math.max(target, dla.points.length);
+  Lab.glow(x, cx, cy, H * .5, '94,72,160', .35);
   for (let i = 0; i < dla.points.length; i++) {
-    const [x, y] = dla.points[i];
-    const t = i / Math.max(1, dla.points.length);
-    ctx.fillStyle = i === 0 ? '#f7768e' : (t < 0.5 ? '#7aa2f7' : '#e0af68');
-    ctx.fillRect(cx + x * scale - cell / 2, cy + y * scale - cell / 2, cell, cell);
+    const p = dla.points[i];
+    x.fillStyle = Lab.ramp(.96 - .7 * i / n);
+    if (r > 1.4) { x.beginPath(); x.arc(cx + p[0] * zoom, cy + p[1] * zoom, r, 0, 7); x.fill(); }
+    else x.fillRect(cx + p[0] * zoom - r, cy + p[1] * zoom - r, r * 2, r * 2);
   }
-  drawn = dla.points.length;
-}
+  // the newest arrivals still glow
+  dla.points.slice(-24).forEach((p) => running && Lab.glow(x, cx + p[0] * zoom, cy + p[1] * zoom, 9, '125,207,255', .8));
+});
+function drawNew() { frost.redraw(); drawn = dla.points.length; }
 function updateDim() {
   if (dla.points.length < 50) { $('dimro').textContent = ''; return; }
   const counts = boxCounts(dla.points).filter(c => [2, 4, 8, 16, 32].includes(c.size));
@@ -202,13 +203,14 @@ function updateDim() {
 }
 function frame() {
   if (running && dla.points.length < target) {
-    dla.grow(Math.min(target, dla.points.length + 30), rng);
+    dla.grow(Math.min(target, dla.points.length + 12), rng);
     drawNew();
     $('ro').textContent = 'particles: ' + dla.points.length.toLocaleString() + ' / ' + target.toLocaleString() +
       ' · cluster radius: ' + dla.maxR.toFixed(1) + ' cells';
     if (dla.points.length % 300 < 30 || dla.points.length >= target) updateDim();
     if (dla.points.length >= target) { running = false; $('toggle').textContent = 'grow'; updateDim(); }
   }
+  else if (dla.points.length && Math.abs(zoom * 2 * (dla.maxR + 5) - frost.H) > 1) frost.redraw();
   requestAnimationFrame(frame);
 }
 $('toggle').addEventListener('click', () => {

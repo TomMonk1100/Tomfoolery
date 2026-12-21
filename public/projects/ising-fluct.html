@@ -49,7 +49,7 @@
 <div class="card">
   <div class="cols">
     <div>
-      <canvas id="cv" width="420" height="420"></canvas>
+      <canvas id="cv" width="420" height="420" class="is-square" data-stage></canvas>
       <div class="ctl">
         <label>temperature T <input type="range" id="temp" min="1" max="4" step="0.01" value="2.269"></label>
         <span id="tval" style="color:#e0af68">T = 2.269</span>
@@ -61,15 +61,15 @@
       <p style="margin-top:2px">Live fluctuation meters — computed from a rolling window of the running simulation above (same formulas as the sweep: χ from the variance of the magnetisation, C from the variance of the energy). These are live estimates from this small 30×30 lattice, <b>not</b> the sweep numbers in the chart below. Park T near 2.269 and give them a few seconds: both swell.</p>
       <div class="meter">
         <div class="lab"><span>χ proxy — N²·var(m) / T</span><span class="val" id="chi-val">—</span></div>
-        <div class="track"><div class="fill" id="chi-fill" style="background:#7dcfff"></div></div>
+        <div class="track"><div class="fill" id="chi-fill" style="background:#f5c468"></div></div>
       </div>
       <div class="meter">
         <div class="lab"><span>C proxy — N²·var(e) / T²</span><span class="val" id="c-val">—</span></div>
-        <div class="track"><div class="fill" id="c-fill" style="background:#9ece6a"></div></div>
+        <div class="track"><div class="fill" id="c-fill" style="background:#ee8262"></div></div>
       </div>
       <div class="meter">
         <div class="lab"><span>mean |m| in window</span><span class="val" id="m-val">—</span></div>
-        <div class="track"><div class="fill" id="m-fill" style="background:#bb9af7"></div></div>
+        <div class="track"><div class="fill" id="m-fill" style="background:#b85692"></div></div>
       </div>
       <div class="ro" id="samp-ro" style="color:#787c99"></div>
     </div>
@@ -103,6 +103,7 @@
 </ul>
 </div>
 
+<script src="/projects/_lab-kit.js"></script>
 <script id="core-js">
 // ising core — faithful inline port of the tested node core (ising-core.mjs),
 // exports stripped. Spins s = ±1 on an N×N lattice, periodic boundaries,
@@ -205,8 +206,6 @@ function runIsing(T, seed, N = 20, eqSweeps = 5000, sampleSweeps = 5000, every =
 const $ = id => document.getElementById(id);
 const TC = 2.269;
 const LN = 30;
-const cv = $('cv'), ctx = cv.getContext('2d');
-const cell = cv.width / LN;
 let rng = mulberry32(1234567);
 let spins = new Int8Array(LN * LN).fill(1);
 let T = parseFloat($('temp').value);
@@ -218,12 +217,19 @@ function resetSim() {
   rng = mulberry32(1234567);
   winM = []; winE = [];
 }
-function drawSpins() {
-  for (let y = 0; y < LN; y++) for (let x = 0; x < LN; x++) {
-    ctx.fillStyle = spins[idx(x, y, LN)] > 0 ? '#bb9af7' : '#24283b';
-    ctx.fillRect(x * cell, y * cell, cell, cell);
+const magnets = Lab.stage($('cv'), 1, (x, W, H) => {
+  Lab.ink(x, W, H);
+  const cell = W / LN;
+  for (let y = 0; y < LN; y++) for (let c = 0; c < LN; c++) {
+    const s = spins[idx(c, y, LN)], odd = (4 - s * neighborSum(spins, c, y, LN)) / 8;   // 0 deep inside a patch, 1 all alone
+    x.fillStyle = s > 0 ? Lab.ramp(.62 + .24 * odd) : Lab.ramp(.05 + .2 * odd);
+    x.beginPath(); x.roundRect(c * cell + .5, y * cell + .5, cell - 1, cell - 1, cell * .2); x.fill();
+    const q = cell * .22, px = (c + .5) * cell, py = (y + .5) * cell;
+    x.strokeStyle = s > 0 ? 'rgba(50,20,50,.45)' : 'rgba(190,190,255,.45)'; x.lineWidth = Math.max(1, cell * .09); x.lineCap = 'round';
+    x.beginPath(); x.moveTo(px, py + q * s); x.lineTo(px, py - q * s); x.moveTo(px - q * .7, py - q * .3 * s); x.lineTo(px, py - q * s); x.lineTo(px + q * .7, py - q * .3 * s); x.stroke();
   }
-}
+});
+function drawSpins() { magnets.redraw(); }
 function varianceStats() {
   const n = winM.length;
   if (n < 20) return null;
@@ -258,10 +264,10 @@ function tick() {
   }
   const d = Math.abs(T - TC);
   $('live-ro').textContent = T < TC - 0.005
-    ? 'below Tc — the lattice mostly agrees on a direction; flicker is small'
+    ? 'Cold: nearly every magnet agrees, and hardly anything flickers.'
     : (T > TC + 0.005
-      ? 'above Tc — no direction wins; the lattice is noise with patches'
-      : 'at Tc — watch the patches grow, merge and dissolve; the flicker is the signal');
+      ? 'Hot: no direction wins, and the patches fall apart as fast as they form.'
+      : 'Right at the edge: patches grow, merge and dissolve, and none of them last.');
 }
 $('temp').addEventListener('input', () => {
   T = parseFloat($('temp').value);

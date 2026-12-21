@@ -36,6 +36,7 @@
   .disc { border: 1.5px solid rgba(224,175,104,.55); border-radius: 12px; background: rgba(224,175,104,.06); padding: 14px 18px 10px; margin: 18px 0 8px; }
   .disc p { font-size: 13.5px; }
   footer { color: #787c99; font-size: 12.5px; margin-top: 30px; line-height: 1.6; }
+  #legend .swatch { display:none; }
 </style>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 <script defer src="/projects/_pips-shell.js"></script>
@@ -68,19 +69,19 @@
 
   <div class="card">
     <div class="ctl">
-      <label>Seed — picks the random sequence <input id="seed" type="number" value="7"></label>
-      <label>Nights — how many nights to run <input id="nights" type="number" value="365" min="30" max="1825"></label>
-      <label>Speed — how fast the chart draws <input id="speed" type="range" min="1" max="120" value="30"></label>
+      <label>Seed <input id="seed" type="number" value="7"></label>
+      <label>Nights <input id="nights" type="number" value="365" min="30" max="1825"></label>
+      <label>Speed <input id="speed" type="range" min="1" max="120" value="30"></label>
       <button id="replay">Replay</button>
       <button id="silence">Extreme: total silence</button>
       <button id="storm">Extreme: contradiction storm</button>
     </div>
     <p class="note">Seed and Nights take effect when you press <b>Replay</b> —
     change either one and the Replay button lights up to show new settings are
-    waiting. Speed applies live while the chart draws.</p>
-    <canvas id="field" width="1032" height="460"></canvas>
+    waiting. Speed applies live as it runs.</p>
+    <canvas id="field" width="1032" height="460" data-stage></canvas>
     <ul id="legend"></ul>
-    <div id="tip">Hover the chart to inspect a night.</div>
+    <div id="tip">Wide and bright means trusted. Point at any night to read the numbers.</div>
   </div>
 
   <h2>How it works</h2>
@@ -162,6 +163,7 @@
     for watching how scored lessons behave when the nights do the scoring.
   </footer>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script data-core>
 /* CORE-BEGIN */
 'use strict';
@@ -281,8 +283,7 @@ function summarize(instincts){
   }
 
   var canvas=document.getElementById('field');
-  var ctx=canvas.getContext('2d');
-  var tip=document.getElementById('tip');
+    var tip=document.getElementById('tip');
   var legend=document.getElementById('legend');
   var seedEl=document.getElementById('seed');
   var nightsEl=document.getElementById('nights');
@@ -305,58 +306,38 @@ function summarize(instincts){
     draw();
     if(shown<sim.nights)raf=requestAnimationFrame(frame);
   }
-  var PAD={l:44,r:16,t:18,b:30};
-  function x(n){return PAD.l+(canvas.width-PAD.l-PAD.r)*(n/Math.max(1,sim.nights-1));}
-  function y(c){return PAD.t+(canvas.height-PAD.t-PAD.b)*(1-c);}
-  function draw(){
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.strokeStyle='#2a2d3e';ctx.lineWidth=1;ctx.fillStyle='#787c99';
-    ctx.font='11px monospace';ctx.textAlign='right';
-    for(var g=0;g<=10;g+=2){
-      var c=g/10;ctx.beginPath();ctx.moveTo(PAD.l,y(c));
-      ctx.lineTo(canvas.width-PAD.r,y(c));ctx.stroke();
-      ctx.fillText(c.toFixed(1),PAD.l-6,y(c)+4);
-    }
-    ctx.textAlign='center';
-    ctx.fillText('0',PAD.l,canvas.height-10);
-    ctx.fillText(String(sim.nights),canvas.width-PAD.r,canvas.height-10);
-    ctx.fillText('nights →',canvas.width/2,canvas.height-10);
-    // floor line at 0.4
-    ctx.strokeStyle='#f7768e';ctx.setLineDash([5,5]);ctx.beginPath();
-    ctx.moveTo(PAD.l,y(0.4));ctx.lineTo(canvas.width-PAD.r,y(0.4));ctx.stroke();
-    ctx.setLineDash([]);ctx.textAlign='left';
-    ctx.fillStyle='#f7768e';ctx.fillText('0.4 floor / retirement line',PAD.l+6,y(0.4)+20);
-    var upto=Math.floor(shown);
-    for(var i=0;i<sim.instincts.length;i++){
-      var inst=sim.instincts[i];
-      if(!visible[inst.id])continue;
-      ctx.strokeStyle=COLORS[inst.id];ctx.lineWidth=2.2;ctx.beginPath();
-      var started=false,drewAny=false,lastX=0,lastY=0;
-      for(var n=0;n<=Math.min(upto,inst.history.length-1);n++){
-        var h=inst.history[n];
-        if(h.confidence==null){started=false;continue;}
-        var px=x(n),py=y(h.confidence);
-        if(!started){ctx.moveTo(px,py);started=true;}else{ctx.lineTo(px,py);}
-        drewAny=true;lastX=px;lastY=py;
+  var PAD={l:18,r:26,t:16,b:30},CW=960,CH=480,view=null;
+  function x(n){return PAD.l+(CW-PAD.l-PAD.r)*(n/Math.max(1,sim.nights-1));}
+  
+  /* Each lesson is a river of light: wide and bright when it is trusted, a thread
+     when it is nearly forgotten, and gone when it is let go. */
+  function paint(c,W,H){
+    CW=W;CH=H;Lab.ink(c,W,H);
+    if(!sim)return;
+    var rows=sim.instincts.filter(function(s){return visible[s.id];}),lane=(H-PAD.t-PAD.b)/Math.max(1,rows.length),upto=Math.floor(shown);
+    rows.forEach(function(inst,i){
+      var cy=PAD.t+lane*(i+.62),end=Math.min(upto,inst.history.length-1),last=null,step=Math.max(1,Math.floor(sim.nights/W));
+      c.strokeStyle='rgba(235,224,204,.08)';c.lineWidth=1;c.beginPath();c.moveTo(PAD.l,cy);c.lineTo(W-PAD.r,cy);c.stroke();
+      for(var n=0;n<=end;n+=step){
+        var h=inst.history[n];if(!h||h.confidence==null)continue;
+        var v=h.confidence,t=Math.max(0,Math.min(1,(v-.3)/.65)),hh=1.2+t*lane*.27,px=x(n),pw=Math.max(1.2,x(n+step)-px+.6);
+        c.fillStyle=Lab.ramp(.12+.76*t);c.fillRect(px,cy-hh,pw,hh*2);
+        last=[px+pw,hh,t];
       }
-      ctx.stroke();
-      if(drewAny){
-        ctx.fillStyle=COLORS[inst.id];ctx.beginPath();
-        ctx.arc(lastX,lastY,4,0,Math.PI*2);ctx.fill();
-      }
-      if(inst.retired&&inst.retiredNight!=null&&inst.retiredNight<=upto){
-        ctx.strokeStyle='#f7768e';ctx.lineWidth=2;ctx.beginPath();
-        var rn=x(inst.retiredNight);
-        ctx.moveTo(rn-6,y(0.4)-16);ctx.lineTo(rn+6,y(0.4)-4);
-        ctx.moveTo(rn+6,y(0.4)-16);ctx.lineTo(rn-6,y(0.4)-4);ctx.stroke();
-      }
-    }
+      var gone=inst.retired&&inst.retiredNight!=null&&inst.retiredNight<=upto;
+      if(last){if(!gone)Lab.glow(c,last[0],cy,10+last[1]*1.7,'245,196,104',.35+.65*last[2]);
+        else{c.strokeStyle='#ff9d8a';c.lineWidth=2;c.beginPath();c.moveTo(last[0]+3,cy-6);c.lineTo(last[0]+15,cy+6);c.moveTo(last[0]+15,cy-6);c.lineTo(last[0]+3,cy+6);c.stroke();
+          Lab.label(c,'let go on night '+inst.retiredNight,Math.min(last[0]+24,W-160),cy+5,{size:12});}}
+      Lab.label(c,LABELS[inst.id],PAD.l,cy-lane*.34,{size:13});
+    });
+    c.fillStyle=Lab.c.muted;c.font=Lab.font(12);c.textAlign='left';c.fillText('first night',PAD.l,H-10);c.textAlign='right';c.fillText('night '+sim.nights,W-PAD.r,H-10);c.textAlign='left';
   }
+  function draw(){if(!view)view=Lab.stage(canvas,Lab.wide,paint);else view.redraw();}
   canvas.addEventListener('mousemove',function(e){
     if(!sim)return;
     var r=canvas.getBoundingClientRect();
-    var mx=(e.clientX-r.left)*(canvas.width/r.width);
-    var n=Math.round((mx-PAD.l)/(canvas.width-PAD.l-PAD.r)*(sim.nights-1));
+    var mx=e.clientX-r.left;
+    var n=Math.round((mx-PAD.l)/(CW-PAD.l-PAD.r)*(sim.nights-1));
     n=Math.max(0,Math.min(sim.nights-1,n));
     var parts=[];
     for(var i=0;i<sim.instincts.length;i++){

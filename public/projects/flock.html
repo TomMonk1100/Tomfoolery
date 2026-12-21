@@ -61,7 +61,7 @@
   </div>
 
   <div class="card">
-    <canvas id="cv" width="840" height="480"></canvas>
+    <canvas id="cv" width="840" height="480" class="is-square" data-stage></canvas>
     <div class="ctl">
       <button id="pauseBtn">Pause</button>
       <button id="seedBtn">Reseed</button>
@@ -248,6 +248,8 @@
 </div>
 
 <!-- ETA_C: 1.648 -->
+<script src="/projects/_lab-kit.js"></script>
+<script src="/projects/_flock-view.js"></script>
 <script>
 // ==== flock-core.mjs (inlined verbatim, export keywords stripped) ====
 // flock-core.mjs — pure simulation core, no DOM, no window.
@@ -358,7 +360,6 @@ class Flock {
 // ==== page wiring ====
 const ETA_C = 1.648;
 const cv = document.getElementById('cv');
-const ctx = cv.getContext('2d');
 const etaSlider = document.getElementById('eta');
 const roDial = document.getElementById('ro-dial');
 const roLive = document.getElementById('ro-live');
@@ -366,38 +367,28 @@ let seed = 2026;
 let flock = new Flock({ seed, eta: parseFloat(etaSlider.value) });
 let paused = false;
 
-// The box is square (L x L); letterbox it in the middle of the canvas.
-const BOX = 480, OX = (cv.width - BOX) / 2, OY = (cv.height - BOX) / 2;
-const SC = BOX / flock.L;
+// The shared sky draws { x, y, vx, vy } birds, so hand it this flock in that form.
+const WORLD = 620;
+let birds = [];
+function gather() {
+  const k = WORLD / flock.L;
+  if (birds.length !== flock.n) birds = Array.from({ length: flock.n }, () => ({}));
+  for (let i = 0; i < flock.n; i++) {
+    const b = birds[i];
+    b.x = flock.x[i] * k; b.y = (flock.L - flock.y[i]) * k; b.vx = Math.cos(flock.theta[i]); b.vy = -Math.sin(flock.theta[i]);
+  }
+  return { boids: birds, world: WORLD };
+}
+const view = FlockView.sky(cv, gather);
 
 function stateLabel(phi) {
-  if (phi >= 0.8) return 'ONE FLOCK';
-  if (phi >= 0.5) return 'gathering — partial order';
-  if (phi >= 0.25) return 'loose order, dissolving';
-  return 'milling disorder';
+  if (phi >= 0.8) return 'One flock';
+  if (phi >= 0.5) return 'Gathering';
+  if (phi >= 0.25) return 'Barely holding together';
+  return 'Every bird for itself';
 }
 
-function draw() {
-  ctx.fillStyle = '#0f1017';
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  ctx.strokeStyle = '#2a2d3e';
-  ctx.strokeRect(OX, OY, BOX, BOX);
-  const L = flock.L;
-  for (let i = 0; i < flock.n; i++) {
-    const x = OX + flock.x[i] * SC;
-    const y = OY + (L - flock.y[i]) * SC;
-    const th = -flock.theta[i]; // canvas y is flipped
-    // Hue from the DRAWN direction, so colour matches what the eye sees.
-    const hue = ((th * 180 / Math.PI) % 360 + 360) % 360;
-    ctx.fillStyle = 'hsl(' + hue + ', 75%, 65%)';
-    ctx.beginPath();
-    ctx.moveTo(x + 8 * Math.cos(th), y + 8 * Math.sin(th));
-    ctx.lineTo(x + 4 * Math.cos(th + 2.5), y + 4 * Math.sin(th + 2.5));
-    ctx.lineTo(x + 4 * Math.cos(th - 2.5), y + 4 * Math.sin(th - 2.5));
-    ctx.closePath();
-    ctx.fill();
-  }
-}
+function draw() { view.redraw(); }
 
 function frame() {
   if (!paused) {
@@ -405,7 +396,7 @@ function frame() {
     flock.step();
     draw();
     const phi = flock.orderParameter();
-    roLive.textContent = 'phi = ' + phi.toFixed(3) + ' live · ' + stateLabel(phi) + ' · step ' + flock.time;
+    roLive.textContent = stateLabel(phi) + ' · ' + Math.round(phi * 100) + '% agreement';
   }
   requestAnimationFrame(frame);
 }
@@ -413,8 +404,8 @@ function frame() {
 function syncDial() {
   const eta = parseFloat(etaSlider.value);
   flock.eta = eta;
-  roDial.textContent = 'eta = ' + eta.toFixed(2) +
-    (Math.abs(eta - ETA_C) < 0.05 ? ' · at the measured critical point — watch it hesitate' : '');
+  roDial.textContent = 'Distraction ' + eta.toFixed(2) +
+    (Math.abs(eta - ETA_C) < 0.05 ? '. Right at the tipping point, so watch it hesitate' : '');
 }
 etaSlider.addEventListener('input', syncDial);
 document.getElementById('pauseBtn').addEventListener('click', (e) => {

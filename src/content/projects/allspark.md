@@ -5,7 +5,7 @@ kind: generative
 summary: A seed of light emits wandering seekers; the ones that return feed it.
 file: /projects/allspark.html
 image: /images/projects/allspark.png
-imageAlt: A glowing seed of light with golden filaments on a dark field.
+imageAlt: "Thin gold and green trails wandering out from one bright point."
 guide:
   question: "What grows if everything that comes home feeds the light?"
   idea: "A glowing seed sends out little sparks. Each one that finds its way back makes the seed a bit bigger."

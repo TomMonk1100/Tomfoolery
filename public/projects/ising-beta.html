@@ -62,11 +62,11 @@
 </div>
 
 <div class="card">
-  <canvas id="plot" width="1040" height="520"></canvas>
+  <canvas id="plot" width="1040" height="520" data-stage></canvas>
 </div>
 <div class="card">
   <canvas id="strip" width="1040" height="120"></canvas>
-  <p style="margin:6px 0 0;font-size:12px;color:#787c99;">β strip: the green band is the sealed prediction window [0.30, 0.35]; the white tick is the literature value 0.3265; the dots are the live refits at the Tc you set.</p>
+  <p style="margin:6px 0 0;font-size:12px;color:#787c99;">β strip: the gold band is the sealed prediction window [0.30, 0.35]; the white tick is the literature value 0.3265; the dots are the live refits at the Tc you set.</p>
 </div>
 
 <h2>the sealed predictions, scored</h2>
@@ -88,6 +88,7 @@
   <li>The measurement chain took 96 runs to complete; twenty were killed mid-run by machine restarts along the way and re-done. Nothing was published from partial chains.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 const P24 = [{"T":4.4214,"m":0.455856,"se":0.00016615270058055237},{"T":4.3763,"m":0.515541,"se":0.00015451795225778585},{"T":4.3086,"m":0.581652,"se":0.00010136819141765368},{"T":4.1958,"m":0.659715,"se":8.40638458282883e-05},{"T":4.0604,"m":0.727033,"se":6.868223657527692e-05},{"T":3.88,"m":0.791997,"se":5.71214369278838e-05},{"T":3.6544,"m":0.850335,"se":3.942233202003592e-05},{"T":3.3837,"m":0.899803,"se":1.4649944274715198e-05}];
 const P32 = [{"T":4.4214,"m":0.455971,"se":0.00011206386235378781},{"T":4.3763,"m":0.515655,"se":0.00015959135781332224},{"T":4.3086,"m":0.581405,"se":6.970555372319972e-05},{"T":4.1958,"m":0.659779,"se":3.687833149154696e-05},{"T":4.0604,"m":0.726978,"se":2.3153605271797384e-05},{"T":3.88,"m":0.791942,"se":3.3201509339788834e-05},{"T":3.6544,"m":0.850273,"se":1.1886725557103577e-05},{"T":3.3837,"m":0.89981,"se":1.2322122342147282e-05}];
@@ -129,69 +130,46 @@ function draw() {
     ($('showPlain').checked ? ' · plain β (L=32): ' + p32.beta.toFixed(4) : '') +
     ' · sealed window [0.30, 0.35]' + ((f32.beta >= 0.30 && f32.beta <= 0.35 && f24.beta >= 0.30 && f24.beta <= 0.35) ? ' — both inside' : ' — outside at this Tc');
 
-  const cv = $('plot'), ctx = cv.getContext('2d');
-  const W = cv.width, H = cv.height, L = 70, R = 20, T = 24, B = 52;
-  const x0 = 0, x1 = 0.27, y0 = 0.40, y1 = 0.95;
-  const X = t => L + (t - x0) / (x1 - x0) * (W - L - R);
-  const Y = m => H - B - (m - y0) / (y1 - y0) * (H - T - B);
-  ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = '#2a2d3e'; ctx.fillStyle = '#787c99'; ctx.font = '12px monospace'; ctx.lineWidth = 1;
-  for (let t = 0; t <= 0.251; t += 0.05) { ctx.beginPath(); ctx.moveTo(X(t), T); ctx.lineTo(X(t), H - B); ctx.stroke(); ctx.fillText(t.toFixed(2), X(t) - 10, H - B + 18); }
-  for (let m = 0.4; m <= 0.951; m += 0.1) { ctx.beginPath(); ctx.moveTo(L, Y(m)); ctx.lineTo(W - R, Y(m)); ctx.stroke(); ctx.fillText(m.toFixed(1), 28, Y(m) + 4); }
-  ctx.fillText('t = (Tc − T) / Tc', W / 2 - 60, H - 12);
-  ctx.save(); ctx.translate(16, H / 2 + 40); ctx.rotate(-Math.PI / 2); ctx.fillText('magnetisation M', 0, 0); ctx.restore();
-
-  function curve(f, color, dash) {
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash || []);
-    ctx.beginPath();
-    for (let i = 0; i <= 200; i++) {
-      const t = 0.004 + (0.26 - 0.004) * i / 200;
-      const m = model(f, t);
-      if (i === 0) ctx.moveTo(X(t), Y(m)); else ctx.lineTo(X(t), Y(m));
-    }
-    ctx.stroke(); ctx.setLineDash([]);
-  }
-  if ($('showPlain').checked) curve(p32, '#f7768e', [6, 4]);
-  curve(f32, '#9ece6a');
-  if ($('show24').checked) curve(f24, '#7dcfff');
-
-  function points(pts, color, square) {
-    ctx.fillStyle = color;
-    for (const p of pts) {
-      const t = (Tc - p.T) / Tc, x = X(t), y = Y(p.m);
-      ctx.strokeStyle = color; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, Y(p.m + p.se * 3)); ctx.lineTo(x, Y(p.m - p.se * 3)); ctx.stroke();
-      if (square) ctx.fillRect(x - 4, y - 4, 8, 8);
-      else { ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 7); ctx.fill(); }
-    }
-  }
-  if ($('show32').checked) points(P32, '#e0af68', true);
-  if ($('show24').checked) points(P24, '#7dcfff', false);
-  ctx.font = '13px monospace';
-  ctx.fillStyle = '#e0af68'; ctx.fillText('■ L=32 measured', L + 12, T + 16);
-  ctx.fillStyle = '#7dcfff'; ctx.fillText('● L=24 measured', L + 170, T + 16);
-  ctx.fillStyle = '#9ece6a'; ctx.fillText('— corrected fit', L + 328, T + 16);
-  if ($('showPlain').checked) { ctx.fillStyle = '#f7768e'; ctx.fillText('- - plain fit (L=32)', L + 480, T + 16); }
-
-  const sv = $('strip'), sx = sv.getContext('2d');
-  const SW = sv.width, SH = sv.height, SL = 70, SR = 20;
-  const BX = b => SL + (b - 0.15) / (0.45 - 0.15) * (SW - SL - SR);
-  sx.clearRect(0, 0, SW, SH);
-  sx.fillStyle = 'rgba(158,206,106,.18)'; sx.fillRect(BX(0.30), 30, BX(0.35) - BX(0.30), 34);
-  sx.strokeStyle = '#2a2d3e'; sx.strokeRect(SL, 30, SW - SL - SR, 34);
-  sx.fillStyle = '#787c99'; sx.font = '12px monospace';
-  for (let b = 0.15; b <= 0.4501; b += 0.05) sx.fillText(b.toFixed(2), BX(b) - 12, 84);
-  sx.strokeStyle = '#c0caf5'; sx.beginPath(); sx.moveTo(BX(LIT), 22); sx.lineTo(BX(LIT), 72); sx.stroke();
-  sx.fillStyle = '#c0caf5'; sx.fillText('literature 0.3265', BX(LIT) - 52, 14);
-  function dot(b, color, dy, label) {
-    sx.fillStyle = color; sx.beginPath(); sx.arc(BX(b), 47 + dy, 6, 0, 7); sx.fill();
-    sx.fillText(label, BX(b) - 26, 47 + dy - 12);
-  }
-  dot(f32.beta, '#e0af68', 0, 'L=32');
-  dot(f24.beta, '#7dcfff', 0, '');
-  if ($('showPlain').checked) dot(p32.beta, '#f7768e', 0, '');
-  sx.fillStyle = '#787c99'; sx.fillText('β', 40, 52);
+  state = { Tc, f24, f32, p32 }; plot.redraw(); strip.redraw();
 }
+let state = null;
+const plot = Lab.stage($('plot'), Lab.wide, (x, W, H) => {
+  Lab.ink(x, W, H);
+  if (!state) return;
+  const { Tc, f24, f32, p32 } = state, foot = 40, X = (t) => 18 + t / .27 * (W - 36), Y = (m) => H - foot - (m - .3) / .68 * (H - foot - 26);
+  const path = (f) => { x.beginPath(); for (let i = 0; i <= 200; i++) { const t = .0015 + .262 * i / 200, m = model(f, t); i ? x.lineTo(X(t), Y(m)) : x.moveTo(X(t), Y(m)); } };
+  path(f32); x.lineTo(X(.2635), H - foot); x.lineTo(X(.0015), H - foot); x.closePath();
+  const g = x.createLinearGradient(0, 20, 0, H - foot); g.addColorStop(0, Lab.ramp(.7, .75)); g.addColorStop(.5, Lab.ramp(.38, .5)); g.addColorStop(1, Lab.ramp(.05, .25)); x.fillStyle = g; x.fill();
+  // Little magnets under the curve: at each measured heat, that share of them agrees.
+  const r = Lab.seeded(11), n = W < 560 ? 12 : 26, sz = (W - 36) / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < Math.ceil(H / sz); j++) {
+    const t = (i + .5) / n * .27, m = model(f32, t), px = X(t), py = H - foot - (j + .5) * sz, u = r();
+    if (py < Y(m) + sz * .45) continue;
+    const up = u < (1 + m) / 2; x.save(); x.translate(px, py); if (!up) x.rotate(Math.PI);
+    x.strokeStyle = up ? 'rgba(255,243,214,.5)' : 'rgba(125,207,255,.75)'; x.lineWidth = 1.6; x.lineCap = 'round'; const q = sz * .24;
+    x.beginPath(); x.moveTo(0, q); x.lineTo(0, -q); x.moveTo(-q * .6, -q * .35); x.lineTo(0, -q); x.lineTo(q * .6, -q * .35); x.stroke(); x.restore();
+  }
+  if ($('showPlain').checked) { path(p32); x.strokeStyle = '#f7768e'; x.lineWidth = 2; x.setLineDash([6, 5]); x.stroke(); x.setLineDash([]); }
+  if ($('show24').checked) { path(f24); x.strokeStyle = '#7dcfff'; x.lineWidth = 1.5; x.stroke(); }
+  path(f32); x.strokeStyle = '#ffe9b8'; x.lineWidth = 2.6; x.stroke();
+  const dots = (pts, rgb, rr) => pts.forEach((p) => { const px = X((Tc - p.T) / Tc), py = Y(p.m); Lab.glow(x, px, py, rr * 3.4, rgb, 1); x.fillStyle = '#fff8e2'; x.beginPath(); x.arc(px, py, rr, 0, 7); x.fill(); });
+  if ($('show24').checked) dots(P24, '125,207,255', 4);
+  if ($('show32').checked) dots(P32, '245,196,104', 5);
+  Lab.label(x, 'about to lose its grip', 18, H - 14, { size: 12, color: Lab.c.muted }); Lab.label(x, 'colder', W - 18, H - 14, { size: 12, align: 'right', color: Lab.c.muted });
+  Lab.label(x, 'higher means more of the magnets agree', 18, 26, { size: 13 });
+});
+const strip = Lab.stage($('strip'), (w) => (w < 560 ? .3 : .13), (x, W, H) => {
+  Lab.ink(x, W, H);
+  if (!state) return;
+  const BX = (b) => 20 + (b - .15) / .3 * (W - 40), y = H * .52;
+  x.fillStyle = 'rgba(245,196,104,.18)'; x.beginPath(); x.roundRect(BX(.3), y - 20, BX(.35) - BX(.3), 40, 6); x.fill();
+  x.strokeStyle = 'rgba(235,224,204,.25)'; x.lineWidth = 1; x.beginPath(); x.moveTo(20, y); x.lineTo(W - 20, y); x.stroke();
+  x.fillStyle = Lab.c.muted; x.font = Lab.font(12); x.textAlign = 'center'; for (let b = .2; b < .41; b += .05) x.fillText(b.toFixed(2), BX(b), H - 8); x.textAlign = 'left';
+  x.strokeStyle = '#fff3d6'; x.lineWidth = 2; x.beginPath(); x.moveTo(BX(LIT), y - 22); x.lineTo(BX(LIT), y + 22); x.stroke();
+  Lab.label(x, 'the known answer, 0.3265', BX(LIT) - 8, 16, { align: 'right', size: 12 });
+  const dot = (b, rgb) => { Lab.glow(x, BX(b), y, 18, rgb, 1); };
+  if ($('showPlain').checked) dot(state.p32.beta, '247,118,142'); dot(state.f24.beta, '125,207,255'); dot(state.f32.beta, '245,196,104');
+});
 ['tc', 'showPlain', 'show24', 'show32'].forEach(id => $(id).addEventListener('input', draw));
 document.querySelectorAll('.tcpreset').forEach(b => b.addEventListener('click', () => { $('tc').value = b.dataset.tc; draw(); }));
 draw();

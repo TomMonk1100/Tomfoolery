@@ -44,7 +44,7 @@
 <p class="sub">a stylised centreline migration model — the centreline is the line down the middle of the channel, and each point of it moves in its normal direction, at right angles to the flow — curvature drives the bank, the bank moves the river · 2026-11-21 · model output, not field data</p>
 
 <div class="card">
-  <canvas id="cv" width="1080" height="520"></canvas>
+  <canvas id="cv" width="1080" height="520" data-stage></canvas>
   <div class="ctl">
     <button id="play">pause</button>
     <label>speed
@@ -99,6 +99,7 @@
   <li>Sources: Leopold &amp; Wolman, "River channel patterns" (USGS Professional Paper 282-B, 1957) and "River meanders" (GSA Bulletin 71, 1960); Johannesson &amp; Parker, "Linear theory of river meanders" (1989); NPS and LibreTexts pages named above. Full source trail is in the project research notes.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // ---- core (inlined copy of core.mjs; same logic, same constants) ----
 const TUNE = { nPoints: 161, x0: 40, x1: 960, width: 22, wavelength: 242, amplitude: 16, jitter: 3.5, erodibility: 2600, lagLength: 30, kernelSpan: 26, maxStep: 1.1, cutoffDist: 20, cutoffMinSep: 14, cutoffCooldown: 40, oxbowFade: 0.004 };
@@ -176,30 +177,40 @@ function migrate(state) {
 }
 // ---- presentation ----
 const $ = id => document.getElementById(id);
-const cv = $('cv'), ctx = cv.getContext('2d');
+let ctx = null, W = 960, H = 480;
 let river = createRiver(7), playing = true, yRange = 120;
 function view() {
   let mn = 1e9, mx = -1e9;
   for (const p of river.points) { mn = Math.min(mn, p.y); mx = Math.max(mx, p.y); }
   for (const ox of river.oxbows) for (const p of ox.points) { mn = Math.min(mn, p.y); mx = Math.max(mx, p.y); }
   yRange = Math.max(yRange, (mx - mn) / 2 + 30);
-  const s = Math.min(cv.width / 1040, cv.height / (2 * yRange));
-  return { s: s, cx: cv.width / 2, cy: cv.height / 2, ymid: (mn + mx) / 2 };
+  const s = Math.min(W / 1000, H / (2 * yRange));
+  return { s: s, cx: W / 2, cy: H / 2, ymid: (mn + mx) / 2 };
 }
 function M(v, p) { return [v.cx + (p.x - 500) * v.s, v.cy + (p.y - v.ymid) * v.s]; }
 function trace(v, pts) { ctx.beginPath(); pts.forEach((p, i) => { const q = M(v, p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); }
-function draw() {
-  const v = view();
-  ctx.clearRect(0, 0, cv.width, cv.height);
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+/* Rivers leave scars. Every so often the old course is kept and drawn as a
+   colored band, newest warm and oldest cool, the way Harold Fisk mapped the
+   Mississippi in 1944. */
+let scars = [], scarred = -1e9;
+function paint(x, w, h) {
+  ctx = x; W = w; H = h;
+  const v = view(), wide = Math.max(3, river.width * v.s);
+  Lab.ink(x, w, h);
+  x.lineJoin = 'round'; x.lineCap = 'round';
+  scars.forEach((pts, i) => {
+    const t = i / Math.max(1, scars.length - 1);
+    x.strokeStyle = Lab.ramp(.06 + .6 * t, .16 + .5 * t); x.lineWidth = wide * 1.5; trace(v, pts); x.stroke();
+  });
   for (const ox of river.oxbows) {
-    ctx.globalAlpha = ox.opacity * 0.55; ctx.strokeStyle = '#5b7ba6'; ctx.lineWidth = river.width * v.s; trace(v, ox.points); ctx.stroke();
-    ctx.globalAlpha = ox.opacity * 0.8; ctx.strokeStyle = '#3d597a'; ctx.lineWidth = Math.max(2, river.width * v.s * 0.55); trace(v, ox.points); ctx.stroke();
+    x.globalAlpha = .12 + .6 * ox.opacity;
+    x.strokeStyle = '#0c1020'; x.lineWidth = wide + 5; trace(v, ox.points); x.stroke();
+    x.strokeStyle = '#3f6d9c'; x.lineWidth = wide; trace(v, ox.points); x.stroke();
   }
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = '#7dcfff'; ctx.lineWidth = river.width * v.s + 3; trace(v, river.points); ctx.stroke();
-  ctx.strokeStyle = '#26547c'; ctx.lineWidth = river.width * v.s; trace(v, river.points); ctx.stroke();
-  ctx.strokeStyle = '#408cc0'; ctx.lineWidth = Math.max(2, river.width * v.s * 0.5); trace(v, river.points); ctx.stroke();
+  x.globalAlpha = 1;
+  x.strokeStyle = 'rgba(255,243,214,.9)'; x.lineWidth = wide + 7; trace(v, river.points); x.stroke();
+  x.strokeStyle = '#1f5f96'; x.lineWidth = wide + 2; trace(v, river.points); x.stroke();
+  x.strokeStyle = '#4fb0e6'; x.lineWidth = wide * .55; trace(v, river.points); x.stroke();
   if ($('proc').checked && river.lastEff) {
     // Centre of curvature sits along sign(eff) x left-normal; the outer
     // (eroding) bank is the opposite side, the inner (depositing) bank
@@ -217,8 +228,14 @@ function draw() {
       ctx.stroke();
     }
   }
+}
+const map = Lab.stage($('cv'), Lab.wide, paint);
+function draw() {
+  if (river.step < scarred) { scars = []; scarred = -1e9; }
+  if (river.step - scarred >= 45) { scars.push(river.points.map((p) => ({ x: p.x, y: p.y }))); if (scars.length > 16) scars.shift(); scarred = river.step; }
+  map.redraw();
   const s0 = river.startSinuosity === null ? sinuosity(river.points) : river.startSinuosity;
-  $('ro').textContent = 'step ' + river.step + ' · sinuosity ' + sinuosity(river.points).toFixed(3) + ' (sinuosity = channel length \u00f7 valley length \u2014 1 is straight; this river starts at ' + s0.toFixed(3) + ') · cutoffs ' + river.cutoffs + ' · oxbow lakes ' + river.oxbows.length + ' · seed ' + river.seed;
+  $('ro').textContent = 'This river is ' + sinuosity(river.points).toFixed(1) + ' times as long as a straight one would be (it started at ' + s0.toFixed(1) + ') · cutoffs ' + river.cutoffs + ' · oxbow lakes ' + river.oxbows.length + ' · seed ' + river.seed;
 }
 function frame() {
   if (playing) { const n = +$('speed').value; for (let i = 0; i < n; i++) migrate(river); }

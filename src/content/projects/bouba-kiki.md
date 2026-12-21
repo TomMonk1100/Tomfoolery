@@ -5,7 +5,7 @@ kind: toy
 summary: A toy replication of the bouba/kiki sound-symbolism test that you run on yourself — first the classic bouba and kiki pair, then ten rounds of computer-generated shapes and invented words, scored against the published rates with the small-sample caveats printed on the page.
 file: /projects/bouba-kiki.html
 image: /images/projects/bouba-kiki.png
-imageAlt: Two generated shapes on a dark background — a smooth rounded blob in blue labelled bouba, and a spiky star in pink labelled kiki — with a novel generated word pair, nooma versus peekis, captioned below.
+imageAlt: "A round gold blob beside a spiky purple star."
 guide:
   question: "Which of these shapes is called \"bouba\"?"
   idea: "Most people give a round blob the soft name and a spiky star the sharp one, even though both words are made up. See if you do too."

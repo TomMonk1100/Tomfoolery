@@ -55,7 +55,7 @@
   </div>
   <p class="big" id="out"></p>
   <div class="ro" id="ro"></div>
-  <canvas id="board" width="640" height="640"></canvas>
+  <canvas id="board" width="640" height="640" data-stage></canvas>
 </div>
 
 <h2>verified values</h2>
@@ -88,6 +88,7 @@
   <li>The tested core behind this page passed 32 checks, including both methods agreeing on every board tested and the finder producing valid tilings.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 // ---- faithful port of tilings-core.mjs (exports stripped) ----
@@ -170,33 +171,31 @@ for (let v = 2; v <= 8; v++) { const o = document.createElement('option'); o.val
 for (let v = 2; v <= 12; v++) { const o = document.createElement('option'); o.value = v; o.textContent = v; $('n').appendChild(o); }
 $('m').value = '6'; $('n').value = '6';
 function fmt(big) { return big.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
-function draw(m, n) {
-  const cv = $('board');
-  const cell = Math.floor(620 / Math.max(m, n));
-  cv.width = cell * n + 20; cv.height = cell * m + 20;
-  const ctx = cv.getContext('2d');
-  ctx.fillStyle = '#0f1017'; ctx.fillRect(0, 0, cv.width, cv.height);
-  const tiling = findOne(m, n, mulberry32(seed));
-  if (!tiling) { $('ro').textContent = 'no tiling exists for this board (odd number of squares)'; return; }
-  tiling.forEach((d, i) => {
-    const r = Math.min(d[0], d[2]), c = Math.min(d[1], d[3]);
-    const horiz = d[0] === d[2];
-    const x = 10 + c * cell, y = 10 + r * cell;
-    const w = horiz ? cell * 2 : cell, h = horiz ? cell : cell * 2;
-    ctx.fillStyle = palette[i % palette.length];
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(x + 3, y + 3, w - 6, h - 6, 8); else ctx.rect(x + 3, y + 3, w - 6, h - 6);
-    ctx.fill();
+let current = null;
+const table = Lab.stage($('board'), (w) => (w < 560 ? .95 : .56), (x, W, H) => {
+  Lab.ink(x, W, H);
+  if (!current) return;
+  if (!current.tiles) { Lab.label(x, 'An odd number of squares can never be covered.', W / 2, H / 2, { align: 'center', size: 16 }); return; }
+  const { m, n, tiles } = current, k = Math.min((W - 40) / n, (H - 40) / m), ox = (W - k * n) / 2, oy = (H - k * m) / 2, g = Math.max(1, k * .05);
+  const r = Lab.seeded(seed + 9);
+  tiles.forEach((d) => {
+    const row = Math.min(d[0], d[2]), col = Math.min(d[1], d[3]), across = d[0] === d[2];
+    Lab.domino(x, ox + col * k + g, oy + row * k + g, (across ? 2 : 1) * k - 2 * g, (across ? 1 : 2) * k - 2 * g,
+      Math.floor(r() * 7), Math.floor(r() * 7), across ? ['#ffe9b8', '#efb765'] : ['#e9dcff', '#ad91e6']);
   });
-  $('ro').textContent = 'one explicit tiling of the ' + m + '×' + n + ' board, found by backtracking search (' + tiling.length + ' dominoes)';
+});
+function draw(m, n) {
+  current = { m, n, tiles: findOne(m, n, mulberry32(seed)) };
+  table.redraw();
+  $('ro').textContent = current.tiles ? 'Gold dominoes lie flat and purple ones stand up. This is one way out of all of them.' : '';
 }
 function update() {
   const m = +$('m').value, n = +$('n').value;
   const dp = countDP(m, n);
   const k = Math.round(countKasteleyn(m, n));
   const agree = dp.toString() === String(k);
-  $('out').innerHTML = m + '×' + n + ' board<br>profile DP: <b>' + fmt(dp) + '</b><br>Kasteleyn: <b>' + fmt(BigInt(k)) + '</b><br>' +
-    (agree ? '<span class="agree">✓ agree</span>' : '<span class="disagree">✗ disagree</span>');
+  $('out').innerHTML = '<b>' + fmt(dp) + '</b> way' + (dp === 1n ? '' : 's') + ' to cover a ' + m + ' by ' + n + ' board<br>' +
+    (agree ? '<span class="agree">✓ counted two different ways, same answer</span>' : '<span class="disagree">✗ the two counts disagree</span>');
   draw(m, n);
 }
 $('m').addEventListener('change', update);

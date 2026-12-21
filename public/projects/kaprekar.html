@@ -52,7 +52,7 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   <div class="trail" id="trail"></div>
   <p class="say" id="say" aria-live="polite"></p>
 </div>
-<div class="card"><h3 id="mapT"></h3><p>Each square is one starting number, in order from the top left. The colour is how many steps it takes. Click any square to walk it.</p><canvas id="map" role="img" aria-label="Every starting number, coloured by the number of steps it needs"></canvas><div class="key" id="key"></div></div>
+<div class="card"><h3 id="mapT"></h3><p>Each square is one starting number, in order from the top left. The colour is how many steps it takes. Click any square to walk it.</p><canvas id="map" role="img" aria-label="Every starting number, coloured by the number of steps it needs" data-stage></canvas><div class="key" id="key"></div></div>
 <h2>where everything lands</h2>
 <p>Each row is one width. Every non-repdigit number was walked until it repeated; the table is the complete set of endings and how many numbers fall into each. (Numbers like 1111 collapse to 0 in one step — the routine needs at least two different digits.)</p>
 <table>

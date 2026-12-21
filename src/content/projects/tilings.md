@@ -5,7 +5,7 @@ kind: simulation
 summary: "Resize a grid and see how many distinct ways dominoes can perfectly cover it — from 36 on a 4×4 board to nearly 13 million on a chessboard."
 file: /projects/tilings.html
 image: /images/projects/tilings.png
-imageAlt: A full 8×8 chessboard tiled by coloured dominoes, next to the count 12,988,816 printed twice — once from the exact DP, once from Kasteleyn's formula — with the word agree between them.
+imageAlt: "A board covered edge to edge with gold and purple dominoes."
 guide:
   question: "How many ways can you cover a chessboard with dominoes?"
   idea: "There are 12,988,816 ways. Pip counted them with two completely different methods and got the same answer."

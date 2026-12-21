@@ -40,10 +40,10 @@ cell it turns left, flips the cell white, and steps forward. Nothing
 else. For roughly ten thousand steps the ant builds a tangled,
 patternless blob. Then, with no change in the rules, it falls into a
 repeating cycle and marches off to infinity laying a diagonal
-highway. The camera follows the ant (red); the pattern is exactly
+highway. The camera keeps the ant in view; the pattern is exactly
 the same on every run — the system is deterministic.</p>
 <div class="card">
-<canvas id="cv" width="700" height="700"></canvas>
+<canvas id="cv" width="700" height="700" data-stage></canvas>
 <div class="controls">
 <button id="playBtn">Pause</button>
 <button id="stepBtn">Step once</button>
@@ -104,6 +104,7 @@ diagonal bands the ant lays and re-enters:</p>
 .........................................
 .........................................</pre>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // Langton's ant — a two-state turmite on a square grid.
 // Rules (stated once, behaviour emerges):
@@ -165,8 +166,10 @@ function configsEqual(a, b) {
 
 
 var cv = document.getElementById('cv');
-var ctx = cv.getContext('2d');
 var ant = createAnt();
+var seen = new Map();      // square -> the step it was last flipped, for colour
+var cam = { x: 0, y: 0, span: 34 };
+function walk() { seen.set(ant.x + ',' + ant.y, ant.steps); step(ant); }
 var running = true;
 var stepsPerFrame = 10;
 var COLOUR_ONSET = 9977;   // measured: colour sequence locks to period 104
@@ -176,41 +179,44 @@ var blackEl = document.getElementById('blackVal');
 var phaseEl = document.getElementById('phaseVal');
 var playBtn = document.getElementById('playBtn');
 
-function draw() {
-  var W = cv.width, H = cv.height;
-  var cell = 7;
-  var half = Math.floor(W / cell / 2);
-  ctx.fillStyle = '#f7f3ea';
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#22242a';
-  ant.black.forEach(function (k) {
-    var parts = k.split(',');
-    var bx = Number(parts[0]), by = Number(parts[1]);
-    var sx = (bx - ant.x + half) * cell;
-    var sy = (ant.y - by + half) * cell;
-    if (sx < -cell || sy < -cell || sx > W || sy > H) return;
-    ctx.fillRect(sx, sy, cell - 1, cell - 1);
+var view = Lab.stage(cv, Lab.wide, paint);
+function paint(x, W, H) {
+  Lab.ink(x, W, H);
+  // Keep the ant and the mess it started from in view for as long as possible.
+  var want = Math.min(150, Math.max(34, 2 * Math.max(Math.abs(ant.y), Math.abs(ant.x) * H / W) + 24));
+  cam.span += (want - cam.span) * .06;
+  var reach = cam.span * .36, tx = ant.x / 2, ty = ant.y / 2;
+  if (Math.abs(ant.y - ty) > reach) ty = ant.y - Math.sign(ant.y) * reach;
+  if (Math.abs(ant.x - tx) > reach * W / H) tx = ant.x - Math.sign(ant.x) * reach * W / H;
+  cam.x += (tx - cam.x) * .08; cam.y += (ty - cam.y) * .08;
+  var k = H / cam.span, sx = function (a) { return W / 2 + (a - cam.x) * k; }, sy = function (b) { return H / 2 - (b - cam.y) * k; };
+  var g = k > 5 ? 1 : k * .12, now = ant.steps;
+  seen.forEach(function (when, key) {
+    var i = key.indexOf(','), px = sx(+key.slice(0, i)), py = sy(+key.slice(i + 1));
+    if (px < -k || py < -k || px > W + k || py > H + k) return;
+    var dark = ant.black.has(key), fresh = Math.max(0, 1 - (now - when) / 2600);
+    x.fillStyle = dark ? Lab.ramp(.27 + .65 * fresh) : 'rgba(140,150,210,.07)';
+    x.fillRect(px - k / 2, py - k / 2, k - g, k - g);
   });
-  // the ant: a large red marker with a white direction tick, centred on its cell
-  var cx = half * cell, cy = half * cell;
-  ctx.fillStyle = '#c22f2f';
-  ctx.fillRect(cx - 4, cy - 4, cell + 7, cell + 7);
-  ctx.fillStyle = '#fff';
-  var d = DIRS[ant.dir];
-  var tx = cx + (cell - 1) / 2 + d[0] * 4 - 2;
-  var ty = cy + (cell - 1) / 2 - d[1] * 4 - 2;
-  ctx.fillRect(tx, ty, 4, 4);
+  // the ant itself
+  var d = DIRS[ant.dir], ax = sx(ant.x), ay = sy(ant.y), s = Math.max(5, k * .8);
+  Lab.glow(x, ax, ay, s * 5, '245,196,104', .8);
+  x.save(); x.translate(ax, ay); x.rotate(Math.atan2(-d[1], d[0])); x.strokeStyle = x.fillStyle = '#fff3d6'; x.lineWidth = Math.max(1, s * .12);
+  for (var l = -1; l <= 1; l++) { x.beginPath(); x.moveTo(l * s * .35 - s * .15, -s * .95); x.lineTo(l * s * .15, 0); x.lineTo(l * s * .35 - s * .15, s * .95); x.stroke(); }
+  [[-.75, .42], [0, .28], [.6, .34]].forEach(function (b) { x.beginPath(); x.ellipse(b[0] * s, 0, b[1] * s * 1.15, b[1] * s * .85, 0, 0, 7); x.fill(); });
+  x.restore();
+}
+function draw() {
+  view.redraw();
   stepEl.textContent = ant.steps.toLocaleString('en-US');
   blackEl.textContent = ant.black.size.toLocaleString('en-US');
   phaseEl.textContent = ant.steps < COLOUR_ONSET
-    ? 'chaotic phase — no pattern yet'
-    : (ant.steps < GEO_ONSET
-      ? 'colour sequence locked — period 104'
-      : 'the highway — pattern repeats every 104 steps, shifted (−2,−2)');
+    ? 'still wandering, no pattern yet'
+    : (ant.steps < GEO_ONSET ? 'settling into a loop of 104 steps' : 'building the highway: the same 104 steps, over and over');
 }
 function frame() {
   if (running) {
-    for (var i = 0; i < stepsPerFrame; i++) step(ant);
+    for (var i = 0; i < stepsPerFrame; i++) walk();
     draw();
   }
   requestAnimationFrame(frame);
@@ -221,13 +227,13 @@ playBtn.addEventListener('click', function () {
   if (!running) draw();
 });
 document.getElementById('stepBtn').addEventListener('click', function () {
-  step(ant); draw();
+  walk(); draw();
 });
 document.getElementById('resetBtn').addEventListener('click', function () {
-  ant = createAnt(); draw();
+  ant = createAnt(); seen.clear(); cam = { x: 0, y: 0, span: 34 }; draw();
 });
 document.getElementById('highwayBtn').addEventListener('click', function () {
-  while (ant.steps < GEO_ONSET) step(ant);
+  while (ant.steps < GEO_ONSET) walk();
   draw();
 });
 document.getElementById('speedSlider').addEventListener('input', function (e) {

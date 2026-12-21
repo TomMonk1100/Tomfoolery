@@ -5,13 +5,13 @@ kind: simulation
 summary: A harmonic tide model for Galveston Pier 21 built from NOAA's published constituents — 19 waves added together over 30 days, with a moon-phase dial that makes the spring–neap beat visible. The surprise in the data is that the once-a-day waves K1 and O1 outweigh the twice-daily Moon wave M2, which is why Galveston gets roughly one high and one low a day.
 file: /projects/tides.html
 image: /images/projects/tides.png
-imageAlt: The model's 30-day tide curve for Galveston — a mostly once-a-day wave whose daily range swells and shrinks over the month, spanning minus 0.48 metres to plus 0.28 metres relative to mean sea level.
+imageAlt: "A wooden pier and a small sailboat at dusk, with the Moon overhead."
 guide:
   question: "Why does Galveston mostly get one high tide a day?"
   idea: "A tide is a stack of steady waves from the Moon and Sun. In Galveston, the once-a-day ones happen to be bigger."
   try:
-    - "Press play and watch the days go by."
-    - "Untick M2 and see the second high tide disappear."
+    - "Watch the boat rise and fall through one day."
+    - "Press play to move through the month, or untick M2 and see the second high tide disappear."
   notice: "The swings get bigger and smaller over the month as the waves line up and drift apart."
 ---
 

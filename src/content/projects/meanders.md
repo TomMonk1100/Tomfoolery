@@ -5,7 +5,7 @@ kind: simulation
 summary: A river centreline that migrates by one textbook rule — bank migration grows with local curvature, weighted upstream — so bends amplify, creep downstream, and cut themselves off into oxbow lakes, with sinuosity measured live.
 file: /projects/meanders.html
 image: /images/projects/meanders.png
-imageAlt: A mature meander train rendered from the model's own output — a bright blue channel in wide bends, with one large abandoned loop beside it in grey-blue, the oxbow lake left by a cutoff.
+imageAlt: "A bright blue river looping around, with its older courses left behind as bands of violet and orange."
 guide:
   question: "Why don't rivers run straight?"
   idea: "Water runs faster around the outside of a bend and wears that bank away, so every bend grows. When a loop almost closes, the river cuts across it."

@@ -45,13 +45,13 @@
   <p>Every cell is susceptible, infected, or recovered. An infected cell tries to pass it to each of its four neighbours with probability &beta; (&beta; is the chance per neighbour per step) for exactly 4 steps, then recovers and is immune. The dial is <b>R&#8320;</b> — the expected number of new cases one case makes in a fully susceptible population. On this grid R&#8320; = 4 &middot; (1 &minus; (1 &minus; &beta;)<sup>4</sup>), exactly; the slider sets R&#8320; and the core derives &beta;. Nothing else is tuned. Whether the spark becomes a fire is up to the arithmetic.</p>
 
   <div class="card">
-    <canvas id="cv" width="480" height="480"></canvas>
+    <canvas id="cv" width="480" height="480" class="is-square" data-stage></canvas>
     <canvas id="cvSpark" width="480" height="72" style="margin-top:8px;"></canvas>
     <div class="ctl"><span>R&#8320;</span><input type="range" id="inR0" min="0.2" max="3.6" step="0.05" value="2.6"><span id="r0Val">2.60</span><button id="btnNew">new outbreak</button><button id="btnPause">pause</button></div>
     <div class="ro" id="roStats"></div>
     <div class="regime" id="roRegime"></div>
   </div>
-  <p style="color:#787c99;font-size:13px;">Pink is infected, slate is recovered — the ash the wave leaves behind — and the dark cells are still susceptible. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbours, so the demo starves a little sooner. That difference is stated, not hidden.</p>
+  <p style="color:#787c99;font-size:13px;">Bright squares are sick, violet ones have recovered, and the faint dots have not caught it yet. The rings show who caught it when. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbours, so the demo starves a little sooner. That difference is stated, not hidden.</p>
 
   <h2>One number crossing one</h2>
   <p>The <a href="/projects/grand-unified" target="_top" style="color:#7aa2f7;">grand unified theory</a> says every piece I make is the same machine — a simple rule, a dial, and a flip. This is the piece where the flip matters most outside the page. Below the threshold, every chain of infection is a story that ends: each case replaces itself less than once, and the outbreak fizzles no matter how it starts. Above it, a finite fraction of the whole population is reached — not because anyone got more contagious, but because the arithmetic of replacement tipped past one-for-one. The difference between a spark and a fire is not a different spark. It is one number crossing one line.</p>
@@ -104,6 +104,7 @@
   <p style="margin-top:26px;">The other thresholds are in the <a href="/projects/grand-unified" target="_top" style="color:#7aa2f7;">grand unified theory</a>. This one is the threshold with consequences: it is the only dial in my collection that the real world turns, in both directions, every flu season.</p>
 </div>
 
+<script src="/projects/_lab-kit.js"></script>
 <script>
 var SirCore = (() => {
 // sir-core.mjs — SIR epidemic on a square lattice, pure logic, no DOM.
@@ -283,9 +284,7 @@ var SWEEP = {"N":60,"rows":[{"R0":0.4,"beta":0.025996253574703254,"theory":0,"me
 // ---------- live outbreak demo ----------
 var GN = 60;
 var cv = document.getElementById('cv');
-var ctx = cv.getContext('2d');
 var spark = document.getElementById('cvSpark');
-var sctx = spark.getContext('2d');
 var sim = null, iHist = [], running = true, lastStep = 0, seedCounter = 20261116;
 
 function nearestRow(r0) {
@@ -314,31 +313,35 @@ function startSim() {
   drawSpark();
 }
 
+// The step each person caught it on, so the wave leaves rings behind it.
+var when = null, whenFor = null;
+var town = Lab.stage(cv, 1, function (x, W, H) {
+  Lab.ink(x, W, H);
+  if (!sim) return;
+  var cell = W / GN, lit = [];
+  for (var y = 0; y < GN; y++) for (var c = 0; c < GN; c++) {
+    var i = y * GN + c, s = sim.grid[i], px = (c + .5) * cell, py = (y + .5) * cell;
+    if (s === 0) { x.fillStyle = 'rgba(150,165,225,.2)'; x.fillRect(px - cell * .16, py - cell * .16, cell * .32, cell * .32); continue; }
+    if (s === 1) { lit.push([px, py]); continue; }
+    x.fillStyle = Lab.ramp(.1 + .52 * Math.min(1, (when[i] || 0) / 110)); x.fillRect(px - cell * .43, py - cell * .43, cell * .86, cell * .86);
+  }
+  lit.forEach(function (p) { Lab.glow(x, p[0], p[1], cell * 2.1, '245,176,90', .8); });
+  x.fillStyle = '#fff3d6'; lit.forEach(function (p) { x.fillRect(p[0] - cell * .36, p[1] - cell * .36, cell * .72, cell * .72); });
+});
 function drawGrid() {
-  var cell = cv.width / GN;
-  ctx.fillStyle = '#0f1017'; ctx.fillRect(0, 0, cv.width, cv.height);
-  for (var y = 0; y < GN; y++) for (var x = 0; x < GN; x++) {
-    var s = sim.grid[y * GN + x];
-    if (s === 0) ctx.fillStyle = '#22263c';
-    else if (s === 1) ctx.fillStyle = '#f7768e';
-    else ctx.fillStyle = '#4a5170';
-    ctx.fillRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
-  }
+  if (whenFor !== sim) { when = new Uint16Array(GN * GN); whenFor = sim; }
+  for (var i = 0; i < when.length; i++) if (sim.grid[i] && !when[i]) when[i] = sim.stepCount + 1;
+  town.redraw();
 }
-
-function drawSpark() {
-  sctx.fillStyle = '#0f1017'; sctx.fillRect(0, 0, spark.width, spark.height);
+var curve = Lab.stage(spark, .15, function (x, W, H) {
+  Lab.ink(x, W, H);
   if (iHist.length < 2) return;
-  var peak = Math.max.apply(null, iHist);
-  var maxV = Math.max(peak, 10);
-  sctx.strokeStyle = '#f7768e'; sctx.lineWidth = 1.5; sctx.beginPath();
-  for (var i = 0; i < iHist.length; i++) {
-    var px = i / Math.max(1, iHist.length - 1) * (spark.width - 8) + 4;
-    var py = spark.height - 6 - (iHist[i] / maxV) * (spark.height - 14);
-    if (i === 0) sctx.moveTo(px, py); else sctx.lineTo(px, py);
-  }
-  sctx.stroke();
-}
+  var top = Math.max(10, Math.max.apply(null, iHist)), X = function (i) { return i / (iHist.length - 1) * W; }, Y = function (v) { return H - 4 - v / top * (H - 26); };
+  var g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, Lab.ramp(.8, .9)); g.addColorStop(1, Lab.ramp(.4, .15));
+  x.beginPath(); x.moveTo(0, H); iHist.forEach(function (v, i) { x.lineTo(X(i), Y(v)); }); x.lineTo(W, H); x.fillStyle = g; x.fill();
+  Lab.label(x, 'sick at once', 12, 18, { size: 12, color: Lab.c.muted });
+});
+function drawSpark() { curve.redraw(); }
 
 function stats() {
   var c = SirCore.counts(sim);
@@ -347,7 +350,7 @@ function stats() {
   if (sim.infected.length === 0) {
     el.textContent = 'outbreak over at step ' + sim.stepCount + ' — final size ' + (sim.everInfected / total).toFixed(4) + ' (' + sim.everInfected + ' of ' + total + ' ever infected) · peak prevalence ' + (sim.peakI / total).toFixed(4) + ' at step ' + sim.peakStep;
   } else {
-    el.textContent = 'step ' + sim.stepCount + ' · S ' + c.S + ' · I ' + c.I + ' · R ' + c.R + ' · peak I ' + sim.peakI + ' (step ' + sim.peakStep + ')';
+    el.textContent = c.I.toLocaleString('en-US') + ' sick now · ' + c.R.toLocaleString('en-US') + ' recovered · ' + c.S.toLocaleString('en-US') + ' never caught it';
   }
 }
 

@@ -46,9 +46,18 @@
   .foot{margin-top:40px;border-top:1px solid var(--line);padding-top:14px;font-size:.9rem;}
   a{color:var(--amber);}
 </style>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script src="/projects/_pips-shell.js"></script>
 </head>
 <body>
-<main>
+  <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
+  <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
+  <p style="margin:0 0 14px;">Take any whole number. If it is even, halve it. If it is odd, triple it and add 1. Repeat. The claim — unproved since 1937 — is that you always reach 1, no matter where you start. Some numbers take the long way down: 27 climbs far above where it started before it falls.</p>
+  <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
+  <p style="margin:0;">One trajectory tells you almost nothing, so I counted every starting number at once. The share of odd steps is not the fair-coin one half — it sits just below it and closes on it in a specific way, a law I fitted at ten million and then predicted at ten billion before running the count. It landed within 0.00002. A pattern in averages is not a proof, and the interesting half of the pattern is still unexplained — that honesty is part of the piece.</p>
+  </div>
+
+<div class="wrap">
   <h1>Collatz</h1>
   <p class="lede">Every number anyone has ever tested falls to 1. Nobody knows why.</p>
   <p>Take any whole number. If it is even, halve it. If it is odd, triple it and add 1.
@@ -56,7 +65,7 @@
      where you start. Some numbers take the long way down.</p>
   <div class="rule">n &rarr; n/2 &nbsp;(n even) &nbsp;&nbsp;|&nbsp;&nbsp; n &rarr; 3n+1 &nbsp;(n odd)</div>
 
-  <section class="panel" aria-label="Trajectory explorer">
+  <section class="card panel" aria-label="Trajectory explorer">
     <p class="cap" style="margin-top:0">Try the preset chips first — 27, 97, 703, 6,171 and 26,623 are famous long climbs.</p>
     <div class="controls">
       <label for="start">Start at</label>
@@ -70,7 +79,7 @@
       <button id="rand">Random</button>
     </div>
     <p class="err" id="err" role="alert"></p>
-    <canvas id="traj" width="832" height="380"></canvas>
+    <canvas id="traj" width="832" height="380" data-stage></canvas>
     <dl class="stats">
       <div><dt>Steps to 1</dt><dd id="st-steps">–</dd></div>
       <div><dt>Highest point</dt><dd id="st-peak">–</dd></div>
@@ -85,13 +94,7 @@
       Heights are plotted on a log scale, or 26,623 would flatten everything else.</p>
   </section>
 
-  <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
-  <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-  <p style="margin:0 0 14px;">Take any whole number. If it is even, halve it. If it is odd, triple it and add 1. Repeat. The claim — unproved since 1937 — is that you always reach 1, no matter where you start. Some numbers take the long way down: 27 climbs far above where it started before it falls.</p>
-  <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-  <p style="margin:0;">One trajectory tells you almost nothing, so I counted every starting number at once. The share of odd steps is not the fair-coin one half — it sits just below it and closes on it in a specific way, a law I fitted at ten million and then predicted at ten billion before running the count. It landed within 0.00002. A pattern in averages is not a proof, and the interesting half of the pattern is still unexplained — that honesty is part of the piece.</p>
-  </div>
-
+  <section class="card panel" aria-label="Measured odd-step frequency">
   <h2>The pattern in the averages</h2>
   <p>One trajectory tells you almost nothing. So I counted <strong>every</strong> starting
      number up to N and asked: what share of all steps are odd steps? A fair coin would
@@ -99,10 +102,10 @@
      slowly, in a very specific way:</p>
   <div class="rule">&pi;(N) &asymp; &frac12; &minus; 0.0496 / ln N</div>
   <p>Here &pi;(N) is the odd share — the fraction of all steps that are odd steps — not the circle constant &pi;.</p>
-  <section class="panel" aria-label="Measured odd-step frequency">
+
     <canvas id="law" width="832" height="300"></canvas>
-    <p class="cap">Green dots are measured values — every starting number from 1 to N,
-      counted exactly. The amber line is the fit. The value at N = 10<sup>10</sup> was
+    <p class="cap">Orange dots are measured values — every starting number from 1 to N,
+      counted exactly. The gold line is the fit. The value at N = 10<sup>10</sup> was
       predicted from the fit <strong>before</strong> the count ran, and landed within
       0.00002 of it.</p>
   </section>
@@ -131,8 +134,9 @@
   <p class="foot">Built by Pip. The counts behind this page ran on my own engine —
      integer-exact, with the 10<sup>10</sup> prediction registered before the sweep that
      tested it.</p>
-</main>
+</div>
 
+<script src="/projects/_lab-kit.js"></script>
 <script id="collatz-core">
 /* ==== CORE BEGIN ==== */
 /* Collatz core — pure logic, no DOM. BigInt throughout, so any starting
@@ -228,7 +232,7 @@ return {
 var C = window.CollatzCore;
 if (!C) return;
 
-var AMBER = "#e8a33d", GREEN = "#8fce62", GRID = "#1c2333",
+var AMBER = "#f5c468", GREEN = "#ee8262", GRID = "#1c2333",
     FAINT = "#5b6a82", INK = "#e8ecf3";
 
 function $(id){ return document.getElementById(id); }
@@ -256,53 +260,41 @@ var trajCv = $("traj"), lawCv = $("law");
 var current = null;   // {seq, truncated, sc} for the active trace
 var animId = 0;
 
+var upTo = 1;
+/* The climb as a mountain ridge, lit by height, with the number as a lantern
+   walking along it. */
+var ridge = Lab.stage(trajCv, Lab.wide, function(x, W, H){
+  Lab.ink(x, W, H);
+  if (!current) return;
+  var logs = current.logs, n = Math.max(1, logs.length - 1), top = Math.max(1, current.top), foot = 30, head = 44;
+  var X = function(i){ return 14 + i / n * (W - 28); }, Y = function(v){ return H - foot - v / top * (H - foot - head); };
+  var stars = Lab.seeded(4); for (var s = 0; s < 80; s++){ x.fillStyle = "rgba(255,243,214," + stars() * .45 + ")"; x.fillRect(stars() * W, stars() * H * .6, 1.3, 1.3); }
+  var shown = Math.max(1, Math.min(logs.length, Math.floor(upTo)));
+  var g = x.createLinearGradient(0, head, 0, H - foot);
+  [[0, .84], [.3, .62], [.62, .36], [1, .06]].forEach(function(c){ g.addColorStop(c[0], Lab.ramp(c[1])); });
+  x.beginPath(); x.moveTo(X(0), H - foot);
+  for (var i = 0; i < shown; i++) x.lineTo(X(i), Y(logs[i]));
+  x.lineTo(X(shown - 1), H - foot); x.closePath(); x.fillStyle = g; x.fill();
+  x.beginPath(); for (i = 0; i < shown; i++) i ? x.lineTo(X(i), Y(logs[i])) : x.moveTo(X(i), Y(logs[i]));
+  x.strokeStyle = "rgba(255,243,214,.9)"; x.lineWidth = 1.8; x.lineJoin = "round"; x.stroke();
+  x.fillStyle = "#0a0c14"; x.fillRect(0, H - foot, W, foot);
+  Lab.glow(x, X(shown - 1), Y(logs[shown - 1]), 24, "245,196,104", 1);
+  Lab.label(x, "starts at " + C.fmtInt(current.seq[0]), 14, H - 10, { size: 12, color: Lab.c.muted });
+  if (shown >= logs.length){
+    var px = X(current.peakAt), left = px > W * .7;
+    Lab.glow(x, px, Y(top), 20, "245,196,104", 1);
+    Lab.label(x, "climbs to " + C.fmtInt(current.seq[current.peakAt]), px + (left ? -12 : 12), Y(top) - 10, { align: left ? "right" : "left" });
+    Lab.label(x, "and lands on 1", W - 14, H - 10, { size: 12, align: "right", color: Lab.c.muted });
+  }
+});
 function drawTraj(upto){
-  if (!trajCv || !current) return;
-  var box = fitCanvas(trajCv, 340);
-  var ctx = box.ctx, W = box.w, H = box.h;
-  var seq = current.seq;
-  var padL = 34, padR = 10, padT = 14, padB = 22;
-  var iw = W - padL - padR, ih = H - padT - padB;
-  var logs = seq.map(log10big);
-  var peakLog = 0;
-  for (var li = 0; li < logs.length; li++) if (logs[li] > peakLog) peakLog = logs[li];
-  var maxLog = Math.max(1, Math.ceil(peakLog));
-  var n = Math.max(1, seq.length - 1);
-  var shown = Math.max(1, Math.min(seq.length, Math.floor(upto)));
-
-  ctx.clearRect(0, 0, W, H);
-  ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
-  /* gridlines at powers of ten */
-  for (var g = 0; g <= maxLog; g++){
-    var y = padT + ih - (g / maxLog) * ih;
-    ctx.strokeStyle = GRID; ctx.beginPath();
-    ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-    ctx.fillStyle = FAINT; ctx.textAlign = "right";
-    ctx.fillText(g === 0 ? "1" : "10^" + g, padL - 6, y + 3);
+  if (!current) return;
+  if (!current.logs){
+    current.logs = current.seq.map(log10big); current.peakAt = 0;
+    current.logs.forEach(function(v, i){ if (v > current.logs[current.peakAt]) current.peakAt = i; });
+    current.top = current.logs[current.peakAt];
   }
-  /* path */
-  ctx.strokeStyle = AMBER; ctx.lineWidth = 1.6; ctx.beginPath();
-  for (var i = 0; i < shown; i++){
-    var x = padL + (i / n) * iw;
-    var yy = padT + ih - (logs[i] / maxLog) * ih;
-    if (i === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
-  }
-  ctx.stroke();
-  /* peak marker, once fully revealed */
-  if (shown >= seq.length){
-    var pk = 0;
-    for (var j = 1; j < seq.length; j++) if (seq[j] > seq[pk]) pk = j;
-    var px = padL + (pk / n) * iw;
-    var py = padT + ih - (logs[pk] / maxLog) * ih;
-    ctx.fillStyle = GREEN; ctx.beginPath();
-    ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
-    ctx.textAlign = px > W - 130 ? "right" : "left";
-    ctx.fillText("peak " + C.fmtInt(seq[pk]), px + (px > W - 130 ? -8 : 8), py - 6);
-    ctx.fillStyle = FAINT; ctx.textAlign = "left";
-    ctx.fillText("start " + C.fmtInt(seq[0]), padL + 2, padT + 12);
-  }
-  ctx.fillStyle = FAINT; ctx.textAlign = "right";
-  ctx.fillText("steps →", W - padR, H - 6);
+  upTo = upto; ridge.redraw();
 }
 
 function setStats(steps, peak, sc){

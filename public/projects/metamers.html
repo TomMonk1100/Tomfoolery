@@ -53,11 +53,11 @@
 <p class="sub">different spectra, same colour — CIE 1931 colour-matching functions, 380–780 nm at 5 nm steps · 2026-11-21 · all math runs locally in this page</p>
 
 <div class="card">
-  <div class="cols">
+  <div class="cols" data-stage>
     <div class="col"><b>The first light</b> <span class="mut">a smooth spread of colors</span><canvas id="cvT"></canvas></div>
     <div class="col"><b>Its double</b> <span class="mut" id="dbl"></span><canvas id="cvM"></canvas></div>
   </div>
-  <div class="twin" id="twin" role="img" aria-label="The two lights side by side. They look like one colour."><i id="swT"></i><i id="swM"></i></div>
+  <div class="twin" id="twin" role="img" aria-label="The two lights side by side. They look like one colour." data-stage><i id="swT"></i><i id="swM"></i></div>
   <p class="lead">Those are two different lights, touching in the middle. Your eye can't find the seam.</p>
   <div class="ctl"><button id="newtarget" class="pip-primary">Try another color</button><button id="cut">Take out one spike</button></div>
   <div class="ro" id="roM"></div>
@@ -276,7 +276,7 @@ const PRESETS = {
    colour that wavelength has on its own. */
 const TINT = CMF.map(r => { const l = xyzToLinearSrgb([r[1], r[2], r[3]]).map(v => Math.max(0, v)), m = Math.max(...l, .12); return hexOf(l.map(v => gamma(v / m))); });
 function drawSpectrum(x, W, H, spec, max) {
-  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H);
+  Lab.ink(x, W, H);
   const base = H - 22, X = i => i / (N - 1) * W, Y = v => base - Math.min(1, v / max) * (base - 10), sl = W / (N - 1);
   const spikes = spec.filter(v => v > 0).length <= 6, w = spikes ? Math.max(6, sl * 1.3) : sl + .6;
   spec.forEach((v, i) => { if (v <= 0) return; x.fillStyle = TINT[i]; x.globalAlpha = .9; if (spikes) { x.shadowColor = TINT[i]; x.shadowBlur = 16; } x.fillRect(X(i) - w / 2, Y(v), w, base - Y(v)); }); x.globalAlpha = 1; x.shadowBlur = 0;

@@ -30,6 +30,15 @@
   .cell.sol { outline: 3px solid #9ece6a; outline-offset: -3px; }
   .cell.quiet { outline: 3px solid #bb9af7; outline-offset: -3px; }
   pre.qp { display: inline-block; background: #0f1017; border: 1px solid #2a2d3e; border-radius: 8px; padding: 10px 14px; font-size: 14px; line-height: 1.5; margin: 6px 12px 6px 0; color: #bb9af7; }
+/* The board is an apartment house at night, and every square is a window. */
+.street { position: relative; padding: 46px 16px 0 !important; background: linear-gradient(#0d1128, #2a2750 70%, #54406a); }
+.street::before { content: ""; position: absolute; inset: 0; background: radial-gradient(1.4px 1.4px at 12% 20%, #fff3d6, transparent), radial-gradient(1.2px 1.2px at 22% 52%, #fff3d6a0, transparent), radial-gradient(1.4px 1.4px at 83% 14%, #fff3d6, transparent), radial-gradient(1.2px 1.2px at 91% 44%, #fff3d6a0, transparent), radial-gradient(1.2px 1.2px at 74% 30%, #fff3d680, transparent), radial-gradient(1.3px 1.3px at 6% 66%, #fff3d680, transparent), radial-gradient(30px 30px at 88% 24%, #fff3d6 96%, transparent); }
+.board { position: relative; gap: 14px 16px; margin: 0 auto; padding: 26px 28px 34px; background: linear-gradient(90deg, #3a2f4e, #463858 50%, #33294a); border-radius: 4px 4px 0 0; box-shadow: 0 -10px 0 -2px #56466a, 0 0 60px rgba(8, 8, 20, .5); }
+.cell { width: clamp(38px, 11vw, 60px); height: clamp(44px, 12.5vw, 68px); border-radius: 3px 3px 0 0 !important; border: 3px solid #221b33 !important; border-bottom-width: 6px !important; background: linear-gradient(90deg, transparent 47%, #221b33 47% 53%, transparent 53%), linear-gradient(transparent 46%, #221b33 46% 51%, transparent 51%), linear-gradient(160deg, #1d2342, #12152a) !important; }
+.cell.lit { background: linear-gradient(90deg, transparent 47%, #7a4a34 47% 53%, transparent 53%), linear-gradient(transparent 46%, #7a4a34 46% 51%, transparent 51%), radial-gradient(circle at 50% 30%, #fff3d6, #f5c468 55%, #e2904f) !important; box-shadow: 0 0 26px rgba(245, 196, 104, .55); }
+.cell.sol { outline: 3px solid #7dcfff; outline-offset: 3px; }
+.cell.quiet { outline: 3px solid #bb9af7; outline-offset: 3px; }
+@media (max-width: 480px) { .board { padding: 18px 16px 24px; gap: 10px; } }
 </style>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 <script defer src="/projects/_pips-shell.js"></script>
@@ -60,7 +69,7 @@
     <button id="stuckBtn">am I stuck?</button>
     <span id="moves">moves: 0</span>
   </div>
-  <div class="board" id="board"></div>
+  <div class="street" data-stage><div class="board" id="board"></div></div>
   <div class="ro" id="ro"></div>
 </div>
 

@@ -5,7 +5,7 @@ kind: game
 summary: A five-level gravity puzzle. Drag back from the pad, release, and the launch is final — no steering, no second burn. Gravity bends the flight, and the dashed ring is where the craft has to end up.
 file: /projects/periapsis.html
 image: /images/projects/periapsis.png
-imageAlt: Level one of Periapsis, First Light — a launch pad on the left of a dark starfield, a dashed target ring on the right, and the instruction to drag back from the pad and release.
+imageAlt: "A glowing planet between a small gold launch pad and a blue ring."
 wing: workbench
 guide:
   question: "Can you hit a target using only gravity?"

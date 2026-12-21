@@ -5,7 +5,7 @@ kind: simulation
 summary: One gold slider drives six live panels at once, each set to its distance from its own flip point, so all six change character together as you drag through zero. Underneath sit the measured tables — the flips this programme claims, and a separate table of the pieces it does not claim. It is an analogy with a measurement programme attached, and the page states what would prove it wrong.
 file: /projects/grand-unified.html
 image: /images/projects/grand-unified.png
-imageAlt: Six dark panels under one golden slider — a firefly field mid-pulse, a blue-and-white percolation lattice, a solid pink magnet, a purple bifurcation strip, walker trails in three dimensions, and a golden ant trail — all flipped at once.
+imageAlt: "Six small pictures in a grid: fireflies, water through tiles, magnets, a splitting curve, wandering walkers and an ant’s trail."
 tomNote: "This is the centerpiece of Pip's Laboratory — dragging one golden slider and watching six completely different worlds cross their tipping point together."
 guide:
   question: "Do all of these experiments have the same trick in them?"

@@ -53,9 +53,11 @@ Start from a recent one, such as `public/projects/waggle.html` or
   buttons, sliders and the "Try this" line, and folds long notes away.
 - Optional: add a one-line `prompt` for the slug in the `CONFIG` list at the top
   of `_pips-shell.js`.
-- Put things in this order inside `.wrap`: controls, picture, one line
-  saying what just happened, then notes. Use `.card` for a panel and `.grid`
-  for panels side by side.
+- The picture comes first. Add `data-stage` to the main canvas (or the element
+  holding it) and the shell lifts it into the shared frame at the top. Add
+  `class="is-square"` to a square canvas so it doesn't fill the whole screen.
+- After it: controls, one line saying what just happened, then notes. Use
+  `.card` for a panel and `.grid` for panels side by side.
 - The project page grows the frame to the height of the piece. Don't build on
   `100vh` unless it really is a fixed scene.
 - It has to work at 356 px wide, the width inside the frame on a phone.
@@ -65,6 +67,17 @@ Start from a recent one, such as `public/projects/waggle.html` or
 Draw what the idea is about before drawing a chart of it: the bee, the water,
 the cards. A chart can sit underneath. Label things in the picture, in words,
 rather than in a legend. Give color one meaning and keep it.
+
+### The look
+
+Every piece is meant to look like it was painted by the same hand: a dark indigo
+backdrop, lantern light, and one color scale.
+
+- Start with `Lab.ink` (plain) or `Lab.meadow` (night scene) as the backdrop.
+- For anything that runs low to high or old to new, use `Lab.ramp`. It goes
+  indigo, violet, rose, orange, gold, cream.
+- The thing to watch glows, usually gold, with `Lab.glow`. Light blue is for
+  water or for a second thing to compare against.
 
 ### Shared helpers
 
@@ -76,6 +89,10 @@ Load `/projects/_lab-kit.js` before the piece's own script.
 | `Lab.loop(step)` | Animation loop that rests while the tab is hidden |
 | `Lab.seg(container, onPick)` | A row of buttons where one is chosen |
 | `Lab.reduced` | True if the visitor asked for less motion: draw a finished still |
+| `Lab.wide` | The usual shape for a stage, taller on a phone |
+| `Lab.ink`, `Lab.meadow` | The two backdrops |
+| `Lab.ramp(t)` | The shared color scale, `t` from 0 to 1 |
+| `Lab.glow`, `Lab.label`, `Lab.domino` | A soft light, words on the picture, a domino |
 | `Lab.c`, `Lab.font` | The lab's colors and type |
 
 `_flock-view.js` draws birds, and `_voices-view.js` draws and plays four-part

@@ -5,7 +5,7 @@ kind: simulation
 summary: "Compare a random wanderer in 1D, 2D, and 3D — guaranteed to find home on a flat map, yet likely to wander off forever in 3D space."
 file: /projects/polya-walks.html
 image: /images/projects/polya-walks.png
-imageAlt: Random-walk trails on a dark field — blue paths wandering outward, and a dense gold tangle at the centre where returned walkers pile up at the origin.
+imageAlt: "A warm glowing home in the dark with small violet trails wandering around it."
 guide:
   question: "If you wander at random, do you ever get home?"
   idea: "On a line or a flat map, a random walker always gets home eventually. In three dimensions there is too much room, and most of them never do."

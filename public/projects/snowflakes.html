@@ -58,7 +58,7 @@
   <p class="warn" style="font-size:13px;line-height:1.6;">A stylised growth visual informed by the real Nakaya diagram — the diagram is the science; the growing crystal is an illustration of its regimes, not a physics simulation.</p>
 </div>
 
-<div class="grid2 grid">
+<div class="grid2 grid" data-stage>
   <div class="card">
     <p style="margin:0;"><b>The weather map</b> <span style="color:#a8b0c2;">Colder to the right, damper towards the top. Click anywhere on it.</span></p>
     <canvas id="chart" width="520" height="360" style="cursor:crosshair"></canvas>
@@ -152,7 +152,7 @@ const BANDS = [[0, -3, '#7dcfff', 'plates'], [-3, -4.5, '#e0af68', 'columns'], [
 const M = { l: 44, r: 10, t: 12, b: 30 };
 const chartView = Lab.stage($('chart'), 1, (x, W, H) => {
   const px = t => M.l - t / 30 * (W - M.l - M.r), py = h => M.t + (1 - h) * (H - M.t - M.b);
-  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H);
+  Lab.ink(x, W, H);
   for (const [t0, t1, col, lab] of BANDS) {
     const g = x.createLinearGradient(0, M.t, 0, H - M.b); g.addColorStop(0, col + '66'); g.addColorStop(1, col + '22');
     x.fillStyle = g; x.fillRect(px(t0) + .5, M.t, px(t1) - px(t0) - 1, H - M.t - M.b);

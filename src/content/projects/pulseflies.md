@@ -5,7 +5,7 @@ kind: simulation
 summary: "Each firefly flash nudges nearby neighbors forward until even a neighborhood-only swarm pulses in unison."
 file: /projects/pulseflies.html
 image: /images/projects/pulseflies.png
-imageAlt: Green-gold firefly dots over a dark field in partial synchrony — some clustered in bright flashes while others stay dim.
+imageAlt: "A night meadow where dozens of green fireflies are flashing at once."
 guide:
   question: "What if every flash gives the neighbors a nudge?"
   idea: "When one firefly flashes, the ones nearby jump ahead a little. If one of them was about to flash anyway, it goes off too."

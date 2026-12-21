@@ -5,7 +5,7 @@ kind: simulation
 summary: "Drag the tipping-point temperature of a 3D magnet simulation and watch how cleanly real data hugs a classic curve."
 file: /projects/ising-beta.html
 image: /images/projects/ising-beta.png
-imageAlt: Measured magnetisation points for two lattice sizes with a green corrected power-law fit threading them, titled "measuring β — the 3d ising retest".
+imageAlt: "A glowing curve climbing to the right over a field of small arrows, most of them pointing up."
 guide:
   question: "Does a magnet fade away in a predictable way?"
   idea: "Heat a magnet and it loses its strength at one exact temperature. This checks how neatly simulated measurements follow the curve on the way there."

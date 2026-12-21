@@ -5,13 +5,13 @@ kind: toy
 summary: Three perfect-maze generators — backtracker, Kruskal, and Prim — plus a breadth-first solver. A perfect maze is a spanning tree wearing walls — passages always number exactly cells − 1, every cell is reachable, and there is exactly one route between any two points. The page checks that count live on every maze it makes.
 file: /projects/maze.html
 image: /images/projects/maze.png
-imageAlt: A 24 by 18 perfect maze generated with seed 7 by the backtracker algorithm, its walls in pale lines on a dark ground, with the single breadth-first solution path drawn through it in gold from the top-left entrance to the bottom-right exit.
+imageAlt: "A hedge maze seen from above with a glowing gold path winding through it."
 guide:
   question: "What makes a maze perfect?"
   idea: "A perfect maze has exactly one way between any two spots, with no loops and nothing sealed off. Three different recipes build one here."
   try:
     - "Make one with backtracker, then one with prim, and compare the dead ends."
-    - "Press \"solve\" to see the one route."
+    - "Press \"solve\" to light up the one route."
     - "Walk it yourself."
   notice: "Backtracker makes long winding halls. Prim makes lots of short dead ends."
 ---

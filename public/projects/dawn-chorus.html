@@ -49,19 +49,19 @@
 
 <div class="card">
   <div class="ctl"><button id="chorus" class="pip-primary">▶ Hear all four together</button><button id="stop">Stop</button><span class="ro" id="ro">Made from computer tones, not recordings.</span></div>
-  <div class="bird" style="--b:#7dcfff">
+  <div class="bird" data-stage style="--b:#7dcfff">
     <div><button data-sing="robin" aria-label="Hear the American robin">▶ <span>American robin</span></button><p>Cheerful bursts with little rests between. People hear “cheerily, cheer up.”</p></div>
     <canvas id="score-robin" role="img" aria-label="The American robin song drawn as notes. Higher marks are higher notes."></canvas>
   </div>
-  <div class="bird" style="--b:#9ece6a">
+  <div class="bird" data-stage style="--b:#9ece6a">
     <div><button data-sing="songSparrow" aria-label="Hear the Song sparrow">▶ <span>Song sparrow</span></button><p>Three clear notes, a fast rattle, then a jumble. “Maids, maids, maids, put on your teakettle.”</p></div>
     <canvas id="score-songSparrow" role="img" aria-label="The Song sparrow song drawn as notes. Higher marks are higher notes."></canvas>
   </div>
-  <div class="bird" style="--b:#e4a853">
+  <div class="bird" data-stage style="--b:#e4a853">
     <div><button data-sing="whiteThroatedSparrow" aria-label="Hear the White-throated sparrow">▶ <span>White-throated sparrow</span></button><p>Two long whistles, then threes on one note. “Old Sam Peabody, Peabody.”</p></div>
     <canvas id="score-whiteThroatedSparrow" role="img" aria-label="The White-throated sparrow song drawn as notes. Higher marks are higher notes."></canvas>
   </div>
-  <div class="bird" style="--b:#bb9af7">
+  <div class="bird" data-stage style="--b:#bb9af7">
     <div><button data-sing="carolinaWren" aria-label="Hear the Carolina wren">▶ <span>Carolina wren</span></button><p>The same three notes, over and over. “Teakettle, teakettle, teakettle.”</p></div>
     <canvas id="score-carolinaWren" role="img" aria-label="The Carolina wren song drawn as notes. Higher marks are higher notes."></canvas>
   </div>
@@ -110,7 +110,7 @@ Object.keys(GEN).forEach(id => {
   seedCounter += 7; songs[id] = GEN[id](seedCounter);
   views[id] = Lab.stage(document.getElementById('score-' + id), w => w < 420 ? .3 : .17, (x, W, H) => {
     const p = songs[id], now = playing[id] === undefined || !actx ? null : actx.currentTime - playing[id];
-    x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H);
+    Lab.ink(x, W, H);
     x.strokeStyle = 'rgba(235,224,204,.07)'; x.lineWidth = 1; for (let k = 1; k < 5; k++) { x.beginPath(); x.moveTo(0, H * k / 5); x.lineTo(W, H * k / 5); x.stroke(); }
     const T = Math.max(LONGEST, p.durationSec), X = t => 14 + t / T * (W - 28), Y = f => H - 12 - (f - 2500) / 2400 * (H - 24);
     x.lineCap = 'round';

@@ -49,7 +49,7 @@ kicks like these, rather than continuously adjusting their phase the
 way the phase-coupled swarm on the fireflies page does. Nothing is hand-synced; synchrony either emerges from
 the kicks or it doesn't.</p>
 <div class="card">
-<canvas id="cv" width="960" height="540"></canvas>
+<canvas id="cv" width="960" height="540" data-stage></canvas>
 <p class="instr">Flash coincidence C, in plain words: when one firefly flashes, what fraction of the whole swarm flashes at almost the same moment (within &plusmn;0.02 s of it), averaged over flashes — 1 means every flash is a swarm-wide flash, near 0 means flashes land alone. Drag &epsilon; up through about 0.03 and watch C and r climb together.</p>
 <div class="controls">
 <label>&epsilon; <input id="epsSlider" type="range" min="0" max="0.5" step="0.01" value="0.08"> <span id="epsVal">0.08</span></label>
@@ -391,6 +391,7 @@ phases only clustered. The snapshot caught a high-r moment just
 after a flash; the steady mean over the cycle is lower (0.946)
 because phases drift apart between flashes.</p>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // pulseflies-core.mjs — pure simulation core, no DOM, no window.
 // Mirollo–Strogatz integrate-and-fire oscillators ("pulse-coupled
@@ -598,34 +599,27 @@ class Pulseflies {
 
 
 var canvas = document.getElementById('cv');
-var ctx = canvas.getContext('2d');
 var sim = new Pulseflies({ seed: 20251025, eps: 0.08 });
 var running = true;
 var rEl = document.getElementById('r');
 var cEl = document.getElementById('c');
 var tEl = document.getElementById('t');
 var frames = 0;
-function draw() {
-  ctx.fillStyle = '#0d1210';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (var i = 0; i < sim.n; i++) {
-    var b = sim.brightness(i);
-    var x = sim.x[i] * canvas.width, y = sim.y[i] * canvas.height;
-    var R = 12 + b * 30;
-    var g = ctx.createRadialGradient(x, y, 0, x, y, R);
-    g.addColorStop(0, 'rgba(190, 240, 150, ' + (0.20 + b * 0.80).toFixed(2) + ')');
-    g.addColorStop(0.35, 'rgba(158, 206, 106, ' + (0.12 + b * 0.34).toFixed(2) + ')');
-    g.addColorStop(0.75, 'rgba(125, 207, 255, ' + (b * 0.14).toFixed(2) + ')');
-    g.addColorStop(1, 'rgba(125, 207, 255, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, R, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(x, y, 2.0 + b * 3.0, 0, 2 * Math.PI);
-    ctx.fillStyle = 'rgba(235, 255, 210, ' + (0.30 + b * 0.70).toFixed(2) + ')';
-    ctx.fill();
+var view = Lab.stage(canvas, Lab.wide, function (x, W, H) {
+  Lab.meadow(x, W, H);
+  var k = Math.max(.55, W / 1000), lit = 0;
+  for (var i = 0; i < sim.n; i++) lit += sim.brightness(i) / sim.n;
+  // when most of them flash together, the whole meadow lights up
+  if (lit > .3) Lab.glow(x, W / 2, H * .62, W * .62, '170,226,120', (lit - .3) * .5);
+  x.globalCompositeOperation = 'lighter';
+  for (i = 0; i < sim.n; i++) {
+    var b = sim.brightness(i), px = sim.x[i] * W, py = H * .08 + sim.y[i] * H * .86;
+    Lab.glow(x, px, py, (12 + b * 42) * k, '170,226,120', .36 + b * .64);
   }
+  x.globalCompositeOperation = 'source-over';
+});
+function draw() {
+  view.redraw();
   rEl.textContent = sim.orderParameter().toFixed(3);
   tEl.textContent = sim.time.toFixed(1) + 's';
   frames++;

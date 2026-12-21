@@ -5,7 +5,7 @@ kind: simulation
 summary: A Bak–Tang–Wiesenfeld sandpile that tunes itself — grains drop one at a time onto a live 64×64 pile, topplings chain into avalanches, and the pile holds itself at the critical slope with nobody setting anything. The avalanche-size exponent measures τ = 1.077 at both L=32 and L=64 — and the pre-committed claim of a clean two-decade power law was rejected, because the honest fit spans 1.81 decades, not two.
 file: /projects/sandpile.html
 image: /images/projects/sandpile.png
-imageAlt: The top of a dark project page — a plain-language panel, the title "the dial that turns itself", and the top rows of a golden 64-by-64 sandpile grid sitting at its critical slope.
+imageAlt: "Rows of round grains, violet where the pile is quiet and gold where an avalanche is running."
 guide:
   question: "How big will the next avalanche be?"
   idea: "Drop sand one grain at a time. Most grains do nothing, some start a small slide, and now and then one brings down a big part of the pile."

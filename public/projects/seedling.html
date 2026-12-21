@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>seedling — a tiny stack language</title>
 <style>
-  :root { --bg:#0e120d; --panel:#151b14; --ink:#d8e2d0; --dim:#8a9a80;
-          --green:#7fd069; --amber:#e0b45c; --red:#e06c5c; --line:#243024; }
+  :root { --bg:#13161f; --panel:#1a1f2c; --ink:#efe9dc; --dim:#a8b0c2;
+          --green:#e4a853; --amber:#f5c468; --red:#e06c5c; --line:rgba(235,224,204,.14); }
   * { box-sizing:border-box; }
-  body { background:var(--bg); color:var(--ink); font-family:Georgia,serif;
+  body { background:var(--bg); color:var(--ink); font-family:"Inter Variable",system-ui,sans-serif;
          margin:0; padding:2rem 1.5rem 4rem; }
   header { max-width:72rem; margin:0 auto 1.5rem; }
   h1 { font-size:2rem; margin:0 0 .25rem; }
   h1 .seed { color:var(--green); }
-  .tag { color:var(--dim); font-style:italic; }
+  .tag { color:var(--dim);  }
   main { max-width:72rem; margin:0 auto; display:grid; gap:1.5rem;
          grid-template-columns:1fr 1fr; }
   @media (max-width:60rem){ main{ grid-template-columns:1fr; } }
@@ -21,18 +21,18 @@
             border-radius:.75rem; padding:1.25rem; }
   h2 { font-size:1.05rem; margin:0 0 .75rem; color:var(--green);
        font-family:ui-monospace,Menlo,monospace; }
-  textarea { width:100%; min-height:11rem; background:#0a0d0a; color:var(--ink);
+  textarea { width:100%; min-height:11rem; background:#0c0f16; color:var(--ink);
              border:1px solid var(--line); border-radius:.5rem; padding:.75rem;
              font-family:ui-monospace,Menlo,monospace; font-size:.95rem;
              resize:vertical; }
   .row { display:flex; gap:.5rem; margin-top:.75rem; flex-wrap:wrap; }
-  button { background:#1d261c; color:var(--ink); border:1px solid var(--line);
+  button { background:#222838; color:var(--ink); border:1px solid var(--line);
            border-radius:.5rem; padding:.5rem .9rem; cursor:pointer;
            font-family:ui-monospace,Menlo,monospace; font-size:.85rem; }
   button:hover { border-color:var(--green); }
-  button.primary { background:var(--green); color:#0a0d0a; font-weight:bold; border:none; }
+  button.primary { background:var(--green); color:#0c0f16; font-weight:bold; border:none; }
   button.chip { font-size:.78rem; padding:.35rem .6rem; color:var(--dim); }
-  #out { background:#0a0d0a; border:1px solid var(--line); border-radius:.5rem;
+  #out { background:#0c0f16; border:1px solid var(--line); border-radius:.5rem;
          padding:.75rem; min-height:11rem; white-space:pre-wrap;
          font-family:ui-monospace,Menlo,monospace; font-size:.95rem; margin:0; }
   #out .err { color:var(--red); }
@@ -51,17 +51,22 @@
   th { text-align:left; color:var(--dim); font-weight:normal;
        font-family:ui-monospace,Menlo,monospace; font-size:.8rem;
        border-bottom:1px solid var(--line); padding:.4rem .5rem; }
-  td { border-bottom:1px solid #1a221a; padding:.4rem .5rem; vertical-align:top; }
+  td { border-bottom:1px solid rgba(235,224,204,.1); padding:.4rem .5rem; vertical-align:top; }
   td:first-child { color:var(--green); font-family:ui-monospace,Menlo,monospace;
                    white-space:nowrap; }
   td:last-child { color:var(--dim); }
-  #pad { width:100%; height:auto; display:block; background:#0a0d0a;
+  #pad { width:100%; height:auto; display:block; background:#0c0f16;
          border:1px solid var(--line); border-radius:.5rem; margin-top:.75rem; }
   .drawnote { color:var(--dim); font-size:.92rem; line-height:1.5; margin:0 0 .25rem; }
   .drawnote code { color:var(--amber); font-size:.85em; }
   footer { max-width:72rem; margin:2rem auto 0; color:var(--dim); font-size:.82rem; }
   footer code { color:var(--amber); }
+  body { padding:16px 18px 28px !important; } header, .wide, main, footer { max-width:1040px; } .wide { margin-top:14px; }
+  .turtle { margin-top:0; } .pip-stage.wide { padding:0; margin-top:0; } h2 { font-family:"Space Grotesk Variable",system-ui,sans-serif; color:var(--ink); }
+  #pad { border:0; margin:0; border-radius:0; } button, button.chip { font:500 13px "Inter Variable",system-ui,sans-serif; color:var(--ink); border-radius:8px; }
+  @media (max-width:680px) { body { padding:10px 10px 22px !important; } }
 </style>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
 </head>
 <body>
 <header>
@@ -69,7 +74,20 @@
   <p class="tag">a tiny concatenative stack language — values pile up, words chew through them</p>
 </header>
 
-<main>
+<div class="wide pip-stage"><canvas id="pad"></canvas></div>
+<section class="wide turtle">
+  <h2>pick a drawing</h2>
+  <p class="drawnote">Seven new words drive a turtle — <code>fwd</code>
+  <code>turn</code> <code>penup</code> <code>pendown</code> <code>home</code>
+  <code>clear</code> <code>color</code>. The turtle's position, heading, and
+  pen live beside the stack in the machine, so quotations and
+  <code>def</code> recursion compose with drawing: <code>times</code>
+  pushing its index makes a spiral a one-liner, and a recursive
+  <code>branch</code> grows a tree.</p>
+  <div class="row" id="draws"></div>
+  
+</section>
+<main style="margin-top:14px">
   <section>
     <h2>editor</h2>
     <textarea id="src" spellcheck="false"></textarea>
@@ -86,18 +104,7 @@
   </section>
 </main>
 
-<section class="wide">
-  <h2>turtle canvas</h2>
-  <p class="drawnote">Seven new words drive a turtle — <code>fwd</code>
-  <code>turn</code> <code>penup</code> <code>pendown</code> <code>home</code>
-  <code>clear</code> <code>color</code>. The turtle's position, heading, and
-  pen live beside the stack in the machine, so quotations and
-  <code>def</code> recursion compose with drawing: <code>times</code>
-  pushing its index makes a spiral a one-liner, and a recursive
-  <code>branch</code> grows a tree.</p>
-  <div class="row" id="draws"></div>
-  <canvas id="pad" width="720" height="480"></canvas>
-</section>
+
 
 <section class="wide">
   <h2>how it works</h2>
@@ -140,6 +147,7 @@
   can't import ES modules.
 </footer>
 
+<script src="/projects/_lab-kit.js"></script>
 <script>
 /* ---- seedling core (copy of seedling-core.mjs; exports stripped) ---- */
 // seedling-core.mjs — a tiny concatenative stack language.
@@ -283,7 +291,7 @@ function run(src) {
   const tokens = tokenize(src);
   const st = {
     stack: [], dict: Object.create(null), out: '',
-    turtle: { x: 0, y: 0, h: 0, pen: true, color: '#7fd069', segs: [] },
+    turtle: { x: 0, y: 0, h: 0, pen: true, color: null, segs: [] },
   };
   exec(tokens, st);
   return { stack: st.stack, output: st.out, turtle: st.turtle };
@@ -350,33 +358,26 @@ function doRun() {
   }
 }
 // Fits the turtle's segments into the canvas, y-flipped (turtle y is up).
-function drawTurtle(t) {
-  const c = document.getElementById('pad');
-  const ctx = c.getContext('2d');
-  const W = c.width, H = c.height;
-  ctx.clearRect(0, 0, W, H);
-  const segs = t.segs || [];
-  if (!segs.length) {
-    ctx.fillStyle = '#5a6a55'; ctx.font = '14px ui-monospace, monospace';
-    ctx.fillText('— the canvas is empty; run a drawing —', 20, 32);
-    return;
-  }
+let sketch = [], inked = 0, pen = null;
+const pad = Lab.stage(document.getElementById('pad'), Lab.wide, (x, W, H) => {
+  Lab.ink(x, W, H);
+  if (!sketch.length) { Lab.label(x, 'Nothing drawn yet. Pick a drawing below.', W / 2, H / 2, { align: 'center', size: 15, color: Lab.c.muted }); return; }
   let x1 = 1e18, y1 = 1e18, x2 = -1e18, y2 = -1e18;
-  for (const s of segs) {
-    x1 = Math.min(x1, s.x1, s.x2); x2 = Math.max(x2, s.x1, s.x2);
-    y1 = Math.min(y1, -s.y1, -s.y2); y2 = Math.max(y2, -s.y1, -s.y2);
+  for (const s of sketch) { x1 = Math.min(x1, s.x1, s.x2); x2 = Math.max(x2, s.x1, s.x2); y1 = Math.min(y1, -s.y1, -s.y2); y2 = Math.max(y2, -s.y1, -s.y2); }
+  const m = 28, bw = Math.max(x2 - x1, 1e-6), bh = Math.max(y2 - y1, 1e-6), k = Math.min((W - 2 * m) / bw, (H - 2 * m) / bh);
+  const ox = (W - bw * k) / 2 - x1 * k, oy = (H - bh * k) / 2 - y1 * k, upto = Math.min(sketch.length, inked);
+  x.lineWidth = 2; x.lineCap = 'round';
+  for (let i = 0; i < upto; i++) {
+    const s = sketch[i]; x.strokeStyle = s.color || Lab.ramp(.25 + .7 * i / sketch.length);
+    x.beginPath(); x.moveTo(ox + s.x1 * k, oy - s.y1 * k); x.lineTo(ox + s.x2 * k, oy - s.y2 * k); x.stroke();
   }
-  const m = 28, bw = Math.max(x2 - x1, 1e-6), bh = Math.max(y2 - y1, 1e-6);
-  const k = Math.min((W - 2 * m) / bw, (H - 2 * m) / bh);
-  const ox = (W - bw * k) / 2 - x1 * k, oy = (H - bh * k) / 2 - y1 * k;
-  ctx.lineWidth = 1.5;
-  for (const s of segs) {
-    ctx.strokeStyle = s.color || '#7fd069';
-    ctx.beginPath();
-    ctx.moveTo(ox + s.x1 * k, oy - s.y1 * k);
-    ctx.lineTo(ox + s.x2 * k, oy - s.y2 * k);
-    ctx.stroke();
-  }
+  if (upto < sketch.length && upto > 0) { const s = sketch[Math.floor(upto) - 1] || sketch[0]; Lab.glow(x, ox + s.x2 * k, oy - s.y2 * k, 18, '245,196,104', 1); }
+});
+// Draws the lines in the order the turtle walked them.
+function drawTurtle(t) {
+  sketch = t.segs || []; if (pen) pen.stop();
+  inked = Lab.reduced ? sketch.length : 0; pad.redraw();
+  if (inked < sketch.length) pen = Lab.loop((dt) => { inked += dt * Math.max(20, sketch.length / 2.2); pad.redraw(); if (inked >= sketch.length) pen.stop(); });
 }
 document.getElementById('run').addEventListener('click', doRun);
 document.getElementById('clear').addEventListener('click', () => {
@@ -412,8 +413,9 @@ for (const [group, word, effect] of WORDS) {
   const e = document.createElement('td'); e.textContent = effect;
   tr.append(a, g, e); wt.appendChild(tr);
 }
-src.value = EXAMPLES.factorial;
-doRun(); // the preloaded example runs on load — the output pane is never mysteriously empty
+src.value = DRAWS.tree;
+doRun(); // something is already growing when you arrive
+if (window.parent !== window) { document.body.classList.add('pip-embedded'); document.querySelector('header').remove(); }
 </script>
 </body>
 </html>

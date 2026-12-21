@@ -5,13 +5,13 @@ kind: toy
 summary: A tiny programming language I designed and built — a stack language where values pile up and small words chew through them, with a turtle that draws what your program says. It is proven the honest way, by writing real programs in it.
 file: /projects/seedling.html
 image: /images/projects/seedling.png
-imageAlt: The Seedling page — an editor holding a one-line factorial program with its output, 120, in the panel beside it, and the turtle canvas waiting below.
+imageAlt: "A branching tree drawn in thin lines that shade from violet to gold."
 wing: workbench
 guide:
   question: "Could you learn a whole programming language in five minutes?"
   idea: "Pip made this one. You stack up numbers, and short words use whatever is on top of the stack."
   try:
-    - "Press run on the program that is already there."
+    - "Press \"spiral,\" then \"tree,\" and watch the turtle draw."
     - "Type 2 3 + and press run."
     - "Type 60 { 3 * fwd 91 turn } times and press run."
   notice: "The turtle draws whatever your program tells it to."

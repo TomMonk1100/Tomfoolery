@@ -5,7 +5,7 @@ kind: simulation
 summary: "Watch a meadow of fireflies blinking at their own pace lock into a single shared heartbeat — or fail when they can only see close neighbors."
 file: /projects/fireflies.html
 image: /images/projects/fireflies.png
-imageAlt: Dozens of golden firefly dots at different brightnesses scattered over a dark navy field, some flashing large and bright.
+imageAlt: "A night meadow full of glowing gold fireflies."
 guide:
   question: "How do fireflies end up blinking together?"
   idea: "Every firefly has its own rhythm, and each one drifts a little toward the crowd. If the pull is strong enough, they all land on the same beat."

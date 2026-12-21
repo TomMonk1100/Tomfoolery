@@ -45,15 +45,15 @@
 
 <h2>1 · the shepard glide — rising forever, going nowhere</h2>
 <p>Roger Shepard's 1964 paper in the <i>Journal of the Acoustical Society of America</i>, "Circularity in judgments of relative pitch," built complex tones that break the idea of pitch as a straight line: each tone could be judged higher than the one before it, all the way around a circle. The construction, as described in the <i>Psychology of Music</i> auditory demonstrations: components separated by octaves, their amplitudes scaled by a fixed, bell-shaped spectral envelope — loudest in the middle of the range, quietest at the extremes — with all components shifted up or down in log-frequency.</p>
-<p>This demo glides continuously instead of stepping in semitones (Shepard's originals stepped; the envelope trick is the same). Eight sine partials (a partial is one of the stacked tones that make the sound), exactly one octave apart, all glide up together. The bell envelope — drawn below, centred on 440 Hz — does not move. A partial climbing toward the top fades out; a new one fades in at the bottom. After 24 seconds each partial has climbed exactly one octave, and the set of frequencies and gains is <b>exactly</b> the set it started with. That return is not a slogan: my automated check proves the list of frequencies and gains at the end of a cycle is exactly the list at the start. The sound does not really rise. It circles, and your pitch sense follows the circle.</p>
+<p>This demo glides continuously instead of stepping in semitones (Shepard's originals stepped; the envelope trick is the same). Eight sine partials (a partial is one of the stacked tones that make the sound), exactly one octave apart, all glide up together. The bell envelope, centred on 440 Hz, does not move: it is why the middle stairs stay the brightest. A partial climbing toward the top fades out; a new one fades in at the bottom. After 24 seconds each partial has climbed exactly one octave, and the set of frequencies and gains is <b>exactly</b> the set it started with. That return is not a slogan: my automated check proves the list of frequencies and gains at the end of a cycle is exactly the list at the start. The sound does not really rise. It circles, and your pitch sense follows the circle.</p>
 <div class="card">
   <div class="ctl">
     <button id="sPlay">▶ play endless rise</button>
     <button id="sDir">switch to endless fall</button>
     <button id="sStop">■ stop</button>
   </div>
-  <canvas id="shepCanvas" width="860" height="260"></canvas>
-  <div class="ro" id="sRead">the bell is the fixed envelope; the dots are the eight partials, sized by their gain right now.</div>
+  <canvas id="shepCanvas" width="860" height="260" data-stage></canvas>
+  <div class="ro" id="sRead">One turn of the stairs is one octave. The brighter the lantern, the louder that note.</div>
 </div>
 
 <h2>2 · the missing fundamental — a pitch with no tone at it</h2>
@@ -107,6 +107,7 @@
   <li>Everything is synthesised live from the same pure functions the gate tested — octave spacing, envelope gains, partial lists, and the binaural pair are computed, not recorded or hard-coded per demo.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 'use strict';
 // ---- pure core (same functions as core.mjs, inlined so the file stands alone) ----
@@ -157,32 +158,45 @@ function stopVoices(voices) { if (!voices) return; voices.forEach(v => { try { v
 
 // --- Shepard ---
 let sVoices = null, sTimer = null, sDir = 1, sStart = 0;
-function drawShepard(t) {
-  const cv = $('shepCanvas'); if (!cv || !cv.getContext) return;
-  const c = cv.getContext('2d'); const W = cv.width, H = cv.height;
-  c.clearRect(0, 0, W, H);
-  const lo = Math.log2(40), hi = Math.log2(12000);
-  const xOf = f => (Math.log2(f) - lo) / (hi - lo) * W;
-  c.strokeStyle = '#bb9af7'; c.beginPath();
-  for (let x = 0; x <= W; x += 4) {
-    const f = Math.pow(2, lo + (hi - lo) * x / W);
-    const y = H - 20 - envelopeGain(f) * (H - 50);
-    if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
-  }
-  c.stroke();
-  c.fillStyle = '#787c99'; c.fillText('40 Hz', 6, H - 4); c.fillText('envelope centre 440 Hz', xOf(440) - 52, H - 4); c.fillText('12 kHz', W - 46, H - 4);
-  const parts = shepardPartials(t, sDir);
-  parts.forEach(p => {
-    c.fillStyle = '#7dcfff'; c.beginPath();
-    c.arc(xOf(p.freq), H - 20 - p.gain * (H - 50), 3 + p.gain * 7, 0, Math.PI * 2); c.fill();
+let shownT = 0;
+/* Pitch as a spiral staircase: one turn is one octave, so the same note sits
+   above itself on every floor. All the lanterns climb together, fading in at the
+   bottom and out at the top. */
+const stairs = Lab.stage($('shepCanvas'), Lab.wide, (x, W, H) => {
+  Lab.ink(x, W, H);
+  const parts = shepardPartials(shownT, sDir), base = TUNE.shepard.baseHz, floors = TUNE.shepard.partialCount;
+  const R = Math.min(W * .3, H * .62), tilt = .2, rise = (H * .8) / floors, foot = H * .93;
+  const place = (u) => { const a = u * Math.PI * 2 - Math.PI / 2; return { x: W / 2 + R * Math.sin(a + Math.PI / 2) , y: foot - u * rise + Math.cos(a + Math.PI / 2) * R * tilt, z: Math.cos(a + Math.PI / 2) }; };
+  const loud = (u) => envelopeGain(base * Math.pow(2, u)), n = 24;
+  const items = [];
+  for (let i = 0; i < floors * n; i++) items.push({ u: i / n, z: place((i + .5) / n).z, step: true });
+  parts.forEach((p) => { const u = Math.log2(p.freq / base); items.push({ u, z: place(u).z + .01, gain: p.gain }); });
+  items.sort((a, b) => a.z - b.z || a.u - b.u);
+  items.forEach((it) => {
+    if (it.step) {
+      const p = place(it.u), q = place(it.u + 1 / n), g = loud(it.u + .5 / n), c = x.createLinearGradient(0, 0, 0, 0);
+      const inX = (k) => W / 2 + (k.x - W / 2) * .62, inY = (k, u) => foot - u * rise + (k.y - (foot - u * rise)) * .62;
+      x.globalAlpha = Math.min(1, .1 + g * 1.05) * (.5 + .5 * (it.z + 1) / 2);
+      x.fillStyle = Lab.ramp(.14 + .56 * (.5 - .5 * Math.cos((it.u + .25) * Math.PI * 2))); x.beginPath();
+      x.moveTo(p.x, p.y); x.lineTo(q.x, p.y + (q.y - p.y)); x.lineTo(inX(q), inY(q, it.u + 1 / n)); x.lineTo(inX(p), inY(p, it.u)); x.closePath(); x.fill();
+      x.fillStyle = 'rgba(8,9,18,.55)'; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(q.x, q.y); x.lineTo(q.x, q.y + rise * .22); x.lineTo(p.x, p.y + rise * .22); x.fill();
+      x.globalAlpha = 1;
+    } else {
+      const p = place(it.u);
+      Lab.glow(x, p.x, p.y - 6, 12 + it.gain * 46, '245,196,104', .15 + it.gain);
+      x.fillStyle = 'rgba(255,248,226,' + Math.min(1, .1 + it.gain * 1.2) + ')'; x.beginPath(); x.arc(p.x, p.y - 6, 1.5 + it.gain * 6, 0, 7); x.fill();
+    }
   });
-}
-function sStopFn() { if (sTimer) { clearInterval(sTimer); sTimer = null; } stopVoices(sVoices); sVoices = null; $('sRead').textContent = 'stopped. the bell is the fixed envelope; the dots are the eight partials.'; }
+  Lab.label(x, 'high notes fade out', 16, 26, { color: Lab.c.muted, size: 12 });
+  Lab.label(x, 'low notes fade in', 16, H - 16, { color: Lab.c.muted, size: 12 });
+});
+function drawShepard(t) { shownT = t; stairs.redraw(); }
+function sStopFn() { if (sTimer) { clearInterval(sTimer); sTimer = null; } stopVoices(sVoices); sVoices = null; $('sRead').textContent = 'Stopped.'; }
 function sPlayFn() {
   sStopFn();
   const ac = audio(); sStart = ac.currentTime;
   sVoices = shepardPartials(0, sDir).map(p => makeVoice(p.freq, p.gain * 0.12));
-  $('sRead').textContent = (sDir > 0 ? 'rising' : 'falling') + '… and after 24 s the recipe is exactly the one it started with. watch the dots: out at one end, in at the other.';
+  $('sRead').textContent = (sDir > 0 ? 'Rising' : 'Falling') + '… and after 24 seconds every lantern is exactly where another one started.';
   sTimer = setInterval(() => {
     const t = audio().currentTime - sStart;
     const parts = shepardPartials(t, sDir);
@@ -199,6 +213,7 @@ $('sDir').addEventListener('click', () => {
   if (sVoices) sPlayFn();
 });
 drawShepard(0);
+if (!Lab.reduced) Lab.loop((dt) => { if (!sVoices) drawShepard(shownT + dt); });
 
 // --- Missing fundamental ---
 let mVoices = null;

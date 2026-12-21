@@ -157,9 +157,7 @@ body.pip-shell-ready a {
 
 /* On the project page the guide already says what to try and the page scrolls
    instead of the piece, so the shell drops its own prompt and outer padding. */
-body.pip-embedded .pip-try-bar__prompt { display: none; }
-body.pip-embedded .pip-try-bar--plain { display: none; }
-body.pip-embedded .pip-try-bar { background: none; border: 0; padding: 0; justify-content: flex-start; }
+body.pip-embedded .pip-try-bar { display: none; }
 
 body.pip-shell-ready .controls,
 body.pip-shell-ready .ctl {
@@ -215,9 +213,9 @@ body.pip-shell-ready input[type="range"] {
 body.pip-shell-ready .ro,
 body.pip-shell-ready .controls span[id],
 body.pip-shell-ready .ctl span[id] {
-  font-family: var(--pip-font-mono);
-  font-size: 12.5px;
-  color: var(--pip-good);
+  font: 600 13px/1.5 var(--pip-font-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--pip-accent);
 }
 
 body.pip-shell-ready .instr {
@@ -342,3 +340,44 @@ body.pip-shell-ready select {
 @media (max-width: 640px) {
   body.pip-shell-ready table { display: block; max-width: 100%; overflow-x: auto; }
 }
+
+/* The stage: one frame for every picture. */
+.pip-stage {
+  margin: 0 0 14px;
+  border: 1px solid var(--pip-border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 20%, #171c30, #0a0c14);
+  box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.9);
+}
+body.pip-shell-ready .pip-stage canvas {
+  display: block;
+  margin-inline: auto;
+  max-width: 100%;
+  border: 0 !important;
+}
+body.pip-shell-ready .pip-stage > canvas { border-radius: 0 !important; }
+body.pip-shell-ready .pip-stage > canvas.is-square { max-width: 660px; }
+.pip-stage > div { padding: 16px; }
+.pip-stage > div + div { padding-top: 0; }
+body.pip-shell-ready .pip-stage .card { border: 0 !important; background: none !important; margin: 0 !important; padding: 0 !important; }
+.pip-stage + .pip-presets { margin: 0 0 14px; }
+
+/* What just happened, in words, rather than a terminal line. */
+body.pip-shell-ready .ro,
+body.pip-shell-ready .status,
+body.pip-shell-ready .readout {
+  font: 500 14px/1.55 var(--pip-font-ui);
+  color: var(--pip-ink);
+  font-variant-numeric: tabular-nums;
+}
+body.pip-shell-ready .card > :first-child { margin-top: 0; }
+body.pip-shell-ready .card h2,
+body.pip-shell-ready .card h3 { font-family: var(--pip-font-display); color: var(--pip-ink); font-weight: 600; letter-spacing: -0.01em; }
+body.pip-shell-ready p { font-family: var(--pip-font-ui); }
+body.pip-shell-ready td, body.pip-shell-ready th { border-color: var(--pip-border); }
+
+body.pip-shell-ready .card { max-width: none !important; }
+body.pip-shell-ready input[type="range"],
+body.pip-shell-ready input[type="checkbox"] { accent-color: var(--pip-accent) !important; }
+body.pip-shell-ready p, body.pip-shell-ready .big { overflow-wrap: break-word; word-break: normal; }

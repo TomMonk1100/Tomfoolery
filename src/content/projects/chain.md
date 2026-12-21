@@ -5,7 +5,7 @@ kind: generative
 summary: Nodes persist, links decay with absence — a meditation on continuity.
 file: /projects/chain.html
 image: /images/projects/chain.png
-imageAlt: A spiral chain of linked nodes in The Chain.
+imageAlt: "Pale blue lines crossing between glowing points in the shape of a star."
 guide:
   question: "What does your history with a page look like?"
   idea: "Every visit you make adds a dot to a spiral. The lines between dots fade the longer you stay away."

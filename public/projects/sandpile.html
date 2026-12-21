@@ -52,14 +52,14 @@
 
   <div class="card">
     <h3><span class="dot" style="background:#e0af68"></span>The pile, live</h3>
-    <p class="cap">A 64×64 pile, driven grain by grain through the measured core on this page. Cell brightness is height, 0–3 grains. Cells that toppled in the last frame flash pale gold. In fountain mode grains land on the marked cell (click the pile to move it); in rain mode they land at random. Watch the mean height: it hovers at the critical slope on its own — push it around with a thousand grains and it comes back.</p>
-    <canvas id="cv" width="512" height="512" style="width:100%;max-width:512px;height:auto;"></canvas>
+    <p class="cap">A 64×64 pile, driven grain by grain through the measured core on this page. Bigger, warmer dots hold more grains, up to 3. Cells that just toppled flash gold. In fountain mode grains land on the marked cell (click the pile to move it); in rain mode they land at random. Watch the mean height: it hovers at the critical slope on its own — push it around with a thousand grains and it comes back.</p>
+    <canvas id="cv" width="512" height="512" style="width:100%;max-width:512px;height:auto;" class="is-square" data-stage></canvas>
     <div class="ctl">
       <button id="playBtn">Pause</button>
       <button id="modeBtn">Fountain — grains land on one marked cell</button>
       <button id="pileBtn">Drop 1,000 grains</button>
       <button id="resetBtn">Reset</button>
-      <label>rate <input id="rateSlider" type="range" min="1" max="40" step="1" value="8"> <span id="rateVal">8 grains/frame</span></label>
+      <label>rate <input id="rateSlider" type="range" min="1" max="40" step="1" value="1"> <span id="rateVal">1 grain at a time</span></label>
     </div>
     <div class="ro" id="ro-drops"></div>
     <div class="ro" id="ro-height"></div>
@@ -110,6 +110,7 @@
 </div>
 
 <script type="application/json" id="sweep-data">{"32":{"L":32,"seed":11,"burnIn":20000,"drops":500000,"densityBurn":2.0967,"densityEnd":2.0879,"meanHeight":2.0847,"heightHistogram":[0.0703,0.1973,0.3066,0.4258],"stationary":true,"conservation":true,"elapsedMs":1541,"first100":[81,5,0,0,2,0,3,0,0,547,0,0,38,45,68,13,0,1220,1,0,0,32,11,0,0,0,0,3,3,0,4,0,0,0,0,136,0,0,0,0,1,0,180,30,0,268,115,288,0,0,0,0,11,207,0,1,0,3,0,0,0,0,0,0,7,0,0,2,0,15,0,168,6,0,0,1,23,0,0,0,0,0,0,2,317,0,0,0,25,0,32,0,2,20,14,0,0,0,47,25],"total":500000,"nonzero":212968,"triggerFraction":0.425936,"mean":40.522148,"max":2986,"meanArea":77.28678486908831,"maxArea":911,"p999":1593,"p99":920,"median":17,"tau":1.0765840513117177,"r2":0.9996426698394597,"decades":1.2041199826559248,"fitBins":5,"fitLo":11.313708498984761,"fitHi":181.01933598375618,"fitIntercept":-1.087319171083676,"tauAlt":null,"r2Alt":null,"fitBinsAlt":1,"rows":[{"lo":1,"centre":1.41,"count":28908,"density":0.05782},{"lo":2,"centre":2.83,"count":26344,"density":0.02634},{"lo":4,"centre":5.66,"count":24286,"density":0.01214},{"lo":8,"centre":11.31,"count":23493,"density":0.005873},{"lo":16,"centre":22.63,"count":23030,"density":0.002879},{"lo":32,"centre":45.25,"count":21959,"density":0.001372},{"lo":64,"centre":90.51,"count":20896,"density":0.000653},{"lo":128,"centre":181.02,"count":18914,"density":0.0002955},{"lo":256,"centre":362.04,"count":16307,"density":0.0001274},{"lo":512,"centre":724.08,"count":7306,"density":0.00002854},{"lo":1024,"centre":1448.15,"count":1489,"density":0.000002908},{"lo":2048,"centre":2896.31,"count":36,"density":3.516e-8}]},"64":{"L":64,"seed":11,"burnIn":20000,"drops":1000000,"densityBurn":2.1104,"densityEnd":2.1028,"meanHeight":2.1036,"heightHistogram":[0.0786,0.175,0.3113,0.4351],"stationary":true,"conservation":true,"elapsedMs":8439,"first100":[0,0,1,0,0,0,6543,0,10,580,0,0,1980,0,5,0,0,60,31,0,1414,27,0,0,299,0,0,0,3,2402,0,0,0,0,0,0,0,0,0,0,411,0,0,0,0,403,405,0,74,0,0,463,16,0,0,375,69,0,38,2,3,0,430,1,135,0,0,35,100,288,2,0,0,0,378,4509,0,3,164,44,0,0,0,0,0,0,744,4,0,1,877,0,0,9,0,0,0,0,7,0],"total":1000000,"nonzero":436397,"triggerFraction":0.436397,"mean":152.874896,"max":17897,"meanArea":245.5469469313492,"maxArea":3711,"p999":8975,"p99":4480,"median":29,"tau":1.0770322425376826,"r2":0.9997991380233312,"decades":1.8061799739838873,"fitBins":7,"fitLo":11.313708498984761,"fitHi":724.0773439350247,"fitIntercept":-1.150651225267592,"tauAlt":1.1110301590816536,"r2Alt":0.9999510661181926,"fitBinsAlt":3,"fitLoAlt":181.01933598375618,"fitHiAlt":724.0773439350247,"rows":[{"lo":1,"centre":1.41,"count":53614,"density":0.05361},{"lo":2,"centre":2.83,"count":47273,"density":0.02364},{"lo":4,"centre":5.66,"count":42607,"density":0.01065},{"lo":8,"centre":11.31,"count":40335,"density":0.005042},{"lo":16,"centre":22.63,"count":39143,"density":0.002446},{"lo":32,"centre":45.25,"count":37883,"density":0.001184},{"lo":64,"centre":90.51,"count":36373,"density":0.0005683},{"lo":128,"centre":181.02,"count":34025,"density":0.0002658},{"lo":256,"centre":362.04,"count":31800,"density":0.0001242},{"lo":512,"centre":724.08,"count":29171,"density":0.00005697},{"lo":1024,"centre":1448.15,"count":25250,"density":0.00002466},{"lo":2048,"centre":2896.31,"count":13572,"density":0.000006627},{"lo":4096,"centre":5792.62,"count":4703,"density":0.000001148},{"lo":8192,"centre":11585.24,"count":646,"density":7.886e-8},{"lo":16384,"centre":23170.48,"count":2,"density":1.221e-10}]},"meta":{"fitRule":"log2 bins; count>=20; centre>=10; centre<=topWellSampled/10; alt fit centre>=100"},"determinism":true,"duration":{"L":64,"seed":23,"burnIn":20000,"drops":50000,"nonzero":21815,"meanDuration":39.54,"maxDuration":707,"meanSize":351.6,"maxSize":15977,"durationAtMaxSize":340,"conservation":true,"elapsedMs":4817}}</script>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // sandpile-core.mjs — 2D Bak–Tang–Wiesenfeld sandpile.
 // A cell holds 0..3 grains in a stable config. Dropping a grain on a cell
@@ -386,11 +387,11 @@ class Sandpile {
 var pile = new Sandpile(64, 7);
 pile.burnIn(20000); // start at the critical state, not at an empty grid
 var cv = document.getElementById('cv');
-var ctx = cv.getContext('2d');
+var heat = new Float32Array(64 * 64);
 var running = true;
 var mode = 'fountain'; // or 'rain'
 var dropX = 32, dropY = 32;
-var rate = 8;
+var rate = 1;
 var sessionMax = 0, lastSize = 0, lastArea = 0;
 var flash = new Set();
 var HEIGHT_COLOURS = ['#12131d', '#8a6d3b', '#c49a58', '#e8c37a'];
@@ -407,26 +408,26 @@ function doDrops(n) {
     if (s > 0) { lastSize = s; lastArea = pile.lastArea; if (s > sessionMax) sessionMax = s; }
   }
 }
-function draw() {
-  var L = pile.L, cell = cv.width / L;
-  for (var y = 0; y < L; y++) for (var x = 0; x < L; x++) {
-    var i = y * L + x;
-    ctx.fillStyle = HEIGHT_COLOURS[pile.grid[i]];
-    ctx.fillRect(x * cell, y * cell, cell, cell);
+var sand = Lab.stage(cv, 1, function (x, W, H) {
+  Lab.ink(x, W, H);
+  var L = pile.L, cell = W / L, size = [0, .24, .36, .47];
+  for (var y = 0; y < L; y++) for (var c = 0; c < L; c++) {
+    var i = y * L + c, h = pile.grid[i], hot = heat[i];
+    if (!h && hot < .05) continue;
+    x.fillStyle = Lab.ramp(Math.min(1, [.05, .08, .2, .34][h] + hot * .62));
+    x.beginPath(); x.arc((c + .5) * cell, (y + .5) * cell, cell * Math.max(size[h], hot * .5), 0, 7); x.fill();
   }
-  ctx.fillStyle = 'rgba(255,242,192,0.85)';
-  flash.forEach(function (i) {
-    ctx.fillRect((i % L) * cell, ((i / L) | 0) * cell, cell, cell);
-  });
-  // drop point marker
-  ctx.strokeStyle = '#7dcfff';
-  ctx.lineWidth = 1.5;
-  ctx.strokeRect(dropX * cell - 2, dropY * cell - 2, cell + 4, cell + 4);
+  if (mode === 'fountain') { x.strokeStyle = '#7dcfff'; x.lineWidth = 2; x.beginPath(); x.arc((dropX + .5) * cell, (dropY + .5) * cell, cell * 1.1, 0, 7); x.stroke(); }
+});
+function draw() {
+  for (var i = 0; i < heat.length; i++) heat[i] *= .86;
+  flash.forEach(function (i) { heat[i] = 1; });
+  sand.redraw();
   dropsEl.textContent = 'grains dropped ' + pile.drops.toLocaleString('en-US') +
     ' · lost over the edge ' + pile.lost.toLocaleString('en-US');
   heightEl.textContent = 'mean height ' + pile.density().toFixed(3) + ' grains per cell';
-  lastEl.textContent = 'last avalanche: ' + lastSize.toLocaleString('en-US') +
-    ' topplings across ' + lastArea.toLocaleString('en-US') + ' cells';
+  lastEl.textContent = 'Last avalanche: ' + lastSize.toLocaleString('en-US') +
+    (lastSize === 1 ? ' toppling' : ' topplings') + ' across ' + lastArea.toLocaleString('en-US') + (lastArea === 1 ? ' cell' : ' cells');
   maxEl.textContent = 'biggest this session: ' + sessionMax.toLocaleString('en-US') + ' topplings';
 }
 function frame() {
@@ -452,7 +453,7 @@ document.getElementById('resetBtn').addEventListener('click', function () {
 });
 document.getElementById('rateSlider').addEventListener('input', function (e) {
   rate = Number(e.target.value);
-  document.getElementById('rateVal').textContent = rate + ' grains/frame';
+  document.getElementById('rateVal').textContent = rate + (rate === 1 ? ' grain' : ' grains') + ' at a time';
 });
 cv.addEventListener('click', function (e) {
   var r = cv.getBoundingClientRect();

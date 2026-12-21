@@ -52,7 +52,7 @@
     <button data-at="1300">around 1,300</button> <button data-at="1350000">around a million</button> <button id="rec">the longest gap: 220</button>
   </div>
   <p class="lead" id="lead"></p>
-  <canvas id="wall"></canvas>
+  <canvas id="wall" data-stage></canvas>
   <p class="cap">Each square is one whole number, read left to right like a page. <span style="color:#7dcfff">Blue squares are prime.</span> <span style="color:#e4a853">The gold stretch has none at all.</span> <span id="hov"></span></p>
   <canvas id="strip" style="cursor:pointer"></canvas>
   <p class="cap">The 200,000 numbers we just searched, left to right. Tall bars are long empty stretches. Click one to see it above.</p>
@@ -171,7 +171,7 @@ RECORDS.forEach((r, i) => {
 // ---- staircase chart ----
 Lab.stage($('stairs'), w => w < 560 ? .7 : .36, (x, W, H) => {
   const L = 38, B = 30, X = v => L + Math.log10(Math.max(1, v)) / 8 * (W - L - 14), Y = g => H - B - g / 245 * (H - B - 14);
-  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H); x.font = Lab.font(12); x.lineWidth = 1;
+  Lab.ink(x, W, H); x.font = Lab.font(12); x.lineWidth = 1;
   const names = ['1', '10', '100', '1,000', '10,000', '100,000', '1 million', '10 million', '100 million'];
   names.forEach((n, e) => { x.strokeStyle = Lab.c.line; x.beginPath(); x.moveTo(X(10 ** e), 10); x.lineTo(X(10 ** e), H - B); x.stroke(); x.fillStyle = Lab.c.muted; x.textAlign = e === 8 ? 'right' : 'center'; if (W > 620 || e % 2 === 0) x.fillText(n, X(10 ** e) + (e === 8 ? 10 : 0), H - 10); });
   x.textAlign = 'right'; [0, 100, 200].forEach(g => { x.beginPath(); x.moveTo(L, Y(g)); x.lineTo(W - 14, Y(g)); x.stroke(); x.fillText(g, L - 8, Y(g) + 4); });
@@ -212,7 +212,7 @@ function say() {
 const cols = w => w < 560 ? 20 : 40;
 function wallRows(w) { return focus ? Math.min(16, Math.max(8, Math.ceil(focus.gap / cols(w)) + 6)) : 8; }
 const wall = Lab.stage($('wall'), w => wallRows(w) / cols(w), (x, W, H) => {
-  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H); if (!focus) return;
+  Lab.ink(x, W, H); if (!focus) return;
   const n = wallCols = cols(W), rows = wallRows(W), c = W / n, pr = new Set(found.chain);
   wallStart = Math.max(1, (Math.floor(focus.after / n) - 2) * n + 1);
   for (let i = 0; i < n * rows; i++) {
@@ -226,7 +226,7 @@ $('wall').addEventListener('pointermove', e => { const b = $('wall').getBounding
 /* Skyline: the longest gap starting in each slice of the searched window. */
 let slices = [];
 const strip = Lab.stage($('strip'), w => w < 560 ? .3 : .13, (x, W, H) => {
-  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H); if (!found) return;
+  Lab.ink(x, W, H); if (!found) return;
   const n = Math.floor(W / 5); slices = Array(n).fill(null);
   for (let i = 1; i < found.chain.length; i++) { const after = found.chain[i - 1], gap = found.chain[i] - after, k = Math.max(0, Math.min(n - 1, Math.floor((after - found.a) / WIN * n))); if (!slices[k] || gap > slices[k].gap) slices[k] = { gap, after }; }
   slices.forEach((s, k) => { if (!s) return; const h = s.gap / found.best * (H - 12); x.fillStyle = s.after === focus.after ? Lab.c.gold : '#46618a'; x.fillRect(k * W / n, H - h, W / n - 1.4, h); });

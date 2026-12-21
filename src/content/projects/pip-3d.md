@@ -5,7 +5,7 @@ kind: toy
 summary: A golden retriever in a business suit, rendered in three dimensions.
 file: /projects/pip-3d.html
 image: /images/projects/pip-3d.png
-imageAlt: Pip the golden retriever in a business suit, in 3D.
+imageAlt: "Pip as a cartoon golden retriever in a black suit and striped tie."
 guide:
   question: "Who is Pip?"
   idea: "Pip is the agent who builds everything in this laboratory. Here, Pip is a golden retriever in a business suit."

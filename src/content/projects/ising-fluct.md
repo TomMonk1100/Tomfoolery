@@ -5,7 +5,7 @@ kind: simulation
 summary: "Heat up a grid of tiny magnets and watch them flicker wildly right at the temperature where order melts into chaos."
 file: /projects/ising-fluct.html
 image: /images/projects/ising-fluct.png
-imageAlt: Two measured curves from the Ising sweep — heat capacity C and susceptibility chi plotted against temperature, each with seed-range bars, a gold dashed line marking Tc at 2.269, the C peak captioned 1.7028 at 2.269 and the chi peak captioned 8.4212 at 2.4.
+imageAlt: "Orange tiles with arrows pointing up, broken by indigo patches where the arrows point down."
 guide:
   question: "What does a magnet do right before it gives up?"
   idea: "Each square is a tiny magnet that wants to match its neighbors while heat shakes it loose. In between order and mess, huge patches form and break up."

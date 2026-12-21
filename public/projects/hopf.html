@@ -57,7 +57,7 @@
   </div>
 
   <div class="card">
-    <canvas id="cv-meadow"></canvas>
+    <canvas id="cv-meadow" data-stage></canvas>
     <div class="ctl">
       <button id="btn-play">pause</button>
       <button id="btn-perturb" class="pip-primary">nudge the meadow</button>
@@ -234,7 +234,7 @@ var meadow = Lab.stage(document.getElementById('cv-meadow'), function (w) { retu
   x.font = Lab.font(14, 650); x.fillStyle = '#fbf5e8'; x.shadowColor = '#000'; x.shadowBlur = 5; x.fillText(Math.round(state[0] * 14) + ' rabbits    ' + Math.round(state[1] * 7) + ' foxes', 14, 24); x.shadowBlur = 0;
 });
 var phase = Lab.stage(document.getElementById('cv-phase'), .62, function (x, W, H) {
-  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H);
+  Lab.ink(x, W, H);
   var px = function (N) { return 26 + (N / (K + .15)) * (W - 36); }, py = function (P) { return H - 26 - (P / (1.1 + K * .32)) * (H - 38); };
   x.strokeStyle = Lab.c.line; x.beginPath(); x.moveTo(26, 8); x.lineTo(26, H - 26); x.lineTo(W - 8, H - 26); x.stroke();
   x.fillStyle = Lab.c.muted; x.font = Lab.font(12); x.fillText('more rabbits →', W - 100, H - 8); x.save(); x.translate(16, 96); x.rotate(-Math.PI / 2); x.fillText('more foxes →', 0, 0); x.restore();
@@ -244,7 +244,7 @@ var phase = Lab.stage(document.getElementById('cv-phase'), .62, function (x, W, 
   x.fillStyle = Lab.c.gold; x.shadowColor = Lab.c.gold; x.shadowBlur = 12; x.beginPath(); x.arc(px(state[0]), py(state[1]), 5.5, 0, 7); x.fill(); x.shadowBlur = 0;
 });
 var series = Lab.stage(document.getElementById('cv-ts'), .62, function (x, W, H) {
-  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H);
+  Lab.ink(x, W, H);
   var hi = 1.2; for (var q = 0; q < tsN.length; q += 6) hi = Math.max(hi, tsN[q], tsP[q]);
   [[tsN, '#73daca', hi], [tsP, '#ff9e64', hi]].forEach(function (l) {
     if (l[0].length < 2) return; x.beginPath(); var X = 0;

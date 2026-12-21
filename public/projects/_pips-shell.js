@@ -8,6 +8,12 @@
    6. Adds a touch-to-mouse shim for canvases that only bind mouse events. */
 (function () {
   const CONFIG = {
+    collatz: {
+      prompt: 'Pick a number and watch it climb. Every one anybody has tried comes back down to 1.',
+    },
+    succession: {
+      prompt: 'Run 10 generations three or four times. At generation 30 the sun moves, and the garden has to start over.',
+    },
     boids: {
       prompt: 'Switch off one habit at a time and see what the flock loses.',
     },
@@ -95,7 +101,7 @@
       prompt: 'Slide the meadow from thin grass to rich grass and wait. Past the switch, the rabbits and foxes stop settling down.',
     },
     shepard: {
-      prompt: 'Turn on sound and listen to an auditory illusion — a staircase of tones that feels like it rises forever.',
+      prompt: 'Press play and follow the lanterns up the stairs. They never reach the top.',
       renames: [['difference Δ', 'Pitch step (Δ)']],
     },
     aurora: {
@@ -108,7 +114,7 @@
       prompt: 'Click around the weather map and watch which crystal grows.',
     },
     tides: {
-      prompt: 'Scrub the Moon around Earth to watch high and low tides bulge — and see why spring tides peak at full and new moon.',
+      prompt: 'Watch the boat through one day, then press play to move through the month.',
     },
     meanders: {
       prompt: 'Watch a straight river carve sweeping S-bends and pinch off oxbow lakes on its own.',
@@ -120,10 +126,10 @@
       prompt: 'Press a bird to hear its song and follow the notes as they light up.',
     },
     'lights-out': {
-      prompt: 'Click any tile to flip it and its neighbors — try to turn every light off, or ask the solver for the exact move plan.',
+      prompt: 'Click a window to flip it and its neighbors. Try to get the whole building to sleep.',
     },
     maze: {
-      prompt: 'Generate a fresh maze and watch different pathfinding strategies race from start to finish.',
+      prompt: 'Press solve to light up the one way through, or walk it yourself.',
     },
     'bouba-kiki': {
       prompt: 'Match spiky vs. bubbly shapes to made-up words and see how strongly human brains agree on sound symbolism.',
@@ -174,7 +180,7 @@
       prompt: 'Push the slider towards more variety, then press play and listen for a difference.',
     },
     'instinct-field': {
-      prompt: 'Explore how tiny local preference rules combine into smooth, large-scale patterns across a field.',
+      prompt: 'Follow one lesson across the nights and see whether it grows, fades or gets let go.',
     },
     'grand-unified': {
       prompt: 'Six classic tipping-point systems side by side — play with each mini-world and see the same sudden flip appear everywhere.',
@@ -291,7 +297,7 @@
 
     // 3. Build the friendly top "Try this" + Presets bar
     const tryBar = document.createElement('div');
-    tryBar.className = 'pip-try-bar' + (cfg.presets && cfg.presets.length ? '' : ' pip-try-bar--plain');
+    tryBar.className = 'pip-try-bar';
 
     const promptText =
       cfg.prompt ||
@@ -301,6 +307,7 @@
     p.innerHTML = `<strong>Try this:</strong>${promptText}`;
     tryBar.appendChild(p);
 
+    let presetBar = null;
     if (cfg.presets && cfg.presets.length) {
       const presetWrap = document.createElement('div');
       presetWrap.className = 'pip-presets';
@@ -322,13 +329,37 @@
         btns.push(btn);
         presetWrap.appendChild(btn);
       }
-      tryBar.appendChild(presetWrap);
+      presetBar = presetWrap;
     }
 
     // 4. Reassemble .wrap in play-first order
     wrap.insertBefore(tryBar, wrap.firstChild);
     let anchor = tryBar;
+
+    // The picture comes first in every piece: whatever is marked data-stage is
+    // lifted into one shared frame, and the controls follow underneath.
+    const staged = Array.from(wrap.querySelectorAll('[data-stage]'));
+    if (staged.length) {
+      const stage = document.createElement('div');
+      stage.className = 'pip-stage';
+      tryBar.insertAdjacentElement('afterend', stage);
+      staged.forEach((el) => {
+        const from = el.parentElement;
+        stage.appendChild(el);
+        if (!from.children.length && !from.textContent.trim()) {
+          const i = interactiveBlocks.indexOf(from);
+          if (i >= 0) interactiveBlocks.splice(i, 1);
+          from.remove();
+        }
+      });
+      anchor = stage;
+    }
+    if (presetBar) {
+      anchor.insertAdjacentElement('afterend', presetBar);
+      anchor = presetBar;
+    }
     for (const block of interactiveBlocks) {
+      if (block.closest('.pip-stage')) continue;
       anchor.insertAdjacentElement('afterend', block);
       anchor = block;
     }

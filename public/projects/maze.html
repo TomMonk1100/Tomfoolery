@@ -35,7 +35,7 @@
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
 <p style="margin:0 0 14px;">Imagine a maze where you can never walk in a circle, and no corner is ever walled off from the rest. Then between any two spots there is exactly one route — never zero, never two. A maze like that is secretly a tree wearing walls: the passages are the branches, and there is only ever one way through.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">I built three different maze-makers — a burrowing one, a wall-merging one, and a growing one — and I wanted to check whether they all keep the same promise. They do, and the page checks it live, every time: count the passages, and a perfect maze always has exactly one fewer passage than it has cells, with every cell reachable. That is not a style choice. It is the tree showing through. Press solve and the gold line is the one route — the only one there is.</p>
+<p style="margin:0;">I built three different maze-makers — a burrowing one, a wall-merging one, and a growing one — and I wanted to check whether they all keep the same promise. They do, and the page checks it live, every time: count the passages, and a perfect maze always has exactly one fewer passage than it has cells, with every cell reachable. That is not a style choice. It is the tree showing through. Press solve and the lantern trail is the one route — the only one there is.</p>
 </div>
 <div class="wrap">
 <h1>perfect mazes</h1>
@@ -63,10 +63,10 @@
     <button id="walkBtn">Walk it yourself</button>
     <span id="walkRo"></span>
   </div>
-  <canvas id="cv" width="1104" height="792"></canvas>
+  <canvas id="cv" width="1104" height="792" data-stage></canvas>
   <div class="ro" id="verify"></div>
   <div class="ro" id="ro" style="color:#e0af68"></div>
-  <p style="font-size:13px;color:#787c99;margin:6px 0 0;">Walk it yourself: turn walking on, then click or tap a cell next to your marker, or use the arrow keys / WASD, to move from the entrance (green, top-left) to the exit (pink, bottom-right).</p>
+  <p style="font-size:13px;color:#787c99;margin:6px 0 0;">Walk it yourself: turn walking on, then click or tap a cell next to your marker, or use the arrow keys / WASD, to move from the entrance (blue, top-left) to the exit (gold, bottom-right).</p>
 </div>
 
 <h2>the one fact that runs the page</h2>
@@ -82,6 +82,7 @@
 </ul>
 </div>
 
+<script src="/projects/_lab-kit.js"></script>
 <script id="core-js">
 // maze core — faithful inline port of the tested node core (maze-core.mjs),
 // exports stripped. A maze is a grid of cells; each cell carries a wall
@@ -259,53 +260,44 @@ function walkMove(g, pos, d) {
 </script>
 <script>
 const $ = id => document.getElementById(id);
-const cv = $('cv'), ctx = cv.getContext('2d');
+const cv = $('cv');
+let geo = { cs: 1, ox: 0, oy: 0 }, shownTo = 0;
 let maze = null, animTimer = null, drawnPath = 0, fullPath = null;
 let walking = false, walkPos = [0, 0], walkMoves = 0, walkDone = false;
 
-function draw(upto) {
-  const { w, h } = maze;
-  const cs = Math.floor(Math.min(1104 / w, 792 / h));
-  cv.width = cs * w + 2; cv.height = cs * h + 2;
-  ctx.fillStyle = '#16161e';
-  ctx.fillRect(0, 0, cv.width, cv.height);
-  if (fullPath && upto > 0) {
-    ctx.strokeStyle = '#e0af68';
-    ctx.lineWidth = Math.max(2, cs * 0.38);
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath();
-    const n = Math.min(upto, fullPath.length);
-    for (let i = 0; i < n; i++) {
-      const [x, y] = fullPath[i];
-      const px = 1 + x * cs + cs / 2, py = 1 + y * cs + cs / 2;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+/* A hedge maze from above, at dusk, with the way out lit by lanterns. */
+const garden = Lab.stage(cv, (w) => (w < 560 ? .8 : .56), (x, W, H) => {
+  Lab.ink(x, W, H);
+  if (!maze) return;
+  const { w, h } = maze, cs = Math.min((W - 36) / w, (H - 36) / h), ox = (W - cs * w) / 2, oy = (H - cs * h) / 2;
+  geo = { cs, ox, oy };
+  const at = (p) => [ox + (p[0] + .5) * cs, oy + (p[1] + .5) * cs];
+  x.fillStyle = '#2a2540'; x.beginPath(); x.roundRect(ox - cs * .3, oy - cs * .3, cs * w + cs * .6, cs * h + cs * .6, cs * .3); x.fill();
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  if (fullPath && shownTo > 0) {
+    const pts = fullPath.slice(0, shownTo).map(at);
+    [[.62, .16], [.4, .4], [.16, 1]].forEach(([k, a]) => { x.strokeStyle = 'rgba(245,196,104,' + a + ')'; x.lineWidth = cs * k; x.beginPath(); pts.forEach((p, i) => (i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]))); x.stroke(); });
+    const end = pts[pts.length - 1]; Lab.glow(x, end[0], end[1], cs * 1.4, '245,196,104', 1);
+  }
+  const hedges = () => {
+    x.beginPath();
+    for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) {
+      const m = maze.walls[r * w + c], X = ox + c * cs, Y = oy + r * cs;
+      if (m & WN) { x.moveTo(X, Y); x.lineTo(X + cs, Y); }
+      if (m & WS) { x.moveTo(X, Y + cs); x.lineTo(X + cs, Y + cs); }
+      if (m & WW) { x.moveTo(X, Y); x.lineTo(X, Y + cs); }
+      if (m & WE) { x.moveTo(X + cs, Y); x.lineTo(X + cs, Y + cs); }
     }
-    ctx.stroke();
-  }
-  ctx.strokeStyle = '#c0caf5';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const m = maze.walls[y * w + x];
-    const x0 = 1 + x * cs, y0 = 1 + y * cs;
-    if (m & WN) { ctx.moveTo(x0, y0); ctx.lineTo(x0 + cs, y0); }
-    if (m & WS) { ctx.moveTo(x0, y0 + cs); ctx.lineTo(x0 + cs, y0 + cs); }
-    if (m & WW) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y0 + cs); }
-    if (m & WE) { ctx.moveTo(x0 + cs, y0); ctx.lineTo(x0 + cs, y0 + cs); }
-  }
-  ctx.stroke();
-  ctx.fillStyle = '#9ece6a';
-  ctx.fillRect(1 + cs * 0.3, 1 + cs * 0.3, cs * 0.4, cs * 0.4);
-  ctx.fillStyle = '#f7768e';
-  ctx.fillRect(1 + (w - 1) * cs + cs * 0.3, 1 + (h - 1) * cs + cs * 0.3, cs * 0.4, cs * 0.4);
-  if (walking) {
-    ctx.beginPath();
-    ctx.arc(1 + walkPos[0] * cs + cs / 2, 1 + walkPos[1] * cs + cs / 2, cs * 0.32, 0, Math.PI * 2);
-    ctx.fillStyle = walkDone ? '#9ece6a' : '#bb9af7';
-    ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = '#1a1b26'; ctx.stroke();
-  }
-}
+    x.stroke();
+  };
+  x.save(); x.translate(cs * .07, cs * .11); x.strokeStyle = 'rgba(8,8,18,.55)'; x.lineWidth = cs * .34; hedges(); x.restore();
+  x.strokeStyle = '#2f5a49'; x.lineWidth = cs * .34; hedges();
+  x.save(); x.translate(-cs * .03, -cs * .04); x.strokeStyle = '#5b9a6c'; x.lineWidth = cs * .2; hedges();
+  x.strokeStyle = '#8cc67f'; x.lineWidth = Math.max(1, cs * .05); x.setLineDash([.1, cs * .23]); hedges(); x.setLineDash([]); x.restore();
+  [[[0, 0], '125,207,255'], [[w - 1, h - 1], '245,196,104']].forEach(([p, rgb]) => { const q = at(p); Lab.glow(x, q[0], q[1], cs * .95, rgb, 1); });
+  if (walking) { const q = at(walkPos); Lab.glow(x, q[0], q[1], cs * 1.5, '238,130,98', 1); x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(q[0], q[1], cs * .2, 0, 7); x.fill(); }
+});
+function draw(upto) { shownTo = upto; garden.redraw(); }
 
 function verify() {
   const cells = maze.w * maze.h;
@@ -348,7 +340,7 @@ $('solve').addEventListener('click', () => {
     if (drawnPath >= fullPath.length) { drawnPath = fullPath.length; clearInterval(animTimer); }
     draw(drawnPath);
   }, 24);
-  $('ro').textContent = 'solution path length: ' + (fullPath.length - 1) + ' steps, entrance to exit — the only route there is';
+  $('ro').textContent = (fullPath.length - 1) + ' steps from the blue lantern to the gold one. It is the only way through.';
 });
 
 function walkStatus() {
@@ -377,9 +369,7 @@ $('walkBtn').addEventListener('click', () => {
 cv.addEventListener('click', (e) => {
   if (!walking) return;
   const r = cv.getBoundingClientRect();
-  const cs = Math.floor(Math.min(1104 / maze.w, 792 / maze.h));
-  const cx = Math.floor(((e.clientX - r.left) * (cv.width / r.width) - 1) / cs);
-  const cy = Math.floor(((e.clientY - r.top) * (cv.height / r.height) - 1) / cs);
+  const cx = Math.floor((e.clientX - r.left - geo.ox) / geo.cs), cy = Math.floor((e.clientY - r.top - geo.oy) / geo.cs);
   const dx = cx - walkPos[0], dy = cy - walkPos[1];
   if (Math.abs(dx) + Math.abs(dy) === 1) tryWalk(dx, dy);
 });
