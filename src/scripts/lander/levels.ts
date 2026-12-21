@@ -1,7 +1,7 @@
 import { mulberry32 } from './rng';
 import { DIFF_MODS } from './stats';
 import type {
-  Canister, Critter, Difficulty, LevelConfig, Pad, Planet, Star, Terrain, TerrainPoint, TerrainStyle, Ufo,
+  Camp, Canister, CrewKind, Critter, Difficulty, LevelConfig, Pad, Planet, Site, Star, Terrain, TerrainPoint, TerrainStyle, Ufo,
 } from './types';
 
 // --- Endless level generator -------------------------------------------------
@@ -17,6 +17,29 @@ const LEVEL_NAMES = [
 const NAME_ADJ = ['Silent', 'Iron', 'Hollow', 'Burning', 'Frozen', 'Crimson', 'Wandering', 'Shattered', 'Pale', 'Deep', 'Broken', 'Static'];
 const NAME_NOUN = ['Reach', 'Basin', 'Divide', 'Expanse', 'Ridge', 'Verge', 'Steppe', 'Rift', 'Plateau', 'Maw', 'Hollows', 'Drift'];
 
+// The world has one fixed scale on every screen; the camera decides how much
+// of it is visible. Flights run left to right from the launch pad to base.
+export const WORLD_H = 800;
+export const CAMP_FUEL = 60; // a camp's tank: over half of an un-upgraded ship's
+export const CEILING = 130;
+const EDGE = 230;      // launch pad and base sit this far in from the ends
+const HOP = 640;       // distance between neighbouring pads
+
+export function worldWidth(cfg: Pick<LevelConfig, 'camps' | 'gravity'>): number {
+  return EDGE * 2 + HOP * (cfg.camps + 1);
+}
+
+/** One camp to learn on, then a longer route every other level. */
+export function campCount(idx: number): number {
+  return idx < 2 ? 1 : idx < 5 ? 2 : idx < 10 ? 3 : 4;
+}
+
+const CREW: { name: string; kind: CrewKind }[] = [
+  { name: 'Scout', kind: 'dog' }, { name: 'Theo', kind: 'cat' }, { name: 'Pip', kind: 'robot' },
+  { name: 'Juno', kind: 'astronaut' }, { name: 'Moss', kind: 'astronaut' }, { name: 'Wren', kind: 'astronaut' },
+  { name: 'Okra', kind: 'astronaut' }, { name: 'Dusty', kind: 'astronaut' },
+];
+
 export function levelConfigFor(idx: number, diff: Difficulty): LevelConfig {
   const m = DIFF_MODS[diff];
   const r = mulberry32(idx * 7919 + 101);
@@ -30,7 +53,7 @@ export function levelConfigFor(idx: number, diff: Difficulty): LevelConfig {
   const ramp = Math.min(1, idx / 14);              // main climb over ~15 levels
   const creep = Math.max(0, idx - 14) * 0.015;     // gentle endless creep after
 
-  const gravity = Math.min(170, (55 + idx * 4 + creep * 60) * m.grav);
+  const gravity = Math.min(170, (55 + idx * 2.4 + creep * 60) * m.grav);
 
   const windBase = idx < 2 ? 0 : (6 + 18 * ramp + creep * 20) * (0.45 + r() * 0.65) + Math.max(0, idx - 20) * 0.25;
   const wind = Math.min(40, windBase * m.wind);
@@ -43,7 +66,7 @@ export function levelConfigFor(idx: number, diff: Difficulty): LevelConfig {
     ['hills', 'rough', 'canyon'];
   const terrain = styles[Math.floor(r() * styles.length)];
 
-  const padWidth = Math.max(48, (130 - idx * 5 - creep * 30) * m.pad);
+  const padWidth = Math.max(62, (136 - idx * 4 - creep * 30) * m.pad);
 
   const movingPad = idx >= 6 && r() < Math.min(0.65, 0.32 + idx * 0.015);
   // Fog is disabled for now — even after the v9 visibility rework it read
@@ -76,6 +99,7 @@ export function levelConfigFor(idx: number, diff: Difficulty): LevelConfig {
     windGust,
     terrain,
     padWidth,
+    camps: campCount(idx),
     fog,
     asteroids,
     movingPad,
@@ -100,126 +124,86 @@ export function terrainYAt(points: TerrainPoint[], x: number): number {
 
 export function generateTerrain(cfg: LevelConfig, width: number, height: number): Terrain {
   const rand = mulberry32(cfg.seed * 9973 + 17);
-  const groundBase = height * 0.72;
+  const halfW = cfg.padWidth / 2;
+  const campHalf = Math.max(40, halfW * 0.88);
+
+  // Pads first: evenly spaced, each at its own height. The ground between is
+  // then raised into something that has to be flown over.
+  const count = cfg.camps + 2;
+  const edge = Math.min(EDGE, width * 0.16);
+  const gap = (width - edge * 2) / (count - 1);
+  const relief = cfg.terrain === 'flat' ? 0.05 : 0.11;
+  const sites = Array.from({ length: count }, (_, i) => ({
+    x: edge + gap * i + (i > 0 && i < count - 1 ? (rand() - 0.5) * gap * 0.16 : 0),
+    y: height * (0.72 + (rand() - 0.5) * relief),
+  }));
+  const peaks = sites.slice(1).map(() => {
+    const top = cfg.terrain === 'flat' ? 0.09 : cfg.terrain === 'hills' ? 0.2 : 0.29;
+    return { h: height * top * (0.7 + rand() * 0.6), lean: 0.38 + rand() * 0.24, phase: rand() * 6 };
+  });
+
+  // Moving base: the ground is flat across the whole travel corridor, so the
+  // pad can never slide below the surface.
+  const range = cfg.movingPad ? Math.max(0, Math.min(90, edge - halfW - 30)) : 0;
+  const flats = sites.map((site, i) => ({
+    ...site, half: (i === count - 1 ? halfW + range : i === 0 ? 62 : campHalf) + 18,
+  }));
+
   const points: TerrainPoint[] = [];
-  const padWidth = cfg.padWidth;
-  let padCenter = width * (0.35 + rand() * 0.3);
-
-  const segments = 40;
-  const step = width / segments;
-
-  if (cfg.terrain === 'flat') {
-    for (let i = 0; i <= segments; i++) {
-      const x = i * step;
-      const noise = Math.sin(i * 0.7) * 8;
-      points.push({ x, y: groundBase + noise });
-    }
-  } else if (cfg.terrain === 'hills') {
-    for (let i = 0; i <= segments; i++) {
-      const x = i * step;
-      const y = groundBase - Math.sin(i * 0.55 + rand() * 2) * 34 - Math.sin(i * 0.13) * 20;
-      points.push({ x, y });
-    }
-  } else if (cfg.terrain === 'rough') {
-    let y = groundBase;
-    for (let i = 0; i <= segments; i++) {
-      const x = i * step;
-      y += (rand() - 0.5) * 26;
-      y = Math.max(height * 0.5, Math.min(height * 0.85, y));
-      points.push({ x, y });
-    }
-  } else {
-    // canyon: tall walls in the outer thirds, gap in the middle down to a low pad
-    padCenter = width * 0.5;
-    for (let i = 0; i <= segments; i++) {
-      const x = i * step;
-      const t = x / width;
-      let y: number;
-      if (t < 0.32) {
-        y = height * 0.18 + Math.sin(i * 0.4) * 14; // left wall, tall
-      } else if (t > 0.68) {
-        y = height * 0.18 + Math.sin(i * 0.4 + 3) * 14; // right wall, tall
-      } else {
-        y = groundBase + 20; // canyon floor, low
-      }
-      points.push({ x, y });
-    }
-  }
-
-  const halfW = padWidth / 2;
-
-  // Moving pads: clamped travel range + terrain flattened across the ENTIRE
-  // travel corridor at generation time, so the pad can never be below ground.
-  let range = 0;
-  if (cfg.movingPad) {
+  const segments = Math.max(40, Math.round(width / 20));
+  for (let i = 0; i <= segments; i++) {
+    const x = (i / segments) * width;
+    const g = Math.max(0, Math.min(sites.length - 2, sites.findIndex((q) => q.x > x) - 1));
+    const left = sites[g], right = sites[g + 1], peak = peaks[g];
+    const past = x > sites[sites.length - 1].x;
+    const u = past ? 1 : Math.max(0, Math.min(1, (x - left.x) / (right.x - left.x)));
+    const base = past ? sites[sites.length - 1].y : left.y + (right.y - left.y) * u * u * (3 - 2 * u);
+    let shape: number;
     if (cfg.terrain === 'canyon') {
-      padCenter = width * 0.5;
-      const floorMin = width * 0.35 + halfW;
-      const floorMax = width * 0.65 - halfW;
-      range = Math.max(0, Math.min(padCenter - floorMin, floorMax - padCenter));
+      // Mesas: steep walls, broad tops, with the pads down in the slots.
+      const wall = Math.min(u, 1 - u);
+      shape = Math.max(0, Math.min(1, (wall - 0.2) / 0.07)) * (0.93 + 0.07 * Math.sin(i * 0.9 + peak.phase));
     } else {
-      padCenter = Math.min(Math.max(padCenter, width * 0.3), width * 0.7);
-      range = Math.min(width * 0.18, padCenter - halfW - 24, width - padCenter - halfW - 24);
+      const skew = u < peak.lean ? u / peak.lean : (1 - u) / (1 - peak.lean);
+      shape = cfg.terrain === 'rough' ? Math.max(0, skew) ** 1.25 : Math.sin(Math.max(0, skew) * Math.PI / 2) ** 2;
     }
+    const grain = cfg.terrain === 'rough' ? 30 : cfg.terrain === 'canyon' ? 8 : 12;
+    const noise = (rand() - 0.5) * grain + Math.sin(i * 0.55 + peak.phase) * 7;
+    // Rising ground at both ends reads as the edge of the map.
+    const rim = Math.max(0, 1 - Math.min(x, width - x) / (edge * 0.45));
+    const y = base - peak.h * shape - noise - rim * rim * height * 0.2;
+    points.push({ x, y: Math.max(height * 0.33, Math.min(height * 0.8, y)) });
   }
 
-  // Flatten the pad zone (or full travel corridor), blending edges over
-  // ~46px so terrain slopes into the pad instead of cliffing at its lip.
-  const padY = terrainYAt(points, padCenter);
-  const flatFrom = padCenter - (cfg.movingPad ? range + halfW + 14 : halfW + 10);
-  const flatTo = padCenter + (cfg.movingPad ? range + halfW + 14 : halfW + 10);
-  const blendDist = 46;
-  for (const p of points) {
-    if (p.x >= flatFrom && p.x <= flatTo) {
-      p.y = padY;
-    } else if (p.x > flatFrom - blendDist && p.x < flatFrom) {
-      const t = (flatFrom - p.x) / blendDist;
-      p.y = padY + (p.y - padY) * t;
-    } else if (p.x < flatTo + blendDist && p.x > flatTo) {
-      const t = (p.x - flatTo) / blendDist;
-      p.y = padY + (p.y - padY) * t;
+  // Exact vertices at each pad's lips, then ease the surrounding ground in.
+  for (const f of flats) {
+    for (const p of points) {
+      const d = Math.abs(p.x - f.x) - f.half;
+      if (d <= 0) p.y = f.y;
+      else if (d < 56) p.y = f.y + (p.y - f.y) * (d / 56);
     }
+    points.push({ x: f.x - f.half, y: f.y }, { x: f.x + f.half, y: f.y });
   }
-  points[0] = { x: 0, y: points[0].y };
-  points[points.length - 1] = { x: width, y: points[points.length - 1].y };
+  points.sort((a, b) => a.x - b.x);
 
-  // §Commit 6: optional secondary high-risk/high-reward "bonus" pad,
-  // off-center from the main pad. All rng draws use the existing `rand`
-  // stream, appended after its current last use — safe per I7 (a new
-  // consumer inserted only after everything that already reads from it).
-  let bonusPad: { xStart: number; xEnd: number; y: number } | undefined;
-  if (!cfg.movingPad && cfg.terrain !== 'canyon' && rand() < 0.35) {
-    const bhw = Math.max(17, cfg.padWidth * 0.275);
-    for (let i = 0; i < 12; i++) {
-      const bx = width * (0.08 + rand() * 0.84);
-      if (Math.abs(bx - padCenter) > width * 0.28 && bx - bhw - 30 > 0 && bx + bhw + 30 < width) {
-        const by = terrainYAt(points, bx);
-        const bFrom = bx - bhw - 8;
-        const bTo = bx + bhw + 8;
-        const bBlend = 30;
-        for (const p of points) {
-          if (p.x >= bFrom && p.x <= bTo) {
-            p.y = by;
-          } else if (p.x > bFrom - bBlend && p.x < bFrom) {
-            const t = (bFrom - p.x) / bBlend;
-            p.y = by + (p.y - by) * t;
-          } else if (p.x < bTo + bBlend && p.x > bTo) {
-            const t = (p.x - bTo) / bBlend;
-            p.y = by + (p.y - by) * t;
-          }
-        }
-        bonusPad = { xStart: bx - bhw, xEnd: bx + bhw, y: by };
-        break;
-      }
-    }
-  }
+  const crewFrom = Math.floor(mulberry32(cfg.seed * 57 + 5)() * CREW.length);
+  const camps: Camp[] = sites.slice(1, -1).map((site, i) => ({
+    xStart: site.x - campHalf, xEnd: site.x + campHalf, y: site.y,
+    // The first two flights always collect the household.
+    crew: CREW[cfg.seed === 7 ? 0 : cfg.seed === 20 ? 1 : (crewFrom + i) % CREW.length],
+    status: 'waiting', board: 0, fuel: CAMP_FUEL, visited: false,
+  }));
+  const start: Site = { xStart: sites[0].x - 50, xEnd: sites[0].x + 50, y: sites[0].y };
+  const padCenter = sites[count - 1].x;
+  const padY = sites[count - 1].y;
 
   // Distant background ridge — pure decoration, sits behind the playfield.
+  const wide = Math.max(1, Math.round(width / 1600));
   const ridge: TerrainPoint[] = [];
   const rr = mulberry32(cfg.seed * 401 + 3);
   const ridgeBase = height * (cfg.terrain === 'canyon' ? 0.42 : 0.52);
-  for (let i = 0; i <= 24; i++) {
-    const x = (i / 24) * width;
+  for (let i = 0; i <= 24 * wide; i++) {
+    const x = (i / (24 * wide)) * width;
     ridge.push({ x, y: ridgeBase - Math.sin(i * 0.7 + rr() * 3) * 26 - Math.sin(i * 0.23 + rr()) * 34 });
   }
 
@@ -229,8 +213,8 @@ export function generateTerrain(cfg: LevelConfig, width: number, height: number)
   const ridgeNear: TerrainPoint[] = [];
   const rn = mulberry32(cfg.seed * 613 + 29);
   const ridgeNearBase = height * (cfg.terrain === 'canyon' ? 0.55 : 0.62);
-  for (let i = 0; i <= 28; i++) {
-    const x = (i / 28) * width;
+  for (let i = 0; i <= 28 * wide; i++) {
+    const x = (i / (28 * wide)) * width;
     ridgeNear.push({ x, y: ridgeNearBase - Math.sin(i * 0.6 + rn() * 3) * 40 - Math.sin(i * 0.21 + rn()) * 22 });
   }
 
@@ -243,7 +227,13 @@ export function generateTerrain(cfg: LevelConfig, width: number, height: number)
     range,
   };
 
-  return { points, ridge, pad, width, height, bonusPad, ridgeNear };
+  return { points, ridge, pad, width, height, start, camps, ridgeNear };
+}
+
+/** True where scenery or pickups would crowd a pad (or a moving base's track). */
+export function nearSite(terrain: Terrain, x: number, margin: number): boolean {
+  if (Math.abs(x - terrain.pad.baseX) < terrain.pad.range + margin) return true;
+  return [terrain.start, ...terrain.camps].some((p) => Math.abs(x - (p.xStart + p.xEnd) / 2) < margin);
 }
 
 // §Commit 6: fuel canisters — level idx < 3 has none (early levels stay
@@ -252,18 +242,14 @@ export function generateTerrain(cfg: LevelConfig, width: number, height: number)
 export function generateCanisters(cfg: LevelConfig, terrain: Terrain, width: number, idx: number): Canister[] {
   const rand = mulberry32(cfg.seed * 277 + 13);
   if (idx < 3) return [];
-  const count = Math.floor(rand() * 4); // 0–3
+  const count = Math.floor(rand() * 3) + (idx >= 10 ? 2 : 1); // 1–4
   const canisters: Canister[] = [];
   for (let i = 0; i < count; i++) {
     for (let attempt = 0; attempt < 30; attempt++) {
       const x = width * (0.08 + rand() * 0.84);
-      if (x > terrain.pad.baseX - (terrain.pad.range + 70) && x < terrain.pad.baseX + (terrain.pad.range + 70)) continue;
-      if (cfg.terrain === 'canyon') {
-        const t = x / width;
-        if (t < 0.34 || t > 0.66) continue;
-      }
+      if (nearSite(terrain, x, 100)) continue;
       let y = terrainYAt(terrain.points, x) - (60 + rand() * 160);
-      if (y < 40) y = 40;
+      if (y < CEILING + 30) y = CEILING + 30;
       canisters.push({ x, y, phase: rand() * Math.PI * 2, alive: true });
       break;
     }
@@ -301,17 +287,13 @@ export function generateSky(cfg: LevelConfig, width: number, height: number): { 
 
 export function generateCritters(cfg: LevelConfig, terrain: Terrain, width: number): Critter[] {
   const rand = mulberry32(cfg.seed * 31337 + 7);
-  const count = 3 + Math.floor(rand() * 3);
+  const count = Math.round((3 + Math.floor(rand() * 3)) * Math.max(1, width / 1400));
   const critters: Critter[] = [];
   let attempts = 0;
   while (critters.length < count && attempts < 50) {
     attempts++;
     const x = 20 + rand() * (width - 40);
-    if (x > terrain.pad.baseX - terrain.pad.range - 70 && x < terrain.pad.baseX + terrain.pad.range + 70) continue;
-    if (cfg.terrain === 'canyon') {
-      const t = x / width;
-      if (t < 0.34 || t > 0.66) continue;
-    }
+    if (nearSite(terrain, x, 110)) continue;
     critters.push({
       x,
       baseY: terrainYAt(terrain.points, x),
@@ -329,7 +311,7 @@ export function generateUfos(cfg: LevelConfig, width: number, height: number): U
   const rand = mulberry32(cfg.seed * 555 + 3);
   const list: Ufo[] = [];
   for (let i = 0; i < count; i++) {
-    const baseY = height * (0.12 + rand() * 0.14);
+    const baseY = height * (0.15 + rand() * 0.12);
     list.push({
       x: width * (0.2 + rand() * 0.6),
       y: baseY,

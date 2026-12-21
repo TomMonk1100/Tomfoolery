@@ -55,12 +55,12 @@ describe('lander v13 scoring, relays & synergies', () => {
     const t2 = generateTerrain(cfg2, 960, 560);
     const a = generateSignalRelays(cfg2, t2, 960, 560, 2);
     const b = generateSignalRelays(cfg2, t2, 960, 560, 2);
-    expect(a).toHaveLength(1);
+    expect(a).toHaveLength(2);
     expect(a).toEqual(b);
 
     const cfg5 = levelConfigFor(5, 'pilot');
     const t5 = generateTerrain(cfg5, 960, 560);
-    expect(generateSignalRelays(cfg5, t5, 960, 560, 5)).toHaveLength(2);
+    expect(generateSignalRelays(cfg5, t5, 960, 560, 5)).toHaveLength(3);
   });
 
   it('detects newly unlocked upgrade synergies without re-triggering and uses only valid UpgradeIds', () => {

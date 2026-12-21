@@ -25,7 +25,7 @@
 
 import { mulberry32 } from '../rng';
 import { shouldRebuild, REBUILD_INTERVAL_S } from '../entities';
-import { terrainYAt } from '../levels';
+import { nearSite, terrainYAt } from '../levels';
 import { depthTint, environmentPreset, LIGHT } from './palette';
 import type { LevelConfig, SkyDef, Star, Terrain } from '../types';
 
@@ -86,8 +86,9 @@ function landscapeInks(level: number) {
 }
 
 export interface LayerBuildInput {
-  width: number;
+  width: number;   // the view, in CSS pixels
   height: number;
+  scale: number;   // view pixels per world unit at the widest zoom
   cfg: LevelConfig;
   terrain: Terrain;
   stars: Star[];
@@ -161,6 +162,16 @@ function impact(field: Float32Array, w: number, x: number, y: number, radius: nu
     }
   }
 }
+
+// How far each ridge plane slides for every pixel the ground does.
+export const RIDGE_PACE = { far: 0.12, near: 0.3 } as const;
+
+function ridgeWidth(input: Pick<LayerBuildInput, 'width' | 'scale' | 'terrain'>, pace: number): number {
+  return input.width + Math.max(0, input.terrain.width * input.scale * MAX_ZOOM - input.width) * pace;
+}
+
+/** The closest the camera gets, relative to its widest view. */
+export const MAX_ZOOM = 1.35;
 
 export class LayerCache {
   private regolith: HTMLCanvasElement | null = null;
@@ -307,11 +318,15 @@ export class LayerCache {
   // a time, front slopes obscuring the more distant ones. A sparse second
   // pass of ink along the terminator gives the cut edges a printed texture.
   private buildRidge(input: LayerBuildInput, far: boolean) {
-    const { width, height, terrain, levelIndex, cfg } = input;
+    const { height, terrain, levelIndex, cfg, width: view } = input;
+    // Wide enough to slide behind the whole route at this plane's pace.
+    const width = Math.ceil(ridgeWidth(input, far ? RIDGE_PACE.far : RIDGE_PACE.near));
     const inks = landscapeInks(levelIndex);
     const c = makeOffscreen(width, height);
     const ctx = c.getContext('2d')!;
-    const points = far ? terrain.ridge : terrain.ridgeNear;
+    const points = (far ? terrain.ridge : terrain.ridgeNear).map((p) => ({
+      x: p.x * width / terrain.width, y: p.y * height / terrain.height,
+    }));
     const rand = mulberry32(cfg.seed * 907 + (far ? 1 : 2));
     const w = c.width, h = c.height;
     const image = ctx.createImageData(w, h);
@@ -321,7 +336,7 @@ export class LayerCache {
     const [r, g, b] = channels(far ? inks.rock : inks.shadow);
     const [lr, lg, lb] = channels(far ? inks.sun : inks.rock);
     const horizon = points.reduce((sum, p) => sum + p.y, 0) / points.length + height * 0.035;
-    const spread = Math.max(14, width * 0.018);
+    const spread = Math.max(14, view * 0.018);
     const crest = new Float32Array(w);
     for (let x = 0; x < w; x++) {
       const left = terrainYAt(points, Math.max(0, x - spread));
@@ -367,11 +382,11 @@ export class LayerCache {
   // then quantize it into the landscape inks. Keep this plate across
   // terrain edits: only its clipping edge and surface stones can change.
   private buildRegolith(input: LayerBuildInput) {
-    const { width, height, cfg, levelIndex } = input;
+    const { cfg, levelIndex } = input;
+    const { width, height } = input.terrain;
     const ink = landscapeInks(levelIndex);
     const rand = mulberry32(cfg.seed * 919 + 47);
-    const top = Math.max(0, Math.floor(cfg.terrain === 'canyon' ? height * 0.65 :
-      Math.min(...input.terrain.points.map(p => p.y)) - 20));
+    const top = Math.max(0, Math.floor(Math.min(...input.terrain.points.map(p => p.y)) - 20));
     const c = makeOffscreen(width, height - top);
     const ctx = c.getContext('2d')!;
     const w = c.width, h = c.height;
@@ -446,7 +461,9 @@ export class LayerCache {
   // The top of the lithograph follows the collision polyline exactly,
   // including any edits to the ground made while playing.
   private buildTerrainLayer(input: LayerBuildInput) {
-    const { width, height, terrain, levelIndex, cfg } = input;
+    const { levelIndex, cfg } = input;
+    const { terrain } = input;
+    const { width, height } = terrain;
     const ink = landscapeInks(levelIndex);
     const c = makeOffscreen(width, height);
     const ctx = c.getContext('2d')!;
@@ -464,48 +481,6 @@ export class LayerCache {
     ctx.save();
     ctx.clip();
     if (this.regolith) ctx.drawImage(this.regolith, 0, height - this.regolith.height);
-    if (cfg.terrain === 'canyon') {
-      // The floor is horizontal but the cliffs expose layers of basalt.
-      // Break the ends of the strata into facets along the near-vertical
-      // walls, keeping the side that faces the sun a shade lighter.
-      const fracture = mulberry32(cfg.seed * 433 + 16);
-      for (const side of [-1, 1]) {
-        ctx.save();
-        if (side === 1) {
-          ctx.translate(width, 0);
-          ctx.scale(-1, 1);
-        }
-        const dark = side === -1 ? ink.black : ink.shadow;
-        const face = side === -1 ? ink.shadow : ink.rock;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        for (let x = 0; x < width * 0.5 + 24; x += 5 + fracture() * 16) {
-          const foot = height * (0.69 + 0.13 * x / width) + Math.sin(x * 0.039) * 5;
-          ctx.lineTo(x, foot + fracture() * 8);
-        }
-        ctx.lineTo(width * 0.5, 0);
-        ctx.clip();
-        ctx.fillStyle = face;
-        ctx.fill();
-        for (let y = height * 0.18; y < height * 0.69; y += 13 + fracture() * 35) {
-          const reach = width * (0.15 + fracture() * 0.23);
-          const dip = 6 + fracture() * 19;
-          const slope = (fracture() - 0.5) * 0.19;
-          ctx.beginPath();
-          ctx.moveTo(0, y);
-          for (let x = 0; x < reach; x += 6 + fracture() * 16) {
-            ctx.lineTo(x, y + x * slope + fracture() * 4);
-          }
-          ctx.lineTo(reach, y + reach * slope);
-          ctx.lineTo(reach * 0.77, y + reach * slope * 0.77 + dip * 0.35);
-          ctx.lineTo(reach * 0.82, y + reach * slope * 0.82 + dip * 0.48);
-          ctx.lineTo(0, y + dip);
-          ctx.fillStyle = dark;
-          ctx.fill();
-        }
-        ctx.restore();
-      }
-    }
     // The narrow sunlit shelf hugs the actual collision line.
     ctx.beginPath();
     for (const p of points) ctx.lineTo(p.x, p.y);
@@ -535,13 +510,10 @@ export class LayerCache {
     ctx.stroke();
 
     // Low, angular basalt clusters cast a long shadow to the right.
-    // Avoid the full moving-pad corridor and any secondary deck.
-    const padClearance = terrain.pad.range + cfg.padWidth / 2 + 20;
-    const bonus = terrain.bonusPad;
+    // Keep the pads and the moving base's track clear.
     for (let i = 0; i < width / 39; i++) {
       const x = rand() * width;
-      if (Math.abs(x - terrain.pad.baseX) < padClearance) continue;
-      if (bonus && x > bonus.xStart - 20 && x < bonus.xEnd + 20) continue;
+      if (nearSite(terrain, x, cfg.padWidth / 2 + 24)) continue;
       if (Math.abs(terrainYAt(points, Math.max(0, x - 5)) -
         terrainYAt(points, Math.min(width, x + 5))) > 8) continue;
       const y = terrainYAt(points, x) + 2;
@@ -614,12 +586,8 @@ export class LayerCache {
   }
 }
 
-// v12 Commit 2: blitLayers() split into one function per parallax plane so
-// main.ts's draw() can wrap each in its own `withParallax(factor, ...)`
-// transform. `blitSky` is screen-fixed (called before the camera save, at
-// "infinite" distance — no factor needed). The others are called inside a
-// parallax transform at their assigned factor.
-
+// One blit per parallax plane. Sky and stars hold still; the ridges take an
+// offset in view pixels; the terrain is drawn inside the camera transform.
 export function blitSky(ctx: CanvasRenderingContext2D, cache: LayerCache): void {
   if (cache.skyCanvas) ctx.drawImage(cache.skyCanvas, 0, 0);
 }
@@ -645,11 +613,18 @@ export function blitStars(ctx: CanvasRenderingContext2D, cache: LayerCache, t: n
   }
 }
 
-export function blitRidge(ctx: CanvasRenderingContext2D, cache: LayerCache, which: 'far' | 'near'): void {
+export function blitRidge(
+  ctx: CanvasRenderingContext2D, cache: LayerCache, which: 'far' | 'near', offset: number
+): void {
   const canvas = which === 'far' ? cache.ridgeFarCanvas : cache.ridgeNearCanvas;
-  if (canvas) ctx.drawImage(canvas, 0, 0);
+  if (canvas) ctx.drawImage(canvas, -offset, 0);
 }
 
-export function blitTerrain(ctx: CanvasRenderingContext2D, cache: LayerCache): void {
-  if (cache.terrainCanvas) ctx.drawImage(cache.terrainCanvas, 0, 0);
+/** Copies only the visible slice: the full plate can be several screens wide. */
+export function blitTerrain(ctx: CanvasRenderingContext2D, cache: LayerCache, left: number, right: number): void {
+  const plate = cache.terrainCanvas;
+  if (!plate) return;
+  const x = Math.max(0, Math.floor(left) - 24);
+  const w = Math.min(plate.width, Math.ceil(right) + 24) - x;
+  if (w > 0) ctx.drawImage(plate, x, 0, w, plate.height, x, 0, w, plate.height);
 }
