@@ -1,20 +1,13 @@
-export interface HorseHitBox {
-  x: number;
-  y: number;
-  r: number;
-}
 
 export interface HorseDrawState {
   nowSec: number;
   enterProgress: number; // 0..1
   tapBounce: number; // 0..1
-  thermalMode: boolean;
 }
 
-const REST_X = 495;
-const REST_Y = 315;
+export const REST_X = 495;
+export const REST_Y = 315;
 const ENTER_START_X = -95;
-const HIT_RADIUS = 68;
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -85,8 +78,7 @@ function drawHorseAura(
 
 function drawSwishingTail(
   ctx: CanvasRenderingContext2D,
-  nowSec: number,
-  thermalMode: boolean
+  nowSec: number
 ): void {
   const swish = Math.sin(nowSec * 2.7) * 8 + Math.sin(nowSec * 4.9) * 3;
   ctx.save();
@@ -115,31 +107,6 @@ function drawSwishingTail(
     ctx.moveTo(-44, -1 + i * 2);
     ctx.quadraticCurveTo(-63 + swish * 0.55, 14 + offset, -61 + swish + offset, 38 - i * 3);
     ctx.stroke();
-  }
-
-  // Thermal reptile tail crest overlay
-  if (thermalMode) {
-    const glow = 0.55 + 0.35 * Math.sin(nowSec * 4.2);
-    ctx.strokeStyle = `rgba(92, 255, 188, ${glow * 0.85})`;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-42, -2);
-    ctx.quadraticCurveTo(-68 + swish * 0.6, 16, -72 + swish * 1.1, 46);
-    ctx.stroke();
-
-    // Segmented reptilian tail spines
-    ctx.fillStyle = `rgba(255, 206, 86, ${glow * 0.88})`;
-    for (let s = 0; s < 5; s++) {
-      const t = (s + 1) / 6;
-      const px = -42 - t * 28 + swish * t;
-      const py = -2 + t * 44;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px - 6, py - 3);
-      ctx.lineTo(px - 2, py + 4);
-      ctx.closePath();
-      ctx.fill();
-    }
   }
 
   ctx.restore();
@@ -350,8 +317,7 @@ function drawJauntyFedora(ctx: CanvasRenderingContext2D): void {
 
 function drawNeckAndHead(
   ctx: CanvasRenderingContext2D,
-  nowSec: number,
-  thermalMode: boolean
+  nowSec: number
 ): void {
   ctx.save();
 
@@ -392,23 +358,6 @@ function drawNeckAndHead(
   ctx.moveTo(9, -6);
   ctx.quadraticCurveTo(15, -30, 25, -45);
   ctx.stroke();
-
-  // Thermal reptilian dorsal crest peeking along neck under mane
-  if (thermalMode) {
-    const pulse = 0.65 + 0.3 * Math.sin(nowSec * 5);
-    ctx.fillStyle = `rgba(104, 255, 190, ${pulse * 0.8})`;
-    for (let i = 0; i < 5; i++) {
-      const t = i / 4;
-      const cx = 10 + t * 14;
-      const cy = -8 - t * 32;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx - 7, cy - 3);
-      ctx.lineTo(cx + 1, cy - 6);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
 
   // Far ear (behind fedora)
   const earFlick = Math.sin(nowSec * 2.1) * 0.06;
@@ -581,49 +530,13 @@ function drawNeckAndHead(
   ctx.restore();
 }
 
-function drawThermalRibsOverlay(ctx: CanvasRenderingContext2D, nowSec: number): void {
-  const pulse = 0.65 + 0.3 * Math.sin(nowSec * 4.5);
-  ctx.save();
-
-  // Subtle emerald-amber thermal silhouette wash
-  const bodyGlow = ctx.createRadialGradient(-4, 4, 8, -4, 4, 52);
-  bodyGlow.addColorStop(0, `rgba(255, 198, 72, ${0.26 * pulse})`);
-  bodyGlow.addColorStop(0.6, `rgba(68, 240, 178, ${0.2 * pulse})`);
-  bodyGlow.addColorStop(1, 'rgba(68, 240, 178, 0)');
-  ctx.fillStyle = bodyGlow;
-  ctx.beginPath();
-  ctx.ellipse(-4, 4, 46, 28, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Spine & equine ribcage in glowing emerald-amber
-  ctx.strokeStyle = `rgba(255, 224, 110, ${0.72 * pulse})`;
-  ctx.lineWidth = 2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-36, -6);
-  ctx.quadraticCurveTo(-8, -10, 16, -4);
-  ctx.stroke();
-
-  ctx.strokeStyle = `rgba(116, 255, 196, ${0.76 * pulse})`;
-  ctx.lineWidth = 1.8;
-  for (let i = 0; i < 6; i++) {
-    const rx = -24 + i * 6.5;
-    ctx.beginPath();
-    ctx.moveTo(rx, -7);
-    ctx.quadraticCurveTo(rx - 2.5, 5, rx + 1.5, 15);
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
 /**
  * Draws the charismatic lo-fi chestnut/golden barista horse behind the counter.
  */
 export function drawCafeHorse(
   ctx: CanvasRenderingContext2D,
   state: HorseDrawState
-): HorseHitBox {
+): void {
   const enterT = easeOutCubic(state.enterProgress);
   const bounce = clamp(state.tapBounce, 0, 1);
   const striding = state.enterProgress < 0.995;
@@ -664,7 +577,7 @@ export function drawCafeHorse(
   ctx.fill();
 
   // Swishing tail behind hindquarters
-  drawSwishingTail(ctx, state.nowSec, state.thermalMode);
+  drawSwishingTail(ctx, state.nowSec);
 
   // Far legs (darker for depth)
   drawLeg(ctx, -31, 18, backFarAngle, backFarAngle * 0.55, true);
@@ -708,22 +621,11 @@ export function drawCafeHorse(
   drawLeg(ctx, -24, 20, backNearAngle, backNearAngle * 0.55, false);
   drawLeg(ctx, 25, 17, frontNearAngle, frontNearAngle * 0.8 + 0.16, false);
 
-  // Thermal equine ribs overlay (over torso, beneath neck/apron edge)
-  if (state.thermalMode) {
-    drawThermalRibsOverlay(ctx, state.nowSec);
-  }
-
   // Tiny café barista apron tied around chest
   drawBaristaApron(ctx, state.nowSec);
 
   // Muscular arched neck, expressive head, cream blaze, lizard blink & fedora
-  drawNeckAndHead(ctx, state.nowSec, state.thermalMode);
+  drawNeckAndHead(ctx, state.nowSec);
 
   ctx.restore();
-
-  return {
-    x,
-    y,
-    r: HIT_RADIUS,
-  };
 }

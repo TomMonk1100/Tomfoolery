@@ -1,236 +1,206 @@
 ---
 import Layout from '../layouts/Layout.astro';
+
+const pairs = [
+  { tell: 'side_blink', tellText: 'Blinks sideways', decoy: 'hard_blink', decoyText: 'Blinks normally' },
+  { tell: 'forked_tongue', tellText: 'Forked tongue', decoy: 'licked_lips', decoyText: 'Licks their lips' },
+  { tell: 'cheek_scales', tellText: 'Scales on the cheek', decoy: 'earring_glint', decoyText: 'Earring catches the light' },
+  { tell: 'lizard_tail', tellText: 'Has a tail', decoy: 'dog_tail', decoyText: 'Has a dog' },
+];
+const lanes = [
+  { hot: 'Q', lukewarm: 'A' },
+  { hot: 'W', lukewarm: 'S' },
+  { hot: 'E', lukewarm: 'D' },
+];
 ---
 
 <Layout
   title="Warm Stone Café — Tomfoolery"
-  description="A lo-fi sandwich & coffee shop incremental roguelike with totally normal human regulars."
+  description="Some of tonight's regulars are lizards in coats. Work out which, serve the right cup, and don't let on."
   image="/og.png"
 >
   <div class="reveal is-visible cafe-page">
-    <div id="cafe-root" class="cafe-app font-sans text-[#f7eedd] min-h-screen bg-[#16110e] flex flex-col antialiased selection:bg-amber-600 selection:text-white">
-      <!-- Top Bar -->
-      <header class="flex flex-wrap items-center justify-between px-4 py-3 bg-[#221914] border-b border-stone-800 text-sm gap-2">
-        <div class="flex items-center space-x-3 overflow-hidden">
-          <h1 class="font-display font-bold text-amber-400 tracking-wide text-sm m-0">☕ Warm Stone Café</h1>
-          <div class="hidden md:block text-stone-400 text-xs truncate max-w-md" data-cafe-ticker>
-            Welcome to Warm Stone Café. Please enjoy your stay.
-          </div>
-        </div>
-        <div class="flex items-center space-x-2">
-          <button type="button" data-cafe-mute-btn class="px-2.5 py-1 bg-stone-800 hover:bg-stone-700 text-stone-300 rounded text-xs font-semibold transition">Mute</button>
-          <button type="button" data-cafe-lens-btn class="hidden px-2.5 py-1 bg-stone-800 hover:bg-stone-700 text-amber-300 rounded text-xs font-semibold transition">Thermal Lens</button>
-          <button type="button" data-cafe-horse-btn class="hidden px-2.5 py-1 bg-fuchsia-700 hover:bg-fuchsia-600 text-white rounded text-xs font-semibold transition">🐴 Open Back Door</button>
-          <button type="button" data-cafe-ascend-btn class="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white rounded text-xs font-semibold transition">Shed Scales</button>
-        </div>
-      </header>
+    <header class="cafe-head">
+      <h1>Warm Stone Café</h1>
+      <p>Some of tonight’s regulars are lizards in coats. Work out which, serve the right cup, and don’t let on that you know.</p>
+    </header>
 
-      <!-- Main Layout -->
-      <div class="flex-1 grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-4 p-4 max-w-7xl mx-auto w-full">
-        <!-- Left Column: Canvas Stage & HUD -->
-        <section class="flex flex-col space-y-4">
-          <div class="relative bg-[#1a1310] border border-stone-800 rounded-xl overflow-hidden shadow-2xl flex flex-col aspect-[16/10] min-h-[280px] sm:min-h-[360px] lg:min-h-[430px] lg:flex-1">
-            <canvas data-cafe-canvas class="absolute inset-0 w-full h-full cursor-pointer" aria-label="Café counter view"></canvas>
-            
-            <!-- Overlay toast -->
-            <div data-cafe-toast class="absolute top-4 left-1/2 -translate-x-1/2 bg-stone-900/90 border border-amber-600/50 text-amber-200 px-4 py-1.5 rounded-full text-xs font-semibold shadow-lg transition-opacity duration-300 opacity-0 pointer-events-none z-20">
-              Toast notification
-            </div>
-
-            <!-- Active Buff Pills -->
-            <div data-cafe-buffs class="absolute top-4 left-4 flex flex-wrap gap-1.5 pointer-events-none z-10"></div>
-          </div>
-
-          <!-- Barista Steam Spellbar -->
-          <div class="bg-[#221914] border border-stone-800 rounded-xl p-3 space-y-2.5 text-xs">
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-stone-300">
-                <span class="font-semibold text-sky-300">💨 Barista Steam Mana</span>
-                <span data-cafe-steam-text class="font-mono text-sky-200">35 / 100</span>
-              </div>
-              <div class="h-2 bg-stone-900 rounded-full overflow-hidden border border-stone-800">
-                <div data-cafe-steam-bar class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-150" style="width: 35%"></div>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <button type="button" data-cafe-spell="force_golden" title="Immediately summons a Golden Event (45 Steam)" class="cafe-spell-btn flex flex-col items-start gap-0.5 rounded-lg border border-stone-700 bg-stone-900/90 px-2.5 py-1.5 text-left transition hover:border-amber-400/70 hover:bg-stone-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer">
-                <div class="flex w-full items-center justify-between gap-1">
-                  <span class="font-bold text-amber-200 truncate">✨ Golden</span>
-                  <span class="rounded bg-stone-800 px-1 font-mono text-[10px] text-stone-400">[1]</span>
-                </div>
-                <span class="font-mono text-[10px] text-sky-300">45 Steam</span>
-              </button>
-              <button type="button" data-cafe-spell="overclock" title="+40% Combo Heat and 3× Click Power for 12s (30 Steam)" class="cafe-spell-btn flex flex-col items-start gap-0.5 rounded-lg border border-stone-700 bg-stone-900/90 px-2.5 py-1.5 text-left transition hover:border-amber-400/70 hover:bg-stone-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer">
-                <div class="flex w-full items-center justify-between gap-1">
-                  <span class="font-bold text-amber-200 truncate">⚡ Overclock</span>
-                  <span class="rounded bg-stone-800 px-1 font-mono text-[10px] text-stone-400">[2]</span>
-                </div>
-                <span class="font-mono text-[10px] text-sky-300">30 Steam</span>
-              </button>
-              <button type="button" data-cafe-spell="crank_lamps" title="2× Tell Tip (15s) & sparks immediate tells (35 Steam)" class="cafe-spell-btn flex flex-col items-start gap-0.5 rounded-lg border border-stone-700 bg-stone-900/90 px-2.5 py-1.5 text-left transition hover:border-amber-400/70 hover:bg-stone-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer">
-                <div class="flex w-full items-center justify-between gap-1">
-                  <span class="font-bold text-amber-200 truncate">🔥 Heat Lamps</span>
-                  <span class="rounded bg-stone-800 px-1 font-mono text-[10px] text-stone-400">[3]</span>
-                </div>
-                <span class="font-mono text-[10px] text-sky-300">35 Steam</span>
-              </button>
-              <button type="button" data-cafe-spell="drop_checks" title="Pop all seated Baskers at 150% payout (50 Steam)" class="cafe-spell-btn flex flex-col items-start gap-0.5 rounded-lg border border-stone-700 bg-stone-900/90 px-2.5 py-1.5 text-left transition hover:border-amber-400/70 hover:bg-stone-800 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer">
-                <div class="flex w-full items-center justify-between gap-1">
-                  <span class="font-bold text-amber-200 truncate">🧾 Drop Checks</span>
-                  <span class="rounded bg-stone-800 px-1 font-mono text-[10px] text-stone-400">[4]</span>
-                </div>
-                <span class="font-mono text-[10px] text-sky-300">50 Steam</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- HUD Bar -->
-          <div class="bg-[#221914] border border-stone-800 rounded-xl p-4 space-y-3 text-xs">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div>
-                <div class="text-stone-400">Cash</div>
-                <div class="text-base font-bold text-amber-400 font-display" data-cafe-cash>0.00</div>
-              </div>
-              <div>
-                <div class="text-stone-400">CPS</div>
-                <div class="text-base font-bold text-amber-200 font-display" data-cafe-cps>0.00/s</div>
-              </div>
-              <div>
-                <div class="text-stone-400">Click Power</div>
-                <div class="text-base font-bold text-amber-300 font-display" data-cafe-click-val>+1.00</div>
-              </div>
-              <div>
-                <div class="text-stone-400">Shift</div>
-                <div class="text-base font-bold text-stone-100 font-display" data-cafe-shift>1</div>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span data-cafe-chaos-badge class="rounded-full border border-stone-600/70 bg-stone-800/90 px-2.5 py-0.5 text-[11px] font-bold text-stone-200">Cozy</span>
-              <div data-cafe-overdrive-badge class="hidden cafe-overdrive-pill w-fit rounded-full border border-amber-400/80 bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-amber-200">⚡ OVERDRIVE 1.5×</div>
-            </div>
-          </div>
-
-          <!-- Secondary HUD Bars & Scales -->
-          <div class="bg-[#221914] border border-stone-800 rounded-xl p-4 space-y-3 text-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-stone-400">Boss / Quota <span data-cafe-boss-badge class="text-amber-400 font-bold ml-1">None</span></span>
-              <span class="text-stone-400">Scales: <strong data-cafe-scales class="text-emerald-400">0</strong></span>
-            </div>
-
-            <div class="space-y-1">
-              <div class="flex justify-between text-stone-300">
-                <span>Shift Rent Quota</span>
-                <span data-cafe-rent-text>0 / 45</span>
-              </div>
-              <div class="h-2 bg-stone-900 rounded-full overflow-hidden border border-stone-800">
-                <div data-cafe-rent-bar class="h-full bg-amber-600 transition-all duration-300" style="width: 0%"></div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-4">
-              <div class="space-y-1">
-                <div class="flex justify-between text-stone-300">
-                  <span>Combo Heat</span>
-                  <span data-cafe-heat-text>0%</span>
-                </div>
-                <div class="h-2 bg-stone-900 rounded-full overflow-hidden border border-stone-800">
-                  <div data-cafe-heat-bar class="h-full bg-[#c9673c] transition-all duration-300" style="width: 0%"></div>
-                </div>
-              </div>
-
-              <div class="space-y-1">
-                <div class="flex justify-between text-stone-300">
-                  <span>Veil Suspicion</span>
-                  <span data-cafe-veil-text>0%</span>
-                </div>
-                <div class="h-2 bg-stone-900 rounded-full overflow-hidden border border-stone-800">
-                  <div data-cafe-veil-bar class="h-full bg-emerald-600 transition-all duration-300" style="width: 0%"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Right Column: Tabs & Scrollable Panel -->
-        <section class="bg-[#221914] border border-stone-800 rounded-xl flex flex-col overflow-hidden h-[520px] lg:h-[680px]">
-          <!-- Tab Buttons -->
-          <div class="flex flex-wrap border-b border-stone-800 bg-[#1a1310] p-1.5 gap-1">
-            <button type="button" data-cafe-tab="stations" class="px-3 py-1.5 rounded text-xs font-semibold transition bg-amber-600 text-white">Stations</button>
-            <button type="button" data-cafe-tab="upgrades" class="px-3 py-1.5 rounded text-xs font-semibold transition bg-stone-800 text-stone-300 hover:bg-stone-700">Upgrades</button>
-            <button type="button" data-cafe-tab="exchange" class="px-3 py-1.5 rounded text-xs font-semibold transition bg-stone-800 text-stone-300 hover:bg-stone-700">Exchange</button>
-            <button type="button" data-cafe-tab="run" class="px-3 py-1.5 rounded text-xs font-semibold transition bg-stone-800 text-stone-300 hover:bg-stone-700">Run</button>
-            <button type="button" data-cafe-tab="terrarium" class="px-3 py-1.5 rounded text-xs font-semibold transition bg-stone-800 text-stone-300 hover:bg-stone-700">Terrarium</button>
-            <button type="button" data-cafe-tab="journal" class="px-3 py-1.5 rounded text-xs font-semibold transition bg-stone-800 text-stone-300 hover:bg-stone-700">Journal</button>
-          </div>
-
-          <!-- Scrollable Panel -->
-          <div data-cafe-panel class="flex-1 overflow-y-auto p-4 space-y-3">
-            <!-- Dynamically populated panel content -->
-          </div>
-        </section>
-      </div>
-
-      <!-- Draft Modal -->
-      <div data-cafe-draft-modal class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div class="bg-[#221914] border border-amber-600/50 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl">
-          <div class="flex justify-between items-center">
-            <h3 data-cafe-draft-title class="font-display text-xl font-bold text-amber-400">Shift Perks & Contracts</h3>
-            <button type="button" data-cafe-reroll-btn class="px-3 py-1 bg-stone-800 hover:bg-stone-700 text-amber-300 rounded text-xs font-semibold transition">Reroll</button>
-          </div>
-          <div data-cafe-draft-cards class="grid grid-cols-1 gap-3"></div>
+    <div id="cafe-root" class="cafe-game">
+      <div class="cafe-bar">
+        <dl data-cafe="hud" hidden>
+          <div><dt>Night</dt><dd data-cafe="night">1</dd></div>
+          <div><dt>Served</dt><dd data-cafe="served">0/12</dd></div>
+          <div><dt>Tips</dt><dd data-cafe="tips">$0</dd></div>
+          <div><dt>Mix-ups</dt><dd data-cafe="strikes">0/3</dd></div>
+        </dl>
+        <div class="cafe-tools">
+          <button type="button" data-cafe="pause">Pause</button>
+          <button type="button" data-cafe="sound" aria-pressed="false">Sound: off</button>
         </div>
       </div>
 
-      <!-- End Run Modal -->
-      <div data-cafe-end-modal class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-        <div class="bg-[#221914] border border-[#c9673c] rounded-2xl max-w-md w-full p-6 text-center space-y-4 shadow-2xl">
-          <h3 class="font-display text-2xl font-bold text-[#c9673c]">Shift Inspection Failed</h3>
-          <p data-cafe-end-summary class="text-sm text-stone-300">You missed rent. The Bureaucracy has repossessed the espresso machine.</p>
-          <div class="flex justify-center gap-3 pt-2">
-            <button type="button" data-cafe-new-run-btn class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded font-semibold text-sm transition">New Shift</button>
-            <button type="button" data-cafe-open-terrarium-btn class="px-4 py-2 bg-stone-800 hover:bg-stone-700 text-amber-300 rounded font-semibold text-sm transition">Terrarium Tree</button>
-          </div>
+      <canvas data-cafe="canvas" class="cafe-canvas" role="img" aria-label="Guests sitting at the café counter. This game is played by watching them closely."></canvas>
+
+      <section data-cafe="intro" class="cafe-panel">
+        <div class="cafe-rules">
+          <p><b>Lizards</b> get the lukewarm cup with the cricket. <b>People</b> get hot coffee. Three mix-ups and the night is over.</p>
+          <p>Watch what they do and ignore what they say. A lizard always slips within its first three fidgets.</p>
         </div>
-      </div>
+        <button type="button" data-cafe="open" class="cafe-primary">Open the café</button>
+        <ul class="cafe-guide">
+          {pairs.map((p) => (
+            <li>
+              <figure class="is-lizard"><canvas data-fidget={p.tell} aria-hidden="true"></canvas><figcaption><b>Lizard</b>{p.tellText}</figcaption></figure>
+              <figure><canvas data-fidget={p.decoy} aria-hidden="true"></canvas><figcaption><b>Could be anyone</b>{p.decoyText}</figcaption></figure>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section data-cafe="lanes" class="cafe-lanes" aria-label="Orders" hidden>
+        {lanes.map((keys, i) => (
+          <div data-lane={i} class="cafe-lane">
+            <div class="cafe-patience"><i data-cafe="patience"></i></div>
+            <p class="cafe-said"><span data-cafe="line"></span><small data-cafe="note"></small></p>
+            <div class="cafe-cups">
+              <button type="button" data-drink="hot" aria-disabled="true" aria-label={`Seat ${i + 1}: hot coffee, for a person`}>
+                <span>Hot</span><small>person</small><kbd>{keys.hot}</kbd>
+              </button>
+              <button type="button" data-drink="lukewarm" aria-disabled="true" aria-label={`Seat ${i + 1}: lukewarm, for a lizard`}>
+                <span>Lukewarm</span><small>lizard</small><kbd>{keys.lukewarm}</kbd>
+              </button>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section data-cafe="horse" class="cafe-panel cafe-horse" hidden>
+        <h2>One more guest.</h2>
+        <p>It’s a horse. It has not blinked in any direction.</p>
+        <div class="cafe-cups">
+          <button type="button" data-drink="hot"><span>Hot</span></button>
+          <button type="button" data-drink="lukewarm"><span>Lukewarm</span></button>
+        </div>
+      </section>
+
+      <section data-cafe="result" class="cafe-panel" hidden>
+        <h2 data-cafe="headline"></h2>
+        <p data-cafe="summary"></p>
+        <p data-cafe="best" class="cafe-best"></p>
+        <button type="button" data-cafe="again" class="cafe-primary"></button>
+        <h3>Lizards you’ve met <span data-cafe="met"></span></h3>
+        <ul data-cafe="book" class="cafe-book"></ul>
+      </section>
+
+      <p data-cafe="live" class="sr-only" aria-live="polite"></p>
     </div>
   </div>
 
   <script>
-    import { initCafeGame } from '../scripts/cafe-game';
+    import { initCafeGame } from '../scripts/cafe/main';
 
     let cleanup: (() => void) | null = null;
 
-    function boot() {
-      const root = document.getElementById('cafe-root');
-      if (!root) return;
+    document.addEventListener('astro:page-load', () => {
       cleanup?.();
-      cleanup = initCafeGame(root);
-    }
-
-    document.addEventListener('astro:page-load', boot);
+      const root = document.getElementById('cafe-root');
+      cleanup = root ? initCafeGame(root) : null;
+    });
     document.addEventListener('astro:before-swap', () => {
       cleanup?.();
       cleanup = null;
     });
   </script>
-
-  <style>
-    .cafe-app .cafe-overdrive-pill {
-      box-shadow: 0 0 14px rgba(251, 191, 36, 0.45), inset 0 0 8px rgba(251, 191, 36, 0.2);
-      animation: cafe-overdrive-pulse 1.6s ease-in-out infinite;
-    }
-
-    @keyframes cafe-overdrive-pulse {
-      0%, 100% {
-        box-shadow: 0 0 12px rgba(251, 191, 36, 0.35), inset 0 0 6px rgba(251, 191, 36, 0.18);
-      }
-      50% {
-        box-shadow: 0 0 20px rgba(251, 191, 36, 0.72), inset 0 0 10px rgba(251, 191, 36, 0.32);
-      }
-    }
-
-    .cafe-app .cafe-spell-btn:not(:disabled):active {
-      transform: translateY(1px);
-    }
-  </style>
 </Layout>
+
+<style is:global>
+  .cafe-head { display: grid; gap: .75rem; margin-bottom: 1.5rem; }
+  .cafe-head h1 { font: 600 clamp(2.4rem, 5vw, 4.25rem)/.98 var(--font-display); letter-spacing: -.05em; }
+  .cafe-head p { max-width: 38rem; color: var(--color-muted); font-size: clamp(1.05rem, 1.7vw, 1.25rem); line-height: 1.5; }
+
+  .cafe-game {
+    --cafe-ink: #fff3df;
+    --cafe-soft: #d3bda0;
+    --cafe-line: rgba(255, 226, 180, .18);
+    --cafe-gold: #f2bd62;
+    --cafe-green: #a9cf86;
+    --cafe-red: #f2997a;
+    scroll-margin-top: 4.5rem;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #1f110a;
+    color: var(--cafe-ink);
+  }
+  .cafe-game [hidden] { display: none !important; }
+  .cafe-game button { min-height: 44px; cursor: pointer; border-radius: 4px; }
+  .cafe-game button:focus-visible { outline: 3px solid var(--cafe-gold); outline-offset: 2px; }
+
+  .cafe-bar { display: flex; align-items: center; min-height: 52px; padding: 4px 14px; gap: 1rem; }
+  .cafe-bar dl { display: flex; gap: clamp(.8rem, 3vw, 2.25rem); }
+  .cafe-bar dt { color: var(--cafe-soft); font-size: .75rem; }
+  .cafe-bar dd { font: 600 1rem/1.2 var(--font-mono); font-variant-numeric: tabular-nums; }
+  .cafe-tools { display: flex; margin-left: auto; }
+  .cafe-tools button { padding: 0 .5rem; color: var(--cafe-soft); font-size: .8125rem; white-space: nowrap; }
+  .cafe-tools button:hover { color: var(--cafe-ink); }
+  .cafe-bar dl[hidden] + .cafe-tools [data-cafe="pause"] { display: none; }
+
+  .cafe-canvas { display: block; width: 100%; height: clamp(270px, 46svh, 520px); }
+  .is-paused .cafe-canvas { opacity: .25; }
+
+  .cafe-panel { display: grid; justify-items: start; gap: 1rem; padding: clamp(1.1rem, 3vw, 2rem); }
+  .cafe-panel h2 { font: 600 clamp(1.6rem, 3vw, 2.3rem)/1.05 var(--font-display); letter-spacing: -.03em; }
+  .cafe-panel h3 { margin-top: .75rem; font: 600 1.1rem/1.2 var(--font-display); }
+  .cafe-panel h3 span { color: var(--cafe-gold); }
+  .cafe-panel p { max-width: 42rem; line-height: 1.55; }
+  .cafe-panel .cafe-best { color: var(--cafe-soft); }
+  .cafe-rules { display: grid; gap: .5rem; }
+  .cafe-primary { padding: .7rem 1.4rem; background: var(--cafe-gold); color: #26150a; font-weight: 650; }
+  .cafe-primary:hover { background: #ffd384; }
+
+  .cafe-guide { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; width: 100%; }
+  .cafe-guide li { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .cafe-guide canvas { display: block; width: 100%; height: 104px; border-radius: 4px; background: #57341f; }
+  .cafe-guide figcaption { margin-top: .4rem; color: var(--cafe-soft); font-size: .8125rem; line-height: 1.35; }
+  .cafe-guide b { display: block; color: var(--cafe-ink); font-weight: 600; }
+  .cafe-guide .is-lizard b { color: var(--cafe-green); }
+
+  .cafe-lanes { display: grid; grid-template-columns: repeat(var(--lanes, 3), minmax(0, 1fr)); }
+  .cafe-lane { display: grid; grid-template-rows: auto 1fr auto; gap: .6rem; padding: .75rem clamp(.5rem, 1.5vw, 1rem) 1rem; }
+  .cafe-lane + .cafe-lane { border-left: 1px solid var(--cafe-line); }
+  .cafe-patience { height: 5px; overflow: hidden; border-radius: 999px; background: rgba(255, 226, 180, .14); }
+  .cafe-patience i { display: block; height: 100%; background: var(--cafe-gold); transform: scaleX(0); transform-origin: left; }
+  .cafe-said { min-height: 4.4rem; font-size: .9375rem; line-height: 1.35; }
+  .cafe-said small { display: block; margin-top: .25rem; color: var(--cafe-soft); font-size: .8125rem; }
+  .cafe-lane[data-state="right"] .cafe-said span { color: var(--cafe-green); }
+  .cafe-lane:is([data-state="wrong"], [data-state="walkout"]) .cafe-said span { color: var(--cafe-red); }
+
+  .cafe-cups { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+  .cafe-cups button { position: relative; display: grid; align-content: center; min-height: 60px; padding: .4rem .25rem; text-align: center; font-weight: 650; touch-action: manipulation; }
+  .cafe-cups [data-drink="hot"] { background: #f7ead3; color: #2a170c; }
+  .cafe-cups [data-drink="lukewarm"] { background: #a8b894; color: #1c2413; }
+  .cafe-cups button:hover { filter: brightness(1.08); }
+  .cafe-cups button[aria-disabled="true"] { opacity: .35; cursor: default; }
+  .cafe-cups small { font-size: .75rem; font-weight: 450; }
+  .cafe-cups kbd { position: absolute; top: 5px; right: 7px; font: 500 .75rem/1 var(--font-mono); opacity: .7; }
+  .cafe-horse .cafe-cups { width: min(100%, 22rem); }
+
+  .cafe-book { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .9rem 1.5rem; width: 100%; }
+  .cafe-book strong { display: block; color: var(--cafe-green); font-weight: 600; }
+  .cafe-book span { color: var(--cafe-soft); font-size: .875rem; line-height: 1.4; }
+  .cafe-book .is-unmet { opacity: .6; }
+  .cafe-book .is-unmet strong { color: var(--cafe-soft); }
+
+  @media (max-width: 899px) {
+    .cafe-guide { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 639px) {
+    .cafe-guide { grid-template-columns: 1fr; }
+    .cafe-cups { grid-template-columns: 1fr; }
+    .cafe-lane .cafe-cups button { min-height: 52px; }
+    .cafe-tools button { padding: 0 .3rem; }
+    .cafe-canvas { height: clamp(220px, 38svh, 420px); }
+    .cafe-said { min-height: 5.6rem; }
+    .cafe-bar { padding-inline: 10px; gap: .5rem; }
+  }
+  @media (hover: none) { .cafe-cups kbd { display: none; } }
+</style>

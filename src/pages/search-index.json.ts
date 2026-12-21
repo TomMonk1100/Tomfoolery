@@ -107,8 +107,8 @@ export const GET: APIRoute = async () => {
       title: 'Warm Stone Café — Play',
       section: 'Room',
       href: '/cafe',
-      summary: 'Lo-fi sandwich & coffee shop incremental roguelike with totally normal human regulars.',
-      keywords: 'cafe coffee sandwich lizard incremental clicker roguelike game warm stone',
+      summary: 'Spot the lizards among the regulars, serve the right cup, and don’t let on.',
+      keywords: 'cafe coffee lizard disguise spot deduction observation horse game warm stone',
     },
     {
       id: 'room-about',
