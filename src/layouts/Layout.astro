@@ -214,14 +214,14 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
             type="button"
             class="site-tool-btn"
             data-cmd-open
-            aria-label="Open command palette"
+            aria-label="Search and jump (⌘K)"
             title="Search & jump (⌘K)"
-          >⌘K</button>
+          ><span class="site-tool-btn__keys">⌘K</span><svg class="site-tool-btn__glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"></circle><path d="m10.25 10.25 3.5 3.5"></path></svg></button>
           <button
             type="button"
             class="site-tool-btn"
             data-sky-toggle
-            aria-label="Atmosphere mode: paper. Click to switch."
+            aria-label="Sky colors: paper. Click to switch."
             title="Cycle atmosphere: Paper / Dusk / Night / Live Sky"
           ><span data-sky-label>☀ paper</span><span class="sky-elev-readout" data-sky-elevation aria-live="off" aria-hidden="true"></span></button>
         </div>

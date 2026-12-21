@@ -329,6 +329,18 @@
     transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
   }
 
+  .site-tool-btn__glyph {
+    display: none;
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+
+  /* Touch screens have no ⌘ key, so show a magnifier there instead. */
+  @media (hover: none) and (pointer: coarse) {
+    .site-tool-btn__keys { display: none; }
+    .site-tool-btn__glyph { display: block; }
+  }
+
   .site-tool-btn:hover,
   .site-tool-btn:focus-visible {
     color: var(--color-ink);
@@ -824,9 +836,6 @@
 }
 
 @media (max-width: 440px) {
-  .editorial-art__grid { columns: 1; }
-  .editorial-coffee__grid { display: block; }
-  .editorial-gallery-item { margin-bottom: 1.5rem; }
   .editorial-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; }
 }
 

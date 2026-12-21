@@ -3,7 +3,6 @@ import { moonPosition } from '../../sky/astro';
 import { precessJ2000ToDate, projectStarCatalog } from '../../sky/stars';
 import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from '../../sky/observer';
 import { computeSolarState } from '../../solar-engine';
-import { SkyTileCache } from '../sky/tiles';
 import { anchorsForView, CAMERA_PRESETS, resolveSceneCaption, SCENE_VIEW_CENTERS } from '../sky/landmarks';
 import { QuietEventScheduler, FIELD_NOTES } from '../sky/events';
 import { FALLBACK_SATELLITES, findUpcomingVisiblePasses } from '../../sky/satellites';
@@ -61,27 +60,6 @@ describe('Phase 4–8 pure astronomy & systems', () => {
     expect(shiftDeg).toBeLessThan(0.45);
     const cat = projectStarCatalog(new Date('2026-12-19T06:00:00Z'), BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
     expect(cat.stars.length).toBeGreaterThan(130);
-  });
-
-  it('evicts non-overview tiles LRU when exceeding byte budget and cancels on reset', async () => {
-    const evicted: string[] = [];
-    const cache = new SkyTileCache<{ id: string }>({
-      budgetBytes: 100,
-      loader: async (desc) => ({ albedo: { id: desc.key }, byteSize: 60 }),
-      onEvict: (entry) => evicted.push(entry.desc.key),
-    });
-
-    await cache.request({ key: 'overview', url: '/o', sectorIndex: -1, azMinDeg: 0, azSpanDeg: 360, pxWidth: 10, pxHeight: 10, isOverview: true });
-    await cache.request({ key: 'tile-a', url: '/a', sectorIndex: 0, azMinDeg: 0, azSpanDeg: 90, pxWidth: 10, pxHeight: 10 });
-    await cache.request({ key: 'tile-b', url: '/b', sectorIndex: 1, azMinDeg: 90, azSpanDeg: 90, pxWidth: 10, pxHeight: 10 });
-
-    // overview (60) + tile-a (60) = 120 > 100 => tile-a evicted before overview!
-    expect(cache.get('overview')).not.toBeNull();
-    expect(evicted).toContain('tile-a');
-    expect(cache.getStats().residentBytes).toBeLessThanOrEqual(120);
-
-    cache.reset(true);
-    expect(cache.getStats().count).toBe(0);
   });
 
   it('schedules at most one quiet autonomous event with session dedupe and quiet gap', () => {

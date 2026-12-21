@@ -297,7 +297,7 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
             <img
               src={photo.src}
               srcset={photo.srcset}
-              sizes="(min-width: 900px) 30vw, (min-width: 560px) 46vw, calc(100vw - 3rem)"
+              sizes="(min-width: 900px) 30vw, 46vw"
               width={photo.width}
               height={photo.height}
               alt={photo.alt}
@@ -319,7 +319,7 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       </div>
       <figure class="editorial-viewer__figure">
         <div class="editorial-viewer__mat">
-          <img data-gallery-image src={photos[0].src} alt={photos[0].alt} />
+          <img data-gallery-image loading="lazy" src={photos[0].src} alt={photos[0].alt} />
         </div>
         <figcaption class="editorial-viewer__caption" data-gallery-caption aria-live="polite">{photos[0].caption}</figcaption>
       </figure>
@@ -415,6 +415,14 @@ const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
       gap: 1.25rem;
       align-items: start;
+    }
+    /* Two across on phones: one across made the page about 60 screens tall. */
+    @media (max-width: 600px) {
+      .editorial-coffee__grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem 0.75rem;
+      }
     }
     .editorial-coffee__grid .editorial-gallery-item {
       grid-column: auto;

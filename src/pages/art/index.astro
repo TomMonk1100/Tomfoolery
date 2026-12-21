@@ -128,7 +128,7 @@ function excerptFromMarkdown(body?: string, maxLength = 155) {
             <img
               src={photo.thumbnail}
               srcset={`${photo.thumbnail} ${photo.thumbWidth}w, ${photo.src} ${photo.width}w`}
-              sizes="(min-width: 761px) 30vw, (min-width: 441px) 45vw, calc(100vw - 3rem)"
+              sizes="(min-width: 761px) 30vw, 45vw"
               width={photo.width}
               height={photo.height}
               alt={photo.alt}
@@ -192,7 +192,7 @@ function excerptFromMarkdown(body?: string, maxLength = 155) {
       </div>
       <figure class="editorial-viewer__figure">
         <div class="editorial-viewer__mat">
-          <img data-gallery-image src={photos[0]?.src ?? ''} alt={photos[0]?.alt ?? ''} />
+          <img data-gallery-image loading="lazy" src={photos[0]?.src ?? ''} alt={photos[0]?.alt ?? ''} />
         </div>
         <figcaption class="editorial-viewer__caption" data-gallery-caption aria-live="polite">{photos[0]?.alt ?? ''}</figcaption>
       </figure>
@@ -580,6 +580,13 @@ function excerptFromMarkdown(body?: string, maxLength = 155) {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
       gap: 1.25rem;
       align-items: start;
+    }
+
+    @media (max-width: 600px) {
+      .editorial-art__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem 0.75rem;
+      }
     }
 
     .editorial-art__grid .editorial-gallery-item {
