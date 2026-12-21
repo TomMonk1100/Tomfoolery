@@ -116,7 +116,7 @@ the import notes and record scans are at
 `~/workspace/tomfoolery-archive/family-import-research-2026-12-20/`.
 Do not rebuild or re-add any of it without Tom's explicit say-so.
 
-Astro 7 + Tailwind 4. Static output. Node ≥ 22.12.
+Astro 7 + Tailwind 4. Static output. Node ≥ 22.23.4.
 
 ```
 src/
