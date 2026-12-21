@@ -1,4 +1,4 @@
-import type { Canister, Critter, Drone, LevelConfig, Projectile, ShipStats, Terrain, Ufo } from '../types';
+import type { Canister, Critter, Drone, Projectile, ShipStats, Site, Terrain, Ufo } from '../types';
 import type { Asteroid } from '../entities';
 import { droneWorldPos } from '../entities';
 import { drawNoodle, drawNoodlePiles } from '../noodles';
@@ -556,48 +556,24 @@ function drawApproachChevrons(c: CanvasRenderingContext2D, xStart: number, xEnd:
   c.restore();
 }
 
-// The bonus deck uses the same sight marks, but is picked out in ivory
-// and labeled beneath the rail so the ship cannot cover its multiplier.
-export function drawBonusPad(ctx: CanvasRenderingContext2D, terrain: Terrain, t: number, degraded = false) {
-  const bp = terrain.bonusPad;
-  if (!bp) return;
-  ctx.save();
-  ctx.fillStyle = '#0A1427';
-  ctx.fillRect(bp.xStart - 1, bp.y - 2, bp.xEnd - bp.xStart + 2, 15);
-  ctx.fillStyle = '#FFE7B0';
-  ctx.fillRect(bp.xStart, bp.y - 1, bp.xEnd - bp.xStart, 2);
-  ctx.font = 'bold 11px "JetBrains Mono Variable", monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('×3', (bp.xStart + bp.xEnd) / 2, bp.y + 11);
-  for (const x of [bp.xStart, bp.xEnd]) {
-    ctx.fillStyle = '#FFE7B0';
-    ctx.fillRect(x - 1, bp.y - 7, 2, 7);
-    ctx.fillStyle = !degraded && Math.cos(t * 4) > 0 ? '#FFAE41' : '#FFE7B0';
-    ctx.fillRect(x - 2, bp.y - 8, 4, 3);
-  }
-  ctx.restore();
-}
-
 // A bright line at the exact touchdown height, paired signal flags and
 // a dark enamel fascia. Readable even with all animation disabled.
 export function drawPad(
   ctx: CanvasRenderingContext2D,
-  terrain: Terrain,
-  cfg: LevelConfig,
-  stats: ShipStats,
+  pad: Site,
+  resting: string,
   t: number,
   degraded = false,
   lockInStrength = 0
 ) {
-  const { xStart, xEnd, y } = terrain.pad;
+  const { xStart, xEnd, y } = pad;
   const w = xEnd - xStart;
   const mid = (xStart + xEnd) * 0.5;
   const locked = lockInStrength > 0.5;
-  const accent = locked ? '#53FF9F' : '#FFBE3D';
+  const accent = locked ? '#53FF9F' : resting;
   const ink = '#091326';
   const ivory = '#FFF0C9';
   ctx.save();
-  ctx.globalAlpha = !cfg.fog || stats.scanner ? 1 : 0.25;
 
   ctx.fillStyle = ink;
   ctx.beginPath();

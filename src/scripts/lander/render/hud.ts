@@ -15,6 +15,8 @@ export interface HudEls {
   attitude?: HTMLElement;
   landing?: HTMLElement;
   streak?: HTMLElement;
+  crew?: HTMLElement;
+  ships?: HTMLElement;
 }
 
 export interface UpdateHudParams {
@@ -27,6 +29,8 @@ export interface UpdateHudParams {
   bestFor: () => number;
   stardust: number;
   streak?: number;
+  crew: string;   // aboard / total this level
+  ships: number;  // including the one in play
   // Narrow-viewport mode: drop the level *name* from the LVL chip ("3"
   // instead of "3 — First Light") so the HUD row never wraps or overlaps
   // the ALT/SPD chips on phone-width canvases.
@@ -72,6 +76,8 @@ export function updateHud(p: UpdateHudParams) {
   if (hud.stardust) setText(hud.stardust, `${stardust}`);
   setText(hud.attitude, `${Math.round((approach?.landing.angle ?? 0) * 180 / Math.PI)}°`);
   if (hud.landing && approach) setText(hud.landing, guidance(approach, ship));
+  setText(hud.crew, p.crew);
+  setText(hud.ships, `${p.ships}`);
   if (hud.streak) {
     const s = p.streak ?? 0;
     const mult = Math.min(2.0, 1.0 + Math.max(0, s - 1) * 0.15);
@@ -105,7 +111,9 @@ export function drawDiegeticFlightHud(
   terrain: Terrain | undefined,
   t: number,
   approach: ReturnType<typeof assessApproach>,
-  scale: number
+  scale: number,
+  textScale = 1,
+  aiming = true // false over a pad there is no reason to visit again
 ): void {
   if (!terrain) return;
   const c = ctx;
@@ -135,15 +143,17 @@ export function drawDiegeticFlightHud(
   }
 
   // One actionable instruction, above the antenna and clear of the pad.
-  if (alt < 200 && ship.y > radius + 72) {
+  // Between pads there is nothing to land on, so there is nothing to say.
+  const reach = Math.abs((approach.target.xStart + approach.target.xEnd) / 2 - ship.x);
+  if (alt < 260 && reach < 170 && (aiming || landing.reason !== 'off-pad')) {
     const label = guidance(approach, ship);
     c.save();
     c.font = 'bold 12px "JetBrains Mono Variable", Menlo, monospace';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const half = Math.ceil(c.measureText(label).width / 2) + 9;
-    const x = Math.max(half + 4, Math.min(terrain.width - half - 4, ship.x));
-    c.translate(Math.round(x - ship.x), -Math.round(radius + 22));
+    c.translate(0, -Math.round(radius + 22));
+    c.scale(textScale, textScale);
     c.fillStyle = '#091326';
     c.fillRect(-half, -10, half * 2, 20);
     c.fillStyle = landing.safe ? '#74efbf' : landing.reason === 'off-pad' ? '#ffca63' : '#ff9872';

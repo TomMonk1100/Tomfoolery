@@ -6,7 +6,7 @@
 // CONSECUTIVE frames, the guard flips to "degraded": callers should halve
 // particle emission rates and disable star twinkle (fall back to a single
 // static blit of the star layer, per render/layers.ts's blitLayers(...,
-// twinkle=false)). If frame time recovers below RECOVER_THRESHOLD_MS (14ms)
+// twinkle=false)). If frame time recovers below RECOVER_THRESHOLD_MS (18ms)
 // for RECOVER_FRAMES (300) consecutive frames, it flips back to normal.
 //
 // Pure state machine, no DOM/canvas/console access — easy to drive with a
@@ -15,7 +15,8 @@
 // ---------------------------------------------------------------------------
 
 export const DEGRADE_THRESHOLD_MS = 22;
-export const RECOVER_THRESHOLD_MS = 14;
+// Must sit above one 60 Hz frame (16.7ms), or a 60 Hz screen never recovers.
+export const RECOVER_THRESHOLD_MS = 18;
 export const DEGRADE_FRAMES = 60;
 export const RECOVER_FRAMES = 300;
 export const EMA_ALPHA = 0.1; // smoothing factor — low-pass enough to ignore single-frame spikes
@@ -75,38 +76,4 @@ export class DegradationGuard {
     this.belowCount = 0;
     this.degradedState = false;
   }
-}
-
-// ---------------------------------------------------------------------------
-// v12 Commit 2 (§Commit 2): parallax transform math, factored out as a pure
-// function so it can be unit-tested without a canvas. `factor` is how much
-// of the camera's zoom/pan a given plane feels: 0 = screen-fixed ("infinite"
-// distance, e.g. the sky), 1 = the normal full camera transform (terrain +
-// entities). Returns the three transform steps main.ts's withParallax()
-// applies in order: translate(tx1,ty1) -> scale(z,z) -> translate(tx2,ty2).
-//
-// Identity proof at camZoom === 1: updateCamera() clamps camX/camY to
-// exactly width/2, height/2 whenever the viewport (width/camZoom) fills the
-// full level width (i.e. camZoom === 1), so (camX - width/2) and
-// (camY - height/2) are both 0 regardless of factor, making z = 1 and
-// tx2/ty2 collapse to -width/2/-height/2 for every factor — the same result
-// the existing factor-1.0 camera transform already produces. Covered by
-// __tests__/perf.test.ts.
-// ---------------------------------------------------------------------------
-export function parallaxTransform(
-  factor: number,
-  camX: number,
-  camY: number,
-  camZoom: number,
-  width: number,
-  height: number
-): { tx1: number; ty1: number; z: number; tx2: number; ty2: number } {
-  const z = 1 + (camZoom - 1) * factor;
-  return {
-    tx1: width / 2,
-    ty1: height / 2,
-    z,
-    tx2: -(width / 2 + (camX - width / 2) * factor),
-    ty2: -(height / 2 + (camY - height / 2) * factor),
-  };
 }

@@ -199,6 +199,8 @@ describe('physics: swept terrain collision (§9.3b, no-tunneling)', () => {
       ridge: [],
       ridgeNear: [],
       pad: { xStart: 350, xEnd: 430, y: 400, vx: 0, baseX: 350, range: 0 },
+      start: { xStart: 20, xEnd: 80, y: 400 },
+      camps: [],
       width: 500,
       height: 500,
     };

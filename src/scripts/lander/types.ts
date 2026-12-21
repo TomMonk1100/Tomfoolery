@@ -61,6 +61,7 @@ export interface LevelConfig {
   windGust: number;       // amplitude of oscillating extra wind
   terrain: TerrainStyle;
   padWidth: number;
+  camps: number;          // stranded crew to collect on the way to base
   fog: boolean;
   asteroids: number;      // count of moving circular hazards
   movingPad: boolean;
@@ -78,11 +79,21 @@ export type Difficulty = 'cadet' | 'pilot' | 'ace';
 
 export interface TerrainPoint { x: number; y: number; }
 export interface Pad { xStart: number; xEnd: number; y: number; vx: number; baseX: number; range: number; }
+export interface Site { xStart: number; xEnd: number; y: number; }
+export type CrewKind = 'dog' | 'cat' | 'robot' | 'astronaut';
+export interface Camp extends Site {
+  crew: { name: string; kind: CrewKind };
+  status: 'waiting' | 'boarding' | 'aboard';
+  board: number;     // 0..1 progress of the walk from the shelter to the ship
+  fuel: number;      // left in the camp's tank
+  visited: boolean;  // a landing pays out once per camp
+}
 export interface Terrain {
   points: TerrainPoint[]; ridge: TerrainPoint[]; pad: Pad; width: number; height: number;
-  // §Commit 6: an optional secondary high-risk/high-reward pad, off-center
-  // from the main pad. Absent when generation didn't roll one for this level.
-  bonusPad?: { xStart: number; xEnd: number; y: number };
+  // Rescue flights: `pad` is home base. The ship starts on `start` and may
+  // set down on any camp on the way to collect its crew member and refuel.
+  start: Site;
+  camps: Camp[];
   // v12 Commit 2: a closer, taller silhouette between `ridge` (far) and the
   // playable terrain — the third parallax plane.
   ridgeNear: TerrainPoint[];

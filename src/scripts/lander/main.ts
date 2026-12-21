@@ -29,22 +29,24 @@ import { poster } from './ui/poster';
 import { mulberry32 } from './rng';
 import { RARITY, DIFF_MODS, computeStats, clampGravityProduct, chronoTimeScale, rollCosmicDice as rollCosmicDiceStat, starForgeRarityWeight } from './stats';
 import { UPGRADES, PAINTS, TRAILS, SKIES, ACHIEVEMENTS } from './upgrades';
-import { levelConfigFor, terrainYAt, generateTerrain, generateSky, generateCritters, generateUfos, generateCanisters } from './levels';
+import { CEILING, WORLD_H, worldWidth, levelConfigFor, terrainYAt, generateTerrain, generateSky, generateCritters, generateUfos, generateCanisters } from './levels';
 import { ParticlePool, PARTICLE_DOT, PARTICLE_SMOKE, PARTICLE_SPARK, PARTICLE_CHUNK } from './particles';
 import {
   generateAsteroids, updateAsteroids, findAsteroidHit, type Asteroid,
   buildDronePool, updateDrones, terraform,
 } from './entities';
 import {
-  DT, MAX_FRAME_TIME, effectiveMass, effectiveArea, gravityAccel, thrustAccel, windAccel,
+  DT, FUEL_BURN, MAX_FRAME_TIME, effectiveMass, effectiveArea, gravityAccel, thrustAccel, windAccel,
   sweptGroundContact, sweptSegmentCircleHit, clampRotationDelta,
 } from './physics';
 import { AudioEngine } from './audio/sfx';
 import { MusicEngine } from './audio/music';
 import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
-import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawBonusPad, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
+import { drawBase, drawCamp, drawRouteStrip, drawWaypoint } from './render/rescue';
+import { steer } from './autopilot';
+import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
 import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud } from './render/hud';
-import { assessApproach } from './landing';
+import { assessApproach, type LandingEvaluation } from './landing';
 import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, findPendingSynergies, UPGRADE_SYNERGIES, generateThermalVents, predictBallisticTrajectory, dailySeedForDate, type SignalRelay, type ThermalVent } from './scoring';
 import {
   CHASSIS_LIST, CHARM_LIST, getChassis, getCharm, rankForXp,
@@ -58,13 +60,13 @@ import { resolveReadyAbility, tickAbilityCooldowns, consumeAbilityCharge } from 
 import {
   createNoodlePile, checkNoodleSquish, applyNoodleSquish, NOODLE_SQUISH_VY, NoodlePool, decayNoodlePile,
 } from './noodles';
-import { LayerCache, blitSky, blitStars, blitRidge, blitTerrain } from './render/layers';
+import { LayerCache, MAX_ZOOM, RIDGE_PACE, blitSky, blitStars, blitRidge, blitTerrain } from './render/layers';
 import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, type ShockwaveRing, type FloatingCallout } from './render/fx';
-import { DegradationGuard, parallaxTransform } from './perf';
+import { DegradationGuard } from './perf';
 import type {
   UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile, Particle,
   ShipStats, FaceMap, Mood, GameState, Difficulty, ScoreRow, Toast, UpgradeDef, Rarity, RunStats,
-  Drone, Noodle, AbilityDef, AbilityId, Canister,
+  Drone, Noodle, AbilityDef, AbilityId, Camp, Canister, Site,
 } from './types';
 
 // --- Main game -----------------------------------------------------------------
@@ -93,6 +95,8 @@ export function initLanderGame(root: HTMLElement) {
     attitude: root.querySelector('[data-hud="attitude"]') as HTMLElement,
     landing: root.querySelector('[data-hud="landing"]') as HTMLElement,
     streak: root.querySelector('[data-hud="streak"]') as HTMLElement,
+    crew: root.querySelector('[data-hud="crew"]') as HTMLElement,
+    ships: root.querySelector('[data-hud="ships"]') as HTMLElement,
   };
   const overlay = root.querySelector('[data-overlay]') as HTMLElement;
   const overlayContent = root.querySelector('[data-overlay-content]') as HTMLElement;
@@ -233,6 +237,15 @@ export function initLanderGame(root: HTMLElement) {
   let shockwaves: ShockwaveRing[] = [];
   let callouts: FloatingCallout[] = [];
   let cleanStreak = 0;
+  // --- Rescue flights ---
+  let ships = 3;             // lander in play plus the spares behind it
+  let respawning = false;    // between losing a ship and the next one on the pad
+  let lastSite: Site | null = null;
+  // Parked on a pad with the engine off. Thrust lifts off once the button has
+  // been let go since touchdown, so a landing burn never relaunches the ship.
+  let dock: { camp: Camp | null; released: boolean } | null = null;
+  const MAX_SHIPS = 5;
+  const RESERVE = 0.45;      // any pad tops the tank up this far, so nobody is stranded
   const unlockedSynergies = new Set<string>();
   let nearMissCooldown = 0;
   let touchdownSlowMoT = 0;
@@ -423,6 +436,10 @@ export function initLanderGame(root: HTMLElement) {
     payout: number;
     xpGained: number;
     radioLine: string;
+    crewHome: number;
+    crewTotal: number;
+    missing: string[];
+    extraShip: boolean;
   } | null = null;
   let rerollUsedThisOffer = false;
   let activeShopTab: 'chassis' | 'charms' | 'cosmetics' | 'codex' = 'chassis';
@@ -449,7 +466,10 @@ export function initLanderGame(root: HTMLElement) {
     return submitScoreRemote(name, level, difficulty);
   }
 
+  // `width`/`height` are the view in CSS pixels. World units are separate, so
+  // every screen flies the same route.
   let width = 0, height = 0, dpr = 1;
+  let worldW = 1400;
   let S = 1.6; // ship render/collision scale
 
   // Haptic feedback for touch play — no-ops silently on devices/browsers
@@ -459,62 +479,34 @@ export function initLanderGame(root: HTMLElement) {
     try { navigator.vibrate?.(pattern); } catch { /* ignore */ }
   }
 
-  // --- Dynamic camera zoom -------------------------------------------------
-  // Each level starts at zoom 1 (the full-terrain wide view — the world is
-  // exactly one canvas, so 1.0 IS "zoomed out"). As the ship closes on the
-  // landing pad the camera lerps smoothly toward CAM_MAX_ZOOM, keeping the
-  // ship slightly above the viewport center and clamping the view to the
-  // world bounds so the prerendered layers always fill the screen. Render-
-  // only: physics, input, and the DOM HUD are untouched.
-  const CAM_MAX_ZOOM = 1.12;
-  let camZoom = 1, camX = 0, camY = 0, camLastT = 0;
-  function updateCamera(t: number) {
-    if (state === 'paused') { camLastT = t; return; }
-    const dt = Math.min(0.05, Math.max(0, t - (camLastT || t)));
+  // --- Camera ---------------------------------------------------------------
+  // The world has a fixed size in units; the view shows its full height and as
+  // much of its width as fits. The camera leads the ship in its direction of
+  // travel and tightens over a pad. Render-only.
+  let camZoom = 1, camX = 0, camY = 0, camLead = 0, camClose = 0, camLastT = 0;
+  // On a phone held sideways the full height would make the ship tiny, so the
+  // view stops shrinking there and follows the ship vertically instead.
+  const MIN_SCALE = 0.55;
+  const baseScale = () => Math.max(MIN_SCALE, height / WORLD_H);
+  function updateCamera(t: number, focus: { x: number; y: number }, snap = false) {
+    const dt = snap ? 1e3 : state === 'paused' ? 0 : Math.min(0.05, Math.max(0, t - (camLastT || t)));
     camLastT = t;
-    let target = 1;
-    if ((state === 'playing' || state === 'levelComplete') && terrain) {
-      const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
-      const dist = Math.hypot(ship.x - padCx, ship.y - terrain.pad.y);
-      // Begin tightening within ~40% of the level height from the pad,
-      // reaching full zoom by ~16%.
-      const far = height * 0.42, near = height * 0.16;
-      const p = Math.max(0, Math.min(1, (far - dist) / (far - near)));
-      const eased = p * p * (3 - 2 * p); // smoothstep — no snapping
-      target = 1 + eased * (CAM_MAX_ZOOM - 1);
+    let near = 0;
+    if (terrain) {
+      const pad = assessApproach(ship, terrain, stats).target;
+      const dx = Math.abs(ship.x - (pad.xStart + pad.xEnd) / 2);
+      const dist = Math.max(dx, (pad.y - ship.y) * 0.9);
+      const p = Math.max(0, Math.min(1, (300 - dist) / 190));
+      near = p * p * (3 - 2 * p);
     }
-    camZoom += (target - camZoom) * Math.min(1, dt * 2.5);
-    if (Math.abs(camZoom - 1) < 0.002) camZoom = 1;
+    camClose += (near - camClose) * Math.min(1, dt * 2.2);
+    camZoom = baseScale() * (1 + camClose * (MAX_ZOOM - 1));
     const vw = width / camZoom, vh = height / camZoom;
-    // Ship slightly above center (focus sits a touch below the ship);
-    // clamped so we never show past the world edges — at zoom 1 this
-    // collapses to the identity transform.
-    let fx = ship.x, fy = ship.y + vh * 0.07;
-    fx = Math.max(vw / 2, Math.min(width - vw / 2, fx));
-    fy = Math.max(vh / 2, Math.min(height - vh / 2, fy));
-    camX = fx; camY = fy;
-  }
-
-  // v12 Commit 2: parallax helper — applies a camera transform scaled by
-  // `factor` (0 = screen-fixed/infinite distance, 1 = the normal full
-  // camera transform) around the same center as the real camera. At
-  // camZoom === 1 this collapses to the identity for ANY factor (see
-  // parallaxTransform() in perf.ts / __tests__ for the pure math + proof).
-  // §Commit 7: when the degradation guard trips, all callers pass 1.0 so
-  // every plane renders in lockstep (one effective transform).
-  function withParallax(factor: number, fn: () => void) {
-    if (!ctx) return;
-    // §Commit 7 gate 1: collapse every plane to the same 1.0 (full-camera)
-    // transform under degradation — one effective transform, no per-plane
-    // drift math, matching the "single transform" acceptance criterion.
-    const effFactor = perfGuard.degraded ? 1 : factor;
-    const m = parallaxTransform(effFactor, camX, camY, camZoom, width, height);
-    ctx.save();
-    ctx.translate(m.tx1, m.ty1);
-    ctx.scale(m.z, m.z);
-    ctx.translate(m.tx2, m.ty2);
-    fn();
-    ctx.restore();
+    const lead = Math.max(-0.24, Math.min(0.24, ship.vx / 320)) * vw * (1 - camClose * 0.7);
+    camLead += (lead - camLead) * Math.min(1, dt * 1.8);
+    camX = vw >= worldW ? worldW / 2 : Math.max(vw / 2, Math.min(worldW - vw / 2, focus.x + camLead));
+    const headroom = height / WORLD_H < MIN_SCALE ? 60 / camZoom : 0; // keep clear of the instruments
+    camY = Math.max(vh / 2 - headroom, Math.min(WORLD_H - vh / 2, focus.y + vh * (headroom ? 0.02 : 0.12)));
   }
 
   // §8.1 static layer cache — rebuilt on loadLevel/resize; terrain layer
@@ -588,12 +580,8 @@ export function initLanderGame(root: HTMLElement) {
     const maxH = Math.round(vh * (portrait ? 0.78 : 0.72));
     if (h > maxH && maxH > 160) h = maxH;
     if (Math.abs(w - width) < 2 && Math.abs(h - height) < 2) return;
-    const oldW = width, oldH = height;
     width = w;
     height = h;
-    // Big ship — the pilot's face is a feature, so it gets real pixels.
-    // Scaled to the canvas: ~1.6x on phones up to ~2.3x on desktop.
-    S = Math.max(1.6, Math.min(2.3, width / 420));
     dpr = Math.min(window.devicePixelRatio || 1, mobilePerf ? 1.5 : 2);
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -601,27 +589,9 @@ export function initLanderGame(root: HTMLElement) {
     canvas.style.height = `${height}px`;
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (terrain) {
-      terrain = generateTerrain(cfg, width, height);
       sky = generateSky(cfg, width, height);
       rebuildLayers();
-      if (oldW > 0 && oldH > 0) {
-        const sx = width / oldW;
-        const sy = height / oldH;
-        if (state === 'playing' || state === 'levelComplete' || state === 'paused') {
-          ship.x *= sx;
-          ship.y *= sy;
-          const gy = terrainYAt(terrain.points, ship.x);
-          if (ship.y > gy - 12 * S) ship.y = gy - 40;
-        }
-        for (const a of asteroids) { a.baseX *= sx; a.baseY *= sy; a.x *= sx; a.y *= sy; }
-        for (const u of ufos) { u.x *= sx; u.y *= sy; u.baseY *= sy; }
-        for (const p of projectiles) { p.x *= sx; p.y *= sy; }
-        for (const ap of allyProjectiles) { ap.x *= sx; ap.y *= sy; }
-        for (const c of canisters) { c.x *= sx; c.y *= sy; }
-        for (const r of signalRelays) { r.x *= sx; r.y *= sy; r.baseY *= sy; }
-        for (const cr of critters) { cr.x *= sx; cr.baseY = terrainYAt(terrain.points, cr.x); }
-        for (const v of thermalVents) { v.x *= sx; v.groundY = terrainYAt(terrain.points, v.x); }
-      }
+      updateCamera(performance.now() / 1000, ship, true);
       syncRenderPose();
     }
     // v12 Commit 1: rebuild the vignette whenever canvas dims change —
@@ -650,7 +620,7 @@ export function initLanderGame(root: HTMLElement) {
   function rebuildLayers() {
     if (!terrain || !sky || width <= 0 || height <= 0) return;
     layerCache.build({
-      width, height, cfg, terrain,
+      width, height, scale: baseScale(), cfg, terrain,
       stars: sky.stars, planet: sky.planet, skyTheme: equippedSky(),
       levelIndex,
     });
@@ -710,6 +680,7 @@ export function initLanderGame(root: HTMLElement) {
         .flight-sheet .sheet-level, .flight-sheet .sheet-data, .flight-sheet .upg-rarity {
           font:600 .69rem/1.5 var(--font-mono); text-transform:uppercase; letter-spacing:.07em;
         }
+        .flight-sheet .sheet-crew {margin:.55rem 0 0}
         .flight-sheet .sheet-level {color:var(--poppy)}
         .flight-sheet .sheet-data {display:flex; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem}
         .flight-sheet .flight-stats {margin-top:1rem; padding:.65rem 0; border-block:var(--rule)}
@@ -773,6 +744,8 @@ export function initLanderGame(root: HTMLElement) {
     canvas.style.outline = 'none';
     canvas.focus({ preventScroll: true });
     window.clearTimeout(crashTimerId);
+    respawning = false;
+    ships = DIFF_MODS[difficulty].ships;
     levelIndex = 0;
     pickedUpgrades = [];
     meta.totalRuns += 1;
@@ -818,6 +791,147 @@ export function initLanderGame(root: HTMLElement) {
     canvas.focus({ preventScroll: true });
   }
 
+  /** Engine off, feet on the deck. */
+  function parkAt(site: Site, camp: Camp | null) {
+    ship.x = Math.max(site.xStart + 12, Math.min(site.xEnd - 12, ship.x));
+    if (!camp || respawning) ship.x = (site.xStart + site.xEnd) / 2;
+    ship.y = site.y - 9 * S;
+    ship.vx = 0; ship.vy = 0; ship.angle = 0; ship.omega = 0; ship.throttle = 0;
+    ship.thrusting = false;
+    thrustHeldT = 0;
+    lastSite = site;
+    dock = { camp, released: !input.thrust };
+    syncRenderPose();
+  }
+
+  const crewAboard = () => terrain.camps.filter((c) => c.status === 'aboard').length;
+
+  /** The next stop: the nearest crew still waiting ahead, otherwise base. */
+  function nextStop(): Site {
+    const cx = (p: Site) => (p.xStart + p.xEnd) / 2;
+    const ahead = terrain.camps.filter((c) => c.status !== 'aboard' && cx(c) > ship.x - 200);
+    return ahead.sort((a, b) => Math.abs(cx(a) - ship.x) - Math.abs(cx(b) - ship.x))[0] ?? terrain.pad;
+  }
+
+  function movePad(dt: number) {
+    if (!cfg.movingPad) return;
+    const { pad } = terrain;
+    const shift = pad.vx * dt;
+    pad.xStart += shift;
+    pad.xEnd += shift;
+    const center = (pad.xStart + pad.xEnd) / 2;
+    if ((pad.vx > 0 && center >= pad.baseX + pad.range) || (pad.vx < 0 && center <= pad.baseX - pad.range)) pad.vx *= -1;
+  }
+
+  function ageEffects(dt: number) {
+    for (const list of [shockwaves, callouts]) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        list[i].age += dt;
+        if (list[i].age >= list[i].duration) list.splice(i, 1);
+      }
+    }
+    if (landingSquishT > 0) landingSquishT = Math.max(0, landingSquishT - dt);
+    if (touchdownSlowMoT > 0) touchdownSlowMoT = Math.max(0, touchdownSlowMoT - dt);
+  }
+
+  /** One tick on the pad: refuel, take the crew aboard, wait for thrust. */
+  function stepDocked(dt: number) {
+    if (!dock) return;
+    simTime += dt;
+    windPhase += dt;
+    audio.stopThrust();
+    music.duck(false);
+    ageEffects(dt);
+    simulateParticles(dt);
+    movePad(dt);
+    updateAsteroids(asteroids, simTime);
+    invulnT = Math.max(invulnT, 1); // nothing can hit a ship on the pad
+    updateUfos(dt);
+    if (shieldFlash > 0) shieldFlash -= dt;
+
+    const { camp } = dock;
+    if (camp && camp.fuel > 0 && ship.fuel < stats.maxFuel) {
+      const pour = Math.min(camp.fuel, 60 * dt, stats.maxFuel - ship.fuel);
+      camp.fuel -= pour;
+      ship.fuel += pour;
+    } else if (ship.fuel < stats.maxFuel * RESERVE) {
+      ship.fuel = Math.min(stats.maxFuel * RESERVE, ship.fuel + 14 * dt);
+    }
+
+    if (camp && camp.status !== 'aboard') {
+      camp.status = 'boarding';
+      camp.board = Math.min(1, camp.board + dt / 0.9);
+      if (camp.board >= 1) {
+        camp.status = 'aboard';
+        audio.select();
+        haptic(20);
+        grantXp(10);
+        const left = terrain.camps.length - crewAboard();
+        callouts.push({
+          x: ship.x, y: ship.y - 40, text: `${camp.crew.name.toUpperCase()} IS ABOARD`,
+          subtext: left ? `${left} more on the way to base` : 'Everyone is aboard. Fly to base.',
+          color: '#74EFBF', age: 0, duration: 2.4, scale: 1.1,
+        });
+      }
+    }
+
+    if (!input.thrust) dock.released = true;
+    else if (dock.released && ship.fuel > 0) {
+      if (camp?.status === 'boarding') { camp.status = 'waiting'; camp.board = 0; }
+      dock = null;
+      ship.y -= 2;
+      ship.vy = -14;
+      syncRenderPose();
+    }
+  }
+
+  /** A safe touchdown anywhere but base. */
+  function dockAt(camp: Camp | undefined, landing: LandingEvaluation, groundY: number) {
+    const site = camp ?? terrain.start;
+    const firstVisit = !!camp && !camp.visited;
+    emitLandingDustRing(groundY);
+    landingSquishT = 0.36;
+    haptic(15);
+    audio.stopThrust();
+    if (camp && firstVisit) {
+      camp.visited = true;
+      const style = evaluateLandingStyle({
+        shipX: ship.x, padX1: camp.xStart, padX2: camp.xEnd,
+        impactSpeed: landing.totalSpeed, speedTolerance: stats.landingSpeedTol,
+        fuelRatio: 0, streakBefore: cleanStreak,
+      });
+      cleanStreak = style.nextStreak;
+      const mult = difficulty === 'ace' ? 2 : difficulty === 'pilot' ? 1.5 : 1;
+      const payout = Math.round((4 + levelIndex) * mult * style.totalMult * stats.stardustMult * stats.midasMult);
+      stardustAdd(payout);
+      runStats.landings += 1;
+      meta.totalLandings += 1;
+      if (style.grade === 'S') meta.totalSRanks += 1;
+      processContracts({ landings: 1, sRanks: style.grade === 'S' ? 1 : 0 });
+      unlockAch('ach_first');
+      audio.landingSuccess();
+      toasts.push({ text: `${style.gradeLabel} landing · +${payout}✨`, t: 1.8 });
+    } else {
+      audio.select();
+    }
+    parkAt(site, camp ?? null);
+  }
+
+  /** Another ship rolls out onto the last pad, tank full, crew still aboard. */
+  function rollOutSpare() {
+    if (!lastSite) return;
+    const camp = terrain.camps.find((c) => c === lastSite) ?? null;
+    parkAt(lastSite, camp);
+    respawning = false;
+    dock!.released = true;
+    ship.fuel = stats.maxFuel;
+    projectiles = [];
+    invulnT = REVIVE_INVULN_S;
+    clearInputs();
+    state = 'playing';
+    toasts.push({ text: `${lastCrashAdvice.title} · ${ships} ${ships === 1 ? 'ship' : 'ships'} left`, t: 3.4 });
+  }
+
   function loadLevel(idx: number) {
     levelIndex = idx;
     stats = computeStats(pickedUpgrades, difficulty);
@@ -831,21 +945,10 @@ export function initLanderGame(root: HTMLElement) {
         name: `DAILY · ${cfg.name}`,
       };
     }
-    terrain = generateTerrain(cfg, width, height);
+    worldW = worldWidth(cfg);
+    terrain = generateTerrain(cfg, worldW, WORLD_H);
     sky = generateSky(cfg, width, height);
-    ship.x = width * 0.5;
-    // Spawn higher (was a flat height*0.1) so there's more altitude — and
-    // more time — to read the terrain and pick a landing line before
-    // committing to a descent. Player-requested after feeling rushed into
-    // landings. Can't just shrink the fraction further on small phones: the
-    // top HUD chip row sits ~32px tall, and going much higher than that on
-    // a ~450-500px-tall mobile canvas would spawn the ship visually behind
-    // the HUD. height*0.05 gives a meaningfully higher spawn (and scales up
-    // nicely on taller/desktop canvases), clamped to a 40px floor so it
-    // never tucks in under the HUD on short screens.
-    ship.y = Math.max(122, height * 0.20);
-    ship.vx = (Math.random() - 0.5) * 20;
-    ship.vy = 10;
+    parkAt(terrain.start, null);
     ship.angle = 0;
     ship.omega = 0;
     ship.throttle = 0;
@@ -854,8 +957,8 @@ export function initLanderGame(root: HTMLElement) {
     ship.reserveUsed = false;
     particlePool.clear();
     invulnT = SPAWN_INVULN_S;
-    critters = generateCritters(cfg, terrain, width);
-    ufos = generateUfos(cfg, width, height);
+    critters = generateCritters(cfg, terrain, worldW);
+    ufos = generateUfos(cfg, worldW, WORLD_H);
     hackedUfos.clear();
     // §7 Mothership's Favor: +1 friendly escort UFO per stack that shoots
     // asteroids & hostile UFOs (con: "sky gets +1 (friendly) UFO of
@@ -865,9 +968,9 @@ export function initLanderGame(root: HTMLElement) {
     if (stats.escortUfos > 0) {
       const erand = mulberry32(cfg.seed * 919 + 5);
       for (let i = 0; i < stats.escortUfos; i++) {
-        const baseY = height * (0.1 + erand() * 0.1);
+        const baseY = WORLD_H * (0.16 + erand() * 0.08);
         const escort: Ufo = {
-          x: width * (0.15 + erand() * 0.7), y: baseY, baseY,
+          x: worldW * (0.15 + erand() * 0.7), y: baseY, baseY,
           vx: (erand() > 0.5 ? 1 : -1) * (16 + erand() * 10),
           phase: erand() * Math.PI * 2, fireCooldown: 1 + erand() * 1.5, telegraph: 0, alive: true,
         };
@@ -877,19 +980,21 @@ export function initLanderGame(root: HTMLElement) {
     }
     projectiles = [];
     allyProjectiles = [];
-    asteroids = generateAsteroids(cfg, width, height, S);
-    canisters = generateCanisters(cfg, terrain, width, idx);
-    signalRelays = generateSignalRelays(cfg, terrain, width, height, idx);
-    thermalVents = generateThermalVents(cfg, terrain, width, height, idx, (x) => terrainYAt(terrain.points, x));
+    // Debris is counted per screenful. Keep it out of the ground and off the
+    // passes, where there is only just room for the ship.
+    asteroids = generateAsteroids(
+      { ...cfg, asteroids: Math.round(cfg.asteroids * worldW / 1400) }, worldW, WORLD_H, S, ship.x
+    ).filter((a) => [-70, 0, 70].every((d) => terrainYAt(terrain.points, a.baseX + d) > a.baseY + 110));
+    canisters = generateCanisters(cfg, terrain, worldW, idx);
+    signalRelays = generateSignalRelays(cfg, terrain, worldW, WORLD_H, idx);
+    thermalVents = generateThermalVents(cfg, terrain, worldW, WORLD_H, idx, (x) => terrainYAt(terrain.points, x));
     shockwaves = [];
     callouts = [];
     nearMissCooldown = 0;
     touchdownSlowMoT = 0;
     landingSquishT = 0;
     windPhase = Math.random() * 10;
-    // Snap the camera back to the wide view so every level starts zoomed
-    // out with the whole terrain (and the pad) visible.
-    camZoom = 1; camX = width / 2; camY = height / 2;
+    updateCamera(performance.now() / 1000, ship, true);
     introT = 2.4;
     celebrateT = 0;
     bouncesUsed = 0;
@@ -1001,13 +1106,14 @@ export function initLanderGame(root: HTMLElement) {
   // resolveReadyAbility already enforces this order). No-op if none are
   // owned/ready.
   function fireAbility() {
-    if (state !== 'playing' || !terrain) return;
+    if (state !== 'playing' || !terrain || dock) return;
     const def = resolveReadyAbility(abilityDefStates);
     if (!def) return;
-    const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
+    const stop = nextStop();
+    const padCx = (stop.xStart + stop.xEnd) / 2;
 
     // Precondition checks before consuming a charge.
-    if (def.id === 'grappling_hook' && Math.hypot(padCx - ship.x, terrain.pad.y - ship.y) > 240) {
+    if (def.id === 'grappling_hook' && Math.hypot(padCx - ship.x, stop.y - ship.y) > 240) {
       toasts.push({ text: '🪝 too far from pad (>240m)', t: 1.5 });
       return;
     }
@@ -1033,9 +1139,9 @@ export function initLanderGame(root: HTMLElement) {
         const stacks = pickedUpgrades.filter((u) => u === 'wormhole_pocket').length;
         const dist = 80 * Math.max(1, stacks);
         const dx = padCx - ship.x;
-        const dist2Pad = Math.hypot(dx, terrain.pad.y - ship.y) || 1;
+        const dist2Pad = Math.hypot(dx, stop.y - ship.y) || 1;
         const jump = Math.min(dist, dist2Pad);
-        const nextX = Math.max(6 * S, Math.min(width - 6 * S, ship.x + (dx / dist2Pad) * jump));
+        const nextX = Math.max(6 * S, Math.min(worldW - 6 * S, ship.x + (dx / dist2Pad) * jump));
         const destGy = terrainYAt(terrain.points, nextX);
         ship.x = nextX;
         if (ship.y > destGy - 14 * S) {
@@ -1063,33 +1169,25 @@ export function initLanderGame(root: HTMLElement) {
         // Fire hook at the pad (already verified within 240px above), winch at 90px/s.
         grapplingT = 3;
         grapplingTargetX = padCx;
-        grapplingTargetY = terrain.pad.y - 12 * S;
+        grapplingTargetY = stop.y - 12 * S;
         break;
     }
   }
 
-  // §7 Valkyrie Autopilot: PD controller targeting the pad center at a
-  // descent rate of 30px/s and angle 0. kp=2.2, kd=1.6 on both axes. Sets
-  // ship.angle directly (rotation is "free" while the autopilot flies —
-  // matching "disable input while active") and valkyrieThrustOn for step()
-  // to apply thrust acceleration through the normal thrust path (so fuel
-  // burn/particles/audio stay consistent). Deactivates once the ship is on
-  // the ground (handled by the normal touchdown path, which clamps landing
-  // velocity to tolerance so it always counts as a safe landing).
+  // §7 Valkyrie Autopilot: flies over the terrain to the next stop and sets
+  // down. Rotation is free while it flies; step() applies the burn through the
+  // normal thrust path. handleTouchdown() clamps the landing speed.
   function runValkyrieAutopilot(dt: number) {
     if (!terrain) { valkyrieActive = false; return; }
-    const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
-    const targetVy = 30;
-    const kp = 2.2, kd = 1.6;
-    const errX = padCx - ship.x;
-    const errVx = -ship.vx;
-    const desiredAx = kp * errX * 0.01 + kd * errVx * 0.01;
-    const targetAngle = Math.max(-0.5, Math.min(0.5, -desiredAx));
-    const errAngle = targetAngle - ship.angle;
-    ship.angle += Math.max(-2.6 * dt, Math.min(2.6 * dt, errAngle * kp));
-
-    const errVy = targetVy - ship.vy;
-    valkyrieThrustOn = errVy < -kd * 4 || ship.vy > targetVy;
+    const stop = nextStop();
+    const command = steer({
+      ship, target: { x: (stop.xStart + stop.xEnd) / 2, y: stop.y },
+      groundAt: (x) => terrainYAt(terrain.points, x),
+      gravity: cfg.gravity * stats.gravityMult,
+      wind: windAccel(currentWind(cfg, windPhase), stats.windMult, effectiveArea(stats), effectiveMass(stats)),
+    });
+    ship.angle += clampRotationDelta(Math.max(-3 * dt, Math.min(3 * dt, command.angle - ship.angle)));
+    valkyrieThrustOn = command.thrust;
   }
 
   function currentWind(c: LevelConfig, t: number) {
@@ -1098,7 +1196,7 @@ export function initLanderGame(root: HTMLElement) {
     // direction the level rolled — sign of the base wind is flipped to
     // point from ship.x toward the pad center when owned.
     const base = stats.stormTowardPad && terrain
-      ? Math.abs(c.wind) * Math.sign((terrain.pad.xStart + terrain.pad.xEnd) / 2 - ship.x || 1)
+      ? Math.abs(c.wind) * Math.sign(nextStop().xStart - ship.x || 1)
       : c.wind;
     return base + Math.sin(t * 0.6) * c.windGust * stats.gustMult;
   }
@@ -1688,6 +1786,7 @@ export function initLanderGame(root: HTMLElement) {
   function step(dt: number) {
     if (state !== 'playing') return;
     previousPose = { x: ship.x, y: ship.y, angle: ship.angle };
+    if (dock) { stepDocked(dt); return; }
 
     // Chrono Crystal: the world runs at 0.75^n below 120m (§5.1 — stacks
     // compound the slow-mo depth, not just its presence) — but the fuel
@@ -1770,6 +1869,8 @@ export function initLanderGame(root: HTMLElement) {
       if (targetOmega === 0 && Math.abs(ship.angle) < 0.055 && Math.abs(ship.omega) < 0.25) {
         ship.angle *= Math.exp(-18 * effPdt);
       }
+      // Hands off, the gyro eases the ship upright. Ace pilots do it themselves.
+      if (targetOmega === 0) ship.angle *= Math.exp(-DIFF_MODS[difficulty].level * effPdt);
     }
 
     // --- §4.2 Mass & drag model -------------------------------------------
@@ -1789,8 +1890,9 @@ export function initLanderGame(root: HTMLElement) {
     if (stats.padPull > 0 && terrain) {
       const alt = terrainYAt(terrain.points, ship.x) - ship.y;
       if (alt < 100) {
-        const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
-        const dir = Math.sign(padCx - ship.x);
+        const { target } = assessApproach(ship, terrain, stats);
+        const padCx = (target.xStart + target.xEnd) / 2;
+        const dir = Math.abs(padCx - ship.x) < 160 ? Math.sign(padCx - ship.x) : 0;
         ship.vx += dir * stats.padPull * effPdt;
       }
     }
@@ -1827,7 +1929,7 @@ export function initLanderGame(root: HTMLElement) {
       // §7 Black Hole Engine: thrust costs zero fuel below 25% of the tank.
       const freeThrust = stats.blackholeReserve > 0 && ship.fuel <= stats.maxFuel * 0.25;
       if (!freeThrust) {
-        ship.fuel = Math.max(0, ship.fuel - 22 * stats.fuelBurnMult * effectiveThrottle * dt);
+        ship.fuel = Math.max(0, ship.fuel - FUEL_BURN * stats.fuelBurnMult * effectiveThrottle * dt);
       }
       emitThrusterParticles();
       // §6.1 Spaghetti Engine: every 3rd thruster particle is a noodle
@@ -1917,11 +2019,11 @@ export function initLanderGame(root: HTMLElement) {
       x1 = 6 * S;
       ship.vx = bumperOwned ? Math.abs(ship.vx) * 1.15 : ship.vx * -0.4;
     }
-    if (x1 > width - 6 * S) {
-      x1 = width - 6 * S;
+    if (x1 > worldW - 6 * S) {
+      x1 = worldW - 6 * S;
       ship.vx = bumperOwned ? -Math.abs(ship.vx) * 1.15 : ship.vx * -0.4;
     }
-    if (y1 < 18 * S) { y1 = 18 * S; ship.vy = Math.max(0, ship.vy); }
+    if (y1 < CEILING) { y1 = CEILING; ship.vy = Math.max(0, ship.vy); }
     const vx1 = ship.vx, vy1 = ship.vy;
 
     const contact = sweptGroundContact(terrain, x0, y0, vx0, vy0, x1, y1, vx1, vy1, 9 * S);
@@ -1948,18 +2050,7 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Moving pad — ping-pongs between baseX ± range along its pre-flattened
-    // corridor (baseX is a fixed origin; see generateTerrain).
-    if (cfg.movingPad) {
-      const shift = terrain.pad.vx * effPdt;
-      terrain.pad.xStart += shift;
-      terrain.pad.xEnd += shift;
-      const center = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
-      if ((terrain.pad.vx > 0 && center >= terrain.pad.baseX + terrain.pad.range) ||
-          (terrain.pad.vx < 0 && center <= terrain.pad.baseX - terrain.pad.range)) {
-        terrain.pad.vx *= -1;
-      }
-    }
+    movePad(effPdt);
 
     simulateParticles(effPdt);
     if (shieldFlash > 0) shieldFlash -= dt;
@@ -2132,18 +2223,8 @@ export function initLanderGame(root: HTMLElement) {
 
     if (!hazardsFrozen) updateUfos(pdt);
 
-    // v13 FX & arcade loops: shockwaves, floating callouts, signal relays, near-misses, re-entry sparks
-    for (let i = shockwaves.length - 1; i >= 0; i--) {
-      shockwaves[i].age += dt;
-      if (shockwaves[i].age >= shockwaves[i].duration) shockwaves.splice(i, 1);
-    }
-    for (let i = callouts.length - 1; i >= 0; i--) {
-      callouts[i].age += dt;
-      if (callouts[i].age >= callouts[i].duration) callouts.splice(i, 1);
-    }
+    ageEffects(dt);
     if (nearMissCooldown > 0) nearMissCooldown = Math.max(0, nearMissCooldown - dt);
-    if (touchdownSlowMoT > 0) touchdownSlowMoT = Math.max(0, touchdownSlowMoT - dt);
-    if (landingSquishT > 0) landingSquishT = Math.max(0, landingSquishT - dt);
 
     // v13 Lunar Thermal Updraft Vents: lift ship gently when flying through a plume
     if (state === 'playing' && thermalVents.length > 0) {
@@ -2278,8 +2359,8 @@ export function initLanderGame(root: HTMLElement) {
       explode();
       hitStopT = 0.095;
       phoenixFlashT = 0.9;
-      ship.x = width * 0.5;
-      ship.y = height * 0.12;
+      if (lastSite) ship.x = (lastSite.xStart + lastSite.xEnd) / 2;
+      ship.y = CEILING + 40;
       ship.vx = 0;
       ship.vy = 10;
       ship.angle = 0;
@@ -2293,7 +2374,9 @@ export function initLanderGame(root: HTMLElement) {
     }
     runStats.crashes += 1;
     cleanStreak = 0;
-    lastCrashAdvice = advice;
+    lastCrashAdvice = ship.fuel <= 0
+      ? { title: 'Out of fuel', next: 'Every pad refuels you. Coast over the peaks and save the burn for landing.' }
+      : advice;
     clearInputs();
     ship.thrusting = false;
     ship.throttle = 0;
@@ -2304,13 +2387,15 @@ export function initLanderGame(root: HTMLElement) {
     audio.crash();
     haptic([40, 30, 60]);
     state = 'crashed';
-    crashTimerId = window.setTimeout(showCrashScreen, 1050);
+    valkyrieActive = false;
+    ships -= 1;
+    respawning = ships > 0;
+    crashTimerId = window.setTimeout(respawning ? rollOutSpare : showCrashScreen, 1050);
   }
 
   function handleTouchdown(groundY: number) {
     let speed = Math.hypot(ship.vx, ship.vy);
     const angle = Math.abs(normalizeAngle(ship.angle));
-    const bp = terrain.bonusPad;
 
     // §7 Valkyrie Autopilot: guaranteed landing — clamp touchdown velocity
     // to tolerance so it's never a gamble (§7 implementation notes).
@@ -2324,13 +2409,17 @@ export function initLanderGame(root: HTMLElement) {
     }
 
     const contact = assessApproach(ship, terrain, stats);
-    const { onPad, onBonus, sliding, landing } = contact;
+    const { onPad, camp, onStart, sliding, landing } = contact;
     const safe = landing.safe;
 
     ship.y = groundY - 9 * S;
 
-    if (safe) {
+    if (safe && !onPad) {
+      dockAt(camp, landing, groundY);
+    } else if (safe) {
       clearInputs();
+      const crewHome = crewAboard();
+      const everyone = crewHome === terrain.camps.length;
       ship.thrusting = false;
       audio.stopThrust();
       music.duck(false);
@@ -2361,12 +2450,13 @@ export function initLanderGame(root: HTMLElement) {
       // landing event, not per level advanced).
       if (stats.eggLevels > 0) payout += 50 * stats.eggLevels;
       if (cfg.surge) payout = Math.round(payout * 1.5);
-      if (onBonus && !onPad) payout = Math.round(payout * 3);
+      // Everyone brought home adds a quarter again; a full load adds half more.
+      payout = Math.round(payout * (1 + crewHome * 0.25 + (everyone ? 0.5 : 0)));
       // §7 Stardust Condenser / Midas Hull: multiply the whole payout.
       payout = Math.round(payout * stats.stardustMult * stats.midasMult);
 
       // v13 Landing style grading (S / A / B) + Clean Streak multiplier
-      const activePad = onBonus && !onPad && bp ? bp : terrain.pad;
+      const activePad = terrain.pad;
       const style = evaluateLandingStyle({
         shipX: ship.x,
         padX1: activePad.xStart,
@@ -2377,6 +2467,8 @@ export function initLanderGame(root: HTMLElement) {
         streakBefore: cleanStreak,
       });
       cleanStreak = style.nextStreak;
+      const extraShip = completed % 5 === 0 && ships < MAX_SHIPS;
+      if (extraShip) ships += 1;
       const chStyleMult = activeChassis().styleDustMult;
       const streakCharmMult = style.nextStreak >= 2 ? 1 + activeCharm().streakDustBonus : 1;
       payout = Math.round(payout * style.totalMult * chStyleMult * streakCharmMult);
@@ -2403,6 +2495,10 @@ export function initLanderGame(root: HTMLElement) {
         payout,
         xpGained,
         radioLine,
+        crewHome,
+        crewTotal: terrain.camps.length,
+        missing: terrain.camps.filter((c) => c.status !== 'aboard').map((c) => c.crew.name),
+        extraShip,
       };
       rerollUsedThisOffer = false;
 
@@ -2462,7 +2558,7 @@ export function initLanderGame(root: HTMLElement) {
       // stash the target so showLevelComplete's "pick an upgrade" flow (and
       // skipUpgrade) both advance by the right amount for Big Crunch.
       pendingNextLevel = levelIndex + levelsAdvanced;
-    } else if (stats.slopeLandCharges > geckoUsed && angle <= 0.35 && !onPad) {
+    } else if (stats.slopeLandCharges > geckoUsed && angle <= 0.35 && !onPad && !camp && !onStart) {
       // §7 Gecko Struts: safe landing on any <=0.35 rad slope, anywhere —
       // does NOT complete the level, awards half stardust, refuels +15.
       geckoUsed += 1;
@@ -2570,7 +2666,7 @@ export function initLanderGame(root: HTMLElement) {
       u.phase += dt;
       u.x += u.vx * dt;
       if (u.x < 30) { u.x = 30; u.vx *= -1; }
-      if (u.x > width - 30) { u.x = width - 30; u.vx *= -1; }
+      if (u.x > worldW - 30) { u.x = worldW - 30; u.vx *= -1; }
       u.y = u.baseY + Math.sin(u.phase * 0.8) * 10;
 
       if (hackedUfos.has(u)) {
@@ -2610,7 +2706,7 @@ export function initLanderGame(root: HTMLElement) {
           }
         } else {
           u.fireCooldown -= dt;
-          if (u.fireCooldown <= 0) u.telegraph = 0.35;
+          if (u.fireCooldown <= 0 && Math.abs(u.x - ship.x) < 480 && !dock) u.telegraph = 0.35;
         }
       } else if (stats.ufosFriendly >= 2) {
         // §5.1 stack 2+: Alien Embassy Plates escalate — friendly UFOs shoot
@@ -2660,10 +2756,10 @@ export function initLanderGame(root: HTMLElement) {
           p.alive = false;
           continue;
         }
-        if (p.x < -20 || p.x > width + 20 || p.y < -20 || p.y > height + 20) { p.alive = false; }
+        if (p.x < -20 || p.x > worldW + 20 || p.y < -20 || p.y > WORLD_H + 20) { p.alive = false; }
         continue;
       }
-      if (p.x < -20 || p.x > width + 20 || p.y < -20 || p.y > height + 20) {
+      if (p.x < -20 || p.x > worldW + 20 || p.y < -20 || p.y > WORLD_H + 20) {
         p.alive = false;
         continue;
       }
@@ -2707,7 +2803,7 @@ export function initLanderGame(root: HTMLElement) {
       if (!ap.alive) continue;
       ap.x += ap.vx * dt;
       ap.y += ap.vy * dt;
-      if (ap.x < -20 || ap.x > width + 20 || ap.y < -20 || ap.y > height + 20) {
+      if (ap.x < -20 || ap.x > worldW + 20 || ap.y < -20 || ap.y > WORLD_H + 20) {
         ap.alive = false;
         continue;
       }
@@ -2745,7 +2841,10 @@ export function initLanderGame(root: HTMLElement) {
       ${sum ? `<p class="sheet-data">
         <span>+${sum.payout} stardust · +${sum.xpGained} XP</span>
         ${sum.streak >= 2 ? `<span>${sum.streak}× streak</span>` : ''}
-      </p>` : ''}
+      </p>
+      <p class="sheet-crew">${sum.missing.length
+        ? `${sum.crewHome} of ${sum.crewTotal} crew home. ${sum.missing.join(' and ')} stayed behind.`
+        : `${sum.crewTotal > 1 ? 'The whole crew is' : `${terrain.camps[0].crew.name} is`} home. Each rescue adds an upgrade choice.`}${sum.extraShip ? ' You earned a spare ship.' : ''}</p>` : ''}
       <h2>Pick an upgrade</h2>
       <div data-upgrade-choices></div>
       <div class="sheet-actions">
@@ -2820,7 +2919,8 @@ export function initLanderGame(root: HTMLElement) {
   // cards rendered (plan §7 table + §10 item 6 resolution).
   function rollUpgradeChoices(): UpgradeDef[] {
     const owned = new Set(pickedUpgrades);
-    const count = Math.max(3, Math.min(6, 3 + stats.extraChoices));
+    // Every crew member brought home is another upgrade to choose from.
+    const count = Math.min(6, 2 + (lastLandingSummary?.crewHome ?? 1) + stats.extraChoices);
     const picks: UpgradeDef[] = [];
     for (let k = 0; k < count; k++) {
       const pool = UPGRADES.filter((u) => !picks.includes(u));
@@ -3479,6 +3579,7 @@ export function initLanderGame(root: HTMLElement) {
   });
 
   root.querySelectorAll<HTMLElement>('[data-settings]').forEach((button) => button.addEventListener('click', () => {
+    if (respawning) return;
     if (state === 'playing') pauseGame();
     showSettings();
   }));
@@ -3513,7 +3614,7 @@ export function initLanderGame(root: HTMLElement) {
       e.preventDefault();
     }
     const onInteractive = !!target?.closest('button, a, summary');
-    if (state === 'crashed' && !e.repeat && (e.key === 'r' || e.key === 'R' || (!onInteractive && (e.key === ' ' || e.key === 'Enter')))) {
+    if (state === 'crashed' && !respawning && !e.repeat && (e.key === 'r' || e.key === 'R' || (!onInteractive && (e.key === ' ' || e.key === 'Enter')))) {
       e.preventDefault();
       startRun(dailyMode);
       return;
@@ -3612,7 +3713,7 @@ export function initLanderGame(root: HTMLElement) {
       try {
         await navigator.share({
           title: 'Moon Lander — Tomfoolery',
-          text: 'An endless roguelite Moon Lander — how deep can you go?',
+          text: 'Fly the lander, pick up the crew, get everyone home.',
           url,
         });
         return;
@@ -3661,28 +3762,26 @@ export function initLanderGame(root: HTMLElement) {
     // Dynamic camera: everything world-anchored (terrain, entities, ship,
     // fog, guidance overlays) renders inside this transform; screen-space
     // HUD elements (pips, vignettes, banners, toasts) render after it pops.
-    updateCamera(t);
+    updateCamera(t, renderShip);
+    const viewW = width / camZoom;
+    const camLeft = camX - viewW / 2;
+    const textScale = 1 / camZoom; // world-anchored labels stay readable at any zoom
 
     blitSky(ctx, layerCache);
     drawBiomeAtmosphere(ctx, width, height, levelIndex, t, perfGuard.degraded);
 
-    // v12 Commit 2: parallax depth planes, each feeling a fraction of the
-    // camera's zoom/pan via withParallax's factor (0 = screen-fixed,
-    // 1 = full camera motion). Stars barely drift (0.12), the far ridge a
-    // bit more (0.3), the near ridge noticeably more (0.55) — terrain and
-    // everything else below still gets the full 1.0 transform, unchanged.
-    // Twinkle (and, per §Commit 7, the parallax itself) is disabled when
-    // the degradation guard is tripped.
-    withParallax(0.12, () => blitStars(ctx!, layerCache, t, !perfGuard.degraded && !reducedMotion));
-    withParallax(0.3, () => blitRidge(ctx!, layerCache, 'far'));
-    withParallax(0.55, () => blitRidge(ctx!, layerCache, 'near'));
+    // Parallax: the stars hold still and each ridge slides at its own pace.
+    blitStars(ctx, layerCache, t, !perfGuard.degraded && !reducedMotion);
+    blitRidge(ctx, layerCache, 'far', camLeft * baseScale() * RIDGE_PACE.far);
+    blitRidge(ctx, layerCache, 'near', camLeft * baseScale() * RIDGE_PACE.near);
 
     ctx.save();
     ctx.translate(width / 2, height / 2);
     ctx.scale(camZoom, camZoom);
     ctx.translate(-camX, -camY);
 
-    blitTerrain(ctx, layerCache);
+    drawBase(ctx, terrain, t, reducedMotion);
+    blitTerrain(ctx, layerCache, camLeft, camLeft + viewW);
 
     // §6.1 Noodle piles — soft rounded blob layer directly over the terrain,
     // drawn before critters/pad so they visually sit "in" the ground.
@@ -3690,17 +3789,18 @@ export function initLanderGame(root: HTMLElement) {
 
     drawCritters(ctx, critters, t, ship.x, ship.y, ship.thrusting, celebrateT);
     drawThermalVents(ctx, thermalVents, t, perfGuard.degraded);
-    const padAltNow = Math.max(0, terrain.pad.y - ship.y);
     const approach = assessApproach(ship, terrain, stats);
-    const padAlignNow = approach.onPad;
-    const padSafeNow = padAlignNow && approach.landing.safe;
-    const padLockIn = state === 'playing' && padAltNow < 220
-      ? (padSafeNow ? 1 : padAlignNow ? 0.45 : 0.15) * Math.min(1, (220 - padAltNow) / 140)
-      : state === 'levelComplete' ? 1 : 0;
-    drawPad(ctx, terrain, cfg, stats, t, perfGuard.degraded, padLockIn);
+    const lit = (site: Site) => approach.target === site && state !== 'crashed'
+      && (!!dock || state === 'levelComplete' || (approach.landing.safe && site.y - ship.y < 220)) ? 1 : 0;
+    drawPad(ctx, terrain.start, '#8FB0BD', t, true, lit(terrain.start));
+    for (const camp of terrain.camps) {
+      if (camp.xEnd < camLeft - 90 || camp.xStart > camLeft + viewW + 90) continue;
+      drawPad(ctx, camp, camp.status === 'aboard' ? '#8FB0BD' : '#FFBE3D', t, perfGuard.degraded, lit(camp));
+      drawCamp(ctx, camp, ship.x, t);
+    }
+    drawPad(ctx, terrain.pad, '#74EFBF', t, perfGuard.degraded, lit(terrain.pad));
     drawCanisters(ctx, canisters, t, perfGuard.degraded);
     drawSignalRelays(ctx, signalRelays, t, perfGuard.degraded);
-    drawBonusPad(ctx, terrain, t, perfGuard.degraded);
 
     // Asteroids — pure blit; position/collision computed in the physics
     // step via entities.ts (§4.4, no gameplay mutation in the render path).
@@ -3867,7 +3967,7 @@ export function initLanderGame(root: HTMLElement) {
           const hw = 26 * S * (0.35 + 0.65 * (1 - altNow2 / 280));
           ctx.beginPath();
           // The key light comes from the upper left. Follow the relief under the projected footprint.
-          const x = Math.min(width, renderShip.x + 0.22 * clearance);
+          const x = Math.min(worldW, renderShip.x + 0.22 * clearance);
           const surface = (px: number) => terrainYAt(terrain.points, px);
           const slope = Math.atan2(surface(x + hw) - surface(x - hw), 2 * hw);
           ctx.ellipse(x, surface(x) + 2, hw, hw * 0.22, slope, 0, Math.PI * 2);
@@ -3878,7 +3978,7 @@ export function initLanderGame(root: HTMLElement) {
     }
 
     // v13 Live Ballistic Trajectory Arc & Predicted Touchdown Reticle
-    if (state === 'playing' && terrain) {
+    if (state === 'playing' && terrain && !dock) {
       const effMass = effectiveMass({ massSum: stats.massSum, areaSum: stats.areaSum });
       const effArea = effectiveArea({ massSum: stats.massSum, areaSum: stats.areaSum });
       const gravitySign = gravityFlipActiveT > 0 ? -1 : 1;
@@ -3895,13 +3995,13 @@ export function initLanderGame(root: HTMLElement) {
         sampleGroundY: (px) => terrainYAt(terrain.points, px),
         padBonus: stats.padBonus,
         dt: 0.12,
-        maxSteps: 7,
+        maxSteps: 16,
       });
       drawTrajectoryArc(ctx, preview, t);
     }
 
     // Downward landing spotlight cone on final approach (< 140m)
-    if (state === 'playing' && terrain) {
+    if (state === 'playing' && terrain && !dock) {
       const groundBelow = terrainYAt(terrain.points, renderShip.x);
       const alt = groundBelow - renderShip.y;
       if (alt > 8 && alt < 140) {
@@ -3947,13 +4047,13 @@ export function initLanderGame(root: HTMLElement) {
       });
       ctx.restore();
       // v13 Diegetic flight ring around the lander (velocity vector, glide-slope ring, low-fuel arc, re-entry glow)
-      if (state === 'playing') {
-        drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t, approach, S);
+      if (state === 'playing' && !dock) {
+        drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t, approach, S, textScale, approach.target === nextStop() && !callouts.length);
       }
     }
 
     drawShockwaves(ctx, shockwaves, perfGuard.degraded);
-    drawCallouts(ctx, callouts);
+    drawCallouts(ctx, callouts, textScale);
 
     // Fog overlay — v9 fairness rework. The old fog was a near-black wall
     // with a small hole ("unviewable"). Now: a lighter veil, a much bigger
@@ -3963,14 +4063,14 @@ export function initLanderGame(root: HTMLElement) {
     if (cfg.fog) {
       ctx.save();
       ctx.fillStyle = 'rgba(10,7,4,0.74)';
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, worldW, WORLD_H);
       const fogR = 240 + (S - 1) * 110;
       const grad = ctx.createRadialGradient(ship.x, ship.y, 50, ship.x, ship.y, fogR);
       grad.addColorStop(0, 'rgba(0,0,0,1)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, worldW, WORLD_H);
       ctx.restore();
 
       // Terrain outline ghosting through the fog
@@ -3998,18 +4098,19 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
+    const stop = nextStop();
     // §7 Valkyrie Autopilot: cyan trajectory line to the pad while the PD
     // controller is flying the ship (world-space; the OSD text is drawn in
     // screen space after the camera pops).
     if (valkyrieActive && terrain) {
       ctx.save();
-      const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
+      const padCx = (stop.xStart + stop.xEnd) / 2;
       ctx.setLineDash([6, 5]);
       ctx.strokeStyle = 'rgba(94, 214, 214, 0.75)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(ship.x, ship.y);
-      ctx.lineTo(padCx, terrain.pad.y);
+      ctx.lineTo(padCx, stop.y);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
@@ -4020,7 +4121,7 @@ export function initLanderGame(root: HTMLElement) {
       ctx.save();
       ctx.globalAlpha = Math.min(0.55, phoenixFlashT * 0.7);
       ctx.fillStyle = '#FFC94A';
-      ctx.fillRect(0, 0, width, height);
+      ctx.fillRect(0, 0, worldW, WORLD_H);
       ctx.restore();
     }
 
@@ -4030,7 +4131,7 @@ export function initLanderGame(root: HTMLElement) {
     // ship by the time it reaches the pad's altitude); stack 3+ widens the
     // beam glow around the guidance line.
     if (stats.scanner && state === 'playing') {
-      const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
+      const padCx = (stop.xStart + stop.xEnd) / 2;
       ctx.save();
       if (stats.scanner >= 3) {
         ctx.save();
@@ -4038,7 +4139,7 @@ export function initLanderGame(root: HTMLElement) {
         ctx.lineWidth = 8;
         ctx.beginPath();
         ctx.moveTo(ship.x, ship.y);
-        ctx.lineTo(padCx, terrain.pad.y);
+        ctx.lineTo(padCx, stop.y);
         ctx.stroke();
         ctx.restore();
       }
@@ -4047,22 +4148,22 @@ export function initLanderGame(root: HTMLElement) {
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(ship.x, ship.y);
-      ctx.lineTo(padCx, terrain.pad.y);
+      ctx.lineTo(padCx, stop.y);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.strokeStyle = 'rgba(148,176,61,0.85)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(padCx - 6, terrain.pad.y - 15);
-      ctx.lineTo(padCx, terrain.pad.y - 8);
-      ctx.lineTo(padCx + 6, terrain.pad.y - 15);
+      ctx.moveTo(padCx - 6, stop.y - 15);
+      ctx.lineTo(padCx, stop.y - 8);
+      ctx.lineTo(padCx + 6, stop.y - 15);
       ctx.stroke();
       ctx.restore();
 
       if (stats.scanner >= 2) {
-        const dropDist = terrain.pad.y - ship.y;
+        const dropDist = stop.y - ship.y;
         const fallTime = ship.vy > 5 ? dropDist / ship.vy : 1.2;
-        const forecastX = Math.max(10, Math.min(width - 10, ship.x + ship.vx * Math.max(0, fallTime)));
+        const forecastX = Math.max(10, Math.min(worldW - 10, ship.x + ship.vx * Math.max(0, fallTime)));
         const forecastY = terrainYAt(terrain.points, forecastX);
         ctx.save();
         ctx.globalAlpha = 0.75;
@@ -4086,7 +4187,7 @@ export function initLanderGame(root: HTMLElement) {
     if (stats.echoAltimeterStacks > 0 && state === 'playing' && terrain) {
       const dropDist = terrainYAt(terrain.points, ship.x) - ship.y;
       const fallTime = ship.vy > 5 ? dropDist / ship.vy : 0.6;
-      const forecastX = Math.max(10, Math.min(width - 10, ship.x + ship.vx * Math.max(0, fallTime)));
+      const forecastX = Math.max(10, Math.min(worldW - 10, ship.x + ship.vx * Math.max(0, fallTime)));
       const forecastY = terrainYAt(terrain.points, forecastX);
       ctx.save();
       ctx.globalAlpha = 0.7;
@@ -4097,7 +4198,7 @@ export function initLanderGame(root: HTMLElement) {
       ctx.stroke();
       ctx.setLineDash([]);
       const spd = approach.landing.totalSpeed;
-      ctx.font = `${Math.max(10, Math.round(width / 80))}px "JetBrains Mono Variable", monospace`;
+      ctx.font = `${Math.round(12 * textScale)}px "JetBrains Mono Variable", monospace`;
       ctx.textAlign = 'left';
       ctx.fillStyle = spd < approach.limit ? '#74efbf' : '#ff8657';
       ctx.fillText(`${Math.round(spd)} u/s`, ship.x + 14 * S, ship.y);
@@ -4109,7 +4210,7 @@ export function initLanderGame(root: HTMLElement) {
     if (stats.landingLightStacks > 0 && state === 'playing' && terrain) {
       const alt = terrainYAt(terrain.points, ship.x) - ship.y;
       if (alt < 150) {
-        const padCx = (terrain.pad.xStart + terrain.pad.xEnd) / 2;
+        const padCx = (stop.xStart + stop.xEnd) / 2;
         ctx.save();
         ctx.globalAlpha = 0.8;
         ctx.fillStyle = '#F4EBDA';
@@ -4121,7 +4222,7 @@ export function initLanderGame(root: HTMLElement) {
         ctx.closePath();
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(padCx, terrain.pad.y - 4, 4, 0, Math.PI * 2);
+        ctx.arc(padCx, stop.y - 4, 4, 0, Math.PI * 2);
         ctx.strokeStyle = '#F4EBDA';
         ctx.stroke();
         ctx.restore();
@@ -4130,6 +4231,40 @@ export function initLanderGame(root: HTMLElement) {
 
     // --- end of world-space rendering: pop the dynamic-camera transform ---
     ctx.restore();
+
+    if (state === 'playing' || state === 'paused' || (state === 'crashed' && respawning)) {
+      drawRouteStrip(ctx, terrain, renderShip, { width, top: 54 }, t);
+      const stopX = (stop.xStart + stop.xEnd) / 2;
+      const off = stopX - camX;
+      if (Math.abs(off) > viewW / 2 + 10 && !dock) {
+        const camp = terrain.camps.find((c) => c === stop);
+        drawWaypoint(ctx, camp ? camp.crew.name : 'Base', off > 0 ? 1 : -1, Math.abs(stopX - ship.x),
+          camp ? '#FFBE3D' : '#74EFBF', { width, y: height * 0.36 });
+      }
+    }
+    // The first flight teaches one thing at a time, on the pad where there is
+    // time to read it.
+    if (dock && state === 'playing' && levelIndex === 0 && dock.camp?.status !== 'boarding' && !callouts.length) {
+      const coarse = window.matchMedia('(pointer: coarse)').matches;
+      const crew = terrain.camps[0].crew.name;
+      const lines = dock.camp
+        ? [`${crew} is in. Now land at base.`, coarse ? 'Hold thrust to lift off' : 'Hold Space to lift off']
+        : [`${crew} is stranded past the ridge`, coarse ? 'Hold thrust, then tilt right' : 'Hold Space, then tilt with →'];
+      ctx.save();
+      ctx.textAlign = 'center';
+      const y = height < 360 ? height - 60 : 128;
+      ctx.fillStyle = 'rgba(9,19,38,.84)';
+      ctx.font = '700 15px "Space Grotesk Variable", system-ui, sans-serif';
+      const bw = Math.min(width - 20, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 36);
+      ctx.fillRect(width / 2 - bw / 2, y - 24, bw, 56);
+      ctx.fillStyle = '#FFBE3D';
+      ctx.fillRect(width / 2 - bw / 2, y - 24, 3, 56);
+      ctx.fillStyle = '#FFF0C9';
+      ctx.fillText(lines[0], width / 2, y - 2);
+      ctx.fillStyle = '#FFBE3D';
+      ctx.fillText(lines[1], width / 2, y + 20);
+      ctx.restore();
+    }
 
     // High-speed dive peripheral lines (screen-space)
     if (state === 'playing') {
@@ -4165,7 +4300,7 @@ export function initLanderGame(root: HTMLElement) {
       ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(94, 214, 214, 0.9)';
-      ctx.fillText('🤖 autopilot engaged', width / 2, 78);
+      ctx.fillText('🤖 autopilot engaged', width / 2, 122);
       ctx.restore();
     }
 
@@ -4179,7 +4314,7 @@ export function initLanderGame(root: HTMLElement) {
         ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(185,164,128,0.85)';
-        ctx.fillText(`wind ${arrows}`, width / 2, 62);
+        ctx.fillText(`wind ${arrows}`, width / 2, 104);
         ctx.restore();
       }
     }
@@ -4210,14 +4345,14 @@ export function initLanderGame(root: HTMLElement) {
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (typeof (ctx as any).roundRect === 'function') {
-          (ctx as any).roundRect(14, 62, tw, 20, 6);
+          (ctx as any).roundRect(14, 96, tw, 20, 6);
         } else {
-          ctx.rect(14, 62, tw, 20);
+          ctx.rect(14, 96, tw, 20);
         }
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#FFD470';
-        ctx.fillText(tagLine, 22, 75);
+        ctx.fillText(tagLine, 22, 109);
       }
 
       ctx.restore();
@@ -4272,8 +4407,12 @@ export function initLanderGame(root: HTMLElement) {
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.95;
       ctx.font = `${Math.max(12, Math.round(width / 60))}px "JetBrains Mono Variable", monospace`;
       ctx.textAlign = 'center';
-      const tw = ctx.measureText(toast.text).width;
-      const ty = 76 + i * (Math.max(12, Math.round(width / 60)) + 16);
+      let tw = ctx.measureText(toast.text).width;
+      if (tw > width - 40) { // long contract names on a phone
+        ctx.font = `${Math.floor(12 * (width - 40) / tw)}px "JetBrains Mono Variable", monospace`;
+        tw = ctx.measureText(toast.text).width;
+      }
+      const ty = (height < 360 ? height - 64 : 134) + i * (Math.max(12, Math.round(width / 60)) + 16);
       ctx.fillStyle = 'rgba(23, 16, 9, 0.85)';
       ctx.fillRect(width / 2 - tw / 2 - 12, ty - 15, tw + 24, 24);
       ctx.strokeStyle = 'rgba(217, 164, 65, 0.5)';
@@ -4291,7 +4430,8 @@ export function initLanderGame(root: HTMLElement) {
   function updateHud() {
     updateHudEl({
       hud, ship, stats, terrain, levelIndex, cfg, bestFor: () => bestFor(difficulty), stardust,
-      streak: cleanStreak,
+      streak: cleanStreak, ships,
+      crew: terrain ? `${crewAboard()}/${terrain.camps.length}` : '—',
       compact: width < 480,
     });
   }
