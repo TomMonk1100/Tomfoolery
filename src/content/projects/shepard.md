@@ -6,6 +6,14 @@ summary: Three psychoacoustic illusions synthesised live — a Shepard glide tha
 file: /projects/shepard.html
 image: /images/projects/shepard.png
 imageAlt: A bell-shaped spectral envelope on a dark background with coloured dots for eight octave-spaced partials at four moments of a glide, all riding the bell as it stays fixed.
+guide:
+  question: "Can a sound go up forever?"
+  idea: "It feels like the note never stops climbing, but it is going in a circle. High notes fade out while low ones fade in."
+  try:
+    - "Turn your volume down a bit first, then press \"play endless rise.\""
+    - "Play the 100 Hz note with and without its lowest part."
+    - "Put on headphones for the binaural beat."
+  notice: "You will still hear the low note when it is not there. Your brain fills it in."
 ---
 
 Three sounds that are not what you hear. The Shepard glide is eight sine partials one octave apart, all sliding up together under a fixed bell-shaped envelope centred on 440 Hz; partials fade out at the top, fade in at the bottom, and after one 24-second cycle the set of frequencies and gains is exactly the set it started with — a fact my automated check proves — the list of frequencies and gains at the end of a cycle is exactly the list at the start, in both directions — not a thing the page merely says. The pitch seems to rise forever anyway. That gap between the verified signal and the perceived climb is the exhibit.

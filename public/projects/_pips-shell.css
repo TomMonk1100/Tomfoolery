@@ -119,8 +119,47 @@ body.pip-shell-ready canvas {
   border-radius: 8px !important;
   border-color: rgba(235, 224, 204, 0.12) !important;
   background: var(--pip-canvas-bg);
-  touch-action: none;
+  /* The page sizes itself to the piece, so a thumb on the picture must still
+     be able to scroll. Pieces that need every direction set none themselves. */
+  touch-action: pan-y;
 }
+
+body.pip-shell-ready .card > canvas {
+  margin-inline: auto;
+}
+
+/* One-of-many buttons and the one main action in a piece */
+body.pip-shell-ready .controls.pip-seg {
+  gap: 6px;
+  margin: 0 0 14px;
+}
+body.pip-shell-ready .card .pip-seg button.is-active,
+body.pip-shell-ready .card button.pip-primary {
+  background: var(--pip-accent);
+  border-color: var(--pip-accent);
+  color: #141720;
+  font-weight: 650;
+}
+body.pip-shell-ready button:focus-visible,
+body.pip-shell-ready input:focus-visible,
+body.pip-shell-ready select:focus-visible,
+.pip-drawer > summary:focus-visible {
+  outline: 2px solid var(--pip-accent);
+  outline-offset: 2px;
+}
+body.pip-shell-ready button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+body.pip-shell-ready a {
+  color: var(--pip-accent-2);
+}
+
+/* On the project page the guide already says what to try and the page scrolls
+   instead of the piece, so the shell drops its own prompt and outer padding. */
+body.pip-embedded .pip-try-bar__prompt { display: none; }
+body.pip-embedded .pip-try-bar--plain { display: none; }
+body.pip-embedded .pip-try-bar { background: none; border: 0; padding: 0; justify-content: flex-start; }
 
 body.pip-shell-ready .controls,
 body.pip-shell-ready .ctl {
@@ -288,4 +327,18 @@ body.pip-shell-ready .instr {
   body.pip-shell-ready .ctl input[type="range"] {
     width: 100% !important;
   }
+}
+
+body.pip-shell-ready select {
+  background: var(--pip-surface-2);
+  color: var(--pip-ink);
+  border: 1px solid var(--pip-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: 500 13px var(--pip-font-ui);
+}
+
+/* Wide tables scroll inside themselves on a phone. */
+@media (max-width: 640px) {
+  body.pip-shell-ready table { display: block; max-width: 100%; overflow-x: auto; }
 }

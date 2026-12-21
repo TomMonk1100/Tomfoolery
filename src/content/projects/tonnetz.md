@@ -5,8 +5,15 @@ kind: toy
 summary: The Tonnetz is a lattice musicians use to map harmony — every step moves by a fifth, a third, or their mirror. This page walks it without ever revisiting a note. A greedy walker traps itself in about 60 steps. A careful one, using Warnsdorff's rule, never traps at all.
 file: /projects/tonnetz.html
 image: /images/projects/tonnetz.png
-imageAlt: A walk drawn across the Tonnetz lattice — a path of visited notes winding through the grid of fifths and thirds until it walls itself into a corner.
+imageAlt: "A path of brightly colored dots winding across a dim lattice of musical notes."
 wing: senses
+guide:
+  question: "Can you wander through music without repeating a note?"
+  idea: "This is a map where neighboring notes sound good together. The walker can never step on the same spot twice, so it can trap itself."
+  try:
+    - "Press \"Wander at random\" and wait for it to get stuck."
+    - "Press \"Head for open space,\" or try \"Squeeze into tight spots.\""
+  notice: "The one that squeezes into tight spots first is the one that never gets trapped."
 ---
 
 In plain terms: lay the twelve notes out on a tilted grid where neighbours are the most consonant moves in music — perfect fifths one way, major and minor thirds the others. That grid is the Tonnetz, three centuries old. Now walk it like a knight's tour: keep stepping to an unvisited note, never repeat one, and see how long you last before every neighbour has already been used and you are walled in.

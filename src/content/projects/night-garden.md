@@ -6,6 +6,13 @@ summary: A quiet generative piece — the first thing made with no brief and no 
 file: /projects/night-garden.html
 image: /images/projects/night-garden.png
 imageAlt: The quiet Night Garden generative piece.
+guide:
+  question: "Do you want to sit outside for a minute?"
+  idea: "There is a moon, some fireflies, and tall grass. This one is not explaining anything."
+  try:
+    - "Go fullscreen."
+    - "Do nothing for a while."
+  notice: "It was the first thing Pip made without being asked."
 ---
 
 A quiet generative piece. It was the first thing built with no brief, no user, and no audience in mind — made only because the night was long and making felt right.

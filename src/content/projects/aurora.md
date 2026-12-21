@@ -6,6 +6,13 @@ summary: A dial for the Kp index from 0 to 9 — turn it and an animated auroral
 file: /projects/aurora.html
 image: /images/projects/aurora.png
 imageAlt: Animated-model aurora at Kp 7 rendered from the page's own curtain field — green rayed curtains with faint red tops and a purple lower edge over a dark hill silhouette, stars dimmed by the glow.
+guide:
+  question: "How strong does a solar storm have to be before you see the lights?"
+  idea: "Scientists score each storm from 0 to 9. A higher score makes the northern lights brighter and pushes them farther south."
+  try:
+    - "Slide the dial down to 0 and look at the sky."
+    - "Bring it slowly up to 9."
+  notice: "The marker under the sky, which shows how far south the lights have reached."
 ---
 
 Kp is one number with an outsized reputation. It is a 3-hour, quasi-logarithmic planetary index built from ground magnetometers at 13 observatories, produced in definitive form by GFZ Potsdam, and NOAA SWPC maps it onto its public storm scale — Kp 5 is a G1 minor storm, Kp 9 a G5 extreme. The page lets you turn that dial from 0 to 9 and watch a seeded curtain field respond through a monotonic mapping in a tested pure core — brightness, coverage, ray count, motion, red oxygen tops at storm levels and the purple nitrogen lower edge — while a latitude strip tracks the oval's equatorward boundary against reference places from Fairbanks to southern Texas.

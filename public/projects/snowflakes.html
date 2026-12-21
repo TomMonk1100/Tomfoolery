@@ -47,27 +47,27 @@
 <div class="card">
   <div class="ctl">
     <label>temperature <input type="range" id="temp" min="-30" max="0" step="0.5" value="-15"> <span id="tempv">−15.0 °C</span></label>
-    <label>humidity / supersaturation <input type="range" id="hum" min="0" max="100" step="1" value="90"> <span id="humv">high (0.90)</span></label>
+    <label>dampness of the air <input type="range" id="hum" min="0" max="100" step="1" value="90"> <span id="humv">high (0.90)</span></label>
   </div>
   <div class="ctl">
-    <label>seed <input type="text" id="seed" value="7" maxlength="8" inputmode="numeric"></label>
-    <button id="regrow">regrow</button>
-    <button id="randseed">random seed</button>
+    <label>crystal no. <input type="text" id="seed" value="7" maxlength="8" inputmode="numeric"></label>
+    <button id="regrow">grow it again</button>
+    <button id="randseed" class="pip-primary">another crystal</button>
   </div>
   <div class="ro" id="ro"></div>
   <p class="warn" style="font-size:13px;line-height:1.6;">A stylised growth visual informed by the real Nakaya diagram — the diagram is the science; the growing crystal is an illustration of its regimes, not a physics simulation.</p>
 </div>
 
-<div class="grid2">
+<div class="grid2 grid">
   <div class="card">
-    <p style="margin:0;"><b>the nakaya chart</b> <span style="color:#787c99;">— temperature across, supersaturation up. The marker is your setting.</span></p>
-    <canvas id="chart" width="520" height="360"></canvas>
+    <p style="margin:0;"><b>The weather map</b> <span style="color:#a8b0c2;">Colder to the right, damper towards the top. Click anywhere on it.</span></p>
+    <canvas id="chart" width="520" height="360" style="cursor:crosshair"></canvas>
     <div class="ro" id="chartro"></div>
   </div>
   <div class="card">
-    <p style="margin:0;"><b>the growth visual</b> <span style="color:#787c99;">— seeded branching growth on a hexagonal lattice, shaped by the regime above.</span></p>
+    <p style="margin:0;"><b>The crystal that weather grows</b> <span style="color:#a8b0c2;" id="stagero"></span></p>
     <canvas id="stage" width="520" height="520"></canvas>
-    <div class="ro" id="stagero"></div>
+    
   </div>
 </div>
 
@@ -96,10 +96,11 @@
   <li class="warn">Where the sources differ, this page says so: Libbrecht's review puts "columns again" below −30 °C and his Primer puts a plates-and-columns mix "around −30 °C", while the American Scientist diagram puts the mixed plates-and-columns zone starting at about −22 °C. This page starts the mixed zone at −22 °C. The Guide also centres slender columns near −6 °C where the Primer says −5 °C; this page centres needles on −5 °C.</li>
   <li>Boundaries are laboratory summaries, not sharp physical edges. A real falling crystal passes through changing air and can record several regimes in one crystal — that is how capped columns happen.</li>
   <li>Why the habit flips plate → column → plate as temperature falls is, in Libbrecht's words, still something of a scientific mystery. This page does not pretend otherwise.</li>
-  <li>The growth visual is a seeded frontier-growth illustration on a hexagonal lattice. Its parameters (tip preference, fill preference, elongation) are set by the regime at your sliders. It is not Reiter's 2005 cellular model, not a diffusion solver, and not a prediction of any real crystal. Same settings and same seed always grow the identical crystal — that determinism is tested, along with the regime table, in the page's core gate (120 checks).</li>
-  <li>Try it: −2 °C at low humidity grows a compact hexagonal plate; −5 °C grows an elongated needle form (drawn in the plate plane, so read it as a habit sketch, not a view of a real needle); −15 °C at high humidity grows the fernlike dendrite.</li>
+  <li>The crystal is a drawing, not a physics simulation. One arm is grown from the seed using the habit the chart gives for your settings, then mirrored and turned six times, because a real crystal grows all six arms in the same air. It is not Reiter's 2005 cellular model, not a diffusion solver, and not a prediction of any real crystal. Same settings and same seed always grow the identical crystal — the regime table is tested in the page's core gate.</li>
+  <li>Try it: −2 °C at low humidity grows a compact hexagonal plate; −5 °C grows a cluster of thin needles, drawn from the side; −15 °C at high humidity grows the fernlike dendrite.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 // ---- pure core (identical logic to core.mjs) ----
@@ -144,146 +145,103 @@ function regimeAt(tempC, hum01) {
   const humName = h < TUNE.humLow ? 'low' : h < TUNE.humHigh ? 'mid' : 'high';
   return { tempC: t, humidity: h, humName, label, family, tip: p.tip, fill: p.fill, elong: p.elong, radius: p.radius, target: p.target };
 }
-const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-const key = (q, r) => q + ',' + r;
-function growCrystal(tempC, hum01, seed = 1) {
-  const reg = regimeAt(tempC, hum01);
-  const rng = mulberry32(seed >>> 0);
-  const ice = new Map();
-  ice.set(key(0, 0), [0, 0]);
-  const R = reg.radius;
-  const perpLimit = Math.max(3, Math.round(R / (1 + reg.elong)));
-  function inside(q, r) {
-    const dist = Math.max(Math.abs(q), Math.abs(r), Math.abs(q + r));
-    if (dist > R) return false;
-    if (Math.abs(r) > perpLimit && Math.abs(q) < Math.abs(r)) return false;
-    if (reg.elong > 1 && Math.abs(r) > perpLimit) return false;
-    return true;
-  }
-  let steps = 0;
-  while (ice.size < Math.min(reg.target, TUNE.maxCells) && steps < TUNE.maxSteps) {
-    steps++;
-    const frontier = new Map();
-    for (const [q, r] of ice.values()) {
-      for (let d = 0; d < 6; d++) {
-        const nq = q + DIRS[d][0], nr = r + DIRS[d][1];
-        const k = key(nq, nr);
-        if (ice.has(k) || !inside(nq, nr)) continue;
-        let f = frontier.get(k);
-        if (!f) { f = { q: nq, r: nr, n: 0, axis: 0 }; frontier.set(k, f); }
-        f.n++;
-        if (d === 0 || d === 3) f.axis = 1;
-      }
-    }
-    if (!frontier.size) break;
-    const list = [...frontier.values()].sort((a, b) => (a.q - b.q) || (a.r - b.r));
-    const batch = reg.family === 'plate' || reg.family === 'prism' ? 6 : 3;
-    for (let b = 0; b < batch && ice.size < Math.min(reg.target, TUNE.maxCells); b++) {
-      let total = 0;
-      const weights = list.map(f => {
-        let w = 0.25 + rng() * 0.15;
-        if (f.n === 1) w += reg.tip;
-        else w += reg.fill * (f.n - 1);
-        if (reg.elong > 0 && f.axis) w += reg.elong * (f.n === 1 ? 1 : 0.4);
-        if (reg.elong > 0 && !f.axis && f.n === 1) w *= 0.35;
-        total += w;
-        return w;
-      });
-      let x = rng() * total, pick = list.length - 1;
-      for (let i = 0; i < list.length; i++) { x -= weights[i]; if (x <= 0) { pick = i; break; } }
-      const cell = list[pick];
-      if (!cell || ice.has(key(cell.q, cell.r))) continue;
-      ice.set(key(cell.q, cell.r), [cell.q, cell.r]);
-      list.splice(pick, 1);
-      if (!list.length) break;
-    }
-  }
-  const order = [...ice.values()];
-  const cells = [...ice.values()].sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
-  let hash = 0x811c9dc5;
-  for (const [q, r] of cells) {
-    const s = q + ',' + r + ';';
-    for (let i = 0; i < s.length; i++) { hash ^= s.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
-  }
-  let maxQ = 0, maxR = 0, maxS = 0;
-  for (const [q, r] of cells) { maxQ = Math.max(maxQ, Math.abs(q)); maxR = Math.max(maxR, Math.abs(r)); maxS = Math.max(maxS, Math.abs(q + r)); }
-  return { regime: reg, cells, order, count: cells.length, steps, hash: (hash >>> 0).toString(16), maxQ, maxR, maxS };
-}
 // ---- presentation ----
 const FAMCOL = { plate: '#7dcfff', stellar: '#7dcfff', dendrite: '#bb9af7', fern: '#bb9af7', column: '#e0af68', needle: '#ff9e64', prism: '#9ece6a' };
-let anim = null;
 function settings() { return { t: +$('temp').value, h: +$('hum').value / 100, seed: parseInt($('seed').value.replace(/\D/g, ''), 10) || 1 }; }
-function drawChart() {
-  const c = $('chart'), x = c.getContext('2d');
-  const W = c.width, H = c.height, L = 44, Rr = 10, T = 12, B = 30;
-  x.clearRect(0, 0, W, H);
-  const bands = [
-    [0, -3, '#7dcfff', 'plates'], [-3, -4.5, '#e0af68', 'columns'], [-4.5, -6, '#ff9e64', 'needles ~−5'],
-    [-6, -10, '#e0af68', 'hollow columns'], [-10, -12, '#7dcfff', 'plates'], [-12, -22, '#bb9af7', 'plates → dendrites'],
-    [-22, -30, '#9ece6a', 'prisms'],
-  ];
-  const px = t => L + (0 - t) / 30 * (W - L - Rr);
-  const py = h => T + (1 - h) * (H - T - B);
-  for (const [t0, t1, col, lab] of bands) {
-    x.fillStyle = col + '2e';
-    x.fillRect(px(t0), T, px(t1) - px(t0), H - T - B);
-    x.strokeStyle = '#2a2d3e'; x.strokeRect(px(t0), T, px(t1) - px(t0), H - T - B);
-    x.save();
-    x.translate((px(t0) + px(t1)) / 2, H - T - B - 6);
-    x.rotate(-Math.PI / 2);
-    x.fillStyle = '#c0caf5'; x.font = '11px monospace'; x.textAlign = 'right';
-    x.fillText(lab, 0, 4);
-    x.restore();
+const BANDS = [[0, -3, '#7dcfff', 'plates'], [-3, -4.5, '#e0af68', 'columns'], [-4.5, -6, '#ff9e64', 'needles'], [-6, -10, '#e0af68', 'columns'], [-10, -12, '#7dcfff', 'plates'], [-12, -22, '#bb9af7', 'plates and stars'], [-22, -30, '#9ece6a', 'mixed prisms']];
+const M = { l: 44, r: 10, t: 12, b: 30 };
+const chartView = Lab.stage($('chart'), 1, (x, W, H) => {
+  const px = t => M.l - t / 30 * (W - M.l - M.r), py = h => M.t + (1 - h) * (H - M.t - M.b);
+  x.fillStyle = Lab.c.bg; x.fillRect(0, 0, W, H);
+  for (const [t0, t1, col, lab] of BANDS) {
+    const g = x.createLinearGradient(0, M.t, 0, H - M.b); g.addColorStop(0, col + '66'); g.addColorStop(1, col + '22');
+    x.fillStyle = g; x.fillRect(px(t0) + .5, M.t, px(t1) - px(t0) - 1, H - M.t - M.b);
+    x.save(); x.translate((px(t0) + px(t1)) / 2, H - M.b - 10); x.rotate(-Math.PI / 2); x.fillStyle = Lab.c.ink; x.font = Lab.font(12); x.fillText(lab, 0, 4); x.restore();
   }
-  // humidity shading lines
-  x.fillStyle = '#787c99'; x.font = '11px monospace'; x.textAlign = 'right';
-  x.fillText('high', L - 6, py(0.9) + 4); x.fillText('mid', L - 6, py(0.5) + 4); x.fillText('low', L - 6, py(0.12) + 4);
-  x.textAlign = 'center';
-  for (const t of [0, -5, -10, -15, -20, -25, -30]) x.fillText(String(t), px(t), H - 10);
-  const { t, h } = settings();
-  x.strokeStyle = '#f7768e'; x.lineWidth = 2;
-  x.beginPath(); x.arc(px(t), py(h), 7, 0, Math.PI * 2); x.stroke();
-  x.beginPath(); x.moveTo(px(t) - 12, py(h)); x.lineTo(px(t) + 12, py(h)); x.moveTo(px(t), py(h) - 12); x.lineTo(px(t), py(h) + 12); x.stroke();
-  x.lineWidth = 1;
-}
-function drawStage(order, n, col) {
-  const c = $('stage'), x = c.getContext('2d');
-  x.clearRect(0, 0, c.width, c.height);
-  const size = 5.6, cx = c.width / 2, cy = c.height / 2;
-  x.fillStyle = col;
-  for (let i = 0; i < n && i < order.length; i++) {
-    const [q, r] = order[i];
-    const px = cx + size * Math.sqrt(3) * (q + r / 2);
-    const py = cy + size * 1.5 * r;
-    x.beginPath();
-    for (let k = 0; k < 6; k++) {
-      const a = Math.PI / 180 * (60 * k - 30);
-      const vx = px + size * 0.92 * Math.cos(a), vy = py + size * 0.92 * Math.sin(a);
-      if (k === 0) x.moveTo(vx, vy); else x.lineTo(vx, vy);
+  x.fillStyle = Lab.c.muted; x.font = Lab.font(12); x.textAlign = 'right'; x.fillText('damp', M.l - 8, py(.95)); x.fillText('dry', M.l - 8, py(.03));
+  x.textAlign = 'center'; for (const t of [0, -10, -20, -30]) x.fillText((t < 0 ? '−' : '') + Math.abs(t) + '°', px(t) - (t === -30 ? 8 : 0), H - 10); x.textAlign = 'left';
+  const { t, h } = settings(); x.strokeStyle = '#fff'; x.lineWidth = 2.5; x.shadowColor = '#000'; x.shadowBlur = 8; x.beginPath(); x.arc(px(t), py(h), 9, 0, 7); x.stroke(); x.shadowBlur = 0;
+});
+function drawChart() { chartView.redraw(); }
+/* The crystal. A plate-like habit is described by one arm: a list of strokes
+   [x0, y0, x1, y1, width, birth] growing outward along +x. The other eleven
+   half-arms are the same strokes mirrored and turned. */
+function armFor(reg, rng) {
+  const out = [], f = reg.family, h = reg.humidity, c60 = Math.cos(Math.PI / 3), s60 = Math.sin(Math.PI / 3);
+  const core = f === 'plate' ? .62 + h * .28 : f === 'stellar' ? .3 : f === 'dendrite' ? .15 : .07;
+  if (f === 'plate') return { out, core };
+  const n = f === 'stellar' ? 4 : f === 'dendrite' ? 8 : 17, w = f === 'stellar' ? .055 : f === 'dendrite' ? .03 : .017;
+  out.push([core * .6, 0, 1, 0, w, 0]);
+  for (let i = 0; i < n; i++) {
+    const x = core + (1 - core) * (i + .55 + rng() * .35) / n; if (x > .97) continue;
+    const room = Math.min(x * .5, (1 - x) * 1.05) * (f === 'stellar' ? .75 : .62 + rng() * .42);
+    out.push([x, 0, x + room * c60, room * s60, w * .72, x]);
+    if (f === 'fern' || (f === 'dendrite' && i % 2)) for (let j = 1; j < (f === 'fern' ? 5 : 3); j++) {
+      const q = j / (f === 'fern' ? 5 : 3), l = room * .34 * (1 - q * .7) * (.7 + rng() * .5), bx = x + room * q * c60, by = room * q * s60;
+      out.push([bx, by, bx + l, by, w * .45, x + room * q * .5]);
     }
-    x.closePath(); x.fill();
   }
+  return { out, core };
+}
+function hexPath(x, r) { x.beginPath(); for (let k = 0; k < 6; k++) x[k ? 'lineTo' : 'moveTo'](r * Math.cos(k * Math.PI / 3), r * Math.sin(k * Math.PI / 3)); x.closePath(); }
+let shape = null, growT = 0;
+const stageView = Lab.stage($('stage'), 1, (x, W) => {
+  if (!shape) return;
+  const { reg, arm, rods } = shape, R = W * .43, t = growT;
+  const bg = x.createRadialGradient(W / 2, W / 2, 0, W / 2, W / 2, W * .7); bg.addColorStop(0, '#1d3152'); bg.addColorStop(1, '#0b101c');
+  x.fillStyle = bg; x.fillRect(0, 0, W, W);
+  x.save(); x.translate(W / 2, W / 2); x.lineCap = 'round'; x.lineJoin = 'round';
+  if (rods) {
+    for (const r of rods) {
+      x.save(); x.rotate(r.a); const L = r.l * R * Math.min(1, t * 1.15), d = r.d * R;
+      const g = x.createLinearGradient(0, -d, 0, d); g.addColorStop(0, 'rgba(235,247,255,.92)'); g.addColorStop(.45, 'rgba(150,200,240,.4)'); g.addColorStop(1, 'rgba(214,236,255,.75)');
+      x.fillStyle = g; x.strokeStyle = 'rgba(240,250,255,.9)'; x.lineWidth = 1.2;
+      x.beginPath(); x.rect(-L, -d, L * 2, d * 2); x.fill(); x.stroke();
+      x.globalAlpha = .55; x.beginPath(); x.moveTo(-L, -d * .33); x.lineTo(L, -d * .33); x.moveTo(-L, d * .4); x.lineTo(L, d * .4); x.stroke(); x.globalAlpha = 1;
+      for (const e of [-1, 1]) {
+        x.beginPath(); x.ellipse(e * L, 0, d * .3, d, 0, 0, 7); x.fillStyle = 'rgba(226,243,255,.6)'; x.fill(); x.stroke();
+        if (r.hollow) { x.beginPath(); x.moveTo(e * L, -d * .6); x.lineTo(e * L * .35, 0); x.lineTo(e * L, d * .6); x.fillStyle = 'rgba(11,16,28,.45)'; x.fill(); }
+      }
+      x.restore();
+    }
+  } else {
+    x.rotate(-Math.PI / 2);
+    const cr = arm.core * R * Math.min(1, t * 1.6);
+    x.shadowColor = 'rgba(160,214,255,.7)'; x.shadowBlur = 10; x.strokeStyle = '#eaf6ff';
+    for (let k = 0; k < 6; k++) for (const m of [1, -1]) {
+      x.save(); x.rotate(k * Math.PI / 3); x.scale(1, m); x.shadowBlur = 0;
+      for (const [x0, y0, x1, y1, w, birth] of arm.out) {
+        const p = birth === 0 ? Math.max(0, Math.min(1, (t - x0) / (1 - x0))) : Math.max(0, Math.min(1, (t - birth) * 3.2)); if (p <= 0) continue;
+        x.lineWidth = Math.max(.8, w * R * 1.5); x.strokeStyle = 'rgba(132,190,236,.55)'; x.beginPath(); x.moveTo(x0 * R, y0 * R); x.lineTo((x0 + (x1 - x0) * p) * R, (y0 + (y1 - y0) * p) * R); x.stroke();
+        x.lineWidth = Math.max(.6, w * R * .55); x.strokeStyle = '#f1f9ff'; x.stroke();
+      }
+      x.restore();
+    }
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, cr || 1); g.addColorStop(0, 'rgba(236,248,255,.85)'); g.addColorStop(1, 'rgba(120,180,230,.5)');
+    hexPath(x, cr); x.fillStyle = g; x.fill(); x.lineWidth = 2; x.strokeStyle = '#f1f9ff'; x.stroke(); x.shadowBlur = 0;
+    if (cr > 20) { x.globalAlpha = .5; x.lineWidth = 1; for (const q of [.35, .62, .84]) { hexPath(x, cr * q); x.stroke(); } x.beginPath(); for (let k = 0; k < 6; k++) { x.moveTo(0, 0); x.lineTo(cr * Math.cos(k * Math.PI / 3), cr * Math.sin(k * Math.PI / 3)); } x.stroke(); x.globalAlpha = 1; }
+  }
+  x.restore();
+});
+function rodsFor(reg, rng) {
+  if (!['column', 'needle', 'prism'].includes(reg.family)) return null;
+  const n = reg.family === 'needle' ? 7 : reg.family === 'prism' ? 4 : 1, out = [];
+  for (let i = 0; i < n; i++) out.push({ a: reg.family === 'column' ? -.5 + rng() * .3 : rng() * Math.PI, l: reg.family === 'needle' ? .72 + rng() * .25 : reg.family === 'prism' ? .3 + rng() * .3 : .8, d: reg.family === 'needle' ? .022 : reg.family === 'prism' ? .12 : /Slender/.test(reg.label) ? .11 : .22, hollow: /Hollow/.test(reg.label) });
+  return out;
 }
 function update() {
-  const { t, h, seed } = settings();
-  const reg = regimeAt(t, h);
-  $('tempv').textContent = '−' + Math.abs(t).toFixed(1) + ' °C';
-  $('humv').textContent = reg.humName + ' (' + h.toFixed(2) + ')';
-  drawChart();
-  $('chartro').textContent = 'regime: ' + reg.label + '  ·  family: ' + reg.family;
-  $('ro').textContent = 'at ' + t.toFixed(1) + ' °C and ' + reg.humName + ' supersaturation → ' + reg.label;
-  if (anim) cancelAnimationFrame(anim);
-  const g = growCrystal(t, h, seed);
-  let n = 0;
-  const col = FAMCOL[reg.family] || '#7dcfff';
-  const tick = () => {
-    n = Math.min(g.order.length, n + 14);
-    drawStage(g.order, n, col);
-    $('stagero').textContent = 'grew ' + n + ' / ' + g.count + ' cells · seed ' + seed + ' · hash ' + g.hash;
-    if (n < g.order.length) anim = requestAnimationFrame(tick);
-  };
-  tick();
+  const { t, h, seed } = settings(), reg = regimeAt(t, h), rng = mulberry32(seed);
+  $('tempv').textContent = (t < 0 ? '−' : '') + Math.abs(t).toFixed(1) + ' °C';
+  $('humv').textContent = reg.humName === 'mid' ? 'medium' : reg.humName;
+  $('chartro').textContent = ''; $('stagero').textContent = reg.label + '.';
+  $('ro').textContent = 'At ' + (t < 0 ? '−' : '') + Math.abs(t).toFixed(1) + ' °C in ' + ({ low: 'dry', mid: 'fairly damp', high: 'very damp' })[reg.humName] + ' air: ' + reg.label.toLowerCase();
+  shape = { reg, arm: armFor(reg, rng), rods: rodsFor(reg, rng) }; growT = Lab.reduced ? 1.4 : 0;
+  drawChart(); stageView.redraw();
 }
+Lab.loop(dt => { if (growT < 1.4) { growT += dt * .55; stageView.redraw(); } });
+let picking = false;
+function pick(e) { const c = $('chart'), b = c.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top; $('temp').value = -Math.min(30, Math.max(0, (px - M.l) / (b.width - M.l - M.r) * 30)); $('hum').value = 100 * (1 - Math.min(1, Math.max(0, (py - M.t) / (b.height - M.t - M.b)))); update(); }
+$('chart').addEventListener('pointerdown', e => { picking = true; pick(e); }); $('chart').addEventListener('pointermove', e => { if (picking && e.buttons) pick(e); }); window.addEventListener('pointerup', () => { picking = false; });
 let debounce = null;
 const sched = () => { clearTimeout(debounce); debounce = setTimeout(update, 120); };
 $('temp').addEventListener('input', sched);

@@ -1,13 +1,20 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Signaling — a code invented from nothing</title>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 <style>
-body{font-family:system-ui,sans-serif;background:#101418;color:#e8e4da;margin:2em auto;max-width:44em;padding:0 1em;line-height:1.5}
-button{background:#1d2733;color:#e8e4da;border:1px solid #3a4a5c;border-radius:6px;padding:.35em .8em;margin-right:.4em;cursor:pointer}
-button[aria-pressed="true"]{background:#2e4a3a}
-pre{background:#0a0e12;padding:1em;border-radius:8px;overflow-x:auto}
-h1{font-size:1.4em} .dim{color:#9aa5b1}
-</style></head><body>
+.stage { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); gap: 18px; align-items: start; }
+.big { font-size: 34px; font-weight: 650; color: var(--pip-accent); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stage h3 { margin: 0 0 2px; font-size: 14px; } .stage p { margin: 0 0 8px; font-size: 13px; color: var(--pip-muted); }
+@media (max-width: 700px) { .stage { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body class="pip-shell-ready">
+<div class="wrap">
 <h1>Signaling — a code invented from nothing</h1>
 <p>Two learners who share no language play Lewis's signaling game.
 The <b>sender</b> sees one of 8 referents and sends one signal.
@@ -16,14 +23,19 @@ Both are rewarded only when the receiver is right, and both learn
 the same way: a choice that paid gets heavier, and choices are drawn
 in proportion to their weight. Nobody tells them what any signal
 means. Watch the success rate climb — or not.</p>
-<p>
-<button data-v="8">8 signals</button>
-<button data-v="4">4 signals</button>
-<button data-v="1">1 signal (no channel)</button>
-<button data-v="16">16 signals</button>
-</p>
-<pre id="readout">press a signal count to start</pre>
-<pre id="map"></pre>
+<div class="card">
+  <div class="controls pip-seg" id="pick" role="group" aria-label="How many words they may use">
+    <button type="button" data-v="8">8 words</button><button type="button" data-v="4">Only 4 words</button><button type="button" data-v="1">Just 1 word</button><button type="button" data-v="16">16 words</button>
+  </div>
+  <div class="stage">
+    <canvas id="net" role="img" aria-label="Lines from each thing, to the word the speaker uses, to what the listener picks"></canvas>
+    <div>
+      <h3>How often the listener gets it right</h3><div class="big" id="rate">0%</div><p id="say"></p>
+      <canvas id="curve" role="img" aria-label="Success rate over rounds played"></canvas>
+      <div class="controls"><button type="button" id="again">Start over with two new learners</button></div><p class="ro" id="readout"></p>
+    </div>
+  </div>
+</div>
 <h2>What the sweep found (20 seeds, 20,000 rounds each)</h2>
 <p><b>P1 HELD, narrowly.</b> With 8 signals for 8 referents, mean
 success in the final 1,000 rounds was <b>0.8276</b> against a
@@ -56,6 +68,8 @@ deterministic code beat the live pair (full: 0.8938 frozen vs
 learners still carry.</p>
 <p class="dim">Core: signaling-core.mjs, shared by this page, the
 harness (12 tests) and the sweep. Offline, single file.</p>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // Lewis signaling game core — pure logic, no DOM.
 // Sender sees referent t in [0,M), sends signal s in [0,V).
@@ -128,35 +142,86 @@ function median(xs) {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 function mean(xs) { return xs.reduce((a, b) => a + b, 0) / xs.length; }
-
-let V = 8, timer = null, state = null;
-function start(v) {
-  V = v;
-  if (timer) clearInterval(timer);
-  const pair = makePair(TUNE.M, V);
-  state = { pair, round: 0, successes: 0, rand: mulberry32(1) };
-  timer = setInterval(tick, 30);
-}
-function tick() {
-  const rand = mulberry32(1000 + state.round);
-  for (let k = 0; k < 200; k++) {
-    const t = Math.floor(rand() * TUNE.M);
-    const s = choose(state.pair.sender[t], rand, TUNE.epsilon);
-    const a = choose(state.pair.receiver[s], rand, TUNE.epsilon);
-    const reward = a === t ? 1 : 0;
-    state.pair.sender[t][s] += reward;
-    state.pair.receiver[s][a] += reward;
-    state.successes += reward; state.round++;
-  }
-  const sm = senderMap(state.pair), rm = receiverMap(state.pair);
-  document.getElementById("readout").textContent =
-    `signals ${V}  round ${state.round}  success ${(state.successes / state.round).toFixed(3)}  frozen code ${frozenCodeSuccess(state.pair).toFixed(3)}`;
-  document.getElementById("map").textContent =
-    "referent -> signal -> receiver reads\n" +
-    sm.map((s, t) => `  ${t} -> s${s} -> ${rm[s]}${rm[s] === t ? "  ok" : ""}`).join("\n");
-  if (state.round >= 20000) clearInterval(timer);
-}
-document.querySelectorAll("button").forEach(b =>
-  b.addEventListener("click", () => start(parseInt(b.dataset.v, 10))));
 </script>
-</body></html>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, C = Lab.c, M = TUNE.M, END = 20000;
+  var WORDS = ['ba', 'ki', 'zu', 'mo', 'te', 'lar', 'pip', 'wen', 'dro', 'fi', 'gup', 'sha', 'nol', 'ix', 'yo', 'cha'];
+  var HUES = ['#e4a853', '#7dcfff', '#9ece6a', '#f7768e', '#bb9af7', '#ff9e64', '#73daca', '#f2e9d8'];
+  var V = 8, seed = 1, st;
+  function fresh() { st = { pair: makePair(M, V), round: 0, recent: [], curve: [], rand: mulberry32(seed) }; }
+  fresh();
+  function thing(ctx, i, x, y, r) {
+    ctx.fillStyle = HUES[i]; ctx.beginPath();
+    var n = [0, 3, 4, 5, 6, 4, 10, 8][i];
+    if (!n) ctx.arc(x, y, r * .9, 0, 7);
+    else for (var j = 0; j < n; j++) {
+      var a = j / n * Math.PI * 2 - Math.PI / 2 + (i === 5 ? Math.PI / 4 : 0), q = i === 6 || i === 7 ? (j % 2 ? r * .48 : r * 1.1) : r;
+      ctx[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  var net = Lab.stage($('net'), function (w) { return w < 480 ? 1.15 : .84; }, function (ctx, W, H) {
+    ctx.clearRect(0, 0, W, H);
+    var T = 34, X0 = W * .1, X1 = W * .5, X2 = W * .9, r = Math.min(15, W * .032);
+    var yT = function (i) { return T + 14 + (i + .5) * (H - T - 18) / M; }, yS = function (i) { return T + 14 + (i + .5) * (H - T - 18) / V; };
+    ctx.font = Lab.font(12, 600); ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('it sees', X0, 14); ctx.fillText('it says', X1, 14); ctx.fillText('they pick', X2, 14);
+    function wires(mat, xa, ya, xb, yb, colourByRow) {
+      mat.forEach(function (row, i) {
+        var sum = row.reduce(function (a, b) { return a + b; }, 0);
+        row.forEach(function (w, j) {
+          var p = w / sum; if (p < .06) return;
+          ctx.globalAlpha = Math.min(1, p * p + .05); ctx.lineWidth = .5 + p * 5; ctx.strokeStyle = HUES[colourByRow ? i : j];
+          ctx.beginPath(); ctx.moveTo(xa, ya(i)); ctx.bezierCurveTo((xa + xb) / 2, ya(i), (xa + xb) / 2, yb(j), xb, yb(j)); ctx.stroke();
+        });
+      });
+      ctx.globalAlpha = 1;
+    }
+    wires(st.pair.sender, X0 + r + 4, yT, X1 - 24, yS, true);
+    wires(st.pair.receiver, X1 + 24, yS, X2 - r - 4, yT, false);
+    var sm = senderMap(st.pair), rm = receiverMap(st.pair);
+    for (var s = 0; s < V; s++) {
+      var used = sm.indexOf(s) >= 0;
+      ctx.fillStyle = used ? '#2a3247' : '#171b26'; ctx.beginPath(); ctx.roundRect(X1 - 24, yS(s) - Math.min(12, H / V / 2.6), 48, Math.min(24, H / V / 1.3), 7); ctx.fill();
+      ctx.fillStyle = used ? C.ink : '#5d667c'; ctx.font = Lab.font(V > 8 ? 11 : 13, 650); ctx.fillText(WORDS[s], X1, yS(s) + .5);
+    }
+    for (var t = 0; t < M; t++) {
+      thing(ctx, t, X0, yT(t), r);
+      var ok = rm[sm[t]] === t; ctx.globalAlpha = ok ? 1 : .25; thing(ctx, t, X2, yT(t), r); ctx.globalAlpha = 1;
+    }
+  });
+  var curve = Lab.stage($('curve'), .55, function (ctx, W, H) {
+    var L = 38, B = 22, Y = function (v) { return 8 + (1 - v) * (H - B - 8); }, X = function (r) { return L + r / END * (W - L - 4); };
+    ctx.clearRect(0, 0, W, H); ctx.font = Lab.font(11); ctx.textBaseline = 'middle';
+    [0, .5, 1].forEach(function (v) { ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W, Y(v)); ctx.stroke(); ctx.fillStyle = C.muted; ctx.textAlign = 'right'; ctx.fillText(v * 100 + '%', L - 6, Y(v)); });
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = C.pink; ctx.beginPath(); ctx.moveTo(L, Y(1 / M)); ctx.lineTo(W, Y(1 / M)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.textAlign = 'right'; ctx.fillStyle = C.pink; ctx.fillText('pure guessing', W - 4, Y(1 / M) - 9);
+    ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.beginPath(); st.curve.forEach(function (d, i) { ctx[i ? 'lineTo' : 'moveTo'](X(d[0]), Y(d[1])); }); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = C.muted; ctx.textAlign = 'left'; ctx.fillText('rounds played', L, H - 8);
+  });
+  function play(n) {
+    for (var q = 0; q < n && st.round < END; q++) {
+      var t = Math.floor(st.rand() * M), s = choose(st.pair.sender[t], st.rand, TUNE.epsilon), a = choose(st.pair.receiver[s], st.rand, TUNE.epsilon), ok = a === t ? 1 : 0;
+      st.pair.sender[t][s] += ok; st.pair.receiver[s][a] += ok; st.round++;
+      st.recent.push(ok); if (st.recent.length > 1000) st.recent.shift();
+      if (st.round % 100 === 0) st.curve.push([st.round, mean(st.recent)]);
+    }
+  }
+  function draw() {
+    var r = mean(st.recent.length ? st.recent : [0]), done = st.round >= END;
+    net.redraw(); curve.redraw();
+    $('rate').textContent = Math.round(r * 100) + '%';
+    $('say').textContent = V === 1 ? 'With one word there is nothing to say. They can only guess.' :
+      V === 4 ? (done ? 'Four words cannot name eight things. Half is the best any fixed code can do.' : 'Eight things have to share four words.') :
+      r > .75 ? 'They have a language. Nobody taught it to them.' : r > .35 ? 'Some words are starting to stick.' : 'At first it is just noise.';
+    $('readout').textContent = 'round ' + st.round.toLocaleString() + ' of 20,000 · words in use: ' + distinctSignals(st.pair);
+  }
+  var seg = Lab.seg($('pick'), function (v) { V = +v; fresh(); draw(); }); seg.set(V);
+  $('again').addEventListener('click', function () { seed++; fresh(); draw(); });
+  if (Lab.reduced) play(END); draw();
+  Lab.loop(function () { if (st.round < END) { play(st.round < 600 ? 5 : st.round < 4000 ? 20 : 70); draw(); } });
+})();
+</script>
+</body>
+</html>

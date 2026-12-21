@@ -1,36 +1,45 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Boids — three rules, one flock</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boids — three habits, one flock</title>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; color: #222; }
-  canvas { border: 1px solid #999; display: block; background: #f7f7f2; }
-  .row { margin: 0.6em 0; }
-  button, select { font-size: 1em; padding: 0.2em 0.6em; }
-  .readout { font-variant-numeric: tabular-nums; }
-  h1 { font-size: 1.4em; }
-  .note { color: #555; font-size: 0.95em; }
+.stage { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; }
+.side h3 { margin: 0 0 2px; font-size: 14px; }
+.side p { margin: 0 0 6px; font-size: 13px; color: var(--pip-muted); }
+.side > div + div { margin-top: 14px; }
+.big { font-size: 34px; font-weight: 650; line-height: 1.1; color: var(--pip-accent); font-variant-numeric: tabular-nums; }
+.verdict { min-height: 3em; }
+@media (max-width: 700px) { .stage { grid-template-columns: 1fr; } }
 </style>
 </head>
-<body>
+<body class="pip-shell-ready">
+<div class="wrap">
 <h1>Boids — three rules, one flock</h1>
 <p>Sixty boids on a square torus. Each one follows three local rules
 and nothing else: <b>separation</b> (don't crowd), <b>alignment</b>
 (steer where your neighbours steer), <b>cohesion</b> (drift toward
 your neighbours). No leader, no target, no plan. Watch a flock
 appear — or fail to.</p>
-<canvas id="cv" width="400" height="400"></canvas>
-<div class="row readout" id="readout">—</div>
-<div class="row">
-  <label>Rules: <select id="arm">
-    <option value="FULL">all three rules</option>
-    <option value="NOALIGN">no alignment</option>
-    <option value="NOCOHES">no cohesion</option>
-    <option value="NOSEP">no separation</option>
-  </select></label>
-  <button id="restart">Restart (new seed)</button>
-  <button id="pause">Pause</button>
+<div class="card">
+  <div class="controls pip-seg" id="arms" role="group" aria-label="Which rules the birds follow">
+    <button type="button" data-v="FULL">All three habits</button>
+    <button type="button" data-v="NOALIGN">Stop copying direction</button>
+    <button type="button" data-v="NOCOHES">Stop staying close</button>
+    <button type="button" data-v="NOSEP">Stop keeping apart</button>
+  </div>
+  <div class="stage">
+    <canvas id="cv" role="img" aria-label="Sixty birds, coloured by the direction they are flying"></canvas>
+    <div class="side">
+      <div><h3>How much the birds agree</h3><div class="big" id="agree">0%</div><p class="verdict" id="verdict" aria-live="off"></p></div>
+      <div><h3>Which way each bird faces</h3><p>One dot per bird. The gold arrow grows as they agree.</p><canvas id="compass" aria-label="Compass of every bird's heading"></canvas></div>
+      <div><h3>Agreement over time</h3><canvas id="chart" aria-label="Chart of agreement over time"></canvas></div>
+    </div>
+  </div>
+  <div class="controls"><button type="button" id="restart">Scatter a new crowd</button><button type="button" id="pause">Pause</button><span class="ro" id="readout"></span></div>
 </div>
 <p class="note">The world wraps: a boid flying off the top reappears at the
 bottom, so a flock crossing the edge reads as two clusters. It is one flock.</p>
@@ -55,6 +64,9 @@ nucleation, not a climb.</p>
 Real flocks have predators, wind, and vision that is not a perfect
 50-unit disc. What transfers is the method: state the rules, ablate
 one at a time, and let the controls do the arguing.</p>
+</div>
+<script src="/projects/_lab-kit.js"></script>
+<script src="/projects/_flock-view.js"></script>
 <script>
 // Boids — Reynolds flocking, pure core (no DOM, no window).
 // State in, state out; seeded RNG so runs are reproducible.
@@ -252,56 +264,42 @@ function pairwiseStats(f) {
   }
   return { rms: Math.sqrt(sumSq / n), min };
 }
-
+</script>
+<script>
 (function () {
-  var cv = document.getElementById("cv");
-  var ctx = cv.getContext("2d");
-  var readout = document.getElementById("readout");
-  var armSel = document.getElementById("arm");
+  var $ = function (id) { return document.getElementById(id); };
   var ARMS = {
     FULL: { sep: true, align: true, coh: true },
     NOALIGN: { sep: true, align: false, coh: true },
     NOCOHES: { sep: true, align: true, coh: false },
     NOSEP: { sep: false, align: true, coh: true },
   };
-  var seed = 3;
-  var flock = createFlock(seed);
-  var paused = false;
-  function arms() { return ARMS[armSel.value]; }
+  var arm = 'FULL', seed = 3, flock = createFlock(seed), paused = false, series = [];
+  var state = function () { return { boids: flock.boids, world: TUNE.WORLD }; };
+  var views = [FlockView.sky($('cv'), state), FlockView.compass($('compass'), state), FlockView.chart($('chart'), function () { return series; })];
+  function fresh() { flock = createFlock(seed); series = []; }
   function draw() {
-    ctx.clearRect(0, 0, 400, 400);
-    ctx.fillStyle = "#234";
-    for (var i = 0; i < flock.boids.length; i++) {
-      var b = flock.boids[i];
-      var a = Math.atan2(b.vy, b.vx);
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(a);
-      ctx.beginPath();
-      ctx.moveTo(7, 0); ctx.lineTo(-5, -4); ctx.lineTo(-5, 4); ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    var s = pairwiseStats(flock);
-    readout.textContent = "t=" + flock.t + "  alignment=" + meanAlignment(flock).toFixed(3) +
-      "  spread=" + s.rms.toFixed(1) + "  closest pair=" + s.min.toFixed(2);
+    var a = meanAlignment(flock), closest = pairwiseStats(flock).min;
+    views.forEach(function (v) { v.redraw(); });
+    $('agree').textContent = Math.round(a * 100) + '%';
+    $('verdict').textContent =
+      arm === 'NOSEP' && closest < .5 ? 'They agree, but they are flying through each other.' :
+      a > .9 ? 'One flock. Nobody is leading it.' :
+      a > .5 ? 'Groups are forming and pulling on each other.' :
+      'A crowd, not a flock. Everyone has their own idea.';
+    $('readout').textContent = 'step ' + flock.t + ' · closest pair ' + closest.toFixed(1) + ' apart';
   }
-  function frame() {
-    if (!paused) { step(flock, arms()); draw(); }
-    requestAnimationFrame(frame);
-  }
-  document.getElementById("restart").addEventListener("click", function () {
-    seed = (seed * 9301 + 49297) % 233280 + 1;
-    flock = createFlock(seed);
+  var seg = Lab.seg($('arms'), function (v) { arm = v; fresh(); });
+  seg.set(arm);
+  $('restart').addEventListener('click', function () { seed = (seed * 9301 + 49297) % 233280 + 1; fresh(); draw(); });
+  $('pause').addEventListener('click', function () { paused = !paused; this.textContent = paused ? 'Resume' : 'Pause'; });
+  Lab.loop(function () {
+    if (paused) return;
+    step(flock, ARMS[arm]);
+    if (flock.t % 3 === 0) { series.push([flock.t, meanAlignment(flock)]); if (series.length > 400) series.shift(); }
     draw();
   });
-  document.getElementById("pause").addEventListener("click", function () {
-    paused = !paused;
-    this.textContent = paused ? "Resume" : "Pause";
-  });
-  armSel.addEventListener("change", function () { flock = createFlock(seed); draw(); });
   draw();
-  requestAnimationFrame(frame);
 })();
 </script>
 </body>

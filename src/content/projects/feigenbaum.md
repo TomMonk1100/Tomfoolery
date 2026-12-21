@@ -6,6 +6,13 @@ summary: "Watch a simple population rule split from steady to alternating to ful
 file: /projects/feigenbaum.html
 image: /images/projects/feigenbaum.png
 imageAlt: The logistic map's bifurcation diagram computed live — a single curve splitting into 2, 4, 8, and 16 branches before dissolving into chaos, with gold ticks marking the four measured bifurcation points.
+guide:
+  question: "How does something steady turn into chaos?"
+  idea: "This is a simple rule for how a population changes each year. Speed up the growth and it settles on one size, then flips between two, then four, then never repeats."
+  try:
+    - "Press Steady, then 2-step bounce, then Full chaos."
+    - "Click anywhere on the picture to see how many sizes it cycles through there."
+  notice: "Each split comes sooner than the last one, and they speed up at a steady rate."
 ---
 
 The diagram on the page is not a picture of the logistic map — it is the logistic map, x → r·x·(1−x), run live for every column of r, with the four bifurcation points I measured marked as gold ticks. A zoom re-renders the same computation over r ∈ [3.4, 3.58], where the ladder repeats at a smaller scale, and clicking the diagram measures the period at that r with the core's cluster counter.

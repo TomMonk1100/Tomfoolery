@@ -1,15 +1,22 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recamán — the walk that tries to come back</title>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 <style>
-body{font-family:system-ui,sans-serif;background:#101418;color:#e8e4da;margin:2em auto;max-width:44em;padding:0 1em;line-height:1.5}
-button{background:#1d2733;color:#e8e4da;border:1px solid #3a4a5c;border-radius:6px;padding:.35em .8em;margin-right:.4em;cursor:pointer}
-button[aria-pressed="true"]{background:#2e4a3a}
-canvas{background:#0a0e12;border-radius:8px;width:100%;height:auto;display:block;margin:1em 0}
-pre{background:#0a0e12;padding:1em;border-radius:8px;overflow-x:auto}
-h1{font-size:1.4em} .dim{color:#9aa5b1}
-</style></head><body>
+.say { font-size: 16px; margin: 0 0 10px; min-height: 1.6em; } .say b { color: var(--pip-accent); }
+.visit { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 4px; }
+.visit span { font: 600 12px/26px var(--pip-font-mono); text-align: center; border-radius: 6px; background: #0f131c; color: #5d667c; transition: background-color .3s, color .3s; }
+.visit span.on { background: rgba(228,168,83,.2); color: #f0c98a; } .visit span.now { background: var(--pip-accent); color: #141720; }
+.visit span.miss { outline: 2px solid var(--pip-pink, #f7768e); color: #f7768e; }
+.card h3 { margin: 0 0 8px; font-size: 14px; }
+</style>
+</head>
+<body class="pip-shell-ready">
+<div class="wrap">
 <h1>Recamán — the walk that tries to come back</h1>
 <p><strong>Explain it like I am 5:</strong> imagine a number line and
 a walker standing on 0. At step 1 the walker tries to hop 1 place
@@ -35,16 +42,15 @@ drawn from the old number to the new one, alternating above and
 below the line; an arc's width is the size of the step, so the arcs
 grow as <i>n</i> grows. Watch how the walk lives small for long
 stretches, pressed against the low numbers, then leaps.</p>
-<p>
-<button data-n="100">first 100 steps</button>
-<button data-n="1000">first 1,000</button>
-<button data-n="10000">first 10,000</button>
-<button id="play">pause</button>
-<button id="step">step</button>
-<button id="reset">reset</button>
-</p>
-<canvas id="cv" width="704" height="360"></canvas>
-<pre id="readout">starting…</pre>
+<div class="card">
+  <div class="controls pip-seg" id="pick" role="group" aria-label="How long a walk">
+    <button type="button" data-v="65">First 65 hops</button><button type="button" data-v="400">400 hops</button><button type="button" data-v="10000">10,000 hops</button>
+  </div>
+  <p class="say" id="say"></p>
+  <canvas id="cv" role="img" aria-label="Arcs joining each number to the next one the walker lands on"></canvas>
+  <div class="controls"><button type="button" id="play" class="pip-primary">Pause</button><button type="button" id="step">One hop</button><button type="button" id="reset">Start again</button><label><input type="checkbox" id="snd"> play it as notes</label><span class="ro" id="readout"></span></div>
+</div>
+<div class="card"><h3>Numbers visited so far, from 1 to 60</h3><div class="visit" id="visit"></div></div>
 <h2>What the sweep found (n = 0..10,000, graded as written)</h2>
 <p><b>P1 HELD.</b> The core reproduces the hand-stepped a(0..24) —
 0, 1, 3, 6, 2, 7, 13, 20, 12, 21, 11, 22, 10, 23, 9, 24, 8, 25, 43,
@@ -80,6 +86,8 @@ the smallest case this run leaves open.</p>
 harness (57 tests) and the sweep. Predictions pre-committed in
 predictions-draft.md; sweep-recaman.json carries the numbers.
 Offline, single file.</p>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // Recaman's sequence — one core serving harness, sweep, render (I-010).
 // a(0)=0; a(n) = a(n-1)-n if positive and unseen, else a(n-1)+n.
@@ -122,78 +130,77 @@ function firstDuplicate(a) {
   }
   return null;
 }
-
-const cv = document.getElementById("cv");
-const ctx = cv.getContext("2d");
-const readout = document.getElementById("readout");
-const W = 704, H = 360, MID = H / 2;
-let N = 10000, a = recamanSet(N), k = 0, timer = null, playing = false;
-
-function maxOf(arr) { let m = 0; for (const v of arr) if (v > m) m = v; return m; }
-let maxV = maxOf(a);
-
-function stats(upto) {
-  const seen = new Set();
-  for (let i = 0; i <= upto; i++) seen.add(a[i]);
-  let sm = 1;
-  while (seen.has(sm)) sm++;
-  return { distinct: seen.size, smallestMissing: sm, has19: seen.has(19) };
-}
-
-function draw() {
-  ctx.clearRect(0, 0, W, H);
-  const sx = (W - 24) / maxV;
-  const X = v => 12 + v * sx;
-  ctx.strokeStyle = "#3a4a5c";
-  ctx.beginPath(); ctx.moveTo(8, MID); ctx.lineTo(W - 8, MID); ctx.stroke();
-  ctx.strokeStyle = "#d9a441";
-  ctx.lineWidth = 1;
-  for (let i = 1; i <= k; i++) {
-    const x0 = X(a[i - 1]), x1 = X(a[i]);
-    const cx = (x0 + x1) / 2, rx = Math.abs(x1 - x0) / 2;
-    if (rx < 0.5) continue;
-    const ry = Math.min(rx, MID - 8);
-    ctx.beginPath();
-    if (i % 2 === 1) ctx.ellipse(cx, MID, rx, ry, 0, Math.PI, 2 * Math.PI);
-    else ctx.ellipse(cx, MID, rx, ry, 0, 0, Math.PI);
-    ctx.stroke();
-  }
-  const s = stats(k);
-  readout.textContent =
-    `n ${k} of ${N}  a(n) ${a[k]}  distinct so far ${s.distinct}  smallest missing ${s.smallestMissing}\n` +
-    (s.has19 ? `19 has appeared` : (k >= N
-      ? `19: absent from all ${N + 1} terms — the smallest missing positive`
-      : `19: not yet — absent from the first ${k + 1} terms`));
-}
-
-function chunk() { return N <= 100 ? 1 : N <= 1000 ? 4 : 200; }
-function tick() {
-  k = Math.min(N, k + chunk());
-  draw();
-  if (k >= N) pause();
-}
-function play() {
-  if (timer) return;
-  playing = true;
-  document.getElementById("play").textContent = "pause";
-  timer = setInterval(tick, 30);
-}
-function pause() {
-  playing = false;
-  document.getElementById("play").textContent = "play";
-  if (timer) { clearInterval(timer); timer = null; }
-}
-function setN(n) {
-  pause();
-  N = n; a = recamanSet(N); maxV = maxOf(a); k = 0;
-  draw(); play();
-}
-document.querySelectorAll("button[data-n]").forEach(b =>
-  b.addEventListener("click", () => setN(parseInt(b.dataset.n, 10))));
-document.getElementById("play").addEventListener("click", () => (playing ? pause() : play()));
-document.getElementById("step").addEventListener("click", () => { pause(); tick(); });
-document.getElementById("reset").addEventListener("click", () => { pause(); k = 0; draw(); });
-draw();
-play();
 </script>
-</body></html>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, C = Lab.c;
+  var N, a, k, maxV, seen, playing = true, clock = 0, cells = [];
+  for (var i = 1; i <= 60; i++) { var s = document.createElement('span'); s.textContent = i; $('visit').appendChild(s); cells[i] = s; }
+  function load(n) { N = n; a = recamanSet(N); maxV = Math.max.apply(null, a); restart(); }
+  function restart() { k = 0; clock = 0; seen = new Set([0]); cells.forEach(function (c) { c.className = ''; }); if (view) view.redraw(); words(); }
+  var geo = function (W, H) { var sx = (W - 28) / maxV; return { X: function (v) { return 14 + v * sx; }, mid: H / 2 }; };
+  var colour = function (i) { var f = i / N; return 'hsl(' + (38 - f * 130 + 360) % 360 + ',' + 72 + '%,' + 66 + '%)'; };
+  function arc(ctx, W, H, i, alpha, width) {
+    var g = geo(W, H), x0 = g.X(a[i - 1]), x1 = g.X(a[i]), rx = Math.abs(x1 - x0) / 2; if (rx < .3) return;
+    var ry = Math.min(rx, g.mid - 10);
+    ctx.strokeStyle = colour(i); ctx.globalAlpha = alpha; ctx.lineWidth = width; ctx.beginPath();
+    ctx.ellipse((x0 + x1) / 2, g.mid, rx, ry, 0, i % 2 ? Math.PI : 0, i % 2 ? 2 * Math.PI : Math.PI); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  var view = null, layer = document.createElement('canvas'), painted = 0;
+  view = Lab.stage($('cv'), function (w) { return w < 560 ? .8 : .5; }, function (ctx, W, H) {
+    if (!a) return;
+    var dpr = ctx.canvas.width / W, L = layer.getContext('2d');
+    if (layer.width !== ctx.canvas.width || layer.height !== ctx.canvas.height || painted > k) { layer.width = ctx.canvas.width; layer.height = ctx.canvas.height; L.setTransform(dpr, 0, 0, dpr, 0, 0); painted = 0; }
+    var thin = N > 1000;
+    for (; painted < k; painted++) arc(L, W, H, painted + 1, thin ? .22 : N > 100 ? .5 : .85, thin ? .6 : N > 100 ? 1 : 1.8);
+    ctx.clearRect(0, 0, W, H);
+    var g = geo(W, H); ctx.strokeStyle = 'rgba(235,224,204,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(8, g.mid); ctx.lineTo(W - 8, g.mid); ctx.stroke();
+    ctx.drawImage(layer, 0, 0, W, H);
+    ctx.font = Lab.font(11); ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    var step = [10, 20, 50, 100, 500, 1000, 5000, 10000].filter(function (q) { return maxV / q <= 9; })[0] || 10000;
+    for (var v = 0; v <= maxV; v += step) { ctx.fillStyle = '#0c0f16cc'; ctx.fillRect(g.X(v) - 16, g.mid + 4, 32, 13); ctx.fillStyle = C.muted; ctx.fillText(v.toLocaleString(), g.X(v), g.mid + 5); }
+    if (k) arc(ctx, W, H, k, 1, 3);
+    var x = g.X(a[k]); ctx.fillStyle = '#fff'; ctx.shadowColor = C.gold; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(x, g.mid, 5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  });
+  var au, gain;
+  function note(v) {
+    if (!$('snd').checked || N > 400) return;
+    if (!au) { au = new (window.AudioContext || window.webkitAudioContext)(); gain = au.createGain(); gain.gain.value = .12; gain.connect(au.destination); }
+    if (au.state === 'suspended') au.resume();
+    var scale = [0, 2, 4, 7, 9], m = 45 + 12 * Math.floor((v % 25) / 5) + scale[v % 5], o = au.createOscillator(), e = au.createGain(), t = au.currentTime;
+    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(1, t + .015); e.gain.exponentialRampToValueAtTime(.0001, t + .5);
+    o.connect(e); e.connect(gain); o.start(t); o.stop(t + .55);
+  }
+  function hop() {
+    if (k >= N) return;
+    if (a[k] <= 60 && cells[a[k]]) cells[a[k]].classList.remove('now');
+    k++; seen.add(a[k]); if (cells[a[k]]) cells[a[k]].classList.add('on');
+  }
+  function words() {
+    var p = $('say'), end = k >= N, back = k && a[k] < a[k - 1];
+    if (cells[19]) cells[19].classList.toggle('miss', end && N >= 10000 && !seen.has(19));
+    if (end && N >= 10000) p.innerHTML = 'Ten thousand hops, 7,741 different numbers, and it still has not landed on <b>19</b>.';
+    else if (!k) p.innerHTML = 'The walker starts at 0. Hop 1 is one long, hop 2 is two long, and so on.';
+    else if (N > 100) p.innerHTML = 'Hop <b>' + k.toLocaleString() + '</b>. Each hop is one longer than the last, so the arcs keep growing.';
+    else p.innerHTML = 'Hop ' + k + ' is ' + k + ' long. ' + (back ? 'Going back lands on <b>' + a[k] + '</b>, which is new. It goes back.' :
+      'Going back would land on ' + (a[k - 1] - k) + (a[k - 1] - k <= 0 ? ', off the end of the line. ' : ', already visited. ') + 'So it leaps forward to <b>' + a[k] + '</b>.');
+    $('readout').textContent = 'standing on ' + a[k].toLocaleString() + ' · ' + (seen.size - 1).toLocaleString() + ' numbers visited';
+    $('play').textContent = end ? 'Play again' : playing ? 'Pause' : 'Play';
+  }
+  function show() { if (cells[a[k]]) cells[a[k]].classList.add('now'); view.redraw(); words(); }
+  var seg = Lab.seg($('pick'), function (v) { playing = true; load(+v); }); 
+  $('play').addEventListener('click', function () { if (k >= N) { restart(); playing = true; } else playing = !playing; words(); });
+  $('step').addEventListener('click', function () { playing = false; hop(); note(a[k]); show(); });
+  $('reset').addEventListener('click', function () { playing = true; restart(); });
+  seg.set(65); load(65); for (var z = 0; z < 14; z++) hop(); show();
+  Lab.loop(function (dt) {
+    if (!playing || k >= N) return;
+    clock += dt; var gap = N <= 100 ? .4 : N <= 1000 ? .05 : 0;
+    if (clock < gap) return; clock = 0;
+    for (var i = 0, n = N > 1000 ? 40 : 1; i < n; i++) hop();
+    note(a[k]); show();
+  });
+})();
+</script>
+</body>
+</html>

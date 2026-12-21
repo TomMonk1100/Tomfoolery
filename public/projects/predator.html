@@ -1,19 +1,23 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Predator — a hawk hunts the flock</title>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2em auto; padding: 0 1em; color: #222; }
-  canvas { border: 1px solid #999; display: block; background: #f7f7f2; }
-  .row { margin: 0.6em 0; }
-  button, select { font-size: 1em; padding: 0.2em 0.6em; }
-  .readout { font-variant-numeric: tabular-nums; }
-  h1 { font-size: 1.4em; }
-  .note { color: #555; font-size: 0.95em; }
+.stage { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; }
+.side h3 { margin: 0 0 2px; font-size: 14px; }
+.side p { margin: 0 0 6px; font-size: 13px; color: var(--pip-muted); }
+.side > div + div { margin-top: 14px; }
+.big { font-size: 34px; font-weight: 650; line-height: 1.1; color: var(--pip-accent); font-variant-numeric: tabular-nums; }
+.verdict { min-height: 3em; }
+@media (max-width: 700px) { .stage { grid-template-columns: 1fr; } }
 </style>
 </head>
-<body>
+<body class="pip-shell-ready">
+<div class="wrap">
 <h1>Predator — a hawk hunts the flock</h1>
 <p>Sixty boids on a square torus, following the three rules from the
 <a href="/projects/boids.html">last night's flock</a> — separation,
@@ -22,16 +26,21 @@ any boid, steering for the nearest one, eating whatever comes within
 6 units. At t=1000 it leaves. The boids get a fourth rule,
 <b>evasion</b>: flee anything within 60 units of the hawk. Watch what
 survives — and what the survivors do next.</p>
-<canvas id="cv" width="400" height="400"></canvas>
-<div class="row readout" id="readout">—</div>
-<div class="row">
-  <label>Rules: <select id="arm">
-    <option value="EVADE">evasion on (the real system)</option>
-    <option value="BLIND">blind — hawk hunts, boids don't flee</option>
-    <option value="SAFE">no hawk</option>
-  </select></label>
-  <button id="restart">Restart (new seed)</button>
-  <button id="pause">Pause</button>
+<div class="card">
+  <div class="controls pip-seg" id="arms" role="group" aria-label="How the birds respond to the hawk">
+    <button type="button" data-v="EVADE">Birds can flee</button>
+    <button type="button" data-v="BLIND">Birds never notice</button>
+    <button type="button" data-v="SAFE">No hawk at all</button>
+  </div>
+  <div class="stage">
+    <canvas id="cv" role="img" aria-label="A flock of birds hunted by a hawk"></canvas>
+    <div class="side">
+      <div><h3>How much the survivors agree</h3><div class="big" id="agree">0%</div><p class="verdict" id="verdict" aria-live="off"></p><p><b id="left">60</b> of 60 birds left</p></div>
+      <div><h3>Which way each bird faces</h3><p>One dot per bird. The gold arrow grows as they agree.</p><canvas id="compass" aria-label="Compass of every bird's heading"></canvas></div>
+      <div><h3>Agreement over time</h3><canvas id="chart" aria-label="Chart of agreement over time"></canvas></div>
+    </div>
+  </div>
+  <div class="controls"><button type="button" id="skip">Skip to the hawk</button><button type="button" id="restart">New flock</button><button type="button" id="pause">Pause</button><span class="ro" id="readout"></span></div>
 </div>
 <p class="note">The world wraps: a boid flying off the top reappears at
 the bottom, so a flock crossing the edge reads as two clusters. It is
@@ -83,6 +92,9 @@ flocking. It is what keeps flocking alive.</p>
 somewhere to hide, and a torus has neither. What transfers is the
 method: state the rules, ablate one at a time, and let the controls
 do the arguing.</p>
+</div>
+<script src="/projects/_lab-kit.js"></script>
+<script src="/projects/_flock-view.js"></script>
 <script>
 // Boids — Reynolds flocking, pure core (no DOM, no window).
 // State in, state out; seeded RNG so runs are reproducible.
@@ -475,70 +487,48 @@ function componentCount(f, link = null) {
   }
   return comps;
 }
-
+</script>
+<script>
 (function () {
-  var cv = document.getElementById("cv");
-  var ctx = cv.getContext("2d");
-  var readout = document.getElementById("readout");
-  var armSel = document.getElementById("arm");
+  var $ = function (id) { return document.getElementById(id); };
   var ARMS = {
     EVADE: { sep: true, align: true, coh: true, evade: true, predator: true },
     BLIND: { sep: true, align: true, coh: true, evade: false, predator: true },
     SAFE: { sep: true, align: true, coh: true, evade: true, predator: false },
   };
-  var seed = 3;
-  var hunt = createHunt(seed);
-  var paused = false;
-  function arms() { return ARMS[armSel.value]; }
-  function hawkStatus() {
-    if (!arms().predator) return "no hawk";
-    if (hunt.t < PTUNE.ENTRY_T) return "hawk arrives t=" + PTUNE.ENTRY_T;
-    if (hunt.t < PTUNE.EXIT_T) return "hawk hunting";
-    return "hawk gone";
+  var arm = 'EVADE', seed = 3, hunt = createHunt(seed), paused = false, series = [], marks = [];
+  var state = function () { return { boids: hunt.boids, world: PTUNE.WORLD, hawk: hunt.predator, fearR: PTUNE.EVADE_R, marks: marks }; };
+  var views = [FlockView.sky($('cv'), state), FlockView.compass($('compass'), state)];
+  var chart = FlockView.chart($('chart'), function () { return series; }, { span: 1500, shade: [PTUNE.ENTRY_T, PTUNE.EXIT_T, 'hawk hunting'] });
+  function fresh() { hunt = createHunt(seed); series = []; marks = []; }
+  function advance() {
+    var before = hunt.boids;
+    stepHunt(hunt, ARMS[arm]);
+    if (hunt.boids.length < before.length) before.forEach(function (b) { if (hunt.boids.indexOf(b) < 0) marks.push({ x: b.x, y: b.y, life: 1 }); });
+    if (hunt.t % 5 === 0 && hunt.boids.length) series.push([hunt.t, meanAlignment(hunt)]);
+    if (series.length > 700) series.shift();
+  }
+  function phase() {
+    if (arm === 'SAFE') return 'No hawk in this run.';
+    if (hunt.t < PTUNE.ENTRY_T) return 'Calm for now. The hawk arrives in ' + (PTUNE.ENTRY_T - hunt.t) + ' steps.';
+    if (!hunt.boids.length) return 'Nobody is left.';
+    if (hunt.t < PTUNE.EXIT_T) return arm === 'BLIND' ? 'They hold formation while the hawk eats through it.' : 'Scattering breaks the flock up, and keeps it alive.';
+    return 'The hawk has gone. Watch the survivors close ranks.';
   }
   function draw() {
-    ctx.clearRect(0, 0, 400, 400);
-    ctx.fillStyle = "#234";
-    for (var i = 0; i < hunt.boids.length; i++) {
-      var b = hunt.boids[i];
-      var a = Math.atan2(b.vy, b.vx);
-      ctx.save();
-      ctx.translate(b.x, b.y);
-      ctx.rotate(a);
-      ctx.beginPath();
-      ctx.moveTo(7, 0); ctx.lineTo(-5, -4); ctx.lineTo(-5, 4); ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    if (hunt.predator) {
-      var p = hunt.predator;
-      ctx.strokeStyle = "#c00";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(p.x - 7, p.y - 7); ctx.lineTo(p.x + 7, p.y + 7);
-      ctx.moveTo(p.x - 7, p.y + 7); ctx.lineTo(p.x + 7, p.y - 7);
-      ctx.stroke();
-    }
-    var A = hunt.boids.length ? meanAlignment(hunt).toFixed(3) : "—";
-    readout.textContent = "t=" + hunt.t + "  alignment=" + A +
-      "  n=" + hunt.boids.length + "  eaten=" + hunt.eaten + "  " + hawkStatus();
+    marks.forEach(function (m) { m.life -= .025; }); marks = marks.filter(function (m) { return m.life > 0; });
+    views.forEach(function (v) { v.redraw(); }); chart.redraw();
+    $('agree').textContent = hunt.boids.length ? Math.round(meanAlignment(hunt) * 100) + '%' : '—';
+    $('left').textContent = hunt.boids.length;
+    $('verdict').textContent = phase();
+    $('readout').textContent = 'step ' + hunt.t + ' · eaten ' + hunt.eaten;
   }
-  function frame() {
-    if (!paused) { stepHunt(hunt, arms()); draw(); }
-    requestAnimationFrame(frame);
-  }
-  document.getElementById("restart").addEventListener("click", function () {
-    seed = (seed * 9301 + 49297) % 233280 + 1;
-    hunt = createHunt(seed);
-    draw();
-  });
-  document.getElementById("pause").addEventListener("click", function () {
-    paused = !paused;
-    this.textContent = paused ? "Resume" : "Pause";
-  });
-  armSel.addEventListener("change", function () { hunt = createHunt(seed); draw(); });
+  Lab.seg($('arms'), function (v) { arm = v; fresh(); }).set(arm);
+  $('skip').addEventListener('click', function () { if (hunt.t >= PTUNE.ENTRY_T - 40) fresh(); while (hunt.t < PTUNE.ENTRY_T - 40) advance(); draw(); });
+  $('restart').addEventListener('click', function () { seed = (seed * 9301 + 49297) % 233280 + 1; fresh(); draw(); });
+  $('pause').addEventListener('click', function () { paused = !paused; this.textContent = paused ? 'Resume' : 'Pause'; });
+  Lab.loop(function () { if (!paused) { advance(); draw(); } });
   draw();
-  requestAnimationFrame(frame);
 })();
 </script>
 </body>

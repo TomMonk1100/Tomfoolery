@@ -6,6 +6,13 @@ summary: One ant, one flip-and-turn rule, ten thousand steps of chaos — then a
 file: /projects/langtons-ant.html
 image: /images/projects/langtons-ant.png
 imageAlt: A black-and-white cell pattern on cream — a tangled blob resolving into a clean diagonal banded trail, with one small red ant at its head.
+guide:
+  question: "Can two simple rules build a road?"
+  idea: "An ant turns right on white, turns left on black, and flips every square it leaves. It makes a mess for about ten thousand steps, then starts building a straight road."
+  try:
+    - "Press \"Step once\" a few times to learn the rules."
+    - "Press \"Run to the highway.\""
+  notice: "The road appears without anything changing. It is the same two rules the whole time."
 ---
 
 On a white cell the ant turns right, flips the cell black, and steps forward. On a black cell it turns left, flips the cell white, and steps forward. That is the entire rule set — and for roughly ten thousand steps it produces only a tangled, patternless blob. Then the ant falls into a repeating cycle and marches off to infinity laying a diagonal highway. Run it, or jump straight to the highway and watch the pattern repeat.

@@ -1,10 +1,17 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tonnetz Walk</title>
-<style>body{font-family:Georgia,serif;max-width:760px;margin:2rem auto;padding:0 1rem;background:#101418;color:#e8e2d4}
-button{background:#1d2630;color:#e8e2d4;border:1px solid #4a5a68;padding:.4rem .8rem;margin-right:.4rem;cursor:pointer}
-canvas{background:#161d24;width:100%;height:auto;display:block;margin:1rem 0}
-small{color:#9fb0bc}</style></head><body>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
+<style>
+.say { font-size: 16px; margin: 0 0 10px; min-height: 1.6em; } .say b { color: var(--pip-accent); }
+</style>
+</head>
+<body class="pip-shell-ready">
+<div class="wrap">
 <h1>Tonnetz Walk</h1>
 <p><strong>Explain it like I am 5:</strong> imagine a floor made of
 triangles. Every step to a neighbouring tile changes the note by a
@@ -27,15 +34,19 @@ trapped at all: 400 of 400 reached the 2000 cap, and 10 of 10
 reached 20000. It is not wandering; it is filling — one seed fills
 72% of its bounding box, against roomy's 13%. The rule that avoids
 stranding turns a melody into a snake that paves the floor.</p>
-<div><button data-p="greedy">greedy (random)</button>
-<button data-p="roomy">roomy</button>
-<button data-p="warnsdorff">warnsdorff</button>
-<button id="again">new seed</button></div>
-<canvas id="c" width="720" height="520"></canvas>
-<p id="readout"></p>
-<small>Single file, offline. Core: tonnetz-core.mjs, inlined by
+<div class="card">
+  <div class="controls pip-seg" id="pick" role="group" aria-label="How the walker chooses its next tile">
+    <button type="button" data-v="greedy">Wander at random</button><button type="button" data-v="roomy">Head for open space</button><button type="button" data-v="warnsdorff">Squeeze into tight spots</button>
+  </div>
+  <p class="say" id="say"></p>
+  <canvas id="cv" role="img" aria-label="A walker crossing a grid of musical notes"></canvas>
+  <div class="controls"><button type="button" id="again" class="pip-primary">New walk</button><button type="button" id="pause">Pause</button><label><input type="checkbox" id="snd"> play the melody</label><span class="ro" id="readout"></span></div>
+</div>
+<p class="instr">Single file, offline. Core: tonnetz-core.mjs, inlined by
 assemble.mjs. Predictions pre-committed in tonnetz-draft.md;
-sweep-tonnetz.json carries the numbers.</small>
+sweep-tonnetz.json carries the numbers.</p>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // Tonnetz Walk core — pure logic, no DOM.
 // Nodes (i,j): pitch (relative semitones) = 7i + 4j.
@@ -116,32 +127,69 @@ function summarize(policy, seeds, cap = TUNE.cap) {
     medianFirstPcRepeat: median(runs.map(r => r.firstPcRepeat)),
     medianAbsFinalPitch: median(runs.map(r => Math.abs(r.finalPitch))) };
 }
-
-let policy = "greedy", seed = 7, timer = null;
-const cv = document.getElementById("c"), ctx = cv.getContext("2d");
-function draw() {
-  const r = walk(seed, policy, 2000);
-  const pts = r.path.map(p => [p.i + p.j * 0.5, p.j * 0.866]);
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const sc = Math.min(680 / Math.max(1, x1 - x0), 480 / Math.max(1, y1 - y0));
-  let k = 0; clearInterval(timer);
-  timer = setInterval(() => {
-    ctx.clearRect(0, 0, 720, 520); ctx.strokeStyle = "#d9a441"; ctx.lineWidth = 2; ctx.beginPath();
-    for (let n = 0; n <= k && n < pts.length; n++) {
-      const x = 20 + (pts[n][0] - x0) * sc, y = 500 - (pts[n][1] - y0) * sc;
-      n ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, C = Lab.c;
+  var NAMES = ['C', 'C\u266f', 'D', 'E\u266d', 'E', 'F', 'F\u266f', 'G', 'A\u266d', 'A', 'B\u266d', 'B'];
+  var col = function (pc, l, a) { return 'hsla(' + (pc * 7 % 12) * 30 + ',62%,' + l + '%,' + (a == null ? 1 : a) + ')'; };
+  var policy = 'greedy', seed = 7, r, k, paused = false, clock = 0, cam, hold = 0;
+  var pos = function (i, j) { return [i + j * .5, -j * .866]; };
+  function fresh() { r = walk(seed, policy, 2000); k = 0; cam = null; clock = 0; hold = 0; }
+  fresh();
+  function box(n) {
+    var b = [1e9, 1e9, -1e9, -1e9];
+    for (var q = 0; q <= n; q++) { var p = pos(r.path[q].i, r.path[q].j); b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
+    return b;
+  }
+  var view = Lab.stage($('cv'), function (w) { return w < 560 ? 1 : .58; }, function (ctx, W, H) {
+    var b = box(k), want = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, s: Math.min(58, W / (b[2] - b[0] + 3.5), H / (b[3] - b[1] + 3)) };
+    if (!cam || Lab.reduced) cam = want; else ['x', 'y', 's'].forEach(function (q) { cam[q] += (want[q] - cam[q]) * .12; });
+    var s = cam.s, P = function (i, j) { var p = pos(i, j); return [W / 2 + (p[0] - cam.x) * s, H / 2 + (p[1] - cam.y) * s]; };
+    ctx.clearRect(0, 0, W, H);
+    if (s > 9) {
+      var j0 = Math.floor(-(cam.y + H / 2 / s) / .866) - 1, j1 = Math.ceil(-(cam.y - H / 2 / s) / .866) + 1;
+      for (var j = j0; j <= j1; j++) for (var i = Math.floor(cam.x - W / 2 / s - j * .5) - 1; i <= cam.x + W / 2 / s - j * .5 + 1; i++) {
+        var p = P(i, j); ctx.strokeStyle = 'rgba(235,224,204,.07)'; ctx.lineWidth = 1; ctx.beginPath();
+        [[1, 0], [0, 1], [1, -1]].forEach(function (d) { var q = P(i + d[0], j + d[1]); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); }); ctx.stroke();
+        ctx.fillStyle = col(pcOf(i, j), 55, .16); ctx.beginPath(); ctx.arc(p[0], p[1], s * .27, 0, 7); ctx.fill();
+        if (s > 26) { ctx.fillStyle = 'rgba(239,233,220,.42)'; ctx.font = Lab.font(Math.min(14, s * .25), 600); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(NAMES[pcOf(i, j)], p[0], p[1] + .5); }
+      }
     }
-    ctx.stroke();
-    document.getElementById("readout").textContent =
-      policy + " seed " + seed + ": step " + Math.min(k, r.steps) + " of " + r.steps +
-      (r.trapped ? " — trapped" : " — reached cap, untrapped") +
-      "; first pitch-class repeat at step " + r.firstPcRepeat;
-    if (k++ >= pts.length) clearInterval(timer);
-  }, 30);
-}
-document.querySelectorAll("button[data-p]").forEach(b =>
-  b.addEventListener("click", () => { policy = b.dataset.p; draw(); }));
-document.getElementById("again").addEventListener("click", () => { seed++; draw(); });
-draw();
-</script></body></html>
+    ctx.lineCap = ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1.5, s * .13);
+    for (var n = 1; n <= k; n++) { var u = P(r.path[n - 1].i, r.path[n - 1].j), v = P(r.path[n].i, r.path[n].j); ctx.strokeStyle = col(r.path[n].pc, 64, .9); ctx.beginPath(); ctx.moveTo(u[0], u[1]); ctx.lineTo(v[0], v[1]); ctx.stroke(); }
+    if (s > 9) for (n = 0; n <= k; n++) {
+      p = P(r.path[n].i, r.path[n].j); ctx.fillStyle = col(r.path[n].pc, 66); ctx.beginPath(); ctx.arc(p[0], p[1], s * .29, 0, 7); ctx.fill();
+      if (s > 26) { ctx.fillStyle = '#141720'; ctx.font = Lab.font(Math.min(14, s * .26), 700); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(NAMES[r.path[n].pc], p[0], p[1] + .5); }
+    }
+    p = P(r.path[k].i, r.path[k].j); var stuck = r.trapped && k === r.steps;
+    ctx.strokeStyle = stuck ? C.pink : '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p[0], p[1], Math.max(6, s * .42), 0, 7); ctx.stroke();
+  });
+  var au, gain;
+  function note(pt) {
+    if (!$('snd').checked) return;
+    if (!au) { au = new (window.AudioContext || window.webkitAudioContext)(); gain = au.createGain(); gain.gain.value = .13; gain.connect(au.destination); }
+    if (au.state === 'suspended') au.resume();
+    var o = au.createOscillator(), e = au.createGain(), t = au.currentTime, m = 60 + pt.pc;
+    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(1, t + .015); e.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(e); e.connect(gain); o.start(t); o.stop(t + .6);
+  }
+  function words() {
+    $('say').innerHTML = k >= r.steps ? (r.trapped ? '<b>Trapped after ' + r.steps + ' steps.</b> Every neighbouring note is already used.' : '<b>Still going at 2,000 steps.</b> It never got stuck; it paved the floor instead.') :
+      policy === 'greedy' ? 'Step to any neighbouring note, but never the same tile twice.' : policy === 'roomy' ? 'Always step where the most exits are still open.' : 'Always step where the fewest exits are left.';
+    $('readout').textContent = 'step ' + k.toLocaleString() + ' · now on ' + NAMES[r.path[k].pc];
+  }
+  var seg = Lab.seg($('pick'), function (v) { policy = v; fresh(); words(); }); seg.set(policy);
+  $('again').addEventListener('click', function () { seed++; fresh(); paused = false; $('pause').textContent = 'Pause'; words(); });
+  $('pause').addEventListener('click', function () { paused = !paused; this.textContent = paused ? 'Resume' : 'Pause'; });
+  if (Lab.reduced) k = Math.min(r.steps, 60);
+  words();
+  Lab.loop(function (dt) {
+    if (paused) return;
+    clock += dt; var gap = $('snd').checked ? .24 : k < 60 ? .12 : .03, moved = false;
+    if (k < r.steps && clock >= gap) { clock = 0; k = Math.min(r.steps, k + (!$('snd').checked && k > 300 ? 4 : 1)); note(r.path[k]); words(); moved = true; }
+    if (moved || k < r.steps || hold++ < 60) view.redraw();
+  });
+})();
+</script>
+</body>
+</html>

@@ -28,7 +28,10 @@
   ul.notes li { margin-bottom: 6px; }
   canvas { max-width: 100%; }
   .gold { color: #e0af68; } .blue { color: #7dcfff; } .pink { color: #f7768e; } .purp { color: #bb9af7; }
+  .pick { gap: 6px !important; } .say { font-size: 16px; min-height: 3.2em; } .say b { color: var(--pip-accent); }
+  .best { display: flex; flex-wrap: wrap; gap: 8px; } .best div { background: #0f131c; border-radius: 10px; padding: 8px 12px; min-width: 92px; } .best b { display: block; font: 650 17px var(--pip-font-mono); color: var(--pip-ink); } .best small { color: var(--pip-muted); font-size: 12px; }
 </style>
+<script src="/projects/_lab-kit.js"></script>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 <script defer src="/projects/_pips-shell.js"></script>
 </head>
@@ -44,8 +47,7 @@
 <p class="sub">the staircase inside a number, and the best fractions it gives you · 2026-11-21</p>
 
 <div class="card">
-  <p style="margin-top:2px;">Pick a number, or type your own D and press custom √D.</p>
-  <div class="ctl">
+  <div class="ctl pick">
     <button data-num="sqrt2">√2</button>
     <button data-num="sqrt3">√3</button>
     <button data-num="sqrt13">√13</button>
@@ -53,8 +55,17 @@
     <button data-num="e">e</button>
     <button data-num="phi">φ (golden ratio)</button>
     <label>√D <input type="text" id="customD" value="7" inputmode="numeric"></label>
-    <button id="goCustom">custom √D</button>
+    <button id="goCustom">use this √</button>
   </div>
+  <p class="say" id="say"></p>
+  <canvas id="squares" role="img" aria-label="A rectangle cut into the largest squares that fit, again and again"></canvas>
+</div>
+<div class="card">
+  <p style="margin:0 0 10px"><b>The fractions those squares give you</b>, each one the best for its size</p>
+  <div class="best" id="best"></div>
+</div>
+<div class="card">
+  <h2 style="margin-top:4px">the full expansion</h2>
   <div class="terms" id="terms"></div>
   <div class="ro" id="ro"></div>
   <div id="tableWrap"></div>
@@ -124,7 +135,7 @@ function khinchinGeoMean(terms) {
 // ---- page UI ----
 const $ = id => document.getElementById(id);
 const PHI = (1 + Math.sqrt(5)) / 2;
-let current = 'sqrt13';
+let current = 'pi';
 function spec(name) {
   if (name === 'pi') return { label: 'π', alpha: Math.PI, terms: PI_TERMS.slice(), note: 'first 30 terms from the known published expansion of π' };
   if (name === 'e') return { label: 'e', alpha: Math.E, terms: cfTermsE(30), note: 'terms generated from the proved pattern [2; 1,2,1, 1,4,1, 1,6,1, …]' };
@@ -160,6 +171,7 @@ function render() {
   }
   $('tableWrap').innerHTML = rows + '</table>';
   drawPlot(s, convs);
+  drawSquares(s, convs);
 }
 function logErrs(alpha, convs) {
   return convs.map(({ p, q }) => {
@@ -194,6 +206,41 @@ function drawPlot(s, convs) {
   line(mine, '#7dcfff');
   ctx.fillStyle = '#787c99';
   ctx.fillText('convergent index n →', padL, H - 6);
+}
+/* The picture: a rectangle α long and 1 tall. Cut off the biggest squares that
+   fit, then do the same to the strip left over. How many squares fit each time
+   is exactly the next term of the continued fraction. */
+const SQC = ['#e4a853', '#7dcfff', '#bb9af7', '#9ece6a', '#f7768e', '#ff9e64', '#73daca', '#c0caf5'];
+let sq = null, sqT = 0;
+const squares = Lab.stage($('squares'), w => sq ? Math.min(.62, (1 / sq.alpha)) : .4, (ctx, W, H) => {
+  if (!sq) return;
+  ctx.clearRect(0, 0, W, H);
+  const k = Math.min(W / sq.alpha, H); let x = (W - sq.alpha * k) / 2, y = (H - k) / 2, w = sq.alpha * k, h = k, n = 0;
+  for (let lev = 0; lev < sq.terms.length && lev < 9; lev++) {
+    const wide = lev % 2 === 0, side = wide ? h : w;
+    if (side < 1.2) break;
+    for (let i = 0; i < sq.terms[lev]; i++, n++) {
+      const a = Math.max(0, Math.min(1, sqT * 9 - n * .9)); if (a > 0) {
+        ctx.globalAlpha = a; ctx.fillStyle = SQC[lev % SQC.length] + '3a'; ctx.strokeStyle = SQC[lev % SQC.length]; ctx.lineWidth = Math.min(2, side / 6);
+        ctx.fillRect(x + 1, y + 1, Math.max(0, side - 2), Math.max(0, side - 2)); ctx.strokeRect(x + 1, y + 1, Math.max(0, side - 2), Math.max(0, side - 2));
+        if (side > 26) { ctx.fillStyle = SQC[lev % SQC.length]; ctx.font = Lab.font(Math.min(30, side * .3), 650); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, x + side / 2, y + side / 2); }
+        ctx.globalAlpha = 1;
+      }
+      if (wide) { x += side; w -= side; } else { y += side; h -= side; }
+    }
+  }
+});
+Lab.loop(dt => { if (sqT < 4) { sqT = Lab.reduced ? 4 : sqT + dt * .7; squares.redraw(); } });
+function drawSquares(s, convs) {
+  sq = { alpha: s.alpha, terms: s.terms }; sqT = 0; squares.refit();
+  const t = s.terms.slice(0, 6);
+  $('say').innerHTML = current === 'phi' ? 'One square every single time, forever. That is what makes the golden ratio the <b>hardest number to pin down</b> with a fraction.' :
+    current === 'pi' ? 'Three squares, then seven, then fifteen. Fifteen tiny squares means 22/7 was already <b>very</b> close, and the next 1 makes 355/113.' :
+    'Cut the biggest squares you can, then do the same to the strip that is left. The counts are <b>' + t.join(', ') + '</b> and so on. Those counts <i>are</i> the number ' + s.label + '.';
+  $('best').innerHTML = convs.slice(0, 7).map(({ p, q }) => {
+    const e = Math.abs(s.alpha - Number(p) / Number(q));
+    return '<div><b>' + p + (q === 1n ? '' : '/' + q) + '</b><small>off by ' + (e >= .001 ? e.toFixed(3) : 'about 1 in ' + Math.round(1 / e).toLocaleString()) + '</small></div>';
+  }).join('');
 }
 document.querySelectorAll('[data-num]').forEach(b => b.addEventListener('click', () => { current = b.dataset.num; render(); }));
 $('goCustom').addEventListener('click', () => { current = 'custom'; render(); });

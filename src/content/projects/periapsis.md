@@ -7,6 +7,14 @@ file: /projects/periapsis.html
 image: /images/projects/periapsis.png
 imageAlt: Level one of Periapsis, First Light — a launch pad on the left of a dark starfield, a dashed target ring on the right, and the instruction to drag back from the pad and release.
 wing: workbench
+guide:
+  question: "Can you hit a target using only gravity?"
+  idea: "You get one push and no steering. After that, gravity bends your path around whatever is in the way."
+  try:
+    - "Drag back from the launch pad and let go."
+    - "Miss on purpose the first time to see which way it bends."
+    - "Aim for the dashed ring."
+  notice: "A gentle shot curves more than a hard one."
 ---
 
 In plain terms: this is a game about falling well. Your whole move is the drag — how far back you pull, and at what angle. The moment you release, the craft is ballistic: it moves under gravity and nothing else, and the puzzle is reading the curve before you commit to it. Land the flight in the ring and the next level opens.

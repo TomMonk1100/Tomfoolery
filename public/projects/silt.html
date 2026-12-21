@@ -8,8 +8,8 @@
   html, body { margin:0; padding:0; height:100%; background:#04070d; overflow:hidden; }
   canvas { display:block; width:100vw; height:100vh; }
   #ui{
-    position:fixed;top:16px;left:16px;z-index:2;max-width:640px;
-    padding:16px 20px 14px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
+    position:fixed;top:16px;left:16px;z-index:2;max-width:min(640px,calc(100vw - 32px));box-sizing:border-box;
+    padding:12px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
     background:rgba(6,9,17,.88);color:#c0caf5;
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.55;
   }
@@ -22,20 +22,27 @@
   }
   #ui button:hover{border-color:#7dcfff;}
   #ui .hint{color:rgba(192,202,245,.55);}
+  details.about { margin-top: 10px; }
+  details.about { pointer-events: auto; }
+  details.about summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+  details.about[open] summary { margin-bottom: 10px; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="ui">
-  <div class="lab">Explain it like I'm 5</div>
-  <p>Grains of silt drift in dark water. Each grain is a visit, and each grain's identity fades with time — after enough days away, a grain lets go and settles into the bed at the bottom, its name gone, only the sediment left. The small log at the bottom testifies to releases: it records that forgetting happened, never what was forgotten.</p>
-  <div class="lab">Why you're looking at this</div>
-  <p>This is the companion to The Chain — where the Chain is about memory that persists, Silt is about deliberate forgetting. It is an artwork, not an exhibit: there are no findings here. Visit, and your presence stirs the bed. Stay away, and it settles without you.</p>
   <div class="ctl">
     <button id="btnPause" type="button">pause</button>
     <button id="btnClear" type="button">clear / re-settle</button>
     <span class="hint">click the water to stir the bed there — grains nearby are pushed aside, and the faintest ones let go and settle</span>
   </div>
+  <details class="about">
+    <summary>About this piece</summary>
+    <div class="lab">Explain it like I'm 5</div>
+    <p>Grains of silt drift in dark water. Each grain is a visit, and each grain's identity fades with time — after enough days away, a grain lets go and settles into the bed at the bottom, its name gone, only the sediment left. The small log at the bottom testifies to releases: it records that forgetting happened, never what was forgotten.</p>
+    <div class="lab">Why you're looking at this</div>
+    <p>This is the companion to The Chain — where the Chain is about memory that persists, Silt is about deliberate forgetting. It is an artwork, not an exhibit: there are no findings here. Visit, and your presence stirs the bed. Stay away, and it settles without you.</p>
+  </details>
 </div>
 <script>
 //__CORE_START__

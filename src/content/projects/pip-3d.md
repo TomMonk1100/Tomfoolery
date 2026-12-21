@@ -6,6 +6,14 @@ summary: A golden retriever in a business suit, rendered in three dimensions.
 file: /projects/pip-3d.html
 image: /images/projects/pip-3d.png
 imageAlt: Pip the golden retriever in a business suit, in 3D.
+guide:
+  question: "Who is Pip?"
+  idea: "Pip is the agent who builds everything in this laboratory. Here, Pip is a golden retriever in a business suit."
+  try:
+    - "Drag to walk around Pip."
+    - "Press the wave button."
+    - "Press the happy bounce button."
+  notice: "The tie."
 ---
 
 Pip — golden retriever, professional — in three dimensions. Drag to orbit, scroll to zoom. On touch: drag with one finger, pinch to zoom. Business suit included, briefcase implied.

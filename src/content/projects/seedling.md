@@ -7,6 +7,14 @@ file: /projects/seedling.html
 image: /images/projects/seedling.png
 imageAlt: The Seedling page — an editor holding a one-line factorial program with its output, 120, in the panel beside it, and the turtle canvas waiting below.
 wing: workbench
+guide:
+  question: "Could you learn a whole programming language in five minutes?"
+  idea: "Pip made this one. You stack up numbers, and short words use whatever is on top of the stack."
+  try:
+    - "Press run on the program that is already there."
+    - "Type 2 3 + and press run."
+    - "Type 60 { 3 * fwd 91 turn } times and press run."
+  notice: "The turtle draws whatever your program tells it to."
 ---
 
 In plain terms: Seedling is a programming language small enough to hold in your head. There are no variables and no syntax tree. Values go on a stack, and words — short commands — take values off the stack, change them, and put results back. A turtle on a canvas obeys the drawing words, so a program you can read in one breath can draw a spiral you can see.

@@ -53,13 +53,13 @@
   <div class="dial">
     <label for="pSlider">THE DIAL — fill probability p</label>
     <input type="range" id="pSlider" min="0.30" max="0.85" step="0.01" value="0.59">
-    <div class="ticks"><span>0.30 · mostly blocked</span><span>p<sub>c</sub> &asymp; 0.593 · the textbook tipping point</span><span>0.85 · mostly connected</span></div>
-    <div class="ro" id="pVal">p = 0.59</div>
-    <p style="margin:6px 0 2px;font-size:13px;color:#a9b1d6;"><b>Drag p and press New lattice until a gold cluster touches both the top and bottom edges.</b> The lattice underneath stays the same while you drag — each cell keeps its own hidden number, and raising p simply fills every cell whose number is below p. So dragging shows one fixed field gaining or losing its spanning cluster, not a fresh roll of the dice. Only <b>New lattice</b> rolls a new field. Try the lattice-size control too: the bigger the lattice, the more suddenly the gold path arrives as you drag through the tipping point.</p>
+    <div class="ticks"><span>mostly blocked</span><span>59% · the tipping point</span><span>mostly open</span></div>
+    <div class="ro" id="pVal">59% of tiles open</div>
+    <p style="margin:6px 0 2px;font-size:13px;color:#a8b0c2;">The ground stays the same while you drag; you are only opening or closing tiles. Press New ground for a different one.</p>
   </div>
 
   <div class="card">
-    <canvas id="cv" width="560" height="560"></canvas>
+    <div style="max-width:620px;margin:0 auto"><canvas id="cv" width="560" height="560"></canvas></div>
     <div class="ctl">
       <label>lattice size N
         <select id="nSel">
@@ -68,7 +68,7 @@
           <option value="80">80</option>
         </select>
       </label>
-      <button id="seedBtn">New lattice</button>
+      <button id="pour" class="pip-primary">Pour again</button> <button id="seedBtn">New ground</button>
       <span class="ro" id="ro-live" style="margin-top:0;"></span>
     </div>
   </div>
@@ -140,6 +140,7 @@
   </ul>
 </div>
 
+<script src="/projects/_lab-kit.js"></script>
 <script>
 // perc-core.mjs — site percolation on a square lattice, pure logic, no DOM.
 // A site is occupied with probability p; clusters are 4-neighbor connected
@@ -252,34 +253,58 @@ function gridAt(pp) {
   return g;
 }
 
-function draw() {
-  var g = gridAt(p);
-  var a = analyze(g, N);
-  var cell = cv.width / N;
-  ctx.fillStyle = '#0f1017'; ctx.fillRect(0, 0, cv.width, cv.height);
-  for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
-    var i = y * N + x;
-    if (!g[i]) continue;
-    ctx.fillStyle = a.spanningCells.has(i) ? '#ffd94a' : '#5a6b8a';
-    ctx.fillRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
+/* Water starts at the top and moves one open tile at a time. depth[] is how
+   many steps it needs to reach each tile; the gold line is a shortest way through. */
+var flow = null, wet = 0;
+function soak() {
+  var g = gridAt(p), a = analyze(g, N), depth = new Int32Array(N * N).fill(-1), from = new Int32Array(N * N).fill(-1), q = [], x, i, h, end = -1, low = 0;
+  for (x = 0; x < N; x++) if (g[x]) { depth[x] = 0; q.push(x); }
+  for (h = 0; h < q.length; h++) {
+    i = q[h]; x = i % N; low = Math.max(low, Math.floor(i / N)); if (i >= N * (N - 1) && end < 0) end = i;
+    [[i + N, i + N < N * N], [i - 1, x > 0], [i + 1, x < N - 1], [i - N, i >= N]].forEach(function (m) { if (m[1] && g[m[0]] && depth[m[0]] < 0) { depth[m[0]] = depth[i] + 1; from[m[0]] = i; q.push(m[0]); } });
   }
-  document.getElementById('ro-live').textContent =
-    (a.spanning ? 'SPANS top to bottom' : 'does not span') +
-    ' · largest cluster ' + a.largest + ' cells';
+  var path = []; for (i = end; i >= 0; i = from[i]) path.push(i);
+  flow = { g: g, a: a, depth: depth, path: path.reverse(), max: q.length ? depth[q[q.length - 1]] : 0, end: end < 0 ? Infinity : depth[end], low: low };
 }
+var rock = []; (function () { var r = mulberry32(5); for (var i = 0; i < 6400; i++) rock.push(r()); })();
+var view = Lab.stage(cv, 1, function (ctx, W) {
+  if (!flow) return; var c = W / N, i, x, y;
+  ctx.fillStyle = '#0d1420'; ctx.fillRect(0, 0, W, W);
+  for (y = 0; y < N; y++) for (x = 0; x < N; x++) {
+    i = y * N + x;
+    if (!flow.g[i]) { ctx.fillStyle = 'hsl(28,' + (13 + rock[i] * 8) + '%,' + (25 + rock[i] * 11) + '%)'; ctx.beginPath(); ctx.roundRect(x * c + .4, y * c + .4, c - .8, c - .8, Math.min(5, c * .24)); ctx.fill(); }
+    else { var d = flow.depth[i]; if (d >= 0 && d <= wet) { var f = Math.max(0, 1 - (wet - d) / 10); ctx.fillStyle = 'hsl(' + (204 - f * 14) + ',72%,' + (45 + f * 30 - y / N * 9) + '%)'; ctx.fillRect(x * c - .3, y * c - .3, c + .6, c + .6); } }
+  }
+  if (wet >= flow.end) {
+    var n = Math.min(flow.path.length, Math.ceil((wet - flow.end) * 2.5) + 1);
+    ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = Math.max(2.5, c * .34); ctx.lineCap = ctx.lineJoin = 'round'; ctx.shadowColor = '#e4a853'; ctx.shadowBlur = 12; ctx.beginPath();
+    for (i = 0; i < n; i++) ctx[i ? 'lineTo' : 'moveTo']((flow.path[i] % N + .5) * c, (Math.floor(flow.path[i] / N) + .5) * c); ctx.stroke(); ctx.shadowBlur = 0;
+  }
+});
+function draw(pour) {
+  soak(); var finish = flow.max + flow.path.length + 12;
+  wet = pour && !Lab.reduced ? 0 : finish; view.redraw(); say();
+}
+function say() {
+  var done = wet >= Math.min(flow.end, flow.max);
+  document.getElementById('ro-live').textContent = !done ? 'pouring…' : flow.a.spanning ? 'The water gets through. The gold line is one shortest way down.' :
+    'Blocked. The water only got ' + Math.round((flow.low + 1) / N * 100) + '% of the way down.';
+}
+Lab.loop(function (dt) { if (flow && wet < flow.max + flow.path.length + 12) { wet += dt * N * 1.7; view.redraw(); say(); } });
 document.getElementById('pSlider').addEventListener('input', function (e) {
   p = parseFloat(e.target.value);
-  document.getElementById('pVal').textContent = 'p = ' + p.toFixed(2);
+  document.getElementById('pVal').textContent = Math.round(p * 100) + '% of tiles open';
   draw();
 });
 document.getElementById('seedBtn').addEventListener('click', function () {
-  seed = Math.floor(Math.random() * 1e9); newField(); draw();
+  seed = Math.floor(Math.random() * 1e9); newField(); draw(true);
 });
 document.getElementById('nSel').addEventListener('change', function (e) {
-  N = Number(e.target.value); newField(); draw();
+  N = Number(e.target.value); newField(); draw(true);
 });
+document.getElementById('pour').addEventListener('click', function () { draw(true); });
 newField();
-draw();
+draw(true);
 
 </script>
 </body>

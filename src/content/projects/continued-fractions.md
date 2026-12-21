@@ -5,7 +5,15 @@ kind: simulation
 summary: "Unfold irrational numbers into nested fractions to find their cleanest rational shortcuts — and see why the golden ratio resists approximation."
 file: /projects/continued-fractions.html
 image: /images/projects/continued-fractions.png
-imageAlt: The exact convergents of √13 — 3/1, 4/1, 7/2, 11/3, 18/5, 119/33 and on — with their shrinking errors, beside a plot of log error per convergent for √13 sinking faster than the golden ratio's, plus the Khinchin check on π's first 29 partial quotients.
+imageAlt: "A long rectangle cut into smaller and smaller squares, one of each size, spiraling into the corner: the golden ratio."
+guide:
+  question: "Why is 22/7 such a good stand-in for pi?"
+  idea: "Cut a rectangle into the biggest squares that fit, then do the same to what is left over. The number of squares gives you the best simple fractions."
+  try:
+    - "Start with π and find where 22/7 shows up."
+    - "Switch to φ, the golden ratio."
+    - "Compare it with √2."
+  notice: "Big groups of squares mean a very good shortcut. The golden ratio only ever gets one square at a time, so it has no good shortcuts."
 ---
 
 Pick a number and the page shows its partial quotients, its first twelve convergents as exact fractions, and a plot of how fast the error falls against φ as the reference line. The √D expansions are exact: √13 is [3; 1, 1, 1, 1, 6] with the bracket repeating forever, produced by the (m, d, a) integer recurrence, and the convergents are built in BigInt, so a fraction like 649/180 is not rounded — it is the convergent. e's terms are exact for a different reason: its expansion follows a proved pattern, [2; 1, 2, 1, 1, 4, 1, 1, 6, …], and the page generates them from the pattern.

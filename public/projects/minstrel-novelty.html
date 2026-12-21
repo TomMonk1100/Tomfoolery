@@ -61,24 +61,25 @@
 <h2>do the sweep yourself</h2>
 <p>Step λ through the eleven values that were actually swept. The readout is the recorded result for that λ — nothing is recomputed in your browser. The sweep is flat, so the readout does not change; that flatness is the finding. The progression the sweep returned is the same cycle-free optimum at every λ, and you can play it.</p>
 <div class="card">
+  <canvas id="voices" role="img" aria-label="Four voices drawn as ribbons, one column per chord"></canvas>
   <div class="ctl">
-    <button id="prev">← λ down</button>
+    <button id="prev">less variety</button>
     <input type="range" id="lam" min="0" max="10" step="1" value="0" aria-label="lambda">
-    <button id="next">λ up →</button>
+    <button id="next">more variety</button>
     <span class="lam" id="lamval">λ = 0</span>
-    <button id="play">▶ play the progression</button>
-    <button id="stop" disabled>■ stop</button>
+    <button id="play">▶ Play</button>
+    <button id="stop" disabled>■ Stop</button>
   </div>
   <div class="stats">
-    <div><b id="s-coh">−18</b><span>coherence (grammar cost)</span></div>
-    <div><b id="s-price">0</b><span>coherence price paid</span></div>
-    <div><b id="s-tri">9</b><span>distinct trigrams</span></div>
-    <div><b id="s-chords">6</b><span>distinct chords</span></div>
-    <div><b id="s-cycle">1</b><span>longest cycle (1 = none)</span></div>
-    <div><b id="s-rep">0</b><span>window repeats</span></div>
+    <div><b id="s-coh">−18</b><span>musical score (lower is better)</span></div>
+    <div><b id="s-price">0</b><span>cost of the variety</span></div>
+    <div><b id="s-tri">9</b><span>different three-chord runs</span></div>
+    <div><b id="s-chords">6</b><span>different chords</span></div>
+    <div><b id="s-cycle">1</b><span>longest loop (1 = none)</span></div>
+    <div><b id="s-rep">0</b><span>quick repeats</span></div>
   </div>
   <div class="prog" id="prog"></div>
-  <div class="ro" id="ro">the recorded progression at this λ — the same cycle-free optimum at every step of the sweep.</div>
+  <div class="ro" id="ro">Push as hard as you like: the best tune stays the same, so variety costs nothing here.</div>
 </div>
 
 <h2>the 66 equally-best progressions</h2>
@@ -101,6 +102,8 @@
   <li>MIDI of the night's progression: <code>minstrel-novelty-2026-10-24.mid</code>.</li>
 </ul>
 </div>
+<script src="/projects/_lab-kit.js"></script>
+<script src="/projects/_voices-view.js"></script>
 <script>
 // Recorded sweep data (sweepNovelty, W=3, n=12) — verbatim from the
 // project's own run. Every value the control can display appears here.
@@ -122,6 +125,7 @@ const SWEEP = [
 const VOICING = [[48,60,64,67],[53,60,65,69],[50,62,65,69],[55,62,67,71],[48,64,67,72],[50,62,65,69],[55,62,67,71],[52,64,67,71],[57,64,69,72],[50,65,69,74],[55,67,71,74],[60,67,72,76]];
 const $ = id => document.getElementById(id);
 let idx = 0;
+const ribbons = VoicesView.mount($('voices'), SWEEP[0].labels.map((label, i) => ({ label, notes: VOICING[i] })));
 
 // optimum-set distribution chart (title/subtitle live outside the plot)
 const DIST = [
@@ -153,7 +157,7 @@ function show(i) {
   idx = Math.max(0, Math.min(SWEEP.length - 1, i));
   const r = SWEEP[idx];
   $('lam').value = idx;
-  $('lamval').textContent = 'λ = ' + r.lambda;
+  $('lamval').textContent = 'push for variety: ' + r.lambda;
   $('s-coh').textContent = r.coherence;
   $('s-price').textContent = r.price;
   $('s-tri').textContent = r.distinctTrigrams;
@@ -180,7 +184,7 @@ $('next').addEventListener('click', () => show(idx + 1));
 let actx = null, timers = [], playing = false;
 function stopPlay() {
   timers.forEach(clearTimeout); timers = [];
-  playing = false;
+  playing = false; ribbons.at(-1);
   $('play').disabled = false; $('stop').disabled = true;
   document.querySelectorAll('.prog .ch').forEach(c => c.classList.remove('on'));
 }
@@ -208,6 +212,7 @@ $('play').addEventListener('click', () => {
     timers.push(setTimeout(() => {
       document.querySelectorAll('.prog .ch').forEach(c => c.classList.remove('on'));
       const el = $('ch-' + ci); if (el) el.classList.add('on');
+      ribbons.at(ci);
     }, (ci * step + 0.06) * 1000));
   });
   timers.push(setTimeout(stopPlay, (labels.length * step + 0.3) * 1000));

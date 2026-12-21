@@ -26,7 +26,7 @@
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
-  canvas { max-width: 100%; height: auto; background: #0f1017; border-radius: 6px; cursor: pointer; }
+  canvas { display: block; margin-inline: auto; max-width: 100%; height: auto; background: #0f1017; border-radius: 6px; cursor: pointer; }
 </style>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 <script defer src="/projects/_pips-shell.js"></script>
@@ -51,7 +51,7 @@
       <option value="8" selected>8×8</option>
     </select></label>
     <button id="classic">the classic — 8×8 minus two opposite corners</button>
-    <button id="opp">two corners, opposite colours</button>
+    <button id="opp">two corners, opposite colors</button>
     <button id="clear">clear holes</button>
   </div>
   <p>Click any square to punch a hole (a monomer). Click it again to put it back. The count updates after every click.</p>
@@ -68,7 +68,7 @@
   <tr><th class="l">board and holes</th><th>profile DP (exact, BigInt)</th><th>brute force</th><th class="l">agree</th></tr>
   <tr><td class="l">8×8, no holes</td><td>12,988,816</td><td class="l">— (too large)</td><td class="l">—</td></tr>
   <tr><td class="l">8×8 minus (0,0) and (7,7) — opposite corners, same colour</td><td>0</td><td class="l">— (too large)</td><td class="l">—</td></tr>
-  <tr><td class="l">8×8 minus (0,0) and (0,7) — two corners, opposite colours</td><td>2,436,304</td><td class="l">— (too large)</td><td class="l">—</td></tr>
+  <tr><td class="l">8×8 minus (0,0) and (0,7) — two corners, opposite colors</td><td>2,436,304</td><td class="l">— (too large)</td><td class="l">—</td></tr>
   <tr><td class="l">6×6, no holes</td><td>6,728</td><td class="l">—</td><td class="l">—</td></tr>
   <tr><td class="l">6×6 minus (0,0) and (5,5) — same colour</td><td>0</td><td class="l">—</td><td class="l">—</td></tr>
   <tr><td class="l">5×5 minus centre (2,2)</td><td>196</td><td>196</td><td class="l">yes</td></tr>
