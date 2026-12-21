@@ -4,11 +4,19 @@ backend:
   name: github
   repo: TomMonk1100/Tomfoolery
   branch: main
+  # Sign in with a GitHub fine-grained access token (this repo only, with
+  # Contents and Pull requests set to read/write). Without this line the
+  # editor falls back to Netlify's sign-in service, which is retired here.
+  auth_methods: [token]
 
-# Drafts create a content branch + Netlify deploy preview instead of
-# committing straight to main — review a post (with real images) before
-# it goes live.
+# Saving opens a pull request on a cms/* branch. Nothing reaches main, or the
+# live site, until the entry is published from the editor's workflow board.
 publish_mode: editorial_workflow
+
+# Leave blank optional fields out of the file. Otherwise they are written as
+# '' and an empty image or date fails `npm run verify`, blocking deploys.
+output:
+  omit_empty_optional_fields: true
 
 media_folder: /public/uploads
 public_folder: /uploads
