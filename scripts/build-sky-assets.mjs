@@ -489,7 +489,7 @@ function buildWalkerStreetApronSvg(w, h, pxPerDegX, altToY) {
  * Extract owner's original Scout & Theo likeness using a razor-clean solid polygon matte
  * (100% opaque hind legs & paws, ZERO chartreuse belly grass, harmonized ink warmth).
  */
-async function loadOwnerScoutTheoCutout() {
+async function loadOwnerScoutTheoCutout(includeSlab = true) {
   const { data, info } = await sharp('public/images/sunroom/breckenridge-360-uhd.webp')
     .extract({ left: 3260, top: 690, width: 550, height: 320 })
     .ensureAlpha()
@@ -523,7 +523,7 @@ async function loadOwnerScoutTheoCutout() {
         <filter id="s" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="0.9"/></filter>
         <filter id="slab" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4.5"/></filter>
       </defs>
-      <polygon points="${toPts(slabPoly)}" fill="rgba(255,255,255,0.88)" filter="url(#slab)"/>
+      ${includeSlab ? `<polygon points="${toPts(slabPoly)}" fill="rgba(255,255,255,0.88)" filter="url(#slab)"/>` : ''}
       <polygon points="${toPts(scoutPoly)}" fill="#fff" filter="url(#s)"/>
       <polygon points="${toPts(theoPoly)}" fill="#fff" filter="url(#s)"/>
     </svg>`

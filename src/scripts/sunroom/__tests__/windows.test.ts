@@ -3,11 +3,13 @@ import { paintingFrame, clampWindowYaw, scheduledWindow, windowForAzimuth, WINDO
 
 describe('Sky window navigation', () => {
   it('maps bearings to the closest panorama across north', () => {
-    expect(WINDOW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 160, 'bridge-study': 290 });
+    expect(WINDOW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 160, 'bridge-study': 270 });
     expect(windowForAzimuth(350)).toBe('ranch');
     expect(windowForAzimuth(92)).toBe('homestead');
     expect(windowForAzimuth(208)).toBe('town');
-    expect(windowForAzimuth(290)).toBe('bridge-study');
+    expect(windowForAzimuth(242)).toBe('bridge-study'); // winter solstice sunset
+    expect(windowForAzimuth(270)).toBe('bridge-study'); // equinox sunset
+    expect(windowForAzimuth(298)).toBe('bridge-study'); // summer solstice sunset
     expect(windowForAzimuth(450)).toBe('homestead');
   });
 
@@ -15,7 +17,7 @@ describe('Sky window navigation', () => {
     expect(clampWindowYaw('ranch', 30, 60)).toBe(30);
     expect(clampWindowYaw('ranch', 120, 60)).toBe(59.75);
     expect(clampWindowYaw('ranch', 240, 60)).toBe(300.25);
-    expect(clampWindowYaw('bridge-study', 10, 60)).toBe(349.75);
+    expect(clampWindowYaw('bridge-study', 10, 60)).toBe(329.75);
     expect(clampWindowYaw('town', 250, 180)).toBe(160);
   });
 

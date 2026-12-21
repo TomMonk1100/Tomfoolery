@@ -71,15 +71,8 @@ export interface SkyRenderFrameState {
   unlitArtOnly?: boolean;
   /** Override night window warm-up multiplier (0..1). Defaults to smooth dusk curve. */
   emissiveLevel?: number;
-}
-
-export interface TileAtlasSlot {
-  readonly id: string;
-  readonly azMinDeg: number;
-  readonly azSpanDeg: number;
-  readonly gutterDeg: number;
-  readonly albedo: HTMLImageElement | HTMLCanvasElement | ImageBitmap;
-  readonly mask: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null;
+  /** 0 = normal fixed landscape framing, 1 = tilted up into stargazing sky (painting glides down & fades). */
+  lookUpMix?: number;
 }
 
 export interface SkyWorldRenderer {
@@ -88,10 +81,6 @@ export interface SkyWorldRenderer {
     mask: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null,
     spec: PanoramaAtlasSpec
   ): boolean;
-  /** Bind up to 3 high-res active sector tiles over the always-resident overview atlas (68 px/deg streaming!). */
-  setActiveTiles(tiles: readonly TileAtlasSlot[]): void;
-  /** Clear high-res tiles (e.g., when switching to single-atlas Bridge Study or Low Power). */
-  clearActiveTiles(): void;
   render(state: SkyRenderFrameState): boolean;
   isContextLost(): boolean;
   getDiagnostics(): {
@@ -99,7 +88,6 @@ export interface SkyWorldRenderer {
     lutRebuilds: number;
     cloudRebuilds: number;
     atlasUploaded: boolean;
-    activeTileCount: number;
     starCount: number;
     lastDrawMs: number;
   };
@@ -740,6 +728,8 @@ uniform sampler2D u_mask;
 uniform sampler2D u_skyLut;
 uniform int u_useRgbm;
 uniform int u_hasMask;
+uniform int u_neonMaskEnabled;
+uniform float u_landscapeOpacity;
 
 uniform float u_sunAltRad;
 uniform float u_sunAzRad;
@@ -794,6 +784,10 @@ void main() {
   // DOM images are uploaded without UNPACK_FLIP_Y_WEBGL, so texture v=0
   // addresses the original painting's top row. WebGL fragments start at bottom left.
   vec2 artUv = (fragToCssPx(gl_FragCoord.xy) - u_painting.xy) / u_painting.zw;
+  if (u_landscapeOpacity <= 0.005 || artUv.x < 0.0 || artUv.x > 1.0 || artUv.y < 0.0 || artUv.y > 1.0) {
+    fragColor = vec4(0.0);
+    return;
+  }
   vec4 tex = texture(u_atlas, artUv);
   vec4 mask = u_hasMask == 1 ? texture(u_mask, artUv) : vec4(0.0, 0.0, 0.5, 0.35);
   vec3 albedo = srgbToLinear(tex.rgb);
@@ -811,7 +805,12 @@ void main() {
 
   float emissiveMask = mask.r;
   float waterMask = mask.g;
-  float normalBias = (mask.b - 0.5) * 2.0; // -1 west-facing .. +1 east-facing
+  // Strict B=0 sentinel on Downtown (u_neonMaskEnabled == 1) marks the emerald rooftop B tubing
+  // without colliding with directional facade normals in [32..224] ([0.125..0.875]).
+  float tube = u_neonMaskEnabled == 1
+    ? (1.0 - smoothstep(0.02, 0.10, mask.b)) * (1.0 - smoothstep(0.02, 0.08, waterMask)) * u_emissiveLevel
+    : 0.0;
+  float normalBias = mix((mask.b - 0.5) * 2.0, 0.0, clamp(tube * 2.0, 0.0, 1.0));
   float porosity = mask.a;
 
   float sunAltDeg = degrees(u_sunAltRad);
@@ -888,9 +887,8 @@ void main() {
     vec3 waterCol = mix(col, reflectedSky, 0.21 + goldW * 0.28 + nightW * 0.18);
 
     // Short wave crests catch and release light. Vary luminance only, never
-    // displace the painting. Project travel onto the west-facing lake view.
-    vec2 screenDrift = vec2(dot(u_cloudTravel, vec2(.342, .940)),
-                            dot(u_cloudTravel, vec2(.940, -.342)));
+    // displace the painting. Project travel onto the due-west lake view (270°).
+    vec2 screenDrift = vec2(u_cloudTravel.y, -u_cloudTravel.x);
     float crest = surfaceNoise(artUv * vec2(168.0, 410.0) - screenDrift * vec2(.65, .82));
     float shine = smoothstep(.27, .67, lum);
     float daylight = (dayW + .55 * goldW) * (1.0 - .55 * u_overcast);
@@ -938,9 +936,9 @@ void main() {
     col += vec3(0.55, 0.28, 0.06) * emissiveMask * u_emissiveLevel * 0.26;
   }
 
-  float tube = (1.0 - smoothstep(0.06, 0.49, mask.b)) * u_emissiveLevel;
   col += vec3(0.18, 2.2, 0.54) * tube;
-  fragColor = vec4(max(col, vec3(0.0)) * tex.a * u_hdrGain, tex.a);
+  float outA = tex.a * u_landscapeOpacity;
+  fragColor = vec4(max(col, vec3(0.0)) * outA * u_hdrGain, outA);
 }
 `;
 
@@ -1143,19 +1141,6 @@ export function createSkyWorldRenderer(
   let retainedAlbedo: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null = null;
   let retainedMask: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null | undefined = null;
   let retainedSpec: PanoramaAtlasSpec | null = null;
-  interface UploadedTile {
-    id: string;
-    azMinDeg: number;
-    azSpanDeg: number;
-    gutterDeg: number;
-    tex: WebGLTexture;
-    maskTex: WebGLTexture | null;
-    srcAlbedo: HTMLImageElement | HTMLCanvasElement | ImageBitmap;
-    srcMask: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null;
-  }
-  const tileCache = new Map<string, UploadedTile>();
-  let activeTileIds: string[] = [];
-  let retainedTiles: TileAtlasSlot[] = [];
   let atlasSpec: PanoramaAtlasSpec = {
     azMinDeg: 0,
     azSpanDeg: 360,
@@ -1290,7 +1275,7 @@ export function createSkyWorldRenderer(
     ]);
     uAtlas = cacheUniforms(atlasProg, [
       ...camNames, 'u_painting', 'u_atlas', 'u_mask', 'u_skyLut',
-      'u_useRgbm', 'u_hasMask',
+      'u_useRgbm', 'u_hasMask', 'u_neonMaskEnabled', 'u_landscapeOpacity',
       'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
       'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
       'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_cloudTravel', 'u_emissiveLevel',
@@ -1359,29 +1344,13 @@ export function createSkyWorldRenderer(
     cloudTex = cloud.tex;
     cloudFbo = cloud.fbo;
 
-    // Automatically re-upload retained overview & active high-res tiles after WebGL context restoration
-    tileCache.clear();
+    // Automatically re-upload retained atlas & mask after WebGL context restoration
     if (retainedAlbedo && retainedSpec) {
       atlasTex = uploadTexture(retainedAlbedo, true, retainedSpec.wraps360);
       maskTex = retainedMask ? uploadTexture(retainedMask, false, retainedSpec.wraps360) : null;
       hasMask = Boolean(maskTex);
       atlasSpec = { ...retainedSpec };
       atlasUploaded = true;
-    }
-    if (retainedTiles.length > 0) {
-      for (const t of retainedTiles) {
-        tileCache.set(t.id, {
-          id: t.id,
-          azMinDeg: t.azMinDeg,
-          azSpanDeg: t.azSpanDeg,
-          gutterDeg: t.gutterDeg,
-          tex: uploadTexture(t.albedo, true, false),
-          maskTex: t.mask ? uploadTexture(t.mask, false, false) : null,
-          srcAlbedo: t.albedo,
-          srcMask: t.mask,
-        });
-      }
-      activeTileIds = retainedTiles.slice(0, 3).map((t) => t.id);
     }
 
     lastLutKey = '';
@@ -1483,47 +1452,6 @@ export function createSkyWorldRenderer(
       atlasSpec = { ...spec };
       atlasUploaded = true;
       return true;
-    },
-
-    setActiveTiles(tiles) {
-      const next = tiles.slice(0, 3);
-      retainedTiles = next;
-      if (lost || gl.isContextLost()) return;
-      const keepIds = new Set(next.map((t) => t.id));
-      for (const [id, entry] of tileCache) {
-        if (!keepIds.has(id)) {
-          gl.deleteTexture(entry.tex);
-          if (entry.maskTex) gl.deleteTexture(entry.maskTex);
-          tileCache.delete(id);
-        }
-      }
-      for (const t of next) {
-        if (!tileCache.has(t.id)) {
-          tileCache.set(t.id, {
-            id: t.id,
-            azMinDeg: t.azMinDeg,
-            azSpanDeg: t.azSpanDeg,
-            gutterDeg: t.gutterDeg,
-            tex: uploadTexture(t.albedo, true, false),
-            maskTex: t.mask ? uploadTexture(t.mask, false, false) : null,
-            srcAlbedo: t.albedo,
-            srcMask: t.mask,
-          });
-        }
-      }
-      activeTileIds = next.map((t) => t.id);
-    },
-
-    clearActiveTiles() {
-      retainedTiles = [];
-      activeTileIds = [];
-      if (!lost && !gl.isContextLost()) {
-        for (const entry of tileCache.values()) {
-          gl.deleteTexture(entry.tex);
-          if (entry.maskTex) gl.deleteTexture(entry.maskTex);
-        }
-      }
-      tileCache.clear();
     },
 
     render(state) {
@@ -1679,13 +1607,16 @@ export function createSkyWorldRenderer(
       }
 
       // 4. Screen-space landscape + data mask + water
-      if (atlasUploaded && atlasTex) {
+      const lookUpMix = Math.max(0, Math.min(1, state.lookUpMix ?? 0));
+      const landscapeOpacity = Math.max(0, 1 - Math.max(0, (lookUpMix - 0.15) / 0.75));
+      if (atlasUploaded && atlasTex && landscapeOpacity > 0.005) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(atlasProg);
         bindCamUniforms(uAtlas, camera);
         const frame = paintingFrame(camera.width, camera.height, state.viewId);
-        gl.uniform4f(uAtlas.u_painting, frame.x, frame.y, frame.w, frame.h);
+        const shiftY = lookUpMix * camera.height * 0.48;
+        gl.uniform4f(uAtlas.u_painting, frame.x, frame.y + shiftY, frame.w, frame.h);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, atlasTex);
         gl.uniform1i(uAtlas.u_atlas, 0);
@@ -1698,6 +1629,8 @@ export function createSkyWorldRenderer(
 
         gl.uniform1i(uAtlas.u_useRgbm, lutUsesFloat ? 0 : 1);
         gl.uniform1i(uAtlas.u_hasMask, hasMask ? 1 : 0);
+        gl.uniform1i(uAtlas.u_neonMaskEnabled, state.viewId === 'town' ? 1 : 0);
+        gl.uniform1f(uAtlas.u_landscapeOpacity, landscapeOpacity);
         gl.uniform1f(uAtlas.u_sunAltRad, sunAltRad);
         gl.uniform1f(uAtlas.u_sunAzRad, sunAzRad);
         gl.uniform1f(uAtlas.u_moonAltRad, moonAltRad);
@@ -1753,7 +1686,6 @@ export function createSkyWorldRenderer(
       lutRebuilds,
       cloudRebuilds,
       atlasUploaded,
-      activeTileCount: activeTileIds.length,
       starCount,
       lastDrawMs,
     }),
@@ -1774,13 +1706,6 @@ export function createSkyWorldRenderer(
       if (hdrFbo) gl.deleteFramebuffer(hdrFbo);
       if (atlasTex) gl.deleteTexture(atlasTex);
       if (maskTex) gl.deleteTexture(maskTex);
-      for (const entry of tileCache.values()) {
-        gl.deleteTexture(entry.tex);
-        if (entry.maskTex) gl.deleteTexture(entry.maskTex);
-      }
-      tileCache.clear();
-      activeTileIds = [];
-      retainedTiles = [];
       retainedAlbedo = null;
       retainedMask = null;
       retainedSpec = null;

@@ -84,6 +84,9 @@ function mountSkyWindow(root: HTMLElement): () => void {
   const scrubInput = q<HTMLInputElement>('[data-sky-minute-range]');
   const scrubReadout = q('[data-sky-minute-readout]');
   const liveBtn = q('[data-sky-return-live]');
+  const lookUpBtn = q<HTMLButtonElement>('[data-sky-lookup-btn]');
+  const pathsBtn = q<HTMLButtonElement>('[data-sky-paths-btn]');
+  const polarisBtn = q<HTMLButtonElement>('[data-sky-polaris-btn]');
   const pauseBtn = q<HTMLButtonElement>('[data-sky-pause-btn]');
   const expandBtn = q<HTMLButtonElement>('[data-sky-expand-btn]');
   const settleBtn = q<HTMLButtonElement>('[data-sky-settle-btn]');
@@ -93,6 +96,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
   const chairBtn = q<HTMLButtonElement>('[data-sky-chair-btn]');
   const forgetChairBtn = q<HTMLButtonElement>('[data-sky-forget-chair-btn]');
   const postcardBtn = q<HTMLButtonElement>('[data-sky-postcard-btn]');
+  const hoverChipEl = q('[data-sky-hover-chip]');
   const toastEl = q('[data-sky-toast]');
   const wxSummaryEl = q('[data-sky-wx-summary]');
   const wxAgeEl = q('[data-sky-wx-age]');
@@ -140,14 +144,13 @@ function mountSkyWindow(root: HTMLElement): () => void {
       location.textContent = view ? VIEW_LABELS[view] : 'General note';
       const actRow = document.createElement('div');
       actRow.className = 'sky-v2__note-actions';
-      if (view) {
+      if (view || note.id === 'make-a-wish') {
         const showBtn = document.createElement('button');
         showBtn.type = 'button';
         showBtn.className = 'sky-v2__chip-btn';
-        showBtn.textContent = 'Open location';
+        showBtn.textContent = note.id === 'make-a-wish' ? 'Launch shooting star' : 'Visit in window';
         showBtn.addEventListener('click', () => {
-          engine.setTravelMode('stay');
-          engine.switchView(view);
+          engine.triggerFieldNote(note.id);
           closeToolsToScene();
         }, { signal });
         actRow.appendChild(showBtn);
@@ -176,6 +179,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (settleOverlay) settleOverlay.hidden = controlsRevealed || settleDisplayMode === 'view';
     if (settleNext) settleNext.hidden = settleDisplayMode !== 'clock-next';
     if (toastEl && !controlsRevealed) toastEl.hidden = true;
+    if (hoverChipEl && !controlsRevealed) hoverChipEl.hidden = true;
     settleBtn?.setAttribute('aria-pressed', String(!controlsRevealed));
     const label = q('[data-sky-hide-label]');
     if (label) label.textContent = 'Hide controls';
@@ -300,6 +304,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
   let displayedView: SkyEngineUiSnapshot['viewId'] | null = null;
   let pending: SceneViewId | null = null;
   let displayedTravel: TravelMode | null = null;
+  let isLookingUp = false;
 
   const renderUi = (snap: SkyEngineUiSnapshot) => {
     if (pending !== snap.pendingView) {
@@ -345,6 +350,25 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (settleClock) settleClock.textContent = snap.localTimeText;
     if (settleNext) settleNext.textContent = `${snap.phaseLabel} · ${snap.nextEventText}`;
     if (liveBtn) liveBtn.hidden = snap.timeMode === 'live';
+    isLookingUp = snap.isLookingUp;
+    if (lookUpBtn) {
+      lookUpBtn.setAttribute('aria-pressed', snap.isLookingUp ? 'true' : 'false');
+      lookUpBtn.textContent = snap.isLookingUp ? 'Look at horizon' : 'Look up';
+    }
+    if (pathsBtn) {
+      pathsBtn.setAttribute('aria-pressed', snap.pathsEnabled ? 'true' : 'false');
+    }
+    if (polarisBtn) {
+      polarisBtn.setAttribute('aria-pressed', snap.polarisCheck ? 'true' : 'false');
+    }
+    if (hoverChipEl) {
+      if (snap.hoveredText && controlsRevealed) {
+        hoverChipEl.textContent = snap.hoveredText;
+        hoverChipEl.hidden = false;
+      } else {
+        hoverChipEl.hidden = true;
+      }
+    }
     if (pauseBtn) {
       pauseBtn.setAttribute('aria-pressed', snap.paused ? 'true' : 'false');
       pauseBtn.textContent = snap.paused ? 'Resume' : 'Pause';
@@ -440,12 +464,22 @@ function mountSkyWindow(root: HTMLElement): () => void {
       } else {
         for (const pass of snap.issPasses.slice(0, 3)) {
           const li = document.createElement('li');
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sky-v2__list-btn';
           const lbl = passVisibilityLabel(pass);
           const dayTag = new Intl.DateTimeFormat('en-US', {
             timeZone: BRECKENRIDGE_TZ,
             weekday: 'short',
           }).format(pass.peakTime);
-          li.textContent = `${pass.label} · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
+          btn.textContent = `${pass.label} · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf(), { includeTz: true })} · ${Math.round(pass.peakAlt)}° peak · ${lbl}`;
+          btn.addEventListener('click', () => {
+            engine.setPathsEnabled(true);
+            engine.previewExactInstant(pass.peakTime.valueOf(), pass.peakAz, pass.peakAlt);
+            closeToolsToScene();
+            showToast(`Previewing ${pass.label} pass · ${dayTag} ${formatLocalTime(pass.peakTime.valueOf())}`);
+          }, { signal });
+          li.appendChild(btn);
           issListEl.appendChild(li);
         }
       }
@@ -464,7 +498,17 @@ function mountSkyWindow(root: HTMLElement): () => void {
       } else {
         for (const entry of snap.tonightPlanets) {
           const li = document.createElement('li');
-          li.textContent = `${entry.planet.name} · best ${entry.localLabel} · ${Math.round(entry.planet.altitude)}° (mag ${entry.planet.magnitude.toFixed(1)})`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sky-v2__list-btn';
+          btn.textContent = `${entry.planet.name} · best ${entry.localLabel} · ${Math.round(entry.planet.altitude)}° (mag ${entry.planet.magnitude.toFixed(1)})`;
+          btn.addEventListener('click', () => {
+            engine.setPathsEnabled(true);
+            engine.previewExactInstant(entry.utcMs, entry.planet.azimuth, entry.planet.altitude);
+            closeToolsToScene();
+            showToast(`Previewing ${entry.planet.name} · ${entry.localLabel}`);
+          }, { signal });
+          li.appendChild(btn);
           planetListEl.appendChild(li);
         }
       }
@@ -481,6 +525,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     posterImg,
     surfaceMode: variant === 'standalone' ? 'standalone' : 'inline',
     onUiUpdate: renderUi,
+    onDiscoveryNote: (note) => showToast(`${note.title} — ${note.cue}`),
     onViewError: view => showToast(`Couldn’t load ${VIEW_LABELS[view]}. Select it again to retry.`),
   });
 
@@ -515,6 +560,19 @@ function mountSkyWindow(root: HTMLElement): () => void {
   }, { signal });
 
   liveBtn?.addEventListener('click', () => engine.returnToLive(), { signal });
+  lookUpBtn?.addEventListener('click', () => {
+    engine.toggleLookUp();
+    closeToolsToScene();
+  }, { signal });
+  pathsBtn?.addEventListener('click', () => {
+    const next = pathsBtn.getAttribute('aria-pressed') !== 'true';
+    engine.setPathsEnabled(next);
+  }, { signal });
+  polarisBtn?.addEventListener('click', () => {
+    const next = polarisBtn.getAttribute('aria-pressed') !== 'true';
+    engine.setPolarisCheck(next);
+    if (next) closeToolsToScene();
+  }, { signal });
   for (const button of root.querySelectorAll<HTMLButtonElement>('[data-sky-timelapse-btn]')) {
     button.addEventListener('click', () => {
       closeToolsToScene();
@@ -636,6 +694,14 @@ function mountSkyWindow(root: HTMLElement): () => void {
       else revealControls(true);
       return;
     }
+    if ((e.key === 'u' || e.key === 'U') && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat &&
+      (isExpanded || variant === 'standalone' || inPlayer)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      engine.toggleLookUp();
+      return;
+    }
     if (e.key === 'Escape' && (isExpanded || variant === 'standalone' || inPlayer)) {
       if (!controlsRevealed) {
         e.preventDefault();
@@ -646,6 +712,9 @@ function mountSkyWindow(root: HTMLElement): () => void {
         toggle?.focus();
       } else if (toolsPanel && !toolsPanel.hidden) {
         setTools(false, true);
+      } else if (isLookingUp) {
+        e.preventDefault();
+        engine.setLookUp(false);
       } else if (isExpanded && variant === 'inline' && !document.fullscreenElement) {
         setExpanded(false);
       }

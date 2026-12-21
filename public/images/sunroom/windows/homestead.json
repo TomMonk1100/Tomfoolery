@@ -15,7 +15,7 @@
   "albedo": "/images/sunroom/windows/homestead.webp",
   "mask": "/images/sunroom/windows/homestead-mask.png",
   "poster": "/images/sunroom/windows/homestead-poster.webp",
-  "albedoBytes": 826314,
-  "maskBytes": 12340,
-  "posterBytes": 182266
+  "albedoBytes": 826010,
+  "maskBytes": 17344,
+  "posterBytes": 182124
 }

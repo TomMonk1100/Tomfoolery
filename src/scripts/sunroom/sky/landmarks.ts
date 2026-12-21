@@ -24,7 +24,7 @@ export const SCENE_VIEW_CENTERS: Readonly<Record<SceneViewId, number>> = {
   ranch: 0,
   homestead: 90,
   town: 160, // Illustrative view across Walker toward the southeast.
-  'bridge-study': 290,
+  'bridge-study': 270,
 };
 export type PrecisionClass = 'derived-neighborhood' | 'derived-landmark' | 'provisional' | 'illustrative';
 export type VisibilityClass = 'direction-only' | 'hero' | 'foreground' | 'distant-water';
@@ -239,7 +239,7 @@ export const TOWN_ILLUSTRATED_ANCHORS: readonly IllustratedAnchor[] = [
   {
     id: 'hubbard-creek-nw', viewId: 'town', label: 'Hubbard Creek (NW)',
     caption: 'West & Northwest · Toward Hubbard Creek Reservoir',
-    centerAzDeg: 290, spanAzDeg: 30, baseAltDeg: -14, topAltDeg: 8,
+    centerAzDeg: 270, spanAzDeg: 30, baseAltDeg: -14, topAltDeg: 8,
     precisionClass: 'derived-landmark', geographicRefId: 'paul-prater-landing',
     relatedView: 'bridge-study', isInteractive: true,
     accessibleAction: 'Open the Hubbard Creek Mile-Long Bridge study view',
@@ -251,7 +251,7 @@ export const BRIDGE_STUDY_ANCHORS: readonly IllustratedAnchor[] = [
     id: 'mile-long-bridge', viewId: 'bridge-study',
     label: 'Mile-Long Bridge (US-180)',
     caption: 'Hubbard Creek Reservoir · Mile-Long Bridge',
-    centerAzDeg: 290, spanAzDeg: 110, baseAltDeg: -18, topAltDeg: 8,
+    centerAzDeg: 270, spanAzDeg: 110, baseAltDeg: -18, topAltDeg: 8,
     precisionClass: 'illustrative', isInteractive: true,
     accessibleAction: 'Read field note about the Mile-Long Bridge',
   },
@@ -286,7 +286,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
   {
     id: 'nw-lake', viewId: 'bridge-study', label: 'Bridge', shortLabel: 'Bridge',
     title: 'Look toward Hubbard Creek Reservoir and the Mile-Long Bridge',
-    yawDeg: 290, pitchDeg: 4, subjectId: 'mile-long-bridge',
+    yawDeg: 270, pitchDeg: 4, subjectId: 'mile-long-bridge',
     fitWidthDeg: 82, fitHeightDeg: 32, centerAltDeg: 2, isPrimaryNav: true,
   },
   // Retain established preset IDs for saved preferences and deep links.
@@ -319,7 +319,7 @@ export const CAMERA_PRESETS: readonly CameraPreset[] = [
   {
     id: 'bridge-default', viewId: 'bridge-study', label: 'At the Bridge', shortLabel: 'Bridge',
     title: 'Study view across Hubbard Creek Reservoir Mile-Long Bridge (US-180)',
-    yawDeg: 290, pitchDeg: 4, subjectId: 'mile-long-bridge',
+    yawDeg: 270, pitchDeg: 4, subjectId: 'mile-long-bridge',
     fitWidthDeg: 82, fitHeightDeg: 32, centerAltDeg: 2,
   },
 ];

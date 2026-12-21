@@ -3,7 +3,7 @@
   "projection": "flat",
   "viewId": "bridge-study",
   "horizon": 0.47,
-  "azMinDeg": 200,
+  "azMinDeg": 180,
   "azSpanDeg": 180,
   "wraps360": false,
   "topAltDeg": 40,
@@ -16,6 +16,6 @@
   "mask": "/images/sunroom/windows/bridge-study-mask.png",
   "poster": "/images/sunroom/windows/bridge-study-poster.webp",
   "albedoBytes": 486924,
-  "maskBytes": 46430,
+  "maskBytes": 47466,
   "posterBytes": 130238
 }

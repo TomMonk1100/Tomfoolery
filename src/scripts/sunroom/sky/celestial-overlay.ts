@@ -109,7 +109,7 @@ export class CelestialGuideOverlay {
       ctx.strokeStyle = 'rgba(249, 239, 220, 0.28)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.roundRect(px, py, pw, ph, 11);
+      ctx.roundRect(px, py, pw, ph, 3);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = accent;

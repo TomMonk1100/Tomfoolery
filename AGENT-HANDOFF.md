@@ -1,12 +1,12 @@
 # Agent handoff — tommuncie.com
 
 > [!NOTE]
-> **Current state note:** Realtime Breckenridge weather now lives in the 360° Sky Window (`SunroomWorkbench.astro`), `/game-legacy` & `/game-next` were retired, and `npm run import:cards` updates the Pokémon/TCG vault.
+> **Current state note (Dec 21, 2026):** Netlify and `/family` are retired. Pushing to `main` deploys via Tom's desktop poller to the droplet (Caddy + Docker API service). Realtime Breckenridge weather & astronomy live in the four-window Sky Window (`SkyWindow.astro` on `/` and standalone `/sky/`). See §3 for the Dec 21 Sky Window overhaul notes.
 
 You have been asked to work on Adam's personal site. This document is
 everything you need. Read all of section 1 before touching anything.
 
-Live at **https://tommuncie.com**. Updated 2026-07-27. Run `git log --oneline -5`
+Live at **https://tommuncie.com**. Updated 2026-12-21. Run `git log --oneline -5`
 for where things actually stand — this file describes the shape of the project,
 not a snapshot of its history.
 
@@ -51,30 +51,34 @@ output. Only ever push source to git.** A `netlify deploy` replaces the whole
 site with whatever is in your working directory — anything not in your copy
 ceases to exist in production.
 
+### Droplet hosting, APIs, headers & routing (not in this repo)
+
+- **Deploy target:** Desktop poller runs `npm ci && npm run build && npm run verify` on the exact commit, ships `dist/` over a restricted SSH key to `/srv/www/site/releases/<id>`, flips `/srv/www/site/current` atomically, verifies the live release id in `/healthz.txt` (auto-rolling back on mismatch), and retains the last 5 releases.
+- **Caddy vhost (`tommuncie.com` + `www`):** Auto-renewing Let's Encrypt certs, `encode zstd gzip`, `try_files {path} {path}.html {path}/index.html =404`, and `handle_errors` → `/404.html`.
+- **Caching headers (in Caddyfile):**
+  - Default: `Cache-Control: no-cache, max-age=0, must-revalidate`
+  - `/_astro/*` only: `public, max-age=31536000, immutable` (unhashed files like `/projects/_pips-shell.js` are never immutable)
+  - `/healthz.txt`: `no-store`
+- **Redirects (in Caddyfile):** `/photos*` and `/retreats*` → 301 `/now`; slash-less `/projects/<slug>` → 301 `/projects/<slug>/` (added Dec 21; `.html` embed path untouched).
+- **Dynamic APIs:** Caddy reverse-proxies `@api path /api/scores /api/satellites` to the droplet's Docker Compose `api` service (internal port `8787`, file-backed JSON store). `/api/satellites` fetches CelesTrak live and can return `503` once on a cold fetch.
+
 ### Therefore, never do any of these
 
 | Don't | Why |
 |---|---|
-| `netlify deploy` / `netlify deploy --prod` | Replaces the entire live site with your local copy. This is exactly what broke it. |
-| Drag-and-drop deploy at app.netlify.com | Same failure mode. |
-| Netlify MCP `deploy-site` | Same. Also fails from sandboxes with opaque 400/404s. |
-| Publish `dist/` anywhere, ever | `dist/` is build output. The deploy pipeline builds it from source. |
-| `git add -A` or `git add .` | See §5 — sweeps in unrelated files and a 7MB photo folder. |
+| Publish `dist/` manually or bypass git | `dist/` is build output. The desktop poller builds and deploys strictly from `main` commits. |
+| Reintroduce Netlify configs, functions, or CLI commands | Netlify was fully retired on Dec 20, 2026; nothing reads `netlify.toml` anymore. |
+| `git add -A` or `git add .` | See §5 — sweeps in unrelated local files (`generated_images/`, scratch notes, `public/uploads/`). Always stage explicit paths. |
 | `git push --force` | No. |
 | Commit `HANDOFF.md` | Gitignored deliberately. Leave it alone entirely — do not read it, move it, or reference it. |
 
 ### Before every push, run
 
 ```bash
-npm run verify      # atlas/assets gates + typecheck + 232 tests + production build
+npm run verify      # contrast + content assets + sky windows + typecheck + 400+ tests + social cards/build
 ```
 
-Every gate must pass. `verify` checks the photographic atlas, content image
-paths, tracked social cards, types, tests, and production build; if any step fails, fix it before
-pushing — a broken build means the deploy pipeline ships nothing and the site
-silently keeps serving the previous release. The pipeline runs the same
-`verify` command on the desktop, so the production build cannot bypass the
-atlas/test gates.
+Every gate must pass. `verify` checks theme contrast, content image paths, the four Sky Window plates/masks, TypeScript types, Vitest tests, tracked social cards, and the production Astro build. If any step fails, fix it before pushing — a broken build means the deploy pipeline ships nothing and the droplet keeps serving the previous release.
 
 ### After every push, verify live
 
@@ -82,11 +86,11 @@ Do not assume the deploy worked. Deploys have silently failed before.
 
 ```bash
 sleep 120   # the poller checks every ~60s; build + ship takes about a minute more
-for u in / /coffee /archive /archive/tweets /now /about /art /pokemon /game \
+for u in / /sky/ /coffee /archive /archive/tweets /now /about /art /pokemon /game \
          /api/scores /robots.txt /sitemap-index.xml; do
   echo "$(curl -s -o /dev/null -w '%{http_code}' -L https://tommuncie.com$u)  $u"
 done
-# every one must be 200
+# every one must be 200 (and /family must return 404)
 
 # the release the droplet is currently serving — its timestamp/short SHA
 # should correspond to the commit you just pushed
@@ -116,22 +120,25 @@ Astro 7 + Tailwind 4. Static output. Node ≥ 22.12.
 
 ```
 src/
-  components/Outside.astro      the weather/info band  ← main work area
-  components/EntryTrail.astro   newer/older + contextual content navigation
-  layouts/Layout.astro          shell: head/meta, nav, footer
-  pages/                        index, about, now, coffee, art, pokemon,
-                                archive/, game, 404
-  scripts/sky/                  astronomy, plate selection/compositor, ribbon
-    astro.ts  plates.ts  plate-compositor.ts  outside-controller.ts forecast.ts
-    sky.ts  ribbon.ts  __tests__/
-  scripts/lander/               the Moon Lander game  ← second work area
+  components/SkyWindow.astro        four-window live Breckenridge sky  ← main work area
+  components/SunroomWorkbench.astro homepage hero & workbench rooms
+  components/EntryTrail.astro       newer/older + contextual content navigation
+  layouts/Layout.astro              shell: head/meta, nav, footer
+  pages/                            index, sky, about, now, coffee, art, pokemon,
+                                    projects/, archive/, game, cafe, 404
+  scripts/sky/                      shared astronomy, observer, clock, stars, planets,
+                                    satellites, weather-client
+  scripts/sunroom/sky/              WebGL2 sky & fixed-window renderer, living world,
+                                    camera, guides, audio, events, solar-study, ui-controller
+  scripts/lander/                   the Moon Lander game  ← second work area
     main.ts physics.ts entities.ts levels.ts upgrades.ts abilities.ts
     render/  audio/  ui/  __tests__/
-  styles/global.css             design tokens + component classes
-  content/                      markdown collections (now, pokemon, art, pastBlog)
-                                (no netlify/ dir — retired API sources are archived outside the repo; live APIs run on the droplet, §4)
-scripts/build-social-cards.mjs  tracked 1200×630 card generator + size guard
-scripts/check-content-assets.mjs frontmatter image-path release guard
+  styles/global.css                 design tokens + component classes
+  content/                          markdown collections (now, pokemon, art, pastBlog, projects)
+scripts/build-sky-windows.mjs       rebuilds the 4 Sky Window WebPs, masks, posters & manifests
+scripts/check-sky-windows.mjs       validates Sky Window dimensions, alpha, masks & budgets
+scripts/build-social-cards.mjs      tracked 1200×630 card generator + size guard
+scripts/check-content-assets.mjs    frontmatter image-path release guard
 ```
 
 Commands:
@@ -141,130 +148,63 @@ Commands:
 | `astro dev --background` | Required background-mode local dev server |
 | `npm run build` | Verify tracked social cards + production build to `dist/` |
 | `npm run build:social-cards` | Explicitly refresh the tracked section cards |
-| `npm run build:sky-plates` | Rebuild and budget-check the photographic atlas |
+| `node scripts/build-sky-windows.mjs` | Rebuild the 4 Sky Window plates, masks, posters & manifests |
+| `npm run check:sky-windows` | Validate the 4 Sky Window plates, masks, alpha & budgets |
 | `npm run check:content-assets` | Fail on broken content frontmatter image paths |
+| `npm run check:contrast` | Verify WCAG AA theme contrast ratios |
 | `npm run check:social-cards` | Verify the tracked homepage/section cards are 1200×630 |
-| `npm run check:sky-plates` | Verify every plate path, hash, dimension, and budget |
-| `npm test` | 232 tests (`src/scripts` only) |
+| `npm test` | 400+ tests (`src/scripts`) |
 | `npm run typecheck` | `astro sync && tsc --noEmit` |
-| `npm run verify` | Atlas/content gates + typecheck + tests + social cards/build. |
+| `npm run verify` | Contrast + content assets + sky windows + typecheck + tests + social cards/build |
 
 ---
 
-## 3. Work area A — the Outside band (the priority)
+## 3. Work area A — Breckenridge Sky Window (Four Fixed Windows, One Sky)
 
-`src/components/Outside.astro` plus `src/scripts/sky/*`. It is a **full-bleed
-living almanac fixed to Breckenridge, Texas**. A 32-frame photographic atlas
-(four weather families × eight astronomical moments) supplies the scene while
-local astronomy drives slice selection, the daylight countdown, the textured
-Moon-phase portrait, and the shared sun/Moon/temperature chart. The plot is a rolling
-24-hour window from six hours behind now through eighteen hours ahead. Solid
-above-horizon curves join faint below-horizon continuations across midnight,
-while the paper-ledger Night Watch row gives the interpolated local lunar
-visibility window without placing a false Moon in the photographed landscape.
-Open-Meteo's hourly model adds a restrained temperature trace, and cloud layers
-around the next real sunset produce an explicitly heuristic sunset potential.
+`src/components/SkyWindow.astro` (inline on `/` and standalone at `/sky/`) plus
+`src/scripts/sunroom/sky/*` and `src/scripts/sky/*`. Replaces the earlier
+`Outside.astro` and stitched 360° panorama with **four independent 16:9
+watercolor-and-ink illustrations** of Breckenridge, Texas (`32.76° N`) under
+one live WebGL2 astronomical sky, weather feed, and Breckenridge clock.
+See `docs/plans/site/sky-fixed-scenes.md` for art direction and references.
 
-### Architecture
+### Four scenes & sky centers (`SCENE_VIEW_CENTERS` in `landmarks.ts`)
 
-- `scripts/sky/astro.ts` — sun/moon altitude & azimuth, moon illuminated
-  fraction, moon terminator path. Standard low-precision astronomy (Meeus
-  ch. 25/47). **No API, no key.**
-- `scripts/sky/plates.ts` — pure Breckenridge solar schedule, weather-family
-  classification, stable atlas keys, and short slice boundaries.
-- `scripts/sky/plate-compositor.ts` — two decoded raster slots, current/next
-  preloading, race cancellation, graceful retention, and reduced-motion
-  handling.
-- `scripts/sky/ribbon.ts` — geometry for the shared 24-hour axis.
-- `scripts/sky/forecast.ts` — safe Unix-hour parsing, temperature-trace
-  geometry, and the tested sunset cloud-layer heuristic.
-- `scripts/sky/outside-controller.ts` — DOM/data lifecycle, local astronomical
-  frame, lunar portrait, chart, Open-Meteo, and ISS enhancement.
-- `components/Outside.astro` — semantic editorial markup only.
-- `assets/sources/outside/` — full-resolution masters, prompts, anchors, and
-  contact sheet. `npm run build:sky-plates` deterministically writes the
-  budgeted AVIF/WebP delivery matrix to `public/images/outside/plates/`.
+| View ID | Label | Sky center | Horizon frac | Notes |
+|---|---|---|---|---|
+| `ranch` | Ranch | `0°` (N) | `0.51` | Open pasture, red hay barn, animated Canvas 2D stock windmill, Polaris view |
+| `homestead` | Homestead | `90°` (E) | `0.48` | Limestone ranch house, porch lantern + moth, Scout & Theo, butterfly, fireflies; frames sunrise |
+| `town` | Downtown | `160°` (SSE) | `0.75` | Walker Street Thurber brick, former Burch Hotel + emerald `B`, oil derrick, Rose Ave signals |
+| `bridge-study` | Hubbard Creek | `270°` (W) | `0.47` | US-180 Mile-Long Bridge over reservoir, passing car, fish rises, water tower; **shifted from 290° to 270° on Dec 21** so both winter (~242°) and summer (~298°) sunsets set inside the frame |
 
-The atlas is intentionally Breckenridge-only for now. Do not relabel these
-Texas images as another city or restore the old geolocation button until a
-second location atlas exists. Weather (Open-Meteo) and ISS passes are
-**progressive enhancement only** — with no network the current photographic
-moment, Moon phase, daylight countdown, and ribbon remain correct. Keep the
-astronomy local; do not move it behind a fetch. The fixed-camera plates have no
-calibrated bearing or field of view, so do not project a free-moving sun or Moon
-into the photograph; the live celestial truth belongs in the readouts and chart.
+### Architecture & Dec 21, 2026 changes (handoff for following agents)
+
+- **Shared flat framing (`windows.ts` `paintingFrame()`):** The WebGL2 shader (`renderer-v2.ts`), Canvas 2D fallback (`engine-v2.ts`), and animated overlay (`living-v2.ts`) all share `paintingFrame(width, height, viewId)` so painted scenes never stretch or bow through spherical projection.
+- **Companion mask channel contract (`public/images/sunroom/windows/*-mask.png`, `836×470` RGBA):**
+  - `R`: Warm amber interior / lantern emissive (`town` tower/penthouse/left-wall/shops, `homestead` porch lantern + left gable & two front windows, `ranch` open hay-barn lantern).
+  - `G`: Water reflection & ripple mask (`bridge-study`, with soft shoreline feather starting at `y > 494`).
+  - `B`: Directional surface normal (`normalBias = (mask.b - 0.5) * 2.0`), kept in `[32..224]` (`128` = neutral). **Strict sentinel `B = 0` is reserved ONLY on `town` (gated by `u_neonMaskEnabled == 1` in `renderer-v2.ts`) for the Burch emerald `B` neon tubes**—do not write normal values `< 32` or they will approach the neon threshold.
+  - `A`: Material rain porosity (`66–72` tin roofs, `150–175` masonry/concrete, `195–215` Thurber brick, limestone & dirt).
+- **Asset pipeline (`scripts/build-sky-windows.mjs` & `scripts/check-sky-windows.mjs`):**
+  - Reads `1672×941` sources from `assets/sunroom/windows/*.png` (trimmed to `1672×940` for even half-res masks) and writes `public/images/sunroom/windows/{id}.{webp,json}`, `{id}-mask.png`, and `{id}-poster.webp`.
+  - **Homestead specifics:** Gently tones down the baked daytime yellow porch-lantern halo in the albedo buffer so dusk genuinely turns the lantern on, and composites Scout & Theo via `loadOwnerScoutTheoCutout(false)` (slab-free) with tailored paw/body shadows. **Do not delete `public/images/sunroom/breckenridge-360-uhd.webp`** until Scout & Theo have a standalone source asset — `loadOwnerScoutTheoCutout()` still extracts them from it!
+  - `npm run check:sky-windows` is wired into `npm run verify`.
+- **Stargazing & interactive features added Dec 21:**
+  - **"Look up" (`U` key / Tools button):** Smoothly tilts camera pitch up to `+54°` while gliding and fading the flat painting downward so visitors can view constellations, Milky Way, Polaris, and high ISS/planet passes; `Escape` or switching scenes lowers gaze back to the horizon.
+  - **Sky paths & Polaris check** live in Tools (both OFF by default so `CelestialGuideOverlay` allocates zero canvas memory until toggled). `Polaris check` auto-switches to `ranch` and tilts up (`lookUpMix = 0.65`) to frame Polaris (~`32.8° N`) and Big Dipper pointers.
+  - **Clickable ISS passes & Tonight planets** in `Weather & tonight` call `engine.previewExactInstant(utcMs, az, alt)` (switching to the nearest window and tilting up if `alt > 28°`).
+  - **Hover captions (`data-sky-hover-chip`)** display `snap.hoveredText` for clickable scene details; **Field Notes** buttons call `engine.triggerFieldNote(note.id)`; `events.ts` day/night solar-altitude gates now match each scene's actual animations; Konami fireflies switch to Homestead with a UV-anchored speech bubble; Postcard PNG export stamps the scene name (not raw compass degrees) and composites guides if visible.
+  - **Living details:** `ranch-machinery.ts` (`drawPumpjack` removed) tints the stock windmill with live golden-hour/overcast sky colors; Downtown has slow red aviation beacons on the Burch roof mast & oil derrick crown plus wet-brick Rose Ave traffic-signal reflections; Hubbard Creek has night car headlight cones, broken shimmering headlight/taillight reflections on the water, and a distant water-tower beacon; storms produce rare soft distant sheet-lightning swells instead of a static glow.
+  - **Renderer & `DESIGN.md` cleanup:** Dead multi-tile streaming (`setActiveTiles`/`clearActiveTiles`) was removed from `renderer-v2.ts`; `SkyWindow.astro` corners/targets/labels were aligned back to Hearthwood sharp radii (`2/4px`), `>= 44×44px` buttons, and `>= 12px` labels; `sky.astro` now carries canonical + absolute `og:image` tags.
 
 ### Load-bearing constraints — do not "simplify" these
 
-**Do not continuously blend the generated landscapes.** Small authored
-vegetation and cloud differences double-expose if two frames overlap for
-minutes. `plateFrameAt()` chooses a sharp nearest slice; the compositor only
-makes a short decoded photographic handoff near the astronomical boundary.
-It preloads the current and next frame only.
-
-**The photographic wash is functional.** The scene uses localized warm or
-dark washes behind copy and a ruled translucent ledger. Do not replace them
-with one global gray film, and do not remove them without checking contrast
-against all 32 plates.
-
-**The moon terminator direction.** The dark path bows toward the dark limb when
-gibbous and toward the lit limb when crescent. Backwards renders a 91% moon as
-59% dark. Tested by measuring drawn area against the target fraction.
-
-**`.full-bleed` requires `overflow-x: clip` on `html, body`** (in
-`global.css`). `hidden` also stops the overflow but creates a scroll container
-and silently breaks the sticky nav.
-
-**Ribbon geometry is responsive and rolling.** Desktop above 1080px uses a
-restrained 1440×200 coordinate system; tablet keeps 1440×240 and mobile keeps
-the taller 600×240 geometry so the full 24-hour window stays full-width and
-readable without horizontal scrolling. Type and marker radii scale by
-`geometry.width / svg.clientWidth`; non-scaling strokes retain their authored
-CSS-pixel weight. The temperature trace shares that time axis but stays in the
-otherwise-unused lower band; its display range is at least 12°F so tiny changes
-never look dramatic. Timeline ticks come from real Breckenridge instants, not fixed
-minute-of-day values, so midnight and DST are transitions rather than chart
-seams.
-
-**Moon visibility means geometry, not a clear-sky promise.** The Moon curve and
-Night Watch window represent when it is above the Breckenridge horizon. Cloud
-and daylight can still prevent an actual sighting, so keep the formal wording
-as "above horizon." Keep event copy outside the SVG; putting long rise/set text
-on the plot clips on narrow viewports.
-
-**Sunset potential is a model, not a promise.** It is calculated from
-proximity-weighted low/mid/high cloud layers, rain probability, and storm codes
-within 90 minutes of the next actual sunset. Keep the label "Sunset potential"
-and the Promising/Mixed/Subtle/Obscured vocabulary. If fewer than two complete
-samples exist, say the layer data is unavailable; never invent a quality.
-
-**Mobile is a split composition.** The image stage is 460px tall; the chart,
-Night Watch, four field-note chapters, and ISS line continue on warm paper below
-it. The photographed hero contains the daylight countdown but not the lunar
-portrait. Mobile plate crops are real art-direction variants, not browser crops
-of the panoramic desktop file: 720×960 for narrow phones and 960×768 for wider
-mobile.
-
-**Motion rule (site-wide, learned from a real bug): animate only `transform`
-and `opacity`. Never animate paint properties under a `filter`.** Doing so
-caused a hero-flashing bug that took a full redesign pass to find. Plate
-handoffs follow this rule and become immediate under `prefers-reduced-motion`.
-
-### Known API gotcha
-
-The polluxlabs ISS response nests peak elevation at
-`culmination.elevation_deg`. There is no flat `max_elevation` — reading that
-silently renders "0° up". This was a real bug, already fixed; don't reintroduce it.
-
-### Ideas already scoped, not yet built
-
-Adam wants this area sharper. These were offered and not done:
-
-1. **Air quality** — Open-Meteo, same no-key CORS setup. Relevant in Texas.
-2. **Live radar** — RainViewer has free tiles, no key.
-3. **Drop the polluxlabs dependency** — compute SGP4 client-side from
-   Celestrak TLEs (`satellite.js`, ~30kb). Removes a hobby-proxy single point
-   of failure and unlocks a week of passes plus Starlink trains.
+- **Keep astronomy local.** Weather (Open-Meteo) and `/api/satellites` are progressive enhancement only. Live weather must stay suppressed during Preview / Light Study times.
+- **Keep `paintingFrame()` synchronized** across `renderer-v2.ts`, `living-v2.ts`, and `engine-v2.ts`'s `renderFallback2d()`, and keep `lookUpMix` vertical shift (`0.48 * height`) + fade identical between `renderer-v2.ts` and `living-v2.ts`.
+- **Never call `getContext('2d')` on the WebGL2 canvas.** The Canvas 2D fallback uses a separate lazily mounted canvas (`fallback2dCanvas`).
+- **Motion rule (site-wide):** Animate only `transform` and `opacity` in CSS, and respect `prefers-reduced-motion` across animations, dissolves, beacons, and `"Look up"` transitions.
+- **`.full-bleed` requires `overflow-x: clip` on `html, body`** (in `global.css`). `hidden` breaks the sticky nav.
+- **Legacy assets note:** `public/images/sunroom/v2/` and `public/images/sunroom/breckenridge-360*.webp` remain on disk for rollback (and `breckenridge-360-uhd.webp` feeds Scout & Theo's cutout). Do not remove them without first extracting a standalone Scout & Theo asset.
 
 ---
 

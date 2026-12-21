@@ -13,7 +13,7 @@ const windows = [
   { id: 'ranch', center: 0, height: 940 },
   { id: 'homestead', center: 90, height: 940 },
   { id: 'town', center: 160, height: 940 },
-  { id: 'bridge-study', center: 290, height: 940 },
+  { id: 'bridge-study', center: 270, height: 940 },
 ];
 const budgets = { albedo: 2 * 1024 * 1024, mask: 512 * 1024, poster: 180 * 1024 };
 let failures = 0;
@@ -123,10 +123,14 @@ async function validate({ id, center, height }) {
   if (id === 'town') {
     check(sample(410,760)>0 && sample(422,328)>0, 'Walker Street glazing and bank windows should light at dusk');
     check(sample(392,146,2)===0 && sample(400,142,2)===128, 'B neon stays inside the tube');
+    check(sample(350,450,2)>=32 && sample(500,450,2)>=128, 'facade normals stay outside the neon sentinel');
     check(sample(834,894)===0, 'street should stay unlit');
   } else if (id === 'homestead') {
     check(sample(677,458)>180 && sample(677,458)>sample(690,458), 'porch light should taper');
     check(sample(536,508)>sample(890,508) && sample(548,508)===0, 'porch rooms should have distinct lighting');
+    check(sample(296,478)>0 && sample(304,478)===0, 'left gable window should light inside its panes');
+  } else if (id === 'ranch') {
+    check(sample(896,520)>0, 'ranch hay barn should carry a quiet night lantern glow');
   } else if (id === 'bridge-study') {
     check(sample(980,720,1)>0 && sample(740,550,1)===0, 'water reflection must avoid the deck');
     check(sample(1520,560,1)>0 && sample(1540,560,1)>0, "open water must reflect across the former boat position");

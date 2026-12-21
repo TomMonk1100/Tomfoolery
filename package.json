@@ -12,6 +12,7 @@
     "build:tweet-starfield": "node scripts/build-tweet-starfield.mjs",
     "check:content-assets": "node scripts/check-content-assets.mjs",
     "check:contrast": "node scripts/check-theme-contrast.mjs",
+    "check:sky-windows": "node scripts/check-sky-windows.mjs",
     "check:social-cards": "node scripts/build-social-cards.mjs --check",
     "check:tweet-starfield": "node scripts/build-tweet-starfield.mjs --check",
     "import:cards": "node scripts/import-cards.mjs",
@@ -20,7 +21,7 @@
     "astro": "astro",
     "test": "vitest run src/scripts",
     "typecheck": "astro sync && tsc --noEmit",
-    "verify": "npm run check:contrast && npm run check:content-assets && npm run typecheck && npm run test && npm run build"
+    "verify": "npm run check:contrast && npm run check:content-assets && npm run check:sky-windows && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.3",

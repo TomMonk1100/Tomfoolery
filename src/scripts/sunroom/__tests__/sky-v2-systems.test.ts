@@ -10,7 +10,7 @@ import { FALLBACK_SATELLITES, findUpcomingVisiblePasses } from '../../sky/satell
 
 describe('Independent sky panoramas', () => {
   it('uses the intended centers and keeps subjects in their own views', () => {
-    expect(SCENE_VIEW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 160, 'bridge-study': 290 });
+    expect(SCENE_VIEW_CENTERS).toEqual({ ranch: 0, homestead: 90, town: 160, 'bridge-study': 270 });
     for (const view of ['ranch', 'homestead', 'town', 'bridge-study'] as const) {
       expect(anchorsForView(view).length).toBeGreaterThan(0);
       expect(anchorsForView(view).every((anchor) => anchor.viewId === view)).toBe(true);
@@ -19,8 +19,20 @@ describe('Independent sky panoramas', () => {
     expect(resolveSceneCaption('homestead', 100, 0).anchorId).toBe('meadow-pets');
     expect(resolveSceneCaption('town', 134, 4).anchorId).toBe('burch-hotel-illust');
     expect(resolveSceneCaption('town', 174, 4).anchorId).toBe('walker-derrick');
-    expect(resolveSceneCaption('bridge-study', 290, 4).anchorId).toBe('mile-long-bridge');
+    expect(resolveSceneCaption('bridge-study', 270, 4).anchorId).toBe('mile-long-bridge');
     expect(CAMERA_PRESETS.filter((preset) => preset.isPrimaryNav)).toHaveLength(4);
+  });
+
+  it('schedules daytime wildlife & windmill field notes during daylight, not night', () => {
+    const swallows = FIELD_NOTES.find((n) => n.id === 'late-pickup');
+    const butterfly = FIELD_NOTES.find((n) => n.id === 'scout-knows-road');
+    const windmill = FIELD_NOTES.find((n) => n.id === 'north-star-lesson');
+    expect(swallows?.minSunAltDeg).toBeGreaterThanOrEqual(0);
+    expect(swallows?.maxSunAltDeg).toBeUndefined();
+    expect(butterfly?.minSunAltDeg).toBeGreaterThanOrEqual(0);
+    expect(butterfly?.maxSunAltDeg).toBeUndefined();
+    expect(windmill?.minSunAltDeg).toBeGreaterThanOrEqual(0);
+    expect(windmill?.maxSunAltDeg).toBeUndefined();
   });
 });
 

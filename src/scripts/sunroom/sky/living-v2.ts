@@ -7,7 +7,12 @@ import { azAltToDir, projectDirection, type RectilinearCamera } from './camera-v
 // Top-left source UV coordinates. Adjust these after the final paintings are available.
 export const LANDSCAPE_DETAILS = {
   windmill: { hub: [0.38, 0.38], baseY: 0.61 },
-  burch: { center: [406/1672, 150/940], height: 43/940 },
+  ranchBarn: [896 / 1672, 535 / 940] as const,
+  burch: { center: [406 / 1672, 150 / 940], height: 43 / 940 },
+  townBeacons: [
+    [534 / 1672, 157 / 940],
+    [1006 / 1672, 257 / 940],
+  ] as const,
   homestead: {
     pets: [0.50, 0.76],
     theo: [0.464, 0.794],
@@ -16,6 +21,7 @@ export const LANDSCAPE_DETAILS = {
   },
   bridge: {
     road: [[0, 0.658], [0.25, 0.611], [0.5, 0.564], [0.7, 0.538], [0.83, 0.515]],
+    waterTowerBeacon: [953 / 1672, 399 / 940] as const,
   },
 } as const;
 
@@ -55,7 +61,9 @@ export interface LivingFrameState {
   readonly mothResting: boolean;
   readonly konamiFireflyUntilMs: number;
   readonly meteor: LivingMeteor | null;
-  readonly speechBubble?: { text: string; azDeg: number; altDeg: number; alpha: number } | null;
+  readonly speechBubble?: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; alpha: number } | null;
+  /** 0 = normal landscape view, 1 = tilted up stargazing (landscape details glide down & fade). */
+  readonly lookUpMix?: number;
 }
 
 export interface LivingHitResult {
@@ -81,12 +89,45 @@ function sceneInkColor(sunAltDeg: number, alpha = 1): string {
 }
 
 /** Map source UV to CSS pixels exactly as the landscape shader does. */
-function landscapePoint(camera: RectilinearCamera, viewId: SceneViewId, uv: readonly [number, number]) {
+function landscapePoint(
+  camera: RectilinearCamera,
+  viewId: SceneViewId,
+  uv: readonly [number, number],
+  lookUpMix = 0
+) {
   const { width, height } = camera;
-  const {x: left, y: top, w: paintW, h: paintH} = paintingFrame(width, height, viewId);
+  const { x: left, y: top, w: paintW, h: paintH } = paintingFrame(width, height, viewId);
+  const shiftY = lookUpMix * height * 0.48;
   const x = left + uv[0] * paintW;
-  const y = top + uv[1] * paintH;
+  const y = top + shiftY + uv[1] * paintH;
   return { x, y, paintW, paintH, visible: x >= -32 && x <= width + 32 && y >= -32 && y <= height + 32 };
+}
+
+/** Subtle slow aviation warning beacon (steady dim ember under reduced motion). */
+function drawAviationBeacon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  paintW: number,
+  nightStrength: number,
+  animTimeSec: number,
+  phaseOffset: number,
+  prefersReducedMotion: boolean
+) {
+  if (nightStrength <= 0.02) return;
+  const pulse = prefersReducedMotion
+    ? 0.55
+    : Math.pow(0.5 + 0.5 * Math.sin(animTimeSec * 1.65 + phaseOffset), 3.0);
+  const a = (0.14 + 0.76 * pulse) * nightStrength;
+  const r = Math.max(4.5, paintW * 0.0052);
+  const g = ctx.createRadialGradient(x, y, 0.5, x, y, r * 2.2);
+  g.addColorStop(0, `rgba(255, 118, 92, ${Math.min(1, a * 1.1)})`);
+  g.addColorStop(0.28, `rgba(235, 52, 42, ${a * 0.72})`);
+  g.addColorStop(1, 'rgba(210, 32, 28, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 /** Deterministic pseudo-random in [0, 1). */
@@ -185,41 +226,62 @@ export class LivingBreckenridgeLayer {
     const proj = (az: number, alt: number) => projectDirection(azAltToDir(az, alt), camera);
 
     const dayW = smooth(-2, 18, sunAltDeg);
+    const goldW = smooth(-6, 2.5, sunAltDeg) * (1 - smooth(6.5, 24, sunAltDeg));
     const nightW = 1 - smooth(-8, 1, sunAltDeg);
-    const point = (uv: readonly [number, number]) => landscapePoint(camera, viewId, uv);
+    const lookUpMix = clamp01(state.lookUpMix ?? 0);
+    const landscapeAlpha = clamp01(1 - Math.max(0, (lookUpMix - 0.15) / 0.75));
+    const point = (uv: readonly [number, number]) => landscapePoint(camera, viewId, uv, lookUpMix);
     const addTarget = (
       id: string, kind: LivingHitTarget['kind'],
       p: { x: number; y: number; visible: boolean }, radiusPx: number,
       label: string, detail: string,
     ) => {
-      if (p.visible) targets.push({ id, kind, x: p.x, y: p.y, radiusPx, label, detail });
+      if (landscapeAlpha > 0.35 && p.visible) targets.push({ id, kind, x: p.x, y: p.y, radiusPx, label, detail });
     };
 
-    if (viewId === 'ranch') {
+    ctx.save();
+    ctx.globalAlpha = landscapeAlpha;
+
+    if (landscapeAlpha > 0.01 && viewId === 'ranch') {
       const { hub, baseY } = LANDSCAPE_DETAILS.windmill;
       const p = point(hub);
       const base = point([hub[0], baseY]);
       const scale = (base.y - p.y) / 145;
       if (p.visible || base.visible) {
         ctx.save();
-        ctx.fillStyle = 'rgba(48,33,21,.24)';
+        ctx.fillStyle = `rgba(48,33,21,${0.12 + dayW * 0.14})`;
         ctx.beginPath();
         ctx.ellipse(base.x,base.y,22*scale,2.5*scale,0,0,Math.PI*2);
         ctx.fill();
         ctx.translate(p.x, p.y);
         ctx.scale(scale, scale);
-        drawWindmill(ctx, prefersReducedMotion ? 0.35 : this.wheelAngle, dayW, this.windBearing ?? 0);
+        drawWindmill(
+          ctx,
+          prefersReducedMotion ? 0.35 : this.wheelAngle,
+          { day: dayW, gold: goldW, overcast: state.overcastFactor },
+          this.windBearing ?? 0
+        );
         ctx.restore();
         addTarget('windmill-north', 'landmark', p, Math.max(22, scale * 34),
           'North Ranch Windmill', `${Math.round(state.windSpeedMph)} mph breeze turning the wheel`);
       }
+      const barn = point(LANDSCAPE_DETAILS.ranchBarn);
+      addTarget(
+        'ranch-barn',
+        'landmark',
+        barn,
+        34,
+        'Red Hay Barn',
+        sunAltDeg < 0 ? 'Warm lantern tucked inside the hay shed after dark' : 'Round hay bales stacked under the tin roof'
+      );
     }
 
-    if (viewId === 'town') {
+    if (landscapeAlpha > 0.01 && viewId === 'town') {
       // The paired Rose Avenue signal heads share one illustrative cycle.
       const phase = prefersReducedMotion ? 0 : animTimeSec % 68;
       const lens = phase < 34 ? 2 : phase < 38 ? 1 : 0;
       const rgb = ['255,65,36', '255,183,34', '52,238,152'][lens];
+      const wetSheen = clamp01(state.rainIntensity * 0.9 + nightW * 0.32);
       for (const [x,y] of [[1186,487],[1336,501]]) {
         const lamp = point([(x + lens*19.5)/1672, (y + lens*1.6)/940]);
         if (!lamp.visible) continue;
@@ -231,7 +293,34 @@ export class LivingBreckenridgeLayer {
         halo.addColorStop(1, 'rgba('+rgb+',0)');
         ctx.fillStyle = halo;
         ctx.fillRect(lamp.x-r*3,lamp.y-r*3,r*6,r*6);
+
+        // Soft traffic-light sheen reflected on wet or darkened Thurber brick street below.
+        if (wetSheen > 0.08) {
+          const brick = point([(x + lens * 19.5) / 1672, 0.915]);
+          if (brick.visible) {
+            const rx = lamp.paintW * 0.036;
+            const ry = lamp.paintH * 0.026;
+            const sg = ctx.createRadialGradient(brick.x, brick.y, 1, brick.x, brick.y, rx);
+            sg.addColorStop(0, `rgba(${rgb},${(0.11 * wetSheen).toFixed(3)})`);
+            sg.addColorStop(0.55, `rgba(${rgb},${(0.045 * wetSheen).toFixed(3)})`);
+            sg.addColorStop(1, `rgba(${rgb},0)`);
+            ctx.save();
+            ctx.translate(brick.x, brick.y);
+            ctx.scale(1, ry / Math.max(1, rx));
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(0, 0, rx, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
       }
+      // Subtle slow red aviation beacons on the Burch roof mast and Walker St oil derrick crown.
+      const beaconOn = smooth(2.5, -2.5, sunAltDeg);
+      LANDSCAPE_DETAILS.townBeacons.forEach((uv, idx) => {
+        const bp = point(uv);
+        if (bp.visible) drawAviationBeacon(ctx, bp.x, bp.y, bp.paintW, beaconOn, animTimeSec, idx * 2.1, prefersReducedMotion);
+      });
       addTarget('thurber-brick', 'landmark', point([.47,.94]), 45,
         'Walker Street', 'Three downtown blocks are paved with Thurber brick.');
       addTarget('walker-derrick', 'landmark', point([1003/1672,440/940]), 36,
@@ -257,7 +346,7 @@ export class LivingBreckenridgeLayer {
         'Burch Hotel Neon B', sunAltDeg < -2 ? 'Emerald rooftop sign glowing for evening' : 'First National Bank on Walker Street');
     }
 
-    if ((viewId === 'ranch' || viewId === 'town') && !prefersReducedMotion &&
+    if (landscapeAlpha > 0.01 && (viewId === 'ranch' || viewId === 'town') && !prefersReducedMotion &&
       dayW > 0.15 && state.rainIntensity < 0.25) {
       // Each visit has its own pause, direction, height and loosely spaced birds.
       // The upper sky keeps crossings clear of rooftops and the windmill wheel.
@@ -292,7 +381,7 @@ export class LivingBreckenridgeLayer {
       }
     }
 
-    if (viewId === 'homestead') {
+    if (landscapeAlpha > 0.01 && viewId === 'homestead') {
       const { lantern, theo, scout, pets } = LANDSCAPE_DETAILS.homestead;
       const lan = point(lantern);
       if (lan.visible && sunAltDeg < 2.5) {
@@ -322,10 +411,9 @@ export class LivingBreckenridgeLayer {
         state.mothResting ? 'A pale moth rests beside the warm glass' : 'Tap to let the moth rest quietly');
       const tp = point(theo);
       const sp = point(scout);
-      addTarget('theo', 'pet', tp, 28, 'Theo', 'Resting on the warm stone');
+      addTarget('theo', 'pet', tp, 28, 'Theo', 'Resting in the warm yard beside the steps');
       addTarget('scout', 'pet', sp, 32, 'Scout',
-        state.activeEventId === 'late-pickup' || state.activeEventId === 'scout-knows-road'
-          ? 'Ears perked — someone coming up the lane' : 'Resting by the porch');
+        sunAltDeg < 0 ? 'Keeping watch by the porch light' : 'Watching the yard from the front steps');
 
       if (!prefersReducedMotion && dayW > 0.15 && state.rainIntensity < 0.25) {
         const t = animTimeSec;
@@ -377,8 +465,12 @@ export class LivingBreckenridgeLayer {
       }
     }
 
-    if (viewId === 'bridge-study') {
-      const { road } = LANDSCAPE_DETAILS.bridge;
+    if (landscapeAlpha > 0.01 && viewId === 'bridge-study') {
+      const { road, waterTowerBeacon } = LANDSCAPE_DETAILS.bridge;
+      const wt = point(waterTowerBeacon);
+      if (wt.visible) {
+        drawAviationBeacon(ctx, wt.x, wt.y, wt.paintW, smooth(2.5, -2.5, sunAltDeg), animTimeSec, 1.1, prefersReducedMotion);
+      }
       addTarget('hubbard-creek', 'landmark', point([.79,.76]), 30, 'Hubbard Creek', 'Watch the quiet water for an occasional fish rise.');
       // One distant vehicle at a time, with a variable quiet interval between trips.
       const slot = Math.floor((animTimeSec + 9) / 37);
@@ -392,12 +484,53 @@ export class LivingBreckenridgeLayer {
         const roadPos = roadPoint(road, progress);
         const p = point(roadPos.uv);
         const unit = p.paintW * 0.00123 * (1 - progress * 0.82);
+        const tripAlpha = smooth(0, .035, trip) * (1 - smooth(.92, 1, trip));
+        const glow = sunAltDeg < 2 ? smooth(2, -3, sunAltDeg) : 0;
+
+        // Broken headlight & taillight reflection streaks on the open reservoir water below the bridge.
+        if (glow > 0.04 && roadPos.uv[0] > 0.24 && roadPos.uv[0] < 0.80) {
+          const pierDrop = p.paintH * (0.048 * (1 - progress * 0.65));
+          const reflTop = p.y + pierDrop;
+          const reflLen = p.paintH * (0.095 * (1 - progress * 0.55));
+          const dirSign = forward ? 1 : -1;
+          const headX = p.x + dirSign * unit * 9;
+          const tailX = p.x - dirSign * unit * 8;
+          ctx.save();
+          ctx.globalAlpha = landscapeAlpha * tripAlpha * glow;
+          for (let s = 0; s < 5; s++) {
+            const frac = s / 4;
+            const sy = reflTop + frac * reflLen;
+            const wobble = Math.sin(animTimeSec * 4.2 + s * 1.9 + progress * 14) * (1.8 + frac * 3.0);
+            const fade = (1 - frac * 0.72);
+            const hw = Math.max(1.5, unit * (2.6 + frac * 2.4));
+            ctx.fillStyle = `rgba(255, 224, 152, ${(0.34 * fade).toFixed(3)})`;
+            ctx.fillRect(headX + wobble - hw * 0.5, sy, hw, Math.max(1.2, unit * 0.85));
+            ctx.fillStyle = `rgba(232, 74, 54, ${(0.28 * fade).toFixed(3)})`;
+            ctx.fillRect(tailX - wobble * 0.7 - hw * 0.4, sy + 1, hw * 0.8, Math.max(1.1, unit * 0.75));
+          }
+          ctx.restore();
+        }
+
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.globalAlpha = smooth(0, .035, trip) * (1 - smooth(.92, 1, trip));
+        ctx.globalAlpha = landscapeAlpha * tripAlpha;
         ctx.rotate(roadPos.slope);
         if (!forward) ctx.scale(-1, 1);
         ctx.scale(unit, unit);
+        // Soft warm headlight cone cast ahead along the bridge roadway at dusk/night.
+        if (glow > 0.04) {
+          const beam = ctx.createLinearGradient(7, -2, 34, -1);
+          beam.addColorStop(0, `rgba(255, 232, 168, ${(0.42 * glow).toFixed(3)})`);
+          beam.addColorStop(1, 'rgba(255, 220, 140, 0)');
+          ctx.fillStyle = beam;
+          ctx.beginPath();
+          ctx.moveTo(7, -2.5);
+          ctx.lineTo(34, -4.5);
+          ctx.lineTo(34, 1.5);
+          ctx.lineTo(7, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
         ctx.fillStyle = sceneInkColor(sunAltDeg, 0.9);
         ctx.beginPath();
         ctx.moveTo(-8, 0);
@@ -412,12 +545,11 @@ export class LivingBreckenridgeLayer {
         ctx.fill();
         ctx.fillStyle = 'rgba(242,215,165,0.55)';
         ctx.fillRect(-2.5, -5, 4.5, 1.8);
-        if (sunAltDeg < 2) {
-          const glow = smooth(2, -3, sunAltDeg);
-          ctx.fillStyle = `rgba(255, 225, 155, ${0.8 * glow})`;
-          ctx.fillRect(7, -2, 1.8, 1.5);
-          ctx.fillStyle = `rgba(230, 76, 56, ${0.8 * glow})`;
-          ctx.fillRect(-8, -2, 1.5, 1.5);
+        if (glow > 0.01) {
+          ctx.fillStyle = `rgba(255, 225, 155, ${0.86 * glow})`;
+          ctx.fillRect(7, -2, 1.9, 1.5);
+          ctx.fillStyle = `rgba(230, 76, 56, ${0.86 * glow})`;
+          ctx.fillRect(-8, -2, 1.6, 1.5);
         }
         ctx.restore();
       }
@@ -460,6 +592,8 @@ export class LivingBreckenridgeLayer {
       }
     }
 
+    ctx.restore();
+
     // 10. Single quiet shooting star (*Make a wish* on open dark-sky tap!)
     if (state.meteor) {
       const m = state.meteor;
@@ -495,15 +629,14 @@ export class LivingBreckenridgeLayer {
 
     // 11. Subtle pet/landmark speech bubble using Hearthwood tokens (zero system-ui!)
     if (state.speechBubble && state.speechBubble.alpha > 0.02) {
-      // Pet interactions use the engine's existing landmark directions.
       const speech = state.speechBubble;
-      const petUv = viewId === 'homestead'
-        ? speech.azDeg === 82.7 ? LANDSCAPE_DETAILS.homestead.lantern
-          : speech.azDeg === 90.7 ? LANDSCAPE_DETAILS.homestead.scout
-            : speech.azDeg === 87.9 ? LANDSCAPE_DETAILS.homestead.theo : null
-        : null;
-      const bp = petUv ? point(petUv) : proj(speech.azDeg, speech.altDeg);
-      if ('visible' in bp ? bp.visible : bp.inFront) {
+      const bp = speech.uv
+        ? point(speech.uv)
+        : speech.azDeg !== undefined && speech.altDeg !== undefined
+          ? proj(speech.azDeg, speech.altDeg)
+          : { x: camera.width * 0.5, y: camera.height * 0.34, visible: true };
+      const isVisible = 'visible' in bp ? bp.visible : bp.inFront;
+      if (isVisible) {
         ctx.save();
         ctx.globalAlpha = state.speechBubble.alpha;
         ctx.font = '500 13px "Space Grotesk Variable", "Space Grotesk", "Inter Variable", sans-serif';
@@ -512,14 +645,14 @@ export class LivingBreckenridgeLayer {
         const ph = 30;
         const bx = Math.max(12, Math.min(camera.width - pw - 12, bp.x - pw * 0.5));
         const by = Math.max(14, bp.y - ph - 22);
-        ctx.fillStyle = 'rgba(246, 239, 224, 0.94)';
-        ctx.strokeStyle = 'rgba(59, 43, 32, 0.42)';
+        ctx.fillStyle = 'rgba(250, 246, 238, 0.95)';
+        ctx.strokeStyle = 'rgba(34, 26, 18, 0.36)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.roundRect(bx, by, pw, ph, 15);
+        ctx.roundRect(bx, by, pw, ph, 4);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#2d2219';
+        ctx.fillStyle = '#221a12';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(state.speechBubble.text, bx + pw * 0.5, by + ph * 0.5 + 0.5, pw - 16);

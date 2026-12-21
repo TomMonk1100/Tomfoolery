@@ -69,7 +69,8 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     cue: 'Over the rooftops',
     caption: 'Watch for swallows above the bank. Down at street level, a little oilfield mural recalls the boom years.',
     reducedMotionText: 'Over the rooftops.',
-    maxSunAltDeg: -4,
+    minSunAltDeg: 2,
+    maxRainIntensity: 0.25,
   },
   {
     id: 'make-a-wish',
@@ -88,7 +89,8 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     category: 'reserve',
     anchorId: 'meadow-pets',
     cue: 'Around the yard',
-    maxSunAltDeg: -2,
+    minSunAltDeg: 4,
+    maxRainIntensity: 0.25,
     caption: 'Look for a butterfly near the steps. The limestone and tin roof take their cues from Central Texas ranch homes.',
     reducedMotionText: 'Around the yard.',
   },
@@ -100,8 +102,8 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     cue: 'Out in the pasture',
     caption: 'The wheel of a stock windmill catches the breeze to draw water for livestock. Watch its speed change with the wind.',
     reducedMotionText: 'Out in the pasture.',
-    maxSunAltDeg: -10,
-    maxRainIntensity: 0.15,
+    minSunAltDeg: 0,
+    maxRainIntensity: 0.4,
   },
   {
     id: 'one-small-landing',
@@ -130,7 +132,6 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     cue: '101 East Walker Street',
     caption: 'The old bank with four columns on West Walker is now the Swenson Memorial Museum. The tower here stands on East Walker.',
     reducedMotionText: '101 East Walker Street.',
-    maxSunAltDeg: -14,
   },
   {
     id: 'seasonal-ground',
@@ -150,6 +151,8 @@ export const FIELD_NOTES: readonly FieldNoteEntry[] = [
     cue: 'At the edge of the yard',
     caption: 'A few pinpoints of light come and go as the yard slips into evening.',
     reducedMotionText: 'At the edge of the yard.',
+    maxSunAltDeg: -3,
+    maxRainIntensity: 0.22,
   },
 ];
 

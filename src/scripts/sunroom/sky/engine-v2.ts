@@ -72,6 +72,7 @@ import {
   type SceneViewId,
 } from './landmarks';
 import {
+  LANDSCAPE_DETAILS,
   LivingBreckenridgeLayer,
   type LivingMeteor,
 } from './living-v2';
@@ -132,6 +133,7 @@ export interface SkyEngineUiSnapshot {
   activeEventNote: FieldNoteEntry | null;
   pathsEnabled: boolean;
   polarisCheck: boolean;
+  isLookingUp: boolean;
   audioEnabled: boolean;
   paused: boolean;
   qualityTier: QualityTier;
@@ -140,7 +142,6 @@ export interface SkyEngineUiSnapshot {
   timelapseActive: boolean;
   usingFallback2d: boolean;
   contextLost: boolean;
-  activeTileCount: number;
   lastDrawMs: number;
   framesRendered: number;
   rendererName: 'webgl2' | 'canvas2d-fallback';
@@ -177,6 +178,12 @@ interface TownManifestJson {
 const SAVED_CHAIR_KEY = 'tomfoolery:sky-chair-windows';
 const TRAVEL_MODE_KEY = 'tomfoolery:sky-travel-mode';
 const VIEW_IDS: readonly SceneViewId[] = ['ranch', 'homestead', 'town', 'bridge-study'];
+const VIEW_DISPLAY_NAMES: Readonly<Record<SceneViewId, string>> = {
+  ranch: 'Ranch',
+  homestead: 'Homestead',
+  town: 'Downtown',
+  'bridge-study': 'Hubbard Creek',
+};
 
 function isSceneViewId(value: unknown): value is SceneViewId {
   return VIEW_IDS.includes(value as SceneViewId);
@@ -313,10 +320,14 @@ export class SkyWindowEngine {
   private prefersReducedMotion = false;
   private pathsEnabled = false; // Paths strictly OFF by default per DESIGN.md & spec!
   private polarisCheck = false;
+  private lookUpTarget = 0; // 0 = horizon landscape, 1 = stargazing sky tilt
+  private lookUpMix = 0;
+  private lookUpAnimStartMs = 0;
+  private lookUpAnimFrom = 0;
   private mothResting = false;
   private konamiFireflyUntilMs = 0;
   private meteor: LivingMeteor | null = null;
-  private speechBubble: { text: string; azDeg: number; altDeg: number; untilMs: number } | null = null;
+  private speechBubble: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; untilMs: number } | null = null;
   private hoveredText: string | null = null;
   private lastActiveEventId: string | null = null;
 
@@ -468,7 +479,8 @@ export class SkyWindowEngine {
           if (this.konamiSeq >= seq.length) {
             this.konamiSeq = 0;
             this.konamiFireflyUntilMs = Date.now() + 18_000;
-            this.showSpeech('Extra fireflies out over the south meadow tonight.', 181.5, -6.5, 4500);
+            if (this.viewId !== 'homestead') this.switchView('homestead');
+            this.showSpeech('Extra fireflies out over the homestead yard tonight.', { uv: LANDSCAPE_DETAILS.homestead.pets }, 4800);
             this.scheduler.invalidate(1000);
           }
         } else {
@@ -528,7 +540,8 @@ export class SkyWindowEngine {
     const frame = paintingFrame(this.width, this.height, this.viewId);
     const screenHorizon = (frame.y + horizon * frame.h) / this.height;
     const base = createRectilinearCamera(this.width, this.height, this.dpr, WINDOW_CENTERS[this.viewId], 0, 1);
-    const pitch = horizonPitchForRatio(this.height, base.baseVFovDeg, screenHorizon);
+    const horizonPitch = horizonPitchForRatio(this.height, base.baseVFovDeg, screenHorizon);
+    const pitch = horizonPitch + this.lookUpMix * (54 - horizonPitch);
     this.yawDeg = WINDOW_CENTERS[this.viewId];
     this.pitchDeg = pitch;
     this.zoom = 1;
@@ -592,7 +605,6 @@ export class SkyWindowEngine {
       widthPx: manifest.widthPx,
       heightPx: manifest.heightPx,
     };
-    this.renderer?.clearActiveTiles();
     this.renderer?.setAtlasImages(image, mask, spec);
     this.activeManifest = manifest;
     this.currentCam = this.buildCamera();
@@ -726,6 +738,9 @@ export class SkyWindowEngine {
           return;
         }
         this.viewId = next;
+        if (next !== 'ranch' && this.polarisCheck) this.polarisCheck = false;
+        this.lookUpTarget = 0;
+        this.lookUpMix = 0;
         this.currentCam = this.buildCamera();
         this.events.clearActive();
         this.lastActiveEventId = null;
@@ -765,11 +780,47 @@ export class SkyWindowEngine {
   }
 
   // Existing navigation controls can select a scene without moving its composition.
-  aimAtAzAlt(azDeg: number, _altDeg: number, _zoom = 1): void {
-    this.switchView(windowForAzimuth(azDeg));
+  aimAtAzAlt(azDeg: number, altDeg: number, _zoom = 1): void {
+    const targetView = windowForAzimuth(azDeg);
+    const wantLookUp = altDeg > 28 ? Math.min(1, Math.max(0.55, (altDeg - 14) / 42)) : 0;
+    if (this.viewId === targetView && this.activeManifest) {
+      this.setTravelMode('stay');
+      this.setLookUpLevel(wantLookUp);
+      return;
+    }
+    this.setTravelMode('stay');
+    this.requestView(targetView, () => {
+      if (wantLookUp > 0) this.setLookUpLevel(wantLookUp);
+    });
   }
 
-  lookUp(): void {}
+  setLookUpLevel(level: number): void {
+    const clamped = Math.max(0, Math.min(1, level));
+    if (clamped === 0 && this.polarisCheck) this.polarisCheck = false;
+    this.lookUpTarget = clamped;
+    if (this.prefersReducedMotion) {
+      this.lookUpMix = clamped;
+      this.currentCam = this.buildCamera();
+      this.scheduler.invalidate(80);
+    } else {
+      this.lookUpAnimFrom = this.lookUpMix;
+      this.lookUpAnimStartMs = performance.now();
+      this.scheduler.invalidate(750);
+    }
+    this.emitUi(true);
+  }
+
+  setLookUp(enabled: boolean): void {
+    this.setLookUpLevel(enabled ? 1 : 0);
+  }
+
+  toggleLookUp(): void {
+    this.setLookUp(this.lookUpTarget < 0.5);
+  }
+
+  lookUp(): void {
+    this.toggleLookUp();
+  }
 
   faceSun(): void {
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
@@ -864,9 +915,17 @@ export class SkyWindowEngine {
   setPolarisCheck(enabled: boolean): void {
     this.polarisCheck = enabled;
     if (enabled) {
-      if (this.viewId !== 'ranch') this.switchView('ranch');
+      const tiltForPolaris = () => this.setLookUpLevel(0.65);
+      if (this.viewId !== 'ranch') {
+        this.setTravelMode('stay');
+        this.requestView('ranch', tiltForPolaris);
+      } else {
+        tiltForPolaris();
+      }
+    } else if (this.lookUpTarget > 0) {
+      this.setLookUpLevel(0);
     }
-    this.scheduler.invalidate(120);
+    this.scheduler.invalidate(180);
     this.emitUi(true);
   }
 
@@ -910,10 +969,16 @@ export class SkyWindowEngine {
     };
     const finish = () => {
       if (note.id === 'north-star-lesson') {
-        this.polarisCheck = true;
-        this.showSpeech(note.caption, 0, 32.8, 5500);
+        this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.windmill.hub }, 5200);
       } else if (note.id === 'make-a-wish') {
-        this.spawnMeteor(this.yawDeg - 14, 34);
+        this.setLookUpLevel(0.8);
+        this.spawnMeteor(this.yawDeg - 14, 38);
+      } else if (note.id === 'b-comes-on') {
+        this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.burch.center }, 5200);
+      } else if (note.id === 'last-warm-patch' || note.id === 'scout-knows-road') {
+        this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.homestead.pets }, 5200);
+      } else if (note.id === 'moth-duty') {
+        this.showSpeech(note.caption, { uv: LANDSCAPE_DETAILS.homestead.lantern }, 5200);
       }
       this.events.trigger(noteId, Date.now(), 9500);
       this.onDiscoveryNote?.(note);
@@ -945,13 +1010,20 @@ export class SkyWindowEngine {
       ctx.drawImage(this.posterImg, 0, 0, out.width, out.height);
     }
     ctx.drawImage(this.livingCanvas, 0, 0);
+    const guideCanvas = this.host.querySelector<HTMLCanvasElement>('.sky-window__guide-canvas');
+    if (guideCanvas && guideCanvas.width > 0 && guideCanvas.height > 0) {
+      ctx.drawImage(guideCanvas, 0, 0, out.width, out.height);
+    }
 
     // Subtle postcard footer credit strip
     const barH = Math.max(36, Math.round(out.height * 0.06));
     ctx.fillStyle = 'rgba(14, 19, 29, 0.78)';
     ctx.fillRect(0, out.height - barH, out.width, barH);
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
-    const text = `Breckenridge Sky Window · tommuncie.com · ${formatLocalTime(snap.utcMs, { includeTz: true })} · ${compassLabelFromYaw(this.yawDeg)} (${Math.round(this.yawDeg)}°) · Weather by Open-Meteo`;
+    const placeLabel = this.lookUpTarget >= 0.5
+      ? `${VIEW_DISPLAY_NAMES[this.viewId]} · Overhead Sky`
+      : VIEW_DISPLAY_NAMES[this.viewId];
+    const text = `${placeLabel} · Breckenridge, TX · tommuncie.com · ${formatLocalTime(snap.utcMs, { includeTz: true })} · Weather by Open-Meteo`;
     ctx.fillStyle = '#f6efe0';
     ctx.font = `500 ${Math.max(12, Math.round(barH * 0.36))}px "JetBrains Mono Variable", monospace`;
     ctx.textBaseline = 'middle';
@@ -960,8 +1032,12 @@ export class SkyWindowEngine {
     return new Promise((resolve) => out.toBlob((blob) => resolve(blob), 'image/png'));
   }
 
-  private showSpeech(text: string, azDeg: number, altDeg: number, durationMs = 4200): void {
-    this.speechBubble = { text, azDeg, altDeg, untilMs: Date.now() + durationMs };
+  private showSpeech(
+    text: string,
+    anchor: { uv?: readonly [number, number]; azDeg?: number; altDeg?: number },
+    durationMs = 4200
+  ): void {
+    this.speechBubble = { text, uv: anchor.uv, azDeg: anchor.azDeg, altDeg: anchor.altDeg, untilMs: Date.now() + durationMs };
     this.scheduler.invalidate(durationMs + 200);
   }
 
@@ -1006,22 +1082,31 @@ export class SkyWindowEngine {
       if (Math.hypot(x - t.x, y - t.y) <= t.radiusPx) {
         if (t.id === 'oil-lantern') {
           this.mothResting = !this.mothResting;
-          this.showSpeech(this.mothResting ? 'Moth settled beside the warm glass.' : 'Moth lifted quietly into the breeze.', 82.7, -9.2);
+          this.showSpeech(
+            this.mothResting ? 'Moth settled beside the warm glass.' : 'Moth lifted quietly into the breeze.',
+            { uv: LANDSCAPE_DETAILS.homestead.lantern }
+          );
           this.audio.playChime(523);
           this.scheduler.invalidate(400);
           return;
         }
         if (t.id === 'scout') {
-          this.showSpeech('Scout gives one quiet tail thump.', 90.7, -8.5);
+          this.showSpeech('Scout gives one quiet tail thump.', { uv: LANDSCAPE_DETAILS.homestead.scout });
           this.audio.playChime(392);
           return;
         }
         if (t.id === 'theo') {
-          this.showSpeech('Theo refuses to surrender the warm stone.', 87.9, -9.5);
+          this.showSpeech('Theo claims the warmest patch of dirt.', { uv: LANDSCAPE_DETAILS.homestead.theo });
           this.audio.playChime(440);
           return;
         }
-        this.showSpeech(`${t.label}: ${t.detail}`, this.yawDeg, Math.max(4, this.pitchDeg), 3600);
+        const frame = paintingFrame(this.width, this.height, this.viewId);
+        const shiftY = this.lookUpMix * this.height * 0.48;
+        const uv: [number, number] = [
+          (t.x - frame.x) / Math.max(1, frame.w),
+          (t.y - frame.y - shiftY) / Math.max(1, frame.h),
+        ];
+        this.showSpeech(`${t.label}: ${t.detail}`, { uv }, 3600);
         return;
       }
     }
@@ -1034,7 +1119,7 @@ export class SkyWindowEngine {
     if (mp.inFront && Math.hypot(x - mp.x, y - mp.y) <= 28) {
       const note = FIELD_NOTES.find((n) => n.id === 'one-small-landing');
       if (note) this.onDiscoveryNote?.(note);
-      this.showSpeech('Moonlight takes 1.28s to reach West Texas · Fly /game', moon.azimuth, moon.altitude, 4600);
+      this.showSpeech('Moonlight takes 1.28s to reach West Texas · Fly /game', { azDeg: moon.azimuth, altDeg: moon.altitude }, 4600);
       return;
     }
 
@@ -1075,6 +1160,15 @@ export class SkyWindowEngine {
 
   private renderFrame(nowPerfMs: number): void {
     if (this.disposed) return;
+    // 1. Smoothly ease "Look up" stargazing tilt (instant under prefers-reduced-motion)
+    if (Math.abs(this.lookUpMix - this.lookUpTarget) > 0.001) {
+      const t = this.prefersReducedMotion ? 1 : Math.min(1, (nowPerfMs - this.lookUpAnimStartMs) / 650);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      this.lookUpMix = this.lookUpAnimFrom + (this.lookUpTarget - this.lookUpAnimFrom) * eased;
+      if (t >= 1) this.lookUpMix = this.lookUpTarget;
+      this.currentCam = this.buildCamera();
+    }
+
     // 2. Bounded "Watch the last light" time-lapse
     if (this.timelapseActive && this.timelapsePausedAtMs === null) {
       const p = Math.min(1, (nowPerfMs - this.timelapseStartMs) / 12_000);
@@ -1160,6 +1254,22 @@ export class SkyWindowEngine {
     if (this.renderer && !this.contextLost) {
       const lstRad = gmstRadians(date) + BRECKENRIDGE_LON * (Math.PI / 180);
       const yearsSinceJ2000 = (date.valueOf() - Date.UTC(2000, 0, 1, 12, 0)) / (365.25 * 86400_000);
+      // Rare, soft distant thunderhead sheet-lightning swell during active storms (never harsh strobe).
+      let stormGlow = 0;
+      let stormGlowAzDeg = 278;
+      if (weather.stormFactor > 0.35) {
+        if (this.prefersReducedMotion) {
+          stormGlow = 0.1;
+        } else {
+          const cycle = 19;
+          const slot = Math.floor(snap.animTimeSec / cycle);
+          const local = snap.animTimeSec - slot * cycle;
+          const offset = 3 + ((Math.sin(slot * 78.233) * 43758.5453) % 1 + 1) % 1 * 11;
+          const swell = Math.exp(-Math.pow((local - offset) / 0.65, 2));
+          stormGlow = 0.06 + 0.32 * swell * weather.stormFactor;
+          stormGlowAzDeg = wrap360(WINDOW_CENTERS[this.viewId] - 24 + (slot % 5) * 12);
+        }
+      }
       this.renderer.render({
         viewId: this.viewId,
         camera: this.currentCam,
@@ -1170,11 +1280,12 @@ export class SkyWindowEngine {
         latRad: BRECKENRIDGE_LAT * (Math.PI / 180),
         animTimeSec: snap.animTimeSec,
         cloudTimeSec: snap.cloudTimeSec,
-        stormGlow: weather.stormFactor > 0.35 ? 0.14 : 0,
-        stormGlowAzDeg: 295,
+        stormGlow,
+        stormGlowAzDeg,
         townGlowAzDeg: 274.5,
         stars: this.cachedStars.stars,
         prefersReducedMotion: this.prefersReducedMotion,
+        lookUpMix: this.lookUpMix,
       });
     } else if (this.fallback2dCanvas) {
       this.renderFallback2d(sun.altitude);
@@ -1187,6 +1298,7 @@ export class SkyWindowEngine {
         this.speechBubble && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
           ? {
               text: this.speechBubble.text,
+              uv: this.speechBubble.uv,
               azDeg: this.speechBubble.azDeg,
               altDeg: this.speechBubble.altDeg,
               alpha: Math.min(1, (this.speechBubble.untilMs - wallNowMs) / 600),
@@ -1212,6 +1324,7 @@ export class SkyWindowEngine {
         konamiFireflyUntilMs: this.konamiFireflyUntilMs,
         meteor: this.meteor,
         speechBubble: bubble,
+        lookUpMix: this.lookUpMix,
       });
     }
 
@@ -1344,6 +1457,7 @@ export class SkyWindowEngine {
       activeEventNote: activeEvt ? FIELD_NOTES.find((n) => n.id === activeEvt.id) ?? null : null,
       pathsEnabled: this.pathsEnabled,
       polarisCheck: this.polarisCheck,
+      isLookingUp: this.lookUpTarget >= 0.5,
       audioEnabled: this.audio.isEnabled(),
       paused: stats.paused,
       qualityTier: stats.qualityTier,
@@ -1352,7 +1466,6 @@ export class SkyWindowEngine {
       timelapseActive: this.timelapseActive,
       usingFallback2d: !this.renderer,
       contextLost: this.contextLost,
-      activeTileCount: diag?.activeTileCount ?? 0,
       lastDrawMs: diag?.lastDrawMs ?? 0,
       framesRendered: stats.framesRendered,
       rendererName: this.renderer ? 'webgl2' : 'canvas2d-fallback',
@@ -1385,11 +1498,15 @@ export class SkyWindowEngine {
     if (!img || !manifest) return;
     if (this.posterImg) this.posterImg.hidden = true;
 
-    const {x,y,w: paintW,h: paintH} = paintingFrame(w,h,this.viewId);
+    const { x, y, w: paintW, h: paintH } = paintingFrame(w, h, this.viewId);
+    const landscapeOpacity = Math.max(0, 1 - Math.max(0, (this.lookUpMix - 0.15) / 0.75));
+    if (landscapeOpacity <= 0.005) return;
+    const shiftY = this.lookUpMix * h * 0.48;
     const shade = 0.46 + day * 0.54;
     ctx.save();
+    ctx.globalAlpha = landscapeOpacity;
     ctx.filter = `brightness(${shade})`;
-    ctx.drawImage(img, x, y, paintW, paintH);
+    ctx.drawImage(img, x, y + shiftY, paintW, paintH);
     ctx.restore();
   }
 
