@@ -1,4 +1,7 @@
 /**
+ * Retired: the live site uses build-sky-windows.mjs, which imports helpers from here.
+ * The generated v2 output is no longer committed; running this file recreates it.
+ *
  * Phase 3B Production Sky Window Asset Builder (Tiled 68 px/deg 360° Town + Bridge Study)
  *
  * Generates:
@@ -32,8 +35,6 @@ import {
 const RAW_DIR = 'assets/sunroom/v2/raw';
 const OUT_DIR = 'public/images/sunroom/v2';
 const TILE_DIR = path.join(OUT_DIR, 'town-tiles');
-fs.mkdirSync(OUT_DIR, { recursive: true });
-fs.mkdirSync(TILE_DIR, { recursive: true });
 
 const debugArg = process.argv.find((a) => a.startsWith('--debug-out='));
 const DEBUG_DIR = debugArg ? debugArg.split('=')[1] : null;
@@ -490,8 +491,8 @@ function buildWalkerStreetApronSvg(w, h, pxPerDegX, altToY) {
  * (100% opaque hind legs & paws, ZERO chartreuse belly grass, harmonized ink warmth).
  */
 async function loadOwnerScoutTheoCutout(includeSlab = true) {
-  const { data, info } = await sharp('public/images/sunroom/breckenridge-360-uhd.webp')
-    .extract({ left: 3260, top: 690, width: 550, height: 320 })
+  // Lossless 550×320 crop of the retired 360° panorama; the polygons below use its pixel coordinates.
+  const { data, info } = await sharp('assets/sunroom/scout-theo.png')
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
@@ -1364,6 +1365,8 @@ async function buildBridgeStudy() {
 }
 
 async function main() {
+  // Only when run directly: build-sky-windows.mjs imports helpers from this file.
+  fs.mkdirSync(TILE_DIR, { recursive: true });
   await buildTown360();
   await buildBridgeStudy();
 }
