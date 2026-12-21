@@ -570,6 +570,7 @@ export function drawBonusPad(ctx: CanvasRenderingContext2D, terrain: Terrain, t:
   ctx.textAlign = 'center';
   ctx.fillText('×3', (bp.xStart + bp.xEnd) / 2, bp.y + 11);
   for (const x of [bp.xStart, bp.xEnd]) {
+    ctx.fillStyle = '#FFE7B0';
     ctx.fillRect(x - 1, bp.y - 7, 2, 7);
     ctx.fillStyle = !degraded && Math.cos(t * 4) > 0 ? '#FFAE41' : '#FFE7B0';
     ctx.fillRect(x - 2, bp.y - 8, 4, 3);

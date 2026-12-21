@@ -156,7 +156,7 @@ export function generateTerrain(cfg: LevelConfig, width: number, height: number)
       padCenter = width * 0.5;
       const floorMin = width * 0.35 + halfW;
       const floorMax = width * 0.65 - halfW;
-      range = Math.max(30, Math.min(padCenter - floorMin, floorMax - padCenter));
+      range = Math.max(0, Math.min(padCenter - floorMin, floorMax - padCenter));
     } else {
       padCenter = Math.min(Math.max(padCenter, width * 0.3), width * 0.7);
       range = Math.min(width * 0.18, padCenter - halfW - 24, width - padCenter - halfW - 24);

@@ -977,7 +977,13 @@ export function initLanderGame(root: HTMLElement) {
         return { id, charges: Math.max(0, totalStacks - valkyrieUsed), maxCharges: totalStacks, cooldown: 0, maxCooldown: 0 };
       }
       if (id === 'time_bank' || id === 'singularity_anchor') {
-        return { id, charges: 1, maxCharges: 1, cooldown: 0, maxCooldown: 8 };
+        return { id, charges: 1, maxCharges: 1, cooldown: 0, maxCooldown: 0 };
+      }
+      if (id === 'wormhole_pocket') {
+        return { id, charges: 1, maxCharges: 1, cooldown: 0, maxCooldown: 0 };
+      }
+      if (id === 'grappling_hook') {
+        return { id, charges: stacks, maxCharges: stacks, cooldown: 0, maxCooldown: 0 };
       }
       return { id, charges: stacks, maxCharges: stacks, cooldown: 0, maxCooldown: 8 };
     });
