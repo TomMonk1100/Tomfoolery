@@ -71,6 +71,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
 
 <Layout
   preconnectWeather
+  endsIn="wood"
 >
   <div class="day full-bleed" data-day>
     <div class="day__stage" data-day-stage>
@@ -103,7 +104,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
           <div class="place__edge" aria-hidden="true"></div>
         </section>
 
-        <Hour id="good-morning" place="homestead" light="dusk" words="Good morning" lines={['Good', 'morning']} rounds={[latte('latte-heart-brown-cup'), latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip')]} x={0.04} w={0.92} y={0.385} rise={0.5} yPhone={0.335} risePhone={0.5}>
+        <Hour id="good-morning" place="homestead" light="dusk" words="Good morning" lines={['Good', 'morning']} rounds={[latte('latte-heart-brown-cup'), latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip')]} x={0.04} w={0.92} y={0.36} rise={0.5} yPhone={0.335} risePhone={0.5}>
           <Mug slot="ground" />
           <div class="sign sign--blue board">
             <p>I pour one of these most mornings. Some of them look back at me.</p>

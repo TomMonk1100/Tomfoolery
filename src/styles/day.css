@@ -315,6 +315,58 @@
 .ship__flame { position: absolute; top: 86%; left: 36%; width: 28%; height: 60%; background: linear-gradient(#FFF6D0, #FFC54A 26%, #FF7A2E 58%, rgba(255, 90, 40, 0)); clip-path: polygon(20% 0, 80% 0, 100% 30%, 50% 100%, 0 30%); filter: blur(2px); opacity: min(1, var(--high) * 9); transform-origin: 50% 0; animation: burn 90ms steps(2) infinite; }
 @keyframes burn { 50% { transform: scale(0.88, 0.8); } }
 
+/* ---- Every other shape of window ----------------------------------------------------------
+   The stops were laid out on a 1440 by 900 window. These keep them in one piece
+   elsewhere. In the ground layer, 100% is the whole painting, and
+   (100cqh - var(--ft)) is where the window cuts it off. */
+@media (min-width: 641px) {
+  /* Wide, low windows: nothing stands below the bottom edge. */
+  .skyline .walker { top: min(calc(var(--y) * 100%), calc(100cqh - var(--ft) + 0.4rem)); }
+  .duel { top: min(101%, calc(100cqh - var(--ft) + 3.5rem)); width: min(21%, 22cqw, 40cqh); }
+  .hour--good-morning .mug { top: min(95%, calc(100cqh - var(--ft) - 0.4rem)); width: min(33%, 62cqh); }
+  .pip { top: min(91.5%, calc(100cqh - var(--ft) - 1.2rem)); min-width: 4.5rem; }
+  .ship { top: min(90%, calc(100cqh - var(--ft) - 1rem)); }
+
+  /* Narrow windows: the painting runs past both sides, so the cards and boats come in. */
+  .duel--pikachu { left: max(21%, calc(50% - 36cqw)); }
+  .duel--meowth { left: min(79%, calc(50% + 36cqw)); }
+  .fleet--0 { left: max(29%, calc(50% - 24cqw)); }
+  .fleet--1 { left: max(10%, calc(50% - 41cqw)); }
+
+  .hour--doodle-oclock .board { flex: 0 1 25.5rem; min-width: 0; }
+  .hour--doodle-oclock .sketchbook { width: min(20.5rem, 45cqh, 40cqw); }
+
+  /* The title over the homestead is small on a narrow window and would sink
+     behind the roof, so it climbs as it shrinks. */
+  .day .skyline[data-place="homestead"] .place__title { top: calc(var(--ty) * var(--fh) - 0.5 * max(0px, var(--tw) * var(--fw) - 92cqw) / var(--em)); }
+}
+
+/* The welcome sign and the sky's controls share the bottom of a tablet. */
+@media (min-width: 641px) and (max-width: 1000px) {
+  .day__now .board--hello { width: min(29rem, calc(100% - 22.5rem)); }
+  .day.full-bleed .day__now .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { width: 21.5rem; padding-inline: 0.75rem; }
+}
+
+/* A tablet held upright: whatever stands in the painting steps up above the sign. */
+@media (min-width: 641px) and (max-aspect-ratio: 4/5) {
+  .skyline .walker { margin-top: -12rem; margin-left: -13cqw; }
+  .duel { top: calc(100% - 12.5rem); width: 18cqw; }
+  .pip { top: calc(100% - 11.8rem); }
+  .fleet--0 { top: 53%; left: calc(50% - 17cqw); width: 26cqw; }
+  .fleet--1 { top: 44%; left: calc(50% - 44cqw); width: 22cqw; }
+  .fleet--2 { top: 47%; left: calc(50% + 17cqw); width: 19cqw; }
+  .skyline__ground .pip__says { bottom: 21rem; }
+}
+
+/* A short laptop: a smaller car, so the clock on its roof stays off the mile signs. */
+@media (min-width: 641px) and (max-height: 760px) {
+  .day { --road: 6.4rem; }
+  .day__road.road { --car: 6.4rem; }
+  .day__road .road__car { bottom: 0.65rem; }
+  .day__clock { font-size: 0.9rem; }
+  .day__hint { bottom: 1.3rem; }
+}
+
 /* ---- Smaller windows ---------------------------------------------------------------------------- */
 @media (max-width: 1160px) {
   .mile__full { display: none; }
@@ -368,6 +420,8 @@
 /* Short phones: the mug steps up so its caption clears the sign. */
 @media (max-width: 640px) and (max-height: 780px) {
   .hour--good-morning .mug { top: 77.5%; }
+  /* Two-line titles stop short of the signs overhead. */
+  .hour--doodle-oclock, .hour--good-old-days { --cap-phone: 15cqh; }
 }
 
 /* ---- What is on the desk ------------------------------------------------------------------------------ */

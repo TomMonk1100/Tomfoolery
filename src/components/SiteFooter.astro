@@ -6,21 +6,25 @@
  * what that number counts on its roof; or tap the car, or the road.
  */
 import GiantWord from './GiantWord.astro';
+import { emWidth } from '../lib/giant';
 import { ROADS } from '../data/roads';
 
 interface Props {
   currentPath: string;
+  /** See Layout.astro: what the page ends in, so the torn edge can match it. */
+  endsIn?: string;
 }
 
-const { currentPath } = Astro.props;
+const { currentPath, endsIn } = Astro.props;
+const wood = endsIn === 'wood';
 const isCurrent = (href: string) => currentPath === href || currentPath.startsWith(`${href}/`);
 ---
 
-<footer class="downtown" data-place="town">
+<footer class="downtown" data-place="town" data-ends={endsIn ? (wood ? 'wood' : 'colour') : undefined} style={endsIn && !wood ? `--ends-in:${endsIn}` : undefined}>
   <div class="downtown__stage">
     <div class="downtown__frame">
       <div class="place__sky" aria-hidden="true"></div>
-      <p class="downtown__bye" data-bye><GiantWord text="Y’all come back" lines={['Y’all come', 'back']} rounds={[{ kind: 'latte', name: 'latte-snoopy-hi' }]} /></p>
+      <p class="downtown__bye" data-bye style={`--bye-em:${emWidth('Y’all come back')};--bye-line:${emWidth('Y’all come')}`}><GiantWord text="Y’all come back" lines={['Y’all come', 'back']} rounds={[{ kind: 'latte', name: 'latte-snoopy-hi' }]} /></p>
       <div class="place__land" aria-hidden="true"></div>
     </div>
 
@@ -155,7 +159,23 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     margin-top: clamp(4rem, 9vw, 8rem);
     color: #F4EEDF;
     background: #151226;
+    /* The car's headlights reach past the end of the road. */
+    overflow-x: clip;
   }
+
+  /* A page that ends in something dark or wooden runs straight into the torn
+     edge, which is cut from the same stuff. The drive-in's lot is the one
+     ending known without being told: its last section already pulls itself
+     under the footer by the margin below, and brings a pale edge of its own. */
+  :global(main:has(.boxoffice) > .boxoffice > .place__edge) { display: none; }
+  :global(main:has(.boxoffice)) + .downtown { --ends-in: #221934; margin-top: clamp(3rem, 8vw, 6rem); }
+  :global(main:has(.boxoffice)) + .downtown .place__edge--top::after,
+  .downtown[data-ends="colour"] .place__edge--top::after { background: var(--ends-in); }
+  :global(main:has(.boxoffice)) + .downtown .place__edge--top::before,
+  .downtown[data-ends="colour"] .place__edge--top::before { background: color-mix(in srgb, var(--ends-in) 72%, #fff); }
+  .downtown[data-ends] { margin-top: 0; }
+  .downtown[data-ends="wood"] .place__edge--top::after { background: var(--table-wash), url("/images/desk/table.webp") 50% 100% / max(100%, 80rem) auto; background-blend-mode: multiply; }
+  .downtown[data-ends="wood"] .place__edge--top::before { background: #E0B283; }
 
   .downtown__stage {
     --hz: 0.75;
@@ -164,7 +184,9 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     --crop: 0.5562;
     --crop-w: 0.4426;
     position: relative;
-    height: clamp(36rem, 64vw, 62rem);
+    /* With the road and the small print under it, no taller than the window, so
+       the goodbye and the bottom of the page fit on screen together. */
+    height: clamp(30rem, min(60vw, 100svh - 9.2rem), 68rem);
     overflow: clip;
     container-type: size;
     background: var(--place-top);
@@ -175,22 +197,36 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     --fh: max(56.25cqw, 100cqh * (1 - var(--rise)) / (1 - var(--hz)) + 2px);
     --fw: calc(var(--fh) * 16 / 9);
     position: absolute;
-    top: calc(100cqh - var(--fh));
+    /* Very wide windows lose some street off the bottom instead of the roofs off the top. */
+    --top: max(100cqh - var(--fh), -0.13 * var(--fh));
+    top: var(--top);
     left: calc((100cqw - var(--fw)) * var(--focus));
     width: var(--fw);
     height: var(--fh);
   }
 
+  /* The goodbye is sized to the window, not the painting, and never climbs
+     higher than the torn edge: on wide windows it stands further down, behind
+     more of the roofs. */
   .downtown__bye {
+    --size: min(calc(min(0.9 * var(--fw), 90cqw) / var(--bye-em)), 24cqh);
     position: absolute;
-    top: 21.5%;
-    left: 5%;
+    top: max(21.5%, calc(-1 * var(--top) + 0.82 * var(--size) + 3.4rem));
+    left: calc((var(--fw) - 100cqw) * var(--focus));
+    width: 100cqw;
     margin: 0;
     line-height: 0;
+    text-align: center;
     transform: translateY(-100%);
   }
 
-  .downtown__bye :global(.giant-word) { font-size: calc(0.9 * var(--fw) / var(--em)); }
+  .downtown__bye :global(.giant-word) { font-size: var(--size); }
+
+  /* On landscape windows the words stand in the open sky left of the hotel,
+     so it can't swallow one. */
+  @media (min-width: 1000px) and (orientation: landscape) {
+    .downtown__bye { --size: min(60cqw / var(--bye-em), 20cqh); text-align: left; text-indent: 4cqw; }
+  }
 
   .downtown__street { position: absolute; inset: 0; pointer-events: none; }
   .downtown__street > * { pointer-events: auto; }
@@ -333,10 +369,10 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
   .downtown__curb-row :focus-visible { outline-color: var(--sign-yellow); }
 
   @media (max-width: 640px) {
-    .downtown__stage { height: 51rem; }
+    .downtown__stage { height: clamp(34rem, 100svh - 15rem, 51rem); }
 
     .downtown__frame {
-      --fh: 40rem;
+      --fh: 34rem;
       left: calc(-1 * (var(--crop) * var(--fw) + (var(--crop-w) * var(--fw) - 100cqw) / 2));
     }
 
@@ -349,8 +385,9 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     .downtown__frame :global(.place__sky) { top: -75%; height: 175%; bottom: auto; }
 
     .downtown__bye {
-      top: 15.5%;
-      left: calc(var(--crop) * var(--fw) + (var(--crop-w) * var(--fw) - 100cqw) / 2 + 5cqw);
+      /* Two lines, the first one clear of the torn edge. */
+      top: calc(-1 * var(--top) + 1.66 * 90cqw / var(--bye-line) + 3rem);
+      left: calc(var(--crop) * var(--fw) + (var(--crop-w) * var(--fw) - 100cqw) / 2);
     }
 
     .downtown__bye :global(.giant-word) { font-size: calc(90cqw / var(--em-line)); }
