@@ -304,7 +304,7 @@ const isStandalone = variant === 'standalone';
   }
   .sky-v2__scrub-readout { flex-basis: 100%; color: var(--sky-soft); font-variant-numeric: tabular-nums; }
   .sky-v2__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--sky-soft); }
-  .sky-v2__foot a { color: #fff; font-weight: 750; text-decoration: underline; text-underline-offset: 0.2em; }
+  .sky-v2__foot a { display: inline-flex; align-items: center; min-width: 2.75rem; min-height: 2.75rem; color: #fff; font-weight: 750; text-decoration: underline; text-underline-offset: 0.2em; }
 
   /* ---- Drawers ---- */
   .sky-v2__drawer { padding: 0.9rem 1rem; background: var(--sky-well); border-radius: 0.6rem; }
@@ -397,6 +397,17 @@ const isStandalone = variant === 'standalone';
     .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__action { min-width: 0; padding-inline: 0.2rem; font-size: 0.86rem; }
     .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock .sky-v2__action svg { display: none; }
     .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { max-height: calc(100cqh - 100% - 7rem); }
+  }
+
+  /* The smallest phones: all four places share the row. */
+  @media (max-width: 22.5rem) {
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__places { gap: 0.25rem; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place { flex: 1 1 auto; min-width: 0; padding-inline: 0.15rem; font-size: 0.875rem; white-space: nowrap; }
+  }
+
+  /* A phone on its side: the tools stand over the whole height, not in the strip above the bar. */
+  @media (max-height: 31rem) {
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__panel { position: fixed; top: 0.5rem; right: 0.6rem; bottom: 0.5rem; max-height: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {

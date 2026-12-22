@@ -88,7 +88,10 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
   /* A painted board by the path. */
   .walk__post {
     position: absolute;
-    bottom: 9%;
+    /* Wide windows cut off the foot of the painting, so measure from the
+       bottom of the window, not of the picture. */
+    --cut: max(0px, var(--ft) + var(--fh) - 100cqh);
+    bottom: max(9%, var(--cut) + 1.6rem);
     left: max(4%, calc((var(--fw) - 100cqw) * var(--focus) + var(--site-pad-x)));
     width: min(23.5rem, 25cqw);
     min-width: 17rem;
@@ -145,9 +148,18 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
     :global(:root[data-sky-theme="night"]) .walk__doors > i { filter: brightness(0.62) sepia(0.35) saturate(1.5); }
   }
 
+  /* A phone on its side: the board is one low plank, so the title stays whole. */
+  @media (max-height: 30rem) and (min-width: 641px) {
+    .walk__post { width: 24rem; bottom: max(4%, var(--cut) + 0.6rem); }
+    .walk__board { padding: 0.55rem 0.8rem 0.6rem; font-size: 0.875rem; line-height: 1.3; background-image: none; }
+    .walk__board p span { display: none; }
+    .walk__go { margin-top: 0.4rem; }
+    .walk__legs { display: none; }
+  }
+
   @media (max-width: 640px) {
     .walk__barn { --twice: 188cqw; --at-x: 53.2%; --at-y: 69.5%; }
-    .walk__post { bottom: 4%; left: calc(var(--crop) * var(--fw) + var(--slack) + 5cqw); width: 90cqw; }
+    .walk__post { bottom: max(4%, var(--cut) + 1rem); left: calc(var(--crop) * var(--fw) + var(--slack) + 5cqw); width: 90cqw; }
     .walk__board { padding: 0.9rem 1rem 0.95rem; font-size: 0.98rem; line-height: 1.36; }
     .walk__legs, .walk__board p span { display: none; }
     .walk__barn { background-image: url("/images/lab/barn-day-m.webp"); }

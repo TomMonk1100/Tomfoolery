@@ -351,6 +351,12 @@ const TICKETS = [
     .car--truck { left: 25%; bottom: 5%; }
     .lot__speaker { display: none; }
   }
+
+  /* A phone on its side: a low marquee, so Play is on the first screen. */
+  @media (orientation: landscape) and (max-height: 30rem) {
+    .drivein { --rim: 9px; padding-top: 4.3rem; }
+    .drivein__title :global(.giant-word) { font-size: 13svh; }
+  }
 </style>
 
 <script>

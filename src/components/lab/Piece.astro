@@ -1,6 +1,7 @@
 ---
 /** One experiment: its picture, the question it answers, and its name. */
 import { askOf, type Project } from '../../utils/laboratory';
+import { preview } from './preview';
 
 interface Props {
   entry: Project;
@@ -9,12 +10,13 @@ interface Props {
 }
 
 const { entry, isNew = false, as: Heading = 'h4' } = Astro.props;
+const picture = await preview(entry, '(max-width: 40rem) 66vw, 19rem');
 ---
 
 <div class="piece">
   <div class="piece__screen">
-    {entry.data.image
-      ? <img src={entry.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />
+    {picture
+      ? <img {...picture} alt="" width="1440" height="686" loading="lazy" decoding="async" />
       : <span class="piece__nopic">Preview not filed yet</span>}
   </div>
   <div class="piece__tag">
