@@ -21,9 +21,9 @@ const viewerItems = CARD_PHOTOS.map(({ src, alt, caption, width, height }) => ({
 /** Tom's own hands, holding cards up out of the grass. */
 const HANDS = [
   { name: 'gengar', width: 672, x: 0.115, y: 0.955, w: 0.165, tilt: -8 },
-  { name: 'espeon', width: 648, x: 0.29, y: 0.985, w: 0.16, tilt: 5, phone: [0.4, 0.965, 0.165] },
-  { name: 'pikachu', width: 683, x: 0.465, y: 0.94, w: 0.17, tilt: -3, phone: [0.55, 0.985, 0.175] },
-  { name: 'slowpoke-psyduck', width: 639, x: 0.64, y: 0.98, w: 0.16, tilt: 6, phone: [0.7, 0.96, 0.16] },
+  { name: 'espeon', width: 648, x: 0.29, y: 0.985, w: 0.16, tilt: 5, phone: [0.405, 0.965, 0.18] },
+  { name: 'pikachu', width: 683, x: 0.465, y: 0.94, w: 0.17, tilt: -3, phone: [0.558, 0.985, 0.185] },
+  { name: 'slowpoke-psyduck', width: 639, x: 0.64, y: 0.98, w: 0.16, tilt: 6 },
   { name: 'meowth', width: 677, x: 0.805, y: 0.965, w: 0.16, tilt: -5 },
 ] as const;
 ---
@@ -38,7 +38,6 @@ const HANDS = [
     <Place
       place="ranch"
       title="Pokémon"
-      lines={['Poké', 'mon']}
       rounds={[{ kind: 'foil' }]}
       x={0.04}
       w={0.9}

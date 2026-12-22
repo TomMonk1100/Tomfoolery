@@ -129,7 +129,8 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
     .walk__outside :global(.place__stage) { height: 100%; }
     .walk__inside { z-index: 1; height: 100%; --under: calc(100lvh - 100svh); }
     .walk__inside::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #0D0608; opacity: calc(var(--dim, 0) * 0.62); pointer-events: none; }
-    .walk__end { height: 100lvh; }
+    /* All the way in. The gap global.css leaves for the header would stop short of it. */
+    .walk__end { height: 100lvh; scroll-margin-top: -6rem; }
     [data-depth], .walk__doors, .walk__doors > i { will-change: transform; }
 
     .walk__doors {

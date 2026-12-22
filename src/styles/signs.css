@@ -68,7 +68,7 @@
 
 /* The goodbye in the footer needs the top of the window, so the gantry steps out of its way. */
 .gantry { transition: translate 320ms ease; }
-.gantry.is-lifted:not(:focus-within, :has(details[open])) { translate: 0 -115%; }
+.gantry.is-lifted:not(:has(:focus-visible, details[open])) { translate: 0 -115%; }
 @media (prefers-reduced-motion: reduce) { .gantry { transition: none; } }
 
 .gantry__main {
