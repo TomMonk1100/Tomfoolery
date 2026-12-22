@@ -1,7 +1,7 @@
 # Agent handoff — tommuncie.com
 
 > [!NOTE]
-> **Current state note (Dec 21, 2026):** Netlify and `/family` are retired. Pushing to `main` deploys via Tom's desktop poller to the droplet (Caddy + Docker API service). Realtime Breckenridge weather & astronomy live in the four-window Sky Window (`SkyWindow.astro` on `/` and standalone `/sky/`). See §3 for the Dec 21 Sky Window overhaul notes.
+> **Current state note (Dec 21, 2026):** Netlify and `/family` are retired. Pushing to `main` deploys via Tom's desktop poller to the droplet (Caddy + Docker API service). Realtime Breckenridge weather & astronomy live in the four-window Sky Window (`SkyWindow.astro` on `/` and standalone `/sky/`). See §3 for how it works. The whole site was redesigned right after that: read `DESIGN.md` before touching how anything looks.
 
 You have been asked to work on Adam's personal site. This document is
 everything you need. Read all of section 1 before touching anything.
@@ -75,7 +75,7 @@ ceases to exist in production.
 ### Before every push, run
 
 ```bash
-npm run verify      # contrast + content assets + sky windows + typecheck + 400+ tests + social cards/build
+npm run verify      # contrast + content assets + sky windows + typecheck + tests + social cards/build
 ```
 
 Every gate must pass. `verify` checks theme contrast, content image paths, the four Sky Window plates/masks, TypeScript types, Vitest tests, tracked social cards, and the production Astro build. If any step fails, fix it before pushing — a broken build means the deploy pipeline ships nothing and the droplet keeps serving the previous release.
@@ -120,26 +120,35 @@ Astro 7 + Tailwind 4. Static output. Node ≥ 22.23.4.
 
 ```
 src/
-  components/SkyWindow.astro        four-window live Breckenridge sky  ← main work area
-  components/SunroomWorkbench.astro homepage hero & workbench rooms
-  components/EntryTrail.astro       newer/older + contextual content navigation
-  layouts/Layout.astro              shell: head/meta, nav, footer
-  pages/                            index, sky, about, now, coffee, art, pokemon,
-                                    projects/, archive/, game, cafe, 404
+  pages/                            one file per page; index is the drive through a day
+  layouts/Layout.astro              shell: head/meta, highway-sign header, search, footer
+  components/
+    Place.astro GiantWord.astro     a painted place with giant words behind its skyline
+    SkyWindow.astro                 four-window live Breckenridge sky  ← work area A
+    home/ lab/                      parts of the homepage, and of Pip's lab
+    CommandPalette.astro            search (⌘K)
+    EntryTrail.astro                newer/older + contextual content navigation
+  data/places.ts lib/place-style.ts where each painting's horizon is, and the maths of framing it
+  scripts/home/                     the homepage: hours.ts (timetable), day.ts (driver), toys.ts
+  scripts/lab/                      Pip's room, star map, shelves, the machine
   scripts/sky/                      shared astronomy, observer, clock, stars, planets,
                                     satellites, weather-client
   scripts/sunroom/sky/              WebGL2 sky & fixed-window renderer, living world,
                                     camera, guides, audio, events, solar-study, ui-controller
-  scripts/lander/                   the Moon Lander game  ← second work area
+  scripts/lander/                   the Moon Lander game  ← work area B
     main.ts physics.ts entities.ts levels.ts upgrades.ts abilities.ts
     render/  audio/  ui/  __tests__/
-  styles/global.css                 design tokens + component classes
+  styles/                           global.css (tokens), place, signs, desk, cutouts, prose, day
   content/                          markdown collections (now, pokemon, art, pastBlog, projects)
+assets/studio/                      where the site's own artwork is made (Blender, see its README)
 scripts/build-sky-windows.mjs       rebuilds the 4 Sky Window WebPs, masks, posters & manifests
 scripts/check-sky-windows.mjs       validates Sky Window dimensions, alpha, masks & budgets
-scripts/build-social-cards.mjs      tracked 1200×630 card generator + size guard
+scripts/build-social-cards.mjs      photographs each page for its link preview + size guard
 scripts/check-content-assets.mjs    frontmatter image-path release guard
 ```
+
+The café game was taken off the site at Adam's word on Dec 21, 2026. It is
+parked as `src/pages/_cafe.astro`; the note at the top says how to bring it back.
 
 Commands:
 
@@ -147,13 +156,13 @@ Commands:
 |---|---|
 | `astro dev --background` | Required background-mode local dev server |
 | `npm run build` | Verify tracked social cards + production build to `dist/` |
-| `npm run build:social-cards` | Explicitly refresh the tracked section cards |
+| `npm run build:social-cards` | Retake the link preview pictures (needs the dev server and Playwright) |
 | `node scripts/build-sky-windows.mjs` | Rebuild the 4 Sky Window plates, masks, posters & manifests |
 | `npm run check:sky-windows` | Validate the 4 Sky Window plates, masks, alpha & budgets |
 | `npm run check:content-assets` | Fail on broken content frontmatter image paths |
 | `npm run check:contrast` | Verify WCAG AA theme contrast ratios |
-| `npm run check:social-cards` | Verify the tracked homepage/section cards are 1200×630 |
-| `npm test` | 400+ tests (`src/scripts`) |
+| `npm run check:social-cards` | Verify every link preview is there, 1200×630 and small enough |
+| `npm test` | Sky, homepage, game and score tests (`src/scripts`) |
 | `npm run typecheck` | `astro sync && tsc --noEmit` |
 | `npm run verify` | Contrast + content assets + sky windows + typecheck + tests + social cards/build |
 
@@ -179,6 +188,8 @@ See `docs/plans/site/sky-fixed-scenes.md` for art direction and references.
 
 ### Architecture & Dec 21, 2026 changes (handoff for following agents)
 
+- **The homepage drives the window (`scripts/home/day.ts`):** on `/` a `Director` passed to the engine decides the pose of every frame (which view, what minute, where the painting sits on the stage, how far it has dropped). `null` hands the window back to its own controls. The painting's place on the stage is one `Painting` rectangle in the frame state, shared by the shader, the 2D fallback and the living layer, so the giant title behind the skyline lines up to the pixel. After repainting a scene, also run `assets/studio/build.sh places`: the other pages use cut-outs of the same paintings.
+
 - **Shared flat framing (`windows.ts` `paintingFrame()`):** The WebGL2 shader (`renderer-v2.ts`), Canvas 2D fallback (`engine-v2.ts`), and animated overlay (`living-v2.ts`) all share `paintingFrame(width, height, viewId)` so painted scenes never stretch or bow through spherical projection.
 - **Companion mask channel contract (`public/images/sunroom/windows/*-mask.png`, `836×470` RGBA):**
   - `R`: Warm amber interior / lantern emissive (`town` tower/penthouse/left-wall/shops, `homestead` porch lantern + left gable & two front windows, `ranch` open hay-barn lantern).
@@ -197,16 +208,16 @@ See `docs/plans/site/sky-fixed-scenes.md` for art direction and references.
   - **Sky paths, Polaris check & Celestial guides (`celestial-overlay.ts`):** Both OFF by default (`CelestialGuideOverlay` allocates zero canvas memory until toggled). Diurnal Sun/Moon paths segment across the horizon (no bogus chords); `Polaris check` renders Big Dipper + Polaris even with paths off, previews night sky if clicked during daylight, switches to `ranch`, and tilts up (`0.65`); planet discs scale by magnitude alongside ISS markers and off-screen directional edge chevrons when previewing a target.
   - **Clickable ISS passes, Tonight planets & Light studies (`engine-v2.ts`, `windows.ts`):** `Follow the day` faces `ranch` at night, `homestead` at sunrise (`-6°..18°`), `town` midday, and `bridge-study` late afternoon/sunset. `Watch sunrise / sunset` auto-faces Homestead or Hubbard Creek and cancels prior timelapses cleanly. Hover captions (`data-sky-hover-chip`) display `snap.hoveredText`; Field Notes dynamically match scene views and preview night when dark discoveries are clicked in daylight; Postcard PNG stamps Breckenridge local date/time + honest source label (even when live clock is paused).
   - **Living details (`living-v2.ts`, `ranch-machinery.ts`):** Windmill carries full twilight/moon/storm/rain `WindmillAtmosphere` tinting and a sun-angled shadow that fades at midnight; Hubbard Creek car rides a lifted road spline with dimmed night cabin glass, soft radial-gradient water reflections (`u > 0.39`), and water-tower beacon; Downtown brick traffic sheen is rain-gated; Homestead fireflies hug foliage borders and butterflies fade with `landscapeAlpha`.
-  - **Hearthwood styling, a11y & runtime efficiency (`SkyWindow.astro`, `sky.astro`, `ui-controller.ts`, `scheduler.ts`, `audio.ts`):** Full Hearthwood CSS tokens + `color-scheme: dark` palettes for `.sky-v2--standalone` and `[data-sky-theme='night']`, WCAG AA active-pill hover contrast, `<main>` + `<h1 class="sr-only">` on `/sky/`, quiet-mode `:focus-visible` + `Enter`/`Space` recovery + hint toast, mobile 390px dock/safe-area polish, 3s SGP4 throttle + per-minute planet cache (gated on `pathsEnabled`), zero-spin paused/reduced-motion scheduler, audio auto-suspend (`ctx.suspend()` after ramp-down) with peer-mute callback, `medium` DPR cap `1.5`, and Wake Lock teardown guards.
+  - **Controls, a11y & runtime efficiency (`SkyWindow.astro`, `sky.astro`, `ui-controller.ts`, `scheduler.ts`, `audio.ts`):** The controls are a blue service sign: standing in the painting on `/`, a bar under it when opened out and on `/sky/`. `<main>` + `<h1 class="sr-only">` on `/sky/`, quiet-mode `:focus-visible` + `Enter`/`Space` recovery + hint toast, mobile 390px dock/safe-area polish, 3s SGP4 throttle + per-minute planet cache (gated on `pathsEnabled`), zero-spin paused/reduced-motion scheduler, audio auto-suspend (`ctx.suspend()` after ramp-down) with peer-mute callback, `medium` DPR cap `1.5`, and Wake Lock teardown guards.
 
 ### Load-bearing constraints — do not "simplify" these
 
 - **Keep astronomy local.** Weather (Open-Meteo) and `/api/satellites` are progressive enhancement only. Live weather must stay suppressed during Preview / Light Study times.
-- **Keep `paintingFrame()` synchronized** across `renderer-v2.ts`, `living-v2.ts`, and `engine-v2.ts`'s `renderFallback2d()`, and keep `lookUpMix` vertical shift (`0.48 * height`) + fade identical between `renderer-v2.ts` and `living-v2.ts`.
+- **Keep `paintingFrame()` synchronized** across `renderer-v2.ts`, `living-v2.ts`, and `engine-v2.ts`'s `renderFallback2d()`, and keep `lookUpMix` vertical shift (`0.48 * height`) + fade identical between `renderer-v2.ts` and `living-v2.ts` (`lookedUpFrom()` in `windows.ts` is the one place that works it out).
 - **Never call `getContext('2d')` on the WebGL2 canvas.** The Canvas 2D fallback uses a separate lazily mounted canvas (`fallback2dCanvas`).
 - **Motion rule (site-wide):** Animate only `transform` and `opacity` in CSS, and respect `prefers-reduced-motion` across animations, dissolves, beacons, and `"Look up"` transitions.
 - **`.full-bleed` requires `overflow-x: clip` on `html, body`** (in `global.css`). `hidden` breaks the sticky nav.
-- **Legacy assets note:** The retired `public/images/sunroom/v2/` artwork and `breckenridge-360*.webp` panoramas have been removed; recover them from Git history if needed. The old 360° engine (`sky-window-360.ts`, its helper modules, controls and styles) was removed on Dec 21, 2026; `workbench.ts` now only drives the desk cards and Pip. Keep `scripts/build-sky-assets.mjs` and `scripts/sky-art-utils.mjs`: `build-sky-windows.mjs` imports from both.
+- **Legacy assets note:** The retired `public/images/sunroom/v2/` artwork and `breckenridge-360*.webp` panoramas have been removed; recover them from Git history if needed. The old 360° engine (`sky-window-360.ts`, its helper modules, controls and styles) was removed on Dec 21, 2026. Keep `scripts/build-sky-assets.mjs` and `scripts/sky-art-utils.mjs`: `build-sky-windows.mjs` imports from both.
 
 ---
 
@@ -265,7 +276,7 @@ it, don't open it.
 
 **The two places the domain is written down** are `site` in
 `astro.config.mjs` and the `Sitemap:` line in `public/robots.txt`. They drive
-canonical tags, all 45 sitemap URLs and the Open Graph image URL. Change them
+canonical tags, the sitemap and the Open Graph image URL. Change them
 together or not at all.
 
 **Content decisions that look like omissions but aren't:**
@@ -287,40 +298,17 @@ full permissions. Rename stray locks rather than deleting them:
 
 ## 6. Design system
 
-`DESIGN.md` at the repo root is the full spec. Tokens live in
-`src/styles/global.css` under `@theme`.
+`DESIGN.md` at the repo root is the full spec: the idea behind the site, which
+place each page is, what the sign colours mean, the fonts, and what not to do.
+Tokens live in `src/styles/global.css` under `@theme`.
 
-The homepage's **Recently Tended** row is build-time content, not a second CMS:
-`index.astro` chooses the newest Now, Art, Pokémon, and old-blog entry with a
-stable ID tie-break. Detail pages use `EntryTrail.astro` for unambiguous
-newer/older navigation and small contextual paths into neighboring sections.
-
-`Layout.astro` owns canonical, Open Graph, Twitter, article-date, image-alt,
-and noindex metadata. Every major section passes a 1200×630 image from
-`public/images/social/`; detail pages reuse their section card while retaining
-their own title, description, canonical URL, type, and published time.
-`npm run build` verifies every tracked card before Astro runs; refresh them
-explicitly with `npm run build:social-cards` after changing the card brief.
-The image-generated homepage card is the tracked `public/og.png` master.
-
-Theme is **Hearthwood Light** — a single warm light theme. The old dark
-"Prism" magenta/cyan palette and the whole `[data-theme]` toggle were
-deliberately removed. **Do not reintroduce dark mode or a theme switcher.**
-
-```
-canvas    #FAF6EE   warm paper        ink       #221A12   warm near-black
-surface   #FFFFFF   cards             muted     #6F604A   readable secondary text
-line      #E7DCC8   borders           accent    #C2673A   terracotta
-accent-mid #B8862E  gold              accent-2  #5F7A45   moss
-signal    #7C9A2E   graphical signal  faint     #8A7B65   decoration only
-```
-
-Actual text accents use the darker `accent-ink`, `gold-ink`, `moss-ink`, and
-`signal-ink` tokens; do not use the brighter graphical accents for small text.
-Type: self-hosted variable Space Grotesk (display), Inter (body), and JetBrains
-Mono (labels/data). There is no Google Fonts request.
-Corners are sharp — radius tokens are 0/2/4px. No pill shapes, no large soft
-rounding.
+- The homepage's **On my desk** is build-time content, not a second CMS:
+  `index.astro` picks the newest Now, Art, Pokémon and project entry.
+- `Layout.astro` owns canonical, Open Graph, Twitter, article-date, image-alt and
+  noindex metadata. Every section has a 1200×630 picture in
+  `public/images/social/`; detail pages reuse their section's.
+- Themes follow the real sky (`paper`, `golden`, `night`), and the visitor can
+  hold one with the blue sign in the header.
 
 Site persona is **"Tom," not Adam.** All site copy says Tom.
 

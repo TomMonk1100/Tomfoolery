@@ -129,7 +129,11 @@
   --page-rule: rgba(58, 118, 190, 0.3);
   --page-margin: rgba(214, 62, 62, 0.42);
 
-  /* Everything cut out of paper casts the real sun's shadow. */
+  /* Everything cut out of paper casts the real sun's shadow. These are its place
+     at mid-morning, until the script knows better. */
+  --shadow-x: -4px;
+  --shadow-y: 12px;
+  --shadow-blur: 22px;
   --cut-shadow: drop-shadow(var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 0.55) rgba(25, 31, 79, 0.28));
   --sheet-shadow:
     0 1px 0 rgba(25, 31, 79, 0.1),

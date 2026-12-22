@@ -1,11 +1,14 @@
 # Adding to Pip's laboratory
 
-How a piece gets onto `/projects/`, and how to make it easy to follow.
+How a piece gets onto `/projects/`, and how to make it easy to follow. The lab is
+a barn out on the ranch: visitors walk in, look around the room, and find each
+piece running inside a big brass machine with a lamp-lit wall behind it. All of
+that is built around the three files below, so a new piece needs nothing extra.
 
 ## The three files
 
-Nothing else needs editing. The browsing page, the room, the constellation and
-the project page all pick a new piece up from these.
+Nothing else needs editing. The room, the shelves, the star map, the piece's own
+page, search and the homepage all pick a new piece up from these.
 
 | File | What it is |
 | --- | --- |
@@ -32,10 +35,11 @@ guide:
 ```
 
 - **question**: one plain question a curious ten-year-old could ask, about 70
-  characters or fewer. It is the headline on the card. No jargon.
+  characters or fewer. It is the headline on the card, and stands in giant letters
+  on the piece's own page. No jargon.
 - **idea**: the answer in one or two sentences. If a term is needed, say what it
   means instead.
-- **try**: two or three steps. Use the exact words on the buttons and sliders,
+- **try**: two or three steps, pinned up next to the machine. Use the exact words on the buttons and sliders,
   and check that each step does what it says.
 - **notice**: the one thing worth looking for.
 

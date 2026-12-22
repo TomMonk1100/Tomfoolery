@@ -5,6 +5,10 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
 
+from paths import REPO
+
+PLACES = REPO / "public/images/places"
+
 X0, X1, H, LAP = 1130, 1672, 260, 60
 W = X1 - X0
 rng = np.random.default_rng(11)
@@ -33,7 +37,7 @@ yy = (H - 1 - np.arange(H, dtype=np.float32))[:, None]
 inside = dome[None] - yy + n1 * 11 + n2 * 9 + n3 * 5
 keep = np.clip(inside / 5 + 0.5, 0, 1)
 for t in ("day", "dusk", "night"):
-    im = Image.open(f"public/images/places/homestead-{t}.webp").convert("RGBA")
+    im = Image.open(PLACES / f"homestead-{t}.webp").convert("RGBA")
     a = np.asarray(im)
     m = a[:H, X0:X1][::-1].copy()
     m[..., 3] = (m[..., 3] * keep).astype(np.uint8)
@@ -93,13 +97,4 @@ for t in ("day", "dusk", "night"):
         layer = Image.new("RGBA", out.size)
         layer.paste(c, (x - cw // 2, y - ch // 2))
         out = Image.alpha_composite(out, layer)
-    out.save(f"/tmp/work/crown/homestead-{t}-crown.png")
-    out.save(f"public/images/places/homestead-{t}-crown.webp", quality=80, method=6, alpha_quality=80)
-    big = Image.new(
-        "RGBA",
-        (1672, 940 + H),
-        {"day": (74, 130, 196, 255), "dusk": (214, 140, 150, 255), "night": (20, 26, 66, 255)}[t],
-    )
-    big.alpha_composite(im, (0, H))
-    big.alpha_composite(out, (X0, 0))
-    big.crop((820, 0, 1672, 700)).convert("RGB").save(f"/tmp/work/crown/look-{t}.jpg", quality=88)
+    out.save(PLACES / f"homestead-{t}-crown.webp", quality=80, method=6, alpha_quality=80)
