@@ -44,6 +44,8 @@ export interface SchedulerStats {
 interface WorkSample {
   tMs: number;
   workMs: number;
+  /** The screen waited far longer for this frame than it should have. */
+  stalled: boolean;
 }
 
 export class SkyFrameScheduler {
@@ -71,6 +73,10 @@ export class SkyFrameScheduler {
   private lastWorkMs = 0;
   private lastQualityShiftMs = 0;
   private lastLowCheckMs = 0;
+  private lastWasActive = false;
+  private slowChecks = 0;
+  /** Set once the graphics chip, not our own work, turns out to be the limit. */
+  private fillBound = false;
 
   constructor(opts: SchedulerOptions) {
     this.onFrame = opts.onFrame;
@@ -128,6 +134,8 @@ export class SkyFrameScheduler {
   setQualityTier(tier: QualityTier): void {
     if (this.qualityTier === tier) return;
     this.qualityTier = tier;
+    this.fillBound = false;
+    this.slowChecks = 0;
     const next: ResolvedQuality =
       tier === 'low' ? 'low' : tier === 'high' ? 'high' : this.resolvedQuality;
     if (next !== this.resolvedQuality) {
@@ -184,6 +192,7 @@ export class SkyFrameScheduler {
   }
 
   private cancelScheduled(): void {
+    this.lastWasActive = false;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -242,6 +251,8 @@ export class SkyFrameScheduler {
       return;
     }
 
+    const stalled = isActive && this.lastWasActive && ts - this.lastRenderMs > 40;
+    this.lastWasActive = isActive;
     this.dirty = false;
     const t0 = performance.now();
     this.onFrame(ts, isActive);
@@ -251,19 +262,33 @@ export class SkyFrameScheduler {
     this.lastWorkMs = workMs;
     this.framesRendered += 1;
 
-    this.recordWorkSample(ts, workMs);
+    this.recordWorkSample(ts, workMs, stalled);
     this.scheduleNext(performance.now());
   };
 
-  private recordWorkSample(nowMs: number, workMs: number): void {
+  private recordWorkSample(nowMs: number, workMs: number, stalled: boolean): void {
     const cutoff = nowMs - 2000;
-    this.workSamples.push({ tMs: nowMs, workMs });
+    this.workSamples.push({ tMs: nowMs, workMs, stalled });
     while (this.workSamples.length > 0 && this.workSamples[0].tMs < cutoff) {
       this.workSamples.shift();
     }
-    if (this.qualityTier !== 'auto' || this.workSamples.length < 6) return;
+    if (this.qualityTier !== 'auto' || this.workSamples.length < 4) return;
     if (nowMs - this.lastLowCheckMs < 1000) return;
+    const fresh = this.workSamples.filter((s) => s.tMs > this.lastLowCheckMs);
     this.lastLowCheckMs = nowMs;
+
+    // Our own work can be quick while the graphics chip falls behind. Two slow
+    // seconds in a row settle it, and the detail then stays down, because a
+    // sharper picture would only stall again.
+    this.slowChecks = fresh.filter((s) => s.stalled).length > fresh.length / 2 ? this.slowChecks + 1 : 0;
+    if (this.slowChecks >= 2 && this.resolvedQuality !== 'low') {
+      this.fillBound = true;
+      this.resolvedQuality = 'low';
+      this.lastQualityShiftMs = nowMs;
+      this.onQualityChange?.(this.resolvedQuality);
+      return;
+    }
+    if (this.workSamples.length < 6) return;
 
     const sorted = this.workSamples.map((s) => s.workMs).sort((a, b) => a - b);
     const p90 = sorted[Math.floor(sorted.length * 0.9)] ?? 0;
@@ -273,7 +298,7 @@ export class SkyFrameScheduler {
       this.resolvedQuality = this.resolvedQuality === 'high' ? 'medium' : 'low';
       this.lastQualityShiftMs = nowMs;
       this.onQualityChange?.(this.resolvedQuality);
-    } else if (p90 < 8 && this.resolvedQuality !== 'high' && nowMs - this.lastQualityShiftMs > 10000) {
+    } else if (p90 < 8 && !this.fillBound && this.resolvedQuality !== 'high' && nowMs - this.lastQualityShiftMs > 10000) {
       this.resolvedQuality = this.resolvedQuality === 'low' ? 'medium' : 'high';
       this.lastQualityShiftMs = nowMs;
       this.onQualityChange?.(this.resolvedQuality);

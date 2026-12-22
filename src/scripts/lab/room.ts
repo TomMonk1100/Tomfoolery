@@ -165,6 +165,7 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
   let quality = 1;
   let slow = 0;
   let raf = 0;
+  let resting = 0;
   let last = 0;
   let time = 20;
   let world: Life | null = null;
@@ -187,6 +188,7 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
 
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(raf);
+    clearTimeout(resting);
     gl?.getExtension('WEBGL_lose_context')?.loseContext();
     gl = null;
   });
@@ -337,14 +339,18 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
     const dt = Math.min(0.05, gap / 1000 || 0.016);
     last = now;
     time += dt;
-    slow = Math.max(0, slow + (gap > 26 ? 1 : -0.6));
-    if (slow > 40 && quality > 0.45) { quality *= 0.78; slow = 0; size(); }
+    /* A long wait counts for more, so a weak machine settles in a few seconds. */
+    slow = Math.max(0, slow + (gap > 26 ? Math.min(10, gap / 26) : -0.6));
+    if (slow > 40 && quality > 0.45) { quality *= gap > 120 ? 0.6 : 0.78; slow = 0; size(); }
     draw(dt);
-    raf = requestAnimationFrame(frame);
+    /* Still behind at the lowest detail: draw a few times a second and leave the
+       rest of the time to the page. */
+    if (slow > 40) resting = window.setTimeout(() => { resting = 0; raf = requestAnimationFrame(frame); }, Math.min(600, gap));
+    else raf = requestAnimationFrame(frame);
   }
 
   function wake() {
-    if (!ready || raf || !visible || covered || still.matches) return;
+    if (!ready || raf || resting || !visible || covered || still.matches) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
   }

@@ -256,7 +256,11 @@ const pip = room.spots.home;
     transform-origin: 50% 95.7%;
     transform: translate(-50%, -95.7%) translate(calc((var(--z) - var(--focus)) * var(--sx)), calc((var(--z) - var(--focus)) * var(--sy))) scale(var(--k));
     transition-property: left, top, transform; transition-timing-function: linear;
+    /* Only Pip's body takes the click, not the empty corners around it, so the
+       things Pip stands in front of can still be picked. */
+    pointer-events: none;
   }
+  .pip::before { content: ""; position: absolute; inset: 14% 12% 3%; border-radius: 50% 50% 46% 46%; pointer-events: auto; }
   .pip:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: -4px; border-radius: 40%; }
   @media (hover: hover) { .pip:hover :global(.pip-body) { rotate: -3deg; } }
 
