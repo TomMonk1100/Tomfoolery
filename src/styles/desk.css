@@ -90,3 +90,46 @@
   box-shadow: 0 1px 0 #8A6322, 0.15rem 0.3rem 0.4rem rgba(10, 6, 16, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6);
   font: 700 1rem/1.2 var(--font-sign);
 }
+
+/* ---- Old tweets: slips of paper, one painted year at a time ------------------ */
+.years { display: grid; gap: clamp(2.6rem, 4vw, 3.6rem); align-content: start; margin: 0; padding: 0; list-style: none; }
+.year { display: grid; grid-template-columns: clamp(6rem, 12vw, 10.5rem) minmax(0, 1fr); gap: 1rem clamp(1rem, 3vw, 2.5rem); }
+.year h3 { position: sticky; top: 6.5rem; align-self: start; color: #FFF1D2; text-shadow: 0.015em 0.03em 0 #7A3A1C, 0.03em 0.06em 0 #56240F, 0.05em 0.1em 0.12em rgba(24, 6, 4, 0.55); font-family: var(--font-giant); font-size: clamp(2.5rem, 4.4vw, 3.9rem); font-weight: 400; line-height: 0.9; letter-spacing: -0.02em; }
+.year ol { display: flex; flex-wrap: wrap; align-items: start; gap: 1.4rem 1.2rem; margin: 0; padding: 0; list-style: none; }
+
+/* The paper is drawn by ::before, so it can be torn and still cast a shadow. */
+.tweet { --slip: var(--page); position: relative; isolation: isolate; flex: 1 1 14rem; min-width: 11rem; max-width: min(100%, 24rem); padding: 1.05rem 1.3rem 0.8rem; color: var(--page-ink); font-size: 1.1rem; line-height: 1.45; rotate: -0.5deg; filter: drop-shadow(0 1px 0 rgba(120, 100, 70, 0.55)) drop-shadow(0.3rem 0.6rem 0.5rem rgba(20, 8, 10, 0.42)); animation: landed 300ms cubic-bezier(0.2, 1.15, 0.4, 1) backwards; animation-delay: calc(var(--n, 0) * 22ms); }
+@keyframes landed { from { opacity: 0; translate: 0 -0.9rem; scale: 1.03; } }
+.tweet::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--slip); clip-path: polygon(0 4px, 8% 1px, 17% 5px, 29% 0, 41% 4px, 54% 1px, 66% 5px, 77% 1px, 89% 4px, 100% 0, 99.6% 50%, 100% calc(100% - 3px), 91% 100%, 80% calc(100% - 4px), 68% calc(100% - 1px), 55% calc(100% - 5px), 43% 100%, 31% calc(100% - 3px), 20% calc(100% - 1px), 9% calc(100% - 5px), 0 100%, 0.3% 55%); }
+.tweet:nth-child(even) { rotate: 0.7deg; }
+/* Every third one is off a ruled pad */
+.tweet:nth-child(3n + 2) { padding-left: 2.1rem; }
+.tweet:nth-child(3n + 2)::before { clip-path: none; border-radius: 0.15rem; background: linear-gradient(90deg, transparent 1.2rem, var(--page-margin) 1.2rem calc(1.2rem + 2px), transparent 0), linear-gradient(transparent calc(1.6em - 1px), var(--page-rule) 0) 0 1rem / 100% 1.6em, var(--slip); }
+/* some are taped down */
+.tweet:nth-child(5n + 3) { --slip: #F6EBCF; rotate: 1.1deg; }
+.tweet:nth-child(5n + 3)::before { clip-path: none; border-radius: 0.15rem; background: var(--slip); }
+.tweet:nth-child(5n + 3)::after { content: ""; position: absolute; top: -0.6rem; left: 50%; width: 4.4rem; height: 1.25rem; translate: -50% 0; rotate: -4deg; background: rgba(214, 188, 128, 0.8); }
+/* and a few went on a sticky note */
+.tweet:nth-child(7n + 5) { --slip: #FFE58A; rotate: -1.3deg; }
+:root[data-sky-theme="night"] .tweet { filter: brightness(0.9) drop-shadow(0.3rem 0.6rem 0.5rem rgba(0, 0, 0, 0.55)); }
+
+.tweet p { overflow-wrap: anywhere; }
+.tweet time { display: block; margin-top: 0.3rem; color: #7A4A2A; font: 560 0.92rem/1.3 var(--font-hand); }
+.tweet p a { position: relative; z-index: 1; font-weight: 650; text-decoration: underline; text-decoration-color: #C53227; text-decoration-thickness: 0.12em; text-underline-offset: 0.18em; }
+.tweet mark { padding: 0 0.1em; color: inherit; background: rgba(255, 196, 0, 0.55); border-radius: 0.2em; }
+.tweet.is-found { --slip: #FFD84A; filter: drop-shadow(0 0 3px #C53227) drop-shadow(0 0 3px #C53227) drop-shadow(0.3rem 0.6rem 0.5rem rgba(20, 8, 10, 0.5)); }
+/* A slip that leads somewhere: the whole paper is the link. */
+.tweet > a { display: block; }
+.tweet > a::after { content: ""; position: absolute; inset: 0; }
+.tweet > a:focus-visible { outline: none; }
+.tweet > a:focus-visible::after { outline: 4px solid var(--sign-yellow); outline-offset: 2px; }
+@media (hover: hover) { .tweet:has(> a):hover { --slip: #FFF0B8; } }
+
+/* What a table says about what it found. */
+.tabletop .said { color: #FFF1D2; font-weight: 650; text-shadow: 0 1px 2px #38180A, 0 0 0.6em #38180A; }
+
+@media (max-width: 640px) {
+  .year { grid-template-columns: 1fr; gap: 0.7rem; }
+  .year h3 { position: static; }
+  .tweet { min-width: 9rem; max-width: 100%; }
+}

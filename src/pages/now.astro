@@ -27,7 +27,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
   imageAlt="Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead."
 >
   <article data-now>
-    <Place place="lake" title="Right now" lines={['Right', 'now']} rounds={[{ kind: 'sky' }]} x={0.17} w={0.66} y={0.487} yPhone={0.487} rise={0.6} risePhone={0.62} height="full">
+    <Place place="lake" title="Right now" lines={['Right', 'now']} rounds={[{ kind: 'sky' }]} x={0.17} w={0.66} y={0.462} yPhone={0.462} rise={0.6} risePhone={0.62} height="full">
       <canvas class="place__air air" slot="sky" data-flock="far" aria-hidden="true"></canvas>
       <Fragment slot="ground">
         <canvas class="place__air air" data-flock="near" aria-hidden="true"></canvas>
@@ -110,10 +110,16 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
         </section>
       )}
 
-      <p class="almanac lede">
-        Looking for the weather, sunset, moon phase, or the ISS?
-        <a href="/" class="btn btn--blue">See the sky over Breckenridge</a>
-      </p>
+      <a href="/" class="sign sign--blue almanac">
+        <span class="almanac__sky" aria-hidden="true">
+          <img src="/images/rounds/sun.webp" alt="" loading="lazy" />
+          <img src="/images/rounds/moon.webp" alt="" loading="lazy" />
+        </span>
+        <span class="almanac__words">
+          <span>Looking for the weather, sunset, moon phase, or the ISS?</span>
+          <strong>See the sky over Breckenridge <span aria-hidden="true">→</span></strong>
+        </span>
+      </a>
     </div>
   </article>
 </Layout>
@@ -132,11 +138,22 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
 
     const tabs = root.querySelectorAll<HTMLButtonElement>('[data-slip-filter]');
     const slips = root.querySelectorAll<HTMLElement>('[data-slip-tag]');
+    const pad = root.querySelector<HTMLElement>('[data-slip-list]')!;
+    let width = innerWidth;
+    window.addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; pad.style.minHeight = ''; } }, { signal });
     for (const tab of tabs) {
       tab.addEventListener('click', () => {
         const tag = tab.dataset.slipFilter;
         tabs.forEach((t) => t.setAttribute('aria-pressed', String(t === tab)));
-        slips.forEach((slip) => { slip.hidden = tag !== 'all' && slip.dataset.slipTag !== tag; });
+        // Sorting never makes the page jump.
+        pad.style.minHeight ||= `${pad.offsetHeight}px`;
+        slips.forEach((slip) => { slip.hidden = true; });
+        void pad.offsetHeight;
+        let n = 0;
+        slips.forEach((slip) => {
+          slip.hidden = tag !== 'all' && slip.dataset.slipTag !== tag;
+          if (!slip.hidden) slip.style.animationDelay = `${60 * n++}ms`;
+        });
       }, { signal });
     }
   });
@@ -147,7 +164,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
   .air { height: calc(var(--ft) + 0.515 * var(--fh)); pointer-events: none; }
 
   /* ---- How it's going ---- */
-  .today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 29rem); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; padding-top: clamp(2rem, 4vw, 3.5rem); }
+  .today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, min(29rem, 45%)); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; padding-top: clamp(2rem, 4vw, 3.5rem); }
   .today__words { max-width: 22em; font-size: clamp(1.55rem, 2.9vw, 2.6rem); font-weight: 680; line-height: 1.27; letter-spacing: -0.012em; text-wrap: pretty; }
   .today .note { margin-top: 1.4rem; }
   .today .polaroid { position: relative; z-index: 3; margin-top: clamp(-13rem, -13vw, -5rem); rotate: 2.2deg; }
@@ -174,12 +191,32 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
   /* ---- The log ---- */
   .log { margin-top: clamp(3.5rem, 7vw, 6rem); }
 
-  .almanac { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; max-width: none; margin-top: clamp(3rem, 6vw, 5rem); }
+  /* The way to the sky is a service sign. The sun hands over to the moon under the pointer. */
+  .almanac { display: flex; align-items: center; justify-content: center; gap: 1.2rem 1.8rem; width: fit-content; max-width: 100%; margin: clamp(3rem, 6vw, 5rem) auto 0; padding: 1.3rem clamp(1.2rem, 3vw, 2.2rem); }
+  .almanac__sky { position: relative; flex: none; width: clamp(3.6rem, 8vw, 5.4rem); aspect-ratio: 1; }
+  .almanac__sky img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; transition: opacity 400ms ease, rotate 900ms cubic-bezier(0.3, 1.3, 0.5, 1); }
+  .almanac__sky img + img { opacity: 0; rotate: -90deg; }
+  .almanac:is(:hover, :focus-visible) img { rotate: 0deg; opacity: 0; }
+  .almanac:is(:hover, :focus-visible) img + img { opacity: 1; }
+  .almanac:focus-visible { outline: 4px solid var(--sign-yellow); outline-offset: 4px; }
+  .almanac__words { display: grid; gap: 0.25rem; font-size: 1.1rem; line-height: 1.3; }
+  .almanac__words strong { font-size: clamp(1.35rem, 3vw, 2rem); font-weight: 800; line-height: 1.12; }
 
-  @media (max-width: 60rem) {
+  @media (min-width: 44.01rem) and (max-width: 60rem) {
+    .today .polaroid { margin-top: -3rem; }
+  }
+
+  @media (max-width: 44rem) {
     .today { grid-template-columns: 1fr; }
     .today .polaroid { max-width: 30rem; margin: 0.6rem auto 0; }
-    .slips ol { columns: 1; }
+  }
+
+  @media (max-width: 30rem) {
+    .almanac { flex-direction: column; text-align: center; }
+  }
+
+  @media (max-width: 60rem) {
+    .slips ol { columns: 1; max-width: 40rem; margin-inline: auto; }
     .things__pencil { display: none; }
   }
 </style>

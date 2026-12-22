@@ -2,9 +2,10 @@
 import { playDialTick } from '../foley';
 import { dayAt, dayKey, dayName, dayNumber, parseDay, sameDay, today, type Day } from './calendar';
 import { mountTweetSky } from './tweet-sky';
+import { card, foundCard, yearGroups } from './slips';
 import { loadEverything, loadMonth, on, timeOf, writeTweet, yearOf, type Tweet } from './tweets';
 
-const MOST_RESULTS = 100;
+const PAGE = 60;
 const count = (n: number, one = 'tweet') => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 
 export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
@@ -18,23 +19,13 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
   const search = find<HTMLInputElement>('tweet-search');
   const status = find('search-status');
   const results = find<HTMLOListElement>('search-results');
-  const template = root.querySelector<HTMLTemplateElement>('[data-tweet]')!;
+  const more = find<HTMLButtonElement>('search-more');
 
   let day: Day = today();
   let turn = 0;
   let query = 0;
   let wait = 0;
-
-  function card(tweet: Tweet, withDate: boolean): HTMLLIElement {
-    const li = template.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
-    writeTweet(li.querySelector('p')!, tweet);
-    const time = li.querySelector('time')!;
-    time.dateTime = tweet.ts.replace(' ', 'T');
-    const [, m, d] = tweet.ts.slice(0, 10).split('-').map(Number);
-    time.textContent = [withDate && `${dayName({ m, d })}, ${yearOf(tweet)}`, timeOf(tweet)].filter(Boolean).join(', ');
-    if (!time.textContent) time.remove();
-    return li;
-  }
+  let typing = 0;
 
   /** Everything that follows the day at once, before any tweets have loaded. */
   function point(next: Day) {
@@ -73,19 +64,10 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
     tally.textContent = tweets.length
       ? `${count(tweets.length)} over ${count(years.length, 'year')}`
       : 'Past Tom was quiet. Try another day.';
-    list.replaceChildren(...years.map((year) => {
-      const li = document.createElement('li');
-      li.className = 'year';
-      const h = document.createElement('h3');
-      h.textContent = String(year);
-      const ol = document.createElement('ol');
-      ol.append(...tweets.filter((t) => yearOf(t) === year).map((t) => {
-        const one = card(t, false);
-        one.id = `t${t.id}`;
-        return one;
-      }));
-      li.append(h, ol);
-      return li;
+    list.replaceChildren(...yearGroups([...tweets].sort((a, b) => yearOf(b) - yearOf(a)), (t) => {
+      const one = card(t, false);
+      one.id = `t${t.id}`;
+      return one;
     }));
     list.removeAttribute('aria-busy');
 
@@ -148,42 +130,62 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
   }, { signal });
 
   search.addEventListener('input', () => {
-    clearTimeout(wait);
-    wait = window.setTimeout(() => void look(search.value.trim().toLowerCase()), 250);
+    clearTimeout(typing);
+    typing = window.setTimeout(() => void look(search.value.trim().toLowerCase()), 250);
   }, { signal });
+
+  /** A found tweet opens its day up above without leaving the page. */
+  function found(tweet: Tweet): HTMLLIElement {
+    const li = foundCard(tweet, sought);
+    const [, m, d] = tweet.ts.slice(0, 10).split('-').map(Number);
+    li.querySelector('a[href^="?"]')!.addEventListener('click', (event) => {
+      const e = event as MouseEvent;
+      if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+      e.preventDefault();
+      void open({ m, d }, `t${tweet.id}`);
+    }, { signal });
+    return li;
+  }
+
+  let hits: Tweet[] = [];
+  let shown = 0;
+  let sought = '';
+
+  function deal(next: number) {
+    shown = Math.min(hits.length, next);
+    results.replaceChildren(...yearGroups(hits.slice(0, shown), found));
+    const left = hits.length - shown;
+    more.hidden = left === 0;
+    more.textContent = `Show ${Math.min(PAGE, left)} more`;
+    status.textContent = `${count(hits.length)}${left ? `. Showing the first ${shown}.` : ''}`;
+  }
 
   async function look(words: string) {
     const mine = ++query;
     results.replaceChildren();
+    more.hidden = true;
     if (words.length < 2) { status.textContent = ''; return; }
     status.textContent = 'Reading all ten years…';
-    let hits: Tweet[];
+    let found: Tweet[];
     try {
-      hits = (await loadEverything()).filter((t) => t.text.toLowerCase().includes(words)).sort((a, b) => (a.ts < b.ts ? -1 : 1));
+      found = (await loadEverything()).filter((t) => t.text.toLowerCase().includes(words)).sort((a, b) => (a.ts < b.ts ? -1 : 1));
     } catch {
       if (mine === query) status.textContent = 'Could not load the tweets. Try again in a minute.';
       return;
     }
     if (mine !== query || signal.aborted) return;
-    status.textContent = `${count(hits.length)}${hits.length > MOST_RESULTS ? `. Here are the first ${MOST_RESULTS}.` : ''}`;
-    results.replaceChildren(...hits.slice(0, MOST_RESULTS).map((tweet) => {
-      const li = card(tweet, true);
-      const [, m, d] = tweet.ts.slice(0, 10).split('-').map(Number);
-      /* The date is the way back to that day. */
-      const time = li.querySelector('time')!;
-      const a = document.createElement('a');
-      a.href = `?date=${dayKey({ m, d })}#t${tweet.id}`;
-      time.replaceWith(a);
-      a.append(time);
-      a.addEventListener('click', (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        void open({ m, d }, `t${tweet.id}`);
-      }, { signal });
-      return li;
-    }));
+    hits = found;
+    sought = words;
+    deal(PAGE);
   }
 
-  signal.addEventListener('abort', () => { clearTimeout(wait); turn += 1; query += 1; });
+  more.addEventListener('click', () => {
+    const from = shown;
+    deal(shown + PAGE);
+    // The keyboard carries on from the first new slip.
+    results.querySelectorAll<HTMLAnchorElement>('.tweet > a')[from]?.focus({ preventScroll: true });
+  }, { signal });
+
+  signal.addEventListener('abort', () => { clearTimeout(wait); clearTimeout(typing); turn += 1; query += 1; });
   void open(parseDay(new URLSearchParams(location.search).get('date')) ?? today(), location.hash.slice(1));
 }

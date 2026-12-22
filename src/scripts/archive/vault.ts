@@ -1,11 +1,12 @@
 /** The archive's front desk: one search over the old posts and tweets, and the pile of notebooks. */
 import { MONTHS } from './calendar';
+import { foundCard, yearGroups } from './slips';
 import { loadEverything, type Tweet } from './tweets';
 
 interface Post { slug: string; title: string; date: string; text: string }
 
-const MOST_POSTS = 10;
-const MOST_TWEETS = 40;
+const PAGE = 40;
+const MOST_POSTS = 9;
 
 let posts: Promise<Post[]> | undefined;
 const loadPosts = () => (posts ??= fetch('/archive/blog-index.json')
@@ -38,48 +39,79 @@ function excerpt(text: string, words: string, size = 170): DocumentFragment {
 function mountSearch(root: HTMLElement, signal: AbortSignal) {
   const field = root.querySelector<HTMLInputElement>('[data-vault-search]')!;
   const status = root.querySelector<HTMLElement>('[data-vault-status]')!;
-  const list = root.querySelector<HTMLUListElement>('[data-vault-results]')!;
+  const list = root.querySelector<HTMLOListElement>('[data-vault-results]')!;
+  const table = root.querySelector<HTMLElement>('[data-vault-table]')!;
+  const pages = root.querySelector<HTMLUListElement>('[data-vault-posts]')!;
+  const more = root.querySelector<HTMLButtonElement>('[data-vault-more]')!;
   let wait = 0;
   let asked = 0;
+  let sought = '';
+  let tweets: Tweet[] = [];
+  let shown = 0;
 
-  const row = (kind: string, title: string, href: string, date: string, text: DocumentFragment) => {
+  /** A blog post is a page torn from its notebook. */
+  const page = (post: Post) => {
     const li = document.createElement('li');
+    li.className = 'on-table';
+    const paper = document.createElement('div');
+    paper.className = 'ruled torn';
     const a = document.createElement('a');
-    a.href = href;
-    a.textContent = title;
-    const span = document.createElement('span');
-    span.textContent = [kind, date].filter(Boolean).join(', ');
+    a.href = `/archive/blog/${encodeURIComponent(post.slug)}`;
+    a.textContent = post.title;
+    const small = document.createElement('small');
+    small.textContent = `Blog post, ${longDate(String(post.date))}`;
     const p = document.createElement('p');
-    p.append(text);
-    li.append(a, span, p);
+    p.append(excerpt(post.text, sought));
+    paper.append(a, small, p);
+    li.append(paper);
     return li;
+  };
+
+  function deal(next: number) {
+    shown = Math.min(tweets.length, next);
+    list.replaceChildren(...yearGroups(tweets.slice(0, shown), (t) => foundCard(t, sought, '/archive/tweets')));
+    const left = tweets.length - shown;
+    more.hidden = left === 0;
+    more.textContent = `Show ${Math.min(PAGE, left)} more`;
+  }
+
+  const clear = () => {
+    table.hidden = true;
+    pages.replaceChildren();
+    list.replaceChildren();
   };
 
   async function look(words: string) {
     const mine = ++asked;
-    list.replaceChildren();
-    if (words.length < 2) { status.textContent = ''; return; }
+    if (words.length < 2) { status.textContent = ''; clear(); return; }
     status.textContent = 'Digging through the boxes…';
     let found: [Post[], Tweet[]];
     try {
-      const [blog, tweets] = await Promise.all([loadPosts(), loadEverything()]);
+      const [blog, all] = await Promise.all([loadPosts(), loadEverything()]);
       found = [
         blog.filter((b) => `${b.title}\n${b.text}`.toLowerCase().includes(words)),
-        tweets.filter((t) => t.text.toLowerCase().includes(words)),
+        all.filter((t) => t.text.toLowerCase().includes(words)).sort((a, b) => (a.ts < b.ts ? -1 : 1)),
       ];
     } catch {
       if (mine === asked) status.textContent = 'Could not open the archive. Try again in a minute.';
       return;
     }
     if (mine !== asked || signal.aborted) return;
-    const [blog, tweets] = found;
-    const cut = blog.length > MOST_POSTS || tweets.length > MOST_TWEETS;
-    status.textContent = `${blog.length} blog post${blog.length === 1 ? '' : 's'} and ${tweets.length.toLocaleString('en-US')} tweet${tweets.length === 1 ? '' : 's'}${cut ? '. Here are the first ones.' : ''}`;
-    list.replaceChildren(
-      ...blog.slice(0, MOST_POSTS).map((b) => row('Blog post', b.title, `/archive/blog/${encodeURIComponent(b.slug)}`, longDate(String(b.date)), excerpt(b.text, words))),
-      ...tweets.slice(0, MOST_TWEETS).map((t) => row('Tweet', longDate(t.ts), `/archive/tweets?date=${t.ts.slice(5, 10)}#t${encodeURIComponent(t.id)}`, '', excerpt(t.text, words))),
-    );
+    const [blog, hits] = found;
+    sought = words;
+    tweets = hits;
+    if (!blog.length && !hits.length) { status.textContent = 'Nothing in the boxes says that.'; clear(); return; }
+    status.textContent = `${blog.length} blog post${blog.length === 1 ? '' : 's'} and ${hits.length.toLocaleString('en-US')} tweet${hits.length === 1 ? '' : 's'}${blog.length > MOST_POSTS ? `. Here are the first ${MOST_POSTS} posts.` : ''}`;
+    pages.replaceChildren(...blog.slice(0, MOST_POSTS).map(page));
+    table.hidden = false;
+    deal(PAGE);
   }
+
+  more.addEventListener('click', () => {
+    const from = shown;
+    deal(shown + PAGE);
+    list.querySelectorAll<HTMLAnchorElement>('.tweet > a')[from]?.focus({ preventScroll: true });
+  }, { signal });
 
   field.addEventListener('input', () => {
     clearTimeout(wait);
