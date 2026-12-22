@@ -1,5 +1,5 @@
 import { CloudDrift } from './cloud-drift';
-import { paintingFrame } from './windows';
+import type { Painting } from './windows';
 /**
  * Single-Context WebGL2 World Renderer (v2) for the Breckenridge Sky Window.
  *
@@ -57,6 +57,8 @@ export interface SkyRenderFrameState {
   animTimeSec: number;
   /** Wind-scaled cloud evolution time (seconds). */
   cloudTimeSec: number;
+  /** Extra distance blown, in the same seconds. Runs backwards too. */
+  cloudShift?: number;
   /** Soft distant storm cloud brightening (0..1, no harsh strobe). */
   stormGlow: number;
   stormGlowAzDeg: number;
@@ -71,16 +73,17 @@ export interface SkyRenderFrameState {
   unlitArtOnly?: boolean;
   /** Override night window warm-up multiplier (0..1). Defaults to smooth dusk curve. */
   emissiveLevel?: number;
-  /** 0 = normal fixed landscape framing, 1 = tilted up into stargazing sky (painting glides down & fades). */
-  lookUpMix?: number;
+  /** Where the landscape sits on the stage right now. */
+  painting: Painting;
 }
 
+type AtlasSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+
 export interface SkyWorldRenderer {
-  setAtlasImages(
-    albedo: HTMLImageElement | HTMLCanvasElement | ImageBitmap,
-    mask: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null,
-    spec: PanoramaAtlasSpec
-  ): boolean;
+  /** Uploads a landscape ahead of time, so showing it later costs nothing. */
+  prepareAtlas(id: string, albedo: AtlasSource, mask: AtlasSource | null, spec: PanoramaAtlasSpec): void;
+  /** Shows a landscape, uploading it first if it is new. */
+  setAtlasImages(id: string, albedo: AtlasSource, mask: AtlasSource | null, spec: PanoramaAtlasSpec): boolean;
   render(state: SkyRenderFrameState): boolean;
   isContextLost(): boolean;
   getDiagnostics(): {
@@ -1213,23 +1216,16 @@ export function createSkyWorldRenderer(
   let hdrW = 0;
   let hdrH = 0;
 
-  // Atlas textures + retained source refs for seamless webglcontextrestored recovery!
-  let atlasTex: WebGLTexture | null = null;
-  let maskTex: WebGLTexture | null = null;
-  let hasMask = false;
-  let atlasUploaded = false;
-  let retainedAlbedo: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null = null;
-  let retainedMask: HTMLImageElement | HTMLCanvasElement | ImageBitmap | null | undefined = null;
-  let retainedSpec: PanoramaAtlasSpec | null = null;
-  let atlasSpec: PanoramaAtlasSpec = {
-    azMinDeg: 0,
-    azSpanDeg: 360,
-    wraps360: true,
-    topAltDeg: 35,
-    bottomAltDeg: -20,
-    widthPx: 1,
-    heightPx: 1,
-  };
+  // One entry per landscape seen so far. The images stay around so a lost context can upload them again.
+  interface Atlas {
+    albedo: AtlasSource;
+    mask: AtlasSource | null;
+    spec: PanoramaAtlasSpec;
+    albedoTex: WebGLTexture | null;
+    maskTex: WebGLTexture | null;
+  }
+  const atlases = new Map<string, Atlas>();
+  let atlas: Atlas | null = null;
 
   // Cached uniform maps (ZERO per-frame gl.getUniformLocation lookups!)
   type UniformMap = Record<string, WebGLUniformLocation | null>;
@@ -1303,6 +1299,11 @@ export function createSkyWorldRenderer(
     return tex;
   };
 
+  const uploadAtlas = (a: Atlas) => {
+    a.albedoTex ??= uploadTexture(a.albedo, true, a.spec.wraps360);
+    a.maskTex ??= a.mask ? uploadTexture(a.mask, false, a.spec.wraps360) : null;
+  };
+
   let lutUsesFloat = false;
   let cloudUsesFloat = false;
   let hdrUsesFloat = false;
@@ -1320,10 +1321,7 @@ export function createSkyWorldRenderer(
     hdrFbo = null;
     hdrW = 0;
     hdrH = 0;
-    atlasTex = null;
-    maskTex = null;
-    hasMask = false;
-    atlasUploaded = false;
+    for (const a of atlases.values()) a.albedoTex = a.maskTex = null;
 
     skyLutProg = link(gl, FULLSCREEN_VERT, SKY_LUT_FRAG);
     cloudMapProg = link(gl, FULLSCREEN_VERT, CLOUD_MAP_FRAG);
@@ -1427,14 +1425,7 @@ export function createSkyWorldRenderer(
     cloudTex = cloud.tex;
     cloudFbo = cloud.fbo;
 
-    // Automatically re-upload retained atlas & mask after WebGL context restoration
-    if (retainedAlbedo && retainedSpec) {
-      atlasTex = uploadTexture(retainedAlbedo, true, retainedSpec.wraps360);
-      maskTex = retainedMask ? uploadTexture(retainedMask, false, retainedSpec.wraps360) : null;
-      hasMask = Boolean(maskTex);
-      atlasSpec = { ...retainedSpec };
-      atlasUploaded = true;
-    }
+    if (atlas) uploadAtlas(atlas);
 
     lastLutKey = '';
     lastCloudKey = '';
@@ -1521,20 +1512,15 @@ export function createSkyWorldRenderer(
   );
 
   return {
-    setAtlasImages(albedo, mask, spec) {
-      retainedAlbedo = albedo;
-      retainedMask = mask;
-      retainedSpec = { ...spec };
-      if (lost || gl.isContextLost()) return false;
+    prepareAtlas(id, albedo, mask, spec) {
+      if (!atlases.has(id)) atlases.set(id, { albedo, mask, spec: { ...spec }, albedoTex: null, maskTex: null });
+      if (!lost && !gl.isContextLost()) uploadAtlas(atlases.get(id)!);
+    },
 
-      if (atlasTex) gl.deleteTexture(atlasTex);
-      if (maskTex) gl.deleteTexture(maskTex);
-      atlasTex = uploadTexture(albedo, true, spec.wraps360);
-      maskTex = mask ? uploadTexture(mask, false, spec.wraps360) : null;
-      hasMask = Boolean(maskTex);
-      atlasSpec = { ...spec };
-      atlasUploaded = true;
-      return true;
+    setAtlasImages(id, albedo, mask, spec) {
+      this.prepareAtlas(id, albedo, mask, spec);
+      atlas = atlases.get(id)!;
+      return Boolean(atlas.albedoTex);
     },
 
     render(state) {
@@ -1597,7 +1583,10 @@ export function createSkyWorldRenderer(
 
       // 2. Update Hemispherical Cloud Map at ~8 Hz (or immediately on time/weather change)
       drift.advance(state.cloudTimeSec, windDirRad, state.prefersReducedMotion);
-      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${lighting.moonAz.toFixed(1)}|${lighting.moonFrac.toFixed(2)}|${weather.windDirectionDeg.toFixed(0)}|${state.stormGlow.toFixed(2)}`;
+      const blown = state.cloudShift ?? 0;
+      const travelX = drift.x - Math.sin(windDirRad) * blown;
+      const travelZ = drift.z - Math.cos(windDirRad) * blown;
+      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${lighting.moonAz.toFixed(1)}|${lighting.moonFrac.toFixed(2)}|${weather.windDirectionDeg.toFixed(0)}|${state.stormGlow.toFixed(2)}|${blown.toFixed(1)}`;
       if (cloudKey !== lastCloudKey || (!state.prefersReducedMotion && Math.abs(state.cloudTimeSec - lastCloudTime) >= 0.125)) {
         lastCloudKey = cloudKey;
         lastCloudTime = state.cloudTimeSec;
@@ -1606,7 +1595,7 @@ export function createSkyWorldRenderer(
         gl.viewport(0, 0, 512, 512);
         gl.disable(gl.BLEND);
         gl.useProgram(cloudMapProg);
-        gl.uniform2f(uCloudMap.u_cloudTravel, drift.x, drift.z);
+        gl.uniform2f(uCloudMap.u_cloudTravel, travelX, travelZ);
         // Gentle prevailing upper-level angle blended subtly with wind direction for organic cirrus flow.
         const ciAngle = 0.55 + Math.sin(windDirRad) * 0.35;
         gl.uniform2f(uCloudMap.u_windDir, Math.cos(ciAngle), Math.sin(ciAngle));
@@ -1693,30 +1682,27 @@ export function createSkyWorldRenderer(
       }
 
       // 4. Screen-space landscape + data mask + water
-      const lookUpMix = Math.max(0, Math.min(1, state.lookUpMix ?? 0));
-      const landscapeOpacity = Math.max(0, 1 - Math.max(0, (lookUpMix - 0.15) / 0.75));
-      if (atlasUploaded && atlasTex && landscapeOpacity > 0.005) {
+      const { painting } = state;
+      if (atlas?.albedoTex && painting.opacity > 0.005 && painting.y < camera.height) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.useProgram(atlasProg);
         bindCamUniforms(uAtlas, camera);
-        const frame = paintingFrame(camera.width, camera.height, state.viewId);
-        const shiftY = lookUpMix * camera.height * 0.48;
-        gl.uniform4f(uAtlas.u_painting, frame.x, frame.y + shiftY, frame.w, frame.h);
+        gl.uniform4f(uAtlas.u_painting, painting.x, painting.y, painting.w, painting.h);
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+        gl.bindTexture(gl.TEXTURE_2D, atlas.albedoTex);
         gl.uniform1i(uAtlas.u_atlas, 0);
         gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, maskTex ?? atlasTex);
+        gl.bindTexture(gl.TEXTURE_2D, atlas.maskTex ?? atlas.albedoTex);
         gl.uniform1i(uAtlas.u_mask, 1);
         gl.activeTexture(gl.TEXTURE2);
         gl.bindTexture(gl.TEXTURE_2D, lutTex);
         gl.uniform1i(uAtlas.u_skyLut, 2);
 
         gl.uniform1i(uAtlas.u_useRgbm, lutUsesFloat ? 0 : 1);
-        gl.uniform1i(uAtlas.u_hasMask, hasMask ? 1 : 0);
+        gl.uniform1i(uAtlas.u_hasMask, atlas.maskTex ? 1 : 0);
         gl.uniform1i(uAtlas.u_neonMaskEnabled, state.viewId === 'town' ? 1 : 0);
-        gl.uniform1f(uAtlas.u_landscapeOpacity, landscapeOpacity);
+        gl.uniform1f(uAtlas.u_landscapeOpacity, painting.opacity);
         // Keep aerial horizon haze rich over open ranch/reservoir horizons and light over close buildings.
         const hazeScale = state.viewId === 'town' ? 0.25 : state.viewId === 'homestead' ? 0.42 : 0.92;
         gl.uniform1f(uAtlas.u_hazeScale, hazeScale);
@@ -1732,7 +1718,7 @@ export function createSkyWorldRenderer(
         gl.uniform1f(uAtlas.u_rainIntensity, rainIntensity);
         gl.uniform1f(uAtlas.u_animTime, state.prefersReducedMotion ? 0 : state.animTimeSec);
         gl.uniform1f(uAtlas.u_cloudCover, cloudCoverNorm);
-        gl.uniform2f(uAtlas.u_cloudTravel, drift.x, drift.z);
+        gl.uniform2f(uAtlas.u_cloudTravel, travelX, travelZ);
 
         const eT = Math.max(0, Math.min(1, (2.0 - lighting.sunAlt) / 8.5));
         const defaultEmissive = eT * eT * (3 - 2 * eT);
@@ -1783,7 +1769,7 @@ export function createSkyWorldRenderer(
       floatLutSupported: lutUsesFloat,
       lutRebuilds,
       cloudRebuilds,
-      atlasUploaded,
+      atlasUploaded: Boolean(atlas?.albedoTex),
       starCount,
       lastDrawMs,
     }),
@@ -1802,11 +1788,12 @@ export function createSkyWorldRenderer(
       if (cloudFbo) gl.deleteFramebuffer(cloudFbo);
       if (hdrTex) gl.deleteTexture(hdrTex);
       if (hdrFbo) gl.deleteFramebuffer(hdrFbo);
-      if (atlasTex) gl.deleteTexture(atlasTex);
-      if (maskTex) gl.deleteTexture(maskTex);
-      retainedAlbedo = null;
-      retainedMask = null;
-      retainedSpec = null;
+      for (const a of atlases.values()) {
+        gl.deleteTexture(a.albedoTex);
+        gl.deleteTexture(a.maskTex);
+      }
+      atlases.clear();
+      atlas = null;
     },
   };
 }

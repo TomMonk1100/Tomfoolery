@@ -54,7 +54,7 @@ import {
   type BreckenridgeWeatherSnapshot,
 } from '../../sky/weather-client';
 import { SkyAmbientAudio } from './audio';
-import { paintingFrame, WINDOW_CENTERS, scheduledWindow, windowForAzimuth, type TravelMode } from './windows';
+import { lookedUpFrom, paintingFrame, WINDOW_CENTERS, scheduledWindow, windowForAzimuth, type Painting, type TravelMode } from './windows';
 import {
   azAltToDir,
   createRectilinearCamera,
@@ -84,7 +84,7 @@ import {
   type SkyWorldRenderer,
 } from './renderer-v2';
 import { SkyFrameScheduler, type QualityTier, type ResolvedQuality } from './scheduler';
-import { computeSkyLighting, gmstRadians, resolveSkyWeather, type SkyWeatherState } from './types';
+import { computeSkyLighting, gmstRadians, resolveSkyWeather, type ResolvedSkyWeather, type SkyWeatherState } from './types';
 
 export interface SavedChairView {
   viewId: SceneViewId;
@@ -178,6 +178,40 @@ interface TownManifestJson {
   poster: string;
 }
 
+interface ViewAssets {
+  readonly manifest: TownManifestJson;
+  readonly image: HTMLImageElement;
+  readonly mask: HTMLImageElement;
+}
+
+type Rect = Omit<Painting, 'opacity'>;
+
+/** One exact frame of the homepage's day. */
+export interface DayPose {
+  readonly view: SceneViewId;
+  readonly utcMs: number;
+  /** 0 looks at the horizon, 1 looks 58 degrees up. */
+  readonly lookUp: number;
+  /** Compass heading, for turning from one place to the next. */
+  readonly yawDeg: number;
+  /** The painting at rest, in stage pixels, and how far it has dropped. */
+  readonly frame: Rect;
+  readonly drop: number;
+  readonly weather: ResolvedSkyWeather;
+  /** How far the clouds have blown, so they race when the hours do. */
+  readonly cloudShift: number;
+}
+
+/** Lets a page built around the window decide where its paintings go, and take it over while scrolling. */
+export interface Director {
+  /** Where the painting sits when nobody is looking up. */
+  frame(view: SceneViewId, width: number, height: number): Rect;
+  /** Asked before every frame. A pose is shown as is; null leaves the window to its own controls. */
+  pose(nowMs: number): DayPose | null;
+  /** Where the controls have put the painting, on frames without a pose. */
+  onPainting(painting: Painting, view: SceneViewId): void;
+}
+
 const SAVED_CHAIR_KEY = 'tomfoolery:sky-chair-windows';
 const TRAVEL_MODE_KEY = 'tomfoolery:sky-travel-mode';
 const VIEW_IDS: readonly SceneViewId[] = ['ranch', 'homestead', 'town', 'bridge-study'];
@@ -232,6 +266,18 @@ function phaseLabelFromSunAlt(altDeg: number, hour24: number): string {
   if (altDeg < 18) return hour24 < 12 ? 'Morning light' : 'Golden hour';
   if (hour24 >= 11 && hour24 <= 13) return 'West Texas noon';
   return hour24 < 12 ? 'Morning sky' : 'Afternoon sky';
+}
+
+function atlasSpec(manifest: TownManifestJson): PanoramaAtlasSpec {
+  return {
+    azMinDeg: manifest.azMinDeg,
+    azSpanDeg: manifest.azSpanDeg,
+    wraps360: false,
+    topAltDeg: manifest.topAltDeg,
+    bottomAltDeg: manifest.bottomAltDeg,
+    widthPx: manifest.widthPx,
+    heightPx: manifest.heightPx,
+  };
 }
 
 function loadImg(url: string): Promise<HTMLImageElement> {
@@ -311,7 +357,11 @@ export class SkyWindowEngine {
   private currentCam: RectilinearCamera;
 
   private activeManifest: TownManifestJson | null = null;
-  private activeImage: HTMLImageElement | null = null;
+  private readonly loading = new Map<SceneViewId, Promise<ViewAssets>>();
+  private readonly loaded = new Map<SceneViewId, ViewAssets>();
+  private onStage: SceneViewId | null = null;
+  private director: Director | null = null;
+  private maxDpr = 2;
   private switchGeneration = 0;
   private requestedView: SceneViewId | null = null;
   private wanderStartedMs = Date.now();
@@ -547,19 +597,56 @@ export class SkyWindowEngine {
     return 'auto';
   }
 
-  private buildCamera(): RectilinearCamera {
+  private restFrame(view: SceneViewId): Rect {
+    return this.director?.frame(view, this.width, this.height) ?? paintingFrame(this.width, this.height, view);
+  }
+
+  private aim(view: SceneViewId, frame: Rect, lookUp: number, yawDeg: number): RectilinearCamera {
     // The sky meets each painted skyline even when wide displays crop the foreground.
-    const horizon = this.activeManifest?.viewId === this.viewId ? this.activeManifest.horizon : .53;
-    const frame = paintingFrame(this.width, this.height, this.viewId);
+    const horizon = this.loaded.get(view)?.manifest.horizon ?? 0.53;
     const screenHorizon = (frame.y + horizon * frame.h) / this.height;
-    const base = createRectilinearCamera(this.width, this.height, this.dpr, WINDOW_CENTERS[this.viewId], 0, 1);
+    const base = createRectilinearCamera(this.width, this.height, this.dpr, yawDeg, 0, 1);
     const horizonPitch = horizonPitchForRatio(this.height, base.baseVFovDeg, screenHorizon);
     // 58° aligns with resolveSceneCaption()'s Overhead threshold while framing constellations & Polaris cleanly.
-    const pitch = this.lookUpMix >= 1 ? 58 : horizonPitch + this.lookUpMix * (58 - horizonPitch);
+    const pitch = lookUp >= 1 ? 58 : horizonPitch + lookUp * (58 - horizonPitch);
+    return createRectilinearCamera(this.width, this.height, this.dpr, yawDeg, pitch, 1);
+  }
+
+  private buildCamera(): RectilinearCamera {
+    const camera = this.aim(this.viewId, this.restFrame(this.viewId), this.lookUpMix, WINDOW_CENTERS[this.viewId]);
     this.yawDeg = WINDOW_CENTERS[this.viewId];
-    this.pitchDeg = pitch;
+    this.pitchDeg = camera.pitchDeg;
     this.zoom = 1;
-    return createRectilinearCamera(this.width, this.height, this.dpr, this.yawDeg, pitch, 1);
+    return camera;
+  }
+
+  /** Hands framing, and any frame it wants, to the page around the window. */
+  setDirector(director: Director | null, maxDpr = 2): void {
+    this.director = director;
+    this.maxDpr = maxDpr;
+    this.syncSize();
+  }
+
+  get view(): SceneViewId {
+    return this.viewId;
+  }
+
+  /** The instant on the window's own clock: now, or whatever is being previewed. */
+  get instant(): number {
+    return this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom }).utcMs;
+  }
+
+  get lookUpLevel(): number {
+    return this.lookUpMix;
+  }
+
+  get hasPainting(): boolean {
+    return this.activeManifest !== null;
+  }
+
+  /** Draws again soon, and keeps drawing at full speed for a while. */
+  wake(ms = 0): void {
+    this.scheduler.invalidate(ms);
   }
 
   private syncSize(): void {
@@ -567,7 +654,7 @@ export class SkyWindowEngine {
     const h = Math.max(1, Math.round(this.host.clientHeight || 420));
     const rq = this.scheduler.getStats().resolvedQuality;
     const dprCap = rq === 'low' ? 1 : rq === 'medium' ? 1.5 : 2;
-    const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, dprCap);
+    const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, dprCap, this.maxDpr);
     this.width = w;
     this.height = h;
     this.dpr = dpr;
@@ -596,34 +683,50 @@ export class SkyWindowEngine {
   }
 
   /** Load a complete matching pair before publishing either image or its view. */
-  private async loadViewAssets(viewId: SceneViewId): Promise<{
-    manifest: TownManifestJson;
-    image: HTMLImageElement;
-    mask: HTMLImageElement;
-  }> {
-    const res = await fetch(`/images/sunroom/windows/${viewId}.json`, { signal: this.ac.signal });
-    if (!res.ok) throw new Error(`Panorama manifest failed: ${viewId}`);
-    const manifest = (await res.json()) as TownManifestJson;
-    if (manifest.viewId !== viewId) throw new Error(`Panorama view mismatch: ${viewId}`);
-    const [image, mask] = await Promise.all([loadImg(manifest.albedo), loadImg(manifest.mask)]);
-    return { manifest, image, mask };
+  private loadViewAssets(viewId: SceneViewId): Promise<ViewAssets> {
+    const started = this.loading.get(viewId);
+    if (started) return started;
+    const load = (async () => {
+      const res = await fetch(`/images/sunroom/windows/${viewId}.json`, { signal: this.ac.signal });
+      if (!res.ok) throw new Error(`Panorama manifest failed: ${viewId}`);
+      const manifest = (await res.json()) as TownManifestJson;
+      if (manifest.viewId !== viewId) throw new Error(`Panorama view mismatch: ${viewId}`);
+      const [image, mask] = await Promise.all([loadImg(manifest.albedo), loadImg(manifest.mask)]);
+      const assets = { manifest, image, mask };
+      this.loaded.set(viewId, assets);
+      return assets;
+    })();
+    this.loading.set(viewId, load);
+    load.catch(() => this.loading.delete(viewId));
+    return load;
   }
 
-  private bindViewAssets(assets: { manifest: TownManifestJson; image: HTMLImageElement; mask: HTMLImageElement }): void {
-    const { manifest, image, mask } = assets;
-    const spec: PanoramaAtlasSpec = {
-      azMinDeg: manifest.azMinDeg,
-      azSpanDeg: manifest.azSpanDeg,
-      wraps360: false,
-      topAltDeg: manifest.topAltDeg,
-      bottomAltDeg: manifest.bottomAltDeg,
-      widthPx: manifest.widthPx,
-      heightPx: manifest.heightPx,
-    };
-    this.renderer?.setAtlasImages(image, mask, spec);
+  /** Gets a painting onto the graphics card before it is needed. */
+  async preload(viewId: SceneViewId): Promise<void> {
+    try {
+      const { manifest, image, mask } = await this.loadViewAssets(viewId);
+      await Promise.allSettled([image.decode(), mask.decode()]);
+      if (!this.disposed) this.renderer?.prepareAtlas(viewId, image, mask, atlasSpec(manifest));
+      this.scheduler.invalidate(0);
+    } catch {
+      // Not there yet. The next look at this place asks again.
+    }
+  }
+
+  /** Puts a place's painting on stage. False while it is still loading. */
+  private showPainting(viewId: SceneViewId): boolean {
+    if (this.onStage === viewId) return true;
+    const assets = this.loaded.get(viewId);
+    if (!assets) return false;
+    this.renderer?.setAtlasImages(viewId, assets.image, assets.mask, atlasSpec(assets.manifest));
+    this.onStage = viewId;
+    return true;
+  }
+
+  private bindViewAssets({ manifest }: ViewAssets): void {
+    this.showPainting(manifest.viewId);
     this.activeManifest = manifest;
     this.currentCam = this.buildCamera();
-    this.activeImage = image;
     if (this.posterImg) {
       this.posterImg.src = manifest.poster;
       this.posterImg.hidden = !this.contextLost;
@@ -1165,11 +1268,10 @@ export class SkyWindowEngine {
           this.audio.playChime(440);
           return;
         }
-        const frame = paintingFrame(this.width, this.height, this.viewId);
-        const shiftY = this.lookUpMix * this.height * 0.48;
+        const painting = lookedUpFrom(this.restFrame(this.viewId), this.height, this.lookUpMix);
         const uv: [number, number] = [
-          (t.x - frame.x) / Math.max(1, frame.w),
-          (t.y - frame.y - shiftY) / Math.max(1, frame.h),
+          (t.x - painting.x) / Math.max(1, painting.w),
+          (t.y - painting.y) / Math.max(1, painting.h),
         ];
         this.showSpeech(`${t.label}: ${t.detail}`, { uv }, 3600);
         return;
@@ -1225,8 +1327,9 @@ export class SkyWindowEngine {
 
   private renderFrame(nowPerfMs: number): void {
     if (this.disposed) return;
+    const pose = this.director?.pose(nowPerfMs) ?? null;
     // 1. Smoothly ease "Look up" stargazing tilt (clamped t>=0 avoids VSync-timestamp reversal!)
-    if (Math.abs(this.lookUpMix - this.lookUpTarget) > 0.001) {
+    if (!pose && Math.abs(this.lookUpMix - this.lookUpTarget) > 0.001) {
       const t = this.prefersReducedMotion ? 1 : Math.max(0, Math.min(1, (nowPerfMs - this.lookUpAnimStartMs) / 650));
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
       this.lookUpMix = this.lookUpAnimFrom + (this.lookUpTarget - this.lookUpAnimFrom) * eased;
@@ -1238,7 +1341,7 @@ export class SkyWindowEngine {
     }
 
     // 2. Bounded "Watch sunrise / sunset" time-lapse (clamped p>=0 avoids negative-jump frame 1!)
-    if (this.timelapseActive && this.timelapsePausedAtMs === null) {
+    if (!pose && this.timelapseActive && this.timelapsePausedAtMs === null) {
       const p = Math.max(0, Math.min(1, (nowPerfMs - this.timelapseStartMs) / 12_000));
       const utc = this.timelapseFromUtcMs + (this.timelapseToUtcMs - this.timelapseFromUtcMs) * p;
       this.clock.setPreviewInstant(utc, false);
@@ -1262,10 +1365,19 @@ export class SkyWindowEngine {
           isOffline: snap.weather.isStale,
         }
       : null;
-    const weather = resolveSkyWeather(wxRaw);
+    const weather = pose?.weather ?? resolveSkyWeather(wxRaw);
     this.clock.tick(weather.windSpeedMph);
 
-    const date = new Date(snap.utcMs);
+    const viewId = pose?.view ?? this.viewId;
+    const painted = this.showPainting(viewId);
+    if (pose && !painted) void this.preload(viewId);
+    const camera = pose ? this.aim(viewId, pose.frame, pose.lookUp, pose.yawDeg) : this.currentCam;
+    const painting: Painting = pose
+      ? { ...pose.frame, y: pose.frame.y + pose.drop, opacity: painted ? 1 : 0 }
+      : lookedUpFrom(this.restFrame(viewId), this.height, this.lookUpMix);
+    if (!pose) this.director?.onPainting(painting, viewId);
+
+    const date = new Date(pose?.utcMs ?? snap.utcMs);
     const sun = sunPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
     const solar = {
       altitude: sun.altitude,
@@ -1277,12 +1389,12 @@ export class SkyWindowEngine {
       shadowBlur: 0,
       beamAngle: 0,
       beamOpacity: 0.14,
-      isPreviewOverride: snap.mode !== 'live',
+      isPreviewOverride: pose !== null || snap.mode !== 'live',
     };
     const lighting = computeSkyLighting(date, solar);
 
     // Cache stars per minute (no per-frame Hipparcos recompute!)
-    const starKey = `${Math.floor(snap.utcMs / 60_000)}`;
+    const starKey = `${Math.floor(date.valueOf() / 60_000)}`;
     if (starKey !== this.cachedStarsKey) {
       this.cachedStarsKey = starKey;
       this.cachedStars = projectStarCatalog(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
@@ -1300,10 +1412,11 @@ export class SkyWindowEngine {
 
     // Poll quiet autonomous event scheduler (wait 20s after mount so opening view stays calm & quiet!)
     const wallParts = getZoneWallParts(date, BRECKENRIDGE_TZ);
-    if (snap.mode === 'live') this.updateTravel(snap.utcMs, sun.altitude, wallParts.hour);
+    if (!pose && snap.mode === 'live') this.updateTravel(snap.utcMs, sun.altitude, wallParts.hour);
     const dateKey = `${wallParts.year}-${String(wallParts.month).padStart(2, '0')}-${String(wallParts.day).padStart(2, '0')}`;
-    const activeEvt =
-      wallNowMs - this.mountWallMs >= 20_000
+    const activeEvt = pose
+      ? null
+      : wallNowMs - this.mountWallMs >= 20_000
         ? this.events.tick({
             texasDateKey: dateKey,
             observerId: this.clock.getObserver().id,
@@ -1334,15 +1447,15 @@ export class SkyWindowEngine {
         const offset = 3 + ((Math.sin(slot * 78.233) * 43758.5453) % 1 + 1) % 1 * 11;
         const swell = Math.exp(-Math.pow((local - offset) / 0.65, 2));
         stormGlow = 0.06 + 0.32 * swell * weather.stormFactor;
-        stormGlowAzDeg = wrap360(WINDOW_CENTERS[this.viewId] - 24 + (slot % 5) * 12);
+        stormGlowAzDeg = wrap360(WINDOW_CENTERS[viewId] - 24 + (slot % 5) * 12);
       }
     }
     if (this.renderer && !this.contextLost) {
       const lstRad = gmstRadians(date) + BRECKENRIDGE_LON * (Math.PI / 180);
       const yearsSinceJ2000 = (date.valueOf() - Date.UTC(2000, 0, 1, 12, 0)) / (365.25 * 86400_000);
       this.renderer.render({
-        viewId: this.viewId,
-        camera: this.currentCam,
+        viewId,
+        camera,
         lighting,
         weather,
         lstRad,
@@ -1350,22 +1463,23 @@ export class SkyWindowEngine {
         latRad: BRECKENRIDGE_LAT * (Math.PI / 180),
         animTimeSec: snap.animTimeSec,
         cloudTimeSec: snap.cloudTimeSec,
+        cloudShift: pose?.cloudShift ?? 0,
         stormGlow,
         stormGlowAzDeg,
         townGlowAzDeg: 274.5,
         stars: this.cachedStars.stars,
         prefersReducedMotion: this.prefersReducedMotion,
-        lookUpMix: this.lookUpMix,
+        painting,
       });
     } else if (this.fallback2dCanvas) {
-      this.renderFallback2d(sun.altitude);
+      this.renderFallback2d(sun.altitude, painting);
     }
 
     // 4. Render Living Breckenridge matched overlay
     const lCtx = this.livingCanvas.getContext('2d');
     if (lCtx) {
       const bubble =
-        this.speechBubble && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
+        !pose && this.speechBubble && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
           ? {
               text: this.speechBubble.text,
               uv: this.speechBubble.uv,
@@ -1378,8 +1492,8 @@ export class SkyWindowEngine {
         this.meteor = null;
       }
       this.living.render(lCtx, {
-        viewId: this.viewId,
-        camera: this.currentCam,
+        viewId,
+        camera,
         sunAltDeg: sun.altitude,
         sunAzDeg: wrap360(sun.azimuth),
         moonAltDeg: lighting.moonAlt,
@@ -1396,14 +1510,14 @@ export class SkyWindowEngine {
         activeEventId: activeEvt?.id ?? null,
         mothResting: this.mothResting,
         konamiFireflyUntilMs: this.konamiFireflyUntilMs,
-        meteor: this.meteor,
+        meteor: pose ? null : this.meteor,
         speechBubble: bubble,
-        lookUpMix: this.lookUpMix,
+        painting,
       });
     }
 
     // 5. Lazy on-demand Celestial Guide overlay (0 canvas allocation when OFF; planets/SGP4 strictly gated & cached!)
-    if (this.pathsEnabled || this.polarisCheck) {
+    if (!pose && (this.pathsEnabled || this.polarisCheck)) {
       let moonAlt = 0;
       let moonAz = 0;
       let moonLabel: string | undefined;
@@ -1495,6 +1609,7 @@ export class SkyWindowEngine {
 
     if (this.audio.isEnabled()) this.syncAudioMix();
     // Static controls need updates at minute boundaries, not on every animation frame.
+    if (pose) return;
     if (Math.floor(snap.utcMs / 60_000) !== this.cachedNextEventMinute ||
         (this.timelapseActive && nowPerfMs - this.lastUiEmitMs >= 160)) this.emitUi(false);
   }
@@ -1587,7 +1702,7 @@ export class SkyWindowEngine {
     });
   }
 
-  private renderFallback2d(sunAltDeg: number): void {
+  private renderFallback2d(sunAltDeg: number, painting: Painting): void {
     const c = this.fallback2dCanvas;
     if (!c) return;
     const ctx = c.getContext('2d');
@@ -1608,20 +1723,16 @@ export class SkyWindowEngine {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    const img = this.activeImage;
-    const manifest = this.activeManifest;
-    if (!img || !manifest) return;
+    const img = this.onStage ? this.loaded.get(this.onStage)?.image : null;
+    if (!img || painting.opacity <= 0.005) return;
     if (this.posterImg) this.posterImg.hidden = true;
 
-    const { x, y, w: paintW, h: paintH } = paintingFrame(w, h, this.viewId);
-    const landscapeOpacity = Math.max(0, 1 - Math.max(0, (this.lookUpMix - 0.15) / 0.75));
-    if (landscapeOpacity <= 0.005) return;
-    const shiftY = this.lookUpMix * h * 0.48;
-    const shade = 0.46 + day * 0.54;
+    // This canvas is measured in device pixels.
+    const k = w / this.width;
     ctx.save();
-    ctx.globalAlpha = landscapeOpacity;
-    ctx.filter = `brightness(${shade})`;
-    ctx.drawImage(img, x, y + shiftY, paintW, paintH);
+    ctx.globalAlpha = painting.opacity;
+    ctx.filter = `brightness(${0.46 + day * 0.54})`;
+    ctx.drawImage(img, painting.x * k, painting.y * k, painting.w * k, painting.h * k);
     ctx.restore();
   }
 
@@ -1648,6 +1759,5 @@ export class SkyWindowEngine {
     this.fallback2dCanvas = null;
     this.switchGeneration++;
     this.activeManifest = null;
-    this.activeImage = null;
   }
 }
