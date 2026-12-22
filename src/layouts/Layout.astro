@@ -51,7 +51,9 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, follow" />}
     <title>{title}</title>
@@ -248,11 +250,11 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       }
 
       const COLOPHON_DISPATCHES = [
-        '· Scout is patrolling the yard 🐾',
-        '· Theo is asleep near the router 🐈',
-        '· Espresso machine: pre-heated ☕',
-        '· Approved by Joe Cool · Breckenridge, TX 🕶️',
-        '· Pip’s workshop instruments nominal 🧭',
+        'Scout is patrolling the yard.',
+        'Theo is asleep near the router.',
+        'The espresso machine is warm.',
+        'Joe Cool signed off on this.',
+        'Pip says every instrument looks fine.',
       ];
       let colophonIdx = 0;
 
@@ -270,21 +272,12 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
 
       function releaseMeadowFireflies() {
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const toast = document.createElement('div');
-        toast.textContent = '✨ Breckenridge fireflies released — Scout & Theo approve.';
-        toast.style.cssText =
-          'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 16px;' +
-          'border-radius:999px;background:rgba(17,22,31,0.92);color:#efe7d8;border:1px solid rgba(226,168,92,0.5);' +
-          'font-family:var(--font-mono);font-size:12px;z-index:9999;box-shadow:0 12px 30px rgba(0,0,0,0.35);' +
-          'opacity:0;transition:opacity 240ms ease;';
+        const toast = document.createElement('p');
+        toast.className = 'sign sign--yellow toast';
+        toast.setAttribute('role', 'status');
+        toast.textContent = 'Fireflies are out. Scout and Theo approve.';
         document.body.appendChild(toast);
-        requestAnimationFrame(() => {
-          toast.style.opacity = '1';
-        });
-        setTimeout(() => {
-          toast.style.opacity = '0';
-          setTimeout(() => toast.remove(), 260);
-        }, 3600);
+        setTimeout(() => toast.remove(), 4200);
 
         if (reduced) return;
 
@@ -345,9 +338,9 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         window.addEventListener('tomfoolery:fireflies', releaseMeadowFireflies);
 
         console.log(
-          '%c🌵 Howdy from Breckenridge, TX%c — Scout & Theo say hi. Try ↑↑↓↓←→←→BA anywhere on Tomfoolery.',
-          'background:#221A12;color:#FAF6EE;padding:4px 8px;border-radius:4px;font-weight:700;',
-          'color:#6F604A;font-family:monospace;'
+          '%cHowdy from Breckenridge, Texas%c Scout and Theo say hi. Try ↑↑↓↓←→←→BA anywhere.',
+          'background:#00684A;color:#fff;padding:4px 10px;border-radius:6px;font-weight:700;',
+          ''
         );
       }
 

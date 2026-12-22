@@ -88,6 +88,15 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
     if (!root) return;
     page = new AbortController();
     mountVault(root, page.signal);
+
+    // The site search hands words over in the address: /archive?q=latte
+    const words = new URLSearchParams(location.search).get('q');
+    const box = root.querySelector<HTMLInputElement>('[data-vault-search]');
+    if (words && box) {
+      box.value = words;
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.scrollIntoView({ block: 'center' });
+    }
   });
 </script>
 
