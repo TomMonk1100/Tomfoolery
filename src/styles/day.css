@@ -22,7 +22,7 @@
   position: relative;
 }
 /* Short enough that the desk peeks in underneath. */
-.day--opening { --pane: clamp(27rem, 74svh, 52rem); }
+.day--opening { --pane: clamp(27rem, 81svh, 56rem); }
 /* All the letters have gone by the time 0.6 of the opening has left. */
 .day--opening .skyline { --sink: max(var(--hop-sink, 0), clamp(0, var(--out, 0) / 0.6, 1)); }
 
@@ -45,6 +45,8 @@
 .hour__front > * { pointer-events: auto; }
 .day .sky-v2__chrome { z-index: 6; }
 .day .place__edge { z-index: 7; }
+/* The town is cut off straight onto the desk. */
+.day--opening .place__edge::after { background: var(--table-wash), url("/images/desk/table.webp") 50% 0 / max(100%, 80rem) auto; background-blend-mode: multiply; }
 
 .skyline__words, .skyline > .place__land, .skyline__water { translate: 0 var(--drop, 0px); }
 .skyline__ground { translate: 0 calc(var(--drop, 0px) * 1.06); }
@@ -193,7 +195,7 @@
 
 /* ---- Smaller windows ---------------------------------------------------------------------------- */
 @media (max-width: 640px) {
-  .day--opening { --pane: clamp(27rem, 70svh, 46rem); }
+  .day--opening { --pane: clamp(27rem, 73svh, 48rem); }
 
   .hour__front { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0.9rem; padding: 0 0.9rem 1.7rem; }
   .board { width: 100%; padding: 0.95em 1.15em 0.95em; font-size: 1.02rem; line-height: 1.3; }

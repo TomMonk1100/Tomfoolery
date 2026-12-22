@@ -10,9 +10,11 @@
 .desk__reel > * { margin-top: calc(-1 * var(--lag)); }
 
 /* ---- 1. Doodle o'clock ---------------------------------------------------------------------------- */
-.desk__art { z-index: 1; padding-block: 3rem 0; }
-.desk__art-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 2rem; align-items: start; }
-.desk__art .desk__words { padding-top: 11rem; }
+.desk__art { z-index: 1; margin-top: -5rem; padding-block: 0; }
+.desk__art-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 2rem; align-items: start; }
+.desk__art .desk__words { padding-top: 12rem; }
+.desk__art h2 { font-size: clamp(3rem, 6.6vw, 6.6rem); line-height: 0.92; }
+.desk__binder h2 { font-size: clamp(3rem, 5vw, 5rem); line-height: 0.92; }
 .popbook {
   --arrive: clamp(0, var(--in, 1) / 0.5, 1);
   --away: calc((1 - var(--arrive)) * (1 - var(--arrive)));
@@ -109,7 +111,7 @@
 
 @media (max-width: 60rem) {
   .desk__reel { --lag: 6rem; }
-  .desk__art { padding-top: 2rem; }
+  .desk__art { margin-top: 0; padding-top: 2rem; }
   .desk__art-in, .desk__binder-in { grid-template-columns: minmax(0, 1fr); gap: 1.2rem; }
   .desk__art .desk__words { padding-top: 0; }
   .popbook { top: 5.5rem; width: min(34rem, 90%); margin: 0 auto 5.5rem 0; }

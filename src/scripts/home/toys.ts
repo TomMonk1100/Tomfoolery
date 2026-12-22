@@ -72,7 +72,7 @@ function mountSketchbook(day: HTMLElement, signal: AbortSignal) {
     before = t;
   };
   page.addEventListener('pointerdown', (event) => { held = event.button === 0; if (held) rub(event); }, { signal });
-  page.addEventListener('pointermove', (event) => { if (held || event.pointerType === 'mouse') rub(event); }, { signal });
+  page.addEventListener('pointermove', (event) => { if (held) rub(event); }, { signal });
   for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { held = false; }, { signal });
 }
 

@@ -13,7 +13,7 @@
   --hop: 5rem;
   position: relative;
   z-index: 1;
-  height: max(calc(var(--box) * 0.82), 41rem);
+  height: max(calc(var(--box) * 0.76), 38rem);
   overflow-x: clip;
 }
 
