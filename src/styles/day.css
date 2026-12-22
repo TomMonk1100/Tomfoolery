@@ -1,15 +1,13 @@
 /* ==========================================================================
-   The homepage: one day in Breckenridge, from now to a landing on the Moon
+   The homepage's painted places: the live opening in town, and the three
+   scenes after the desk
 
-   Out of the box this is a column of painted panels, one for every stop. When
-   there is a script and nobody has asked for less motion, the panels are laid
-   on top of each other in one window that the page scrolls through instead.
-   What moves is set by src/scripts/home/day.ts:
-     --drop   how far the land of a stop has fallen, on .skyline
-     --sink   how far its title has gone down behind it, 0 to 1
-     --near   how far before (-) or after (+) the stop the car is, on .hour
-     --along  how far along the whole road, 0 to 1, on .road
-     --beam   how dark it is out, 0 to 1, on .day__stage
+   The opening moves with --out (set by src/scripts/home/scroll.ts): the name
+   sinks behind the rooftops as you leave. When the window swings to another
+   place, src/scripts/home/day.ts sets:
+     --drop      how far the land has fallen, on .skyline
+     --hop-sink  how far the name has gone down behind it, 0 to 1
+     --beam      how dark it is out, 0 to 1, on .day__stage
    ========================================================================== */
 
 .skyline[data-place="homestead"] { --shape: url("/images/places/homestead-shape.webp"); }
@@ -19,12 +17,14 @@
 [data-place="moon"] { --sky: url("/images/places/ranch-night-sky.webp"); --land: url("/images/home/moon.webp"); --land-phone: url("/images/home/moon-m.webp"); }
 
 .day {
-  --road: clamp(5.6rem, 14svh, 7.4rem);
-  --step: 75svh;
   --pane: clamp(34rem, 94svh, 62rem);
   --clear: 6.6rem;
   position: relative;
 }
+/* Short enough that the desk peeks in underneath. */
+.day--opening { --pane: clamp(27rem, 74svh, 52rem); }
+/* All the letters have gone by the time 0.6 of the opening has left. */
+.day--opening .skyline { --sink: max(var(--hop-sink, 0), clamp(0, var(--out, 0) / 0.6, 1)); }
 
 .day__now, .hour__stage {
   position: relative;
@@ -90,23 +90,17 @@
 .day__now[data-view="homestead"] .skyline:not([data-view="homestead"]) .o,
 .day__now[data-view="town"] .skyline:not([data-view="town"]) .o,
 .day__now[data-view="bridge-study"] .skyline:not([data-view="bridge-study"]) .o,
-.day__now.is-away .o,
-.hour.is-away .o { view-transition-name: none !important; }
+.hour .o { view-transition-name: none !important; }
 .day__now:not([data-view]) .skyline:not([data-view="town"]) { display: none; }
 
-/* With less motion, every panel is on screen at once and only one may own the shared letter. */
-@media (prefers-reduced-motion: reduce) { .hour .o { view-transition-name: none !important; } }
-@media (scripting: none) {
-  .hour .o { view-transition-name: none !important; }
-  .day .sky-v2 { display: none; }
-}
+@media (scripting: none) { .day .sky-v2 { display: none; } }
 
 /* Opened out to fill the window: everything around it lets go. */
 :root.is-sky-expanded, :root.is-sky-expanded body { overflow: hidden; }
 :root.is-sky-expanded main { z-index: 200; }
 :root.is-sky-expanded .day :is(.day__scene, .day__now) { container-type: normal; overflow: visible; isolation: auto; }
 :root.is-sky-expanded .day :is(.day__stage) { overflow: visible; }
-:root.is-sky-expanded .day :is(.skyline, .hour__front, .hour, .road) { visibility: hidden !important; }
+:root.is-sky-expanded .day :is(.skyline, .hour__front, .hour) { visibility: hidden !important; }
 
 /* ---- The sign at every stop ------------------------------------------------- */
 .board { flex: none; width: min(25.5rem, 100%); padding: 1.25em 1.45em 1.2em; font-size: 1.14rem; font-weight: 600; line-height: 1.36; }
@@ -130,7 +124,9 @@
 .board > * + .board__go { margin-top: 0.95em; }
 .board__also { flex: 1 1 9rem; color: inherit; font-size: 1rem; font-weight: 700; line-height: 1.2; text-decoration: underline; text-decoration-thickness: 0.1em; text-underline-offset: 0.18em; }
 .board :focus-visible { outline-color: var(--sign-yellow); }
-.board--hello { width: min(29rem, 100%); }
+.board--hello { width: min(23rem, 100%); padding: 0.85em 1.1em 0.6em; font-size: 1rem; }
+.board--hello h1 { font-size: 1.3rem; line-height: 1.12; }
+.board--hello .board__also { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .board__mile { font-size: 1.5rem; font-weight: 850; line-height: 1.08; letter-spacing: -0.01em; }
 .board > .board__mile + p { margin-top: 0.55em; }
 .hour :is(.place__title, h2):focus-visible { outline: none; }
@@ -174,41 +170,20 @@
 @keyframes burn { 50% { transform: scale(0.88, 0.8); } }
 
 /* ---- Every other shape of window ----------------------------------------------------------
-   The stops were laid out on a 1440 by 900 window. These keep them in one piece
-   elsewhere. In the ground layer, 100% is the whole painting, and
-   (100cqh - var(--ft)) is where the window cuts it off. */
+   In the ground layer, 100% is the whole painting, and (100cqh - var(--ft)) is
+   where the window cuts it off. */
 @media (min-width: 641px) {
   /* Wide, low windows: nothing stands below the bottom edge. */
-  .skyline .walker { top: min(calc(var(--y) * 100%), calc(100cqh - var(--ft) + 0.4rem)); }
-  .duel { top: min(101%, calc(100cqh - var(--ft) + 3.5rem)); width: min(21%, 22cqw, 40cqh); }
-  .hour--good-morning .mug { top: min(95%, calc(100cqh - var(--ft) - 0.4rem)); width: min(33%, 62cqh); }
   .pip { top: min(91.5%, calc(100cqh - var(--ft) - 1.2rem)); min-width: 4.5rem; }
   .ship { top: min(90%, calc(100cqh - var(--ft) - 1rem)); }
 
-  /* Narrow windows: the painting runs past both sides, so the cards and boats come in. */
-  .duel--pikachu { left: max(21%, calc(50% - 36cqw)); }
-  .duel--meowth { left: min(79%, calc(50% + 36cqw)); }
+  /* Narrow windows: the painting runs past both sides, so the boats come in. */
   .fleet--0 { left: max(29%, calc(50% - 24cqw)); }
   .fleet--1 { left: max(10%, calc(50% - 41cqw)); }
-
-  .hour--doodle-oclock .board { flex: 0 1 25.5rem; min-width: 0; }
-  .hour--doodle-oclock .sketchbook { width: min(20.5rem, 45cqh, 40cqw); }
-
-  /* The title over the homestead is small on a narrow window and would sink
-     behind the roof, so it climbs as it shrinks. */
-  .day .skyline[data-place="homestead"] .place__title { top: calc(var(--ty) * var(--fh) - 0.5 * max(0px, var(--tw) * var(--fw) - 92cqw) / var(--em)); }
-}
-
-/* The welcome sign and the sky's controls share the bottom of a tablet. */
-@media (min-width: 641px) and (max-width: 1000px) {
-  .day__now .board--hello { width: min(29rem, calc(100% - 22.5rem)); }
-  .day.full-bleed .day__now .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { width: 21.5rem; padding-inline: 0.75rem; }
 }
 
 /* A tablet held upright: whatever stands in the painting steps up above the sign. */
 @media (min-width: 641px) and (max-aspect-ratio: 4/5) {
-  .skyline .walker { margin-top: -12rem; margin-left: -13cqw; }
-  .duel { top: calc(100% - 12.5rem); width: 18cqw; }
   .pip { top: calc(100% - 11.8rem); }
   .fleet--0 { top: 53%; left: calc(50% - 17cqw); width: 26cqw; }
   .fleet--1 { top: 44%; left: calc(50% - 44cqw); width: 22cqw; }
@@ -216,27 +191,9 @@
   .skyline__ground .pip__says { bottom: 21rem; }
 }
 
-/* A short laptop: a smaller car, so the clock on its roof stays off the mile signs. */
-@media (min-width: 641px) and (max-height: 760px) {
-  .day { --road: 6.4rem; }
-  .day__road.road { --car: 6.4rem; }
-  .day__road .road__car { bottom: 0.65rem; }
-  .day__clock { font-size: 0.9rem; }
-  .day__hint { bottom: 1.3rem; }
-}
-
 /* ---- Smaller windows ---------------------------------------------------------------------------- */
-@media (max-width: 72.5em) {
-  .mile__full { display: none; }
-  .mile__brief { display: inline; }
-}
-
 @media (max-width: 640px) {
-  .day { --road: 6.1rem; }
-  .day__road.road { --car: 5.6rem; }
-  .day__clock { font-size: 0.86rem; }
-  .day__hint { font-size: 0.95rem; }
-  .day__road .road__miles a { padding-inline: 0.45em; font-size: 0.88rem; }
+  .day--opening { --pane: clamp(27rem, 70svh, 46rem); }
 
   .hour__front { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0.9rem; padding: 0 0.9rem 1.7rem; }
   .board { width: 100%; padding: 0.95em 1.15em 0.95em; font-size: 1.02rem; line-height: 1.3; }
@@ -246,26 +203,15 @@
   /* A phone sees a tall slice of each painting, so everything stands closer together, above the sign. */
   .skyline { --rise: var(--rise-phone) !important; }
   .hour .hour__front { justify-content: flex-end; }
-  .day__now .hour__front { padding-bottom: 6.6rem; }
-  .board--hello .board__go { gap: 0.45rem; }
-  .board--hello .btn { flex: 1 1 auto; padding-inline: 0.6em; font-size: 0.92rem; }
-
-  .hour--good-morning .mug { top: 80.5%; left: 39%; width: 17.5%; }
-
-  /* The ranch is slid left by 16% of the window here (index.astro), so what
-     stands in it steps back the same. */
-  .duel { top: 76%; width: 12.4%; }
-  .duel--pikachu { left: calc(43.6% + 16cqw); }
-  .duel--meowth { left: calc(62.7% + 16cqw); }
-  .tumbleweed { top: 62%; width: 5%; }
-
-  .hour--doodle-oclock .sketchbook { order: -1; align-self: flex-end; width: min(13.8rem, 27cqh); margin-right: 0.3rem; }
+  /* The sky's small sign hangs under this one. */
+  .day__now .hour__front { padding-bottom: 5.1rem; }
+  .board--hello { width: 100%; padding: 0.75em 1em 0.35em; font-size: 0.95rem; }
+  .board--hello h1 { font-size: 1.2rem; }
+  .board--hello::before, .board--hello::after { display: none; }
 
   .fleet--0 { top: 56.4%; left: 11.6%; width: 17%; }
   .fleet--1 { top: 51.4%; left: 28%; width: 15%; }
   .fleet--2 { display: none; }
-
-  .hour--good-old-days .marquee { order: -1; flex: none; width: 100%; margin-bottom: 1.5rem; }
 
   .barn { --wide: 29%; --base: 77%; --across: 60%; margin-left: 16cqw; }
   .pip { top: 73.4%; left: calc(42% + 16cqw); width: 7%; }
@@ -275,27 +221,7 @@
   .ship { top: 72.4%; left: 57%; width: 10.6%; }
 }
 
-/* Short phones: the mug steps up so its caption clears the sign. */
-@media (max-width: 640px) and (max-height: 780px) {
-  .hour--good-morning .mug { top: 77.5%; }
-  /* Two-line titles stop short of the signs overhead. */
-  .hour--doodle-oclock, .hour--good-old-days { --cap-phone: 15cqh; }
-}
-
-/* Text set very large: the window's controls would sit on top of the hello
-   sign, so they step aside (they are all on /sky). In px against em, this can
-   only match when the text is far bigger than usual. */
-@media (max-height: 27em) and (min-height: 600px) {
-  .day .sky-v2__chrome, .day__hint { display: none; }
-  .day__road .road__miles a { padding-inline: 0.2em; font-size: min(0.88rem, 3.4vw); }
-}
-
 @media (pointer: coarse) {
   .board__also { padding-block: 0.85rem 0.75rem; margin-block: -0.55rem; }
-}
-
-/* A thumb finds the little mile signs from above and below them. */
-@media (pointer: coarse) {
-  .day__road .road__miles a { position: relative; }
-  .day__road .road__miles a::after { content: ""; position: absolute; inset: -0.65rem -0.1rem; }
+  .board--hello .board__also { margin-block: 0; padding-block: 0; }
 }

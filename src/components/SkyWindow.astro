@@ -53,7 +53,13 @@ const isStandalone = variant === 'standalone';
 
     </div>
     <div class="sky-v2__chrome">
-      <div class="sky-v2__dock">
+      {!isStandalone && (
+        <button type="button" class="sky-v2__peek" data-sky-peek aria-expanded="false" aria-controls="sky-dock">
+          <span data-peek-place>Downtown</span> <span aria-hidden="true">·</span> <span data-peek-time></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg>
+        </button>
+      )}
+      <div class="sky-v2__dock" id={isStandalone ? undefined : 'sky-dock'}>
         <div class="sky-v2__now">
           <div class="sky-v2__time">
             <strong data-sky-clock>Breckenridge</strong>
@@ -347,16 +353,23 @@ const isStandalone = variant === 'standalone';
   .sky-v2.is-controls-hidden .sky-v2__living { cursor: none; }
   .sky-v2.is-controls-hidden .sky-v2__living:focus:not(:focus-visible) { outline: none; }
 
-  /* ---- Standing in the painting on the homepage ---- */
-  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { position: absolute; right: max(var(--site-pad-x), calc(50% - var(--site-max-w) / 2 + var(--site-pad-x))); bottom: 2.7rem; width: 25.5rem; padding: 1rem 1.1rem; border-radius: 0.95rem; box-shadow: inset 0 0 0 0.22rem var(--sky-panel), inset 0 0 0 0.4rem #fff, 0.08rem 0.12rem 0 #0A2A4E, 0.16rem 0.24rem 0 #0A2A4E, 0.4rem 0.8rem 1.2rem -0.2rem rgba(12, 14, 34, 0.45); }
-  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock { flex-wrap: wrap; gap: 0.6rem; }
+  /* ---- Standing in the painting on the homepage ----
+     One small sign with the place and the time. The controls open above it. */
+  .sky-v2__peek { display: none; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { position: absolute; right: max(var(--site-pad-x), calc(50% - var(--site-max-w) / 2 + var(--site-pad-x))); bottom: 2.7rem; padding: 0; background: none; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__peek { display: flex; align-items: center; gap: 0.45rem; min-height: 3rem; padding: 0.55rem 1.1rem 0.35rem; color: #fff; background: var(--sky-panel); border: 0; border-radius: 0.8rem; box-shadow: inset 0 0 0 0.22rem var(--sky-panel), inset 0 0 0 0.4rem #fff, 0.08rem 0.12rem 0 #0A2A4E, 0.16rem 0.24rem 0 #0A2A4E, 0.4rem 0.8rem 1.2rem -0.2rem rgba(12, 14, 34, 0.45); font: 800 1.05rem/1.1 var(--font-sign); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__peek[aria-expanded="true"] svg { rotate: 180deg; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock { position: absolute; right: 0; bottom: calc(100% + 0.6rem); box-sizing: border-box; width: min(25.5rem, calc(100cqw - 1.8rem)); flex-wrap: wrap; gap: 0.6rem; padding: 0.9rem 1rem; background: var(--sky-panel); border-radius: 0.95rem; box-shadow: inset 0 0 0 0.22rem var(--sky-panel), inset 0 0 0 0.4rem #fff, 0.08rem 0.12rem 0 #0A2A4E, 0.16rem 0.24rem 0 #0A2A4E, 0.4rem 0.8rem 1.2rem -0.2rem rgba(12, 14, 34, 0.45); }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone):not(.is-open) .sky-v2__dock { display: none; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__now { flex: 1 1 100%; justify-content: space-between; min-height: 2.75rem; padding: 0 0.2rem; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__time span { max-width: none; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__places { display: grid; flex: 1 1 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
-  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place { flex-direction: column; gap: 0.1rem; min-height: 4.1rem; padding: 0.5rem 0.1rem 0.25rem; font-size: 0.88rem; line-height: 1; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place { flex-direction: column; gap: 0.1rem; min-width: 0; min-height: 4.1rem; padding: 0.5rem 0.1rem 0.25rem; font-size: 0.82rem; line-height: 1; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place svg { width: 1.9rem; height: 1.9rem; margin: 0; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__actions { flex: 1 1 100%; gap: 0.4rem; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__action { flex: 1 1 0; }
-  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { max-height: min(34rem, calc(100cqh - 100% - 9rem)); }
+  /* The tools stand over the sign and its controls, so they get the whole height under the header. */
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { z-index: 2; bottom: 0; width: min(37rem, calc(100cqw - 1.8rem)); max-height: calc(100cqh - 9rem); }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel .sky-v2__action { flex: none; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) :is(.sky-v2__hide-full) { display: none; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__hide-short { display: inline; }
@@ -382,21 +395,8 @@ const isStandalone = variant === 'standalone';
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__actions .sky-v2__action:not([data-sky-fullscreen-btn]) svg { display: none; }
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place { padding-inline: 0.2rem; }
 
-    /* One row of buttons under the painting. The car already has the time on its roof. */
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { right: 0.9rem; bottom: 1.7rem; left: 0.9rem; width: auto; padding: 0.85rem; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock { flex-wrap: nowrap; gap: 0.3rem; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__time { display: none; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__now { position: absolute; right: 0; bottom: calc(100% + 100cqh - 13.9rem); flex: none; min-height: 0; padding: 0; }
-    /* On its own up there, so it hangs under the blue light sign as a small sign of its own. */
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__now .sky-v2__btn { border-radius: 0.65rem; box-shadow: inset 0 0 0 0.16rem var(--sign-yellow), inset 0 0 0 0.28rem var(--sign-black), 0 0.3rem 0.7rem rgba(12, 14, 34, 0.4); }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__places { flex: 4 1 0; gap: 0.3rem; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place { min-height: 2.75rem; padding: 0; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place svg { width: 1.6rem; height: 1.6rem; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__actions { flex: 3.4 1 0; gap: 0.3rem; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__action { min-width: 0; padding-inline: 0.2rem; font-size: 0.86rem; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock .sky-v2__action svg { display: none; }
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { max-height: calc(100cqh - 100% - 7rem); }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { right: 0.9rem; bottom: 1.3rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { max-height: calc(100cqh - 7.5rem); }
   }
 
   /* The smallest phones: all four places share the row. */

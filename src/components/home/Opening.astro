@@ -13,9 +13,9 @@ const latte = (name: string): Round => ({ kind: 'latte', name });
 const NAME = { words: 'Tomfoolery', lines: ['Tom', 'foolery'], rounds: [latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip'), latte('latte-heart-brown-cup')], w: 0.92, x: 0.04 } as const;
 const VIEWS = [
   { view: 'ranch', place: 'ranch', y: 0.5, rise: 0.56, yPhone: 0.47, risePhone: 0.52 },
-  { view: 'homestead', place: 'homestead', y: 0.375, rise: 0.5, yPhone: 0.36, risePhone: 0.5 },
-  { view: 'town', place: 'town', y: 0.275, rise: 0.85, yPhone: 0.2, risePhone: 0.82 },
-  { view: 'bridge-study', place: 'lake', y: 0.487, rise: 0.56, yPhone: 0.487, risePhone: 0.5 },
+  { view: 'homestead', place: 'homestead', y: 0.375, rise: 0.5, yPhone: 0.335, risePhone: 0.5 },
+  { view: 'town', place: 'town', y: 0.355, rise: 0.8, yPhone: 0.2, risePhone: 0.82 },
+  { view: 'bridge-study', place: 'lake', y: 0.487, rise: 0.56, yPhone: 0.462, risePhone: 0.5 },
 ] as const;
 ---
 
@@ -39,12 +39,9 @@ const VIEWS = [
         {VIEWS.map(({ view, ...framing }) => <Skyline {...NAME} {...framing} view={view} />)}
         <div class="hour__front site-container">
           <div class="sign board board--hello">
-            <h1 id="now-title" tabindex="-1">Things I make, collect, notice, and keep.</h1>
-            <p>I’m Tom. This is where coffee rituals, Pokémon cards, old stories, new experiments, and the wide Texas sky end up together.</p>
-            <p class="board__go">
-              <a class="btn btn--yellow" href="/now">See what’s current</a>
-              <a class="btn" href="/about">A little about me</a>
-            </p>
+            <h1 id="now-title" tabindex="-1">I’m Tom. I live in Breckenridge, Texas.</h1>
+            <p>I draw a Snoopy every day. Sometimes he ends up in the coffee.</p>
+            <a class="board__also" href="/about">A little about me</a>
           </div>
         </div>
         <div class="place__edge" aria-hidden="true"></div>
