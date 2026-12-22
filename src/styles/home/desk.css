@@ -1,0 +1,66 @@
+/* The desk: the sketchbook, the binder and the archive slip. Moves on --in and --out (scroll.ts). */
+/* ---- 2. High noon ---------------------------------------------------------------- */
+.duel { position: absolute; top: 101%; width: 21%; aspect-ratio: var(--ratio); translate: -50% -100%; perspective: 60rem; }
+.duel--pikachu { left: 21%; }
+.duel--meowth { left: 79%; }
+.duel__card { position: relative; display: block; width: 100%; height: 100%; transform: rotate(var(--lean)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-origin: 50% 100%; transition: transform 260ms ease-out; filter: var(--paper-light); }
+.duel--pikachu .duel__card { --lean: calc(9deg + var(--near, 0) * 16deg); }
+.duel--meowth .duel__card { --lean: calc(-9deg - var(--near, 0) * 16deg); }
+.duel__card img { display: block; width: 100%; height: 100%; }
+.duel__card i {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 32%),
+    linear-gradient(calc(110deg + var(--ry, 0deg) * 3), rgba(255, 110, 180, 0.5), rgba(255, 224, 120, 0.5) 25%, rgba(120, 240, 190, 0.5) 45%, rgba(110, 190, 255, 0.5) 65%, rgba(200, 140, 255, 0.5) 85%);
+  -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat;
+  mask: var(--cut) 0 0 / 100% 100% no-repeat;
+  mix-blend-mode: soft-light;
+  opacity: var(--shine, 0.25);
+  transition: opacity 260ms ease;
+}
+.tumbleweed { position: absolute; top: 79%; left: 0; width: 7.5%; animation: tumble 17s linear infinite; }
+.tumbleweed img { display: block; width: 100%; height: auto; animation: tumble-roll 1.9s linear infinite; }
+.tumbleweed::after { content: ""; position: absolute; right: 6%; bottom: -9%; left: 10%; height: 17%; background: radial-gradient(closest-side, rgba(38, 22, 10, 0.5), rgba(38, 22, 10, 0)); }
+@keyframes tumble { from { transform: translateX(-140%); } 70%, to { transform: translateX(1540%); } }
+@keyframes tumble-roll {
+  0% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-26%) rotate(90deg); }
+  50% { transform: translateY(0) rotate(180deg); }
+  75% { transform: translateY(-13%) rotate(270deg); }
+  100% { transform: translateY(0) rotate(360deg); }
+}
+.hour--high-noon .hour__front { justify-content: center; }
+
+/* ---- What is on the desk ------------------------------------------------------------------------------ */
+.desk__top { position: relative; padding-top: clamp(4.5rem, 8vw, 7rem); padding-bottom: clamp(5rem, 9vw, 8rem); }
+.desk__things { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(1.4rem, 3vw, 2.8rem); align-items: start; margin: clamp(1.4rem, 3vw, 2.4rem) 0 0; padding: 0; list-style: none; }
+.desk__things a { display: block; text-decoration: none; transition: rotate 420ms cubic-bezier(0.34, 1.9, 0.5, 1), translate 260ms ease; }
+.desk__things a:hover { translate: 0 -0.35rem; rotate: 0.8deg; }
+.desk__things a:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 5px; }
+.desk__note { grid-column: 1 / span 5; rotate: -1.6deg; }
+.desk__note h3 { font-size: 1.62rem; line-height: calc(var(--line) * 1); }
+.desk__note p { font-size: 1.1rem; line-height: var(--line); }
+.desk__when { display: block; font: 500 1.1rem/var(--line) var(--font-hand); }
+.desk__project { grid-column: 6 / span 7; rotate: 1.2deg; }
+.desk__cards { grid-column: 5 / span 3; rotate: -2.4deg; }
+.desk__cards img { aspect-ratio: 1; object-fit: cover; }
+.desk__art { grid-column: 2 / span 3; grid-row: 2; rotate: 3deg; margin-top: 1.2rem; }
+.desk__old { grid-column: 9 / span 2; margin-top: 0.8rem; rotate: 4deg; }
+.desk__caption { display: grid; gap: 0.15rem; padding: 0.8rem 0.3rem 0.85rem; font-family: var(--font-hand); }
+.desk__caption strong { font-size: 1.24rem; font-weight: 640; line-height: 1.18; }
+.desk__caption small, .postit small { font-size: 0.98rem; font-weight: 480; opacity: 0.82; }
+.postit strong { display: block; margin-bottom: 0.4rem; font-weight: 640; line-height: 1.2; }
+.oldbook { position: relative; aspect-ratio: 0.76; padding: 18% 12% 0 20%; background: linear-gradient(90deg, #14161F 0 11%, transparent 11.4%), radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.1), transparent 60%), #7E1E22; border-radius: 0.2rem 0.6rem 0.6rem 0.2rem; box-shadow: 0 1px 1px rgba(30, 14, 20, 0.35), 0.4rem 1.4rem 2rem -0.7rem rgba(20, 8, 20, 0.6); }
+.oldbook__label { display: grid; gap: 0.3rem; padding: 0.8rem 0.7rem 0.6rem; color: #2B2013; background: #FFF6DE; border-radius: 0.2rem; font-family: var(--font-hand); font-size: 1.1rem; line-height: 1.15; }
+.oldbook__label small { font-size: 0.86rem; line-height: 1.2; }
+.desk__pencil { position: absolute; right: 6%; bottom: 2.4rem; width: min(24rem, 38%); height: auto; rotate: -7deg; filter: drop-shadow(0.3rem 0.7rem 0.4rem rgba(20, 8, 10, 0.5)); }
+
+@media (max-width: 60rem) {
+  .desk__things { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .desk__note, .desk__project { grid-column: 1 / -1; grid-row: auto; }
+  .desk__cards { grid-column: 1 / span 3; }
+  .desk__art { grid-column: 4 / span 3; grid-row: auto; }
+  .desk__old { grid-column: 4 / span 3; max-width: 11rem; margin-top: -4rem; }
+}
+

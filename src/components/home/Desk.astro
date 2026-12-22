@@ -1,0 +1,20 @@
+---
+/** What is on Tom's desk after the coffee: the sketchbook, a binder and one slip from the archive. */
+import '../../styles/home/desk.css';
+import { getCollection } from 'astro:content';
+import snoopyPhotos from '../../data/snoopyPhotos.json';
+import { CARD_TOTAL, POST_TOTAL, TWEET_TOTAL } from '../../data/roads';
+import Sketchbook from './Sketchbook.astro';
+
+const cards = (await getCollection('pokemon')).find(({ id }) => id === 'slowpoke-binder');
+---
+
+<section class="desk__art" id="doodle-oclock" data-scroll aria-label="Art">
+  <div class="site-container"><Sketchbook photos={snoopyPhotos} /><a class="btn btn--yellow" href="/art/#sketchbook-heading">See the sketchbook</a></div>
+</section>
+<section class="desk__binder" id="high-noon" data-scroll aria-label="Pokémon">
+  <div class="site-container">{cards && <a href={`/pokemon/${cards.id}`}>{cards.data.title}</a>}<p>{CARD_TOTAL.toLocaleString('en-US')} cards</p></div>
+</section>
+<section class="desk__slip" id="good-old-days" data-scroll aria-label="Archive">
+  <div class="site-container"><a href="/archive">{TWEET_TOTAL.toLocaleString('en-US')} tweets and {POST_TOTAL} blog posts</a></div>
+</section>

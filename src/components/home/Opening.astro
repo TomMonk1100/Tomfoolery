@@ -1,0 +1,54 @@
+---
+/**
+ * The top of the homepage: the name standing behind whichever skyline the live
+ * Sky Window is showing. src/scripts/home/day.ts keeps the two lined up.
+ */
+import type { Round } from '../GiantWord.astro';
+import SkyWindow from '../SkyWindow.astro';
+import Skyline from './Skyline.astro';
+
+const latte = (name: string): Round => ({ kind: 'latte', name });
+
+/** The name stands behind four different skylines: whichever one the Sky Window is showing. */
+const NAME = { words: 'Tomfoolery', lines: ['Tom', 'foolery'], rounds: [latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip'), latte('latte-heart-brown-cup')], w: 0.92, x: 0.04 } as const;
+const VIEWS = [
+  { view: 'ranch', place: 'ranch', y: 0.5, rise: 0.56, yPhone: 0.47, risePhone: 0.52 },
+  { view: 'homestead', place: 'homestead', y: 0.375, rise: 0.5, yPhone: 0.36, risePhone: 0.5 },
+  { view: 'town', place: 'town', y: 0.275, rise: 0.85, yPhone: 0.2, risePhone: 0.82 },
+  { view: 'bridge-study', place: 'lake', y: 0.487, rise: 0.56, yPhone: 0.487, risePhone: 0.5 },
+] as const;
+---
+
+<div class="day day--opening full-bleed" data-day data-scroll>
+  <div class="day__stage" data-day-stage>
+    <div class="day__scene" data-day-scene>
+      <section class="day__now" data-hour="now" id="now" aria-labelledby="now-title">
+        <script is:inline>
+          (function () {
+            var el = document.currentScript && document.currentScript.parentElement;
+            if (!el) return;
+            var view = document.documentElement.dataset.skyTheme === 'golden' ? 'bridge-study' : 'town';
+            try {
+              var chair = JSON.parse(localStorage.getItem('tomfoolery:sky-chair-windows') || 'null');
+              if (chair && /^(ranch|homestead|town|bridge-study)$/.test(chair.viewId)) view = chair.viewId;
+            } catch (e) {}
+            el.dataset.view = view;
+          })();
+        </script>
+        <SkyWindow variant="inline" />
+        {VIEWS.map(({ view, ...framing }) => <Skyline {...NAME} {...framing} view={view} />)}
+        <div class="hour__front site-container">
+          <div class="sign board board--hello">
+            <h1 id="now-title" tabindex="-1">Things I make, collect, notice, and keep.</h1>
+            <p>I’m Tom. This is where coffee rituals, Pokémon cards, old stories, new experiments, and the wide Texas sky end up together.</p>
+            <p class="board__go">
+              <a class="btn btn--yellow" href="/now">See what’s current</a>
+              <a class="btn" href="/about">A little about me</a>
+            </p>
+          </div>
+        </div>
+        <div class="place__edge" aria-hidden="true"></div>
+      </section>
+    </div>
+  </div>
+</div>

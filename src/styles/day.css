@@ -94,29 +94,6 @@
 .hour.is-away .o { view-transition-name: none !important; }
 .day__now:not([data-view]) .skyline:not([data-view="town"]) { display: none; }
 
-/* ---- The drive ------------------------------------------------------------ */
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .day { height: calc(100lvh + 7 * var(--step)); }
-  .day__stage { position: sticky; top: 0; height: 100lvh; overflow: clip; background: #3D3E50; }
-  .day__scene { position: relative; height: calc(100svh - var(--road)); overflow: clip; container-type: size; isolation: isolate; background: var(--sign-black); }
-  .day__now, .hour, .hour__stage { position: static; height: auto; overflow: visible; container-type: normal; isolation: auto; background: none; }
-  .day__now > .place__edge, .hour .place__edge { display: none; }
-
-  /* Until the visitor stirs, pictures for far stops and for places the window isn't showing aren't fetched (day.ts). */
-  .day.is-parked :is(.hour:not(#good-morning), [data-view="ranch"] .skyline:not([data-view="ranch"]), [data-view="homestead"] .skyline:not([data-view="homestead"]), [data-view="town"] .skyline:not([data-view="town"]), [data-view="bridge-study"] .skyline:not([data-view="bridge-study"])) .skyline__still,
-  .day.is-parked :is(.hour:not(#good-morning), [data-view="ranch"] .skyline:not([data-view="ranch"]), [data-view="homestead"] .skyline:not([data-view="homestead"]), [data-view="town"] .skyline:not([data-view="town"]), [data-view="bridge-study"] .skyline:not([data-view="bridge-study"])) .skyline__still::before,
-  .day.is-parked :is(.hour:not(#good-morning), [data-view="ranch"] .skyline:not([data-view="ranch"]), [data-view="homestead"] .skyline:not([data-view="homestead"]), [data-view="town"] .skyline:not([data-view="town"]), [data-view="bridge-study"] .skyline:not([data-view="bridge-study"])) .skyline__still::after { background-image: none; }
-
-  /* Everything stays in the page, in order, for screen readers and the Tab key. */
-  .hour.is-away, .day__now.is-away > :is(.skyline, .hour__front), .day__now.is-away .sky-v2__chrome { opacity: 0; pointer-events: none; }
-  .is-away :is(.skyline__ground, .hour__front, .giant-word) :is(*, ::before, ::after), .is-away :is(a, button) { animation-play-state: paused !important; pointer-events: none !important; }
-  .day__scene:not([data-at="now"]) .sky-v2__living { pointer-events: none; }
-  .day__scene.has-window :is(.sky-v2__gl, .sky-v2__living) { opacity: 1; }
-  .day__scene:not(.has-window) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }
-  .hour__front, .day .sky-v2__chrome, .skyline__words, .skyline__ground { will-change: translate; }
-  .is-away :is(.hour__front, .skyline__words, .skyline__ground), .is-away .sky-v2__chrome { will-change: auto; }
-}
-
 /* With less motion, every panel is on screen at once and only one may own the shared letter. */
 @media (prefers-reduced-motion: reduce) { .hour .o { view-transition-name: none !important; } }
 @media (scripting: none) {
@@ -130,81 +107,6 @@
 :root.is-sky-expanded .day :is(.day__scene, .day__now) { container-type: normal; overflow: visible; isolation: auto; }
 :root.is-sky-expanded .day :is(.day__stage) { overflow: visible; }
 :root.is-sky-expanded .day :is(.skyline, .hour__front, .hour, .road) { visibility: hidden !important; }
-
-/* ---- The road ------------------------------------------------------------- */
-.day__road { display: none; }
-
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .day__road.road {
-    --car: clamp(6.4rem, 9.4vw, 8.4rem);
-    --shoulder: 2.1rem;
-    display: flex;
-    z-index: 8;
-    flex-direction: column;
-    height: calc(100lvh - 100svh + var(--road));
-    background: linear-gradient(#23263A, #1A1C2E var(--shoulder), #4A4B5C var(--shoulder), #3D3E50 var(--road));
-  }
-  /* The painting is cut off with scissors where the shoulder starts. */
-  .day__road::before {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 100%;
-    left: 0;
-    height: clamp(14px, 1.8vw, 26px);
-    margin-bottom: -1px;
-    background: #23263A;
-    -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x;
-    mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x;
-  }
-}
-
-.day__road .road__miles { flex: none; height: var(--shoulder); }
-.day__road .road__miles a { color: #fff; font-size: 0.95rem; text-decoration: none; transition: rotate 300ms cubic-bezier(0.34, 2.2, 0.5, 1); transform-origin: 50% 120%; }
-.day__road .road__miles a:hover { rotate: -3deg; text-decoration: underline; text-underline-offset: 0.16em; }
-.day__road .road__miles a[aria-current] { color: var(--sign-black); background: var(--sign-yellow); box-shadow: inset 0 0 0 0.09em var(--sign-yellow), inset 0 0 0 0.17em var(--sign-black); }
-.day__road .road__miles a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.mile__brief { display: none; }
-
-.day__road .road__lane { flex: none; height: calc(var(--road) - var(--shoulder)); }
-.day__road .road__lane::before { top: 0.3rem; }
-.day__road .road__lane::after { bottom: 0.7rem; height: 0.34rem; }
-.day__road .road__car { bottom: 1.15rem; }
-.day__road .road__car i { transform: rotate(calc(var(--along, 0) * 9000deg)); }
-
-/* The time, on a lit box on the roof, like a taxi. */
-.day__clock {
-  position: absolute;
-  bottom: calc(100% - 0.2rem);
-  left: 46%;
-  padding: 0.34em 0.62em 0.16em;
-  color: #2A1606;
-  background: linear-gradient(#FFF4C8, #FFD970);
-  border-radius: 0.4em 0.4em 0.15em 0.15em;
-  box-shadow: inset 0 0 0 0.1em rgba(94, 52, 6, 0.5), 0 0.16em 0 #6E4712, 0 0 calc(var(--beam, 0) * 1.8rem) rgba(255, 214, 120, 0.9);
-  font-size: 0.98rem;
-  font-weight: 850;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  white-space: nowrap;
-  translate: -50% 0;
-}
-
-/* Painted on the asphalt, stretched so it reads from a car. */
-.day__hint {
-  position: absolute;
-  bottom: 1.75rem;
-  left: calc(var(--car) + 1.4rem);
-  margin: 0;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 1.12rem;
-  font-weight: 850;
-  letter-spacing: 0.03em;
-  line-height: 1;
-  opacity: calc(1 - var(--along, 0) * 14);
-  transform: scaleY(1.7) skewX(-14deg);
-  transform-origin: 0 100%;
-}
 
 /* ---- The sign at every stop ------------------------------------------------- */
 .board { flex: none; width: min(25.5rem, 100%); padding: 1.25em 1.45em 1.2em; font-size: 1.14rem; font-weight: 600; line-height: 1.36; }
@@ -234,48 +136,6 @@
 .hour :is(.place__title, h2):focus-visible { outline: none; }
 .hour .place__title:focus-visible .giant-word { text-decoration: underline; text-decoration-thickness: 0.04em; }
 
-/* ---- 1. Good morning ----------------------------------------------------------- */
-.hour--good-morning .mug { position: absolute; top: 95%; left: 67%; width: 33%; translate: -50% -100%; }
-
-/* ---- 2. High noon ---------------------------------------------------------------- */
-.duel { position: absolute; top: 101%; width: 21%; aspect-ratio: var(--ratio); translate: -50% -100%; perspective: 60rem; }
-.duel--pikachu { left: 21%; }
-.duel--meowth { left: 79%; }
-.duel__card { position: relative; display: block; width: 100%; height: 100%; transform: rotate(var(--lean)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-origin: 50% 100%; transition: transform 260ms ease-out; filter: var(--paper-light); }
-.duel--pikachu .duel__card { --lean: calc(9deg + var(--near, 0) * 16deg); }
-.duel--meowth .duel__card { --lean: calc(-9deg - var(--near, 0) * 16deg); }
-.duel__card img { display: block; width: 100%; height: 100%; }
-.duel__card i {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 32%),
-    linear-gradient(calc(110deg + var(--ry, 0deg) * 3), rgba(255, 110, 180, 0.5), rgba(255, 224, 120, 0.5) 25%, rgba(120, 240, 190, 0.5) 45%, rgba(110, 190, 255, 0.5) 65%, rgba(200, 140, 255, 0.5) 85%);
-  -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat;
-  mask: var(--cut) 0 0 / 100% 100% no-repeat;
-  mix-blend-mode: soft-light;
-  opacity: var(--shine, 0.25);
-  transition: opacity 260ms ease;
-}
-.tumbleweed { position: absolute; top: 79%; left: 0; width: 7.5%; animation: tumble 17s linear infinite; }
-.tumbleweed img { display: block; width: 100%; height: auto; animation: tumble-roll 1.9s linear infinite; }
-.tumbleweed::after { content: ""; position: absolute; right: 6%; bottom: -9%; left: 10%; height: 17%; background: radial-gradient(closest-side, rgba(38, 22, 10, 0.5), rgba(38, 22, 10, 0)); }
-@keyframes tumble { from { transform: translateX(-140%); } 70%, to { transform: translateX(1540%); } }
-@keyframes tumble-roll {
-  0% { transform: translateY(0) rotate(0deg); }
-  25% { transform: translateY(-26%) rotate(90deg); }
-  50% { transform: translateY(0) rotate(180deg); }
-  75% { transform: translateY(-13%) rotate(270deg); }
-  100% { transform: translateY(0) rotate(360deg); }
-}
-.hour--high-noon .hour__front { justify-content: center; }
-
-/* ---- 3. Doodle o'clock ------------------------------------------------------------- */
-.walker { --stride: calc(var(--near, 0) * 34rad); translate: calc(var(--near, 0) * 24cqw) calc(max(sin(var(--stride)), -1 * sin(var(--stride))) * -1.6cqh); rotate: calc(sin(var(--stride)) * 3.4deg); }
-.walker:nth-child(1) { --stride: calc(var(--near, 0) * 30rad + 2rad); }
-.walker:nth-child(3) { --stride: calc(var(--near, 0) * 41rad + 1rad); translate: calc(var(--near, 0) * 38cqw) calc(sin(var(--stride)) * -0.5cqh); }
-.hour--doodle-oclock .sketchbook { flex: none; width: min(20.5rem, 45cqh); rotate: 2.4deg; }
-
 /* ---- 4. Golden hour ------------------------------------------------------------------ */
 .hour .air { z-index: 1; pointer-events: none; }
 .hour .air--near { z-index: 3; }
@@ -286,13 +146,6 @@
 .fleet--2 { top: 51.5%; left: 46.5%; width: 14%; translate: calc(var(--near, 0) * 16cqw) 0; animation-duration: 4.6s; animation-delay: -3.4s; }
 .fleet::after { content: ""; position: absolute; top: 94%; right: 4%; left: 4%; height: 26%; background: radial-gradient(closest-side, rgba(70, 18, 60, 0.5), rgba(70, 18, 60, 0)); }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1.6deg); } 50% { transform: translateY(-5%) rotate(1.8deg); } }
-
-/* ---- 5. Good old days ------------------------------------------------------------------ */
-.hour--good-old-days .marquee { flex: 0 1 34rem; min-width: 0; margin-bottom: 1.4rem; }
-.marquee__text[data-size="xl"] { --type: 2.3rem; }
-.marquee__text[data-size="l"] { --type: 1.85rem; }
-.marquee__text[data-size="m"] { --type: 1.5rem; }
-.marquee__text[data-size="s"] { --type: 1.24rem; }
 
 /* ---- 6. Up too late ----------------------------------------------------------------------- */
 .barn { --wide: 47%; --base: 83%; --across: 62%; position: absolute; top: calc(var(--base) - var(--wide) * 16 / 9 / 1.2931 * 0.81681); left: calc(var(--across) - var(--wide) * 0.42667); width: var(--wide); max-width: none; height: auto; }
@@ -427,38 +280,6 @@
   .hour--good-morning .mug { top: 77.5%; }
   /* Two-line titles stop short of the signs overhead. */
   .hour--doodle-oclock, .hour--good-old-days { --cap-phone: 15cqh; }
-}
-
-/* ---- What is on the desk ------------------------------------------------------------------------------ */
-.desk__top { position: relative; padding-top: clamp(4.5rem, 8vw, 7rem); padding-bottom: clamp(5rem, 9vw, 8rem); }
-.desk__things { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(1.4rem, 3vw, 2.8rem); align-items: start; margin: clamp(1.4rem, 3vw, 2.4rem) 0 0; padding: 0; list-style: none; }
-.desk__things a { display: block; text-decoration: none; transition: rotate 420ms cubic-bezier(0.34, 1.9, 0.5, 1), translate 260ms ease; }
-.desk__things a:hover { translate: 0 -0.35rem; rotate: 0.8deg; }
-.desk__things a:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 5px; }
-.desk__note { grid-column: 1 / span 5; rotate: -1.6deg; }
-.desk__note h3 { font-size: 1.62rem; line-height: calc(var(--line) * 1); }
-.desk__note p { font-size: 1.1rem; line-height: var(--line); }
-.desk__when { display: block; font: 500 1.1rem/var(--line) var(--font-hand); }
-.desk__project { grid-column: 6 / span 7; rotate: 1.2deg; }
-.desk__cards { grid-column: 5 / span 3; rotate: -2.4deg; }
-.desk__cards img { aspect-ratio: 1; object-fit: cover; }
-.desk__art { grid-column: 2 / span 3; grid-row: 2; rotate: 3deg; margin-top: 1.2rem; }
-.desk__old { grid-column: 9 / span 2; margin-top: 0.8rem; rotate: 4deg; }
-.desk__caption { display: grid; gap: 0.15rem; padding: 0.8rem 0.3rem 0.85rem; font-family: var(--font-hand); }
-.desk__caption strong { font-size: 1.24rem; font-weight: 640; line-height: 1.18; }
-.desk__caption small, .postit small { font-size: 0.98rem; font-weight: 480; opacity: 0.82; }
-.postit strong { display: block; margin-bottom: 0.4rem; font-weight: 640; line-height: 1.2; }
-.oldbook { position: relative; aspect-ratio: 0.76; padding: 18% 12% 0 20%; background: linear-gradient(90deg, #14161F 0 11%, transparent 11.4%), radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.1), transparent 60%), #7E1E22; border-radius: 0.2rem 0.6rem 0.6rem 0.2rem; box-shadow: 0 1px 1px rgba(30, 14, 20, 0.35), 0.4rem 1.4rem 2rem -0.7rem rgba(20, 8, 20, 0.6); }
-.oldbook__label { display: grid; gap: 0.3rem; padding: 0.8rem 0.7rem 0.6rem; color: #2B2013; background: #FFF6DE; border-radius: 0.2rem; font-family: var(--font-hand); font-size: 1.1rem; line-height: 1.15; }
-.oldbook__label small { font-size: 0.86rem; line-height: 1.2; }
-.desk__pencil { position: absolute; right: 6%; bottom: 2.4rem; width: min(24rem, 38%); height: auto; rotate: -7deg; filter: drop-shadow(0.3rem 0.7rem 0.4rem rgba(20, 8, 10, 0.5)); }
-
-@media (max-width: 60rem) {
-  .desk__things { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .desk__note, .desk__project { grid-column: 1 / -1; grid-row: auto; }
-  .desk__cards { grid-column: 1 / span 3; }
-  .desk__art { grid-column: 4 / span 3; grid-row: auto; }
-  .desk__old { grid-column: 4 / span 3; max-width: 11rem; margin-top: -4rem; }
 }
 
 /* Text set very large: the window's controls would sit on top of the hello

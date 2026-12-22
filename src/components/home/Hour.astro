@@ -15,7 +15,7 @@ type Props = Omit<ComponentProps<typeof Skyline>, 'heading' | 'light'> & {
 const { id, light, ...skyline } = Astro.props;
 ---
 
-<section class={`hour hour--${id} is-away`} id={id} data-hour={id} data-light={light} aria-labelledby={`${id}-title`}>
+<section class={`hour hour--${id}`} id={id} data-hour={id} data-scroll data-light={light} aria-labelledby={`${id}-title`}>
   <div class="hour__stage">
     <Skyline {...skyline} light={light} heading={`${id}-title`}>
       <slot name="air" slot="air" />
