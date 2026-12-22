@@ -259,6 +259,8 @@
 .launch-note { margin: 0.1rem 0 0; color: var(--mist); font-size: 0.95rem; text-align: center; }
 .game-console .launch .deck__go { min-height: clamp(3rem, 10cqh, 4.2rem); margin-block: 0.7rem 0.3rem; font-size: 1.9rem; }
 .launch nav { display: flex; justify-content: space-between; font-size: 1.02rem; font-weight: 700; }
+/* Small words, thumb-sized targets. */
+.launch nav button { min-width: 2.75rem; padding-inline: 0.2rem; }
 
 @container (max-aspect-ratio: 6/5) {
   .launch { flex-direction: column; gap: 0; padding: 0.4rem 0.9rem; }

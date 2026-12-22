@@ -67,6 +67,7 @@ export function setupConstellation(): void {
   let hovered: SimNode | null = null;
   let dragging: SimNode | null = null;
   let dragMoved = false;
+  let opens = true;
   let downX = 0;
   let downY = 0;
   let raf = 0;
@@ -220,6 +221,27 @@ export function setupConstellation(): void {
     return c;
   }
 
+  /* Words go in the first spot that covers no star and no other words. */
+  type Box = { x: number; y: number; w: number; h: number };
+  const overlap = (a: Box, b: Box) =>
+    Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  function place(spots: Box[], taken: Box[], self?: SimNode): { box: Box; clear: boolean } {
+    let best = spots[0];
+    let bestCost = Infinity;
+    for (const spot of spots) {
+      const box = { ...spot, x: Math.max(6, Math.min(W - spot.w - 6, spot.x)), y: Math.max(4, Math.min(H - spot.h - 4, spot.y)) };
+      let cost = 0;
+      for (const other of taken) cost += overlap(box, other) * 4;
+      for (const n of nodes) if (n !== self) cost += overlap(box, { x: n.x - 7, y: n.y - 7, w: 14, h: 14 });
+      if (cost < bestCost) {
+        best = box;
+        bestCost = cost;
+      }
+      if (cost === 0) break;
+    }
+    return { box: best, clear: bestCost < 120 };
+  }
+
   function drawFrame() {
     if (!canvas || !canvas.isConnected) return;
     const ctx = canvas.getContext('2d');
@@ -252,19 +274,6 @@ export function setupConstellation(): void {
     }
     ctx.setLineDash([]);
 
-    /* The name of each bench, written above its own stars. */
-    ctx.textAlign = 'center';
-    for (const label of labels.values()) {
-      const own = nodes.filter((n) => n.wing === label.id);
-      if (!own.length) continue;
-      const x = own.reduce((s, n) => s + n.x, 0) / own.length;
-      const y = Math.min(...own.map((n) => n.y)) - (W < 700 ? 13 : 24);
-      ctx.font = `520 ${W < 700 ? 14 : 19}px "Shantell Sans Variable", cursive`;
-      ctx.fillStyle = `hsl(${label.hue} 80% 82% / ${activeWing === 'all' || activeWing === label.id ? (hovered && hovered.wing !== label.id ? 0.45 : 0.92) : 0.16})`;
-      const half = ctx.measureText(label.label).width / 2 + 8;
-      ctx.fillText(label.label, Math.max(half, Math.min(W - half, x)), Math.max(18, y));
-    }
-
     for (const n of nodes) {
       const matchesWing = activeWing === 'all' || n.wing === activeWing;
       const isHot = hovered && neighbors.has(n.id);
@@ -275,19 +284,63 @@ export function setupConstellation(): void {
     }
     ctx.globalAlpha = 1;
 
-    ctx.font = `700 ${W < 700 ? 13 : 15}px "Overpass Variable", sans-serif`;
+    /* The name of each bench: above its own stars, or below if that's taken. */
+    const taken: Box[] = [];
+    const small = W < 700;
+    ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
-    for (const n of nodes) {
-      const matchesWing = activeWing === 'all' || n.wing === activeWing;
-      if (!(n === hovered || n.id === 'grand-unified' || (activeWing !== 'all' && matchesWing))) continue;
-      const alignRight = n.x > W * 0.58;
-      ctx.textAlign = alignRight ? 'right' : 'left';
-      ctx.strokeStyle = 'rgba(6, 10, 34, .85)';
-      ctx.lineWidth = 4;
-      const x = n.x + (alignRight ? -14 : 14);
-      ctx.strokeText(n.title, x, n.y + 5);
+    ctx.strokeStyle = 'rgba(6, 10, 34, .8)';
+    ctx.lineWidth = 4;
+    for (const label of labels.values()) {
+      const own = nodes.filter((n) => n.wing === label.id);
+      if (!own.length) continue;
+      const x = own.reduce((s, n) => s + n.x, 0) / own.length;
+      const top = Math.min(...own.map((n) => n.y));
+      const bottom = Math.max(...own.map((n) => n.y));
+      ctx.font = `520 ${small ? 15 : 19}px "Shantell Sans Variable", cursive`;
+      const w = ctx.measureText(label.label).width + 8;
+      const h = small ? 20 : 25;
+      const gap = small ? 11 : 16;
+      const { box } = place(
+        [0, -0.4, 0.4].flatMap((shift) => [
+          { x: x - w / 2 + shift * w, y: top - gap - h, w, h },
+          { x: x - w / 2 + shift * w, y: bottom + gap, w, h },
+        ]),
+        taken,
+      );
+      taken.push(box);
+      ctx.fillStyle = `hsl(${label.hue} 80% 84% / ${activeWing === 'all' || activeWing === label.id ? (hovered && hovered.wing !== label.id ? 0.55 : 0.96) : 0.2})`;
+      ctx.strokeText(label.label, box.x + box.w / 2, box.y + h - 6);
+      ctx.fillText(label.label, box.x + box.w / 2, box.y + h - 6);
+    }
+
+    /* Star names: the one in hand first, so it always gets a place. */
+    ctx.font = `700 ${small ? 14 : 15}px "Overpass Variable", sans-serif`;
+    ctx.textAlign = 'left';
+    const named = nodes
+      .filter((n) => n === hovered || (activeWing === 'all' ? n.id === 'grand-unified' : n.wing === activeWing))
+      .sort((a, b) => Number(b === hovered) - Number(a === hovered));
+    for (const n of named) {
+      const w = ctx.measureText(n.title).width + 6;
+      const h = 19;
+      const { box, clear } = place(
+        [
+          { x: n.x + 12, y: n.y - h / 2, w, h },
+          { x: n.x - 12 - w, y: n.y - h / 2, w, h },
+          { x: n.x - w / 2, y: n.y + 11, w, h },
+          { x: n.x - w / 2, y: n.y - 11 - h, w, h },
+          { x: n.x - 4, y: n.y + 12, w, h },
+          { x: n.x + 4 - w, y: n.y - 12 - h, w, h },
+        ],
+        taken,
+        n,
+      );
+      /* A crowded name stays off until its star is picked. */
+      if (!clear && n !== hovered) continue;
+      taken.push(box);
+      ctx.strokeText(n.title, box.x + 3, box.y + 14);
       ctx.fillStyle = n === hovered ? '#FFDD94' : `rgba(248, 239, 221, ${hovered ? 0.6 : 0.95})`;
-      ctx.fillText(n.title, x, n.y + 5);
+      ctx.fillText(n.title, box.x + 3, box.y + 14);
     }
   }
 
@@ -331,11 +384,11 @@ export function setupConstellation(): void {
     };
   }
 
-  function pickNode(clientX: number, clientY: number): SimNode | null {
+  function pickNode(clientX: number, clientY: number, reach = 18): SimNode | null {
     if (!canvas) return null;
     const { x, y } = canvasPoint(clientX, clientY);
     let best: SimNode | null = null;
-    let bestD = 18;
+    let bestD = reach;
     for (const n of nodes) {
       if (activeWing !== 'all' && n.wing !== activeWing) continue;
       const d = Math.hypot(n.x - x, n.y - y);
@@ -349,8 +402,11 @@ export function setupConstellation(): void {
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const hit = pickNode(e.clientX, e.clientY);
+    const touch = e.pointerType !== 'mouse';
+    const hit = pickNode(e.clientX, e.clientY, touch ? 26 : 18);
     if (hit) {
+      /* A finger has no hover, so the first tap only shows the card. */
+      opens = !touch || (hovered === hit && !card.hidden);
       const pt = canvasPoint(e.clientX, e.clientY);
       dragging = hit;
       dragMoved = false;
@@ -392,7 +448,7 @@ export function setupConstellation(): void {
   });
 
   canvas.addEventListener('pointerup', (e) => {
-    if (dragging && !dragMoved) {
+    if (dragging && !dragMoved && opens) {
       window.location.assign(`/projects/${dragging.id}/`);
     }
     dragging = null;
@@ -403,6 +459,11 @@ export function setupConstellation(): void {
   });
 
   canvas.addEventListener('pointercancel', (e) => {
+    /* The finger was scrolling the page, not picking a star. */
+    if (dragging && !dragMoved) {
+      hovered = null;
+      showCard(null);
+    }
     dragging = null;
     dragMoved = false;
     if (canvas.hasPointerCapture(e.pointerId)) {

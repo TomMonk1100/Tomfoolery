@@ -1,0 +1,69 @@
+---
+/**
+ * A row of Pip's experiments on a piece of barn furniture: a shelf, a pinboard
+ * or the workbench top. Each child is an <li> holding a Piece. On a phone the
+ * row slides sideways, unless an ancestor has `is-narrowed`. The styles are
+ * global because they dress the Piece inside; every one starts with `.rack`.
+ */
+interface Props {
+  kind?: 'shelf' | 'board' | 'top';
+}
+
+const { kind = 'shelf' } = Astro.props;
+---
+
+<ul class={`rack rack--${kind}`}><slot /></ul>
+
+<style is:global>
+  .rack { --gap: 1.1rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 1.5rem var(--gap); margin: 0 -0.7rem; padding: 0.7rem 0.7rem 0.9rem; overflow: clip; list-style: none; }
+  .rack > li { min-width: 0; }
+  /* The piece is a lit screen standing on the wood, with its label under it. */
+  .rack .piece { display: flex; flex-direction: column; height: 100%; }
+  .rack .piece__screen { position: relative; z-index: 0; margin-bottom: 1.5rem; }
+  .rack .piece__screen::after {
+    content: ""; position: absolute; z-index: -1; top: calc(100% - 0.1rem); right: -100vw; left: -100vw; height: 0.95rem;
+    background: linear-gradient(#E0A55E 0 14%, #A9672F 20% 58%, #6E3D1C 62%, #4C2813);
+    box-shadow: 0 0.55rem 0.7rem rgba(14, 3, 6, 0.55);
+  }
+  .rack .piece img, .rack .piece__nopic { border: 0.3rem solid #241A33; border-radius: 0.5rem 0.5rem 0.15rem 0.15rem; box-shadow: 0 0 0 1px #C98F45, 0 -0.2rem 1.4rem rgba(255, 196, 110, 0.2); }
+  .rack .piece__tag { flex: 1; margin-inline: 0.2rem; padding: 0.55rem 0.65rem 0.6rem; color: #2B2013; background: #FFF6DE; border-radius: 0.15rem 0.15rem 0.45rem 0.45rem; box-shadow: 0.12rem 0.24rem 0.6rem rgba(14, 3, 8, 0.5); }
+  .rack .piece .piece__tag :is(h3, h4) { margin-top: 0; font-size: 1rem; line-height: 1.18; }
+  .rack .piece .piece__tag p { margin-top: 0.3rem; color: #6A563A; font-size: 0.9rem; }
+  .rack .piece a::after { border-radius: 0.5rem; }
+  .rack .piece a:focus-visible::after { outline-color: var(--sign-yellow); outline-offset: 3px; }
+
+  /* A pinboard: cork in a plank frame, the pieces pinned up as prints. */
+  .rack.rack--board {
+    margin-inline: 0; padding: 1.5rem 1.1rem 1.3rem; border: 0.75rem solid #7A4720; border-radius: 0.5rem;
+    background: radial-gradient(rgba(70, 36, 12, 0.3) 1px, transparent 1.6px) 0 0 / 9px 11px, radial-gradient(rgba(255, 228, 180, 0.22) 1px, transparent 1.6px) 4px 5px / 13px 9px, #A8743F;
+    box-shadow: inset 0 0 0 2px #4C2813, inset 0 0.5rem 1.2rem rgba(40, 14, 4, 0.55), 0 0 0 2px #D99E58, 0 1rem 1.8rem rgba(14, 3, 6, 0.55);
+    overflow: visible;
+  }
+  .rack.rack--board > li { rotate: -0.7deg; }
+  .rack.rack--board > li:nth-child(even) { rotate: 0.8deg; }
+  .rack.rack--board .piece { padding: 0.45rem 0.45rem 0; background: #FFF6DE; border-radius: 0.2rem; box-shadow: 0.15rem 0.35rem 0.6rem rgba(30, 10, 2, 0.45); }
+  .rack.rack--board .piece::before { content: ""; position: absolute; z-index: 1; top: -0.45rem; left: 50%; width: 1rem; height: 1rem; translate: -50% 0; border-radius: 50%; background: radial-gradient(circle at 34% 30%, #FF9B8E, #B3261E 52%, #6E100C); box-shadow: 0.15rem 0.3rem 0.25rem rgba(30, 10, 2, 0.45); }
+  .rack.rack--board .piece__screen { margin-bottom: 0; }
+  .rack.rack--board .piece__screen::after { content: none; }
+  .rack.rack--board .piece img, .rack.rack--board .piece__nopic { border: 0; border-radius: 0.1rem; box-shadow: none; }
+  .rack.rack--board .piece__tag { margin: 0; padding: 0.55rem 0.2rem 0.65rem; background: none; box-shadow: none; }
+
+  /* The workbench: a pegboard behind, and a thick top to stand things on. */
+  .rack.rack--top { margin-inline: 0; padding: 1.1rem 0.9rem 1.2rem; border-radius: 0.5rem; background: radial-gradient(circle, rgba(20, 8, 4, 0.75) 0 2.5px, transparent 3px) 0 0 / 1.5rem 1.5rem, linear-gradient(#5E3A24, #4A2C1B); box-shadow: inset 0 0 0 0.28rem #8A5426, 0 1rem 1.8rem rgba(14, 3, 6, 0.55); }
+  .rack.rack--top .piece__screen::after { height: 1.3rem; background: linear-gradient(#F0BA72 0 10%, #C98A45 16% 40%, #8A5426 44% 82%, #4C2813 86%); }
+  .rack.rack--top .piece__screen { margin-bottom: 1.85rem; }
+
+  @media (max-width: 40rem) {
+    /* On a phone each bench is one row you slide along. The next one peeks in. */
+    .rack, .rack.rack--board, .rack.rack--top {
+      display: flex; margin-inline: calc(-1 * var(--site-pad-x)); padding-inline: var(--site-pad-x); border-inline: 0; border-radius: 0;
+      overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: var(--site-pad-x); scrollbar-width: none;
+    }
+    .rack > li { flex: 0 0 min(66vw, 15rem); scroll-snap-align: start; }
+    .rack .piece__screen::after { right: -0.6rem; left: -0.6rem; }
+    /* Searching, or looking at one bench, lays everything out again. */
+    .is-narrowed .rack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 0.8rem; overflow: clip; }
+    .is-narrowed .rack .piece .piece__tag :is(h3, h4) { font-size: 0.94rem; }
+    .is-narrowed .rack .piece .piece__tag p { font-size: 0.875rem; }
+  }
+</style>

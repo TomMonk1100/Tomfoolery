@@ -1,7 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import EntryTrail from '../../components/EntryTrail.astro';
 import Piece from '../../components/lab/Piece.astro';
+import Rack from '../../components/lab/Rack.astro';
 import PipFigure from '../../components/lab/PipFigure.astro';
 import { getCollection, render } from 'astro:content';
 import { accessionNumbers, askOf, kindLabel, wingById, wingOf } from '../../utils/laboratory';
@@ -106,6 +106,14 @@ function fmt(date: Date) {
               allow="autoplay; fullscreen"
               allowfullscreen
             ></iframe>
+            <div class="warm" data-specimen-warm aria-hidden="true">
+              {d.image && <img class="warm__picture" src={d.image} alt="" width="1440" height="686" decoding="async" />}
+              <div class="warm__words">
+                <span class="warm__pip"><PipFigure /></span>
+                <p>Warming it up.</p>
+                <span class="warm__bulbs"><i></i><i></i><i></i><i></i><i></i></span>
+              </div>
+            </div>
           </div>
           <figcaption>
             <span>{kindLabel[d.kind]}, filed {fmt(new Date(d.date))}</span>
@@ -131,23 +139,41 @@ function fmt(date: Date) {
         )}
       </section>
 
-      {nearby.length > 0 && (
-        <section class="nearby" aria-labelledby="nearby-heading">
-          <h2 id="nearby-heading" class="giant--m">More from {wing?.label}</h2>
-          <ul>{nearby.map((e) => <li><Piece entry={e} as="h3" /></li>)}</ul>
-        </section>
-      )}
-
-      <EntryTrail
-        ariaLabel="More from the lab"
-        newer={newerEntry ? { href: `/projects/${newerEntry.id}/`, eyebrow: 'Newer in the lab', title: newerEntry.data.title } : null}
-        older={olderEntry ? { href: `/projects/${olderEntry.id}/`, eyebrow: 'Older in the lab', title: olderEntry.data.title } : null}
-        contextLinks={[
-          { href: '/projects', label: "Pip's lab", note: `all ${pieceCount} experiments` },
-          { href: '/game', label: 'Moon Lander', note: 'the other playable thing here' },
-        ]}
-      />
     </div>
+
+    <section class="onward full-bleed" aria-labelledby="onward-heading">
+      <span class="place__edge place__edge--top" aria-hidden="true"></span>
+      <div class="site-container">
+        <header class="onward__head">
+          <h2 id="onward-heading" class="giant--l">Where to next?</h2>
+          {nearby[0] && (
+            <a class="btn btn--yellow onward__go" href={`/projects/${nearby[0].id}/`}>{nearby[0].data.title} <span aria-hidden="true">→</span></a>
+          )}
+        </header>
+        {nearby.length > 0 && (
+          <div class="onward__shelf">
+            <p class="onward__bench">More from {wing?.label}</p>
+            <Rack>{nearby.map((e) => <li><Piece entry={e} as="h3" /></li>)}</Rack>
+          </div>
+        )}
+        <nav class="onward__roads" aria-label="More from the lab">
+          {newerEntry && (
+            <a class="onward__road onward__road--newer" href={`/projects/${newerEntry.id}/`}>
+              <span aria-hidden="true">←</span><span><small>Newer in the lab</small><strong>{newerEntry.data.title}</strong></span>
+            </a>
+          )}
+          {olderEntry && (
+            <a class="onward__road onward__road--older" href={`/projects/${olderEntry.id}/`}>
+              <span><small>Older in the lab</small><strong>{olderEntry.data.title}</strong></span><span aria-hidden="true">→</span>
+            </a>
+          )}
+        </nav>
+        <p class="onward__out">
+          <a class="btn btn--brown" href="/projects#all">All {pieceCount} experiments</a>
+          <a class="btn btn--white" href="/game">Moon Lander</a>
+        </p>
+      </div>
+    </section>
   </article>
 </Layout>
 
@@ -238,8 +264,49 @@ function fmt(date: Date) {
   .margin-note { grid-column: 1; grid-row: 2; justify-self: start; max-width: 17rem; rotate: -2.4deg; }
   .margin-note span { display: block; margin-top: 0.5rem; font-weight: 700; }
   .notes:has(.margin-note) .prose { grid-row: span 2; }
-  .nearby { margin-top: clamp(3.5rem, 7vw, 6rem); }
-  .nearby ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
+  /* ---- The screen while the piece loads ---- */
+  .machine__screen { position: relative; }
+  .warm { position: absolute; inset: 0; display: none; place-items: center; overflow: hidden; background: #0B0A1C; transition: opacity 500ms ease, visibility 500ms; }
+  .warm.is-ready { opacity: 0; visibility: hidden; pointer-events: none; }
+  .warm__picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0.34; animation: warm-glow 2.4s ease-in-out infinite alternate; }
+  .warm__words { position: relative; display: grid; justify-items: center; gap: 0.8rem; }
+  .warm__pip { position: relative; display: block; width: 6.4rem; aspect-ratio: 4 / 5; }
+  .warm p { padding: 0.45em 1em 0.35em; color: #2B2013; background: #F2E3B6; border-radius: 0.25rem; rotate: -1.4deg; font: 620 1.15rem/1.1 var(--font-hand); }
+  .warm__bulbs { display: flex; gap: 0.7rem; }
+  .warm__bulbs i { width: 0.75rem; height: 0.75rem; background: #FFDD94; border-radius: 50%; box-shadow: 0 0 0.8rem 0.15rem rgba(255, 190, 90, 0.8); animation: warm-bulb 1.25s ease-in-out infinite; }
+  .warm__bulbs i:nth-child(2) { animation-delay: 0.15s; }
+  .warm__bulbs i:nth-child(3) { animation-delay: 0.3s; }
+  .warm__bulbs i:nth-child(4) { animation-delay: 0.45s; }
+  .warm__bulbs i:nth-child(5) { animation-delay: 0.6s; }
+  @keyframes warm-bulb { 0%, 70%, 100% { opacity: 0.22; scale: 0.8; } 30% { opacity: 1; scale: 1; } }
+  @keyframes warm-glow { to { opacity: 0.55; } }
+  @media (scripting: enabled) { .warm { display: grid; } }
+  @media (prefers-reduced-motion: reduce) { .warm__picture, .warm__bulbs i { animation: none; } }
+
+  /* ---- Where to next: back inside the barn ---- */
+  .onward {
+    --wide: max(100vw, 68rem);
+    position: relative; margin-top: clamp(4rem, 8vw, 7rem); margin-bottom: clamp(-6rem, -8vw, -3rem); padding-block: clamp(4rem, 7vw, 6rem) clamp(4.5rem, 7vw, 6.5rem); overflow: clip; color: #FFF3DB;
+    background: url("/images/lab/wall.webp") 50% 0 / var(--wide) auto repeat-y, #4A2A24;
+  }
+  .onward__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem 2rem; }
+  .onward__head h2 { color: #FFF3D6; text-shadow: 0.02em 0.02em 0 #9A5531, 0.045em 0.045em 0 #63301E, 0.08em 0.12em 0.2em rgba(12, 2, 6, 0.6); }
+  .onward__go { max-width: 100%; font-size: 1.15rem; text-align: left; }
+  .onward__go:focus-visible, .onward__road:focus-visible, .onward__out a:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
+  .onward__shelf { margin-top: 2.2rem; }
+  @media (min-width: 40.01rem) { .onward__shelf :global(.rack) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .onward__bench { margin-bottom: 0.7rem; font-weight: 700; font-size: 1.1rem; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
+  .onward__roads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem 2rem; margin-top: 2.4rem; }
+  .onward__road {
+    display: flex; align-items: center; gap: 0.9rem; max-width: 100%; justify-self: start; padding: 0.75rem 1.1rem 0.65rem; color: var(--sign-black); background: var(--sign-white); border-radius: 0.7rem;
+    box-shadow: inset 0 0 0 0.14rem var(--sign-white), inset 0 0 0 0.28rem var(--sign-black), 0.15rem 0.3rem 0 rgba(20, 6, 6, 0.55);
+    font-size: 1.1rem; line-height: 1.2; transition: transform 220ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+  .onward__road--older { grid-column: 2; justify-self: end; text-align: right; }
+  .onward__road small { display: block; font-size: 0.875rem; font-weight: 600; }
+  .onward__road strong { display: block; font-weight: 800; }
+  .onward__road:hover { transform: translateY(-3px) rotate(-0.6deg); }
+  .onward__out { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem 1rem; margin-top: 2.4rem; }
 
   @media (max-width: 60rem) {
     .wall__head { grid-template-columns: 1fr; gap: 0; }
@@ -251,10 +318,12 @@ function fmt(date: Date) {
     .notes .margin-note { grid-column: auto; grid-row: auto; }
   }
   @media (max-width: 40rem) {
+    .onward__roads { gap: 0.8rem; }
+    .onward__road { gap: 0.5rem; padding: 0.7rem 0.75rem 0.6rem; font-size: 1rem; }
+    .onward__go { width: 100%; }
     .wall {
       background-image: linear-gradient(rgba(16, 6, 12, 0) 0, rgba(16, 6, 12, 0.34) 46rem), url("/images/lab/wall-top-m.webp"), url("/images/lab/wall-m.webp");
     }
-    .nearby ul { grid-template-columns: 1fr; gap: 2rem; }
     .machine { margin-inline: calc(0.45rem - var(--site-pad-x)); }
     .machine__name { order: 3; flex-basis: 100%; }
     .machine__buttons { margin-left: auto; }

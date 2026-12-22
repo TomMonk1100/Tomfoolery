@@ -79,6 +79,8 @@ const TICKETS = [
               </div>
             </div>
 
+            <noscript><p class="lander-off">Moon Lander needs JavaScript to fly.</p></noscript>
+
             <div data-overlay class="lander-overlay" role="dialog" aria-modal="true" aria-label="Moon Lander menu">
               <div data-overlay-content></div>
             </div>
@@ -106,17 +108,32 @@ const TICKETS = [
       ))}
       <img class="lot__speaker lot__speaker--far" src="/images/drivein/speaker.webp" alt="" width="194" height="448" decoding="async" />
     </div>
-    <div class="place__edge" aria-hidden="true"></div>
   </section>
 
-  <section class="tickets site-container" aria-labelledby="how">
-    <h2 id="how">What you’re in for</h2>
-    <ol>
-      {TICKETS.map(({ word, text }) => (
-        <li class="ticket"><strong>{word}</strong><span>{text}</span></li>
-      ))}
-    </ol>
-    <p class="lede">Every landing earns stardust. Spend it in the hangar on {CHASSIS_LIST.length} ships, {CHARM_LIST.length} co-pilots and a lot of paint.</p>
+  {/* Still out in the field after dark: three tickets for what's showing. */}
+  <section class="boxoffice" aria-labelledby="how">
+    <div class="site-container">
+      <h2 id="how">What you’re in for</h2>
+      <ol class="tickets">
+        {TICKETS.map(({ word, text }, i) => (
+          <li class="ticket">
+            <div class="ticket__body">
+              <strong>{word}</strong>
+              <span>{text}</span>
+            </div>
+            <div class="ticket__stub" aria-hidden="true">
+              <span>Admit one</span>
+              <b>Reel {i + 1}</b>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div class="boxoffice__out">
+        <p>Every landing earns stardust. Spend it in the hangar on {CHASSIS_LIST.length} ships, {CHARM_LIST.length} co-pilots and a lot of paint.</p>
+        <a class="btn btn--yellow" href="#lander-root">Back to the screen <span aria-hidden="true">↑</span></a>
+      </div>
+    </div>
+    <span class="place__edge" aria-hidden="true"></span>
   </section>
 </Layout>
 
@@ -250,32 +267,77 @@ const TICKETS = [
   @keyframes hop { 40% { transform: translateY(-5%) rotate(-1.4deg); } 70% { transform: scaleY(0.96) rotate(1deg); } }
   @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.1; } }
 
-  /* ---- Tickets ------------------------------------------------------------ */
-  .tickets { padding-block: clamp(2.5rem, 6vw, 5rem); }
-  .tickets h2 { margin: 0 0 1.6rem; font-size: clamp(1.9rem, 4.4vw, 3.2rem); line-height: 1; }
-  .tickets ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.4rem 0; margin: 0; padding: 0; list-style: none; }
+  /* ---- The box office ----------------------------------------------------- */
+  .boxoffice {
+    margin-bottom: clamp(-6rem, -8vw, -3rem);
+    position: relative;
+    margin-inline: calc(50% - 50vw);
+    padding-block: clamp(1.5rem, 4vw, 3rem) clamp(5rem, 9vw, 8rem);
+    color: #FFF3DC;
+    background:
+      radial-gradient(52% 34% at 50% 34%, rgba(255, 186, 104, 0.2), transparent 75%),
+      linear-gradient(#171917, #1A1626 45%, #241B3A);
+  }
 
-  .ticket {
-    --hole: 0.85rem;
+  .boxoffice h2 { margin: 0 0 2.2rem; font-size: clamp(2.1rem, 4.6vw, 3.4rem); line-height: 1; text-align: center; text-wrap: balance; text-shadow: 0 0 0.6em rgba(255, 176, 92, 0.5); }
+  .tickets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.2rem, 2.6vw, 2.4rem); margin: 0; padding: 0; list-style: none; }
+
+  .ticket { --hole: 0.85rem; --paper: #FF704B; display: flex; flex-direction: column; filter: drop-shadow(0 0.9rem 0.8rem rgba(0, 0, 0, 0.6)); rotate: -1.6deg; transition: rotate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), translate 320ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .ticket:nth-child(2) { --paper: #FFB84F; rotate: 0.9deg; translate: 0 0.8rem; }
+  .ticket:nth-child(3) { --paper: #FFF3DC; rotate: -0.6deg; }
+
+  /* The ticket and its stub each have a bite out of the corners where they meet. */
+  .ticket__body, .ticket__stub { color: #101922; background: var(--paper); }
+  .ticket__body {
+    flex: 1;
     display: grid;
     align-content: start;
     gap: 0.8rem;
-    padding: 1.6rem 2.1rem 1.5rem;
-    color: #101922;
-    background: #FF704B;
-    font-size: 1.08rem;
+    padding: 1.6rem 1.7rem 1.7rem;
+    border-radius: 0.6rem 0.6rem 0 0;
+    font-size: 1.05rem;
     font-weight: 550;
     line-height: 1.42;
-    /* A bite out of each side where the next ticket tears off */
-    -webkit-mask: radial-gradient(circle var(--hole) at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
-    mask: radial-gradient(circle var(--hole) at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
+    -webkit-mask: radial-gradient(circle var(--hole) at 0 100%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 100%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
+    mask: radial-gradient(circle var(--hole) at 0 100%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 100%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
   }
 
-  .ticket + .ticket { border-left: 3px dashed rgba(16, 25, 34, 0.55); }
-  .ticket:nth-child(2) { background: #FFB84F; }
-  .ticket:nth-child(3) { background: #FFF3DC; }
-  .ticket strong { font-family: var(--font-giant); font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 400; line-height: 0.9; }
-  .tickets .lede { margin: 1.6rem 0 0; }
+  .ticket strong { padding-bottom: 0.25rem; border-bottom: 3px double rgba(16, 25, 34, 0.6); font-family: var(--font-giant); font-size: clamp(2.2rem, 3.8vw, 3.4rem); font-weight: 400; line-height: 0.95; }
+
+  .ticket__stub {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0.9rem 1.7rem 1.1rem;
+    border-top: 3px dashed rgba(16, 25, 34, 0.55);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    -webkit-mask: radial-gradient(circle var(--hole) at 0 0, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 0, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
+    mask: radial-gradient(circle var(--hole) at 0 0, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 0, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
+    /* Torn off the roll along the bottom. */
+    clip-path: polygon(0 0, 100% 0, 100% 86%, 96% 100%, 91% 88%, 85% 98%, 79% 87%, 72% 99%, 66% 89%, 59% 100%, 52% 88%, 46% 97%, 40% 87%, 33% 100%, 27% 89%, 20% 98%, 13% 87%, 7% 99%, 0 88%);
+  }
+
+  .ticket__stub span { font-size: 0.95rem; }
+  .ticket__stub b { font-family: var(--font-giant); font-size: 1.5rem; font-weight: 400; line-height: 1; }
+
+  @media (hover: hover) { .ticket:hover { rotate: 0deg; translate: 0 -0.4rem; } }
+
+  .boxoffice__out { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.4rem 2rem; margin-top: clamp(2.6rem, 5vw, 3.6rem); }
+  .boxoffice__out p { max-width: 34rem; margin: 0; font-size: 1.15rem; line-height: 1.45; }
+  .boxoffice__out a:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
+
+  /* The lot runs on down into the dark, with no seam. */
+  .lot::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; z-index: 1; height: 5rem; background: linear-gradient(transparent, #171917); }
+
+  .lander-off { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 1.5rem; background: #101922; font: 700 1.15rem/1.4 var(--font-sign); text-align: center; }
+  @media (scripting: none) { .lander-stage { min-height: 14rem; } }
+
+  @media (max-width: 860px) {
+    .tickets { grid-template-columns: 1fr; max-width: 26rem; margin-inline: auto; }
+    .ticket:nth-child(2) { translate: 0 0; }
+    .boxoffice__out { justify-content: center; text-align: center; }
+  }
 
   @media (max-width: 720px) {
     .drivein { padding-top: 4.9rem; }
@@ -288,9 +350,6 @@ const TICKETS = [
     .car--wagon { right: -9%; bottom: 25%; }
     .car--truck { left: 25%; bottom: 5%; }
     .lot__speaker { display: none; }
-    .ticket + .ticket { border-left: 0; border-top: 3px dashed rgba(16, 25, 34, 0.55); }
-    .tickets ol { gap: 0; }
-    .ticket { -webkit-mask: none; mask: none; }
   }
 </style>
 
