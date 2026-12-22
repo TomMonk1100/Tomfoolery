@@ -868,8 +868,9 @@ const clientPayload = JSON.stringify({
       swiped = true;
       turn(dx < 0 ? 1 : -1);
     };
-    const onSwipeClick = (e: Event) => {
-      if (!swiped) return;
+    const onSwipeClick = (e: MouseEvent) => {
+      // A click from the keyboard (detail 0) is never the tail of a swipe.
+      if (!swiped || e.detail === 0) return;
       swiped = false;
       e.stopPropagation();
       e.preventDefault();
