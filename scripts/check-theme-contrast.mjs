@@ -57,9 +57,9 @@ const goldenVars = { ...defaultVars, ...goldenBlock };
 const nightVars = { ...defaultVars, ...nightBlock };
 
 const themes = [
-  { name: 'Default (Hearthwood)', vars: defaultVars },
+  { name: 'Day', vars: defaultVars },
   { name: 'Golden Hour', vars: goldenVars },
-  { name: 'Night (Bortle-3)', vars: nightVars },
+  { name: 'Night', vars: nightVars },
 ];
 
 function hexToRgb(hex) {
@@ -87,33 +87,36 @@ function getContrastRatio(rgb1, rgb2) {
   return (brightest + 0.05) / (darkest + 0.05);
 }
 
-const targetTokens = ['--color-ink', '--color-muted'];
-const backgroundTokens = ['--color-canvas', '--color-surface', '--color-surface-2', '--mat-paper'];
+const sheets = ['--color-canvas', '--color-surface', '--color-surface-2', '--mat-paper'];
+const inks = ['--color-ink', '--color-muted', '--color-accent-ink', '--color-gold-ink', '--color-moss-ink', '--color-signal-ink'];
+/** Lettering, then what it is painted on. */
+const pairs = [
+  ...inks.flatMap((ink) => sheets.map((sheet) => [ink, sheet])),
+  // Road signs keep their colours all day, so these are the same in every theme.
+  ...['--sign-green', '--sign-blue', '--sign-brown', '--sign-red'].map((sign) => ['--sign-white', sign]),
+  ...['--sign-yellow', '--sign-orange', '--sign-white'].map((sign) => ['--sign-black', sign]),
+  // Tom's writing on ruled paper.
+  ['--page-ink', '--page'],
+];
 
 let hasFailure = false;
 
 for (const theme of themes) {
   console.log(`\n=== Theme: ${theme.name} ===`);
-  console.log('Foreground      | Background      | Ratio | Status');
-  console.log('--------------------------------------------------');
-  
-  for (const fgToken of targetTokens) {
-    const fgHex = theme.vars[fgToken];
-    if (!fgHex || !fgHex.startsWith('#')) continue;
-    const fgRgb = hexToRgb(fgHex);
-    
-    for (const bgToken of backgroundTokens) {
-      const bgHex = theme.vars[bgToken];
-      if (!bgHex || !bgHex.startsWith('#')) continue;
-      const bgRgb = hexToRgb(bgHex);
-      
-      const ratio = getContrastRatio(fgRgb, bgRgb);
-      const passed = ratio >= 4.5;
-      if (!passed) hasFailure = true;
-      
-      const status = passed ? 'PASS (>= 4.5)' : 'FAIL (< 4.5)';
-      console.log(`${fgToken.padEnd(15)} | ${bgToken.padEnd(15)} | ${ratio.toFixed(2).padStart(5)} | ${status}`);
+  console.log('Lettering          | On                | Ratio | Status');
+  console.log('-------------------------------------------------------');
+  for (const [ink, sheet] of pairs) {
+    const inkHex = theme.vars[ink];
+    const sheetHex = theme.vars[sheet];
+    if (!inkHex?.startsWith('#') || !sheetHex?.startsWith('#')) {
+      console.error(`❌ ${ink} on ${sheet}: both must be written as hex colours in global.css.`);
+      hasFailure = true;
+      continue;
     }
+    const ratio = getContrastRatio(hexToRgb(inkHex), hexToRgb(sheetHex));
+    const passed = ratio >= 4.5;
+    if (!passed) hasFailure = true;
+    console.log(`${ink.padEnd(18)} | ${sheet.padEnd(17)} | ${ratio.toFixed(2).padStart(5)} | ${passed ? 'PASS (>= 4.5)' : 'FAIL (< 4.5)'}`);
   }
 }
 

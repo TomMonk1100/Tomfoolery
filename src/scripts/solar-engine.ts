@@ -96,21 +96,17 @@ function normalizeAzimuth(az: number): number {
   return mod < 0 ? mod + 360 : mod;
 }
 
-function lerpHue(h1: number, h2: number, t: number): number {
-  let diff = ((h2 - h1 + 540) % 360) - 180;
-  if (diff < -180) diff += 360;
-  return normalizeAzimuth(h1 + diff * t);
-}
-
+/** Blend through OKLab, so warm dawn and blue noon meet in pale light instead of passing through green. */
 function lerpOklch(a: OklchColor, b: OklchColor, t: number): OklchColor {
-  const alphaA = a.a ?? 1;
-  const alphaB = b.a ?? 1;
+  const rad = Math.PI / 180;
+  const labA = lerp(a.c * Math.cos(a.h * rad), b.c * Math.cos(b.h * rad), t);
+  const labB = lerp(a.c * Math.sin(a.h * rad), b.c * Math.sin(b.h * rad), t);
   const hasAlpha = a.a !== undefined || b.a !== undefined;
   return {
     l: lerp(a.l, b.l, t),
-    c: lerp(a.c, b.c, t),
-    h: lerpHue(a.h, b.h, t),
-    ...(hasAlpha ? { a: lerp(alphaA, alphaB, t) } : {}),
+    c: Math.hypot(labA, labB),
+    h: normalizeAzimuth(Math.atan2(labB, labA) / rad),
+    ...(hasAlpha ? { a: lerp(a.a ?? 1, b.a ?? 1, t) } : {}),
   };
 }
 
@@ -284,96 +280,97 @@ export function computeSolarState(
   };
 }
 
-// --- Light / Twilight Regime Anchors (Paper & Golden) ---
+// --- Daylight anchors: the page is painted in the colour of the Breckenridge sky ---
+// Rose at the horizon, peach at golden hour, clear blue once the sun is well up.
 const LIGHT_DAWN_DUSK_ANCHOR: PaletteSpec = {
-  canvas: { l: 0.935, c: 0.026, h: 70 },
-  surface: { l: 0.972, c: 0.016, h: 74 },
-  surface2: { l: 0.895, c: 0.034, h: 68 },
-  ink: { l: 0.205, c: 0.026, h: 48 },
-  muted: { l: 0.425, c: 0.042, h: 58 },
-  faint: { l: 0.545, c: 0.036, h: 62 },
-  line: { l: 0.84, c: 0.036, h: 68 },
-  accent: { l: 0.575, c: 0.155, h: 37 },
-  accentMid: { l: 0.64, c: 0.135, h: 74 },
-  accent2: { l: 0.515, c: 0.088, h: 128 },
-  accentInk: { l: 0.455, c: 0.145, h: 36 },
-  goldInk: { l: 0.455, c: 0.112, h: 72 },
-  mossInk: { l: 0.455, c: 0.085, h: 128 },
-  signalInk: { l: 0.45, c: 0.1, h: 116 },
-  glassNavBg: { l: 0.935, c: 0.026, h: 70, a: 0.9 },
+  canvas: { l: 0.86, c: 0.062, h: 18 },
+  surface: { l: 0.958, c: 0.022, h: 32 },
+  surface2: { l: 0.905, c: 0.044, h: 24 },
+  ink: { l: 0.25, c: 0.085, h: 312 },
+  muted: { l: 0.4, c: 0.085, h: 328 },
+  faint: { l: 0.56, c: 0.07, h: 340 },
+  line: { l: 0.78, c: 0.07, h: 14 },
+  accent: { l: 0.53, c: 0.185, h: 27 },
+  accentMid: { l: 0.76, c: 0.15, h: 66 },
+  accent2: { l: 0.44, c: 0.095, h: 164 },
+  accentInk: { l: 0.42, c: 0.15, h: 24 },
+  goldInk: { l: 0.41, c: 0.1, h: 56 },
+  mossInk: { l: 0.38, c: 0.08, h: 166 },
+  signalInk: { l: 0.39, c: 0.09, h: 158 },
+  glassNavBg: { l: 0.86, c: 0.062, h: 18, a: 0.94 },
 };
 
 const LIGHT_GOLDEN_ANCHOR: PaletteSpec = {
-  canvas: { l: 0.955, c: 0.02, h: 76 },
-  surface: { l: 0.985, c: 0.011, h: 78 },
-  surface2: { l: 0.922, c: 0.028, h: 74 },
-  ink: { l: 0.2, c: 0.024, h: 52 },
-  muted: { l: 0.435, c: 0.038, h: 64 },
-  faint: { l: 0.555, c: 0.032, h: 68 },
-  line: { l: 0.87, c: 0.028, h: 74 },
-  accent: { l: 0.585, c: 0.148, h: 40 },
-  accentMid: { l: 0.645, c: 0.128, h: 78 },
-  accent2: { l: 0.525, c: 0.085, h: 128 },
-  accentInk: { l: 0.46, c: 0.138, h: 38 },
-  goldInk: { l: 0.46, c: 0.108, h: 74 },
-  mossInk: { l: 0.46, c: 0.082, h: 128 },
-  signalInk: { l: 0.455, c: 0.095, h: 116 },
-  glassNavBg: { l: 0.955, c: 0.02, h: 76, a: 0.91 },
+  canvas: { l: 0.918, c: 0.05, h: 62 },
+  surface: { l: 0.982, c: 0.016, h: 74 },
+  surface2: { l: 0.945, c: 0.036, h: 66 },
+  ink: { l: 0.26, c: 0.08, h: 320 },
+  muted: { l: 0.43, c: 0.075, h: 340 },
+  faint: { l: 0.58, c: 0.06, h: 350 },
+  line: { l: 0.84, c: 0.062, h: 56 },
+  accent: { l: 0.55, c: 0.185, h: 29 },
+  accentMid: { l: 0.78, c: 0.155, h: 72 },
+  accent2: { l: 0.45, c: 0.1, h: 163 },
+  accentInk: { l: 0.44, c: 0.155, h: 27 },
+  goldInk: { l: 0.43, c: 0.1, h: 64 },
+  mossInk: { l: 0.4, c: 0.085, h: 165 },
+  signalInk: { l: 0.41, c: 0.095, h: 157 },
+  glassNavBg: { l: 0.918, c: 0.05, h: 62, a: 0.94 },
 };
 
 const LIGHT_NOON_ANCHOR: PaletteSpec = {
-  canvas: { l: 0.973, c: 0.013, h: 84 },
-  surface: { l: 0.996, c: 0.004, h: 84 },
-  surface2: { l: 0.943, c: 0.022, h: 80 },
-  ink: { l: 0.195, c: 0.02, h: 56 },
-  muted: { l: 0.445, c: 0.032, h: 68 },
-  faint: { l: 0.57, c: 0.028, h: 72 },
-  line: { l: 0.892, c: 0.022, h: 80 },
-  accent: { l: 0.595, c: 0.138, h: 42 },
-  accentMid: { l: 0.65, c: 0.118, h: 80 },
-  accent2: { l: 0.53, c: 0.082, h: 128 },
-  accentInk: { l: 0.465, c: 0.128, h: 40 },
-  goldInk: { l: 0.465, c: 0.102, h: 76 },
-  mossInk: { l: 0.465, c: 0.08, h: 128 },
-  signalInk: { l: 0.46, c: 0.092, h: 116 },
-  glassNavBg: { l: 0.973, c: 0.013, h: 84, a: 0.92 },
+  canvas: { l: 0.932, c: 0.032, h: 234 },
+  surface: { l: 0.992, c: 0.005, h: 234 },
+  surface2: { l: 0.962, c: 0.018, h: 234 },
+  ink: { l: 0.265, c: 0.088, h: 274 },
+  muted: { l: 0.44, c: 0.075, h: 268 },
+  faint: { l: 0.6, c: 0.055, h: 258 },
+  line: { l: 0.845, c: 0.042, h: 238 },
+  accent: { l: 0.545, c: 0.185, h: 29 },
+  accentMid: { l: 0.8, c: 0.155, h: 80 },
+  accent2: { l: 0.46, c: 0.1, h: 163 },
+  accentInk: { l: 0.46, c: 0.16, h: 28 },
+  goldInk: { l: 0.44, c: 0.1, h: 72 },
+  mossInk: { l: 0.41, c: 0.088, h: 163 },
+  signalInk: { l: 0.42, c: 0.1, h: 156 },
+  glassNavBg: { l: 0.932, c: 0.032, h: 234, a: 0.94 },
 };
 
-// --- Dark Sky Regime Anchors (Night) ---
+// --- Night anchors: violet dusk into deep indigo ---
 const NIGHT_TWILIGHT_ANCHOR: PaletteSpec = {
-  canvas: { l: 0.212, c: 0.032, h: 258 },
-  surface: { l: 0.252, c: 0.032, h: 256 },
-  surface2: { l: 0.292, c: 0.034, h: 254 },
-  ink: { l: 0.93, c: 0.018, h: 78 },
-  muted: { l: 0.745, c: 0.024, h: 78 },
-  faint: { l: 0.61, c: 0.025, h: 250 },
-  line: { l: 0.355, c: 0.032, h: 254 },
-  accent: { l: 0.705, c: 0.13, h: 50 },
-  accentMid: { l: 0.775, c: 0.115, h: 80 },
-  accent2: { l: 0.72, c: 0.095, h: 128 },
-  accentInk: { l: 0.765, c: 0.115, h: 52 },
-  goldInk: { l: 0.805, c: 0.105, h: 82 },
-  mossInk: { l: 0.765, c: 0.088, h: 128 },
-  signalInk: { l: 0.795, c: 0.108, h: 118 },
-  glassNavBg: { l: 0.212, c: 0.032, h: 258, a: 0.88 },
+  canvas: { l: 0.262, c: 0.088, h: 286 },
+  surface: { l: 0.318, c: 0.092, h: 283 },
+  surface2: { l: 0.362, c: 0.095, h: 281 },
+  ink: { l: 0.95, c: 0.028, h: 84 },
+  muted: { l: 0.79, c: 0.05, h: 300 },
+  faint: { l: 0.62, c: 0.075, h: 288 },
+  line: { l: 0.42, c: 0.095, h: 283 },
+  accent: { l: 0.73, c: 0.155, h: 40 },
+  accentMid: { l: 0.86, c: 0.145, h: 86 },
+  accent2: { l: 0.8, c: 0.14, h: 160 },
+  accentInk: { l: 0.79, c: 0.115, h: 42 },
+  goldInk: { l: 0.86, c: 0.125, h: 86 },
+  mossInk: { l: 0.83, c: 0.12, h: 162 },
+  signalInk: { l: 0.87, c: 0.17, h: 155 },
+  glassNavBg: { l: 0.262, c: 0.088, h: 286, a: 0.92 },
 };
 
 const NIGHT_DEEP_ANCHOR: PaletteSpec = {
-  canvas: { l: 0.188, c: 0.022, h: 256 },
-  surface: { l: 0.228, c: 0.024, h: 254 },
-  surface2: { l: 0.268, c: 0.026, h: 252 },
-  ink: { l: 0.945, c: 0.016, h: 80 },
-  muted: { l: 0.762, c: 0.022, h: 80 },
-  faint: { l: 0.6, c: 0.022, h: 250 },
-  line: { l: 0.325, c: 0.026, h: 252 },
-  accent: { l: 0.715, c: 0.132, h: 50 },
-  accentMid: { l: 0.785, c: 0.118, h: 82 },
-  accent2: { l: 0.73, c: 0.095, h: 128 },
-  accentInk: { l: 0.775, c: 0.115, h: 52 },
-  goldInk: { l: 0.815, c: 0.105, h: 82 },
-  mossInk: { l: 0.775, c: 0.088, h: 128 },
-  signalInk: { l: 0.805, c: 0.108, h: 118 },
-  glassNavBg: { l: 0.188, c: 0.022, h: 256, a: 0.88 },
+  canvas: { l: 0.2, c: 0.066, h: 272 },
+  surface: { l: 0.252, c: 0.077, h: 272 },
+  surface2: { l: 0.298, c: 0.084, h: 272 },
+  ink: { l: 0.955, c: 0.026, h: 86 },
+  muted: { l: 0.79, c: 0.045, h: 278 },
+  faint: { l: 0.62, c: 0.07, h: 274 },
+  line: { l: 0.368, c: 0.088, h: 272 },
+  accent: { l: 0.73, c: 0.155, h: 40 },
+  accentMid: { l: 0.86, c: 0.145, h: 86 },
+  accent2: { l: 0.8, c: 0.14, h: 160 },
+  accentInk: { l: 0.79, c: 0.115, h: 42 },
+  goldInk: { l: 0.86, c: 0.125, h: 86 },
+  mossInk: { l: 0.83, c: 0.12, h: 162 },
+  signalInk: { l: 0.87, c: 0.17, h: 155 },
+  glassNavBg: { l: 0.2, c: 0.066, h: 272, a: 0.92 },
 };
 
 function interpolateSpec(a: PaletteSpec, b: PaletteSpec, t: number): PaletteSpec {
@@ -434,18 +431,11 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     const t = clamp01((state.altitude + 4) / 14);
     spec = interpolateSpec(LIGHT_DAWN_DUSK_ANCHOR, LIGHT_GOLDEN_ANCHOR, t);
   } else {
-    // Morning/Afternoon Paper regime (+10° .. +44°+)
-    const t = clamp01((state.altitude - 10) / 34);
+    // Morning and afternoon (+10° .. +30°+). The December sun only reaches about 34°.
+    const t = clamp01((state.altitude - 10) / 20);
     spec = interpolateSpec(LIGHT_GOLDEN_ANCHOR, LIGHT_NOON_ANCHOR, t);
   }
 
-  // Subtle morning vs evening terracotta hue shift during golden hours (zero L change)
-  if (!isNight && state.altitude <= 18) {
-    const goldenWeight = 1 - clamp01((state.altitude - 4) / 14);
-    const hueShift = state.azimuth >= 180 ? -2.5 * goldenWeight : 2.0 * goldenWeight;
-    spec.canvas = { ...spec.canvas, h: spec.canvas.h + hueShift };
-    spec.surface2 = { ...spec.surface2, h: spec.surface2.h + hueShift };
-  }
 
   const canvasStr = formatOklch(spec.canvas);
   const surfaceStr = formatOklch(spec.surface);
@@ -456,8 +446,8 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     surfaceStr,
     isNight,
     4.5,
-    isNight ? 0.925 : 0.19,
-    isNight ? 0.95 : 0.22
+    isNight ? 0.925 : 0.16,
+    isNight ? 0.97 : 0.28
   );
   const muted = enforceContrastFloor(
     spec.muted,
@@ -465,8 +455,8 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     surfaceStr,
     isNight,
     4.5,
-    isNight ? 0.74 : 0.42,
-    isNight ? 0.77 : 0.45
+    isNight ? 0.74 : 0.34,
+    isNight ? 0.88 : 0.45
   );
   const accentInk = enforceContrastFloor(
     spec.accentInk,
@@ -474,8 +464,8 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     surfaceStr,
     isNight,
     4.5,
-    isNight ? 0.75 : 0.34,
-    isNight ? 0.82 : 0.47
+    isNight ? 0.75 : 0.3,
+    isNight ? 0.9 : 0.47
   );
   const goldInk = enforceContrastFloor(
     spec.goldInk,
@@ -483,8 +473,8 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     surfaceStr,
     isNight,
     4.5,
-    isNight ? 0.75 : 0.34,
-    isNight ? 0.82 : 0.47
+    isNight ? 0.75 : 0.3,
+    isNight ? 0.9 : 0.47
   );
   const mossInk = enforceContrastFloor(
     spec.mossInk,
@@ -492,8 +482,8 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     surfaceStr,
     isNight,
     4.5,
-    isNight ? 0.75 : 0.34,
-    isNight ? 0.82 : 0.47
+    isNight ? 0.75 : 0.3,
+    isNight ? 0.9 : 0.47
   );
   const signalInk = enforceContrastFloor(
     spec.signalInk,
@@ -501,8 +491,8 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     surfaceStr,
     isNight,
     4.5,
-    isNight ? 0.75 : 0.34,
-    isNight ? 0.82 : 0.47
+    isNight ? 0.75 : 0.3,
+    isNight ? 0.9 : 0.47
   );
 
   const [rLin, gLin, bLin] = oklchToLinearSrgb(spec.canvas);
@@ -613,13 +603,9 @@ export function applySolarTokens(
   palette: SolarPalette
 ): void {
   const style = root.style;
-  style.setProperty('--solar-altitude', String(state.altitude));
-  style.setProperty('--solar-azimuth', `${state.azimuth}deg`);
   style.setProperty('--shadow-x', `${state.shadowX}px`);
   style.setProperty('--shadow-y', `${state.shadowY}px`);
   style.setProperty('--shadow-blur', `${state.shadowBlur}px`);
-  style.setProperty('--sun-beam-angle', `${state.beamAngle}deg`);
-  style.setProperty('--sun-beam-opacity', String(state.beamOpacity));
 
   style.setProperty('--color-canvas', palette.canvas);
   style.setProperty('--color-surface', palette.surface);

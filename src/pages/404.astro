@@ -1,109 +1,125 @@
 ---
-// Custom 404. Caddy serves this automatically for a static build — the
-// platform default was a generic branded "Page not found", which reads as
-// "this site is broken" rather than "that page moved".
-//
-// The suggestion list doubles as a recovery path for the two sections that
-// have moved before: /photos and /retreats were folded into /now (301s live
-// in the droplet's Caddyfile), and /coffee briefly redirected away during the
-// July IA prune before coming back as a real page.
+/**
+ * The page that isn't there. The web server serves this for any address it
+ * can't find, so it doubles as the way back for old links that moved.
+ */
 import Layout from '../layouts/Layout.astro';
+import Place from '../components/Place.astro';
 
-const suggestions = [
-  { href: '/', label: 'The Hub', blurb: 'Everything, in one grid.' },
-  { href: '/now', label: 'Now', blurb: 'What I am up to lately — dispatches, desk shelf, and notes.' },
-  { href: '/coffee', label: 'Coffee', blurb: 'Lattes, foam doodles, and ritual.' },
-  { href: '/pokemon', label: 'Pokémon', blurb: 'Binder cards and the stories attached to them.' },
-  { href: '/art', label: 'Art', blurb: 'Drawings and visual experiments.' },
-  { href: '/projects', label: 'Projects', blurb: 'Interactive toys, simulations, and games.' },
-  { href: '/archive', label: 'Archive', blurb: 'Old posts and a decade of tweets.' },
-  { href: '/game', label: 'Moon Lander', blurb: 'Since you are already lost, you may as well crash a ship.' },
-  { href: '/cafe', label: 'Warm Stone Café', blurb: 'Espresso, crickets, and totally normal human regulars.' },
-  { href: '/about', label: 'About', blurb: 'Work, animals, hobbies, and this place.' },
+const DETOURS = [
+  { href: '/', label: 'Home', blurb: 'Start over from downtown.', turn: -45 },
+  { href: '/now', label: 'Now', blurb: 'What I’m up to lately, and what’s on my desk.', turn: 0 },
+  { href: '/coffee', label: 'Coffee', blurb: 'A hundred lattes. Some of them have Snoopy on them.', turn: 45 },
+  { href: '/pokemon', label: 'Pokémon', blurb: 'My binder, and the stories stuck to the cards.', turn: 90 },
+  { href: '/art', label: 'Art', blurb: 'Snoopy, drawn badly and then a bit better.', turn: -90 },
+  { href: '/projects', label: 'Projects', blurb: 'Pip’s experiments. Most of them move if you poke them.', turn: 20 },
+  { href: '/archive', label: 'Archive', blurb: 'Old posts and a decade of tweets.', turn: 180 },
+  { href: '/game', label: 'Moon Lander', blurb: 'You’re already lost. You may as well crash a ship.', turn: -20 },
+  { href: '/about', label: 'About', blurb: 'Me, two pets and Breckenridge, Texas.', turn: 135 },
 ];
 ---
 
 <Layout
   title="Page not found — Tomfoolery"
   description="Lost on the back roads outside Breckenridge. Here is the way back."
-  image="/images/social/404.png"
-  imageAlt="Nothing here — the useful way back to Tomfoolery."
+  image="/images/social/404.jpg"
+  imageAlt="A lake bridge with a span missing, and a barricade that says bridge out, 404 feet ahead."
   noindex
 >
-  <section class="full-bleed greeble-band" aria-label="The Greeble Wall">
+  <div class="out">
+    <Place place="lake" title="Road closed" lines={['Road', 'closed']} rounds={[{ kind: 'tire' }]} x={0.05} w={0.74} y={0.487} rise={0.6} risePhone={0.6} shiftPhone={0.5} height="full">
+      <Fragment slot="ground">
+        <div class="works" aria-hidden="true">
+          <img src="/images/roadwork/barricade.webp" alt="" width="863" height="762" decoding="async" />
+          <i></i><i></i>
+        </div>
+        <img class="cone cone--a" src="/images/roadwork/cone.webp" alt="" width="206" height="302" decoding="async" />
+        <img class="cone cone--b" src="/images/roadwork/cone.webp" alt="" width="206" height="302" decoding="async" />
+      </Fragment>
+    </Place>
+  </div>
+
+  <section class="site-container detours" aria-labelledby="detours">
+    <h2 id="detours" class="giant--l">Take a detour</h2>
+    <p class="lede">There’s no page at this address. It moved, or it was never built. These roads are all open.</p>
+    <ul>
+      {DETOURS.map(({ href, label, blurb, turn }) => (
+        <li>
+          <a href={href} class="sign sign--orange">
+            <span>{label}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true" style={`rotate:${turn}deg`}><path d="M12 2.5 20 11h-4.8v10.5H8.8V11H4z"></path></svg>
+          </a>
+          <p>{blurb}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="full-bleed wall" aria-label="The Greeble Wall">
+    <span class="place__edge place__edge--top" aria-hidden="true"></span>
     <iframe
       src="/projects/greeble-wall.html"
       title="Greeble Wall — fake instrument panels, all busy measuring nothing"
       loading="lazy"
       tabindex="-1"
     ></iframe>
-    <div class="greeble-overlay">
-      <span class="greeble-badge">404</span>
-      <p class="greeble-line">
-        Every instrument on this wall has checked thoroughly. There is no page here.
-      </p>
-    </div>
-  </section>
-
-  <section class="py-6 md:py-12">
-    <h1 class="font-display text-3xl md:text-5xl font-semibold tracking-tight mt-3">
-      Lost on the back roads outside Breckenridge.
-    </h1>
-    <p class="mt-4 max-w-xl text-muted text-lg">
-      That page isn’t here. No harm done — every primary room is waiting just down the road.
-    </p>
-
-    <ul class="mt-9 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 max-w-5xl">
-      {suggestions.map((s) => (
-        <li>
-          <a href={s.href} class="tile reveal is-visible flex flex-col justify-between min-h-[110px]">
-            <h2 class="font-display text-lg font-semibold">{s.label}</h2>
-            <p class="mt-1 text-sm text-muted">{s.blurb}</p>
-          </a>
-        </li>
-      ))}
-    </ul>
+    <p class="sign sign--yellow">Every instrument on this wall has checked thoroughly. There is no page here.</p>
+    <span class="place__edge" aria-hidden="true"></span>
   </section>
 </Layout>
 
 <style>
-  .greeble-band {
-    position: relative;
-    height: clamp(400px, 68vh, 680px);
-    background: #0a0a08;
-    overflow: hidden;
+  /* The bridge has lost a span: a patch over the lake painting, drawn by
+     assets/studio/bridge_out.py. */
+  .out { --out: url("/images/places/lake-day-out.webp"); }
+  :global(:root[data-sky-theme="golden"]) .out { --out: url("/images/places/lake-dusk-out.webp"); }
+  :global(:root[data-sky-theme="night"]) .out { --out: url("/images/places/lake-night-out.webp"); }
+
+  .out :global(.place__land) {
+    background: var(--out) calc(636 / 1456 * 100%) calc(500 / 800 * 100%) / calc(216 / 1672 * 100%) calc(140 / 940 * 100%) no-repeat, var(--land) 0 0 / 100% 100% no-repeat;
   }
-  .greeble-band iframe {
+
+  .works, .cone { position: absolute; transform: translateY(-100%); filter: var(--plate-light); }
+  .works { top: 84.5%; left: max(6.4%, calc(1.2rem - var(--fl))); width: 21%; min-width: 13.4rem; }
+  .works img { display: block; width: 100%; height: auto; }
+  .cone { top: 78%; left: 28.5%; width: 3.1%; height: auto; }
+  .cone--b { top: 85%; left: 31.5%; width: 4%; rotate: 5deg; }
+
+  /* The two warning lamps take turns. */
+  .works i {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    display: block;
+    top: 25.5%;
+    left: 6.8%;
+    width: 34%;
+    aspect-ratio: 1;
+    background: radial-gradient(closest-side, #FFF6C8, rgba(255, 190, 40, 0.85) 16%, rgba(255, 160, 20, 0.35) 34%, transparent);
+    mix-blend-mode: screen;
+    transform: translate(-50%, -50%);
+    animation: warn 1.5s steps(1) infinite;
   }
-  .greeble-overlay {
-    position: absolute;
-    left: 50%;
-    bottom: 1.5rem;
-    transform: translateX(-50%);
-    width: max-content;
-    max-width: 92vw;
-    background: rgba(10, 10, 8, 0.82);
-    border: 1px solid #2a2a1e;
-    padding: 0.9rem 1.4rem 1rem;
-    text-align: center;
-  }
-  .greeble-badge {
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
-    font-weight: 650;
-    letter-spacing: 0.11em;
-    color: #ffbf00;
-  }
-  .greeble-line {
-    margin-top: 0.35rem;
-    color: #e8dcc0;
-    font-size: 1rem;
-    line-height: 1.5;
+
+  .works i:last-child { left: 93.6%; animation-delay: -0.75s; }
+  @keyframes warn { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+  .detours { padding-block: clamp(1rem, 4vw, 3rem) clamp(3rem, 6vw, 5rem); }
+  .detours ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 1.8rem 2rem; margin: 2.2rem 0 0; padding: 0; list-style: none; }
+  .detours a { display: flex; align-items: center; justify-content: space-between; padding: 0.55em 0.75em 0.45em 0.8em; font-size: clamp(1.5rem, 2.6vw, 1.9rem); transition: transform 220ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  .detours a:hover { transform: rotate(-1.2deg) translateY(-3px); }
+  .detours svg { width: 1.25em; height: 1.25em; margin-top: -0.1em; fill: currentColor; transition: rotate 420ms cubic-bezier(0.34, 1.5, 0.5, 1); }
+  .detours a:is(:hover, :focus-visible) svg { rotate: 90deg !important; }
+  .detours p { margin: 0.75rem 0.2rem 0; color: var(--color-muted); font-size: 1.05rem; line-height: 1.4; }
+  .detours .lede { color: var(--color-ink); }
+
+  .wall { position: relative; height: clamp(26rem, 72svh, 46rem); margin-bottom: clamp(-6rem, -8vw, -3rem); overflow: clip; background: #0A0A08; }
+  .wall iframe { display: block; width: 100%; height: 100%; border: 0; }
+  .wall .sign { position: absolute; right: 1.2rem; bottom: clamp(3.5rem, 9vw, 6rem); left: 1.2rem; z-index: 1; width: fit-content; max-width: 27rem; margin: 0 auto; padding: 0.9em 1.2em 0.75em; font-size: clamp(1.15rem, 2vw, 1.45rem); text-align: center; text-wrap: balance; rotate: -1.5deg; }
+
+  @media (max-width: 1100px) { .cone { display: none; } }
+
+  @media (max-width: 640px) {
+    .works { top: 90%; left: calc(0.4rem - var(--fl)); }
+    .out :global(.place__land) {
+      background: var(--out) calc(546 / 524 * 100%) calc(500 / 800 * 100%) / calc(216 / 740 * 100%) calc(140 / 940 * 100%) no-repeat, var(--land-phone) 0 0 / 100% 100% no-repeat;
+    }
   }
 </style>

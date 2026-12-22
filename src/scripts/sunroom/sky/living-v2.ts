@@ -1,4 +1,4 @@
-import { paintingFrame } from './windows';
+import type { Painting } from './windows';
 /** Animated details aligned to the flat, 16:9 landscape paintings. */
 import type { SceneViewId } from './landmarks';
 import { drawWindmill } from './ranch-machinery';
@@ -74,8 +74,8 @@ export interface LivingFrameState {
   readonly konamiFireflyUntilMs: number;
   readonly meteor: LivingMeteor | null;
   readonly speechBubble?: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; alpha: number } | null;
-  /** 0 = normal landscape view, 1 = tilted up stargazing (landscape details glide down & fade). */
-  readonly lookUpMix?: number;
+  /** Where the landscape sits on the stage right now. */
+  readonly painting: Painting;
 }
 
 export interface LivingHitResult {
@@ -101,17 +101,10 @@ function sceneInkColor(sunAltDeg: number, alpha = 1): string {
 }
 
 /** Map source UV to CSS pixels exactly as the landscape shader does. */
-function landscapePoint(
-  camera: RectilinearCamera,
-  viewId: SceneViewId,
-  uv: readonly [number, number],
-  lookUpMix = 0
-) {
-  const { width, height } = camera;
-  const { x: left, y: top, w: paintW, h: paintH } = paintingFrame(width, height, viewId);
-  const shiftY = lookUpMix * height * 0.48;
-  const x = left + uv[0] * paintW;
-  const y = top + shiftY + uv[1] * paintH;
+function landscapePoint({ width, height }: RectilinearCamera, painting: Painting, uv: readonly [number, number]) {
+  const { w: paintW, h: paintH } = painting;
+  const x = painting.x + uv[0] * paintW;
+  const y = painting.y + uv[1] * paintH;
   return { x, y, paintW, paintH, visible: x >= -32 && x <= width + 32 && y >= -32 && y <= height + 32 };
 }
 
@@ -254,9 +247,8 @@ export class LivingBreckenridgeLayer {
     const twiW = smooth(-12, -3, sunAltDeg) * (1 - smooth(-2.5, 6, sunAltDeg));
     const nightW = 1 - smooth(-8, 1, sunAltDeg);
     const moonVis = smooth(2, 15, state.moonAltDeg ?? -10) * (state.moonFrac ?? 0) * nightW;
-    const lookUpMix = clamp01(state.lookUpMix ?? 0);
-    const landscapeAlpha = clamp01(1 - Math.max(0, (lookUpMix - 0.15) / 0.75));
-    const point = (uv: readonly [number, number]) => landscapePoint(camera, viewId, uv, lookUpMix);
+    const landscapeAlpha = state.painting.opacity;
+    const point = (uv: readonly [number, number]) => landscapePoint(camera, state.painting, uv);
     const addTarget = (
       id: string, kind: LivingHitTarget['kind'],
       p: { x: number; y: number; visible: boolean }, radiusPx: number,
@@ -876,7 +868,7 @@ export class LivingBreckenridgeLayer {
       }
     }
 
-    // 11. Subtle pet/landmark speech bubble using Hearthwood tokens (zero system-ui!)
+    // 11. Subtle pet/landmark speech bubble
     if (state.speechBubble && state.speechBubble.alpha > 0.02) {
       const speech = state.speechBubble;
       const bp = speech.uv
@@ -888,7 +880,7 @@ export class LivingBreckenridgeLayer {
       if (isVisible) {
         ctx.save();
         ctx.globalAlpha = state.speechBubble.alpha;
-        ctx.font = '500 13px "Space Grotesk Variable", "Space Grotesk", "Inter Variable", sans-serif';
+        ctx.font = '650 14px "Overpass Variable", sans-serif';
         const tw = ctx.measureText(state.speechBubble.text).width;
         const pw = Math.min(camera.width - 32, tw + 24);
         const ph = 30;

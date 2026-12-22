@@ -2,8 +2,10 @@
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
 import CommandPalette from '../components/CommandPalette.astro';
-import interFontURL from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import spaceGroteskFontURL from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
+import SiteFooter from '../components/SiteFooter.astro';
+import { ROADS } from '../data/roads';
+import giantFontURL from '@fontsource/gasoek-one/files/gasoek-one-latin-400-normal.woff2?url';
+import signFontURL from '@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2?url';
 
 interface Props {
   title?: string;
@@ -22,8 +24,8 @@ interface Props {
 const {
   title = "Tomfoolery",
   description = "Tom's personal hub — photos, collections, coffee, and whatever else.",
-  image = "/og.png",
-  imageAlt = "Tomfoolery — coffee, collections, old stories, and the sky over Texas.",
+  image = "/images/social/home.jpg",
+  imageAlt = "Tomfoolery in giant letters, standing in a painted ranch at sunset with lattes for its O's.",
   imageWidth = 1200,
   imageHeight = 630,
   contentType = 'website',
@@ -38,28 +40,10 @@ const {
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin);
 const imageURL = new URL(image, Astro.site ?? Astro.url.origin);
 
-const primaryNavItems = [
-  { href: '/now', label: 'now' },
-  { href: '/coffee', label: 'coffee' },
-  { href: '/pokemon', label: 'pokémon' },
-  { href: '/art', label: 'art' },
-  { href: '/projects', label: 'projects' },
-  { href: '/archive', label: 'archive' },
-  { href: '/game', label: 'play' },
-  { href: '/cafe', label: 'café' },
-  { href: '/about', label: 'about' },
-] as const;
-
-const mobileDirectItems = primaryNavItems.filter(
-  ({ href }) => href === '/now' || href === '/game',
-);
-const mobileIndexItems = primaryNavItems.filter(
-  ({ href }) => href !== '/now' && href !== '/game',
-);
 const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const isCurrent = (href: string) =>
   currentPath === href || (href !== '/' && currentPath.startsWith(`${href}/`));
-const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(href));
+const currentRoad = ROADS.find(({ href }) => isCurrent(href));
 ---
 
 <!doctype html>
@@ -67,7 +51,9 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, follow" />}
     <title>{title}</title>
@@ -103,18 +89,18 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageURL} />
     <meta name="twitter:image:alt" content={imageAlt} />
-    <meta name="theme-color" content="#FAF6EE" />
+    <meta name="theme-color" content="#D5EDFB" />
 
     <link
       rel="preload"
-      href={interFontURL}
+      href={giantFontURL}
       as="font"
       type="font/woff2"
       crossorigin
     />
     <link
       rel="preload"
-      href={spaceGroteskFontURL}
+      href={signFontURL}
       as="font"
       type="font/woff2"
       crossorigin
@@ -141,7 +127,7 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
             document.documentElement.dataset.skyTheme = t;
             var metaTheme = document.querySelector('meta[name="theme-color"]');
             if (metaTheme) {
-              metaTheme.setAttribute('content', t === 'night' ? '#11161F' : t === 'golden' ? '#F5EBDC' : '#FAF6EE');
+              metaTheme.setAttribute('content', t === 'night' ? '#0C1233' : t === 'golden' ? '#FBD3C2' : '#D5EDFB');
             }
           }
         } catch (e) {}
@@ -152,117 +138,51 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
   <body class="min-h-screen bg-canvas text-ink font-body antialiased">
     <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
     <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="glass-nav">
-      <div class="site-header">
-        <a
-          href="/"
-          class="site-wordmark font-display font-semibold tracking-tight text-lg flicker-hover"
-          aria-current={currentPath === '/' ? 'page' : undefined}
-        >
-          Tom<span class="gradient-text">foolery</span>
-        </a>
+    <header class="gantry">
+      <div class="gantry__truss" aria-hidden="true"></div>
+      <div class="gantry__row">
+        <div class="sign gantry__main">
+          <a href="/" class="wordmark" aria-label="Tomfoolery, home" aria-current={currentPath === '/' ? 'page' : undefined}
+          >T<img src="/images/coffee/discs/latte-rosetta-doorway-96.webp" alt="" width="96" height="96" />mf<img src="/images/coffee/discs/latte-art-bear-tulip-96.webp" alt="" width="96" height="96" /><img src="/images/coffee/discs/latte-heart-brown-cup-96.webp" alt="" width="96" height="96" />lery</a>
 
-        <nav class="site-nav site-nav--desktop" aria-label="Primary">
-          {primaryNavItems.map((item) => (
-            <a
-              href={item.href}
-              class="site-nav__link"
-              aria-current={isCurrent(item.href) ? 'page' : undefined}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-
-        <div class="site-nav-mobile">
-          <nav class="site-nav site-nav--mobile-direct" aria-label="Primary">
-            {mobileDirectItems.map((item) => (
-              <a
-                href={item.href}
-                class="site-nav__link"
-                aria-current={isCurrent(item.href) ? 'page' : undefined}
-              >
-                {item.label}
-              </a>
+          <nav class="site-nav site-nav--desktop" aria-label="Primary">
+            {ROADS.map((road) => (
+              <a href={road.href} class="site-nav__link" aria-current={isCurrent(road.href) ? 'page' : undefined}>{road.label}</a>
             ))}
           </nav>
 
-          <details
-            class="site-index"
-            data-has-current={currentMobileIndexItem ? 'true' : undefined}
-          >
-            <summary
-              aria-label={currentMobileIndexItem
-                ? `Site index, current page ${currentMobileIndexItem.label}`
-                : 'Site index'}
-            >index</summary>
-            <nav class="site-index__panel" aria-label="More pages">
-              {mobileIndexItems.map((item) => (
-                <a
-                  href={item.href}
-                  aria-current={isCurrent(item.href) ? 'page' : undefined}
-                >
-                  {item.label}
-                </a>
-              ))}
+          <button type="button" class="gantry__btn" data-cmd-open aria-label="Search and jump (⌘K)" title="Search and jump (⌘K)">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="6.6" cy="6.6" r="4.6"></circle><path d="m10.2 10.2 4 4"></path></svg>
+          </button>
+
+          <details class="site-index">
+            <summary aria-label={currentRoad ? `Menu, current page ${currentRoad.label}` : 'Menu'}>
+              <svg class="site-index__bars" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M1.5 3h13M1.5 8h13M1.5 13h13"></path></svg>
+              <svg class="site-index__close" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m2.5 2.5 11 11M13.5 2.5l-11 11"></path></svg>
+            </summary>
+            <nav class="sign site-index__panel" aria-label="Every page">
+              <ul class="mileage">
+                {ROADS.map((road) => (
+                  <li>
+                    <a href={road.href} aria-current={isCurrent(road.href) ? 'page' : undefined}>
+                      <span>{road.label}</span><span aria-label={`${road.count.toLocaleString('en-US')} ${road.what}`}>{road.count.toLocaleString('en-US')}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </nav>
           </details>
         </div>
 
-        <div class="site-tools">
-          <button
-            type="button"
-            class="site-tool-btn"
-            data-cmd-open
-            aria-label="Search and jump (⌘K)"
-            title="Search & jump (⌘K)"
-          ><span class="site-tool-btn__keys">⌘K</span><svg class="site-tool-btn__glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.25"></circle><path d="m10.25 10.25 3.5 3.5"></path></svg></button>
-          <button
-            type="button"
-            class="site-tool-btn"
-            data-sky-toggle
-            aria-label="Sky colors: paper. Click to switch."
-            title="Cycle atmosphere: Paper / Dusk / Night / Live Sky"
-          ><span data-sky-label>☀ paper</span><span class="sky-elev-readout" data-sky-elevation aria-live="off" aria-hidden="true"></span></button>
-        </div>
+        <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle aria-label="Sky colors: day. Click to switch." title="Change the time of day: day, dusk, night or the live Texas sky">
+          <span data-sky-label>☀ day</span><span class="sky-elev-readout" data-sky-elevation aria-live="off" aria-hidden="true"></span>
+        </button>
       </div>
     </header>
-    <main id="main-content" tabindex="-1" class="site-container py-8 md:py-9 relative z-10" transition:name="main-content" transition:animate="fade">
+    <main id="main-content" tabindex="-1" class="relative z-10" transition:name="main-content" transition:animate="fade">
       <slot />
     </main>
-    <footer class="site-container py-12 relative z-10">
-      <nav aria-label="Footer" class="footer-nav flex flex-wrap gap-x-5 gap-y-2 text-xs font-mono border-t border-line pt-6">
-        <a href="/" class="hover:text-ink transition-colors" aria-current={currentPath === '/' ? 'page' : undefined}>home</a>
-        {primaryNavItems.map((item) => (
-          <a
-            href={item.href}
-            class="hover:text-ink transition-colors"
-            aria-current={isCurrent(item.href) ? 'page' : undefined}
-          >
-            {item.label}
-          </a>
-        ))}
-        <a href="/rss.xml" class="hover:text-ink transition-colors">rss</a>
-      </nav>
-      <p class="mt-5 text-xs text-muted font-mono flex flex-wrap items-center gap-2">
-        <span>built with a little help from an AI, tended by hand</span>
-        <button
-          type="button"
-          class="colophon-easter-egg"
-          data-colophon-egg
-          aria-label="Inspect Breckenridge studio status"
-          title="Click for studio dispatch"
-        >✦</button>
-        <span class="colophon-easter-note" data-colophon-note aria-live="polite" hidden></span>
-        <button
-          type="button"
-          class="site-tool-btn ml-auto"
-          data-foley-toggle
-          aria-pressed="false"
-          title="Enable subtle procedural studio sound"
-        >🔇 studio sound: off</button>
-      </p>
-    </footer>
+    <SiteFooter currentPath={currentPath} />
 
     <CommandPalette />
 
@@ -330,11 +250,11 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
       }
 
       const COLOPHON_DISPATCHES = [
-        '· Scout is patrolling the yard 🐾',
-        '· Theo is asleep near the router 🐈',
-        '· Espresso machine: pre-heated ☕',
-        '· Approved by Joe Cool · Breckenridge, TX 🕶️',
-        '· Pip’s workshop instruments nominal 🧭',
+        'Scout is patrolling the yard.',
+        'Theo is asleep near the router.',
+        'The espresso machine is warm.',
+        'Joe Cool signed off on this.',
+        'Pip says every instrument looks fine.',
       ];
       let colophonIdx = 0;
 
@@ -352,21 +272,12 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
 
       function releaseMeadowFireflies() {
         const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const toast = document.createElement('div');
-        toast.textContent = '✨ Breckenridge fireflies released — Scout & Theo approve.';
-        toast.style.cssText =
-          'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);padding:10px 16px;' +
-          'border-radius:999px;background:rgba(17,22,31,0.92);color:#efe7d8;border:1px solid rgba(226,168,92,0.5);' +
-          'font-family:var(--font-mono);font-size:12px;z-index:9999;box-shadow:0 12px 30px rgba(0,0,0,0.35);' +
-          'opacity:0;transition:opacity 240ms ease;';
+        const toast = document.createElement('p');
+        toast.className = 'sign sign--yellow toast';
+        toast.setAttribute('role', 'status');
+        toast.textContent = 'Fireflies are out. Scout and Theo approve.';
         document.body.appendChild(toast);
-        requestAnimationFrame(() => {
-          toast.style.opacity = '1';
-        });
-        setTimeout(() => {
-          toast.style.opacity = '0';
-          setTimeout(() => toast.remove(), 260);
-        }, 3600);
+        setTimeout(() => toast.remove(), 4200);
 
         if (reduced) return;
 
@@ -427,9 +338,9 @@ const currentMobileIndexItem = mobileIndexItems.find(({ href }) => isCurrent(hre
         window.addEventListener('tomfoolery:fireflies', releaseMeadowFireflies);
 
         console.log(
-          '%c🌵 Howdy from Breckenridge, TX%c — Scout & Theo say hi. Try ↑↑↓↓←→←→BA anywhere on Tomfoolery.',
-          'background:#221A12;color:#FAF6EE;padding:4px 8px;border-radius:4px;font-weight:700;',
-          'color:#6F604A;font-family:monospace;'
+          '%cHowdy from Breckenridge, Texas%c Scout and Theo say hi. Try ↑↑↓↓←→←→BA anywhere.',
+          'background:#00684A;color:#fff;padding:4px 10px;border-radius:6px;font-weight:700;',
+          ''
         );
       }
 

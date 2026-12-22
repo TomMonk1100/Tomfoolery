@@ -1,0 +1,44 @@
+---
+/**
+ * One painted place with giant words standing behind its skyline. On the
+ * homepage the Sky Window usually paints the place itself, live, under the
+ * words; the still pictures here are for when it can't (yet).
+ */
+import GiantWord, { type Round } from '../GiantWord.astro';
+import { PLACES, type PlaceId } from '../../data/places';
+import { placeStyle, type Framing } from '../../lib/place-style';
+
+interface Props extends Framing {
+  place: PlaceId;
+  light?: 'day' | 'dusk' | 'night';
+  words: string;
+  lines?: readonly string[];
+  rounds?: readonly Round[];
+  /** Makes the words a heading with this id. Without it they are only a picture. */
+  heading?: string;
+  /** Which of the Sky Window's views this is, where one hour can have any of them. */
+  view?: string;
+}
+
+const { place, light, words, lines, rounds, heading, view, ...framing } = Astro.props;
+const spec = PLACES[place];
+---
+
+<div class="place__frame skyline" data-place={place} data-light={light} data-view={view} style={placeStyle(spec, words, framing)}>
+  <div class="place__sky skyline__still" aria-hidden="true"></div>
+  {spec.woven && <div class="place__land place__land--behind skyline__still" aria-hidden="true"></div>}
+  <div class="skyline__words">
+    {heading
+      ? <h2 class="place__title" id={heading} tabindex="-1"><GiantWord text={words} lines={lines} rounds={rounds} shared stagger /></h2>
+      : <div class="place__title" aria-hidden="true"><GiantWord text={words} lines={lines} rounds={rounds} shared stagger hush /></div>}
+  </div>
+  <div class:list={['place__land', spec.woven && 'place__land--woven', 'skyline__still']} aria-hidden="true"></div>
+  {spec.water && (
+    <div class="place__water skyline__water" aria-hidden="true">
+      <svg width="0" height="0"><filter id="ripple" x="-5%" width="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.11" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G" /></filter></svg>
+      <div class="place__mirror"><GiantWord text={words} lines={lines} rounds={rounds} hush /></div>
+    </div>
+  )}
+  <slot name="air" />
+  <div class="skyline__ground"><slot /></div>
+</div>

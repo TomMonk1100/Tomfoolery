@@ -3,11 +3,7 @@ title: "Lake Day"
 date: 2015-01-31
 ---
 
-It was a summer day in Texas. A few clouds lazily floated across the giant blue sky. The heat was immense — Texas summers never did mess around. We loaded up the car and slowly drove to the west. Songs played that reminded us of our youth. A sense of unsureness hung in the air, uncertain that the day would be what we all needed it to become. The dogs panted and waited restlessly in the car. They looked excitedly at all the sights and smells they had never experienced. We pulled into a beer barn and ordered a twelve pack and some ice for our cooler. Everything was set. The sun kept rising, making the day more unbearably hot and dry. That was what we wanted. We were going to the
-
-Lake
-
-.
+It was a summer day in Texas. A few clouds lazily floated across the giant blue sky. The heat was immense — Texas summers never did mess around. We loaded up the car and slowly drove to the west. Songs played that reminded us of our youth. A sense of unsureness hung in the air, uncertain that the day would be what we all needed it to become. The dogs panted and waited restlessly in the car. They looked excitedly at all the sights and smells they had never experienced. We pulled into a beer barn and ordered a twelve pack and some ice for our cooler. Everything was set. The sun kept rising, making the day more unbearably hot and dry. That was what we wanted. We were going to the Lake.
 
 This is one of my fondest memories. One of the days that you can replay in your mind with great adoration. I don’t want this blog post to be a lamentation of “I wish this was every day” or “I miss this.” That’s not the point. If it were every day it would lose the importance of the moment and become rote. If I missed it, then I would be a fool lingering for things that are long in the past. It was a day where everything lined up. Everything worked. I might be over embellishing it; my memories are 80% fiction. I don’t think that matters. The present is never here. Everything is just a manifestation of your mind. This is my recollection of a day I loved.
 

@@ -1,0 +1,55 @@
+---
+/** Notes, newest first: when, what, and the first lines. */
+import { longDate, noteDate, opening, type NoteEntry } from '../lib/notes';
+
+interface Props {
+  notes: readonly NoteEntry[];
+}
+
+const { notes } = Astro.props;
+/** Smaller copies of the pictures that have one. */
+const SMALL: Readonly<Record<string, string>> = { '/images/now-bats.webp': '/images/now-bats-640.webp' };
+---
+
+<ol class="note-list">
+  {notes.map((note) => {
+    const { image, title } = note.data;
+    const date = noteDate(note);
+    const where = note.collection === 'now' ? note.data.location : undefined;
+    return (
+      <li>
+        <a href={`/${note.collection}/${note.id}`} class:list={['entry', image && 'entry--pictured']}>
+          <span class="entry__when note">{[date && longDate(date), where].filter(Boolean).join(', ')}</span>
+          <span class="entry__words">
+            <h3 transition:name={`entry-title-${note.collection}-${note.id}`}>{title}</h3>
+            <span>{opening(note.body)}</span>
+          </span>
+          {image && (
+            <span class="polaroid entry__photo">
+              <img src={SMALL[image] ?? image} alt="" loading="lazy" decoding="async" transition:name={`entry-img-${note.collection}-${note.id}`} />
+            </span>
+          )}
+        </a>
+      </li>
+    );
+  })}
+</ol>
+
+<style>
+  .note-list { margin: 1.4rem 0 0; padding: 0; list-style: none; }
+  .note-list li + li { border-top: 2px solid var(--color-line); }
+  .entry { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 0.4rem 2rem; align-items: start; padding: 1.8rem 0 1.5rem; }
+  .entry--pictured { grid-template-columns: 13rem minmax(0, 1fr) 11rem; }
+  .entry__when { padding-top: 0.35rem; }
+  .entry h3 { font-size: clamp(1.5rem, 2.7vw, 2.25rem); font-weight: 820; line-height: 1.08; letter-spacing: -0.018em; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 0.11em; text-underline-offset: 0.16em; transition: text-decoration-color 160ms ease; }
+  .entry:hover h3, .entry:focus-visible h3 { text-decoration-color: var(--color-accent); }
+  .entry__words > span { display: block; max-width: 38rem; margin-top: 0.55rem; font-size: 1.12rem; line-height: 1.5; }
+  .entry__photo { display: block; padding: 0.5rem; rotate: -2.5deg; transition: rotate 300ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  .entry__photo img { aspect-ratio: 4 / 3; object-fit: cover; }
+  .entry:hover .entry__photo { rotate: 1.5deg; }
+
+  @media (max-width: 60rem) {
+    .entry, .entry--pictured { grid-template-columns: 1fr; }
+    .entry__photo { width: 12rem; margin-top: 0.8rem; }
+  }
+</style>

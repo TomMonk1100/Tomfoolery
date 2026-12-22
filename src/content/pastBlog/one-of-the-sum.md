@@ -5,31 +5,7 @@ date: 2016-02-05
 
 Lately I feel like a homebody. What’s that word for someone who doesn’t go outside? Agoraphobia. Now that I just googled it, sadly it seems to fit me. It’s always amazing that nothing is unique. Just lots of people dealing with similar circumstances. We are all just trying to survive. A sum of the whole. Tons of little things or events shape the way we are. How we react to situations and how we choose to live our collective life. I’m here to tell you about one of my things. Something that shaped me, in hopes of you understanding me slightly better.
 
-What I’m talking about is psoriasis. Google it if you want, but basically “A condition in which skin cells build up and form scales and itchy, dry patches,” and it affects 2%–4% of the human population. In history it has been called leprosy wrongly, but back then they didn’t know better. I’m just going to quote the Wikipedia page on it. “Individuals with psoriasis may feel self-conscious about their appearance and have a poor self-image that stems from fear of public rejection and psychosexual concerns. Psoriasis has been associated with low self-esteem and
-
-depression
-
-is more common among those with the condition.
-
-[4]
-
-People with psoriasis often feel prejudiced against due to the commonly held incorrect belief that psoriasis is contagious.
-
-[44]
-
-Psychological distress can lead to significant
-
-depression
-
-and
-
-social isolation
-
-; a high rate of
-
-thoughts about suicide
-
-has been associated with psoriasis.”
+What I’m talking about is psoriasis. Google it if you want, but basically “A condition in which skin cells build up and form scales and itchy, dry patches,” and it affects 2%–4% of the human population. In history it has been called leprosy wrongly, but back then they didn’t know better. I’m just going to quote the Wikipedia page on it. “Individuals with psoriasis may feel self-conscious about their appearance and have a poor self-image that stems from fear of public rejection and psychosexual concerns. Psoriasis has been associated with low self-esteem and depression is more common among those with the condition. People with psoriasis often feel prejudiced against due to the commonly held incorrect belief that psoriasis is contagious. Psychological distress can lead to significant depression and social isolation; a high rate of thoughts about suicide has been associated with psoriasis.”
 
 Ok, so now that you slightly know about it, let me tell you my experience. I think it was around puberty that I noticed something strange on my scalp. So I’m thinking 13–14 years old. It started as just a small spot but over time spread. For much of my youth it only ever existed on my scalp. It slowly moved down to my forehead though. That’s why, if you look at photos of me in my youth, I had long bangs that came down to my eyebrows that I kept neatly brushed forward to hide my forehead. It was something that was always on my mind. If someone could see it, what would they think?
 

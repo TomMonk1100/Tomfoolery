@@ -11,6 +11,12 @@
     transition: none !important;
     animation: none !important;
   }
+
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0.01ms !important;
+  }
 }
 
 /* 2. No-JS / Scripting Fallbacks */

@@ -1,0 +1,46 @@
+---
+/**
+ * The painted opening of a page: sky, giant title, landscape in front of it,
+ * and whatever stands in the foreground (a road sign, a drawing, the pets).
+ */
+import GiantWord, { type Round } from './GiantWord.astro';
+import { PLACES, type PlaceId } from '../data/places';
+import { placeStyle, type Framing } from '../lib/place-style';
+
+interface Props extends Framing {
+  place: PlaceId;
+  title: string;
+  /** How the title breaks on phones. */
+  lines?: readonly string[];
+  rounds?: readonly Round[];
+  height?: 'full' | 'tall' | 'medium' | 'short';
+  /** Holds this scene at one time of day. Leave it out to follow the page. */
+  light?: 'day' | 'dusk' | 'night';
+  class?: string;
+}
+
+const { place, title, lines, rounds, height = 'tall', light, class: className, ...framing } = Astro.props;
+const spec = PLACES[place];
+---
+
+<header class:list={['place', `place--${height}`, framing.size && 'place--wraps', className]} data-place={place} data-light={light} style={placeStyle(spec, title, framing)}>
+  <div class="place__stage">
+    <div class="place__frame">
+      <div class="place__sky" aria-hidden="true"></div>
+      <slot name="sky" />
+      {spec.woven && <div class="place__land place__land--behind" aria-hidden="true"></div>}
+      <h1 class="place__title"><GiantWord text={title} lines={lines} rounds={rounds} shared /></h1>
+      <div class:list={['place__land', spec.woven && 'place__land--woven']} aria-hidden="true"></div>
+      {spec.water && (
+        <div class="place__water" aria-hidden="true">
+          <svg width="0" height="0"><filter id="ripple" x="-5%" width="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.11" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G" /></filter></svg>
+          <slot name="water" />
+          <div class="place__mirror"><GiantWord text={title} lines={lines} rounds={rounds} hush /></div>
+        </div>
+      )}
+      <slot name="ground" />
+    </div>
+    <div class="place__front site-container"><slot /></div>
+    <div class="place__edge" aria-hidden="true"></div>
+  </div>
+</header>

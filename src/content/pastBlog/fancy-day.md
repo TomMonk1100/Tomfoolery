@@ -25,8 +25,4 @@ The concert was astounding, to say the least. To see so many people in such harm
 
 After that it was late and we retreated to Cafe Brazil, a go-to for after-show food. After parking and walking to the Cafe we passed a rowdy bar filled with college students. I watched them as they went along their night, talking loudly and enjoying their Saturday. Everyone, it seems, is looking for their night. Their night to get with friends and talk about the past and look for new adventures. I find with time that most great adventures have to be planned slightly and left with room for excitement. I also felt bad for the kids in that bar. That they would never know the day that I just had. The wonderful time I had in a suit with five other friends. I recommend you plan a day to just be fancy with some friends.
 
-Originally published at
-
-amuncie.eatprescott.com
-
-.
+Originally published at amuncie.eatprescott.com.

@@ -1,72 +1,49 @@
 ---
-// Generic detail page for any collection entry — /now/:slug,
-// /pokemon/:slug, /art/:slug. One template instead of near-duplicates;
-// renders whichever metadata fields a given entry actually has.
-import Layout from '../../layouts/Layout.astro';
-import EntryTrail from '../../components/EntryTrail.astro';
+/**
+ * One note from Now, Pokémon or Art. The title stands behind the skyline of
+ * the place its page belongs to. Only the details a note really has are shown.
+ */
 import { getCollection, render } from 'astro:content';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import Layout from '../../layouts/Layout.astro';
+import EntryTrail from '../../components/EntryTrail.astro';
+import Place from '../../components/Place.astro';
+import { PLACES, type PlaceId } from '../../data/places';
+import { emWidth } from '../../lib/giant';
+import { breakTitle, byNewest, longDate, type NoteCollection } from '../../lib/notes';
 import { stripMarkdown } from '../../utils/rss.utils';
 
 export async function getStaticPaths() {
-  const entryTime = (entry: { data: unknown }, collection: string) => {
-    const data = entry.data as { date?: Date; datePublished?: Date; dateAcquired?: Date };
-    const date = collection === 'pokemon' ? (data.datePublished ?? data.dateAcquired) : data.date;
-    return date?.valueOf() ?? Number.NEGATIVE_INFINITY;
-  };
-  const newestFirst = <T extends { id: string; data: unknown }>(
-    a: T,
-    b: T,
-    collection: string,
-  ) => {
-    const aTime = entryTime(a, collection);
-    const bTime = entryTime(b, collection);
-    if (aTime !== bTime) return aTime > bTime ? -1 : 1;
-    if (a.id === b.id) return 0;
-    return a.id < b.id ? 1 : -1;
-  };
-  const COLLECTIONS = ['now', 'pokemon', 'art'] as const;
   const paths = [];
-  for (const name of COLLECTIONS) {
-    const entries = (await getCollection(name)).sort((a, b) => newestFirst(a, b, name));
+  for (const collection of ['now', 'pokemon', 'art'] as const) {
+    const entries = (await getCollection(collection)).sort(byNewest);
     for (const [index, entry] of entries.entries()) {
       paths.push({
-        params: { collection: name, slug: entry.id },
-        props: {
-          entry,
-          collection: name,
-          newerEntry: entries[index - 1] ?? null,
-          olderEntry: entries[index + 1] ?? null,
-        },
+        params: { collection, slug: entry.id },
+        props: { entry, collection, newer: entries[index - 1] ?? null, older: entries[index + 1] ?? null },
       });
     }
   }
   return paths;
 }
 
-const { entry, collection, newerEntry, olderEntry } = Astro.props;
+const { entry, collection, newer, older } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data as Record<string, any>;
 
-const collectionLabel = {
-  now: 'Now',
-  pokemon: 'Pokémon',
-  art: 'Art',
-}[collection as 'now' | 'pokemon' | 'art'];
+const SECTIONS: Record<NoteCollection, { label: string; back: string; place: PlaceId; socialAlt: string; y: number; rise: number; left: number; room: number }> = {
+  // `left` and `room` are the stretch of sky a title can use without a tree or a tower swallowing it
+  now: { label: 'Now', back: 'Right now', place: 'lake', y: 0.487, rise: 0.68, left: 0.04, room: 0.92, socialAlt: 'Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
+  pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', y: 0.51, rise: 0.68, left: 0.04, room: 0.76, socialAlt: 'Pokémon in giant letters over a Texas ranch, with cards held up out of the grass.' },
+  art: { label: 'Art', back: 'The sketchbook', place: 'town', y: 0.225, rise: 1.24, left: 0.04, room: 0.92, socialAlt: 'Tom’s own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy.' },
+};
+const section = SECTIONS[collection];
 
-const socialImageAlt = {
-  now: 'The Tomfoolery Now journal, a current field note from Texas.',
-  pokemon: 'The Tomfoolery Pokémon collection, arranged like a warm editorial binder.',
-  art: 'The Tomfoolery art shelf, gathering hand-drawn work and visual experiments.',
-}[collection as 'now' | 'pokemon' | 'art'];
-
-const contextualLinks = collection === 'now'
+const contextLinks = collection === 'now'
   ? [
       { href: '/', label: 'Live almanac', note: 'weather, light, moon, and sky' },
-      ...(d.tag === 'coffee'
-        ? [{ href: '/coffee', label: 'Coffee gallery', note: 'the ritual in pictures' }]
-        : []),
+      ...(d.tag === 'coffee' ? [{ href: '/coffee', label: 'Coffee gallery', note: 'the ritual in pictures' }] : []),
     ]
   : collection === 'art'
     ? [
@@ -79,10 +56,6 @@ const contextualLinks = collection === 'now'
         { href: '/coffee', label: 'Coffee gallery', note: 'the morning collection' },
       ];
 
-function fmt(date: Date) {
-  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-}
-
 function buildMetaDescription(body: string | undefined, fallback: string, maxLength = 150): string {
   const plain = stripMarkdown(body);
   if (!plain) return fallback;
@@ -92,6 +65,7 @@ function buildMetaDescription(body: string | undefined, fallback: string, maxLen
   return `${boundary || plain.slice(0, maxLength).trimEnd()}…`;
 }
 
+/** Width and height from the file itself, so the page holds the space before the picture arrives. */
 function readImageDimensions(src: string | undefined): { width: number; height: number } | null {
   if (!src || !src.startsWith('/')) return null;
   try {
@@ -135,130 +109,92 @@ function readImageDimensions(src: string | undefined): { width: number; height: 
 }
 
 const description = buildMetaDescription(entry.body, d.title);
-const imageDimensions = readImageDimensions(d.image);
-const hasMeta = Boolean(
-  d.date || d.datePublished || d.dateAcquired || d.location || d.tag || d.set || d.category || d.grade
-);
+const picture = readImageDimensions(d.image);
+
+const CATEGORIES: Record<string, string> = { 'coffee-art': 'Coffee art', 'hand-drawn': 'Hand drawn', 'ai-art': 'AI art' };
+const facts = [
+  d.date && longDate(d.date),
+  d.datePublished && `Posted ${longDate(d.datePublished)}`,
+  d.dateAcquired && `Acquired ${longDate(d.dateAcquired)}`,
+  d.location,
+  d.tag && `Filed under ${d.tag}`,
+  d.set,
+  d.category && (CATEGORIES[d.category] ?? d.category),
+  d.grade,
+].filter(Boolean);
+
+// Letters about the same height on every note. A title too long for one line at that size takes two.
+const em = emWidth(d.title);
+const oneLine = em * 0.108 <= section.room;
+const width = oneLine ? em * 0.108 : section.room;
+const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em);
 ---
 
 <Layout
   title={`${d.title} — Tomfoolery`}
   description={description}
-  image={`/images/social/${collection}.png`}
-  imageAlt={socialImageAlt}
+  image={`/images/social/${collection}.jpg`}
+  imageAlt={section.socialAlt}
   contentType="article"
   publishedTime={d.datePublished ?? d.date ?? d.dateAcquired}
 >
-  <article class="editorial-page editorial-detail">
-  <a href={`/${collection}`} class="editorial-detail__back">← {collectionLabel}</a>
-  <header class="editorial-detail__head">
-  <h1 transition:name={`entry-title-${collection}-${entry.id}`}>{d.title}</h1>
-  {hasMeta && (
-    <p class="editorial-detail__meta">
-      {d.date && <span class="editorial-detail__meta-primary">{fmt(new Date(d.date))}</span>}
-      {d.datePublished && <span class="editorial-detail__meta-primary">Posted {fmt(new Date(d.datePublished))}</span>}
-      {d.dateAcquired && (
-        <span class={d.datePublished ? undefined : 'editorial-detail__meta-primary'}>
-          {d.datePublished ? `Acquired ${fmt(new Date(d.dateAcquired))}` : fmt(new Date(d.dateAcquired))}
-        </span>
-      )}
-      {d.location && <span>{d.location}</span>}
-      {d.tag && <span class="badge-signal">{d.tag}</span>}
-      {d.set && <span>{d.set}</span>}
-      {d.category && <span>{d.category}</span>}
-      {d.grade && <span class="badge-signal">{d.grade}</span>}
-    </p>
-  )}
+  <article>
+    <Place
+      place={section.place}
+      title={d.title}
+      lines={breakTitle(d.title)}
+      rounds={[{ kind: section.place === 'lake' ? 'sky' : section.place === 'ranch' ? 'foil' : 'letter' }]}
+      x={section.left + (section.room - width) / 2}
+      w={width}
+      size={size}
+      y={section.y}
+      yPhone={section.place === 'town' ? 0.165 : PLACES[section.place].horizon + 0.017}
+      rise={section.rise}
+      height="medium"
+    >
+      <a class="btn btn--brown back" href={`/${collection}`}>← {section.back}</a>
+    </Place>
 
-  </header>
-  {d.image && (
-    <img
-      src={d.image}
-      alt={d.imageAlt ?? d.title}
-      width={imageDimensions?.width}
-      height={imageDimensions?.height}
-      class="editorial-detail__image"
-      loading="eager"
-      decoding="async"
-      fetchpriority="high"
-      transition:name={`entry-img-${collection}-${entry.id}`}
-    />
-  )}
+    <div class="site-container">
+      <div class:list={['note-page', d.image && 'note-page--pictured']}>
+        <div>
+          <h2 class="sr-only" transition:name={`entry-title-${collection}-${entry.id}`}>{d.title}</h2>
+          {facts.length > 0 && <p class="note">{facts.join(', ')}</p>}
+          <div class="prose"><Content /></div>
+        </div>
+        {d.image && (
+          <div class="polaroid">
+            <img
+              src={d.image}
+              alt={d.imageAlt ?? d.title}
+              width={picture?.width}
+              height={picture?.height}
+              decoding="async"
+              fetchpriority="high"
+              transition:name={`entry-img-${collection}-${entry.id}`}
+            />
+          </div>
+        )}
+      </div>
 
-  <div class="editorial-detail__prose prose-body">
-    <Content />
-  </div>
-
-  <EntryTrail
-    ariaLabel={`More from ${collectionLabel}`}
-    newer={newerEntry ? {
-      href: `/${collection}/${newerEntry.id}`,
-      eyebrow: `Newer in ${collectionLabel}`,
-      title: newerEntry.data.title,
-    } : null}
-    older={olderEntry ? {
-      href: `/${collection}/${olderEntry.id}`,
-      eyebrow: `Older in ${collectionLabel}`,
-      title: olderEntry.data.title,
-    } : null}
-    contextLinks={contextualLinks}
-  />
+      <EntryTrail
+        ariaLabel={`More from ${section.label}`}
+        newer={newer && { href: `/${collection}/${newer.id}`, eyebrow: `Newer in ${section.label}`, title: newer.data.title }}
+        older={older && { href: `/${collection}/${older.id}`, eyebrow: `Older in ${section.label}`, title: older.data.title }}
+        contextLinks={contextLinks}
+      />
+    </div>
   </article>
 </Layout>
 
 <style>
-  .editorial-detail__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding-block: 0.2rem;
-    transition: color 160ms ease;
-  }
-  .editorial-detail__back:hover {
-    color: var(--color-ink);
-  }
-  .editorial-detail__back:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 4px;
-    border-radius: var(--radius-md);
-  }
-  .editorial-detail__meta {
-    margin-top: 1.35rem;
-    padding: 0.65rem 0.9rem;
-    align-items: center;
-    gap: 0.45rem 0.9rem;
-    background: color-mix(in srgb, var(--color-surface) 84%, transparent);
-    border: 1px solid var(--color-line);
-    border-left: 2px solid var(--color-accent);
-    border-radius: var(--radius-md);
-    font-size: 0.72rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .editorial-detail__meta-primary {
-    color: var(--color-ink);
-    font-weight: 550;
-  }
-  .editorial-detail__meta .badge-signal {
-    padding: 0.14rem 0.5rem;
-    border: 1px solid rgba(var(--color-signal-rgb), 0.4);
-    border-radius: var(--radius-md);
-    background: rgba(var(--color-signal-rgb), 0.1);
-    color: var(--color-signal-ink);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-  }
-  .editorial-detail__image {
-    height: auto;
-    border-color: var(--color-surface);
-    border-radius: var(--radius-md);
-    outline: 1px solid var(--color-line);
-  }
-  .editorial-detail__image:not([width]) {
-    aspect-ratio: 4 / 3;
-    object-fit: cover;
-  }
-  :global(:root[data-sky-theme="night"]) .editorial-detail__image {
-    box-shadow: 0 20px 48px -28px rgba(34, 26, 18, 0.75);
+  .back { position: absolute; bottom: 3.6rem; left: var(--site-pad-x); }
+  .note-page { display: grid; gap: 2rem clamp(2rem, 6vw, 6rem); padding-top: clamp(2rem, 4vw, 3.5rem); }
+  .note-page .prose { margin-top: 1rem; font-size: clamp(1.16rem, 1.5vw, 1.34rem); }
+  .polaroid { padding-bottom: 0.85rem; align-self: start; }
+
+  @media (min-width: 60rem) {
+    .note-page--pictured { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
+    .polaroid { position: relative; z-index: 2; margin-top: -9rem; rotate: 1.6deg; }
   }
 </style>

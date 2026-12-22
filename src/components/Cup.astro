@@ -1,0 +1,45 @@
+---
+/** One latte, seen from straight above, in a cup of its own colour. */
+import type { CoffeePhoto } from '../data/coffee';
+
+interface Props {
+  photo: CoffeePhoto;
+  index: number;
+  total: number;
+}
+
+const { photo, index, total } = Astro.props;
+// A steady pseudo-random scatter, so the cups look set down by hand.
+const scatter = (salt: number) => {
+  const n = Math.sin((index + 1) * 12.9898 + salt * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+};
+const turn = Math.round(-70 + scatter(1) * 150);
+const jx = ((scatter(2) - 0.5) * 0.08).toFixed(3);
+const jy = ((scatter(3) - 0.5) * 0.08).toFixed(3);
+---
+
+<li
+  class="cup"
+  data-cup={index}
+  data-mug={photo.mug}
+  data-categories={photo.categories.join(',')}
+  style={`--i:${index};--turn:${turn}deg;--jx:${jx};--jy:${jy}`}
+>
+  <button type="button" data-cup-open={index} aria-label={`Open photo ${index + 1} of ${total}: ${photo.caption}`}>
+    <span class="cup__handle" aria-hidden="true"></span>
+    <span class="cup__rim">
+      <img
+        src={photo.disc.replace('.webp', '-240.webp')}
+        srcset={`${photo.disc.replace('.webp', '-240.webp')} 240w, ${photo.disc} 480w`}
+        sizes="(min-width: 1100px) 11rem, (min-width: 640px) 22vw, 42vw"
+        alt=""
+        width="240"
+        height="240"
+        loading={index < 14 ? 'eager' : 'lazy'}
+        decoding="async"
+      />
+    </span>
+  </button>
+  <span class="cup__caption note" aria-hidden="true">{photo.caption}</span>
+</li>

@@ -278,8 +278,8 @@ export function playChime(): void {
 function syncToggleButtons(enabled: boolean) {
   document.querySelectorAll<HTMLButtonElement>('[data-foley-toggle]').forEach((btn) => {
     btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
-    btn.textContent = enabled ? '🔊 studio sound: on' : '🔇 studio sound: off';
-    btn.title = enabled ? 'Mute procedural studio foley' : 'Enable subtle procedural studio sound';
+    btn.textContent = enabled ? 'Sound: on' : 'Sound: off';
+    btn.title = enabled ? 'Turn off the small sounds things make' : 'Let things on the site make small sounds';
   });
 }
 

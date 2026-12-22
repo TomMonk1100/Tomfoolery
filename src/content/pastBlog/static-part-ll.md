@@ -1,5 +1,5 @@
 ---
-title: "Static — part ll"
+title: "Static — part II"
 date: 2016-11-14
 ---
 

@@ -1,209 +1,174 @@
 ---
+import { getCollection } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
-import EntryTrail from '../../components/EntryTrail.astro';
 import ChaosRisingTracker from '../../components/ChaosRisingTracker.astro';
 import CollectionVault from '../../components/CollectionVault.astro';
+import Cutout from '../../components/Cutout.astro';
+import EntryTrail from '../../components/EntryTrail.astro';
+import NoteList from '../../components/NoteList.astro';
+import PhotoViewer from '../../components/PhotoViewer.astro';
+import Place from '../../components/Place.astro';
+import RoadShield from '../../components/RoadShield.astro';
 import vault from '../../data/collection-vault.json';
 import cardImages from '../../data/card-images.json';
+import { CARD_PHOTOS } from '../../data/card-photos';
+import { byNewest } from '../../lib/notes';
 
-const handPhotos = [
-  { src: "/images/pokemon/pokemon-alakazam-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-alakazam-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-alakazam-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "An Alakazam ex Pok\u00e9mon card held in hand.", caption: "Alakazam ex, in hand." },
-  { src: "/images/pokemon/pokemon-ampharos-in-hand.webp", srcset: "/images/pokemon/pokemon-ampharos-in-hand-640.webp 480w, /images/pokemon/pokemon-ampharos-in-hand.webp 1200w", width: 1200, height: 1600, alt: "An Ampharos Pok\u00e9mon card held in hand.", caption: "Ampharos, in hand." },
-  { src: "/images/pokemon/pokemon-biancas-devotion-in-hand.webp", srcset: "/images/pokemon/pokemon-biancas-devotion-in-hand-640.webp 480w, /images/pokemon/pokemon-biancas-devotion-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Bianca's Devotion Pok\u00e9mon card held in hand.", caption: "Bianca's Devotion, in hand." },
-  { src: "/images/pokemon/pokemon-bombirdier-in-hand.webp", srcset: "/images/pokemon/pokemon-bombirdier-in-hand-640.webp 480w, /images/pokemon/pokemon-bombirdier-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Bombirdier Pok\u00e9mon card held in hand.", caption: "Bombirdier, in hand." },
-  { src: "/images/pokemon/pokemon-buzzwole-gx-in-hand.webp", srcset: "/images/pokemon/pokemon-buzzwole-gx-in-hand-640.webp 480w, /images/pokemon/pokemon-buzzwole-gx-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Buzzwole GX Pok\u00e9mon card held in hand.", caption: "Buzzwole GX, in hand." },
-  { src: "/images/pokemon/pokemon-card-back-in-hand-2.webp", srcset: "/images/pokemon/pokemon-card-back-in-hand-2-640.webp 480w, /images/pokemon/pokemon-card-back-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "The back of a Pok\u00e9mon card, held in hand.", caption: "Card back, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-card-back-in-hand.webp", srcset: "/images/pokemon/pokemon-card-back-in-hand-640.webp 480w, /images/pokemon/pokemon-card-back-in-hand.webp 1200w", width: 1200, height: 1600, alt: "The back of a Pok\u00e9mon card, held in hand.", caption: "Card back, in hand." },
-  { src: "/images/pokemon/pokemon-charizard-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-charizard-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-charizard-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Charizard ex Pok\u00e9mon card held in hand.", caption: "Charizard ex, in hand." },
-  { src: "/images/pokemon/pokemon-charmeleon-shiny-in-hand.webp", srcset: "/images/pokemon/pokemon-charmeleon-shiny-in-hand-640.webp 480w, /images/pokemon/pokemon-charmeleon-shiny-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Charmeleon (shiny) Pok\u00e9mon card held in hand.", caption: "Charmeleon (shiny), in hand." },
-  { src: "/images/pokemon/pokemon-cinccino-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-cinccino-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-cinccino-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Cinccino ex Pok\u00e9mon card held in hand.", caption: "Cinccino ex, in hand." },
-  { src: "/images/pokemon/pokemon-clefairy-in-hand.webp", srcset: "/images/pokemon/pokemon-clefairy-in-hand-640.webp 480w, /images/pokemon/pokemon-clefairy-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Clefairy Pok\u00e9mon card held in hand.", caption: "Clefairy, in hand." },
-  { src: "/images/pokemon/pokemon-crobat-in-hand.webp", srcset: "/images/pokemon/pokemon-crobat-in-hand-640.webp 480w, /images/pokemon/pokemon-crobat-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Crobat Pok\u00e9mon card held in hand.", caption: "Crobat, in hand." },
-  { src: "/images/pokemon/pokemon-dark-slowbro-in-hand.webp", srcset: "/images/pokemon/pokemon-dark-slowbro-in-hand-640.webp 480w, /images/pokemon/pokemon-dark-slowbro-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Dark Slowbro Pok\u00e9mon card held in hand.", caption: "Dark Slowbro, in hand." },
-  { src: "/images/pokemon/pokemon-dark-tyranitar-in-hand.webp", srcset: "/images/pokemon/pokemon-dark-tyranitar-in-hand-640.webp 480w, /images/pokemon/pokemon-dark-tyranitar-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Dark Tyranitar Pok\u00e9mon card held in hand.", caption: "Dark Tyranitar, in hand." },
-  { src: "/images/pokemon/pokemon-dark-wartortle-in-hand.webp", srcset: "/images/pokemon/pokemon-dark-wartortle-in-hand-640.webp 480w, /images/pokemon/pokemon-dark-wartortle-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Dark Wartortle Pok\u00e9mon card held in hand.", caption: "Dark Wartortle, in hand." },
-  { src: "/images/pokemon/pokemon-diancie-in-hand.webp", srcset: "/images/pokemon/pokemon-diancie-in-hand-640.webp 480w, /images/pokemon/pokemon-diancie-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Diancie Pok\u00e9mon card held in hand.", caption: "Diancie, in hand." },
-  { src: "/images/pokemon/pokemon-drifloon-in-hand.webp", srcset: "/images/pokemon/pokemon-drifloon-in-hand-640.webp 480w, /images/pokemon/pokemon-drifloon-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Drifloon Pok\u00e9mon card held in hand.", caption: "Drifloon, in hand." },
-  { src: "/images/pokemon/pokemon-eevee-in-hand-2.webp", srcset: "/images/pokemon/pokemon-eevee-in-hand-2-640.webp 480w, /images/pokemon/pokemon-eevee-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "An Eevee Pok\u00e9mon card held in hand.", caption: "Eevee, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-eevee-in-hand.webp", srcset: "/images/pokemon/pokemon-eevee-in-hand-640.webp 480w, /images/pokemon/pokemon-eevee-in-hand.webp 1200w", width: 1200, height: 1600, alt: "An Eevee Pok\u00e9mon card held in hand.", caption: "Eevee, in hand." },
-  { src: "/images/pokemon/pokemon-espeon-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-espeon-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-espeon-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "An Espeon ex Pok\u00e9mon card held in hand.", caption: "Espeon ex, in hand." },
-  { src: "/images/pokemon/pokemon-fennekin-in-hand.webp", srcset: "/images/pokemon/pokemon-fennekin-in-hand-640.webp 480w, /images/pokemon/pokemon-fennekin-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Fennekin Pok\u00e9mon card held in hand.", caption: "Fennekin, in hand." },
-  { src: "/images/pokemon/pokemon-fezandipiti-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-fezandipiti-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-fezandipiti-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Fezandipiti ex Pok\u00e9mon card held in hand.", caption: "Fezandipiti ex, in hand." },
-  { src: "/images/pokemon/pokemon-flaaffy-in-hand.webp", srcset: "/images/pokemon/pokemon-flaaffy-in-hand-640.webp 480w, /images/pokemon/pokemon-flaaffy-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Flaaffy Pok\u00e9mon card held in hand.", caption: "Flaaffy, in hand." },
-  { src: "/images/pokemon/pokemon-frogadier-in-hand.webp", srcset: "/images/pokemon/pokemon-frogadier-in-hand-640.webp 480w, /images/pokemon/pokemon-frogadier-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Frogadier Pok\u00e9mon card held in hand.", caption: "Frogadier, in hand." },
-  { src: "/images/pokemon/pokemon-gastly-in-hand.webp", srcset: "/images/pokemon/pokemon-gastly-in-hand-640.webp 480w, /images/pokemon/pokemon-gastly-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Gastly Pok\u00e9mon card held in hand.", caption: "Gastly, in hand." },
-  { src: "/images/pokemon/pokemon-gengar-ex-in-hand-2.webp", srcset: "/images/pokemon/pokemon-gengar-ex-in-hand-2-640.webp 504w, /images/pokemon/pokemon-gengar-ex-in-hand-2.webp 1161w", width: 1161, height: 1475, alt: "A Gengar ex Pok\u00e9mon card held in hand.", caption: "Gengar ex, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-gengar-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-gengar-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-gengar-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Gengar ex Pok\u00e9mon card held in hand.", caption: "Gengar ex, in hand." },
-  { src: "/images/pokemon/pokemon-gholdengo-in-hand.webp", srcset: "/images/pokemon/pokemon-gholdengo-in-hand-640.webp 480w, /images/pokemon/pokemon-gholdengo-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Gholdengo Pok\u00e9mon card held in hand.", caption: "Gholdengo, in hand." },
-  { src: "/images/pokemon/pokemon-iron-hands-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-iron-hands-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-iron-hands-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "An Iron Hands ex Pok\u00e9mon card held in hand.", caption: "Iron Hands ex, in hand." },
-  { src: "/images/pokemon/pokemon-iron-hands-ex-sir-in-hand.webp", srcset: "/images/pokemon/pokemon-iron-hands-ex-sir-in-hand-640.webp 480w, /images/pokemon/pokemon-iron-hands-ex-sir-in-hand.webp 1200w", width: 1200, height: 1600, alt: "An Iron Hands ex, SIR Pok\u00e9mon card held in hand.", caption: "Iron Hands ex, SIR, in hand." },
-  { src: "/images/pokemon/pokemon-jirachi-ex-in-hand-2.webp", srcset: "/images/pokemon/pokemon-jirachi-ex-in-hand-2-640.webp 480w, /images/pokemon/pokemon-jirachi-ex-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Jirachi ex Pok\u00e9mon card held in hand.", caption: "Jirachi ex, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-jirachi-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-jirachi-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-jirachi-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Jirachi ex Pok\u00e9mon card held in hand.", caption: "Jirachi ex, in hand." },
-  { src: "/images/pokemon/pokemon-lapras-in-hand.webp", srcset: "/images/pokemon/pokemon-lapras-in-hand-640.webp 480w, /images/pokemon/pokemon-lapras-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Lapras Pok\u00e9mon card held in hand.", caption: "Lapras, in hand." },
-  { src: "/images/pokemon/pokemon-leafeon-vstar-in-hand.webp", srcset: "/images/pokemon/pokemon-leafeon-vstar-in-hand-640.webp 480w, /images/pokemon/pokemon-leafeon-vstar-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Leafeon VSTAR Pok\u00e9mon card held in hand.", caption: "Leafeon VSTAR, in hand." },
-  { src: "/images/pokemon/pokemon-lugia-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-lugia-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-lugia-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Lugia ex Pok\u00e9mon card held in hand.", caption: "Lugia ex, in hand." },
-  { src: "/images/pokemon/pokemon-master-ball-in-hand.webp", srcset: "/images/pokemon/pokemon-master-ball-in-hand-640.webp 480w, /images/pokemon/pokemon-master-ball-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Master Ball Pok\u00e9mon card held in hand.", caption: "Master Ball, in hand." },
-  { src: "/images/pokemon/pokemon-maushold-in-hand.webp", srcset: "/images/pokemon/pokemon-maushold-in-hand-640.webp 480w, /images/pokemon/pokemon-maushold-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Maushold Pok\u00e9mon card held in hand.", caption: "Maushold, in hand." },
-  { src: "/images/pokemon/pokemon-mega-emboar-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-emboar-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-emboar-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Emboar ex Pok\u00e9mon card held in hand.", caption: "Mega Emboar ex, in hand." },
-  { src: "/images/pokemon/pokemon-mega-floette-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-floette-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-floette-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Floette ex Pok\u00e9mon card held in hand.", caption: "Mega Floette ex, in hand." },
-  { src: "/images/pokemon/pokemon-mega-gardevoir-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-gardevoir-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-gardevoir-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Gardevoir Pok\u00e9mon card held in hand.", caption: "Mega Gardevoir, in hand." },
-  { src: "/images/pokemon/pokemon-mega-golurk-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-golurk-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-golurk-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Golurk ex Pok\u00e9mon card held in hand.", caption: "Mega Golurk ex, in hand." },
-  { src: "/images/pokemon/pokemon-mega-greninja-ex-in-hand-2.webp", srcset: "/images/pokemon/pokemon-mega-greninja-ex-in-hand-2-640.webp 480w, /images/pokemon/pokemon-mega-greninja-ex-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Mega Greninja ex Pok\u00e9mon card held in hand.", caption: "Mega Greninja ex, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-mega-greninja-ex-in-hand-3.webp", srcset: "/images/pokemon/pokemon-mega-greninja-ex-in-hand-3-640.webp 480w, /images/pokemon/pokemon-mega-greninja-ex-in-hand-3.webp 1200w", width: 1200, height: 1600, alt: "A Mega Greninja ex Pok\u00e9mon card held in hand.", caption: "Mega Greninja ex, in hand \u2014 take 3." },
-  { src: "/images/pokemon/pokemon-mega-greninja-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-greninja-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-greninja-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Greninja ex Pok\u00e9mon card held in hand.", caption: "Mega Greninja ex, in hand." },
-  { src: "/images/pokemon/pokemon-mega-greninja-gold-in-hand-2.webp", srcset: "/images/pokemon/pokemon-mega-greninja-gold-in-hand-2-640.webp 480w, /images/pokemon/pokemon-mega-greninja-gold-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Mega Greninja (gold) Pok\u00e9mon card held in hand.", caption: "Mega Greninja (gold), in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-mega-greninja-gold-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-greninja-gold-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-greninja-gold-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Greninja (gold) Pok\u00e9mon card held in hand.", caption: "Mega Greninja (gold), in hand." },
-  { src: "/images/pokemon/pokemon-mega-meganium-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-meganium-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-meganium-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Meganium ex Pok\u00e9mon card held in hand.", caption: "Mega Meganium ex, in hand." },
-  { src: "/images/pokemon/pokemon-mega-sharpedo-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mega-sharpedo-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mega-sharpedo-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mega Sharpedo ex Pok\u00e9mon card held in hand.", caption: "Mega Sharpedo ex, in hand." },
-  { src: "/images/pokemon/pokemon-meowth-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-meowth-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-meowth-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Meowth ex Pok\u00e9mon card held in hand.", caption: "Meowth ex, in hand." },
-  { src: "/images/pokemon/pokemon-meowth-in-hand.webp", srcset: "/images/pokemon/pokemon-meowth-in-hand-640.webp 480w, /images/pokemon/pokemon-meowth-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Meowth Pok\u00e9mon card held in hand.", caption: "Meowth, in hand." },
-  { src: "/images/pokemon/pokemon-metang-in-hand.webp", srcset: "/images/pokemon/pokemon-metang-in-hand-640.webp 480w, /images/pokemon/pokemon-metang-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Metang Pok\u00e9mon card held in hand.", caption: "Metang, in hand." },
-  { src: "/images/pokemon/pokemon-mew-ex-in-hand-2.webp", srcset: "/images/pokemon/pokemon-mew-ex-in-hand-2-640.webp 480w, /images/pokemon/pokemon-mew-ex-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Mew ex Pok\u00e9mon card held in hand.", caption: "Mew ex, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-mew-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mew-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mew-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mew ex Pok\u00e9mon card held in hand.", caption: "Mew ex, in hand." },
-  { src: "/images/pokemon/pokemon-mewtwo-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-mewtwo-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-mewtwo-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mewtwo ex Pok\u00e9mon card held in hand.", caption: "Mewtwo ex, in hand." },
-  { src: "/images/pokemon/pokemon-mimikyu-in-hand.webp", srcset: "/images/pokemon/pokemon-mimikyu-in-hand-640.webp 480w, /images/pokemon/pokemon-mimikyu-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Mimikyu Pok\u00e9mon card held in hand.", caption: "Mimikyu, in hand." },
-  { src: "/images/pokemon/pokemon-morpeko-ex-in-hand-2.webp", srcset: "/images/pokemon/pokemon-morpeko-ex-in-hand-2-640.webp 480w, /images/pokemon/pokemon-morpeko-ex-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Morpeko ex Pok\u00e9mon card held in hand.", caption: "Morpeko ex, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-morpeko-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-morpeko-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-morpeko-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Morpeko ex Pok\u00e9mon card held in hand.", caption: "Morpeko ex, in hand." },
-  { src: "/images/pokemon/pokemon-morpeko-in-hand.webp", srcset: "/images/pokemon/pokemon-morpeko-in-hand-640.webp 480w, /images/pokemon/pokemon-morpeko-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Morpeko Pok\u00e9mon card held in hand.", caption: "Morpeko, in hand." },
-  { src: "/images/pokemon/pokemon-nidorina-in-hand.webp", srcset: "/images/pokemon/pokemon-nidorina-in-hand-640.webp 480w, /images/pokemon/pokemon-nidorina-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Nidorina Pok\u00e9mon card held in hand.", caption: "Nidorina, in hand." },
-  { src: "/images/pokemon/pokemon-ninetales-in-hand-2.webp", srcset: "/images/pokemon/pokemon-ninetales-in-hand-2-640.webp 480w, /images/pokemon/pokemon-ninetales-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Ninetales Pok\u00e9mon card held in hand.", caption: "Ninetales, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-ninetales-in-hand-3.webp", srcset: "/images/pokemon/pokemon-ninetales-in-hand-3-640.webp 480w, /images/pokemon/pokemon-ninetales-in-hand-3.webp 1200w", width: 1200, height: 1600, alt: "A Ninetales Pok\u00e9mon card held in hand.", caption: "Ninetales, in hand \u2014 take 3." },
-  { src: "/images/pokemon/pokemon-ninetales-in-hand.webp", srcset: "/images/pokemon/pokemon-ninetales-in-hand-640.webp 480w, /images/pokemon/pokemon-ninetales-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Ninetales Pok\u00e9mon card held in hand.", caption: "Ninetales, in hand." },
-  { src: "/images/pokemon/pokemon-octillery-in-hand.webp", srcset: "/images/pokemon/pokemon-octillery-in-hand-640.webp 480w, /images/pokemon/pokemon-octillery-in-hand.webp 1200w", width: 1200, height: 1600, alt: "An Octillery Pok\u00e9mon card held in hand.", caption: "Octillery, in hand." },
-  { src: "/images/pokemon/pokemon-pikachu-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-pikachu-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-pikachu-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Pikachu ex Pok\u00e9mon card held in hand.", caption: "Pikachu ex, in hand." },
-  { src: "/images/pokemon/pokemon-pikachu-in-hand-2.webp", srcset: "/images/pokemon/pokemon-pikachu-in-hand-2-640.webp 480w, /images/pokemon/pokemon-pikachu-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Pikachu Pok\u00e9mon card held in hand.", caption: "Pikachu, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-pikachu-in-hand.webp", srcset: "/images/pokemon/pokemon-pikachu-in-hand-640.webp 480w, /images/pokemon/pokemon-pikachu-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Pikachu Pok\u00e9mon card held in hand.", caption: "Pikachu, in hand." },
-  { src: "/images/pokemon/pokemon-primarina-in-hand.webp", srcset: "/images/pokemon/pokemon-primarina-in-hand-640.webp 480w, /images/pokemon/pokemon-primarina-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Primarina Pok\u00e9mon card held in hand.", caption: "Primarina, in hand." },
-  { src: "/images/pokemon/pokemon-raging-bolt-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-raging-bolt-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-raging-bolt-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Raging Bolt ex Pok\u00e9mon card held in hand.", caption: "Raging Bolt ex, in hand." },
-  { src: "/images/pokemon/pokemon-sandy-shocks-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-sandy-shocks-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-sandy-shocks-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Sandy Shocks ex Pok\u00e9mon card held in hand.", caption: "Sandy Shocks ex, in hand." },
-  { src: "/images/pokemon/pokemon-scorbunny-in-hand.webp", srcset: "/images/pokemon/pokemon-scorbunny-in-hand-640.webp 480w, /images/pokemon/pokemon-scorbunny-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Scorbunny Pok\u00e9mon card held in hand.", caption: "Scorbunny, in hand." },
-  { src: "/images/pokemon/pokemon-sliggoo-in-hand.webp", srcset: "/images/pokemon/pokemon-sliggoo-in-hand-640.webp 480w, /images/pokemon/pokemon-sliggoo-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Sliggoo Pok\u00e9mon card held in hand.", caption: "Sliggoo, in hand." },
-  { src: "/images/pokemon/pokemon-slowbro-in-hand.webp", srcset: "/images/pokemon/pokemon-slowbro-in-hand-640.webp 480w, /images/pokemon/pokemon-slowbro-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Slowbro Pok\u00e9mon card held in hand.", caption: "Slowbro, in hand." },
-  { src: "/images/pokemon/pokemon-slowpoke-in-hand-2.webp", srcset: "/images/pokemon/pokemon-slowpoke-in-hand-2-640.webp 480w, /images/pokemon/pokemon-slowpoke-in-hand-2.webp 1200w", width: 1200, height: 1600, alt: "A Slowpoke Pok\u00e9mon card held in hand.", caption: "Slowpoke, in hand \u2014 take 2." },
-  { src: "/images/pokemon/pokemon-slowpoke-in-hand.webp", srcset: "/images/pokemon/pokemon-slowpoke-in-hand-640.webp 480w, /images/pokemon/pokemon-slowpoke-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Slowpoke Pok\u00e9mon card held in hand.", caption: "Slowpoke, in hand." },
-  { src: "/images/pokemon/pokemon-slowpoke-psyduck-gx-in-hand.webp", srcset: "/images/pokemon/pokemon-slowpoke-psyduck-gx-in-hand-640.webp 480w, /images/pokemon/pokemon-slowpoke-psyduck-gx-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Slowpoke & Psyduck GX Pok\u00e9mon card held in hand.", caption: "Slowpoke & Psyduck GX, in hand." },
-  { src: "/images/pokemon/pokemon-sprigatito-in-hand.webp", srcset: "/images/pokemon/pokemon-sprigatito-in-hand-640.webp 480w, /images/pokemon/pokemon-sprigatito-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Sprigatito Pok\u00e9mon card held in hand.", caption: "Sprigatito, in hand." },
-  { src: "/images/pokemon/pokemon-stevens-metagross-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-stevens-metagross-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-stevens-metagross-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Steven's Metagross ex Pok\u00e9mon card held in hand.", caption: "Steven's Metagross ex, in hand." },
-  { src: "/images/pokemon/pokemon-sylveon-ex-in-hand.webp", srcset: "/images/pokemon/pokemon-sylveon-ex-in-hand-640.webp 480w, /images/pokemon/pokemon-sylveon-ex-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Sylveon ex Pok\u00e9mon card held in hand.", caption: "Sylveon ex, in hand." },
-  { src: "/images/pokemon/pokemon-tangela-in-hand.webp", srcset: "/images/pokemon/pokemon-tangela-in-hand-640.webp 480w, /images/pokemon/pokemon-tangela-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Tangela Pok\u00e9mon card held in hand.", caption: "Tangela, in hand." },
-  { src: "/images/pokemon/pokemon-team-rockets-meowth-in-hand.webp", srcset: "/images/pokemon/pokemon-team-rockets-meowth-in-hand-640.webp 480w, /images/pokemon/pokemon-team-rockets-meowth-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Team Rocket's Meowth Pok\u00e9mon card held in hand.", caption: "Team Rocket's Meowth, in hand." },
-  { src: "/images/pokemon/pokemon-toxtricity-in-hand.webp", srcset: "/images/pokemon/pokemon-toxtricity-in-hand-640.webp 480w, /images/pokemon/pokemon-toxtricity-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Toxtricity Pok\u00e9mon card held in hand.", caption: "Toxtricity, in hand." },
-  { src: "/images/pokemon/pokemon-wartortle-in-hand.webp", srcset: "/images/pokemon/pokemon-wartortle-in-hand-640.webp 480w, /images/pokemon/pokemon-wartortle-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Wartortle Pok\u00e9mon card held in hand.", caption: "Wartortle, in hand." },
-  { src: "/images/pokemon/pokemon-wo-chien-ex-gold-in-hand.webp", srcset: "/images/pokemon/pokemon-wo-chien-ex-gold-in-hand-640.webp 480w, /images/pokemon/pokemon-wo-chien-ex-gold-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Wo-Chien ex (gold) Pok\u00e9mon card held in hand.", caption: "Wo-Chien ex (gold), in hand." },
-  { src: "/images/pokemon/pokemon-zeraora-vstar-in-hand.webp", srcset: "/images/pokemon/pokemon-zeraora-vstar-in-hand-640.webp 480w, /images/pokemon/pokemon-zeraora-vstar-in-hand.webp 1200w", width: 1200, height: 1600, alt: "A Zeraora VSTAR Pok\u00e9mon card held in hand.", caption: "Zeraora VSTAR, in hand." },
-];
+const notes = (await getCollection('pokemon')).sort(byNewest);
+const viewerItems = CARD_PHOTOS.map(({ src, alt, caption, width, height }) => ({ src, alt, caption, width, height }));
+
+/** Tom's own hands, holding cards up out of the grass. */
+const HANDS = [
+  { name: 'gengar', width: 672, x: 0.115, y: 0.955, w: 0.165, tilt: -8 },
+  { name: 'espeon', width: 648, x: 0.29, y: 0.985, w: 0.16, tilt: 5, phone: [0.4, 0.965, 0.165] },
+  { name: 'pikachu', width: 683, x: 0.465, y: 0.94, w: 0.17, tilt: -3, phone: [0.55, 0.985, 0.175] },
+  { name: 'slowpoke-psyduck', width: 639, x: 0.64, y: 0.98, w: 0.16, tilt: 6, phone: [0.7, 0.96, 0.16] },
+  { name: 'meowth', width: 677, x: 0.805, y: 0.965, w: 0.16, tilt: -5 },
+] as const;
 ---
 
 <Layout
   title="Pokémon TCG — Tomfoolery"
   description="Tom's Pokémon TCG master set binders and visual card collection organized by set."
-  image="/images/social/pokemon.png"
-  imageAlt="The Pokémon TCG collection on Tomfoolery."
+  image="/images/social/pokemon.jpg"
+  imageAlt="Pokémon in giant letters over a Texas ranch, with cards held up out of the grass."
 >
-  <article class="editorial-page editorial-pokemon">
-    <header class="editorial-page-lead editorial-pokemon__lead" transition:name="sunroom-room-pokemon">
-      <div>
-        <span class="editorial-kicker">Pokémon TCG · {vault.totalCards.toLocaleString()} cards · {vault.sets.length} sets</span>
-        <h1>The binders &amp; card vault.</h1>
-      </div>
-      <div>
-        <p>
-          One active master-set binder on the desk, one finished on the shelf, and the
-          full collection organized by set with card artwork below.
-        </p>
-        <dl class="editorial-collection-facts" aria-label="Collection overview">
-          <div><dt>Active binder</dt><dd>Mega Evolution: Chaos Rising</dd></div>
-          <div><dt>Completed</dt><dd>Destined Rivals ✓</dd></div>
-          <div><dt>Artwork</dt><dd>{cardImages.stats.coveragePct}% illustrated</dd></div>
-        </dl>
-      </div>
-    </header>
-
-    <ChaosRisingTracker />
-
-    <CollectionVault />
-
-    <section class="editorial-pokemon__hand" aria-label="Pokémon cards photographed in hand">
-      <div class="editorial-pokemon__hand-head">
-        <span class="editorial-kicker">In hand · {handPhotos.length} photographs</span>
-        <h2>Cards, in hand.</h2>
-        <p>Photographs of cards from the collection, held in hand.</p>
-      </div>
-      <div class="editorial-pokemon__hand-grid">
-        {handPhotos.map((photo, index) => (
-          <figure class="editorial-pokemon__hand-item">
-            <img
-              src={photo.src}
-              srcset={photo.srcset}
-              sizes="(min-width: 900px) 22vw, (min-width: 560px) 30vw, 44vw"
-              width={photo.width}
-              height={photo.height}
-              alt={photo.alt}
-              loading="lazy"
-              decoding="async"
-            />
-            <figcaption><span>{String(index + 1).padStart(2, '0')}</span>{photo.caption}</figcaption>
-          </figure>
+  <article data-pokemon>
+    <Place
+      place="ranch"
+      title="Pokémon"
+      lines={['Poké', 'mon']}
+      rounds={[{ kind: 'foil' }]}
+      x={0.04}
+      w={0.9}
+      y={0.51}
+      yPhone={0.42}
+      rise={0.51}
+      risePhone={0.62}
+      height="full"
+      class="ranch-hands"
+    >
+      <Fragment slot="ground">
+        {HANDS.map(({ name, ...piece }) => (
+          <Cutout src={`/images/cutouts/card-${name}.webp`} height={760} {...piece} afloat />
         ))}
-      </div>
-    </section>
+        <div class="place__land place__land--grass" aria-hidden="true"></div>
+        <RoadShield words={['RANCH', 'ROAD']} number={vault.totalCards} plate="cards" x={0.925} y={0.93} post={6.4} />
+      </Fragment>
+    </Place>
 
-    <EntryTrail
-      ariaLabel="More across Tomfoolery"
-      contextLinks={[
-        { href: '/now', label: 'Now', note: "What's happening in Breckenridge" },
-        { href: '/art', label: 'Art', note: 'Snoopy drawings and sketchbook pages' },
-      ]}
-    />
+    <div class="site-container pokemon">
+      <p class="lede pokemon__lede">
+        One master set on the desk, one finished on the shelf, and every other card I own filed by set
+        below: {vault.totalCards.toLocaleString()} of them across {vault.sets.length} sets, {cardImages.stats.coveragePct}% with their artwork.
+      </p>
+
+      <ChaosRisingTracker />
+      <CollectionVault />
+
+      <section class="in-hand" aria-labelledby="in-hand-heading">
+        <h2 class="giant giant--l" id="in-hand-heading">In hand</h2>
+        <p class="lede">{CARD_PHOTOS.length} photos of cards from the collection, held up to the light.</p>
+        <div class="in-hand__grid">
+          {CARD_PHOTOS.map((photo, index) => (
+            <figure>
+              <button type="button" class="in-hand__print" data-hand-open={index} aria-label={`Open photo ${index + 1} of ${CARD_PHOTOS.length}: ${photo.caption}`}>
+                <img
+                  src={photo.src}
+                  srcset={photo.srcset}
+                  sizes="(min-width: 1200px) 15vw, (min-width: 700px) 22vw, 30vw"
+                  width={photo.width}
+                  height={photo.height}
+                  alt={photo.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </button>
+              <figcaption>{photo.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      {notes.length > 0 && (
+        <section class="in-hand" aria-labelledby="card-notes-heading">
+          <h2 class="giant giant--l" id="card-notes-heading">Card talk</h2>
+          <NoteList notes={notes} />
+        </section>
+      )}
+
+      <EntryTrail
+        ariaLabel="More across Tomfoolery"
+        contextLinks={[
+          { href: '/now', label: 'Now', note: "What's happening in Breckenridge" },
+          { href: '/art', label: 'Art', note: 'Snoopy drawings and sketchbook pages' },
+        ]}
+      />
+    </div>
+
+    <PhotoViewer id="cards" label="Photos of cards in hand" first={CARD_PHOTOS[0]} />
+    <script is:inline type="application/json" data-hand-photos set:html={JSON.stringify(viewerItems).replace(/</g, '\\u003c')}></script>
   </article>
 </Layout>
 
+<script>
+  import { mountViewer, type ViewerItem } from '../../scripts/viewer';
+
+  let cleanup: (() => void) | null = null;
+  const teardown = () => {
+    cleanup?.();
+    cleanup = null;
+  };
+
+  document.addEventListener('astro:page-load', () => {
+    teardown();
+    const root = document.querySelector<HTMLElement>('[data-pokemon]');
+    const dialog = root?.querySelector<HTMLDialogElement>('[data-viewer="cards"]');
+    const data = root?.querySelector<HTMLScriptElement>('[data-hand-photos]');
+    if (!root || !dialog || !data) return;
+
+    const prints = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-hand-open]'));
+    const viewer = mountViewer({
+      dialog,
+      items: JSON.parse(data.textContent || '[]') as ViewerItem[],
+      label: (position, total) => `Card ${position} of ${total}`,
+      source: (index) => prints[index] ?? null,
+    });
+    const onClick = (event: Event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hand-open]');
+      if (button) viewer.open(Number(button.dataset.handOpen), button);
+    };
+    root.addEventListener('click', onClick);
+    cleanup = () => {
+      root.removeEventListener('click', onClick);
+      viewer.destroy();
+    };
+  });
+  document.addEventListener('astro:before-swap', teardown);
+</script>
+
 <style>
-  .editorial-pokemon {
-    display: grid;
-    gap: 2.25rem;
-  }
+  .pokemon { padding-top: clamp(2.5rem, 6vw, 5rem); }
+  .pokemon__lede { margin: 0 0 clamp(3rem, 6vw, 5rem); }
 
-  .editorial-pokemon__lead {
-    padding-bottom: 1.5rem;
-    border-bottom: 1px solid var(--color-line);
-  }
+  .in-hand { margin-top: clamp(5rem, 10vw, 9rem); }
+  .in-hand .lede { margin: 0.8rem 0 clamp(1.5rem, 3vw, 2.4rem); }
+  .in-hand__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(6.4rem, 14vw, 11rem), 1fr)); gap: clamp(0.8rem, 1.6vw, 1.4rem); }
+  .in-hand figure { margin: 0; }
+  .in-hand figcaption { margin-top: 0.45rem; font-size: 0.94rem; font-weight: 600; line-height: 1.25; }
 
-  .editorial-pokemon__hand-head {
-    display: grid;
-    gap: 0.35rem;
-    margin-bottom: 1.25rem;
-  }
-  .editorial-pokemon__hand-head h2 {
-    margin: 0;
-  }
-  .editorial-pokemon__hand-head p {
-    margin: 0;
-  }
-  .editorial-pokemon__hand-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
-    gap: 1.25rem;
-  }
-  .editorial-pokemon__hand-item {
-    margin: 0;
-    display: grid;
-    gap: 0.5rem;
-    align-content: start;
-  }
-  .editorial-pokemon__hand-item img {
-    display: block;
+  .in-hand__print {
     width: 100%;
-    height: auto;
-    border-radius: 10px;
+    display: block;
+    padding: clamp(4px, 0.5vw, 7px);
+    background: #FFFDF6;
+    border: 0;
+    border-radius: 3px;
+    box-shadow: 0 1px 2px rgba(20, 18, 50, 0.24), calc(var(--shadow-x) * 0.6) calc(var(--shadow-y) * 0.7) var(--shadow-blur) -6px rgba(20, 18, 50, 0.4);
+    cursor: zoom-in;
+    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
   }
-  .editorial-pokemon__hand-item figcaption {
-    font-size: 0.85rem;
-    line-height: 1.35;
-  }
-  .editorial-pokemon__hand-item figcaption span {
-    margin-right: 0.5rem;
-    color: var(--color-muted);
-    font-variant-numeric: tabular-nums;
-  }
+
+  .in-hand__print img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+  .in-hand__print:hover, .in-hand__print:focus-visible { position: relative; z-index: 1; rotate: -1.6deg; scale: 1.08; }
 </style>

@@ -1,0 +1,108 @@
+---
+/** The dialog that src/scripts/viewer.ts drives. */
+interface Props {
+  id: string;
+  label: string;
+  first: { src: string; alt: string; width: number; height: number };
+  /** Drawings are shown on their own paper, so they get no print border. */
+  paper?: boolean;
+}
+
+const { id, label, first, paper = false } = Astro.props;
+---
+
+<dialog class:list={['viewer', paper && 'viewer--paper']} data-viewer={id} aria-label={label}>
+  <p class="viewer__count" data-viewer-count aria-live="polite"></p>
+  <button type="button" class="btn btn--red viewer__close" data-viewer-close aria-label="Close the viewer">Close</button>
+  <figure class="viewer__figure" data-viewer-figure>
+    <img class="viewer__image" data-viewer-image loading="lazy" src={first.src} alt={first.alt} width={first.width} height={first.height} />
+    <figcaption class="viewer__caption note" data-viewer-caption aria-live="polite"></figcaption>
+  </figure>
+  <button type="button" class="btn viewer__prev" data-viewer-prev aria-label="Previous">←</button>
+  <button type="button" class="btn viewer__next" data-viewer-next aria-label="Next">→</button>
+</dialog>
+
+<style is:global>
+  .viewer {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    color: #F8EFDD;
+    background: transparent;
+    border: 0;
+  }
+
+  .viewer::backdrop { background: rgba(9, 13, 42, 0.93); }
+
+  .viewer__count {
+    position: absolute;
+    top: 1.5rem;
+    left: clamp(1rem, 3vw, 2rem);
+    z-index: 1;
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .viewer__close { position: absolute; top: 0.9rem; right: clamp(0.8rem, 3vw, 2rem); z-index: 1; }
+
+  .viewer__figure {
+    height: 100%;
+    margin: 0;
+    padding: 4.6rem clamp(1rem, 8vw, 7rem) 1.2rem;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 1rem;
+    justify-items: center;
+    align-items: center;
+    touch-action: pan-y;
+  }
+
+  .viewer__image {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    border: clamp(8px, 1.1vw, 16px) solid #FFFDF7;
+    border-radius: 3px;
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+  }
+
+  .viewer--paper .viewer__image { border-width: 0; background: #FBF6EA; }
+
+  .viewer__caption {
+    max-width: 44rem;
+    margin: 0;
+    color: #FBC952;
+    font-size: clamp(1.1rem, 2.2vw, 1.4rem);
+    text-align: center;
+  }
+
+  .viewer__prev,
+  .viewer__next {
+    position: absolute;
+    top: 50%;
+    z-index: 1;
+    padding-inline: 0.95rem;
+    font-size: 1.35rem;
+    font-weight: 900;
+  }
+
+  .viewer__prev { left: clamp(0.7rem, 2.4vw, 2rem); }
+  .viewer__next { right: clamp(0.7rem, 2.4vw, 2rem); }
+
+  @media (max-width: 700px) {
+    .viewer__figure { padding: 4.6rem 1rem 5.6rem; }
+    .viewer__prev, .viewer__next { top: auto; bottom: 1.2rem; }
+  }
+
+  /* While a picture opens, only the picture moves. */
+  .is-morphing :is(main, .o) { view-transition-name: none !important; }
+  .is-morphing::view-transition-group(viewer-picture) { animation-duration: 460ms; animation-timing-function: cubic-bezier(0.22, 1.1, 0.36, 1); z-index: 10; }
+  .is-morphing::view-transition-old(viewer-picture),
+  .is-morphing::view-transition-new(viewer-picture) { height: 100%; object-fit: cover; overflow: clip; }
+</style>

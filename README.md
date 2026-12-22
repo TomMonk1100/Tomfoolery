@@ -1,12 +1,13 @@
 # Tomfoolery
 
-Tom's personal Astro site, including the living almanac and Moon Lander.
+Tom's personal Astro site: a painted, slightly out-of-scale Breckenridge, Texas,
+with a live sky, Pip's lab and Moon Lander.
 
 ## Project map
 
 - `src/` — pages, components, styles, and browser-side features
 - `public/` — published images and static assets
-- `assets/` — source image materials
+- `assets/` — source image materials, and `studio/`, where the artwork is made
 - `scripts/` — build and release checks
 - `docs/` — guides, reviews, and historical implementation plans
 

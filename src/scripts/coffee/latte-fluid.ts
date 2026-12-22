@@ -11,7 +11,13 @@
 type ToolMode = 'pour' | 'etch';
 type OrderId = 'heart' | 'tulip' | 'rosetta' | 'free';
 
-const GRID = 260; // 260x260 pigment buffer (~67k pixels) -> crisp & 60fps on every device
+// The pour is worked out on a 260-unit cup and held in a finer buffer, so the
+// big cup on the coffee page stays sharp.
+const GRID = 260;
+const DETAIL = 1.5;
+const PX = Math.round(GRID * DETAIL);
+/** How far apart the drops fall while the jug moves. */
+const LEAF_GAP = 9;
 
 interface Color3 {
   r: number;
@@ -20,6 +26,8 @@ interface Color3 {
 }
 
 const MILK: Color3 = { r: 251, g: 245, b: 233 };
+/** The thin dark line of crema that keeps two layers of milk apart. */
+const SEAM: Color3 = { r: 122, g: 66, b: 28 };
 
 function createCremaBuffer(size: number): Uint8ClampedArray {
   const buf = new Uint8ClampedArray(size * size * 4);
@@ -64,7 +72,9 @@ function applyMilkDrop(
   milkColor: Color3 = MILK
 ): void {
   const r2 = dropR * dropR;
-  const maxCheck = Math.min(size, Math.ceil(dropR * 6.5));
+  // The push fades out at the edge of the area we touch, so it leaves no seam.
+  const maxCheck = Math.min(size, Math.ceil(dropR * 7));
+  const fadeFrom = maxCheck * 0.5;
   const x0 = Math.max(0, Math.floor(cx - maxCheck));
   const x1 = Math.min(size - 1, Math.ceil(cx + maxCheck));
   const y0 = Math.max(0, Math.floor(cy - maxCheck));
@@ -92,7 +102,10 @@ function applyMilkDrop(
         dst[dstIdx + 3] = 255;
       } else {
         // Area-preserving inverse radial displacement
-        const scale = Math.sqrt(1 - r2 / d2);
+        const d = Math.sqrt(d2);
+        if (d >= maxCheck) continue;
+        const fade = d <= fadeFrom ? 1 : 1 - ((d - fadeFrom) / (maxCheck - fadeFrom)) ** 2;
+        const scale = Math.sqrt(1 - (r2 * fade) / d2);
         const sx = cx + dx * scale;
         const sy = cy + dy * scale;
         const ix = Math.floor(sx);
@@ -185,19 +198,19 @@ function applyTinePull(
 
 const ORDER_GUIDES: Record<OrderId, { hint: string; steps: string }> = {
   heart: {
-    hint: 'Heart: Hold center to bloom a round pool, then pull straight down through it.',
+    hint: 'Heart: hold in the middle to pour a round pool, then drag straight down through it.',
     steps: '1. Hold center · 2. Pull down',
   },
   tulip: {
-    hint: 'Tulip: Hold 3 spots from bottom to top to stack petals, then pull straight down.',
+    hint: 'Tulip: hold in three spots from bottom to top, then drag straight down through them.',
     steps: '1. Stack 3 blooms · 2. Pull down',
   },
   rosetta: {
-    hint: 'Rosetta: Hold and wiggle side-to-side moving up, then slice straight down the middle.',
+    hint: 'Rosetta: hold and wiggle side to side as you move up, then cut straight down the middle.',
     steps: '1. Wiggle upward · 2. Slice down',
   },
   free: {
-    hint: 'Free pour: Press & hold to bloom milk, drag fast or use Pull & Etch to sculpt.',
+    hint: 'Free pour: hold to pour, drag fast to cut through, or switch to pull and etch.',
     steps: 'Free pour',
   },
 };
@@ -217,14 +230,14 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   if (!ctx) return () => {};
 
   const offscreen = document.createElement('canvas');
-  offscreen.width = GRID;
-  offscreen.height = GRID;
+  offscreen.width = PX;
+  offscreen.height = PX;
   const offCtx = offscreen.getContext('2d');
   if (!offCtx) return () => {};
 
-  let front: Uint8ClampedArray = createCremaBuffer(GRID);
+  let front: Uint8ClampedArray = createCremaBuffer(PX);
   let back: Uint8ClampedArray = new Uint8ClampedArray(front.length);
-  const imgData = offCtx.createImageData(GRID, GRID);
+  const imgData = offCtx.createImageData(PX, PX);
 
   interface UndoSnapshot {
     buffer: Uint8ClampedArray;
@@ -241,6 +254,11 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let isDown = false;
   let lastPt: { x: number; y: number } | null = null;
   let holdPt: { x: number; y: number } | null = null;
+  /** When the hand last moved: milk only pools while it rests. */
+  let restedAt = 0;
+  let poured = false;
+  let sweep = 0;
+  let sinceDrop = 0;
   let pointerHover: { x: number; y: number } | null = null;
   let demoTimer: number | null = null;
   let rafId = 0;
@@ -248,6 +266,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let pourAccumMs = 0;
   let inView = true;
   let destroyed = false;
+  let introduced = false;
 
   const setStatus = (msg: string) => {
     if (statusEl) statusEl.textContent = msg;
@@ -283,15 +302,22 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   let requestRender = () => {};
 
-  const dropMilk = (gx: number, gy: number, r: number) => {
-    applyMilkDrop(front, back, GRID, gx, gy, r);
-    swapBuffers();
+  /** A drop of milk, with an optional ring of crema laid down first. */
+  const dropMilk = (gx: number, gy: number, r: number, seam = 0) => {
+    if (seam > 0) {
+      applyMilkDrop(front, back, PX, gx * DETAIL, gy * DETAIL, seam * DETAIL, SEAM);
+      swapBuffers();
+    }
+    if (r > 0) {
+      applyMilkDrop(front, back, PX, gx * DETAIL, gy * DETAIL, r * DETAIL);
+      swapBuffers();
+    }
     hasPoured = true;
     requestRender();
   };
 
   const pullThrough = (xA: number, yA: number, xB: number, yB: number, r: number, str: number) => {
-    applyTinePull(front, back, GRID, xA, yA, xB, yB, r, str);
+    applyTinePull(front, back, PX, xA * DETAIL, yA * DETAIL, xB * DETAIL, yB * DETAIL, r * DETAIL, str);
     swapBuffers();
     hasPoured = true;
     requestRender();
@@ -307,67 +333,81 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const resetShot = (keepOrder = true) => {
     stopDemo();
     if (hasPoured) pushUndo();
-    front = createCremaBuffer(GRID);
+    front = createCremaBuffer(PX);
     hasPoured = false;
-    setStatus(keepOrder ? ORDER_GUIDES[activeOrder].hint : 'Fresh espresso shot ready.');
+    setStatus(keepOrder ? ORDER_GUIDES[activeOrder].hint : 'A fresh shot, ready for milk.');
     requestRender();
+  };
+
+  /** The moves that make each design, one per tick. */
+  const demoSteps = (order: OrderId): Array<() => void> => {
+    const c = GRID * 0.5;
+    const steps: Array<() => void> = [];
+    const cut = (from: number, to: number, wide: readonly [number, number], pull: readonly [number, number], n: number) => {
+      const h = (to - from) / n;
+      for (let i = 0; i < n; i++) {
+        const u = i / (n - 1);
+        const y = from + i * h;
+        steps.push(() => pullThrough(c, y, c, y + h + 1, wide[0] + (wide[1] - wide[0]) * u, pull[0] + (pull[1] - pull[0]) * u));
+      }
+    };
+
+    if (order === 'heart') {
+      for (let i = 0; i < 17; i++) steps.push(() => dropMilk(c, c - 8, 14, i % 6 === 5 ? 6 : 0));
+      cut(c - 74, c + 84, [9, 7], [0.42, 0.92], 14);
+    } else if (order === 'tulip') {
+      [18, 14.5, 10, 0].forEach((spread, n) => {
+        const y = c + 44 - n * 30;
+        steps.push(() => dropMilk(c, y, 0, 11));
+        for (let i = 0; i < 6; i++) steps.push(() => dropMilk(c + ((i % 3) - 1) * spread, y, 13.8 - n * 1.7));
+      });
+      cut(c - 78, c + 96, [5.5, 6.5], [0.4, 0.93], 17);
+    } else {
+      const layers = 8;
+      for (let i = 0; i < layers; i++) {
+        const u = i / (layers - 1);
+        const y = c + 50 - u * 92;
+        const spread = 23 * (1 - u * 0.7);
+        const r = 12.6 - u * 4.6;
+        const seam = 8 - u * 2.6;
+        steps.push(() => { dropMilk(c - spread, y, 0, seam); dropMilk(c + spread, y, 0, seam); });
+        for (const side of [-1, 1, 0]) steps.push(() => dropMilk(c + side * spread, side === 0 ? y - 1 : y, r));
+      }
+      for (let i = 0; i < 4; i++) steps.push(() => dropMilk(c, c - 58, 8, i === 0 ? 7 : 0));
+      cut(c - 96, c + 104, [4.4, 5.6], [0.62, 0.95], 20);
+    }
+    return steps;
   };
 
   const runDemoPour = (order: OrderId) => {
     stopDemo();
     pushUndo();
-    front = createCremaBuffer(GRID);
+    front = createCremaBuffer(PX);
     hasPoured = true;
-    const c = GRID * 0.5;
-    let step = 0;
+    const steps = demoSteps(order);
+    const done = order === 'heart'
+      ? 'That is a heart. Press Fresh shot and pour your own.'
+      : order === 'tulip'
+        ? 'That is a tulip, four pours stacked. Press Fresh shot and try it.'
+        : 'That is a rosetta. Drag to etch details, or press Fresh shot.';
+    const finish = () => {
+      stopDemo();
+      setStatus(done);
+    };
 
-    setStatus(`Pouring a demo ${order === 'free' ? 'rosetta' : order}…`);
+    if (reducedMotion) {
+      steps.forEach((step) => step());
+      finish();
+      return;
+    }
+
+    setStatus(`Pouring a ${order === 'free' ? 'rosetta' : order}…`);
+    let at = 0;
     demoTimer = window.setInterval(() => {
-      if (destroyed) {
-        stopDemo();
-        return;
-      }
-
-      if (order === 'heart') {
-        if (step < 14) {
-          dropMilk(c, c - 4, 14);
-        } else if (step < 24) {
-          const y0 = c - 46 + (step - 14) * 10;
-          pullThrough(c, y0, c, y0 + 13, 18, 0.88);
-        } else {
-          stopDemo();
-          setStatus('Heart poured! Try pulling your own or click Fresh Shot.');
-        }
-      } else if (order === 'tulip') {
-        if (step < 8) dropMilk(c, c + 24, 14);
-        else if (step < 15) dropMilk(c, c - 2, 13.5);
-        else if (step < 21) dropMilk(c, c - 26, 12.5);
-        else if (step < 31) {
-          const y0 = c - 46 + (step - 21) * 10;
-          pullThrough(c, y0, c, y0 + 13, 16, 0.9);
-        } else {
-          stopDemo();
-          setStatus('Three-tier Tulip poured! Click Fresh Shot to try it yourself.');
-        }
-      } else {
-        // Rosetta (also used for free demo)
-        if (step < 22) {
-          const u = step / 21;
-          const wiggle = Math.sin(step * 1.45) * (20 - u * 10);
-          const y = c + 36 - u * 64;
-          dropMilk(c + wiggle, y, 10.5 - u * 2.2);
-          if (step > 0) {
-            pullThrough(c + wiggle * 0.6, y + 6, c + wiggle, y, 13, 0.42);
-          }
-        } else if (step < 34) {
-          const y0 = c - 52 + (step - 22) * 10;
-          pullThrough(c, y0, c, y0 + 14, 15, 0.92);
-        } else {
-          stopDemo();
-          setStatus('Rosetta poured! Drag to etch details or click Fresh Shot.');
-        }
-      }
-      step++;
+      const step = steps[at++];
+      if (destroyed) stopDemo();
+      else if (step) step();
+      else finish();
     }, 45);
   };
 
@@ -393,10 +433,29 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     pointerHover = pt;
     lastFrameTs = 0;
     pourAccumMs = 0;
-    if (activeTool === 'pour') {
-      dropMilk(pt.x, pt.y, 11.5);
-    }
+    restedAt = performance.now();
+    poured = false;
+    sweep = 0;
+    sinceDrop = 0;
     syncLoop();
+  };
+
+  /** Lay milk along a wiggle. Each change of direction starts a new leaf. */
+  const layLeaf = (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    const dx = to.x - from.x;
+    const length = Math.hypot(dx, to.y - from.y);
+    const direction = Math.sign(dx);
+    if (direction !== 0 && Math.abs(dx) > 1 && direction !== sweep) {
+      sweep = direction;
+      dropMilk(from.x, from.y, 0, 5.4);
+      sinceDrop = LEAF_GAP;
+    }
+    for (let along = LEAF_GAP - sinceDrop; along <= length; along += LEAF_GAP) {
+      const u = Math.max(0, along) / Math.max(0.001, length);
+      dropMilk(from.x + dx * u, from.y + (to.y - from.y) * u, 6.6);
+      sinceDrop = -Math.max(0, along);
+    }
+    sinceDrop += length;
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -407,27 +466,28 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       return;
     }
     e.preventDefault();
-    const dist = Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y);
+    const dx = pt.x - lastPt.x;
+    const dy = pt.y - lastPt.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < (activeTool === 'pour' ? 2.4 : 1.2)) return;
 
-    if (activeTool === 'pour') {
-      if (dist > 8) {
-        // Fast drag while pouring -> natural pull-through cut!
-        pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 15, 0.82);
-        dropMilk(pt.x, pt.y, 6.2);
-      } else if (dist > 2.2) {
-        pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 14, 0.45);
-        dropMilk(pt.x, pt.y, 9.2);
-      }
+    if (activeTool === 'etch') {
+      pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 5, 0.92);
+    } else if (dy > Math.abs(dx) * 1.5) {
+      // Down the cup is a cut through what is already there.
+      pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 7.5, 0.8);
     } else {
-      if (dist > 1.2) {
-        pullThrough(lastPt.x, lastPt.y, pt.x, pt.y, 13, 0.92);
-      }
+      layLeaf(lastPt, pt);
     }
+    poured = true;
+    restedAt = performance.now();
     lastPt = pt;
     holdPt = pt;
   };
 
   const onPointerUp = () => {
+    // A quick tap leaves one dot of foam.
+    if (isDown && !poured && lastPt && activeTool === 'pour') dropMilk(lastPt.x, lastPt.y, 11.5);
     isDown = false;
     lastPt = null;
     holdPt = null;
@@ -556,15 +616,16 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
     // Continuous velvety bloom while holding pointer steady in Pour mode,
     // fixed-timestep throttled (~60Hz) so 120Hz displays pour at the same rate.
-    if (isDown && activeTool === 'pour' && holdPt) {
+    if (isDown && activeTool === 'pour' && holdPt && ts - restedAt > 90) {
       if (lastFrameTs > 0) {
         const dt = Math.min(50, Math.max(0, ts - lastFrameTs));
         pourAccumMs += dt;
         let steps = 0;
         while (pourAccumMs >= STEP_MS && steps < 3) {
-          applyMilkDrop(front, back, GRID, holdPt.x, holdPt.y, 7.6);
+          applyMilkDrop(front, back, PX, holdPt.x * DETAIL, holdPt.y * DETAIL, 7.6 * DETAIL);
           swapBuffers();
           hasPoured = true;
+          poured = true;
           pourAccumMs -= STEP_MS;
           steps++;
         }
@@ -600,16 +661,16 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     let milkPixels = 0;
     let totalCircle = 0;
     let symDiff = 0;
-    const half = GRID * 0.5;
-    for (let y = 0; y < GRID; y += 2) {
-      for (let x = 0; x < GRID; x += 2) {
+    const half = PX * 0.5;
+    for (let y = 0; y < PX; y += 3) {
+      for (let x = 0; x < PX; x += 3) {
         if (Math.hypot(x - half, y - half) > half * 0.92) continue;
         totalCircle++;
-        const idx = (y * GRID + x) * 4;
+        const idx = (y * PX + x) * 4;
         const lum = front[idx] * 0.3 + front[idx + 1] * 0.59 + front[idx + 2] * 0.11;
         if (lum > 180) milkPixels++;
-        const mx = Math.min(GRID - 1, Math.max(0, GRID - 1 - x));
-        const mIdx = (y * GRID + mx) * 4;
+        const mx = Math.min(PX - 1, Math.max(0, PX - 1 - x));
+        const mIdx = (y * PX + mx) * 4;
         symDiff += Math.abs(front[idx] - front[mIdx]);
       }
     }
@@ -618,11 +679,11 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     const stars = coverage < 0.05 ? 1 : coverage > 0.14 && coverage < 0.68 && avgSym > 0.72 ? 3 : 2;
     const starStr = '★'.repeat(stars) + '☆'.repeat(3 - stars);
     const quips = [
-      'Pure espresso shot — bold choice!',
-      'Cozy morning pour — warm crema contrast.',
-      'Café-ready microfoam! Scout & Theo approve.',
+      'Straight espresso. Bold choice.',
+      'A cozy morning pour.',
+      'Café ready. Scout and Theo approve.',
     ];
-    setStatus(`${starStr} ${quips[stars - 1]} (Saved PNG)`);
+    setStatus(`${starStr} ${quips[stars - 1]} Saved to your downloads.`);
 
     try {
       const link = document.createElement('a');
@@ -645,8 +706,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       });
       setStatus(
         activeTool === 'pour'
-          ? 'Pour Milk: press & hold to bloom, drag fast to cut through.'
-          : 'Pull & Etch: drag cleanly through foam to draw stems & details.'
+          ? 'Hold to pour the milk. Drag fast to cut through it.'
+          : 'Drag through the foam to draw stems and details.'
       );
     };
     btn.addEventListener('click', h);
@@ -711,11 +772,18 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       (entries) => {
         inView = entries.some((entry) => entry.isIntersecting);
         syncLoop();
+        // The first time the cup is properly on screen, it shows what it does.
+        if (!introduced && !reducedMotion && entries.some((entry) => entry.intersectionRatio > 0.6)) {
+          introduced = true;
+          window.setTimeout(() => {
+            if (!destroyed && !hasPoured && !isDown) runDemoPour(activeOrder);
+          }, 700);
+        }
         if (inView && !document.hidden && reducedMotion) {
           paintCanvas(performance.now());
         }
       },
-      { threshold: 0.01 }
+      { threshold: [0.01, 0.65] }
     );
     io.observe(root);
   }

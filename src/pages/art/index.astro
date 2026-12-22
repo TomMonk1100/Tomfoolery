@@ -1,12 +1,27 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import Cutout from '../../components/Cutout.astro';
+import PhotoViewer from '../../components/PhotoViewer.astro';
+import Place from '../../components/Place.astro';
 import SnoopyFlipbook from '../../components/SnoopyFlipbook.astro';
 import photos from '../../data/snoopyPhotos.json';
 
-const firstDrawing = photos[0];
-const latestDrawing = photos[photos.length - 1];
-const totalLabel = String(photos.length).padStart(2, '0');
+// The sketchbook data runs newest first; the dates are on the drawings.
+const latest = photos[0];
+const first = photos[photos.length - 1];
+const viewerItems = photos.map(({ src, alt, width, height }) => ({ src, alt, caption: alt, width, height }));
+
+/** The parade down Main Street, cut from the drawings themselves. */
+const cut = (name: string) => `/images/cutouts/snoopy-${name}.webp`;
+const PARADE = [
+  { src: cut('star-bouquet'), width: 724, height: 820, x: 0.085, y: 0.905, w: 0.135, tilt: -3, open: 16 },
+  { src: cut('scooter'), width: 707, height: 900, x: 0.262, y: 0.93, w: 0.15, tilt: 2, open: 23, phone: [0.63, 0.86, 0.13] },
+  { src: cut('strawberry'), width: 798, height: 900, x: 0.44, y: 0.905, w: 0.145, tilt: -2, open: 6, phone: [0.735, 0.985, 0.185] },
+  { src: cut('golfer'), width: 627, height: 820, x: 0.60, y: 0.935, w: 0.125, tilt: 3, open: 25 },
+  { src: cut('for-you'), width: 732, height: 820, x: 0.755, y: 0.905, w: 0.12, tilt: -2, open: 22, phone: [0.905, 0.955, 0.12] },
+  { src: cut('orange-hat'), width: 441, height: 656, x: 0.905, y: 0.93, w: 0.088, tilt: 4, open: 4 },
+] as const;
 
 const artEntries = (await getCollection('art')).sort((a, b) => {
   const aTime = a.data.date?.valueOf() ?? Number.NEGATIVE_INFINITY;
@@ -21,17 +36,10 @@ const categoryLabels: Record<string, string> = {
   'ai-art': 'AI art',
 };
 
-function formatEntryDate(date?: Date) {
-  if (!date) return null;
-  return date.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
+const formatEntryDate = (date?: Date) =>
+  date?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) ?? null;
 
-function excerptFromMarkdown(body?: string, maxLength = 155) {
+function excerptFromMarkdown(body?: string, maxLength = 190) {
   if (!body) return '';
   const plain = body
     .replace(/^#+\s+/gm, '')
@@ -47,813 +55,243 @@ function excerptFromMarkdown(body?: string, maxLength = 155) {
 <Layout
   title="Art — Tomfoolery"
   description="Recent Daily Snoopy drawings from Tom's sketchbook."
-  image="/images/social/art.png"
-  imageAlt="Drawings from Tom's Daily Snoopy sketchbook."
+  image="/images/social/art.jpg"
+  imageAlt="Tom's own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy."
 >
-  <article class="editorial-page editorial-art">
-    <header class="editorial-page-lead editorial-art__lead" transition:name="sunroom-room-art">
-      <div>
-        <span class="editorial-kicker">Art · {photos.length} drawings</span>
-        <h1>Daily Snoopy.</h1>
-      </div>
-      <p>
-        I'm still working on my daily Snoopy. It's just not every day, but here
-        are some of my recent ones.
-      </p>
-    </header>
+  <article data-art>
+    <Place
+      place="town"
+      title="Daily Snoopy"
+      lines={['Daily', 'Snoopy']}
+      rounds={[
+        { kind: 'image', src: '/images/cutouts/o-strawberry.webp' },
+        { kind: 'image', src: '/images/cutouts/o-flying-ace.webp' },
+      ]}
+      x={0.045}
+      w={0.91}
+      y={0.225}
+      yPhone={0.165}
+      rise={0.8}
+      risePhone={0.8}
+      height="full"
+    >
+      <Fragment slot="ground">
+        {PARADE.map(({ open, ...piece }) => (
+          <Cutout {...piece} open={open} alt={`Open drawing ${open + 1}: ${photos[open].alt}`} />
+        ))}
+      </Fragment>
+    </Place>
 
-    <div class="snoopy-studio">
+    <div class="site-container art">
+      <p class="lede art__lede">
+        I'm still working on my daily Snoopy. It's just not every day, but here are some of my recent ones.
+      </p>
+
       <SnoopyFlipbook photos={photos} />
 
-      {firstDrawing && latestDrawing && (
-        <section class="snoopy-compare sunroom-raking-card" aria-labelledby="snoopy-compare-heading">
-          <div class="snoopy-compare__head">
-            <div>
-              <span class="editorial-kicker">Practice over time · Drawing 01 vs. {totalLabel}</span>
-              <h2 id="snoopy-compare-heading">Then &amp; latest.</h2>
-            </div>
-            <p>Drag the divider to compare the very first Snoopy in the sketchbook against the latest one.</p>
-          </div>
-
-          <div class="snoopy-compare__frame" data-snoopy-compare style="--split: 50%">
+      <section class="compare" aria-labelledby="snoopy-compare-heading">
+        <div class="compare__words">
+          <h2 class="giant giant--l" id="snoopy-compare-heading">Then and now</h2>
+          <p>The oldest drawing in the book is under the newest one. Drag the handle to go back and forth.</p>
+        </div>
+        <div class="compare__frame" data-snoopy-compare style="--split: 50%">
+          <img
+            src={latest.thumbnail}
+            srcset={`${latest.thumbnail} ${latest.thumbWidth || 700}w, ${latest.src} ${latest.width || 1600}w`}
+            sizes="(min-width: 960px) 48rem, calc(100vw - 3rem)"
+            width={latest.width}
+            height={latest.height}
+            alt={`Newest drawing: ${latest.alt}`}
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="compare__before">
             <img
-              src={latestDrawing.thumbnail}
-              srcset={`${latestDrawing.thumbnail} ${latestDrawing.thumbWidth || 700}w, ${latestDrawing.src} ${latestDrawing.width || 1600}w`}
-              sizes="(min-width: 960px) 34rem, calc(100vw - 3rem)"
-              width={latestDrawing.width}
-              height={latestDrawing.height}
-              alt={`Latest drawing: ${latestDrawing.alt}`}
-              class="snoopy-compare__img snoopy-compare__img--after"
+              src={first.thumbnail}
+              srcset={`${first.thumbnail} ${first.thumbWidth || 700}w, ${first.src} ${first.width || 1600}w`}
+              sizes="(min-width: 960px) 48rem, calc(100vw - 3rem)"
+              width={first.width}
+              height={first.height}
+              alt={`Oldest drawing: ${first.alt}`}
               loading="lazy"
               decoding="async"
             />
-            <div class="snoopy-compare__before">
+          </div>
+          <div class="compare__divider" aria-hidden="true"><span class="sign sign--yellow">Drag</span></div>
+          <span class="sign compare__tag compare__tag--left">Oldest</span>
+          <span class="sign compare__tag compare__tag--right">Newest</span>
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value="50"
+            class="compare__range"
+            data-snoopy-range
+            aria-label="Compare the oldest Snoopy drawing with the newest"
+          />
+        </div>
+      </section>
+
+      <section class="art__wall" aria-labelledby="sketchbook-heading">
+        <h2 class="giant giant--l" id="sketchbook-heading">All {photos.length} pages</h2>
+        <div class="prints" data-gallery>
+          {photos.map((photo, index) => (
+            <button
+              type="button"
+              class="print"
+              style={`--r:${(photo.width / photo.height).toFixed(3)};--turn:${((index * 37) % 7 - 3) * 0.42}deg`}
+              data-gallery-open={index}
+              aria-label={`Open drawing ${index + 1} of ${photos.length}: ${photo.alt}`}
+            >
               <img
-                src={firstDrawing.thumbnail}
-                srcset={`${firstDrawing.thumbnail} ${firstDrawing.thumbWidth || 700}w, ${firstDrawing.src} ${firstDrawing.width || 1600}w`}
-                sizes="(min-width: 960px) 34rem, calc(100vw - 3rem)"
-                width={firstDrawing.width}
-                height={firstDrawing.height}
-                alt={`First drawing: ${firstDrawing.alt}`}
-                class="snoopy-compare__img"
+                src={photo.thumbnail}
+                srcset={`${photo.thumbnail} ${photo.thumbWidth}w, ${photo.src} ${photo.width}w`}
+                sizes="(min-width: 761px) 24vw, 46vw"
+                width={photo.width}
+                height={photo.height}
+                alt=""
                 loading="lazy"
                 decoding="async"
               />
-            </div>
-            <div class="snoopy-compare__divider" aria-hidden="true"><span>⇄</span></div>
-            <span class="snoopy-compare__tag snoopy-compare__tag--left">№ 01</span>
-            <span class="snoopy-compare__tag snoopy-compare__tag--right">№ {totalLabel}</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value="50"
-              class="snoopy-compare__range"
-              data-snoopy-range
-              aria-label="Compare first Snoopy drawing with latest drawing"
-            />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {artEntries.length > 0 && (
+        <section class="loose" aria-labelledby="loose-sheets-heading">
+          <h2 class="giant giant--l" id="loose-sheets-heading">Loose sheets</h2>
+          <p class="lede">Calendar pages, side sketches, and notes tucked behind the sketchbook.</p>
+          <div class="loose__grid">
+            {artEntries.map((entry) => (
+              <a href={`/art/${entry.id}`} class="sheet loose__sheet">
+                {entry.data.image && <img src={entry.data.image} alt="" loading="lazy" decoding="async" />}
+                <span class="label">
+                  {categoryLabels[entry.data.category] ?? entry.data.category}
+                  {entry.data.date && <time datetime={entry.data.date.toISOString()}>{formatEntryDate(entry.data.date)}</time>}
+                </span>
+                <h3>{entry.data.title}</h3>
+                <p>{excerptFromMarkdown(entry.body)}</p>
+              </a>
+            ))}
           </div>
         </section>
       )}
     </div>
 
-    <div class="editorial-art__grid" data-gallery>
-      {photos.map((photo, index) => (
-        <figure class="editorial-gallery-item reveal">
-          <button
-            type="button"
-            data-gallery-open={String(index)}
-            aria-label={`Open drawing ${index + 1} of ${photos.length}: ${photo.alt}`}
-          >
-            <img
-              src={photo.thumbnail}
-              srcset={`${photo.thumbnail} ${photo.thumbWidth}w, ${photo.src} ${photo.width}w`}
-              sizes="(min-width: 761px) 30vw, 45vw"
-              width={photo.width}
-              height={photo.height}
-              alt={photo.alt}
-              loading={index < 3 ? 'eager' : 'lazy'}
-              decoding="async"
-              fetchpriority={index === 0 ? 'high' : undefined}
-            />
-            <span aria-hidden="true">View</span>
-          </button>
-        </figure>
-      ))}
-    </div>
-
-    {artEntries.length > 0 && (
-      <section class="art-loose-sheets" aria-labelledby="loose-sheets-heading">
-        <header class="editorial-section-head">
-          <div>
-            <span class="editorial-kicker">Book II · {artEntries.length} {artEntries.length === 1 ? 'note' : 'notes'}</span>
-            <h2 id="loose-sheets-heading">Loose Sheets &amp; Studio Notes.</h2>
-          </div>
-          <p>Calendar pages, side sketches, and visual notes tucked behind the Daily Snoopy sketchbook.</p>
-        </header>
-
-        <div class="art-loose-sheets__grid">
-          {artEntries.map((entry) => {
-            const categoryLabel = categoryLabels[entry.data.category] ?? entry.data.category;
-            const dateLabel = formatEntryDate(entry.data.date);
-            const excerpt = excerptFromMarkdown(entry.body);
-            return (
-              <a href={`/art/${entry.id}`} class="art-sheet-card reveal">
-                {entry.data.image && (
-                  <div class="art-sheet-card__media">
-                    <img src={entry.data.image} alt={entry.data.title} loading="lazy" decoding="async" />
-                  </div>
-                )}
-                <div class="art-sheet-card__body">
-                  <div class="art-sheet-card__meta">
-                    <span class="editorial-note__badge">{categoryLabel}</span>
-                    {dateLabel && entry.data.date && (
-                      <time datetime={entry.data.date.toISOString()}>{dateLabel}</time>
-                    )}
-                  </div>
-                  <h3>{entry.data.title}</h3>
-                  {excerpt && <p class="art-sheet-card__excerpt">{excerpt}</p>}
-                  <span class="art-sheet-card__footer">
-                    <span>Read studio note</span>
-                    <span class="art-sheet-card__arrow" aria-hidden="true">↗</span>
-                  </span>
-                </div>
-              </a>
-            );
-          })}
-        </div>
-      </section>
-    )}
-
-    <dialog class="editorial-viewer editorial-viewer--paper" data-gallery-dialog="art" aria-label="Snoopy drawing viewer">
-      <div class="editorial-viewer__bar">
-        <p data-gallery-count aria-live="polite">No. 01 / {totalLabel}</p>
-        <button type="button" data-gallery-close aria-label="Close drawing viewer">Close ✕</button>
-      </div>
-      <figure class="editorial-viewer__figure">
-        <div class="editorial-viewer__mat">
-          <img data-gallery-image loading="lazy" src={photos[0]?.src ?? ''} alt={photos[0]?.alt ?? ''} />
-        </div>
-        <figcaption class="editorial-viewer__caption" data-gallery-caption aria-live="polite">{photos[0]?.alt ?? ''}</figcaption>
-      </figure>
-      <div class="editorial-viewer__nav">
-        <button type="button" data-gallery-prev>← Previous</button>
-        <button type="button" data-gallery-next>Next →</button>
-      </div>
-    </dialog>
-
-    <script type="application/json" data-gallery-data="art" set:html={JSON.stringify(photos).replace(/</g, '\\u003c')}></script>
+    <PhotoViewer id="art" label="Snoopy drawing viewer" first={photos[0]} />
+    <script is:inline type="application/json" data-gallery-data set:html={JSON.stringify(viewerItems).replace(/</g, '\\u003c')}></script>
   </article>
-
-  <script>
-    let cleanupArtPage: (() => void) | null = null;
-
-    function setupSnoopyGallery(signal: AbortSignal): (() => void) | null {
-      const dialog = document.querySelector<HTMLDialogElement>('[data-gallery-dialog="art"]');
-      const dataEl = document.querySelector<HTMLScriptElement>('[data-gallery-data="art"]');
-      if (!dialog || !dataEl || dialog.dataset.ready) return null;
-      dialog.dataset.ready = 'true';
-
-      const photos: Array<{ src: string; alt: string }> = JSON.parse(dataEl.textContent || '[]');
-      if (photos.length === 0) {
-        delete dialog.dataset.ready;
-        return null;
-      }
-
-      const image = dialog.querySelector<HTMLImageElement>('[data-gallery-image]');
-      const count = dialog.querySelector<HTMLElement>('[data-gallery-count]');
-      const caption = dialog.querySelector<HTMLElement>('[data-gallery-caption]');
-      const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-close]');
-      const prevBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-prev]');
-      const nextBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-next]');
-      const figureEl = dialog.querySelector<HTMLElement>('.editorial-viewer__figure') ?? dialog;
-      const preloaded = new Set<string>();
-      const totalLabel = String(photos.length).padStart(2, '0');
-
-      let current = 0;
-      let returnFocus: HTMLElement | null = null;
-      let touchStartX = 0;
-      let touchStartY = 0;
-      let trackingTouch = false;
-
-      const preload = (index: number) => {
-        const target = photos[(index + photos.length) % photos.length];
-        if (!target || preloaded.has(target.src)) return;
-        preloaded.add(target.src);
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = target.src;
-      };
-
-      const show = (index: number) => {
-        current = (index + photos.length) % photos.length;
-        const photo = photos[current];
-        if (image) {
-          image.src = photo.src;
-          image.alt = photo.alt;
-        }
-        if (count) {
-          const numLabel = String(current + 1).padStart(2, '0');
-          count.textContent = `No. ${numLabel} / ${totalLabel} · Drawing ${current + 1} of ${photos.length}`;
-        }
-        if (caption) {
-          caption.textContent = photo.alt;
-        }
-        preload(current - 1);
-        preload(current + 1);
-      };
-
-      const openSpread = (index: number, trigger: HTMLElement) => {
-        if (dialog.open) return;
-        returnFocus = trigger;
-        show(index);
-        dialog.showModal();
-        closeBtn?.focus({ preventScroll: true });
-      };
-
-      const closeSpread = () => {
-        if (!dialog.open) return;
-        dialog.close();
-      };
-
-      document.querySelectorAll<HTMLButtonElement>('[data-gallery-open]').forEach((button) => {
-        button.addEventListener(
-          'click',
-          () => {
-            const index = Number(button.getAttribute('data-gallery-open') || 0);
-            openSpread(index, button);
-          },
-          { signal },
-        );
-      });
-
-      const flipbookOpenBtn = document.querySelector<HTMLButtonElement>('[data-flipbook-open]');
-      flipbookOpenBtn?.addEventListener(
-        'click',
-        () => {
-          const index = Number(flipbookOpenBtn.dataset.activeIndex || 0);
-          openSpread(index, flipbookOpenBtn);
-        },
-        { signal },
-      );
-
-      prevBtn?.addEventListener('click', () => show(current - 1), { signal });
-      nextBtn?.addEventListener('click', () => show(current + 1), { signal });
-      closeBtn?.addEventListener('click', () => closeSpread(), { signal });
-
-      dialog.addEventListener(
-        'click',
-        (event) => {
-          if (event.target === dialog) closeSpread();
-        },
-        { signal },
-      );
-
-      dialog.addEventListener(
-        'cancel',
-        (event) => {
-          event.preventDefault();
-          closeSpread();
-        },
-        { signal },
-      );
-
-      dialog.addEventListener(
-        'keydown',
-        (event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            closeSpread();
-            return;
-          }
-          if (event.key === 'ArrowLeft') {
-            event.preventDefault();
-            show(current - 1);
-          } else if (event.key === 'ArrowRight') {
-            event.preventDefault();
-            show(current + 1);
-          } else if (event.key === 'Home') {
-            event.preventDefault();
-            show(0);
-          } else if (event.key === 'End') {
-            event.preventDefault();
-            show(photos.length - 1);
-          }
-        },
-        { signal },
-      );
-
-      dialog.addEventListener(
-        'close',
-        () => {
-          if (returnFocus?.isConnected) {
-            returnFocus.focus({ preventScroll: true });
-          }
-          returnFocus = null;
-        },
-        { signal },
-      );
-
-      figureEl.addEventListener(
-        'touchstart',
-        (event) => {
-          if (event.touches.length !== 1) {
-            trackingTouch = false;
-            return;
-          }
-          trackingTouch = true;
-          touchStartX = event.touches[0].clientX;
-          touchStartY = event.touches[0].clientY;
-        },
-        { signal, passive: true },
-      );
-
-      figureEl.addEventListener(
-        'touchend',
-        (event) => {
-          if (!trackingTouch || event.changedTouches.length === 0) return;
-          trackingTouch = false;
-          const dx = event.changedTouches[0].clientX - touchStartX;
-          const dy = event.changedTouches[0].clientY - touchStartY;
-          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-            show(dx < 0 ? current + 1 : current - 1);
-          }
-        },
-        { signal, passive: true },
-      );
-
-      figureEl.addEventListener(
-        'touchcancel',
-        () => {
-          trackingTouch = false;
-        },
-        { signal, passive: true },
-      );
-
-      return () => {
-        if (dialog.open) dialog.close();
-        delete dialog.dataset.ready;
-      };
-    }
-
-    function setupSnoopyCompare(signal: AbortSignal): (() => void) | null {
-      const frame = document.querySelector<HTMLElement>('[data-snoopy-compare]');
-      const range = document.querySelector<HTMLInputElement>('[data-snoopy-range]');
-      if (!frame || !range || range.dataset.ready) return null;
-      range.dataset.ready = 'true';
-      const sync = () => {
-        frame.style.setProperty('--split', `${range.value}%`);
-      };
-      range.addEventListener('input', sync, { signal });
-      sync();
-      return () => {
-        delete range.dataset.ready;
-      };
-    }
-
-    function initArtPage() {
-      cleanupArtPage?.();
-      cleanupArtPage = null;
-
-      const controller = new AbortController();
-      const galleryCleanup = setupSnoopyGallery(controller.signal);
-      const compareCleanup = setupSnoopyCompare(controller.signal);
-
-      cleanupArtPage = () => {
-        controller.abort();
-        galleryCleanup?.();
-        compareCleanup?.();
-      };
-    }
-
-    document.addEventListener('astro:page-load', initArtPage);
-    document.addEventListener('astro:before-swap', () => {
-      cleanupArtPage?.();
-      cleanupArtPage = null;
-    });
-    initArtPage();
-  </script>
-
-  <style>
-    .snoopy-studio {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.5rem;
-      margin-bottom: 2.25rem;
-      overflow-x: clip;
-    }
-
-    @media (min-width: 960px) {
-      .snoopy-studio {
-        grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
-        gap: clamp(1.25rem, 2.5vw, 2rem);
-        align-items: start;
-      }
-    }
-
-    .snoopy-compare {
-      min-width: 0;
-      margin-block: 0;
-      padding: clamp(1rem, 2.6vw, 1.5rem);
-      border: 1px solid var(--color-line);
-      border-radius: 10px;
-      background: var(--color-surface);
-    }
-
-    .snoopy-compare__head {
-      display: grid;
-      gap: 0.45rem;
-      margin-bottom: 1rem;
-    }
-
-    .snoopy-compare__head h2 {
-      margin: 0.2rem 0 0;
-      font-family: var(--font-display);
-      font-size: clamp(1.35rem, 2.6vw, 1.85rem);
-    }
-
-    .snoopy-compare__head p {
-      margin: 0;
-      font-size: 0.84rem;
-      color: var(--color-muted);
-      line-height: 1.5;
-    }
-
-    .snoopy-compare__frame {
-      position: relative;
-      width: min(100%, 34rem);
-      aspect-ratio: 4 / 3;
-      margin-inline: auto;
-      border: 1px solid var(--color-line);
-      border-radius: 10px;
-      overflow: hidden;
-      background: var(--mat-paper, var(--color-surface-2));
-      user-select: none;
-    }
-
-    .snoopy-compare__img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      pointer-events: none;
-    }
-
-    .snoopy-compare__before {
-      position: absolute;
-      inset: 0;
-      background: var(--mat-paper, var(--color-surface-2));
-      clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0);
-      pointer-events: none;
-    }
-
-    .snoopy-compare__divider {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: var(--split, 50%);
-      width: 2px;
-      background: var(--color-accent);
-      pointer-events: none;
-      transform: translateX(-1px);
-    }
-
-    .snoopy-compare__divider span {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 2rem;
-      height: 2rem;
-      display: grid;
-      place-items: center;
-      border-radius: 999px;
-      background: var(--color-surface);
-      border: 2px solid var(--color-accent);
-      color: var(--color-ink);
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      box-shadow: 0 4px 12px rgba(34, 26, 18, 0.2);
-    }
-
-    .snoopy-compare__tag {
-      position: absolute;
-      bottom: 0.6rem;
-      padding: 0.16rem 0.48rem;
-      border-radius: 2px;
-      background: rgba(34, 26, 18, 0.82);
-      color: #f9efdc;
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      pointer-events: none;
-    }
-
-    .snoopy-compare__tag--left { left: 0.6rem; }
-    .snoopy-compare__tag--right { right: 0.6rem; }
-
-    .snoopy-compare__range {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      opacity: 0;
-      cursor: ew-resize;
-    }
-
-    .snoopy-compare__frame:has(.snoopy-compare__range:focus-visible) {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 3px;
-    }
-
-    .snoopy-compare__frame:has(.snoopy-compare__range:focus-visible) .snoopy-compare__divider span {
-      box-shadow: 0 0 0 3px var(--color-accent), 0 4px 12px rgba(34, 26, 18, 0.25);
-    }
-
-    /* Chronological left-to-right sketchbook grid override (replaces CSS columns) */
-    .editorial-art__grid {
-      margin-top: 1.5rem;
-      columns: auto;
-      column-gap: normal;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-      gap: 1.25rem;
-      align-items: start;
-    }
-
-    @media (max-width: 600px) {
-      .editorial-art__grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem 0.75rem;
-      }
-    }
-
-    .editorial-art__grid .editorial-gallery-item {
-      grid-column: auto;
-      width: 100%;
-      margin-bottom: 0;
-      display: block;
-      position: relative;
-      break-inside: auto;
-    }
-
-    /* Book II: Loose Sheets & Studio Notes */
-    .art-loose-sheets {
-      margin-top: clamp(3.25rem, 6vw, 5rem);
-    }
-
-    .art-loose-sheets__grid {
-      margin-top: 1.5rem;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-      gap: 1.25rem;
-    }
-
-    .art-sheet-card {
-      display: grid;
-      grid-template-rows: auto 1fr;
-      background: var(--color-surface);
-      border: 1px solid var(--color-line);
-      border-left: 3px dashed color-mix(in oklch, var(--color-accent) 45%, transparent);
-      border-radius: 2px 10px 10px 2px;
-      box-shadow: 0 12px 26px -22px color-mix(in oklch, var(--color-ink) 45%, transparent);
-      overflow: hidden;
-      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease;
-    }
-
-    .art-sheet-card:hover {
-      transform: translateY(-3px);
-      border-color: var(--color-accent);
-      background: var(--color-surface-2);
-    }
-
-    .art-sheet-card:focus-visible {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 3px;
-    }
-
-    .art-sheet-card__media {
-      aspect-ratio: 16 / 10;
-      background: var(--mat-paper, var(--color-surface-2));
-      border-bottom: 1px solid var(--color-line);
-      overflow: hidden;
-    }
-
-    .art-sheet-card__media img {
-      width: 100%;
-      height: 100%;
-      display: block;
-      object-fit: cover;
-    }
-
-    .art-sheet-card__body {
-      padding: 1.25rem 1.35rem 1.15rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.7rem;
-    }
-
-    .art-sheet-card__meta {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.65rem;
-      color: var(--color-muted);
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-
-    .art-sheet-card__body h3 {
-      margin: 0;
-      color: var(--color-ink);
-      font-family: var(--font-display);
-      font-size: clamp(1.2rem, 1.9vw, 1.48rem);
-      letter-spacing: -0.025em;
-      line-height: 1.18;
-    }
-
-    .art-sheet-card__excerpt {
-      margin: 0;
-      color: var(--color-muted);
-      font-size: 0.9rem;
-      line-height: 1.58;
-    }
-
-    .art-sheet-card__footer {
-      margin-top: auto;
-      padding-top: 0.6rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      color: var(--color-accent-ink);
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-
-    .art-sheet-card__arrow {
-      font-size: 0.95rem;
-      transition: transform 180ms ease;
-    }
-
-    .art-sheet-card:hover .art-sheet-card__arrow {
-      transform: translate(3px, -3px);
-    }
-
-    /* Warm Paper Spread Viewer (native top-layer dialog, CSS animation without ViewTransition collision) */
-    @keyframes art-viewer-in {
-      from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.985);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-
-    @keyframes art-viewer-backdrop-in {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    .editorial-viewer--paper {
-      width: min(92vw, 66rem);
-      height: min(90dvh, 52rem);
-      margin: auto;
-      padding: clamp(0.85rem, 2.4vw, 1.5rem);
-      color: var(--color-ink);
-      background: var(--color-surface);
-      border: 1px solid var(--color-line);
-      border-radius: 10px;
-      box-shadow:
-        0 28px 70px -24px rgba(22, 16, 10, 0.42),
-        0 2px 6px rgba(22, 16, 10, 0.12);
-      gap: 0.75rem;
-    }
-
-    .editorial-viewer--paper[open] {
-      animation: art-viewer-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    .editorial-viewer--paper::backdrop {
-      background: rgba(34, 26, 18, 0.62);
-      backdrop-filter: blur(6px);
-    }
-
-    .editorial-viewer--paper[open]::backdrop {
-      animation: art-viewer-backdrop-in 180ms ease-out both;
-    }
-
-    :global(:root[data-sky-theme="night"]) .editorial-viewer--paper::backdrop {
-      background: rgba(17, 22, 31, 0.82);
-    }
-
-    .editorial-viewer--paper .editorial-viewer__bar,
-    .editorial-viewer--paper .editorial-viewer__nav {
-      min-height: 2.75rem;
-      padding-inline: 0;
-      color: var(--color-muted);
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-
-    .editorial-viewer--paper button {
-      min-height: 44px;
-      min-width: 44px;
-      padding-inline: 0.9rem;
-      color: var(--color-ink);
-      background: var(--color-surface-2);
-      border: 1px solid var(--color-line);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: background-color 160ms ease, border-color 160ms ease;
-    }
-
-    .editorial-viewer--paper button:hover {
-      background: var(--color-canvas);
-      border-color: var(--color-accent);
-    }
-
-    .editorial-viewer--paper button:focus-visible {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-
-    .editorial-viewer--paper .editorial-viewer__figure {
-      min-height: 0;
-      display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
-      gap: 0.75rem;
-      place-items: stretch;
-      touch-action: pan-y;
-    }
-
-    .editorial-viewer--paper .editorial-viewer__mat {
-      min-height: 0;
-      padding: clamp(0.5rem, 1.8vw, 1.15rem);
-      display: grid;
-      place-items: center;
-      border-radius: 10px;
-      border: 1px solid var(--color-line);
-      background: #fbf6ea;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
-      overflow: hidden;
-    }
-
-    :global(:root[data-sky-theme="night"]) .editorial-viewer--paper .editorial-viewer__mat {
-      background: #f5eddb;
-    }
-
-    .editorial-viewer--paper .editorial-viewer__mat img {
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      object-fit: contain;
-    }
-
-    .editorial-viewer--paper .editorial-viewer__caption {
-      margin: 0;
-      padding: 0;
-      color: var(--color-ink);
-      font-size: 0.92rem;
-      line-height: 1.5;
-      text-align: center;
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .editorial-viewer--paper[open],
-      .editorial-viewer--paper[open]::backdrop {
-        animation: none;
-      }
-
-      .art-sheet-card,
-      .art-sheet-card__arrow {
-        transition: none;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .editorial-viewer--paper {
-        width: 100vw;
-        height: 100dvh;
-        max-width: none;
-        max-height: none;
-        border-radius: 0;
-        border: 0;
-        padding: 0.85rem;
-      }
-    }
-  </style>
 </Layout>
+
+<script>
+  import { mountViewer, type ViewerItem } from '../../scripts/viewer';
+
+  let cleanup: (() => void) | null = null;
+  const teardown = () => {
+    cleanup?.();
+    cleanup = null;
+  };
+
+  document.addEventListener('astro:page-load', () => {
+    teardown();
+    const root = document.querySelector<HTMLElement>('[data-art]');
+    const dialog = root?.querySelector<HTMLDialogElement>('[data-viewer="art"]');
+    const data = root?.querySelector<HTMLScriptElement>('[data-gallery-data]');
+    if (!root || !dialog || !data) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const prints = Array.from(root.querySelectorAll<HTMLElement>('.print'));
+    let opener: HTMLElement | null = null;
+    let openedAt = -1;
+    const viewer = mountViewer({
+      dialog,
+      items: JSON.parse(data.textContent || '[]') as ViewerItem[],
+      label: (position, total) => `Drawing ${position} of ${total}`,
+      source: (index) => (index === openedAt && opener ? opener : prints[index] ?? null),
+    });
+
+    root.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-gallery-open], [data-flipbook-open]');
+      if (!button) return;
+      openedAt = Number(button.dataset.galleryOpen ?? button.dataset.activeIndex ?? 0);
+      opener = button.matches('[data-flipbook-open]') ? root.querySelector<HTMLElement>('[data-flipbook-img]') : button;
+      viewer.open(openedAt, button);
+    }, { signal });
+
+    const frame = root.querySelector<HTMLElement>('[data-snoopy-compare]');
+    const range = root.querySelector<HTMLInputElement>('[data-snoopy-range]');
+    range?.addEventListener('input', () => frame?.style.setProperty('--split', `${range.value}%`), { signal });
+
+    cleanup = () => {
+      controller.abort();
+      viewer.destroy();
+    };
+  });
+  document.addEventListener('astro:before-swap', teardown);
+</script>
+
+<style>
+  .art { padding-top: clamp(2.5rem, 6vw, 5rem); }
+  .art__lede { margin: 0 0 clamp(2.5rem, 5vw, 4rem); }
+
+  .compare { display: grid; gap: 1.6rem clamp(1.5rem, 4vw, 4rem); align-items: center; margin-top: clamp(5rem, 10vw, 9rem); }
+  .compare__words { display: grid; gap: 0.9rem; }
+  .compare__words p { max-width: 26rem; margin: 0; }
+
+  .compare__frame {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: #131117;
+    border: clamp(8px, 1.1vw, 15px) solid #FFFDF6;
+    border-radius: 4px;
+    box-shadow: var(--sheet-shadow);
+    user-select: none;
+  }
+
+  .compare__frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .compare__before { position: absolute; inset: 0; background: #131117; clip-path: inset(0 calc(100% - var(--split, 50%)) 0 0); }
+  .compare__divider { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 4px; margin-left: -2px; background: var(--sign-yellow); }
+  .compare__divider .sign { position: absolute; top: 50%; left: 50%; padding: 0.72em 0.95em 0.56em; transform: translate(-50%, -50%); }
+  .compare__tag { position: absolute; bottom: 0.9rem; padding: 0.62em 0.9em 0.46em; font-size: 0.95rem; }
+  .compare__tag--left { left: 0.9rem; }
+  .compare__tag--right { right: 0.9rem; }
+  .compare__range { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .compare__frame:has(:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 4px; }
+
+  @media (min-width: 960px) {
+    .compare { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); }
+  }
+
+  /* Rows of prints that always fill the width, newest first, left to right. */
+  .art__wall { margin-top: clamp(5rem, 10vw, 9rem); }
+  .prints { --row: clamp(9rem, 19vw, 16.5rem); display: flex; flex-wrap: wrap; gap: clamp(0.7rem, 1.4vw, 1.25rem); margin-top: clamp(1.4rem, 3vw, 2.4rem); }
+  .prints::after { content: ""; flex: 100 1 0; }
+
+  .print {
+    flex: var(--r) 1 calc(var(--r) * var(--row));
+    max-width: calc(var(--r) * var(--row) * 1.7);
+    padding: clamp(5px, 0.7vw, 10px);
+    background: #FFFDF6;
+    border: 0;
+    border-radius: 3px;
+    box-shadow: 0 1px 2px rgba(20, 18, 50, 0.24), calc(var(--shadow-x) * 0.7) calc(var(--shadow-y) * 0.8) var(--shadow-blur) -6px rgba(20, 18, 50, 0.4);
+    rotate: var(--turn);
+    cursor: zoom-in;
+    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
+  }
+
+  .print img { width: 100%; aspect-ratio: var(--r); height: auto; display: block; object-fit: cover; }
+  .print:hover, .print:focus-visible { z-index: 1; rotate: 0deg; scale: 1.06; }
+
+  .loose { margin-top: clamp(5rem, 10vw, 9rem); }
+  .loose .lede { margin: 0.8rem 0 1.8rem; }
+  .loose__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.4rem; }
+  .loose__sheet { display: grid; gap: 0.7rem; align-content: start; max-width: 40rem; transition: rotate 300ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .loose__sheet:hover { rotate: -0.7deg; }
+  .loose__sheet .label { display: flex; justify-content: space-between; gap: 1rem; }
+  .loose__sheet h3 { font-size: clamp(1.4rem, 2.4vw, 1.9rem); }
+  .loose__sheet p { margin: 0; }
+</style>

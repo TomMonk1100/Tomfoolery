@@ -118,27 +118,23 @@ const clientPayload = JSON.stringify({
 }).replace(/</g, '\\u003c');
 ---
 
-<section class="vault-gallery" id="card-vault" aria-labelledby="vault-gallery-heading">
-  <!-- 1. Collector's Display Case (Top Hits) -->
+<section class="vault-gallery vault" id="card-vault" aria-labelledby="vault-gallery-heading">
   {displayHits.length > 0 && (
-    <div class="display-case">
-      <div class="display-case__head">
-        <div>
-          <span class="editorial-kicker">Collector’s display case</span>
-          <h2>Favorite pulls &amp; hits.</h2>
-        </div>
-        <button type="button" class="rip-btn" data-vault-random>
-          ✦ Rip a random card
-        </button>
+    <div class="hits">
+      <div class="hits__words">
+        <h2 class="giant giant--l">Favorite pulls</h2>
+        <p class="lede">Eight of the best hits so far. Take a closer look, or let the pile pick one.</p>
+        <button type="button" class="btn btn--orange" data-vault-random>Rip a random card</button>
       </div>
-      <div class="display-case__strip">
-        {displayHits.map((card) => (
+      <div class="hits__fan" style={`--n:${displayHits.length}`}>
+        {displayHits.map((card, i) => (
           <button
             type="button"
-            class="frameless-card is-holo"
+            class="hits__card"
+            style={`--i:${i}`}
             data-hit-set={card.set}
             data-hit-num={card.number}
-            title={`${card.name} — ${card.set}`}
+            title={`${card.name}, ${card.set}`}
           >
             <img src={card.img} alt={`${card.name} (${card.set})`} loading="lazy" decoding="async" />
           </button>
@@ -147,74 +143,61 @@ const clientPayload = JSON.stringify({
     </div>
   )}
 
-  <!-- 2. Open Binder Page Stage -->
-  <div class="binder-stage" data-binder-stage>
-    <div class="binder-stage__bar">
+  <div class="binder" data-binder-stage>
+    <div class="binder__bar">
       <div>
-        <span class="editorial-kicker" data-stage-kicker>Open binder</span>
+        <p class="binder__state" data-stage-kicker>Open binder</p>
         <h2 id="vault-gallery-heading" data-stage-title>Chaos Rising</h2>
       </div>
-      <div class="binder-stage__controls">
-        <span class="binder-stage__counts" data-stage-counts></span>
-        <button type="button" class="stage-btn" data-stage-all-toggle>Show all</button>
-        <div class="binder-stage__pager" data-stage-pager>
-          <button type="button" class="stage-btn" data-stage-prev aria-label="Previous binder page">← Prev</button>
+      <div class="binder__controls">
+        <span data-stage-counts></span>
+        <button type="button" class="binder__btn" data-stage-all-toggle>Show all</button>
+        <div class="binder__pager" data-stage-pager>
+          <button type="button" class="binder__btn" data-stage-prev aria-label="Previous binder page">←</button>
           <span data-stage-page-label>Page 1</span>
-          <button type="button" class="stage-btn" data-stage-next aria-label="Next binder page">Next →</button>
+          <button type="button" class="binder__btn" data-stage-next aria-label="Next binder page">→</button>
         </div>
       </div>
     </div>
-
-    <div class="binder-pockets" data-stage-grid></div>
+    <div class="binder__pages" data-stage-grid></div>
   </div>
 
-  <!-- 3. Visual Binder-Cover Shelf -->
-  <div class="shelf-browser">
-    <div class="shelf-browser__head">
-      <div>
-        <span class="editorial-kicker">All {setsPayload.length} sets · {vault.totalCards.toLocaleString()} cards</span>
-        <h3>Switch binders or search the vault.</h3>
-      </div>
-
-      <div class="shelf-browser__tools">
-        <input
-          type="search"
-          class="shelf-search"
-          placeholder="Search any card, set, or #number…"
-          aria-label="Search cards, sets, or rarities"
-          data-vault-search
-          autocomplete="off"
-        />
-      </div>
+  <div class="shelf">
+    <div class="shelf__head">
+      <h2 class="giant giant--l">All {setsPayload.length} sets</h2>
+      <input
+        type="search"
+        class="shelf__search"
+        placeholder="Search a card, a set, or a number"
+        aria-label="Search cards, sets, or rarities"
+        data-vault-search
+        autocomplete="off"
+      />
     </div>
-
-    <div class="shelf-filters" role="group" aria-label="Filter sets">
-      <button type="button" class="shelf-pill is-active" data-shelf-filter="major" aria-pressed="true">Major sets</button>
-      <button type="button" class="shelf-pill" data-shelf-filter="all" aria-pressed="false">All {setsPayload.length} sets</button>
-      <button type="button" class="shelf-pill" data-shelf-filter="hits" aria-pressed="false">Hits &amp; holos</button>
-      <button type="button" class="shelf-pill" data-shelf-filter="small" aria-pressed="false">Small &amp; singles</button>
+    <div class="shelf__filters" role="group" aria-label="Filter sets">
+      <button type="button" class="tab is-active" data-shelf-filter="major" aria-pressed="true">Big sets</button>
+      <button type="button" class="tab" data-shelf-filter="small" aria-pressed="false">Small sets and singles</button>
+      <button type="button" class="tab" data-shelf-filter="all" aria-pressed="false">Every set</button>
+      <button type="button" class="tab" data-shelf-filter="hits" aria-pressed="false">Only the good stuff</button>
+      <p class="label" data-vault-status aria-live="polite"></p>
     </div>
-
-    <p class="shelf-status" data-vault-status aria-live="polite"></p>
-
-    <div class="shelf-grid" data-shelf-grid></div>
+    <div class="shelf__spines" data-shelf-grid></div>
   </div>
 
-  <!-- 4. High-Res Archival Slab Lightbox -->
-  <dialog class="card-lightbox" data-card-lightbox aria-label="Card details">
-    <div class="card-lightbox__shell">
-      <button type="button" class="card-lightbox__close" data-lightbox-close aria-label="Close">✕</button>
-      <div class="card-lightbox__art" data-lightbox-art></div>
-      <div class="card-lightbox__info">
-        <span class="card-lightbox__set" data-lightbox-set></span>
+  <dialog class="card-box" data-card-lightbox aria-label="Card details">
+    <button type="button" class="btn btn--red card-box__close" data-lightbox-close aria-label="Close">Close</button>
+    <div class="card-box__shell">
+      <div class="card-box__art" data-lightbox-art></div>
+      <div class="card-box__info">
+        <p class="card-box__set" data-lightbox-set></p>
         <h3 data-lightbox-name></h3>
-        <dl class="card-lightbox__facts" data-lightbox-facts></dl>
-        <div class="card-lightbox__nav">
-          <button type="button" data-lightbox-prev>← Prev</button>
+        <dl class="card-box__facts" data-lightbox-facts></dl>
+        <div class="card-box__nav">
+          <button type="button" class="btn" data-lightbox-prev aria-label="Previous card">←</button>
           <span data-lightbox-counter></span>
-          <button type="button" data-lightbox-next>Next →</button>
+          <button type="button" class="btn" data-lightbox-next aria-label="Next card">→</button>
         </div>
-        <button type="button" class="rip-btn rip-btn--full" data-lightbox-random>✦ Pull another random card</button>
+        <button type="button" class="btn btn--orange" data-lightbox-random>Rip another</button>
       </div>
     </div>
   </dialog>
@@ -256,13 +239,22 @@ const clientPayload = JSON.stringify({
       : url;
   }
 
+  /** Cloth colours for the binder spines. */
+  const SPINE_DYES = ['#9E2B25', '#1D3B7A', '#0D6B4C', '#C98A1B', '#6B4A8E', '#2F2B33', '#B5583A', '#2C7A94', '#8C3560', '#5C6E3A'];
+
+  function hash(text: string): number {
+    let h = 7;
+    for (const char of text) h = (h * 31 + char.charCodeAt(0)) >>> 0;
+    return h;
+  }
+
   function isHolo(v: string, r: string): boolean {
     return /holo|illustration|hyper|ultra|shiny|double rare|secret/i.test(`${v} ${r}`);
   }
 
   function makeFallbackSleeve(card: CompactCard, setName: string): HTMLElement {
     const el = document.createElement('div');
-    el.className = 'sleeve-fallback';
+    el.className = 'pocket__plain';
     const numSpan = document.createElement('span');
     numSpan.textContent = card.num ? `#${card.num}` : 'SEALED';
     const nameEl = document.createElement('strong');
@@ -416,8 +408,8 @@ const clientPayload = JSON.stringify({
             }
           }
         }
-        if (stageKicker) stageKicker.textContent = 'Filtered collection';
-        if (stageTitle) stageTitle.textContent = 'Hits & Illustration Rares';
+        if (stageKicker) stageKicker.textContent = 'From every set';
+        if (stageTitle) stageTitle.textContent = 'Only the good stuff';
       } else {
         const activeSet = sets.find((s) => s.name === activeSetName) || sets[0];
         if (activeSet) {
@@ -425,10 +417,10 @@ const clientPayload = JSON.stringify({
           if (stageKicker) {
             stageKicker.textContent =
               activeSet.badge === 'active'
-                ? 'Active master binder'
+                ? 'The one I am working on'
                 : activeSet.badge === 'complete'
-                  ? '✓ Completed master binder'
-                  : 'Open set binder';
+                  ? 'Finished'
+                  : 'Open on the table';
           }
           if (stageTitle) stageTitle.textContent = activeSet.name;
         }
@@ -443,11 +435,11 @@ const clientPayload = JSON.stringify({
         : displayCards.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
       if (stageCounts) stageCounts.textContent = `${displayCards.length} cards`;
-      if (stagePageLabel) stagePageLabel.textContent = `Page ${page + 1} / ${totalPages}`;
+      if (stagePageLabel) stagePageLabel.textContent = `Page ${page + 1} of ${totalPages}`;
       if (stagePager) stagePager.hidden = showAllInStage || totalPages <= 1;
       if (stageAllBtn) {
         stageAllBtn.hidden = totalPages <= 1;
-        stageAllBtn.textContent = showAllInStage ? 'Binder pages' : `Show all (${displayCards.length})`;
+        stageAllBtn.textContent = showAllInStage ? 'Back to pages' : `Show all ${displayCards.length}`;
       }
       if (stagePrev) stagePrev.disabled = page === 0;
       if (stageNext) stageNext.disabled = page >= totalPages - 1;
@@ -460,49 +452,55 @@ const clientPayload = JSON.stringify({
         const { setName, card } = entry;
         const pocket = document.createElement('button');
         pocket.type = 'button';
-        pocket.className = 'binder-pocket' + (isHolo(card.v, card.r) ? ' is-holo' : '');
-
-        const frame = document.createElement('div');
-        frame.className = 'binder-pocket__card';
+        pocket.className = 'pocket' + (isHolo(card.v, card.r) ? ' is-holo' : '');
+        pocket.setAttribute('aria-label', `${card.n}${card.num ? `, number ${card.num}` : ''}, ${setName}${card.q > 1 ? `, ${card.q} copies` : ''}`);
+        // Nine to a page, two pages to a spread, the way a real binder fills up.
+        pocket.style.setProperty('--col', String((i % 3) + (i % PAGE_SIZE >= 9 ? 5 : 1)));
+        pocket.style.setProperty('--row', String(Math.floor((i % 9) / 3) + 1));
 
         if (card.img) {
           const img = document.createElement('img');
           img.src = card.img;
-          img.alt = `${card.n} #${card.num}`;
+          img.alt = '';
           img.loading = 'lazy';
           img.decoding = 'async';
-          img.onerror = () => {
-            frame.innerHTML = '';
-            frame.append(makeFallbackSleeve(card, setName));
-          };
-          frame.append(img);
+          img.onerror = () => img.replaceWith(makeFallbackSleeve(card, setName));
+          pocket.append(img);
         } else {
-          frame.append(makeFallbackSleeve(card, setName));
+          pocket.append(makeFallbackSleeve(card, setName));
         }
 
         if (card.q > 1) {
           const qty = document.createElement('span');
-          qty.className = 'binder-pocket__qty';
+          qty.className = 'pocket__qty';
           qty.textContent = `×${card.q}`;
-          frame.append(qty);
+          pocket.append(qty);
         }
 
-        const cap = document.createElement('span');
-        cap.className = 'binder-pocket__label';
-        cap.textContent = `${card.num ? '#' + card.num + ' · ' : ''}${card.n}`;
-
-        pocket.append(frame, cap);
         pocket.addEventListener('click', () => openLightbox(displayCards, baseOffset + i));
         frag.append(pocket);
       });
 
+      // The rest of the spread is still sleeves, just empty ones.
+      if (!showAllInStage && slice.length > 0) {
+        for (let i = slice.length; i < PAGE_SIZE; i += 1) {
+          const gap = document.createElement('span');
+          gap.className = 'pocket pocket--empty';
+          gap.setAttribute('aria-hidden', 'true');
+          gap.style.setProperty('--col', String((i % 3) + (i >= 9 ? 5 : 1)));
+          gap.style.setProperty('--row', String(Math.floor((i % 9) / 3) + 1));
+          frag.append(gap);
+        }
+      }
+
       if (slice.length === 0) {
         const empty = document.createElement('p');
-        empty.className = 'stage-empty';
-        empty.textContent = 'No cards match that search.';
+        empty.className = 'binder__empty';
+        empty.textContent = 'Nothing in the binders matches that.';
         frag.append(empty);
       }
 
+      stageGrid.classList.toggle('is-spread', !showAllInStage && slice.length > 0);
       stageGrid.append(frag);
     }
 
@@ -527,13 +525,13 @@ const clientPayload = JSON.stringify({
       }
 
       const easterNotes: Record<string, string> = {
-        pikachu: ' · ⚡ Classic choice — Pikachu is always watching from the binder.',
-        slowpoke: ' · 🩷 Slowpoke approves… eventually.',
-        charizard: ' · 🔥 Still the undisputed binder heavyweight.',
-        mew: ' · ✨ Mythical pull energy detected.',
+        pikachu: '. Classic choice. Pikachu is always watching from the binder.',
+        slowpoke: '. Slowpoke approves… eventually.',
+        charizard: '. Still the undisputed binder heavyweight.',
+        mew: '. Mythical pull energy detected.',
       };
       if (statusEl) {
-        statusEl.textContent = `Showing ${list.length} binders${easterNotes[q] || ''}`;
+        statusEl.textContent = `${list.length} on the shelf${easterNotes[q] || ''}`;
       }
 
       shelfGrid.innerHTML = '';
@@ -542,40 +540,39 @@ const clientPayload = JSON.stringify({
       for (const s of list) {
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'shelf-binder' + (s.name === activeSetName && !q && activeFilter !== 'hits' ? ' is-selected' : '');
+        card.className = 'spine' + (s.name === activeSetName && !q && activeFilter !== 'hits' ? ' is-selected' : '');
+        card.dataset.badge = s.badge ?? '';
+        card.setAttribute('aria-label', `${s.name}, ${s.totalQty} cards, ${s.uniqueCount} unique${s.badge === 'complete' ? ', finished' : s.badge === 'active' ? ', working on it' : ''}`);
+        card.style.setProperty('--dye', s.badge === 'active' ? '#1C2B6B' : s.badge === 'complete' ? '#97211C' : SPINE_DYES[hash(s.name) % SPINE_DYES.length]);
+        card.style.setProperty('--thick', String(Math.min(6.4, 2.5 + Math.sqrt(s.totalQty) * 0.24)));
+        card.style.setProperty('--tall', String(14 + (hash(`${s.name}!`) % 5) * 0.45));
 
-        const fan = document.createElement('div');
-        fan.className = 'shelf-binder__fan';
-        if (s.previews.length > 0) {
+        const nameEl = document.createElement('strong');
+        nameEl.textContent = s.name;
+        const countEl = document.createElement('span');
+        countEl.className = 'spine__count';
+        countEl.textContent = s.totalQty.toLocaleString();
+        card.append(nameEl, countEl);
+
+        // Point at a binder and its best cards peek out of the top.
+        const peek = () => {
+          if (card.querySelector('.spine__fan') || s.previews.length === 0) return;
+          const fan = document.createElement('span');
+          fan.className = 'spine__fan';
           s.previews.forEach((src, i) => {
             const img = document.createElement('img');
             img.src = src;
             img.alt = '';
-            img.loading = 'lazy';
             img.decoding = 'async';
             img.style.setProperty('--i', String(i));
             img.onerror = () => img.remove();
             fan.append(img);
           });
-        } else {
-          fan.innerHTML = '<span class="shelf-binder__empty">TCG</span>';
-        }
+          card.prepend(fan);
+        };
+        card.addEventListener('pointerenter', peek);
+        card.addEventListener('focus', peek);
 
-        const meta = document.createElement('div');
-        meta.className = 'shelf-binder__meta';
-        if (s.badge === 'active' || s.badge === 'complete') {
-          const tag = document.createElement('span');
-          tag.className = s.badge === 'active' ? 'shelf-tag is-active' : 'shelf-tag is-done';
-          tag.textContent = s.badge === 'active' ? 'Active' : '✓ Done';
-          meta.append(tag);
-        }
-        const nameStrong = document.createElement('strong');
-        nameStrong.textContent = s.name;
-        const countSpan = document.createElement('span');
-        countSpan.textContent = `${s.totalQty} cards · ${s.uniqueCount} unique`;
-        meta.append(nameStrong, countSpan);
-
-        card.append(fan, meta);
         card.addEventListener('click', () => {
           activeSetName = s.name;
           if (activeFilter === 'hits') activeFilter = 'major';
@@ -766,557 +763,180 @@ const clientPayload = JSON.stringify({
   }
 </script>
 
-<style>
-  .vault-gallery {
-    display: grid;
-    gap: 2.25rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--color-line);
-  }
+<style is:global>
+  .vault { display: grid; gap: clamp(5rem, 10vw, 9rem); margin-top: clamp(5rem, 10vw, 9rem); }
 
-  /* 1. Collector's Display Case */
-  .display-case {
-    display: grid;
-    gap: 0.9rem;
-  }
+  /* ---- A hand of eight ---------------------------------------------------- */
+  .hits { display: grid; gap: 2rem; align-items: center; }
+  .hits__words { display: grid; gap: 1rem; justify-items: start; }
+  .hits__words p { margin: 0; }
+  .hits__fan { position: relative; width: min(100%, 46rem); margin-inline: auto; aspect-ratio: 1.75; }
 
-  .display-case__head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 0.75rem;
-  }
-
-  .display-case__head h2,
-  .binder-stage__bar h2 {
-    margin: 0.15rem 0 0;
-    font-family: var(--font-display);
-    font-size: clamp(1.3rem, 2.2vw, 1.7rem);
-    letter-spacing: -0.025em;
-    color: var(--color-ink);
-  }
-
-  .display-case__strip {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-    gap: 0.85rem;
-  }
-
-  .frameless-card {
-    position: relative;
+  .hits__card {
+    --at: calc(var(--i) - (var(--n) - 1) / 2);
+    position: absolute;
+    bottom: 12%;
+    left: 50%;
+    width: 25%;
     padding: 0;
+    background: none;
     border: 0;
-    background: transparent;
-    border-radius: 10px;
-    overflow: hidden;
-    aspect-ratio: 245 / 342;
+    border-radius: 0.6rem;
     cursor: pointer;
-    box-shadow: 0 10px 22px -12px rgba(20, 14, 8, 0.42);
-    transition: transform 180ms ease, box-shadow 180ms ease;
+    transform: translateX(-50%) rotate(calc(var(--at) * 9.4deg)) translateY(0);
+    transform-origin: 50% 172%;
+    transition: transform 420ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
-  .frameless-card:hover {
-    transform: translateY(-5px) rotate(-1deg);
-    box-shadow: 0 16px 28px -10px rgba(20, 14, 8, 0.5);
+  .hits__card img { width: 100%; aspect-ratio: 245 / 342; object-fit: cover; display: block; border-radius: 0.6rem; box-shadow: -5px 5px 14px rgba(16, 12, 46, 0.42); }
+  .hits__card:hover, .hits__card:focus-visible { z-index: 2; transform: translateX(-50%) rotate(calc(var(--at) * 9.4deg)) translateY(-15%) scale(1.08); }
+
+  @media (min-width: 980px) { .hits { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); } }
+
+  /* ---- The binder on the table --------------------------------------------- */
+  .binder {
+    scroll-margin-top: 6rem;
+    padding: clamp(0.9rem, 2vw, 1.6rem);
+    color: #F8EFDD;
+    background: linear-gradient(115deg, #2C2A3A, #17151F);
+    border-radius: 1.5rem;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 2px 0 rgba(255, 255, 255, 0.12), calc(var(--shadow-x) * 1.6) calc(var(--shadow-y) * 2) calc(var(--shadow-blur) * 1.8) rgba(20, 18, 50, 0.42);
   }
 
-  .frameless-card img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
+  .binder__bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.9rem 2rem; padding: 0.3rem 0.5rem 1.2rem; }
+  .binder__state { margin: 0 0 0.3rem; color: #FFD98A; font-weight: 700; }
+  .binder__bar h2 { font-size: clamp(1.7rem, 3.6vw, 3rem); }
+  .binder__controls, .binder__pager { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .binder__pager[hidden] { display: none; }
 
-  .rip-btn {
-    padding: 0.54rem 1rem;
-    border-radius: 999px;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 55%, var(--color-line));
-    background: color-mix(in srgb, var(--color-accent) 14%, var(--color-surface));
-    color: var(--color-accent-ink);
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform 140ms ease, background-color 140ms ease;
-  }
+  .binder__btn { min-width: 2.75rem; min-height: 2.75rem; padding: 0.5em 0.9em 0.36em; color: #14161F; background: #F8EFDD; border: 0; border-radius: 0.6rem; font: 750 1rem/1.1 var(--font-sign); cursor: pointer; }
+  .binder__btn:hover:not(:disabled) { background: #FFC61A; }
+  .binder__btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .binder__btn[hidden] { display: none; }
+  .binder :focus-visible { outline-color: #FFC61A; }
 
-  .rip-btn:hover {
-    transform: translateY(-1px);
-    background: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface));
-  }
+  .binder__pages { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: clamp(0.45rem, 0.9vw, 0.8rem); padding: clamp(0.5rem, 1.2vw, 1rem); background: #211F2B; border-radius: 0.8rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 
-  .rip-btn--full {
-    margin-top: 0.75rem;
-    width: 100%;
-  }
-
-  /* 2. Open Archival Binder Stage */
-  .binder-stage {
-    display: grid;
-    gap: 1rem;
-    padding: 1.25rem;
-    border-radius: 16px;
-    border: 1px solid var(--color-line);
-    background: linear-gradient(180deg, #211d19, #191613);
-    color: #f4ecdd;
-    box-shadow: 0 18px 40px -24px rgba(18, 12, 8, 0.55);
-  }
-
-  .binder-stage .editorial-kicker {
-    color: #e4a853;
-  }
-
-  .binder-stage h2 {
-    color: #faf4e8;
-  }
-
-  .binder-stage__bar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.85rem;
-    padding-bottom: 0.85rem;
-    border-bottom: 1px solid rgba(255, 245, 228, 0.12);
-  }
-
-  .binder-stage__controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem;
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    color: #c5baa8;
-  }
-
-  .binder-stage__pager {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .stage-btn {
-    padding: 0.38rem 0.72rem;
-    border-radius: 6px;
-    border: 1px solid rgba(255, 245, 228, 0.2);
-    background: rgba(255, 245, 228, 0.08);
-    color: #faf4e8;
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    cursor: pointer;
-  }
-
-  .stage-btn:hover:not(:disabled) {
-    background: rgba(255, 245, 228, 0.16);
-  }
-
-  .stage-btn:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-
-  .binder-pockets {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
-    gap: 0.9rem;
-  }
-
-  :global(.binder-pocket) {
-    display: grid;
-    gap: 0.38rem;
-    padding: 0.35rem;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 245, 228, 0.1);
-    background: rgba(255, 255, 255, 0.03);
-    text-align: left;
-    cursor: pointer;
-    transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
-  }
-
-  :global(.binder-pocket:hover) {
-    transform: translateY(-4px);
-    border-color: rgba(228, 168, 83, 0.6);
-    background: rgba(255, 255, 255, 0.07);
-  }
-
-  :global(.binder-pocket__card) {
+  .pocket {
     position: relative;
-    aspect-ratio: 245 / 342;
-    border-radius: 6px;
-    overflow: hidden;
-    background: #12100e;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  }
-
-  :global(.binder-pocket__card img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     display: block;
+    padding: 4.5%;
+    aspect-ratio: 262 / 362;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.03) 42%, rgba(255, 255, 255, 0.07));
+    border: 0;
+    border-radius: 0.5rem;
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    transition: transform 300ms cubic-bezier(0.34, 1.6, 0.5, 1);
   }
 
-  :global(.binder-pocket.is-holo .binder-pocket__card::after) {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(125deg, transparent 30%, rgba(255, 242, 195, 0.25) 50%, transparent 70%);
-    opacity: 0.45;
-    transition: opacity 180ms ease;
+  .pocket img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0.34rem; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); transition: transform 380ms cubic-bezier(0.34, 1.5, 0.5, 1); }
+  .pocket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, rgba(255, 255, 255, 0.26) 8%, transparent 26%, transparent 70%, rgba(255, 255, 255, 0.09)); pointer-events: none; }
+  .pocket.is-holo::before { content: ""; position: absolute; inset: 4.5%; z-index: 1; border-radius: 0.34rem; background: linear-gradient(115deg, transparent 25%, rgba(255, 123, 181, 0.5) 38%, rgba(255, 210, 94, 0.5) 46%, rgba(92, 200, 255, 0.5) 56%, transparent 70%) 0 0 / 260% 100%; mix-blend-mode: color-dodge; opacity: 0; pointer-events: none; transition: opacity 260ms ease, background-position 900ms ease; }
+  button.pocket:hover, button.pocket:focus-visible { z-index: 2; }
+  button.pocket:hover img { transform: translateY(-7%) scale(1.05) rotate(-1deg); }
+  button.pocket.is-holo:hover::before { opacity: 1; background-position: 100% 0; }
+  .pocket--empty { cursor: default; opacity: 0.6; }
+  .pocket__qty { position: absolute; right: 7%; bottom: 5%; z-index: 2; padding: 0.24em 0.5em 0.1em; color: #14161F; background: #FFC61A; border-radius: 0.35em; font-size: 0.95rem; font-weight: 850; line-height: 1.1; }
+
+  .pocket__plain { height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem; color: #F8EFDD; background: #38344A; border-radius: 0.34rem; font-size: 0.9rem; line-height: 1.2; text-align: left; }
+  .binder__empty { grid-column: 1 / -1; margin: 0; padding: 3rem 1rem; text-align: center; }
+
+  /* Two pages and the rings between them */
+  @media (min-width: 900px) {
+    .binder__pages.is-spread { grid-template-columns: repeat(3, minmax(0, 1fr)) clamp(2.4rem, 4vw, 4rem) repeat(3, minmax(0, 1fr)); }
+    .binder__pages.is-spread .pocket { grid-area: var(--row) / var(--col); }
+    .binder__pages.is-spread::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: clamp(2.4rem, 4vw, 4rem); translate: -50% 0; background: linear-gradient(90deg, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.12) 30%, rgba(255, 255, 255, 0.05) 50%, rgba(0, 0, 0, 0.12) 70%, rgba(0, 0, 0, 0.5)); }
+    .binder__pages.is-spread::after {
+      --ring: radial-gradient(ellipse 50% 50% at 50% 50%, transparent 58%, #6C7488 60%, #F2F5FA 74%, #8991A3 90%, transparent 92%) no-repeat;
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 50%;
+      width: 4.4rem;
+      translate: -50% 0;
+      background: var(--ring) 50% 13% / 4.2rem 1.9rem, var(--ring) 50% 50% / 4.2rem 1.9rem, var(--ring) 50% 87% / 4.2rem 1.9rem;
+      pointer-events: none;
+    }
   }
 
-  :global(.binder-pocket.is-holo:hover .binder-pocket__card::after) {
-    opacity: 0.95;
+  @media (max-width: 899px) { .binder__pages.is-spread { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .pocket__plain { padding: 0.35rem; font-size: 0.68rem; } .pocket__qty { font-size: 0.75rem; } }
+
+  /* ---- The shelf ------------------------------------------------------------ */
+  .shelf__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
+  .shelf__search { flex: 0 1 24rem; min-height: 3rem; padding: 0.6rem 1.1rem 0.45rem; color: var(--color-ink); background: var(--color-surface); border: 2px solid var(--color-ink); border-radius: 0.8rem; font: 600 1.08rem/1.2 var(--font-sign); }
+  .shelf__search::placeholder { color: var(--color-muted); opacity: 1; }
+  .shelf__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 1.3rem 0 0; }
+  .shelf__filters .label { margin: 0.2rem 0 0 0.4rem; }
+
+  .shelf__spines {
+    --board: 17.6rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0 3px;
+    min-height: var(--board);
+    padding: 0 clamp(0.6rem, 1.4vw, 1.2rem);
+    margin-top: 1rem;
+    background: repeating-linear-gradient(transparent 0 16.1rem, #A9713F 16.1rem 16.22rem, #8A5730 16.22rem 17.1rem, #4E2D16 17.1rem 17.18rem, rgba(20, 14, 40, 0.24) 17.18rem, transparent var(--board));
   }
 
-  :global(.binder-pocket__qty) {
-    position: absolute;
-    top: 6px;
-    right: 6px;
-    padding: 0.12rem 0.42rem;
-    border-radius: 999px;
-    background: rgba(14, 16, 22, 0.88);
-    color: #faf4e8;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 700;
-  }
-
-  :global(.binder-pocket__label) {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: #d6cbb9;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding: 0 0.15rem;
-  }
-
-  :global(.sleeve-fallback) {
-    width: 100%;
-    height: 100%;
+  .spine {
+    position: relative;
+    z-index: 0;
+    flex: 0 0 auto;
+    width: calc(var(--thick) * 1rem);
+    height: calc(var(--tall) * 1rem);
+    margin-top: calc(16.1rem - var(--tall) * 1rem);
+    margin-bottom: calc(var(--board) - 16.1rem);
+    padding: 1rem 0 0.7rem;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    padding: 0.6rem;
-    background: #28231e;
-    color: #f4ecdd;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-  }
-
-  :global(.stage-empty) {
-    grid-column: 1 / -1;
-    text-align: center;
-    padding: 2rem;
-    color: #c5baa8;
-  }
-
-  /* 3. Visual Binder-Cover Shelf */
-  .shelf-browser {
-    display: grid;
-    gap: 1rem;
-  }
-
-  .shelf-browser__head {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 0.85rem;
-  }
-
-  .shelf-browser__head h3 {
-    margin: 0.15rem 0 0;
-    font-family: var(--font-display);
-    font-size: 1.25rem;
-    color: var(--color-ink);
-  }
-
-  .shelf-search {
-    min-width: min(290px, 100%);
-    padding: 0.56rem 0.85rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-size: 0.88rem;
-  }
-
-  .shelf-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-  }
-
-  .shelf-pill {
-    padding: 0.4rem 0.85rem;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-    cursor: pointer;
-  }
-
-  .shelf-pill.is-active {
-    background: var(--color-ink);
-    color: var(--color-canvas);
-    border-color: var(--color-ink);
-  }
-
-  .shelf-status {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-    color: var(--color-muted);
-  }
-
-  .shelf-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 0.85rem;
-  }
-
-  :global(.shelf-binder) {
-    display: flex;
-    align-items: center;
-    gap: 0.85rem;
-    padding: 0.85rem 0.95rem;
-    border-radius: 10px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface);
-    text-align: left;
-    cursor: pointer;
-    transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
-  }
-
-  :global(.shelf-binder:hover) {
-    transform: translateY(-2px);
-    border-color: var(--color-accent);
-    box-shadow: 0 10px 22px -16px rgba(34, 24, 14, 0.35);
-  }
-
-  :global(.shelf-binder.is-selected) {
-    border-color: var(--color-ink);
-    background: var(--color-surface-2);
-  }
-
-  :global(.shelf-binder__fan) {
-    position: relative;
-    width: 68px;
-    height: 64px;
-    flex-shrink: 0;
-    display: grid;
-    place-items: center;
-  }
-
-  :global(.shelf-binder__fan img) {
-    position: absolute;
-    width: 40px;
-    height: 56px;
-    object-fit: cover;
-    border-radius: 4px;
-    box-shadow: 0 4px 10px rgba(34, 26, 18, 0.24);
-    left: calc(var(--i) * 12px);
-    transform: rotate(calc((var(--i) - 1) * 8deg));
-  }
-
-  :global(.shelf-binder__empty) {
-    width: 44px;
-    height: 56px;
-    border-radius: 4px;
-    border: 1px dashed var(--color-line);
-    display: grid;
-    place-items: center;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--color-muted);
-  }
-
-  :global(.shelf-binder__meta) {
-    display: grid;
-    gap: 0.16rem;
-    min-width: 0;
-  }
-
-  :global(.shelf-binder__meta strong) {
-    font-family: var(--font-display);
-    font-size: 0.94rem;
-    color: var(--color-ink);
-    line-height: 1.25;
-  }
-
-  :global(.shelf-binder__meta span) {
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    color: var(--color-muted);
-  }
-
-  :global(.shelf-tag) {
-    width: fit-content;
-    padding: 0.1rem 0.45rem;
-    border-radius: 999px;
-    font-size: 0.68rem !important;
-    font-weight: 600;
-  }
-
-  :global(.shelf-tag.is-active) {
-    background: color-mix(in srgb, var(--color-accent) 16%, transparent);
-    color: var(--color-accent-ink) !important;
-  }
-
-  :global(.shelf-tag.is-done) {
-    background: color-mix(in srgb, var(--color-accent-2) 18%, transparent);
-    color: var(--color-moss-ink) !important;
-  }
-
-  /* 4. Lightbox */
-  .card-lightbox {
-    padding: 0;
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
-    background: var(--color-surface);
-    color: var(--color-ink);
-    max-width: min(760px, 94vw);
-    width: 100%;
-    box-shadow: 0 24px 64px rgba(34, 26, 18, 0.45);
-  }
-
-  .card-lightbox::backdrop {
-    background: rgba(34, 26, 18, 0.74);
-    backdrop-filter: blur(4px);
-  }
-
-  .card-lightbox__shell {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
-    gap: 1.5rem;
-    padding: 1.4rem;
-    align-items: center;
-  }
-
-  .card-lightbox__close {
-    position: absolute;
-    top: 0.85rem;
-    right: 0.9rem;
-    width: 34px;
-    height: 34px;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface-2);
-    color: var(--color-ink);
-    cursor: pointer;
-  }
-
-  .card-lightbox__art {
-    position: relative;
-    aspect-ratio: 245 / 342;
-    border-radius: 10px;
-    overflow: hidden;
-    background: var(--color-surface-2);
-    box-shadow: 0 12px 28px rgba(34, 26, 18, 0.28);
-    transition: transform 160ms ease-out;
-  }
-
-  .card-lightbox__art::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 180ms ease;
-    background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgba(255, 248, 210, 0.34), rgba(165, 224, 255, 0.12) 32%, transparent 62%);
-    mix-blend-mode: screen;
-  }
-
-  .card-lightbox__art.is-tilting::after {
-    opacity: 1;
-  }
-
-  :global(.card-lightbox__art img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-
-  .card-lightbox__set {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-accent-ink);
-  }
-
-  .card-lightbox__info h3 {
-    margin: 0.25rem 0 0.85rem;
-    font-family: var(--font-display);
-    font-size: 1.45rem;
-  }
-
-  :global(.card-lightbox__facts) {
-    margin: 0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem 1rem;
-  }
-
-  :global(.card-lightbox__facts dt) {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    color: var(--color-muted);
-  }
-
-  :global(.card-lightbox__facts dd) {
-    margin: 0.1rem 0 0;
-    font-size: 0.88rem;
-    color: var(--color-ink);
-    font-weight: 500;
-  }
-
-  .card-lightbox__nav {
-    margin-top: 1.1rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid var(--color-line);
-    display: flex;
     align-items: center;
     justify-content: space-between;
-    font-family: var(--font-mono);
-    font-size: 0.76rem;
-    color: var(--color-muted);
-  }
-
-  .card-lightbox__nav button {
-    padding: 0.4rem 0.75rem;
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--color-line);
-    background: var(--color-surface-2);
-    color: var(--color-ink);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
+    gap: 0.5rem;
+    color: #FFF8E6;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(255, 255, 255, 0.2) 20%, rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.34)), var(--dye);
+    border: 0;
+    border-radius: 0.34rem 0.34rem 0.12rem 0.12rem;
+    box-shadow: inset 0 0.5rem 0 -0.36rem rgba(255, 255, 255, 0.3), inset 0 -2.9rem 0 -2.78rem rgba(255, 248, 230, 0.55), 3px 0 7px -2px rgba(10, 8, 34, 0.5);
     cursor: pointer;
+    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
-  @media (max-width: 680px) {
-    .binder-pockets {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 0.6rem;
-    }
+  .spine strong { flex: 1; min-height: 0; overflow: hidden; writing-mode: vertical-rl; text-overflow: ellipsis; white-space: nowrap; font-size: 1.02rem; font-weight: 750; line-height: 1.1; }
+  .spine__count { font-size: 0.84rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .spine:hover, .spine:focus-visible, .spine.is-selected { translate: 0 -0.9rem; }
+  .spine:hover, .spine:focus-visible { z-index: 3; }
+  .spine[data-badge="active"] strong, .spine[data-badge="complete"] strong, .spine.is-selected strong { color: #FFD25E; }
 
-    .card-lightbox__shell {
-      grid-template-columns: 1fr;
-    }
+  .spine__fan { position: absolute; bottom: calc(100% - 2.6rem); left: 50%; z-index: -1; width: 5.2rem; height: 7.2rem; translate: -50% 0; animation: spine-peek 380ms cubic-bezier(0.34, 1.5, 0.5, 1) both; pointer-events: none; opacity: 0; transition: opacity 160ms ease; }
+  .spine:hover .spine__fan, .spine:focus-visible .spine__fan { opacity: 1; }
+  .spine__fan img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0.3rem; box-shadow: -3px 4px 10px rgba(10, 8, 34, 0.45); rotate: calc((var(--i) - 1) * 13deg); translate: calc((var(--i) - 1) * 2.1rem) 0; transform-origin: 50% 110%; }
+  @keyframes spine-peek { from { transform: translateY(3rem); } }
 
-    .card-lightbox__art {
-      max-width: 220px;
-      margin: 0 auto;
-      width: 100%;
-    }
+  /* ---- One card, up close ---------------------------------------------------- */
+  .card-box { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow-y: auto; color: #F8EFDD; background: transparent; border: 0; }
+  .card-box::backdrop { background: rgba(9, 13, 42, 0.94); }
+  .card-box__close { position: fixed; top: 0.9rem; right: clamp(0.8rem, 3vw, 2rem); z-index: 2; }
+  .card-box__shell { min-height: 100%; display: grid; gap: 1.6rem clamp(2rem, 5vw, 5rem); justify-content: center; align-content: center; padding: 4.6rem clamp(1.2rem, 5vw, 4rem) 2rem; }
+
+  .card-box__art { position: relative; width: min(74vw, 46dvh); aspect-ratio: 245 / 342; margin-inline: auto; border-radius: 4.6%; transition: transform 160ms ease-out; box-shadow: 0 40px 90px -20px rgba(0, 0, 0, 0.8); }
+  .card-box__art img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 4.6%; }
+  .card-box__art::after { content: ""; position: absolute; inset: 0; border-radius: 4.6%; background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgba(255, 255, 255, 0.5), transparent 46%), conic-gradient(from calc(var(--glare-x, 50%) * 3.6) at var(--glare-x, 50%) var(--glare-y, 50%), #FF7BB555, #FFD25E55, #8CF0A855, #5CC8FF55, #A98BFF55, #FF7BB555); mix-blend-mode: color-dodge; opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
+  .card-box__art.is-tilting { transition: none; }
+  .card-box__art.is-tilting::after { opacity: 0.6; }
+
+  .card-box__info { display: grid; gap: 0.8rem; justify-items: start; align-content: center; max-width: 27rem; }
+  .card-box__info h3 { font: 400 clamp(1.9rem, 4vw, 3.3rem)/0.98 var(--font-giant); letter-spacing: -0.012em; }
+  .card-box__set { margin: 0; color: #FBC952; font-size: 1.1rem; font-weight: 700; }
+  .card-box__facts { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1.5rem; margin: 0.4rem 0; }
+  .card-box__facts dt { color: #B3B8D8; font-size: 0.92rem; font-weight: 600; }
+  .card-box__facts dd { margin: 0; font-size: 1.1rem; font-weight: 700; }
+  .card-box__nav { display: flex; align-items: center; gap: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  @media (min-width: 800px) {
+    .card-box__shell { grid-template-columns: auto minmax(0, 27rem); }
+    .card-box__art { width: min(38vw, 58dvh); }
   }
 </style>

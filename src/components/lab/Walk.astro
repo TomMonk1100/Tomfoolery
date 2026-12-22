@@ -1,0 +1,157 @@
+---
+/**
+ * The way into the lab: a red barn standing in the ranch painting. Scrolling
+ * walks you up to its doors, which open onto whatever is in the default slot.
+ * How the walk moves is in src/scripts/lab/walk.ts.
+ */
+import GiantWord from '../GiantWord.astro';
+import RoadShield from '../RoadShield.astro';
+import { PLACES } from '../../data/places';
+import { placeStyle } from '../../lib/place-style';
+
+interface Props { total: number }
+const { total } = Astro.props;
+const TITLE = 'Projects';
+const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.545, risePhone: 0.5 });
+---
+
+<div class="walk" data-walk>
+  <div class="walk__stage" data-walk-stage>
+    <header class="walk__outside place" data-place="ranch" style={style} data-walk-outside>
+      <div class="place__stage">
+        <div class="place__frame">
+          <div class="place__sky" data-depth="0.12" aria-hidden="true"></div>
+          <div class="place__land place__land--behind" data-depth="0.34" aria-hidden="true"></div>
+          <div class="walk__title" data-depth="0.3">
+            <h1 class="place__title"><GiantWord text={TITLE} lines={['Pro', 'jects']} rounds={[{ kind: 'lens' }]} shared /></h1>
+          </div>
+          <div class="place__land place__land--woven" data-depth="0.34" aria-hidden="true"></div>
+          <div class="walk__barn" data-barn data-depth="1" aria-hidden="true"><span data-doorway></span></div>
+          <div class="walk__near" data-depth="1.05">
+            <RoadShield number={total} words={['STATE', 'LOOP']} x={0.8} y={0.94} post={3.6} size={0.0125} wide />
+          </div>
+          <div class="place__land place__land--grass" data-depth="1.2" aria-hidden="true"></div>
+          <div class="walk__near walk__near--board" data-depth="1.3">
+            <div class="walk__post"><i class="walk__legs" aria-hidden="true"></i><div class="walk__board">
+              <p><strong>Hi, I'm Pip.</strong> I live in this barn and build small experiments<span> in my spare time</span>. Each one starts with a question and gives you something to poke at.</p>
+              <p class="walk__go"><a class="btn btn--yellow" href="#inside">Walk in</a> <a class="walk__skip" href="#all">or skip to the full list</a></p>
+            </div></div>
+          </div>
+        </div>
+      </div>
+    </header>
+    <div class="walk__inside" data-walk-inside><slot /></div>
+    <div class="walk__doors" data-walk-doors aria-hidden="true">
+      <i data-leaf></i><i data-leaf></i>
+    </div>
+  </div>
+  <div class="walk__end" id="inside"></div>
+  <div class="place__edge" aria-hidden="true"></div>
+</div>
+
+<style>
+  .walk { position: relative; margin-inline: calc(50% - 50vw); }
+  .walk__outside { --stage-h: 100svh; margin: 0; }
+  .walk__inside { position: relative; height: clamp(30rem, 56.25vw, 100svh); }
+  .walk__doors { display: none; }
+  .walk__end { position: absolute; bottom: 0; left: 0; width: 1px; height: clamp(30rem, 56.25vw, 100svh); pointer-events: none; }
+  .walk > .place__edge { z-index: 6; }
+
+  .walk__title, .walk__near { position: absolute; inset: 0; }
+  .walk__near { z-index: 2; pointer-events: none; }
+
+  /* More pasture under the painting, for when the ground rushes past. */
+  .walk :global(.place__land--behind)::after { content: ""; position: absolute; top: calc(100% - 1px); right: 0; left: 0; height: 60%; background: var(--land) 0 100% / 100% 167% no-repeat; transform: scaleY(-1); }
+  .walk__near--board { z-index: 4; }
+  .walk__near > :global(*) { pointer-events: auto; }
+
+  /* The barn hangs off its own doorway, which is where everybody is headed.
+     It is laid out at twice its size, then halved, so it stays sharp. */
+  .walk__barn {
+    --twice: calc(var(--fw) * 0.92);
+    --at-x: 50%;
+    --at-y: 80%;
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--at-y) - var(--twice) / 1.2931 * 0.81681);
+    left: calc(var(--at-x) - var(--twice) * 0.42667);
+    width: var(--twice);
+    aspect-ratio: 1.2931;
+    background: url("/images/lab/barn-day.webp") 0 0 / 100% 100% no-repeat;
+    transform-origin: 42.667% 81.681%;
+    transform: scale(0.5);
+  }
+  .walk__barn > span { position: absolute; top: 71.983%; left: 29.333%; width: 26.667%; height: 19.397%; }
+  :global(:root[data-sky-theme="golden"]) .walk__barn { background-image: url("/images/lab/barn-dusk.webp"); }
+  :global(:root[data-sky-theme="night"]) .walk__barn { background-image: url("/images/lab/barn-night.webp"); }
+
+  /* A painted board by the path. */
+  .walk__post {
+    position: absolute;
+    bottom: 9%;
+    left: max(4%, calc((var(--fw) - 100cqw) * var(--focus) + var(--site-pad-x)));
+    width: min(23.5rem, 25cqw);
+    min-width: 17rem;
+    rotate: -1.2deg;
+  }
+  .walk__board {
+    --board: #FFF6DE;
+    position: relative;
+    padding: 1.15rem 1.3rem 1.1rem;
+    color: #2B2013;
+    background: repeating-linear-gradient(rgba(120, 82, 34, 0.13) 0 1px, transparent 1px 2.35rem), var(--board);
+    border-radius: 0.55rem;
+    box-shadow: 0 0 0 0.24rem var(--sign-red), 0.14rem 0.24rem 0 0.24rem #6E1812, 0.6rem 1rem 1.6rem 0.1rem rgba(20, 12, 30, 0.42);
+    font-size: 1.06rem;
+    font-weight: 550;
+    line-height: 1.42;
+  }
+  .walk__board strong { font-weight: 850; }
+  .walk__go { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; margin-top: 0.85rem; }
+  .walk__skip { color: #7A1A14; font-weight: 750; text-decoration: underline; text-decoration-thickness: 0.12em; text-underline-offset: 0.2em; }
+  .walk__legs { position: absolute; top: 60%; right: 18%; bottom: -3.2rem; left: 18%; border: solid #6E4A2A; border-width: 0 0.7rem; }
+  :global(:root[data-sky-theme="night"]) .walk__board { --board: #EADFC2; }
+  :global(:root[data-sky-theme="night"]) .walk__legs { filter: brightness(0.5); }
+
+  @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    .walk { height: calc(100lvh + 185svh); }
+    .walk__stage { position: sticky; top: 0; height: 100lvh; overflow: clip; background: #1B0F0C; }
+    .walk__outside, .walk__inside { position: absolute; inset: 0; }
+    .walk__outside { --stage-h: 100%; z-index: 2; height: 100%; }
+    .walk__outside :global(.place__stage) { height: 100%; }
+    .walk__inside { z-index: 1; height: 100%; --under: calc(100lvh - 100svh); }
+    .walk__inside::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #0D0608; opacity: calc(var(--dim, 0) * 0.62); pointer-events: none; }
+    .walk__end { height: 100lvh; }
+    [data-depth], .walk__doors, .walk__doors > i { will-change: transform; }
+
+    .walk__doors {
+      position: absolute;
+      z-index: 3;
+      display: block;
+      top: 50%;
+      left: 50%;
+      width: max(100vw, 177.8lvh);
+      height: max(56.25vw, 100lvh);
+      margin: calc(max(56.25vw, 100lvh) / -2) 0 0 calc(max(100vw, 177.8lvh) / -2);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .walk__doors > i { position: absolute; top: 0; bottom: 0; left: 50%; width: 50.05%; background: url("/images/lab/barn-door.webp") 0 0 / 100% 100%; box-shadow: 0 0 5vw 1vw rgba(10, 4, 8, calc(var(--open, 0) * 0.8)); }
+    .walk__doors > i:first-child { left: 0; }
+    .walk__doors > i:first-child::before { content: ""; position: absolute; inset: 0; background: inherit; scale: -1 1; }
+    .walk__doors > i:first-child { background-size: 0 0; }
+    .walk__doors > i:first-child::before { background: url("/images/lab/barn-door.webp") 0 0 / 100% 100%; }
+    :global(:root[data-sky-theme="golden"]) .walk__doors > i { filter: sepia(0.35) saturate(1.5) brightness(0.95) hue-rotate(-12deg); }
+    :global(:root[data-sky-theme="night"]) .walk__doors > i { filter: brightness(0.62) sepia(0.35) saturate(1.5); }
+  }
+
+  @media (max-width: 640px) {
+    .walk__barn { --twice: 188cqw; --at-x: 53.2%; --at-y: 69.5%; }
+    .walk__post { bottom: 4%; left: calc(var(--crop) * var(--fw) + var(--slack) + 5cqw); width: 90cqw; }
+    .walk__board { padding: 0.9rem 1rem 0.95rem; font-size: 0.98rem; line-height: 1.36; }
+    .walk__legs, .walk__board p span { display: none; }
+    .walk__barn { background-image: url("/images/lab/barn-day-m.webp"); }
+    :global(:root[data-sky-theme="golden"]) .walk__barn { background-image: url("/images/lab/barn-dusk-m.webp"); }
+    :global(:root[data-sky-theme="night"]) .walk__barn { background-image: url("/images/lab/barn-night-m.webp"); }
+  }
+</style>

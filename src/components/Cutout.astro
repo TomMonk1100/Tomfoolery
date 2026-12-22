@@ -1,0 +1,42 @@
+---
+/**
+ * Something cut out with scissors and stood up in a painting: one of Tom's
+ * drawings, or a photo of a card in his hand. Goes in a Place's `ground` slot.
+ * Position and size are fractions of the painting; x and y are where it stands.
+ */
+interface Props {
+  src: string;
+  width: number;
+  height: number;
+  alt?: string;
+  x: number;
+  y: number;
+  w: number;
+  /** The same three numbers for phones. Leave out to hide it there. */
+  phone?: readonly [x: number, y: number, w: number];
+  tilt?: number;
+  /** Hanging in the air instead of standing: no shadow on the ground. */
+  afloat?: boolean;
+  /** Turns it into a button that opens this drawing. */
+  open?: number;
+  class?: string;
+}
+
+const { src, width, height, alt = '', x, y, w, phone, tilt = 0, afloat = false, open, class: className } = Astro.props;
+const Tag = open === undefined ? 'div' : 'button';
+const style = [
+  `--x:${x};--y:${y};--w:${w};--tilt:${tilt}deg;--ratio:${width}/${height};--cut:url(${src})`,
+  phone && `--xp:${phone[0]};--yp:${phone[1]};--wp:${phone[2]}`,
+].filter(Boolean).join(';');
+---
+
+<Tag
+  class:list={['cutout', !phone && 'cutout--wide', afloat && 'cutout--afloat', className]}
+  style={style}
+  type={Tag === 'button' ? 'button' : undefined}
+  data-gallery-open={open}
+  aria-label={Tag === 'button' ? alt : undefined}
+>
+  {!afloat && <span class="cutout__shadow" aria-hidden="true"></span>}
+  <img class="cutout__paper" src={src} width={width} height={height} alt={Tag === 'button' ? '' : alt} decoding="async" />
+</Tag>

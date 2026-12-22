@@ -2,7 +2,7 @@
  * Site-wide Circadian Sky Atmosphere & Reactive Ambient Canvas.
  *
  * Uses the exact same Breckenridge, TX solar-elevation astronomy as Outside
- * (src/scripts/sky/astro.ts) to adapt the site's warm Hearthwood palette across
+ * (src/scripts/sky/astro.ts) to adapt the site's palette across
  * day (paper), golden hour (dusk), and Bortle-3 dark sky (night), with a
  * user-selectable override persisted in localStorage.
  */
@@ -64,7 +64,7 @@ export function skyModeLabel(mode: SkyMode, resolved: ResolvedSkyTheme): string 
   }
   if (mode === 'night') return '☾ night';
   if (mode === 'golden') return '◐ dusk';
-  return '☀ paper';
+  return '☀ day';
 }
 
 function formatElevation(altitude: number): string {

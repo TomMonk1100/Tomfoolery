@@ -1,34 +1,22 @@
 ---
-// Individual past-blog post — /archive/blog/:slug
+/** One old blog post: a composition book from the pile, and a page of it on the table. */
+import { render } from 'astro:content';
 import Layout from '../../../layouts/Layout.astro';
 import EntryTrail from '../../../components/EntryTrail.astro';
-import { getCollection, render } from 'astro:content';
+import { COFFEE_PHOTOS } from '../../../data/coffee';
+import { coverColor, fullDate, getNotebooks } from '../../../lib/notebooks';
 import { stripMarkdown } from '../../../utils/rss.utils';
 
 export async function getStaticPaths() {
-  const entries = (await getCollection('pastBlog')).sort((a, b) => {
-    const timeDifference = b.data.date.valueOf() - a.data.date.valueOf();
-    if (timeDifference !== 0) return timeDifference;
-    if (a.id === b.id) return 0;
-    return a.id < b.id ? 1 : -1;
-  });
-
+  const entries = await getNotebooks();
   return entries.map((entry, index) => ({
     params: { slug: entry.id },
-    props: {
-      entry,
-      newerEntry: entries[index - 1] ?? null,
-      olderEntry: entries[index + 1] ?? null,
-    },
+    props: { entry, index, newer: entries[index - 1] ?? null, older: entries[index + 1] ?? null },
   }));
 }
 
-const { entry, newerEntry, olderEntry } = Astro.props;
+const { entry, index, newer, older } = Astro.props;
 const { Content } = await render(entry);
-
-function fmt(date: Date) {
-  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-}
 
 function buildMetaDescription(body: string | undefined, fallback: string, maxLength = 150): string {
   const plain = stripMarkdown(body);
@@ -40,58 +28,117 @@ function buildMetaDescription(body: string | undefined, fallback: string, maxLen
 }
 
 const description = buildMetaDescription(entry.body, entry.data.title);
+// A different cup next to every book. Hearts and leaves only: some of these posts are no place for a smiley face.
+const lattes = COFFEE_PHOTOS.filter((photo) => photo.categories.length === 1 && photo.categories[0] === 'rosettas');
+const latte = lattes[(index * 7 + 3) % lattes.length];
 ---
 
 <Layout
   title={`${entry.data.title} — Tom of the Past`}
   description={description}
-  image="/images/social/archive.png"
-  imageAlt="Tom of the Past, Tomfoolery's editorial archive of old blog posts and a decade of tweets."
+  image="/images/social/archive.jpg"
+  imageAlt="Tom of the Past in giant letters over downtown Breckenridge at dusk, with a clock and a record for its O's."
   contentType="article"
   publishedTime={entry.data.date}
 >
-  <article class="editorial-page editorial-detail editorial-detail--archive">
-  <a href="/archive" class="editorial-detail__back">← the vault</a>
-  <header class="editorial-detail__head">
-  <h1 transition:name={`blog-title-${entry.id}`}>{entry.data.title}</h1>
-  <p class="editorial-detail__meta">{fmt(entry.data.date)} · from the old blog, lightly tidied</p>
-  </header>
+  <article>
+    <div class="tabletop">
+      <div class="site-container tabletop__things">
+        <div class="book" style={`--cover:${coverColor(index)}`}>
+          <a class="btn btn--white book__back" href="/archive#notebooks-heading">← Back to the pile</a>
+          <header class="book__cover">
+            <div class="book__label">
+              <h1 transition:name={`blog-title-${entry.id}`}>{entry.data.title}</h1>
+              <p>Tom, <time datetime={entry.data.date.toISOString().slice(0, 10)}>{fullDate(entry.data.date)}</time></p>
+              <p>From the old blog, lightly tidied</p>
+            </div>
+          </header>
+          <img class="book__pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" />
+        </div>
 
-  <div class="editorial-detail__prose past-prose">
-    <Content />
-  </div>
+        <div class="page on-table"><div class="page__words ruled torn"><Content /></div></div>
 
-  <EntryTrail
-    ariaLabel="More from the old blog"
-    newer={newerEntry ? {
-      href: `/archive/blog/${newerEntry.id}`,
-      eyebrow: 'Newer from the old blog',
-      title: newerEntry.data.title,
-    } : null}
-    older={olderEntry ? {
-      href: `/archive/blog/${olderEntry.id}`,
-      eyebrow: 'Older from the old blog',
-      title: olderEntry.data.title,
-    } : null}
-    contextLinks={[
-      {
-        href: '/archive/tweets',
-        label: 'On this day in tweets',
-        note: 'another path through the archive',
-      },
-      {
-        href: '/now',
-        label: 'Right now',
-        note: 'the current chapter',
-      },
-    ]}
-  />
+        <span class="mug" aria-hidden="true"><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span>
+      </div>
+      <span class="place__edge" aria-hidden="true"></span>
+    </div>
+
+    <div class="site-container">
+      <EntryTrail
+        ariaLabel="More from the old blog"
+        newer={newer && { href: `/archive/blog/${newer.id}`, eyebrow: 'Newer from the old blog', title: newer.data.title }}
+        older={older && { href: `/archive/blog/${older.id}`, eyebrow: 'Older from the old blog', title: older.data.title }}
+        contextLinks={[
+          { href: '/archive/tweets', label: 'On this day in tweets', note: 'another path through the archive' },
+          { href: '/now', label: 'Right now', note: 'the current chapter' },
+        ]}
+      />
+    </div>
   </article>
 </Layout>
 
 <style>
-  .past-prose {
-    font-family: var(--font-body);
-    font-size: 1.05rem;
+  .tabletop { padding-block: 8.5rem 8rem; }
+  .tabletop__things { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 46rem); align-items: start; }
+
+  /* ---- The book, closed ---- */
+  .book { position: sticky; top: 6.4rem; display: grid; gap: 1.6rem; justify-items: start; }
+  .book__cover {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 0.77;
+    margin-left: -0.6rem;
+    rotate: -2.6deg;
+    border-radius: 0.35rem 1.1rem 1.1rem 0.35rem;
+    background: var(--cover);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.1), inset -2px -3px 3px rgba(0, 0, 0, 0.35),
+      1px 2px 0 1px #D9CDAF, 3px 5px 0 1px #A6997B, 4px 7px 0 1px #51483A,
+      1.2rem 1.6rem 2rem -0.3rem rgba(20, 8, 10, 0.62);
+  }
+  .book__cover::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #F4ECDB; -webkit-mask: url("/images/desk/marble.webp") 0 0 / 21rem; mask: url("/images/desk/marble.webp") 0 0 / 21rem; }
+  /* cloth tape down the spine, and the light across the cover */
+  .book__cover::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    background:
+      linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 3% 11%, rgba(0, 0, 0, 0.45) 13.4%, rgba(0, 0, 0, 0) 16%),
+      linear-gradient(118deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0) 42%, rgba(20, 6, 20, 0.28)),
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px) 0 0 / 13% 100% no-repeat,
+      linear-gradient(#191822, #191822) 0 0 / 13% 100% no-repeat;
+  }
+  .book__label {
+    position: absolute; z-index: 1; top: 17%; right: 9%; left: 21%; min-height: 40%; display: flex; flex-direction: column; padding: 1.15rem 1.15rem 0.7rem; color: #2B2013; background: #FBF3DC; border-radius: 0.5rem;
+    box-shadow: inset 0 0 0 0.24rem #FBF3DC, inset 0 0 0 0.32rem rgba(43, 32, 19, 0.75), 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+  .book__label h1 { width: fit-content; margin-bottom: auto; padding-bottom: 0.7rem; font: 620 clamp(1.7rem, 2.6vw, 2.35rem)/1.08 var(--font-hand); letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+  .book__label p { padding: 0.5rem 0.1rem 0.12rem; border-top: 1.5px solid rgba(43, 32, 19, 0.45); font: 480 1rem/1.3 var(--font-hand); }
+  .book__pencil { width: 92%; height: auto; margin: 0.4rem 0 0 1rem; rotate: 5deg; filter: drop-shadow(0.3rem 0.6rem 0.25rem rgba(20, 8, 10, 0.55)); }
+
+  /* ---- A page, torn out along the spine ---- */
+  .page { position: relative; z-index: 1; margin: 0.6rem 0 0 -2.2rem; rotate: 0.35deg; }
+  .page__words { --m: clamp(2.9rem, 7vw, 6rem); padding-right: clamp(1.3rem, 4vw, 3.6rem); padding-bottom: calc(var(--line) * 3); font-size: 1.22rem; }
+  .page__words > :global(* + *) { margin-top: var(--line); }
+  .page__words :global(p) { text-wrap: pretty; overflow-wrap: break-word; }
+  .page__words :global(a) { font-weight: 700; text-decoration: underline; text-decoration-thickness: 0.12em; }
+
+  /* ---- Coffee, of course ---- */
+  .mug { position: absolute; top: 7.4rem; right: calc(50% - min(50vw, 45rem) - 1.5rem); width: 10.5rem; aspect-ratio: 1; padding: 0.75rem; background: linear-gradient(140deg, #FDFCF8, #CFCABC); border-radius: 50%; box-shadow: 0.7rem 1.1rem 1.6rem rgba(20, 8, 10, 0.55), inset 0 2px 3px #fff; }
+  .mug::before { content: ""; position: absolute; z-index: -1; top: 62%; left: 60%; width: 58%; height: 17%; rotate: 38deg; transform-origin: 0 50%; background: linear-gradient(#FDFCF8, #BDB7A6); border-radius: 0 1rem 1rem 0; box-shadow: 0.5rem 0.9rem 1rem rgba(20, 8, 10, 0.45); }
+  .mug img { display: block; width: 100%; height: 100%; border-radius: 50%; }
+  .mug::after { content: ""; position: absolute; inset: 0.75rem; border-radius: 50%; box-shadow: inset 0.3rem 0.5rem 0.8rem rgba(40, 14, 4, 0.55), inset -0.1rem -0.2rem 0.4rem rgba(255, 238, 210, 0.3); }
+
+  @media (max-width: 76rem) { .mug { display: none; } }
+
+  @media (max-width: 56rem) {
+    .tabletop { padding-block: 6.5rem 6rem; }
+    .tabletop__things { grid-template-columns: minmax(0, 1fr); padding-inline: 0.7rem; }
+    .book { position: relative; top: 0; justify-items: center; gap: 1.2rem; }
+    .book__back { justify-self: start; }
+    .book__cover { width: min(86%, 21rem); margin-left: 0; aspect-ratio: 0.98; }
+    .book__label { top: 14%; min-height: 56%; }
+    .book__label h1 { font-size: 1.9rem; }
+    .book__pencil { display: none; }
+    .page { margin: -2.6rem 0 0; }
+    .page__words { --line: 1.95rem; --m: 2.1rem; padding-left: calc(var(--m) + 0.85rem); padding-right: 1.1rem; font-size: 1.12rem; }
   }
 </style>

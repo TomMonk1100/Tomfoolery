@@ -1,0 +1,56 @@
+---
+/**
+ * A stretch of road with Tom's little red car on it. The car is a range
+ * input: drag it, or use the arrow keys. Whoever listens to the input keeps
+ * --along (0 to 1) up to date on the lane.
+ */
+interface Props {
+  /** What the slider picks, for screen readers. */
+  label: string;
+  /** Attributes for the input: id, min, max, step, value, data-* hooks. */
+  input: { id: string } & Record<string, string | number | boolean>;
+  class?: string;
+}
+
+const { label, input, class: className } = Astro.props;
+---
+
+<div class:list={['road', className]}>
+  <slot name="miles" />
+  <div class="road__lane">
+    <slot />
+    <label class="sr-only" for={input.id}>{label}</label>
+    <input type="range" {...input} />
+    <span class="road__car" aria-hidden="true">
+      <img src="/images/rounds/car.webp" alt="" width="720" height="259" />
+      <i></i><i></i>
+      <slot name="roof" />
+    </span>
+  </div>
+  <slot name="end" />
+</div>
+
+<style is:global>
+  .road { --car: clamp(6.6rem, 11vw, 9.4rem); --pad: clamp(1rem, 4vw, 4rem); position: relative; padding: 0 var(--pad); background: linear-gradient(#23263A, #1A1C2E 2.4rem, #4A4B5C 2.4rem, #3D3E50); }
+
+  /* Little green markers along the shoulder. --at runs from 0 to 1. */
+  .road__miles { position: relative; height: 2.4rem; margin: 0 calc(var(--car) / 2); padding: 0; list-style: none; }
+  .road__miles li { position: absolute; bottom: -0.1rem; left: calc(var(--at) * 100%); translate: -50% 0; }
+  .road__miles li > * { display: block; padding: 0.42em 0.5em 0.26em; color: #fff; background: var(--sign-green); border-radius: 0.25em; box-shadow: inset 0 0 0 0.09em var(--sign-green), inset 0 0 0 0.17em rgba(255, 255, 255, 0.92); font-size: 0.92rem; font-weight: 750; line-height: 1; white-space: nowrap; }
+  .road__miles li::after { content: ""; display: block; width: 4px; height: 0.5rem; margin: 0 auto; background: #8E99AA; }
+
+  .road__lane { position: relative; height: 7.4rem; }
+  .road__lane::before { content: ""; position: absolute; top: 0.7rem; right: calc(-1 * var(--pad)); left: calc(-1 * var(--pad)); height: 3px; background: #E9EAF0; opacity: 0.75; }
+  .road__lane::after { content: ""; position: absolute; bottom: 1rem; right: calc(-1 * var(--pad)); left: calc(-1 * var(--pad)); height: 0.42rem; background: repeating-linear-gradient(90deg, #FFC61A 0 3.4rem, transparent 3.4rem 6.6rem); }
+  .road input { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
+  .road input:active { cursor: grabbing; }
+
+  .road__car { position: absolute; z-index: 1; bottom: 1.75rem; left: calc(var(--along, 0) * (100% - var(--car))); width: var(--car); pointer-events: none; }
+  .road__car img { position: relative; display: block; width: 100%; height: auto; }
+  .road__car::before { content: ""; position: absolute; right: -2%; bottom: -5%; left: -2%; height: 20%; background: radial-gradient(closest-side, rgba(8, 8, 20, 0.75), rgba(8, 8, 20, 0)); }
+  /* The headlights: a cone out of the front of the car. --beam turns them down for daytime. */
+  .road__car::after { content: ""; position: absolute; top: 28%; left: 95.5%; width: 130%; height: 66%; background: linear-gradient(90deg, rgba(255, 238, 176, 0.62), rgba(255, 238, 176, 0)); clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 46%); -webkit-mask: linear-gradient(transparent, #000 35% 60%, transparent); mask: linear-gradient(transparent, #000 35% 60%, transparent); opacity: var(--beam, 1); }
+  .road__car i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; transform: rotate(calc(var(--along, 0) * 6900deg)); }
+  .road__car i:last-child { left: 71.4%; }
+  .road input:focus-visible + .road__car { outline: 3px solid var(--sign-yellow); outline-offset: 0.5rem; border-radius: 0.5rem; }
+</style>

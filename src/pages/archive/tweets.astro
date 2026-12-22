@@ -1,376 +1,158 @@
 ---
-// "On This Day" tweet archive — /archive/tweets. Shows every tweet posted on
-// today's calendar date across 2008–2018, grouped by year, with prev/next day
-// navigation and a search box across the full archive. Data is month-chunked
-// JSON in /public/archive/. Supports ?date=MM-DD#tID deep links.
+/**
+ * Ten years of tweets, one calendar day at a time. Every tweet is a star over
+ * Hubbard Creek Lake; the day you pick lights up. The words live in
+ * /public/archive as one file per month. ?date=MM-DD#t<id> opens a tweet.
+ */
 import Layout from '../../layouts/Layout.astro';
-import DecadeTuningDial from '../../components/DecadeTuningDial.astro';
+import Place from '../../components/Place.astro';
+import Road from '../../components/Road.astro';
+import { TWEET_TOTAL } from '../../data/roads';
+
+const total = TWEET_TOTAL.toLocaleString('en-US');
+const YEARS = Array.from({ length: 11 }, (_, i) => 2008 + i);
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
 ---
 
 <Layout
   title="Old Tweets — Tom of the Past"
-  description="13,686 tweets from 2008–2018, served one day at a time."
-  image="/images/social/archive-tweets.png"
-  imageAlt="Old Tweets — 13,686 posts from 2008 through 2018."
+  description={`${total} tweets from 2008–2018, served one day at a time.`}
+  image="/images/social/archive-tweets.jpg"
+  imageAlt={`On this day in giant letters over a lake at night, under ${total} old tweets drawn as stars.`}
 >
-  <header transition:name="sunroom-room-archive">
-    <a href="/archive" class="badge hover:text-ink transition-colors">← the vault</a>
-    <h1 class="font-display text-3xl md:text-4xl font-semibold mt-3">On This Day</h1>
-    <p class="mt-2 text-muted max-w-xl">
-      13,686 original tweets, 2008–2018 — served one calendar day at a time.
-    </p>
-  </header>
+  <div class="otd" data-on-this-day>
+    <Place place="lake" light="night" title="On this day" lines={['On this', 'day']} rounds={[{ kind: 'moon' }]} x={0.2} w={0.6} y={0.487} yPhone={0.487} rise={0.66} risePhone={0.6} height="tall" class="otd__sky">
+      <div class="place__air otd__stars" slot="sky" data-tweet-sky role="img" aria-label={`A star for each of ${total} tweets, 2008 on the left and 2018 on the right. The buttons and the slider below pick a day.`}>
+        <canvas></canvas><canvas></canvas>
+      </div>
+      <canvas class="otd__mirror" slot="water" data-tweet-mirror></canvas>
+      <Fragment slot="ground">
+        <ol class="otd__years" aria-hidden="true">{YEARS.map((y) => <li><span>20</span>{String(y).slice(2)}</li>)}</ol>
+      </Fragment>
+      <a href="/archive" class="btn btn--brown otd__back"><span aria-hidden="true">←</span> The archive</a>
+      <div class="otd__bubble" data-bubble hidden><p></p><span></span></div>
+      <div class="otd__board">
+        <div class="otd__sign">
+          <h2 data-day-label>Today</h2>
+          <p data-day-count role="status">Looking up…</p>
+        </div>
+        <div class="otd__turn">
+          <button type="button" class="btn btn--white" data-day-prev aria-label="The day before">←</button>
+          <button type="button" class="btn btn--white" data-day-next aria-label="The day after">→</button>
+          <button type="button" class="btn btn--yellow" data-day-today hidden>Today</button>
+        </div>
+      </div>
+    </Place>
 
-  <DecadeTuningDial />
+    <Road class="yearroad full-bleed" label="Day of the year" input={{ id: 'day-wheel', min: 1, max: 366, step: 1, value: 1, 'data-day-wheel': true }}>
+      <ol slot="miles" class="road__miles" aria-hidden="true">
+        {MONTHS.map((m, i) => <li style={`--at:${((STARTS[i] - 1) / 365).toFixed(4)}`}><b>{m[0]}<span>{m.slice(1)}</span></b></li>)}
+      </ol>
+      <div slot="end" class="place__edge" aria-hidden="true"></div>
+    </Road>
 
-  <!-- Day navigation -->
-  <div class="day-nav-bar mt-6">
-    <button id="prev-day" class="day-nav" type="button" aria-label="previous day">← prev</button>
-    <div class="day-nav-bar__date">
-      <div id="day-label" class="font-display text-2xl font-semibold">&nbsp;</div>
-      <div id="day-count" class="font-mono text-xs text-muted">&nbsp;</div>
+    <div class="site-container">
+      <p class="lede otd__how">Every star up there is one of my tweets, {total} in all. The bright ones are from this day of the year. Drag the car, or point at any star to read it.</p>
+
+      <section aria-label="Tweets from this day">
+        <noscript><p class="lede">The stars and the tweets need JavaScript to load. <a class="link" href="/archive">The old blog posts</a> do not.</p></noscript>
+        <ol class="otd__list" data-day-list aria-live="polite"></ol>
+      </section>
+
+      <section class="find" aria-labelledby="find-heading">
+        <h2 id="find-heading" class="giant--l">Search all ten years.</h2>
+        <label class="sr-only" for="tweet-search">Search every tweet</label>
+        <input id="tweet-search" type="search" class="field" placeholder="Try coffee, Weezer, or snow" autocomplete="off" data-tweet-search />
+        <p class="find__status" role="status" data-search-status></p>
+        <ol class="find__results" data-search-results></ol>
+      </section>
     </div>
-    <button id="next-day" class="day-nav" type="button" aria-label="next day">next →</button>
-    <button id="today-btn" class="day-nav hidden" type="button" title="back to today">today</button>
+
+    <template data-tweet><li class="tweet"><p></p><time></time></li></template>
   </div>
-
-  <ol id="tweet-list" class="mt-6 space-y-6 max-w-xl"></ol>
-
-  <!-- Search -->
-  <div class="mt-12 max-w-xl border-t border-dotted border-line pt-6">
-    <label for="tweet-search" class="font-mono text-xs text-muted uppercase tracking-wider">Or search all ten years</label>
-    <input
-      id="tweet-search"
-      type="search"
-      placeholder="search every tweet…"
-      autocomplete="off"
-      class="mt-2 w-full bg-surface border border-line px-3 py-2 font-mono text-sm focus:outline-none focus:border-accent"
-    />
-    <div id="search-status" class="mt-2 font-mono text-xs text-muted" role="status" aria-live="polite"></div>
-    <ol id="search-results" class="mt-4 space-y-4"></ol>
-  </div>
-
-  <script>
-    type TweetRecord = {
-      id: string;
-      ts: string;
-      text: string;
-      urls?: string[];
-    };
-
-    const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    const monthPromises = new Map<string, Promise<TweetRecord[]>>();
-    let cur = { m: 0, d: 0 }; // 1-based month/day currently shown
-    let renderSeq = 0;
-    let searchReqId = 0;
-    let pageAbort: AbortController | null = null;
-    let searchTimer = 0;
-    let hooksBound = false;
-
-    function isValidCalendarDay(m: number, d: number) {
-      if (!Number.isInteger(m) || !Number.isInteger(d) || m < 1 || m > 12 || d < 1) return false;
-      const dt = new Date(Date.UTC(2012, m - 1, d));
-      return dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
-    }
-
-    function esc(s: string) {
-      return String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-    }
-
-    function linkify(text: string, urls?: string[]) {
-      let i = 0;
-      return esc(text).replace(/https?:\/\/t\.co\/\w+/g, (m) => {
-        const candidate = urls && urls[i] ? urls[i] : m;
-        i++;
-        const target = /^https?:\/\//i.test(candidate) ? candidate : m;
-        const label = target.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40);
-        return '<a href="' + esc(target) + '" class="text-accent-ink underline decoration-dotted" rel="nofollow noopener">' + esc(label) + '</a>';
-      });
-    }
-
-    function getMonth(m: number): Promise<TweetRecord[]> {
-      const key = String(m).padStart(2, '0');
-      const cached = monthPromises.get(key);
-      if (cached) return cached;
-
-      const promise = (async () => {
-        try {
-          const res = await fetch('/archive/tweets-m' + key + '.json');
-          if (!res.ok) {
-            throw new Error('Failed to load tweets month ' + key + ': ' + res.status);
-          }
-          const data: unknown = await res.json();
-          return Array.isArray(data) ? (data as TweetRecord[]) : [];
-        } catch (err) {
-          monthPromises.delete(key);
-          throw err;
-        }
-      })();
-
-      monthPromises.set(key, promise);
-      return promise;
-    }
-
-    function tweetCard(t: TweetRecord, withYear: boolean, includeId = true) {
-      const time = t.ts.slice(11, 16);
-      const date = withYear ? t.ts.slice(0, 10) + ' · ' : '';
-      const idAttr = includeId ? ' id="t' + esc(t.id) + '"' : '';
-      return '<li' + idAttr + ' class="tweet-card">' +
-        '<p class="text-[0.95rem] leading-relaxed">' + linkify(t.text, t.urls) + '</p>' +
-        '<p class="mt-1 font-mono text-xs text-muted">' + esc(date + time) + '</p></li>';
-    }
-
-    function shiftDay(m: number, d: number, delta: number) {
-      // navigate calendar month-days; year 2012 chosen as leap so Feb 29 exists
-      const dt = new Date(Date.UTC(2012, m - 1, d));
-      dt.setUTCDate(dt.getUTCDate() + delta);
-      return { m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
-    }
-
-    async function showDay(m: number, d: number, anchor?: string) {
-      if (!isValidCalendarDay(m, d)) {
-        const now = new Date();
-        m = now.getMonth() + 1;
-        d = now.getDate();
-      }
-      const seq = ++renderSeq;
-      cur = { m, d };
-      window.dispatchEvent(new CustomEvent('tomfoolery:tweets-day', { detail: { m, d } }));
-      const label = document.getElementById('day-label');
-      const countEl = document.getElementById('day-count');
-      const list = document.getElementById('tweet-list');
-      if (!label || !countEl || !list) return;
-      label.textContent = MONTH_NAMES[m - 1] + ' ' + d;
-      countEl.textContent = 'loading…';
-      list.innerHTML = '';
-
-      const now = new Date();
-      document.getElementById('today-btn')?.classList.toggle(
-        'hidden', m === now.getMonth() + 1 && d === now.getDate()
-      );
-      const url = new URL(location.href);
-      url.searchParams.set('date', String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0'));
-      history.replaceState(null, '', url.pathname + url.search + (anchor ? '#' + anchor : ''));
-
-      const mmdd = '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-      let monthTweets: TweetRecord[];
-      try {
-        monthTweets = await getMonth(m);
-      } catch {
-        if (seq !== renderSeq) return;
-        countEl.textContent = 'could not load tweets';
-        list.innerHTML = '<li class="text-muted text-sm font-mono">could not load ' +
-          MONTH_NAMES[m - 1] + '. try again.</li>';
-        return;
-      }
-      if (seq !== renderSeq) return;
-
-      const hits = monthTweets.filter((t) => t.ts.slice(4, 10) === mmdd);
-
-      if (hits.length === 0) {
-        countEl.textContent = 'no tweets on this day';
-        list.innerHTML = '<li class="text-muted text-sm font-mono">past Tom was quiet on ' +
-          MONTH_NAMES[m - 1] + ' ' + d + '. try the arrows.</li>';
-        return;
-      }
-      countEl.textContent = hits.length + ' tweet' + (hits.length === 1 ? '' : 's') + ' across the years';
-
-      const byYear: Record<string, TweetRecord[]> = {};
-      hits.forEach((t) => (byYear[t.ts.slice(0, 4)] = byYear[t.ts.slice(0, 4)] || []).push(t));
-      list.innerHTML = Object.keys(byYear).sort().reverse().map((y) =>
-        '<li><h2 class="font-display text-lg font-semibold border-b border-dotted border-line pb-1">' +
-        MONTH_NAMES[m - 1] + ' ' + d + ', ' + y +
-        '</h2><ol class="mt-3 space-y-3">' +
-        byYear[y].map((t) => tweetCard(t, false, true)).join('') +
-        '</ol></li>'
-      ).join('');
-
-      if (anchor) {
-        const el = document.getElementById(anchor);
-        if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('tweet-hit'); }
-      }
-    }
-
-    async function searchAll(q: string) {
-      const reqId = ++searchReqId;
-      const status = document.getElementById('search-status');
-      const out = document.getElementById('search-results');
-      if (!status || !out) return;
-      out.innerHTML = '';
-      if (q.length < 2) { status.textContent = ''; return; }
-      status.textContent = 'digging through ten years…';
-      let months: TweetRecord[][];
-      try {
-        months = await Promise.all(Array.from({ length: 12 }, (_, i) => getMonth(i + 1)));
-      } catch {
-        if (reqId !== searchReqId) return;
-        status.textContent = 'could not load archive for search';
-        return;
-      }
-      if (reqId !== searchReqId) return;
-      const hits = months.flat().filter((t) => t.text.toLowerCase().includes(q)).sort((a, b) => a.ts < b.ts ? -1 : 1);
-      status.textContent = hits.length + ' tweet' + (hits.length === 1 ? '' : 's') + ' match' +
-        (hits.length === 1 ? 'es' : '') + (hits.length > 100 ? ' (showing first 100)' : '');
-      out.innerHTML = hits.slice(0, 100).map((t) => tweetCard(t, true, false)).join('');
-      // clicking or activating a search result jumps the day view to that date
-      out.querySelectorAll('.tweet-card').forEach((el, i) => {
-        const t = hits[i];
-        const openResult = () => {
-          showDay(parseInt(t.ts.slice(5, 7), 10), parseInt(t.ts.slice(8, 10), 10), 't' + t.id);
-          window.scrollTo({ top: 0 });
-        };
-        el.setAttribute('tabindex', '0');
-        el.setAttribute('role', 'button');
-        el.addEventListener('click', (event) => {
-          if (event.target instanceof Element && event.target.closest('a')) return;
-          openResult();
-        });
-        el.addEventListener('keydown', (event) => {
-          const key = (event as KeyboardEvent).key;
-          if (key !== 'Enter' && key !== ' ') return;
-          if (event.target instanceof Element && event.target.closest('a')) return;
-          event.preventDefault();
-          openResult();
-        });
-        el.classList.add('cursor-pointer');
-      });
-    }
-
-    function cleanup() {
-      if (pageAbort) {
-        pageAbort.abort();
-        pageAbort = null;
-      }
-      if (searchTimer) {
-        window.clearTimeout(searchTimer);
-        searchTimer = 0;
-      }
-      renderSeq++;
-      searchReqId++;
-    }
-
-    function init() {
-      const prev = document.getElementById('prev-day');
-      const next = document.getElementById('next-day');
-      const todayBtn = document.getElementById('today-btn');
-      const searchInput = document.getElementById('tweet-search');
-      if (!prev || !next || !todayBtn || !searchInput || prev.dataset.ready) return;
-      prev.dataset.ready = 'true';
-
-      cleanup();
-      pageAbort = new AbortController();
-      const { signal } = pageAbort;
-
-      prev.addEventListener('click', () => { const n = shiftDay(cur.m, cur.d, -1); showDay(n.m, n.d); }, { signal });
-      next.addEventListener('click', () => { const n = shiftDay(cur.m, cur.d, 1); showDay(n.m, n.d); }, { signal });
-      todayBtn.addEventListener('click', () => {
-        const now = new Date(); showDay(now.getMonth() + 1, now.getDate());
-      }, { signal });
-
-      searchInput.addEventListener('input', (e) => {
-        window.clearTimeout(searchTimer);
-        const val = e.target && 'value' in e.target ? String(e.target.value) : '';
-        searchTimer = window.setTimeout(() => searchAll(val.trim().toLowerCase()), 250);
-      }, { signal });
-
-      window.addEventListener('tomfoolery:dial-date', (e) => {
-        const detail = e && 'detail' in e ? (e as CustomEvent<{ m?: unknown; d?: unknown }>).detail : null;
-        if (!detail) return;
-        const m = Number(detail.m);
-        const d = Number(detail.d);
-        if (!isValidCalendarDay(m, d)) return;
-        if (m === cur.m && d === cur.d) return;
-        showDay(m, d);
-      }, { signal });
-
-      const params = new URLSearchParams(location.search);
-      const dateParam = params.get('date');
-      const anchor = location.hash ? location.hash.slice(1) : undefined;
-      if (dateParam && /^\d{2}-\d{2}$/.test(dateParam)) {
-        showDay(parseInt(dateParam.slice(0, 2), 10), parseInt(dateParam.slice(3), 10), anchor);
-      } else {
-        const now = new Date();
-        showDay(now.getMonth() + 1, now.getDate(), anchor);
-      }
-    }
-
-    if (!hooksBound) {
-      hooksBound = true;
-      document.addEventListener('astro:page-load', init);
-      document.addEventListener('astro:before-swap', cleanup);
-    }
-    init();
-  </script>
-
-  <style>
-    .day-nav-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.75rem;
-      max-width: 100%;
-    }
-    .day-nav-bar__date {
-      text-align: center;
-      min-width: 12rem;
-      max-width: 100%;
-    }
-    .day-nav {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 44px;
-      border: 1px solid var(--color-line);
-      background: var(--color-surface);
-      padding: 0.45rem 0.9rem;
-      font-family: var(--font-mono);
-      font-size: 0.85rem;
-      white-space: nowrap;
-      cursor: pointer;
-      box-shadow: 2px 2px 0 var(--color-surface-2);
-      transition: border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
-    }
-    .day-nav.hidden {
-      display: none;
-    }
-    .day-nav:hover { border-color: var(--color-accent); color: var(--color-accent-ink); }
-    .day-nav:active { box-shadow: none; transform: translate(2px, 2px); }
-    #tweet-list :global(.tweet-card),
-    #search-results :global(.tweet-card) {
-      border: 1px solid var(--color-line);
-      background: var(--color-surface);
-      padding: 0.85rem 1rem;
-      box-shadow: 3px 3px 0 var(--color-surface-2);
-    }
-    #tweet-list :global(.tweet-hit),
-    #search-results :global(.tweet-hit) {
-      border-color: var(--color-accent);
-      box-shadow: 3px 3px 0 var(--color-accent);
-    }
-    @media (max-width: 520px) {
-      .day-nav-bar {
-        gap: 0.45rem;
-      }
-      .day-nav-bar__date {
-        flex: 1 1 0;
-        min-width: 0;
-      }
-      #day-label {
-        font-size: 1.25rem;
-        line-height: 1.2;
-      }
-      .day-nav {
-        padding: 0.45rem 0.6rem;
-        font-size: 0.8rem;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .day-nav {
-        transition: none;
-      }
-      .day-nav:active {
-        transform: none;
-      }
-    }
-  </style>
 </Layout>
+
+<script>
+  import { mountOnThisDay } from '../../scripts/archive/on-this-day';
+
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-on-this-day]');
+    if (!root) return;
+    page = new AbortController();
+    mountOnThisDay(root, page.signal);
+  });
+</script>
+
+<style>
+  /* ---- The sky ---- */
+  .otd :global(.otd__sky .place__edge) { display: none; }
+  .otd :global(.place__title), .otd :global(.place__land) { pointer-events: none; }
+  .otd__stars { cursor: crosshair; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+  .otd__stars canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .otd__mirror {
+    position: absolute; top: calc(var(--shore) * 100%); left: calc(-1 * var(--fl)); width: 100cqw; height: calc((var(--ft) + var(--hz) * var(--fh)));
+    margin-top: calc((var(--shore) - var(--hz)) * var(--fh)); opacity: 0.6; filter: url("#ripple") blur(1px);
+  }
+  .otd__years { position: absolute; top: 49.4%; left: calc(-1 * var(--fl)); width: 100cqw; margin: 0; padding: 0 1.2cqw; display: grid; grid-template-columns: repeat(11, 1fr); list-style: none; pointer-events: none; }
+  .otd__years li { color: #F8EFDD; font-size: 1rem; font-weight: 750; line-height: 1; text-align: center; text-shadow: 0 0 0.6em #050A20, 0 0 0.3em #050A20; font-variant-numeric: tabular-nums; }
+  .otd__back { position: absolute; top: 6.4rem; left: var(--site-pad-x); }
+
+  .otd__bubble { position: absolute; z-index: 6; max-width: min(21rem, calc(100% - 20px)); padding: 0.85rem 1.05rem 0.75rem; color: #1B1640; background: #FFF9E8; border-radius: 1rem; box-shadow: 0 0.8rem 2rem rgba(0, 0, 12, 0.6); font-size: 1.02rem; line-height: 1.4; pointer-events: none; }
+  .otd__bubble p { max-height: 11.2em; overflow: hidden; overflow-wrap: anywhere; }
+  .otd__bubble p:empty { display: none; }
+  .otd__bubble span { display: block; color: #6A4A12; font-size: 0.9rem; font-weight: 700; }
+  .otd__bubble p + span { margin-top: 0.3rem; }
+  .otd__bubble::after { content: ""; position: absolute; top: calc(100% - 1px); left: var(--tail, 50%); width: 1.3rem; height: 0.8rem; background: inherit; translate: -50% 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .otd__bubble.is-below::after { top: auto; bottom: calc(100% - 1px); rotate: 180deg; }
+
+  /* ---- The date, on a sign by the water ---- */
+  .otd__board { position: absolute; bottom: 1.6rem; left: var(--site-pad-x); display: flex; flex-wrap: wrap; align-items: end; gap: 0.9rem 1.1rem; }
+  .otd__sign {
+    min-width: min(25rem, 74vw); padding: 1.05rem 1.5rem 0.75rem; color: #fff; background: var(--sign-green); border-radius: 0.9rem;
+    box-shadow: inset 0 0 0 0.22rem var(--sign-green), inset 0 0 0 0.4rem #fff, 0.14rem 0.24rem 0 #003D2B, 0 1rem 2rem rgba(0, 0, 10, 0.55);
+  }
+  .otd__sign h2 { font-family: var(--font-sign); font-size: clamp(2.1rem, 4.4vw, 3.5rem); font-weight: 780; line-height: 1; letter-spacing: -0.025em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .otd__sign p { margin-top: 0.35rem; font-size: 1.12rem; font-weight: 650; line-height: 1.2; }
+  .otd__turn { display: flex; gap: 0.6rem; }
+  .otd__turn .btn { min-width: 3.4rem; font-size: 1.15rem; }
+
+  /* ---- The road through the year ---- */
+  .otd :global(.yearroad) { padding-bottom: clamp(1rem, 2.4vw, 2.2rem); }
+
+  /* ---- The tweets ---- */
+  .otd__how { max-width: 44rem; margin-top: clamp(2.2rem, 4vw, 3.4rem); }
+  .otd__list { display: grid; gap: clamp(2rem, 4vw, 3.4rem); min-height: 40vh; margin: clamp(2rem, 4vw, 3.2rem) 0 0; padding: 0; align-content: start; list-style: none; transition: opacity 160ms ease; }
+  .otd__list[aria-busy="true"] { opacity: 0.45; }
+  .otd__list :global(.year) { display: grid; grid-template-columns: minmax(7rem, 15rem) minmax(0, 1fr); gap: 1rem clamp(1rem, 3vw, 2.5rem); }
+  .otd__list :global(.year h3) { position: sticky; top: 6.5rem; align-self: start; font-family: var(--font-giant); font-size: clamp(2.6rem, 6vw, 5rem); font-weight: 400; line-height: 0.9; letter-spacing: -0.02em; }
+  .otd__list :global(.year ol), .find__results { display: flex; flex-wrap: wrap; align-items: start; gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+  .otd :global(.tweet) { position: relative; max-width: 34rem; padding: 0.85rem 1.15rem 0.7rem; background: var(--color-surface); border-radius: 1.15rem 1.15rem 1.15rem 0.3rem; box-shadow: 0 0 0 1px var(--color-line); font-size: 1.06rem; line-height: 1.42; }
+  .otd :global(.tweet p) { overflow-wrap: anywhere; }
+  .otd :global(.tweet time) { display: block; margin-top: 0.15rem; color: var(--color-muted); font-size: 0.92rem; }
+  .otd :global(.tweet a) { position: relative; z-index: 1; font-weight: 650; text-decoration: underline; text-decoration-color: var(--color-accent); text-decoration-thickness: 0.12em; text-underline-offset: 0.18em; }
+  .otd :global(.tweet.is-found) { background: #FFE27A; color: #1B1640; box-shadow: 0 0 0 3px var(--color-accent); }
+  .otd :global(.tweet.is-found time) { color: #5B4008; }
+  .find { margin-top: clamp(4rem, 8vw, 7rem); }
+  .find .field { width: min(34rem, 100%); margin-top: 1.2rem; }
+  .find__status { min-height: 1.6em; margin-top: 0.7rem; color: var(--color-muted); }
+  .find__results { margin-top: 0.8rem; }
+  .find__results :global(.tweet > a) { position: static; }
+  .find__results :global(.tweet > a::after) { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  @media (hover: hover) { .find__results :global(.tweet:hover) { box-shadow: 0 0 0 2px var(--color-accent); } }
+
+  @media (max-width: 640px) {
+    .otd__years { padding: 0; }
+    .otd__years li { font-size: 0.82rem; }
+    .otd__years span { display: none; }
+    .otd__years li::before { content: "’"; }
+    .otd__back { top: 5.4rem; left: 1rem; font-size: 0.9rem; }
+    .otd__board { right: 1rem; left: 1rem; bottom: 1rem; }
+    .otd__sign { flex: 1 0 100%; padding: 0.85rem 1.15rem 0.6rem; }
+    .otd .road__miles span { display: none; }
+    .otd__list :global(.year) { grid-template-columns: 1fr; gap: 0.7rem; }
+    .otd__list :global(.year h3) { position: static; }
+  }
+</style>

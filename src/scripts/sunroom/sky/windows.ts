@@ -47,3 +47,21 @@ export function paintingFrame(width: number, height: number, viewId?: SceneViewI
   if (viewId === 'town') return { x: (width - w) * .87, y: (height - h) * .45, w, h };
   return { x: (width - w) / 2, y: (height - h) * .63, w, h };
 }
+
+/** The painting on the stage, in CSS pixels, and how much of it shows. */
+export interface Painting {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly opacity: number;
+}
+
+/** Looking up slides the painting down the stage and fades it out. */
+export function lookedUpFrom(frame: Omit<Painting, 'opacity'>, height: number, lookUp: number): Painting {
+  return {
+    ...frame,
+    y: frame.y + lookUp * height * 0.48,
+    opacity: Math.max(0, 1 - Math.max(0, (lookUp - 0.15) / 0.75)),
+  };
+}

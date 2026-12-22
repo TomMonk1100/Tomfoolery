@@ -17,8 +17,8 @@ const isStandalone = variant === 'standalone';
   <div class="sky-v2__frame">
     <div class="sky-v2__viewport">
     <div class="sky-v2__stage" data-sky-stage>
-      <!-- Immediate painted HTML LCP & no-JS fallback (zero blank white box!) -->
-      <img
+      {/* Shown until the window is ready. The homepage has pictures of its own for that. */}
+      {isStandalone && <img
         class="sky-v2__poster"
         data-sky-poster-v2
         src="/images/sunroom/windows/town-poster.webp"
@@ -28,7 +28,7 @@ const isStandalone = variant === 'standalone';
         loading="eager"
         decoding="async"
         fetchpriority="high"
-      />
+      />}
       <canvas class="sky-v2__gl" data-sky-gl-v2 aria-hidden="true"></canvas>
       <canvas
         class="sky-v2__living"
@@ -71,7 +71,7 @@ const isStandalone = variant === 'standalone';
           ].map(([id, label, path]) => (
             <button type="button" class="sky-v2__place" data-sky-view-btn={id} aria-pressed={id === 'town' ? 'true' : 'false'}>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d={path} /></svg>
-              {label}
+              <span>{label}</span>
             </button>
           ))}
         </div>
@@ -79,7 +79,7 @@ const isStandalone = variant === 'standalone';
         <div class="sky-v2__actions">
           <button type="button" class="sky-v2__action" data-sky-tools-toggle aria-controls={`sky-tools-${variant}`} aria-expanded="false">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
-            Tools
+            <span>Tools</span>
           </button>
           {isStandalone ? (
             <button type="button" class="sky-v2__action" data-sky-fullscreen-btn title="Toggle fullscreen" aria-label="Toggle fullscreen">
@@ -218,497 +218,186 @@ const isStandalone = variant === 'standalone';
 </script>
 
 <style>
+  /* The window's controls are a blue service sign, like the ones that tell you
+     where the gas and the food are. On the homepage it stands in the painting;
+     everywhere else it is the bar under it. */
   .sky-v2 {
     position: relative;
     width: 100%;
-    font-family: var(--font-body, 'Inter Variable', sans-serif);
-    color: var(--color-ink, #221a12);
-    --sky-chrome-bg: var(--color-canvas, #faf6ee);
-    --sky-card-bg: var(--color-surface, #ffffff);
-    --sky-well-bg: var(--color-surface-2, #f1e9da);
-    --sky-hover-bg: var(--color-line, #e7dcc8);
-    --sky-border: color-mix(in srgb, var(--color-ink, #221a12) 18%, transparent);
-    --sky-ink: var(--color-ink, #221a12);
-    --sky-muted: var(--color-muted, #6f604a);
-    --sky-accent-ink: var(--color-accent-ink, #8b421f);
-    --sky-active-bg: #3c342a;
-    --sky-active-hover: #534536;
-    --sky-active-ink: #faf6ee;
-  }
-
-  .sky-v2--standalone {
     color-scheme: dark;
-    --sky-chrome-bg: #141a24;
-    --sky-card-bg: #1b2230;
-    --sky-well-bg: #0f141d;
-    --sky-hover-bg: #273245;
-    --sky-border: rgba(244, 236, 222, 0.16);
-    --sky-ink: #f4ecde;
-    --sky-muted: #b6aa97;
-    --sky-accent-ink: #f0b35e;
-    --sky-active-bg: #d98245;
-    --sky-active-hover: #e4945a;
-    --sky-active-ink: #16110c;
+    color: #fff;
+    font-family: var(--font-sign);
+    --sky-panel: var(--sign-blue);
+    --sky-card: rgba(255, 255, 255, 0.13);
+    --sky-card-hover: rgba(255, 255, 255, 0.26);
+    --sky-well: rgba(4, 14, 40, 0.34);
+    --sky-soft: #D6E6F8;
+    --sky-line: rgba(255, 255, 255, 0.3);
   }
-
-  :global([data-sky-theme='night']) .sky-v2 {
-    color-scheme: dark;
-    --sky-chrome-bg: #161c26;
-    --sky-card-bg: #1e2634;
-    --sky-well-bg: #11161f;
-    --sky-hover-bg: #2a3447;
-    --sky-border: rgba(244, 236, 222, 0.16);
-    --sky-ink: #f4ecde;
-    --sky-muted: #b8ac99;
-    --sky-accent-ink: #f0b35e;
-    --sky-active-bg: #d98245;
-    --sky-active-hover: #e4945a;
-    --sky-active-ink: #16110c;
-  }
-
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) { position: static; }
   .sky-v2 [hidden] { display: none !important; }
 
-  .sky-v2__backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 900;
-    background: rgba(12, 16, 24, 0.88);
-    backdrop-filter: blur(8px);
-  }
-
-  .sky-v2__frame {
-    position: relative;
-    border-radius: var(--radius-xl, 10px);
-    overflow: hidden;
-    border: 1px solid var(--sky-border);
-    background: var(--sky-chrome-bg);
-    box-shadow: 0 8px 24px rgba(34, 26, 18, 0.1);
-  }
-
-  .sky-v2__stage {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    background: #101620;
-    overflow: hidden;
-    transition: opacity 220ms ease;
-  }
-
-  .sky-v2__stage.is-view-dissolving {
-    opacity: 0.25;
-  }
-
-  .sky-v2__poster,
-  .sky-v2__gl,
-  .sky-v2__living {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: cover;
-  }
-
+  .sky-v2__backdrop { position: fixed; inset: 0; z-index: 900; background: rgba(8, 10, 28, 0.9); }
+  .sky-v2__stage { position: absolute; inset: 0; }
+  .sky-v2--standalone .sky-v2__stage, .sky-v2.is-expanded .sky-v2__stage { position: relative; background: #0B1030; overflow: hidden; transition: opacity 220ms ease; }
+  .sky-v2__stage.is-view-dissolving { opacity: 0.25; }
+  .sky-v2__poster, .sky-v2__gl, .sky-v2__living { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   .sky-v2__poster { z-index: 0; object-position: center 15%; }
   .sky-v2__poster[src$="town-poster.webp"] { object-position: 24.5% 45%; }
   .sky-v2__gl { z-index: 1; }
   .sky-v2__living { z-index: 2; }
   .sky-v2__living.is-over-detail { cursor: pointer; }
-  .sky-v2__living:focus-visible {
-    outline: 3px solid #f0b35e;
-    outline-offset: -3px;
-  }
+  .sky-v2__living:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: -4px; }
 
-  .sky-v2__chrome {
-    position: relative;
-    z-index: 6;
-    flex: none;
-    background: var(--sky-chrome-bg);
-    border-top: 1px solid var(--sky-border);
-    color: var(--sky-ink);
-    padding: 9px 18px calc(9px + env(safe-area-inset-bottom));
-    font-size: 0.8125rem;
-    line-height: 1.35;
-  }
-  .sky-v2__dock, .sky-v2__actions, .sky-v2__places, .sky-v2__row,
-  .sky-v2__now, .sky-v2__scrub-row, .sky-v2__panel-head {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .sky-v2__dock { justify-content: space-between; gap: 14px; }
-  .sky-v2__now { gap: 14px; min-width: 0; }
-  .sky-v2__time { display: grid; gap: 2px; min-width: 0; }
-  .sky-v2__time strong { font-weight: 650; font-variant-numeric: tabular-nums; font-size: .93rem; }
-  .sky-v2__time span { font-size: .76rem; color: var(--sky-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sky-v2__time span:empty { display:none; }
-  .sky-v2__actions, .sky-v2__places { flex: none; gap: 3px; }
-  .sky-v2__places { background: var(--sky-well-bg); padding: 3px; border-radius: 4px; border: 1px solid var(--sky-border); }
+  /* ---- The sign ---- */
+  .sky-v2__chrome { position: relative; z-index: 6; flex: none; padding: 0.7rem 1.1rem calc(0.7rem + env(safe-area-inset-bottom)); background: var(--sky-panel); font-size: 0.98rem; font-weight: 600; line-height: 1.3; }
+  .sky-v2__dock, .sky-v2__actions, .sky-v2__places, .sky-v2__row, .sky-v2__now, .sky-v2__scrub-row, .sky-v2__panel-head { display: flex; align-items: center; gap: 0.45rem; }
+  .sky-v2__dock { justify-content: space-between; gap: 0.9rem; }
+  .sky-v2__now { gap: 0.9rem; min-width: 0; }
+  .sky-v2__time { display: grid; min-width: 0; line-height: 1.12; }
+  .sky-v2__time strong { font-size: 1.34rem; font-weight: 850; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+  .sky-v2__time span { overflow: hidden; color: var(--sky-soft); font-size: 0.95rem; text-overflow: ellipsis; white-space: nowrap; }
+  .sky-v2__time span:empty { display: none; }
   .sky-v2__hide-short { display: none; }
-  .sky-v2__place, .sky-v2__action, .sky-v2__btn,
-  :global(.sky-v2__chip-btn), :global(.sky-v2__chip-link) {
-    appearance: none;
+
+  .sky-v2__place, .sky-v2__action, .sky-v2__btn, :global(.sky-v2__chip-btn), :global(.sky-v2__chip-link) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 7px;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 13px;
-    border: 1px solid transparent;
-    border-radius: 2px;
-    color: inherit;
-    background: transparent;
-    font: inherit;
-    font-weight: 550;
-    cursor: pointer;
+    gap: 0.45rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.32rem 0.85rem 0.16rem;
+    color: #fff;
+    background: var(--sky-card);
+    border: 0;
+    border-radius: 0.55rem;
+    font: 700 0.98rem/1.1 var(--font-sign);
     text-decoration: none;
-    transition: background 140ms ease, box-shadow 140ms ease;
+    cursor: pointer;
+    transition: background-color 140ms ease;
   }
-  .sky-v2__chrome svg { width: 18px; height: 18px; flex: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; fill: none; }
-  .sky-v2__btn, :global(.sky-v2__chip-btn), :global(.sky-v2__chip-link) {
-    border-color: var(--sky-border); background: var(--sky-card-bg); font-size: .79rem;
-  }
-  .sky-v2__action:hover, .sky-v2__btn:hover, .sky-v2__place:hover,
-  :global(.sky-v2__chip-btn:hover), :global(.sky-v2__chip-link:hover) { background: var(--sky-hover-bg); }
-  .sky-v2__place[aria-busy="true"] { background: var(--sky-card-bg); box-shadow: inset 0 -3px var(--color-accent, #c2673a); }
-  .sky-v2__place[aria-pressed="true"] { background: var(--sky-card-bg); color: var(--sky-accent-ink); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16); }
-  .sky-v2__place[aria-pressed="true"]:hover { background: var(--sky-card-bg); color: var(--sky-ink); }
-  .sky-v2__btn[aria-pressed="true"], .sky-v2__btn[aria-expanded="true"],
-  .sky-v2__action[aria-expanded="true"], .sky-v2__hide {
-    color: var(--sky-active-ink); background: var(--sky-active-bg); border-color: transparent;
-  }
-  .sky-v2__btn[aria-pressed="true"]:hover, .sky-v2__btn[aria-expanded="true"]:hover,
-  .sky-v2__action[aria-expanded="true"]:hover, .sky-v2__hide:hover {
-    background: var(--sky-active-hover);
-  }
-  .sky-v2__chrome :global(:focus-visible) { outline: 2px solid var(--sky-accent-ink); outline-offset: 2px; }
-  .sky-v2__panel {
-    border-top: 1px solid var(--sky-border);
-    background: var(--sky-chrome-bg);
-    margin-top: 10px;
-    color: var(--sky-ink);
-    max-height: 60dvh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-  }
-  .sky-v2__panel-head {
-    justify-content: space-between;
-    position: sticky;
-    top: 0;
-    background: inherit;
-    z-index: 1;
-    padding: 14px 2px;
-    border-bottom: 1px solid var(--sky-border);
-  }
-  .sky-v2__status-copy { display: grid; gap: 3px; font-size: .78rem; color: var(--sky-muted); }
-  .sky-v2__status-copy strong { font-size: .92rem; color: var(--sky-ink); }
-  .sky-v2__panel-body { display: grid; gap: 12px; padding: 14px 3px 4px; }
+  .sky-v2__chrome svg { flex: none; width: 1.35rem; height: 1.35rem; margin-top: -0.15rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .sky-v2__place:hover, .sky-v2__action:hover, .sky-v2__btn:hover, :global(.sky-v2__chip-btn:hover), :global(.sky-v2__chip-link:hover) { background: var(--sky-card-hover); }
+  .sky-v2__place[aria-busy="true"] { box-shadow: inset 0 -0.24rem var(--sign-yellow); }
+  .sky-v2__place[aria-pressed="true"], .sky-v2__btn[aria-pressed="true"], .sky-v2__btn[aria-expanded="true"], .sky-v2__action[aria-expanded="true"], .sky-v2__btn[data-sky-return-live] { color: var(--sign-black); background: var(--sign-yellow); }
+  .sky-v2__chrome :global(:focus-visible) { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
+  .sky-v2__chrome :is([aria-pressed="true"], [aria-expanded="true"]):focus-visible { outline-color: #fff; }
+
+  /* ---- The tools ---- */
+  .sky-v2__panel { position: absolute; right: 0; bottom: calc(100% + 0.8rem); box-sizing: border-box; width: min(37rem, 100%); padding: 0 1.15rem 1rem; overflow-y: auto; overscroll-behavior: contain; background: var(--sky-panel); border-radius: 0.9rem; box-shadow: inset 0 0 0 0.2rem var(--sky-panel), inset 0 0 0 0.36rem #fff, 0 1.2rem 2.4rem -0.6rem rgba(4, 6, 24, 0.7); scrollbar-width: thin; }
+  .sky-v2__panel-head { position: sticky; top: 0; z-index: 1; justify-content: space-between; margin: 0.36rem -0.6rem 0; padding: 0.8rem 0.6rem 0.6rem; background: var(--sky-panel); }
+  .sky-v2__status-copy { display: grid; gap: 0.1rem; color: var(--sky-soft); font-size: 0.95rem; }
+  .sky-v2__status-copy strong { color: #fff; font-size: 1.14rem; font-weight: 850; }
+  .sky-v2__panel-body { display: grid; gap: 0.85rem; }
   .sky-v2__row, .sky-v2__scrub-row { flex-wrap: wrap; }
-  .sky-v2__tabs { padding-top: 12px; border-top: 1px solid var(--sky-border); }
-  .sky-v2__label { min-width: 72px; font-size: .78rem; font-weight: 600; }
-  .sky-v2__light-note { margin: 0; color: var(--sky-muted); font-size: .76rem; line-height: 1.45; }
-  .sky-v2__range {
-    --day-track: linear-gradient(to right, #283155, #80617d calc(var(--rise,30%) - 6%),
-        #ffb363 var(--rise,30%), #a6cde6 calc(var(--rise,30%) + 9%),
-        #87b6d9 calc(var(--set,74%) - 9%), #ffac64 var(--set,74%),
-        #88556c calc(var(--set,74%) + 6%), #252d52);
-  }
+  .sky-v2__tabs { padding-top: 0.85rem; border-top: 2px solid var(--sky-line); }
+  .sky-v2__label { min-width: 5.4rem; font-weight: 750; }
+  .sky-v2__light-note { margin: 0; color: var(--sky-soft); line-height: 1.4; }
+  .sky-v2__range { --day-track: linear-gradient(to right, #283155, #80617D calc(var(--rise, 30%) - 6%), #FFB363 var(--rise, 30%), #A6CDE6 calc(var(--rise, 30%) + 9%), #87B6D9 calc(var(--set, 74%) - 9%), #FFAC64 var(--set, 74%), #88556C calc(var(--set, 74%) + 6%), #252D52); flex: 1 1 8rem; min-width: 0; min-height: 2.75rem; accent-color: var(--sign-yellow); cursor: pointer; }
   @media (forced-colors: none) {
     .sky-v2__range { appearance: none; background: transparent; }
-    .sky-v2__range::-webkit-slider-runnable-track { background: var(--day-track); height: 9px; border-radius: 4px; }
-    .sky-v2__range::-moz-range-track { background: var(--day-track); height: 9px; border-radius: 4px; }
-    .sky-v2__range::-webkit-slider-thumb { appearance: none; height: 19px; width: 19px; border: 2px solid #fff9ee; border-radius: 50%; margin-top: -5px; background: #573322; box-shadow: 0 1px 4px #33261780; }
-    .sky-v2__range::-moz-range-thumb { height: 15px; width: 15px; border: 2px solid #fff9ee; border-radius: 50%; background: #573322; }
+    .sky-v2__range::-webkit-slider-runnable-track { height: 0.8rem; background: var(--day-track); border-radius: 0.4rem; box-shadow: 0 0 0 2px #fff; }
+    .sky-v2__range::-moz-range-track { height: 0.8rem; background: var(--day-track); border-radius: 0.4rem; box-shadow: 0 0 0 2px #fff; }
+    .sky-v2__range::-webkit-slider-thumb { appearance: none; width: 1.5rem; height: 1.5rem; margin-top: -0.35rem; background: var(--sign-yellow); border: 3px solid var(--sign-black); border-radius: 50%; }
+    .sky-v2__range::-moz-range-thumb { box-sizing: border-box; width: 1.5rem; height: 1.5rem; background: var(--sign-yellow); border: 3px solid var(--sign-black); border-radius: 50%; }
   }
-  .sky-v2__range { min-height: 44px; flex: 1 1 125px; min-width: 0; accent-color: #974921; cursor:pointer; }
-  .sky-v2__scrub-readout { font-size:.75rem; color: var(--sky-muted); font-variant-numeric: tabular-nums; flex-basis: 100%; }
-  .sky-v2__foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:.76rem; color: var(--sky-muted); }
-  .sky-v2__foot a { color: var(--sky-accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+  .sky-v2__scrub-readout { flex-basis: 100%; color: var(--sky-soft); font-variant-numeric: tabular-nums; }
+  .sky-v2__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; color: var(--sky-soft); }
+  .sky-v2__foot a { color: #fff; font-weight: 750; text-decoration: underline; text-underline-offset: 0.2em; }
 
-  .sky-v2:is(.is-expanded,.sky-v2--standalone) .sky-v2__frame {
-    position: fixed;
-    inset: 0;
-    z-index: 950;
-    border-radius: 0;
-    border: 0;
-    display: flex;
-    flex-direction: column;
-    background: #0e131d;
-  }
-  .sky-v2:is(.is-expanded,.sky-v2--standalone) .sky-v2__viewport {
-    flex: 1 1 auto;
-    min-height: 0;
-    container-type: size;
-  }
-  .sky-v2:is(.is-expanded,.sky-v2--standalone) .sky-v2__stage {
-    /* A very wide monitor can otherwise crop both the sign and the sidewalk. */
-    height: 100%;
-    max-width: 265cqh;
-    margin-inline: auto;
-    aspect-ratio: auto;
-    min-height: 0;
-  }
-  .sky-v2:is(.is-expanded,.sky-v2--standalone) .sky-v2__panel {
-    position: absolute;
-    bottom: calc(100% + 9px);
-    right: 12px;
-    width: min(570px, calc(100% - 24px));
-    box-sizing: border-box;
-    max-height: min(76dvh, calc(100dvh - 100% - 20px));
-    border-radius: 4px;
-    border: 1px solid var(--sky-border);
-    box-shadow: 0 10px 36px rgba(10, 12, 18, 0.32);
-    padding: 0 15px 12px;
-  }
-  .sky-v2.is-controls-hidden :is(.sky-v2__chrome,.sky-v2__hover-chip) { display: none; }
+  /* ---- Drawers ---- */
+  .sky-v2__drawer { padding: 0.9rem 1rem; background: var(--sky-well); border-radius: 0.6rem; }
+  .sky-v2__drawer h2 { margin: 0 0 0.4rem; font: 850 1.12rem/1.2 var(--font-sign); letter-spacing: 0; }
+  .sky-v2__meta, .sky-v2__attribution { margin: 0 0 0.6rem; color: var(--sky-soft); font-size: 0.95rem; font-weight: 500; }
+  .sky-v2__attribution a { color: #fff; text-decoration: underline; }
+  .sky-v2__drawer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: 1rem; }
+  .sky-v2__wx-dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 0.8rem; margin: 0 0 0.7rem; }
+  .sky-v2__wx-dl :global(dt) { color: var(--sky-soft); font-size: 0.92rem; font-weight: 500; }
+  .sky-v2__wx-dl :global(dd) { margin: 0; font-weight: 750; }
+  .sky-v2__list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+  .sky-v2__list li { color: var(--sky-soft); }
+  .sky-v2__list :global(.sky-v2__list-btn) { width: 100%; min-height: 2.75rem; padding: 0.55rem 0.8rem 0.4rem; color: #fff; background: var(--sky-card); border: 0; border-radius: 0.5rem; font: 600 0.95rem/1.3 var(--font-sign); text-align: left; cursor: pointer; }
+  .sky-v2__list :global(.sky-v2__list-btn:hover) { background: var(--sky-card-hover); }
+  .sky-v2__notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+  .sky-v2__notes-grid :global(.sky-v2__note-item) { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.8rem 0.9rem; background: var(--sky-card); border-radius: 0.5rem; font-weight: 500; }
+  .sky-v2__notes-grid :global(.sky-v2__note-item strong) { font-size: 1.05rem; font-weight: 800; }
+  .sky-v2__notes-grid :global(.sky-v2__note-cue) { color: var(--sky-soft); font-size: 0.92rem; }
+  .sky-v2__notes-grid :global(.sky-v2__note-item p) { margin: 0; line-height: 1.38; }
+  .sky-v2__notes-grid :global(.sky-v2__note-actions) { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.4rem; }
+  .sky-v2__settings-grid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
+  .sky-v2__field { display: grid; gap: 0.2rem; color: var(--sky-soft); font-size: 0.95rem; }
+  .sky-v2__field select { min-height: 2.75rem; padding: 0.2rem 0.7rem 0; color: #fff; background: #0E2C58; border: 2px solid var(--sky-line); border-radius: 0.5rem; font: 700 0.98rem/1 var(--font-sign); }
+
+  /* ---- Words that come and go over the picture ---- */
+  .sky-v2__hover-chip, .sky-v2__toast, .sky-v2__settle-overlay { position: absolute; z-index: 6; box-sizing: border-box; color: #fff; background: var(--sign-green); border-radius: 0.6rem; box-shadow: inset 0 0 0 0.13rem var(--sign-green), inset 0 0 0 0.24rem #fff, 0 0.4rem 1rem rgba(4, 6, 24, 0.4); font: 700 1rem/1.2 var(--font-sign); pointer-events: none; }
+  .sky-v2__hover-chip { bottom: 1rem; left: 1rem; max-width: calc(100% - 2rem); padding: 0.62rem 0.95rem 0.45rem; }
+  .sky-v2__toast { bottom: 4.6rem; left: 50%; width: max-content; max-width: calc(100% - 2rem); padding: 0.68rem 1.1rem 0.5rem; text-align: center; translate: -50% 0; }
+  .sky-v2__settle-overlay { top: calc(1.2rem + env(safe-area-inset-top)); right: calc(1.3rem + env(safe-area-inset-right)); display: grid; justify-items: end; padding: 0.8rem 1.1rem 0.6rem; }
+  .sky-v2__settle-clock { font-size: 1.9rem; font-weight: 850; font-variant-numeric: tabular-nums; line-height: 1; }
+  .sky-v2__settle-next { margin-top: 0.3rem; font-weight: 550; }
+
+  /* ---- Filling the window: /sky/, or opened out from the homepage ---- */
+  .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__frame { position: fixed; inset: 0; z-index: 950; display: flex; flex-direction: column; background: #0B1030; }
+  .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__viewport { flex: 1 1 auto; min-height: 0; container-type: size; }
+  /* A very wide monitor can otherwise crop both the sign and the sidewalk. */
+  .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__stage { height: 100%; max-width: 265cqh; margin-inline: auto; }
+  .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__panel { right: 0.75rem; width: min(37rem, calc(100% - 1.5rem)); max-height: min(76dvh, calc(100dvh - 100% - 1.6rem)); }
+  .sky-v2.is-controls-hidden :is(.sky-v2__chrome, .sky-v2__hover-chip) { display: none; }
   .sky-v2.is-controls-hidden .sky-v2__living { cursor: none; }
   .sky-v2.is-controls-hidden .sky-v2__living:focus:not(:focus-visible) { outline: none; }
-  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__dock {
-    flex-wrap: wrap; gap: 6px;
-  }
-  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__places {
-    order: -1; width: 100%; box-sizing: border-box;
-  }
-  .sky-v2:not(.is-expanded):not(.sky-v2--standalone) .sky-v2__place { flex: 1 0 auto; padding: 0 5px; }
+
+  /* ---- Standing in the painting on the homepage ---- */
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { position: absolute; right: max(var(--site-pad-x), calc(50% - var(--site-max-w) / 2 + var(--site-pad-x))); bottom: 2.7rem; width: 25.5rem; padding: 1rem 1.1rem; border-radius: 0.95rem; box-shadow: inset 0 0 0 0.22rem var(--sky-panel), inset 0 0 0 0.4rem #fff, 0.08rem 0.12rem 0 #0A2A4E, 0.16rem 0.24rem 0 #0A2A4E, 0.4rem 0.8rem 1.2rem -0.2rem rgba(12, 14, 34, 0.45); }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock { flex-wrap: wrap; gap: 0.6rem; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__now { flex: 1 1 100%; justify-content: space-between; min-height: 2.75rem; padding: 0 0.2rem; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__places { display: grid; flex: 1 1 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.4rem; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place { flex-direction: column; gap: 0.1rem; min-height: 4.1rem; padding: 0.5rem 0.1rem 0.25rem; font-size: 0.88rem; line-height: 1; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place svg { width: 1.9rem; height: 1.9rem; margin: 0; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__actions { flex: 1 1 100%; gap: 0.4rem; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__action { flex: 1 1 0; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { max-height: min(34rem, calc(100cqh - 100% - 9rem)); }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel .sky-v2__action { flex: none; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) :is(.sky-v2__hide-full) { display: none; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__hide-short { display: inline; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__hover-chip { top: 5.4rem; right: 1.2rem; bottom: auto; left: auto; }
+
   @media (max-width: 1150px) {
-    .sky-v2__place,.sky-v2__action { padding: 0 9px; }
-    .sky-v2__place svg { display: none; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place svg { display: none; }
   }
   @media (max-width: 870px) {
-    .sky-v2__dock { flex-wrap: wrap; gap: 6px; }
-    .sky-v2__places { order: -1; width: 100%; box-sizing: border-box; }
-    .sky-v2__place { flex: 1 0 auto; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__dock { flex-wrap: wrap; gap: 0.5rem; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__places { order: -1; width: 100%; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place { flex: 1 0 auto; }
   }
   @media (max-width: 640px) {
-    .sky-v2__chrome { padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); }
-    .sky-v2__place,.sky-v2__action,.sky-v2__btn { font-size:.75rem; min-height: 44px; padding: 0 7px; gap:4px; }
-    .sky-v2__place { min-width: 0; flex: 1 1 auto; padding: 0 4px; }
-    .sky-v2__now { gap: 3px; }
-    .sky-v2__time span { max-width: 112px; font-size:.75rem; }
-    .sky-v2__time strong { font-size:.82rem; }
-    .sky-v2__label { min-width: 0; }
-    .sky-v2__panel-body { gap: 9px; }
-    .sky-v2__panel .sky-v2__btn { min-height: 44px; }
-    .sky-v2__notes-grid,.sky-v2__drawer-grid { grid-template-columns: minmax(0, 1fr); }
-  }
-  @media (max-width: 490px) {
-    .sky-v2__actions .sky-v2__action:not([data-sky-fullscreen-btn]) svg { display: none; }
+    .sky-v2__chrome { padding: 0.55rem 0.6rem calc(0.55rem + env(safe-area-inset-bottom)); }
+    .sky-v2__place, .sky-v2__action, .sky-v2__btn { padding-inline: 0.55rem; font-size: 0.92rem; }
+    .sky-v2__time strong { font-size: 1.08rem; }
+    .sky-v2__time span { max-width: 8rem; font-size: 0.88rem; }
+    .sky-v2__notes-grid, .sky-v2__drawer-grid { grid-template-columns: minmax(0, 1fr); }
+    .sky-v2__scene-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .sky-v2__hide-full { display: none; }
     .sky-v2__hide-short { display: inline; }
-    .sky-v2__time:has(+ [data-sky-return-live]:not([hidden])) span { display: none; }
-    .sky-v2__scene-buttons { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .sky-v2__scene-buttons [data-sky-postcard-btn] { grid-column: 1 / -1; }
-    .sky-v2__time strong { white-space: nowrap; }
-    [data-sky-return-live] { padding-inline: 6px; }
-    .sky-v2__place { font-size:.75rem; }
-    .sky-v2__actions { gap: 2px; }
-  }
-  @media (max-width: 390px) {
-    .sky-v2__place {
-      flex: 1 1 auto; padding: 0 2px;
-    }
-    .sky-v2__time span { max-width: 105px; }
-  }
-  .sky-v2__drawer {
-    padding: 12px;
-    border-radius: 4px;
-    border: 1px solid var(--sky-border);
-    background: var(--sky-card-bg);
-  }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__actions .sky-v2__action:not([data-sky-fullscreen-btn]) svg { display: none; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place { padding-inline: 0.2rem; }
 
-  .sky-v2__drawer h2 {
-    margin: 0 0 6px;
-    font-family: var(--font-display, 'Space Grotesk Variable', sans-serif);
-    font-size: 0.95rem;
-    color: var(--sky-ink);
-  }
-
-  .sky-v2__meta,
-  .sky-v2__attribution {
-    margin: 0 0 8px;
-    font-size: 0.8rem;
-    color: var(--sky-muted);
-  }
-
-  .sky-v2__attribution a {
-    color: var(--sky-accent-ink);
-    text-decoration: underline;
-  }
-
-  .sky-v2__drawer-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 14px;
-  }
-
-  .sky-v2__wx-dl {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 12px;
-    margin: 0 0 10px;
-    font-size: 0.82rem;
-  }
-  .sky-v2__wx-dl :global(dt) { color: var(--sky-muted); font-family: var(--font-mono, monospace); font-size: 0.75rem; }
-  .sky-v2__wx-dl :global(dd) { margin: 0; font-weight: 600; color: var(--sky-ink); }
-
-  .sky-v2__list,
-  .sky-v2__notes-grid {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .sky-v2__notes-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 10px;
-  }
-
-  .sky-v2__notes-grid :global(.sky-v2__note-item) {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 12px;
-    border-radius: 4px;
-    border: 1px solid var(--sky-border);
-    background: var(--sky-well-bg);
-    font-size: 0.82rem;
-  }
-  .sky-v2__notes-grid :global(.sky-v2__note-item strong) {
-    color: var(--sky-ink);
-    font-family: var(--font-display, 'Space Grotesk Variable', sans-serif);
-    font-size: 0.9rem;
-  }
-  .sky-v2__notes-grid :global(.sky-v2__note-cue) {
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
-    color: var(--sky-muted);
-  }
-  .sky-v2__notes-grid :global(.sky-v2__note-item p) { margin: 0; color: var(--sky-ink); line-height: 1.4; }
-  .sky-v2__notes-grid :global(.sky-v2__note-actions) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
-
-  .sky-v2__list :global(.sky-v2__list-btn) {
-    width: 100%;
-    text-align: left;
-    min-height: 44px;
-    padding: 8px 12px;
-    border-radius: 2px;
-    border: 1px solid var(--sky-border);
-    background: var(--sky-well-bg);
-    color: var(--sky-ink);
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
-    line-height: 1.35;
-    cursor: pointer;
-  }
-  .sky-v2__list :global(.sky-v2__list-btn:hover) { background: var(--sky-hover-bg); }
-  .sky-v2__list li { font-size: 0.82rem; color: var(--sky-muted); }
-
-  .sky-v2__settings-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: flex-end;
-  }
-
-  .sky-v2__field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
-    color: var(--sky-muted);
-  }
-  .sky-v2__field select {
-    min-height: 44px;
-    padding: 0 10px;
-    border-radius: 2px;
-    border: 1px solid var(--sky-border);
-    background: var(--sky-well-bg);
-    color: var(--sky-ink);
-    font-family: var(--font-mono, monospace);
-    font-size: 0.76rem;
-  }
-
-  .sky-v2__hover-chip {
-    position: absolute;
-    left: 14px;
-    bottom: 14px;
-    z-index: 4;
-    padding: 6px 11px;
-    border-radius: 2px;
-    background: rgba(14, 19, 29, 0.82);
-    border: 1px solid rgba(249, 239, 220, 0.26);
-    color: #f9efdc;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
-    line-height: 1.35;
-    max-width: calc(100% - 28px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    pointer-events: none;
-  }
-
-  .sky-v2__toast {
-    position: absolute;
-    left: 50%;
-    bottom: 52px;
-    transform: translateX(-50%);
-    z-index: 4;
-    padding: 7px 14px;
-    border-radius: 2px;
-    background: rgba(14, 19, 29, 0.88);
-    border: 1px solid rgba(249, 239, 220, 0.28);
-    color: #f9efdc;
-    font-family: var(--font-mono, monospace);
-    font-size: 0.75rem;
-    white-space: nowrap;
-    max-width: calc(100% - 28px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    pointer-events: none;
-  }
-
-  .sky-v2__settle-overlay {
-    position: absolute;
-    right: calc(22px + env(safe-area-inset-right));
-    top: calc(20px + env(safe-area-inset-top));
-    z-index: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-    padding: 10px 14px;
-    border-radius: 4px;
-    background: rgba(12, 16, 24, 0.66);
-    border: 1px solid rgba(249, 239, 220, 0.22);
-    color: #f9efdc;
-    pointer-events: none;
-    transition: opacity 240ms ease;
-  }
-  .sky-v2__settle-clock {
-    font-family: var(--font-display, 'Space Grotesk Variable', sans-serif);
-    font-size: 1.45rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-  }
-
-  .sky-v2__settle-next {
-    font-family: var(--font-mono, monospace);
-    font-size: 0.76rem;
-    opacity: 0.9;
+    /* One row of buttons under the painting. The car already has the time on its roof. */
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { right: 0.9rem; bottom: 1.7rem; left: 0.9rem; width: auto; padding: 0.6rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock { flex-wrap: nowrap; gap: 0.3rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__time { display: none; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__now { position: absolute; right: 0; bottom: calc(100% + 100cqh - 14.4rem); flex: none; min-height: 0; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__places { flex: 4 1 0; gap: 0.3rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place { min-height: 2.75rem; padding: 0; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place svg { width: 1.6rem; height: 1.6rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__place span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__actions { flex: 3.4 1 0; gap: 0.3rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__action { min-width: 0; padding-inline: 0.2rem; font-size: 0.86rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock .sky-v2__action svg { display: none; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { max-height: calc(100cqh - 100% - 7rem); }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sky-v2__stage,
-    .sky-v2__chrome {
-      transition: none;
-    }
+    .sky-v2__stage { transition: none; }
   }
 </style>
