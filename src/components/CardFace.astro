@@ -24,10 +24,21 @@ const { src, name, num } = Astro.props;
     if (image instanceof HTMLImageElement && image.parentElement?.classList.contains('cface')) image.remove();
   };
   document.addEventListener('error', (event) => drop(event.target), true);
+  // Once a picture is in, the sleeve under it goes, so no edge of it shows round the corners.
+  const settle = (image: HTMLImageElement) => {
+    image.classList.remove('is-wait');
+    image.parentElement?.classList.add('is-full');
+  };
+  document.addEventListener('load', (event) => {
+    const image = event.target;
+    if (image instanceof HTMLImageElement && image.parentElement?.classList.contains('cface')) settle(image);
+  }, true);
   const sweep = () => {
     document.querySelectorAll<HTMLImageElement>('.cface img').forEach((image) => {
       // One that failed before this script ran will not say so again.
       if (image.complete && image.naturalWidth === 0) image.decode().catch(() => drop(image));
+      else if (image.complete) settle(image);
+      else image.classList.add('is-wait');
     });
   };
   document.addEventListener('astro:page-load', sweep);
@@ -47,7 +58,10 @@ const { src, name, num } = Astro.props;
     text-align: center;
   }
 
-  .cface img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+  .cface img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; transition: opacity 320ms ease; }
+  .cface img.is-wait { opacity: 0; }
+  .cface.is-full { background: transparent; transition: background-color 0s 340ms; }
+  .cface.is-full .cface__back { visibility: hidden; transition: visibility 0s 340ms; }
 
   .cface__back {
     position: absolute;

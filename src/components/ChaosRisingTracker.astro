@@ -36,6 +36,14 @@ const destinedArts = pickShowcaseArts('Destined Rivals', 3);
 
 const destinedCards = vault.cards.filter((c) => c.set === 'Destined Rivals');
 const destinedUnique = new Set(destinedCards.map((c) => c.number).filter(Boolean)).size;
+/** The hardest ones to find in it, one of each number. */
+const chase = (rarity: string) =>
+  [...new Map(destinedCards.filter((c) => c.rarity === rarity).map((c) => [c.number, c])).values()]
+    .sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10));
+const specials = chase('Special Illustration Rare');
+const hypers = chase('Hyper Rare');
+const trophies = [...specials, ...hypers];
+
 const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0);
 ---
 
@@ -98,6 +106,20 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
           Every base card, illustration rare, and secret slot filled and sleeved: {destinedTotalQty.toLocaleString()} cards,
           counting the doubles.
         </p>
+        {trophies.length > 0 && (
+          <div class="folder__got">
+            <p>All {specials.length} special illustrations and all {hypers.length} hyper rares:</p>
+            <ul>
+              {trophies.map((card) => (
+                <li>
+                  <button type="button" data-trophy={card.number} aria-label={`${card.name}, number ${card.number}. Look closer`}>
+                    <CardFace src={imageMap[`Destined Rivals::${card.number}`]} num={card.number} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <button type="button" class="btn btn--white" data-vault-jump="Destined Rivals">Flip through it</button>
       </div>
     </article>
@@ -123,6 +145,13 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
       };
       btn.addEventListener('click', onClick);
       handlers.push(() => btn.removeEventListener('click', onClick));
+    }
+
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-trophy]')) {
+      const onTrophy = () =>
+        window.dispatchEvent(new CustomEvent('vault:open-card', { detail: { set: 'Destined Rivals', num: btn.dataset.trophy } }));
+      btn.addEventListener('click', onTrophy);
+      handlers.push(() => btn.removeEventListener('click', onTrophy));
     }
 
     const celebrateBtn = document.querySelector<HTMLButtonElement>('[data-celebrate-badge]');
@@ -173,7 +202,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   .folder { position: relative; display: grid; }
 
   /* Cards sticking out of the top of the binder */
-  .folder__fan { position: absolute; top: 0; right: 8%; left: 34%; height: 0; }
+  .folder__fan { position: absolute; top: 0; right: 8%; width: min(58%, 19rem); height: 0; }
   .folder__fan > span {
     position: absolute;
     bottom: -4.5rem;
@@ -231,6 +260,18 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     border: 2px dashed rgba(255, 255, 255, 0.5);
     border-radius: 0.3rem;
   }
+
+  .folder__got { display: grid; gap: 0.55rem; }
+  .folder__got ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+  @container (min-width: 17.6rem) { .folder__got ul { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @container (min-width: 27.5rem) { .folder__got ul { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+  .folder__got { justify-self: stretch; container-type: inline-size; }
+  .folder__got button { display: block; width: 100%; padding: 0; background: none; border: 0; border-radius: 0.3rem; cursor: pointer; transition: translate 260ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 260ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .folder__got button:hover, .folder__got button:focus-visible { translate: 0 -0.35rem; scale: 1.12; }
+  .folder__got .cface { box-shadow: 0 0 0 2px #FFC61A, 0 3px 7px rgba(0, 0, 0, 0.45); }
+  .folder__got .cface__back { inset: 0; padding: 0; gap: 0; grid-template-rows: 1fr; border-radius: inherit; }
+  .folder__got .cface__num { display: block; font-size: 0.875rem; }
+  .folder__got .cface__seal, .folder__got .cface__name { display: none; }
 
   /* The sticker you get for finishing one. */
   .folder__sticker {
