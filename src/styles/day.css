@@ -230,5 +230,5 @@
 
 /* Short phones: a smaller name, so its first line stays out from under the signs. */
 @media (max-width: 640px) and (max-height: 740px) {
-  .day--opening { --cap-phone: 13.5cqh; }
+  .day--opening { --cap-phone: 12cqh; }
 }
