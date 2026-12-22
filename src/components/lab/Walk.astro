@@ -58,6 +58,11 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
   .walk > .place__edge { z-index: 6; }
 
   .walk__title, .walk__near { position: absolute; inset: 0; }
+  /* On mid-sized windows the windmill would swallow a letter, so the word
+     stands in the sky just above its wheel. */
+  @media (min-width: 600px) and (max-width: 1000px) {
+    .walk__outside.place { --ty: 0.34 !important; --ty-phone: 0.34 !important; }
+  }
   .walk__near { z-index: 2; pointer-events: none; }
 
   /* More pasture under the painting, for when the ground rushes past. */
