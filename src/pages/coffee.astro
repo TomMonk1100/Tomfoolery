@@ -24,8 +24,8 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
       title="Coffee"
       rounds={[{ kind: 'latte', name: 'latte-rosetta-doorway' }]}
       x={0.045}
-      w={0.8}
-      y={0.485}
+      w={0.66}
+      y={0.372}
       yPhone={0.305}
       risePhone={0.62}
       shiftPhone={0.05}
@@ -90,10 +90,19 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
 </script>
 
 <style is:global>
+  /* The word stops short of the mesquite, and on a short screen shrinks before it shoves the yard out of view. */
+  @media (min-width: 641px) {
+    article[data-coffee] .place__frame { --box: min(var(--tw) * var(--fw), 72cqw, 112svh); --cap: calc(0.82 * var(--box) / var(--em)); }
+    article[data-coffee] .place__title .giant-word { font-size: calc(var(--box) / var(--em)); }
+  }
+
+  /* A short laptop gets a taller window onto the yard, so Scout and the sign stay in it. */
+  @media (min-width: 641px) and (max-height: 46rem) { article[data-coffee] .place { --stage-h: max(30rem, 98svh); } }
+
   .coffee { padding-top: clamp(2.5rem, 6vw, 5rem); }
   /* The counter. The cut paper of the footer lies over its far end. */
   article[data-coffee] { margin-bottom: calc(-1 * clamp(4rem, 9vw, 8rem)); }
-  .coffee__wall { margin-top: clamp(4rem, 9vw, 7rem); padding-block: clamp(3.2rem, 7vw, 5.5rem) clamp(5rem, 9vw, 8rem); box-shadow: 0 -0.5rem 1.4rem rgba(20, 10, 10, 0.3); }
+  .coffee__wall { overflow-x: clip; margin-top: clamp(4rem, 9vw, 7rem); padding-block: clamp(3.2rem, 7vw, 5.5rem) clamp(5rem, 9vw, 8rem); box-shadow: 0 -0.5rem 1.4rem rgba(20, 10, 10, 0.3); }
   /* The counter's front edge, rounded over where the light catches it. */
   .coffee__wall::before { content: ""; position: absolute; inset: 0 0 auto; height: 1.1rem; background: linear-gradient(rgba(255, 238, 205, 0.75), rgba(255, 238, 205, 0.1) 40%, rgba(40, 14, 4, 0.55) 82%, transparent); pointer-events: none; }
   .coffee__wall .lede { margin: 0.8rem 0 0; color: #FFF6E0; font-weight: 650; text-shadow: 0 1px 2px rgba(30, 8, 2, 0.85), 0 0 1.2em rgba(30, 8, 2, 0.6); }
@@ -225,17 +234,21 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
     box-shadow: 0 8px 20px -6px rgba(20, 18, 50, 0.5);
     text-align: center;
     opacity: 0;
-    transform: translate(-50%, -0.6rem) rotate(-1.6deg);
+    transform: translate(var(--hang, -50%), -0.6rem) rotate(-1.6deg);
     pointer-events: none;
     transition: opacity 160ms ease, transform 260ms cubic-bezier(0.34, 1.6, 0.5, 1);
   }
 
+  .cup[data-edge="left"] .cup__caption { left: 6%; --hang: 0%; }
+  .cup[data-edge="right"] .cup__caption { left: 94%; --hang: -100%; }
+  [data-viewer="coffee"][data-single] :is(.viewer__prev, .viewer__next) { display: none; }
+
   @media (hover: hover) {
     .cup button:hover { transform: scale(1.13) rotate(-4deg); }
-    .cup button:hover ~ .cup__caption { opacity: 1; transform: translate(-50%, 0) rotate(-1.6deg); }
+    .cup button:hover ~ .cup__caption { opacity: 1; transform: translate(var(--hang, -50%), 0) rotate(-1.6deg); }
   }
 
   @media (hover: none) { .cup__caption { display: none; } }
 
-  .cup button:focus-visible ~ .cup__caption { opacity: 1; transform: translate(-50%, 0) rotate(-1.6deg); }
+  .cup button:focus-visible ~ .cup__caption { opacity: 1; transform: translate(var(--hang, -50%), 0) rotate(-1.6deg); }
 </style>

@@ -30,6 +30,7 @@ const ORDERS = [
           aria-label="A cup of espresso. Press and hold to pour milk, drag to pull through it."
         ></canvas>
       </div>
+      <span class="pour__cue pour__needs-js" data-latte-cue aria-hidden="true">Hold here to pour</span>
       <span class="pour__steam" aria-hidden="true"><i></i><i></i><i></i></span>
     </div>
 
@@ -105,7 +106,7 @@ const ORDERS = [
 
   .pour__words { grid-area: words; display: grid; gap: 0.9rem; justify-items: start; align-content: start; }
   .pour__words h2 { margin-top: 0.6rem; }
-  .pour__status { max-width: 30rem; min-height: 3.2em; margin: 0; }
+  .pour__status { max-width: 30rem; min-height: 3.2em; margin: 0; font-weight: 650; }
 
   .pour__station { grid-area: station; position: relative; display: grid; gap: 1.4rem; justify-items: center; align-content: start; }
 
@@ -173,6 +174,27 @@ const ORDERS = [
     cursor: crosshair;
     touch-action: none;
   }
+
+  /* A note in Tom's hand, stuck to the near side of the saucer. */
+  .pour__cue {
+    position: absolute;
+    bottom: 3%;
+    left: 43%;
+    z-index: 2;
+    padding: 0.55rem 1rem 0.45rem;
+    color: #2B2013;
+    background: #FFE389;
+    border-radius: 0.2rem;
+    box-shadow: 0.1rem 0.5rem 0.8rem -0.3rem rgba(60, 34, 10, 0.55);
+    font: 650 1.15rem/1.1 var(--font-hand);
+    white-space: nowrap;
+    translate: -50% 0;
+    rotate: -3deg;
+    pointer-events: none;
+    transition: opacity 180ms ease, scale 260ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+  .pour__cue.is-away { opacity: 0; scale: 0.85; }
+  @media (prefers-reduced-motion: reduce) { .pour__cue { transition: none; } }
 
   /* Steam lifts off the far side of the cup. */
   .pour__steam { position: absolute; top: -2%; left: 24%; width: 38%; height: 52%; pointer-events: none; }

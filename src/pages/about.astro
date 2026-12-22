@@ -54,14 +54,11 @@ const WALL = [
       </Fragment>
     </Place>
 
-    <div class="site-container">
-      <p class="lede hello">Work, coffee, collections, and a habit of learning by making things.</p>
-    </div>
-
     <div class="wall full-bleed">
       <span class="wall__paper" aria-hidden="true"></span>
       <span class="place__edge place__edge--top" aria-hidden="true"></span>
       <div class="site-container">
+        <p class="hello">Work, coffee, collections, and a habit of learning by making things.</p>
         <div class="wall__main">
           <figure class="portrait">
             <span class="framed framed--gold">
@@ -135,9 +132,9 @@ const WALL = [
         </ul>
       </div>
       <span class="wall__board" aria-hidden="true"></span>
-      <div class="wall__floor" aria-hidden="true">
-        <span class="wall__rug"></span>
-        <Pets scout={[0.545, 0.72, 0.13]} theo={[0.435, 0.7, 0.056]} scoutPhone={[0.6, 0.74, 0.4]} theoPhone={[0.3, 0.71, 0.17]} />
+      <div class="wall__floor">
+        <span class="wall__rug" aria-hidden="true"></span>
+        <Pets talk scout={[0.545, 0.72, 0.13]} theo={[0.435, 0.7, 0.056]} scoutPhone={[0.6, 0.74, 0.4]} theoPhone={[0.3, 0.71, 0.17]} />
       </div>
     </div>
   </article>
@@ -165,10 +162,11 @@ const WALL = [
   .citylimit b { font-size: 1.36em; font-weight: 780; letter-spacing: -0.01em; }
   .citylimit span { font-size: 0.94em; }
 
-  .hello { max-width: 30rem; margin-top: clamp(2rem, 4vw, 3.5rem); font-size: clamp(1.4rem, 2.6vw, 2.2rem); font-weight: 680; line-height: 1.25; text-wrap: balance; }
+  /* The first thing written on the wall, just inside the door. */
+  .hello { max-width: 21em; margin: 0 auto clamp(2.5rem, 5vw, 4.5rem); color: #FFF6E0; font-size: clamp(1.6rem, 3.4vw, 3rem); font-weight: 750; line-height: 1.2; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }
 
   /* ---- Inside: wallpaper with small things from around here ---- */
-  .wall { --paint: #2F7567; --print: rgba(255, 246, 214, 0.1); position: relative; margin-top: clamp(3rem, 6vw, 5rem); padding-top: clamp(5.5rem, 9vw, 8.5rem); background: radial-gradient(80rem 50rem at 24% 0, rgba(255, 244, 206, 0.22), transparent 70%), var(--paint); }
+  .wall { --paint: #2F7567; --print: rgba(255, 246, 214, 0.1); position: relative; padding-top: clamp(4.5rem, 8vw, 7rem); background: radial-gradient(80rem 50rem at 24% 0, rgba(255, 244, 206, 0.22), transparent 70%), var(--paint); }
   :global(:root[data-sky-theme="golden"]) .wall { --paint: #80465A; --print: rgba(255, 220, 180, 0.12); background-image: radial-gradient(80rem 50rem at 18% 10%, rgba(255, 178, 96, 0.4), transparent 70%); }
   :global(:root[data-sky-theme="night"]) .wall { --paint: #1B3A54; --print: rgba(190, 210, 255, 0.08); background-image: radial-gradient(54rem 40rem at 24% 26rem, rgba(255, 190, 104, 0.34), transparent 70%), radial-gradient(60rem 30rem at 60% 82%, rgba(255, 190, 104, 0.22), transparent 70%); }
   .wall__paper {
@@ -262,6 +260,16 @@ const WALL = [
     .wall__main { grid-template-columns: minmax(0, 1fr); }
     .portrait .framed { max-width: 22rem; }
     .letter { --edge: 1.5rem; }
+  }
+  /* Hung in even rows: two by three, or three by two. */
+  @media (min-width: 40.01rem) {
+    .hung { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; justify-items: center; column-gap: clamp(2rem, 6vw, 5.5rem); }
+  }
+  @media (min-width: 40.01rem) and (max-width: 62rem) {
+    .hung .framed { height: calc(var(--tall) * 0.82); }
+  }
+  @media (min-width: 62.01rem) {
+    .hung { grid-template-columns: repeat(3, auto); }
   }
   @media (max-width: 40rem) {
     .hung { gap: 2rem 1.2rem; }
