@@ -46,6 +46,5 @@ export const ROADS: readonly Road[] = [
   { href: '/projects', label: 'Projects', count: PROJECT_TOTAL, what: 'experiments' },
   { href: '/archive', label: 'Archive', count: TWEET_TOTAL, what: 'old tweets' },
   { href: '/game', label: 'Play', count: 1, what: 'moon' },
-  { href: '/cafe', label: 'Café', count: 1, what: 'suspicious lizard' },
   { href: '/about', label: 'About', count: 3, what: 'residents' },
 ];
