@@ -134,7 +134,7 @@ const clientPayload = JSON.stringify({
         <button type="button" class="binder__btn" data-stage-all-toggle>Show all</button>
         <div class="binder__pager" data-stage-pager>
           <button type="button" class="binder__btn" data-stage-prev aria-label="Previous binder page">←</button>
-          <span data-stage-page-label>Page 1</span>
+          <span data-stage-page-label aria-live="polite">Page 1</span>
           <button type="button" class="binder__btn" data-stage-next aria-label="Next binder page">→</button>
         </div>
       </div>
@@ -238,6 +238,15 @@ const clientPayload = JSON.stringify({
 
   function isHolo(v: string, r: string): boolean {
     return /holo|illustration|hyper|ultra|shiny|double rare|secret/i.test(`${v} ${r}`);
+  }
+
+  /** What makes one copy differ from another with the same name and number. */
+  function variantTag(v: string): string {
+    if (/master ball/i.test(v)) return 'Master Ball';
+    if (/poke ?ball/i.test(v)) return 'Poké Ball';
+    if (/reverse/i.test(v)) return 'Reverse';
+    if (/1st edition/i.test(v)) return '1st ed.';
+    return '';
   }
 
   function setupVault(): void {
@@ -422,7 +431,7 @@ const clientPayload = JSON.stringify({
         const pocket = document.createElement('button');
         pocket.type = 'button';
         pocket.className = 'pocket' + (isHolo(card.v, card.r) ? ' is-holo' : '');
-        pocket.setAttribute('aria-label', `${card.n}${card.num ? `, number ${card.num}` : ''}, ${setName}${card.q > 1 ? `, ${card.q} copies` : ''}`);
+        pocket.setAttribute('aria-label', `${card.n}${card.num ? `, number ${card.num}` : ''}${variantTag(card.v) ? `, ${card.v}` : ''}, ${setName}${card.q > 1 ? `, ${card.q} copies` : ''}`);
         pocket.style.setProperty('--n', String(i % 18));
         // Nine to a page, two pages to a spread, the way a real binder fills up.
         pocket.style.setProperty('--col', String((i % 3) + (i % 18 >= 9 ? 5 : 1)));
@@ -436,6 +445,14 @@ const clientPayload = JSON.stringify({
           qty.className = 'pocket__qty';
           qty.textContent = `×${card.q}`;
           pocket.append(qty);
+        }
+
+        const tag = variantTag(card.v);
+        if (tag) {
+          const label = document.createElement('span');
+          label.className = 'pocket__variant';
+          label.textContent = tag;
+          pocket.append(label);
         }
 
         pocket.addEventListener('click', () => openLightbox(displayCards, baseOffset + i));
@@ -455,13 +472,43 @@ const clientPayload = JSON.stringify({
       }
 
       if (slice.length === 0) {
-        const empty = document.createElement('p');
+        // A spread of empty sleeves with a slip laid on it.
+        for (let i = 0; i < pageSize(); i += 1) {
+          const gap = document.createElement('span');
+          gap.className = 'pocket pocket--empty';
+          gap.setAttribute('aria-hidden', 'true');
+          gap.style.setProperty('--col', String((i % 3) + (i >= 9 ? 5 : 1)));
+          gap.style.setProperty('--row', String(Math.floor((i % 9) / 3) + 1));
+          frag.append(gap);
+        }
+        const empty = document.createElement('div');
         empty.className = 'binder__empty';
-        empty.textContent = 'Nothing in the binders matches that.';
+        const words = document.createElement('p');
+        words.textContent = 'No card like that in here. Try one of these.';
+        empty.append(words);
+        for (const term of ['Pikachu', 'Slowpoke', '151']) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'binder__btn';
+          button.textContent = term;
+          button.addEventListener('click', () => {
+            if (!searchInput) return;
+            searchInput.value = term;
+            searchInput.focus({ preventScroll: true });
+            runSearch();
+          });
+          empty.append(button);
+        }
         frag.append(empty);
       }
 
-      stageGrid.classList.toggle('is-spread', !showAllInStage && slice.length > 0);
+      if (stageCounts && q && displayCards.length > 0) {
+        const inSets = new Set(displayCards.map((entry) => entry.setName)).size;
+        stageCounts.textContent += ` in ${inSets} ${inSets === 1 ? 'set' : 'sets'}`;
+      }
+
+      stageGrid.classList.toggle('is-spread', !showAllInStage);
+      stageGrid.classList.toggle('is-all', showAllInStage);
       stageGrid.append(frag);
     }
 
@@ -492,17 +539,29 @@ const clientPayload = JSON.stringify({
         mew: '. Mythical pull energy detected.',
       };
       if (statusEl) {
-        statusEl.textContent = `${list.length} on the shelf${easterNotes[q] || ''}`;
+        statusEl.textContent = `${list.length || 'Nothing'} on the shelf${easterNotes[q] || ''}`;
       }
+      shelfGrid.hidden = list.length === 0;
 
-      books = list.map((s) => makeBook(s, q));
-      arrange();
+      books = list.map((s) => {
+        let book = made.get(s.name);
+        if (!book) made.set(s.name, (book = makeBook(s)));
+        book.classList.toggle('is-selected', s.name === activeSetName && !q && activeFilter !== 'hits');
+        return book;
+      });
+      // Typing often leaves the same books standing; then there is nothing to move.
+      const standing = list.map((s) => s.name).join('|');
+      if (standing !== dealt) arrange();
+      dealt = standing;
     }
 
-    function makeBook(s: SetGroup, q: string): HTMLButtonElement {
+    const made = new Map<string, HTMLButtonElement>();
+    let dealt = '';
+
+    function makeBook(s: SetGroup): HTMLButtonElement {
       const book = document.createElement('button');
       book.type = 'button';
-      book.className = 'spine' + (s.name === activeSetName && !q && activeFilter !== 'hits' ? ' is-selected' : '');
+      book.className = 'spine';
       book.dataset.badge = s.badge ?? '';
       book.setAttribute('aria-label', `${s.name}, ${s.totalQty === 1 ? '1 card' : `${s.totalQty} cards, ${s.uniqueCount} unique`}${s.badge === 'complete' ? ', finished' : s.badge === 'active' ? ', working on it' : ''}`);
       book.style.setProperty('--dye', s.badge === 'active' ? '#1C2B6B' : s.badge === 'complete' ? '#97211C' : SPINE_DYES[hash(s.name) % SPINE_DYES.length]);
@@ -625,15 +684,92 @@ const clientPayload = JSON.stringify({
       showAllInStage = false;
       renderStage();
       renderShelf();
-      turnPage();
+      placeStage(false);
+      fanIn();
       stageEl?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     }
 
-    function turnPage(): void {
+    function fanIn(): void {
       if (!stageGrid) return;
       stageGrid.classList.remove('is-turning');
       void stageGrid.offsetWidth;
       stageGrid.classList.add('is-turning');
+    }
+
+    /** One side of the turning leaf: copies of nine sleeves, laid where they were. */
+    function face(pockets: Element[], width: number, pad: string): HTMLDivElement {
+      const side = document.createElement('div');
+      side.className = 'leaf__face';
+      side.style.width = `${width}px`;
+      side.style.padding = pad;
+      side.append(...pockets.map((pocket) => pocket.cloneNode(true)));
+      return side;
+    }
+
+    /** Turn a page the way a binder does: the leaf swings over on the rings. */
+    function turn(by: 1 | -1): void {
+      if (!stageGrid || !stageNext || !stagePrev) return;
+      if (showAllInStage || (by > 0 ? stageNext.disabled : stagePrev.disabled)) return;
+      const focused = document.activeElement;
+      const at = focused instanceof HTMLElement && stageGrid.contains(focused) ? Array.from(stageGrid.children).indexOf(focused) : -1;
+      stageGrid.querySelectorAll('.leaf').forEach((leaf) => leaf.remove());
+      const old = Array.from(stageGrid.querySelectorAll<HTMLElement>(':scope > .pocket'));
+      page += by;
+      renderStage();
+      stageGrid.classList.remove('is-turning');
+      const fresh = Array.from(stageGrid.querySelectorAll<HTMLElement>(':scope > .pocket'));
+      if (at >= 0) (fresh[Math.min(at, fresh.length - 1)] as HTMLElement | undefined)?.focus({ preventScroll: true });
+      else if (focused === stageNext && stageNext.disabled) stagePrev.focus({ preventScroll: true });
+      else if (focused === stagePrev && stagePrev.disabled) stageNext.focus({ preventScroll: true });
+      if (still() || old.length < 9 || fresh.length < 9) return;
+
+      const spread = spreadWidth.matches && old.length === 18 && fresh.length === 18;
+      const pad = getComputedStyle(stageGrid).paddingTop;
+      const p = parseFloat(pad);
+      // Measured from the layout, so it does not matter what is mid-animation.
+      const width = fresh[2].offsetLeft + fresh[2].offsetWidth - fresh[0].offsetLeft + p * 2;
+      const leftAt = fresh[0].offsetLeft - p;
+      const rightAt = spread ? fresh[9].offsetLeft - p : leftAt;
+      const spine = stageGrid.clientWidth / 2;
+      const options: KeyframeAnimationOptions = { duration: spread ? 620 : 420, easing: 'cubic-bezier(0.45, 0.05, 0.3, 1)', fill: 'forwards' };
+
+      const sheet = (x: number) => {
+        const el = document.createElement('div');
+        el.className = 'leaf';
+        el.setAttribute('aria-hidden', 'true');
+        el.inert = true;
+        el.style.left = `${x}px`;
+        el.style.width = `${width}px`;
+        stageGrid.append(el);
+        return el;
+      };
+
+      let move: Animation;
+      if (spread) {
+        const from = by > 0 ? rightAt : leftAt;
+        const to = by > 0 ? leftAt : rightAt;
+        // The page it will land on stays as it was until the leaf arrives.
+        const under = sheet(to);
+        under.append(face(by > 0 ? old.slice(0, 9) : old.slice(9), width, pad));
+        const leaf = sheet(from);
+        leaf.style.transformOrigin = `${spine - from}px 50%`;
+        const back = face(by > 0 ? fresh.slice(0, 9) : fresh.slice(9), width, pad);
+        back.classList.add('leaf__face--back');
+        leaf.append(face(by > 0 ? old.slice(9) : old.slice(0, 9), width, pad), back);
+        move = leaf.animate([{ rotate: 'y 0deg' }, { rotate: `y ${by > 0 ? -180 : 180}deg` }], options);
+        move.finished.then(() => { leaf.remove(); under.remove(); }, () => {});
+      } else {
+        // One page: it lifts away to the left, or comes back down from there.
+        const under = by > 0 ? null : sheet(leftAt);
+        under?.append(face(old.slice(0, 9), width, pad));
+        const leaf = sheet(leftAt);
+        leaf.style.transformOrigin = '0 50%';
+        leaf.append(face(by > 0 ? old.slice(0, 9) : fresh.slice(0, 9), width, pad));
+        const flat = { rotate: 'y 0deg', opacity: 1 };
+        const up = { rotate: 'y -96deg', opacity: 0.4 };
+        move = leaf.animate(by > 0 ? [flat, up] : [up, flat], options);
+        move.finished.then(() => { leaf.remove(); under?.remove(); }, () => {});
+      }
     }
 
     const artEl = lightbox?.querySelector<HTMLElement>('[data-lightbox-art]');
@@ -671,23 +807,74 @@ const clientPayload = JSON.stringify({
 
     // The packet on the page asks for a card, and for a closer look.
     const onPick = (e: Event) => {
-      const ask = (e as CustomEvent<{ card?: { set: string; num: string; name: string; img: string } }>).detail;
+      const ask = (e as CustomEvent<{ card?: { set: string; num: string; name: string; img: string; r: string } }>).detail;
       const pick = pickCard();
-      if (pick) ask.card = { set: pick.setName, num: pick.card.num, name: pick.card.n, img: pick.card.img };
+      if (pick) ask.card = { set: pick.setName, num: pick.card.num, name: pick.card.n, img: pick.card.img, r: pick.card.r };
     };
     const onOpenCard = (e: Event) => {
       const { set, num } = (e as CustomEvent<{ set: string; num: string }>).detail;
       openCard(set, (c) => c.num === num);
     };
 
-    const onSearch = () => {
+    const shelfEl = root.querySelector<HTMLElement>('.shelf');
+    const shelfFilters = root.querySelector<HTMLElement>('.shelf__filters');
+
+    /** While searching, the binder comes down under the search box to show what it found. */
+    function placeStage(searching: boolean): void {
+      if (!stageEl || !shelfEl || !shelfFilters || (stageEl.parentElement === shelfEl) === searching) return;
+      const before = searchInput?.getBoundingClientRect().top ?? 0;
+      if (searching) shelfFilters.after(stageEl);
+      else shelfEl.before(stageEl);
+      // Keep the search box exactly where it was under the reader's eyes.
+      if (document.activeElement === searchInput) {
+        window.scrollBy({ top: (searchInput?.getBoundingClientRect().top ?? 0) - before, behavior: 'instant' });
+      }
+    }
+
+    let searchFrame = 0;
+    function runSearch(): void {
+      cancelAnimationFrame(searchFrame);
+      searchFrame = 0;
       page = 0;
+      showAllInStage = false;
+      stageGrid?.classList.remove('is-turning');
       renderStage();
       renderShelf();
+      placeStage(Boolean(searchInput?.value.trim()));
+    }
+    // One redraw per frame, however fast the typing.
+    const onSearch = () => { searchFrame ||= requestAnimationFrame(runSearch); };
+    const onSearchKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') stageEl?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     };
 
-    const onPrevPage = () => { page = Math.max(0, page - 1); renderStage(); turnPage(); };
-    const onNextPage = () => { page += 1; renderStage(); turnPage(); };
+    const onPrevPage = () => turn(-1);
+    const onNextPage = () => turn(1);
+
+    // A sideways swipe turns the page.
+    let swipeFrom: { x: number; y: number } | null = null;
+    let swiped = false;
+    const onSwipeStart = (e: PointerEvent) => {
+      swiped = false;
+      swipeFrom = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY };
+    };
+    const onSwipeMove = (e: PointerEvent) => {
+      if (!swipeFrom || showAllInStage) return;
+      const dx = e.clientX - swipeFrom.x;
+      if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(e.clientY - swipeFrom.y) * 1.4) return;
+      swipeFrom = null;
+      swiped = true;
+      turn(dx < 0 ? 1 : -1);
+    };
+    const onSwipeClick = (e: Event) => {
+      if (!swiped) return;
+      swiped = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    stageGrid.addEventListener('pointerdown', onSwipeStart);
+    stageGrid.addEventListener('pointermove', onSwipeMove);
+    stageGrid.addEventListener('click', onSwipeClick, true);
     const onToShelf = () => {
       const book = shelfGrid.querySelector<HTMLElement>('.spine.is-selected');
       (book ?? shelfGrid).scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' });
@@ -716,8 +903,10 @@ const clientPayload = JSON.stringify({
         if (searchInput && searchInput.value) searchInput.value = '';
         syncFilterPills();
         page = 0;
+        showAllInStage = false;
         renderStage();
         renderShelf();
+        placeStage(false);
       };
       btn.addEventListener('click', h);
       filterHandlers.push(() => btn.removeEventListener('click', h));
@@ -734,7 +923,14 @@ const clientPayload = JSON.stringify({
     const onLbNext = () => { lightboxIdx = (lightboxIdx + 1) % lightboxCards.length; renderLightbox(); };
     const onDialogClick = (e: MouseEvent) => { if (e.target === lightbox) lightbox?.close(); };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!lightbox?.open) return;
+      if (!lightbox?.open) {
+        // Arrow keys turn pages while the binder has focus.
+        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && stageEl?.contains(document.activeElement)) {
+          e.preventDefault();
+          turn(e.key === 'ArrowRight' ? 1 : -1);
+        }
+        return;
+      }
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         onLbPrev();
@@ -745,6 +941,7 @@ const clientPayload = JSON.stringify({
     };
 
     searchInput?.addEventListener('input', onSearch);
+    searchInput?.addEventListener('keydown', onSearchKey);
     stagePrev?.addEventListener('click', onPrevPage);
     stageNext?.addEventListener('click', onNextPage);
     stageAllBtn?.addEventListener('click', onAllToggle);
@@ -783,6 +980,11 @@ const clientPayload = JSON.stringify({
       }
       document.removeEventListener('astro:before-swap', onBeforeSwap);
       searchInput?.removeEventListener('input', onSearch);
+      searchInput?.removeEventListener('keydown', onSearchKey);
+      cancelAnimationFrame(searchFrame);
+      stageGrid.removeEventListener('pointerdown', onSwipeStart);
+      stageGrid.removeEventListener('pointermove', onSwipeMove);
+      stageGrid.removeEventListener('click', onSwipeClick, true);
       stagePrev?.removeEventListener('click', onPrevPage);
       stageNext?.removeEventListener('click', onNextPage);
       stageAllBtn?.removeEventListener('click', onAllToggle);
@@ -836,7 +1038,7 @@ const clientPayload = JSON.stringify({
   .binder__btn[hidden] { display: none; }
   .binder :focus-visible { outline-color: #FFC61A; }
 
-  .binder__pages { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: clamp(0.45rem, 0.9vw, 0.8rem); padding: clamp(0.5rem, 1.2vw, 1rem); background: #211F2B; border-radius: 0.8rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+  .binder__pages { position: relative; perspective: 1800px; touch-action: pan-y pinch-zoom; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: clamp(0.45rem, 0.9vw, 0.8rem); padding: clamp(0.5rem, 1.2vw, 1rem); background: #211F2B; border-radius: 0.8rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 
   .pocket {
     position: relative;
@@ -860,9 +1062,25 @@ const clientPayload = JSON.stringify({
   button.pocket:hover .cface { transform: translateY(-7%) scale(1.05) rotate(-1deg); }
   button.pocket.is-holo:hover::before { opacity: 1; background-position: 100% 0; }
   .pocket--empty { cursor: default; opacity: 0.6; }
-  .pocket__qty { position: absolute; right: 7%; bottom: 5%; z-index: 2; padding: 0.24em 0.5em 0.1em; color: #14161F; background: #FFC61A; border-radius: 0.35em; font-size: 0.95rem; font-weight: 850; line-height: 1.1; }
+  .pocket__qty { position: absolute; right: -0.2rem; top: -0.3rem; z-index: 2; padding: 0.24em 0.5em 0.1em; color: #14161F; background: #FFC61A; border-radius: 0.35em; font-size: 0.95rem; font-weight: 850; line-height: 1.1; }
 
-  .binder__empty { grid-column: 1 / -1; margin: 0; padding: 3rem 1rem; text-align: center; }
+  .pocket__variant { position: absolute; bottom: -0.4rem; left: 50%; z-index: 2; translate: -50% 0; padding: 0.2em 0.45em 0.08em; white-space: nowrap; color: #14161F; background: linear-gradient(100deg, #FFD4EA, #FFF0B8 35%, #CDF8DA 65%, #C9E8FF); border-radius: 0.3em; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55); font-size: 0.875rem; font-weight: 800; line-height: 1.1; pointer-events: none; }
+
+  /* The leaf in the air. */
+  .leaf { position: absolute; top: 0; bottom: 0; z-index: 3; transform-style: preserve-3d; pointer-events: none; }
+  .leaf__face { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: clamp(0.45rem, 0.9vw, 0.8rem); background: #262433; border-radius: 0.6rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); backface-visibility: hidden; }
+  .leaf__face--back { rotate: y 180deg; }
+  .binder__pages .leaf .pocket.pocket { grid-area: auto; animation: none; }
+
+  .binder__empty { position: absolute; top: 50%; left: 50%; z-index: 4; translate: -50% -50%; rotate: -1.2deg; box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; width: min(26rem, 88%); padding: 1.3rem 1.2rem 1.4rem; color: #14161F; background: #F8EFDD; border-radius: 0.5rem; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55); text-align: center; }
+  .binder__empty p { flex: 0 0 100%; margin: 0 0 0.2rem; font-size: 1.15rem; font-weight: 750; }
+  .binder__empty .binder__btn { background: #fff; box-shadow: inset 0 0 0 2px #14161F; }
+  .binder__empty .binder__btn:hover { background: #FFC61A; }
+
+  /* Hundreds at once: only what is near the screen gets drawn. */
+  .binder__pages.is-all .pocket { content-visibility: auto; contain-intrinsic-size: auto 8.4rem auto 11.6rem; }
+  .binder__pages.is-all .cface__back::after { animation: none; }
+  .binder__pages.is-all .pocket { animation: none; }
 
   /* Two pages and the rings between them */
   @media (min-width: 900px) {
@@ -874,6 +1092,7 @@ const clientPayload = JSON.stringify({
       content: "";
       position: absolute;
       inset: 0 auto 0 50%;
+      z-index: 4;
       width: 4.4rem;
       translate: -50% 0;
       background: var(--ring) 50% 13% / 4.2rem 1.9rem, var(--ring) 50% 50% / 4.2rem 1.9rem, var(--ring) 50% 87% / 4.2rem 1.9rem;
@@ -887,6 +1106,8 @@ const clientPayload = JSON.stringify({
   @media (min-width: 900px) { .binder__back { display: none; } }
 
   /* ---- The shelf ------------------------------------------------------------ */
+  .shelf > .binder { margin-top: 1.4rem; }
+  .shelf__spines[hidden] { display: none; }
   .shelf__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
   .shelf__search { flex: 0 1 24rem; min-height: 3rem; padding: 0.6rem 1.1rem 0.45rem; color: var(--color-ink); background: var(--color-surface); border: 2px solid var(--color-ink); border-radius: 0.8rem; font: 600 1.08rem/1.2 var(--font-sign); }
   .shelf__search::placeholder { color: var(--color-muted); opacity: 1; }

@@ -34,6 +34,8 @@ export function cardFace({ name, num, src, hiRes, lazy = true }: FaceOptions): H
     img.alt = '';
     img.decoding = 'async';
     if (lazy) img.loading = 'lazy';
+    // Unseen until it is in, then it fades up over the sleeve (CardFace.astro).
+    img.className = 'is-wait';
     img.addEventListener('error', () => {
       if (hiRes && img.getAttribute('src') === hiRes && hiRes !== src) img.src = src;
       else img.remove();
