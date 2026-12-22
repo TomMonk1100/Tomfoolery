@@ -273,6 +273,28 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         });
       });
 
+      // --- Back and Forward land where you were ---
+      /* The router puts the scroll back before pages have dealt their cards and
+         notes, so the browser then shifts it. Put it back once they have. */
+      let putBack: number | null = null;
+      document.addEventListener('astro:before-preparation', (event) => {
+        putBack = event.navigationType === 'traverse' ? history.state?.scrollY ?? null : null;
+      });
+      document.addEventListener('astro:page-load', () => {
+        const y = putBack;
+        putBack = null;
+        if (y === null) return;
+        // Unless the reader has already set off somewhere else.
+        const wait = new AbortController();
+        for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+          addEventListener(type, () => wait.abort(), { passive: true, signal: wait.signal });
+        }
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!wait.signal.aborted) scrollTo({ top: y, behavior: 'instant' });
+          wait.abort();
+        }));
+      });
+
       // --- The gantry lifts while the footer's goodbye is behind it ---
       let byeObserver: IntersectionObserver | null = null;
       function setupGantry() {

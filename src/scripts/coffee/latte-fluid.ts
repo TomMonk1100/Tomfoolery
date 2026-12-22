@@ -474,7 +474,12 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     };
   };
 
+  /** The finger that holds the jug. A second one does not get to pour. */
+  let jug: number | null = null;
+
   const onPointerDown = (e: PointerEvent) => {
+    if (isDown && e.pointerId !== jug) return;
+    jug = e.pointerId;
     stopDemo();
     e.preventDefault();
     canvas.setPointerCapture?.(e.pointerId);
@@ -521,6 +526,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const onPointerMove = (e: PointerEvent) => {
+    if (isDown && e.pointerId !== jug) return;
     const pt = toGrid(e.clientX, e.clientY);
     pointerHover = pt;
     if (!isDown || !lastPt) {
@@ -547,7 +553,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     holdPt = pt;
   };
 
-  const onPointerUp = () => {
+  const onPointerUp = (e?: PointerEvent) => {
+    if (e && isDown && e.pointerId !== jug) return;
     const wasDown = isDown;
     // A quick tap leaves one dot of foam.
     if (isDown && !poured && lastPt && activeTool === 'pour') dropMilk(lastPt.x, lastPt.y, 11.5);
@@ -562,9 +569,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     if (reducedMotion && wasDown) requestRender();
   };
 
-  const onPointerLeave = () => {
+  const onPointerLeave = (e: PointerEvent) => {
+    if (isDown && e.pointerId !== jug) return;
     pointerHover = null;
-    onPointerUp();
+    onPointerUp(e);
     requestRender();
   };
 

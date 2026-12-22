@@ -387,9 +387,21 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   /* ---- Starting ---------------------------------------------------------------- */
 
   measure();
+  // A turned or resized screen keeps its place on the road, not its pixel. The
+  // resize event comes ahead of the scroll that the new height brings.
+  let held: number | null = null;
+  addEventListener('resize', () => { held ??= target; }, { signal });
   const resize = new ResizeObserver(() => {
     const before = height;
+    const was = range;
+    const at = held ?? target;
+    held = null;
     measure();
+    // Not from the last stop: that is also where you are once you are down in the footer.
+    if (range !== was && at > 0 && at < LAST && !still.matches && !expanded()) {
+      stopRide();
+      scrollTo({ top: placeOf(at), behavior: 'instant' });
+    }
     onScroll();
     if (before !== height) engine?.wake(200);
     keepGoing();

@@ -90,6 +90,7 @@
 .day__now[data-view="homestead"] .skyline:not([data-view="homestead"]) .o,
 .day__now[data-view="town"] .skyline:not([data-view="town"]) .o,
 .day__now[data-view="bridge-study"] .skyline:not([data-view="bridge-study"]) .o,
+.day__now.is-away .o,
 .hour.is-away .o { view-transition-name: none !important; }
 .day__now:not([data-view]) .skyline:not([data-view="town"]) { display: none; }
 
