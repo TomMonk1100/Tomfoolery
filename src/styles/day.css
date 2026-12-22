@@ -226,7 +226,6 @@
 .board__go { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem 1rem; }
 .board > * + .board__go { margin-top: 0.95em; }
 .board__also { flex: 1 1 9rem; color: inherit; font-size: 1rem; font-weight: 700; line-height: 1.2; text-decoration: underline; text-decoration-thickness: 0.1em; text-underline-offset: 0.18em; }
-.board .btn { --panel-edge: var(--panel); }
 .board :focus-visible { outline-color: var(--sign-yellow); }
 .board--hello { width: min(29rem, 100%); }
 .board__mile { font-size: 1.5rem; font-weight: 850; line-height: 1.08; letter-spacing: -0.01em; }

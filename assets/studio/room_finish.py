@@ -182,7 +182,7 @@ for t, (a, b, c, j) in MIX.items():
     vv = np.asarray(v_, np.float32)
     back[y0 : y0 + vv.shape[0], x0 : x0 + vv.shape[1]] = vv
     s = s * (1 - hole[..., None]) + back * hole[..., None]
-    for w_, tag, ql in ((1920, "", 78), (1100, "-m", 76)):
+    for w_, tag, ql in ((1920, "", 78),):
         w_ = min(w_, W)
         im = Image.fromarray(
             np.clip(

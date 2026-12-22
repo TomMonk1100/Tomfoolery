@@ -375,7 +375,6 @@
     text-wrap: balance;
   }
 
-  .giant--xl { font-size: clamp(2.9rem, 8.2vw, 7.4rem); }
   .giant--l { font-size: clamp(2.3rem, 5.4vw, 4.7rem); }
   .giant--m { font-size: clamp(1.7rem, 3.2vw, 2.7rem); }
 
@@ -460,8 +459,8 @@
    Layout.astro puts data-nav="on" or "back" on <html> for the length of the
    move. The snapshot is only what is on screen, so scroll never shows. */
 .gantry { view-transition-name: gantry; }
-/* The photo viewer and the sky's own wash are not page moves. */
-:root:is(.is-morphing, .is-sky-turning) .gantry { view-transition-name: none; }
+/* The photo viewer is not a page move. */
+:root.is-morphing .gantry { view-transition-name: none; }
 
 /* Between sections nothing carries over, so the lists travel with their page
    instead of hanging still above it. */
@@ -486,19 +485,6 @@
 @keyframes page-in {
   from { opacity: 0; translate: calc(var(--nav-way, 1) * 13vw) 0; }
   55% { opacity: 1; }
-}
-
-/* Turning the sky: the new light washes up from the horizon. */
-@keyframes sky-wash {
-  from { mask-position: 0 100%; -webkit-mask-position: 0 100%; }
-  to { mask-position: 0 0; -webkit-mask-position: 0 0; }
-}
-
-html.is-sky-turning::view-transition-old(root) { animation: none; }
-html.is-sky-turning::view-transition-new(root) {
-  mask: linear-gradient(to top, #000 0 60%, transparent 100%) 0 0 / 100% 260%;
-  -webkit-mask: linear-gradient(to top, #000 0 60%, transparent 100%) 0 0 / 100% 260%;
-  animation: 1100ms cubic-bezier(0.3, 0, 0.2, 1) both sky-wash;
 }
 
 @media (prefers-reduced-motion: reduce) {

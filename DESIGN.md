@@ -22,6 +22,14 @@ Three kinds of surface, and nothing else:
 Anything new is one of the three. A filter is a sign, a quote is a sticky note.
 There are no cards, panels or pills.
 
+- A post (`[collection]/[slug].astro`) lies on a wooden table: a sheet of
+  notebook paper, its photos as prints beside it, and a mug or a sleeved card.
+- Old tweets and search results are slips of paper (`.tweet` in `desk.css`).
+- Tom's cards sit in clear sleeves. A card picture that is missing or late
+  shows its face-down back (`CardFace.astro`).
+- A page that ends in wood or something dark passes `endsIn` to `Layout.astro`,
+  so the footer's torn edge is cut from the same stuff.
+
 ## Places
 
 Each page keeps its place, so you learn your way around.
@@ -40,6 +48,8 @@ Each page keeps its place, so you learn your way around.
 by numbers (`x`, `w`, `y`, `rise`), with its own numbers for phones, because a
 phone sees a tall slice of the painting.
 
+- A title reads at a glance at every width, from a small phone to a very wide
+  screen. A post's title may be any length: it wraps and the header grows.
 - Letters go **behind** the skyline, and tree limbs come in front of them. Never
   lay a title on top of a painting.
 - What stands in a painting is standing: it has a shadow on the ground and gets

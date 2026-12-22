@@ -38,6 +38,9 @@ The Bertie & Olif front, the shops on the left and the homestead are imagined.
   sticky header.
 - Keep the "Weather by Open-Meteo" credit: their license requires it.
 
+The homepage starts with `is-parked` on its drive: until the visitor moves,
+paintings and stills further down the road aren't fetched (`day.ts`, `day.css`).
+
 ## Changing a painting
 
 1. Edit the source in `assets/sunroom/windows/` (1672 × 941, transparent sky).
