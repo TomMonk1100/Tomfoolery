@@ -9,20 +9,19 @@ requests, and check the background of a photo before adding it.
 
 ## Read before you change
 
-Read the row that matches the task. The handoff is long, so go to the section.
+Read only the row that matches the task.
 
 | Changing | Read |
 | --- | --- |
 | How anything looks, or any words on the site | `DESIGN.md` |
-| The homepage drive or the Sky Window | `AGENT-HANDOFF.md` §3 |
-| Moon Lander (`/game`) | `AGENT-HANDOFF.md` §4 |
+| The homepage drive or the Sky Window | `docs/sky-window.md` |
+| Moon Lander (`/game`) | `docs/moon-lander.md` |
 | Anything in `/projects` | `docs/pips-laboratory.md` |
 | The site's own 3D and painted artwork | `assets/studio/README.md` |
-| Hosting, redirects, caching, checking a release | `AGENT-HANDOFF.md` §1 |
+| Hosting, redirects, caching, the APIs, the domain | `docs/hosting.md` |
 
-`docs/plans/`, `docs/guides/` and `docs/reviews/` are history, not a to-do list,
-and much of what they describe is gone. The exception is
-`docs/plans/site/sky-fixed-scenes.md`, the art direction for the Sky Window.
+Plans and reviews that have been carried out are not kept here. They are in the
+git history.
 
 ## Commands
 
@@ -56,6 +55,14 @@ into `main` deploys in the same way.
   few minutes until https://tommuncie.com/healthz.txt ends in your commit's short
   hash, then load the changed page and confirm the change is there.
 
+## Working with Tom
+
+Tom doesn't do web development and wants you to decide how things are built. You
+may push to production without asking, as long as `npm run verify` passes and you
+check the live site afterwards. Ask only for what needs Tom's own hands:
+accounts, payments, the domain, photos and collection data. Say what didn't work
+as plainly as what did, and check `git log` before assuming an earlier fix landed.
+
 ## Things that must keep working
 
 - Pip, another agent, adds experiments by pushing three files each and editing
@@ -67,12 +74,13 @@ into `main` deploys in the same way.
 ## Leave alone
 
 - `HANDOFF.md` is a private, ignored file. Do not open, move or commit it.
-  (`AGENT-HANDOFF.md` is a different file, and fine to read.)
 - The `/family` section was removed on purpose. Do not recreate its pages or
   tooling without Tom's explicit say-so. It is archived on Tom's machine in
   `~/workspace/tomfoolery-archive/`.
 - The café game is parked in `src/pages/_cafe.astro` at Tom's request. Don't work
   on it unless asked.
+- `/archive` leaves out replies, retweets and six unpublished drafts because they
+  are personal. Don't add them.
 - Netlify is retired. Don't add its config, functions or commands.
 
 ## Keeping this file useful

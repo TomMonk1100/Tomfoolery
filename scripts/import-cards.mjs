@@ -157,8 +157,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const csvPath =
     process.argv
       .slice(2)
-      .find((arg) => !arg.startsWith('--')) ??
-    path.join(process.cwd(), 'docs/plans/site/chaos-rising-import-2026-12-01.csv');
+      .find((arg) => !arg.startsWith('--'));
+  if (!csvPath) {
+    console.error('Usage: npm run import:cards -- <collectr-export.csv> [--all-categories]');
+    process.exit(1);
+  }
   console.log(`Reading CSV from: ${csvPath}`);
   
   if (!fs.existsSync(csvPath)) {
