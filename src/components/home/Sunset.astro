@@ -15,7 +15,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
 
 <div class="sunset day full-bleed" data-sunset>
   <span class="sunset__mark" id="golden-hour"></span>
-  <div class="sunset__stage" data-sunset-stage data-cue="0.55">
+  <div class="sunset__stage" data-sunset-stage data-cue="0.7">
     <Hour name="golden-hour" place="lake" light="dusk" words="Golden hour" lines={['Golden', 'hour']} rounds={[{ kind: 'sun' }]} x={0.1} w={0.8} y={0.487} rise={0.56} yPhone={0.468} risePhone={0.5}>
       <Fragment slot="air">
         <div class="place__air sunset__sky" aria-hidden="true"><img src="/images/rounds/sun.webp" alt="" width="480" height="480" decoding="sync" /></div>

@@ -3,7 +3,7 @@ import { lerp } from '../sunroom/sky/types';
 import { mountTrack, part, smooth, zoom, type Spot } from './track';
 
 /** sunset.css times the title, the boats, the sign and the dark by the same clock. */
-export const CUES = { gather: [0.02, 0.36], set: [0.46, 0.96] } as const;
+export const CUES = { gather: [0, 0.42], set: [0.52, 0.96] } as const;
 
 /** Where the sun is. r is its radius, which starts out bigger than the window. */
 export function sunAt(p: number, w: number, h: number): Spot {
@@ -25,6 +25,7 @@ export function mountSunset(root: HTMLElement, signal: AbortSignal): void {
   let w = 1;
   let h = 1;
   mountTrack(root, stage, {
+    lead: 0.5,
     measure(width, height) { w = width; h = height; },
     draw(p) {
       const { x, y, r } = sunAt(p, w, h);

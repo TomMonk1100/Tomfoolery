@@ -11,7 +11,7 @@ const EARTH = 480;
 /** The middle of the hayloft window, as fractions of the picture of the barn. */
 const LOFT = { x: 0.427, y: 0.556 } as const;
 
-export const CUES = { burst: [0.02, 0.34], away: [0.44, 0.54], launch: [0.46, 0.62], leave: [0.53, 0.7], moon: [0.7, 0.86], land: [0.76, 0.93], settle: [0.92, 1] } as const;
+export const CUES = { burst: [0.02, 0.32], away: [0.38, 0.48], launch: [0.4, 0.57], leave: [0.48, 0.66], moon: [0.67, 0.84], land: [0.73, 0.92], settle: [0.91, 1] } as const;
 
 export interface Flight {
   /** The foot of the ship, its scale and how it leans. */
@@ -43,10 +43,10 @@ export function flightAt(p: number, loft: Pick<Spot, 'x' | 'y'>, w: number, h: n
   return {
     ship: {
       x, y,
-      r: zoom(size * 0.05, size * 1.3, overshoot(out, 0.5)) * lerp(1, 1 / 1.3, smooth(part(p, [CUES.launch[1], 0.86]))),
+      r: zoom(size * 0.05, size * 1.3, overshoot(out, 0.5)) * lerp(1, 1 / 1.3, smooth(part(p, [CUES.launch[1], CUES.moon[1]]))),
       turn: (1 - out) * -38 + Math.sin(cruise * Math.PI) * -13 + Math.sin(land * Math.PI) * 9,
     },
-    flame: p > CUES.launch[0] ? 1 - part(p, [0.9, CUES.land[1]]) : 0,
+    flame: p > CUES.launch[0] ? 1 - part(p, [0.89, CUES.land[1]]) : 0,
     earth: {
       x: lerp(w * 0.5, w * (tall ? 0.76 : 0.84), leave),
       y: lerp(h * 1.95, h * (tall ? 0.21 : 0.27), leave),

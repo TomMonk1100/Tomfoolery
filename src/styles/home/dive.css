@@ -15,7 +15,7 @@
 .pour, .doodle { position: relative; height: max(100svh, 34rem); overflow: clip; container-type: size; }
 .pour { background: linear-gradient(#5FB2EE, #CDE9F7); }
 .pour__title, .doodle__title { margin: 0; font-weight: 400; line-height: 1; }
-.pour__title { position: absolute; top: 7.4rem; left: 4cqw; font-size: min(9.7cqw, 24cqh); }
+.pour__title { position: absolute; top: 7.4rem; left: 4cqw; font-size: min(9.1cqw, 24cqh); }
 .pour__title .giant-word { font-size: inherit; }
 .pour__title .giant-word__line { display: block; }
 .pour__title .giant-word__gap { display: none; }

@@ -7,11 +7,11 @@
 .draw::before { content: ""; position: absolute; z-index: 1; right: 0; bottom: calc(100% - 1px); left: 0; height: clamp(20px, 3vw, 44px); background: #FFB91A; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
 .draw__stage { position: relative; height: max(100svh, 34rem); overflow: clip; container-type: size; }
 .draw__rays { position: absolute; top: 62%; left: 50%; width: 300cqmax; height: 300cqmax; translate: -50% -50%; rotate: calc(var(--q, 1) * 70deg); background: radial-gradient(closest-side, #FFF6BE 0 9%, rgba(255, 246, 190, 0) 40%), repeating-conic-gradient(#FFD84A 0 7.5deg, #FFB000 0 15deg); }
-.draw__title { position: absolute; top: 6.6rem; left: 0; width: 100%; margin: 0; font-weight: 400; line-height: 1; text-align: center; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.2) / 0.25, 1)) * 70cqh); }
+.draw__title { position: absolute; top: 6.6rem; left: 0; width: 100%; margin: 0; font-weight: 400; line-height: 1; text-align: center; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.1) / 0.36, 1)) * 58cqh); }
 .draw__title .giant-word { font-size: min(calc(90cqw / var(--em)), 38cqh); }
 .draw__hands { position: absolute; inset: 0; }
 .hand {
-  --t: clamp(0, (var(--q, 1) + 0.09 - var(--from)) / 0.24, 1);
+  --t: clamp(0, (var(--q, 1) + 0.15 - var(--from)) / 0.24, 1);
   --u: calc(var(--t) - 1);
   --up: calc(1 + 2.5 * var(--u) * var(--u) * var(--u) + 1.5 * var(--u) * var(--u));
   position: absolute;
@@ -33,7 +33,7 @@
 .hand__card :is(i, b) { position: absolute; inset: 0; overflow: hidden; -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; pointer-events: none; }
 .hand__card i { background: radial-gradient(circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 32%), linear-gradient(calc(110deg + var(--ry, 0deg) * 3), rgba(255, 110, 180, 0.5), rgba(255, 224, 120, 0.5) 25%, rgba(120, 240, 190, 0.5) 45%, rgba(110, 190, 255, 0.5) 65%, rgba(200, 140, 255, 0.5) 85%); mix-blend-mode: soft-light; opacity: var(--shine, 0.3); transition: opacity 260ms ease; }
 .hand__card b { mix-blend-mode: screen; }
-.hand__card b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 32%, rgba(255, 90, 190, 0.5) 42%, rgba(255, 255, 255, 0.85) 50%, rgba(90, 220, 255, 0.5) 58%, transparent 68%); translate: calc(-110% + clamp(0, (var(--q, 1) - var(--from) - 0.04) / 0.3, 1) * 220%) 0; }
+.hand__card b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 32%, rgba(255, 90, 190, 0.5) 42%, rgba(255, 255, 255, 0.85) 50%, rgba(90, 220, 255, 0.5) 58%, transparent 68%); translate: calc(-110% + clamp(0, (var(--q, 1) - var(--from) + 0.02) / 0.3, 1) * 220%) 0; }
 .draw .draw__sign { position: absolute; bottom: 1.6rem; left: 50%; z-index: 2; translate: -50% calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 
 @media (max-width: 640px), (max-aspect-ratio: 4/5) {
@@ -49,6 +49,6 @@
   .draw .draw__sign { right: 0.9rem; bottom: 1.3rem; left: 0.9rem; width: auto; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 }
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
-  .draw { height: calc(max(100svh, 34rem) + 75svh); }
+  .draw { height: calc(max(100svh, 34rem) + 60svh); }
   .draw__stage { position: sticky; top: 0; }
 }

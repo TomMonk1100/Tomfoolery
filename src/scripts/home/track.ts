@@ -11,6 +11,8 @@ export interface Track {
   draw(p: number): void;
   /** Puts everything back to how the stylesheet has it, for when the shot doesn't run. */
   clear(): void;
+  /** Starts this long before the stage has come to rest, in window heights. */
+  readonly lead?: number;
 }
 
 /** How far p is through a cue, 0 to 1. */
@@ -31,19 +33,21 @@ export function place(el: HTMLElement, { x, y, r }: Spot, cx: number, cy: number
 
 /** Returns a function that measures and draws it all again. */
 export function mountTrack(section: HTMLElement, stage: HTMLElement, track: Track, signal: AbortSignal): () => void {
-  // The same line the stylesheets draw. A phone on its side is too low for a sticky stage.
-  const still = matchMedia('(prefers-reduced-motion: reduce), not (min-height: 30rem)');
+  // Word for word what the stylesheets ask, so the two never disagree. A phone on its side is too low for a sticky stage.
+  const runs = matchMedia('(prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem)');
   let h = 1;
   let shown = -1;
   let last = 0;
   let frame = 0;
 
-  const target = () => clamp01(-section.getBoundingClientRect().top / Math.max(1, section.offsetHeight - h));
+  const ahead = () => (track.lead ?? 0) * h;
+  const run = () => section.offsetHeight - h + ahead();
+  const target = () => clamp01((ahead() - section.getBoundingClientRect().top) / Math.max(1, run()));
 
   /** Close behind the scroll, so a clicky wheel still looks smooth. */
   function step(now: number) {
     frame = 0;
-    if (still.matches) return;
+    if (!runs.matches) return;
     const to = target();
     if (to === shown) return;
     const dt = last ? Math.min(50, now - last) : 16;
@@ -56,7 +60,7 @@ export function mountTrack(section: HTMLElement, stage: HTMLElement, track: Trac
   function ask() { if (!frame && !signal.aborted) frame = requestAnimationFrame(step); }
 
   function reset() {
-    if (still.matches) { track.clear(); return; }
+    if (!runs.matches) { track.clear(); return; }
     // Opened out to fill the window, the Sky Window has the stage to itself.
     if (document.documentElement.classList.contains('is-sky-expanded')) return;
     h = stage.clientHeight;
@@ -70,9 +74,9 @@ export function mountTrack(section: HTMLElement, stage: HTMLElement, track: Trac
   // A link further along is brought into view when Tab reaches it.
   stage.addEventListener('focusin', (event) => {
     const el = event.target as HTMLElement;
-    if (still.matches || !el.matches(':focus-visible')) return;
+    if (!runs.matches || !el.matches(':focus-visible')) return;
     const at = Number(el.closest<HTMLElement>('[data-cue]')?.dataset.cue ?? 0);
-    if (Math.abs(target() - at) > 0.09) scrollTo({ top: scrollY + section.getBoundingClientRect().top + at * (section.offsetHeight - h), behavior: 'instant' });
+    if (Math.abs(target() - at) > 0.09) scrollTo({ top: scrollY + section.getBoundingClientRect().top - ahead() + at * run(), behavior: 'instant' });
   }, { signal });
 
   // Unpacked ahead of time, so nothing is late to its own entrance.
@@ -82,7 +86,7 @@ export function mountTrack(section: HTMLElement, stage: HTMLElement, track: Trac
   resize.observe(stage);
   void document.fonts.ready.then(() => { if (!signal.aborted) reset(); });
   addEventListener('scroll', ask, { passive: true, signal });
-  still.addEventListener('change', reset, { signal });
+  runs.addEventListener('change', reset, { signal });
   signal.addEventListener('abort', () => { resize.disconnect(); cancelAnimationFrame(frame); });
   return reset;
 }

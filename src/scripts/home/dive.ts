@@ -41,7 +41,7 @@ export function shotAt(p: number, o: Spot, w: number, h: number): Shot {
   const small = Math.min(w, h);
   const start = o.r / CUP.rim;
   const held = tall ? Math.min(w * 1.04, h * 0.49) / (2 * CUP.rim) : Math.max(w * 0.7, h * 1.1) / CUP.w;
-  const at = tall ? { x: w * 0.5, y: h * 0.57 } : { x: w * 0.7, y: h * 0.57 };
+  const at = tall ? { x: w * 0.5, y: h * 0.57 } : { x: w * 0.72, y: h * 0.57 };
 
   const leap = part(p, CUES.leap);
   const push = smooth(part(p, CUES.push));
