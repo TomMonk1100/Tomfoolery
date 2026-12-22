@@ -108,8 +108,8 @@
 
   /* The giant letters: face, the shaded side, and the light around them. */
   --giant-face: #FFF8E6;
-  --giant-side: #8FA3C6;
-  --giant-side-2: #5F77A6;
+  --giant-side: #7690C2;
+  --giant-side-2: #44609A;
   --giant-glow: transparent;
 
   /* What the light does to things standing in a painting. */
@@ -170,8 +170,8 @@
 
   /* The giant letters: face, the shaded side, and the light around them. */
   --giant-face: #FFF8E6;
-  --giant-side: #8FA3C6;
-  --giant-side-2: #5F77A6;
+  --giant-side: #7690C2;
+  --giant-side-2: #44609A;
   --giant-glow: transparent;
 
   /* What the light does to things standing in a painting. */

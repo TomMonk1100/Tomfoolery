@@ -222,6 +222,23 @@ export function mountPip(view: HTMLElement, light: RoomHandle, signal: AbortSign
   for (const kind of ['pointerdown', 'keydown'] as const) {
     view.addEventListener(kind, () => { touched = true; idle = 0; }, { signal, capture: true });
   }
+  /** On a phone the room is wider than the window: tape labels slide back into view with their furniture, or wait until there is room. */
+  const labels = stations.map((station) => ({ station, plate: station.querySelector<HTMLElement>('.station__plate')! }));
+  function keepLabels() {
+    const edge = pan.getBoundingClientRect();
+    const spots = labels.map(({ station, plate }) => ({ plate, box: station.getBoundingClientRect(), half: plate.offsetWidth / 2 + 10 }));
+    for (const { plate, box, half } of spots) {
+      const middle = box.left + plate.offsetLeft;
+      const seen = Math.min(box.right, edge.right) - Math.max(box.left, edge.left);
+      const fits = !narrow.matches || seen > Math.min(half, box.width * 0.4);
+      const nudge = narrow.matches && fits ? Math.min(Math.max(middle, edge.left + half), edge.right - half) - middle : 0;
+      plate.style.setProperty('--nudge', `${nudge.toFixed(1)}px`);
+      plate.style.visibility = fits ? '' : 'hidden';
+    }
+  }
+  keepLabels();
+  pan.addEventListener('scroll', keepLabels, { signal, passive: true });
+  addEventListener('resize', keepLabels, { signal, passive: true });
   pan.addEventListener('scroll', () => { if (welcomed && touched) hint.classList.add('is-done'); }, { signal, passive: true });
   addEventListener('resize', () => { if (!bubble.hidden) placeBubble(); }, { signal, passive: true });
 

@@ -18,7 +18,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
   <div class="downtown__stage">
     <div class="downtown__frame">
       <div class="place__sky" aria-hidden="true"></div>
-      <p class="downtown__bye"><GiantWord text="Y’all come back" lines={['Y’all', 'come', 'back']} rounds={[{ kind: 'latte', name: 'latte-snoopy-hi' }]} /></p>
+      <p class="downtown__bye" data-bye><GiantWord text="Y’all come back" lines={['Y’all come', 'back']} rounds={[{ kind: 'latte', name: 'latte-snoopy-hi' }]} /></p>
       <div class="place__land" aria-hidden="true"></div>
     </div>
 
@@ -145,7 +145,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
   .downtown__curb-row :focus-visible { outline-color: var(--sign-yellow); }
 
   @media (max-width: 640px) {
-    .downtown__stage { height: 57rem; }
+    .downtown__stage { height: 51rem; }
 
     .downtown__frame {
       --fh: 40rem;
@@ -161,6 +161,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     .downtown__frame :global(.place__sky) { top: -75%; height: 175%; bottom: auto; }
 
     .downtown__bye {
+      top: 15.5%;
       left: calc(var(--crop) * var(--fw) + (var(--crop-w) * var(--fw) - 100cqw) / 2 + 5cqw);
     }
 

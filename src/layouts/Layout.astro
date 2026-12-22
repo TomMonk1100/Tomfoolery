@@ -195,6 +195,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       function disconnectObservers() {
         revealObserver?.disconnect();
         revealObserver = null;
+        byeObserver?.disconnect();
       }
 
       function setupReveal() {
@@ -218,6 +219,20 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         );
         revealObserver = io;
         els.forEach((el) => io.observe(el));
+      }
+
+      // --- The gantry lifts while the footer's goodbye is behind it ---
+      let byeObserver: IntersectionObserver | null = null;
+      function setupGantry() {
+        byeObserver?.disconnect();
+        const gantry = document.querySelector('.gantry');
+        const bye = document.querySelector('[data-bye]');
+        if (!gantry || !bye || !('IntersectionObserver' in window)) return;
+        byeObserver = new IntersectionObserver(
+          ([entry]) => gantry.classList.toggle('is-lifted', entry.isIntersecting),
+          { rootMargin: '0px 0px -88% 0px' }
+        );
+        byeObserver.observe(bye);
       }
 
       // --- Mobile index (<details class="site-index">) auto-close ---
@@ -348,6 +363,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         initAtmosphere();
         initFoley();
         setupReveal();
+        setupGantry();
         setupSiteIndex();
         setupColophonEgg();
       }

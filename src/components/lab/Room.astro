@@ -233,13 +233,13 @@ const pip = room.spots.home;
     clip-path: polygon(0 12%, 1.5% 30%, 0 52%, 1.8% 74%, 0 100%, 100% 96%, 98.6% 78%, 100% 55%, 98.4% 30%, 100% 0);
     font: 620 clamp(0.78rem, calc(var(--rw) * 0.0092), 1.15rem) / 1.1 var(--font-hand);
     white-space: nowrap; opacity: 0.93;
-    transform: translateX(-50%) rotate(var(--lean));
+    transform: translateX(calc(-50% + var(--nudge, 0px))) rotate(var(--lean));
     transition: transform 320ms cubic-bezier(0.34, 1.9, 0.5, 1), background-color 160ms ease;
     pointer-events: none;
   }
   .station:nth-of-type(odd) .station__plate { --lean: 1.3deg; }
   .station:is(:hover, :focus-visible) .station__plate,
-  .room[data-active] .station:global(.is-open) .station__plate { background: var(--sign-yellow); opacity: 1; transform: translateX(-50%) rotate(0deg) scale(1.12); }
+  .room[data-active] .station:global(.is-open) .station__plate { background: var(--sign-yellow); opacity: 1; transform: translateX(calc(-50% + var(--nudge, 0px))) rotate(0deg) scale(1.12); }
   .station[data-station="number"] .station__plate { bottom: -5%; }
   .station[data-station="swarms"] .station__plate { bottom: -9%; }
   .station[data-station="keystone"] .station__plate { bottom: 13%; }
