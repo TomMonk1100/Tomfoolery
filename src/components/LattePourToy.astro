@@ -3,45 +3,77 @@
  * A big cup you can really pour into. Hold to bloom milk, drag to pull
  * through it. The simulation is src/scripts/coffee/latte-fluid.ts.
  */
+/** Each design, drawn small on its button. */
+const ORDERS = [
+  { id: 'heart', name: 'Heart', art: 'M24 36C13 29 11 22 13.500 17.500C16 13 22 13 24 18C26 13 32 13 34.500 17.500C37 22 35 29 24 36Z' },
+  { id: 'tulip', name: 'Tulip', art: 'M24 9C27 11 29 13 24 17C19 13 21 11 24 9ZM15 19Q24 17 33 19Q31 26 24 23Q17 26 15 19ZM11 27Q24 27 37 27Q34 39 24 39Q14 39 11 27Z' },
+  { id: 'rosetta', name: 'Rosetta', art: 'M24 8Q29 11 24 15Q19 11 24 8ZM16 15Q24 22 32 15Q31 21 24 21Q17 21 16 15ZM12 22Q24 31 36 22Q34 29 24 29Q14 29 12 22ZM11 30Q24 40 37 30Q34 39 24 39Q14 39 11 30Z' },
+  { id: 'free', name: 'Free pour', art: 'M13 31C16 17 24 14 25 22C26 29 18 29 20 23C23 13 36 13 35 23C34 29 31 33 26 36C33 34 38 29 37 20L31 13C20 9 11 18 13 31Z' },
+] as const;
 ---
 
 <section class="pour" data-latte-toy aria-label="Pour your own latte art">
-  <div class="pour__cup">
-    <span class="pour__saucer" aria-hidden="true"></span>
-    <span class="pour__handle" aria-hidden="true"></span>
-    <div class="pour__rim" data-latte-cup>
-      <canvas
-        data-latte-canvas
-        role="img"
-        aria-label="A cup of espresso. Press and hold to pour milk, drag to pull through it."
-      ></canvas>
-    </div>
-  </div>
-
-  <div class="pour__bench">
+  <div class="pour__words">
     <slot />
     <h2 class="giant giant--m">Pour one yourself</h2>
     <p class="pour__status" data-latte-status aria-live="polite">Press and hold to pour the milk, then drag straight through it.</p>
+  </div>
 
-    <div class="pour__row" role="group" aria-label="What to pour">
-      <button type="button" class="tab is-active" data-latte-order="heart" aria-pressed="true">Heart</button>
-      <button type="button" class="tab" data-latte-order="tulip" aria-pressed="false">Tulip</button>
-      <button type="button" class="tab" data-latte-order="rosetta" aria-pressed="false">Rosetta</button>
-      <button type="button" class="tab" data-latte-order="free" aria-pressed="false">Free pour</button>
+  <div class="pour__station">
+    <div class="pour__cup" data-latte-stage>
+      <span class="pour__saucer" aria-hidden="true"></span>
+      <span class="pour__handle" aria-hidden="true"></span>
+      <div class="pour__rim" data-latte-cup>
+        <canvas
+          data-latte-canvas
+          role="img"
+          aria-label="A cup of espresso. Press and hold to pour milk, drag to pull through it."
+        ></canvas>
+      </div>
+      <span class="pour__steam" aria-hidden="true"><i></i><i></i><i></i></span>
     </div>
 
-    <div class="pour__row" role="group" aria-label="Barista tool">
-      <button type="button" class="tab is-active" data-latte-tool-btn="pour" aria-pressed="true">Pour milk</button>
-      <button type="button" class="tab" data-latte-tool-btn="etch" aria-pressed="false">Pull and etch</button>
-    </div>
-
-    <div class="pour__row">
-      <button type="button" class="btn" data-latte-demo data-latte-pour>Show me</button>
-      <button type="button" class="btn btn--yellow" data-latte-serve>Serve it</button>
+    <div class="pour__tools pour__needs-js">
+      <div class="pour__switch" role="group" aria-label="Barista tool">
+        <button type="button" class="tab is-active" data-latte-tool-btn="pour" aria-pressed="true">Pour milk</button>
+        <button type="button" class="tab" data-latte-tool-btn="etch" aria-pressed="false">Pull and etch</button>
+      </div>
       <button type="button" class="tab" data-latte-undo disabled>Undo</button>
       <button type="button" class="tab" data-latte-reset>Fresh shot</button>
     </div>
+
+    <figure class="pour__served polaroid" data-latte-served hidden>
+      <img data-latte-served-img alt="The latte you just poured" width="480" height="480" />
+      <figcaption>
+        <span class="pour__stars" data-latte-served-stars></span>
+        <span data-latte-served-note></span>
+      </figcaption>
+      <div class="pour__served-row">
+        <a class="tab" data-latte-served-save download="tomfoolery-latte.png" href="#">Save the photo</a>
+        <button type="button" class="tab" data-latte-served-close>Pour another</button>
+      </div>
+    </figure>
   </div>
+
+  <div class="pour__bench pour__needs-js">
+    <div class="pour__orders" role="group" aria-label="What to pour">
+      {ORDERS.map(({ id, name, art }) => (
+        <button type="button" class:list={['pour__order', id === 'heart' && 'is-active']} data-latte-order={id} aria-pressed={id === 'heart' ? 'true' : 'false'}>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <circle class="pour__order-cup" cx="24" cy="24" r="22" />
+            <path d={art} />
+          </svg>
+          <span>{name}</span>
+        </button>
+      ))}
+    </div>
+
+    <div class="pour__actions">
+      <button type="button" class="btn btn--yellow pour__serve" data-latte-serve>Serve it</button>
+      <button type="button" class="btn" data-latte-demo data-latte-pour>Show me</button>
+    </div>
+  </div>
+  <noscript><style is:inline>.pour__needs-js, .pour__status { display: none !important; }</style></noscript>
 </section>
 
 <script>
@@ -67,15 +99,20 @@
 <style>
   .pour {
     display: grid;
-    gap: clamp(2rem, 5vw, 4.5rem);
-    align-items: center;
+    grid-template-areas: "words" "station" "bench";
+    gap: 1.8rem clamp(2rem, 4vw, 4rem);
   }
+
+  .pour__words { grid-area: words; display: grid; gap: 0.9rem; justify-items: start; align-content: start; }
+  .pour__words h2 { margin-top: 0.6rem; }
+  .pour__status { max-width: 30rem; min-height: 3.2em; margin: 0; }
+
+  .pour__station { grid-area: station; position: relative; display: grid; gap: 1.4rem; justify-items: center; align-content: start; }
 
   .pour__cup {
     position: relative;
-    width: min(100%, 31rem);
+    width: min(100%, 40rem);
     aspect-ratio: 1.16;
-    margin-inline: auto;
   }
 
   .pour__saucer,
@@ -118,7 +155,7 @@
     inset: 10% auto auto 0;
     left: 8.62%;
     height: 80%;
-    padding: clamp(0.75rem, 2.2vw, 1.15rem);
+    padding: clamp(0.75rem, 1.8vw, 1.25rem);
     background: linear-gradient(145deg, #FFFDF8, #EADDC6);
     box-shadow:
       calc(var(--shadow-x) * 0.8) var(--shadow-y) calc(var(--shadow-blur) * 1.1) rgba(40, 24, 10, 0.36),
@@ -131,18 +168,95 @@
     height: 100%;
     display: block;
     border-radius: 50%;
+    background: radial-gradient(circle, #9C5A2A, #6E3814 60%, #3E1C0A);
     box-shadow: 0 0 0 2px rgba(90, 54, 24, 0.25);
     cursor: crosshair;
     touch-action: none;
   }
 
-  .pour__bench { display: grid; gap: 1rem; justify-items: start; }
-  .pour__bench h2 { margin-top: 1rem; }
-  .pour__status { max-width: 30rem; min-height: 3.2em; margin: 0; }
-  .pour__row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  /* Steam lifts off the far side of the cup. */
+  .pour__steam { position: absolute; top: -2%; left: 24%; width: 38%; height: 52%; pointer-events: none; }
+  .pour__steam i { position: absolute; bottom: 0; left: 0; width: 38%; height: 80%; background: radial-gradient(closest-side, rgba(255, 253, 246, 0.6), transparent); border-radius: 50%; opacity: 0; animation: pour-steam 6s ease-in-out infinite; }
+  .pour__steam i:nth-child(2) { left: 34%; animation-delay: -2.1s; }
+  .pour__steam i:nth-child(3) { left: 62%; animation-delay: -4.2s; }
+  @keyframes pour-steam {
+    0% { opacity: 0; translate: 0 18%; scale: 0.6 0.5; }
+    35% { opacity: 0.75; }
+    100% { opacity: 0; translate: 22% -62%; rotate: 16deg; scale: 1.1 1.2; }
+  }
+  @media (prefers-reduced-motion: reduce) { .pour__steam { display: none; } }
 
-  @media (min-width: 860px) {
-    .pour { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
-    .pour__cup { order: 2; }
+  .pour__tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
+  .pour__switch { display: flex; gap: 2px; }
+  .pour__switch .tab:first-child { border-radius: 0.65em 0 0 0.65em; }
+  .pour__switch .tab:last-child { border-radius: 0 0.65em 0.65em 0; }
+
+  .pour__bench { grid-area: bench; display: grid; gap: 1.5rem; align-content: start; justify-items: start; }
+
+  /* What to pour: four white signs, each with its design on it. */
+  .pour__orders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; width: 100%; max-width: 27rem; }
+  .pour__order {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 0.45rem;
+    padding: 0.7rem 0.2rem 0.5rem;
+    color: var(--sign-black);
+    background: var(--sign-white);
+    border: 0;
+    border-radius: 0.8rem;
+    font: 750 0.95rem/1.1 var(--font-sign);
+    cursor: pointer;
+    box-shadow: inset 0 0 0 0.16rem var(--sign-white), inset 0 0 0 0.26rem rgba(20, 22, 31, 0.35), 0 0.2rem 0 #9AA0AE, 0 0.5rem 0.8rem -0.3rem rgba(12, 14, 34, 0.45);
+    transition: translate 160ms ease, scale 160ms ease;
+  }
+  .pour__order:hover { translate: 0 -3px; }
+  .pour__order:active { scale: 0.96; }
+  .pour__order.is-active { background: var(--sign-yellow); box-shadow: inset 0 0 0 0.16rem var(--sign-yellow), inset 0 0 0 0.3rem var(--sign-black), 0 0.2rem 0 #8A6300, 0 0.5rem 0.8rem -0.3rem rgba(12, 14, 34, 0.45); }
+  .pour__order:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+  .pour__order svg { width: min(100%, 3.6rem); aspect-ratio: 1; }
+  .pour__order-cup { fill: #8A4E24; stroke: #FFFDF5; stroke-width: 3; }
+  .pour__order path { fill: #FBF3E2; }
+
+  .pour__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
+  .pour__serve { min-height: 3.6rem; padding-inline: 2.4em; font-size: 1.35rem; }
+
+  /* What you made, set down as a photo. */
+  .pour__served {
+    position: absolute;
+    z-index: 5;
+    top: 4%;
+    left: 50%;
+    width: min(21rem, 86%);
+    translate: -50% 0;
+    rotate: -2.5deg;
+    text-align: center;
+    animation: pour-served 620ms cubic-bezier(0.25, 1.25, 0.4, 1) both;
+  }
+  .pour__served[hidden] { display: none; }
+  .pour__served img { aspect-ratio: 1; object-fit: cover; background: #3A1E0C; }
+  .pour__served figcaption { display: grid; gap: 0.15rem; }
+  .pour__served-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding-bottom: 0.9rem; }
+  .pour__served .tab { color: #2B2013; background: #FFF7E6; box-shadow: inset 0 0 0 2px rgba(43, 32, 19, 0.45); }
+  @keyframes pour-served { from { opacity: 0; translate: -50% -14%; rotate: 9deg; scale: 1.18; } }
+
+  .pour__stars { display: flex; justify-content: center; gap: 0.2rem; font-size: 1.9rem; line-height: 1; color: #B77905; }
+  .pour__stars :global(b) { font-weight: 400; animation: pour-star 420ms cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+  .pour__stars :global(b:nth-child(1)) { animation-delay: 420ms; }
+  .pour__stars :global(b:nth-child(2)) { animation-delay: 580ms; }
+  .pour__stars :global(b:nth-child(3)) { animation-delay: 740ms; }
+  @keyframes pour-star { from { opacity: 0; scale: 2.2; rotate: -60deg; } }
+
+  .pour__cup.is-served { animation: pour-set 520ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+  @keyframes pour-set { 35% { translate: 0 -1.2rem; rotate: -5deg; } }
+  @media (prefers-reduced-motion: reduce) { .pour__served, .pour__stars :global(b), .pour__cup.is-served { animation: none; } }
+
+  @media (max-width: 420px) {
+    .pour__tools { gap: 0.4rem; }
+    .pour__tools .tab { padding-inline: 0.6em; font-size: 0.92rem; }
+  }
+
+  @media (min-width: 900px) {
+    .pour { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-areas: "words station" "bench station"; grid-template-rows: auto 1fr; }
   }
 </style>
