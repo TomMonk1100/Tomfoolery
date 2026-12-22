@@ -1,5 +1,27 @@
 ---
+import '../styles/lander.css';
+import GiantWord from '../components/GiantWord.astro';
 import Layout from '../layouts/Layout.astro';
+import { PHONE_CROP_WIDTH, PLACES } from '../data/places';
+import { UPGRADE_SYNERGIES } from '../scripts/lander/scoring';
+import { CHARM_LIST, CHASSIS_LIST } from '../scripts/lander/meta';
+import { UPGRADES } from '../scripts/lander/upgrades';
+
+const ranch = PLACES.ranch;
+const night = `--hz:${ranch.horizon};--rise:.6;--rise-phone:.72;--focus:.5;--zoom:1;--crop:${ranch.crop.toFixed(4)};--crop-w:${PHONE_CROP_WIDTH.toFixed(4)};--shift-phone:0;--tw:0;--ty:0;--em:1`;
+
+/** Who came to watch. Lamps are where the tail lights are on each picture, in percent. */
+const CARS = [
+  { name: 'coupe', width: 482, height: 561, lamps: [12, 87, 70.8] },
+  { name: 'wagon', width: 572, height: 582, lamps: [7.2, 92.3, 64.3] },
+  { name: 'truck', width: 646, height: 630, lamps: [9.7, 90.1, 59.5] },
+] as const;
+
+const TICKETS = [
+  { word: 'Fly', text: 'Space is your thruster and the arrow keys tilt the ship. On a phone, the buttons sit right under your thumbs.' },
+  { word: 'Rescue', text: 'Land at every camp to pick up its crew and fill the tank. Come down upright, between the flags, with your speed in the green.' },
+  { word: 'Upgrade', text: `Everyone you bring home is another upgrade to pick from. There are ${UPGRADES.length}, and ${UPGRADE_SYNERGIES.length} pairs do something extra together.` },
+];
 ---
 
 <Layout
@@ -8,408 +30,295 @@ import Layout from '../layouts/Layout.astro';
   image="/images/social/game.png"
   imageAlt="Moon Lander on Tomfoolery — an endless little flight under a Texas night sky."
 >
-  <div class="reveal is-visible game-page">
-    <h1 class="sr-only">Moon Lander</h1>
-    <div id="lander-root" class="mt-0 sm:mt-6 relative game-console" aria-label="Moon Lander game">
-      <div class="game-bleed">
-        <div class="tile !p-0 overflow-hidden relative lander-stage">
-          <canvas class="block w-full" aria-label="Moon Lander flight view"></canvas>
-
-          <!-- HUD — fuel folded into the top row as a compact chip instead
-               of a separate row. Terrain groundBase sits ~72% down the
-               canvas (levels.ts), so a bottom-anchored fuel bar could end up
-               sitting right on top of the landing pad depending on level
-               layout (confirmed bug: pad hidden behind the fuel bar on a
-               hills level) — the top is reliably clear of terrain across
-               every terrain type. Kept it in the SAME row (not a new one
-               below) rather than growing the HUD's height, since the ship
-               now spawns much closer to the top (main.ts) and a taller HUD
-               block would just reintroduce the same "hidden behind the HUD"
-               problem for the ship instead of the pad. flex-wrap already
-               handles overflow on the narrowest phones exactly like the
-               other chips. -->
-          <div class="flight-panel pointer-events-none" aria-label="Flight instruments">
-            <div class="flight-mission pointer-events-auto"><span>LVL</span><b><span data-hud="level">1</span></b></div>
-            <div class="flight-vitals">
-              <div><span>FUEL</span><b data-hud="fuel">100</b><i><i data-hud="fuel-bar" style="width:100%"></i></i></div>
-              <div><span>SPEED <strong data-hud="limit" title="Touch down below this speed"></strong></span><b data-hud="speed">0 u/s</b></div>
-              <div><span>CREW</span><b data-hud="crew">0/1</b></div>
-              <div><span>SHIPS</span><b data-hud="ships">3</b></div>
-              <div><span>STREAK</span><b data-hud="streak">—</b></div>
-            </div>
-            <button type="button" data-settings class="flight-settings pointer-events-auto" aria-label="Open flight settings">≡</button>
-          </div>
-
-          <!-- Touch controls (mobile) — corner-anchored overlay directly on
-               the canvas, not a separate row below it. This is the standard
-               two-thumb mobile layout: left thumb rests over the rotate
-               pair (opposing actions, so adjacent buttons make sense),
-               right thumb owns thrust. Anchoring to the canvas itself means
-               there's zero extra scroll distance between "canvas visible"
-               and "controls reachable" — the #1 mobile complaint this
-               rework addresses. `pointer-events-none` on the wrapper +
-               `pointer-events-auto` on each cluster keeps the dead space
-               between the clusters from swallowing taps meant for the
-               canvas/HUD above it. The 4th "ability" button (§6.2) is
-               hidden by default via the `hidden` class; main.ts toggles it
-               when the player owns >=1 active-ability upgrade. -->
-          <!-- Three zones (left/mid/right) so main.ts can re-seat the same
-               button nodes for either layout without rebinding listeners:
-               · corner (default): ⟲⟳ pair in the left zone, thrust (+ability)
-                 in the right zone, mid empty (two-thumb layout)
-               · classic: ⟲ far left, thrust (+ability) center, ⟳ far right —
-                 full-width one-thumb-per-edge layout (Scott's preference) -->
-          <div class="touch-controls absolute inset-x-0 bottom-0 items-end justify-between gap-3 p-3 sm:p-4 select-none pointer-events-none">
-            <div data-tc-zone="left" class="flex items-end gap-2 pointer-events-auto">
-              <button type="button" data-touch="left" class="touch-btn" aria-label="Rotate left"><svg aria-hidden="true" width="26" height="26" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path  d="M-8 0a8 8 0 1 1 2 5M-9 -7l1 7 7 -1"/></svg></button>
-              <button type="button" data-touch="right" class="touch-btn" aria-label="Rotate right"><svg aria-hidden="true" width="26" height="26" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path transform="scale(-1 1)" d="M-8 0a8 8 0 1 1 2 5M-9 -7l1 7 7 -1"/></svg></button>
-            </div>
-            <div data-tc-zone="mid" class="flex flex-col items-center gap-2 pointer-events-auto empty:hidden"></div>
-            <div data-tc-zone="right" class="flex flex-col items-center gap-2 pointer-events-auto empty:hidden">
-              <button type="button" data-touch="ability" class="touch-btn touch-btn-ability hidden" aria-label="Use ability">◈</button>
-              <button type="button" data-touch="thrust" class="touch-btn touch-btn-thrust" aria-label="Thrust"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32" fill="currentColor"><path d="M16 3L29 21L16 15L3 21ZM16 19L25 24V28L16 24L7 28V24Z"/></svg></button>
-            </div>
-          </div>
-
-          <!-- Overlay (start / upgrade / crash / shop screens).
-               NOTE: content centers via m-auto on the child, NOT
-               items-center on the flex parent — flex-centering clips the
-               top of any content taller than the canvas and makes it
-               unreachable by scroll (that's what truncated the shop). -->
-          <div data-overlay class="lander-overlay absolute inset-0 flex p-4 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Moon Lander menu">
-            <div data-overlay-content class="w-full m-auto"></div>
-          </div>
+  <section class="drivein" data-drivein>
+    <div class="place drivein__night" data-place="ranch" data-light="night" style={night} aria-hidden="true">
+      <div class="place__stage">
+        <div class="place__frame">
+          <div class="place__sky"></div>
+          <div class="place__land"></div>
         </div>
       </div>
-
-      <div class="game-command-bar">
-        <p data-controls-copy>← → Rotate · Space Thrust</p>
-        <div class="flex items-center gap-4">
-          <button type="button" data-share aria-label="Share Moon Lander" title="Share this game" class="cursor-pointer hover:text-ink transition-colors">Share</button>
-          <button type="button" data-controls-toggle aria-label="Toggle touch control layout" title="Touch control layout" class="cursor-pointer hover:text-ink transition-colors">Layout</button>
-          <button type="button" data-pause aria-label="Pause" title="Pause (Esc/P)" class="cursor-pointer hover:opacity-80 transition-opacity">Pause</button>
-        </div>
-      </div>
-
     </div>
-  </div>
+
+    <div class="drivein__screen" data-light="night">
+      <h1 class="drivein__title"><GiantWord text="Moon Lander" rounds={[{ kind: 'moon' }]} shared /></h1>
+      <div class="drivein__legs" aria-hidden="true"></div>
+
+      <div id="lander-root" class="game-console" aria-label="Moon Lander game">
+        <div class="drivein__frame">
+          <div class="lander-stage">
+            <canvas aria-label="Moon Lander flight view"></canvas>
+
+            {/* The instruments stay on one row at the top: the ground is about
+                72% of the way down, so nothing down there may be covered. */}
+            <div class="flight-panel" aria-label="Flight instruments">
+              <div><span>Level</span><b data-hud="level">1</b></div>
+              <div class="flight-vitals">
+                <div><span>Fuel</span><b data-hud="fuel">100</b><i><i data-hud="fuel-bar" style="width:100%"></i></i></div>
+                <div><span>Speed <strong data-hud="limit" title="Touch down below this speed"></strong></span><b data-hud="speed">0 u/s</b></div>
+                <div><span>Crew</span><b data-hud="crew">0/1</b></div>
+                <div><span>Ships</span><b data-hud="ships">3</b></div>
+                <div><span>Streak</span><b data-hud="streak">—</b></div>
+              </div>
+              <button type="button" data-settings class="flight-settings" aria-label="Open flight settings">≡</button>
+            </div>
+
+            {/* Thumb buttons sit on the picture itself, so there is nothing to
+                scroll to. main.ts moves the same buttons between these three
+                zones for its two layouts, and shows the ability button once
+                there is an ability to use. */}
+            <div class="touch-controls">
+              <div data-tc-zone="left">
+                <button type="button" data-touch="left" class="touch-btn" aria-label="Rotate left"><svg aria-hidden="true" width="28" height="28" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M-8 0a8 8 0 1 1 2 5M-9 -7l1 7 7 -1" /></svg></button>
+                <button type="button" data-touch="right" class="touch-btn" aria-label="Rotate right"><svg aria-hidden="true" width="28" height="28" viewBox="-12 -12 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path transform="scale(-1 1)" d="M-8 0a8 8 0 1 1 2 5M-9 -7l1 7 7 -1" /></svg></button>
+              </div>
+              <div data-tc-zone="mid"></div>
+              <div data-tc-zone="right">
+                <button type="button" data-touch="ability" class="touch-btn touch-btn-ability hidden" aria-label="Use ability">◈</button>
+                <button type="button" data-touch="thrust" class="touch-btn touch-btn-thrust" aria-label="Thrust"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 32 32" fill="currentColor"><path d="M16 3L29 21L16 15L3 21ZM16 19L25 24V28L16 24L7 28V24Z" /></svg></button>
+              </div>
+            </div>
+
+            <div data-overlay class="lander-overlay" role="dialog" aria-modal="true" aria-label="Moon Lander menu">
+              <div data-overlay-content></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="game-command-bar sign sign--brown">
+          <p data-controls-copy>← → tilt · Space thrust</p>
+          <div>
+            <button type="button" data-share aria-label="Share Moon Lander" title="Share this game">Share</button>
+            <button type="button" data-controls-toggle aria-label="Toggle touch control layout" title="Touch control layout">Layout</button>
+            <button type="button" data-pause aria-label="Pause" title="Pause (Esc/P)">Pause</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="lot" aria-hidden="true">
+      <div class="lot__light"></div>
+      <img class="lot__speaker" src="/images/drivein/speaker.webp" alt="" width="194" height="448" decoding="async" />
+      {CARS.map(({ name, width, height, lamps }) => (
+        <span class={`car car--${name}`} style={`--l:${lamps[0]}%;--r:${lamps[1]}%;--t:${lamps[2]}%`}>
+          <img src={`/images/drivein/${name}.webp`} alt="" width={width} height={height} decoding="async" />
+        </span>
+      ))}
+      <img class="lot__speaker lot__speaker--far" src="/images/drivein/speaker.webp" alt="" width="194" height="448" decoding="async" />
+    </div>
+    <div class="place__edge" aria-hidden="true"></div>
+  </section>
+
+  <section class="tickets site-container" aria-labelledby="how">
+    <h2 id="how">What you’re in for</h2>
+    <ol>
+      {TICKETS.map(({ word, text }) => (
+        <li class="ticket"><strong>{word}</strong><span>{text}</span></li>
+      ))}
+    </ol>
+    <p class="lede">Every landing earns stardust. Spend it in the hangar on {CHASSIS_LIST.length} ships, {CHARM_LIST.length} co-pilots and a lot of paint.</p>
+  </section>
 </Layout>
 
-<style is:global>
+<style>
+  .drivein {
+    --rim: clamp(15px, 2.7vw, 38px);
+    position: relative;
+    margin-inline: calc(50% - 50vw);
+    padding-top: 5.1rem;
+    overflow: clip;
+    isolation: isolate;
+  }
 
-  .game-console {
-    --game-ink: #FFF7E8;
-    --game-muted: #A6B8D4;
-    --game-accent: #F5B64E;
-    --game-emerald: #74EC98;
-    --game-line: rgba(245, 214, 158, 0.22);
-    --game-panel: rgba(9, 15, 29, 0.72);
+  .drivein__night { position: absolute; inset: 0; z-index: -1; margin: 0; }
+  .drivein__night .place__stage { height: 100%; }
+
+  .drivein__screen {
+    position: relative;
+    width: min(100% - 1.6rem, 1200px + 2 * var(--rim));
+    margin-inline: auto;
   }
-  .lander-stage {
-    background: #070B19;
-    border: 1px solid rgba(245, 182, 78, 0.26);
-    border-radius: 14px;
-    box-shadow: 0 24px 64px rgba(3, 7, 18, 0.58), 0 0 0 1px rgba(130, 178, 232, 0.08) inset;
+
+  /* The letters stand along the top of the screen like any other marquee. */
+  .drivein__title { margin: 0; font-size: 1rem; letter-spacing: 0; line-height: 0; text-align: center; }
+  .drivein__title :global(.giant-word) { font-size: min(11.6vw, 7.6rem); }
+
+  /* With the page's own scroll padding, the screen stops right under the signs. */
+  #lander-root { position: relative; scroll-margin-top: -1.4rem; }
+
+  .drivein__frame {
+    position: relative;
+    padding: var(--rim);
+    background: #14101C;
+    box-shadow: 0 2.2rem 3.4rem -1.2rem rgba(4, 4, 18, 0.85), 0 0 9rem rgba(255, 176, 92, 0.24);
   }
-  .flight-panel {
+
+  .drivein__frame::before,
+  .drivein__frame::after {
+    content: "";
     position: absolute;
-    inset: 0 0 auto;
+    inset: 0;
+    border: var(--rim) solid transparent;
+    border-image: url("/images/drivein/frame-a.webp") 93 / var(--rim) round;
+    pointer-events: none;
+  }
+
+  /* Every other bulb takes its turn. */
+  .drivein__frame::after { border-image-source: url("/images/drivein/frame-b.webp"); animation: chase 1.1s steps(1) infinite; }
+  @keyframes chase { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+  .drivein__legs {
+    position: absolute;
+    right: 4%;
+    bottom: -6.5rem;
+    left: 4%;
+    z-index: -1;
+    height: 12rem;
+    background: url("/images/drivein/legs.webp") 50% 0 / auto 100% repeat-x;
+  }
+
+  .game-command-bar { display: flex; width: min(100% - 3rem, 46rem); margin: 0.9rem auto 0; padding: 0.35rem 0.75rem 0.2rem 1.3rem; border-radius: 0.9rem; --inset: 0.18rem; --rule: 0.14rem; }
+
+  /* Hung from the frame on two chains */
+  .game-command-bar::before,
+  .game-command-bar::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 12%;
+    width: 7px;
+    height: 0.95rem;
+    background: radial-gradient(ellipse at 50% 50%, transparent 1.4px, #C7CFDC 1.6px 3px, transparent 3.3px) 0 0 / 7px 8px;
+  }
+
+  .game-command-bar::after { right: 12%; left: auto; }
+
+  /* ---- The lot ------------------------------------------------------------ */
+  .lot { position: relative; height: clamp(15rem, 25vw, 24rem); margin-top: -1.5rem; pointer-events: none; }
+
+  .lot__light {
+    position: absolute;
+    inset: -4rem 0 0;
+    background:
+      radial-gradient(60% 92% at 50% 8%, rgba(255, 201, 128, 0.36), transparent 72%),
+      linear-gradient(to top, rgba(255, 238, 200, 0), rgba(255, 238, 200, 0.16)) 50% 0 / 100% 100% no-repeat;
+    -webkit-mask: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+    mask: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+    mix-blend-mode: screen;
+    animation: flicker 5.3s ease-in-out infinite;
+  }
+
+  @keyframes flicker { 0%, 100% { opacity: 1; } 22% { opacity: 0.78; } 31% { opacity: 0.94; } 58% { opacity: 0.7; } 77% { opacity: 0.9; } }
+
+  .car { position: absolute; bottom: 9%; display: block; transform-origin: 50% 100%; }
+  .car img { display: block; width: 100%; height: auto; }
+
+  .car::before {
+    content: "";
+    position: absolute;
+    right: -4%;
+    bottom: -4%;
+    left: -4%;
+    height: 13%;
+    background: radial-gradient(closest-side, rgba(5, 4, 20, 0.8), transparent);
+  }
+
+  .car::after {
+    content: "";
+    position: absolute;
+    inset: -25%;
+    --x1: calc((var(--l) + 25%) / 1.5);
+    --x2: calc((var(--r) + 25%) / 1.5);
+    --y: calc((var(--t) + 25%) / 1.5);
+    background: radial-gradient(circle at var(--x1) var(--y), rgba(255, 74, 40, 0.8), transparent 17%), radial-gradient(circle at var(--x2) var(--y), rgba(255, 74, 40, 0.8), transparent 17%);
+    opacity: 0.6;
+    mix-blend-mode: screen;
+  }
+
+  .car--coupe { bottom: 27%; left: 13%; width: clamp(8.5rem, 14vw, 13.5rem); }
+  .car--wagon { bottom: 22%; right: 9%; width: clamp(9.5rem, 17vw, 16.5rem); }
+  .car--truck { bottom: 6%; left: 41%; width: clamp(13rem, 23vw, 22rem); }
+  .lot__speaker { position: absolute; bottom: 12%; left: 32%; width: clamp(3.6rem, 6.4vw, 6rem); height: auto; }
+  .lot__speaker--far { bottom: 31%; left: 69%; width: clamp(2.8rem, 4.6vw, 4.4rem); }
+
+  /* They honk and hop when you get someone home, and hit the brakes when you don't. */
+  .lot.is-cheering .car { animation: hop 420ms cubic-bezier(0.3, 1.6, 0.6, 1) 4; }
+  .lot.is-cheering .car--wagon { animation-delay: 90ms; }
+  .lot.is-cheering .car--truck { animation-delay: 170ms; }
+  .lot.is-cheering .car::after { animation: blink 420ms steps(1) 4; }
+  .lot.is-gasping .car::after { opacity: 1; inset: -45%; --x1: calc((var(--l) + 45%) / 1.9); --x2: calc((var(--r) + 45%) / 1.9); --y: calc((var(--t) + 45%) / 1.9); }
+  @keyframes hop { 40% { transform: translateY(-5%) rotate(-1.4deg); } 70% { transform: scaleY(0.96) rotate(1deg); } }
+  @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.1; } }
+
+  /* ---- Tickets ------------------------------------------------------------ */
+  .tickets { padding-block: clamp(2.5rem, 6vw, 5rem); }
+  .tickets h2 { margin: 0 0 1.6rem; font-size: clamp(1.9rem, 4.4vw, 3.2rem); line-height: 1; }
+  .tickets ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.4rem 0; margin: 0; padding: 0; list-style: none; }
+
+  .ticket {
+    --hole: 0.85rem;
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    padding: 0 12px;
-    background: #101922;
-    color: #fff3dc;
-    font: 600 13px/1.15 "JetBrains Mono Variable", monospace;
-    font-variant-numeric: tabular-nums;
-  }
-  .flight-panel div > span { display: block; color: #aec1ce; font-size: 9px; letter-spacing: .1em; }
-  .flight-vitals { display: flex; gap: clamp(12px, 4vw, 52px); justify-self: center; }
-  .flight-vitals > div { position: relative; min-width: 4ch; }
-  .flight-vitals > div:nth-child(2) { min-width: 9ch; }
-  .flight-vitals strong { font-size: 11px; color: #74efbf; letter-spacing: 0; }
-  .flight-vitals b { white-space: nowrap; }
-  .flight-vitals i { display: block; width: 100%; height: 2px; background: #485561; }
-  .flight-vitals i i { background: #ff8657; }
-  .flight-settings { width: 44px; height: 44px; color: inherit; cursor: pointer; font-size: 21px; }
-  .flight-settings:hover { color: #ff8657; }
-  @media (max-width: 760px) {
-    .flight-panel { padding: 0 6px 0 12px; font-size: 12px; }
-    .flight-vitals > div:last-child { display: none; }
-  }
-  .lander-overlay {
-    background: radial-gradient(circle at 50% 42%, rgba(12, 18, 36, 0.45), rgba(6, 10, 22, 0.82));
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-  }
-  .lander-overlay > div { max-width: 42rem; color: var(--game-ink); text-shadow: none; }
-  .lander-overlay .tile {
-    color: var(--game-ink);
-    background: rgba(16, 25, 44, 0.88);
-    border: 1px solid var(--game-line);
-    border-radius: 10px;
-    text-shadow: none;
-  }
-  .mission-kicker { margin: 0; color: var(--game-accent); font: 600 10px/1.2 "JetBrains Mono Variable", monospace; letter-spacing: .16em; text-transform: uppercase; }
-  .mission-ready, .mission-lesson {
-    padding: clamp(1rem, 3vw, 1.55rem);
-    border: 1px solid rgba(245, 182, 78, 0.28);
-    border-top: 3px solid #ff643e;
-    border-radius: 4px;
-    background: #101922;
-    box-shadow: 0 24px 64px rgba(2, 6, 16, 0.65), 0 1px 0 rgba(255, 245, 224, 0.08) inset;
-  }
-
-  /* Fix 2: Leaderboard and achievements use site theme utilities (text-ink, text-muted, bg-surface-2)
-     that flip with circadian themes, but the panel is always dark navy. Override these to use
-     the panel's own palette so content is readable in all themes. */
-  .mission-ready .text-ink { color: #FFF7E8; }
-  .mission-ready .text-muted { color: #A6B8D4; }
-  .mission-ready .bg-surface-2 { background-color: rgba(7, 11, 24, 0.6); }
-  .mission-ready--dock { margin: 2.2rem auto auto !important; }
-  .mission-ready h2, .mission-lesson h2 { margin: .32rem 0 .45rem; color: #FFF7E8; font: 700 clamp(1.55rem, 4.2vw, 2.25rem)/.98 "Space Grotesk Variable", sans-serif; letter-spacing: -0.02em; }
-  .mission-ready p:not(.mission-kicker), .mission-lesson li { color: #C4D1E6; font-size: .86rem; line-height: 1.48; }
-  .mission-readout { display: grid; grid-template-columns: 1fr auto; gap: .42rem .9rem; margin: 1rem 0; padding: .7rem .85rem; border-radius: 10px; background: rgba(7, 11, 24, 0.6); border: 1px solid var(--game-line); color: #A6B8D4; font: 11px/1.2 "JetBrains Mono Variable", monospace; text-align: left; letter-spacing: .06em; }
-  .mission-readout b { color: var(--game-emerald); text-align: right; }
-  .mission-primary {
-    display: block;
-    width: 100%;
-    padding: .8rem 1rem;
-    border: none;
-    border-radius: 10px;
-    background: #ff7049;
-    color: #16100A;
-    cursor: pointer;
-    font: 700 .82rem/1 "JetBrains Mono Variable", monospace;
-    letter-spacing: .12em;
-    text-transform: uppercase;
-
-    transition: transform .12s ease, filter .12s ease;
-  }
-  .mission-primary:hover { transform: translateY(-1px); filter: brightness(1.06); }
-  .mission-link { margin-top: .65rem; border: 0; background: transparent; color: #F5C878; cursor: pointer; font: 500 .75rem/1.4 "JetBrains Mono Variable", monospace; text-decoration: underline; text-underline-offset: .25rem; }
-  .hangar-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: .3rem;
-    padding: .34rem .62rem;
-    border-radius: 999px;
-    border: 1px solid rgba(166, 184, 212, 0.26);
-    background: rgba(13, 21, 39, 0.78);
-    color: #E2ECF8;
-    cursor: pointer;
-    font: 600 0.7rem/1 "JetBrains Mono Variable", monospace;
-    transition: border-color .14s ease, background .14s ease, color .14s ease;
-  }
-  .hangar-pill:hover { border-color: #F5B64E; color: #FFF7E8; background: rgba(245, 182, 78, 0.14); }
-  .hangar-pill--accent { border-color: rgba(245, 182, 78, 0.55); color: #FFD470; background: rgba(245, 182, 78, 0.12); }
-  .lander-scroll { scrollbar-width: thin; scrollbar-color: rgba(245, 182, 78, 0.35) transparent; }
-  .lander-scroll::-webkit-scrollbar { width: 5px; }
-  .lander-scroll::-webkit-scrollbar-thumb { background: rgba(245, 182, 78, 0.35); border-radius: 99px; }
-  .mission-lesson { text-align: left; }
-  .mission-lesson ol { margin: 1rem 0 0; padding-left: 1.25rem; }
-  .mission-lesson li { margin: .65rem 0; }
-  .mission-lesson b { color: #FFF7E8; }
-  .game-command-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.4rem; margin-top: .8rem; color: var(--color-muted); font: 500 11px/1.4 "JetBrains Mono Variable", monospace; }
-  .game-command-bar button { color: inherit; min-height: 44px; }
-  .mission-primary:focus:not(:focus-visible) { outline: none; }
-  .game-command-bar button:focus-visible, .flight-settings:focus-visible, .mission-primary:focus-visible, .mission-link:focus-visible, .touch-btn:focus-visible { outline: 2px solid #F5B64E; outline-offset: 2px; }
-  /* On phones, break the game out of the page gutters so the canvas gets
-     every available pixel — the tile's side borders/rounding go with it. */
-  @media (max-width: 720px) {
-    .game-bleed {
-      margin-inline: calc(50% - 50vw);
-    }
-    .game-bleed > .tile {
-      border-left: none;
-      border-right: none;
-      border-radius: 0;
-    }
-  }
-
-  .lander-vol {
-    width: 110px;
-    accent-color: var(--color-accent);
-    cursor: pointer;
-  }
-
-  /* Matches the sticky .glass-nav height + a little breathing room, so
-     #lander-root.scrollIntoView({block:'start'}) (main.ts's setOverlay,
-     called whenever a crash/level-complete/shop overlay opens) lands the
-     canvas just below the nav instead of partly hidden behind it. */
-  #lander-root {
-    scroll-margin-top: 4.5rem;
-  }
-
-  /* Touch hygiene: no double-tap zoom, no text selection, no gray tap
-     flashes on the game surface or the thumb buttons. */
-  #lander-root canvas,
-  #lander-root [data-touch] {
-    touch-action: none;
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-  #lander-root {
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  /* Corner-anchored touch controls — sized/shaped here; color comes from
-     the same bg-canvas/70 + border-line utilities the HUD chips use, so
-     they read as one visual system. Brighten/scale on press for immediate
-     feedback (main.ts's bindTouch toggles .is-pressed; real devices don't
-     reliably show :active once touch-action:none + preventDefault are in
-     play). env(safe-area-inset-bottom) keeps buttons clear of the
-     home-indicator bar on notched phones. */
-  .touch-btn {
-    width: 3.5rem;
-    height: 3.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--game-ink);
-    background: rgba(16, 25, 35, .82);
-    border: 1px solid rgba(233, 223, 200, .52);
-    border-radius: 3px;
-    cursor: pointer;
-    transition: transform 0.08s ease, border-color 0.08s ease;
-  }
-  .touch-btn-thrust {
-    width: 4.5rem;
-    height: 4.5rem;
-  }
-  .touch-btn-thrust { color: #101923; background: #ff7049; border-color: #ff997a; }
-  .touch-btn-ability {
-    width: 2.75rem;
-    height: 2.75rem;
-    font-size: 1rem;
-  }
-  .touch-btn.is-pressed {
-    border-color: var(--color-accent);
-    transform: scale(0.92);
-  }
-  .touch-controls {
-    display: flex;
-    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  }
-  .touch-btn.hidden { display: none; }
-  @media (min-width: 721px) and (pointer: fine) {
-    .touch-controls,
-    .game-command-bar [data-controls-toggle] {
-      display: none;
-    }
-  }
-
-  /* Classic layout: one button per edge + thrust center — bigger targets
-     since each sits alone under a thumb. */
-  .touch-controls.layout-classic .touch-btn {
-    width: 4.25rem;
-    height: 4.25rem;
-  }
-  .touch-controls.layout-classic .touch-btn-thrust {
-    width: 5.25rem;
-    height: 5.25rem;
-  }
-  .touch-controls.layout-classic .touch-btn-ability {
-    width: 3rem;
-    height: 3rem;
-  }
-
-  @media (max-width: 520px) {
-    .mission-ready, .mission-lesson { padding: 1rem; }
-  }
-  .lander-overlay:has(.launch) {
-    container-type: size;
-    padding: 0;
-    background: #101922;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .lander-overlay:has(.launch) > div { max-width: none; }
-  .launch {
-    margin: auto;
-    padding: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5cqw;
-    color: #fff3dc;
-    font-family: "Space Grotesk Variable", sans-serif;
-  }
-  .launch-art { order: 2; width: min(48cqw, 90cqh); }
-  .launch-menu { width: clamp(275px, 36cqw, 340px); }
-  .launch h2 {
-    color: inherit;
-    font: 700 min(8.2cqw, 15cqh, 90px)/.85 "Space Grotesk Variable", sans-serif;
-    text-transform: uppercase;
-    letter-spacing: -.068em;
-    margin: 0 0 .32em -.05em;
-  }
-  .launch button, .pilot-options button { cursor: pointer; min-height: 44px; }
-  .launch button:focus-visible, .pilot-options button:focus-visible { outline: 2px solid #fff3dc; outline-offset: 3px; }
-  .launch-note { color: #bacbd7; text-align: center; font-size: 13px; margin: 0 0 12px; }
-  .launch-diff { display: flex; gap: 4px; }
-  .launch-diff button {
-    flex: 1;
-    color: #b6c5d0;
-    font-size: 15px;
-    font-weight: 600;
-    border-top: 2px solid #374552;
-  }
-  .launch-diff [aria-pressed=true] { border-color: #ff643e; color: #fff3dc; }
-  .launch-play {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 18px;
-    height: clamp(48px, 9cqh, 62px);
-    margin: 8px 0;
-    background: #ff6945;
+    align-content: start;
+    gap: 0.8rem;
+    padding: 1.6rem 2.1rem 1.5rem;
     color: #101922;
-    border-radius: 4px;
-    font-size: 23px;
-    font-weight: 700;
+    background: #FF704B;
+    font-size: 1.08rem;
+    font-weight: 550;
+    line-height: 1.42;
+    /* A bite out of each side where the next ticket tears off */
+    -webkit-mask: radial-gradient(circle var(--hole) at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
+    mask: radial-gradient(circle var(--hole) at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle var(--hole) at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat;
   }
-  .launch-play:hover { background: #ff9663; }
-  .launch nav { display: flex; justify-content: space-between; font-size: 14px; }
-  .launch nav button:hover, .launch-diff button:hover, .pilot-options button:hover { color: #ff9367; }
-  .pilot-log { max-width: 400px; margin: auto; }
-  .pilot-options { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0; }
-  .pilot-options button { text-align: left; border-bottom: 1px solid #485561; }
-  @container (max-aspect-ratio: 6/5) {
-    .launch { flex-direction: column; gap: 0; padding: 6px 14px; }
-    .launch-art { order: 0; width: min(80cqw, 450px, max(90px, 100cqh - 275px)); }
-    .launch-menu { width: min(100%, 340px); }
-    .launch h2 { font-size: min(11.8cqw, 48px); text-align: center; margin: 0 auto .54em; }
-    .launch h2 br { display: none; }
-    .launch h2 br + span { margin-left: .19em; }
+
+  .ticket + .ticket { border-left: 3px dashed rgba(16, 25, 34, 0.55); }
+  .ticket:nth-child(2) { background: #FFB84F; }
+  .ticket:nth-child(3) { background: #FFF3DC; }
+  .ticket strong { font-family: var(--font-giant); font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 400; line-height: 0.9; }
+  .tickets .lede { margin: 1.6rem 0 0; }
+
+  @media (max-width: 720px) {
+    .drivein { padding-top: 4.9rem; }
+    /* Phones give the picture the whole width. The sides of the frame are off screen. */
+    .drivein__screen { width: calc(100% + 2 * var(--rim)); margin-inline: calc(-1 * var(--rim)); }
+    .drivein__title :global(.giant-word) { font-size: 13.6vw; }
+    .game-command-bar { width: calc(100% - 2 * var(--rim) - 2rem); }
+    .lot { height: 16rem; margin-top: -0.6rem; }
+    .car--coupe { left: -7%; }
+    .car--wagon { right: -9%; bottom: 25%; }
+    .car--truck { left: 25%; bottom: 5%; }
+    .lot__speaker { display: none; }
+    .ticket + .ticket { border-left: 0; border-top: 3px dashed rgba(16, 25, 34, 0.55); }
+    .tickets ol { gap: 0; }
+    .ticket { -webkit-mask: none; mask: none; }
   }
-  @container (min-aspect-ratio: 6/5) and (max-width: 740px) {
-    .launch-art { width: 36cqw; }
-    .launch-menu { width: 50cqw; }
-    .launch nav { font-size: 12px; }
-  }
-  .game-console:has(.launch) [data-pause],
-  .game-console:has(.launch) [data-controls-copy] { display: none; }
-  @media (pointer: coarse) { .game-command-bar [data-controls-copy] { display: none; } }
 </style>
 
 <script>
   import { initLanderGame } from '../scripts/lander-game';
 
-  let cleanup: (() => void) | null = null;
+  let stop: (() => void) | null = null;
 
-  function boot() {
+  document.addEventListener('astro:page-load', () => {
     const root = document.getElementById('lander-root');
     if (!root) return;
-    cleanup?.();
-    cleanup = initLanderGame(root);
-  }
+    stop?.();
+    const page = new AbortController();
+    const quit = initLanderGame(root);
+    stop = () => { page.abort(); quit(); };
 
-  document.addEventListener('astro:page-load', boot);
+    const lot = document.querySelector<HTMLElement>('.lot');
+    root.addEventListener('lander:moment', (event) => {
+      const crashed = (event as CustomEvent<string>).detail === 'crash';
+      lot?.classList.remove('is-cheering', 'is-gasping');
+      void lot?.offsetWidth; // start the animation again
+      lot?.classList.add(crashed ? 'is-gasping' : 'is-cheering');
+      window.setTimeout(() => lot?.classList.remove('is-cheering', 'is-gasping'), 2000);
+    }, { signal: page.signal });
+  });
+
   document.addEventListener('astro:before-swap', () => {
-    cleanup?.();
-    cleanup = null;
+    stop?.();
+    stop = null;
   });
 </script>

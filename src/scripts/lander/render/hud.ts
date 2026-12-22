@@ -148,7 +148,7 @@ export function drawDiegeticFlightHud(
   if (alt < 260 && reach < 170 && (aiming || landing.reason !== 'off-pad')) {
     const label = guidance(approach, ship);
     c.save();
-    c.font = 'bold 12px "JetBrains Mono Variable", Menlo, monospace';
+    c.font = 'bold 12px "Overpass Variable", system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const half = Math.ceil(c.measureText(label).width / 2) + 9;

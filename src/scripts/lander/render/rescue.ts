@@ -259,7 +259,7 @@ export function drawWaypoint(
 ): void {
   const x = dir > 0 ? view.width - 14 : 14;
   c.save();
-  c.font = '700 12px "JetBrains Mono Variable", Menlo, monospace';
+  c.font = '700 12px "Overpass Variable", system-ui, sans-serif';
   c.textBaseline = 'middle';
   c.textAlign = dir > 0 ? 'right' : 'left';
   const text = `${label} ${Math.round(distance / 10)}m`;

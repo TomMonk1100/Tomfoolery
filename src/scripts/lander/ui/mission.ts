@@ -27,10 +27,10 @@ export function flightLessonHtml(touch: boolean): string {
   const controls = touch
     ? 'Hold the orange button for thrust. The arrows tilt the ship.'
     : 'Hold Space or ↑ for thrust. Tilt with ← and →.';
-  return `<div class="mission-lesson"><h2>How to play</h2><ol>
+  return `<div class="deck"><h2>How to play</h2><ol>
     <li>${controls} Tilt and thrust to travel, then tilt back to stop.</li>
     <li>Land at each camp to pick up its crew and refuel. Come down upright, between the flags, with your speed in the green.</li>
     <li>Land at base to finish the level. Each rescue adds an upgrade choice. You can leave someone behind if fuel is tight.</li>
     <li>If you crash, a spare ship starts from your last pad.</li>
-  </ol><button data-action="back-to-menu" class="mission-primary">Back</button></div>`;
+  </ol><button data-action="back-to-menu" class="deck__go">Back</button></div>`;
 }

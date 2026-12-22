@@ -90,7 +90,7 @@ export function drawCallouts(
     ctx.scale(scale, scale);
     ctx.globalAlpha = alpha;
 
-    ctx.font = '700 12px "Space Grotesk Variable", system-ui, sans-serif';
+    ctx.font = '700 12px "Overpass Variable", system-ui, sans-serif';
     ctx.lineWidth = 3.2;
     ctx.strokeStyle = 'rgba(10, 14, 22, 0.88)';
     ctx.strokeText(c.text, 0, 0);
@@ -98,7 +98,7 @@ export function drawCallouts(
     ctx.fillText(c.text, 0, 0);
 
     if (c.subtext) {
-      ctx.font = '600 9.5px "JetBrains Mono Variable", monospace';
+      ctx.font = '600 9.5px "Overpass Variable", system-ui, sans-serif';
       ctx.lineWidth = 2.6;
       ctx.strokeText(c.subtext, 0, 13);
       ctx.fillStyle = '#F4EBDA';

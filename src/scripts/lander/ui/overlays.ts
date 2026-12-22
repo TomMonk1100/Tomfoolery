@@ -1,40 +1,33 @@
-import { RARITY } from '../stats';
 import { DIFF_MODS } from '../stats';
-import { UPGRADES, PAINTS, TRAILS, SKIES } from '../upgrades';
-import type { Difficulty, TrailDef, UpgradeId } from '../types';
+import type { Difficulty, TrailDef } from '../types';
 
-export function upgradeListHtml(pickedUpgrades: UpgradeId[]): string {
-  if (pickedUpgrades.length === 0) return '<p class="text-xs text-muted mt-2">No upgrades yet.</p>';
-  const counts = new Map<UpgradeId, number>();
-  pickedUpgrades.forEach((id) => counts.set(id, (counts.get(id) ?? 0) + 1));
-  return '<div class="flex flex-wrap gap-2 mt-3 justify-center">' +
-    Array.from(counts.entries()).map(([id, n]) => {
-      const def = UPGRADES.find((u) => u.id === id)!;
-      const color = RARITY[def.rarity].color;
-      return `<span class="badge border px-2 py-1" style="border-color:${color}">${def.icon} ${def.name}${n > 1 ? ` ×${n}` : ''}</span>`;
-    }).join('') + '</div>';
+interface ShopRow {
+  kind: 'chassis' | 'charm' | 'paint' | 'trail' | 'sky';
+  id: string;
+  name: string;
+  price: number;
+  /** What the player has to spend. */
+  stardust: number;
+  owned: boolean;
+  equipped: boolean;
+  art?: string;
+  about?: string;
+  perk?: string;
 }
 
-export function shopItemHtml(
-  kind: 'paint' | 'trail' | 'sky', id: string, name: string, price: number, swatch: string,
-  cosmetics: { owned: string[]; paint: string; trail: string; sky: string }
-): string {
-  const owned = cosmetics.owned.includes(id);
-  const equipped = cosmetics[kind] === id;
-  // px-3 py-2.5 (not the tighter px-2 py-1 badges use elsewhere) keeps this
-  // at/near the 44px touch-target minimum — these are tappable purchase
-  // actions on a scrolling mobile list, not inline text badges.
-  const action = equipped
-    ? `<span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full" style="color:#74EC98;background:rgba(116,236,152,0.12);border:1px solid rgba(116,236,152,0.35)">equipped</span>`
-    : owned
-      ? `<button data-shop="equip:${kind}:${id}" class="hangar-pill px-3 py-1.5 cursor-pointer">equip</button>`
-      : `<button data-shop="buy:${kind}:${id}" class="hangar-pill hangar-pill--accent px-3 py-1.5 cursor-pointer">✨ ${price}</button>`;
-  return `
-    <div class="flex items-center gap-3 py-2 border-b" style="border-color:rgba(166,184,212,0.16)">
-      <span class="inline-block w-9 h-5 rounded border shrink-0" style="background:${swatch};border-color:rgba(255,247,232,0.28)"></span>
-      <span class="flex-1 text-left font-mono text-xs sm:text-sm" style="color:${equipped ? '#74EC98' : '#FFF7E8'}">${name}</span>
-      ${action}
-    </div>`;
+/** One thing on the hangar's shelves, with the button that buys or fits it. */
+export function shopRowHtml(item: ShopRow): string {
+  const { kind, id, name, price } = item;
+  const action = item.equipped
+    ? '<span class="deck__chip deck__chip--on">In use</span>'
+    : item.owned
+      ? `<button data-shop="equip:${kind}:${id}" class="deck__chip" aria-label="Use ${name}">Use</button>`
+      : `<button data-shop="buy:${kind}:${id}" class="deck__chip ${item.stardust >= price ? 'deck__chip--buy' : 'deck__chip--dear'}" aria-label="Buy ${name} for ${price} stardust">✦ ${price}</button>`;
+  return `<div class="deck__row">
+    ${item.art ?? ''}
+    <div><strong>${name}</strong>${item.about ? `<small>${item.about}</small>` : ''}${item.perk ? `<small>${item.perk}</small>` : ''}</div>
+    ${action}
+  </div>`;
 }
 
 export function trailSwatch(td: TrailDef): string {
@@ -52,5 +45,3 @@ export function diffButtonsHtml(difficulty: Difficulty, bestFor: (d: Difficulty)
     return `<button data-diff="${d}" aria-pressed="${d === difficulty}" title="${mod.blurb}${best ? ' · Best ' + best : ''}">${mod.label}</button>`;
   }).join('')}</div><p class="launch-note">${DIFF_MODS[difficulty].blurb}</p>`;
 }
-
-export { PAINTS, TRAILS, SKIES };

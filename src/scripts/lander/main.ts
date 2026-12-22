@@ -53,7 +53,7 @@ import {
   defaultMetaState, sanitizeMetaState, advanceContracts, pickRadioChatter, recordDiscovery,
   type MetaState, type ChassisId, type CharmId, type ContractEvent,
 } from './meta';
-import { shopItemHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
+import { shopRowHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
 import { collisionAdvice, flightLessonHtml, touchdownAdvice } from './ui/mission';
 import { loadJSON, bestFor as bestForStored, saveBest, fetchLeaderboard as fetchLeaderboardRemote, submitScore as submitScoreRemote, writeSchemaTag } from './persistence';
 import { resolveReadyAbility, tickAbilityCooldowns, consumeAbilityCharge } from './abilities';
@@ -577,7 +577,9 @@ export function initLanderGame(root: HTMLElement) {
     // now claims most of that space instead of leaving it blank.
     const aspect = portrait ? 1.45 : 0.62;
     let h = Math.round(w * aspect);
-    const maxH = Math.round(vh * (portrait ? 0.78 : 0.72));
+    // The menu leaves room for the title above it and the cars below. The
+    // screen grows to fill the window once the flight starts.
+    const maxH = Math.round(vh * (portrait ? 0.7 : state === 'start' ? 0.6 : 0.74));
     if (h > maxH && maxH > 160) h = maxH;
     if (Math.abs(w - width) < 2 && Math.abs(h - height) < 2) return;
     width = w;
@@ -660,51 +662,14 @@ export function initLanderGame(root: HTMLElement) {
     }
   }
 
+  /** The cars parked in front of the screen react to these. */
+  function tellTheLot(moment: 'pickup' | 'home' | 'crash') {
+    root.dispatchEvent(new CustomEvent('lander:moment', { detail: moment }));
+  }
+
   function clearInputs() {
     input.left = input.right = input.thrust = false;
     root.querySelectorAll('[data-touch].is-pressed').forEach((el) => el.classList.remove('is-pressed'));
-  }
-
-  // This stylesheet leaves the DOM with the active flight overlay.
-  function flightSheet(contents: string) {
-    return `
-      <style>
-        .flight-sheet {
-          --ink:#101922; --paper:#fff3dc; --poppy:#ff643e;
-          --rule:1px solid #fff3dc42;
-          max-width:25rem; margin:auto; padding:clamp(1rem, 4vw, 1.6rem);
-          background:var(--ink); color:var(--paper); text-align:left;
-          border-top:4px solid var(--poppy); font:500 .9rem/1.4 var(--font-body);
-        }
-        .flight-sheet h2 {margin:.4rem 0 .75rem; color:inherit; font:700 clamp(1.5rem, 7vw, 2.25rem)/1 var(--font-display); letter-spacing:-.04em; text-wrap:balance}
-        .flight-sheet .sheet-level, .flight-sheet .sheet-data, .flight-sheet .upg-rarity {
-          font:600 .69rem/1.5 var(--font-mono); text-transform:uppercase; letter-spacing:.07em;
-        }
-        .flight-sheet .sheet-crew {margin:.55rem 0 0}
-        .flight-sheet .sheet-level {color:var(--poppy)}
-        .flight-sheet .sheet-data {display:flex; justify-content:space-between; flex-wrap:wrap; gap:.25rem .75rem}
-        .flight-sheet .flight-stats {margin-top:1rem; padding:.65rem 0; border-block:var(--rule)}
-        .flight-sheet .flight-stats b {display:block; font-size:1.06rem; letter-spacing:0}
-        .flight-sheet button, .flight-sheet summary {cursor:pointer; min-height:44px; font:600 .81rem/1.25 var(--font-body); color:inherit}
-        .flight-sheet summary {padding:.85rem 0; border-top:var(--rule)}
-        .flight-sheet .sheet-main {display:flex; align-items:center; justify-content:space-between; padding:0 18px; border-radius:4px; width:100%; background:var(--poppy); color:var(--ink); font:700 1.3rem/1.1 var(--font-display); margin-top:1.1rem; min-height:48px}
-        .flight-sheet .sheet-actions {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 .65rem; padding-top:.25rem}
-        .flight-sheet .sheet-actions button {text-decoration:underline; text-underline-offset:.25em}
-        .flight-sheet input {min-width:0; width:9rem; padding:.6rem; font:500 .87rem var(--font-mono); background:var(--paper); color:var(--ink)}
-        .flight-sheet :is(button,summary,input):focus-visible {outline:2px solid var(--paper); outline-offset:2px}
-        .flight-sheet :is(button,summary):hover {color:var(--poppy)}
-        .flight-sheet .sheet-main:hover {background:var(--paper); color:var(--ink)}
-        .flight-sheet [data-upgrade-choices] {border-block:var(--rule)}
-        .flight-sheet .upg-card {display:flex; align-items:baseline; gap:.8rem; padding:.72rem 0; text-align:left; width:100%}
-        .flight-sheet .upg-card + .upg-card {border-top:var(--rule)}
-        .flight-sheet .upg-index {font:700 .88rem/1 var(--font-mono); color:var(--poppy)}
-        .flight-sheet .upg-name {font:700 1rem/1.15 var(--font-display)}
-        .flight-sheet .upg-rarity {display:inline-block; margin-left:.6rem; color:#cdc6b9; font-size:.625rem}
-        .flight-sheet .upg-desc {display:block; margin-top:.2rem; color:var(--paper); font-weight:400; line-height:1.4}
-        .flight-sheet .upg-combo {display:block; margin-top:.2rem; color:var(--poppy)}
-        .flight-sheet:has([data-upgrade-choices]) {max-width:32rem}
-      </style>
-      <div class="flight-sheet">${contents}</div>`;
   }
 
   function pauseGame() {
@@ -715,15 +680,15 @@ export function initLanderGame(root: HTMLElement) {
     syncRenderPose();
     audio.stopThrust();
     music.duck(false);
-    setOverlay(flightSheet(`
-      <p class="sheet-level">Level ${levelIndex + 1} · ${cfg.name}</p>
+    setOverlay(`<div class="deck">
+      <p class="deck__level">Level ${levelIndex + 1} · ${cfg.name}</p>
       <h2>Paused</h2>
-      <button data-action="resume" data-autofocus class="sheet-main">Resume <span aria-hidden="true">↗</span></button>
-      <div class="sheet-actions">
+      <button data-action="resume" data-autofocus class="deck__go">Resume <span aria-hidden="true">↗</span></button>
+      <div class="deck__links">
         <button data-action="restart">Restart run</button>
         <button data-action="menu">Main menu</button>
       </div>
-    `));
+    </div>`);
   }
   function resumeGame() {
     if (state !== 'paused') return;
@@ -770,10 +735,11 @@ export function initLanderGame(root: HTMLElement) {
     shockwaves = [];
     callouts = [];
     music.ensure();
-    loadLevel(0);
-    needsReadyDeck = false;
     state = 'playing';
     setOverlay(null);
+    resize();
+    loadLevel(0);
+    needsReadyDeck = false;
     // Returning from a long menu can leave the instruments under the sticky nav.
     root.scrollIntoView({ block: 'start', behavior: 'instant' });
     applySound();
@@ -910,6 +876,7 @@ export function initLanderGame(root: HTMLElement) {
       processContracts({ landings: 1, sRanks: style.grade === 'S' ? 1 : 0 });
       unlockAch('ach_first');
       audio.landingSuccess();
+      tellTheLot('pickup');
       toasts.push({ text: `${style.gradeLabel} landing · +${payout}✨`, t: 1.8 });
     } else {
       audio.select();
@@ -2386,6 +2353,7 @@ export function initLanderGame(root: HTMLElement) {
     hitStopT = 0.095;
     audio.crash();
     haptic([40, 30, 60]);
+    tellTheLot('crash');
     state = 'crashed';
     valkyrieActive = false;
     ships -= 1;
@@ -2434,6 +2402,7 @@ export function initLanderGame(root: HTMLElement) {
       const completed = levelIndex + levelsAdvanced;
       if (completed > bestFor(difficulty)) saveBest(difficulty, completed);
       audio.landingSuccess();
+      tellTheLot('home');
       confetti();
       emitLandingDustRing(groundY);
       hitStopT = 0.04;
@@ -2836,22 +2805,19 @@ export function initLanderGame(root: HTMLElement) {
   function showLevelComplete() {
     const sum = lastLandingSummary;
     const reroll = !rerollUsedThisOffer && stardust >= 25;
-    setOverlay(flightSheet(`
-      <p class="sheet-level">Level ${levelIndex + 1}${sum ? ` · ${sum.gradeLabel} landing (${sum.grade})` : ' clear'}</p>
-      ${sum ? `<p class="sheet-data">
-        <span>+${sum.payout} stardust · +${sum.xpGained} XP</span>
-        ${sum.streak >= 2 ? `<span>${sum.streak}× streak</span>` : ''}
-      </p>
-      <p class="sheet-crew">${sum.missing.length
+    setOverlay(`<div class="deck deck--wide">
+      <p class="deck__level">Level ${levelIndex + 1}${sum ? ` · ${sum.gradeLabel} landing (${sum.grade})` : ' clear'}</p>
+      ${sum ? `<p>${sum.missing.length
         ? `${sum.crewHome} of ${sum.crewTotal} crew home. ${sum.missing.join(' and ')} stayed behind.`
-        : `${sum.crewTotal > 1 ? 'The whole crew is' : `${terrain.camps[0].crew.name} is`} home. Each rescue adds an upgrade choice.`}${sum.extraShip ? ' You earned a spare ship.' : ''}</p>` : ''}
+        : `${sum.crewTotal > 1 ? 'The whole crew is' : `${terrain.camps[0].crew.name} is`} home. Each rescue adds an upgrade choice.`}${sum.extraShip ? ' You earned a spare ship.' : ''}</p>
+      <p class="deck__small">+${sum.payout} stardust · +${sum.xpGained} XP${sum.streak >= 2 ? ` · ${sum.streak}× streak` : ''}</p>` : ''}
       <h2>Pick an upgrade</h2>
-      <div data-upgrade-choices></div>
-      <div class="sheet-actions">
+      <div class="deck__rows" data-upgrade-choices></div>
+      <div class="deck__links">
         ${reroll ? '<button data-action="reroll-upgrades" aria-keyshortcuts="R" title="Reroll (R)">Reroll (−25 stardust)</button>' : ''}
         <button data-action="skip-upgrade" aria-keyshortcuts="Escape" title="Skip (Esc)">Skip (+15 stardust)</button>
       </div>
-    `));
+    </div>`);
     renderUpgradeChoices();
     overlayContent.querySelector<HTMLElement>('[data-pick]')?.focus({ preventScroll: true });
   }
@@ -2946,7 +2912,7 @@ export function initLanderGame(root: HTMLElement) {
       const pending = findPendingSynergies(pickedUpgrades, u.id, unlockedSynergies);
       return `
         <button class="upg-card" data-pick="${u.id}" data-pick-index="${idx + 1}" aria-keyshortcuts="${idx + 1}">
-          <span class="upg-index">${idx + 1}</span>
+          <span>${idx + 1}</span>
           <span>
             <span class="upg-name">${u.name}</span>
             <span class="upg-rarity">${RARITY[u.rarity].label}${n ? ` · owned ×${n}` : ''}</span>
@@ -3003,23 +2969,23 @@ export function initLanderGame(root: HTMLElement) {
       return count > 1 ? `${name} ×${count}` : name;
     });
     const rk = rankForXp(meta.xp);
-    setOverlay(flightSheet(`
-      <p class="sheet-level">Level ${reached} · ${cfg.name}</p>
+    setOverlay(`<div class="deck">
+      <p class="deck__level">Level ${reached} · ${cfg.name}</p>
       <h2>${advice.title}</h2>
       <p>${advice.next}</p>
-      <div class="sheet-data flight-stats">
+      <div class="deck__facts">
         <span>Time<b>${mm}:${ss}</b></span>
         <span>Landings<b>${runStats.landings}</b></span>
         <span>Stardust<b>+${runStats.stardustEarned}</b></span>
       </div>
-      <button data-action="restart" data-autofocus class="sheet-main">Try again <span aria-hidden="true">↗</span></button>
-      <div class="sheet-actions">
+      <button data-action="restart" data-autofocus class="deck__go">Try again <span aria-hidden="true">↗</span></button>
+      <div class="deck__links">
         <button data-action="shop">Hangar</button>
         <button data-action="menu">Main menu</button>
       </div>
       <details>
         <summary>Post to leaderboard</summary>
-        <div class="sheet-actions">
+        <div class="deck__links">
           <input data-lb-name maxlength="12" aria-label="Pilot name" placeholder="Pilot name" value="${pilotName.replace(/"/g, '')}" />
           <button data-action="submit-score">Post score</button>
         </div>
@@ -3030,7 +2996,7 @@ export function initLanderGame(root: HTMLElement) {
         <p>Best level ${best}</p>
         ${equipment.length ? `<p>${equipment.join(' · ')}</p>` : ''}
       </details>
-    `));
+    </div>`);
   }
 
   async function handleScoreSubmit() {
@@ -3044,16 +3010,16 @@ export function initLanderGame(root: HTMLElement) {
     }
     pilotName = name;
     try { localStorage.setItem('lander-pilot', name); } catch (e) {}
-    if (btn) { btn.disabled = true; btn.textContent = 'posting…'; }
+    if (btn) { btn.disabled = true; btn.textContent = 'Posting…'; }
     const ok = await submitScore(name, levelIndex + 1);
     if (ok) {
       lbCache = null; // refetch next time the board opens
-      if (btn) btn.textContent = 'on the board ✓';
+      if (btn) btn.textContent = 'On the board ✓';
       if (status) status.textContent = '';
       audio.select();
     } else {
       if (btn) { btn.disabled = false; btn.textContent = 'Post score'; }
-      if (status) status.textContent = 'Leaderboard unreachable right now — your local best is saved.';
+      if (status) status.textContent = 'Can’t reach the leaderboard right now. Your best is saved on this device.';
     }
   }
 
@@ -3067,41 +3033,30 @@ export function initLanderGame(root: HTMLElement) {
     if (!list) return;
     const filtered = lbFilter === 'all' ? rows : rows.filter((r) => r.difficulty === lbFilter);
     if (filtered.length === 0) {
-      list.innerHTML = `<p class="text-muted text-center text-xs">No ${lbFilter} scores yet.</p>`;
+      list.innerHTML = `<p class="deck__small">No ${lbFilter === 'all' ? '' : `${lbFilter} `}scores yet.</p>`;
       return;
     }
     const medals = ['🥇', '🥈', '🥉'];
-    const shown = filtered.slice(0, 25);
-    list.innerHTML = shown.map((r, i) => `
-      <div class="flex items-center justify-between gap-3 py-1.5 ${i < shown.length - 1 ? 'border-b border-line' : ''}">
-        <span class="text-muted w-8">${medals[i] ?? `${i + 1}.`}</span>
-        <span class="flex-1 text-ink truncate">${String(r.name).replace(/[<>&]/g, '')}</span>
-        <span class="text-muted text-xs">${DIFF_MODS[r.difficulty as Difficulty]?.icon ?? ''}</span>
-        <span class="badge-signal">lvl ${r.level}</span>
-      </div>
-    `).join('');
+    list.innerHTML = filtered.slice(0, 25).map((r, i) => `
+      <div class="deck__row">
+        <span class="deck__num">${medals[i] ?? i + 1}</span>
+        <div><strong>${String(r.name).replace(/[<>&]/g, '')}</strong></div>
+        <span class="deck__small">${DIFF_MODS[r.difficulty as Difficulty]?.label ?? ''}</span>
+        <b>Level ${r.level}</b>
+      </div>`).join('');
   }
 
   // --- Global leaderboard screen ---
   async function showLeaderboard() {
-    // px/py padding keeps these comfortable thumb targets on phones.
-    const filterBtnClass = (active: boolean) =>
-      `cursor-pointer px-2 py-1.5 ${active ? 'text-ink underline underline-offset-2' : 'text-muted hover:text-ink transition-colors'}`;
-    setOverlay(`
-      <div class="mission-ready text-center max-w-[476px] mx-auto">
-        <p class="badge badge-signal">🌍 global leaderboard</p>
-        <h2 class="font-display text-2xl font-semibold mt-2">Deepest descents, worldwide</h2>
-        <div class="flex items-center justify-center gap-3 mt-3 text-xs font-mono" data-lb-filters>
-          ${(['all', 'cadet', 'pilot', 'ace'] as const).map((f) => `
-            <button data-lb-filter="${f}" class="${filterBtnClass(f === lbFilter)}">${f === 'all' ? 'all' : DIFF_MODS[f].label.toLowerCase()}</button>
-          `).join('')}
-        </div>
-        <div class="mt-4 text-left font-mono text-sm" data-lb-list>
-          <p class="text-muted text-center text-xs">contacting mission control…</p>
-        </div>
-        <button data-action="menu" class="tile mt-5 px-6 py-2 inline-block cursor-pointer font-mono text-sm">back</button>
+    setOverlay(`<div class="deck deck--wide">
+      <h2>Best flights anywhere</h2>
+      <div class="deck__tabs" role="group" aria-label="Difficulty" data-lb-filters>
+        ${(['all', 'cadet', 'pilot', 'ace'] as const).map((f) => `
+          <button data-lb-filter="${f}" aria-pressed="${f === lbFilter}">${f === 'all' ? 'All' : DIFF_MODS[f].label}</button>`).join('')}
       </div>
-    `);
+      <div class="deck__rows" data-lb-list><p class="deck__small">Calling mission control…</p></div>
+      <button data-action="menu" class="deck__go">Back</button>
+    </div>`);
     // Wired directly (not via the overlay's data-action delegate, which only
     // handles data-action|data-diff|data-shop — kept that way per plan).
     const filterRow = overlayContent.querySelector('[data-lb-filters]') as HTMLElement | null;
@@ -3109,7 +3064,7 @@ export function initLanderGame(root: HTMLElement) {
       btn.addEventListener('click', () => {
         lbFilter = (btn as HTMLElement).dataset.lbFilter as 'all' | Difficulty;
         filterRow.querySelectorAll('[data-lb-filter]').forEach((b) => {
-          b.className = filterBtnClass((b as HTMLElement).dataset.lbFilter === lbFilter);
+          b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.lbFilter === lbFilter));
         });
         if (lbCache) renderLbRows(lbCache);
       });
@@ -3118,9 +3073,9 @@ export function initLanderGame(root: HTMLElement) {
     const rows = lbCache ?? await fetchLeaderboard();
     if (!list || !list.isConnected) return;
     if (!rows || rows.length === 0) {
-      list.innerHTML = `<p class="text-muted text-center text-xs">${
+      list.innerHTML = `<p class="deck__small">${
         lbOffline
-          ? 'Global leaderboard is unreachable right now — local bests still count.'
+          ? 'Can’t reach the leaderboard right now. Your own bests still count.'
           : 'No scores posted yet. Crash gloriously and be the first.'
       }</p>`;
       return;
@@ -3131,22 +3086,15 @@ export function initLanderGame(root: HTMLElement) {
   // --- Achievements screen ---
   function showAchievements() {
     const unlocked = ACHIEVEMENTS.filter((a) => achievements[a.id]).length;
-    setOverlay(`
-      <div class="mission-ready text-center max-w-lg mx-auto">
-        <p class="badge badge-signal">🎖 achievements</p>
-        <h2 class="font-display text-2xl font-semibold mt-2">${unlocked} / ${ACHIEVEMENTS.length} unlocked</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 text-left">
-          ${ACHIEVEMENTS.map((a) => {
-            const got = !!achievements[a.id];
-            return `<div class="border px-3 py-2 ${got ? '' : 'bg-surface-2'}" style="border-color: ${got ? 'var(--color-signal)' : 'var(--color-line)'}">
-              <div class="font-mono text-sm">${a.icon} ${a.name}</div>
-              <div class="text-xs text-muted mt-0.5">${got ? a.desc : '???'}</div>
-            </div>`;
-          }).join('')}
-        </div>
-        <button data-action="menu" class="tile mt-5 px-6 py-2 inline-block cursor-pointer font-mono text-sm">back</button>
+    setOverlay(`<div class="deck deck--wide">
+      <h2>${unlocked} of ${ACHIEVEMENTS.length} badges</h2>
+      <div class="deck__badges">
+        ${ACHIEVEMENTS.map((a) => achievements[a.id]
+          ? `<div><b>${a.icon} ${a.name}</b><small>${a.desc}</small></div>`
+          : `<div class="is-locked"><b>${a.name}</b><small>Not yet</small></div>`).join('')}
       </div>
-    `);
+      <button data-action="menu" class="deck__go">Back</button>
+    </div>`);
   }
 
   // Inline SVG spacecraft silhouettes for the Breckenridge Orbital Hangar
@@ -3163,7 +3111,7 @@ export function initLanderGame(root: HTMLElement) {
                <line x1="30" y1="10" x2="38" y2="8" stroke="#F5B64E" stroke-width="1.8" stroke-linecap="round"/>
                <path d="M23 5 Q21 2 24 0" fill="none" stroke="#FFF7E8" stroke-width="1.2" opacity="0.7"/>`
             : '';
-    return `<svg width="40" height="40" viewBox="0 0 48 48" class="shrink-0 rounded-lg" style="background:radial-gradient(circle at 50% 42%,rgba(44,64,104,0.7),rgba(11,17,32,0.95));border:1px solid rgba(245,182,78,0.28)" aria-hidden="true">
+    return `<svg viewBox="0 0 48 48" aria-hidden="true">
       ${extra}
       <line x1="17" y1="31" x2="10" y2="41" stroke="#8FA2C2" stroke-width="2" stroke-linecap="round"/>
       <line x1="31" y1="31" x2="38" y2="41" stroke="#8FA2C2" stroke-width="2" stroke-linecap="round"/>
@@ -3178,142 +3126,67 @@ export function initLanderGame(root: HTMLElement) {
 
   // --- Breckenridge Hangar (Chassis, Co-Pilots, Cosmetics & Discovery Codex) ---
   function showShop(statusMsg = '') {
-    const tabBtn = (id: typeof activeShopTab, label: string) => {
-      const active = activeShopTab === id;
-      return `<button data-shop-tab="${id}" class="px-3 py-1.5 font-mono text-xs cursor-pointer rounded-full transition-colors" style="${
-        active
-          ? 'background:linear-gradient(100deg,#E28743,#F5B64E);color:#16100A;font-weight:700;'
-          : 'background:rgba(16,25,44,0.8);color:#C4D1E6;border:1px solid rgba(166,184,212,0.25);'
-      }">${label}</button>`;
-    };
+    const tab = (id: typeof activeShopTab, label: string) =>
+      `<button data-shop-tab="${id}" aria-pressed="${activeShopTab === id}">${label}</button>`;
 
-    let bodyHtml = '';
+    let body = '';
     if (activeShopTab === 'chassis') {
-      bodyHtml = CHASSIS_LIST.map((ch) => {
-        const owned = meta.ownedChassis.includes(ch.id);
-        const equipped = meta.chassis === ch.id;
-        const canAfford = stardust >= ch.price;
-        const action = equipped
-          ? `<span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full" style="color:#74EC98;background:rgba(116,236,152,0.12);border:1px solid rgba(116,236,152,0.35)">active</span>`
-          : owned
-            ? `<button data-shop="equip:chassis:${ch.id}" class="hangar-pill px-3 py-1.5 cursor-pointer">equip</button>`
-            : `<button data-shop="buy:chassis:${ch.id}" class="hangar-pill ${canAfford ? 'hangar-pill--accent' : ''} px-3 py-1.5 cursor-pointer" style="${canAfford ? '' : 'color:#B5C5DF;border-color:rgba(166,184,212,0.3)'}">${canAfford ? '✨' : '🔒 ✨'} ${ch.price}</button>`;
-        return `
-          <div class="py-2 border-b last:border-b-0 flex items-center justify-between gap-3" style="border-color:rgba(166,184,212,0.16)">
-            <div class="flex items-center gap-2.5 min-w-0 text-left">
-              ${chassisThumbSvg(ch.id)}
-              <div class="min-w-0">
-                <div class="font-display font-semibold text-sm leading-tight" style="color:#FFF7E8">${ch.name} <span class="font-mono text-[10px]" style="color:#F5B64E">· ${ch.tag}</span></div>
-                <div class="text-[11px] mt-0.5 leading-snug" style="color:#B5C5DF">${ch.blurb}</div>
-                <div class="font-mono text-[10.5px] mt-0.5" style="color:#74EC98">${ch.perks}</div>
-              </div>
-            </div>
-            <div class="shrink-0">${action}</div>
-          </div>`;
-      }).join('');
+      body = `<div class="deck__rows">${CHASSIS_LIST.map((ch) => shopRowHtml({
+        kind: 'chassis', id: ch.id, name: ch.name, price: ch.price, stardust,
+        art: chassisThumbSvg(ch.id), about: ch.blurb, perk: ch.perks,
+        owned: meta.ownedChassis.includes(ch.id), equipped: meta.chassis === ch.id,
+      })).join('')}</div>`;
     } else if (activeShopTab === 'charms') {
-      bodyHtml = CHARM_LIST.map((cm) => {
-        const owned = meta.ownedCharms.includes(cm.id);
-        const equipped = meta.charm === cm.id;
-        const canAfford = stardust >= cm.price;
-        const action = equipped
-          ? `<span class="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full" style="color:#74EC98;background:rgba(116,236,152,0.12);border:1px solid rgba(116,236,152,0.35)">on board</span>`
-          : owned
-            ? `<button data-shop="equip:charm:${cm.id}" class="hangar-pill px-3 py-1.5 cursor-pointer">bring</button>`
-            : `<button data-shop="buy:charm:${cm.id}" class="hangar-pill ${canAfford ? 'hangar-pill--accent' : ''} px-3 py-1.5 cursor-pointer" style="${canAfford ? '' : 'opacity:0.52'}">✨ ${cm.price}</button>`;
-        return `
-          <div class="py-2.5 border-b last:border-b-0 flex items-center justify-between gap-3" style="border-color:rgba(166,184,212,0.16)">
-            <div class="text-left min-w-0">
-              <div class="font-display font-semibold text-sm" style="color:#FFF7E8">${cm.icon} ${cm.name}</div>
-              <div class="text-xs mt-0.5" style="color:#B5C5DF">${cm.blurb}</div>
-              <div class="font-mono text-[11px] mt-1" style="color:#74EC98">${cm.perk}</div>
-            </div>
-            <div class="shrink-0">${action}</div>
-          </div>`;
-      }).join('');
+      body = `<div class="deck__rows">${CHARM_LIST.map((cm) => shopRowHtml({
+        kind: 'charm', id: cm.id, name: `${cm.icon} ${cm.name}`, price: cm.price, stardust,
+        about: cm.blurb, perk: cm.perk,
+        owned: meta.ownedCharms.includes(cm.id), equipped: meta.charm === cm.id,
+      })).join('')}</div>`;
     } else if (activeShopTab === 'cosmetics') {
-      bodyHtml = `
-        <p class="mission-kicker mb-1">ship paint</p>
-        ${PAINTS.map((p) => shopItemHtml('paint', p.id, p.name, p.price, `linear-gradient(135deg,${p.hullTop},${p.hullBot})`, cosmetics)).join('')}
-        <p class="mission-kicker mt-4 mb-1">thruster trail</p>
-        ${TRAILS.map((td) => shopItemHtml('trail', td.id, td.name, td.price, trailSwatch(td), cosmetics)).join('')}
-        <p class="mission-kicker mt-4 mb-1">sky theme</p>
-        ${SKIES.map((sk) => shopItemHtml('sky', sk.id, sk.name, sk.price, `linear-gradient(180deg,${sk.top},${sk.bot})`, cosmetics)).join('')}
-      `;
+      const row = (kind: 'paint' | 'trail' | 'sky', item: { id: string; name: string; price: number }, swatch: string) => shopRowHtml({
+        kind, id: item.id, name: item.name, price: item.price, stardust,
+        art: `<span class="deck__swatch" style="background:${swatch}"></span>`,
+        owned: cosmetics.owned.includes(item.id), equipped: cosmetics[kind] === item.id,
+      });
+      body = `
+        <h3>Ship paint</h3>
+        <div class="deck__rows">${PAINTS.map((p) => row('paint', p, `linear-gradient(135deg,${p.hullTop},${p.hullBot})`)).join('')}</div>
+        <h3>Thruster trail</h3>
+        <div class="deck__rows">${TRAILS.map((td) => row('trail', td, trailSwatch(td))).join('')}</div>
+        <h3>Sky</h3>
+        <div class="deck__rows">${SKIES.map((sk) => row('sky', sk, `linear-gradient(180deg,${sk.top},${sk.bot})`)).join('')}</div>`;
     } else {
-      const discUpg = meta.discoveredUpgrades.length;
-      const discSyn = meta.discoveredSynergies.length;
       const sRate = meta.totalLandings > 0 ? Math.round((meta.totalSRanks / meta.totalLandings) * 100) : 0;
-      bodyHtml = `
-        <div class="grid grid-cols-4 gap-1.5 mb-3 text-center font-mono text-[11px]">
-          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
-            <div style="color:#A6B8D4;font-size:9px">RUNS</div>
-            <div style="color:#FFF7E8;font-weight:700">${meta.totalRuns}</div>
-          </div>
-          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
-            <div style="color:#A6B8D4;font-size:9px">LANDINGS</div>
-            <div style="color:#74EC98;font-weight:700">${meta.totalLandings}</div>
-          </div>
-          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
-            <div style="color:#A6B8D4;font-size:9px">S-RANKS</div>
-            <div style="color:#F5B64E;font-weight:700">${meta.totalSRanks} (${sRate}%)</div>
-          </div>
-          <div class="p-1.5 rounded-lg border" style="background:rgba(10,16,30,0.75);border-color:rgba(166,184,212,0.2)">
-            <div style="color:#A6B8D4;font-size:9px">CONTRACTS</div>
-            <div style="color:#74EC98;font-weight:700">${meta.completedContracts}</div>
-          </div>
+      body = `
+        <div class="deck__facts">
+          <span>Runs<b>${meta.totalRuns}</b></span>
+          <span>Landings<b>${meta.totalLandings}</b></span>
+          <span>S ranks<b>${meta.totalSRanks} (${sRate}%)</b></span>
+          <span>Contracts<b>${meta.completedContracts}</b></span>
         </div>
-        <div class="font-mono text-xs mb-2 flex flex-wrap justify-between gap-2" style="color:#74EC98">
-          <span>MODULES DISCOVERED: ${discUpg} / ${UPGRADES.length}</span>
-          <span>SYNERGIES: ${discSyn} / ${UPGRADE_SYNERGIES.length}</span>
+        <h3>Upgrades found: ${meta.discoveredUpgrades.length} of ${UPGRADES.length}</h3>
+        <div class="deck__modules">
+          ${UPGRADES.map((u) => meta.discoveredUpgrades.includes(u.id)
+            ? `<span title="${u.name} (${RARITY[u.rarity].label})" style="--rarity:${RARITY[u.rarity].color}">${u.icon}</span>`
+            : '<span title="Not found yet"></span>').join('')}
         </div>
-        <div class="grid grid-cols-9 gap-1 mb-4">
-          ${UPGRADES.map((u) => {
-            const seen = meta.discoveredUpgrades.includes(u.id);
-            const rc = RARITY[u.rarity].color;
-            return `<div title="${seen ? `${u.name} (${RARITY[u.rarity].label})` : 'Undiscovered module'}"
-              class="flex items-center justify-center rounded text-sm"
-              style="height:28px;background:${seen ? 'rgba(255,248,232,0.12)' : 'rgba(10,16,30,0.6)'};border:1px solid ${seen ? rc : 'rgba(166,184,212,0.14)'};opacity:${seen ? 1 : 0.35};">
-              ${seen ? u.icon : '·'}
-            </div>`;
-          }).join('')}
-        </div>
-        <p class="mission-kicker mb-2">upgrade synergies</p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-left">
-          ${UPGRADE_SYNERGIES.map((s) => {
-            const seen = meta.discoveredSynergies.includes(s.id);
-            const u1 = UPGRADES.find((u) => u.id === s.requires[0]);
-            const u2 = UPGRADES.find((u) => u.id === s.requires[1]);
-            return `<div class="p-2 rounded-lg border" style="background:rgba(10,16,30,0.7);border-color:rgba(166,184,212,0.2);opacity:${seen ? 1 : 0.62}">
-              <div class="font-mono text-xs font-bold" style="color:${seen ? '#74EC98' : '#A6B8D4'}">${seen ? '⚡ ' : '🔒 '}${s.name}</div>
-              <div class="text-[11px] mt-0.5" style="color:#C4D1E6">${u1?.icon ?? ''} ${u1?.name ?? s.requires[0]} + ${u2?.icon ?? ''} ${u2?.name ?? s.requires[1]}</div>
-            </div>`;
-          }).join('')}
-        </div>
-      `;
+        <h3>Combos found: ${meta.discoveredSynergies.length} of ${UPGRADE_SYNERGIES.length}</h3>
+        <div class="deck__badges">
+          ${UPGRADE_SYNERGIES.map((s) => `<div class="${meta.discoveredSynergies.includes(s.id) ? '' : 'is-locked'}">
+            <b>${s.name}</b><small>${s.requires.map((id) => UPGRADES.find((u) => u.id === id)?.name ?? id).join(' + ')}</small>
+          </div>`).join('')}
+        </div>`;
     }
 
-    setOverlay(`
-      <div class="mission-ready text-center max-w-xl mx-auto flex flex-col" style="max-height:min(88vh,575px);">
-        <div class="shrink-0">
-          <div class="flex items-center justify-between gap-2">
-            <p class="mission-kicker">Breckenridge Orbital Hangar</p>
-            <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-full" style="background:rgba(245,182,78,0.16);color:#FFD470;border:1px solid rgba(245,182,78,0.42)">✨ ${stardust} stardust</span>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2.5 w-full">
-            ${tabBtn('chassis', '🚀 Chassis')}
-            ${tabBtn('charms', '⭐ Co-Pilots')}
-            ${tabBtn('cosmetics', '🎨 Cosmetics')}
-            ${tabBtn('codex', '📖 Codex')}
-          </div>
-          ${statusMsg ? `<p class="text-xs mt-2 font-mono" style="color:#F5B64E">${statusMsg}</p>` : ''}
-        </div>
-        <div class="mt-2.5 text-left flex-1 min-h-0 overflow-y-auto lander-scroll pr-1">${bodyHtml}</div>
-        <div class="shrink-0 pt-2.5 mt-2 border-t flex justify-center" style="border-color:rgba(166,184,212,0.18)">
-          <button data-action="menu" data-autofocus class="hangar-pill px-6 py-2 text-xs">Back</button>
-        </div>
+    setOverlay(`<div class="deck deck--hangar">
+      <div class="deck__top"><h2>Hangar</h2><span class="deck__purse">✨ ${stardust} stardust</span></div>
+      <div class="deck__tabs" role="group" aria-label="What to look at">
+        ${tab('chassis', 'Ships')}${tab('charms', 'Co-pilots')}${tab('cosmetics', 'Paint')}${tab('codex', 'Records')}
       </div>
-    `);
+      ${statusMsg ? `<p class="deck__level" role="status">${statusMsg}</p>` : ''}
+      <div class="deck__body" tabindex="0" aria-label="Hangar shelf">${body}</div>
+      <button data-action="menu" data-autofocus class="deck__go">Back</button>
+    </div>`);
   }
 
   function handleShopAction(spec: string) {
@@ -3323,7 +3196,7 @@ export function initLanderGame(root: HTMLElement) {
       if (!ch) return;
       if (verb === 'buy') {
         if (meta.ownedChassis.includes(ch.id)) return;
-        if (stardust < ch.price) { showShop(`Not enough stardust — ${ch.name} costs ✨${ch.price}.`); return; }
+        if (stardust < ch.price) { showShop(`${ch.name} costs ✨${ch.price}. Not enough stardust yet.`); return; }
         stardustAdd(-ch.price);
         meta.ownedChassis.push(ch.id);
         meta.chassis = ch.id;
@@ -3343,7 +3216,7 @@ export function initLanderGame(root: HTMLElement) {
       if (!cm) return;
       if (verb === 'buy') {
         if (meta.ownedCharms.includes(cm.id)) return;
-        if (stardust < cm.price) { showShop(`Not enough stardust — ${cm.name} costs ✨${cm.price}.`); return; }
+        if (stardust < cm.price) { showShop(`${cm.name} costs ✨${cm.price}. Not enough stardust yet.`); return; }
         stardustAdd(-cm.price);
         meta.ownedCharms.push(cm.id);
         meta.charm = cm.id;
@@ -3364,7 +3237,7 @@ export function initLanderGame(root: HTMLElement) {
     if (verb === 'buy') {
       if (cosmetics.owned.includes(id)) return;
       if (stardust < item.price) {
-        showShop(`Not enough stardust — that's ✨${item.price}.`);
+        showShop(`That one costs ✨${item.price}. Not enough stardust yet.`);
         return;
       }
       stardustAdd(-item.price);
@@ -3384,13 +3257,14 @@ export function initLanderGame(root: HTMLElement) {
   function showStartScreen() {
     state = 'start';
     music.stop();
+    resize();
     setOverlay(`
       <section class="launch">
         ${poster}
         <div class="launch-menu">
-          <h2>Moon<br><span>Lander</span></h2>
+          <h2>Get everybody<br> home.</h2>
           ${diffButtonsHtml(difficulty, bestFor)}
-          <button class="launch-play" data-action="restart" data-autofocus>Play <span aria-hidden="true">↗</span></button>
+          <button class="deck__go" data-action="restart" data-autofocus>Play <span aria-hidden="true">↗</span></button>
           <nav aria-label="Game options">
             <button data-action="daily">Daily</button>
             <button data-action="shop">Hangar</button>
@@ -3404,24 +3278,24 @@ export function initLanderGame(root: HTMLElement) {
 
   function showPilot() {
     const rk = rankForXp(meta.xp);
-    setOverlay(`<section class="mission-ready pilot-log">
+    setOverlay(`<section class="deck">
       <h2>${rk.current.title}</h2>
-      <p>${rk.next ? `${rk.intoRank} / ${rk.span} XP` : 'Max rank'} · ${stardust} stardust</p>
-      <p>${activeChassis().name} · ${activeCharm().name}</p>
-      <div class="pilot-options">
+      <p>${rk.next ? `${rk.intoRank} of ${rk.span} XP to ${rk.next.title}` : 'Top rank'} · ${stardust} stardust</p>
+      <p class="deck__small">Flying the ${activeChassis().name} with ${activeCharm().name}</p>
+      <div class="deck__menu">
         <button data-action="leaderboard">Leaderboard</button>
-        <button data-action="achievements">Badges (${ACHIEVEMENTS.filter(a => achievements[a.id]).length}/${ACHIEVEMENTS.length})</button>
+        <button data-action="achievements">Badges (${ACHIEVEMENTS.filter(a => achievements[a.id]).length} of ${ACHIEVEMENTS.length})</button>
         <button data-action="open-selfie">Pilot photo</button>
         <button data-action="shop">Hangar</button>
       </div>
       <h3>Contracts · ${meta.completedContracts} completed</h3>
-      ${meta.contracts.map(c => `<p>${c.title} · ${c.progress}/${c.target} · +${c.rewardDust}</p>`).join('')}
-      <button data-action="back-to-menu" class="mission-primary mt-5">Back</button>
+      ${meta.contracts.map(c => `<p>${c.title} · ${c.progress} of ${c.target} · +${c.rewardDust} stardust</p>`).join('')}
+      <button data-action="back-to-menu" class="deck__go">Back</button>
     </section>`);
   }
 
   function showLessonScreen() {
-    setOverlay(`<div class="max-w-md mx-auto">${flightLessonHtml(matchMedia('(pointer: coarse)').matches)}</div>`);
+    setOverlay(flightLessonHtml(matchMedia('(pointer: coarse)').matches));
   }
 
   function showSettings() {
@@ -3431,11 +3305,19 @@ export function initLanderGame(root: HTMLElement) {
     const musicParsed = parseInt(musicStored, 10);
     const sfxVolume = Math.max(0, Math.min(100, Number.isNaN(sfxParsed) ? 90 : sfxParsed));
     const musicVolume = Math.max(0, Math.min(100, Number.isNaN(musicParsed) ? 75 : musicParsed));
-    setOverlay(`<div class="mission-ready max-w-sm mx-auto"><p class="mission-kicker">flight settings</p><h2>Sound and controls</h2>
-      <label class="block mt-5 text-sm">Effects <button data-action="toggle-sfx" class="mission-link" style="float:right;margin:0">${sfxOn ? 'on' : 'off'}</button><input data-setting="sfx" type="range" min="0" max="100" value="${sfxVolume}" class="w-full mt-2" /></label>
-      <label class="block mt-5 text-sm">Music <button data-action="toggle-music" class="mission-link" style="float:right;margin:0">${musicOn ? 'on' : 'off'}</button><input data-setting="music" type="range" min="0" max="100" value="${musicVolume}" class="w-full mt-2" /></label>
-      <p class="text-xs mt-5" style="color:#ded0b9">${matchMedia('(pointer: coarse)').matches ? `Touch layout: ${touchLayout}.` : 'Keyboard: ← → rotate · Space / ↑ thrust · P pauses.'}</p>
-      <button data-action="close-settings" data-autofocus class="mission-primary mt-5">done</button></div>`);
+    const slider = (id: 'sfx' | 'music', label: string, on: boolean, volume: number) => `
+      <div class="deck__slider">
+        <label for="lander-${id}">${label}</label>
+        <button data-action="toggle-${id}" aria-pressed="${on}" aria-label="${label} ${on ? 'on' : 'off'}">${on ? 'On' : 'Off'}</button>
+        <input id="lander-${id}" data-setting="${id}" type="range" min="0" max="100" value="${volume}" />
+      </div>`;
+    setOverlay(`<div class="deck">
+      <h2>Sound and controls</h2>
+      ${slider('sfx', 'Effects', sfxOn, sfxVolume)}
+      ${slider('music', 'Music', musicOn, musicVolume)}
+      <p class="deck__small">${matchMedia('(pointer: coarse)').matches ? `Thumb buttons: ${touchLayout} layout.` : '← → rotate · Space or ↑ thrust · P pauses'}</p>
+      <button data-action="close-settings" data-autofocus class="deck__go">Done</button>
+    </div>`);
     overlayContent.querySelectorAll<HTMLInputElement>('[data-setting]').forEach((input) => input.addEventListener('input', () => {
       const volume = parseInt(input.value, 10) / 100;
       if (input.dataset.setting === 'sfx') { audio.setVolume(volume); try { localStorage.setItem('lander-sfx-vol', input.value); } catch {} }
@@ -3444,28 +3326,19 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   async function openSelfieCapture() {
-    setOverlay(`
-      <div class="text-center max-w-sm mx-auto">
-        <p class="badge badge-signal">pilot selfie</p>
-        <h2 class="font-display text-xl font-semibold mt-2">Center your face</h2>
-        <video
-          data-selfie-video autoplay playsinline muted
-          class="mx-auto mt-4 block rounded-full object-cover border-2"
-          style="width:220px;height:220px;border-color:var(--color-accent);transform:scaleX(-1);"
-        ></video>
-        <p class="text-xs text-muted mt-3" data-selfie-status>Requesting camera access…</p>
-        <div class="flex items-center justify-center gap-3 mt-4">
-          <button data-action="snap-selfie" class="tile px-5 py-2 cursor-pointer font-mono badge-signal" disabled>Snap</button>
-          <button data-action="cancel-selfie" class="tile px-5 py-2 cursor-pointer font-mono">Cancel</button>
-        </div>
-      </div>
-    `);
+    setOverlay(`<div class="deck">
+      <h2>Center your face</h2>
+      <video data-selfie-video autoplay playsinline muted></video>
+      <p class="deck__small" data-selfie-status role="status">Asking to use your camera…</p>
+      <button data-action="snap-selfie" class="deck__go" disabled>Snap</button>
+      <div class="deck__links deck__links--end"><button data-action="cancel-selfie">Cancel</button></div>
+    </div>`);
     const video = overlayContent.querySelector('[data-selfie-video]') as HTMLVideoElement | null;
     const status = overlayContent.querySelector('[data-selfie-status]') as HTMLElement | null;
     const snapBtn = overlayContent.querySelector('[data-action="snap-selfie"]') as HTMLButtonElement | null;
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      if (status) status.textContent = "Camera not supported on this device — you'll fly with the default helmet icon.";
+      if (status) status.textContent = "No camera on this device. You'll fly with the plain helmet.";
       return;
     }
     try {
@@ -3479,7 +3352,7 @@ export function initLanderGame(root: HTMLElement) {
       if (status) status.textContent = 'Center your face in the circle, then snap.';
       if (snapBtn) snapBtn.disabled = false;
     } catch (e) {
-      if (status) status.textContent = "Camera unavailable or denied — you'll fly with the default helmet icon.";
+      if (status) status.textContent = "The camera is off or blocked. You'll fly with the plain helmet.";
     }
   }
 
@@ -4198,7 +4071,7 @@ export function initLanderGame(root: HTMLElement) {
       ctx.stroke();
       ctx.setLineDash([]);
       const spd = approach.landing.totalSpeed;
-      ctx.font = `${Math.round(12 * textScale)}px "JetBrains Mono Variable", monospace`;
+      ctx.font = `${Math.round(12 * textScale)}px "Overpass Variable", system-ui, sans-serif`;
       ctx.textAlign = 'left';
       ctx.fillStyle = spd < approach.limit ? '#74efbf' : '#ff8657';
       ctx.fillText(`${Math.round(spd)} u/s`, ship.x + 14 * S, ship.y);
@@ -4254,7 +4127,7 @@ export function initLanderGame(root: HTMLElement) {
       ctx.textAlign = 'center';
       const y = height < 360 ? height - 60 : 128;
       ctx.fillStyle = 'rgba(9,19,38,.84)';
-      ctx.font = '700 15px "Space Grotesk Variable", system-ui, sans-serif';
+      ctx.font = '700 15px "Overpass Variable", system-ui, sans-serif';
       const bw = Math.min(width - 20, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 36);
       ctx.fillRect(width / 2 - bw / 2, y - 24, bw, 56);
       ctx.fillStyle = '#FFBE3D';
@@ -4287,7 +4160,7 @@ export function initLanderGame(root: HTMLElement) {
       vg.addColorStop(1, 'rgba(123, 167, 199, 0.16)');
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, width, height);
-      ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
+      ctx.font = `${Math.max(11, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
       ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(123, 167, 199, 0.9)';
       ctx.fillText('⌛ chrono', width - 12, height - (hasTouchControls ? 116 : 12));
@@ -4297,7 +4170,7 @@ export function initLanderGame(root: HTMLElement) {
     // §7 Valkyrie Autopilot OSD text (screen-space, clear of .flight-panel)
     if (valkyrieActive) {
       ctx.save();
-      ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
+      ctx.font = `${Math.max(11, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(94, 214, 214, 0.9)';
       ctx.fillText('🤖 autopilot engaged', width / 2, 122);
@@ -4311,7 +4184,7 @@ export function initLanderGame(root: HTMLElement) {
       if (mag > 1.5) {
         const arrows = (w > 0 ? '→' : '←').repeat(Math.min(3, Math.max(1, Math.round(mag / 12))));
         ctx.save();
-        ctx.font = `${Math.max(11, Math.round(width / 68))}px "JetBrains Mono Variable", monospace`;
+        ctx.font = `${Math.max(11, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(185,164,128,0.85)';
         ctx.fillText(`wind ${arrows}`, width / 2, 104);
@@ -4337,7 +4210,7 @@ export function initLanderGame(root: HTMLElement) {
 
       if (tags.length) {
         ctx.textAlign = 'left';
-        ctx.font = `600 10px "JetBrains Mono Variable", monospace`;
+        ctx.font = `600 10px "Overpass Variable", system-ui, sans-serif`;
         const tagLine = tags.join(' · ');
         const tw = ctx.measureText(tagLine).width + 16;
         ctx.fillStyle = 'rgba(12, 18, 36, 0.78)';
@@ -4405,11 +4278,11 @@ export function initLanderGame(root: HTMLElement) {
       const alpha = Math.min(1, toast.t / 0.5) * Math.min(1, (4.4 - toast.t) * 2.4);
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.95;
-      ctx.font = `${Math.max(12, Math.round(width / 60))}px "JetBrains Mono Variable", monospace`;
+      ctx.font = `${Math.max(12, Math.round(width / 60))}px "Overpass Variable", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       let tw = ctx.measureText(toast.text).width;
       if (tw > width - 40) { // long contract names on a phone
-        ctx.font = `${Math.floor(12 * (width - 40) / tw)}px "JetBrains Mono Variable", monospace`;
+        ctx.font = `${Math.floor(12 * (width - 40) / tw)}px "Overpass Variable", system-ui, sans-serif`;
         tw = ctx.measureText(toast.text).width;
       }
       const ty = (height < 360 ? height - 64 : 134) + i * (Math.max(12, Math.round(width / 60)) + 16);

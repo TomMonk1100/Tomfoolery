@@ -394,7 +394,7 @@ export function drawSignalRelays(
     c.stroke();
 
     // Subtle label pill
-    c.font = '600 9px "JetBrains Mono Variable", monospace';
+    c.font = '600 9px "Overpass Variable", system-ui, sans-serif';
     c.textAlign = 'center';
     c.fillStyle = 'rgba(244, 235, 218, 0.85)';
     c.fillText('RELAY', 0, -r.radius - 7);
