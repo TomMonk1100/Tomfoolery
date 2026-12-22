@@ -1,0 +1,90 @@
+---
+/**
+ * Photos of cards, dealt onto the table a hand at a time. Without scripts every
+ * print is simply laid out.
+ */
+import type { CardPhoto } from '../data/card-photos';
+
+interface Props {
+  photos: readonly CardPhoto[];
+}
+
+const { photos } = Astro.props;
+---
+
+<section class="in-hand tabletop full-bleed" aria-labelledby="in-hand-heading" data-in-hand>
+  <div class="site-container">
+    <h2 class="giant giant--l" id="in-hand-heading">In hand</h2>
+    <p class="in-hand__lede">{photos.length} photos of cards from the collection, held up to the light.</p>
+
+    <div class="in-hand__bar" data-hand-bar hidden>
+      <button type="button" class="btn btn--yellow" data-hand-more>Deal more</button>
+      <button type="button" class="btn btn--white" data-hand-back>Last hand</button>
+      <button type="button" class="btn btn--orange" data-hand-shuffle>Shuffle</button>
+      <button type="button" class="btn btn--white" data-hand-all aria-pressed="false">Lay them all out</button>
+      <p class="in-hand__count" data-hand-count aria-live="polite"></p>
+    </div>
+
+    <ul class="in-hand__spread" data-hand-spread>
+      {photos.map((photo, index) => (
+        <li>
+          <figure class="polaroid">
+            <button type="button" class="in-hand__print" data-hand-open={index} aria-label={`Open photo: ${photo.caption}`}>
+              <img
+                src={photo.src}
+                srcset={photo.srcset}
+                sizes="(min-width: 900px) 13rem, 44vw"
+                width={photo.width}
+                height={photo.height}
+                alt={photo.alt}
+                loading="lazy"
+                decoding="async"
+              />
+            </button>
+            <figcaption>{photo.caption}</figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
+    <p class="in-hand__again" data-hand-again hidden><button type="button" class="btn btn--yellow" data-hand-more>Deal more</button></p>
+  </div>
+</section>
+
+<style is:global>
+  .in-hand { margin-top: clamp(5rem, 10vw, 9rem); padding-block: clamp(2.8rem, 6vw, 5rem); }
+  .in-hand__lede { max-width: 34rem; margin: 0.7rem 0 0; color: #FFF1D2; font-size: 1.18rem; font-weight: 650; text-shadow: 0 1px 3px rgba(24, 6, 4, 0.8); }
+  .in-hand__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin-top: 1.4rem; }
+  .in-hand__bar[hidden], .in-hand__again[hidden] { display: none; }
+  .in-hand__count { margin: 0 0 0 0.4rem; color: #FFF1D2; font-weight: 750; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(24, 6, 4, 0.8); }
+  .in-hand__again { display: flex; justify-content: center; margin: 1.6rem 0 0; }
+
+  .in-hand__spread { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem 0.9rem; margin: 1.8rem 0 0; padding: 0; list-style: none; }
+  .in-hand__spread li { rotate: -2deg; }
+  .in-hand__spread li:nth-child(3n + 2) { rotate: 1.6deg; translate: 0 0.4rem; }
+  .in-hand__spread li:nth-child(3n) { rotate: -0.6deg; }
+  .in-hand__spread li:nth-child(4n) { rotate: 2.4deg; }
+  .in-hand__spread li[hidden] { display: none; }
+  .in-hand .polaroid { padding: 0.45rem 0.45rem 0; transition: translate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 320ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .in-hand .polaroid figcaption { min-height: 3.3em; padding: 0.5rem 0.1rem; font-size: 1rem; line-height: 1.15; text-align: center; }
+  .in-hand__print { display: block; width: 100%; padding: 0; background: #CDBF9F; border: 0; cursor: zoom-in; }
+  .in-hand__print img { aspect-ratio: 3 / 4; object-fit: cover; }
+  .in-hand li:hover, .in-hand li:focus-within { position: relative; z-index: 1; }
+  .in-hand li:hover .polaroid, .in-hand li:focus-within .polaroid { translate: 0 -0.45rem; rotate: -1.4deg; scale: 1.05; }
+
+  .in-hand li.is-dealt { animation: hand-deal 460ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards; animation-delay: calc(var(--n) * 45ms); }
+  @keyframes hand-deal { from { opacity: 0; translate: 3rem -5rem; rotate: 16deg; scale: 1.12; } }
+
+  @media (min-width: 640px) { .in-hand__spread { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem 1.4rem; } }
+  @media (min-width: 900px) { .in-hand__spread { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @media (min-width: 900px) { .in-hand .polaroid { padding: 0.6rem 0.6rem 0; } }
+
+  /* Everything at once: smaller, so it stays a manageable scroll. */
+  .in-hand.is-all .in-hand__spread { grid-template-columns: repeat(auto-fill, minmax(6.6rem, 1fr)); gap: 1rem 0.7rem; }
+  .in-hand.is-all .polaroid { padding: 0.3rem 0.3rem 0; }
+  .in-hand.is-all .polaroid figcaption { font-size: 0.9rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .in-hand li.is-dealt { animation: none; }
+    .in-hand .polaroid { transition: none; }
+  }
+</style>
