@@ -61,8 +61,14 @@ export function mountCups(root: HTMLElement): (() => void) | null {
       cup.classList.toggle('is-big', spot.big);
       cup.style.gridColumn = `${spot.col} / span ${spot.big ? 4 : 2}`;
       cup.style.gridRow = `${spot.row} / span ${spot.big ? 2 : 1}`;
+      // A caption at the end of a row hangs inward, so the counter doesn't cut it off.
+      const edge = spot.col === 1 ? 'left' : spot.col + (spot.big ? 4 : 2) > cols * 2 ? 'right' : '';
+      if (edge) cup.dataset.edge = edge;
+      else delete cup.dataset.edge;
     });
     viewer.setOrder(kept);
+    // Nothing to step to from a cup on its own.
+    dialog.toggleAttribute('data-single', kept.length === 1);
 
     if (more) {
       const waiting = kept.length - shown.length;

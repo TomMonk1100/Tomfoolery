@@ -1,5 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
+import path from 'node:path';
+import sharp from 'sharp';
 import Layout from '../../layouts/Layout.astro';
 import Cutout from '../../components/Cutout.astro';
 import PhotoViewer from '../../components/PhotoViewer.astro';
@@ -11,6 +13,14 @@ import photos from '../../data/snoopyPhotos.json';
 const latest = photos[0];
 const first = photos[photos.length - 1];
 const viewerItems = photos.map(({ src, alt, width, height }) => ({ src, alt, caption: alt, width, height }));
+
+/** A thumbnail of each thumbnail, a few hundred bytes, to stand in until the print arrives. */
+const sketches = await Promise.all(
+  photos.map(async ({ thumbnail }) => {
+    const tiny = await sharp(path.join(process.cwd(), 'public', thumbnail)).resize(24).webp({ quality: 40 }).toBuffer();
+    return `data:image/webp;base64,${tiny.toString('base64')}`;
+  }),
+);
 
 /** The parade down Main Street, cut from the drawings themselves. */
 const cut = (name: string) => `/images/cutouts/snoopy-${name}.webp`;
@@ -69,7 +79,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
       ]}
       x={0.045}
       w={0.91}
-      y={0.225}
+      y={0.198}
       yPhone={0.165}
       rise={0.8}
       risePhone={0.8}
@@ -139,7 +149,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
             <button
               type="button"
               class="print"
-              style={`--r:${(photo.width / photo.height).toFixed(3)};--turn:${((index * 37) % 7 - 3) * 0.42}deg`}
+              style={`--r:${(photo.width / photo.height).toFixed(3)};--turn:${((index * 37) % 7 - 3) * 0.42}deg;--sketch:url(${sketches[index]})`}
               data-gallery-open={index}
               aria-label={`Open drawing ${index + 1} of ${photos.length}: ${photo.alt}`}
             >
@@ -287,6 +297,14 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
     const wall = root.querySelector<HTMLElement>('[data-gallery]');
     const resize = wall ? mountPrintRows(wall, prints) : null;
 
+    // Fetch prints a couple of screens ahead, so a fast scroll finds them there.
+    const ahead = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.querySelector('img')?.setAttribute('loading', 'eager');
+      ahead.unobserve(entry.target);
+    }), { rootMargin: '200% 0px' });
+    prints.forEach((print) => ahead.observe(print));
+
     prints.forEach((print) => {
       const image = print.querySelector('img');
       if (!image) return;
@@ -297,6 +315,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
 
     cleanup = () => {
       resize?.();
+      ahead.disconnect();
       controller.abort();
       viewer.destroy();
     };
@@ -356,9 +375,9 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
     transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
   }
 
-  /* Until the photograph arrives, the print is a blank page of cream paper. */
+  /* Until the photograph arrives, the print shows it soft, as if still developing. */
   .print img { width: 100%; aspect-ratio: var(--r); height: auto; display: block; object-fit: cover; opacity: 0; transition: opacity 420ms ease; background: none; }
-  .print { background: radial-gradient(90% 80% at 30% 20%, #FFFDF4, #EFE4CC); box-sizing: border-box; }
+  .print { background: var(--sketch) center / cover content-box no-repeat, #FFFDF6; box-sizing: border-box; }
   .print.is-in img { opacity: 1; }
   @media (scripting: none) { .print img { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .print img { transition: none; } }

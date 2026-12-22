@@ -58,11 +58,13 @@ const firstPhoto = photos[0];
           />
           <img class="flipbook__img flipbook__hold" data-flipbook-hold src={firstPhoto.thumbnail} alt="" aria-hidden="true" draggable="false" />
         </span>
+        <span class="flipbook__cast" data-flipbook-cast aria-hidden="true"></span>
         <span class="flipbook__leaf" data-flipbook-leaf aria-hidden="true">
           <span class="flipbook__face flipbook__page">
             <img class="flipbook__img" data-flipbook-turn src={firstPhoto.thumbnail} alt="" draggable="false" />
+            <span class="flipbook__shade" data-flipbook-shade></span>
           </span>
-          <span class="flipbook__face flipbook__face--back"></span>
+          <span class="flipbook__face flipbook__face--back"><span class="flipbook__shade" data-flipbook-shade></span></span>
         </span>
       </div>
 
@@ -109,6 +111,8 @@ const firstPhoto = photos[0];
     const turn = root.querySelector<HTMLImageElement>('[data-flipbook-turn]');
     const leaf = root.querySelector<HTMLElement>('[data-flipbook-leaf]');
     const hold = root.querySelector<HTMLImageElement>('[data-flipbook-hold]');
+    const cast = root.querySelector<HTMLElement>('[data-flipbook-cast]');
+    const shades = Array.from(root.querySelectorAll<HTMLElement>('[data-flipbook-shade]'));
     const counter = root.querySelector<HTMLElement>('[data-flipbook-counter]');
     const caption = root.querySelector<HTMLElement>('[data-flipbook-caption]');
     const playBtn = root.querySelector<HTMLButtonElement>('[data-flipbook-play]');
@@ -209,17 +213,23 @@ const firstPhoto = photos[0];
       const old = img.currentSrc || img.src;
       // On a narrow book there is no left page: the leaf lifts away instead.
       const spread = window.matchMedia('(min-width: 800px)').matches;
-      // Animating opacity would flatten the leaf and show the drawing through its back.
-      const flat = spread ? { rotate: 'y 0deg' } : { rotate: 'y 0deg', opacity: 1 };
-      const over = spread ? { rotate: 'y -180deg' } : { rotate: 'y -105deg', opacity: 0 };
+      // No opacity here: it would flatten the leaf and show the drawing through its back.
+      const flat = { rotate: 'y 0deg' };
+      const over = { rotate: spread ? 'y -180deg' : 'y -100deg' };
       turn.src = forward ? old : next.thumbnail;
       hold.src = old;
       hold.style.visibility = forward ? 'hidden' : 'visible';
       stage.classList.add('is-turning');
-      const swing = leaf.animate(forward ? [flat, over] : [over, flat], {
-        duration: isPlaying ? 200 : 520,
+      const timing: KeyframeAnimationOptions = {
+        duration: isPlaying ? 200 : 620,
         easing: 'cubic-bezier(0.45, 0.05, 0.4, 1)',
-      });
+      };
+      const swing = leaf.animate(forward ? [flat, over] : [over, flat], timing);
+      // The paper darkens as it stands up, and throws its shadow on the page beneath.
+      shades.forEach((shade) => shade.animate([{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], timing));
+      const near = { scale: '1 1', opacity: 0 };
+      const far = { scale: '0.25 1', opacity: 0 };
+      cast?.animate([forward ? near : far, { scale: '0.75 1', opacity: 1, offset: 0.4 }, forward ? far : near], timing);
       swing.onfinish = () => {
         hold.style.visibility = 'hidden';
         stage.classList.remove('is-turning');
@@ -325,6 +335,9 @@ const firstPhoto = photos[0];
       setFrame(targetIndex, { playSound: true, velocity });
     };
 
+    let dragStartY = 0;
+    let byTouch = false;
+
     const onStagePointerDown = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (total <= 1) return;
@@ -332,6 +345,8 @@ const firstPhoto = photos[0];
       isDragging = true;
       activePointerId = e.pointerId;
       dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      byTouch = e.pointerType === 'touch';
       dragStartIndex = currentIndex;
       lastStepTime = performance.now();
       stage.classList.add('is-dragging');
@@ -344,6 +359,8 @@ const firstPhoto = photos[0];
 
     const onStagePointerMove = (e: PointerEvent) => {
       if (!isDragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      // A finger swipes one page at a time (below); a mouse drags through the book.
+      if (byTouch) return;
       const dx = e.clientX - dragStartX;
       const pxPerFrame = Math.max(10, Math.min(20, stage.clientWidth / Math.min(total, 26)));
       const frameDelta = Math.round(dx / pxPerFrame);
@@ -362,6 +379,10 @@ const firstPhoto = photos[0];
     const endDrag = (e: PointerEvent) => {
       if (!isDragging) return;
       if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      const dx = e.clientX - dragStartX;
+      if (byTouch && e.type === 'pointerup' && Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(e.clientY - dragStartY)) {
+        setFrame(currentIndex + (dx < 0 ? 1 : -1), { playSound: true, velocity: 0.9 });
+      }
       isDragging = false;
       stage.classList.remove('is-dragging');
       if (activePointerId !== null) {
@@ -534,7 +555,9 @@ const firstPhoto = photos[0];
   .flipbook__leaf { position: absolute; inset: 0; opacity: 0; transform-origin: 0 50%; transform-style: preserve-3d; pointer-events: none; }
   .flipbook__stage.is-turning .flipbook__leaf { opacity: 1; }
   .flipbook__face { position: absolute; inset: 0; backface-visibility: hidden; }
-  .flipbook__face--back { rotate: y 180deg; border-radius: 0.6rem 0 0 0.6rem; box-shadow: inset -2.5rem 0 2.5rem -1.5rem rgba(70, 44, 16, 0.35); }
+  .flipbook__shade { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, rgba(50, 30, 8, 0.5), rgba(50, 30, 8, 0.08) 30%, rgba(255, 255, 255, 0.3) 72%, rgba(50, 30, 8, 0.28)); opacity: 0; }
+  .flipbook__cast { position: absolute; inset: 0; transform-origin: 0 50%; background: linear-gradient(90deg, rgba(40, 22, 4, 0.08), rgba(40, 22, 4, 0.4) 88%, transparent); opacity: 0; pointer-events: none; }
+  .flipbook__face--back { rotate: y 180deg; border-radius: 0.6rem 0 0 0.6rem; box-shadow: inset -2.5rem 0 2.5rem -1.5rem rgba(70, 44, 16, 0.35), inset 3px 0 0 #FFFDF6; }
 
   /* Phone: one page at a time, bound down the left side. */
   .flipbook__spine {

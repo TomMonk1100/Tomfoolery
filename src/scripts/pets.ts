@@ -15,14 +15,16 @@ const NOTES = {
 type Pet = keyof typeof NOTES;
 
 export function mountPets(root: HTMLElement, signal: AbortSignal): void {
-  const says = root.querySelector<HTMLElement>('[data-pet-says]');
   const dispatch = root.querySelector<HTMLElement>('[data-pet-dispatch]');
   const seen: Record<Pet, number> = { scout: 0, theo: 0 };
   let hush = 0;
 
   /** The bubble stands over whoever is talking and stays inside the painting's window. */
   function speak(button: HTMLElement, text: string) {
+    // Each pair of pets, outside and on the rug, has its own bubble beside it.
+    const says = button.parentElement?.querySelector<HTMLElement>(':scope > [data-pet-says]');
     if (!says) return;
+    root.querySelectorAll<HTMLElement>('[data-pet-says]').forEach((other) => { other.hidden = true; });
     const frame = says.parentElement!;
     const stage = frame.parentElement!.getBoundingClientRect();
     const box = button.getBoundingClientRect();
