@@ -34,9 +34,9 @@ const d = entry.data as Record<string, any>;
 
 const SECTIONS: Record<NoteCollection, { label: string; back: string; place: PlaceId; socialAlt: string; y: number; rise: number; left: number; room: number }> = {
   // `left` and `room` are the stretch of sky a title can use without a tree or a tower swallowing it
-  now: { label: 'Now', back: 'Right now', place: 'lake', y: 0.487, rise: 0.68, left: 0.04, room: 0.92, socialAlt: 'The Tomfoolery Now journal, a current field note from Texas.' },
-  pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', y: 0.51, rise: 0.68, left: 0.04, room: 0.76, socialAlt: 'The Tomfoolery Pokémon collection, arranged like a warm editorial binder.' },
-  art: { label: 'Art', back: 'The sketchbook', place: 'town', y: 0.225, rise: 1.24, left: 0.04, room: 0.92, socialAlt: 'The Tomfoolery art shelf, gathering hand-drawn work and visual experiments.' },
+  now: { label: 'Now', back: 'Right now', place: 'lake', y: 0.487, rise: 0.68, left: 0.04, room: 0.92, socialAlt: 'Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
+  pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', y: 0.51, rise: 0.68, left: 0.04, room: 0.76, socialAlt: 'Pokémon in giant letters over a Texas ranch, with cards held up out of the grass.' },
+  art: { label: 'Art', back: 'The sketchbook', place: 'town', y: 0.225, rise: 1.24, left: 0.04, room: 0.92, socialAlt: 'Tom’s own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy.' },
 };
 const section = SECTIONS[collection];
 
@@ -133,7 +133,7 @@ const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em)
 <Layout
   title={`${d.title} — Tomfoolery`}
   description={description}
-  image={`/images/social/${collection}.png`}
+  image={`/images/social/${collection}.jpg`}
   imageAlt={section.socialAlt}
   contentType="article"
   publishedTime={d.datePublished ?? d.date ?? d.dateAcquired}

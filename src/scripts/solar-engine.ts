@@ -603,13 +603,9 @@ export function applySolarTokens(
   palette: SolarPalette
 ): void {
   const style = root.style;
-  style.setProperty('--solar-altitude', String(state.altitude));
-  style.setProperty('--solar-azimuth', `${state.azimuth}deg`);
   style.setProperty('--shadow-x', `${state.shadowX}px`);
   style.setProperty('--shadow-y', `${state.shadowY}px`);
   style.setProperty('--shadow-blur', `${state.shadowBlur}px`);
-  style.setProperty('--sun-beam-angle', `${state.beamAngle}deg`);
-  style.setProperty('--sun-beam-opacity', String(state.beamOpacity));
 
   style.setProperty('--color-canvas', palette.canvas);
   style.setProperty('--color-surface', palette.surface);

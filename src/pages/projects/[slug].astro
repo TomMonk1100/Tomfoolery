@@ -52,8 +52,8 @@ function fmt(date: Date) {
 <Layout
   title={`${d.title} — Tomfoolery`}
   description={d.summary}
-  image="/images/social/projects.png"
-  imageAlt="Pip's laboratory: a barn full of interactive experiments."
+  image="/images/social/projects.jpg"
+  imageAlt="Projects in giant letters above a red barn at night, with its lights on."
   contentType="article"
   publishedTime={d.date}
 >
@@ -124,7 +124,7 @@ function fmt(date: Date) {
           <Content />
         </div>
         {d.tomNote && (
-          <aside class="sticky" aria-label="Tom's note in the margin">
+          <aside class="postit margin-note" aria-label="Tom's note in the margin">
             <p>{d.tomNote}</p>
             <span>Tom</span>
           </aside>
@@ -235,9 +235,9 @@ function fmt(date: Date) {
 
   /* ---- Back outside ---- */
   .notes { position: relative; display: grid; grid-template-columns: minmax(12rem, 0.6fr) minmax(0, 41rem) minmax(0, 0.4fr); gap: 1.2rem clamp(1.5rem, 4vw, 4rem); align-items: start; margin-top: clamp(3rem, 6vw, 5rem); }
-  .sticky { grid-column: 1; grid-row: 2; justify-self: start; max-width: 17rem; padding: 1.3rem 1.3rem 1rem; color: #2B2013; background: linear-gradient(172deg, #FFE27A, #FFD24D); box-shadow: 0.1rem 0.9rem 1.2rem -0.5rem rgba(40, 24, 4, 0.5); rotate: -2.4deg; font: 500 1.16rem/1.36 var(--font-hand); }
-  .sticky span { display: block; margin-top: 0.5rem; font-weight: 700; }
-  .notes:has(.sticky) .prose { grid-row: span 2; }
+  .margin-note { grid-column: 1; grid-row: 2; justify-self: start; max-width: 17rem; rotate: -2.4deg; }
+  .margin-note span { display: block; margin-top: 0.5rem; font-weight: 700; }
+  .notes:has(.margin-note) .prose { grid-row: span 2; }
   .nearby { margin-top: clamp(3.5rem, 7vw, 6rem); }
   .nearby ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
 
@@ -248,7 +248,7 @@ function fmt(date: Date) {
     .wall__pip { width: 6.8rem; }
     .wall__head--solo .wall__side { min-height: 7.6rem; }
     .notes { grid-template-columns: 1fr; }
-    .notes .sticky { grid-column: auto; grid-row: auto; }
+    .notes .margin-note { grid-column: auto; grid-row: auto; }
   }
   @media (max-width: 40rem) {
     .wall {

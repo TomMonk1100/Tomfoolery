@@ -106,7 +106,7 @@ export class CelestialGuideOverlay {
     const drawPill = (x: number, y: number, text: string, accent = 'rgba(249,239,220,0.92)') => {
       if (x < 24 || x > camera.width - 24 || y < 20 || y > camera.height - 24) return;
       ctx.save();
-      ctx.font = '500 12px "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = '650 13px "Overpass Variable", sans-serif';
       const tw = ctx.measureText(text).width;
       const pw = tw + 16;
       const ph = 22;

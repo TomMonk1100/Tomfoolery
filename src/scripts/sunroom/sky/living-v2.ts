@@ -868,7 +868,7 @@ export class LivingBreckenridgeLayer {
       }
     }
 
-    // 11. Subtle pet/landmark speech bubble using Hearthwood tokens (zero system-ui!)
+    // 11. Subtle pet/landmark speech bubble
     if (state.speechBubble && state.speechBubble.alpha > 0.02) {
       const speech = state.speechBubble;
       const bp = speech.uv
@@ -880,7 +880,7 @@ export class LivingBreckenridgeLayer {
       if (isVisible) {
         ctx.save();
         ctx.globalAlpha = state.speechBubble.alpha;
-        ctx.font = '500 13px "Space Grotesk Variable", "Space Grotesk", "Inter Variable", sans-serif';
+        ctx.font = '650 14px "Overpass Variable", sans-serif';
         const tw = ctx.measureText(state.speechBubble.text).width;
         const pw = Math.min(camera.width - 32, tw + 24);
         const ph = 30;
