@@ -21,9 +21,9 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   imageAlt="Tom of the Past in giant letters over downtown Breckenridge at dusk, with a clock and a record for its O's."
 >
   <article data-vault>
-    <Place place="town" title="Tom of the Past" lines={['Tom of', 'the Past']} rounds={[{ kind: 'clock' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.225} yPhone={0.165} rise={0.8} risePhone={0.8} height="full">
+    <Place place="town" title="Tom of the Past" lines={['Tom of', 'the Past']} rounds={[{ kind: 'clock' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.14} yPhone={0.14} rise={0.8} risePhone={0.8} height="full">
       <Fragment slot="ground">
-        <RoadShield number={TWEET_TOTAL} words={['TEXAS', '']} plate="OLD TWEETS" x={0.2} y={0.94} post={5.4} />
+        <RoadShield number={TWEET_TOTAL} words={['TEXAS', '']} plate="OLD TWEETS" x={0.2} y={0.87} post={4.6} />
         <span class="reversing" aria-hidden="true"><img src="/images/rounds/car.webp" alt="" width="720" height="259" /><i></i><i></i></span>
       </Fragment>
     </Place>
@@ -37,9 +37,19 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
           <input id="vault-search" type="search" class="field" placeholder="Search tweets and blog posts" autocomplete="off" data-vault-search />
           <p class="desk__status" role="status" data-vault-status></p>
         </div>
-        <ul class="hits" data-vault-results></ul>
       </section>
     </div>
+
+    {/* What the search turns up is laid out on the table. */}
+    <section class="tabletop full-bleed found" aria-label="Search results" data-vault-table hidden>
+      <span class="place__edge place__edge--top" aria-hidden="true"></span>
+      <div class="site-container">
+        <ul class="found__posts" data-vault-posts></ul>
+        <ol class="years" data-vault-results></ol>
+        <button type="button" class="btn btn--white found__more" data-vault-more hidden></button>
+      </div>
+      <span class="place__edge" aria-hidden="true"></span>
+    </section>
 
     <a class="stargaze full-bleed" href="/archive/tweets">
       <span class="stargaze__sky" aria-hidden="true"></span>
@@ -132,7 +142,7 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
 
 <style>
   /* Everything here runs backwards. The car, too. */
-  .reversing { position: absolute; z-index: 2; bottom: 5.2%; left: 0; width: 15.5%; animation: reversing 46s linear infinite; }
+  .reversing { position: absolute; z-index: 2; bottom: max(5.2%, calc(var(--ft) + var(--fh) - 100cqh + 0.9rem)); left: 0; width: 15.5%; animation: reversing 46s linear infinite; }
   .reversing img { position: relative; display: block; width: 100%; height: auto; }
   .reversing::before { content: ""; position: absolute; right: -3%; bottom: -7%; left: -3%; height: 24%; background: radial-gradient(closest-side, rgba(10, 8, 26, 0.7), rgba(10, 8, 26, 0)); }
   .reversing i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; animation: whirl 1.5s linear infinite; }
@@ -143,15 +153,21 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   .desk { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(2.5rem, 5vw, 4.5rem); }
   .desk .field { width: 100%; margin-top: 0.9rem; }
   .desk__status { min-height: 1.6em; margin-top: 0.7rem; color: var(--color-muted); }
-  .hits { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
-  .hits:empty { display: none; }
-  .hits :global(li) { position: relative; padding: 0.95rem 1.1rem 0.8rem; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--color-line); }
-  .hits :global(a) { font-size: 1.12rem; font-weight: 800; line-height: 1.2; }
-  .hits :global(a::after) { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-  .hits :global(li:hover) { box-shadow: 0 0 0 2px var(--color-accent); }
-  .hits :global(span) { display: block; color: var(--color-muted); font-size: 0.92rem; }
-  .hits :global(p) { margin-top: 0.35rem; line-height: 1.42; overflow-wrap: anywhere; }
-  .hits :global(mark) { padding: 0 0.12em; color: #14161F; background: #FFD24D; border-radius: 0.2em; }
+  /* ---- What turned up ---- */
+  .found { margin-top: clamp(2rem, 4vw, 3rem); padding-block: clamp(4rem, 7vw, 6rem); overflow: clip; }
+  .found[hidden], .found__more[hidden] { display: none; }
+  .found__more { margin-top: 2rem; }
+  .found__posts { display: flex; flex-wrap: wrap; align-items: start; gap: 1.6rem 1.8rem; margin: 0 0 3rem; padding: 0; list-style: none; }
+  .found__posts:empty { display: none; }
+  .found__posts :global(li) { position: relative; flex: 1 1 19rem; max-width: min(100%, 32rem); }
+  .found__posts :global(.ruled) { --line: 1.8rem; --m: 2.4rem; --head: 0.8; padding-bottom: calc(var(--line) * 0.8); padding-right: 1.1rem; font-size: 1.08rem; overflow-wrap: anywhere; }
+  .found__posts :global(a) { display: block; font: 680 1.5rem/var(--line) var(--font-hand); }
+  .found__posts :global(a::after) { content: ""; position: absolute; inset: 0; }
+  .found__posts :global(a:focus-visible) { outline: none; }
+  .found__posts :global(a:focus-visible::after) { outline: 4px solid var(--sign-yellow); }
+  .found__posts :global(small) { display: block; color: #8E2320; font: 560 0.95rem/var(--line) var(--font-hand); }
+  .found__posts :global(mark) { padding: 0 0.1em; color: inherit; background: rgba(255, 196, 0, 0.55); }
+  @media (hover: hover) { .found__posts :global(li:hover) { translate: 0 -0.2rem; } }
 
   /* ---- The way up to the stars ---- */
   .stargaze { position: relative; display: block; margin-top: clamp(3.5rem, 7vw, 6rem); overflow: clip; color: #F8EFDD; background: #0A0F2E; }

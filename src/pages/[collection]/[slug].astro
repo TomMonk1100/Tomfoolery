@@ -9,7 +9,7 @@ import { resolve } from 'node:path';
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
 import Place from '../../components/Place.astro';
-import { PLACES, type PlaceId } from '../../data/places';
+import type { PlaceId } from '../../data/places';
 import { emWidth } from '../../lib/giant';
 import { COFFEE_PHOTOS } from '../../data/coffee';
 import { breakTitle, byNewest, longDate, type NoteCollection } from '../../lib/notes';
@@ -33,11 +33,13 @@ const { entry, collection, newer, older } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data as Record<string, any>;
 
-const SECTIONS: Record<NoteCollection, { label: string; back: string; place: PlaceId; socialAlt: string; y: number; rise: number; left: number; room: number }> = {
-  // `left` and `room` are the stretch of sky a title can use without a tree or a tower swallowing it
-  now: { label: 'Now', back: 'Right now', place: 'lake', y: 0.487, rise: 0.68, left: 0.04, room: 0.92, socialAlt: 'Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
-  pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', y: 0.51, rise: 0.68, left: 0.04, room: 0.76, socialAlt: 'Pokémon in giant letters over a Texas ranch, with cards held up out of the grass.' },
-  art: { label: 'Art', back: 'The sketchbook', place: 'town', y: 0.225, rise: 1.24, left: 0.04, room: 0.92, socialAlt: 'Tom’s own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy.' },
+/* `left` and `room` are the stretch of sky a title can use, as fractions of the window. `peak` is the top
+   of the tallest thing the letters could cross (the windmill, the old hotel), measured on the painting,
+   and `sit` is the part of the painting that lands on the bottom of the header. */
+const SECTIONS: Record<NoteCollection, { label: string; back: string; place: PlaceId; socialAlt: string; peak: number; sit: number; left: number; room: number }> = {
+  now: { label: 'Now', back: 'Right now', place: 'lake', peak: 0.462, sit: 0.71, left: 0.04, room: 0.92, socialAlt: 'Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
+  pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', peak: 0.33, sit: 0.67, left: 0.04, room: 0.76, socialAlt: 'Pokémon in giant letters over a Texas ranch, with cards held up out of the grass.' },
+  art: { label: 'Art', back: 'The sketchbook', place: 'town', peak: 0.15, sit: 0.47, left: 0.04, room: 0.92, socialAlt: 'Tom’s own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy.' },
 };
 const section = SECTIONS[collection];
 
@@ -147,10 +149,13 @@ const facts = [
 ].filter(Boolean);
 
 // Letters about the same height on every note. A title too long for one line at that size takes two.
+// Phones stack it into short lines. The header grows to hold whatever that comes to.
 const em = emWidth(d.title);
 const oneLine = em * 0.108 <= section.room;
-const width = oneLine ? em * 0.108 : section.room;
-const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em);
+const size = oneLine ? 0.108 : Math.min(0.1, (2 * section.room * 0.86) / em);
+const phoneLines = breakTitle(d.title);
+const widest = Math.max(...phoneLines.map(emWidth));
+const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.left};--room:${section.room};--each:${size.toFixed(4)};--rows:${oneLine ? 1 : 2};--rows-phone:${phoneLines.length};--em-wide:${widest}`;
 ---
 
 <Layout
@@ -162,21 +167,20 @@ const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em)
   publishedTime={d.datePublished ?? d.date ?? d.dateAcquired}
 >
   <article>
+    <div class="post-head" style={heading}>
     <Place
+      class="post-place"
       place={section.place}
       title={d.title}
-      lines={breakTitle(d.title)}
+      lines={phoneLines}
       rounds={[{ kind: section.place === 'lake' ? 'sky' : section.place === 'ranch' ? 'foil' : 'letter' }]}
-      x={section.left + (section.room - width) / 2}
-      w={width}
       size={size}
-      y={section.y}
-      yPhone={section.place === 'town' ? 0.165 : PLACES[section.place].horizon + 0.017}
-      rise={section.rise}
+      y={section.peak}
       height="medium"
     >
       <a class="btn btn--brown back" href={`/${collection}`}>← {section.back}</a>
     </Place>
+    </div>
 
     <div class="tabletop note-table">
       <div class:list={['site-container', 'spread', prints.length > 0 && 'spread--photos']}>
@@ -230,6 +234,30 @@ const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em)
 
 <style>
   .back { position: absolute; bottom: 3.6rem; left: var(--site-pad-x); }
+
+  /* ---- The title, always clear of the skyline ----
+     The painting hangs from the bottom of the header, the letters stand just above its tallest thing,
+     and the header is as tall as the two need. One rule for every width and every title. */
+  .post-head { --clear: 6.2rem; --paint-h: max(56.25vw, 34rem); --fs: min(var(--each) * 100vw, 11rem); --tall: calc(var(--fs) * var(--rows) * 0.9); }
+  .post-head :global(.place.post-place) { --stage-h: max(clamp(26rem, 66svh, 44rem), calc(var(--clear) + var(--tall) + (var(--sit) - var(--peak)) * var(--paint-h) + 1.5rem)); }
+  .post-head :global(.post-place .place__frame) { --ft: calc(100cqh - var(--sit) * var(--fh)); --fh: max(56.25cqw, 34rem); }
+  .post-head :global(.post-place .place__sky) { top: calc(-1 * max(0.5 * var(--fh), var(--ft))); }
+  .post-head :global(.post-place :is(.place__title, .place__mirror)) { left: calc(var(--from) * 100cqw - var(--fl)); width: calc(var(--room) * 100cqw); text-align: center; }
+  .post-head :global(.post-place .place__title) { top: calc(var(--peak) * var(--fh)); }
+  .post-head :global(.post-place .place__mirror) { top: calc((2 * var(--shore) - var(--peak)) * var(--fh)); }
+  /* Lifted by the depth of a descender. */
+  .post-head :global(.post-place :is(.place__title, .place__mirror) .giant-word) { font-size: var(--fs); white-space: normal; text-wrap: balance; translate: 0 -0.16em; }
+  .post-head :global(.post-place .place__mirror .giant-word) { translate: 0 calc(-100% + 0.16em); }
+
+  @media (max-width: 640px) {
+    .post-head { --clear: 5.6rem; --paint-h: calc(100vw / 0.4426 * 0.5625); --fs: min(91vw / var(--em-wide), 22vw, 5.5rem); --tall: calc(var(--fs) * var(--rows-phone) * 0.9); }
+    .post-head :global(.place.post-place) { --stage-h: max(clamp(28rem, 62svh, 36rem), calc(var(--clear) + var(--tall) + (var(--sit) - var(--peak)) * var(--paint-h) + 1.5rem)); }
+    .post-head :global(.post-place .place__frame) {
+      --fh: max(calc(100cqw / var(--crop-w) * 0.5625 + 2px), calc((100cqh - var(--clear)) / 2));
+      --ft: calc(100cqh - var(--sit) * var(--fh));
+    }
+    .post-head :global(.post-place :is(.place__title, .place__mirror)) { left: calc(var(--crop) * var(--fw) + var(--slack) + var(--pan) + 4.5cqw); width: 91cqw; text-align: left; }
+  }
 
   /* ---- The table ---- */
   .note-table { overflow-x: clip; padding-block: clamp(3.5rem, 7vw, 6rem) clamp(5rem, 8vw, 7rem); }
