@@ -1,6 +1,6 @@
 """The drive-in where Moon Lander is showing: the frame around the screen, its legs, and who came to watch.
 
-python drivein.py -- what=frameA|frameB|legs|truck|wagon|coupe|speaker w=720 spp=32
+python drivein.py -- what=frame-a|frame-b|legs|truck|wagon|coupe|speaker w=720 spp=32
 """
 
 import math
@@ -492,7 +492,7 @@ def frame(lit):
         for x, z, corner in ((t, 0.885, 0), (t, -0.885, 0), (0.885, t, 1), (-0.885, t, 1)):
             if corner and k in (0, len(line) - 1):
                 continue
-            mat = on if (k + (1 if lit == "B" else 0)) % 2 == 0 else off
+            mat = on if (k + (1 if lit == "b" else 0)) % 2 == 0 else off
             cyl("sock", dark, (x, -0.08, z), (x, -0.105, z), 0.024, 20)
             ball("bulb", mat, (x, -0.122, z), 0.031, (1, 1.1, 1), seg=20)
 
