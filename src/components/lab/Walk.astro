@@ -6,17 +6,13 @@
  */
 import GiantWord from '../GiantWord.astro';
 import RoadShield from '../RoadShield.astro';
-import { PHONE_CROP_WIDTH, PLACES } from '../../data/places';
-import { emWidth } from '../../lib/giant';
+import { PLACES } from '../../data/places';
+import { placeStyle } from '../../lib/place-style';
 
 interface Props { total: number }
 const { total } = Astro.props;
 const TITLE = 'Projects';
-const spec = PLACES.ranch;
-const style = Object.entries({
-  hz: spec.horizon, rise: 0.545, 'rise-phone': 0.5, focus: 0.5, zoom: 1, crop: spec.crop.toFixed(4), 'crop-w': PHONE_CROP_WIDTH.toFixed(4),
-  em: emWidth(TITLE), tx: 0.04, tw: 0.92, ty: 0.475, 'ty-phone': 0.49, 'shift-phone': 0,
-}).map(([key, value]) => `--${key}:${value}`).join(';');
+const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.545, risePhone: 0.5 });
 ---
 
 <div class="walk" data-walk>

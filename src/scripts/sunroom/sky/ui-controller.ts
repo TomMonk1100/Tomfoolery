@@ -11,7 +11,7 @@ import { solarStudyRange } from './solar-study';
  * - Full keyboard focus trap inside expanded dialog & clean `astro:before-swap` teardown
  */
 
-import { suspendAtmosphereCanvas } from '../../atmosphere';
+import { getCurrentSolarState, suspendAtmosphereCanvas } from '../../atmosphere';
 import { passVisibilityLabel } from '../../sky/satellites';
 import { formatLocalTime, getZoneWallParts, BRECKENRIDGE_TZ } from '../../sky/observer';
 import { formatWmoLabel } from '../../sky/weather-client';
@@ -29,6 +29,12 @@ const VIEW_LABELS: Record<SceneViewId, string> = {
 };
 
 const mountedRoots = new WeakMap<HTMLElement, () => void>();
+const engines = new WeakMap<HTMLElement, SkyWindowEngine>();
+
+/** The engine behind a mounted window, for a page that is built around it. */
+export function skyEngineOf(root: HTMLElement): SkyWindowEngine | undefined {
+  return engines.get(root);
+}
 
 export function initAllSkyWindows(): void {
   document.querySelectorAll<HTMLElement>('[data-sky-v2-root]').forEach((root) => {
@@ -539,6 +545,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
   const viewParam = variant === 'standalone' ? query.get('view') : null;
   engine = new SkyWindowEngine({
     initialView: viewParam && Object.hasOwn(VIEW_LABELS, viewParam) ? viewParam as SceneViewId : undefined,
+    defaultView: getCurrentSolarState().resolved === 'golden' ? 'bridge-study' : 'town',
     host,
     glCanvas,
     livingCanvas,
@@ -548,6 +555,8 @@ function mountSkyWindow(root: HTMLElement): () => void {
     onDiscoveryNote: (note) => showToast(`${note.title} — ${note.cue}`),
     onViewError: view => showToast(`Couldn’t load ${VIEW_LABELS[view]}. Select it again to retry.`),
   });
+
+  engines.set(root, engine);
 
   populateFieldNotes();
 

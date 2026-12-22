@@ -45,7 +45,7 @@ import {
   type SatelliteTrack,
   type VisiblePass,
 } from '../../sky/satellites';
-import { SceneClock, type QualityTier as ClockQualityTier } from '../../sky/scene-clock';
+import { SceneClock, type QualityTier as ClockQualityTier, type SceneSnapshot } from '../../sky/scene-clock';
 import { projectStarCatalog, type ProjectedConstellation, type ProjectedStar } from '../../sky/stars';
 import {
   BreckenridgeWeatherClient,
@@ -84,7 +84,7 @@ import {
   type SkyWorldRenderer,
 } from './renderer-v2';
 import { SkyFrameScheduler, type QualityTier, type ResolvedQuality } from './scheduler';
-import { computeSkyLighting, gmstRadians, resolveSkyWeather, type ResolvedSkyWeather, type SkyWeatherState } from './types';
+import { computeSkyLighting, gmstRadians, resolveSkyWeather, type ResolvedSkyWeather } from './types';
 
 export interface SavedChairView {
   viewId: SceneViewId;
@@ -157,6 +157,8 @@ export interface SkyEngineOptions {
   posterImg?: HTMLImageElement | null;
   surfaceMode: InteractionSurfaceMode;
   initialView?: SceneViewId;
+  /** Shown when there is no `initialView` and no saved chair. */
+  defaultView?: SceneViewId;
   onViewError?: (view: SceneViewId) => void;
   onUiUpdate: (snap: SkyEngineUiSnapshot) => void;
   onDiscoveryNote?: (note: FieldNoteEntry) => void;
@@ -210,6 +212,8 @@ export interface Director {
   pose(nowMs: number): DayPose | null;
   /** Where the controls have put the painting, on frames without a pose. */
   onPainting(painting: Painting, view: SceneViewId): void;
+  /** The controls picked another place. Call `swap` once the old one is out of sight. */
+  change(swap: () => void): void;
 }
 
 const SAVED_CHAIR_KEY = 'tomfoolery:sky-chair-windows';
@@ -266,6 +270,17 @@ function phaseLabelFromSunAlt(altDeg: number, hour24: number): string {
   if (altDeg < 18) return hour24 < 12 ? 'Morning light' : 'Golden hour';
   if (hour24 >= 11 && hour24 <= 13) return 'West Texas noon';
   return hour24 < 12 ? 'Morning sky' : 'Afternoon sky';
+}
+
+function weatherOf({ weather }: SceneSnapshot): ResolvedSkyWeather {
+  return resolveSkyWeather(weather && {
+    cloudCover: weather.cloudCover,
+    weatherCode: weather.weatherCode,
+    windSpeedMph: weather.windSpeedMph,
+    windDirectionDeg: weather.windDirectionDeg,
+    temperatureF: weather.temperatureF ?? 70,
+    isOffline: weather.isStale,
+  });
 }
 
 function atlasSpec(manifest: TownManifestJson): PanoramaAtlasSpec {
@@ -451,7 +466,7 @@ export class SkyWindowEngine {
     // Remember only the selected scene. Its composition is always fixed.
     const saved = readSavedChair();
     if (opts.initialView) this.travelMode = 'stay';
-    this.viewId = opts.initialView ?? saved?.viewId ?? 'town';
+    this.viewId = opts.initialView ?? saved?.viewId ?? opts.defaultView ?? 'town';
     this.yawDeg = WINDOW_CENTERS[this.viewId];
     this.zoom = 1;
 
@@ -631,17 +646,10 @@ export class SkyWindowEngine {
     return this.viewId;
   }
 
-  /** The instant on the window's own clock: now, or whatever is being previewed. */
-  get instant(): number {
-    return this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom }).utcMs;
-  }
-
-  get lookUpLevel(): number {
-    return this.lookUpMix;
-  }
-
-  get hasPainting(): boolean {
-    return this.activeManifest !== null;
+  /** What the window's own controls have it showing: the instant, now or previewed, and its weather. */
+  get showing(): { utcMs: number; weather: ResolvedSkyWeather; lookUp: number } {
+    const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
+    return { utcMs: snap.utcMs, weather: weatherOf(snap), lookUp: this.lookUpMix };
   }
 
   /** Draws again soon, and keeps drawing at full speed for a while. */
@@ -843,6 +851,11 @@ export class SkyWindowEngine {
         if (this.disposed || generation !== this.switchGeneration) return;
         if (blocked()) {
           this.pendingSwitchTimer = window.setTimeout(beginTransition, 100);
+          return;
+        }
+        if (this.director && !this.prefersReducedMotion) {
+          this.director.change(commit);
+          this.scheduler.invalidate(100);
           return;
         }
         if (!this.prefersReducedMotion) this.host.classList.add('is-view-dissolving');
@@ -1193,7 +1206,7 @@ export class SkyWindowEngine {
         : '';
     const text = `${placeLabel} · Breckenridge, TX · ${localDate} ${formatLocalTime(snap.utcMs, { includeTz: true })}${sourceSuffix} · tommuncie.com`;
     ctx.fillStyle = '#f6efe0';
-    ctx.font = `500 ${Math.max(12, Math.round(barH * 0.36))}px "JetBrains Mono Variable", monospace`;
+    ctx.font = `500 ${Math.max(12, Math.round(barH * 0.36))}px "Overpass Variable", sans-serif`;
     ctx.textBaseline = 'middle';
     ctx.fillText(text, 20, out.height - barH * 0.5, Math.max(80, out.width - 40));
 
@@ -1302,18 +1315,7 @@ export class SkyWindowEngine {
 
   private syncAudioMix(): void {
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
-    const wx = resolveSkyWeather(
-      snap.weather
-        ? {
-            cloudCover: snap.weather.cloudCover,
-            weatherCode: snap.weather.weatherCode,
-            windSpeedMph: snap.weather.windSpeedMph,
-            windDirectionDeg: snap.weather.windDirectionDeg,
-            temperatureF: snap.weather.temperatureF ?? 70,
-            isOffline: snap.weather.isStale,
-          }
-        : null
-    );
+    const wx = weatherOf(snap);
     const sunAlt = sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
     const rain = wx.precipKind === 'heavy-rain' ? 1 : wx.precipKind === 'rain' ? 0.65 : wx.precipKind === 'drizzle' ? 0.3 : 0;
     this.audio.update({
@@ -1355,17 +1357,7 @@ export class SkyWindowEngine {
     }
 
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
-    const wxRaw: SkyWeatherState | null = snap.weather
-      ? {
-          cloudCover: snap.weather.cloudCover,
-          weatherCode: snap.weather.weatherCode,
-          windSpeedMph: snap.weather.windSpeedMph,
-          windDirectionDeg: snap.weather.windDirectionDeg,
-          temperatureF: snap.weather.temperatureF ?? 70,
-          isOffline: snap.weather.isStale,
-        }
-      : null;
-    const weather = pose?.weather ?? resolveSkyWeather(wxRaw);
+    const weather = pose?.weather ?? weatherOf(snap);
     this.clock.tick(weather.windSpeedMph);
 
     const viewId = pose?.view ?? this.viewId;

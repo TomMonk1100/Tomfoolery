@@ -31,34 +31,39 @@ interface Props {
   shared?: boolean;
   /** Only a picture of the word, such as its reflection. */
   hush?: boolean;
+  /** Numbers the letters (--i of --n) so they can move one after another. */
+  stagger?: boolean;
   class?: string;
   as?: 'h1' | 'h2' | 'span' | 'strong';
 }
 
-const { text, lines = [text], rounds = [], shared = false, hush = false, class: className, as: Tag = 'span' } = Astro.props;
+const { text, lines = [text], rounds = [], shared = false, hush = false, stagger = false, class: className, as: Tag = 'span' } = Astro.props;
 
 let seen = 0;
+let count = 0;
 const segments = lines.map((line) => ({
   em: emWidth(line),
   words: line.split(' ').map((word) =>
     [...word].map((char) => {
-      if (char !== 'o' && char !== 'O') return { char, round: null, first: false };
+      const order = stagger ? `--i:${count++}` : undefined;
+      if (char !== 'o' && char !== 'O') return { char, round: null, style: order };
       const round: Round = rounds.length ? rounds[seen % rounds.length] : { kind: 'letter' };
       seen += 1;
-      return { char, round: round.kind === 'letter' ? null : round, first: seen === 1 };
+      const style = [order, shared && seen === 1 && 'view-transition-name:big-o'].filter(Boolean).join(';') || undefined;
+      return { char, round: round.kind === 'letter' ? null : round, style };
     }),
   ),
 }));
 const widest = Math.max(...segments.map((segment) => segment.em));
 ---
 
-<Tag class:list={['giant-word', className]} style={`--em:${emWidth(text)};--em-line:${widest};--o:${O_SIZE}em`}>
+<Tag class:list={['giant-word', className]} style={`--em:${emWidth(text)};--em-line:${widest};--o:${O_SIZE}em${stagger ? `;--n:${count}` : ''}`}>
   {!hush && <span class="sr-only">{text}</span>}
   {segments.map((segment, i) => (
   <span class="giant-word__line" aria-hidden="true">{i > 0 && text.includes(` ${lines[i]}`) && <span class="giant-word__gap">{' '}</span>}{segment.words.map((word, w) => (
-    <>{w > 0 && ' '}<span class="giant-word__w">{word.map(({ char, round, first }) => round
+    <>{w > 0 && ' '}<span class="giant-word__w">{word.map(({ char, round, style }) => round
       ? (
-        <i class={`o o--${round.kind}`} style={shared && first ? 'view-transition-name:big-o' : undefined}>{
+        <i class={`o o--${round.kind}`} style={style}>{
           round.kind === 'latte'
             ? <img src={`/images/coffee/discs/${round.name}.webp`} alt="" width="480" height="480" decoding="async" />
             : round.kind === 'image'
@@ -70,7 +75,7 @@ const widest = Math.max(...segments.map((segment) => segment.em));
                   : null
         }</i>
       )
-      : <b>{char}</b>)}</span></>
+      : <b style={style}>{char}</b>)}</span></>
   ))}</span>
   ))}
 </Tag>

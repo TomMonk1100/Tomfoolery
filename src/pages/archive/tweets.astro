@@ -6,6 +6,7 @@
  */
 import Layout from '../../layouts/Layout.astro';
 import Place from '../../components/Place.astro';
+import Road from '../../components/Road.astro';
 import { TWEET_TOTAL } from '../../data/roads';
 
 const total = TWEET_TOTAL.toLocaleString('en-US');
@@ -44,20 +45,12 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
       </div>
     </Place>
 
-    <div class="yearroad full-bleed">
-      <ol class="yearroad__miles" aria-hidden="true">
+    <Road class="yearroad full-bleed" label="Day of the year" input={{ id: 'day-wheel', min: 1, max: 366, step: 1, value: 1, 'data-day-wheel': true }}>
+      <ol slot="miles" class="road__miles" aria-hidden="true">
         {MONTHS.map((m, i) => <li style={`--at:${((STARTS[i] - 1) / 365).toFixed(4)}`}><b>{m[0]}<span>{m.slice(1)}</span></b></li>)}
       </ol>
-      <div class="yearroad__lane">
-        <label class="sr-only" for="day-wheel">Day of the year</label>
-        <input id="day-wheel" type="range" min="1" max="366" step="1" value="1" data-day-wheel />
-        <span class="yearroad__car" aria-hidden="true">
-          <img src="/images/rounds/car.webp" alt="" width="720" height="259" />
-          <i></i><i></i>
-        </span>
-      </div>
-      <div class="place__edge" aria-hidden="true"></div>
-    </div>
+      <div slot="end" class="place__edge" aria-hidden="true"></div>
+    </Road>
 
     <div class="site-container">
       <p class="lede otd__how">Every star up there is one of my tweets, {total} in all. The bright ones are from this day of the year. Drag the car, or point at any star to read it.</p>
@@ -127,24 +120,7 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
   .otd__turn .btn { min-width: 3.4rem; font-size: 1.15rem; }
 
   /* ---- The road through the year ---- */
-  .yearroad { --car: clamp(6.6rem, 11vw, 9.4rem); --pad: clamp(1rem, 4vw, 4rem); position: relative; padding: 0 var(--pad); background: linear-gradient(#23263A, #1A1C2E 2.4rem, #4A4B5C 2.4rem, #3D3E50); }
-  .yearroad__miles { position: relative; height: 2.4rem; margin: 0 calc(var(--car) / 2); padding: 0; list-style: none; }
-  .yearroad__miles li { position: absolute; bottom: -0.1rem; left: calc(var(--at) * 100%); translate: -50% 0; }
-  .yearroad__miles b { display: block; padding: 0.42em 0.5em 0.26em; color: #fff; background: var(--sign-green); border-radius: 0.25em; box-shadow: inset 0 0 0 0.09em var(--sign-green), inset 0 0 0 0.17em rgba(255, 255, 255, 0.92); font-size: 0.92rem; font-weight: 750; line-height: 1; }
-  .yearroad__miles li::after { content: ""; display: block; width: 4px; height: 0.5rem; margin: 0 auto; background: #8E99AA; }
-  .yearroad__lane { position: relative; height: 7.4rem; }
-  .yearroad { padding-bottom: clamp(1rem, 2.4vw, 2.2rem); }
-  .yearroad__lane::before { content: ""; position: absolute; top: 0.7rem; right: calc(-1 * var(--pad)); left: calc(-1 * var(--pad)); height: 3px; background: #E9EAF0; opacity: 0.75; }
-  .yearroad__lane::after { content: ""; position: absolute; bottom: 1rem; right: calc(-1 * var(--pad)); left: calc(-1 * var(--pad)); height: 0.42rem; background: repeating-linear-gradient(90deg, #FFC61A 0 3.4rem, transparent 3.4rem 6.6rem); }
-  .yearroad input { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
-  .yearroad input:active { cursor: grabbing; }
-  .yearroad__car { position: absolute; z-index: 1; bottom: 1.75rem; left: calc(var(--along, 0) * (100% - var(--car))); width: var(--car); pointer-events: none; }
-  .yearroad__car img { position: relative; display: block; width: 100%; height: auto; }
-  .yearroad__car::before { content: ""; position: absolute; right: -2%; bottom: -5%; left: -2%; height: 20%; background: radial-gradient(closest-side, rgba(8, 8, 20, 0.75), rgba(8, 8, 20, 0)); }
-  .yearroad__car::after { content: ""; position: absolute; top: 28%; left: 95.5%; width: 130%; height: 66%; background: linear-gradient(90deg, rgba(255, 238, 176, 0.62), rgba(255, 238, 176, 0)); clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 46%); -webkit-mask: linear-gradient(transparent, #000 35% 60%, transparent); mask: linear-gradient(transparent, #000 35% 60%, transparent); }
-  .yearroad__car i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; transform: rotate(calc(var(--along, 0) * 6900deg)); }
-  .yearroad__car i:last-child { left: 71.4%; }
-  .yearroad input:focus-visible + .yearroad__car { outline: 3px solid var(--sign-yellow); outline-offset: 0.5rem; border-radius: 0.5rem; }
+  .otd :global(.yearroad) { padding-bottom: clamp(1rem, 2.4vw, 2.2rem); }
 
   /* ---- The tweets ---- */
   .otd__how { max-width: 44rem; margin-top: clamp(2.2rem, 4vw, 3.4rem); }
@@ -175,7 +151,7 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
     .otd__back { top: 5.4rem; left: 1rem; font-size: 0.9rem; }
     .otd__board { right: 1rem; left: 1rem; bottom: 1rem; }
     .otd__sign { flex: 1 0 100%; padding: 0.85rem 1.15rem 0.6rem; }
-    .yearroad__miles span { display: none; }
+    .otd .road__miles span { display: none; }
     .otd__list :global(.year) { grid-template-columns: 1fr; gap: 0.7rem; }
     .otd__list :global(.year h3) { position: static; }
   }

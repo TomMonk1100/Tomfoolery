@@ -2,13 +2,13 @@
 import '../styles/lander.css';
 import GiantWord from '../components/GiantWord.astro';
 import Layout from '../layouts/Layout.astro';
-import { PHONE_CROP_WIDTH, PLACES } from '../data/places';
+import { PLACES } from '../data/places';
+import { placeStyle } from '../lib/place-style';
 import { UPGRADE_SYNERGIES } from '../scripts/lander/scoring';
 import { CHARM_LIST, CHASSIS_LIST } from '../scripts/lander/meta';
 import { UPGRADES } from '../scripts/lander/upgrades';
 
-const ranch = PLACES.ranch;
-const night = `--hz:${ranch.horizon};--rise:.6;--rise-phone:.72;--focus:.5;--zoom:1;--crop:${ranch.crop.toFixed(4)};--crop-w:${PHONE_CROP_WIDTH.toFixed(4)};--shift-phone:0;--tw:0;--ty:0;--em:1`;
+const night = placeStyle(PLACES.ranch, '', { w: 0, y: 0, rise: 0.6, risePhone: 0.72 });
 
 /** Who came to watch. Lamps are where the tail lights are on each picture, in percent. */
 const CARS = [
