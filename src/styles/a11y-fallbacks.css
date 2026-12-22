@@ -20,7 +20,7 @@
 }
 
 /* With text set very large, a long word breaks instead of running off the page. */
-h1, h2, h3 { overflow-wrap: break-word; }
+@media (max-width: 40em) { h1, h2, h3 { overflow-wrap: break-word; } }
 
 /* 2. No-JS / Scripting Fallbacks */
 @media (scripting: none) {

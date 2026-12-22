@@ -256,6 +256,7 @@ const ORDERS = [
     animation: pour-served 620ms cubic-bezier(0.25, 1.25, 0.4, 1) both;
   }
   .pour__served[hidden] { display: none; }
+  .pour__cup.is-served .pour__cue { visibility: hidden; }
   .pour__served img { aspect-ratio: 1; object-fit: cover; background: #3A1E0C; }
   .pour__served figcaption { display: grid; gap: 0.15rem; }
   .pour__served-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding-bottom: 0.9rem; }

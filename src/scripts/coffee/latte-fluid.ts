@@ -284,6 +284,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let sinceDrop = 0;
   let pointerHover: { x: number; y: number } | null = null;
   let demoTimer: number | null = null;
+  /** Pours the rest of a running demonstration at once. */
+  let rushDemo: (() => void) | null = null;
+  /** The photo of a served cup leaves out the pouring guide. */
+  let photographing = false;
   let rafId = 0;
   /** What changed since the pour was last lit, so only that is lit again. */
   let stale: Box | null = { ...WHOLE };
@@ -374,6 +378,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     if (demoTimer !== null) {
       window.clearInterval(demoTimer);
       demoTimer = null;
+      rushDemo = null;
     }
   };
 
@@ -456,6 +461,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
     setStatus(`Pouring a ${order === 'free' ? 'rosetta' : order}…`);
     let at = 0;
+    rushDemo = () => {
+      while (at < steps.length) steps[at++]();
+      finish();
+    };
     demoTimer = window.setInterval(() => {
       const step = steps[at++];
       if (destroyed) stopDemo();
@@ -577,6 +586,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const drawGuideOverlay = (w: number, h: number) => {
+    if (photographing) return;
     if (hasPoured || activeOrder === 'free') return;
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 245, 224, 0.46)';
@@ -823,6 +833,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const scoreAndServe = () => {
+    rushDemo?.();
     let milkPixels = 0;
     let totalCircle = 0;
     let symDiff = 0;
@@ -865,7 +876,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     if (!served) return;
     stopDemo();
     pointerHover = null;
+    photographing = true;
     paintCanvas(performance.now());
+    photographing = false;
     canvas.toBlob((blob) => {
       if (!blob || destroyed) return;
       if (photo) URL.revokeObjectURL(photo);
@@ -989,7 +1002,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
         if (!introduced && !reducedMotion && entries.some((entry) => entry.intersectionRatio > 0.6)) {
           introduced = true;
           window.setTimeout(() => {
-            if (!destroyed && !hasPoured && !isDown) { runDemoPour(activeOrder); syncCue(); }
+            if (!destroyed && !hasPoured && !isDown && served?.hidden !== false) { runDemoPour(activeOrder); syncCue(); }
           }, 700);
         }
         if (inView && !document.hidden && reducedMotion) {

@@ -69,7 +69,7 @@ async function shoot() {
     const page = await context.newPage();
     if (card.at) await page.clock.setFixedTime(new Date(card.at));
     await page.goto(new URL(card.path, site).href, { waitUntil: 'load' });
-    await page.addStyleTag({ content: `.gantry, .skip-link, ${card.hide ?? '.none'} { visibility: hidden !important; } ${card.css ?? ''}` });
+    await page.addStyleTag({ content: `.gantry, .gantry *, .skip-link, astro-dev-toolbar, ${card.hide ?? '.none'} { visibility: hidden !important; } ${card.css ?? ''}` });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(card.at ? 9000 : 1800);
     await sharp(await page.screenshot())
