@@ -1,7 +1,8 @@
 ---
 /**
- * A big cup you can really pour into. Hold to bloom milk, drag to pull
- * through it. The simulation is src/scripts/coffee/latte-fluid.ts.
+ * A big cup you can really pour into: pour, cut through and etch, with a guide
+ * for each design. The page side is src/scripts/coffee/pour-toy.ts, the milk
+ * is milk.ts and the guides are guides.ts.
  */
 /** Each design, drawn small on its button. */
 const ORDERS = [
@@ -16,7 +17,7 @@ const ORDERS = [
   <div class="pour__words">
     <slot />
     <h2 class="giant giant--m">Pour one yourself</h2>
-    <p class="pour__status" data-latte-status aria-live="polite">Press and hold to pour the milk, then drag straight through it.</p>
+    <p class="pour__status" data-latte-status aria-live="polite">Hold in the ring until it fills.</p>
   </div>
 
   <div class="pour__station">
@@ -27,20 +28,25 @@ const ORDERS = [
         <canvas
           data-latte-canvas
           role="img"
-          aria-label="A cup of espresso. Press and hold to pour milk, drag to pull through it."
+          aria-label="A cup of espresso. Press and hold to pour milk."
         ></canvas>
+        <canvas class="pour__air pour__needs-js" data-latte-air aria-hidden="true"></canvas>
       </div>
-      <span class="pour__cue pour__needs-js" data-latte-cue aria-hidden="true">Hold here to pour</span>
+      <span class="pour__cue pour__needs-js" data-latte-cue aria-hidden="true">Hold in the ring</span>
       <span class="pour__steam" aria-hidden="true"><i></i><i></i><i></i></span>
     </div>
 
     <div class="pour__tools pour__needs-js">
       <div class="pour__switch" role="group" aria-label="Barista tool">
-        <button type="button" class="tab is-active" data-latte-tool-btn="pour" aria-pressed="true">Pour milk</button>
-        <button type="button" class="tab" data-latte-tool-btn="etch" aria-pressed="false">Pull and etch</button>
+        <button type="button" class="tab is-active" data-latte-tool-btn="pour" aria-pressed="true">Pour</button>
+        <button type="button" class="tab" data-latte-tool-btn="cut" aria-pressed="false">Cut through</button>
+        <button type="button" class="tab" data-latte-tool-btn="etch" aria-pressed="false">Etch</button>
       </div>
-      <button type="button" class="tab" data-latte-undo disabled>Undo</button>
-      <button type="button" class="tab" data-latte-reset>Fresh shot</button>
+      <div class="pour__row">
+        <button type="button" class="tab" data-latte-undo disabled>Undo</button>
+        <button type="button" class="tab" data-latte-reset>Fresh shot</button>
+        <button type="button" class="tab" data-latte-guide aria-pressed="true">Guide</button>
+      </div>
     </div>
 
     <figure class="pour__served polaroid" data-latte-served hidden>
@@ -78,7 +84,7 @@ const ORDERS = [
 </section>
 
 <script>
-  import { mountLattePourToy } from '../scripts/coffee/latte-fluid';
+  import { mountLattePourToy } from '../scripts/coffee/pour-toy';
 
   let cleanup: (() => void) | null = null;
 
@@ -164,7 +170,7 @@ const ORDERS = [
       inset 0 3px 5px #fff;
   }
 
-  .pour__rim canvas {
+  .pour__rim canvas:not(.pour__air) {
     width: 100%;
     height: 100%;
     display: block;
@@ -175,10 +181,13 @@ const ORDERS = [
     touch-action: none;
   }
 
+  /* The jug and needle, held above the cup and free to pass its rim. */
+  .pour__air { position: absolute; z-index: 3; top: -40%; left: 0; width: 130%; height: 140%; pointer-events: none; }
+
   /* A note in Tom's hand, stuck to the near side of the saucer. */
   .pour__cue {
     position: absolute;
-    bottom: 3%;
+    bottom: 14%;
     left: 43%;
     z-index: 2;
     padding: 0.55rem 1rem 0.45rem;
@@ -194,6 +203,7 @@ const ORDERS = [
     transition: opacity 180ms ease, scale 260ms cubic-bezier(0.34, 1.6, 0.5, 1);
   }
   .pour__cue.is-away { opacity: 0; scale: 0.85; }
+  @media (max-width: 640px) { .pour__cue { bottom: 8%; padding: 0.4rem 0.75rem 0.3rem; font-size: 0.98rem; } }
   @media (prefers-reduced-motion: reduce) { .pour__cue { transition: none; } }
 
   /* Steam lifts off the far side of the cup. */
@@ -208,10 +218,13 @@ const ORDERS = [
   }
   @media (prefers-reduced-motion: reduce) { .pour__steam { display: none; } }
 
-  .pour__tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.6rem; }
-  .pour__switch { display: flex; gap: 2px; }
+  .pour__tools { display: grid; justify-items: center; gap: 0.6rem; }
+  .pour__switch, .pour__row { display: flex; justify-content: center; }
+  .pour__switch { gap: 2px; }
+  .pour__switch .tab { border-radius: 0; }
   .pour__switch .tab:first-child { border-radius: 0.65em 0 0 0.65em; }
   .pour__switch .tab:last-child { border-radius: 0 0.65em 0.65em 0; }
+  .pour__row { gap: 0.6rem; }
 
   .pour__bench { grid-area: bench; display: grid; gap: 1.5rem; align-content: start; justify-items: start; }
 
@@ -275,7 +288,7 @@ const ORDERS = [
   @media (prefers-reduced-motion: reduce) { .pour__served, .pour__stars :global(b), .pour__cup.is-served { animation: none; } }
 
   @media (max-width: 420px) {
-    .pour__tools { gap: 0.4rem; }
+    .pour__row { gap: 0.4rem; }
     .pour__tools .tab { padding-inline: 0.6em; font-size: 0.92rem; }
   }
 
