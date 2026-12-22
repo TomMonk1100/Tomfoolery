@@ -276,6 +276,14 @@
   .launch nav { font-size: 0.9rem; }
 }
 
+/* A very low screen (a phone on its side): tighten up so nothing is cut off. */
+@container (max-height: 270px) and (min-aspect-ratio: 6/5) {
+  .launch { padding-block: 0.3rem; }
+  .launch h2 { margin-bottom: 0.45em; font-size: 1.5rem; }
+  .launch h2 br, .launch-note { display: none; }
+  .game-console .launch .deck__go { min-height: 2.9rem; margin-block: 0.4rem 0; font-size: 1.6rem; }
+}
+
 /* ---- Thumb controls ------------------------------------------------------- */
 .touch-controls {
   position: absolute;

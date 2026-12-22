@@ -6,6 +6,8 @@ import Piece from '../../components/lab/Piece.astro';
 import Rack from '../../components/lab/Rack.astro';
 import Room from '../../components/lab/Room.astro';
 import Walk from '../../components/lab/Walk.astro';
+import PipFigure from '../../components/lab/PipFigure.astro';
+import { preview } from '../../components/lab/preview';
 import room from '../../data/lab-room.json';
 import { getCollection } from 'astro:content';
 import { WINGS, accessionNumbers, askOf, kindLabel, wingById, wingOf, type Project } from '../../utils/laboratory';
@@ -78,6 +80,7 @@ const benchIds = new Set(bench.map((e) => e.id));
 const START_HERE = ['metamers', 'waggle', 'perc'];
 const picks = START_HERE.map((id) => entries.find((e) => e.id === id)).filter((e): e is Project => !!e);
 const startHere = [...picks, ...entries.filter((e) => !picks.includes(e))].slice(0, 3);
+const startPictures = await Promise.all(startHere.map((e) => preview(e, '(max-width: 60rem) min(34rem, 92vw), 28rem')));
 const shelves = WINGS
   .map((wing) => ({ wing, pieces: entries.filter((e) => wingOf(e) === wing.id) }))
   .filter((g) => g.pieces.length > 0);
@@ -122,7 +125,7 @@ const lens = (id: string) => {
       {startHere.map((entry, i) => (
         <li class="pick">
           <span class="pick__screen">
-            {entry.data.image && <img src={entry.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
+            {startPictures[i] && <img {...startPictures[i]} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
           </span>
           <div class="pick__words">
             <h3><a href={`/projects/${entry.id}/`}>{askOf(entry)}</a></h3>
@@ -171,6 +174,7 @@ const lens = (id: string) => {
           </Rack>
         </section>
       ))}
+      <span class="racks__friend" data-shelf-friend aria-hidden="true" hidden><PipFigure /></span>
       <p class="racks__none lede" data-shelf-none hidden>Nothing here matches that. Try a shorter word.</p>
     </div>
     <span class="place__edge" aria-hidden="true"></span>
@@ -189,7 +193,7 @@ const lens = (id: string) => {
         kind: kindLabel[e.data.kind] ?? e.data.kind,
         summary: askOf(e),
         num: specimenNo.get(e.id) ?? '00',
-        image: e.data.image,
+        image: e.data.image && `/projects/thumb/${e.id}-960.webp`,
       };
     })}
     wings={WINGS.filter((w) => entries.some((e) => wingOf(e) === w.id)).map((w) => ({
@@ -273,6 +277,8 @@ const lens = (id: string) => {
   .rackhead h3 { align-self: end; font-family: var(--font-giant); font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 400; line-height: 0.98; text-shadow: 0.04em 0.06em 0 #4A200F, 0 0.1em 0.3em rgba(12, 2, 6, 0.6); }
   .rackhead p { align-self: start; max-width: 36rem; margin-top: 0.35rem; line-height: 1.4; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
 
+  .racks__friend { position: absolute; z-index: 1; width: 6.4rem; aspect-ratio: 4 / 5; pointer-events: none; }
+  .station-rack :global(.rack--shelf) { position: relative; }
   .racks__none { margin-top: 3rem; }
   /* Search and the bench buttons need scripts. Without them, everything is simply out. */
   @media (scripting: none) { .find { display: none; } }

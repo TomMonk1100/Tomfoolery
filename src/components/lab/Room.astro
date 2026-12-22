@@ -8,6 +8,7 @@
  * on a screen in the middle of the room, with no edits to this file.
  */
 import PipFigure from './PipFigure.astro';
+import { preview } from './preview';
 import room from '../../data/lab-room.json';
 import { BENCH_LINE, KEYSTONE_LINE, STATION_TEXT, UNCHARTED } from '../../data/lab-stations';
 import { askOf, kindLabel, wingById, wingOf, type Project } from '../../utils/laboratory';
@@ -49,6 +50,8 @@ const screens = room.screens.map((quad, i) => {
   return { piece: bench[i], style: `${box({ x, y, w, h, z: quad[0][2] })};clip-path:polygon(${clip})` };
 });
 const chalk = room.chalk;
+const listed = [...bench, ...shelves.flatMap((s) => s.pieces)];
+const small = new Map(await Promise.all(listed.map(async (e) => [e.id, await preview(e, '9rem')] as const)));
 const latest = newest ? (newest.data.title.length > 26 ? `${newest.data.title.slice(0, 25)}…` : newest.data.title) : '';
 const pip = room.spots.home;
 ---
@@ -66,7 +69,7 @@ const pip = room.spots.home;
       </div>
       {screens.map(({ piece, style }) => piece && (
         <span class="room__screen float" style={style} aria-hidden="true">
-          {piece.data.image && <img src={piece.data.image} alt="" loading="lazy" decoding="async" />}
+          {small.get(piece.id) && <img {...small.get(piece.id)} alt="" loading="lazy" decoding="async" />}
         </span>
       ))}
 
@@ -138,7 +141,7 @@ const pip = room.spots.home;
             <li>
               <a href={`/projects/${entry.id}/`}>
                 {entry.data.image
-                  ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
+                  ? <img {...small.get(entry.id)} alt="" loading="lazy" decoding="async" />
                   : <span class="folio__nopic">{kindLabel[entry.data.kind]}</span>}
                 <span>
                   <strong>{askOf(entry)}</strong>
@@ -157,7 +160,7 @@ const pip = room.spots.home;
               <li>
                 <a href={`/projects/${entry.id}/`}>
                   {entry.data.image
-                    ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
+                    ? <img {...small.get(entry.id)} alt="" loading="lazy" decoding="async" />
                     : <span class="folio__nopic">{kindLabel[entry.data.kind]}</span>}
                   <span>
                     <strong>{askOf(entry)}</strong>
@@ -344,7 +347,7 @@ const pip = room.spots.home;
     /* You stand in the doorway and turn your head. */
     .room-pan { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
     .room-pan::-webkit-scrollbar { display: none; }
-    .room { position: relative; top: 0; left: 0; --rw: 177.8cqh; }
+    .room { position: relative; left: 0; --rw: max(177.8cqh, 100cqw); top: calc((100cqh - var(--rw) * 0.5625) * 0.56); }
     .station__plate { font-size: 1rem; }
     .bubble { max-width: min(20.5rem, 86cqw); font-size: 1rem; }
     .folio {
@@ -367,6 +370,15 @@ const pip = room.spots.home;
       transition: opacity 400ms ease;
     }
     .room-hint:global(.is-done) { opacity: 0; }
+  }
+
+  /* A phone on its side: the list stands beside the room instead of over it. */
+  @media (orientation: landscape) and (max-height: 32rem) {
+    .folio { top: 5rem; right: 0.5rem; bottom: calc(0.5rem + var(--under, 0px)); left: auto; width: min(25rem, 56cqw); max-height: none; }
+    .folio__head { padding: 1rem 3.6rem 0.4rem 1rem; }
+    .folio__title { font-size: 1.35rem; }
+    .folio__blurb, .folio__line { display: none; }
+    .folio__close { top: 0.6rem; right: 0.6rem; }
   }
 
 </style>
