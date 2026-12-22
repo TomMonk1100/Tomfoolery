@@ -235,6 +235,8 @@ export function mountPip(view: HTMLElement, light: RoomHandle, signal: AbortSign
     }
   }
   keepLabels();
+  /* The marker lettering is wider than what stands in for it while it loads. */
+  void document.fonts.ready.then(() => { if (!signal.aborted) keepLabels(); });
   pan.addEventListener('scroll', keepLabels, { signal, passive: true });
   addEventListener('resize', keepLabels, { signal, passive: true });
   pan.addEventListener('scroll', () => { if (welcomed && touched) hint.classList.add('is-done'); }, { signal, passive: true });

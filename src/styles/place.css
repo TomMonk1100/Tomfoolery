@@ -58,7 +58,8 @@
   border-radius: 50%;
   box-shadow:
     0.012em 0.006em 0 var(--giant-side), 0.024em 0.012em 0 var(--giant-side), 0.036em 0.018em 0 var(--giant-side),
-    0.048em 0.024em 0 var(--giant-side-2), 0.06em 0.03em 0 var(--giant-side-2), 0.072em 0.036em 0 var(--giant-side-2);
+    0.048em 0.024em 0 var(--giant-side-2), 0.06em 0.03em 0 var(--giant-side-2), 0.072em 0.036em 0 var(--giant-side-2),
+    0 0 0.34em var(--o-glow, transparent);
 }
 
 .o > img {

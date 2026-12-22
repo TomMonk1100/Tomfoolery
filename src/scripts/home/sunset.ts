@@ -3,7 +3,8 @@ import { lerp } from '../sunroom/sky/types';
 import { mountTrack, part, smooth, zoom, type Spot } from './track';
 
 /** sunset.css times the title, the boats, the sign and the dark by the same clock. */
-export const CUES = { gather: [0, 0.42], set: [0.52, 0.96] } as const;
+/** The stage comes to rest at p = 0.27. Until then the gold has to fill it, or its straight top edge shows. */
+export const CUES = { gather: [0.2, 0.46], set: [0.52, 0.96] } as const;
 
 /** Where the sun is. r is its radius, which starts out bigger than the window. */
 export function sunAt(p: number, w: number, h: number): Spot {
