@@ -1,0 +1,51 @@
+---
+/**
+ * The top of the homepage, one long shot: downtown and the name, the giant
+ * latte that jumps out of it, and Tom's drawing with the same flower. The
+ * camera is src/scripts/home/dive.ts. Without scripts, or with less motion
+ * asked for, the same three pictures follow each other down the page.
+ */
+import '../../styles/home/dive.css';
+import { COFFEE_PHOTOS } from '../../data/coffee';
+import GiantWord, { type Round } from '../GiantWord.astro';
+import Opening from './Opening.astro';
+
+const drawing = (name: string): Round => ({ kind: 'image', src: `/images/cutouts/o-${name}.webp` });
+const FRIENDS = [
+  ['golfer', 627, 820], ['strawberry', 798, 900], ['scooter', 707, 900], ['star-bouquet', 724, 820],
+] as const;
+---
+
+<div class="dive full-bleed" data-dive>
+  <span class="dive__mark" id="good-morning" style="--at:0.33"></span>
+  <span class="dive__mark" id="doodle-oclock" style="--at:1"></span>
+  <div class="dive__stage" data-dive-stage>
+    <Opening />
+
+    <section class="pour" data-cue="0.33" aria-labelledby="good-morning-title">
+      <h2 class="pour__title" id="good-morning-title"><GiantWord text="Good morning" lines={['Good', 'morning']} rounds={[{ kind: 'latte', name: 'latte-heart-brown-cup' }, { kind: 'latte', name: 'latte-rosetta-doorway' }, { kind: 'latte', name: 'latte-art-bear-tulip' }]} /></h2>
+      <div class="pour__cup" data-dive-cup>
+        <img src="/images/cutouts/latte-flower.webp" alt="A latte the size of a building, with Snoopy holding a flower drawn in the foam." width="843" height="681" decoding="sync" />
+      </div>
+      <div class="sign sign--blue board pour__sign">
+        <p>I pour one of these most mornings. Some of them look back at me.</p>
+        <p class="board__go"><a class="btn btn--yellow" href="/coffee/#cups-heading">See all {COFFEE_PHOTOS.length} cups</a></p>
+      </div>
+    </section>
+
+    <section class="doodle" data-cue="1" data-dive-pink aria-labelledby="doodle-oclock-title">
+      <span class="doodle__rays" aria-hidden="true"></span>
+      <h2 class="doodle__title" id="doodle-oclock-title"><GiantWord text="Doodle o’clock" lines={['Doodle', 'o’clock']} rounds={[drawing('strawberry'), drawing('flying-ace'), drawing('orange-hat'), drawing('for-you'), drawing('moon-nap')]} /></h2>
+      {FRIENDS.map(([name, width, height], i) => (
+        <span class={`friend friend--${name}`} style={`--i:${i}`} aria-hidden="true"><img src={`/images/cutouts/snoopy-${name}.webp`} alt="" width={width} height={height} decoding="sync" /></span>
+      ))}
+      <div class="doodle__pup" data-dive-pup><img src="/images/cutouts/snoopy-for-you.webp" alt="Tom’s drawing of Snoopy holding out a pink flower." width="732" height="820" decoding="sync" /></div>
+      <div class="sign sign--yellow board doodle__sign">
+        <p>I try to draw a Snoopy every day. It’s just not every day.</p>
+        <p class="board__go"><a class="btn btn--white" href="/art/#sketchbook-heading">See the sketchbook</a></p>
+      </div>
+    </section>
+
+    <img class="dive__bloom" data-dive-bloom src="/images/cutouts/flower.webp" alt="" width="691" height="835" decoding="sync" />
+  </div>
+</div>

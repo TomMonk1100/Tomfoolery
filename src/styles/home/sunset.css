@@ -1,0 +1,48 @@
+/* ==========================================================================
+   Golden hour. src/scripts/home/sunset.ts sets on .sunset__stage:
+     --p                        how far through the shot we are, 0 to 1
+     --sun-x, --sun-y, --sun-r  where the sun is in the window, and its radius
+   Settled is the default: the sun half down, everyone on the water.
+   ========================================================================== */
+.sunset { position: relative; }
+.sunset__mark { position: absolute; top: 0; }
+.sunset__stage { --sun-x: 52cqw; --sun-y: calc(56cqh + 2cqh); --sun-r: 19cqh; position: relative; }
+.sunset__burst { display: none; }
+
+/* The sky ends at the shore, so the sun goes down behind it. */
+.sunset__sky { z-index: 1; overflow: clip; }
+.sunset__sky::before { content: ""; position: absolute; top: var(--sun-y); left: var(--sun-x); width: calc(var(--sun-r) * 7); aspect-ratio: 1; translate: -50% -50%; background: radial-gradient(closest-side, rgba(255, 226, 120, 0.85) 26%, rgba(255, 170, 70, 0.42) 46%, rgba(255, 120, 60, 0)); }
+.sunset__sky img { position: absolute; top: calc(var(--sun-y) - var(--sun-r)); left: calc(var(--sun-x) - var(--sun-r)); width: calc(var(--sun-r) * 2); height: calc(var(--sun-r) * 2); max-width: none; }
+
+/* Its light on the water. */
+.sunset__path { z-index: 3; }
+.sunset__path i { position: absolute; top: 50%; bottom: 0; left: calc(-1 * var(--fl) + var(--sun-x)); width: calc(var(--sun-r) * 2.6); translate: -50% 0; background: repeating-linear-gradient(rgba(255, 236, 160, 0.95) 0 0.5cqh, rgba(255, 190, 90, 0.25) 0.7cqh 1.5cqh); -webkit-mask: radial-gradient(50% 100% at 50% 0, #000 20%, transparent); mask: radial-gradient(50% 100% at 50% 0, #000 20%, transparent); filter: url("#ripple"); opacity: var(--lit, 0.8); }
+
+.sunset__night { position: absolute; inset: 0; background: linear-gradient(#4B3F92, #6A4C8E); mix-blend-mode: multiply; opacity: 0; pointer-events: none; }
+
+@media (max-width: 640px) {
+  .sunset__stage { --sun-x: 72cqw; --sun-y: 50cqh; --sun-r: 23cqw; }
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
+  .sunset { height: 235svh; --pane: 100svh; }
+  .sunset::before { content: ""; position: absolute; z-index: 1; right: 0; bottom: calc(100% - 1px); left: 0; height: clamp(20px, 3vw, 44px); background: #FFA834; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
+  .sunset__stage { position: sticky; top: 0; height: 100svh; overflow: clip; background: #FFA834; }
+  .sunset .place__edge { display: none; }
+
+  .sunset__burst { position: absolute; inset: 0; z-index: 2; display: block; overflow: clip; background: #FFC84A; }
+  .sunset__burst::before { content: ""; position: absolute; top: var(--sun-y); left: var(--sun-x); width: 300vmax; height: 300vmax; translate: -50% -50%; rotate: calc(var(--p, 0) * 160deg); background: radial-gradient(closest-side, #FFF6BE 0 5%, rgba(255, 246, 190, 0) 26%), repeating-conic-gradient(#FFC02E 0 7.5deg, #FF9B26 0 15deg); }
+  .sunset__burst img { position: absolute; top: calc(var(--sun-y) - var(--sun-r)); left: calc(var(--sun-x) - var(--sun-r)); width: calc(var(--sun-r) * 2); height: calc(var(--sun-r) * 2); max-width: none; opacity: clamp(0, (var(--p, 0) - 0.24) / 0.12, 1); }
+  .sunset__stage[data-at="sky"] .sunset__burst { visibility: hidden; }
+  .sunset__stage:not([data-at="sky"]) .sunset__sky img { visibility: hidden; }
+
+  /* The words come up in front of the sun, then the boats sail in, then the sign. */
+  .sunset .skyline { --fall: 3.2em; --sink: calc(1 - clamp(0, (var(--p, 0) - 0.35) / 0.18, 1)); }
+  .sunset__path { --lit: clamp(0, (var(--p, 0) - 0.48) / 0.3, 0.9); }
+  .sunset .fleet { --t: clamp(0, (var(--p, 0) - 0.41 - var(--late, 0)) / 0.2, 1); translate: calc((1 - var(--t)) * (1 - var(--t)) * var(--from, 80cqw) + clamp(0, (var(--p, 0) - 0.5) / 0.5, 1) * var(--drift, 5cqw)) 0; }
+  .sunset .fleet--1 { --from: -60cqw; --late: 0.03; }
+  .sunset .fleet--2 { --late: 0.07; --drift: -4cqw; }
+  .sunset .board { --t: clamp(0, (var(--p, 0) - 0.5) / 0.1, 1); translate: 0 calc((1 - var(--t)) * (1 - var(--t)) * 24rem); }
+  @media (max-width: 640px) { .sunset .fleet { --from: 130cqw; } .sunset .fleet--1 { --from: -130cqw; } }
+  .sunset__night { opacity: calc(clamp(0, (var(--p, 0) - 0.84) / 0.16, 1) * 0.8); }
+}

@@ -1,284 +1,55 @@
 ---
 /**
- * One day in Breckenridge. The Sky Window paints it live, the little red car
- * at the bottom is how far along you are, and every hour belongs to a part of
- * the site. The timetable is in src/scripts/home/hours.ts, and what moves in
- * src/scripts/home/day.ts. Under the day is Tom's desk, with the newest of
- * everything on it.
+ * One day in Breckenridge, down one page that only moves when you scroll it:
+ * the town as it is right now, a dive into a latte and out through a drawing,
+ * a handful of cards, sunset on the lake, and from Pip's barn to the Moon. Each
+ * scene holds still in the window while the scroll runs it: src/scripts/home/track.ts.
  */
 import '../styles/day.css';
 import { getCollection } from 'astro:content';
-import type { Round } from '../components/GiantWord.astro';
-import Cutout from '../components/Cutout.astro';
-import Boat from '../components/home/Boat.astro';
-import Hour from '../components/home/Hour.astro';
-import Marquee from '../components/home/Marquee.astro';
-import Mug from '../components/home/Mug.astro';
-import Sketchbook from '../components/home/Sketchbook.astro';
-import Skyline from '../components/home/Skyline.astro';
-import PipFigure from '../components/lab/PipFigure.astro';
-import { preview } from '../components/lab/preview';
-import Road from '../components/Road.astro';
-import SkyWindow from '../components/SkyWindow.astro';
-import { COFFEE_PHOTOS } from '../data/coffee';
-import { CARD_TOTAL, POST_TOTAL, PROJECT_TOTAL, TWEET_TOTAL } from '../data/roads';
-import snoopyPhotos from '../data/snoopyPhotos.json';
+import Cards from '../components/home/Cards.astro';
+import Dive from '../components/home/Dive.astro';
+import Night from '../components/home/Night.astro';
+import Sunset from '../components/home/Sunset.astro';
 import Layout from '../layouts/Layout.astro';
-import { byNewest, longDate, noteDate, opening } from '../lib/notes';
-import { askOf } from '../utils/laboratory';
+import { byNewest } from '../lib/notes';
 
-const [nowNotes, art, pokemon, projects, posts] = await Promise.all([
-  getCollection('now'), getCollection('art'), getCollection('pokemon'), getCollection('projects'), getCollection('pastBlog'),
-]);
+const [nowNotes, projects] = await Promise.all([getCollection('now'), getCollection('projects')]);
 nowNotes.sort(byNewest);
-const [newestArt] = art.sort(byNewest);
-const [newestCards] = pokemon.sort(byNewest);
 const [newestProject] = projects.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.id.localeCompare(b.id));
-const [newestNote] = nowNotes;
-const projectPicture = newestProject && await preview(newestProject, '(max-width: 40rem) 90vw, 42rem');
-const oldPost = posts.find((post) => post.id === 'created-cabin') ?? posts[0];
-
-const HOURS = [
-  { id: 'now', name: 'Right now', short: 'Now' },
-  { id: 'good-morning', name: 'Good morning', short: '8a' },
-  { id: 'high-noon', name: 'High noon', short: '12' },
-  { id: 'doodle-oclock', name: 'Doodle o’clock', short: '3' },
-  { id: 'golden-hour', name: 'Golden hour', short: '6' },
-  { id: 'good-old-days', name: 'Good old days', short: '7' },
-  { id: 'up-too-late', name: 'Up too late', short: '1a' },
-  { id: 'one-more-go', name: 'One more go', short: '3a' },
-] as const;
-
-const latte = (name: string): Round => ({ kind: 'latte', name });
-const drawing = (name: string): Round => ({ kind: 'image', src: `/images/cutouts/o-${name}.webp` });
-const earth = (name: string, tilt = 0): Round => ({ kind: 'image', src: `/images/rounds/earth-${name}.webp`, tilt });
-
-/** The name stands behind four different skylines: whichever one the Sky Window is showing. */
-const NAME = { words: 'Tomfoolery', lines: ['Tom', 'foolery'], rounds: [latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip'), latte('latte-heart-brown-cup')], w: 0.92, x: 0.04 } as const;
-const VIEWS = [
-  { view: 'ranch', place: 'ranch', y: 0.5, rise: 0.56, yPhone: 0.47, risePhone: 0.52 },
-  { view: 'homestead', place: 'homestead', y: 0.375, rise: 0.5, yPhone: 0.36, risePhone: 0.5 },
-  { view: 'town', place: 'town', y: 0.275, rise: 0.85, yPhone: 0.2, risePhone: 0.82 },
-  { view: 'bridge-study', place: 'lake', y: 0.487, rise: 0.56, yPhone: 0.487, risePhone: 0.5 },
-] as const;
-
-/** On phones the ranch slides left until the windmill is out of the letters.
-    day.css moves the things standing there back by the same amount. */
-const WINDMILL_OUT = 0.16;
-
-const BOATS = ['#FFF6DE', '#FFE27A', '#BFE3F5'] as const;
-const cut = (name: string) => `/images/cutouts/${name}.webp`;
-const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) ?? '';
 ---
 
-<Layout
-  preconnectWeather
-  endsIn="wood"
->
-  <div class="day full-bleed is-parked" data-day>
-    <div class="day__stage" data-day-stage>
-      <div class="day__scene" data-day-scene>
-        <section class="day__now" data-hour="now" id="now" aria-labelledby="now-title">
-          <script is:inline>
-            (function () {
-              var el = document.currentScript && document.currentScript.parentElement;
-              if (!el) return;
-              var view = document.documentElement.dataset.skyTheme === 'golden' ? 'bridge-study' : 'town';
-              try {
-                var chair = JSON.parse(localStorage.getItem('tomfoolery:sky-chair-windows') || 'null');
-                if (chair && /^(ranch|homestead|town|bridge-study)$/.test(chair.viewId)) view = chair.viewId;
-              } catch (e) {}
-              el.dataset.view = view;
-            })();
-          </script>
-          <SkyWindow variant="inline" />
-          {VIEWS.map(({ view, ...framing }) => <Skyline {...NAME} {...framing} view={view} />)}
-          <div class="hour__front site-container">
-            <div class="sign board board--hello">
-              <h1 id="now-title" tabindex="-1">Things I make, collect, notice, and keep.</h1>
-              <p>I’m Tom. This is where coffee rituals, Pokémon cards, old stories, new experiments, and the wide Texas sky end up together.</p>
-              <p class="board__go">
-                <a class="btn btn--yellow" href="/now">See what’s current</a>
-                <a class="btn" href="/about">A little about me</a>
-              </p>
-            </div>
-          </div>
-          <div class="place__edge" aria-hidden="true"></div>
-        </section>
-
-        <Hour id="good-morning" place="homestead" light="dusk" words="Good morning" lines={['Good', 'morning']} rounds={[latte('latte-heart-brown-cup'), latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip')]} x={0.04} w={0.92} y={0.36} rise={0.5} yPhone={0.335} risePhone={0.5}>
-          <Mug slot="ground" />
-          <div class="sign sign--blue board">
-            <p>I pour one of these most mornings. Some of them look back at me.</p>
-            <p class="board__go"><a class="btn btn--white" href="/coffee">See all {COFFEE_PHOTOS.length} cups</a></p>
-          </div>
-        </Hour>
-
-        <Hour id="high-noon" place="ranch" light="day" words="High noon" lines={['High', 'noon']} rounds={[{ kind: 'foil' }]} x={0.05} w={0.9} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53} shiftPhone={WINDMILL_OUT}>
-          <Fragment slot="ground">
-            <span class="tumbleweed" aria-hidden="true"><img src="/images/home/tumbleweed.webp" alt="" width="260" height="260" decoding="async" /></span>
-            {[['pikachu', 683, 'A Pikachu card in a sleeve, held up by its corner.'], ['meowth', 677, 'A Meowth card in a sleeve, held up by its corner.']].map(([name, width, alt]) => (
-              <span class:list={['duel', `duel--${name}`]} data-holo-card style={`--ratio:${width}/760;--cut:url(${cut(`card-${name}`)})`}>
-                <span class="duel__card"><img src={cut(`card-${name}`)} alt={alt} width={width} height="760" decoding="async" /><i></i></span>
-              </span>
-            ))}
-            <div class="place__land place__land--grass" aria-hidden="true"></div>
-          </Fragment>
-          <div class="sign sign--brown board">
-            <p>{CARD_TOTAL.toLocaleString('en-US')} cards live out here, filed by set. These two don’t get along.</p>
-            <p class="board__go">
-              <a class="btn btn--yellow" href="/pokemon">Open the binders</a>
-              {newestCards && <a class="board__also" href={`/pokemon/${newestCards.id}`}>{newestCards.data.title}</a>}
-            </p>
-          </div>
-        </Hour>
-
-        <Hour id="doodle-oclock" place="town" light="day" words="Doodle o’clock" lines={['Doodle', 'o’clock']} rounds={[drawing('strawberry'), drawing('flying-ace'), drawing('orange-hat'), drawing('for-you'), drawing('moon-nap')]} x={0.045} w={0.91} y={0.225} rise={0.8} yPhone={0.155} risePhone={0.8}>
-          <Fragment slot="ground">
-            <Cutout class="walker" src={cut('snoopy-golfer')} width={627} height={820} x={0.482} y={0.84} w={0.062} tilt={3} />
-            <Cutout class="walker" src={cut('snoopy-star-bouquet')} width={724} height={820} x={0.4} y={0.95} w={0.125} tilt={-3} phone={[0.671, 0.75, 0.115]} />
-            <Cutout class="walker" src={cut('snoopy-scooter')} width={707} height={900} x={0.56} y={0.985} w={0.145} tilt={2} />
-          </Fragment>
-          <div class="sign sign--yellow board">
-            <p>I try to draw a Snoopy every day. It’s just not every day.</p>
-            <p class="board__go"><a class="btn btn--white" href="/art">See the sketchbook</a></p>
-          </div>
-          <Sketchbook photos={snoopyPhotos} />
-        </Hour>
-
-        <Hour id="golden-hour" place="lake" light="dusk" words="Golden hour" lines={['Golden', 'hour']} rounds={[{ kind: 'sun' }]} x={0.1} w={0.8} y={0.487} rise={0.56} yPhone={0.468} risePhone={0.5}>
-          <Fragment slot="air">
-            <canvas class="place__air air" data-flock="far" aria-hidden="true"></canvas>
-            <canvas class="place__air air air--near" data-flock="near" aria-hidden="true"></canvas>
-          </Fragment>
-          <Fragment slot="ground">
-            {nowNotes.slice(0, 3).map((note, i) => (
-              <Boat class={`fleet fleet--${i}`} href={`/now/${note.id}`} title={note.data.title} when={short(noteDate(note))} color={BOATS[i]} />
-            ))}
-          </Fragment>
-          <div class="sign board">
-            <p>What I’m up to lately, set loose on Hubbard Creek Lake. Grab one before it floats off.</p>
-            <p class="board__go"><a class="btn btn--yellow" href="/now">Read the log</a></p>
-          </div>
-        </Hour>
-
-        <Hour id="good-old-days" place="town" light="night" words="Good old days" lines={['Good', 'old days']} rounds={[{ kind: 'clock' }, { kind: 'record' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.225} rise={0.8} yPhone={0.15} risePhone={0.8}>
-          <div class="sign sign--brown board">
-            <p>{TWEET_TOTAL.toLocaleString('en-US')} tweets and {POST_TOTAL} blog posts from a younger me. I left them all up.</p>
-            <p class="board__go"><a class="btn btn--yellow" href="/archive">Go back in time</a></p>
-          </div>
-          <Marquee />
-        </Hour>
-
-        <Hour id="up-too-late" place="ranch" light="night" words="Up too late" lines={['Up too', 'late']} rounds={[{ kind: 'lens' }]} x={0.06} w={0.88} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53} shiftPhone={WINDMILL_OUT}>
-          <Fragment slot="ground">
-            <img class="barn" src="/images/lab/barn-night.webp" alt="" width="1500" height="1160" decoding="async" />
-            <div class="place__land place__land--grass" aria-hidden="true"></div>
-            <button type="button" class="pip" data-pip-poke aria-label="Say hello to Pip"><PipFigure /></button>
-            <p class="pip__says sign sign--white" data-pip-says aria-live="polite" hidden></p>
-          </Fragment>
-          <div class="sign sign--white board board--pip">
-            <p>The light’s on in the barn, which means Pip is building something. There are {PROJECT_TOTAL} experiments in there now.</p>
-            <p class="board__go">
-              <a class="btn btn--yellow" href="/projects">Walk in</a>
-              {newestProject && <a class="board__also" href={`/projects/${newestProject.id}/`}>{askOf(newestProject)}</a>}
-            </p>
-          </div>
-        </Hour>
-
-        <Hour id="one-more-go" place="moon" light="night" words="One more go" lines={['One more', 'go']} rounds={[earth('texas'), earth('africa'), earth('asia')]} x={0.07} w={0.86} y={0.575} rise={0.64} yPhone={0.6} risePhone={0.6}>
-          <Fragment slot="ground">
-            <span class="ship" aria-hidden="true"><i class="ship__flame"></i><img src="/images/home/ship.webp" alt="" width="502" height="653" decoding="async" /></span>
-          </Fragment>
-          <div class="sign sign--blue board">
-            <p class="board__mile">No services<br />next 238,900 miles</p>
-            <p>I was going to bed. Then I almost landed it.</p>
-            <p class="board__go"><a class="btn btn--yellow" href="/game">Play Moon Lander</a></p>
-          </div>
-        </Hour>
-      </div>
-
-      <Road class="day__road" label="Time of day" input={{ id: 'day-road', min: 0, max: HOURS.length - 1, step: 'any', value: 0 }}>
-        <ol slot="miles" class="road__miles" aria-label="Stops">
-          {HOURS.map(({ id, name, short: brief }, i) => (
-            <li style={`--at:${(i / (HOURS.length - 1)).toFixed(4)}`}>
-              <a href={`#${id}`} data-mile title={name}><span class="mile__full">{name}</span><span class="mile__brief" aria-hidden="true">{brief}</span></a>
-            </li>
-          ))}
-        </ol>
-        <p class="day__hint" aria-hidden="true">Keep scrolling</p>
-        <span slot="roof" class="day__clock" data-day-clock>Now</span>
-      </Road>
-    </div>
+<Layout preconnectWeather endsIn="#05061A">
+  <div data-home>
+    <Dive />
+    <Cards />
+    <Sunset notes={nowNotes} />
+    <Night projects={projects} newest={newestProject} />
   </div>
-
-  <section class="desk tabletop full-bleed" aria-labelledby="desk-title">
-    <span class="place__edge place__edge--top" aria-hidden="true"></span>
-    <div class="site-container desk__top">
-      <h2 class="giant--l" id="desk-title">On my desk</h2>
-      <ul class="desk__things">
-        {newestNote && (
-          <li class="desk__note on-table">
-            <a class="ruled torn" href={`/now/${newestNote.id}`}>
-              <span class="desk__when">Now, {short(noteDate(newestNote))}</span>
-              <h3>{newestNote.data.title}</h3>
-              <p>{opening(newestNote.body, 190)}</p>
-            </a>
-          </li>
-        )}
-        {newestProject && (
-          <li class="desk__project">
-            <a class="polaroid" href={`/projects/${newestProject.id}/`}>
-              {projectPicture && <img {...projectPicture} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
-              <span class="desk__caption"><strong>{askOf(newestProject)}</strong><small>{newestProject.data.title}, {short(newestProject.data.date)}</small></span>
-            </a>
-          </li>
-        )}
-        {newestCards && (
-          <li class="desk__cards">
-            <a class="polaroid" href={`/pokemon/${newestCards.id}`}>
-              {newestCards.data.image && <img src={newestCards.data.image.replace(/-binder\.webp$/, '-binder-640.webp')} alt="" loading="lazy" decoding="async" />}
-              <span class="desk__caption"><strong>{newestCards.data.title}</strong><small>Pokémon, {short(noteDate(newestCards))}</small></span>
-            </a>
-          </li>
-        )}
-        {newestArt && (
-          <li class="desk__art">
-            <a class="postit" href={`/art/${newestArt.id}`}>
-              <strong>{newestArt.data.title}</strong>
-              <small>Art, {short(noteDate(newestArt))}</small>
-            </a>
-          </li>
-        )}
-        {oldPost && (
-          <li class="desk__old">
-            <a class="oldbook" href={`/archive/blog/${oldPost.id}`}>
-              <span class="oldbook__label"><small>Found in a drawer</small><strong>{oldPost.data.title}</strong><small>{longDate(oldPost.data.date)}</small></span>
-            </a>
-          </li>
-        )}
-      </ul>
-      <img class="desk__pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" loading="lazy" decoding="async" />
-    </div>
-  </section>
 </Layout>
 
 <script>
   import { mountDay } from '../scripts/home/day';
+  import { mountDive } from '../scripts/home/dive';
+  import { mountNight } from '../scripts/home/night';
+  import { mountScroll } from '../scripts/home/scroll';
+  import { mountSunset } from '../scripts/home/sunset';
   import { mountToys } from '../scripts/home/toys';
   import { mountFlock } from '../scripts/sky-life/flock';
 
   let page: AbortController | undefined;
   document.addEventListener('astro:before-swap', () => page?.abort());
   document.addEventListener('astro:page-load', () => {
-    const day = document.querySelector<HTMLElement>('[data-day]');
-    if (!day) return;
+    const home = document.querySelector<HTMLElement>('[data-home]');
+    if (!home) return;
     page = new AbortController();
     const { signal } = page;
-    mountToys(day, signal);
-    const lake = day.querySelector<HTMLElement>('[data-hour="golden-hour"]')!;
-    const wake = mountFlock(lake, signal, () => !lake.classList.contains('is-away'));
-    lake.addEventListener('day:arrive', wake, { signal });
-    mountDay(day, signal);
+    mountScroll(home, signal);
+    mountToys(home, signal);
+    mountFlock(home.querySelector<HTMLElement>('[data-hour="golden-hour"]')!, signal, () => true);
+    mountDay(home.querySelector<HTMLElement>('[data-day]')!, signal);
+    mountDive(home.querySelector<HTMLElement>('[data-dive]')!, signal);
+    mountSunset(home.querySelector<HTMLElement>('[data-sunset]')!, signal);
+    mountNight(home.querySelector<HTMLElement>('[data-night]')!, signal);
   });
 </script>

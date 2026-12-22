@@ -1,0 +1,43 @@
+/** The gold off the cards shrinks into a sun over the lake, and the sun goes down. */
+import { lerp } from '../sunroom/sky/types';
+import { mountTrack, part, smooth, zoom, type Spot } from './track';
+
+/** sunset.css times the title, the boats, the sign and the dark by the same clock. */
+export const CUES = { gather: [0, 0.42], set: [0.52, 0.96] } as const;
+
+/** Where the sun is. r is its radius, which starts out bigger than the window. */
+export function sunAt(p: number, w: number, h: number): Spot {
+  const tall = w / h < 0.8;
+  const size = tall ? w * 0.23 : h * 0.19;
+  const gather = smooth(part(p, CUES.gather));
+  const down = smooth(part(p, CUES.set));
+  const horizon = h * (tall ? 0.5 : 0.56);
+  return {
+    x: w * (tall ? 0.72 : 0.52),
+    y: lerp(h * (tall ? 0.24 : 0.29), horizon + size * 0.72, down),
+    r: zoom(Math.hypot(w, h) * 1.02, size, gather),
+  };
+}
+
+export function mountSunset(root: HTMLElement, signal: AbortSignal): void {
+  const stage = root.querySelector<HTMLElement>('[data-sunset-stage]')!;
+  const burst = stage.querySelector<HTMLElement>('[data-sunset-burst]')!;
+  let w = 1;
+  let h = 1;
+  mountTrack(root, stage, {
+    lead: 0.5,
+    measure(width, height) { w = width; h = height; },
+    draw(p) {
+      const { x, y, r } = sunAt(p, w, h);
+      stage.style.setProperty('--sun-x', `${x.toFixed(1)}px`);
+      stage.style.setProperty('--sun-y', `${y.toFixed(1)}px`);
+      stage.style.setProperty('--sun-r', `${r.toFixed(1)}px`);
+      stage.style.setProperty('--p', p.toFixed(4));
+      // The burst covers everything. Once it is the size of the sun, the one in the sky takes over.
+      const over = p < CUES.gather[1];
+      stage.dataset.at = over ? 'burst' : 'sky';
+      burst.style.clipPath = `circle(${r.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
+    },
+    clear() { for (const el of [stage, burst]) el.removeAttribute('style'); delete stage.dataset.at; },
+  }, signal);
+}

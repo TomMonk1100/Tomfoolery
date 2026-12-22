@@ -24,7 +24,7 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
     <Place place="town" title="Tom of the Past" lines={['Tom of', 'the Past']} rounds={[{ kind: 'clock' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.14} yPhone={0.14} rise={0.8} risePhone={0.8} height="full">
       <Fragment slot="ground">
         <RoadShield number={TWEET_TOTAL} words={['TEXAS', '']} plate="OLD TWEETS" x={0.2} y={0.87} post={4.6} />
-        <span class="reversing" aria-hidden="true"><img src="/images/rounds/car.webp" alt="" width="720" height="259" /><i></i><i></i></span>
+        <span class="reversing" aria-hidden="true"><img src="/images/home/tumbleweed.webp" alt="" width="260" height="260" /></span>
       </Fragment>
     </Place>
 
@@ -141,14 +141,12 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
 </script>
 
 <style>
-  /* Everything here runs backwards. The car, too. */
-  .reversing { position: absolute; z-index: 2; bottom: max(5.2%, calc(var(--ft) + var(--fh) - 100cqh + 0.9rem)); left: 0; width: 15.5%; animation: reversing 46s linear infinite; }
-  .reversing img { position: relative; display: block; width: 100%; height: auto; }
-  .reversing::before { content: ""; position: absolute; right: -3%; bottom: -7%; left: -3%; height: 24%; background: radial-gradient(closest-side, rgba(10, 8, 26, 0.7), rgba(10, 8, 26, 0)); }
-  .reversing i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; animation: whirl 1.5s linear infinite; }
-  .reversing i:last-child { left: 71.4%; }
-  @keyframes reversing { 0% { transform: translateX(760%); } 58%, 100% { transform: translateX(-160%); } }
-  @media (prefers-reduced-motion: reduce) { .reversing { left: 56%; animation: none; } .reversing i { animation: none; } }
+  /* Everything here runs backwards. The tumbleweed, too. */
+  .reversing { position: absolute; z-index: 2; bottom: max(5.2%, calc(var(--ft) + var(--fh) - 100cqh + 0.9rem)); left: 0; width: 6%; min-width: 3.6rem; animation: reversing 38s linear infinite; }
+  .reversing img { position: relative; display: block; width: 100%; height: auto; animation: whirl 3.4s linear infinite; }
+  .reversing::before { content: ""; position: absolute; right: -6%; bottom: -5%; left: -6%; height: 20%; background: radial-gradient(closest-side, rgba(10, 8, 26, 0.6), rgba(10, 8, 26, 0)); }
+  @keyframes reversing { 0% { left: 108%; } 62%, 100% { left: -12%; } }
+  @media (prefers-reduced-motion: reduce) { .reversing { left: 56%; animation: none; } .reversing img { animation: none; } }
 
   .desk { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(2.5rem, 5vw, 4.5rem); }
   .desk .field { width: 100%; margin-top: 0.9rem; }

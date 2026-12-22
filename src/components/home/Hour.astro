@@ -1,23 +1,23 @@
 ---
 /**
- * One stop on the homepage's drive through a day: a place, an hour, and the
- * part of the site that belongs to it. `ground` holds what stands in the
- * painting; the default slot is the sign in front of it.
+ * One stop in the homepage's day: a place, an hour, and the part of the site
+ * that belongs to it. `ground` holds what stands in the painting; the default
+ * slot is the sign in front of it.
  */
 import Skyline from './Skyline.astro';
 import type { ComponentProps } from 'astro/types';
 
 type Props = Omit<ComponentProps<typeof Skyline>, 'heading' | 'light'> & {
-  id: string;
+  name: string;
   light: 'day' | 'dusk' | 'night';
 };
 
-const { id, light, ...skyline } = Astro.props;
+const { name, light, ...skyline } = Astro.props;
 ---
 
-<section class={`hour hour--${id} is-away`} id={id} data-hour={id} data-light={light} aria-labelledby={`${id}-title`}>
+<section class={`hour hour--${name}`} data-hour={name} data-light={light} aria-labelledby={`${name}-title`}>
   <div class="hour__stage">
-    <Skyline {...skyline} light={light} heading={`${id}-title`}>
+    <Skyline {...skyline} light={light} heading={`${name}-title`}>
       <slot name="air" slot="air" />
       <slot name="ground" />
     </Skyline>
