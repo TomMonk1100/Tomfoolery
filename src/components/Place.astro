@@ -1,0 +1,70 @@
+---
+/**
+ * The painted opening of a page: sky, giant title, landscape in front of it,
+ * and whatever stands in the foreground (a road sign, a drawing, the pets).
+ */
+import GiantWord, { type Round } from './GiantWord.astro';
+import { PHONE_CROP_WIDTH, PLACES, type PlaceId } from '../data/places';
+import { emWidth } from '../lib/giant';
+
+interface Props {
+  place: PlaceId;
+  title: string;
+  /** How the title breaks on phones. */
+  lines?: readonly string[];
+  rounds?: readonly Round[];
+  /** Title box on the painting: left edge, width and baseline, as fractions of it. */
+  x?: number;
+  w?: number;
+  y?: number;
+  /** Baseline on phones, when it needs to differ. */
+  yPhone?: number;
+  /** Where the horizon sits in the header, 0 top to 1 bottom. */
+  rise?: number;
+  risePhone?: number;
+  /** Slides the phone crop sideways, as a fraction of the header's width. */
+  shiftPhone?: number;
+  /** Horizontal focus of the painting when the header is narrower than it. */
+  focus?: number;
+  zoom?: number;
+  height?: 'full' | 'tall' | 'medium' | 'short';
+  class?: string;
+}
+
+const {
+  place, title, lines, rounds, x = 0.04, w = 0.92, height = 'tall', focus = 0.5, zoom = 1, class: className,
+} = Astro.props;
+const spec = PLACES[place];
+const y = Astro.props.y ?? spec.horizon + 0.02;
+const rise = Astro.props.rise ?? spec.horizon + 0.08;
+const style = Object.entries({
+  hz: spec.horizon,
+  rise,
+  'rise-phone': Astro.props.risePhone ?? rise,
+  focus,
+  zoom,
+  crop: spec.crop.toFixed(4),
+  'crop-w': PHONE_CROP_WIDTH.toFixed(4),
+  em: emWidth(title),
+  tx: x,
+  tw: w,
+  ty: y,
+  'ty-phone': Astro.props.yPhone ?? y,
+  'shift-phone': Astro.props.shiftPhone ?? 0,
+}).map(([key, value]) => `--${key}:${value}`).join(';');
+---
+
+<header class:list={['place', `place--${height}`, className]} data-place={place} style={style}>
+  <div class="place__stage">
+    <div class="place__frame">
+      <div class="place__sky" aria-hidden="true"></div>
+      <slot name="sky" />
+      {spec.woven && <div class="place__land place__land--behind" aria-hidden="true"></div>}
+      <h1 class="place__title"><GiantWord text={title} lines={lines} rounds={rounds} shared /></h1>
+      <div class:list={['place__land', spec.woven && 'place__land--woven']} aria-hidden="true"></div>
+      <slot name="ground" />
+    </div>
+    <div class="place__front site-container"><slot /></div>
+    <div class="place__edge" aria-hidden="true"></div>
+  </div>
+</header>

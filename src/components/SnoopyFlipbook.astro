@@ -19,60 +19,18 @@ const firstPhoto = photos[0];
 ---
 
 {total > 0 && firstPhoto && (
-  <section
-    class="snoopy-flipbook sunroom-raking-card"
-    data-snoopy-flipbook
-    aria-labelledby="snoopy-flipbook-heading"
-  >
-    <header class="snoopy-flipbook__top">
-      <div class="snoopy-flipbook__meta">
-        <div class="snoopy-flipbook__kicker-row">
-          <span class="editorial-kicker" id="snoopy-flipbook-heading">Sketchbook flipbook</span>
-          <span class="snoopy-flipbook__counter" data-flipbook-counter>
-            No. 01 / {totalLabel}
-          </span>
-        </div>
-        <p class="snoopy-flipbook__caption" data-flipbook-caption>
-          {firstPhoto.alt}
-        </p>
-      </div>
-
-      <div class="snoopy-flipbook__actions">
-        <button
-          type="button"
-          class="snoopy-flipbook__btn snoopy-flipbook__btn--play"
-          data-flipbook-play
-          aria-pressed="false"
-        >
-          ▶ Play flipbook
-        </button>
-        <button
-          type="button"
-          class="snoopy-flipbook__btn snoopy-flipbook__btn--open"
-          data-flipbook-open
-          data-active-index="0"
-        >
-          Open full spread ↗
-        </button>
-      </div>
-    </header>
-
-    <p class="snoopy-flipbook__motion-note" data-flipbook-motion-note hidden>
-      Auto-play is paused under reduced motion — scrub, drag, or use arrow keys to flip pages.
-    </p>
-
-    <div
-      class="snoopy-flipbook__stage"
-      data-flipbook-stage
-      tabindex="0"
-      role="region"
-      aria-label="Daily Snoopy flipbook"
-      aria-roledescription="flipbook"
-    >
-      <div class="snoopy-flipbook__spine" aria-hidden="true"></div>
-      <div class="snoopy-flipbook__paper">
+  <section class="flipbook" data-snoopy-flipbook aria-labelledby="snoopy-flipbook-heading">
+    <div class="flipbook__book">
+      <div
+        class="flipbook__stage"
+        data-flipbook-stage
+        tabindex="0"
+        role="region"
+        aria-label="Daily Snoopy flipbook"
+        aria-roledescription="flipbook"
+      >
         <img
-          class="snoopy-flipbook__img"
+          class="flipbook__img"
           data-flipbook-img
           src={firstPhoto.thumbnail}
           srcset={`${firstPhoto.thumbnail} ${firstPhoto.thumbWidth || 700}w, ${firstPhoto.src} ${firstPhoto.width || 1600}w`}
@@ -83,55 +41,42 @@ const firstPhoto = photos[0];
           decoding="sync"
           draggable="false"
         />
+        <img class="flipbook__img flipbook__turn" data-flipbook-turn src={firstPhoto.thumbnail} alt="" aria-hidden="true" draggable="false" />
       </div>
-      <div class="snoopy-flipbook__edge-stack" aria-hidden="true"></div>
-      <span class="snoopy-flipbook__hint" aria-hidden="true">↔ Drag or scrub</span>
     </div>
 
-    <div class="snoopy-flipbook__controls">
-      <div class="snoopy-flipbook__scrubber-row">
-        <button
-          type="button"
-          class="snoopy-flipbook__step-btn"
-          data-flipbook-prev
-          aria-label="Previous drawing"
-        >
-          ← Prev
-        </button>
+    <div class="flipbook__side">
+      <h2 class="giant giant--l" id="snoopy-flipbook-heading">Flip through the book</h2>
+      <p class="label"><span data-flipbook-counter>No. 01 / {totalLabel}</span></p>
+      <p class="flipbook__caption note" data-flipbook-caption>{firstPhoto.alt}</p>
+      <div class="flipbook__row">
+        <button type="button" class="btn" data-flipbook-play aria-pressed="false">Play</button>
+        <button type="button" class="tab" data-flipbook-open data-active-index="0">Open this page</button>
+      </div>
+      <p class="flipbook__motion-note" data-flipbook-motion-note hidden>
+        Your device asks for less motion, so the book won't play by itself. Drag, scrub, or use the arrow keys to turn the pages.
+      </p>
+    </div>
 
+    <div class="flipbook__controls">
+      <button type="button" class="tab" data-flipbook-prev aria-label="Previous drawing">←</button>
+      <div class="flipbook__scrub">
         <input
           type="range"
           min="1"
           max={total}
           value="1"
-          class="snoopy-flipbook__range"
+          class="flipbook__range"
           data-flipbook-range
           aria-label="Scrub through Daily Snoopy sketchbook drawings"
         />
-
-        <button
-          type="button"
-          class="snoopy-flipbook__step-btn"
-          data-flipbook-next
-          aria-label="Next drawing"
-        >
-          Next →
-        </button>
+        <div class="flipbook__filmstrip" data-flipbook-filmstrip style={`--flipbook-count: ${total}`} aria-hidden="true">
+          {photos.map((_, idx) => (
+            <span class:list={['flipbook__tick', { 'is-active': idx === 0 }]} data-flipbook-tick={String(idx)} />
+          ))}
+        </div>
       </div>
-
-      <div
-        class="snoopy-flipbook__filmstrip"
-        data-flipbook-filmstrip
-        style={`--flipbook-count: ${total}`}
-        aria-hidden="true"
-      >
-        {photos.map((_, idx) => (
-          <span
-            class:list={['snoopy-flipbook__tick', { 'is-active': idx === 0 }]}
-            data-flipbook-tick={String(idx)}
-          />
-        ))}
-      </div>
+      <button type="button" class="tab" data-flipbook-next aria-label="Next drawing">→</button>
     </div>
 
     <script type="application/json" data-flipbook-data set:html={JSON.stringify(photos).replace(/</g, '\\u003c')}></script>
@@ -150,6 +95,7 @@ const firstPhoto = photos[0];
     const dataEl = root.querySelector<HTMLScriptElement>('[data-flipbook-data]');
     const stage = root.querySelector<HTMLElement>('[data-flipbook-stage]');
     const img = root.querySelector<HTMLImageElement>('[data-flipbook-img]');
+    const turn = root.querySelector<HTMLImageElement>('[data-flipbook-turn]');
     const counter = root.querySelector<HTMLElement>('[data-flipbook-counter]');
     const caption = root.querySelector<HTMLElement>('[data-flipbook-caption]');
     const playBtn = root.querySelector<HTMLButtonElement>('[data-flipbook-play]');
@@ -239,12 +185,26 @@ const firstPhoto = photos[0];
       preloadAdjacent(index);
     };
 
+    // The page you were on lifts and turns over the one arriving under it.
+    const turnPage = (forward: boolean) => {
+      if (!turn || reducedMotionQuery.matches || !turn.animate) return;
+      turn.src = img.currentSrc || img.src;
+      turn.getAnimations().forEach((animation) => animation.cancel());
+      const flat = { transform: 'perspective(1600px) rotateY(0deg)', opacity: 1, filter: 'brightness(1)' };
+      const over = { transform: 'perspective(1600px) rotateY(-112deg)', opacity: 0.2, filter: 'brightness(0.55)' };
+      turn.animate(forward ? [flat, over] : [{ ...flat, opacity: 1 }, { ...flat, opacity: 0 }], {
+        duration: isPlaying ? 200 : 340,
+        easing: 'cubic-bezier(0.45, 0.05, 0.55, 0.95)',
+      });
+    };
+
     const setFrame = (
       nextIndex: number,
       options: { playSound?: boolean; velocity?: number } = {},
     ) => {
       const normalized = ((nextIndex % total) + total) % total;
       const changed = normalized !== currentIndex;
+      if (changed) turnPage(nextIndex > currentIndex);
       currentIndex = normalized;
       updateUI(currentIndex);
       if (changed && options.playSound) {
@@ -260,7 +220,7 @@ const firstPhoto = photos[0];
       }
       if (playBtn) {
         playBtn.setAttribute('aria-pressed', 'false');
-        playBtn.textContent = '▶ Play flipbook';
+        playBtn.textContent = 'Play';
       }
       root.classList.remove('is-playing');
     };
@@ -272,7 +232,7 @@ const firstPhoto = photos[0];
         playBtn.disabled = reduced || total <= 1;
         if (reduced) {
           playBtn.setAttribute('aria-pressed', 'false');
-          playBtn.textContent = '▶ Play flipbook';
+          playBtn.textContent = 'Play';
         }
       }
       if (motionNote) {
@@ -298,7 +258,7 @@ const firstPhoto = photos[0];
       lastAutoTick = performance.now();
       if (playBtn) {
         playBtn.setAttribute('aria-pressed', 'true');
-        playBtn.textContent = '❚❚ Pause';
+        playBtn.textContent = 'Stop';
       }
       root.classList.add('is-playing');
       rafId = requestAnimationFrame(tickPlayback);
@@ -474,298 +434,97 @@ const firstPhoto = photos[0];
 </script>
 
 <style>
-  .snoopy-flipbook {
-    min-width: 0;
-    padding: clamp(1rem, 2.8vw, 1.65rem);
-    border: 1px solid var(--color-line);
-    border-radius: 10px;
-    background: var(--color-surface);
+  .flipbook {
     display: grid;
-    gap: 0.95rem;
-  }
-
-  .snoopy-flipbook__top {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 0.75rem 1.25rem;
-  }
-
-  .snoopy-flipbook__meta {
-    min-width: 0;
-    flex: 1 1 16rem;
-  }
-
-  .snoopy-flipbook__kicker-row {
-    display: flex;
-    flex-wrap: wrap;
+    gap: 1.2rem clamp(1.5rem, 4vw, 4rem);
     align-items: center;
-    gap: 0.5rem 0.75rem;
   }
 
-  .snoopy-flipbook__counter {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.16rem 0.52rem;
-    border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface-2);
-    color: var(--color-ink);
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-    font-size: 0.72rem;
-    letter-spacing: 0.04em;
-  }
-
-  .snoopy-flipbook__caption {
-    margin: 0.45rem 0 0;
-    color: var(--color-ink);
-    font-size: 0.92rem;
-    line-height: 1.45;
-    min-height: 2.6em;
-  }
-
-  .snoopy-flipbook__actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .snoopy-flipbook__btn,
-  .snoopy-flipbook__step-btn {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0.45rem 0.85rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    border-radius: 4px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface-2);
-    color: var(--color-ink);
-    font-family: var(--font-mono);
-    font-size: 0.74rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: background-color 160ms ease, border-color 160ms ease, transform 140ms ease;
-  }
-
-  .snoopy-flipbook__btn:hover:not(:disabled),
-  .snoopy-flipbook__step-btn:hover:not(:disabled) {
-    background: var(--color-canvas);
-    border-color: var(--color-accent);
-  }
-
-  .snoopy-flipbook__btn--play {
-    min-width: 10.5rem;
-  }
-
-  .snoopy-flipbook__btn--play[aria-pressed='true'],
-  .snoopy-flipbook__btn--play[aria-pressed='true']:hover:not(:disabled) {
-    background: var(--color-accent-ink);
-    border-color: var(--color-accent);
-    color: #fffaf2;
-  }
-
-  :global(:root[data-sky-theme='night']) .snoopy-flipbook__btn--play[aria-pressed='true'] {
-    color: #18120c;
-  }
-
-  .snoopy-flipbook__btn--open {
-    background: var(--color-canvas);
-  }
-
-  .snoopy-flipbook__btn:disabled {
-    opacity: 0.55;
-    cursor: not-allowed;
-  }
-
-  .snoopy-flipbook__btn:focus-visible,
-  .snoopy-flipbook__step-btn:focus-visible,
-  .snoopy-flipbook__stage:focus-visible,
-  .snoopy-flipbook__range:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-
-  .snoopy-flipbook__motion-note {
-    margin: 0;
-    padding: 0.45rem 0.7rem;
-    border-radius: 4px;
-    border: 1px solid var(--color-line);
-    background: var(--color-surface-2);
-    color: var(--color-muted);
-    font-size: 0.8rem;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .snoopy-flipbook__motion-note[hidden] {
-      display: block;
-    }
-  }
-
-  .snoopy-flipbook__stage {
+  /* The real one has a black cover, round corners and a thick block of pages. */
+  .flipbook__book {
     position: relative;
-    width: 100%;
+    padding: clamp(0.6rem, 1.5vw, 1.1rem);
+    background: linear-gradient(120deg, #2B2833, #17151C 60%);
+    border-radius: 1.4rem 1.7rem 1.7rem 1.4rem;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+      inset 14px 0 18px -12px rgba(0, 0, 0, 0.8),
+      5px 5px 0 -1px #F4EBD8, 7px 7px 0 -1px #C9BB9D, 9px 9px 0 -1px #F4EBD8, 11px 11px 0 -1px #C9BB9D, 13px 13px 0 -1px #F4EBD8,
+      calc(var(--shadow-x) * 1.6) calc(var(--shadow-y) * 2) calc(var(--shadow-blur) * 1.7) rgba(20, 18, 50, 0.42);
+  }
+
+  .flipbook__stage {
+    position: relative;
     aspect-ratio: 4 / 3;
-    border-radius: 10px;
-    border: 1px solid rgba(34, 26, 18, 0.18);
-    background: #fbf6ea;
     overflow: hidden;
-    display: grid;
-    grid-template-columns: 14px minmax(0, 1fr) 14px;
-    align-items: stretch;
+    background: #131117;
+    border-radius: 0.8rem 1.1rem 1.1rem 0.8rem;
+    cursor: grab;
     touch-action: pan-y;
     user-select: none;
-    cursor: grab;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   }
 
-  .snoopy-flipbook__stage.is-dragging {
-    cursor: grabbing;
-  }
+  .flipbook__stage.is-dragging { cursor: grabbing; }
 
-  .snoopy-flipbook__spine {
-    background:
-      linear-gradient(90deg, rgba(34, 26, 18, 0.14), rgba(34, 26, 18, 0.04) 70%, transparent),
-      repeating-linear-gradient(
-        180deg,
-        transparent 0 14px,
-        rgba(34, 26, 18, 0.12) 14px 16px
-      );
-    border-right: 1px dashed rgba(34, 26, 18, 0.16);
+  .flipbook__stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.42), transparent 5%, transparent 94%, rgba(0, 0, 0, 0.18));
     pointer-events: none;
   }
 
-  .snoopy-flipbook__paper {
-    min-width: 0;
-    min-height: 0;
-    padding: clamp(0.45rem, 1.5vw, 0.9rem);
-    display: grid;
-    place-items: center;
-    background:
-      radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.65), rgba(244, 236, 221, 0.35));
-  }
-
-  .snoopy-flipbook__img {
+  .flipbook__img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
-    max-width: 100%;
-    max-height: 100%;
     object-fit: contain;
     pointer-events: none;
-    border-radius: 2px;
   }
 
-  /* Subtle page-edge stack ticks on the right side */
-  .snoopy-flipbook__edge-stack {
-    background:
-      repeating-linear-gradient(
-        90deg,
-        #f4ecdc 0 2px,
-        rgba(34, 26, 18, 0.16) 2px 3px
-      );
-    border-left: 1px solid rgba(34, 26, 18, 0.16);
-    box-shadow: inset 2px 0 4px rgba(34, 26, 18, 0.08);
-    position: relative;
-    pointer-events: none;
+  .flipbook__turn {
+    opacity: 0;
+    transform-origin: 0 50%;
+    backface-visibility: hidden;
   }
 
-  .snoopy-flipbook__edge-stack::after {
-    content: '';
+  .flipbook__side { display: grid; gap: 0.9rem; justify-items: start; }
+  .flipbook__side .label { margin: 0.4rem 0 0; font-variant-numeric: tabular-nums; }
+  .flipbook__caption { max-width: 26rem; min-height: 4.1em; margin: 0; font-size: 1.3rem; }
+  .flipbook__row { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+  .flipbook__row [data-flipbook-play] { min-width: 6.4rem; }
+  .flipbook__motion-note { max-width: 26rem; margin: 0; color: var(--color-muted); }
+
+  .flipbook__controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.8rem; align-items: center; padding-top: 0.9rem; }
+  .flipbook__scrub { position: relative; height: 2.75rem; }
+
+  /* One page edge per drawing; the slider lies over them. */
+  .flipbook__filmstrip {
     position: absolute;
-    left: 1px;
-    right: 1px;
-    top: calc(10% + var(--flipbook-progress, 0) * 72%);
-    height: 10%;
-    border-radius: 2px;
-    background: var(--color-accent);
-    opacity: 0.85;
-  }
-
-  .snoopy-flipbook__hint {
-    position: absolute;
-    right: 22px;
-    bottom: 0.65rem;
-    padding: 0.22rem 0.52rem;
-    border-radius: 4px;
-    background: rgba(34, 26, 18, 0.8);
-    color: #f9efdc;
-    font-family: var(--font-mono);
-    font-size: 0.64rem;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    pointer-events: none;
-  }
-
-  .snoopy-flipbook__controls {
-    display: grid;
-    gap: 0.55rem;
-  }
-
-  .snoopy-flipbook__scrubber-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.65rem;
-  }
-
-  .snoopy-flipbook__range {
-    width: 100%;
-    min-height: 44px;
-    margin: 0;
-    accent-color: var(--color-accent);
-    cursor: ew-resize;
-    background: transparent;
-  }
-
-  .snoopy-flipbook__filmstrip {
+    inset: 0.5rem 0;
     display: grid;
     grid-template-columns: repeat(var(--flipbook-count, 36), minmax(0, 1fr));
-    gap: 2px;
-    height: 10px;
-    padding-block: 2px;
-    cursor: pointer;
+    gap: 3px;
+    align-items: center;
+    pointer-events: none;
   }
 
-  .snoopy-flipbook__tick {
-    display: block;
-    width: 100%;
-    height: 100%;
+  .flipbook__tick {
+    height: 46%;
+    background: color-mix(in srgb, var(--color-ink) 24%, transparent);
     border-radius: 2px;
-    background: var(--color-line);
-    transition: background-color 120ms ease, transform 120ms ease;
+    transition: height 200ms cubic-bezier(0.34, 1.6, 0.5, 1), background-color 120ms ease;
   }
 
-  .snoopy-flipbook__tick.is-seen {
-    background: color-mix(in oklch, var(--color-accent) 45%, var(--color-line));
-  }
+  .flipbook__tick.is-seen { background: color-mix(in srgb, var(--color-ink) 62%, transparent); }
+  .flipbook__tick.is-active { height: 100%; background: var(--color-accent); }
 
-  .snoopy-flipbook__tick.is-active {
-    background: var(--color-accent);
-    transform: scaleY(1.45);
-  }
+  .flipbook__range { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+  .flipbook__scrub:has(:focus-visible) { outline: 3px solid var(--color-accent); outline-offset: 3px; border-radius: 6px; }
 
-  @media (max-width: 520px) {
-    .snoopy-flipbook__actions {
-      width: 100%;
-    }
-    .snoopy-flipbook__btn {
-      flex: 1 1 auto;
-    }
-    .snoopy-flipbook__caption {
-      min-height: 0;
-    }
-    .snoopy-flipbook__scrubber-row {
-      gap: 0.45rem;
-    }
-    .snoopy-flipbook__step-btn {
-      padding-inline: 0.65rem;
-      font-size: 0.7rem;
-    }
+  @media (min-width: 960px) {
+    .flipbook { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+    .flipbook__controls { grid-column: 1; }
   }
 </style>

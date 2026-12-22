@@ -64,7 +64,7 @@ export function skyModeLabel(mode: SkyMode, resolved: ResolvedSkyTheme): string 
   }
   if (mode === 'night') return '☾ night';
   if (mode === 'golden') return '◐ dusk';
-  return '☀ paper';
+  return '☀ day';
 }
 
 function formatElevation(altitude: number): string {

@@ -1,0 +1,43 @@
+---
+/**
+ * A Texas road marker standing in the painting. The number is always a real
+ * count, so Farm Road 100 leads to a hundred lattes.
+ */
+interface Props {
+  number: number | string;
+  /** The words on the black corners of the shield. */
+  words?: readonly [string, string];
+  /** Small plate under the shield. */
+  plate?: string;
+  /** Where the foot of the post stands on the painting, as fractions. */
+  x: number;
+  y: number;
+  /** Height of the post in ems, and the sign's size as a fraction of the painting's width. */
+  post?: number;
+  size?: number;
+  /** Hidden on phones, where there is less ground to stand on. */
+  wide?: boolean;
+}
+
+const { number, words = ['FARM', 'ROAD'], plate, x, y, post = 5, size = 0.0125, wide = false } = Astro.props;
+const text = typeof number === 'number' ? number.toLocaleString('en-US', { useGrouping: false }) : number;
+const TEXAS =
+  'M36.8 0L50.6 0L50.6 17.3L51.2 17.2L52.9 18.9L56.3 18.7L56.8 20.4L61.5 21L62.2 21.7L63.1 20.9L64.6 21.3L65.2 22.3L66.3 22.4L66.9 23.7L68.2 22.5L70.7 23.9L71.6 23.6L72.2 24.7L74.1 22.7L74.7 23.7L76.3 23.7L78.5 25.1L80 23.7L81.6 23.3L82.4 23.8L84.2 22.9L84.6 23.4L86.6 23.5L87.1 22.7L93.5 26.4L95 25.9L96.1 26.3L96.1 40.2L97.7 42.2L97.8 44.1L99.9 47.7L100 49.6L98.5 52.9L98.7 54.1L98.2 55L98.7 56.7L97 59.9L97.6 60.8L92.4 62.1L91 61.4L90.7 59.9L89.7 60.9L89 60.7L88.6 62L89.4 62.5L89.6 64.2L88.1 65.9L85.8 68.1L81.3 70.5L80.8 70.1L79.4 70.7L79.4 70.1L77.5 70.5L76.6 69.4L76.1 69.6L78.1 71.9L76.6 72.7L75.2 72.2L75 73.8L73.3 75.5L71.6 78.6L70.4 81.8L69.6 81.6L69.4 82.7L70.3 82.4L69.2 86.2L69.9 86.9L70.1 89.6L71 90.5L71.9 93.8L69.5 94.7L68.6 93.5L64.4 93.2L62.3 91.7L60.8 91.6L57 88.9L56.2 86.2L54.9 84.6L54.6 80.5L53.7 79.1L51.6 77.6L51.1 76L48.4 73.3L45.5 66L42.5 62.8L41 62.2L39.9 60.2L34.5 59.9L32.8 59.2L32.4 60.1L30.6 60.4L29.2 62.3L28.4 65.2L26.9 67L25.6 67.1L19 63.5L16.3 61.2L15 58.7L14.9 56.4L13.6 54.5L13.3 52.9L12.5 51.9L9.5 50.4L5.3 45.8L3.3 44.9L2 42.6L0 41L0.2 40.2L27.3 40.2L27.5 0Z';
+---
+
+<div
+  class:list={['roadsign', 'roadsign--single', 'planted', wide && 'planted--wide']}
+  style={`--px:${x};--py:${y};--post-h:${post}em;--sign-w:${size}`}
+  aria-hidden="true"
+>
+  <span class="roadsign__posts"><i></i></span>
+  <span class="roadsign__face">
+    <span class="shield" data-digits={text.length}>
+      <span class:list={['shield__word', words[0].length > 4 && 'shield__word--long']}>{words[0]}</span>
+      <svg viewBox="-1 -1 102 97"><path d={TEXAS}></path></svg>
+      <b>{text}</b>
+      <span class="shield__word shield__word--end">{words[1]}</span>
+    </span>
+    {plate && <span class="shield__plate">{plate}</span>}
+  </span>
+</div>

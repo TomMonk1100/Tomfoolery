@@ -68,7 +68,7 @@
   display: block;
   margin-bottom: 0.25rem;
   color: var(--color-accent-ink);
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.69rem;
   font-weight: 650;
   letter-spacing: 0.06em;
@@ -189,7 +189,7 @@
 
 .sunroom-artifact__num {
   color: var(--color-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -202,7 +202,7 @@
   border: 1px solid var(--color-line);
   border-radius: 999px;
   padding: 0.2rem 0.55rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.66rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -254,7 +254,7 @@
 
 .sunroom-artifact__link span {
   color: var(--color-accent-ink);
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 1rem;
   transition: transform 200ms ease;
 }
@@ -281,7 +281,7 @@
   border: 1px solid color-mix(in oklch, var(--color-accent) 42%, var(--color-line));
   background: var(--color-surface-2);
   color: var(--color-accent-ink);
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.68rem;
   font-weight: 650;
   cursor: pointer;
@@ -334,7 +334,7 @@
   border-radius: 999px;
   background: rgba(24, 18, 14, 0.76);
   color: #f9efdc;
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.62rem;
   letter-spacing: 0.04em;
 }
@@ -426,7 +426,7 @@
 .sunroom-snoopy-stage__empty {
   padding: 1rem;
   color: var(--color-muted);
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.72rem;
   text-align: center;
 }
@@ -450,7 +450,7 @@
   border: 1px solid rgba(249, 239, 220, 0.35);
   background: rgba(24, 18, 14, 0.76);
   color: #f9efdc;
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 1rem;
   line-height: 1;
   display: inline-flex;
@@ -476,7 +476,7 @@
   border-radius: 999px;
   background: rgba(24, 18, 14, 0.72);
   color: #f9efdc;
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.6rem;
   letter-spacing: 0.04em;
 }
@@ -600,7 +600,7 @@
 .sunroom-pip__name {
   display: block;
   color: color-mix(in oklch, var(--color-moss-ink) 80%, var(--color-ink));
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -621,7 +621,7 @@
   border: 1px solid var(--color-line);
   background: var(--color-surface);
   color: var(--color-accent-ink);
-  font-family: var(--font-mono);
+  font-family: var(--font-sign);
   font-size: 0.76rem;
   font-weight: 650;
   text-decoration: none;

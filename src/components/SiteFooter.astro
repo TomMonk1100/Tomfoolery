@@ -1,0 +1,174 @@
+---
+/**
+ * Every page ends on the painted square in downtown Breckenridge: the goodbye
+ * stands behind the rooftops, and the mileage sign lists every road out.
+ */
+import GiantWord from './GiantWord.astro';
+import { ROADS } from '../data/roads';
+
+interface Props {
+  currentPath: string;
+}
+
+const { currentPath } = Astro.props;
+const isCurrent = (href: string) => currentPath === href || currentPath.startsWith(`${href}/`);
+---
+
+<footer class="downtown" data-place="town">
+  <div class="downtown__stage">
+    <div class="downtown__frame">
+      <div class="place__sky" aria-hidden="true"></div>
+      <p class="downtown__bye"><GiantWord text="Y’all come back" lines={['Y’all', 'come', 'back']} rounds={[{ kind: 'latte', name: 'latte-snoopy-hi' }]} /></p>
+      <div class="place__land" aria-hidden="true"></div>
+    </div>
+
+    <div class="downtown__street site-container">
+      <nav class="roadsign downtown__sign" aria-label="Every page">
+        <span class="roadsign__posts" aria-hidden="true"><i></i><i></i></span>
+        <ul class="sign roadsign__face mileage">
+          {ROADS.map((road) => (
+            <li>
+              <a href={road.href} aria-current={isCurrent(road.href) ? 'page' : undefined}>
+                <span>{road.label}</span><span aria-label={`${road.count.toLocaleString('en-US')} ${road.what}`}>{road.count.toLocaleString('en-US')}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </div>
+    <div class="place__edge place__edge--top" aria-hidden="true"></div>
+  </div>
+
+  <div class="downtown__curb">
+    <div class="site-container downtown__curb-row">
+      <p>
+        Built with a little help from an AI, tended by hand
+        <button type="button" class="colophon-egg" data-colophon-egg aria-label="Inspect Breckenridge studio status" title="Click for studio dispatch">✦</button>
+        <span data-colophon-note aria-live="polite" hidden></span>
+      </p>
+      <nav aria-label="More">
+        <a href="/">Home</a>
+        <a href="/sky">Sky Window</a>
+        <a href="/rss.xml">RSS</a>
+        <button type="button" data-foley-toggle aria-pressed="false" title="Enable subtle procedural studio sound">Studio sound: off</button>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .downtown {
+    position: relative;
+    z-index: 1;
+    margin-top: clamp(4rem, 9vw, 8rem);
+    color: #F4EEDF;
+    background: #151226;
+  }
+
+  .downtown__stage {
+    --hz: 0.75;
+    --rise: 0.76;
+    --focus: 0.5;
+    --crop: 0.5562;
+    --crop-w: 0.4426;
+    position: relative;
+    height: clamp(36rem, 64vw, 62rem);
+    overflow: clip;
+    container-type: size;
+    background: #4A93CE;
+  }
+
+  :global(:root[data-sky-theme="golden"]) .downtown__stage { background: #7F5C9A; }
+  :global(:root[data-sky-theme="night"]) .downtown__stage { background: #060A22; }
+
+  .downtown__frame {
+    --fh: max(56.25cqw, 100cqh * (1 - var(--rise)) / (1 - var(--hz)) + 2px);
+    --fw: calc(var(--fh) * 16 / 9);
+    position: absolute;
+    top: calc(100cqh - var(--fh));
+    left: calc((100cqw - var(--fw)) * var(--focus));
+    width: var(--fw);
+    height: var(--fh);
+  }
+
+  .downtown__bye {
+    position: absolute;
+    top: 21.5%;
+    left: 5%;
+    margin: 0;
+    line-height: 0;
+    transform: translateY(-100%);
+  }
+
+  .downtown__bye :global(.giant-word) { font-size: calc(0.9 * var(--fw) / var(--em)); }
+
+  .downtown__street { position: absolute; inset: 0; pointer-events: none; }
+  .downtown__street > * { pointer-events: auto; }
+
+  .downtown__sign {
+    --post-h: 5.4em;
+    --sign-size: clamp(1.05rem, 1.75vw, 1.6rem);
+    bottom: 3.4em;
+    left: var(--site-pad-x);
+  }
+
+  .downtown__sign .mileage { width: 13.4em; padding: 0.72em 0.75em 0.6em; }
+
+  .downtown__curb { position: relative; padding-block: 1.3rem 1.5rem; }
+
+  .downtown__curb-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 2rem;
+    font-size: 0.95rem;
+  }
+
+  .downtown__curb-row p { margin: 0; }
+  .downtown__curb-row nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; }
+
+  .downtown__curb-row a,
+  .downtown__curb-row button {
+    min-height: 2.5rem;
+    display: inline-flex;
+    align-items: center;
+    color: inherit;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .downtown__curb-row a:hover,
+  .downtown__curb-row button:hover { text-decoration: underline; text-decoration-thickness: 0.14em; text-underline-offset: 0.22em; }
+  .downtown__curb-row .colophon-egg { min-width: 2.2rem; justify-content: center; color: var(--sign-yellow); }
+  .downtown__curb-row :focus-visible { outline-color: var(--sign-yellow); }
+
+  @media (max-width: 640px) {
+    .downtown__stage { height: 57rem; }
+
+    .downtown__frame {
+      --fh: 40rem;
+      left: calc(-1 * (var(--crop) * var(--fw) + (var(--crop-w) * var(--fw) - 100cqw) / 2));
+    }
+
+    .downtown__frame :global(.place__land) {
+      left: calc(var(--crop) * 100%);
+      width: calc(var(--crop-w) * 100%);
+      background-image: var(--land-phone);
+    }
+
+    .downtown__frame :global(.place__sky) { top: -75%; height: 175%; bottom: auto; }
+
+    .downtown__bye {
+      left: calc(var(--crop) * var(--fw) + (var(--crop-w) * var(--fw) - 100cqw) / 2 + 5cqw);
+    }
+
+    .downtown__bye :global(.giant-word) { font-size: calc(90cqw / var(--em-line)); }
+    .downtown__bye :global(.giant-word__line) { display: block; }
+    .downtown__bye :global(.giant-word__gap) { display: none; }
+    .downtown__sign { --post-h: 3.6em; --sign-size: 1.08rem; bottom: 1.8em; }
+  }
+</style>

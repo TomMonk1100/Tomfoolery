@@ -1,0 +1,275 @@
+/* ==========================================================================
+   The painted places, and the giant letters that stand behind their skylines
+   ========================================================================== */
+
+@property --fh { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --fw { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+:root {
+  --cut-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1800 60' preserveAspectRatio='none'%3E%3Cpath d='M0 60L0 26L193 18L446 26L626 37L879 34L1111 32L1217 27L1458 26L1709 34L1800 26L1800 60Z'/%3E%3C/svg%3E");
+}
+
+[data-place="homestead"] { --sky: url("/images/places/homestead-day-sky.webp"); --land: url("/images/places/homestead-day.webp"); --land-phone: url("/images/places/homestead-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="homestead"] { --sky: url("/images/places/homestead-dusk-sky.webp"); --land: url("/images/places/homestead-dusk.webp"); --land-phone: url("/images/places/homestead-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="homestead"] { --sky: url("/images/places/homestead-night-sky.webp"); --land: url("/images/places/homestead-night.webp"); --land-phone: url("/images/places/homestead-night-m.webp"); }
+[data-place="ranch"] { --sky: url("/images/places/ranch-day-sky.webp"); --land: url("/images/places/ranch-day.webp"); --land-phone: url("/images/places/ranch-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="ranch"] { --sky: url("/images/places/ranch-dusk-sky.webp"); --land: url("/images/places/ranch-dusk.webp"); --land-phone: url("/images/places/ranch-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="ranch"] { --sky: url("/images/places/ranch-night-sky.webp"); --land: url("/images/places/ranch-night.webp"); --land-phone: url("/images/places/ranch-night-m.webp"); }
+[data-place="lake"] { --sky: url("/images/places/lake-day-sky.webp"); --land: url("/images/places/lake-day.webp"); --land-phone: url("/images/places/lake-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="lake"] { --sky: url("/images/places/lake-dusk-sky.webp"); --land: url("/images/places/lake-dusk.webp"); --land-phone: url("/images/places/lake-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="lake"] { --sky: url("/images/places/lake-night-sky.webp"); --land: url("/images/places/lake-night.webp"); --land-phone: url("/images/places/lake-night-m.webp"); }
+[data-place="town"] { --sky: url("/images/places/town-day-sky.webp"); --land: url("/images/places/town-day.webp"); --land-phone: url("/images/places/town-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="town"] { --sky: url("/images/places/town-dusk-sky.webp"); --land: url("/images/places/town-dusk.webp"); --land-phone: url("/images/places/town-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="town"] { --sky: url("/images/places/town-night-sky.webp"); --land: url("/images/places/town-night.webp"); --land-phone: url("/images/places/town-night-m.webp"); }
+
+[data-place="homestead"] { --weave: url("/images/places/homestead-front.webp"); }
+[data-place="ranch"] { --weave: url("/images/places/ranch-front.webp"); }
+
+/* ---- Giant letters -------------------------------------------------------- */
+.giant-word {
+  display: inline-block;
+  color: var(--giant-face);
+  font-family: var(--font-giant);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  /* At this line height the bottom of the box is exactly the baseline. */
+  line-height: 0.872;
+  white-space: nowrap;
+  text-shadow:
+    0.012em 0.006em 0 var(--giant-side), 0.024em 0.012em 0 var(--giant-side), 0.036em 0.018em 0 var(--giant-side),
+    0.048em 0.024em 0 var(--giant-side-2), 0.06em 0.03em 0 var(--giant-side-2), 0.072em 0.036em 0 var(--giant-side-2),
+    0 0 0.34em var(--giant-glow);
+}
+
+.giant-word b { font-weight: inherit; }
+
+/* An O: something round in a rim made of the same stuff as the letters. */
+.o {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--o);
+  height: var(--o);
+  margin-inline: 0.005em;
+  padding: 0.062em;
+  vertical-align: -0.06em;
+  background: var(--giant-face);
+  border-radius: 50%;
+  box-shadow:
+    0.012em 0.006em 0 var(--giant-side), 0.024em 0.012em 0 var(--giant-side), 0.036em 0.018em 0 var(--giant-side),
+    0.048em 0.024em 0 var(--giant-side-2), 0.06em 0.03em 0 var(--giant-side-2), 0.072em 0.036em 0 var(--giant-side-2);
+}
+
+.o > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(20, 22, 31, 0.2);
+  transform: rotate(var(--tilt, 0deg)) scale(var(--zoom, 1));
+}
+
+/* Coffee sits a little below the lip of the cup. */
+.o--latte::after {
+  content: "";
+  position: absolute;
+  inset: 0.062em;
+  border-radius: 50%;
+  box-shadow: inset 0.02em 0.035em 0.05em rgba(45, 16, 4, 0.55), inset -0.01em -0.014em 0.03em rgba(255, 240, 214, 0.4);
+}
+
+/* Holo foil: silver until the light catches it. */
+.o--foil::before {
+  content: "";
+  position: absolute;
+  inset: 0.062em;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 30%),
+    radial-gradient(circle at 68% 34%, rgba(255, 255, 255, 0.75) 0 5%, transparent 6%),
+    radial-gradient(circle at 26% 66%, rgba(255, 255, 255, 0.6) 0 8%, transparent 9%),
+    radial-gradient(circle at 76% 70%, rgba(255, 255, 255, 0.55) 0 11%, transparent 12%),
+    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.7) 0 3%, transparent 4%),
+    radial-gradient(circle at 46% 82%, rgba(255, 255, 255, 0.7) 0 4%, transparent 5%),
+    conic-gradient(from calc(var(--shine) + 70deg) at 50% 50%, #C9D3E6, #FF9ED2 9%, #FFE08A 17%, #A9F3C6 25%, #8AD2FF 33%, #C4AEFF 41%, #C9D3E6 50%, #FF9ED2 59%, #FFE08A 67%, #A9F3C6 75%, #8AD2FF 83%, #C4AEFF 91%, #C9D3E6);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 0.012em rgba(20, 22, 60, 0.2), inset 0.02em 0.03em 0.07em rgba(60, 20, 90, 0.4);
+  animation: foil 11s linear infinite;
+}
+
+@property --shine { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes foil { to { --shine: 360deg; } }
+
+/* ---- The painted header --------------------------------------------------- */
+.place {
+  --stage-h: clamp(30rem, 82svh, 58rem);
+  position: relative;
+  margin-inline: calc(50% - 50vw);
+}
+
+/* Downtown needs its whole height: rooftops at the top, street at the bottom. */
+.place--full { --stage-h: max(clamp(34rem, 93svh, 64rem), 56vw); }
+.place--medium { --stage-h: clamp(26rem, 66svh, 44rem); }
+.place--short { --stage-h: clamp(20rem, 48svh, 30rem); }
+
+.place__stage {
+  position: relative;
+  height: var(--stage-h);
+  overflow: clip;
+  container-type: size;
+  background: var(--place-top, #8FC4E8);
+}
+
+:root[data-sky-theme="golden"] .place__stage { --place-top: #7F5C9A; }
+:root[data-sky-theme="night"] .place__stage { --place-top: #060A22; }
+
+/* The frame holds the whole painting. It is at least as wide as the header,
+   its horizon sits at --rise, and it always reaches the bottom. */
+.place__frame {
+  --fh: max(calc(56.25cqw * var(--zoom)), calc(100cqh * (1 - var(--rise)) / (1 - var(--hz)) + 2px));
+  --fw: calc(var(--fh) * 16 / 9);
+  /* Never let the title slide up under the signs. */
+  --cap: calc(0.74 * min(var(--tw) * var(--fw), 92cqw) / var(--em));
+  position: absolute;
+  top: max(calc(100cqh * var(--rise) - var(--fh) * var(--hz)), calc(5.6rem + var(--cap) - var(--ty) * var(--fh)));
+  left: calc((100cqw - var(--fw)) * var(--focus));
+  width: var(--fw);
+  height: var(--fh);
+}
+
+.place__sky {
+  position: absolute;
+  top: -50%;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--sky) 0 0 / 100% 100% no-repeat;
+}
+
+/* Daylight is pale near the ground; deepen the top so cream letters read. */
+.place__sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#2F7FC4 20%, rgba(63, 143, 208, 0.72) 48%, rgba(120, 180, 224, 0) 78%);
+  mix-blend-mode: multiply;
+}
+
+:root[data-sky-theme="golden"] .place__sky::after { background: linear-gradient(rgba(108, 62, 146, 0.55) 25%, rgba(214, 120, 128, 0.18) 60%, transparent 80%); }
+:root[data-sky-theme="night"] .place__sky::after { background: none; }
+
+.place__land {
+  position: absolute;
+  inset: 0;
+  background: var(--land) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+
+/* Where a tree stands in the way, the whole painting goes behind the letters
+   and only its trunk, limbs and a few leaves come back in front. */
+.place__land--woven {
+  -webkit-mask: var(--weave) 0 0 / 100% 100% no-repeat;
+  mask: var(--weave) 0 0 / 100% 100% no-repeat;
+}
+
+/* Tall grass in front of whatever is standing in the meadow. */
+.place__land--grass {
+  z-index: 3;
+  -webkit-mask: url("/images/places/ranch-grass.webp") 0 0 / 100% 100% no-repeat;
+  mask: url("/images/places/ranch-grass.webp") 0 0 / 100% 100% no-repeat;
+}
+
+.place__title {
+  position: absolute;
+  top: calc(var(--ty) * var(--fh));
+  left: max(calc(var(--tx) * var(--fw)), calc((var(--fw) - 100cqw) * var(--focus) + 4cqw));
+  font-size: 1rem;
+  line-height: 0;
+  letter-spacing: 0;
+  transform: translateY(-100%);
+}
+
+.place__title .giant-word { font-size: calc(min(var(--tw) * var(--fw), 92cqw) / var(--em)); }
+
+.place__front {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.place__front > * { pointer-events: auto; }
+
+/* The page is a second sheet of paper, cut with scissors, laid over the
+   bottom of the painting. */
+.place__edge {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: clamp(20px, 3vw, 44px);
+  filter: drop-shadow(0 -5px 7px rgba(20, 18, 40, 0.38));
+}
+
+.place__edge::before,
+.place__edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x;
+  mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x;
+}
+
+.place__edge::before { background: color-mix(in srgb, var(--color-canvas) 55%, #fff); transform: translateY(-3px); }
+.place__edge::after { background: var(--color-canvas); }
+
+/* The same cut along the bottom of the page, where it meets the footer. */
+.place__edge--top { top: -1px; bottom: auto; rotate: 180deg; }
+
+:root[data-sky-theme="night"] .place__edge::before { background: color-mix(in srgb, var(--color-canvas) 70%, #8E9CFF); }
+
+@media (max-width: 640px) {
+  .place {
+    --rise: var(--rise-phone) !important;
+    --stage-h: clamp(32rem, 78svh, 46rem);
+  }
+
+  .place--full { --stage-h: clamp(36rem, 86svh, 50rem); }
+  .place--medium { --stage-h: clamp(28rem, 66svh, 38rem); }
+  .place--short { --stage-h: clamp(20rem, 48svh, 28rem); }
+
+  /* Phones get their own crop of the painting, centred, then slid sideways
+     as far as the crop allows. */
+  .place__frame {
+    --fh: max(calc(100cqw / var(--crop-w) * 0.5625 + 2px), calc(100cqh * (1 - var(--rise)) / (1 - var(--hz)) + 2px));
+    --slack: calc((var(--crop-w) * var(--fw) - 100cqw) / 2);
+    --pan: clamp(-1 * var(--slack), var(--shift-phone) * 100cqw, var(--slack));
+    top: calc(100cqh * var(--rise) - var(--fh) * var(--hz));
+    left: calc(-1 * (var(--crop) * var(--fw) + var(--slack) + var(--pan)));
+  }
+
+  .place__land {
+    left: calc(var(--crop) * 100%);
+    width: calc(var(--crop-w) * 100%);
+    background-image: var(--land-phone);
+  }
+
+  .place__land--grass {
+    -webkit-mask-size: calc(100% / var(--crop-w)) 100%;
+    mask-size: calc(100% / var(--crop-w)) 100%;
+    -webkit-mask-position: calc(var(--crop) / (1 - var(--crop-w)) * 100%) 0;
+    mask-position: calc(var(--crop) / (1 - var(--crop-w)) * 100%) 0;
+  }
+
+  /* The phone crop has no canopy to weave through. */
+  .place__land--behind { display: none; }
+  .place__land--woven { -webkit-mask: none; mask: none; }
+
+  .place__title {
+    top: calc(var(--ty-phone) * var(--fh));
+    left: calc(var(--crop) * var(--fw) + var(--slack) + var(--pan) + 4.5cqw);
+  }
+
+  .place__title .giant-word { font-size: min(calc(91cqw / var(--em-line)), 40cqw, var(--cap-phone, 21cqh)); }
+  .place__title .giant-word__line { display: block; }
+  .place__title .giant-word__gap { display: none; }
+}

@@ -12,31 +12,6 @@
   --sun-beam-opacity: 0.14;
 }
 
-/* Subtle solar elevation readout inside [data-sky-toggle] */
-.sky-elev-readout {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.08rem 0.32rem;
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--color-surface-2) 80%, transparent);
-  color: var(--color-ink);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.62rem;
-  line-height: 1;
-  opacity: 0.85;
-}
-
-.sky-elev-readout:empty {
-  display: none;
-}
-
-@media (max-width: 420px) {
-  .sky-elev-readout {
-    display: none;
-  }
-}
-
 /* Tactile raking shadow driven by live Breckenridge solar geometry */
 .sunroom-raking-card {
   box-shadow:

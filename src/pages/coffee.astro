@@ -1,829 +1,236 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import Cup from '../components/Cup.astro';
 import LattePourToy from '../components/LattePourToy.astro';
+import PhotoViewer from '../components/PhotoViewer.astro';
+import Place from '../components/Place.astro';
+import RoadShield from '../components/RoadShield.astro';
+import { COFFEE_FILTERS, COFFEE_PHOTOS } from '../data/coffee';
 
-// The `-640.webp` thumbnails are resized to 640px on their longest edge, so
-// `thumbWidth` is the verified pixel width on disk (480, 489, 360, or 640).
-const newPhoto = (name: string, width: number, height: number, thumbWidth: number, alt: string, caption: string) => ({
-  src: `/images/coffee/${name}.webp`,
-  srcset: `/images/coffee/${name}-640.webp ${thumbWidth}w, /images/coffee/${name}.webp ${width}w`,
-  width,
-  height,
-  alt,
-  caption,
-});
-
-const photos = [
-  newPhoto('latte-snoopy-flower', 1050, 1400, 480, 'A Snoopy drawing and a heart in latte foam, with Pokémon figures behind the cup.', 'A flower for Snoopy.'),
-  newPhoto('latte-rosetta-doorway', 1069, 1400, 489, 'A hand holding a white cup with a finely layered leaf poured into the latte.', 'A very good pour.'),
-  newPhoto('latte-bear-face', 788, 1400, 360, 'A bear face drawn into the foam of a latte in a dark brown cup.', 'Bear in the cup.'),
-  { src: '/images/coffee/latte-breakfast.webp', srcset: '/images/coffee/latte-breakfast-480.webp 480w, /images/coffee/latte-breakfast.webp 1024w', width: 1024, height: 768, alt: 'A latte with a smiling face in the foam beside two slices of toast on a desk filled with collectibles.', caption: 'Breakfast, coffee, and the collection shelf.' },
-  newPhoto('latte-smile-desk', 1050, 1400, 480, 'A wide eyed, surprised face drawn in latte foam on a desk with Pokémon figures.', 'A surprised cup.'),
-  { src: '/images/coffee/latte-with-scout.webp', srcset: '/images/coffee/latte-with-scout-480.webp 480w, /images/coffee/latte-with-scout.webp 768w', width: 768, height: 1024, alt: 'A hand holding a latte with leaf shaped foam art while Scout walks through the living room in the background.', caption: 'A rosetta, with Scout passing through.' },
-  newPhoto('latte-dog-flower', 1050, 1400, 480, 'A Snoopy drawing with a flower and heart in latte foam, photographed in front of a keyboard.', 'Snoopy and a flower.'),
-  newPhoto('latte-quiet-face', 1050, 1400, 480, 'A small smiling face in the foam of a white latte cup on a desk.', 'The little smile.'),
-  { src: '/images/coffee/latte-desk-rosetta.webp', srcset: '/images/coffee/latte-desk-rosetta-480.webp 480w, /images/coffee/latte-desk-rosetta.webp 665w', width: 665, height: 1182, alt: 'A brown ceramic cup with leaf shaped latte art on a desk beside a keyboard and a white plush toy.', caption: 'Desk rosetta.' },
-  newPhoto('latte-smile-blue-cup', 1400, 1050, 640, 'A smiling face in latte foam in a blue rimmed cup in front of a keyboard and figures.', 'A smile at the desk.'),
-  { src: '/images/coffee/latte-with-flowers.webp', srcset: '/images/coffee/latte-with-flowers-480.webp 480w, /images/coffee/latte-with-flowers.webp 768w', width: 768, height: 1024, alt: 'A latte with an animal face drawn in the foam, held in front of a bouquet of coral roses.', caption: 'Foam doodle with flowers.' },
-  newPhoto('latte-rosetta-cards', 1050, 1400, 480, 'A layered leaf pattern poured into a dark latte with Pokémon cards and figures nearby.', 'A rosetta among the cards.'),
-  { src: '/images/coffee/latte-rosetta.webp', srcset: '/images/coffee/latte-rosetta-480.webp 480w, /images/coffee/latte-rosetta.webp 768w', width: 768, height: 1024, alt: 'A hand holding a gray ceramic cup with a leaf pattern poured into the latte foam.', caption: 'Another rosetta worth keeping.' },
-  newPhoto('latte-sleepy-face', 1050, 1400, 480, 'A simple sleepy face drawn in latte foam in a white cup beside a keyboard.', 'A sleepy little face.'),
-  { src: '/images/coffee/latte-doodle-hi.webp', srcset: '/images/coffee/latte-doodle-hi-480.webp 480w, /images/coffee/latte-doodle-hi.webp 768w', width: 768, height: 1024, alt: 'A latte with a smiling dog, a heart, and the word Hi drawn in the foam on a desk with Pokémon collectibles.', caption: 'A small hello.' },
-  newPhoto('latte-ghost-smile', 1050, 1400, 480, 'A smiling ghostlike face in the foam of a latte on a desk with Pokémon collectibles.', 'A happy accident.'),
-  { src: '/images/coffee/latte-avocado-toast.webp', srcset: '/images/coffee/latte-avocado-toast-480.webp 480w, /images/coffee/latte-avocado-toast.webp 768w', width: 768, height: 1024, alt: 'A smiling latte beside avocado toast on a desk scattered with Pokémon cards, glasses, and collectibles.', caption: 'Avocado toast and a smiling cup.' },
-  newPhoto('latte-heart-brown-cup', 1050, 1400, 480, 'A heart shaped leaf pattern in a brown ceramic latte cup on a desk.', 'Heart in a brown cup.'),
-  { src: '/images/coffee/latte-doodle-heart.webp', srcset: '/images/coffee/latte-doodle-heart-480.webp 480w, /images/coffee/latte-doodle-heart.webp 768w', width: 768, height: 1024, alt: 'A latte with a small dog holding a flower and a heart drawn in the foam on a desk with Pokémon cards and collectibles.', caption: 'The foam dog returns.' },
-  newPhoto('latte-snoopy-hi', 1050, 1400, 480, 'A Snoopy drawing with the word Hi in the foam of a latte on a desk.', 'Another small hello.'),
-  newPhoto('latte-soft-face', 1050, 1400, 480, 'A softly smiling face made from latte foam in a cup on an orange tabletop.', 'A face in the foam.'),
-  newPhoto('latte-rosetta-closeup', 1050, 1400, 480, 'A close view of a layered latte art leaf that ends in a tiny smiling face.', 'A tiny smile at the end.'),
-  newPhoto('latte-bear-handheld', 1050, 1400, 480, 'A hand holding a white cup with a bear face in its latte foam.', 'Bear to go.'),
-  newPhoto("latte-art-bear-face-blue-mug", 1200, 1600, 480, "A latte with a bear face drawn in the foam, in a blue mug.", "Bear face, in a blue mug."),
-  newPhoto("latte-art-bear-tulip", 1200, 1600, 480, "A latte with a bear faced tulip in the foam.", "Bear tulip."),
-  newPhoto("latte-art-cat-face-dark-mug-desk", 1200, 1600, 480, "A latte with a cat face drawn in the foam, dark mug, at my desk.", "Cat face, dark mug, at my desk."),
-  newPhoto("latte-art-cat-face-paws", 1200, 1600, 480, "A latte with a cat face with paws drawn in the foam.", "Cat face with paws."),
-  newPhoto("latte-art-cat-face", 1200, 1600, 480, "A latte with a cat face drawn in the foam.", "Cat face."),
-  newPhoto("latte-art-face-closeup", 1200, 1600, 480, "A latte with a face in the foam, seen close up.", "Face in the foam, close up."),
-  newPhoto("latte-art-face-eyes-dark-mug-desk", 1200, 1600, 480, "A latte with a face with eyes in the foam, dark mug, at my desk.", "Face in the foam, dark mug, at my desk."),
-  newPhoto("latte-art-face-glass-in-hand", 1200, 1600, 480, "A latte with a face drawn in the foam, in a glass, held in hand.", "Face in the foam, in a glass, held in hand."),
-  newPhoto("latte-art-faint-smile-blue-mug", 1200, 1600, 480, "A latte with a faint smile in the foam, in a blue mug.", "Faint smile, in a blue mug."),
-  newPhoto("latte-art-faint-swirl-toast-desk", 1200, 1600, 480, "A latte with a faint swirl in the foam, with toast, at my desk.", "Faint swirl, with toast, at my desk."),
-  newPhoto("latte-art-ghost-face-dark-mug-desk", 1200, 1600, 480, "A latte with a ghost face in the foam, dark mug, at my desk.", "Ghost face, dark mug, at my desk."),
-  newPhoto("latte-art-ghost-face-toast-desk", 1200, 1600, 480, "A latte with a ghost face in the foam, with toast, at my desk.", "Ghost face, with toast, at my desk."),
-  newPhoto("latte-art-ghost-face", 1200, 1600, 480, "A latte with a ghost face in the foam.", "Ghost face."),
-  newPhoto("latte-art-ghost-figure-blue-mug", 1200, 1600, 480, "A latte with a ghost figure in the foam, in a blue mug.", "Ghost figure, in a blue mug."),
-  newPhoto("latte-art-ghost-figure-living-room", 1200, 1600, 480, "A latte with a ghost figure in the foam, in the living room.", "Ghost figure, in the living room."),
-  newPhoto("latte-art-ghost-swirl-dark-mug-desk", 1200, 1600, 480, "A latte with a ghostly swirl in the foam, dark mug, at my desk.", "Ghostly swirl, dark mug, at my desk."),
-  newPhoto("latte-art-hamster-face", 1200, 1600, 480, "A latte with a hamster face drawn in the foam.", "Hamster face."),
-  newPhoto("latte-art-heart-dark-mug-in-hand", 1200, 1600, 480, "A latte with a heart poured in the foam, dark mug, held in hand.", "Heart, dark mug, held in hand."),
-  newPhoto("latte-art-heart-face-countertop", 1200, 1600, 480, "A latte with a heart shaped face in the foam, on the countertop.", "Heart face, on the countertop."),
-  newPhoto("latte-art-heart-glass-mug-in-hand", 1200, 1600, 480, "A latte with a heart poured in the foam, glass mug, held in hand.", "Heart, glass mug, held in hand."),
-  newPhoto("latte-art-heart-in-hand-white-mug", 1200, 1600, 480, "A latte with a heart poured in the foam, white mug, held in hand.", "Heart, white mug, held in hand."),
-  newPhoto("latte-art-heart-mug-desk-plate", 1200, 1600, 480, "A latte with a heart poured in the foam, at my desk, plate alongside.", "Heart, at my desk, plate alongside."),
-  newPhoto("latte-art-heart-mug-dog-living-room", 1200, 1600, 480, "A latte with a heart poured in the foam, in the living room, with the dog.", "Heart, in the living room, with the dog."),
-  newPhoto("latte-art-heart-rosetta-brown-mug-desk", 1600, 1200, 640, "A latte with a heart rosetta poured in the foam, brown mug, at my desk.", "Heart rosetta, brown mug, at my desk."),
-  newPhoto("latte-art-heart-snoopy-mug-toast", 1200, 1600, 480, "A latte with a heart and a Snoopy drawing in the foam, with toast.", "A heart for Snoopy, with toast."),
-  newPhoto("latte-art-heart-stem-white-mug", 1200, 1600, 480, "A latte with a heart on a stem poured in the foam, in a white mug.", "Heart on a stem, in a white mug."),
-  newPhoto("latte-art-heart-white-mug-in-hand", 871, 1600, 348, "A latte with a heart poured in the foam, white mug, held in hand.", "Heart, white mug, held in hand."),
-  newPhoto("latte-art-in-hand-blue-cup", 1200, 1600, 480, "A latte in a blue cup, held in hand.", "In hand, in a blue cup."),
-  newPhoto("latte-art-leaf-dark-mug-desk", 1600, 1200, 640, "A latte with a leaf poured in the foam, dark mug, at my desk.", "Leaf, dark mug, at my desk."),
-  newPhoto("latte-art-leaf-heart-dark-mug", 1200, 1600, 480, "A latte with a leaf and heart poured in the foam, in a dark mug.", "Leaf and heart, in a dark mug."),
-  newPhoto("latte-art-little-face", 1200, 1600, 480, "A latte with a little face drawn in the foam.", "Little face."),
-  newPhoto("latte-art-mocha-rosetta", 1200, 1600, 480, "A latte with a rosetta poured in a mocha.", "Mocha rosetta."),
-  newPhoto("latte-art-pumpkin", 1200, 1600, 480, "A latte with a pumpkin drawn in the foam.", "Pumpkin."),
-  newPhoto("latte-art-rosetta-beige-mug-in-hand", 1200, 1600, 480, "A latte with a rosetta poured in the foam, beige mug, held in hand.", "Rosetta, beige mug, held in hand."),
-  newPhoto("latte-art-rosetta-dark-mug-desk-biscotti", 1200, 1600, 480, "A latte with a rosetta poured in the foam, dark mug at my desk, biscotti alongside.", "Rosetta, dark mug at my desk, biscotti alongside."),
-  newPhoto("latte-art-rosetta-dark-mug-desk", 1200, 1600, 480, "A latte with a rosetta poured in the foam, dark mug, at my desk.", "Rosetta, dark mug, at my desk."),
-  newPhoto("latte-art-rosetta-dark-mug-espresso-station", 1200, 1600, 480, "A latte with a rosetta poured in the foam, dark mug at the espresso station.", "Rosetta, dark mug at the espresso station."),
-  newPhoto("latte-art-rosetta-in-hand", 1200, 1600, 480, "A latte with a rosetta poured in the foam, held in hand.", "Rosetta, held in hand."),
-  newPhoto("latte-art-rosetta-small-hearts", 1200, 1600, 480, "A latte with a rosetta with small hearts in the foam.", "Rosetta with small hearts."),
-  newPhoto("latte-art-rosetta-white-mug-countertop-toast", 1200, 1600, 480, "A latte with a rosetta poured in the foam, white mug on the countertop, toast alongside.", "Rosetta, white mug on the countertop, toast alongside."),
-  newPhoto("latte-art-sad-face-toast-desk", 1600, 1200, 640, "A latte with a sad face drawn in the foam, with toast, at my desk.", "Sad face, with toast, at my desk."),
-  newPhoto("latte-art-smiley-face-blue-glass", 1600, 1200, 640, "A latte with a smiley face drawn in the foam, in a blue glass.", "Smiley face, in a blue glass."),
-  newPhoto("latte-art-smiley-face-blue-mug-in-hand", 1200, 1600, 480, "A latte with a smiley face drawn in the foam, blue mug, held in hand.", "Smiley face, blue mug, held in hand."),
-  newPhoto("latte-art-smiley-face-brazos-mug-desk", 1200, 1600, 480, "A latte with a smiley face drawn in the foam, Brazos mug, at my desk.", "Smiley face, Brazos mug, at my desk."),
-  newPhoto("latte-art-smiley-face-desk-toast", 1600, 1200, 640, "A latte with a smiley face drawn in the foam, at my desk, toast alongside.", "Smiley face, at my desk, toast alongside."),
-  newPhoto("latte-art-smiley-face-espresso-bar", 1200, 1600, 480, "A latte with a smiley face drawn in the foam, at the espresso bar.", "Smiley face, at the espresso bar."),
-  newPhoto("latte-art-smiley-face-kitchen-in-hand", 859, 1600, 344, "A latte with a smiley face drawn in the foam, held in hand, in the kitchen.", "Smiley face, held in hand, in the kitchen."),
-  newPhoto("latte-art-smiley-face-living-room-in-hand", 1200, 1600, 480, "A latte with a smiley face drawn in the foam, held in hand, in the living room.", "Smiley face, held in hand, in the living room."),
-  newPhoto("latte-art-smiley-face-white-mug-in-hand", 1200, 1600, 480, "A latte with a smiley face drawn in the foam, white mug, held in hand.", "Smiley face, white mug, held in hand."),
-  newPhoto("latte-art-smiley-glass-espresso-station", 1200, 1600, 480, "A latte with a smiley drawn in the foam, in a glass at the espresso station.", "Smiley, in a glass at the espresso station."),
-  newPhoto("latte-art-smiley-swirl-white-mug-dark-room", 1200, 1600, 480, "A latte with a smiley swirl in the foam, white mug, in a dark room.", "Smiley swirl, white mug, in a dark room."),
-  newPhoto("latte-art-smiley-toast-desk", 1200, 1600, 480, "A latte with a smiley drawn in the foam, with toast, at my desk.", "Smiley, with toast, at my desk."),
-  newPhoto("latte-art-snoopy-blorp", 1200, 1600, 480, "A latte with a Snoopy doodle in the foam.", "Snoopy blorp."),
-  newPhoto("latte-art-snoopy-flower-white-mug", 1200, 1600, 480, "A latte with a Snoopy drawing with a flower in the foam, in a white mug.", "Snoopy with a flower, in a white mug."),
-  newPhoto("latte-art-snoopy-flower", 1200, 1600, 480, "A latte with a Snoopy drawing with a flower in the foam.", "Snoopy with a flower."),
-  newPhoto("latte-art-snoopy-hearts-dark-mug-desk", 1200, 1600, 480, "A latte with a Snoopy drawing with hearts in the foam, dark mug, at my desk.", "Snoopy with hearts, dark mug, at my desk."),
-  newPhoto("latte-art-snoopy-stars-closeup", 1200, 1600, 480, "A latte with a Snoopy drawing under stars in the foam, seen close up.", "Snoopy under the stars, close up."),
-  newPhoto("latte-art-snoopy-tie", 1200, 1600, 480, "A latte with a Snoopy drawing wearing a tie in the foam.", "Snoopy in a tie."),
-  newPhoto("latte-art-snoopy", 1200, 1600, 480, "A latte with a Snoopy drawing in the foam.", "Snoopy."),
-  newPhoto("latte-art-swirl-brazos-mug-desk", 1200, 1600, 480, "A latte with a swirl poured in the foam, Brazos mug, at my desk.", "Swirl, Brazos mug, at my desk."),
-  newPhoto("latte-art-swirl-dark-mug-desk", 1200, 1600, 480, "A latte with a swirl poured in the foam, dark mug, at my desk.", "Swirl, dark mug, at my desk."),
-  newPhoto("latte-art-swirl-dark-mug-hallway", 900, 1600, 360, "A latte with a swirl poured in the foam, dark mug, in the hallway.", "Swirl, dark mug, in the hallway."),
-  newPhoto("latte-art-swirl-face-blue-mug", 1200, 1600, 480, "A latte with a swirl face in the foam, in a blue mug.", "Swirl face, in a blue mug."),
-  newPhoto("latte-art-swirl-face-dark-mug-dog", 1200, 1600, 480, "A latte with a swirl face in the foam, dark mug, with the dog.", "Swirl face, dark mug, with the dog."),
-  newPhoto("latte-art-swirl-face-white-mug-in-hand", 1200, 1600, 480, "A latte with a swirl face in the foam, white mug, held in hand.", "Swirl face, white mug, held in hand."),
-  newPhoto("latte-art-swirl-mug-living-room", 1200, 1600, 480, "A latte with a swirl poured in the foam, in the living room.", "Swirl, in the living room."),
-  newPhoto("latte-art-swirl-toast-countertop", 1200, 1600, 480, "A latte with a swirl poured in the foam, with toast, on the countertop.", "Swirl, with toast, on the countertop."),
-  newPhoto("latte-art-swirl-toast-desk", 1600, 1200, 640, "A latte with a swirl poured in the foam, with toast, at my desk.", "Swirl, with toast, at my desk."),
-  newPhoto("latte-art-three-hearts-desk", 1600, 1200, 640, "A latte with three hearts poured in the foam, at my desk.", "Three hearts, at my desk."),
-  newPhoto("latte-art-tulip-beige-mug-in-hand", 1200, 1600, 480, "A latte with a tulip poured in the foam, beige mug, held in hand.", "Tulip, beige mug, held in hand."),
-  newPhoto("latte-art-tulip-blue-mug-closeup", 1200, 1600, 480, "A latte with a tulip poured in the foam, blue mug, close up.", "Tulip, blue mug, close up."),
-  newPhoto("latte-art-tulip-dark-mug", 1200, 1600, 480, "A latte with a tulip poured in the foam, in a dark mug.", "Tulip, in a dark mug."),
-  newPhoto("latte-art-tulip-desk-monitors", 1200, 1600, 480, "A latte with a tulip poured in the foam, at my desk, monitors behind.", "Tulip, at my desk, monitors behind."),
-  newPhoto("latte-art-tulip-face-white-mug-desk", 1600, 1200, 640, "A latte with a tulip with a face in the foam, white mug, at my desk.", "Tulip face, white mug, at my desk."),
-  newPhoto("latte-art-tulip-heart-white-mug-in-hand", 1200, 1600, 480, "A latte with a tulip heart poured in the foam, white mug, held in hand.", "Tulip heart, white mug, held in hand."),
-  newPhoto("latte-art-tulip-in-hand", 1200, 1600, 480, "A latte with a tulip poured in the foam, held in hand.", "Tulip, held in hand."),
-  newPhoto("latte-art-tulip-toast-desk-overhead", 1200, 1600, 480, "A latte with a tulip poured in the foam, with toast at my desk, from overhead.", "Tulip, with toast at my desk, from overhead."),
-];
-
-type CoffeeFilterKey = 'all' | 'rosettas' | 'snoopy' | 'faces' | 'scout';
-type CoffeeCategory = Exclude<CoffeeFilterKey, 'all'>;
-
-const PHOTO_CATEGORIES: Record<string, readonly CoffeeCategory[]> = {
-  '/images/coffee/latte-snoopy-flower.webp': ['snoopy'],
-  '/images/coffee/latte-rosetta-doorway.webp': ['rosettas'],
-  '/images/coffee/latte-bear-face.webp': ['faces'],
-  '/images/coffee/latte-breakfast.webp': ['faces'],
-  '/images/coffee/latte-smile-desk.webp': ['faces'],
-  '/images/coffee/latte-with-scout.webp': ['rosettas', 'scout'],
-  '/images/coffee/latte-dog-flower.webp': ['snoopy'],
-  '/images/coffee/latte-quiet-face.webp': ['faces'],
-  '/images/coffee/latte-desk-rosetta.webp': ['rosettas'],
-  '/images/coffee/latte-smile-blue-cup.webp': ['faces'],
-  '/images/coffee/latte-with-flowers.webp': ['faces'],
-  '/images/coffee/latte-rosetta-cards.webp': ['rosettas'],
-  '/images/coffee/latte-rosetta.webp': ['rosettas'],
-  '/images/coffee/latte-sleepy-face.webp': ['faces'],
-  '/images/coffee/latte-doodle-hi.webp': ['snoopy'],
-  '/images/coffee/latte-ghost-smile.webp': ['faces'],
-  '/images/coffee/latte-avocado-toast.webp': ['faces'],
-  '/images/coffee/latte-heart-brown-cup.webp': ['rosettas'],
-  '/images/coffee/latte-doodle-heart.webp': ['snoopy'],
-  '/images/coffee/latte-snoopy-hi.webp': ['snoopy'],
-  '/images/coffee/latte-soft-face.webp': ['faces'],
-  '/images/coffee/latte-rosetta-closeup.webp': ['rosettas', 'faces'],
-  '/images/coffee/latte-bear-handheld.webp': ['faces'],
-  '/images/coffee/latte-art-bear-face-blue-mug.webp': ['faces'],
-  '/images/coffee/latte-art-bear-tulip.webp': ['rosettas', 'faces'],
-  '/images/coffee/latte-art-cat-face-dark-mug-desk.webp': ['faces'],
-  '/images/coffee/latte-art-cat-face-paws.webp': ['faces'],
-  '/images/coffee/latte-art-cat-face.webp': ['faces'],
-  '/images/coffee/latte-art-face-closeup.webp': ['faces'],
-  '/images/coffee/latte-art-face-eyes-dark-mug-desk.webp': ['faces'],
-  '/images/coffee/latte-art-face-glass-in-hand.webp': ['faces'],
-  '/images/coffee/latte-art-faint-smile-blue-mug.webp': ['faces'],
-  '/images/coffee/latte-art-faint-swirl-toast-desk.webp': [],
-  '/images/coffee/latte-art-ghost-face-dark-mug-desk.webp': ['faces'],
-  '/images/coffee/latte-art-ghost-face-toast-desk.webp': ['faces'],
-  '/images/coffee/latte-art-ghost-face.webp': ['faces'],
-  '/images/coffee/latte-art-ghost-figure-blue-mug.webp': ['faces'],
-  '/images/coffee/latte-art-ghost-figure-living-room.webp': ['faces'],
-  '/images/coffee/latte-art-ghost-swirl-dark-mug-desk.webp': ['faces'],
-  '/images/coffee/latte-art-hamster-face.webp': ['faces'],
-  '/images/coffee/latte-art-heart-dark-mug-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-heart-face-countertop.webp': ['faces'],
-  '/images/coffee/latte-art-heart-glass-mug-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-heart-in-hand-white-mug.webp': ['rosettas'],
-  '/images/coffee/latte-art-heart-mug-desk-plate.webp': ['rosettas'],
-  '/images/coffee/latte-art-heart-mug-dog-living-room.webp': ['rosettas'],
-  '/images/coffee/latte-art-heart-rosetta-brown-mug-desk.webp': ['rosettas'],
-  '/images/coffee/latte-art-heart-snoopy-mug-toast.webp': ['rosettas', 'snoopy'],
-  '/images/coffee/latte-art-heart-stem-white-mug.webp': ['rosettas'],
-  '/images/coffee/latte-art-heart-white-mug-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-in-hand-blue-cup.webp': [],
-  '/images/coffee/latte-art-leaf-dark-mug-desk.webp': ['rosettas'],
-  '/images/coffee/latte-art-leaf-heart-dark-mug.webp': ['rosettas'],
-  '/images/coffee/latte-art-little-face.webp': ['faces'],
-  '/images/coffee/latte-art-mocha-rosetta.webp': ['rosettas'],
-  '/images/coffee/latte-art-pumpkin.webp': ['faces'],
-  '/images/coffee/latte-art-rosetta-beige-mug-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-rosetta-dark-mug-desk-biscotti.webp': ['rosettas'],
-  '/images/coffee/latte-art-rosetta-dark-mug-desk.webp': ['rosettas'],
-  '/images/coffee/latte-art-rosetta-dark-mug-espresso-station.webp': ['rosettas'],
-  '/images/coffee/latte-art-rosetta-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-rosetta-small-hearts.webp': ['rosettas'],
-  '/images/coffee/latte-art-rosetta-white-mug-countertop-toast.webp': ['rosettas'],
-  '/images/coffee/latte-art-sad-face-toast-desk.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-blue-glass.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-blue-mug-in-hand.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-brazos-mug-desk.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-desk-toast.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-espresso-bar.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-kitchen-in-hand.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-living-room-in-hand.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-face-white-mug-in-hand.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-glass-espresso-station.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-swirl-white-mug-dark-room.webp': ['faces'],
-  '/images/coffee/latte-art-smiley-toast-desk.webp': ['faces'],
-  '/images/coffee/latte-art-snoopy-blorp.webp': ['snoopy'],
-  '/images/coffee/latte-art-snoopy-flower-white-mug.webp': ['snoopy'],
-  '/images/coffee/latte-art-snoopy-flower.webp': ['snoopy'],
-  '/images/coffee/latte-art-snoopy-hearts-dark-mug-desk.webp': ['snoopy'],
-  '/images/coffee/latte-art-snoopy-stars-closeup.webp': ['snoopy'],
-  '/images/coffee/latte-art-snoopy-tie.webp': ['snoopy'],
-  '/images/coffee/latte-art-snoopy.webp': ['snoopy'],
-  '/images/coffee/latte-art-swirl-brazos-mug-desk.webp': [],
-  '/images/coffee/latte-art-swirl-dark-mug-desk.webp': [],
-  '/images/coffee/latte-art-swirl-dark-mug-hallway.webp': [],
-  '/images/coffee/latte-art-swirl-face-blue-mug.webp': ['faces'],
-  '/images/coffee/latte-art-swirl-face-dark-mug-dog.webp': ['faces'],
-  '/images/coffee/latte-art-swirl-face-white-mug-in-hand.webp': ['faces'],
-  '/images/coffee/latte-art-swirl-mug-living-room.webp': [],
-  '/images/coffee/latte-art-swirl-toast-countertop.webp': [],
-  '/images/coffee/latte-art-swirl-toast-desk.webp': [],
-  '/images/coffee/latte-art-three-hearts-desk.webp': ['rosettas'],
-  '/images/coffee/latte-art-tulip-beige-mug-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-tulip-blue-mug-closeup.webp': ['rosettas'],
-  '/images/coffee/latte-art-tulip-dark-mug.webp': ['rosettas'],
-  '/images/coffee/latte-art-tulip-desk-monitors.webp': ['rosettas'],
-  '/images/coffee/latte-art-tulip-face-white-mug-desk.webp': ['rosettas', 'faces'],
-  '/images/coffee/latte-art-tulip-heart-white-mug-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-tulip-in-hand.webp': ['rosettas'],
-  '/images/coffee/latte-art-tulip-toast-desk-overhead.webp': ['rosettas'],
-};
-
-const taggedPhotos = photos.map((photo) => ({
-  ...photo,
-  categories: PHOTO_CATEGORIES[photo.src] ?? [],
-}));
-
-const FILTERS: ReadonlyArray<{ key: CoffeeFilterKey; label: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'rosettas', label: 'Rosettas' },
-  { key: 'snoopy', label: 'Snoopy & Dogs' },
-  { key: 'faces', label: 'Faces' },
-  { key: 'scout', label: 'With Scout' },
-];
+const total = COFFEE_PHOTOS.length;
+const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => ({ src, alt, caption, width, height }));
 ---
 
 <Layout
   title="Latte Art — Tomfoolery"
   description="A gallery of my latte art: faces, hearts, leaves, and little foam doodles."
   image="/images/social/coffee.png"
-  imageAlt="Tomfoolery's coffee gallery, a warm editorial collection of lattes and playful foam art."
+  imageAlt="Tomfoolery's coffee gallery: rows of lattes with faces, hearts and leaves poured in the foam."
 >
-  <article class="editorial-page editorial-coffee">
-    <header class="editorial-page-lead editorial-coffee__lead" transition:name="sunroom-room-coffee">
-      <div>
-        <span class="editorial-kicker">Coffee · {photos.length} photographs</span>
-        <h1>Latte art.</h1>
-        <p>
-          Pouring rosettas, hearts, and occasional foam doodles at the desk.
-          Try the interactive cup or explore the contact sheet below.
+  <article data-coffee>
+    <Place
+      place="homestead"
+      title="Coffee"
+      lines={['Cof', 'fee']}
+      rounds={[{ kind: 'latte', name: 'latte-rosetta-doorway' }]}
+      x={0.045}
+      w={0.8}
+      y={0.485}
+      yPhone={0.395}
+      risePhone={0.62}
+      shiftPhone={0.05}
+    >
+      <RoadShield slot="ground" number={total} plate="lattes" x={0.655} y={0.86} post={5.2} />
+    </Place>
+
+    <div class="site-container coffee">
+      <LattePourToy>
+        <p class="lede">
+          Rosettas, hearts, and the occasional foam doodle, poured at home and mostly drunk at my desk.
         </p>
-      </div>
-      <div class="editorial-coffee__toy-mount">
-        <LattePourToy />
-      </div>
-    </header>
+      </LattePourToy>
 
-    <div class="editorial-coffee__filter-bar">
-      <div class="editorial-coffee__filters" role="group" aria-label="Filter latte art photographs">
-        {FILTERS.map((filter) => {
-          const count =
-            filter.key === 'all'
-              ? taggedPhotos.length
-              : taggedPhotos.filter((p) => p.categories.includes(filter.key as CoffeeCategory)).length;
-          return (
-            <button
-              type="button"
-              class="editorial-coffee__filter"
-              data-coffee-filter={filter.key}
-              aria-pressed={filter.key === 'all' ? 'true' : 'false'}
-            >
-              <span>{filter.label}</span>
-              <span class="editorial-coffee__filter-count" aria-hidden="true">{count}</span>
+      <section class="coffee__wall" aria-labelledby="cups-heading">
+        <h2 id="cups-heading" class="giant giant--l">{total === 100 ? 'A hundred' : total} cups</h2>
+        <p class="lede">Every one of these is real. Pick a cup up to see the whole photo.</p>
+        <div class="coffee__filters" role="group" aria-label="Filter the cups">
+          {COFFEE_FILTERS.map(({ key, label }) => (
+            <button type="button" class="tab" data-coffee-filter={key} data-label={label} aria-pressed={key === 'all' ? 'true' : 'false'}>
+              {label}
+              <small aria-hidden="true">{key === 'all' ? total : COFFEE_PHOTOS.filter((photo) => photo.categories.includes(key)).length}</small>
             </button>
-          );
-        })}
-      </div>
-      <p class="editorial-coffee__filter-status" data-coffee-filter-status aria-live="polite">
-        Showing all {photos.length} photographs
-      </p>
-    </div>
-
-    <div class="editorial-coffee__grid" data-gallery>
-      {taggedPhotos.map((photo, index) => (
-        <figure
-          class:list={['editorial-gallery-item', 'reveal', index === 0 && 'editorial-gallery-item--lead']}
-          data-gallery-item
-          data-categories={photo.categories.join(',')}
-        >
-          <button
-            type="button"
-            data-gallery-open={String(index)}
-            aria-label={`Open photo ${index + 1} of ${photos.length}: ${photo.caption}`}
-          >
-            <img
-              src={photo.src}
-              srcset={photo.srcset}
-              sizes="(min-width: 900px) 30vw, 46vw"
-              width={photo.width}
-              height={photo.height}
-              alt={photo.alt}
-              loading={index === 0 ? 'eager' : 'lazy'}
-              decoding="async"
-              fetchpriority={index === 0 ? 'high' : undefined}
-            />
-            <span aria-hidden="true">View</span>
-          </button>
-          <figcaption><span>{String(index + 1).padStart(2, '0')}</span>{photo.caption}</figcaption>
-        </figure>
-      ))}
-    </div>
-
-    <dialog class="editorial-viewer editorial-viewer--ceramic" data-gallery-dialog="coffee" aria-label="Coffee photograph viewer">
-      <div class="editorial-viewer__bar">
-        <p data-gallery-count aria-live="polite">Photograph 1 of {photos.length}</p>
-        <button type="button" data-gallery-close aria-label="Close image viewer">Close ✕</button>
-      </div>
-      <figure class="editorial-viewer__figure">
-        <div class="editorial-viewer__mat">
-          <img data-gallery-image loading="lazy" src={photos[0].src} alt={photos[0].alt} />
+          ))}
+          <p class="label" data-coffee-filter-status aria-live="polite">All {total} cups</p>
         </div>
-        <figcaption class="editorial-viewer__caption" data-gallery-caption aria-live="polite">{photos[0].caption}</figcaption>
-      </figure>
-      <div class="editorial-viewer__nav">
-        <button type="button" data-gallery-prev>← Previous</button>
-        <button type="button" data-gallery-next>Next →</button>
-      </div>
-    </dialog>
 
-    <script type="application/json" data-gallery-data="coffee" set:html={JSON.stringify(taggedPhotos).replace(/</g, '\\u003c')}></script>
+        <div class="cups-table">
+          <ul class="cups" data-cups style={`--count:${total}`}>
+            {COFFEE_PHOTOS.map((photo, index) => <Cup photo={photo} index={index} total={total} />)}
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <PhotoViewer id="coffee" label="Latte photographs" first={COFFEE_PHOTOS[0]} />
+    <script is:inline type="application/json" data-cup-photos set:html={JSON.stringify(viewerItems).replace(/</g, '\\u003c')}></script>
   </article>
-
-  <style>
-    .editorial-coffee__lead {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 2rem;
-      align-items: center;
-    }
-    @media (min-width: 860px) {
-      .editorial-coffee__lead {
-        grid-template-columns: 1.2fr 0.8fr;
-      }
-    }
-    .editorial-coffee__toy-mount {
-      display: flex;
-      justify-content: center;
-    }
-
-    /* Filter pills bar */
-    .editorial-coffee__filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem 1.25rem;
-      margin-top: 0.5rem;
-      margin-bottom: 1.25rem;
-    }
-    .editorial-coffee__filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
-    .editorial-coffee__filter {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.45rem;
-      min-height: 44px;
-      min-width: 44px;
-      padding: 0.5rem 0.95rem;
-      border-radius: 999px;
-      border: 1px solid color-mix(in oklch, var(--color-line) 80%, var(--color-ink));
-      background: var(--mat-paper, var(--color-surface-2));
-      color: var(--color-ink);
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
-    }
-    .editorial-coffee__filter:hover {
-      border-color: var(--color-accent-ink);
-      background: color-mix(in oklch, var(--mat-paper, var(--color-surface-2)) 75%, var(--color-accent) 14%);
-    }
-    .editorial-coffee__filter[aria-pressed="true"] {
-      background: var(--color-ink);
-      color: var(--color-canvas);
-      border-color: var(--color-ink);
-    }
-    .editorial-coffee__filter:focus-visible {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-    .editorial-coffee__filter-count {
-      opacity: 0.68;
-      font-size: 0.68rem;
-    }
-    .editorial-coffee__filter-status {
-      margin: 0;
-      color: var(--color-muted);
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-
-    /* Uniform contact-sheet gallery grid (click opens uncropped frame in lightbox) */
-    .editorial-coffee__grid {
-      margin-top: 0;
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(min(100%, 16.5rem), 1fr));
-      gap: 1.25rem;
-      align-items: start;
-    }
-    /* Two across on phones: one across made the page about 60 screens tall. */
-    @media (max-width: 600px) {
-      .editorial-coffee__grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 1rem 0.75rem;
-      }
-    }
-    .editorial-coffee__grid .editorial-gallery-item {
-      grid-column: auto;
-      grid-row: auto;
-      margin-bottom: 0;
-    }
-    .editorial-coffee__grid .editorial-gallery-item[hidden] {
-      display: none;
-    }
-    .editorial-coffee__grid .editorial-gallery-item button {
-      background: var(--mat-paper, var(--color-surface-2));
-      border-color: var(--mat-paper, var(--color-surface-2));
-    }
-    .editorial-coffee__grid .editorial-gallery-item img,
-    .editorial-coffee__grid .editorial-gallery-item--lead img {
-      width: 100%;
-      height: auto;
-      aspect-ratio: 4 / 5;
-      object-fit: cover;
-    }
-
-    /* Ceramic mat full-bleed spread viewer (native top-layer dialog, crisp CSS animation) */
-    @keyframes coffee-viewer-in {
-      from {
-        opacity: 0;
-        transform: translateY(10px) scale(0.985);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-      }
-    }
-    @keyframes coffee-viewer-backdrop-in {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    .editorial-viewer--ceramic {
-      width: min(92vw, 66rem);
-      height: min(90dvh, 52rem);
-      margin: auto;
-      padding: clamp(0.85rem, 2.4vw, 1.5rem);
-      color: var(--color-ink);
-      background: var(--color-surface);
-      border: 1px solid var(--color-line);
-      border-radius: 10px;
-      box-shadow:
-        0 28px 70px -24px rgba(22, 16, 10, 0.42),
-        0 2px 6px rgba(22, 16, 10, 0.12);
-      gap: 0.75rem;
-    }
-    .editorial-viewer--ceramic[open] {
-      animation: coffee-viewer-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    .editorial-viewer--ceramic::backdrop {
-      background: rgba(34, 26, 18, 0.62);
-      backdrop-filter: blur(6px);
-    }
-    .editorial-viewer--ceramic[open]::backdrop {
-      animation: coffee-viewer-backdrop-in 180ms ease-out both;
-    }
-    :global(:root[data-sky-theme="night"]) .editorial-viewer--ceramic::backdrop {
-      background: rgba(17, 22, 31, 0.82);
-    }
-    .editorial-viewer--ceramic .editorial-viewer__bar,
-    .editorial-viewer--ceramic .editorial-viewer__nav {
-      min-height: 2.75rem;
-      padding-inline: 0;
-      color: var(--color-muted);
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .editorial-viewer--ceramic button {
-      min-height: 44px;
-      min-width: 44px;
-      padding-inline: 0.9rem;
-      color: var(--color-ink);
-      background: var(--color-surface-2);
-      border: 1px solid var(--color-line);
-      border-radius: 4px;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: background-color 160ms ease, border-color 160ms ease;
-    }
-    .editorial-viewer--ceramic button:hover {
-      background: var(--color-canvas);
-      border-color: var(--color-accent);
-    }
-    .editorial-viewer--ceramic button:focus-visible {
-      outline: 2px solid var(--color-accent);
-      outline-offset: 2px;
-    }
-    .editorial-viewer--ceramic .editorial-viewer__figure {
-      min-height: 0;
-      display: grid;
-      grid-template-rows: minmax(0, 1fr) auto;
-      gap: 0.75rem;
-      place-items: stretch;
-      touch-action: pan-y;
-    }
-    .editorial-viewer--ceramic .editorial-viewer__mat {
-      min-height: 0;
-      padding: clamp(0.5rem, 1.8vw, 1.15rem);
-      display: grid;
-      place-items: center;
-      border-radius: 10px;
-      border: 1px solid var(--color-line);
-      background: var(--mat-paper, var(--color-surface-2));
-      box-shadow: inset 0 1px 0 color-mix(in oklch, var(--color-canvas) 60%, transparent);
-      overflow: hidden;
-    }
-    .editorial-viewer--ceramic .editorial-viewer__mat img {
-      width: 100%;
-      height: 100%;
-      min-height: 0;
-      object-fit: contain;
-      border-radius: 4px;
-    }
-    .editorial-viewer--ceramic .editorial-viewer__caption {
-      margin: 0;
-      padding: 0;
-      color: var(--color-ink);
-      font-size: 0.92rem;
-      line-height: 1.5;
-      text-align: center;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .editorial-viewer--ceramic[open],
-      .editorial-viewer--ceramic[open]::backdrop {
-        animation: none;
-      }
-      .editorial-coffee__filter,
-      .editorial-viewer--ceramic button {
-        transition: none;
-      }
-    }
-    @media (max-width: 640px) {
-      .editorial-viewer--ceramic {
-        width: 100vw;
-        height: 100dvh;
-        max-width: none;
-        max-height: none;
-        border-radius: 0;
-        border: 0;
-        padding: 0.85rem;
-      }
-    }
-  </style>
-
-  <script>
-    let cleanupCoffeePage: (() => void) | null = null;
-
-    function setupCoffeeGallery() {
-      if (cleanupCoffeePage) {
-        cleanupCoffeePage();
-        cleanupCoffeePage = null;
-      }
-
-      const dialog = document.querySelector<HTMLDialogElement>('[data-gallery-dialog="coffee"]');
-      const dataEl = document.querySelector<HTMLScriptElement>('[data-gallery-data="coffee"]');
-      if (!dialog || !dataEl || dialog.dataset.ready) return;
-      dialog.dataset.ready = 'true';
-
-      const photos: Array<{ src: string; alt: string; caption: string; categories?: string[] }> = JSON.parse(
-        dataEl.textContent || '[]'
-      );
-      if (photos.length === 0) {
-        delete dialog.dataset.ready;
-        return;
-      }
-
-      const controller = new AbortController();
-      const { signal } = controller;
-
-      const image = dialog.querySelector<HTMLImageElement>('[data-gallery-image]');
-      const caption = dialog.querySelector<HTMLElement>('[data-gallery-caption]');
-      const count = dialog.querySelector<HTMLElement>('[data-gallery-count]');
-      const closeBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-close]');
-      const prevBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-prev]');
-      const nextBtn = dialog.querySelector<HTMLButtonElement>('[data-gallery-next]');
-      const figureEl = dialog.querySelector<HTMLElement>('.editorial-viewer__figure') ?? dialog;
-
-      const filterButtons = document.querySelectorAll<HTMLButtonElement>('[data-coffee-filter]');
-      const filterStatus = document.querySelector<HTMLElement>('[data-coffee-filter-status]');
-      const galleryItems = document.querySelectorAll<HTMLElement>('[data-gallery-item]');
-      const preloaded = new Set<string>();
-
-      let activeFilter = 'all';
-      let visibleIndices: number[] = photos.map((_, i) => i);
-      let currentPos = 0;
-      let returnFocus: HTMLElement | null = null;
-      let touchStartX = 0;
-      let touchStartY = 0;
-      let trackingTouch = false;
-
-      const filterLabels: Record<string, string> = {
-        all: 'all',
-        rosettas: 'Rosettas',
-        snoopy: 'Snoopy & Dogs',
-        faces: 'Faces',
-        scout: 'With Scout',
-      };
-
-      const applyFilter = (key: string) => {
-        activeFilter = key;
-        const nextVisible: number[] = [];
-
-        galleryItems.forEach((item, index) => {
-          const cats = (item.dataset.categories || '').split(',').filter(Boolean);
-          const matches = key === 'all' || cats.includes(key);
-          item.hidden = !matches;
-          if (matches) {
-            item.classList.add('is-visible');
-            nextVisible.push(index);
-          }
-        });
-
-        visibleIndices = nextVisible.length > 0 ? nextVisible : photos.map((_, i) => i);
-
-        filterButtons.forEach((btn) => {
-          const isMatch = btn.dataset.coffeeFilter === activeFilter;
-          btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
-        });
-
-        if (filterStatus) {
-          const label = filterLabels[activeFilter] ?? activeFilter;
-          const total = nextVisible.length;
-          filterStatus.textContent =
-            activeFilter === 'all'
-              ? `Showing all ${total} photographs`
-              : `Showing ${total} ${label} ${total === 1 ? 'photograph' : 'photographs'}`;
-        }
-      };
-
-      const preload = (pos: number) => {
-        if (visibleIndices.length === 0) return;
-        const photoIdx = visibleIndices[(pos + visibleIndices.length) % visibleIndices.length];
-        const target = photos[photoIdx];
-        if (!target || preloaded.has(target.src)) return;
-        preloaded.add(target.src);
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = target.src;
-      };
-
-      const showPosition = (pos: number) => {
-        if (visibleIndices.length === 0) return;
-        currentPos = (pos + visibleIndices.length) % visibleIndices.length;
-        const photoIdx = visibleIndices[currentPos];
-        const photo = photos[photoIdx];
-        if (!photo) return;
-        if (image) {
-          image.src = photo.src;
-          image.alt = photo.alt;
-        }
-        if (caption) caption.textContent = photo.caption;
-        if (count) count.textContent = `Photograph ${currentPos + 1} of ${visibleIndices.length}`;
-        preload(currentPos - 1);
-        preload(currentPos + 1);
-      };
-
-      const openSpread = (photoIndex: number, trigger: HTMLElement) => {
-        if (dialog.open) return;
-        returnFocus = trigger;
-        const pos = visibleIndices.indexOf(photoIndex);
-        showPosition(pos >= 0 ? pos : 0);
-        dialog.showModal();
-        closeBtn?.focus({ preventScroll: true });
-      };
-
-      const closeSpread = () => {
-        if (!dialog.open) return;
-        dialog.close();
-      };
-
-      filterButtons.forEach((btn) => {
-        btn.addEventListener(
-          'click',
-          () => {
-            const key = btn.dataset.coffeeFilter || 'all';
-            applyFilter(key);
-          },
-          { signal }
-        );
-      });
-
-      document.querySelectorAll<HTMLButtonElement>('[data-gallery-open]').forEach((button) => {
-        const idx = Number(button.getAttribute('data-gallery-open') || 0);
-        button.addEventListener('click', () => openSpread(idx, button), { signal });
-      });
-
-      prevBtn?.addEventListener('click', () => showPosition(currentPos - 1), { signal });
-      nextBtn?.addEventListener('click', () => showPosition(currentPos + 1), { signal });
-      closeBtn?.addEventListener('click', () => closeSpread(), { signal });
-
-      dialog.addEventListener(
-        'click',
-        (event) => {
-          if (event.target === dialog) closeSpread();
-        },
-        { signal }
-      );
-
-      dialog.addEventListener(
-        'cancel',
-        (event) => {
-          event.preventDefault();
-          closeSpread();
-        },
-        { signal }
-      );
-
-      dialog.addEventListener(
-        'keydown',
-        (event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            closeSpread();
-            return;
-          }
-          if (event.key === 'ArrowLeft') {
-            event.preventDefault();
-            showPosition(currentPos - 1);
-          } else if (event.key === 'ArrowRight') {
-            event.preventDefault();
-            showPosition(currentPos + 1);
-          } else if (event.key === 'Home') {
-            event.preventDefault();
-            showPosition(0);
-          } else if (event.key === 'End') {
-            event.preventDefault();
-            showPosition(visibleIndices.length - 1);
-          }
-        },
-        { signal }
-      );
-
-      dialog.addEventListener(
-        'close',
-        () => {
-          if (returnFocus?.isConnected) {
-            returnFocus.focus({ preventScroll: true });
-          }
-          returnFocus = null;
-        },
-        { signal }
-      );
-
-      figureEl.addEventListener(
-        'touchstart',
-        (event) => {
-          if (event.touches.length !== 1) {
-            trackingTouch = false;
-            return;
-          }
-          trackingTouch = true;
-          touchStartX = event.touches[0].clientX;
-          touchStartY = event.touches[0].clientY;
-        },
-        { signal, passive: true }
-      );
-
-      figureEl.addEventListener(
-        'touchend',
-        (event) => {
-          if (!trackingTouch || event.changedTouches.length === 0) return;
-          trackingTouch = false;
-          const dx = event.changedTouches[0].clientX - touchStartX;
-          const dy = event.changedTouches[0].clientY - touchStartY;
-          if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-            showPosition(dx < 0 ? currentPos + 1 : currentPos - 1);
-          }
-        },
-        { signal, passive: true }
-      );
-
-      figureEl.addEventListener(
-        'touchcancel',
-        () => {
-          trackingTouch = false;
-        },
-        { signal, passive: true }
-      );
-
-      cleanupCoffeePage = () => {
-        controller.abort();
-        if (dialog.open) dialog.close();
-        delete dialog.dataset.ready;
-      };
-    }
-
-    document.addEventListener('astro:page-load', setupCoffeeGallery);
-    document.addEventListener('astro:before-swap', () => {
-      cleanupCoffeePage?.();
-      cleanupCoffeePage = null;
-    });
-    setupCoffeeGallery();
-  </script>
 </Layout>
+
+<script>
+  import { mountCups } from '../scripts/coffee/cups';
+
+  let cleanup: (() => void) | null = null;
+  const teardown = () => {
+    cleanup?.();
+    cleanup = null;
+  };
+
+  document.addEventListener('astro:page-load', () => {
+    teardown();
+    const root = document.querySelector<HTMLElement>('[data-coffee]');
+    if (root) cleanup = mountCups(root);
+  });
+  document.addEventListener('astro:before-swap', teardown);
+</script>
+
+<style is:global>
+  .coffee { padding-top: clamp(2.5rem, 6vw, 5rem); }
+  .coffee__wall { margin-top: clamp(4rem, 9vw, 8rem); }
+  .coffee__wall .lede { margin: 0.8rem 0 0; }
+  .coffee__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 1.4rem 0 clamp(1.5rem, 4vw, 3rem); }
+  .coffee__filters .label { margin: 0.2rem 0 0 0.4rem; }
+
+  /* Cups sit in offset rows, like a table seen from above. Each one works out
+     its own place from --i, so renumbering them makes them slide. */
+  .cups-table {
+    container-type: inline-size;
+    margin-inline: clamp(-2.5rem, -2.4vw, 0rem);
+  }
+
+  .cups {
+    --n: 7;
+    --d: calc(100cqw / var(--n));
+    --pair: calc(2 * var(--n) - 1);
+    --last: calc(var(--count) - 1);
+    --rows: calc(2 * round(down, var(--last) / var(--pair), 1) + round(down, mod(var(--last), var(--pair)) / var(--n), 1) + 1);
+    position: relative;
+    height: calc((var(--rows) - 1) * 0.875 * var(--d) + var(--d));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    transition: height 700ms cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  .cup {
+    --r: mod(var(--i), var(--pair));
+    --odd: round(down, var(--r) / var(--n), 1);
+    --row: calc(2 * round(down, var(--i) / var(--pair), 1) + var(--odd));
+    --col: calc(var(--r) - var(--n) * var(--odd));
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--d);
+    height: var(--d);
+    translate:
+      calc((var(--col) + 0.5 * var(--odd) + var(--jx)) * var(--d))
+      calc((var(--row) * 0.875 + var(--jy)) * var(--d));
+    transition: translate 760ms cubic-bezier(0.3, 1.1, 0.4, 1) calc(var(--i) * 4ms), opacity 260ms ease, scale 420ms ease;
+  }
+
+  .cup.is-away { opacity: 0; scale: 0.4; pointer-events: none; }
+  .cup:hover, .cup:focus-within { z-index: 3; }
+
+  .cup button {
+    position: absolute;
+    inset: 9%;
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 420ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  .cup { --glaze: #F3E9D8; --glaze-2: #CDBE9F; }
+  .cup[data-mug="white"] { --glaze: #FDFCF8; --glaze-2: #D8D5CB; }
+  .cup[data-mug="charcoal"] { --glaze: #393436; --glaze-2: #171416; }
+  .cup[data-mug="navy"] { --glaze: #2B3E78; --glaze-2: #131F47; }
+  .cup[data-mug="sky"] { --glaze: #9CC2DB; --glaze-2: #5E8BAA; }
+  .cup[data-mug="sage"] { --glaze: #ABBE9C; --glaze-2: #71865F; }
+  .cup[data-mug="clay"] { --glaze: #C67556; --glaze-2: #86422A; }
+  .cup[data-mug="cocoa"] { --glaze: #7A513D; --glaze-2: #472B1D; }
+  .cup[data-mug="sand"] { --glaze: #E2C9A0; --glaze-2: #B1956A; }
+  .cup[data-mug="lilac"] { --glaze: #B3A1CB; --glaze-2: #7A6795; }
+  .cup[data-mug="mustard"] { --glaze: #E7AF4F; --glaze-2: #A97518; }
+  .cup[data-mug="rose"] { --glaze: #E5B5AC; --glaze-2: #B07B70; }
+  .cup[data-mug="stone"] { --glaze: #B4B0A8; --glaze-2: #7D796F; }
+
+  .cup__rim {
+    position: absolute;
+    inset: 0;
+    padding: 7.5%;
+    background: linear-gradient(140deg, var(--glaze), var(--glaze-2));
+    border-radius: 50%;
+    box-shadow:
+      calc(var(--shadow-x) * 0.55) calc(var(--shadow-y) * 0.62) calc(var(--shadow-blur) * 0.7) rgba(20, 18, 50, 0.36),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+      inset 0 2px 3px rgba(255, 255, 255, 0.4);
+  }
+
+  .cup__rim::after {
+    content: "";
+    position: absolute;
+    inset: 7.5%;
+    border-radius: 50%;
+    box-shadow: inset 3px 5px 9px rgba(40, 14, 4, 0.5), inset -2px -3px 5px rgba(255, 238, 210, 0.3);
+  }
+
+  .cup__rim img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+
+  /* From above, a handle is a short bar sticking out from the rim. */
+  .cup__handle {
+    position: absolute;
+    top: 41%;
+    left: 50%;
+    width: 72%;
+    height: 18%;
+    rotate: var(--turn);
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, var(--glaze-2) 72%, var(--glaze) 88%, var(--glaze-2));
+    border-radius: 0 0.6rem 0.6rem 0;
+    box-shadow:
+      inset 0 0.16rem 0.2rem rgba(255, 255, 255, 0.24),
+      inset 0 -0.16rem 0.2rem rgba(0, 0, 0, 0.14),
+      calc(var(--shadow-x) * 0.4) calc(var(--shadow-y) * 0.45) calc(var(--shadow-blur) * 0.5) rgba(20, 18, 50, 0.3);
+  }
+
+  .cup__caption {
+    position: absolute;
+    top: 88%;
+    left: 50%;
+    z-index: 2;
+    width: max-content;
+    max-width: 15rem;
+    padding: 0.42rem 0.8rem 0.38rem;
+    color: #2A1A3E;
+    background: #FFFDF5;
+    border-radius: 3px;
+    box-shadow: 0 8px 20px -6px rgba(20, 18, 50, 0.5);
+    text-align: center;
+    opacity: 0;
+    transform: translate(-50%, -0.6rem) rotate(-1.6deg);
+    pointer-events: none;
+    transition: opacity 160ms ease, transform 260ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  @media (hover: hover) {
+    .cup button:hover { transform: scale(1.13) rotate(-4deg); }
+    .cup button:hover ~ .cup__caption { opacity: 1; transform: translate(-50%, 0) rotate(-1.6deg); }
+  }
+
+  @media (hover: none) { .cup__caption { display: none; } }
+
+  .cup button:focus-visible ~ .cup__caption { opacity: 1; transform: translate(-50%, 0) rotate(-1.6deg); }
+
+  @media (max-width: 1100px) { .cups { --n: 5; } }
+  @media (max-width: 760px) { .cups { --n: 4; } }
+  @media (max-width: 520px) { .cups { --n: 3; } }
+
+  /* Browsers without CSS round() get a plain grid. */
+  @supports not (width: round(down, 10px, 1px)) {
+    .cups { display: grid; grid-template-columns: repeat(var(--n), 1fr); height: auto; }
+    .cup { position: relative; aspect-ratio: 1; width: auto; height: auto; translate: none; }
+    .cup.is-away { display: none; }
+  }
+</style>
