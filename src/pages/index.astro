@@ -1,7 +1,8 @@
 ---
 /**
  * One day in Breckenridge, down one page that only moves when you scroll it:
- * the town as it is right now, Tom's desk, sunset on the lake, Pip's barn at
+ * the town as it is right now, a dive into a latte and out through a drawing,
+ * a handful of cards, sunset on the lake, Pip's barn at
  * night and a landing on the Moon. src/scripts/home/scroll.ts tells each scene
  * how far in and out of the window it is, and the stylesheets do the moving.
  */
@@ -9,10 +10,9 @@ import '../styles/day.css';
 import { getCollection } from 'astro:content';
 import type { Round } from '../components/GiantWord.astro';
 import Boat from '../components/home/Boat.astro';
-import Desk from '../components/home/Desk.astro';
+import Cards from '../components/home/Cards.astro';
+import Dive from '../components/home/Dive.astro';
 import Hour from '../components/home/Hour.astro';
-import Latte from '../components/home/Latte.astro';
-import Opening from '../components/home/Opening.astro';
 import PipFigure from '../components/lab/PipFigure.astro';
 import { PROJECT_TOTAL } from '../data/roads';
 import Layout from '../layouts/Layout.astro';
@@ -34,11 +34,8 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
 
 <Layout preconnectWeather endsIn="#05061A">
   <div data-home>
-    <Opening />
-    <div class="desk tabletop full-bleed">
-      <Latte />
-      <Desk />
-    </div>
+    <Dive />
+    <Cards />
     <div class="day day--after full-bleed">
       <Hour id="golden-hour" place="lake" light="dusk" words="Golden hour" lines={['Golden', 'hour']} rounds={[{ kind: 'sun' }]} x={0.1} w={0.8} y={0.487} rise={0.56} yPhone={0.468} risePhone={0.5}>
         <Fragment slot="air">
@@ -88,6 +85,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
 
 <script>
   import { mountDay } from '../scripts/home/day';
+  import { mountDive } from '../scripts/home/dive';
   import { mountScroll } from '../scripts/home/scroll';
   import { mountToys } from '../scripts/home/toys';
   import { mountFlock } from '../scripts/sky-life/flock';
@@ -103,5 +101,6 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
     mountToys(home, signal);
     mountFlock(home.querySelector<HTMLElement>('[data-hour="golden-hour"]')!, signal, () => true);
     mountDay(home.querySelector<HTMLElement>('[data-day]')!, signal);
+    mountDive(home.querySelector<HTMLElement>('[data-dive]')!, signal);
   });
 </script>

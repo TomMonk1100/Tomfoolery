@@ -58,13 +58,16 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   const rectOf = (skyline: HTMLElement) => rects.get(skyline) ?? { x: 0, y: 0, w: 16, h: 9 };
 
   function measure() {
-    if (expanded()) return;
+    if (expanded() || !scene.clientHeight) return;
+    const dive = day.closest('.dive');
+    dive?.classList.add('is-measuring');
     const box = scene.getBoundingClientRect();
     height = scene.clientHeight || 1;
     for (const el of skylines) {
       const a = el.getBoundingClientRect();
       rects.set(el, { x: a.left - box.left, y: a.top - box.top, w: a.width, h: a.height });
     }
+    dive?.classList.remove('is-measuring');
   }
 
   /* ---- Moving things ------------------------------------------------------ */

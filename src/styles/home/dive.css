@@ -1,0 +1,98 @@
+/* ==========================================================================
+   The top of the homepage: one long shot from downtown, through a latte, to a
+   drawing. src/scripts/home/dive.ts places the cup, the flower and the drawing,
+   and sets on .dive__stage:
+     --p       how far through the shot we are, 0 to 1
+     --leap    the cup jumping out of the name, 0 to 1
+     --parade  everyone else in the drawing arriving, 0 to 1
+   Settled is the default, for when nothing sets them.
+   ========================================================================== */
+.dive { position: relative; }
+.dive__mark { position: absolute; bottom: 200svh; }
+.dive__mark + .dive__mark { bottom: 100svh; }
+.dive__bloom { display: none; }
+
+.pour, .doodle { position: relative; height: 100svh; overflow: clip; container-type: size; }
+.pour { background: linear-gradient(#5FB2EE, #CDE9F7); }
+.pour__title, .doodle__title { margin: 0; font-weight: 400; line-height: 1; }
+.pour__title { position: absolute; top: 7.4rem; left: 4cqw; font-size: min(9.7cqw, 24cqh); }
+.pour__title .giant-word { font-size: inherit; }
+.pour__title .giant-word__line { display: block; }
+.pour__title .giant-word__gap { display: none; }
+.doodle__title .giant-word { font-size: min(calc(93cqw / var(--em)), 34cqh); }
+.pour__cup { position: absolute; right: 2cqw; bottom: -6cqh; width: min(62cqw, 110cqh); }
+.pour__cup img { display: block; width: 100%; height: auto; }
+.pour .pour__sign { position: absolute; bottom: 2.7rem; left: max(var(--site-pad-x), calc(50% - var(--site-max-w) / 2 + var(--site-pad-x))); }
+
+/* Eight petals of it, all the way out. */
+.doodle { background: #FF6FA8; }
+.doodle__rays { position: absolute; top: 50%; left: 50%; width: 300cqmax; height: 300cqmax; translate: -50% -50%; rotate: calc(var(--p, 1) * 150deg); background: repeating-conic-gradient(#FF8DBB 0 22.5deg, #FF659F 0 45deg); }
+.doodle__title { position: absolute; top: calc(6.4rem + 1cqh); left: 0; width: 100%; text-align: center; translate: 0 calc((1 - clamp(0, var(--parade, 1) * 1.7, 1)) * 105cqh); }
+.doodle__pup { position: absolute; bottom: 3cqh; left: 52%; width: calc(70cqh * 732 / 820); translate: -50% 0; }
+.doodle__pup img, .friend img { display: block; width: 100%; height: auto; filter: drop-shadow(0.5cqh 1cqh 0 rgba(120, 10, 60, 0.28)); }
+.doodle .doodle__sign { position: absolute; bottom: 2.7rem; left: max(var(--site-pad-x), calc(50% - var(--site-max-w) / 2 + var(--site-pad-x))); }
+
+/* Tom's other drawings come in from both sides. */
+.friend {
+  --side: -1;
+  --t: clamp(0, var(--parade, 1) * 1.9 - var(--i) * 0.22, 1);
+  --left: calc((1 - var(--t)) * (1 - var(--t)));
+  position: absolute;
+  bottom: 4cqh;
+  width: var(--w);
+  translate: calc(var(--side) * var(--left) * 70cqw) 0;
+  rotate: calc(var(--side) * var(--left) * 40deg);
+  transform-origin: 50% 100%;
+}
+.friend--scooter, .friend--star-bouquet { --side: 1; }
+.friend--golfer { --w: 21cqh; bottom: calc(2.7rem + 10.4rem); left: max(calc(var(--site-pad-x) + 1rem), calc(50% - var(--site-max-w) / 2 + var(--site-pad-x) + 1rem)); }
+.friend--strawberry { --w: 27cqh; bottom: calc(2.7rem + 10.2rem); left: calc(max(var(--site-pad-x), 50% - var(--site-max-w) / 2 + var(--site-pad-x)) + 23cqh); }
+.friend--star-bouquet { --w: 34cqh; right: 17cqw; bottom: 11cqh; }
+.friend--scooter { --w: 38cqh; right: 1.5cqw; bottom: 2.5cqh; }
+
+@media (max-width: 640px), (max-aspect-ratio: 4/5) {
+  .doodle__title .giant-word__gap { display: none; }
+  .pour__title { top: 6.4rem; }
+  .pour__title .giant-word, .doodle__title .giant-word { font-size: min(calc(92cqw / var(--em-line)), 11cqh); }
+  .doodle__title .giant-word__line { display: block; }
+  .pour .pour__sign, .doodle .doodle__sign { right: 0.9rem; bottom: 1.3rem; left: 0.9rem; width: auto; }
+  .pour__cup { right: auto; bottom: 21cqh; left: 50%; width: min(120cqw, 58cqh); translate: -44% 0; }
+  .doodle__title { top: 6.2rem; }
+  .doodle__pup { bottom: 24.5cqh; left: 50%; width: min(80cqw, calc(42cqh * 732 / 820)); }
+  .friend--golfer { --w: 21cqw; bottom: 21cqh; left: 2cqw; }
+  .friend--strawberry { --w: 24cqw; bottom: 41cqh; left: 0.5cqw; }
+  .friend--scooter { --w: 27cqw; right: 0; bottom: 20.5cqh; }
+  .friend--star-bouquet { --w: 0; display: none; }
+}
+
+/* ---- The shot itself -------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .dive { height: 390svh; }
+  .dive .dive__mark { bottom: auto; top: calc(var(--at) * 290svh); }
+  .dive__stage { position: sticky; top: 0; height: 100svh; overflow: clip; background: #FF6FA8; }
+  .dive .day--opening { --pane: 100svh; }
+  .pour, .doodle { position: absolute; inset: 0; height: auto; }
+  .pour { z-index: 1; background: none; pointer-events: none; container-type: size; }
+  .doodle { z-index: 2; visibility: hidden; }
+
+  /* The camera leans in on the letter while the rest of the name goes down. */
+  .day--opening .skyline { --sink: max(var(--hop-sink, 0), clamp(0, var(--p, 0) / 0.17, 1)); }
+  .day--opening .sky-v2:not(.is-expanded) .sky-v2__stage { transform: scale(calc(1 + var(--leap, 0) * 0.16)); transform-origin: var(--ox, 50%) 60%; }
+  .day--opening :is(.hour__front, .sky-v2:not(.is-expanded) .sky-v2__chrome) { transform: translateY(calc(clamp(0, (var(--p, 0) - 0.05) / 0.12, 1) * 24rem)); }
+  .day--opening .place__edge { display: none; }
+
+  .pour__cup, .doodle__pup, .dive__bloom { position: absolute; top: 0; right: auto; bottom: auto; left: 0; max-width: none; translate: none; will-change: transform; }
+  .pour__cup { width: 843px; transform-origin: 360px 340px; visibility: hidden; }
+  .doodle__pup { width: 732px; transform-origin: 613px 134px; }
+  .dive__bloom { z-index: 3; display: block; width: 691px; height: auto; transform-origin: 308px 440px; visibility: hidden; pointer-events: none; }
+
+  .pour__title { --t: clamp(0, (var(--p, 0) - 0.13) / 0.12, 1); --gone: clamp(0, (var(--p, 0) - 0.43) / 0.07, 1); translate: calc((1 - var(--t)) * (1 - var(--t)) * -110cqw - var(--gone) * var(--gone) * 110cqw) 0; }
+  .pour .pour__sign { --t: clamp(0, (var(--p, 0) - 0.19) / 0.08, 1); --gone: clamp(0, (var(--p, 0) - 0.43) / 0.07, 1); translate: 0 calc(((1 - var(--t)) * (1 - var(--t)) + var(--gone) * var(--gone)) * 24rem); }
+  .doodle .doodle__sign { --t: clamp(0, (var(--parade, 0) - 0.15) / 0.4, 1); translate: 0 calc((1 - var(--t)) * (1 - var(--t)) * 24rem); }
+  [data-at="cup"] .pour__sign { pointer-events: auto; }
+  .dive__stage:not([data-at="town"], [data-at="cup"]) .pour > :not(.pour__cup) { visibility: hidden; }
+
+  .dive.is-measuring .skyline { --sink: 0; transform: none !important; }
+}
+:root.is-sky-expanded .dive__stage { overflow: visible; }
+:root.is-sky-expanded :is(.pour, .doodle, .dive__bloom) { visibility: hidden !important; }

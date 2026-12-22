@@ -1,6 +1,7 @@
 /**
  * Tells every [data-scroll] scene on the homepage where it is in the window:
  *   --in   0 when its top edge comes into the window, 1 once it has settled
+ *   --q    0 when its top edge comes in, 1 when its bottom edge does
  *   --out  0 until its top edge leaves the window, 1 when all of it has gone
  * The stylesheets move things with these, so motion follows the hand: it stops
  * when the scroll stops and runs backwards on the way up. Nothing in here ever
@@ -26,6 +27,9 @@ export function travel(top: number, height: number, rest: number, view: number):
   return { in: from <= 0 ? 1 : clamp01((from - top) / (from - to)), out: clamp01(-top / Math.max(1, height)) };
 }
 
+/** From the scene's top edge meeting the bottom of the window, to its bottom edge getting there. */
+export const passage = (top: number, height: number, view: number) => clamp01((view - top) / Math.max(1, height));
+
 export function mountScroll(root: HTMLElement, signal: AbortSignal): void {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const scenes = [...root.querySelectorAll<HTMLElement>('[data-scroll]')];
@@ -39,11 +43,12 @@ export function mountScroll(root: HTMLElement, signal: AbortSignal): void {
     // Read everything first, then write.
     const moves = [...near].map((el) => {
       const { top, height } = el.getBoundingClientRect();
-      return { el, ...travel(top, height, top + scrollY, view) };
+      return { el, ...travel(top, height, top + scrollY, view), q: passage(top, height, view) };
     });
     for (const move of moves) {
       move.el.style.setProperty('--in', move.in.toFixed(4));
       move.el.style.setProperty('--out', move.out.toFixed(4));
+      move.el.style.setProperty('--q', move.q.toFixed(4));
     }
   }
   const ask = () => { frame ||= requestAnimationFrame(update); };
@@ -62,7 +67,7 @@ export function mountScroll(root: HTMLElement, signal: AbortSignal): void {
   addEventListener('scroll', ask, { passive: true, signal });
   addEventListener('resize', ask, { signal });
   still.addEventListener('change', () => {
-    for (const { style } of scenes) { style.removeProperty('--in'); style.removeProperty('--out'); }
+    for (const { style } of scenes) { style.removeProperty('--in'); style.removeProperty('--out'); style.removeProperty('--q'); }
     ask();
   }, { signal });
   signal.addEventListener('abort', () => { seen.disconnect(); cancelAnimationFrame(frame); });

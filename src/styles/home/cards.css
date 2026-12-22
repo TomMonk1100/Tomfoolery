@@ -1,0 +1,54 @@
+/* ==========================================================================
+   High noon. --q runs from 0 as the scene comes into the window to 1 as it lets
+   go (src/scripts/home/scroll.ts). Settled is the default.
+   ========================================================================== */
+.draw { position: relative; background: #FFC21F; }
+/* Cut with scissors along the top, over the pink. */
+.draw::before { content: ""; position: absolute; z-index: 1; right: 0; bottom: calc(100% - 1px); left: 0; height: clamp(20px, 3vw, 44px); background: #FFB91A; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
+.draw__stage { position: relative; height: max(100svh, 34rem); overflow: clip; container-type: size; }
+.draw__rays { position: absolute; top: 62%; left: 50%; width: 300cqmax; height: 300cqmax; translate: -50% -50%; rotate: calc(var(--q, 1) * 70deg); background: radial-gradient(closest-side, #FFF6BE 0 9%, rgba(255, 246, 190, 0) 40%), repeating-conic-gradient(#FFD84A 0 7.5deg, #FFB000 0 15deg); }
+.draw__title { position: absolute; top: 6.6rem; left: 0; width: 100%; margin: 0; font-weight: 400; line-height: 1; text-align: center; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.2) / 0.25, 1)) * 70cqh); }
+.draw__title .giant-word { font-size: min(calc(90cqw / var(--em)), 38cqh); }
+.draw__hands { position: absolute; inset: 0; }
+.hand {
+  --t: clamp(0, (var(--q, 1) + 0.09 - var(--from)) / 0.24, 1);
+  --u: calc(var(--t) - 1);
+  --up: calc(1 + 2.5 * var(--u) * var(--u) * var(--u) + 1.5 * var(--u) * var(--u));
+  position: absolute;
+  bottom: var(--b);
+  left: var(--x);
+  width: var(--w);
+  translate: -50% calc((1 - var(--up)) * 130cqh);
+  rotate: calc(var(--lean) + (1 - var(--up)) * var(--lean) * 3);
+  transform-origin: 50% 160%;
+}
+.hand--espeon { --from: 0.34; --x: 13.5%; --b: -5cqh; --w: 43cqh; --lean: -13deg; }
+.hand--gengar { --from: 0.38; --x: 86.5%; --b: -5cqh; --w: 44cqh; --lean: 13deg; }
+.hand--slowpoke-psyduck { --from: 0.42; --x: 50.5%; --b: 14cqh; --w: 40cqh; --lean: 1deg; }
+/* The two in front square up. */
+.hand--pikachu { --from: 0.5; --x: 33%; --b: -9cqh; --w: 49cqh; --lean: -6deg; }
+.hand--meowth { --from: 0.56; --x: 68%; --b: -9cqh; --w: 49cqh; --lean: 7deg; }
+.hand__card { position: relative; display: block; aspect-ratio: var(--ratio); transform: perspective(60rem) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-origin: 50% 100%; transition: transform 260ms ease-out; filter: drop-shadow(0 1.6cqh 1.4cqh rgba(110, 50, 0, 0.4)); }
+.hand__card img { display: block; width: 100%; height: 100%; }
+.hand__card :is(i, b) { position: absolute; inset: 0; overflow: hidden; -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; pointer-events: none; }
+.hand__card i { background: radial-gradient(circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 32%), linear-gradient(calc(110deg + var(--ry, 0deg) * 3), rgba(255, 110, 180, 0.5), rgba(255, 224, 120, 0.5) 25%, rgba(120, 240, 190, 0.5) 45%, rgba(110, 190, 255, 0.5) 65%, rgba(200, 140, 255, 0.5) 85%); mix-blend-mode: soft-light; opacity: var(--shine, 0.3); transition: opacity 260ms ease; }
+.hand__card b { mix-blend-mode: screen; }
+.hand__card b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 32%, rgba(255, 90, 190, 0.5) 42%, rgba(255, 255, 255, 0.85) 50%, rgba(90, 220, 255, 0.5) 58%, transparent 68%); translate: calc(-110% + clamp(0, (var(--q, 1) - var(--from) - 0.04) / 0.3, 1) * 220%) 0; }
+.draw .draw__sign { position: absolute; bottom: 1.6rem; left: 50%; z-index: 2; translate: -50% calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
+
+@media (max-width: 640px), (max-aspect-ratio: 4/5) {
+  .draw__title { top: 6.2rem; }
+  .draw__title .giant-word { font-size: min(calc(88cqw / var(--em-line)), 11cqh); }
+  .draw__title .giant-word__line { display: block; }
+  .draw__title .giant-word__gap { display: none; }
+  .hand--espeon { --x: 21%; --b: 35cqh; --w: min(43cqw, 25cqh); --lean: -10deg; }
+  .hand--gengar { --x: 79%; --b: 35cqh; --w: min(43cqw, 25cqh); --lean: 10deg; }
+  .hand--slowpoke-psyduck { --x: 50%; --b: 36cqh; --w: min(42cqw, 24cqh); }
+  .hand--pikachu { --x: 28%; --b: 15cqh; --w: min(55cqw, 33cqh); }
+  .hand--meowth { --x: 73%; --b: 15cqh; --w: min(55cqw, 33cqh); }
+  .draw .draw__sign { right: 0.9rem; bottom: 1.3rem; left: 0.9rem; width: auto; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
+}
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .draw { height: calc(max(100svh, 34rem) + 75svh); }
+  .draw__stage { position: sticky; top: 0; }
+}

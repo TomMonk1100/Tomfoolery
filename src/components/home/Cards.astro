@@ -1,0 +1,30 @@
+---
+/** High noon: Tom's own hands come up from the bottom of the window, each with a card. */
+import '../../styles/home/cards.css';
+import { CARD_TOTAL } from '../../data/roads';
+import GiantWord from '../GiantWord.astro';
+
+const HANDS = [
+  ['espeon', 648, 'Espeon ex'], ['gengar', 672, 'Gengar ex'], ['slowpoke-psyduck', 639, 'Slowpoke and Psyduck GX'], ['pikachu', 683, 'Pikachu'], ['meowth', 677, 'Team Rocket’s Meowth'],
+] as const;
+---
+
+<section class="draw full-bleed" id="high-noon" data-scroll aria-labelledby="high-noon-title">
+  <div class="draw__stage">
+    <span class="draw__rays" aria-hidden="true"></span>
+    <h2 class="draw__title" id="high-noon-title"><GiantWord text="High noon" rounds={[{ kind: 'foil' }]} lines={['High', 'noon']} /></h2>
+    <div class="draw__hands">
+      {HANDS.map(([name, width, title]) => (
+        <span class={`hand hand--${name}`}>
+          <span class="hand__card" data-holo-card style={`--ratio:${width}/760;--cut:url(/images/cutouts/card-${name}.webp)`}>
+            <img src={`/images/cutouts/card-${name}.webp`} alt={`Tom holding up a ${title} card.`} width={width} height="760" loading="lazy" decoding="async" /><i></i><b aria-hidden="true"></b>
+          </span>
+        </span>
+      ))}
+    </div>
+    <div class="sign sign--brown board draw__sign">
+      <p>{CARD_TOTAL.toLocaleString('en-US')} cards live out here, filed by set. Pikachu and Meowth don’t get along.</p>
+      <p class="board__go"><a class="btn btn--yellow" href="/pokemon">Open the binders</a><a class="board__also" href="/pokemon/slowpoke-binder">A very serious Slowpoke collection</a></p>
+    </div>
+  </div>
+</section>
