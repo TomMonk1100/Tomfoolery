@@ -59,12 +59,24 @@ phone sees a tall slice of the painting.
 
 ## The homepage
 
-One day, from right now to a 3 a.m. Moon landing. Scrolling moves a red car
-along the road at the bottom, and the car decides everything else: the hour, the
-painting, the title, the sign. The Sky Window paints it live, with the real sun,
-moon and stars for that minute. `src/scripts/home/hours.ts` is the timetable and
-`day.ts` does the driving. With reduced motion, or without scripts, the same
-stops are laid out down the page as still pictures.
+One day, from right now to a 3 a.m. Moon landing, told as a few long shots. Each
+is a tall section with a sticky stage (`src/scripts/home/track.ts`), and how far
+you have scrolled through it decides where everything is:
+
+1. **Dive** (`Dive.astro`, `dive.ts`): a latte leaps out of the name over the live
+   Sky Window, the camera goes into the flower in the foam, and it blooms into
+   the one Tom drew.
+2. **Collectibles** (`Cards.astro`): Tom's hands come up holding cards.
+3. **Sunset** (`Sunset.astro`, `sunset.ts`): the gold shrinks into a sun that goes
+   down behind the lake.
+4. **Night** (`Night.astro`, `night.ts`): Pip's experiments fly out of the hayloft,
+   and the ship goes from the barn to the Moon.
+
+- The page always scrolls as usual. Motion follows the hand, forwards and back.
+- One scene turns into the next: a flower becomes a flower, gold becomes the sun.
+- Full colour, edge to edge. No wooden table here, and no car or road.
+- The stylesheets show everything settled by default, one scene under the other.
+  That is what reduced motion and no scripts get, so check it too.
 
 ## Light
 

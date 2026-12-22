@@ -22,7 +22,7 @@ The Bertie & Olif front, the shops on the left and the homestead are imagined.
 ## Keep these true
 
 - The homepage drives the window: a `Director` in `src/scripts/home/day.ts` sets
-  the view, the minute and where the painting sits on every frame. Returning
+  the view, the minute and where the painting sits while it swings to another place. Returning
   `null` hands the window back to its own controls.
 - The shader (`renderer-v2.ts`), the canvas fallback (`engine-v2.ts`) and the
   moving details (`living-v2.ts`) must place the painting identically. Use
@@ -38,8 +38,9 @@ The Bertie & Olif front, the shops on the left and the homestead are imagined.
   sticky header.
 - Keep the "Weather by Open-Meteo" credit: their license requires it.
 
-The homepage starts with `is-parked` on its drive: until the visitor moves,
-paintings and stills further down the road aren't fetched (`day.ts`, `day.css`).
+On the homepage the window is the first stage of a longer shot (`dive.ts`). Never
+put a transform or a filter on anything around its frame: Expand is
+`position: fixed` and would be trapped inside.
 
 ## Changing a painting
 

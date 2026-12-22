@@ -40,13 +40,11 @@
 .skyline__words { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .skyline > .place__land:not(.place__land--behind), .skyline__water, .day .sky-v2__living { z-index: 3; }
 .skyline__ground { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.skyline__ground > :is(a, button, .mug, [data-holo-card]) { pointer-events: auto; }
+.skyline__ground > :is(a, button, [data-holo-card]) { pointer-events: auto; }
 .hour__front { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; padding-bottom: 2.7rem; pointer-events: none; }
 .hour__front > * { pointer-events: auto; }
 .day .sky-v2__chrome { z-index: 6; }
 .day .place__edge { z-index: 7; }
-/* The town is cut off straight onto the desk. */
-.day--opening .place__edge::after { background: var(--table-wash), url("/images/desk/table.webp") 50% 0 / max(100%, 80rem) auto; background-blend-mode: multiply; }
 
 .skyline__words, .skyline > .place__land, .skyline__water { translate: 0 var(--drop, 0px); }
 .skyline__ground { translate: 0 calc(var(--drop, 0px) * 1.06); }
@@ -139,9 +137,9 @@
 .hour .air--near { z-index: 3; }
 .hour--golden-hour .hour__front { justify-content: flex-end; }
 .fleet { width: 17%; animation: bob 5.2s ease-in-out infinite; }
-.fleet--0 { top: 60%; left: 29%; width: 21%; translate: calc(var(--near, 0) * 34cqw) 0; }
-.fleet--1 { top: 55%; left: 10%; width: 17%; translate: calc(var(--near, 0) * 22cqw) 0; animation-duration: 6.3s; animation-delay: -2s; }
-.fleet--2 { top: 51.5%; left: 46.5%; width: 14%; translate: calc(var(--near, 0) * 16cqw) 0; animation-duration: 4.6s; animation-delay: -3.4s; }
+.fleet--0 { top: 60%; left: 29%; width: 21%; }
+.fleet--1 { top: 55%; left: 10%; width: 17%; animation-duration: 6.3s; animation-delay: -2s; }
+.fleet--2 { top: 51.5%; left: 46.5%; width: 14%; animation-duration: 4.6s; animation-delay: -3.4s; }
 .fleet::after { content: ""; position: absolute; top: 94%; right: 4%; left: 4%; height: 26%; background: radial-gradient(closest-side, rgba(70, 18, 60, 0.5), rgba(70, 18, 60, 0)); }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1.6deg); } 50% { transform: translateY(-5%) rotate(1.8deg); } }
 
@@ -157,19 +155,6 @@
 .hour--one-more-go .skyline::before { content: ""; position: absolute; z-index: 1; inset: -20% 0 0; background: linear-gradient(rgba(5, 6, 26, 0.35), #05061A 62%); pointer-events: none; }
 .hour--one-more-go .skyline > .place__land { z-index: 3; }
 .hour--one-more-go .hour__front { justify-content: flex-end; }
-.ship {
-  --high: clamp(0, var(--near, 0) * -4.4, 1.6);
-  position: absolute;
-  top: 90%;
-  left: 51%;
-  width: 14%;
-  aspect-ratio: 502 / 653;
-  translate: calc(-50% + var(--high) * 9cqw) calc(-100% - var(--high) * 46cqh);
-  rotate: calc(var(--high) * 15deg);
-}
-.ship img { position: relative; display: block; width: 100%; height: 100%; }
-.ship__flame { position: absolute; top: 86%; left: 36%; width: 28%; height: 60%; background: linear-gradient(#FFF6D0, #FFC54A 26%, #FF7A2E 58%, rgba(255, 90, 40, 0)); clip-path: polygon(20% 0, 80% 0, 100% 30%, 50% 100%, 0 30%); filter: blur(2px); opacity: min(1, var(--high) * 9); transform-origin: 50% 0; animation: burn 90ms steps(2) infinite; }
-@keyframes burn { 50% { transform: scale(0.88, 0.8); } }
 
 /* ---- Every other shape of window ----------------------------------------------------------
    In the ground layer, 100% is the whole painting, and (100cqh - var(--ft)) is
@@ -177,7 +162,6 @@
 @media (min-width: 641px) {
   /* Wide, low windows: nothing stands below the bottom edge. */
   .pip { top: min(91.5%, calc(100cqh - var(--ft) - 1.2rem)); min-width: 4.5rem; }
-  .ship { top: min(90%, calc(100cqh - var(--ft) - 1rem)); }
 
   /* Narrow windows: the painting runs past both sides, so the boats come in. */
   .fleet--0 { left: max(29%, calc(50% - 24cqw)); }
@@ -220,7 +204,6 @@
   .skyline__ground .pip__says { bottom: 43.5%; left: calc(37.4% + 16cqw); max-width: 15rem; }
   .pip__says::after { left: 2.6rem; }
 
-  .ship { top: 72.4%; left: 57%; width: 10.6%; }
 }
 
 @media (pointer: coarse) {

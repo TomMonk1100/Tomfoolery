@@ -1,5 +1,5 @@
 ---
-/** High noon: Tom's own hands come up from the bottom of the window, each with a card. */
+/** Collectibles: Tom's own hands come up from the bottom of the window, each with a card. */
 import '../../styles/home/cards.css';
 import { CARD_TOTAL } from '../../data/roads';
 import GiantWord from '../GiantWord.astro';
@@ -9,10 +9,11 @@ const HANDS = [
 ] as const;
 ---
 
-<section class="draw full-bleed" id="high-noon" data-scroll aria-labelledby="high-noon-title">
+<section class="draw full-bleed" id="collectibles" data-scroll aria-labelledby="collectibles-title">
+  <span id="high-noon"></span>
   <div class="draw__stage">
     <span class="draw__rays" aria-hidden="true"></span>
-    <h2 class="draw__title" id="high-noon-title"><GiantWord text="High noon" rounds={[{ kind: 'foil' }]} lines={['High', 'noon']} /></h2>
+    <h2 class="draw__title" id="collectibles-title"><GiantWord text="Collectibles" rounds={[{ kind: 'foil' }]} /></h2>
     <div class="draw__hands">
       {HANDS.map(([name, width, title]) => (
         <span class={`hand hand--${name}`}>

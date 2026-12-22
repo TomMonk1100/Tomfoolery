@@ -58,12 +58,12 @@ numbers into `src/data/lab-room.json` so the buttons follow.
 | File | Makes |
 | --- | --- |
 | `sky_rounds.py`, `rounds.py`, `rounds_finish.py` | Round things for the O's: sun, moon, tire, lizard on a stone, backwards clock |
-| `car.py` | The red car on the road, wheels separate so they turn |
+| `car.py` | A red car, no longer used. Its wheel is the tire in the titles |
 | `table.py`, `table_finish.py` | The wooden table, the pencil, marbled notebook covers |
 | `frames.py`, `frames_finish.py` | Picture frames for the walls on the About page |
 | `yard.py` | Scout with a tail that wags, and Theo in the grass |
 | `drivein.py`, `roadwork.py`, `props_finish.py` | The drive-in around Moon Lander, and the barricade on the page-not-found page |
-| `mug.py`, `moon.py`, `home_finish.py` | The mug as big as a house, the Moon, the ship with a cat in it |
+| `mug.py`, `moon.py`, `home_finish.py` | A giant mug (no longer used), the Moon, the ship with a cat in it |
 | `earth.py` | Three faces of the Earth. Coastlines are Natural Earth's (public domain), from the `world-atlas` package (ISC) in `land-110m.json` |
 | `tumbleweed.py` | High noon |
 

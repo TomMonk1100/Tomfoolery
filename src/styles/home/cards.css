@@ -1,5 +1,5 @@
 /* ==========================================================================
-   High noon. --q runs from 0 as the scene comes into the window to 1 as it lets
+   Collectibles. --q runs from 0 as the scene comes into the window to 1 as it lets
    go (src/scripts/home/scroll.ts). Settled is the default.
    ========================================================================== */
 .draw { position: relative; background: #FFC21F; }
@@ -37,7 +37,7 @@
 .draw .draw__sign { position: absolute; bottom: 1.6rem; left: 50%; z-index: 2; translate: -50% calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 
 @media (max-width: 640px), (max-aspect-ratio: 4/5) {
-  .draw__title { top: 6.2rem; }
+  .draw__title { top: max(6.4rem, 15cqh); }
   .draw__title .giant-word { font-size: min(calc(88cqw / var(--em-line)), 11cqh); }
   .draw__title .giant-word__line { display: block; }
   .draw__title .giant-word__gap { display: none; }
@@ -48,7 +48,7 @@
   .hand--meowth { --x: 73%; --b: 15cqh; --w: min(55cqw, 33cqh); }
   .draw .draw__sign { right: 0.9rem; bottom: 1.3rem; left: 0.9rem; width: auto; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 }
-@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
   .draw { height: calc(max(100svh, 34rem) + 75svh); }
   .draw__stage { position: sticky; top: 0; }
 }

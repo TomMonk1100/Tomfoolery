@@ -1,0 +1,39 @@
+---
+/** The lake at sunset: the gold off the cards shrinks into a sun, and the sun goes down behind the water. */
+import '../../styles/home/sunset.css';
+import type { CollectionEntry } from 'astro:content';
+import { noteDate } from '../../lib/notes';
+import Boat from './Boat.astro';
+import Hour from './Hour.astro';
+
+interface Props { notes: CollectionEntry<'now'>[] }
+const { notes } = Astro.props;
+
+const PAPER = ['#FFF6DE', '#FFE27A', '#BFE3F5'] as const;
+const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) ?? '';
+---
+
+<div class="sunset day full-bleed" data-sunset>
+  <span class="sunset__mark" id="golden-hour"></span>
+  <div class="sunset__stage" data-sunset-stage data-cue="0.55">
+    <Hour name="golden-hour" place="lake" light="dusk" words="Golden hour" lines={['Golden', 'hour']} rounds={[{ kind: 'sun' }]} x={0.1} w={0.8} y={0.487} rise={0.56} yPhone={0.468} risePhone={0.5}>
+      <Fragment slot="air">
+        <div class="place__air sunset__sky" aria-hidden="true"><img src="/images/rounds/sun.webp" alt="" width="480" height="480" decoding="sync" /></div>
+        <div class="place__water sunset__path" aria-hidden="true"><i></i></div>
+        <canvas class="place__air air" data-flock="far" aria-hidden="true"></canvas>
+        <canvas class="place__air air air--near" data-flock="near" aria-hidden="true"></canvas>
+      </Fragment>
+      <Fragment slot="ground">
+        {notes.slice(0, 3).map((note, i) => (
+          <Boat class={`fleet fleet--${i}`} href={`/now/${note.id}`} title={note.data.title} when={short(noteDate(note))} color={PAPER[i]} />
+        ))}
+      </Fragment>
+      <div class="sign board">
+        <p>What I’m up to lately, set loose on Hubbard Creek Lake. Grab one before it floats off.</p>
+        <p class="board__go"><a class="btn btn--yellow" href="/now">Read the log</a></p>
+      </div>
+    </Hour>
+    <div class="sunset__night" aria-hidden="true"></div>
+    <div class="sunset__burst" data-sunset-burst aria-hidden="true"><img src="/images/rounds/sun.webp" alt="" width="480" height="480" decoding="sync" /></div>
+  </div>
+</div>
