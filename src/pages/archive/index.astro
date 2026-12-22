@@ -178,7 +178,9 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   .stargaze__words .lede { color: #D3D8F2; }
   .stargaze:hover .stargaze__sky { transform: scale(1.05); }
   .stargaze:hover .btn { transform: translateY(-2px) rotate(-0.6deg); }
-  .stargaze:focus-visible { outline: 4px solid var(--sign-yellow); outline-offset: -6px; }
+  /* Drawn over the sky, which would paint over an inset outline. */
+  .stargaze:focus-visible { outline: none; }
+  .stargaze:focus-visible::after { content: ""; position: absolute; z-index: 3; inset: 1.9rem 0.6rem; border: 4px solid var(--sign-yellow); border-radius: 0.6rem; pointer-events: none; }
 
   /* ---- A pile of composition books ---- */
   .notebooks { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(4rem, 8vw, 7rem); }
@@ -221,7 +223,7 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   .pile::after { content: ""; display: block; height: 1rem; margin-top: 0.1rem; background: radial-gradient(closest-side, rgba(12, 8, 30, 0.42), transparent); }
 
   @media (max-width: 60rem) {
-    .desk, .notebooks { grid-template-columns: 1fr; }
+    .desk, .notebooks { grid-template-columns: minmax(0, 1fr); }
     .notebooks__words { position: static; }
     .peek { display: none; }
     .pile .is-out a:not(:hover, :focus-visible) { translate: none; }

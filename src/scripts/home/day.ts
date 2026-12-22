@@ -357,7 +357,8 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   scene.addEventListener('focusin', (event) => {
     if (still.matches || expanded()) return;
     const i = hours.findIndex(({ el }) => el.contains(event.target as Node));
-    if (i >= 0 && Math.round(target) !== i) rideTo(i);
+    // Not rounded: a second Tab stops the ride part way, and it has to set off again.
+    if (i >= 0 && Math.abs(target - i) > 0.01) rideTo(i);
   }, { signal });
 
   for (const type of ['wheel', 'touchstart', 'pointerdown']) addEventListener(type, stopRide, { passive: true, signal });

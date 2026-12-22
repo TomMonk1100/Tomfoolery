@@ -163,6 +163,9 @@ const TICKETS = [
   /* With the page's own scroll padding, the screen stops right under the signs. */
   #lander-root { position: relative; scroll-margin-top: -1.4rem; }
 
+  /* A menu covers the picture, so Tab must not find the buttons under it. */
+  .lander-stage:has(> .lander-overlay:not(.hidden)) :is(.flight-settings, .touch-controls) { visibility: hidden; }
+
   .drivein__frame {
     position: relative;
     padding: var(--rim);
@@ -334,7 +337,7 @@ const TICKETS = [
   @media (scripting: none) { .lander-stage { min-height: 14rem; } }
 
   @media (max-width: 860px) {
-    .tickets { grid-template-columns: 1fr; max-width: 26rem; margin-inline: auto; }
+    .tickets { grid-template-columns: minmax(0, 1fr); max-width: 26rem; margin-inline: auto; }
     .ticket:nth-child(2) { translate: 0 0; }
     .boxoffice__out { justify-content: center; text-align: center; }
   }

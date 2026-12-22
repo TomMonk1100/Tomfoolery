@@ -212,12 +212,12 @@ function fmt(date: Date) {
   .wall__jump { display: none; }
   @media (max-width: 60rem), (max-height: 52rem) { .wall__jump { display: inline-flex; } }
   .wall__ask {
-    color: #FFF3D6; line-height: 0.94; letter-spacing: -0.014em; text-wrap: balance;
+    color: #FFF3D6; overflow-wrap: break-word; line-height: 0.94; letter-spacing: -0.014em; text-wrap: balance;
     text-shadow: 0.012em 0.012em 0 #B06A3C, 0.024em 0.024em 0 #9A5531, 0.036em 0.036em 0 #7E4127, 0.048em 0.048em 0 #63301E, 0.09em 0.13em 0.2em rgba(12, 2, 6, 0.6);
   }
-  .wall__ask--short { font-size: clamp(3rem, min(7.6vw, 14svh), 7.4rem); }
-  .wall__ask--medium { font-size: clamp(2.7rem, min(6vw, 11svh), 5.9rem); }
-  .wall__ask--long { font-size: clamp(2.35rem, min(4.9vw, 9svh), 4.8rem); }
+  .wall__ask--short { font-size: clamp(min(3rem, 13.5vw), min(7.6vw, 14svh), 7.4rem); }
+  .wall__ask--medium { font-size: clamp(min(2.7rem, 13.5vw), min(6vw, 11svh), 5.9rem); }
+  .wall__ask--long { font-size: clamp(min(2.35rem, 13.5vw), min(4.9vw, 9svh), 4.8rem); }
   .wall__name {
     display: table; margin-top: 1.5rem; padding: 0.42em 1em 0.32em; color: #2B2013; background: #F2E3B6; rotate: -1.2deg; font: 620 1.15rem/1.1 var(--font-hand);
     clip-path: polygon(0 12%, 0.8% 30%, 0 52%, 1% 74%, 0 100%, 100% 96%, 99.2% 78%, 100% 55%, 99% 30%, 100% 0);
@@ -319,7 +319,7 @@ function fmt(date: Date) {
   .onward__out { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem 1rem; margin-top: 2.4rem; }
 
   @media (max-width: 60rem) {
-    .wall__head { grid-template-columns: 1fr; gap: 0; }
+    .wall__head { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .wall__words { padding-bottom: 2rem; }
     .wall__side { padding-bottom: 5.6rem; }
     .wall__pip { width: 6.8rem; }

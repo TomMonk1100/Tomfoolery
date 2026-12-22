@@ -197,9 +197,9 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
 </script>
 
 <style>
-  .desk__pair { display: grid; gap: clamp(7rem, 12vw, 9rem) clamp(2rem, 5vw, 5rem); margin-top: clamp(7rem, 11vw, 9.5rem); }
+  .desk__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(7rem, 12vw, 9rem) clamp(2rem, 5vw, 5rem); margin-top: clamp(7rem, 11vw, 9.5rem); }
 
-  .folder { position: relative; display: grid; }
+  .folder { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 
   /* Cards sticking out of the top of the binder */
   .folder__fan { position: absolute; top: 0; right: 8%; width: min(58%, 19rem); height: 0; }
@@ -242,7 +242,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   .folder__state { font-weight: 750; color: #FFD98A; }
   .folder h3 { margin: -0.4rem 0 0; font-size: clamp(1.4rem, 2.6vw, 2rem); }
   .folder__score { font-weight: 650; font-size: 1.3rem; }
-  .folder__score b { font-family: var(--font-giant); font-size: clamp(4rem, 8.5vw, 7rem); font-weight: 400; line-height: 0.8; letter-spacing: -0.02em; }
+  .folder__score b { font-family: var(--font-giant); font-size: clamp(min(4rem, 24vw), 8.5vw, 7rem); font-weight: 400; line-height: 0.8; letter-spacing: -0.02em; }
 
   .folder__bar { width: 100%; height: 0.85rem; padding: 2px; background: rgba(0, 0, 0, 0.4); border-radius: 99px; }
   .folder__bar span { display: block; height: 100%; background: linear-gradient(90deg, #FF7BB5, #FFD25E, #8CF0A8, #5CC8FF, #A98BFF); border-radius: 99px; }

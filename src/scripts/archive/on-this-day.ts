@@ -31,14 +31,17 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
   function point(next: Day) {
     day = next;
     label.textContent = dayName(day);
-    back.hidden = sameDay(day, today());
+    const home = sameDay(day, today());
+    // "Today" puts itself away, so the keyboard moves to the arrow beside it.
+    if (home && document.activeElement === back) find('day-next').focus({ preventScroll: true });
+    back.hidden = home;
     const n = dayNumber(day);
     if (Number(wheel.value) !== n) wheel.value = String(n);
     wheel.setAttribute('aria-valuetext', dayName(day));
     root.style.setProperty('--along', String((n - 1) / 365));
   }
 
-  async function open(next: Day, anchor = '') {
+  async function open(next: Day, anchor = '', follow = false) {
     point(next);
     sky.show(day);
     const mine = ++turn;
@@ -75,6 +78,11 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
     if (target) {
       target.classList.add('is-found');
       target.scrollIntoView({ block: 'center' });
+      // Opened from the keyboard: carry on from the slip that was found.
+      if (follow) {
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -142,7 +150,7 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
       const e = event as MouseEvent;
       if (e.metaKey || e.ctrlKey || e.shiftKey) return;
       e.preventDefault();
-      void open({ m, d }, `t${tweet.id}`);
+      void open({ m, d }, `t${tweet.id}`, e.detail === 0);
     }, { signal });
     return li;
   }

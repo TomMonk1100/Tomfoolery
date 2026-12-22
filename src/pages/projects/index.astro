@@ -269,7 +269,7 @@ const lens = (id: string) => {
   .find__tabs .tab:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
 
   .station-rack { margin-top: clamp(3rem, 5vw, 4.5rem); }
-  .rackhead { display: grid; grid-template-columns: auto 1fr; column-gap: 1.2rem; align-items: center; margin-bottom: 1.1rem; }
+  .rackhead { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.2rem; align-items: center; margin-bottom: 1.1rem; }
   .rackhead__lens { grid-row: span 2; position: relative; display: block; width: 6.6rem; aspect-ratio: 1; padding: 0.42rem; background: conic-gradient(from 20deg, #7C4A17, #F4CD7E 14%, #A8691F 30%, #FBE0A2 47%, #8A531A 63%, #E7B565 80%, #7C4A17); border-radius: 50%; box-shadow: 0.15rem 0.25rem 0 #5B3310, 0 0.8rem 1.4rem rgba(10, 2, 6, 0.55); }
   .rackhead__lens i { display: block; width: 100%; height: 100%; background-image: url("/images/lab/lab-day.webp"); background-repeat: no-repeat; border-radius: 50%; box-shadow: 0 0 0 2px #4A2A0E; }
   :global(:root[data-sky-theme="golden"]) .rackhead__lens i { background-image: url("/images/lab/lab-dusk.webp"); }
@@ -284,10 +284,10 @@ const lens = (id: string) => {
   @media (scripting: none) { .find { display: none; } }
 
   @media (max-width: 60rem) {
-    .picks { grid-template-columns: 1fr; max-width: 34rem; }
+    .picks { grid-template-columns: minmax(0, 1fr); max-width: 34rem; }
   }
   @media (max-width: 40rem) {
-    .rackhead__lens { width: 4.6rem; padding: 0.3rem; }
+    .rackhead__lens { width: min(4.6rem, 22vw); padding: 0.3rem; }
     .rackhead p { grid-column: 1 / -1; margin-top: 0.7rem; }
     .rackhead__lens { grid-row: auto; }
     .rackhead h3 { align-self: center; }
