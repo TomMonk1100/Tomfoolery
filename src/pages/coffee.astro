@@ -22,7 +22,6 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
     <Place
       place="homestead"
       title="Coffee"
-      lines={['Cof', 'fee']}
       rounds={[{ kind: 'latte', name: 'latte-rosetta-doorway' }]}
       x={0.045}
       w={0.8}
@@ -32,7 +31,7 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
       shiftPhone={0.05}
     >
       <Fragment slot="ground">
-        <Pets scout={[0.52, 0.814, 0.073]} theo={[0.474, 0.8, 0.027]} />
+        <Pets scout={[0.52, 0.814, 0.073]} theo={[0.474, 0.8, 0.027]} scoutPhone={[0.435, 0.835, 0.085]} theoPhone={[0.38, 0.82, 0.032]} />
         <RoadShield number={total} plate="lattes" x={0.655} y={0.86} post={5.2} />
       </Fragment>
     </Place>

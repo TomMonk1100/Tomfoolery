@@ -66,6 +66,11 @@
 
 .gantry__row > * { pointer-events: auto; }
 
+/* The goodbye in the footer needs the top of the window, so the gantry steps out of its way. */
+.gantry { transition: translate 320ms ease; }
+.gantry.is-lifted:not(:focus-within, :has(details[open])) { translate: 0 -115%; }
+@media (prefers-reduced-motion: reduce) { .gantry { transition: none; } }
+
 .gantry__main {
   display: flex;
   align-items: center;
@@ -205,7 +210,8 @@
   .site-nav--desktop { display: none; }
   .site-index { display: block; }
   .gantry__row { justify-content: space-between; padding-inline: 0.7rem; }
-  .gantry__main { flex: 1; justify-content: flex-end; }
+  /* Static, so the menu board hangs from the whole row, not just the green sign. */
+  .gantry__main { position: static; flex: 1; justify-content: flex-end; }
   .wordmark { margin-right: auto; }
 }
 

@@ -51,6 +51,6 @@ const { label, input, class: className } = Astro.props;
   /* The headlights: a cone out of the front of the car. --beam turns them down for daytime. */
   .road__car::after { content: ""; position: absolute; top: 28%; left: 95.5%; width: 130%; height: 66%; background: linear-gradient(90deg, rgba(255, 238, 176, 0.62), rgba(255, 238, 176, 0)); clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 46%); -webkit-mask: linear-gradient(transparent, #000 35% 60%, transparent); mask: linear-gradient(transparent, #000 35% 60%, transparent); opacity: var(--beam, 1); }
   .road__car i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; transform: rotate(calc(var(--along, 0) * 6900deg)); }
-  .road__car i:last-child { left: 71.4%; }
+  .road__car i:last-of-type { left: 71.4%; }
   .road input:focus-visible + .road__car { outline: 3px solid var(--sign-yellow); outline-offset: 0.5rem; border-radius: 0.5rem; }
 </style>

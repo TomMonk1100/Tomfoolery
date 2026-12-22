@@ -434,7 +434,7 @@ const clientPayload = JSON.stringify({
         ? displayCards
         : displayCards.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
-      if (stageCounts) stageCounts.textContent = `${displayCards.length} cards`;
+      if (stageCounts) stageCounts.textContent = `${displayCards.length} ${displayCards.length === 1 ? 'card' : 'cards'}`;
       if (stagePageLabel) stagePageLabel.textContent = `Page ${page + 1} of ${totalPages}`;
       if (stagePager) stagePager.hidden = showAllInStage || totalPages <= 1;
       if (stageAllBtn) {
@@ -542,7 +542,7 @@ const clientPayload = JSON.stringify({
         card.type = 'button';
         card.className = 'spine' + (s.name === activeSetName && !q && activeFilter !== 'hits' ? ' is-selected' : '');
         card.dataset.badge = s.badge ?? '';
-        card.setAttribute('aria-label', `${s.name}, ${s.totalQty} cards, ${s.uniqueCount} unique${s.badge === 'complete' ? ', finished' : s.badge === 'active' ? ', working on it' : ''}`);
+        card.setAttribute('aria-label', `${s.name}, ${s.totalQty === 1 ? '1 card' : `${s.totalQty} cards, ${s.uniqueCount} unique`}${s.badge === 'complete' ? ', finished' : s.badge === 'active' ? ', working on it' : ''}`);
         card.style.setProperty('--dye', s.badge === 'active' ? '#1C2B6B' : s.badge === 'complete' ? '#97211C' : SPINE_DYES[hash(s.name) % SPINE_DYES.length]);
         card.style.setProperty('--thick', String(Math.min(6.4, 2.5 + Math.sqrt(s.totalQty) * 0.24)));
         card.style.setProperty('--tall', String(14 + (hash(`${s.name}!`) % 5) * 0.45));
