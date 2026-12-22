@@ -24,6 +24,7 @@ const { label, input, class: className } = Astro.props;
     <span class="road__car" aria-hidden="true">
       <img src="/images/rounds/car.webp" alt="" width="720" height="259" />
       <i></i><i></i>
+      <slot name="roof" />
     </span>
   </div>
   <slot name="end" />

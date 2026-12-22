@@ -646,6 +646,11 @@ export class SkyWindowEngine {
     return this.viewId;
   }
 
+  /** Whether this place can be drawn right now. Until then, or without WebGL, a page has its own pictures. */
+  shows(viewId: SceneViewId): boolean {
+    return this.renderer !== null && !this.contextLost && this.loaded.has(viewId);
+  }
+
   /** What the window's own controls have it showing: the instant, now or previewed, and its weather. */
   get showing(): { utcMs: number; weather: ResolvedSkyWeather; lookUp: number } {
     const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
@@ -1367,7 +1372,7 @@ export class SkyWindowEngine {
     const painting: Painting = pose
       ? { ...pose.frame, y: pose.frame.y + pose.drop, opacity: painted ? 1 : 0 }
       : lookedUpFrom(this.restFrame(viewId), this.height, this.lookUpMix);
-    if (!pose) this.director?.onPainting(painting, viewId);
+    if (!pose && painted) this.director?.onPainting(painting, viewId);
 
     const date = new Date(pose?.utcMs ?? snap.utcMs);
     const sun = sunPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);

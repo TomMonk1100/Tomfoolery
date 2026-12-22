@@ -119,8 +119,12 @@ function drawVultures(far: Air, near: Air, time: number, color: string) {
 const LIGHTS = { paper: 'day', golden: 'dusk', night: 'night' } as const;
 const COLORS = { day: 'rgba(33, 30, 62, 0.86)', dusk: 'rgba(38, 14, 48, 0.9)', night: 'rgba(142, 150, 212, 0.52)' } as const;
 
-/** Runs the life in `scene`'s sky while it is on screen. Needs a canvas marked `data-flock="far"` and one marked `"near"`. */
-export function mountFlock(scene: HTMLElement, signal: AbortSignal): void {
+/**
+ * Runs the life in `scene`'s sky while it is on screen. Needs a canvas marked
+ * `data-flock="far"` and one marked `"near"`. A scene that can be on screen and
+ * still out of sight says so with `awake`, and calls what this returns when that changes.
+ */
+export function mountFlock(scene: HTMLElement, signal: AbortSignal, awake = () => true): () => void {
   const canvases = ['far', 'near'].map((name) => scene.querySelector<HTMLCanvasElement>(`[data-flock="${name}"]`)!);
   const airs = canvases.map((canvas): Air => ({ ctx: canvas.getContext('2d')!, w: 0, h: 0 }));
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -150,7 +154,7 @@ export function mountFlock(scene: HTMLElement, signal: AbortSignal): void {
   }
 
   function run() {
-    if (frame || !seen || document.hidden || still.matches || signal.aborted) return;
+    if (frame || !seen || !awake() || document.hidden || still.matches || signal.aborted) return;
     frame = requestAnimationFrame(step);
   }
 
@@ -182,4 +186,5 @@ export function mountFlock(scene: HTMLElement, signal: AbortSignal): void {
   window.addEventListener('tomfoolery:sky-change', wake, { signal });
   still.addEventListener('change', wake, { signal });
   signal.addEventListener('abort', () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); });
+  return wake;
 }

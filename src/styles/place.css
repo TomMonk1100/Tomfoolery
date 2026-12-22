@@ -178,7 +178,7 @@
   --fw: calc(var(--fh) * 16 / 9);
   /* Never let the title slide up under the signs. */
   --cap: calc(0.74 * min(var(--tw) * var(--fw), 92cqw) / var(--em));
-  --ft: max(calc(100cqh * var(--rise) - var(--fh) * var(--hz)), calc(5.6rem + var(--cap) - var(--ty) * var(--fh)));
+  --ft: max(calc(100cqh * var(--rise) - var(--fh) * var(--hz)), calc(var(--clear, 5.6rem) + var(--cap) - var(--ty) * var(--fh)));
   --fl: calc((100cqw - var(--fw)) * var(--focus));
   position: absolute;
   top: var(--ft);

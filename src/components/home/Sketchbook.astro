@@ -1,0 +1,31 @@
+---
+/** A sketchbook the size of a garage door. Rub across the page or use the arrows to flip through it. */
+interface Photo { thumbnail: string; alt: string }
+interface Props { photos: readonly Photo[] }
+
+const { photos } = Astro.props;
+const total = photos.length;
+---
+
+<div class="sketchbook">
+  <span class="sketchbook__wire" aria-hidden="true"></span>
+  <div class="sketchbook__page" data-snoopy-stage data-snoopy-thumbs={JSON.stringify(photos.map(({ thumbnail, alt }) => ({ thumbnail, alt })))}>
+    <img data-snoopy-img src={photos[0].thumbnail} alt={photos[0].alt} decoding="sync" draggable="false" />
+  </div>
+  <div class="sketchbook__foot">
+    <button type="button" class="tab" data-snoopy-prev aria-label="Previous drawing">←</button>
+    <span class="label" data-snoopy-counter>No. 01 / {total}</span>
+    <button type="button" class="tab" data-snoopy-next aria-label="Next drawing">→</button>
+  </div>
+</div>
+
+<style>
+  .sketchbook { position: relative; padding: 2rem 0.9rem 0.7rem; color: #22233A; background: linear-gradient(96deg, #F4ECDA, #FFFCF3 12%, #FFF9EA); border-radius: 0.3rem 0.3rem 0.5rem 0.5rem; box-shadow: 0.18rem 0.24rem 0 #E9DFC8, 0.36rem 0.48rem 0 #D3C6A8, 0.9rem 1.4rem 1.8rem -0.2rem rgba(26, 14, 40, 0.55); }
+  /* Wire binding along the top */
+  .sketchbook__wire { position: absolute; top: -0.55rem; right: 0.7rem; left: 0.7rem; height: 1.75rem; background: radial-gradient(circle at 50% 78%, #3A3340 0 0.17rem, transparent 0.2rem) 0 0 / 1.5rem 100%, linear-gradient(90deg, transparent 0.6rem, #6E7686 0.6rem 0.68rem, #E9EEF6 0.68rem 0.8rem, #8A93A4 0.8rem 0.9rem, transparent 0.9rem) 0 0 / 1.5rem 80% repeat-x; }
+  .sketchbook__page { position: relative; aspect-ratio: 1; overflow: hidden; background: #fff; border-radius: 0.15rem; cursor: ew-resize; touch-action: pan-y; }
+  .sketchbook__page img { width: 100%; height: 100%; object-fit: cover; -webkit-user-select: none; user-select: none; }
+  .sketchbook__foot { display: flex; align-items: center; justify-content: space-between; margin-top: 0.6rem; }
+  .sketchbook__foot .label { color: #4A4C66; font-variant-numeric: tabular-nums; }
+  .sketchbook__foot .tab { min-width: 2.75rem; justify-content: center; color: #14161F; background: #fff; }
+</style>
