@@ -1,0 +1,368 @@
+---
+/**
+ * The inside of Pip's laboratory: a painted 3D room with a hotspot over each
+ * piece of furniture, Pip, and a sheet of paper listing what is kept there.
+ *
+ * Everything here is generated from the projects collection. A new piece shows
+ * up on its bench, on the chalkboard and (while it is one of the three newest)
+ * on a screen in the middle of the room, with no edits to this file.
+ */
+import PipFigure from './PipFigure.astro';
+import room from '../../data/lab-room.json';
+import { BENCH_LINE, KEYSTONE_LINE, STATION_TEXT, UNCHARTED } from '../../data/lab-stations';
+import { askOf, kindLabel, wingById, wingOf, type Project } from '../../utils/laboratory';
+
+interface Shelf { wing: { id: string; label: string; blurb: string; hue: number }; pieces: Project[] }
+interface Props {
+  featured?: Project;
+  hero?: string;
+  bench: Project[];
+  shelves: Shelf[];
+  newest?: Project;
+  total: number;
+  numbers: Map<string, string>;
+}
+
+const { featured, hero, bench, shelves, newest, total, numbers } = Astro.props;
+
+/* The picture is drawn a little larger than its frame so it can slide. */
+const px = (v: number) => `${(((v - 0.5) / room.overscan + 0.5) * 100).toFixed(3)}%`;
+const len = (v: number) => `${((v / room.overscan) * 100).toFixed(3)}%`;
+const box = (r: { x: number; y: number; w: number; h: number; z: number }) =>
+  `left:${px(r.x)};top:${px(r.y)};width:${len(r.w)};height:${len(r.h)};--z:${r.z}`;
+
+type Spot = { x: number; y: number; z: number; size: number };
+const spots = room.spots as Record<string, Spot>;
+const rects = room.stations as Record<string, { x: number; y: number; w: number; h: number; z: number }>;
+const CENTRE = { x: 0.44, y: 0.74, w: 0.12, h: 0.12, z: 0.6 };
+const spot = (id: string) => {
+  const s = spots[id] ?? spots.home;
+  return { 'data-spot-x': px(s.x), 'data-spot-y': px(s.y), 'data-spot-z': s.z, 'data-spot-size': (s.size / spots.home.size).toFixed(3) };
+};
+const month = (d: Date) => d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const plural = (n: number) => `${n} experiment${n === 1 ? '' : 's'}`;
+
+const screens = room.screens.map((quad, i) => {
+  const xs = quad.map((p) => p[0]), ys = quad.map((p) => p[1]);
+  const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+  const clip = quad.map((p) => `${(((p[0] - x) / w) * 100).toFixed(1)}% ${(((p[1] - y) / h) * 100).toFixed(1)}%`).join(',');
+  return { piece: bench[i], style: `${box({ x, y, w, h, z: quad[0][2] })};clip-path:polygon(${clip})` };
+});
+const chalk = room.chalk;
+const latest = newest ? (newest.data.title.length > 26 ? `${newest.data.title.slice(0, 25)}…` : newest.data.title) : '';
+const pip = room.spots.home;
+---
+
+<section class="lab-room" data-roomview aria-label="Inside the lab. Every piece of furniture is a button.">
+  <div class="room-pan" data-room-pan>
+    <div class="room" data-room data-active="" data-hover="" style={`--focus:${room.focus}`}>
+      <div class="room__still" aria-hidden="true"></div>
+      <canvas class="room__gl" data-room-gl aria-hidden="true"></canvas>
+      <canvas class="room__fx" data-room-fx aria-hidden="true"></canvas>
+
+      <div class="room__chalk float" style={box({ x: chalk.x + 0.012, y: chalk.y + chalk.h * 0.735, w: chalk.w - 0.024, h: chalk.h * 0.25, z: chalk.z })} aria-hidden="true">
+        <span>{total} experiments on file</span>
+        <span>latest: {latest}</span>
+      </div>
+      {screens.map(({ piece, style }) => piece && (
+        <span class="room__screen float" style={style} aria-hidden="true">
+          {piece.data.image && <img src={piece.data.image} alt="" loading="lazy" decoding="async" />}
+        </span>
+      ))}
+
+      {featured && (
+        <button type="button" class="station float" style={box(rects.keystone)} data-station="keystone"
+          data-kicker="The big machine" data-title={featured.data.title}
+          data-blurb="One machine, six live systems and a single gold slider. The measured tables are underneath, including what would prove it wrong."
+          data-accent="#E08A1E" data-line={KEYSTONE_LINE} {...spot('keystone')}
+          aria-label={`Ask Pip about the big machine: ${featured.data.title}`}>
+          <span class="station__plate">The big machine</span>
+        </button>
+      )}
+      {shelves.map(({ wing, pieces }) => {
+        const text = STATION_TEXT[wing.id] ?? UNCHARTED;
+        return (
+          <button type="button" class="station float" style={box(rects[wing.id] ?? CENTRE)} data-station={wing.id}
+            data-kicker={`${plural(pieces.length)} on this bench`} data-title={wing.label} data-blurb={wing.blurb}
+            data-accent={`oklch(0.58 0.15 ${wing.hue})`} data-line={text.line(pieces.length)} {...spot(wing.id)}
+            aria-label={`Ask Pip about ${wing.label}: ${plural(pieces.length)}`}>
+            <span class="station__plate">{text.plate}</span>
+          </button>
+        );
+      })}
+      <button type="button" class="station float" style={box(rects.bench)} data-station="bench"
+        data-kicker="Fresh off the bench" data-title="The three newest"
+        data-blurb="Still on the screens where they landed. Each one is also filed on its own bench."
+        data-accent="#5B8C1F" data-line={BENCH_LINE} {...spot('bench')}
+        aria-label="Ask Pip about the three newest experiments">
+        <span class="station__plate">The three newest</span>
+      </button>
+
+      <button type="button" class="pip" data-pip aria-label="Say hello to Pip"
+        style={`left:${px(pip.x)};top:${px(pip.y)};--z:${pip.z};--k:1;width:${len(pip.size)}`}>
+        <PipFigure />
+      </button>
+
+      <div class="bubble float" data-bubble role="status" hidden style={`--z:${pip.z}`}>
+        <p data-bubble-text></p>
+        <button type="button" class="bubble__x" data-bubble-close aria-label="Dismiss Pip's message">×</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="folio" data-panel hidden role="dialog" aria-modal="false" aria-labelledby="folio-title">
+    <div class="folio__head">
+      <p class="folio__kicker" data-panel-kicker></p>
+      <h2 class="folio__title" id="folio-title" data-panel-title></h2>
+      <p class="folio__blurb" data-panel-blurb></p>
+      <p class="folio__line" data-panel-line></p>
+      <button type="button" class="folio__close" data-panel-close aria-label="Close the list">×</button>
+    </div>
+    <div class="folio__body" data-panel-body tabindex="-1">
+      {featured && (
+        <section data-sheet="keystone" hidden>
+          <article class="folio__feature">
+            {(hero ?? featured.data.image)
+              ? <img src={hero ?? featured.data.image} alt={featured.data.imageAlt ?? featured.data.title} loading="lazy" decoding="async" />
+              : <span class="folio__nopic">Preview not filed yet</span>}
+            <h3>{askOf(featured)}</h3>
+            <p>№ {numbers.get(featured.id)} · {kindLabel[featured.data.kind]} · {month(featured.data.date)}</p>
+            <a class="btn btn--orange" href={`/projects/${featured.id}/`}>Start the machine</a>
+          </article>
+          <p class="folio__note">It is also filed on its own bench, {wingById.get(wingOf(featured))?.label}, and counted there like everything else.</p>
+        </section>
+      )}
+      <section data-sheet="bench" hidden>
+        <ul class="folio__list">
+          {bench.map((entry) => (
+            <li>
+              <a href={`/projects/${entry.id}/`}>
+                {entry.data.image
+                  ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
+                  : <span class="folio__nopic">{kindLabel[entry.data.kind]}</span>}
+                <span>
+                  <strong>{askOf(entry)}</strong>
+                  <small>{entry.data.title}</small>
+                  <small>№ {numbers.get(entry.id)} · {kindLabel[entry.data.kind]} · {wingById.get(wingOf(entry))?.label}</small>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {shelves.map(({ wing, pieces }) => (
+        <section data-sheet={wing.id} hidden>
+          <ul class="folio__list">
+            {pieces.map((entry) => (
+              <li>
+                <a href={`/projects/${entry.id}/`}>
+                  {entry.data.image
+                    ? <img src={entry.data.image} alt="" loading="lazy" decoding="async" />
+                    : <span class="folio__nopic">{kindLabel[entry.data.kind]}</span>}
+                  <span>
+                    <strong>{askOf(entry)}</strong>
+                    <small>{entry.data.title}</small>
+                    <small>№ {numbers.get(entry.id)} · {kindLabel[entry.data.kind]} · {month(entry.data.date)}</small>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </div>
+  <p class="room-hint" data-room-hint aria-hidden="true">Drag to look around</p>
+</section>
+
+<style>
+  .lab-room { position: relative; height: 100%; overflow: clip; background: #1B0F0C; container-type: size; color: #2B2013; }
+
+  .room-pan { height: 100%; }
+
+  /* The room always fills its frame, like a stage set. Very wide windows get
+     dark wings instead of losing the top of the set. */
+  .room {
+    --rw: min(max(100cqw, 177.8cqh), 226cqh);
+    --sx: 0px;
+    --sy: 0px;
+    position: absolute;
+    top: calc((100cqh - var(--rw) * 0.5625) * 0.56);
+    left: calc((100cqw - var(--rw)) / 2);
+    width: var(--rw);
+    aspect-ratio: 16 / 9;
+    isolation: isolate;
+    --still: url("/images/lab/lab-day.webp");
+  }
+  :global(:root[data-sky-theme="golden"]) .room { --still: url("/images/lab/lab-dusk.webp"); }
+  :global(:root[data-sky-theme="night"]) .room { --still: url("/images/lab/lab-night.webp"); }
+
+  .room__still, .room__gl, .room__fx { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .room__still { background: var(--still) 50% 50% / 103.1% 103.1% no-repeat; }
+  .room__gl { opacity: 0; transition: opacity 500ms ease; }
+  .room__fx { z-index: 2; pointer-events: none; }
+  .room:global(.is-lit) .room__gl { opacity: 1; }
+
+  .float { translate: calc((var(--z) - var(--focus)) * var(--sx)) calc((var(--z) - var(--focus)) * var(--sy)); }
+
+  .room__chalk {
+    position: absolute; z-index: 2; display: grid; align-content: center;
+    color: rgba(244, 240, 224, 0.86); font: 460 calc(var(--rw) * 0.0094) / 1.45 var(--font-hand);
+    text-shadow: 0 0 1px rgba(244, 240, 224, 0.5); white-space: nowrap; overflow: hidden;
+  }
+  .room__chalk span + span { color: #FFDD94; }
+
+  .room__screen { position: absolute; z-index: 2; overflow: hidden; background: #171233; }
+  .room__screen img { width: 100%; height: 100%; object-fit: cover; filter: brightness(1.12) saturate(1.1); }
+  .room__screen::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(125deg, rgba(255, 255, 255, 0.26), transparent 38%), repeating-linear-gradient(rgba(10, 8, 30, 0.2) 0 1px, transparent 1px 3px);
+    box-shadow: inset 0 0 0.7em rgba(10, 6, 30, 0.75);
+  }
+
+  /* ---- Things you can click ---- */
+  .station { position: absolute; z-index: 3; padding: 0; background: none; border: 0; border-radius: 1rem; cursor: pointer; }
+  .station:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
+
+  /* A strip of masking tape with marker on it. */
+  .station__plate {
+    --lean: -1.6deg;
+    position: absolute; bottom: 2%; left: 50%;
+    padding: 0.34em 0.8em 0.3em;
+    color: #2B2013; background: #F2E3B6;
+    clip-path: polygon(0 12%, 1.5% 30%, 0 52%, 1.8% 74%, 0 100%, 100% 96%, 98.6% 78%, 100% 55%, 98.4% 30%, 100% 0);
+    font: 620 clamp(0.78rem, calc(var(--rw) * 0.0092), 1.15rem) / 1.1 var(--font-hand);
+    white-space: nowrap; opacity: 0.93;
+    transform: translateX(-50%) rotate(var(--lean));
+    transition: transform 320ms cubic-bezier(0.34, 1.9, 0.5, 1), background-color 160ms ease;
+    pointer-events: none;
+  }
+  .station:nth-of-type(odd) .station__plate { --lean: 1.3deg; }
+  .station:is(:hover, :focus-visible) .station__plate,
+  .room[data-active] .station:global(.is-open) .station__plate { background: var(--sign-yellow); opacity: 1; transform: translateX(-50%) rotate(0deg) scale(1.12); }
+  .station[data-station="number"] .station__plate { bottom: -5%; }
+  .station[data-station="swarms"] .station__plate { bottom: -9%; }
+  .station[data-station="keystone"] .station__plate { bottom: 13%; }
+  .station[data-station="earth"] .station__plate { bottom: 12%; left: 42%; }
+  .station[data-station="senses"] .station__plate { bottom: 41%; left: 34%; }
+  .station[data-station="workbench"] .station__plate { bottom: 52%; left: 62%; }
+  .station[data-station="critical"] .station__plate { bottom: 38%; left: 36%; }
+  .station[data-station="cabinet"] .station__plate { bottom: 80%; }
+  .station[data-station="bench"] .station__plate { bottom: 34%; }
+
+  /* ---- Pip ---- */
+  .pip {
+    position: absolute; z-index: 5; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer;
+    transform-origin: 50% 95.7%;
+    transform: translate(-50%, -95.7%) translate(calc((var(--z) - var(--focus)) * var(--sx)), calc((var(--z) - var(--focus)) * var(--sy))) scale(var(--k));
+    transition-property: left, top, transform; transition-timing-function: linear;
+  }
+  .pip:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: -4px; border-radius: 40%; }
+  @media (hover: hover) { .pip:hover :global(.pip-body) { rotate: -3deg; } }
+
+  /* ---- What Pip says ---- */
+  .bubble {
+    position: absolute; z-index: 6; bottom: 44%; left: 50%;
+    width: max-content; max-width: min(23rem, 88cqw);
+    padding: 0.85rem 2.3rem 0.75rem 1.05rem;
+    background: #FFF8E4; border-radius: 1.2rem 1.35rem 1.15rem 1.3rem;
+    box-shadow: 0 0 0 3px #2B2013, 0 0.6rem 1.4rem rgba(15, 5, 10, 0.5);
+    font: 500 1.06rem / 1.36 var(--font-hand);
+    transform-origin: var(--tail, 50%) 100%;
+    animation: bubble-in 340ms cubic-bezier(0.34, 1.7, 0.5, 1);
+  }
+  @keyframes bubble-in { from { opacity: 0; transform: scale(0.7) translateY(12px); } }
+  .bubble::before, .bubble::after { content: ""; position: absolute; left: var(--tail, 50%); width: 0; border: solid transparent; border-bottom: 0; }
+  .bubble::before { bottom: -1.05rem; margin-left: -0.86rem; border-width: 1.05rem 0.62rem 0 0.86rem; border-top-color: #2B2013; }
+  .bubble::after { bottom: -0.72rem; margin-left: -0.62rem; border-width: 0.82rem 0.42rem 0 0.62rem; border-top-color: #FFF8E4; }
+  .bubble p { margin: 0; }
+  .bubble__x { position: absolute; top: 0.1rem; right: 0.15rem; width: 2.4rem; height: 2.4rem; color: #7A5A24; background: none; border: 0; font: 700 1.35rem/1 var(--font-sign); cursor: pointer; }
+  .bubble__x:hover { color: #2B2013; }
+
+  /* ---- The list: a sheet of Pip's own grid paper ---- */
+  .folio {
+    --grid: rgba(52, 116, 160, 0.16);
+    position: absolute; z-index: 8; top: 5.6rem; right: clamp(0.8rem, 2.2cqw, 2.2rem); bottom: clamp(1rem, 3cqh, 2rem);
+    width: min(29rem, 92cqw);
+    display: flex; flex-direction: column;
+    color: #2B2013;
+    background: linear-gradient(var(--grid) 1px, transparent 1px) 0 1.05rem / 100% 1.4rem, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0.6rem 0 / 1.4rem 100%, #FFF9E8;
+    border-radius: 0.5rem 0.8rem 0.6rem 0.9rem;
+    box-shadow: 0 0 0 1px rgba(60, 35, 10, 0.25), 0.4rem 0.5rem 0 -0.1rem #E9DDBC, 0 1.6rem 3.4rem rgba(12, 4, 8, 0.6);
+    animation: folio-in 460ms cubic-bezier(0.22, 1.2, 0.36, 1);
+  }
+  @keyframes folio-in { from { opacity: 0; transform: translate(3.5rem, 1rem) rotate(4deg); } }
+  .folio::before {
+    content: ""; position: absolute; top: -0.75rem; left: 50%; width: 8.5rem; height: 1.7rem; z-index: 1;
+    background: color-mix(in srgb, var(--panel-accent, #E08A1E) 72%, #fff); opacity: 0.88; transform: translateX(-50%) rotate(-1.4deg);
+    clip-path: polygon(0 8%, 2% 26%, 0 46%, 2.4% 70%, 0 100%, 100% 94%, 98% 72%, 100% 50%, 97.8% 28%, 100% 0);
+  }
+  .folio__head { position: relative; padding: 1.7rem 4rem 0.95rem 1.4rem; }
+  .folio__kicker { font: 560 1rem/1.3 var(--font-hand); color: color-mix(in srgb, var(--panel-accent, #E08A1E) 58%, #2B1A08); }
+  .folio__title { margin-top: 0.3rem; font-size: clamp(1.75rem, 2.5cqw, 2.35rem); line-height: 0.98; }
+  .folio__blurb { margin-top: 0.6rem; color: #5B4830; font-size: 0.98rem; line-height: 1.45; }
+  /* On a phone this sheet covers Pip, so the speech bubble moves onto it. */
+  .folio__line { display: none; }
+  .folio__close {
+    position: absolute; top: 1.1rem; right: 1rem; width: 2.75rem; height: 2.75rem; padding: 0.12rem 0 0;
+    color: #fff; background: var(--sign-red); border: 0; border-radius: 50%;
+    box-shadow: inset 0 0 0 0.12rem var(--sign-red), inset 0 0 0 0.24rem #fff, 0.08rem 0.14rem 0 #5C120E;
+    font: 800 1.5rem/1 var(--font-sign); cursor: pointer;
+  }
+  .folio__close:hover { filter: brightness(1.14); }
+  .folio :focus-visible { outline-color: #14508F; }
+  .folio__body { flex: 1; min-height: 0; padding: 0.2rem 1.1rem 1.4rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #C9B68B transparent; }
+  .folio__body:focus { outline: none; }
+  .folio__list { display: grid; gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+  .folio__list a {
+    display: grid; grid-template-columns: 8.6rem 1fr; gap: 0.95rem; align-items: center; padding: 0.45rem;
+    color: inherit; text-decoration: none; border-radius: 0.7rem; transition: background-color 160ms ease;
+  }
+  .folio__list a:hover { background: rgba(255, 198, 26, 0.34); }
+  .folio__list img, .folio__nopic { width: 100%; aspect-ratio: 1440 / 780; object-fit: cover; background: #171233; border-radius: 0.35rem; box-shadow: 0 0 0 0.24rem #fff, 0.1rem 0.24rem 0.5rem 0.18rem rgba(50, 28, 8, 0.34); transition: transform 300ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .folio__list li:nth-child(odd) img { transform: rotate(-1.1deg); }
+  .folio__list li:nth-child(even) img { transform: rotate(0.9deg); }
+  .folio__list a:hover img { transform: rotate(0) scale(1.05); }
+  .folio__nopic { display: grid; place-items: center; color: #E8DDF8; font-size: 0.8rem; text-align: center; }
+  .folio__list strong { display: block; font-size: 1.08rem; font-weight: 800; line-height: 1.18; letter-spacing: -0.008em; }
+  .folio__list small { display: block; margin-top: 0.22rem; color: #6A563A; font-size: 0.86rem; line-height: 1.25; }
+  .folio__feature img { width: 100%; aspect-ratio: 1170 / 752; object-fit: cover; border-radius: 0.4rem; box-shadow: 0 0 0 0.35rem #fff, 0.1rem 0.4rem 0.9rem 0.3rem rgba(50, 28, 8, 0.34); }
+  .folio__feature { padding: 0.5rem 0.4rem 0; }
+  .folio__feature h3 { margin-top: 1.15rem; font-size: 1.4rem; }
+  .folio__feature p { margin-top: 0.4rem; color: #6A563A; font-size: 0.92rem; }
+  .folio__feature .btn { margin-top: 1rem; }
+  .folio__note { margin: 1.2rem 0.4rem 0; color: #6A563A; font-size: 0.92rem; line-height: 1.45; }
+  .lab-room [hidden] { display: none !important; }
+
+  .room-hint { display: none; }
+
+  @media (max-width: 56rem), (max-aspect-ratio: 1) {
+    /* You stand in the doorway and turn your head. */
+    .room-pan { overflow: auto hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .room-pan::-webkit-scrollbar { display: none; }
+    .room { position: relative; top: 0; left: 0; --rw: 177.8cqh; }
+    .station__plate { font-size: 1rem; }
+    .bubble { max-width: min(20.5rem, 86cqw); font-size: 1rem; }
+    .folio {
+      top: auto; right: 0.5rem; bottom: calc(0.5rem + var(--under, 0px)); left: 0.5rem; width: auto; max-height: 56cqh;
+      animation-name: folio-up;
+    }
+    @keyframes folio-up { from { opacity: 0; transform: translateY(4rem) rotate(-1.5deg); } }
+    .folio__head { padding: 1.35rem 3.9rem 0.7rem 1.1rem; }
+    .folio__title { font-size: 1.6rem; }
+    .folio__blurb { font-size: 0.92rem; }
+    .folio__line { display: block; margin: 0.7rem -2.6rem 0 0; padding: 0.6rem 0.8rem 0.5rem; background: #FFEFB8; border-radius: 0.2rem 0.9rem 0.9rem; font: 500 0.98rem/1.35 var(--font-hand); }
+    .room:not([data-active=""]) .bubble { display: none; }
+    .folio__close { top: 0.95rem; right: 0.8rem; }
+    .folio__body { padding-inline: 0.8rem; }
+    .folio__list a { grid-template-columns: 7rem 1fr; }
+    .folio__list strong { font-size: 1rem; }
+    .room-hint {
+      position: absolute; z-index: 7; bottom: calc(1rem + var(--under, 0px)); left: 50%; display: block; width: max-content; padding: 0.55em 1.1em 0.45em;
+      color: #2B2013; background: #F2E3B6; border-radius: 0.3rem; font: 600 1rem/1.1 var(--font-hand); translate: -50% 0; rotate: -1.4deg; pointer-events: none;
+      transition: opacity 400ms ease;
+    }
+    .room-hint:global(.is-done) { opacity: 0; }
+  }
+
+</style>

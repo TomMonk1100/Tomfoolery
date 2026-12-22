@@ -2,6 +2,7 @@
 @import "./signs.css";
 @import "./place.css";
 @import "./cutouts.css";
+@import "./prose.css";
 @import "./sunroom-solar.css";
 @import "./sunroom-workbench.css";
 @import "./legacy.css";
@@ -111,6 +112,23 @@
   --giant-side-2: #5F77A6;
   --giant-glow: transparent;
 
+  /* What the light does to things standing in a painting. */
+  --place-top: #8FC4E8;
+  --sky-wash: linear-gradient(#2F7FC4 20%, rgba(63, 143, 208, 0.72) 48%, rgba(120, 180, 224, 0) 78%);
+  --edge-lip: color-mix(in srgb, var(--color-canvas) 55%, #fff);
+  --post-light: none;
+  --plate-light: none;
+  --paper-light: drop-shadow(0.6px 1px 0 #B9A98C) drop-shadow(1.2px 1px 0 #94846A) drop-shadow(3px 3px 5px rgba(20, 14, 40, 0.3));
+  --cast: rgba(24, 14, 44, 0.5);
+  --cast-shape: skewX(52deg) scaleY(0.3);
+  --sun-up: 1;
+  --moon-up: 0;
+  --table-wash: linear-gradient(120deg, #FFFDF6, #F1DDC6);
+  --page: #FFFCF1;
+  --page-ink: #22233A;
+  --page-rule: rgba(58, 118, 190, 0.3);
+  --page-margin: rgba(214, 62, 62, 0.42);
+
   /* Everything cut out of paper casts the real sun's shadow. */
   --cut-shadow: drop-shadow(var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 0.55) rgba(25, 31, 79, 0.28));
   --sheet-shadow:
@@ -118,7 +136,66 @@
     calc(var(--shadow-x) * 0.6) calc(var(--shadow-y) * 0.8) calc(var(--shadow-blur) * 1.1) -8px rgba(25, 31, 79, 0.32);
 }
 
-:root[data-sky-theme="golden"] {
+/* A scene can carry its own light, whatever the hour is on the rest of the
+   page: put data-light="day", "dusk" or "night" on it. */
+[data-light="day"] {
+  color-scheme: light;
+  --color-canvas: #D5EDFB;
+  --color-surface: #F9FDFF;
+  --color-surface-2: #E7F5FD;
+  --color-ink: #191F4F;
+  --color-muted: #41517C;
+  --color-faint: #7689B4;
+  --color-line: #B4D1E5;
+  --color-accent: #C53227;
+  --color-accent-mid: #F1B12B;
+  --color-accent-2: #006948;
+  --color-signal: #1FA864;
+  --color-accent-ink: #9E231E;
+  --color-gold-ink: #744700;
+  --color-moss-ink: #01593C;
+  --color-signal-ink: #045D35;
+  --glass-nav-bg: rgba(213, 237, 251, 0.94);
+  --mat-paper: #FFFFFF;
+  --sleeve-surface: rgba(255, 255, 255, 0.8);
+  --tint-accent-bg: rgba(197, 50, 39, 0.1);
+  --color-accent-rgb: 197, 50, 39;
+  --color-accent-mid-rgb: 241, 177, 43;
+  --color-accent-2-rgb: 0, 105, 72;
+  --color-signal-rgb: 31, 168, 100;
+
+  /* The giant letters: face, the shaded side, and the light around them. */
+  --giant-face: #FFF8E6;
+  --giant-side: #8FA3C6;
+  --giant-side-2: #5F77A6;
+  --giant-glow: transparent;
+
+  /* What the light does to things standing in a painting. */
+  --place-top: #8FC4E8;
+  --sky-wash: linear-gradient(#2F7FC4 20%, rgba(63, 143, 208, 0.72) 48%, rgba(120, 180, 224, 0) 78%);
+  --edge-lip: color-mix(in srgb, var(--color-canvas) 55%, #fff);
+  --post-light: none;
+  --plate-light: none;
+  --paper-light: drop-shadow(0.6px 1px 0 #B9A98C) drop-shadow(1.2px 1px 0 #94846A) drop-shadow(3px 3px 5px rgba(20, 14, 40, 0.3));
+  --cast: rgba(24, 14, 44, 0.5);
+  --cast-shape: skewX(52deg) scaleY(0.3);
+  --sun-up: 1;
+  --moon-up: 0;
+  --table-wash: linear-gradient(120deg, #FFFDF6, #F1DDC6);
+  --page: #FFFCF1;
+  --page-ink: #22233A;
+  --page-rule: rgba(58, 118, 190, 0.3);
+  --page-margin: rgba(214, 62, 62, 0.42);
+
+  /* Everything cut out of paper casts the real sun's shadow. */
+  --cut-shadow: drop-shadow(var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 0.55) rgba(25, 31, 79, 0.28));
+  --sheet-shadow:
+    0 1px 0 rgba(25, 31, 79, 0.1),
+    calc(var(--shadow-x) * 0.6) calc(var(--shadow-y) * 0.8) calc(var(--shadow-blur) * 1.1) -8px rgba(25, 31, 79, 0.32);
+}
+
+:root[data-sky-theme="golden"],
+[data-light="dusk"] {
   --color-canvas: #FBD3C2;
   --color-surface: #FFF4EC;
   --color-surface-2: #FDE2D3;
@@ -140,13 +217,30 @@
   --giant-face: #FFEFD2;
   --giant-side: #C0708A;
   --giant-side-2: #7B3B6E;
+  --giant-glow: transparent;
+  --place-top: #7F5C9A;
+  --sky-wash: linear-gradient(rgba(108, 62, 146, 0.55) 25%, rgba(214, 120, 128, 0.18) 60%, transparent 80%);
+  --edge-lip: color-mix(in srgb, var(--color-canvas) 55%, #fff);
+  --post-light: sepia(0.45) hue-rotate(-24deg) brightness(0.86);
+  --plate-light: none;
+  --paper-light: sepia(0.14) saturate(1.06) brightness(0.96) drop-shadow(0.6px 1px 0 #A8806C) drop-shadow(1.2px 1px 0 #7E5860) drop-shadow(3px 3px 5px rgba(40, 10, 40, 0.34));
+  --cast: rgba(48, 14, 50, 0.52);
+  --cast-shape: skewX(66deg) scaleY(0.26);
+  --sun-up: 1;
+  --moon-up: 0;
+  --table-wash: linear-gradient(120deg, #FFD3A6, #B8708C 75%);
+  --page: #FFF3DF;
+  --page-ink: #2E1A35;
+  --page-rule: rgba(110, 98, 176, 0.3);
+  --page-margin: rgba(206, 58, 72, 0.44);
   --cut-shadow: drop-shadow(var(--shadow-x) var(--shadow-y) calc(var(--shadow-blur) * 0.55) rgba(62, 18, 60, 0.34));
   --sheet-shadow:
     0 1px 0 rgba(62, 18, 60, 0.1),
     calc(var(--shadow-x) * 0.6) calc(var(--shadow-y) * 0.8) calc(var(--shadow-blur) * 1.1) -8px rgba(62, 18, 60, 0.36);
 }
 
-:root[data-sky-theme="night"] {
+:root[data-sky-theme="night"],
+[data-light="night"] {
   color-scheme: dark;
   --color-canvas: #0C1233;
   --color-surface: #161D46;
@@ -176,11 +270,28 @@
   --giant-side: #4A4F92;
   --giant-side-2: #232862;
   --giant-glow: rgba(251, 201, 82, 0.28);
+  --place-top: #060A22;
+  --sky-wash: none;
+  --edge-lip: color-mix(in srgb, var(--color-canvas) 70%, #8E9CFF);
+  --post-light: brightness(0.42) saturate(1.4);
+  --plate-light: brightness(0.86);
+  --paper-light: brightness(0.82) saturate(0.92) drop-shadow(0.6px 1px 0 #55507A) drop-shadow(1.2px 1px 0 #2C2A52) drop-shadow(0 0 14px rgba(255, 214, 140, 0.16));
+  --cast: rgba(2, 3, 16, 0.6);
+  --cast-shape: skewX(-38deg) scaleY(0.2);
+  --sun-up: 0;
+  --moon-up: 1;
+  --table-wash: radial-gradient(70rem 44rem at 60% 16rem, #FFC48C, rgba(150, 98, 118, 0.6) 45%, rgba(93, 80, 134, 0) 82%), linear-gradient(#5D5086, #5D5086);
+  --page: #EADFC4;
+  --page-ink: #1E1D33;
+  --page-rule: rgba(66, 96, 168, 0.3);
+  --page-margin: rgba(188, 52, 58, 0.42);
   --cut-shadow: drop-shadow(0 calc(var(--shadow-y) * 0.6) calc(var(--shadow-blur) * 0.6) rgba(2, 4, 18, 0.6));
   --sheet-shadow:
     0 1px 0 rgba(120, 135, 220, 0.22) inset,
     0 calc(var(--shadow-y) * 0.8) calc(var(--shadow-blur) * 1.2) -10px rgba(2, 4, 18, 0.75);
 }
+
+[data-light] { color: var(--color-ink); }
 
 @media (min-width: 1600px) { :root { --site-max-w: 88rem; } }
 @media (min-width: 2048px) { html { font-size: 112.5%; } }

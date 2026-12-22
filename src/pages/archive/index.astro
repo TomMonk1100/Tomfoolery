@@ -1,18 +1,16 @@
 ---
-// Archive hub — "Tom of the Past". Blog posts (2015–2016) + tweets (2008–2018)
-// with a unified client-side search across both.
+/** Tom of the Past: ten years of tweets and two years of blog posts, with one search over both. */
 import Layout from '../../layouts/Layout.astro';
-import { getCollection } from 'astro:content';
+import Place from '../../components/Place.astro';
+import RoadShield from '../../components/RoadShield.astro';
+import { TWEET_TOTAL } from '../../data/roads';
+import { getNotebooks, inPile, shortDate } from '../../lib/notebooks';
 
-const posts = (await getCollection('pastBlog')).sort(
-  (a, b) => a.data.date.valueOf() - b.data.date.valueOf()
-);
-const featuredPost = posts[posts.length - 1];
-const years = [...new Set(posts.map((post) => post.data.date.getUTCFullYear()))].sort((a, b) => b - a);
-
-function fmt(date: Date) {
-  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-}
+const posts = await getNotebooks();
+const newest = posts[0];
+const yearOf = (date: Date) => date.getUTCFullYear();
+const years = [...new Set(posts.map((post) => yearOf(post.data.date)))];
+const total = TWEET_TOTAL.toLocaleString('en-US');
 ---
 
 <Layout
@@ -21,223 +19,145 @@ function fmt(date: Date) {
   image="/images/social/archive.png"
   imageAlt="Tom of the Past — old blog posts and tweets from 2008 through 2018."
 >
-  <article class="editorial-page editorial-archive">
-    <header class="editorial-page-lead editorial-archive__lead">
-      <div>
-        <span class="editorial-kicker">From the vault</span>
-        <h1>Tom of the Past.</h1>
-      </div>
-      <p>An archive of who I used to be online: {posts.length} blog posts from 2015–2016 and 13,686 tweets from 2008–2018.</p>
-    </header>
+  <article data-vault>
+    <Place place="town" title="Tom of the Past" lines={['Tom of', 'the Past']} rounds={[{ kind: 'clock' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.225} yPhone={0.165} rise={0.8} risePhone={0.8} height="full">
+      <Fragment slot="ground">
+        <RoadShield number={TWEET_TOTAL} words={['TEXAS', '']} plate="OLD TWEETS" x={0.2} y={0.94} post={5.4} />
+        <span class="reversing" aria-hidden="true"><img src="/images/rounds/car.webp" alt="" width="720" height="259" /><i></i><i></i></span>
+      </Fragment>
+    </Place>
 
-    {featuredPost && (
-      <section class="editorial-archive__feature" aria-labelledby="archive-featured-title">
-        <span class="editorial-kicker">Featured essay · {featuredPost.data.date.getUTCFullYear()}</span>
-        <h2 id="archive-featured-title">{featuredPost.data.title}</h2>
-        <p>One old blog post to start with, preserved alongside the rest of the archive.</p>
-        <a href={`/archive/blog/${featuredPost.id}`} class="editorial-text-link">Read the essay →</a>
+    <div class="site-container">
+      <section class="desk" aria-labelledby="vault-heading">
+        <p class="lede">This is who I used to be online: {posts.length} blog posts from 2015 and 2016, and {total} tweets from 2008 to 2018.</p>
+        <div>
+          <h2 id="vault-heading" class="giant--m">Look for something</h2>
+          <label class="sr-only" for="vault-search">Search the old posts and tweets</label>
+          <input id="vault-search" type="search" class="field" placeholder="Search tweets and blog posts" autocomplete="off" data-vault-search />
+          <p class="desk__status" role="status" data-vault-status></p>
+        </div>
+        <ul class="hits" data-vault-results></ul>
       </section>
-    )}
-
-    <!-- Unified search -->
-    <div class="editorial-archive__search retro-box">
-      <label for="archive-search" class="font-mono text-xs text-muted uppercase tracking-wider">Search the vault</label>
-      <input
-        id="archive-search"
-        type="search"
-        placeholder="search tweets + blog posts…"
-        autocomplete="off"
-        class="mt-2 w-full bg-surface border border-line px-3 py-2 font-mono text-sm focus:outline-none focus:border-accent"
-      />
-      <div id="search-status" class="mt-2 font-mono text-xs text-muted" role="status" aria-live="polite"></div>
-      <ul id="search-results" class="mt-2 space-y-3"></ul>
     </div>
 
-    <div class="editorial-archive__columns">
-      <!-- Tweets -->
-      <section class="editorial-archive__tweets">
-        <h2>Tweets <span>2008–2018</span></h2>
-        <p class="mt-1 text-sm text-muted">13,686 original tweets (replies, retweets, and dead Instagram links left in the past).</p>
-        <a href="/archive/tweets" class="tile block mt-4 p-5 retro-box">
-          <span class="font-mono text-sm text-accent-ink">→ on this day in tweets</span>
-        </a>
-      </section>
+    <a class="stargaze full-bleed" href="/archive/tweets">
+      <span class="stargaze__sky" aria-hidden="true"></span>
+      <span class="place__edge place__edge--top" aria-hidden="true"></span>
+      <span class="stargaze__words">
+        <strong class="giant--l">{total} tweets, one star each.</strong>
+        <span class="lede">Ten years of them over the lake. Pick a day of the year and that day lights up.</span>
+        <span class="btn btn--yellow">What did I say on this day?</span>
+      </span>
+      <span class="place__edge" aria-hidden="true"></span>
+    </a>
 
-      <!-- Blog -->
-      <section class="editorial-archive__blog">
-        <div class="editorial-archive__blog-head">
-          <h2>Blog posts <span>2015–2016</span></h2>
-          <label for="archive-year">Year <select id="archive-year"><option value="all">All years</option>{years.map((year) => <option value={String(year)}>{year}</option>)}</select></label>
+    <div class="site-container">
+      <section class="notebooks" aria-labelledby="notebooks-heading">
+        <div class="notebooks__words">
+          <h2 id="notebooks-heading" class="giant--l">The old blog</h2>
+          <p>{posts.length} posts, lightly tidied. If you only read one, read the last one I wrote: <a class="link" href={`/archive/blog/${newest.id}`}>{newest.data.title}</a>, from {newest.data.date.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}.</p>
+          <div class="notebooks__years" role="group" aria-label="Show one year">
+            <button type="button" class="tab" data-pile-year="all" aria-pressed="true">All <small>{posts.length}</small></button>
+            {years.map((year) => (
+              <button type="button" class="tab" data-pile-year={String(year)} aria-pressed="false">{year} <small>{posts.filter((p) => yearOf(p.data.date) === year).length}</small></button>
+            ))}
+          </div>
         </div>
-        <p class="editorial-empty" data-archive-empty hidden>No blog posts from that year.</p>
-        <ul class="editorial-archive__post-list">
-          {posts.map((p) => (
-            <li data-archive-year={String(p.data.date.getUTCFullYear())}>
-              <a href={`/archive/blog/${p.id}`} transition:name={`blog-title-${p.id}`}>{p.data.title}</a>
-              <span>{fmt(p.data.date)}</span>
+        <ul class="pile">
+          {posts.map((post, i) => (
+            <li data-book-year={String(yearOf(post.data.date))} style={inPile(i)}>
+              <a href={`/archive/blog/${post.id}`}>
+                <span class="pile__title" transition:name={`blog-title-${post.id}`}>{post.data.title}</span>
+                <time datetime={post.data.date.toISOString().slice(0, 10)}>{shortDate(post.data.date)}</time>
+              </a>
             </li>
           ))}
         </ul>
       </section>
     </div>
   </article>
-
-  <script>
-    let corpus: { tweets: any[]; blog: any[] } | null = null;
-    let loading: Promise<void> | null = null;
-
-    async function loadCorpus() {
-      if (corpus) return;
-      if (!loading) {
-        loading = (async () => {
-          try {
-            const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
-            const [blog, ...tweetSets] = await Promise.all([
-              fetch('/archive/blog-index.json').then((r) => {
-                if (!r.ok) throw new Error(`Failed to load blog index (${r.status})`);
-                return r.json();
-              }),
-              ...months.map((m) =>
-                fetch(`/archive/tweets-m${m}.json`).then((r) => {
-                  if (!r.ok) throw new Error(`Failed to load tweets-m${m} (${r.status})`);
-                  return r.json();
-                })
-              ),
-            ]);
-            corpus = { tweets: tweetSets.flat(), blog };
-          } catch {
-            loading = null;
-          }
-        })();
-      }
-      await loading;
-    }
-
-    function esc(s: string) {
-      return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-    }
-
-    function snippet(text: string, q: string, len = 160) {
-      const i = text.toLowerCase().indexOf(q);
-      const start = Math.max(0, i - 40);
-      const raw = (start > 0 ? '…' : '') + text.slice(start, start + len) + (start + len < text.length ? '…' : '');
-      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-      let out = '';
-      let last = 0;
-      for (const match of raw.matchAll(re)) {
-        const idx = match.index ?? 0;
-        out += esc(raw.slice(last, idx)) + `<mark>${esc(match[0])}</mark>`;
-        last = idx + match[0].length;
-      }
-      return out + esc(raw.slice(last));
-    }
-
-    let archiveSearchCleanup: (() => void) | null = null;
-    let archiveSearchHooksBound = false;
-
-    function setupSearch() {
-      archiveSearchCleanup?.();
-      archiveSearchCleanup = null;
-
-      const input = document.getElementById('archive-search') as HTMLInputElement | null;
-      const status = document.getElementById('search-status');
-      const list = document.getElementById('search-results');
-      if (!input || !status || !list || input.dataset.ready) return;
-      input.dataset.ready = 'true';
-
-      let timer = 0;
-      let searchReqId = 0;
-      const controller = new AbortController();
-      input.addEventListener('input', () => {
-        clearTimeout(timer);
-        const reqId = ++searchReqId;
-        timer = window.setTimeout(async () => {
-          const q = input.value.trim().toLowerCase();
-          list.innerHTML = '';
-          if (q.length < 2) { status.textContent = ''; return; }
-          status.textContent = 'digging through the vault…';
-          await loadCorpus();
-          if (reqId !== searchReqId) return;
-          if (!corpus) { status.textContent = 'could not load archive data.'; return; }
-
-          const blogHits = corpus.blog.filter(
-            (b) => b.title.toLowerCase().includes(q) || b.text.toLowerCase().includes(q)
-          );
-          const tweetHits = corpus.tweets.filter((t) => t.text.toLowerCase().includes(q));
-          const shown: string[] = [];
-
-          for (const b of blogHits.slice(0, 10)) {
-            shown.push(
-              `<li class="border-b border-dotted border-line pb-2">
-                <span class="badge-signal font-mono text-xs">blog</span>
-                <a href="/archive/blog/${encodeURIComponent(String(b.slug))}" class="ml-2 font-semibold hover:text-accent-ink">${esc(b.title)}</a>
-                <span class="ml-2 font-mono text-xs text-muted">${esc(String(b.date))}</span>
-                <p class="mt-1 text-sm text-muted">${snippet(b.text, q)}</p>
-              </li>`
-            );
-          }
-          for (const t of tweetHits.slice(0, 40)) {
-            shown.push(
-              `<li class="border-b border-dotted border-line pb-2">
-                <span class="badge font-mono text-xs">tweet</span>
-                <a href="/archive/tweets?date=${encodeURIComponent(String(t.ts).slice(5, 10))}#t${encodeURIComponent(String(t.id))}" class="ml-2 font-mono text-xs text-muted hover:text-accent-ink">${esc(String(t.ts))}</a>
-                <p class="mt-1 text-sm">${snippet(t.text, q)}</p>
-              </li>`
-            );
-          }
-          status.textContent = `${blogHits.length} blog post${blogHits.length === 1 ? '' : 's'}, ${tweetHits.length} tweet${tweetHits.length === 1 ? '' : 's'}${blogHits.length > 10 || tweetHits.length > 40 ? ' (showing first matches)' : ''}`;
-          list.innerHTML = shown.join('');
-        }, 250);
-      }, { signal: controller.signal });
-
-      archiveSearchCleanup = () => {
-        clearTimeout(timer);
-        searchReqId += 1;
-        controller.abort();
-        delete input.dataset.ready;
-      };
-    }
-
-    if (!archiveSearchHooksBound) {
-      archiveSearchHooksBound = true;
-      document.addEventListener('astro:page-load', setupSearch);
-      document.addEventListener('astro:before-swap', () => {
-        archiveSearchCleanup?.();
-        archiveSearchCleanup = null;
-      });
-    }
-    setupSearch();
-
-    function setupArchiveYear() {
-      const select = document.getElementById('archive-year') as HTMLSelectElement | null;
-      const empty = document.querySelector('[data-archive-empty]');
-      const posts = [...document.querySelectorAll('[data-archive-year]')];
-      if (!select || select.dataset.ready) return;
-      select.dataset.ready = 'true';
-      select.addEventListener('change', () => {
-        let visible = 0;
-        posts.forEach((post) => {
-          const show = select.value === 'all' || post.getAttribute('data-archive-year') === select.value;
-          (post as HTMLElement).hidden = !show;
-          if (show) visible += 1;
-        });
-        if (empty instanceof HTMLElement) empty.hidden = visible > 0;
-      });
-    }
-    document.addEventListener('astro:page-load', setupArchiveYear);
-    setupArchiveYear();
-  </script>
-
-  <style>
-    .retro-box {
-      border: 1px solid var(--color-line);
-      box-shadow: 4px 4px 0 var(--color-surface-2);
-      background: var(--color-surface);
-    }
-    #search-results :global(mark) {
-      background: var(--color-accent-mid);
-      color: var(--color-canvas);
-      padding: 0 2px;
-    }
-  </style>
 </Layout>
+
+<script>
+  import { mountVault } from '../../scripts/archive/vault';
+
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-vault]');
+    if (!root) return;
+    page = new AbortController();
+    mountVault(root, page.signal);
+  });
+</script>
+
+<style>
+  /* Everything here runs backwards. The car, too. */
+  .reversing { position: absolute; z-index: 2; bottom: 5.2%; left: 0; width: 15.5%; animation: reversing 46s linear infinite; }
+  .reversing img { position: relative; display: block; width: 100%; height: auto; }
+  .reversing::before { content: ""; position: absolute; right: -3%; bottom: -7%; left: -3%; height: 24%; background: radial-gradient(closest-side, rgba(10, 8, 26, 0.7), rgba(10, 8, 26, 0)); }
+  .reversing i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; animation: whirl 1.5s linear infinite; }
+  .reversing i:last-child { left: 71.4%; }
+  @keyframes reversing { 0% { transform: translateX(760%); } 58%, 100% { transform: translateX(-160%); } }
+  @media (prefers-reduced-motion: reduce) { .reversing { left: 56%; animation: none; } .reversing i { animation: none; } }
+
+  .desk { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(2.5rem, 5vw, 4.5rem); }
+  .desk .field { width: 100%; margin-top: 0.9rem; }
+  .desk__status { min-height: 1.6em; margin-top: 0.7rem; color: var(--color-muted); }
+  .hits { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+  .hits:empty { display: none; }
+  .hits :global(li) { position: relative; padding: 0.95rem 1.1rem 0.8rem; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--color-line); }
+  .hits :global(a) { font-size: 1.12rem; font-weight: 800; line-height: 1.2; }
+  .hits :global(a::after) { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .hits :global(li:hover) { box-shadow: 0 0 0 2px var(--color-accent); }
+  .hits :global(span) { display: block; color: var(--color-muted); font-size: 0.92rem; }
+  .hits :global(p) { margin-top: 0.35rem; line-height: 1.42; overflow-wrap: anywhere; }
+  .hits :global(mark) { padding: 0 0.12em; color: #14161F; background: #FFD24D; border-radius: 0.2em; }
+
+  /* ---- The way up to the stars ---- */
+  .stargaze { position: relative; display: block; margin-top: clamp(3.5rem, 7vw, 6rem); overflow: clip; color: #F8EFDD; background: #0A0F2E; }
+  .stargaze__sky { position: absolute; inset: 0; background: url("/images/archive/tweet-sky.webp") 0 50% / cover no-repeat; transition: transform 1600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .stargaze__sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 12, 38, 0.2), rgba(8, 12, 38, 0.2) 40%, rgba(8, 12, 38, 0.86) 62%); }
+  .stargaze__words { position: relative; width: min(var(--site-max-w), 100%); min-height: clamp(26rem, 40vw, 38rem); margin-inline: auto; padding: clamp(4rem, 7vw, 6rem) var(--site-pad-x); display: grid; grid-template-columns: minmax(0, 30rem); align-content: center; justify-content: end; gap: 1.1rem; justify-items: start; }
+  .stargaze__words strong { font-family: var(--font-giant); font-weight: 400; line-height: 0.96; letter-spacing: -0.012em; text-wrap: balance; }
+  .stargaze__words .lede { color: #D3D8F2; }
+  .stargaze:hover .stargaze__sky { transform: scale(1.05); }
+  .stargaze:hover .btn { transform: translateY(-2px) rotate(-0.6deg); }
+  .stargaze:focus-visible { outline: 4px solid var(--sign-yellow); outline-offset: -6px; }
+
+  /* ---- A pile of composition books ---- */
+  .notebooks { display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(4rem, 8vw, 7rem); }
+  .notebooks__words { position: sticky; top: 7rem; }
+  .notebooks__words p { max-width: 26rem; margin-top: 1rem; font-size: 1.14rem; line-height: 1.5; }
+  .notebooks__years { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.4rem; }
+  .pile { margin: 0; padding: 0 0 1.4rem; list-style: none; }
+  .pile li { padding-right: var(--out); padding-left: var(--in); }
+  .pile a {
+    position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding: 0.3rem 1.2rem 0.3rem var(--tape); color: #FFF9E8; rotate: var(--lean); border-radius: 0.55rem 0.35rem 0.4rem 0.6rem;
+    background:
+      linear-gradient(rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 16%, rgba(0, 0, 0, 0) 70%, rgba(0, 0, 0, 0.42)),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+      var(--cover);
+    box-shadow: 0 0.16rem 0 rgba(0, 0, 0, 0.4), 0.2rem 0.9rem 1.2rem -0.5rem rgba(12, 8, 30, 0.55);
+    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
+  }
+  .pile__title { padding: 0.36em 0.95em 0.26em; color: #2B2013; background: #FBF1D3; border-radius: 0.18em; box-shadow: inset 0 0 0 0.09em #FBF1D3, inset 0 0 0 0.15em rgba(43, 32, 19, 0.6); font: 600 1.2rem/1.15 var(--font-hand); }
+  .pile time { flex: none; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0.92; }
+  .pile a:hover, .pile a:focus-visible { z-index: 1; translate: -1.6rem 0; }
+  .pile::after { content: ""; display: block; height: 1rem; margin-top: 0.1rem; background: radial-gradient(closest-side, rgba(12, 8, 30, 0.42), transparent); }
+
+  @media (max-width: 60rem) {
+    .desk, .notebooks { grid-template-columns: 1fr; }
+    .notebooks__words { position: static; }
+  }
+  @media (max-width: 40rem) {
+    .stargaze__sky { background-image: url("/images/archive/tweet-sky-m.webp"); background-position: 12% 0; }
+    .stargaze__sky::after { background: linear-gradient(rgba(8, 12, 38, 0.1), rgba(8, 12, 38, 0.86) 45%); }
+    .stargaze__words { padding-top: 13rem; justify-content: stretch; }
+    .reversing { width: 11%; }
+    .pile a { padding-left: 0.7rem; padding-right: 0.8rem; gap: 0.6rem; }
+    .pile__title { font-size: 1.06rem; }
+    .pile time { font-size: 0.86rem; }
+    .pile a:hover { translate: none; }
+  }
+</style>

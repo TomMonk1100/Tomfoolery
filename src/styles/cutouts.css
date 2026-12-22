@@ -22,7 +22,7 @@
   display: block;
   rotate: var(--tilt);
   transform-origin: 50% 100%;
-  filter: drop-shadow(0.6px 1px 0 #B9A98C) drop-shadow(1.2px 1px 0 #94846A) drop-shadow(3px 3px 5px rgba(20, 14, 40, 0.3));
+  filter: var(--paper-light);
   transition: rotate 700ms cubic-bezier(0.34, 2.4, 0.5, 1), translate 420ms cubic-bezier(0.34, 1.6, 0.5, 1);
 }
 
@@ -30,10 +30,10 @@
 .cutout__shadow {
   position: absolute;
   inset: 0;
-  background: rgba(24, 14, 44, 0.5);
+  background: var(--cast);
   -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat;
   mask: var(--cut) 0 0 / 100% 100% no-repeat;
-  transform: translateY(-1%) rotate(var(--tilt)) skewX(52deg) scaleY(0.3);
+  transform: translateY(-1%) rotate(var(--tilt)) var(--cast-shape);
   transform-origin: 50% 100%;
   filter: blur(2.5px);
 }
@@ -46,11 +46,6 @@ button.cutout:focus-visible { outline: 3px solid var(--sign-yellow); outline-off
 @media (hover: hover) {
   .cutout:hover .cutout__paper { rotate: calc(var(--tilt) * -1 + 4deg); }
 }
-
-:root[data-sky-theme="golden"] .cutout__paper { filter: sepia(0.14) saturate(1.06) brightness(0.96) drop-shadow(0.6px 1px 0 #A8806C) drop-shadow(1.2px 1px 0 #7E5860) drop-shadow(3px 3px 5px rgba(40, 10, 40, 0.34)); }
-:root[data-sky-theme="golden"] .cutout__shadow { background: rgba(48, 14, 50, 0.52); transform: translateY(-1%) rotate(var(--tilt)) skewX(66deg) scaleY(0.26); }
-:root[data-sky-theme="night"] .cutout__paper { filter: brightness(0.82) saturate(0.92) drop-shadow(0.6px 1px 0 #55507A) drop-shadow(1.2px 1px 0 #2C2A52) drop-shadow(0 0 14px rgba(255, 214, 140, 0.16)); }
-:root[data-sky-theme="night"] .cutout__shadow { background: rgba(2, 3, 16, 0.6); transform: translateY(-1%) rotate(var(--tilt)) skewX(-38deg) scaleY(0.2); }
 
 @media (max-width: 640px) {
   .cutout { top: calc(var(--yp) * 100%); left: calc(var(--xp) * 100%); width: calc(var(--wp) * 100%); }

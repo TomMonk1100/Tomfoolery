@@ -1,0 +1,47 @@
+---
+/**
+ * Pip, in eight layers so every part can move. Put it inside something with a
+ * position and a 4:5 shape. Pip breathes and blinks alone; add `is-walking` or
+ * `is-waving` to the parent for the rest.
+ */
+const PARTS = ['foot-l', 'foot-r', 'leaf-l', 'leaf-r', 'arm-l', 'arm-r', 'body', 'eyes'];
+---
+
+<span class="pip-shadow" aria-hidden="true"></span>
+<span class="pip-body" data-pip-lean aria-hidden="true">
+  {PARTS.map((part) => <img class={`pip__${part}`} src={`/images/lab/pip-${part}.webp`} alt="" width="520" height="650" decoding="async" />)}
+</span>
+
+<style>
+  .pip-shadow { position: absolute; right: 14%; bottom: -1%; left: 14%; height: 11%; background: radial-gradient(closest-side, rgba(20, 6, 14, 0.62), rgba(20, 6, 14, 0)); }
+  .pip-body img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; transform-origin: 50% 95.7%; pointer-events: none; }
+  .pip-body { position: absolute; inset: 0; transform-origin: 50% 95.7%; transition: rotate 220ms ease; animation: pip-breathe 3.4s ease-in-out infinite; }
+  @keyframes pip-breathe { 50% { transform: scale(1.012, 0.985); } }
+
+  .pip-body .pip__leaf-l, .pip-body .pip__leaf-r { transform-origin: 49.3% 27.9%; animation: leaf 3.4s ease-in-out infinite; }
+  .pip-body .pip__leaf-r { animation-delay: -1.3s; animation-direction: reverse; }
+  @keyframes leaf { 0%, 100% { transform: rotate(-2.4deg); } 50% { transform: rotate(3deg); } }
+  .pip-body .pip__arm-r { transform-origin: 77.6% 60%; }
+  .pip-body .pip__arm-l { transform-origin: 22.4% 60%; }
+  .pip-body .pip__foot-r { transform-origin: 62.9% 92.5%; }
+  .pip-body .pip__foot-l { transform-origin: 37.1% 92.5%; }
+  .pip-body .pip__eyes { transform-origin: 50% 57%; animation: blink 5.1s infinite; }
+  @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(0.06); } }
+
+  :global(.is-walking) > .pip-body { animation: pip-step 0.42s ease-in-out infinite; }
+  @keyframes pip-step { 0%, 100% { transform: translateY(0) rotate(-2.6deg) scale(1.02, 0.98); } 25%, 75% { transform: translateY(-3.4%) scale(0.985, 1.02); } 50% { transform: translateY(0) rotate(2.6deg) scale(1.02, 0.98); } }
+  :global(.is-walking) > .pip-body .pip__foot-l { animation: foot 0.42s ease-in-out infinite; }
+  :global(.is-walking) > .pip-body .pip__foot-r { animation: foot 0.42s ease-in-out -0.21s infinite; }
+  @keyframes foot { 0%, 50%, 100% { transform: none; } 25% { transform: translateY(-4.5%) rotate(-9deg); } }
+  :global(.is-walking) > .pip-body .pip__arm-l { animation: swing 0.42s ease-in-out infinite; }
+  :global(.is-walking) > .pip-body .pip__arm-r { animation: swing 0.42s ease-in-out -0.21s infinite; }
+  @keyframes swing { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(14deg); } }
+  :global(.is-walking) > .pip-body :is(.pip__leaf-l, .pip__leaf-r) { animation-duration: 0.42s; }
+
+  :global(.is-waving) > .pip-body .pip__arm-r { animation: pip-wave 0.5s ease-in-out 3; }
+  @keyframes pip-wave { 0%, 100% { transform: rotate(-104deg); } 50% { transform: rotate(-142deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    :global(.is-waving) > .pip-body .pip__arm-r { animation: none; transform: rotate(-120deg); }
+  }
+</style>

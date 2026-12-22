@@ -12,12 +12,14 @@ export interface PlaceSpec {
   readonly crop: number;
   /** The place has a tree: titles pass behind its limbs and in front of its leaves. */
   readonly woven?: boolean;
+  /** Where the water starts. The title and the sky are reflected in it. */
+  readonly water?: number;
 }
 
 export const PLACES: Readonly<Record<PlaceId, PlaceSpec>> = {
   homestead: { horizon: 0.48, crop: 190 / 1672, woven: true },
   ranch: { horizon: 0.51, crop: 520 / 1672, woven: true },
-  lake: { horizon: 0.47, crop: 90 / 1672 },
+  lake: { horizon: 0.47, crop: 90 / 1672, water: 0.532 },
   town: { horizon: 0.75, crop: 930 / 1672 },
 };
 

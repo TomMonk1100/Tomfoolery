@@ -13,11 +13,7 @@ To get to Jerome you must go up a mountain road. The town is on the other side o
 
 After eating I wanted to go look in a store where they sell interesting rocks. As you walk in there’s a sign proclaiming: “No Photos.” The more you look around, the more matching signs you will find. If you know anything about Asa, it’s that he’s a compulsive recorder of memories. I have a theory that it’s part of his hoarding tendencies, but I love having lots of photos of memories, so it is a welcome compulsion. I waited with my back turned expecting to hear “Please don’t take any photos.” What I heard was different.
 
-A quick shuffling of a middle-aged, overweight woman and the shout “Can’t you read the signs? This is a private place! I don’t go into your home and take photos!” She was visibly insane. If you ever find yourself in Jerome, do me a favor and don’t give
-
-AzDiscoveries
-
-any business. Kevin, of course, rebuked her for the way she reacted and we swiftly left. After leaving that town we only stopped once more for some last-minute supplies.
+A quick shuffling of a middle-aged, overweight woman and the shout “Can’t you read the signs? This is a private place! I don’t go into your home and take photos!” She was visibly insane. If you ever find yourself in Jerome, do me a favor and don’t give AzDiscoveries any business. Kevin, of course, rebuked her for the way she reacted and we swiftly left. After leaving that town we only stopped once more for some last-minute supplies.
 
 Once we got to the dirt road, I knew it would only be twenty miles in. On a paved road it would have taken twenty-five minutes tops. On this unmaintained, unpaved road it took close to an hour. An hour of the bumpiest, rockiest driving I’ve ever been subjected to. It felt like miniature mules were kicking you over and over for an hour.
 

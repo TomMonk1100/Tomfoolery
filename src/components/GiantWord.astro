@@ -6,10 +6,22 @@
  */
 import { O_SIZE, emWidth } from '../lib/giant';
 
+/** Pictures that are the same wherever they are used. */
+const PICTURES = {
+  lens: '/images/lab/lens.webp',
+  moon: '/images/rounds/moon.webp',
+  sun: '/images/rounds/sun.webp',
+  tire: '/images/rounds/tire.webp',
+  stone: '/images/rounds/stone.webp',
+  clock: '/images/rounds/clock.webp',
+} as const;
+
 export type Round =
   | { kind: 'image'; src: string; tilt?: number; zoom?: number }
   | { kind: 'latte'; name: string }
-  | { kind: 'moon' | 'sun' | 'foil' | 'lens' | 'dial' | 'stone' | 'hole' | 'letter' };
+  /** The sun by day and the moon by night. */
+  | { kind: 'sky' }
+  | { kind: keyof typeof PICTURES | 'foil' | 'record' | 'letter' };
 
 interface Props {
   text: string;
@@ -17,11 +29,13 @@ interface Props {
   rounds?: readonly Round[];
   /** The first O carries the shared page transition. */
   shared?: boolean;
+  /** Only a picture of the word, such as its reflection. */
+  hush?: boolean;
   class?: string;
   as?: 'h1' | 'h2' | 'span' | 'strong';
 }
 
-const { text, lines = [text], rounds = [], shared = false, class: className, as: Tag = 'span' } = Astro.props;
+const { text, lines = [text], rounds = [], shared = false, hush = false, class: className, as: Tag = 'span' } = Astro.props;
 
 let seen = 0;
 const segments = lines.map((line) => ({
@@ -38,23 +52,25 @@ const segments = lines.map((line) => ({
 const widest = Math.max(...segments.map((segment) => segment.em));
 ---
 
-<Tag
-  class:list={['giant-word', className]}
-  aria-label={text}
-  role={Tag === 'span' || Tag === 'strong' ? 'text' : undefined}
-  style={`--em:${emWidth(text)};--em-line:${widest};--o:${O_SIZE}em`}
->{segments.map((segment, i) => (
+<Tag class:list={['giant-word', className]} style={`--em:${emWidth(text)};--em-line:${widest};--o:${O_SIZE}em`}>
+  {!hush && <span class="sr-only">{text}</span>}
+  {segments.map((segment, i) => (
   <span class="giant-word__line" aria-hidden="true">{i > 0 && text.includes(` ${lines[i]}`) && <span class="giant-word__gap">{' '}</span>}{segment.words.map((word, w) => (
     <span class="giant-word__w">{w > 0 && ' '}{word.map(({ char, round, first }) => round
       ? (
-        <i class={`o o--${round.kind}`} data-o={round.kind} style={shared && first ? 'view-transition-name:big-o' : undefined}>{
+        <i class={`o o--${round.kind}`} style={shared && first ? 'view-transition-name:big-o' : undefined}>{
           round.kind === 'latte'
             ? <img src={`/images/coffee/discs/${round.name}.webp`} alt="" width="480" height="480" decoding="async" />
             : round.kind === 'image'
               ? <img src={round.src} alt="" decoding="async" style={`--tilt:${round.tilt ?? 0}deg;--zoom:${round.zoom ?? 1}`} />
-              : null
+              : round.kind === 'sky'
+                ? <><img src={PICTURES.sun} alt="" width="480" height="480" decoding="async" /><img src={PICTURES.moon} alt="" width="720" height="720" decoding="async" /></>
+                : round.kind in PICTURES
+                  ? <><img src={PICTURES[round.kind as keyof typeof PICTURES]} alt="" width="480" height="480" decoding="async" />{round.kind === 'clock' && <><u></u><u></u></>}</>
+                  : null
         }</i>
       )
       : <b>{char}</b>)}</span>
   ))}</span>
-))}</Tag>
+  ))}
+</Tag>

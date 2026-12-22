@@ -75,11 +75,9 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     height: clamp(36rem, 64vw, 62rem);
     overflow: clip;
     container-type: size;
-    background: #4A93CE;
+    background: var(--place-top);
   }
 
-  :global(:root[data-sky-theme="golden"]) .downtown__stage { background: #7F5C9A; }
-  :global(:root[data-sky-theme="night"]) .downtown__stage { background: #060A22; }
 
   .downtown__frame {
     --fh: max(56.25cqw, 100cqh * (1 - var(--rise)) / (1 - var(--hz)) + 2px);

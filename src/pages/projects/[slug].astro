@@ -1,6 +1,8 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
+import Piece from '../../components/lab/Piece.astro';
+import PipFigure from '../../components/lab/PipFigure.astro';
 import { getCollection, render } from 'astro:content';
 import { accessionNumbers, askOf, kindLabel, wingById, wingOf } from '../../utils/laboratory';
 
@@ -37,6 +39,10 @@ const d = entry.data;
 const guide = d.guide ?? {};
 const steps = guide.try ?? [];
 const wing = wingById.get(wingOf(entry));
+/* The question is the headline. A piece without a guide leads with its name. */
+const headline = guide.question ?? d.title;
+const idea = guide.idea ?? (guide.question ? undefined : d.summary);
+const size = headline.length > 46 ? 'long' : headline.length > 26 ? 'medium' : 'short';
 
 function fmt(date: Date) {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -47,550 +53,212 @@ function fmt(date: Date) {
   title={`${d.title} — Tomfoolery`}
   description={d.summary}
   image="/images/social/projects.png"
-  imageAlt="The Tomfoolery projects workshop."
+  imageAlt="Pip's laboratory: a barn full of interactive experiments."
   contentType="article"
   publishedTime={d.date}
 >
-  <article class="editorial-page specimen">
-    <a href="/projects" class="editorial-detail__back">← projects</a>
-    <header class:list={['specimen-head', { 'specimen-head--solo': !steps.length && !guide.notice }]}>
-      <div>
-        <h1 transition:name={`project-title-${entry.id}`}>{d.title}</h1>
-        <p class="specimen-ask">{askOf(entry)}</p>
-        {guide.idea && <p class="specimen-idea">{guide.idea}</p>}
+  <article class="exp">
+    <div class="wall">
+      <div class="site-container">
+        <header class:list={['wall__head', !steps.length && !guide.notice && 'wall__head--solo']}>
+          <div class="wall__words">
+            <a href="/projects#inside" class="btn btn--brown wall__back"><span aria-hidden="true">←</span> Back to the lab</a>
+            <h1 class={`wall__ask wall__ask--${size}`} transition:name={`project-title-${entry.id}`}>{headline}</h1>
+            {guide.question && <p class="wall__name">{d.title}</p>}
+            {idea && <p class="wall__idea">{idea}</p>}
+          </div>
+          <div class="wall__side">
+            {(steps.length > 0 || guide.notice) && (
+              <div class="tips">
+                {steps.length > 0 && (
+                  <>
+                    <h2>Try this</h2>
+                    <ol>{steps.map((step) => <li>{step}</li>)}</ol>
+                  </>
+                )}
+                {guide.notice && (
+                  <>
+                    <h2>What to look for</h2>
+                    <p>{guide.notice}</p>
+                  </>
+                )}
+              </div>
+            )}
+            <button type="button" class="wall__pip" data-hello-pip aria-label="Say hello to Pip"><PipFigure /></button>
+          </div>
+        </header>
+
+        <figure class="machine" data-specimen-frame>
+          <div class="machine__bar">
+            <span class="machine__plate">№ {accessionNo}</span>
+            <span class="machine__name">{d.title}</span>
+            <span class="machine__buttons">
+              <button type="button" class="btn btn--orange" data-specimen-reset aria-label={`Start ${d.title} over`}>Start over</button>
+              <button type="button" class="btn btn--white" data-specimen-fullscreen aria-pressed="false">Full screen</button>
+            </span>
+          </div>
+          <div class="machine__screen" data-specimen-viewport>
+            <iframe
+              src={d.file}
+              data-specimen-src={d.file}
+              title={`${d.title}, interactive experiment`}
+              loading="lazy"
+              allow="autoplay; fullscreen"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <figcaption>
+            <span>{kindLabel[d.kind]}, filed {fmt(new Date(d.date))}</span>
+            <a href={d.file} target="_blank" rel="noopener">Open it in its own tab</a>
+          </figcaption>
+        </figure>
       </div>
-      {(steps.length > 0 || guide.notice) && (
-        <div class="specimen-guide">
-          {steps.length > 0 && (
-            <>
-              <h2>Try this</h2>
-              <ol>{steps.map((step) => <li>{step}</li>)}</ol>
-            </>
-          )}
-          {guide.notice && (
-            <>
-              <h2>What to look for</h2>
-              <p>{guide.notice}</p>
-            </>
-          )}
+      <div class="place__edge" aria-hidden="true"></div>
+    </div>
+
+    <div class="site-container">
+      <section class="notes" aria-labelledby="notes-heading">
+        <h2 id="notes-heading" class="giant--l">Pip’s notes</h2>
+        <div class="prose">
+          {guide.question && <p>{d.summary}</p>}
+          <Content />
         </div>
-      )}
-    </header>
-
-    <figure class="specimen-frame" data-specimen-frame>
-      <div class="specimen-toolbar">
-        <div class="specimen-toolbar__id">
-          <span class="specimen-toolbar__accession">№ {accessionNo}</span>
-          <span class="specimen-toolbar__sep" aria-hidden="true">·</span>
-          <span class="specimen-toolbar__title">{d.title}</span>
-        </div>
-        <div class="specimen-toolbar__actions">
-          <button
-            type="button"
-            class="specimen-btn"
-            data-specimen-reset
-            aria-label={`Reset ${d.title}`}
-          >
-            Reset
-          </button>
-          <button
-            type="button"
-            class="specimen-btn"
-            data-specimen-fullscreen
-            aria-pressed="false"
-            aria-label={`Toggle fullscreen for ${d.title}`}
-          >
-            Fullscreen
-          </button>
-        </div>
-      </div>
-      <div class="specimen-viewport" data-specimen-viewport>
-        <iframe
-          src={d.file}
-          data-specimen-src={d.file}
-          title={`${d.title} — interactive piece`}
-          loading="lazy"
-          allow="autoplay; fullscreen"
-          allowfullscreen
-        ></iframe>
-      </div>
-      <figcaption class="specimen-caption">
-        <span class="specimen-caption__kind">{kindLabel[d.kind]} · {fmt(new Date(d.date))}</span>
-        <a href={d.file} target="_blank" rel="noopener" class="editorial-text-link">Open in new tab →</a>
-      </figcaption>
-    </figure>
-
-    {d.tomNote && (
-      <aside class="tom-margin-note" aria-label="Tom's margin note">
-        <span class="tom-margin-note__label">Tom’s margin note</span>
-        <p>“{d.tomNote}”</p>
-      </aside>
-    )}
-
-    <section class="specimen-notes" aria-labelledby="notes-heading">
-      <h2 id="notes-heading">Pip’s notes</h2>
-      <div class="editorial-detail__prose prose-body">
-        {guide.question && <p>{d.summary}</p>}
-        <Content />
-      </div>
-    </section>
-
-    {nearby.length > 0 && (
-      <section class="specimen-nearby" aria-labelledby="nearby-heading">
-        <h2 id="nearby-heading">More from {wing?.label}</h2>
-        <ul>
-          {nearby.map((e) => (
-            <li>
-              {e.data.image && <img src={e.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
-              <h3><a href={`/projects/${e.id}/`}>{askOf(e)}</a></h3>
-              <p>{e.data.title}</p>
-            </li>
-          ))}
-        </ul>
+        {d.tomNote && (
+          <aside class="sticky" aria-label="Tom's note in the margin">
+            <p>{d.tomNote}</p>
+            <span>Tom</span>
+          </aside>
+        )}
       </section>
-    )}
 
-    <EntryTrail
-      ariaLabel="More from the workshop"
-      newer={newerEntry ? {
-        href: `/projects/${newerEntry.id}/`,
-        eyebrow: 'Newer in Projects',
-        title: newerEntry.data.title,
-      } : null}
-      older={olderEntry ? {
-        href: `/projects/${olderEntry.id}/`,
-        eyebrow: 'Older in Projects',
-        title: olderEntry.data.title,
-      } : null}
-      contextLinks={[
-        { href: '/projects', label: 'The workshop', note: `all ${pieceCount} pieces` },
-        { href: '/game', label: 'Moon Lander', note: 'the other playable thing here' },
-      ]}
-    />
+      {nearby.length > 0 && (
+        <section class="nearby" aria-labelledby="nearby-heading">
+          <h2 id="nearby-heading" class="giant--m">More from {wing?.label}</h2>
+          <ul>{nearby.map((e) => <li><Piece entry={e} as="h3" /></li>)}</ul>
+        </section>
+      )}
+
+      <EntryTrail
+        ariaLabel="More from the lab"
+        newer={newerEntry ? { href: `/projects/${newerEntry.id}/`, eyebrow: 'Newer in the lab', title: newerEntry.data.title } : null}
+        older={olderEntry ? { href: `/projects/${olderEntry.id}/`, eyebrow: 'Older in the lab', title: olderEntry.data.title } : null}
+        contextLinks={[
+          { href: '/projects', label: "Pip's lab", note: `all ${pieceCount} experiments` },
+          { href: '/game', label: 'Moon Lander', note: 'the other playable thing here' },
+        ]}
+      />
+    </div>
   </article>
 </Layout>
 
 <script>
-  /* Most pieces are ordinary pages that scroll. Those get a frame as tall as
-     they are, so there is one scrollbar instead of two. Pieces that fill
-     whatever window they are given (games, wall-sized art) keep the fixed
-     height from the stylesheet. */
-  function fitFrame(iframe: HTMLIFrameElement, signal: AbortSignal) {
-    let observer: ResizeObserver | null = null;
-    const viewport = iframe.parentElement;
-    if (!viewport) return;
+  import { mountSpecimen } from '../../scripts/lab/specimen';
 
-    const contentHeight = (doc: Document) => {
-      const box = doc.body.getBoundingClientRect();
-      const style = getComputedStyle(doc.body);
-      return Math.ceil(box.height + parseFloat(style.marginTop) + parseFloat(style.marginBottom));
-    };
-    const setup = () => {
-      observer?.disconnect();
-      const doc = iframe.contentDocument;
-      if (!doc?.body || doc.URL === 'about:blank') return;
-      viewport.classList.remove('is-fitted');
-      /* A page that measures the same in a short and a tall window does not
-         depend on the window, so it is safe to size the window to it. */
-      iframe.style.height = '320px';
-      const short = contentHeight(doc);
-      iframe.style.height = '900px';
-      const tall = contentHeight(doc);
-      iframe.style.height = '';
-      if (Math.abs(short - tall) > 4 || short < 330) return;
-      const fit = () => viewport.style.setProperty('--fit', `${contentHeight(doc)}px`);
-      fit();
-      viewport.classList.add('is-fitted');
-      observer = new ResizeObserver(fit);
-      observer.observe(doc.body);
-    };
-    iframe.addEventListener('load', setup, { signal });
-    signal.addEventListener('abort', () => observer?.disconnect());
-    if (iframe.contentDocument?.readyState === 'complete') setup();
-  }
-
-  let specimenAbort: AbortController | null = null;
-  let specimenHooksBound = false;
-
-  function syncFullscreenButton(frame: HTMLElement, btn: HTMLButtonElement | null) {
-    if (!btn) return;
-    const isFs =
-      document.fullscreenElement === frame ||
-      frame.classList.contains('is-expanded');
-    btn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
-    btn.textContent = isFs ? 'Exit fullscreen' : 'Fullscreen';
-  }
-
-  function exitExpandedFallback(frame: HTMLElement) {
-    if (frame.classList.contains('is-expanded')) {
-      frame.classList.remove('is-expanded');
-      document.documentElement.style.removeProperty('overflow');
-    }
-  }
-
-  function cleanupSpecimens() {
-    if (specimenAbort) {
-      specimenAbort.abort();
-      specimenAbort = null;
-    }
-    document.querySelectorAll<HTMLElement>('[data-specimen-frame]').forEach((frame) => {
-      exitExpandedFallback(frame);
-      if (document.fullscreenElement === frame && typeof document.exitFullscreen === 'function') {
-        void document.exitFullscreen().catch(() => {});
-      }
-    });
-  }
-
-  function initSpecimens() {
-    const frames = document.querySelectorAll<HTMLElement>('[data-specimen-frame]');
-    if (!frames.length) return;
-
-    cleanupSpecimens();
-    specimenAbort = new AbortController();
-    const { signal } = specimenAbort;
-
-    frames.forEach((frame) => {
-      const iframe = frame.querySelector<HTMLIFrameElement>('iframe[data-specimen-src]');
-      const resetBtn = frame.querySelector<HTMLButtonElement>('[data-specimen-reset]');
-      const fsBtn = frame.querySelector<HTMLButtonElement>('[data-specimen-fullscreen]');
-
-      if (iframe) fitFrame(iframe, signal);
-
-      if (resetBtn && iframe) {
-        resetBtn.addEventListener(
-          'click',
-          () => {
-            const src = iframe.dataset.specimenSrc || iframe.getAttribute('src');
-            if (!src) return;
-            const resolved = new URL(src, window.location.href).href;
-            if (iframe.contentWindow && iframe.src === resolved) {
-              try {
-                iframe.contentWindow.location.replace(resolved);
-                return;
-              } catch {
-                // fall through to src reassignment
-              }
-            }
-            iframe.src = resolved;
-          },
-          { signal }
-        );
-      }
-
-      if (fsBtn) {
-        syncFullscreenButton(frame, fsBtn);
-
-        fsBtn.addEventListener(
-          'click',
-          async () => {
-            if (document.fullscreenElement === frame) {
-              try {
-                await document.exitFullscreen?.();
-              } catch {
-                // ignore fullscreen exit failure
-              }
-              syncFullscreenButton(frame, fsBtn);
-              return;
-            }
-
-            if (frame.classList.contains('is-expanded')) {
-              exitExpandedFallback(frame);
-              syncFullscreenButton(frame, fsBtn);
-              return;
-            }
-
-            if (typeof frame.requestFullscreen === 'function' && document.fullscreenEnabled !== false) {
-              try {
-                await frame.requestFullscreen();
-                syncFullscreenButton(frame, fsBtn);
-                return;
-              } catch {
-                // fall back to expanded viewport overlay
-              }
-            }
-
-            frame.classList.add('is-expanded');
-            document.documentElement.style.overflow = 'hidden';
-            syncFullscreenButton(frame, fsBtn);
-          },
-          { signal }
-        );
-
-        document.addEventListener(
-          'fullscreenchange',
-          () => {
-            syncFullscreenButton(frame, fsBtn);
-          },
-          { signal }
-        );
-
-        document.addEventListener(
-          'keydown',
-          (e) => {
-            if (e.key === 'Escape' && frame.classList.contains('is-expanded')) {
-              exitExpandedFallback(frame);
-              syncFullscreenButton(frame, fsBtn);
-            }
-          },
-          { signal }
-        );
-      }
-    });
-  }
-
-  if (!specimenHooksBound) {
-    specimenHooksBound = true;
-    document.addEventListener('astro:page-load', initSpecimens);
-    document.addEventListener('astro:before-swap', cleanupSpecimens);
-  }
-  initSpecimens();
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    if (!document.querySelector('[data-specimen-frame]')) return;
+    page = new AbortController();
+    mountSpecimen(page.signal);
+  });
 </script>
 
 <style>
-  .specimen-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(18rem, 0.85fr);
-    gap: clamp(1.75rem, 5vw, 4.5rem);
-    align-items: start;
-    margin-top: 1.25rem;
+  /* ---- A wall inside the barn, with a string of bulbs along the beam ---- */
+  .wall {
+    --wide: max(100vw, 68rem);
+    position: relative; margin-inline: calc(50% - 50vw); padding: clamp(8.6rem, 12vw, 12.5rem) 0 clamp(4.5rem, 8vw, 7rem); overflow: clip; color: #FFF3DB;
+    background:
+      linear-gradient(rgba(16, 6, 12, 0) 0, rgba(16, 6, 12, 0.34) 46rem) 0 0 / 100% 100%,
+      url("/images/lab/wall-top.webp") 50% 0 / var(--wide) auto no-repeat,
+      url("/images/lab/wall.webp") 50% calc(var(--wide) * 0.46875) / var(--wide) auto repeat-y,
+      #4A2A24;
   }
-  .specimen-head--solo { grid-template-columns: minmax(0, 46rem); }
-  .specimen-head h1 {
-    font-family: var(--font-display);
-    font-size: clamp(2.4rem, 5vw, 4.25rem);
-    font-weight: 560;
-    letter-spacing: -0.055em;
-    line-height: 0.98;
-    text-wrap: balance;
+  .wall__head { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(19rem, 0.8fr); gap: clamp(1.5rem, 5vw, 5rem); align-items: end; }
+  .wall__words { padding-bottom: clamp(1.6rem, 3vw, 2.6rem); }
+  .wall__back { margin-bottom: 1.6rem; }
+  .wall__ask {
+    color: #FFF3D6; line-height: 0.94; letter-spacing: -0.014em; text-wrap: balance;
+    text-shadow: 0.012em 0.012em 0 #B06A3C, 0.024em 0.024em 0 #9A5531, 0.036em 0.036em 0 #7E4127, 0.048em 0.048em 0 #63301E, 0.09em 0.13em 0.2em rgba(12, 2, 6, 0.6);
   }
-  .specimen-ask {
-    margin-top: 1.1rem;
-    font-family: var(--font-display);
-    font-size: clamp(1.2rem, 2vw, 1.5rem);
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    line-height: 1.3;
-    text-wrap: balance;
-    color: var(--color-accent-ink);
+  .wall__ask--short { font-size: clamp(3rem, 7.6vw, 7.4rem); }
+  .wall__ask--medium { font-size: clamp(2.7rem, 6vw, 5.9rem); }
+  .wall__ask--long { font-size: clamp(2.35rem, 4.9vw, 4.8rem); }
+  .wall__name {
+    display: table; margin-top: 1.5rem; padding: 0.42em 1em 0.32em; color: #2B2013; background: #F2E3B6; rotate: -1.2deg; font: 620 1.15rem/1.1 var(--font-hand);
+    clip-path: polygon(0 12%, 0.8% 30%, 0 52%, 1% 74%, 0 100%, 100% 96%, 99.2% 78%, 100% 55%, 99% 30%, 100% 0);
   }
-  .specimen-idea { margin-top: 0.8rem; max-width: 38rem; font-size: 1.05rem; line-height: 1.65; }
-  .specimen-guide { padding-top: 0.35rem; line-height: 1.55; }
-  .specimen-guide h2 { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; letter-spacing: -0.01em; }
-  .specimen-guide h2:not(:first-child) { margin-top: 1.15rem; }
-  .specimen-guide ol { margin: 0.4rem 0 0; padding-left: 1.3rem; list-style: decimal; }
-  .specimen-guide li { padding-left: 0.25rem; }
-  .specimen-guide li + li { margin-top: 0.3rem; }
-  .specimen-guide li::marker { color: var(--color-accent-ink); font-weight: 600; }
-  .specimen-guide p { margin-top: 0.3rem; }
+  .wall__idea { max-width: 39rem; margin-top: 1.2rem; font-size: clamp(1.12rem, 1.5vw, 1.32rem); font-weight: 480; line-height: 1.5; text-shadow: 0 1px 6px rgba(20, 6, 10, 0.75); }
 
-  .specimen-notes {
-    display: grid;
-    grid-template-columns: minmax(0, 13rem) minmax(0, 42rem);
-    gap: 1rem clamp(1.5rem, 5vw, 4rem);
-    margin-top: clamp(2.5rem, 5vw, 4rem);
+  /* Pip stands on top of the machine, next to the instructions. */
+  .wall__side { position: relative; align-self: end; display: grid; justify-items: end; padding-bottom: 6.4rem; }
+  .tips {
+    --grid: rgba(52, 116, 160, 0.16);
+    position: relative; width: 100%; padding: 1.5rem 1.5rem 1.35rem; color: #2B2013; rotate: 0.8deg;
+    background: linear-gradient(var(--grid) 1px, transparent 1px) 0 0.9rem / 100% 1.4rem, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0.6rem 0 / 1.4rem 100%, #FFF9E8;
+    border-radius: 0.4rem 0.7rem 0.5rem 0.8rem; box-shadow: 0.3rem 0.4rem 0 -0.08rem #D9CBA4, 0.6rem 1.2rem 2rem rgba(14, 3, 8, 0.6); font-size: 1.05rem; line-height: 1.42;
   }
-  .specimen-notes .editorial-detail__prose { margin-top: 0; }
-  .specimen-notes h2, .specimen-nearby > h2 {
-    font-family: var(--font-display);
-    font-size: clamp(1.5rem, 2.6vw, 2rem);
-    font-weight: 560;
-    letter-spacing: -0.04em;
-    line-height: 1.15;
-  }
-  .specimen-nearby { margin-top: clamp(3rem, 6vw, 5rem); padding-top: 1.5rem; border-top: 1px solid var(--color-line); }
-  .specimen-nearby ul { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
-  .specimen-nearby li { position: relative; }
-  .specimen-nearby img { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 686; object-fit: cover; border-radius: var(--radius-xl); background: #0d0f14; }
-  .specimen-nearby h3 { margin-top: 0.8rem; font-family: var(--font-display); font-size: 1.1rem; font-weight: 560; letter-spacing: -0.02em; line-height: 1.25; text-wrap: balance; }
-  .specimen-nearby h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-xl); }
-  .specimen-nearby h3 a:hover { color: var(--color-accent-ink); }
-  .specimen-nearby h3 a:focus-visible { outline: none; }
-  .specimen-nearby h3 a:focus-visible::after { outline: 2px solid var(--color-accent); outline-offset: 4px; }
-  .specimen-nearby li p { margin-top: 0.35rem; color: var(--color-muted); font-size: 0.875rem; }
-  @media (max-width: 56rem) {
-    .specimen-head, .specimen-notes { grid-template-columns: minmax(0, 1fr); }
-    .specimen-nearby ul { grid-template-columns: 1fr; }
-  }
+  .tips::before { content: ""; position: absolute; top: -0.8rem; left: 50%; width: 7.5rem; height: 1.6rem; background: #F6C24B; opacity: 0.88; transform: translateX(-50%) rotate(-2deg); clip-path: polygon(0 8%, 2% 26%, 0 46%, 2.4% 70%, 0 100%, 100% 94%, 98% 72%, 100% 50%, 97.8% 28%, 100% 0); }
+  .tips h2 { font-size: 1.5rem; line-height: 1; }
+  .tips h2:not(:first-child) { margin-top: 1.1rem; }
+  .tips ol { margin: 0.6rem 0 0; padding-left: 1.45rem; list-style: decimal; }
+  .tips li + li { margin-top: 0.4rem; }
+  .tips li::marker { color: var(--sign-red); font-weight: 850; }
+  .tips p { margin-top: 0.45rem; }
+  .wall__pip { position: absolute; z-index: 2; right: 5%; bottom: -0.45rem; width: 7.6rem; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; }
+  .wall__pip:focus-visible { outline: 3px solid var(--sign-yellow); border-radius: 40%; }
+  .wall__head--solo .wall__side { padding-bottom: 0; min-height: 9rem; }
 
-  .specimen-frame {
-    margin: 2rem 0;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-xl, 10px);
-    background: var(--color-surface);
-    overflow: hidden;
-    box-shadow: 0 18px 44px -28px rgba(34, 26, 18, 0.35);
+  /* ---- The machine: brass rim, bolts, a control strip ---- */
+  .machine {
+    --rim: clamp(0.6rem, 1.15vw, 1.05rem);
+    position: relative; margin: 0; padding: var(--rim); border-radius: calc(var(--rim) * 2.1);
+    background: linear-gradient(100deg, #8A541C, #E9B75F 9%, #FFE7AE 15%, #C07F2C 27%, #8F571E 42%, #D9A048 56%, #FFE3A2 66%, #B4742A 79%, #7C4817);
+    box-shadow: inset 0 0 0 2px rgba(255, 236, 184, 0.55), inset 0 -0.3rem 0.5rem rgba(70, 30, 6, 0.6), 0 0 0 3px #3B1F12, 0.4rem 0.9rem 0 0 rgba(24, 8, 8, 0.45), 0 1.6rem 5.5rem 0.6rem rgba(130, 80, 255, 0.34), 0 1.8rem 3.4rem rgba(10, 2, 6, 0.65);
   }
-  :global(:root[data-sky-theme="night"]) .specimen-frame {
-    box-shadow: 0 22px 52px -24px rgba(34, 26, 18, 0.72);
+  .machine__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding: 0.65rem 0.8rem 0.7rem; color: #F8EFDD; background: linear-gradient(#3A3160, #241D45); border-radius: calc(var(--rim) * 1.1) calc(var(--rim) * 1.1) 0 0; box-shadow: inset 0 0 0 2px #140F2B; }
+  .machine__plate { padding: 0.42em 0.7em 0.28em; color: #14161F; background: #F2E3B6; border-radius: 0.35em; box-shadow: inset 0 0 0 0.1em #F2E3B6, inset 0 0 0 0.18em #14161F; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .machine__name { flex: 1; min-width: 9rem; overflow: hidden; font-size: 1.12rem; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+  .machine__buttons { display: flex; gap: 0.6rem; }
+  .machine__buttons .btn { font-size: 0.98rem; }
+  .machine__screen { background: #0B0A1C; }
+  .machine__screen iframe { display: block; width: 100%; height: min(78vh, 760px); min-height: 440px; border: 0; background: #0B0A1C; }
+  .machine__screen:global(.is-fitted) iframe { height: var(--fit); min-height: 0; }
+  .machine figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1.5rem; padding: 0.7rem 0.9rem 0.55rem; color: #D7CEF0; background: #1B1538; border-radius: 0 0 calc(var(--rim) * 1.1) calc(var(--rim) * 1.1); box-shadow: inset 0 0 0 2px #140F2B; font-size: 0.98rem; line-height: 1.3; }
+  .machine figcaption a { color: #FFDD94; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+  .machine :focus-visible { outline-color: var(--sign-yellow); }
+  .machine:fullscreen, .machine:global(.is-expanded) { position: fixed; inset: 0; z-index: 1000; width: 100vw; height: 100dvh; max-width: none; padding: 0; display: flex; flex-direction: column; background: #0B0A1C; border-radius: 0; box-shadow: none; }
+  .machine:fullscreen > .machine__bar, .machine:global(.is-expanded) > .machine__bar { border-radius: 0; }
+  .machine:fullscreen > .machine__screen, .machine:global(.is-expanded) > .machine__screen { flex: 1 1 auto; min-height: 0; display: flex; }
+  .machine:fullscreen iframe, .machine:global(.is-expanded) iframe { flex: 1 1 auto; height: 100% !important; min-height: 0; }
+  .machine:fullscreen figcaption, .machine:global(.is-expanded) figcaption { display: none; }
+
+  /* ---- Back outside ---- */
+  .notes { position: relative; display: grid; grid-template-columns: minmax(12rem, 0.6fr) minmax(0, 41rem) minmax(0, 0.4fr); gap: 1.2rem clamp(1.5rem, 4vw, 4rem); align-items: start; margin-top: clamp(3rem, 6vw, 5rem); }
+  .sticky { grid-column: 1; grid-row: 2; justify-self: start; max-width: 17rem; padding: 1.3rem 1.3rem 1rem; color: #2B2013; background: linear-gradient(172deg, #FFE27A, #FFD24D); box-shadow: 0.1rem 0.9rem 1.2rem -0.5rem rgba(40, 24, 4, 0.5); rotate: -2.4deg; font: 500 1.16rem/1.36 var(--font-hand); }
+  .sticky span { display: block; margin-top: 0.5rem; font-weight: 700; }
+  .notes:has(.sticky) .prose { grid-row: span 2; }
+  .nearby { margin-top: clamp(3.5rem, 7vw, 6rem); }
+  .nearby ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
+
+  @media (max-width: 60rem) {
+    .wall__head { grid-template-columns: 1fr; gap: 0; }
+    .wall__words { padding-bottom: 2rem; }
+    .wall__side { padding-bottom: 5.6rem; }
+    .wall__pip { width: 6.8rem; }
+    .wall__head--solo .wall__side { min-height: 7.6rem; }
+    .notes { grid-template-columns: 1fr; }
+    .notes .sticky { grid-column: auto; grid-row: auto; }
   }
-  .specimen-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    padding: 0.55rem 0.85rem;
-    background: var(--color-surface-2);
-    border-bottom: 1px solid var(--color-line);
-  }
-  .specimen-toolbar__id {
-    display: flex;
-    align-items: baseline;
-    gap: 0.45rem;
-    min-width: 0;
-    flex: 1 1 12rem;
-  }
-  .specimen-toolbar__accession {
-    flex: 0 0 auto;
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    color: var(--color-gold-ink);
-    font-variant-numeric: tabular-nums;
-  }
-  .specimen-toolbar__sep {
-    flex: 0 0 auto;
-    color: var(--color-faint);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-  }
-  .specimen-toolbar__title {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-family: var(--font-display);
-    font-size: 0.88rem;
-    font-weight: 600;
-    color: var(--color-ink);
-  }
-  .specimen-toolbar__actions {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    flex: 0 0 auto;
-  }
-  .specimen-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 34px;
-    padding: 0.3rem 0.7rem;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-lg, 4px);
-    background: var(--color-surface);
-    color: var(--color-ink);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    font-weight: 500;
-    line-height: 1;
-    cursor: pointer;
-    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
-  }
-  .specimen-btn:hover {
-    border-color: var(--color-accent);
-    color: var(--color-accent-ink);
-  }
-  .specimen-btn:focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 2px;
-  }
-  .specimen-btn[aria-pressed="true"] {
-    background: var(--tint-accent-bg);
-    border-color: var(--color-accent);
-    color: var(--color-accent-ink);
-  }
-  .specimen-viewport {
-    background: #0d0f14;
-  }
-  .specimen-viewport iframe {
-    display: block;
-    width: 100%;
-    height: min(78vh, 760px);
-    min-height: 440px;
-    border: 0;
-    background: #0d0f14;
-  }
-  .specimen-viewport.is-fitted iframe { height: var(--fit); min-height: 0; }
-  .specimen-caption {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-    padding: 0.6rem 0.85rem;
-    border-top: 1px solid var(--color-line);
-    background: var(--color-surface);
-  }
-  .specimen-caption__kind {
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--color-muted);
-  }
-  .specimen-frame:fullscreen,
-  .specimen-frame.is-expanded {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    margin: 0;
-    width: 100vw;
-    height: 100dvh;
-    max-width: none;
-    border: 0;
-    border-radius: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--color-canvas);
-  }
-  .specimen-frame:fullscreen .specimen-viewport,
-  .specimen-frame.is-expanded .specimen-viewport {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-  }
-  .specimen-frame:fullscreen .specimen-viewport iframe,
-  .specimen-frame.is-expanded .specimen-viewport iframe {
-    flex: 1 1 auto;
-    height: 100%;
-    min-height: 0;
-  }
-  .tom-margin-note {
-    margin: 0 0 2rem;
-    padding: 1rem 1.25rem;
-    border: 1px solid var(--color-line);
-    border-left: 3px solid var(--color-accent-mid);
-    border-radius: 2px 10px 10px 2px;
-    background: var(--color-surface);
-  }
-  .tom-margin-note__label {
-    display: block;
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    color: var(--color-gold-ink);
-  }
-  .tom-margin-note p {
-    margin: 0.35rem 0 0;
-    font-size: 0.96rem;
-    line-height: 1.55;
-    color: var(--color-ink);
-    font-style: italic;
-  }
-  @media (max-width: 720px) {
-    .specimen-viewport:not(.is-fitted) iframe {
-      height: 72vh;
-      min-height: 380px;
+  @media (max-width: 40rem) {
+    .wall {
+      background-image: linear-gradient(rgba(16, 6, 12, 0) 0, rgba(16, 6, 12, 0.34) 46rem), url("/images/lab/wall-top-m.webp"), url("/images/lab/wall-m.webp");
     }
-    .specimen-btn {
-      min-height: 44px;
-      padding: 0.45rem 0.75rem;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .specimen-btn {
-      transition: none;
-    }
+    .nearby ul { grid-template-columns: 1fr; gap: 2rem; }
+    .machine { margin-inline: calc(0.45rem - var(--site-pad-x)); }
+    .machine__name { order: 3; flex-basis: 100%; }
+    .machine__buttons { margin-left: auto; }
+    .machine__buttons .btn { font-size: 0.92rem; }
+    .machine__screen:not(:global(.is-fitted)) iframe { height: 72vh; min-height: 380px; }
   }
 </style>

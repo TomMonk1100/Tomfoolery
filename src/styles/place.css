@@ -9,18 +9,18 @@
   --cut-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1800 60' preserveAspectRatio='none'%3E%3Cpath d='M0 60L0 26L193 18L446 26L626 37L879 34L1111 32L1217 27L1458 26L1709 34L1800 26L1800 60Z'/%3E%3C/svg%3E");
 }
 
-[data-place="homestead"] { --sky: url("/images/places/homestead-day-sky.webp"); --land: url("/images/places/homestead-day.webp"); --land-phone: url("/images/places/homestead-day-m.webp"); }
-:root[data-sky-theme="golden"] [data-place="homestead"] { --sky: url("/images/places/homestead-dusk-sky.webp"); --land: url("/images/places/homestead-dusk.webp"); --land-phone: url("/images/places/homestead-dusk-m.webp"); }
-:root[data-sky-theme="night"] [data-place="homestead"] { --sky: url("/images/places/homestead-night-sky.webp"); --land: url("/images/places/homestead-night.webp"); --land-phone: url("/images/places/homestead-night-m.webp"); }
-[data-place="ranch"] { --sky: url("/images/places/ranch-day-sky.webp"); --land: url("/images/places/ranch-day.webp"); --land-phone: url("/images/places/ranch-day-m.webp"); }
-:root[data-sky-theme="golden"] [data-place="ranch"] { --sky: url("/images/places/ranch-dusk-sky.webp"); --land: url("/images/places/ranch-dusk.webp"); --land-phone: url("/images/places/ranch-dusk-m.webp"); }
-:root[data-sky-theme="night"] [data-place="ranch"] { --sky: url("/images/places/ranch-night-sky.webp"); --land: url("/images/places/ranch-night.webp"); --land-phone: url("/images/places/ranch-night-m.webp"); }
-[data-place="lake"] { --sky: url("/images/places/lake-day-sky.webp"); --land: url("/images/places/lake-day.webp"); --land-phone: url("/images/places/lake-day-m.webp"); }
-:root[data-sky-theme="golden"] [data-place="lake"] { --sky: url("/images/places/lake-dusk-sky.webp"); --land: url("/images/places/lake-dusk.webp"); --land-phone: url("/images/places/lake-dusk-m.webp"); }
-:root[data-sky-theme="night"] [data-place="lake"] { --sky: url("/images/places/lake-night-sky.webp"); --land: url("/images/places/lake-night.webp"); --land-phone: url("/images/places/lake-night-m.webp"); }
-[data-place="town"] { --sky: url("/images/places/town-day-sky.webp"); --land: url("/images/places/town-day.webp"); --land-phone: url("/images/places/town-day-m.webp"); }
-:root[data-sky-theme="golden"] [data-place="town"] { --sky: url("/images/places/town-dusk-sky.webp"); --land: url("/images/places/town-dusk.webp"); --land-phone: url("/images/places/town-dusk-m.webp"); }
-:root[data-sky-theme="night"] [data-place="town"] { --sky: url("/images/places/town-night-sky.webp"); --land: url("/images/places/town-night.webp"); --land-phone: url("/images/places/town-night-m.webp"); }
+[data-place="homestead"], :root:root [data-place="homestead"][data-light="day"] { --sky: url("/images/places/homestead-day-sky.webp"); --land: url("/images/places/homestead-day.webp"); --land-phone: url("/images/places/homestead-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="homestead"], :root:root [data-place="homestead"][data-light="dusk"] { --sky: url("/images/places/homestead-dusk-sky.webp"); --land: url("/images/places/homestead-dusk.webp"); --land-phone: url("/images/places/homestead-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="homestead"], :root:root [data-place="homestead"][data-light="night"] { --sky: url("/images/places/homestead-night-sky.webp"); --land: url("/images/places/homestead-night.webp"); --land-phone: url("/images/places/homestead-night-m.webp"); }
+[data-place="ranch"], :root:root [data-place="ranch"][data-light="day"] { --sky: url("/images/places/ranch-day-sky.webp"); --land: url("/images/places/ranch-day.webp"); --land-phone: url("/images/places/ranch-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="ranch"], :root:root [data-place="ranch"][data-light="dusk"] { --sky: url("/images/places/ranch-dusk-sky.webp"); --land: url("/images/places/ranch-dusk.webp"); --land-phone: url("/images/places/ranch-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="ranch"], :root:root [data-place="ranch"][data-light="night"] { --sky: url("/images/places/ranch-night-sky.webp"); --land: url("/images/places/ranch-night.webp"); --land-phone: url("/images/places/ranch-night-m.webp"); }
+[data-place="lake"], :root:root [data-place="lake"][data-light="day"] { --sky: url("/images/places/lake-day-sky.webp"); --land: url("/images/places/lake-day.webp"); --land-phone: url("/images/places/lake-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="lake"], :root:root [data-place="lake"][data-light="dusk"] { --sky: url("/images/places/lake-dusk-sky.webp"); --land: url("/images/places/lake-dusk.webp"); --land-phone: url("/images/places/lake-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="lake"], :root:root [data-place="lake"][data-light="night"] { --sky: url("/images/places/lake-night-sky.webp"); --land: url("/images/places/lake-night.webp"); --land-phone: url("/images/places/lake-night-m.webp"); }
+[data-place="town"], :root:root [data-place="town"][data-light="day"] { --sky: url("/images/places/town-day-sky.webp"); --land: url("/images/places/town-day.webp"); --land-phone: url("/images/places/town-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="town"], :root:root [data-place="town"][data-light="dusk"] { --sky: url("/images/places/town-dusk-sky.webp"); --land: url("/images/places/town-dusk.webp"); --land-phone: url("/images/places/town-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="town"], :root:root [data-place="town"][data-light="night"] { --sky: url("/images/places/town-night-sky.webp"); --land: url("/images/places/town-night.webp"); --land-phone: url("/images/places/town-night-m.webp"); }
 
 [data-place="homestead"] { --weave: url("/images/places/homestead-front.webp"); }
 [data-place="ranch"] { --weave: url("/images/places/ranch-front.webp"); }
@@ -97,6 +97,56 @@
   animation: foil 11s linear infinite;
 }
 
+/* The big machine in Pip's lab, still running. */
+.o--lens > img { animation: whirl 26s linear infinite; }
+.o--lens::after {
+  content: "";
+  position: absolute;
+  inset: 0.062em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.4), transparent 26%);
+  box-shadow: inset 0.02em 0.035em 0.07em rgba(18, 6, 40, 0.75), inset 0 0 0 0.012em rgba(20, 12, 50, 0.6);
+}
+@keyframes whirl { to { transform: rotate(-360deg); } }
+
+/* The sun by day, the moon by night. */
+.o--sky > img, .o--sun > img { animation: whirl 80s linear infinite; }
+.o--sky > img + img { position: absolute; inset: 0.062em; width: calc(100% - 0.124em); height: calc(100% - 0.124em); animation: none; }
+.o--sky > img { opacity: var(--sun-up); transition: opacity 700ms ease; }
+.o--sky > img + img { opacity: var(--moon-up); }
+.o--moon, .o--stone, .o--tire { --rim-gap: 0.05em; }
+.o--moon > img, .o--stone > img, .o--tire > img { background: #14183A; }
+.o--stone > img { background: #4A2016; }
+
+/* A clock that runs the other way. */
+.o--clock > u {
+  position: absolute;
+  bottom: 50%;
+  left: calc(50% - 0.017em);
+  width: 0.034em;
+  height: 0.21em;
+  background: #2B2028;
+  border-radius: 0.02em;
+  box-shadow: 0.008em 0.012em 0.012em rgba(43, 32, 40, 0.35);
+  transform-origin: 50% 100%;
+  animation: rewind 24s linear infinite;
+}
+.o--clock > u:last-child { left: calc(50% - 0.024em); width: 0.048em; height: 0.135em; animation-duration: 288s; rotate: 40deg; }
+.o--clock::after { content: ""; position: absolute; inset: calc(50% - 0.036em); background: #C4302B; border-radius: 50%; }
+@keyframes rewind { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+
+/* So does the record. */
+.o--record::before, .o--record::after { content: ""; position: absolute; inset: 0.062em; border-radius: 50%; }
+.o--record::before {
+  background:
+    radial-gradient(circle, #14161F 0 0.018em, #F1B12B 0.021em 0.035em, transparent 0.037em),
+    conic-gradient(from 20deg, rgba(20, 22, 31, 0.9) 0 12%, transparent 12% 50%, rgba(20, 22, 31, 0.9) 50% 58%, transparent 58%) 50% 50% / 0.17em 0.17em no-repeat,
+    radial-gradient(circle, #C4302B 0 0.115em, #7E1914 0.12em 0.126em, transparent 0.13em),
+    repeating-radial-gradient(circle, #1B1A24 0 0.006em, #2C2A38 0.009em 0.012em);
+  animation: whirl 3.6s linear infinite;
+}
+.o--record::after { background: conic-gradient(from 30deg, transparent 0 8%, rgba(255, 255, 255, 0.34) 13%, transparent 19% 58%, rgba(255, 255, 255, 0.22) 64%, transparent 71%); -webkit-mask: radial-gradient(circle, transparent 0.13em, #000 0.14em); mask: radial-gradient(circle, transparent 0.13em, #000 0.14em); }
+
 @property --shine { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
 @keyframes foil { to { --shine: 360deg; } }
 
@@ -117,11 +167,8 @@
   height: var(--stage-h);
   overflow: clip;
   container-type: size;
-  background: var(--place-top, #8FC4E8);
+  background: var(--place-top);
 }
-
-:root[data-sky-theme="golden"] .place__stage { --place-top: #7F5C9A; }
-:root[data-sky-theme="night"] .place__stage { --place-top: #060A22; }
 
 /* The frame holds the whole painting. It is at least as wide as the header,
    its horizon sits at --rise, and it always reaches the bottom. */
@@ -130,9 +177,11 @@
   --fw: calc(var(--fh) * 16 / 9);
   /* Never let the title slide up under the signs. */
   --cap: calc(0.74 * min(var(--tw) * var(--fw), 92cqw) / var(--em));
+  --ft: max(calc(100cqh * var(--rise) - var(--fh) * var(--hz)), calc(5.6rem + var(--cap) - var(--ty) * var(--fh)));
+  --fl: calc((100cqw - var(--fw)) * var(--focus));
   position: absolute;
-  top: max(calc(100cqh * var(--rise) - var(--fh) * var(--hz)), calc(5.6rem + var(--cap) - var(--ty) * var(--fh)));
-  left: calc((100cqw - var(--fw)) * var(--focus));
+  top: var(--ft);
+  left: var(--fl);
   width: var(--fw);
   height: var(--fh);
 }
@@ -151,12 +200,19 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(#2F7FC4 20%, rgba(63, 143, 208, 0.72) 48%, rgba(120, 180, 224, 0) 78%);
+  background: var(--sky-wash);
   mix-blend-mode: multiply;
 }
 
-:root[data-sky-theme="golden"] .place__sky::after { background: linear-gradient(rgba(108, 62, 146, 0.55) 25%, rgba(214, 120, 128, 0.18) 60%, transparent 80%); }
-:root[data-sky-theme="night"] .place__sky::after { background: none; }
+
+/* Anything that should fill the window's sky, not the painting's. */
+.place__air {
+  position: absolute;
+  top: calc(-1 * var(--ft));
+  left: calc(-1 * var(--fl));
+  width: 100cqw;
+  height: calc(var(--ft) + var(--hz) * var(--fh));
+}
 
 .place__land {
   position: absolute;
@@ -171,6 +227,30 @@
   -webkit-mask: var(--weave) 0 0 / 100% 100% no-repeat;
   mask: var(--weave) 0 0 / 100% 100% no-repeat;
 }
+
+/* The lake gives the sky and the title back, upside down and a little broken. */
+.place__water {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask: url("/images/places/lake-water.webp") 0 0 / 100% 100% no-repeat;
+  mask: url("/images/places/lake-water.webp") 0 0 / 100% 100% no-repeat;
+}
+
+.place__mirror {
+  position: absolute;
+  top: calc((2 * var(--shore) - var(--ty)) * var(--fh));
+  left: max(calc(var(--tx) * var(--fw)), calc((var(--fw) - 100cqw) * var(--focus) + 4cqw));
+  line-height: 0;
+  opacity: 0.42;
+  transform: scaleY(-1);
+  transform-origin: 50% 0;
+  filter: url("#ripple") blur(1.5px);
+}
+
+.place__mirror > .giant-word { font-size: calc(min(var(--tw) * var(--fw), 92cqw) / var(--em)); translate: 0 -100%; }
+.place__mirror * { animation: none !important; view-transition-name: none !important; }
 
 /* Tall grass in front of whatever is standing in the meadow. */
 .place__land--grass {
@@ -219,13 +299,11 @@
   mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x;
 }
 
-.place__edge::before { background: color-mix(in srgb, var(--color-canvas) 55%, #fff); transform: translateY(-3px); }
+.place__edge::before { background: var(--edge-lip); transform: translateY(-3px); }
 .place__edge::after { background: var(--color-canvas); }
 
 /* The same cut along the bottom of the page, where it meets the footer. */
 .place__edge--top { top: -1px; bottom: auto; rotate: 180deg; }
-
-:root[data-sky-theme="night"] .place__edge::before { background: color-mix(in srgb, var(--color-canvas) 70%, #8E9CFF); }
 
 @media (max-width: 640px) {
   .place {
@@ -243,8 +321,8 @@
     --fh: max(calc(100cqw / var(--crop-w) * 0.5625 + 2px), calc(100cqh * (1 - var(--rise)) / (1 - var(--hz)) + 2px));
     --slack: calc((var(--crop-w) * var(--fw) - 100cqw) / 2);
     --pan: clamp(-1 * var(--slack), var(--shift-phone) * 100cqw, var(--slack));
-    top: calc(100cqh * var(--rise) - var(--fh) * var(--hz));
-    left: calc(-1 * (var(--crop) * var(--fw) + var(--slack) + var(--pan)));
+    --ft: calc(100cqh * var(--rise) - var(--fh) * var(--hz));
+    --fl: calc(-1 * (var(--crop) * var(--fw) + var(--slack) + var(--pan)));
   }
 
   .place__land {
@@ -269,7 +347,12 @@
     left: calc(var(--crop) * var(--fw) + var(--slack) + var(--pan) + 4.5cqw);
   }
 
-  .place__title .giant-word { font-size: min(calc(91cqw / var(--em-line)), 40cqw, var(--cap-phone, 21cqh)); }
-  .place__title .giant-word__line { display: block; }
-  .place__title .giant-word__gap { display: none; }
+  .place__mirror {
+    top: calc((2 * var(--shore) - var(--ty-phone)) * var(--fh));
+    left: calc(var(--crop) * var(--fw) + var(--slack) + var(--pan) + 4.5cqw);
+  }
+
+  :is(.place__title, .place__mirror) .giant-word { font-size: min(calc(91cqw / var(--em-line)), 40cqw, var(--cap-phone, 21cqh)); }
+  :is(.place__title, .place__mirror) .giant-word__line { display: block; }
+  :is(.place__title, .place__mirror) .giant-word__gap { display: none; }
 }

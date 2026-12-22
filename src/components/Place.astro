@@ -28,11 +28,13 @@ interface Props {
   focus?: number;
   zoom?: number;
   height?: 'full' | 'tall' | 'medium' | 'short';
+  /** Holds this scene at one time of day. Leave it out to follow the page. */
+  light?: 'day' | 'dusk' | 'night';
   class?: string;
 }
 
 const {
-  place, title, lines, rounds, x = 0.04, w = 0.92, height = 'tall', focus = 0.5, zoom = 1, class: className,
+  place, title, lines, rounds, x = 0.04, w = 0.92, height = 'tall', focus = 0.5, zoom = 1, light, class: className,
 } = Astro.props;
 const spec = PLACES[place];
 const y = Astro.props.y ?? spec.horizon + 0.02;
@@ -51,10 +53,11 @@ const style = Object.entries({
   ty: y,
   'ty-phone': Astro.props.yPhone ?? y,
   'shift-phone': Astro.props.shiftPhone ?? 0,
+  shore: spec.water ?? 1,
 }).map(([key, value]) => `--${key}:${value}`).join(';');
 ---
 
-<header class:list={['place', `place--${height}`, className]} data-place={place} style={style}>
+<header class:list={['place', `place--${height}`, className]} data-place={place} data-light={light} style={style}>
   <div class="place__stage">
     <div class="place__frame">
       <div class="place__sky" aria-hidden="true"></div>
@@ -62,6 +65,13 @@ const style = Object.entries({
       {spec.woven && <div class="place__land place__land--behind" aria-hidden="true"></div>}
       <h1 class="place__title"><GiantWord text={title} lines={lines} rounds={rounds} shared /></h1>
       <div class:list={['place__land', spec.woven && 'place__land--woven']} aria-hidden="true"></div>
+      {spec.water && (
+        <div class="place__water" aria-hidden="true">
+          <svg width="0" height="0"><filter id="ripple" x="-5%" width="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.11" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G" /></filter></svg>
+          <slot name="water" />
+          <div class="place__mirror"><GiantWord text={title} lines={lines} rounds={rounds} hush /></div>
+        </div>
+      )}
       <slot name="ground" />
     </div>
     <div class="place__front site-container"><slot /></div>

@@ -14,13 +14,13 @@ export const kindLabel: Record<string, string> = {
 
 export interface WingMeta { id: string; label: string; blurb: string; hue: number }
 export const WINGS: WingMeta[] = [
-  { id: 'number',    label: 'Number & Pattern',    blurb: 'Counts, cycles and records — arithmetic with its sleeves rolled up.', hue: 78 },
-  { id: 'swarms',    label: 'Swarms & Simple Rules', blurb: 'One small rule each, repeated until behaviour shows up.', hue: 145 },
-  { id: 'critical',  label: 'Critical Points',     blurb: 'Dials with a flip in them — and the measurements that pinned the flip down.', hue: 350 },
-  { id: 'earth',     label: 'Earth & Sky',         blurb: 'Rainbows, tides, snow and rivers — the world outside, modelled honestly.', hue: 205 },
-  { id: 'senses',    label: 'Sound, Sight & Mind', blurb: 'What ears and eyes actually receive, and the shortcuts the brain takes with it.', hue: 285 },
-  { id: 'workbench', label: 'The Workbench',       blurb: 'Generative pieces and playable things — made to be touched, not just watched.', hue: 32 },
-  { id: 'cabinet',   label: 'The Cabinet',         blurb: 'Filed, but not yet classified. Every laboratory has one drawer like this.', hue: 60 },
+  { id: 'number',    label: 'Number & Pattern',    blurb: 'Counting, cycles and records. Arithmetic with its sleeves rolled up.', hue: 78 },
+  { id: 'swarms',    label: 'Swarms & Simple Rules', blurb: 'One small rule each, repeated until something alive shows up.', hue: 145 },
+  { id: 'critical',  label: 'Critical Points',     blurb: 'Turn the dial slowly and nothing happens. Then everything does.', hue: 350 },
+  { id: 'earth',     label: 'Earth & Sky',         blurb: 'Rainbows, tides, snow and rivers: the world outside, modeled honestly.', hue: 205 },
+  { id: 'senses',    label: 'Sound, Sight & Mind', blurb: 'What your eyes and ears really get, and the shortcuts your brain takes with it.', hue: 285 },
+  { id: 'workbench', label: 'The Workbench',       blurb: 'Playable things and small machines that make art. Please touch.', hue: 32 },
+  { id: 'cabinet',   label: 'The Cabinet',         blurb: 'Filed, but not sorted yet. Every lab has one drawer like this.', hue: 60 },
 ];
 export const wingById = new Map(WINGS.map((w) => [w.id, w]));
 
