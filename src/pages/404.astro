@@ -25,6 +25,7 @@ const DETOURS = [
   image="/images/social/404.jpg"
   imageAlt="A lake bridge with a span missing, and a barricade that says bridge out, 404 feet ahead."
   noindex
+  endsIn="#0A0A08"
 >
   <div class="out">
     <Place place="lake" title="Road closed" lines={['Road', 'closed']} rounds={[{ kind: 'tire' }]} x={0.05} w={0.74} y={0.487} rise={0.6} risePhone={0.6} shiftPhone={0.5} height="full">
@@ -64,7 +65,6 @@ const DETOURS = [
       tabindex="-1"
     ></iframe>
     <p class="sign sign--yellow">Every instrument on this wall has checked thoroughly. There is no page here.</p>
-    <span class="place__edge" aria-hidden="true"></span>
   </section>
 </Layout>
 
@@ -110,7 +110,7 @@ const DETOURS = [
   .detours p { margin: 0.75rem 0.2rem 0; color: var(--color-muted); font-size: 1.05rem; line-height: 1.4; }
   .detours .lede { color: var(--color-ink); }
 
-  .wall { position: relative; height: clamp(26rem, 72svh, 46rem); margin-bottom: clamp(-6rem, -8vw, -3rem); overflow: clip; background: #0A0A08; }
+  .wall { position: relative; height: clamp(26rem, 72svh, 46rem); overflow: clip; background: #0A0A08; }
   .wall iframe { display: block; width: 100%; height: 100%; border: 0; }
   .wall .sign { position: absolute; right: 1.2rem; bottom: clamp(3.5rem, 9vw, 6rem); left: 1.2rem; z-index: 1; width: fit-content; max-width: 27rem; margin: 0 auto; padding: 0.9em 1.2em 0.75em; font-size: clamp(1.15rem, 2vw, 1.45rem); text-align: center; text-wrap: balance; rotate: -1.5deg; }
 

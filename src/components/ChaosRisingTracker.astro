@@ -2,6 +2,7 @@
 import tracker from '../data/chaos-rising.json';
 import vault from '../data/collection-vault.json';
 import cardImagesData from '../data/card-images.json';
+import CardFace from './CardFace.astro';
 
 const imageMap = cardImagesData.images as Record<string, string>;
 const chaosPct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTotal) * 100));
@@ -35,6 +36,14 @@ const destinedArts = pickShowcaseArts('Destined Rivals', 3);
 
 const destinedCards = vault.cards.filter((c) => c.set === 'Destined Rivals');
 const destinedUnique = new Set(destinedCards.map((c) => c.number).filter(Boolean)).size;
+/** The hardest ones to find in it, one of each number. */
+const chase = (rarity: string) =>
+  [...new Map(destinedCards.filter((c) => c.rarity === rarity).map((c) => [c.number, c])).values()]
+    .sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10));
+const specials = chase('Special Illustration Rare');
+const hypers = chase('Hyper Rare');
+const trophies = [...specials, ...hypers];
+
 const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0);
 ---
 
@@ -44,7 +53,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   <div class="desk__pair">
     <article class="folder folder--active">
       <div class="folder__fan" aria-hidden="true">
-        {chaosArts.map((src, i) => <img src={src} alt="" loading="lazy" decoding="async" style={`--i:${i}`} />)}
+        {chaosArts.map((src, i) => <span style={`--i:${i}`}><CardFace src={src} /></span>)}
       </div>
       <div class="folder__cover">
         <p class="folder__state">Working on it now</p>
@@ -76,7 +85,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
 
     <article class="folder folder--done">
       <div class="folder__fan" aria-hidden="true">
-        {destinedArts.map((src, i) => <img src={src} alt="" loading="lazy" decoding="async" style={`--i:${i}`} />)}
+        {destinedArts.map((src, i) => <span style={`--i:${i}`}><CardFace src={src} /></span>)}
       </div>
       <div class="folder__cover">
         <button type="button" class="folder__sticker" data-celebrate-badge title="Celebrate finishing Destined Rivals">All of it!</button>
@@ -97,6 +106,20 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
           Every base card, illustration rare, and secret slot filled and sleeved: {destinedTotalQty.toLocaleString()} cards,
           counting the doubles.
         </p>
+        {trophies.length > 0 && (
+          <div class="folder__got">
+            <p>All {specials.length} special illustrations and all {hypers.length} hyper rares:</p>
+            <ul>
+              {trophies.map((card) => (
+                <li>
+                  <button type="button" data-trophy={card.number} aria-label={`${card.name}, number ${card.number}. Look closer`}>
+                    <CardFace src={imageMap[`Destined Rivals::${card.number}`]} num={card.number} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <button type="button" class="btn btn--white" data-vault-jump="Destined Rivals">Flip through it</button>
       </div>
     </article>
@@ -122,6 +145,13 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
       };
       btn.addEventListener('click', onClick);
       handlers.push(() => btn.removeEventListener('click', onClick));
+    }
+
+    for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-trophy]')) {
+      const onTrophy = () =>
+        window.dispatchEvent(new CustomEvent('vault:open-card', { detail: { set: 'Destined Rivals', num: btn.dataset.trophy } }));
+      btn.addEventListener('click', onTrophy);
+      handlers.push(() => btn.removeEventListener('click', onTrophy));
     }
 
     const celebrateBtn = document.querySelector<HTMLButtonElement>('[data-celebrate-badge]');
@@ -167,26 +197,24 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
 </script>
 
 <style>
-  .desk__pair { display: grid; gap: clamp(7rem, 12vw, 9rem) clamp(2rem, 5vw, 5rem); margin-top: clamp(7rem, 11vw, 9.5rem); }
+  .desk__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(7rem, 12vw, 9rem) clamp(2rem, 5vw, 5rem); margin-top: clamp(7rem, 11vw, 9.5rem); }
 
-  .folder { position: relative; display: grid; }
+  .folder { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 
   /* Cards sticking out of the top of the binder */
-  .folder__fan { position: absolute; top: 0; right: 8%; left: 34%; height: 0; }
-  .folder__fan img {
+  .folder__fan { position: absolute; top: 0; right: 8%; width: min(58%, 19rem); height: 0; }
+  .folder__fan > span {
     position: absolute;
     bottom: -4.5rem;
     left: calc(var(--i) * 27%);
     width: 38%;
-    aspect-ratio: 245 / 342;
-    object-fit: cover;
     border-radius: 0.5rem;
     box-shadow: -4px 6px 14px rgba(12, 10, 40, 0.35);
     rotate: calc((var(--i) - 1) * 8deg);
     translate: 0 calc((var(--i) - 1) * (var(--i) - 1) * 0.6rem);
     transition: translate 420ms cubic-bezier(0.34, 1.6, 0.5, 1);
   }
-  .folder:hover .folder__fan img { translate: 0 calc((var(--i) - 1) * (var(--i) - 1) * 0.6rem - 1.1rem); }
+  .folder:hover .folder__fan > span { translate: 0 calc((var(--i) - 1) * (var(--i) - 1) * 0.6rem - 1.1rem); }
 
   .folder__cover {
     --cover: #1C2B6B;
@@ -214,7 +242,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   .folder__state { font-weight: 750; color: #FFD98A; }
   .folder h3 { margin: -0.4rem 0 0; font-size: clamp(1.4rem, 2.6vw, 2rem); }
   .folder__score { font-weight: 650; font-size: 1.3rem; }
-  .folder__score b { font-family: var(--font-giant); font-size: clamp(4rem, 8.5vw, 7rem); font-weight: 400; line-height: 0.8; letter-spacing: -0.02em; }
+  .folder__score b { font-family: var(--font-giant); font-size: clamp(min(4rem, 24vw), 8.5vw, 7rem); font-weight: 400; line-height: 0.8; letter-spacing: -0.02em; }
 
   .folder__bar { width: 100%; height: 0.85rem; padding: 2px; background: rgba(0, 0, 0, 0.4); border-radius: 99px; }
   .folder__bar span { display: block; height: 100%; background: linear-gradient(90deg, #FF7BB5, #FFD25E, #8CF0A8, #5CC8FF, #A98BFF); border-radius: 99px; }
@@ -232,6 +260,18 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     border: 2px dashed rgba(255, 255, 255, 0.5);
     border-radius: 0.3rem;
   }
+
+  .folder__got { display: grid; gap: 0.55rem; }
+  .folder__got ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+  @container (min-width: 17.6rem) { .folder__got ul { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @container (min-width: 27.5rem) { .folder__got ul { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+  .folder__got { justify-self: stretch; container-type: inline-size; }
+  .folder__got button { display: block; width: 100%; padding: 0; background: none; border: 0; border-radius: 0.3rem; cursor: pointer; transition: translate 260ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 260ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .folder__got button:hover, .folder__got button:focus-visible { translate: 0 -0.35rem; scale: 1.12; }
+  .folder__got .cface { box-shadow: 0 0 0 2px #FFC61A, 0 3px 7px rgba(0, 0, 0, 0.45); }
+  .folder__got .cface__back { inset: 0; padding: 0; gap: 0; grid-template-rows: 1fr; border-radius: inherit; }
+  .folder__got .cface__num { display: block; font-size: 0.875rem; }
+  .folder__got .cface__seal, .folder__got .cface__name { display: none; }
 
   /* The sticker you get for finishing one. */
   .folder__sticker {

@@ -5,6 +5,7 @@ import ChaosRisingTracker from '../../components/ChaosRisingTracker.astro';
 import CollectionVault from '../../components/CollectionVault.astro';
 import Cutout from '../../components/Cutout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
+import InHand from '../../components/InHand.astro';
 import NoteList from '../../components/NoteList.astro';
 import PhotoViewer from '../../components/PhotoViewer.astro';
 import Place from '../../components/Place.astro';
@@ -37,11 +38,12 @@ const HANDS = [
     <Place
       place="ranch"
       title="Pokémon"
+      lines={['Poké', 'mon']}
       rounds={[{ kind: 'foil' }]}
       x={0.04}
       w={0.9}
       y={0.51}
-      yPhone={0.42}
+      yPhone={0.338}
       rise={0.51}
       risePhone={0.62}
       height="full"
@@ -65,32 +67,10 @@ const HANDS = [
       <ChaosRisingTracker />
       <CollectionVault />
 
-      <section class="in-hand" aria-labelledby="in-hand-heading">
-        <h2 class="giant giant--l" id="in-hand-heading">In hand</h2>
-        <p class="lede">{CARD_PHOTOS.length} photos of cards from the collection, held up to the light.</p>
-        <div class="in-hand__grid">
-          {CARD_PHOTOS.map((photo, index) => (
-            <figure>
-              <button type="button" class="in-hand__print" data-hand-open={index} aria-label={`Open photo ${index + 1} of ${CARD_PHOTOS.length}: ${photo.caption}`}>
-                <img
-                  src={photo.src}
-                  srcset={photo.srcset}
-                  sizes="(min-width: 1200px) 15vw, (min-width: 700px) 22vw, 30vw"
-                  width={photo.width}
-                  height={photo.height}
-                  alt={photo.alt}
-                  loading="lazy"
-                  decoding="async"
-                />
-              </button>
-              <figcaption>{photo.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
+      <InHand photos={CARD_PHOTOS} />
 
       {notes.length > 0 && (
-        <section class="in-hand" aria-labelledby="card-notes-heading">
+        <section class="card-talk" aria-labelledby="card-notes-heading">
           <h2 class="giant giant--l" id="card-notes-heading">Card talk</h2>
           <NoteList notes={notes} />
         </section>
@@ -112,6 +92,7 @@ const HANDS = [
 
 <script>
   import { mountViewer, type ViewerItem } from '../../scripts/viewer';
+  import { mountHand } from '../../scripts/hand';
 
   let cleanup: (() => void) | null = null;
   const teardown = () => {
@@ -124,22 +105,29 @@ const HANDS = [
     const root = document.querySelector<HTMLElement>('[data-pokemon]');
     const dialog = root?.querySelector<HTMLDialogElement>('[data-viewer="cards"]');
     const data = root?.querySelector<HTMLScriptElement>('[data-hand-photos]');
-    if (!root || !dialog || !data) return;
+    const section = root?.querySelector<HTMLElement>('[data-in-hand]');
+    if (!root || !dialog || !data || !section) return;
 
-    const prints = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-hand-open]'));
+    const prints: HTMLButtonElement[] = [];
+    section.querySelectorAll<HTMLButtonElement>('[data-hand-open]').forEach((button) => {
+      prints[Number(button.dataset.handOpen)] = button;
+    });
     const viewer = mountViewer({
       dialog,
       items: JSON.parse(data.textContent || '[]') as ViewerItem[],
       label: (position, total) => `Card ${position} of ${total}`,
       source: (index) => prints[index] ?? null,
     });
+    // The arrows step through the photos in the order they are dealt.
+    const unmount = mountHand(section, viewer.setOrder);
     const onClick = (event: Event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-hand-open]');
       if (button) viewer.open(Number(button.dataset.handOpen), button);
     };
-    root.addEventListener('click', onClick);
+    section.addEventListener('click', onClick);
     cleanup = () => {
-      root.removeEventListener('click', onClick);
+      section.removeEventListener('click', onClick);
+      unmount();
       viewer.destroy();
     };
   });
@@ -150,24 +138,6 @@ const HANDS = [
   .pokemon { padding-top: clamp(2.5rem, 6vw, 5rem); }
   .pokemon__lede { margin: 0 0 clamp(3rem, 6vw, 5rem); }
 
-  .in-hand { margin-top: clamp(5rem, 10vw, 9rem); }
-  .in-hand .lede { margin: 0.8rem 0 clamp(1.5rem, 3vw, 2.4rem); }
-  .in-hand__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(clamp(6.4rem, 14vw, 11rem), 1fr)); gap: clamp(0.8rem, 1.6vw, 1.4rem); }
-  .in-hand figure { margin: 0; }
-  .in-hand figcaption { margin-top: 0.45rem; font-size: 0.94rem; font-weight: 600; line-height: 1.25; }
-
-  .in-hand__print {
-    width: 100%;
-    display: block;
-    padding: clamp(4px, 0.5vw, 7px);
-    background: #FFFDF6;
-    border: 0;
-    border-radius: 3px;
-    box-shadow: 0 1px 2px rgba(20, 18, 50, 0.24), calc(var(--shadow-x) * 0.6) calc(var(--shadow-y) * 0.7) var(--shadow-blur) -6px rgba(20, 18, 50, 0.4);
-    cursor: zoom-in;
-    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
-  }
-
-  .in-hand__print img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
-  .in-hand__print:hover, .in-hand__print:focus-visible { position: relative; z-index: 1; rotate: -1.6deg; scale: 1.08; }
+  .card-talk { margin-top: clamp(5rem, 10vw, 9rem); }
+  .card-talk h2 { margin-bottom: clamp(1.5rem, 3vw, 2.4rem); }
 </style>

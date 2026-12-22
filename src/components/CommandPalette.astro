@@ -34,7 +34,7 @@ const experiments = (await getCollection('projects')).length;
 </dialog>
 
 <script>
-  import { applySkyMode, type SkyMode } from '../scripts/atmosphere';
+  import { turnSky, type SkyMode } from '../scripts/atmosphere';
   import { navigate } from 'astro:transitions/client';
 
   interface SearchItem {
@@ -68,7 +68,7 @@ const experiments = (await getCollection('projects')).length;
     href: `#sky-${mode}`,
     summary,
     keywords: `theme sky ${keywords}`,
-    action: () => applySkyMode(mode, true),
+    action: () => turnSky(mode),
   });
 
   const QUICK_ACTIONS: SearchItem[] = [
@@ -127,6 +127,45 @@ const experiments = (await getCollection('projects')).length;
   /** What each kind of result is called on the sign. */
   const KIND: Record<string, string> = { Room: 'Page', Lab: 'Experiment', Archive: 'Old post', Action: 'Sky' };
 
+  /* Every result has something round beside it, like the O's in the giant words. */
+  const ROUND = {
+    texas: '/images/rounds/earth-texas.webp',
+    sun: '/images/rounds/sun.webp',
+    moon: '/images/rounds/moon.webp',
+    tire: '/images/rounds/tire.webp',
+    clock: '/images/rounds/clock.webp',
+    latte: '/images/coffee/discs/latte-rosetta-doorway-96.webp',
+    lens: '/images/lab/lens.webp',
+    drawing: '/images/cutouts/o-strawberry.webp',
+    tom: '/images/cutouts/o-tom.webp',
+  } as const;
+  /** Drawn in CSS: holo foil, a record and a firefly. */
+  type Look = keyof typeof ROUND | 'foil' | 'record' | 'firefly' | 'dusk';
+
+  const LOOKS: Record<string, Look> = {
+    'room-home': 'texas', 'room-sky-window': 'sun', 'room-now': 'tire', 'room-coffee': 'latte', 'room-pokemon': 'foil',
+    'room-art': 'drawing', 'room-projects': 'lens', 'room-archive': 'record', 'room-tweets': 'clock', 'room-game': 'moon',
+    'room-about': 'tom', 'act-sky-live': 'texas', 'act-sky-paper': 'sun', 'act-sky-golden': 'dusk', 'act-sky-night': 'moon',
+    'act-random-pokemon': 'foil', 'act-random-pip': 'lens', 'act-fireflies': 'firefly', 'archive-search': 'clock',
+  };
+  const SECTION_LOOKS: Record<string, Look> = { Lab: 'lens', Now: 'tire', 'Pokémon': 'foil', Art: 'drawing', Archive: 'record' };
+
+  function roundFor(item: SearchItem): HTMLSpanElement {
+    const look = LOOKS[item.id] ?? SECTION_LOOKS[item.section] ?? 'texas';
+    const round = document.createElement('span');
+    round.className = `cmd-palette__o cmd-palette__o--${look}`;
+    round.setAttribute('aria-hidden', 'true');
+    const src = ROUND[(look === 'dusk' ? 'sun' : look) as keyof typeof ROUND];
+    if (src) {
+      const img = document.createElement('img');
+      img.src = src;
+      img.alt = '';
+      img.decoding = 'async';
+      round.appendChild(img);
+    }
+    return round;
+  }
+
   /** The tweets have their own index, so offer to look there too. */
   const inArchive = (words: string): SearchItem => ({
     id: 'archive-search',
@@ -162,7 +201,7 @@ const experiments = (await getCollection('projects')).length;
   }
 
   function scoreItem(item: SearchItem, tokens: string[]): number {
-    if (tokens.length === 0) return item.section === 'Room' || item.section === 'Action' ? 10 : 0;
+    if (tokens.length === 0) return item.section === 'Room' || item.section === 'Action' || item.section === 'Surprise' ? 10 : 0;
     const title = item.title.toLowerCase();
     const summary = item.summary.toLowerCase();
     const keywords = item.keywords.toLowerCase();
@@ -201,6 +240,10 @@ const experiments = (await getCollection('projects')).length;
       if (!list || !meta) return;
       list.replaceChildren();
       const words = input?.value.trim();
+      // Before anything is typed, every place at once, in two columns.
+      list.classList.toggle('is-board', !words);
+      list.style.setProperty('--rows', String(Math.ceil(results.length / 2)));
+      list.scrollTop = 0;
       const found = results.filter((item) => item.id !== 'archive-search').length;
       meta.textContent = !words
         ? 'Every page, and the sky'
@@ -227,7 +270,7 @@ const experiments = (await getCollection('projects')).length;
         kind.className = 'cmd-palette__kind';
         kind.textContent = KIND[item.section] ?? item.section;
 
-        li.append(words, kind);
+        li.append(roundFor(item), words, kind);
         li.addEventListener('click', () => activate(idx));
         li.addEventListener('mouseenter', () => {
           selected = idx;
@@ -368,6 +411,7 @@ const experiments = (await getCollection('projects')).length;
   .cmd-palette::backdrop { background: rgba(9, 12, 36, 0.62); }
 
   .cmd-palette__box {
+    width: 100%;
     --inset: 0.28rem;
     --rule: 0.24rem;
     display: flex;
@@ -405,21 +449,61 @@ const experiments = (await getCollection('projects')).length;
   .cmd-palette__item {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.62rem 0.7rem 0.46rem;
+    gap: 0.75rem;
+    padding: 0.5rem 0.7rem 0.4rem 0.5rem;
     border-radius: 0.5rem;
     line-height: 1.22;
     cursor: pointer;
   }
 
   .cmd-palette__item.is-active { color: var(--sign-black); background: var(--sign-yellow); }
-  .cmd-palette__copy { min-width: 0; }
+  .cmd-palette__copy { flex: 1; min-width: 0; }
   .cmd-palette__copy :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cmd-palette__copy strong { font-size: 1.16rem; font-weight: 750; }
   .cmd-palette__copy small { font-size: 0.95rem; }
   .cmd-palette__kind { flex: none; font-size: 0.95rem; font-weight: 700; }
 
+  .cmd-palette__o {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 2.6rem;
+    height: 2.6rem;
+    margin-top: -0.1rem;
+    padding: 0.16rem;
+    background: var(--giant-face, #FFF8E6);
+    border-radius: 50%;
+    box-shadow: 0.08rem 0.14rem 0 rgba(8, 10, 24, 0.45);
+    transition: rotate 450ms cubic-bezier(0.34, 1.8, 0.5, 1), scale 450ms cubic-bezier(0.34, 1.8, 0.5, 1);
+  }
+  .cmd-palette__item.is-active .cmd-palette__o { rotate: 24deg; scale: 1.1; }
+  .cmd-palette__o img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; background: #14183A; }
+  .cmd-palette__o--drawing img, .cmd-palette__o--tom img { background: #fff; }
+  .cmd-palette__o--dusk img { filter: sepia(0.5) saturate(2.6) hue-rotate(-22deg) brightness(0.92); }
+  .cmd-palette__o:is(.cmd-palette__o--foil, .cmd-palette__o--record, .cmd-palette__o--firefly)::before { content: ""; position: absolute; inset: 0.16rem; border-radius: 50%; }
+  .cmd-palette__o--foil::before { background: radial-gradient(circle at 30% 26%, #fff, transparent 36%), conic-gradient(from 70deg, #C9D3E6, #FF9ED2, #FFE08A, #A9F3C6, #8AD2FF, #C4AEFF, #C9D3E6); }
+  .cmd-palette__o--record::before { background: radial-gradient(circle, #14161F 0 7%, #F1B12B 8% 12%, #C4302B 13% 36%, transparent 37%), repeating-radial-gradient(circle, #1B1A24 0 1px, #34323F 1.5px 2px); }
+  .cmd-palette__o--firefly::before { background: radial-gradient(circle, #FFFCE0 0 12%, #E8F476 24%, rgba(232, 244, 118, 0.2) 44%, transparent 60%), #14183A; }
+  @media (prefers-reduced-motion: reduce) { .cmd-palette__o { transition: none; } }
+
+  .cmd-palette__list.is-board { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); align-content: start; column-gap: 0.4rem; }
+  .is-board .cmd-palette__item { min-height: 3.1rem; padding-block: 0.3rem 0.2rem; }
+  .is-board .cmd-palette__copy strong { font-size: 1.04rem; line-height: 1.14; white-space: normal; }
+  .is-board .cmd-palette__copy small, .is-board .cmd-palette__kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .is-board .cmd-palette__item { position: relative; }
+
   .cmd-palette__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 1rem; margin: 0.6rem 0.85rem 0.2rem; font-size: 0.92rem; }
-  @media (max-width: 640px) { .cmd-palette__foot { display: none; } .cmd-palette__box { padding-bottom: 1rem; } }
+  @media (max-width: 640px) {
+    .cmd-palette__foot { display: none; }
+    .cmd-palette__box { padding: 1.1rem 0.45rem 0.9rem; }
+    .cmd-palette__list { padding-inline: 0.3rem; }
+    .cmd-palette__item { position: relative; gap: 0.6rem; }
+    .cmd-palette__o { width: 2.3rem; height: 2.3rem; }
+    /* The round picture says what kind it is; the words get the room. */
+    .cmd-palette__kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .cmd-palette__copy :is(strong, small) { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .is-board .cmd-palette__item { gap: 0.5rem; padding-inline: 0.35rem; }
+    .is-board .cmd-palette__copy strong { font-size: 0.95rem; }
+    .is-board .cmd-palette__o { width: 2rem; height: 2rem; }
+  }
 </style>

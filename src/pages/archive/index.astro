@@ -4,7 +4,8 @@ import Layout from '../../layouts/Layout.astro';
 import Place from '../../components/Place.astro';
 import RoadShield from '../../components/RoadShield.astro';
 import { TWEET_TOTAL } from '../../data/roads';
-import { getNotebooks, inPile, shortDate } from '../../lib/notebooks';
+import { coverColor, getNotebooks, inPile, shortDate } from '../../lib/notebooks';
+import { opening } from '../../lib/notes';
 
 const posts = await getNotebooks();
 const newest = posts[0];
@@ -20,9 +21,9 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   imageAlt="Tom of the Past in giant letters over downtown Breckenridge at dusk, with a clock and a record for its O's."
 >
   <article data-vault>
-    <Place place="town" title="Tom of the Past" lines={['Tom of', 'the Past']} rounds={[{ kind: 'clock' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.225} yPhone={0.165} rise={0.8} risePhone={0.8} height="full">
+    <Place place="town" title="Tom of the Past" lines={['Tom of', 'the Past']} rounds={[{ kind: 'clock' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.14} yPhone={0.14} rise={0.8} risePhone={0.8} height="full">
       <Fragment slot="ground">
-        <RoadShield number={TWEET_TOTAL} words={['TEXAS', '']} plate="OLD TWEETS" x={0.2} y={0.94} post={5.4} />
+        <RoadShield number={TWEET_TOTAL} words={['TEXAS', '']} plate="OLD TWEETS" x={0.2} y={0.87} post={4.6} />
         <span class="reversing" aria-hidden="true"><img src="/images/rounds/car.webp" alt="" width="720" height="259" /><i></i><i></i></span>
       </Fragment>
     </Place>
@@ -36,9 +37,19 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
           <input id="vault-search" type="search" class="field" placeholder="Search tweets and blog posts" autocomplete="off" data-vault-search />
           <p class="desk__status" role="status" data-vault-status></p>
         </div>
-        <ul class="hits" data-vault-results></ul>
       </section>
     </div>
+
+    {/* What the search turns up is laid out on the table. */}
+    <section class="tabletop full-bleed found" aria-label="Search results" data-vault-table hidden>
+      <span class="place__edge place__edge--top" aria-hidden="true"></span>
+      <div class="site-container">
+        <ul class="found__posts" data-vault-posts></ul>
+        <ol class="years" data-vault-results></ol>
+        <button type="button" class="btn btn--white found__more" data-vault-more hidden></button>
+      </div>
+      <span class="place__edge" aria-hidden="true"></span>
+    </section>
 
     <a class="stargaze full-bleed" href="/archive/tweets">
       <span class="stargaze__sky" aria-hidden="true"></span>
@@ -62,13 +73,22 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
               <button type="button" class="tab" data-pile-year={String(year)} aria-pressed="false">{year} <small>{posts.filter((p) => yearOf(p.data.date) === year).length}</small></button>
             ))}
           </div>
+          {/* The book under the pointer, opened here. The same link as its spine, so it stays out of the tab order. */}
+          <div class="peek" aria-hidden="true">
+            {posts.map((post, i) => (
+              <a class="peek__one" href={`/archive/blog/${post.id}`} tabindex="-1" data-peek={post.id} hidden={i !== 0}>
+                <span class="peek__cover" style={`--cover:${coverColor(i)}`}><span class="peek__label">{post.data.title}</span></span>
+                <span class="peek__page">{opening(post.body, 110)}</span>
+              </a>
+            ))}
+          </div>
         </div>
         <ul class="pile">
           {posts.map((post, i) => (
-            <li data-book-year={String(yearOf(post.data.date))} style={inPile(i)}>
+            <li data-book-year={String(yearOf(post.data.date))} data-book={post.id} class:list={[i === 0 && 'is-out']} style={inPile(i)}>
               <a href={`/archive/blog/${post.id}`}>
                 <span class="pile__title" transition:name={`blog-title-${post.id}`}>{post.data.title}</span>
-                <time datetime={post.data.date.toISOString().slice(0, 10)}>{shortDate(post.data.date)}</time>
+                <time datetime={post.data.date.toISOString().slice(0, 10)}>{shortDate(post.data.date).split(', ')[0]}<span class="pile__comma">,</span> <span class="pile__year">{post.data.date.getUTCFullYear()}</span></time>
               </a>
             </li>
           ))}
@@ -89,6 +109,26 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
     page = new AbortController();
     mountVault(root, page.signal);
 
+    // Point at a spine, or tab to it, and that book comes out of the pile.
+    const books = [...root.querySelectorAll<HTMLElement>('[data-book]')];
+    const peeks = root.querySelectorAll<HTMLElement>('[data-peek]');
+    const pull = (book: HTMLElement) => {
+      books.forEach((other) => other.classList.toggle('is-out', other === book));
+      peeks.forEach((peek) => { peek.hidden = peek.dataset.peek !== book.dataset.book; });
+    };
+    for (const book of books) {
+      book.addEventListener('pointerenter', () => pull(book), { signal: page.signal });
+      book.addEventListener('focusin', () => pull(book), { signal: page.signal });
+    }
+    for (const tab of root.querySelectorAll('[data-pile-year]')) {
+      // After the pile has been sorted: keep a book that is still in it.
+      tab.addEventListener('click', () => requestAnimationFrame(() => {
+        if (books.some((book) => !book.hidden && book.classList.contains('is-out'))) return;
+        const first = books.find((book) => !book.hidden);
+        if (first) pull(first);
+      }), { signal: page.signal });
+    }
+
     // The site search hands words over in the address: /archive?q=latte
     const words = new URLSearchParams(location.search).get('q');
     const box = root.querySelector<HTMLInputElement>('[data-vault-search]');
@@ -102,7 +142,7 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
 
 <style>
   /* Everything here runs backwards. The car, too. */
-  .reversing { position: absolute; z-index: 2; bottom: 5.2%; left: 0; width: 15.5%; animation: reversing 46s linear infinite; }
+  .reversing { position: absolute; z-index: 2; bottom: max(5.2%, calc(var(--ft) + var(--fh) - 100cqh + 0.9rem)); left: 0; width: 15.5%; animation: reversing 46s linear infinite; }
   .reversing img { position: relative; display: block; width: 100%; height: auto; }
   .reversing::before { content: ""; position: absolute; right: -3%; bottom: -7%; left: -3%; height: 24%; background: radial-gradient(closest-side, rgba(10, 8, 26, 0.7), rgba(10, 8, 26, 0)); }
   .reversing i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; animation: whirl 1.5s linear infinite; }
@@ -113,15 +153,21 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   .desk { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); gap: 1.5rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(2.5rem, 5vw, 4.5rem); }
   .desk .field { width: 100%; margin-top: 0.9rem; }
   .desk__status { min-height: 1.6em; margin-top: 0.7rem; color: var(--color-muted); }
-  .hits { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr)); gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
-  .hits:empty { display: none; }
-  .hits :global(li) { position: relative; padding: 0.95rem 1.1rem 0.8rem; background: var(--color-surface); border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--color-line); }
-  .hits :global(a) { font-size: 1.12rem; font-weight: 800; line-height: 1.2; }
-  .hits :global(a::after) { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-  .hits :global(li:hover) { box-shadow: 0 0 0 2px var(--color-accent); }
-  .hits :global(span) { display: block; color: var(--color-muted); font-size: 0.92rem; }
-  .hits :global(p) { margin-top: 0.35rem; line-height: 1.42; overflow-wrap: anywhere; }
-  .hits :global(mark) { padding: 0 0.12em; color: #14161F; background: #FFD24D; border-radius: 0.2em; }
+  /* ---- What turned up ---- */
+  .found { margin-top: clamp(2rem, 4vw, 3rem); padding-block: clamp(4rem, 7vw, 6rem); overflow: clip; }
+  .found[hidden], .found__more[hidden] { display: none; }
+  .found__more { margin-top: 2rem; }
+  .found__posts { display: flex; flex-wrap: wrap; align-items: start; gap: 1.6rem 1.8rem; margin: 0 0 3rem; padding: 0; list-style: none; }
+  .found__posts:empty { display: none; }
+  .found__posts :global(li) { position: relative; flex: 1 1 19rem; max-width: min(100%, 32rem); }
+  .found__posts :global(.ruled) { --line: 1.8rem; --m: 2.4rem; --head: 0.8; padding-bottom: calc(var(--line) * 0.8); padding-right: 1.1rem; font-size: 1.08rem; overflow-wrap: anywhere; }
+  .found__posts :global(a) { display: block; font: 680 1.5rem/var(--line) var(--font-hand); }
+  .found__posts :global(a::after) { content: ""; position: absolute; inset: 0; }
+  .found__posts :global(a:focus-visible) { outline: none; }
+  .found__posts :global(a:focus-visible::after) { outline: 4px solid var(--sign-yellow); }
+  .found__posts :global(small) { display: block; color: #8E2320; font: 560 0.95rem/var(--line) var(--font-hand); }
+  .found__posts :global(mark) { padding: 0 0.1em; color: inherit; background: rgba(255, 196, 0, 0.55); }
+  @media (hover: hover) { .found__posts :global(li:hover) { translate: 0 -0.2rem; } }
 
   /* ---- The way up to the stars ---- */
   .stargaze { position: relative; display: block; margin-top: clamp(3.5rem, 7vw, 6rem); overflow: clip; color: #F8EFDD; background: #0A0F2E; }
@@ -132,10 +178,12 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   .stargaze__words .lede { color: #D3D8F2; }
   .stargaze:hover .stargaze__sky { transform: scale(1.05); }
   .stargaze:hover .btn { transform: translateY(-2px) rotate(-0.6deg); }
-  .stargaze:focus-visible { outline: 4px solid var(--sign-yellow); outline-offset: -6px; }
+  /* Drawn over the sky, which would paint over an inset outline. */
+  .stargaze:focus-visible { outline: none; }
+  .stargaze:focus-visible::after { content: ""; position: absolute; z-index: 3; inset: 1.9rem 0.6rem; border: 4px solid var(--sign-yellow); border-radius: 0.6rem; pointer-events: none; }
 
   /* ---- A pile of composition books ---- */
-  .notebooks { display: grid; grid-template-columns: minmax(0, 0.62fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(4rem, 8vw, 7rem); }
+  .notebooks { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(4rem, 8vw, 7rem); }
   .notebooks__words { position: sticky; top: 7rem; }
   .notebooks__words p { max-width: 26rem; margin-top: 1rem; font-size: 1.14rem; line-height: 1.5; }
   .notebooks__years { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.4rem; }
@@ -152,21 +200,45 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   }
   .pile__title { padding: 0.36em 0.95em 0.26em; color: #2B2013; background: #FBF1D3; border-radius: 0.18em; box-shadow: inset 0 0 0 0.09em #FBF1D3, inset 0 0 0 0.15em rgba(43, 32, 19, 0.6); font: 600 1.2rem/1.15 var(--font-hand); }
   .pile time { flex: none; font-size: 0.95rem; font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0.92; }
-  .pile a:hover, .pile a:focus-visible { z-index: 1; translate: -1.6rem 0; }
+  .pile a:hover, .pile a:focus-visible, .pile .is-out a { z-index: 1; translate: -1.6rem 0; }
+
+  /* ---- The one pulled out: its cover, and how it starts ---- */
+  .peek { display: grid; margin-top: 2rem; }
+  .peek__one { display: flex; align-items: flex-start; color: #2B2013; }
+  .peek__one[hidden] { display: none; }
+  .peek__one:not([hidden]) { animation: pulled 380ms cubic-bezier(0.2, 1.1, 0.4, 1); }
+  @keyframes pulled { from { translate: 2.4rem 0; rotate: 2deg; opacity: 0; } }
+  .peek__cover {
+    position: relative; z-index: 1; flex: none; width: 46%; max-width: 14rem; aspect-ratio: 0.77; rotate: -3deg; border-radius: 0.3rem 0.9rem 0.9rem 0.3rem; background: var(--cover);
+    box-shadow: 1px 2px 0 1px #D9CDAF, 3px 4px 0 1px #6D6350, 0.9rem 1.2rem 1.6rem -0.3rem rgba(12, 8, 30, 0.55);
+  }
+  .peek__cover::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #F4ECDB; -webkit-mask: url("/images/desk/marble.webp") 0 0 / 13rem; mask: url("/images/desk/marble.webp") 0 0 / 13rem; }
+  .peek__cover::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 42%, rgba(20, 6, 20, 0.25)), linear-gradient(#191822, #191822) 0 0 / 13% 100% no-repeat; }
+  .peek__label { position: absolute; z-index: 1; top: 18%; right: 8%; left: 20%; min-height: 34%; display: grid; align-content: center; padding: 0.7rem 0.6rem; background: #FBF3DC; border-radius: 0.35rem; box-shadow: inset 0 0 0 0.18rem #FBF3DC, inset 0 0 0 0.25rem rgba(43, 32, 19, 0.7), 0 1px 3px rgba(0, 0, 0, 0.5); font: 620 1.1rem/1.15 var(--font-hand); text-align: center; overflow-wrap: anywhere; }
+  .peek__page {
+    --line: 1.7rem; flex: 1; min-width: 0; margin: 1.4rem 0 0 -0.6rem; padding: var(--line) 1.1rem var(--line) 1.6rem; rotate: 1.4deg; font: 500 1.06rem/var(--line) var(--font-hand); color: var(--page-ink);
+    background: linear-gradient(transparent calc(var(--line) - 1px), var(--page-rule) 0) 0 -0.35rem / 100% var(--line), var(--page);
+    box-shadow: 0.4rem 0.9rem 1.2rem -0.3rem rgba(12, 8, 30, 0.38);
+  }
   .pile::after { content: ""; display: block; height: 1rem; margin-top: 0.1rem; background: radial-gradient(closest-side, rgba(12, 8, 30, 0.42), transparent); }
 
   @media (max-width: 60rem) {
-    .desk, .notebooks { grid-template-columns: 1fr; }
+    .desk, .notebooks { grid-template-columns: minmax(0, 1fr); }
     .notebooks__words { position: static; }
+    .peek { display: none; }
+    .pile .is-out a:not(:hover, :focus-visible) { translate: none; }
   }
+  @media (max-height: 50rem) { .notebooks__words { position: static; } }
   @media (max-width: 40rem) {
     .stargaze__sky { background-image: url("/images/archive/tweet-sky-m.webp"); background-position: 12% 0; }
     .stargaze__sky::after { background: linear-gradient(rgba(8, 12, 38, 0.1), rgba(8, 12, 38, 0.86) 45%); }
     .stargaze__words { padding-top: 13rem; justify-content: stretch; }
     .reversing { width: 11%; }
-    .pile a { padding-left: 0.7rem; padding-right: 0.8rem; gap: 0.6rem; }
-    .pile__title { font-size: 1.06rem; }
-    .pile time { font-size: 0.86rem; }
+    .pile li { padding-right: calc(var(--out) * 0.3); padding-left: calc(var(--in) * 0.3); }
+    .pile a { padding-left: 0.6rem; padding-right: 0.7rem; gap: 0.5rem; }
+    .pile__title { font-size: 1.05rem; text-wrap: balance; }
+    .pile__comma { display: none; }
+    .pile time { display: grid; justify-items: end; font-size: 0.875rem; line-height: 1.2; white-space: nowrap; }
     .pile a:hover { translate: none; }
   }
 </style>

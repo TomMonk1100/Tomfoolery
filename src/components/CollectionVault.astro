@@ -1,6 +1,8 @@
 ---
 import vault from '../data/collection-vault.json';
 import cardImagesData from '../data/card-images.json';
+import CardFace from './CardFace.astro';
+import FavoritePulls from './FavoritePulls.astro';
 
 interface VaultCard {
   category: string;
@@ -119,29 +121,7 @@ const clientPayload = JSON.stringify({
 ---
 
 <section class="vault-gallery vault" id="card-vault" aria-labelledby="vault-gallery-heading">
-  {displayHits.length > 0 && (
-    <div class="hits">
-      <div class="hits__words">
-        <h2 class="giant giant--l">Favorite pulls</h2>
-        <p class="lede">Eight of the best hits so far. Take a closer look, or let the pile pick one.</p>
-        <button type="button" class="btn btn--orange" data-vault-random>Rip a random card</button>
-      </div>
-      <div class="hits__fan" style={`--n:${displayHits.length}`}>
-        {displayHits.map((card, i) => (
-          <button
-            type="button"
-            class="hits__card"
-            style={`--i:${i}`}
-            data-hit-set={card.set}
-            data-hit-num={card.number}
-            title={`${card.name}, ${card.set}`}
-          >
-            <img src={card.img} alt={`${card.name} (${card.set})`} loading="lazy" decoding="async" />
-          </button>
-        ))}
-      </div>
-    </div>
-  )}
+  {displayHits.length > 0 && <FavoritePulls hits={displayHits} total={vault.totalCards} />}
 
   <div class="binder" data-binder-stage>
     <div class="binder__bar">
@@ -154,13 +134,19 @@ const clientPayload = JSON.stringify({
         <button type="button" class="binder__btn" data-stage-all-toggle>Show all</button>
         <div class="binder__pager" data-stage-pager>
           <button type="button" class="binder__btn" data-stage-prev aria-label="Previous binder page">←</button>
-          <span data-stage-page-label>Page 1</span>
+          <span data-stage-page-label aria-live="polite">Page 1</span>
           <button type="button" class="binder__btn" data-stage-next aria-label="Next binder page">→</button>
         </div>
       </div>
     </div>
     <div class="binder__pages" data-stage-grid></div>
+    <button type="button" class="binder__btn binder__back" data-stage-shelf>Back to the shelf</button>
   </div>
+
+  <noscript>
+    <style is:inline>.vault .binder, .vault .shelf { display: none !important; }</style>
+    <p class="lede">The binders need JavaScript to open.</p>
+  </noscript>
 
   <div class="shelf">
     <div class="shelf__head">
@@ -187,7 +173,7 @@ const clientPayload = JSON.stringify({
   <dialog class="card-box" data-card-lightbox aria-label="Card details">
     <button type="button" class="btn btn--red card-box__close" data-lightbox-close aria-label="Close">Close</button>
     <div class="card-box__shell">
-      <div class="card-box__art" data-lightbox-art></div>
+      <div class="card-box__stage"><div class="card-box__art" data-lightbox-art></div></div>
       <div class="card-box__info">
         <p class="card-box__set" data-lightbox-set></p>
         <h3 data-lightbox-name></h3>
@@ -206,6 +192,9 @@ const clientPayload = JSON.stringify({
 </section>
 
 <script>
+  import { cardFace } from '../scripts/card-face';
+  import { tilt } from '../scripts/tilt';
+
   interface CompactCard {
     n: string;
     num: string;
@@ -231,7 +220,6 @@ const clientPayload = JSON.stringify({
   let cleanupVault: (() => void) | null = null;
   let vaultBound = false;
 
-  const PAGE_SIZE = 18;
 
   function toHiRes(url: string): string {
     return url && url.endsWith('.png') && !url.endsWith('_hires.png')
@@ -252,17 +240,13 @@ const clientPayload = JSON.stringify({
     return /holo|illustration|hyper|ultra|shiny|double rare|secret/i.test(`${v} ${r}`);
   }
 
-  function makeFallbackSleeve(card: CompactCard, setName: string): HTMLElement {
-    const el = document.createElement('div');
-    el.className = 'pocket__plain';
-    const numSpan = document.createElement('span');
-    numSpan.textContent = card.num ? `#${card.num}` : 'SEALED';
-    const nameEl = document.createElement('strong');
-    nameEl.textContent = card.n;
-    const setSpan = document.createElement('span');
-    setSpan.textContent = setName;
-    el.append(numSpan, nameEl, setSpan);
-    return el;
+  /** What makes one copy differ from another with the same name and number. */
+  function variantTag(v: string): string {
+    if (/master ball/i.test(v)) return 'Master Ball';
+    if (/poke ?ball/i.test(v)) return 'Poké Ball';
+    if (/reverse/i.test(v)) return 'Reverse';
+    if (/1st edition/i.test(v)) return '1st ed.';
+    return '';
   }
 
   function setupVault(): void {
@@ -285,8 +269,8 @@ const clientPayload = JSON.stringify({
     const searchInput = root?.querySelector<HTMLInputElement>('[data-vault-search]');
     const statusEl = root?.querySelector<HTMLElement>('[data-vault-status]');
     const filterButtons = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-shelf-filter]') ?? []);
-    const randomBtns = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-vault-random], [data-lightbox-random]') ?? []);
-    const hitButtons = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-hit-set]') ?? []);
+    const randomBtns = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-lightbox-random]') ?? []);
+    const shelfBack = root?.querySelector<HTMLButtonElement>('[data-stage-shelf]');
     const lightbox = root?.querySelector<HTMLDialogElement>('[data-card-lightbox]');
 
     if (!root || !payloadEl || !stageGrid || !shelfGrid) return;
@@ -304,7 +288,12 @@ const clientPayload = JSON.stringify({
     let showAllInStage = false;
     let lightboxCards: Array<{ setName: string; card: CompactCard }> = [];
     let lightboxIdx = 0;
+    let books: HTMLButtonElement[] = [];
+    let shelfWidth = 0;
     let lightboxTrigger: HTMLElement | null = null;
+    // Two pages of nine where there is room for a spread, one page on a phone.
+    const spreadWidth = matchMedia('(min-width: 900px)');
+    const pageSize = () => (spreadWidth.matches ? 18 : 9);
     const closeBtn = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-close]');
     const lbPrev = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-prev]');
     const lbNext = lightbox?.querySelector<HTMLButtonElement>('[data-lightbox-next]');
@@ -345,29 +334,18 @@ const clientPayload = JSON.stringify({
       if (counterEl) counterEl.textContent = `${lightboxIdx + 1} / ${lightboxCards.length}`;
 
       if (artBox) {
-        artBox.innerHTML = '';
-        if (item.card.img) {
-          const img = document.createElement('img');
-          img.src = toHiRes(item.card.img);
-          img.alt = `${item.card.n} (${item.setName})`;
-          img.onerror = () => {
-            if (img.src !== item.card.img) img.src = item.card.img;
-            else {
-              artBox.innerHTML = '';
-              artBox.append(makeFallbackSleeve(item.card, item.setName));
-            }
-          };
-          artBox.append(img);
-        } else {
-          artBox.append(makeFallbackSleeve(item.card, item.setName));
-        }
+        const img = item.card.img;
+        artBox.replaceChildren(
+          cardFace({ name: item.card.n, num: item.card.num, src: img, hiRes: img ? toHiRes(img) : undefined, lazy: false }),
+          Object.assign(document.createElement('span'), { className: 'foil' })
+        );
       }
 
       if (factsEl) {
         factsEl.replaceChildren();
         const rows: Array<[string, string]> = [
           ['Card #', item.card.num || 'Sealed'],
-          ['Rarity', item.card.r || '—'],
+          ['Rarity', item.card.r || 'Unlisted'],
           ['Variant', item.card.v || 'Normal'],
           ['Condition', item.card.c || 'Near Mint'],
           ['Grade', item.card.g || 'Ungraded'],
@@ -426,13 +404,13 @@ const clientPayload = JSON.stringify({
         }
       }
 
-      const totalPages = Math.max(1, Math.ceil(displayCards.length / PAGE_SIZE));
+      const totalPages = Math.max(1, Math.ceil(displayCards.length / pageSize()));
       if (page >= totalPages) page = totalPages - 1;
       if (page < 0) page = 0;
 
       const slice = showAllInStage
         ? displayCards
-        : displayCards.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+        : displayCards.slice(page * pageSize(), (page + 1) * pageSize());
 
       if (stageCounts) stageCounts.textContent = `${displayCards.length} ${displayCards.length === 1 ? 'card' : 'cards'}`;
       if (stagePageLabel) stagePageLabel.textContent = `Page ${page + 1} of ${totalPages}`;
@@ -446,29 +424,21 @@ const clientPayload = JSON.stringify({
 
       stageGrid.innerHTML = '';
       const frag = document.createDocumentFragment();
-      const baseOffset = showAllInStage ? 0 : page * PAGE_SIZE;
+      const baseOffset = showAllInStage ? 0 : page * pageSize();
 
       slice.forEach((entry, i) => {
         const { setName, card } = entry;
         const pocket = document.createElement('button');
         pocket.type = 'button';
         pocket.className = 'pocket' + (isHolo(card.v, card.r) ? ' is-holo' : '');
-        pocket.setAttribute('aria-label', `${card.n}${card.num ? `, number ${card.num}` : ''}, ${setName}${card.q > 1 ? `, ${card.q} copies` : ''}`);
+        pocket.setAttribute('aria-label', `${card.n}${card.num ? `, number ${card.num}` : ''}${variantTag(card.v) ? `, ${card.v}` : ''}, ${setName}${card.q > 1 ? `, ${card.q} copies` : ''}`);
+        pocket.style.setProperty('--n', String(i % 18));
         // Nine to a page, two pages to a spread, the way a real binder fills up.
-        pocket.style.setProperty('--col', String((i % 3) + (i % PAGE_SIZE >= 9 ? 5 : 1)));
+        pocket.style.setProperty('--col', String((i % 3) + (i % 18 >= 9 ? 5 : 1)));
         pocket.style.setProperty('--row', String(Math.floor((i % 9) / 3) + 1));
 
-        if (card.img) {
-          const img = document.createElement('img');
-          img.src = card.img;
-          img.alt = '';
-          img.loading = 'lazy';
-          img.decoding = 'async';
-          img.onerror = () => img.replaceWith(makeFallbackSleeve(card, setName));
-          pocket.append(img);
-        } else {
-          pocket.append(makeFallbackSleeve(card, setName));
-        }
+        const sleeve = cardFace({ name: card.n, num: card.num, src: card.img });
+        pocket.append(sleeve);
 
         if (card.q > 1) {
           const qty = document.createElement('span');
@@ -477,13 +447,21 @@ const clientPayload = JSON.stringify({
           pocket.append(qty);
         }
 
+        const tag = variantTag(card.v);
+        if (tag) {
+          const label = document.createElement('span');
+          label.className = 'pocket__variant';
+          label.textContent = tag;
+          pocket.append(label);
+        }
+
         pocket.addEventListener('click', () => openLightbox(displayCards, baseOffset + i));
         frag.append(pocket);
       });
 
       // The rest of the spread is still sleeves, just empty ones.
       if (!showAllInStage && slice.length > 0) {
-        for (let i = slice.length; i < PAGE_SIZE; i += 1) {
+        for (let i = slice.length; i < pageSize(); i += 1) {
           const gap = document.createElement('span');
           gap.className = 'pocket pocket--empty';
           gap.setAttribute('aria-hidden', 'true');
@@ -494,13 +472,43 @@ const clientPayload = JSON.stringify({
       }
 
       if (slice.length === 0) {
-        const empty = document.createElement('p');
+        // A spread of empty sleeves with a slip laid on it.
+        for (let i = 0; i < pageSize(); i += 1) {
+          const gap = document.createElement('span');
+          gap.className = 'pocket pocket--empty';
+          gap.setAttribute('aria-hidden', 'true');
+          gap.style.setProperty('--col', String((i % 3) + (i >= 9 ? 5 : 1)));
+          gap.style.setProperty('--row', String(Math.floor((i % 9) / 3) + 1));
+          frag.append(gap);
+        }
+        const empty = document.createElement('div');
         empty.className = 'binder__empty';
-        empty.textContent = 'Nothing in the binders matches that.';
+        const words = document.createElement('p');
+        words.textContent = 'No card like that in here. Try one of these.';
+        empty.append(words);
+        for (const term of ['Pikachu', 'Slowpoke', '151']) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'binder__btn';
+          button.textContent = term;
+          button.addEventListener('click', () => {
+            if (!searchInput) return;
+            searchInput.value = term;
+            searchInput.focus();
+            runSearch();
+          });
+          empty.append(button);
+        }
         frag.append(empty);
       }
 
-      stageGrid.classList.toggle('is-spread', !showAllInStage && slice.length > 0);
+      if (stageCounts && q && displayCards.length > 0) {
+        const inSets = new Set(displayCards.map((entry) => entry.setName)).size;
+        stageCounts.textContent += ` in ${inSets} ${inSets === 1 ? 'set' : 'sets'}`;
+      }
+
+      stageGrid.classList.toggle('is-spread', !showAllInStage);
+      stageGrid.classList.toggle('is-all', showAllInStage);
       stageGrid.append(frag);
     }
 
@@ -531,66 +539,245 @@ const clientPayload = JSON.stringify({
         mew: '. Mythical pull energy detected.',
       };
       if (statusEl) {
-        statusEl.textContent = `${list.length} on the shelf${easterNotes[q] || ''}`;
+        statusEl.textContent = `${list.length || 'Nothing'} on the shelf${easterNotes[q] || ''}`;
       }
+      shelfGrid.hidden = list.length === 0;
 
-      shelfGrid.innerHTML = '';
-      const frag = document.createDocumentFragment();
-
-      for (const s of list) {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'spine' + (s.name === activeSetName && !q && activeFilter !== 'hits' ? ' is-selected' : '');
-        card.dataset.badge = s.badge ?? '';
-        card.setAttribute('aria-label', `${s.name}, ${s.totalQty === 1 ? '1 card' : `${s.totalQty} cards, ${s.uniqueCount} unique`}${s.badge === 'complete' ? ', finished' : s.badge === 'active' ? ', working on it' : ''}`);
-        card.style.setProperty('--dye', s.badge === 'active' ? '#1C2B6B' : s.badge === 'complete' ? '#97211C' : SPINE_DYES[hash(s.name) % SPINE_DYES.length]);
-        card.style.setProperty('--thick', String(Math.min(6.4, 2.5 + Math.sqrt(s.totalQty) * 0.24)));
-        card.style.setProperty('--tall', String(14 + (hash(`${s.name}!`) % 5) * 0.45));
-
-        const nameEl = document.createElement('strong');
-        nameEl.textContent = s.name;
-        const countEl = document.createElement('span');
-        countEl.className = 'spine__count';
-        countEl.textContent = s.totalQty.toLocaleString();
-        card.append(nameEl, countEl);
-
-        // Point at a binder and its best cards peek out of the top.
-        const peek = () => {
-          if (card.querySelector('.spine__fan') || s.previews.length === 0) return;
-          const fan = document.createElement('span');
-          fan.className = 'spine__fan';
-          s.previews.forEach((src, i) => {
-            const img = document.createElement('img');
-            img.src = src;
-            img.alt = '';
-            img.decoding = 'async';
-            img.style.setProperty('--i', String(i));
-            img.onerror = () => img.remove();
-            fan.append(img);
-          });
-          card.prepend(fan);
-        };
-        card.addEventListener('pointerenter', peek);
-        card.addEventListener('focus', peek);
-
-        card.addEventListener('click', () => {
-          activeSetName = s.name;
-          if (activeFilter === 'hits') activeFilter = 'major';
-          syncFilterPills();
-          if (searchInput) searchInput.value = '';
-          page = 0;
-          showAllInStage = false;
-          renderStage();
-          renderShelf();
-          stageEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-        frag.append(card);
-      }
-
-      shelfGrid.append(frag);
+      books = list.map((s) => {
+        let book = made.get(s.name);
+        if (!book) made.set(s.name, (book = makeBook(s)));
+        book.classList.toggle('is-selected', s.name === activeSetName && !q && activeFilter !== 'hits');
+        return book;
+      });
+      // Typing often leaves the same books standing; then there is nothing to move.
+      const standing = list.map((s) => s.name).join('|');
+      if (standing !== dealt) arrange();
+      dealt = standing;
     }
 
-    const onRandomPull = () => {
+    const made = new Map<string, HTMLButtonElement>();
+    let dealt = '';
+
+    function makeBook(s: SetGroup): HTMLButtonElement {
+      const book = document.createElement('button');
+      book.type = 'button';
+      book.className = 'spine';
+      book.dataset.badge = s.badge ?? '';
+      book.setAttribute('aria-label', `${s.name}, ${s.totalQty === 1 ? '1 card' : `${s.totalQty} cards, ${s.uniqueCount} unique`}${s.badge === 'complete' ? ', finished' : s.badge === 'active' ? ', working on it' : ''}`);
+      book.style.setProperty('--dye', s.badge === 'active' ? '#1C2B6B' : s.badge === 'complete' ? '#97211C' : SPINE_DYES[hash(s.name) % SPINE_DYES.length]);
+      // A long title runs to two lines, so its book has to be thick enough for both.
+      const thick = Math.min(5.6, 2.6 + Math.sqrt(s.totalQty) * 0.2);
+      book.style.setProperty('--thick', String(s.name.length > 24 ? Math.max(3.4, thick) : thick));
+      book.style.setProperty('--tall', String(15.4 + (hash(`${s.name}!`) % 5) * 0.4));
+
+      const nameEl = document.createElement('strong');
+      nameEl.textContent = s.name;
+      const countEl = document.createElement('span');
+      countEl.className = 'spine__count';
+      countEl.textContent = s.totalQty.toLocaleString();
+      book.append(nameEl, countEl);
+
+      // Point at a binder and its best cards peek out of the top.
+      const peek = () => {
+        if (book.querySelector('.spine__fan') || s.previews.length === 0) return;
+        const fan = document.createElement('span');
+        fan.className = 'spine__fan';
+        s.previews.forEach((src, i) => {
+          const face = cardFace({ src, lazy: false });
+          face.style.setProperty('--i', String(i));
+          fan.append(face);
+        });
+        book.prepend(fan);
+      };
+      book.addEventListener('pointerenter', peek);
+      book.addEventListener('focus', peek);
+
+      book.addEventListener('click', (event) => {
+        activeSetName = s.name;
+        if (activeFilter === 'hits') activeFilter = 'major';
+        syncFilterPills();
+        if (searchInput) searchInput.value = '';
+        openStage();
+        // From the keyboard, follow the page up to the binder that just opened.
+        if (event.detail === 0) stageGrid?.querySelector<HTMLElement>('button.pocket')?.focus({ preventScroll: true });
+      });
+      return book;
+    }
+
+    /** Share the books out so every plank is about as full as the next. */
+    function arrange(): void {
+      if (!shelfGrid) return;
+      const focused = document.activeElement;
+      shelfWidth = shelfGrid.clientWidth;
+      // Measure the books standing loose, then deal them onto planks.
+      shelfGrid.replaceChildren(...books);
+      books.forEach((book) => book.classList.remove('is-leaning'));
+      const widths = books.map((book) => book.offsetWidth + 3);
+      // Each plank keeps room for two bookends and a book leaning.
+      const room = Math.max(160, shelfWidth - (shelfWidth < 640 ? 66 : 92));
+      const rows = balance(widths, room).map(([from, to]) => books.slice(from, to));
+
+      const end = () => {
+        const el = document.createElement('span');
+        el.className = 'shelf__end';
+        el.setAttribute('aria-hidden', 'true');
+        return el;
+      };
+      shelfGrid.replaceChildren(
+        ...rows.map((row, n) => {
+          const plank = document.createElement('div');
+          plank.className = 'shelf__row';
+          // Every other plank, the last book has slumped against its neighbour.
+          if (row.length > 2 && (n % 2 === 0 || n === rows.length - 1)) row[row.length - 1].classList.add('is-leaning');
+          plank.append(end(), ...row, end());
+          return plank;
+        })
+      );
+      if (focused instanceof HTMLElement && shelfGrid.contains(focused)) focused.focus({ preventScroll: true });
+    }
+
+    /** The fewest planks that will hold them, each about as full as the rest. */
+    function balance(widths: number[], room: number): Array<[number, number]> {
+      const sums = [0];
+      for (const w of widths) sums.push(sums[sums.length - 1] + w);
+      const n = widths.length;
+      let fewest = 0;
+      for (let i = 0, used = 0; i < n; i += 1) {
+        if (i === 0 || used + widths[i] > room) {
+          fewest += 1;
+          used = 0;
+        }
+        used += widths[i];
+      }
+      const aim = sums[n] / Math.max(1, fewest);
+      // cost[i]: the least unevenness that puts the first i books on p planks.
+      let cost = [0, ...widths.map(() => Infinity)];
+      const from: number[][] = [];
+      for (let p = 0; p < fewest; p += 1) {
+        const next = new Array<number>(n + 1).fill(Infinity);
+        const back = new Array<number>(n + 1).fill(0);
+        for (let i = 1; i <= n; i += 1) {
+          for (let j = i - 1; j >= 0; j -= 1) {
+            const used = sums[i] - sums[j];
+            if (used > room && i - j > 1) break;
+            const value = cost[j] + (used - aim) ** 2;
+            if (value < next[i]) {
+              next[i] = value;
+              back[i] = j;
+            }
+          }
+        }
+        cost = next;
+        from.push(back);
+      }
+      const rows: Array<[number, number]> = [];
+      for (let p = fewest - 1, i = n; p >= 0; p -= 1) {
+        rows.unshift([from[p][i], i]);
+        i = from[p][i];
+      }
+      return rows;
+    }
+
+    const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /** Turn to the first page of whatever is picked, and go to it. */
+    function openStage(): void {
+      page = 0;
+      showAllInStage = false;
+      renderStage();
+      renderShelf();
+      placeStage(false);
+      fanIn();
+      stageEl?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
+    }
+
+    function fanIn(): void {
+      if (!stageGrid) return;
+      stageGrid.classList.remove('is-turning');
+      void stageGrid.offsetWidth;
+      stageGrid.classList.add('is-turning');
+    }
+
+    /** One side of the turning leaf: copies of nine sleeves, laid where they were. */
+    function face(pockets: Element[], width: number, pad: string): HTMLDivElement {
+      const side = document.createElement('div');
+      side.className = 'leaf__face';
+      side.style.width = `${width}px`;
+      side.style.padding = pad;
+      side.append(...pockets.map((pocket) => pocket.cloneNode(true)));
+      return side;
+    }
+
+    /** Turn a page the way a binder does: the leaf swings over on the rings. */
+    function turn(by: 1 | -1): void {
+      if (!stageGrid || !stageNext || !stagePrev) return;
+      if (showAllInStage || (by > 0 ? stageNext.disabled : stagePrev.disabled)) return;
+      const focused = document.activeElement;
+      const at = focused instanceof HTMLElement && stageGrid.contains(focused) ? Array.from(stageGrid.children).indexOf(focused) : -1;
+      stageGrid.querySelectorAll('.leaf').forEach((leaf) => leaf.remove());
+      const old = Array.from(stageGrid.querySelectorAll<HTMLElement>(':scope > .pocket'));
+      page += by;
+      renderStage();
+      stageGrid.classList.remove('is-turning');
+      const fresh = Array.from(stageGrid.querySelectorAll<HTMLElement>(':scope > .pocket'));
+      if (at >= 0) (fresh[Math.min(at, fresh.length - 1)] as HTMLElement | undefined)?.focus({ preventScroll: true });
+      else if (focused === stageNext && stageNext.disabled) stagePrev.focus({ preventScroll: true });
+      else if (focused === stagePrev && stagePrev.disabled) stageNext.focus({ preventScroll: true });
+      if (still() || old.length < 9 || fresh.length < 9) return;
+
+      const spread = spreadWidth.matches && old.length === 18 && fresh.length === 18;
+      const pad = getComputedStyle(stageGrid).paddingTop;
+      const p = parseFloat(pad);
+      // Measured from the layout, so it does not matter what is mid-animation.
+      const width = fresh[2].offsetLeft + fresh[2].offsetWidth - fresh[0].offsetLeft + p * 2;
+      const leftAt = fresh[0].offsetLeft - p;
+      const rightAt = spread ? fresh[9].offsetLeft - p : leftAt;
+      const spine = stageGrid.clientWidth / 2;
+      const options: KeyframeAnimationOptions = { duration: spread ? 620 : 420, easing: 'cubic-bezier(0.45, 0.05, 0.3, 1)', fill: 'forwards' };
+
+      const sheet = (x: number) => {
+        const el = document.createElement('div');
+        el.className = 'leaf';
+        el.setAttribute('aria-hidden', 'true');
+        el.inert = true;
+        el.style.left = `${x}px`;
+        el.style.width = `${width}px`;
+        stageGrid.append(el);
+        return el;
+      };
+
+      let move: Animation;
+      if (spread) {
+        const from = by > 0 ? rightAt : leftAt;
+        const to = by > 0 ? leftAt : rightAt;
+        // The page it will land on stays as it was until the leaf arrives.
+        const under = sheet(to);
+        under.append(face(by > 0 ? old.slice(0, 9) : old.slice(9), width, pad));
+        const leaf = sheet(from);
+        leaf.style.transformOrigin = `${spine - from}px 50%`;
+        const back = face(by > 0 ? fresh.slice(0, 9) : fresh.slice(9), width, pad);
+        back.classList.add('leaf__face--back');
+        leaf.append(face(by > 0 ? old.slice(9) : old.slice(0, 9), width, pad), back);
+        move = leaf.animate([{ rotate: 'y 0deg' }, { rotate: `y ${by > 0 ? -180 : 180}deg` }], options);
+        move.finished.then(() => { leaf.remove(); under.remove(); }, () => {});
+      } else {
+        // One page: it lifts away to the left, or comes back down from there.
+        const under = by > 0 ? null : sheet(leftAt);
+        under?.append(face(old.slice(0, 9), width, pad));
+        const leaf = sheet(leftAt);
+        leaf.style.transformOrigin = '0 50%';
+        leaf.append(face(by > 0 ? old.slice(0, 9) : fresh.slice(0, 9), width, pad));
+        const flat = { rotate: 'y 0deg', opacity: 1 };
+        const up = { rotate: 'y -96deg', opacity: 0.4 };
+        move = leaf.animate(by > 0 ? [flat, up] : [up, flat], options);
+        move.finished.then(() => { leaf.remove(); under?.remove(); }, () => {});
+      }
+    }
+
+    const artEl = lightbox?.querySelector<HTMLElement>('[data-lightbox-art]');
+    const untilt = artEl ? tilt(artEl, 16) : undefined;
+
+    const pickCard = () => {
       const pool: Array<{ setName: string; card: CompactCard }> = [];
       const hits: Array<{ setName: string; card: CompactCard }> = [];
       for (const s of sets) {
@@ -602,40 +789,104 @@ const clientPayload = JSON.stringify({
         }
       }
       const chosen = hits.length > 0 && Math.random() < 0.7 ? hits : pool;
-      if (!chosen.length) return;
-      const pick = chosen[Math.floor(Math.random() * chosen.length)];
-      const setObj = sets.find((s) => s.name === pick.setName);
+      return chosen[Math.floor(Math.random() * chosen.length)];
+    };
+
+    const openCard = (setName: string, find: (card: CompactCard) => boolean) => {
+      const setObj = sets.find((s) => s.name === setName);
       if (!setObj) return;
       const items = setObj.cards.map((c) => ({ setName: setObj.name, card: c }));
-      const idx = Math.max(0, setObj.cards.indexOf(pick.card));
-      openLightbox(items, idx);
+      openLightbox(items, Math.max(0, setObj.cards.findIndex(find)));
     };
 
-    const artEl = lightbox?.querySelector<HTMLElement>('[data-lightbox-art]');
-    const onArtMove = (e: MouseEvent) => {
-      if (!artEl || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const rect = artEl.getBoundingClientRect();
-      const px = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
-      const py = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
-      artEl.style.transform = `perspective(820px) rotateX(${(-py * 16).toFixed(2)}deg) rotateY(${(px * 18).toFixed(2)}deg) scale(1.02)`;
-      artEl.style.setProperty('--glare-x', `${((px + 0.5) * 100).toFixed(1)}%`);
-      artEl.style.setProperty('--glare-y', `${((py + 0.5) * 100).toFixed(1)}%`);
-      artEl.classList.add('is-tilting');
-    };
-    const onArtLeave = () => {
-      if (!artEl) return;
-      artEl.style.transform = '';
-      artEl.classList.remove('is-tilting');
+    const onRandomPull = () => {
+      const pick = pickCard();
+      if (!pick) return;
+      openCard(pick.setName, (c) => c === pick.card);
+      // Turn the new one over.
+      if (artEl && !still()) artEl.animate([{ rotate: 'y 90deg', scale: 0.92 }, { rotate: 'y 0deg', scale: 1 }], { duration: 420, easing: 'cubic-bezier(0.34, 1.5, 0.5, 1)' });
     };
 
-    const onSearch = () => {
+    // The packet on the page asks for a card, and for a closer look.
+    const onPick = (e: Event) => {
+      const ask = (e as CustomEvent<{ card?: { set: string; num: string; name: string; img: string; r: string } }>).detail;
+      const pick = pickCard();
+      if (pick) ask.card = { set: pick.setName, num: pick.card.num, name: pick.card.n, img: pick.card.img, r: pick.card.r };
+    };
+    const onOpenCard = (e: Event) => {
+      const { set, num } = (e as CustomEvent<{ set: string; num: string }>).detail;
+      openCard(set, (c) => c.num === num);
+    };
+
+    const shelfEl = root.querySelector<HTMLElement>('.shelf');
+    const shelfFilters = root.querySelector<HTMLElement>('.shelf__filters');
+
+    /** While searching, the binder comes down under the search box to show what it found. */
+    function placeStage(searching: boolean): void {
+      if (!stageEl || !shelfEl || !shelfFilters || (stageEl.parentElement === shelfEl) === searching) return;
+      const before = searchInput?.getBoundingClientRect().top ?? 0;
+      if (searching) shelfFilters.after(stageEl);
+      else shelfEl.before(stageEl);
+      // Keep the search box exactly where it was under the reader's eyes.
+      if (document.activeElement === searchInput) {
+        window.scrollBy({ top: (searchInput?.getBoundingClientRect().top ?? 0) - before, behavior: 'instant' });
+      }
+    }
+
+    let searchFrame = 0;
+    function runSearch(): void {
+      cancelAnimationFrame(searchFrame);
+      searchFrame = 0;
       page = 0;
+      showAllInStage = false;
+      stageGrid?.classList.remove('is-turning');
       renderStage();
       renderShelf();
+      placeStage(Boolean(searchInput?.value.trim()));
+    }
+    // One redraw per frame, however fast the typing.
+    const onSearch = () => { searchFrame ||= requestAnimationFrame(runSearch); };
+    const onSearchKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') stageEl?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
     };
 
-    const onPrevPage = () => { page = Math.max(0, page - 1); renderStage(); };
-    const onNextPage = () => { page += 1; renderStage(); };
+    const onPrevPage = () => turn(-1);
+    const onNextPage = () => turn(1);
+
+    // A sideways swipe turns the page.
+    let swipeFrom: { x: number; y: number } | null = null;
+    let swiped = false;
+    const onSwipeStart = (e: PointerEvent) => {
+      swiped = false;
+      swipeFrom = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY };
+    };
+    const onSwipeMove = (e: PointerEvent) => {
+      if (!swipeFrom || showAllInStage) return;
+      const dx = e.clientX - swipeFrom.x;
+      if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(e.clientY - swipeFrom.y) * 1.4) return;
+      swipeFrom = null;
+      swiped = true;
+      turn(dx < 0 ? 1 : -1);
+    };
+    const onSwipeClick = (e: MouseEvent) => {
+      // A click from the keyboard (detail 0) is never the tail of a swipe.
+      if (!swiped || e.detail === 0) return;
+      swiped = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    stageGrid.addEventListener('pointerdown', onSwipeStart);
+    stageGrid.addEventListener('pointermove', onSwipeMove);
+    stageGrid.addEventListener('click', onSwipeClick, true);
+    const onToShelf = () => {
+      const book = shelfGrid.querySelector<HTMLElement>('.spine.is-selected');
+      (book ?? shelfGrid).scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' });
+      book?.focus({ preventScroll: true });
+    };
+    const onSpread = () => { page = 0; renderStage(); };
+    const sizer = new ResizeObserver(() => {
+      if (shelfGrid.clientWidth !== shelfWidth) arrange();
+    });
     const onAllToggle = () => { showAllInStage = !showAllInStage; renderStage(); };
 
     const onJump = (e: Event) => {
@@ -645,11 +896,7 @@ const clientPayload = JSON.stringify({
       if (searchInput) searchInput.value = '';
       if (activeFilter === 'hits') activeFilter = 'major';
       syncFilterPills();
-      page = 0;
-      showAllInStage = false;
-      renderStage();
-      renderShelf();
-      stageEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      openStage();
     };
 
     const filterHandlers: Array<() => void> = [];
@@ -659,26 +906,13 @@ const clientPayload = JSON.stringify({
         if (searchInput && searchInput.value) searchInput.value = '';
         syncFilterPills();
         page = 0;
+        showAllInStage = false;
         renderStage();
         renderShelf();
+        placeStage(false);
       };
       btn.addEventListener('click', h);
       filterHandlers.push(() => btn.removeEventListener('click', h));
-    }
-
-    const hitHandlers: Array<() => void> = [];
-    for (const btn of hitButtons) {
-      const h = () => {
-        const sName = btn.dataset.hitSet;
-        const num = btn.dataset.hitNum;
-        const setObj = sets.find((s) => s.name === sName);
-        if (!setObj) return;
-        const items = setObj.cards.map((c) => ({ setName: setObj.name, card: c }));
-        const idx = Math.max(0, setObj.cards.findIndex((c) => c.num === num));
-        openLightbox(items, idx);
-      };
-      btn.addEventListener('click', h);
-      hitHandlers.push(() => btn.removeEventListener('click', h));
     }
 
     const onClose = () => lightbox?.close();
@@ -692,7 +926,14 @@ const clientPayload = JSON.stringify({
     const onLbNext = () => { lightboxIdx = (lightboxIdx + 1) % lightboxCards.length; renderLightbox(); };
     const onDialogClick = (e: MouseEvent) => { if (e.target === lightbox) lightbox?.close(); };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!lightbox?.open) return;
+      if (!lightbox?.open) {
+        // Arrow keys turn pages while the binder has focus.
+        if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && stageEl?.contains(document.activeElement)) {
+          e.preventDefault();
+          turn(e.key === 'ArrowRight' ? 1 : -1);
+        }
+        return;
+      }
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         onLbPrev();
@@ -703,6 +944,7 @@ const clientPayload = JSON.stringify({
     };
 
     searchInput?.addEventListener('input', onSearch);
+    searchInput?.addEventListener('keydown', onSearchKey);
     stagePrev?.addEventListener('click', onPrevPage);
     stageNext?.addEventListener('click', onNextPage);
     stageAllBtn?.addEventListener('click', onAllToggle);
@@ -713,12 +955,15 @@ const clientPayload = JSON.stringify({
     lbNext?.addEventListener('click', onLbNext);
     lightbox?.addEventListener('click', onDialogClick);
     lightbox?.addEventListener('close', onDialogClose);
-    artEl?.addEventListener('mousemove', onArtMove);
-    artEl?.addEventListener('mouseleave', onArtLeave);
+    shelfBack?.addEventListener('click', onToShelf);
+    spreadWidth.addEventListener('change', onSpread);
+    window.addEventListener('vault:pick', onPick);
+    window.addEventListener('vault:open-card', onOpenCard);
     window.addEventListener('keydown', onKeyDown);
 
     renderStage();
     renderShelf();
+    sizer.observe(shelfGrid);
 
     let pullTimer: number | null = null;
     if (new URLSearchParams(window.location.search).get('pull') === '1') {
@@ -738,6 +983,11 @@ const clientPayload = JSON.stringify({
       }
       document.removeEventListener('astro:before-swap', onBeforeSwap);
       searchInput?.removeEventListener('input', onSearch);
+      searchInput?.removeEventListener('keydown', onSearchKey);
+      cancelAnimationFrame(searchFrame);
+      stageGrid.removeEventListener('pointerdown', onSwipeStart);
+      stageGrid.removeEventListener('pointermove', onSwipeMove);
+      stageGrid.removeEventListener('click', onSwipeClick, true);
       stagePrev?.removeEventListener('click', onPrevPage);
       stageNext?.removeEventListener('click', onNextPage);
       stageAllBtn?.removeEventListener('click', onAllToggle);
@@ -748,11 +998,14 @@ const clientPayload = JSON.stringify({
       lbNext?.removeEventListener('click', onLbNext);
       lightbox?.removeEventListener('click', onDialogClick);
       lightbox?.removeEventListener('close', onDialogClose);
-      artEl?.removeEventListener('mousemove', onArtMove);
-      artEl?.removeEventListener('mouseleave', onArtLeave);
+      shelfBack?.removeEventListener('click', onToShelf);
+      spreadWidth.removeEventListener('change', onSpread);
+      window.removeEventListener('vault:pick', onPick);
+      window.removeEventListener('vault:open-card', onOpenCard);
+      sizer.disconnect();
+      untilt?.();
       window.removeEventListener('keydown', onKeyDown);
       filterHandlers.forEach((fn) => fn());
-      hitHandlers.forEach((fn) => fn());
     };
   }
 
@@ -764,34 +1017,7 @@ const clientPayload = JSON.stringify({
 </script>
 
 <style is:global>
-  .vault { display: grid; gap: clamp(5rem, 10vw, 9rem); margin-top: clamp(5rem, 10vw, 9rem); }
-
-  /* ---- A hand of eight ---------------------------------------------------- */
-  .hits { display: grid; gap: 2rem; align-items: center; }
-  .hits__words { display: grid; gap: 1rem; justify-items: start; }
-  .hits__words p { margin: 0; }
-  .hits__fan { position: relative; width: min(100%, 46rem); margin-inline: auto; aspect-ratio: 1.75; }
-
-  .hits__card {
-    --at: calc(var(--i) - (var(--n) - 1) / 2);
-    position: absolute;
-    bottom: 12%;
-    left: 50%;
-    width: 25%;
-    padding: 0;
-    background: none;
-    border: 0;
-    border-radius: 0.6rem;
-    cursor: pointer;
-    transform: translateX(-50%) rotate(calc(var(--at) * 9.4deg)) translateY(0);
-    transform-origin: 50% 172%;
-    transition: transform 420ms cubic-bezier(0.34, 1.5, 0.5, 1);
-  }
-
-  .hits__card img { width: 100%; aspect-ratio: 245 / 342; object-fit: cover; display: block; border-radius: 0.6rem; box-shadow: -5px 5px 14px rgba(16, 12, 46, 0.42); }
-  .hits__card:hover, .hits__card:focus-visible { z-index: 2; transform: translateX(-50%) rotate(calc(var(--at) * 9.4deg)) translateY(-15%) scale(1.08); }
-
-  @media (min-width: 980px) { .hits { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); } }
+  .vault { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(5rem, 10vw, 9rem); margin-top: clamp(5rem, 10vw, 9rem); }
 
   /* ---- The binder on the table --------------------------------------------- */
   .binder {
@@ -815,7 +1041,7 @@ const clientPayload = JSON.stringify({
   .binder__btn[hidden] { display: none; }
   .binder :focus-visible { outline-color: #FFC61A; }
 
-  .binder__pages { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: clamp(0.45rem, 0.9vw, 0.8rem); padding: clamp(0.5rem, 1.2vw, 1rem); background: #211F2B; border-radius: 0.8rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+  .binder__pages { position: relative; perspective: 1800px; touch-action: pan-y pinch-zoom; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.4rem, 1fr)); gap: clamp(0.45rem, 0.9vw, 0.8rem); padding: clamp(0.5rem, 1.2vw, 1rem); background: #211F2B; border-radius: 0.8rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
 
   .pocket {
     position: relative;
@@ -830,17 +1056,34 @@ const clientPayload = JSON.stringify({
     transition: transform 300ms cubic-bezier(0.34, 1.6, 0.5, 1);
   }
 
-  .pocket img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0.34rem; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); transition: transform 380ms cubic-bezier(0.34, 1.5, 0.5, 1); }
+  .pocket .cface { height: 100%; aspect-ratio: auto; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); transition: transform 380ms cubic-bezier(0.34, 1.5, 0.5, 1); }
   .pocket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, rgba(255, 255, 255, 0.26) 8%, transparent 26%, transparent 70%, rgba(255, 255, 255, 0.09)); pointer-events: none; }
   .pocket.is-holo::before { content: ""; position: absolute; inset: 4.5%; z-index: 1; border-radius: 0.34rem; background: linear-gradient(115deg, transparent 25%, rgba(255, 123, 181, 0.5) 38%, rgba(255, 210, 94, 0.5) 46%, rgba(92, 200, 255, 0.5) 56%, transparent 70%) 0 0 / 260% 100%; mix-blend-mode: color-dodge; opacity: 0; pointer-events: none; transition: opacity 260ms ease, background-position 900ms ease; }
   button.pocket:hover, button.pocket:focus-visible { z-index: 2; }
-  button.pocket:hover img { transform: translateY(-7%) scale(1.05) rotate(-1deg); }
+  .is-turning button.pocket { animation: pocket-in 380ms cubic-bezier(0.34, 1.4, 0.5, 1) backwards; animation-delay: calc(var(--n) * 22ms); }
+  @keyframes pocket-in { from { opacity: 0; rotate: y 70deg; } }
+  button.pocket:hover .cface { transform: translateY(-7%) scale(1.05) rotate(-1deg); }
   button.pocket.is-holo:hover::before { opacity: 1; background-position: 100% 0; }
   .pocket--empty { cursor: default; opacity: 0.6; }
-  .pocket__qty { position: absolute; right: 7%; bottom: 5%; z-index: 2; padding: 0.24em 0.5em 0.1em; color: #14161F; background: #FFC61A; border-radius: 0.35em; font-size: 0.95rem; font-weight: 850; line-height: 1.1; }
+  .pocket__qty { position: absolute; right: -0.2rem; top: -0.3rem; z-index: 2; padding: 0.24em 0.5em 0.1em; color: #14161F; background: #FFC61A; border-radius: 0.35em; font-size: 0.95rem; font-weight: 850; line-height: 1.1; }
 
-  .pocket__plain { height: 100%; display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem; color: #F8EFDD; background: #38344A; border-radius: 0.34rem; font-size: 0.9rem; line-height: 1.2; text-align: left; }
-  .binder__empty { grid-column: 1 / -1; margin: 0; padding: 3rem 1rem; text-align: center; }
+  .pocket__variant { position: absolute; bottom: -0.4rem; left: 50%; z-index: 2; translate: -50% 0; padding: 0.2em 0.45em 0.08em; white-space: nowrap; color: #14161F; background: linear-gradient(100deg, #FFD4EA, #FFF0B8 35%, #CDF8DA 65%, #C9E8FF); border-radius: 0.3em; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55); font-size: 0.875rem; font-weight: 800; line-height: 1.1; pointer-events: none; }
+
+  /* The leaf in the air. */
+  .leaf { position: absolute; top: 0; bottom: 0; z-index: 3; transform-style: preserve-3d; pointer-events: none; }
+  .leaf__face { position: absolute; inset: 0 auto 0 0; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: clamp(0.45rem, 0.9vw, 0.8rem); background: #262433; border-radius: 0.6rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1); backface-visibility: hidden; }
+  .leaf__face--back { rotate: y 180deg; }
+  .binder__pages .leaf .pocket.pocket { grid-area: auto; animation: none; }
+
+  .binder__empty { position: absolute; top: 50%; left: 50%; z-index: 4; translate: -50% -50%; rotate: -1.2deg; box-sizing: border-box; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; width: min(26rem, 88%); padding: 1.3rem 1.2rem 1.4rem; color: #14161F; background: #F8EFDD; border-radius: 0.5rem; box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55); text-align: center; }
+  .binder__empty p { flex: 0 0 100%; margin: 0 0 0.2rem; font-size: 1.15rem; font-weight: 750; }
+  .binder__empty .binder__btn { background: #fff; box-shadow: inset 0 0 0 2px #14161F; }
+  .binder__empty .binder__btn:hover { background: #FFC61A; }
+
+  /* Hundreds at once: only what is near the screen gets drawn. */
+  .binder__pages.is-all .pocket { content-visibility: auto; contain-intrinsic-size: auto 8.4rem auto 11.6rem; }
+  .binder__pages.is-all .cface__back::after { animation: none; }
+  .binder__pages.is-all .pocket { animation: none; }
 
   /* Two pages and the rings between them */
   @media (min-width: 900px) {
@@ -852,6 +1095,7 @@ const clientPayload = JSON.stringify({
       content: "";
       position: absolute;
       inset: 0 auto 0 50%;
+      z-index: 4;
       width: 4.4rem;
       translate: -50% 0;
       background: var(--ring) 50% 13% / 4.2rem 1.9rem, var(--ring) 50% 50% / 4.2rem 1.9rem, var(--ring) 50% 87% / 4.2rem 1.9rem;
@@ -860,26 +1104,32 @@ const clientPayload = JSON.stringify({
   }
 
   @media (max-width: 899px) { .binder__pages.is-spread { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-  @media (max-width: 520px) { .pocket__plain { padding: 0.35rem; font-size: 0.68rem; } .pocket__qty { font-size: 0.75rem; } }
+  @media (max-width: 520px) { .pocket__qty { font-size: 0.875rem; } }
+  .binder__back { display: block; margin: 0.9rem auto 0; }
+  @media (min-width: 900px) { .binder__back { display: none; } }
 
   /* ---- The shelf ------------------------------------------------------------ */
+  .shelf > .binder { margin-top: 1.4rem; }
+  .shelf__spines[hidden] { display: none; }
   .shelf__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
-  .shelf__search { flex: 0 1 24rem; min-height: 3rem; padding: 0.6rem 1.1rem 0.45rem; color: var(--color-ink); background: var(--color-surface); border: 2px solid var(--color-ink); border-radius: 0.8rem; font: 600 1.08rem/1.2 var(--font-sign); }
+  .shelf__search { flex: 0 1 24rem; min-width: 0; max-width: 100%; min-height: 3rem; padding: 0.6rem 1.1rem 0.45rem; color: var(--color-ink); background: var(--color-surface); border: 2px solid var(--color-ink); border-radius: 0.8rem; font: 600 1.08rem/1.2 var(--font-sign); }
   .shelf__search::placeholder { color: var(--color-muted); opacity: 1; }
   .shelf__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 1.3rem 0 0; }
   .shelf__filters .label { margin: 0.2rem 0 0 0.4rem; }
 
-  .shelf__spines {
-    --board: 17.6rem;
+  .shelf__spines { --board: 19.4rem; --top: 18.2rem; display: grid; margin-top: 1rem; scroll-margin-top: 6rem; }
+  .shelf__row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: end;
+    justify-content: center;
+    align-items: flex-end;
     gap: 0 3px;
-    min-height: var(--board);
-    padding: 0 clamp(0.6rem, 1.4vw, 1.2rem);
-    margin-top: 1rem;
-    background: repeating-linear-gradient(transparent 0 16.1rem, #A9713F 16.1rem 16.22rem, #8A5730 16.22rem 17.1rem, #4E2D16 17.1rem 17.18rem, rgba(20, 14, 40, 0.24) 17.18rem, transparent var(--board));
+    height: var(--board);
+    padding-bottom: calc(var(--board) - var(--top));
+    background: linear-gradient(transparent 0 var(--top), #B98049 var(--top) calc(var(--top) + 0.14rem), #8A5730 calc(var(--top) + 0.14rem) calc(var(--top) + 0.9rem), #4E2D16 calc(var(--top) + 0.9rem) calc(var(--top) + 0.98rem), rgba(20, 14, 40, 0.24) calc(var(--top) + 0.98rem), transparent);
   }
+  /* Cast iron bookends */
+  .shelf__end { flex: 0 0 auto; width: 1.5rem; height: 6.5rem; background: linear-gradient(90deg, #211E2C, #7A748C 40%, #211E2C); clip-path: polygon(0 0, 28% 0, 28% 58%, 100% 90%, 100% 100%, 0 100%); }
+  .shelf__end:last-child { scale: -1 1; }
 
   .spine {
     position: relative;
@@ -887,32 +1137,43 @@ const clientPayload = JSON.stringify({
     flex: 0 0 auto;
     width: calc(var(--thick) * 1rem);
     height: calc(var(--tall) * 1rem);
-    margin-top: calc(16.1rem - var(--tall) * 1rem);
-    margin-bottom: calc(var(--board) - 16.1rem);
-    padding: 1rem 0 0.7rem;
+    box-sizing: border-box;
+    padding: 0.9rem 0 0.6rem;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.4rem;
     color: #FFF8E6;
     background: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(255, 255, 255, 0.2) 20%, rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.34)), var(--dye);
     border: 0;
     border-radius: 0.34rem 0.34rem 0.12rem 0.12rem;
-    box-shadow: inset 0 0.5rem 0 -0.36rem rgba(255, 255, 255, 0.3), inset 0 -2.9rem 0 -2.78rem rgba(255, 248, 230, 0.55), 3px 0 7px -2px rgba(10, 8, 34, 0.5);
+    box-shadow: inset 0 0.5rem 0 -0.36rem rgba(255, 255, 255, 0.3), inset 0 -2.4rem 0 -2.28rem rgba(255, 248, 230, 0.55), 3px 0 7px -2px rgba(10, 8, 34, 0.5);
     cursor: pointer;
-    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
+    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
-  .spine strong { flex: 1; min-height: 0; overflow: hidden; writing-mode: vertical-rl; text-overflow: ellipsis; white-space: nowrap; font-size: 1.02rem; font-weight: 750; line-height: 1.1; }
-  .spine__count { font-size: 0.84rem; font-weight: 750; font-variant-numeric: tabular-nums; }
-  .spine:hover, .spine:focus-visible, .spine.is-selected { translate: 0 -0.9rem; }
+  /* Slumped against the book before it. */
+  .spine.is-leaning { margin-left: calc(var(--tall) * 0.139rem); rotate: -8deg; transform-origin: 0 100%; }
+
+  .spine strong { flex: 1; min-height: 0; display: flex; align-items: center; writing-mode: vertical-rl; text-align: center; text-wrap: balance; font-size: 1.02rem; font-weight: 750; line-height: 1.12; }
+  .spine__count { font-size: 0.875rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .spine:hover, .spine:focus-visible, .spine.is-selected { translate: 0 -0.8rem; }
+  .spine.is-leaning:hover, .spine.is-leaning:focus-visible { rotate: -4deg; }
   .spine:hover, .spine:focus-visible { z-index: 3; }
   .spine[data-badge="active"] strong, .spine[data-badge="complete"] strong, .spine.is-selected strong { color: #FFD25E; }
 
+  @media (max-width: 640px) {
+    .shelf__spines { --board: 18.2rem; --top: 17rem; }
+    .spine { width: max(2.75rem, calc(var(--thick) * 0.74rem)); height: calc(var(--tall) * 0.93rem); }
+    .spine strong { font-size: 0.93rem; }
+    .spine.is-leaning { margin-left: calc(var(--tall) * 0.129rem); }
+    .shelf__end { width: 0.9rem; height: 5rem; }
+  }
+
   .spine__fan { position: absolute; bottom: calc(100% - 2.6rem); left: 50%; z-index: -1; width: 5.2rem; height: 7.2rem; translate: -50% 0; animation: spine-peek 380ms cubic-bezier(0.34, 1.5, 0.5, 1) both; pointer-events: none; opacity: 0; transition: opacity 160ms ease; }
   .spine:hover .spine__fan, .spine:focus-visible .spine__fan { opacity: 1; }
-  .spine__fan img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0.3rem; box-shadow: -3px 4px 10px rgba(10, 8, 34, 0.45); rotate: calc((var(--i) - 1) * 13deg); translate: calc((var(--i) - 1) * 2.1rem) 0; transform-origin: 50% 110%; }
+  .spine__fan .cface { position: absolute; inset: 0; height: 100%; box-shadow: -3px 4px 10px rgba(10, 8, 34, 0.45); rotate: calc((var(--i) - 1) * 13deg); translate: calc((var(--i) - 1) * 2.1rem) 0; transform-origin: 50% 110%; }
   @keyframes spine-peek { from { transform: translateY(3rem); } }
 
   /* ---- One card, up close ---------------------------------------------------- */
@@ -921,11 +1182,11 @@ const clientPayload = JSON.stringify({
   .card-box__close { position: fixed; top: 0.9rem; right: clamp(0.8rem, 3vw, 2rem); z-index: 2; }
   .card-box__shell { min-height: 100%; display: grid; gap: 1.6rem clamp(2rem, 5vw, 5rem); justify-content: center; align-content: center; padding: 4.6rem clamp(1.2rem, 5vw, 4rem) 2rem; }
 
-  .card-box__art { position: relative; width: min(74vw, 46dvh); aspect-ratio: 245 / 342; margin-inline: auto; border-radius: 4.6%; transition: transform 160ms ease-out; box-shadow: 0 40px 90px -20px rgba(0, 0, 0, 0.8); }
-  .card-box__art img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 4.6%; }
-  .card-box__art::after { content: ""; position: absolute; inset: 0; border-radius: 4.6%; background: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), rgba(255, 255, 255, 0.5), transparent 46%), conic-gradient(from calc(var(--glare-x, 50%) * 3.6) at var(--glare-x, 50%) var(--glare-y, 50%), #FF7BB555, #FFD25E55, #8CF0A855, #5CC8FF55, #A98BFF55, #FF7BB555); mix-blend-mode: color-dodge; opacity: 0; pointer-events: none; transition: opacity 200ms ease; }
-  .card-box__art.is-tilting { transition: none; }
-  .card-box__art.is-tilting::after { opacity: 0.6; }
+  .card-box__stage { perspective: 900px; }
+  .card-box__art { position: relative; width: min(74vw, 46dvh); aspect-ratio: 245 / 342; margin-inline: auto; border-radius: 4.6% / 3.3%; box-shadow: 0 40px 90px -20px rgba(0, 0, 0, 0.8); touch-action: none; transition: rotate 380ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .card-box__art.is-lit { transition: rotate 60ms linear; }
+  .card-box__art > .foil { opacity: 0; }
+  .card-box__art.is-lit > .foil { opacity: 0.7; }
 
   .card-box__info { display: grid; gap: 0.8rem; justify-items: start; align-content: center; max-width: 27rem; }
   .card-box__info h3 { font: 400 clamp(1.9rem, 4vw, 3.3rem)/0.98 var(--font-giant); letter-spacing: -0.012em; }

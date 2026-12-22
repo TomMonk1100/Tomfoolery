@@ -159,3 +159,15 @@ export const COFFEE_PHOTOS: readonly CoffeePhoto[] = [
   photo('latte-art-tulip-in-hand', 1200, 1600, [640, 480], 'A latte with a tulip poured in the foam, held in hand.', 'Tulip, held in hand.', ['rosettas']),
   photo('latte-art-tulip-toast-desk-overhead', 1200, 1600, [640, 480], 'A latte with a tulip poured in the foam, with toast at my desk, from overhead.', 'Tulip, with toast at my desk, from overhead.', ['rosettas']),
 ];
+
+/** The cups that stand larger on the counter, spread so every filter gets one or two. */
+export const COFFEE_FAVOURITES: ReadonlySet<string> = new Set([
+  'latte-rosetta-doorway',
+  'latte-rosetta',
+  'latte-art-bear-face-blue-mug',
+  'latte-art-ghost-figure-blue-mug',
+  'latte-art-heart-snoopy-mug-toast',
+  'latte-art-rosetta-in-hand',
+  'latte-art-smiley-face-white-mug-in-hand',
+  'latte-art-swirl-face-dark-mug-dog',
+]);

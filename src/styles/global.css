@@ -123,7 +123,9 @@
   --cast-shape: skewX(52deg) scaleY(0.3);
   --sun-up: 1;
   --moon-up: 0;
-  --table-wash: linear-gradient(120deg, #FFFDF6, #F1DDC6);
+  --table-wash: linear-gradient(120deg, #EFE9DF, #E4CEB6);
+  --table-lamp: linear-gradient(transparent, transparent);
+  --paper-lamp: none;
   --page: #FFFCF1;
   --page-ink: #22233A;
   --page-rule: rgba(58, 118, 190, 0.3);
@@ -185,7 +187,9 @@
   --cast-shape: skewX(52deg) scaleY(0.3);
   --sun-up: 1;
   --moon-up: 0;
-  --table-wash: linear-gradient(120deg, #FFFDF6, #F1DDC6);
+  --table-wash: linear-gradient(120deg, #EFE9DF, #E4CEB6);
+  --table-lamp: linear-gradient(transparent, transparent);
+  --paper-lamp: none;
   --page: #FFFCF1;
   --page-ink: #22233A;
   --page-rule: rgba(58, 118, 190, 0.3);
@@ -233,6 +237,8 @@
   --sun-up: 1;
   --moon-up: 0;
   --table-wash: linear-gradient(120deg, #FFD3A6, #B8708C 75%);
+  --table-lamp: linear-gradient(transparent, transparent);
+  --paper-lamp: brightness(0.97) sepia(0.08);
   --page: #FFF3DF;
   --page-ink: #2E1A35;
   --page-rule: rgba(110, 98, 176, 0.3);
@@ -284,7 +290,10 @@
   --cast-shape: skewX(-38deg) scaleY(0.2);
   --sun-up: 0;
   --moon-up: 1;
-  --table-wash: radial-gradient(70rem 44rem at 60% 16rem, #FFC48C, rgba(150, 98, 118, 0.6) 45%, rgba(93, 80, 134, 0) 82%), linear-gradient(#5D5086, #5D5086);
+  --table-wash: linear-gradient(#675170, #675170);
+  /* Pools of lamplight down the table, and paper that sits in them. */
+  --table-lamp: radial-gradient(60% 48% at 56% 40%, rgba(255, 168, 76, 0.26), rgba(255, 140, 70, 0.09) 55%, transparent);
+  --paper-lamp: brightness(0.9) sepia(0.12);
   --page: #EADFC4;
   --page-ink: #1E1D33;
   --page-rule: rgba(66, 96, 168, 0.3);
@@ -375,7 +384,6 @@
     text-wrap: balance;
   }
 
-  .giant--xl { font-size: clamp(2.9rem, 8.2vw, 7.4rem); }
   .giant--l { font-size: clamp(2.3rem, 5.4vw, 4.7rem); }
   .giant--m { font-size: clamp(1.7rem, 3.2vw, 2.7rem); }
 
@@ -454,25 +462,38 @@
   }
 }
 
-/* ---- Moving between pages ------------------------------------------------- */
-@keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
-@keyframes page-out { to { opacity: 0; transform: translateY(-8px); } }
+/* ---- Moving between pages -------------------------------------------------
+   The landscape passes: the page you leave slides off and the next one comes in
+   from the side it lies on in the menu, while the gantry stays where it is.
+   Layout.astro puts data-nav="on" or "back" on <html> for the length of the
+   move. The snapshot is only what is on screen, so scroll never shows. */
+.gantry { view-transition-name: gantry; }
+/* The photo viewer is not a page move. */
+:root.is-morphing .gantry { view-transition-name: none; }
 
-::view-transition-old(main-content) { animation: 200ms cubic-bezier(0.4, 0, 1, 1) both page-out; }
-::view-transition-new(main-content) { animation: 420ms cubic-bezier(0.16, 1, 0.3, 1) both page-in; }
-::view-transition-group(big-o) { animation-duration: 620ms; animation-timing-function: cubic-bezier(0.34, 1.28, 0.5, 1); z-index: 5; }
+/* Between sections nothing carries over, so the lists travel with their page
+   instead of hanging still above it. */
+:root:is([data-nav-far], .is-sky-turning) [data-astro-transition-scope] { view-transition-name: none !important; }
 
-/* Turning the sky: the new light washes up from the horizon. */
-@keyframes sky-wash {
-  from { mask-position: 0 100%; -webkit-mask-position: 0 100%; }
-  to { mask-position: 0 0; -webkit-mask-position: 0 0; }
+::view-transition-group(gantry) { animation: none; z-index: 8; }
+::view-transition-old(gantry) { display: none; }
+::view-transition-new(gantry) { animation: none; }
+::view-transition-group(big-o) { animation-duration: 440ms; animation-timing-function: cubic-bezier(0.34, 1.28, 0.5, 1); z-index: 5; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-nav="on"] { --nav-way: 1; }
+  :root[data-nav="back"] { --nav-way: -1; }
+  :root[data-nav]::view-transition-old(root),
+  :root[data-nav]::view-transition-new(root) { mix-blend-mode: normal; }
+  :root[data-nav]::view-transition-old(root) { animation: 420ms cubic-bezier(0.3, 0, 0.15, 1) both page-out; }
+  :root[data-nav]::view-transition-new(root) { animation: 420ms cubic-bezier(0.3, 0, 0.15, 1) both page-in; }
 }
 
-html.is-sky-turning::view-transition-old(root) { animation: none; }
-html.is-sky-turning::view-transition-new(root) {
-  mask: linear-gradient(to top, #000 0 60%, transparent 100%) 0 0 / 100% 260%;
-  -webkit-mask: linear-gradient(to top, #000 0 60%, transparent 100%) 0 0 / 100% 260%;
-  animation: 1100ms cubic-bezier(0.3, 0, 0.2, 1) both sky-wash;
+/* The old page stays solid underneath, so there is never a bare frame. */
+@keyframes page-out { to { translate: calc(var(--nav-way, 1) * -7vw) 0; } }
+@keyframes page-in {
+  from { opacity: 0; translate: calc(var(--nav-way, 1) * 13vw) 0; }
+  55% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

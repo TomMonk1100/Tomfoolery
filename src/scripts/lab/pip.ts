@@ -76,10 +76,8 @@ export function mountPip(view: HTMLElement, light: RoomHandle, signal: AbortSign
     const head = (at.y / 100) * H - pip.offsetHeight * at.k * 0.99;
     const { left, right } = visible();
     const w = bubble.offsetWidth;
-    /* On a phone the room is about to slide until Pip is in the middle. */
-    const lo = narrow.matches ? pipX - pan.clientWidth / 2 + 12 : left + 14;
-    const hi = narrow.matches ? pipX + pan.clientWidth / 2 - 12 : right - 14;
-    const x = Math.max(lo, Math.min(hi - w, pipX - w * 0.4));
+    /* Always inside the slice you are looking at, even if Pip is off to one side. */
+    const x = Math.max(left + 12, Math.min(right - 12 - w, pipX - w * 0.4));
     bubble.style.left = `${x}px`;
     bubble.style.bottom = `${H - head + 16}px`;
     bubble.style.setProperty('--tail', `${Math.max(30, Math.min(w - 30, pipX - x))}px`);
@@ -241,6 +239,7 @@ export function mountPip(view: HTMLElement, light: RoomHandle, signal: AbortSign
   addEventListener('resize', keepLabels, { signal, passive: true });
   pan.addEventListener('scroll', () => { if (welcomed && touched) hint.classList.add('is-done'); }, { signal, passive: true });
   addEventListener('resize', () => { if (!bubble.hidden) placeBubble(); }, { signal, passive: true });
+  pan.addEventListener('scroll', () => { if (!bubble.hidden) placeBubble(); }, { signal, passive: true });
 
   const tick = window.setInterval(() => {
     if (!welcomed || document.hidden) return;

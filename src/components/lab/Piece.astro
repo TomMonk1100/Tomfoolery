@@ -1,6 +1,7 @@
 ---
 /** One experiment: its picture, the question it answers, and its name. */
 import { askOf, type Project } from '../../utils/laboratory';
+import { preview } from './preview';
 
 interface Props {
   entry: Project;
@@ -9,14 +10,19 @@ interface Props {
 }
 
 const { entry, isNew = false, as: Heading = 'h4' } = Astro.props;
+const picture = await preview(entry, '(max-width: 40rem) 66vw, 19rem');
 ---
 
 <div class="piece">
-  {entry.data.image
-    ? <img src={entry.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />
-    : <span class="piece__nopic">Preview not filed yet</span>}
-  <Heading><a href={`/projects/${entry.id}/`}>{askOf(entry)}</a></Heading>
-  <p>{isNew && <span class="piece__new">New</span>}{entry.data.title}</p>
+  <div class="piece__screen">
+    {picture
+      ? <img {...picture} alt="" width="1440" height="686" loading="lazy" decoding="async" />
+      : <span class="piece__nopic">Preview not filed yet</span>}
+  </div>
+  <div class="piece__tag">
+    <Heading><a href={`/projects/${entry.id}/`}>{askOf(entry)}</a></Heading>
+    <p>{isNew && <span class="piece__new">New</span>}{entry.data.title}</p>
+  </div>
 </div>
 
 <style>
@@ -24,7 +30,7 @@ const { entry, isNew = false, as: Heading = 'h4' } = Astro.props;
   .piece img, .piece__nopic { display: block; width: 100%; height: auto; aspect-ratio: 1440 / 780; object-fit: cover; background: #131030; border-radius: var(--radius-lg); box-shadow: var(--sheet-shadow); transition: transform 420ms cubic-bezier(0.34, 1.6, 0.5, 1); }
   .piece__nopic { display: grid; place-items: center; color: #D9CFF2; font-size: 0.9rem; }
   .piece :is(h3, h4) { margin-top: 0.85rem; font-size: 1.2rem; font-weight: 800; line-height: 1.16; }
-  .piece > p { margin-top: 0.3rem; color: var(--color-muted); font-size: 0.98rem; line-height: 1.3; }
+  .piece__tag > p { margin-top: 0.3rem; color: var(--color-muted); font-size: 0.98rem; line-height: 1.3; }
   .piece a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
   .piece a:focus-visible { outline: none; }
   .piece a:focus-visible::after { outline: 3px solid var(--color-accent); outline-offset: 5px; }
@@ -36,6 +42,6 @@ const { entry, isNew = false, as: Heading = 'h4' } = Astro.props;
   }
   @media (max-width: 40rem) {
     .piece :is(h3, h4) { font-size: 1.04rem; }
-    .piece > p { font-size: 0.9rem; }
+    .piece__tag > p { font-size: 0.9rem; }
   }
 </style>

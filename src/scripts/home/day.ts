@@ -357,7 +357,8 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   scene.addEventListener('focusin', (event) => {
     if (still.matches || expanded()) return;
     const i = hours.findIndex(({ el }) => el.contains(event.target as Node));
-    if (i >= 0 && Math.round(target) !== i) rideTo(i);
+    // Not rounded: a second Tab stops the ride part way, and it has to set off again.
+    if (i >= 0 && Math.abs(target - i) > 0.01) rideTo(i);
   }, { signal });
 
   for (const type of ['wheel', 'touchstart', 'pointerdown']) addEventListener(type, stopRide, { passive: true, signal });
@@ -387,9 +388,21 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   /* ---- Starting ---------------------------------------------------------------- */
 
   measure();
+  // A turned or resized screen keeps its place on the road, not its pixel. The
+  // resize event comes ahead of the scroll that the new height brings.
+  let held: number | null = null;
+  addEventListener('resize', () => { held ??= target; }, { signal });
   const resize = new ResizeObserver(() => {
     const before = height;
+    const was = range;
+    const at = held ?? target;
+    held = null;
     measure();
+    // Not from the last stop: that is also where you are once you are down in the footer.
+    if (range !== was && at > 0 && at < LAST && !still.matches && !expanded()) {
+      stopRide();
+      scrollTo({ top: placeOf(at), behavior: 'instant' });
+    }
     onScroll();
     if (before !== height) engine?.wake(200);
     keepGoing();
@@ -412,10 +425,16 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   engine?.setDirector(director, DPR);
   keepGoing();
 
-  // Have the next painting ready before the drive gets there, and the rest once it is under way.
-  const fetchAhead = () => { void engine?.preload('homestead'); };
-  if ('requestIdleCallback' in window) requestIdleCallback(fetchAhead, { timeout: 4000 });
-  else setTimeout(fetchAhead, 2500);
+  // Parked, only the first two stops are fetched. The first sign of life gets the next
+  // painting and the stills further down the road, and setting off gets the rest.
+  const signs = ['scroll', 'pointermove', 'pointerdown', 'touchstart', 'keydown'];
+  const unpark = () => {
+    for (const type of signs) removeEventListener(type, unpark);
+    day.classList.remove('is-parked');
+    void engine?.preload('homestead');
+  };
+  for (const type of signs) addEventListener(type, unpark, { passive: true, signal });
+  if (p > 0) unpark();
   addEventListener('scroll', () => {
     void engine?.preload('ranch').then(() => engine.preload('town')).then(() => engine.preload('bridge-study'));
   }, { once: true, passive: true, signal });

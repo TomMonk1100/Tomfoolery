@@ -27,61 +27,71 @@ const {
 ---
 
 <footer class="trail">
-  {(newer || older) && (
-    <nav class="trail__pages" aria-label={ariaLabel}>
-      {newer && (
-        <a href={newer.href} class="trail__page trail__page--newer">
-          <span class="label">{newer.eyebrow}</span>
-          <strong>{newer.title}</strong>
-        </a>
-      )}
-      {older && (
-        <a href={older.href} class="trail__page trail__page--older">
-          <span class="label">{older.eyebrow}</span>
-          <strong>{older.title}</strong>
-        </a>
-      )}
-    </nav>
-  )}
+  <div class:list={['sign', 'trail__sign', (newer || older) && 'trail__sign--wide']}>
+    {(newer || older) && (
+      <nav class="trail__pages" aria-label={ariaLabel}>
+        {newer && (
+          <a href={newer.href} class="trail__page trail__page--newer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H6M12 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3.6"></path></svg>
+            <span><small>{newer.eyebrow}</small><strong>{newer.title}</strong></span>
+          </a>
+        )}
+        {older && (
+          <a href={older.href} class="trail__page trail__page--older">
+            <span><small>{older.eyebrow}</small><strong>{older.title}</strong></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.6"></path></svg>
+          </a>
+        )}
+      </nav>
+    )}
 
-  {contextLinks.length > 0 && (
-    <nav class="sign trail__sign" aria-label="Keep wandering">
-      <ul>
-        {contextLinks.map((link) => (
-          <li>
-            <a href={link.href}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h15M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.6"></path></svg>
-              <span><strong>{link.label}</strong><small>{link.note}</small></span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )}
+    {contextLinks.length > 0 && (
+      <nav aria-label="Keep wandering">
+        <ul>
+          {contextLinks.map((link) => (
+            <li>
+              <a href={link.href}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9" fill="none" stroke="currentColor" stroke-width="3.4"></path></svg>
+                <span><strong>{link.label}</strong><small>{link.note}</small></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    )}
+  </div>
 </footer>
 
 <style>
-  .trail { display: grid; gap: 2rem; justify-items: start; margin-top: clamp(4rem, 8vw, 7rem); }
+  /* One guide sign ends the page: the notes either side, then the roads out. */
+  .trail { display: grid; justify-items: center; margin-top: clamp(3.5rem, 7vw, 6rem); }
+  .trail__sign { max-width: 100%; padding: 0.9rem; font-size: 1.1rem; --inset: 0.28rem; --rule: 0.18rem; }
+  .trail__sign--wide { width: min(58rem, 100%); }
+  .trail__sign a { display: flex; align-items: center; gap: 0.8rem; min-height: 3.5rem; padding: 0.55rem 0.8rem 0.45rem; color: inherit; border-radius: 0.6rem; }
+  .trail__sign a:hover { background: rgba(255, 255, 255, 0.15); }
+  .trail__sign svg { flex: none; width: 1.7rem; transition: translate 300ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .trail__sign strong { display: block; font-weight: 800; line-height: 1.15; }
+  .trail__sign small { display: block; font-size: 0.95rem; font-weight: 500; line-height: 1.3; }
+  .trail__sign :focus-visible { outline-color: var(--sign-yellow); outline-offset: -2px; }
 
-  .trail__pages { width: 100%; display: grid; gap: 1rem; }
-  .trail__page { display: grid; gap: 0.3rem; align-content: start; }
-  .trail__page strong { font-size: clamp(1.15rem, 2vw, 1.45rem); font-weight: 800; line-height: 1.2; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 0.12em; text-underline-offset: 0.18em; transition: text-decoration-color 160ms ease; }
-  .trail__page:hover strong { text-decoration-color: var(--color-accent); }
+  .trail__pages { display: grid; gap: 0.4rem; }
+  .trail__pages + nav { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 0.18rem solid var(--legend); }
+  .trail__page strong { font-size: clamp(1.25rem, 2.2vw, 1.65rem); text-wrap: balance; }
+  .trail__page--older { justify-content: flex-end; text-align: right; }
+  .trail__page--newer:hover svg { translate: -0.25rem 0; }
+  .trail__page--older:hover svg { translate: 0.25rem 0; }
+
+  ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2rem 1.6rem; margin: 0; padding: 0; list-style: none; }
+  li a:hover svg { translate: 0.15rem -0.15rem; }
 
   @media (min-width: 640px) {
-    .trail__pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem; }
-    .trail__page--older { grid-column: 2; text-align: right; }
+    .trail__pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; }
+    .trail__page--older { grid-column: 2; border-left: 0.18rem solid rgba(255, 255, 255, 0.55); border-radius: 0 0.6rem 0.6rem 0 !important; }
   }
-
-  /* A guide sign: where the two roads out of here go. */
-  .trail__sign { max-width: 100%; padding: 1rem 1.6rem 0.85rem 1.1rem; font-size: clamp(1.15rem, 2vw, 1.4rem); --inset: 0.22rem; --rule: 0.18rem; }
-  .trail__sign ul { display: grid; gap: 0.2rem; margin: 0; padding: 0; list-style: none; }
-  .trail__sign li + li { border-top: 0.16rem solid var(--legend); padding-top: 0.2rem; }
-  .trail__sign a { display: flex; align-items: center; gap: 0.8em; padding: 0.4em 0.5em 0.3em; color: inherit; border-radius: 0.4em; }
-  .trail__sign a:hover { background: rgba(255, 255, 255, 0.16); }
-  .trail__sign svg { flex: none; width: 1.5em; margin-top: -0.12em; transition: translate 300ms cubic-bezier(0.34, 1.7, 0.5, 1); }
-  .trail__sign a:hover svg { translate: 0.25em 0; }
-  .trail__sign strong { display: block; font-size: 1.12em; font-weight: 800; }
-  .trail__sign small { display: block; font-size: 0.78em; font-weight: 500; }
-  .trail__sign :focus-visible { outline-color: var(--sign-yellow); outline-offset: -2px; }
+  /* With only one road on, it takes the middle. */
+  .trail__pages .trail__page:only-child { grid-column: 1 / -1; justify-content: center; border: 0; text-align: center; }
+  @media (max-width: 40rem) {
+    .trail__sign { width: 100%; }
+    ul { display: grid; }
+  }
 </style>

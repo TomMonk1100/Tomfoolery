@@ -17,6 +17,7 @@ import Mug from '../components/home/Mug.astro';
 import Sketchbook from '../components/home/Sketchbook.astro';
 import Skyline from '../components/home/Skyline.astro';
 import PipFigure from '../components/lab/PipFigure.astro';
+import { preview } from '../components/lab/preview';
 import Road from '../components/Road.astro';
 import SkyWindow from '../components/SkyWindow.astro';
 import { COFFEE_PHOTOS } from '../data/coffee';
@@ -34,6 +35,7 @@ const [newestArt] = art.sort(byNewest);
 const [newestCards] = pokemon.sort(byNewest);
 const [newestProject] = projects.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.id.localeCompare(b.id));
 const [newestNote] = nowNotes;
+const projectPicture = newestProject && await preview(newestProject, '(max-width: 40rem) 90vw, 42rem');
 const oldPost = posts.find((post) => post.id === 'created-cabin') ?? posts[0];
 
 const HOURS = [
@@ -56,9 +58,13 @@ const NAME = { words: 'Tomfoolery', lines: ['Tom', 'foolery'], rounds: [latte('l
 const VIEWS = [
   { view: 'ranch', place: 'ranch', y: 0.5, rise: 0.56, yPhone: 0.47, risePhone: 0.52 },
   { view: 'homestead', place: 'homestead', y: 0.375, rise: 0.5, yPhone: 0.36, risePhone: 0.5 },
-  { view: 'town', place: 'town', y: 0.33, rise: 0.8, yPhone: 0.25, risePhone: 0.8 },
+  { view: 'town', place: 'town', y: 0.275, rise: 0.85, yPhone: 0.2, risePhone: 0.82 },
   { view: 'bridge-study', place: 'lake', y: 0.487, rise: 0.56, yPhone: 0.487, risePhone: 0.5 },
 ] as const;
+
+/** On phones the ranch slides left until the windmill is out of the letters.
+    day.css moves the things standing there back by the same amount. */
+const WINDMILL_OUT = 0.16;
 
 const BOATS = ['#FFF6DE', '#FFE27A', '#BFE3F5'] as const;
 const cut = (name: string) => `/images/cutouts/${name}.webp`;
@@ -67,8 +73,9 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
 
 <Layout
   preconnectWeather
+  endsIn="wood"
 >
-  <div class="day full-bleed" data-day>
+  <div class="day full-bleed is-parked" data-day>
     <div class="day__stage" data-day-stage>
       <div class="day__scene" data-day-scene>
         <section class="day__now" data-hour="now" id="now" aria-labelledby="now-title">
@@ -99,7 +106,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
           <div class="place__edge" aria-hidden="true"></div>
         </section>
 
-        <Hour id="good-morning" place="homestead" light="dusk" words="Good morning" lines={['Good', 'morning']} rounds={[latte('latte-heart-brown-cup'), latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip')]} x={0.04} w={0.92} y={0.385} rise={0.5} yPhone={0.36} risePhone={0.5}>
+        <Hour id="good-morning" place="homestead" light="dusk" words="Good morning" lines={['Good', 'morning']} rounds={[latte('latte-heart-brown-cup'), latte('latte-rosetta-doorway'), latte('latte-art-bear-tulip')]} x={0.04} w={0.92} y={0.36} rise={0.5} yPhone={0.335} risePhone={0.5}>
           <Mug slot="ground" />
           <div class="sign sign--blue board">
             <p>I pour one of these most mornings. Some of them look back at me.</p>
@@ -107,7 +114,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
           </div>
         </Hour>
 
-        <Hour id="high-noon" place="ranch" light="day" words="High noon" lines={['High', 'noon']} rounds={[{ kind: 'foil' }]} x={0.05} w={0.9} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53}>
+        <Hour id="high-noon" place="ranch" light="day" words="High noon" lines={['High', 'noon']} rounds={[{ kind: 'foil' }]} x={0.05} w={0.9} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53} shiftPhone={WINDMILL_OUT}>
           <Fragment slot="ground">
             <span class="tumbleweed" aria-hidden="true"><img src="/images/home/tumbleweed.webp" alt="" width="260" height="260" decoding="async" /></span>
             {[['pikachu', 683, 'A Pikachu card in a sleeve, held up by its corner.'], ['meowth', 677, 'A Meowth card in a sleeve, held up by its corner.']].map(([name, width, alt]) => (
@@ -126,7 +133,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
           </div>
         </Hour>
 
-        <Hour id="doodle-oclock" place="town" light="day" words="Doodle o’clock" lines={['Doodle', 'o’clock']} rounds={[drawing('strawberry'), drawing('flying-ace'), drawing('orange-hat'), drawing('for-you'), drawing('moon-nap')]} x={0.045} w={0.91} y={0.225} rise={0.8} yPhone={0.17} risePhone={0.8}>
+        <Hour id="doodle-oclock" place="town" light="day" words="Doodle o’clock" lines={['Doodle', 'o’clock']} rounds={[drawing('strawberry'), drawing('flying-ace'), drawing('orange-hat'), drawing('for-you'), drawing('moon-nap')]} x={0.045} w={0.91} y={0.225} rise={0.8} yPhone={0.155} risePhone={0.8}>
           <Fragment slot="ground">
             <Cutout class="walker" src={cut('snoopy-golfer')} width={627} height={820} x={0.482} y={0.84} w={0.062} tilt={3} />
             <Cutout class="walker" src={cut('snoopy-star-bouquet')} width={724} height={820} x={0.4} y={0.95} w={0.125} tilt={-3} phone={[0.671, 0.75, 0.115]} />
@@ -139,7 +146,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
           <Sketchbook photos={snoopyPhotos} />
         </Hour>
 
-        <Hour id="golden-hour" place="lake" light="dusk" words="Golden hour" lines={['Golden', 'hour']} rounds={[{ kind: 'sun' }]} x={0.1} w={0.8} y={0.487} rise={0.56} yPhone={0.487} risePhone={0.5}>
+        <Hour id="golden-hour" place="lake" light="dusk" words="Golden hour" lines={['Golden', 'hour']} rounds={[{ kind: 'sun' }]} x={0.1} w={0.8} y={0.487} rise={0.56} yPhone={0.468} risePhone={0.5}>
           <Fragment slot="air">
             <canvas class="place__air air" data-flock="far" aria-hidden="true"></canvas>
             <canvas class="place__air air air--near" data-flock="near" aria-hidden="true"></canvas>
@@ -155,7 +162,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
           </div>
         </Hour>
 
-        <Hour id="good-old-days" place="town" light="night" words="Good old days" lines={['Good', 'old days']} rounds={[{ kind: 'clock' }, { kind: 'record' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.225} rise={0.8} yPhone={0.17} risePhone={0.8}>
+        <Hour id="good-old-days" place="town" light="night" words="Good old days" lines={['Good', 'old days']} rounds={[{ kind: 'clock' }, { kind: 'record' }, { kind: 'record' }]} x={0.045} w={0.91} y={0.225} rise={0.8} yPhone={0.15} risePhone={0.8}>
           <div class="sign sign--brown board">
             <p>{TWEET_TOTAL.toLocaleString('en-US')} tweets and {POST_TOTAL} blog posts from a younger me. I left them all up.</p>
             <p class="board__go"><a class="btn btn--yellow" href="/archive">Go back in time</a></p>
@@ -163,7 +170,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
           <Marquee />
         </Hour>
 
-        <Hour id="up-too-late" place="ranch" light="night" words="Up too late" lines={['Up too', 'late']} rounds={[{ kind: 'lens' }]} x={0.06} w={0.88} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53}>
+        <Hour id="up-too-late" place="ranch" light="night" words="Up too late" lines={['Up too', 'late']} rounds={[{ kind: 'lens' }]} x={0.06} w={0.88} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53} shiftPhone={WINDMILL_OUT}>
           <Fragment slot="ground">
             <img class="barn" src="/images/lab/barn-night.webp" alt="" width="1500" height="1160" decoding="async" />
             <div class="place__land place__land--grass" aria-hidden="true"></div>
@@ -222,7 +229,7 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
         {newestProject && (
           <li class="desk__project">
             <a class="polaroid" href={`/projects/${newestProject.id}/`}>
-              {newestProject.data.image && <img src={newestProject.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
+              {projectPicture && <img {...projectPicture} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
               <span class="desk__caption"><strong>{askOf(newestProject)}</strong><small>{newestProject.data.title}, {short(newestProject.data.date)}</small></span>
             </a>
           </li>

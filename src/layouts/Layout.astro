@@ -19,6 +19,14 @@ interface Props {
   publishedTime?: Date | string;
   noindex?: boolean;
   preconnectWeather?: boolean;
+  /**
+   * What the bottom of the page is, when it isn't open sky: a CSS colour, or
+   * "wood" for a tabletop. The footer then butts straight up against it and its
+   * torn edge is cut from the same stuff, so no strip of sky shows between.
+   * A page that passes this must not also pull itself under the footer with a
+   * negative margin.
+   */
+  endsIn?: string;
 }
 
 const {
@@ -32,6 +40,7 @@ const {
   publishedTime,
   noindex = false,
   preconnectWeather = false,
+  endsIn,
 } = Astro.props;
 
 // Absolute URLs for canonical + Open Graph. `Astro.site` comes from the `site`
@@ -174,15 +183,25 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           </details>
         </div>
 
-        <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle aria-label="Sky colors: day. Click to switch." title="Change the time of day: day, dusk, night or the live Texas sky">
-          <span data-sky-label>☀ day</span><span class="sky-elev-readout" data-sky-elevation aria-live="off" aria-hidden="true"></span>
+        <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle aria-label="Change the time of day" title="Change the time of day: day, dusk, night or the live Texas sky">
+          {/* The sun, as high on its arc as it is over Breckenridge. The moon takes over at night. */}
+          <svg class="skydial" viewBox="0 0 40 25" aria-hidden="true">
+            <path class="skydial__arc" d="M5 21a15 15 0 0 1 30 0" />
+            <path class="skydial__ground" d="M1.5 21h37" />
+            <g class="skydial__sun"><circle r="4.6" /></g>
+            <path class="skydial__moon" d="M26.4 3.6a5.6 5.6 0 1 0 5 8.4 4.7 4.7 0 0 1-5-8.4z" />
+          </svg>
+          <span class="skydial__words" aria-hidden="true">
+            <span data-when="paper">day</span><span data-when="golden">dusk</span><span data-when="dawn">dawn</span><span data-when="night">night</span>
+          </span>
+          <i class="skydial__live" aria-hidden="true"></i>
         </button>
       </div>
     </header>
-    <main id="main-content" tabindex="-1" class="relative z-10" transition:name="main-content" transition:animate="fade">
+    <main id="main-content" tabindex="-1" class="relative z-10">
       <slot />
     </main>
-    <SiteFooter currentPath={currentPath} />
+    <SiteFooter currentPath={currentPath} endsIn={endsIn} />
 
     <CommandPalette />
 
@@ -220,6 +239,61 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         revealObserver = io;
         els.forEach((el) => io.observe(el));
       }
+
+      // --- Which way the landscape passes (global.css, "Moving between pages") ---
+      /** Home, then the menu in order; further into a section counts as further on. */
+      function placeInLine(path: string): [number, number] | null {
+        const parts = path.split('/').filter(Boolean);
+        if (!parts.length) return [0, 0];
+        const roads = [...document.querySelectorAll<HTMLAnchorElement>('.site-nav--desktop a')];
+        const at = roads.findIndex((a) => a.pathname.replace(/\/$/, '') === `/${parts[0]}`);
+        return at < 0 ? null : [at + 1, parts.length];
+      }
+      let way: 'on' | 'back' = 'on';
+      /** A move to another section, where no title or picture carries across. */
+      let far = false;
+      document.addEventListener('astro:before-preparation', (event) => {
+        const from = placeInLine(event.from.pathname);
+        const to = placeInLine(event.to.pathname);
+        const step = from && to ? to[0] - from[0] || to[1] - from[1] : 0;
+        way = step ? (step > 0 ? 'on' : 'back') : event.direction === 'back' ? 'back' : 'on';
+        far = event.from.pathname.split('/')[1] !== event.to.pathname.split('/')[1];
+        // A change of #anchor or query alone is not a move.
+        if (event.from.pathname === event.to.pathname) return;
+        document.documentElement.dataset.nav = way;
+        document.documentElement.toggleAttribute('data-nav-far', far);
+      });
+      document.addEventListener('astro:before-swap', (event) => {
+        if (!document.documentElement.dataset.nav) return;
+        event.newDocument.documentElement.dataset.nav = way;
+        event.newDocument.documentElement.toggleAttribute('data-nav-far', far);
+        event.viewTransition.finished.finally(() => {
+          delete document.documentElement.dataset.nav;
+          delete document.documentElement.dataset.navFar;
+        });
+      });
+
+      // --- Back and Forward land where you were ---
+      /* The router puts the scroll back before pages have dealt their cards and
+         notes, so the browser then shifts it. Put it back once they have. */
+      let putBack: number | null = null;
+      document.addEventListener('astro:before-preparation', (event) => {
+        putBack = event.navigationType === 'traverse' ? history.state?.scrollY ?? null : null;
+      });
+      document.addEventListener('astro:page-load', () => {
+        const y = putBack;
+        putBack = null;
+        if (y === null) return;
+        // Unless the reader has already set off somewhere else.
+        const wait = new AbortController();
+        for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+          addEventListener(type, () => wait.abort(), { passive: true, signal: wait.signal });
+        }
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (!wait.signal.aborted) scrollTo({ top: y, behavior: 'instant' });
+          wait.abort();
+        }));
+      });
 
       // --- The gantry lifts while the footer's goodbye is behind it ---
       let byeObserver: IntersectionObserver | null = null;

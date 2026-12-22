@@ -1,5 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
+import path from 'node:path';
+import sharp from 'sharp';
 import Layout from '../../layouts/Layout.astro';
 import Cutout from '../../components/Cutout.astro';
 import PhotoViewer from '../../components/PhotoViewer.astro';
@@ -11,6 +13,14 @@ import photos from '../../data/snoopyPhotos.json';
 const latest = photos[0];
 const first = photos[photos.length - 1];
 const viewerItems = photos.map(({ src, alt, width, height }) => ({ src, alt, caption: alt, width, height }));
+
+/** A thumbnail of each thumbnail, a few hundred bytes, to stand in until the print arrives. */
+const sketches = await Promise.all(
+  photos.map(async ({ thumbnail }) => {
+    const tiny = await sharp(path.join(process.cwd(), 'public', thumbnail)).resize(24).webp({ quality: 40 }).toBuffer();
+    return `data:image/webp;base64,${tiny.toString('base64')}`;
+  }),
+);
 
 /** The parade down Main Street, cut from the drawings themselves. */
 const cut = (name: string) => `/images/cutouts/snoopy-${name}.webp`;
@@ -54,6 +64,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
 
 <Layout
   title="Art — Tomfoolery"
+  endsIn="wood"
   description="Recent Daily Snoopy drawings from Tom's sketchbook."
   image="/images/social/art.jpg"
   imageAlt="Tom's own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy."
@@ -69,7 +80,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
       ]}
       x={0.045}
       w={0.91}
-      y={0.225}
+      y={0.198}
       yPhone={0.165}
       rise={0.8}
       risePhone={0.8}
@@ -139,7 +150,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
             <button
               type="button"
               class="print"
-              style={`--r:${(photo.width / photo.height).toFixed(3)};--turn:${((index * 37) % 7 - 3) * 0.42}deg`}
+              style={`--r:${(photo.width / photo.height).toFixed(3)};--turn:${((index * 37) % 7 - 3) * 0.42}deg;--sketch:url(${sketches[index]})`}
               data-gallery-open={index}
               aria-label={`Open drawing ${index + 1} of ${photos.length}: ${photo.alt}`}
             >
@@ -158,26 +169,32 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
         </div>
       </section>
 
-      {artEntries.length > 0 && (
-        <section class="loose" aria-labelledby="loose-sheets-heading">
+    </div>
+
+    {artEntries.length > 0 && (
+      <section class="loose tabletop full-bleed" aria-labelledby="loose-sheets-heading">
+        <div class="site-container">
           <h2 class="giant giant--l" id="loose-sheets-heading">Loose sheets</h2>
           <p class="lede">Calendar pages, side sketches, and notes tucked behind the sketchbook.</p>
-          <div class="loose__grid">
-            {artEntries.map((entry) => (
-              <a href={`/art/${entry.id}`} class="sheet loose__sheet">
-                {entry.data.image && <img src={entry.data.image} alt="" loading="lazy" decoding="async" />}
-                <span class="label">
-                  {categoryLabels[entry.data.category] ?? entry.data.category}
-                  {entry.data.date && <time datetime={entry.data.date.toISOString()}>{formatEntryDate(entry.data.date)}</time>}
+          <div class="loose__pile">
+            {artEntries.map((entry, index) => (
+              <a href={`/art/${entry.id}`} class="loose__sheet on-table" style={`--turn:${index % 2 ? 1.4 : -1.3}deg`}>
+                <span class="ruled torn loose__paper">
+                  {entry.data.image && <img src={entry.data.image} alt="" loading="lazy" decoding="async" />}
+                  <span class="loose__meta">
+                    {categoryLabels[entry.data.category] ?? entry.data.category}
+                    {entry.data.date && <time datetime={entry.data.date.toISOString()}>{formatEntryDate(entry.data.date)}</time>}
+                  </span>
+                  <h3>{entry.data.title}</h3>
+                  <p>{excerptFromMarkdown(entry.body, 260)}</p>
                 </span>
-                <h3>{entry.data.title}</h3>
-                <p>{excerptFromMarkdown(entry.body)}</p>
+                <span class="loose__tape" aria-hidden="true"></span>
               </a>
             ))}
           </div>
-        </section>
-      )}
-    </div>
+        </div>
+      </section>
+    )}
 
     <PhotoViewer id="art" label="Snoopy drawing viewer" first={photos[0]} />
     <script is:inline type="application/json" data-gallery-data set:html={JSON.stringify(viewerItems).replace(/</g, '\\u003c')}></script>
@@ -186,6 +203,60 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
 
 <script>
   import { mountViewer, type ViewerItem } from '../../scripts/viewer';
+
+  /**
+   * Sorts the prints into rows that each fill the wall, the last one too, so
+   * the book never ends on a ragged line. Rows are chosen to stay as close as
+   * they can to one height. Without scripts the prints simply wrap.
+   */
+  function mountPrintRows(wall: HTMLElement, prints: HTMLElement[]): () => void {
+    const shapes = prints.map((print) => Number(print.style.getPropertyValue('--r')) || 1.333);
+    let width = 0;
+    let frame = 0;
+    const lay = () => {
+      width = wall.clientWidth;
+      if (!width) return;
+      // The true width can be a fraction short of the rounded one.
+      const room = Math.floor(wall.getBoundingClientRect().width) - 0.5;
+      const styles = getComputedStyle(wall);
+      const gap = parseFloat(styles.columnGap) || 12;
+      const edge = parseFloat(getComputedStyle(prints[0]).paddingLeft) || 0;
+      const aim = width < 600 ? 128 : Math.min(250, width * 0.19);
+      // best[i] is the least unevenness for the first i prints; from[i] is where their last row began.
+      const best = [0, ...prints.map(() => Infinity)];
+      const from = new Array<number>(prints.length + 1).fill(0);
+      for (let end = 1; end <= prints.length; end += 1) {
+        let across = 0;
+        for (let start = end - 1; start >= 0 && end - start <= 8; start -= 1) {
+          across += shapes[start];
+          const count = end - start;
+          const height = (room - gap * (count - 1) - edge * 2 * count) / across;
+          if (height <= 0) break;
+          const cost = best[start] + ((height - aim) / aim) ** 2;
+          if (cost < best[end]) { best[end] = cost; from[end] = start; }
+        }
+      }
+      wall.classList.add('is-set');
+      for (let end = prints.length; end > 0; end = from[end]) {
+        const start = from[end];
+        const across = shapes.slice(start, end).reduce((sum, shape) => sum + shape, 0);
+        const height = (room - gap * (end - start - 1) - edge * 2 * (end - start)) / across;
+        for (let i = start; i < end; i += 1) {
+          prints[i].style.flex = '0 0 auto';
+          prints[i].style.maxWidth = 'none';
+          // A hair narrow, so rounding never pushes the last one onto a new row.
+          prints[i].style.width = `${Math.floor((shapes[i] * height + edge * 2) * 100) / 100 - 0.05}px`;
+        }
+      }
+    };
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => { if (wall.clientWidth !== width) lay(); });
+    });
+    watch.observe(wall);
+    lay();
+    return () => { watch.disconnect(); cancelAnimationFrame(frame); };
+  }
 
   let cleanup: (() => void) | null = null;
   const teardown = () => {
@@ -224,7 +295,28 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
     const range = root.querySelector<HTMLInputElement>('[data-snoopy-range]');
     range?.addEventListener('input', () => frame?.style.setProperty('--split', `${range.value}%`), { signal });
 
+    const wall = root.querySelector<HTMLElement>('[data-gallery]');
+    const resize = wall ? mountPrintRows(wall, prints) : null;
+
+    // Fetch prints a couple of screens ahead, so a fast scroll finds them there.
+    const ahead = new IntersectionObserver((entries) => entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      entry.target.querySelector('img')?.setAttribute('loading', 'eager');
+      ahead.unobserve(entry.target);
+    }), { rootMargin: '200% 0px' });
+    prints.forEach((print) => ahead.observe(print));
+
+    prints.forEach((print) => {
+      const image = print.querySelector('img');
+      if (!image) return;
+      const arrived = () => print.classList.add('is-in');
+      if (image.complete && image.naturalWidth) arrived();
+      else image.addEventListener('load', arrived, { once: true, signal });
+    });
+
     cleanup = () => {
+      resize?.();
+      ahead.disconnect();
       controller.abort();
       viewer.destroy();
     };
@@ -269,6 +361,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
   .art__wall { margin-top: clamp(5rem, 10vw, 9rem); }
   .prints { --row: clamp(9rem, 19vw, 16.5rem); display: flex; flex-wrap: wrap; gap: clamp(0.7rem, 1.4vw, 1.25rem); margin-top: clamp(1.4rem, 3vw, 2.4rem); }
   .prints::after { content: ""; flex: 100 1 0; }
+  .prints.is-set::after { content: none; }
 
   .print {
     flex: var(--r) 1 calc(var(--r) * var(--row));
@@ -283,15 +376,25 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
     transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
   }
 
-  .print img { width: 100%; aspect-ratio: var(--r); height: auto; display: block; object-fit: cover; }
+  /* Until the photograph arrives, the print shows it soft, as if still developing. */
+  .print img { width: 100%; aspect-ratio: var(--r); height: auto; display: block; object-fit: cover; opacity: 0; transition: opacity 420ms ease; background: none; }
+  .print { background: var(--sketch) center / cover content-box no-repeat, #FFFDF6; box-sizing: border-box; }
+  .print.is-in img { opacity: 1; }
+  @media (scripting: none) { .print img { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .print img { transition: none; } }
   .print:hover, .print:focus-visible { z-index: 1; rotate: 0deg; scale: 1.06; }
 
-  .loose { margin-top: clamp(5rem, 10vw, 9rem); }
-  .loose .lede { margin: 0.8rem 0 1.8rem; }
-  .loose__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1.4rem; }
-  .loose__sheet { display: grid; gap: 0.7rem; align-content: start; max-width: 40rem; transition: rotate 300ms cubic-bezier(0.34, 1.7, 0.5, 1); }
-  .loose__sheet:hover { rotate: -0.7deg; }
-  .loose__sheet .label { display: flex; justify-content: space-between; gap: 1rem; }
-  .loose__sheet h3 { font-size: clamp(1.4rem, 2.4vw, 1.9rem); }
-  .loose__sheet p { margin: 0; }
+  /* The table at the end: notebook pages taped down. */
+  .loose { margin-top: clamp(5rem, 10vw, 9rem); padding-block: clamp(3.5rem, 7vw, 6rem) clamp(2.5rem, 5vw, 4rem); box-shadow: 0 -0.5rem 1.4rem rgba(20, 10, 10, 0.3); }
+  .loose .lede { margin: 0.8rem 0 2.4rem; color: #FFF6E0; font-weight: 650; text-shadow: 0 1px 2px rgba(30, 8, 2, 0.85), 0 0 1.2em rgba(30, 8, 2, 0.6); }
+  .loose__pile { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 2.5rem; }
+  .loose__sheet { position: relative; display: block; width: min(100%, 36rem); color: inherit; text-decoration: none; rotate: var(--turn); transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), translate 420ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .loose__sheet:is(:hover, :focus-visible) { rotate: 0deg; translate: 0 -0.4rem; }
+  .loose__paper { --head: 1; display: block; min-height: 22rem; }
+  .loose__paper img { display: block; width: 100%; height: auto; margin-bottom: var(--line); }
+  .loose__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font: 500 1.02rem/var(--line) var(--font-hand); }
+  .loose__paper h3 { display: block; margin: 0; font: 750 1.45rem/var(--line) var(--font-hand); }
+  .loose__paper p { margin: 0; font: 500 1.14rem/var(--line) var(--font-hand); }
+  .loose__tape { position: absolute; top: -0.8rem; left: 50%; width: 7.5rem; height: 2rem; translate: -50% 0; rotate: -3deg; background: rgba(247, 230, 170, 0.78); box-shadow: 0 1px 3px rgba(40, 16, 4, 0.35); }
+  @media (max-width: 34rem) { .loose__paper { --m: 2.1rem; padding-right: 1.1rem; } }
 </style>

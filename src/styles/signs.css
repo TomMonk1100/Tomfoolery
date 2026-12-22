@@ -180,8 +180,31 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gantry__sky .sky-elev-readout { font-weight: 500; opacity: 0.86; }
 .gantry__sky:hover { filter: brightness(1.12); }
+.gantry__sky:active { translate: 0 1px; }
+
+/* The dial. Every word is stacked in one cell, so the sign never changes size. */
+.skydial { width: 2.5rem; height: 1.5625rem; margin-top: -0.2rem; flex: none; overflow: visible; }
+.skydial__arc { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-dasharray: 0.1 3.9; stroke-linecap: round; opacity: 0.75; }
+.skydial__ground { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.skydial__sun { fill: var(--sign-yellow); translate: var(--sun-x, 9px) var(--sun-y, 9px); transition: translate 700ms cubic-bezier(0.34, 1.4, 0.5, 1), fill 300ms ease; }
+.skydial__moon { fill: #FFF3C4; display: none; }
+.skydial__words { display: grid; text-align: left; }
+.skydial__words > span { grid-area: 1 / 1; visibility: hidden; }
+.skydial__words > [data-when="paper"] { visibility: visible; }
+/* What the page is already painted as, before the script has named it. */
+:root:is([data-sky-theme="golden"], [data-sky-theme="night"]) .skydial__words > [data-when="paper"] { visibility: hidden; }
+:root[data-sky-theme="golden"] .gantry__sky:not([data-when="dawn"]) [data-when="golden"],
+:root[data-sky-theme="golden"] .gantry__sky[data-when="dawn"] [data-when="dawn"],
+:root[data-sky-theme="night"] .skydial__words > [data-when="night"] { visibility: visible; }
+:root[data-sky-theme="golden"] .skydial__sun { fill: var(--sign-orange); }
+:root[data-sky-theme="night"] .skydial__sun { display: none; }
+:root[data-sky-theme="night"] .skydial__moon { display: inline; }
+
+/* The neon B's green: this one is following the real sky. */
+.skydial__live { position: absolute; top: 0.5rem; right: 0.5rem; width: 0.4rem; height: 0.4rem; background: #5BE69A; border-radius: 50%; box-shadow: 0 0 0.35rem #5BE69A; opacity: 0; }
+:root[data-sky-mode="live"]:not([data-sky-preview]) .skydial__live { opacity: 1; }
+@media (scripting: none) { .gantry__sky { display: none; } }
 
 .gantry :focus-visible { outline-color: var(--sign-yellow); outline-offset: 2px; }
 
@@ -206,7 +229,7 @@
 .site-index[open] .site-index__bars { display: none; }
 .site-index:not([open]) .site-index__close { display: none; }
 
-@media (max-width: 1160px) {
+@media (max-width: 72.5em) {
   .site-nav--desktop { display: none; }
   .site-index { display: block; }
   .gantry__row { justify-content: space-between; padding-inline: 0.7rem; }
@@ -215,7 +238,7 @@
   .wordmark { margin-right: auto; }
 }
 
-@media (min-width: 700px) and (max-width: 1160px) {
+@media (min-width: 700px) and (max-width: 72.5em) {
   .gantry__row { padding-inline: 1.4rem; }
 }
 
@@ -224,10 +247,28 @@
   .gantry__truss { top: 0.95rem; }
   .gantry__row { gap: 0.45rem; }
   .gantry__main { gap: 0; padding: 0.35rem 0.35rem 0.35rem 0.85rem; }
-  .gantry__sky { min-width: 3.35rem; padding-inline: 0.7rem; }
-  .gantry__sky .sky-elev-readout, .gantry__sky .sky-word { display: none; }
+  .gantry__sky { flex-direction: column; justify-content: center; gap: 0.1rem; min-width: 3.5rem; padding: 0.2rem 0.45rem 0; font-size: 0.875rem; }
+  .skydial { width: 2.1rem; height: 1.3125rem; margin: 0; }
+  .skydial__words { text-align: center; }
+  .skydial__live { top: 0.4rem; right: 0.42rem; }
   .gantry__btn { min-width: 2.75rem; min-height: 2.75rem; padding-inline: 0.6rem; justify-content: center; }
-  .gantry__btn .gantry__keys { display: none; }
+}
+
+/* With text set very large on a phone, the signs stop growing before they run
+   off the sides. At ordinary text size none of these limits is reached. */
+@media (max-width: 640px) {
+  .site-index__panel .mileage a { min-height: 2.75rem; align-items: center; }
+  .site-index summary { min-width: 2.75rem; justify-content: center; }
+  .gantry .wordmark { padding-block: 0.7rem 0.6rem; }
+  .gantry .wordmark { font-size: min(1.5rem, 6.2vw); padding-right: min(0.55rem, 1.6vw); }
+  .gantry .gantry__btn { min-width: min(2.75rem, 12vw); padding-inline: min(0.6rem, 2.4vw); }
+  .gantry .site-index summary { padding-inline: min(0.75rem, 3vw); }
+  .gantry .gantry__main { gap: min(0.35rem, 1.2vw); padding-inline: min(0.85rem, 3.4vw) min(0.35rem, 1.4vw); }
+  .gantry .gantry__sky { min-width: min(3.5rem, 15vw); padding-inline: min(0.45rem, 1.6vw); font-size: min(0.875rem, 4.4vw); }
+  .gantry .skydial { width: min(2.5rem, 12vw); height: auto; }
+  .gantry .gantry__btn svg,
+  .gantry .site-index summary svg { width: min(1.2rem, 6vw); height: min(1.2rem, 6vw); }
+  .gantry .gantry__row { gap: min(0.45rem, 1.5vw); padding-inline: min(0.7rem, 2.4vw); }
 }
 
 /* ---- Mileage board: destinations left, distance right ---------------------- */
@@ -351,7 +392,6 @@
 
 /* ---- Signs standing in the landscape --------------------------------------- */
 .roadsign {
-  --post: #8E99A8;
   position: absolute;
   z-index: 2;
   display: grid;
@@ -446,34 +486,6 @@
 .planted .roadsign__face { filter: var(--plate-light); }
 
 @media (max-width: 640px) { .planted--wide { display: none; } }
-
-/* Yellow diamond: something is about to cross the road. */
-.diamond {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 9.4em;
-  aspect-ratio: 1;
-  color: var(--sign-black);
-  text-align: center;
-}
-
-.diamond::before {
-  content: "";
-  position: absolute;
-  inset: 14.65%;
-  background: var(--sign-yellow);
-  border-radius: 0.7em;
-  rotate: 45deg;
-  box-shadow:
-    inset 0 0 0 0.2em var(--sign-yellow),
-    inset 0 0 0 0.36em var(--sign-black),
-    0.16em 0.02em 0 #8A6300,
-    0.55em 0.1em 0.8em rgba(12, 14, 34, 0.35);
-}
-
-.diamond > * { position: relative; }
-.diamond b { font: 850 1.28em/1.02 var(--font-sign); letter-spacing: -0.01em; }
 
 /* Something has taken over the whole window: the overhead sign gets out of the way. */
 :root:has(.is-expanded) .gantry,

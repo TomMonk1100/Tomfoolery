@@ -4,13 +4,14 @@
  * the place its page belongs to. Only the details a note really has are shown.
  */
 import { getCollection, render } from 'astro:content';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
 import Place from '../../components/Place.astro';
-import { PLACES, type PlaceId } from '../../data/places';
+import type { PlaceId } from '../../data/places';
 import { emWidth } from '../../lib/giant';
+import { COFFEE_PHOTOS } from '../../data/coffee';
 import { breakTitle, byNewest, longDate, type NoteCollection } from '../../lib/notes';
 import { stripMarkdown } from '../../utils/rss.utils';
 
@@ -32,11 +33,13 @@ const { entry, collection, newer, older } = Astro.props;
 const { Content } = await render(entry);
 const d = entry.data as Record<string, any>;
 
-const SECTIONS: Record<NoteCollection, { label: string; back: string; place: PlaceId; socialAlt: string; y: number; rise: number; left: number; room: number }> = {
-  // `left` and `room` are the stretch of sky a title can use without a tree or a tower swallowing it
-  now: { label: 'Now', back: 'Right now', place: 'lake', y: 0.487, rise: 0.68, left: 0.04, room: 0.92, socialAlt: 'Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
-  pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', y: 0.51, rise: 0.68, left: 0.04, room: 0.76, socialAlt: 'Pokémon in giant letters over a Texas ranch, with cards held up out of the grass.' },
-  art: { label: 'Art', back: 'The sketchbook', place: 'town', y: 0.225, rise: 1.24, left: 0.04, room: 0.92, socialAlt: 'Tom’s own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy.' },
+/* `left` and `room` are the stretch of sky a title can use, as fractions of the window. `peak` is the top
+   of the tallest thing the letters could cross (the windmill, the old hotel), measured on the painting,
+   and `sit` is the part of the painting that lands on the bottom of the header. */
+const SECTIONS: Record<NoteCollection, { label: string; back: string; place: PlaceId; socialAlt: string; peak: number; sit: number; left: number; room: number }> = {
+  now: { label: 'Now', back: 'Right now', place: 'lake', peak: 0.462, sit: 0.71, left: 0.04, room: 0.92, socialAlt: 'Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
+  pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', peak: 0.33, sit: 0.67, left: 0.04, room: 0.76, socialAlt: 'Pokémon in giant letters over a Texas ranch, with cards held up out of the grass.' },
+  art: { label: 'Art', back: 'The sketchbook', place: 'town', peak: 0.15, sit: 0.47, left: 0.04, room: 0.92, socialAlt: 'Tom’s own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy.' },
 };
 const section = SECTIONS[collection];
 
@@ -108,8 +111,37 @@ function readImageDimensions(src: string | undefined): { width: number; height: 
   return null;
 }
 
+/** Big pictures filed with a `-640` copy beside them let the screen take the one it needs. */
+function smaller({ src, width }: { src: string; width?: number }) {
+  const copy = src.replace(/\.webp$/, '-640.webp');
+  if (copy === src || !width || !existsSync(resolve(process.cwd(), 'public', copy.slice(1)))) return {};
+  return { srcset: `${copy} 640w, ${src} ${width}w`, sizes: '(max-width: 40rem) 92vw, 32rem' };
+}
+
 const description = buildMetaDescription(entry.body, d.title);
-const picture = readImageDimensions(d.image);
+
+/* The words go on the paper; the photos lie beside it as prints. A photo on a
+   line of its own, with the italic line under it as its caption, is lifted out. */
+interface Print { src: string; alt: string; caption?: string; width?: number; height?: number; main?: boolean }
+const prints: Print[] = d.image ? [{ src: d.image, alt: d.imageAlt ?? d.title, main: true, ...readImageDimensions(d.image) }] : [];
+const attr = (tag: string, name: string) => tag.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+const unescape = (s: string) => s.replace(/&quot;|&#x22;/g, '"').replace(/&#39;|&#x27;/g, "'").replace(/&lt;|&#x3C;/g, '<').replace(/&gt;/g, '>').replace(/&amp;|&#x26;/g, '&');
+const words = entry.rendered?.html.replace(
+  /<p>\s*(<img\s[^>]*>)\s*<\/p>(?:\s*<p><em>((?:(?!<\/p>)[\s\S])*?)<\/em><\/p>)?/g,
+  (whole, img: string, caption?: string) => {
+    const src = attr(img, 'src');
+    if (!src?.startsWith('/')) return whole;
+    prints.push({ src, alt: unescape(attr(img, 'alt') ?? ''), caption, ...readImageDimensions(src) });
+    return '';
+  },
+);
+
+/* What else is lying on the table. */
+const coffee = d.tag === 'coffee';
+const latte = coffee ? COFFEE_PHOTOS.filter((photo) => photo.categories.includes('rosettas'))[entry.id.length % 5] : undefined;
+const card = collection !== 'pokemon' ? undefined
+  : ['slowpoke-psyduck', 'pikachu'].find((name) => entry.id.startsWith(name.split('-')[0])) ?? 'meowth';
+const PAPER: Record<NoteCollection, string> = { now: 'sheet--ruled ruled torn', pokemon: 'sheet--grid', art: 'sheet--sketch' };
 
 const CATEGORIES: Record<string, string> = { 'coffee-art': 'Coffee art', 'hand-drawn': 'Hand drawn', 'ai-art': 'AI art' };
 const facts = [
@@ -124,10 +156,13 @@ const facts = [
 ].filter(Boolean);
 
 // Letters about the same height on every note. A title too long for one line at that size takes two.
+// Phones stack it into short lines. The header grows to hold whatever that comes to.
 const em = emWidth(d.title);
 const oneLine = em * 0.108 <= section.room;
-const width = oneLine ? em * 0.108 : section.room;
-const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em);
+const size = oneLine ? 0.108 : Math.min(0.1, (2 * section.room * 0.86) / em);
+const phoneLines = breakTitle(d.title);
+const widest = Math.max(...phoneLines.map(emWidth));
+const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.left};--room:${section.room};--each:${size.toFixed(4)};--rows:${oneLine ? 1 : 2};--rows-phone:${phoneLines.length};--em-wide:${widest}`;
 ---
 
 <Layout
@@ -139,44 +174,62 @@ const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em)
   publishedTime={d.datePublished ?? d.date ?? d.dateAcquired}
 >
   <article>
+    <div class="post-head" style={heading}>
     <Place
+      class="post-place"
       place={section.place}
       title={d.title}
-      lines={breakTitle(d.title)}
+      lines={phoneLines}
       rounds={[{ kind: section.place === 'lake' ? 'sky' : section.place === 'ranch' ? 'foil' : 'letter' }]}
-      x={section.left + (section.room - width) / 2}
-      w={width}
       size={size}
-      y={section.y}
-      yPhone={section.place === 'town' ? 0.165 : PLACES[section.place].horizon + 0.017}
-      rise={section.rise}
+      y={section.peak}
       height="medium"
     >
       <a class="btn btn--brown back" href={`/${collection}`}>← {section.back}</a>
     </Place>
+    </div>
 
-    <div class="site-container">
-      <div class:list={['note-page', d.image && 'note-page--pictured']}>
-        <div>
+    <div class="tabletop note-table">
+      <div class:list={['site-container', 'spread', prints.length > 0 && 'spread--photos']}>
+        <div class="spread__paper">
           <h2 class="sr-only" transition:name={`entry-title-${collection}-${entry.id}`}>{d.title}</h2>
-          {facts.length > 0 && <p class="note">{facts.join(', ')}</p>}
-          <div class="prose"><Content /></div>
+          <div class="on-table sheet-shadow">
+            <div class:list={['sheet', PAPER[collection], coffee && 'sheet--ringed']}>
+              {facts.length > 0 && <p class="sheet__facts">{facts.join(', ')}</p>}
+              <div class="prose">{words === undefined ? <Content /> : <Fragment set:html={words} />}</div>
+            </div>
+          </div>
+          <img class="thing thing--pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" loading="lazy" />
         </div>
-        {d.image && (
-          <div class="polaroid">
-            <img
-              src={d.image}
-              alt={d.imageAlt ?? d.title}
-              width={picture?.width}
-              height={picture?.height}
-              decoding="async"
-              fetchpriority="high"
-              transition:name={`entry-img-${collection}-${entry.id}`}
-            />
+
+        {prints.length > 0 && (
+          <div class="prints">
+            {prints.map((print) => (
+              <figure class:list={['polaroid', 'print-photo', (print.height ?? 0) > (print.width ?? 0) && 'print-photo--tall']}>
+                <img
+                  src={print.src}
+                  {...smaller(print)}
+                  alt={print.alt}
+                  width={print.width}
+                  height={print.height}
+                  decoding="async"
+                  fetchpriority={print.main ? 'high' : undefined}
+                  loading={print.main ? undefined : 'lazy'}
+                  transition:name={print.main ? `entry-img-${collection}-${entry.id}` : undefined}
+                />
+                {print.caption && <figcaption set:html={print.caption} />}
+              </figure>
+            ))}
           </div>
         )}
-      </div>
 
+        {latte && <span class="thing thing--mug" aria-hidden="true"><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span>}
+        {card && <span class="thing thing--sleeve" aria-hidden="true"><img src={`/images/cutouts/card-${card}.webp`} alt="" loading="lazy" /></span>}
+      </div>
+      <span class="place__edge" aria-hidden="true"></span>
+    </div>
+
+    <div class="site-container">
       <EntryTrail
         ariaLabel={`More from ${section.label}`}
         newer={newer && { href: `/${collection}/${newer.id}`, eyebrow: `Newer in ${section.label}`, title: newer.data.title }}
@@ -189,12 +242,118 @@ const size = oneLine ? undefined : Math.min(0.1, (2 * section.room * 0.86) / em)
 
 <style>
   .back { position: absolute; bottom: 3.6rem; left: var(--site-pad-x); }
-  .note-page { display: grid; gap: 2rem clamp(2rem, 6vw, 6rem); padding-top: clamp(2rem, 4vw, 3.5rem); }
-  .note-page .prose { margin-top: 1rem; font-size: clamp(1.16rem, 1.5vw, 1.34rem); }
-  .polaroid { padding-bottom: 0.85rem; align-self: start; }
+
+  /* ---- The title, always clear of the skyline ----
+     The painting hangs from the bottom of the header, the letters stand just above its tallest thing,
+     and the header is as tall as the two need. One rule for every width and every title. */
+  .post-head { --clear: 6.2rem; --paint-h: max(56.25vw, 34rem); --fs: min(var(--each) * 100vw, 11rem); --tall: calc(var(--fs) * var(--rows) * 0.9); }
+  .post-head :global(.place.post-place) { --stage-h: max(clamp(26rem, 66svh, 44rem), calc(var(--clear) + var(--tall) + (var(--sit) - var(--peak)) * var(--paint-h) + 1.5rem)); }
+  .post-head :global(.post-place .place__frame) { --ft: calc(100cqh - var(--sit) * var(--fh)); --fh: max(56.25cqw, 34rem); }
+  .post-head :global(.post-place .place__sky) { top: calc(-1 * max(0.5 * var(--fh), var(--ft))); }
+  .post-head :global(.post-place :is(.place__title, .place__mirror)) { left: calc(var(--from) * 100cqw - var(--fl)); width: calc(var(--room) * 100cqw); text-align: center; }
+  .post-head :global(.post-place .place__title) { top: calc(var(--peak) * var(--fh)); }
+  .post-head :global(.post-place .place__mirror) { top: calc((2 * var(--shore) - var(--peak)) * var(--fh)); }
+  /* Lifted by the depth of a descender. */
+  .post-head :global(.post-place :is(.place__title, .place__mirror) .giant-word) { font-size: var(--fs); white-space: normal; text-wrap: balance; translate: 0 -0.16em; }
+  .post-head :global(.post-place .place__mirror .giant-word) { translate: 0 calc(-100% + 0.16em); }
+
+  @media (max-width: 640px) {
+    .post-head { --clear: 5.6rem; --paint-h: calc(100vw / 0.4426 * 0.5625); --fs: min(91vw / var(--em-wide), 22vw, 5.5rem); --tall: calc(var(--fs) * var(--rows-phone) * 0.9); }
+    .post-head :global(.place.post-place) { --stage-h: max(clamp(28rem, 62svh, 36rem), calc(var(--clear) + var(--tall) + (var(--sit) - var(--peak)) * var(--paint-h) + 1.5rem)); }
+    .post-head :global(.post-place .place__frame) {
+      --fh: max(calc(100cqw / var(--crop-w) * 0.5625 + 2px), calc((100cqh - var(--clear)) / 2));
+      --ft: calc(100cqh - var(--sit) * var(--fh));
+    }
+    .post-head :global(.post-place :is(.place__title, .place__mirror)) { left: calc(var(--crop) * var(--fw) + var(--slack) + var(--pan) + 4.5cqw); width: 91cqw; text-align: left; }
+  }
+
+  /* ---- The table ---- */
+  .note-table { overflow-x: clip; padding-block: clamp(3.5rem, 7vw, 6rem) clamp(5rem, 8vw, 7rem); }
+  .spread { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3rem; }
+  .spread__paper { position: relative; width: min(100%, 45rem); }
+  .sheet-shadow { rotate: -0.5deg; }
+
+  .sheet { position: relative; min-height: 24rem; color: var(--page-ink); }
+  .sheet__facts { font: 600 1.08rem/var(--line) var(--font-hand); color: #8E2320; }
+  .sheet .prose { max-width: none; margin-top: var(--line); font-size: clamp(1.13rem, 1.5vw, 1.24rem); line-height: var(--line); }
+  .sheet .prose > :global(* + *) { margin-top: var(--line); }
+  .sheet .prose :global(p) { text-wrap: pretty; overflow-wrap: break-word; }
+  .sheet .prose :global(a) { font-weight: 700; text-decoration: underline; text-decoration-color: #C53227; text-decoration-thickness: 0.12em; text-underline-offset: 0.18em; }
+
+  /* A page from a notebook */
+  .sheet--ruled { --line: 2.1rem; --m: clamp(2.3rem, 6vw, 4.6rem); --head: 1.6; padding-right: clamp(1.2rem, 4vw, 3rem); padding-bottom: calc(var(--line) * 2.5); }
+
+  /* A page of squared paper, punched for the binder */
+  .sheet--grid {
+    --line: 2rem;
+    padding: 2rem clamp(1.2rem, 4vw, 3rem) 4rem clamp(2.8rem, 6vw, 4.6rem);
+    border-radius: 0.3rem 0.9rem 0.9rem 0.3rem;
+    background:
+      radial-gradient(circle 0.55rem, #5A2E17 80%, #C9B99A 92%, transparent) 0.6rem 3rem / 1.4rem 11rem repeat-y,
+      linear-gradient(rgba(46, 125, 160, 0.17) 1px, transparent 1px) 0 0 / 100% 1rem,
+      linear-gradient(90deg, rgba(46, 125, 160, 0.17) 1px, transparent 1px) 0 0 / 1rem 100%,
+      var(--page);
+  }
+
+  /* A leaf from a sketchbook, torn off the wire */
+  .sheet--sketch {
+    --line: 2.05rem;
+    padding: 4rem clamp(1.3rem, 5vw, 3.6rem) 4rem;
+    border-radius: 0.25rem;
+    background:
+      radial-gradient(circle 0.42rem, #5A2E17 78%, #B9A98C 92%, transparent) 50% 0.6rem / 2.3rem 1.3rem repeat-x,
+      radial-gradient(rgba(120, 90, 50, 0.13) 0.6px, transparent 1px) 0 0 / 7px 9px,
+      radial-gradient(rgba(120, 90, 50, 0.09) 0.6px, transparent 1px) 3px 4px / 11px 13px,
+      linear-gradient(160deg, #FFFBEF, #F6EBD3);
+  }
+
+  /* Where the cup stood */
+  .sheet--ringed::after {
+    content: ""; position: absolute; right: 1.6rem; bottom: 0.9rem; width: 8.5rem; aspect-ratio: 1; pointer-events: none; border-radius: 50%; mix-blend-mode: multiply;
+    background: radial-gradient(closest-side, transparent 0 78%, rgba(150, 92, 40, 0.12) 82%, rgba(140, 80, 30, 0.42) 90%, rgba(150, 92, 40, 0.16) 94%, transparent 96%);
+    -webkit-mask: conic-gradient(from 40deg, #000 0 55%, rgba(0, 0, 0, 0.25) 68%, #000 80%);
+    mask: conic-gradient(from 40deg, #000 0 55%, rgba(0, 0, 0, 0.25) 68%, #000 80%);
+  }
+
+  /* ---- Prints ---- */
+  .prints { display: flex; flex-direction: column; align-items: center; gap: 2.4rem; width: min(100%, 34rem); }
+  .print-photo { width: 100%; rotate: 1.8deg; padding-bottom: 0.85rem; }
+  .print-photo figcaption { padding-bottom: 0; text-align: center; text-wrap: balance; }
+  .print-photo--tall { width: min(100%, 23rem); }
+  .print-photo:nth-child(even) { rotate: -2.4deg; }
+
+  /* ---- Things lying about ---- */
+  .thing { display: block; pointer-events: none; }
+  .thing--pencil { width: min(17rem, 70%); height: auto; margin: 1.8rem 0 0 1rem; rotate: -5deg; filter: drop-shadow(0.3rem 0.6rem 0.25rem rgba(20, 8, 10, 0.55)); }
+  .thing--mug { position: relative; z-index: 0; flex: none; width: 9.5rem; aspect-ratio: 1; padding: 0.7rem; background: linear-gradient(140deg, #FDFCF8, #CFCABC); border-radius: 50%; box-shadow: 0.7rem 1.1rem 1.6rem rgba(20, 8, 10, 0.55), inset 0 2px 3px #fff; }
+  .thing--mug::before { content: ""; position: absolute; z-index: -1; top: 62%; left: 60%; width: 58%; height: 17%; rotate: 38deg; transform-origin: 0 50%; background: linear-gradient(#FDFCF8, #BDB7A6); border-radius: 0 1rem 1rem 0; box-shadow: 0.5rem 0.9rem 1rem rgba(20, 8, 10, 0.45); }
+  .thing--mug::after { content: ""; position: absolute; inset: 0.7rem; border-radius: 50%; box-shadow: inset 0.3rem 0.5rem 0.8rem rgba(40, 14, 4, 0.55); }
+  .thing--mug img { width: 100%; height: 100%; border-radius: 50%; }
+  /* A card in a clear sleeve */
+  .thing--sleeve { position: relative; width: 9rem; padding: 0.9rem 0.45rem 0.45rem; rotate: 7deg; background: rgba(255, 255, 255, 0.34); border: 1px solid rgba(255, 255, 255, 0.75); border-radius: 0.5rem; box-shadow: 0.4rem 0.9rem 1.2rem -0.2rem rgba(20, 8, 10, 0.55); }
+  .thing--sleeve img { display: block; width: 100%; height: auto; }
+  .thing--sleeve::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.32) 42%, transparent 52%, transparent 70%, rgba(255, 255, 255, 0.16) 78%, transparent 84%); }
 
   @media (min-width: 60rem) {
-    .note-page--pictured { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
-    .polaroid { position: relative; z-index: 2; margin-top: -9rem; rotate: 1.6deg; }
+    .spread--photos { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); align-items: start; justify-content: center; gap: 2rem clamp(2.5rem, 5vw, 5rem); }
+    .spread--photos .spread__paper { grid-row: span 2; width: 100%; }
+    .spread--photos .prints { justify-self: center; }
+    .spread--photos .print-photo--tall:nth-child(even) { align-self: flex-start; margin-left: 8%; }
+    .spread--photos .thing--mug, .spread--photos .thing--sleeve { justify-self: end; margin-right: 1rem; }
+  }
+
+  /* With no photo, the page lies in the middle and the things sit at its corners. */
+  @media (min-width: 70rem) {
+    .spread:not(.spread--photos) .thing--mug,
+    .spread:not(.spread--photos) .thing--sleeve { position: absolute; top: -1.5rem; left: calc(50% + 23.5rem); }
+    .spread:not(.spread--photos) .thing--pencil { position: absolute; right: calc(100% - 2rem); bottom: 5rem; width: 19rem; margin: 0; rotate: -62deg; transform-origin: 100% 50%; }
+  }
+
+  @media (max-width: 40rem) {
+    .note-table { padding-block: 3rem 4.5rem; }
+    .spread { padding-inline: 0.7rem; gap: 2.4rem; }
+    .sheet--ruled { --m: 1.7rem; padding-left: calc(var(--m) + 0.85rem); padding-right: 1rem; }
+    .sheet--grid { padding-right: 1.1rem; }
+    .print-photo--tall { width: min(88%, 23rem); }
   }
 </style>

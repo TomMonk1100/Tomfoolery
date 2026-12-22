@@ -3,8 +3,11 @@ import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
 import LabConstellation from '../../components/LabConstellation.astro';
 import Piece from '../../components/lab/Piece.astro';
+import Rack from '../../components/lab/Rack.astro';
 import Room from '../../components/lab/Room.astro';
 import Walk from '../../components/lab/Walk.astro';
+import PipFigure from '../../components/lab/PipFigure.astro';
+import { preview } from '../../components/lab/preview';
 import room from '../../data/lab-room.json';
 import { getCollection } from 'astro:content';
 import { WINGS, accessionNumbers, askOf, kindLabel, wingById, wingOf, type Project } from '../../utils/laboratory';
@@ -77,6 +80,7 @@ const benchIds = new Set(bench.map((e) => e.id));
 const START_HERE = ['metamers', 'waggle', 'perc'];
 const picks = START_HERE.map((id) => entries.find((e) => e.id === id)).filter((e): e is Project => !!e);
 const startHere = [...picks, ...entries.filter((e) => !picks.includes(e))].slice(0, 3);
+const startPictures = await Promise.all(startHere.map((e) => preview(e, '(max-width: 60rem) min(34rem, 92vw), 28rem')));
 const shelves = WINGS
   .map((wing) => ({ wing, pieces: entries.filter((e) => wingOf(e) === wing.id) }))
   .filter((g) => g.pieces.length > 0);
@@ -84,6 +88,10 @@ const newest = entries[0];
 const fmtMonth = (d: Date) => d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const searchText = (e: Project) =>
   `${e.data.title} ${askOf(e)} ${e.data.guide?.idea ?? ''} ${e.data.summary} ${kindLabel[e.data.kind]} ${wingById.get(wingOf(e))?.label ?? ''}`.toLowerCase();
+
+/* What each bench keeps its pieces on. A wing without an entry gets a shelf. */
+const FURNITURE: Record<string, 'shelf' | 'board' | 'top'> = { swarms: 'board', earth: 'board', cabinet: 'board', workbench: 'top' };
+const furniture = (id: string) => FURNITURE[id] ?? 'shelf';
 
 /* Each bench in the list wears a round picture of its own corner of the room. */
 const rects = room.stations as Record<string, { x: number; y: number; w: number; h: number }>;
@@ -114,55 +122,63 @@ const lens = (id: string) => {
       <p class="lede">No math needed. Each one makes sense in about a minute.</p>
     </header>
     <ul class="picks">
-      {startHere.map((entry) => (
+      {startHere.map((entry, i) => (
         <li class="pick">
-          {entry.data.image && <img src={entry.data.image} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
-          <div>
+          <span class="pick__screen">
+            {startPictures[i] && <img {...startPictures[i]} alt="" width="1440" height="686" loading="lazy" decoding="async" />}
+          </span>
+          <div class="pick__words">
             <h3><a href={`/projects/${entry.id}/`}>{askOf(entry)}</a></h3>
-            <p>{entry.data.title}</p>
+            <p><span class="pick__name">{entry.data.title}</span><span class="pick__go" aria-hidden="true">{['Start here', 'Then this', 'And this'][i]} →</span></p>
           </div>
         </li>
       ))}
     </ul>
   </section>
 
-  <section class="shelf" id="all" data-shelf aria-labelledby="shelf-heading">
-    <header class="shelf__head">
-      <h2 id="shelf-heading" class="giant--l">All {entries.length} experiments.</h2>
-      <p class="lede">Every one is an answer to a question. Pick one you've wondered about.</p>
-      <div class="find">
-        <label class="find__box">
-          <span class="sr">Search experiments</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2" /><path d="m15.4 15.4 5 5" /></svg>
-          <input type="search" placeholder="Try birds, prime, or music" autocomplete="off" data-shelf-search />
-        </label>
-        <div class="find__tabs" role="group" aria-label="Show one bench">
-          <button type="button" class="tab" data-shelf-wing="all" aria-pressed="true">All <small>{entries.length}</small></button>
-          {shelves.map(({ wing, pieces }) => (
-            <button type="button" class="tab" data-shelf-wing={wing.id} aria-pressed="false">{wing.label} <small>{pieces.length}</small></button>
-          ))}
-        </div>
-        <p class="sr" role="status" data-shelf-status></p>
-      </div>
-    </header>
-
-    {shelves.map(({ wing, pieces }) => (
-      <section class="bench" data-shelf-bench={wing.id} aria-labelledby={`bench-${wing.id}`}>
-        <header class="bench__head">
-          <span class="bench__lens" aria-hidden="true"><i style={lens(wing.id)}></i></span>
-          <h3 id={`bench-${wing.id}`}>{wing.label}</h3>
-          <p>{wing.blurb}</p>
-        </header>
-        <ul class="bench__grid">
-          {pieces.map((entry) => (
-            <li data-shelf-text={searchText(entry)}><Piece entry={entry} isNew={benchIds.has(entry.id)} /></li>
-          ))}
-        </ul>
-      </section>
-    ))}
-    <p class="shelf__none lede" data-shelf-none hidden>Nothing here matches that. Try a shorter word.</p>
-  </section>
   </div>
+
+  <section class="racks full-bleed" id="all" data-shelf aria-labelledby="shelf-heading">
+    <span class="place__edge place__edge--top" aria-hidden="true"></span>
+    <div class="site-container">
+      <header class="racks__head">
+        <h2 id="shelf-heading" class="giant--l">All {entries.length} experiments.</h2>
+        <p class="lede">Every one is an answer to a question. Pick one you've wondered about.</p>
+        <div class="find">
+          <label class="find__box">
+            <span class="sr">Search experiments</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2" /><path d="m15.4 15.4 5 5" /></svg>
+            <input type="search" placeholder="Try birds, prime, or music" autocomplete="off" data-shelf-search />
+          </label>
+          <div class="find__tabs" role="group" aria-label="Show one bench">
+            <button type="button" class="tab" data-shelf-wing="all" aria-pressed="true">All <small>{entries.length}</small></button>
+            {shelves.map(({ wing, pieces }) => (
+              <button type="button" class="tab" data-shelf-wing={wing.id} aria-pressed="false">{wing.label} <small>{pieces.length}</small></button>
+            ))}
+          </div>
+          <p class="sr" role="status" data-shelf-status></p>
+        </div>
+      </header>
+
+      {shelves.map(({ wing, pieces }) => (
+        <section class="station-rack" data-shelf-bench={wing.id} aria-labelledby={`bench-${wing.id}`}>
+          <header class="rackhead">
+            <span class="rackhead__lens" aria-hidden="true"><i style={lens(wing.id)}></i></span>
+            <h3 id={`bench-${wing.id}`}>{wing.label}</h3>
+            <p>{wing.blurb}</p>
+          </header>
+          <Rack kind={furniture(wing.id)}>
+            {pieces.map((entry) => (
+              <li data-shelf-text={searchText(entry)}><Piece entry={entry} isNew={benchIds.has(entry.id)} /></li>
+            ))}
+          </Rack>
+        </section>
+      ))}
+      <span class="racks__friend" data-shelf-friend aria-hidden="true" hidden><PipFigure /></span>
+      <p class="racks__none lede" data-shelf-none hidden>Nothing here matches that. Try a shorter word.</p>
+    </div>
+    <span class="place__edge" aria-hidden="true"></span>
+  </section>
 
   <LabConstellation
     nodes={entries.map((e) => {
@@ -177,7 +193,7 @@ const lens = (id: string) => {
         kind: kindLabel[e.data.kind] ?? e.data.kind,
         summary: askOf(e),
         num: specimenNo.get(e.id) ?? '00',
-        image: e.data.image,
+        image: e.data.image && `/projects/thumb/${e.id}-960.webp`,
       };
     })}
     wings={WINGS.filter((w) => entries.some((e) => wingOf(e) === w.id)).map((w) => ({
@@ -199,72 +215,82 @@ const lens = (id: string) => {
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   [hidden] { display: none !important; }
 
-  /* ---- Start here ---- */
-  .start { margin-top: clamp(2.5rem, 6vw, 5rem); }
+  /* ---- Start here: three machines, already switched on ---- */
+  .start { margin-top: clamp(2.5rem, 6vw, 5rem); margin-bottom: clamp(3.5rem, 7vw, 6rem); }
   .start__head .lede { margin-top: 0.8rem; }
-  .picks { display: grid; grid-template-columns: repeat(12, 1fr); gap: clamp(1rem, 2vw, 1.75rem); margin: clamp(1.6rem, 3vw, 2.6rem) 0 0; padding: 0; list-style: none; }
+  .picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.4rem, 2.6vw, 2.4rem); margin: clamp(1.8rem, 3vw, 2.8rem) 0 0; padding: 0; list-style: none; }
   .pick {
-    position: relative; grid-column: span 5; display: grid; align-items: end; overflow: hidden; isolation: isolate;
-    min-height: clamp(15rem, 21vw, 21rem); background: #131030; border-radius: var(--radius-xl); box-shadow: var(--sheet-shadow);
+    --rim: 0.6rem;
+    position: relative; display: flex; flex-direction: column; padding: var(--rim); border-radius: 1.35rem;
+    background: linear-gradient(100deg, #8A541C, #E9B75F 9%, #FFE7AE 15%, #C07F2C 27%, #8F571E 42%, #D9A048 56%, #FFE3A2 66%, #B4742A 79%, #7C4817);
+    box-shadow: inset 0 0 0 2px rgba(255, 236, 184, 0.55), 0 0 0 3px #3B1F12, 0.35rem 0.6rem 0 0 rgba(24, 8, 8, 0.35), var(--sheet-shadow);
     transition: transform 420ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
-  .pick:first-child { grid-column: span 7; grid-row: span 2; }
-  .pick img { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; transition: scale 900ms cubic-bezier(0.16, 1, 0.3, 1); }
-  .pick > div { padding: 5rem clamp(1.1rem, 2vw, 1.9rem) clamp(1rem, 1.7vw, 1.6rem); color: #FFF6E2; background: linear-gradient(transparent, rgba(14, 10, 38, 0.9) 62%); }
-  .pick h3 { font-family: var(--font-giant); font-size: clamp(1.45rem, 2.2vw, 2.1rem); font-weight: 400; line-height: 1; }
-  .pick:first-child h3 { font-size: clamp(1.9rem, 4vw, 3.7rem); }
-  .pick p { margin-top: 0.55rem; color: #D9CFF2; font-weight: 600; }
+  /* Bolts in the top corners. */
+  .pick::before { content: ""; position: absolute; top: 0.2rem; right: 0.5rem; left: 0.5rem; height: 0.3rem; background: radial-gradient(circle, #FFF0C4 0 22%, #6B3D10 34%, transparent 52%) 0 0 / 0.3rem 100% no-repeat, radial-gradient(circle, #FFF0C4 0 22%, #6B3D10 34%, transparent 52%) 100% 0 / 0.3rem 100% no-repeat; }
+  .pick__screen { position: relative; display: block; overflow: hidden; aspect-ratio: 1440 / 780; background: #0F0D24; border: 0.4rem solid #1B1538; border-radius: 0.85rem 0.85rem 0 0; }
+  .pick__screen img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale 900ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .pick__screen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(122deg, rgba(255, 255, 255, 0.2), transparent 34%); box-shadow: inset 0 0 1.4rem rgba(8, 4, 28, 0.6); pointer-events: none; }
+  .pick__words { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 0.9rem; padding: 1.1rem 1.1rem 0.85rem; color: #FFF6E2; background: linear-gradient(#2E2756, #1F1940); border-radius: 0 0 0.85rem 0.85rem; box-shadow: inset 0 0 0 2px #140F2B; }
+  .pick h3 { font-family: var(--font-giant); font-size: clamp(1.55rem, 2.3vw, 2.15rem); font-weight: 400; line-height: 1.02; text-wrap: balance; }
+  .pick p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem 1rem; }
+  .pick__name { color: #D9CFF2; font-weight: 600; }
+  .pick__go { margin-left: auto; padding: 0.5em 0.8em 0.36em; color: var(--sign-black); background: var(--sign-white); border-radius: 0.5em; box-shadow: inset 0 0 0 0.12rem var(--sign-white), inset 0 0 0 0.24rem var(--sign-black), 0.1rem 0.18rem 0 #0C0920; font-weight: 800; line-height: 1; }
+  .pick:first-child .pick__go { background: var(--sign-yellow); box-shadow: inset 0 0 0 0.12rem var(--sign-yellow), inset 0 0 0 0.24rem var(--sign-black), 0.1rem 0.18rem 0 #0C0920; }
   .pick a { color: inherit; }
-  .pick a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-xl); }
+  .pick a::after { content: ""; position: absolute; inset: 0; border-radius: 1.35rem; }
   .pick a:focus-visible { outline: none; }
-  .pick a:focus-visible::after { outline: 3px solid var(--sign-yellow); outline-offset: -6px; }
-  @media (hover: hover) { .pick:hover { transform: translateY(-4px) rotate(-0.5deg); } .pick:hover img { scale: 1.06; } }
+  .pick a:focus-visible::after { outline: 4px solid var(--color-accent); outline-offset: 7px; }
+  @media (hover: hover) { .pick:hover { transform: translateY(-5px); } .pick:hover .pick__screen img { scale: 1.05; } }
 
-  /* ---- The full list ---- */
-  .shelf { margin-top: clamp(4rem, 9vw, 8rem); scroll-margin-top: 6rem; }
-  .shelf__head .lede { margin-top: 0.8rem; }
+  /* ---- The full list: furniture along the back wall of the barn ---- */
+  .racks {
+    --wide: max(100vw, 68rem); --wood-ink: #FFF3DB;
+    position: relative; overflow: clip; padding-block: clamp(8rem, 13vw, 13rem) clamp(4.5rem, 7vw, 6.5rem); color: var(--wood-ink); scroll-margin-top: 0;
+    background:
+      url("/images/lab/wall-top.webp") 50% 0 / var(--wide) auto no-repeat,
+      url("/images/lab/wall.webp") 50% calc(var(--wide) * 0.46875) / var(--wide) auto repeat-y,
+      #4A2A24;
+  }
+  .racks__head h2 { color: #FFF3D6; text-shadow: 0.02em 0.02em 0 #9A5531, 0.045em 0.045em 0 #63301E, 0.08em 0.12em 0.2em rgba(12, 2, 6, 0.6); }
+  .racks__head .lede { margin-top: 0.8rem; color: var(--wood-ink); text-shadow: 0 1px 5px rgba(20, 6, 10, 0.8); }
   .find { display: grid; gap: 1rem; margin-top: 1.6rem; }
   .find__box { position: relative; width: min(100%, 27rem); }
-  .find__box svg { position: absolute; top: 50%; left: 1rem; width: 1.5rem; height: 1.5rem; translate: 0 -50%; fill: none; stroke: var(--color-ink); stroke-width: 2.8; stroke-linecap: round; }
+  .find__box svg { position: absolute; top: 50%; left: 1rem; width: 1.5rem; height: 1.5rem; translate: 0 -50%; fill: none; stroke: #2B2013; stroke-width: 2.8; stroke-linecap: round; }
   .find__box input {
-    width: 100%; min-height: 3.4rem; padding: 0.7rem 1rem 0.5rem 3.1rem; color: var(--color-ink); background: var(--color-surface);
-    border: 0; border-radius: 0.9rem; box-shadow: inset 0 0 0 3px var(--color-ink); font: 650 1.15rem/1 var(--font-sign);
+    width: 100%; min-height: 3.4rem; padding: 0.7rem 1rem 0.5rem 3.1rem; color: #2B2013; background: #FFF9E8;
+    border: 0; border-radius: 0.9rem; box-shadow: inset 0 0 0 3px #2B2013, 0.2rem 0.3rem 0.8rem rgba(14, 3, 8, 0.5); font: 650 1.15rem/1 var(--font-sign);
   }
-  .find__box input::placeholder { color: var(--color-muted); opacity: 1; }
+  .find__box input::placeholder { color: #6A563A; opacity: 1; }
+  .find__box input:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
   .find__tabs { display: flex; flex-wrap: wrap; gap: 0.5rem 0.4rem; }
   .find__tabs .tab { padding-inline: 0.72em; }
+  .find__tabs .tab:not([aria-pressed="true"]) { color: #2B2013; background: #FFF9E8; box-shadow: 0.1rem 0.2rem 0 rgba(20, 6, 6, 0.55); }
+  .find__tabs .tab:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
 
-  .bench { display: grid; grid-template-columns: minmax(13rem, 19rem) 1fr; gap: clamp(1.5rem, 4vw, 4rem); align-items: start; margin-top: clamp(3rem, 6vw, 5.5rem); }
-  .bench__head { position: sticky; top: 6.5rem; }
-  .bench__lens { position: relative; display: block; width: clamp(9rem, 15vw, 14rem); aspect-ratio: 1; padding: 0.7rem; background: conic-gradient(from 20deg, #7C4A17, #F4CD7E 14%, #A8691F 30%, #FBE0A2 47%, #8A531A 63%, #E7B565 80%, #7C4A17); border-radius: 50%; box-shadow: 0.18rem 0.3rem 0 #5B3310, var(--sheet-shadow); }
-  .bench__lens i { display: block; width: 100%; height: 100%; background-image: url("/images/lab/lab-day.webp"); background-repeat: no-repeat; border-radius: 50%; box-shadow: 0 0 0 2px #4A2A0E; }
-  .bench__lens::after { content: ""; position: absolute; inset: 0.7rem; border-radius: 50%; background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.42), transparent 34%); box-shadow: inset 0.25rem 0.45rem 0.9rem rgba(18, 6, 16, 0.62); }
-  :global(:root[data-sky-theme="golden"]) .bench__lens i { background-image: url("/images/lab/lab-dusk.webp"); }
-  :global(:root[data-sky-theme="night"]) .bench__lens i { background-image: url("/images/lab/lab-night.webp"); }
-  .bench__head h3 { margin-top: 1.2rem; font-family: var(--font-giant); font-size: clamp(1.7rem, 2.6vw, 2.45rem); font-weight: 400; line-height: 0.96; }
-  .bench__head p { margin-top: 0.7rem; color: var(--color-muted); line-height: 1.5; }
+  .station-rack { margin-top: clamp(3rem, 5vw, 4.5rem); }
+  .rackhead { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.2rem; align-items: center; margin-bottom: 1.1rem; }
+  .rackhead__lens { grid-row: span 2; position: relative; display: block; width: 6.6rem; aspect-ratio: 1; padding: 0.42rem; background: conic-gradient(from 20deg, #7C4A17, #F4CD7E 14%, #A8691F 30%, #FBE0A2 47%, #8A531A 63%, #E7B565 80%, #7C4A17); border-radius: 50%; box-shadow: 0.15rem 0.25rem 0 #5B3310, 0 0.8rem 1.4rem rgba(10, 2, 6, 0.55); }
+  .rackhead__lens i { display: block; width: 100%; height: 100%; background-image: url("/images/lab/lab-day.webp"); background-repeat: no-repeat; border-radius: 50%; box-shadow: 0 0 0 2px #4A2A0E; }
+  :global(:root[data-sky-theme="golden"]) .rackhead__lens i { background-image: url("/images/lab/lab-dusk.webp"); }
+  :global(:root[data-sky-theme="night"]) .rackhead__lens i { background-image: url("/images/lab/lab-night.webp"); }
+  .rackhead h3 { align-self: end; font-family: var(--font-giant); font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 400; line-height: 0.98; text-shadow: 0.04em 0.06em 0 #4A200F, 0 0.1em 0.3em rgba(12, 2, 6, 0.6); }
+  .rackhead p { align-self: start; max-width: 36rem; margin-top: 0.35rem; line-height: 1.4; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
 
-  .bench__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr)); gap: 2.1rem 1.5rem; margin: 0; padding: 0; list-style: none; }
-  .shelf__none { margin-top: 3rem; color: var(--color-muted); }
+  .racks__friend { position: absolute; z-index: 1; width: 6.4rem; aspect-ratio: 4 / 5; pointer-events: none; }
+  .station-rack :global(.rack--shelf) { position: relative; }
+  .racks__none { margin-top: 3rem; }
+  /* Search and the bench buttons need scripts. Without them, everything is simply out. */
+  @media (scripting: none) { .find { display: none; } }
 
   @media (max-width: 60rem) {
-    .picks { grid-template-columns: 1fr 1fr; }
-    .pick { grid-column: span 1; }
-    .pick:first-child { grid-column: 1 / -1; grid-row: auto; min-height: 21rem; }
-    .bench { grid-template-columns: 1fr; gap: 1.4rem; }
-    .bench__head { position: static; display: grid; grid-template-columns: auto 1fr; column-gap: 1.1rem; align-items: center; }
-    .bench__lens { grid-row: span 2; width: 7.2rem; padding: 0.4rem; }
-    .bench__lens::after { inset: 0.4rem; }
-    .bench__head h3 { margin-top: 0; align-self: end; }
-    .bench__head p { margin-top: 0.4rem; align-self: start; }
+    .picks { grid-template-columns: minmax(0, 1fr); max-width: 34rem; }
   }
   @media (max-width: 40rem) {
-    .picks { grid-template-columns: 1fr; }
-    .pick { min-height: 15rem; }
-    .bench__grid { grid-template-columns: repeat(auto-fill, minmax(9.6rem, 1fr)); gap: 1.6rem 1rem; }
-    .bench__head p { grid-column: 1 / -1; margin-top: 0.7rem; }
-    .bench__lens { grid-row: auto; }
-    .bench__head h3 { align-self: center; }
+    .rackhead__lens { width: min(4.6rem, 22vw); padding: 0.3rem; }
+    .rackhead p { grid-column: 1 / -1; margin-top: 0.7rem; }
+    .rackhead__lens { grid-row: auto; }
+    .rackhead h3 { align-self: center; }
     .find__tabs { flex-wrap: nowrap; margin-inline: calc(-1 * var(--site-pad-x)); padding: 3px var(--site-pad-x); overflow-x: auto; scrollbar-width: none; }
     .find__tabs .tab { flex: none; }
   }

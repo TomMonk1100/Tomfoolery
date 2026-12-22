@@ -53,6 +53,8 @@ function morph(from: HTMLElement | null, to: () => HTMLElement | null, change: (
     target = to();
     if (target) target.style.viewTransitionName = MORPH;
   });
+  // A second press skips the first one's animation, which is not an error.
+  transition.ready.catch(() => {});
   transition.finished.finally(() => {
     if (target) target.style.viewTransitionName = '';
     root.classList.remove('is-morphing');
@@ -71,6 +73,7 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
   let order: readonly number[] = items.map((_, index) => index);
   let position = 0;
   let returnFocus: HTMLElement | null = null;
+  let opening = false;
   let touch: { x: number; y: number } | null = null;
 
   const at = (pos: number) => order[(pos + order.length) % order.length];
@@ -148,10 +151,13 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
 
   return {
     open(index, trigger) {
-      if (dialog.open) return;
+      // A double click must not start it twice while the picture is on its way.
+      if (dialog.open || opening) return;
+      opening = true;
       returnFocus = trigger;
       show(Math.max(0, order.indexOf(index)));
       const start = () => {
+        opening = false;
         if (dialog.open || signal.aborted) return;
         morph(source?.(index) ?? trigger, () => image, () => {
           dialog.showModal();

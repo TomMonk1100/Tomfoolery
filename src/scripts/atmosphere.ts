@@ -67,39 +67,25 @@ export function skyModeLabel(mode: SkyMode, resolved: ResolvedSkyTheme): string 
   return '☀ day';
 }
 
-function formatElevation(altitude: number): string {
-  const rounded = Math.round(altitude);
-  if (rounded < 0) return `−${Math.abs(rounded)}°`;
-  if (rounded > 0) return `+${rounded}°`;
-  return '0°';
-}
-
+/** The header's sky sign: where the sun is on its arc, and what that is called. */
 function updateSkyToggleButtons(mode: SkyMode, solar: SolarState): void {
-  const previewGlyph =
-    solar.resolved === 'night' ? '☾' : solar.resolved === 'golden' ? '◐' : '☀';
-  const label = solar.isPreviewOverride
-    ? `${previewGlyph} preview`
-    : skyModeLabel(mode, solar.resolved);
-  const elev = formatElevation(solar.altitude);
+  const rising = solar.azimuth < 180;
+  const when = solar.resolved === 'golden' && rising ? 'dawn' : solar.resolved;
+  const word = when === 'paper' ? 'day' : when === 'golden' ? 'dusk' : when;
+  // A quarter circle from the horizon to the top, up the left side and down the right.
+  const climb = Math.min(1, Math.max(0, solar.altitude / 60)) * (Math.PI / 2);
+  const x = 20 + 15 * Math.cos(climb) * (rising ? -1 : 1);
+  const y = 21 - 15 * Math.sin(climb);
+  const how = mode === 'live' && !solar.isPreviewOverride
+    ? 'following the real sun over Breckenridge'
+    : 'picked by hand';
+  const name = `${word[0].toUpperCase()}${word.slice(1)}, ${how}. Change the time of day`;
   document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
-    const labelEl = btn.querySelector<HTMLElement>('[data-sky-label]');
-    if (labelEl) {
-      labelEl.textContent = label;
-    } else {
-      btn.textContent = label;
-    }
-    const elevEl = btn.querySelector<HTMLElement>('[data-sky-elevation]');
-    if (elevEl) {
-      elevEl.textContent = elev;
-    }
-    btn.setAttribute(
-      'aria-label',
-      `Sky colors: ${mode === 'golden' ? 'dusk' : mode} (${solar.phaseLabel}, ${elev}). Click to switch.`
-    );
-    btn.setAttribute(
-      'title',
-      `Atmosphere: ${mode} — ${solar.phaseLabel} (${elev}) — click to cycle`
-    );
+    btn.dataset.when = when;
+    btn.style.setProperty('--sun-x', `${x.toFixed(1)}px`);
+    btn.style.setProperty('--sun-y', `${y.toFixed(1)}px`);
+    btn.setAttribute('aria-label', name);
+    btn.title = name;
   });
 }
 
@@ -351,6 +337,23 @@ function syncCanvas(theme: ResolvedSkyTheme) {
   startLoop();
 }
 
+/** A change the visitor asked for: the new light washes over the page. */
+export function turnSky(mode: SkyMode): void {
+  const root = document.documentElement;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const same = resolveSkyTheme(mode) === root.dataset.skyTheme;
+  if (still || same || !document.startViewTransition) {
+    applySkyMode(mode, true);
+    return;
+  }
+  root.classList.add('is-sky-turning');
+  document
+    .startViewTransition(() => {
+      applySkyMode(mode, true);
+    })
+    .finished.finally(() => root.classList.remove('is-sky-turning'));
+}
+
 function bindSkyToggles() {
   document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
     if (btn.dataset.skyBound) return;
@@ -358,7 +361,7 @@ function bindSkyToggles() {
     btn.addEventListener('click', () => {
       const current = getSavedSkyMode();
       const next = nextSkyMode(current);
-      applySkyMode(next, true);
+      turnSky(next);
     });
   });
 }

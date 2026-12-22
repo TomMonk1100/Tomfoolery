@@ -17,12 +17,13 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
 
 <Layout
   title="Old Tweets — Tom of the Past"
+  endsIn="wood"
   description={`${total} tweets from 2008–2018, served one day at a time.`}
   image="/images/social/archive-tweets.jpg"
   imageAlt={`On this day in giant letters over a lake at night, under ${total} old tweets drawn as stars.`}
 >
   <div class="otd" data-on-this-day>
-    <Place place="lake" light="night" title="On this day" lines={['On this', 'day']} rounds={[{ kind: 'moon' }]} x={0.2} w={0.6} y={0.487} yPhone={0.487} rise={0.66} risePhone={0.6} height="tall" class="otd__sky">
+    <Place place="lake" light="night" title="On this day" lines={['On this', 'day']} rounds={[{ kind: 'moon' }]} x={0.2} w={0.6} y={0.432} yPhone={0.432} rise={0.66} risePhone={0.6} height="tall" class="otd__sky">
       <div class="place__air otd__stars" slot="sky" data-tweet-sky role="img" aria-label={`A star for each of ${total} tweets, 2008 on the left and 2018 on the right. The buttons and the slider below pick a day.`}>
         <canvas></canvas><canvas></canvas>
       </div>
@@ -55,21 +56,25 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
     <div class="site-container">
       <p class="lede otd__how">Every star up there is one of my tweets, {total} in all. The bright ones are from this day of the year. Drag the car, or point at any star to read it.</p>
 
-      <section aria-label="Tweets from this day">
-        <noscript><p class="lede">The stars and the tweets need JavaScript to load. <a class="link" href="/archive">The old blog posts</a> do not.</p></noscript>
-        <ol class="otd__list" data-day-list aria-live="polite"></ol>
-      </section>
-
-      <section class="find" aria-labelledby="find-heading">
-        <h2 id="find-heading" class="giant--l">Search all ten years.</h2>
-        <label class="sr-only" for="tweet-search">Search every tweet</label>
-        <input id="tweet-search" type="search" class="field" placeholder="Try coffee, Weezer, or snow" autocomplete="off" data-tweet-search />
-        <p class="find__status" role="status" data-search-status></p>
-        <ol class="find__results" data-search-results></ol>
-      </section>
+      <noscript><p class="lede">The stars and the tweets need JavaScript to load. <a class="link" href="/archive">The old blog posts</a> do not.</p></noscript>
     </div>
 
-    <template data-tweet><li class="tweet"><p></p><time></time></li></template>
+    <section class="tabletop otd__table" aria-label="Tweets from this day">
+      <span class="place__edge place__edge--top" aria-hidden="true"></span>
+      <div class="site-container">
+        <ol class="years otd__list" data-day-list></ol>
+
+        <div class="find">
+          <h2 id="find-heading" class="giant--l">Search all ten years.</h2>
+          <label class="sr-only" for="tweet-search">Search every tweet</label>
+          <input id="tweet-search" type="search" class="field" placeholder="Try coffee, Weezer, or snow" autocomplete="off" aria-describedby="find-heading" data-tweet-search />
+          <p class="find__status said" role="status" data-search-status></p>
+          <ol class="years find__results" data-search-results></ol>
+          <button type="button" class="btn btn--white find__more" data-search-more hidden>Show more</button>
+        </div>
+      </div>
+    </section>
+
   </div>
 </Layout>
 
@@ -120,29 +125,24 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
   .otd__turn .btn { min-width: 3.4rem; font-size: 1.15rem; }
 
   /* ---- The road through the year ---- */
-  .otd :global(.yearroad) { padding-bottom: clamp(1rem, 2.4vw, 2.2rem); }
+  /* The headlights reach past the edge of the screen at the end of the year. */
+  .otd :global(.yearroad) { padding-bottom: clamp(1rem, 2.4vw, 2.2rem); overflow: clip; }
 
-  /* ---- The tweets ---- */
+  /* ---- The tweets: slips of paper on the table ---- */
   .otd__how { max-width: 44rem; margin-top: clamp(2.2rem, 4vw, 3.4rem); }
-  .otd__list { display: grid; gap: clamp(2rem, 4vw, 3.4rem); min-height: 40vh; margin: clamp(2rem, 4vw, 3.2rem) 0 0; padding: 0; align-content: start; list-style: none; transition: opacity 160ms ease; }
-  .otd__list[aria-busy="true"] { opacity: 0.45; }
-  .otd__list :global(.year) { display: grid; grid-template-columns: minmax(7rem, 15rem) minmax(0, 1fr); gap: 1rem clamp(1rem, 3vw, 2.5rem); }
-  .otd__list :global(.year h3) { position: sticky; top: 6.5rem; align-self: start; font-family: var(--font-giant); font-size: clamp(2.6rem, 6vw, 5rem); font-weight: 400; line-height: 0.9; letter-spacing: -0.02em; }
-  .otd__list :global(.year ol), .find__results { display: flex; flex-wrap: wrap; align-items: start; gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
-  .otd :global(.tweet) { position: relative; max-width: 34rem; padding: 0.85rem 1.15rem 0.7rem; background: var(--color-surface); border-radius: 1.15rem 1.15rem 1.15rem 0.3rem; box-shadow: 0 0 0 1px var(--color-line); font-size: 1.06rem; line-height: 1.42; }
-  .otd :global(.tweet p) { overflow-wrap: anywhere; }
-  .otd :global(.tweet time) { display: block; margin-top: 0.15rem; color: var(--color-muted); font-size: 0.92rem; }
-  .otd :global(.tweet a) { position: relative; z-index: 1; font-weight: 650; text-decoration: underline; text-decoration-color: var(--color-accent); text-decoration-thickness: 0.12em; text-underline-offset: 0.18em; }
-  .otd :global(.tweet.is-found) { background: #FFE27A; color: #1B1640; box-shadow: 0 0 0 3px var(--color-accent); }
-  .otd :global(.tweet.is-found time) { color: #5B4008; }
-  .find { margin-top: clamp(4rem, 8vw, 7rem); }
-  .find .field { width: min(34rem, 100%); margin-top: 1.2rem; }
-  .find__status { min-height: 1.6em; margin-top: 0.7rem; color: var(--color-muted); }
-  .find__results { margin-top: 0.8rem; }
-  .find__results :global(.tweet > a) { position: static; }
-  .find__results :global(.tweet > a::after) { content: ""; position: absolute; inset: 0; border-radius: inherit; }
-  @media (hover: hover) { .find__results :global(.tweet:hover) { box-shadow: 0 0 0 2px var(--color-accent); } }
+  .otd__table { margin-top: clamp(2.6rem, 5vw, 4rem); padding-block: clamp(4.5rem, 8vw, 6.5rem); }
+  /* Without scripts it is a bare strip of table under the footer's torn edge. */
+  @media (scripting: none) { .otd__table .site-container { display: none; } }
+  .otd__list { min-height: 16rem; }
+  /* Only a slow load dims the table. A quick one just changes. */
+  .otd__list[aria-busy="true"] { opacity: 0.55; transition: opacity 160ms ease 350ms; }
 
+  .find { margin-top: clamp(4.5rem, 8vw, 7rem); }
+  .find .field { width: min(34rem, 100%); margin-top: 1.2rem; }
+  .find__status { min-height: 1.6em; margin-top: 0.7rem; }
+  .find__results { min-height: 0; margin-top: 1.4rem; }
+  .find__more { margin-top: 2rem; }
+  .find__more[hidden] { display: none; }
   @media (max-width: 640px) {
     .otd__years { padding: 0; }
     .otd__years li { font-size: 0.82rem; }
@@ -152,7 +152,5 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
     .otd__board { right: 1rem; left: 1rem; bottom: 1rem; }
     .otd__sign { flex: 1 0 100%; padding: 0.85rem 1.15rem 0.6rem; }
     .otd .road__miles span { display: none; }
-    .otd__list :global(.year) { grid-template-columns: 1fr; gap: 0.7rem; }
-    .otd__list :global(.year h3) { position: static; }
   }
 </style>

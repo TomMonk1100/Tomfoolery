@@ -1,0 +1,273 @@
+---
+/** The best eight laid out to pick up, and a packet to rip for a random one. */
+import CardFace from './CardFace.astro';
+
+interface Props {
+  hits: ReadonlyArray<{ set: string; name: string; number: string; img: string }>;
+  total: number;
+}
+
+const { hits, total } = Astro.props;
+---
+
+<div class="pulls" data-pulls>
+  <div class="pulls__words">
+    <h2 class="giant giant--l">Favorite pulls</h2>
+    <p class="lede">Eight of the best hits so far. Pick one up and tip it in the light.</p>
+  </div>
+
+  <ul class="pulls__spread">
+    {hits.map((card) => (
+      <li>
+        <button type="button" class="pulls__card" data-pull-set={card.set} data-pull-num={card.number} aria-label={`${card.name}, ${card.set}. Look closer`}>
+          <span class="pulls__tip">
+            <CardFace src={card.img} name={card.name} num={card.number} />
+            <span class="foil" aria-hidden="true"></span>
+          </span>
+        </button>
+      </li>
+    ))}
+  </ul>
+
+  <div class="rip" data-rip hidden>
+    <div class="rip__spot">
+      <span class="rip__rays" aria-hidden="true"></span>
+      <button type="button" class="rip__card" data-rip-card aria-label="Look closer at the card you pulled" disabled>
+        <span class="rip__tip" data-rip-tip></span>
+      </button>
+      <button type="button" class="rip__pack" data-rip-pack tabindex="-1" aria-hidden="true">
+        <span class="rip__strip"></span>
+        <span class="rip__body">
+          <b>Pick<br />one</b>
+          <span>from {total.toLocaleString()} cards</span>
+        </span>
+      </button>
+    </div>
+    <p class="note rip__name" data-rip-name aria-live="polite">Still sealed.</p>
+    <button type="button" class="btn btn--orange" data-rip-go>Rip a random card</button>
+  </div>
+</div>
+
+<script>
+  import { cardFace } from '../scripts/card-face';
+  import { tilt } from '../scripts/tilt';
+
+  interface Pulled { set: string; num: string; name: string; img: string; r: string }
+
+  /** How big a moment the card deserves. */
+  const tierOf = (rarity: string) =>
+    /special illustration|special art|hyper/i.test(rarity) ? 2 : /illustration|art rare|ultra|secret|shiny/i.test(rarity) ? 1 : 0;
+
+  let cleanup: (() => void) | null = null;
+  const teardown = () => {
+    cleanup?.();
+    cleanup = null;
+  };
+
+  function setup(): void {
+    teardown();
+    const root = document.querySelector<HTMLElement>('[data-pulls]');
+    const rip = root?.querySelector<HTMLElement>('[data-rip]');
+    if (!root || !rip) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const spread = root.querySelector<HTMLElement>('.pulls__spread')!;
+    const cards = Array.from(root.querySelectorAll<HTMLButtonElement>('.pulls__card'));
+    const undo = cards.map((card) => tilt(card.querySelector<HTMLElement>('.pulls__tip')!));
+    const slot = rip.querySelector<HTMLButtonElement>('[data-rip-card]')!;
+    const tip = rip.querySelector<HTMLElement>('[data-rip-tip]')!;
+    const name = rip.querySelector<HTMLElement>('[data-rip-name]')!;
+    const go = rip.querySelector<HTMLButtonElement>('[data-rip-go]')!;
+    undo.push(tilt(tip));
+    rip.hidden = false;
+
+    const open = (set: string, num: string) =>
+      window.dispatchEvent(new CustomEvent('vault:open-card', { detail: { set, num } }));
+    for (const card of cards) {
+      card.addEventListener('click', () => open(card.dataset.pullSet!, card.dataset.pullNum!), { signal });
+    }
+
+    // On a phone the cards are a row: the foil shifts as they slide past.
+    let frame = 0;
+    const shine = () => {
+      frame = 0;
+      const middle = innerWidth / 2;
+      for (const card of cards) {
+        const box = card.getBoundingClientRect();
+        const off = (box.left + box.width / 2 - middle) / innerWidth;
+        card.style.setProperty('--slide', off.toFixed(3));
+      }
+    };
+    spread.addEventListener('scroll', () => { frame ||= requestAnimationFrame(shine); }, { passive: true, signal });
+
+    let pulled: Pulled | null = null;
+    let timer = 0;
+    const deal = () => {
+      // The vault answers with a random card.
+      const ask: { card?: Pulled } = {};
+      window.dispatchEvent(new CustomEvent('vault:pick', { detail: ask }));
+      if (!ask.card) return;
+      pulled = ask.card;
+      window.clearTimeout(timer);
+      const tier = tierOf(pulled.r);
+      // A fresh packet, put down at once rather than sliding back together.
+      rip.classList.add('is-fresh');
+      rip.classList.remove('is-torn', 'is-flipped', 'is-rare', 'is-grail');
+      slot.disabled = true;
+      const face = cardFace({ name: pulled.name, num: pulled.num, src: pulled.img, lazy: false });
+      const front = document.createElement('span');
+      front.className = 'rip__front';
+      front.append(face);
+      const foil = document.createElement('span');
+      foil.className = 'foil';
+      const back = document.createElement('span');
+      back.className = 'rip__back';
+      back.append(cardFace({}));
+      tip.replaceChildren(front, back, foil);
+      name.textContent = 'Ripping.';
+
+      const reveal = () => {
+        rip.classList.add('is-flipped');
+        if (tier) rip.classList.add(tier === 2 ? 'is-grail' : 'is-rare');
+        slot.disabled = false;
+        name.textContent = `${pulled!.name}, ${pulled!.set}${tier ? `. ${pulled!.r}!` : ''}`;
+        go.textContent = 'Rip another';
+      };
+      if (still.matches) {
+        rip.classList.remove('is-fresh');
+        rip.classList.add('is-torn');
+        reveal();
+        return;
+      }
+      void rip.offsetWidth;
+      rip.classList.remove('is-fresh');
+      rip.querySelector('[data-rip-pack]')?.animate(
+        [{ rotate: '0deg' }, { rotate: '-4deg' }, { rotate: '4deg' }, { rotate: '-2deg' }, { rotate: '0deg' }],
+        { duration: 200 },
+      );
+      timer = window.setTimeout(() => {
+        rip.classList.add('is-torn');
+        // The best ones keep you waiting a beat longer.
+        timer = window.setTimeout(reveal, 440 + tier * 260);
+      }, 180);
+    };
+    go.addEventListener('click', deal, { signal });
+    rip.querySelector('[data-rip-pack]')?.addEventListener('click', deal, { signal });
+    slot.addEventListener('click', () => { if (pulled) open(pulled.set, pulled.num); }, { signal });
+
+    cleanup = () => {
+      controller.abort();
+      undo.forEach((fn) => fn());
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }
+
+  document.addEventListener('astro:page-load', setup);
+  document.addEventListener('astro:before-swap', teardown);
+</script>
+
+<style is:global>
+  .pulls { display: grid; gap: 1.8rem 3rem; grid-template-areas: "words" "spread" "rip"; grid-template-columns: minmax(0, 1fr); }
+  .pulls__words { grid-area: words; display: grid; gap: 0.8rem; }
+  .pulls__words p { margin: 0; }
+
+  /* Phones: one row to swipe through. */
+  .pulls__spread {
+    grid-area: spread;
+    display: flex;
+    gap: 1rem;
+    margin: 0 calc(-1 * var(--site-pad-x));
+    padding: 1.2rem var(--site-pad-x) 2rem;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--site-pad-x);
+  }
+  .pulls__spread li { flex: 0 0 min(62vw, 15rem); scroll-snap-align: center; }
+
+  .pulls__card, .rip__card { display: block; width: 100%; padding: 0; background: none; border: 0; border-radius: 0.7rem; cursor: pointer; perspective: 800px; touch-action: pan-x pan-y; }
+  .pulls__tip { position: relative; display: block; border-radius: 4.6% / 3.3%; box-shadow: calc(var(--shadow-x) * 0.8) calc(var(--shadow-y)) var(--shadow-blur) -5px rgba(16, 12, 46, 0.55); transition: rotate 380ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 300ms cubic-bezier(0.34, 1.7, 0.5, 1), translate 300ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .pulls__tip.is-lit, .rip__tip.is-lit { transition: rotate 60ms linear, scale 300ms cubic-bezier(0.34, 1.7, 0.5, 1), translate 300ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .pulls__card:hover .pulls__tip, .pulls__card:focus-visible .pulls__tip { translate: 0 -0.5rem; scale: 1.05; }
+  .pulls__card:active .pulls__tip { scale: 0.97; }
+
+  /* Rainbow foil and a spot of glare that follow the light. */
+  .foil { position: absolute; inset: 0; overflow: hidden; border-radius: 4.6% / 3.3%; pointer-events: none; mix-blend-mode: color-dodge; opacity: 0.35; transition: opacity 220ms ease; }
+  .foil::before, .foil::after { content: ""; position: absolute; inset: -60%; }
+  .foil::before {
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 123, 181, 0.55) 40%, rgba(255, 210, 94, 0.55) 47%, rgba(140, 240, 168, 0.5) 53%, rgba(92, 200, 255, 0.55) 60%, transparent 70%);
+    translate: calc((var(--mx, 0.5) - 0.5 + var(--slide, 0)) * 55%) 0;
+  }
+  .foil::after { background: radial-gradient(circle, rgba(255, 255, 255, 0.55), transparent 22%); translate: calc((var(--mx, 0.5) - 0.5) * 45%) calc((var(--my, 0.5) - 0.5) * 45%); opacity: 0; }
+  .is-lit > .foil { opacity: 0.85; }
+  .is-lit > .foil::after { opacity: 1; }
+
+  /* ---- The packet -------------------------------------------------------- */
+  .rip { grid-area: rip; display: grid; gap: 0.8rem; justify-items: center; }
+  .rip[hidden] { display: none; }
+  .rip__spot { position: relative; width: min(58vw, 13.5rem); aspect-ratio: 245 / 360; display: grid; align-items: center; }
+  .rip__card { grid-area: 1 / 1; }
+  .rip__card:disabled { cursor: default; }
+  .rip__tip { position: relative; display: block; aspect-ratio: 245 / 342; transform-style: preserve-3d; border-radius: 4.6% / 3.3%; transition: rotate 200ms ease-out, box-shadow 300ms ease; }
+  .rip__front, .rip__back { position: absolute; inset: 0; backface-visibility: hidden; transition: rotate 620ms cubic-bezier(0.34, 1.3, 0.5, 1); }
+  .rip__front { rotate: y 180deg; }
+  .is-flipped .rip__front { rotate: y 0deg; }
+  .is-flipped .rip__back { rotate: y -180deg; }
+  .rip__tip > .foil { opacity: 0; }
+  .is-flipped .rip__tip > .foil { opacity: 0.4; }
+  .is-flipped .rip__tip.is-lit > .foil { opacity: 0.85; }
+  .is-flipped .rip__card { animation: rip-pop 620ms cubic-bezier(0.34, 1.5, 0.5, 1); }
+  @keyframes rip-pop { 40% { scale: 1.09; translate: 0 -0.6rem; } }
+
+  .rip__pack { grid-area: 1 / 1; z-index: 2; display: grid; grid-template-rows: auto 1fr; height: 100%; padding: 0; color: #14161F; background: none; border: 0; cursor: pointer; transition: translate 260ms cubic-bezier(0.34, 1.7, 0.5, 1), rotate 260ms cubic-bezier(0.34, 1.7, 0.5, 1); filter: drop-shadow(0.3rem 0.7rem 0.6rem rgba(16, 12, 46, 0.45)); }
+  .rip__pack:hover { rotate: -2.5deg; translate: 0 -0.3rem; }
+  .rip__strip, .rip__body {
+    display: block;
+    background:
+      linear-gradient(90deg, rgba(0, 0, 0, 0.28), rgba(255, 255, 255, 0.5) 18%, transparent 34%, transparent 66%, rgba(255, 255, 255, 0.35) 82%, rgba(0, 0, 0, 0.28)),
+      linear-gradient(160deg, #FF9ED2, #FFE08A 30%, #A9F3C6 52%, #8AD2FF 72%, #C4AEFF);
+  }
+  .rip__strip { height: 2.6rem; border-bottom: 3px dashed rgba(20, 22, 31, 0.55); -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 100%; mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / 12px 100%; }
+  .rip__body { display: grid; place-content: center; gap: 0.6rem; padding: 1rem 0.6rem; -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 12px 100%; }
+  .rip__body b { font: 400 3.1rem/0.92 var(--font-giant); color: #FFF8E6; text-shadow: 0.03em 0.045em 0 #3A2466, 0.06em 0.09em 0 #3A2466; }
+  .rip__body > span { font: 800 1rem/1.2 var(--font-sign); }
+
+  .rip__strip, .rip__body { transition: translate 420ms cubic-bezier(0.5, -0.2, 0.7, 1), rotate 420ms ease-in, opacity 260ms ease 200ms; }
+  .is-torn .rip__pack { pointer-events: none; filter: none; }
+  .is-torn .rip__strip { translate: 70% -130%; rotate: 34deg; opacity: 0; }
+  .is-torn .rip__body { translate: 0 55%; rotate: -5deg; opacity: 0; }
+  .rip__name { min-height: 2.7em; max-width: 18rem; margin: 0; text-align: center; }
+
+  .rip.is-fresh .rip__strip, .rip.is-fresh .rip__body { transition: none; }
+
+  /* Light behind a good one. */
+  .rip__rays { position: absolute; inset: 50% auto auto 50%; width: 165%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; opacity: 0; scale: 0.4;
+    background: repeating-conic-gradient(rgba(255, 190, 30, 0.95) 0 9deg, transparent 9deg 22.5deg);
+    -webkit-mask: radial-gradient(closest-side, #000 45%, transparent); mask: radial-gradient(closest-side, #000 45%, transparent); }
+  .is-rare .rip__rays { opacity: 0.55; scale: 0.9; transition: opacity 400ms ease, scale 600ms cubic-bezier(0.34, 1.5, 0.5, 1); }
+  .is-grail .rip__rays { opacity: 1; scale: 1.1; transition: opacity 300ms ease, scale 700ms cubic-bezier(0.34, 1.8, 0.5, 1); animation: rip-rays 14s linear infinite; }
+  .is-grail .rip__tip { box-shadow: 0 0 0 3px #FFC61A, 0 0 2.2rem 0.3rem rgba(255, 198, 26, 0.75); transition: rotate 200ms ease-out, box-shadow 300ms ease 420ms; }
+  .is-grail .rip__card { animation: rip-grail 900ms cubic-bezier(0.34, 1.5, 0.5, 1); }
+  @keyframes rip-grail { 35% { scale: 1.2; translate: 0 -1rem; } }
+  @keyframes rip-rays { to { rotate: 360deg; } }
+  .rip__card { position: relative; z-index: 1; }
+
+  @media (min-width: 760px) {
+    .pulls__spread { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.9rem, 1.8vw, 1.6rem); margin: 0; padding: 0.6rem 0; overflow: visible; }
+    .pulls__spread li:nth-child(odd) { rotate: -2.2deg; }
+    .pulls__spread li:nth-child(even) { rotate: 1.8deg; }
+    .pulls__spread li:nth-child(3n) { translate: 0 0.7rem; }
+    .pulls__spread li:hover { position: relative; z-index: 2; }
+  }
+
+  @media (min-width: 1100px) {
+    .pulls { grid-template-columns: 21rem minmax(0, 1fr); grid-template-areas: "words spread" "rip spread"; grid-template-rows: auto 1fr; align-items: start; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rip__front, .rip__back, .rip__strip, .rip__body { transition: none; }
+    .is-flipped .rip__card, .rip__rays { animation: none; }
+  }
+</style>
