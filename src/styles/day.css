@@ -101,6 +101,11 @@
   .day__now, .hour, .hour__stage { position: static; height: auto; overflow: visible; container-type: normal; isolation: auto; background: none; }
   .day__now > .place__edge, .hour .place__edge { display: none; }
 
+  /* Until the visitor stirs, pictures for far stops and for places the window isn't showing aren't fetched (day.ts). */
+  .day.is-parked :is(.hour:not(#good-morning), [data-view="ranch"] .skyline:not([data-view="ranch"]), [data-view="homestead"] .skyline:not([data-view="homestead"]), [data-view="town"] .skyline:not([data-view="town"]), [data-view="bridge-study"] .skyline:not([data-view="bridge-study"])) .skyline__still,
+  .day.is-parked :is(.hour:not(#good-morning), [data-view="ranch"] .skyline:not([data-view="ranch"]), [data-view="homestead"] .skyline:not([data-view="homestead"]), [data-view="town"] .skyline:not([data-view="town"]), [data-view="bridge-study"] .skyline:not([data-view="bridge-study"])) .skyline__still::before,
+  .day.is-parked :is(.hour:not(#good-morning), [data-view="ranch"] .skyline:not([data-view="ranch"]), [data-view="homestead"] .skyline:not([data-view="homestead"]), [data-view="town"] .skyline:not([data-view="town"]), [data-view="bridge-study"] .skyline:not([data-view="bridge-study"])) .skyline__still::after { background-image: none; }
+
   /* Everything stays in the page, in order, for screen readers and the Tab key. */
   .hour.is-away, .day__now.is-away > :is(.skyline, .hour__front), .day__now.is-away .sky-v2__chrome { opacity: 0; pointer-events: none; }
   .is-away :is(.skyline__ground, .hour__front, .giant-word) :is(*, ::before, ::after), .is-away :is(a, button) { animation-play-state: paused !important; pointer-events: none !important; }
