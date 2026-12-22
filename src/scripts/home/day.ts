@@ -133,7 +133,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     shownTime = text;
     clock.textContent = text;
     road.setAttribute('aria-valuetext', `${miles[Math.round(p)].title}, ${text}`);
-    lane.style.setProperty('--beam', String(1 - smoothstep(-6, 3, sunAltitude(utcMs))));
+    stage.style.setProperty('--beam', String(1 - smoothstep(-6, 3, sunAltitude(utcMs))));
   }
 
   function drive(place: number) {

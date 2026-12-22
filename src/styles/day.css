@@ -9,6 +9,7 @@
      --sink   how far its title has gone down behind it, 0 to 1
      --near   how far before (-) or after (+) the stop the car is, on .hour
      --along  how far along the whole road, 0 to 1, on .road
+     --beam   how dark it is out, 0 to 1, on .day__stage
    ========================================================================== */
 
 .skyline[data-place="homestead"] { --shape: url("/images/places/homestead-shape.webp"); }
@@ -68,14 +69,16 @@
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0), var(--shape) 0 0 / 100% 100% no-repeat;
   mask-composite: exclude;
+  /* Phones stack a title higher than the painting it stands behind. */
+  mask-clip: no-clip;
 }
 .day .sky-v2__gl, .day .sky-v2__living { transition: opacity 700ms ease; }
 .day__now:not(.is-live) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }
 
 /* The top of the big mesquite is not in the window's painting. */
-.is-live [data-place="homestead"] > .place__land--behind { z-index: 1; opacity: 1; visibility: visible; background-image: none; }
+.is-live [data-place="homestead"] > .place__land--behind { z-index: 1; opacity: 1; visibility: inherit; background-image: none; filter: brightness(calc(1 - var(--beam, 0) * 0.8)); }
 /* Nor is the Moon. */
-.is-live [data-place="moon"] > .place__land { opacity: 1; visibility: visible; }
+.is-live [data-place="moon"] > .place__land { opacity: 1; visibility: inherit; }
 .is-live [data-place="moon"] .skyline__words { -webkit-mask: none; mask: none; }
 
 /* Whichever painting the window has up. The others wait underneath, so they can be measured. */
@@ -264,8 +267,8 @@
 
 /* ---- 3. Doodle o'clock ------------------------------------------------------------- */
 .walker { --stride: calc(var(--near, 0) * 34rad); translate: calc(var(--near, 0) * 24cqw) calc(max(sin(var(--stride)), -1 * sin(var(--stride))) * -1.6cqh); rotate: calc(sin(var(--stride)) * 3.4deg); }
-.walker:nth-child(2) { --stride: calc(var(--near, 0) * 41rad + 1rad); translate: calc(var(--near, 0) * 38cqw) calc(sin(var(--stride)) * -0.5cqh); }
-.walker:nth-child(3) { --stride: calc(var(--near, 0) * 30rad + 2rad); }
+.walker:nth-child(1) { --stride: calc(var(--near, 0) * 30rad + 2rad); }
+.walker:nth-child(3) { --stride: calc(var(--near, 0) * 41rad + 1rad); translate: calc(var(--near, 0) * 38cqw) calc(sin(var(--stride)) * -0.5cqh); }
 .hour--doodle-oclock .sketchbook { flex: none; width: min(20.5rem, 45cqh); rotate: 2.4deg; }
 
 /* ---- 4. Golden hour ------------------------------------------------------------------ */
@@ -275,7 +278,7 @@
 .fleet { width: 17%; animation: bob 5.2s ease-in-out infinite; }
 .fleet--0 { top: 60%; left: 29%; width: 21%; translate: calc(var(--near, 0) * 34cqw) 0; }
 .fleet--1 { top: 55%; left: 10%; width: 17%; translate: calc(var(--near, 0) * 22cqw) 0; animation-duration: 6.3s; animation-delay: -2s; }
-.fleet--2 { top: 53.5%; left: 53%; width: 15.5%; translate: calc(var(--near, 0) * 16cqw) 0; animation-duration: 4.6s; animation-delay: -3.4s; }
+.fleet--2 { top: 51.5%; left: 46.5%; width: 14%; translate: calc(var(--near, 0) * 16cqw) 0; animation-duration: 4.6s; animation-delay: -3.4s; }
 .fleet::after { content: ""; position: absolute; top: 94%; right: 4%; left: 4%; height: 26%; background: radial-gradient(closest-side, rgba(70, 18, 60, 0.5), rgba(70, 18, 60, 0)); }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1.6deg); } 50% { transform: translateY(-5%) rotate(1.8deg); } }
 
@@ -287,10 +290,10 @@
 .marquee__text[data-size="s"] { --type: 1.24rem; }
 
 /* ---- 6. Up too late ----------------------------------------------------------------------- */
-.barn { position: absolute; top: calc(83% - 47% * 16 / 9 / 1.2931 * 0.81681); left: calc(62% - 47% * 0.42667); width: 47%; max-width: none; height: auto; }
-.pip { position: absolute; top: 94%; left: 42%; width: 9.4%; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; translate: -50% -100%; }
+.barn { --wide: 47%; --base: 83%; --across: 62%; position: absolute; top: calc(var(--base) - var(--wide) * 16 / 9 / 1.2931 * 0.81681); left: calc(var(--across) - var(--wide) * 0.42667); width: var(--wide); max-width: none; height: auto; }
+.pip { position: absolute; top: 90.5%; left: 42.4%; width: 9.4%; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; translate: -50% -100%; }
 .pip:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
-.pip__says { position: absolute; bottom: 24%; left: 42%; width: max-content; max-width: 17rem; margin: 0; padding: 0.7em 1em 0.52em; font-size: 1.06rem; line-height: 1.22; translate: -50% -100%; animation: pip-says 320ms cubic-bezier(0.34, 1.6, 0.5, 1) both; }
+.skyline__ground .pip__says { position: absolute; bottom: 31.5%; left: 42.4%; width: max-content; max-width: 17rem; margin: 0; padding: 0.7em 1em 0.52em; font-size: 1.06rem; line-height: 1.22; translate: -50% 0; animation: pip-says 320ms cubic-bezier(0.34, 1.6, 0.5, 1) both; }
 .pip__says::after { content: ""; position: absolute; top: calc(100% - 1px); left: calc(50% - 0.6rem); border: 0.6rem solid transparent; border-top-color: #fff; border-bottom: 0; }
 @keyframes pip-says { from { opacity: 0; transform: translateY(1rem) scale(0.8); } }
 
@@ -329,12 +332,41 @@
   .board { width: 100%; padding: 0.95em 1.15em 0.95em; font-size: 1.02rem; line-height: 1.3; }
   .board h1 { font-size: 1.42rem; }
   .board .btn { min-height: 2.75rem; font-size: 1rem; }
+
+  /* A phone sees a tall slice of each painting, so everything stands closer together, above the sign. */
+  .skyline { --rise: var(--rise-phone) !important; }
+  .hour .hour__front { justify-content: flex-end; }
+  .day__now .hour__front { padding-bottom: 6.6rem; }
+  .board--hello .board__go { gap: 0.55rem; }
+  .board--hello .btn { flex: 1 1 auto; padding-inline: 0.7em; font-size: 0.96rem; }
+
+  .hour--good-morning .mug { top: 80.5%; left: 39%; width: 17.5%; }
+
+  .duel { top: 76%; width: 12.4%; }
+  .duel--pikachu { left: 43.6%; }
+  .duel--meowth { left: 62.7%; }
+  .tumbleweed { top: 62%; width: 5%; }
+
+  .hour--doodle-oclock .sketchbook { order: -1; align-self: flex-end; width: 13.8rem; margin-right: 0.3rem; }
+
+  .fleet--0 { top: 56.4%; left: 11.6%; width: 17%; }
+  .fleet--1 { top: 51.4%; left: 28%; width: 15%; }
+  .fleet--2 { display: none; }
+
+  .hour--good-old-days .marquee { order: -1; flex: none; width: 100%; margin-bottom: 1.5rem; }
+
+  .barn { --wide: 29%; --base: 77%; --across: 60%; }
+  .pip { top: 73.4%; left: 42%; width: 7%; }
+  .skyline__ground .pip__says { bottom: 43.5%; left: 37.4%; max-width: 15rem; translate: none; }
+  .pip__says::after { left: 2.6rem; }
+
+  .ship { top: 72.4%; left: 57%; width: 10.6%; }
 }
 
 /* ---- What is on the desk ------------------------------------------------------------------------------ */
 .desk__top { position: relative; padding-top: clamp(4.5rem, 8vw, 7rem); padding-bottom: clamp(5rem, 9vw, 8rem); }
 .desk__things { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(1.4rem, 3vw, 2.8rem); align-items: start; margin: clamp(1.4rem, 3vw, 2.4rem) 0 0; padding: 0; list-style: none; }
-.desk__things a { display: block; color: inherit; text-decoration: none; transition: rotate 420ms cubic-bezier(0.34, 1.9, 0.5, 1), translate 260ms ease; }
+.desk__things a { display: block; text-decoration: none; transition: rotate 420ms cubic-bezier(0.34, 1.9, 0.5, 1), translate 260ms ease; }
 .desk__things a:hover { translate: 0 -0.35rem; rotate: 0.8deg; }
 .desk__things a:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 5px; }
 .desk__note { grid-column: 1 / span 5; grid-row: 1 / span 2; rotate: -1.6deg; }
@@ -360,5 +392,5 @@
   .desk__note, .desk__project { grid-column: 1 / -1; grid-row: auto; }
   .desk__cards { grid-column: 1 / span 3; }
   .desk__art { grid-column: 4 / span 3; }
-  .desk__old { grid-column: 4 / span 2; margin-top: -4rem; }
+  .desk__old { grid-column: 4 / span 3; max-width: 11rem; margin-top: -4rem; }
 }

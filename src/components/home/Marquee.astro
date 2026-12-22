@@ -21,5 +21,5 @@ import { TWEET_TOTAL } from '../../data/roads';
   .marquee__board { --rail: 1.9rem; display: grid; align-content: center; min-height: calc(var(--rail) * 6); padding: 0.55rem 1.4rem 0.4rem; color: #1A1420; background: repeating-linear-gradient(transparent 0 calc(var(--rail) - 2px), rgba(90, 50, 30, 0.2) calc(var(--rail) - 2px) var(--rail)), radial-gradient(120% 140% at 50% 40%, #FFF8E4, #FFE6B4 70%, #F4C987); line-height: var(--rail); text-align: center; }
   .marquee__when { color: #B3261E; font-size: 1.12rem; font-weight: 850; }
   .marquee__text { overflow-wrap: anywhere; font-size: var(--type, 1.6rem); font-weight: 800; letter-spacing: -0.012em; text-wrap: balance; }
-  .marquee__next { position: absolute; right: 1.6rem; bottom: -1.5rem; }
+  .marquee__next { position: absolute; z-index: 1; right: 1.6rem; bottom: -1.5rem; }
 </style>
