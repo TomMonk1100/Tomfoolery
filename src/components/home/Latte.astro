@@ -1,15 +1,34 @@
 ---
 /**
  * Walker Street ends at the edge of Tom's desk, and Tom's flower latte sits
- * across that edge, wider than the hotel.
+ * across that edge. It waits half off to the right, then rolls along the seam
+ * and comes to rest with Snoopy upright.
  */
 import '../../styles/home/latte.css';
 import { COFFEE_PHOTOS } from '../../data/coffee';
 ---
 
-<section class="latte" id="good-morning" data-scroll aria-label="Coffee">
-  <div class="site-container">
-    <img class="latte__cup" src="/images/cutouts/latte-flower.webp" alt="A latte with Snoopy holding a flower drawn in the foam." width="843" height="681" />
+<section class="latte" id="good-morning" data-scroll aria-labelledby="good-morning-title">
+  <div class="latte__cup">
+    <div class="latte__roll">
+      <span class="latte__shadow" aria-hidden="true"></span>
+      <div class="latte__spin">
+        <img src="/images/cutouts/latte-flower.webp" alt="A latte seen from above, with Snoopy holding a flower drawn in the foam." width="843" height="681" decoding="async" />
+      </div>
+      <span class="latte__steam" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+  </div>
+
+  <div class="latte__words">
+    <h2 class="giant--l" id="good-morning-title">Good morning</h2>
+    <p>I pour one of these most mornings. Some of them look back at me.</p>
     <a class="btn btn--yellow" href="/coffee/#cups-heading">See all {COFFEE_PHOTOS.length} cups</a>
+  </div>
+
+  <div class="latte__slot" data-scroll>
+    <figure class="polaroid latte__print">
+      <img src="/images/coffee/latte-snoopy-flower-640.webp" srcset="/images/coffee/latte-snoopy-flower-640.webp 640w, /images/coffee/latte-snoopy-flower.webp 1050w" sizes="(max-width: 60rem) 72vw, 20rem" alt="The same latte on the desk, in front of a keyboard and a row of figures." width="1050" height="1400" loading="lazy" decoding="async" />
+      <figcaption>The real one, with the whole gang watching.</figcaption>
+    </figure>
   </div>
 </section>
