@@ -216,13 +216,14 @@ const WALL = [
     --wood: #F3EADB; --wood-2: #D9CCB8;
     position: relative; display: block; height: clamp(7.5rem, 13vw, 12rem); margin-top: clamp(4.5rem, 9vw, 8rem);
     background:
-      linear-gradient(#fff, var(--wood-2) 0.3rem, var(--wood) 0.35rem 0.9rem, var(--wood-2) 1rem, transparent 1.05rem),
-      repeating-linear-gradient(90deg, rgba(60, 40, 30, 0.22) 0 1px, rgba(255, 255, 255, 0.7) 1px 3px, transparent 3px 3.4rem) 0 1rem,
+      var(--board-lamp, linear-gradient(transparent, transparent)),
+      linear-gradient(var(--lip, #fff), var(--wood-2) 0.3rem, var(--wood) 0.35rem 0.9rem, var(--wood-2) 1rem, transparent 1.05rem),
+      repeating-linear-gradient(90deg, rgba(60, 40, 30, 0.22) 0 1px, var(--groove, rgba(255, 255, 255, 0.7)) 1px 3px, transparent 3px 3.4rem) 0 1rem,
       var(--wood);
     box-shadow: 0 -0.35rem 0.8rem rgba(10, 8, 20, 0.35);
   }
   :global(:root[data-sky-theme="golden"]) .wall__board { --wood: #F0CFB4; --wood-2: #C99C88; }
-  :global(:root[data-sky-theme="night"]) .wall__board { --wood: #57597F; --wood-2: #3C3F66; }
+  :global(:root[data-sky-theme="night"]) .wall__board { --wood: #2C4A63; --wood-2: #1D3148; --lip: #8FA3B4; --groove: rgba(170, 200, 224, 0.16); --board-lamp: radial-gradient(48rem 14rem at 26% 0, rgba(255, 186, 100, 0.3), transparent 70%); }
 
   /* The floorboards, with a rag rug. */
   .wall__floor {
@@ -231,8 +232,8 @@ const WALL = [
     height: clamp(11rem, 20vw, 17rem);
     background:
       linear-gradient(rgba(20, 8, 4, 0.55), rgba(20, 8, 4, 0) 2.2rem),
-      var(--table-wash), url("/images/desk/table.webp") 50% 100% / max(100%, 70rem) auto;
-    background-blend-mode: normal, multiply, normal;
+      var(--table-lamp), var(--table-wash), url("/images/desk/table.webp") 50% 100% / max(100%, 70rem) auto;
+    background-blend-mode: normal, screen, multiply, normal;
     border-top: 0.55rem solid var(--wood-edge, #C9B493);
   }
   /* A braided rug: rings of rag, with the stitches showing across them. */
@@ -254,7 +255,7 @@ const WALL = [
   /* Indoors there is no grass to stand in. */
   .wall__floor :global(.pet__grass) { display: none; }
   :global(:root[data-sky-theme="golden"]) .wall__floor { --wood-edge: #A87868; }
-  :global(:root[data-sky-theme="night"]) .wall__floor { --wood-edge: #34365A; }
+  :global(:root[data-sky-theme="night"]) .wall__floor { --wood-edge: #5A4650; --post-light: brightness(0.74) sepia(0.14); }
 
   @media (max-width: 60rem) {
     .wall__main { grid-template-columns: minmax(0, 1fr); }

@@ -34,7 +34,7 @@ const experiments = (await getCollection('projects')).length;
 </dialog>
 
 <script>
-  import { applySkyMode, type SkyMode } from '../scripts/atmosphere';
+  import { turnSky, type SkyMode } from '../scripts/atmosphere';
   import { navigate } from 'astro:transitions/client';
 
   interface SearchItem {
@@ -68,7 +68,7 @@ const experiments = (await getCollection('projects')).length;
     href: `#sky-${mode}`,
     summary,
     keywords: `theme sky ${keywords}`,
-    action: () => applySkyMode(mode, true),
+    action: () => turnSky(mode),
   });
 
   const QUICK_ACTIONS: SearchItem[] = [
