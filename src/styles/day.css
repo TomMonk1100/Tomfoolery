@@ -291,10 +291,10 @@
 
 /* ---- 6. Up too late ----------------------------------------------------------------------- */
 .barn { --wide: 47%; --base: 83%; --across: 62%; position: absolute; top: calc(var(--base) - var(--wide) * 16 / 9 / 1.2931 * 0.81681); left: calc(var(--across) - var(--wide) * 0.42667); width: var(--wide); max-width: none; height: auto; }
-.pip { position: absolute; top: 90.5%; left: 42.4%; width: 9.4%; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; translate: -50% -100%; }
+.pip { position: absolute; z-index: 5; top: 91.5%; left: 42.4%; width: 9.4%; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; translate: -50% -100%; }
 .pip:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
-.skyline__ground .pip__says { position: absolute; bottom: 31.5%; left: 42.4%; width: max-content; max-width: 17rem; margin: 0; padding: 0.7em 1em 0.52em; font-size: 1.06rem; line-height: 1.22; translate: -50% 0; animation: pip-says 320ms cubic-bezier(0.34, 1.6, 0.5, 1) both; }
-.pip__says::after { content: ""; position: absolute; top: calc(100% - 1px); left: calc(50% - 0.6rem); border: 0.6rem solid transparent; border-top-color: #fff; border-bottom: 0; }
+.skyline__ground .pip__says { position: absolute; z-index: 5; bottom: 30.5%; left: 38.8%; width: max-content; max-width: 17rem; margin: 0; padding: 0.7em 1em 0.52em; font-size: 1.06rem; line-height: 1.22; animation: pip-says 320ms cubic-bezier(0.34, 1.6, 0.5, 1) both; }
+.pip__says::after { content: ""; position: absolute; top: calc(100% - 1px); left: calc(3.6cqw - 0.6rem); border: 0.6rem solid transparent; border-top-color: #fff; border-bottom: 0; }
 @keyframes pip-says { from { opacity: 0; transform: translateY(1rem) scale(0.8); } }
 
 /* ---- 7. One more go ------------------------------------------------------------------------- */
@@ -357,7 +357,7 @@
 
   .barn { --wide: 29%; --base: 77%; --across: 60%; }
   .pip { top: 73.4%; left: 42%; width: 7%; }
-  .skyline__ground .pip__says { bottom: 43.5%; left: 37.4%; max-width: 15rem; translate: none; }
+  .skyline__ground .pip__says { bottom: 43.5%; left: 37.4%; max-width: 15rem; }
   .pip__says::after { left: 2.6rem; }
 
   .ship { top: 72.4%; left: 57%; width: 10.6%; }
