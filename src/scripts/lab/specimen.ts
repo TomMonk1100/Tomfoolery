@@ -56,11 +56,31 @@ function mountFrame(frame: HTMLElement, signal: AbortSignal) {
     sync();
   };
 
+  /* A lit "warming up" screen covers the frame until the piece has loaded. */
+  const warm = frame.querySelector<HTMLElement>('[data-specimen-warm]');
+  let patience = 0;
+  const ready = () => {
+    window.clearTimeout(patience);
+    warm?.classList.add('is-ready');
+  };
+  const warming = () => {
+    warm?.classList.remove('is-ready');
+    window.clearTimeout(patience);
+    /* Never leave the piece covered: a load event can be missed. */
+    patience = window.setTimeout(ready, 12000);
+  };
+  iframe.addEventListener('load', () => { if (iframe.contentDocument?.URL !== 'about:blank') ready(); }, { signal });
+  warming();
+  const doc = iframe.contentDocument;
+  if (doc && doc.URL !== 'about:blank' && doc.readyState === 'complete') ready();
+  signal.addEventListener('abort', () => window.clearTimeout(patience));
+
   fitFrame(iframe, signal);
   sync();
 
   reset.addEventListener('click', () => {
     const src = new URL(iframe.dataset.specimenSrc!, location.href).href;
+    warming();
     try {
       iframe.contentWindow!.location.replace(src);
     } catch {

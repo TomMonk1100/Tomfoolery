@@ -24,6 +24,8 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
       shown += here;
     }
     none.hidden = shown > 0;
+    shelf.classList.toggle('is-narrowed', words.length > 0 || wing !== 'all');
+    for (const row of shelf.querySelectorAll('ul')) row.scrollLeft = 0;
     status.textContent = `${shown} experiments shown`;
   };
 
