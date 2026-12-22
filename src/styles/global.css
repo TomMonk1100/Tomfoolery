@@ -123,7 +123,9 @@
   --cast-shape: skewX(52deg) scaleY(0.3);
   --sun-up: 1;
   --moon-up: 0;
-  --table-wash: linear-gradient(120deg, #FFFDF6, #F1DDC6);
+  --table-wash: linear-gradient(120deg, #EFE9DF, #E4CEB6);
+  --table-lamp: linear-gradient(transparent, transparent);
+  --paper-lamp: none;
   --page: #FFFCF1;
   --page-ink: #22233A;
   --page-rule: rgba(58, 118, 190, 0.3);
@@ -185,7 +187,9 @@
   --cast-shape: skewX(52deg) scaleY(0.3);
   --sun-up: 1;
   --moon-up: 0;
-  --table-wash: linear-gradient(120deg, #FFFDF6, #F1DDC6);
+  --table-wash: linear-gradient(120deg, #EFE9DF, #E4CEB6);
+  --table-lamp: linear-gradient(transparent, transparent);
+  --paper-lamp: none;
   --page: #FFFCF1;
   --page-ink: #22233A;
   --page-rule: rgba(58, 118, 190, 0.3);
@@ -233,6 +237,8 @@
   --sun-up: 1;
   --moon-up: 0;
   --table-wash: linear-gradient(120deg, #FFD3A6, #B8708C 75%);
+  --table-lamp: linear-gradient(transparent, transparent);
+  --paper-lamp: brightness(0.97) sepia(0.08);
   --page: #FFF3DF;
   --page-ink: #2E1A35;
   --page-rule: rgba(110, 98, 176, 0.3);
@@ -284,7 +290,10 @@
   --cast-shape: skewX(-38deg) scaleY(0.2);
   --sun-up: 0;
   --moon-up: 1;
-  --table-wash: radial-gradient(70rem 44rem at 60% 16rem, #FFC48C, rgba(150, 98, 118, 0.6) 45%, rgba(93, 80, 134, 0) 82%), linear-gradient(#5D5086, #5D5086);
+  --table-wash: linear-gradient(#675170, #675170);
+  /* Pools of lamplight down the table, and paper that sits in them. */
+  --table-lamp: radial-gradient(60% 48% at 56% 40%, rgba(255, 168, 76, 0.26), rgba(255, 140, 70, 0.09) 55%, transparent);
+  --paper-lamp: brightness(0.9) sepia(0.12);
   --page: #EADFC4;
   --page-ink: #1E1D33;
   --page-rule: rgba(66, 96, 168, 0.3);
@@ -465,7 +474,7 @@
 
 /* Between sections nothing carries over, so the lists travel with their page
    instead of hanging still above it. */
-:root[data-nav-far] [data-astro-transition-scope] { view-transition-name: none !important; }
+:root:is([data-nav-far], .is-sky-turning) [data-astro-transition-scope] { view-transition-name: none !important; }
 
 ::view-transition-group(gantry) { animation: none; z-index: 8; }
 ::view-transition-old(gantry) { display: none; }

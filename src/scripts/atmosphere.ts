@@ -337,6 +337,23 @@ function syncCanvas(theme: ResolvedSkyTheme) {
   startLoop();
 }
 
+/** A change the visitor asked for: the new light washes over the page. */
+export function turnSky(mode: SkyMode): void {
+  const root = document.documentElement;
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const same = resolveSkyTheme(mode) === root.dataset.skyTheme;
+  if (still || same || !document.startViewTransition) {
+    applySkyMode(mode, true);
+    return;
+  }
+  root.classList.add('is-sky-turning');
+  document
+    .startViewTransition(() => {
+      applySkyMode(mode, true);
+    })
+    .finished.finally(() => root.classList.remove('is-sky-turning'));
+}
+
 function bindSkyToggles() {
   document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
     if (btn.dataset.skyBound) return;
@@ -344,7 +361,7 @@ function bindSkyToggles() {
     btn.addEventListener('click', () => {
       const current = getSavedSkyMode();
       const next = nextSkyMode(current);
-      applySkyMode(next, true);
+      turnSky(next);
     });
   });
 }
