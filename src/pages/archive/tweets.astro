@@ -17,12 +17,13 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
 
 <Layout
   title="Old Tweets — Tom of the Past"
+  endsIn="wood"
   description={`${total} tweets from 2008–2018, served one day at a time.`}
   image="/images/social/archive-tweets.jpg"
   imageAlt={`On this day in giant letters over a lake at night, under ${total} old tweets drawn as stars.`}
 >
   <div class="otd" data-on-this-day>
-    <Place place="lake" light="night" title="On this day" lines={['On this', 'day']} rounds={[{ kind: 'moon' }]} x={0.2} w={0.6} y={0.487} yPhone={0.487} rise={0.66} risePhone={0.6} height="tall" class="otd__sky">
+    <Place place="lake" light="night" title="On this day" lines={['On this', 'day']} rounds={[{ kind: 'moon' }]} x={0.2} w={0.6} y={0.432} yPhone={0.432} rise={0.66} risePhone={0.6} height="tall" class="otd__sky">
       <div class="place__air otd__stars" slot="sky" data-tweet-sky role="img" aria-label={`A star for each of ${total} tweets, 2008 on the left and 2018 on the right. The buttons and the slider below pick a day.`}>
         <canvas></canvas><canvas></canvas>
       </div>
@@ -72,7 +73,6 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
           <button type="button" class="btn btn--white find__more" data-search-more hidden>Show more</button>
         </div>
       </div>
-      <span class="place__edge" aria-hidden="true"></span>
     </section>
 
   </div>
@@ -131,7 +131,8 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
   /* ---- The tweets: slips of paper on the table ---- */
   .otd__how { max-width: 44rem; margin-top: clamp(2.2rem, 4vw, 3.4rem); }
   .otd__table { margin-top: clamp(2.6rem, 5vw, 4rem); padding-block: clamp(4.5rem, 8vw, 6.5rem); }
-  @media (scripting: none) { .otd__table { display: none; } }
+  /* Without scripts it is a bare strip of table under the footer's torn edge. */
+  @media (scripting: none) { .otd__table .site-container { display: none; } }
   .otd__list { min-height: 16rem; }
   /* Only a slow load dims the table. A quick one just changes. */
   .otd__list[aria-busy="true"] { opacity: 0.55; transition: opacity 160ms ease 350ms; }

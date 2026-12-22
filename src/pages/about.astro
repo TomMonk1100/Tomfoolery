@@ -26,6 +26,7 @@ const WALL = [
 
 <Layout
   title="About — Tomfoolery"
+  endsIn="wood"
   description="A little about Tom."
   image="/images/social/about.jpg"
   imageAlt="About Tom in giant letters by a stone house at sunset, with a city limit sign that says Tom Muncie, pop. 3."
@@ -223,8 +224,7 @@ const WALL = [
   :global(:root[data-sky-theme="golden"]) .wall__board { --wood: #F0CFB4; --wood-2: #C99C88; }
   :global(:root[data-sky-theme="night"]) .wall__board { --wood: #57597F; --wood-2: #3C3F66; }
 
-  /* The floorboards, with a rag rug. The footer's cut paper lies over their edge. */
-  article[data-about] { margin-bottom: calc(-1 * clamp(4rem, 9vw, 8rem)); }
+  /* The floorboards, with a rag rug. */
   .wall__floor {
     position: relative;
     display: block;

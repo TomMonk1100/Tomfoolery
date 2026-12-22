@@ -164,14 +164,8 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
   }
 
   /* A page that ends in something dark or wooden runs straight into the torn
-     edge, which is cut from the same stuff. The drive-in's lot is the one
-     ending known without being told: its last section already pulls itself
-     under the footer by the margin below, and brings a pale edge of its own. */
-  :global(main:has(.boxoffice) > .boxoffice > .place__edge) { display: none; }
-  :global(main:has(.boxoffice)) + .downtown { --ends-in: #221934; margin-top: clamp(3rem, 8vw, 6rem); }
-  :global(main:has(.boxoffice)) + .downtown .place__edge--top::after,
+     edge, which is cut from the same stuff. */
   .downtown[data-ends="colour"] .place__edge--top::after { background: var(--ends-in); }
-  :global(main:has(.boxoffice)) + .downtown .place__edge--top::before,
   .downtown[data-ends="colour"] .place__edge--top::before { background: color-mix(in srgb, var(--ends-in) 72%, #fff); }
   .downtown[data-ends] { margin-top: 0; }
   .downtown[data-ends="wood"] .place__edge--top::after { background: var(--table-wash), url("/images/desk/table.webp") 50% 100% / max(100%, 80rem) auto; background-blend-mode: multiply; }
@@ -222,10 +216,10 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
 
   .downtown__bye :global(.giant-word) { font-size: var(--size); }
 
-  /* On landscape windows the words stand in the open sky left of the hotel,
-     so it can't swallow one. */
-  @media (min-width: 1000px) and (orientation: landscape) {
-    .downtown__bye { --size: min(60cqw / var(--bye-em), 20cqh); text-align: left; text-indent: 4cqw; }
+  /* On wide windows the words stand in the open sky left of the hotel, whose eaves
+     start 0.61 of the way across the painting, and stop a little short of them. */
+  @media (min-width: 1000px) {
+    .downtown__bye { --size: min((43.5cqw + 0.095 * var(--fw)) / var(--bye-em), 20cqh); box-sizing: border-box; padding-left: 6cqw; text-align: left; }
   }
 
   .downtown__street { position: absolute; inset: 0; pointer-events: none; }
@@ -239,6 +233,12 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
   }
 
   .downtown__sign .mileage { width: 13.4em; padding: 0.72em 0.75em 0.6em; }
+
+  /* On a short window the list stands in two columns, so it can't cover the goodbye. */
+  @media (min-width: 1000px) and (max-height: 700px) {
+    .downtown__sign { --post-h: 3.4em; --sign-size: 1.08rem; bottom: 2.4em; }
+    .downtown__sign .mileage { width: 25em; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, auto); grid-auto-flow: column; column-gap: 1.4em; }
+  }
 
   /* The bottom of Walker Street: the same asphalt as the drive on the homepage. */
   .downtown__road {
@@ -369,7 +369,8 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
   .downtown__curb-row :focus-visible { outline-color: var(--sign-yellow); }
 
   @media (max-width: 640px) {
-    .downtown__stage { height: clamp(34rem, 100svh - 15rem, 51rem); }
+    /* Tall enough that both lines clear the hotel roof, short phones too. */
+    .downtown__stage { height: clamp(34rem + 22vw, 100svh - 15rem, 51rem); }
 
     .downtown__frame {
       --fh: 34rem;
