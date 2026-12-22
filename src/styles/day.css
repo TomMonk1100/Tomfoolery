@@ -20,7 +20,7 @@
 
 .day {
   --road: clamp(5.6rem, 14svh, 7.4rem);
-  --step: 115svh;
+  --step: 75svh;
   --pane: clamp(34rem, 94svh, 62rem);
   --clear: 6.6rem;
   position: relative;
