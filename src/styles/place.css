@@ -115,7 +115,6 @@
 .o--sky > img + img { position: absolute; inset: 0.062em; width: calc(100% - 0.124em); height: calc(100% - 0.124em); animation: none; }
 .o--sky > img { opacity: var(--sun-up); transition: opacity 700ms ease; }
 .o--sky > img + img { opacity: var(--moon-up); }
-.o--moon, .o--stone, .o--tire { --rim-gap: 0.05em; }
 .o--moon > img, .o--stone > img, .o--tire > img { background: #14183A; }
 .o--stone > img { background: #4A2016; }
 

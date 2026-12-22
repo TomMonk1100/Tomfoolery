@@ -425,10 +425,16 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   engine?.setDirector(director, DPR);
   keepGoing();
 
-  // Have the next painting ready before the drive gets there, and the rest once it is under way.
-  const fetchAhead = () => { void engine?.preload('homestead'); };
-  if ('requestIdleCallback' in window) requestIdleCallback(fetchAhead, { timeout: 4000 });
-  else setTimeout(fetchAhead, 2500);
+  // Parked, only the first two stops are fetched. The first sign of life gets the next
+  // painting and the stills further down the road, and setting off gets the rest.
+  const signs = ['scroll', 'pointermove', 'pointerdown', 'touchstart', 'keydown'];
+  const unpark = () => {
+    for (const type of signs) removeEventListener(type, unpark);
+    day.classList.remove('is-parked');
+    void engine?.preload('homestead');
+  };
+  for (const type of signs) addEventListener(type, unpark, { passive: true, signal });
+  if (p > 0) unpark();
   addEventListener('scroll', () => {
     void engine?.preload('ranch').then(() => engine.preload('town')).then(() => engine.preload('bridge-study'));
   }, { once: true, passive: true, signal });

@@ -4,7 +4,7 @@
  * the place its page belongs to. Only the details a note really has are shown.
  */
 import { getCollection, render } from 'astro:content';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
@@ -111,6 +111,13 @@ function readImageDimensions(src: string | undefined): { width: number; height: 
   return null;
 }
 
+/** Big pictures filed with a `-640` copy beside them let the screen take the one it needs. */
+function smaller({ src, width }: { src: string; width?: number }) {
+  const copy = src.replace(/\.webp$/, '-640.webp');
+  if (copy === src || !width || !existsSync(resolve(process.cwd(), 'public', copy.slice(1)))) return {};
+  return { srcset: `${copy} 640w, ${src} ${width}w`, sizes: '(max-width: 40rem) 92vw, 32rem' };
+}
+
 const description = buildMetaDescription(entry.body, d.title);
 
 /* The words go on the paper; the photos lie beside it as prints. A photo on a
@@ -201,6 +208,7 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
               <figure class:list={['polaroid', 'print-photo', (print.height ?? 0) > (print.width ?? 0) && 'print-photo--tall']}>
                 <img
                   src={print.src}
+                  {...smaller(print)}
                   alt={print.alt}
                   width={print.width}
                   height={print.height}

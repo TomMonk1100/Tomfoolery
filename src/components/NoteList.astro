@@ -9,7 +9,9 @@ interface Props {
 const { notes } = Astro.props;
 const part = (date: Date, options: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
 /** Smaller copies of the pictures that have one. */
-const SMALL: Readonly<Record<string, string>> = { '/images/now-bats.webp': '/images/now-bats-640.webp' };
+const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
+  ['now-bats', 'pokemon/pikachu-binder', 'pokemon/slowpoke-binder'].map((name) => [`/images/${name}.webp`, `/images/${name}-640.webp`]),
+);
 ---
 
 <div class="logbook">
