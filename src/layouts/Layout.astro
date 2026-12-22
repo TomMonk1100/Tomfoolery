@@ -174,8 +174,20 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           </details>
         </div>
 
-        <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle aria-label="Sky colors: day. Click to switch." title="Change the time of day: day, dusk, night or the live Texas sky">
-          <span data-sky-label>☀ day</span><span class="sky-elev-readout" data-sky-elevation aria-live="off" aria-hidden="true"></span>
+        <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle data-sky-dial aria-label="Change the time of day" title="Change the time of day: day, dusk, night or the live Texas sky">
+          {/* The sun, as high on its arc as it is over Breckenridge. The moon takes over at night. */}
+          <svg class="skydial" viewBox="0 0 40 25" aria-hidden="true">
+            <path class="skydial__arc" d="M5 21a15 15 0 0 1 30 0" />
+            <path class="skydial__ground" d="M1.5 21h37" />
+            <g class="skydial__sun"><circle r="4.6" /></g>
+            <path class="skydial__moon" d="M26.4 3.6a5.6 5.6 0 1 0 5 8.4 4.7 4.7 0 0 1-5-8.4z" />
+          </svg>
+          <span class="skydial__words" aria-hidden="true">
+            <span data-when="paper">day</span><span data-when="golden">dusk</span><span data-when="dawn">dawn</span><span data-when="night">night</span>
+          </span>
+          <i class="skydial__live" aria-hidden="true"></i>
+          {/* atmosphere.ts writes into these two. */}
+          <span data-sky-label hidden></span><span data-sky-elevation hidden></span>
         </button>
       </div>
     </header>
@@ -220,6 +232,27 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         revealObserver = io;
         els.forEach((el) => io.observe(el));
       }
+
+      // --- The header's sky sign: where the sun is, and what that is called ---
+      // Comes after atmosphere.ts has written its own labels, on every change.
+      window.addEventListener('tomfoolery:sky-change', (event) => {
+        const { mode, resolved, solar } = (event as CustomEvent<{ mode: string; resolved: string; solar: { altitude: number; azimuth: number } }>).detail;
+        const rising = solar.azimuth < 180;
+        const when = resolved === 'golden' && rising ? 'dawn' : resolved;
+        const word = when === 'paper' ? 'day' : when === 'golden' ? 'dusk' : when;
+        // A quarter circle from the horizon to the top, up the left side and down the right.
+        const climb = Math.min(1, Math.max(0, solar.altitude / 60)) * (Math.PI / 2);
+        const x = 20 + 15 * Math.cos(climb) * (rising ? -1 : 1);
+        const y = 21 - 15 * Math.sin(climb);
+        const name = `${word[0].toUpperCase()}${word.slice(1)}, ${mode === 'live' && !document.documentElement.dataset.skyPreview ? 'following the real sun over Breckenridge' : 'picked by hand'}. Change the time of day`;
+        document.querySelectorAll<HTMLButtonElement>('[data-sky-dial]').forEach((button) => {
+          button.dataset.when = when;
+          button.style.setProperty('--sun-x', `${x.toFixed(1)}px`);
+          button.style.setProperty('--sun-y', `${y.toFixed(1)}px`);
+          button.setAttribute('aria-label', name);
+          button.title = name;
+        });
+      });
 
       // --- The gantry lifts while the footer's goodbye is behind it ---
       let byeObserver: IntersectionObserver | null = null;

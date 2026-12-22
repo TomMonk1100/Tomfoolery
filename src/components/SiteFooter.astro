@@ -1,7 +1,9 @@
 ---
 /**
  * Every page ends on the painted square in downtown Breckenridge: the goodbye
- * stands behind the rooftops, and the mileage sign lists every road out.
+ * stands behind the rooftops, and the mileage sign lists every road out. The
+ * red car waits on the road below. Point at a row and it drives there, with
+ * what that number counts on its roof; or tap the car, or the road.
  */
 import GiantWord from './GiantWord.astro';
 import { ROADS } from '../data/roads';
@@ -28,7 +30,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
         <ul class="sign roadsign__face mileage">
           {ROADS.map((road) => (
             <li>
-              <a href={road.href} aria-current={isCurrent(road.href) ? 'page' : undefined}>
+              <a href={road.href} aria-current={isCurrent(road.href) ? 'page' : undefined} data-stop={`${road.count.toLocaleString('en-US')} ${road.count === 1 ? road.what.replace(/s$/, '') : road.what}`}>
                 <span>{road.label}</span><span aria-label={`${road.count.toLocaleString('en-US')} ${road.what}`}>{road.count.toLocaleString('en-US')}</span>
               </a>
             </li>
@@ -39,11 +41,24 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     <div class="place__edge place__edge--top" aria-hidden="true"></div>
   </div>
 
+  <div class="downtown__road" data-drive>
+    <div class="downtown__lane site-container">
+      <div class="drive" data-drive-lane>
+        <a class="drive__plate" data-drive-plate aria-live="polite" hidden></a>
+        <button type="button" class="drive__car" data-drive-car disabled aria-label="Drive to the next place">
+          <span class="drive__body">
+            <img src="/images/rounds/car.webp" alt="" width="720" height="259" loading="lazy" decoding="async" />
+            <i></i><i></i>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="downtown__curb">
     <div class="site-container downtown__curb-row">
       <p>
-        Built with a little help from an AI, tended by hand
-        <button type="button" class="colophon-egg" data-colophon-egg aria-label="What’s going on right now?" title="What’s going on right now?">✦</button>
+        Built with a little help from an AI, tended by <span class="downtown__tail">hand<button type="button" class="colophon-egg" data-colophon-egg aria-label="What’s going on right now?" title="What’s going on right now?">✦</button></span>
         <span data-colophon-note aria-live="polite" hidden></span>
       </p>
       <nav aria-label="More">
@@ -55,6 +70,83 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     </div>
   </div>
 </footer>
+
+<script>
+  /* The car goes wherever the mileage sign is pointed. */
+  let page: AbortController | undefined;
+
+  function setup() {
+    page?.abort();
+    const road = document.querySelector<HTMLElement>('[data-drive]');
+    if (!road) return;
+    const footer = road.closest<HTMLElement>('footer')!;
+    const lane = road.querySelector<HTMLElement>('[data-drive-lane]')!;
+    const car = road.querySelector<HTMLButtonElement>('[data-drive-car]')!;
+    const plate = road.querySelector<HTMLAnchorElement>('[data-drive-plate]')!;
+    const rows = [...footer.querySelectorAll<HTMLAnchorElement>('[data-stop]')];
+    page = new AbortController();
+    const { signal } = page;
+
+    let at = -1;
+    let x = 0;
+    let roll = 0;
+
+    /** Puts the car under a row's share of the road: the first at the left end, the last at the right. */
+    function drive(next: number) {
+      at = next;
+      const row = rows[at];
+      const room = lane.clientWidth - car.offsetWidth;
+      const to = (Math.max(0, at) / (rows.length - 1)) * room;
+      if (to !== x) lane.style.setProperty('--face', to < x ? '-1' : '1');
+      // The tyres turn as far as the road goes by.
+      roll += ((to - x) / (car.offsetWidth * 0.196 * Math.PI)) * 360;
+      x = to;
+      lane.style.setProperty('--x', `${x.toFixed(1)}px`);
+      lane.style.setProperty('--roll', `${(roll * Number(lane.style.getPropertyValue('--face') || 1)).toFixed(0)}deg`);
+      rows.forEach((el) => el.classList.toggle('is-lit', el === row));
+      plate.hidden = !row;
+      if (!row) return;
+      plate.href = row.href;
+      plate.textContent = `${row.dataset.stop} →`;
+      const half = plate.offsetWidth / 2;
+      const middle = Math.min(lane.clientWidth - half, Math.max(half, x + car.offsetWidth / 2));
+      lane.style.setProperty('--plate-x', `${(middle - half).toFixed(1)}px`);
+    }
+
+    rows.forEach((row, i) => {
+      for (const type of ['pointerenter', 'focus']) row.addEventListener(type, () => drive(i), { signal });
+    });
+    car.disabled = false;
+    car.addEventListener('click', () => drive((at + 1) % rows.length), { signal });
+    road.addEventListener('click', (event) => {
+      if ((event.target as Element).closest('a, button')) return;
+      const box = lane.getBoundingClientRect();
+      const share = (event.clientX - box.left - car.offsetWidth / 2) / (box.width - car.offsetWidth);
+      drive(Math.round(Math.min(1, Math.max(0, share)) * (rows.length - 1)));
+    }, { signal });
+
+    // It waits wherever you are, without a run-up.
+    const here = rows.findIndex((row) => row.hasAttribute('aria-current'));
+    const park = (index: number) => {
+      lane.classList.add('is-parking');
+      drive(index);
+      void lane.offsetWidth;
+      lane.classList.remove('is-parking');
+    };
+    park(here);
+    let width = lane.clientWidth;
+    const resized = new ResizeObserver(() => {
+      if (lane.clientWidth === width) return;
+      width = lane.clientWidth;
+      park(at);
+    });
+    resized.observe(lane);
+    signal.addEventListener('abort', () => resized.disconnect());
+  }
+
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', setup);
+</script>
 
 <style>
   .downtown {
@@ -112,7 +204,100 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
 
   .downtown__sign .mileage { width: 13.4em; padding: 0.72em 0.75em 0.6em; }
 
-  .downtown__curb { position: relative; padding-block: 1.3rem 1.5rem; }
+  /* The bottom of Walker Street: the same asphalt as the drive on the homepage. */
+  .downtown__road {
+    --car: clamp(6.4rem, 9.4vw, 8.4rem);
+    position: relative;
+    height: 5.4rem;
+    background: linear-gradient(#23263A 0.7rem, #4A4B5C 0.7rem, #3D3E50);
+    cursor: pointer;
+  }
+
+  .downtown__road::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: clamp(12px, 1.6vw, 22px);
+    margin-bottom: -1px;
+    background: #23263A;
+    -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x;
+    mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x;
+    pointer-events: none;
+  }
+
+  .downtown__road::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0.55rem;
+    left: 0;
+    height: 0.34rem;
+    background: repeating-linear-gradient(90deg, #FFC61A 0 3.4rem, transparent 3.4rem 6.6rem);
+  }
+
+  .downtown__lane { position: relative; z-index: 1; height: 100%; }
+  .drive { --x: 0px; --face: 1; position: relative; height: 100%; }
+
+  .drive__car {
+    position: absolute;
+    bottom: 0.85rem;
+    left: 0;
+    width: var(--car);
+    min-height: 2.75rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    translate: var(--x) 0;
+    transition: translate 900ms cubic-bezier(0.55, 0, 0.2, 1);
+  }
+
+  .drive__car:disabled { cursor: default; }
+  .drive__car:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 0.3rem; border-radius: 0.5rem; }
+  .drive__car::before { content: ""; position: absolute; right: -2%; bottom: -8%; left: -2%; height: 24%; background: radial-gradient(closest-side, rgba(8, 8, 20, 0.75), rgba(8, 8, 20, 0)); }
+  .drive__body { position: relative; display: block; scale: var(--face) 1; transition: scale 160ms ease, translate 180ms cubic-bezier(0.34, 2, 0.5, 1); }
+  .drive__car:not(:disabled):hover .drive__body { translate: 0 -3px; }
+  .drive__car:not(:disabled):active .drive__body { translate: 0 1px; }
+  .drive__body img { display: block; width: 100%; height: auto; }
+  .drive__body i { position: absolute; bottom: -2.5%; left: 9.2%; width: 19.6%; aspect-ratio: 1; background: url("/images/rounds/tire.webp") 0 0 / 100% 100%; border-radius: 50%; rotate: var(--roll, 0deg); transition: rotate 900ms cubic-bezier(0.55, 0, 0.2, 1); }
+  .drive__body i:last-of-type { left: 71.4%; }
+  .drive__body::after { content: ""; position: absolute; top: 28%; left: 95.5%; width: 110%; height: 66%; background: linear-gradient(90deg, rgba(255, 238, 176, 0.6), rgba(255, 238, 176, 0)); clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 46%); opacity: 0; pointer-events: none; }
+  :global(:root:is([data-sky-theme="night"], [data-sky-theme="golden"])) .drive__body::after { opacity: 1; }
+
+  /* The box on the roof, lit like the clock on the homepage's car. */
+  .drive__plate {
+    position: absolute;
+    z-index: 1;
+    bottom: calc(0.85rem + var(--car) * 0.36);
+    left: 0;
+    padding: 0.42em 0.7em 0.24em;
+    color: #2A1606;
+    background: linear-gradient(#FFF4C8, #FFD970);
+    border-radius: 0.45em 0.45em 0.2em 0.2em;
+    box-shadow: inset 0 0 0 0.1em rgba(94, 52, 6, 0.5), 0 0.18em 0 #6E4712, 0 0.4em 0.8em rgba(12, 14, 34, 0.35);
+    font-size: 1.02rem;
+    font-weight: 850;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    translate: var(--plate-x, 0px) 0;
+    transition: translate 900ms cubic-bezier(0.55, 0, 0.2, 1);
+  }
+  .drive__plate::after { content: ""; position: absolute; inset: -0.6rem -0.3rem; }
+  .drive__plate[hidden] { display: none; }
+  .drive__plate:hover { text-decoration: underline; text-underline-offset: 0.18em; }
+  .drive__plate:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
+
+  .drive.is-parking * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { .drive * { transition: none !important; } }
+  @media (scripting: none) { .downtown__road { cursor: default; } }
+
+  .downtown__sign .mileage :global(a.is-lit:not([aria-current])) { color: var(--sign-green); background: var(--sign-white); }
+
+  .downtown__curb { position: relative; padding-block: 1.1rem 1.4rem; }
 
   .downtown__curb-row {
     display: flex;
@@ -123,7 +308,8 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     font-size: 0.95rem;
   }
 
-  .downtown__curb-row p { margin: 0; }
+  .downtown__curb-row p { margin: 0; text-wrap: balance; }
+  .downtown__tail { white-space: nowrap; }
   .downtown__curb-row nav { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; }
 
   .downtown__curb-row a,
@@ -141,7 +327,9 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
 
   .downtown__curb-row a:hover,
   .downtown__curb-row button:hover { text-decoration: underline; text-decoration-thickness: 0.14em; text-underline-offset: 0.22em; }
-  .downtown__curb-row .colophon-egg { min-width: 2.2rem; justify-content: center; color: var(--sign-yellow); }
+  .downtown__curb-row .colophon-egg { position: relative; min-width: 1.6rem; min-height: 0; margin-left: 0.25rem; padding: 0; vertical-align: baseline; justify-content: center; color: var(--sign-yellow); }
+  /* A small star, with a thumb-sized place to hit it. */
+  .colophon-egg::after { content: ""; position: absolute; inset: -0.8rem -0.6rem; }
   .downtown__curb-row :focus-visible { outline-color: var(--sign-yellow); }
 
   @media (max-width: 640px) {
@@ -168,6 +356,6 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     .downtown__bye :global(.giant-word) { font-size: calc(90cqw / var(--em-line)); }
     .downtown__bye :global(.giant-word__line) { display: block; }
     .downtown__bye :global(.giant-word__gap) { display: none; }
-    .downtown__sign { --post-h: 3.6em; --sign-size: 1.08rem; bottom: 1.8em; }
+    .downtown__sign { --post-h: 3.6em; --sign-size: 1.08rem; bottom: 2.2em; }
   }
 </style>
