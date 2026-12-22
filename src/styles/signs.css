@@ -229,7 +229,7 @@
 .site-index[open] .site-index__bars { display: none; }
 .site-index:not([open]) .site-index__close { display: none; }
 
-@media (max-width: 1160px) {
+@media (max-width: 72.5em) {
   .site-nav--desktop { display: none; }
   .site-index { display: block; }
   .gantry__row { justify-content: space-between; padding-inline: 0.7rem; }
@@ -238,7 +238,7 @@
   .wordmark { margin-right: auto; }
 }
 
-@media (min-width: 700px) and (max-width: 1160px) {
+@media (min-width: 700px) and (max-width: 72.5em) {
   .gantry__row { padding-inline: 1.4rem; }
 }
 
@@ -253,6 +253,23 @@
   .skydial__live { top: 0.4rem; right: 0.42rem; }
   .gantry__btn { min-width: 2.75rem; min-height: 2.75rem; padding-inline: 0.6rem; justify-content: center; }
   .gantry__btn .gantry__keys { display: none; }
+}
+
+/* With text set very large on a phone, the signs stop growing before they run
+   off the sides. At ordinary text size none of these limits is reached. */
+@media (max-width: 640px) {
+  .site-index__panel .mileage a { min-height: 2.75rem; align-items: center; }
+  .site-index summary { min-width: 2.75rem; justify-content: center; }
+  .gantry .wordmark { padding-block: 0.7rem 0.6rem; }
+  .gantry .wordmark { font-size: min(1.5rem, 6.2vw); padding-right: min(0.55rem, 1.6vw); }
+  .gantry .gantry__btn { min-width: min(2.75rem, 12vw); padding-inline: min(0.6rem, 2.4vw); }
+  .gantry .site-index summary { padding-inline: min(0.75rem, 3vw); }
+  .gantry .gantry__main { gap: min(0.35rem, 1.2vw); padding-inline: min(0.85rem, 3.4vw) min(0.35rem, 1.4vw); }
+  .gantry .gantry__sky { min-width: min(3.5rem, 15vw); padding-inline: min(0.45rem, 1.6vw); font-size: min(0.875rem, 4.4vw); }
+  .gantry .skydial { width: min(2.5rem, 12vw); height: auto; }
+  .gantry .gantry__btn svg,
+  .gantry .site-index summary svg { width: min(1.2rem, 6vw); height: min(1.2rem, 6vw); }
+  .gantry .gantry__row { gap: min(0.45rem, 1.5vw); padding-inline: min(0.7rem, 2.4vw); }
 }
 
 /* ---- Mileage board: destinations left, distance right ---------------------- */

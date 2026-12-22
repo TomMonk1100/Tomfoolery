@@ -19,10 +19,47 @@
   }
 }
 
+/* With text set very large, a long word breaks instead of running off the page. */
+h1, h2, h3 { overflow-wrap: break-word; }
+
 /* 2. No-JS / Scripting Fallbacks */
 @media (scripting: none) {
   .reveal {
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  /* Buttons, filters and boxes that only scripts can answer are not offered.
+     Pictures that are also buttons stay where they are. */
+  .gantry__btn,
+  [data-foley-toggle],
+  .colophon-egg,
+  .coffee__filters > .tab,
+  .slips__tabs,
+  .notebooks__years,
+  .desk > div:has([data-vault-search]),
+  [data-vault-jump],
+  .folder__sticker,
+  .sketchbook__foot .tab,
+  .flipbook__row,
+  .flipbook__controls,
+  [data-specimen-reset],
+  [data-specimen-fullscreen],
+  .game-command-bar,
+  .sky-v2__chrome,
+  .stars,
+  .otd__board,
+  .otd__how,
+  .otd .yearroad {
+    display: none !important;
+  }
+
+  /* A name in a sentence is only a word. */
+  button[data-pet]:not(.pet) {
+    font: inherit;
+    color: inherit;
+    text-decoration: none;
+    pointer-events: none;
+    background: none;
   }
 }

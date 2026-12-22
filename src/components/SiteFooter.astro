@@ -395,5 +395,12 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     .downtown__bye :global(.giant-word__line) { display: block; }
     .downtown__bye :global(.giant-word__gap) { display: none; }
     .downtown__sign { --post-h: 3.6em; --sign-size: 1.08rem; bottom: 2.2em; }
+    /* Each road is a thumb tall. A short phone has less sky to give up. */
+    .downtown__sign .mileage :global(a) { min-height: 2.25rem; align-items: center; }
+    .downtown__curb-row a, .downtown__curb-row button:not(.colophon-egg) { min-width: 2.75rem; min-height: 2.75rem; justify-content: center; }
+  }
+
+  @media (max-width: 640px) and (min-height: 44rem) {
+    .downtown__sign .mileage :global(a) { min-height: 2.75rem; }
   }
 </style>

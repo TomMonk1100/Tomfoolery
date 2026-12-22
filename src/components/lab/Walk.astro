@@ -99,7 +99,7 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
     bottom: max(9%, var(--cut) + 1.6rem);
     left: max(4%, calc((var(--fw) - 100cqw) * var(--focus) + var(--site-pad-x)));
     width: min(23.5rem, 25cqw);
-    min-width: 17rem;
+    min-width: min(17rem, 90cqw);
     rotate: -1.2deg;
   }
   .walk__board {
@@ -163,6 +163,7 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
   }
 
   @media (max-width: 640px) {
+    .walk__skip { display: inline-flex; align-items: center; min-height: 2.75rem; }
     .walk__barn { --twice: 188cqw; --at-x: 53.2%; --at-y: 69.5%; }
     .walk__post { bottom: max(4%, var(--cut) + 1rem); left: calc(var(--crop) * var(--fw) + var(--slack) + 5cqw); width: 90cqw; }
     .walk__board { padding: 0.9rem 1rem 0.95rem; font-size: 0.98rem; line-height: 1.36; }
