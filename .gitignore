@@ -44,3 +44,6 @@ assets/originals/
 
 # Local review area for generated and retired material kept for manual deletion.
 _cleanup-review/
+
+# python scratch
+__pycache__/

@@ -9,9 +9,9 @@
   --cut-edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1800 60' preserveAspectRatio='none'%3E%3Cpath d='M0 60L0 26L193 18L446 26L626 37L879 34L1111 32L1217 27L1458 26L1709 34L1800 26L1800 60Z'/%3E%3C/svg%3E");
 }
 
-[data-place="homestead"], :root:root [data-place="homestead"][data-light="day"] { --sky: url("/images/places/homestead-day-sky.webp"); --land: url("/images/places/homestead-day.webp"); --land-phone: url("/images/places/homestead-day-m.webp"); }
-:root[data-sky-theme="golden"] [data-place="homestead"], :root:root [data-place="homestead"][data-light="dusk"] { --sky: url("/images/places/homestead-dusk-sky.webp"); --land: url("/images/places/homestead-dusk.webp"); --land-phone: url("/images/places/homestead-dusk-m.webp"); }
-:root[data-sky-theme="night"] [data-place="homestead"], :root:root [data-place="homestead"][data-light="night"] { --sky: url("/images/places/homestead-night-sky.webp"); --land: url("/images/places/homestead-night.webp"); --land-phone: url("/images/places/homestead-night-m.webp"); }
+[data-place="homestead"], :root:root [data-place="homestead"][data-light="day"] { --sky: url("/images/places/homestead-day-sky.webp"); --land: url("/images/places/homestead-day.webp"); --crown: url("/images/places/homestead-day-crown.webp"); --land-phone: url("/images/places/homestead-day-m.webp"); }
+:root[data-sky-theme="golden"] [data-place="homestead"], :root:root [data-place="homestead"][data-light="dusk"] { --sky: url("/images/places/homestead-dusk-sky.webp"); --land: url("/images/places/homestead-dusk.webp"); --crown: url("/images/places/homestead-dusk-crown.webp"); --land-phone: url("/images/places/homestead-dusk-m.webp"); }
+:root[data-sky-theme="night"] [data-place="homestead"], :root:root [data-place="homestead"][data-light="night"] { --sky: url("/images/places/homestead-night-sky.webp"); --land: url("/images/places/homestead-night.webp"); --crown: url("/images/places/homestead-night-crown.webp"); --land-phone: url("/images/places/homestead-night-m.webp"); }
 [data-place="ranch"], :root:root [data-place="ranch"][data-light="day"] { --sky: url("/images/places/ranch-day-sky.webp"); --land: url("/images/places/ranch-day.webp"); --land-phone: url("/images/places/ranch-day-m.webp"); }
 :root[data-sky-theme="golden"] [data-place="ranch"], :root:root [data-place="ranch"][data-light="dusk"] { --sky: url("/images/places/ranch-dusk-sky.webp"); --land: url("/images/places/ranch-dusk.webp"); --land-phone: url("/images/places/ranch-dusk-m.webp"); }
 :root[data-sky-theme="night"] [data-place="ranch"], :root:root [data-place="ranch"][data-light="night"] { --sky: url("/images/places/ranch-night-sky.webp"); --land: url("/images/places/ranch-night.webp"); --land-phone: url("/images/places/ranch-night-m.webp"); }
@@ -42,6 +42,7 @@
 }
 
 .giant-word b { font-weight: inherit; }
+.giant-word__w { white-space: nowrap; }
 
 /* An O: something round in a rim made of the same stuff as the letters. */
 .o {
@@ -221,6 +222,17 @@
   pointer-events: none;
 }
 
+/* The big mesquite goes on past the top of its painting. Tall windows see all of it. */
+[data-place="homestead"] .place__land--behind::before {
+  content: "";
+  position: absolute;
+  top: -27.66%;
+  left: 67.584%;
+  width: 32.416%;
+  height: 34.043%;
+  background: var(--crown) 0 0 / 100% 100% no-repeat;
+}
+
 /* Where a tree stands in the way, the whole painting goes behind the letters
    and only its trunk, limbs and a few leaves come back in front. */
 .place__land--woven {
@@ -270,6 +282,12 @@
 }
 
 .place__title .giant-word { font-size: calc(min(var(--tw) * var(--fw), 92cqw) / var(--em)); }
+
+/* Long titles take two lines instead of shrinking. */
+@media (min-width: 641px) {
+  .place--wraps :is(.place__title, .place__mirror) { --box: min(var(--tw) * var(--fw), 92cqw); width: var(--box); }
+  .place--wraps :is(.place__title, .place__mirror) .giant-word { font-size: calc(var(--size) / var(--tw) * var(--box)); white-space: normal; text-wrap: balance; }
+}
 
 .place__front {
   position: absolute;

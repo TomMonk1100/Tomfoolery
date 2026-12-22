@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import Cup from '../components/Cup.astro';
 import LattePourToy from '../components/LattePourToy.astro';
+import Pets from '../components/Pets.astro';
 import PhotoViewer from '../components/PhotoViewer.astro';
 import Place from '../components/Place.astro';
 import RoadShield from '../components/RoadShield.astro';
@@ -30,7 +31,10 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
       risePhone={0.62}
       shiftPhone={0.05}
     >
-      <RoadShield slot="ground" number={total} plate="lattes" x={0.655} y={0.86} post={5.2} />
+      <Fragment slot="ground">
+        <Pets scout={[0.52, 0.814, 0.073]} theo={[0.474, 0.8, 0.027]} />
+        <RoadShield number={total} plate="lattes" x={0.655} y={0.86} post={5.2} />
+      </Fragment>
     </Place>
 
     <div class="site-container coffee">

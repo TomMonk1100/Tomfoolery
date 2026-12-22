@@ -1,35 +1,23 @@
 ---
-import Layout from '../layouts/Layout.astro';
+/** Right now: the lake at this hour, how Tom is doing, what is on the desk, and the log. */
 import { getCollection } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import NoteList from '../components/NoteList.astro';
+import Place from '../components/Place.astro';
+import RoadShield from '../components/RoadShield.astro';
 import fieldSlips from '../data/field-slips.json';
+import { byNewest, longDate } from '../lib/notes';
 
-const posts = (await getCollection('now')).sort(
-  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
-);
-const slipTags = [...new Set(fieldSlips.slips.map((s) => s.tag))];
+const posts = (await getCollection('now')).sort(byNewest);
+const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
+const { desk, slips } = fieldSlips;
+const tags = [...new Set(slips.map((slip) => slip.tag))];
+const updated = new Date(Math.max(...posts.map((post) => post.data.date.valueOf()), ...slips.map((slip) => noon(slip.date).valueOf())));
 
-const newestEntryDate = posts[0]?.data.date?.valueOf() ?? 0;
-const newestSlipDate = fieldSlips.slips.reduce((max, s) => {
-  const d = new Date(`${s.date}T12:00:00Z`).valueOf();
-  return d > max ? d : max;
-}, 0);
-const latestTimestamp = Math.max(newestEntryDate, newestSlipDate);
-const lastUpdated = latestTimestamp > 0
-  ? new Date(latestTimestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-  : 'Nov 29, 2026';
+const short = (date: Date) => date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-function fmt(date: Date) {
-  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-}
-
-function fmtShort(iso: string) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
+const POSTITS = ['#FFDC5E', '#FFB4B0', '#A8DCF2', '#C6E589'];
+const LEAN = [-2.2, 1.4, -0.9, 2.6];
 ---
 
 <Layout
@@ -38,246 +26,160 @@ function fmtShort(iso: string) {
   image="/images/social/now.png"
   imageAlt="Now on Tomfoolery — current field notes over a dusk photograph."
 >
-  <article class="editorial-page editorial-now">
-    <header class="editorial-page-lead editorial-now__lead">
-      <div>
-        <span class="editorial-kicker">Current field notes</span>
-        <h1>Right now.</h1>
-        <p class="editorial-now__updated">Last updated {lastUpdated}</p>
-      </div>
+  <article data-now>
+    <Place place="lake" title="Right now" lines={['Right', 'now']} rounds={[{ kind: 'sky' }]} x={0.17} w={0.66} y={0.487} yPhone={0.487} rise={0.6} risePhone={0.62} height="full">
+      <canvas class="place__air air" slot="sky" data-flock="far" aria-hidden="true"></canvas>
+      <Fragment slot="ground">
+        <canvas class="place__air air" data-flock="near" aria-hidden="true"></canvas>
+        <RoadShield number={posts.length} words={['PARK', 'ROAD']} plate="NOTES" x={0.12} y={0.9} post={5} />
+      </Fragment>
+    </Place>
 
-      <p class="editorial-now__statement">
-        Right now I'm working on losing weight, getting my steps in, and
-        reading. I'm trying to keep my head up, too. I've been pretty
-        depressed, but I'm making it.
-      </p>
-
-      <figure>
-        <div class="overflow-hidden border border-line bg-surface p-1">
+    <div class="site-container">
+      <section class="today" aria-label="How it's going">
+        <div>
+          <p class="today__words">
+            Right now I'm working on losing weight, getting my steps in, and
+            reading. I'm trying to keep my head up, too. I've been pretty
+            depressed, but I'm making it.
+          </p>
+          <p class="note">Last updated {short(updated)}</p>
+        </div>
+        <figure class="polaroid">
           <img
             src="/images/now-bats.webp"
             srcset="/images/now-bats-640.webp 640w, /images/now-bats.webp 1400w"
-            sizes="(min-width: 1024px) 28vw, calc(100vw - 3rem)"
+            sizes="(min-width: 60rem) 30rem, calc(100vw - 4rem)"
             width="1400"
             height="1051"
             alt="Tom looking up at a sky filled with bats at dusk."
-            class="block h-auto w-full"
-            loading="eager"
             decoding="async"
             fetchpriority="high"
           />
-        </div>
-        <figcaption class="mt-2 text-xs text-muted font-mono">
-          A good reminder to look up once in a while.
-        </figcaption>
-      </figure>
-    </header>
+          <figcaption>A good reminder to look up once in a while.</figcaption>
+        </figure>
+      </section>
+    </div>
 
-    <section class="now-desk" aria-labelledby="now-desk-heading">
-      <div class="now-desk__head">
-        <span class="editorial-kicker">On the desk</span>
-        <h2 id="now-desk-heading">Current shelf.</h2>
-      </div>
-      <dl class="now-desk__grid">
-        {fieldSlips.desk.map((item) => (
-          <div>
-            <dt>{item.label}</dt>
-            <dd>{item.value}</dd>
+    <div class="tabletop full-bleed">
+      <span class="place__edge place__edge--top" aria-hidden="true"></span>
+      <div class="site-container things">
+        <section aria-labelledby="desk-heading">
+          <h2 id="desk-heading" class="giant--l">On the desk</h2>
+          <dl class="notes">
+            {desk.map((item, i) => (
+              <div class="postit" style={`--postit:${POSTITS[i % POSTITS.length]};rotate:${LEAN[i % LEAN.length]}deg`}>
+                <dt>{item.label}</dt>
+                <dd>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <img class="things__pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" loading="lazy" />
+        </section>
+
+        <section class="slips" aria-labelledby="slips-heading">
+          <div class="slips__head">
+            <h2 id="slips-heading" class="giant--l">Field slips</h2>
+            <div class="slips__tabs" role="group" aria-label="Show one kind of slip">
+              <button type="button" class="tab" data-slip-filter="all" aria-pressed="true">All <small>{slips.length}</small></button>
+              {tags.map((tag) => (
+                <button type="button" class="tab" data-slip-filter={tag} aria-pressed="false">{tag} <small>{slips.filter((slip) => slip.tag === tag).length}</small></button>
+              ))}
+            </div>
           </div>
-        ))}
-      </dl>
-    </section>
-
-    <section class="field-slips" aria-labelledby="field-slips-heading">
-      <header class="field-slips__head">
-        <div>
-          <span class="editorial-kicker">Short dispatches · {fieldSlips.slips.length} slips</span>
-          <h2 id="field-slips-heading">Field slips.</h2>
-        </div>
-        <div class="field-slips__filters" role="group" aria-label="Filter field slips">
-          <button type="button" class="field-slips__pill is-active" data-slip-filter="all" aria-pressed="true">All</button>
-          {slipTags.map((tag) => (
-            <button type="button" class="field-slips__pill" data-slip-filter={tag} aria-pressed="false">{tag}</button>
-          ))}
-        </div>
-      </header>
-
-      <ol class="field-slips__list" data-slip-list>
-        {fieldSlips.slips.map((slip) => (
-          <li class="field-slips__item" data-slip-tag={slip.tag}>
-            <div class="field-slips__meta">
-              <time datetime={slip.date}>{fmtShort(slip.date)}</time>
-              <span class="badge">{slip.tag}</span>
-            </div>
-            <p>{slip.text}</p>
-          </li>
-        ))}
-      </ol>
-    </section>
-
-  {posts.length > 0 && (
-    <section class="editorial-now__log">
-      <header class="editorial-section-head">
-        <div>
-          <span class="editorial-kicker">Journal entries</span>
-          <h2>The log.</h2>
-        </div>
-        <p>Earlier notes, in reverse chronological order.</p>
-      </header>
-
-      <div class="editorial-now__entries">
-        {posts.map((post, i) => (
-          <a href={`/now/${post.id}`} class="tile reveal flex gap-4 items-start" style={`transition-delay: ${Math.min(i * 60, 300)}ms`}>
-            {post.data.image && (
-              <img src={post.data.image === '/images/now-bats.webp' ? '/images/now-bats-640.webp' : post.data.image} alt="" class="w-20 h-20 object-cover rounded-sm border border-line shrink-0" loading="lazy" transition:name={`entry-img-now-${post.id}`} />
-            )}
-            <div>
-              <p class="flex flex-wrap items-center gap-2 text-xs font-mono text-muted">
-                <span>{fmt(post.data.date)}</span>
-                {post.data.tag && <span class="badge">{post.data.tag}</span>}
-                {post.data.location && <span>{post.data.location}</span>}
-              </p>
-              <h3 class="font-display font-semibold mt-1" transition:name={`entry-title-now-${post.id}`}>{post.data.title}</h3>
-            </div>
-          </a>
-        ))}
+          <ol data-slip-list>
+            {slips.map((slip, i) => (
+              <li class="on-table" data-slip-tag={slip.tag} style={`rotate:${(LEAN[(i + 1) % LEAN.length] * 0.42).toFixed(2)}deg;--tear:${-i * 7}rem`}>
+                <div class="ruled torn">
+                  <p class="slips__when"><time datetime={slip.date}>{longDate(noon(slip.date))}</time>, {slip.tag}</p>
+                  <p>{slip.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
       </div>
-    </section>
-  )}
+      <span class="place__edge" aria-hidden="true"></span>
+    </div>
 
-  <p class="editorial-now__almanac">
-    Looking for the weather, sunset, moon phase, or the ISS? The live view is on
-    the <a href="/" class="gradient-text font-medium">home page</a>.
-  </p>
+    <div class="site-container">
+      {posts.length > 0 && (
+        <section class="log" aria-labelledby="log-heading">
+          <h2 id="log-heading" class="giant--l">The log</h2>
+          <NoteList notes={posts} />
+        </section>
+      )}
+
+      <p class="almanac lede">
+        Looking for the weather, sunset, moon phase, or the ISS?
+        <a href="/" class="btn btn--blue">See the sky over Breckenridge</a>
+      </p>
+    </div>
   </article>
-
-  <script>
-    function setupFieldSlips() {
-      const list = document.querySelector<HTMLElement>('[data-slip-list]');
-      if (!list || list.dataset.ready) return;
-      list.dataset.ready = 'true';
-
-      const buttons = document.querySelectorAll<HTMLButtonElement>('[data-slip-filter]');
-      const items = list.querySelectorAll<HTMLElement>('[data-slip-tag]');
-
-      buttons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const tag = btn.dataset.slipFilter ?? 'all';
-          buttons.forEach((b) => {
-            const active = b === btn;
-            b.classList.toggle('is-active', active);
-            b.setAttribute('aria-pressed', active ? 'true' : 'false');
-          });
-          items.forEach((item) => {
-            item.hidden = !(tag === 'all' || item.dataset.slipTag === tag);
-          });
-        });
-      });
-    }
-
-    setupFieldSlips();
-    document.addEventListener('astro:page-load', setupFieldSlips);
-  </script>
-
-  <style>
-    .now-desk {
-      margin-top: 2.5rem;
-      padding: 1.25rem 1.4rem;
-      border: 1px solid var(--color-line);
-      border-radius: 10px;
-      background: var(--color-surface);
-    }
-    .now-desk__head h2 {
-      margin: 0.2rem 0 0;
-      font-family: var(--font-display);
-      font-size: 1.35rem;
-    }
-    .now-desk__grid {
-      margin: 1rem 0 0;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-      gap: 0.85rem 1.25rem;
-    }
-    .now-desk__grid dt {
-      font-family: var(--font-mono);
-      font-size: 0.66rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--color-muted);
-    }
-    .now-desk__grid dd {
-      margin: 0.2rem 0 0;
-      font-size: 0.9rem;
-      color: var(--color-ink);
-    }
-    .field-slips {
-      margin-top: 2.5rem;
-    }
-    .field-slips__head {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 0.8rem 1.5rem;
-      padding-bottom: 0.85rem;
-      border-bottom: 1px solid var(--color-line);
-    }
-    .field-slips__head h2 {
-      margin: 0.2rem 0 0;
-      font-family: var(--font-display);
-      font-size: clamp(1.5rem, 3vw, 2rem);
-    }
-    .field-slips__filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.35rem;
-    }
-    .field-slips__pill {
-      padding: 0.35rem 0.75rem;
-      min-height: 44px;
-      display: inline-flex;
-      align-items: center;
-      border: 1px solid var(--color-line);
-      border-radius: 999px;
-      background: var(--color-surface);
-      color: var(--color-muted);
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      cursor: pointer;
-    }
-    .field-slips__pill.is-active,
-    .field-slips__pill:hover {
-      border-color: var(--color-accent);
-      color: var(--color-ink);
-      background: var(--color-surface-2);
-    }
-    .field-slips__list {
-      list-style: none;
-      margin: 1rem 0 0;
-      padding: 0;
-      display: grid;
-      gap: 0.75rem;
-    }
-    .field-slips__item {
-      padding: 0.95rem 1.1rem;
-      border: 1px solid var(--color-line);
-      border-left: 3px solid var(--color-accent);
-      border-radius: 2px 10px 10px 2px;
-      background: var(--color-surface);
-    }
-    .field-slips__meta {
-      display: flex;
-      align-items: center;
-      gap: 0.55rem;
-      font-family: var(--font-mono);
-      font-size: 0.7rem;
-      color: var(--color-muted);
-    }
-    .field-slips__item p {
-      margin: 0.45rem 0 0;
-      font-size: 0.92rem;
-      line-height: 1.55;
-      color: var(--color-ink);
-    }
-  </style>
 </Layout>
+
+<script>
+  import { mountFlock } from '../scripts/sky-life/flock';
+
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-now]');
+    if (!root) return;
+    page = new AbortController();
+    const { signal } = page;
+    mountFlock(root.querySelector<HTMLElement>('.place')!, signal);
+
+    const tabs = root.querySelectorAll<HTMLButtonElement>('[data-slip-filter]');
+    const slips = root.querySelectorAll<HTMLElement>('[data-slip-tag]');
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        const tag = tab.dataset.slipFilter;
+        tabs.forEach((t) => t.setAttribute('aria-pressed', String(t === tab)));
+        slips.forEach((slip) => { slip.hidden = tag !== 'all' && slip.dataset.slipTag !== tag; });
+      }, { signal });
+    }
+  });
+</script>
+
+<style>
+  /* A little lower than the horizon, so the bats rise from behind the trees. */
+  .air { height: calc(var(--ft) + 0.515 * var(--fh)); pointer-events: none; }
+
+  /* ---- How it's going ---- */
+  .today { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 29rem); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; padding-top: clamp(2rem, 4vw, 3.5rem); }
+  .today__words { max-width: 22em; font-size: clamp(1.55rem, 2.9vw, 2.6rem); font-weight: 680; line-height: 1.27; letter-spacing: -0.012em; text-wrap: pretty; }
+  .today .note { margin-top: 1.4rem; }
+  .today .polaroid { position: relative; z-index: 3; margin-top: clamp(-13rem, -13vw, -5rem); rotate: 2.2deg; }
+
+  /* ---- On the table ---- */
+  .tabletop { margin-top: clamp(4rem, 8vw, 7rem); padding-block: clamp(6rem, 9vw, 8.5rem); }
+  .things { display: grid; gap: clamp(4rem, 7vw, 6rem); }
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1.4rem 1.8rem; margin-top: 2.2rem; }
+  .notes .postit { min-height: 11rem; transition: rotate 300ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  .notes .postit:hover { rotate: 0deg !important; }
+  .notes dt { font: 700 0.94rem/1.2 var(--font-sign); opacity: 0.78; }
+  .notes dd { margin: 0.6rem 0 0; font-size: 1.32rem; line-height: 1.26; text-wrap: balance; }
+  .things > section { position: relative; }
+  .things__pencil { position: absolute; top: 1.2rem; right: 0; width: min(24rem, 38%); height: auto; rotate: -7deg; filter: drop-shadow(0.3rem 0.6rem 0.25rem rgba(20, 8, 10, 0.55)); }
+
+  .slips__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
+  .slips__tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .slips ol { columns: 2; column-gap: 2.4rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+  .slips li { break-inside: avoid; padding-bottom: 1.8rem; animation: dealt 420ms cubic-bezier(0.2, 1.1, 0.4, 1) backwards; }
+  .slips .ruled { --line: 1.9rem; --m: 2.6rem; --head: 0.75; padding-bottom: calc(var(--line) * 0.85); font-size: 1.12rem; }
+  .slips__when { font: 600 1.06rem/var(--line) var(--font-hand); color: #8E2320; }
+  @keyframes dealt { from { opacity: 0; translate: 0 1.6rem; } }
+
+  /* ---- The log ---- */
+  .log { margin-top: clamp(3.5rem, 7vw, 6rem); }
+
+  .almanac { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; max-width: none; margin-top: clamp(3rem, 6vw, 5rem); }
+
+  @media (max-width: 60rem) {
+    .today { grid-template-columns: 1fr; }
+    .today .polaroid { max-width: 30rem; margin: 0.6rem auto 0; }
+    .slips ol { columns: 1; }
+    .things__pencil { display: none; }
+  }
+</style>

@@ -56,7 +56,7 @@ const widest = Math.max(...segments.map((segment) => segment.em));
   {!hush && <span class="sr-only">{text}</span>}
   {segments.map((segment, i) => (
   <span class="giant-word__line" aria-hidden="true">{i > 0 && text.includes(` ${lines[i]}`) && <span class="giant-word__gap">{' '}</span>}{segment.words.map((word, w) => (
-    <span class="giant-word__w">{w > 0 && ' '}{word.map(({ char, round, first }) => round
+    <>{w > 0 && ' '}<span class="giant-word__w">{word.map(({ char, round, first }) => round
       ? (
         <i class={`o o--${round.kind}`} style={shared && first ? 'view-transition-name:big-o' : undefined}>{
           round.kind === 'latte'
@@ -70,7 +70,7 @@ const widest = Math.max(...segments.map((segment) => segment.em));
                   : null
         }</i>
       )
-      : <b>{char}</b>)}</span>
+      : <b>{char}</b>)}</span></>
   ))}</span>
   ))}
 </Tag>

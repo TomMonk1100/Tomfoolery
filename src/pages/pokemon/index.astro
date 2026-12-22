@@ -1,16 +1,20 @@
 ---
+import { getCollection } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import ChaosRisingTracker from '../../components/ChaosRisingTracker.astro';
 import CollectionVault from '../../components/CollectionVault.astro';
 import Cutout from '../../components/Cutout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
+import NoteList from '../../components/NoteList.astro';
 import PhotoViewer from '../../components/PhotoViewer.astro';
 import Place from '../../components/Place.astro';
 import RoadShield from '../../components/RoadShield.astro';
 import vault from '../../data/collection-vault.json';
 import cardImages from '../../data/card-images.json';
 import { CARD_PHOTOS } from '../../data/card-photos';
+import { byNewest } from '../../lib/notes';
 
+const notes = (await getCollection('pokemon')).sort(byNewest);
 const viewerItems = CARD_PHOTOS.map(({ src, alt, caption, width, height }) => ({ src, alt, caption, width, height }));
 
 /** Tom's own hands, holding cards up out of the grass. */
@@ -85,6 +89,13 @@ const HANDS = [
           ))}
         </div>
       </section>
+
+      {notes.length > 0 && (
+        <section class="in-hand" aria-labelledby="card-notes-heading">
+          <h2 class="giant giant--l" id="card-notes-heading">Card talk</h2>
+          <NoteList notes={notes} />
+        </section>
+      )}
 
       <EntryTrail
         ariaLabel="More across Tomfoolery"

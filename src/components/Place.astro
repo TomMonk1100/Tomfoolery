@@ -17,6 +17,8 @@ interface Props {
   x?: number;
   w?: number;
   y?: number;
+  /** Letter size as a fraction of the painting's width. The title then wraps inside `w`, for long ones. */
+  size?: number;
   /** Baseline on phones, when it needs to differ. */
   yPhone?: number;
   /** Where the horizon sits in the header, 0 top to 1 bottom. */
@@ -34,7 +36,7 @@ interface Props {
 }
 
 const {
-  place, title, lines, rounds, x = 0.04, w = 0.92, height = 'tall', focus = 0.5, zoom = 1, light, class: className,
+  place, title, lines, rounds, x = 0.04, w = 0.92, height = 'tall', focus = 0.5, zoom = 1, light, size, class: className,
 } = Astro.props;
 const spec = PLACES[place];
 const y = Astro.props.y ?? spec.horizon + 0.02;
@@ -54,10 +56,11 @@ const style = Object.entries({
   'ty-phone': Astro.props.yPhone ?? y,
   'shift-phone': Astro.props.shiftPhone ?? 0,
   shore: spec.water ?? 1,
+  size: size ?? 0,
 }).map(([key, value]) => `--${key}:${value}`).join(';');
 ---
 
-<header class:list={['place', `place--${height}`, className]} data-place={place} data-light={light} style={style}>
+<header class:list={['place', `place--${height}`, size && 'place--wraps', className]} data-place={place} data-light={light} style={style}>
   <div class="place__stage">
     <div class="place__frame">
       <div class="place__sky" aria-hidden="true"></div>

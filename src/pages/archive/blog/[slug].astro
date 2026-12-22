@@ -56,7 +56,7 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
           <img class="book__pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" />
         </div>
 
-        <div class="page"><div class="page__words"><Content /></div></div>
+        <div class="page on-table"><div class="page__words ruled torn"><Content /></div></div>
 
         <span class="mug" aria-hidden="true"><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span>
       </div>
@@ -78,13 +78,7 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
 </Layout>
 
 <style>
-  .tabletop {
-    position: relative;
-    padding-block: 8.5rem 8rem;
-    background: var(--table-wash), url("/images/desk/table.webp") 50% 0 / max(100%, 80rem) auto;
-    background-blend-mode: multiply;
-  }
-
+  .tabletop { padding-block: 8.5rem 8rem; }
   .tabletop__things { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 46rem); align-items: start; }
 
   /* ---- The book, closed ---- */
@@ -121,25 +115,8 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
   .book__pencil { width: 92%; height: auto; margin: 0.4rem 0 0 1rem; rotate: 5deg; filter: drop-shadow(0.3rem 0.6rem 0.25rem rgba(20, 8, 10, 0.55)); }
 
   /* ---- A page, torn out along the spine ---- */
-  .page {
-    --line: 2.15rem;
-    --m: clamp(2.9rem, 7vw, 6rem);
-    position: relative; z-index: 1; margin: 0.6rem 0 0 -2.2rem; rotate: 0.35deg;
-    filter: drop-shadow(0 1px 0 rgba(120, 100, 70, 0.6)) drop-shadow(0.5rem 1rem 0.9rem rgba(20, 8, 10, 0.5));
-  }
-  .page__words {
-    padding: calc(var(--line) * 2.5) clamp(1.3rem, 4vw, 3.6rem) calc(var(--line) * 3) calc(var(--m) + 1.3rem);
-    color: var(--page-ink);
-    font-size: 1.22rem;
-    line-height: var(--line);
-    background:
-      linear-gradient(90deg, transparent var(--m), var(--page-margin) var(--m) calc(var(--m) + 2px), transparent calc(var(--m) + 2px) calc(var(--m) + 5px), var(--page-margin) calc(var(--m) + 5px) calc(var(--m) + 7px), transparent calc(var(--m) + 7px)),
-      linear-gradient(100deg, rgba(70, 40, 20, 0.16), transparent 9rem),
-      linear-gradient(transparent calc(var(--line) - 1.5px), var(--page-rule) 0) 0 calc(var(--line) * 2.5 - 0.42rem) / 100% var(--line),
-      var(--page);
-    -webkit-mask: url("/images/desk/torn.webp") 0 0 / 1.25rem auto repeat-y, linear-gradient(#000 0 0) 1.2rem 0 / 100% 100% no-repeat;
-    mask: url("/images/desk/torn.webp") 0 0 / 1.25rem auto repeat-y, linear-gradient(#000 0 0) 1.2rem 0 / 100% 100% no-repeat;
-  }
+  .page { position: relative; z-index: 1; margin: 0.6rem 0 0 -2.2rem; rotate: 0.35deg; }
+  .page__words { --m: clamp(2.9rem, 7vw, 6rem); padding-right: clamp(1.3rem, 4vw, 3.6rem); padding-bottom: calc(var(--line) * 3); font-size: 1.22rem; }
   .page__words > :global(* + *) { margin-top: var(--line); }
   .page__words :global(p) { text-wrap: pretty; overflow-wrap: break-word; }
   .page__words :global(a) { font-weight: 700; text-decoration: underline; text-decoration-thickness: 0.12em; }
@@ -153,7 +130,7 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
   @media (max-width: 76rem) { .mug { display: none; } }
 
   @media (max-width: 56rem) {
-    .tabletop { padding-block: 6.5rem 6rem; background-image: var(--table-wash), url("/images/desk/table-m.webp"); }
+    .tabletop { padding-block: 6.5rem 6rem; }
     .tabletop__things { grid-template-columns: minmax(0, 1fr); padding-inline: 0.7rem; }
     .book { position: relative; top: 0; justify-items: center; gap: 1.2rem; }
     .book__back { justify-self: start; }
@@ -161,7 +138,7 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
     .book__label { top: 14%; min-height: 56%; }
     .book__label h1 { font-size: 1.9rem; }
     .book__pencil { display: none; }
-    .page { --line: 1.95rem; --m: 2.1rem; margin: -2.6rem 0 0; }
-    .page__words { padding-left: calc(var(--m) + 0.85rem); padding-right: 1.1rem; font-size: 1.12rem; }
+    .page { margin: -2.6rem 0 0; }
+    .page__words { --line: 1.95rem; --m: 2.1rem; padding-left: calc(var(--m) + 0.85rem); padding-right: 1.1rem; font-size: 1.12rem; }
   }
 </style>

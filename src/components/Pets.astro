@@ -1,0 +1,91 @@
+---
+/**
+ * Scout and Theo, out in the yard. Goes in a homestead Place's `ground` slot.
+ * Scout wags. At night you mostly see Theo's eyes. With `talk`, each one is a
+ * button: see src/scripts/pets.ts for what they have to say.
+ *
+ * Positions are fractions of the painting: where each one stands, and how wide.
+ */
+type Spot = readonly [x: number, y: number, w: number];
+
+interface Props {
+  scout: Spot;
+  theo: Spot;
+  scoutPhone?: Spot;
+  theoPhone?: Spot;
+  talk?: boolean;
+}
+
+const { scout, theo, scoutPhone = scout, theoPhone = theo, talk = false } = Astro.props;
+const Tag = talk ? 'button' : 'div';
+const at = ([x, y, w]: Spot, [xp, yp, wp]: Spot) => `--x:${x};--y:${y};--w:${w};--xp:${xp};--yp:${yp};--wp:${wp}`;
+const button = (name: string) => (talk ? { type: 'button', 'data-pet': name.toLowerCase(), 'aria-label': `Check on ${name}` } : { 'aria-hidden': 'true' });
+---
+
+<Tag class="pet pet--theo" style={at(theo, theoPhone)} {...button('Theo')}>
+  <span class="pet__shadow"></span>
+  <span class="pet__self">
+    <img src="/images/cutouts/pet-theo.webp" alt="" width="334" height="242" decoding="async" />
+    <i class="pet__eye"></i><i class="pet__eye"></i>
+  </span>
+  <img class="pet__grass" src="/images/cutouts/tuft.webp" alt="" width="340" height="120" decoding="async" />
+</Tag>
+<Tag class="pet pet--scout" style={at(scout, scoutPhone)} {...button('Scout')}>
+  <span class="pet__shadow"></span>
+  <span class="pet__self">
+    <img class="pet__tail" src="/images/cutouts/pet-scout-tail.webp" alt="" width="204" height="188" decoding="async" />
+    <img src="/images/cutouts/pet-scout-body.webp" alt="" width="760" height="553" decoding="async" />
+  </span>
+  <img class="pet__grass" src="/images/cutouts/tuft.webp" alt="" width="340" height="120" decoding="async" />
+  <img class="pet__grass" src="/images/cutouts/tuft.webp" alt="" width="340" height="120" decoding="async" />
+</Tag>
+{talk && <p class="pet-says" data-pet-says hidden role="status"></p>}
+
+<style>
+  .pet { position: absolute; z-index: 2; top: calc(var(--y) * 100%); left: calc(var(--x) * 100%); width: calc(var(--w) * 100%); padding: 0; color: inherit; background: none; border: 0; transform: translate(-50%, -100%); filter: var(--post-light); }
+  .pet--scout { aspect-ratio: 760 / 553; --cut: url("/images/cutouts/pet-scout.webp"); }
+  .pet--theo { aspect-ratio: 334 / 242; --cut: url("/images/cutouts/pet-theo.webp"); }
+  .pet img { display: block; width: 100%; height: auto; }
+  .pet__self { position: absolute; inset: 0; transform-origin: 50% 100%; }
+  .pet__self > img:not(.pet__tail) { position: relative; }
+
+  .pet__shadow { position: absolute; inset: 0; background: var(--cast); -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; transform: translateY(-3%) var(--cast-shape); transform-origin: 50% 100%; filter: blur(3px); }
+
+  .pet .pet__tail { position: absolute; top: 30.4%; left: 73.16%; width: 26.84%; transform-origin: 14% 18%; animation: wag 5.6s ease-in-out infinite; }
+  @keyframes wag {
+    0%, 46%, 100% { transform: rotate(0deg); }
+    50%, 58%, 66%, 74% { transform: rotate(-7deg); }
+    54%, 62%, 70%, 78% { transform: rotate(6deg); }
+  }
+  .pet:is(:hover, :focus-visible) .pet__tail { animation-duration: 0.9s; animation-name: happy; }
+  @keyframes happy { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(8deg); } }
+
+  /* The clumps hide the paws that were in the grass when they were painted. */
+  .pet .pet__grass { position: absolute; bottom: -4.5%; }
+  .pet--theo .pet__grass { left: 42%; width: 40%; bottom: -9%; }
+  .pet--scout .pet__grass { left: 13%; width: 24%; bottom: 3.5%; }
+  .pet--scout .pet__grass:last-of-type { left: 54%; width: 22%; bottom: 3%; scale: -1 1; }
+
+  .pet__eye { position: absolute; top: 30.6%; left: 67.6%; width: 4.4%; aspect-ratio: 1; background: radial-gradient(circle, #1B2A10 0 22%, #D6F56A 30% 58%, #6FA02A 80%); border-radius: 50%; box-shadow: 0 0 0.5em 0.1em rgba(196, 245, 96, 0.55); opacity: var(--moon-up); animation: blink 6.5s infinite; }
+  .pet__eye + .pet__eye { left: 83.6%; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.06); } }
+  /* His eyes are the one thing the dark does not dim. */
+  .pet--theo { filter: none; }
+  .pet--theo :is(img, .pet__shadow) { filter: var(--post-light); }
+
+  button.pet { cursor: pointer; }
+  button.pet:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 6px; border-radius: 1rem; }
+  button.pet.is-up .pet__self { animation: hop 460ms cubic-bezier(0.3, 0, 0.3, 1); }
+  @keyframes hop { 40% { transform: translateY(-5%) scale(0.99, 1.02); } 75% { transform: scale(1.015, 0.985); } }
+
+  .pet-says {
+    position: absolute; z-index: 4; bottom: calc(100% - var(--sy) * 100%); left: calc(var(--sx) * 100%); width: max-content; max-width: min(21rem, 78cqw); padding: 0.85rem 1.1rem 0.7rem; color: #1B1640; background: #FFF9E8; border-radius: 1rem;
+    box-shadow: 0 0.7rem 1.6rem rgba(10, 8, 26, 0.4); font-size: 1.06rem; font-weight: 550; line-height: 1.38; translate: var(--shift, -50%) 0; animation: says 260ms cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .pet-says::after { content: ""; position: absolute; top: calc(100% - 1px); left: var(--tail, 50%); width: 1.3rem; height: 0.8rem; background: inherit; translate: -50% 0; clip-path: polygon(0 0, 100% 0, 40% 100%); }
+  @keyframes says { from { opacity: 0; scale: 0.9; } }
+
+  @media (max-width: 640px) {
+    .pet { top: calc(var(--yp) * 100%); left: calc(var(--xp) * 100%); width: calc(var(--wp) * 100%); }
+  }
+</style>
