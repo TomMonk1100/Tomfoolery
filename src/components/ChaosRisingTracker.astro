@@ -2,6 +2,7 @@
 import tracker from '../data/chaos-rising.json';
 import vault from '../data/collection-vault.json';
 import cardImagesData from '../data/card-images.json';
+import CardFace from './CardFace.astro';
 
 const imageMap = cardImagesData.images as Record<string, string>;
 const chaosPct = Math.min(100, Math.round((tracker.collectedCount / tracker.targetTotal) * 100));
@@ -44,7 +45,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   <div class="desk__pair">
     <article class="folder folder--active">
       <div class="folder__fan" aria-hidden="true">
-        {chaosArts.map((src, i) => <img src={src} alt="" loading="lazy" decoding="async" style={`--i:${i}`} />)}
+        {chaosArts.map((src, i) => <span style={`--i:${i}`}><CardFace src={src} /></span>)}
       </div>
       <div class="folder__cover">
         <p class="folder__state">Working on it now</p>
@@ -76,7 +77,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
 
     <article class="folder folder--done">
       <div class="folder__fan" aria-hidden="true">
-        {destinedArts.map((src, i) => <img src={src} alt="" loading="lazy" decoding="async" style={`--i:${i}`} />)}
+        {destinedArts.map((src, i) => <span style={`--i:${i}`}><CardFace src={src} /></span>)}
       </div>
       <div class="folder__cover">
         <button type="button" class="folder__sticker" data-celebrate-badge title="Celebrate finishing Destined Rivals">All of it!</button>
@@ -173,20 +174,18 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
 
   /* Cards sticking out of the top of the binder */
   .folder__fan { position: absolute; top: 0; right: 8%; left: 34%; height: 0; }
-  .folder__fan img {
+  .folder__fan > span {
     position: absolute;
     bottom: -4.5rem;
     left: calc(var(--i) * 27%);
     width: 38%;
-    aspect-ratio: 245 / 342;
-    object-fit: cover;
     border-radius: 0.5rem;
     box-shadow: -4px 6px 14px rgba(12, 10, 40, 0.35);
     rotate: calc((var(--i) - 1) * 8deg);
     translate: 0 calc((var(--i) - 1) * (var(--i) - 1) * 0.6rem);
     transition: translate 420ms cubic-bezier(0.34, 1.6, 0.5, 1);
   }
-  .folder:hover .folder__fan img { translate: 0 calc((var(--i) - 1) * (var(--i) - 1) * 0.6rem - 1.1rem); }
+  .folder:hover .folder__fan > span { translate: 0 calc((var(--i) - 1) * (var(--i) - 1) * 0.6rem - 1.1rem); }
 
   .folder__cover {
     --cover: #1C2B6B;
