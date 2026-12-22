@@ -1,50 +1,91 @@
-## Development
+# Tomfoolery
 
-When starting the dev server, use background mode:
+Tom's personal site, https://tommuncie.com: static Astro 7, Tailwind 4 and
+TypeScript, with no UI framework. The API behind it (`/api/scores`,
+`/api/satellites`) runs on the server and is not in this repo.
 
-```
-astro dev --background
-```
+This repo is public. Keep private details out of code, commits and pull
+requests, and check the background of a photo before adding it.
 
-Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
+## Read before you change
+
+Read only the row that matches the task.
+
+| Changing | Read |
+| --- | --- |
+| How anything looks, or any words on the site | `DESIGN.md` |
+| The homepage drive or the Sky Window | `docs/sky-window.md` |
+| Moon Lander (`/game`) | `docs/moon-lander.md` |
+| Anything in `/projects` | `docs/pips-laboratory.md` |
+| The site's own 3D and painted artwork | `assets/studio/README.md` |
+| Hosting, redirects, caching, the APIs, the domain | `docs/hosting.md` |
+
+Plans and reviews that have been carried out are not kept here. They are in the
+git history.
+
+## Commands
+
+Needs Node 22.23.4 or newer. Run `npm ci` first in a fresh clone.
+
+| Command | Use |
+| --- | --- |
+| `npx astro dev --background` | Dev server. Manage it with `npx astro dev status`, `logs` and `stop` |
+| `npx vitest run src/scripts/lander` | Tests for one area |
+| `npm run typecheck` | Types. `npx astro check` stops at an install prompt, so use this |
+| `npm run verify` | Every release check plus the production build, in under a minute |
+
+`verify` can't see the page. For a visual change, also open it at phone and
+desktop width. It also passes with outdated link preview pictures: if the top of
+a page looks different, retake them with `npm run build:social-cards`.
 
 ## Publishing
 
 **Commit to git and push to `main`. Never deploy any other way.** A poller on
-Tom's desktop checks `main` about once a minute; on a new commit it runs
-`npm ci && npm run build && npm run verify` on the desktop, ships the built
-site to the droplet server over a restricted SSH key, and swaps it live
-atomically with a health check and automatic rollback. The site is live at
-https://tommuncie.com a few minutes after a push. Netlify is retired
-(Dec 20, 2026) — the droplet serves the site itself.
+Tom's desktop checks `main` about once a minute, runs
+`npm ci && npm run build && npm run verify`, ships the result to the server and
+swaps it live, rolling back if the health check fails. Merging a pull request
+into `main` deploys in the same way.
 
-Every push to `main` is a real production deploy, so batch completed changes
-into as few pushes as possible and verify locally first. Never push
-intermediate work. After pushing, load the changed page at
-https://tommuncie.com and confirm the change is visible — a broken build
-simply never deploys and the previous release keeps serving.
+- Every push to `main` is a real production deploy. Run `npm run verify` first,
+  batch finished changes into as few pushes as possible, and never push
+  intermediate work there.
+- Stage files by name, not with `git add -A`: working copies hold untracked
+  personal files.
+- A broken build never deploys, and nothing announces it. After a push, wait a
+  few minutes until https://tommuncie.com/healthz.txt ends in your commit's short
+  hash, then load the changed page and confirm the change is there.
 
-## Family section (retired)
+## Working with Tom
 
-The `/family` section was removed from the site and the repo on
-Dec 20, 2026. The full section — pages, gate, tooling, and the
-`family:check` / `family:fetch` scripts — is archived outside the repo at
-`~/workspace/tomfoolery-archive/family-section-2026-12-20/` on Tom's machine.
-The genealogy import notes and record scans that fed the section are
-archived separately at
-`~/workspace/tomfoolery-archive/family-import-research-2026-12-20/`.
-Do not recreate family pages or tooling without Tom's explicit say-so.
-Do not open the unrelated ignored `HANDOFF.md`.
+Tom doesn't do web development and wants you to decide how things are built. You
+may push to production without asking, as long as `npm run verify` passes and you
+check the live site afterwards. Ask only for what needs Tom's own hands:
+accounts, payments, the domain, photos and collection data. Say what didn't work
+as plainly as what did, and check `git log` before assuming an earlier fix landed.
 
-## Astro documentation
+## Things that must keep working
 
-Full documentation: https://docs.astro.build
+- Pip, another agent, adds experiments by pushing three files each and editing
+  nothing else (`docs/pips-laboratory.md`). Changes to `/projects` must keep that
+  working.
+- Published addresses stay valid. If a page moves, its redirect is set on the
+  server, not in this repo.
 
-Consult these guides before working on related tasks:
+## Leave alone
 
-- [Adding pages, dynamic routes, or middleware](https://docs.astro.build/en/guides/routing/)
-- [Working with Astro components](https://docs.astro.build/en/basics/astro-components/)
-- [Using React, Vue, Svelte, or other framework components](https://docs.astro.build/en/guides/framework-components/)
-- [Adding or managing content](https://docs.astro.build/en/guides/content-collections/)
-- [Adding styles or using Tailwind](https://docs.astro.build/en/guides/styling/)
-- [Supporting multiple languages](https://docs.astro.build/en/guides/internationalization/)
+- `HANDOFF.md` is a private, ignored file. Do not open, move or commit it.
+- The `/family` section was removed on purpose. Do not recreate its pages or
+  tooling without Tom's explicit say-so. It is archived on Tom's machine in
+  `~/workspace/tomfoolery-archive/`.
+- The café game is parked in `src/pages/_cafe.astro` at Tom's request. Don't work
+  on it unless asked.
+- `/archive` leaves out replies, retweets and six unpublished drafts because they
+  are personal. Don't add them.
+- Netlify is retired. Don't add its config, functions or commands.
+
+## Keeping this file useful
+
+`CLAUDE.md` is a link to `AGENTS.md`, so edit `AGENTS.md`. It loads in every
+session: keep it to what an agent can't learn from the code, and put detail for
+one area in that area's document. Astro's own docs are at
+https://docs.astro.build.

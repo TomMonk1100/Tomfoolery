@@ -1,28 +1,13 @@
 # Tomfoolery
 
-Tom's personal Astro site: a painted, slightly out-of-scale Breckenridge, Texas,
-with a live sky, Pip's lab and Moon Lander.
+Tom's personal site, https://tommuncie.com: a painted, slightly out-of-scale
+Breckenridge, Texas, with a live sky, Pip's lab and Moon Lander.
 
-## Project map
+- `src/`: pages, components, styles and browser features
+- `public/`: published images and static files
+- `assets/`: source artwork, and `studio/`, where it is made
+- `scripts/`: builds and release checks
+- `docs/`: one guide for each part of the site
 
-- `src/` — pages, components, styles, and browser-side features
-- `public/` — published images and static assets
-- `assets/` — source image materials, and `studio/`, where the artwork is made
-- `scripts/` — build and release checks
-- `docs/` — guides, reviews, and historical implementation plans
-
-`AGENTS.md`, `AGENT-HANDOFF.md`, and `DESIGN.md` remain at the root because
-they are active project instructions.
-
-## Commands
-
-| Command | Purpose |
-| --- | --- |
-| `npm run dev -- --background` | Start a local development server |
-| `npm run typecheck` | Check Astro and TypeScript |
-| `npm test` | Run site, game, and score tests |
-| `npm run verify` | Run all release checks and production build |
-
-Generated output and retired material are excluded from version control. The
-`_cleanup-review/` folder is a local review area; remove it only after its
-contents have been checked.
+Commands, publishing and house rules are in `AGENTS.md`. How the site looks, and
+why, is in `DESIGN.md`.

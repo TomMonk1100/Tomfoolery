@@ -81,7 +81,7 @@ export interface CameraPreset {
 }
 
 /**
- * Published public reference points from docs/plans/site/Breckenridge-Sky-Window.md §4.
+ * Published public reference points; each entry names its source.
  * Bearings are computed from the town observer rather than hardcoded so formulas and
  * docs remain provably consistent.
  */

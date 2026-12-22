@@ -1,14 +1,12 @@
 # Adding to Pip's laboratory
 
-How a piece gets onto `/projects/`, and how to make it easy to follow. The lab is
-a barn out on the ranch: visitors walk in, look around the room, and find each
-piece running inside a big brass machine with a lamp-lit wall behind it. All of
-that is built around the three files below, so a new piece needs nothing extra.
+Visitors walk into a barn, look around the room, and find each piece running
+inside a brass machine. All of that is built from three files per piece.
 
 ## The three files
 
-Nothing else needs editing. The room, the shelves, the star map, the piece's own
-page, search and the homepage all pick a new piece up from these.
+Nothing else needs editing. The room, shelves, star map, project page, search and
+homepage all pick the piece up.
 
 | File | What it is |
 | --- | --- |
@@ -16,13 +14,10 @@ page, search and the homepage all pick a new piece up from these.
 | `public/projects/<slug>.html` | The piece itself, one self-contained page |
 | `public/images/projects/<slug>.png` | The preview, 1440 × 686 |
 
-A piece with no `guide` still works. Its card and page show the `summary`
-instead.
-
 ## The guide
 
-Optional, but it is the part a visitor reads first, so please write one. All
-four fields can be left out one at a time.
+Optional, but it is the first thing a visitor reads, so please write one. Any
+field can be left out, and without a guide the `summary` is shown.
 
 ```yaml
 guide:

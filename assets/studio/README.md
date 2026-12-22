@@ -69,8 +69,4 @@ numbers into `src/data/lab-room.json` so the buttons follow.
 
 `look.py` turns a raw render into something you can look at while working.
 
-## One rule about subjects
-
-New art is our own. Snoopy and Pokémon appear on the site only as Tom's own
-drawings and photos of Tom's own cards, cut out with scissors. Don't draw or
-model new ones.
+Which subjects are allowed is in `DESIGN.md`, under "Not allowed".

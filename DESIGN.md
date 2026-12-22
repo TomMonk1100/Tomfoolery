@@ -1,7 +1,6 @@
 # Tomfoolery: how the site looks, and why
 
-The standing visual spec for tommuncie.com. If this file and the code disagree,
-fix one of them in the same change.
+If this file and the code disagree, fix one of them in the same change.
 
 ## The idea
 
@@ -20,9 +19,8 @@ Three kinds of surface, and nothing else:
 | **Signs** | Buttons, links, filters, labels, controls | `signs.css` |
 | **Paper and wood** | Tom's writing, prints, notebooks, sticky notes | `desk.css`, `prose.css` |
 
-If something new is wanted, first ask which of the three it would really be out
-there. A filter is a sign. A quote is a sticky note. There are no cards, panels
-or pills.
+Anything new is one of the three. A filter is a sign, a quote is a sticky note.
+There are no cards, panels or pills.
 
 ## Places
 
@@ -42,8 +40,8 @@ Each page keeps its place, so you learn your way around.
 by numbers (`x`, `w`, `y`, `rise`), with its own numbers for phones, because a
 phone sees a tall slice of the painting.
 
-- Letters go **behind** the skyline, and tree limbs come in front of them. That
-  is the whole trick. Never lay a title on top of a painting.
+- Letters go **behind** the skyline, and tree limbs come in front of them. Never
+  lay a title on top of a painting.
 - What stands in a painting is standing: it has a shadow on the ground and gets
   the light of the hour. Hanging things don't.
 - The paintings are the Sky Window's own. Don't add a second style of picture
@@ -72,15 +70,15 @@ at midnight.
 
 ## Colour
 
-| Token | Day | What it is |
-| --- | --- | --- |
-| `--color-canvas` | `#D5EDFB` | Open sky, the page |
-| `--color-surface` | `#F9FDFF` | Cut paper on it |
-| `--color-ink`, `--color-muted` | `#191F4F`, `#41517C` | Text. Nothing lighter is ever text |
-| `--color-accent` | `#C53227` | Barn red |
-| `--color-accent-mid` | `#F1B12B` | Lamplight |
-| `--color-signal` | `#1FA864` | The neon B: live things only |
-| `--color-*-ink` | | The same colours, dark enough to read |
+| Token | What it is |
+| --- | --- |
+| `--color-canvas` | Open sky, the page |
+| `--color-surface` | Cut paper on it |
+| `--color-ink`, `--color-muted` | Text. Nothing lighter is ever text |
+| `--color-accent` | Barn red |
+| `--color-accent-mid` | Lamplight |
+| `--color-signal` | The neon B: live things only |
+| `--color-*-ink` | The same colours, dark enough to read |
 
 Signs keep their real meanings:
 
@@ -101,7 +99,7 @@ Signs keep their real meanings:
 | Font | For |
 | --- | --- |
 | **Gasoek One** (`--font-giant`) | Giant words in a landscape, and headings. Never small |
-| **Overpass** (`--font-sign`) | Everything you read. It is drawn from Highway Gothic, the lettering on American road signs |
+| **Overpass** (`--font-sign`) | Everything you read. It comes from the lettering on American road signs |
 | **Shantell Sans** (`--font-hand`) | Tom's hand: notes, captions, labels on tape |
 
 All three are self-hosted. Body text is 17px, and nothing a visitor has to read
