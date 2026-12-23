@@ -5,7 +5,7 @@ kind: simulation
 summary: "Feed the prey in a predator–prey meadow and watch a peaceful balance suddenly tip into endless boom-and-bust waves."
 file: /projects/hopf.html
 image: /images/projects/hopf.png
-imageAlt: "A green meadow dotted with white rabbits and orange foxes."
+imageAlt: "A green meadow full of long-eared tan rabbits and orange foxes."
 guide:
   question: "What happens when you feed the rabbits too well?"
   idea: "More grass means more rabbits, and more rabbits means more foxes. Past a certain point the meadow stops settling down and swings between boom and crash."

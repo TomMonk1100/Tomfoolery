@@ -15,7 +15,7 @@
   .card h3 { margin: 0 0 2px; font-size: 15px; }
   .card .cap { color: #a8b0c2; font-size: 12px; margin: 0 0 10px; line-height: 1.5; }
   .card canvas { width: 100%; height: auto; display: block; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; }
   .dialbox { border: 1.5px solid rgba(115,218,202,.55); border-radius: 12px; background: rgba(115,218,202,.06); padding: 18px 22px 14px; margin: 18px 0 8px; }
   .dialbox label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
   .dialbox input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: #73daca; }
@@ -183,7 +183,7 @@ slider.addEventListener('input', function () {
 });
 
 function stepFrame() {
-  for (var i = 0; i < 24; i++) {
+  for (var i = 0; i < 10; i++) {
     state = rk4(state[0], state[1], K);
     if (state[0] < 1e-9) state[0] = 1e-9;
     if (state[1] < 1e-12) state[1] = 1e-12;
@@ -201,37 +201,50 @@ function stepFrame() {
 var rnd = (function () { var a = 9; return function () { a = (a * 16807) % 2147483647; return a / 2147483647; }; })();
 var spots = function (n) { var o = []; for (var i = 0; i < n; i++) o.push({ x: rnd(), y: rnd(), p: rnd() * 7, s: 0, f: rnd() < .5 ? -1 : 1 }); return o; };
 var rabbits = spots(90), foxes = spots(24), tufts = spots(420), clock = 0;
+/* Side views facing right, feet at 0,0: long ears and a puff tail; pointed ears and a brush. */
+function oval(x, cx, cy, rx, ry, a, col) { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rx, ry, a || 0, 0, 7); x.fill(); }
 function rabbit(x, u) {
-  x.fillStyle = '#f2ead9'; x.beginPath(); x.ellipse(0, -u * .42, u * .52, u * .4, 0, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(u * .5, -u * .78, u * .27, u * .24, 0, 0, 7); x.fill();
-  x.beginPath(); x.ellipse(u * .4, -u * 1.22, u * .09, u * .34, -.2, 0, 7); x.ellipse(u * .62, -u * 1.2, u * .09, u * .34, .14, 0, 7); x.fill();
-  x.beginPath(); x.arc(-u * .52, -u * .5, u * .15, 0, 7); x.fillStyle = '#fff'; x.fill();
-  x.fillStyle = '#2b2620'; x.beginPath(); x.arc(u * .6, -u * .82, u * .05, 0, 7); x.fill();
+  oval(x, u * .34, -u * 1.55, u * .13, u * .5, -.34, '#b59a80'); oval(x, u * .34, -u * 1.55, u * .055, u * .36, -.34, '#f2a7a0');
+  oval(x, u * .66, -u * 1.57, u * .14, u * .52, .1, '#d9c3a6'); oval(x, u * .66, -u * 1.57, u * .06, u * .38, .1, '#f7b8b0');
+  oval(x, -u * .72, -u * .56, u * .2, u * .2, 0, '#fffaf0');
+  oval(x, -u * .08, -u * .52, u * .66, u * .46, -.12, '#d9c3a6');
+  oval(x, -u * .3, -u * .34, u * .34, u * .3, 0, '#c9ae90');
+  oval(x, -u * .14, -u * .08, u * .42, u * .11, 0, '#efe2cc'); oval(x, u * .48, -u * .1, u * .13, u * .2, -.2, '#efe2cc');
+  oval(x, u * .57, -u * .92, u * .38, u * .34, 0, '#d9c3a6');
+  oval(x, u * .71, -u * .99, u * .065, u * .08, 0, '#241c18'); oval(x, u * .735, -u * 1.015, u * .022, u * .022, 0, '#fff');
+  oval(x, u * .94, -u * .87, u * .06, u * .045, 0, '#e8827c');
 }
 function fox(x, u) {
-  x.fillStyle = '#e07a35'; x.beginPath(); x.moveTo(-u * .7, -u * .55); x.quadraticCurveTo(-u * 1.7, -u * .1, -u * 1.75, -u * .85); x.quadraticCurveTo(-u * 1.3, -u * 1.1, -u * .6, -u * .75); x.fill();
-  x.fillStyle = '#fbeedd'; x.beginPath(); x.arc(-u * 1.68, -u * .78, u * .17, 0, 7); x.fill();
-  x.fillStyle = '#e07a35'; x.beginPath(); x.ellipse(0, -u * .68, u * .8, u * .34, 0, 0, 7); x.fill();
-  [-.55, -.35, .38, .58].forEach(function (l) { x.fillStyle = '#5c3420'; x.fillRect(u * l - u * .06, -u * .5, u * .13, u * .5); });
-  x.fillStyle = '#e07a35'; x.beginPath(); x.moveTo(u * .55, -u * .75); x.lineTo(u * .62, -u * 1.45); x.lineTo(u * .82, -u * 1.2); x.lineTo(u * 1.05, -u * 1.42); x.lineTo(u * 1.08, -u * 1.02); x.lineTo(u * 1.5, -u * .78); x.lineTo(u * 1.0, -u * .62); x.fill();
-  x.fillStyle = '#fbeedd'; x.beginPath(); x.moveTo(u * 1.5, -u * .78); x.lineTo(u * 1.0, -u * .62); x.lineTo(u * .92, -u * .8); x.fill();
-  x.fillStyle = '#2b1a10'; x.beginPath(); x.arc(u * 1.05, -u * .96, u * .06, 0, 7); x.fill();
+  x.fillStyle = '#e8762c'; x.beginPath(); x.moveTo(-u * .6, -u * .6); x.bezierCurveTo(-u * 1.1, -u * .05, -u * 2, -u * .25, -u * 1.95, -u * 1.15); x.bezierCurveTo(-u * 1.55, -u * 1.25, -u * 1.05, -u * 1.0, -u * .55, -u * .85); x.fill();
+  x.fillStyle = '#fff6e8'; x.beginPath(); x.moveTo(-u * 1.95, -u * 1.15); x.quadraticCurveTo(-u * 2.02, -u * .65, -u * 1.7, -u * .5); x.quadraticCurveTo(-u * 1.66, -u * .85, -u * 1.45, -u * 1.16); x.fill();
+  [-.56, -.34, .34, .56].forEach(function (l) { x.fillStyle = '#3d2418'; x.fillRect(u * l - u * .07, -u * .55, u * .15, u * .55); });
+  oval(x, 0, -u * .72, u * .82, u * .38, 0, '#e8762c'); oval(x, u * .45, -u * .6, u * .32, u * .24, 0, '#fff6e8');
+  x.fillStyle = '#e8762c'; x.beginPath(); x.moveTo(u * .45, -u * .8); x.lineTo(u * .52, -u * 1.75); x.lineTo(u * .86, -u * 1.38); x.lineTo(u * 1.14, -u * 1.72); x.lineTo(u * 1.2, -u * 1.22); x.lineTo(u * 1.72, -u * .9); x.lineTo(u * .95, -u * .66); x.fill();
+  x.fillStyle = '#3d2418'; x.beginPath(); x.moveTo(u * .55, -u * 1.6); x.lineTo(u * .62, -u * 1.32); x.lineTo(u * .76, -u * 1.42); x.fill();
+  x.fillStyle = '#fff6e8'; x.beginPath(); x.moveTo(u * 1.72, -u * .9); x.lineTo(u * .95, -u * .66); x.lineTo(u * 1.0, -u * .98); x.fill();
+  oval(x, u * 1.14, -u * 1.12, u * .065, u * .065, 0, '#241610'); oval(x, u * 1.72, -u * .9, u * .09, u * .08, 0, '#241610');
 }
-var meadow = Lab.stage(document.getElementById('cv-meadow'), function (w) { return w < 560 ? .8 : .42; }, function (x, W, H) {
-  var rich = (K - 1.6) / 4, top = H * .2;
-  var sky = x.createLinearGradient(0, 0, 0, top); sky.addColorStop(0, '#2d4a63'); sky.addColorStop(1, '#7fa0a6'); x.fillStyle = sky; x.fillRect(0, 0, W, top + 2);
-  var g = x.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'hsl(' + (62 + rich * 40) + ',' + (24 + rich * 16) + '%,34%)'); g.addColorStop(1, 'hsl(' + (62 + rich * 40) + ',' + (28 + rich * 18) + '%,19%)'); x.fillStyle = g; x.fillRect(0, top, W, H);
-  x.strokeStyle = 'hsla(' + (62 + rich * 40) + ',45%,52%,.5)'; x.lineWidth = 1.4; x.beginPath();
+var meadow = Lab.stage(document.getElementById('cv-meadow'), function (w) { return w < 560 ? 1 : .5; }, function (x, W, H) {
+  var rich = (K - 1.6) / 4, top = H * .17, hue = 62 + rich * 40;
+  var sky = x.createLinearGradient(0, 0, 0, top); sky.addColorStop(0, '#24304f'); sky.addColorStop(1, '#8a86a0'); x.fillStyle = sky; x.fillRect(0, 0, W, top + 2);
+  var g = x.createLinearGradient(0, top, 0, H); g.addColorStop(0, 'hsl(' + hue + ',' + (24 + rich * 16) + '%,34%)'); g.addColorStop(1, 'hsl(' + hue + ',' + (28 + rich * 18) + '%,19%)'); x.fillStyle = g; x.fillRect(0, top, W, H);
+  x.strokeStyle = 'hsla(' + hue + ',45%,52%,.5)'; x.lineWidth = 1.4; x.beginPath();
   tufts.slice(0, 80 + rich * 340).forEach(function (t) { var y = top + t.y * (H - top), h = (3 + t.y * 9) * (.6 + rich); var X = t.x * W; x.moveTo(X, y); x.lineTo(X - 2, y - h); x.moveTo(X + 2, y); x.lineTo(X + 4, y - h * .8); }); x.stroke();
-  var all = [], unit = Math.min(15, Math.max(8, W / 62));
-  var add = function (list, n, draw, size) { list.forEach(function (a, i) { a.s += ((i < n ? 1 : 0) - a.s) * .2; if (a.s > .04) all.push([a, draw, size]); }); };
-  add(rabbits, Math.round(state[0] * 14), rabbit, 1); add(foxes, Math.round(state[1] * 7), fox, 1.45);
+  var all = [], unit = Math.min(27, Math.max(17, W / 27));
+  var add = function (list, n, draw, size) { list.forEach(function (a, i) { a.s += ((i < n ? 1 : 0) - a.s) * .2; if (a.s > .3) all.push([a, draw, size]); }); };
+  add(rabbits, Math.round(state[0] * 14), rabbit, 1); add(foxes, Math.round(state[1] * 7), fox, 1.12);
   all.sort(function (a, b) { return a[0].y - b[0].y; }).forEach(function (q) {
-    var a = q[0], u = unit * q[2] * (.62 + a.y * .6) * a.s, slow = q[1] === fox ? .5 : .3, X = a.x + Math.sin(clock * slow + a.p) * .035, hop = q[1] === rabbit ? Math.abs(Math.sin(clock * 3 + a.p * 3)) * u * .22 : 0;
-    x.save(); x.translate(20 + X * (W - 40), top + 20 + a.y * (H - top - 26)); x.fillStyle = 'rgba(0,0,0,.2)'; x.beginPath(); x.ellipse(0, 0, u * .8, u * .16, 0, 0, 7); x.fill();
+    var a = q[0], u = unit * q[2] * (.66 + a.y * .48) * a.s, slow = q[1] === fox ? .5 : .3, X = a.x + Math.sin(clock * slow + a.p) * .035, hop = q[1] === rabbit ? Math.abs(Math.sin(clock * 3 + a.p * 3)) * u * .3 : 0;
+    x.save(); x.translate(unit * 2 + X * (W - unit * 4), top + unit * 1.5 + a.y * (H - top - unit * 1.9)); oval(x, 0, 0, u * .9, u * .18, 0, 'rgba(0,0,0,.24)');
     x.translate(0, -hop); x.scale(Math.cos(clock * slow + a.p) < 0 ? -1 : 1, 1); q[1](x, u); x.restore();
   });
-  x.font = Lab.font(14, 650); x.fillStyle = '#fbf5e8'; x.shadowColor = '#000'; x.shadowBlur = 5; x.fillText(Math.round(state[0] * 14) + ' rabbits    ' + Math.round(state[1] * 7) + ' foxes', 14, 24); x.shadowBlur = 0;
+  // the head count, each beside the animal it counts
+  var nr = Math.round(state[0] * 14), nf = Math.round(state[1] * 7);
+  x.fillStyle = 'rgba(12,14,28,.55)'; x.beginPath(); x.roundRect(10, 8, Math.min(W - 20, 330), 46, 12); x.fill();
+  x.font = Lab.font(W < 560 ? 16 : 18, 700); x.textAlign = 'left'; x.fillStyle = '#fbf5e8';
+  var half = Math.min(W - 20, 330) / 2;
+  x.save(); x.translate(32, 48); rabbit(x, 18); x.restore(); x.fillStyle = '#fbf5e8'; x.fillText(nr + (nr === 1 ? ' rabbit' : ' rabbits'), 58, 38);
+  x.save(); x.translate(half + 48, 45); fox(x, 15); x.restore(); x.fillStyle = '#ffd2a6'; x.fillText(nf + (nf === 1 ? ' fox' : ' foxes'), half + 80, 38);
 });
 var phase = Lab.stage(document.getElementById('cv-phase'), .62, function (x, W, H) {
   Lab.ink(x, W, H);
@@ -317,6 +330,11 @@ function drawLogLog() {
 }
 drawAmp(); drawLogLog();
 
+// Open on a full meadow: run on until the rabbits are booming.
+for (var q = 0, was = 0; q < 2000 && !(state[0] > 1.5 && state[0] > was); q++) { was = state[0]; stepFrame(); }
+rabbits.forEach(function (a, i) { a.s = i < Math.round(state[0] * 14) ? 1 : 0; });
+foxes.forEach(function (a, i) { a.s = i < Math.round(state[1] * 7) ? 1 : 0; });
+meadow.redraw();
 if (Lab.reduced) { playing = false; playBtn.textContent = 'Play'; for (var w = 0; w < 60; w++) stepFrame(); }
 Lab.loop(function (dt) {
   if (playing) { stepFrame(); clock += dt; }
