@@ -57,7 +57,6 @@ const WALL = [
 
     <div class="wall full-bleed">
       <span class="wall__paper" aria-hidden="true"></span>
-      <span class="place__edge place__edge--top" aria-hidden="true"></span>
       <div class="site-container">
         <p class="hello">Work, coffee, collections, and a habit of learning by making things.</p>
         <div class="wall__main">
@@ -167,9 +166,15 @@ const WALL = [
   .hello { max-width: 21em; margin: 0 auto clamp(2.5rem, 5vw, 4.5rem); color: #FFF6E0; font-size: clamp(1.6rem, 3.4vw, 3rem); font-weight: 750; line-height: 1.2; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }
 
   /* ---- Inside: wallpaper with small things from around here ---- */
-  .wall { --paint: #2F7567; --print: rgba(255, 246, 214, 0.1); position: relative; padding-top: clamp(4.5rem, 8vw, 7rem); background: radial-gradient(80rem 50rem at 24% 0, rgba(255, 244, 206, 0.22), transparent 70%), var(--paint); }
-  :global(:root[data-sky-theme="golden"]) .wall { --paint: #80465A; --print: rgba(255, 220, 180, 0.12); background-image: radial-gradient(80rem 50rem at 18% 10%, rgba(255, 178, 96, 0.4), transparent 70%); }
-  :global(:root[data-sky-theme="night"]) .wall { --paint: #1B3A54; --print: rgba(190, 210, 255, 0.08); background-image: radial-gradient(54rem 40rem at 24% 26rem, rgba(255, 190, 104, 0.34), transparent 70%), radial-gradient(60rem 30rem at 60% 82%, rgba(255, 190, 104, 0.22), transparent 70%); }
+  /* The painting is torn straight onto the wallpaper, so the lamps stay low
+     enough to leave the top of the wall the same paint as the tear. */
+  [data-about] { --paint: #2F7567; --print: rgba(255, 246, 214, 0.1); }
+  :global(:root[data-sky-theme="golden"]) [data-about] { --paint: #80465A; --print: rgba(255, 220, 180, 0.12); }
+  :global(:root[data-sky-theme="night"]) [data-about] { --paint: #1B3A54; --print: rgba(190, 210, 255, 0.08); }
+  [data-about] :global(.place__edge::after) { background: var(--paint); }
+  .wall { position: relative; padding-top: clamp(2.5rem, 5vw, 4.5rem); background: radial-gradient(70rem 24rem at 24% 24rem, rgba(255, 244, 206, 0.22), transparent 100%), var(--paint); }
+  :global(:root[data-sky-theme="golden"]) .wall { background-image: radial-gradient(70rem 24rem at 18% 24rem, rgba(255, 178, 96, 0.4), transparent 100%); }
+  :global(:root[data-sky-theme="night"]) .wall { background-image: radial-gradient(54rem 25rem at 24% 26rem, rgba(255, 190, 104, 0.34), transparent 100%), radial-gradient(60rem 30rem at 60% 82%, rgba(255, 190, 104, 0.22), transparent 70%); }
   .wall__paper {
     --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M30 50h36v13a15 15 0 0 1-15 15h-6a15 15 0 0 1-15-15zM66 54h5a7 7 0 0 1 0 14h-6M26 85h44M42 40c-4-5 4-7 0-12M54 40c-4-5 4-7 0-12'/%3E%3Cpath d='M192 30a21 21 0 1 0 14 34a24 24 0 0 1-14-34z'/%3E%3Cpath d='M120 164v-32M120 138c-2-15-14-20-26-18c2 13 12 20 26 18zM120 130c2-14 13-20 25-18c-1 13-12 20-25 18z'/%3E%3Cpath d='M44 196c5-7 9-5 13-14c10 2 17 8 21 18c-7-3-12-1-14 6c-4-4-9-4-11 0c-3 4-6 6-9 8c-3-2-6-4-9-8c-2-4-7-4-11 0c-2-7-7-9-14-6c4-10 11-16 21-18c4 9 8 7 13 14z'/%3E%3Cpath d='M196 172l7 14l15 2l-11 11l3 15l-14-7l-13 7l2-15l-11-11l16-2z'/%3E%3Cpath d='M120 40v.1M176 122v.1M62 130v.1M124 214v.1M228 108v.1' stroke-width='7'/%3E%3C/svg%3E");
     position: absolute; inset: 0; background: var(--print); -webkit-mask: var(--motif) 50% 0 / 15rem; mask: var(--motif) 50% 0 / 15rem;
@@ -272,13 +277,17 @@ const WALL = [
   @media (min-width: 62.01rem) {
     .hung { grid-template-columns: repeat(3, auto); }
   }
+  /* A phone hangs them salon style: two across, no two quite level. */
   @media (max-width: 40rem) {
-    .hung { gap: 2rem 1.2rem; }
-    .hung li { --drop: 0rem !important; }
-    .hung { row-gap: 2.6rem; }
-    .hung .framed { height: calc(var(--tall) * 0.72); --edge: 1.5rem; }
-    .hung .framed--black { --edge: 0.9rem; }
-    .hung .plaque { padding-inline: 1.1rem; font-size: 0.9rem; }
+    .hung { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; justify-items: center; gap: 2.9rem 0.9rem; }
+    .hung li { width: 100%; --drop: 0rem !important; }
+    .hung li:nth-child(even) { --drop: 1.7rem !important; }
+    .hung .framed { width: 92%; height: auto; --edge: 1.2rem; }
+    .hung li:nth-child(2) .framed, .hung li:nth-child(5) .framed { width: 100%; }
+    .hung li:nth-child(3) .framed { width: 80%; }
+    .hung li:nth-child(4) .framed { width: 84%; }
+    .hung .framed--black { --edge: 0.75rem; }
+    .hung .plaque { padding-inline: 0.8rem; }
     .hung__plaque b { font-size: 1rem; }
     .hung .hung__count { font-size: 0.875rem; }
   }
