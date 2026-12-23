@@ -1,0 +1,121 @@
+/* The open sky's weather: clouds by day, lit streaks at dusk, stars at night.
+   It lies behind the page (z-index -1), so paintings, wood and the footer cover
+   it. The clouds are cut from the site's own skies by
+   scripts/make-sky-weather.py. Everything stays faint enough that text on top
+   keeps 4.5:1; check that before turning any opacity up. */
+.weather {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  pointer-events: none;
+}
+
+/* One patch of sky each. They take turns left and right, mostly hanging off the
+   side, so the middle stays quiet. No tiling, so there is no seam to see. */
+.weather i {
+  --w: clamp(19rem, 46vw, 52rem);
+  position: absolute;
+  top: calc(var(--n) * 30rem + 14rem);
+  left: calc(var(--w) * -0.3);
+  width: var(--w);
+  aspect-ratio: var(--ar);
+  background: var(--img) center / 100% 100% no-repeat;
+}
+
+/* Where each one sits in a run of six: side, size, mirroring. */
+.weather i:nth-of-type(6n + 2) { left: auto; right: calc(var(--w) * -0.22); --w: clamp(17rem, 38vw, 44rem); }
+.weather i:nth-of-type(6n + 3) { left: calc(var(--w) * -0.12); --w: clamp(14rem, 27vw, 30rem); margin-top: 4rem; }
+.weather i:nth-of-type(6n + 4) { left: auto; right: calc(var(--w) * -0.36); --w: clamp(21rem, 52vw, 60rem); scale: -1 1; }
+.weather i:nth-of-type(6n + 5) { left: calc(var(--w) * -0.4); --w: clamp(18rem, 42vw, 48rem); scale: -1 1; margin-top: -3rem; }
+.weather i:nth-of-type(6n) { left: auto; right: calc(var(--w) * -0.1); --w: clamp(13rem, 24vw, 28rem); margin-top: 6rem; }
+
+.weather i:nth-of-type(1) { --n: 0; } .weather i:nth-of-type(2) { --n: 1; }
+.weather i:nth-of-type(3) { --n: 2; } .weather i:nth-of-type(4) { --n: 3; }
+.weather i:nth-of-type(5) { --n: 4; } .weather i:nth-of-type(6) { --n: 5; }
+.weather i:nth-of-type(7) { --n: 6; } .weather i:nth-of-type(8) { --n: 7; }
+.weather i:nth-of-type(9) { --n: 8; } .weather i:nth-of-type(10) { --n: 9; }
+.weather i:nth-of-type(11) { --n: 10; } .weather i:nth-of-type(12) { --n: 11; }
+.weather i:nth-of-type(13) { --n: 12; } .weather i:nth-of-type(14) { --n: 13; }
+.weather i:nth-of-type(15) { --n: 14; } .weather i:nth-of-type(16) { --n: 15; }
+.weather i:nth-of-type(17) { --n: 16; } .weather i:nth-of-type(18) { --n: 17; }
+.weather i:nth-of-type(19) { --n: 18; } .weather i:nth-of-type(20) { --n: 19; }
+.weather i:nth-of-type(21) { --n: 20; } .weather i:nth-of-type(22) { --n: 21; }
+.weather i:nth-of-type(23) { --n: 22; } .weather i:nth-of-type(24) { --n: 23; }
+.weather i:nth-of-type(25) { --n: 24; } .weather i:nth-of-type(26) { --n: 25; }
+.weather i:nth-of-type(27) { --n: 26; } .weather i:nth-of-type(28) { --n: 27; }
+.weather i:nth-of-type(29) { --n: 28; } .weather i:nth-of-type(30) { --n: 29; }
+.weather i:nth-of-type(31) { --n: 30; } .weather i:nth-of-type(32) { --n: 31; }
+.weather i:nth-of-type(33) { --n: 32; } .weather i:nth-of-type(34) { --n: 33; }
+.weather i:nth-of-type(35) { --n: 34; } .weather i:nth-of-type(36) { --n: 35; }
+
+/* Day: cumulus and wisps. */
+.weather i:nth-of-type(4n + 1) { --img: url(/images/weather/cumulus-1.webp); --ar: 800 / 426; }
+.weather i:nth-of-type(4n + 2) { --img: url(/images/weather/wisp.webp); --ar: 720 / 322; }
+.weather i:nth-of-type(4n + 3) { --img: url(/images/weather/cumulus-3.webp); --ar: 480 / 283; }
+.weather i:nth-of-type(4n) { --img: url(/images/weather/cumulus-2.webp); --ar: 640 / 413; }
+
+/* Dusk: long streaks, lit from underneath. */
+:root[data-sky-theme="golden"] .weather i { opacity: 0.82; }
+:root[data-sky-theme="golden"] .weather i:nth-of-type(3n + 1) { --img: url(/images/weather/streak-1.webp); --ar: 800 / 301; }
+:root[data-sky-theme="golden"] .weather i:nth-of-type(3n + 2) { --img: url(/images/weather/streak-2.webp); --ar: 640 / 215; }
+:root[data-sky-theme="golden"] .weather i:nth-of-type(3n) { --img: url(/images/weather/streak-3.webp); --ar: 560 / 175; }
+
+/* Night: stars all the way down (two sizes of tile, so no repeat shows), a
+   little milky haze here and there, and now and then a shooting star. */
+:root[data-sky-theme="night"] .weather {
+  background:
+    url(/images/weather/stars-a.svg) 0 0 / 620px 620px,
+    url(/images/weather/stars-b.svg) 210px 130px / 940px 940px;
+}
+
+:root[data-sky-theme="night"] .weather i { display: none; }
+
+:root[data-sky-theme="night"] .weather i:nth-of-type(3n + 2) {
+  --img: url(/images/weather/milky.webp);
+  --ar: 1;
+  --w: clamp(24rem, 58vw, 62rem);
+  display: block;
+  opacity: 0.7;
+}
+
+.weather b {
+  position: absolute;
+  width: 7rem;
+  height: 2px;
+  margin-left: -3.5rem;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(205, 216, 255, 0.5) 60%, #fff);
+  opacity: 0;
+}
+
+/* The clouds slide a little as you pass them, forwards and back with the hand.
+   Browsers without scroll-driven animation simply leave them where they are. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .weather i {
+      /* Longhands: the minifier folds a shorthand and the timeline into one line
+         that no browser reads. */
+      animation-name: weather-drift;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+    }
+
+    .weather i:nth-of-type(odd) { animation-name: weather-drift-back; }
+  }
+}
+
+@keyframes weather-drift {
+  from { translate: -2.5vw 2.5rem; }
+  to { translate: 2.5vw -2.5rem; }
+}
+
+@keyframes weather-drift-back {
+  from { translate: 2vw 1.25rem; }
+  to { translate: -2vw -1.25rem; }
+}
+
+@media print {
+  .weather { display: none; }
+}

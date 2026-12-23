@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import '../styles/weather.css';
 import { ClientRouter } from 'astro:transitions';
 import CommandPalette from '../components/CommandPalette.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -145,7 +146,11 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
     <ClientRouter />
   </head>
   <body class="min-h-screen bg-canvas text-ink font-body antialiased">
-    <canvas id="atmosphere-canvas" aria-hidden="true"></canvas>
+    {/* The open sky's weather, behind everything: anything with its own backdrop covers it. */}
+    <div class="weather" aria-hidden="true">
+      {Array.from({ length: 36 }, () => <i />)}
+      <b />
+    </div>
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="gantry">
       <div class="gantry__truss" aria-hidden="true"></div>
