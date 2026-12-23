@@ -5,122 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>allspark</title>
 <style>
-  html, body {
-    margin: 0; padding: 0; width: 100%; height: 100%;
-    overflow-x: hidden; background: #04060c;
-  }
-  #stage { position: fixed; inset: 0; display: block; }
-  #ui {
-    position: relative; z-index: 5; max-width: 980px; margin: 0 auto;
-    padding: 18px 16px 0; pointer-events: none;
-    font-family: "SFMono-Regular", Menlo, Consolas, monospace; color: #c0caf5;
-  }
-  #ui .panel {
-    pointer-events: auto;
-    width: fit-content; padding: 8px 14px; border: 1.5px solid rgba(130,145,165,.55);
-    border-radius: 12px; background: rgba(10, 13, 22, .88); line-height: 1.55;
-  }
-  #ui .panel .lab { font-size: .8em; font-weight: 700; letter-spacing: .08em; opacity: .75; margin: 0 0 4px; }
-  #ui .panel p { margin: 0 0 12px; font-size:14px; }
-  #ui .panel p:last-child { margin-bottom: 0; }
-  #controls {
-    pointer-events: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    margin-top: 10px; padding: 10px 14px; font-size:14px;
-    border: 1px solid rgba(130,145,165,.35); border-radius: 10px; background: rgba(10, 13, 22, .82);
-  }
-  #controls button {
-    background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px;
-    padding: 5px 12px; font: inherit; cursor: pointer;
-  }
-  #controls button:hover { border-color: #7dcfff; }
-  #controls input[type=range] { accent-color: #7dcfff; vertical-align: middle; }
-  #controls .hint { color: rgba(192,202,245,.8); }
-  #wordmark {
-    position: fixed; right: 18px; bottom: 14px;
-    font: 300 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
-    letter-spacing: 0.55em; color: rgba(255, 217, 138, 0.62);
-    user-select: none; pointer-events: none; text-transform: lowercase;
-  }
-  #returns {
-    position: fixed; left: 18px; bottom: 14px;
-    font: 300 14px/1.7 "SFMono-Regular", Menlo, Consolas, monospace;
-    color: rgba(180, 200, 220, 0.66); white-space: pre;
-    user-select: none; pointer-events: none;
-  }
-  #condition {
-    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-    font: 300 14px/1 "SFMono-Regular", Menlo, Consolas, monospace;
-    letter-spacing: 0.35em; text-transform: lowercase;
-    color: rgba(200, 215, 235, 0.66);
-    user-select: none; pointer-events: none; white-space: pre;
-  }
-  #wordmark { cursor: pointer; pointer-events: auto; }
-  #about {
-    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
-    max-width: 430px; padding: 26px 30px;
-    background: rgba(6, 9, 16, 0.92);
-    border: 1px solid rgba(255, 217, 138, 0.18);
-    border-radius: 10px;
-    font: 300 14px/1.75 "SFMono-Regular", Menlo, Consolas, monospace;
-    color: rgba(215, 225, 240, 0.82);
-    display: none; z-index: 10;
-  }
-  #about h2 {
-    margin: 0 0 10px; font-size:14px; font-weight: 300;
-    letter-spacing: 0.35em; text-transform: lowercase;
-    color: rgba(255, 217, 138, 0.75);
-  }
-  #about p { margin: 0 0 10px; }
-  #about .close { color: rgba(255, 217, 138, 0.75); cursor: pointer; }
-  details.about { pointer-events: auto; }
-  details.about summary { cursor: pointer; font-weight: 700; font-size:14px; }
-  details.about[open] summary { margin-bottom: 10px; }
-  @media (pointer: coarse), (max-width: 640px) { #ui button, #ui summary, #ui input, details.about summary { min-height: 44px !important; min-width: 44px; } details.about summary { display: flex; align-items: center; } #controls input[type=range] { height: 44px; } }
-  @media (max-width: 640px) {
-    #ui { padding: 10px 10px 0; }
-    #controls { margin-top: 8px; gap: 8px 10px; padding: 8px 10px; }
-    #controls { gap: 4px 8px; margin-top: 0; padding: 6px 8px; }
-    #controls label { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-    #controls input[type=range] { flex: 1; min-width: 60px; }
-    #controls .hint { display: none; }
-    #ui { padding: 6px 6px 0; }
-    /* The long explanation waits down at the bottom, out of the picture's way. */
-    details.about { position: fixed; left: 8px; bottom: 66px; padding-block: 0 !important; }
-    details.about[open] { right: 8px; max-height: 60vh; overflow: auto; }
-    #condition { top: 124px !important; }
-    #wordmark { display: none; }
-  }
+  body { margin:0; padding:16px; background:#13161f; color:#efe9dc; font-family:system-ui,sans-serif; }
+  canvas { display:block; width:100%; }
+  #stage { cursor:pointer; }
 </style>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 </head>
 <body>
-<canvas id="stage"></canvas>
-<div id="ui">
-  <details class="panel about">
-    <summary>About this piece</summary>
-    <div class="lab">Explain it like I'm 5</div>
-    <p>A seed of light sits in a dark field. It sends out seekers — small warm motes that fly outward, wander, and, as they get older, curve back home. Every seeker that returns feeds the seed, and golden filaments sprout and reach. Each seeker carries a simple recipe: <b>vigor</b> is how fast it flies, <b>pull</b> is how strongly it curves home, and <b>thrift</b> is how long it lives.</p>
-    <div class="lab">Why you're looking at this</div>
-    <p>I built this to watch a simple loop — go out, come back, grow — turn into shapes nobody drew. The weather changes as it runs, and the weather was written to favour certain recipes: drought rewards strong pull, rain rewards speed. So when the field shifts that way, that is by construction — the design working as written — not a measured evolution result.</p>
-  </details>
-  <div id="controls">
-    <button id="btnPause" type="button">Pause</button>
-    <button id="btnReseed" type="button">Start over</button>
-    <label>Seekers in the field <input type="range" id="rate" min="8" max="120" step="1" value="44"> <span id="rateVal">44</span></label>
-    <span class="hint">Click the dark to send out a burst of seekers</span>
-  </div>
+<div>
+<p><b>Explain it like I'm 5</b></p>
+<p>A seed of light sits in a dark field. It sends out seekers, small warm lights that fly outward, wander, and, as they get older, curve back home. Every seeker that returns feeds the seed, and golden filaments sprout and reach. Each seeker carries a simple recipe: <b>vigor</b> is how fast it flies, <b>pull</b> is how strongly it curves home, and <b>thrift</b> is how long it lives.</p>
+<p><b>Why you're looking at this</b></p>
+<p>I built this to watch a simple loop (go out, come back, grow) turn into shapes nobody drew. The weather changes as it runs, and the weather was written to favour certain recipes: drought rewards strong pull, rain rewards speed. So when the field shifts that way, that is by construction, the design working as written, not a measured evolution result.</p>
 </div>
-<div id="wordmark" title="how it grows">allspark</div>
-<div id="returns"></div>
-<div id="condition"></div>
-<div id="about">
-  <h2>lineage</h2>
-  <p>Every seeker carries a genome: <b>vigor</b> (how fast it flies), <b>pull</b> (how strongly it homes), <b>thrift</b> (how long it lives). A seeker that returns home replicates — its mutated genome plants the next spore. One that dissipates is replaced by the seed's baseline.</p>
-  <p>Every 40 returns, the seed genome drifts toward the mean of recent winners. The field shifts toward what survives its own weather: drought selects for pull — only the sure-homed return; rain favors vigor; wind's selection is the weakest, punishing vigor more than rewarding any one trait. That is by construction, not a measured evolution result: the weather rules were written to favour those traits, so what you see is the design working as written.</p>
-  <p>Filaments inherit the freshest spore and record their generation. Tip glow shows the dominant trait — green for vigor, gold for pull, blue for thrift. Each generation is built from the last: recursive growth. And nothing is immortal: branches wither from the root once they've lived their span — drought withers faster, rain preserves — so the field turns over like a real mycelium and returns keep building forever.</p>
-  <p>A return fitter than the swarm's own mean recruits a new seeker — and the chance scales with headroom, so the bloom tracks the weather: eager when starved, tapering at the cap. Each weather sets a carrying capacity — rain blooms the swarm, drought starves it — and a neutral bottleneck culls the excess when the weather turns, genome-blind, so the breathing never rewrites selection. The chart at the bottom-right is the field's own history: population and trait means, the compounding made legible.</p>
-  <p>And the weather answers back. The field keeps two memories of its own canopy — a fast one and a slow one — and while the canopy is still growing into itself, it pulls rain toward the field and shortens the droughts: when the pill reads "field +35%", the field lengthened that weather itself. As the field matures, the weather settles back to its own rhythm. Calm and wind never move. The seed can't opt out of drought — but it can answer it.</p>
-  <p class="close">[ close ]</p>
+<div class="wrap">
+<div class="card"><canvas id="stage" data-stage role="img" aria-label="A glowing seed in the dark, sending out small lights that trail back home, with golden branches growing from it. Click or tap to send a burst."></canvas></div>
+<div class="controls">
+  <button id="btnPause" type="button">Pause</button>
+  <button id="btnBurst" type="button">Send a burst</button>
+  <button id="btnReseed" type="button">Start over</button>
+  <label>Seekers in the field <input type="range" id="rate" min="8" max="120" step="1" value="44"> <span id="rateVal">44</span></label>
 </div>
+<div class="ctl"><p class="ro" id="status" style="margin:0" aria-live="off">A seed of light, waking up.</p></div>
+<div>
+  <h3>Lineage</h3>
+  <p id="lineage"></p>
+  <p>Every seeker carries a genome: <b>vigor</b> (how fast it flies), <b>pull</b> (how strongly it homes), <b>thrift</b> (how long it lives). A seeker that returns home replicates, and its mutated genome plants the next spore. One that dissipates is replaced by the seed's baseline.</p>
+  <p>Every 40 returns, the seed genome drifts toward the mean of recent winners. The field shifts toward what survives its own weather: drought selects for pull (only the sure-homed return), rain favors vigor, and wind's selection is the weakest, punishing vigor more than rewarding any one trait. That is by construction, not a measured evolution result: the weather rules were written to favour those traits, so what you see is the design working as written.</p>
+  <p>Filaments inherit the freshest spore and record their generation. Tip glow shows the dominant trait: green for vigor, gold for pull, blue for thrift. Each generation is built from the last. Nothing is immortal: branches wither from the root once they've lived their span (drought withers faster, rain preserves), so the field turns over like a real mycelium and returns keep building forever.</p>
+  <p>A return fitter than the swarm's own mean recruits a new seeker, and the chance scales with headroom, so the bloom tracks the weather. Each weather sets a carrying capacity (rain blooms the swarm, drought starves it) and a neutral bottleneck culls the excess when the weather turns, genome-blind, so the breathing never rewrites selection. On a wide screen the small chart at the bottom right is the field's own history: population and trait means.</p>
+  <p>And the weather answers back. The field keeps two memories of its own canopy, a fast one and a slow one, and while the canopy is still growing into itself it pulls rain toward the field and shortens the droughts. When the picture reads "field +35%", the field lengthened that weather itself. As the field matures, the weather settles back to its own rhythm. Calm and wind never move.</p>
+</div>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 "use strict";
 //__CORE_START__
@@ -737,39 +655,28 @@ function createCore(opts) {
    ============================================================ */
 (function () {
   const canvas = document.getElementById("stage");
-  const ctx = canvas.getContext("2d");
-  const returnsEl = document.getElementById("returns");
-  const conditionEl = document.getElementById("condition");
+  const statusEl = document.getElementById("status");
+  const lineageEl = document.getElementById("lineage");
   const KEY = "allspark.v2";
-  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduced = Lab.reduced;
+  const ratio = (w) => (w < 560 ? 1.2 : 0.56);
 
-  // lineage explainer overlay
-  const aboutEl = document.getElementById("about");
-  const wordmarkEl = document.getElementById("wordmark");
-  wordmarkEl.addEventListener("click", function () {
-    aboutEl.style.display = aboutEl.style.display === "block" ? "none" : "block";
-  });
-  aboutEl.querySelector(".close").addEventListener("click", function () {
-    aboutEl.style.display = "none";
-  });
-
-  let W = 0, H = 0, DPR = 1;
-  function fit() {
-    DPR = Math.min(2, window.devicePixelRatio || 1);
-    W = window.innerWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * DPR);
-    canvas.height = Math.round(H * DPR);
-    canvas.style.width = W + "px";
-    canvas.style.height = H + "px";
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  }
-  let still = null; // reduced motion: the one frame, drawn again after a resize
-  window.addEventListener("resize", function () { fit(); if (still) still(); });
-  fit();
+  /* World units are CSS pixels at scale 1. The camera stands back a little so
+     more of the growth fits; phones stand back furthest. */
+  let W = canvas.clientWidth || 640, H = Math.round(W * ratio(W)), Z = 1, WW = 0, WH = 0;
+  function measure(w, h) { W = w; H = h; Z = w < 560 ? 0.66 : 0.82; WW = W / Z; WH = H / Z; }
+  measure(W, H);
+  let cx = WW / 2, cy = WH / 2;
+  const bound = () => Math.max(WW, WH) * TUNE.softBound;
 
   let core = createCore({});
-  const cx = W / 2, cy = W < 560 ? H * 0.52 : H / 2;
-  const boundR = Math.max(W, H) * TUNE.softBound;
+  function shift(ox, oy) {
+    for (const s of core.S.seekers) { s.x += ox; s.y += oy; }
+    for (const b of core.S.branches) {
+      for (const p of b.pts) { p[0] += ox; p[1] += oy; }
+      b.tipX += ox; b.tipY += oy;
+    }
+  }
 
   let restored = false;
   try {
@@ -780,29 +687,22 @@ function createCore(opts) {
       const ox = cx - (d.cx || cx), oy = cy - (d.cy || cy);
       restored = core.restore(raw);
       if (restored) {
-        core.S.cx = cx; core.S.cy = cy; core.S.boundR = boundR;
-        for (const s of core.S.seekers) { s.x += ox; s.y += oy; }
-        for (const b of core.S.branches) {
-          for (const p of b.pts) { p[0] += ox; p[1] += oy; }
-          b.tipX += ox; b.tipY += oy;
-        }
+        core.S.cx = cx; core.S.cy = cy; core.S.boundR = bound();
+        shift(ox, oy);
       }
     }
   } catch (e) { restored = false; }
-  if (!restored) core.reset(cx, cy, boundR);
+  if (!restored) core.reset(cx, cy, bound());
 
   // expose for tooling / screenshots (harmless)
   window.__allspark = { core: core, TUNE: TUNE };
 
-  // --- visitor controls: pause, reseed, emission rate, click-to-burst ---
-  // All wired into the real core: pause stops ticking; reseed builds a fresh
-  // core from a new seed; the rate slider sets the population the seed keeps
-  // in the field (and scales the weather's carrying capacity with it, since
-  // the core derives its cap from seekerCount); a click spawns real seekers
-  // at that point via the core's own spawnSeeker, which then wander and home
-  // like any other seeker (the weather cap still culls excess, as always).
+  // --- visitor controls ---
   let paused = false;
   let rateTarget = TUNE.seekerCount;
+  const pulses = [];
+  let trails = new WeakMap();
+  function save() { try { localStorage.setItem(KEY, core.serialize()); } catch (e) {} }
   function burstAt(x, y, n) {
     const P = core.effParams(core.S.tick);
     const count = n || 12;
@@ -814,7 +714,8 @@ function createCore(opts) {
       s.age = 0; s.away = true; // born away from home, so its return can count
       core.S.seekers.push(s);
     }
-    if (reduced) frame(performance.now());
+    pulses.push({ x: x, y: y, t: 0, burst: true });
+    if (reduced || paused) draw();
     return core.S.seekers.length;
   }
   function topUp() {
@@ -830,317 +731,269 @@ function createCore(opts) {
     core.TUNE.seekerCount = rateTarget; // the weather cap scales with it
     return rateTarget;
   }
+  function run(ticks) { for (let i = 0; i < ticks; i++) { if (i % 30 === 0) topUp(); core.tick(1 / 60); } }
+  let catchUp = 0; // ticks still to fast-forward, so a new field blooms as you watch
   function reseed() {
     const seed = Math.floor(Math.random() * 1e9) >>> 0;
-    const fresh = createCore({ seed: seed });
-    fresh.reset(cx, cy, boundR);
-    core = fresh;
+    core = createCore({ seed: seed });
+    core.reset(cx, cy, bound());
     window.__allspark.core = core;
+    trails = new WeakMap(); seen = 0; dirty = true;
     setRate(rateTarget);
-    try { localStorage.setItem(KEY, core.serialize()); } catch (e) {}
-    if (reduced) {
-      for (let i = 0; i < 24000; i++) core.tick(1 / 60);
-      frame(performance.now());
-    }
+    save();
+    if (reduced) { run(48000); draw(); }
+    else { catchUp = 30000; if (paused) togglePause(); }
     return seed;
   }
   function togglePause() {
     paused = !paused;
     const b = document.getElementById("btnPause");
-    if (b) b.textContent = paused ? "Resume" : "Pause";
+    b.textContent = paused ? "Resume" : "Pause";
     return paused;
   }
   window.__allspark.controls = {
     burstAt: burstAt, reseed: reseed, setRate: setRate, togglePause: togglePause,
     isPaused: function () { return paused; }, getRate: function () { return rateTarget; },
   };
-  (function wireControls() {
-    const bp = document.getElementById("btnPause");
-    if (bp && bp.addEventListener) bp.addEventListener("click", togglePause);
-    const br = document.getElementById("btnReseed");
-    if (br && br.addEventListener) br.addEventListener("click", reseed);
-    const rate = document.getElementById("rate");
-    const rateVal = document.getElementById("rateVal");
-    if (rate && rate.addEventListener) rate.addEventListener("input", function () {
-      const v = setRate(parseInt(rate.value, 10));
-      if (rateVal) rateVal.textContent = String(v);
-    });
-    canvas.addEventListener("click", function (e) { burstAt(e.clientX, e.clientY, 12); });
-  })();
+  document.getElementById("btnPause").addEventListener("click", togglePause);
+  document.getElementById("btnReseed").addEventListener("click", reseed);
+  document.getElementById("btnBurst").addEventListener("click", function () {
+    const a = Math.random() * 6.28, r = Math.min(WW, WH) * 0.34;
+    burstAt(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 12);
+  });
+  const rate = document.getElementById("rate"), rateVal = document.getElementById("rateVal");
+  rate.addEventListener("input", function () { rateVal.textContent = String(setRate(parseInt(rate.value, 10))); });
+  canvas.addEventListener("click", function (e) {
+    const r = canvas.getBoundingClientRect();
+    burstAt((e.clientX - r.left) / Z, (e.clientY - r.top) / Z, 12);
+  });
 
-  // --- color helpers ---
+  // --- drawing ---
   // amber root -> green tip, by fraction along branch; tint shifts per-filament
   function branchColor(f, alpha, tint) {
-    // root: (216, 150, 44)  tip: (150, 232, 168)
     const t = tint || 0;
-    const r = Math.round(216 + (150 - 216) * f - t * 14 * f);
-    const g = Math.round(150 + (232 - 150) * f + t * 10 * f);
-    const b = Math.round(44 + (168 - 44) * f - t * 8 * f);
-    return "rgba(" + r + "," + g + "," + b + "," + alpha.toFixed(3) + ")";
+    const r = Math.round(240 + (140 - 240) * f - t * 14 * f);
+    const g = Math.round(166 + (236 - 166) * f + t * 10 * f);
+    const b = Math.round(64 + (170 - 64) * f - t * 8 * f);
+    return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
   }
 
-  let mx = -9999, my = -9999; // cursor weather only
-  window.addEventListener("pointermove", function (e) { mx = e.clientX; my = e.clientY; });
-
-  function drawBackground(t, P) {
-    const bg = (P && P.bg) || [10, 14, 24];
-    const css = function (k) {
-      return "rgb(" + Math.round(bg[0] * k) + "," + Math.round(bg[1] * k) + "," + Math.round(bg[2] * k) + ")";
-    };
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.75);
-    g.addColorStop(0, css(1));
-    g.addColorStop(0.55, css(0.62));
-    g.addColorStop(1, css(0.38));
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-    // faint drifting dust: static field, slow shimmer (weather, not mechanic)
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    for (let i = 0; i < 70; i++) {
-      const px = ((i * 197.3) % W), py = ((i * 331.7) % H);
-      const tw = 0.5 + 0.5 * Math.sin(t * 0.4 + i * 1.7);
-      ctx.fillStyle = "rgba(140,160,200," + (0.028 * tw).toFixed(3) + ")";
-      ctx.beginPath();
-      ctx.arc(px, py, 1.1, 0, 6.2832);
-      ctx.fill();
+  /* The wood changes slowly, so it is painted to its own layer a few times a
+     second and copied each frame. */
+  const wood = document.createElement("canvas");
+  let dirty = true, woodAge = 0;
+  function paintWood() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    if (wood.width !== Math.round(W * d) || wood.height !== Math.round(H * d)) {
+      wood.width = Math.round(W * d); wood.height = Math.round(H * d);
     }
-    ctx.restore();
-    // rain streaks: weather only, deterministic from frame time
-    if (P) {
-      const ci = P.info;
-      const rainF = (ci.cur === 1 ? 1 - ci.blend : 0) + (ci.next === 1 ? ci.blend : 0);
-      if (rainF > 0.02) {
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        ctx.strokeStyle = "rgba(150,180,230," + (0.10 * rainF).toFixed(3) + ")";
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 46; i++) {
-          const sx = ((i * 389.7 + 61) % (W + 120)) - 60;
-          const sy = ((i * 173.3 + t * 420) % (H + 60)) - 30;
-          ctx.beginPath();
-          ctx.moveTo(sx, sy);
-          ctx.lineTo(sx - 7, sy + 26);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-    }
-  }
-
-  function drawBranches() {
+    const x = wood.getContext("2d");
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, wood.width, wood.height);
+    x.setTransform(d * Z, 0, 0, d * Z, 0, 0);
+    x.globalCompositeOperation = "lighter";
+    x.lineCap = "round"; x.lineJoin = "round";
     const S = core.S;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
     for (const b of S.branches) {
       const n = b.pts.length;
       if (n < 2) continue;
       const ageS = (S.tick - b.born) / 60;
-      const width = 1.1 + Math.min(3.2, Math.log1p(ageS / 240));
-      // draw in ~10 chunks with lerped color root->tip
-      const chunks = 10;
-      const per = Math.max(1, Math.floor(n / chunks));
+      const width = 1.6 + Math.min(3.6, Math.log1p(ageS / 120));
+      const chunks = Math.min(8, n - 1);
       for (let c = 0; c < chunks; c++) {
-        const i0 = c * per, i1 = Math.min(n - 1, (c + 1) * per);
+        const i0 = Math.floor(c * (n - 1) / chunks), i1 = Math.floor((c + 1) * (n - 1) / chunks);
+        const f = i1 / (n - 1), lw = width * (1 - f * 0.55);
+        x.beginPath();
+        x.moveTo(b.pts[i0][0], b.pts[i0][1]);
+        for (let i = i0 + 1; i <= i1; i++) x.lineTo(b.pts[i][0], b.pts[i][1]);
+        x.strokeStyle = branchColor(f, 0.075, b.tint); x.lineWidth = lw * 5; x.stroke();
+        x.strokeStyle = branchColor(f, 0.72, b.tint); x.lineWidth = lw; x.stroke();
+      }
+      // side twigs with a bud on the end, so the filament reads as alive
+      const buds = [];
+      x.strokeStyle = branchColor(0.55, 0.42, b.tint); x.lineWidth = 1; x.beginPath();
+      for (let i = 3; i < n - 1; i += 4) {
+        const p = b.pts[i], q = b.pts[i + 1], a = Math.atan2(q[1] - p[1], q[0] - p[0]) + (i % 8 === 3 ? 1 : -1);
+        const L = 8 + (i * 7 + b.id * 13) % 17;
+        const ex = p[0] + Math.cos(a + 0.5) * L * 1.7, ey = p[1] + Math.sin(a + 0.5) * L * 1.7;
+        x.moveTo(p[0], p[1]);
+        x.quadraticCurveTo(p[0] + Math.cos(a) * L, p[1] + Math.sin(a) * L, ex, ey);
+        if (L > 14) buds.push([ex, ey]);
+      }
+      x.stroke();
+      x.fillStyle = branchColor(0.8, 0.6, b.tint); x.beginPath();
+      for (const q of buds) { x.moveTo(q[0] + 1.7, q[1]); x.arc(q[0], q[1], 1.7, 0, 6.2832); }
+      x.fill();
+    }
+  }
+
+  function tipRGB(g) {
+    g = g || { vigor: 1, pull: 1, thrift: 1 };
+    return g.vigor >= g.pull && g.vigor >= g.thrift ? "160,255,180"
+      : g.pull >= g.thrift ? "255,204,110" : "130,190,255";
+  }
+
+  function drawHistory(ctx) {
+    if (W < 560) return; // no room for the little chart on a phone
+    const hist = core.S.history;
+    if (!hist || hist.length < 2) return;
+    const pw = 190, ph = 56, x0 = W - pw - 16, y0 = H - ph - 16;
+    const maxPop = TUNE.seekerCount * Math.max.apply(null, TUNE.carrying);
+    const lo = TUNE.genomeMin, span = TUNE.genomeMax - TUNE.genomeMin, n = hist.length;
+    ctx.save();
+    ctx.fillStyle = "rgba(10,12,20,.6)"; ctx.fillRect(x0, y0, pw, ph);
+    ctx.lineWidth = 1.2;
+    function line(idx, color, f) {
+      ctx.strokeStyle = color; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const frac = Math.max(0, Math.min(1, f(hist[i][idx])));
+        const x = x0 + 6 + (i * (pw - 12)) / (n - 1), y = y0 + ph - 6 - frac * (ph - 12);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    const trait = (v) => (v - lo) / span;
+    line(4, "rgba(150,200,255,.6)", trait);
+    line(3, "rgba(255,214,140,.6)", trait);
+    line(2, "rgba(190,255,200,.6)", trait);
+    line(1, "rgba(255,240,200,.95)", (v) => v / maxPop);
+    ctx.restore();
+    Lab.label(ctx, "crowd over time", x0 + pw, y0 - 7, { align: "right", color: "#c6cee2" });
+  }
+
+  let ctxRef = null, clock = 0;
+  function draw() {
+    const ctx = ctxRef;
+    if (!ctx) return;
+    const S = core.S, t = clock, P = core.effParams(S.tick);
+    Lab.ink(ctx, W, H);
+    const ci = P.info;
+    if (dirty) { paintWood(); dirty = false; woodAge = 0; }
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    // a wide warm halo round the seed, and drifting spores
+    Lab.glow(ctx, cx * Z, cy * Z, Math.min(W, H) * 0.62, "150,100,50", 0.3);
+    for (let i = 0; i < 46; i++) {
+      const px = ((i * 197.3 + t * (3 + i % 5)) % W), py = ((i * 331.7 - t * (2 + i % 3)) % H + H) % H;
+      Lab.glow(ctx, px, py, 3 + i % 3, i % 3 ? "150,180,255" : "255,210,140", 0.18 + 0.12 * Math.sin(t + i));
+    }
+    const rainF = (ci.cur === 1 ? 1 - ci.blend : 0) + (ci.next === 1 ? ci.blend : 0);
+    if (rainF > 0.02) {
+      ctx.strokeStyle = "rgba(150,180,230," + (0.18 * rainF).toFixed(3) + ")";
+      ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i < 46; i++) {
+        const sx = ((i * 389.7 + 61) % (W + 120)) - 60, sy = ((i * 173.3 + t * 420) % (H + 60)) - 30;
+        ctx.moveTo(sx, sy); ctx.lineTo(sx - 7, sy + 26);
+      }
+      ctx.stroke();
+    }
+    ctx.drawImage(wood, 0, 0, W, H);
+    ctx.scale(Z, Z);
+    // growing tips
+    for (const b of S.branches) {
+      const tip = b.pts[b.pts.length - 1];
+      if (tip) Lab.glow(ctx, tip[0], tip[1], 9 + 3 * Math.sin(t * 3 + b.born), tipRGB(b.genome), 0.85);
+    }
+    // the seed, which swells a little with every return
+    const grown = 1 + 0.12 * Math.log1p(S.growth / 200);
+    const R = 15 * grown * (1 + 0.07 * Math.sin(t * 1.3) + 0.03 * Math.sin(t * 3.1));
+    Lab.glow(ctx, S.cx, S.cy, R * 5.5, "255,184,96", 0.75);
+    Lab.glow(ctx, S.cx, S.cy, R * 2.2, "255,226,160", 1);
+    // seekers: small lights with trails
+    ctx.lineCap = "round";
+    for (const s of S.seekers) {
+      let tr = trails.get(s);
+      if (!tr) trails.set(s, tr = []);
+      const last = tr[tr.length - 1];
+      if (last && Math.hypot(s.x - last[0], s.y - last[1]) > 24) tr.length = 0; // respawned
+      if (!tr.length || (!paused && !reduced)) { tr.push([s.x, s.y]); if (tr.length > 22) tr.shift(); }
+      const f = Math.min(1, s.age / s.life), a = 1 - f * 0.55;
+      for (let k = 0; k < 3; k++) {
+        const i0 = Math.floor(k * (tr.length - 1) / 3), i1 = Math.floor((k + 1) * (tr.length - 1) / 3);
         if (i1 <= i0) continue;
-        const f = i1 / (n - 1);
-        ctx.strokeStyle = branchColor(f, 0.5, b.tint);
-        ctx.lineWidth = width * (1 - f * 0.55);
-        ctx.beginPath();
-        ctx.moveTo(b.pts[i0][0], b.pts[i0][1]);
-        for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(b.pts[i][0], b.pts[i][1]);
+        ctx.strokeStyle = "rgba(255,205,130," + (a * 0.17 * (k + 1)).toFixed(3) + ")";
+        ctx.lineWidth = 0.8 + k * 0.9;
+        ctx.beginPath(); ctx.moveTo(tr[i0][0], tr[i0][1]);
+        for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(tr[i][0], tr[i][1]);
         ctx.stroke();
       }
-      // hot tip: glow color shows the filament's dominant trait —
-      // green vigor, gold pull, blue thrift
-      const tip = b.pts[n - 1];
-      const pulse = 0.6 + 0.4 * Math.sin(S.tick * 0.05 + b.born);
-      const bgm = b.genome || { vigor: 1, pull: 1, thrift: 1 };
-      const dom = bgm.vigor >= bgm.pull && bgm.vigor >= bgm.thrift ? [190, 255, 200]
-        : bgm.pull >= bgm.thrift ? [255, 214, 140] : [150, 200, 255];
-      ctx.fillStyle = "rgba(" + dom[0] + "," + dom[1] + "," + dom[2] + "," + (0.5 * pulse).toFixed(3) + ")";
-      ctx.beginPath();
-      ctx.arc(tip[0], tip[1], 2.2, 0, 6.2832);
-      ctx.fill();
+      Lab.glow(ctx, s.x, s.y, 9, "255,214,140", a);
+    }
+    // a ring for each one that comes home, and for each burst
+    for (let i = pulses.length - 1; i >= 0; i--) {
+      const p = pulses[i], k = p.t / 1.1;
+      if (k >= 1) { pulses.splice(i, 1); continue; }
+      ctx.strokeStyle = "rgba(255,224,160," + (0.75 * (1 - k)).toFixed(3) + ")";
+      ctx.lineWidth = 2.5 * (1 - k) + 0.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, (p.burst ? 6 : R) + k * (p.burst ? 60 : 70), 0, 6.2832); ctx.stroke();
+      if (p.burst) Lab.glow(ctx, p.x, p.y, 40 * (1 - k), "255,226,160", 1 - k);
     }
     ctx.restore();
-  }
 
-  function drawSeed(t) {
-    const S = core.S;
-    const breathe = 1 + 0.07 * Math.sin(t * 1.3) + 0.03 * Math.sin(t * 3.1);
-    // the seed itself grows, slowly, with every return
-    const grown = 1 + 0.12 * Math.log1p(S.growth / 200);
-    const R = 13 * breathe * grown;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    let g = ctx.createRadialGradient(S.cx, S.cy, 0, S.cx, S.cy, R * 5);
-    g.addColorStop(0, "rgba(255,214,140,0.55)");
-    g.addColorStop(0.35, "rgba(255,190,110,0.16)");
-    g.addColorStop(1, "rgba(255,180,100,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(S.cx, S.cy, R * 5, 0, 6.2832); ctx.fill();
-    g = ctx.createRadialGradient(S.cx, S.cy, 0, S.cx, S.cy, R);
-    g.addColorStop(0, "rgba(255,246,224,0.95)");
-    g.addColorStop(0.6, "rgba(255,214,140,0.85)");
-    g.addColorStop(1, "rgba(255,190,110,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(S.cx, S.cy, R, 0, 6.2832); ctx.fill();
-    ctx.restore();
-  }
-
-  function drawSeekers() {
-    const S = core.S;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    for (const s of S.seekers) {
-      const f = Math.min(1, s.age / s.life);
-      const a = 0.75 * (1 - f * 0.75);
-      const r = 2.6 * (1 - f * 0.45);
-      ctx.fillStyle = "rgba(255,233,184," + a.toFixed(3) + ")";
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, r, 0, 6.2832);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  function drawCursor() {
-    if (mx < -100) return;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    const g = ctx.createRadialGradient(mx, my, 0, mx, my, 90);
-    g.addColorStop(0, "rgba(160,190,255,0.05)");
-    g.addColorStop(1, "rgba(160,190,255,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(mx, my, 90, 0, 6.2832); ctx.fill();
-    ctx.restore();
-  }
-
-  // bloom chart: the field's own history — population and trait means,
-  // faint, bottom-right. The compounding made legible.
-  function drawHistory() {
-    if (W < 560) return; // no room for the little chart on a phone
-    const S = core.S, hist = S.history;
-    if (!hist || hist.length < 2) return;
-    const pw = 190, ph = 56;
-    const x0 = W - pw - 18, y0 = H - ph - 56;
-    const maxPop = TUNE.seekerCount * Math.max.apply(null, TUNE.carrying);
-    const lo = TUNE.genomeMin, span = TUNE.genomeMax - TUNE.genomeMin;
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.lineWidth = 1;
-    // frame
-    ctx.strokeStyle = "rgba(255,217,138,0.13)";
-    ctx.beginPath();
-    ctx.moveTo(x0, y0); ctx.lineTo(x0 + pw, y0);
-    ctx.lineTo(x0 + pw, y0 + ph); ctx.lineTo(x0, y0 + ph);
-    ctx.closePath(); ctx.stroke();
-    const n = hist.length;
-    function line(idx, color, max) {
-      ctx.strokeStyle = color;
-      ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const p = hist[i];
-        const frac = Math.max(0, Math.min(1, p[idx] / max));
-        const x = x0 + 6 + (i * (pw - 12)) / (n - 1);
-        const y = y0 + ph - 6 - frac * (ph - 12);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    function traitLine(idx, color) {
-      ctx.strokeStyle = color;
-      ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const p = hist[i];
-        const frac = Math.max(0, Math.min(1, (p[idx] - lo) / span));
-        const x = x0 + 6 + (i * (pw - 12)) / (n - 1);
-        const y = y0 + ph - 6 - frac * (ph - 12);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    traitLine(4, "rgba(150,200,255,0.35)"); // thrift, blue
-    traitLine(3, "rgba(255,214,140,0.35)"); // pull, gold
-    traitLine(2, "rgba(190,255,200,0.35)"); // vigor, green
-    line(1, "rgba(255,217,138,0.55)", maxPop); // population, amber
-    ctx.restore();
-  }
-
-  let lastSave = 0;
-  function conditionLabel(P) {
-    const ci = P.info;
-    const cur = CONDITIONS[ci.cur], next = CONDITIONS[ci.next];
-    let s = cur.icon + "  " + cur.name;
-    if (ci.blend > 0.02) s += "  \u2192  " + next.icon + " " + next.name;
-    // reciprocity (V7): show what the field did to this weather
+    let w = CONDITIONS[ci.cur].name;
+    if (ci.blend > 0.02) w += " → " + CONDITIONS[ci.next].name;
     const mod = ci.phaseMod || 1;
-    if (mod >= 1.03) s += "  \u00B7  field +" + Math.round((mod - 1) * 100) + "%";
-    else if (mod <= 0.97) s += "  \u00B7  field \u2212" + Math.round((1 - mod) * 100) + "%";
-    return s;
+    if (mod >= 1.03) w += " · field +" + Math.round((mod - 1) * 100) + "%";
+    else if (mod <= 0.97) w += " · field −" + Math.round((1 - mod) * 100) + "%";
+    Lab.label(ctx, "weather: " + w, 14, 26, { color: "#c6cee2" });
+    Lab.label(ctx, S.growth.toLocaleString("en-US") + " came home", 14, H - 16, { color: "#ffd994" });
+    drawHistory(ctx);
   }
-  function frame(nowMs) {
-    const t = nowMs / 1000;
-    const P = core.effParams(core.S.tick);
-    drawBackground(t, P);
-    drawBranches();
-    drawSeed(t);
-    drawSeekers();
-    drawCursor();
-    drawHistory();
-    const g = core.S.growth;
-    let ret = "returns  " + g;
-    if (core.S.branchDebt > 0) ret += "\nunsprouted  " + core.S.branchDebt;
-    // lineage readout: deepest generation + population trait means
-    const SS = core.S;
+
+  function words() {
+    const S = core.S;
     let mv = 0, mp = 0, mt = 0;
-    for (const sk of SS.seekers) {
-      const gm = sk.genome || { vigor: 1, pull: 1, thrift: 1 };
-      mv += gm.vigor; mp += gm.pull; mt += gm.thrift;
-    }
-    const nn = SS.seekers.length || 1;
-    ret += "\nlineage  gen " + SS.maxGen +
-      " · v " + (mv / nn).toFixed(2) + " p " + (mp / nn).toFixed(2) + " t " + (mt / nn).toFixed(2) +
-      " · pop " + SS.seekers.length;
-    returnsEl.textContent = ret;
-    conditionEl.textContent = conditionLabel(P);
-    if (nowMs - lastSave > 8000) {
-      lastSave = nowMs;
-      try { localStorage.setItem(KEY, core.serialize()); } catch (e) {}
-    }
+    for (const s of S.seekers) { const g = s.genome; mv += g.vigor; mp += g.pull; mt += g.thrift; }
+    const n = S.seekers.length || 1;
+    statusEl.textContent = S.seekers.length + " seekers are out. Click or tap the dark to send a burst from that spot.";
+    lineageEl.textContent = "Returns " + S.growth + ". Deepest generation " + S.maxGen + ". Average vigor " +
+      (mv / n).toFixed(2) + ", pull " + (mp / n).toFixed(2) + ", thrift " + (mt / n).toFixed(2) + ".";
   }
 
-  // A first visit opens on a field that has been growing for a few minutes.
-  if (!restored && !reduced) {
-    for (let i = 0; i < 12000; i++) { if (i % 30 === 0) topUp(); core.tick(1 / 60); }
-  }
+  let seen = 0, lastPulse = 0, lastSave = 0, lastWords = 0, onScreen = true;
+  if (!restored) {
+    if (reduced) run(48000);
+    else { run(9000); catchUp = 30000; }
+  } else if (reduced) run(600);
+  seen = core.S.growth;
 
-  if (reduced) {
-    // one static, well-aged frame: no motion
-    for (let i = 0; i < 24000; i++) core.tick(1 / 60);
-    still = function () {
-      const P = core.effParams(core.S.tick);
-      drawBackground(0, P); drawBranches(); drawSeed(0); drawSeekers(); drawHistory();
-    };
-    still();
-    const P0 = core.effParams(core.S.tick);
-    returnsEl.textContent = "returns  " + core.S.growth + "\nlineage  gen " + core.S.maxGen;
-    conditionEl.textContent = conditionLabel(P0);
-    try { localStorage.setItem(KEY, core.serialize()); } catch (e) {}
-  } else {
-    let last = performance.now();
-    // single scheduler: loop() advances the sim, frame() only draws.
-    (function loop(nowMs) {
-      let dt = (nowMs - last) / 1000;
-      last = nowMs;
-      if (dt > 0.1) dt = 0.1;
-      if (dt > 0 && !paused) { topUp(); core.tick(dt); }
-      frame(nowMs);
-      requestAnimationFrame(loop);
-    })(last);
-  }
+  Lab.stage(canvas, ratio, function (ctx, w, h) {
+    ctxRef = ctx;
+    measure(w, h);
+    const nx = WW / 2, ny = WH / 2;
+    if (nx !== cx || ny !== cy) { shift(nx - cx, ny - cy); cx = nx; cy = ny; core.S.cx = cx; core.S.cy = cy; trails = new WeakMap(); }
+    core.S.boundR = bound();
+    dirty = true;
+    draw();
+  });
+  words();
+  if (reduced) { save(); return; }
+
+  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; }).observe(canvas);
+  Lab.loop(function (dt, now) {
+    if (!onScreen) return;
+    clock += dt;
+    for (const p of pulses) p.t += dt;
+    if (!paused) {
+      if (catchUp > 0) {
+        // the field's first minutes, played fast
+        const t0 = performance.now();
+        while (catchUp > 0 && performance.now() - t0 < 9) { run(150); catchUp -= 150; }
+        seen = core.S.growth; dirty = true;
+      }
+      topUp(); core.tick(dt || 1 / 60);
+      if (core.S.growth > seen && now - lastPulse > 320) {
+        pulses.push({ x: cx, y: cy, t: 0 }); lastPulse = now; seen = core.S.growth;
+      }
+    }
+    woodAge += dt;
+    if (woodAge > 0.2) dirty = true;
+    draw();
+    if (now - lastWords > 1000) { lastWords = now; words(); }
+    if (now - lastSave > 8000) { lastSave = now; save(); }
+  });
+  window.addEventListener("pagehide", save);
 })();
 </script>
 </body>
