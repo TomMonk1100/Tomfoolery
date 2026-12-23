@@ -5,8 +5,8 @@
  */
 
 import { playChime } from '../foley';
-import { pileOn } from './history';
-import { CUP_PX, createCup, type CupSnapshot, type InkSnapshot } from './milk';
+import { openCup, packCup, pileOn, type PackedCup } from './history';
+import { CUP_PX, createCup } from './milk';
 import { drawPhoto } from './photo';
 import { score, type Verdict } from './scoring';
 import {
@@ -37,7 +37,7 @@ interface Stroke {
   queue: Point[];
   pressedAt: number;
   poured: number;
-  /** The toothpick: the cup before it, kept only if it leaves a mark. */
+  /** The toothpick: the cup before it, kept only if it changes something. */
   before?: Entry;
   /** Where the hand is on the screen, for the close-up over a finger. */
   client: readonly [number, number];
@@ -55,8 +55,8 @@ interface Demo {
   unasked: boolean;
 }
 
-const DIP_SAY = 'Dip the tip in the dark crema, then draw on the foam.';
-const DRY_SAY = 'Dry. Dip it in the dark crema again.';
+const DIP_SAY = 'Dip the tip in the dark crema, then draw on the foam. Hold for a bigger blot.';
+const DRY_SAY = 'The tip is dry, so it only moves the foam. Dip again to draw.';
 /** How much of the cup is milk before a press on the lip counts as a dip. */
 const LITTLE_CREMA = 0.7;
 /** The close-up over a finger: how wide, and how much bigger. */
@@ -67,9 +67,7 @@ const ZOOM = 2;
 type Owner = 'empty' | 'mine' | 'demo';
 
 interface Entry {
-  /** The whole cup, or only the drawing when nothing else was to change. */
-  snap?: CupSnapshot;
-  ink?: InkSnapshot;
+  cup: PackedCup;
   guide: Guide;
   owner: Owner;
   milk: boolean;
@@ -104,7 +102,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const pick = createToothpick(cup);
   /** What to say while the toothpick is in hand. */
   let pickSay = DIP_SAY;
-  const blank = cup.snapshot();
+  const blank = packCup(cup.snapshot());
   const picture = offCtx.createImageData(CUP_PX, CUP_PX);
 
   const listening = new AbortController();
@@ -190,9 +188,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   /* ---- The cup's history --------------------------------------------------- */
 
-  const entry = (): Entry => ({ snap: cup.snapshot(), guide, owner, milk: hasMilk });
-  const emptyEntry = (): Entry => ({ snap: blank, guide: startGuide(order), owner: 'empty', milk: false });
-  const inkEntry = (): Entry => ({ ink: cup.inkSnapshot(), guide, owner, milk: hasMilk });
+  const entry = (): Entry => ({ cup: packCup(cup.snapshot()), guide, owner, milk: hasMilk });
+  const emptyEntry = (): Entry => ({ cup: blank, guide: startGuide(order), owner: 'empty', milk: false });
   const remember = (e: Entry) => pileOn(undo, e);
   const dryTip = () => {
     pick.wipe();
@@ -244,7 +241,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   /** The toothpick's tip goes down: it dips, dots, or starts a line. */
   const startPick = (s: Stroke, lip: boolean) => {
     s.kind = 'toothpick';
-    s.before = cup.flowing() ? entry() : inkEntry();
+    s.before = entry();
     pick.press(s.start, lip);
     if (pick.load() === 1) pickSay = DIP_SAY;
     if (pick.ranDry()) pickSay = DRY_SAY;
@@ -367,6 +364,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     // A second finger does not get the jug.
     if (stroke || e.button !== 0) return;
     e.preventDefault();
+    window.getSelection()?.removeAllRanges();
     stopIntro();
     clearServed();
     canvas.setPointerCapture?.(e.pointerId);
@@ -685,7 +683,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     g.stroke();
     if (load > 0) {
       // Crema up the point, and a bead at the very end that shrinks with use.
-      const r = s * (0.004 + 0.007 * Math.sqrt(load));
+      const r = s * (0.004 + 0.007 * Math.sqrt(load)) * (1 + 1.1 * pick.blot());
       g.fillStyle = '#3F1C08';
       g.beginPath();
       g.moveTo(0, 0);
@@ -1011,8 +1009,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     kept = null;
     demo = null;
     clearServed();
-    if (back.snap) cup.restore(back.snap);
-    else cup.inkRestore(back.ink!);
+    cup.restore(openCup(back.cup));
     ({ guide, owner, milk: hasMilk } = back);
     // An empty cup follows whatever is ordered now.
     if (!hasMilk) {
@@ -1143,6 +1140,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   /* ---- Coming and going ----------------------------------------------------- */
 
   on(canvas, 'pointerdown', (e: PointerEvent) => onDown(e));
+  // Without this an iPhone takes a long hold for selecting text.
+  on(canvas, 'touchstart', (e: TouchEvent) => e.cancelable && e.preventDefault(), { passive: false });
   // With the cup nearly all milk, a press on the lip beside it dips too.
   on(rimEl, 'pointerdown', (e: PointerEvent) => {
     if (e.target !== canvas && tool === 'toothpick' && cup.coverage() > LITTLE_CREMA) onDown(e, true);

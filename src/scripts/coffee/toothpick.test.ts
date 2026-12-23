@@ -4,7 +4,9 @@ import { createToothpick, DIP } from './toothpick';
 /** Foam from x = 0.2 rightwards, crema to the left, noting what is drawn. */
 function rig() {
   const marks: { length: number; radius: number; strength: number }[] = [];
+  const pushes: number[] = [];
   const pick = createToothpick({
+    nudgeTo: (_x0, _y0, _x1, _y1, touch) => pushes.push(touch),
     foamAt: (x) => (x < 0.2 ? 0 : 1),
     inkTo: (x0, y0, x1, y1, _r, radius, strength) => marks.push({ length: Math.hypot(x1 - x0, y1 - y0), radius, strength }),
   });
@@ -19,7 +21,7 @@ function rig() {
     pick.lift();
   };
   const drawn = () => marks.reduce((sum, m) => sum + m.length, 0);
-  return { pick, marks, dip, draw, drawn };
+  return { pick, marks, pushes, dip, draw, drawn };
 }
 
 describe('toothpick', () => {
@@ -63,7 +65,7 @@ describe('toothpick', () => {
     const held = marks[marks.length - 1].radius;
     expect(held).toBeGreaterThan(tap * 1.4);
     expect(held).toBeLessThan(0.02);
-    expect(pick.load()).toBeGreaterThan(0.8);
+    expect(pick.load()).toBeGreaterThan(0.7);
   });
 
   it('draws on from the crema into the foam', () => {
@@ -73,5 +75,33 @@ describe('toothpick', () => {
     pick.lift();
     expect(marks.length).toBeGreaterThan(5);
     expect(pick.marked()).toBe(true);
+  });
+
+  it('picks up a bigger blot the longer it is held in the crema', () => {
+    const { pick, marks, dip, draw, drawn } = rig();
+    dip();
+    draw(1);
+    const [thin, short] = [marks[1].radius, drawn()];
+    pick.press([0.1, 0.5]);
+    for (let i = 0; i < 90; i++) pick.move([0.1, 0.5], 1 / 60);
+    pick.lift();
+    expect(pick.blot()).toBe(1);
+    const before = marks.length;
+    draw(1);
+    expect(marks[before + 1].radius).toBeGreaterThan(thin * 2);
+    expect(drawn() - short).toBeGreaterThan(short * 1.3);
+    dip();
+    expect(pick.blot()).toBe(0);
+  });
+
+  it('moves the surface, more firmly once it is dry', () => {
+    const { pick, pushes, dip, draw } = rig();
+    draw(0.1);
+    expect(pick.marked()).toBe(true);
+    const dry = pushes[0];
+    dip();
+    pushes.length = 0;
+    draw(0.1);
+    expect(pushes[0]).toBeLessThan(dry / 2);
   });
 });
