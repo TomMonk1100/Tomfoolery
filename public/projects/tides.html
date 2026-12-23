@@ -41,11 +41,9 @@
 <h1>tides at galveston</h1>
 <p class="sub">a harmonic tide model from NOAA's published constituents for station 8771450, Galveston Pier 21 · 30 days from 2026-11-21 · 2026-11-21</p>
 
-<div class="card warn"><b>Harmonic prediction from published constituents — not a live observation; wind, pressure and river flow move real water.</b> Heights are in metres relative to mean sea level. This is not an official NOAA prediction — see the notes at the bottom for exactly what was simplified.</div>
 
 <div class="card">
   <canvas id="pier" data-stage></canvas>
-  <canvas id="month" width="1040" height="260"></canvas>
   <div class="ctl">
     <label>day <input type="range" id="day" min="0" max="29" step="1" value="0"></label>
     <button id="prev">← prev day</button>
@@ -53,6 +51,7 @@
     <button id="play">▶ play — advance the day</button>
     <span id="daylab"></span>
   </div>
+  <canvas id="month" width="1040" height="260"></canvas>
   <p style="font-size:13px;color:#787c99;margin:10px 0 0;">The day scrubber zooms into a single day: the curve below is that one day, with its highs and lows marked. Press play and the day advances on its own.</p>
   <div class="ctl" id="toggles" style="margin-top:12px;">
     <span><b>constituents on/off</b> — untick a wave and both curves are redrawn without it. Try unticking M2: on a day that had two highs, the second daily tide vanishes, because what is left is mostly the once-a-day waves.</span>
@@ -68,6 +67,8 @@
     </div>
   </div>
 </div>
+
+<div class="card warn"><b>Harmonic prediction from published constituents — not a live observation; wind, pressure and river flow move real water.</b> Heights are in metres relative to mean sea level. This is not an official NOAA prediction — see the notes at the bottom for exactly what was simplified.</div>
 
 <h2>the waves being added</h2>
 <p>Every row is one steady wave; NOAA calls them constituents. Each row is one published constituent for Galveston Pier 21 (NOAA harmonic constituents endpoint for station 8771450, fetched 2026-11-21). <b>Units note:</b> amplitudes are shown in feet as NOAA publishes them, with metres alongside (1 ft = 0.3048 m); everywhere else on this page heights are in metres. The model is h(t) = Σ A·cos(speed·t − phase), with t in hours since 2026-11-21 00:00 UTC and the published GMT phase lag applied at that start instant. K1 and O1 — the once-a-day waves — are the biggest terms here. That is the whole reason Galveston's tide is mostly diurnal.</p>

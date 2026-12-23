@@ -10,7 +10,9 @@ export function touchdownAdvice(contact: ReturnType<typeof assessApproach>, x: n
   const { landing, target, relativeX, limit } = contact;
   if (landing.reason === 'off-pad') {
     const side = x < target.xStart ? 'left' : 'right';
-    return { title: 'Missed the pad', next: `You landed ${side} of the flags. Aim for the center before your final burn.` };
+    const speed = Math.round(landing.totalSpeed);
+    const fast = speed >= limit ? ` You were also too fast: ${speed}, and safe is under ${Math.ceil(limit)}.` : '';
+    return { title: 'Missed the pad', next: `You landed ${side} of the flags. Aim between them.${fast}` };
   }
   if (landing.reason === 'tilt') {
     const degrees = (radians: number) => Math.round(radians * 180 / Math.PI);

@@ -272,20 +272,45 @@ export function drawRouteStrip(
 
 /** Points along the screen edge at the next stop while it is out of view. */
 export function drawWaypoint(
-  c: Ctx, label: string, dir: -1 | 1, distance: number, color: string, view: { width: number; y: number }
+  c: Ctx, label: string, dir: -1 | 1, distance: number, color: string, view: { width: number; y: number }, t = 0
 ): void {
-  const x = dir > 0 ? view.width - 14 : 14;
+  const x = (dir > 0 ? view.width - 10 : 10) - dir * (t ? 4 + 4 * Math.sin(t * 5) : 0);
   c.save();
-  c.font = '700 14px "Overpass Variable", system-ui, sans-serif';
+  c.font = '800 16px "Overpass Variable", system-ui, sans-serif';
   c.textBaseline = 'middle';
   c.textAlign = dir > 0 ? 'right' : 'left';
   const text = `${label} ${Math.round(distance / 10)}m`;
   const tw = c.measureText(text).width;
-  const edge = dir > 0 ? x - tw - 24 : x - 6;
-  c.fillStyle = 'rgba(9,19,38,.84)';
-  c.fillRect(edge, view.y - 13, tw + 30, 26);
+  // A solid tag with an arrow head, in the colour of the pad it points to.
+  const back = x - dir * (tw + 40);
+  poly(c, [[back, view.y - 18], [x - dir * 16, view.y - 18], [x, view.y], [x - dir * 16, view.y + 18], [back, view.y + 18]], color);
+  c.fillStyle = '#101922';
+  c.fillText(text, x - dir * 24, view.y + 1);
+  c.restore();
+}
+
+/** A short card across the top of the picture: what happened, and what to do. */
+export function drawNotice(c: Ctx, title: string, detail: string, color: string, view: { width: number; y: number }): void {
+  c.save();
+  const max = Math.min(view.width - 28, 340);
+  c.font = '600 15px "Overpass Variable", system-ui, sans-serif';
+  const lines: string[] = [''];
+  for (const word of detail.split(' ')) {
+    const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines[lines.length - 1] && c.measureText(next).width > max - 28) lines.push(word);
+    else lines[lines.length - 1] = next;
+  }
+  const left = (view.width - max) / 2;
+  c.fillStyle = 'rgba(16,25,34,.94)';
+  c.fillRect(left, view.y, max, 42 + lines.length * 19);
   c.fillStyle = color;
-  c.fillText(text, dir > 0 ? x - 16 : x + 16, view.y + 1);
-  poly(c, [[x, view.y], [x - dir * 8, view.y - 6], [x - dir * 8, view.y + 6]], color);
+  c.fillRect(left, view.y, max, 5);
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.font = '800 22px "Overpass Variable", system-ui, sans-serif';
+  c.fillText(title, view.width / 2, view.y + 31);
+  c.fillStyle = '#FFF3DC';
+  c.font = '600 15px "Overpass Variable", system-ui, sans-serif';
+  lines.forEach((line, i) => c.fillText(line, view.width / 2, view.y + 52 + i * 19));
   c.restore();
 }

@@ -33,7 +33,7 @@
       prompt: 'Turn the sound on and compare a random walk with one that heads for open space.',
     },
     'ledger-census': {
-      prompt: 'Look for the gold squares. Those are the only notes that changed anything.',
+      prompt: 'Look for the gold notes. Those are the only notes that changed anything.',
     },
     fireflies: {
       prompt: 'Watch scattered fireflies lock into one shared heartbeat. Slide Sync Pull up or switch to Local to see what breaks.',
@@ -245,7 +245,45 @@
     });
   }
 
+  /* Nothing a visitor reads is smaller than 14px, whatever a piece asked for.
+     Words added later are caught too. */
+  const floored = new WeakSet();
+  function floorText(root) {
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (floored.has(el) || !(el instanceof HTMLElement)) continue;
+      const words = el.matches('button, select, input, textarea') ||
+        Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      if (!words) continue;
+      floored.add(el);
+      if (parseFloat(getComputedStyle(el).fontSize) < 14) el.style.setProperty('font-size', '14px', 'important');
+    }
+  }
+  function keepTextReadable() {
+    floorText(document.body);
+    new MutationObserver((changes) => {
+      for (const change of changes) {
+        if (change.target instanceof HTMLElement) floorText(change.target);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  /* A piece without this would be drawn at desktop width and shrunk on a phone. */
+  function fitPhones() {
+    if (document.querySelector('meta[name="viewport"]')) return;
+    const meta = document.createElement('meta');
+    meta.name = 'viewport';
+    meta.content = 'width=device-width, initial-scale=1';
+    document.head.appendChild(meta);
+  }
+
   function enhance() {
+    fitPhones();
+    arrange();
+    keepTextReadable();
+    document.body.dataset.pipArranged = '';
+  }
+
+  function arrange() {
     fixCrossLinks();
     addTouchBridge();
 

@@ -28,16 +28,16 @@
   .row { display:flex; gap:.5rem; margin-top:.75rem; flex-wrap:wrap; }
   button { background:#222838; color:var(--ink); border:1px solid var(--line);
            border-radius:.5rem; padding:.5rem .9rem; cursor:pointer;
-           font-family:ui-monospace,Menlo,monospace; font-size:.85rem; }
+           font-family:ui-monospace,Menlo,monospace; font-size:.875rem; }
   button:hover { border-color:var(--green); }
   button.primary { background:var(--green); color:#0c0f16; font-weight:bold; border:none; }
-  button.chip { font-size:.78rem; padding:.35rem .6rem; color:var(--dim); }
+  button.chip { font-size:.875rem; padding:.35rem .6rem; color:var(--dim); }
   #out { background:#0c0f16; border:1px solid var(--line); border-radius:.5rem;
          padding:.75rem; min-height:11rem; white-space:pre-wrap;
          font-family:ui-monospace,Menlo,monospace; font-size:.95rem; margin:0; }
   #out .err { color:var(--red); }
   #stackline { margin-top:.6rem; color:var(--dim);
-               font-family:ui-monospace,Menlo,monospace; font-size:.85rem; }
+               font-family:ui-monospace,Menlo,monospace; font-size:.875rem; }
   #stackline b { color:var(--amber); font-weight:normal; }
   .wide { max-width:72rem; margin:1.5rem auto 0; }
   .how { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(15rem,1fr)); }
@@ -46,10 +46,10 @@
   .how h3 { margin:.1rem 0 .4rem; font-size:.95rem;
             font-family:ui-monospace,Menlo,monospace; color:var(--ink); }
   .how p { margin:0; color:var(--dim); font-size:.92rem; line-height:1.5; }
-  .how code, td code { color:var(--amber); font-size:.85em; }
+  .how code, td code { color:var(--amber); font-size:1em; }
   table { width:100%; border-collapse:collapse; font-size:.9rem; }
   th { text-align:left; color:var(--dim); font-weight:normal;
-       font-family:ui-monospace,Menlo,monospace; font-size:.8rem;
+       font-family:ui-monospace,Menlo,monospace; font-size:.875rem;
        border-bottom:1px solid var(--line); padding:.4rem .5rem; }
   td { border-bottom:1px solid rgba(235,224,204,.1); padding:.4rem .5rem; vertical-align:top; }
   td:first-child { color:var(--green); font-family:ui-monospace,Menlo,monospace;
@@ -58,13 +58,14 @@
   #pad { width:100%; height:auto; display:block; background:#0c0f16;
          border:1px solid var(--line); border-radius:.5rem; margin-top:.75rem; }
   .drawnote { color:var(--dim); font-size:.92rem; line-height:1.5; margin:0 0 .25rem; }
-  .drawnote code { color:var(--amber); font-size:.85em; }
-  footer { max-width:72rem; margin:2rem auto 0; color:var(--dim); font-size:.82rem; }
+  .drawnote code { color:var(--amber); font-size:1em; }
+  footer { max-width:72rem; margin:2rem auto 0; color:var(--dim); font-size:.875rem; }
   footer code { color:var(--amber); }
   body { padding:16px 18px 28px !important; } header, .wide, main, footer { max-width:1040px; } .wide { margin-top:14px; }
   .turtle { margin-top:0; } .pip-stage.wide { padding:0; margin-top:0; } h2 { font-family:"Space Grotesk Variable",system-ui,sans-serif; color:var(--ink); }
-  #pad { border:0; margin:0; border-radius:0; } button, button.chip { font:500 13px "Inter Variable",system-ui,sans-serif; color:var(--ink); border-radius:8px; }
+  #pad { border:0; margin:0; border-radius:0; } button, button.chip { font:500 14px "Inter Variable",system-ui,sans-serif; color:var(--ink); border-radius:8px; }
   @media (max-width:680px) { body { padding:10px 10px 22px !important; } }
+  @media (pointer: coarse), (max-width: 640px) { button, button.chip { min-height: 44px !important; min-width: 44px; }  }
 </style>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 </head>
@@ -77,6 +78,7 @@
 <div class="wide pip-stage"><canvas id="pad"></canvas></div>
 <section class="wide turtle">
   <h2>pick a drawing</h2>
+  <div class="row" id="draws"></div>
   <p class="drawnote">Seven new words drive a turtle — <code>fwd</code>
   <code>turn</code> <code>penup</code> <code>pendown</code> <code>home</code>
   <code>clear</code> <code>color</code>. The turtle's position, heading, and
@@ -84,7 +86,6 @@
   <code>def</code> recursion compose with drawing: <code>times</code>
   pushing its index makes a spiral a one-liner, and a recursive
   <code>branch</code> grows a tree.</p>
-  <div class="row" id="draws"></div>
   
 </section>
 <main style="margin-top:14px">

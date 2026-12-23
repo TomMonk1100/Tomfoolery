@@ -21,6 +21,7 @@
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .grid2 { display: flex; gap: 16px; flex-wrap: wrap; }
   .grid2 .card { flex: 1 1 420px; }
+  @media (max-width: 640px) { .grid2 .card:last-child { order: -1; } }
   canvas { max-width: 100%; height: auto; display: block; margin: 10px auto 4px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
