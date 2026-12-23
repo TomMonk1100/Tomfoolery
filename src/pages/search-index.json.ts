@@ -68,7 +68,7 @@ export const GET: APIRoute = async () => {
       section: 'Room',
       href: '/art',
       summary: `${snoopyPhotos.length} daily Snoopy drawings, and a sketchbook you can flip.`,
-      keywords: 'art snoopy drawings sketchbook ink doodles hand drawn',
+      keywords: 'art snoopy drawings sketchbook ink doodles hand drawn stickers sticker pack iphone imessage',
     },
     {
       id: 'room-projects',

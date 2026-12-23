@@ -1,0 +1,167 @@
+---
+/**
+ * Nine of Tom's drawings, cut out, to save as stickers. A website can't install
+ * a sticker pack on an iPhone, so the shortest way is the share sheet: it saves
+ * all nine to Photos at once, and Photos turns each into a sticker that works in
+ * Messages and on the keyboard everywhere else. Computers get a zip.
+ */
+const STICKERS = [
+  { name: 'strawberry', alt: 'Snoopy in a strawberry costume', width: 800, height: 900 },
+  { name: 'flying-ace', alt: 'Snoopy in flying goggles on his doghouse, with Woodstock', width: 900, height: 876 },
+  { name: 'for-you', alt: 'Snoopy blushing and holding out a pink flower', width: 752, height: 840 },
+  { name: 'golfer', alt: 'Snoopy in a green sweater and orange cap with a golf club', width: 647, height: 840 },
+  { name: 'moon-nap', alt: 'Snoopy asleep on a crescent moon', width: 900, height: 879 },
+  { name: 'star-bouquet', alt: 'Snoopy holding a bouquet of stars', width: 744, height: 840 },
+  { name: 'scooter', alt: 'Snoopy riding a scooter', width: 711, height: 900 },
+  { name: 'orange-hat', alt: 'Snoopy in a big orange hat', width: 461, height: 676 },
+  { name: 'winter-hat', alt: 'Snoopy in a winter hat and sunglasses', width: 631, height: 900 },
+];
+const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
+---
+
+<section class="stickers" id="stickers" aria-labelledby="stickers-heading" data-stickers>
+  <div class="stickers__words">
+    <h2 class="giant giant--l" id="stickers-heading">Sticker pack</h2>
+    <p>Nine of my Snoopys, cut out for your iPhone. Use them in Messages and other apps.</p>
+  </div>
+
+  <!-- The pictures are the real files, so touching and holding one saves a real sticker. -->
+  <ul class="stickers__sheet">
+    {STICKERS.map(({ name, alt, width, height }, index) => (
+      <li style={`--turn:${((index * 5) % 7 - 3) * 1.1}deg`}>
+        <img src={file(name)} alt={alt} width={width} height={height} loading="lazy" decoding="async" data-sticker />
+      </li>
+    ))}
+  </ul>
+
+  <div class="stickers__get">
+    <a class="sign sign--yellow stickers__save" href="/images/stickers/snoopy-stickers.zip" download data-sticker-save>Save all {STICKERS.length} stickers</a>
+    <p class="stickers__status" role="status" data-sticker-status></p>
+    <ol class="stickers__steps">
+      <li><strong>Save them.</strong> Tap the yellow sign, then Save {STICKERS.length} Images.</li>
+      <li><strong>Make them stickers.</strong> In Photos, open one. Touch and hold Snoopy, let go, then tap Add Sticker. Do that once for each one you want.</li>
+      <li><strong>Send them.</strong> They're with your stickers on the emoji keyboard, in Messages and other apps.</li>
+    </ol>
+    <p class="stickers__note">Needs iOS 17 or newer. To save just one, touch and hold it here, then tap Save to Photos. On a computer, the yellow sign downloads a zip.</p>
+  </div>
+</section>
+
+<script>
+  let stop: (() => void) | null = null;
+  const teardown = () => { stop?.(); stop = null; };
+
+  document.addEventListener('astro:page-load', () => {
+    teardown();
+    const root = document.querySelector<HTMLElement>('[data-stickers]');
+    const save = root?.querySelector<HTMLAnchorElement>('[data-sticker-save]');
+    const status = root?.querySelector<HTMLElement>('[data-sticker-status]');
+    if (!root || !save || !status) return;
+
+    // Phones and tablets hold the files themselves; a computer just takes the zip.
+    if (!matchMedia('(pointer: coarse)').matches) return;
+
+    const probe = new File([''], 'snoopy.png', { type: 'image/png' });
+    const canShare = Boolean(navigator.canShare?.({ files: [probe] }));
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (!canShare && !apple) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    let files: File[] | null = null;
+    let loading: Promise<File[]> | null = null;
+
+    const load = () => {
+      loading ??= Promise.all(
+        Array.from(root.querySelectorAll<HTMLImageElement>('[data-sticker]')).map(async ({ src }) => {
+          const reply = await fetch(src, { signal });
+          if (!reply.ok) throw new Error(`${src}: ${reply.status}`);
+          return new File([await reply.blob()], src.split('/').pop()!, { type: 'image/png' });
+        }),
+      ).then((ready) => (files = ready));
+      loading.catch(() => { loading = null; });
+      return loading;
+    };
+
+    // The share sheet only opens straight after a tap, so the files have to be here before it.
+    const near = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      near.disconnect();
+      void load().catch(() => {});
+    }, { rootMargin: '50% 0px' });
+    if (canShare) near.observe(root);
+
+    let busy = false;
+    save.addEventListener('click', async (event) => {
+      event.preventDefault();
+      if (!canShare) {
+        status.textContent = "This app can't save them all at once. Open the page in Safari, or touch and hold a sticker and tap Save to Photos.";
+        return;
+      }
+      if (busy) return;
+      busy = true;
+      try {
+        if (!files) status.textContent = 'Getting the stickers…';
+        const ready = files ?? await load();
+        status.textContent = '';
+        await navigator.share({ files: ready });
+      } catch (error) {
+        if (signal.aborted) return;
+        const name = error instanceof DOMException ? error.name : '';
+        if (name === 'AbortError') status.textContent = '';
+        else if (name === 'NotAllowedError' && files) status.textContent = 'Ready. Tap the sign once more.';
+        else status.textContent = "That didn't work. Try again, or touch and hold a sticker and tap Save to Photos.";
+      } finally {
+        busy = false;
+      }
+    }, { signal });
+
+    stop = () => { near.disconnect(); controller.abort(); };
+  });
+  document.addEventListener('astro:before-swap', teardown);
+</script>
+
+<style>
+  .stickers { display: grid; gap: clamp(1.6rem, 3vw, 2.4rem); max-width: 64rem; margin: clamp(5rem, 10vw, 9rem) auto 0; scroll-margin-top: 6rem; }
+  .stickers__words { display: grid; justify-items: center; gap: 0.9rem; text-align: center; }
+  .stickers__words p { max-width: 30rem; margin: 0; }
+
+  /* Shiny blue backing paper, the kind stickers peel off. */
+  .stickers__sheet {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(0.7rem, 2.4vw, 1.6rem);
+    width: 100%;
+    max-width: 42rem;
+    margin: 0 auto;
+    padding: clamp(0.9rem, 3vw, 2.2rem);
+    list-style: none;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.26) 42%, transparent 54%), #7FB7DC;
+    border: clamp(6px, 0.8vw, 10px) solid #FFFDF6;
+    border-radius: 1.1rem;
+    box-shadow: var(--sheet-shadow);
+    filter: var(--paper-lamp);
+  }
+  .stickers__sheet li { display: grid; place-items: center; aspect-ratio: 1; }
+  .stickers__sheet img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    rotate: var(--turn);
+    filter: drop-shadow(0 2px 2px rgba(20, 30, 60, 0.35));
+    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
+  }
+  @media (hover: hover) { .stickers__sheet img:hover { rotate: 0deg; scale: 1.08; } }
+  @media (prefers-reduced-motion: reduce) { .stickers__sheet img { transition: none; } }
+
+  .stickers__get { display: grid; justify-items: center; gap: 1rem; }
+  .stickers__save { padding: 0.85em 1.3em 0.7em; font-size: 1.3rem; }
+  .stickers__save:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; }
+  .stickers__status { max-width: 32rem; margin: 0; font-weight: 700; text-align: center; }
+  .stickers__status:empty { display: none; }
+  .stickers__steps { display: grid; gap: 1rem 2rem; margin: 0.6rem 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .stickers__steps li { position: relative; padding-left: 3.1rem; counter-increment: step; }
+  .stickers__steps li::before { content: counter(step); position: absolute; top: 0.1rem; left: 0; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; color: var(--sign-white); background: var(--sign-green); border-radius: 50%; font: 700 1.15rem/1 var(--font-sign); }
+  .stickers__steps strong { display: block; }
+  .stickers__note { margin: 0; color: var(--color-muted); font-size: 0.95rem; text-align: center; }
+  @media (min-width: 800px) { .stickers__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
