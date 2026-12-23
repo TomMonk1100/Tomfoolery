@@ -217,8 +217,8 @@
   .board--hello::before, .board--hello::after { display: none; }
 
   /* Placed from the window's edge, not the painting's, so both boats are whole. */
-  .fleet--0 { top: 56.4%; left: calc(3cqw - var(--fl)); width: 42cqw; }
-  .fleet--1 { top: 51%; left: calc(55cqw - var(--fl)); width: 41cqw; }
+  .fleet--0 { top: 56.4%; left: calc(2cqw - var(--fl)); width: 48cqw; }
+  .fleet--1 { top: 51%; left: calc(52cqw - var(--fl)); width: 46cqw; }
   .fleet--2 { display: none; }
   .hour .fleet .boat__words { right: 9%; left: 9%; }
 

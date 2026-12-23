@@ -135,7 +135,13 @@ goes under 14px. Sentence case everywhere. No small spaced-out capitals and no m
 
 Every place has something that answers: a mug that pours, cards that tilt, a dog
 that wags, a binder that turns. Movement is physical and short, and it comes from
-the thing itself (it turns, tips, opens), not from fading in on scroll.
+the thing itself (it turns, tips, opens), not from fading in on scroll. Cutouts
+may act as a page scrolls (`src/scripts/motion`, `motion-d`), and undo it on the
+way back.
+
+Four scribbled cats turn up as rare surprises: tongue out, one eye squinting,
+dancing with a straight face (`src/scripts/cats/draw.ts`). Keep them few, and
+draw new poses there rather than using anyone else's cat.
 
 - Buttons are at least 44px tall and look like signs that were bolted on.
 - Focus is a thick yellow outline (white on yellow).

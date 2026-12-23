@@ -29,6 +29,7 @@
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
   .sunset { height: calc(135svh + 100lvh); --pane: 100lvh; }
   .sunset::before { content: ""; position: absolute; z-index: 1; right: 0; bottom: calc(100% - 1px); left: 0; height: clamp(20px, 3vw, 44px); background: #FFA834; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
+  .sunset::after { content: ""; position: absolute; z-index: 0; right: 0; bottom: calc(100% + 3px); left: 0; height: clamp(20px, 3vw, 44px); background: #FFF3D0; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
   .sunset__stage { position: sticky; top: 0; height: 100lvh; overflow: clip; background: #FFA834; }
   .sunset .place__edge { display: none; }
 

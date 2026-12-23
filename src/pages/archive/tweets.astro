@@ -140,6 +140,8 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
   }
   .otd__years { position: absolute; top: 49.4%; left: calc(-1 * var(--fl)); width: 100cqw; margin: 0; padding: 0 1.2cqw; display: grid; grid-template-columns: repeat(11, 1fr); list-style: none; pointer-events: none; }
   .otd__years li { color: #F8EFDD; font-size: 1rem; font-weight: 750; line-height: 1; text-align: center; text-shadow: 0 0 0.6em #050A20, 0 0 0.3em #050A20; font-variant-numeric: tabular-nums; }
+  /* On a short, wide window the row of year buttons stands where these would be. */
+  @media (max-height: 44rem) and (min-width: 700px) { .otd:has(.otd__yearstrip:not([hidden])) .otd__years { display: none; } }
   .otd__back { position: absolute; top: 6.4rem; left: var(--site-pad-x); }
 
   .otd__bubble { position: absolute; z-index: 6; max-width: min(21rem, calc(100% - 20px)); padding: 0.85rem 1.05rem 0.75rem; color: #1B1640; background: #FFF9E8; border-radius: 1rem; box-shadow: 0 0.8rem 2rem rgba(0, 0, 12, 0.6); font-size: 1.02rem; line-height: 1.4; pointer-events: none; }
