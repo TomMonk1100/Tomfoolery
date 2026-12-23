@@ -1,7 +1,7 @@
 import { mulberry32 } from '../../lander/rng';
 import { STUDY } from '../composition';
 import { palette, tools } from './materials';
-import { shapes, type Paint } from './shapes';
+import { shapes } from './shapes';
 import { shelfContents } from './shelfContents';
 
 const dark = '#192731';

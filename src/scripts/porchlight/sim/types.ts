@@ -1,3 +1,5 @@
+import type { WishId } from './wishes';
+import type { MotifId } from './drawer';
 import type { AppearanceRecipe, CharacterPresetId, SavedLook } from './appearance';
 import type { DesignPlacement, DrawerDesign, DrawerState } from './drawer';
 import type { ItemCatalogId, OwnedItem, PlacedItem, ShellLayout } from '../room/catalog';
@@ -346,6 +348,8 @@ export interface SettleCommand extends CommandBase {
 
 export interface MoveInCommand extends CommandBase {
   type: 'move_in';
+  /** A look put together on the welcome card. */
+  appearance?: AppearanceRecipe;
   name: string;
   presetId?: PresetId;
   cardiganColor: CardiganColor;
@@ -433,6 +437,11 @@ export interface UnlockAllMotifsCommand extends CommandBase {
   type: 'unlock_all_motifs';
 }
 
+export interface GrantWishCommand extends CommandBase {
+  type: 'grant_wish';
+  wish: WishId;
+}
+
 export interface UpsertDesignCommand extends CommandBase {
   type: 'upsert_design';
   design: DrawerDesign;
@@ -506,6 +515,7 @@ export type Command =
   | DeleteSavedLookCommand
   | OpenDrawerCommand
   | UnlockAllMotifsCommand
+  | GrantWishCommand
   | UpsertDesignCommand
   | CloneDesignCommand
   | PlaceDesignCommand
@@ -675,6 +685,12 @@ export type PresentationEvent =
   | {
       type: 'tune_saved';
       tune: TinRoofTune;
+    }
+  | {
+      type: 'wish_granted';
+      wish: WishId;
+      coins: number;
+      motifId: MotifId | null;
     }
   | {
       type: 'pet_updated';

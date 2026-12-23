@@ -11,13 +11,16 @@ export const STUDY = {
 export const sun = sunPosition(new Date(STUDY.time), BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
 
 /** Keep the loaf and Robin still. Bring the chair inside the narrow framing. */
-export function frame(width: number, height: number) {
+/** On a narrow screen only part of the room fits, so the picture looks where the person is. */
+export function frame(width: number, height: number, lookAt?: number) {
   const scale = Math.max(width / ROOM.width, height / ROOM.height);
-  const crop = ROOM.width - width / scale;
+  const seen = width / scale, crop = ROOM.width - seen;
+  const left = lookAt === undefined || seen > 1000 ? crop * 0.56 : Math.max(0, Math.min(crop, lookAt - seen / 2));
   return {
     scale,
-    x: -crop * 0.56 * scale,
-    y: (height - ROOM.height * scale) / 2,
-    chairOffset: -Math.min(136, Math.max(0, crop - 500) * 0.5),
+    x: -left * scale,
+    // People stand on the floor, so a wide window loses ceiling, not feet.
+    y: height - ROOM.height * scale,
+    chairOffset: lookAt === undefined ? -Math.min(136, Math.max(0, crop - 500) * 0.5) : 0,
   };
 }

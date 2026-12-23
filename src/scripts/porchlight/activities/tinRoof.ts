@@ -126,9 +126,7 @@ export function mountTinRoof(
 
   const note = document.createElement('p');
   note.className = 'pl-muted pl-tin-note';
-  note.textContent = options.rainEnabled
-    ? 'Tap 4 player beats and Robin answers with 4 on the tin roof; works silently with visual pulses.'
-    : 'Tap 4 player beats and Robin answers with 4 (dry roof today — watering can optional); works silently with visual pulses.';
+  note.textContent = 'Pick a pot, fill in four beats, and the house answers with four more. Turn the sound on to hear it.';
 
   // 2. Vessel selector palette + Dry day watering can toggle
   const paletteRow = document.createElement('div');
@@ -208,7 +206,7 @@ export function mountTinRoof(
   answerLane.className = 'pl-tin-lane pl-tin-lane-answer';
   const answerLaneLabel = document.createElement('span');
   answerLaneLabel.className = 'pl-muted pl-tin-lane-label';
-  answerLaneLabel.textContent = "Robin's answer (5–8)";
+  answerLaneLabel.textContent = 'The house answers (5–8)';
   const answerCellsRow = document.createElement('div');
   answerCellsRow.className = 'pl-chip-row pl-tin-cells';
   answerLane.append(answerLaneLabel, answerCellsRow);

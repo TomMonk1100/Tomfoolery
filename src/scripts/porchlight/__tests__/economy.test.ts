@@ -237,14 +237,14 @@ describe('Porchlight Economy & §6 Rules', () => {
     if (!res.ok) return;
     state = res.state;
 
-    const adv = advance(state, 5 * MINUTE_MS, 5 * MINUTE_MS);
+    const adv = advance(state, 20_000, 20_000);
     state = adv.state;
 
     const recallRes = apply(state, {
       type: 'recall_activity',
       actionId: 'recall-1',
       expectedRevision: state.header.revision,
-      now: 5 * MINUTE_MS,
+      now: 20_000,
     });
     expect(recallRes.ok).toBe(true);
   });

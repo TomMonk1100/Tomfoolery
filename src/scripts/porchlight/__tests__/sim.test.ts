@@ -211,8 +211,8 @@ describe('Porchlight Simulator (B01 & §6)', () => {
     let sRecall = createInitialState({ now: 0 });
     const sr1 = apply(sRecall, { type: 'start_errand', actionId: 'rc1', expectedRevision: 0, now: 0 });
     sRecall = sr1.state!;
-    // errand duration is 120,000 ms. Advance 60,000 ms (halfway)
-    const sr2 = apply(sRecall, { type: 'recall_activity', actionId: 'rc2', expectedRevision: sRecall.header.revision, now: 60_000, visibleElapsed: 60_000 });
+    // A quick job takes 20 seconds, so this is halfway.
+    const sr2 = apply(sRecall, { type: 'recall_activity', actionId: 'rc2', expectedRevision: sRecall.header.revision, now: 10_000, visibleElapsed: 10_000 });
     expect(sr2.ok).toBe(true);
     if (sr2.ok) {
       // 50% refund

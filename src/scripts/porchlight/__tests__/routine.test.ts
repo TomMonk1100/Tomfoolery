@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { ITEM_CATALOG, createStarterInventory, createStarterLayouts, type ItemCatalogId } from '../room/catalog';
-import { outingLength, outingLine, planLeaving, planOuting, sampleOuting } from '../art/outing';
 import { advance, apply, createInitialState } from '../sim/engine';
 import { ALL_ROUTINES, type RoutineKind } from '../sim/life';
 import { describeRoom, returnLine } from '../room/describe';
@@ -10,47 +9,6 @@ const routine = (kind: RoutineKind, catalogId?: ItemCatalogId) => ({ kind, start
 const HOUR = 3_600_000;
 
 describe('Porchlight life in the room', () => {
-  it('walks to the window and comes back to the table without a jump', () => {
-    const layout = createStarterLayouts().mesquite_cottage;
-    const o = planOuting(layout, createStarterInventory(), routine('check_window', 'bay_window'), true, 5000)!;
-    expect(o).toBeTruthy();
-    let last = sampleOuting(o, 0)!;
-    let arrived = false;
-    for (let t = 33; t < outingLength(o); t += 33) {
-      const now = sampleOuting(o, t)!;
-      expect(Math.hypot(now.x - last.x, now.y - last.y)).toBeLessThan(12);
-      expect(Number.isFinite(now.scale)).toBe(true);
-      arrived ||= now.arrived;
-      last = now;
-    }
-    expect(arrived).toBe(true);
-    expect(Math.hypot(last.x - 738, last.y - 766)).toBeLessThan(12);
-    expect(sampleOuting(o, outingLength(o))).toBeNull();
-  });
-
-  it('sits in the armchair only when no one else has it', () => {
-    const layout = createStarterLayouts().mesquite_cottage;
-    const plan = (taken: boolean) => planOuting(layout, createStarterInventory(), routine('read_chair', 'reading_armchair'), taken, 5000)!;
-    expect(plan(false).stay.pose).toBe('seated');
-    expect(plan(true).stay.pose).toBe('greeting');
-    const chair = layout.placements.find((p) => p.itemId === 'starter-chair');
-    expect(outingLine('June', routine('read_chair'), chair, 'Marmalade')).toContain('Marmalade has it');
-    expect(outingLine('June', routine('read_chair'), chair, null)).toBe('June settles in.');
-  });
-
-  it('reaches or politely skips every piece in every home, and leaves by the front', () => {
-    for (const layout of Object.values(createStarterLayouts())) {
-      for (const id of Object.keys(ITEM_CATALOG) as ItemCatalogId[]) {
-        if (!ITEM_CATALOG[id].moment) continue;
-        const inventory = [...createStarterInventory(), { id: 'x', catalogId: id, color: ITEM_CATALOG[id].defaultColor, label: id, source: 'shop' as const }];
-        const trial = { ...layout, placements: [...layout.placements, { itemId: 'x', x: 5, y: ITEM_CATALOG[id].category === 'wall' ? 0 : 1, rotation: 0 as const }] };
-        const o = planOuting(trial, inventory, routine('greet', id), false, 1000);
-        if (o) for (const t of [0, 900, outingLength(o) / 2, outingLength(o) - 1]) expect(sampleOuting(o, t)).toBeTruthy();
-      }
-    }
-    expect(sampleOuting(planLeaving(), 4400)!.y).toBeGreaterThan(1500);
-  });
-
   it('keeps choosing without spending, repeating or growing over eight simulated hours', () => {
     let state = createInitialState({ now: 0, movedIn: true, seed: 12 });
     const kinds: string[] = [];

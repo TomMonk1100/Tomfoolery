@@ -341,7 +341,7 @@ export function mountWindowsillGarden(
   let selectedSlot: number | null = null;
   let focusedSlot = 0;
   let statusMessage =
-    'Click a pot to select, then click another to swap · Arrow keys to move · W to water.';
+    'Tap a pot, then another one to swap them. Three can have water.';
   let disposed = false;
 
   const cleanups: Array<() => void> = [];
@@ -688,7 +688,7 @@ export function mountWindowsillGarden(
   const presetBtn = document.createElement('button');
   presetBtn.type = 'button';
   presetBtn.className = 'pl-btn pl-btn-small pl-garden-preset';
-  presetBtn.textContent = 'Skip to preset';
+  presetBtn.textContent = 'Plant it for me';
   listen(presetBtn, 'click', () => {
     if (disposed) return;
     pots = [...BALANCED_PRESET_POTS] as GardenBoxState['pots'];
@@ -792,7 +792,7 @@ export function mountWindowsillGarden(
     const evaluation = evaluateGardenBox(pots, waterSlots);
     const flowerLabels = evaluation.flowers.map((f) => POT_SPECS[f].label);
     summaryHeadlineEl.textContent = `${evaluation.matchedCount}/6 happy · ${evaluation.summary}`;
-    summaryDetailEl.textContent = `Bread Bench herbs: ${
+    summaryDetailEl.textContent = `Herbs: ${
       evaluation.herbs.length > 0 ? evaluation.herbs.join(', ') : 'None'
     } · Kitchen vase flowers: ${flowerLabels.length > 0 ? flowerLabels.join(', ') : 'None'}`;
 

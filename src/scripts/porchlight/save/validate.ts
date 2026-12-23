@@ -1,3 +1,4 @@
+import { WISHES, type WishId } from '../sim/wishes';
 import {
   BACK_HAIR_STYLES,
   BOTTOM_STYLES,
@@ -751,6 +752,9 @@ function validateLife(raw: unknown): LifeState | undefined {
     fabrics,
     porchLight,
     rainEnabled,
+    wish: isRecord(raw.wish) && typeof raw.wish.id === 'string' && raw.wish.id in WISHES && isNonNegInt(raw.wish.done)
+      ? { id: raw.wish.id as WishId, done: raw.wish.done }
+      : defaults.wish,
   };
 }
 

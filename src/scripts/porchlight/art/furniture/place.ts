@@ -26,6 +26,16 @@ export function floorPoint(gx: number, gy: number) {
   return { x: back[0] + (front[0] - back[0]) * v, y: back[1] + (front[1] - back[1]) * v, scale: 0.86 + 0.3 * v };
 }
 
+/** Room pixels back to floor squares. */
+export function gridPoint(x: number, y: number) {
+  let u = 0.5, v = 0.5;
+  for (let i = 0; i < 8; i++) {
+    v = (y - 575 + 40 * u) / (305 + 60 * u);
+    u = (x - 300 + 260 * v) / (1260 + 340 * v);
+  }
+  return { x: u * GRID_COLS, y: v * GRID_ROWS };
+}
+
 /** Whether a piece centred here shows in the picture, clear of Robin, the table and the painted chair. */
 export function showsInPicture(gx: number, gy: number, chairHere = true): boolean {
   const { x, y } = floorPoint(gx, gy);
@@ -112,7 +122,7 @@ const CUPBOARD_SLOTS = [[266, 388], [556, 362]] as const;
 
 /** Free patches of wall. Pieces that share one hang in a column. */
 function wallSpot(x: number, taken: Map<number, number>) {
-  const [key, u, v] = x < 3 ? [0, 138, 452] : x < 4 ? [1, 700, 118] : x < 9 ? [2, 846, 210] : [3, 1466, 408];
+  const [key, u, v] = x < 3 ? [0, 138, 452] : x < 4 ? [1, 726, 336] : x < 9 ? [2, 846, 210] : [3, 1466, 408];
   const n = taken.get(key) ?? 0;
   taken.set(key, n + 1);
   return { x: u, y: v + n * 138 };

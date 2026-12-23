@@ -40,7 +40,6 @@ const KEY_STEP = 0.12;
 const INK_COLOR = '#392c36';
 const EAR_HIGHLIGHT_COLOR = '#ffe8ab';
 const EAR_SHEEN_COLOR = '#fff4d0';
-const CHALLENGE_HINT = 'Try three ears that open without crossing.';
 
 const SHAPE_OPTIONS: readonly { value: LoafShape; label: string }[] = [
   { value: 'round', label: 'Round' },
@@ -1088,11 +1087,11 @@ export function mountBreadBench(root: HTMLElement, hooks: BreadBenchHooks): Brea
 
     const countText = `${strokes.length} / ${MAX_LOAF_STROKES} cuts`;
     const cursorHint = pendingStart
-      ? `Start placed at (${pendingStart[0].toFixed(2)}, ${pendingStart[1].toFixed(2)}) — click end or press Enter (Esc cancels)`
+      ? 'Now tap where the cut ends.'
       : strokes.length >= MAX_LOAF_STROKES
-        ? 'Maximum cuts reached — undo or bake'
-        : `Depth: ${activeDepth} · Cursor (${cursor[0].toFixed(2)}, ${cursor[1].toFixed(2)})`;
-    statusEl.textContent = `${countText} · ${cursorHint} · ${CHALLENGE_HINT}`;
+        ? 'That’s plenty. Time to bake.'
+        : 'Drag across the dough to draw on it.';
+    statusEl.textContent = `${cursorHint} ${countText}.`;
   }
 
   function syncAndRender(): void {

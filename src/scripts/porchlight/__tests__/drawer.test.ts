@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+  ALL_MOTIFS,
+  FIRST_MOTIFS,
   PERSONAL_PLACEHOLDER_LABEL,
   createMotifDesign,
   detectCatReaction,
@@ -30,7 +32,7 @@ describe('Layer D Junk Drawer Tests', () => {
     expect(drawer.placements).toEqual([]);
   });
 
-  it('2. open_drawer unlocks first 3 motifs and populates starter designs; unlock_all_motifs unlocks all 6', () => {
+  it('2. open_drawer turns up the first memes and unlock_all_motifs turns up the rest', () => {
     let state = createInitialState();
     
     // Apply open_drawer command
@@ -40,24 +42,17 @@ describe('Layer D Junk Drawer Tests', () => {
 
     const drawer = state.home.drawer;
     expect(drawer.opened).toBe(true);
-    expect(drawer.unlockedMotifs).toEqual(['buffering', 'emotional_support_loaf', 'meeting_nap']);
-    expect(drawer.designs.length).toBe(3);
-    expect(drawer.designs.map((d) => d.sourceId)).toEqual(['buffering', 'emotional_support_loaf', 'meeting_nap']);
+    expect(drawer.unlockedMotifs).toEqual(FIRST_MOTIFS);
+    expect(drawer.designs.length).toBe(FIRST_MOTIFS.length);
+    expect(drawer.designs.map((d) => d.sourceId)).toEqual(FIRST_MOTIFS);
 
     // Apply unlock_all_motifs command
     const resAll = apply(state, { type: 'unlock_all_motifs', actionId: 'act-2', expectedRevision: state.header.revision, now: 2000 });
     expect(resAll.ok).toBe(true);
     state = resAll.state;
 
-    expect(state.home.drawer.unlockedMotifs).toEqual([
-      'buffering',
-      'emotional_support_loaf',
-      'meeting_nap',
-      'low_battery',
-      'away_2007',
-      'local_cryptid',
-    ]);
-    expect(state.home.drawer.designs.length).toBe(6);
+    expect(state.home.drawer.unlockedMotifs).toEqual(expect.arrayContaining([...ALL_MOTIFS]));
+    expect(state.home.drawer.designs.length).toBe(ALL_MOTIFS.length);
   });
 
   it('3. One cat design placed on all 3 slots with independent overrides and correct cat reaction', () => {
@@ -101,7 +96,7 @@ describe('Layer D Junk Drawer Tests', () => {
     expect(state.home.drawer.placements[1].offsetX).toBe(0);
     expect(state.home.drawer.placements[1].captionOverride).toBeUndefined();
     expect(state.home.drawer.placements[2].offsetX).toBe(0);
-    expect(state.home.drawer.designs[0].caption).toBe('loading thoughts…');
+    expect(state.home.drawer.designs[0].caption).toBe(motifDesign.caption);
 
     // Test clone_design command creates independent copy
     const cloneRes = apply(state, {

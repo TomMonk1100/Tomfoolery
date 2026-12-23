@@ -21,6 +21,7 @@ import {
   UNDO_WINDOW_MS,
   WORK_ORDER_DEF,
 } from './actions';
+import { WISHES, nextWish } from './wishes';
 import {
   ITEM_CATALOG,
   SHOP_ITEM_BY_ID,
@@ -43,7 +44,8 @@ import {
 } from './appearance';
 import {
   ALL_MOTIFS,
-  FIRST_THREE_MOTIFS,
+  FIRST_MOTIFS,
+  revealMotif,
   MAX_DRAWER_DESIGNS,
   MAX_PLACEMENTS,
   clampDesign,
@@ -1077,7 +1079,12 @@ export function apply(state: PorchlightState, command: Command): ApplyResult {
       if (command.shellId !== undefined && !isValidShellId(command.shellId)) {
         return reject(state, 'invalid_command');
       }
-      const syncedAppearance = createDefaultAppearance(command.cardiganColor, presetId);
+      const syncedAppearance = command.appearance
+        ? clampAppearance({ ...command.appearance, customized: true })
+        : createDefaultAppearance(command.cardiganColor, presetId);
+      const drawer = cloneDrawerState(base.home.drawer);
+      drawer.opened = true;
+      for (const id of FIRST_MOTIFS) revealMotif(drawer, base.header.lastSettledAt, id);
       return commit(
         {
           ...base,
@@ -1091,6 +1098,7 @@ export function apply(state: PorchlightState, command: Command): ApplyResult {
           home: {
             ...base.home,
             movedIn: true,
+            drawer,
             shellId: nextShell,
           },
         },
@@ -1484,7 +1492,7 @@ export function apply(state: PorchlightState, command: Command): ApplyResult {
       const drawer = cloneDrawerState(base.home.drawer);
       const newlyUnlocked: MotifId[] = [];
       drawer.opened = true;
-      for (const motifId of FIRST_THREE_MOTIFS) {
+      for (const motifId of FIRST_MOTIFS) {
         if (!drawer.unlockedMotifs.includes(motifId)) {
           drawer.unlockedMotifs.push(motifId);
           newlyUnlocked.push(motifId);
@@ -1521,6 +1529,26 @@ export function apply(state: PorchlightState, command: Command): ApplyResult {
           home: { ...base.home, drawer },
         },
         [{ type: 'drawer_opened', unlockedMotifs: newlyUnlocked }],
+      );
+    }
+
+    case 'grant_wish': {
+      const wish = base.home.life.wish;
+      if (command.wish !== wish.id) return reject(state, 'invalid_command');
+      const life = cloneLifeState(base.home.life);
+      life.wish = nextWish(wish, base.header.seed);
+      const drawer = cloneDrawerState(base.home.drawer);
+      // Every other wish finds a meme, so there is always one more to look forward to.
+      const motifId = life.wish.done % 2 === 0 || life.wish.done === 1 ? revealMotif(drawer, base.header.lastSettledAt) : null;
+      const { coins } = WISHES[wish.id];
+      return commit(
+        {
+          ...base,
+          coins: base.coins + coins,
+          resident: { ...base.resident, meters: { ...base.resident.meters, joy: clampMeter(base.resident.meters.joy + 5) } },
+          home: { ...base.home, life, drawer },
+        },
+        [{ type: 'wish_granted', wish: wish.id, coins, motifId }],
       );
     }
 

@@ -1,3 +1,4 @@
+import { createInitialWish, type WishState } from './wishes';
 import type { LightKeyName } from '../lighting';
 import { ITEM_CATALOG, type ItemCatalogId } from '../room/catalog';
 import { FAMILY_SURPRISES, type RoutineFamily } from '../room/pieces';
@@ -490,6 +491,7 @@ export interface LifeState {
   fabrics: SavedFabricDesign[];
   porchLight: PorchLightChapterState;
   rainEnabled: boolean;
+  wish: WishState;
 }
 
 export function createInitialLifeState(): LifeState {
@@ -528,6 +530,7 @@ export function createInitialLifeState(): LifeState {
       projectedMotifId: null,
     },
     rainEnabled: false,
+    wish: createInitialWish(),
   };
 }
 
@@ -561,5 +564,6 @@ export function cloneLifeState(life: LifeState): LifeState {
     fabrics: life.fabrics.map((f) => ({ ...f })),
     porchLight: { ...life.porchLight },
     rainEnabled: life.rainEnabled,
+    wish: { ...life.wish },
   };
 }

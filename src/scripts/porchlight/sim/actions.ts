@@ -30,7 +30,7 @@ export const UNDO_WINDOW_MS = 5_000;
 
 export const ERRAND_DEF = {
   kind: 'errand' as const,
-  durationMs: 2 * MINUTE_MS,
+  durationMs: 20_000,
   staminaCost: 6,
   fullnessCost: 2,
   coinReward: 6,
@@ -40,7 +40,7 @@ export const ERRAND_DEF = {
 
 export const WORK_ORDER_DEF = {
   kind: 'work_order' as const,
-  durationMs: 25 * MINUTE_MS,
+  durationMs: 3 * MINUTE_MS,
   staminaCost: 20,
   fullnessCost: 8,
   coinReward: 18,
@@ -50,7 +50,7 @@ export const WORK_ORDER_DEF = {
 
 export const PRACTICE_DEF = {
   kind: 'practice' as const,
-  durationMs: 10 * MINUTE_MS,
+  durationMs: MINUTE_MS,
   staminaCost: 12,
   fullnessCost: 4,
   coinReward: 0,
@@ -60,10 +60,10 @@ export const PRACTICE_DEF = {
 
 export const NAP_DEF = {
   kind: 'nap' as const,
-  durationMs: 10 * MINUTE_MS,
+  durationMs: 45_000,
   staminaCost: 0,
   fullnessCost: 0,
-  staminaRestore: 20,
+  staminaRestore: 40,
   coinReward: 0,
   xpReward: 0,
   rewardVersion: 1,

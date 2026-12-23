@@ -291,7 +291,7 @@ export function mountJunkDrawer(root: HTMLElement, hooks: JunkDrawerHooks): Junk
   const galleryTopRow = document.createElement('div');
   galleryTopRow.className = 'pl-drawer-row';
 
-  const revealAllBtn = makeButton('Reveal all 6 motifs');
+  const revealAllBtn = makeButton('Show me every meme');
   listen(revealAllBtn, 'click', () => {
     if (disposed) return;
     void hooks.onUnlockAll();
@@ -299,7 +299,7 @@ export function mountJunkDrawer(root: HTMLElement, hooks: JunkDrawerHooks): Junk
 
   const addOwnLabel = document.createElement('label');
   addOwnLabel.className = 'pl-drawer-btn pl-file-label';
-  addOwnLabel.textContent = 'Add my own';
+  addOwnLabel.textContent = 'Use my own picture';
   const addOwnInput = document.createElement('input');
   addOwnInput.className = 'pl-file-input';
   addOwnInput.type = 'file';
@@ -453,7 +453,7 @@ export function mountJunkDrawer(root: HTMLElement, hooks: JunkDrawerHooks): Junk
   // Saved loaf marks section
   const loavesHeading = document.createElement('p');
   loavesHeading.className = 'pl-drawer-tip';
-  loavesHeading.textContent = 'Saved Bread Bench loaf marks';
+  loavesHeading.textContent = 'Your loaves';
 
   const loavesRow = document.createElement('div');
   loavesRow.className = 'pl-drawer-row';
@@ -462,7 +462,7 @@ export function mountJunkDrawer(root: HTMLElement, hooks: JunkDrawerHooks): Junk
   // Placed surfaces section
   const placedHeading = document.createElement('p');
   placedHeading.className = 'pl-drawer-tip';
-  placedHeading.textContent = 'Placed in the kitchen';
+  placedHeading.textContent = 'In the room';
 
   const placedRow = document.createElement('div');
   placedRow.className = 'pl-drawer-row';
@@ -1110,7 +1110,7 @@ export function mountJunkDrawer(root: HTMLElement, hooks: JunkDrawerHooks): Junk
     if (savedLoaves.length === 0) {
       const noLoaves = document.createElement('p');
       noLoaves.className = 'pl-drawer-tip';
-      noLoaves.textContent = 'Bake a loaf at the Bread Bench to print its score mark.';
+      noLoaves.textContent = 'Bake a loaf and its pattern turns up here.';
       loafButtons.push(noLoaves);
     } else {
       for (const loaf of savedLoaves) {

@@ -1,10 +1,22 @@
-export type MotifId =
-  | 'buffering'
-  | 'emotional_support_loaf'
-  | 'meeting_nap'
-  | 'low_battery'
-  | 'away_2007'
-  | 'local_cryptid';
+/** Our own cat memes: two lines of words, and where each one likes to hang. */
+const MEME_WORDS = {
+  blep: ['forgot what I was', 'blepping about', 'wearable_shirt'],
+  dance_party: ['me when nobody', 'is home', 'wall_frame'],
+  emotional_support_loaf: ['I am', 'bread now', 'wall_frame'],
+  toast_crimes: ['what toast', 'I see no toast', 'fridge_magnet'],
+  judging: ['you’re wearing', 'that?', 'wall_frame'],
+  buffering: ['one thought', 'still loading', 'wearable_shirt'],
+  meeting_nap: ['this could have', 'been a nap', 'fridge_magnet'],
+  low_battery: ['worked one', 'entire minute', 'wearable_shirt'],
+  if_it_fits: ['you bought me', 'a box! thanks', 'wall_frame'],
+  zoomies: ['3 A.M.?', 'time to go FAST', 'wall_frame'],
+  local_cryptid: ['you saw', 'nothing', 'wall_frame'],
+  away_2007: ['too cool', 'for the litter box', 'wearable_shirt'],
+  long_cat: ['I asked for', 'a little snack', 'wall_frame'],
+  scream: ['it is 5:01', 'dinner was at 5', 'fridge_magnet'],
+} as const;
+
+export type MotifId = keyof typeof MEME_WORDS;
 
 export type DesignSourceKind = 'motif' | 'loaf_mark' | 'personal_image';
 export type DesignSurfaceKind = 'sticker' | 'fabric' | 'paper';
@@ -58,6 +70,8 @@ export interface DrawerState {
 
 export interface MotifMeta {
   id: MotifId;
+  top: string;
+  bottom: string;
   title: string;
   defaultCaption: string;
   suggestedSlot: PlacementSlot;
@@ -65,20 +79,10 @@ export interface MotifMeta {
   unlockHint: string;
 }
 
-export const FIRST_THREE_MOTIFS: readonly MotifId[] = [
-  'buffering',
-  'emotional_support_loaf',
-  'meeting_nap',
-];
+/** In every home from the start. The rest turn up as wishes come true. */
+export const FIRST_MOTIFS: readonly MotifId[] = ['blep', 'dance_party', 'emotional_support_loaf', 'toast_crimes', 'judging'];
 
-export const ALL_MOTIFS: readonly MotifId[] = [
-  'buffering',
-  'emotional_support_loaf',
-  'meeting_nap',
-  'low_battery',
-  'away_2007',
-  'local_cryptid',
-];
+export const ALL_MOTIFS = Object.keys(MEME_WORDS) as readonly MotifId[];
 
 export const DESIGN_SOURCE_KINDS: readonly DesignSourceKind[] = ['motif', 'loaf_mark', 'personal_image'];
 export const DESIGN_SURFACE_KINDS: readonly DesignSurfaceKind[] = ['sticker', 'fabric', 'paper'];
@@ -90,58 +94,29 @@ export const MAX_CAPTION_LENGTH = 48;
 export const MAX_DRAWER_DESIGNS = 48;
 export const MAX_PLACEMENTS = 12;
 
-export const MOTIF_CATALOG: Record<MotifId, MotifMeta> = {
-  buffering: {
-    id: 'buffering',
-    title: 'Buffering',
-    defaultCaption: 'loading thoughts…',
-    suggestedSlot: 'wearable_shirt',
-    suggestedSurface: 'fabric',
-    unlockHint: 'Found when you open the Junk Drawer.',
-  },
-  emotional_support_loaf: {
-    id: 'emotional_support_loaf',
-    title: 'Emotional support loaf',
-    defaultCaption: 'emotional support loaf',
-    suggestedSlot: 'wall_frame',
-    suggestedSurface: 'paper',
-    unlockHint: 'Found when you open the Junk Drawer.',
-  },
-  meeting_nap: {
-    id: 'meeting_nap',
-    title: 'This meeting could have been a nap',
-    defaultCaption: 'could have been a nap',
-    suggestedSlot: 'fridge_magnet',
-    suggestedSurface: 'sticker',
-    unlockHint: 'Found when you open the Junk Drawer.',
-  },
-  low_battery: {
-    id: 'low_battery',
-    title: 'Low battery',
-    defaultCaption: 'one red bar left',
-    suggestedSlot: 'wearable_shirt',
-    suggestedSurface: 'fabric',
-    unlockHint: 'Revealed after an errand or from the drawer.',
-  },
-  away_2007: {
-    id: 'away_2007',
-    title: 'Away since 2007',
-    defaultCaption: 'brb making tea',
-    suggestedSlot: 'fridge_magnet',
-    suggestedSurface: 'paper',
-    unlockHint: 'Revealed after an errand or from the drawer.',
-  },
-  local_cryptid: {
-    id: 'local_cryptid',
-    title: 'Local cryptid',
-    defaultCaption: 'quilt sighting',
-    suggestedSlot: 'wall_frame',
-    suggestedSurface: 'paper',
-    unlockHint: 'Revealed after an errand or from the drawer.',
-  },
-};
+export const MOTIF_CATALOG = Object.fromEntries(ALL_MOTIFS.map((id): [MotifId, MotifMeta] => {
+  const [top, bottom, slot] = MEME_WORDS[id];
+  return [id, {
+    id, top, bottom,
+    title: `${top} ${bottom}`,
+    defaultCaption: `${top} ${bottom}`,
+    suggestedSlot: slot,
+    suggestedSurface: slot === 'wearable_shirt' ? 'fabric' : slot === 'wall_frame' ? 'paper' : 'sticker',
+    unlockHint: FIRST_MOTIFS.includes(id) ? 'Yours from the start.' : 'Make a wish come true to find it.',
+  }];
+})) as Record<MotifId, MotifMeta>;
 
 export const PERSONAL_PLACEHOLDER_LABEL = 'Personal art placeholder' as const;
+
+/** Turns up the next meme nobody has seen yet. Changes the drawer it is given. */
+export function revealMotif(drawer: DrawerState, now: number, id = ALL_MOTIFS.find((m) => !drawer.unlockedMotifs.includes(m))): MotifId | null {
+  if (!id) return null;
+  if (!drawer.unlockedMotifs.includes(id)) drawer.unlockedMotifs.push(id);
+  if (drawer.designs.length < MAX_DRAWER_DESIGNS && !drawer.designs.some((d) => d.sourceKind === 'motif' && d.sourceId === id)) {
+    drawer.designs.push(createMotifDesign(id, `motif-${id}`, now));
+  }
+  return id;
+}
 
 export function createInitialDrawerState(): DrawerState {
   // New homes start quiet: zero pre-placed jokes or unlocked clutter.

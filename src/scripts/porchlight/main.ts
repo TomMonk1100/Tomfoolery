@@ -1,20 +1,13 @@
 import { Container, Sprite, Texture, Ticker, WebGLRenderer } from 'pixi.js';
 import { createPorchlightAudio } from './audio';
-import { frame } from './composition';
+import { createCast, sizeAt, type SceneName } from './cast';
+import { frame, ROOM } from './composition';
 import { resolveFixture, resolveLiveLight, type LightState, type Point, type PropOffsets } from './lighting';
-import {
-  CYCLE_SECONDS,
-  REST_POSE,
-  STILL_POSES,
-  poseChanged,
-  sampleMotion,
-  type MotionPose,
-  type StillPoseId,
-} from './motion';
+import { CYCLE_SECONDS, sampleMotion } from './motion';
 import { composeDesignCanvas, DesignTextureCache } from './art/motifs';
-import { breadAlone } from './art/breadAndArms';
-import { WALKER_BOX, outingLine, paintResidentAway, planLeaving, planOuting, sampleOuting, type Outing, type Whereabouts } from './art/outing';
+import { floorPoint, gridPoint } from './art/furniture/place';
 import { EXTRA_PLATE_CENTER } from './art/table';
+import { createOverlay } from './overlay';
 import { createIndexedDBBlobStore, createMemoryBlobStore, type BlobStore, type BlobUsage, type StoredBlobRecord } from './save/blobs';
 import { createBrowserChannel, createBrowserLocks } from './save/bus';
 import { parseArtworkBackup, parseSaveExport, serializeArtworkBackup, serializeSave } from './save/export';
@@ -22,58 +15,45 @@ import { createIndexedDBBackend, createMemoryBackend, type StorageBackend } from
 import { MAX_PERSONAL_SOURCES, MAX_PERSONAL_TOTAL_BYTES } from './save/media';
 import { STORAGE_LABEL_TEMP, type SaveStatus } from './save/store';
 import { createTabCoordinator, isQuietMode, type TabCoordinator, type TabRole } from './save/tabs';
-import { sampleUnit } from './sim/rng';
 import { createSystemClock } from './sim/clock';
 import { dressedFor, type AppearanceRecipe } from './sim/appearance';
-import { detectCatReaction, type DrawerState } from './sim/drawer';
-import type { PetState, RoutineKind } from './sim/life';
-import type {
-  ActivityMode,
-  CardiganColor,
-  ChairSpot,
-  ExtraPlateState,
-  HomeShellId,
-  LoafRecipe,
-  PorchlightState,
-  PresetId,
-  PresentationEvent,
-  TradeId,
-} from './sim/types';
-import {
-  buildPlanes,
-  paintPlane,
-  planes,
-  repaintAnimated,
-  repaintCardigan,
-  repaintDecor,
-  repaintLighting,
-  repaintLoaf,
-  repaintResident,
-  repaintShellAndWork,
-  repaintTable,
-  settledPet,
-  type PaintedLayer,
-  type PlaneId,
-  type SceneDecor,
-  type SceneRoomContext,
-} from './scene';
+import { MOTIF_CATALOG, type DrawerState } from './sim/drawer';
+import { WISHES, type WishId } from './sim/wishes';
+import type { ChairSpot, Command, PorchlightState, RejectionReason } from './sim/types';
+import { buildPlanes, paintPlane, POSTER, repaint, type PaintedLayer, type PlaneId, type SceneContext } from './scene';
 import { residentLine, returnLine } from './room/describe';
-import { mountPorchlightUI, type PorchlightUIHandle } from './ui';
+import { mountPorchlightUI, type CommandBody, type PorchlightUIHandle, type SendResult } from './ui';
 
-const FRAME_MS = 1000 / 15; // Throttled quiet study cadence (15 fps max, 0 during still holds)
+const FRAME_MS = 1000 / 14;
+const LIVELY_MS = 1000 / 30;
 const SIM_TICK_MS = 1000;
 const CONTEXT_WAIT_MS = 2500;
-const WALK_FRAME_MS = 1000 / 30;
-const FIRST_ROUTINE_MS = 70_000;
-const ROUTINE_GAP_MS = 5 * 60_000;
-const ROUTINE_SPREAD_MS = 3 * 60_000;
-const LOAF_BOX = { x: 425, y: 280, width: 475, height: 320 };
 const LIGHT_STEP_MS = 10 * 60_000;
 const CHANNEL_NAME = 'tomfoolery-porchlight';
 
 const CHAIR_SPOT_OFFSETS: Record<ChairSpot, Point> = {
   window: { x: 0, y: 0 },
   hearth: { x: -168, y: 12 },
+};
+
+/** What each command does toward a wish. */
+const WISH_FOR: Partial<Record<Command['type'], WishId>> = {
+  eat_free_toast: 'toast', eat_favorite_meal: 'stew', play_together: 'dance', pet_companion: 'pat', update_appearance: 'look',
+  buy_item: 'decorate', commit_room_layout: 'decorate', recolor_item: 'decorate', start_errand: 'work', start_work_order: 'work',
+  start_practice: 'work', start_nap: 'nap', bake_loaf: 'bake', update_garden: 'water',
+};
+const SCENE_FOR: Partial<Record<Command['type'], SceneName>> = {
+  eat_free_toast: 'toast', eat_favorite_meal: 'stew', play_together: 'play', pet_companion: 'pat', update_appearance: 'look',
+  bake_loaf: 'baked', switch_shell: 'home', undo_activity: 'undo', update_garden: 'garden', save_tune: 'tune',
+};
+/** Commands that change nothing anyone should be told about. */
+const QUIET = new Set<Command['type']>(['grant_wish', 'open_drawer', 'save_mirror_draft', 'discard_mirror_draft', 'switch_trade', 'commit_room_layout', 'step_routine']);
+const REFUSED: Partial<Record<RejectionReason, string>> = {
+  slot_busy: 'They’re busy with something. Let that finish first.',
+  insufficient_coins: 'Not enough coins yet. A quick job or a wish will fix that.',
+  insufficient_stamina: 'Too sleepy for that. Try a nap.',
+  insufficient_fullness: 'Too hungry for that. Toast is free.',
+  undo_expired: 'Too late to undo that one.',
 };
 
 function parseOffset(param: string | null): Point | undefined {
@@ -119,34 +99,21 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     mug: parseOffset(params?.get('moveMug') ?? null),
   };
 
-  const poseParam = params?.get('pose')?.toLowerCase() as StillPoseId | undefined;
-  const initialStill: StillPoseId | null = poseParam && poseParam in STILL_POSES ? poseParam : null;
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const startPaused = Boolean(params?.has('paused')) || Boolean(initialStill) || prefersReduced;
-
-  let activeStill: StillPoseId | null = initialStill ?? (startPaused ? 'rest' : null);
-  let playing = !startPaused;
-  let studyTime = activeStill ? STILL_POSES[activeStill].time : 0;
-  let currentPose: MotionPose = activeStill ? { ...STILL_POSES[activeStill].pose } : { ...REST_POSE };
-  let activeCardigan: CardiganColor = 'mesquite';
-  let activeChairSpot: ChairSpot = 'window';
-  let activeLoafKey = '';
-  let activeLoaf: LoafRecipe | null = null;
-  let activePlateKey = '';
-  let activeExtraPlate: ExtraPlateState | null = null;
-  let activeAppearanceKey = '';
-  let activeAppearance: AppearanceRecipe | null = null;
-  let activeDecorKey = '';
-  let activeDecor: SceneDecor | null = null;
-  let activeShellKey = 'mesquite_cottage::';
-  let activeShellId: HomeShellId = 'mesquite_cottage';
-  let activePet: PetState | null = null;
-  let activeRainEnabled = false;
+  const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  let playing = !params?.has('paused') && !prefersReduced;
   let activeReducedMotion = false;
+  let studyTime = 0;
+  let sway = 0;
+  let activeChairSpot: ChairSpot = 'window';
+  let activeRoomKey = '';
+  let activeDecorKey = '';
+  let activeLookKey = '';
+  let activeLoafKey = '';
+  let activePlateKey = '';
+  let decor: { wallArt: CanvasImageSource | null; fridgeArt: CanvasImageSource | null; shirtArt: CanvasImageSource | null } = { wallArt: null, fridgeArt: null, shirtArt: null };
   let rainTime = 0;
+  let lookAt = 968;
+  let trying: AppearanceRecipe | null = null;
   let hidePersonalArt = Boolean(params?.has('hideArt'));
   let blobUsage: BlobUsage = {
     count: 0,
@@ -159,11 +126,13 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
   let rafId = 0;
   let simTimerId = 0;
   let lastTick = 0;
-  let lastPaint = 0;
+  let bank = 0;
   let lastSimTickAt = 0;
   let disposed = false;
   let isGuest = false;
   let storageFallbackStatus: SaveStatus | null = null;
+  let seen: PorchlightState | null = null;
+  let granting = 0;
 
   const clock = createSystemClock();
   const viewId = makeActionId('view');
@@ -226,35 +195,26 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     }
   }
 
-  function buildSceneDecor(state: PorchlightState): SceneDecor | null {
-    const drawer: DrawerState = state.home.drawer;
-    if (drawer.placements.length === 0) return null;
+  function hangArt(drawer: DrawerState, state: PorchlightState) {
     const loafLookup = (id: string) =>
       state.history.savedLoaves.find((l) => l.id === id) ??
       (state.home.latestLoaf?.id === id ? state.home.latestLoaf : null);
-    const imageLookup = (id: string) => decodedImages.get(id) ?? null;
-
-    let wallArt: CanvasImageSource | null = null;
-    let fridgeArt: CanvasImageSource | null = null;
-    let wearableArt: CanvasImageSource | null = null;
+    const next: typeof decor = { wallArt: null, fridgeArt: null, shirtArt: null };
     for (const p of drawer.placements) {
       const design = drawer.designs.find((d) => d.id === p.designId);
       if (!design) continue;
-      const canvas = composeDesignCanvas(design, {
-        width: p.slot === 'wall_frame' ? 105 : 64,
-        height: p.slot === 'wall_frame' ? 98 : 64,
+      const wall = p.slot === 'wall_frame';
+      const art = composeDesignCanvas(design, {
+        width: wall ? 236 : 160,
+        height: wall ? 268 : 160,
         placement: p,
         hidePersonalArt,
         loafLookup,
-        imageLookup,
+        imageLookup: (id) => decodedImages.get(id) ?? null,
       });
-      if (p.slot === 'wall_frame') wallArt = canvas;
-      else if (p.slot === 'fridge_magnet') fridgeArt = canvas;
-      else if (p.slot === 'wearable_shirt') wearableArt = canvas;
+      next[wall ? 'wallArt' : p.slot === 'fridge_magnet' ? 'fridgeArt' : 'shirtArt'] = art;
     }
-    const catReaction = detectCatReaction(drawer);
-    if (!wallArt && !fridgeArt && !wearableArt && !catReaction) return null;
-    return { wallArt, fridgeArt, wearableArt, catReaction };
+    return next;
   }
 
   let channel = createBrowserChannel(CHANNEL_NAME);
@@ -303,175 +263,26 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
   let pictureLost = false;
   let layers: PaintedLayer[] = [];
   try {
-    layers = buildPlanes(
-      light,
-      props,
-      currentPose,
-      activeCardigan,
-      activeLoaf,
-      activeExtraPlate,
-      activeAppearance,
-      activeDecor,
-    ).map(paintPlane);
+    layers = buildPlanes({ light, props, shellId: 'mesquite_cottage' }).map(paintPlane);
   } catch (error) {
     console.warn('Porchlight picture', error);
     pictureLost = true;
   }
   let lostTimer = 0;
-  const spriteById = new Map<PlaneId, Sprite>();
-  // The resident away from the table: one small plane that walks between the others.
-  let outing: Outing | null = null;
-  let outingMs = 0;
-  let who: Whereabouts | null = null;
-  let gone = false;
-  let walker: { surface: HTMLCanvasElement; loaf: HTMLCanvasElement; sprite: Sprite | null; loafSprite: Sprite | null } | null = null;
   let relightFrame = 0;
-  let outingBank = 0;
-  let activeAway = false;
   let synced = false;
-  let movedKey = '';
-  let idleMs = 0;
-  let nextRoutineMs = Number(params?.get('routineAfter')) || FIRST_ROUTINE_MS;
-  const forcedRoutine = (params?.get('routine') ?? undefined) as RoutineKind | undefined;
-  let sceneLine = '';
-  let steppingRoutine = false;
+  const spriteById = new Map<PlaneId, Sprite>();
+  const actorSprites: { me: Sprite | null; cat: Sprite | null } = { me: null, cat: null };
 
-  function away() {
-    return who !== null || gone;
-  }
-
-  function paintWalker() {
-    if (pictureLost || !away()) return;
-    if (!walker) {
-      const surface = document.createElement('canvas');
-      surface.width = WALKER_BOX.width;
-      surface.height = WALKER_BOX.height;
-      const loaf = document.createElement('canvas');
-      loaf.width = LOAF_BOX.width;
-      loaf.height = LOAF_BOX.height;
-      walker = { surface, loaf, sprite: null, loafSprite: null };
-    }
-    const w = walker;
-    const loafCtx = w.loaf.getContext('2d')!;
-    if (w.loaf.dataset.key !== activeLoafKey) {
-      w.loaf.dataset.key = activeLoafKey;
-      loafCtx.setTransform(1, 0, 0, 1, 0, 0);
-      loafCtx.clearRect(0, 0, LOAF_BOX.width, LOAF_BOX.height);
-      loafCtx.translate(-LOAF_BOX.x, -LOAF_BOX.y);
-      breadAlone(loafCtx, activeLoaf);
-      w.loafSprite?.texture.source.update();
-    }
-    if (who) {
-      const st = activeCoordinator().getState();
-      const ctx = w.surface.getContext('2d')!;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, WALKER_BOX.width, WALKER_BOX.height);
-      paintResidentAway(ctx, who, dressedFor(st.resident.appearance, st.activity?.kind), light, {
-        layout: st.home.layouts[activeShellId],
-        inventory: st.home.inventory,
-      });
-      w.sprite?.texture.source.update();
-    }
-    if (renderer && !w.sprite) {
-      w.sprite = new Sprite(Texture.from(w.surface, true));
-      w.loafSprite = new Sprite(Texture.from(w.loaf, true));
-      stage.addChild(w.sprite, w.loafSprite);
-    }
-  }
-
-  /** Stacking order for this frame, back to front. */
-  function order(): (PlaneId | 'walker' | 'loaf')[] {
-    const ids: (PlaneId | 'walker' | 'loaf')[] = layers.map((l) => l.id);
-    if (!away()) return ids;
-    ids.splice(ids.indexOf('armsAndBread'), 1, 'loaf');
-    ids.splice(ids.indexOf('robin'), 1);
-    if (who) {
-      const after = who.depth === 'front' ? 'furnitureFront' : who.depth === 'middle' ? 'cat' : 'furnitureBack';
-      ids.splice(ids.indexOf(after) + 1, 0, 'walker');
-    }
-    return ids;
-  }
-
-  function setWhereabouts(next: Whereabouts | null, isGone = false) {
-    const moved = !who || !next || next.x !== who.x || next.y !== who.y || next.pose !== who.pose || next.walkPhase !== who.walkPhase;
-    if (!moved && gone === isGone) return;
-    if (!next && !who && gone === isGone) return;
-    who = next;
-    gone = isGone;
-    paintWalker();
-    draw();
-  }
-
-  function endOuting() {
-    outing = null;
-    outingMs = 0;
-    root.setAttribute('aria-label', residentLine(activeCoordinator().getState()));
-    setWhereabouts(null, isAwayJob(activeCoordinator().getState()));
-  }
-
-  function advanceOuting(ms: number, still = false) {
-    if (!outing) return;
-    outingMs += ms;
-    const next = sampleOuting(outing, outingMs, still);
-    if (!next) endOuting();
-    else if (outing.itemId === 'door' && next.arrived) {
-      outing = null;
-      setWhereabouts(null, true);
-    } else setWhereabouts(next);
-  }
-
-  const isAwayJob = (st: PorchlightState) =>
-    Boolean(st.activity) && (st.activity!.kind === 'nap' || (st.activity!.mode ?? 'away') === 'away');
-
-  /** Lets the resident decide something for themself, a few minutes apart. */
-  async function maybeRoutine(visibleMs: number) {
-    const coord = activeCoordinator();
-    const st = coord.getState();
-    const still = !playing && (activeReducedMotion || prefersReduced);
-    if (outing && still) advanceOuting(visibleMs, true);
-    if ((!playing && !still) || st.activity || outing || steppingRoutine || !(st.home.movedIn || isGuest) || coord.getRole() !== 'writer') return;
-    idleMs += visibleMs;
-    if (idleMs < nextRoutineMs) return;
-    idleMs = 0;
-    steppingRoutine = true;
-    try {
-      const res = await coord.commit({ type: 'step_routine', actionId: makeActionId('routine'), now: clock.now(), lightKey: light.key, forcedKind: forcedRoutine });
-      if (disposed || !res.ok) return;
-      const routine = res.state.home.life.currentRoutine;
-      if (!routine) return;
-      const spread = sampleUnit(res.state.header.seed, res.state.header.revision).value;
-      nextRoutineMs = ROUTINE_GAP_MS + spread * ROUTINE_SPREAD_MS;
-      const pet = activePet;
-      const taken = pet && pet.status !== 'just_us' && pet.favoriteSpot === 'window_chair' ? pet.name : null;
-      const layout = res.state.home.layouts[res.state.home.shellId];
-      const stayMs = 40_000 + spread * 35_000;
-      outing = planOuting(layout, res.state.home.inventory, routine, Boolean(taken), stayMs, CHAIR_SPOT_OFFSETS[activeChairSpot]);
-      outingMs = 0;
-      const at = layout.placements.find((p) => p.itemId === outing?.itemId);
-      sceneLine = outingLine(res.state.resident.name, routine, at, taken);
-      ui?.announce(sceneLine);
-      root.setAttribute('aria-label', sceneLine);
-      if (outing && still) advanceOuting(0, true);
-      else if (!outing && playing) studyTime = routine.kind === 'check_loaf' || routine.kind === 'use_table' ? 20.3 : 8.3;
-    } finally {
-      steppingRoutine = false;
-    }
-  }
+  const overlay = createOverlay(root);
+  const cast = createCast({ say: (...args) => overlay.say(...args), pop: (...args) => overlay.pop(...args) });
+  const still = () => !playing;
 
   const observer = new ResizeObserver(() => {
-    if (!disposed && !signal.aborted) {
-      requestAnimationFrame(draw);
-    }
+    if (!disposed && !signal.aborted) requestAnimationFrame(draw);
   });
-
-  // Wire optional DOM controls inside #porchlight-controls (no error if absent).
-  const controlsRoot = document.getElementById('porchlight-controls');
   const hudRoot = document.getElementById('porchlight-hud');
-  const toggleBtn = controlsRoot?.querySelector<HTMLButtonElement>('[data-porchlight-toggle]') ?? null;
-  const deskBtn = controlsRoot?.querySelector<HTMLButtonElement>('[data-porchlight-desk]') ?? null;
-  const poseBtns = controlsRoot
-    ? Array.from(controlsRoot.querySelectorAll<HTMLButtonElement>('[data-porchlight-pose]'))
-    : [];
+  const quietBtn = document.querySelector<HTMLButtonElement>('[data-porchlight-desk]');
 
   // Opt in during route checks. Count listeners, never stop a sitewide ticker.
   const checking = Boolean(params?.has('porchlightCheck'));
@@ -483,111 +294,79 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     }
   }
 
-  function syncSceneFromState(nextState: PorchlightState) {
-    let needsDraw = false;
-    const nextLoaf = nextState.home.latestLoaf;
-    const nextLoafKey = nextLoaf
-      ? `${nextLoaf.id}:${nextLoaf.bakedAt}:${nextLoaf.shape}:${nextLoaf.doughColor}:${nextLoaf.bakeColor}:${nextLoaf.strokes.length}`
-      : '';
-    const nextPlate = nextState.home.extraPlate;
-    const nextPlateKey = nextPlate
-      ? `${nextPlate.loafId}:${nextPlate.outcome}:${nextPlate.resolvedAt}`
-      : '';
-    const sceneLabel = outing && sceneLine ? sceneLine : residentLine(nextState);
-    if (root.getAttribute('aria-label') !== sceneLabel) root.setAttribute('aria-label', sceneLabel);
+  function contextFor(state: PorchlightState): SceneContext {
+    const { home } = state, { life } = home;
+    return {
+      light, props, shellId: home.shellId, layout: home.layouts[home.shellId], inventory: home.inventory,
+      loaf: home.latestLoaf, extraPlate: home.extraPlate, wallArt: decor.wallArt, fridgeArt: decor.fridgeArt,
+      vaseBloom: life.garden.blooms.find((b) => b.id === life.garden.vaseBloomId) ?? null,
+      porchLight: life.porchLight, rain: life.rainEnabled, rainTime, sway, still: still(),
+    };
+  }
+
+  function refresh(state: PorchlightState, ids?: readonly PlaneId[], only: readonly PaintedLayer[] = layers) {
     if (pictureLost) return;
-    const nextAppearance = dressedFor(nextState.resident.appearance, nextState.activity?.kind);
-    const nextAppearanceKey = nextAppearance.customized
-      ? JSON.stringify(nextAppearance)
-      : '';
-    const nextDecorKey = `${hidePersonalArt ? 1 : 0}:${JSON.stringify(nextState.home.drawer.placements)}:${nextState.home.drawer.designs.map((d) => `${d.id}:${d.revision}`).join(',')}`;
+    for (const id of repaint(only, contextFor(state), ids)) spriteById.get(id)?.texture.source.update();
+  }
 
-    // Sync audio setting strictly (starts muted, unlocked only on explicit toggle)
-    const canAudio = activeCoordinator().canPlaySound() && nextState.settings.soundEnabled;
-    if (audio.isEnabled() !== canAudio) {
-      audio.setEnabled(canAudio);
-    }
-    audio.setRain(canAudio && nextState.home.life.rainEnabled);
-    activeRainEnabled = nextState.home.life.rainEnabled;
-    if (nextState.settings.reducedMotion !== activeReducedMotion) {
-      activeReducedMotion = nextState.settings.reducedMotion;
-      if (activeReducedMotion && playing) hold('rest');
-      else if (!activeReducedMotion && !playing && activeStill === 'rest' && !prefersReduced) onToggle();
-    }
+  function dress(state: PorchlightState) {
+    cast.setLook(trying ?? dressedFor(state.resident.appearance, state.activity?.kind), decor.shirtArt);
+  }
 
-    // Live / held lighting without moving camera
-    const nextOverride = nextState.settings.lightOverride;
-    const nextLightKey = lightKeyFor(nextOverride);
+  function syncSceneFromState(state: PorchlightState) {
+    const { home, settings } = state, { life } = home;
+    root.setAttribute('aria-label', residentLine(state));
+
+    // Sound starts muted, and only an explicit choice turns it on.
+    const canAudio = activeCoordinator().canPlaySound() && settings.soundEnabled;
+    if (audio.isEnabled() !== canAudio) audio.setEnabled(canAudio);
+    audio.setRain(canAudio && life.rainEnabled);
+    if (settings.reducedMotion !== activeReducedMotion) {
+      activeReducedMotion = settings.reducedMotion;
+      setPlaying(!activeReducedMotion && !prefersReduced);
+    }
+    cast.setPet(life.pet);
+    cast.setJob(state.activity, synced);
+    if (pictureLost) return;
+
+    const dirty = new Set<PlaneId>();
+    const decorKey = `${hidePersonalArt ? 1 : 0}:${JSON.stringify(home.drawer.placements)}:${home.drawer.designs.map((d) => `${d.id}:${d.revision}`).join(',')}`;
+    if (decorKey !== activeDecorKey) {
+      activeDecorKey = decorKey;
+      decor = hangArt(home.drawer, state);
+      activeLookKey = '';
+      dirty.add('furnitureBack').add('cupboard');
+    }
+    const lookKey = JSON.stringify([state.resident.appearance, state.activity?.kind, trying]);
+    if (lookKey !== activeLookKey) {
+      activeLookKey = lookKey;
+      dress(state);
+    }
+    const layout = home.layouts[home.shellId];
+    const roomKey = JSON.stringify([home.shellId, layout.placements, home.inventory.map((i) => i.color), life.garden.vaseBloomId, life.porchLight, life.rainEnabled]);
+    if (roomKey !== activeRoomKey) {
+      activeRoomKey = roomKey;
+      for (const id of ['room', 'furnitureBack', 'chair', 'furnitureFront', 'atmosphere'] as const) dirty.add(id);
+    }
+    const loafKey = home.latestLoaf ? `${home.latestLoaf.id}:${home.latestLoaf.bakedAt}` : '';
+    if (loafKey !== activeLoafKey) {
+      activeLoafKey = loafKey;
+      dirty.add('loaf');
+    }
+    const plateKey = home.extraPlate ? `${home.extraPlate.loafId}:${home.extraPlate.resolvedAt}` : '';
+    if (plateKey !== activePlateKey) {
+      activePlateKey = plateKey;
+      dirty.add('table');
+    }
+    activeChairSpot = home.chairSpot;
+
     // Something changed while the light was still crossing the room: repaint it whole.
     if (relightFrame) activeLightKey = '';
-    const nextActiveWork =
-      nextState.activity && nextState.activity.kind !== 'nap'
-        ? { trade: nextState.activity.trade, mode: nextState.activity.mode ?? 'away' }
-        : null;
-    const nextLayout = nextState.home.layouts[nextState.home.shellId];
-    const activeBloom = nextState.home.life.garden.vaseBloomId
-      ? nextState.home.life.garden.blooms.find(
-          (b) => b.id === nextState.home.life.garden.vaseBloomId,
-        ) ?? null
-      : null;
-    const roomCtx: SceneRoomContext = {
-      shellId: nextState.home.shellId,
-      layout: nextLayout,
-      inventory: nextState.home.inventory,
-      activeWork: nextActiveWork,
-      life: {
-        pet: nextState.home.life.pet,
-        vaseBloom: activeBloom,
-        porchLight: nextState.home.life.porchLight,
-        rainEnabled: nextState.home.life.rainEnabled,
-        rainTime,
-        reducedMotion: nextState.settings.reducedMotion,
-      },
-    };
-
-    if (nextDecorKey !== activeDecorKey) {
-      activeDecorKey = nextDecorKey;
-      activeDecor = buildSceneDecor(nextState);
-      const decorAppearance = nextAppearance.customized ? nextAppearance : null;
-      const dirty = repaintDecor(
-        layers,
-        light,
-        currentPose,
-        nextState.resident.cardiganColor,
-        nextLoaf,
-        decorAppearance,
-        activeDecor,
-        roomCtx,
-      );
-      if (renderer) {
-        for (const id of dirty) {
-          spriteById.get(id)?.texture.source.update();
-        }
-      }
-      needsDraw = true;
-    }
-
+    const nextLightKey = lightKeyFor(settings.lightOverride);
     if (nextLightKey !== activeLightKey) {
       const drifting = synced && activeLightKey.startsWith('auto:') && nextLightKey.startsWith('auto:');
       activeLightKey = nextLightKey;
-      light = lightFor(nextOverride);
-      const relight = (batch: PaintedLayer[]) => {
-        const dirty = repaintLighting(
-          batch,
-          light,
-          props,
-          currentPose,
-          nextState.resident.cardiganColor,
-          nextLoaf,
-          nextPlate,
-          nextAppearance.customized ? nextAppearance : null,
-          activeDecor,
-          roomCtx,
-        );
-        if (renderer) {
-          for (const id of dirty) spriteById.get(id)?.texture.source.update();
-        }
-      };
+      light = lightFor(settings.lightOverride);
       cancelAnimationFrame(relightFrame);
       relightFrame = 0;
       if (drifting) {
@@ -596,129 +375,41 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
         const step = () => {
           relightFrame = 0;
           if (disposed) return;
-          relight(waiting.splice(0, 1));
+          refresh(activeCoordinator().getState(), undefined, waiting.splice(0, 1));
           draw();
           if (waiting.length) relightFrame = requestAnimationFrame(step);
         };
         relightFrame = requestAnimationFrame(step);
       } else {
-        relight(layers);
-        needsDraw = true;
+        refresh(state);
+        dirty.clear();
       }
     }
-
-    const itemColors = new Map(nextState.home.inventory.map((i) => [i.id, i.color]));
-    const extrasKey = nextLayout.placements
-      .map((p) => `${p.itemId}:${itemColors.get(p.itemId) ?? ''}:${p.x},${p.y},${p.rotation},${p.parentId ?? ''}`)
-      .join('|');
-    const lifeKey = `${nextState.home.life.pet.status}:${nextState.home.life.pet.species}:${nextState.home.life.pet.coat}:${nextState.home.life.pet.collarColor}:${nextState.home.life.pet.temperament}:${nextState.home.life.pet.favoriteSpot}|${activeBloom?.id ?? ''}|${nextState.home.life.porchLight.unlocked ? 1 : 0}:${nextState.home.life.porchLight.projectedMotifId ?? ''}|${nextState.home.life.rainEnabled ? 1 : 0}:${nextState.settings.reducedMotion ? 1 : 0}`;
-    const nextShellKey = `${nextState.home.shellId}:${nextActiveWork ? `${nextActiveWork.trade}/${nextActiveWork.mode}` : ''}:${extrasKey}:${lifeKey}`;
-    if (nextShellKey !== activeShellKey) {
-      activeShellKey = nextShellKey;
-      activeShellId = nextState.home.shellId;
-      activePet = settledPet(roomCtx);
-      const dirty = repaintShellAndWork(layers, light, activeDecor, roomCtx, currentPose);
-      if (renderer) {
-        for (const id of dirty) {
-          spriteById.get(id)?.texture.source.update();
-        }
-      }
-      needsDraw = true;
-    }
-
-    const nextCardigan = nextState.resident.cardiganColor;
-    if (nextAppearanceKey !== activeAppearanceKey) {
-      activeAppearance = nextAppearance.customized ? nextAppearance : null;
-      activeAppearanceKey = nextAppearanceKey;
-      activeCardigan = nextCardigan;
-      activeLoaf = nextLoaf;
-      activeLoafKey = nextLoafKey;
-      const dirty = repaintResident(
-        layers,
-        currentPose,
-        activeCardigan,
-        activeLoaf,
-        activeAppearance,
-        light,
-        activeDecor?.wearableArt,
-      );
-      if (renderer) {
-        for (const id of dirty) {
-          spriteById.get(id)?.texture.source.update();
-        }
-      }
-      needsDraw = true;
-    } else if (nextCardigan !== activeCardigan) {
-      activeCardigan = nextCardigan;
-      activeLoaf = nextLoaf;
-      activeLoafKey = nextLoafKey;
-      const dirty = repaintCardigan(
-        layers,
-        currentPose,
-        activeCardigan,
-        activeLoaf,
-        activeAppearance,
-        light,
-        activeDecor?.wearableArt,
-      );
-      if (renderer) {
-        for (const id of dirty) {
-          spriteById.get(id)?.texture.source.update();
-        }
-      }
-      needsDraw = true;
-    } else if (nextLoafKey !== activeLoafKey) {
-      activeLoaf = nextLoaf;
-      activeLoafKey = nextLoafKey;
-      const dirty = repaintLoaf(
-        layers,
-        currentPose,
-        activeCardigan,
-        activeLoaf,
-        activeAppearance,
-        light,
-      );
-      if (renderer) {
-        for (const id of dirty) {
-          spriteById.get(id)?.texture.source.update();
-        }
-      }
-      needsDraw = true;
-    }
-
-    if (nextPlateKey !== activePlateKey) {
-      activeExtraPlate = nextPlate;
-      activePlateKey = nextPlateKey;
-      const dirty = repaintTable(layers, light, props, activeExtraPlate);
-      if (renderer) {
-        for (const id of dirty) {
-          spriteById.get(id)?.texture.source.update();
-        }
-      }
-      needsDraw = true;
-    }
-
-    const nextSpot = nextState.home.chairSpot;
-    if (nextSpot !== activeChairSpot) {
-      activeChairSpot = nextSpot;
-      needsDraw = true;
-    }
-    // Gone while they are out, and home again the moment the job is done.
-    const nowAway = isAwayJob(nextState);
-    const wasAway = activeAway;
-    activeAway = nowAway;
-    if (nowAway !== wasAway) {
-      outing = nowAway && playing && synced ? planLeaving() : null;
-      outingMs = 0;
-      if (!outing) setWhereabouts(null, nowAway);
-    } else if (outing && outing.itemId !== 'door' && movedKey !== `${nextState.home.shellId}|${extrasKey}`) {
-      endOuting();
-    }
-    movedKey = `${nextState.home.shellId}|${extrasKey}`;
     synced = true;
-    if (away()) paintWalker();
-    if (needsDraw) {
-      draw();
+    if (dirty.size) refresh(state, [...dirty]);
+    cast.paint();
+    draw();
+  }
+
+  /** Whatever a change was worth floats up from the person it happened to. */
+  function feedback(next: PorchlightState) {
+    const prev = seen;
+    seen = next;
+    if (!prev || !next.home.movedIn && !isGuest || prev.home.movedIn !== next.home.movedIn) return;
+    const gains: string[] = [];
+    const coins = next.coins - prev.coins, a = prev.resident.meters, b = next.resident.meters;
+    if (coins) gains.push(coins > 0 ? `+${coins} coins` : `−${-coins} coins`);
+    if (b.fullness - a.fullness >= 3) gains.push(`+${Math.round(b.fullness - a.fullness)} food`);
+    if (b.stamina - a.stamina >= 3) gains.push(`+${Math.round(b.stamina - a.stamina)} energy`);
+    if (b.joy - a.joy >= 3) gains.push(`+${Math.round(b.joy - a.joy)} joy`);
+    if (gains.length) overlay.gain(gains);
+    if (coins > 0 && audio.isEnabled()) audio.playTune(['saucer', null, 'saucer', null, null, null, null, null]);
+    const was = prev.activity;
+    if (was && !next.activity && next.history.settledActionIds.includes(was.id)) {
+      if (was.kind === 'nap') cast.play('wake');
+      else cast.play('payday', was.kind === 'practice' ? { text: 'I feel smarter. Is that allowed?' } : {});
+      const met = next.home.drawer.unlockedMotifs.find((m) => !prev.home.drawer.unlockedMotifs.includes(m));
+      if (met) setTimeout(() => { if (!disposed) overlay.poster(met, 'New cat meme!'); }, 2400);
     }
   }
 
@@ -735,140 +426,77 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
       hidePersonalArt,
       kept: coord.getKept(),
       imageLookup: (sourceId) => decodedImages.get(sourceId) ?? null,
-    });
+    }, !playing);
   }
 
   function handleCoordinatorState(nextState: PorchlightState, role: TabRole) {
     if (disposed || signal.aborted) return;
     syncSceneFromState(nextState);
+    feedback(nextState);
     pushUI(nextState, role);
   }
 
-  function syncControls() {
-    if (toggleBtn) {
-      toggleBtn.textContent = playing ? 'Pause' : 'Play';
-      toggleBtn.setAttribute('aria-pressed', String(!playing));
-    }
-    if (deskBtn) {
-      deskBtn.textContent = deskQuiet ? 'Show controls' : 'Desk';
-      deskBtn.setAttribute('aria-pressed', String(deskQuiet));
-    }
-    for (const btn of poseBtns) {
-      const id = btn.dataset.porchlightPose as StillPoseId;
-      btn.setAttribute('aria-pressed', String(!playing && activeStill === id));
-    }
+  function setPlaying(next: boolean) {
+    playing = next;
+    cast.setStill(!next);
+    overlay.setStill(!next);
+    startLoop();
+    pushUI();
   }
 
-  function onDeskToggle() {
-    deskQuiet = !deskQuiet;
-    if (deskQuiet) {
-      document.documentElement.dataset.porchlightQuiet = '1';
-    } else {
-      delete document.documentElement.dataset.porchlightQuiet;
-    }
-    syncControls();
+  function setDesk(next: boolean) {
+    deskQuiet = next;
+    if (next) document.documentElement.dataset.porchlightQuiet = '1';
+    else delete document.documentElement.dataset.porchlightQuiet;
+    overlay.mark(null);
     draw();
+    if (next) quietBtn?.focus();
   }
+  const leaveDesk = () => setDesk(false);
 
   function stopLoop() {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-  }
-
-  function applyPose(next: MotionPose) {
-    if (pictureLost) return;
-    if (!poseChanged(currentPose, next)) return;
-    const dirty = repaintAnimated(
-      layers,
-      light,
-      next,
-      currentPose,
-      activeCardigan,
-      activeLoaf,
-      activeAppearance,
-      activeDecor,
-      activePet,
-      activeShellId,
-    );
-    currentPose = next;
-    if (!dirty.length) return;
-    if (renderer) {
-      for (const id of dirty) {
-        spriteById.get(id)?.texture.source.update();
-      }
-      renderer.render(stage);
-    } else {
-      draw();
-    }
+    cancelAnimationFrame(rafId);
+    rafId = 0;
   }
 
   function step(now: number) {
     rafId = 0;
-    if (disposed || signal.aborted || !playing || document.hidden) return;
-    if (!lastTick) {
-      lastTick = now;
-      lastPaint = now;
-    }
-    const elapsed = (now - lastTick) / 1000;
+    if (disposed || signal.aborted || document.hidden) return;
+    const elapsed = lastTick ? Math.min(now - lastTick, 250) : 0;
     lastTick = now;
-    studyTime = (studyTime + Math.min(elapsed, 0.25)) % CYCLE_SECONDS;
-
-    if (outing) {
-      outingBank += Math.min(elapsed, 0.25) * 1000;
-      if (outingBank >= WALK_FRAME_MS - 1) {
-        const ms = outingBank;
-        outingBank = 0;
-        advanceOuting(ms);
+    bank += elapsed;
+    // Held still, each step of a scene still shows. It just doesn’t move.
+    const due = still() ? 400 : cast.lively() ? LIVELY_MS : FRAME_MS;
+    if (bank >= due - 1) {
+      const ms = bank;
+      bank = 0;
+      if (playing || cast.acting()) {
+        cast.step(ms);
+        if (!pictureLost) cast.paint();
+        const { me, cat } = cast;
+        const to = !me.visible ? cat.x - 80 : cat.visible && Math.abs(cat.x - me.x) < 285 ? (me.x + cat.x) / 2 : me.x + 40;
+        lookAt += (to - lookAt) * (still() ? 1 : Math.min(1, ms / 380));
       }
-    }
-    if (now - lastPaint >= FRAME_MS) {
-      lastPaint = now;
-      applyPose(sampleMotion(studyTime));
-      if (activeRainEnabled && !activeReducedMotion) {
-        rainTime += FRAME_MS / 1000;
-        const st = activeCoordinator().getState();
-        const activeBloom = st.home.life.garden.vaseBloomId
-          ? st.home.life.garden.blooms.find((b) => b.id === st.home.life.garden.vaseBloomId) ?? null
-          : null;
-        const dirty = repaintShellAndWork(
-          layers,
-          light,
-          activeDecor,
-          {
-            shellId: activeShellId,
-            layout: st.home.layouts[activeShellId],
-            inventory: st.home.inventory,
-            activeWork:
-              st.activity && st.activity.kind !== 'nap'
-                ? { trade: st.activity.trade, mode: st.activity.mode ?? 'away' }
-                : null,
-            life: {
-              pet: st.home.life.pet,
-              vaseBloom: activeBloom,
-              porchLight: st.home.life.porchLight,
-              rainEnabled: true,
-              rainTime,
-              reducedMotion: false,
-            },
-          },
-          currentPose,
-          ['atmosphere'],
-        );
-        if (renderer) {
-          for (const id of dirty) spriteById.get(id)?.texture.source.update();
-          renderer.render(stage);
-        } else {
-          draw();
+      if (playing && !pictureLost) {
+        studyTime = (studyTime + ms / 1000) % CYCLE_SECONDS;
+        const state = activeCoordinator().getState();
+        const next = sampleMotion(studyTime).curtainSway;
+        if (Math.abs(next - sway) > 0.03) {
+          sway = next;
+          refresh(state, ['curtain']);
+        }
+        if (state.home.life.rainEnabled) {
+          rainTime += ms / 1000;
+          refresh(state, ['atmosphere']);
         }
       }
+      draw();
     }
     rafId = requestAnimationFrame(step);
   }
 
   function startLoop() {
-    if (disposed || signal.aborted || !playing || document.hidden || rafId) return;
+    if (disposed || signal.aborted || document.hidden || rafId) return;
     lastTick = 0;
     rafId = requestAnimationFrame(step);
   }
@@ -877,955 +505,244 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     if (simTimerId || disposed || signal.aborted) return;
     lastSimTickAt = clock.monotonic();
     simTimerId = window.setInterval(() => {
-      if (disposed || signal.aborted || document.hidden) {
-        lastSimTickAt = clock.monotonic();
-        return;
-      }
       const monoNow = clock.monotonic();
       const delta = Math.max(0, Math.min(monoNow - lastSimTickAt, 10_000));
       lastSimTickAt = monoNow;
-      void maybeRoutine(delta);
-      const coord = activeCoordinator();
-      void coord.tickVisible(delta).then(({ state, changed }) => {
+      if (disposed || signal.aborted || document.hidden) return;
+      void activeCoordinator().tickVisible(delta).then(({ state, changed }) => {
         if (disposed) return;
-        if (changed || lightKeyFor(state.settings.lightOverride) !== activeLightKey) {
-          syncSceneFromState(state);
-          pushUI(state);
-        } else if (state.activity || coord.getState().activity || state.history.pendingInvitation) {
-          pushUI(state);
-        }
+        if (changed || lightKeyFor(state.settings.lightOverride) !== activeLightKey) handleCoordinatorState(state, activeCoordinator().getRole());
+        else if (state.activity || state.history.pendingInvitation) pushUI(state);
       });
     }, SIM_TICK_MS);
   }
 
   function stopSimTimer() {
-    if (simTimerId) {
-      clearInterval(simTimerId);
-      simTimerId = 0;
-    }
+    clearInterval(simTimerId);
+    simTimerId = 0;
   }
 
   async function enterGuestMode() {
     if (isGuest && guestCoordinator) return;
-    const mem = createMemoryBackend();
     guestCoordinator = createTabCoordinator({
-      backend: mem,
-      clock,
-      viewId: makeActionId('guest'),
-      locks: null,
-      channel: null,
-      quiet,
-      visible: !document.hidden,
+      backend: createMemoryBackend(), clock, viewId: makeActionId('guest'), locks: null, channel: null, quiet, visible: !document.hidden,
       onStateChange: (nextState, role) => {
         if (isGuest) handleCoordinatorState(nextState, role);
       },
     });
     isGuest = true;
     await guestCoordinator.start();
+    trying = null;
+    await guestCoordinator.commit({ type: 'open_drawer', actionId: makeActionId('drawer'), now: clock.now() });
     handleCoordinatorState(guestCoordinator.getState(), guestCoordinator.getRole());
-    ui?.announce('Looking around as a guest. Nothing is saved.');
+    say('Looking around. Nothing is saved until you move in.');
+    cast.play('hello', { text: 'Come in, come in! Mind the cat.' });
   }
 
-  function announceEvents(events: readonly PresentationEvent[]) {
-    for (const ev of events) {
-      if (ev.type === 'milestone_unlocked') {
-        ui?.announce(`Milestone unlocked: ${ev.label} (${ev.trade} ${ev.xp} XP)!`);
-      } else if (ev.type === 'nap_woken') {
-        ui?.announce(
-          ev.early
-            ? `Woke early (+${ev.staminaGained} stamina).`
-            : `Refreshed from nap (+${ev.staminaGained} stamina).`,
-        );
+  /** Said aloud to screen readers, and shown for a moment over the room. */
+  function say(message: string) {
+    ui?.announce(message);
+    overlay.toast(message);
+  }
+
+  async function leaveGuest() {
+    if (!guestCoordinator) return;
+    const visit = guestCoordinator;
+    guestCoordinator = null;
+    isGuest = false;
+    await visit.close();
+  }
+
+  /** Every button ends up here: change the home, then show it happening. */
+  async function send(body: CommandBody): Promise<SendResult> {
+    if (body.type === 'move_in') {
+      await leaveGuest();
+      if (ownerCoordinator.getRole() !== 'writer') await ownerCoordinator.requestControl();
+    }
+    const res = await activeCoordinator().commit({ ...body, actionId: makeActionId(body.type), now: clock.now() } as Command);
+    if (disposed) return { ok: false };
+    if (!res.ok) {
+      const text = (body.type === 'commit_room_layout' && res.detail) || REFUSED[res.reason as RejectionReason] || 'This tab is only watching. The other one has the keys.';
+      if (!QUIET.has(body.type)) {
+        if (res.reason === 'insufficient_coins') cast.play('broke');
+        else if (res.reason === 'insufficient_stamina') cast.play('tired');
+        else if (res.reason === 'insufficient_fullness') cast.play('hungry');
+        say(text);
       }
+      pushUI();
+      return { ok: false, message: text };
     }
+    if (body.type === 'move_in') {
+      trying = null;
+      activeLookKey = '';
+    }
+    handleCoordinatorState(res.state, activeCoordinator().getRole());
+    const scene = SCENE_FOR[body.type];
+    if (body.type === 'move_in') {
+      cast.play('hello', { text: 'Home! It smells like bread and possibility.' });
+      say(`${res.state.resident.name} moved in.`);
+    } else if (body.type === 'buy_item') {
+      const bought = res.events.find((e) => e.type === 'item_purchased');
+      const label = bought?.type === 'item_purchased' ? bought.item.label : 'something new';
+      cast.play('buy', { text: `A ${label.toLowerCase()}! For ME?` });
+      say(`Bought: ${label}.`);
+    } else if (body.type === 'recall_activity') {
+      if (res.events.some((e) => e.type === 'nap_woken')) cast.play('wake');
+      else cast.play('payday', { text: 'Back early! I missed you.' });
+    } else if (body.type === 'place_design') {
+      cast.play('home', { text: 'Art! We’re basically a museum.' });
+    } else if (scene) cast.play(scene);
+    if (body.type === 'play_together' && audio.isEnabled()) audio.playTune(['mug', 'mug', 'saucer', 'mug', 'bucket', 'mug', 'saucer', 'saucer']);
+    if (body.type === 'pet_companion' && audio.isEnabled()) audio.playPurr();
+    const wish = WISH_FOR[body.type];
+    if (wish) grant(wish);
+    return { ok: true, events: res.events };
   }
 
-  async function exitGuestModeForMoveIn(
-    name: string,
-    cardiganColor: CardiganColor,
-    presetId: PresetId,
-    shellId: HomeShellId = 'mesquite_cottage',
-  ) {
-    if (guestCoordinator) {
-      const oldGuest = guestCoordinator;
-      guestCoordinator = null;
-      isGuest = false;
-      await oldGuest.close();
-    }
-    if (ownerCoordinator.getRole() !== 'writer') {
-      await ownerCoordinator.requestControl();
-    }
-    const res = await ownerCoordinator.commit({
-      type: 'move_in',
-      actionId: makeActionId('move-in'),
-      now: clock.now(),
-      name,
-      presetId,
-      cardiganColor,
-      shellId,
-    });
-    if (res.ok) {
-      handleCoordinatorState(res.state, ownerCoordinator.getRole());
-      ui?.announce(`${res.state.resident.name} moved in. The bread table is under Play.`);
-    } else {
-      pushUI();
-      ui?.announce(`Could not move in (${res.reason ?? 'error'}).`);
-    }
+  function grant(id: WishId) {
+    if (activeCoordinator().getState().home.life.wish.id !== id) return;
+    clearTimeout(granting);
+    granting = window.setTimeout(async () => {
+      if (disposed) return;
+      const res = await activeCoordinator().commit({ type: 'grant_wish', wish: id, actionId: makeActionId('wish'), now: clock.now() });
+      if (!res.ok || disposed) return;
+      handleCoordinatorState(res.state, activeCoordinator().getRole());
+      if (audio.isEnabled()) audio.playTune(['saucer', 'saucer', null, 'saucer', null, null, null, null]);
+      say(`Wish granted! +${WISHES[id].coins} coins.`);
+      const event = res.events.find((e) => e.type === 'wish_granted');
+      if (event?.type === 'wish_granted' && event.motifId) {
+        overlay.poster(event.motifId, 'New cat meme!');
+        ui?.announce(`Wish granted. New cat meme: ${MOTIF_CATALOG[event.motifId].title}.`);
+      }
+    }, 3200);
+  }
+
+  async function openHome(state: PorchlightState): Promise<boolean> {
+    // A restored home belongs in the empty save, not in an unsaved look around.
+    if (isGuest && !ownerCoordinator.getState().home.movedIn) await leaveGuest();
+    const res = await activeCoordinator().importState(state);
+    if (!res.ok) return false;
+    trying = null;
+    activeDecorKey = activeLookKey = '';
+    seen = null;
+    handleCoordinatorState(res.state, activeCoordinator().getRole());
+    return true;
   }
 
   function mountUI() {
     if (!hudRoot || quiet) return;
     ui = mountPorchlightUI(hudRoot, {
-      onMoveIn: async ({ name, cardiganColor, presetId, shellId }) => {
-        await exitGuestModeForMoveIn(name, cardiganColor, presetId, shellId);
+      send,
+      lookAround: enterGuestMode,
+      tryLook(appearance) {
+        const first = !trying;
+        trying = appearance;
+        syncSceneFromState(activeCoordinator().getState());
+        if (appearance) cast.play(first ? 'hello' : 'look', first ? { text: 'Hi! Is this my house? Pick me!' } : {});
       },
-      onLookAround: async () => {
-        await enterGuestMode();
+      showMeme(id) {
+        cast.play('meme', { meme: id });
+        overlay.poster(id);
+        grant('meme');
       },
-      onEatToast: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'eat_free_toast',
-          actionId: makeActionId('toast'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          ui?.announce('Had some warm toast.');
-        } else {
-          ui?.announce(`Toast unavailable (${res.reason ?? 'read-only'}).`);
+      mark(at) {
+        if (!at) return overlay.mark(null);
+        const p = floorPoint(at.x, at.y), camera = frame(root.clientWidth, root.clientHeight, lookAt);
+        overlay.mark({ x: p.x * camera.scale + camera.x, y: p.y * camera.scale + camera.y, width: at.width * 108 * p.scale * camera.scale, bad: at.bad });
+      },
+      async deleteDesign(designId) {
+        const res = await send({ type: 'delete_design_everywhere', designId });
+        if (!res.ok) return;
+        const gone = res.events?.find((e) => e.type === 'design_deleted');
+        const sourceId = gone?.type === 'design_deleted' ? gone.removedSourceId : null;
+        await activeCoordinator().purgeDesignFromPrevious(designId, sourceId);
+        if (sourceId) {
+          decodedImages.delete(sourceId);
+          blobUsage = await blobStore.remove(sourceId);
         }
+        designCache.invalidateDesign(designId);
+        say('Deleted everywhere.');
         pushUI();
       },
-      onEatFavoriteMeal: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'eat_favorite_meal',
-          actionId: makeActionId('fav-meal'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          ui?.announce('Enjoyed a favorite meal.');
-        } else {
-          ui?.announce(`Favorite meal unavailable (${res.reason ?? 'error'}).`);
-        }
-        pushUI();
-      },
-      onStartNap: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'start_nap',
-          actionId: makeActionId('nap'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          ui?.announce('Settled in for a 10-minute nap.');
-        } else {
-          ui?.announce(`Cannot nap right now (${res.reason ?? 'busy'}).`);
-        }
-        pushUI();
-      },
-      onPlayTogether: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'play_together',
-          actionId: makeActionId('play'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          ui?.announce('Played together for a bit.');
-        } else {
-          ui?.announce(`Play unavailable (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onStartErrand: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'start_errand',
-          actionId: makeActionId('errand'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          ui?.announce('Quick errand started.');
-        } else {
-          ui?.announce(`Errand blocked (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onStartWorkActivity: async (kind, trade, mode) => {
-        const coord = activeCoordinator();
-        const type =
-          kind === 'work_order'
-            ? 'start_work_order'
-            : kind === 'practice'
-              ? 'start_practice'
-              : 'start_errand';
-        const res = await coord.commit({
-          type,
-          actionId: makeActionId(kind),
-          now: clock.now(),
-          trade,
-          mode,
-        });
-        if (res.ok) {
-          syncSceneFromState(res.state);
-          const label =
-            kind === 'work_order' ? 'Work order' : kind === 'practice' ? 'Practice' : 'Quick errand';
-          ui?.announce(`${label} (${trade}, ${mode === 'home' ? 'working here' : 'out'}) started.`);
-        } else {
-          ui?.announce(`Work blocked (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onSwitchTrade: async (trade: TradeId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'switch_trade',
-          actionId: makeActionId('trade'),
-          now: clock.now(),
-          trade,
-        });
-        if (res.ok) {
-          ui?.announce(`Switched trade to ${trade}.`);
-        }
-        pushUI();
-      },
-      onUndoActivity: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'undo_activity',
-          actionId: makeActionId('undo'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          syncSceneFromState(res.state);
-          ui?.announce('Activity undone and refunded.');
-        } else {
-          ui?.announce(`Could not undo (${res.reason ?? 'expired'}).`);
-        }
-        pushUI();
-      },
-      onRecallActivity: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'recall_activity',
-          actionId: makeActionId('recall'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          syncSceneFromState(res.state);
-          const napEv = res.events.find((e) => e.type === 'nap_woken');
-          if (napEv) {
-            announceEvents([napEv]);
-          } else {
-            ui?.announce('Recalled with partial refund.');
-          }
-        } else {
-          ui?.announce(`Could not recall (${res.reason ?? 'error'}).`);
-        }
-        pushUI();
-      },
-      onSwapChair: async (spot) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'swap_chair_spot',
-          actionId: makeActionId('chair'),
-          now: clock.now(),
-          spot,
-        });
-        if (res.ok) {
-          ui?.announce(spot === 'window' ? 'Armchair moved by the window.' : 'Armchair moved by the rug.');
-        } else {
-          ui?.announce(`Could not move chair (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onCommitLayout: async (shellId, placements) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'commit_room_layout',
-          actionId: makeActionId('layout'),
-          now: clock.now(),
-          shellId,
-          placements,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce('Room layout saved.');
-          pushUI();
-          return '';
-        }
-        const msg = res.detail || `Layout invalid (${res.reason ?? 'error'}).`;
-        ui?.announce(msg);
-        pushUI();
-        return msg;
-      },
-      onSwitchShell: async (shellId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'switch_shell',
-          actionId: makeActionId('shell'),
-          now: clock.now(),
-          shellId,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-          const swEv = res.events.find((e) => e.type === 'shell_switched');
-          const returned =
-            swEv && swEv.type === 'shell_switched' ? swEv.returnedItemIds.length : 0;
-          ui?.announce(
-            returned > 0
-              ? `Switched home (${returned} incompatible item${returned === 1 ? '' : 's'} returned to storage).`
-              : 'Switched home.',
-          );
-        } else {
-          ui?.announce(`Could not switch home (${res.reason ?? 'error'}).`);
-        }
-        pushUI();
-      },
-      onBuyItem: async (catalogId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'buy_item',
-          actionId: makeActionId('buy'),
-          now: clock.now(),
-          catalogId,
-        });
-        if (res.ok) {
-          const ev = res.events.find((e) => e.type === 'item_purchased');
-          const itemLabel = ev && ev.type === 'item_purchased' ? ev.item.label : catalogId;
-          ui?.announce(`Bought ${itemLabel}.`);
-        } else {
-          ui?.announce(`Could not buy (${res.detail || res.reason || 'error'}).`);
-        }
-        pushUI();
-      },
-      onRecolorItem: async (itemId, color) => {
-        const res = await activeCoordinator().commit({
-          type: 'recolor_item',
-          actionId: makeActionId('recolor'),
-          now: clock.now(),
-          itemId,
-          color,
-        });
-        if (res.ok) syncSceneFromState(res.state);
-        ui?.announce(res.ok ? 'New color on. It’s always free.' : 'Could not change that color.');
-        pushUI();
-      },
-      onUpdateLook: async ({ name, cardiganColor }) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'update_look',
-          actionId: makeActionId('look'),
-          now: clock.now(),
-          name,
-          cardiganColor,
-        });
-        if (res.ok) {
-          ui?.announce(
-            cardiganColor ? `Cardigan changed to ${cardiganColor}.` : `Name updated to ${res.state.resident.name}.`,
-          );
-        } else {
-          ui?.announce(`Could not update look (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onBakeLoaf: async (recipe, eatNow) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'bake_loaf',
-          actionId: makeActionId('bake'),
-          now: clock.now(),
-          loafId: recipe.id,
-          shape: recipe.shape,
-          doughColor: recipe.doughColor,
-          bakeColor: recipe.bakeColor,
-          strokes: recipe.strokes,
-          eatNow,
-        });
-        if (res.ok) {
-          syncSceneFromState(res.state);
-          ui?.announce(eatNow ? 'Fresh loaf baked. Enjoyed a warm slice.' : 'Fresh loaf baked and saved.');
-        } else {
-          ui?.announce(`Could not bake loaf (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onLeaveItOut: async (loafId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'leave_it_out',
-          actionId: makeActionId('invite'),
-          now: clock.now(),
-          loafId,
-        });
-        if (res.ok) {
-          ui?.announce('Left a marked slice on the table.');
-        } else {
-          ui?.announce(`Could not leave slice out (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onPickUpInvitation: async (reason) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'pick_up_invitation',
-          actionId: makeActionId('pickup'),
-          now: clock.now(),
-          reason,
-        });
-        if (res.ok) {
-          ui?.announce(
-            reason === 'target_removed'
-              ? 'Cleared the table. Your slice was safely returned.'
-              : 'Picked the slice back up.',
-          );
-        } else {
-          ui?.announce(`Could not pick up slice (${res.reason ?? 'error'}).`);
-        }
-        pushUI();
-      },
-      onDeleteNotebookEntry: async (entryId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'delete_notebook_entry',
-          actionId: makeActionId('del-note'),
-          now: clock.now(),
-          entryId,
-        });
-        if (res.ok) {
-          ui?.announce('Note removed. Your saved loaf stays.');
-        }
-        pushUI();
-      },
-      onTogglePinNotebookEntry: async (entryId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'toggle_pin_notebook_entry',
-          actionId: makeActionId('pin-note'),
-          now: clock.now(),
-          entryId,
-        });
-        if (res.ok) {
-          ui?.announce('Updated keepsake pin.');
-        }
-        pushUI();
-      },
-      onReplayNotebookEntry: async (entryId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'replay_notebook_entry',
-          actionId: makeActionId('replay-note'),
-          now: clock.now(),
-          entryId,
-        });
-        if (res.ok) {
-          const ev = res.events.find((e) => e.type === 'invitation_replayed');
-          ui?.announce(ev && ev.type === 'invitation_replayed' ? ev.entry.line : 'Replayed note.');
-        }
-        pushUI();
-      },
-      onApplyAppearance: async (appearance) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'update_appearance',
-          actionId: makeActionId('appearance'),
-          now: clock.now(),
-          appearance,
-        });
-        if (res.ok) {
-          syncSceneFromState(res.state);
-          ui?.announce('Updated look saved.');
-        } else {
-          ui?.announce(`Could not save look (${res.reason ?? 'read-only'}).`);
-        }
-        pushUI();
-      },
-      onSaveMirrorDraft: async (draft) => {
-        const coord = activeCoordinator();
-        await coord.commit({
-          type: 'save_mirror_draft',
-          actionId: makeActionId('draft'),
-          now: clock.now(),
-          draft,
-        });
-      },
-      onDiscardMirrorDraft: async () => {
-        const coord = activeCoordinator();
-        await coord.commit({
-          type: 'discard_mirror_draft',
-          actionId: makeActionId('discard-draft'),
-          now: clock.now(),
-        });
-        ui?.announce('Mirror draft discarded.');
-        pushUI();
-      },
-      onSaveLook: async (label, appearance) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'save_look',
-          actionId: makeActionId('save-look'),
-          now: clock.now(),
-          label,
-          appearance,
-        });
-        if (res.ok) {
-          ui?.announce(`Saved look "${label}".`);
-        } else {
-          ui?.announce(`Could not save look (${res.reason ?? 'error'}).`);
-        }
-        pushUI();
-      },
-      onDeleteLook: async (lookId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'delete_saved_look',
-          actionId: makeActionId('del-look'),
-          now: clock.now(),
-          lookId,
-        });
-        if (res.ok) {
-          ui?.announce('Removed saved look.');
-        }
-        pushUI();
-      },
-      onOpenDrawer: async () => {
-        const coord = activeCoordinator();
-        await coord.commit({
-          type: 'open_drawer',
-          actionId: makeActionId('drawer-open'),
-          now: clock.now(),
-        });
-        pushUI();
-      },
-      onUnlockAllMotifs: async () => {
-        const coord = activeCoordinator();
-        await coord.commit({
-          type: 'unlock_all_motifs',
-          actionId: makeActionId('drawer-all'),
-          now: clock.now(),
-        });
-        ui?.announce('All six drawer motifs unlocked.');
-        pushUI();
-      },
-      onSaveDesign: async (design) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'upsert_design',
-          actionId: makeActionId('design-save'),
-          now: clock.now(),
-          design,
-        });
-        if (res.ok) {
-          designCache.invalidateDesign(design.id);
-          activeDecorKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce('Design saved.');
-        }
-        pushUI();
-      },
-      onCloneDesign: async (designId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'clone_design',
-          actionId: makeActionId('design-clone'),
-          now: clock.now(),
-          designId,
-        });
-        if (res.ok) ui?.announce('Cloned an independent copy.');
-        pushUI();
-      },
-      onPlaceOrUpdate: async (placement) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'place_design',
-          actionId: makeActionId('place'),
-          now: clock.now(),
-          placement,
-        });
-        if (res.ok) {
-          activeDecorKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce('Placed in the kitchen.');
-        }
-        pushUI();
-      },
-      onRemovePlacement: async (placementId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'remove_placement',
-          actionId: makeActionId('unplace'),
-          now: clock.now(),
-          placementId,
-        });
-        if (res.ok) {
-          activeDecorKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce('Removed from surface. Original stays in drawer.');
-        }
-        pushUI();
-      },
-      onDeleteEverywhere: async (designId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'delete_design_everywhere',
-          actionId: makeActionId('del-design'),
-          now: clock.now(),
-          designId,
-        });
-        if (res.ok) {
-          const ev = res.events.find((e) => e.type === 'design_deleted');
-          const removedSourceId =
-            ev && ev.type === 'design_deleted' ? ev.removedSourceId : null;
-          await coord.purgeDesignFromPrevious(designId, removedSourceId);
-          if (removedSourceId) {
-            decodedImages.delete(removedSourceId);
-            blobUsage = await blobStore.remove(removedSourceId);
-          }
-          designCache.invalidateDesign(designId);
-          activeDecorKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce('Deleted everywhere.');
-        }
-        pushUI();
-      },
-      onAddPersonalImage: async (record, design) => {
+      async addPersonalImage(record, design) {
         const stored = await blobStore.put(record);
-        if (!stored.ok) {
-          ui?.announce(stored.reason);
-          return;
-        }
+        if (!stored.ok) return say(stored.reason);
         blobUsage = stored.usage;
         await decodeBlobImage(record);
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'upsert_design',
-          actionId: makeActionId('personal-add'),
-          now: clock.now(),
-          design,
-        });
-        if (res.ok) {
-          activeDecorKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce('Added personal image locally on this browser.');
-        }
-        pushUI();
+        await send({ type: 'upsert_design', design });
+        say('Added your picture. It stays in this browser.');
       },
-      onToggleHidePersonalArt: (hide) => {
+      hidePersonalArt(hide) {
         hidePersonalArt = hide;
         designCache.clear();
         activeDecorKey = '';
         syncSceneFromState(activeCoordinator().getState());
-        ui?.announce(hide ? 'Personal art hidden in this window.' : 'Personal art visible.');
+        say(hide ? 'Your own pictures are hidden in this window.' : 'Your own pictures are showing.');
         pushUI();
       },
-      onExportArtworkBackup: async () => {
-        const blobs = await blobStore.list();
-        const backup = serializeArtworkBackup(
-          activeCoordinator().getState(),
-          blobs,
-          clock.now(),
-        );
+      async exportArtwork() {
+        const backup = serializeArtworkBackup(activeCoordinator().getState(), await blobStore.list(), clock.now());
         triggerJsonDownload('porchlight-backup-with-art.json', backup.json);
-        ui?.announce(
-          `Downloaded artwork backup (${Math.round(backup.byteLength / 1024)} KB, ${backup.blobCount} images).`,
-        );
+        say(`Downloaded a copy with ${backup.blobCount} pictures.`);
         return { byteLength: backup.byteLength, blobCount: backup.blobCount };
       },
-      onRestoreArtworkBackup: async (jsonText) => {
+      async restoreArtwork(jsonText) {
         const parsed = parseArtworkBackup(jsonText);
-        if (!parsed.ok) {
-          ui?.announce(`Backup rejected: ${parsed.reason}`);
-          return;
-        }
+        if (!parsed.ok) return say(`Couldn’t use that file: ${parsed.reason}`);
         // Pictures are swapped first, so make sure the home itself will be accepted.
         const saver = isGuest && !ownerCoordinator.getState().home.movedIn ? ownerCoordinator : activeCoordinator();
         if (saver.getRole() !== 'writer' || saver.getStatus().mode === 'recovery_future_schema') {
-          ui?.announce('This tab is only watching. Restore the backup in the tab that has control.');
-          return;
+          return say('This tab is only watching. Restore the backup in the tab that has control.');
         }
         const replaced = await blobStore.replaceAll(parsed.blobs);
-        if (!replaced.ok) {
-          ui?.announce(`Backup rejected: ${replaced.reason}`);
-          return;
-        }
-        // A restored home belongs in the empty save, not in an unsaved look around.
-        if (isGuest && guestCoordinator && !ownerCoordinator.getState().home.movedIn) {
-          const visit = guestCoordinator;
-          guestCoordinator = null;
-          isGuest = false;
-          await visit.close();
-        }
-        const coord = activeCoordinator();
-        const res = await coord.importState(parsed.state);
-        if (res.ok) {
-          await syncBlobsFromStore();
-          activeDecorKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce(`Restored backup for ${res.state.resident.name}.`);
-        } else {
-          ui?.announce(`Backup restore failed (${res.reason ?? 'error'}).`);
-        }
-        pushUI();
+        if (!replaced.ok) return say(`Couldn’t use that file: ${replaced.reason}`);
+        await syncBlobsFromStore();
+        say((await openHome(parsed.state)) ? `${parsed.state.resident.name} is back home.` : 'That backup couldn’t be opened here.');
       },
-      onExportSave: () => {
-        const json = serializeSave(activeCoordinator().getState(), clock.now());
-        triggerJsonDownload('porchlight-save.json', json);
-        ui?.announce('Save exported as JSON.');
+      exportSave() {
+        triggerJsonDownload('porchlight-save.json', serializeSave(activeCoordinator().getState(), clock.now()));
+        say('Saved a copy to your downloads.');
       },
-      onKeptHome: async () => {
-        const coord = activeCoordinator();
-        const kept = coord.getKept();
+      async importSave(jsonText) {
+        const parsed = parseSaveExport(jsonText);
+        if (!parsed.ok) return say(`Couldn’t use that file: ${parsed.reason}`);
+        const ok = await openHome(parsed.state);
+        say(ok ? `${parsed.state.resident.name} is back home.${activeCoordinator().getKept()?.name ? ' Your earlier home is kept under More.' : ''}` : 'That home couldn’t be opened here.');
+      },
+      async swapKeptHome() {
+        const coord = activeCoordinator(), kept = coord.getKept();
         if (!kept) return;
         if (kept.name === null) {
           triggerJsonDownload('porchlight-unreadable-home.json', JSON.stringify(kept.raw));
-          ui?.announce('Saved the unreadable home as a file.');
-          return;
+          return say('Saved the unreadable home as a file.');
         }
         const res = await coord.restoreKept();
-        if (res.ok) {
-          activeDecorKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce(`Back in ${res.state.resident.name}’s home. The other one is kept in its place.`);
-        } else ui?.announce(`Could not swap homes (${res.reason ?? 'error'}).`);
-        pushUI();
+        if (!res.ok) return say('Couldn’t swap homes just now.');
+        activeDecorKey = activeLookKey = '';
+        seen = null;
+        handleCoordinatorState(res.state, coord.getRole());
+        say(`Back in ${res.state.resident.name}’s home. The other one is kept in its place.`);
       },
-      onImportSave: async (jsonText) => {
-        const parsed = parseSaveExport(jsonText);
-        if (!parsed.ok) {
-          ui?.announce(`Import rejected: ${parsed.reason}`);
-          return;
-        }
-        // A restored home belongs in the empty save, not in an unsaved look around.
-        if (isGuest && guestCoordinator && !ownerCoordinator.getState().home.movedIn) {
-          const visit = guestCoordinator;
-          guestCoordinator = null;
-          isGuest = false;
-          await visit.close();
-        }
-        const coord = activeCoordinator();
-        const res = await coord.importState(parsed.state);
-        if (res.ok) {
-          syncSceneFromState(res.state);
-          ui?.announce(`Imported home for ${res.state.resident.name}.${coord.getKept()?.name ? ' Your earlier home is kept under Home.' : ''}`);
-        } else {
-          ui?.announce(`Import failed (${res.reason ?? 'error'}).`);
-        }
-        pushUI();
+      tapVessel: (vessel) => { if (audio.isEnabled()) audio.playVesselTap(vessel); },
+      playTune(beats) {
+        if (audio.isEnabled()) audio.playTune(beats);
+        cast.play('tune');
       },
-      onSaveTune: async (tune) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'save_tune',
-          actionId: makeActionId('tune'),
-          now: clock.now(),
-          tune,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce(`Saved tune "${tune.label}".`);
-        }
-        pushUI();
+      unlockSound: () => audio.unlock(),
+      setPlaying,
+      async takeOver() {
+        await ownerCoordinator.requestControl();
+        handleCoordinatorState(ownerCoordinator.getState(), ownerCoordinator.getRole());
       },
-      onLeaveTune: async (tune) => {
-        const coord = activeCoordinator();
-        await coord.commit({
-          type: 'save_tune',
-          actionId: makeActionId('tune'),
-          now: clock.now(),
-          tune,
-        });
-        const res = await coord.commit({
-          type: 'leave_invitation',
-          actionId: makeActionId('inv-chime'),
-          now: clock.now(),
-          kind: 'music_chime',
-          payloadLabel: tune.label,
-          tuneId: tune.id,
-        });
-        if (res.ok) {
-          ui?.announce(`Left "${tune.label}" on the porch chime.`);
-        }
-        pushUI();
-      },
-      onVesselTap: (vessel) => {
-        if (activeCoordinator().canPlaySound() && audio.isEnabled()) {
-          audio.playVesselTap(vessel);
-        }
-      },
-      onPlayTune: (beats) => {
-        if (activeCoordinator().canPlaySound() && audio.isEnabled()) {
-          audio.playTune(beats);
-        }
-      },
-      onSaveGarden: async (pots, waterSlots) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'update_garden',
-          actionId: makeActionId('garden'),
-          now: clock.now(),
-          pots,
-          waterSlots,
-        });
-        if (res.ok) ui?.announce('Windowsill box saved.');
-        pushUI();
-      },
-      onHarvestGarden: async (pots, waterSlots, bloomLabel) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'update_garden',
-          actionId: makeActionId('harvest'),
-          now: clock.now(),
-          pots,
-          waterSlots,
-          harvest: true,
-          bloomLabel,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-          const ev = res.events.find((e) => e.type === 'porch_light_unlocked');
-          ui?.announce(
-            ev
-              ? 'Harvested fresh herbs & flowers! Glass pear porch light unlocked.'
-              : 'Harvested fresh herbs & arranged flowers in the vase.',
-          );
-        }
-        pushUI();
-      },
-      onConfigurePet: async (input) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'configure_pet',
-          actionId: makeActionId('pet-cfg'),
-          now: clock.now(),
-          ...input,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce(`Companion updated (${res.state.home.life.pet.status}).`);
-        }
-        pushUI();
-      },
-      onPetCompanion: async () => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'pet_companion',
-          actionId: makeActionId('pet-pat'),
-          now: clock.now(),
-        });
-        if (res.ok) {
-          if (coord.canPlaySound() && audio.isEnabled()) audio.playPurr();
-          ui?.announce(`Gave ${res.state.home.life.pet.name} a pat (+6 joy).`);
-        }
-        pushUI();
-      },
-      onLeaveInvitation: async (kind, label) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'leave_invitation',
-          actionId: makeActionId(`inv-${kind}`),
-          now: clock.now(),
-          kind,
-          payloadLabel: label,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce(`Left ${kind.replace('_', ' ')} out.`);
-        } else {
-          ui?.announce(`Cannot leave invitation (${res.reason ?? 'busy'}).`);
-        }
-        pushUI();
-      },
-      onRespondSuggestion: async (accept) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'respond_preference_suggestion',
-          actionId: makeActionId('pref'),
-          now: clock.now(),
-          accept,
-        });
-        if (res.ok) {
-          ui?.announce(accept ? 'Added to usual routines.' : 'Suggestion cleared.');
-        }
-        pushUI();
-      },
-      onSetPorchLightMotif: async (motifId) => {
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'set_porch_light_motif',
-          actionId: makeActionId('pl-motif'),
-          now: clock.now(),
-          motifId,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-          ui?.announce('Updated porch light projection.');
-        }
-        pushUI();
-      },
-      onUpdateSettings: async (input) => {
-        if (input.soundEnabled) audio.unlock();
-        const coord = activeCoordinator();
-        const res = await coord.commit({
-          type: 'update_settings',
-          actionId: makeActionId('settings'),
-          now: clock.now(),
-          ...input,
-        });
-        if (res.ok) {
-          activeShellKey = '';
-          syncSceneFromState(res.state);
-        }
-        pushUI();
-      },
-      onToggleDeskMode: () => {
-        deskQuiet = !deskQuiet;
-        if (deskQuiet) {
-          document.documentElement.dataset.porchlightQuiet = '1';
-        } else {
-          delete document.documentElement.dataset.porchlightQuiet;
-        }
-        syncControls();
-        draw();
-      },
+      desk: () => setDesk(true),
+      say,
     });
     pushUI();
     const home = ownerCoordinator.getState();
-    if (home.home.movedIn) ui.announce(returnLine(home));
-  }
-
-  function onToggle() {
-    playing = !playing;
-    if (playing) {
-      activeStill = null;
-      startLoop();
-    } else {
-      stopLoop();
+    if (home.home.movedIn) {
+      ui.announce(returnLine(home));
+      cast.play('hello', { text: 'You’re back! The cat pretended not to care.' });
     }
-    syncControls();
-  }
-
-  function hold(id: StillPoseId) {
-    playing = false;
-    activeStill = id;
-    studyTime = STILL_POSES[id].time;
-    stopLoop();
-    applyPose({ ...STILL_POSES[id].pose });
-    syncControls();
-  }
-
-  function onPoseClick(event: Event) {
-    const btn = event.currentTarget as HTMLButtonElement;
-    const id = btn.dataset.porchlightPose as StillPoseId;
-    if (!(id in STILL_POSES)) return;
-    hold(id);
   }
 
   function onVisibility() {
@@ -1837,29 +754,65 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     } else {
       audio.resume();
       void activeCoordinator().setVisible(true);
-      if (playing) startLoop();
+      startLoop();
     }
   }
 
   function onFocus() {
-    if (!isGuest) {
-      void ownerCoordinator.onFocus();
+    if (!isGuest) void ownerCoordinator.onFocus();
+  }
+
+  const roomPoint = (event: PointerEvent | MouseEvent): Point => {
+    const rect = canvas.getBoundingClientRect(), camera = frame(rect.width, rect.height, lookAt);
+    return { x: (event.clientX - rect.left - camera.x) / camera.scale, y: (event.clientY - rect.top - camera.y) / camera.scale };
+  };
+
+  /** What is under the pointer, nearest first. */
+  function under(p: Point): 'me' | 'cat' | 'plate' | 'bread' | 'memes' | 'garden' | 'toast' | null {
+    const on = (a: typeof cast.me, w: number) => a.visible && Math.abs(p.x - a.x) < w && p.y < a.y + 12 && p.y > a.y - a.tall * sizeAt(a.y);
+    const state = activeCoordinator().getState();
+    if (on(cast.cat, 78)) return 'cat';
+    if (on(cast.me, 92)) return 'me';
+    if (state.home.extraPlate && Math.hypot(p.x - EXTRA_PLATE_CENTER.x, p.y - EXTRA_PLATE_CENTER.y) <= EXTRA_PLATE_CENTER.hitRadius) return 'plate';
+    if (Math.abs(p.x - POSTER.x - POSTER.w / 2) < POSTER.w / 2 + 6 && p.y > POSTER.y && p.y < POSTER.y + POSTER.h) return 'memes';
+    if (p.x > 440 && p.x < 800 && p.y > 380 && p.y < 610) return 'bread';
+    if (p.x > 861 && p.x < 1470 && p.y < 420) return 'garden';
+    return p.x < 640 && p.y < 440 ? 'toast' : null;
+  }
+
+  function onPointer(event: PointerEvent) {
+    if (disposed || quiet || !ui) return;
+    const p = roomPoint(event);
+    if (ui.arranging()) {
+      const g = gridPoint(p.x, p.y);
+      if (event.type === 'pointerdown') {
+        if (ui.drag('start', g)) canvas.setPointerCapture(event.pointerId);
+      } else if (canvas.hasPointerCapture(event.pointerId)) ui.drag(event.type === 'pointerup' ? 'end' : 'move', g);
+      canvas.style.cursor = 'grab';
+      return;
     }
+    if (event.type === 'pointermove') canvas.style.cursor = under(p) ? 'pointer' : '';
   }
 
   function onCanvasClick(event: MouseEvent) {
-    if (disposed || quiet || !activeExtraPlate) return;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const camera = frame(rect.width, rect.height);
-    const roomX = (event.clientX - rect.left - camera.x) / camera.scale;
-    const roomY = (event.clientY - rect.top - camera.y) / camera.scale;
-    if (
-      Math.hypot(roomX - EXTRA_PLATE_CENTER.x, roomY - EXTRA_PLATE_CENTER.y) <=
-      EXTRA_PLATE_CENTER.hitRadius
-    ) {
-      ui?.revealExtraPlate();
+    if (disposed || quiet || !ui || ui.arranging()) return;
+    const state = activeCoordinator().getState();
+    const what = under(roomPoint(event));
+    if (!what) return;
+    if (!state.home.movedIn && !isGuest) {
+      cast.play(what === 'cat' ? 'pat' : 'poke');
+      return;
     }
+    if (what === 'cat') void send({ type: 'pet_companion' });
+    else if (what === 'me') cast.play('poke');
+    else if (what === 'toast') void send({ type: 'eat_free_toast' });
+    else ui.open(what);
+  }
+
+  const POINTER = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
+  function listenTo(el: HTMLCanvasElement) {
+    el.addEventListener('click', onCanvasClick);
+    for (const type of POINTER) el.addEventListener(type, onPointer);
   }
 
   function dispose() {
@@ -1867,16 +820,15 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     cancelAnimationFrame(relightFrame);
     stopLoop();
     stopSimTimer();
+    clearTimeout(granting);
     ui?.dispose();
     ui = null;
+    overlay.dispose();
     delete document.documentElement.dataset.porchlightQuiet;
     observer.disconnect();
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('focus', onFocus);
-    canvas.removeEventListener('click', onCanvasClick);
-    toggleBtn?.removeEventListener('click', onToggle);
-    deskBtn?.removeEventListener('click', onDeskToggle);
-    for (const btn of poseBtns) btn.removeEventListener('click', onPoseClick);
+    quietBtn?.removeEventListener('click', leaveDesk);
     audio.dispose();
     clearTimeout(lostTimer);
     root.querySelector('.porchlight-nopicture')?.remove();
@@ -1910,43 +862,55 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     if (disposed || !renderer) return;
     renderer = null;
     spriteById.clear();
-    canvas.removeEventListener('click', onCanvasClick);
+    actorSprites.me = actorSprites.cat = null;
     const next = document.createElement('canvas');
     next.dataset.renderer = 'canvas';
-    next.addEventListener('click', onCanvasClick);
+    listenTo(next);
     canvas.replaceWith(next);
     canvas = next;
     draw();
   }
 
-  function walkerPosition(chairOffset: number): [number, number] {
-    return [who!.x - WALKER_BOX.footX + chairOffset * who!.withChair, who!.y - WALKER_BOX.footY];
+  /** Stacking order for this frame, back to front. */
+  function order(): (PlaneId | 'me' | 'cat')[] {
+    const ids: (PlaneId | 'me' | 'cat')[] = layers.map((l) => l.id);
+    const slot = (a: typeof cast.me): PlaneId => (a.y > 752 ? 'furnitureFront' : 'loaf');
+    const both = (['me', 'cat'] as const).filter((id) => cast[id].visible).sort((a, b) => cast[b].y - cast[a].y);
+    // Later inserts land lower in the pile, so the nearest one goes in first.
+    for (const id of both) ids.splice(ids.indexOf(slot(cast[id])) + 1, 0, id);
+    return ids;
   }
 
   function draw() {
     const { clientWidth: width, clientHeight: height } = root;
     if (pictureLost || disposed || signal.aborted || !width || !height || width > 8192 || height > 8192) return;
     const resolution = Math.min(window.devicePixelRatio || 1, 1.5);
-    const camera = frame(width, height);
-    const spotOffset = CHAIR_SPOT_OFFSETS[activeChairSpot];
+    const camera = frame(width, height, lookAt);
+    const spot = CHAIR_SPOT_OFFSETS[activeChairSpot];
+    const shift = (id: PlaneId) => (id === 'chair' ? [camera.chairOffset + spot.x, spot.y] : [0, 0]);
+    const head = (a: typeof cast.me) => ({ x: a.x * camera.scale + camera.x, y: (a.y - a.tall * sizeAt(a.y)) * camera.scale + camera.y });
+    overlay.follow(head(cast.me), head(cast.cat));
     if (renderer) {
       renderer.resize(width, height, resolution);
       stage.scale.set(camera.scale);
       stage.position.set(camera.x, camera.y);
-      for (const { x, y, id } of layers) {
-        const isChairGroup = id === 'chair' || id === 'cat';
-        const shiftX = isChairGroup ? camera.chairOffset + spotOffset.x : 0;
-        const shiftY = isChairGroup ? spotOffset.y : 0;
-        const sprite = spriteById.get(id)!;
-        sprite.position.set(x + shiftX, y + shiftY);
-        sprite.visible = false;
+      for (const id of ['me', 'cat'] as const) {
+        const a = cast[id];
+        let sprite = actorSprites[id];
+        if (!sprite) {
+          sprite = actorSprites[id] = new Sprite(Texture.from(a.surface, true));
+          stage.addChild(sprite);
+        } else if (a.visible) sprite.texture.source.update();
+        sprite.visible = a.visible;
+        sprite.scale.set(a.scale);
+        sprite.position.set(a.x - a.footX * a.scale * 2, a.y - a.footY * a.scale * 2);
       }
-      if (walker?.sprite) walker.sprite.visible = walker.loafSprite!.visible = false;
+      for (const { x, y, id } of layers) {
+        const [dx, dy] = shift(id);
+        spriteById.get(id)!.position.set(x + dx, y + dy);
+      }
       order().forEach((id, index) => {
-        const sprite = id === 'walker' ? walker!.sprite! : id === 'loaf' ? walker!.loafSprite! : spriteById.get(id)!;
-        sprite.visible = true;
-        if (id === 'walker') sprite.position.set(...walkerPosition(camera.chairOffset));
-        if (id === 'loaf') sprite.position.set(LOAF_BOX.x, LOAF_BOX.y);
+        const sprite = id === 'me' || id === 'cat' ? actorSprites[id]! : spriteById.get(id)!;
         if (stage.children[index] !== sprite) stage.setChildIndex(sprite, index);
       });
       renderer.render(stage);
@@ -1960,19 +924,13 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
       ctx.scale(camera.scale, camera.scale);
       const byId = new Map(layers.map((l) => [l.id, l]));
       for (const id of order()) {
-        if (id === 'walker') {
-          ctx.drawImage(walker!.surface, ...walkerPosition(camera.chairOffset));
+        if (id === 'me' || id === 'cat') {
+          const a = cast[id];
+          ctx.drawImage(a.surface, a.x - a.footX * a.scale * 2, a.y - a.footY * a.scale * 2, a.surface.width * a.scale, a.surface.height * a.scale);
           continue;
         }
-        if (id === 'loaf') {
-          ctx.drawImage(walker!.loaf, LOAF_BOX.x, LOAF_BOX.y);
-          continue;
-        }
-        const { surface, x, y } = byId.get(id)!;
-        const isChairGroup = id === 'chair' || id === 'cat';
-        const shiftX = isChairGroup ? camera.chairOffset + spotOffset.x : 0;
-        const shiftY = isChairGroup ? spotOffset.y : 0;
-        ctx.drawImage(surface, x + shiftX, y + shiftY);
+        const { surface, x, y } = byId.get(id)!, [dx, dy] = shift(id);
+        ctx.drawImage(surface, x + dx, y + dy);
       }
     }
   }
@@ -2008,17 +966,16 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
       root.removeAttribute('role');
       root.append(note);
     } else {
-      root.append(canvas);
+      root.prepend(canvas);
     }
     draw();
     observer.observe(root);
-    toggleBtn?.addEventListener('click', onToggle);
-    deskBtn?.addEventListener('click', onDeskToggle);
-    for (const btn of poseBtns) btn.addEventListener('click', onPoseClick);
+    quietBtn?.addEventListener('click', leaveDesk);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onFocus);
-    canvas.addEventListener('click', onCanvasClick);
-    syncControls();
+    listenTo(canvas);
+    cast.setStill(!playing);
+    overlay.setStill(!playing);
 
     // Start persistence + tab coordination. Fall back safely to memory if IndexedDB fails.
     try {
@@ -2054,10 +1011,11 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
 
     await syncBlobsFromStore();
     if (disposed || signal.aborted) return dispose;
-    syncSceneFromState(ownerCoordinator.getState());
+    seen = ownerCoordinator.getState();
+    syncSceneFromState(seen);
     mountUI();
     startSimTimer();
-    if (playing) startLoop();
+    startLoop();
     report('mounted');
     return dispose;
   } catch (error) {
@@ -2066,4 +1024,4 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
   }
 }
 
-export { buildPlanes, frame, paintPlane, planes };
+export { buildPlanes, frame, paintPlane, ROOM };

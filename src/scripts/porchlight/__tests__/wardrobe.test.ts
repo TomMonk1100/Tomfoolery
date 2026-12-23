@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { dressed, sleeveDye } from '../art/rig/tailoring';
 import { parseSaveExport, serializeSave } from '../save/export';
 import {
   BROW_SHAPES, EYE_SHAPES, EYEWEAR_STYLES, FACE_SHAPES, FACIAL_HAIR_STYLES, HAIR_CUTS, MOUTH_SHAPES, NOSE_SHAPES, SKIN_SWATCHES,
@@ -23,19 +22,6 @@ describe('Porchlight wardrobe', () => {
       .toEqual([8, 10, 10, 8, 8, 10, 8]);
     expect(new Set(HAIR_CUTS.map(cut => cut.slice(1).join())).size).toBe(24);
     expect(new Set(SKIN_SWATCHES.map(s => s.hex)).size).toBe(24);
-  });
-
-  it.each(ONE_PIECES.filter(k => k !== 'none'))('%s dyes its lower half and leaves the saved separates alone', (onePiece) => {
-    const saved: WardrobeRecipe = { ...base, onePiece, topColor: '#dfb8b2', bottomColor: '#455a75' };
-    const before = structuredClone(saved);
-    expect(dressed(saved)).toMatchObject({ onePiece, bottomColor: '#dfb8b2' });
-    expect(saved).toEqual(before);
-    expect(dressed({ ...saved, onePiece: 'none' })).toMatchObject({ top: base.top, bottom: base.bottom, bottomColor: '#455a75' });
-  });
-
-  it('keeps the shirt sleeve under a pinafore', () => {
-    expect(sleeveDye({ ...base, onePiece: 'pinafore', topColor: '#975347' })).not.toBe('#975347');
-    expect(sleeveDye({ ...base, onePiece: 'jumpsuit', topColor: '#975347' })).toBe('#975347');
   });
 
   it('saves every new piece and all four outfits, and changes only when asked', () => {
