@@ -65,3 +65,9 @@ To try a plan by hand: `__room.act('jump on chair; tap lamp', 'my idea')`.
 What just happened is described to him in the same words in `lines.txt` and in
 `HAPPENED` in `js/brain.js`. Change both together. `fit()` there throws away
 anything rambling, rude, repeated or unsure, and a hand-written line steps in.
+
+To watch him learn, `brain/watch.py` trains from scratch, asks him the same six
+things along the way and marks him on lines he never studied.
+`brain/watch/story.py` boils its log down for the page in `brain/watch/`. In the
+first recorded run that mark peaked at lesson 55 of 345 and then fell while his
+voice kept improving: he is short of lines to study, not of training time.

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Watch Theo learn</title>
+<meta name="claude:search" content="A look inside the training of Theo's tiny brain, a small language model learning to think like a black cat. Drag through the lessons to see what he answered to the same six moments at each stage, from nonsense to cat, with a line chart of his score on lines he never studied. Night blue wall, paper slips, two yellow eyes.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:dark;--wall:#26304f;--deep:#1a2140;--ink:#fff3dc;--soft:#b9c2df;--paper:#fff6e2;--pen:#3a2c3c;--eye:#f2d64b;--rust:#e0693f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--wall);color:var(--ink);font:500 17px/1.5 "Shantell Sans","Comic Sans MS",cursive;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:28px 20px 60px}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.05;margin:0 0 6px;font-weight:800}h2{font-size:24px;line-height:1.2;margin:46px 0 6px}p{margin:0;max-width:66ch;color:var(--soft)}
+#state{color:var(--ink)}
+.stage{position:relative;margin-top:84px;background:var(--deep);border-radius:14px 22px 16px 20px;padding:20px 20px 16px}
+#cat{position:absolute;right:7%;bottom:100%;width:150px;height:86px;display:block}
+.cap{font-size:15px;max-width:78ch}.cap b{color:var(--ink)}
+#chart{display:block;width:100%;height:210px;margin-top:8px;touch-action:pan-y}
+.bar{display:flex;gap:14px;align-items:center;margin-top:4px}
+button{font:inherit;font-weight:700;min-height:44px;min-width:92px;border:0;border-radius:6px 12px 7px 10px;background:var(--rust);color:#26100a;cursor:pointer}
+input{flex:1;height:44px;accent-color:var(--eye);font-size:16px}
+output{min-width:104px;text-align:right;font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--eye);outline-offset:3px}
+#says{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:26px}
+#says div{background:var(--paper);color:var(--pen);border-radius:3px 9px 4px 8px;padding:12px 16px 15px;min-height:104px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+#says small{display:block;font-size:14px;color:#7a6670}#says span{font-size:20px;line-height:1.3;overflow-wrap:anywhere}
+@media(min-width:960px){#says{grid-template-columns:repeat(6,minmax(0,1fr))}#says div{grid-column:span 2}#says div:nth-child(4),#says div:nth-child(5){grid-column:span 3}}
+#says div.wide{grid-column:1/-1}#says ol{margin:6px 0 0;padding-left:22px;font-size:15px}
+#taught{columns:2;column-gap:40px;padding:0;margin:14px 0 0;list-style:none}#taught li{break-inside:avoid;padding:5px 0}#taught i{font-style:normal;color:var(--soft);font-size:14px;display:block}
+@media(max-width:640px){#taught{columns:1}#cat{width:120px;height:69px}.stage{margin-top:70px;padding:16px 12px 12px}output{min-width:84px;font-size:15px}}
+</style></head><body><main>
+<h1>Watch Theo learn</h1><p id="state">Fetching his notebook…</p>
+<section class="stage">
+<svg id="cat" viewBox="0 0 150 86" role="img" aria-label="Theo, peeking over the top"><path d="M8 90C6 56 14 40 20 34L22 4 50 22Q75 15 100 22L128 4 130 34C136 40 144 56 142 90Z" fill="#0d0b12"/><g id="eyes"></g><path d="M71 68h8l-4 5z" fill="#c98494"/></svg>
+<p class="cap" id="cap"></p><svg id="chart" role="img" aria-label="His score on lines he never studied, by lesson"></svg>
+<div class="bar"><button id="play" type="button">Play</button><input id="at" type="range" min="0" value="0" step="1" aria-label="Moment in his training"><output id="where"></output></div>
+</section>
+<section id="says" aria-live="off"></section>
+<h2>What he studies</h2><p>Real pages from his lessons: a moment, then what a cat would think. For ideas, it is a thought and then the moves to act it out.</p><ul id="taught"></ul>
+<h2>What is going on here</h2><p>He starts as SmolLM2, a small model that learned English from the internet and has never been a cat. Each lesson shows him 16 examples and nudges his 135 million numbers so those words become a little more likely. At each stop he is asked the same six things with the same roll of the dice, so any change comes from the learning. Nothing here is tidied up: this is exactly what he said.</p>
+</main><script>{
+const $=i=>document.getElementById(i),E=(t,o)=>Object.assign(document.createElement(t),o),NS='http://www.w3.org/2000/svg',S=(t,a,to)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);to.append(e);return e};
+let D,i=0,timer=0;const pct=l=>Math.exp(-l.test)*100;
+function draw(){const c=$('chart'),W=c.clientWidth,H=210,L=D.looks,l=44,r=16,t=16,b=30,top=Math.max(5,Math.ceil(Math.max(...L.map(pct))/5)*5),x=s=>l+(s/D.steps)*(W-l-r),y=v=>H-b-(v/top)*(H-b-t);c.replaceChildren();c.setAttribute('viewBox',`0 0 ${W} ${H}`);
+const txt=(s,a)=>{S('text',{fill:'#b9c2df','font-size':13,...a},c).textContent=s};
+for(let v=0;v<=top;v+=top>12?10:5){S('line',{x1:l,x2:W-r,y1:y(v),y2:y(v),stroke:'#39446b','stroke-width':1},c);txt(v+'%',{x:l-8,y:y(v)+4,'text-anchor':'end'})}
+txt('first lesson',{x:l,y:H-8});txt('last lesson',{x:W-r,y:H-8,'text-anchor':'end'});
+S('polyline',{points:L.map(p=>x(p.step)+','+y(pct(p))).join(' '),fill:'none',stroke:'#f2d64b','stroke-width':2.5,'stroke-linejoin':'round','stroke-linecap':'round'},c);
+const p=L[i];S('line',{x1:x(p.step),x2:x(p.step),y1:t,y2:H-b,stroke:'#fff3dc','stroke-width':1,opacity:.5},c);S('circle',{cx:x(p.step),cy:y(pct(p)),r:6,fill:'#f2d64b',stroke:'#1a2140','stroke-width':2},c);
+const right=x(p.step)>W-90;S('text',{x:x(p.step)+(right?-11:11),y:Math.max(t+4,y(pct(p))-11),'text-anchor':right?'end':'start',fill:'#fff3dc','font-size':16,'font-weight':700},c).textContent=pct(p).toFixed(1)+'%'}
+function eyes(){const g=$('eyes'),o=.12+.88*Math.min(1,D.looks[i].step/(D.steps*.6));g.replaceChildren();for(const x of[46,104]){S('ellipse',{cx:x,cy:52,rx:15,ry:15*o,fill:'#f2d64b'},g);S('ellipse',{cx:x,cy:52,rx:7,ry:12*o,fill:'#0d0b12'},g);if(o>.4)S('circle',{cx:x-4,cy:47,r:2.6,fill:'#fff'},g)}}
+function show(){const p=D.looks[i];$('at').value=i;$('where').textContent='lesson '+p.step;$('says').replaceChildren(...D.ask.map(([k,t],n)=>{const d=E('div',{}),s=p.says[n]||'(nothing)';d.append(E('small',{textContent:t}));const[a,plan]=k==='idea'?s.split(' | '):[s];d.append(E('span',{textContent:a}));if(k==='idea'){d.className='wide';if(plan){const o=E('ol',{});o.append(...plan.split('; ').map(x=>E('li',{textContent:x.replaceAll(' + ',', ')})));d.append(o)}}return d}));draw();eyes()}
+function stop(){clearInterval(timer);timer=0;$('play').textContent='Play'}
+$('play').onclick=()=>{if(timer)return stop();if(i>=D.looks.length-1)i=0;show();$('play').textContent='Pause';timer=setInterval(()=>{if(i>=D.looks.length-1)return stop();i++;show()},1500)};
+$('at').oninput=e=>{stop();i=+e.target.value;show()};
+$('chart').onpointermove=$('chart').onpointerdown=e=>{if(!D)return;const b=$('chart').getBoundingClientRect(),s=(e.clientX-b.left-44)/(b.width-60)*D.steps;let n=0;D.looks.forEach((p,k)=>{if(Math.abs(p.step-s)<Math.abs(D.looks[n].step-s))n=k});if(n!==i){stop();i=n;show()}};
+fetch('story.json').then(r=>r.json()).then(d=>{D=d;const L=D.looks,z=L.at(-1),done=z.step>=D.steps;i=L.length-1;$('at').max=i;$('state').textContent=done?`Finished: ${D.steps} lessons in ${Math.round(z.at/60)} minutes. Press play to see it from the start.`:`He is learning right now: lesson ${z.step} of ${D.steps}. This page updates as he goes.`;
+$('cap').textContent=`The score: I kept ${D.kept} lines out of his lessons. This is the chance he gives each next bit of them, on average. It started at ${pct(L[0]).toFixed(1)}%.`;const best=L.reduce((a,b)=>pct(b)>pct(a)?b:a);if(best!==z&&pct(z)<pct(best)*.9)$('cap').textContent+=` It was best at lesson ${best.step}, with ${pct(best).toFixed(1)}%, and fell after that: he starts learning his own lines by heart, which makes him sound more like Theo but worse at guessing new ones. More lines to study would help most.`;
+$('taught').replaceChildren(...D.taught.map(([a,b])=>{const e=E('li',{});e.append(E('i',{textContent:a}),b);return e}));show();new ResizeObserver(draw).observe($('chart'))}).catch(()=>{$('state').textContent='His notebook did not open. Reload to try again.'});
+}</script></body></html>
