@@ -73,6 +73,7 @@ export interface SkyRenderFrameState {
   unlitArtOnly?: boolean;
   /** Override night window warm-up multiplier (0..1). Defaults to smooth dusk curve. */
   emissiveLevel?: number;
+  neonPower?: number;
   /** Where the landscape sits on the stage right now. */
   painting: Painting;
 }
@@ -760,6 +761,7 @@ uniform float u_animTime;
 uniform float u_cloudCover;
 uniform vec2 u_cloudTravel;
 uniform float u_emissiveLevel;
+uniform float u_neonPower;
 uniform int u_unlitMode;
 uniform vec3 u_rawMatteBg;
 uniform float u_hdrGain;
@@ -1010,7 +1012,8 @@ void main() {
     float neonCurve = neonOn * neonOn;
     float filament = smoothstep(0.32, 0.74, tex.g);
     vec3 neonCol = vec3(0.025, 1.35, 0.16) + vec3(0.18, 0.90, 0.30) * filament;
-    col += neonCol * isNeon * neonCurve;
+    col *= 1.0 - isNeon * (1.0 - u_neonPower) * 0.75;
+    col += neonCol * isNeon * neonCurve * u_neonPower;
   }
 
   float outA = tex.a * u_landscapeOpacity;
@@ -1359,7 +1362,7 @@ export function createSkyWorldRenderer(
       'u_useRgbm', 'u_hasMask', 'u_neonMaskEnabled', 'u_landscapeOpacity', 'u_hazeScale',
       'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
       'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
-      'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_cloudTravel', 'u_emissiveLevel',
+      'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_cloudTravel', 'u_emissiveLevel', 'u_neonPower',
       'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
     ]);
     uPost = cacheUniforms(postProg, [
@@ -1723,6 +1726,7 @@ export function createSkyWorldRenderer(
         const eT = Math.max(0, Math.min(1, (2.0 - lighting.sunAlt) / 8.5));
         const defaultEmissive = eT * eT * (3 - 2 * eT);
         gl.uniform1f(uAtlas.u_emissiveLevel, state.emissiveLevel ?? defaultEmissive);
+        gl.uniform1f(uAtlas.u_neonPower, state.neonPower ?? 1);
         gl.uniform1i(uAtlas.u_unlitMode, unlit);
         gl.uniform3f(uAtlas.u_rawMatteBg, bg[0], bg[1], bg[2]);
         gl.uniform1f(uAtlas.u_hdrGain, hdrGain);

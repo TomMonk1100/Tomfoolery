@@ -28,13 +28,16 @@ const experiments = (await getCollection('projects')).length;
       <button type="button" class="cmd-palette__esc" data-cmd-close aria-label="Close search">Close</button>
     </div>
     <p class="cmd-palette__meta" data-cmd-meta role="status">Pages, {experiments} experiments, cards, drawings and old posts</p>
+    <div class="cmd-palette__try" data-cmd-try hidden>
+      {['coffee', 'snoopy', 'moon', 'math', 'dog'].map((word) => <button type="button" class="sign sign--white" data-cmd-word={word}>{word}</button>)}
+    </div>
     <ul id="cmd-palette-list" class="cmd-palette__list" data-cmd-list role="listbox" aria-label="Search results"></ul>
     <p class="cmd-palette__foot" aria-hidden="true"><span>↑ ↓ to move</span><span>Enter to go</span><span>⌘K opens this anywhere</span></p>
   </div>
 </dialog>
 
 <script>
-  import { turnSky, type SkyMode } from '../scripts/atmosphere';
+  import { getSavedSkyMode, turnSky, type SkyMode } from '../scripts/atmosphere';
   import { navigate } from 'astro:transitions/client';
 
   interface SearchItem {
@@ -87,7 +90,7 @@ const experiments = (await getCollection('projects')).length;
     },
     {
       id: 'act-random-pip',
-      title: 'Surprise me with one of Pip’s experiments',
+      title: 'Try one of Pip’s experiments',
       section: 'Surprise',
       href: '/projects/fireflies/',
       summary: 'Jump straight into one of the ones that are fun to poke.',
@@ -247,7 +250,9 @@ const experiments = (await getCollection('projects')).length;
       const found = results.filter((item) => item.id !== 'archive-search').length;
       meta.textContent = !words
         ? 'Every page, and the sky'
-        : found ? `${found} ${found === 1 ? 'match' : 'matches'}` : 'Nothing by that name';
+        : found ? `${found} ${found === 1 ? 'match' : 'matches'}` : 'Nothing by that name. Try one of these:';
+      const tries = dialog?.querySelector<HTMLElement>('[data-cmd-try]');
+      if (tries) tries.hidden = !words || found > 0;
 
       results.forEach((item, idx) => {
         const li = document.createElement('li');
@@ -265,6 +270,12 @@ const experiments = (await getCollection('projects')).length;
         const summary = document.createElement('small');
         summary.textContent = item.summary;
         words.append(title, summary);
+        // Which sky is showing now.
+        if (item.id === `act-sky-${getSavedSkyMode()}`) {
+          const on = document.createElement('i');
+          on.textContent = 'on';
+          title.append(' ', on);
+        }
 
         const kind = document.createElement('span');
         kind.className = 'cmd-palette__kind';
@@ -350,12 +361,23 @@ const experiments = (await getCollection('projects')).length;
             selected = (selected - 1 + results.length) % results.length;
             updateActiveClass();
           }
-        } else if (e.key === 'Enter' && document.activeElement !== dialog.querySelector('[data-cmd-close]')) {
+        } else if (e.key === 'Escape') {
+          // A search box would otherwise eat the first press just to empty itself.
+          e.preventDefault();
+          dialog.close();
+        } else if (e.key === 'Enter' && !(document.activeElement instanceof HTMLButtonElement)) {
           e.preventDefault();
           activate(selected);
         }
       });
       dialog.querySelector('[data-cmd-close]')?.addEventListener('click', () => dialog.close());
+      dialog.querySelectorAll<HTMLButtonElement>('[data-cmd-word]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          input.value = chip.dataset.cmdWord ?? '';
+          input.focus();
+          void runFilter();
+        });
+      });
       dialog.addEventListener('click', (e) => {
         if (e.target === dialog) dialog.close();
       });
@@ -457,6 +479,15 @@ const experiments = (await getCollection('projects')).length;
   }
 
   .cmd-palette__item.is-active { color: var(--sign-black); background: var(--sign-yellow); }
+  .cmd-palette__item { transition: scale 120ms ease; }
+  .cmd-palette__item:active { scale: 0.96; }
+  .cmd-palette__copy strong i { display: inline-block; padding: 0.12em 0.45em 0; color: var(--sign-black); background: var(--sign-white); border-radius: 0.3em; font-size: 0.875rem; font-style: normal; vertical-align: 0.08em; }
+  .cmd-palette__try { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.25rem 0.75rem 0.7rem; }
+  .cmd-palette__try[hidden] { display: none; }
+  .cmd-palette__try button { min-height: 2.75rem; min-width: 3.5rem; padding: 0.35em 0.9em 0.2em; border: 0; font-size: 1.05rem; cursor: pointer; transition: rotate 200ms cubic-bezier(0.34, 2, 0.5, 1), scale 120ms ease; }
+  .cmd-palette__try button:hover { rotate: -2.5deg; }
+  .cmd-palette__try button:active { scale: 0.92; }
+  .cmd-palette__try button:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
   .cmd-palette__copy { flex: 1; min-width: 0; }
   .cmd-palette__copy :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cmd-palette__copy strong { font-size: 1.16rem; font-weight: 750; }

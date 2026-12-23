@@ -71,6 +71,7 @@ export interface LivingFrameState {
   readonly prefersReducedMotion: boolean;
   readonly activeEventId: string | null;
   readonly mothResting: boolean;
+  readonly neonPower?: number;
   readonly konamiFireflyUntilMs: number;
   readonly meteor: LivingMeteor | null;
   readonly speechBubble?: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; alpha: number } | null;
@@ -315,7 +316,7 @@ export class LivingBreckenridgeLayer {
       const wetSheen = state.rainIntensity > 0.06
         ? clamp01(state.rainIntensity * (0.45 + 0.55 * nightW))
         : nightW * 0.05;
-      const stageNeon = smooth(2.0, -6.5, sunAltDeg);
+      const stageNeon = smooth(2.0, -6.5, sunAltDeg) * (state.neonPower ?? 1);
 
       // Subtle warm storefront air-halation + Thurber brick street bounce (additive so overlapping pools blend cleanly).
       if (nightW > 0.03) {
