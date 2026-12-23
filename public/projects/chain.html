@@ -26,6 +26,12 @@
   details.about { pointer-events: auto; }
   details.about summary { cursor: pointer; font-weight: 700; font-size:14px; }
   details.about[open] summary { margin-bottom: 10px; }
+  @media (max-width: 640px) {
+    #ui { top: 8px; left: 8px; right: 8px; max-width: none; padding: 6px 8px 0; }
+    #ui .ctl { gap: 4px 8px; }
+    #ui .ctl #count { order: 2; }
+    details.about summary { line-height: 1.2; }
+  }
   @media (pointer: coarse), (max-width: 640px) { #ui button, details.about summary { min-height: 44px !important; min-width: 44px; } details.about summary { display: flex; align-items: center; } }
 </style>
 </head>
@@ -34,7 +40,7 @@
 <div id="ui">
   <div class="ctl">
     <button id="btnAdd" type="button">add a link now</button>
-    <button id="btnPrune" type="button">prune the oldest link</button>
+    <button id="btnPrune" type="button">prune oldest</button>
     <span id="count"></span>
   </div>
   <details class="about">
@@ -195,13 +201,16 @@ var log = loadLog(storage);
 beginVisit(log, Date.now());
 saveLog(storage, log.entries);
 var t = 0, running = true, linesDirty = true, cachedLines = [];
+var still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var next = 0;
+function redraw(){ if(still) frame(); }
 
 /* visitor controls: add / prune a link, with a live count of the log */
 var countEl = document.getElementById("count");
 function updateCount(){
   if(countEl && "textContent" in countEl){
-    countEl.textContent = "the log currently holds " + log.entries.length +
-      (log.entries.length === 1 ? " link" : " links") + " — including this visit.";
+    countEl.textContent = log.entries.length +
+      (log.entries.length === 1 ? " link" : " links") + " so far, this visit included.";
   }
 }
 function addLinkNow(){
@@ -209,6 +218,7 @@ function addLinkNow(){
   saveLog(storage, log.entries);
   linesDirty = true;
   updateCount();
+  redraw();
   return log.entries.length;
 }
 function pruneOldestLink(){
@@ -217,6 +227,7 @@ function pruneOldestLink(){
     saveLog(storage, log.entries);
     linesDirty = true;
     updateCount();
+    redraw();
   }
   return removed;
 }
@@ -244,7 +255,7 @@ function closeVisit(){
 }
 window.addEventListener("pagehide", closeVisit);
 window.addEventListener("beforeunload", closeVisit);
-window.addEventListener("resize", build);
+window.addEventListener("resize", function(){ build(); redraw(); });
 
 function frame(){
   t++;
@@ -315,9 +326,9 @@ function frame(){
   });
   var show = wrapped.slice(-maxLines);
   for(var m=0;m<show.length;m++) ctx.fillText(show[m], 18, H-14-(show.length-1-m)*lh);
-  if(running) requestAnimationFrame(frame);
+  if(running && !still) next = requestAnimationFrame(frame);
 }
-document.addEventListener("visibilitychange", function(){ running = !document.hidden; if(running) frame(); });
+document.addEventListener("visibilitychange", function(){ running = !document.hidden; if(running){ cancelAnimationFrame(next); frame(); } });
 build(); frame();
 
 /* node test hook: core functions are pure and exported when running under node */

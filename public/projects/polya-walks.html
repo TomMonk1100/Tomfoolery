@@ -312,6 +312,9 @@ document.getElementById('speedSlider').addEventListener('input', function (e) {
 [1, 2, 3].forEach(function (d) {
   document.getElementById('dim' + d).addEventListener('click', function () {
     DIM = d; reset();
+    // a new walk starts by itself, so the two can be compared straight away
+    if (Lab.reduced) { stepsPerFrame = 600; stepWalkers(); stepsPerFrame = 8; draw(); }
+    else { running = true; playBtn.textContent = 'Pause'; }
     [1, 2, 3].forEach(function (e) {
       document.getElementById('dim' + e).classList.toggle('on', e === d);
     });

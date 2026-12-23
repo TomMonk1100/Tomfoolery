@@ -290,7 +290,7 @@ export function drawWaypoint(
 }
 
 /** A short card across the top of the picture: what happened, and what to do. */
-export function drawNotice(c: Ctx, title: string, detail: string, color: string, view: { width: number; y: number }): void {
+export function drawNotice(c: Ctx, title: string, detail: string, color: string, view: { width: number; y: number; bottom?: number }): void {
   c.save();
   const max = Math.min(view.width - 28, 340);
   c.font = '600 15px "Overpass Variable", system-ui, sans-serif';
@@ -301,16 +301,17 @@ export function drawNotice(c: Ctx, title: string, detail: string, color: string,
     else lines[lines.length - 1] = next;
   }
   const left = (view.width - max) / 2;
+  const top = view.bottom ? view.bottom - 42 - lines.length * 19 : view.y;
   c.fillStyle = 'rgba(16,25,34,.94)';
-  c.fillRect(left, view.y, max, 42 + lines.length * 19);
+  c.fillRect(left, top, max, 42 + lines.length * 19);
   c.fillStyle = color;
-  c.fillRect(left, view.y, max, 5);
+  c.fillRect(left, top, max, 5);
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
   c.font = '800 22px "Overpass Variable", system-ui, sans-serif';
-  c.fillText(title, view.width / 2, view.y + 31);
+  c.fillText(title, view.width / 2, top + 31);
   c.fillStyle = '#FFF3DC';
   c.font = '600 15px "Overpass Variable", system-ui, sans-serif';
-  lines.forEach((line, i) => c.fillText(line, view.width / 2, view.y + 52 + i * 19));
+  lines.forEach((line, i) => c.fillText(line, view.width / 2, top + 52 + i * 19));
   c.restore();
 }

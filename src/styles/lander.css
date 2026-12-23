@@ -226,7 +226,8 @@
 .upg-card .upg-combo { color: var(--lamp); font-weight: 700; }
 .upg-card:hover { background: rgba(255, 243, 220, 0.09); box-shadow: 0.7rem 0 0 rgba(255, 243, 220, 0.09), -0.7rem 0 0 rgba(255, 243, 220, 0.09); }
 
-/* Upgrade choices fit a short phone without scrolling. */
+/* Upgrade choices fit a short phone without scrolling (six scroll a hair on
+   the smallest ones). */
 @container (max-height: 36rem) {
   .deck:has([data-upgrade-choices]) { padding: 0.7rem 0.9rem; line-height: 1.25; }
   .deck:has([data-upgrade-choices]) h2 { margin-block: 0.3em 0.2em; font-size: 1.5rem; }
@@ -234,6 +235,14 @@
   .upg-card { padding-block: 0.3rem 0.2rem; }
   .upg-card .upg-desc { font-size: 0.875rem; line-height: 1.25; }
   .lander-overlay:has([data-upgrade-choices]) { padding: 0.4rem; }
+  /* With five or six, only the choosing stays. */
+  .deck:has(.upg-card:nth-child(5)) { padding: 0.4rem 0.6rem; }
+  .deck:has(.upg-card:nth-child(5)) > p:not(.deck__level) { display: none; }
+  .deck:has(.upg-card:nth-child(6)) h2 { display: none; }
+  .lander-overlay:has(.upg-card:nth-child(5)) { padding: 0; }
+  .deck:has(.upg-card:nth-child(5)) .upg-card { gap: 0.5rem; padding-block: 0.2rem 0.1rem; }
+  .deck:has(.upg-card:nth-child(5)) .upg-desc { line-height: 1.2; }
+  .deck:has(.upg-card:nth-child(5)) .upg-name { font-size: 1rem; }
 }
 
 .deck__menu { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin: 0.9rem 0; border-top: var(--rule); }
