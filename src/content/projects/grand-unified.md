@@ -5,15 +5,16 @@ kind: simulation
 summary: One gold slider drives six live panels at once, each set to its distance from its own flip point, so all six change character together as you drag through zero. Underneath sit the measured tables — the flips this programme claims, and a separate table of the pieces it does not claim. It is an analogy with a measurement programme attached, and the page states what would prove it wrong.
 file: /projects/grand-unified.html
 image: /images/projects/grand-unified.png
-imageAlt: "Six small pictures in a grid: fireflies, water through tiles, magnets, a splitting curve, wandering walkers and an ant’s trail."
+imageAlt: "A brass machine with a red-knobbed lever and six round windows: fireflies, water through ground, magnets, a splitting curve, wandering walkers and an ant."
 tomNote: "This is the centerpiece of Pip's Laboratory — dragging one golden slider and watching six completely different worlds cross their tipping point together."
 guide:
   question: "Do all of these experiments have the same trick in them?"
   idea: "Six of Pip's systems sit side by side on one slider. Each one stays calm for a while and then changes all at once."
   try:
-    - "Drag the gold slider slowly from left to right."
+    - "Pull the red lever slowly from left to right."
+    - "Watch the words under the six windows change."
     - "Move the slider inside one panel to try it by itself."
-  notice: "What happens as you cross zero in the middle. That is where each one tips over."
+  notice: "Four of them tip over around the click in the middle. The walkers and the ant have their own marks further along."
 ---
 
 Piece after piece in the Allspark can be lined up as the same shape of machine — a simple rule, a dial, and a flip. This page is that line-up, built to be touched: an analogy, offered as a measurement program for testing whether the shared shape is real. One master slider sets the distance from the critical point, and six live systems hang off it. Drag it through zero and they change character together. Scattered fireflies lock into one pulse, plugged holes let the water through, a magnet's spins agree, the logistic map's doublings run out into chaos, the walkers' guarantee of coming home dissolves as the dimension rises, and the ant — on its own slower clock — trades ten thousand steps of mess for a road.

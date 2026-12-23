@@ -5,10 +5,10 @@ kind: simulation
 summary: "Heat up a grid of tiny magnets and watch them flicker wildly right at the temperature where order melts into chaos."
 file: /projects/ising-fluct.html
 image: /images/projects/ising-fluct.png
-imageAlt: "Orange tiles with arrows pointing up, broken by indigo patches where the arrows point down."
+imageAlt: "Rows of little compass needles, most pointing up on warm ground, with blue patches where they swing and point down."
 guide:
   question: "What does a magnet do right before it gives up?"
-  idea: "Each square is a tiny magnet that wants to match its neighbors while heat shakes it loose. In between order and mess, huge patches form and break up."
+  idea: "Each little compass is a tiny magnet that wants to match its neighbors while heat shakes it loose. In between order and mess, huge patches form and break up."
   try:
     - "Press \"Frozen aligned.\""
     - "Press \"Critical storm\" and give it a few seconds."
