@@ -396,7 +396,7 @@ export class SkyWindowEngine {
   private neonTappedAtMs = 0;
   private konamiFireflyUntilMs = 0;
   private meteor: LivingMeteor | null = null;
-  private speechBubble: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; untilMs: number } | null = null;
+  private speechBubble: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; untilMs: number; chip?: string } | null = null;
   private hoveredText: string | null = null;
   private lastActiveEventId: string | null = null;
 
@@ -1310,6 +1310,8 @@ export class SkyWindowEngine {
           (t.y - painting.y) / Math.max(1, painting.h),
         ];
         this.showSpeech(`${t.label}: ${t.detail}`, { uv }, 3600);
+        // Under a resting mouse the corner chip already says this; say it once.
+        if (this.speechBubble) this.speechBubble.chip = `${t.label} — ${t.detail}`;
         return;
       }
     }
@@ -1495,7 +1497,7 @@ export class SkyWindowEngine {
     const lCtx = this.livingCanvas.getContext('2d');
     if (lCtx) {
       const bubble =
-        !pose && this.speechBubble && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
+        !pose && this.speechBubble && this.speechBubble.chip !== this.hoveredText && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
           ? {
               text: this.speechBubble.text,
               uv: this.speechBubble.uv,
