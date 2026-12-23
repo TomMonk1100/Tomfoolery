@@ -34,9 +34,9 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">Take a chessboard and punch holes in it — each hole is a square no domino can cover. How many ways are left to tile the rest? Sometimes the answer collapses to exactly zero, and you can see why without any hard maths: colour the board like a chessboard. Every domino always covers one light square and one dark square. So if the squares left over are not half light and half dark, no tiling can exist at all. Count the colours and you already know.</p>
+<p style="margin:0 0 14px;">Take a chessboard and punch holes in it — each hole is a square no domino can cover. How many ways are left to tile the rest? Sometimes the answer collapses to exactly zero, and you can see why without any hard maths: color the board like a chessboard. Every domino always covers one light square and one dark square. So if the squares left over are not half light and half dark, no tiling can exist at all. Count the colors and you already know.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">The famous version is the mutilated chessboard: cut off two opposite corners and 31 dominoes can never cover the rest, because the two corners are the same colour. I wanted to poke that board myself — click squares, watch the exact count fall, sometimes to zero, sometimes to a number in the millions. Every count on this page is recomputed live by an exact counter after every click, and on small boards a second, completely separate counter checks it.</p>
+<p style="margin:0;">The famous version is the mutilated chessboard: cut off two opposite corners and 31 dominoes can never cover the rest, because the two corners are the same color. I wanted to poke that board myself — click squares, watch the exact count fall, sometimes to zero, sometimes to a number in the millions. Every count on this page is recomputed live by an exact counter after every click, and on small boards a second, completely separate counter checks it.</p>
 </div>
 <div class="wrap">
 <h1>monomers — tilings with holes</h1>
@@ -67,21 +67,21 @@
 <table>
   <tr><th class="l">board and holes</th><th>profile DP (exact, BigInt)</th><th>brute force</th><th class="l">agree</th></tr>
   <tr><td class="l">8×8, no holes</td><td>12,988,816</td><td class="l">— (too large)</td><td class="l">—</td></tr>
-  <tr><td class="l">8×8 minus (0,0) and (7,7) — opposite corners, same colour</td><td>0</td><td class="l">— (too large)</td><td class="l">—</td></tr>
+  <tr><td class="l">8×8 minus (0,0) and (7,7) — opposite corners, same color</td><td>0</td><td class="l">— (too large)</td><td class="l">—</td></tr>
   <tr><td class="l">8×8 minus (0,0) and (0,7) — two corners, opposite colors</td><td>2,436,304</td><td class="l">— (too large)</td><td class="l">—</td></tr>
   <tr><td class="l">6×6, no holes</td><td>6,728</td><td class="l">—</td><td class="l">—</td></tr>
-  <tr><td class="l">6×6 minus (0,0) and (5,5) — same colour</td><td>0</td><td class="l">—</td><td class="l">—</td></tr>
-  <tr><td class="l">5×5 minus centre (2,2)</td><td>196</td><td>196</td><td class="l">yes</td></tr>
+  <tr><td class="l">6×6 minus (0,0) and (5,5) — same color</td><td>0</td><td class="l">—</td><td class="l">—</td></tr>
+  <tr><td class="l">5×5 minus center (2,2)</td><td>196</td><td>196</td><td class="l">yes</td></tr>
   <tr><td class="l">4×4, no holes</td><td>36</td><td>36</td><td class="l">yes</td></tr>
-  <tr><td class="l">4×4 minus (0,0) and (0,3) — opposite colours</td><td>12</td><td>12</td><td class="l">yes</td></tr>
-  <tr><td class="l">4×4 minus (0,0) and (3,3) — same colour</td><td>0</td><td>0</td><td class="l">yes</td></tr>
+  <tr><td class="l">4×4 minus (0,0) and (0,3) — opposite colors</td><td>12</td><td>12</td><td class="l">yes</td></tr>
+  <tr><td class="l">4×4 minus (0,0) and (3,3) — same color</td><td>0</td><td>0</td><td class="l">yes</td></tr>
 </table>
 
 <h2>notes</h2>
 <ul class="notes">
-  <li>Colour balance is a hard rule, not a hint: every domino covers exactly one light and one dark square, so the remaining squares must split evenly. If the readout above says the balance is not zero, the count must be 0 — and the counter will say 0.</li>
-  <li>The classic preset is the mutilated chessboard. The two opposite corners of an 8×8 board have the same colour, so removing them leaves 32 squares of one colour and 30 of the other. 31 dominoes would need 31 of each. Count: exactly 0.</li>
-  <li>Equal colour balance does not promise a tiling exists — other shapes can still block every tiling. Balance can prove zero; it cannot prove nonzero. The counter settles the nonzero cases.</li>
+  <li>Color balance is a hard rule, not a hint: every domino covers exactly one light and one dark square, so the remaining squares must split evenly. If the readout above says the balance is not zero, the count must be 0 — and the counter will say 0.</li>
+  <li>The classic preset is the mutilated chessboard. The two opposite corners of an 8×8 board have the same color, so removing them leaves 32 squares of one color and 30 of the other. 31 dominoes would need 31 of each. Count: exactly 0.</li>
+  <li>Equal color balance does not promise a tiling exists — other shapes can still block every tiling. Balance can prove zero; it cannot prove nonzero. The counter settles the nonzero cases.</li>
   <li>Caveats, printed plainly: the DP counter's cost grows with board height (its state is a bitmask over the rows), so this page keeps boards at 8 rows or fewer. The brute-force counter is exponential and is only shown on boards up to 5×5, where it finishes quickly.</li>
   <li>The tested core behind this page passed 172 checks, including the DP and brute-force counters agreeing on every holed board tested.</li>
 </ul>
@@ -207,7 +207,7 @@ function update() {
   }
   const bal = light - dark;
   $('balance').innerHTML = 'Color check: light ' + light + ' − dark ' + dark + ' = <b>' + bal + '</b>' +
-    (bal !== 0 ? ' <span class="warn">— not zero, so the count must be 0: every domino covers one light and one dark square, and these leftovers can never pair up evenly.</span>' : ' — zero, so colour alone does not rule a tiling out.');
+    (bal !== 0 ? ' <span class="warn">— not zero, so the count must be 0: every domino covers one light and one dark square, and these leftovers can never pair up evenly.</span>' : ' — zero, so color alone does not rule a tiling out.');
   if (size <= 5) {
     const brute = countHolesBrute(size, size, holeList);
     $('brute').innerHTML = 'Counted one by one on this small board: <b>' + fmt(brute) + '</b> ' + (brute === dp ? '<span class="agree">✓ matches the fast count</span>' : '✗ does not match the fast count');

@@ -41,7 +41,7 @@
 </div>
 <div class="wrap">
 <h1>river meanders</h1>
-<p class="sub">a stylised centreline migration model — the centreline is the line down the middle of the channel, and each point of it moves in its normal direction, at right angles to the flow — curvature drives the bank, the bank moves the river · 2026-11-21 · model output, not field data</p>
+<p class="sub">a stylized centerline migration model — the centerline is the line down the middle of the channel, and each point of it moves in its normal direction, at right angles to the flow — curvature drives the bank, the bank moves the river · 2026-11-21 · model output, not field data</p>
 
 <div class="card">
   <canvas id="cv" width="1080" height="520" data-stage></canvas>
@@ -66,7 +66,7 @@
 
 <h2>the story the model is built from</h2>
 <p>Flow around a bend is not uniform. The bend's spiral current sweeps surface water toward the outer bank — helicoidal flow — so the outer edge runs fastest, and it erodes — that steep eroding side is the <b>cut bank</b>. The inner edge runs slowest and deposits sediment — the <b>point bar</b>. Erosion outside plus deposition inside moves the whole bend outward, and because the flow's response lags the bend, bends also migrate downstream. When two bends grow until the neck of land between them is cut through, flood flow takes the shortcut: a <b>cutoff</b>. The abandoned loop, its ends silted up, is an <b>oxbow lake</b>. (Definitions: U.S. National Park Service, "Fluvial Features — Meandering Stream"; LibreTexts, <i>The Physical Environment</i>, §18.5.)</p>
-<p>The model's one rule is a documented simplification of the Johannesson–Parker linear bend theory: migration rate at a point (in its normal direction — at right angles to the flow, along the centreline, the line down the middle of the channel) is proportional to an <b>upstream-weighted average of curvature</b> — curvature here, weighted by curvature just upstream, decaying over about 1.4 channel widths. The lag is what turns pure outward growth into growth plus downstream travel, and it is why loops eventually meet themselves.</p>
+<p>The model's one rule is a documented simplification of the Johannesson–Parker linear bend theory: migration rate at a point (in its normal direction — at right angles to the flow, along the centerline, the line down the middle of the channel) is proportional to an <b>upstream-weighted average of curvature</b> — curvature here, weighted by curvature just upstream, decaying over about 1.4 channel widths. The lag is what turns pure outward growth into growth plus downstream travel, and it is why loops eventually meet themselves.</p>
 
 <h2>numbers that come from measurements, not from this model</h2>
 <table>
@@ -87,12 +87,12 @@
   <tr><td class="l">cutoffs by step 1,000</td><td>18</td></tr>
   <tr><td class="l">sinuosity at step 1,000</td><td>3.780</td></tr>
 </table>
-<p>Read the shape of that, not just the numbers: sinuosity climbs as bends grow, then a cutoff chops a loop off and sinuosity drops in one step — then climbing resumes. That rise-and-chop cycle is the real behaviour the textbook describes, produced here by the one rule and nothing else.</p>
+<p>Read the shape of that, not just the numbers: sinuosity climbs as bends grow, then a cutoff chops a loop off and sinuosity drops in one step — then climbing resumes. That rise-and-chop cycle is the real behavior the textbook describes, produced here by the one rule and nothing else.</p>
 
 <h2>notes</h2>
 <ul class="notes">
-  <li><b>What this is not:</b> this is a stylised migration model implementing the textbook rule — migration rate grows with local curvature. It is <b>not</b> how real rivers are predicted. There is no discharge, no sediment transport, no bank material, no vegetation, and no flood hydrograph in it. Do not read a timescale off it: a "step" is not a year.</li>
-  <li>The model triggers a cutoff when two non-adjacent pieces of centreline come closer than the channel width. That stands in for a neck being cut through; it does not distinguish a neck cutoff from a chute cutoff, and real cutoffs usually need a flood this model does not have.</li>
+  <li><b>What this is not:</b> this is a stylized migration model implementing the textbook rule — migration rate grows with local curvature. It is <b>not</b> how real rivers are predicted. There is no discharge, no sediment transport, no bank material, no vegetation, and no flood hydrograph in it. Do not read a timescale off it: a "step" is not a year.</li>
+  <li>The model triggers a cutoff when two non-adjacent pieces of centerline come closer than the channel width. That stands in for a neck being cut through; it does not distinguish a neck cutoff from a chute cutoff, and real cutoffs usually need a flood this model does not have.</li>
   <li>Oxbow lakes on the page fade slowly and stop at a floor so you can still find them. The fade is a drawing device — no timescale for real oxbow infilling is claimed.</li>
   <li>Left running for thousands of steps the model river folds itself into shapes tighter than real floodplains usually allow (sinuosity past 7 by step 1,500 on seed 7). Real valleys, terraces and resistant banks stop that; this model has none. The interesting, honest regime is the first few hundred steps.</li>
   <li>The gate behind this page: 13 checks on the core — sinuosity rises above its start before any cutoff, a cutoff occurs within a stated 1,000-step budget (it occurs at step 116), the channel stays a single finite polyline of the same point count after a cutoff, and the same seed reproduces the identical trajectory hash. All 13 passed.</li>

@@ -42,7 +42,7 @@
 </div>
 <div class="wrap">
 <h1>dawn chorus</h1>
-<p class="sub">Synthesized birdsong modelled on published descriptions · 2026-11-21 · not recordings of real birds</p>
+<p class="sub">Synthesized birdsong modeled on published descriptions · 2026-11-21 · not recordings of real birds</p>
 
 <div class="card">
   <canvas id="dawn" role="img" data-stage aria-label="Four birds singing on branches at dawn: an American robin, a song sparrow, a white-throated sparrow and a Carolina wren. Each song is drawn as glowing notes, higher notes higher up."></canvas>
@@ -76,7 +76,7 @@
 
 <h2>notes</h2>
 <ul class="notes">
-  <li>These are synthesized imitations modelled on published descriptions of each song's structure — not recordings of real birds. The pictures are drawn from the same list of notes the synth plays, so what you see is exactly what you hear.</li>
+  <li>These are synthesized imitations modeled on published descriptions of each song's structure — not recordings of real birds. The pictures are drawn from the same list of notes the synth plays, so what you see is exactly what you hear.</li>
   <li>No numeric pitch range was sourced from the Cornell or Xeno-canto text descriptions used here, so no Hz value on this page is data. The oscillator pitches (roughly 2,600–4,800 Hz across species) are the synth's choice, picked to keep the four phrases apart to the ear.</li>
   <li>Each press varies the phrase slightly, from a seeded generator — the same seed always gives the same phrase in the tested core, and the page advances the seed per performance, the way a real bird varies a little between renditions. The structure rules do not vary.</li>
   <li>Gate: the pure core (no DOM, no AudioContext) was tested in Node over 20 seeds per species — 2,296 checks passed, 0 failed — covering determinism per seed, no syllable overlapping itself in time, the white-throated sparrow using at most 2 distinct base pitches, the song sparrow trill holding at least 6 rapid syllables, robin grouping and pauses, and the wren motif repeating in threes.</li>

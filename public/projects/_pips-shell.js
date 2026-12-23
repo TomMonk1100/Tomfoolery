@@ -8,6 +8,18 @@
    6. Adds a touch-to-mouse shim for canvases that only bind mouse events. */
 (function () {
   const CONFIG = {
+    allspark: {
+      prompt: 'Tap in the dark to send out a burst of seekers, then watch the seed grow as they come home.',
+    },
+    silt: {
+      prompt: 'Drag through the water to stir up the sand, then let go and watch it settle.',
+    },
+    chain: {
+      prompt: 'Add a few visits and watch the string of lanterns grow. Tap one to read it.',
+    },
+    formica: {
+      prompt: 'Tap the ground to drop food, then choose Wall and drag it across a busy ant trail.',
+    },
     collatz: {
       prompt: 'Pick a number and watch it climb. Every one anybody has tried comes back down to 1.',
     },
@@ -147,7 +159,7 @@
       prompt: 'Let wandering dots stick where they touch, and watch coral-like branches grow.',
     },
     eca: {
-      prompt: 'Pick a tiny rule and watch rows of dots weave triangles, stripes or a mess.',
+      prompt: 'Set the first row to one dot, then knit 90 for neat triangles and 30 for a mess.',
     },
     'langtons-ant': {
       prompt: 'One ant follows two tiny rules. It makes a mess for 10,000 steps, then suddenly builds an endless highway.',
@@ -156,7 +168,7 @@
       prompt: 'Compare walkers on a flat floor (they find home) with walkers in 3D (they can get lost forever).',
     },
     kaprekar: {
-      prompt: 'Type any number, press Walk it, and keep pressing until it stops changing.',
+      prompt: 'Type a year, press Walk it, and follow the marble downriver to 6174.',
     },
     'monomer-dimer': {
       prompt: 'Click squares to punch holes and watch how much the number of ways to fit dominoes changes.',
@@ -171,13 +183,13 @@
       prompt: 'Jump to the longest gap, then try starting near 1,300 to see how crowded it used to be.',
     },
     minstrel: {
-      prompt: 'Press Play and follow the four coloured voices.',
+      prompt: 'Press Play and follow the four colored voices.',
     },
     'minstrel-harmony': {
       prompt: 'Press Step to move one chord at a time and see how little each voice has to travel.',
     },
     'minstrel-novelty': {
-      prompt: 'Push the slider towards more variety, then press play and listen for a difference.',
+      prompt: 'Push the slider toward more variety, then press play and listen for a difference.',
     },
     'instinct-field': {
       prompt: 'Follow one lesson across the nights and see whether it grows, fades or gets let go.',

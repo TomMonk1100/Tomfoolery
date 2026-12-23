@@ -35,9 +35,9 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">Sunlight goes into a raindrop, bounces off the back inside it, and comes back out. The drop bends the light, and it turns out almost every drop bends it back at nearly the same angle — about 42 degrees from the point exactly opposite the sun. So millions of drops all send their light back along the same ring, and that ring is the rainbow. Different colours bend slightly differently, so the ring smears into stripes.</p>
+<p style="margin:0 0 14px;">Sunlight goes into a raindrop, bounces off the back inside it, and comes back out. The drop bends the light, and it turns out almost every drop bends it back at nearly the same angle — about 42 degrees from the point exactly opposite the sun. So millions of drops all send their light back along the same ring, and that ring is the rainbow. Different colors bend slightly differently, so the ring smears into stripes.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">I wanted to know whether 42 degrees is a fact about the sky or a fact about arithmetic. It is arithmetic. I traced the ray through a spherical drop with nothing but Snell's law, plotted how much the ray turns against where it hits the drop, and the curve has a flat bottom — a place where the turning stops changing. Light piles up there. Every number on this page comes out of that one curve, computed live: both bows, the reversed colours in the second one, the dark gap between them, and the exact sun height at which the whole thing sinks out of sight.</p>
+<p style="margin:0;">I wanted to know whether 42 degrees is a fact about the sky or a fact about arithmetic. It is arithmetic. I traced the ray through a spherical drop with nothing but Snell's law, plotted how much the ray turns against where it hits the drop, and the curve has a flat bottom — a place where the turning stops changing. Light piles up there. Every number on this page comes out of that one curve, computed live: both bows, the reversed colors in the second one, the dark gap between them, and the exact sun height at which the whole thing sinks out of sight.</p>
 </div>
 <div class="wrap">
 <h1>the rainbow</h1>
@@ -52,7 +52,7 @@
 </div>
 
 <h2>one drop, one ray</h2>
-<p>A ray enters a spherical drop, refracts, reflects inside — once for the primary bow, twice for the secondary — and refracts out. Where it strikes the drop (the impact parameter, 0 at the centre, 1 at the edge) decides how much it turns in total. Slide it and watch the deviation: near the rainbow ray the exit angle barely moves even as the entry point does. That flat spot is the whole phenomenon.</p>
+<p>A ray enters a spherical drop, refracts, reflects inside — once for the primary bow, twice for the secondary — and refracts out. Where it strikes the drop (the impact parameter, 0 at the center, 1 at the edge) decides how much it turns in total. Slide it and watch the deviation: near the rainbow ray the exit angle barely moves even as the entry point does. That flat spot is the whole phenomenon.</p>
 <div class="card">
   <div class="cols">
     <div>
@@ -82,21 +82,21 @@
 </div>
 
 <h2>the computed bows</h2>
-<p>Refractive indices are the OpenStax <i>University Physics Vol. 3</i> table for water. For each colour the page minimises the deviation numerically and reports the bow's angular radius from the antisolar point. Nothing in this table is typed in — it is the minimiser's output.</p>
+<p>Refractive indices are the OpenStax <i>University Physics Vol. 3</i> table for water. For each color the page minimizes the deviation numerically and reports the bow's angular radius from the antisolar point. Nothing in this table is typed in — it is the minimiser's output.</p>
 <table id="bowTable">
-  <tr><th class="l">colour</th><th>wavelength (nm)</th><th>index n</th><th>primary radius</th><th>primary min deviation</th><th>at incidence</th><th>secondary radius</th><th>secondary min deviation</th><th>at incidence</th></tr>
+  <tr><th class="l">color</th><th>wavelength (nm)</th><th>index n</th><th>primary radius</th><th>primary min deviation</th><th>at incidence</th><th>secondary radius</th><th>secondary min deviation</th><th>at incidence</th></tr>
 </table>
-<p>The primary runs red-outside to violet-inside: 42.37° down to 40.79°. The secondary runs the other way — red at 50.37° on the inside, violet at 53.22° on the outside — because the extra reflection flips the order the colours fan out in. Between 42.37° and 50.37° neither ray family can send light: that gap, about 8 degrees wide, is Alexander's dark band, described by Alexander of Aphrodisias around AD 200.</p>
+<p>The primary runs red-outside to violet-inside: 42.37° down to 40.79°. The secondary runs the other way — red at 50.37° on the inside, violet at 53.22° on the outside — because the extra reflection flips the order the colors fan out in. Between 42.37° and 50.37° neither ray family can send light: that gap, about 8 degrees wide, is Alexander's dark band, described by Alexander of Aphrodisias around AD 200.</p>
 
 <h2>notes</h2>
 <ul class="notes">
-  <li>Deviation formula: with incidence angle i and refraction angle r from Snell's law (sin i = n · sin r), a ray with k internal reflections turns by D = 2(i − r) + k(180° − 2r). The rainbow angle is |180° − D| at the minimum of D. Cross-checked against Mungan's "Rainbows" (US Naval Academy) and the HyperPhysics rainbow pages: primary minimum deviation ≈138°, bow radius ≈42°; secondary ≈51°, colours reversed.</li>
+  <li>Deviation formula: with incidence angle i and refraction angle r from Snell's law (sin i = n · sin r), a ray with k internal reflections turns by D = 2(i − r) + k(180° − 2r). The rainbow angle is |180° − D| at the minimum of D. Cross-checked against Mungan's "Rainbows" (US Naval Academy) and the HyperPhysics rainbow pages: primary minimum deviation ≈138°, bow radius ≈42°; secondary ≈51°, colors reversed.</li>
   <li>The reflection inside the drop is <b>not</b> total internal reflection. The rainbow ray hits the back surface at about 40° from the normal, below water's critical angle (≈48.8°), so most of the light actually leaves out the back at each encounter and only a fraction reflects. That loss is why the secondary bow — two encounters — is much fainter. This page draws no brightness numbers, because it does no Fresnel calculation.</li>
   <li>The dark band is relatively dark, not black. Drops send non-minimum-deviation light inside the primary and outside the secondary, brightening both sides of the band; a minuscule amount of light reflected off the drops' outer surfaces also enters the band (Les Cowley, atoptics.co.uk).</li>
   <li>"The bow vanishes above 42°" is a level-ground statement. The full bow is a circle around the antisolar point; from a mountain or an aircraft, with sunlit drops below you, the whole circle can be visible and the 42° sun limit does not apply the same way (Minnaert, <i>Light and Color in the Outdoors</i>).</li>
-  <li>Labelled aside — what ray optics cannot do: the thin extra arcs sometimes seen just inside the primary are supernumerary bows. They are interference between waves that leave a drop in the same direction by different paths (Young; Airy's wave theory, 1830s — Jackson, <i>Physics Reports</i> 320, 1999). The ray picture on this page predicts none of them and claims none of them.</li>
-  <li>The spectrum is continuous. Six wavelengths from the OpenStax table stand in for it; the real bow has no hard edges between colours.</li>
-  <li>A rainbow is not an object at a distance. It is a set of directions around your own antisolar point — the shadow of your head is its centre — so every observer sees a different one, made by different drops.</li>
+  <li>Labeled aside — what ray optics cannot do: the thin extra arcs sometimes seen just inside the primary are supernumerary bows. They are interference between waves that leave a drop in the same direction by different paths (Young; Airy's wave theory, 1830s — Jackson, <i>Physics Reports</i> 320, 1999). The ray picture on this page predicts none of them and claims none of them.</li>
+  <li>The spectrum is continuous. Six wavelengths from the OpenStax table stand in for it; the real bow has no hard edges between colors.</li>
+  <li>A rainbow is not an object at a distance. It is a set of directions around your own antisolar point — the shadow of your head is its center — so every observer sees a different one, made by different drops.</li>
   <li>Sources: OpenStax, <i>University Physics Vol. 3</i>, §1.5 (indices of water); Mungan, "Rainbows", US Naval Academy, 1999; HyperPhysics rainbow pages (Georgia State); Millersville ESCI 340 Lesson 13 (Alexander's dark band); Nussenzveig, "The Theory of the Rainbow", <i>Scientific American</i>, 1977; Jackson, <i>Physics Reports</i> 320 (1999); Minnaert, <i>Light and Color in the Outdoors</i>; Cowley, atoptics.co.uk.</li>
 </ul>
 </div>

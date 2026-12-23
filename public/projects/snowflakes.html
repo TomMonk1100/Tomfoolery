@@ -37,13 +37,13 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">A snowflake's shape is a weather report from the cloud it grew in. Two things decide it: how cold the air was, and how much extra water vapour was floating around. Warm-ish cold (just below freezing) makes flat six-sided plates. A bit colder makes long thin needles. Colder still makes plates again — and at about −15 °C with lots of vapour, the corners race ahead and you get the big feathery stars from Christmas cards. Every crystal has six sides because ice itself is built on a six-sided pattern, all the way down to its molecules.</p>
+<p style="margin:0 0 14px;">A snowflake's shape is a weather report from the cloud it grew in. Two things decide it: how cold the air was, and how much extra water vapor was floating around. Warm-ish cold (just below freezing) makes flat six-sided plates. A bit colder makes long thin needles. Colder still makes plates again — and at about −15 °C with lots of vapor, the corners race ahead and you get the big feathery stars from Christmas cards. Every crystal has six sides because ice itself is built on a six-sided pattern, all the way down to its molecules.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
 <p style="margin:0;">I like a map that fits on one page and still embarrasses physics. Ukichiro Nakaya drew this one in the 1930s by growing crystals in a cold room, and the strange part is still unexplained: as the air gets colder the habit flips plate, column, plate again, like the crystal cannot make up its mind. Nobody fully knows why. The chart below is that real map, with the sources named and the disagreements printed. The growing crystal next to it is my illustration of the map's regimes — honest about being an illustration, which is more than most snowflake pictures manage.</p>
 </div>
 <div class="wrap">
 <h1>snowflakes — the nakaya map</h1>
-<p class="sub">Crystal habit as a function of temperature and supersaturation, after Nakaya (1954) and Libbrecht's morphology diagram · 2026-11-21 · the diagram is sourced; the growing crystal is a stylised illustration</p>
+<p class="sub">Crystal habit as a function of temperature and supersaturation, after Nakaya (1954) and Libbrecht's morphology diagram · 2026-11-21 · the diagram is sourced; the growing crystal is a stylized illustration</p>
 
 <div class="card">
   <div class="ctl">
@@ -56,12 +56,12 @@
     <button id="randseed" class="pip-primary">Another crystal</button>
   </div>
   <div class="ro" id="ro"></div>
-  <p class="warn" style="font-size:13px;line-height:1.6;">A stylised growth visual informed by the real Nakaya diagram — the diagram is the science; the growing crystal is an illustration of its regimes, not a physics simulation.</p>
+  <p class="warn" style="font-size:13px;line-height:1.6;">A stylized growth visual informed by the real Nakaya diagram — the diagram is the science; the growing crystal is an illustration of its regimes, not a physics simulation.</p>
 </div>
 
 <div class="grid2 grid" data-stage>
   <div class="card">
-    <p style="margin:0;"><b>The weather map</b> <span style="color:#a8b0c2;">Colder to the right, damper towards the top. Click anywhere on it.</span></p>
+    <p style="margin:0;"><b>The weather map</b> <span style="color:#a8b0c2;">Colder to the right, damper toward the top. Click anywhere on it.</span></p>
     <canvas id="chart" width="520" height="360" style="cursor:crosshair"></canvas>
     <div class="ro" id="chartro"></div>
   </div>
@@ -73,7 +73,7 @@
 </div>
 
 <h2>the regime table this page uses</h2>
-<p>Synthesised from the sources in the notes. Humidity bands — low under 0.34, mid 0.34–0.66, high 0.67 and up — are this page's discretisation of the sources' qualitative "low / high supersaturation"; Nakaya and Libbrecht do not give those cut points.</p>
+<p>Synthesized from the sources in the notes. Humidity bands — low under 0.34, mid 0.34–0.66, high 0.67 and up — are this page's discretisation of the sources' qualitative "low / high supersaturation"; Nakaya and Libbrecht do not give those cut points.</p>
 <table>
   <tr><th class="l">temperature</th><th class="l">low humidity</th><th class="l">mid</th><th class="l">high humidity</th></tr>
   <tr><td class="l">0 to −3 °C</td><td class="l">Simple hexagonal plate</td><td class="l">Hexagonal plate</td><td class="l">Plate with simple branches</td></tr>
@@ -94,7 +94,7 @@
 <ul class="notes">
   <li>Sources: Ukichiro Nakaya, <i>Snow Crystals: Natural and Artificial</i> (Harvard University Press, 1954), from his 1930s cold-chamber work at Hokkaido University; Kenneth G. Libbrecht, "Guide to Snowflakes" and "A Snow Crystal Primer", SnowCrystals.com / Caltech (snowcrystals.com/morphology/morphology.html); Libbrecht, "The Formation of Snow Crystals", American Scientist 95 (2007); Libbrecht's morphology review (plates near −2 °C, columns and needles near −5 °C, hollow columns near −7 °C, plates again near −15 °C, columns again below −30 °C).</li>
   <li>The anchors the sources agree on: thin plates near −2 °C, columns and slender needles near −5 °C, plates and stars again near −15 °C, simpler forms at low humidity and more complex, branched forms at high humidity at every temperature.</li>
-  <li class="warn">Where the sources differ, this page says so: Libbrecht's review puts "columns again" below −30 °C and his Primer puts a plates-and-columns mix "around −30 °C", while the American Scientist diagram puts the mixed plates-and-columns zone starting at about −22 °C. This page starts the mixed zone at −22 °C. The Guide also centres slender columns near −6 °C where the Primer says −5 °C; this page centres needles on −5 °C.</li>
+  <li class="warn">Where the sources differ, this page says so: Libbrecht's review puts "columns again" below −30 °C and his Primer puts a plates-and-columns mix "around −30 °C", while the American Scientist diagram puts the mixed plates-and-columns zone starting at about −22 °C. This page starts the mixed zone at −22 °C. The Guide also centers slender columns near −6 °C where the Primer says −5 °C; this page centers needles on −5 °C.</li>
   <li>Boundaries are laboratory summaries, not sharp physical edges. A real falling crystal passes through changing air and can record several regimes in one crystal — that is how capped columns happen.</li>
   <li>Why the habit flips plate → column → plate as temperature falls is, in Libbrecht's words, still something of a scientific mystery. This page does not pretend otherwise.</li>
   <li>The crystal is a drawing, not a physics simulation. One arm is grown from the seed using the habit the chart gives for your settings, then mirrored and turned six times, because a real crystal grows all six arms in the same air. It is not Reiter's 2005 cellular model, not a diffusion solver, and not a prediction of any real crystal. Same settings and same seed always grow the identical crystal — the regime table is tested in the page's core gate.</li>

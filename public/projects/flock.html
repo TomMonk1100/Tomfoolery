@@ -35,7 +35,7 @@
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
 <p style="margin:0 0 14px;">Imagine a crowd of birds where every bird does just one thing — it turns to fly the same way as the birds right next to it. But the world is noisy, and the noise keeps shoving their headings around. Quiet world: the whole crowd becomes one flock, flowing one way. Noisy world: everybody mills about. And there is a noise level where it flips from one to the other — though at this size the flip is steep, not sharp.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">The fireflies synchronised in time — scattered blinking becoming one pulse. I wanted to know whether the same trick works in direction: whether "everyone face the same way" is also an order that switches on at a sharp point. It is. This is the piece where the flock decides — and near the deciding point, you can watch it change its mind over and over.</p>
+<p style="margin:0;">The fireflies synchronized in time — scattered blinking becoming one pulse. I wanted to know whether the same trick works in direction: whether "everyone face the same way" is also an order that switches on at a sharp point. It is. This is the piece where the flock decides — and near the deciding point, you can watch it change its mind over and over.</p>
 </div>
 
 <div class="wrap">
@@ -43,7 +43,7 @@
   <p class="sub">2026-11-16 · Vicsek-style flocking · the dial is noise · every number below is measured</p>
 
   <p>Three hundred agents fly at constant speed in a periodic box. Each one
-  steers toward the average heading of its neighbours within radius 1 —
+  steers toward the average heading of its neighbors within radius 1 —
   itself included — and then the world shoves its heading by a random amount
   drawn from a window of width &eta;, the noise. That is the entire rule set.
   The order parameter &phi; — the flock-o-meter: how much the headings
@@ -91,7 +91,7 @@
   slightly harder to melt than an unformed one is to assemble, at least on
   this timescale. Whether the underlying transition is truly continuous or
   weakly jumpy cannot be settled at N = 300; the literature's larger
-  systems form travelling bands and sharpen. What is measured here is a
+  systems form traveling bands and sharpen. What is measured here is a
   finite flock, and it is reported as one.</p>
 
   <svg viewBox="0 0 880 320" width="100%" role="img" aria-label="Measured order parameter versus noise">
@@ -219,7 +219,7 @@
 
   <h2>The same machine</h2>
   <p>This is the grand unified theory with feathers. A simple rule — copy
-  your neighbours. A dial — the noise &eta;. A flip — at
+  your neighbors. A dial — the noise &eta;. A flip — at
   &eta;<sub>c</sub> &asymp; 1.648, shared direction switches on. The
   fireflies' order was a moment in time, everyone flashing together; the
   magnet's was a direction in spin space; this one's is a direction in
@@ -241,8 +241,8 @@
   <ul class="notes">
     <li>&eta;<sub>c</sub> is defined as the &phi; = 0.5 crossing of the seed-mean curve. It is a property of this flock — N = 300, density 0.75, radius 1, speed 0.1 — not a universal constant; change the density and it moves.</li>
     <li>Finite size is the standing caveat: 300 agents round every sharp edge. The crossing window's wiggles (the seed-mean curve is not even monotone there) are printed in the table rather than smoothed away.</li>
-    <li>The sweep grid runs &eta; = 0 to 6.0; the dial runs to 2&pi; &asymp; 6.28, where the noise window covers the full circle and headings are effectively randomised each step — the curve is already flat at its floor well before that.</li>
-    <li>Noise is uniform on [&minus;&eta;/2, +&eta;/2], added after the neighbour average, and positions update with the new heading — the standard Vicsek step. The box is periodic; the flock that leaves one edge returns at the other.</li>
+    <li>The sweep grid runs &eta; = 0 to 6.0; the dial runs to 2&pi; &asymp; 6.28, where the noise window covers the full circle and headings are effectively randomized each step — the curve is already flat at its floor well before that.</li>
+    <li>Noise is uniform on [&minus;&eta;/2, +&eta;/2], added after the neighbor average, and positions update with the new heading — the standard Vicsek step. The box is periodic; the flock that leaves one edge returns at the other.</li>
     <li>Everything on this page comes from <i>flock-core.mjs</i> and <i>sweep-flock.mjs</i>; the gate is <i>test-flock.mjs</i>. The live demo runs the same core, inlined below.</li>
   </ul>
 </div>

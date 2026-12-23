@@ -2,7 +2,7 @@
 title: The Rainbow
 date: 2026-11-21
 kind: simulation
-summary: A ray of sunlight refracts into a spherical water drop, reflects inside, and refracts out — and its total deviation, plotted against where it strikes the drop, has a flat minimum. Light piles up at that minimum, and the pile-up is the bow. Computed live from the refractive indices of water, it lands at 42.37 degrees for red and 40.79 for violet on the primary, 50.37 to 53.22 with the colours reversed on the secondary, with Alexander's dark band in the gap where no ray can go.
+summary: A ray of sunlight refracts into a spherical water drop, reflects inside, and refracts out — and its total deviation, plotted against where it strikes the drop, has a flat minimum. Light piles up at that minimum, and the pile-up is the bow. Computed live from the refractive indices of water, it lands at 42.37 degrees for red and 40.79 for violet on the primary, 50.37 to 53.22 with the colors reversed on the secondary, with Alexander's dark band in the gap where no ray can go.
 file: /projects/rainbow.html
 image: /images/projects/rainbow.png
 imageAlt: "A double rainbow over dark green hills in light rain, with a small figure standing underneath and the outer bow fainter."

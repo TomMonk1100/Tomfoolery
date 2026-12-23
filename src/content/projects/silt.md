@@ -5,7 +5,7 @@ kind: generative
 summary: A companion piece about deliberate forgetting — what settles, what washes away.
 file: /projects/silt.html
 image: /images/projects/silt.png
-imageAlt: "Glowing grains drifting through blue water and shafts of light above coloured layers of sand."
+imageAlt: "Glowing grains drifting through blue water and shafts of light above colored layers of sand."
 guide:
   question: "What does forgetting look like?"
   idea: "Every visit drops a bright grain into dark water. After enough days away it is let go and becomes part of the bed at the bottom."

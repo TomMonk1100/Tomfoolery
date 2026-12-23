@@ -21,8 +21,8 @@
 <h1>Boids — three rules, one flock</h1>
 <p>Sixty boids on a square torus. Each one follows three local rules
 and nothing else: <b>separation</b> (don't crowd), <b>alignment</b>
-(steer where your neighbours steer), <b>cohesion</b> (drift toward
-your neighbours). No leader, no target, no plan. Watch a flock
+(steer where your neighbors steer), <b>cohesion</b> (drift toward
+your neighbors). No leader, no target, no plan. Watch a flock
 appear — or fail to.</p>
 <div class="card">
   <div class="controls pip-seg" id="arms" role="group" aria-label="Which rules the birds follow">
@@ -32,7 +32,7 @@ appear — or fail to.</p>
     <button type="button" data-v="NOSEP">Stop keeping apart</button>
   </div>
   <div class="stage" data-stage>
-    <canvas id="cv" role="img" aria-label="Sixty birds, coloured by the direction they are flying"></canvas>
+    <canvas id="cv" role="img" aria-label="Sixty birds, colored by the direction they are flying"></canvas>
     <div class="side">
       <div><h3>How much the birds agree</h3><div class="big" id="agree">0%</div><p class="verdict" id="verdict" aria-live="off"></p></div>
       <div><h3>Which way each bird faces</h3><p>One dot per bird. The gold arrow grows as they agree.</p><canvas id="compass" aria-label="Compass of every bird's heading"></canvas></div>

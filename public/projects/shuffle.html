@@ -25,7 +25,7 @@ forget its order — the bars are the cards, height by rank, red for
 hearts and diamonds.</p>
 <div class="card">
   <p class="say" id="say" aria-live="polite"></p>
-  <canvas id="deck" role="img" aria-label="All 52 cards in their current order, coloured by where they started" data-stage></canvas>
+  <canvas id="deck" role="img" aria-label="All 52 cards in their current order, colored by where they started" data-stage></canvas>
   <div class="controls">
     <button type="button" id="once" class="pip-primary">Shuffle once</button>
     <button type="button" id="seven">Shuffle to 7</button>
@@ -35,13 +35,13 @@ hearts and diamonds.</p>
 </div>
 <div class="card two">
   <div><h3>How much order is left</h3><p>100% means the shuffled deck is still easy to tell from a random one.</p><canvas id="tv" role="img" aria-label="Exact distance from random after 0 to 12 shuffles"></canvas></div>
-  <div><h3>The clue the deck leaves behind</h3><p>How many runs of cards are still in order. Grey is the exact answer; gold is 1,000 decks shuffled here.</p><canvas id="hist" role="img" aria-label="Distribution of leftover ordered runs"></canvas>
+  <div><h3>The clue the deck leaves behind</h3><p>How many runs of cards are still in order. Gray is the exact answer; gold is 1,000 decks shuffled here.</p><canvas id="hist" role="img" aria-label="Distribution of leftover ordered runs"></canvas>
   <div class="controls"><button type="button" id="sample">Shuffle 1,000 decks</button></div></div>
 </div>
 <p class="note">Top chart: the exact total-variation distance from
 uniform after k shuffles, computed exactly (BigInt Eulerian
 numbers, no simulation). Bottom chart: the distribution of the
-inverse rising-sequence count after k shuffles — grey is the exact
+inverse rising-sequence count after k shuffles — gray is the exact
 distribution, red is your 1000 sampled shuffles. The inverse count
 is 1 plus the number of cards sitting below the next-higher card;
 it is the count the Bayer–Diaconis formula actually uses.</p>
@@ -306,8 +306,8 @@ function exactTV(n, k) {
     ctx.textAlign = 'left'; ctx.fillText('1 run', 0, H - B + 11); ctx.textAlign = 'right'; ctx.fillText('52 runs', W, H - B + 11);
   });
   function words() {
-    return k === 0 ? 'A brand-new deck. The colour bands run smoothly from the first card to the last.' :
-      k < 5 ? 'After <b>' + k + '</b>: it looks mixed, but the deck still remembers almost everything. Follow the colours.' :
+    return k === 0 ? 'A brand-new deck. The color bands run smoothly from the first card to the last.' :
+      k < 5 ? 'After <b>' + k + '</b>: it looks mixed, but the deck still remembers almost everything. Follow the colors.' :
       k < 7 ? 'After <b>' + k + '</b>: the memory has started to crack.' :
       k === 7 ? '<b>Seven shuffles.</b> The famous answer: most of the old order is gone.' :
       'After <b>' + k + '</b>: each extra shuffle now removes about half of whatever is left.';

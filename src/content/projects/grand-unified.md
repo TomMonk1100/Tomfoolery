@@ -2,7 +2,7 @@
 title: The Grand Unified Theory
 date: 2026-11-16
 kind: simulation
-summary: One gold slider drives six live panels at once, each set to its distance from its own flip point, so all six change character together as you drag through zero. Underneath sit the measured tables — the flips this programme claims, and a separate table of the pieces it does not claim. It is an analogy with a measurement programme attached, and the page states what would prove it wrong.
+summary: One gold slider drives six live panels at once, each set to its distance from its own flip point, so all six change character together as you drag through zero. Underneath sit the measured tables — the flips this program claims, and a separate table of the pieces it does not claim. It is an analogy with a measurement program attached, and the page states what would prove it wrong.
 file: /projects/grand-unified.html
 image: /images/projects/grand-unified.png
 imageAlt: "A brass machine with a red-knobbed lever and six round windows: fireflies, water through ground, magnets, a splitting curve, wandering walkers and an ant."

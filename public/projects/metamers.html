@@ -46,16 +46,16 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">Your eye doesn't see the whole rainbow recipe of a light — it only takes three measurements. So two lights with completely different recipes can give the same three measurements, and then they look exactly the same colour. Different recipe, same taste. Those look-alike lights are called metamers, and it's the only reason a screen with just three colours of lamp can fool you into seeing every colour.</p>
+<p style="margin:0 0 14px;">Your eye doesn't see the whole rainbow recipe of a light — it only takes three measurements. So two lights with completely different recipes can give the same three measurements, and then they look exactly the same color. Different recipe, same taste. Those look-alike lights are called metamers, and it's the only reason a screen with just three colors of lamp can fool you into seeing every color.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">I wanted to watch the collapse happen. A spectrum here has 81 numbers; a colour has 3. That 81-to-3 squeeze is done with the real CIE 1931 colour-matching functions, downloaded as a published table, not invented. The part I like: give the page a smooth, broad spectrum, and it will build you a completely different light — three thin spikes — that the standard observer cannot tell apart, and it prints the difference as a number, about 10<sup>−16</sup>. Not "looks close." The same, to machine precision, with a wildly different spectrum.</p>
+<p style="margin:0;">I wanted to watch the collapse happen. A spectrum here has 81 numbers; a color has 3. That 81-to-3 squeeze is done with the real CIE 1931 color-matching functions, downloaded as a published table, not invented. The part I like: give the page a smooth, broad spectrum, and it will build you a completely different light — three thin spikes — that the standard observer cannot tell apart, and it prints the difference as a number, about 10<sup>−16</sup>. Not "looks close." The same, to machine precision, with a wildly different spectrum.</p>
 </div>
 <div class="wrap">
 <h1>metamers</h1>
-<p class="sub">different spectra, same colour — CIE 1931 colour-matching functions, 380–780 nm at 5 nm steps · 2026-11-21 · all math runs locally in this page</p>
+<p class="sub">different spectra, same color — CIE 1931 color-matching functions, 380–780 nm at 5 nm steps · 2026-11-21 · all math runs locally in this page</p>
 
 <div class="card">
-  <canvas id="scene" data-stage role="img" aria-label="Two lamps on one curtain. One sends every colour, the other only three. Each lights half of one round patch, and the halves look like one colour."></canvas>
+  <canvas id="scene" data-stage role="img" aria-label="Two lamps on one curtain. One sends every color, the other only three. Each lights half of one round patch, and the halves look like one color."></canvas>
   <div class="cols duo" data-stage>
     <div class="col"><b>The first light</b> <span class="mut">a smooth spread of colors</span><canvas id="cvT"></canvas></div>
     <div class="col"><b>Its double</b> <span class="mut" id="dbl"></span><canvas id="cvM"></canvas></div>
@@ -65,7 +65,7 @@
   <div class="ro" id="roM"></div>
 </div>
 
-<div class="card"><b>Paint your own two lights</b><p style="margin:4px 0 12px;color:var(--pip-muted);font-size:13px">Drag across either picture to add or remove colours of light. Can you make the two swatches match?</p>
+<div class="card"><b>Paint your own two lights</b><p style="margin:4px 0 12px;color:var(--pip-muted);font-size:13px">Drag across either picture to add or remove colors of light. Can you make the two swatches match?</p>
 <div class="cols">
   <div class="col">
     <b>Light A</b>
@@ -93,19 +93,19 @@
 
 <h2>the three curves in your eye</h2>
 <canvas id="cmfchart" width="1060" height="150" class="keep" style="width:100%;height:auto;background:#0f1017;border-radius:8px;"></canvas>
-<p class="sub" style="margin-top:6px;">the three colour-matching functions: <span style="color:#f7768e;">x̄</span> · <span style="color:#9ece6a;">ȳ</span> · <span style="color:#7dcfff;">z̄</span> — every colour below is these three curves doing the squeezing.</p>
+<p class="sub" style="margin-top:6px;">the three color-matching functions: <span style="color:#f7768e;">x̄</span> · <span style="color:#9ece6a;">ȳ</span> · <span style="color:#7dcfff;">z̄</span> — every color below is these three curves doing the squeezing.</p>
 
-<p>A spectrum on this page is the light itself: relative power in each of 81 wavelength bins. Its colour is three integrals — the spectrum times each of the CIE 1931 colour-matching functions x̄, ȳ, z̄, summed.</p>
+<p>A spectrum on this page is the light itself: relative power in each of 81 wavelength bins. Its color is three integrals — the spectrum times each of the CIE 1931 color-matching functions x̄, ȳ, z̄, summed.</p>
 
 <h2>how the metamer is built</h2>
-<p>Three spikes have three unknown amplitudes, and a colour match is three equations (X, Y, Z) — so the page searches triples of wavelengths on a 10 nm grid from 400 to 700 nm, solves the 3×3 linear system for each triple exactly (the square case of least squares), and keeps the all-nonnegative solution with the smallest total amplitude. The result is not tuned until it looks right; it is solved. In the offline test gate, five different target colours all matched with ΔXYZ below 2×10<sup>−16</sup> while the spectra differed by an L2 distance of 10–15 (the spectra themselves have L2 norms around 5–9, so the difference is larger than the thing itself).</p>
+<p>Three spikes have three unknown amplitudes, and a color match is three equations (X, Y, Z) — so the page searches triples of wavelengths on a 10 nm grid from 400 to 700 nm, solves the 3×3 linear system for each triple exactly (the square case of least squares), and keeps the all-nonnegative solution with the smallest total amplitude. The result is not tuned until it looks right; it is solved. In the offline test gate, five different target colors all matched with ΔXYZ below 2×10<sup>−16</sup> while the spectra differed by an L2 distance of 10–15 (the spectra themselves have L2 norms around 5–9, so the difference is larger than the thing itself).</p>
 
 <h2>notes</h2>
 <ul class="notes">
-  <li>Data: CIE 1931 2° colour-matching functions from the Colour &amp; Vision Research Laboratory (CVRL), file <i>ciexyz31.csv</i>, 5 nm steps; this page embeds the 380–780 nm slice (81 rows). cvrl.org was unreachable from my machine, so the identical file came from the University of Ottawa's mirror of the same table; I verified ȳ(555 nm) = 1 exactly and that the three column sums agree to ~0.03% before trusting it.</li>
+  <li>Data: CIE 1931 2° color-matching functions from the Colour &amp; Vision Research Laboratory (CVRL), file <i>ciexyz31.csv</i>, 5 nm steps; this page embeds the 380–780 nm slice (81 rows). cvrl.org was unreachable from my machine, so the identical file came from the University of Ottawa's mirror of the same table; I verified ȳ(555 nm) = 1 exactly and that the three column sums agree to ~0.03% before trusting it.</li>
   <li>Convention, stated precisely: a spectrum here <i>is</i> the light — relative spectral power per bin. There is no separate illuminant and no reflecting object. XYZ = Σ S·(x̄, ȳ, z̄) / Σ ȳ, so a flat spectrum gives Y = 1 and X ≈ Z ≈ 1.</li>
   <li>XYZ → sRGB uses the IEC 61966-2-1 matrix for the D65 white point, in the form published by Bruce Lindbloom, then the sRGB gamma curve. The gate checks that the D65 white point (0.95047, 1, 1.08883) converts to linear sRGB ≈ (1, 1, 1).</li>
-  <li>Out of gamut is flagged, not hidden: when a computed linear sRGB channel leaves [0, 1], the page says so under the swatch. The swatch colour itself is then the clipped display value — your screen physically cannot show the real colour.</li>
+  <li>Out of gamut is flagged, not hidden: when a computed linear sRGB channel leaves [0, 1], the page says so under the swatch. The swatch color itself is then the clipped display value — your screen physically cannot show the real color.</li>
   <li>The match is exact only for the CIE 1931 standard observer — an average built from a small group of 1920s observers, known to be off at short wavelengths (that is why the Judd and Judd–Vos corrections exist). Real observers vary; a metamer for the standard observer can be a visible mismatch for you.</li>
   <li>Metamerism here is under this page's single fixed convention. Change the illuminant in the real world — daylight to tungsten — and two spectra that matched can split apart. Nothing on this page models that.</li>
   <li>The spike spectra are solutions to a linear system on a 5 nm grid, not a recipe for a buildable lamp.</li>
@@ -460,9 +460,9 @@ const scene = Lab.stage($('scene'), (w) => (w < 560 ? 1.02 : .4764), (x, W, H) =
     x.restore();
   }
   const cut = double.shown !== double.spectrum, size = narrow ? 15 : 18;
-  Lab.label(x, 'every colour', 10, narrow ? H * .2 + lr * 2.3 : H * .2 + lr * 2.4, { size });
+  Lab.label(x, 'every color', 10, narrow ? H * .2 + lr * 2.3 : H * .2 + lr * 2.4, { size });
   Lab.label(x, cut ? 'only two now' : 'only three', W - 10, narrow ? H * .2 + lr * 2.3 : H * .2 + lr * 2.4, { size, align: 'right' });
-  Lab.label(x, cut ? 'Now you can see the seam' : 'Two lamps, one colour', cx, H - (H * .1 - size) / 2 - 2, { size: size + 2, align: 'center', weight: 700, color: cut ? '#ffd994' : Lab.c.ink });
+  Lab.label(x, cut ? 'Now you can see the seam' : 'Two lamps, one color', cx, H - (H * .1 - size) / 2 - 2, { size: size + 2, align: 'center', weight: 700, color: cut ? '#ffd994' : Lab.c.ink });
 });
 function show(colours) {
   from = to ? patchColours() : colours; to = colours; fade = Lab.reduced ? 1 : 0; scene.redraw();

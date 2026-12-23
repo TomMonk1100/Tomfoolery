@@ -14,7 +14,7 @@ guide:
     - "Tap the ground to drop some food."
     - "Choose \"Wall\" and drag across a busy trail."
     - "Choose \"Inspect\" and tap an ant to follow it."
-  notice: "The soft colour on the ground is scent. Watch the season in the corner: winter is when the colonies struggle."
+  notice: "The soft color on the ground is scent. Watch the season in the corner: winter is when the colonies struggle."
 ---
 
 Emergent ant colonies on a single canvas. Scouts lay scent trails, workers haul food, soldiers guard the nest and — when winter hunger bites — raid rival colonies. The year turns through spring bloom, summer evaporation, autumn thinning, and a cold, foodless winter.

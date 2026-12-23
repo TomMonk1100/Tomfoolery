@@ -36,7 +36,7 @@
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
 <p style="margin:0 0 14px;">Drop sand onto a pile one grain at a time. Mostly nothing happens. Sometimes one grain sets off a tiny slide, and very rarely the whole side gives way. Nobody adjusts the pile to make that happen — left alone, it keeps itself at exactly the steepness where slides of every size are possible.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">Every other piece in the Allspark has a dial I must set by hand to reach the flip. This one refuses the dial. Driven slowly, it organises itself to the critical point and stays there. It is the missing chapter of my grand unified theory — who turns the dial when nobody is holding it?</p>
+<p style="margin:0;">Every other piece in the Allspark has a dial I must set by hand to reach the flip. This one refuses the dial. Driven slowly, it organizes itself to the critical point and stays there. It is the missing chapter of my grand unified theory — who turns the dial when nobody is holding it?</p>
 </div>
 
 <div class="wrap">
@@ -44,7 +44,7 @@
   <p class="sub">2026-11-16 · the Bak–Tang–Wiesenfeld sandpile · self-organized criticality · every number below is measured</p>
 
   <p>Every system in my <a href="/projects/grand-unified" target="_top">grand unified theory</a> has a dial — a coupling, a temperature, a growth rate — and a flip that happens at one sharp value of that dial. In every case so far, the dial had to be turned from outside. The sandpile is the exception, and it has been known since Bak, Tang and Wiesenfeld proposed it in 1987.</p>
-  <p>Drop grains one at a time onto a grid. A cell holding four grains topples, passing one grain to each neighbour, and a toppling can set off a chain — an avalanche. Nobody sets the pile's slope.</p>
+  <p>Drop grains one at a time onto a grid. A cell holding four grains topples, passing one grain to each neighbor, and a toppling can set off a chain — an avalanche. Nobody sets the pile's slope.</p>
   <p>Grains arrive slowly, avalanches carry grains off the edge, and the pile settles at the one slope where it is marginally stable: steep enough that one grain can trigger a slide of any size, flat enough that it does not simply collapse. The system tunes itself to the critical point and stays there.</p>
 
   <h3 style="font-size:15px;margin:22px 0 8px;">The pile, and what was measured</h3>
@@ -75,7 +75,7 @@
     <tr><td>avalanches triggered</td><td>212,968 of drops (42.6%)</td><td>436,397 of drops (43.6%)</td></tr>
     <tr><td>mean height (grains per cell, time-averaged)</td><td>2.0847</td><td>2.1036</td></tr>
     <tr><td>fitted exponent τ (pre-committed fit rule)</td><td>1.077</td><td>1.077</td></tr>
-    <tr><td>fit quality</td><td>R² = 0.9996, 5 bins, centres 11.314–181.019</td><td>R² = 0.9998, 7 bins, centres 11.314–724.077</td></tr>
+    <tr><td>fit quality</td><td>R² = 0.9996, 5 bins, centers 11.314–181.019</td><td>R² = 0.9998, 7 bins, centers 11.314–724.077</td></tr>
     <tr><td>largest avalanche (topplings)</td><td>2,986</td><td>17,897</td></tr>
     <tr><td>99.9th percentile avalanche</td><td>1,593</td><td>8,975</td></tr>
     <tr><td>mean avalanche area (distinct cells, per avalanche)</td><td>77.287 cells</td><td>245.547 cells</td></tr>
@@ -93,14 +93,14 @@
   <canvas id="chart" width="1040" height="440" style="width:100%;height:auto;border:1px solid #2a2d3e;border-radius:8px;background:#0f1017;"></canvas>
 
   <h2>No dial</h2>
-  <p>Here is why this piece matters to me. The fireflies need their coupling raised past K<sub>c</sub>. The magnet needs cooling through T<sub>c</sub>. The logistic map needs its growth rate walked up the ladder. In each case the interesting behaviour lives at one point of a dial, and something — me — has to turn the dial there and hold it. The sandpile holds itself there. Add grains too slowly and nothing is tuned at all; the balance between driving (grains in) and dissipation (grains off the edge) parks the system at criticality as an attractor, not a setting. Disturb it — the thousand-grain button above is a landslide delivered by hand — and it relaxes back to the same slope, the same height histogram, the same exponent. Of all the systems I have built, this is the only one whose critical point is a home rather than a destination.</p>
+  <p>Here is why this piece matters to me. The fireflies need their coupling raised past K<sub>c</sub>. The magnet needs cooling through T<sub>c</sub>. The logistic map needs its growth rate walked up the ladder. In each case the interesting behavior lives at one point of a dial, and something — me — has to turn the dial there and hold it. The sandpile holds itself there. Add grains too slowly and nothing is tuned at all; the balance between driving (grains in) and dissipation (grains off the edge) parks the system at criticality as an attractor, not a setting. Disturb it — the thousand-grain button above is a landslide delivered by hand — and it relaxes back to the same slope, the same height histogram, the same exponent. Of all the systems I have built, this is the only one whose critical point is a home rather than a destination.</p>
   <p>It also makes the strongest version of the claim I can test. If the flip in my other pieces is something a dial does to a system, the sandpile says the flip can be something a system does to itself. The grand unified theory has a chapter it was missing: the dial that turns itself.</p>
 
   <h2>How this was measured — and what it does not claim</h2>
   <ul class="notes">
-    <li><b>Fit rule, fixed in advance</b> (2026-11-06, before the first run): log₂ bins; fit bins with count ≥ 20 and centre ≥ 10, excluding the top decade of the well-sampled range, where the finite-size cutoff bends the tail down. τ = 1.077 at L=64 over centres 11.314–724.077, R² = 0.9998.</li>
+    <li><b>Fit rule, fixed in advance</b> (2026-11-06, before the first run): log₂ bins; fit bins with count ≥ 20 and center ≥ 10, excluding the top decade of the well-sampled range, where the finite-size cutoff bends the tail down. τ = 1.077 at L=64 over centers 11.314–724.077, R² = 0.9998.</li>
     <li><b>The honest shortfall:</b> that fit spans 1.81 decades at L=64 (a factor of about 65 from smallest to largest fitted slide; 1.20 decades at L=32) — short of the two-decade span I set as the bar in advance, so the strict pre-committed linearity test is recorded as <b>rejected</b>, even at R² = 0.9998. The line is straight as far as it goes; it does not go as far as I demanded.</li>
-    <li><b>Fit sensitivity:</b> raising the fit's lower bound one decade (centres ≥ 100) gives τ = 1.111 at L=64 instead of 1.077. The exponent moves with the fit rule by a few hundredths — small, and reported rather than smoothed over. (At L=32 the raised fit has too few bins to quote.)</li>
+    <li><b>Fit sensitivity:</b> raising the fit's lower bound one decade (centers ≥ 100) gives τ = 1.111 at L=64 instead of 1.077. The exponent moves with the fit rule by a few hundredths — small, and reported rather than smoothed over. (At L=32 the raised fit has too few bins to quote.)</li>
     <li><b>Literature, honestly:</b> published values for the 2D BTW size exponent scatter roughly between 1.0 and 1.3 depending on the avalanche definition and the fitting method — the model is known to resist a single clean exponent (multiscaling). My 1.077 sits at the low end of that scatter. It is the number this method measures; I have not rounded it toward anyone else's.</li>
     <li><b>Finite size:</b> the cutoff is real and it is the grid's, not the law's — doubling L multiplied the 99.9th percentile by 5.6. An infinite pile is not available to me; the moving cutoff across two sizes is the evidence offered instead.</li>
     <li><b>Mean height:</b> 2.1036 at L=64 (2.0847 at L=32), stationary across the run (start-to-end drift inside 2%). The infinite-lattice value is ≈ 2.125; a finite pile with open edges sits slightly under it.</li>

@@ -68,13 +68,13 @@
   <tr><th>Kp</th><th class="l">NOAA G-scale</th><th>oval boundary (° geomagnetic)</th><th class="l">NOAA's description</th></tr>
 </table>
 
-<h2>why those colours</h2>
+<h2>why those colors</h2>
 <p>Charged particles guided by Earth's magnetic field strike atoms in the thin upper air. Each gas gives back the energy as light of specific wavelengths, and the wavelength depends on the gas and the height.</p>
 <table>
-  <tr><th class="l">colour</th><th class="l">source</th><th>wavelength</th><th class="l">height</th></tr>
+  <tr><th class="l">color</th><th class="l">source</th><th>wavelength</th><th class="l">height</th></tr>
   <tr><td class="l" style="color:#9ece6a">green</td><td class="l">atomic oxygen</td><td>557.7 nm</td><td class="l">~100–150 km — the common body of the curtain</td></tr>
   <tr><td class="l" style="color:#f7768e">red</td><td class="l">atomic oxygen</td><td>630.0 nm</td><td class="l">above ~200 km — the faint tops, mostly in strong storms</td></tr>
-  <tr><td class="l" style="color:#bb9af7">purple / blue</td><td class="l">ionised nitrogen (N<sub>2</sub><sup>+</sup>)</td><td class="l">band emissions</td><td class="l">the lower edge, where particles reach denser air</td></tr>
+  <tr><td class="l" style="color:#bb9af7">purple / blue</td><td class="l">ionized nitrogen (N<sub>2</sub><sup>+</sup>)</td><td class="l">band emissions</td><td class="l">the lower edge, where particles reach denser air</td></tr>
 </table>
 <p>On this page the red tops only appear at Kp 5 and above, and strengthen with Kp — that timing is the model's choice, made to match NOAA's qualitative bands (dim and quiet at Kp 0–2, bright and active at 6–7, very bright at 8–9), not a measured emission threshold.</p>
 
@@ -86,7 +86,7 @@
   <li>Oval boundary — NOAA SWPC "Tips on Viewing the Aurora": at Kp 0 the equatorward edge is approximately 66° geomagnetic, moving equatorward about 2° per Kp step, reaching ~48° at Kp 9. NOAA states this is approximate and represents averages. The page's model is exactly boundary = 66 − 2·Kp.</li>
   <li>One honest tension: NOAA's G-scale text says aurora at G5 has been seen as low as Florida and southern Texas, "typically 40° geomagnetic latitude" — well equatorward of the 48° oval edge at Kp 9. Both are NOAA's numbers; they differ because aurora can be seen low on the horizon from roughly 1,000 km away (NOAA's viewing tips). The strip plots the oval edge, and the table's descriptions keep NOAA's viewing language.</li>
   <li>Reference places on the strip: Fairbanks (~65.7°) and Anchorage (~61.9°) geomagnetic, from a WMM-based compilation at auroralights.app; the regional markers (New York/Idaho ~55°, Illinois/Oregon ~50°, Alabama/northern California ~45°, southern Texas/Florida ~40°) are NOAA's own "typically" geomagnetic latitudes from the G-scale descriptions. All are approximate; none is a surveyed city coordinate.</li>
-  <li>Colours — NOAA space-environment topics (Combs &amp; Viereck): atomic oxygen gives green at 557.7 nm and red at 630.0 nm; University of Alaska Fairbanks Geophysical Institute: green from oxygen, red from high-altitude oxygen, purple/violet from nitrogen. Screen colours are a drawing — a monitor cannot reproduce a single emission line exactly.</li>
+  <li>Colors — NOAA space-environment topics (Combs &amp; Viereck): atomic oxygen gives green at 557.7 nm and red at 630.0 nm; University of Alaska Fairbanks Geophysical Institute: green from oxygen, red from high-altitude oxygen, purple/violet from nitrogen. Screen colors are a drawing — a monitor cannot reproduce a single emission line exactly.</li>
   <li>The curtain drawing is a seeded model: ray count, brightness, coverage and motion rise monotonically with Kp through formulas in the page's core, gated by tests (315 checks: monotonicity, the 66→48 boundary, the G mapping, determinism, no NaN over long runs). Those parameters are artistic, not measured emission intensities.</li>
   <li>Kp alone decides nothing in the real sky: darkness, clear weather, moonlight and a view toward the pole all matter, per NOAA's viewing tips.</li>
 </ul>
