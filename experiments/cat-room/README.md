@@ -26,6 +26,7 @@ python3 -m http.server 4500
 | `js/theo-mind.js` | What he does, as small scripts that can interrupt each other |
 | `js/brain.js` | His little brain: thoughts, dreams, names for things, and what to do next |
 | `js/theo-plan.js` | His body as a small language: the words, the grammar, and what acts a plan out |
+| `js/taste.js` | Your yes or no to his ideas, and what he does about it |
 | `js/words.js` | Lines written by hand, for when the brain is off or too slow |
 | `js/toys.js` | Mug, boxes, string |
 | `js/room.js`, `paint.js`, `light.js` | The room, its painted surfaces, the real sun |
@@ -37,8 +38,8 @@ with `__room.tick(dt)`, `__room.draw()`, `__room.setHour(18)` and
 
 ## His brain
 
-`brain/` holds what he was taught (`lines.txt`,
-`plans.txt`), how (`train.py`) and how it is
+`brain/` holds what he was taught (`lines.txt`, `lines-2.txt`, `plans.txt`,
+`plans-2.txt`), how (`train.py`) and how it is
 packed for the page (`pack.py`). It is SmolLM2-135M-Instruct (Apache 2.0),
 trained on those lines until it makes up its own, and run by wllama in a worker
 on the visitor's own computer. The seven parts (190 MB) go in `model/` and are
@@ -49,8 +50,8 @@ The trained weights before packing are kept in the project files, in
 
 ```sh
 pip install torch transformers safetensors gguf
-python brain/train.py SmolLM2-135M-Instruct theo-a 4 && python brain/train.py theo-a theo-b 5
-python brain/pack.py theo-b SmolLM2-135M-Instruct-Q8_0.gguf model
+python brain/train.py SmolLM2-135M-Instruct theo 3
+python brain/pack.py theo SmolLM2-135M-Instruct-Q8_0.gguf model
 ```
 
 About two times in three he does something of his own. He writes an idea and a
@@ -71,3 +72,8 @@ things along the way and marks him on lines he never studied.
 `brain/watch/story.py` boils its log down for the page in `brain/watch/`. In the
 first recorded run that mark peaked at lesson 55 of 345 and then fell while his
 voice kept improving: he is short of lines to study, not of training time.
+
+Each idea can be marked good or bad. The answers go in the artifact's own
+database (`ratings`, one document per idea, owner only) and in the browser when
+there is no database. A bad idea is never done again, a good one may get an
+encore, and all of them are meant for training him on his human's taste.

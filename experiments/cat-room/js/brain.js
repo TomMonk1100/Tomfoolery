@@ -23,7 +23,8 @@ export const HAPPENED = {
 const PLAIN = { mug: 'the coffee mug', box: 'the box', bird: 'the red bird', glow: 'the glowing man' };
 const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*|suicid\w*|murder\w*|nazi\w*|gun|guns|blood\w*|die|kill\w*|christmas|santa)\b/i;
 
-export function makeBrain() {
+/** `dull(idea)` says whether the human has already turned an idea down. */
+export function makeBrain({ dull = () => false } = {}) {
   let llm = null, state = 'off', turn = Promise.resolve(), queue = 0, wish = null, wishing = false;
   const ready = new Map(), said = [], before = [];
   let names = {}; try { names = JSON.parse(localStorage.getItem('theo-names')) ?? {}; } catch { /* he forgets */ }
@@ -114,7 +115,7 @@ export function makeBrain() {
     async scheme(now, can) {
       for (let i = 0; i < 3 && state === 'on'; i++) {
         const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can) }), [idea, plan] = a?.text.split(' | ') ?? [];
-        if (!plan) continue; const beats = parse(plan, can); if (beats && fit({ text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats };
+        if (!plan) continue; const beats = parse(plan, can); if (beats && !dull(idea) && fit({ text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now };
       }
       return null;
     },

@@ -21,11 +21,10 @@ ASK = [
 
 
 def main(base, out, log, passes=6):
-    data = train.read(Path(__file__).with_name('lines.txt')); lines, wants, names, happened = data
-    kept = lines[7::24]; data = ([x for x in lines if x not in kept], wants, names, happened)
+    data, kept = train.lessons(); lines, wants, _, happened = data
     test = [(f'afternoon. theo feels curious.\nnow: {plain(happened[k])}.\ntheo thinks:', ' ' + plain(l) + '\n') for k, _, l in kept]
     story = {'started': time.time(), 'steps': 0, 'kept': len(kept), 'lessons': len(data[0]) + len(wants), 'ask': [[k, t] for k, t, *_ in ASK], 'loss': [], 'looks': []}
-    looks = lambda n, all_: n in (0, 3, 6, 10, 15, 22, 30, 40, 55, 75) or (n > 75 and n % 35 == 0) or n == all_
+    looks = lambda n, all_: n in (0, 3, 6, 10, 15, 22, 30, 40, 55, 75) or (n > 75 and n % 50 == 0) or n == all_
 
     def watch(n, all_, loss, model, tok):
         story['steps'] = all_

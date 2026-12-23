@@ -17,7 +17,7 @@ somebody should check on the glowing man. | sneak to rug; sit + look at glow; lo
 yoga. for the back. mostly for the attention. // my instructor is also me. | walk to rug; stretch + slowly; arch + slowly + eyes closed; half stretch half sit + eyes closed; stretch + yawn; loaf + purr
 I'm a very serious businessman. | jump on table; sit + look at mug; push mug; look at clock; nod + squint; look at human + shake head
 the mug and I must talk. // meeting at the table. bring nothing. | jump on table; look at mug + squint; sniff mug; nod + look at mug; tap mug + slowly; look at human + eyes wide
-I'll train for the big jump. // it's called leg day. | walk to rug; crouch + wiggle; hop + quickly; stretch; hop; jump on <chair|window|table>; paw up + look at human
+I'll train for the big jump. // it's called leg day. | walk to rug; crouch + wiggle; hop + quickly; stretch; jump on <chair|window|table>; paw up + look at human
 performing one act play. it's sad. // drama. I'm good at drama. | walk to human; meow + look at ceiling; flop + slowly; paw up + eyes closed; roll over + tongue out; wink + look at human
 the human needs a wake-up service. | run to human; tap human; tilt head + look at human; meow + look at human; headbutt human; purr + eyes closed
 I forgot how sitting works. // sitting, but wrong. | walk to rug; half sit half stand tall; half sit half stretch + tongue out; half loaf half stand; shake head; sit + look at human
@@ -41,7 +41,7 @@ I'm saying hello to all the furniture. | headbutt chair + purr; walk to table + 
 I'm a statue. I'm called cat. // the museum opens at noon. | walk to rug; half sit half stand tall + freeze + look at window; freeze + paw up; wink; freeze + for a long time
 one big stretch and then world peace. | stretch + yawn + slowly; half stretch half arch; stand + shake head; sit + purr; eyes closed + for a long time
 I heard a snack. not saw. heard. | freeze + eyes wide; run to table; look at human + tilt head; run to window; look at human + meow; flop + slowly
-today I learn to fly. // flying is just falling, but better. | jump on <table|chair|window>; both paws up + look at ceiling; hop + both paws up; crouch + wiggle; run to rug; hop + quickly; flop + tongue out
+today I learn to fly. // flying is just falling, but better. | jump on <table|chair|window>; both paws up + look at ceiling; hop + both paws up; run to rug; hop + quickly; flop + tongue out
 I'll be a small boat. // rowing. there's no water. good. | walk to rug; loaf + wiggle + slowly; loaf + both paws up; look at window; half loaf half sit + nod + slowly; loaf + eyes closed
 the dust did something. get it. | look at ceiling + eyes wide; crouch + wiggle; hop + quickly; look at ceiling + chirp; stand tall + both paws up + quickly; sit + lick paw
 who's a good cat? let me check. | sit + lick paw; look at tail; nod; look at human + purr; roll over

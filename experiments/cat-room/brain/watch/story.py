@@ -10,13 +10,12 @@ sys.path.insert(0, str(here.parent))
 import train
 
 log = json.loads(Path(sys.argv[1]).read_text())
-lines, _, _, happened = train.read(here.parent / 'lines.txt')
-kept = lines[7::24]
+(lines, _, _, happened), _ = train.lessons()
 random.seed(21)
 plain = lambda s: re.sub(r'\{(\w+)\}', lambda m: train.SLOTS[m[1]], s)
-taught = [[plain(happened[k]), plain(l)] for k, _, l in random.sample([x for x in lines if x not in kept], 9)]
-taught += [['an idea', s] for s in random.sample(list(train.schemes(here.parent / 'plans.txt')), 3)]
-story = {k: log[k] for k in ('steps', 'kept', 'ask', 'looks')} | {'taught': taught}
+taught = [[plain(happened[k]), plain(l)] for k, _, l in random.sample(lines, 9)]
+taught += [['an idea', s] for s in random.sample(list(train.schemes(here.parent / 'plans.txt', here.parent / 'plans-2.txt')), 3)]
+story = {k: log[k] for k in ('steps', 'kept', 'ask', 'looks')} | {'taught': taught, 'lines': len(lines)}
 (here / 'story.json').write_text(json.dumps(story, ensure_ascii=False))
 last = log['looks'][-1]
 print(last['step'], '/', log['steps'], last['at'], 's', last['test'], last['says'])

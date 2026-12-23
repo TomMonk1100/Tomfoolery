@@ -9,8 +9,9 @@ import { makeSound } from './sound.js';
 import { makePost } from './post.js';
 import { think } from './words.js';
 import { makeBrain } from './brain.js';
+import { makeTaste } from './taste.js';
 import { around, parse } from './theo-plan.js';
-import { clamp, ease, lerp, rnd } from './util.js';
+import { clamp, ease, lerp, rnd, pick } from './util.js';
 
 const $ = (id) => document.getElementById(id), V = (...a) => new T.Vector3(...a);
 const phone = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -30,7 +31,7 @@ const env = { beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 
 // ---- his thoughts, on a slip of paper by his head
 const slip = $('say'); let slipT = 0;
 const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
-const brain = makeBrain(), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
+const taste = makeTaste(), brain = makeBrain({ dull: taste.dull }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
 const can = () => around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2 });
 const now_ = () => ({ time: hours(), mood: mind.mood }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
 /** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
@@ -39,7 +40,7 @@ async function speak(kind, line) {
   const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); return; } }
   const own = await brain.think(kind, now_()), words = own ?? think(kind); if (words && (kind !== 'dream' || mind.asleep)) say(words, kind === 'dream');
 }
-const mind = makeMind({ cat, mug, box, string, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: brain.takeWish } });
+const mind = makeMind({ cat, mug, box, string, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish() }, show: (plan) => write(plan, true) });
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0;
@@ -158,15 +159,23 @@ async function wakeBrain() {
 }
 brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
-const ideaB = $('idea'), planL = $('plan'); let planT = 0;
-function write(plan) {
-  planL.replaceChildren(...plan.beats.map((b) => { const li = document.createElement('li'); li.textContent = b.text.replaceAll(' + ', ', '); return li; })); planL.classList.add('on'); planT = 60;
-  plan.on = (i) => { [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); planT = i >= plan.beats.length ? 2.5 : 30; };
+// Either way he wants to know what you thought of it.
+const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'), rateB = [$('yes'), $('no')]; let planT = 0, shownPlan = null;
+function write(plan, quiet) {
+  if (quiet && plan.rated) return; shownPlan = plan; scrap.classList.toggle('quiet', !!quiet); $('rate').hidden = !plan.idea; for (const b of rateB) { b.disabled = false; b.classList.remove('picked'); }
+  planL.replaceChildren(...plan.beats.map((b) => { const li = document.createElement('li'); li.textContent = b.text.replaceAll(' + ', ', '); return li; })); scrap.classList.add('on'); planT = 60;
+  plan.on = (i) => { [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); };
 }
+async function rate(yes) {
+  const plan = shownPlan; if (!plan || plan.rated) return; plan.rated = true; sound.start(); for (const b of rateB) b.disabled = true; $(yes ? 'yes' : 'no').classList.add('picked');
+  say(pick(yes ? ['I know.', 'finally, someone with taste.', 'I’ll remember you said that.', 'there’s more where that came from.'] : ['wow. okay.', 'you’ll come around.', 'fine. never again.', 'art is hard.']));
+  if (!await taste.rate(plan, yes)) note('That answer didn’t save.');
+}
+rateB.forEach((b, i) => b.addEventListener('click', () => rate(!i)));
 async function haveIdea() {
   sound.start(); if (ideaB.disabled) return; ideaB.disabled = true; ideaB.firstChild.textContent = 'hmm…';
   const plan = await brain.scheme(now_(), can()); ideaB.disabled = false; ideaB.firstChild.textContent = 'any ideas?';
-  if (!plan) { say('no. nothing. it’s empty in here.'); return; } write(plan); if (!mind.invent(plan)) { planL.classList.remove('on'); say('hold on. I’m busy.'); }
+  if (!plan) { say('no. nothing. it’s empty in here.'); return; } write(plan); if (!mind.invent(plan)) { scrap.classList.remove('on'); say('hold on. I’m busy.'); }
 }
 ideaB.addEventListener('click', haveIdea);
 showBrain(); if (wise && !window.__byHand) wakeBrain();
@@ -197,7 +206,8 @@ function tick(dt) {
   // Things on the edge of the screen: up a little when you reach for them, gone when in use.
   for (const [n, away] of [['wand', string.on], ['box', false]]) { const s = spots[n], g = s.g; g.position.y += (s.y + (away ? -0.9 : hover[n] * 0.045) - g.position.y) * ease(9, dt); g.rotation.z = Math.sin(t * 1.3 + (n === 'box' ? 2 : 0)) * 0.02 + hover[n] * Math.sin(t * 9) * 0.05; }
   slipT -= dt; if (slipT < 0) slip.classList.remove('on'); head.copy(cat.head); head.y += 0.62; head.project(cam); { const w = slip.offsetWidth / 2 + 10, x = clamp((head.x * 0.5 + 0.5) * W, w, W - w), y = clamp((0.5 - head.y * 0.5) * H, 54, H - 150); slip.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(-1.5deg)`; }
-  planT -= dt; if (planT < 0 || (planL.classList.contains('on') && mind.name !== 'plan')) planL.classList.remove('on');
+  // Once he is done there is time to answer, then the paper goes away.
+  planT -= dt; if (mind.name !== 'plan') planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
   tipT -= dt; if (tipT < 0) tip.classList.remove('on');
   sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
 }
