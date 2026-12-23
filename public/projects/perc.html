@@ -8,13 +8,13 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .dial { border: 1.5px solid rgba(224,175,104,.55); border-radius: 12px; background: rgba(224,175,104,.06); padding: 18px 22px 14px; margin: 18px 0 8px; }
   .dial label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
   .dial input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: #e0af68; }
-  .ticks { display: flex; justify-content: space-between; color: #787c99; font-size: 12px; }
+  .ticks { display: flex; justify-content: space-between; color: #a8b0c2; font-size: 12px; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; text-align: center; }
   .card canvas { display: block; margin: 0 auto; max-width: 100%; height: auto; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; }
@@ -24,7 +24,7 @@
   .ctl select { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 8px; font-family: monospace; font-size: 13px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
@@ -287,7 +287,7 @@ function draw(pour) {
 }
 function say() {
   var done = wet >= Math.min(flow.end, flow.max);
-  document.getElementById('ro-live').textContent = !done ? 'pouring…' : flow.a.spanning ? 'The water gets through. The gold line is one shortest way down.' :
+  document.getElementById('ro-live').textContent = !done ? 'Pouring…' : flow.a.spanning ? 'The water gets through. The gold line is one shortest way down.' :
     'Blocked. The water only got ' + Math.round((flow.low + 1) / N * 100) + '% of the way down.';
 }
 Lab.loop(function (dt) { if (flow && wet < flow.max + flow.path.length + 12) { wet += dt * N * 1.7; view.redraw(); say(); } });

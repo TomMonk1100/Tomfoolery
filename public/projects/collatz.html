@@ -66,11 +66,11 @@
   <div class="rule">n &rarr; n/2 &nbsp;(n even) &nbsp;&nbsp;|&nbsp;&nbsp; n &rarr; 3n+1 &nbsp;(n odd)</div>
 
   <section class="card panel" aria-label="Trajectory explorer">
-    <p class="cap" style="margin-top:0">Try the preset chips first — 27, 97, 703, 6,171 and 26,623 are famous long climbs.</p>
+    <p class="cap" style="margin-top:0">Try the number buttons first. 27, 97, 703, 6,171 and 26,623 are famous for long climbs.</p>
     <div class="controls">
       <label for="start">Start at</label>
       <input type="text" id="start" value="27" inputmode="numeric" autocomplete="off">
-      <button id="go" class="primary">Trace it</button>
+      <button id="go" class="primary">Watch it climb</button>
       <button class="chip" data-n="27">27</button>
       <button class="chip" data-n="97">97</button>
       <button class="chip" data-n="703">703</button>
@@ -360,7 +360,7 @@ function drawLaw(){
   function Y(v){ return padT + ih - ((v - y0) / (y1 - y0)) * ih; }
 
   ctx.clearRect(0, 0, W, H);
-  ctx.font = "11px ui-sans-serif, system-ui, sans-serif";
+  ctx.font = "14px ui-sans-serif, system-ui, sans-serif";
   /* y gridlines */
   [0.494, 0.496, 0.498, 0.500].forEach(function(v){
     ctx.strokeStyle = GRID; ctx.beginPath();

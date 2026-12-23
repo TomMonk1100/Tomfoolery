@@ -11,7 +11,7 @@ guide:
   idea: "There are 12,988,816 ways. Pip counted them with two completely different methods and got the same answer."
   try:
     - "Press 6×6, then 8×8, and watch the number explode."
-    - "Press \"another tiling\" to see a different one."
+    - "Press \"Another tiling\" to see a different one."
   notice: "If both sides are odd, the count is zero. There is always one square left over."
 ---
 

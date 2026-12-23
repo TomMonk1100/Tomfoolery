@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -21,7 +21,7 @@
   .warn { color: #f7768e; font-size: 13px; margin-top: 6px; min-height: 18px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -29,9 +29,9 @@
   .cols { display: flex; gap: 16px; flex-wrap: wrap; }
   .col { flex: 1 1 480px; }
   .swatch { height: 64px; border: 1px solid #2a2d3e; border-radius: 8px; margin-top: 10px; }
-  .bump { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #787c99; margin-top: 6px; flex-wrap: wrap; }
-  .bigsw { height: 96px; border: 2px solid #565f89; border-radius: 10px; box-shadow: 0 0 0 4px #16161e, 0 0 0 6px #2a2d3e; }
-  .swatch { border-color: #565f89; }
+  .bump { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a8b0c2; margin-top: 6px; flex-wrap: wrap; }
+  .bigsw { height: 96px; border: 2px solid #a8b0c2; border-radius: 10px; box-shadow: 0 0 0 4px #16161e, 0 0 0 6px #2a2d3e; }
+  .swatch { border-color: #a8b0c2; }
   .mut { color: var(--pip-muted); font-size: 13px; margin-left: 6px; } .lead { font-size: 18px; margin: 14px 0 6px; }
   .cols canvas { margin-top: 10px; border-radius: 8px; }
   .twin { display: flex; height: 130px; margin-top: 16px; border-radius: 10px; overflow: hidden; } .twin i { flex: 1; }
@@ -69,7 +69,7 @@
     <b>Light A</b>
     <canvas class="spec" id="cvA" width="520" height="180"></canvas>
     <div class="ctl">
-      <button data-preset="A:flat">flat</button><button data-preset="A:warm">warm</button><button data-preset="A:cool">cool</button><button data-preset="A:spiky">spiky</button><button data-preset="A:black">black</button>
+      <button data-preset="A:flat">Flat</button><button data-preset="A:warm">Warm</button><button data-preset="A:cool">Cool</button><button data-preset="A:spiky">Spiky</button><button data-preset="A:black">Black</button>
     </div>
     <details class="more"><summary>Shape it with sliders</summary><div id="bumpsA"></div></details>
     <div class="swatch" id="swA"></div>
@@ -80,7 +80,7 @@
     <b>Light B</b>
     <canvas class="spec" id="cvB" width="520" height="180"></canvas>
     <div class="ctl">
-      <button data-preset="B:flat">flat</button><button data-preset="B:warm">warm</button><button data-preset="B:cool">cool</button><button data-preset="B:spiky">spiky</button><button data-preset="B:black">black</button>
+      <button data-preset="B:flat">Flat</button><button data-preset="B:warm">Warm</button><button data-preset="B:cool">Cool</button><button data-preset="B:spiky">Spiky</button><button data-preset="B:black">Black</button>
     </div>
     <details class="more"><summary>Shape it with sliders</summary><div id="bumpsB"></div></details>
     <div class="swatch" id="swB"></div>
@@ -292,7 +292,7 @@ function makeEditor(key, cvId, swId, roId, warnId, bumpsId, init) {
   const bw = $(bumpsId);
   ed.bumps.forEach((b, i) => {
     const row = document.createElement('div'); row.className = 'bump';
-    row.innerHTML = `bump ${i + 1} centre <input type="range" min="400" max="700" step="5" value="${b.c}"> width <input type="range" min="5" max="100" step="1" value="${b.w}"> height <input type="range" min="0" max="1.5" step="0.05" value="${b.h}">`;
+    row.innerHTML = `Bump ${i + 1}: middle <input type="range" min="400" max="700" step="5" value="${b.c}"> width <input type="range" min="5" max="100" step="1" value="${b.w}"> height <input type="range" min="0" max="1.5" step="0.05" value="${b.h}">`;
     const [ci, wi, hi] = row.querySelectorAll('input');
     const upd = () => { b.c = +ci.value; b.w = +wi.value; b.h = +hi.value; ed.spec = gaussianSpectrum(ed.bumps); refresh(); };
     [ci, wi, hi].forEach(x => x.addEventListener('input', upd));
@@ -315,7 +315,7 @@ function makeEditor(key, cvId, swId, roId, warnId, bumpsId, init) {
     const xyz = spectrumToXYZ(ed.spec);
     const { lin, srgb, inGamut } = xyzToSrgb(xyz);
     $(swId).style.background = hexOf(srgb);
-    $(roId).textContent = `what your eye keeps: ${xyz.map(v => v.toFixed(2)).join(' · ')}`;
+    $(roId).textContent = `What your eye keeps: ${xyz.map(v => v.toFixed(2)).join(' · ')}`;
     $(warnId).textContent = inGamut ? '' : `This light is more vivid than a screen can show, so the swatch is the nearest match.`;
     ed.xyz = xyz;
   }
@@ -330,15 +330,15 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
   editors[k].spec = PRESETS[p](); editors[k].refresh();
 }));
 // CMF chart
-(() => {
-  const cv = $('cmfchart'), ctx = cv.getContext('2d');
+(function cmf() {
+  const { ctx, W, H } = Lab.sheet($('cmfchart'), cmf, (w) => 160);
   const cols = ['#f7768e', '#9ece6a', '#7dcfff'];
   for (let c = 1; c <= 3; c++) {
     ctx.strokeStyle = cols[c - 1]; ctx.lineWidth = 2; ctx.beginPath();
-    CMF.forEach((r, i) => { const x = i / (N - 1) * cv.width, y = cv.height - (r[c] / 1.9) * (cv.height - 10) - 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    CMF.forEach((r, i) => { const x = i / (N - 1) * W, y = H - (r[c] / 1.9) * (H - 10) - 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
   }
-  ctx.lineWidth = 1; ctx.fillStyle = '#787c99'; ctx.font = '11px monospace'; ctx.fillText('380 nm', 4, cv.height - 6); ctx.fillText('780 nm', cv.width - 48, cv.height - 6);
+  ctx.lineWidth = 1; ctx.fillStyle = '#a8b0c2'; ctx.font = Lab.font(14); ctx.fillText('380 nm', 4, H - 6); ctx.textAlign = 'right'; ctx.fillText('780 nm', W - 4, H - 6); ctx.textAlign = 'left';
 })();
 // the pair at the top: a random smooth light and the three-spike light solved to match it
 let target = null, double = null;
@@ -351,7 +351,7 @@ function paintPair() {
   $('dbl').textContent = cut ? 'with one spike taken out' : 'only three thin spikes';
   document.querySelector('.lead').textContent = cut ? 'Take away one spike and the trick falls apart.' : "Those are two different lights, touching in the middle. Your eye can't find the seam.";
   $('cut').textContent = cut ? 'Put it back' : 'Take out one spike';
-  $('roM').textContent = 'what your eye keeps, first light: ' + target.xyz.map(v => v.toFixed(3)).join(' · ') + '   double: ' + xyz.map(v => v.toFixed(3)).join(' · ') + '   (difference ' + deltaXYZ(xyz, target.xyz).toExponential(1) + ')';
+  $('roM').textContent = 'What your eye keeps. First light: ' + target.xyz.map(v => v.toFixed(3)).join(' · ') + '   Double: ' + xyz.map(v => v.toFixed(3)).join(' · ') + '   (difference ' + deltaXYZ(xyz, target.xyz).toExponential(1) + ')';
   viewT.redraw(); viewM.redraw();
 }
 function newTarget() {

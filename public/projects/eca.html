@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -41,26 +41,26 @@
 
 <div class="card">
   <div class="ctl">
-    <label>rule <input type="number" id="rule" value="110" min="0" max="255"></label>
-    <button class="preset" data-rule="30">30 · chaos</button>
-    <button class="preset" data-rule="90">90 · sierpinski</button>
-    <button class="preset" data-rule="110">110 · universal</button>
+    <label>Rule <input type="number" id="rule" value="110" min="0" max="255"></label>
+    <button class="preset" data-rule="30">30 · messy</button>
+    <button class="preset" data-rule="90">90 · triangles</button>
+    <button class="preset" data-rule="110">110 · can compute</button>
     <button class="preset" data-rule="184">184 · traffic</button>
-    <label>start
+    <label>First row
       <select id="init">
-        <option value="single">single seed cell</option>
-        <option value="random" selected>seeded random</option>
+        <option value="single">one dot</option>
+        <option value="random" selected>shuffled</option>
       </select>
     </label>
-    <button id="run">run it</button>
+    <button id="run">Run it</button>
   </div>
-  <p style="font-size:13px;color:#787c99;margin:8px 0 0;">Start options: single seed cell = one lit cell in the middle; seeded random = a shuffled starting row — the rule doesn't change, the starting row does.</p>
+  <p style="font-size:13px;color:#a8b0c2;margin:8px 0 0;">Start options: one dot = one lit cell in the middle; shuffled = a shuffled starting row — the rule doesn't change, the starting row does.</p>
   <canvas id="cv" width="1005" height="500" data-stage></canvas>
   <div class="ro" id="ro"></div>
 </div>
 
 <div class="card">
-  <h2 style="margin-top:2px">damage spreading — how far one flipped cell's effect reaches</h2>
+  <h2 style="margin-top:2px">Flip one dot: how far does it spread?</h2>
   <p>Same rule, same starting row, twice — except that in the second copy exactly one cell, in the centre, is flipped. Below, <span class="sw" style="background:#7dcfff"></span>dim cells are on in both copies, and <span class="sw" style="background:#f7768e"></span>orange cells are where the two copies disagree. The orange region is the damage: how far one flipped cell's influence travels.</p>
   <canvas id="dmg" width="1005" height="500"></canvas>
   <div class="ro" id="dmgro"></div>
@@ -70,7 +70,7 @@
 <ul class="notes">
   <li>The rule number is the whole rulebook: for each of the 8 possible neighbourhoods (left, centre, right), one bit of the number says whether the cell turns on. There is no hidden machinery; the page runs the same core that passed the offline test suite (43 checks).</li>
   <li>The ring wraps: the leftmost cell's left neighbour is the rightmost cell. Patterns that walk off one edge come back on the other, which is why long runs eventually collide with themselves.</li>
-  <li>Damage numbers are exact, not sampled: two full runs, compared cell by cell — the count is simply the number of cells that differ. From the seeded random start used here (seed 11), rule 110 ends the 99 steps shown with 55 of 201 cells differing from one flipped cell; rule 184, fed the identical start and the identical flip, ends with exactly 1 differing cell — the insult moves, but it never grows. Rule 30 from a single seed cell spreads damage to 43 cells in 50 steps; rule 90 from the same start keeps it at 8.</li>
+  <li>Damage numbers are exact, not sampled: two full runs, compared cell by cell — the count is simply the number of cells that differ. From the shuffled start used here (seed 11), rule 110 ends the 99 steps shown with 55 of 201 cells differing from one flipped cell; rule 184, fed the identical start and the identical flip, ends with exactly 1 differing cell — the insult moves, but it never grows. Rule 30 from a one dot spreads damage to 43 cells in 50 steps; rule 90 from the same start keeps it at 8.</li>
   <li>Rule 110's "universal" label is a theorem about what it can compute given the right starting pattern and unlimited room — not a claim that a 201-cell ring run shows computation happening. On this page it shows structure: persistent shapes moving through a busy background.</li>
   <li>The random start is seeded (mulberry32, seed 11), so every visitor sees the same starting row and the damage numbers above are reproducible exactly.</li>
 </ul>
@@ -144,7 +144,7 @@ function runAll() {
   if (!Lab.reduced) live = Lab.loop((dt) => { shown += dt * 70; main.redraw(); if (shown > hist.length) live.stop(); });
   let on = 0;
   for (const v of hist[hist.length - 1]) on += v;
-  $('ro').textContent = 'rule ' + rule + ' · ' + $('init').value + ' start · after ' + STEPS +
+  $('ro').textContent = 'Rule ' + rule + ' · ' + $('init').selectedOptions[0].text + ' first row · after ' + STEPS +
     ' steps the last row has ' + on + ' of ' + N + ' cells on';
   // damage: second copy with centre cell flipped
   const poked = init.slice();
@@ -153,7 +153,7 @@ function runAll() {
   main.redraw(); damage.redraw();
   const finalDmg = hamming(hist[hist.length - 1], alt[alt.length - 1]);
   const midDmg = hamming(hist[50], alt[50]);
-  $('dmgro').innerHTML = 'rule ' + rule + ': one flipped centre cell → damage at step 50: ' + midDmg +
+  $('dmgro').innerHTML = 'rule ' + rule + ': flip one middle dot → changed dots at step 50: ' + midDmg +
     ' cells · at step ' + STEPS + ': <span class="dmg">' + finalDmg + ' of ' + N + ' cells differ</span>' +
     (finalDmg <= 1 ? ' — the rule contains the insult.' :
      finalDmg >= N / 3 ? ' — the insult has taken over a large share of the world.' :

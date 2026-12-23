@@ -11,8 +11,8 @@ guide:
   idea: "Raindrops send sunlight back at about 42 degrees, so you only see color from drops at that angle from you. The bow moves whenever you do."
   try:
     - "Raise the sun and watch the rainbow sink."
-    - "Press \"jump to the rainbow ray\" to see the path inside one drop."
-    - "Switch to bounce twice for the second bow."
+    - "Press \"Jump to the rainbow ray\" to see the path inside one drop."
+    - "Switch to \"Bounce twice\" for the second bow."
   notice: "The second rainbow has its colors in reverse order, and the sky between the two is darker."
 ---
 

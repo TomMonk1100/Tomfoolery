@@ -287,7 +287,7 @@ function pairwiseStats(f) {
       a > .9 ? 'One flock. Nobody is leading it.' :
       a > .5 ? 'Groups are forming and pulling on each other.' :
       'A crowd, not a flock. Everyone has their own idea.';
-    $('readout').textContent = 'step ' + flock.t + ' · closest pair ' + closest.toFixed(1) + ' apart';
+    $('readout').textContent = 'Step ' + flock.t + ' · closest two birds ' + closest.toFixed(1) + ' apart';
   }
   var seg = Lab.seg($('arms'), function (v) { arm = v; fresh(); });
   seg.set(arm);

@@ -12,7 +12,7 @@ guide:
   try:
     - "Click around the weather map."
     - "Try −5 °C for needles, then −15 °C with damp air for a classic star."
-    - "Press \"another crystal\" for a new one from the same weather."
+    - "Press \"Another crystal\" for a new one from the same weather."
   notice: "It goes from plates to needles and back to plates as it gets colder."
 ---
 

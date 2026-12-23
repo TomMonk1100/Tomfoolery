@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -20,24 +20,24 @@
   .lam { font-size: 20px; color: #7dcfff; min-width: 90px; }
   .stats { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; }
   .stats div b { display: block; font-size: 19px; color: #9ece6a; font-weight: 700; }
-  .stats div span { color: #787c99; }
+  .stats div span { color: #a8b0c2; }
   .prog { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; }
   .prog .ch { border: 1px solid #2a2d3e; border-radius: 6px; padding: 6px 10px; font-size: 14px; background: #0f1017; min-width: 34px; text-align: center; }
   .prog .ch.on { background: #7dcfff; color: #1a1b26; border-color: #7dcfff; font-weight: 700; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 10px; min-height: 18px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; width: 100%; }
   td, th { border: 1px solid #2a2d3e; padding: 6px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; background: #16161e; }
+  th { color: #a8b0c2; font-weight: 400; background: #16161e; }
   td.l, th.l { text-align: left; }
   tr.sel td { background: #24283b; color: #7dcfff; }
   .chart-title { font-size: 15px; margin: 0 0 2px; }
-  .chart-sub { color: #787c99; font-size: 12px; margin: 0 0 14px; }
+  .chart-sub { color: #a8b0c2; font-size: 12px; margin: 0 0 14px; }
   .hist { display: flex; align-items: flex-end; gap: 14px; height: 210px; margin: 6px 0 4px; padding: 0 6px; }
   .hist .bar { flex: 1; background: #7aa2f7; border-radius: 4px 4px 0 0; position: relative; min-height: 3px; }
   .hist .bar.free { background: #9ece6a; }
   .hist .bar span { position: absolute; top: -22px; left: 0; right: 0; text-align: center; font-size: 14px; color: #c0caf5; }
   .histlab { display: flex; gap: 14px; padding: 0 6px; }
-  .histlab div { flex: 1; text-align: center; font-size: 11px; color: #787c99; }
+  .histlab div { flex: 1; text-align: center; font-size: 11px; color: #a8b0c2; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
 </style>
@@ -63,20 +63,20 @@
 <div class="card">
   <canvas id="voices" role="img" aria-label="Sixty-six lanterns, one for each tied tune: 28 gold never loop, 17 rose loop in threes, 21 violet loop in fours. Below, the chords of the tune that plays" data-stage></canvas>
   <div class="ctl">
-    <button id="prev">less variety</button>
+    <button id="prev">Less variety</button>
     <input type="range" id="lam" min="0" max="10" step="1" value="0" aria-label="lambda">
-    <button id="next">more variety</button>
+    <button id="next">More variety</button>
     <span class="lam" id="lamval">λ = 0</span>
     <button id="play">▶ Play</button>
     <button id="stop" disabled>■ Stop</button>
   </div>
   <div class="stats">
-    <div><b id="s-coh">−18</b><span>musical score (lower is better)</span></div>
-    <div><b id="s-price">0</b><span>cost of the variety</span></div>
-    <div><b id="s-tri">9</b><span>different three-chord runs</span></div>
-    <div><b id="s-chords">6</b><span>different chords</span></div>
-    <div><b id="s-cycle">1</b><span>longest loop (1 = none)</span></div>
-    <div><b id="s-rep">0</b><span>quick repeats</span></div>
+    <div><b id="s-coh">−18</b><span>Music score (lower is better)</span></div>
+    <div><b id="s-price">0</b><span>What variety costs</span></div>
+    <div><b id="s-tri">9</b><span>Different three-chord runs</span></div>
+    <div><b id="s-chords">6</b><span>Different chords</span></div>
+    <div><b id="s-cycle">1</b><span>Longest loop (1 = none)</span></div>
+    <div><b id="s-rep">0</b><span>Quick repeats</span></div>
   </div>
   <div class="prog" id="prog"></div>
   <div class="ro" id="ro">Push as hard as you like: the best tune stays the same, so variety costs nothing here.</div>
@@ -158,7 +158,7 @@ function show(i) {
   const r = SWEEP[idx];
   $('lam').value = idx;
   ribbons.push(idx / (SWEEP.length - 1));
-  $('lamval').textContent = 'push for variety: ' + r.lambda;
+  $('lamval').textContent = 'Push for variety: ' + r.lambda;
   $('s-coh').textContent = r.coherence;
   $('s-price').textContent = r.price;
   $('s-tri').textContent = r.distinctTrigrams;

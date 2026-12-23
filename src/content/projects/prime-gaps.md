@@ -10,8 +10,8 @@ guide:
   question: "How far apart can prime numbers get?"
   idea: "A prime can only be divided by 1 and itself. They are everywhere among small numbers and get lonelier as you go up."
   try:
-    - "Press \"the longest gap: 220\" to see a huge empty stretch."
-    - "Press \"around 1,300\" and see how crowded it used to be."
+    - "Press \"The longest gap: 220\" to see a huge empty stretch."
+    - "Press \"Around 1,300\" and see how crowded it used to be."
     - "Click a tall bar to jump to that gap."
   notice: "The gold squares. Every one of those numbers can be divided by something."
 ---

@@ -11,7 +11,7 @@ guide:
   idea: "Specks drift around at random and freeze the moment they touch the clump. The tips stick out, so the tips catch the most specks."
   try:
     - "Let one grow to the end."
-    - "Change the seed and press \"restart with these\" for a different shape with the same style."
+    - "Change the seed and press \"Start again with these\" for a different shape with the same style."
   notice: "The pale middle is the oldest part, and the gaps around it never fill in. Specks nearly always hit a tip before they can get inside."
 ---
 

@@ -8,7 +8,7 @@
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
   p { line-height: 1.6; font-size: 14px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
   .card canvas { width: 100%; height: auto; display: block; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; }
@@ -20,7 +20,7 @@
   pre { background: #0f1017; color: #a9b1d6; border: 1px solid #2a2d3e; border-radius: 6px; padding: 1em; overflow-x: auto; line-height: 1.15; font-size: 12px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   svg { max-width: 100%; height: auto; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
   a { color: #7aa2f7; }
@@ -50,14 +50,14 @@ radius. Nothing is hand-synced; synchrony either emerges from the
 coupling or it doesn't.</p>
 <div class="card">
 <canvas id="cv" width="960" height="540" data-stage></canvas>
-<p class="instr">Drag K up — past about 1.9 the whole swarm locks into a single flash; switch to Local and it can't.</p>
+<p class="instr">Turn the pull (K) up. Past about 1.9 they all blink as one. If each only sees its neighbors, they can't.</p>
 <div class="controls">
 <label>K <input id="kSlider" type="range" min="0" max="2.5" step="0.1" value="1.9"> <span id="kVal">1.9</span></label>
-<button id="modeBtn">Switch mode</button> <span id="modeVal">global</span>
+<button id="modeBtn">Change who they watch</button> <span id="modeVal">Everyone</span>
 <button id="pauseBtn">Pause</button>
-<button id="seedBtn">Reseed</button>
+<button id="seedBtn">New swarm</button>
 <span>order r = <span id="r">–</span></span>
-<span>time <span id="t">–</span></span>
+<span>Seconds <span id="t">–</span></span>
 </div>
 </div>
 <h2>What the sweep found (measured, not tuned)</h2>
@@ -291,7 +291,7 @@ document.getElementById('kSlider').addEventListener('input', function (e) {
 });
 document.getElementById('modeBtn').addEventListener('click', function () {
   sim.mode = sim.mode === 'global' ? 'local' : 'global';
-  document.getElementById('modeVal').textContent = sim.mode;
+  document.getElementById('modeVal').textContent = sim.mode === 'global' ? 'Everyone' : 'Neighbors only';
 });
 document.getElementById('pauseBtn').addEventListener('click', function () {
   running = !running;

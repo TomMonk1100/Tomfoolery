@@ -12,7 +12,7 @@ guide:
   try:
     - "Leave it alone for a minute and let the branches form."
     - "Click anywhere in the dark to release a burst from that spot."
-    - "Raise \"seekers in the field\" to send out a bigger crowd."
+    - "Raise \"Seekers in the field\" to send out a bigger crowd."
   notice: "Golden branches reaching out from the middle. Nobody drew them."
 ---
 

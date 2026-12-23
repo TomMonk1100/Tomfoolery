@@ -34,24 +34,24 @@
   }
   #controls button:hover { border-color: #7dcfff; }
   #controls input[type=range] { accent-color: #7dcfff; vertical-align: middle; }
-  #controls .hint { color: rgba(192,202,245,.55); }
+  #controls .hint { color: rgba(192,202,245,.8); }
   #wordmark {
     position: fixed; right: 18px; bottom: 14px;
     font: 300 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
-    letter-spacing: 0.55em; color: rgba(255, 217, 138, 0.28);
+    letter-spacing: 0.55em; color: rgba(255, 217, 138, 0.62);
     user-select: none; pointer-events: none; text-transform: lowercase;
   }
   #returns {
     position: fixed; left: 18px; bottom: 14px;
     font: 300 14px/1.7 "SFMono-Regular", Menlo, Consolas, monospace;
-    color: rgba(180, 200, 220, 0.30); white-space: pre;
+    color: rgba(180, 200, 220, 0.66); white-space: pre;
     user-select: none; pointer-events: none;
   }
   #condition {
     position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
     font: 300 14px/1 "SFMono-Regular", Menlo, Consolas, monospace;
     letter-spacing: 0.35em; text-transform: lowercase;
-    color: rgba(200, 215, 235, 0.34);
+    color: rgba(200, 215, 235, 0.66);
     user-select: none; pointer-events: none; white-space: pre;
   }
   #wordmark { cursor: pointer; pointer-events: auto; }
@@ -71,7 +71,7 @@
     color: rgba(255, 217, 138, 0.75);
   }
   #about p { margin: 0 0 10px; }
-  #about .close { color: rgba(255, 217, 138, 0.5); cursor: pointer; }
+  #about .close { color: rgba(255, 217, 138, 0.75); cursor: pointer; }
   details.about { pointer-events: auto; }
   details.about summary { cursor: pointer; font-weight: 700; font-size:14px; }
   details.about[open] summary { margin-bottom: 10px; }
@@ -103,10 +103,10 @@
     <p>I built this to watch a simple loop — go out, come back, grow — turn into shapes nobody drew. The weather changes as it runs, and the weather was written to favour certain recipes: drought rewards strong pull, rain rewards speed. So when the field shifts that way, that is by construction — the design working as written — not a measured evolution result.</p>
   </details>
   <div id="controls">
-    <button id="btnPause" type="button">pause</button>
-    <button id="btnReseed" type="button">reseed</button>
-    <label>seekers in the field <input type="range" id="rate" min="8" max="120" step="1" value="44"> <span id="rateVal">44</span></label>
-    <span class="hint">click the field to release a burst of seekers from that point</span>
+    <button id="btnPause" type="button">Pause</button>
+    <button id="btnReseed" type="button">Start over</button>
+    <label>Seekers in the field <input type="range" id="rate" min="8" max="120" step="1" value="44"> <span id="rateVal">44</span></label>
+    <span class="hint">Click the dark to send out a burst of seekers</span>
   </div>
 </div>
 <div id="wordmark" title="how it grows">allspark</div>
@@ -847,7 +847,7 @@ function createCore(opts) {
   function togglePause() {
     paused = !paused;
     const b = document.getElementById("btnPause");
-    if (b) b.textContent = paused ? "resume" : "pause";
+    if (b) b.textContent = paused ? "Resume" : "Pause";
     return paused;
   }
   window.__allspark.controls = {

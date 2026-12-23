@@ -36,15 +36,15 @@
       prompt: 'Look for the gold notes. Those are the only notes that changed anything.',
     },
     fireflies: {
-      prompt: 'Watch scattered fireflies lock into one shared heartbeat. Slide Sync Pull up or switch to Local to see what breaks.',
+      prompt: 'Watch scattered fireflies start blinking together. Make them see only their neighbors and see what breaks.',
       presets: [
         { label: 'Scattered chaos', slider: '#kSlider', value: 0.4 },
         { label: 'Tipping point', slider: '#kSlider', value: 1.2 },
         { label: 'Locked in unison', slider: '#kSlider', value: 2.1 },
       ],
       renames: [
-        ['order r =', 'Sync level ='],
-        ['K ', 'Sync pull (K) '],
+        ['order r =', 'How together:'],
+        ['K ', 'How hard they pull (K) '],
       ],
     },
     pulseflies: {
@@ -54,16 +54,16 @@
         { label: 'Medium pull', slider: 'input[type="range"]', value: 0.08 },
         { label: 'Strong lock', slider: 'input[type="range"]', value: 0.16 },
       ],
-      renames: [['ε', 'Nudge strength (ε)']],
+      renames: [['ε', 'Nudge strength']],
     },
     flock: {
-      prompt: 'Every bird simply steers toward its neighbors. Drag Distraction down to watch one unified flock snap into shape.',
+      prompt: 'Every bird simply steers toward its neighbors. Turn distraction down and watch one flock snap into shape.',
       presets: [
         { label: 'Milling crowd', slider: '#eta', value: 5.2 },
         { label: 'On the fence', slider: '#eta', value: 1.65 },
         { label: 'One tight flock', slider: '#eta', value: 0.35 },
       ],
-      renames: [['THE DIAL — noise η (radians)', 'Distraction / Noise (η)']],
+      renames: [['THE DIAL — noise η (radians)', 'Distraction']],
     },
     perc: {
       prompt: 'Pour water in at the top. Slide the ground more open or more blocked and see when it first gets through.',
@@ -78,7 +78,7 @@
       ],
     },
     'ising-fluct': {
-      prompt: 'Tiny magnets try to match their neighbors while heat scrambles them — find the boiling point where islands grow huge.',
+      prompt: 'Tiny magnets copy their neighbors while heat shakes them up. Find the temperature where islands grow huge.',
       presets: [
         { label: 'Frozen aligned', slider: 'input[type="range"]', value: 1.8 },
         { label: 'Critical storm', slider: 'input[type="range"]', value: 2.27 },
@@ -86,10 +86,10 @@
       ],
     },
     'ising-beta': {
-      prompt: 'Slide the critical temperature to see how tightly a real 3D magnet simulation hugs the classic power-law curve.',
+      prompt: 'Slide the tipping temperature and see how closely a pretend 3D magnet follows the famous curve.',
     },
     feigenbaum: {
-      prompt: 'A dead-simple population rule splits from steady → alternating → wild chaos as growth rate climbs.',
+      prompt: 'One simple rule for animal numbers. As they breed faster it goes from steady, to flip-flopping, to wild.',
       presets: [
         { label: 'Steady', slider: 'input[type="range"]', value: 2.9 },
         { label: '2-step bounce', slider: 'input[type="range"]', value: 3.2 },
@@ -102,10 +102,10 @@
     },
     shepard: {
       prompt: 'Press play and follow the lanterns up the stairs. They never reach the top.',
-      renames: [['difference Δ', 'Pitch step (Δ)']],
+      renames: [['difference Δ', 'Gap between the two notes']],
     },
     aurora: {
-      prompt: 'Watch solar wind curtains shimmer across the polar sky — adjust the storm strength and altitude.',
+      prompt: 'Turn up the storm and watch the northern lights grow.',
     },
     rainbow: {
       prompt: 'Raise the sun and watch the rainbow sink into the ground.',
@@ -132,37 +132,37 @@
       prompt: 'Press solve to light up the one way through, or walk it yourself.',
     },
     'bouba-kiki': {
-      prompt: 'Match spiky vs. bubbly shapes to made-up words and see how strongly human brains agree on sound symbolism.',
+      prompt: 'Give shapes their made-up names and see if you pick what most people pick.',
     },
     metamers: {
       prompt: 'Look for the seam between the two lights, then take out one spike.',
     },
     sandpile: {
-      prompt: 'Drop grains of sand until the pile reaches the brink — then watch a single extra grain trigger cascading avalanches.',
+      prompt: 'Drop sand until the pile is full, then watch one extra grain set off a landslide.',
     },
     sir: {
-      prompt: 'Watch an outbreak ripple through a crowd — adjust contagiousness and recovery to flatten or sharpen the curve.',
+      prompt: 'Watch a cold spread through a crowd. Make it more or less catching and see what changes.',
     },
     dla: {
-      prompt: 'Release wandering particles that freeze on contact, growing coral- and frost-like branches out of pure randomness.',
+      prompt: 'Let wandering dots stick where they touch, and watch coral-like branches grow.',
     },
     eca: {
-      prompt: 'Pick a tiny 1-line rule below and watch simple black-and-white cells weave triangles, stripes, or wild chaos.',
+      prompt: 'Pick a tiny rule and watch rows of dots weave triangles, stripes or a mess.',
     },
     'langtons-ant': {
-      prompt: 'One ant follows two tiny rules on a grid — chaos for 10,000 steps, then suddenly it builds an endless diagonal highway.',
+      prompt: 'One ant follows two tiny rules. It makes a mess for 10,000 steps, then suddenly builds an endless highway.',
     },
     'polya-walks': {
-      prompt: 'Compare a random walker in 2D (always finds home) against 3D (can wander off forever).',
+      prompt: 'Compare walkers on a flat floor (they find home) with walkers in 3D (they can get lost forever).',
     },
     kaprekar: {
       prompt: 'Type any number, press Walk it, and keep pressing until it stops changing.',
     },
     'monomer-dimer': {
-      prompt: 'Click squares to punch holes in the board and watch how drastically the number of domino tilings changes.',
+      prompt: 'Click squares to punch holes and watch how much the number of ways to fit dominoes changes.',
     },
     tilings: {
-      prompt: 'Resize the grid to count how many distinct ways dominoes can perfectly tile the rectangle.',
+      prompt: 'Change the board size and count the ways dominoes can cover it exactly.',
     },
     'continued-fractions': {
       prompt: 'Pick a number and watch it get cut into squares. Fewer squares means an easier fraction.',
@@ -183,7 +183,7 @@
       prompt: 'Follow one lesson across the nights and see whether it grows, fades or gets let go.',
     },
     'grand-unified': {
-      prompt: 'Six classic tipping-point systems side by side — play with each mini-world and see the same sudden flip appear everywhere.',
+      prompt: 'Six tiny worlds side by side. Play with each and find the same sudden flip in all of them.',
     },
   };
 
@@ -276,10 +276,23 @@
     document.head.appendChild(meta);
   }
 
+  /* The short number beside a slider gets its own window. */
+  function frameValues() {
+    document.querySelectorAll('input[type="range"]').forEach((range) => {
+      const label = range.closest('label');
+      for (const el of [range.nextElementSibling, label && label.nextElementSibling]) {
+        if (!el || !el.matches('span, b, output, em') || el.querySelector('*')) continue;
+        const t = el.textContent.trim();
+        if (t && t.length <= 12 && /\d/.test(t)) { el.classList.add('pip-value'); break; }
+      }
+    });
+  }
+
   function enhance() {
     fitPhones();
     arrange();
     keepTextReadable();
+    frameValues();
     document.body.dataset.pipArranged = '';
   }
 
@@ -339,7 +352,7 @@
 
     const promptText =
       cfg.prompt ||
-      'Play with the controls below — open "How it works" underneath anytime for the plain-English story.';
+      'Try the controls, and open "How it works" underneath for the story.';
     const p = document.createElement('p');
     p.className = 'pip-try-bar__prompt';
     p.innerHTML = `<strong>Try this:</strong>${promptText}`;
@@ -410,7 +423,7 @@
       const howDrawer = document.createElement('details');
       howDrawer.className = 'pip-drawer';
       const sum = document.createElement('summary');
-      sum.textContent = 'How it works (plain English)';
+      sum.textContent = 'How it works';
       const body = document.createElement('div');
       body.className = 'pip-drawer__body';
       if (eli5Box) {
@@ -435,7 +448,7 @@
       const labDrawer = document.createElement('details');
       labDrawer.className = 'pip-drawer';
       const sum = document.createElement('summary');
-      sum.textContent = 'Lab notebook & measured data';
+      sum.textContent = 'Lab notebook and measured numbers';
       const body = document.createElement('div');
       body.className = 'pip-drawer__body';
       for (const el of trailingBlocks) {

@@ -10,8 +10,8 @@ guide:
   question: "Can dominoes cover a board with two corners missing?"
   idea: "Every domino covers one light square and one dark square. Remove two of the same color and it can never work out."
   try:
-    - "Press \"the classic\" to remove two opposite corners."
-    - "Press \"two corners, opposite colors\" and see the count jump."
+    - "Press \"The classic\" to remove two opposite corners."
+    - "Press \"Two corners, opposite colors\" and see the count jump."
     - "Click any squares to punch your own holes."
   notice: "The glowing squares. Those are the ones no domino can reach."
 ---

@@ -9,33 +9,33 @@
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
   h3 { font-size: 15px; margin: 18px 0 6px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
   .card canvas { width: 100%; height: auto; display: block; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; cursor: crosshair; }
   .ctl { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; font-size: 13px; flex-wrap: wrap; }
-  .ctl label { color: #787c99; }
+  .ctl label { color: #a8b0c2; }
   .ctl input[type=number] { width: 90px; background: #0f1017; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 8px; font-family: monospace; font-size: 13px; }
   .ctl input[type=range] { width: 140px; accent-color: #7dcfff; }
   .ctl button { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 12px; font-family: monospace; font-size: 13px; cursor: pointer; }
   .ctl button:hover { border-color: #7dcfff; }
   .ctl button.pending { border-color: #e0af68; color: #e0af68; }
-  .note { color: #787c99; font-size: 12.5px; margin: 0 0 12px; line-height: 1.6; }
-  #legend { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: #787c99; }
+  .note { color: #a8b0c2; font-size: 12.5px; margin: 0 0 12px; line-height: 1.6; }
+  #legend { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: #a8b0c2; }
   #legend li { display: flex; align-items: center; gap: 7px; }
   .swatch { width: 22px; height: 4px; border-radius: 2px; display: inline-block; }
   #legend input { accent-color: #7dcfff; }
-  #tip { min-height: 22px; font-size: 13px; color: #787c99; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  #tip { min-height: 22px; font-size: 13px; color: #a8b0c2; margin-top: 10px; font-variant-numeric: tabular-nums; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; width: 100%; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: left; vertical-align: top; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   code { background: #0f1017; padding: 2px 6px; border-radius: 5px; font-size: 13px; color: #7dcfff; }
   .retired-tag { color: #f7768e; }
   .k { color: #7dcfff; }
   .disc { border: 1.5px solid rgba(224,175,104,.55); border-radius: 12px; background: rgba(224,175,104,.06); padding: 14px 18px 10px; margin: 18px 0 8px; }
   .disc p { font-size: 13.5px; }
-  footer { color: #787c99; font-size: 12.5px; margin-top: 30px; line-height: 1.6; }
+  footer { color: #a8b0c2; font-size: 12.5px; margin-top: 30px; line-height: 1.6; }
   #legend .swatch { display:none; }
 </style>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
@@ -73,8 +73,8 @@
       <label>Nights <input id="nights" type="number" value="365" min="30" max="1825"></label>
       <label>Speed <input id="speed" type="range" min="1" max="120" value="30"></label>
       <button id="replay">Replay</button>
-      <button id="silence">Extreme: total silence</button>
-      <button id="storm">Extreme: contradiction storm</button>
+      <button id="silence">Try total silence</button>
+      <button id="storm">Try a storm of doubts</button>
     </div>
     <p class="note">Seed and Nights take effect when you press <b>Replay</b> —
     change either one and the Replay button lights up to show new settings are
@@ -347,7 +347,7 @@ function summarize(instincts){
       var c=h?h.confidence:null;
       parts.push(LABELS[inst.id]+': '+(c==null?'retired':c.toFixed(2)));
     }
-    tip.textContent='night '+n+' — '+parts.join(' · ');
+    tip.textContent='Night '+n+' — '+parts.join(' · ');
   });
   function buildLegend(){
     legend.innerHTML='';
@@ -372,7 +372,7 @@ function summarize(instincts){
     rebuild();
   });
   function markPending(){
-    replayBtn.textContent='Replay \u2014 new settings ready';
+    replayBtn.textContent='Replay with your new settings';
     replayBtn.className='pending';
   }
   seedEl.addEventListener('change',markPending);
@@ -383,7 +383,7 @@ function summarize(instincts){
       keep.map(function(a){a.p={confirm:0,contradict:0,relevant:0};a.eventFn=null;return a;})),
       nights:parseInt(nightsEl.value,10)||365,seed:parseInt(seedEl.value,10)||1};
     shown=sim.nights;draw();
-    tip.textContent='total silence: every non-standing instinct decays to the 0.4 floor. The standing rule never moves.';
+    tip.textContent='Total silence: every lesson except the standing rule fades to the 0.4 floor. That one never moves.';
   });
   document.getElementById('storm').addEventListener('click',function(){
     var keep=archetypes();
@@ -391,7 +391,7 @@ function summarize(instincts){
       keep.map(function(a){if(!a.standing)a.p={confirm:0.02,contradict:0.25,relevant:0.1};return a;})),
       nights:parseInt(nightsEl.value,10)||365,seed:parseInt(seedEl.value,10)||1};
     shown=sim.nights;draw();
-    tip.textContent='contradiction storm: most instincts sink below 0.4 and retire. Contact with reality is the only rescue.';
+    tip.textContent='Storm of doubts: most lessons sink below 0.4 and are let go. Only real life can save them.';
   });
   buildLegend();
   rebuild();

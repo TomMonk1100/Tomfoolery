@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -22,14 +22,14 @@
   .g1 { color: #9ece6a; } .g2 { color: #e0af68; } .g3 { color: #ff9e64; } .g4 { color: #f7768e; } .g5 { color: #bb9af7; }
   canvas.sky { width: 100%; display: block; border-radius: 8px; background: #050914; }
   .strip { position: relative; height: 74px; margin: 26px 8px 4px; border-top: 2px solid #2a2d3e; }
-  .strip .mark { position: absolute; top: -7px; width: 2px; height: 12px; background: #787c99; }
-  .strip .lab { position: absolute; top: 10px; transform: translateX(-50%); font-size: 11px; color: #787c99; text-align: center; width: 110px; }
+  .strip .mark { position: absolute; top: -7px; width: 2px; height: 12px; background: #a8b0c2; }
+  .strip .lab { position: absolute; top: 10px; transform: translateX(-50%); font-size: 11px; color: #a8b0c2; text-align: center; width: 110px; }
   .strip .mark.hit { background: #9ece6a; } .strip .lab.hit { color: #9ece6a; }
   .strip .edge { position: absolute; top: -16px; width: 3px; height: 30px; background: #7dcfff; }
   .strip .edgelab { position: absolute; top: -38px; transform: translateX(-50%); font-size: 11px; color: #7dcfff; white-space: nowrap; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   tr.cur td { background: #24283b; color: #c0caf5; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
@@ -57,7 +57,7 @@
   </div>
   <div class="ro" id="ro"></div>
   <canvas class="sky" id="sky" width="1120" height="560" data-stage></canvas>
-  <h2 style="margin-top:22px">where the oval reaches</h2>
+  <h2 style="margin-top:22px">Where the lights reach</h2>
   <p>Geomagnetic latitude, pole at the left. The blue tick is the oval's equatorward edge at the current Kp, from NOAA's rule below. Places at or poleward of the tick sit under or inside the oval; places to its right may still catch the aurora low on their northern horizon. Place latitudes are approximate geomagnetic values — sources in the notes.</p>
   <div class="strip" id="strip"></div>
 </div>
@@ -206,13 +206,13 @@ function setKp(kp) {
   const g = gScale(kp), b = ovalBoundaryLatitude(kp);
   $('kpval').textContent = kp;
   const gr = $('gread');
-  gr.textContent = g.g ? g.label + ' · ' + g.name + ' storm' : 'below storm level';
+  gr.textContent = g.g ? g.label + ' · ' + g.name + ' storm' : 'Not a storm yet';
   gr.className = 'ro' + (g.g ? ' g' + g.g : '');
   gr.style.marginTop = '0';
-  $('ro').textContent = 'oval edge reaches ~' + b + '° geomagnetic latitude · ' + DESCS[kp];
+  $('ro').textContent = 'The glowing ring reaches down to about ' + b + '° magnetic latitude · ' + DESCS[kp];
   edge.style.left = latX(b) + '%';
   edgelab.style.left = latX(b) + '%';
-  edgelab.textContent = 'oval edge ' + b + '°';
+  edgelab.textContent = 'Edge of the ring ' + b + '°';
   for (const e of stripEls) {
     const hit = e.p.lat >= b;
     e.m.className = 'mark' + (hit ? ' hit' : ''); e.l.className = 'lab' + (hit ? ' hit' : '');

@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -22,12 +22,12 @@
   .ro b { color: #c0caf5; }
   .panels { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
   .panel { flex: 1 1 300px; min-width: 280px; }
-  .panel .cap { color: #787c99; font-size: 12px; margin-top: 6px; line-height: 1.5; }
+  .panel .cap { color: #a8b0c2; font-size: 12px; margin-top: 6px; line-height: 1.5; }
   #map { cursor: grab; touch-action: none !important; }
   canvas.stage { background: #0f1017; border: 1px solid #2a2d3e; border-radius: 8px; width: 100%; height: auto; display: block; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -52,7 +52,7 @@
   <div class="ctl">
     <label>where the sun is <input type="range" id="sun" min="0" max="359" value="100"> <span id="sunVal">100°</span></label>
     <label>how far the flowers are <input type="range" id="dist" min="0" max="3000" step="10" value="1200"> <span id="distVal">1200 m</span></label>
-    <button id="presetNear">right outside the hive</button>
+    <button id="presetNear">Right outside the hive</button>
     <button id="presetFar">2.5 km away</button>
   </div>
   <div class="panels" data-stage>
@@ -138,7 +138,7 @@ function dancePath(runLen = 1, lobe = 0.55, stepsPerArc = 24) {
 }
 // ---- page ----
 const $ = id => document.getElementById(id);
-const C = { text: '#c0caf5', muted: '#787c99', border: '#2a2d3e', cyan: '#7dcfff', green: '#9ece6a', amber: '#e0af68', red: '#f7768e', purple: '#bb9af7', orange: '#ff9e64' };
+const C = { text: '#c0caf5', muted: '#a8b0c2', border: '#2a2d3e', cyan: '#7dcfff', green: '#9ece6a', amber: '#e0af68', red: '#f7768e', purple: '#bb9af7', orange: '#ff9e64' };
 const state = { sun: 100, bearing: 140, dist: 1200 };
 const PATH = dancePath(1, 0.42);
 const POINTS = ['north','north-east','east','south-east','south','south-west','west','north-west'];

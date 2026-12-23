@@ -10,7 +10,7 @@ guide:
   question: "Can a sound go up forever?"
   idea: "It feels like the note never stops climbing, but it is going in a circle. High notes fade out while low ones fade in."
   try:
-    - "Turn your volume down a bit first, then press \"play endless rise.\""
+    - "Turn your volume down a bit first, then press \"Play endless rise.\""
     - "Play the 100 Hz note with and without its lowest part."
     - "Put on headphones for the binaural beat."
   notice: "The lanterns on the stairs. They all climb together, and nobody ever reaches the top."

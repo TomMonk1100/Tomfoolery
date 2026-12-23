@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -26,7 +26,7 @@
   .fill { height: 100%; width: 0%; transition: width .18s linear; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   tr.peak td { color: #e0af68; font-weight: 700; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
@@ -51,27 +51,27 @@
     <div>
       <canvas id="cv" width="420" height="420" class="is-square" data-stage></canvas>
       <div class="ctl">
-        <label>temperature T <input type="range" id="temp" min="1" max="4" step="0.01" value="2.269"></label>
+        <label>Temperature T <input type="range" id="temp" min="1" max="4" step="0.01" value="2.269"></label>
         <span id="tval" style="color:#e0af68">T = 2.269</span>
-        <button id="reset">reset (all spins up)</button>
+        <button id="reset">Start again, all magnets up</button>
       </div>
       <div class="ro" id="live-ro"></div>
     </div>
     <div style="flex:1;min-width:280px">
       <p style="margin-top:2px">Live fluctuation meters — computed from a rolling window of the running simulation above (same formulas as the sweep: χ from the variance of the magnetisation, C from the variance of the energy). These are live estimates from this small 30×30 lattice, <b>not</b> the sweep numbers in the chart below. Park T near 2.269 and give them a few seconds: both swell.</p>
       <div class="meter">
-        <div class="lab"><span>χ proxy — N²·var(m) / T</span><span class="val" id="chi-val">—</span></div>
+        <div class="lab"><span>How jumpy the magnet is (χ)</span><span class="val" id="chi-val">—</span></div>
         <div class="track"><div class="fill" id="chi-fill" style="background:#f5c468"></div></div>
       </div>
       <div class="meter">
-        <div class="lab"><span>C proxy — N²·var(e) / T²</span><span class="val" id="c-val">—</span></div>
+        <div class="lab"><span>How jumpy the energy is (C)</span><span class="val" id="c-val">—</span></div>
         <div class="track"><div class="fill" id="c-fill" style="background:#ee8262"></div></div>
       </div>
       <div class="meter">
-        <div class="lab"><span>mean |m| in window</span><span class="val" id="m-val">—</span></div>
+        <div class="lab"><span>How lined up they are</span><span class="val" id="m-val">—</span></div>
         <div class="track"><div class="fill" id="m-fill" style="background:#b85692"></div></div>
       </div>
-      <div class="ro" id="samp-ro" style="color:#787c99"></div>
+      <div class="ro" id="samp-ro" style="color:#a8b0c2"></div>
     </div>
   </div>
 </div>
@@ -260,7 +260,7 @@ function tick() {
     $('chi-fill').style.width = Math.min(100, st.chi / 10 * 100) + '%';
     $('c-fill').style.width = Math.min(100, st.cap / 2.2 * 100) + '%';
     $('m-fill').style.width = (st.meanAbs * 100) + '%';
-    $('samp-ro').textContent = 'rolling window: ' + st.n + ' samples (one per sweep, last ' + WIN + ' kept)';
+    $('samp-ro').textContent = 'Averaging the last ' + st.n + ' looks (up to ' + WIN + ')';
   }
   const d = Math.abs(T - TC);
   $('live-ro').textContent = T < TC - 0.005
@@ -302,15 +302,16 @@ const CURVE_X = [
   { mean: 1.3525, min: 1.2495, max: 1.4455 },
   { mean: 0.3881, min: 0.3533, max: 0.4280 },
 ];
-const ch = $('chart'), cx = ch.getContext('2d');
-function panel(x0, w, data, ymax, color, title, peakLabel) {
-  const top = 34, bot = ch.height - 34, h = bot - top;
+const ch = $('chart');
+let cx;
+function panel(x0, w, y0, ph, data, ymax, color, title, peakLabel) {
+  const top = y0 + 34, bot = y0 + ph - 34, h = bot - top;
   const X = t => x0 + (t - 0.8) / (4.2 - 0.8) * w;
   const Y = v => bot - v / ymax * h;
   cx.strokeStyle = '#2a2d3e'; cx.lineWidth = 1;
   cx.strokeRect(x0, top, w, h);
-  cx.fillStyle = '#c0caf5'; cx.font = '13px monospace';
-  cx.fillText(title, x0, 20);
+  cx.fillStyle = '#c0caf5'; cx.font = Lab.font(14);
+  cx.fillText(title, x0, y0 + 20);
   // Tc line
   cx.strokeStyle = '#e0af68'; cx.setLineDash([5, 4]);
   cx.beginPath(); cx.moveTo(X(TC), top); cx.lineTo(X(TC), bot); cx.stroke();
@@ -338,18 +339,24 @@ function panel(x0, w, data, ymax, color, title, peakLabel) {
   // peak label
   let pi = 0;
   data.forEach((d, i) => { if (d.mean > data[pi].mean) pi = i; });
-  cx.fillStyle = '#e0af68'; cx.font = '12px monospace';
-  cx.fillText(peakLabel, Math.min(X(TEMPS[pi]) - 30, x0 + w - 118), Y(data[pi].mean) - 12);
+  cx.fillStyle = '#e0af68'; cx.font = Lab.font(14);
+  cx.textAlign = 'right'; cx.fillText(peakLabel, Math.max(x0 + 160, X(TEMPS[pi]) - 10), Y(data[pi].mean) - 4); cx.textAlign = 'left';
   // axis labels
-  cx.fillStyle = '#787c99'; cx.font = '11px monospace';
+  cx.fillStyle = '#a8b0c2'; cx.font = Lab.font(14);
   [1, 2, 2.269, 3, 4].forEach(t => cx.fillText(t === 2.269 ? '2.269' : String(t), X(t) - 8, bot + 18));
   cx.fillText('0', x0 - 12, bot + 4);
   cx.fillText(String(ymax), x0 - 22, top + 4);
 }
-cx.fillStyle = '#16161e';
-cx.fillRect(0, 0, ch.width, ch.height);
-panel(46, 470, CURVE_C, 2.0, '#9ece6a', 'heat capacity C(T) — measured', 'peak 1.7028 @ 2.269');
-panel(576, 470, CURVE_X, 10, '#7dcfff', 'susceptibility χ(T) — measured', 'peak 8.4212 @ 2.4');
+function drawChart() {
+  const narrow = (w) => w < 620;
+  const sh = Lab.sheet(ch, drawChart, (w) => (narrow(w) ? 520 : 300));
+  cx = sh.ctx;
+  cx.fillStyle = '#16161e'; cx.fillRect(0, 0, sh.W, sh.H);
+  const one = narrow(sh.W), w = one ? sh.W - 46 : sh.W / 2 - 46;
+  panel(34, w, 0, one ? 260 : sh.H, CURVE_C, 2.0, '#9ece6a', 'heat capacity C(T), measured', 'peak 1.7028 @ 2.269');
+  panel(one ? 34 : sh.W / 2 + 34, w, one ? 260 : 0, one ? 260 : sh.H, CURVE_X, 10, '#7dcfff', 'susceptibility χ(T), measured', 'peak 8.4212 @ 2.4');
+}
+drawChart();
 </script>
 </body>
 </html>

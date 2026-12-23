@@ -10,7 +10,7 @@ guide:
   question: "What happens when you feed the rabbits too well?"
   idea: "More grass means more rabbits, and more rabbits means more foxes. Past a certain point the meadow stops settling down and swings between boom and crash."
   try:
-    - "Slide to thin grass, press \"nudge the meadow,\" and watch it calm down."
+    - "Slide to thin grass, press \"Nudge the meadow,\" and watch it calm down."
     - "Slide to rich grass and wait."
   notice: "The chart called \"The last few seasons.\" The lines go flat on one side of the switch and make waves forever on the other."
 ---

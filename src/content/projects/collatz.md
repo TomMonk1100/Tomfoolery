@@ -11,7 +11,7 @@ guide:
   question: "Does every number end up at 1?"
   idea: "Take a number. If it is even, halve it. If it is odd, triple it and add one. Every number ever tried gets to 1, and nobody can prove they all do."
   try:
-    - "Trace 27, then trace a number close to it, like 26."
+    - "Watch 27 climb, then try a number close to it, like 26."
     - "Try 6,171 for a very long trip."
     - "Type in your birth year."
   notice: "How high the ridge climbs before it falls. Starting at 27 takes you all the way up to 9,232."

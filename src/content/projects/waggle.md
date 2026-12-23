@@ -11,7 +11,7 @@ guide:
   idea: "She dances. The tilt tells the others which way to fly compared to the sun, and how long she waggles tells them how far."
   try:
     - "Drag the flowers around the hive."
-    - "Press \"right outside the hive\" and she stops giving directions."
+    - "Press \"Right outside the hive\" and she stops giving directions."
     - "Read the second dance and work out where you would fly."
   notice: "The gold wedge is the same angle in both pictures."
 ---

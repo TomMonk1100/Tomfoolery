@@ -11,7 +11,7 @@ guide:
   idea: "Every firefly has its own rhythm, and each one drifts a little toward the crowd. If the pull is strong enough, they all land on the same beat."
   try:
     - "Press \"Scattered chaos,\" then \"Locked in unison.\""
-    - "Press \"Switch mode\" so each firefly can only see its neighbors."
+    - "Press \"Change who they watch\" so each firefly can only see its neighbors."
   notice: "The sync level. Zero means everyone is on their own, and one means a single shared flash."
 ---
 
