@@ -25,6 +25,9 @@ camps, crew and refuelling. `src/pages/game.astro` is the shell and
 - The canvas is sized from `visualViewport.height`, so it doesn't jump when a
   phone's address bar collapses. The portrait shape and the maximum height limit
   each other, so change them together.
+- Menus size themselves with container queries on `.lander-overlay`. It can't answer
+  its own queries, so put a menu's outer spacing on the box inside it. Check four to
+  six upgrades at 375x553 and 568x320.
 - Center an overlay with `margin: auto` on the child. `align-items: center` cuts
   off content taller than the screen and it can't be scrolled.
 

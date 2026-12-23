@@ -3500,10 +3500,9 @@ export function initLanderGame(root: HTMLElement) {
     if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
     // While actually flying, game keys must never scroll the page. This
     // runs before the e.repeat gate below because held-key repeat events
-    // scroll too. Deliberately scoped to state === 'playing' only — on the
-    // title screen, crash screen, and upgrade picker the player may need
-    // to scroll normally.
-    if (state === 'playing' && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
+    // scroll too. That includes the moments after a crash or a landing, when
+    // the key is often still held. Once a menu is up, keys scroll normally.
+    if (overlay.classList.contains('hidden') && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
       e.preventDefault();
     }
     const onInteractive = !!target?.closest('button, a, summary');
