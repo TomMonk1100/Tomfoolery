@@ -270,4 +270,13 @@ const { hits, total } = Astro.props;
     .rip__front, .rip__back, .rip__strip, .rip__body { transition: none; }
     .is-flipped .rip__card, .rip__rays { animation: none; }
   }
+
+  /* Phones: a smaller packet, so the section is not two screens long. */
+  @media (max-width: 40rem) {
+    .pulls { gap: 0.8rem; }
+    .pulls__spread { padding-block: 1rem 1.2rem; }
+    .pulls__spread li { flex-basis: min(46vw, 12rem); }
+    .rip__spot { width: min(40vw, 11rem); }
+    .rip__body b { font-size: 1.7rem; }
+  }
 </style>

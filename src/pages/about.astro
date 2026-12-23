@@ -12,6 +12,9 @@ import snoopyPhotos from '../data/snoopyPhotos.json';
 const latte = COFFEE_PHOTOS.find((photo) => photo.src.includes('latte-rosetta-doorway')) ?? COFFEE_PHOTOS[0];
 const card = CARD_PHOTOS.find((photo) => photo.caption === 'Clefairy') ?? CARD_PHOTOS[0];
 const drawing = snoopyPhotos[0];
+/* On a phone the letter is long, so a couple of prints lie between its paragraphs. */
+const desk = COFFEE_PHOTOS.find((photo) => photo.src.includes('latte-breakfast')) ?? latte;
+const pull = CARD_PHOTOS.find((photo) => photo.caption !== card.caption) ?? card;
 
 /** What hangs on the wall. No picture means Pip, in person. */
 const WALL = [
@@ -78,7 +81,7 @@ const WALL = [
 
           <div class="letter framed">
             <p>
-              Most days, I work from home for a medical supply company. I handle
+              <span class="letter__open">Most days, I work from home for a medical supply company.</span> I handle
               revenue cycle work, mainly Medicare and Humana billing and
               collections, using FinThrive. There is a lot of detail to keep
               straight, but I enjoy taking a messy problem and finding a clear way
@@ -91,6 +94,9 @@ const WALL = [
               also trying to build better routines for my own time, because that is
               still a work in progress.
             </p>
+            <figure class="letter__snap">
+              <img src={desk.src} srcset={desk.srcset} sizes="17rem" alt={desk.alt} loading="lazy" decoding="async" />
+            </figure>
             <p>
               I have always been the person who wants to try the newest piece of
               technology and understand how it works. Lately that has meant spending
@@ -98,6 +104,9 @@ const WALL = [
               I am less interested in the hype than I am in finding out what these
               tools can actually make easier.
             </p>
+            <figure class="letter__snap letter__snap--tall">
+              <img src={pull.src} srcset={pull.srcset} sizes="12rem" alt={pull.alt} loading="lazy" decoding="async" />
+            </figure>
             <p>
               When I am not working or tinkering with something, I am usually taking
               care of <button type="button" data-pet="scout" title="Check on Scout">Scout</button>, my fourteen year old dog, and <button type="button" data-pet="theo" title="Check on Theo">Theo</button>, my new cat. I love
@@ -184,13 +193,15 @@ const WALL = [
   .portrait { margin: 0; display: grid; justify-items: center; gap: 1.1rem; }
   .portrait .framed { width: 100%; }
   .letter { padding: clamp(1.4rem, 3.4vw, 3rem) clamp(1.3rem, 3.6vw, 3.4rem) clamp(1.2rem, 3vw, 2.6rem); color: #2A2017; font-size: clamp(1.12rem, 1.35vw, 1.26rem); line-height: 1.6; }
-  .letter p + p { margin-top: 1.1em; }
+  .letter p + p, .letter figure + p { margin-top: 1.1em; }
+  .letter__open { display: block; margin-bottom: 0.5em; font-size: 1.4em; font-weight: 750; line-height: 1.3; }
+  .letter__snap { display: none; }
   .letter button { padding: 0; color: #A02A20; background: none; border: 0; font: inherit; font-weight: 780; text-decoration: underline; text-decoration-thickness: 0.13em; text-underline-offset: 0.16em; cursor: pointer; }
   .letter button:hover { text-decoration-thickness: 0.24em; }
   .letter aside { margin-top: 1.2rem; padding: 0.9rem 1.1rem 0.7rem; background: #FFE389; border-radius: 0.2rem; box-shadow: 0.1rem 0.5rem 0.8rem -0.3rem rgba(60, 34, 10, 0.5); font: 500 1.14rem/1.35 var(--font-hand); rotate: -0.7deg; }
   .letter aside strong { font-weight: 750; }
 
-  .wall__quote { max-width: 27em; margin: clamp(4rem, 8vw, 7rem) auto 0; color: #FFF6E0; font-size: clamp(1.5rem, 2.7vw, 2.45rem); font-weight: 720; line-height: 1.26; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }
+  .wall__quote { max-width: 27em; margin: clamp(4rem, 7vw, 6rem) auto 0; color: #FFF6E0; font-size: clamp(1.5rem, 2.7vw, 2.45rem); font-weight: 720; line-height: 1.26; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }
 
   .hung { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2.8rem 2.5rem; margin: clamp(2.5rem, 5vw, 4.5rem) 0 0; padding: 0; list-style: none; }
   .hung li { translate: 0 var(--drop); }
@@ -266,6 +277,9 @@ const WALL = [
     .wall__main { grid-template-columns: minmax(0, 1fr); }
     .portrait .framed { max-width: 22rem; }
     .letter { --edge: 1.5rem; }
+    .letter__snap { display: block; width: 90%; margin: 1.8rem auto 0.6rem; padding: 0.5rem 0.5rem 1.6rem; background: #FFFDF6; box-shadow: 0.1rem 0.6rem 1rem -0.3rem rgba(60, 34, 10, 0.5); rotate: -1.8deg; }
+    .letter__snap img { display: block; width: 100%; height: auto; }
+    .letter__snap--tall { width: 68%; rotate: 2deg; }
   }
   /* Hung in even rows: two by three, or three by two. */
   @media (min-width: 40.01rem) {

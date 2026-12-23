@@ -202,7 +202,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
 </script>
 
 <style>
-  .desk__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(7rem, 12vw, 9rem) clamp(2rem, 5vw, 5rem); margin-top: clamp(7rem, 11vw, 9.5rem); }
+  .desk__pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(6rem, 8vw, 7rem) clamp(2rem, 5vw, 5rem); margin-top: clamp(6rem, 8vw, 7rem); }
 
   .folder { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 
@@ -302,5 +302,11 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   .folder__sticker:hover { rotate: -10deg; scale: 1.08; }
   .folder :focus-visible { outline-color: #FFC61A; }
 
+  /* Phones: the empty sleeves are squares, and the score a size down. */
+  @media (max-width: 40rem) {
+    .folder__cover { gap: 0.65rem; }
+    .folder__missing li { aspect-ratio: 1; }
+    .folder__score b { font-size: 3.4rem; }
+  }
   @media (min-width: 900px) { .desk__pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

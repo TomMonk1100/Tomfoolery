@@ -13,6 +13,16 @@ const newest = posts[0];
 const yearOf = (date: Date) => date.getUTCFullYear();
 const years = [...new Set(posts.map((post) => yearOf(post.data.date)))];
 const total = TWEET_TOTAL.toLocaleString('en-US');
+const dayOf = (post: (typeof posts)[number]) => shortDate(post.data.date);
+/** Books that share a day get the day once, on a divider, and none on their spines. */
+const onDay = posts.map((post) => posts.filter((other) => dayOf(other) === dayOf(post)).length);
+/** Phones lay each year out three across. A short last row goes two across, so no book is left alone. */
+const wide = posts.map((post, i) => {
+  const year = posts.filter((other) => yearOf(other.data.date) === yearOf(post.data.date));
+  const spare = year.length % 3;
+  const fromEnd = year.length - 1 - year.indexOf(post);
+  return spare === 1 && year.length > 1 ? fromEnd < 4 : spare === 2 && fromEnd < 2;
+});
 
 /* One star for each year of tweets: higher and bigger the more I said. */
 const { yearCounts } = JSON.parse(readFileSync(new URL('../../../public/archive/tweet-starfield.json', import.meta.url), 'utf-8')) as { yearCounts: Record<string, number> };
@@ -115,11 +125,13 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
             {(i === 0 || yearOf(post.data.date) !== yearOf(posts[i - 1].data.date)) && (
               <li class="pile__head" data-book-year={String(yearOf(post.data.date))} aria-hidden="true">{yearOf(post.data.date)}</li>
             )}
-            <li data-book-year={String(yearOf(post.data.date))} data-book={post.id} class:list={[i === 0 && 'is-out']} style={inPile(i)}>
-              {/* Many posts share one day. It is shown once; the rest keep it for screen readers. */}
+            {onDay[i] > 1 && (i === 0 || dayOf(post) !== dayOf(posts[i - 1])) && (
+              <li class="pile__day" data-book-year={String(yearOf(post.data.date))} aria-hidden="true">{dayOf(post)}: {onDay[i]} of them</li>
+            )}
+            <li data-book-year={String(yearOf(post.data.date))} data-book={post.id} class:list={[i === 0 && 'is-out', wide[i] && 'pile__wide']} style={inPile(i)}>
               <a href={`/archive/blog/${post.id}`}>
                 <span class="pile__title" transition:name={`blog-title-${post.id}`}>{post.data.title}</span>
-                <time class:list={[i > 0 && shortDate(post.data.date) === shortDate(posts[i - 1].data.date) && 'sr-only']} datetime={post.data.date.toISOString().slice(0, 10)}>{shortDate(post.data.date).split(', ')[0]}<span class="pile__comma">,</span> <span class="pile__year">{post.data.date.getUTCFullYear()}</span></time>
+                <time class:list={[onDay[i] > 1 && 'sr-only']} datetime={post.data.date.toISOString().slice(0, 10)}>{shortDate(post.data.date).split(', ')[0]}<span class="pile__comma">,</span> <span class="pile__year">{post.data.date.getUTCFullYear()}</span></time>
               </a>
             </li>
             </Fragment>
@@ -200,7 +212,7 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
   @media (hover: hover) { .found__posts :global(li:hover) { translate: 0 -0.2rem; } }
 
   /* ---- The way up to the stars ---- */
-  .stargaze { position: relative; display: block; margin-top: clamp(3.5rem, 7vw, 6rem); overflow: clip; color: #F8EFDD; background: #0A0F2E; }
+  .stargaze { position: relative; display: block; margin-top: clamp(4rem, 7vw, 6rem); overflow: clip; color: #F8EFDD; background: #0A0F2E; }
   .stargaze__sky { position: absolute; inset: 0; background: url("/images/archive/tweet-sky.webp") 0 50% / cover no-repeat; transition: transform 1600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
   .stargaze__sky::after { content: ""; position: absolute; inset: 0; background: rgba(8, 12, 38, 0.74); }
   .stargaze__in { position: relative; width: min(var(--site-max-w), 100%); min-height: clamp(26rem, 36vw, 34rem); margin-inline: auto; padding: clamp(4rem, 7vw, 6rem) var(--site-pad-x); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); align-items: center; }
@@ -230,7 +242,7 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
   .stargaze:focus-visible::after { content: ""; position: absolute; z-index: 3; inset: 1.9rem 0.6rem; border: 4px solid var(--sign-yellow); border-radius: 0.6rem; pointer-events: none; }
 
   /* ---- A pile of composition books ---- */
-  .notebooks { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(4rem, 8vw, 7rem); }
+  .notebooks { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 6vw, 6rem); align-items: start; margin-top: clamp(4rem, 7vw, 6rem); }
   .notebooks__words { position: sticky; top: 7rem; }
   .notebooks__words p { max-width: 26rem; margin-top: 1rem; font-size: 1.14rem; line-height: 1.5; }
   .notebooks__years { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.4rem; }
@@ -238,6 +250,9 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
   .pile { margin: 0; padding: 0 0 1.4rem; list-style: none; }
   .pile li { padding-right: var(--out); padding-left: var(--in); }
   .pile .pile__head { display: none; }
+  /* A strip of tape for the day a whole batch went up. */
+  .pile .pile__day { width: fit-content; margin: 1.1rem auto 0.7rem; padding: 0.35rem 1.4rem 0.25rem; color: #2B2013; background: #F3E3A6; box-shadow: 0 1px 3px rgba(12, 8, 30, 0.3); font: 650 1.05rem/1.3 var(--font-hand); rotate: -1.2deg; }
+  .pile .pile__day[hidden] { display: none; }
   .pile a {
     position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding: 0.3rem 1.2rem 0.3rem var(--tape); color: #FFF9E8; rotate: var(--lean); border-radius: 0.55rem 0.35rem 0.4rem 0.6rem;
     background:
@@ -287,23 +302,24 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
     .stargaze__sky::after { background: rgba(8, 12, 38, 0.72); }
     .reversing { width: 11%; }
     /* A phone lays the books out face up, three across. */
-    .pile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem 0.6rem; }
+    .pile { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.9rem 0.6rem; }
     .pile::after { content: none; }
-    .pile li { padding: 0; }
+    .pile li { grid-column: span 2; padding: 0; }
+    .pile li.pile__wide { grid-column: span 3; }
+    /* Year numbers already head each shelf, and no cover needs a date. */
+    .pile .pile__day { display: none; }
     .pile li[hidden] { display: none; }
     /* Each year's books sit under its own number, so no cover needs a date. */
     .pile .pile__head:not([hidden]) { display: flex; grid-column: 1 / -1; align-items: center; gap: 0.8rem; margin-top: 0.6rem; font-family: var(--font-giant); font-size: 1.7rem; line-height: 1; }
     .pile__head::after { content: ""; flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.25; }
-    .pile a { flex-direction: column; justify-content: center; gap: 0.4rem; height: 100%; min-height: 9.4rem; padding: 0.7rem 0.1rem 0.5rem 0.7rem; rotate: calc(var(--lean) * 1.6); border-radius: 0.25rem 0.7rem 0.7rem 0.25rem; background: linear-gradient(#191822, #191822) 0 0 / 0.6rem 100% no-repeat, var(--cover); overflow: hidden; isolation: isolate; }
+    .pile a { flex-direction: column; justify-content: center; gap: 0.4rem; height: 100%; min-height: 9.4rem; padding: 0.7rem 0.2rem 0.6rem 0.75rem; rotate: calc(var(--lean) * 1.6); border-radius: 0.25rem 0.7rem 0.7rem 0.25rem; background: linear-gradient(#191822, #191822) 0 0 / 0.6rem 100% no-repeat, var(--cover); overflow: hidden; isolation: isolate; }
     .pile a::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 0.6rem; background: #F4ECDB; opacity: 0.34; -webkit-mask: url("/images/desk/marble.webp") 0 0 / 9rem; mask: url("/images/desk/marble.webp") 0 0 / 9rem; }
-    .pile__title { align-self: stretch; padding: 0.45rem 0.1rem 0.35rem; font-size: 0.875rem; letter-spacing: -0.02em; text-align: center; text-wrap: wrap; overflow-wrap: break-word; box-shadow: inset 0 0 0 1px rgba(43, 32, 19, 0.6); }
+    .pile__title { align-self: stretch; padding: 0.5rem 0.05rem 0.4rem; font-size: 0.875rem; letter-spacing: -0.035em; text-align: center; text-wrap: wrap; overflow-wrap: break-word; box-shadow: inset 0 0 0 1px rgba(43, 32, 19, 0.6); }
     .pile time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .pile a:hover, .pile .is-out a { translate: none; }
   }
-  /* The narrowest phones: the label laps onto the spine, so long words stay whole. */
+  /* The narrowest phones go two across, so long words stay whole. */
   @media (max-width: 23rem) {
-    .pile { gap: 0.8rem 0.4rem; }
-    .pile a { padding-left: 0.3rem; }
-    .pile__title { letter-spacing: -0.04em; }
+    .pile li, .pile li.pile__wide { grid-column: span 3; }
   }
 </style>

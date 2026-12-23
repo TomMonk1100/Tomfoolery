@@ -135,8 +135,14 @@ const HANDS = [
 
 <style>
   .pokemon { padding-top: clamp(2.5rem, 6vw, 5rem); }
-  .pokemon__lede { margin: 0 0 clamp(3rem, 6vw, 5rem); }
+  .pokemon__lede { margin: 0 0 clamp(2.5rem, 4vw, 3.5rem); }
 
-  .card-talk { margin-top: clamp(5rem, 10vw, 9rem); }
+  .card-talk { margin-top: clamp(4rem, 7vw, 6rem); }
   .card-talk h2 { margin-bottom: clamp(1.5rem, 3vw, 2.4rem); }
+  /* On a phone each note is a few lines and a small print. */
+  @media (max-width: 40rem) {
+    .card-talk :global(.entry) { padding-block: 1rem; }
+    .card-talk :global(.entry__words > span) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .card-talk :global(.entry__photo) { width: 8rem; margin-top: 0.8rem; }
+  }
 </style>
