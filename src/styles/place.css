@@ -370,7 +370,19 @@
     left: calc(var(--crop) * var(--fw) + var(--slack) + var(--pan) + 4.5cqw);
   }
 
+  /* A wide phone sees a bigger painting, which would carry a high title up
+     under the signs. It stops short of them instead. */
+  .place__frame > .place__title { transform: translateY(max(-100%, var(--clear, 5.6rem) - var(--ft) - var(--ty-phone) * var(--fh))); }
+
   :is(.place__title, .place__mirror) .giant-word { font-size: min(calc(91cqw / var(--em-line)), 40cqw, var(--cap-phone, 21cqh)); }
   :is(.place__title, .place__mirror) .giant-word__line { display: block; }
   :is(.place__title, .place__mirror) .giant-word__gap { display: none; }
+}
+
+/* Wide phones and small tablets held upright. The crop is as wide as the
+   window, so the header has to be tall like a phone's, or the painting
+   outgrows it and the letters end up under the signs or behind a building. */
+@media (min-width: 481px) and (max-width: 640px) {
+  .place:not(.place--medium, .place--short) { --stage-h: max(clamp(32rem, 78svh, 46rem), min(155vw, 60rem)); }
+  .place { --cap-phone: 18cqw; }
 }

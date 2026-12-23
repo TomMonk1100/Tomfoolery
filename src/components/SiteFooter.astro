@@ -200,7 +200,8 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     .downtown__stage { height: clamp(34rem + 22vw, 100svh - 9.6rem, 51rem); }
 
     .downtown__frame {
-      --fh: 34rem;
+      /* The phone crop has to reach both sides, however wide the phone. */
+      --fh: max(34rem, 56.25cqw / var(--crop-w) + 2px);
       left: calc(-1 * (var(--crop) * var(--fw) + (var(--crop-w) * var(--fw) - 100cqw) / 2));
     }
 
