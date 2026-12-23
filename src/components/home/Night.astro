@@ -93,7 +93,19 @@ const WINDMILL_OUT = 0.16;
         </div>
       </Hour>
       <span class="night__dust" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span class="ship" data-night-ship aria-hidden="true"><i class="ship__flame"></i><img src="/images/home/ship.webp" alt="" width="502" height="653" decoding="sync" /></span>
+      <button type="button" class="ship" data-night-ship aria-label="Give the ship a hop" disabled>
+        <span class="ship__body">
+          <i class="ship__flame"></i>
+          <img src="/images/home/ship.webp" alt="" width="502" height="653" decoding="sync" />
+          {/* The cat in the window, mid-wink: drawn over the same spots as the render. */}
+          <svg class="ship__wink" viewBox="0 0 502 653" aria-hidden="true">
+            <ellipse cx="264.7" cy="281.5" rx="10.2" ry="10.4" fill="#191425" />
+            <path d="M255.5 284q9.2-8 18.4-1" fill="none" stroke="#B9D468" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M246.5 299.5h9v4.2a4.5 6 0 0 1-9 0z" fill="#EE8496" />
+            <path d="M251 300v5.5" stroke="#B9556A" stroke-width="1.1" stroke-linecap="round" />
+          </svg>
+        </span>
+      </button>
     </div>
   </div>
 </div>

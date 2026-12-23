@@ -58,6 +58,8 @@ const button = (name: string) => (talk ? { type: 'button', 'data-pet': name.toLo
     54%, 62%, 70%, 78% { transform: rotate(6deg); }
   }
   .pet:is(:hover, :focus-visible) .pet__tail { animation-duration: 0.9s; animation-name: happy; }
+  .pet.is-happy .pet__tail { animation: happy 0.36s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) { .pet .pet__tail { animation: none !important; } }
   @keyframes happy { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(8deg); } }
 
   /* The clumps hide the paws that were in the grass when they were painted. */

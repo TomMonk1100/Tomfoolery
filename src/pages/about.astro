@@ -2,6 +2,7 @@
 /** About Tom: the house, the pets out front, and the wall just inside the door. */
 import Layout from '../layouts/Layout.astro';
 import Pets from '../components/Pets.astro';
+import Room from '../components/about/Room.astro';
 import PipFigure from '../components/lab/PipFigure.astro';
 import Place from '../components/Place.astro';
 import { CARD_PHOTOS } from '../data/card-photos';
@@ -63,7 +64,7 @@ const WALL = [
         <p class="hello">Work, coffee, collections, and a habit of learning by making things.</p>
         <div class="wall__main">
           <figure class="portrait">
-            <span class="framed framed--gold">
+            <span class="framed framed--gold" data-crooked>
               <img
                 src="/images/about-tom.webp"
                 srcset="/images/about-tom-480.webp 480w, /images/about-tom.webp 768w"
@@ -76,6 +77,7 @@ const WALL = [
               />
             </span>
             <figcaption class="plaque">Tom</figcaption>
+            <button type="button" class="portrait__nudge" data-nudge hidden aria-label="Straighten the picture"></button>
           </figure>
 
           <div class="letter framed">
@@ -139,16 +141,13 @@ const WALL = [
           ))}
         </ul>
       </div>
-      <span class="wall__board" aria-hidden="true"></span>
-      <div class="wall__floor">
-        <span class="wall__rug" aria-hidden="true"></span>
-        <Pets talk scout={[0.545, 0.72, 0.13]} theo={[0.435, 0.7, 0.056]} scoutPhone={[0.6, 0.74, 0.4]} theoPhone={[0.3, 0.71, 0.17]} />
-      </div>
+      <Room />
     </div>
   </article>
 </Layout>
 
 <script>
+  import { mountRoom } from '../scripts/about/room';
   import { mountPets } from '../scripts/pets';
 
   let page: AbortController | undefined;
@@ -157,10 +156,8 @@ const WALL = [
     const root = document.querySelector<HTMLElement>('[data-about]');
     if (!root) return;
     page = new AbortController();
-    mountPets(root, page.signal);
-    root.addEventListener('click', async (event) => {
-      if ((event.target as HTMLElement).closest('.pet[data-pet="theo"]')) (await import('../scripts/cats/stage')).nameStrip();
-    }, { signal: page.signal });
+    mountPets(root, page.signal, async () => (await import('../scripts/cats/stage')).nameStrip());
+    mountRoom(root, page.signal);
     // Lets a finger on a frame count as touching it, on phones that need asking.
     root.addEventListener('touchstart', () => {}, { passive: true, signal: page.signal });
   });
@@ -206,7 +203,25 @@ const WALL = [
   .wall__quote { max-width: 27em; margin: clamp(4rem, 7vw, 6rem) auto 0; color: #FFF6E0; font-size: clamp(1.5rem, 2.7vw, 2.45rem); font-weight: 720; line-height: 1.26; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }
 
   .hung { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2.8rem 2.5rem; margin: clamp(2.5rem, 5vw, 4.5rem) 0 0; padding: 0; list-style: none; }
-  .hung li { translate: 0 var(--drop); }
+  .hung li { translate: 0 var(--drop); transform-origin: 50% -2rem; }
+  /* The house breathes: each frame swings a little on its nail as you pass. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hung li { animation: breathe linear both; animation-timeline: view(); }
+      .hung li:nth-child(even) { animation-direction: reverse; }
+      .portrait { animation: breathe-less linear both; animation-timeline: view(); }
+    }
+  }
+  @keyframes breathe { from { rotate: -2.4deg; } 50% { rotate: 1.4deg; } to { rotate: -1.6deg; } }
+  @keyframes breathe-less { from { rotate: 0.7deg; } to { rotate: -0.7deg; } }
+
+  /* The big one hangs crooked until somebody can't stand it. */
+  .portrait { position: relative; }
+  .portrait .framed { transform-origin: 50% 0; transition: rotate 900ms cubic-bezier(0.3, 2.6, 0.45, 1); }
+  .portrait .framed:global(.is-crooked) { rotate: -3.6deg; }
+  .portrait__nudge { position: absolute; inset: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+  .portrait__nudge[hidden] { display: none; }
+  .portrait__nudge:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 0.6rem; }
   .hung a { position: relative; display: grid; justify-items: center; gap: 0.9rem; color: inherit; rotate: var(--lean); transform-origin: 50% -2rem; transition: rotate 800ms cubic-bezier(0.3, 2.4, 0.45, 1), scale 320ms cubic-bezier(0.34, 1.6, 0.5, 1); }
   .hung .framed { height: var(--tall); }
   .hung .framed--gold { --edge: 2.3rem; }
@@ -228,52 +243,6 @@ const WALL = [
   .hung__pip { background: linear-gradient(#BFE3EF, #F6E6B4 62%, #C7A25E 63%, #A98142) padding-box; overflow: hidden; }
   .hung li { z-index: 0; }
   .hung__sprout { position: absolute; bottom: 5%; left: 50%; width: 76%; aspect-ratio: 4 / 5; translate: -50% 0; }
-
-  /* White boards and a rail along the bottom of the wall */
-  .wall__board {
-    --wood: #F3EADB; --wood-2: #D9CCB8;
-    position: relative; display: block; height: clamp(7.5rem, 13vw, 12rem); margin-top: clamp(4.5rem, 9vw, 8rem);
-    background:
-      var(--board-lamp, linear-gradient(transparent, transparent)),
-      linear-gradient(var(--lip, #fff), var(--wood-2) 0.3rem, var(--wood) 0.35rem 0.9rem, var(--wood-2) 1rem, transparent 1.05rem),
-      repeating-linear-gradient(90deg, rgba(60, 40, 30, 0.22) 0 1px, var(--groove, rgba(255, 255, 255, 0.7)) 1px 3px, transparent 3px 3.4rem) 0 1rem,
-      var(--wood);
-    box-shadow: 0 -0.35rem 0.8rem rgba(10, 8, 20, 0.35);
-  }
-  :global(:root[data-sky-theme="golden"]) .wall__board { --wood: #F0CFB4; --wood-2: #C99C88; }
-  :global(:root[data-sky-theme="night"]) .wall__board { --wood: #2C4A63; --wood-2: #1D3148; --lip: #8FA3B4; --groove: rgba(170, 200, 224, 0.16); --board-lamp: radial-gradient(48rem 14rem at 26% 0, rgba(255, 186, 100, 0.3), transparent 70%); }
-
-  /* The floorboards, with a rag rug. */
-  .wall__floor {
-    position: relative;
-    display: block;
-    height: clamp(11rem, 20vw, 17rem);
-    background:
-      linear-gradient(rgba(20, 8, 4, 0.55), rgba(20, 8, 4, 0) 2.2rem),
-      var(--table-lamp), var(--table-wash), url("/images/desk/table.webp") 50% 100% / max(100%, 70rem) auto;
-    background-blend-mode: normal, screen, multiply, normal;
-    border-top: 0.55rem solid var(--wood-edge, #C9B493);
-  }
-  /* A braided rug: rings of rag, with the stitches showing across them. */
-  .wall__rug {
-    position: absolute;
-    top: 30%;
-    left: 50%;
-    width: min(40rem, 90%);
-    height: 56%;
-    translate: -50% 0;
-    border-radius: 50%;
-    background:
-      repeating-conic-gradient(rgba(40, 14, 8, 0.28) 0 0.7deg, rgba(255, 240, 214, 0.16) 0.7deg 1.8deg, transparent 1.8deg 2.6deg),
-      repeating-radial-gradient(closest-side, rgba(40, 14, 8, 0.35) 0 0.6%, transparent 0.9% 5%),
-      radial-gradient(closest-side, #B9553F 0 22%, #D9B47E 22% 34%, #8E3D33 34% 52%, #46697A 52% 63%, #D9B47E 63% 74%, #9C4636 74% 90%, #5C3A33 90%);
-    box-shadow: inset 0 0.4rem 0.9rem rgba(255, 244, 220, 0.3), inset 0 -0.3rem 0.6rem rgba(40, 14, 8, 0.4), 0 0.35rem 0.5rem rgba(20, 8, 4, 0.55);
-    filter: var(--post-light);
-  }
-  /* Indoors there is no grass to stand in. */
-  .wall__floor :global(.pet__grass) { display: none; }
-  :global(:root[data-sky-theme="golden"]) .wall__floor { --wood-edge: #A87868; }
-  :global(:root[data-sky-theme="night"]) .wall__floor { --wood-edge: #5A4650; --post-light: brightness(0.74) sepia(0.14); }
 
   @media (max-width: 60rem) {
     .wall__main { grid-template-columns: minmax(0, 1fr); }

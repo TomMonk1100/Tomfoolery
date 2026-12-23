@@ -27,16 +27,40 @@ interface Star {
   day: Day;
 }
 
-export interface PickedStar { year: number; nth: number; day: Day; x: number; y: number }
+export interface PickedStar {
+  year: number;
+  nth: number;
+  day: Day;
+  x: number;
+  y: number;
+  /** Where the finger is, while one is dragging across the sky. */
+  finger?: number;
+}
 
 export interface SkyHooks {
   /** The day under your finger changed. `settled` is false while you are still dragging. */
   day(day: Day, settled: boolean): void;
   /** You are pointing at one star, or no longer are. */
   look(star: PickedStar | null): void;
+  /** The falling star was caught, or (`null`) it got away. */
+  caught(star: PickedStar | null): void;
+  /** The stars are on the page. */
+  ready(): void;
 }
 
-export interface TweetSky { show(day: Day): void }
+export interface TweetSky {
+  show(day: Day): void;
+  /** Lights one year as a constellation, as far as day `upto` of it. `null` puts it out. */
+  year(year: number | null, upto?: number): void;
+  /** One star of that year and month to read from. `skip` counts past ones that will not do. */
+  pick(year: number, month: number, skip?: number): PickedStar | null;
+  /** Any star at all. */
+  any(): PickedStar | null;
+  /** A shooting star to catch. Without motion it is simply caught. */
+  fall(): void;
+  /** Catches the one that is falling. False if none is. */
+  catch(): boolean;
+}
 
 const TINTS = ['255, 246, 226', '208, 222, 255', '255, 214, 150', '188, 204, 255'];
 const HAZE: Array<[number, number, number, number]> = [[0, 14, 18, 60], [0.25, 44, 40, 122], [0.5, 92, 56, 150], [0.72, 158, 72, 140], [0.9, 214, 116, 118], [1, 240, 160, 112]];
@@ -128,11 +152,12 @@ function glow(rgb: string, size = 64): HTMLCanvasElement {
 
 export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortSignal): TweetSky {
   const air = root.querySelector<HTMLElement>('[data-tweet-sky]')!;
-  const [still, live] = air.querySelectorAll('canvas');
+  const [still, lamps, live] = air.querySelectorAll('canvas');
   const mirror = root.querySelector<HTMLCanvasElement>('[data-tweet-mirror]');
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const paper = still.getContext('2d')!;
   const ink = live.getContext('2d')!;
+  const lamp = lamps.getContext('2d')!;
   const halo = glow(GOLD);
 
   let W = 0, H = 0, dpr = 1, top = 0;
@@ -146,6 +171,15 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   let seen = false;
   let lastFrame = 0;
   let meteor = 0;
+  /* Stars sorted into squares, so a moving finger only asks its neighbours. */
+  const CELL = 48;
+  let grid = new Map<number, Star[]>();
+  let trail: Array<{ x: number; y: number; at: number }> = [];
+  let glowing: number | null = null;
+  let glowUpto = 0;
+  let falling: { from: number; star: Star } | null = null;
+  let burst: { x: number; y: number; at: number } | null = null;
+  const FALL = 4200;
 
   /* The sky is a bowl: the ends of the years sit a little lower. */
   const px = (s: Star) => (0.012 + s.x * 0.976) * W;
@@ -156,8 +190,8 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
 
   function paintStill() {
     const w = Math.max(1, Math.round(W * dpr)), h = Math.max(1, Math.round(H * dpr));
-    still.width = live.width = w;
-    still.height = live.height = h;
+    still.width = live.width = lamps.width = w;
+    still.height = live.height = lamps.height = h;
     paper.setTransform(dpr, 0, 0, dpr, 0, 0);
     paper.clearRect(0, 0, W, H);
     if (!sky) return;
@@ -206,6 +240,88 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     paper.globalAlpha = 1;
     paper.globalCompositeOperation = 'source-over';
     paintMirror();
+
+    grid = new Map();
+    for (const s of sky.stars) {
+      const at = Math.floor(px(s) / CELL) * 1000 + Math.floor(py(s) / CELL);
+      const cell = grid.get(at);
+      if (cell) cell.push(s);
+      else grid.set(at, [s]);
+    }
+    if (glowing !== null) paintYear(glowing, 0, glowUpto);
+  }
+
+  /** One star for each month that had any: the corners of a year's constellation. */
+  function corners(year: number): Array<Star | undefined> {
+    const best: Array<Star | undefined> = Array(12);
+    for (const s of sky!.stars) {
+      if (s.year !== year) continue;
+      const had = best[s.day.m - 1];
+      if (!had || Math.abs(s.day.d - 15) - s.size * 6 < Math.abs(had.day.d - 15) - had.size * 6) best[s.day.m - 1] = s;
+    }
+    return best;
+  }
+
+  /** Painted on its own sheet, a few more days at a time, so playing costs little. */
+  function paintYear(year: number, after: number, upto: number) {
+    lamp.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (after <= 0) lamp.clearRect(0, 0, W, H);
+    if (!sky) return;
+    lamp.globalCompositeOperation = 'lighter';
+    for (const s of sky.stars) {
+      if (s.year !== year) continue;
+      const n = dayNumber(s.day);
+      if (n <= after || n > upto) continue;
+      const r = s.size * 4.5;
+      lamp.globalAlpha = 0.34;
+      lamp.drawImage(halo, px(s) - r, py(s) - r, r * 2, r * 2);
+      lamp.globalAlpha = 0.9;
+      lamp.fillStyle = '#FFF1C4';
+      lamp.fillRect(px(s) - s.size * 0.75, py(s) - s.size * 0.75, s.size * 1.5, s.size * 1.5);
+    }
+    lamp.globalCompositeOperation = 'source-over';
+    const all = corners(year).filter((s): s is Star => !!s);
+    lamp.strokeStyle = '#FFE7A8';
+    lamp.lineWidth = 1.6;
+    for (let i = 0; i < all.length; i += 1) {
+      const n = dayNumber(all[i].day);
+      if (n <= after || n > upto) continue;
+      const x = px(all[i]), y = py(all[i]);
+      lamp.globalAlpha = 0.85;
+      if (i) {
+        lamp.beginPath();
+        lamp.moveTo(px(all[i - 1]), py(all[i - 1]));
+        lamp.lineTo(x, y);
+        lamp.stroke();
+      }
+      lamp.globalAlpha = 1;
+      lamp.drawImage(halo, x - 14, y - 14, 28, 28);
+    }
+    lamp.globalAlpha = 1;
+  }
+
+  const picked = (s: Star, finger?: number): PickedStar => ({ year: s.year, nth: s.nth, day: s.day, x: px(s), y: py(s), finger });
+
+  /** Where the falling star is: down and across the upper sky, slow enough to tap. */
+  function along(k: number) {
+    return { x: W * (0.92 - 0.84 * k), y: top + (H - top) * (0.06 + 0.34 * k * k + 0.05 * k) };
+  }
+
+  function land(star: Star | null) {
+    falling = null;
+    if (star) {
+      near = star;
+      hooks.caught(picked(star));
+    } else hooks.caught(null);
+    wake();
+  }
+
+  function catchIt(): boolean {
+    if (!falling) return false;
+    const at = along(Math.min(1, (performance.now() - falling.from) / FALL));
+    burst = { ...at, at: performance.now() };
+    land(falling.star);
+    return true;
   }
 
   /** The lake gets a soft copy, upside down. */
@@ -273,6 +389,48 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
       spark(x, y, 2.4, 1);
     }
 
+    /* What the finger has just passed over keeps glowing for a moment. */
+    ink.globalCompositeOperation = 'lighter';
+    trail = trail.filter((p) => now - p.at < 650);
+    for (const p of trail) {
+      const left = 1 - (now - p.at) / 650;
+      const r = 8 + 22 * left;
+      ink.globalAlpha = left * 0.55;
+      ink.drawImage(halo, p.x - r, p.y - r, r * 2, r * 2);
+    }
+
+    if (falling) {
+      const k = (now - falling.from) / FALL;
+      if (k >= 1) land(null);
+      else {
+        const head = along(k), back = along(Math.max(0, k - 0.16));
+        const tail = ink.createLinearGradient(head.x, head.y, back.x, back.y);
+        tail.addColorStop(0, 'rgba(255, 224, 140, 1)');
+        tail.addColorStop(1, 'rgba(255, 224, 140, 0)');
+        ink.globalAlpha = Math.min(1, k * 8, (1 - k) * 8);
+        ink.strokeStyle = tail;
+        ink.lineCap = 'round';
+        ink.lineWidth = 7;
+        ink.beginPath();
+        ink.moveTo(head.x, head.y);
+        ink.lineTo(back.x, back.y);
+        ink.stroke();
+        spark(head.x, head.y, 7 + Math.sin(now / 90), Math.min(1, k * 8, (1 - k) * 8));
+      }
+    }
+    if (burst) {
+      const k = (now - burst.at) / 500;
+      if (k >= 1) burst = null;
+      else {
+        ink.globalAlpha = 1 - k;
+        for (let i = 0; i < 8; i += 1) {
+          const a = (i / 8) * Math.PI * 2;
+          spark(burst.x + Math.cos(a) * 54 * k, burst.y + Math.sin(a) * 54 * k, 3 * (1 - k), 1 - k);
+        }
+      }
+    }
+    ink.globalCompositeOperation = 'source-over';
+
     if (moving) {
       for (let i = 0; i < 70; i += 1) {
         const s = sky.stars[(i * 193) % sky.stars.length];
@@ -308,7 +466,7 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   function tick(now: number) {
     raf = 0;
     if (!seen || document.hidden || signal.aborted) return;
-    const busy = now - since < 1600;
+    const busy = now - since < 1600 || falling !== null || burst !== null || trail.length > 0;
     if (busy || now - lastFrame > 32) {
       lastFrame = now;
       draw(now);
@@ -338,27 +496,30 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   }
 
   function find(x: number, y: number, within: number): Star | null {
-    if (!sky) return null;
     let best: Star | null = null;
     let least = within * within;
-    for (const s of sky.stars) {
-      const dx = px(s) - x;
-      if (Math.abs(dx) > within) continue;
-      const dy = py(s) - y;
-      const d = dx * dx + dy * dy - (day && key(s.day) === key(day) ? 60 : 0);
-      if (d < least) { least = d; best = s; }
+    for (let i = Math.floor((x - within) / CELL); i <= Math.floor((x + within) / CELL); i += 1) {
+      for (let j = Math.floor((y - within) / CELL); j <= Math.floor((y + within) / CELL); j += 1) {
+        for (const s of grid.get(i * 1000 + j) ?? []) {
+          const dx = px(s) - x, dy = py(s) - y;
+          const true_ = dx * dx + dy * dy;
+          if (true_ > within * within) continue;
+          const d = true_ - (day && key(s.day) === key(day) ? 60 : 0);
+          if (!best || d < least) { least = d; best = s; }
+        }
+      }
     }
     return best;
   }
 
-  const look = (s: Star | null) => {
+  const look = (s: Star | null, finger?: number) => {
     if (s === near) return;
     near = s;
-    hooks.look(s && { year: s.year, nth: s.nth, day: s.day, x: px(s), y: py(s) });
+    hooks.look(s && picked(s, finger));
     wake();
   };
 
-  /* Drag sideways to run through the days of whichever year you are over. */
+  /* Drag sideways and the stars under your finger light up, one day after another. */
   let down: { id: number; x: number; y: number; dragging: boolean } | null = null;
   const place = (e: PointerEvent) => {
     const r = air.getBoundingClientRect();
@@ -371,6 +532,10 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
 
   air.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (falling) {
+      const p = place(e), head = along(Math.min(1, (performance.now() - falling.from) / FALL));
+      if (Math.hypot(p.x - head.x, p.y - head.y) < 64) { catchIt(); return; }
+    }
     down = { id: e.pointerId, ...place(e), dragging: false };
   }, { signal });
   air.addEventListener('pointermove', (e) => {
@@ -382,8 +547,12 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
         look(null);
       }
       if (down.dragging) {
-        const next = dayUnder(p.x);
+        if (!calm.matches) trail.push({ ...p, at: performance.now() });
+        const hit = find(p.x, p.y, 44);
+        const next = hit?.day ?? dayUnder(p.x);
         if (!day || key(next) !== key(day)) { show(next, true); hooks.day(next, false); }
+        if (hit) look(hit, e.pointerType === 'touch' ? p.y : undefined);
+        wake();
         return;
       }
     }
@@ -394,6 +563,7 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     const { dragging } = down;
     down = null;
     if (e.type === 'pointercancel') return;
+    /* Lifting the finger keeps the last slip where it is and settles on its day. */
     if (dragging) { if (day) hooks.day(day, true); return; }
     const p = place(e);
     const hit = find(p.x, p.y, e.pointerType === 'touch' ? 34 : 22);
@@ -406,6 +576,7 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   air.addEventListener('pointerup', release, { signal });
   air.addEventListener('pointercancel', release, { signal });
   air.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !down) look(null); }, { signal });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') look(null); }, { signal });
 
   const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (seen) wake(); });
   watch.observe(air);
@@ -420,7 +591,33 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     root.classList.add('has-stars');
     measure();
     if (day) { const first = day; day = null; show(first); }
+    hooks.ready();
   }).catch(() => root.classList.add('no-stars'));
 
-  return { show: (next) => show(next) };
+  return {
+    show: (next) => show(next),
+    year(year, upto = 366) {
+      const after = year === glowing && upto >= glowUpto ? glowUpto : 0;
+      glowing = year;
+      glowUpto = year === null ? 0 : upto;
+      air.classList.toggle('is-year', year !== null);
+      if (year === null) return;
+      look(null);
+      paintYear(year, after, upto);
+    },
+    pick(year, month, skip = 0) {
+      const all = sky?.stars.filter((s) => s.year === year && s.day.m === month) ?? [];
+      return all.length > skip ? picked(all[(Math.floor(all.length / 2) + skip) % all.length]) : null;
+    },
+    any: () => (sky ? picked(sky.stars[Math.floor(Math.random() * sky.stars.length)]) : null),
+    fall() {
+      if (!sky || falling) return;
+      look(null);
+      const star = sky.stars[Math.floor(Math.random() * sky.stars.length)];
+      if (calm.matches) { land(star); return; }
+      falling = { from: performance.now(), star };
+      wake();
+    },
+    catch: catchIt,
+  };
 }
