@@ -5,12 +5,13 @@ kind: simulation
 summary: "Drag the tipping-point temperature of a 3D magnet simulation and watch how cleanly real data hugs a classic curve."
 file: /projects/ising-beta.html
 image: /images/projects/ising-beta.png
-imageAlt: "A glowing curve climbing to the right over a field of small arrows, most of them pointing up."
+imageAlt: "A red horseshoe magnet holding chains of paperclips beside a block of tiny arrows, most of them pointing up."
 guide:
   question: "Does a magnet fade away in a predictable way?"
   idea: "Heat a magnet and it loses its strength at one exact temperature. This checks how neatly simulated measurements follow the curve on the way there."
   try:
-    - "Drag the critical temperature a little to each side."
+    - "Slide \"How hot\" all the way up and watch the paperclips drop."
+    - "Drag the tipping temperature a little to each side."
     - "Press \"Best estimate\" to come back."
   notice: "A tiny change in that temperature moves the answer, which is why it is hard to measure."
 ---

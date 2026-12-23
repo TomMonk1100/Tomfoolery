@@ -53,7 +53,7 @@
   </div>
   <p class="lead" id="lead"></p>
   <canvas id="wall" data-stage></canvas>
-  <p class="cap">Each square is one whole number, read left to right like a page. <span style="color:#7dcfff">Blue squares are prime.</span> <span style="color:#e4a853">The gold stretch has none at all.</span> <span id="hov"></span></p>
+  <p class="cap">Each square is one whole number, read left to right like a page. <span style="color:#7dcfff">Blue squares are prime.</span> <span style="color:#e4a853">The gold stretch has none at all.</span> Where there is room, a gold square shows a number that divides it. <span id="hov"></span></p>
   <canvas id="strip" style="cursor:pointer"></canvas>
   <p class="cap">The 200,000 numbers we just searched, left to right. Tall bars are long empty stretches. Click one to see it above.</p>
   <div class="ro" id="ro"></div>
@@ -214,32 +214,47 @@ function say() {
   $('lead').innerHTML = 'After the prime ' + after.toLocaleString() + ' the next one is <b>' + gap + '</b> numbers away' + (rec ? ', a record when it happened.' : '.');
 }
 /* Rows of whole numbers around the gap in focus. */
-const cols = w => w < 560 ? 20 : 40;
-function wallRows(w) { return focus ? Math.min(16, Math.max(10, Math.ceil(focus.gap / cols(w)) + 6)) : 10; }
+const cols = w => w < 560 ? 20 : 24;
+const HEAD = w => w < 560 ? 76 : 70;
+function wallRows(w) { return focus ? Math.min(16, Math.max(9, Math.ceil(focus.gap / cols(w)) + 3)) : 10; }
 let lit = 1;
-const wall = Lab.stage($('wall'), w => wallRows(w) / cols(w), (x, W, H) => {
+/* The smallest number that divides v, which is why that square is not prime. */
+function divisor(v) { if (v % 2 === 0) return 2; for (let d = 3; d * d <= v; d += 2) if (v % d === 0) return d; return v; }
+const wall = Lab.stage($('wall'), w => (wallRows(w) * w / cols(w) + HEAD(w)) / w, (x, W, H) => {
   Lab.ink(x, W, H); if (!focus) return;
-  const n = wallCols = cols(W), rows = wallRows(W), c = W / n, pr = new Set(found.chain);
-  wallStart = Math.max(1, (Math.floor(focus.after / n) - 2) * n + 1);
+  const n = wallCols = cols(W), rows = wallRows(W), c = W / n, pr = new Set(found.chain), top = HEAD(W);
+  wallStart = Math.max(1, (Math.floor(focus.after / n) - 1) * n + 1);
   const box = (px, py, pad) => { x.beginPath(); x.roundRect(px + pad, py + pad, c - 2 * pad, c - 2 * pad, c * .2); x.fill(); };
   const gems = [];
+  x.textAlign = 'center'; x.textBaseline = 'middle';
   for (let i = 0; i < n * rows; i++) {
-    const v = wallStart + i, k = v - focus.after, inGap = k > 0 && k < focus.gap, px = i % n * c, py = Math.floor(i / n) * c;
+    const v = wallStart + i, k = v - focus.after, inGap = k > 0 && k < focus.gap, px = i % n * c, py = top + Math.floor(i / n) * c;
     if (pr.has(v)) { gems.push([px, py, v]); continue; }
     // the empty stretch fills in one number at a time
-    x.fillStyle = inGap && k / focus.gap <= lit ? Lab.ramp(.6 + .3 * k / focus.gap) : '#2b3458';
+    const on = inGap && k / focus.gap <= lit;
+    x.fillStyle = on ? Lab.ramp(.6 + .3 * k / focus.gap) : '#2b3458';
     box(px, py, c * .07);
+    if (on && c >= 26) {
+      const t = '÷' + divisor(v); x.font = Lab.font(14, 700);
+      if (x.measureText(t).width <= c - 4) { x.fillStyle = '#3a1d18'; x.fillText(t, px + c / 2, py + c / 2 + 1); }
+    }
   }
   for (const [px, py, v] of gems) {
     Lab.glow(x, px + c / 2, py + c / 2, c * 1.25, '125,207,255', .65);
     x.fillStyle = '#8fdcff'; box(px, py, c * .05);
-    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.arc(px + c * .36, py + c * .36, c * .1, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.arc(px + c * .36, py + c * .3, c * .09, 0, 7); x.fill();
     if (v === focus.after || v === focus.after + focus.gap) { x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, c * .09); x.beginPath(); x.roundRect(px + 1, py + 1, c - 2, c - 2, c * .2); x.stroke(); }
   }
+  x.textBaseline = 'alphabetic';
+  // what you are looking at, in words, on the picture
+  const m = focus.gap - 1, big = W < 560 ? 19 : 26;
+  x.font = Lab.font(big, 750); x.fillStyle = '#ffd98a'; x.fillText(m === 1 ? 'One number here is not prime' : m.toLocaleString() + ' in a row, not one prime', W / 2, W < 560 ? 30 : 32);
+  x.font = Lab.font(14, 600); x.fillStyle = '#8fdcff'; x.fillText('from prime ' + focus.after.toLocaleString() + ' to prime ' + (focus.after + focus.gap).toLocaleString(), W / 2, W < 560 ? 56 : 56);
+  x.textAlign = 'left';
 });
 function fill() { lit = Lab.reduced ? 1 : 0; wall.refit(); }
 Lab.loop(dt => { if (lit < 1) { lit = Math.min(1, lit + dt * .8); wall.redraw(); } });
-$('wall').addEventListener('pointermove', e => { const b = $('wall').getBoundingClientRect(), c = b.width / wallCols, v = wallStart + Math.floor((e.clientY - b.top) / c) * wallCols + Math.floor((e.clientX - b.left) / c); $('hov').textContent = 'This one is ' + v.toLocaleString() + '.'; });
+$('wall').addEventListener('pointermove', e => { const b = $('wall').getBoundingClientRect(), c = b.width / wallCols, row = Math.floor((e.clientY - b.top - HEAD(b.width)) / c), v = wallStart + row * wallCols + Math.floor((e.clientX - b.left) / c); if (row < 0) return; const d = divisor(v); $('hov').textContent = 'This one is ' + v.toLocaleString() + (d === v ? ', a prime.' : ', which is ' + d.toLocaleString() + ' × ' + (v / d).toLocaleString() + '.'); });
 /* Skyline: the longest gap starting in each slice of the searched window. */
 let slices = [];
 const strip = Lab.stage($('strip'), w => w < 560 ? .3 : .13, (x, W, H) => {

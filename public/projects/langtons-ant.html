@@ -179,6 +179,10 @@ function walk() {
   if (rec) rec.t = ant.steps; else seen.set(k, rec = { x: x, y: y, t: ant.steps });
   var colour = step(ant);
   last = { x: x, y: y, colour: colour };
+  if (ant.steps === COLOUR_ONSET) {
+    var a = 0, b = 0; seen.forEach(function (c) { a += c.x; b += c.y; });
+    messAt = { x: a / seen.size, y: b / seen.size };
+  }
 }
 var running = !Lab.reduced;
 var stepsPerFrame = 10;
@@ -188,6 +192,7 @@ var stepEl = document.getElementById('stepVal');
 var blackEl = document.getElementById('blackVal');
 var phaseEl = document.getElementById('phaseVal');
 var playBtn = document.getElementById('playBtn');
+var messAt = null;         // the middle of the tangle, found once it is over
 var due = 0;               // parts of a step waiting to be taken
 var tween = 1;             // 0..1 through the latest step
 
@@ -280,13 +285,23 @@ function paint(x, W, H) {
   var px = sx(ax), py = sy(ay), s = Math.max(26, Math.min(k * 1.05, H * .3));
   Lab.glow(x, px, py, s * 1.5, '245,196,104', k > 20 ? .34 : .75);
   x.save(); x.translate(px, py); x.rotate(heading); drawAnt(x, s, legs); x.restore();
-  // words on the picture
+  // words on the picture: name the two halves of the story where they are
+  if (ant.steps > GEO_ONSET + 900 && messAt) {
+    var fs = W < 420 ? 15 : 19, rx = (messAt.x + ax) / 2, ry = (messAt.y + ay) / 2;
+    var put = function (t, X, Y, col) {
+      x.font = Lab.font(fs, 650); var half = x.measureText(t).width / 2 + 8;
+      Lab.label(x, t, Math.max(half, Math.min(W - half, X)), Math.max(50, Math.min(H - 12, Y)), { align: 'center', size: fs, color: col });
+    };
+    var right = ax > messAt.x ? 1 : -1;
+    put('10,000 steps of mess', sx(messAt.x), sy(messAt.y) - 30 * k / 4 - 18, '#e6dcf5');
+    put('then a road', sx(rx) + right * fs * 4, sy(ry) - fs, '#ffe2a6');
+  }
   if (ant.steps < 60) {
     var msg = !last ? 'the ant' : (last.colour ? 'Filled tile: turn left, empty it' : 'Empty tile: turn right, fill it');
     Lab.label(x, msg, W / 2, H - 16, { align: 'center', size: W < 420 ? 14 : 17 });
-  } else if (ant.steps >= GEO_ONSET) {
+  } else if (ant.steps >= GEO_ONSET && ant.steps <= GEO_ONSET + 900) {
     Lab.label(x, 'It built a road!', W - 14, 28, { align: 'right', size: W < 420 ? 17 : 22, color: '#ffe2a6' });
-  } else if (ant.steps > 400) {
+  } else if (ant.steps > 400 && ant.steps < GEO_ONSET) {
     Lab.label(x, 'just a mess, so far', W - 14, 26, { align: 'right', color: '#cfd5e6' });
   }
 }
@@ -346,18 +361,26 @@ document.getElementById('stepBtn').addEventListener('click', function () {
   if (Lab.reduced) snap(); else { tween = 0; status(); }
 });
 document.getElementById('resetBtn').addEventListener('click', function () {
-  ant = createAnt(); seen.clear(); last = null; due = 0; cam = { x: 0, y: 0, span: 7 }; heading = facing(); tween = 1; draw();
+  restart(); setSpeed(1); draw();
 });
 document.getElementById('highwayBtn').addEventListener('click', function () {
+  if (ant.steps >= GEO_ONSET) restart();
   while (ant.steps < GEO_ONSET) walk();
-  snap();
+  setSpeed(1); snap();
 });
 document.getElementById('speedSlider').addEventListener('input', function (e) {
-  stepsPerFrame = Math.pow(10, Number(e.target.value));
-  document.getElementById('speedVal').textContent = stepsPerFrame.toLocaleString('en-US') + ' steps a frame';
+  setSpeed(Number(e.target.value));
 });
-// Asked for less motion: show the finished road.
-if (Lab.reduced) { while (ant.steps < 11400) walk(); snap(); } else draw();
+function setSpeed(v) {
+  document.getElementById('speedSlider').value = v;
+  stepsPerFrame = Math.pow(10, v);
+  document.getElementById('speedVal').textContent = stepsPerFrame === 1 ? '1 step a frame' : stepsPerFrame.toLocaleString('en-US') + ' steps a frame';
+}
+function restart() { ant = createAnt(); seen.clear(); last = null; messAt = null; due = 0; cam = { x: 0, y: 0, span: 7 }; heading = facing(); tween = 1; }
+// Open on the finished story, mess and road together, and let the ant carry on
+// building slowly. Reset goes back to the first step.
+while (ant.steps < 12600) walk();
+setSpeed(0); snap();
 Lab.loop(function (dt) { if (onScreen) frame(dt); });
 
 </script>

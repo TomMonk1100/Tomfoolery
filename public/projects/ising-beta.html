@@ -43,6 +43,11 @@
 <h1>measuring β — the 3d ising retest</h1>
 <p class="sub">magnetisation of a 3D Ising lattice (Wolff cluster updates) at L = 24 and L = 32, fitted against the sealed predictions · 2026-11-21</p>
 
+<div data-stage>
+  <canvas id="magnet" role="img" aria-label="A horseshoe magnet holding chains of paperclips next to a block of tiny arrows. The hotter it gets, the fewer arrows agree and the more paperclips fall."></canvas>
+  <div class="ctl" style="justify-content:center;margin-top:10px"><label for="heat">How hot</label><input type="range" id="heat" min="3.38" max="4.7" step="0.01" value="4.06" style="flex:1;max-width:420px;min-width:180px"></div>
+</div>
+
 <div class="dial">
   <p style="margin:0 0 10px;font-size:14px;">I guessed where a steepness number (β) would land before measuring it. Nudge the tipping temperature and see if it stays in range.</p>
   <label for="tc">Tipping temperature (Tc)</label>
@@ -62,7 +67,7 @@
 </div>
 
 <div class="card">
-  <canvas id="plot" width="1040" height="520" data-stage></canvas>
+  <canvas id="plot" width="1040" height="520"></canvas>
 </div>
 <div class="card">
   <canvas id="strip" width="1040" height="120"></canvas>
@@ -122,6 +127,7 @@ function fit(pts, Tc, corrected) {
 }
 const model = (f, t) => f.A * Math.pow(t, f.beta) + f.B * Math.pow(t, f.beta + DELTA);
 
+let state = null;
 function draw() {
   const Tc = parseFloat($('tc').value);
   const f24 = fit(P24, Tc, true), f32 = fit(P32, Tc, true);
@@ -130,9 +136,56 @@ function draw() {
     ($('showPlain').checked ? ' · plain β (L=32): ' + p32.beta.toFixed(4) : '') +
     ' · promised range [0.30, 0.35]' + ((f32.beta >= 0.30 && f32.beta <= 0.35 && f24.beta >= 0.30 && f24.beta <= 0.35) ? ' — both inside' : ' — outside at this Tc');
 
-  state = { Tc, f24, f32, p32 }; plot.redraw(); strip.redraw();
+  state = { Tc, f24, f32, p32 }; plot.redraw(); strip.redraw(); magnet.redraw();
 }
-let state = null;
+/* How strongly the arrows agree at this heat, read off the fitted curve: none past the tipping point. */
+let heat = 4.06;
+const strength = () => { const t = (state.Tc - heat) / state.Tc; return t > 0 ? Math.max(0, Math.min(1, model(state.f32, t))) : 0; };
+const dice = (() => { const r = Lab.seeded(5); return Array.from({ length: 400 }, r); })();
+function clip(x, cx, cy, s, a) {
+  x.save(); x.translate(cx, cy); x.rotate(a); x.strokeStyle = '#dfe6f5'; x.lineWidth = Math.max(2, s * .13); x.lineCap = 'round';
+  x.beginPath(); x.roundRect(-s * .3, -s * .55, s * .6, s * 1.1, s * .3); x.stroke();
+  x.beginPath(); x.roundRect(-s * .14, -s * .36, s * .3, s * .72, s * .15); x.stroke(); x.restore();
+}
+const magnet = Lab.stage($('magnet'), (w) => (w < 560 ? 1.5 : .56), (x, W, H) => {
+  Lab.ink(x, W, H); if (!state) return;
+  const tall = W < 560, m = strength();
+  // the horseshoe, poles down, with what it can still hold
+  const mw = tall ? W : W * .42, mh = tall ? H * .53 : H, cx = mw / 2, R = Math.min(mw * .2, mh * .2), th = R * .62, cy = 40 + R + th / 2;
+  const leg = R * .7;
+  x.lineCap = 'butt'; x.strokeStyle = '#d9483f'; x.lineWidth = th; x.beginPath(); x.moveTo(cx - R, cy + leg); x.lineTo(cx - R, cy); x.arc(cx, cy, R, Math.PI, 0); x.lineTo(cx + R, cy + leg); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = th * .16; x.beginPath(); x.arc(cx, cy, R + th * .24, Math.PI, 0); x.stroke();
+  x.fillStyle = '#e9edf7'; [-1, 1].forEach((s) => x.fillRect(cx + s * R - th / 2, cy + leg, th, th * .6));
+  const top = cy + leg + th * .6, most = 6, cs = Math.min(26, (mh - top - 40) / most / .82), held = Math.round(m / .92 * most);
+  [-1, 1].forEach((s, side) => {
+    for (let i = 0; i < held; i++) clip(x, cx + s * R + (i % 2 ? 3 : -3), top + cs * .5 + i * cs * .82, cs, (i % 2 ? -.14 : .14));
+    for (let i = held; i < most; i++) { const k = side * most + i; clip(x, cx + s * (R * .25 + dice[k] * R * 1.7), mh - 14 - dice[k + 40] * 14, cs, 1.2 + dice[k + 80] * .7); }
+  });
+  Lab.label(x, 'strength ' + Math.round(m * 100) + '%', cx, 26, { align: 'center', size: tall ? 20 : 24, color: '#ffe2a6' });
+  // the arrows inside it: this share of them points up
+  const ax = tall ? 12 : W * .44, ay = tall ? mh + 40 : 46, aw = W - ax - 12, ah = H - ay - 38;
+  const c = tall ? aw / 11 : Math.min(aw / 13, ah / 9), cols = Math.floor(aw / c), rows = Math.floor(ah / c), ox = ax + (aw - cols * c) / 2;
+  let up = 0;
+  for (let i = 0; i < cols * rows; i++) {
+    const u = dice[(i * 7 + 3) % 400] < (1 + m) / 2; up += u;
+    x.save(); x.translate(ox + (i % cols + .5) * c, ay + (Math.floor(i / cols) + .5) * c); if (!u) x.rotate(Math.PI);
+    x.fillStyle = u ? '#f5c468' : '#7dcfff'; const q = c * .34;
+    x.beginPath(); x.moveTo(0, -q); x.lineTo(q * .72, -q * .1); x.lineTo(q * .24, -q * .1); x.lineTo(q * .24, q); x.lineTo(-q * .24, q); x.lineTo(-q * .24, -q * .1); x.lineTo(-q * .72, -q * .1); x.closePath(); x.fill(); x.restore();
+  }
+  Lab.label(x, m ? 'tiny arrows inside, mostly agreeing' : 'tiny arrows inside, no side wins', ax + aw / 2, ay - 14, { align: 'center', size: 15 });
+  Lab.label(x, 'heat ' + heat.toFixed(2) + (m ? '  (lets go at ' + state.Tc.toFixed(2) + ')' : '  too hot: it let go'), ax + aw / 2, H - 14, { align: 'center', size: 15, color: m ? '#cfd5e6' : '#ff9e64' });
+});
+/* It warms and cools by itself until you take the slider. */
+let auto = !Lab.reduced, clock = 0, last = 0, onScreen = true;
+new IntersectionObserver((e) => { onScreen = e[e.length - 1].isIntersecting; }).observe($('magnet'));
+function show() { magnet.redraw(); plot.redraw(); }
+$('heat').addEventListener('input', () => { auto = false; heat = parseFloat($('heat').value); show(); });
+Lab.loop((dt, now) => {
+  if (!auto || !onScreen) return;
+  clock += dt; if (now - last < 100) return; last = now;
+  heat = 4.06 - .62 * Math.max(-.9, Math.min(.92, 1.2 * Math.cos(clock * .42)));
+  $('heat').value = heat; show();
+});
 const plot = Lab.stage($('plot'), Lab.wide, (x, W, H) => {
   Lab.ink(x, W, H);
   if (!state) return;
@@ -149,6 +202,8 @@ const plot = Lab.stage($('plot'), Lab.wide, (x, W, H) => {
     x.strokeStyle = up ? 'rgba(255,243,214,.5)' : 'rgba(125,207,255,.75)'; x.lineWidth = 1.6; x.lineCap = 'round'; const q = sz * .24;
     x.beginPath(); x.moveTo(0, q); x.lineTo(0, -q); x.moveTo(-q * .6, -q * .35); x.lineTo(0, -q); x.lineTo(q * .6, -q * .35); x.stroke(); x.restore();
   }
+  const at = (Tc - heat) / Tc;
+  if (at > 0 && at < .27) { x.strokeStyle = 'rgba(255,255,255,.55)'; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(X(at), 36); x.lineTo(X(at), H - foot); x.stroke(); x.setLineDash([]); Lab.label(x, 'here', X(at), H - foot - 8, { align: 'center', size: 13 }); }
   if ($('showPlain').checked) { path(p32); x.strokeStyle = '#f7768e'; x.lineWidth = 2; x.setLineDash([6, 5]); x.stroke(); x.setLineDash([]); }
   if ($('show24').checked) { path(f24); x.strokeStyle = '#7dcfff'; x.lineWidth = 1.5; x.stroke(); }
   path(f32); x.strokeStyle = '#ffe9b8'; x.lineWidth = 2.6; x.stroke();
