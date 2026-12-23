@@ -60,6 +60,7 @@ export function updateHud(p: UpdateHudParams) {
   const { hud, ship, stats, terrain, levelIndex, cfg, bestFor, stardust, compact } = p;
   if (!hud.fuel) return;
   setText(hud.fuel, `${Math.round(ship.fuel)}`);
+  setStyle(hud.fuel, 'color', ship.fuel < stats.maxFuel * 0.2 ? '#ff8657' : '');
   if (hud.fuelBar) {
     setStyle(hud.fuelBar, 'width', `${Math.max(0, Math.min(100, (ship.fuel / stats.maxFuel) * 100))}%`);
   }
@@ -70,7 +71,10 @@ export function updateHud(p: UpdateHudParams) {
   setText(hud.limit, `<${Math.ceil(limit)}`);
   setText(hud.speed, `${Math.round(speed)} u/s`);
   setText(hud.drift, `${Math.round(Math.abs(approach?.relativeX ?? ship.vx))} u/s`);
-  setStyle(hud.speed, 'color', speed < limit * 0.8 ? '#74efbf' : speed < limit ? '#ffca63' : '#ff8657');
+  const height = terrain ? terrainYAt(terrain.points, ship.x) - ship.y : 0;
+  const away = approach ? Math.abs((approach.target.xStart + approach.target.xEnd) / 2 - ship.x) : 0;
+  // Speed only turns amber or red with a pad close enough for it to matter.
+  setStyle(hud.speed, 'color', height > 220 || away > 170 ? '' : speed < limit * 0.8 ? '#74efbf' : speed < limit ? '#ffca63' : '#ff8657');
   setText(hud.level, compact ? `${levelIndex + 1}` : `${levelIndex + 1} — ${cfg?.name ?? ''}`);
   if (hud.best) setText(hud.best, `${bestFor() || '—'}`);
   if (hud.stardust) setText(hud.stardust, `${stardust}`);
@@ -94,6 +98,18 @@ export function guidance(approach: ReturnType<typeof assessApproach>, ship: { x:
     case 'vertical-speed': return ship.vy > 0 ? `THRUST · <${Math.ceil(approach.limit)}` : 'COAST';
     default: return 'SLOW DOWN';
   }
+}
+
+/** What the tag beside the ship says on the way down, in plain words. */
+export function landingReadout(approach: ReturnType<typeof assessApproach>, ship: { x: number; vy: number }) {
+  const speed = Math.round(approach.landing.totalSpeed);
+  const limit = Math.ceil(approach.limit);
+  const { reason, safe } = approach.landing;
+  const tone: 'good' | 'fast' | 'fix' = safe ? 'good' : speed >= limit ? 'fast' : 'fix';
+  const text = reason === 'off-pad'
+    ? (ship.x < approach.target.xStart ? 'Pad is right →' : '← Pad is left')
+    : safe ? 'Safe to land' : reason === 'tilt' ? 'Straighten up' : 'Too fast';
+  return { text, tone, speed, limit };
 }
 
 // ---------------------------------------------------------------------------
@@ -142,23 +158,35 @@ export function drawDiegeticFlightHud(
     c.restore();
   }
 
-  // One actionable instruction, above the antenna and clear of the pad.
-  // Between pads there is nothing to land on, so there is nothing to say.
+  // Speed against the limit, above the antenna and clear of the pad. It only
+  // shows on the way down to a pad: climbing away there is nothing to judge.
   const reach = Math.abs((approach.target.xStart + approach.target.xEnd) / 2 - ship.x);
-  if (alt < 260 && reach < 170 && (aiming || landing.reason !== 'off-pad')) {
-    const label = guidance(approach, ship);
+  if (alt < 260 && reach < 170 && ship.vy > -8 && (aiming || landing.reason !== 'off-pad')) {
+    const tag = landingReadout(approach, ship);
+    const ink = tag.tone === 'good' ? '#74efbf' : tag.tone === 'fast' ? '#ff8657' : '#ffca63';
     c.save();
-    c.font = 'bold 14px "Overpass Variable", system-ui, sans-serif';
+    c.translate(0, -Math.round(radius + 36));
+    c.scale(textScale, textScale);
+    c.font = '800 15px "Overpass Variable", system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    const half = Math.ceil(c.measureText(label).width / 2) + 9;
-    c.translate(0, -Math.round(radius + 22));
-    c.scale(textScale, textScale);
+    const label = `${tag.text} · ${tag.speed}`;
+    const half = Math.max(58, Math.ceil(c.measureText(label).width / 2) + 11);
     c.fillStyle = '#091326';
-    c.fillRect(-half, -11, half * 2, 22);
-    c.fillStyle = landing.safe ? '#74efbf' : landing.reason === 'off-pad' ? '#ffca63' : '#ff9872';
-    c.fillRect(-half, -11, 2, 22);
-    c.fillText(label, 0, 1);
+    c.fillRect(-half, -17, half * 2, 34);
+    c.strokeStyle = ink;
+    c.lineWidth = 2;
+    c.strokeRect(-half, -17, half * 2, 34);
+    c.fillStyle = ink;
+    c.fillText(label, 0, -5);
+    // The bar fills with speed. The notch halfway along is the limit.
+    const span = half * 2 - 18;
+    c.fillStyle = 'rgba(255,243,220,.22)';
+    c.fillRect(-span / 2, 7, span, 5);
+    c.fillStyle = tag.speed < tag.limit ? '#74efbf' : '#ff8657';
+    c.fillRect(-span / 2, 7, span * Math.min(1, tag.speed / (tag.limit * 2)), 5);
+    c.fillStyle = '#FFF3DC';
+    c.fillRect(-1, 5, 2, 9);
     c.restore();
   }
 

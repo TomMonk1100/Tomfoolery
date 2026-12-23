@@ -178,6 +178,11 @@ export class AudioEngine {
     this.tone(60, 0.5, 'sine', 0, 0.22, 32);
   }
 
+  lowFuel() {
+    this.tone(440, 0.12, 'square', 0, 0.05);
+    this.tone(440, 0.12, 'square', 0.18, 0.05);
+  }
+
   select() {
     this.tone(620, 0.07, 'triangle', 0, 0.06);
     this.tone(930, 0.06, 'triangle', 0.05, 0.04);
