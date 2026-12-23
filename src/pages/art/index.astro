@@ -94,11 +94,10 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
     </Place>
 
     <div class="site-container art">
-      <SnoopyFlipbook photos={photos}>
-        <p class="lede">
-          I'm still working on my daily Snoopy. It's just not every day, but here are some of my recent ones.
-        </p>
-      </SnoopyFlipbook>
+      <p class="art__lede">
+        I'm still working on my daily Snoopy. It's just not every day, but here are some of my recent ones.
+      </p>
+      <SnoopyFlipbook photos={photos} />
 
       <section class="compare" aria-labelledby="snoopy-compare-heading">
         <div class="compare__words">
@@ -325,7 +324,8 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
 </script>
 
 <style>
-  .art { padding-top: clamp(2.5rem, 6vw, 5rem); }
+  .art { padding-top: clamp(2.2rem, 4.5vw, 3.8rem); }
+  .art__lede { max-width: 36rem; margin: 0 auto clamp(2.5rem, 5vw, 4.2rem); font: 600 clamp(1.3rem, 2.3vw, 1.85rem)/1.4 var(--font-hand); text-align: center; text-wrap: balance; }
   /* Then and now hangs in the middle of the wall, its words centred over it. */
   .compare { display: grid; gap: 1.6rem; max-width: 56rem; margin: clamp(5rem, 10vw, 9rem) auto 0; }
   .compare__words { display: grid; justify-items: center; gap: 0.9rem; text-align: center; }

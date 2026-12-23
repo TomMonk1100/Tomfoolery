@@ -32,6 +32,10 @@ const flown = FLOWN.flatMap(([id, wide, tall]) => {
   return project ? [{ project, wide, tall }] : [];
 });
 
+/** Bright stars behind the name, and fireflies in the grass: [across %, down %, size]. */
+const SPARKS = [[8, 17, 1.1], [21, 30, 0.7], [33, 14, 0.8], [47, 24, 1.3], [58, 12, 0.7], [70, 29, 0.9], [83, 16, 1.2], [93, 34, 0.7], [15, 45, 0.6], [77, 44, 0.6]] as const;
+const FLIES = [[6, 60], [13, 71], [24, 64], [31, 74], [46, 69], [57, 73], [71, 68], [79, 57], [86, 66], [94, 61], [38, 55], [66, 54]] as const;
+
 const earth = (name: string): Round => ({ kind: 'image', src: `/images/rounds/earth-${name}.webp` });
 /** On phones the ranch slides left until the windmill is out of the letters.
     day.css moves the things standing there back by the same amount. */
@@ -48,6 +52,12 @@ const WINDMILL_OUT = 0.16;
 
     <div class="night__ranch" data-cue="0.33">
       <Hour name="up-too-late" place="ranch" light="night" words="Up too late" lines={['Up too', 'late']} rounds={[{ kind: 'lens' }]} x={0.06} w={0.88} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53} shiftPhone={WINDMILL_OUT}>
+        <Fragment slot="air">
+          <div class="place__air night__sparks" aria-hidden="true">
+            {SPARKS.map(([x, y, size], i) => <i style={`--x:${x}%;--y:${y}%;--s:${size}rem;--i:${i}`}></i>)}
+            <b></b>
+          </div>
+        </Fragment>
         <Fragment slot="ground">
           <img class="barn" data-night-barn src="/images/lab/barn-night.webp" alt="" width="1500" height="1160" decoding="sync" />
           <div class="place__land place__land--grass" aria-hidden="true"></div>
@@ -63,6 +73,9 @@ const WINDMILL_OUT = 0.16;
           </p>
         </div>
       </Hour>
+      <span class="night__flies" aria-hidden="true">
+        {FLIES.map(([x, y], i) => <i style={`--x:${x}%;--y:${y}%;--i:${i}`}></i>)}
+      </span>
       {flown.map(({ project, wide, tall }, i) => (
         <a class:list={['flown', !tall && 'flown--wide']} href={`/projects/${project.id}/`} aria-label={project.data.title} title={project.data.title}
           style={`--i:${i};--x:${wide[0]};--y:${wide[1]};--d:${wide[2]};${tall ? `--px:${tall[0]};--py:${tall[1]};--pd:${tall[2]}` : ''}`}>

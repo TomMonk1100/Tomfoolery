@@ -15,13 +15,29 @@
 .pour, .doodle { position: relative; height: max(100svh, 34rem); overflow: clip; container-type: size; }
 .pour { background: linear-gradient(#5FB2EE, #CDE9F7); }
 .pour__title, .doodle__title { margin: 0; font-weight: 400; line-height: 1; }
-.pour__title { position: absolute; top: 7.4rem; left: 4cqw; font-size: min(9.1cqw, 24cqh); }
+.pour__title { position: absolute; top: 7.4rem; left: 4cqw; font-size: min(8cqw, 22cqh); }
 .pour__title .giant-word { font-size: inherit; }
 .pour__title .giant-word__line { display: block; }
 .pour__title .giant-word__gap { display: none; }
 .doodle__title .giant-word { font-size: min(calc(93cqw / var(--em)), 34cqh); }
 .pour__cup { position: absolute; right: 2cqw; bottom: -6cqh; width: min(62cqw, 110cqh); }
-.pour__cup img { display: block; width: 100%; height: auto; }
+.pour__cup img { position: relative; display: block; width: 100%; height: auto; }
+.pour__title, .pour .pour__sign { z-index: 1; }
+/* Morning sun coming round behind the cup, and steam off the far rim. */
+.pour__sun { position: absolute; top: 42%; left: 42.7%; width: 210%; aspect-ratio: 1; translate: -50% -50%; rotate: calc(var(--p, 0.33) * 220deg); background: repeating-conic-gradient(rgba(255, 232, 140, 0) 0, var(--ray, rgba(255, 232, 140, 0.55)) 3deg 7deg, rgba(255, 232, 140, 0) 10deg 24deg); -webkit-mask: radial-gradient(closest-side, #000 40%, transparent); mask: radial-gradient(closest-side, #000 40%, transparent); pointer-events: none; }
+.pour__steam { z-index: 1; position: absolute; bottom: 64%; left: 26%; width: 44%; overflow: visible; fill: none; stroke: #fff; stroke-width: 13; stroke-linecap: round; filter: drop-shadow(0 0 0.5rem rgba(120, 80, 50, 0.6)) blur(0.25rem); pointer-events: none; }
+.pour__steam path { opacity: 0.55; transform-box: fill-box; }
+@media (prefers-reduced-motion: no-preference) {
+  .pour__steam path { animation: steam 4.2s ease-in-out infinite; }
+  .pour__steam path:nth-child(2) { animation-delay: -1.5s; }
+  .pour__steam path:nth-child(3) { animation-delay: -2.9s; }
+}
+:root[data-sky-theme="night"] .pour__sun { --ray: rgba(255, 232, 140, 0.2); }
+@keyframes steam {
+  0% { opacity: 0; translate: 0 18%; scale: 1 0.7; }
+  45% { opacity: 0.8; }
+  100% { opacity: 0; translate: 0 -22%; scale: -1 1.15; }
+}
 .pour .pour__sign { position: absolute; bottom: calc(2.7rem + var(--bar, 0px)); left: max(var(--site-pad-x), calc(50% - var(--site-max-w) / 2 + var(--site-pad-x))); }
 
 /* Eight petals of it, all the way out. */
@@ -79,6 +95,9 @@
   .pour { z-index: 1; background: none; pointer-events: none; container-type: size; }
   /* Clipped rather than hidden, so Tab still reaches the link in it. */
   .doodle { z-index: 2; clip-path: circle(0); }
+  /* They leave before the camera goes in, so neither is ever drawn at that size. */
+  .pour__sun, .pour__steam { opacity: calc(var(--leap, 0) * (1 - clamp(0, (var(--p, 0) - 0.41) / 0.05, 1))); }
+  .dive__stage:is([data-at="flower"], [data-at="pup"]) :is(.pour__sun, .pour__steam) { display: none; }
 
   /* The camera leans in on the letter while the rest of the name goes down. */
   .day--opening .skyline { --sink: max(var(--hop-sink, 0), clamp(0, var(--p, 0) / 0.17, 1)); }

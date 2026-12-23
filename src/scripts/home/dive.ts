@@ -36,13 +36,23 @@ export interface Shot {
  * @param w  how wide the window is
  * @param h  how tall
  */
-/** `bar` is how much of the bottom a phone browser's own bar can cover. */
-export function shotAt(p: number, o: Spot, w: number, h: number, bar = 0): Shot {
+/**
+ * `bar` is how much of the bottom a phone browser's own bar can cover.
+ * `clear` is where "Good morning" ends on a wide window: the cup stays right of it.
+ */
+export function shotAt(p: number, o: Spot, w: number, h: number, bar = 0, clear = 0): Shot {
   const tall = w / h < 0.8;
   const small = Math.min(w, h);
   const start = o.r / CUP.rim;
-  const held = tall ? Math.min(w * 1.04, h * 0.49) / (2 * CUP.rim) : Math.max(w * 0.7, h * 1.1) / CUP.w;
+  let held = tall ? Math.min(w * 1.04, h * 0.49) / (2 * CUP.rim) : Math.max(w * 0.7, h * 1.1) / CUP.w;
   const at = tall ? { x: w * 0.5, y: h * 0.57 } : { x: w * 0.72, y: h * 0.57 };
+  if (!tall && clear) {
+    // The cup swells a little while it is held, and has to clear the words even then.
+    const rim = CUP.rim * 1.07;
+    const left = clear + w * 0.02;
+    at.x = Math.min(w * 0.78, Math.max(at.x, left + rim * held));
+    held = Math.min(held, (at.x - left) / rim);
+  }
 
   const leap = part(p, CUES.leap);
   const push = smooth(part(p, CUES.push));
@@ -95,6 +105,7 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
   let w = 1;
   let h = 1;
   let bar = 0;
+  let clear = 0;
   let o: Spot = { x: 0, y: 0, r: 20 };
 
   const reset = mountTrack(dive, stage, {
@@ -103,6 +114,8 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
       w = width;
       h = height;
       bar = parseFloat(getComputedStyle(stage).getPropertyValue('--bar')) || 0;
+      const words = find<HTMLElement>('.pour__title');
+      clear = words.offsetLeft + words.offsetWidth;
       const box = stage.getBoundingClientRect();
       const view = find('.day__now').dataset.view ?? 'town';
       const rounds = [...dive.querySelectorAll<HTMLElement>(`.skyline[data-view="${view}"] .skyline__words .o`)];
@@ -111,7 +124,7 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
       stage.style.setProperty('--ox', `${o.x.toFixed(1)}px`);
     },
     draw(p) {
-      const shot = shotAt(p, o, w, h, bar);
+      const shot = shotAt(p, o, w, h, bar, clear);
       place(cup, shot.cup, CUP.x, CUP.y, shot.cup.turn);
       place(bloom, shot.bloom, BLOOM.x, BLOOM.y, shot.bloom.turn);
       place(pup, shot.pup, PUP.x, PUP.y);

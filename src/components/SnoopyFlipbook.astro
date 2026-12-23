@@ -22,7 +22,6 @@ const firstPhoto = photos[0];
   <section class="flipbook" data-snoopy-flipbook aria-labelledby="snoopy-flipbook-heading">
     <div class="flipbook__top">
       <h2 class="giant giant--l flipbook__heading" id="snoopy-flipbook-heading">Flip through the book</h2>
-      <slot />
     </div>
 
     <div class="flipbook__book">
@@ -487,9 +486,8 @@ const firstPhoto = photos[0];
 
 <style>
   .flipbook { display: grid; gap: 1.2rem; }
-  .flipbook__top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2.5rem; margin-bottom: 0.4rem; }
+  .flipbook__top { margin-bottom: 0.4rem; text-align: center; }
   .flipbook__heading { margin: 0; }
-  .flipbook__top :global(p) { flex: 1 1 13rem; max-width: 34rem; margin: 0; }
 
   /* An open sketchbook: a black cover, two cream pages and the binding between. */
   .flipbook__book {

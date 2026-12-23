@@ -43,6 +43,7 @@
   .sunset .fleet--1 { --from: -60cqw; --late: 0.03; }
   .sunset .fleet--2 { --late: 0.07; }
   .sunset .board { --t: clamp(0, (var(--p, 0) - 0.5) / 0.1, 1); translate: 0 calc((1 - var(--t)) * (1 - var(--t)) * 24rem); }
-  @media (max-width: 640px) { .sunset .fleet { --from: 130cqw; } .sunset .fleet--1 { --from: -130cqw; } }
+  /* A phone has no room to sail them in from off the side without cutting their words. */
+  @media (max-width: 640px) { .sunset .fleet { --from: 2cqw; --drift: 0.5cqw; opacity: min(1, var(--t) * 2); scale: calc(0.6 + 0.4 * var(--t)); } .sunset .fleet--1 { --from: -2cqw; --drift: -0.5cqw; } }
   .sunset__night { opacity: calc(clamp(0, (var(--p, 0) - 0.84) / 0.16, 1) * 0.8); }
 }
