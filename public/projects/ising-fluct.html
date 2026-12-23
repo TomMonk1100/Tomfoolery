@@ -49,7 +49,7 @@
 <div class="card">
   <div class="cols">
     <div>
-      <canvas id="cv" width="420" height="420" class="is-square" data-stage></canvas>
+      <canvas id="cv" width="660" height="660" class="is-square" data-stage></canvas>
       <div class="ctl">
         <label>Temperature T <input type="range" id="temp" min="1" max="4" step="0.01" value="2.269"></label>
         <span id="tval" style="color:#e0af68">T = 2.269</span>
@@ -217,17 +217,82 @@ function resetSim() {
   rng = mulberry32(1234567);
   winM = []; winE = [];
 }
-const magnets = Lab.stage($('cv'), 1, (x, W, H) => {
-  Lab.ink(x, W, H);
-  const cell = W / LN;
-  for (let y = 0; y < LN; y++) for (let c = 0; c < LN; c++) {
-    const s = spins[idx(c, y, LN)], odd = (4 - s * neighborSum(spins, c, y, LN)) / 8;   // 0 deep inside a patch, 1 all alone
-    x.fillStyle = s > 0 ? Lab.ramp(.62 + .24 * odd) : Lab.ramp(.05 + .2 * odd);
-    x.beginPath(); x.roundRect(c * cell + .5, y * cell + .5, cell - 1, cell - 1, cell * .2); x.fill();
-    const q = cell * .22, px = (c + .5) * cell, py = (y + .5) * cell;
-    x.strokeStyle = s > 0 ? 'rgba(50,20,50,.45)' : 'rgba(190,190,255,.45)'; x.lineWidth = Math.max(1, cell * .09); x.lineCap = 'round';
-    x.beginPath(); x.moveTo(px, py + q * s); x.lineTo(px, py - q * s); x.moveTo(px - q * .7, py - q * .3 * s); x.lineTo(px, py - q * s); x.lineTo(px + q * .7, py - q * .3 * s); x.stroke();
+/* ---- the picture: a tray of little compasses ----
+   Each needle shows one spin (gold end up or down). It swings round on a
+   spring, so a flip can be seen, and trembles more as the heat rises. */
+const NN = LN * LN, TURNS = 90;
+const ang = new Float32Array(NN), vel = new Float32Array(NN), near = new Float32Array(NN);
+let needles = [], made = 0, clock = 0;
+for (let i = 0; i < NN; i++) ang[i] = spins[i] > 0 ? 0 : Math.PI;
+function sprites(size) {
+  const d = Math.min(window.devicePixelRatio || 1, 2), px = Math.ceil(size * d);
+  needles = []; made = size;
+  for (let k = 0; k < TURNS; k++) {
+    const c = document.createElement('canvas'); c.width = c.height = px;
+    const x = c.getContext('2d'); x.scale(px / size, px / size); x.translate(size / 2, size / 2); x.rotate(k / TURNS * 6.2832);
+    x.fillStyle = 'rgba(10,10,26,.34)'; x.strokeStyle = 'rgba(232,196,134,.38)'; x.lineWidth = Math.max(.7, size * .035);
+    x.beginPath(); x.arc(0, 0, size * .43, 0, 7); x.fill(); x.stroke();
+    const h = size * .46, w = size * .2;
+    const half = (tip, a, b) => {
+      x.fillStyle = a; x.beginPath(); x.moveTo(0, tip); x.lineTo(-w, 0); x.lineTo(0, 0); x.fill();
+      x.fillStyle = b; x.beginPath(); x.moveTo(0, tip); x.lineTo(w, 0); x.lineTo(0, 0); x.fill();
+    };
+    half(-h, '#ffe4a0', '#f2a14e');   // the pointing end
+    half(h, '#8f9ae6', '#56599f');    // the tail
+    x.fillStyle = '#fff6df'; x.beginPath(); x.arc(0, 0, size * .075, 0, 7); x.fill();
+    x.fillStyle = '#6b4a2c'; x.beginPath(); x.arc(0, 0, size * .03, 0, 7); x.fill();
+    needles.push(c);
   }
+}
+// tile color by how the cell and its four neighbors lean, all down to all up
+const TILE = [[27, 36, 96], [40, 40, 100], [64, 44, 94], [104, 54, 80], [140, 70, 66], [160, 88, 54]];
+// one pixel a cell, stretched smoothly, so patches read as soft blocks
+const field = document.createElement('canvas'); field.width = field.height = LN;
+const fx = field.getContext('2d'), pix = fx.createImageData(LN, LN);
+function lean() {
+  for (let y = 0; y < LN; y++) for (let x = 0; x < LN; x++) {
+    const i = y * LN + x;
+    near[i] = (spins[i] + neighborSum(spins, x, y, LN) + 5) / 2;   // 0 to 5
+  }
+}
+// move every needle towards its spin; still = jump straight there
+function swing(f, still) {
+  clock += f;
+  const shake = Math.max(0, T - 1.2) * .11;
+  for (let i = 0; i < NN; i++) {
+    const to = spins[i] > 0 ? 0 : Math.PI;
+    if (still) { ang[i] = to + Math.sin(i * 12.9) * shake * .7; vel[i] = 0; continue; }
+    const jit = Math.sin(clock * (.11 + (i % 7) * .017) + i * 2.4) * shake;
+    let d = to + jit - ang[i];
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    vel[i] = (vel[i] + d * .07 * f) * Math.pow(.8, f);
+    ang[i] += vel[i] * f;
+  }
+}
+const magnets = Lab.stage($('cv'), 1, (x, W, H) => {
+  const cell = W / LN, size = cell * 1.06;
+  if (made !== size) sprites(size);
+  x.fillStyle = '#10132a'; x.fillRect(0, 0, W, H);
+  lean();
+  for (let i = 0; i < NN; i++) pix.data.set([...TILE[near[i] | 0], 255], i * 4);
+  fx.putImageData(pix, 0, 0);
+  x.imageSmoothingEnabled = true; x.drawImage(field, 0, 0, W, W);
+  // heat: a warm light that rises with the temperature
+  const warm = Math.max(0, Math.min(1, (T - 1.5) / 2.2));
+  if (warm) {
+    x.globalCompositeOperation = 'lighter';
+    Lab.glow(x, W / 2, H * 1.08, W * .95, '190,70,30', warm * .55);
+    x.globalCompositeOperation = 'source-over';
+  }
+  for (let i = 0; i < NN; i++) {
+    const k = ((Math.round(ang[i] / 6.2832 * TURNS) % TURNS) + TURNS) % TURNS;
+    x.drawImage(needles[k], (i % LN + .5) * cell - size / 2, (((i / LN) | 0) + .5) * cell - size / 2, size, size);
+  }
+  const msg = T < 2.1 ? 'Cool: they agree' : (T <= 2.45 ? 'Tipping point: whole blocks swing' : 'Hot: every which way');
+  x.font = Lab.font(W < 420 ? 15 : 19, 600);
+  const wide = x.measureText(msg).width + 28;
+  x.fillStyle = 'rgba(14,12,28,.82)'; x.beginPath(); x.roundRect((W - wide) / 2, H - 40, wide, 32, 16); x.fill();
+  Lab.label(x, msg, W / 2, H - 18, { align: 'center', size: W < 420 ? 15 : 19, color: '#fff0c8' });
 });
 function drawSpins() { magnets.redraw(); }
 function varianceStats() {
@@ -244,14 +309,14 @@ function varianceStats() {
   const cap = LN * LN * Math.max(0, se2 / n - meanE * meanE) / (T * T);
   return { chi, cap, meanAbs, n };
 }
+function look() {
+  metropolisSweep(spins, LN, rng, T);
+  winM.push(magnetization(spins, LN));
+  winE.push(energy(spins, LN) / (LN * LN));
+  if (winM.length > WIN) { winM.shift(); winE.shift(); }
+}
 function tick() {
-  for (let s = 0; s < 4; s++) {
-    metropolisSweep(spins, LN, rng, T);
-    winM.push(magnetization(spins, LN));
-    winE.push(energy(spins, LN) / (LN * LN));
-    if (winM.length > WIN) { winM.shift(); winE.shift(); }
-  }
-  drawSpins();
+  look();
   const st = varianceStats();
   if (st) {
     $('chi-val').textContent = st.chi.toFixed(3);
@@ -269,14 +334,34 @@ function tick() {
       ? 'Hot: no direction wins, and the patches fall apart as fast as they form.'
       : 'Right at the edge: patches grow, merge and dissolve, and none of them last.');
 }
+// Asked for less motion: run the magnet on out of sight and show where it lands.
+function still() {
+  for (let i = 0; i < WIN; i++) look();
+  tick(); swing(1, true); drawSpins();
+}
 $('temp').addEventListener('input', () => {
   T = parseFloat($('temp').value);
   $('tval').textContent = 'T = ' + T.toFixed(3) + (Math.abs(T - TC) < 0.005 ? '  (= Tc)' : '');
   winM = []; winE = [];
+  if (Lab.reduced) still();
 });
-$('reset').addEventListener('click', resetSim);
+$('reset').addEventListener('click', () => {
+  resetSim();
+  if (Lab.reduced) { tick(); swing(1, true); drawSpins(); }
+});
 resetSim();
-setInterval(tick, 40);
+if (Lab.reduced) still();
+else {
+  let onScreen = true, wait = 0;
+  new IntersectionObserver((e) => { onScreen = e[0].isIntersecting; }).observe($('cv'));
+  Lab.loop((dt) => {
+    if (!onScreen) return;
+    wait += dt;
+    if (wait >= .05) { wait = Math.min(.05, wait - .05); tick(); }   // about twenty sweeps a second
+    swing(Math.min(3, dt * 60), false);
+    drawSpins();
+  });
+}
 
 // ---- measured sweep chart (data: sweep-ising-fluct.json, seed-averaged) ----
 const TEMPS = [1, 1.5, 2, 2.2, 2.269, 2.4, 2.7, 3, 4];

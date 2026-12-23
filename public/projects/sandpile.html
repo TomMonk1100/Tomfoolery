@@ -52,7 +52,7 @@
 
   <div class="card">
     <h3><span class="dot" style="background:#e0af68"></span>The pile, live</h3>
-    <canvas id="cv" width="512" height="512" style="width:100%;max-width:660px;height:auto;" class="is-square" data-stage></canvas>
+    <canvas id="cv" width="720" height="432" data-stage></canvas>
     <div class="ctl">
       <button id="playBtn">Pause</button>
       <button id="modeBtn">Fountain: pour on one spot</button>
@@ -64,7 +64,7 @@
     <div class="ro" id="ro-height"></div>
     <div class="ro" id="ro-last"></div>
     <div class="ro" id="ro-max"></div>
-    <p class="cap">A 64×64 pile, driven grain by grain through the measured core on this page. Bigger, warmer dots hold more grains, up to 3. Cells that just toppled flash gold. In fountain mode grains land on the marked cell (click the pile to move it); in rain mode they land at random. Watch the mean height: it hovers at the critical slope on its own — push it around with a thousand grains and it comes back.</p>
+    <p class="cap">A 64×64 pile, seen from one corner. Each square column is one cell, and each step of its height is one grain (0 to 3). Glowing columns have just toppled. The rounded mound underneath is only there so it looks like a pile. In fountain mode grains land inside the blue ring (tap the sand to move it); in rain mode they land at random. Watch the mean height: it hovers at the critical level on its own. Push it around with a thousand grains and it comes back.</p>
   </div>
 
   <h2>What the measurement found</h2>
@@ -387,42 +387,181 @@ class Sandpile {
 var pile = new Sandpile(64, 7);
 pile.burnIn(20000); // start at the critical state, not at an empty grid
 var cv = document.getElementById('cv');
-var heat = new Float32Array(64 * 64);
-var running = true;
+var L = 64, N = L * L;
+var heat = new Float32Array(N);
+var running = !Lab.reduced;
 var mode = 'fountain'; // or 'rain'
 var dropX = 32, dropY = 32;
 var rate = 1;
 var sessionMax = 0, lastSize = 0, lastArea = 0;
-var flash = new Set();
-var HEIGHT_COLOURS = ['#12131d', '#8a6d3b', '#c49a58', '#e8c37a'];
+var falling = null, slide = null, rest = 0, bits = [];
 var dropsEl = document.getElementById('ro-drops');
 var heightEl = document.getElementById('ro-height');
 var lastEl = document.getElementById('ro-last');
 var maxEl = document.getElementById('ro-max');
 
+function note(s) { lastSize = s; lastArea = pile.lastArea; if (s > sessionMax) sessionMax = s; }
 function doDrops(n) {
-  flash = new Set();
   for (var k = 0; k < n; k++) {
     var s = (mode === 'fountain') ? pile.dropAt(dropX, dropY) : pile.drop();
-    for (var j = 0; j < pile.lastToppled.length; j++) flash.add(pile.lastToppled[j]);
-    if (s > 0) { lastSize = s; lastArea = pile.lastArea; if (s > sessionMax) sessionMax = s; }
+    for (var j = 0; j < pile.lastToppled.length; j++) heat[pile.lastToppled[j]] = n > 1 ? .5 : 1;
+    if (s > 0) note(s);
   }
 }
-var sand = Lab.stage(cv, 1, function (x, W, H) {
-  Lab.ink(x, W, H);
-  var L = pile.L, cell = W / L, size = [0, .24, .36, .47];
-  for (var y = 0; y < L; y++) for (var c = 0; c < L; c++) {
-    var i = y * L + c, h = pile.grid[i], hot = heat[i];
-    if (!h && hot < .05) continue;
-    x.fillStyle = Lab.ramp(Math.min(1, [.05, .08, .2, .34][h] + hot * .62));
-    x.beginPath(); x.arc((c + .5) * cell, (y + .5) * cell, cell * Math.max(size[h], hot * .5), 0, 7); x.fill();
+
+// One grain at a time is shown as it happens: the grain falls, then the slide
+// spreads one wave at a time (every cell holding four topples at once). The
+// pile is Abelian, so this ends exactly where the core's own order ends.
+function throwGrain() {
+  var x = dropX, y = dropY;
+  if (mode === 'rain') { x = Math.floor(pile.rng() * L); y = Math.floor(pile.rng() * L); }
+  falling = { i: y * L + x, t: 0 };
+}
+function land() {
+  var i = falling.i; falling = null;
+  pile.drops++; pile._beginAvalanche(); pile.grid[i]++;
+  spill(i, 4, false);
+  if (pile.grid[i] >= 4) slide = { size: 0, rounds: 0, wait: 0 };
+}
+function wave() {
+  var g = pile.grid, now = [];
+  for (var i = 0; i < N; i++) if (g[i] >= 4) now.push(i);
+  if (!now.length) { note(slide.size); slide = null; return false; }
+  now.forEach(function (i) {
+    var x = i % L, y = (i / L) | 0;
+    g[i] -= 4; slide.size++; pile._noteTopple(i); heat[i] = 1;
+    if (x > 0) g[i - 1]++; else { pile.lost++; fallOff(i); }
+    if (x < L - 1) g[i + 1]++; else { pile.lost++; fallOff(i); }
+    if (y > 0) g[i - L]++; else { pile.lost++; fallOff(i); }
+    if (y < L - 1) g[i + L]++; else { pile.lost++; fallOff(i); }
+    if (now.length < 24) spill(i, 3, true);
+  });
+  slide.rounds++;
+  return true;
+}
+function flush() {
+  if (falling) land();
+  while (slide) wave();
+}
+
+/* ---- the picture: a square tray of sand, seen from one corner ---- */
+var G = null;   // geometry for this size
+var TOPS = [];  // sprites: a column of sand in each shade, then each glow
+function geometry(W, H) {
+  var tw = Math.min(W * .95 / L, H * .9 / 36);
+  var g = { W: W, H: H, tw: tw, th: tw * .52, gh: tw * .52, A: tw * 15, ox: W / 2, oy: 0 };
+  g.oy = H - L * g.th - tw * 3.2;
+  g.mound = new Float32Array(N); g.light = new Float32Array(N);
+  for (var y = 0; y < L; y++) for (var x = 0; x < L; x++) {
+    var dx = (x - 31.5) / 32, dy = (y - 31.5) / 32, r = Math.min(1, Math.hypot(dx, dy) / 1.04);
+    var i = y * L + x;
+    g.mound[i] = g.A * Math.max(0, 1.02 - Math.sqrt(r * r + .012));   // a cone with a soft tip
+    // lantern on the left: the left flank of the mound catches the light
+    // the slope facing the lantern is bright, the far slope falls into shade
+    g.light[i] = .56 - (dx - dy * .25) / (Math.hypot(dx, dy) + .25) * .3 - Math.hypot(dx + .35, dy + .1) * .2;
   }
-  if (mode === 'fountain') { x.strokeStyle = '#7dcfff'; x.lineWidth = 2; x.beginPath(); x.arc((dropX + .5) * cell, (dropY + .5) * cell, cell * 1.1, 0, 7); x.stroke(); }
+  return g;
+}
+function column(top, left, right, h) {
+  var d = Math.min(window.devicePixelRatio || 1, 2), w = G.tw * 1.08, th = G.th * 1.08;
+  var s = document.createElement('canvas');
+  s.width = Math.ceil(w * d); s.height = Math.ceil((h + th) * d);
+  var x = s.getContext('2d'); x.scale(s.width / w, d);
+  function face(c, pts) { x.fillStyle = c; x.beginPath(); pts.forEach(function (p, i) { i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }); x.fill(); }
+  face(left, [[0, th / 2], [w / 2, th], [w / 2, th + h], [0, th / 2 + h]]);
+  face(right, [[w, th / 2], [w / 2, th], [w / 2, th + h], [w, th / 2 + h]]);
+  face(top, [[0, th / 2], [w / 2, 0], [w, th / 2], [w / 2, th]]);
+  return { c: s, w: w, k: s.height / (h + th), th: th };
+}
+function rgb(a) { return 'rgb(' + a.map(Math.round).join(',') + ')'; }
+function mix(a, b, t) { return a.map(function (v, i) { return v + (b[i] - v) * t; }); }
+function sprites() {
+  var h = G.A + G.gh * 4, dark = [64, 40, 44], mid = [178, 122, 70], lit = [255, 214, 142];
+  TOPS = [];
+  for (var k = 0; k < 24; k++) {
+    var t = k / 23, c = t < .55 ? mix(dark, mid, t / .55) : mix(mid, lit, (t - .55) / .45);
+    TOPS.push(column(rgb(c), rgb(mix(c, [30, 18, 26], .12)), rgb(mix(c, [20, 12, 26], .3)), h));
+  }
+  for (k = 0; k < 6; k++) {
+    var q = (k + 1) / 6, hc = mix([214, 112, 78], [255, 236, 166], q);
+    TOPS.push(column(rgb(hc), rgb(mix(hc, [150, 50, 70], .4)), rgb(mix(hc, [90, 30, 70], .55)), h));
+  }
+}
+function at(i) {   // top centre of the column on cell i
+  var x = i % L, y = (i / L) | 0;
+  return [G.ox + (x - y) * G.tw / 2, G.oy + (x + y + 1) * G.th / 2 - G.mound[i] - Math.min(4, pile.grid[i]) * G.gh];
+}
+function spill(i, n, flat) {
+  if (bits.length > 140 || !G) return;
+  var p = at(i);
+  for (var k = 0; k < n; k++) {
+    var a = Math.random() * 6.283;
+    bits.push({ x: p[0], y: p[1], vx: Math.cos(a) * G.tw * (flat ? .2 : .12), vy: Math.sin(a) * G.tw * .1 - G.tw * (flat ? .14 : .28), t: 0, life: flat ? 16 : 22 });
+  }
+}
+function fallOff(i) {
+  if (bits.length > 180 || !G || Math.random() > .5) return;
+  var p = at(i);
+  bits.push({ x: p[0], y: p[1], vx: (p[0] < G.ox ? -1 : 1) * G.tw * (.1 + Math.random() * .15), vy: -G.tw * .15, t: 0, life: 40 });
+}
+function tray(x) {
+  var tw = G.tw, m = tw * 1.6, deep = tw * 1.8;
+  var T = [G.ox, G.oy - m * .52], R = [G.ox + L * tw / 2 + m, G.oy + L * G.th / 2], B = [G.ox, G.oy + L * G.th + m * .52], Le = [G.ox - L * tw / 2 - m, R[1]];
+  function face(c, pts) { x.fillStyle = c; x.beginPath(); pts.forEach(function (p, i) { i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1]); }); x.fill(); }
+  x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 24; x.shadowOffsetY = 10;
+  face('#4a2e22', [T, R, [R[0], R[1] + deep], [B[0], B[1] + deep], [Le[0], Le[1] + deep], Le]); x.restore();
+  face('#6b432c', [Le, B, [B[0], B[1] + deep], [Le[0], Le[1] + deep]]);
+  face('#3d251d', [B, R, [R[0], R[1] + deep], [B[0], B[1] + deep]]);
+  face('#8a5a36', [T, R, B, Le]);
+}
+function lantern(x, W) {
+  var s = Math.max(9, W * .022), lx = s * 2.4, ly = s * 3.4;
+  Lab.glow(x, lx, ly, W * .3, '255,184,92', .38);
+  x.strokeStyle = '#8c6b45'; x.lineWidth = 2; x.beginPath(); x.moveTo(lx, 0); x.lineTo(lx, ly - s * 1.4); x.stroke();
+  x.fillStyle = '#ffd487'; x.beginPath(); x.roundRect(lx - s * .7, ly - s, s * 1.4, s * 2, s * .5); x.fill();
+  x.fillStyle = '#3a2a22'; x.fillRect(lx - s * .95, ly - s * 1.4, s * 1.9, s * .5); x.fillRect(lx - s * .95, ly + s * .9, s * 1.9, s * .45);
+  x.fillRect(lx - 1, ly - s, 2, s * 2);
+  Lab.glow(x, lx, ly, s * 2.6, '255,200,110', .7);
+}
+var sand = Lab.stage(cv, function (w) { return w < 560 ? .72 : .58; }, function (x, W, H) {
+  if (!G || G.W !== W || G.H !== H) { G = geometry(W, H); sprites(); }
+  Lab.ink(x, W, H);
+  lantern(x, W);
+  tray(x);
+  var tw = G.tw, grid = pile.grid;
+  for (var s = 0; s < 2 * L - 1; s++) {            // back to front
+    for (var c = Math.max(0, s - L + 1), end = Math.min(L - 1, s); c <= end; c++) {
+      var i = (s - c) * L + c, h = Math.min(4, grid[i]), hot = heat[i];
+      var e = G.mound[i] + h * G.gh, grain = ((i * 2654435761) >>> 27) % 3 - 1;
+      var shade = Math.max(0, Math.min(23, Math.round(G.light[i] * 17 + h * 1.9 + grain * 1.1)));
+      var sp = TOPS[hot > .12 ? 24 + Math.min(5, Math.floor(hot * 6)) : shade];
+      var px = G.ox + (c - (s - c)) * tw / 2 - sp.w / 2, py = G.oy + s * G.th / 2 - e;
+      x.drawImage(sp.c, 0, 0, sp.c.width, (e + sp.th) * sp.k, px, py, sp.w, e + sp.th);
+    }
+  }
+  x.fillStyle = 'rgba(255,230,180,.55)';
+  for (var k = 7; k < N; k += 11) { var gp = at(k); x.fillRect(gp[0] + (k % 5 - 2) * tw * .12, gp[1] + (k % 3 - 1) * tw * .08, 1.2, 1.2); }
+  if (mode === 'fountain') {
+    var p = at(dropY * L + dropX);
+    x.strokeStyle = '#7dcfff'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(p[0], p[1], tw * 1.7, tw * .9, 0, 0, 7); x.stroke();
+  }
+  if (falling) {
+    var q = at(falling.i), y = 8 + (q[1] - 8) * falling.t * falling.t;
+    x.strokeStyle = 'rgba(255,226,170,.55)'; x.lineWidth = Math.max(1.5, tw * .4);
+    x.beginPath(); x.moveTo(q[0], Math.max(0, y - 34 * falling.t)); x.lineTo(q[0], y); x.stroke();
+    Lab.glow(x, q[0], y, tw * 3, '255,214,130', .9);
+    x.fillStyle = '#fff1cc'; x.beginPath(); x.arc(q[0], y, Math.max(2.4, tw * .55), 0, 7); x.fill();
+  }
+  x.fillStyle = '#ffdf9e';
+  var d = Math.max(1.6, tw * .34);
+  bits.forEach(function (b) { x.globalAlpha = Math.max(0, 1 - b.t / b.life); x.fillRect(b.x - d / 2, b.y - d / 2, d, d); });
+  x.globalAlpha = 1;
+  var now = slide ? slide.size : lastSize;
+  if (now >= 20) Lab.label(x, (slide ? 'Sliding! ' : 'Last slide: ') + now.toLocaleString('en-US') + ' tumbles', W - 10, 22, { align: 'right', color: '#ffe2a6' });
+  else Lab.label(x, 'one grain at a time', W - 10, 22, { align: 'right', color: '#cfd5e6' });
 });
-function draw() {
-  for (var i = 0; i < heat.length; i++) heat[i] *= .86;
-  flash.forEach(function (i) { heat[i] = 1; });
-  sand.redraw();
+
+function readouts() {
   dropsEl.textContent = 'Grains dropped ' + pile.drops.toLocaleString('en-US') +
     ' · lost over the edge ' + pile.lost.toLocaleString('en-US');
   heightEl.textContent = 'Average height ' + pile.density().toFixed(3) + ' grains per square';
@@ -430,41 +569,70 @@ function draw() {
     (lastSize === 1 ? ' toppling' : ' topples') + ' across ' + lastArea.toLocaleString('en-US') + (lastArea === 1 ? ' cell' : ' cells');
   maxEl.textContent = 'Biggest so far: ' + sessionMax.toLocaleString('en-US') + ' topples';
 }
-function frame() {
-  if (running) { doDrops(rate); draw(); }
-  requestAnimationFrame(frame);
+function draw() { sand.redraw(); readouts(); }
+function step(dt) {
+  var f = Math.min(3, dt * 60);
+  for (var i = 0; i < N; i++) if (heat[i]) { heat[i] *= Math.pow(.93, f); if (heat[i] < .1) heat[i] = 0; }
+  bits = bits.filter(function (b) { b.t += f; b.x += b.vx * f; b.y += b.vy * f; b.vy += (G ? G.tw : 5) * .018 * f; return b.t < b.life; });
+  if (rate > 1) doDrops(rate);
+  else if (slide) {
+    slide.wait -= dt;
+    if (slide.wait <= 0) {
+      slide.wait = .035;
+      // long avalanches take more waves a frame, so none lasts too long
+      for (var k = 0, n = 1 + Math.floor(slide.rounds / 45); k < n && slide; k++) wave();
+      if (!slide) rest = lastSize > 200 ? .8 : .12;
+    }
+  } else if (falling) {
+    falling.t += dt / .3;
+    if (falling.t >= 1) { land(); if (!slide) rest = .06; }
+  } else if ((rest -= dt) <= 0) throwGrain();
 }
-document.getElementById('playBtn').addEventListener('click', function () {
+var seen = true;
+new IntersectionObserver(function (e) { seen = e[0].isIntersecting; }).observe(cv);
+Lab.loop(function (dt) { if (running && seen) { step(dt); draw(); } });
+var playBtn = document.getElementById('playBtn');
+playBtn.textContent = running ? 'Pause' : 'Play';
+playBtn.addEventListener('click', function () {
   running = !running;
   this.textContent = running ? 'Pause' : 'Play';
 });
 document.getElementById('modeBtn').addEventListener('click', function () {
+  flush();
   mode = (mode === 'fountain') ? 'rain' : 'fountain';
   this.textContent = (mode === 'fountain') ? 'Fountain: pour on one spot' : 'Rain: drop anywhere';
+  draw();
 });
 document.getElementById('pileBtn').addEventListener('click', function () {
-  doDrops(1000); draw();
+  flush(); doDrops(1000); draw();
 });
 document.getElementById('resetBtn').addEventListener('click', function () {
   pile = new Sandpile(64, 7);
   pile.burnIn(20000);
+  falling = slide = null; bits = []; heat.fill(0);
   sessionMax = 0; lastSize = 0; lastArea = 0;
   draw();
 });
 document.getElementById('rateSlider').addEventListener('input', function (e) {
+  flush();
   rate = Number(e.target.value);
   document.getElementById('rateVal').textContent = rate + (rate === 1 ? ' grain' : ' grains') + ' at a time';
 });
 cv.addEventListener('click', function (e) {
-  var r = cv.getBoundingClientRect();
-  dropX = Math.min(63, Math.max(0, Math.floor((e.clientX - r.left) / r.width * 64)));
-  dropY = Math.min(63, Math.max(0, Math.floor((e.clientY - r.top) / r.height * 64)));
+  flush();
+  var r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * G.W, my = (e.clientY - r.top) / r.height * G.H;
+  var best = 0, bd = 1e9;
+  for (var i = 0; i < N; i++) { var p = at(i), d = Math.hypot(p[0] - mx, (p[1] - my) * 1.6); if (d < bd) { bd = d; best = i; } }
+  dropX = best % L; dropY = (best / L) | 0;
   mode = 'fountain';
   document.getElementById('modeBtn').textContent = 'Fountain: pour on one spot';
   doDrops(200); draw();
 });
+// Asked for less motion: a finished still, with one good slide left glowing.
+if (Lab.reduced) {
+  for (var k = 0; k < 3000 && lastSize < 400; k++) { heat.fill(0); doDrops(1); }
+}
 draw();
-requestAnimationFrame(frame);
 
 </script>
 <script>

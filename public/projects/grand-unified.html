@@ -11,10 +11,12 @@
   p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
-  .master { border: 1.5px solid rgba(224,175,104,.65); border-radius: 12px; background: rgba(224,175,104,.07); padding: 18px 22px 14px; margin: 18px 0 8px; }
-  .master label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
-  .master input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: #e0af68; }
-  .ticks { display: flex; justify-content: space-between; color: #a8b0c2; font-size: 12px; }
+  .machine canvas { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: grab; }
+  .master { margin: 8px 0 0; }
+  .master label { font-size: 14px; font-weight: 700; }
+  .master input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: #e0af68; min-height: 44px; }
+  .master p { margin: 4px 0 0; font-size: 14px; color: #a8b0c2; }
+  .ticks { display: flex; justify-content: space-between; color: #a8b0c2; font-size: 14px; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; margin-top: 16px; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; }
@@ -53,14 +55,15 @@
   <h1>grand unified theory</h1>
   <p class="sub">2026-11-16 · the Allspark on one axis · every system below is live, and every number is measured</p>
 
-  <p style="font-size:14px;margin:14px 0 4px;">New here? Just drag the gold slider — the six panels flip together; everything below is the receipts.</p>
-
-  <div class="master">
-    <label for="master">The one dial: how far from the tipping point</label>
-    <input type="range" id="master" min="-100" max="100" step="1" value="-50">
-    <div class="ticks"><span>−1 · before the flip</span><span>0 · the tipping point</span><span>+1 · after the flip</span></div>
-    <div class="ro" id="ro-master">Distance from the tipping point: −0.50</div>
-    <p style="margin:6px 0 2px;font-size:13px;color:#a9b1d6;">Drag it through 0 and every linked panel flips together — that simultaneity is the theory. Each panel also has its own dial. Touching one unlinks that panel. Tick its “linked” box to link it again.</p>
+  <div class="machine" data-stage>
+    <canvas id="machine" width="980" height="420" role="img" aria-label="A brass machine: one lever drives six round windows, one for each system below."></canvas>
+    <div class="master">
+      <label for="master">The one dial: how far from the tipping point</label>
+      <input type="range" id="master" min="-100" max="100" step="1" value="-50">
+      <div class="ticks"><span>before the flip</span><span>tipping point</span><span>after</span></div>
+      <div class="ro" id="ro-master">Distance from the tipping point: −0.50</div>
+      <p>Pull the lever, or use this slider. Each panel below also has its own dial. Touching one unlinks that panel. Tick its “linked” box to link it again.</p>
+    </div>
   </div>
 
   <div class="grid">
@@ -840,6 +843,12 @@ function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function fmt(v, n) { return (v >= 0 ? '+' : '') + v.toFixed(n); }
 var masterX = -0.5;
 
+// A panel is only repainted while it can be seen.
+function show(k) {
+  if (typeof views === 'undefined') return;
+  var c = document.getElementById('cv-' + k).getBoundingClientRect();
+  if (Lab.reduced || (c.bottom > -80 && c.top < innerHeight + 80)) views[k].redraw();
+}
 // ---------- Fireflies ----------
 var ff = new FirefliesCore.Fireflies({ n: 90, seed: 7, k: KC * (1 + masterX) });
 function ffSetK(K, fromMaster) {
@@ -850,7 +859,7 @@ function ffSetK(K, fromMaster) {
 $('in-fireflies').addEventListener('input', function () { ffSetK(parseFloat(this.value), false); });
 function ffFrame() {
   for (var s = 0; s < 3; s++) ff.step();
-  views.fireflies.redraw();
+  show('fireflies');
   var r = ff.orderParameter();
   $('ro-fireflies').textContent = 'K = ' + ff.k.toFixed(2) + ' (K_c ≈ ' + KC.toFixed(2) + ') · r = ' + r.toFixed(2) + ' live · ' + (r < 0.3 ? 'scattered' : (r < 0.6 ? 'locking…' : 'One pulse'));
 }
@@ -865,7 +874,7 @@ function percBuild() {
   percSpanCells = a.spanning ? a.spanningCells : null;
 }
 function percDraw() {
-  views.perc.redraw();
+  show('perc');
   $('ro-perc').textContent = 'p = ' + percP.toFixed(3) + ' (p_c ≈ 0.5927) · ' + (percSpans ? 'The water gets through' : 'No way through yet');
 }
 function percSetP(p, fromMaster) {
@@ -888,7 +897,7 @@ $('in-ising').addEventListener('input', function () { isingSetT(parseFloat(this.
 function isingFrame() {
   IsingCore.metropolisSweep(ispins, IN, irng, isingT);
   IsingCore.metropolisSweep(ispins, IN, irng, isingT);
-  views.ising.redraw();
+  show('ising');
   var m = Math.abs(IsingCore.magnetization(ispins, IN));
   $('ro-ising').textContent = 'T = ' + isingT.toFixed(2) + ' (T_c ≈ 2.269) · |m| = ' + m.toFixed(2) + ' live · ' + (m > 0.6 ? 'the spins agree' : (m > 0.25 ? 'wavering' : 'noise'));
 }
@@ -914,7 +923,7 @@ function logSetR(r, fromMaster) {
 }
 $('in-logistic').addEventListener('input', function () { logSetR(parseFloat(this.value), false); });
 function logFrame() {
-  views.logistic.redraw();
+  show('logistic');
   if (logPeriodFor !== logR) {
     logPeriodFor = logR;
     var p = LogisticCore.period(0.37, logR, { transient: 10000, keep: 1024, tol: 1e-6 });
@@ -954,7 +963,7 @@ function polyaProject(d, pos, cx, cy, scale) {
 }
 function polyaFrame() {
   [1, 2, 3].forEach(polyaStepPanel);
-  views.polya.redraw();
+  show('polya');
   var P = polyaPanels[polyaDim];
   var frac = P.done ? (P.returned / P.done) : 0;
   var lim = polyaDim === 3 ? 'limit 0.340537' : 'limit 1 (certain)';
@@ -1001,7 +1010,7 @@ function antFrame() {
     antSeek(Math.min(ANT_MAX, antTarget + 150));
     if (antTarget >= ANT_MAX) { antPlaying = false; $('btn-ant').textContent = 'Play'; }
   }
-  views.ant.redraw();
+  show('ant');
   var hw = antHighway();
   $('ro-ant').textContent = 'step ' + ant.steps.toLocaleString('en-US') + ' / 12,000 · ' + (hw ? 'Highway: the pattern repeats every 104 steps' : (ant.steps >= ANT_ONSET ? 'past the measured onset 9,977 — the road is forming' : 'chaotic phase · measured onset 9,977'));
 }
@@ -1141,11 +1150,219 @@ polyaSetDim(masterX < -1 / 3 ? 1 : (masterX < 1 / 3 ? 2 : 3), true);
 antSeek(antTarget);
 applyMaster(masterX);
 drawChart();
-function frame() {
-  ffFrame(); isingFrame(); polyaFrame(); antFrame(); logFrame();
-  requestAnimationFrame(frame);
+/* ---------- the machine: one lever, six round windows ---------- */
+var mc = $('machine'), flash = 0, leverAt = masterX, sideWas = masterX >= 0;
+var ANT_X = ANT_ONSET / ANT_MAX * 2 - 1;   // where on the big dial the ant's road begins
+var PORTS = [
+  { name: 'fireflies', on: function () { return ff.orderParameter() >= 0.5; }, words: ['blinking alone', 'one pulse'] },
+  { name: 'water', on: function () { return percSpans; }, words: ['blocked', 'gets through'] },
+  { name: 'magnets', on: function () { return Math.abs(IsingCore.magnetization(ispins, IN)) > 0.6; }, words: ['jumbled', 'agreeing'], mid: function () { return Math.abs(IsingCore.magnetization(ispins, IN)) > 0.25 ? 'taking sides' : null; } },
+  { name: 'numbers', on: function () { return logPeriodTxt.indexOf('chaos') === 0; }, words: ['repeating', 'chaos'] },
+  { name: 'walkers', on: function () { return polyaDim === 3; }, words: ['find home', 'can get lost'] },
+  { name: 'ant', on: function () { return ant.steps >= ANT_ONSET; }, words: ['making a mess', 'a road'] }
+];
+function small(n) { var c = document.createElement('canvas'); c.width = c.height = n; return c; }
+var percPic = small(96), percPicFor = null, magPic = small(IN), logPic = null;
+var scenes = [
+  function (x, d) {
+    x.fillStyle = '#151c3d'; x.fillRect(0, 0, d, d);
+    x.fillStyle = '#10201f'; x.beginPath(); x.ellipse(d / 2, d * 1.08, d * .7, d * .26, 0, 0, 7); x.fill();
+    for (var i = 0; i < ff.n; i++) { var b = ff.brightness(i); Lab.glow(x, d * (.1 + .8 * ff.x[i]), d * (.1 + .8 * ff.y[i]), d * (.02 + b * .09), '245,206,104', .4 + .6 * b); }
+  },
+  function (x, d) {
+    if (percPicFor !== percGrid) {
+      percPicFor = percGrid;
+      var g = percPic.getContext('2d'); g.fillStyle = '#3a2c33'; g.fillRect(0, 0, 96, 96);
+      for (var i = 0; i < 48 * 48; i++) {
+        if (!percGrid[i]) continue;
+        g.fillStyle = percSpanCells && percSpanCells.has(i) ? '#63c8f5' : '#8d6f9e';
+        g.fillRect((i % 48) * 2, ((i / 48) | 0) * 2, 2, 2);
+      }
+    }
+    x.fillStyle = '#63c8f5'; x.fillRect(0, 0, d, d * .12);
+    x.drawImage(percPic, d * .1, d * .1, d * .8, d * .8);
+  },
+  function (x, d) {
+    var g = magPic.getContext('2d'), img = g.createImageData(IN, IN), i;
+    for (i = 0; i < IN * IN; i++) img.data.set(ispins[i] > 0 ? [160, 88, 54, 255] : [30, 40, 104, 255], i * 4);
+    g.putImageData(img, 0, 0); x.drawImage(magPic, 0, 0, d, d);
+    // nine compasses, each reading the magnets around it
+    for (var a = 0; a < 9; a++) {
+      var sum = 0;
+      for (var yy = 0; yy < 12; yy++) for (var xx = 0; xx < 12; xx++) sum += ispins[((a / 3 | 0) * 12 + yy) * IN + (a % 3) * 12 + xx];
+      var m = sum / 144, turn = (1 - m) * Math.PI / 2 * (a % 2 ? 1 : -1), h = d * .105;
+      x.save(); x.translate(d * (.24 + .26 * (a % 3)), d * (.24 + .26 * (a / 3 | 0))); x.rotate(turn);
+      x.fillStyle = 'rgba(12,10,26,.6)'; x.beginPath(); x.arc(0, 0, h * 1.15, 0, 7); x.fill();
+      x.fillStyle = '#ffd477'; x.beginPath(); x.moveTo(0, -h); x.lineTo(h * .34, 0); x.lineTo(-h * .34, 0); x.fill();
+      x.fillStyle = '#8f9ae6'; x.beginPath(); x.moveTo(0, h); x.lineTo(h * .34, 0); x.lineTo(-h * .34, 0); x.fill();
+      x.restore();
+    }
+  },
+  function (x, d) {
+    if (!logPic || logPic.width !== Math.round(d * 2)) {
+      var n = Math.round(d * 2); logPic = small(n);
+      var g = logPic.getContext('2d'); g.fillStyle = '#ffd98a';
+      for (var col = 0; col < n; col++) {
+        var rr = 3.3 + 0.7 * col / n, v = 0.37, i;
+        for (i = 0; i < 300; i++) v = LogisticCore.step(v, rr);
+        for (i = 0; i < 90; i++) { v = LogisticCore.step(v, rr); g.globalAlpha = .55; g.fillRect(col, n * (.95 - v * .9), 1.6, 1.6); }
+      }
+    }
+    x.fillStyle = '#141029'; x.fillRect(0, 0, d, d); x.drawImage(logPic, 0, 0, d, d);
+    var mx = Math.max(2, Math.min(d - 2, (logR - 3.3) / 0.7 * d));
+    x.strokeStyle = '#7dcfff'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx, 0); x.lineTo(mx, d); x.stroke();
+  },
+  function (x, d) {
+    var P = polyaPanels[polyaDim], far = 8;
+    x.fillStyle = '#15132b'; x.fillRect(0, 0, d, d);
+    P.walkers.forEach(function (w) { w.trail.forEach(function (t) { for (var a = 0; a < 3; a++) far = Math.max(far, Math.abs(t[a]) * 1.3); }); });
+    var scale = d * .45 / far;
+    Lab.glow(x, d / 2, d / 2, d * .2, '245,196,104', 1);
+    P.walkers.forEach(function (w, wi) {
+      var lane = polyaDim === 1 ? (wi % 7 - 3) * d * .07 : 0;
+      var at = function (t) { var q = polyaProject(polyaDim, t, d / 2, d / 2, scale); return polyaDim === 1 ? [q[0], d / 2 + lane] : q; };
+      x.beginPath(); w.trail.forEach(function (t, i) { var q = at(t); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); });
+      x.strokeStyle = 'rgba(190,130,220,.55)'; x.lineWidth = 1; x.stroke();
+      var h = at(w.pos); x.fillStyle = w.home && w.timer > 1 ? '#ffd477' : '#e6ccff';
+      x.beginPath(); x.arc(h[0], h[1], d * .022, 0, 7); x.fill();
+    });
+    Lab.label(x, polyaDim + 'D', d / 2, d * .9, { align: 'center' });
+  },
+  function (x, d) {
+    var minx = ant.x, maxx = ant.x, miny = ant.y, maxy = ant.y, pts = [];
+    ant.black.forEach(function (k) {
+      var i = k.indexOf(','), a = +k.slice(0, i), b = +k.slice(i + 1);
+      pts.push(a, b);
+      if (a < minx) minx = a; if (a > maxx) maxx = a; if (b < miny) miny = b; if (b > maxy) maxy = b;
+    });
+    x.fillStyle = '#1b2140'; x.fillRect(0, 0, d, d);
+    var c = Math.min(d * .09, d * .74 / (Math.max(maxx - minx, maxy - miny) + 1));
+    var ox = d / 2 - (minx + maxx + 1) / 2 * c, oy = d / 2 + (miny + maxy - 1) / 2 * c;
+    x.fillStyle = '#f2a65c';
+    for (var i = 0; i < pts.length; i += 2) x.fillRect(ox + pts[i] * c, oy - pts[i + 1] * c, Math.max(1, c * .9), Math.max(1, c * .9));
+    var ax = ox + (ant.x + .5) * c, ay = oy - (ant.y - .5) * c, s = d * .07;
+    Lab.glow(x, ax, ay, s * 2.6, '245,196,104', .9);
+    x.strokeStyle = '#ffe9c0'; x.lineWidth = 1.4;
+    for (var l = -1; l <= 1; l++) { x.beginPath(); x.moveTo(ax + l * s * .8, ay - s); x.lineTo(ax + l * s * .3, ay); x.lineTo(ax + l * s * .8, ay + s); x.stroke(); }
+    x.fillStyle = '#c4492f';
+    [[-.6, .42], [.05, .24], [.55, .32]].forEach(function (b) { x.beginPath(); x.arc(ax + b[0] * s, ay, b[1] * s, 0, 7); x.fill(); });
+  }
+];
+
+function layout(W) {
+  var cols = W < 660 ? 3 : 6, cell = (W - 16) / cols, d = Math.min(132, cell - 14);
+  var rowH = d + 56, rows = 6 / cols, R = Math.max(104, Math.min(170, W * .3));
+  var top = 14 + rows * rowH;
+  return { cols: cols, cell: cell, d: d, rowH: rowH, R: R, cx: W / 2, cy: top + R + 30, H: top + R + 92 };
 }
-requestAnimationFrame(frame);
+function brass(x, x0, y0, x1, y1) {
+  var g = x.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#f6dda0'); g.addColorStop(.35, '#b8863f'); g.addColorStop(.6, '#e2bb72'); g.addColorStop(1, '#6e4a22');
+  return g;
+}
+var lay = null;
+function paintMachine(x, W, H) {
+  var L = lay = layout(W), d = L.d;
+  Lab.ink(x, W, H);
+  var theta = leverAt * 1.25;          // ±1 on the dial is about 72° either way
+  PORTS.forEach(function (p, i) {
+    var px = 8 + (i % L.cols + .5) * L.cell, py = 14 + d / 2 + (i / L.cols | 0) * L.rowH, lit = p.on();
+    if (lit) Lab.glow(x, px, py, d * .82, '245,196,104', .55 + flash * .4);
+    else if (flash > .02) Lab.glow(x, px, py, d * .8, '245,196,104', flash * .6);
+    x.save(); x.beginPath(); x.arc(px, py, d / 2 - 3, 0, 7); x.clip(); x.translate(px - d / 2, py - d / 2); scenes[i](x, d); x.restore();
+    x.lineWidth = 7; x.strokeStyle = brass(x, px - d / 2, py - d / 2, px + d / 2, py + d / 2);
+    x.beginPath(); x.arc(px, py, d / 2 - 1, 0, 7); x.stroke();
+    x.lineWidth = 2; x.strokeStyle = lit ? '#fff0bd' : 'rgba(20,12,8,.7)';
+    x.beginPath(); x.arc(px, py, d / 2 + 3.5, 0, 7); x.stroke();
+    x.fillStyle = '#4a2f16';
+    for (var k = 0; k < 4; k++) { var a = .785 + k * 1.571; x.beginPath(); x.arc(px + Math.cos(a) * (d / 2 - 1), py + Math.sin(a) * (d / 2 - 1), 1.8, 0, 7); x.fill(); }
+    Lab.label(x, p.name, px, py + d / 2 + 21, { align: 'center', color: '#efe9dc' });
+    Lab.label(x, !lit && p.mid && p.mid() || p.words[lit ? 1 : 0], px, py + d / 2 + 40, { align: 'center', color: lit ? '#ffd477' : '#a8b0c2', weight: lit ? 700 : 500 });
+  });
+
+  // the dial: a brass half-wheel with a lever
+  var cx = L.cx, cy = L.cy, R = L.R;
+  var ang = function (v) { return -Math.PI / 2 + v * 1.25; };
+  var spot = function (v, rad) { return [cx + Math.cos(ang(v)) * rad, cy + Math.sin(ang(v)) * rad]; };
+  x.fillStyle = '#3b2618'; x.beginPath(); x.arc(cx, cy, R + 14, Math.PI, 0); x.lineTo(cx + R + 14, cy + 20); x.lineTo(cx - R - 14, cy + 20); x.fill();
+  x.lineWidth = 5; x.strokeStyle = brass(x, cx - R, cy - R, cx + R, cy);
+  x.stroke();
+  x.lineWidth = R * .16; x.strokeStyle = '#3a3670'; x.beginPath(); x.arc(cx, cy, R * .86, ang(-1), ang(0)); x.stroke();
+  x.strokeStyle = leverAt >= 0 ? '#c8893a' : '#7a5330'; x.beginPath(); x.arc(cx, cy, R * .86, ang(0), ang(1)); x.stroke();
+  x.strokeStyle = '#f3d99c';
+  for (var t = -10; t <= 10; t++) {
+    var p0 = spot(t / 10, R * .97), p1 = spot(t / 10, t % 5 ? R * 1.02 : R * 1.06);
+    x.lineWidth = t % 5 ? 1 : 2; x.beginPath(); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); x.stroke();
+  }
+  var n0 = spot(0, R * .72), n1 = spot(0, R * 1.1);
+  x.lineWidth = 4; x.strokeStyle = '#fff3d6'; x.beginPath(); x.moveTo(n0[0], n0[1]); x.lineTo(n1[0], n1[1]); x.stroke();
+  Lab.label(x, flash > .05 ? 'CLICK!' : 'click', cx, cy - R - 18, { align: 'center', color: '#ffe2a6', size: flash > .05 ? 14 + flash * 10 : 14 });
+  // walkers and the ant tip over later, so they get their own notches
+  [[1 / 3, 'walkers'], [ANT_X, 'ant']].forEach(function (m) {
+    var q = spot(m[0], R * .86);
+    x.fillStyle = leverAt >= m[0] ? '#fff3d6' : '#b9a27a'; x.beginPath(); x.arc(q[0], q[1], 5, 0, 7); x.fill();
+    var w = spot(m[0], R * 1.12);
+    Lab.label(x, m[1], w[0] + 4, w[1], { color: '#d8cfb8' });
+  });
+  var tip = spot(leverAt, R * .7), knob = spot(leverAt, R * .72);
+  x.lineCap = 'round';
+  x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 14; x.beginPath(); x.moveTo(cx + 5, cy + 5); x.lineTo(tip[0] + 5, tip[1] + 7); x.stroke();
+  x.strokeStyle = brass(x, cx - 10, cy, cx + 10, cy - R); x.lineWidth = 12; x.beginPath(); x.moveTo(cx, cy); x.lineTo(tip[0], tip[1]); x.stroke();
+  x.lineCap = 'butt';
+  Lab.glow(x, knob[0], knob[1], 48, '255,190,110', .45 + flash * .5);
+  var kg = x.createRadialGradient(knob[0] - 7, knob[1] - 8, 2, knob[0], knob[1], 22);
+  kg.addColorStop(0, '#ffb08a'); kg.addColorStop(.5, '#c4492f'); kg.addColorStop(1, '#63200f');
+  x.fillStyle = kg; x.beginPath(); x.arc(knob[0], knob[1], 21, 0, 7); x.fill();
+  x.fillStyle = brass(x, cx - 20, cy - 20, cx + 20, cy + 20); x.beginPath(); x.arc(cx, cy, 19, 0, 7); x.fill();
+  x.fillStyle = '#4a2f16'; x.beginPath(); x.arc(cx, cy, 6, 0, 7); x.fill();
+  Lab.label(x, Math.abs(leverAt) < .025 ? 'at the tipping point' : (leverAt < 0 ? 'before the click' : 'after the click'), cx, cy + 46, { align: 'center', size: 17, color: '#ffe2a6' });
+}
+var machine = Lab.stage(mc, function (w) { return layout(w).H / w; }, paintMachine);
+
+// drag the lever
+var held = false;
+function pull(e) {
+  var r = mc.getBoundingClientRect();
+  var v = Math.atan2(e.clientX - r.left - lay.cx, lay.cy - (e.clientY - r.top)) / 1.25;
+  v = Math.round(clamp(v, -1, 1) * 100);
+  if (v !== +$('master').value) { $('master').value = v; $('master').dispatchEvent(new Event('input')); }
+}
+mc.addEventListener('pointerdown', function (e) {
+  var y = e.clientY - mc.getBoundingClientRect().top;
+  if (!lay || y < lay.cy - lay.R - 36) return;
+  held = true; mc.setPointerCapture(e.pointerId); pull(e);
+});
+mc.addEventListener('pointermove', function (e) { if (held) pull(e); });
+['pointerup', 'pointercancel'].forEach(function (n) { mc.addEventListener(n, function () { held = false; }); });
+
+function simulate() { ffFrame(); isingFrame(); polyaFrame(); antFrame(); logFrame(); }
+var seenNow = new Set(), tick = 0;
+var watcher = new IntersectionObserver(function (list) {
+  list.forEach(function (e) { if (e.isIntersecting) seenNow.add(e.target); else seenNow.delete(e.target); });
+});
+[mc].concat(Array.from(document.querySelectorAll('.grid canvas'))).forEach(function (c) { watcher.observe(c); });
+function frame() {
+  requestAnimationFrame(frame);
+  if (!seenNow.size) return;
+  simulate();
+  var side = masterX >= 0;
+  if (side !== sideWas) { sideWas = side; flash = 1; }
+  flash *= .93;
+  leverAt += (masterX - leverAt) * (held ? .6 : .22);
+  if (seenNow.has(mc) && (++tick % 2 || held || flash > .05)) machine.redraw();
+}
+if (Lab.reduced) {
+  // no motion: run each system on out of sight, then show where it lands
+  var settle = function () {
+    for (var i = 0; i < 160; i++) { ffFrame(); if (i % 2) isingFrame(); polyaStepPanel(1); polyaStepPanel(2); polyaStepPanel(3); }
+    antFrame(); logFrame(); isingFrame(); polyaFrame(); ffFrame(); percDraw();
+    leverAt = masterX; machine.redraw();
+  };
+  seenNow.add = function () { return this; };
+  $('master').addEventListener('input', settle);
+  document.querySelectorAll('.grid input, .grid button').forEach(function (c) { c.addEventListener(c.type === 'range' || c.tagName === 'BUTTON' ? 'click' : 'change', settle); c.addEventListener('input', settle); });
+  settle();
+} else requestAnimationFrame(frame);
 </script>
 </body>
 </html>

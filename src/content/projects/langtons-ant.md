@@ -5,12 +5,12 @@ kind: simulation
 summary: One ant, one flip-and-turn rule, ten thousand steps of chaos — then a period-104 highway to infinity. Measured rather than assumed — the colour sequence locks at step 9,977, the geometry follows at 10,525, and the stricter claim that failed its test is printed on the page.
 file: /projects/langtons-ant.html
 image: /images/projects/langtons-ant.png
-imageAlt: "A tangled violet patch with a long, straight, glowing road running out of it, and an ant at the end of the road."
+imageAlt: "A red ant at the end of a long, straight, glowing road of tiles that runs out of a tangled patch."
 guide:
   question: "Can two simple rules build a road?"
   idea: "An ant turns right on an empty square, turns left on a filled one, and flips every square it leaves. It makes a mess for about ten thousand steps, then starts building a straight road."
   try:
-    - "Press \"Step once\" a few times to learn the rules."
+    - "Press \"Reset\", then \"Step once\" a few times to learn the rules."
     - "Press \"Run to the highway.\""
   notice: "The road appears without anything changing. It is the same two rules the whole time."
 ---
