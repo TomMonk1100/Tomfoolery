@@ -73,7 +73,7 @@ export function describeWeatherAge(
     return 'Light study';
   }
   if (!weather || weather.source === 'none') {
-    return 'Weather unavailable';
+    return 'No weather just now';
   }
   const refMs = weather.validAtMs ?? weather.fetchedAtMs;
   const ageMin = Math.max(0, Math.round((nowMs - refMs) / 60_000));

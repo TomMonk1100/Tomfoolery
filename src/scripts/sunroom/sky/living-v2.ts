@@ -2,6 +2,7 @@ import type { Painting } from './windows';
 /** Animated details aligned to the flat, 16:9 landscape paintings. */
 import type { SceneViewId } from './landmarks';
 import { drawWindmill } from './ranch-machinery';
+import { NightLife } from './night-life';
 import { azAltToDir, projectDirection, type RectilinearCamera } from './camera-v2';
 
 // Top-left source UV coordinates. Adjust these after the final paintings are available.
@@ -81,6 +82,8 @@ export interface LivingFrameState {
 
 export interface LivingHitResult {
   readonly targets: LivingHitTarget[];
+  /** Something is on the move and wants smooth frames. */
+  readonly busy: boolean;
 }
 
 function clamp01(v: number): number {
@@ -211,6 +214,11 @@ export class LivingBreckenridgeLayer {
   private wheelAngle = 0.35;
   private wheelRate = 0;
   private windBearing: number | null = null;
+  private gustUntil = 0;
+  readonly life = new NightLife();
+
+  /** A tap on the windmill spins it up for a few seconds. */
+  gust(animTimeSec: number) { this.gustUntil = animTimeSec + 4; }
 
   /** Integrate velocity so a change in the weather never jumps the wheel. */
   private advanceWind(state: LivingFrameState) {
@@ -223,7 +231,7 @@ export class LivingBreckenridgeLayer {
     const ease = 1 - Math.exp(-dt / 1.8);
     const delta = Math.atan2(Math.sin(bearing - this.windBearing), Math.cos(bearing - this.windBearing));
     this.windBearing += delta * ease;
-    const targetRate = Math.min(2, Math.max(0, state.windSpeedMph * 0.085));
+    const targetRate = time < this.gustUntil ? 3.4 : Math.min(2, Math.max(0, state.windSpeedMph * 0.085));
     const oldRate = this.wheelRate;
     this.wheelRate += (targetRate - this.wheelRate) * ease;
     this.wheelAngle = (this.wheelAngle + (oldRate + this.wheelRate) * 0.5 * dt) % (Math.PI * 2);
@@ -261,6 +269,22 @@ export class LivingBreckenridgeLayer {
     ctx.save();
     ctx.globalAlpha = landscapeAlpha;
 
+    // Lamplight lying on the ground: a soft warm ellipse, added so dark ground warms without graying.
+    const lampPool = (p: { x: number; y: number }, rx: number, strength: number, amount: number) => {
+      if (amount <= 0.03 || rx <= 1) return;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.translate(p.x, p.y);
+      ctx.scale(1, 0.28);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, `rgba(232,138,44,${(strength * amount).toFixed(3)})`);
+      g.addColorStop(0.5, `rgba(206,110,30,${(strength * amount * 0.4).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(180,90,20,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(-rx, -rx, rx * 2, rx * 2);
+      ctx.restore();
+    };
+
     if (landscapeAlpha > 0.01 && viewId === 'ranch') {
       const { hub, baseY } = LANDSCAPE_DETAILS.windmill;
       const p = point(hub);
@@ -296,6 +320,7 @@ export class LivingBreckenridgeLayer {
           'North Ranch Windmill', `${Math.round(state.windSpeedMph)} mph breeze turning the wheel`);
       }
       const barn = point(LANDSCAPE_DETAILS.ranchBarn);
+      lampPool(point([896 / 1672, 0.622]), barn.paintW * 0.075, 0.2, nightW);
       addTarget(
         'ranch-barn',
         'landmark',
@@ -601,6 +626,7 @@ export class LivingBreckenridgeLayer {
     if (landscapeAlpha > 0.01 && viewId === 'homestead') {
       const { lantern, theo, scout, pets } = LANDSCAPE_DETAILS.homestead;
       const lan = point(lantern);
+      lampPool(point([0.412, 0.705]), lan.paintW * 0.1, 0.13, nightW);
       if (lan.visible && sunAltDeg < 2.5) {
         const on = smooth(2.5, -2.5, sunAltDeg);
         const flicker = prefersReducedMotion ? 1 : 0.94 + 0.06 * Math.sin(animTimeSec * 4.3 + Math.sin(animTimeSec * 1.7));
@@ -661,7 +687,10 @@ export class LivingBreckenridgeLayer {
           ctx.restore();
         }
       }
-      if (nightW > 0.15 && state.rainIntensity < 0.22 && !prefersReducedMotion) {
+      // Fireflies belong to the warm months (a remembered key sequence can still call them).
+      const fireflySeason = state.month1to12 >= 4 && state.month1to12 <= 9;
+      if (nightW > 0.15 && state.rainIntensity < 0.22 && !prefersReducedMotion &&
+        (fireflySeason || state.nowMs < state.konamiFireflyUntilMs)) {
         // Drift fireflies near the wildflower borders, stone path, fence line, and live oak shadow.
         const boost = state.nowMs < state.konamiFireflyUntilMs ? 22 : 0;
         for (let i = 0; i < 10 + boost; i++) {
@@ -836,6 +865,8 @@ export class LivingBreckenridgeLayer {
 
     ctx.restore();
 
+    const busy = landscapeAlpha > 0.01 && this.life.render(ctx, state);
+
     // 10. Single quiet shooting star (*Make a wish* on open dark-sky tap!)
     if (state.meteor) {
       const m = state.meteor;
@@ -843,7 +874,7 @@ export class LivingBreckenridgeLayer {
       if (p >= 0 && p <= 1) {
         const curAz = m.startAz + (m.endAz - m.startAz) * p;
         const curAlt = m.startAlt + (m.endAlt - m.startAlt) * p;
-        const tailP = Math.max(0, p - 0.32);
+        const tailP = Math.max(0, p - 0.55);
         const tailAz = m.startAz + (m.endAz - m.startAz) * tailP;
         const tailAlt = m.startAlt + (m.endAlt - m.startAlt) * tailP;
         const head = proj(curAz, curAlt);
@@ -855,7 +886,8 @@ export class LivingBreckenridgeLayer {
           mg.addColorStop(1, `rgba(255, 248, 224, ${0.92 * fade})`);
           ctx.save();
           ctx.strokeStyle = mg;
-          ctx.lineWidth = 2.0;
+          ctx.lineWidth = 1.6;
+          ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(tail.x, tail.y);
           ctx.lineTo(head.x, head.y);
@@ -903,6 +935,6 @@ export class LivingBreckenridgeLayer {
     }
 
     this.lastTargets = targets;
-    return { targets };
+    return { targets, busy };
   }
 }
