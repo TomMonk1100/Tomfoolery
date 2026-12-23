@@ -153,7 +153,7 @@ export class SkyAmbientAudio {
       this.suspendTimer = null;
     }
     if (active) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume?.().catch(() => {});
+      if (this.ctx.state !== 'running') void this.ctx.resume?.().catch(() => {});
     } else {
       // Suspend AudioContext once gain ramps down so muted soundscape burns zero background DSP/battery.
       this.suspendTimer = window.setTimeout(() => {

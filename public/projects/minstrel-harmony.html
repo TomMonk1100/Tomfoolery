@@ -133,7 +133,7 @@ function ensureCtx() {
     master.gain.value = 0.14;
     master.connect(actx.destination);
   }
-  if (actx.state === 'suspended') actx.resume();
+  if (actx.state !== 'running') actx.resume();
 }
 function freq(note) {
   const m = /^([A-G])(#?)(\d)$/.exec(note);

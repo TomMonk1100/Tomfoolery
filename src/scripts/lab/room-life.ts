@@ -158,6 +158,28 @@ export function drawLife(ctx: CanvasRenderingContext2D, life: Life, view: View):
   ctx.globalAlpha = 1;
 }
 
+/* A picture as it looks at night. Safari has no ctx.filter, so the dark is laid
+   over the picture itself, once for each step of the evening. */
+const dusk = new WeakMap<HTMLImageElement, { step: number; canvas: HTMLCanvasElement }>();
+function dimmed(img: HTMLImageElement, night: number): CanvasImageSource {
+  const step = Math.round(night * 20);
+  if (!step || !img.width) return img;
+  let kept = dusk.get(img);
+  if (!kept) dusk.set(img, (kept = { step: -1, canvas: document.createElement('canvas') }));
+  if (kept.step !== step) {
+    const c = kept.canvas;
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d');
+    if (!g) return img;
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = `rgba(0,0,0,${(0.42 * step) / 20})`;
+    g.fillRect(0, 0, c.width, c.height);
+    kept.step = step;
+  }
+  return kept.canvas;
+}
+
 /* Theo settles on the ledge; Scout has to stand up tall to see in. */
 function pets(ctx: CanvasRenderingContext2D, life: Life, X: (x: number, z: number) => number, Y: (y: number, z: number) => number, W: number, night: number) {
   const v = life.visitor;
@@ -166,15 +188,14 @@ function pets(ctx: CanvasRenderingContext2D, life: Life, X: (x: number, z: numbe
   const up = clamp(Math.min(v.age / 0.9, (v.stay - v.age) / 0.8), 0, 1), rise = up * up * (3 - 2 * up);
   ctx.save();
   ctx.beginPath(); ctx.rect(X(w.x, w.z), Y(w.y, w.z), (w.w * W) / room.overscan, sill - Y(w.y, w.z)); ctx.clip();
-  if (night > 0.02 && 'filter' in ctx) ctx.filter = `brightness(${1 - 0.42 * night})`;
   if (v.who === 'theo') {
     const pw = 0.052 * W, ph = (pw * life.pets.theo.height) / life.pets.theo.width;
-    ctx.drawImage(life.pets.theo, x - pw / 2, sill - ph * rise * 0.97 + ph * 0 + (1 - rise) * 2, pw, ph);
+    ctx.drawImage(dimmed(life.pets.theo, night), x - pw / 2, sill - ph * rise * 0.97 + ph * 0 + (1 - rise) * 2, pw, ph);
   } else {
     /* Only the head and shoulders clear the ledge. */
     const img = life.pets.scout, cut = img.width * 0.36, pw = 0.052 * W, ph = pw * (img.height * 0.52 / cut);
     ctx.translate(x, sill + ph * (1 - rise * 0.80)); ctx.rotate(Math.sin(v.age * 1.7) * 0.05);
-    ctx.drawImage(img, 0, 0, cut, img.height * 0.52, -pw / 2, -ph, pw, ph * 1.0);
+    ctx.drawImage(dimmed(img, night), 0, 0, cut, img.height * 0.52, -pw / 2, -ph, pw, ph * 1.0);
   }
   ctx.restore();
 }

@@ -347,6 +347,10 @@
 
   p { text-wrap: pretty; }
 
+  /* iPhone lays a grey box over whatever you tap; on a cup, a cat or a card it
+     reads as a glitch. These all answer a press themselves. */
+  button, summary, label, canvas, [role="button"] { -webkit-tap-highlight-color: transparent; }
+
   ::selection {
     color: #14161F;
     background: var(--color-accent-mid);

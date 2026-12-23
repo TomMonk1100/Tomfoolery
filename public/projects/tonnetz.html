@@ -169,7 +169,7 @@ function summarize(policy, seeds, cap = TUNE.cap) {
   function note(pt) {
     if (!$('snd').checked) return;
     if (!au) { au = new (window.AudioContext || window.webkitAudioContext)(); gain = au.createGain(); gain.gain.value = .13; gain.connect(au.destination); }
-    if (au.state === 'suspended') au.resume();
+    if (au.state !== 'running') au.resume();
     var o = au.createOscillator(), e = au.createGain(), t = au.currentTime, m = 60 + pt.pc;
     o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(1, t + .015); e.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(e); e.connect(gain); o.start(t); o.stop(t + .6);
   }

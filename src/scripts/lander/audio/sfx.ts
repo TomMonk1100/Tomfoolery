@@ -31,14 +31,14 @@ export class AudioEngine {
 
   ensure() {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
       return;
     }
     const shared = getAudioCtx();
     if (!shared) { this.enabled = false; return; }
     try {
       this.ctx = shared;
-      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
       this.out = this.ctx.createGain();
       this.out.gain.value = 0.9 * this.vol;
       this.out.connect(this.ctx.destination);
@@ -55,7 +55,7 @@ export class AudioEngine {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.out || !this.noiseBuffer || this.thrustNodes) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     const t0 = this.ctx.currentTime;
 
     const noise = this.ctx.createBufferSource();
@@ -138,7 +138,7 @@ export class AudioEngine {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.out) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     const t0 = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -158,7 +158,7 @@ export class AudioEngine {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.out || !this.noiseBuffer) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     const t0 = this.ctx.currentTime + delay;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;

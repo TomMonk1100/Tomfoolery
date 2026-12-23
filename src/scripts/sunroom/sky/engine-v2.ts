@@ -1790,8 +1790,18 @@ export class SkyWindowEngine {
     const k = w / this.width;
     ctx.save();
     ctx.globalAlpha = painting.opacity;
-    ctx.filter = `brightness(${0.62 + day * 0.38})`;
-    ctx.drawImage(img, painting.x * k, painting.y * k, painting.w * k, painting.h * k);
+    // Safari has no ctx.filter: the dark is laid over a copy of the painting.
+    const shade = document.createElement('canvas');
+    shade.width = Math.max(1, Math.round(painting.w * k));
+    shade.height = Math.max(1, Math.round(painting.h * k));
+    const g = shade.getContext('2d');
+    if (g) {
+      g.drawImage(img, 0, 0, shade.width, shade.height);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = `rgba(0,0,0,${0.38 * (1 - day)})`;
+      g.fillRect(0, 0, shade.width, shade.height);
+      ctx.drawImage(shade, painting.x * k, painting.y * k);
+    }
     ctx.restore();
   }
 

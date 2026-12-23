@@ -204,7 +204,7 @@ function playChord(midis, when, dur) {
 $('play').addEventListener('click', () => {
   if (playing) return;
   actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-  if (actx.state === 'suspended') actx.resume();
+  if (actx.state !== 'running') actx.resume();
   playing = true;
   $('play').disabled = true; $('stop').disabled = false;
   const labels = SWEEP[idx].labels, step = 0.85, t0 = actx.currentTime + 0.06;

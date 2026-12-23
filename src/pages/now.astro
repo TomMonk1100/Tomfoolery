@@ -214,6 +214,10 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
     .new__fleet { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 2rem; }
     .new__drawing { grid-column: 1 / -1; width: min(96%, 25rem); justify-self: center; }
     .new__day { grid-column: 1 / -1; width: min(82%, 22rem); justify-self: center; }
+    /* The slip takes its own room here, so the last boat sits close under the others. */
+    .new__day :global(.boat) { display: flex; flex-direction: column; padding-top: 0; }
+    .new__day .slip { order: -1; position: relative; z-index: 1; bottom: auto; left: auto; align-self: center; margin-bottom: -21%; }
+    .new__fleet li.new__day :global(.boat__words) { bottom: 1.1rem; height: auto; }
     .new__fleet li:nth-child(n) { translate: none; }
     .new__fleet :global(.boat__words) { font-size: 0.95rem; }
     .new__fleet li:is(:nth-child(2), :nth-child(3)) :global(.boat__words) { right: 17%; left: 17%; height: 34%; bottom: 3%; font-size: 0.875rem; }
