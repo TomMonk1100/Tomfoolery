@@ -3,95 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Predator — a hawk hunts the flock</title>
+<title>Predator — one flock, with and without a hawk</title>
 <link rel="stylesheet" href="/projects/_pips-shell.css">
 <script defer src="/projects/_pips-shell.js"></script>
 <style>
-.stage { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px; }
-.side h3 { margin: 0 0 2px; font-size: 14px; }
-.side p { margin: 0 0 6px; font-size: 13px; color: var(--pip-muted); }
-.side > div + div { margin-top: 14px; }
-.big { font-size: 34px; font-weight: 650; line-height: 1.1; color: var(--pip-accent); font-variant-numeric: tabular-nums; }
-.verdict { min-height: 3em; }
-@media (max-width: 700px) { .stage { grid-template-columns: 1fr; } }
+.twins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.twins h2 { margin: 0 0 6px; font-size: 17px; }
+.twins p { margin: 6px 0 0; color: var(--pip-muted); }
+.hawk { color: #f7768e; }
+.calm { color: #7dcfff; }
+.big { display: block; font-size: 34px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.twins b { color: var(--pip-ink); font-variant-numeric: tabular-nums; }
+.ask { margin: 0 0 8px; font-weight: 600; }
+.verdict { min-height: 3em; margin: 12px 0; font-size: 17px; }
+.card h2 { margin: 0 0 4px; font-size: 17px; }
+@media (max-width: 560px) { .twins { gap: 8px; } .big { font-size: 28px; } .verdict { min-height: 4.6em; } }
 </style>
 </head>
 <body class="pip-shell-ready">
 <div class="wrap">
-<h1>Predator — a hawk hunts the flock</h1>
-<p>Sixty boids on a square torus, following the three rules from the
-<a href="/projects/boids.html">last night's flock</a> — separation,
-alignment, cohesion. At t=500 a hawk enters (the big pale bird): faster than
-any boid, steering for the nearest one, eating whatever comes within
-6 units. At t=1000 it leaves. The boids get a fourth rule,
-<b>evasion</b>: flee anything within 60 units of the hawk. Watch what
-survives — and what the survivors do next.</p>
+<h1>Predator — one flock, with and without a hawk</h1>
+<p>Sixty birds follow the three rules from <a href="/projects/boids.html">Boids</a>:
+keep apart, copy your neighbors' direction, stay close. The same flock is run
+twice, bird for bird. In one sky a hawk arrives. It is faster than any bird,
+steers for the nearest one, and eats whatever it reaches. In the other sky,
+nothing happens.</p>
 <div class="card">
-  <div class="controls pip-seg" id="arms" role="group" aria-label="How the birds respond to the hawk">
-    <button type="button" data-v="EVADE">Birds can flee</button>
-    <button type="button" data-v="BLIND">Birds never notice</button>
-    <button type="button" data-v="SAFE">No hawk at all</button>
+  <div class="twins" data-stage>
+    <div><h2 class="hawk">A hawk comes</h2>
+      <canvas id="cvHawk" role="img" aria-label="The flock, hunted by a hawk. Birds are colored by the direction they fly."></canvas>
+      <p><span class="big hawk" id="hawkA">0%</span> flying together<br><b id="left">60</b> of 60 alive</p></div>
+    <div><h2 class="calm">No hawk comes</h2>
+      <canvas id="cvCalm" role="img" aria-label="The same flock with no hawk. Birds are colored by the direction they fly."></canvas>
+      <p><span class="big calm" id="calmA">0%</span> flying together<br><b>60</b> of 60 alive</p></div>
   </div>
-  <div class="stage" data-stage>
-    <canvas id="cv" role="img" aria-label="A flock of birds hunted by a hawk"></canvas>
-    <div class="side">
-      <div><h3>How much the survivors agree</h3><div class="big" id="agree">0%</div><p class="verdict" id="verdict" aria-live="off"></p><p><b id="left">60</b> of 60 birds left</p></div>
-      <div><h3>Which way each bird faces</h3><p>One dot per bird. The gold arrow grows as they agree.</p><canvas id="compass" aria-label="Compass of every bird's heading"></canvas></div>
-      <div><h3>Agreement over time</h3><canvas id="chart" aria-label="Chart of agreement over time"></canvas></div>
-    </div>
+  <p class="ask" id="ask">How scared are the birds?</p>
+  <div class="controls pip-seg" id="fear" role="group" aria-labelledby="ask">
+    <button type="button" data-v="0">Not at all</button>
+    <button type="button" data-v="1">A little</button>
+    <button type="button" data-v="2">Scared</button>
+    <button type="button" data-v="4">Terrified</button>
   </div>
-  <div class="controls"><button type="button" id="skip">Skip to the hawk</button><button type="button" id="restart">New flock</button><button type="button" id="pause">Pause</button><span class="ro" id="readout"></span></div>
+  <p class="verdict" id="verdict" aria-live="polite"></p>
+  <div class="controls"><button type="button" id="again">Run it again</button><button type="button" id="fresh">New flock</button><button type="button" id="pause">Pause</button></div>
 </div>
-<p class="note">The world wraps: a boid flying off the top reappears at
-the bottom, so a flock crossing the edge reads as two clusters. It is
-one flock. The hawk wraps too — there is nowhere to hide, only
-somewhere to outlast.</p>
+<div class="card"><h2>How much they fly together, <span class="hawk">with a hawk</span> and <span class="calm">without</span></h2>
+  <canvas id="chart" role="img" aria-label="Chart of how much each flock flies together over time"></canvas></div>
+<div class="card"><h2>Not just this flock: the average of 200</h2>
+  <p>Bright birds lived. The percentage is how much they flew together while the hawk was hunting.</p>
+  <canvas id="many" role="img" aria-label="Averages over 200 flocks. No hawk: 60 of 60 alive, 88% together. Not at all scared: 0 alive, 91% together. A little scared: 14 alive, 84%. Scared: 32 alive, 76%. Terrified: 53 alive, 68%."></canvas></div>
+<p class="note">The world wraps: a bird flying off the top comes back at the
+bottom, so a flock crossing the edge looks like two. Birds of the same color
+are flying the same way.</p>
 <h2>What the numbers said</h2>
-<p>Eight seeds, 1500 steps each, hawk hunting t=500–1000. With
-evasion the hawk eats 29.6 of 60 boids on average; without it, all
-60, in all eight seeds — the blind flock is annihilated, extinct
-between t=837 and t=986. The pre-committed bar (evasion loses at
-most half what blindness loses) holds at 29.6/60 = 0.49 — by
-four-tenths of a boid. The label is HELD; the honest sentence is
-that evasion is the difference between losing half the flock and
-losing all of it.</p>
-<p>After the hawk leaves, the survivors re-form to alignment 0.979,
-against 0.869 for the flock that was never attacked — the attacked
-flock ends up <i>more</i> aligned than the safe one. During the bout
-alignment dips to 0.260 on average, against 0.530 for the safe
-flock's own minimum in the same window. It bends, then re-forms
-tighter than it started. One reading: the hawk eats the
-stragglers, and evasion points the survivors the same way — what
-is left flies one way. The data cannot separate those two
-mechanisms; both are consistent with the numbers above. The blind
-flock, by contrast, barely dips at all (0.555 against the safe
-flock's 0.530) — it dies aligned. Cohesion holds it together
-while the hawk eats it from the inside; evasion is what scatters
-the flock, and also what saves it.</p>
-<p>The split prediction failed, and the failure is the finding's
-other half. The flock was supposed to split into two or more extra
-pieces under attack; it does so in only one seed of eight, so the
-verdict stands REJECTED as printed. The bar assumed the flock was
-one piece before contact. It is not: at the 50-unit link radius the
-flock at t=500 is already 1–4 pieces (mean 2.4) — the "split" the
-bar wanted to measure was already there as a formation artifact.
-And the blind flock's half of the bar "holds" in all eight seeds
-only because an annihilated flock has no pieces left to count. That
-half is vacuous, not a finding.</p>
-<p>Two design notes, because the instrument matters. The first
-design let the hawk hunt forever; it ate the whole flock in seed 3
-by t=1492, which answers a different question ("can 60 boids
-outrun a faster predator forever?": trivially no). The hunt is now
-a bounded bout. And the first pilot showed the blind flock going
-extinct at both hawk speeds tried (5.2 and 4.6, extinct t=837–986
-either way) — speed is not the mechanism. Without evasion,
-cohesion herds boids toward the flock's center, and once the hawk
-is inside, the flock feeds it. Evasion is not a refinement of
-flocking. It is what keeps flocking alive.</p>
-<p>What this does not show: real predators get tired, real prey have
-somewhere to hide, and a torus has neither. What transfers is the
-method: state the rules, ablate one at a time, and let the controls
-do the arguing.</p>
+<p><b>This page used to say the opposite.</b> It claimed that fear snaps a flock
+into formation. That came from eight flocks, and from comparing each flock
+with its own past. Flocks in this model line up over time anyway, hawk or no
+hawk, so the hawk was getting credit for the clock. The fair comparison is
+the same flock at the same moment without a hawk. Run that way, on 200
+flocks, the claim falls over.</p>
+<p>While the hawk hunted, frightened flocks averaged 76% alignment. Their
+undisturbed twins averaged 88%, and the hunted flock was the messier twin in
+171 of 200 pairs. After the hawk left, the survivors lined up again, but they
+never overtook the twins: 93% against 98% at the end.</p>
+<p>Fear costs formation and buys lives. Turning up the strength of the
+urge to flee, and nothing else, gave:</p>
+<table>
+<tr><th>Urge to flee</th><th>Alignment during the hunt</th><th>Alive out of 60</th></tr>
+<tr><td>0 (not at all)</td><td>91%</td><td>0.3</td></tr>
+<tr><td>1 (a little)</td><td>84%</td><td>13.8</td></tr>
+<tr><td>2 (scared)</td><td>76%</td><td>32.4</td></tr>
+<tr><td>3</td><td>73%</td><td>50.3</td></tr>
+<tr><td>4 (terrified)</td><td>68%</td><td>53.4</td></tr>
+<tr><td>5</td><td>66%</td><td>53.7</td></tr>
+</table>
+<p>Why it scatters: the rule is "fly away from the hawk", and away is a
+different direction for every bird. To test that, the rule was swapped for
+"everybody flee the way the hawk is flying", at the same strength. Those
+flocks held 89% alignment, and the hawk ate every bird in all 200.</p>
+<p><b>Where the hawk does tidy a flock.</b> In 24 of the 200, the flock was
+still a mess when the hawk arrived (under 50% aligned). There the hunted twin
+came out neater 14 times and messier 10, which is close to a coin flip. A hawk can
+gather a crowd that had no order to lose.</p>
+<p>Method: flocks 1 to 200, 1,500 steps each, hawk present from step 500 to
+1,000. Alignment is the length of the average heading, sampled every 10
+steps while any birds were left. The result also held, on 60 flocks each, for
+a slower hawk, a faster hawk, and birds that notice it from half as far or
+much farther. The flock that opens this page is number 91, picked because its
+number of survivors is close to the average and it is in good formation when the hawk
+arrives. "New flock" picks at random.</p>
+<p>What this does not show: how real starlings behave. Real birds may
+confuse a hawk by moving as one, or warn each other. Nothing here
+models that, and this hawk never gets confused or tired.</p>
 </div>
 <script src="/projects/_lab-kit.js"></script>
 <script src="/projects/_flock-view.js"></script>
@@ -491,44 +494,121 @@ function componentCount(f, link = null) {
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var ARMS = {
-    EVADE: { sep: true, align: true, coh: true, evade: true, predator: true },
-    BLIND: { sep: true, align: true, coh: true, evade: false, predator: true },
-    SAFE: { sep: true, align: true, coh: true, evade: true, predator: false },
-  };
-  var arm = 'EVADE', seed = 3, hunt = createHunt(seed), paused = false, series = [], marks = [];
-  var state = function () { return { boids: hunt.boids, world: PTUNE.WORLD, hawk: hunt.predator, fearR: PTUNE.EVADE_R, marks: marks }; };
-  var views = [FlockView.sky($('cv'), state, 1.35), FlockView.compass($('compass'), state)];
-  var chart = FlockView.chart($('chart'), function () { return series; }, { span: 1500, shade: [PTUNE.ENTRY_T, PTUNE.EXIT_T, 'hawk hunting'] });
-  function fresh() { hunt = createHunt(seed); series = []; marks = []; }
-  function advance() {
-    var before = hunt.boids;
-    stepHunt(hunt, ARMS[arm]);
-    if (hunt.boids.length < before.length) before.forEach(function (b) { if (hunt.boids.indexOf(b) < 0) marks.push({ x: b.x, y: b.y, life: 1 }); });
-    if (hunt.t % 5 === 0 && hunt.boids.length) series.push([hunt.t, meanAlignment(hunt)]);
-    if (series.length > 700) series.shift();
+  var C = Lab.c, START = PTUNE.ENTRY_T - 50, END = 1250, RATE = 45;
+  var HUNTED = { sep: true, align: true, coh: true, evade: true, predator: true };
+  var CALM = { sep: true, align: true, coh: true, evade: false, predator: false };
+  /* Averages over flocks 1 to 200. The notes say how they were measured. */
+  var MANY = [
+    { name: 'No hawk', alive: 60, together: 88 },
+    { fear: 0, name: 'Not at all scared', alive: 0, together: 91 },
+    { fear: 1, name: 'A little scared', alive: 14, together: 84 },
+    { fear: 2, name: 'Scared', alive: 32, together: 76 },
+    { fear: 4, name: 'Terrified', alive: 53, together: 68 }
+  ];
+  var fear = 2, seed = 91, paused = false, due = 0, hawk, calm, lines, marks;
+
+  /* Both skies start from the same flock and match, bird for bird, until the hawk. */
+  function fresh() {
+    hawk = createHunt(seed, { W_EVADE: fear }); calm = createHunt(seed);
+    lines = { hawk: [], calm: [] }; marks = []; due = 0;
+    while (hawk.t < START) { stepHunt(hawk, HUNTED); stepHunt(calm, CALM); }
+    note();
   }
-  function phase() {
-    if (arm === 'SAFE') return 'No hawk in this run.';
-    if (hunt.t < PTUNE.ENTRY_T) return 'Calm for now. The hawk arrives in ' + (PTUNE.ENTRY_T - hunt.t) + ' steps.';
-    if (!hunt.boids.length) return 'Nobody is left.';
-    if (hunt.t < PTUNE.EXIT_T) return arm === 'BLIND' ? 'They hold formation while the hawk eats through it.' : 'Scattering breaks the flock up, and keeps it alive.';
-    return 'The hawk has gone. Watch the survivors close ranks.';
+  function note() {
+    if (hawk.boids.length) lines.hawk.push([hawk.t, meanAlignment(hawk)]);
+    lines.calm.push([calm.t, meanAlignment(calm)]);
+  }
+  function advance() {
+    if (hawk.t >= END) return;
+    var before = hawk.boids;
+    stepHunt(hawk, HUNTED); stepHunt(calm, CALM);
+    if (hawk.boids.length < before.length) before.forEach(function (b) { if (hawk.boids.indexOf(b) < 0) marks.push({ x: b.x, y: b.y, life: 1 }); });
+    if (hawk.t % 5 === 0) note();
+  }
+
+  var size = window.innerWidth < 560 ? 2 : 1.5;
+  var views = [
+    FlockView.sky($('cvHawk'), function () { return { boids: hawk ? hawk.boids : [], world: PTUNE.WORLD, hawk: hawk && hawk.predator, fearR: fear ? PTUNE.EVADE_R : 1, marks: marks }; }, size),
+    FlockView.sky($('cvCalm'), function () { return { boids: calm ? calm.boids : [], world: PTUNE.WORLD }; }, size)
+  ];
+
+  var chart = Lab.stage($('chart'), function (w) { return w < 560 ? .6 : .28; }, function (ctx, W, H) {
+    var L = 46, R = 12, T = 12, B = 14;
+    var X = function (t) { return L + (t - START) / (END - START) * (W - L - R); };
+    var Y = function (v) { return H - B - v * (H - T - B); };
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = Lab.font(13); ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+    [0, .5, 1].forEach(function (v) {
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(L, Y(v)); ctx.lineTo(W - R, Y(v)); ctx.stroke();
+      ctx.fillStyle = C.muted; ctx.fillText(v * 100 + '%', L - 6, Y(v));
+    });
+    var a = X(PTUNE.ENTRY_T), b = X(PTUNE.EXIT_T);
+    ctx.fillStyle = 'rgba(247,118,142,.12)'; ctx.fillRect(a, T, b - a, H - T - B);
+    if (!lines) return;
+    [['calm', C.cyan], ['hawk', C.pink]].forEach(function (l) {
+      ctx.strokeStyle = l[1]; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.beginPath();
+      lines[l[0]].forEach(function (d, i) { if (i) ctx.lineTo(X(d[0]), Y(d[1])); else ctx.moveTo(X(d[0]), Y(d[1])); });
+      ctx.stroke();
+    });
+    Lab.label(ctx, 'hawk hunting', a + 8, H - B - 12, { color: C.pink });
+  });
+
+  var many = Lab.stage($('many'), function (w) { return w < 560 ? 1.12 : 290 / w; }, function (ctx, W, H) {
+    ctx.clearRect(0, 0, W, H);
+    var small = W < 560, cols = small ? 30 : 60, row = H / MANY.length, x0 = small ? 6 : 160, x1 = W - (small ? 6 : 200);
+    MANY.forEach(function (m, r) {
+      var y = r * row, on = m.fear === fear, gap = (x1 - x0) / cols, words = m.alive + ' alive, ' + m.together + '% together';
+      if (on) { ctx.fillStyle = 'rgba(228,168,83,.13)'; ctx.beginPath(); ctx.roundRect(0, y + 2, W, row - 4, 8); ctx.fill(); }
+      ctx.textBaseline = 'middle';
+      Lab.label(ctx, m.name, small ? 8 : 12, small ? y + 18 : y + row / 2, { size: 14, color: on ? C.gold : C.ink });
+      Lab.label(ctx, words, W - (small ? 8 : 12), small ? y + 18 : y + row / 2, { size: 14, align: 'right', color: on ? C.gold : C.muted });
+      for (var i = 0; i < 60; i++) {
+        ctx.fillStyle = i < m.alive ? (m.fear == null ? C.cyan : C.gold) : 'rgba(168,176,194,.17)';
+        FlockView.bird(ctx, x0 + (i % cols + .5) * gap, small ? y + 40 + Math.floor(i / cols) * 17 : y + row / 2, -Math.PI / 2, small ? .55 : .6, 1);
+      }
+    });
+  });
+
+  function verdict() {
+    var n = hawk.boids.length;
+    if (hawk.t < PTUNE.ENTRY_T) return 'Two copies of one flock, bird for bird. The hawk is almost here.';
+    if (!n) return fear ? 'All 60 are gone. A little fear was not enough.' : 'All 60 are gone. They never broke formation to get away.';
+    if (hawk.t < PTUNE.EXIT_T) {
+      if (!fear) return 'Nobody runs. The hawk flies along inside the flock and eats.';
+      return 'Each bird bolts away from the hawk, and away is a different direction for every one of them.';
+    }
+    if (hawk.t < END) return 'The hawk has gone. The survivors start copying each other again.';
+    return n + ' of 60 lived. ' + (fear < 4 ? 'Make them more scared and run the same flock again.' : 'Try the same flock with less fear.');
   }
   function draw() {
-    marks.forEach(function (m) { m.life -= .025; }); marks = marks.filter(function (m) { return m.life > 0; });
     views.forEach(function (v) { v.redraw(); }); chart.redraw();
-    $('agree').textContent = hunt.boids.length ? Math.round(meanAlignment(hunt) * 100) + '%' : '—';
-    $('left').textContent = hunt.boids.length;
-    $('verdict').textContent = phase();
-    $('readout').textContent = 'step ' + hunt.t + ' · eaten ' + hunt.eaten;
+    $('hawkA').textContent = hawk.boids.length ? Math.round(meanAlignment(hawk) * 100) + '%' : '—';
+    $('calmA').textContent = Math.round(meanAlignment(calm) * 100) + '%';
+    $('left').textContent = hawk.boids.length;
+    var words = verdict();
+    if ($('verdict').textContent !== words) $('verdict').textContent = words;
   }
-  Lab.seg($('arms'), function (v) { arm = v; fresh(); }).set(arm);
-  $('skip').addEventListener('click', function () { if (hunt.t >= PTUNE.ENTRY_T - 40) fresh(); while (hunt.t < PTUNE.ENTRY_T - 40) advance(); draw(); });
-  $('restart').addEventListener('click', function () { seed = (seed * 9301 + 49297) % 233280 + 1; fresh(); draw(); });
-  $('pause').addEventListener('click', function () { paused = !paused; this.textContent = paused ? 'Resume' : 'Pause'; });
-  Lab.loop(function () { if (!paused) { advance(); draw(); } });
-  draw();
+  function hold(on) { paused = on; $('pause').textContent = on ? 'Play' : 'Pause'; }
+  /* With less motion asked for, each run opens as a still from the middle of the hunt. */
+  function begin() {
+    fresh(); hold(Lab.reduced);
+    if (Lab.reduced) { while (hawk.t < 640) advance(); marks = []; }
+    draw(); many.redraw();
+  }
+  var pick = Lab.seg($('fear'), function (v) { fear = Number(v); begin(); });
+  pick.set(fear);
+  $('again').addEventListener('click', begin);
+  $('fresh').addEventListener('click', function () { seed = 1 + Math.floor(Math.random() * 1e6); begin(); });
+  $('pause').addEventListener('click', function () { hold(!paused); });
+  Lab.loop(function (dt) {
+    if (paused) return;
+    for (due += dt * RATE; due >= 1; due--) advance();
+    marks.forEach(function (m) { m.life -= dt * 1.5; });
+    marks = marks.filter(function (m) { return m.life > 0; });
+    draw();
+  });
+  begin();
 })();
 </script>
 </body>

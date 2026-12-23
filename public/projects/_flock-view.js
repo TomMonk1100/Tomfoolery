@@ -113,5 +113,5 @@
       ctx.fillStyle = C.muted; ctx.fillText('time', L, H - 8);
     });
   }
-  window.FlockView = { sky, compass, chart };
+  window.FlockView = { sky, compass, chart, bird };
 })();
