@@ -298,9 +298,11 @@ function nearestRow(r0) {
 
 function regimeText(r0) {
   var row = nearestRow(r0);
-  if (r0 < 1) return 'Below 1: every case replaces itself less than once, in any world. Watch the spark die. (Nearest sweep point R₀ = ' + row.R0.toFixed(1) + ': measured final size ' + row.meanFinalSize.toFixed(4) + '.)';
-  if (r0 < 2) return 'Between the two thresholds: well-mixed theory promises z = ' + row.theory.toFixed(3) + ', but on the grid only ' + Math.round(row.takeoffFrac * 100) + '% of outbreaks took off and the measured final size was ' + row.meanFinalSize.toFixed(4) + '. The fire starves on its own ash.';
-  return 'Past the grid’s threshold: the wave runs. At the nearest sweep point (R₀ = ' + row.R0.toFixed(1) + ') the measured final size was ' + row.meanFinalSize.toFixed(4) + ', against theory ' + row.theory.toFixed(4) + '.';
+  var caught = Math.round(row.meanFinalSize * 100);
+  var share = caught < 1 ? 'fewer than 1 in 100' : 'about ' + caught + ' in 100';
+  if (r0 < 1) return 'Each sick house passes it to less than one other, so it dies out. In my test runs ' + share + ' houses caught it.';
+  if (r0 < 2) return 'On a street you only meet your neighbors, so it often fizzles. In my test runs near this setting ' + share + ' houses caught it on average.';
+  return 'Catching enough to sweep the town. In my test runs near this setting ' + share + ' houses caught it.';
 }
 
 function startSim() {

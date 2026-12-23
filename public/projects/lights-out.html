@@ -216,7 +216,7 @@ function newBoard() {
   board = applyPresses(n, board, p);
   moves = 0; solMarks = null;
   render();
-  say('new board dealt by applying ' + p.reduce((s, v) => s + v, 0) + ' random presses to the dark board — solvable by construction.', false);
+  say('New board. This one can always be cleared.', false);
 }
 function facts() {
   let rows = '<tr><th class="l">size</th><th>cells</th><th>rank</th><th>nullity</th><th>solvable fraction</th><th>solutions per solvable board</th></tr>';
@@ -234,24 +234,24 @@ function quiet() {
 }
 $('size').addEventListener('change', () => { n = +$('size').value; board = new Array(n * n).fill(0); moves = 0; solMarks = null; render(); quiet(); say('', false); });
 $('newBoard').addEventListener('click', newBoard);
-$('clearBoard').addEventListener('click', () => { clearInterval(timer); board = new Array(n * n).fill(0); moves = 0; solMarks = null; render(); say('board cleared. light cells by clicking — or deal a guaranteed-solvable one.', false); });
+$('clearBoard').addEventListener('click', () => { clearInterval(timer); board = new Array(n * n).fill(0); moves = 0; solMarks = null; render(); say('All dark. Click windows to light them, or start a new board.', false); });
 $('solveBtn').addEventListener('click', () => {
   clearInterval(timer);
   const sol = solve(n, board);
   if (sol === null) {
     solMarks = null; render();
-    say('this board is UNSOLVABLE. the GF(2) system A x = b is inconsistent — no sequence of presses turns it off. that is a fact about the board, not about you.', true);
+    say('This board can’t be solved. No set of presses turns it all off, and that is the board’s fault, not yours.', true);
     return;
   }
   const count = Math.pow(2, rankNullity(n).nullity);
   const presses = sol.map((v, i) => v ? i : -1).filter(i => i >= 0);
-  say('solvable — ' + count + ' solution' + (count === 1 ? '' : 's') + ' exist' + (count === 1 ? 's' : '') + ' (2 raised to the nullity). playing one of them: ' + presses.length + ' presses, outlined in green.', false);
+  say('Watch the green squares. ' + presses.length + (presses.length === 1 ? ' press clears it.' : ' presses clear it.'), false);
   solMarks = new Array(n * n).fill(0); render();
   let k = 0;
   timer = setInterval(() => {
     if (k >= presses.length) {
       clearInterval(timer);
-      if (board.every(v => v === 0)) say('done — all dark. that was one of the ' + count + ' solutions.', false);
+      if (board.every(v => v === 0)) say(count === 1 ? 'Done. Everyone is asleep.' : 'Done. Everyone is asleep. That was one of ' + count + ' ways to do it.', false);
       return;
     }
     const i = presses[k++];
@@ -262,10 +262,10 @@ $('solveBtn').addEventListener('click', () => {
   }, 260);
 });
 $('stuckBtn').addEventListener('click', () => {
-  if (board.every(v => v === 0)) { say('nothing lit — you are the opposite of stuck.', false); return; }
+  if (board.every(v => v === 0)) { say('Nothing is lit. You are the opposite of stuck.', false); return; }
   const sol = solve(n, board);
-  if (sol === null) say('yes — stuck for good. this board is unsolvable: no press sequence clears it, and the algebra knew before you started.', true);
-  else say('not stuck. this board is solvable in ' + sol.reduce((s, v) => s + v, 0) + ' presses (one shortest-form solution the solver found; others exist if nullity > 0). hit "solve" to watch it.', false);
+  if (sol === null) say('Yes, stuck for good. No set of presses clears this one.', true);
+  else say('Not stuck. It can be cleared in ' + sol.reduce((s, v) => s + v, 0) + ' presses. Press Solve to watch.', false);
 });
 $('quietBtn').addEventListener('click', () => {
   const basis = nullspaceBasis(n);

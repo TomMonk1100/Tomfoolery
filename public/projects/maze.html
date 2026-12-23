@@ -304,11 +304,9 @@ function verify() {
   const p = passageCount(maze);
   const r = reachableCount(maze);
   const okP = p === cells - 1, okR = r === cells;
-  $('verify').innerHTML =
-    'verify: passages counted = ' + p + ' · cells − 1 = ' + (cells - 1) + ' · ' +
-    (okP ? 'equal ✓' : '<span class="bad">NOT EQUAL ✗</span>') +
-    ' &nbsp;|&nbsp; cells reachable from entrance = ' + r + ' / ' + cells + ' · ' +
-    (okR ? 'all reachable ✓ — this maze is perfect: exactly one route between any two cells' : '<span class="bad">UNREACHABLE CELLS ✗</span>');
+  $('verify').innerHTML = okP && okR
+    ? 'Checked: all ' + cells + ' squares can be reached, and there is exactly one route between any two.'
+    : '<span class="bad">Something is wrong with this maze: ' + r + ' of ' + cells + ' squares can be reached.</span>';
 }
 
 function build() {
