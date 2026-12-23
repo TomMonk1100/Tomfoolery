@@ -349,6 +349,9 @@ const pip = room.spots.home;
     .room-pan::-webkit-scrollbar { display: none; }
     .room { position: relative; left: 0; --rw: max(177.8cqh, 100cqw); top: calc((100cqh - var(--rw) * 0.5625) * 0.56); }
     .station__plate { font-size: 1rem; }
+    /* Clear of the leaves on Pip's head. */
+    .station[data-station="critical"] .station__plate { bottom: 51%; }
+    .station[data-station="bench"] .station__plate { bottom: 45%; }
     .bubble { max-width: min(20.5rem, 86cqw); font-size: 1rem; }
     .folio {
       top: auto; right: 0.5rem; bottom: calc(0.5rem + var(--under, 0px)); left: 0.5rem; width: auto; max-height: 56cqh;

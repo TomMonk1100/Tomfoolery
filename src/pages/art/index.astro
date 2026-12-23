@@ -26,8 +26,8 @@ const sketches = await Promise.all(
 const cut = (name: string) => `/images/cutouts/snoopy-${name}.webp`;
 const PARADE = [
   { src: cut('star-bouquet'), width: 724, height: 820, x: 0.085, y: 0.905, w: 0.135, tilt: -3, open: 16 },
-  { src: cut('scooter'), width: 707, height: 900, x: 0.262, y: 0.93, w: 0.15, tilt: 2, open: 23, phone: [0.63, 0.86, 0.13] },
-  { src: cut('strawberry'), width: 798, height: 900, x: 0.44, y: 0.905, w: 0.145, tilt: -2, open: 6, phone: [0.735, 0.985, 0.185] },
+  { src: cut('scooter'), width: 707, height: 900, x: 0.262, y: 0.93, w: 0.15, tilt: 2, open: 23, phone: [0.65, 0.86, 0.115] },
+  { src: cut('strawberry'), width: 798, height: 900, x: 0.44, y: 0.905, w: 0.145, tilt: -2, open: 6, phone: [0.76, 0.985, 0.17] },
   { src: cut('golfer'), width: 627, height: 820, x: 0.60, y: 0.935, w: 0.125, tilt: 3, open: 25 },
   { src: cut('for-you'), width: 732, height: 820, x: 0.755, y: 0.905, w: 0.12, tilt: -2, open: 22, phone: [0.905, 0.955, 0.12] },
   { src: cut('orange-hat'), width: 441, height: 656, x: 0.905, y: 0.93, w: 0.088, tilt: 4, open: 4 },
@@ -80,10 +80,10 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
       ]}
       x={0.045}
       w={0.91}
-      y={0.198}
-      yPhone={0.165}
+      y={0.14}
+      yPhone={0.145}
       rise={0.8}
-      risePhone={0.8}
+      risePhone={0.825}
       height="full"
     >
       <Fragment slot="ground">

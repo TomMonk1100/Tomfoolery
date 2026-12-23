@@ -65,7 +65,8 @@ function chart(file: StarFile): { stars: Star[]; byDay: Map<number, Star[]>; yea
     /* Before November 2010 Twitter kept the day and not the time. Those stars
        go anywhere in their night. */
     const height = hour > 0 ? (hour + (a - 0.5) * 0.4) / 24 : a;
-    const x = (year + (dayNumber({ m, d }) - 0.5) / DAYS_IN_YEAR) / years + (b - 0.5) * 0.0018;
+    /* A few stray sideways, so a stretch of busy weeks has no hard edge. */
+    const x = (year + (dayNumber({ m, d }) - 0.5) / DAYS_IN_YEAR) / years + (b - 0.5) * 0.0018 + (roll(i, 4) * 2 - 1) ** 5 * 0.03;
     const star: Star = {
       x,
       y: Math.min(1, Math.max(0, height)),
@@ -88,9 +89,9 @@ function chart(file: StarFile): { stars: Star[]; byDay: Map<number, Star[]>; yea
   return { stars, byDay, years };
 }
 
-/** A box blur, across then down. */
-function soften(from: Float32Array, w: number, h: number, r: number): Float32Array<ArrayBuffer> {
-  const pass = (a: Float32Array, n: number, lines: number, step: number, next: number) => {
+/** A box blur, r across and then `down` down. */
+function soften(from: Float32Array, w: number, h: number, r: number, down = r): Float32Array<ArrayBuffer> {
+  const pass = (a: Float32Array, n: number, lines: number, step: number, next: number, r: number) => {
     const out = new Float32Array(a.length);
     for (let l = 0; l < lines; l += 1) {
       let sum = 0;
@@ -102,7 +103,7 @@ function soften(from: Float32Array, w: number, h: number, r: number): Float32Arr
     }
     return out;
   };
-  return pass(pass(from, w, h, 1, w), h, w, w, 1);
+  return pass(pass(from, w, h, 1, w, r), h, w, w, 1, down);
 }
 
 let loaded: Promise<ReturnType<typeof chart>> | undefined;
@@ -168,6 +169,8 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     let crowd: Float32Array<ArrayBuffer> = new Float32Array(hw * hh);
     for (const s of sky.stars) crowd[Math.min(hh - 1, Math.floor((py(s) / H) * hh)) * hw + Math.min(hw - 1, Math.floor((px(s) / W) * hw))] += 1;
     for (const r of [5, 3, 4]) crowd = soften(crowd, hw, hh, Math.max(2, Math.round((r * hw) / 200)));
+    /* The tweets all but stop one week in 2013. Spread sideways, the light fades out there instead of ending in a line. */
+    for (const r of [11, 8]) crowd = soften(crowd, hw, hh, Math.max(2, Math.round((r * hw) / 200)), 1);
     const most = [...crowd].sort((p, q) => p - q)[Math.floor(crowd.length * 0.985)] || 1;
     const g = haze.getContext('2d')!;
     const im = g.createImageData(hw, hh);
