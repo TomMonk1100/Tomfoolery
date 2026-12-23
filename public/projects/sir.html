@@ -45,13 +45,13 @@
   <p>Every cell is susceptible, infected, or recovered. An infected cell tries to pass it to each of its four neighbours with probability &beta; (&beta; is the chance per neighbour per step) for exactly 4 steps, then recovers and is immune. The dial is <b>R&#8320;</b> — the expected number of new cases one case makes in a fully susceptible population. On this grid R&#8320; = 4 &middot; (1 &minus; (1 &minus; &beta;)<sup>4</sup>), exactly; the slider sets R&#8320; and the core derives &beta;. Nothing else is tuned. Whether the spark becomes a fire is up to the arithmetic.</p>
 
   <div class="card">
-    <canvas id="cv" width="480" height="480" class="is-square" data-stage></canvas>
-    <canvas id="cvSpark" width="480" height="72" style="margin-top:8px;"></canvas>
+    <canvas id="cv" width="480" height="480" class="is-square" data-stage role="img" aria-label="A town seen from above at night. Each house is one person. Lit windows are sick, violet roofs have got better, dark houses have not caught it."></canvas>
+    <canvas id="cvSpark" width="480" height="72" data-stage role="img" aria-label="How many are sick at once, step by step."></canvas>
     <div class="ctl"><span>R&#8320;</span><input type="range" id="inR0" min="0.2" max="3.6" step="0.05" value="2.6"><span id="r0Val">2.60</span><button id="btnNew">New outbreak</button><button id="btnPause">Pause</button></div>
     <div class="ro" id="roStats"></div>
     <div class="regime" id="roRegime"></div>
   </div>
-  <p style="color:#a8b0c2;font-size:13px;">Bright squares are sick, violet ones have recovered, and the faint dots have not caught it yet. The rings show who caught it when. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbours, so the demo starves a little sooner. That difference is stated, not hidden.</p>
+  <p style="color:#a8b0c2;font-size:13px;">Every house is one cell of the grid. Lit houses are sick, violet ones have recovered, and dark ones have not caught it yet. The violet bands show who caught it when. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbours, so the demo starves a little sooner. That difference is stated, not hidden.</p>
 
   <h2>One number crossing one</h2>
   <p>The <a href="/projects/grand-unified" target="_top" style="color:#7aa2f7;">grand unified theory</a> says every piece I make is the same machine — a simple rule, a dial, and a flip. This is the piece where the flip matters most outside the page. Below the threshold, every chain of infection is a story that ends: each case replaces itself less than once, and the outbreak fizzles no matter how it starts. Above it, a finite fraction of the whole population is reached — not because anyone got more contagious, but because the arithmetic of replacement tipped past one-for-one. The difference between a spark and a fire is not a different spark. It is one number crossing one line.</p>
@@ -315,33 +315,116 @@ function startSim() {
 
 // The step each person caught it on, so the wave leaves rings behind it.
 var when = null, whenFor = null;
-var town = Lab.stage(cv, 1, function (x, W, H) {
+var calm = Lab.reduced, motes = [], lit = [], clock = 0;
+var BAND = 46, layer = document.createElement('canvas'), lx = layer.getContext('2d'), shownState = null, shownFor = null, cellPx = 0, sprites = {};
+
+/* One house, drawn once per look and then stamped. */
+function house(key, roof, wall, pane) {
+  var h = sprites[key];
+  if (h) return h;
+  h = document.createElement('canvas'); h.width = h.height = 32;
+  var g = h.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(8, 27, 22, 4);
+  g.fillStyle = wall; g.fillRect(6, 14, 20, 15);
+  g.fillStyle = roof; g.beginPath(); g.moveTo(1, 16); g.lineTo(16, 2); g.lineTo(31, 16); g.closePath(); g.fill();
+  g.fillStyle = pane; g.fillRect(11, 17, 10, 8);
+  return (sprites[key] = h);
+}
+var WELL = ['#46557c', '#3f4d70', '#4d5a86'];
+function spriteFor(i) {
+  var s = sim.grid[i];
+  if (s === 0) { var k = (i * 7 + (i / GN | 0) * 3) % 3; return house('s' + k, WELL[k], '#262e49', '#171d33'); }
+  if (s === 1) return house('i', '#ff9e4a', '#ffd98a', '#fffdf2');
+  var age = Math.round(Math.min(1, (when[i] || 0) / 110) * 7);
+  return house('r' + age, Lab.ramp(.16 + .46 * age / 7), '#2f2750', '#8d7bb8');
+}
+function at(i, cell) { return [(i % GN + .5) * cell, BAND + (Math.floor(i / GN) + .5) * cell]; }
+/* Only the houses that changed are painted again. */
+function paintLayer(W) {
+  var cell = W / GN, dpr = Math.min(window.devicePixelRatio || 1, 2), all = cellPx !== cell || shownFor !== sim;
+  if (all) {
+    layer.width = layer.height = Math.round(W * dpr); lx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lx.fillStyle = '#0f1322'; lx.fillRect(0, 0, W, W);
+    shownState = new Int8Array(GN * GN).fill(-1); shownFor = sim; cellPx = cell; lit = [];
+  }
+  var changed = false;
+  for (var i = 0; i < GN * GN; i++) {
+    if (shownState[i] === sim.grid[i]) continue;
+    shownState[i] = sim.grid[i]; changed = true;
+    var x0 = (i % GN) * cell, y0 = Math.floor(i / GN) * cell;
+    lx.fillStyle = '#0f1322'; lx.fillRect(x0, y0, cell, cell);
+    lx.drawImage(spriteFor(i), x0 + cell * .02, y0 + cell * .02, cell * .96, cell * .96);
+  }
+  if (changed) lit = sim.infected.slice();
+}
+var town = Lab.stage(cv, function (w) { return (w + BAND) / w; }, function (x, W, H) {
   Lab.ink(x, W, H);
   if (!sim) return;
-  var cell = W / GN, lit = [];
-  for (var y = 0; y < GN; y++) for (var c = 0; c < GN; c++) {
-    var i = y * GN + c, s = sim.grid[i], px = (c + .5) * cell, py = (y + .5) * cell;
-    if (s === 0) { x.fillStyle = 'rgba(150,165,225,.2)'; x.fillRect(px - cell * .16, py - cell * .16, cell * .32, cell * .32); continue; }
-    if (s === 1) { lit.push([px, py]); continue; }
-    x.fillStyle = Lab.ramp(.1 + .52 * Math.min(1, (when[i] || 0) / 110)); x.fillRect(px - cell * .43, py - cell * .43, cell * .86, cell * .86);
-  }
-  lit.forEach(function (p) { Lab.glow(x, p[0], p[1], cell * 2.1, '245,176,90', .8); });
-  x.fillStyle = '#fff3d6'; lit.forEach(function (p) { x.fillRect(p[0] - cell * .36, p[1] - cell * .36, cell * .72, cell * .72); });
+  var cell = W / GN, now = performance.now();
+  paintLayer(W);
+  x.drawImage(layer, 0, BAND, W, W);
+  // lamplight from every sick house
+  x.save(); x.beginPath(); x.rect(0, BAND, W, W); x.clip(); x.globalCompositeOperation = 'lighter';
+  lit.forEach(function (i) { var p = at(i, cell); Lab.glow(x, p[0], p[1], cell * 2, '245,160,70', calm ? .34 : .3 + .08 * Math.sin(clock * 6 + i)); });
+  x.restore();
+  // the catching itself: a spark hops from one house to the next
+  motes = motes.filter(function (m) { return now - m.t0 < 460; });
+  motes.forEach(function (m) {
+    var f = (now - m.t0) / 460, a = at(m.from, cell), b = at(m.to, cell);
+    if (f < .65) {
+      var u = f / .65, mx = a[0] + (b[0] - a[0]) * u, my = a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * cell * 1.4;
+      Lab.glow(x, mx, my, Math.max(6, cell * 1.3), '255,235,170', 1);
+    } else {
+      var v = (f - .65) / .35;
+      x.strokeStyle = 'rgba(255,233,170,' + (1 - v).toFixed(2) + ')'; x.lineWidth = 1.5;
+      x.beginPath(); x.arc(b[0], b[1], cell * (.5 + v * 1.3), 0, 7); x.stroke();
+    }
+  });
+  // the key, in words, with a running count
+  var c = SirCore.counts(sim), each = W / 3;
+  x.fillStyle = 'rgba(8,10,18,.6)'; x.fillRect(0, 0, W, BAND);
+  [[house('s0', WELL[0], '#262e49', '#171d33'), 'not yet', c.S, '#c3cbe0'],
+   [house('i', '#ff9e4a', '#ffd98a', '#fffdf2'), 'sick', c.I, '#ffd98a'],
+   [house('r3', Lab.ramp(.36), '#2f2750', '#8d7bb8'), 'got better', c.R, '#c9b6f0']].forEach(function (k, n) {
+    var left = n * each + Math.max(6, each / 2 - 56);
+    if (n === 1) Lab.glow(x, left + 13, BAND / 2, 22, '245,160,70', .7);
+    x.drawImage(k[0], left, BAND / 2 - 13, 26, 26);
+    x.textAlign = 'left'; x.fillStyle = k[3];
+    x.font = Lab.font(13, 600); x.fillText(k[1], left + 32, BAND / 2 - 4);
+    x.font = Lab.font(15, 700); x.fillText(k[2].toLocaleString('en-US'), left + 32, BAND / 2 + 14);
+  });
 });
 function drawGrid() {
-  if (whenFor !== sim) { when = new Uint16Array(GN * GN); whenFor = sim; }
+  if (whenFor !== sim) { when = new Uint16Array(GN * GN); whenFor = sim; motes = []; }
   for (var i = 0; i < when.length; i++) if (sim.grid[i] && !when[i]) when[i] = sim.stepCount + 1;
   town.redraw();
 }
-var curve = Lab.stage(spark, .15, function (x, W, H) {
+var curve = Lab.stage(spark, function (w) { return w < 500 ? .26 : .17; }, function (x, W, H) {
   Lab.ink(x, W, H);
+  Lab.label(x, 'how many are sick at once', 12, 19, { size: 13, color: Lab.c.muted });
   if (iHist.length < 2) return;
-  var top = Math.max(10, Math.max.apply(null, iHist)), X = function (i) { return i / (iHist.length - 1) * W; }, Y = function (v) { return H - 4 - v / top * (H - 26); };
+  var top = Math.max(10, Math.max.apply(null, iHist)), X = function (i) { return i / (iHist.length - 1) * (W - 6); }, Y = function (v) { return H - 4 - v / top * (H - 32); };
   var g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, Lab.ramp(.8, .9)); g.addColorStop(1, Lab.ramp(.4, .15));
-  x.beginPath(); x.moveTo(0, H); iHist.forEach(function (v, i) { x.lineTo(X(i), Y(v)); }); x.lineTo(W, H); x.fillStyle = g; x.fill();
-  Lab.label(x, 'sick at once', 12, 18, { size: 12, color: Lab.c.muted });
+  x.beginPath(); x.moveTo(0, H); iHist.forEach(function (v, i) { x.lineTo(X(i), Y(v)); }); x.lineTo(W - 6, H); x.fillStyle = g; x.fill();
+  x.beginPath(); iHist.forEach(function (v, i) { x[i ? 'lineTo' : 'moveTo'](X(i), Y(v)); }); x.strokeStyle = '#ffd98a'; x.lineWidth = 2; x.stroke();
+  Lab.glow(x, W - 6, Y(iHist[iHist.length - 1]), 9, '245,180,90', 1);
 });
 function drawSpark() { curve.redraw(); }
+
+/* One step of the outbreak, remembering who passed it to whom for the picture. */
+function advance() {
+  var before = sim.grid.slice();
+  SirCore.stepSim(sim);
+  iHist.push(sim.infected.length);
+  if (!calm) {
+    var t0 = performance.now();
+    sim.infected.forEach(function (i) {
+      if (before[i] !== 0 || motes.length > 70) return;
+      var x = i % GN, near = [x > 0 ? i - 1 : -1, x < GN - 1 ? i + 1 : -1, i - GN, i + GN].filter(function (n) { return before[n] === 1; });
+      if (near.length) motes.push({ from: near[i % near.length], to: i, t0: t0 + (i % 5) * 14 });
+    });
+  }
+}
 
 function stats() {
   var c = SirCore.counts(sim);
@@ -354,18 +437,29 @@ function stats() {
   }
 }
 
+var seen = true, lastDraw = 0;
+new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; }).observe(cv);
 function frame(ts) {
-  if (running && sim && sim.infected.length > 0 && ts - lastStep > 90) {
-    lastStep = ts;
-    SirCore.stepSim(sim);
-    iHist.push(sim.infected.length);
-    drawGrid(); drawSpark(); stats();
+  if (seen && !document.hidden) {
+    if (running && sim && sim.infected.length > 0 && ts - lastStep > 90) {
+      lastStep = ts;
+      advance();
+      drawGrid(); drawSpark(); stats(); lastDraw = ts;
+    } else if (!calm && ts - lastDraw > 32 && (motes.length || (running && lit.length))) {
+      lastDraw = ts; clock = ts / 1000; town.redraw();
+    }
   }
   requestAnimationFrame(frame);
 }
+// With less motion asked for, show the wave caught part way; Play carries it on.
+function settle() {
+  if (!calm || running) return;
+  while (sim.infected.length > 0 && sim.stepCount < 40) advance();
+  drawGrid(); drawSpark();
+}
 
-document.getElementById('inR0').addEventListener('input', function () { seedCounter++; startSim(); stats(); });
-document.getElementById('btnNew').addEventListener('click', function () { seedCounter = (seedCounter * 1103515245 + 12345) % 2147483648; startSim(); stats(); });
+document.getElementById('inR0').addEventListener('input', function () { seedCounter++; startSim(); settle(); stats(); });
+document.getElementById('btnNew').addEventListener('click', function () { seedCounter = (seedCounter * 1103515245 + 12345) % 2147483648; startSim(); settle(); stats(); });
 document.getElementById('btnPause').addEventListener('click', function (e) { running = !running; e.target.textContent = running ? 'Pause' : 'Play'; });
 
 // ---------- measured chart ----------
@@ -418,7 +512,9 @@ function drawChart() {
   });
 }
 
+if (calm) { running = false; document.getElementById('btnPause').textContent = 'Play'; }
 startSim();
+settle();
 stats();
 drawChart();
 requestAnimationFrame(frame);
