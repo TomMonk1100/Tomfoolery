@@ -111,6 +111,11 @@ const ORDERS = [
 
 <style>
   .pour {
+    /* A long hold pours milk; it must never select the page. */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
     display: grid;
     grid-template-areas: "words" "station" "bench";
     gap: 1.8rem clamp(2rem, 4vw, 4rem);
