@@ -18,7 +18,7 @@
       prompt: 'Switch off one habit at a time and see what the flock loses.',
     },
     predator: {
-      prompt: 'Skip to the hawk, then compare it with birds that never notice.',
+      prompt: 'Change how scared the birds are. Watch who stays in formation, and who stays alive.',
     },
     shuffle: {
       prompt: 'Shuffle once, then shuffle to seven. Watch how much of the old order is left.',
