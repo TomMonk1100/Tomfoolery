@@ -3,8 +3,12 @@
  *
  * It opens by growing out of the thing you pressed (a cup, a drawing) and
  * goes back into it when it closes, where the browser supports view
- * transitions. Arrow keys, Home, End, Escape and swipes all work.
+ * transitions. Arrow keys, Home, End, Escape and Back all work. The picture
+ * follows a finger or a dragging mouse: sideways for the next one, down to
+ * put it away.
  */
+import { backCloses } from './back-closes';
+
 export interface ViewerItem {
   readonly src: string;
   readonly alt: string;
@@ -30,6 +34,8 @@ export interface Viewer {
 }
 
 const MORPH = 'viewer-picture';
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function inView(el: HTMLElement): boolean {
   const box = el.getBoundingClientRect();
@@ -38,8 +44,7 @@ function inView(el: HTMLElement): boolean {
 
 /** Run a DOM change as an in-page transition from one element to another. */
 function morph(from: HTMLElement | null, to: () => HTMLElement | null, change: () => void): void {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (still || !from || !document.startViewTransition || !inView(from)) {
+  if (still() || !from || !document.startViewTransition || !inView(from)) {
     change();
     return;
   }
@@ -74,7 +79,7 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
   let position = 0;
   let returnFocus: HTMLElement | null = null;
   let opening = false;
-  let touch: { x: number; y: number } | null = null;
+  const figure = dialog.querySelector<HTMLElement>('[data-viewer-figure]')!;
 
   const at = (pos: number) => order[(pos + order.length) % order.length];
 
@@ -102,16 +107,47 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
     preload(at(position + 1));
   };
 
+  const settle = () => {
+    figure.style.translate = figure.style.scale = figure.style.opacity = '';
+  };
+
   const close = () => {
     if (!dialog.open) return;
     const home = source?.(order[position]) ?? returnFocus;
-    morph(home && inView(home) ? image : null, () => home, () => dialog.close());
+    // A dragged picture flies home from where the finger let go of it.
+    morph(home && inView(home) ? image : null, () => home, () => { dialog.close(); settle(); });
   };
 
-  dialog.querySelector('[data-viewer-prev]')?.addEventListener('click', () => show(position - 1), { signal });
-  dialog.querySelector('[data-viewer-next]')?.addEventListener('click', () => show(position + 1), { signal });
+  /** The next or previous picture slides in from its own side. */
+  let sliding: Animation | null = null;
+  const slide = (by: number, from = 56) => {
+    if (order.length < 2) return;
+    sliding?.cancel();
+    settle();
+    show(position + by);
+    if (still()) return;
+    sliding = figure.animate(
+      [{ translate: `${by * from}px 0`, opacity: 0 }, { translate: '0 0', opacity: 1 }],
+      { duration: 260, easing: EASE },
+    );
+  };
+
+  /** Back where it was, from wherever it had been dragged to. */
+  const spring = () => {
+    const from = { translate: figure.style.translate || '0 0', scale: figure.style.scale || '1', opacity: figure.style.opacity || '1' };
+    settle();
+    if (!still()) figure.animate([from, { translate: '0 0', scale: '1', opacity: 1 }], { duration: 240, easing: EASE });
+  };
+
+  const openedForBack = backCloses(dialog, close, signal);
+
+  dialog.querySelector('[data-viewer-prev]')?.addEventListener('click', () => slide(-1), { signal });
+  dialog.querySelector('[data-viewer-next]')?.addEventListener('click', () => slide(1), { signal });
   closeButton.addEventListener('click', close, { signal });
+  let dragged = false;
   dialog.addEventListener('click', (event) => {
+    // The click that ends a drag is not a tap on the backdrop.
+    if (dragged) { dragged = false; return; }
     if (event.target === dialog || (event.target as HTMLElement).matches('[data-viewer-figure]')) close();
   }, { signal });
   dialog.addEventListener('cancel', (event) => {
@@ -125,8 +161,8 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
   dialog.addEventListener('keydown', (event) => {
     const step: Record<string, () => void> = {
       Escape: close,
-      ArrowLeft: () => show(position - 1),
-      ArrowRight: () => show(position + 1),
+      ArrowLeft: () => slide(-1),
+      ArrowRight: () => slide(1),
       Home: () => show(0),
       End: () => show(order.length - 1),
     };
@@ -136,18 +172,56 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
     run();
   }, { signal });
 
-  dialog.addEventListener('touchstart', (event) => {
-    touch = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
-  }, { signal, passive: true });
-  dialog.addEventListener('touchend', (event) => {
-    if (!touch || event.changedTouches.length === 0) return;
-    const dx = event.changedTouches[0].clientX - touch.x;
-    const dy = event.changedTouches[0].clientY - touch.y;
-    touch = null;
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) show(dx < 0 ? position + 1 : position - 1);
-    else if (dy > 90 && dy > Math.abs(dx) * 1.5) close();
-  }, { signal, passive: true });
-  dialog.addEventListener('touchcancel', () => { touch = null; }, { signal, passive: true });
+  // Zoomed in with two fingers, one finger pans the picture instead.
+  const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
+  window.visualViewport?.addEventListener('resize', () => figure.classList.toggle('is-zoomed', zoomed()), { signal });
+
+  let drag: { id: number; x: number; y: number; at: number; axis: '' | 'x' | 'y' } | null = null;
+  figure.addEventListener('pointerdown', (event) => {
+    dragged = false;
+    if (!event.isPrimary) { if (drag?.axis) spring(); drag = null; return; }
+    if (event.button !== 0 || zoomed()) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, axis: '' };
+  }, { signal });
+  figure.addEventListener('pointermove', (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.axis) {
+      if (Math.hypot(dx, dy) < 8) return;
+      drag.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      figure.setPointerCapture(event.pointerId);
+      sliding?.cancel();
+    }
+    if (drag.axis === 'x') {
+      // One on its own only gives a little.
+      figure.style.translate = `${order.length < 2 ? dx * 0.2 : dx}px 0`;
+    } else {
+      const down = Math.max(dy, dy * 0.2);
+      figure.style.translate = `0 ${down}px`;
+      figure.style.scale = String(Math.max(0.7, 1 - Math.max(0, down) / 900));
+      figure.style.opacity = String(Math.max(0.45, 1 - Math.max(0, down) / 500));
+    }
+  }, { signal });
+  const drop = (event: PointerEvent) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const { axis, x, y, at } = drag;
+    drag = null;
+    if (!axis) return;
+    dragged = true;
+    const moved = axis === 'x' ? event.clientX - x : event.clientY - y;
+    const flick = Math.abs(moved) > 30 && Math.abs(moved) / Math.max(1, event.timeStamp - at) > 0.45;
+    if (event.type === 'pointerup' && axis === 'x' && order.length > 1 && (flick || Math.abs(moved) > figure.clientWidth * 0.25)) {
+      slide(moved < 0 ? 1 : -1, Math.min(360, figure.clientWidth * 0.6));
+    } else if (event.type === 'pointerup' && axis === 'y' && moved > 0 && (flick || moved > 110)) {
+      close();
+    } else {
+      spring();
+    }
+  };
+  figure.addEventListener('pointerup', drop, { signal });
+  figure.addEventListener('pointercancel', drop, { signal });
+  image.addEventListener('dragstart', (event) => event.preventDefault(), { signal });
 
   return {
     open(index, trigger) {
@@ -161,6 +235,7 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
         if (dialog.open || signal.aborted) return;
         morph(source?.(index) ?? trigger, () => image, () => {
           dialog.showModal();
+          openedForBack();
           closeButton.focus({ preventScroll: true });
         });
       };

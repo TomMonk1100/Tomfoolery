@@ -54,6 +54,29 @@ export function mountHand(section: HTMLElement, onOrder: (order: number[]) => vo
     }, { signal });
   }
   back.addEventListener('click', () => step(-1), { signal });
+
+  // Swiping across the cards deals the next hand, or takes the last one back.
+  let from: { x: number; y: number } | null = null;
+  let swiped = false;
+  spread.addEventListener('pointerdown', (event) => {
+    swiped = false;
+    from = all || event.pointerType === 'mouse' || !event.isPrimary ? null : { x: event.clientX, y: event.clientY };
+  }, { signal });
+  spread.addEventListener('pointermove', (event) => {
+    if (!from) return;
+    const dx = event.clientX - from.x;
+    if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(event.clientY - from.y) * 1.4) return;
+    from = null;
+    swiped = true;
+    step(dx < 0 ? 1 : -1);
+  }, { signal });
+  spread.addEventListener('click', (event) => {
+    // The end of a swipe is not a pick. The keyboard (detail 0) always is.
+    if (!swiped || event.detail === 0) return;
+    swiped = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, { capture: true, signal });
   shuffle.addEventListener('click', () => {
     for (let i = deck.length - 1; i > 0; i -= 1) {
       const j = Math.floor(Math.random() * (i + 1));

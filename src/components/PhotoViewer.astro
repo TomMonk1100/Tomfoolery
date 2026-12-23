@@ -58,8 +58,14 @@ const { id, label, first, paper = false } = Astro.props;
     gap: 1rem;
     justify-items: center;
     align-items: center;
-    touch-action: pan-y;
+    touch-action: pinch-zoom;
+    cursor: grab;
+    user-select: none;
   }
+
+  .viewer__figure:active { cursor: grabbing; }
+  .viewer__figure.is-zoomed { touch-action: auto; }
+  .viewer[data-single] :is(.viewer__prev, .viewer__next) { display: none; }
 
   .viewer__image {
     width: auto;
