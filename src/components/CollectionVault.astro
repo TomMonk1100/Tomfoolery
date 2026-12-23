@@ -196,6 +196,7 @@ const clientPayload = JSON.stringify({
   import { cardFace } from '../scripts/card-face';
   import { tilt } from '../scripts/tilt';
   import { backCloses } from '../scripts/back-closes';
+  import { slideBooks } from '../scripts/motion-d/shelf-books';
 
   interface CompactCard {
     n: string;
@@ -316,6 +317,7 @@ const clientPayload = JSON.stringify({
     }
 
     const extras = new AbortController();
+    extras.signal.addEventListener('abort', () => { sliding.abort(); clearTimeout(pulling); });
     const openedForBack = lightbox ? backCloses(lightbox, () => lightbox.close(), extras.signal) : undefined;
 
     // A quick sideways flick goes to the next card. A slow drag still tips it in the light.
@@ -603,6 +605,9 @@ const clientPayload = JSON.stringify({
 
     const made = new Map<string, HTMLButtonElement>();
     let dealt = '';
+    let pulling = 0;
+    let sliding = new AbortController();
+    let slid = false;
 
     function makeBook(s: SetGroup): HTMLButtonElement {
       const book = document.createElement('button');
@@ -639,6 +644,7 @@ const clientPayload = JSON.stringify({
       book.addEventListener('focus', peek);
 
       book.addEventListener('click', (event) => {
+        const open = () => {
         activeSetName = s.name;
         if (activeFilter === 'hits') activeFilter = 'major';
         syncFilterPills();
@@ -646,6 +652,16 @@ const clientPayload = JSON.stringify({
         openStage();
         // From the keyboard, follow the page up to the binder that just opened.
         if (event.detail === 0) stageGrid?.querySelector<HTMLElement>('button.pocket')?.focus({ preventScroll: true });
+        };
+        if (still()) return open();
+        // Pulled out by its spine first, then the binder opens.
+        clearTimeout(pulling);
+        peek();
+        book.animate(
+          [{}, { translate: '0 -2.4rem', rotate: '-3deg', scale: 1.14, offset: 0.55 }, { translate: '0 -2rem', rotate: '-2deg', scale: 1.1 }],
+          { duration: 300, easing: 'ease-out' },
+        );
+        pulling = window.setTimeout(open, 250);
       });
       return book;
     }
@@ -681,6 +697,10 @@ const clientPayload = JSON.stringify({
       );
       syncMore();
       if (focused instanceof HTMLElement && shelfGrid.contains(focused)) focused.focus({ preventScroll: true });
+      // Only the first time: a filter or a search puts them straight where they go.
+      sliding.abort();
+      sliding = new AbortController();
+      if (!slid) shelfGrid.querySelectorAll<HTMLElement>('.shelf__row').forEach((row) => slideBooks(row, sliding.signal));
     }
 
     /** The fewest planks that will hold them, each about as full as the rest. */
@@ -936,6 +956,8 @@ const clientPayload = JSON.stringify({
       if (shelfGrid.clientWidth !== shelfWidth) arrange();
     });
     const onAllToggle = () => { showAllInStage = !showAllInStage; renderStage(); };
+
+    for (const type of ['click', 'input'] as const) root.querySelector('.shelf')?.addEventListener(type, () => { slid = true; }, { capture: true, signal: extras.signal });
 
     const onJump = (e: Event) => {
       const setName = (e as CustomEvent<{ set: string }>).detail?.set;
@@ -1206,7 +1228,7 @@ const clientPayload = JSON.stringify({
     border-radius: 0.34rem 0.34rem 0.12rem 0.12rem;
     box-shadow: inset 0 0.5rem 0 -0.36rem rgba(255, 255, 255, 0.3), inset 0 -2.4rem 0 -2.28rem rgba(255, 248, 230, 0.55), 3px 0 7px -2px rgba(10, 8, 34, 0.5);
     cursor: pointer;
-    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
+    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.5, 0.5, 1), scale 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
   /* Slumped against the book before it. */
@@ -1215,6 +1237,7 @@ const clientPayload = JSON.stringify({
   .spine strong { flex: 1; min-height: 0; display: flex; align-items: center; writing-mode: vertical-rl; text-align: center; text-wrap: balance; font-size: 1.02rem; font-weight: 750; line-height: 1.12; }
   .spine__count { font-size: 0.875rem; font-weight: 750; font-variant-numeric: tabular-nums; }
   .spine:hover, .spine:focus-visible, .spine.is-selected { translate: 0 -0.8rem; }
+  .spine:hover, .spine:focus-visible { scale: 1.06; box-shadow: inset 0 0.5rem 0 -0.36rem rgba(255, 255, 255, 0.3), inset 0 -2.4rem 0 -2.28rem rgba(255, 248, 230, 0.55), 0 0.7rem 1rem rgba(10, 8, 34, 0.45); }
   .spine.is-leaning:hover, .spine.is-leaning:focus-visible { rotate: -4deg; }
   .spine:hover, .spine:focus-visible { z-index: 3; }
   .spine[data-badge="active"] strong, .spine[data-badge="complete"] strong, .spine.is-selected strong { color: #FFD25E; }

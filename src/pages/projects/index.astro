@@ -7,6 +7,7 @@ import Rack from '../../components/lab/Rack.astro';
 import Room from '../../components/lab/Room.astro';
 import Walk from '../../components/lab/Walk.astro';
 import PipFigure from '../../components/lab/PipFigure.astro';
+import Garland from '../../components/lab/Garland.astro';
 import { preview } from '../../components/lab/preview';
 import room from '../../data/lab-room.json';
 import { getCollection } from 'astro:content';
@@ -162,11 +163,17 @@ const lens = (id: string) => {
 
       {shelves.map(({ wing, pieces }) => (
         <section class="station-rack" data-shelf-bench={wing.id} aria-labelledby={`bench-${wing.id}`}>
-          <header class="rackhead">
+          {wing.id === 'critical' && <Garland />}
+          <header class:list={['rackhead', wing.id === 'earth' && 'rackhead--peek']}>
             <span class="rackhead__lens" aria-hidden="true"><i style={lens(wing.id)}></i></span>
             <h3 id={`bench-${wing.id}`}>{wing.label}</h3>
             <p>{wing.blurb}</p>
           </header>
+          {wing.id === 'earth' && (
+            <span class="hideout">
+              <button type="button" class="hideout__pip" data-pip-peek="board" aria-label="Say hello to Pip, peeking over the board"><PipFigure /></button>
+            </span>
+          )}
           <Rack kind={furniture(wing.id)}>
             {pieces.map((entry) => (
               <li data-shelf-text={searchText(entry)}><Piece entry={entry} isNew={benchIds.has(entry.id)} /></li>
@@ -175,7 +182,7 @@ const lens = (id: string) => {
           <button type="button" class="btn rackmore" data-shelf-more aria-expanded="false" hidden>Show all {pieces.length}</button>
         </section>
       ))}
-      <span class="racks__friend" data-shelf-friend aria-hidden="true" hidden><PipFigure /></span>
+      <button type="button" class="racks__friend" data-shelf-friend aria-label="Say hello to Pip, sitting on a shelf" hidden><PipFigure /></button>
       <p class="racks__none lede" data-shelf-none hidden>Nothing here matches that. Try a shorter word.</p>
     </div>
     <span class="place__edge" aria-hidden="true"></span>
@@ -280,7 +287,16 @@ const lens = (id: string) => {
   .rackhead h3 { align-self: end; font-family: var(--font-giant); font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 400; line-height: 0.98; text-shadow: 0.04em 0.06em 0 #4A200F, 0 0.1em 0.3em rgba(12, 2, 6, 0.6); }
   .rackhead p { align-self: start; max-width: 36rem; margin-top: 0.35rem; line-height: 1.4; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
 
-  .racks__friend { position: absolute; z-index: 1; width: 6.4rem; aspect-ratio: 4 / 5; pointer-events: none; }
+  .racks__friend { position: absolute; z-index: 1; width: 6.4rem; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; }
+  /* On a phone there is no free perch, so Pip keeps to the lights and the board. */
+  @media (max-width: 40rem) { .racks__friend { display: none !important; } }
+  .racks__friend:focus-visible, .hideout__pip:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; border-radius: 1rem; }
+  /* Pip behind the pinboard: only what is above the frame shows. */
+  .hideout { position: relative; display: block; height: 0; }
+  .hideout::before { content: ""; position: absolute; }
+  .hideout__pip { position: absolute; right: 0.6rem; bottom: -1.5rem; width: 5.6rem; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; clip-path: inset(-30% -30% 1.5rem -30%); rotate: -4deg; transition: transform 620ms cubic-bezier(0.34, 1.6, 0.5, 1), clip-path 620ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  .hideout__pip.is-hiding { transform: translateY(100%); clip-path: inset(-30% -30% 100% -30%); }
+  .rackhead--peek { padding-right: 6rem; }
   .station-rack :global(.rack--shelf) { position: relative; }
   .racks__none { margin-top: 3rem; }
   /* Search and the bench buttons need scripts. Without them, everything is simply out. */
@@ -306,6 +322,7 @@ const lens = (id: string) => {
   import { mountPip } from '../../scripts/lab/pip';
   import { mountWalk } from '../../scripts/lab/walk';
   import { mountShelf } from '../../scripts/lab/shelf';
+  import '../../scripts/motion-d/projects';
 
   let page: AbortController | undefined;
   document.addEventListener('astro:before-swap', () => page?.abort());
