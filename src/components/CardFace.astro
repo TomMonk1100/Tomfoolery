@@ -1,5 +1,7 @@
 ---
 /** A card: its picture lying over a face-down sleeve. See scripts/card-face.ts. */
+import { sleeveStyle } from '../scripts/card-face';
+
 interface Props {
   src?: string;
   name?: string;
@@ -9,7 +11,7 @@ interface Props {
 const { src, name, num } = Astro.props;
 ---
 
-<span class="cface">
+<span class="cface" style={sleeveStyle(`${name ?? ''}|${num ?? ''}|${src ?? ''}`)}>
   <span class="cface__back" aria-hidden="true">
     <span class="cface__num">{num ? `#${num.split('/')[0]}` : ''}</span>
     <span class="cface__seal"></span>
@@ -29,9 +31,12 @@ const { src, name, num } = Astro.props;
     image.classList.remove('is-wait');
     image.parentElement?.classList.add('is-full');
   };
+  // One that was waited for turns over as it lands. One already there just shows.
   document.addEventListener('load', (event) => {
     const image = event.target;
-    if (image instanceof HTMLImageElement && image.parentElement?.classList.contains('cface')) settle(image);
+    if (!(image instanceof HTMLImageElement) || !image.parentElement?.classList.contains('cface')) return;
+    if (image.classList.contains('is-wait')) image.parentElement.classList.add('is-arrived');
+    settle(image);
   }, true);
   const sweep = () => {
     document.querySelectorAll<HTMLImageElement>('.cface img').forEach((image) => {
@@ -60,12 +65,34 @@ const { src, name, num } = Astro.props;
 
   .cface img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; transition: opacity 320ms ease; }
   .cface img.is-wait { opacity: 0; }
-  .cface.is-full { background: transparent; transition: background-color 0s 340ms; }
-  .cface.is-full .cface__back { visibility: hidden; transition: visibility 0s 340ms; }
+  .cface.is-full { background: transparent; transition: background-color 0s 440ms; }
+  .cface.is-full .cface__back { visibility: hidden; transition: visibility 0s 440ms; }
 
-  .cface__back {
+  /* The sleeve turns edge on, the picture turns up, and the light runs across it. */
+  .cface.is-arrived img { transition: none; animation: cface-up 440ms cubic-bezier(0.3, 0.7, 0.4, 1) backwards; }
+  .cface.is-arrived .cface__back { animation: cface-down 440ms ease-in both; }
+  .cface.is-arrived::after {
+    content: "";
     position: absolute;
-    inset: 5cqw;
+    top: -20%;
+    bottom: -20%;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    rotate: 14deg;
+    pointer-events: none;
+    animation: cface-glint 620ms 340ms ease-out both;
+  }
+  @keyframes cface-up { 0%, 40% { scale: 0 1; } 80% { scale: 1.04 1; } 100% { scale: 1 1; } }
+  @keyframes cface-down { 40%, 100% { scale: 0 1; } }
+  @keyframes cface-glint { from { translate: -160% 0; } to { translate: 340% 0; } }
+
+  /* Each sleeve has its own colour and sits a touch crooked. A set can hand down its cloth colour as --sleeve. */
+  .cface__back {
+    --dye: var(--sleeve, hsl(var(--hue, 228) 50% 40%));
+    --deep: color-mix(in srgb, var(--dye) 42%, #0E1030);
+    position: absolute;
+    inset: 5.5cqw;
     display: grid;
     grid-template-rows: auto minmax(0, 1fr) auto;
     justify-items: center;
@@ -74,26 +101,38 @@ const { src, name, num } = Astro.props;
     padding: 6cqw 4cqw;
     overflow: hidden;
     color: #FFF3D6;
+    rotate: var(--tip, 0deg);
     background:
-      repeating-linear-gradient(45deg, rgba(255, 243, 214, 0.07) 0 2px, transparent 2px 9px),
-      repeating-linear-gradient(-45deg, rgba(255, 243, 214, 0.07) 0 2px, transparent 2px 9px),
-      radial-gradient(circle at 50% 46%, #3D4C8C, #1F2955 72%);
+      repeating-linear-gradient(45deg, rgba(255, 243, 214, 0.08) 0 2px, transparent 2px 9px),
+      repeating-linear-gradient(-45deg, rgba(255, 243, 214, 0.08) 0 2px, transparent 2px 9px),
+      radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--dye) 84%, #10122E), var(--deep) 74%);
     border-radius: 3.5cqw;
-    box-shadow: inset 0 0 0 1.6cqw #1F2955, inset 0 0 0 2.6cqw rgba(255, 210, 94, 0.75);
+    box-shadow: inset 0 0 0 1.6cqw var(--deep), inset 0 0 0 2.6cqw rgba(255, 210, 94, 0.8), 0 1cqw 2.5cqw rgba(20, 12, 30, 0.35);
   }
 
   .cface__num { min-height: 1.1em; font: 750 max(0.875rem, 8cqw)/1.1 var(--font-sign); font-variant-numeric: tabular-nums; color: #FFD25E; }
   .cface__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; max-width: 100%; font: 750 max(0.875rem, 9.5cqw)/1.12 var(--font-sign); overflow-wrap: anywhere; text-wrap: balance; }
 
-  /* The foil seal: the same silver as the O in the title. */
+  /* The foil seal: the same silver as the O in the title, with a sparkle pressed into it. */
   .cface__seal {
-    width: min(52cqw, 100%);
+    position: relative;
+    width: min(50cqw, 100%);
     aspect-ratio: 1;
     border-radius: 50%;
     background:
       radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95), transparent 34%),
-      conic-gradient(from 70deg, #C9D3E6, #FF9ED2, #FFE08A, #A9F3C6, #8AD2FF, #C4AEFF, #C9D3E6, #FF9ED2, #FFE08A, #A9F3C6, #8AD2FF, #C4AEFF, #C9D3E6);
-    box-shadow: 0 0 0 3cqw #F3E8CE, 0 2cqw 5cqw 2cqw rgba(8, 10, 34, 0.55);
+      conic-gradient(from var(--turn, 70deg), #C9D3E6, #FF9ED2, #FFE08A, #A9F3C6, #8AD2FF, #C4AEFF, #C9D3E6, #FF9ED2, #FFE08A, #A9F3C6, #8AD2FF, #C4AEFF, #C9D3E6);
+    box-shadow: 0 0 0 2.2cqw #F3E8CE, 0 0 0 3.4cqw rgba(255, 210, 94, 0.85), 0 0 9cqw 3cqw color-mix(in srgb, var(--dye) 55%, #FFE7A8), 0 2cqw 5cqw 3cqw rgba(8, 10, 34, 0.45);
+  }
+
+  .cface__seal::before {
+    content: "";
+    position: absolute;
+    inset: 9%;
+    background: #FFFDF4;
+    clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+    filter: drop-shadow(0 0 0.5cqw rgba(90, 60, 140, 0.6));
+    animation: cface-twinkle 3.6s var(--late, 0s) ease-in-out infinite;
   }
 
   .cface__back::after {
@@ -102,15 +141,22 @@ const { src, name, num } = Astro.props;
     top: -20%;
     bottom: -20%;
     left: 0;
-    width: 45%;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+    width: 55%;
+    background: linear-gradient(90deg, transparent, rgba(255, 190, 120, 0.16) 30%, rgba(255, 255, 255, 0.3) 50%, rgba(130, 215, 255, 0.16) 70%, transparent);
     translate: -140% 0;
     rotate: 14deg;
-    animation: cface-sheen 5.5s ease-in-out infinite;
+    animation: cface-sheen 5.5s var(--late, 0s) ease-in-out infinite;
   }
 
-  @keyframes cface-sheen { 0%, 45% { translate: -140% 0; } 80%, 100% { translate: 320% 0; } }
-  @media (prefers-reduced-motion: reduce) { .cface__back::after { animation: none; translate: 90% 0; } }
+  @keyframes cface-sheen { 0%, 45% { translate: -140% 0; } 80%, 100% { translate: 280% 0; } }
+  @keyframes cface-twinkle { 0%, 100% { scale: 1; rotate: 0deg; } 50% { scale: 0.62; rotate: 45deg; } }
+  @media (prefers-reduced-motion: reduce) {
+    .cface__back::after { animation: none; translate: 70% 0; }
+    .cface__seal::before { animation: none; }
+    .cface img, .cface.is-arrived img { animation: none; }
+    .cface.is-arrived .cface__back, .cface.is-arrived::after { animation: none; }
+    .cface.is-arrived::after { display: none; }
+  }
 
   /* Too small to read: cards peeking from a binder are just backs. */
   @container (max-width: 4.4rem) {

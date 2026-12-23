@@ -28,7 +28,7 @@ const { nodes, wings } = Astro.props;
   <div class="place__edge place__edge--top" aria-hidden="true"></div>
   <div class="site-container stars__head">
     <h2 id="constellation-heading" class="giant--l">Or pick a star.</h2>
-    <p class="lede">There is one for each experiment, and a dotted line wherever two of them share an idea. Drag one and its neighbors come along.</p>
+    <p class="lede">There is one for each experiment, and a line wherever two of them share an idea. The busiest ones burn biggest. Drag one and its neighbors come along.</p>
     <div class="stars__tabs" role="group" aria-label="Light up one bench">
       <button type="button" class="stars__tab is-active" data-const-wing="all" aria-pressed="true">Whole sky</button>
       {wings.map((w) => (
@@ -45,6 +45,7 @@ const { nodes, wings } = Astro.props;
       role="application"
       aria-label={`A map of ${nodes.length} experiments. Use the arrow keys to move between them and Enter to open one.`}
     ></canvas>
+    <div class="stars__glow" aria-hidden="true"></div>
     <div class="stars__land" aria-hidden="true"></div>
     <div class="stars__card" data-const-card hidden aria-live="polite">
       <img data-const-image alt="" width="1440" height="686" decoding="async" hidden />
@@ -69,8 +70,8 @@ const { nodes, wings } = Astro.props;
 <style>
   .stars {
     position: relative; margin-top: clamp(0.75rem, 2vw, 1.75rem); padding-top: clamp(4.5rem, 8vw, 7.5rem); overflow: clip; color: #F8EFDD;
-    background: radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1.4px 1.4px at 71% 9%, #fff, transparent), radial-gradient(1px 1px at 44% 33%, #cfd8ff, transparent), radial-gradient(1px 1px at 88% 41%, #fff, transparent), radial-gradient(1.2px 1.2px at 28% 62%, #dfe6ff, transparent), radial-gradient(1px 1px at 61% 56%, #fff, transparent), linear-gradient(#050820, #0A1236 55%, #16214F);
-    background-size: 340px 300px, 520px 410px, 290px 350px, 610px 480px, 430px 370px, 370px 290px, 100% 100%;
+    background: radial-gradient(1px 1px at 12% 18%, #fff, transparent), radial-gradient(1.4px 1.4px at 71% 9%, #fff, transparent), radial-gradient(1px 1px at 44% 33%, #cfd8ff, transparent), radial-gradient(1px 1px at 88% 41%, #fff, transparent), radial-gradient(1.2px 1.2px at 28% 62%, #dfe6ff, transparent), radial-gradient(1px 1px at 61% 56%, #fff, transparent), linear-gradient(158deg, transparent 26%, rgba(122, 112, 220, 0.2) 46%, rgba(190, 120, 190, 0.12) 54%, transparent 72%), linear-gradient(#070B2A, #111C4C 55%, #2A3A7A);
+    background-size: 340px 300px, 520px 410px, 290px 350px, 610px 480px, 430px 370px, 370px 290px, 100% 100%, 100% 100%;
   }
   .stars__head { position: relative; z-index: 2; }
   .stars__head .lede { margin-top: 0.8rem; color: #C9D0EE; }
@@ -85,10 +86,12 @@ const { nodes, wings } = Astro.props;
   .stars__tab:focus-visible, .stars__canvas:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
 
   .stars__sky { position: relative; }
-  .stars__canvas { position: relative; display: block; width: 100%; min-height: 480px; touch-action: pan-y; }
+  .stars__canvas { z-index: 1; position: relative; display: block; width: 100%; min-height: 480px; touch-action: pan-y; }
   .stars__canvas:focus-visible { outline-offset: -8px; }
   /* The ranch at night, up to its treetops. */
-  .stars__land { height: 21vw; margin-top: -9vw; background: url("/images/places/ranch-night.webp") 50% -18vw / 100vw auto no-repeat; pointer-events: none; position: relative; }
+  .stars__land { height: 21vw; margin-top: -9vw; background: url("/images/places/ranch-night.webp") 50% -18vw / 100vw auto no-repeat; pointer-events: none; position: relative; filter: brightness(1.4) saturate(1.15); }
+  /* Starlight on the horizon, and a lamp left on in the barn. */
+  .stars__glow { position: absolute; z-index: 0; right: 0; bottom: 0; left: 0; height: 30vw; background: radial-gradient(34% 34% at 54% 74%, rgba(255, 170, 80, 0.34), transparent), radial-gradient(75% 46% at 50% 66%, rgba(110, 140, 255, 0.36), transparent); pointer-events: none; }
 
   .stars__card {
     position: absolute; z-index: 3; bottom: 5vw; left: var(--site-pad-x); width: min(23rem, calc(100% - 2 * var(--site-pad-x))); padding: 0.65rem 0.65rem 0.95rem;
@@ -110,5 +113,6 @@ const { nodes, wings } = Astro.props;
     .stars__tab { flex: none; }
     .stars__land { height: 52vw; margin-top: -22vw; background: url("/images/places/ranch-night-m.webp") 50% -45vw / 100vw auto no-repeat; }
     .stars__card { bottom: 8vw; }
+    .stars__glow { height: 70vw; }
   }
 </style>

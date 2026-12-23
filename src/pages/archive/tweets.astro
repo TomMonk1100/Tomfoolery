@@ -8,6 +8,17 @@ import Layout from '../../layouts/Layout.astro';
 import Place from '../../components/Place.astro';
 import MoonSlider from '../../components/MoonSlider.astro';
 import { TWEET_TOTAL } from '../../data/roads';
+import { dayNumber, DAYS_IN_YEAR } from '../../scripts/archive/calendar';
+import { readFileSync } from 'node:fs';
+
+/* How much got said on each day of the year, stood up along the Moon's way. */
+const { monthDayCounts } = JSON.parse(readFileSync(new URL('../../../public/archive/tweet-starfield.json', import.meta.url), 'utf-8')) as { monthDayCounts: Record<string, number> };
+const busiest = Math.max(...Object.values(monthDayCounts));
+const ridge = Object.entries(monthDayCounts).map(([key, count]) => {
+  const [m, d] = key.split('-').map(Number);
+  const height = (count / busiest) * 100;
+  return `M${dayNumber({ m, d }) - 0.5} 100V${(100 - height).toFixed(1)}`;
+}).join('');
 
 const total = TWEET_TOTAL.toLocaleString('en-US');
 const YEARS = Array.from({ length: 11 }, (_, i) => 2008 + i);
@@ -47,9 +58,15 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
     </Place>
 
     <MoonSlider class="yearsky full-bleed" label="Day of the year" input={{ id: 'day-wheel', min: 1, max: 366, step: 1, value: 1, 'data-day-wheel': true }}>
-      <ol slot="miles" class="moonway__marks" aria-hidden="true">
-        {MONTHS.map((m, i) => <li style={`--at:${((STARTS[i] - 1) / 365).toFixed(4)}`}><b>{m[0]}<span>{m.slice(1)}</span></b></li>)}
-      </ol>
+      <Fragment slot="miles">
+        <ol class="moonway__marks" aria-hidden="true">
+          {MONTHS.map((m, i) => <li style={`--at:${((STARTS[i] - 1) / 365).toFixed(4)}`}><b>{m[0]}<span>{m.slice(1)}</span></b></li>)}
+        </ol>
+        <figure class="otd__ridge">
+          <svg viewBox={`0 0 ${DAYS_IN_YEAR} 100`} preserveAspectRatio="none" aria-hidden="true"><path d={ridge} /></svg>
+          <figcaption>Taller days, more tweets</figcaption>
+        </figure>
+      </Fragment>
       <div slot="end" class="place__edge" aria-hidden="true"></div>
     </MoonSlider>
 
@@ -126,6 +143,12 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
 
   /* ---- The moon through the year ---- */
   .otd :global(.yearsky) { padding-bottom: clamp(1rem, 2.4vw, 2.2rem); overflow: clip; }
+
+  /* One thin bar a day, in step with the Moon below it. */
+  .otd__ridge { margin: 0.7rem calc(var(--moon) / 2) -0.6rem; }
+  .otd__ridge svg { display: block; width: 100%; height: clamp(3.2rem, 7vw, 5.5rem); overflow: visible; }
+  .otd__ridge path { fill: none; stroke: #FFD25E; stroke-width: 0.72; opacity: 0.85; }
+  .otd__ridge figcaption { margin-top: 0.45rem; color: #C9D0EE; font-size: 0.875rem; font-weight: 600; text-align: center; }
 
   /* ---- The tweets: slips of paper on the table ---- */
   .otd__how { max-width: 44rem; margin-top: clamp(2.2rem, 4vw, 3.4rem); }
