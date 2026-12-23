@@ -149,6 +149,7 @@ const PARADE = [
 
 <script>
   import { mountViewer, type ViewerItem } from '../../scripts/viewer';
+  import { mountArtMotion } from '../../scripts/motion/art';
 
   /**
    * Sorts the prints into rows that each fill the wall, the last one too, so
@@ -296,7 +297,11 @@ const PARADE = [
       else image.addEventListener('load', arrived, { once: true, signal });
     });
 
+    // After the rows are set, so the deal knows which prints are still out of sight.
+    const still = mountArtMotion(root);
+
     cleanup = () => {
+      still();
       resize?.();
       ahead.disconnect();
       controller.abort();
@@ -307,6 +312,10 @@ const PARADE = [
 </script>
 
 <style>
+  /* A cutout squashes under the finger. */
+  [data-art] :global(button.cutout:active .cutout__paper) { scale: 1.08 0.9; }
+  @media (prefers-reduced-motion: no-preference) { [data-art] :global(.cutout__paper) { transition: rotate 700ms cubic-bezier(0.34, 2.4, 0.5, 1), scale 160ms ease-out; } }
+
   .art { padding-top: clamp(2.2rem, 4.5vw, 3.8rem); }
   .art__lede { max-width: 36rem; margin: 0 auto clamp(2.5rem, 5vw, 4.2rem); font: 600 clamp(1.3rem, 2.3vw, 1.85rem)/1.4 var(--font-hand); text-align: center; text-wrap: balance; }
   /* Then and now hangs in the middle of the wall, its words centred over it. */
@@ -357,7 +366,7 @@ const PARADE = [
     box-shadow: 0 1px 2px rgba(20, 18, 50, 0.24), calc(var(--shadow-x) * 0.7) calc(var(--shadow-y) * 0.8) var(--shadow-blur) -6px rgba(20, 18, 50, 0.4);
     rotate: var(--turn);
     cursor: zoom-in;
-    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
+    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1), transform 160ms ease-out;
   }
 
   /* Until the photograph arrives, the print shows it soft, as if still developing. */
@@ -367,4 +376,7 @@ const PARADE = [
   @media (scripting: none) { .print img { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .print img { transition: none; } }
   .print:hover, .print:focus-visible { z-index: 1; rotate: 0deg; scale: 1.06; }
+  .print:global(.is-waiting) { opacity: 0; }
+  .print { touch-action: manipulation; }
+
 </style>
