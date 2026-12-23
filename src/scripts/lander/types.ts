@@ -275,7 +275,7 @@ export interface RunStats {
 // face, so these land close in practice).
 export interface FaceMap { eyeL: { x: number; y: number }; eyeR: { x: number; y: number }; mouth: { x: number; y: number }; }
 
-export type Mood = 'neutral' | 'surprised' | 'happy';
+export type Mood = 'neutral' | 'surprised' | 'happy' | 'scared' | 'blep';
 
 // --- Main game -----------------------------------------------------------------
 export type GameState = 'start' | 'ready' | 'playing' | 'levelComplete' | 'crashed' | 'paused';

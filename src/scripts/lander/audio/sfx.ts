@@ -20,7 +20,7 @@ export class AudioEngine {
   ctx: AudioContext | null = null;
   out: GainNode | null = null;
   noiseBuffer: AudioBuffer | null = null;
-  thrustNodes: { noise: AudioBufferSourceNode; sub: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+  thrustNodes: { band: BiquadFilterNode; noise: AudioBufferSourceNode; sub: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
   enabled = true;
   vol = 0.9; // 0..1 user volume, applied on the master sfx bus
 
@@ -100,7 +100,17 @@ export class AudioEngine {
     noise.start();
     sub.start();
     lfo.start();
-    this.thrustNodes = { noise, sub, lfo, gain };
+    this.thrustNodes = { band, noise, sub, lfo, gain };
+    this.noiseBurst(0.16, 1500, 180, 0.1); // the engine catches
+  }
+
+  /** The roar opens up the longer it burns, and thickens near the ground. */
+  shapeThrust(hold: number, near: number) {
+    if (!this.ctx || !this.thrustNodes) return;
+    const { band, gain } = this.thrustNodes;
+    const now = this.ctx.currentTime;
+    band.frequency.setTargetAtTime(420 + 340 * Math.min(1, hold / 0.9) - 160 * near, now, 0.08);
+    if (hold > 0.12) gain.gain.setTargetAtTime(0.14 + 0.09 * near, now, 0.08);
   }
 
   stopThrust() {
@@ -171,6 +181,12 @@ export class AudioEngine {
     this.noiseBurst(0.25, 1800, 300, 0.1);
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.22, 'sine', 0.06 + i * 0.09, 0.09));
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f * 2, 0.12, 'triangle', 0.06 + i * 0.09, 0.02));
+  }
+
+  /** The co-pilot, on the way out. */
+  mrow() {
+    this.tone(520, 0.2, 'triangle', 0.22, 0.09, 980);
+    this.tone(980, 0.35, 'triangle', 0.42, 0.08, 430);
   }
 
   crash() {
