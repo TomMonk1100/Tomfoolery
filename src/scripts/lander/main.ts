@@ -62,7 +62,7 @@ import {
   createNoodlePile, checkNoodleSquish, applyNoodleSquish, NOODLE_SQUISH_VY, NoodlePool, decayNoodlePile,
 } from './noodles';
 import { LayerCache, MAX_ZOOM, RIDGE_PACE, blitSky, blitStars, blitRidge, blitTerrain } from './render/layers';
-import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, type ShockwaveRing, type FloatingCallout } from './render/fx';
+import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, calloutSpot, type ShockwaveRing, type FloatingCallout } from './render/fx';
 import { DegradationGuard } from './perf';
 import type {
   UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile, Particle,
@@ -2527,16 +2527,22 @@ export function initLanderGame(root: HTMLElement) {
       const gradeCol = style.grade === 'S' ? '#FFC94A' : style.grade === 'A' ? '#9CE056' : '#F4EBDA';
       const subParts = [...style.tags];
       if (style.nextStreak >= 2) subParts.push(`${style.nextStreak}× STREAK (${style.streakMult}×)`);
+      // The words stand on their last line above the ship, however far the view is zoomed.
+      const short = height < 520;
+      const bannerScale = (style.grade === 'S' ? 1.6 : 1.25) * (short ? 0.75 : 1);
+      const at = calloutSpot({
+        shipX: ship.x, shipTop: ship.y - 20 * S, camX, camY, zoom: camZoom, height,
+        below: 48 * bannerScale, above: 12 * bannerScale, hud: short ? 112 : 160,
+      });
       callouts.push({
-        x: ship.x,
-        // Clear of the crew hopping out, but never cut off by the instruments.
-        y: Math.max(ship.y - 112, camY + (170 - height / 2) / camZoom),
+        x: at.x,
+        y: at.y,
         text: style.grade === 'S' ? 'PERFECT!' : style.grade === 'A' ? 'Nice landing!' : 'Bumpy, but home',
         subtext: [`${style.grade} rank · +${payout}✨`, ...subParts.slice(0, 1)].join(' · '),
         color: gradeCol,
         age: 0,
         duration: 2.1,
-        scale: style.grade === 'S' ? 1.6 : 1.25,
+        scale: bannerScale,
       });
       shockwaves.push({
         x: ship.x,
