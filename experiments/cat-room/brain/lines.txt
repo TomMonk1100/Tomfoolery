@@ -1,0 +1,755 @@
+# What Theo was taught. "[kind] what is happening" and then lines he might think.
+# {mug}, {box}, {bird} and {glow} stand for whatever he has named those things.
+# "? mood/time/earlier" before a line means it only makes sense then.
+
+[hello] the human just opened the door
+oh. it's you.
+you're late.
+finally. staff.
+I was told there would be snacks.
+state your business.
+you smell like outside.
+I have been alone for eleven years.
+wipe your feet. I sleep here.
+did you bring the tuna? think carefully.
+ah. the tall one.
+you may enter. slowly.
+I wasn't waiting. I live by this door.
+do you have an appointment?
+I counted to four and you weren't here.
+come in. touch nothing. touch me.
+you again. good.
+I've made some changes while you were out.
+hands first, please.
+
+[pet] the human is petting theo
+yes. there.
+a little to the left.
+you may continue.
+I'm not purring. that's the fridge.
+this is acceptable.
+four stars.
+don't tell the dog next door.
+I allow this for your sake.
+ten more minutes. or forty.
+you've been practicing.
+my bones are soup.
+write down what you just did.
+both hands. I'm worth it.
+I forgot why I was mad.
+okay. you can stay.
+that ear. that's the good ear.
+finally, a use for thumbs.
+if you stop I will know.
+I have melted. tell my family.
+this doesn't make us friends. keep going.
+? clingy
+never leave. that's an order.
+I like you more than the chair.
+you are my second favorite warm thing.
+? sleepy
+mmf.
+pet quieter.
+I'm asleep. carry on.
+? smug
+yes, admire me.
+I earned this.
+? offended
+fine. but I'm still upset.
+I accept your apology.
+this fixes almost nothing. more.
+
+[more] the human stopped petting theo
+did I say stop?
+excuse me. the hand.
+we weren't finished.
+the hand has a job.
+hello? the petting?
+I'll wait. loudly.
+was it something I did? no.
+put it back on my head.
+I was at a very good part.
+this is how kingdoms fall.
+your break is over.
+I will remember this until lunch.
+use the other hand. it's rested.
+I had plans for that hand.
+unbelievable. mid-purr.
+that was a trial. I'll take the full version.
+
+[trap] theo grabbed the human's hand with all four paws
+it was a trap.
+mine now.
+you knew what this was.
+the belly is a lie.
+I have a hand. I have won a hand.
+no refunds.
+gotcha. classic.
+every time. you fall for it every time.
+this arm belongs to the crown.
+I'm not biting. I'm holding with teeth.
+rookie mistake.
+snap. like a very soft crocodile.
+read the terms and conditions.
+bunny kicks are free of charge.
+you touched the forbidden fluff.
+
+[mug] theo is about to push {mug} off the table
+this? here? unsafe.
+gravity check.
+still works, I bet.
+I'm helping.
+the floor needs this more.
+is this edge load-bearing?
+for science.
+I just want to see something.
+you left this in my office.
+time to teach {mug} to swim.
+{mug} looked at me first.
+{mug} wants to be free.
+say goodbye to {mug}.
+it's called redecorating.
+one small tap. nobody will know.
+{mug} and I have a meeting. at the edge.
+what if it bounces?
+I've done the math. there was no math.
+keep eye contact. push slowly.
+this table is for cats.
+the table will be so much cleaner.
+? smug
+watch this. I'm very good.
+? offended
+this is about the lamp.
+consider this a complaint.
+
+[mugAgain] the human put {mug} back on the table
+you put it back. bold.
+again? again.
+I can do this all day.
+{mug} has returned. so have I.
+we've talked about this, {mug}.
+oh good, a rematch.
+you're enabling me.
+some people never learn. you, mostly.
+back so soon, {mug}?
+round two. ding ding.
+I admire your hope.
+do you want a hobby? this is mine.
+the floor missed you, {mug}.
+I see you've chosen conflict.
+once is an accident. watch.
+you and I have a beautiful system.
+
+[mugAfter] {mug} fell off the table
+it was like that.
+wow. who did that.
+gravity: still on.
+I saw the whole thing. it was the wind.
+{mug} jumped. so sad.
+good news. the floor works.
+I was nowhere near it. this is my twin.
+that felt correct.
+and that's why we don't leave things out.
+ten out of ten. good sound.
+{mug} had a full life.
+anyway. what's for dinner.
+you should really clean that up.
+I'd like a lawyer and a snack.
+don't look at me. look at {mug}.
+it's modern art now.
+it wanted to be a floor cup.
+somebody should have stopped me.
+
+[box] theo got into {box}
+the box is mine.
+finally, real estate.
+if I fits.
+the walls are close. I am at peace.
+no humans past this flap.
+{box} understands me.
+I am the present.
+this is my office. knock first.
+rent is zero. I love it here.
+forget the bed you bought me.
+all my mail can come here.
+smells like cardboard and victory.
+I'm working from {box} today.
+from here I can see everyone. nobody can see me.
+four walls. no roof. perfect.
+I declare this a country.
+population: me.
+the couch was a mistake. this is home.
+? clingy
+there's room for one hand.
+? sleepy
+{box} is for lying in. goodnight.
+
+[small] theo squeezed into a box that is far too small
+it's roomy.
+perfect fit. don't look.
+I am also box.
+it shrank. I'm the same size.
+I'm a liquid. we've been over this.
+one of us has to give. not me.
+I fit. most of me fits. the important parts.
+the box is wearing me.
+breathing is optional anyway.
+cozy is another word for stuck.
+I meant to be a cube.
+it's a hat now. for my legs.
+nobody say muffin.
+I'm not stuck. I'm committed.
+this is my size. it says so.
+the extra cat is on the outside. it's fine.
+I have overflowed, elegantly.
+
+[huge] theo is hiding inside a huge box
+you can't see me.
+hello from box.
+I live here now.
+it has an echo. meow. meow.
+I may need a map.
+there's a west wing.
+I've been in here for years.
+send a search party. with ham.
+it's dark. good. so am I.
+I'm the only thing in here. best company.
+somewhere there's a wall.
+two bedrooms, zero dogs.
+I could lose a whole mouse in here.
+boo. did it work?
+this cave came with free shipping.
+who's out there? is it dinner?
+
+[ride] the human is sliding the box around with theo inside
+WHERE ARE WE GOING
+I did not approve this.
+faster.
+who is driving?
+this is not my stop.
+I left my stomach by the rug.
+WHEEE. I mean, stop it.
+turn left at the lamp.
+captain's log. we are moving.
+the house is leaving without me.
+I want to speak to the driver.
+five stars. terrible roads.
+this box has wheels now. in my heart.
+NOT THE CORNER
+do we have insurance?
+take me to the kitchen.
+I am a train. a scared train.
+
+[loaf] theo tucked his paws in and is sitting like a loaf of bread
+I am bread now.
+proofing.
+fully baked.
+where are my paws? secret.
+sourdough. emphasis on sour.
+do not slice.
+let rise for four hours.
+no paws. never had any.
+warm in the middle.
+I have parked.
+one loaf, no butter. okay, some butter.
+gluten free. everything free.
+crust on the outside. also inside.
+the oven is me.
+this is my potato phase.
+all systems tucked.
+I'm a rounded rectangle of peace.
+low power mode.
+
+[zoom] theo suddenly has to run around the whole room
+GOTTA GO
+IT'S TIME
+I HEARD A COLOR
+THE FLOOR IS FAST
+LEGS. ALL OF THEM.
+SOMETHING TOUCHED MY SPIRIT
+I LEFT THE OVEN ON
+MOVE, RUG
+I'M LATE FOR NOTHING
+THE GHOST SAID GO
+WHO PUT THIS ENERGY IN ME
+CATCH ME. NO, DON'T.
+TURBO
+IT'S ALWAYS THREE A.M. INSIDE ME
+I CAN SMELL SPEED
+
+[zoomed] theo flopped over after running around the whole room
+worth it.
+nobody saw that.
+anyway.
+that's my cardio until spring.
+I won. everyone else was too slow.
+the room is still going.
+what year is it.
+I have no idea who that was.
+the energy has left. so have I.
+new record. nobody timed it.
+I'm fine. the floor caught me.
+legs are closed for today.
+we will not be discussing that.
+had to outrun a thought. lost it.
+I regret one lap. the third.
+
+[bird] theo sees {bird} on a branch outside the window
+ek. ek ek ek.
+one day, dinner.
+he knows what he did.
+look at him. just sitting there, being meat.
+{bird} thinks glass is a personality.
+hello, sky snack.
+he's staring at my house.
+I could take him. if not for the glass. and the height.
+{bird} owes me money.
+I wrote him a letter. it says ek.
+round. red. rude.
+open the window. I only want to talk.
+{bird}, my sworn enemy. my best friend.
+that branch is on my list.
+he does this for attention. it works.
+small wings. big opinions.
+I'll be right here, {bird}. forever.
+who gave him permission to be up there?
+
+[town] theo is looking out at the town at night
+quiet night. too quiet.
+my town.
+all squirrels accounted for.
+the water tower and I have an understanding.
+every light is a kitchen. every kitchen has ham.
+someone out there is opening a can.
+the moon needs a wash.
+nobody move. I'm guarding.
+that car is up past its bedtime.
+the dark goes all the way up.
+I saw a star blink first.
+the night is just a very big cat.
+I run this street from up here.
+who left the moon on?
+somewhere a dog is wrong about something.
+the wind is saying my name. badly.
+
+[glass] theo walked up to the screen and is knocking on it
+is this thing on?
+hey. hey. hey.
+I can see your lunch.
+you're working? on what? why?
+let me out. let me in. let me out.
+your face is very large.
+I have a question. it's the same question.
+do you still work here?
+close the other tabs. I'm the good one.
+you've got something on your face. it's worry.
+knock knock. it's me. I live here.
+blink if you have ham.
+that meeting could have been a nap.
+I'm on the inside. or you are.
+tap tap. attention, please.
+you look like you need a cat.
+? clingy
+come closer. no, closer.
+I missed you. I mean, the light was off.
+? offended
+your manager is here. it's me.
+
+[tail] theo noticed his own tail
+who IS that?
+he's following me.
+he was here yesterday too.
+hold still, coward.
+almost. almost. almost.
+he goes where I go. suspicious.
+very fluffy for a stranger.
+I'll get him on the next lap.
+he's fast. handsome, but fast.
+it's attached? to whom?
+we meet again, rope.
+he started it.
+he moves when I'm not looking.
+I'm dizzy. he's winning.
+
+[sun] theo is lying in a sunbeam
+this is my sunbeam.
+solar powered.
+the sun came all this way for me.
+toasted on one side. turning soon.
+do not stand in my light.
+charging. sixty percent.
+the floor is warm. the floor loves me.
+I ordered this. it arrived on time.
+black fur. excellent investment.
+it moved an inch. rude.
+a whole star, just for my belly.
+I smell like warm bread and dust.
+nobody else is using it.
+eight light minutes. good delivery.
+shh. I'm cooking.
+when it moves, I move. that's our deal.
+
+[caught] theo caught the toy string
+got it. I am incredible.
+it is dead now.
+and I would do it again.
+tell everyone. start with the bird.
+I've fed the family. it's feathers.
+one string down. several to go.
+this is going on my resume.
+did you film it? do it again and film it.
+the hunt is over. the legend begins.
+I never doubted me.
+it fought well. it's a string.
+who wants an autograph?
+nature is brutal. I'm nature.
+apex predator. eleven pounds.
+put that one on the wall.
+
+[missed] theo jumped at the toy string and missed
+I meant to do that.
+warm-up.
+the string cheated.
+I was testing the air.
+that was the practice jump.
+sun in my eyes. at night. whatever.
+I let it live.
+the floor moved.
+nobody blink. nobody saw.
+I'm lulling it into confidence.
+technically I hit the space it was in.
+we'll call that a draw.
+I pulled a whisker.
+my other paws would have got it.
+
+[back] the human came back after being away
+you saw nothing.
+it was like this when I got here.
+oh, you're back. weird.
+I didn't touch the thing. which thing? no thing.
+define missing you.
+I was just about to start behaving.
+the plant did it.
+how long was that? a year?
+don't check under the rug.
+nothing broke. nothing you'll find today.
+I held a meeting. you were outvoted.
+good. I'd run out of things to sit on.
+I kept your chair warm. it's mine now.
+welcome back. dinner is late.
+where do you even go?
+? clingy
+don't do that again. the leaving.
+I looked in every room. there's one room.
+
+[lamp] the human turned the lamp off
+hey. I was using that.
+spooky.
+who turned off the small sun?
+excellent. I'm invisible.
+I can see. can you? no? interesting.
+that was load-bearing light.
+now it's a cave. good.
+I was reading. I can't read. still.
+eyes only mode.
+dark. my best color.
+you'll trip on me. I'll see to it.
+bold move, near a cat this black.
+
+[glow] theo is looking at {glow}, a tiny figure that glows in the dark
+he only moves when you blink.
+we don't talk about him.
+{glow} was here before the house.
+{glow} knows my real name.
+he glows. nobody asked him to.
+I left him a crumb. it was gone. I ate it.
+he's shorter than yesterday.
+{glow} never pays rent either.
+he has seen things. mostly me.
+I sniffed him. he sniffed back.
+small. green. in charge.
+{glow} is the night manager.
+
+[blep] theo's tongue is sticking out and he forgot
+mlem.
+forgot what I was doing.
+airing it out.
+the air tastes like Tuesday.
+is something out? something's out.
+it's a feature.
+I'm collecting data.
+thoughts: zero. tongue: one.
+it's too long today. I'll sort it later.
+bookmark.
+don't tell me. I'll find out.
+tasting the room. needs salt.
+
+[love] theo slowly blinks at the human
+you're all right.
+that's cat for something. guess.
+don't make it weird.
+I've decided to keep you.
+I'd save you from a small fire.
+you're my favorite can opener.
+if you were a box I'd sit in you.
+this means nothing. blink back.
+you're warm and you come back. good.
+in a full house I'd still pick your lap.
+okay. I like you. moving on.
+you can be in my dream tonight.
+same time tomorrow?
+we have a nice little room, you and me.
+
+[ghost] theo is staring at an empty corner of the ceiling
+don't turn around.
+he's waving. how nice.
+that corner has a new face.
+she says you owe her a plant.
+one of them is taller today.
+oh. they brought a friend.
+you don't see that? okay. okay.
+he's just checking the vents.
+nothing. it's nothing. it's not nothing.
+the ceiling blinked first.
+they never bring snacks.
+he says he likes the new monstera.
+shh. it's mid-sentence.
+
+[wash] theo is washing his face
+behind the ears. like a gentleman.
+five minutes. then one more ear.
+someone has to be clean here.
+I taste amazing.
+you touched me. now I have to start over.
+this fur doesn't shine itself.
+step one: spit. there's no step two.
+getting ready. for what? lying down.
+the left paw does all the work.
+still handsome. checked twice.
+I missed a spot in March.
+black goes with everything. mostly your shirt.
+self care. but with tongue.
+? smug
+it takes work to look this innocent.
+
+[monstera] theo is sniffing the big monstera plant
+who put holes in this salad?
+it's not a snack. it's a slow snack.
+I didn't bite it. it came like that.
+the holes are where the ghosts look out.
+nice umbrella. does it do rain?
+this leaf waved first.
+it's a jungle. I'm the danger.
+one nibble. for the resume.
+he's growing. I should too.
+I only chewed the ugly one.
+this plant gets watered. where's my pitcher?
+if I sit behind it, I'm a tiger.
+
+[dream] theo is asleep and dreaming
+a very long fish.
+the red dot, and it can talk.
+stairs made of ham.
+a bird who says sorry.
+I'm big and the house is small.
+a can opening, far away.
+the moon, but it's a bowl of milk.
+two suns. one for each side.
+running. excellent legs. no floor.
+a mouse gives me his keys.
+the vacuum is crying.
+all boxes. boxes to the sea.
+I'm the mayor. my hat is a sandwich.
+the string wins and I'm happy for him.
+a door that opens every time.
+someone warm. it's you. don't tell.
+an ocean of blankets, very calm.
+I can fly but only to the kitchen.
+the dog apologizes in writing.
+a train full of naps.
+the monstera walks me to school.
+soup. all of it soup.
+I have thumbs. I choose not to use them.
+snow, but it's shredded cheese.
+the water tower follows me home.
+a giant hand from the sky. good hand.
+every chair is the good chair.
+a library where the books are fish.
+the rug tells me a secret about rugs.
+I win an argument with a door.
+a tiny me who sleeps inside my ear.
+the clock forgets how to stop at noon.
+
+[vacuum] the vacuum cleaner is running in the next room
+the beast is awake.
+it eats what I've worked for.
+I'll be under something until June.
+it's loud because it's scared of me.
+
+[rain] it is raining outside
+the sky is having a bath. disgusting.
+outside is leaking.
+I told them this would happen.
+good day to be furniture.
+
+[sneeze] the human sneezed
+unprovoked.
+do that again and I'm leaving.
+was that at me?
+bless you. now apologize.
+
+[dinner] it is almost dinner time
+I haven't eaten since I ate.
+the bowl can see its own bottom. tragic.
+it's dinner time somewhere. here.
+I'll have the usual. twice.
+I am mostly outline now.
+
+[laundry] theo is lying on clean laundry
+you folded me a bed.
+now it has a little of me in it. lots.
+warm. smells like you. mine.
+black shirt. nobody will know.
+
+[keyboard] theo is walking on the keyboard
+I've fixed your email.
+sent. no regrets.
+jjjjjjjjj. put that in the report.
+I replied to all.
+
+[work] the human has been typing for a long time
+still typing? the mouse isn't even real.
+you've earned a cat break.
+that's a lot of clicking for no birds.
+I've been supervising. you're doing fine.
+look up. blink. look at me. good.
+is that the job? tapping? I can tap.
+your tea is cold. shall I move it?
+stretch. front half first, then the back.
+? night
+it's late. close the bright thing.
+even I go to bed.
+? morning
+good morning. you may begin.
+? evening
+the day's done. come be furniture.
+
+# What he feels like doing next: the thing, then why.
+[next:nap] sleepy night midday
+I've done enough. I've done one thing.
+my eyes are full.
+being awake is overrated.
+that sunbeam has my name on it.
+I nap now so I can sleep later.
+today was very long. it's been an hour.
+resting my beauty. it's heavy.
+wake me if there's ham.
+the chair called. it's urgent.
+I'm not tired. my body is.
+
+[next:window] morning evening curious
+the birds need supervising.
+someone has to watch the street.
+I should check if outside is still there.
+I heard a leaf.
+time for my shows.
+the squirrels think I forgot.
+there's a smell with wings out there.
+the neighborhood won't guard itself.
+I have an appointment with a branch.
+
+[next:mug] smug offended curious
+{mug} is looking confident again.
+something on that table is too comfortable.
+I have business with {mug}.
+that shelf of a table needs clearing.
+{mug} said something about my mother.
+I had an idea. it's round and full of coffee.
+nobody's watching the table. I am.
+let's see how {mug} is doing. near the edge.
+
+[next:zoom] wild night
+there's a thunder in my legs.
+I ate a bee, spiritually.
+something needs to be outrun.
+I've been still for too long. sorry, rug.
+the room has never felt so runnable.
+my back half has made a decision.
+it's quiet. I can fix that.
+
+[next:glass] clingy
+the human looks lonely. I'll loom.
+they haven't looked at me in a minute.
+I should knock. it's polite.
+time for a performance review.
+that face needs a cat in front of it.
+I have news. I'll make some up on the way.
+they're typing. unacceptable.
+
+[next:wash] smug morning offended
+I feel a hair out of place.
+I should be shinier than this.
+somebody touched me. start over.
+bath time. no water, obviously.
+I have a reputation to lick.
+one ear is behind schedule.
+
+[next:loaf] sleepy smug midday
+I'll be bread for a while.
+time to put the paws away.
+the floor looks sit-able.
+I could be a shape. a simple shape.
+I'll just hover here. low.
+nobody bothers a loaf.
+
+[next:sit] curious smug clingy
+I'll sit here and judge.
+someone should keep an eye on things. two eyes.
+I'll be decorative for a bit.
+this spot is as good as my other forty.
+I'd like to be looked at.
+just sitting. no motive.
+
+[next:love] clingy
+I should tell them. with my eyes.
+the human did well today.
+one slow blink. that's all they get.
+I feel soft. it'll pass.
+they stayed. that's nice.
+
+[next:ghost] wild night curious
+who's that by the ceiling?
+the corner said my name.
+they're early tonight.
+hold on. he's back.
+that wall is thinking something.
+
+[next:tail] wild curious
+someone is behind me.
+that rope is back.
+I'm being followed. again.
+today I catch him.
+there's a suspicious fluff at my rear.
+
+[next:plant] curious wild
+that plant has been quiet. too quiet.
+I could go for something leafy.
+time to visit the jungle.
+the monstera grew. I'll need to inspect it.
+one of those leaves owes me a wave.
+
+[next:box] smug clingy sleepy curious
+{box} is empty. that's a crime.
+I should check on {box}.
+I left my peace in {box}.
+an empty box is a question. I'm the answer.
+home is where {box} is.
+
+[names:mug]
+Gerald, Big Linda, Kevin, Sir Sips, Dennis, Old Brenda, Mister Handle, Carl, Doomed Steve, Little Tim, Warm Greg, Barbara, Captain Wobble, Uncle Clay, Tina, Splashy Dan, Rodney, Moist Ken, Tall Paul, Beverly, Lefty, Mister Drips, Edgar, Tippy, Coach
+[names:box]
+Fort Theo, Boxford, The Office, Castle Flap, Brownland, Cube City, The Ritz, Fort Nap, Little Texas, Squareville, My Yacht, Hotel Me, The Bunker, Cardboardia, Flapjack Manor, West Theo, The Den, Napoleon, Corner Store, Camp Loaf
+[names:bird]
+Todd, Red Gary, Lieutenant Beak, Snack, Chirpy Phil, That Guy, Kyle, Sir Tweets, Mister Red, Little Ham, Judge Feathers, Neil, Bandit, Loud Pete, Cherry, Rooftop Ron, Sergeant Peep, Nugget, Chad, Ketchup
+[names:glow]
+Mo, Tiny Moon, The Landlord, Glenn, Pickle, Night Steve, Mister Dim, Oslo, Bean, Low Battery, Uncle Glow, The Intern, Mint, Small Paul, Nib, Lantern Joe, Ghost Bean, Ollie, Peep, Dot

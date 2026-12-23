@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Theo’s room</title>
-<meta name="claude:search" content="A cozy real-time 3D room with one black cat named Theo, lit by the real sun over a small Texas town. Pet him, tease him with a string, give him a box or leave the page open while he lives his own life. Storybook look, soft fur, a virtual pet or cat simulator with no menus, points or coins.">
+<meta name="claude:search" content="A cozy real-time 3D room with one black cat named Theo, lit by the real sun over a small Texas town. Pet him, tease him with a string, give him a box, give him a tiny brain that runs in the page, or leave the page open while he lives his own life. Storybook look, soft fur, a virtual pet or cat simulator with no menus, points or coins.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@500;700&display=swap">
 <style>
@@ -15,15 +15,18 @@ body{font:500 17px/1.25 "Shantell Sans","Comic Sans MS",cursive;color:var(--ink)
 .ready #room{opacity:1}
 #wait{position:fixed;inset:0;display:grid;place-items:center;color:#f3dcb8;transition:opacity .6s;pointer-events:none}
 .ready #wait{opacity:0}
-#say,#note{position:fixed;left:0;top:0;padding:7px 15px 8px;background:var(--paper);border-radius:3px 9px 4px 8px;box-shadow:0 3px 0 rgba(60,30,50,.28),0 8px 18px rgba(30,10,30,.2);pointer-events:none;opacity:0;transition:opacity .28s;white-space:nowrap;font-size:19px;max-width:92vw}
+#say,#note{position:fixed;left:0;top:0;padding:7px 15px 8px;background:var(--paper);border-radius:3px 9px 4px 8px;box-shadow:0 3px 0 rgba(60,30,50,.28),0 8px 18px rgba(30,10,30,.2);pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:min(92vw,21em);text-wrap:balance;text-align:center;font-size:19px}
 #note{left:50%;top:16px;transform:translateX(-50%) rotate(.6deg);font-size:16px}
 #say.on,#note.on{opacity:1}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 .prop{position:fixed;bottom:0;transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:max(10px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
-.prop span,#sound span{background:var(--paper);padding:3px 11px 4px;border-radius:3px 8px 4px 7px;box-shadow:0 2px 0 rgba(60,30,50,.3);font-size:15px;white-space:nowrap}
+.prop span,#sound span,#brain span{background:var(--paper);padding:3px 11px 4px;border-radius:3px 8px 4px 7px;box-shadow:0 2px 0 rgba(60,30,50,.3);font-size:15px;white-space:nowrap}
 .prop span{rotate:-2deg}#box span{rotate:1.5deg}
 #sound{position:fixed;top:4px;right:4px;min-width:44px;min-height:44px;padding:8px;opacity:.62;transition:opacity .2s}#sound:hover,#sound:focus-visible{opacity:1}#sound span{font-size:13px;display:block}
 :focus-visible{outline:3px solid #ffd56a;outline-offset:-4px}
+#brain{position:fixed;top:4px;left:4px;min-width:44px;min-height:44px;padding:8px;opacity:.8;transition:opacity .2s}#brain[aria-pressed=true]{opacity:.62}#brain:hover,#brain:focus-visible{opacity:1}#brain span{font-size:13px;display:block}
+#say.dream{background:#d9e2ff;color:#37406b;border-radius:22px;padding:9px 20px 10px;font-weight:500}
+#say.dream::before,#say.dream::after{content:'';position:absolute;background:inherit;border-radius:50%;left:46%;bottom:-13px;width:11px;height:11px}#say.dream::after{left:42%;bottom:-23px;width:7px;height:7px}
 #pet{position:fixed;left:8px;top:-60px;background:var(--paper);padding:12px 16px;border-radius:8px}#pet:focus{top:8px}
 #sorry{position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#2a2340;color:#ffe9cf}#sorry:not([hidden]){display:grid}
 </style>
@@ -37,6 +40,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 <button id="string" class="prop" type="button" aria-pressed="false"><span>string</span></button>
 <button id="box" class="prop" type="button"><span>box</span></button>
 <button id="sound" type="button" aria-pressed="true"><span>sound on</span></button>
+<button id="brain" type="button" aria-pressed="false"><span></span></button>
 <div id="sorry" hidden>Theo needs WebGL to exist, and this browser has it switched off.</div>
 <script type="module" src="js/main.js"></script>
 </body>

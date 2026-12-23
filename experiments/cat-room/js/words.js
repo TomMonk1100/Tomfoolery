@@ -1,7 +1,6 @@
 /**
- * What goes through Theo's head. `think` is the only way anything gets words,
- * so a small language model can take over this one function later: it is told
- * what just happened and returns one short line, or nothing.
+ * What goes through Theo's head when his little brain (brain.js) is off, still
+ * loading, or slower than the moment. Written by hand.
  */
 import { pick } from './util.js';
 
@@ -29,6 +28,10 @@ const LINES = {
   back: ['you saw nothing.', 'it was like this when I got here.', 'oh, you’re back. weird.'],
   lamp: ['hey. I was using that.', 'spooky.'],
   glow: ['he only moves when you blink.', 'we don’t talk about him.'],
+  monstera: ['who put holes in this salad?', 'it came like that.', 'I’m a tiger now.'],
+  dream: ['a very long fish.', 'stairs made of ham.', 'running. no floor.'],
+  love: ['you’re all right.', 'don’t make it weird.'], ghost: ['don’t turn around.', 'he’s waving.'], wash: ['someone has to be clean here.'],
+  work: ['still typing?', 'look up. blink. look at me. good.'],
   blep: ['mlem.', 'forgot what I was doing.'],
 };
 

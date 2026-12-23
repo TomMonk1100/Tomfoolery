@@ -1,6 +1,6 @@
 /** The upstairs room: everything that stands still, and the few things that don't quite. */
 import * as T from './three.js';
-import { blob, canvas, cloth, css, planks, plaster, rug, strokes, texture, town, wood } from './paint.js';
+import { blob, canvas, cloth, css, planks, plaster, rug, monstera, strokes, texture, town, wood } from './paint.js';
 import { RAD, TAU, clamp, ease, lerp, seeded, smooth } from './util.js';
 import { townTime } from './light.js';
 
@@ -160,33 +160,24 @@ export function buildRoom(ramp, now) {
   const portrait = (x, W, H) => { x.fillStyle = '#d9a441'; x.fillRect(0, 0, W, H); strokes(x, W, H, seeded(6), { colors: [0xf2c464, 0xb97f34], n: 160, len: 90, wide: 26, alpha: 0.25, spread: 5, tile: false }); const cx = W / 2, cy = H * 0.46, s = W * 0.27; x.fillStyle = '#2a2430'; x.beginPath(); x.ellipse(cx, H * 1.02, s * 1.35, H * 0.4, 0, 0, TAU); x.fill(); x.beginPath(); x.ellipse(cx, cy, s, s * 0.84, 0, 0, TAU); x.fill(); for (const k of [-1, 1]) { x.beginPath(); x.moveTo(cx + k * s * 0.95, cy - s * 0.15); x.lineTo(cx + k * s * 0.82, cy - s * 1.35); x.lineTo(cx + k * s * 0.2, cy - s * 0.7); x.fill(); x.fillStyle = '#e8d34a'; x.beginPath(); x.ellipse(cx + k * s * 0.42, cy, s * 0.22, s * 0.2, 0, 0, TAU); x.fill(); x.fillStyle = '#15101a'; x.beginPath(); x.ellipse(cx + k * s * 0.42, cy, s * 0.07, s * 0.18, 0, 0, TAU); x.fill(); x.fillStyle = '#2a2430'; x.fillRect(cx + k * s * 0.42 - s * 0.3, cy - s * 0.3, s * 0.6, s * 0.2); } x.fillStyle = '#c98494'; x.beginPath(); x.ellipse(cx, cy + s * 0.3, s * 0.07, s * 0.05, 0, 0, TAU); x.fill(); x.fillStyle = '#f3ecdc'; x.beginPath(); x.moveTo(cx - s * 0.7, H * 0.8); x.lineTo(cx, H * 0.88); x.lineTo(cx + s * 0.7, H * 0.8); x.lineTo(cx + s * 0.5, H * 0.97); x.lineTo(cx, H * 0.88); x.lineTo(cx - s * 0.5, H * 0.97); x.fill(); };
   const theoPic = pic(0.62, 0.78, portrait, 3.2, 1.95, back + 0.03, 0, M.brass); pic(0.7, 0.5, lake, left + 0.03, 2.5, 1.75, Math.PI / 2);
 
-  // ---- corner: a tree in December, a big leafy plant the rest of the year
-  const month = townTime(now), xmas = month.month === 12 || (month.month === 1 && month.day < 7);
-  const corner = new T.Group(); corner.position.set(-3.08, 0, -1.92); corner.scale.setScalar(xmas ? 0.98 : 1); g.add(corner);
-  const lights = [];
-  const bulbG = new T.SphereGeometry(0.03, 10, 8);
-  const COL = [0xffc860, 0xff7a5a, 0x7ad0b0, 0xffe9b0, 0xf28ab0];
-  const light = (x, y, z, to, i) => { const m = new T.MeshBasicMaterial({ color: COL[i % COL.length] }); const k = add(bulbG, m, x, y, z, { to, cast: false, take: false }); lights.push({ m, c: new T.Color(COL[i % COL.length]), i }); return k; };
-    if (xmas) {
-    pot(0, 0, 0, 1.35, 0xc25a3c, corner); cyl(0.05, 0.07, 0.5, M.dark, 0, 0.45, 0, { to: corner });
-    const needles = [mat(0x35705a), mat(0x3f7d5e), mat(0x2d6352)];
-    for (let l = 0; l < 6; l++) {
-      const R = 0.78 * (1 - l / 6.6), q = new T.ConeGeometry(R, 0.62, 44, 4, true), p = q.attributes.position;
-      for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 0.62 + 0.5, a = Math.atan2(p.getZ(i), p.getX(i)), j = 1 + (1 - y) * (0.13 * Math.sin(a * 11 + l) + 0.05 * Math.sin(a * 23)); p.setX(i, p.getX(i) * j); p.setZ(i, p.getZ(i) * j); p.setY(i, p.getY(i) - (1 - y) ** 2 * 0.1 - (1 - y) * 0.05 * Math.sin(a * 11 + l)); }
-      q.computeVertexNormals(); needles[l % 3].side = T.DoubleSide; add(q, needles[l % 3], 0, 0.72 + l * 0.33, 0, { to: corner });
-    }
-    for (let i = 0; i < 46; i++) { const k = i / 46, y = 0.55 + k * 1.95, a = k * TAU * 5.2, R = 0.8 * (1 - (y - 0.5) / 2.45) + 0.02; light(Math.cos(a) * R, y, Math.sin(a) * R, corner, i); }
-    for (let i = 0; i < 13; i++) { const k = (i + 0.5) / 13, y = 0.62 + k * 1.6, a = i * 2.4 + 0.6, R = 0.8 * (1 - (y - 0.5) / 2.45) + 0.05; add(new T.SphereGeometry(0.065, 16, 12), mat([0xd9573f, 0xf0b04a, 0xf7ecd8, 0x3f7f82][i % 4]), Math.cos(a) * R, y, Math.sin(a) * R, { to: corner }); }
-    const st = new T.Shape(); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + Math.PI / 2, R = i % 2 ? 0.07 : 0.165; st[i ? 'lineTo' : 'moveTo'](Math.cos(a) * R, Math.sin(a) * R); }
-    const star = add(new T.ExtrudeGeometry(st, { depth: 0.04, bevelSize: 0.015, bevelThickness: 0.015 }), new T.MeshBasicMaterial({ color: 0xffd56a }), 0, 2.86, 0, { to: corner, cast: false }); lights.push({ m: star.material, c: new T.Color(0xffd56a), i: -1 });
-    
-  } else {
-    pot(0, 0, 0, 2.1, 0xd98a5a, corner);
-    for (let i = 0; i < 20; i++) { const a = i * 2.4, h = 0.6 + r() * 1.3; add(leafG, i % 2 ? leafD : leafE, Math.cos(a) * 0.16, 0.5 + h * 0.6, Math.sin(a) * 0.16, { to: corner, r: [0.5 + r() * 0.5, -a + Math.PI / 2, 0, 'YXZ'], s: [2.6, 2.6 + r(), 2.6] }); }
+  // ---- corner: a monstera, which he considers a jungle
+  const corner = new T.Group(); corner.position.set(-3.0, 0, -1.85); g.add(corner);
+  pot(0, 0, 0, 2.1, 0xc9683f, corner); cyl(0.29, 0.29, 0.03, M.dark, 0, 0.44, 0, { to: corner, cast: false });
+  const split = [monstera(3), monstera(11)].map((c) => mat(0xffffff, texture(c), { side: T.DoubleSide, alphaTest: 0.5 }));
+  // One leaf: a painted sheet, folded a little along the rib and drooping at the tip. The stem joins at the notch.
+  const bigLeaf = (() => { const q = new T.PlaneGeometry(1, 1, 10, 12), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getY(i) + 0.5 - 0.2; p.setXYZ(i, u, v, Math.abs(u) * 0.24 - Math.max(0, v) ** 2 * 0.42 - Math.abs(u) ** 2 * 0.3); } q.computeVertexNormals(); return q; })();
+  let nudge = 0; const stemM = mat(0x5f9450), leaves = [];
+  for (const [i, [a, out, h, s, lean]] of [[0.35, 0.62, 1.05, 0.72, 0.95], [1.5, 0.5, 0.86, 0.6, 1.2], [-0.35, 0.66, 1.55, 0.8, 0.75], [0.95, 0.58, 1.72, 0.84, 0.7], [1.9, 0.42, 1.42, 0.66, 0.8], [0.45, 0.4, 2.18, 0.86, 0.5], [1.35, 0.3, 2.42, 0.7, 0.35], [-0.9, 0.36, 2.02, 0.68, 0.6], [2.6, 0.34, 1.95, 0.6, 0.6]].entries()) {
+    // `a` is which way it leans: 0 is into the room along x, growing towards the window seat's side, PI/2 is towards you.
+    const x = Math.cos(a) * out, z = Math.sin(a) * out, top = new T.Vector3(x, h, z), way = new T.CatmullRomCurve3([new T.Vector3(x * 0.1, 0.4, z * 0.1), new T.Vector3(x * 0.3, h * 0.62, z * 0.3), new T.Vector3(x * 0.72, h * 0.98, z * 0.72), top]);
+    const arm = new T.Group(); corner.add(arm); add(new T.TubeGeometry(way, 18, 0.017, 6), stemM, 0, 0, 0, { to: arm });
+    const leaf = add(bigLeaf, split[i % 2], x, h, z, { to: arm, s }); leaf.rotation.set(-lean, Math.PI / 2 - a + (i % 2 ? 0.25 : -0.2), Math.PI, 'YXZ'); leaves.push({ arm, i });
   }
   contact(corner.position.x, corner.position.z, 1.6, 1.6, 0.55);
-  // String lights looped over the big window, all year.
-  for (let i = 0; i < 26; i++) { const k = i / 25, x = lerp(-2.1, 1.4, k), sag = Math.abs(Math.sin(k * Math.PI * 3)) * 0.2; light(x, 3.74 - sag, back + 0.3, g, i % 2 ? 0 : 3); }
+  // Little warm bulbs looped over the big window.
+  const lights = [], bulbG = new T.SphereGeometry(0.03, 10, 8);
+  const light = (x, y, z, i, c) => { const m = new T.MeshBasicMaterial({ color: c }); add(bulbG, m, x, y, z, { cast: false, take: false }); lights.push({ m, c: new T.Color(c), i }); };
+  for (let i = 0; i < 26; i++) { const k = i / 25, x = lerp(-2.1, 1.4, k), sag = Math.abs(Math.sin(k * Math.PI * 3)) * 0.2; light(x, 3.74 - sag, back + 0.3, i, i % 2 ? 0xffc860 : 0xffe9b0); }
   { const pts = Array.from({ length: 76 }, (_, i) => { const k = i / 75; return new T.Vector3(lerp(-2.1, 1.4, k), 3.78 - Math.abs(Math.sin(k * Math.PI * 3)) * 0.2, back + 0.3); }); add(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 150, 0.007, 5), M.ink, 0, 0, 0, { cast: false }); }
 
   // Somebody small who glows in the dark, somewhere different every day.
@@ -260,7 +251,7 @@ export function buildRoom(ramp, now) {
   const hemi = new T.HemisphereLight(0xffffff, 0x888888, 1); g.add(hemi);
   const lampL = new T.SpotLight(0xffb066, 0, 14, 1.18, 0.75, 1.05); lampL.position.set(3.55, 2.5, -1.75); lampL.target.position.set(0.4, 0, 0.9); lampL.castShadow = true; lampL.shadow.mapSize.set(1024, 1024); lampL.shadow.camera.near = 0.3; lampL.shadow.camera.far = 12; lampL.shadow.bias = -0.0015; lampL.shadow.normalBias = 0.03; lampL.shadow.radius = 2; g.add(lampL, lampL.target);
   const lampP = new T.PointLight(0xffa858, 0, 7, 1.3); lampP.position.set(3.6, 2.7, -1.8); g.add(lampP);
-  const treeP = new T.PointLight(0xffa060, 0, 6, 1.2); treeP.position.set(-2.3, 1.7, -1.0); g.add(treeP);
+  const cornerP = new T.PointLight(0xffa060, 0, 6, 1.2); cornerP.position.set(-2.3, 1.7, -1.0); g.add(cornerP);
   const bounce = new T.PointLight(0xffb080, 0, 5, 1.4); g.add(bounce);
 
   let gust = 0;
@@ -269,7 +260,7 @@ export function buildRoom(ramp, now) {
     const c = (u, v, k = 1) => u.setRGB(v[0] * k, v[1] * k, v[2] * k);
     c(sun.color, L.sun); sun.intensity = L.si; sun.position.set(L.dir[0] * 14, 1.2 + L.dir[1] * 14, 1.2 + L.dir[2] * 14);
     c(hemi.color, L.sky); c(hemi.groundColor, L.gnd); hemi.intensity = L.hi * 2.05;
-    lampL.intensity = L.lamp * 30; lampL.castShadow = L.lamp > 0.3; lampP.intensity = L.lamp * 5; shadeM.emissiveIntensity = L.lamp * 1.5; bulb.material.color.setRGB(1 + L.lamp, 0.85 + L.lamp * 0.5, 0.55 + L.lamp * 0.1); treeP.intensity = (xmas ? 3.4 : 1.2) * L.lamp;
+    lampL.intensity = L.lamp * 30; lampL.castShadow = L.lamp > 0.3; lampP.intensity = L.lamp * 5; shadeM.emissiveIntensity = L.lamp * 1.5; bulb.material.color.setRGB(1 + L.lamp, 0.85 + L.lamp * 0.5, 0.55 + L.lamp * 0.1); cornerP.intensity = 1.2 * L.lamp;
     glowM.emissiveIntensity = L.night * 0.95;
     for (const [k, v] of [['top', L.top], ['mid', L.mid], ['low', L.low], ['cloud', L.cloud]]) c(skyU[k].value, v);
     c(skyU.sunC.value, L.sun); skyU.disc.value.set(...L.disc); skyU.night.value = L.night; skyU.moon.value = L.moon ? 1 : 0; skyU.phase.value = L.phase;
@@ -289,7 +280,8 @@ export function buildRoom(ramp, now) {
     beam.rotation.z = Math.sin(t * 0.85) * 0.24;
     branch.rotation.z = Math.sin(t * 0.7) * 0.016 + gust * 0.02; branch.rotation.x = Math.sin(t * 0.53) * 0.02;
     const tt = townTime(date); hands.h.rotation.z = -((tt.hour % 12) + tt.minute / 60) * (TAU / 12); hands.m.rotation.z = -(tt.minute + tt.second / 60) * (TAU / 60); hands.s.rotation.z = -tt.second * (TAU / 60);
-    const n = clamp(skyU.night.value * 1.2 + 0.25); for (const l of lights) { const k = (0.55 + 1.5 * n) * (l.i < 0 ? 1 : 0.8 + 0.2 * Math.sin(t * 1.3 + l.i * 1.7)); l.m.color.copy(l.c).multiplyScalar(k); }
+    const n = clamp(skyU.night.value * 1.2 + 0.25); for (const l of lights) { const k = (0.55 + 1.5 * n) * (0.8 + 0.2 * Math.sin(t * 1.3 + l.i * 1.7)); l.m.color.copy(l.c).multiplyScalar(k); }
+    nudge = Math.max(0, nudge - dt * 0.5); for (const l of leaves) { l.arm.rotation.z = Math.sin(t * 0.5 + l.i * 1.9) * 0.008 + Math.sin(t * 7 + l.i) * nudge * 0.035; l.arm.rotation.x = Math.sin(t * 0.43 + l.i * 2.7) * 0.008 + Math.sin(t * 6 + l.i * 2) * nudge * 0.03; }
   }
-  return { group: g, mat, M, add, box, cyl, rbox, blobT, contact, relight, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, windows: { back: bw, left: lw }, xmas };
+  return { group: g, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, windows: { back: bw, left: lw } };
 }

@@ -9,6 +9,12 @@ Plain ES modules, no build step. Three.js is not committed. To run it:
 ```sh
 mkdir -p vendor && npm pack three@0.184.0 --silent && tar xzf three-0.184.0.tgz
 cp package/build/three.{module,core}.min.js vendor/ && rm -r package three-0.184.0.tgz
+mkdir -p vendor/wllama
+npm pack @wllama/wllama@4.1.0 --silent && tar xzf wllama-wllama-4.1.0.tgz
+cp package/esm/index.min.js vendor/wllama/index.js
+cp package/esm/wasm/wllama.wasm vendor/wllama/ && cp package/LICENCE vendor/wllama/LICENCE.txt && rm -r package wllama-wllama-4.1.0.tgz
+npm pack @wllama/wllama-compat@4.1.0 --silent && tar xzf wllama-wllama-compat-4.1.0.tgz
+cp package/wasm/wllama.wasm vendor/wllama/wllama-compat.wasm && rm -r package wllama-wllama-compat-4.1.0.tgz
 python3 -m http.server 4500
 ```
 
@@ -18,7 +24,8 @@ python3 -m http.server 4500
 | `js/theo-fur.js` | The coat: shells of hair that bend where a hand goes |
 | `js/theo-rig.js` | Poses as lists of numbers on springs, then walking, breathing and looking on top |
 | `js/theo-mind.js` | What he does, as small scripts that can interrupt each other |
-| `js/words.js` | His thoughts. `think(kind)` is the one place words come from, so a small language model could take it over |
+| `js/brain.js` | His little brain: thoughts, dreams, names for things, and what to do next |
+| `js/words.js` | Lines written by hand, for when the brain is off or too slow |
 | `js/toys.js` | Mug, boxes, string |
 | `js/room.js`, `paint.js`, `light.js` | The room, its painted surfaces, the real sun |
 | `js/main.js`, `post.js`, `sound.js` | Hand, camera and clock; colour and glow; every noise |
@@ -26,3 +33,24 @@ python3 -m http.server 4500
 To watch it by hand, set `window.__byHand = true` before it loads and drive it
 with `__room.tick(dt)`, `__room.draw()`, `__room.setHour(18)` and
 `__room.mind.do('mug')`. Everything is judged by looking at it.
+
+## His brain
+
+`brain/` holds what he was taught (`lines.txt`), how (`train.py`) and how it is
+packed for the page (`pack.py`). It is SmolLM2-135M-Instruct (Apache 2.0),
+trained on those lines until it makes up its own, and run by wllama in a worker
+on the visitor's own computer. The seven parts (190 MB) go in `model/` and are
+not committed. Without them the page works, and the button says so.
+
+The trained weights before packing are kept in the project files, in
+`cat-room/brain`. To teach him something new, add lines, then train and pack again:
+
+```sh
+pip install torch transformers safetensors gguf
+python brain/train.py SmolLM2-135M-Instruct theo-a 4 && python brain/train.py theo-a theo-b 2
+python brain/pack.py theo-b SmolLM2-135M-Instruct-Q8_0.gguf model
+```
+
+What just happened is described to him in the same words in `lines.txt` and in
+`HAPPENED` in `js/brain.js`. Change both together. `fit()` there throws away
+anything rambling, rude, repeated or unsure, and a hand-written line steps in.

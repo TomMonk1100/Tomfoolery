@@ -164,3 +164,23 @@ export function town() {
   x.strokeStyle = '#4a4056'; x.lineWidth = 4; for (const px of [420, 905, 1610]) { x.beginPath(); x.moveTo(px, 720); x.lineTo(px, 590); x.moveTo(px - 28, 610); x.lineTo(px + 28, 602); x.moveTo(px - 18, 630); x.lineTo(px + 18, 624); x.stroke(); }
   return { map: texture(c), glow: texture(g) };
 }
+
+/** A monstera leaf, tip up, on nothing: a heart with deep splits from the edge and holes by the rib. */
+export function monstera(seed) {
+  const S = 512, [c, x] = canvas(S, S), r = seeded(seed), cx = S / 2, notch = S * 0.8;
+  x.beginPath(); x.moveTo(cx, notch); x.bezierCurveTo(cx - 40, S * 0.97, S * 0.13, S * 1.0, S * 0.05, S * 0.7); x.bezierCurveTo(-S * 0.02, S * 0.4, S * 0.26, S * 0.14, cx, S * 0.02);
+  x.bezierCurveTo(S * 0.74, S * 0.14, S * 1.02, S * 0.4, S * 0.95, S * 0.7); x.bezierCurveTo(S * 0.87, S * 1.0, cx + 40, S * 0.97, cx, notch); x.save(); x.clip();
+  const g = x.createLinearGradient(0, S, S * 0.3, 0); g.addColorStop(0, '#2f6b46'); g.addColorStop(0.6, '#438a50'); g.addColorStop(1, '#6aa858'); x.fillStyle = g; x.fillRect(0, 0, S, S);
+  strokes(x, S, S, r, { colors: [0x2c6444, 0x74b562, 0x3f8450], n: 260, len: 90, wide: 16, alpha: 0.22, angle: -0.9, spread: 1.6, tile: false });
+  const ribs = []; for (const k of [-1, 1]) for (let i = 0; i < 6; i++) { const y = S * (0.74 - i * 0.108), len = S * [0.44, 0.47, 0.46, 0.4, 0.31, 0.2][i], a = 0.12 - i * 0.13 - 0.12; ribs.push([k, y, len, a]); }
+  x.strokeStyle = 'rgba(200,226,150,.75)'; x.lineCap = 'round'; x.lineWidth = 9; x.beginPath(); x.moveTo(cx, notch); x.lineTo(cx, S * 0.05); x.stroke(); x.lineWidth = 4;
+  for (const [k, y, len, a] of ribs) { x.beginPath(); x.moveTo(cx, y); x.quadraticCurveTo(cx + k * len * 0.5, y + a * len * 0.4 - 12, cx + k * len, y + a * len); x.stroke(); }
+  x.restore(); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';
+  // Splits run in from the edge between the ribs, wide at the edge and round at the end.
+  for (const [k, y, len, a] of ribs.slice(0, 5).concat(ribs.slice(6, 11))) {
+    const y1 = y - S * 0.054, from = len * (0.42 + r() * 0.14), to = S * 0.62, wide = 15 + r() * 7, m = Math.tan(a - 0.05);
+    x.beginPath(); x.moveTo(cx + k * to, y1 + m * to - wide * 1.3); x.lineTo(cx + k * from, y1 + m * from - wide * 0.4); x.quadraticCurveTo(cx + k * (from - wide * 0.8), y1 + m * from, cx + k * from, y1 + m * from + wide * 0.4); x.lineTo(cx + k * to, y1 + m * to + wide * 1.3); x.fill();
+    if (r() < 0.8) { x.beginPath(); x.ellipse(cx + k * len * 0.2, y1 + m * len * 0.2, 20, 8, k * (a - 0.1), 0, TAU); x.fill(); }
+  }
+  return c;
+}

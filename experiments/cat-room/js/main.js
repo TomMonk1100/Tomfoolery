@@ -8,6 +8,7 @@ import { BOXES, boxModel, makeBox, makeMug, makeString, wandModel } from './toys
 import { makeSound } from './sound.js';
 import { makePost } from './post.js';
 import { think } from './words.js';
+import { makeBrain } from './brain.js';
 import { clamp, ease, lerp, rnd } from './util.js';
 
 const $ = (id) => document.getElementById(id), V = (...a) => new T.Vector3(...a);
@@ -23,12 +24,20 @@ const room = buildRoom(ramp, new Date()); scene.add(room.group, cam);
 const cat = makeTheo({ ramp, detail: phone ? 0.8 : 1, shells: phone ? 12 : 18 }); room.group.add(cat.root);
 const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), post = makePost(gl);
 const shade = room.contact(0, 0, 1.1, 1.5, 0.5, 0.052);
-const env = { beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 0, still, purr: 0, grabbed: 0 };
+const env = { beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 0, still, purr: 0, grabbed: 0, idle: 0, rustle: room.rustle };
 
 // ---- his thoughts, on a slip of paper by his head
 const slip = $('say'); let slipT = 0;
-const say = (line) => { slip.textContent = line; slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
-const mind = makeMind({ cat, mug, box, string, sound, cam, env, say, think });
+const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
+const brain = makeBrain(), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
+const now_ = () => ({ time: hours(), mood: mind.mood }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
+/** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
+async function speak(kind, line) {
+  if (line) { say(line); return; }
+  const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); return; } }
+  const own = await brain.think(kind, now_()), words = own ?? think(kind); if (words && (kind !== 'dream' || mind.asleep)) say(words, kind === 'dream');
+}
+const mind = makeMind({ cat, mug, box, string, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_()); }, takeWish: brain.takeWish } });
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0;
@@ -113,7 +122,7 @@ function under() {
 function aimString() { const z = clamp(cat.pos.z + 0.35, 0.6, 2.4), s = (z - ray.ray.origin.z) / ray.ray.direction.z, p = ray.ray.at(s, V()); if (p.y < 0.1) { const f = onFloor(0.08); if (f) p.copy(f); } string.target.set(clamp(p.x, -3, 3.4), clamp(p.y, 0.08, 2.6), clamp(p.z, -0.6, 3.6)); }
 let lastPt = null, lastMove = 0;
 function move(e) {
-  P.seen = true; const dx = e.clientX - P.x, dy = e.clientY - P.y; P.x = e.clientX; P.y = e.clientY; P.moved += Math.hypot(dx, dy); aim(e); drift.tx = ndc.x; drift.ty = ndc.y;
+  P.seen = true; env.idle = 0; const dx = e.clientX - P.x, dy = e.clientY - P.y; P.x = e.clientX; P.y = e.clientY; P.moved += Math.hypot(dx, dy); aim(e); drift.tx = ndc.x; drift.ty = ndc.y;
   env.pointer = ray.ray.at(6, P.world); if (string.on) { aimString(); canvas.style.cursor = 'none'; return; }
   if (P.grab === 'box') { const f = onFloor(0.2); if (f && box.here) { const gap = Math.max(8, performance.now() - lastMove) / 1000, nx = clamp(f.x - P.off.x, -1.95, 2.35), nz = clamp(f.z - P.off.z, -0.85, 2.7); box.vel.lerp(a1.set((nx - box.pos.x) / gap, 0, (nz - box.pos.z) / gap).clampLength(0, 6), 0.4); box.pos.x = nx; box.pos.z = nz; box.held = true; if (Math.hypot(dx, dy) > 5) sound.play('scuff', 1, 0.16); } lastMove = performance.now(); return; }
   const u = P.grab === 'cat' ? { n: 'cat', c: onCat() } : under(); canvas.style.cursor = u?.n === 'cat' ? HAND : u?.n === 'box' ? 'grab' : u ? 'pointer' : 'default';
@@ -128,7 +137,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 function up() {
   if (P.grab === 'box') { box.held = false; if (P.moved < 8) { box.bump(1); sound.play('card', 0.6); } }
-  if (P.moved < 10) { if (P.grab === 'mug' && mug.state === 'floor') { mug.home(); mind.mugBack(); } else if (P.grab === 'mug') sound.play('clink', 0.6); if (P.grab === 'clock') turnClock(); if (P.grab === 'lamp') { sound.play('click'); const on = lamp > 0.4; lampSet = on ? 0 : 1; if (on) mind.lampOff(); } if (P.grab === 'glow') { hop = 1; sound.play('squeak'); if (Math.random() < 0.5) say(think('glow')); } }
+  if (P.moved < 10) { if (P.grab === 'mug' && mug.state === 'floor') { mug.home(); mind.mugBack(); if (brain.names.mug) note(`This is ${brain.names.mug}.`); } else if (P.grab === 'mug') sound.play('clink', 0.6); if (P.grab === 'clock') turnClock(); if (P.grab === 'lamp') { sound.play('click'); const on = lamp > 0.4; lampSet = on ? 0 : 1; if (on) mind.lampOff(); } if (P.grab === 'glow') { hop = 1; sound.play('squeak'); if (Math.random() < 0.6) speak('glow'); } }
   P.down = false; P.grab = null; if (string.on && phone) string.target.y = Math.min(string.target.y, 0.1);
 }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { lastPt = null; drift.tx = drift.ty = 0; env.pointer = null; });
@@ -136,6 +145,16 @@ let hop = 0, petKey = 0;
 $('pet').addEventListener('click', () => { sound.start(); petKey = 3; });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && string.on) toggleString(); });
 addEventListener('resize', size);
+// ---- his brain: a download, so it is offered once and remembered
+const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false; try { wise = localStorage.getItem('theo-brain') === '1'; } catch { /* private window */ }
+const showBrain = (s) => { brainS.textContent = s ?? (brain.state === 'on' ? 'brain on' : 'give him a tiny brain (190 MB)'); brainB.setAttribute('aria-pressed', brain.state === 'on'); };
+async function wakeBrain() {
+  showBrain('looking for it…'); const ok = await brain.wake((k) => showBrain(k < 1 ? `growing a brain… ${Math.round(k * 100)}%` : 'waking up…')); showBrain(ok ? null : 'no brain today. try again?');
+  if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
+  try { localStorage.setItem('theo-brain', ok ? '1' : '0'); } catch { /* fine */ }
+}
+brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
+showBrain(); if (wise && !window.__byHand) wakeBrain();
 let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = performance.now(); sound.hush(true); } else { sound.hush(false); last = performance.now(); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); } });
 
 // ---- a red bird, some of the time
@@ -150,7 +169,7 @@ function birds(dt, t) {
 let t = 0, last = performance.now(), slow = 0, frames = 0, skip = false;
 const head = V();
 function tick(dt) {
-  t += dt;
+  t += dt; env.idle += dt;
   shift += (shiftTo - shift) * ease(1.6, dt); if (Math.abs(shift - shiftTo) < 20000) shift = shiftTo;
   const want = lampSet ?? (L ? lightAt(shown()).lamp : 0), was = lamp; lamp += (want - lamp) * ease(9, dt); lit -= dt; if (lit < 0 || shift !== shiftTo || Math.abs(lamp - was) > 0.002) { lit = 1; relight(); }
   if (petKey > 0) { petKey -= dt; const s = Math.sin(t * 5), p = V(cat.head.x + s * 0.15, cat.head.y + 0.3, cat.head.z + 0.1); mind.pet(p, V(Math.cos(t * 5), 0, 0), 'head', dt * 0.9); }
@@ -177,5 +196,5 @@ function frame(now) {
 }
 size(); mind.do(still ? 'love' : 'hello'); eye.set(0.35 * (aspect > 1 ? 1 : 0.2), 2.2, 8.6); cam.position.copy(eye); cam.lookAt(look); L = lightAt(shown()); lamp = L.lamp; relight(); slow = 0.016;
 tick(0.016); camera(0, true); tick(0.016); draw(); document.body.classList.add('ready');
-if (window.__byHand) window.__room = { tick, draw, cat, mind, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, toggleString, sound, bird, things };
+if (window.__byHand) window.__room = { tick, draw, cat, mind, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, toggleString, sound, bird, things, brain, speak, wakeBrain };
 else requestAnimationFrame(frame);
