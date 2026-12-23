@@ -31,7 +31,7 @@ function balance(rack: HTMLElement): { cols: number; items: HTMLElement[]; last:
   return { cols: wide, items, last };
 }
 
-/** The full list of experiments: one bench at a time, narrowed by the search box. */
+/** The full list of experiments: a row to a bench, narrowed by the signs and the search box. */
 export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
   const search = shelf.querySelector<HTMLInputElement>('[data-shelf-search]')!;
   const tabs = [...shelf.querySelectorAll<HTMLButtonElement>('[data-shelf-wing]')];
@@ -39,6 +39,9 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
   const status = shelf.querySelector<HTMLElement>('[data-shelf-status]')!;
   const none = shelf.querySelector<HTMLElement>('[data-shelf-none]')!;
   let wing = 'all';
+  let mood = '';
+  const moods = [...document.querySelectorAll<HTMLButtonElement>('[data-mood]')];
+  const note = shelf.querySelector<HTMLElement>('[data-shelf-mood-note]')!;
   const friend = shelf.querySelector<HTMLElement>('[data-shelf-friend]');
 
   /* Even out the rows, then let Pip stand in a gap on a shelf, or failing
@@ -50,6 +53,9 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
     for (const rack of shelf.querySelectorAll<HTMLElement>('.rack')) {
       if (rack.closest('[hidden]')) continue;
       const laid = balance(rack);
+      /* A row short enough to fit leaves room for Pip at its end. */
+      const last = [...rack.children].at(-1) as HTMLElement | undefined;
+      if (!laid && !gap && last && rack.classList.contains('rack--shelf') && rack.getBoundingClientRect().right - last.getBoundingClientRect().right >= 130) gap = last;
       if (!laid || !rack.classList.contains('rack--shelf')) continue;
       const end = laid.items[laid.items.length - 1];
       if (!end) continue;
@@ -57,7 +63,7 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
       if (!gap && rack.clientWidth - end.offsetLeft - end.offsetWidth >= 8 * rem) gap = end;
       perch ??= laid.items[Math.min(laid.cols, laid.items.length) - 1];
     }
-    const by = gap ?? perch;
+    const by = gap ?? perch ?? shelf.querySelector<HTMLElement>('[data-shelf-bench]:not([hidden]) .rack > li:nth-child(3)') ?? undefined;
     const screen = by?.querySelector<HTMLElement>('.piece__screen');
     const bench = by?.closest<HTMLElement>('[data-shelf-bench]');
     if (!friend || !by || !screen || !bench) return;
@@ -71,20 +77,42 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
     friend.style.top = `${(gap ? box.bottom : box.top) - home.top - friend.offsetHeight * 0.955}px`;
   };
 
-  /* On a phone a long bench starts folded, two by two, with a sign that says
-     how many there are. */
+  /* A bench is one row you slide along; its sign stands every piece out. The
+     arrows are for a mouse, and both only show when there is more to see. */
+  const signs = () => {
+    for (const bench of benches) {
+      const rack = bench.querySelector<HTMLElement>('.rack')!;
+      const open = bench.classList.contains('is-open');
+      const narrowed = shelf.classList.contains('is-narrowed');
+      const more = !narrowed && !open && rack.scrollWidth > rack.clientWidth + 8;
+      bench.querySelector<HTMLElement>('[data-shelf-more]')!.hidden = !(more || (open && !narrowed));
+      for (const slide of bench.querySelectorAll<HTMLButtonElement>('[data-shelf-slide]')) {
+        slide.hidden = !more;
+        slide.disabled = slide.dataset.shelfSlide === '-1' ? rack.scrollLeft < 8 : rack.scrollLeft > rack.scrollWidth - rack.clientWidth - 8;
+      }
+    }
+  };
   for (const bench of benches) {
-    const all = bench.querySelectorAll('[data-shelf-text]').length;
-    const more = bench.querySelector<HTMLButtonElement>('[data-shelf-more]');
-    if (!more || all <= 5) continue;
-    more.hidden = false;
-    bench.classList.add('is-folded');
+    const rack = bench.querySelector<HTMLElement>('.rack')!;
+    const more = bench.querySelector<HTMLButtonElement>('[data-shelf-more]')!;
+    const all = more.textContent!;
+    const label = more.getAttribute('aria-label')!;
     more.addEventListener('click', () => {
-      const folded = bench.classList.toggle('is-folded');
-      more.textContent = folded ? `Show all ${all}` : 'Show fewer';
-      more.setAttribute('aria-expanded', String(!folded));
-      if (folded) bench.scrollIntoView({ block: 'start' });
+      const open = bench.classList.toggle('is-open');
+      more.textContent = open ? 'Fewer' : all;
+      more.setAttribute('aria-label', open ? label.replace(/^Show all \d+/, 'Show fewer') : label);
+      more.setAttribute('aria-expanded', String(open));
+      rack.scrollLeft = 0;
+      arrange();
+      signs();
+      if (!open) bench.scrollIntoView({ block: 'nearest' });
     }, { signal });
+    for (const slide of bench.querySelectorAll<HTMLButtonElement>('[data-shelf-slide]')) {
+      slide.addEventListener('click', () => {
+        rack.scrollBy({ left: Number(slide.dataset.shelfSlide) * rack.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      }, { signal });
+    }
+    rack.addEventListener('scroll', signs, { signal, passive: true });
   }
 
   const apply = () => {
@@ -96,7 +124,7 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
       const inBench = wing === 'all' || bench.dataset.shelfBench === wing;
       let here = 0;
       for (const card of bench.querySelectorAll<HTMLElement>('[data-shelf-text]')) {
-        const ok = inBench && words.every((w) => card.dataset.shelfText!.includes(w));
+        const ok = inBench && (!mood || card.dataset.shelfMoods!.split(' ').includes(mood)) && words.every((w) => card.dataset.shelfText!.includes(w));
         card.hidden = !ok;
         if (ok) here += 1;
       }
@@ -104,17 +132,43 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
       shown += here;
     }
     none.hidden = shown > 0;
-    shelf.classList.toggle('is-narrowed', words.length > 0 || wing !== 'all');
+    shelf.classList.toggle('is-narrowed', words.length > 0 || wing !== 'all' || mood !== '');
     for (const row of shelf.querySelectorAll('ul')) row.scrollLeft = 0;
     status.textContent = `${shown} experiments shown`;
+    for (const sign of moods) sign.setAttribute('aria-pressed', String(sign.dataset.mood === mood));
+    const named = moods.find((sign) => sign.dataset.mood === mood);
+    note.hidden = !named;
+    if (named) note.querySelector('[data-shelf-mood-name]')!.textContent = `${shown} ${named.dataset.moodLabel!.toLowerCase()}.`;
     arrange();
+    signs();
   };
+  const pickWing = (next: string) => {
+    wing = next;
+    tabs.forEach((t) => t.setAttribute('aria-pressed', String(!mood && t.dataset.shelfWing === wing)));
+  };
+  for (const sign of moods) {
+    sign.addEventListener('click', () => {
+      mood = mood === sign.dataset.mood ? '' : sign.dataset.mood!;
+      search.value = '';
+      pickWing('all');
+      apply();
+      if (mood) shelf.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    }, { signal });
+  }
+  note.querySelector('[data-shelf-mood-clear]')!.addEventListener('click', () => {
+    mood = '';
+    pickWing('all');
+    apply();
+  }, { signal });
 
-  search.addEventListener('input', apply, { signal });
+  search.addEventListener('input', () => {
+    if (mood) { mood = ''; pickWing('all'); }
+    apply();
+  }, { signal });
   for (const tab of tabs) {
     tab.addEventListener('click', () => {
-      wing = tab.dataset.shelfWing!;
-      tabs.forEach((t) => t.setAttribute('aria-pressed', String(t === tab)));
+      mood = '';
+      pickWing(tab.dataset.shelfWing!);
       apply();
     }, { signal });
   }
@@ -123,6 +177,7 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
     if (shelf.clientWidth === width) return;
     width = shelf.clientWidth;
     arrange();
+    signs();
   });
   watcher.observe(shelf);
   signal.addEventListener('abort', () => watcher.disconnect());

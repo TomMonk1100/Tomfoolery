@@ -2,7 +2,7 @@
 /**
  * A row of Pip's experiments on a piece of barn furniture: a shelf, a pinboard
  * or the workbench top. Each child is an <li> holding a Piece. On a phone the
- * bench is two across, and folds to four under an `is-folded` ancestor. The styles are
+ * rack is two across. The styles are
  * global because they dress the Piece inside; every one starts with `.rack`.
  */
 interface Props {
@@ -60,14 +60,13 @@ const { kind = 'shelf' } = Astro.props;
   .rack.rack--top .piece__screen { margin-bottom: 1.85rem; }
 
   @media (max-width: 40rem) {
-    /* On a phone each bench is two across. The page folds the long ones. */
+    /* On a phone a rack is two across. The index lays its benches out as rows. */
     .rack, .rack.rack--board, .rack.rack--top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 0.8rem; }
     .rack.rack--board { padding: 1.2rem 0.6rem 0.9rem; border-width: 0.5rem; }
     .rack.rack--top { padding: 0.9rem 0.6rem 1rem; }
     .rack .piece__screen::after { right: -0.6rem; left: -0.6rem; }
     .rack .piece .piece__tag :is(h3, h4) { font-size: 0.94rem; }
     .rack .piece .piece__tag p { font-size: 0.875rem; }
-    .is-folded:not(.is-narrowed *) .rack > li:nth-child(n + 5) { display: none; }
     /* An odd one out stands in the middle. */
     .rack > li:last-child:nth-child(odd):not([style*="grid-column"]) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 0.4rem); }
   }
