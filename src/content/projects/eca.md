@@ -5,15 +5,15 @@ kind: simulation
 summary: One row of 201 cells on a ring, each cell deciding its next state from itself and its two neighbours using one of 256 one-byte rules. The page draws the spacetime diagram for any rule — presets for 30 (chaos), 90 (Sierpinski), 110 (universal), and 184 (traffic) — and a second view that flips exactly one starting cell and shows, in pink, how far the damage spreads.
 file: /projects/eca.html
 image: /images/projects/eca.png
-imageAlt: "Rows of small lit squares forming nested triangles, shading from violet at the top to gold at the bottom."
+imageAlt: "A knitted blanket of bright and dark stitches making triangles, hanging from a wooden rod while a needle knits the next row."
 guide:
   question: "How much can one tiny rule do?"
-  idea: "Each cell in a row looks at itself and the cell on either side, then turns on or off. Every new row is drawn under the last one."
+  idea: "A needle knits a blanket one row at a time. Each new stitch is bright or dark depending on the three stitches just above it, and one rule says which."
   try:
-    - "Pick 90 with the first row set to one dot for a perfect pattern of triangles."
-    - "Pick 30 with the same start for a mess."
-    - "Type any rule number from 0 to 255."
-  notice: "The rule never changes. Only the number you picked decides between order and chaos."
+    - "Set First row to one dot, then press 90 for a perfect pattern of triangles."
+    - "Press 30 with the same start for a mess."
+    - "Tap any of the eight little cards to change the rule by hand."
+  notice: "The rule never changes while it knits. Only the eight cards decide between order and chaos."
 ---
 
 A rule here is a single byte: for each of the eight possible neighbourhoods, one bit says whether the centre cell turns on. That is the entire machine, and the page runs it for any rule from 0 to 255, from either a single seed cell or a seeded random row. Nothing in the byte mentions triangles, chaos, or traffic — rule 90 draws Sierpinski triangles anyway, rule 30 dissolves into chaos, and rule 184 sorts cells like cars.
