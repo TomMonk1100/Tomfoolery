@@ -442,6 +442,11 @@ export interface GrantWishCommand extends CommandBase {
   wish: WishId;
 }
 
+export interface ClaimGoalCommand extends CommandBase {
+  type: 'claim_goal';
+  goalId: WishId;
+}
+
 export interface UpsertDesignCommand extends CommandBase {
   type: 'upsert_design';
   design: DrawerDesign;
@@ -516,6 +521,7 @@ export type Command =
   | OpenDrawerCommand
   | UnlockAllMotifsCommand
   | GrantWishCommand
+  | ClaimGoalCommand
   | UpsertDesignCommand
   | CloneDesignCommand
   | PlaceDesignCommand
@@ -691,6 +697,22 @@ export type PresentationEvent =
       wish: WishId;
       coins: number;
       motifId: MotifId | null;
+    }
+  | {
+      type: 'goal_ready';
+      goalId: WishId;
+    }
+  | {
+      type: 'goal_completed';
+      goalId: WishId;
+      coins: number;
+      xp: number;
+    }
+  | {
+      type: 'level_up';
+      level: number;
+      rank: string;
+      unlocks: readonly string[];
     }
   | {
       type: 'pet_updated';

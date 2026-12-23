@@ -54,14 +54,29 @@ export function mountCloset(host: HTMLElement, start: AppearanceRecipe, saved: r
   }
 
   /** Every choice is a little picture of this very person wearing it. */
-  function options<T extends string>(title: string, list: readonly T[], current: T | undefined, edit: (l: AppearanceRecipe, v: T) => void, view: 'body' | 'bust' = 'body', colors?: HTMLElement): HTMLElement {
+  function options<T extends string>(
+    title: string,
+    list: readonly T[],
+    current: T | undefined,
+    edit: (l: AppearanceRecipe, v: T) => void,
+    view: 'body' | 'bust' = 'body',
+    colors?: HTMLElement,
+    hideOuterwear = false,
+  ): HTMLElement {
     return el('section', { className: 'pl-choice' },
       el('h3', {}, title),
       el('div', { className: 'pl-cards', role: 'group', aria: { label: title } }, ...list.map((value) => {
         const shown = cloneAppearance(look);
         edit(shown, value);
-        const b = button(view === 'body' ? outfit(shown, 72, 78) : bust(shown, 72, 72), 'pl-card', () => change((l) => edit(l, value)), `${title}: ${words(value)}`);
-        b.title = words(value);
+        const label = words(value);
+        const b = button(
+          view === 'body' ? outfit(shown, 72, 74, hideOuterwear) : bust(shown, 72, 68),
+          'pl-card',
+          () => change((l) => edit(l, value)),
+          `${title}: ${label}`,
+        );
+        b.append(el('span', { className: 'pl-card-label' }, label));
+        b.title = label;
         b.setAttribute('aria-pressed', String((current ?? 'none') === value));
         return b;
       })), colors);
@@ -77,16 +92,16 @@ export function mountCloset(host: HTMLElement, start: AppearanceRecipe, saved: r
   function clothes(): Child[] {
     const w = look.wardrobe, dress = w.onePiece && w.onePiece !== 'none';
     return [
-      options('Dresses and one-pieces', ONE_PIECES, w.onePiece, (l, v) => { l.wardrobe.onePiece = v; }),
-      !dress && options('Tops', TOP_STYLES, w.top, (l, v) => { l.wardrobe.top = v; }, 'body'),
+      options('Dresses and one-pieces', ONE_PIECES, w.onePiece, (l, v) => { l.wardrobe.onePiece = v; }, 'body', undefined, true),
+      !dress && options('Tops', TOP_STYLES, w.top, (l, v) => { l.wardrobe.top = v; }, 'body', undefined, true),
       el('section', { className: 'pl-choice' }, el('h3', {}, dress ? 'Dress color' : 'Top color'), color('Top color', BRIGHTS, w.topColor, (l, v) => { l.wardrobe.topColor = v; })),
-      options('Patterns', FABRICS, w.fabric ?? 'plain', (l, v) => { l.wardrobe.fabric = v; }, 'body', color('Pattern color', BRIGHTS, w.accentColor ?? '', (l, v) => { l.wardrobe.accentColor = v; })),
+      options('Patterns', FABRICS, w.fabric ?? 'plain', (l, v) => { l.wardrobe.fabric = v; }, 'body', color('Pattern color', BRIGHTS, w.accentColor ?? '', (l, v) => { l.wardrobe.accentColor = v; }), true),
       !dress && options('Bottoms', BOTTOM_STYLES, w.bottom, (l, v) => { l.wardrobe.bottom = v; }, 'body', color('Bottoms color', BRIGHTS, w.bottomColor, (l, v) => { l.wardrobe.bottomColor = v; })),
       options('Jackets and aprons', OUTERWEAR_STYLES, w.outerwear, (l, v) => { l.wardrobe.outerwear = v; }, 'body', color('Jacket color', BRIGHTS, w.outerwearColor, (l, v) => { l.wardrobe.outerwearColor = v; })),
       options('Hats', COVERING_STYLES, look.hair.covering, (l, v) => { l.hair.covering = v; }, 'bust', color('Hat color', BRIGHTS, look.hair.coveringColor, (l, v) => { l.hair.coveringColor = v; })),
       options('Shoes', SHOE_STYLES, w.shoes, (l, v) => { l.wardrobe.shoes = v; }, 'body', color('Shoe color', BRIGHTS, w.shoeColor, (l, v) => { l.wardrobe.shoeColor = v; })),
       options('Little extras', ACCESSORIES, w.accessory, (l, v) => { l.wardrobe.accessory = v; }),
-      options('Shirt picture', PRINTS, w.chestPrint, (l, v) => { l.wardrobe.chestPrint = v; }),
+      options('Shirt picture', PRINTS, w.chestPrint, (l, v) => { l.wardrobe.chestPrint = v; }, 'body', undefined, true),
     ];
   }
   function hair(): Child[] {

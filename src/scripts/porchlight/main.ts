@@ -113,6 +113,7 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
   let decor: { wallArt: CanvasImageSource | null; fridgeArt: CanvasImageSource | null; shirtArt: CanvasImageSource | null } = { wallArt: null, fridgeArt: null, shirtArt: null };
   let rainTime = 0;
   let lookAt = 968;
+  let manualLookAt: number | null = null;
   let trying: AppearanceRecipe | null = null;
   let hidePersonalArt = Boolean(params?.has('hideArt'));
   let blobUsage: BlobUsage = {
@@ -387,6 +388,7 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     }
     synced = true;
     if (dirty.size) refresh(state, [...dirty]);
+    cast.setLight(light.key);
     cast.paint();
     draw();
   }
@@ -409,7 +411,7 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
       if (was.kind === 'nap') cast.play('wake');
       else cast.play('payday', was.kind === 'practice' ? { text: 'I feel smarter. Is that allowed?' } : {});
       const met = next.home.drawer.unlockedMotifs.find((m) => !prev.home.drawer.unlockedMotifs.includes(m));
-      if (met) setTimeout(() => { if (!disposed) overlay.poster(met, 'New cat meme!'); }, 2400);
+      if (met) setTimeout(() => { if (!disposed) overlay.poster(met, 'New print'); }, 2400);
     }
   }
 
@@ -474,7 +476,8 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
         cast.step(ms);
         if (!pictureLost) cast.paint();
         const { me, cat } = cast;
-        const to = !me.visible ? cat.x - 80 : cat.visible && Math.abs(cat.x - me.x) < 285 ? (me.x + cat.x) / 2 : me.x + 40;
+        const autoTo = !me.visible ? cat.x - 80 : cat.visible && Math.abs(cat.x - me.x) < 285 ? (me.x + cat.x) / 2 : me.x + 40;
+        const to = manualLookAt !== null && root.clientWidth < 900 ? manualLookAt : autoTo;
         lookAt += (to - lookAt) * (still() ? 1 : Math.min(1, ms / 380));
       }
       if (playing && !pictureLost) {
@@ -584,18 +587,35 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
     } else if (body.type === 'buy_item') {
       const bought = res.events.find((e) => e.type === 'item_purchased');
       const label = bought?.type === 'item_purchased' ? bought.item.label : 'something new';
-      cast.play('buy', { text: `A ${label.toLowerCase()}! For ME?` });
+      cast.play('buy', { text: `A ${label.toLowerCase()}! That fits right in.` });
       say(`Bought: ${label}.`);
+    } else if (body.type === 'claim_goal') {
+      const done = res.events.find((e) => e.type === 'goal_completed');
+      const leveled = res.events.find((e) => e.type === 'level_up');
+      if (audio.isEnabled()) audio.playTune(['saucer', 'saucer', null, 'saucer', null, null, null, null]);
+      if (done?.type === 'goal_completed') {
+        cast.play('wish', { text: `Checked that off. +${done.coins} coins.` });
+        say(leveled?.type === 'level_up'
+          ? `Goal complete! +${done.coins} coins · Level up: Lv ${leveled.level} ${leveled.rank}!`
+          : `Goal complete! +${done.coins} coins · +${done.xp} XP.`);
+      }
     } else if (body.type === 'recall_activity') {
       if (res.events.some((e) => e.type === 'nap_woken')) cast.play('wake');
       else cast.play('payday', { text: 'Back early! I missed you.' });
     } else if (body.type === 'place_design') {
-      cast.play('home', { text: 'Art! We’re basically a museum.' });
+      cast.play('home', { text: 'Looks right at home on the wall.' });
     } else if (scene) cast.play(scene);
     if (body.type === 'play_together' && audio.isEnabled()) audio.playTune(['mug', 'mug', 'saucer', 'mug', 'bucket', 'mug', 'saucer', 'saucer']);
     if (body.type === 'pet_companion' && audio.isEnabled()) audio.playPurr();
-    const wish = WISH_FOR[body.type];
-    if (wish) grant(wish);
+    const readyEv = res.events.find((e) => e.type === 'goal_ready');
+    if (readyEv?.type === 'goal_ready') {
+      say('Goal ready — open Goals to claim your reward.');
+    }
+    const levelEv = body.type !== 'claim_goal' ? res.events.find((e) => e.type === 'level_up') : undefined;
+    if (levelEv?.type === 'level_up') {
+      if (audio.isEnabled()) audio.playTune(['saucer', 'mug', 'saucer', null, 'saucer', null, null, null]);
+      say(`Level up! Lv ${levelEv.level} · ${levelEv.rank}`);
+    }
     return { ok: true, events: res.events };
   }
 
@@ -611,8 +631,8 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
       say(`Wish granted! +${WISHES[id].coins} coins.`);
       const event = res.events.find((e) => e.type === 'wish_granted');
       if (event?.type === 'wish_granted' && event.motifId) {
-        overlay.poster(event.motifId, 'New cat meme!');
-        ui?.announce(`Wish granted. New cat meme: ${MOTIF_CATALOG[event.motifId].title}.`);
+        overlay.poster(event.motifId, 'New print');
+        ui?.announce(`New print unlocked: ${MOTIF_CATALOG[event.motifId].title}.`);
       }
     }, 3200);
   }
@@ -730,6 +750,11 @@ export async function mount(root: HTMLElement, signal: AbortSignal) {
       },
       unlockSound: () => audio.unlock(),
       setPlaying,
+      focusRoom(next) {
+        manualLookAt = next;
+        if (next !== null) lookAt = next;
+        draw();
+      },
       async takeOver() {
         await ownerCoordinator.requestControl();
         handleCoordinatorState(ownerCoordinator.getState(), ownerCoordinator.getRole());

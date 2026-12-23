@@ -73,7 +73,7 @@ export function mountMore(host: HTMLElement, start: PorchlightUIViewState, hooks
     key = next;
     const light = home.life.porchLight;
     redraw(host, [
-      group('How to play', el('p', {}, `Tap the big buttons and ${resident.name} does it. Grant the wish at the top for coins and new cat memes. Coins buy things for the house, and clothes are always free. You can tap ${resident.name}, the cat and the room, too. Nothing bad ever happens here.`)),
+      group('How to play', el('p', {}, `Tap the buttons below and ${resident.name} gets to it. Complete goals in your stamp book to earn coins, Cozy XP, and archival prints. Clothes are always free, and nothing bad ever happens here.`)),
       group('Name', rename('Resident’s name', resident.name, (name) => send({ type: 'update_look', name }))),
       pet(state),
       group('Sound and motion',

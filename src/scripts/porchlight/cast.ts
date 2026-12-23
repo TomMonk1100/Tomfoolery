@@ -1,5 +1,6 @@
 import { paintKitty, KITTY_BOX, MEME_LOOKS, type KittyAct } from './art/kitty';
 import { paintVillager, VILLAGER_BOX, type Act, type Facing, type Mood, type Prop } from './art/villager';
+import type { LightKeyName } from './lighting';
 import type { AppearanceRecipe } from './sim/appearance';
 import type { MotifId } from './sim/drawer';
 import type { PetState } from './sim/life';
@@ -51,7 +52,8 @@ export interface Actor {
 }
 
 const HOME: Spot = { x: 872, y: 772 };
-const CAT_HOME: Spot = { x: 1064, y: 782 };
+// Park the companion cleanly beside the armchair instead of crowding the resident's shoes.
+const CAT_HOME: Spot = { x: 1126, y: 794 };
 /** In front of the table, so the work never hides whoever is doing it. */
 const TABLE: Spot = { x: 772, y: 796 };
 const WINDOW: Spot = { x: 1010, y: 690 };
@@ -63,18 +65,14 @@ const pick = <T,>(list: readonly T[], n: number): T => list[Math.min(list.length
 export const sizeAt = (y: number) => Math.max(1.12, Math.min(1.62, 1.5 + (y - 800) * 0.0021));
 
 const IDLE_LINES = [
-  'I alphabetized the spoons. They are all S.',
-  'Do you think bread gets nervous?',
-  'I had a thought, but the cat sat on it.',
-  'If I stand very still I am technically furniture.',
-  'Breckenridge has two speeds. This is the slower one.',
-  'I’m not lost. I live here.',
-  'The rug and I have an understanding.',
-  'I waved at a cloud today. It drifted. We’re close.',
-  'My plan for the day was this. Nailing it.',
-  'Somebody ate my snack. It was me. Case closed.',
-  'I practiced my signature on a biscuit.',
-  'I told the kettle a secret. It’s been steaming about it.',
+  'Quiet afternoon in Breckenridge.',
+  'Smells like warm flour in here.',
+  'Might water the window box later.',
+  'The light hits the rug nice right now.',
+  'Kettle’s almost ready.',
+  'Not a bad day to stay in.',
+  'I alphabetized the spoons again.',
+  'Good bread takes a little patience.',
 ] as const;
 const POKES: readonly { mood: Mood; act: Act; say: string }[] = [
   { mood: 'happy', act: 'wave', say: 'Hi! You have a very large finger.' },
@@ -113,6 +111,7 @@ export function createCast(hooks: CastHooks) {
   let art: CanvasImageSource | null = null;
   let pet: PetState | null = null;
   let job: ActivitySlot | null = null;
+  let lightKey: LightKeyName = 'dusk';
   let still = false;
   let quietMs = 0, lastLine = -1, hush = 0;
 
@@ -153,7 +152,7 @@ export function createCast(hooks: CastHooks) {
     if (who === 'me') {
       const work = busy();
       if (work) return work;
-      const chat = quietMs > 14_000 && rand() < 0.6;
+      const chat = quietMs > 28_000 && rand() < 0.35;
       if (chat) quietMs = 0;
       const say = chat ? line(IDLE_LINES) : undefined;
       const back = Math.hypot(me.x - HOME.x, me.y - HOME.y) > 60 ? walk('me', HOME) : [];
@@ -166,7 +165,7 @@ export function createCast(hooks: CastHooks) {
       return pet && pet.status !== 'just_us' ? patBeats() : [{ act: 'wave', ms: 1800, mood: 'happy', say }];
     }
     if (hush > 0) return [{ cat: 'sit', ms: 2400, facing: me.x < cat.x ? 'left' : 'right' }];
-    const roam = (): Spot => ({ x: 1010 + rand() * 90, y: 762 + rand() * 40 });
+    const roam = (): Spot => ({ x: 1085 + rand() * 88, y: 776 + rand() * 34 });
     if (n < 0.24) return [{ cat: 'sit', ms: 4200 }];
     if (n < 0.44) return [{ cat: 'blep', ms: 3600, say: rand() < 0.4 ? 'mlem.' : undefined }];
     if (n < 0.62) return [{ cat: 'loaf', ms: 5200 }];
@@ -270,10 +269,12 @@ export function createCast(hooks: CastHooks) {
     let done: boolean;
     if (beat.to) {
       const far = Math.hypot(beat.to.x - c.from.x, (beat.to.y - c.from.y) * 1.5);
-      const part = still || !far ? 1 : Math.min(1, ((c.t / 1000) * (beat.run ? RUN : WALK)) / far);
+      const raw = still || !far ? 1 : Math.min(1, ((c.t / 1000) * (beat.run ? RUN : WALK)) / far);
+      // Soft cubic smoothstep easing so starts and stops feel grounded.
+      const part = raw * raw * (3 - 2 * raw);
       a.x = c.from.x + (beat.to.x - c.from.x) * part;
       a.y = c.from.y + (beat.to.y - c.from.y) * part;
-      done = part >= 1;
+      done = raw >= 1;
     } else done = c.t >= (beat.ms ?? 1000);
     if (beat.pop && beat.every && Math.floor(c.t / beat.every) > c.popped) {
       c.popped = Math.floor(c.t / beat.every);
@@ -302,7 +303,7 @@ export function createCast(hooks: CastHooks) {
     if (me.visible && look) {
       paintVillager(clear(me), look, {
         act: mine?.to ? 'walk' : mine?.act ?? 'idle', t: (c.t / 1000) * (mine?.run ? 1.8 : 1), mood: mine?.mood ?? 'happy',
-        hold: mine?.hold, facing: c.facing, art, still,
+        hold: mine?.hold, facing: c.facing, art, still, lightKey,
       });
     }
     const theirs = queue.cat[0], k = clock.cat;
@@ -312,6 +313,7 @@ export function createCast(hooks: CastHooks) {
       paintKitty(clear(cat), {
         act: theirs?.to ? (theirs.run ? 'zoom' : 'walk') : theirs?.cat ?? 'sit', t: k.t / 1000, still,
         facing: k.facing === 'back' ? 'front' : k.facing, coat: pet.coat, species: pet.species, collar: pet.collarColor,
+        lightKey,
       });
     }
   }
@@ -326,6 +328,7 @@ export function createCast(hooks: CastHooks) {
       if (pet && pet.status !== 'just_us') advance('cat', ms);
     },
     setStill(next: boolean) { still = next; },
+    setLight(next: LightKeyName) { lightKey = next; },
     setLook(next: AppearanceRecipe, shirt: CanvasImageSource | null) { look = next; art = shirt; },
     setPet(next: PetState) { pet = next; },
     setJob(next: ActivitySlot | null, settled = true) {

@@ -1,8 +1,9 @@
 import { paintModel } from '../art/furniture/kit';
 import { MODELS, hasModel } from '../art/furniture/models';
 import { floorPoint, showsInPicture } from '../art/furniture/place';
-import { GRID_COLS, GRID_ROWS, ITEM_CATALOG, SHELL_DEFS, SHELL_ORDER, SHOP_CATALOG, cloneShellLayout, type ItemCatalogId, type ItemDef, type OwnedItem, type PlacedItem, type RotationQuarter, type ShellLayout } from '../room/catalog';
+import { GRID_COLS, GRID_ROWS, ITEM_CATALOG, SHELL_DEFS, SHELL_ORDER, SHOP_CATALOG, STARTER_IDS, cloneShellLayout, type ItemCatalogId, type ItemDef, type OwnedItem, type PlacedItem, type RotationQuarter, type ShellLayout } from '../room/catalog';
 import { moveItemWithChildren, rotatedSize, validateLayout } from '../room/grid';
+import { isShellUnlocked, isShopItemUnlocked, requiredLevelForShell, requiredLevelForShopItem } from '../sim/progression';
 import type { PorchlightState, SettingsState } from '../sim/types';
 import type { CommandBody, SendResult } from '../ui';
 import { button, el, picture, redraw, swatches, tabs, type Child } from './kit';
@@ -71,8 +72,14 @@ export function findSpot(layout: ShellLayout, inventory: readonly OwnedItem[], i
   }
   spots.sort((a, b) => a.cost - b.cost);
   if (def.category === 'surface') {
-    for (const p of base.placements) {
-      if (p.parentId || !ITEM_CATALOG[owned.get(p.itemId)!.catalogId].surfaceCap) continue;
+    // Prefer the main kitchen table front-and-center before shelves or the pantry.
+    const surfaceParents = base.placements
+      .filter((p) => !p.parentId && ITEM_CATALOG[owned.get(p.itemId)!.catalogId].surfaceCap)
+      .sort((a, b) => {
+        const rank = (p: PlacedItem) => (p.itemId === STARTER_IDS.table ? 0 : ITEM_CATALOG[owned.get(p.itemId)!.catalogId].family === 'table' ? 1 : p.itemId === STARTER_IDS.pantry ? 3 : 2);
+        return rank(a) - rank(b);
+      });
+    for (const p of surfaceParents) {
       const found = attempt({ x: p.x, y: p.y, parentId: p.itemId });
       if (found) return found;
     }
@@ -92,7 +99,7 @@ export interface DecorateHooks {
 
 export function mountDecorate(host: HTMLElement, start: PorchlightState, hooks: DecorateHooks, first: DecorTab = 'shop') {
   let state = start, tab: DecorTab = first, chosen: string | null = null, aisle = 0, key = '';
-  let grab: { dx: number; dy: number } | null = null, moving = false;
+  let grab: { dx: number; dy: number } | null = null, moving = false, spotTimer = 0;
   const nav = tabs(TABS, 'Decorate', (id) => { tab = id; chosen = null; render(true); });
   const body = el('div', { className: 'pl-choices' });
   host.replaceChildren(el('div', { className: 'pl-panel-top' }, nav.row), body);
@@ -101,6 +108,20 @@ export function mountDecorate(host: HTMLElement, start: PorchlightState, hooks: 
   const itemOf = (id: string | null) => state.home.inventory.find((i) => i.id === id) ?? null;
   const placed = (id: string | null) => layout().placements.find((p) => p.itemId === id) ?? null;
   const sizeOf = (p: PlacedItem) => { const d = ITEM_CATALOG[itemOf(p.itemId)!.catalogId]; return rotatedSize(d.w, d.h, p.rotation); };
+
+  function markSpot(id: string | null, ms?: number) {
+    clearTimeout(spotTimer);
+    spotTimer = 0;
+    const p = placed(id);
+    const item = itemOf(id);
+    if (!p || !item) return hooks.mark(null);
+    const target = p.parentId ? placed(p.parentId) : p;
+    const targetItem = target ? itemOf(target.itemId) : null;
+    if (!target || !targetItem || !['floor', 'surface', 'rug'].includes(ITEM_CATALOG[targetItem.catalogId].category)) return hooks.mark(null);
+    const { w, h } = sizeOf(target);
+    hooks.mark({ x: target.x + w / 2, y: target.y + h / 2, width: w });
+    if (ms) spotTimer = window.setTimeout(() => { if (!grab) mark(); }, ms);
+  }
 
   function mark() {
     const p = placed(chosen);
@@ -130,7 +151,12 @@ export function mountDecorate(host: HTMLElement, start: PorchlightState, hooks: 
       hooks.say('No free spot for that. It’s safe under My things.');
       return;
     }
-    if (await commit(next)) { chosen = item.id; tab = 'mine'; render(true); }
+    if (await commit(next)) {
+      chosen = item.id;
+      tab = 'mine';
+      render(true);
+      markSpot(item.id, 2500);
+    }
   }
 
   /** Steps over whatever is in the way, up to four squares. */
@@ -180,10 +206,24 @@ export function mountDecorate(host: HTMLElement, start: PorchlightState, hooks: 
         return b;
       })),
       el('div', { className: 'pl-cards pl-cards-big' }, ...wares.map((s) => {
-        const poor = state.coins < s.price;
-        const b = card(s, ITEM_CATALOG[s.catalogId].defaultColor, () => void buy(s.catalogId), el('b', { className: 'pl-price' }, poor ? `${s.price} · need ${s.price - Math.floor(state.coins)} more` : `${s.price} coins`));
-        b.title = s.description;
-        b.classList.toggle('pl-poor', poor);
+        const unlocked = isShopItemUnlocked(state, s.catalogId);
+        const reqLv = requiredLevelForShopItem(s.catalogId);
+        const poor = unlocked && state.coins < s.price;
+        const foot = !unlocked
+          ? el('b', { className: 'pl-price pl-lock-badge' }, `Lv ${reqLv}`)
+          : el('b', { className: 'pl-price' }, poor ? `${s.price} · need ${s.price - Math.floor(state.coins)} more` : `${s.price} coins`);
+        const b = card(
+          s,
+          ITEM_CATALOG[s.catalogId].defaultColor,
+          () => {
+            if (!unlocked) return void hooks.say(`Unlocks at Lv ${reqLv} — complete goals to level up.`);
+            void buy(s.catalogId);
+          },
+          foot,
+        );
+        b.title = unlocked ? s.description : `Unlocks at Lv ${reqLv} — ${s.description}`;
+        b.classList.toggle('pl-poor', poor || !unlocked);
+        b.classList.toggle('pl-locked', !unlocked);
         return b;
       })),
       el('p', { className: 'pl-note' }, 'Tap something to buy it. It goes straight into the room.'),
@@ -216,13 +256,22 @@ export function mountDecorate(host: HTMLElement, start: PorchlightState, hooks: 
   }
 
   const homes = (): Child[] => [
-    el('p', { className: 'pl-note' }, 'All three are yours. Your things come along.'),
+    el('p', { className: 'pl-note' }, 'All three become yours as you level up. Your things come along.'),
     el('div', { className: 'pl-homes' }, ...SHELL_ORDER.map((id) => {
       const [a, b] = HOMES[id];
+      const unlocked = isShellUnlocked(state, id);
+      const reqLv = requiredLevelForShell(id);
       const swatch = el('i', { aria: { hidden: 'true' } });
       swatch.style.background = `linear-gradient(${a} 0 62%, ${b} 62%)`;
-      const card = button(swatch, 'pl-card pl-home', () => { if (id !== state.home.shellId) void hooks.send({ type: 'switch_shell', shellId: id }); });
-      card.append(el('span', {}, SHELL_DEFS[id].label), el('small', {}, id === state.home.shellId ? 'You are here' : 'Move here'));
+      const card = button(swatch, 'pl-card pl-home', () => {
+        if (!unlocked) return void hooks.say(`Unlocks at Lv ${reqLv} — complete goals to level up.`);
+        if (id !== state.home.shellId) void hooks.send({ type: 'switch_shell', shellId: id });
+      });
+      card.append(
+        el('span', {}, SHELL_DEFS[id].label),
+        el('small', {}, !unlocked ? `Lv ${reqLv}` : id === state.home.shellId ? 'You are here' : 'Move here'),
+      );
+      card.classList.toggle('pl-locked', !unlocked);
       card.setAttribute('aria-pressed', String(id === state.home.shellId));
       return card;
     })),
@@ -250,7 +299,7 @@ export function mountDecorate(host: HTMLElement, start: PorchlightState, hooks: 
   }
 
   function render(force = false) {
-    const next = JSON.stringify([tab, chosen, aisle, Math.floor(state.coins), layout(), state.home.inventory, state.settings, state.home.life.rainEnabled, state.home.chairSpot]);
+    const next = JSON.stringify([tab, chosen, aisle, Math.floor(state.coins), state.home.life.progression.level, layout(), state.home.inventory, state.settings, state.home.life.rainEnabled, state.home.chairSpot]);
     if (!force && next === key) return;
     key = next;
     nav.show(tab);
@@ -292,7 +341,7 @@ export function mountDecorate(host: HTMLElement, start: PorchlightState, hooks: 
       if (phase === 'end') { grab = null; mark(); }
       return true;
     },
-    dispose() { hooks.mark(null); },
+    dispose() { clearTimeout(spotTimer); hooks.mark(null); },
   };
 }
 export type DecorateHandle = ReturnType<typeof mountDecorate>;

@@ -57,7 +57,9 @@ export function createOverlay(host: HTMLElement) {
 
   return {
     say(who: Who, text: string, ms: number) {
-      drop(who);
+      // Keep the room calm: one quiet bubble at a time.
+      drop('me');
+      drop('cat');
       const el = document.createElement('p');
       el.className = `pl-bubble pl-bubble-${who}`;
       el.textContent = text;
@@ -68,7 +70,11 @@ export function createOverlay(host: HTMLElement) {
     pop(who: Who, kind: Pop) {
       if (still && Math.random() > 0.3) return;
       const [text, color] = POPS[kind];
-      float(heads[who].x + (Math.random() - 0.5) * 60, heads[who].y + 26, text, color, `pl-pop pl-pop-${kind}`);
+      // Offset gently to the upper-right/side so pops never cross speech-bubble text.
+      const side = who === 'me' ? 74 + Math.random() * 28 : 48 + Math.random() * 20;
+      const x = Math.min(root.clientWidth - 28, heads[who].x + (bubbles[who] ? side : (Math.random() - 0.5) * 56));
+      const y = heads[who].y + (bubbles[who] ? 52 : 28);
+      float(x, y, text, color, `pl-pop pl-pop-${kind}`);
     },
     /** What an action was worth, rising from whoever did it. */
     gain(texts: readonly string[]) {

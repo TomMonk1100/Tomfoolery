@@ -1,4 +1,14 @@
-import { createInitialWish, type WishState } from './wishes';
+import {
+  cloneProgression,
+  createInitialProgression,
+  type ProgressionState,
+} from './progression';
+import {
+  createInitialGoals,
+  createInitialWish,
+  type WishId,
+  type WishState,
+} from './wishes';
 import type { LightKeyName } from '../lighting';
 import { ITEM_CATALOG, type ItemCatalogId } from '../room/catalog';
 import { FAMILY_SURPRISES, type RoutineFamily } from '../room/pieces';
@@ -492,6 +502,9 @@ export interface LifeState {
   porchLight: PorchLightChapterState;
   rainEnabled: boolean;
   wish: WishState;
+  progression: ProgressionState;
+  activeGoals: WishId[];
+  readyGoals: WishId[];
 }
 
 export function createInitialLifeState(): LifeState {
@@ -531,6 +544,9 @@ export function createInitialLifeState(): LifeState {
     },
     rainEnabled: false,
     wish: createInitialWish(),
+    progression: createInitialProgression(),
+    activeGoals: [...createInitialGoals()],
+    readyGoals: [],
   };
 }
 
@@ -565,5 +581,8 @@ export function cloneLifeState(life: LifeState): LifeState {
     porchLight: { ...life.porchLight },
     rainEnabled: life.rainEnabled,
     wish: { ...life.wish },
+    progression: cloneProgression(life.progression),
+    activeGoals: [...life.activeGoals],
+    readyGoals: [...life.readyGoals],
   };
 }

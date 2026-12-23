@@ -1,4 +1,5 @@
 import { WISHES, type WishId } from '../sim/wishes';
+import { COZY_RANKS, levelForXp } from '../sim/progression';
 import {
   BACK_HAIR_STYLES,
   BOTTOM_STYLES,
@@ -755,6 +756,25 @@ function validateLife(raw: unknown): LifeState | undefined {
     wish: isRecord(raw.wish) && typeof raw.wish.id === 'string' && raw.wish.id in WISHES && isNonNegInt(raw.wish.done)
       ? { id: raw.wish.id as WishId, done: raw.wish.done }
       : defaults.wish,
+    progression: isRecord(raw.progression) && isNonNegInt(raw.progression.xp)
+      ? {
+          xp: raw.progression.xp,
+          level: Math.max(
+            levelForXp(raw.progression.xp),
+            isNonNegInt(raw.progression.level) ? Math.min(COZY_RANKS.length, Math.max(1, raw.progression.level)) : 1,
+          ),
+          completedGoals: isNonNegInt(raw.progression.completedGoals) ? raw.progression.completedGoals : 0,
+          claimedMilestoneLevels: Array.isArray(raw.progression.claimedMilestoneLevels)
+            ? raw.progression.claimedMilestoneLevels.filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= COZY_RANKS.length)
+            : [1],
+        }
+      : defaults.progression,
+    activeGoals: Array.isArray(raw.activeGoals) && raw.activeGoals.length === 3 && raw.activeGoals.every((g) => typeof g === 'string' && g in WISHES)
+      ? ([...raw.activeGoals] as WishId[])
+      : defaults.activeGoals,
+    readyGoals: Array.isArray(raw.readyGoals)
+      ? raw.readyGoals.filter((g): g is WishId => typeof g === 'string' && g in WISHES)
+      : [],
   };
 }
 

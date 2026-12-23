@@ -21,7 +21,8 @@ import {
   UNDO_WINDOW_MS,
   WORK_ORDER_DEF,
 } from './actions';
-import { WISHES, nextWish } from './wishes';
+import { WISHES, matchGoalForCommand, nextWish, rotateGoal } from './wishes';
+import { COZY_XP_REWARDS, addCozyXp } from './progression';
 import {
   ITEM_CATALOG,
   SHOP_ITEM_BY_ID,
@@ -615,17 +616,65 @@ export function apply(state: PorchlightState, command: Command): ApplyResult {
   ): ApplyResult => {
     const displayedCount = countDisplayedCreations(next);
     const shouldUnlock = displayedCount >= 3 && !next.home.life.porchLight.unlocked;
-    const nextLife =
-      displayedCount !== next.home.life.porchLight.displayedCreationsCount || shouldUnlock
-        ? {
-            ...next.home.life,
-            porchLight: {
-              ...next.home.life.porchLight,
-              displayedCreationsCount: displayedCount,
-              unlocked: next.home.life.porchLight.unlocked || shouldUnlock,
-            },
-          }
-        : next.home.life;
+    const progressEvents: PresentationEvent[] = [];
+
+    // Award Cozy XP for constructive player actions & mark matching active goals ready
+    let xpGain = 0;
+    switch (command.type) {
+      case 'bake_loaf': xpGain = COZY_XP_REWARDS.bakeLoaf; break;
+      case 'save_tune': xpGain = COZY_XP_REWARDS.saveTune; break;
+      case 'update_garden': xpGain = command.harvest ? COZY_XP_REWARDS.harvestGarden : 0; break;
+      case 'buy_item': xpGain = COZY_XP_REWARDS.buyDecor; break;
+      case 'commit_room_layout': xpGain = COZY_XP_REWARDS.placeDecor; break;
+      case 'pet_companion': xpGain = COZY_XP_REWARDS.petCompanion; break;
+      case 'start_errand': xpGain = COZY_XP_REWARDS.errand; break;
+      case 'start_practice': xpGain = COZY_XP_REWARDS.practice; break;
+      case 'start_work_order': xpGain = COZY_XP_REWARDS.workOrder; break;
+      case 'grant_wish': xpGain = COZY_XP_REWARDS.wishGrant; break;
+      default: break;
+    }
+
+    const matchedGoal = matchGoalForCommand(command.type);
+    const readyNow =
+      matchedGoal !== null &&
+      next.home.life.activeGoals.includes(matchedGoal) &&
+      !next.home.life.readyGoals.includes(matchedGoal);
+
+    const xpRes = addCozyXp(next.home.life.progression, xpGain);
+    if (readyNow && matchedGoal) {
+      progressEvents.push({ type: 'goal_ready', goalId: matchedGoal });
+    }
+    for (const rank of xpRes.leveledUp) {
+      progressEvents.push({
+        type: 'level_up',
+        level: rank.level,
+        rank: rank.title,
+        unlocks: rank.unlocks,
+      });
+    }
+
+    const lifeChanged =
+      displayedCount !== next.home.life.porchLight.displayedCreationsCount ||
+      shouldUnlock ||
+      xpGain > 0 ||
+      readyNow;
+
+    const nextLife = lifeChanged
+      ? {
+          ...next.home.life,
+          porchLight: {
+            ...next.home.life.porchLight,
+            displayedCreationsCount: displayedCount,
+            unlocked: next.home.life.porchLight.unlocked || shouldUnlock,
+          },
+          progression: xpRes.next,
+          readyGoals:
+            readyNow && matchedGoal
+              ? [...next.home.life.readyGoals, matchedGoal]
+              : next.home.life.readyGoals,
+        }
+      : next.home.life;
+
     const unlockEvents: PresentationEvent[] = shouldUnlock
       ? [{ type: 'porch_light_unlocked', displayedCreationsCount: displayedCount }]
       : [];
@@ -643,7 +692,7 @@ export function apply(state: PorchlightState, command: Command): ApplyResult {
           settledEventIds: appendBounded(next.history.settledEventIds, command.actionId),
         },
       },
-      events: [...events, ...extraEvents, ...unlockEvents],
+      events: [...events, ...extraEvents, ...unlockEvents, ...progressEvents],
     };
   };
 
@@ -1529,6 +1578,57 @@ export function apply(state: PorchlightState, command: Command): ApplyResult {
           home: { ...base.home, drawer },
         },
         [{ type: 'drawer_opened', unlockedMotifs: newlyUnlocked }],
+      );
+    }
+
+    case 'claim_goal': {
+      const life = cloneLifeState(base.home.life);
+      if (
+        !life.activeGoals.includes(command.goalId) ||
+        !life.readyGoals.includes(command.goalId)
+      ) {
+        return reject(state, 'invalid_command');
+      }
+      const def = WISHES[command.goalId];
+      life.readyGoals = life.readyGoals.filter((g) => g !== command.goalId);
+      life.progression.completedGoals += 1;
+      life.activeGoals = rotateGoal(
+        life.activeGoals,
+        command.goalId,
+        base.header.seed,
+        life.progression.completedGoals,
+      );
+      if (life.wish.id === command.goalId) {
+        life.wish = nextWish(life.wish, base.header.seed);
+      }
+      const xpRes = addCozyXp(life.progression, def.xp);
+      life.progression = xpRes.next;
+      const drawer = cloneDrawerState(base.home.drawer);
+      if (life.progression.completedGoals === 1 || life.progression.completedGoals % 2 === 0) {
+        revealMotif(drawer, base.header.lastSettledAt);
+      }
+      const extra: PresentationEvent[] = [
+        { type: 'goal_completed', goalId: command.goalId, coins: def.coins, xp: def.xp },
+      ];
+      for (const rank of xpRes.leveledUp) {
+        extra.push({
+          type: 'level_up',
+          level: rank.level,
+          rank: rank.title,
+          unlocks: rank.unlocks,
+        });
+      }
+      return commit(
+        {
+          ...base,
+          coins: base.coins + def.coins,
+          resident: {
+            ...base.resident,
+            meters: { ...base.resident.meters, joy: clampMeter(base.resident.meters.joy + 5) },
+          },
+          home: { ...base.home, life, drawer },
+        },
+        extra,
       );
     }
 

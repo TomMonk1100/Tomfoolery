@@ -2,11 +2,12 @@ import { mountBreadBench } from './activities/breadBench';
 import { mountJunkDrawer } from './activities/drawer';
 import { mountWindowsillGarden } from './activities/garden';
 import { mountTinRoof } from './activities/tinRoof';
-import { button, bust, catIcon, el, propIcon, wholePerson, type Child } from './panels/kit';
+import { button, bust, catIcon, dockIcon, el, propIcon, wholePerson, type Child } from './panels/kit';
 import { mountCloset } from './panels/closet';
 import { mountDecorate, type DecorTab } from './panels/decorate';
 import { mountMemes } from './panels/memes';
 import { mountMore } from './panels/more';
+import { mountProgress } from './panels/progress';
 import { SHELL_DEFS, SHELL_ORDER } from './room/catalog';
 import type { BlobUsage, StoredBlobRecord } from './save/blobs';
 import type { SaveStatus } from './save/store';
@@ -15,8 +16,9 @@ import { ERRAND_DEF, FAVORITE_MEAL_DEF, WORK_ORDER_DEF } from './sim/actions';
 import { CHARACTER_PRESETS, cloneAppearance, type AppearanceRecipe } from './sim/appearance';
 import type { DrawerDesign, MotifId } from './sim/drawer';
 import type { TinRoofTune, VesselKind } from './sim/life';
+import { nextLevelInfo } from './sim/progression';
 import type { ActivityMode, HomeShellId, PorchlightState, PresentationEvent, TradeId } from './sim/types';
-import { WISHES } from './sim/wishes';
+import type { WishId } from './sim/wishes';
 
 type Bare<T> = T extends unknown ? Omit<T, 'actionId' | 'now' | 'expectedRevision' | 'visibleElapsed'> : never;
 /** A command without the bookkeeping. The page adds the id and the time. */
@@ -57,19 +59,33 @@ export interface PorchlightUIHooks {
   /** Makes this tab the one that plays and saves. */
   takeOver(): Promise<void>;
   setPlaying(playing: boolean): void;
+  focusRoom?(lookAt: number | null): void;
   desk(): void;
   say(message: string): void;
 }
 
-type Tray = 'eat' | 'play' | 'work';
-type Sheet = 'clothes' | 'decorate' | 'memes' | 'more' | 'bench' | 'tin' | 'garden' | 'drawer';
+type Tray = 'care' | 'play' | 'work' | 'style' | 'home';
+type Sheet = 'progress' | 'clothes' | 'decorate' | 'memes' | 'more' | 'bench' | 'tin' | 'garden' | 'drawer';
 export type OpenTarget = 'plate' | 'bread' | 'memes' | 'garden';
 const TITLES: Record<Sheet, string> = {
-  clothes: 'Closet', decorate: 'Decorate the house', memes: 'Cat memes', more: 'More', bench: 'Bake a loaf', tin: 'Make a tune', garden: 'Window box', drawer: 'Make your own',
+  progress: 'Rank & Stamp Book',
+  clothes: 'Closet',
+  decorate: 'House & Shop',
+  memes: 'Prints & Stickers',
+  more: 'More',
+  bench: 'Bake a loaf',
+  tin: 'Make a tune',
+  garden: 'Window box',
+  drawer: 'Make your own',
 };
-const WISH_GOES: Record<keyof typeof WISHES, Tray | Sheet | 'nap'> = {
-  toast: 'eat', stew: 'eat', bake: 'bench', dance: 'play', pat: 'play', water: 'garden', look: 'clothes', decorate: 'decorate', meme: 'memes', work: 'work', nap: 'nap',
+const GOAL_TO_KEY: Record<'eat' | 'play' | 'clothes' | 'decorate' | 'memes' | 'work' | 'nap', Tray | Sheet> = {
+  eat: 'care', play: 'play', nap: 'care', work: 'work', clothes: 'clothes', decorate: 'decorate', memes: 'memes',
 };
+const CAM_STOPS: readonly { label: string; lookAt: number }[] = [
+  { label: 'Table', lookAt: 460 },
+  { label: 'Room', lookAt: 860 },
+  { label: 'Chair', lookAt: 1240 },
+];
 const TRADES: Record<TradeId, string> = { baker: 'Baker', stitcher: 'Tailor', gardener: 'Gardener' };
 /** Someone to be, until you type a better name. */
 const NAMES = ['Robin', 'Otis', 'Pearl', 'Zuri', 'Cricket', 'Biscuit', 'Linus', 'Theo', 'Gus', 'Nova', 'Juniper', 'Marge'];
@@ -93,19 +109,48 @@ export function mountPorchlightUI(root: HTMLElement, hooks: PorchlightUIHooks) {
   };
   const bars = { fullness: bar('Food', 'food'), stamina: bar('Energy', 'energy'), joy: bar('Joy', 'joy') };
   const name = el('strong', { className: 'pl-name' });
-  const stats = el('div', { className: 'pl-stats' }, face, el('div', {}, el('div', { className: 'pl-name-row' }, name, coins), el('div', { className: 'pl-bars' }, bars.fullness.node, bars.stamina.node, bars.joy.node)));
+  const rankText = el('span', { className: 'pl-rank-text' });
+  const rankFill = el('i');
+  const rankBtn = button(
+    el('span', { className: 'pl-rank-inner' }, rankText, el('b', { className: 'pl-rank-bar' }, rankFill)),
+    'pl-rank-btn',
+    () => open('progress'),
+    'Rank and Stamp Book',
+  );
+  const stats = el(
+    'div',
+    { className: 'pl-stats' },
+    face,
+    el('div', { className: 'pl-stats-body' }, el('div', { className: 'pl-name-row' }, name, coins), rankBtn, el('div', { className: 'pl-bars' }, bars.fullness.node, bars.stamina.node, bars.joy.node)),
+  );
+  const goalsLabel = el('span', {}, 'Goals');
+  const goalsDot = el('i', { className: 'pl-goals-dot', hidden: true, aria: { hidden: 'true' } });
+  const goalsBtn = button(el('span', { className: 'pl-goals-inner' }, goalsLabel, goalsDot), 'pl-btn pl-more pl-goals-btn', () => (sheet === 'progress' ? close() : open('progress')), 'Open goals and stamp book');
   const more = button('More', 'pl-btn pl-more', () => open('more'));
   const sound = button('', 'pl-btn pl-more', () => { const on = !state().settings.soundEnabled; if (on) hooks.unlockSound(); void send({ type: 'update_settings', soundEnabled: on }); });
-  const wishText = el('span'), wishPay = el('b');
-  const wish = el('button', { type: 'button', className: 'pl-wish', onclick: () => followWish() }, el('small', {}, 'Wish'), wishText, wishPay);
   const banner = el('div', { className: 'pl-banner', hidden: true });
   const jobText = el('span'), jobFill = el('i'), jobStop = button('', 'pl-btn pl-btn-small', () => stopJob());
   const jobBar = el('div', { className: 'pl-job', hidden: true }, jobText, el('b', {}, jobFill), jobStop);
   const trayEl = el('div', { className: 'pl-tray', hidden: true });
 
+  let activeCam = 1;
+  const camButtons = CAM_STOPS.map((stop, idx) => {
+    const b = button(stop.label, 'pl-cam-chip', () => {
+      activeCam = idx;
+      camButtons.forEach((c, i) => c.setAttribute('aria-pressed', String(i === activeCam)));
+      hooks.focusRoom?.(stop.lookAt);
+    }, `Focus ${stop.label}`);
+    b.setAttribute('aria-pressed', String(idx === activeCam));
+    return b;
+  });
+  const camBar = el('div', { className: 'pl-cam-chips', role: 'group', aria: { label: 'Room view' } }, ...camButtons);
+
   const dockKeys = {
-    eat: ['Eat', () => propIcon('toast')], play: ['Play', () => catIcon('dance')], nap: ['Nap', () => catIcon('sleep')], work: ['Work', () => propIcon('coin')],
-    clothes: ['Clothes', () => propIcon('shirt')], decorate: ['House', () => propIcon('present')], memes: ['Memes', () => catIcon('blep')],
+    care: ['Care', () => dockIcon('care')],
+    play: ['Play', () => dockIcon('play')],
+    work: ['Work', () => dockIcon('work')],
+    style: ['Style', () => dockIcon('style')],
+    home: ['Home', () => dockIcon('home')],
   } as const;
   type Key = keyof typeof dockKeys;
   const dockButtons = {} as Record<Key, HTMLButtonElement>;
@@ -116,8 +161,8 @@ export function mountPorchlightUI(root: HTMLElement, hooks: PorchlightUIHooks) {
     b.dataset.key = key;
     return dockButtons[key] = b;
   }));
-  const bottom = el('div', { className: 'pl-bottom' }, trayEl, dock);
-  const hud = el('div', { className: 'pl-hud' }, el('div', { className: 'pl-top' }, stats, el('div', { className: 'pl-row pl-corner' }, sound, more)), wish, banner, jobBar, bottom);
+  const bottom = el('div', { className: 'pl-bottom' }, camBar, trayEl, dock);
+  const hud = el('div', { className: 'pl-hud' }, el('div', { className: 'pl-top' }, stats, el('div', { className: 'pl-row pl-corner' }, goalsBtn, sound, more)), banner, jobBar, bottom);
   const welcome = el('div', { className: 'pl-welcome', hidden: true });
 
   const sheetTitle = el('h2', { tabIndex: -1 }), sheetBody = el('div', { className: 'pl-sheet-body' });
@@ -130,23 +175,14 @@ export function mountPorchlightUI(root: HTMLElement, hooks: PorchlightUIHooks) {
   const send = (body: CommandBody) => hooks.send(body);
 
   function press(key: Key) {
-    if (key === 'nap') { setTray(null); void send({ type: 'start_nap' }); }
-    else if (key === 'eat' || key === 'play' || key === 'work') { if (sheet) close(false); setTray(tray === key ? null : key); }
-    else if (sheet === key) close();
-    else open(key);
-  }
-
-  function followWish() {
-    if (!view) return;
-    const to = WISH_GOES[state().home.life.wish.id];
-    if (to === 'nap') press('nap');
-    else if (to === 'eat' || to === 'play' || to === 'work') { if (sheet) close(false); setTray(to); }
-    else open(to);
+    if (sheet) close(false);
+    setTray(tray === key ? null : key);
   }
 
   function setTray(next: Tray | null) {
     tray = next;
     trayEl.hidden = !next;
+    camBar.hidden = Boolean(next);
     renderTray();
     renderKeys();
   }
@@ -160,28 +196,52 @@ export function mountPorchlightUI(root: HTMLElement, hooks: PorchlightUIHooks) {
   function renderTray() {
     if (!tray || !view) return trayEl.replaceChildren();
     const trade = state().home.activeTrade;
-    if (tray === 'eat') trayEl.replaceChildren(
-      choice(propIcon('toast', 48), 'Toast', 'Free', () => void send({ type: 'eat_free_toast' })),
-      choice(propIcon('stew', 48), 'Stew', `${FAVORITE_MEAL_DEF.coinCost} coins`, () => void send({ type: 'eat_favorite_meal' })),
-      choice(propIcon('loaf', 48), 'Bake', 'Draw on it', () => open('bench')));
-    else if (tray === 'play') trayEl.replaceChildren(
-      choice(catIcon('dance', 48), 'Dance', 'With the cat', () => void send({ type: 'play_together' })),
-      choice(catIcon('pet', 48), 'Pat', 'Purrs likely', () => void send({ type: 'pet_companion' })),
-      choice(propIcon('mug', 48), 'Tune', 'On the pots', () => open('tin')),
-      choice(propIcon('can', 48), 'Garden', 'Window box', () => open('garden')));
+    const busy = Boolean(state().activity);
+    if (tray === 'care') {
+      const nap = choice(catIcon('sleep', 42), 'Nap', 'Rest up', () => void send({ type: 'start_nap' }));
+      nap.disabled = busy;
+      trayEl.replaceChildren(
+        choice(propIcon('toast', 42), 'Toast', 'Free', () => void send({ type: 'eat_free_toast' })),
+        choice(propIcon('stew', 42), 'Stew', `${FAVORITE_MEAL_DEF.coinCost} coins`, () => void send({ type: 'eat_favorite_meal' })),
+        choice(propIcon('loaf', 42), 'Bake', 'Draw loaf', () => open('bench')),
+        nap,
+      );
+    } else if (tray === 'play') trayEl.replaceChildren(
+      choice(catIcon('dance', 42), 'Dance', 'With pet', () => void send({ type: 'play_together' })),
+      choice(catIcon('pet', 42), 'Pat', 'Bond +', () => void send({ type: 'pet_companion' })),
+      choice(propIcon('mug', 42), 'Tune', 'Tin roof', () => open('tin')),
+      choice(propIcon('can', 42), 'Garden', 'Window box', () => open('garden')));
+    else if (tray === 'style') trayEl.replaceChildren(
+      choice(propIcon('shirt', 42), 'Closet', 'Free looks', () => open('clothes')),
+      choice(catIcon('blep', 42), 'Prints', 'Stickers', () => open('memes')),
+    );
+    else if (tray === 'home') trayEl.replaceChildren(
+      choice(propIcon('present', 42), 'Decorate', 'Shop & room', () => open('decorate', 'shop')),
+      choice(dockIcon('home', 38), 'Homes', 'Switch shell', () => open('decorate', 'homes')),
+      choice(propIcon('mug', 42), 'Light', 'Rain & time', () => open('decorate', 'mood')),
+      choice(propIcon('book', 42), 'More', 'Pet & save', () => open('more')),
+    );
     else {
       const seg = (label: string, on: boolean, go: () => void) => { const b = button(label, 'pl-btn pl-btn-small', () => { go(); renderTray(); }); b.setAttribute('aria-pressed', String(on)); return b; };
+      const q = choice(propIcon('coin', 42), 'Quick job', `${ERRAND_DEF.durationMs / 1000}s · +${ERRAND_DEF.coinReward}`, () => void send({ type: 'start_errand', mode }));
+      const b = choice(propIcon('present', 42), 'Big job', `${WORK_ORDER_DEF.durationMs / 60_000}m · +${WORK_ORDER_DEF.coinReward}`, () => void send({ type: 'start_work_order', mode }));
+      const p = choice(propIcon('book', 42), 'Practice', 'Earn raises', () => void send({ type: 'start_practice', mode }));
+      q.disabled = b.disabled = p.disabled = busy;
       trayEl.replaceChildren(
         el('div', { className: 'pl-tray-row', role: 'group', aria: { label: 'Kind of job' } }, ...(Object.keys(TRADES) as TradeId[]).map((id) => seg(TRADES[id], trade === id, () => void send({ type: 'switch_trade', trade: id })))),
         el('div', { className: 'pl-tray-row', role: 'group', aria: { label: 'Where' } }, seg('At home', mode === 'home', () => { mode = 'home'; }), seg('Out in town', mode === 'away', () => { mode = 'away'; })),
-        choice(propIcon('coin', 48), 'Quick job', `${ERRAND_DEF.durationMs / 1000}s · +${ERRAND_DEF.coinReward}`, () => void send({ type: 'start_errand', mode })),
-        choice(propIcon('present', 48), 'Big job', `${WORK_ORDER_DEF.durationMs / 60_000} min · +${WORK_ORDER_DEF.coinReward}`, () => void send({ type: 'start_work_order', mode })),
-        choice(propIcon('book', 48), 'Practice', 'Earn raises', () => void send({ type: 'start_practice', mode })));
+        q, b, p);
     }
   }
 
   function renderKeys() {
-    for (const key of Object.keys(dockButtons) as Key[]) dockButtons[key].setAttribute('aria-pressed', String(key === tray || key === sheet));
+    const active = (key: Key) =>
+      tray === key ||
+      (key === 'style' && (sheet === 'clothes' || sheet === 'memes' || sheet === 'drawer')) ||
+      (key === 'home' && (sheet === 'decorate' || sheet === 'more')) ||
+      (key === 'care' && sheet === 'bench') ||
+      (key === 'play' && (sheet === 'tin' || sheet === 'garden'));
+    for (const key of Object.keys(dockButtons) as Key[]) dockButtons[key].setAttribute('aria-pressed', String(active(key)));
   }
 
   function stopJob() {
@@ -203,7 +263,20 @@ export function mountPorchlightUI(root: HTMLElement, hooks: PorchlightUIHooks) {
     sheetEl.hidden = false;
     frameEl?.classList.add('pl-has-sheet');
     const s = state();
-    if (which === 'clothes') {
+    if (which === 'progress') {
+      const prog = mountProgress(host, s, {
+        claimGoal: async (goalId: WishId) => {
+          await send({ type: 'claim_goal', goalId });
+        },
+        goToGoal: (btn) => {
+          const target = GOAL_TO_KEY[btn];
+          close(false);
+          if (target === 'care' || target === 'play' || target === 'work' || target === 'style' || target === 'home') setTray(target);
+          else open(target);
+        },
+      });
+      panel = { update: () => prog.update(state()) };
+    } else if (which === 'clothes') {
       const closet = mountCloset(host, s.resident.appearance, s.resident.savedLooks, s.header.seed, {
         apply: (appearance) => void send({ type: 'update_appearance', appearance }),
         saveLook: (label, appearance) => void send({ type: 'save_look', label, appearance }),
@@ -341,12 +414,16 @@ export function mountPorchlightUI(root: HTMLElement, hooks: PorchlightUIHooks) {
       faceKey = nextFace;
       face.replaceChildren(bust(s.resident.appearance, 52, 52));
     }
-    sound.textContent = s.settings.soundEnabled ? 'Sound on' : 'Sound off';
+    sound.textContent = s.settings.soundEnabled ? 'Sound' : 'Muted';
     sound.setAttribute('aria-pressed', String(s.settings.soundEnabled));
-    const want = WISHES[s.home.life.wish.id];
-    wishText.textContent = want.ask;
-    wishPay.textContent = `+${want.coins}`;
-    for (const key of Object.keys(dockButtons) as Key[]) dockButtons[key].classList.toggle('pl-wanted', key === want.button);
+    const info = nextLevelInfo(s.home.life.progression.xp);
+    rankText.textContent = `Lv ${info.level} · ${info.rank.title}`;
+    rankFill.style.width = `${Math.max(4, Math.min(100, Math.round(info.progress * 100)))}%`;
+    const readyCount = s.home.life.readyGoals.length;
+    goalsLabel.textContent = readyCount > 0 ? `Goals · ${readyCount}` : 'Goals';
+    goalsDot.hidden = readyCount === 0;
+    goalsBtn.classList.toggle('pl-goals-ready', readyCount > 0);
+    goalsBtn.setAttribute('aria-pressed', String(sheet === 'progress'));
 
     const job = s.activity;
     jobBar.hidden = !job;
@@ -357,7 +434,7 @@ export function mountPorchlightUI(root: HTMLElement, hooks: PorchlightUIHooks) {
       const label = now < job.undoUntil ? 'Undo' : job.kind === 'nap' ? 'Wake up' : 'Come back';
       if (jobStop.textContent !== label) jobStop.textContent = label;
     }
-    dockButtons.nap.disabled = dockButtons.work.disabled = Boolean(job);
+    dockButtons.work.disabled = Boolean(job);
 
     const notice = isGuest ? 'guest' : role !== 'writer' ? 'watch' : status.notice ? status.notice : '';
     if (banner.dataset.kind !== notice) {

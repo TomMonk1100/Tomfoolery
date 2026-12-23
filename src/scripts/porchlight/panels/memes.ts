@@ -16,7 +16,7 @@ export interface MemeHooks {
   makeYourOwn(): void;
 }
 
-/** A wall of cats. Tap one and the real cat acts it out. */
+/** Archival risograph prints and stickers. Tap one to frame or wear it. */
 export function mountMemes(host: HTMLElement, start: PorchlightState, hooks: MemeHooks) {
   let state = start, chosen: MotifId | null = null, key = '';
   const small = new Map<MotifId, HTMLCanvasElement>();
@@ -54,7 +54,7 @@ export function mountMemes(host: HTMLElement, start: PorchlightState, hooks: Mem
         act.setAttribute('aria-pressed', String(on));
         return act;
       }))),
-      el('p', { className: 'pl-note' }, `${have.length} of ${ALL_MOTIFS.length} found. ${left ? 'Granting wishes turns up more.' : 'That’s every cat. You did it.'}`),
+      el('p', { className: 'pl-note' }, `${have.length} of ${ALL_MOTIFS.length} collected. ${left ? 'Completing goals turns up new prints.' : 'That’s the full print archive.'}`),
       el('div', { className: 'pl-memes' }, ...have.map((id) => {
         const b = button(thumb(id), 'pl-meme', () => { chosen = id; render(true); hooks.show(id); }, MOTIF_CATALOG[id].title);
         b.setAttribute('aria-pressed', String(chosen === id));
