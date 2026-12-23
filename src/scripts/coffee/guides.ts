@@ -6,7 +6,7 @@
  */
 
 export type Order = 'heart' | 'tulip' | 'rosetta' | 'free';
-export type Tool = 'pour' | 'cut' | 'etch';
+export type Tool = 'pour' | 'cut' | 'etch' | 'toothpick';
 export type Point = readonly [number, number];
 
 export type Step =
@@ -130,7 +130,7 @@ const PULL = 'Now start on the dot above the milk and drag straight down.';
 export function statusFor(g: Guide): string {
   if (finished(g)) return `That is a ${NAMES[g.order]}. Press Serve it when you are happy.`;
   const s = currentStep(g);
-  if (!s) return 'Hold to pour. Cut through and Etch draw in the milk.';
+  if (!s) return 'Hold to pour. Cut and Etch shape the milk, and the Toothpick draws on it.';
   if (s.kind === 'ring') return 'Hold in the ring until it fills.';
   if (s.kind === 'zigzag') return 'Start on the low dot and wiggle side to side as you move up.';
   if (s.kind === 'arrow') return PULL;

@@ -121,3 +121,12 @@ describe('scoring', () => {
     }
   });
 });
+
+describe('a drawing', () => {
+  const blank = new Uint8ClampedArray(64 * 64 * 4);
+  it('gets a free pour three stars and a remark', () => {
+    expect(score(blank, 64, 'free', 0.01)).toMatchObject({ stars: 3, quip: 'You drew on it. Now nobody can drink it.' });
+    expect(score(blank, 64, 'heart', 0.01).kind).toBe('empty');
+    expect(score(blank, 64, 'free', 0.001).kind).toBe('empty');
+  });
+});

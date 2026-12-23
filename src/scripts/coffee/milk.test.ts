@@ -238,3 +238,85 @@ describe('milk', () => {
     expect(cup.coverage()).toBeLessThan(0.95);
   });
 });
+
+/** A pool of foam in the middle, at rest. */
+function pool() {
+  const cup = createCup();
+  hold(cup, 0.5, 0.5, 2);
+  while (cup.settle(0.25));
+  return cup;
+}
+
+/** Where the drawing is dark, in cup widths: the middle of it and how much. */
+function drawing(cup: Cup) {
+  const { tiles, values } = cup.inkSnapshot();
+  const across = CUP_PX / 8;
+  let n = 0;
+  let x = 0;
+  let y = 0;
+  let peak = 0;
+  tiles.forEach((tile, t) => {
+    for (let i = 0; i < 64; i++) {
+      const value = values[t * 64 + i];
+      peak = Math.max(peak, value);
+      if (value <= 0.4) continue;
+      n++;
+      x += ((tile % across) * 8 + (i % 8)) / CUP_PX;
+      y += (Math.floor(tile / across) * 8 + Math.floor(i / 8)) / CUP_PX;
+    }
+  });
+  return { n, x: x / n, y: y / n, peak };
+}
+
+describe('toothpick crema', () => {
+  it('sticks to foam and not to crema', () => {
+    const cup = pool();
+    cup.inkTo(0.04, 0.5, 0.1, 0.5, 0.005, 0.005, 1);
+    expect(cup.inkShare()).toBe(0);
+    cup.inkTo(0.45, 0.5, 0.55, 0.5, 0.005, 0.005, 1);
+    expect(cup.inkShare()).toBeGreaterThan(0.0005);
+  });
+
+  it('rides a cut, and is still a dark line afterwards', () => {
+    const cup = pool();
+    cup.inkTo(0.42, 0.45, 0.58, 0.45, 0.0045, 0.0045, 1);
+    const before = drawing(cup);
+    for (let i = 0; i < 30; i++) cup.cutTo(0.5, 0.2 + i / 50, 0.5, 0.22 + i / 50, 0);
+    while (cup.settle(0.25));
+    const after = drawing(cup);
+    expect(after.y).toBeGreaterThan(before.y + 0.01);
+    expect(after.n).toBeGreaterThan(before.n * 0.4);
+    expect(after.peak).toBeGreaterThan(0.8);
+  });
+
+  it('is covered by fresh milk', () => {
+    const cup = pool();
+    cup.inkTo(0.5, 0.5, 0.5, 0.5, 0.01, 0.01, 1);
+    hold(cup, 0.5, 0.5, 0.3);
+    expect(cup.inkShare()).toBe(0);
+  });
+
+  it('goes back on its own, leaving the milk, and in snapshots and reset', () => {
+    const cup = pool();
+    const clean = picture(cup);
+    const none = cup.inkSnapshot();
+    cup.inkTo(0.4, 0.5, 0.6, 0.5, 0.0045, 0.0045, 1);
+    const drawn = picture(cup);
+    const whole = cup.snapshot();
+    expect(same(drawn, clean)).toBe(false);
+
+    const bare = new Uint8ClampedArray(clean.length);
+    cup.paint(bare, false);
+    expect(same(bare, clean)).toBe(true);
+
+    const kept = new Uint8ClampedArray(clean.length);
+    cup.paint(kept);
+    cup.inkRestore(none);
+    cup.paint(kept);
+    expect(same(kept, clean)).toBe(true);
+    cup.restore(whole);
+    expect(same(picture(cup), drawn)).toBe(true);
+    cup.reset();
+    expect(cup.inkShare()).toBe(0);
+  });
+});

@@ -4,7 +4,8 @@
  *
  * The flow is solved on a coarse grid and carries the picture on a fine one.
  * Milk falling in is a source that pushes what is there out of the way, and the
- * cut and the needle drag the surface directly. Coordinates run 0..1 across the
+ * cut and the needle drag the surface directly. What the toothpick draws is a
+ * layer of its own: it rides on the milk and is no part of it. Coordinates run 0..1 across the
  * cup with y downwards.
  */
 
@@ -91,10 +92,22 @@ const ETCH: Tool = { wide: 0.03, long: 0.028, grip: 0.9, hair: 0 };
 const MILK = [251, 245, 233];
 const GOLD = [211, 155, 86];
 const LINE = [136, 78, 34];
+/* The toothpick's crema: dark down its middle, warmer where it thins. */
+const INK = [74, 34, 12];
+const INK_EDGE = [168, 102, 46];
+/** How hard a drawn line is pulled back together as it is carried. */
+const INK_SHARPEN = 0.16;
 
 export interface CupSnapshot {
   readonly fields: readonly Float32Array[];
   readonly hand: readonly number[];
+  readonly ink: InkSnapshot;
+}
+
+/** The drawing alone, kept as only the tiles that hold any of it. */
+export interface InkSnapshot {
+  readonly tiles: Int16Array;
+  readonly values: Float32Array;
 }
 
 export interface Cup {
@@ -104,6 +117,18 @@ export interface Cup {
   pourTo(x: number, y: number, seconds: number): void;
   cutTo(x0: number, y0: number, x1: number, y1: number, seconds: number): void;
   etchTo(x0: number, y0: number, x1: number, y1: number): void;
+  /**
+   * The toothpick leaves dark crema along this stretch, going from one radius to
+   * the other. It sticks only to foam.
+   */
+  inkTo(x0: number, y0: number, x1: number, y1: number, radius0: number, radius1: number, strength: number): void;
+  inkSnapshot(): InkSnapshot;
+  /** Put the drawing back as it was, leaving the milk alone. */
+  inkRestore(s: InkSnapshot): void;
+  /** Share of the cup that is drawn on. */
+  inkShare(): number;
+  /** Whether the surface is still on the move. */
+  flowing(): boolean;
   /** The hand is off: run the flow on. False once it is still. */
   settle(seconds: number): boolean;
   snapshot(): CupSnapshot;
@@ -112,7 +137,8 @@ export interface Cup {
   foamAt(x: number, y: number): number;
   /** Share of the cup that is milk. */
   coverage(): number;
-  paint(out: Uint8ClampedArray): void;
+  /** Without the drawing, it paints the milk as if nothing were drawn on it. */
+  paint(out: Uint8ClampedArray, withInk?: boolean): void;
 }
 
 /** exp(-d) from a table, faded to nothing at FAR. */
@@ -287,6 +313,15 @@ export function createCup(): Cup {
   const lineY = new Float32Array(Q);
   const lineLean = new Float32Array(Q);
 
+  /* The drawing, and which tiles hold any. Nothing is done while none do. */
+  const ink = field();
+  const ink2 = field();
+  const inkHas = new Uint8Array(T * T);
+  const inkNear = new Uint8Array(T * T);
+  const inkMoved = new Int32Array(AREA);
+  let inkTiles = 0;
+  let showInk = true;
+
   /* Scratch for the crema lines (at half size) and the lighting. */
   const H = W / 2;
   const seam = new Float32Array(H * H);
@@ -341,6 +376,9 @@ export function createCup(): Cup {
     oy2.fill(0);
     has.fill(0);
     has2.fill(0);
+    ink.fill(0);
+    inkHas.fill(0);
+    inkTiles = 0;
     painted = null;
     sx = sy = tx = ty = wasX = wasY = turnAt = farthest = 0.5;
     layer = 2;
@@ -506,6 +544,8 @@ export function createCup(): Cup {
         b[i] += ((into === 1 ? 1 : 0) - b[i]) * t;
         c[i] += ((into === 2 ? 1 : 0) - c[i]) * t;
         const tile = ((y / TILE) | 0) * T + ((x / TILE) | 0);
+        // Fresh milk covers what was drawn.
+        if (inkHas[tile]) ink[i] *= 1 - t;
         has[tile] = (has[tile] & 7) | (into >= 0 ? 1 << into : 0) | MIXED;
         fresh[tile] = stale[tile] = 1;
       }
@@ -818,6 +858,7 @@ export function createCup(): Cup {
       return;
     }
     advectPicture();
+    if (inkTiles) carryInk();
     if (pouring) lay(x0, y0, sx, sy, SPOUT, 1);
   }
 
@@ -907,6 +948,182 @@ export function createCup(): Cup {
     ty = toY;
   }
 
+  /**
+   * The drawing at a point, read with a curve through its neighbours so a thin
+   * line is not smeared away by being moved over and over.
+   */
+  function inkFrom(x: number, y: number, moved: number): number {
+    x = x < 1 ? 1 : x > W - 2.001 ? W - 2.001 : x;
+    y = y < 1 ? 1 : y > W - 2.001 ? W - 2.001 : y;
+    const px = x | 0;
+    const py = y | 0;
+    const p = x - px;
+    const q = y - py;
+    const k = py * W + px;
+    const across = (at: number, t: number) => {
+      const before = ink[at - 1];
+      const here = ink[at];
+      const next = ink[at + 1];
+      const after = ink[at + 2];
+      return here + 0.5 * t * (next - before + t * (2 * before - 5 * here + 4 * next - after + t * (3 * (here - next) + after - before)));
+    };
+    const w = across(k - W, p);
+    const n = across(k, p);
+    const m = across(k + W, p);
+    const o = across(k + W + W, p);
+    let f = n + 0.5 * q * (m - w + q * (2 * w - 5 * n + 4 * m - o + q * (3 * (n - m) + o - w)));
+    // Never past its four closest, which would ring.
+    const a0 = ink[k];
+    const a1 = ink[k + 1];
+    const a2 = ink[k + W];
+    const a3 = ink[k + W + 1];
+    f = clamp(f, Math.min(a0, a1, a2, a3), Math.max(a0, a1, a2, a3));
+    if (f < 0.01) return 0;
+    // Only what has moved needs pulling together again.
+    return clamp(f + INK_SHARPEN * Math.min(1, moved) * f * (1 - f) * (f - 0.4), 0, 1);
+  }
+
+  /** The tiles within this many of one with drawing in it. */
+  function inkAround(reach: number) {
+    inkNear.fill(0);
+    for (let k = 0; k < T * T; k++) {
+      if (!inkHas[k]) continue;
+      const tx = k % T;
+      const ty = (k - tx) / T;
+      for (let j = Math.max(0, ty - reach); j <= Math.min(T - 1, ty + reach); j++) {
+        inkNear.fill(1, j * T + Math.max(0, tx - reach), j * T + Math.min(T - 1, tx + reach) + 1);
+      }
+    }
+  }
+
+  /** The drawing goes where the surface goes. */
+  function carryInk() {
+    inkAround(speed * DT * W < TILE - 1 ? 1 : 2);
+    for (let ty = 0; ty < T; ty++) {
+      for (let y = ty * TILE; y < (ty + 1) * TILE; y++) {
+        rows(y);
+        for (let tx = 0; tx < T; tx++) {
+          if (!inkNear[ty * T + tx]) continue;
+          const end = Math.min(hi[y], (tx + 1) * TILE);
+          for (let x = Math.max(lo[y], tx * TILE); x < end; x++) {
+            let gx = (x + 0.5) / PER - 0.5;
+            gx = gx < 0 ? 0 : gx > N - 1.001 ? N - 1.001 : gx;
+            const n = gx | 0;
+            const p = gx - n;
+            const dx = rowU[n] + (rowU[n + 1] - rowU[n]) * p;
+            const dy = rowV[n] + (rowV[n + 1] - rowV[n]) * p;
+            ink2[y * W + x] = inkFrom(x - dx, y - dy, Math.abs(dx) + Math.abs(dy));
+          }
+        }
+      }
+    }
+    for (let ty = 0; ty < T; ty++) {
+      for (let tx = 0; tx < T; tx++) {
+        const k = ty * T + tx;
+        if (!inkNear[k]) continue;
+        let any = 0;
+        let changed = false;
+        for (let y = ty * TILE; y < (ty + 1) * TILE; y++) {
+          const end = Math.min(hi[y], (tx + 1) * TILE);
+          for (let i = y * W + Math.max(lo[y], tx * TILE); i < y * W + end; i++) {
+            const next = ink2[i];
+            if (Math.abs(next - ink[i]) > 0.004) changed = true;
+            ink[i] = next;
+            if (next > 0) any = 1;
+          }
+        }
+        inkTiles += any - inkHas[k];
+        inkHas[k] = any;
+        if (changed) stale[k] = 1;
+      }
+    }
+  }
+
+  /** Smooth noise, 0..1, the same every time. */
+  function uneven(x: number, y: number): number {
+    const at = (i: number, j: number) => {
+      const n = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453;
+      return n - Math.floor(n);
+    };
+    const i = Math.floor(x);
+    const j = Math.floor(y);
+    const p = smooth(0, 1, x - i);
+    const q = smooth(0, 1, y - j);
+    const top = at(i, j) + (at(i + 1, j) - at(i, j)) * p;
+    return top + (at(i, j + 1) + (at(i + 1, j + 1) - at(i, j + 1)) * p - top) * q;
+  }
+
+  function inkTo(x0: number, y0: number, x1: number, y1: number, radius0: number, radius1: number, strength: number) {
+    const ax = x0 * W - 0.5;
+    const ay = y0 * W - 0.5;
+    const dx = (x1 - x0) * W;
+    const dy = (y1 - y0) * W;
+    const len = dx * dx + dy * dy;
+    const r0 = radius0 * W;
+    const r1 = radius1 * W;
+    const r = Math.max(r0, r1) + 1;
+    const bottom = Math.min(W - 1, Math.ceil(Math.max(ay, ay + dy) + r));
+    const left = Math.floor(Math.min(ax, ax + dx) - r);
+    const right = Math.ceil(Math.max(ax, ax + dx) + r);
+    for (let y = Math.max(0, Math.floor(Math.min(ay, ay + dy) - r)); y <= bottom; y++) {
+      for (let x = Math.max(left, lo[y]); x <= right && x < hi[y]; x++) {
+        const t = len > 0 ? clamp(((x - ax) * dx + (y - ay) * dy) / len, 0, 1) : 0;
+        const d = Math.hypot(x - ax - dx * t, y - ay - dy * t);
+        // Foam is bubbles, so the edge of a line is never quite even.
+        const ragged = uneven(x / 4.5, y / 4.5) * 0.9 - 0.45;
+        const cover = clamp((r0 + (r1 - r0) * t + ragged - d) / 2.2 + 0.5, 0, 1);
+        if (cover <= 0) continue;
+        const i = y * W + x;
+        const next = cover * strength * smooth(0.25, 0.7, total(i));
+        if (next <= ink[i]) continue;
+        ink[i] = next;
+        const tile = ((y / TILE) | 0) * T + ((x / TILE) | 0);
+        if (!inkHas[tile]) {
+          inkHas[tile] = 1;
+          inkTiles++;
+        }
+        stale[tile] = 1;
+      }
+    }
+  }
+
+  function inkSnapshot(): InkSnapshot {
+    const tiles = new Int16Array(inkTiles);
+    const values = new Float32Array(inkTiles * TILE * TILE);
+    for (let k = 0, n = 0; n < inkTiles; k++) {
+      if (!inkHas[k]) continue;
+      const at = (((k / T) | 0) * TILE) * W + (k % T) * TILE;
+      for (let y = 0; y < TILE; y++) values.set(ink.subarray(at + y * W, at + y * W + TILE), (n * TILE + y) * TILE);
+      tiles[n++] = k;
+    }
+    return { tiles, values };
+  }
+
+  function inkRestore(s: InkSnapshot) {
+    const put = (k: number, from: Float32Array | null) => {
+      const at = (((k / T) | 0) * TILE) * W + (k % T) * TILE;
+      for (let y = 0; y < TILE; y++) {
+        if (from) ink.set(from.subarray(y * TILE, (y + 1) * TILE), at + y * W);
+        else ink.fill(0, at + y * W, at + y * W + TILE);
+      }
+      stale[k] = 1;
+    };
+    for (let k = 0; k < T * T; k++) if (inkHas[k]) put(k, null);
+    inkHas.fill(0);
+    s.tiles.forEach((k, n) => {
+      put(k, s.values.subarray(n * TILE * TILE, (n + 1) * TILE * TILE));
+      inkHas[k] = 1;
+    });
+    inkTiles = s.tiles.length;
+  }
+
+  function inkShare(): number {
+    if (!inkTiles) return 0;
+    let drawn = 0;
+    for (let i = 0; i < AREA; i++) if (ink[i] > 0.4) drawn++;
+    return drawn / ((Math.PI / 4) * AREA);
+  }
+
   /*
    * A tool tip moving through the surface. The push comes from a stream
    * function, so it goes round the tip and gathers nothing up.
@@ -950,6 +1167,8 @@ export function createCup(): Cup {
       mark();
       spreadOnce();
       let held = 0;
+      let drawn = 0;
+      if (inkTiles) inkAround(2);
       for (let y = top; y <= bottom; y++) {
         const end = Math.min(hi[y], right + 1);
         const tile = ((y / TILE) | 0) * T;
@@ -982,6 +1201,10 @@ export function createCup(): Cup {
             moved[held++] = -1 - k;
             if (gone > DRIFT) stale[tile + ((x / TILE) | 0)] = 1;
           }
+          if (inkTiles && gone >= 0.02 && inkNear[tile + ((x / TILE) | 0)]) {
+            ink2[i] = inkFrom(px, py, gone);
+            inkMoved[drawn++] = i;
+          }
           if (bare || gone < 0.02) continue;
           carry(a, b, c, a2, b2, c2, i, px, py);
           moved[held++] = i;
@@ -1004,6 +1227,18 @@ export function createCup(): Cup {
         has[tile] = (has[tile] & 7) | now | MIXED;
         has2[tile] = (has2[tile] & 7) | now | MIXED;
         fresh[tile] = stale[tile] = 1;
+      }
+      for (let n = 0; n < drawn; n++) {
+        const i = inkMoved[n];
+        if (ink2[i] === ink[i]) continue;
+        ink[i] = ink2[i];
+        const x = i % W;
+        const tile = (((i - x) / W / TILE) | 0) * T + ((x / TILE) | 0);
+        if (ink[i] > 0 && !inkHas[tile]) {
+          inkHas[tile] = 1;
+          inkTiles++;
+        }
+        stale[tile] = 1;
       }
       // The thin stream leaves a hair of milk once it has crossed some.
       if (tool.hair) {
@@ -1277,6 +1512,15 @@ export function createCup(): Cup {
           bl += (LINE[2] + (crema[s + 2] - 38) * 0.8 - bl) * dark;
         }
       }
+      const drawn = ink[i];
+      if (drawn > 0 && showInk) {
+        const cover = smooth(0.03, 0.75, drawn) * 0.96;
+        const deep = smooth(0.35, 1, drawn);
+        const grain = (crema[i * 3] - 162) * 0.45;
+        r += (INK_EDGE[0] + (INK[0] - INK_EDGE[0]) * deep + grain - r) * cover;
+        g += (INK_EDGE[1] + (INK[1] - INK_EDGE[1]) * deep + grain * 0.7 - g) * cover;
+        bl += (INK_EDGE[2] + (INK[2] - INK_EDGE[2]) * deep + grain * 0.4 - bl) * cover;
+      }
       const lift = (lineLean[n] + (lineLean[n + 1] - lineLean[n]) * p) * (m > 0.5 ? 26 : 22);
       r += lift + 0.5;
       g += lift + 0.5;
@@ -1290,8 +1534,9 @@ export function createCup(): Cup {
     }
   }
 
-  function paint(out: Uint8ClampedArray) {
-    if (out !== painted) {
+  function paint(out: Uint8ClampedArray, withInk = true) {
+    if (out !== painted || withInk !== showInk) {
+      showInk = withInk;
       painted = out;
       pixels = new Uint32Array(out.buffer, out.byteOffset, AREA);
       fresh.fill(1);
@@ -1346,7 +1591,7 @@ export function createCup(): Cup {
         for (let tx = 0; tx < T; tx++) {
           const k = first + tx;
           if (!stale[k]) continue;
-          (has[k] === 0 ? bare : span)(y, Math.max(from, tx * TILE), Math.min(to, (tx + 1) * TILE));
+          (has[k] === 0 && !inkHas[k] ? bare : span)(y, Math.max(from, tx * TILE), Math.min(to, (tx + 1) * TILE));
         }
       }
       for (let tx = 0; tx < T; tx++) {
@@ -1365,6 +1610,7 @@ export function createCup(): Cup {
     return {
       fields: [a, b, c, ox, oy, u, v, Float32Array.from(has), pressure].map((f) => f.slice()),
       hand: [sx, sy, tx, ty, layer, way, turnAt, farthest, owed, speed, inked, endX, endY, drive ? 1 : 0, wasX, wasY, age, turned],
+      ink: inkSnapshot(),
     };
   }
 
@@ -1372,6 +1618,7 @@ export function createCup(): Cup {
     [a, b, c, ox, oy, u, v].forEach((f, i) => f.set(s.fields[i]));
     has.set(s.fields[7]);
     pressure.set(s.fields[8]);
+    inkRestore(s.ink);
     has2.set(has);
     painted = null;
     // The spare picture must match outside the wall, where nothing is carried.
@@ -1396,6 +1643,11 @@ export function createCup(): Cup {
     pourTo,
     cutTo,
     etchTo: (x0, y0, x1, y1) => stroke(ETCH, x0, y0, x1, y1),
+    inkTo,
+    inkSnapshot,
+    inkRestore,
+    inkShare,
+    flowing: () => speed > 0,
     settle,
     snapshot,
     restore,

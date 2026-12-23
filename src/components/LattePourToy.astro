@@ -1,8 +1,8 @@
 ---
 /**
- * A big cup you can really pour into: pour, cut through and etch, with a guide
- * for each design. The page side is src/scripts/coffee/pour-toy.ts, the milk
- * is milk.ts and the guides are guides.ts.
+ * A big cup you can really pour into: pour, cut, etch and draw with a toothpick,
+ * with a guide for each design. The page side is src/scripts/coffee/pour-toy.ts,
+ * the milk is milk.ts, the guides are guides.ts and the toothpick toothpick.ts.
  */
 /** Each design, drawn small on its button. */
 const ORDERS = [
@@ -39,8 +39,9 @@ const ORDERS = [
     <div class="pour__tools pour__needs-js">
       <div class="pour__switch" role="group" aria-label="Barista tool">
         <button type="button" class="tab is-active" data-latte-tool-btn="pour" aria-pressed="true">Pour</button>
-        <button type="button" class="tab" data-latte-tool-btn="cut" aria-pressed="false">Cut through</button>
+        <button type="button" class="tab" data-latte-tool-btn="cut" aria-pressed="false">Cut</button>
         <button type="button" class="tab" data-latte-tool-btn="etch" aria-pressed="false">Etch</button>
+        <button type="button" class="tab" data-latte-tool-btn="toothpick" aria-pressed="false">Toothpick</button>
       </div>
       <div class="pour__row">
         <button type="button" class="tab" data-latte-undo disabled>Undo</button>
@@ -64,6 +65,8 @@ const ORDERS = [
       </figure>
     </dialog>
   </div>
+
+  <canvas class="pour__loupe pour__needs-js" data-latte-loupe aria-hidden="true" hidden></canvas>
 
   <div class="pour__bench pour__needs-js">
     <div class="pour__orders" role="group" aria-label="What to pour">
@@ -185,7 +188,11 @@ const ORDERS = [
   }
 
   /* The jug and needle, held above the cup and free to pass its rim. */
-  .pour__air { position: absolute; z-index: 3; top: -40%; left: 0; width: 130%; height: 140%; pointer-events: none; }
+  .pour__air { position: absolute; z-index: 3; top: -40%; left: 0; width: 130%; height: 170%; pointer-events: none; }
+
+  /* The close-up over a drawing finger. */
+  .pour__loupe { position: fixed; z-index: 200; width: 88px; height: 88px; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 3px #FFFDF5, 0 0 0 4px rgba(43, 32, 19, 0.5), 0 0.5rem 1rem rgba(20, 10, 4, 0.45); }
+  .pour__loupe[hidden] { display: none; }
 
   /* A note in Tom's hand, stuck to the near side of the saucer. */
   .pour__cue {
@@ -321,6 +328,7 @@ const ORDERS = [
     .pour__air { width: 108%; }
     .pour__tools { width: min(100%, 22rem); }
     .pour__switch, .pour__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+    .pour__switch { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr); }
     .pour__row { gap: 0.5rem; }
     .pour__tools .tab { justify-content: center; min-height: 2.9rem; padding-inline: 0.3em; white-space: nowrap; }
     .pour__bench { justify-items: center; }

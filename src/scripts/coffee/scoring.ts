@@ -319,9 +319,20 @@ const NAILED: Record<Order, string> = {
   free: 'No rules, and it shows. Nicely.',
 };
 
-export function score(data: Uint8ClampedArray, size: number, order: Order): Verdict {
+/** A share of the cup drawn on that is plainly a drawing and not a slip. */
+const DRAWN = 0.004;
+const DREW = 'You drew on it. Now nobody can drink it.';
+
+/**
+ * `data` is the milk without any drawing, so lines on a heart leave it a heart.
+ * `ink` is the share of the cup drawn on.
+ */
+export function score(data: Uint8ClampedArray, size: number, order: Order, ink = 0): Verdict {
   const f = measure(data, size);
+  const drawn = ink > DRAWN;
   const say = (stars: 1 | 2 | 3, kind: Kind, quip: string): Verdict => ({ stars, kind, quip });
+
+  if (drawn && order === 'free') return say(3, 'nailed', DREW);
 
   if (f.milk < 0.01) return say(1, 'empty', 'Straight espresso. Bold choice.');
   if (f.milk < 0.045) return say(1, 'barely', 'A whisper of milk. Hold a bit longer.');
@@ -332,7 +343,7 @@ export function score(data: Uint8ClampedArray, size: number, order: Order): Verd
     if (made || (f.milk > 0.08 && f.milk < 0.65 && f.detail > 1.5)) return say(3, 'nailed', NAILED.free);
     return say(2, 'close', 'Tidy. Try a cut or some etching.');
   }
-  if (made === order) return say(3, 'nailed', NAILED[order]);
+  if (made === order) return say(3, 'nailed', drawn ? DREW : NAILED[order]);
   if (made) return say(2, 'other', `Ordered a ${order}, got a ${made}. Still drinking it.`);
 
   const marks = MARKS[order](f);
