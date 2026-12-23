@@ -6,6 +6,7 @@
  */
 import * as T from './three.js';
 import { BLOCKS, FLOOR, PERCH } from './room.js';
+import { makeActor } from './theo-plan.js';
 import { clamp, ease, lerp, pick, rnd, wrap } from './util.js';
 
 const V = (...a) => new T.Vector3(...a);
@@ -48,7 +49,7 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain 
   function* face(yaw) { for (let s = 0; s < 2.4; s += dt) { const d = wrap(yaw - cat.yaw); if (Math.abs(d) < 0.05) break; cat.yaw += clamp(d * 5, -4.2, 4.2) * dt; cat.speed = 0.32; cat.run = false; yield; } cat.speed = 0; }
   /** Through the air. `h` is how far above the higher end he goes. */
   function* leap(x, y, z, h = 0.35, o = {}) {
-    if (box.here && !inBox && y === 0 && !air) { const r = box.spec.w * 0.5 + 0.5, ex = x - box.pos.x, ez = z - box.pos.z, e = Math.hypot(ex, ez) || 1; if (e < r) { x = box.pos.x + (ex / e) * r; z = box.pos.z + (ez / e) * r; } }
+    if (box.here && !o.stay && !inBox && y === 0 && !air) { const r = box.spec.w * 0.5 + 0.5, ex = x - box.pos.x, ez = z - box.pos.z, e = Math.hypot(ex, ez) || 1; if (e < r) { x = box.pos.x + (ex / e) * r; z = box.pos.z + (ez / e) * r; } }
     const a = cat.pos.clone(), b = V(x, y, z);
     air = true;
     if (!o.quick) { cat.set('crouch', 15); cat.face = { ...cat.face, pu: 0.9 }; yield 0.3; }
@@ -171,6 +172,13 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain 
     yield* down(0, 3); yield* stretch();
   }
 
+  // ---- things nobody wrote: whatever his brain came up with, acted out
+  const perform = makeActor({ cat, box, mug, env, sound, cam, go, face, up, leap, facing, dt: () => dt, spot: () => Object.keys(PERCH).find((k) => PERCH[k] === spot) ?? null, inBox: () => inBox, attend: (f) => { attention = f; if (!f) cat.gaze = null; },
+    reach: (p, side, lift) => { const was = cat.limbs; reach(p, side, lift); const l = cat.limbs; cat.limbs = was; return l; },
+    *into() { if (!box.here) return; let a = Math.atan2(cat.pos.x - box.pos.x, cat.pos.z - box.pos.z); const w = box.spec.w * 0.5 + 0.72; if (Math.cos(a) < 0) a = Math.sign(a) * 1.4; yield* go(box.pos.x + Math.sin(a) * w, box.pos.z + Math.cos(a) * w, { toBox: true, v: 1.7 }); yield* face(facing(box.pos.x, box.pos.z)); if (!box.here) return; yield* leap(box.pos.x, 0.05, box.pos.z, box.spec.h > 0.8 ? 1.3 : 0.65, { then: () => { inBox = box.here; } }); if (inBox) { box.bump(1.3); sound.play('card'); cat.pos.y = box.spec.kind === 'small' ? 0.13 : 0.05; box.squash = box.spec.kind === 'small' ? 1 : 0; } } });
+  let scheme = null;
+  function invent(plan) { scheme = plan; did.plan = t; start('plan', function* () { yield* perform(plan.beats, plan.on); }, IDLE); if (plan.idea) { words = t; speak(null, plan.idea); } }
+
   // ---- the string
   function* hunt() {
     attention = null; cat.face = { pu: 1, ef: 1 }; cat.gaze = string.lure; if (cat.pose === 'sleep' || cat.pose === 'loaf') yield 0.35; sound.play('mrrp');
@@ -250,7 +258,8 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain 
     if (inBox) return start('boxout', function* () { yield* down(0, 3); }, IDLE);
     if (env.bird && t - (did.window ?? -99) > 25) return start('window', window_, IDLE);
     // If he has made up his own mind, that is what happens.
-    const wish = brain.takeWish(), a = wish && ACTS[wish.act], able = a && (typeof a.w === 'function' ? a.w() : a.w) > 0 && t - (did[wish.act] ?? -99) > 40;
+    const wish = brain.takeWish(); if (wish?.beats) return invent(wish);
+    const a = wish && ACTS[wish.act], able = a && (typeof a.w === 'function' ? a.w() : a.w) > 0 && t - (did[wish.act] ?? -99) > 40;
     if (able) { if (wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(wish.act, a.f, IDLE); }
     const list = Object.entries(ACTS).map(([n, a]) => { const w = typeof a.w === 'function' ? a.w() : a.w, ago = t - (did[n] ?? -60); return [n, w * clamp(ago / 95, 0.02, 1)]; });
     let r = Math.random() * list.reduce((s, x) => s + x[1], 0); for (const [n, w] of list) { r -= w; if (r <= 0) return start(n, ACTS[n].f, IDLE); }
@@ -266,6 +275,8 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain 
     noBox() { huff = t; if (inBox || now?.name === 'boxed') { inBox = false; box.squash = 0; if (!air) cat.pos.y = 0; queued = null; if (!air) start('sit', function* () { cat.startle = 1; cat.set('stand'); attention = you; yield 1; sound.play('meow'); cat.face = { mo: 1 }; yield 0.6; cat.face = {}; cat.set('sit'); yield 2; }, IDLE); } },
     /** Somebody put the mug back on the table. He takes it personally. */
     mugBack() { engaged = 1; if (now?.level === IDLE && !inBox) start('mug', knock, IDLE); else did.mug = -99; },
+    /** Do this next, now if he can. */
+    invent(plan) { if (now && now.level !== IDLE) return false; invent(plan); return true; }, get busy() { return !!now && now.level !== IDLE; },
     poke() { if (cat.pose === 'sleep') { cat.face = { ol: 0.35 }; } },
     lampOff() { huff = t; talk('lamp', true); if (now?.level === IDLE) { cat.startle = 0.5; } },
     update(step_, time) {

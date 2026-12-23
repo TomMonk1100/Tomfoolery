@@ -1,0 +1,85 @@
+# Ideas Theo might have, and how he would go about them, in the words his body
+# knows (js/theo-plan.js). "idea | beat; beat; beat". <a|b> picks one, the same
+# one everywhere in the line. Several ideas for one plan are split by " // ".
+
+I'm a bridge now. // nobody uses me as a bridge. yet. | walk to rug; half stretch half arch + freeze; look at human; half stretch half arch + tail up; flop
+I will haunt the <chair|lamp|plant>. // the <chair|lamp|plant> needs a ghost. | sneak to rug + eyes wide; crouch + look at <chair|lamp|plant>; stand tall + both paws up + look at <chair|lamp|plant>; chirp + look at <chair|lamp|plant>; crouch + tail puffed
+I'm guarding the <plant|box|chair>. nobody asked. | walk to <plant|box|chair>; circle rug + look at window; sit + look at window + freeze; look at human + squint
+the <plant|mug|lamp> owes me an apology. | sneak to rug + squint; sit + look at <plant|mug|lamp>; tap <plant|mug|lamp>; look at <plant|mug|lamp> + for a long time; headbutt <plant|mug|lamp>
+time for my dance. // I have rhythm. somewhere. // watch this. it's art. | walk to rug; hop + tail up; spin; stand tall + both paws up + wiggle; hop + look at human; flop + tongue out
+I'm practicing being tall. // one day I'll be this tall all the time. | stand tall + look at ceiling; stand tall + both paws up; hop + quickly; half stand half stand tall + look at human; sit
+the ceiling knows something. | sit + look at ceiling; walk to rug + look at ceiling; stand tall + look at ceiling + chirp; look at human + eyes wide; look at ceiling + freeze + for a long time
+I will become the <chair|table>. // step one of being a <chair|table>. | jump on <chair|table>; loaf + freeze; loaf + eyes closed + slowly; wink; loaf + freeze + for a long time
+pretend I'm asleep. they'll never know. // operation fake nap. | walk to rug; sleep + eyes closed; wink + look at human; sleep + eyes closed; tail wag + eyes closed; meow + look at human
+sneak attack on my own tail. // he won't expect me today. | walk to rug + look at human; sit + look at tail; crouch + wiggle + look at tail; spin + quickly; spin; flop + look at tail
+this <plant|chair|box> needs a hug. // hug day. the <plant|chair|box> is first. | walk to <plant|chair|box>; sniff <plant|chair|box>; hug <plant|chair|box> + purr; hug <plant|chair|box> + eyes closed + for a long time; look at human
+somebody should check on the glowing man. | sneak to rug; sit + look at glow; look at glow + tilt head; meow + look at glow; look at human + tilt head
+yoga. for the back. mostly for the attention. // my instructor is also me. | walk to rug; stretch + slowly; arch + slowly + eyes closed; half stretch half sit + eyes closed; stretch + yawn; loaf + purr
+I'm a very serious businessman. | jump on table; sit + look at mug; push mug; look at clock; nod + squint; look at human + shake head
+the mug and I must talk. // meeting at the table. bring nothing. | jump on table; look at mug + squint; sniff mug; nod + look at mug; tap mug + slowly; look at human + eyes wide
+I'll train for the big jump. // it's called leg day. | walk to rug; crouch + wiggle; hop + quickly; stretch; hop; jump on <chair|window|table>; paw up + look at human
+performing one act play. it's sad. // drama. I'm good at drama. | walk to human; meow + look at ceiling; flop + slowly; paw up + eyes closed; roll over + tongue out; wink + look at human
+the human needs a wake-up service. | run to human; tap human; tilt head + look at human; meow + look at human; headbutt human; purr + eyes closed
+I forgot how sitting works. // sitting, but wrong. | walk to rug; half sit half stand tall; half sit half stretch + tongue out; half loaf half stand; shake head; sit + look at human
+nobody has ever looked at the <clock|lamp|ceiling> this hard. | sit + look at <clock|lamp|ceiling>; look at <clock|lamp|ceiling> + squint + for a long time; tilt head + look at <clock|lamp|ceiling>; nod + slowly; look at human
+walking backwards undoes the day. // reverse. beep. beep. | walk to human; back up to rug + look at human; back up to <plant|window|chair> + look at human; sit + freeze; meow
+I'll catch what the wind left. | jump on window; look at window + eyes wide; paw up + look at window; both paws up + chirp; sit + look at window + for a long time
+I'm the lamp's boss. // too bright. or not bright enough. | jump on chair; look at lamp + squint; tap lamp; eyes wide + look at human; tap lamp; purr + eyes closed
+light show. free entry. | jump on chair; tap lamp + quickly; look at human + eyes wide; tap lamp + quickly; hop; nod + look at human
+a wild tiger lives behind that plant. it's me. | sneak to plant + tail puffed; crouch + look at human + freeze; tap plant + quickly; hop + tail puffed; run to rug; loaf + purr
+the jungle calls. it's four steps away. | sneak to plant + eyes wide; sniff plant; lick plant; shake head + tongue out; sit + look at plant + squint
+I should lick the <plant|chair|lamp>. for science. | walk to rug + look at <plant|chair|lamp>; sniff <plant|chair|lamp>; lick <plant|chair|lamp>; freeze + eyes wide; shake head + tongue out; lick <plant|chair|lamp>
+being cute in three, two, one. // I'd like a treat, so I'll be adorable. | walk to human; tilt head + look at human + eyes wide; paw up + look at human; roll over + purr; wink + look at human
+I'm very small. nobody look at me. | sneak to corner; crouch + eyes closed; half crouch half loaf + freeze; look at human + squint; crouch + slowly + tail wag
+nothing to see here. // act normal. more normal. | walk to rug + slowly; sit + look at ceiling; look at human; look at ceiling + quickly; lick paw + look at human; back up to corner + look at human
+inspection day. everything fails. // the inspector is here. he's furry. | walk to <plant|chair|table> + squint; sniff <plant|chair>; shake head; walk to window + squint; nod; look at human + squint
+invisible fence. I found it. // there's a wall here. you can't see it. | walk to rug; stand tall + both paws up + slowly; tap human; back up to rug; stand tall + paw up; shake head
+I'm knitting. there's no yarn. | loaf + knead; loaf + knead + eyes closed + purr; look at human + knead; knead + for a long time + tongue out
+the floor is lava. since when? since now. | hop + eyes wide; jump on window; jump on chair; look at human + tail puffed; hop; jump on table
+parade. just me. it's long. | walk to corner; walk to rug + tail up + slowly; nod + look at human; circle rug + tail up; stand tall + paw up; sit + tail wag
+I'm saying hello to all the furniture. | headbutt chair + purr; walk to table + tail up; headbutt plant; walk to window; meow + tail up; look at human
+I'm a statue. I'm called cat. // the museum opens at noon. | walk to rug; half sit half stand tall + freeze + look at window; freeze + paw up; wink; freeze + for a long time
+one big stretch and then world peace. | stretch + yawn + slowly; half stretch half arch; stand + shake head; sit + purr; eyes closed + for a long time
+I heard a snack. not saw. heard. | freeze + eyes wide; run to table; look at human + tilt head; run to window; look at human + meow; flop + slowly
+today I learn to fly. // flying is just falling, but better. | jump on <table|chair|window>; both paws up + look at ceiling; hop + both paws up; crouch + wiggle; run to rug; hop + quickly; flop + tongue out
+I'll be a small boat. // rowing. there's no water. good. | walk to rug; loaf + wiggle + slowly; loaf + both paws up; look at window; half loaf half sit + nod + slowly; loaf + eyes closed
+the dust did something. get it. | look at ceiling + eyes wide; crouch + wiggle; hop + quickly; look at ceiling + chirp; stand tall + both paws up + quickly; sit + lick paw
+who's a good cat? let me check. | sit + lick paw; look at tail; nod; look at human + purr; roll over
+I'll wave at the town. they know me. | jump on window; sit + look at window; paw up + look at window; paw up + look at window + slowly; nod; meow + look at human
+crime, but quiet. // nobody saw me near the table. | sneak to table + look at human; jump on table; look at human + freeze; push mug + slowly; look at ceiling; lick paw
+the mug is staring again. | look at mug + squint; look at mug + tilt head; run to table; jump on table; tap mug + quickly; sit + purr
+let's play the mug like a drum. // music hour. one song. it goes tok. | jump on table; tap mug + quickly; nod + quickly; tap mug; tail wag + eyes closed; look at human
+I dropped my dignity somewhere near the rug. | walk to rug + look at ceiling; circle rug + slowly; crouch + look at tail; flop + slowly; roll over + tongue out + kick
+swimming lessons. on land. safer. | walk to rug; flop + kick; roll over + kick + both paws up; flop + kick + quickly; shake head; sit + lick paw
+I believe I'm a bird. ek. | jump on window; chirp + look at window; half crouch half stand tall + both paws up; hop + chirp; look at human + chirp; sit + tail puffed
+storytime. it's about me. | walk to human; sit + look at human; meow + paw up; stand tall + eyes wide; nod + slowly; loaf + purr
+I need to be a triangle. // geometry. don't help. | walk to rug; half sit half stretch; half arch half sit + freeze; tilt head + look at human; half stand tall half arch; sit
+something's under the rug and I respect it. | sneak to rug; crouch + tilt head + eyes wide; back up to corner; look at human + tail puffed; sit + nod
+bow. they love me. // thank you. I'm here every night. | walk to human; half stretch half crouch + slowly; nod + slowly; stand tall + paw up; wink + look at human; walk to rug + tail up
+let me show you my good side. there are nine. | walk to rug; sit + look at window; sit + look at clock; tilt head + look at human; half sit half loaf + wink; spin + slowly
+a nap, but upright. // sleeping standing up like the horses. | walk to window; stand + eyes closed; half stand half loaf + eyes closed + for a long time; freeze + eyes wide; shake head
+I'm late. for what? doesn't matter. | look at clock + eyes wide; run to corner; look at clock; run to window; look at clock + tilt head; flop + yawn
+the sun and I will share this rug. | walk to rug + slowly; spin + slowly; loaf + purr; half loaf half sit + eyes closed; roll over + slowly
+quick, look busy. | run to table; nod + quickly; lick paw + quickly; run to plant; tap plant + quickly; sit + look at human
+I dare you to pet me. // the belly is open for business. | walk to human; flop + look at human; roll over + purr; wink + tail wag; paw up + look at human
+let me tell you about the bird. at length. | jump on window; chirp + look at window; look at human + eyes wide; stand tall + both paws up; chirp + look at human; shake head
+box first, questions later. // I'm going in. | run to box; jump on box; crouch + wiggle; look at human + eyes wide; loaf + purr
+I'll take the box for a walk. // the box needs exercise. | walk to box; push box; push box + quickly; circle box; headbutt box; sit + look at box
+this box is a stage. // surprise show. row one is you. | hide behind box; crouch + freeze; jump on box; both paws up + look at human; stand tall + wiggle; nod
+over the box. under the box. mostly over. | walk to box; crouch + wiggle; jump over box; hop; jump over box + quickly; paw up + look at human
+I'm hiding. don't look behind the box. | hide behind box; look at human + eyes wide; crouch + freeze + for a long time; meow; walk to human + tail up
+the box and I are getting married. // speech. I love this box. | sniff box; hug box + purr; headbutt box; circle box + tail up; look at human + eyes closed; jump on box
+drum solo on cardboard. | walk to box; tap box + quickly; tap box; nod + quickly; tap box + quickly; hop + look at human
+there's a dragon in the box. it's shy. | sneak to box + tail puffed; look at box + eyes wide; tap box; run to rug + tail puffed; sneak to box; sniff box
+captain of the box. land ahead. | jump on box; stand tall + look at window; paw up + look at window; look at human + nod; half stand half stand tall + meow
+the glowing man asked me to stand guard. | sit + look at glow; stand tall + look at window; circle rug + slowly; nod + look at glow; loaf + look at glow
+let's see who blinks first. // staring contest. I've trained. | walk to human; look at human + eyes wide + for a long time; look at human + squint; wink; hop + tail up
+I'm melting. tell the rug. // gravity got me. | walk to rug + slowly; half sit half loaf; flop + slowly; roll over + tongue out + slowly; eyes closed + for a long time
+I had a thought. it left. | sit + eyes wide; freeze; look at ceiling + tilt head; tongue out + look at human; shake head; loaf
+kung fu. I read about it. // nobody move. I know karate. | walk to rug; crouch + squint; stand tall + both paws up + quickly; hop + paw up; spin + quickly; nod + look at human
+the human is sad. do the funny walk. // cheer up service. | walk to human; back up to rug + look at human; hop + tongue out; spin; flop + tongue out; purr + look at human
+shh. I'm sneaking. // no one will hear these toes. | sneak to <table|window|chair>; freeze + look at human; sneak to rug + squint; freeze + paw up; sneak to human; meow
+I want to see the world. it's this room. | walk to window + tail up; look at window; walk to chair + tail up; sniff chair; walk to plant + tail up; look at human + purr
+bug. there's a bug. there was never a bug. | look at ceiling + eyes wide + quickly; run to corner; tap human; hop + quickly; look at ceiling; lick paw
+<table|chair|window> acquired. // I claim this <table|chair|window> for cats. | run to <table|chair|window>; jump on <table|chair|window>; stand tall + paw up; look at human + nod; loaf + tail wag
+how do humans walk? like this? // two legs. easy. watch. | walk to rug; stand tall + look at human; stand tall + hop; stand tall + wiggle + both paws up; flop; shake head

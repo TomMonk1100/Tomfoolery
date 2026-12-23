@@ -1,7 +1,8 @@
 """Teach a small open model (SmolLM2-135M-Instruct, Apache 2.0) to be Theo.
 
 usage: python train.py <model folder> <where to save it> [passes]
-The one in use had 4 passes, then 2 more over the result: about ten minutes on four CPU cores.
+The one in use had 6 passes over lines.txt alone, then 3 more with plans.txt:
+about twenty minutes on four CPU cores.
 """
 import random, re, sys, time
 from pathlib import Path
@@ -37,6 +38,27 @@ def read(path):
     return lines, wants, names, happened
 
 
+PARTS = ['paw up', 'wiggle', 'hop', 'spin', 'shake head', 'nod', 'tilt head', 'tail up', 'tail puffed', 'tail wag', 'wink', 'eyes wide', 'squint', 'tongue out', 'purr', 'slowly', 'quickly', 'look at human', 'look at ceiling']
+
+
+def schemes(path):
+    """One telling of every plan. Now and then a beat goes missing or gets a flourish, so he learns the words and not the scripts."""
+    for raw in Path(path).read_text().splitlines():
+        if not raw.strip() or raw.startswith('#'):
+            continue
+        n = random.random()
+        raw = re.sub(r'<([^>]+)>', lambda m: (w := m[1].split('|'))[int(n * len(w))], raw)
+        ideas, plan = raw.split(' | ')
+        beats = plan.split('; ')
+        if len(beats) > 4 and random.random() < 0.25:
+            beats.pop(random.randrange(1, len(beats) - 1))
+        if random.random() < 0.35:
+            k = random.randrange(len(beats)); extra = random.choice(PARTS)
+            if beats[k].count(' + ') < 2 and extra not in beats[k] and not ('look at' in extra and 'look at' in beats[k]):
+                beats[k] += ' + ' + extra
+        yield f"{random.choice(ideas.split(' // '))} | {'; '.join(beats)}"
+
+
 def context(happened, names, only=None, skip=()):
     """The same few words the page will write: when, how he feels, what he did, what things are called."""
     when = [w for w in only or [] if w in TIMES]; mood = [w for w in only or [] if w in MOODS]
@@ -61,14 +83,19 @@ def examples(data):
     for act, moods, line in wants * 2:
         top, fill = context(happened, names, moods, (act,))
         yield f'{fill(top)}\ntheo wants:', f' {act}. {fill(line)}'
+    for _ in range(4):
+        for scheme in schemes(Path(__file__).with_name('plans.txt')):
+            top, fill = context(happened, names)
+            yield f"{fill(top)}\ntheo's idea:", ' ' + scheme
     for thing, list_ in names.items():
         for name in list_:
             yield f'theo names {SLOTS[thing]}:', ' ' + name
 
 
-def main(base, out, passes=4):
+def main(base, out, passes=4, data=None, watch=None):
+    """`watch(step, steps, loss, model, tok)` is called before every step, for looking over his shoulder."""
     tok = AutoTokenizer.from_pretrained(base); model = AutoModelForCausalLM.from_pretrained(base, dtype=torch.float32)
-    data = read(Path(__file__).with_name('lines.txt')); model.train()
+    data = data or read(Path(__file__).with_name('lines.txt')); model.train()
     size, all_ = 16, []
     for _ in range(passes):
         some = list(examples(data)); random.shuffle(some)
@@ -87,9 +114,13 @@ def main(base, out, passes=4):
             ids[k, :len(p) + len(c)] = torch.tensor(p + c); lab[k, len(p):len(p) + len(c)] = torch.tensor(c)
         with torch.autocast('cpu', torch.bfloat16):
             loss = model(input_ids=ids, labels=lab).loss
+        if watch:
+            watch(n, len(all_), loss.item(), model, tok)
         loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); opt.zero_grad()
         if n % 20 == 0 or n == len(all_) - 1:
             print(f'{n}/{len(all_)} loss {loss.item():.2f} {time.time() - start:.0f}s', flush=True)
+    if watch:
+        watch(len(all_), len(all_), None, model, tok)
     model.eval(); model.to(torch.float16).save_pretrained(out); tok.save_pretrained(out)
 
 

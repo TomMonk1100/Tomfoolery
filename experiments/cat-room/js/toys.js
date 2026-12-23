@@ -25,6 +25,8 @@ export function makeMug(room, sound) {
     home() { m.state = 'home'; g.position.set(...MUG_HOME); g.rotation.set(0, -0.7, 0); brew.visible = steam.visible = true; m.slid = 0; m.away = 0; m.drop = 0.5; },
     /** One small shove towards the edge. Returns true when it goes over. */
     shove(d) { m.slid += d; g.position.x += d; sound.play('slide'); if (m.slid > 0.3) { m.state = 'fall'; m.vel.set(0.9, 0.3, 0.35); m.spin.set(1.5, 1, -7); brew.visible = steam.visible = false; m.knocks++; return true; } return false; },
+    /** Batted along the floor. */
+    roll(x, z, v) { m.push = V(x * v, 0, z * v); },
     /** Already on the floor, as found. */
     fallen() { m.state = 'floor'; g.position.set(-1.6, 0.155, 0.75); g.rotation.set(0, 0.6, -Math.PI / 2); brew.visible = steam.visible = false; stain.position.set(-1.85, 0.045, 0.62); stain.material.opacity = 0.75; },
     update(dt, t, cam) {
@@ -34,7 +36,7 @@ export function makeMug(room, sound) {
         m.vel.y -= 9 * dt; g.position.addScaledVector(m.vel, dt); g.rotation.x += m.spin.x * dt; g.rotation.z += m.spin.z * dt; g.rotation.y += m.spin.y * dt;
         if (g.position.y < 0.155 && m.vel.y < 0) { const v = -m.vel.y; g.position.y = 0.155; if (!m.hit) { m.hit = true; sound.play('crash'); stain.position.set(g.position.x + 0.12, 0.045, g.position.z); m.spill = 1; } else sound.play('clink', clamp(v / 4)); m.vel.y = v * 0.38; m.vel.x *= 0.72; m.vel.z *= 0.72; m.spin.multiplyScalar(0.6); if (v < 0.9) { m.state = 'floor'; m.hit = false; } }
       }
-      if (m.state === 'floor') { m.away += dt; const z = Math.round((g.rotation.z + Math.PI / 2) / TAU) * TAU - Math.PI / 2; g.rotation.z += (z - g.rotation.z) * ease(6, dt); g.rotation.x += (0 - (g.rotation.x % TAU)) * ease(6, dt); g.position.y = 0.155; }
+      if (m.state === 'floor') { m.away += dt; if (m.push) { g.position.x = clamp(g.position.x + m.push.x * dt, -1.9, 2.9); g.position.z = clamp(g.position.z + m.push.z * dt, -0.9, 3.2); g.rotation.y += m.push.length() * dt * 1.5; m.push.multiplyScalar(Math.exp(-dt * 2.5)); if (m.push.length() < 0.03) m.push = null; } const z = Math.round((g.rotation.z + Math.PI / 2) / TAU) * TAU - Math.PI / 2; g.rotation.z += (z - g.rotation.z) * ease(6, dt); g.rotation.x += (0 - (g.rotation.x % TAU)) * ease(6, dt); g.position.y = 0.155; }
       stain.material.opacity += ((m.state === 'home' ? 0 : m.spill || stain.material.opacity > 0.1 ? 0.75 : 0) - stain.material.opacity) * ease(m.state === 'home' ? 2 : 5, dt); if (m.state === 'home') m.spill = 0;
     },
   };

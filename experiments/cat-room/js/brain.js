@@ -5,6 +5,7 @@
  * what he does next. The room works without it: everything here may answer null.
  */
 import { Wllama } from '../vendor/wllama/index.js';
+import { grammar, parse } from './theo-plan.js';
 import { clamp, pick } from './util.js';
 
 const PARTS = 7, PART = (i) => new URL(`../model/theo-${i}.json`, import.meta.url), BYTES = 193e6;
@@ -33,13 +34,13 @@ export function makeBrain() {
     return fill(`${now.time}. theo feels ${now.mood}.${past.length ? ` before: ${past.join('; ')}.` : ''}${called.length ? ` ${called.join(', ')}.` : ''}`);
   }
   /** One answer at a time, and never a long line of them. */
-  function ask(prompt, heat) {
+  function ask(prompt, heat, more = {}) {
     if (state !== 'on' || queue > 2) return Promise.resolve(null);
     queue++;
     return (turn = turn.then(async () => {
       try {
         if (!llm) return null;
-        const r = (await llm.createCompletion({ prompt, max_tokens: 26, temperature: heat, top_p: 0.92, stop: ['\n'], logprobs: 1, cache_prompt: true })).choices[0];
+        const r = (await llm.createCompletion({ prompt, max_tokens: 26, temperature: heat, top_p: 0.92, stop: ['\n'], logprobs: 1, cache_prompt: true, ...more })).choices[0];
         const each = r.logprobs?.content?.map((x) => x.logprob) ?? r.logprobs?.token_logprobs ?? [];
         return { text: r.text.trim(), done: r.finish_reason === 'stop', sure: each.length ? each.reduce((a, b) => a + b, 0) / each.length : 0 };
       } catch (e) { console.warn('Theo lost his train of thought', e); return null; } finally { queue--; }
@@ -49,7 +50,7 @@ export function makeBrain() {
   function fit(a) {
     if (!a?.done || a.sure < -1.6) return false;
     const s = a.text, w = s.toLowerCase().match(/[a-z']+/g) ?? [];
-    if (s.length < 3 || s.length > 84 || !w.length || w.length > 18 || !/^[\w '’.,!?;:-]+$/.test(s) || RUDE.test(s) || /theo (feels|thinks|wants)|\bnow:|before:/.test(s)) return false;
+    if (s.length < 3 || s.length > 84 || !w.length || w.length > 18 || w.some((x) => x.length > 12) || !/^[\w '’.,!?;:-]+$/.test(s) || RUDE.test(s) || /theo (feels|thinks|wants)|\bnow:|before:/.test(s)) return false;
     if (w.some((x, i) => i > 2 && x === w[i - 1] && x === w[i - 2] && x === w[i - 3])) return false;
     // A name he has not given to anything is a slip of the mind.
     const known = Object.values(names).join(' ').split(' ');
@@ -101,9 +102,21 @@ export function makeBrain() {
       return Promise.race([p, new Promise((r) => { setTimeout(r, patience, null); })]);
     },
     /** Make up his mind ahead of time about what to do after this. */
-    async ponder(now) {
+    async ponder(now, can) {
       if (state !== 'on' || wishing || wish) return; wishing = true;
+      if (Math.random() < 0.65) { wish = await this.scheme(now, can); wishing = false; return; }
       const a = await ask(`${top(now)}\ntheo wants:`, 1), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; wish = { act: m[1], why: fit(why) ? keep(why.text) : '' }; } wishing = false;
+    },
+    /**
+     * Something of his own to do: an idea, then how his body will go about it.
+     * `can` is what is in the room to do things with, or a function that says so.
+     */
+    async scheme(now, can) {
+      for (let i = 0; i < 3 && state === 'on'; i++) {
+        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can) }), [idea, plan] = a?.text.split(' | ') ?? [];
+        if (!plan) continue; const beats = parse(plan, can); if (beats && fit({ text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats };
+      }
+      return null;
     },
     /** What he decided, once. */
     takeWish() { const w = wish; wish = null; return w; },

@@ -25,6 +25,7 @@ python3 -m http.server 4500
 | `js/theo-rig.js` | Poses as lists of numbers on springs, then walking, breathing and looking on top |
 | `js/theo-mind.js` | What he does, as small scripts that can interrupt each other |
 | `js/brain.js` | His little brain: thoughts, dreams, names for things, and what to do next |
+| `js/theo-plan.js` | His body as a small language: the words, the grammar, and what acts a plan out |
 | `js/words.js` | Lines written by hand, for when the brain is off or too slow |
 | `js/toys.js` | Mug, boxes, string |
 | `js/room.js`, `paint.js`, `light.js` | The room, its painted surfaces, the real sun |
@@ -36,7 +37,8 @@ with `__room.tick(dt)`, `__room.draw()`, `__room.setHour(18)` and
 
 ## His brain
 
-`brain/` holds what he was taught (`lines.txt`), how (`train.py`) and how it is
+`brain/` holds what he was taught (`lines.txt`,
+`plans.txt`), how (`train.py`) and how it is
 packed for the page (`pack.py`). It is SmolLM2-135M-Instruct (Apache 2.0),
 trained on those lines until it makes up its own, and run by wllama in a worker
 on the visitor's own computer. The seven parts (190 MB) go in `model/` and are
@@ -47,9 +49,18 @@ The trained weights before packing are kept in the project files, in
 
 ```sh
 pip install torch transformers safetensors gguf
-python brain/train.py SmolLM2-135M-Instruct theo-a 4 && python brain/train.py theo-a theo-b 2
+python brain/train.py SmolLM2-135M-Instruct theo-a 4 && python brain/train.py theo-a theo-b 5
 python brain/pack.py theo-b SmolLM2-135M-Instruct-Q8_0.gguf model
 ```
+
+About two times in three he does something of his own. He writes an idea and a
+plan ("sneak to plant + tail puffed; hug plant; half sit half stand tall + wink")
+and `js/theo-plan.js` acts it out: one movement a beat, with his paws, face, head
+and tail free to do other things meanwhile. The grammar there is handed to the
+model while it writes, so it cannot ask for a part he lacks or a box that isn't
+there. A new word needs adding in three places: the lists at the top, the code
+that performs it, and a few examples in `brain/plans.txt`, then training again.
+To try a plan by hand: `__room.act('jump on chair; tap lamp', 'my idea')`.
 
 What just happened is described to him in the same words in `lines.txt` and in
 `HAPPENED` in `js/brain.js`. Change both together. `fit()` there throws away
