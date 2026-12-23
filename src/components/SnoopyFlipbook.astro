@@ -20,7 +20,10 @@ const firstPhoto = photos[0];
 
 {total > 0 && firstPhoto && (
   <section class="flipbook" data-snoopy-flipbook aria-labelledby="snoopy-flipbook-heading">
-    <h2 class="giant giant--l flipbook__heading" id="snoopy-flipbook-heading">Flip through the book</h2>
+    <div class="flipbook__top">
+      <h2 class="giant giant--l flipbook__heading" id="snoopy-flipbook-heading">Flip through the book</h2>
+      <slot />
+    </div>
 
     <div class="flipbook__book">
       <div class="flipbook__words">
@@ -484,7 +487,9 @@ const firstPhoto = photos[0];
 
 <style>
   .flipbook { display: grid; gap: 1.2rem; }
-  .flipbook__heading { margin: 0 0 0.4rem; }
+  .flipbook__top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2.5rem; margin-bottom: 0.4rem; }
+  .flipbook__heading { margin: 0; }
+  .flipbook__top :global(p) { flex: 1 1 13rem; max-width: 34rem; margin: 0; }
 
   /* An open sketchbook: a black cover, two cream pages and the binding between. */
   .flipbook__book {
@@ -600,8 +605,11 @@ const firstPhoto = photos[0];
 
   @media (min-width: 800px) {
     .flipbook__book { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .flipbook__words { order: 1; padding: clamp(1.5rem, 4vw, 3.5rem); border: 0; border-radius: 0.6rem 0 0 0.6rem; box-shadow: inset -3rem 0 3rem -2rem rgba(70, 44, 16, 0.4); }
-    .flipbook__stage { order: 2; }
+    .flipbook__words { order: 1; align-items: center; gap: 1.1rem; padding: 1.5rem clamp(1.5rem, 3vw, 3rem); border: 0; border-radius: 0.6rem 0 0 0.6rem; box-shadow: inset -3rem 0 3rem -2rem rgba(70, 44, 16, 0.4); text-align: center; }
+    .flipbook__count { font-size: 1.3rem; }
+    .flipbook__caption { max-width: 22rem; min-height: 0; font-size: clamp(1.2rem, 2.1vw, 1.85rem); text-wrap: balance; }
+    .flipbook__row { justify-content: center; }
+    .flipbook__stage { order: 2; align-self: stretch; }
     .flipbook__page { border-radius: 0 0.6rem 0.6rem 0; box-shadow: inset 3rem 0 3rem -2rem rgba(70, 44, 16, 0.4); }
     .flipbook__spine {
       left: 50%;
