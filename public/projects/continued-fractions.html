@@ -221,9 +221,19 @@ const squares = Lab.stage($('squares'), w => sq ? Math.min(.62, (1 / sq.alpha)) 
     if (side < 1.2) break;
     for (let i = 0; i < sq.terms[lev]; i++, n++) {
       const a = Math.max(0, Math.min(1, sqT * 9 - n * .9)); if (a > 0) {
-        ctx.globalAlpha = a; ctx.fillStyle = SQC[lev % SQC.length] + '3a'; ctx.strokeStyle = SQC[lev % SQC.length]; ctx.lineWidth = Math.min(2, side / 6);
-        ctx.fillRect(x + 1, y + 1, Math.max(0, side - 2), Math.max(0, side - 2)); ctx.strokeRect(x + 1, y + 1, Math.max(0, side - 2), Math.max(0, side - 2));
-        if (side > 26) { ctx.fillStyle = SQC[lev % SQC.length]; ctx.font = Lab.font(Math.min(30, side * .3), 650); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, x + side / 2, y + side / 2); }
+        const col = SQC[lev % SQC.length], s2 = Math.max(0, side - 2);
+        ctx.globalAlpha = a;
+        const g = ctx.createLinearGradient(x, y, x + side, y + side);
+        g.addColorStop(0, col); g.addColorStop(1, col + 'd0');
+        ctx.fillStyle = g; ctx.fillRect(x + 1, y + 1, s2, s2);
+        // a quarter circle in each square; with one square per step they join into a spiral
+        const d = [[1, 1], [0, 1], [0, 0], [1, 0]][n % 4];
+        if (current === 'phi') {
+          ctx.strokeStyle = '#fff8e6'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, Math.min(7, side * .03));
+          const from = [Math.PI, -Math.PI / 2, 0, Math.PI / 2][n % 4];
+          ctx.beginPath(); ctx.arc(x + d[0] * side, y + d[1] * side, side, from, from + Math.PI / 2); ctx.stroke();
+        }
+        if (side > 26) { ctx.fillStyle = '#141830'; ctx.font = Lab.font(Math.max(14, Math.min(30, side * .2)), 650); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(i + 1, x + side / 2, y + side / 2); }
         ctx.globalAlpha = 1;
       }
       if (wide) { x += side; w -= side; } else { y += side; h -= side; }
