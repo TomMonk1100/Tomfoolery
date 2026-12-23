@@ -60,7 +60,7 @@ function fmt(date: Date) {
   endsIn="#431C19"
   publishedTime={d.date}
 >
-  <article class="exp">
+  <article class="exp" data-lab-piece={entry.id}>
     <div class="wall">
       <div class="site-container">
         <header class:list={['wall__head', !steps.length && !guide.notice && 'wall__head--solo']}>
@@ -68,6 +68,7 @@ function fmt(date: Date) {
             <p class="wall__go">
               <a href="/projects#inside" class="btn btn--brown"><span aria-hidden="true">←</span> Back to the lab</a>
               <a href="#machine" class="btn btn--yellow wall__jump">Go to the machine <span aria-hidden="true">↓</span></a>
+              {steps.length > 0 && <a href="#tips" class="btn btn--white wall__tipsjump">What to try <span aria-hidden="true">↓</span></a>}
             </p>
             <h1 class={`wall__ask wall__ask--${size}`} transition:name={`project-title-${entry.id}`}>{headline}</h1>
             {guide.question && <p class="wall__name">{d.title}</p>}
@@ -75,7 +76,7 @@ function fmt(date: Date) {
           </div>
           <div class="wall__side">
             {(steps.length > 0 || guide.notice) && (
-              <div class="tips">
+              <div class="tips" id="tips">
                 {steps.length > 0 && (
                   <>
                     <h2>Try this</h2>
@@ -127,15 +128,22 @@ function fmt(date: Date) {
           </figcaption>
         </figure>
       </div>
-      <div class="place__edge" aria-hidden="true"></div>
     </div>
 
-    <div class="site-container">
-      <section class="notes" aria-labelledby="notes-heading">
-        <h2 id="notes-heading" class="giant--l">Pip’s notes</h2>
-        <div class="prose">
-          {guide.question && <p>{d.summary}</p>}
-          <Content />
+    <section class="notes tabletop full-bleed" aria-labelledby="notes-heading">
+      <div class="site-container notes__in">
+        <div class="notebook on-table">
+          <div class="ruled torn notebook__page">
+            <h2 id="notes-heading" class="notebook__title">Pip’s notes</h2>
+            <p class="notebook__short">{guide.idea ?? d.summary}</p>
+            <details class="notebook__more">
+              <summary><span class="notebook__open">Read the long version</span><span class="notebook__shut">Fold it back up</span></summary>
+              <div class="prose">
+                {guide.question && <p>{d.summary}</p>}
+                <Content />
+              </div>
+            </details>
+          </div>
         </div>
         {d.tomNote && (
           <aside class="postit margin-note" aria-label="Tom's note in the margin">
@@ -143,12 +151,10 @@ function fmt(date: Date) {
             <span>Tom</span>
           </aside>
         )}
-      </section>
-
-    </div>
+      </div>
+    </section>
 
     <section class="onward full-bleed" aria-labelledby="onward-heading">
-      <span class="place__edge place__edge--top" aria-hidden="true"></span>
       <div class="site-container">
         <header class="onward__head">
           <h2 id="onward-heading" class="giant--l">Where to next?</h2>
@@ -184,6 +190,7 @@ function fmt(date: Date) {
 </Layout>
 
 <script>
+  import { light } from '../../scripts/lab/lit';
   import { mountSpecimen } from '../../scripts/lab/specimen';
 
   let page: AbortController | undefined;
@@ -192,6 +199,8 @@ function fmt(date: Date) {
     if (!document.querySelector('[data-specimen-frame]')) return;
     page = new AbortController();
     mountSpecimen(page.signal);
+    /* Opening a piece turns its bulb on, on this device only. */
+    light(document.querySelector<HTMLElement>('[data-lab-piece]')!.dataset.labPiece!);
   });
 </script>
 
@@ -210,8 +219,9 @@ function fmt(date: Date) {
   .wall__words { padding-bottom: clamp(1.6rem, 3vw, 2.6rem); }
   .wall__go { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-bottom: clamp(0.9rem, 3svh, 1.6rem); }
   /* Only where the instructions push the machine out of sight. */
-  .wall__jump { display: none; }
-  @media (max-width: 60rem), (max-height: 52rem) { .wall__jump { display: inline-flex; } }
+  .wall__jump, .wall__tipsjump { display: none; }
+  @media (min-width: 60.01rem) and (max-height: 52rem) { .wall__jump { display: inline-flex; } }
+  @media (max-width: 60rem) { .wall__tipsjump { display: inline-flex; } }
   .wall__ask {
     color: #FFF3D6; overflow-wrap: break-word; line-height: 0.94; letter-spacing: -0.014em; text-wrap: balance;
     text-shadow: 0.012em 0.012em 0 #B06A3C, 0.024em 0.024em 0 #9A5531, 0.036em 0.036em 0 #7E4127, 0.048em 0.048em 0 #63301E, 0.09em 0.13em 0.2em rgba(12, 2, 6, 0.6);
@@ -270,11 +280,24 @@ function fmt(date: Date) {
   .machine:fullscreen iframe, .machine:global(.is-expanded) iframe { flex: 1 1 auto; height: 100% !important; min-height: 0; }
   .machine:fullscreen figcaption, .machine:global(.is-expanded) figcaption { display: none; }
 
-  /* ---- Back outside ---- */
-  .notes { position: relative; display: grid; grid-template-columns: minmax(12rem, 0.6fr) minmax(0, 41rem) minmax(0, 0.4fr); gap: 1.2rem clamp(1.5rem, 4vw, 4rem); align-items: start; margin-top: clamp(3rem, 6vw, 5rem); }
-  .margin-note { grid-column: 1; grid-row: 2; justify-self: start; max-width: 17rem; rotate: -2.4deg; }
+  /* ---- Pip's notebook, open on the table under the machine ---- */
+  .notes { padding-block: clamp(2.5rem, 6vw, 4.5rem); box-shadow: inset 0 0.9rem 1.2rem -0.6rem rgba(20, 6, 4, 0.7); }
+  .notes__in { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: center; gap: 2rem 3rem; }
+  .notebook { width: min(100%, 47rem); rotate: -0.4deg; }
+  .notebook__page { --line: 2rem; --m: clamp(2.2rem, 6vw, 4rem); --head: 1.4; padding-right: clamp(1rem, 3vw, 2.5rem); overflow-wrap: break-word; }
+  .notebook__title { font: 700 clamp(1.8rem, 4vw, 2.4rem)/var(--line) var(--font-hand); }
+  .notebook__short { margin-top: var(--line); font: 500 clamp(1.2rem, 2.2vw, 1.4rem)/var(--line) var(--font-hand); }
+  .notebook__more { margin-top: var(--line); }
+  .notebook__more summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.3rem 1.1rem 0.15rem; color: var(--sign-black); background: var(--sign-white); border-radius: 0.6rem; box-shadow: inset 0 0 0 0.14rem var(--sign-white), inset 0 0 0 0.28rem var(--sign-black), 0.12rem 0.24rem 0 rgba(40, 20, 8, 0.45); font: 800 1.05rem/1 var(--font-sign); list-style: none; cursor: pointer; }
+  .notebook__more summary::-webkit-details-marker { display: none; }
+  .notebook__more summary:focus-visible { outline: 3px solid var(--sign-red); outline-offset: 3px; }
+  .notebook__more .notebook__shut, .notebook__more[open] .notebook__open { display: none; }
+  .notebook__more[open] .notebook__shut { display: inline; }
+  .notebook__more .prose { margin-top: var(--line); line-height: var(--line); }
+  .notebook__more .prose > :global(* + *) { margin-top: var(--line); }
+  .notebook__more .prose :global(:is(h2, h3)) { line-height: var(--line); }
+  .margin-note { max-width: 17rem; rotate: 2.4deg; }
   .margin-note span { display: block; margin-top: 0.5rem; font-weight: 700; }
-  .notes:has(.margin-note) .prose { grid-row: span 2; }
   /* ---- The screen while the piece loads ---- */
   .machine__screen { position: relative; }
   .warm { position: absolute; inset: 0; display: none; place-items: center; overflow: hidden; background: #0B0A1C; transition: opacity 500ms ease, visibility 500ms; }
@@ -297,7 +320,7 @@ function fmt(date: Date) {
   /* ---- Where to next: back inside the barn ---- */
   .onward {
     --wide: max(100vw, 68rem);
-    position: relative; margin-top: clamp(4rem, 8vw, 7rem); padding-block: clamp(4rem, 7vw, 6rem) clamp(2.5rem, 4vw, 3.5rem); overflow: clip; color: #FFF3DB;
+    position: relative; padding-block: clamp(4rem, 7vw, 6rem) clamp(2.5rem, 4vw, 3.5rem); overflow: clip; color: #FFF3DB;
     background: url("/images/lab/wall.webp") 50% 0 / var(--wide) auto repeat-y, #4A2A24;
   }
   .onward__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem 2rem; }
@@ -320,15 +343,21 @@ function fmt(date: Date) {
   .onward__out { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem 1rem; margin-top: 2.4rem; }
 
   @media (max-width: 60rem) {
-    .wall__head { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .wall__words { padding-bottom: 2rem; }
-    .wall__side { padding-bottom: 5.6rem; }
+    /* The machine comes right after the answer; the instructions follow it. */
+    .wall > .site-container { display: flex; flex-direction: column; }
+    .wall__head { display: contents; }
+    .wall__words { order: 1; padding-bottom: 1.6rem; }
+    .machine { order: 2; }
+    .wall__side { order: 3; margin-top: 3rem; padding-bottom: 5.6rem; scroll-margin-top: 6rem; }
+    #tips { scroll-margin-top: 7rem; }
     .wall__pip { width: 6.8rem; }
     .wall__head--solo .wall__side { min-height: 7.6rem; }
-    .notes { grid-template-columns: 1fr; }
-    .notes .margin-note { grid-column: auto; grid-row: auto; }
   }
   @media (max-width: 40rem) {
+    .wall { padding-top: 6.4rem; }
+    .wall__idea { margin-top: 0.8rem; }
+    .wall__name { margin-top: 0.9rem; }
+    .notes .notes__in { padding-inline: 0.6rem; }
     .onward__roads { gap: 0.8rem; }
     .onward__road { gap: 0.5rem; padding: 0.7rem 0.75rem 0.6rem; font-size: 1rem; }
     .onward__go { width: 100%; }

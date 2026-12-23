@@ -1,0 +1,7 @@
+{
+  "_note": "Extra moods for some experiments. Every piece already gets one from its kind (toys and games: poke, the rest: watch), so a new piece never needs a line here.",
+  "watch": [],
+  "poke": ["allspark", "chain", "eca", "feigenbaum", "flock", "formica", "hopf", "ising-beta", "monomer-dimer", "perc", "prime-gaps", "sandpile", "silt", "snowflakes", "waggle"],
+  "sing": ["dawn-chorus", "minstrel", "minstrel-harmony", "minstrel-novelty", "recaman", "shepard", "tonnetz"],
+  "trick": ["bouba-kiki", "metamers", "monomer-dimer", "rainbow", "shepard", "shuffle"]
+}
