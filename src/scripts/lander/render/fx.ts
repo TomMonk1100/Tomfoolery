@@ -90,7 +90,7 @@ export function drawCallouts(
     ctx.scale(scale, scale);
     ctx.globalAlpha = alpha;
 
-    ctx.font = '700 12px "Overpass Variable", system-ui, sans-serif';
+    ctx.font = '700 15px "Overpass Variable", system-ui, sans-serif';
     ctx.lineWidth = 3.2;
     ctx.strokeStyle = 'rgba(10, 14, 22, 0.88)';
     ctx.strokeText(c.text, 0, 0);
@@ -98,11 +98,16 @@ export function drawCallouts(
     ctx.fillText(c.text, 0, 0);
 
     if (c.subtext) {
-      ctx.font = '600 9.5px "Overpass Variable", system-ui, sans-serif';
+      ctx.font = '600 14px "Overpass Variable", system-ui, sans-serif';
       ctx.lineWidth = 2.6;
-      ctx.strokeText(c.subtext, 0, 13);
+      // Two tags to a line, so a good landing doesn't run off a phone.
+      const tags = c.subtext.split(' · ');
       ctx.fillStyle = '#F4EBDA';
-      ctx.fillText(c.subtext, 0, 13);
+      for (let i = 0; i * 2 < tags.length; i++) {
+        const line = tags.slice(i * 2, i * 2 + 2).join(' · ');
+        ctx.strokeText(line, 0, 18 + i * 17);
+        ctx.fillText(line, 0, 18 + i * 17);
+      }
     }
     ctx.restore();
   }

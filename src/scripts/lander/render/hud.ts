@@ -148,16 +148,16 @@ export function drawDiegeticFlightHud(
   if (alt < 260 && reach < 170 && (aiming || landing.reason !== 'off-pad')) {
     const label = guidance(approach, ship);
     c.save();
-    c.font = 'bold 12px "Overpass Variable", system-ui, sans-serif';
+    c.font = 'bold 14px "Overpass Variable", system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const half = Math.ceil(c.measureText(label).width / 2) + 9;
     c.translate(0, -Math.round(radius + 22));
     c.scale(textScale, textScale);
     c.fillStyle = '#091326';
-    c.fillRect(-half, -10, half * 2, 20);
+    c.fillRect(-half, -11, half * 2, 22);
     c.fillStyle = landing.safe ? '#74efbf' : landing.reason === 'off-pad' ? '#ffca63' : '#ff9872';
-    c.fillRect(-half, -10, 2, 20);
+    c.fillRect(-half, -11, 2, 22);
     c.fillText(label, 0, 1);
     c.restore();
   }
