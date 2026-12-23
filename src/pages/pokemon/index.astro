@@ -133,7 +133,22 @@ const HANDS = [
   document.addEventListener('astro:before-swap', teardown);
 </script>
 
+<script>
+  import '../../scripts/motion-d/pokemon';
+</script>
+
 <style>
+  /* The cards in the grass can be spun. The flash is the card's own shape. */
+  .ranch-hands :global(.cutout.is-spinnable) { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ranch-hands :global(.cutout.is-spinnable:focus-visible) { outline: 3px solid var(--sign-yellow); outline-offset: 4px; border-radius: 0.6rem; }
+  :global(.cutout__flash) { position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; rotate: var(--tilt); background: linear-gradient(115deg, #FF7BB5 8%, #FFD25E 30%, #FFFDF0 46%, #8CF0A8 60%, #5CC8FF 76%, #C4AEFF 92%); -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; }
+
+  /* The binders: cards tucked in until the binder comes up the window, and pages
+     behind the cover for when it lifts. */
+  .pokemon :global(.folder__fan > span) { transform: translate(calc((1 - var(--open, 1)) * (1 - var(--i)) * 55%), calc((1 - var(--open, 1)) * 5.5rem)) rotate(calc((1 - var(--open, 1)) * (1 - var(--i)) * 8deg)); }
+  .pokemon :global(.folder__cover) { transform-origin: 0 50%; }
+  .pokemon :global(.folder::before) { content: ""; position: absolute; inset: 0.5rem 0.5rem 0.3rem 1rem; border-radius: 0.3rem 1rem 1rem 0.3rem; background: repeating-linear-gradient(#F4ECDB 0 1.6rem, #C9D6E4 1.6rem calc(1.6rem + 1px)); }
+
   .pokemon { padding-top: clamp(2.5rem, 6vw, 5rem); }
   .pokemon__lede { margin: 0 0 clamp(2.5rem, 4vw, 3.5rem); }
 

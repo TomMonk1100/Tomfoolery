@@ -144,6 +144,7 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
 
 <script>
   import { mountVault } from '../../scripts/archive/vault';
+  import '../../scripts/motion-d/archive';
 
   let page: AbortController | undefined;
   document.addEventListener('astro:before-swap', () => page?.abort());
@@ -189,6 +190,10 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
   .reversing { position: absolute; z-index: 2; bottom: max(5.2%, calc(var(--ft) + var(--fh) - 100cqh + 0.9rem)); left: 0; width: 6%; min-width: 3.6rem; animation: reversing 38s linear infinite; }
   .reversing img { position: relative; display: block; width: 100%; height: auto; animation: whirl 3.4s linear infinite; }
   .reversing::before { content: ""; position: absolute; right: -6%; bottom: -5%; left: -6%; height: 20%; background: radial-gradient(closest-side, rgba(10, 8, 26, 0.6), rgba(10, 8, 26, 0)); }
+  /* With a script the scroll rolls it instead. */
+  .reversing.is-scrubbed, .reversing.is-scrubbed img { animation: none; }
+  .reversing.is-scrubbed { translate: 58cqw 0; }
+  :global([data-vault] .o--record::before) { rotate: var(--spin, 0deg); }
   @keyframes reversing { 0% { left: 108%; } 62%, 100% { left: -12%; } }
   @media (prefers-reduced-motion: reduce) { .reversing { left: 56%; animation: none; } .reversing img { animation: none; } }
 
