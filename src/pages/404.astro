@@ -5,6 +5,10 @@
  */
 import Layout from '../layouts/Layout.astro';
 import Place from '../components/Place.astro';
+import { drawCat } from '../scripts/cats/draw';
+
+/* Drawn at build time, so the cat is there with scripts off. Three tracings, to boil. */
+const TIRED = [1, 2, 3].map((seed) => drawCat('theo', 'tired', seed)).join('');
 
 const DETOURS = [
   { href: '/', label: 'Home', blurb: 'Start over from downtown.', turn: -45 },
@@ -34,6 +38,7 @@ const DETOURS = [
           <img src="/images/roadwork/barricade.webp" alt="" width="863" height="762" decoding="async" />
           <i></i><i></i>
         </div>
+        <button type="button" class="sitter" data-sitter aria-label="A tired cat. Tap to make it dance." set:html={TIRED}></button>
         <img class="cone cone--a" src="/images/roadwork/cone.webp" alt="" width="206" height="302" decoding="async" />
         <img class="cone cone--b" src="/images/roadwork/cone.webp" alt="" width="206" height="302" decoding="async" />
       </Fragment>
@@ -68,6 +73,31 @@ const DETOURS = [
   </section>
 </Layout>
 
+<script>
+  let timer = 0;
+  document.addEventListener('astro:page-load', () => {
+    const cat = document.querySelector<HTMLButtonElement>('[data-sitter]');
+    if (!cat) return;
+    const tired = cat.innerHTML;
+    new IntersectionObserver(([entry]) => cat.classList.toggle('is-off', !entry.isIntersecting)).observe(cat);
+    cat.addEventListener('click', async () => {
+      const [{ flipbook, DANCE }, { drawCat }, { playClick }] = await Promise.all([
+        import('../scripts/cats/stage'), import('../scripts/cats/draw'), import('../scripts/foley'),
+      ]);
+      clearTimeout(timer);
+      playClick();
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      cat.classList.add('is-dancing');
+      const stop = flipbook(cat, (still ? DANCE.slice(1, 2) : DANCE).map((pose, i) => drawCat('theo', pose, i + 1)), 300);
+      timer = window.setTimeout(() => {
+        stop();
+        cat.classList.remove('is-dancing');
+        cat.innerHTML = tired;
+      }, 6000);
+    });
+  });
+</script>
+
 <style>
   /* The bridge has lost a span: a patch over the lake painting, drawn by
      assets/studio/bridge_out.py. */
@@ -84,6 +114,21 @@ const DETOURS = [
   .works img { display: block; width: 100%; height: auto; }
   .cone { top: 78%; left: 28.5%; width: 3.1%; height: auto; }
   .cone--b { top: 85%; left: 31.5%; width: 4%; rotate: 5deg; }
+
+  /* Somebody has sat down in front of the barricade and will not be moved. */
+  .sitter { position: absolute; z-index: 2; top: 89%; left: calc(max(6.4%, 1.2rem - var(--fl)) + 12%); width: 11.5%; min-width: 9.5rem; padding: 0; background: none; border: 0; line-height: 0; translate: 0 -100%; filter: var(--plate-light); cursor: pointer; }
+  .sitter :global(svg) { width: 100%; height: auto; }
+  .sitter:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; border-radius: 1rem; }
+  .sitter:not(.is-dancing) :global(svg) { animation: boil 1.2s steps(1) infinite; }
+  .sitter:not(.is-dancing) :global(svg:nth-child(n + 2)) { position: absolute; top: 0; left: 0; }
+  .sitter :global(svg:nth-child(2)) { animation-delay: -0.8s !important; }
+  .sitter :global(svg:nth-child(3)) { animation-delay: -0.4s !important; }
+  .sitter.is-off :global(svg) { animation-play-state: paused; }
+  @keyframes -global-boil { 0% { opacity: 1; } 33.34%, 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    .sitter :global(svg) { animation: none !important; }
+    .sitter:not(.is-dancing) :global(svg:nth-child(n + 2)) { display: none; }
+  }
 
   /* The two warning lamps take turns. */
   .works i {
@@ -119,6 +164,7 @@ const DETOURS = [
 
   @media (max-width: 640px) {
     .works { top: 90%; left: calc(0.4rem - var(--fl)); }
+    .sitter { top: 96%; left: calc(8.4rem - var(--fl)); }
     .out :global(.place__land) {
       background: var(--out) calc(546 / 524 * 100%) calc(500 / 800 * 100%) / calc(216 / 740 * 100%) calc(140 / 940 * 100%) no-repeat, var(--land-phone) 0 0 / 100% 100% no-repeat;
     }

@@ -29,6 +29,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     <div class="downtown__street site-container">
       <nav class="roadsign downtown__sign" aria-label="Every page">
         <span class="roadsign__posts" aria-hidden="true"><i></i><i></i></span>
+        <span class="downtown__perch" data-theo-perch></span>
         <ul class="sign roadsign__face mileage">
           {ROADS.map((road) => (
             <li>
@@ -58,6 +59,31 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     </div>
   </div>
 </footer>
+
+<script>
+  // Stay at the bottom a while and someone looks over the sign. Once a visit.
+  const SEEN = 'tomfoolery:theo-peeked';
+  let watch: IntersectionObserver | undefined;
+  let wait = 0;
+  document.addEventListener('astro:before-swap', () => { watch?.disconnect(); clearTimeout(wait); });
+  document.addEventListener('astro:page-load', () => {
+    const perch = document.querySelector<HTMLElement>('[data-theo-perch]');
+    const curb = document.querySelector<HTMLElement>('.downtown__curb');
+    if (!perch || !curb || sessionStorage.getItem(SEEN) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    watch = new IntersectionObserver(([entry]) => {
+      clearTimeout(wait);
+      if (!entry.isIntersecting) return;
+      wait = window.setTimeout(async () => {
+        const { peekOver } = await import('../scripts/cats/stage');
+        if (!perch.isConnected || sessionStorage.getItem(SEEN)) return;
+        sessionStorage.setItem(SEEN, '1');
+        watch?.disconnect();
+        peekOver(perch);
+      }, 3500);
+    }, { threshold: 0.9 });
+    watch.observe(curb);
+  });
+</script>
 
 <style>
   .downtown {
@@ -136,6 +162,9 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
     bottom: 3.4em;
     left: var(--site-pad-x);
   }
+
+  /* Sits on the sign's top edge, for whoever peeks over it. */
+  .downtown__perch { position: absolute; top: 0; right: 0.6rem; width: 0; height: 0; }
 
   .downtown__sign .mileage { width: 13.4em; padding: 0.72em 0.75em 0.6em; }
 
