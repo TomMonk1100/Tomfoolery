@@ -14,17 +14,23 @@ const NOTES = {
 
 type Pet = keyof typeof NOTES;
 
-export function mountPets(root: HTMLElement, signal: AbortSignal): void {
+/** `aside` runs Theo's other bit (the name strip) on every second tap, instead
+    of a bubble, so the two never show together. */
+export function mountPets(root: HTMLElement, signal: AbortSignal, aside?: () => Promise<void>): void {
   const dispatch = root.querySelector<HTMLElement>('[data-pet-dispatch]');
   const seen: Record<Pet, number> = { scout: 0, theo: 0 };
   let hush = 0;
+  let theoTaps = 0;
+  const wags = new WeakMap<HTMLElement, number>();
+  const hushAll = () => root.querySelectorAll<HTMLElement>('[data-pet-says]').forEach((other) => { other.hidden = true; });
 
   /** The bubble stands over whoever is talking and stays inside the painting's window. */
   function speak(button: HTMLElement, text: string) {
     // Each pair of pets, outside and on the rug, has its own bubble beside it.
     const says = button.parentElement?.querySelector<HTMLElement>(':scope > [data-pet-says]');
     if (!says) return;
-    root.querySelectorAll<HTMLElement>('[data-pet-says]').forEach((other) => { other.hidden = true; });
+    document.querySelector('.cats-strip')?.remove();
+    hushAll();
     const frame = says.parentElement!;
     const stage = frame.parentElement!.getBoundingClientRect();
     const box = button.getBoundingClientRect();
@@ -55,7 +61,14 @@ export function mountPets(root: HTMLElement, signal: AbortSignal): void {
       button.classList.remove('is-up');
       void button.offsetWidth;
       button.classList.add('is-up');
-      speak(button, text);
+      // A pat gets a proper wag.
+      button.classList.add('is-happy');
+      clearTimeout(wags.get(button));
+      wags.set(button, window.setTimeout(() => button.classList.remove('is-happy'), 2600));
+      if (pet === 'theo' && aside && ++theoTaps % 2 === 0) {
+        hushAll();
+        void aside();
+      } else speak(button, text);
     } else if (dispatch) {
       const name = document.createElement('strong');
       name.textContent = pet === 'scout' ? 'Scout' : 'Theo';
