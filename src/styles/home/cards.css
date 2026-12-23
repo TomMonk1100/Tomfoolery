@@ -4,12 +4,17 @@
    ========================================================================== */
 .draw { position: relative; background: #FFC21F; }
 /* Cut with scissors along the top, over the pink. */
-.draw::before { content: ""; position: absolute; z-index: 1; right: 0; bottom: calc(100% - 1px); left: 0; height: clamp(20px, 3vw, 44px); background: #FFB91A; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
+.draw::before { content: ""; position: absolute; z-index: 1; right: 0; bottom: calc(100% - 1px); left: 0; height: clamp(26px, 3vw, 44px); background: #FFB91A; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
 .draw__stage { position: relative; height: max(100svh, 34rem); overflow: clip; container-type: size; }
+.draw::after { content: ""; position: absolute; z-index: 0; right: 0; bottom: calc(100% + 4px); left: 0; height: clamp(26px, 3vw, 44px); background: #FFF3D0; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
 .draw__rays { position: absolute; top: 62%; left: 50%; width: 300cqmax; height: 300cqmax; translate: -50% -50%; rotate: calc(var(--q, 1) * 70deg); background: radial-gradient(closest-side, #FFF6BE 0 9%, rgba(255, 246, 190, 0) 40%), repeating-conic-gradient(#FFD84A 0 7.5deg, #FFB000 0 15deg); }
 .draw__title { position: absolute; top: 6.6rem; left: 0; width: 100%; margin: 0; font-weight: 400; line-height: 1; text-align: center; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.1) / 0.36, 1)) * 58cqh); }
+/* Cream letters on gold want a deep side and a patch of orange behind them. */
+.draw__title { --giant-side: #D2620A; --giant-side-2: #86330A; --giant-glow: rgba(140, 56, 0, 0.55); --o-glow: rgba(140, 56, 0, 0.55); z-index: 1; }
+.draw__title .giant-word { text-shadow: 0.014em 0.01em 0 var(--giant-side), 0.028em 0.02em 0 var(--giant-side), 0.042em 0.03em 0 var(--giant-side), 0.056em 0.04em 0 var(--giant-side-2), 0.07em 0.05em 0 var(--giant-side-2), 0.084em 0.06em 0 var(--giant-side-2), 0.096em 0.07em 0 var(--giant-side-2), 0 0 0.42em var(--giant-glow); }
+.draw__title::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: 130%; height: 320%; translate: -50% -50%; background: radial-gradient(closest-side, rgba(226, 98, 0, 0.72), rgba(236, 112, 0, 0.42) 50%, rgba(240, 130, 0, 0)); pointer-events: none; }
 .draw__title .giant-word { font-size: min(calc(90cqw / var(--em)), 38cqh); }
-.draw__hands { position: absolute; inset: 0; }
+.draw__hands { position: absolute; z-index: 1; inset: 0; }
 .hand {
   --t: clamp(0, (var(--q, 1) + 0.15 - var(--from)) / 0.24, 1);
   --u: calc(var(--t) - 1);
@@ -37,18 +42,23 @@
 .draw .draw__sign { position: absolute; bottom: calc(1.6rem + var(--bar, 0px)); left: 50%; z-index: 2; translate: -50% calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 
 @media (max-width: 640px), (max-aspect-ratio: 4/5) {
-  .draw__title { top: max(6.4rem, 15cqh); }
-  .draw__title .giant-word { font-size: min(calc(88cqw / var(--em-line)), 11cqh); }
+  .draw__title { top: max(6.4rem, 19cqh); }
+  .draw__title .giant-word { font-size: min(calc(93cqw / var(--em-line)), 12cqh); }
   .draw__title .giant-word__line { display: block; }
   .draw__title .giant-word__gap { display: none; }
-  .hand--espeon { --x: 21%; --b: 35cqh; --w: min(43cqw, 25cqh); --lean: -10deg; }
-  .hand--gengar { --x: 79%; --b: 35cqh; --w: min(43cqw, 25cqh); --lean: 10deg; }
-  .hand--slowpoke-psyduck { --x: 50%; --b: 36cqh; --w: min(42cqw, 24cqh); }
-  .hand--pikachu { --x: 28%; --b: 15cqh; --w: min(55cqw, 33cqh); }
-  .hand--meowth { --x: 73%; --b: 15cqh; --w: min(55cqw, 33cqh); }
+  /* Two fanned rows, close under the name. */
+  .hand--espeon { --x: 21%; --b: 39cqh; --w: min(46cqw, 26cqh); --lean: -11deg; }
+  .hand--gengar { --x: 79%; --b: 39cqh; --w: min(46cqw, 26cqh); --lean: 11deg; }
+  .hand--slowpoke-psyduck { --x: 50%; --b: 40cqh; --w: min(44cqw, 25cqh); }
+  .hand--pikachu { --x: 29%; --b: 17cqh; --w: min(59cqw, 34cqh); }
+  .hand--meowth { --x: 72%; --b: 17cqh; --w: min(59cqw, 34cqh); }
   .draw .draw__sign { right: 0.9rem; bottom: calc(1.3rem + var(--bar, 0px)); left: 0.9rem; width: auto; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 }
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
   .draw { height: calc(max(100lvh, 34rem) + 60svh); }
   .draw__stage { position: sticky; top: 0; height: max(100lvh, 34rem); }
+}
+/* A tablet on its side: the middle card stands clear above the sign. */
+@media (min-width: 641px) and (min-aspect-ratio: 4/5) and (max-aspect-ratio: 3/2) {
+  .hand--slowpoke-psyduck { --b: 24cqh; }
 }

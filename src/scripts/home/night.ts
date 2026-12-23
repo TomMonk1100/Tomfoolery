@@ -46,7 +46,8 @@ export function flightAt(p: number, loft: Pick<Spot, 'x' | 'y'>, w: number, h: n
       r: zoom(size * 0.05, size * 1.3, overshoot(out, 0.5)) * lerp(1, 1 / 1.3, smooth(part(p, [CUES.launch[1], CUES.moon[1]]))),
       turn: (1 - out) * -38 + Math.sin(cruise * Math.PI) * -13 + Math.sin(land * Math.PI) * 9,
     },
-    flame: p > CUES.launch[0] ? 1 - part(p, [CUES.land[1] - 0.03, CUES.land[1]]) : 0,
+    // Out as the feet touch: the ease has the ship all but down well before the cue ends.
+    flame: p > CUES.launch[0] ? 1 - part(p, [CUES.land[1] - 0.05, CUES.land[1] - 0.02]) : 0,
     earth: {
       x: lerp(w * 0.5, w * (tall ? 0.76 : 0.84), leave),
       y: lerp(h * 1.95, h * (tall ? 0.21 : 0.27), leave),

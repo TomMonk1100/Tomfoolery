@@ -10,6 +10,8 @@ interface Props { notes: CollectionEntry<'now'>[] }
 const { notes } = Astro.props;
 
 const PAPER = ['#FFF6DE', '#FFE27A', '#BFE3F5'] as const;
+/** A skein heading home: [x, y, size]. */
+const BIRDS = [[18, 64, 1.2], [46, 50, 1], [70, 66, 0.9], [78, 34, 0.85], [108, 24, 0.75], [114, 52, 0.7], [144, 40, 0.65], [170, 18, 0.55]] as const;
 const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) ?? '';
 ---
 
@@ -34,6 +36,12 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
       </div>
     </Hour>
     <div class="sunset__night" aria-hidden="true"></div>
-    <div class="sunset__burst" data-sunset-burst aria-hidden="true"><img src="/images/rounds/sun.webp" alt="" width="480" height="480" decoding="sync" /></div>
+    <div class="sunset__burst" data-sunset-burst aria-hidden="true">
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <i style={`--n:${n}`}></i>)}
+      <svg class="sunset__birds" viewBox="0 0 200 90">
+        {BIRDS.map(([x, y, s], i) => <g transform={`translate(${x} ${y}) scale(${s})`}><path style={`--i:${i}`} d="M-14-2Q-7-10 0 0Q7-10 14-2Q7-5 0 5Q-7-5-14-2Z" /></g>)}
+      </svg>
+      <img src="/images/rounds/sun.webp" alt="" width="480" height="480" decoding="sync" />
+    </div>
   </div>
 </div>

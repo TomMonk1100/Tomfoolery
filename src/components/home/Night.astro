@@ -18,11 +18,11 @@ const { projects, newest } = Astro.props;
 
 /** Where each experiment ends up in the window, and how big, on desktop and on phones. Phones show the ones that have a place there. */
 const FLOWN = [
-  ['snowflakes', [0.09, 0.22, 17], [0.17, 0.158, 11]],
-  ['tilings', [0.89, 0.23, 18], [0.83, 0.158, 11]],
-  ['aurora', [0.36, 0.19, 14.5], [0.5, 0.148, 11]],
-  ['sandpile', [0.63, 0.2, 16], [0.335, 0.238, 9.5]],
-  ['hopf', [0.225, 0.205, 13], [0.665, 0.238, 9.5]],
+  ['snowflakes', [0.09, 0.22, 17], [0.17, 0.144, 11]],
+  ['tilings', [0.89, 0.23, 18], [0.83, 0.144, 11]],
+  ['aurora', [0.36, 0.19, 14.5], [0.5, 0.136, 11]],
+  ['sandpile', [0.63, 0.2, 16], [0.335, 0.213, 9.5]],
+  ['hopf', [0.225, 0.205, 13], [0.665, 0.213, 9.5]],
   ['dla', [0.76, 0.175, 12.5], null],
   ['tides', [0.495, 0.215, 13], null],
   ['seedling', [0.075, 0.585, 14], null],
@@ -85,7 +85,7 @@ const WINDMILL_OUT = 0.16;
     </div>
 
     <div class="night__moon" data-cue="1">
-      <Hour name="one-more-go" place="moon" light="night" words="One more go" lines={['One more', 'go']} rounds={[earth('texas'), earth('africa'), earth('asia')]} x={0.07} w={0.86} y={0.545} rise={0.64} yPhone={0.58} risePhone={0.6}>
+      <Hour name="one-more-go" place="moon" light="night" words="One more go" lines={['One more', 'go']} rounds={[earth('texas'), earth('africa'), earth('asia')]} x={0.07} w={0.86} y={0.545} rise={0.64} yPhone={0.58} risePhone={0.6} focus={0.22}>
         <div class="sign sign--blue board">
           <p class="board__mile">No services<br />next 238,900 miles</p>
           <p>I was going to bed. Then I almost landed it.</p>
