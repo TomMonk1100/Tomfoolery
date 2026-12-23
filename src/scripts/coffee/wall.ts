@@ -3,7 +3,8 @@
  *
  * The counter is `cols` cups wide, laid on a grid of half cups so a short row
  * can sit in the middle. A favourite takes two cups each way, with smaller ones
- * filling in beside it, and every ending is centred.
+ * filling in beside it. Every ending is a full band or a centred row at least
+ * half as wide as the counter.
  */
 export interface Spot {
   /** 1-based half-cup column, and 1-based row. */
@@ -35,11 +36,19 @@ export function layoutCups(big: readonly boolean[], cols: number): Spot[] {
     row += 1;
   };
 
+  /** Favourites with no saucer to themselves stand with the others, in order. */
+  const demote = (count: number) => {
+    smalls.push(...bigs.splice(b, count));
+    smalls.splice(s, smalls.length - s, ...smalls.slice(s).sort((x, y) => x - y));
+  };
+
   while (s < smalls.length || b < bigs.length) {
     const left = smalls.length - s;
     const beside = 2 * (cols - 2);
     if (bigIsNext()) {
-      if (left >= beside) {
+      // A band has to be filled, and must not leave a cup or two trailing under it.
+      const under = left - beside + (bigs.length - b - 1);
+      if (left >= beside && (under === 0 || under >= cols / 2)) {
         // The favourite steps left, right, then middle, so no two bands match.
         const at = [0, cols - 2, Math.floor((cols - 2) / 2)][bands++ % 3];
         lay(bigs[b++], at * 2 + 1, row, true);
@@ -49,16 +58,14 @@ export function layoutCups(big: readonly boolean[], cols: number): Spot[] {
           }
         }
         row += 2;
-        continue;
+      } else {
+        demote(left < beside ? bigs.length - b : 1);
       }
-      if (left === 0) {
-        lay(bigs[b++], cols - 1, row, true);
-        row += 2;
-        continue;
-      }
-      // Too few to fill in beside it: it stands with the others.
-      smalls.splice(s, 0, bigs[b++]);
-      smalls.splice(s, smalls.length - s, ...smalls.slice(s).sort((x, y) => x - y));
+      continue;
+    }
+    // Not enough for another row: the favourites still to come make it up.
+    if (b < bigs.length && left < cols) {
+      demote(bigs.length - b);
       continue;
     }
     // Share a short ending between the last two rows rather than strand a few cups.

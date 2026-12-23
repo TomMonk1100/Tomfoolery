@@ -109,7 +109,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const on = (target: EventTarget | null, type: string, fn: (e: never) => void, options: AddEventListenerOptions = {}) =>
     target?.addEventListener(type, fn as EventListener, { ...options, signal: listening.signal });
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  /** Narrow screens get the photo as a dialog of its own, not laid on the cup. */
+  /** Narrow screens set the photo where the cup was, so it covers no buttons. */
   const narrow = window.matchMedia('(max-width: 699px)');
 
   let order: Order = 'heart';
@@ -1094,10 +1094,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       }));
       served.querySelector('[data-latte-served-note]')!.textContent = quip;
       clearServed();
-      if (narrow.matches) served.showModal();
-      else served.show();
+      served.show();
       stage?.classList.add('is-served');
-      if (!narrow.matches) served.scrollIntoView({ block: 'nearest', behavior: motion.matches ? 'auto' : 'smooth' });
+      served.scrollIntoView({ block: 'nearest', behavior: motion.matches ? 'auto' : 'smooth' });
       keepBtn?.focus({ preventScroll: true });
       playChime();
       wake();
@@ -1119,22 +1118,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     freshShot();
     serveBtn?.focus({ preventScroll: true });
   });
-  // A dialog shown over the page takes Escape and backdrop presses itself.
-  on(served, 'cancel', (e: Event) => {
-    e.preventDefault();
-    keepTweaking();
-  });
-  on(served, 'click', (e: MouseEvent) => {
-    if (e.target === served && narrow.matches) keepTweaking();
-  });
   on(document, 'keydown', (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || !served?.open) return;
     e.preventDefault();
     keepTweaking();
-  });
-  // Turning the screen across the breakpoint would leave the wrong kind showing.
-  on(narrow, 'change', () => {
-    if (served?.open) keepTweaking();
   });
 
   /* ---- Coming and going ----------------------------------------------------- */
