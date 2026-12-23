@@ -1,0 +1,136 @@
+/**
+ * Theo's body. There is no model file: he is a pile of soft shapes melted
+ * together (a signed distance field), turned into one smooth skin at load.
+ * Built standing, facing +z, feet on y = 0.
+ */
+import * as T from './three.js';
+
+export const BONES = ['hips', 'mid', 'chest', 'neck', 'head', 'earL', 'earR', 'armL', 'armR', 'pawFL', 'pawFR', 'haL', 'haR', 'shinL', 'shinR', 'pawHL', 'pawHR', 't0', 't1', 't2', 't3', 't4', 't5', 't6'];
+export const TAIL = 7, TAIL_LEN = 0.115;
+/** Where each bone sits while he is being built. L is +x. */
+export const BIND = {
+  hips: [0, 0.46, -0.32], mid: [0, 0.47, -0.03], chest: [0, 0.5, 0.26], neck: [0, 0.68, 0.38], head: [0, 0.92, 0.46],
+  earL: [0.2, 1.1, 0.43], earR: [-0.2, 1.1, 0.43],
+  armL: [0.13, 0.4, 0.29], armR: [-0.13, 0.4, 0.29], pawFL: [0.13, 0.07, 0.29], pawFR: [-0.13, 0.07, 0.29],
+  haL: [0.15, 0.36, -0.33], haR: [-0.15, 0.36, -0.33], shinL: [0.16, 0.32, -0.37], shinR: [-0.16, 0.32, -0.37], pawHL: [0.16, 0.07, -0.37], pawHR: [-0.16, 0.07, -0.37],
+};
+for (let i = 0; i < TAIL; i++) BIND['t' + i] = [0, 0.56, -0.5 - i * TAIL_LEN];
+
+const ell = (bone, c, r) => ({ bone, d: (x, y, z) => { const a = (x - c[0]) / r[0], b = (y - c[1]) / r[1], e = (z - c[2]) / r[2]; const k = Math.hypot(a, b, e), g = Math.hypot(a / r[0], b / r[1], e / r[2]); return g < 1e-6 ? -Math.min(...r) : (k * (k - 1)) / g; } });
+const cap = (bone, a, b, ra, rb) => { const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = v[0] ** 2 + v[1] ** 2 + v[2] ** 2; return { bone, d: (x, y, z) => { const px = x - a[0], py = y - a[1], pz = z - a[2]; const t = Math.max(0, Math.min(1, (px * v[0] + py * v[1] + pz * v[2]) / n)); return Math.hypot(px - v[0] * t, py - v[1] * t, pz - v[2] * t) - (ra + (rb - ra) * t); } }; };
+const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
+
+const both = (f) => [f(1, 'L'), f(-1, 'R')].flat();
+const body = [
+  ell('hips', [0, 0.45, -0.31], [0.235, 0.235, 0.25]),
+  ell('mid', [0, 0.45, -0.03], [0.245, 0.235, 0.36]),
+  ell('chest', [0, 0.49, 0.24], [0.215, 0.235, 0.23]),
+  cap('neck', [0, 0.56, 0.31], [0, 0.78, 0.42], 0.17, 0.15),
+  ...both((s, n) => [
+    cap('arm' + n, [0.13 * s, 0.4, 0.28], [0.13 * s, 0.1, 0.29], 0.092, 0.07),
+    ell('pawF' + n, [0.13 * s, 0.062, 0.325], [0.088, 0.064, 0.115]),
+    ell('ha' + n, [0.14 * s, 0.36, -0.32], [0.125, 0.18, 0.17]),
+    cap('shin' + n, [0.16 * s, 0.3, -0.37], [0.16 * s, 0.1, -0.38], 0.085, 0.066),
+    ell('pawH' + n, [0.16 * s, 0.062, -0.335], [0.086, 0.064, 0.125]),
+  ]),
+  ...Array.from({ length: TAIL }, (_, i) => cap('t' + i, [0, 0.56, -0.5 - i * TAIL_LEN], [0, 0.56, -0.5 - (i + 1) * TAIL_LEN], 0.062 - i * 0.0015, 0.0605 - i * 0.0015)),
+];
+
+const H = BIND.head;
+const skull = [
+  ell('head', [0, 0, 0], [0.345, 0.285, 0.275]),
+  ...both((s) => [ell('head', [0.17 * s, -0.09, 0.06], [0.175, 0.155, 0.18]), ell('head', [0.052 * s, -0.105, 0.235], [0.074, 0.062, 0.075])]),
+  ell('head', [0, -0.15, 0.19], [0.075, 0.055, 0.08]),
+  ell('head', [0, -0.02, 0.215], [0.06, 0.075, 0.065]),
+];
+/** A flat soft triangle with a scoop out of the front. */
+const ear = (s) => {
+  const a = [0.205 * s, 0.17, -0.03], b = [0.255 * s, 0.435, -0.05];
+  const cone = cap('', a, b, 0.128, 0.018), scoop = cap('', [a[0], a[1] + 0.05, 0], [b[0], b[1] - 0.05, 0], 0.085, 0.004);
+  return { bone: s > 0 ? 'earL' : 'earR', in: (p) => scoop.d(p[0], p[1], (p[2] - 0.035) * 1.9), d: (x, y, z) => { const q = a[2] + (z - a[2]) * 2.3; const c = cone.d(x, y, q); const i = scoop.d(x, y, (z - 0.035) * 1.9); return Math.max(c, -i) * 0.5; } };
+};
+const ears = [ear(1), ear(-1)];
+
+function field(prims, k) {
+  return (x, y, z) => { let d = prims[0].d(x, y, z); for (let i = 1; i < prims.length; i++) d = smin(d, prims[i].d(x, y, z), k); return d; };
+}
+
+/** Naive surface nets: one point per cell the skin passes through. */
+function skin(f, lo, hi, h) {
+  const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / h) + 1), [nx, ny, nz] = n, at = (i, j, k) => i + nx * (j + ny * k);
+  const v = new Float32Array(nx * ny * nz), id = new Int32Array(v.length).fill(-1), pos = [], idx = [];
+  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[at(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    let sx = 0, sy = 0, sz = 0, c = 0;
+    const edge = (a, b, ax, o) => { const p = v[at(i + a[0], j + a[1], k + a[2])], q = v[at(i + b[0], j + b[1], k + b[2])]; if (p < 0 === q < 0) return; const t = p / (p - q), e = [a[0], a[1], a[2]]; e[ax] += t; sx += e[0]; sy += e[1]; sz += e[2]; c++; };
+    for (let ax = 0; ax < 3; ax++) for (let u = 0; u < 2; u++) for (let w = 0; w < 2; w++) { const a = [0, 0, 0]; a[(ax + 1) % 3] = u; a[(ax + 2) % 3] = w; const b = a.slice(); b[ax] = 1; edge(a, b, ax); }
+    if (c) { id[at(i, j, k)] = pos.length / 3; pos.push(lo[0] + (i + sx / c) * h, lo[1] + (j + sy / c) * h, lo[2] + (k + sz / c) * h); }
+  }
+  const step = [1, nx, nx * ny];
+  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    const o = at(i, j, k), a = v[o] < 0;
+    for (let ax = 0; ax < 3; ax++) {
+      if (a === v[o + step[ax]] < 0) continue;
+      const u = step[(ax + 1) % 3], w = step[(ax + 2) % 3], q = [id[o], id[o - u], id[o - u - w], id[o - w]];
+      if (a) idx.push(q[0], q[1], q[2], q[0], q[2], q[3]); else idx.push(q[0], q[2], q[1], q[0], q[3], q[2]);
+    }
+  }
+  const e = 0.004, nor = new Float32Array(pos.length);
+  for (let i = 0; i < pos.length; i += 3) for (let pass = 0; pass < 3; pass++) {
+    const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
+    const g = [f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)], l = Math.hypot(...g) || 1;
+    for (let q = 0; q < 3; q++) nor[i + q] = g[q] / l;
+    if (pass < 2) { const d = Math.max(-h * 0.5, Math.min(h * 0.5, f(x, y, z))); for (let q = 0; q < 3; q++) pos[i + q] -= (g[q] / l) * d; }
+  }
+  return { pos, nor, idx };
+}
+
+const FUR = { hips: 0.075, mid: 0.075, chest: 0.08, neck: 0.06, head: 0.05, earL: 0.022, earR: 0.022, arm: 0.036, paw: 0.02, ha: 0.066, shin: 0.036 };
+const furOf = (b) => (b[0] === 't' ? 0.066 : FUR[b] ?? FUR[b.replace(/[FH]?[LR]$/, '')]);
+
+export const FACE = { eye: [0.142, 0.012, 0.238], nose: [0, -0.052, 0.298] };
+
+export function buildTheo(detail = 1) {
+  const pos = [], nor = [], idx = [], si = [], sw = [], fur = [], comb = [], tint = [];
+  const add = (prims, m, soft, off, extra) => {
+    const base = pos.length / 3;
+    for (let i = 0; i < m.pos.length; i += 3) {
+      const p = [m.pos[i], m.pos[i + 1], m.pos[i + 2]], n = [m.nor[i], m.nor[i + 1], m.nor[i + 2]];
+      const near = prims.map((q) => ({ b: BONES.indexOf(q.bone), n: q.bone, d: q.d(...p) })).sort((a, b) => a.d - b.d);
+      const by = new Map();
+      let fl = 0, tot = 0;
+      for (const q of near) { const w = Math.exp(-(q.d - near[0].d) / soft); if (w < 0.01) break; by.set(q.b, (by.get(q.b) ?? 0) + w); fl += w * furOf(q.n); tot += w; }
+      const w4 = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4), s = w4.reduce((a, b) => a + b[1], 0);
+      for (let q = 0; q < 4; q++) { si.push(w4[q]?.[0] ?? 0); sw.push((w4[q]?.[1] ?? 0) / s); }
+      pos.push(p[0] + off[0], p[1] + off[1], p[2] + off[2]); nor.push(...n);
+      const e = extra(p, n, near[0].n);
+      fur.push((fl / tot) * (e.fur ?? 1)); tint.push(e.tint ?? 0); comb.push(...e.comb);
+    }
+    for (const q of m.idx) idx.push(q + base);
+  };
+  const h = 0.024 / detail;
+  add(body, skin(field(body, 0.09), [-0.36, -0.04, -1.42], [0.36, 1.02, 0.62], h), 0.055, [0, 0, 0], (p, n, b) => {
+    const leg = /arm|shin|paw/.test(b);
+    // Toe beans.
+    return { comb: leg ? [0, -0.8, 0.1] : [0, -0.25, -0.9], fur: leg && n[1] < -0.6 && p[1] < 0.05 ? 0.1 : 1, tint: leg && n[1] < -0.75 && p[1] < 0.02 ? 1 : 0 };
+  });
+  const headAll = [...skull, ...ears], sk = field(skull, 0.075);
+  const hf = (x, y, z) => smin(sk(x, y, z), Math.min(ears[0].d(x, y, z), ears[1].d(x, y, z)), 0.045);
+  const hm = skin(hf, [-0.42, -0.34, -0.36], [0.42, 0.56, 0.4], h * 0.84);
+  add(headAll, hm, 0.03, H, (p, n, b) => {
+    const eye = Math.min(Math.hypot(p[0] - FACE.eye[0], p[1] - FACE.eye[1], (p[2] - FACE.eye[2]) * 0.6), Math.hypot(p[0] + FACE.eye[0], p[1] - FACE.eye[1], (p[2] - FACE.eye[2]) * 0.6));
+    const nose = Math.hypot(p[0], p[1] - FACE.nose[1], p[2] - FACE.nose[2]), mouth = Math.hypot(p[0], (p[1] + 0.145) * 0.85, p[2] - 0.27);
+    const s = (a, b2, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b2 - a))); return t * t * (3 - 2 * t); };
+    const face = s(0.08, 0.17, eye) * s(0.03, 0.14, nose) * (0.12 + 0.88 * s(0.055, 0.17, mouth));
+    const inner = n[2] > 0.1 && p[1] > 0.2 && Math.min(ears[0].in(p), ears[1].in(p)) < 0.028 ? 1 : 0;
+    const out = [p[0], p[1] + 0.03, (p[2] - 0.32) * 0.7], l = Math.hypot(...out) || 1;
+    return { fur: inner ? 0.05 : face, tint: inner, comb: b.startsWith('ear') ? [0, 0.8, 0] : out.map((v) => (v / l) * 0.9) };
+  });
+  const g = new T.BufferGeometry();
+  const f = (n, a, s) => g.setAttribute(n, new T.Float32BufferAttribute(a, s));
+  f('position', pos, 3); f('normal', nor, 3); f('skinWeight', sw, 4); f('aFur', fur, 1); f('aComb', comb, 3); f('aTint', tint, 1);
+  g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4));
+  g.setIndex(idx);
+  g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.6, 0), 3);
+  return g;
+}

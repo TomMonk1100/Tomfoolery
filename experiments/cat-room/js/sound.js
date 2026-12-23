@@ -1,0 +1,53 @@
+/** Every noise in the room, made on the spot. Nothing plays until the first touch. */
+import { clamp, rnd } from './util.js';
+
+export function makeSound() {
+  let ac = null, out = null, noise = null, purrG = null, air = null, cricket = null, muted = false, last = {};
+  const now = () => ac.currentTime;
+  function start() {
+    if (ac) { if (ac.state === 'suspended' && !muted) ac.resume().catch(() => {}); return; }
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    try { ac = new C(); } catch { return; }
+    out = ac.createGain(); out.gain.value = muted ? 0 : 0.8; const lim = ac.createDynamicsCompressor(); out.connect(lim); lim.connect(ac.destination);
+    const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; noise = b;
+    // Purr: a soft rumble switched on and off 25 times a second, breathing in and out.
+    const src = loop(), lp = filt('lowpass', 210, 0.8), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), br = ac.createOscillator(), bg = ac.createGain(), sum = ac.createGain();
+    lfo.type = 'sawtooth'; lfo.frequency.value = 25; lg.gain.value = 0.5; am.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain); br.frequency.value = 0.42; bg.gain.value = 0.28; sum.gain.value = 0.72; br.connect(bg); bg.connect(sum.gain);
+    const body = ac.createOscillator(), bd = ac.createGain(); body.type = 'triangle'; body.frequency.value = 50; bd.gain.value = 0.35; body.connect(bd); bd.connect(am);
+    purrG = ac.createGain(); purrG.gain.value = 0; src.connect(lp); lp.connect(am); am.connect(sum); sum.connect(purrG); purrG.connect(out); lfo.start(); br.start(); body.start();
+    air = ac.createGain(); air.gain.value = 0.012; const a = loop(), af = filt('lowpass', 420, 0.2); a.connect(af); af.connect(air); air.connect(out);
+    // Crickets, far off, after dark.
+    cricket = ac.createGain(); cricket.gain.value = 0; for (const [f, r] of [[4250, 17], [4520, 15.2]]) { const o = ac.createOscillator(), g = ac.createGain(), p = ac.createOscillator(), pg = ac.createGain(), s = ac.createOscillator(), sg = ac.createGain(), m = ac.createGain(); o.frequency.value = f; g.gain.value = 0; p.type = 'square'; p.frequency.value = r; pg.gain.value = 0.5; p.connect(pg); pg.connect(g.gain); s.frequency.value = 0.55 + r * 0.01; sg.gain.value = 0.5; m.gain.value = 0.3; s.connect(sg); sg.connect(m.gain); o.connect(g); g.connect(m); m.connect(cricket); o.start(); p.start(); s.start(); } const cf = filt('lowpass', 5200, 0.3); cricket.connect(cf); cf.connect(out);
+  }
+  function loop() { const s = ac.createBufferSource(); s.buffer = noise; s.loop = true; s.start(0, Math.random()); return s; }
+  function filt(type, f, q) { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; return x; }
+  function env(peak, a, len, t = now()) { const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + len); g.connect(out); return g; }
+  function hiss(type, f, q, peak, len, t = now()) { const s = ac.createBufferSource(); s.buffer = noise; const x = filt(type, f, q); s.connect(x); x.connect(env(peak, 0.004, len, t)); s.start(t, Math.random(), len + 0.05); }
+  function ping(f, peak, len, t = now(), type = 'sine', slide = 1) { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide !== 1) o.frequency.exponentialRampToValueAtTime(f * slide, t + len); o.connect(env(peak, 0.003, len, t)); o.start(t); o.stop(t + len + 0.05); }
+  /** A little throat: a buzz through two moving vowels. */
+  function voice({ len, pitch, open, peak = 0.16, trill = 0 }) {
+    const t = now(), o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'triangle';
+    pitch.forEach(([k, f], i) => { for (const x of [o, o2]) x.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](f, t + k * len); });
+    if (trill) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 27; lg.gain.value = trill; l.connect(lg); lg.connect(g.gain); l.start(t); l.stop(t + len); }
+    g.gain.value = 1; const e = env(peak, len * 0.18, len, t), f1 = filt('bandpass', 700, 2.2), f2 = filt('bandpass', 1700, 3.5), g2 = ac.createGain(); g2.gain.value = 0.55;
+    open.forEach(([k, a, b], i) => { f1.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](a, t + k * len); f2.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](b, t + k * len); });
+    o.connect(g); o2.connect(g); g.connect(f1); g.connect(f2); f1.connect(e); f2.connect(g2); g2.connect(e); o.start(t); o2.start(t); o.stop(t + len + 0.1); o2.stop(t + len + 0.1);
+  }
+  const S = {
+    meow: () => { const p = rnd(0.93, 1.1); voice({ len: rnd(0.55, 0.8), pitch: [[0, 520 * p], [0.25, 760 * p], [0.6, 690 * p], [1, 430 * p]], open: [[0, 420, 2300], [0.35, 1050, 1900], [0.7, 850, 1400], [1, 420, 950]] }); },
+    mrrp: () => { const p = rnd(0.95, 1.12); voice({ len: 0.34, pitch: [[0, 360 * p], [0.5, 470 * p], [1, 720 * p]], open: [[0, 420, 1300], [1, 700, 2100]], trill: 0.8, peak: 0.13 }); },
+    mew: () => voice({ len: 0.26, pitch: [[0, 780], [0.4, 980], [1, 700]], open: [[0, 500, 2500], [0.5, 900, 2200], [1, 500, 1800]], peak: 0.09 }),
+    ek: () => { for (let i = 0; i < 4; i++) { const t = now() + i * 0.09 + Math.random() * 0.02; ping(980 + Math.random() * 120, 0.03, 0.05, t, 'sawtooth', 0.8); } },
+    step: (v = 1) => hiss('lowpass', 320, 0.7, 0.05 * v, 0.06), thud: (v = 1) => { ping(105, 0.22 * v, 0.16, now(), 'sine', 0.55); hiss('lowpass', 500, 0.6, 0.1 * v, 0.09); },
+    slide: () => hiss('bandpass', 1300, 2.5, 0.05, 0.16), clink: (v = 1) => { for (const [f, l] of [[2150, 0.3], [3390, 0.22], [5120, 0.14]]) ping(f * rnd(0.97, 1.03), 0.06 * v, l); hiss('highpass', 3000, 0.7, 0.05 * v, 0.05); }, crash: () => { S.thud(0.8); for (let i = 0; i < 4; i++) setTimeout(() => ac && S.clink(1 - i * 0.22), i * 105); },
+    card: (v = 1) => { hiss('bandpass', 900, 0.8, 0.13 * v, 0.13); ping(150, 0.12 * v, 0.1, now(), 'triangle', 0.7); }, scuff: () => hiss('bandpass', 700, 0.7, 0.045, 0.2), jingle: (v = 1) => { for (let i = 0; i < 2; i++) ping(rnd(3300, 4300), 0.022 * v, 0.24, now() + i * 0.05); },
+    tok: () => { ping(820, 0.16, 0.07, now(), 'sine', 0.8); hiss('bandpass', 2200, 2, 0.05, 0.04); }, swish: () => hiss('bandpass', 1500, 0.9, 0.035, 0.18), click: () => { hiss('highpass', 2500, 0.8, 0.09, 0.025); ping(1400, 0.05, 0.03); }, squeak: () => ping(1150, 0.05, 0.16, now(), 'sine', 1.7), tweet: () => { for (let i = 0; i < 5; i++) ping(rnd(3000, 3500), 0.02, 0.11, now() + i * 0.15, 'sine', 0.62); }, lick: () => hiss('bandpass', 2400, 1.2, 0.016, 0.07), tick: () => hiss('bandpass', 3600, 5, 0.012, 0.018),
+  };
+  const play = (n, v, gap = 0.04) => { if (!ac || muted || ac.state !== 'running' || document.hidden) return; const t = now(); if (last[n] && t - last[n] < gap) return; last[n] = t; S[n](v); };
+  return {
+    start, play,
+    set muted(v) { muted = v; if (out) out.gain.setTargetAtTime(v ? 0 : 0.8, now(), 0.05); }, get muted() { return muted; },
+    hush(v) { if (out) out.gain.setTargetAtTime(v || muted ? 0 : 0.8, now(), 0.2); },
+    ambient(purr, night) { if (!ac) return; const t = now(); purrG.gain.setTargetAtTime(clamp(purr) * 0.62, t, 0.25); cricket.gain.setTargetAtTime(night * 0.012, t, 1); },
+  };
+}

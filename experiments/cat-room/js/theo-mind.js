@@ -1,0 +1,273 @@
+/**
+ * What Theo does. Each thing is a little script (a generator): it yields a
+ * number to wait that long, a function to wait until it is true, or nothing to
+ * wait one frame. A more important script can cut in on a less important one,
+ * except while he is in the air.
+ */
+import * as T from './three.js';
+import { BLOCKS, FLOOR, PERCH } from './room.js';
+import { clamp, ease, lerp, pick, rnd, wrap } from './util.js';
+
+const V = (...a) => new T.Vector3(...a);
+const [IDLE, PET, STRING, BOX, SCENE] = [1, 3, 4, 5, 6];
+
+export function makeMind({ cat, mug, box, string, sound, cam, env, say, think }) {
+  let dt = 0.016, t = 0, now = null, wait = null, air = false, queued = null, spot = null, inBox = false;
+  let first = false, later = false, heat = 0, lastPet = -99, zone = 'head', lastTouch = -99, engaged = 0, purr = 0, busyEyes = 0, words = -99, attention = null;
+  const petAt = V(), did = {}, tmp = V(), tmp2 = V();
+  const talk = (kind, force) => { if (!force && t - words < 11) return; const line = think(kind); if (line) { words = t; say(line); } };
+  const calm = () => { cat.limbs = {}; cat.face = {}; cat.wiggle = cat.kick = cat.lick = cat.chatter = cat.knead = cat.tip = cat.puff = 0; cat.lean.set(0, 0, 0); cat.tilt = 0; cat.speed = 0; cat.run = false; string.held = null; };
+  const start = (name, gen, level) => { if (level !== SCENE) env.close = 0; env.focus = 0; if (air) { queued = [name, gen, level]; return; } if (now?.gen) now.gen.return?.(); calm(); now = { name, gen: gen(), level }; wait = null; did[name] = t; };
+  const local = (p, out = tmp) => cat.root.worldToLocal(out.copy(p));
+  const facing = (x, z) => Math.atan2(x - cat.pos.x, z - cat.pos.z);
+  const you = () => cam.position;
+
+  // ---- getting about
+  function step(x, z, o) {
+    const dx = x - cat.pos.x, dz = z - cat.pos.z, d = Math.hypot(dx, dz), turn = wrap(Math.atan2(dx, dz) - cat.yaw), T1 = o.run ? 8 : 4;
+    cat.yaw += clamp(turn * 6, -T1, T1) * dt;
+    const goal = (o.v ?? (o.run ? 3.6 : 1.1)) * clamp(Math.cos(turn) * 1.15, 0.1, 1) * clamp(d / (o.run ? 0.6 : 0.3), 0.3, 1);
+    cat.speed = lerp(cat.speed, goal, ease(o.run ? 6 : 6, dt));
+    cat.pos.x += Math.sin(cat.yaw) * cat.speed * dt; cat.pos.z += Math.cos(cat.yaw) * cat.speed * dt;
+    const blocks = box.here && !o.toBox ? [...BLOCKS, [box.pos.x, box.pos.z, box.spec.w * 0.62]] : BLOCKS;
+    for (const [bx, bz, r] of blocks) { const ex = cat.pos.x - bx, ez = cat.pos.z - bz, e = Math.hypot(ex, ez) || 1, R = r + 0.3; if (e < R && Math.hypot(x - bx, z - bz) > r) { const k = (R - e) * ease(12, dt); cat.pos.x += (ex / e) * k + (-ez / e) * k * 0.7; cat.pos.z += (ez / e) * k + (ex / e) * k * 0.7; } }
+    const f = Math.floor(cat.phase * 4); if (f !== cat.foot) { cat.foot = f; sound.play('step', o.run ? 1.6 : 0.5, 0.05); if (o.run && f === 0) sound.play('jingle', 0.6); }
+    return d;
+  }
+  function* go(x, z, o = {}) {
+    if (spot || inBox) yield* down(x, z);
+    cat.set(o.pose ?? 'stand', 11); cat.run = !!o.run;
+    for (let s = 0; s < (o.max ?? 9); s += dt) { if (step(x, z, o) < (o.near ?? 0.09)) break; yield; }
+    if (!o.keep) { cat.run = false; for (let s = 0; s < 0.18; s += dt) { cat.speed *= 1 - ease(16, dt); yield; } cat.speed = 0; }
+  }
+  function* face(yaw) { for (let s = 0; s < 2.4; s += dt) { const d = wrap(yaw - cat.yaw); if (Math.abs(d) < 0.05) break; cat.yaw += clamp(d * 5, -4.2, 4.2) * dt; cat.speed = 0.32; cat.run = false; yield; } cat.speed = 0; }
+  /** Through the air. `h` is how far above the higher end he goes. */
+  function* leap(x, y, z, h = 0.35, o = {}) {
+    if (box.here && !inBox && y === 0 && !air) { const r = box.spec.w * 0.5 + 0.5, ex = x - box.pos.x, ez = z - box.pos.z, e = Math.hypot(ex, ez) || 1; if (e < r) { x = box.pos.x + (ex / e) * r; z = box.pos.z + (ez / e) * r; } }
+    const a = cat.pos.clone(), b = V(x, y, z);
+    air = true;
+    if (!o.quick) { cat.set('crouch', 15); cat.face = { ...cat.face, pu: 0.9 }; yield 0.3; }
+    o.off?.(); cat.set(o.pose ?? 'air', 17); sound.play('swish');
+    const top = Math.max(a.y, y) + h, up = Math.sqrt((2 * (top - a.y)) / 11), dn = Math.sqrt((2 * (top - y)) / 11), all = up + dn;
+    for (let s = 0; s < all; s += dt) { const k = s / all; cat.pos.x = lerp(a.x, b.x, k); cat.pos.z = lerp(a.z, b.z, k); const u = s - up; cat.pos.y = top - 5.5 * u * u; if (!o.pose) cat.tip = clamp(-u * 1.5, -0.6, 0.7) * 0.75; if (o.each) o.each(k); yield; }
+    cat.pos.copy(b); cat.tip = 0; o.then?.(); air = false; cat.set('crouch', 20); sound.play('thud', 0.6 + h * 0.5); sound.play('jingle', 0.8); yield 0.13;
+  }
+  function* down(x, z) {
+    if (inBox) { const a = facing(x ?? 0, z ?? 1), r = box.spec.w * 0.5 + 0.62; cat.yaw = a; yield* leap(box.pos.x + Math.sin(a) * r, 0, box.pos.z + Math.cos(a) * r, 0.35, { quick: true, off: () => { inBox = false; box.squash = 0; box.bump(1); sound.play('card', 0.8); } }); return; }
+    const p = spot; if (!p) return; yield* face(facing(...p.from)); yield* leap(p.from[0], 0, p.from[1], 0.12, { off: () => { spot = null; } });
+  }
+  function* up(name) { const p = PERCH[name]; if (spot === p) return; yield* go(...p.from); yield* face(facing(p.x, p.z)); cat.gaze = V(p.x, p.y, p.z); yield* leap(p.x, p.y, p.z, 0.32, { then: () => { spot = p; } }); }
+  /** Hold out one paw to a point in the room. */
+  const reach = (p, side = 'fr', lift = 0) => { local(p); cat.limbs = { ...cat.limbs, [side + 'x']: clamp(tmp.x, -0.5, 0.5), [side + 'y']: tmp.y + lift, [side + 'z']: clamp(tmp.z, 0.1, 0.95) }; };
+  function* hold(s, each) { for (let k = 0; k < s; k += dt) { each?.(k / s, k); yield; } }
+
+  // ---- the things he does
+  function* hello() {
+    cat.pos.set(cam.position.x - 0.05, cam.position.y - 1.12, cam.position.z - (cam.aspect < 1 ? 3.3 : 2.35)); cat.yaw = 0.02; cat.set('sit'); cat.face = { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }; attention = you; cat.snap(); cat.tilt = 9; env.close = 1;
+    yield* linger(2.3, { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }); cat.face = { to: 0, pu: 0.9 }; cat.tilt = -8; yield 0.55; sound.play('mrrp'); talk('hello', true); yield* linger(1.5, { pu: 0.9 });
+    cat.face = { ol: 0, or: 0, sm: 1 }; yield 0.6; cat.face = {}; yield 0.35; cat.tilt = 0;
+    yield* face(-2.9); env.close = 0; attention = null; cat.gaze = V(0.3, 0, 1); yield* leap(0.35, 0, 1.55, 0.25); cat.set('stand'); yield 0.25; yield* face(0.15); cat.set('sit', 8); attention = you; yield 1.7;
+  }
+  /** Wait, but if a hand turns up in the meantime, make the most of it. */
+  function* linger(s, look) {
+    for (let k = 0, most = 0; k < s;) { if (t - lastPet < 0.9 && heat > 0.08 && most < 14) { most += dt; purr = 1; cat.face = { ol: 0, or: 0, sm: 1 }; local(petAt, tmp2); cat.lean.lerp(tmp.set(clamp(tmp2.x, -0.4, 0.4) * 0.2, 0.03, 0.04), ease(6, dt)); } else { k += dt; cat.face = look; cat.lean.multiplyScalar(1 - ease(5, dt)); } yield; }
+    cat.lean.set(0, 0, 0);
+  }
+  function* sit(kind) {
+    if (!spot && !inBox) { yield* go(rnd(-1.5, 1.7), rnd(0.5, 2.1)); yield* face(facing(cam.position.x, cam.position.z) + rnd(-0.4, 0.4)); }
+    cat.set('sit', 8); attention = you; yield rnd(1, 2);
+    if (kind === 'blep') { cat.face = { to: 1, ol: Math.random() < 0.5 ? 0 : 1, sm: 1 }; cat.tilt = pick([-9, 9]); yield 0.7; talk('blep'); yield rnd(3, 5); cat.face = {}; cat.tilt = 0; yield 1; return; }
+    if (kind === 'love') { yield* slowBlink(); yield 1.2; yield* slowBlink(); return; }
+    if (kind === 'ghost') { attention = null; cat.gaze = V(-3.6, 3.4, 1.4); cat.face = { pu: 1, ef: 1 }; yield 4.5; cat.startle = 0.6; yield 0.7; cat.face = {}; attention = you; yield 2.4; return; }
+    attention = null; for (let i = 0; i < 3; i++) { cat.gaze = pick([you(), V(rnd(-3, 3), rnd(0.3, 3), rnd(-2, 2)), env.pointer ?? you()]); yield rnd(1.4, 3); }
+  }
+  function* slowBlink() { yield* hold(1.5, (k) => { cat.blink = Math.sin(Math.min(1, k * 1.25) * Math.PI) ** 0.7; }); cat.blink = 0; }
+  function* wash() {
+    if (!spot) yield* go(rnd(-1.4, 1.6), rnd(0.6, 1.9)); yield* face(rnd(-0.6, 0.6)); cat.set('sit', 8); attention = null; cat.gaze = null; yield 0.8;
+    for (let i = 0; i < 3; i++) {
+      cat.limbs = { frx: -0.03, fry: 0.8, frz: 0.44, kp: -20 }; cat.face = { ol: 0.25, or: 0.25 }; yield 0.45; cat.lick = 1; for (let k = 0; k < 5; k++) { sound.play('lick'); yield 0.29; } cat.lick = 0; cat.face = { ol: 0, or: 0, sm: 1 };
+      yield* hold(1.5, (k) => { const s = Math.sin(k * Math.PI * 4); cat.limbs = { frx: -0.22, fry: 1.08 + s * 0.16, frz: 0.34 + s * 0.03, kp: -14 - s * 5, kr: -10 }; });
+    }
+    cat.limbs = {}; cat.face = {}; yield 0.6; if (Math.random() < 0.5) { cat.face = { to: 0.8 }; attention = you; yield 2.6; }
+  }
+  const seat = () => env.beam && Math.random() < 0.65 ? env.beam : null;
+  function* loaf() { const b = seat(); if (!spot) yield* go(b ? b.x : rnd(-1.3, 1.5), b ? b.z : rnd(0.6, 1.9)); if (!spot) yield* face(rnd(-0.7, 0.7)); cat.set('loaf', 6); yield 1.4; talk(b ? 'sun' : 'loaf'); attention = you; yield rnd(4, 7); attention = null; cat.gaze = null; cat.face = { ol: 0.3, or: 0.3, sm: -1 }; yield rnd(6, 14); cat.face = {}; }
+  function* nap(len) {
+    const b = seat(); if (b) { yield* go(b.x, b.z); talk('sun'); } else if (Math.random() < 0.75) yield* up(pick(['chair', 'bench'])); else yield* go(rnd(-1, 1.2), rnd(0.8, 1.6));
+    cat.set('stand', 8); for (let i = 0; i < 1; i++) { const y0 = cat.yaw; yield* hold(1.7, () => { cat.yaw += 3.6 * dt; cat.speed = 0.6; }); cat.speed = 0; cat.yaw = wrap(cat.yaw); if (y0 > 9) return; }
+    yield* face(spot ? spot.yaw + 0.25 : rnd(-0.5, 0.1)); cat.set('loaf', 5); cat.face = { ol: 0.3, or: 0.3 }; yield 1.5; cat.face = { mo: 1, ol: 0, or: 0, sm: 1 }; yield 0.9; cat.face = { ol: 0, or: 0 }; yield 0.4; attention = null; cat.gaze = null; cat.set('sleep', 4.5); cat.face = {};
+    const end = t + (len ?? (engaged > 0.4 ? rnd(14, 24) : rnd(35, 80)));
+    while (t < end) { yield rnd(3, 7); if (Math.random() < 0.6) yield* hold(1.1, () => { cat.limbs = { flz: 0.34 + Math.sin(t * 23) * 0.03, llz: 0.2 + Math.sin(t * 19) * 0.025 }; }); cat.limbs = {}; if (Math.random() < 0.14) { cat.face = { ol: 0.25 }; yield 1.1; cat.face = {}; } }
+    cat.set('loaf', 5); cat.face = { ol: 0.4, or: 0.4 }; yield 1.2; cat.face = {}; yield* stretch();
+  }
+  function* stretch() { if (inBox) return; cat.set('stand', 7); yield 0.5; cat.set('stretch', 6); cat.face = { mo: 0.9 }; yield 1.5; cat.face = {}; yield 0.3; cat.set('stand', 7); yield 0.6; }
+  function* window_() {
+    yield* up('bench'); yield* face(env.bird ? 2.75 : pick([2.6, -2.6])); cat.set('sit', 8); attention = null;
+    const end = t + rnd(12, 24); let told = false;
+    while (t < end || env.bird) { if (env.bird) { cat.gaze = env.bird; cat.face = { pu: 1, ef: 1 }; yield rnd(0.7, 1.4); if (!env.bird) break; cat.chatter = 1; sound.play('ek'); if (!told) { talk('bird', true); told = true; } yield 0.5; cat.chatter = 0; } else { cat.face = {}; cat.gaze = V(rnd(-8, 5), rnd(2, 5), -24); if (!told && env.night > 0.5) { talk('town'); told = true; } yield rnd(1.5, 4); } }
+    cat.chatter = 0; cat.face = {};
+  }
+  function* knock() {
+    env.focus = 0.75; yield* up('table'); yield* face(0.62); cat.set('sit', 9); yield 0.5;
+    if (mug.state !== 'home') { cat.gaze = mug.group.position; yield 2; attention = you; yield 1.5; return; }
+    attention = null; cat.gaze = mug.group.position; cat.face = { pu: 0.25 }; yield 0.9; attention = you; yield 1.1; talk(mug.knocks ? 'mugAgain' : 'mug', true); yield 0.5;
+    const edge = V(), over = () => { edge.copy(mug.group.position); edge.x -= 0.17; edge.z -= 0.06; edge.y += 0.13; };
+    for (let i = 0; i < 6 && mug.state === 'home'; i++) {
+      attention = i % 2 ? you : null; cat.gaze = mug.group.position; over(); reach(edge, 'fr', 0.06); yield 0.3;
+      const last = i > 1, d = last ? 0.16 : 0.055; mug.shove(d); sound.play('clink', 0.25); over(); reach(edge, 'fr'); yield 0.12; cat.limbs = { frx: -0.1, fry: 0.3, frz: 0.36 };
+      if (mug.state !== 'home') break; attention = you; yield last ? 0.75 : 0.9 + Math.random() * 0.4;
+    }
+    attention = null; cat.gaze = mug.group.position; cat.face = { pu: 1, ef: 1 }; yield 0.95; cat.limbs = {}; yield 0.6; attention = you; cat.face = { pu: 0.4 }; talk('mugAfter', true); yield 1.5; cat.face = Math.random() < 0.5 ? { to: 1, ol: 0, sm: 1 } : { ol: 0.5, or: 0.5 }; yield 2.4; cat.face = {};
+  }
+  function* zoom() {
+    if (!spot) cat.set('crouch', 14); cat.face = { pu: 1, er: 0.5 }; attention = null; cat.gaze = V(3, 0.5, 2); cat.puff = 1; cat.wiggle = 0.8; yield 0.9; talk('zoom', true); cat.wiggle = 0; sound.play('mrrp');
+    for (const [x, z] of [[2.0, 2.1], [-1.8, 1.9], [-1.5, 0.0], [1.4, 0.35], [0.4, 3.6], [-1.6, 1.0]]) { cat.gaze = null; yield* go(x, z, { run: true, near: 0.5, keep: true, max: 2.4 }); if (Math.random() < 0.35) yield* leap(cat.pos.x + Math.sin(cat.yaw) * 0.8, 0, cat.pos.z + Math.cos(cat.yaw) * 0.8, 0.4, { quick: true }); cat.set('stand', 12); }
+    yield* go(rnd(-0.6, 0.9), 1.3, { run: true, near: 0.25 }); cat.puff = 0; env.focus = 0.6; cat.set('stand', 12); attention = you; yield 0.9; cat.face = {}; yield* face(-0.9); cat.set('flop', 9); sound.play('thud'); yield 0.8; talk('zoomed', true); yield 3; 
+  }
+  function* tail() { if (!spot) yield* go(rnd(-0.8, 1.2), rnd(0.9, 1.7)); cat.set('stand', 11); attention = null; cat.gaze = cat.tailTip; cat.face = { pu: 1 }; cat.limbs = { ts: 14, tw: 25, tp: 8, tc: 0 }; yield 0.9; talk('tail'); yield* hold(2.6, () => { cat.yaw += 6.4 * dt; cat.speed = 1.3; }); cat.speed = 0; cat.yaw = wrap(cat.yaw); cat.limbs = {}; cat.set('flop', 8); sound.play('thud', 0.7); cat.face = { pu: 0.9 }; yield* hold(1.4, (k, s) => { cat.tilt = Math.sin(s * 7) * 9 * (1 - k); }); cat.tilt = 0; attention = you; yield 2.2; }
+  /** He comes right up to the screen and knocks. */
+  function* glass() {
+    env.close = 1; yield* go(cam.position.x * 0.8 + 0.1, 5.0, { max: 10 }); yield* face(facing(cam.position.x, cam.position.z)); attention = you; cat.set('sit', 8); cat.face = { pu: 0.9 }; yield 1.4; cat.tilt = 13; yield 0.9; cat.tilt = -11; yield 0.8; cat.tilt = 0;
+    cat.set('rear', 8); cat.limbs = { flx: 0.2, fly: 1.12, flz: 0.42, frx: -0.2, fry: 1.12, frz: 0.42, flp: 70, frp: 70 }; yield 0.7; sound.play('tok'); yield 0.8;
+    for (let r = 0; r < 2; r++) { for (let i = 0; i < 3; i++) { cat.limbs = { ...cat.limbs, frz: 0.3, fry: 1.25 }; yield 0.12; cat.limbs = { ...cat.limbs, frz: 0.46, fry: 1.16 }; sound.play('tok'); yield 0.13; } if (!r) talk('glass', true); yield 1.1; }
+    cat.face = { to: 1, or: 0, sm: 1 }; yield 1.8; cat.limbs = {}; cat.face = {}; cat.set('sit', 8); yield 0.7; sound.play('meow'); cat.face = { mo: 0.9 }; yield 0.5; cat.face = {}; yield 1.2; env.close = 0; yield* go(rnd(-1, 1.2), 1.5);
+  }
+
+  /** In the box, whatever size it is. */
+  function* boxed(arrive = true) {
+    attention = null; const c = () => tmp2.set(box.pos.x, box.y + box.spec.h * 0.7, box.pos.z).clone();
+    if (arrive) {
+      if (!inBox && Math.hypot(cat.pos.x - box.pos.x, cat.pos.z - box.pos.z) < 1.1 && !spot) { const a = facing(box.pos.x, box.pos.z) + Math.PI; cat.startle = 1; yield* leap(cat.pos.x + Math.sin(a) * 0.7, 0, clamp(cat.pos.z + Math.cos(a) * 0.7, -0.8, 3), 0.3, { quick: true, pose: 'arch' }); }
+      cat.set(spot ? 'sit' : 'stand'); cat.gaze = c(); yield () => box.landed || !box.here; cat.startle = Math.max(cat.startle, 0.7); cat.gaze = c(); cat.face = { pu: 1, ef: 1 }; yield 0.7; sound.play('mrrp');
+    }
+    if (!box.here) return;
+    let a = Math.atan2(cat.pos.x - box.pos.x, cat.pos.z - box.pos.z), r = box.spec.w * 0.5 + 0.72; if (Math.cos(a) < 0) a = Math.sign(a) * 1.4;
+    yield* go(box.pos.x + Math.sin(a) * r, box.pos.z + Math.cos(a) * r, { toBox: true, v: 1.7 }); if (!box.here) return;
+    yield* face(facing(box.pos.x, box.pos.z)); cat.gaze = c(); cat.limbs = { kz: 0.68, ky: box.spec.h < 0.5 ? 0.72 : 1.0, kp: -14 }; yield* hold(0.9, (k, s) => { cat.lean.set(0, Math.sin(s * 16) * 0.008, 0); }); cat.limbs = {}; cat.lean.set(0, 0, 0); if (!box.here) return;
+    yield* leap(box.pos.x, 0.05, box.pos.z, box.spec.h > 0.8 ? 1.3 : 0.65, { then: () => { inBox = box.here; } }); if (!box.here) return;
+    box.bump(1.3); sound.play('card'); cat.face = {}; attention = you;
+    const kind = box.spec.kind, end = t + rnd(35, 60); cat.set(kind === 'huge' ? 'loaf' : 'sit', 8); cat.pos.y = kind === 'small' ? 0.13 : 0.05; box.squash = kind === 'small' ? 1 : 0;
+    for (let s = 0; s < 1.2; s += dt) { const d = wrap(facing(cam.position.x, cam.position.z) - cat.yaw); cat.yaw += clamp(d * 5, -5, 5) * dt; if (s % 0.3 < dt) { sound.play('scuff'); box.bump(0.4); } yield; }
+    if (kind === 'huge') { yield 1.6; cat.set('sit', 4); cat.face = { pu: 1 }; yield 1.5; }
+    talk(kind, true); yield 1.8;
+    while (t < end || engaged > 0.55) {
+      if (kind === 'huge') { cat.set('loaf', 6); yield rnd(1.6, 3.6); cat.set('sit', pick([3, 11])); cat.face = { pu: 1 }; if (Math.random() < 0.4) sound.play('mew'); yield rnd(1.8, 3.6); cat.face = {}; }
+      else { const w = Math.random(); if (w < 0.35) { cat.set('loaf', 6); yield rnd(4, 8); } else if (w < 0.6) { cat.set('sit', 7); cat.face = { to: 1, or: 0, sm: 1 }; yield 3; cat.face = {}; } else if (w < 0.8) { cat.set('sit', 7); yield* slowBlink(); yield 2; } else { attention = null; cat.set('loaf', 6); cat.face = { ol: 0, or: 0 }; yield rnd(8, 14); cat.face = {}; attention = you; } }
+    }
+    yield* down(0, 3); yield* stretch();
+  }
+
+  // ---- the string
+  function* hunt() {
+    attention = null; cat.face = { pu: 1, ef: 1 }; cat.gaze = string.lure; if (cat.pose === 'sleep' || cat.pose === 'loaf') yield 0.35; sound.play('mrrp');
+    if (inBox || spot) { cat.set(cat.pose === 'sleep' ? 'loaf' : cat.pose); yield 0.6; }
+    let misses = 0; const L = string.lure, far = () => Math.hypot(L.x - cat.pos.x, L.z - cat.pos.z);
+    while (string.on) {
+      cat.gaze = L; cat.face = { pu: 1, ef: 1 }; cat.limbs = {}; cat.wiggle = 0;
+      if (spot || inBox) { cat.set('crouch', 10); cat.wiggle = 0.7; yield 0.5; cat.wiggle = 0; yield* down(L.x, L.z); continue; }
+      if (far() > 1.25) {
+        const quick = string.speed > 1.4 || far() > 2.6; cat.set(quick ? 'stand' : 'stalk', 11); cat.run = quick;
+        while (string.on && far() > 1.1) { step(clamp(L.x, -2.2, 3), clamp(L.z, -1, 3.4), quick ? { run: true, v: 3.2 } : { v: 0.85 }); if (!quick && string.speed > 2.2) break; if (quick && string.speed < 0.5 && far() < 2) break; if (cat.pos.x < -2.1 && L.x < -2.2) break; yield; }
+        cat.speed = 0; cat.run = false; if (far() > 1.3 && L.x < -2.2) yield 0.4; continue;
+      }
+      yield* face(facing(L.x, L.z));
+      if (L.y < 0.62) {
+        cat.set('crouch', 13); const len = rnd(0.35, 0.95);
+        for (let s = 0; s < len; s += dt) { cat.yaw += clamp(wrap(facing(L.x, L.z) - cat.yaw) * 6, -4, 4) * dt; cat.wiggle = clamp((s - 0.12) * 3); if (far() > 1.9 || L.y > 0.95 || !string.on) break; yield; }
+        cat.wiggle = 0; if (!string.on || far() > 1.9 || L.y > 0.95) continue;
+        const a = facing(L.x + string.vel.x * 0.14, L.z + string.vel.z * 0.14), d = Math.max(0.15, Math.hypot(L.x + string.vel.x * 0.14 - cat.pos.x, L.z + string.vel.z * 0.14 - cat.pos.z) - 0.42); cat.yaw = a;
+        yield* leap(cat.pos.x + Math.sin(a) * d, 0, clamp(cat.pos.z + Math.cos(a) * d, -1.2, 3.6), 0.3 + d * 0.12, { quick: true, each: () => { reach(L, 'fl'); reach(L, 'fr'); } }); cat.limbs = {};
+        local(L); if (Math.hypot(tmp.x, tmp.z - 0.42) < 0.64 && L.y < 0.62) { yield* gotcha(); misses = 0; } else { misses++; string.hit(rnd(-2, 2), 2.2, rnd(-1, 2)); cat.set('crouch', 12); yield 0.28; if (misses === 3) { cat.set('sit', 9); attention = you; talk('missed'); yield 1; attention = null; misses = 0; } }
+      } else if (L.y < 2.0) {
+        // Up on his back legs, boxing.
+        cat.set('rear', 11); let hit = 0;
+        for (let s = 0; s < rnd(1.3, 2.4); s += dt) { if (!string.on || far() > 1.0 || L.y < 0.5) break; cat.yaw += clamp(wrap(facing(L.x, L.z) - cat.yaw) * 6, -5, 5) * dt; const side = Math.floor(s * 4.2) % 2 ? 'fl' : 'fr', swing = (s * 4.2) % 1; cat.limbs = {}; if (swing > 0.35) { reach(L, side, 0.05); if (swing > 0.6 && hit !== Math.floor(s * 4.2) + 1) { hit = Math.floor(s * 4.2) + 1; if (far() < 0.95 && L.y < 1.75) string.hit(Math.sin(cat.yaw) * 1.6 + rnd(-1.6, 1.6), rnd(0.2, 1.3), Math.cos(cat.yaw) * 1.4); } } yield; }
+        cat.limbs = {}; if (string.on && far() < 1.2 && Math.random() < 0.55) { const x = lerp(cat.pos.x, L.x, 0.5), z = lerp(cat.pos.z, L.z, 0.5); cat.set('crouch', 18); yield 0.16; yield* leap(x, 0, z, clamp(L.y - 0.75, 0.3, 0.95), { quick: true, pose: 'rear', each: () => { reach(L, 'fl'); reach(L, 'fr'); } }); cat.limbs = {}; string.hit(rnd(-2, 2), 1.5, rnd(-1, 2)); if (Math.random() < 0.3) { cat.set('flop', 10); yield 0.6; } }
+      } else { cat.set('sit', 9); yield 0.5; cat.chatter = 1; sound.play('ek'); yield 0.45; cat.chatter = 0; yield rnd(0.3, 0.9); }
+    }
+    cat.face = { pu: 0.9 }; cat.gaze = V(cat.pos.x, 0.1, cat.pos.z + 1); cat.set('sit', 9); yield 0.8; attention = you; yield 0.6; cat.face = { mo: 0.9 }; sound.play('meow'); yield 0.5; cat.face = {}; yield 1.6;
+  }
+  function* gotcha() {
+    string.held = string.lure.clone(); sound.play('jingle'); cat.set('grab', 13); cat.kick = 1; cat.gaze = null; const show = facing(cam.position.x, cam.position.z) - 0.5; let slip = 0; const len = rnd(1.8, 3);
+    for (let s = 0; s < len; s += dt) { if (!string.on) break; cat.yaw += clamp(wrap(show - cat.yaw) * 3, -3, 3) * dt; tmp2.setFromMatrixPosition(cat.bones.pawFL.matrixWorld).add(tmp.setFromMatrixPosition(cat.bones.pawFR.matrixWorld)).multiplyScalar(0.5); string.held.lerp(tmp2, ease(14, dt)); if (s > 0.9) cat.kick = Math.sin(s * 3) > -0.2 ? 1 : 0; if (string.pull > 0.35) slip += dt; if (slip > 0.35) break; if (s % 0.3 < dt) sound.play('scuff'); yield; }
+    cat.kick = 0; string.held = null; if (slip > 0.35) { string.hit(0, 3, 1); cat.set('crouch', 15); yield 0.15; } else { cat.set('flop', 9); attention = you; talk('caught'); yield 1.5; attention = null; cat.set('crouch', 11); yield 0.35; }
+  }
+
+  // ---- being petted
+  function* petted() {
+    const settled = cat.pose === 'sleep' ? 'sleep' : cat.pose === 'loaf' || inBox || spot ? cat.pose : null; let joy = 0, rolled = false, trap = 0; cat.speed = 0; attention = null; cat.gaze = null;
+    if (!settled) { cat.set(zone === 'hips' ? 'stand' : 'sit', 8); if (!['sit', 'flop', 'belly'].includes(cat.pose)) yield 0.1; }
+    const front = facing(cam.position.x, cam.position.z) + clamp(wrap(cat.yaw - facing(cam.position.x, cam.position.z)), -0.6, 0.6);
+    while (t - lastPet < 1.0) {
+      if (!settled) { const d = wrap(front - cat.yaw); cat.yaw += clamp(d * 4, -4, 4) * dt; cat.speed = Math.abs(d) > 0.15 && !rolled ? 0.32 : 0; }
+      joy += dt * (0.35 + heat); purr = 1; const bliss = heat > 0.28;
+      local(petAt, tmp2); const px = clamp(tmp2.x, -0.4, 0.4);
+      if (settled === 'sleep') { cat.face = joy > 1.5 ? { sm: 1, ol: 0, or: 0, to: joy > 4 ? 0.6 : 0 } : { ol: 0.22, or: 0 }; if (joy > 3) { cat.limbs = { flz: 0.52, fly: 0.12, flp: -20 }; } }
+      else if (rolled) {
+        cat.face = bliss ? { ol: 0, or: 0, sm: 1, to: 0.7 } : { ol: 0.6, or: 0.6 }; if (zone !== 'head' && heat > 0.15) trap += dt;
+        if (trap > 1.5) { cat.face = { pu: 1 }; cat.set('belly', 9); cat.limbs = {}; yield 0.35; sound.play('mrrp'); cat.set('grab', 17); cat.kick = 1; talk('trap', true); env.grabbed = 1.5; yield* hold(1.5, () => { if (Math.random() < dt * 6) { sound.play('scuff'); cat.touch(petAt, tmp.set(rnd(-1, 1), 1, rnd(-1, 1)).normalize(), 0.7); } }); cat.kick = 0; cat.set('flop', 9); cat.face = {}; attention = you; yield 1.4; attention = null; trap = -4; joy = 2; lastPet = Math.max(lastPet, t - 0.4); }
+      } else {
+        const chin = zone === 'head' && petAt.y < cat.head.y - 0.1; cat.face = bliss ? { ol: 0, or: 0, sm: 1 } : { ol: 0.55, or: 0.55 };
+        if (zone === 'head') { if (!settled && cat.pose !== 'sit') cat.set('sit', 8); cat.lean.lerp(tmp.set(px * 0.24, chin ? 0.05 : 0.045, 0.05), ease(6, dt)); cat.tilt = lerp(cat.tilt, clamp(-px * 70, -20, 20), ease(6, dt)); cat.limbs = chin ? { kp: 24 } : { kp: -7 }; }
+        else { cat.lean.lerp(tmp.set(0, 0, 0), ease(5, dt)); cat.tilt = lerp(cat.tilt, 0, ease(5, dt)); cat.limbs = { kp: 10, ...(cat.pose === 'sit' ? { my: 0.05 } : {}) }; if (!settled && zone === 'hips' && heat > 0.25) cat.set('arch', 8); }
+        if (joy > 1.6 && joy - dt * 2 <= 1.6) talk('pet');
+        if (joy > 5.2 && !settled) { cat.limbs = {}; cat.lean.set(0, 0, 0); cat.tilt = 0; cat.set('flop', 8); sound.play('thud', 0.6); yield 0.55; cat.set('belly', 7); yield 0.5; rolled = true; lastPet = Math.max(lastPet, t - 0.5); }
+        if (settled === 'loaf' && joy > 3) cat.knead = 1;
+      }
+      yield;
+    }
+    cat.lean.set(0, 0, 0); cat.tilt = 0; cat.limbs = {}; cat.knead = 0;
+    if (settled === 'sleep') { cat.face = {}; const e = t + rnd(12, 30); while (t < e) yield 1; return; }
+    if (joy > 1.8) { cat.face = { ol: 1, or: 0, sm: 1 }; attention = you; yield 0.8; cat.face = {}; talk('more'); sound.play('mrrp'); if (!rolled && !settled) { cat.limbs = { frx: -0.1, fry: 0.75, frz: 0.62 }; yield 0.45; cat.limbs = { frx: -0.1, fry: 0.6, frz: 0.66 }; yield 0.35; cat.limbs = {}; } yield* slowBlink(); yield 1.6; } else { attention = you; cat.face = {}; yield 1.6; }
+  }
+  /** You went away and came back. */
+  function* back() {
+    inBox = false; box.squash = 0; if (Math.random() < 0.6 || env.night > 0.6) { mug.fallen(); spot = PERCH.table; cat.pos.set(spot.x, spot.y, spot.z); cat.yaw = 0.5; cat.set('sit'); cat.limbs = { frx: -0.08, fry: 0.42, frz: 0.42 }; cat.snap(); attention = you; cat.face = { pu: 1 }; yield 1.3; talk('back', true); yield 0.5; cat.limbs = {}; yield 1.2; attention = null; cat.gaze = V(-3.5, 2.6, -1); yield 1.8; cat.gaze = you(); yield 1.6; }
+    else { spot = null; cat.pos.set(cam.position.x * 0.8, 0, 4.6); cat.yaw = 0; cat.set('sit'); cat.snap(); attention = you; env.close = 1; cat.face = { pu: 1 }; yield 1.5; sound.play('mrrp'); talk('back', true); yield 2; env.close = 0; }
+  }
+
+  /** Left to himself. Whatever he did lately, he is less likely to do again. */
+  const ACTS = {
+    sit: { w: 2, f: () => sit() }, blep: { w: 2, f: () => sit('blep') }, love: { w: 1.1, f: () => sit('love') }, ghost: { w: 0.7, f: () => sit('ghost') }, wash: { w: 1.8, f: wash }, loaf: { w: 2, f: loaf }, window: { w: 1.6, f: window_ }, tail: { w: 0.8, f: tail },
+    nap: { w: () => (engaged < 0.15 ? 3.5 : 0.4) * (1 + env.night), f: () => nap() }, mug: { w: () => (mug.state === 'home' ? (mug.knocks ? 1.7 : 6) : 0), f: knock }, zoom: { w: () => (env.still ? 0 : 0.8 + env.night * 0.5), f: zoom }, glass: { w: 1.2, f: glass }, box: { w: () => (box.here && !box.held ? 2.2 : 0), f: () => boxed(false) },
+  };
+  function choose() {
+    if (!first) { first = true; return start('mug', knock, IDLE); }
+    if (inBox) return start('boxout', function* () { yield* down(0, 3); }, IDLE);
+    if (env.bird && t - (did.window ?? -99) > 25) return start('window', window_, IDLE);
+    const list = Object.entries(ACTS).map(([n, a]) => { const w = typeof a.w === 'function' ? a.w() : a.w, ago = t - (did[n] ?? -60); return [n, w * clamp(ago / 95, 0.02, 1)]; });
+    let r = Math.random() * list.reduce((s, x) => s + x[1], 0); for (const [n, w] of list) { r -= w; if (r <= 0) return start(n, ACTS[n].f, IDLE); }
+    start('sit', () => sit(), IDLE);
+  }
+
+  return {
+    get name() { return now?.name; }, get inBox() { return inBox; }, get asleep() { return cat.pose === 'sleep'; }, get engaged() { return engaged; },
+    do(n) { start(n, { hello, back, ...Object.fromEntries(Object.entries(ACTS).map(([k, a]) => [k, a.f])) }[n], n === 'hello' || n === 'back' ? SCENE : IDLE); },
+    /** A hand on the fur: where, which way it moves, and which part of him. */
+    pet(point, move, part, amount) { petAt.copy(point); zone = part; heat = clamp(heat + amount); engaged = clamp(engaged + amount * 0.4); lastPet = t; if (t - lastTouch > 0.03) { lastTouch = t; cat.touch(point, move, 0.95); } if (heat > 0.2 && (!now || now.level < PET) && !air && cat.pos.z < 5.8) start('pet', petted, PET); },
+    newBox() { engaged = 1; if (now?.level === SCENE) { later = true; return; } if (inBox) { inBox = false; cat.pos.y = 0; } start('boxed', () => boxed(true), BOX); },
+    noBox() { if (inBox || now?.name === 'boxed') { inBox = false; box.squash = 0; if (!air) cat.pos.y = 0; queued = null; if (!air) start('sit', function* () { cat.startle = 1; cat.set('stand'); attention = you; yield 1; sound.play('meow'); cat.face = { mo: 1 }; yield 0.6; cat.face = {}; cat.set('sit'); yield 2; }, IDLE); } },
+    /** Somebody put the mug back on the table. He takes it personally. */
+    mugBack() { engaged = 1; if (now?.level === IDLE && !inBox) start('mug', knock, IDLE); else did.mug = -99; },
+    poke() { if (cat.pose === 'sleep') { cat.face = { ol: 0.35 }; } },
+    lampOff() { talk('lamp', true); if (now?.level === IDLE) { cat.startle = 0.5; } },
+    update(step_, time) {
+      dt = step_; t = time; heat = Math.max(0, heat - dt * 0.55); engaged = Math.max(0, engaged - dt / 90); if (string.on) engaged = 1;
+      if (t - lastPet > 2.5) purr = Math.max(0, purr - dt * 0.25); cat.purr = purr; env.purr = purr;
+      if (string.on && now?.name !== 'hunt' && (now?.level ?? 0) < STRING + (inBox ? 2 : 0)) start('hunt', hunt, inBox ? BOX + 0.5 : STRING);
+      if (queued && !air) { const q = queued; queued = null; start(...q); }
+      if (!now && later) { later = false; if (box.here) start('boxed', () => boxed(true), BOX); }
+      if (!now) choose();
+      // Whatever happens, he is never left standing on nothing.
+      if (!air && !spot && !inBox && cat.pos.y > 0 && now?.level !== SCENE) cat.pos.y = Math.max(0, cat.pos.y - dt * 4);
+      if (inBox && box.here) {
+        const inset = box.spec.kind === 'huge' ? -0.24 : box.spec.kind === 'box' ? -0.06 : 0; cat.pos.x = box.pos.x + Math.sin(cat.yaw) * inset; cat.pos.z = box.pos.z + Math.cos(cat.yaw) * inset; const v = Math.hypot(box.vel.x, box.vel.z);
+        if (v > 0.9) { busyEyes = 0.6; engaged = 1; if (!env.rode) { env.rode = true; talk('ride', true); } } if (busyEyes > 0) { busyEyes -= dt; cat.face = { ...cat.face, pu: 1, er: 0.75, ol: 1, or: 1, to: 0 }; if (busyEyes <= 0) cat.face = {}; }
+        cat.tilt = lerp(cat.tilt, clamp(box.vel.x * 5, -16, 16), ease(8, dt));
+      }
+      if (attention) cat.gaze = attention();
+      if (typeof wait === 'number') { wait -= dt; if (wait > 0) return; wait = null; } else if (typeof wait === 'function') { if (!wait()) return; wait = null; }
+      const r = now.gen.next(); if (r.done) { did[now.name] = t; now = null; attention = null; } else wait = r.value ?? null;
+    },
+  };
+}
