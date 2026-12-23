@@ -145,26 +145,38 @@ export function statusFor(g: Guide): string {
 
 export type Move =
   | { kind: 'pour'; path: (u: number) => Point; secs: number; press: boolean }
-  | { kind: 'rest'; secs: number }
+  /** A pause: the jug eases over to the next spot while its caption is read. */
+  | { kind: 'aim'; to: Point; secs: number; say: string; next: 'pour' | 'cut' }
   | { kind: 'cut'; from: Point; to: Point; secs: number };
 
 const hold = (y: number, secs: number, press = true): Move => ({ kind: 'pour', path: () => [0.5, y], secs, press });
-const rest = (secs: number): Move => ({ kind: 'rest', secs });
-const cut = (from: number, to: number, secs: number): Move[] => [rest(0.3), { kind: 'cut', from: [0.5, from], to: [0.5, to], secs }];
+const aim = (to: Point, secs: number, say: string): Move => ({ kind: 'aim', to, secs, say, next: 'pour' });
+/** The jug lifts and waits above the cup, then draws straight down. */
+const cut = (number: number, from: number, to: number, secs: number, wait: number): Move[] => [
+  { kind: 'aim', to: [0.5, from], secs: wait, say: `${number}. Lift the jug and cut straight down.`, next: 'cut' },
+  { kind: 'cut', from: [0.5, from], to: [0.5, to], secs },
+];
 
-const ROSETTA: Move[] = [{ kind: 'pour', path: zigzag, secs: ZIGZAG_SECONDS, press: true }, hold(0.3, 0.35, false), ...cut(0.2, 0.86, 0.7)];
+/* The pours and cuts keep the speed that makes good shapes, since slowing the
+   hand would change the design. The lesson takes its time in the pauses. */
+const ROSETTA: Move[] = [
+  aim(zigzag(0), 1, '1. Start low and wiggle side to side as you move up.'),
+  { kind: 'pour', path: zigzag, secs: ZIGZAG_SECONDS, press: true },
+  hold(0.3, 0.35, false),
+  ...cut(2, 0.2, 0.86, 0.7, 1),
+];
 
 export const DEMOS: Record<Order, readonly Move[]> = {
-  heart: [hold(0.47, 1.6), ...cut(0.2, 0.8, 0.5)],
-  tulip: [hold(0.64, 0.8), rest(0.4), hold(0.5, 0.6), rest(0.4), hold(0.37, 0.45), rest(0.4), ...cut(0.18, 0.86, 0.6)],
+  heart: [aim([0.5, 0.47], 1.6, '1. Hold in the middle and let the pool grow.'), hold(0.47, 1.6), ...cut(2, 0.2, 0.8, 0.5, 1.7)],
+  tulip: [
+    aim([0.5, 0.64], 1, '1. Pour in the lower half, then stop.'),
+    hold(0.64, 0.8),
+    aim([0.5, 0.5], 0.8, '2. Pour again, a little higher.'),
+    hold(0.5, 0.6),
+    aim([0.5, 0.37], 0.8, '3. One short pour near the top.'),
+    hold(0.37, 0.45),
+    ...cut(4, 0.18, 0.86, 0.6, 1),
+  ],
   rosetta: ROSETTA,
   free: ROSETTA,
 };
-
-/* ---- Serving --------------------------------------------------------------- */
-
-/** Stars for a served cup, from how much is milk and how evenly it sits. */
-export function starsFor(coverage: number, symmetry: number): 1 | 2 | 3 {
-  if (coverage < 0.04) return 1;
-  return coverage > 0.1 && coverage < 0.68 && symmetry > 0.72 ? 3 : 2;
-}

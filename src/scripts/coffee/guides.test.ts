@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMOS, STEPS, finished, lift, move, press, progress, startGuide, starsFor, statusFor, type Guide, type Order, type Point, type Tool } from './guides';
+import { DEMOS, STEPS, finished, lift, move, press, progress, startGuide, statusFor, type Guide, type Order, type Point, type Tool } from './guides';
 
 /** One stroke along a path, sixty moves a second. */
 function stroke(g: Guide, tool: Tool, path: (u: number) => Point, secs: number): Guide {
@@ -15,7 +15,7 @@ describe('guides', () => {
   it.each(['heart', 'tulip', 'rosetta'] as Order[])('the %s demo finishes its guide', (order) => {
     let g = startGuide(order);
     for (const m of DEMOS[order]) {
-      if (m.kind === 'rest') continue;
+      if (m.kind === 'aim') continue;
       const path = m.kind === 'pour' ? m.path : down(m.from[1], m.to[1]);
       // A pour that carries on keeps the stroke it was in.
       if (m.kind === 'pour' && !m.press) continue;
@@ -73,9 +73,14 @@ describe('guides', () => {
     }
   });
 
-  it('gives bare espresso one star and a tidy pour three', () => {
-    expect(starsFor(0, 1)).toBe(1);
-    expect(starsFor(0.2, 0.9)).toBe(3);
-    expect(starsFor(0.9, 0.9)).toBe(2);
+  it('takes five or six seconds to show each design, with a numbered line for each step', () => {
+    for (const order of ['heart', 'tulip', 'rosetta'] as Order[]) {
+      const secs = DEMOS[order].reduce((all, m) => all + m.secs, 0);
+      expect(secs).toBeGreaterThanOrEqual(5);
+      expect(secs).toBeLessThanOrEqual(6.2);
+      const lines = DEMOS[order].flatMap((m) => (m.kind === 'aim' ? [m.say] : []));
+      expect(lines.map((line) => Number.parseInt(line, 10))).toEqual(lines.map((_, i) => i + 1));
+    }
+    expect(DEMOS.tulip.filter((m) => m.kind === 'aim')).toHaveLength(4);
   });
 });

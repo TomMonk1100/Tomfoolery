@@ -163,6 +163,51 @@ describe('milk', () => {
     expect(same(picture(cup), picture(createCup()))).toBe(true);
   });
 
+  it('looks the same painted a bit at a time as all at once', () => {
+    const cup = createCup();
+    const kept = new Uint8ClampedArray(CUP_PX * CUP_PX * 4);
+    const check = () => {
+      cup.paint(kept);
+      const whole = picture(cup);
+      let off = 0;
+      for (let i = 0; i < kept.length; i++) if (Math.abs(kept[i] - whole[i]) > 16) off++;
+      expect(off / kept.length).toBeLessThan(0.01);
+    };
+    cup.press(0.5, 0.68);
+    for (let i = 1; i <= 120; i++) {
+      cup.pourTo(0.5 + Math.sin(i / 7) * 0.12, 0.68 - i / 400, 1 / 60);
+      cup.paint(kept);
+    }
+    check();
+    for (let i = 0; i < 30; i++) {
+      cup.cutTo(0.5, 0.2 + i / 50, 0.5, 0.22 + i / 50, 0);
+      cup.paint(kept);
+    }
+    check();
+    cup.reset();
+    check();
+  });
+
+  it('leaves no ring when a wiggle stops just after turning', () => {
+    const cup = createCup();
+    const path = (u: number) => 0.5 + Math.sin(u * 8 * Math.PI) * 0.17 * (1 - u * 0.72);
+    cup.press(0.5, 0.68);
+    for (let i = 1; i <= 108; i++) {
+      const u = (0.6 * i) / 108;
+      cup.pourTo(path(u), 0.68 - u * 0.38, 1 / 60);
+    }
+    // The dot of the newest layer under the spout, which would show as a ring.
+    const { hand, fields } = cup.snapshot() as unknown as { hand: number[]; fields: Float32Array[] };
+    const [x, y, , , layer] = hand;
+    const under = () => {
+      const now = (cup.snapshot() as unknown as { fields: Float32Array[] }).fields[layer];
+      return now[Math.round(y * CUP_PX) * CUP_PX + Math.round(x * CUP_PX)];
+    };
+    expect(fields[layer][Math.round(y * CUP_PX) * CUP_PX + Math.round(x * CUP_PX)]).toBeGreaterThan(0.5);
+    cup.settle(0);
+    expect(under()).toBe(0);
+  });
+
   it('comes to rest once the hand is off', () => {
     const cup = createCup();
     hold(cup, 0.5, 0.5, 1);

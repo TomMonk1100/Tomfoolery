@@ -49,17 +49,20 @@ const ORDERS = [
       </div>
     </div>
 
-    <figure class="pour__served polaroid" data-latte-served hidden>
-      <img data-latte-served-img alt="The latte you just poured" width="480" height="480" />
-      <figcaption>
-        <span class="pour__stars" data-latte-served-stars></span>
-        <span data-latte-served-note></span>
-      </figcaption>
-      <div class="pour__served-row">
-        <a class="tab" data-latte-served-save download="tomfoolery-latte.png" href="#">Save the photo</a>
-        <button type="button" class="tab" data-latte-served-close>Pour another</button>
-      </div>
-    </figure>
+    <dialog class="pour__served" data-latte-served aria-label="Your latte">
+      <figure class="polaroid">
+        <img data-latte-served-img alt="The latte you just poured, seen from above on a wooden table" width="1080" height="1080" />
+        <figcaption>
+          <span class="pour__stars" role="img" data-latte-served-stars></span>
+          <span data-latte-served-note></span>
+        </figcaption>
+        <div class="pour__served-row">
+          <button type="button" class="tab" data-latte-served-keep>Keep tweaking</button>
+          <button type="button" class="tab" data-latte-served-close>Pour another</button>
+          <a class="tab" data-latte-served-save download="tomfoolery-latte.png" href="#">Save the photo</a>
+        </div>
+      </figure>
+    </dialog>
   </div>
 
   <div class="pour__bench pour__needs-js">
@@ -77,7 +80,7 @@ const ORDERS = [
 
     <div class="pour__actions">
       <button type="button" class="btn btn--yellow pour__serve" data-latte-serve>Serve it</button>
-      <button type="button" class="btn" data-latte-demo data-latte-pour>Show me</button>
+      <button type="button" class="btn pour__demo" data-latte-demo data-latte-pour>Show me</button>
     </div>
   </div>
   <noscript><style is:inline>.pour__needs-js, .pour__status { display: none !important; }</style></noscript>
@@ -112,7 +115,7 @@ const ORDERS = [
 
   .pour__words { grid-area: words; display: grid; gap: 0.9rem; justify-items: start; align-content: start; }
   .pour__words h2 { margin-top: 0.6rem; }
-  .pour__status { max-width: 30rem; min-height: 3.2em; margin: 0; font-weight: 650; }
+  .pour__status { scroll-margin-top: 6rem; max-width: 30rem; min-height: 3.2em; margin: 0; font-weight: 650; }
 
   .pour__station { grid-area: station; position: relative; display: grid; gap: 1.4rem; justify-items: center; align-content: start; }
 
@@ -254,42 +257,77 @@ const ORDERS = [
   .pour__order path { fill: #FBF3E2; }
 
   .pour__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
+  .pour__demo { justify-content: center; min-width: 8.5rem; min-height: 3rem; }
+  .pour__demo:global(.is-on) { translate: 0 2px; filter: brightness(0.86); }
   .pour__serve { min-height: 3.6rem; padding-inline: 2.4em; font-size: 1.35rem; }
 
-  /* What you made, set down as a photo. */
+  /* What you made, set down as a photo: laid over the cup, or on a narrow
+     screen a dialog in the middle of it. */
   .pour__served {
+    width: min(21rem, 86%);
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    color: inherit;
+    background: none;
+    border: 0;
+  }
+  .pour__served:not([open]) { display: none; }
+  .pour__served:not(:modal) {
     position: absolute;
     z-index: 5;
-    top: 4%;
-    left: 50%;
-    width: min(21rem, 86%);
+    inset: 4% auto auto 50%;
     translate: -50% 0;
     rotate: -2.5deg;
-    text-align: center;
     animation: pour-served 620ms cubic-bezier(0.25, 1.25, 0.4, 1) both;
   }
-  .pour__served[hidden] { display: none; }
-  .pour__cup.is-served .pour__cue { visibility: hidden; }
-  .pour__served img { aspect-ratio: 1; object-fit: cover; background: #3A1E0C; }
+  .pour__served:modal {
+    width: max(min(17rem, 100vw - 1.5rem), min(21rem, 100vw - 2.5rem, 100dvh - 17rem));
+    margin: auto;
+    animation: pour-served-up 480ms cubic-bezier(0.25, 1.25, 0.4, 1) both;
+  }
+  .pour__served::backdrop { background: rgba(14, 10, 24, 0.68); }
+  :global(html:has(.pour__served:modal)) { overflow: hidden; }
+  .pour__served .polaroid { text-align: center; }
+  .pour__served img { aspect-ratio: 1; object-fit: cover; background: #5A3418; }
   .pour__served figcaption { display: grid; gap: 0.15rem; }
-  .pour__served-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding-bottom: 0.9rem; }
-  .pour__served .tab { color: #2B2013; background: #FFF7E6; box-shadow: inset 0 0 0 2px rgba(43, 32, 19, 0.45); }
+  .pour__served-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding-bottom: 0.9rem; }
+  .pour__served .tab { justify-content: center; min-height: 2.75rem; padding-inline: 0.5em; color: #2B2013; background: #FFF7E6; box-shadow: inset 0 0 0 2px rgba(43, 32, 19, 0.45); }
+  .pour__served a.tab { grid-column: 1 / -1; }
   @keyframes pour-served { from { opacity: 0; translate: -50% -14%; rotate: 9deg; scale: 1.18; } }
+  @keyframes pour-served-up { from { opacity: 0; translate: 0 2rem; rotate: 5deg; scale: 0.94; } }
 
   .pour__stars { display: flex; justify-content: center; gap: 0.2rem; font-size: 1.9rem; line-height: 1; color: #B77905; }
-  .pour__stars :global(b) { font-weight: 400; animation: pour-star 420ms cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+  .pour__stars :global(b) { font-weight: 400; opacity: 0.55; }
+  /* Only the stars you won drop in, one after another. */
+  .pour__stars :global(b.is-won) { opacity: 1; animation: pour-star 420ms cubic-bezier(0.3, 1.8, 0.5, 1) both; }
   .pour__stars :global(b:nth-child(1)) { animation-delay: 420ms; }
-  .pour__stars :global(b:nth-child(2)) { animation-delay: 580ms; }
-  .pour__stars :global(b:nth-child(3)) { animation-delay: 740ms; }
+  .pour__stars :global(b:nth-child(2)) { animation-delay: 700ms; }
+  .pour__stars :global(b:nth-child(3)) { animation-delay: 980ms; }
   @keyframes pour-star { from { opacity: 0; scale: 2.2; rotate: -60deg; } }
 
   .pour__cup.is-served { animation: pour-set 520ms cubic-bezier(0.3, 1.5, 0.5, 1); }
   @keyframes pour-set { 35% { translate: 0 -1.2rem; rotate: -5deg; } }
-  @media (prefers-reduced-motion: reduce) { .pour__served, .pour__stars :global(b), .pour__cup.is-served { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .pour__served:not(:modal), .pour__served:modal, .pour__stars :global(b.is-won), .pour__cup.is-served { animation: none; } }
 
-  @media (max-width: 420px) {
-    .pour__row { gap: 0.4rem; }
-    .pour__tools .tab { padding-inline: 0.6em; font-size: 0.92rem; }
+  /* A phone: a narrower saucer and rim, so the coffee is as big as it can be
+     and there is still room at the sides to scroll with a thumb. */
+  @media (max-width: 699px) {
+    .pour__cup { aspect-ratio: 1.06; }
+    .pour__rim { top: 6%; left: 5.66%; height: 88%; padding: 0.5rem; }
+    .pour__handle { left: 47%; width: 60%; }
+    .pour__air { width: 108%; }
+    .pour__tools { width: min(100%, 22rem); }
+    .pour__switch, .pour__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+    .pour__row { gap: 0.5rem; }
+    .pour__tools .tab { justify-content: center; min-height: 2.9rem; padding-inline: 0.3em; white-space: nowrap; }
+    .pour__bench { justify-items: center; }
+    .pour__orders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; max-width: 22rem; }
+    .pour__order { grid-auto-flow: column; justify-content: start; align-items: center; gap: 0.6rem; min-height: 3.6rem; padding: 0.5rem 0.7rem; font-size: 1.02rem; }
+    .pour__order svg { width: 2.6rem; }
+    .pour__actions { justify-content: center; }
   }
 
   @media (min-width: 900px) {
