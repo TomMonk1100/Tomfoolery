@@ -88,6 +88,7 @@ const CUT: Tool = { wide: 0.075, long: 0.055, grip: 0.7, hair: 0.0038 };
 const HAIR_END = 0.0031;
 const HAIR_TAPER = 0.0016;
 const ETCH: Tool = { wide: 0.03, long: 0.028, grip: 0.9, hair: 0 };
+const TIP: Tool = { wide: 0.02, long: 0.024, grip: 0.95, hair: 0 };
 
 const MILK = [251, 245, 233];
 const GOLD = [211, 155, 86];
@@ -117,6 +118,8 @@ export interface Cup {
   pourTo(x: number, y: number, seconds: number): void;
   cutTo(x0: number, y0: number, x1: number, y1: number, seconds: number): void;
   etchTo(x0: number, y0: number, x1: number, y1: number): void;
+  /** The toothpick's tip drags the surface along, finely. Touch is 0..1. */
+  nudgeTo(x0: number, y0: number, x1: number, y1: number, touch: number): void;
   /**
    * The toothpick leaves dark crema along this stretch, going from one radius to
    * the other. It sticks only to foam.
@@ -1643,6 +1646,7 @@ export function createCup(): Cup {
     pourTo,
     cutTo,
     etchTo: (x0, y0, x1, y1) => stroke(ETCH, x0, y0, x1, y1),
+    nudgeTo: (x0, y0, x1, y1, touch) => stroke({ ...TIP, grip: TIP.grip * touch }, x0, y0, x1, y1),
     inkTo,
     inkSnapshot,
     inkRestore,

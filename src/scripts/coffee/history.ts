@@ -1,12 +1,56 @@
-/** The pile Undo takes from: whole cups, and the toothpick's much smaller ones. */
+/** The pile Undo takes from. A cup is mostly bare, so only the parts with something in them are kept. */
 
-/** A whole cup is several megabytes; a drawing on its own is a few kilobytes. */
-export const WHOLE_CUPS = 10;
-export const STEPS_BACK = 60;
+import type { CupSnapshot } from './milk';
 
-/** Put one on top, letting the oldest go. `snap` marks a whole cup. */
-export function pileOn<T extends { snap?: unknown }>(pile: T[], top: T): void {
+export const STEPS_BACK = 40;
+const RUN = 32;
+
+/** A field with its empty runs left out. */
+interface Packed {
+  readonly length: number;
+  readonly runs: Uint16Array;
+  readonly values: Float32Array;
+}
+
+export interface PackedCup {
+  readonly fields: readonly Packed[];
+  readonly rest: Omit<CupSnapshot, 'fields'>;
+}
+
+function packField(field: Float32Array): Packed {
+  const runs: number[] = [];
+  for (let at = 0; at < field.length; at += RUN) {
+    const end = Math.min(field.length, at + RUN);
+    for (let i = at; i < end; i++) {
+      if (field[i] === 0) continue;
+      runs.push(at / RUN);
+      break;
+    }
+  }
+  const values = new Float32Array(runs.length * RUN);
+  runs.forEach((run, n) => values.set(field.subarray(run * RUN, (run + 1) * RUN), n * RUN));
+  return { length: field.length, runs: Uint16Array.from(runs), values };
+}
+
+function openField({ length, runs, values }: Packed): Float32Array {
+  const field = new Float32Array(length);
+  runs.forEach((run, n) => {
+    const at = run * RUN;
+    field.set(values.subarray(n * RUN, n * RUN + Math.min(RUN, length - at)), at);
+  });
+  return field;
+}
+
+export function packCup({ fields, ...rest }: CupSnapshot): PackedCup {
+  return { fields: fields.map(packField), rest };
+}
+
+export function openCup({ fields, rest }: PackedCup): CupSnapshot {
+  return { ...rest, fields: fields.map(openField) };
+}
+
+/** Put one on top, letting the oldest go. */
+export function pileOn<T>(pile: T[], top: T): void {
   pile.push(top);
-  // Always from the bottom, so what is left is still in order.
-  while (pile.filter((each) => each.snap).length > WHOLE_CUPS || pile.length > STEPS_BACK) pile.shift();
+  if (pile.length > STEPS_BACK) pile.shift();
 }
