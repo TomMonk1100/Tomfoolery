@@ -75,15 +75,18 @@
 .skyline__still { transition: opacity 700ms ease, visibility 0s 700ms; }
 .is-live .skyline__still { opacity: 0; visibility: hidden; }
 .is-live .skyline__words {
-  /* Phones stack a title higher than the painting it stands behind, so the box
-     reaches up past it. Safari cuts at the edge of the box even with no-clip. */
-  top: calc(-1 * var(--fh));
-  -webkit-mask: linear-gradient(#000 0 0), var(--shape) 0 100% / 100% var(--fh) no-repeat;
+  /* The box is the window, not the painting: phones stack a title higher than
+     the painting, and Safari cuts at the edge of the box even with no-clip. The
+     painting is also several phones wide, too big a layer for Safari to keep. */
+  inset: calc(-1 * var(--ft)) auto auto calc(-1 * var(--fl));
+  width: 100cqw;
+  height: 100cqh;
+  -webkit-mask: linear-gradient(#000 0 0), var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat;
   -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0), var(--shape) 0 100% / 100% var(--fh) no-repeat;
+  mask: linear-gradient(#000 0 0), var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat;
   mask-composite: exclude;
 }
-.is-live .skyline__words > .place__title { margin-top: var(--fh); }
+.is-live .skyline__words > .place__title { margin: var(--ft) 0 0 var(--fl); }
 .day .sky-v2__gl, .day .sky-v2__living { transition: opacity 700ms ease; }
 .day__now:not(.is-live) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }
 

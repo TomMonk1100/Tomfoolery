@@ -73,6 +73,8 @@
   .dive__stage { position: sticky; top: 0; height: 100lvh; overflow: clip; background: var(--color-canvas); }
   .dive__stage:is([data-at="flower"], [data-at="pup"]) { background: #FF6FA8; }
   .dive .day--opening { --pane: 100lvh; }
+  /* Each letter is painted once and then only moved, so the name never has to be redrawn while it sinks. */
+  .day--opening .skyline__words .giant-word :is(b, .o) { will-change: translate, opacity; }
   .pour, .doodle { position: absolute; inset: 0; height: auto; }
   .pour { z-index: 1; background: none; pointer-events: none; container-type: size; }
   /* Clipped rather than hidden, so Tab still reaches the link in it. */
@@ -93,7 +95,6 @@
   .pour .pour__sign { --t: clamp(0, (var(--p, 0) - 0.19) / 0.08, 1); --gone: clamp(0, (var(--p, 0) - 0.43) / 0.07, 1); translate: 0 calc(((1 - var(--t)) * (1 - var(--t)) + var(--gone) * var(--gone)) * 24rem); }
   .doodle .doodle__sign { --t: clamp(0, (var(--parade, 0) - 0.15) / 0.4, 1); translate: 0 calc((1 - var(--t)) * (1 - var(--t)) * 24rem); }
   [data-at="cup"] .pour__sign { pointer-events: auto; }
-  .dive__stage:is([data-at="cup"], [data-at="flower"], [data-at="pup"]) .skyline__words { visibility: hidden; }
   .dive__stage:not([data-at="town"], [data-at="cup"]) .pour > :not(.pour__cup) { visibility: hidden; }
 
   .dive.is-measuring .skyline { --sink: 0; transform: none !important; }
