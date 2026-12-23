@@ -333,12 +333,24 @@ const experiments = (await getCollection('projects')).length;
       results = q ? [...scored, inArchive(input!.value.trim())] : scored;
       selected = 0;
       render();
+      void cats(q);
+    }
+
+    /** Ask for a cat, get four. */
+    async function cats(q: string) {
+      const box = dialog?.querySelector<HTMLElement>('.cmd-palette__box');
+      if (!box) return;
+      const asked = /(^|\s)(cats?|meow|dance|dancing)(\s|$)/;
+      if (!asked.test(q)) return box.querySelector('.cats-row')?.remove();
+      const { troupeRow } = await import('../scripts/cats/stage');
+      if (asked.test(input!.value.trim().toLowerCase())) troupeRow(box, box.querySelector('.cmd-palette__foot'));
     }
 
     async function openPalette() {
       if (!dialog || !input) return;
       if (!dialog.open) {
         input.value = '';
+        dialog.querySelector('.cats-row')?.remove();
         dialog.showModal();
         await runFilter();
         if (dialog.open) input.focus();

@@ -1,0 +1,26 @@
+/* Injected by src/scripts/cats/stage.ts, only once a cat shows up. */
+.cats__one { display: block; line-height: 0; }
+.cats__one svg { display: block; width: 100%; height: auto; }
+
+.cats-row { display: flex; flex: none; justify-content: center; align-items: flex-end; width: 100%; margin: 0.35rem 0 0; padding: 0 0.4rem; overflow: hidden; background: none; border: 0; cursor: pointer; }
+.cats-row .cats__one { width: min(25%, 7.4rem); }
+.cats-row:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: -3px; border-radius: 0.6rem; }
+
+.cats-conga { position: fixed; bottom: max(0.2rem, env(safe-area-inset-bottom)); left: 0; z-index: 9998; display: flex; align-items: flex-end; width: max-content; cursor: pointer; pointer-events: none; }
+.cats-conga .cats__one { width: clamp(7.5rem, 22vw, 13rem); margin-left: clamp(-3.6rem, -5vw, -2rem); pointer-events: auto; }
+
+.cats-strip { position: fixed; bottom: max(1rem, env(safe-area-inset-bottom)); left: max(0.8rem, env(safe-area-inset-left)); z-index: 60; display: flex; align-items: flex-end; max-width: calc(100vw - 1.6rem); cursor: pointer; animation: cats-strip-in 420ms cubic-bezier(0.34, 1.4, 0.5, 1) both; }
+.cats-strip__face { position: relative; z-index: 1; flex: none; width: 6.6rem; line-height: 0; margin-right: -0.9rem; rotate: -4deg; }
+.cats-strip__face svg { width: 100%; height: auto; }
+.cats-strip__name { display: grid; min-width: 14rem; margin-bottom: 0.3rem; padding: 0.6rem 1.3rem 0.5rem 1.5rem; line-height: 1.2; }
+.cats-strip__name b { font-family: var(--font-giant); font-size: 1.9rem; font-weight: 400; }
+.cats-strip__name span { font-size: 1.05rem; font-weight: 700; }
+@keyframes cats-strip-in { from { translate: -110% 0; } }
+@media (prefers-reduced-motion: reduce) { .cats-strip { animation: none; } }
+
+.cats-peek { position: absolute; bottom: 0; right: 0; display: block; width: clamp(7.5rem, 12vw, 10.5rem); aspect-ratio: 200 / 120; padding: 0; background: none; border: 0; cursor: pointer; }
+.cats-peek:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; border-radius: 1rem; }
+.cats-peek__window { position: absolute; right: -10%; bottom: 0; left: -10%; height: 130%; overflow: hidden; }
+.cats-peek__head { position: absolute; bottom: 0; left: 8.33%; width: 83.34%; aspect-ratio: 200 / 120; line-height: 0; translate: 0 100%; }
+.cats-peek__head svg, .cats-peek__paws svg { width: 100%; height: auto; overflow: visible; }
+.cats-peek__paws { position: absolute; top: 0; left: 0; width: 100%; line-height: 0; pointer-events: none; }

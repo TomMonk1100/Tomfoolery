@@ -159,6 +159,9 @@ const WALL = [
     if (!root) return;
     page = new AbortController();
     mountPets(root, page.signal);
+    root.addEventListener('click', async (event) => {
+      if ((event.target as HTMLElement).closest('.pet[data-pet="theo"]')) (await import('../scripts/cats/stage')).nameStrip();
+    }, { signal: page.signal });
     // Lets a finger on a frame count as touching it, on phones that need asking.
     root.addEventListener('touchstart', () => {}, { passive: true, signal: page.signal });
   });

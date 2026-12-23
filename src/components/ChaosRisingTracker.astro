@@ -163,6 +163,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     if (celebrateBtn) {
       const onCelebrate = () => {
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        void import('../scripts/cats/stage').then((m) => m.conga());
         const rect = celebrateBtn.getBoundingClientRect();
         const colors = ['#FFC61A', '#FF8A1F', '#FF7BB5', '#5CC8FF', '#8CF0A8'];
         for (let i = 0; i < 28; i++) {
