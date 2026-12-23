@@ -485,3 +485,8 @@
 @media (min-width: 721px) and (pointer: fine) {
   .touch-controls, [data-controls-toggle] { display: none; }
 }
+
+/* The button the first flight is asking for. */
+.touch-btn.is-cue { outline: 4px solid var(--lamp); outline-offset: 4px; animation: tc-cue 0.8s ease-in-out infinite alternate; }
+@keyframes tc-cue { from { scale: 1; } to { scale: 1.12; } }
+@media (prefers-reduced-motion: reduce) { .touch-btn.is-cue { animation: none; } }

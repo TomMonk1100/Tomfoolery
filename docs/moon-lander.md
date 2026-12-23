@@ -15,6 +15,13 @@ camps, crew and refuelling. `src/pages/game.astro` is the shell and
 - **Portrait comes first.** On a phone held sideways, picking an upgrade, pausing
   and the crash screen have their own low layout, so that none of them scroll.
 
+## The feel
+
+`render/feel.ts` holds the co-pilot cat (in the ship's window and its own
+porthole), the bail-out after a crash and the coach's one-line chip.
+`coachStep()` in `main.ts` picks the single next instruction on level one. All of
+it is render only: none of it may change physics or scoring.
+
 ## Easy to break
 
 - Saved progress, cosmetics, achievements and upgrade ids belong to players. Never
