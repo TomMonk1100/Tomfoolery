@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import Layout from '../../layouts/Layout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
+import PhotoViewer from '../../components/PhotoViewer.astro';
+import '../../styles/reading.css';
 import Place from '../../components/Place.astro';
 import type { PlaceId } from '../../data/places';
 import { emWidth } from '../../lib/giant';
@@ -173,7 +175,7 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
   contentType="article"
   publishedTime={d.datePublished ?? d.date ?? d.dateAcquired}
 >
-  <article>
+  <article data-reader>
     <div class="post-head" style={heading}>
     <Place
       class="post-place"
@@ -191,7 +193,7 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
 
     <div class="tabletop note-table">
       <div class:list={['site-container', 'spread', prints.length > 0 && 'spread--photos']}>
-        <div class="spread__paper">
+        <div class="spread__paper" data-read>
           <h2 class="sr-only" transition:name={`entry-title-${collection}-${entry.id}`}>{d.title}</h2>
           <div class="on-table sheet-shadow">
             <div class:list={['sheet', PAPER[collection], coffee && 'sheet--ringed']}>
@@ -200,30 +202,33 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
             </div>
           </div>
           <img class="thing thing--pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" loading="lazy" />
+          <span class:list={['margin-pencil', `margin-pencil--${collection}`]} data-pencil aria-hidden="true"><img src="/images/desk/pencil.webp" alt="" width="900" height="86" /></span>
         </div>
 
         {prints.length > 0 && (
           <div class="prints">
             {prints.map((print) => (
               <figure class:list={['polaroid', 'print-photo', (print.height ?? 0) > (print.width ?? 0) && 'print-photo--tall']}>
-                <img
-                  src={print.src}
-                  {...smaller(print)}
-                  alt={print.alt}
-                  width={print.width}
-                  height={print.height}
-                  decoding="async"
-                  fetchpriority={print.main ? 'high' : undefined}
-                  loading={print.main ? undefined : 'lazy'}
-                  transition:name={print.main ? `entry-img-${collection}-${entry.id}` : undefined}
-                />
+                <button type="button" class="pick" data-pick aria-label={`Pick up the photo: ${print.alt}`}>
+                  <img
+                    src={print.src}
+                    {...smaller(print)}
+                    alt={print.alt}
+                    width={print.width}
+                    height={print.height}
+                    decoding="async"
+                    fetchpriority={print.main ? 'high' : undefined}
+                    loading={print.main ? undefined : 'lazy'}
+                    transition:name={print.main ? `entry-img-${collection}-${entry.id}` : undefined}
+                  />
+                </button>
                 {print.caption && <figcaption set:html={print.caption} />}
               </figure>
             ))}
           </div>
         )}
 
-        {latte && <span class="thing thing--mug" aria-hidden="true"><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span>}
+        {latte && <span class="mug-rail" aria-hidden="true"><span class="thing thing--mug" data-cup><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span></span>}
         {card && <span class="thing thing--sleeve" aria-hidden="true"><img src={`/images/cutouts/card-${card}.webp`} alt="" loading="lazy" /></span>}
       </div>
       <span class="place__edge" aria-hidden="true"></span>
@@ -232,13 +237,54 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
     <div class="site-container">
       <EntryTrail
         ariaLabel={`More from ${section.label}`}
+        pointOn
         newer={newer && { href: `/${collection}/${newer.id}`, eyebrow: `Newer in ${section.label}`, title: newer.data.title }}
         older={older && { href: `/${collection}/${older.id}`, eyebrow: `Older in ${section.label}`, title: older.data.title }}
         contextLinks={contextLinks}
       />
     </div>
+    {prints.length > 0 && <PhotoViewer id="post" label="Photo viewer" first={{ src: prints[0].src, alt: prints[0].alt, width: prints[0].width ?? 1200, height: prints[0].height ?? 900 }} />}
   </article>
 </Layout>
+
+<script>
+  import { mountReading } from '../../scripts/reading';
+  import { mountViewer } from '../../scripts/viewer';
+
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('article[data-reader]');
+    if (!root) return;
+    page = new AbortController();
+    const { signal } = page;
+    mountReading(root, signal);
+
+    // Pick a print up off the table, and it comes right to you.
+    const dialog = root.querySelector<HTMLDialogElement>('[data-viewer="post"]');
+    const picks = [...root.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+    if (!dialog || !picks.length) return;
+    const items = picks.map((pick) => {
+      const img = pick.querySelector('img')!;
+      return {
+        src: img.getAttribute('src')!,
+        alt: img.alt,
+        caption: pick.parentElement!.querySelector('figcaption')?.textContent ?? '',
+        width: Number(img.getAttribute('width')) || img.naturalWidth || 1200,
+        height: Number(img.getAttribute('height')) || img.naturalHeight || 900,
+      };
+    });
+    const viewer = mountViewer({
+      dialog,
+      items,
+      label: (at, of) => (of > 1 ? `Photo ${at} of ${of}` : ''),
+      source: (index) => picks[index].querySelector('img'),
+    });
+    dialog.toggleAttribute('data-single', picks.length < 2);
+    picks.forEach((pick, index) => pick.addEventListener('click', () => viewer.open(index, pick.querySelector('img')!), { signal }));
+    signal.addEventListener('abort', () => viewer.destroy());
+  });
+</script>
 
 <style>
   .back { position: absolute; bottom: 3.6rem; left: var(--site-pad-x); }
@@ -320,10 +366,20 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
   .print-photo { width: 100%; rotate: 1.8deg; padding-bottom: 0.85rem; }
   .print-photo figcaption { padding-bottom: 0; text-align: center; text-wrap: balance; }
   .print-photo--tall { width: min(100%, 23rem); }
+  .print-photo { transition: translate 260ms cubic-bezier(0.34, 1.8, 0.5, 1), rotate 260ms cubic-bezier(0.34, 1.8, 0.5, 1), scale 260ms cubic-bezier(0.34, 1.8, 0.5, 1); }
+  .pick { display: block; width: 100%; padding: 0; background: none; border: 0; cursor: zoom-in; }
+  .pick:focus-visible { outline: 4px solid var(--sign-yellow); outline-offset: 3px; }
+  .print-photo:has(.pick:is(:hover, :focus-visible)) { translate: 0 -0.5rem; rotate: -0.3deg; scale: 1.02; }
+  .print-photo:has(.pick:active) { scale: 0.98; }
+  @media (prefers-reduced-motion: reduce) { .print-photo { transition: none; } }
   .print-photo:nth-child(even) { rotate: -2.4deg; }
 
   /* ---- Things lying about ---- */
+  .margin-pencil { left: 0.6rem; }
+  .margin-pencil--now { left: clamp(0.7rem, 3.4vw, 3rem); }
+  [data-reading] .thing--pencil { display: none; }
   .thing { display: block; pointer-events: none; }
+  .mug-rail { display: contents; }
   .thing--pencil { width: min(17rem, 70%); height: auto; margin: 1.8rem 0 0 1rem; rotate: -5deg; filter: drop-shadow(0.3rem 0.6rem 0.25rem rgba(20, 8, 10, 0.55)); }
   .thing--mug { position: relative; z-index: 0; flex: none; width: 9.5rem; aspect-ratio: 1; padding: 0.7rem; background: linear-gradient(140deg, #FDFCF8, #CFCABC); border-radius: 50%; box-shadow: 0.7rem 1.1rem 1.6rem rgba(20, 8, 10, 0.55), inset 0 2px 3px #fff; }
   .thing--mug::before { content: ""; position: absolute; z-index: -1; top: 62%; left: 60%; width: 58%; height: 17%; rotate: 38deg; transform-origin: 0 50%; background: linear-gradient(#FDFCF8, #BDB7A6); border-radius: 0 1rem 1rem 0; box-shadow: 0.5rem 0.9rem 1rem rgba(20, 8, 10, 0.45); }
@@ -344,8 +400,10 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
 
   /* With no photo, the page lies in the middle and the things sit at its corners. */
   @media (min-width: 70rem) {
-    .spread:not(.spread--photos) .thing--mug,
     .spread:not(.spread--photos) .thing--sleeve { position: absolute; top: -1.5rem; left: calc(50% + 23.5rem); }
+    /* The cup comes down the table with you. */
+    .spread:not(.spread--photos) .mug-rail { display: block; position: absolute; top: -1.5rem; bottom: 0; left: calc(50% + 23.5rem); width: 9.5rem; }
+    .spread:not(.spread--photos) .thing--mug { position: sticky; top: 8rem; }
     .spread:not(.spread--photos) .thing--pencil { position: absolute; right: calc(100% - 2rem); bottom: 5rem; width: 19rem; margin: 0; rotate: -62deg; transform-origin: 100% 50%; }
   }
 

@@ -1,0 +1,9 @@
+/* The pencil in the margin and the cup that empties (src/scripts/reading.ts). */
+.margin-pencil { --len: 9rem; --thick: calc(var(--len) * 86 / 900); position: absolute; z-index: 2; top: 0; display: none; width: var(--thick); height: var(--len); pointer-events: none; transition: translate 160ms ease-out; }
+.margin-pencil img { position: absolute; top: 0; left: 0; width: var(--len); max-width: none; height: var(--thick); rotate: -90deg; transform-origin: 0 0; translate: 0 var(--len); filter: drop-shadow(-0.25rem 0.2rem 0.15rem rgba(20, 8, 10, 0.45)); }
+[data-reading] .margin-pencil { display: block; }
+@media (min-width: 40.01rem) { .margin-pencil { --len: 13rem; } }
+
+/* The coffee draws in from the rim and leaves its ring behind. */
+[data-cup] img { scale: calc(1 - var(--drunk, 0) * 0.82); translate: 0 calc(var(--drunk, 0) * 5%); transition: scale 200ms ease-out, translate 200ms ease-out; }
+[data-reading] [data-cup] { background: radial-gradient(circle closest-side, rgba(150, 92, 40, 0.3) 0 14%, transparent 18% 52%, rgba(150, 92, 40, 0.28) 56%, transparent 60%), linear-gradient(140deg, #FDFCF8, #CFCABC); }
