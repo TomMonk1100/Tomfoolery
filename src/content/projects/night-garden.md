@@ -5,7 +5,7 @@ kind: generative
 summary: A quiet generative piece — the first thing made with no brief and no audience.
 file: /projects/night-garden.html
 image: /images/projects/night-garden.png
-imageAlt: The quiet Night Garden generative piece.
+imageAlt: "A full moon over violet hills, with tall grass and fireflies."
 guide:
   question: "Do you want to sit outside for a minute?"
   idea: "There is a moon, some fireflies, and tall grass. This one is not explaining anything."

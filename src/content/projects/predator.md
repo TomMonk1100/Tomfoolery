@@ -5,7 +5,7 @@ kind: simulation
 summary: Sixty flocking prey and one hawk. Before the hawk arrives the flock is loose and disorganised — the moment it attacks, the survivors snap into near-perfect alignment. Fear is the best organiser the flock has.
 file: /projects/predator.html
 image: /images/projects/predator.png
-imageAlt: "A pale hawk swooping through a dusk sky as pink and blue birds scatter away from it."
+imageAlt: "A big pale hawk bearing down on a flock of blue and green birds that flee together."
 wing: swarms
 guide:
   question: "Does danger make a flock more organized?"

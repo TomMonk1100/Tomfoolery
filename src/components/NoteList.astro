@@ -4,9 +4,13 @@ import { noteDate, opening, type NoteEntry } from '../lib/notes';
 
 interface Props {
   notes: readonly NoteEntry[];
+  /** Open the newest one up: the whole of a short note, under a bigger title. */
+  feature?: boolean;
 }
 
-const { notes } = Astro.props;
+const { notes, feature = false } = Astro.props;
+/* Each kind of note gets its own colour of sticky label. */
+const LABELS: Readonly<Record<string, string>> = { travel: '#A8DCF2', coffee: '#F2C391', photo: '#FFB4B0', retreat: '#C6E589' };
 const part = (date: Date, options: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
 /** Smaller copies of the pictures that have one. */
 const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
@@ -16,12 +20,14 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
 
 <div class="logbook">
 <ol class="note-list">
-  {notes.map((note) => {
+  {notes.map((note, i) => {
     const { image, title } = note.data;
+    const tag = note.collection === 'now' ? note.data.tag : undefined;
+    const lead = feature && i === 0;
     const date = noteDate(note);
     const where = note.collection === 'now' ? note.data.location : undefined;
     return (
-      <li>
+      <li class:list={[lead && 'is-lead']}>
         <a href={`/${note.collection}/${note.id}`} class:list={['entry', image && 'entry--pictured']}>
           <span class="entry__when">
             {date ? (
@@ -30,10 +36,11 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
               </time>
             ) : <span class="entry__undated">No date</span>}
             {where && <span>{where}</span>}
+            {tag && <span class="entry__tag" style={`--label:${LABELS[tag] ?? '#FFDC5E'};rotate:${i % 2 ? 2.5 : -3}deg`}>{tag}</span>}
           </span>
           <span class="entry__words">
             <h3 transition:name={`entry-title-${note.collection}-${note.id}`}>{title}</h3>
-            <span>{opening(note.body)}</span>
+            <span>{opening(note.body, lead ? 520 : 150)}</span>
           </span>
           {image && (
             <span class="polaroid entry__photo">
@@ -56,14 +63,20 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
     margin: 0; padding: 1.4rem 0 1.2rem; list-style: none; color: var(--page-ink);
     border-radius: 0.4rem 0.9rem 0.9rem 0.4rem;
     background:
-      radial-gradient(circle 0.55rem, #7D8AAE 70%, #D9CDAF 90%, transparent) 0.6rem 2rem / 1.3rem 7rem repeat-y,
       linear-gradient(90deg, transparent var(--date), var(--page-margin) var(--date) calc(var(--date) + 2px), transparent calc(var(--date) + 2px) calc(var(--date) + 5px), var(--page-margin) calc(var(--date) + 5px) calc(var(--date) + 7px), transparent calc(var(--date) + 7px)),
       var(--page);
   }
   .note-list li + li { border-top: 2px solid var(--page-rule); }
+  /* One ring hole for each note, level with its date. */
+  .entry { position: relative; }
+  .entry::before { content: ""; position: absolute; top: 1.75rem; left: 0.65rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #7D8AAE; box-shadow: inset 0 0.15rem 0.2rem rgba(20, 20, 50, 0.45), 0 0 0 2px #D9CDAF; }
+  .entry__tag { justify-self: end; margin-top: 0.5rem; padding: 0.3em 0.7em 0.2em; color: #2B2013; background: var(--label); box-shadow: 0.1rem 0.2rem 0.35rem rgba(60, 40, 10, 0.3); font: 650 0.95rem/1.2 var(--font-hand); }
+  .is-lead .entry { background: rgba(255, 214, 77, 0.2); }
+  .is-lead h3 { font-size: clamp(1.9rem, 4vw, 3rem); }
+  .is-lead .entry__words > span { font-size: 1.25rem; }
   .entry { display: grid; grid-template-columns: var(--date) minmax(0, 1fr); align-items: start; padding: 1.5rem 0 1.4rem; color: inherit; }
   .entry--pictured { grid-template-columns: var(--date) minmax(0, 1fr) 12.5rem; }
-  .entry:hover { background: rgba(255, 214, 77, 0.17); }
+  .entry:hover, .is-lead .entry:hover { background: rgba(255, 214, 77, 0.28); }
   .entry:focus-visible { outline: 4px solid var(--sign-yellow); outline-offset: -4px; }
 
   .entry__when { display: grid; justify-items: end; gap: 0.1rem; padding: 0.1rem 1.1rem 0 2.2rem; color: #8E2320; font: 560 1rem/1.3 var(--font-hand); text-align: right; }
@@ -84,6 +97,8 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
 
   @media (max-width: 48rem) {
     .note-list { --date: 2rem; }
+    .entry::before { top: 1.9rem; }
+    .entry__tag { margin: 0; }
     .entry, .entry--pictured { grid-template-columns: minmax(0, 1fr); padding-left: calc(var(--date) + 7px); }
     .entry__when { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: start; gap: 0 0.7rem; padding: 0 1rem; text-align: left; }
     .entry__when time { display: flex; align-items: baseline; gap: 0.4rem; }

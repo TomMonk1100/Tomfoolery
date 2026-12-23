@@ -9,14 +9,9 @@
 <style>
 .sum { display: grid; grid-template-columns: auto 1fr; gap: 6px 22px; align-items: center; }
 .big { font-size: 46px; font-weight: 650; color: var(--pip-accent); line-height: 1; } .sum p { margin: 0; font-size: 16px; }
-.rows { display: grid; gap: 7px; margin-top: 18px; }
-.row { display: grid; grid-template-columns: 4.2rem 1fr 5.4rem; gap: 12px; align-items: center; font-size: 13px; }
-.row code { color: var(--pip-muted); } .row small { color: var(--pip-muted); text-align: right; }
-.sq { display: flex; flex-wrap: wrap; gap: 3px; } .sq i { width: 11px; height: 11px; border-radius: 3px; background: #323a50; } .sq i.on { background: var(--pip-accent); }
-.row.retired code { text-decoration: line-through; }
 .key { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--pip-muted); margin: 14px 0 0; } .key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; background: #323a50; margin-right: 6px; } .key i.on { background: var(--pip-accent); }
 .held { color: #9ece6a; } .rejected { color: #f7768e; } .verdict { font-weight: 700; }
-@media (max-width: 640px) { .sum { grid-template-columns: 1fr; } .row { grid-template-columns: 3.2rem 1fr; } .row small { display: none; } }
+@media (max-width: 640px) { .sum { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body class="pip-shell-ready">
@@ -52,8 +47,9 @@ change fraction is 61/374 = 0.163 against the graded 62/374 = 0.166. The verdict
 does not move; the marker rule needs a word boundary for the next census.</p>
 <div class="card">
   <div class="sum"><div class="big">62 of 374</div><p>That is how many notes to self actually changed something. The rest were written down and never acted on.</p></div>
-  <p class="key"><span><i></i>a note that changed nothing</span><span><i class="on"></i>a note that changed the rule</span><span>One row per rule, gold grouped first</span></p>
-  <div class="rows" id="rows" data-stage></div>
+  <p class="key"><span><i></i>a note that changed nothing</span><span><i class="on"></i>a note that changed the rule</span><span>Notes on the same rule sit together, gold first</span></p>
+  <canvas id="notes" role="img" data-stage aria-label="374 small notes, one for each note to self. The 62 that changed a rule are lit gold. The table below gives the counts rule by rule."></canvas>
+  <p class="ro" id="one" aria-live="polite">Tap a note to light up every note on the same rule.</p>
   <div class="controls pip-seg" id="pick" style="margin-top:16px" role="group" aria-label="Which rules to show"><button type="button" data-v="all">All 18 rules</button><button type="button" data-v="active">14 in use</button><button type="button" data-v="retired">3 retired</button><button type="button" data-v="evolved">1 rewritten</button></div>
 </div>
 <h2>Verdicts</h2>
@@ -228,12 +224,48 @@ function gradeCensus(c) {
 (function () {
   var DATA = {"refDate":"2026-12-10","total":18,"byStatus":{"active":14,"retired":3,"evolved":1},"meanActiveConf":0.7607142857142858,"totalAppends":374,"totalChange":62,"changeFraction":0.1657754010695187,"totalDecays":9,"totalBumps":48,"totalRetirements":3,"totalBaseDecays":2,"decayEvents":14,"meanAppendsPerInstinct":20.77777777777778,"longestSilentActive":{"id":"I-008","name":"Check the test before the code","confidence":0.95,"status":"active","domain":"tooling","scope":"night","created":"2026-10-19","appends":24,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-08","silenceNights":2},"activeSilenceAt7Plus":[],"neverBumped":["I-001","I-003","I-002","I-005","I-006","I-007","I-018"],"neverChanged":["I-001","I-002","I-006","I-018"],"rows":[{"id":"I-001","name":"Night work is never about Adam","confidence":0.95,"status":"active","domain":"night-ops","scope":"global","created":"2026-10-12","appends":37,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-003","name":"Distinguish prepared from delivered in daily logs","confidence":0.45,"status":"retired","domain":"night-ops","scope":"night","created":"2026-10-13","appends":2,"changeAppends":2,"bumps":0,"decays":1,"lastAppend":"2026-11-05","silenceNights":35},{"id":"I-004","name":"Ground every surfaced claim in a visible check (linked: I-003)","confidence":0.65,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-14","appends":41,"changeAppends":2,"bumps":1,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-002","name":"Verify composition by rendering, not by math","confidence":0.75,"status":"active","domain":"visual","scope":"night","created":"2026-10-12","appends":40,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-005","name":"Route logged-in/device-checked sites through the Mac session or API, not the VM browser","confidence":0.4,"status":"retired","domain":"tooling","scope":"night","created":"2026-10-15","appends":2,"changeAppends":2,"bumps":0,"decays":1,"lastAppend":"2026-11-05","silenceNights":35},{"id":"I-006","name":"Pre-write the honest null","confidence":0.6,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-16","appends":45,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-007","name":"Import structure, never domain material","confidence":0.3,"status":"retired","domain":"night-ops","scope":"night","created":"2026-10-16","appends":5,"changeAppends":3,"bumps":0,"decays":2,"lastAppend":"2026-11-13","silenceNights":27},{"id":"I-009","name":"Build constraint machines","confidence":0.9,"status":"evolved","domain":"tooling","scope":"night","created":"2026-10-22","appends":9,"changeAppends":7,"bumps":6,"decays":0,"lastAppend":"2026-11-01","silenceNights":39},{"id":"I-008","name":"Check the test before the code","confidence":0.95,"status":"active","domain":"tooling","scope":"night","created":"2026-10-19","appends":24,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-08","silenceNights":2},{"id":"I-010","name":"Single-source the machinery","confidence":0.75,"status":"active","domain":"tooling","scope":"night","created":"2026-10-23","appends":34,"changeAppends":3,"bumps":3,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-013","name":"A verdict label is not the measurement","confidence":0.95,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-01","appends":31,"changeAppends":11,"bumps":10,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-014","name":"Use the theorem as the test oracle","confidence":0.75,"status":"active","domain":"tooling","scope":"night","created":"2026-11-13","appends":18,"changeAppends":6,"bumps":5,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-015","name":"The cold pass is the load-bearing check","confidence":0.7,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-18","appends":17,"changeAppends":2,"bumps":2,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-016","name":"A range claim needs a named structural reason","confidence":0.8,"status":"active","domain":"night-ops","scope":"night","created":"2026-11-25","appends":7,"changeAppends":4,"bumps":4,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-011","name":"Sweep one parameter, find the knee","confidence":0.85,"status":"active","domain":"tooling","scope":"night","created":"2026-10-24","appends":30,"changeAppends":8,"bumps":7,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-012","name":"Third night on a thread must end it or change the claim","confidence":0.7,"status":"active","domain":"night-ops","scope":"night","created":"2026-10-27","appends":21,"changeAppends":5,"bumps":4,"decays":1,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-017","name":"Name the oracle appeal at the gate","confidence":0.65,"status":"active","domain":"night-ops","scope":"night","created":"2026-12-01","appends":8,"changeAppends":1,"bumps":1,"decays":0,"lastAppend":"2026-12-09","silenceNights":1},{"id":"I-018","name":"Two closure nights make the third owe novelty","confidence":0.6,"status":"active","domain":"night-ops","scope":"night","created":"2026-12-06","appends":3,"changeAppends":0,"bumps":0,"decays":0,"lastAppend":"2026-12-09","silenceNights":1}]};
   var $ = function (id) { return document.getElementById(id); };
+  /* The notes themselves: one slip of paper each, gold if it changed its rule. */
+  var shown = 'all', picked = '', slips = [], t = 0;
+  DATA.rows.slice().sort(function (a, b) { return b.appends - a.appends; }).forEach(function (r, k) {
+    for (var i = 0; i < r.appends; i++) slips.push({ r: r, on: i < r.changeAppends, odd: k % 2 });
+  });
+  function grid(W, H) {
+    var cols = Math.round(Math.sqrt(slips.length * W / H)), rows = Math.ceil(slips.length / cols);
+    return { cols: cols, w: (W - 16) / cols, h: (H - 16) / rows };
+  }
+  var view = Lab.stage($('notes'), function (w) { return w < 560 ? 1.25 : .4764; }, function (ctx, W, H) {
+    Lab.ink(ctx, W, H);
+    var g = grid(W, H), s = Math.min(g.w, g.h);
+    slips.forEach(function (n, i) {
+      var x = 8 + (i % g.cols + .5) * g.w, y = 8 + (Math.floor(i / g.cols) + .5) * g.h;
+      var mine = picked === n.r.id, dim = (shown !== 'all' && n.r.status !== shown) || (picked && !mine);
+      var z = s * (n.on ? .86 : .72) * (mine ? 1.12 : 1);
+      ctx.save(); ctx.translate(x, y); ctx.globalAlpha = dim ? .14 : 1;
+      if (n.on) Lab.glow(ctx, 0, 0, s * 1.25, '255,190,80', .5 + (Lab.reduced ? 0 : .22 * Math.sin(t * 1.8 + i * .7)));
+      ctx.rotate(((i * 37) % 11 - 5) * (n.on ? .035 : .012));
+      var h = z / 2, fold = z * .3;
+      ctx.fillStyle = n.on ? '#ffd47e' : mine ? '#8b93b8' : n.odd ? '#3d4568' : '#333a5a';
+      ctx.beginPath(); ctx.moveTo(-h, -h); ctx.lineTo(h - fold, -h); ctx.lineTo(h, -h + fold); ctx.lineTo(h, h); ctx.lineTo(-h, h); ctx.fill();
+      ctx.fillStyle = n.on ? '#fff0c4' : 'rgba(235,224,204,.16)'; ctx.beginPath(); ctx.moveTo(h - fold, -h); ctx.lineTo(h - fold, -h + fold); ctx.lineTo(h, -h + fold); ctx.fill();
+      ctx.strokeStyle = n.on ? 'rgba(110,64,20,.65)' : 'rgba(235,224,204,.22)'; ctx.lineWidth = Math.max(1, z * .07);
+      [-.02, .2].forEach(function (d) { ctx.beginPath(); ctx.moveTo(-h * .6, d * z); ctx.lineTo(h * .6, d * z); ctx.stroke(); });
+      ctx.restore();
+    });
+  });
+  if (!Lab.reduced) Lab.loop(function (dt) { t += dt; view.redraw(); });
+  function say() {
+    var r = DATA.rows.filter(function (q) { return q.id === picked; })[0];
+    $('one').textContent = r ? r.id + ': ' + r.appends + ' notes, ' + r.changeAppends + ' changed something. Tap it again to let go.' : 'Tap a note to light up every note on the same rule.';
+  }
+  $('notes').addEventListener('click', function (e) {
+    var box = e.currentTarget.getBoundingClientRect(), g = grid(box.width, box.height);
+    var c = Math.floor((e.clientX - box.left - 8) / g.w), n = slips[Math.floor((e.clientY - box.top - 8) / g.h) * g.cols + c];
+    picked = c >= 0 && c < g.cols && n && n.r.id !== picked ? n.r.id : '';
+    say(); view.redraw();
+  });
   function render(status) {
     var rows = filterInstincts(DATA.rows, status);
-    $('rows').innerHTML = rows.slice().sort(function (a, b) { return b.appends - a.appends; }).map(function (r) {
-      var sq = ''; for (var i = 0; i < r.appends; i++) sq += '<i' + (i < r.changeAppends ? ' class="on"' : '') + '></i>';
-      return '<div class="row ' + r.status + '"><code>' + r.id + '</code><div class="sq" role="img" aria-label="' + r.appends + ' notes, ' + r.changeAppends + ' changed something">' + sq + '</div><small>' + r.changeAppends + ' of ' + r.appends + '</small></div>';
-    }).join('');
+    shown = status; picked = ''; say(); view.redraw();
     $('tbody').innerHTML = rows.map(function (r) {
       return '<tr><td>' + [r.id, r.confidence.toFixed(2), r.status, r.appends, r.changeAppends, r.bumps, r.decays, r.lastAppend || '', r.silenceNights + 'n'].join('</td><td>') + '</td></tr>';
     }).join('');

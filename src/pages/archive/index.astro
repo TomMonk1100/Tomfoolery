@@ -6,12 +6,24 @@ import RoadShield from '../../components/RoadShield.astro';
 import { TWEET_TOTAL } from '../../data/roads';
 import { coverColor, getNotebooks, inPile, shortDate } from '../../lib/notebooks';
 import { opening } from '../../lib/notes';
+import { readFileSync } from 'node:fs';
 
 const posts = await getNotebooks();
 const newest = posts[0];
 const yearOf = (date: Date) => date.getUTCFullYear();
 const years = [...new Set(posts.map((post) => yearOf(post.data.date)))];
 const total = TWEET_TOTAL.toLocaleString('en-US');
+
+/* One star for each year of tweets: higher and bigger the more I said. */
+const { yearCounts } = JSON.parse(readFileSync(new URL('../../../public/archive/tweet-starfield.json', import.meta.url), 'utf-8')) as { yearCounts: Record<string, number> };
+const loudest = Math.max(...Object.values(yearCounts));
+const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
+  year,
+  count,
+  x: ((i + 0.5) / all.length) * 100,
+  y: 100 - (count / loudest) * 100,
+  size: 0.5 + Math.sqrt(count / loudest) * 1.5,
+}));
 ---
 
 <Layout
@@ -54,10 +66,24 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
     <a class="stargaze full-bleed" href="/archive/tweets">
       <span class="stargaze__sky" aria-hidden="true"></span>
       <span class="place__edge place__edge--top" aria-hidden="true"></span>
-      <span class="stargaze__words">
-        <strong class="giant--l">{total} tweets, one star each.</strong>
-        <span class="lede">Ten years of them over the lake. Pick a day of the year and that day lights up.</span>
-        <span class="btn btn--yellow">What did I say on this day?</span>
+      <span class="stargaze__in">
+        <span class="stargaze__words">
+          <strong class="giant--l">{total} tweets, one star each.</strong>
+          <span class="lede">Ten years of them over the lake. Pick a day of the year and that day lights up.</span>
+          <span class="btn btn--yellow">What did I say on this day?</span>
+        </span>
+        <span class="decade" aria-hidden="true">
+          <span class="decade__sky">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points={decade.map((d) => `${d.x},${d.y}`).join(' ')} /></svg>
+            {decade.map((d, i) => (
+              <span class="decade__star" style={`--x:${d.x}%;--y:${d.y}%;--size:${d.size.toFixed(2)}rem;--i:${i}`}>
+                <b>{d.count.toLocaleString('en-US')}</b><i></i>
+              </span>
+            ))}
+          </span>
+          <span class="decade__years">{decade.map((d) => <small>’{d.year.slice(2)}</small>)}</span>
+          <span class="decade__note">Tweets in each year</span>
+        </span>
       </span>
       <span class="place__edge" aria-hidden="true"></span>
     </a>
@@ -85,6 +111,10 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
         </div>
         <ul class="pile">
           {posts.map((post, i) => (
+            <Fragment>
+            {(i === 0 || yearOf(post.data.date) !== yearOf(posts[i - 1].data.date)) && (
+              <li class="pile__head" data-book-year={String(yearOf(post.data.date))} aria-hidden="true">{yearOf(post.data.date)}</li>
+            )}
             <li data-book-year={String(yearOf(post.data.date))} data-book={post.id} class:list={[i === 0 && 'is-out']} style={inPile(i)}>
               {/* Many posts share one day. It is shown once; the rest keep it for screen readers. */}
               <a href={`/archive/blog/${post.id}`}>
@@ -92,6 +122,7 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
                 <time class:list={[i > 0 && shortDate(post.data.date) === shortDate(posts[i - 1].data.date) && 'sr-only']} datetime={post.data.date.toISOString().slice(0, 10)}>{shortDate(post.data.date).split(', ')[0]}<span class="pile__comma">,</span> <span class="pile__year">{post.data.date.getUTCFullYear()}</span></time>
               </a>
             </li>
+            </Fragment>
           ))}
         </ul>
       </section>
@@ -171,8 +202,25 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   /* ---- The way up to the stars ---- */
   .stargaze { position: relative; display: block; margin-top: clamp(3.5rem, 7vw, 6rem); overflow: clip; color: #F8EFDD; background: #0A0F2E; }
   .stargaze__sky { position: absolute; inset: 0; background: url("/images/archive/tweet-sky.webp") 0 50% / cover no-repeat; transition: transform 1600ms cubic-bezier(0.2, 0.7, 0.2, 1); }
-  .stargaze__sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 12, 38, 0.2), rgba(8, 12, 38, 0.2) 40%, rgba(8, 12, 38, 0.86) 62%); }
-  .stargaze__words { position: relative; width: min(var(--site-max-w), 100%); min-height: clamp(26rem, 40vw, 38rem); margin-inline: auto; padding: clamp(4rem, 7vw, 6rem) var(--site-pad-x); display: grid; grid-template-columns: minmax(0, 30rem); align-content: center; justify-content: end; gap: 1.1rem; justify-items: start; }
+  .stargaze__sky::after { content: ""; position: absolute; inset: 0; background: rgba(8, 12, 38, 0.74); }
+  .stargaze__in { position: relative; width: min(var(--site-max-w), 100%); min-height: clamp(26rem, 36vw, 34rem); margin-inline: auto; padding: clamp(4rem, 7vw, 6rem) var(--site-pad-x); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); gap: 2rem clamp(2rem, 5vw, 4.5rem); align-items: center; }
+  .stargaze__words { display: grid; gap: 1.1rem; justify-items: start; }
+
+  /* ---- The decade as one constellation ---- */
+  .decade { display: grid; gap: 0.7rem; }
+  .decade__sky { position: relative; display: block; height: clamp(11rem, 20vw, 17rem); margin-top: 1.6rem; }
+  .decade svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .decade polyline { fill: none; stroke: rgba(255, 214, 120, 0.75); stroke-width: 2px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .decade__star { position: absolute; left: var(--x); top: var(--y); }
+  .decade__star i { position: absolute; width: var(--size); height: var(--size); translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #FFFDF2 0 42%, #FFD25E 62%, rgba(255, 190, 90, 0) 72%); box-shadow: 0 0 var(--size) calc(var(--size) / 5) rgba(255, 196, 100, 0.55); animation: decade-twinkle 3.4s calc(var(--i) * -0.7s) ease-in-out infinite; }
+  .decade__star b { position: absolute; bottom: calc(var(--size) / 2 + 0.35rem); translate: -50% 0; font-size: 0.875rem; font-weight: 750; font-variant-numeric: tabular-nums; color: #FFE9B8; text-shadow: 0 0 0.5em #050A20, 0 0 0.3em #050A20; }
+  /* Neighbours this close in height would run their numbers together. */
+  .decade__star:nth-of-type(even) b { bottom: auto; top: calc(var(--size) / 2 + 0.3rem); }
+  .decade__years { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); margin-top: 1.4rem; border-top: 2px solid rgba(248, 239, 221, 0.25); padding-top: 0.45rem; }
+  .decade__years small { font-size: 0.95rem; font-weight: 750; text-align: center; }
+  .decade__note { color: #D3D8F2; font-size: 0.95rem; text-align: center; }
+  @keyframes decade-twinkle { 0%, 100% { scale: 1; } 50% { scale: 0.8; } }
+  @media (prefers-reduced-motion: reduce) { .decade__star i { animation: none; } }
   .stargaze__words strong { font-family: var(--font-giant); font-weight: 400; line-height: 0.96; letter-spacing: -0.012em; text-wrap: balance; }
   .stargaze__words .lede { color: #D3D8F2; }
   .stargaze:hover .stargaze__sky { transform: scale(1.05); }
@@ -186,8 +234,10 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   .notebooks__words { position: sticky; top: 7rem; }
   .notebooks__words p { max-width: 26rem; margin-top: 1rem; font-size: 1.14rem; line-height: 1.5; }
   .notebooks__years { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.4rem; }
+  .notebooks__years small { font-size: 0.875rem; }
   .pile { margin: 0; padding: 0 0 1.4rem; list-style: none; }
   .pile li { padding-right: var(--out); padding-left: var(--in); }
+  .pile .pile__head { display: none; }
   .pile a {
     position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding: 0.3rem 1.2rem 0.3rem var(--tape); color: #FFF9E8; rotate: var(--lean); border-radius: 0.55rem 0.35rem 0.4rem 0.6rem;
     background:
@@ -222,6 +272,10 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   .pile::after { content: ""; display: block; height: 1rem; margin-top: 0.1rem; background: radial-gradient(closest-side, rgba(12, 8, 30, 0.42), transparent); }
 
   @media (max-width: 60rem) {
+    .stargaze__in { grid-template-columns: minmax(0, 1fr); }
+    .decade { grid-row: 1; }
+    .decade__sky { height: 9rem; }
+    .decade__star b { display: none; }
     .desk, .notebooks { grid-template-columns: minmax(0, 1fr); }
     .notebooks__words { position: static; }
     .peek { display: none; }
@@ -230,19 +284,20 @@ const total = TWEET_TOTAL.toLocaleString('en-US');
   @media (max-height: 50rem) { .notebooks__words { position: static; } }
   @media (max-width: 40rem) {
     .stargaze__sky { background-image: url("/images/archive/tweet-sky-m.webp"); background-position: 12% 0; }
-    .stargaze__sky::after { background: linear-gradient(rgba(8, 12, 38, 0.1), rgba(8, 12, 38, 0.86) 45%); }
-    .stargaze__words { padding-top: 13rem; justify-content: stretch; }
+    .stargaze__sky::after { background: rgba(8, 12, 38, 0.72); }
     .reversing { width: 11%; }
     /* A phone lays the books out face up, three across. */
     .pile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem 0.6rem; }
     .pile::after { content: none; }
     .pile li { padding: 0; }
     .pile li[hidden] { display: none; }
+    /* Each year's books sit under its own number, so no cover needs a date. */
+    .pile .pile__head:not([hidden]) { display: flex; grid-column: 1 / -1; align-items: center; gap: 0.8rem; margin-top: 0.6rem; font-family: var(--font-giant); font-size: 1.7rem; line-height: 1; }
+    .pile__head::after { content: ""; flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.25; }
     .pile a { flex-direction: column; justify-content: center; gap: 0.4rem; height: 100%; min-height: 9.4rem; padding: 0.7rem 0.1rem 0.5rem 0.7rem; rotate: calc(var(--lean) * 1.6); border-radius: 0.25rem 0.7rem 0.7rem 0.25rem; background: linear-gradient(#191822, #191822) 0 0 / 0.6rem 100% no-repeat, var(--cover); overflow: hidden; isolation: isolate; }
     .pile a::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 0.6rem; background: #F4ECDB; opacity: 0.34; -webkit-mask: url("/images/desk/marble.webp") 0 0 / 9rem; mask: url("/images/desk/marble.webp") 0 0 / 9rem; }
     .pile__title { align-self: stretch; padding: 0.45rem 0.1rem 0.35rem; font-size: 0.875rem; letter-spacing: -0.02em; text-align: center; text-wrap: wrap; overflow-wrap: break-word; box-shadow: inset 0 0 0 1px rgba(43, 32, 19, 0.6); }
-    .pile__comma { display: none; }
-    .pile time:not(.sr-only) { padding: 0.15rem 0.3rem; color: #2B2013; background: #FBF1D3; border-radius: 0.18rem; font-size: 0.875rem; line-height: 1.2; white-space: nowrap; opacity: 1; }
+    .pile time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
     .pile a:hover, .pile .is-out a { translate: none; }
   }
   /* The narrowest phones: the label laps onto the spine, so long words stay whole. */

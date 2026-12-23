@@ -61,7 +61,7 @@
 <h2>do the sweep yourself</h2>
 <p>Step λ through the eleven values that were actually swept. The readout is the recorded result for that λ — nothing is recomputed in your browser. The sweep is flat, so the readout does not change; that flatness is the finding. The progression the sweep returned is the same cycle-free optimum at every λ, and you can play it.</p>
 <div class="card">
-  <canvas id="voices" role="img" aria-label="Four voices drawn as ribbons, one column per chord" data-stage></canvas>
+  <canvas id="voices" role="img" aria-label="Sixty-six lanterns, one for each tied tune: 28 gold never loop, 17 rose loop in threes, 21 violet loop in fours. Below, the chords of the tune that plays" data-stage></canvas>
   <div class="ctl">
     <button id="prev">less variety</button>
     <input type="range" id="lam" min="0" max="10" step="1" value="0" aria-label="lambda">
@@ -125,7 +125,7 @@ const SWEEP = [
 const VOICING = [[48,60,64,67],[53,60,65,69],[50,62,65,69],[55,62,67,71],[48,64,67,72],[50,62,65,69],[55,62,67,71],[52,64,67,71],[57,64,69,72],[50,65,69,74],[55,67,71,74],[60,67,72,76]];
 const $ = id => document.getElementById(id);
 let idx = 0;
-const ribbons = VoicesView.mount($('voices'), SWEEP[0].labels.map((label, i) => ({ label, notes: VOICING[i] })));
+const ribbons = VoicesView.mount($('voices'), SWEEP[0].labels.map((label, i) => ({ label, notes: VOICING[i] })), { kind: 'novelty' });
 
 // optimum-set distribution chart (title/subtitle live outside the plot)
 const DIST = [
@@ -157,6 +157,7 @@ function show(i) {
   idx = Math.max(0, Math.min(SWEEP.length - 1, i));
   const r = SWEEP[idx];
   $('lam').value = idx;
+  ribbons.push(idx / (SWEEP.length - 1));
   $('lamval').textContent = 'push for variety: ' + r.lambda;
   $('s-coh').textContent = r.coherence;
   $('s-price').textContent = r.price;

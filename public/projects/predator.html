@@ -21,7 +21,7 @@
 <h1>Predator — a hawk hunts the flock</h1>
 <p>Sixty boids on a square torus, following the three rules from the
 <a href="/projects/boids.html">last night's flock</a> — separation,
-alignment, cohesion. At t=500 a hawk enters (the red X): faster than
+alignment, cohesion. At t=500 a hawk enters (the big pale bird): faster than
 any boid, steering for the nearest one, eating whatever comes within
 6 units. At t=1000 it leaves. The boids get a fourth rule,
 <b>evasion</b>: flee anything within 60 units of the hawk. Watch what
@@ -498,7 +498,7 @@ function componentCount(f, link = null) {
   };
   var arm = 'EVADE', seed = 3, hunt = createHunt(seed), paused = false, series = [], marks = [];
   var state = function () { return { boids: hunt.boids, world: PTUNE.WORLD, hawk: hunt.predator, fearR: PTUNE.EVADE_R, marks: marks }; };
-  var views = [FlockView.sky($('cv'), state), FlockView.compass($('compass'), state)];
+  var views = [FlockView.sky($('cv'), state, 1.35), FlockView.compass($('compass'), state)];
   var chart = FlockView.chart($('chart'), function () { return series; }, { span: 1500, shade: [PTUNE.ENTRY_T, PTUNE.EXIT_T, 'hawk hunting'] });
   function fresh() { hunt = createHunt(seed); series = []; marks = []; }
   function advance() {
