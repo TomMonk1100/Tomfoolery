@@ -192,6 +192,8 @@
 /* ---- Smaller windows ---------------------------------------------------------------------------- */
 @media (max-width: 640px) {
   .day--opening { --pane: clamp(33rem, 76svh, 49rem); }
+  /* The street is open sky low down, so the sinking name is gone before it gets there. */
+  .day--opening [data-place="town"] .skyline__words .giant-word :is(b, .o) { opacity: clamp(0, (0.75 - var(--down)) * 8, 1); }
 
   .hour__front { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0.9rem; padding: 0 0.9rem 1.7rem; }
   .board { width: 100%; padding: 0.95em 1.15em 0.95em; font-size: 1.02rem; line-height: 1.3; }
