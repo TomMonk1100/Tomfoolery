@@ -1,0 +1,322 @@
+import { describe, expect, it } from 'vitest';
+import { createCup, CUP_PX, type Cup } from './milk';
+
+/** A pour held on one spot, as the page sends it: sixty calls a second. */
+function hold(cup: Cup, x: number, y: number, seconds: number) {
+  cup.press(x, y);
+  for (let i = 0; i < Math.round(seconds * 60); i++) cup.pourTo(x, y, 1 / 60);
+}
+
+function cut(cup: Cup, x: number, from: number, to: number, pieces: number) {
+  cup.settle(0.6);
+  for (let i = 0; i < pieces; i++) {
+    cup.cutTo(x, from + ((to - from) * i) / pieces, x, from + ((to - from) * (i + 1)) / pieces, 0);
+  }
+}
+
+function heart() {
+  const cup = createCup();
+  hold(cup, 0.5, 0.47, 1.6);
+  cut(cup, 0.5, 0.2, 0.8, 30);
+  return cup;
+}
+
+function picture(cup: Cup) {
+  const out = new Uint8ClampedArray(CUP_PX * CUP_PX * 4);
+  cup.paint(out);
+  return out;
+}
+
+/** Byte for byte. Much quicker than comparing the arrays as objects. */
+const same = (a: Uint8ClampedArray, b: Uint8ClampedArray) => a.length === b.length && a.every((value, i) => value === b[i]);
+
+/** The milk in a cup, sampled on an even lattice. */
+function milk(cup: Cup, side = 96) {
+  const values = new Float64Array(side * side);
+  for (let y = 0; y < side; y++) {
+    for (let x = 0; x < side; x++) values[y * side + x] = cup.foamAt((x + 0.5) / side, (y + 0.5) / side);
+  }
+  return values;
+}
+
+/** Mean difference between two lattices, as a share of the milk in them. */
+function apart(a: Float64Array, b: Float64Array) {
+  let difference = 0;
+  let amount = 0;
+  a.forEach((value, i) => {
+    difference += Math.abs(value - b[i]);
+    amount += (value + b[i]) / 2;
+  });
+  return difference / amount;
+}
+
+/** Where the milk starts and ends going down a column. */
+function span(cup: Cup, x: number) {
+  let top = -1;
+  let bottom = -1;
+  for (let y = 0; y < 1; y += 1 / CUP_PX) {
+    if (cup.foamAt(x, y) > 0.5) {
+      if (top < 0) top = y;
+      bottom = y;
+    }
+  }
+  return { top, bottom };
+}
+
+function width(cup: Cup, y: number) {
+  let cells = 0;
+  for (let x = 0; x < 1; x += 1 / CUP_PX) if (cup.foamAt(x, y) > 0.5) cells++;
+  return cells / CUP_PX;
+}
+
+describe('milk', () => {
+  it('gives the same cup for the same pour', () => {
+    expect(same(picture(heart()), picture(heart()))).toBe(true);
+  });
+
+  it('leaves a small dot for a tap', () => {
+    const cup = createCup();
+    hold(cup, 0.5, 0.5, 0.1);
+    expect(cup.coverage()).toBeGreaterThan(0.005);
+    expect(cup.coverage()).toBeLessThan(0.03);
+  });
+
+  it('grows while held, and stays inside the wall', () => {
+    const cup = createCup();
+    cup.press(0.5, 0.5);
+    let last = 0;
+    for (let second = 0; second < 3; second++) {
+      cup.pourTo(0.5, 0.5, second ? 2 : 1);
+      expect(cup.coverage()).toBeGreaterThan(last);
+      last = cup.coverage();
+    }
+    expect(last).toBeGreaterThan(0.35);
+    expect(last).toBeLessThan(0.85);
+    for (let turn = 0; turn < 90; turn++) {
+      const angle = (turn / 90) * Math.PI * 2;
+      expect(cup.foamAt(0.5 + Math.cos(angle) * 0.49, 0.5 + Math.sin(angle) * 0.49)).toBeLessThan(0.1);
+    }
+  });
+
+  it('cuts a heart with a cleft, a point and two like halves', () => {
+    const cup = heart();
+    const middle = span(cup, 0.5);
+    const lobe = span(cup, 0.43);
+    expect(middle.top - lobe.top).toBeGreaterThan(0.04);
+    expect(middle.bottom).toBeGreaterThan(lobe.bottom + 0.03);
+    expect(width(cup, middle.bottom - 0.03)).toBeLessThan(width(cup, 0.45) * 0.3);
+
+    const values = milk(cup);
+    const mirrored = values.map((_, i) => values[i - (i % 96) + 95 - (i % 96)]);
+    expect(apart(values, mirrored)).toBeLessThan(0.04);
+  });
+
+  it('keeps three presses apart down the middle', () => {
+    const cup = createCup();
+    for (const [y, seconds] of [[0.64, 0.8], [0.5, 0.6], [0.37, 0.45]]) {
+      hold(cup, 0.5, y, seconds);
+      cup.settle(0.4);
+    }
+    const out = picture(cup);
+    // Down the middle: stretches of ivory with something darker between.
+    let tiers = 0;
+    let run = 0;
+    for (let y = 0; y < CUP_PX; y++) {
+      const i = (y * CUP_PX + CUP_PX / 2) * 4;
+      run = out[i + 2] > 190 ? run + 1 : 0;
+      if (run === 8) tiers++;
+    }
+    expect(tiers).toBe(3);
+  });
+
+  it('draws the same stroke however often the hand reports', () => {
+    const coarse = createCup();
+    const fine = createCup();
+    for (const [cup, pieces] of [[coarse, 5], [fine, 60]] as const) {
+      hold(cup, 0.5, 0.47, 1);
+      cut(cup, 0.5, 0.2, 0.8, pieces);
+    }
+    expect(apart(milk(coarse), milk(fine))).toBeLessThan(0.03);
+
+    const slow = createCup();
+    const quick = createCup();
+    for (const [cup, calls] of [[slow, 15], [quick, 60]] as const) {
+      cup.press(0.3, 0.5);
+      for (let i = 1; i <= calls; i++) cup.pourTo(0.3 + (0.4 * i) / calls, 0.5, 1 / calls);
+    }
+    expect(apart(milk(slow), milk(quick))).toBeLessThan(0.03);
+  });
+
+  it('goes back to a snapshot, and carries on the same way', () => {
+    const cup = createCup();
+    hold(cup, 0.5, 0.6, 0.5);
+    const saved = cup.snapshot();
+    const before = picture(cup);
+    hold(cup, 0.45, 0.4, 0.5);
+    const after = picture(cup);
+    cup.restore(saved);
+    expect(same(picture(cup), before)).toBe(true);
+    hold(cup, 0.45, 0.4, 0.5);
+    expect(same(picture(cup), after)).toBe(true);
+    cup.reset();
+    expect(cup.coverage()).toBe(0);
+    expect(same(picture(cup), picture(createCup()))).toBe(true);
+  });
+
+  it('looks the same painted a bit at a time as all at once', () => {
+    const cup = createCup();
+    const kept = new Uint8ClampedArray(CUP_PX * CUP_PX * 4);
+    const check = () => {
+      cup.paint(kept);
+      const whole = picture(cup);
+      let off = 0;
+      for (let i = 0; i < kept.length; i++) if (Math.abs(kept[i] - whole[i]) > 16) off++;
+      expect(off / kept.length).toBeLessThan(0.01);
+    };
+    cup.press(0.5, 0.68);
+    for (let i = 1; i <= 120; i++) {
+      cup.pourTo(0.5 + Math.sin(i / 7) * 0.12, 0.68 - i / 400, 1 / 60);
+      cup.paint(kept);
+    }
+    check();
+    for (let i = 0; i < 30; i++) {
+      cup.cutTo(0.5, 0.2 + i / 50, 0.5, 0.22 + i / 50, 0);
+      cup.paint(kept);
+    }
+    check();
+    cup.reset();
+    check();
+  });
+
+  it('leaves no ring when a wiggle stops just after turning', () => {
+    const cup = createCup();
+    const path = (u: number) => 0.5 + Math.sin(u * 8 * Math.PI) * 0.17 * (1 - u * 0.72);
+    cup.press(0.5, 0.68);
+    for (let i = 1; i <= 108; i++) {
+      const u = (0.6 * i) / 108;
+      cup.pourTo(path(u), 0.68 - u * 0.38, 1 / 60);
+    }
+    // The dot of the newest layer under the spout, which would show as a ring.
+    const { hand, fields } = cup.snapshot() as unknown as { hand: number[]; fields: Float32Array[] };
+    const [x, y, , , layer] = hand;
+    const under = () => {
+      const now = (cup.snapshot() as unknown as { fields: Float32Array[] }).fields[layer];
+      return now[Math.round(y * CUP_PX) * CUP_PX + Math.round(x * CUP_PX)];
+    };
+    expect(fields[layer][Math.round(y * CUP_PX) * CUP_PX + Math.round(x * CUP_PX)]).toBeGreaterThan(0.5);
+    cup.settle(0);
+    expect(under()).toBe(0);
+  });
+
+  it('comes to rest once the hand is off', () => {
+    const cup = createCup();
+    hold(cup, 0.5, 0.5, 1);
+    expect(cup.settle(0.1)).toBe(true);
+    expect(cup.settle(1.5)).toBe(false);
+  });
+
+  it('survives a long scribble', () => {
+    const cup = createCup();
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    let x = 0.5;
+    let y = 0.5;
+    for (let i = 0; i < 90; i++) {
+      const nx = Math.min(1.2, Math.max(-0.2, x + random() * 0.8 - 0.4));
+      const ny = Math.min(1.2, Math.max(-0.2, y + random() * 0.8 - 0.4));
+      if (i % 20 === 0) cup.press(x, y);
+      if (i % 3 === 0) cup.cutTo(x, y, nx, ny, 0.02);
+      else if (i % 5 === 0) cup.etchTo(x, y, nx, ny);
+      else cup.pourTo(nx, ny, 0.05);
+      x = nx;
+      y = ny;
+    }
+    const values = milk(cup);
+    expect(values.every((value) => value >= 0 && value <= 1)).toBe(true);
+    const state = cup.snapshot() as unknown as { fields: Float32Array[] };
+    for (const field of state.fields) expect(field.every(Number.isFinite)).toBe(true);
+    expect(cup.coverage()).toBeLessThan(0.95);
+  });
+});
+
+/** A pool of foam in the middle, at rest. */
+function pool() {
+  const cup = createCup();
+  hold(cup, 0.5, 0.5, 2);
+  while (cup.settle(0.25));
+  return cup;
+}
+
+/** Where the drawing is dark, in cup widths: the middle of it and how much. */
+function drawing(cup: Cup) {
+  const { tiles, values } = cup.inkSnapshot();
+  const across = CUP_PX / 8;
+  let n = 0;
+  let x = 0;
+  let y = 0;
+  let peak = 0;
+  tiles.forEach((tile, t) => {
+    for (let i = 0; i < 64; i++) {
+      const value = values[t * 64 + i];
+      peak = Math.max(peak, value);
+      if (value <= 0.4) continue;
+      n++;
+      x += ((tile % across) * 8 + (i % 8)) / CUP_PX;
+      y += (Math.floor(tile / across) * 8 + Math.floor(i / 8)) / CUP_PX;
+    }
+  });
+  return { n, x: x / n, y: y / n, peak };
+}
+
+describe('toothpick crema', () => {
+  it('sticks to foam and not to crema', () => {
+    const cup = pool();
+    cup.inkTo(0.04, 0.5, 0.1, 0.5, 0.005, 0.005, 1);
+    expect(cup.inkShare()).toBe(0);
+    cup.inkTo(0.45, 0.5, 0.55, 0.5, 0.005, 0.005, 1);
+    expect(cup.inkShare()).toBeGreaterThan(0.0005);
+  });
+
+  it('rides a cut, and is still a dark line afterwards', () => {
+    const cup = pool();
+    cup.inkTo(0.42, 0.45, 0.58, 0.45, 0.0045, 0.0045, 1);
+    const before = drawing(cup);
+    for (let i = 0; i < 30; i++) cup.cutTo(0.5, 0.2 + i / 50, 0.5, 0.22 + i / 50, 0);
+    while (cup.settle(0.25));
+    const after = drawing(cup);
+    expect(after.y).toBeGreaterThan(before.y + 0.01);
+    expect(after.n).toBeGreaterThan(before.n * 0.4);
+    expect(after.peak).toBeGreaterThan(0.8);
+  });
+
+  it('is covered by fresh milk', () => {
+    const cup = pool();
+    cup.inkTo(0.5, 0.5, 0.5, 0.5, 0.01, 0.01, 1);
+    hold(cup, 0.5, 0.5, 0.3);
+    expect(cup.inkShare()).toBe(0);
+  });
+
+  it('goes back on its own, leaving the milk, and in snapshots and reset', () => {
+    const cup = pool();
+    const clean = picture(cup);
+    const none = cup.inkSnapshot();
+    cup.inkTo(0.4, 0.5, 0.6, 0.5, 0.0045, 0.0045, 1);
+    const drawn = picture(cup);
+    const whole = cup.snapshot();
+    expect(same(drawn, clean)).toBe(false);
+
+    const bare = new Uint8ClampedArray(clean.length);
+    cup.paint(bare, false);
+    expect(same(bare, clean)).toBe(true);
+
+    const kept = new Uint8ClampedArray(clean.length);
+    cup.paint(kept);
+    cup.inkRestore(none);
+    cup.paint(kept);
+    expect(same(kept, clean)).toBe(true);
+    cup.restore(whole);
+    expect(same(picture(cup), drawn)).toBe(true);
+    cup.reset();
+    expect(cup.inkShare()).toBe(0);
+  });
+});
