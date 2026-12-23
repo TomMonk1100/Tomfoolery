@@ -10,7 +10,7 @@ import { getCollection } from 'astro:content';
 import { readFileSync } from 'node:fs';
 
 const posts = await getNotebooks();
-/** The notes I wrote for other pages, one loose sheet each. */
+/** The notes I wrote for other pages, one sheet each. */
 const sheets = (await Promise.all([getCollection('now'), getCollection('pokemon'), getCollection('art')])).flat().sort(byNewest);
 const newest = posts[0];
 const yearOf = (date: Date) => date.getUTCFullYear();
@@ -144,7 +144,7 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
 
       <section class="oldnotes" aria-labelledby="oldnotes-heading">
         <h2 id="oldnotes-heading" class="giant--l">Old notes</h2>
-        <p>Loose sheets from around the site. The field slips are in the whole pile.</p>
+        <p>Notes from around the site. The field slips are in the whole pile.</p>
         <a class="btn btn--white" href="/now#old-notes">See the whole pile</a>
         <ul>
           {sheets.map((note, i) => {
@@ -350,7 +350,7 @@ const decade = Object.entries(yearCounts).map(([year, count], i, all) => ({
     .pile li, .pile li.pile__wide { grid-column: span 3; }
   }
 
-  /* ---- Loose sheets: the notes written for other pages ---- */
+  /* ---- The old notes: the ones written for other pages ---- */
   .oldnotes { margin-top: clamp(4rem, 7vw, 6rem); }
   .oldnotes p { margin: 0.8rem 0 1.2rem; font-size: 1.14rem; }
   .oldnotes ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 1.4rem 1.6rem; margin: 2rem 0 0; padding: 0; list-style: none; }
