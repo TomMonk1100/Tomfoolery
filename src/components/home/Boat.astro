@@ -9,7 +9,7 @@ const { href, title, when, color, picture, class: className } = Astro.props;
     <path d="M150 2 92 78h58Z" class="boat__a" /><path d="M150 2 208 78h-58Z" class="boat__b" />
     <path d="M4 62 92 78h116l88-16-62 104H66Z" class="boat__a" /><path d="M296 62 208 78l-20 88h46Z" class="boat__b" /><path d="M4 62 92 78l14 88H66Z" class="boat__c" />
   </svg>
-  {picture && <span class="boat__load"><img src={picture.src} alt={picture.alt} width="480" height="360" decoding="async" /></span>}
+  {picture && <span class="boat__load"><img src={picture.src} alt={picture.alt} width="480" height="360" loading="lazy" decoding="async" /></span>}
   <slot />
   <span class="boat__words"><strong>{title}</strong>{when && <small>{when}</small>}</span>
 </a>

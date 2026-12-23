@@ -522,7 +522,18 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         sign.addEventListener('animationend', () => sign.classList.remove('is-knocked'));
       }
 
+      // --- Sections marked data-far load their pictures as you come near ---
+      let nearObserver: IntersectionObserver | null = null;
+      function setupFar() {
+        nearObserver?.disconnect();
+        nearObserver = new IntersectionObserver((entries) => {
+          for (const { isIntersecting, target } of entries) if (isIntersecting) { target.classList.add('is-near'); nearObserver?.unobserve(target); }
+        }, { rootMargin: '150% 0px' });
+        document.querySelectorAll('[data-far]').forEach((el) => nearObserver!.observe(el));
+      }
+
       function initAll() {
+        setupFar();
         initAtmosphere();
         initFoley();
         setupReveal();

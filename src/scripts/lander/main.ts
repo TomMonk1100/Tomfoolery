@@ -4455,13 +4455,15 @@ export function initLanderGame(root: HTMLElement) {
 
   function loop(t: number) {
     if (loopPaused) { raf = requestAnimationFrame(loop); return; }
+    // The opening scene behind the title only needs thirty frames a second.
+    if (state === 'start' && t - lastT < 30) { raf = requestAnimationFrame(loop); return; }
     const rawFrameMs = Math.max(0, t - lastT);
     // §8.5: the degradation guard needs the UN-clamped frame time — the
     // MAX_FRAME_TIME clamp below exists to stop the physics accumulator
     // from "catching up" in a huge burst after a tab-switch stall, but that
     // same stall is exactly the kind of jank the guard should notice and
     // react to, so it's sampled before clamping.
-    perfGuard.sample(rawFrameMs);
+    if (state !== 'start') perfGuard.sample(rawFrameMs);
 
     let frameDt = rawFrameMs / 1000;
     lastT = t;

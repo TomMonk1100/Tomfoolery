@@ -15,12 +15,12 @@ const BOATS = [
 ];
 ---
 
-<div class="sunset day full-bleed" data-sunset>
+<div class="sunset day full-bleed" data-sunset data-far>
   <span class="sunset__mark" id="golden-hour"></span>
   <div class="sunset__stage" data-sunset-stage data-cue="0.7">
     <Hour name="golden-hour" place="lake" light="dusk" words="Golden hour" lines={['Golden', 'hour']} rounds={[{ kind: 'sun' }]} x={0.1} w={0.8} y={0.487} rise={0.56} yPhone={0.468} risePhone={0.5}>
       <Fragment slot="air">
-        <div class="place__air sunset__sky" aria-hidden="true"><img src="/images/rounds/sun.webp" alt="" width="480" height="480" decoding="sync" /></div>
+        <div class="place__air sunset__sky" aria-hidden="true"><img src="/images/rounds/sun.webp" alt="" width="480" height="480" loading="lazy" decoding="sync" /></div>
         <div class="place__water sunset__path" aria-hidden="true"><i></i></div>
         <canvas class="place__air air" data-flock="far" aria-hidden="true"></canvas>
         <canvas class="place__air air air--near" data-flock="near" aria-hidden="true"></canvas>
@@ -41,7 +41,7 @@ const BOATS = [
       <svg class="sunset__birds" viewBox="0 0 200 90">
         {BIRDS.map(([x, y, s], i) => <g transform={`translate(${x} ${y}) scale(${s})`}><path style={`--i:${i}`} d="M-14-2Q-7-10 0 0Q7-10 14-2Q7-5 0 5Q-7-5-14-2Z" /></g>)}
       </svg>
-      <img src="/images/rounds/sun.webp" alt="" width="480" height="480" decoding="sync" />
+      <img src="/images/rounds/sun.webp" alt="" width="480" height="480" loading="lazy" decoding="sync" />
     </div>
   </div>
 </div>

@@ -497,3 +497,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Pictures well down a page wait until you are a screen or two away. Put
+   data-far on the section; Layout.astro adds .is-near. */
+@media screen and (scripting: enabled) {
+  [data-far]:not(.is-near) :is(*, *::before, *::after) { background-image: none !important; -webkit-mask-image: none !important; mask-image: none !important; }
+}

@@ -42,13 +42,13 @@ const earth = (name: string): Round => ({ kind: 'image', src: `/images/rounds/ea
 const WINDMILL_OUT = 0.16;
 ---
 
-<div class="night day full-bleed" data-night data-scroll>
+<div class="night day full-bleed" data-night data-scroll data-far>
   <span class="night__mark" id="good-old-days"></span>
   <span class="night__mark" id="up-too-late"></span>
   <span class="night__mark night__mark--moon" id="one-more-go"></span>
   <div class="night__stage" data-night-stage>
     <div class="night__stars" aria-hidden="true"><i></i><i></i><i></i></div>
-    <img class="night__earth" data-night-earth src="/images/rounds/earth-texas.webp" alt="" width="480" height="480" decoding="sync" />
+    <img class="night__earth" data-night-earth src="/images/rounds/earth-texas.webp" alt="" width="480" height="480" loading="lazy" decoding="sync" />
 
     <div class="night__ranch" data-cue="0.33">
       <Hour name="up-too-late" place="ranch" light="night" words="Up too late" lines={['Up too', 'late']} rounds={[{ kind: 'lens' }]} x={0.06} w={0.88} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53} shiftPhone={WINDMILL_OUT}>
@@ -59,7 +59,7 @@ const WINDMILL_OUT = 0.16;
           </div>
         </Fragment>
         <Fragment slot="ground">
-          <img class="barn" data-night-barn src="/images/lab/barn-night.webp" alt="" width="1500" height="1160" decoding="sync" />
+          <img class="barn" data-night-barn src="/images/lab/barn-night.webp" alt="" width="1500" height="1160" loading="lazy" decoding="sync" />
           <div class="place__land place__land--grass" aria-hidden="true"></div>
           <span class="place__air night__glow" aria-hidden="true"><i></i></span>
           <button type="button" class="pip" data-pip-poke aria-label="Say hello to Pip"><PipFigure /></button>
@@ -79,7 +79,7 @@ const WINDMILL_OUT = 0.16;
       {flown.map(({ project, wide, tall }, i) => (
         <a class:list={['flown', !tall && 'flown--wide']} href={`/projects/${project.id}/`} aria-label={project.data.title} title={project.data.title}
           style={`--i:${i};--x:${wide[0]};--y:${wide[1]};--d:${wide[2]};${tall ? `--px:${tall[0]};--py:${tall[1]};--pd:${tall[2]}` : ''}`}>
-          <img src={`/images/home/lab-${project.id}.webp`} alt="" width="360" height="360" decoding="sync" />
+          <img src={`/images/home/lab-${project.id}.webp`} alt="" width="360" height="360" loading="lazy" decoding="sync" />
         </a>
       ))}
     </div>
@@ -96,7 +96,7 @@ const WINDMILL_OUT = 0.16;
       <button type="button" class="ship" data-night-ship aria-label="Give the ship a hop" disabled>
         <span class="ship__body">
           <i class="ship__flame"></i>
-          <img src="/images/home/ship.webp" alt="" width="502" height="653" decoding="sync" />
+          <img src="/images/home/ship.webp" alt="" width="502" height="653" loading="lazy" decoding="sync" />
           {/* The cat in the window, mid-wink: drawn over the same spots as the render. */}
           <svg class="ship__wink" viewBox="0 0 502 653" aria-hidden="true">
             <ellipse cx="264.7" cy="281.5" rx="10.2" ry="10.4" fill="#191425" />

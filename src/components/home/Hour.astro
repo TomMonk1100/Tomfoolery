@@ -17,7 +17,7 @@ const { name, light, ...skyline } = Astro.props;
 
 <section class={`hour hour--${name}`} data-hour={name} data-light={light} aria-labelledby={`${name}-title`}>
   <div class="hour__stage">
-    <Skyline {...skyline} light={light} heading={`${name}-title`}>
+    <Skyline {...skyline} lazy light={light} heading={`${name}-title`}>
       <slot name="air" slot="air" />
       <slot name="ground" />
     </Skyline>
