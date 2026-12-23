@@ -42,7 +42,7 @@ import {
 import { AudioEngine } from './audio/sfx';
 import { MusicEngine } from './audio/music';
 import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
-import { drawBase, drawCamp, drawRouteStrip, drawWaypoint } from './render/rescue';
+import { drawBase, drawCamp, drawHomecoming, drawRouteStrip, drawWaypoint } from './render/rescue';
 import { steer } from './autopilot';
 import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
 import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud } from './render/hud';
@@ -963,6 +963,7 @@ export function initLanderGame(root: HTMLElement) {
     windPhase = Math.random() * 10;
     updateCamera(performance.now() / 1000, ship, true);
     introT = 2.4;
+    for (const toast of toasts) toast.t = Math.min(toast.t, 1.6); // old news clears the view
     celebrateT = 0;
     bouncesUsed = 0;
     // §6.1 Noodle piles reset per level (a pile from a prior level's terrain
@@ -1678,14 +1679,11 @@ export function initLanderGame(root: HTMLElement) {
     if (shakeT > 0) shakeT -= frameDt;
     if (phoenixFlashT > 0) phoenixFlashT -= frameDt;
     if (toasts.length) {
-      for (const toast of toasts) toast.t -= frameDt;
+      for (const toast of toasts.slice(0, 2)) toast.t -= frameDt;
       toasts = toasts.filter((x) => x.t > 0);
     }
     if (state !== 'playing') {
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        shockwaves[i].age += frameDt;
-        if (shockwaves[i].age >= shockwaves[i].duration) shockwaves.splice(i, 1);
-      }
+      ageEffects(frameDt);
       if (state === 'levelComplete') {
         simulateParticles(frameDt);
         if (celebrateT > 0) {
@@ -2476,7 +2474,7 @@ export function initLanderGame(root: HTMLElement) {
       if (style.nextStreak >= 2) subParts.push(`${style.nextStreak}× STREAK (${style.streakMult}×)`);
       callouts.push({
         x: ship.x,
-        y: ship.y - 26,
+        y: ship.y - 70, // clear of the crew hopping out
         text: `${style.grade}-RANK · ${style.gradeLabel}! +${payout}✨`,
         subtext: subParts.length ? subParts.join(' · ') : undefined,
         color: gradeCol,
@@ -2497,7 +2495,6 @@ export function initLanderGame(root: HTMLElement) {
       if (style.grade === 'S') {
         touchdownSlowMoT = 0.42;
       }
-      toasts.push({ text: `${style.grade}-RANK +${payout}✨`, t: 2.2 });
 
       // Achievement checks
       unlockAch('ach_first');
@@ -3048,13 +3045,13 @@ export function initLanderGame(root: HTMLElement) {
 
   // --- Global leaderboard screen ---
   async function showLeaderboard() {
-    setOverlay(`<div class="deck deck--wide">
+    setOverlay(`<div class="deck deck--wide deck--hangar">
       <h2>Best flights anywhere</h2>
       <div class="deck__tabs" role="group" aria-label="Difficulty" data-lb-filters>
         ${(['all', 'cadet', 'pilot', 'ace'] as const).map((f) => `
           <button data-lb-filter="${f}" aria-pressed="${f === lbFilter}">${f === 'all' ? 'All' : DIFF_MODS[f].label}</button>`).join('')}
       </div>
-      <div class="deck__rows" data-lb-list><p class="deck__small">Calling mission control…</p></div>
+      <div class="deck__body"><div class="deck__rows" data-lb-list><p class="deck__small">Calling mission control…</p></div></div>
       <button data-action="menu" class="deck__go">Back</button>
     </div>`);
     // Wired directly (not via the overlay's data-action delegate, which only
@@ -3086,13 +3083,13 @@ export function initLanderGame(root: HTMLElement) {
   // --- Achievements screen ---
   function showAchievements() {
     const unlocked = ACHIEVEMENTS.filter((a) => achievements[a.id]).length;
-    setOverlay(`<div class="deck deck--wide">
+    setOverlay(`<div class="deck deck--wide deck--hangar">
       <h2>${unlocked} of ${ACHIEVEMENTS.length} badges</h2>
-      <div class="deck__badges">
+      <div class="deck__body"><div class="deck__badges">
         ${ACHIEVEMENTS.map((a) => achievements[a.id]
           ? `<div><b>${a.icon} ${a.name}</b><small>${a.desc}</small></div>`
           : `<div class="is-locked"><b>${a.name}</b><small>Not yet</small></div>`).join('')}
-      </div>
+      </div></div>
       <button data-action="menu" class="deck__go">Back</button>
     </div>`);
   }
@@ -3289,7 +3286,7 @@ export function initLanderGame(root: HTMLElement) {
         <button data-action="shop">Hangar</button>
       </div>
       <h3>Contracts · ${meta.completedContracts} completed</h3>
-      ${meta.contracts.map(c => `<p>${c.title} · ${c.progress} of ${c.target} · +${c.rewardDust} stardust</p>`).join('')}
+      ${meta.contracts.map(c => `<div class="deck__contract">${c.title}<small>${c.progress} of ${c.target} · +${c.rewardDust} stardust</small></div>`).join('')}
       <button data-action="back-to-menu" class="deck__go">Back</button>
     </section>`);
   }
@@ -3919,6 +3916,9 @@ export function initLanderGame(root: HTMLElement) {
         chassisId: meta.chassis, charmId: meta.charm, rotDir,
       });
       ctx.restore();
+      if (state === 'levelComplete') {
+        drawHomecoming(ctx, terrain, ship.x, reducedMotion ? 9 : 1.15 - Math.max(0, celebrateT), t);
+      }
       // v13 Diegetic flight ring around the lander (velocity vector, glide-slope ring, low-fuel arc, re-entry glow)
       if (state === 'playing' && !dock) {
         drawDiegeticFlightHud(ctx, renderShip, stats, terrain, t, approach, S, textScale, approach.target === nextStop() && !callouts.length);
@@ -4071,7 +4071,7 @@ export function initLanderGame(root: HTMLElement) {
       ctx.stroke();
       ctx.setLineDash([]);
       const spd = approach.landing.totalSpeed;
-      ctx.font = `${Math.round(12 * textScale)}px "Overpass Variable", system-ui, sans-serif`;
+      ctx.font = `${Math.round(14 * textScale)}px "Overpass Variable", system-ui, sans-serif`;
       ctx.textAlign = 'left';
       ctx.fillStyle = spd < approach.limit ? '#74efbf' : '#ff8657';
       ctx.fillText(`${Math.round(spd)} u/s`, ship.x + 14 * S, ship.y);
@@ -4160,7 +4160,7 @@ export function initLanderGame(root: HTMLElement) {
       vg.addColorStop(1, 'rgba(123, 167, 199, 0.16)');
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, width, height);
-      ctx.font = `${Math.max(11, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
+      ctx.font = `${Math.max(14, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
       ctx.textAlign = 'right';
       ctx.fillStyle = 'rgba(123, 167, 199, 0.9)';
       ctx.fillText('⌛ chrono', width - 12, height - (hasTouchControls ? 116 : 12));
@@ -4170,7 +4170,7 @@ export function initLanderGame(root: HTMLElement) {
     // §7 Valkyrie Autopilot OSD text (screen-space, clear of .flight-panel)
     if (valkyrieActive) {
       ctx.save();
-      ctx.font = `${Math.max(11, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
+      ctx.font = `${Math.max(14, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(94, 214, 214, 0.9)';
       ctx.fillText('🤖 autopilot engaged', width / 2, 122);
@@ -4184,7 +4184,7 @@ export function initLanderGame(root: HTMLElement) {
       if (mag > 1.5) {
         const arrows = (w > 0 ? '→' : '←').repeat(Math.min(3, Math.max(1, Math.round(mag / 12))));
         ctx.save();
-        ctx.font = `${Math.max(11, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
+        ctx.font = `${Math.max(14, Math.round(width / 68))}px "Overpass Variable", system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(185,164,128,0.85)';
         ctx.fillText(`wind ${arrows}`, width / 2, 104);
@@ -4210,7 +4210,7 @@ export function initLanderGame(root: HTMLElement) {
 
       if (tags.length) {
         ctx.textAlign = 'left';
-        ctx.font = `600 10px "Overpass Variable", system-ui, sans-serif`;
+        ctx.font = `600 14px "Overpass Variable", system-ui, sans-serif`;
         const tagLine = tags.join(' · ');
         const tw = ctx.measureText(tagLine).width + 16;
         ctx.fillStyle = 'rgba(12, 18, 36, 0.78)';
@@ -4218,14 +4218,14 @@ export function initLanderGame(root: HTMLElement) {
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (typeof (ctx as any).roundRect === 'function') {
-          (ctx as any).roundRect(14, 96, tw, 20, 6);
+          (ctx as any).roundRect(14, 96, tw, 24, 6);
         } else {
-          ctx.rect(14, 96, tw, 20);
+          ctx.rect(14, 96, tw, 24);
         }
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = '#FFD470';
-        ctx.fillText(tagLine, 22, 109);
+        ctx.fillText(tagLine, 22, 113);
       }
 
       ctx.restore();
@@ -4273,28 +4273,33 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
-    // Toast queue (achievements, stardust payouts) — drawn unshaken, top center below .flight-panel
-    toasts.slice(0, 4).forEach((toast, i) => {
-      const alpha = Math.min(1, toast.t / 0.5) * Math.min(1, (4.4 - toast.t) * 2.4);
+    // Toast queue (achievements, stardust payouts) — drawn unshaken, top center
+    // below .flight-panel. Long ones wrap rather than shrink.
+    let toastY = height < 360 ? height - 96 : 134;
+    for (const toast of toasts.slice(0, 2)) {
+      const alpha = Math.min(1, toast.t / 0.5) * Math.min(1, (4.8 - toast.t) * 2.4 + 0.2);
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.95;
-      ctx.font = `${Math.max(12, Math.round(width / 60))}px "Overpass Variable", system-ui, sans-serif`;
+      ctx.font = '600 14px "Overpass Variable", system-ui, sans-serif';
       ctx.textAlign = 'center';
-      let tw = ctx.measureText(toast.text).width;
-      if (tw > width - 40) { // long contract names on a phone
-        ctx.font = `${Math.floor(12 * (width - 40) / tw)}px "Overpass Variable", system-ui, sans-serif`;
-        tw = ctx.measureText(toast.text).width;
+      const lines = [''];
+      for (const word of toast.text.split(' ')) {
+        const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+        if (lines[lines.length - 1] && ctx.measureText(next).width > width - 48) lines.push(word);
+        else lines[lines.length - 1] = next;
       }
-      const ty = (height < 360 ? height - 64 : 134) + i * (Math.max(12, Math.round(width / 60)) + 16);
+      const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
+      const boxH = lines.length * 18 + 8;
       ctx.fillStyle = 'rgba(23, 16, 9, 0.85)';
-      ctx.fillRect(width / 2 - tw / 2 - 12, ty - 15, tw + 24, 24);
+      ctx.fillRect(width / 2 - tw / 2 - 12, toastY - 17, tw + 24, boxH);
       ctx.strokeStyle = 'rgba(217, 164, 65, 0.5)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(width / 2 - tw / 2 - 12, ty - 15, tw + 24, 24);
+      ctx.strokeRect(width / 2 - tw / 2 - 12, toastY - 17, tw + 24, boxH);
       ctx.fillStyle = '#F4EBDA';
-      ctx.fillText(toast.text, width / 2, ty + 2);
+      lines.forEach((l, i) => ctx.fillText(l, width / 2, toastY + 1 + i * 18));
       ctx.restore();
-    });
+      toastY += boxH + 8;
+    }
 
     // v12 Commit 1: vignette — LAST draw call, screen-space, one drawImage.
     if (vignetteCanvas) ctx.drawImage(vignetteCanvas, 0, 0);

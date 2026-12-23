@@ -54,7 +54,7 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
     </MoonSlider>
 
     <div class="site-container">
-      <p class="lede otd__how">Every star up there is one of my tweets, {total} in all. The bright ones are from this day of the year. Drag the moon, or point at any star to read it.</p>
+      <p class="lede otd__how">Every star up there is one of my tweets, {total} in all. The bright ones are from this day of the year. Drag the moon, or <span class="by-mouse">point at</span><span class="by-finger">tap</span> any star to read it.</p>
 
       <noscript><p class="lede">The stars and the tweets need JavaScript to load. <a class="link" href="/archive">The old blog posts</a> do not.</p></noscript>
     </div>
@@ -133,6 +133,14 @@ const STARTS = [1, 32, 61, 92, 122, 153, 183, 214, 245, 275, 306, 336];
   /* Without scripts it is a bare strip of table under the footer's torn edge. */
   @media (scripting: none) { .otd__table .site-container { display: none; } }
   .otd__list { min-height: 16rem; }
+  .by-finger { display: none; }
+  @media (pointer: coarse) { .by-mouse { display: none; } .by-finger { display: inline; } }
+  /* On a phone a busy year starts with three slips and a sign for the rest. */
+  .otd__list :global(.year__more) { display: none; }
+  @media (max-width: 640px) {
+    .otd__list :global(.year__more) { display: inline-flex; justify-self: start; }
+    .otd__list :global(.year.is-folded .tweet:nth-child(n + 4)) { display: none; }
+  }
   /* Only a slow load dims the table. A quick one just changes. */
   .otd__list[aria-busy="true"] { opacity: 0.55; transition: opacity 160ms ease 350ms; }
 

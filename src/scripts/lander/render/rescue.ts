@@ -214,6 +214,23 @@ export function drawBase(c: Ctx, terrain: Terrain, t: number, reducedMotion: boo
   c.restore();
 }
 
+/** After a safe landing at base: everyone aboard hops out and heads for the
+ *  domes. `since` is seconds since touchdown. */
+export function drawHomecoming(c: Ctx, terrain: Terrain, shipX: number, since: number, t: number): void {
+  const { pad } = terrain;
+  terrain.camps.filter((camp) => camp.status === 'aboard').forEach((camp, i) => {
+    const u = Math.min(1, Math.max(0, (since - 0.12 - i * 0.14) / 0.7));
+    if (u <= 0) return;
+    const to = pad.xEnd + 6 - i * 19;
+    const x = shipX + (to - shipX) * u;
+    c.save();
+    c.translate(x, pad.y - 1);
+    c.scale(u < 1 && to < shipX ? -1 : 1, 1);
+    drawCrew(c, camp.crew.kind, t + i * 0.4, u >= 1, u < 1);
+    c.restore();
+  });
+}
+
 /** The start and home flags on the strip, camps as dots, and the ship. */
 export function drawRouteStrip(
   c: Ctx, terrain: Terrain, ship: { x: number; y: number }, view: { width: number; top: number }, t: number
@@ -259,7 +276,7 @@ export function drawWaypoint(
 ): void {
   const x = dir > 0 ? view.width - 14 : 14;
   c.save();
-  c.font = '700 12px "Overpass Variable", system-ui, sans-serif';
+  c.font = '700 14px "Overpass Variable", system-ui, sans-serif';
   c.textBaseline = 'middle';
   c.textAlign = dir > 0 ? 'right' : 'left';
   const text = `${label} ${Math.round(distance / 10)}m`;

@@ -81,10 +81,15 @@ export function setupConstellation(): void {
 
   function computeAnchors() {
     const cx = W / 2;
-    const cy = H * (W < 700 ? 0.46 : 0.44);
-    const rx = W < 700 ? W * 0.26 : W * 0.35;
-    const ry = H * (W < 700 ? 0.36 : 0.27);
+    const cy = H * 0.44;
+    const rx = W * 0.35;
+    const ry = H * 0.27;
     wingOrder.forEach((id, idx) => {
+      /* A narrow sky zigzags down, so no two benches sit side by side. */
+      if (W < 700) {
+        anchors.set(id, { x: W * (idx % 2 ? 0.66 : 0.34), y: H * (0.11 + (idx * 0.78) / Math.max(1, wingOrder.length - 1)) });
+        return;
+      }
       const a = (idx / Math.max(1, wingOrder.length)) * Math.PI * 2 - Math.PI / 2;
       anchors.set(id, { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
     });
@@ -97,7 +102,7 @@ export function setupConstellation(): void {
     }
     const rect = canvas.getBoundingClientRect();
     W = Math.max(200, Math.round(rect.width || 900));
-    H = Math.round(W < 700 ? W * 1.55 : Math.max(480, Math.min(760, W * 0.47)));
+    H = Math.round(W < 700 ? W * 1.9 : Math.max(480, Math.min(760, W * 0.47)));
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
