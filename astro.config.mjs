@@ -12,7 +12,8 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://tommuncie.com',
   integrations: [
-    sitemap(),
+    // Porchlight is meant to be stumbled on, so it stays off the map.
+    sitemap({ filter: (page) => !page.includes('/porchlight') }),
   ],
   vite: {
     plugins: [tailwindcss()]

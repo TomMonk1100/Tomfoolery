@@ -16,6 +16,7 @@ Read only the row that matches the task.
 | How anything looks, or any words on the site | `DESIGN.md` |
 | The homepage drive or the Sky Window | `docs/sky-window.md` |
 | Moon Lander (`/game`) | `docs/moon-lander.md` |
+| Porchlight (`/porchlight`, hidden) | `docs/porchlight.md` |
 | Anything in `/projects` | `docs/pips-laboratory.md` |
 | The site's own 3D and painted artwork | `assets/studio/README.md` |
 | Hosting, redirects, caching, the APIs, the domain | `docs/hosting.md` |

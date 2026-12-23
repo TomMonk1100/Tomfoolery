@@ -57,6 +57,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
         <button type="button" data-foley-toggle aria-pressed="false" title="Let things on the site make small sounds">Sound: off</button>
       </nav>
     </div>
+    <a href="/porchlight" class="downtown__lamp" aria-label="A porch light someone left on"></a>
   </div>
 </footer>
 
@@ -240,6 +241,11 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
   .downtown__curb-row [data-colophon-note]:not([hidden]) { display: inline-block; margin-left: 0.6rem; padding: 0.5rem 0.85rem 0.45rem; color: #2A2320; background: #FFE57A; font-family: var(--font-hand); font-size: 1.05rem; line-height: 1.3; rotate: -1.6deg; box-shadow: 0 0.35rem 0.7rem rgba(0, 0, 0, 0.45); }
   .downtown__curb-row [data-colophon-note]:global(.is-popped) { animation: slap 340ms cubic-bezier(0.34, 1.6, 0.5, 1); }
   @keyframes slap { from { opacity: 0; scale: 1.25; rotate: 5deg; } }
+  /* Somebody lives here. The road signs don't mention it, so neither does anything else. */
+  .downtown__lamp { position: absolute; right: 0.4rem; bottom: 0; width: 2.75rem; height: 1.5rem; display: grid; place-items: center; }
+  .downtown__lamp::before { content: ""; width: 4px; height: 5px; border-radius: 50% 50% 1px 1px; background: #FFC27A; opacity: 0.4; transition: opacity 400ms, box-shadow 400ms; }
+  .downtown__lamp:hover::before, .downtown__lamp:focus-visible::before { opacity: 1; box-shadow: 0 0 10px 4px rgba(255, 176, 92, 0.55); }
+  .downtown__lamp:focus-visible { outline-color: var(--sign-yellow); }
   .downtown__curb-row :focus-visible { outline-color: var(--sign-yellow); }
 
   @media (max-width: 640px) {
