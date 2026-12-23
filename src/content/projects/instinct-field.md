@@ -11,7 +11,7 @@ guide:
   idea: "Each river of light is a lesson. It gains confidence when it proves useful, fades when it is ignored, and drops out when it keeps being wrong."
   try:
     - "Press Replay and follow one lesson across the nights."
-    - "Press \"Extreme: contradiction storm\" and see what survives."
+    - "Press \"Try a storm of doubts\" and see what survives."
   notice: "The orange cross. That is where a lesson was wrong too often and got let go."
 ---
 

@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -21,7 +21,7 @@
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -48,9 +48,9 @@
 <p>This demo glides continuously instead of stepping in semitones (Shepard's originals stepped; the envelope trick is the same). Eight sine partials (a partial is one of the stacked tones that make the sound), exactly one octave apart, all glide up together. The bell envelope, centred on 440 Hz, does not move: it is why the middle stairs stay the brightest. A partial climbing toward the top fades out; a new one fades in at the bottom. After 24 seconds each partial has climbed exactly one octave, and the set of frequencies and gains is <b>exactly</b> the set it started with. That return is not a slogan: my automated check proves the list of frequencies and gains at the end of a cycle is exactly the list at the start. The sound does not really rise. It circles, and your pitch sense follows the circle.</p>
 <div class="card">
   <div class="ctl">
-    <button id="sPlay">▶ play endless rise</button>
-    <button id="sDir">switch to endless fall</button>
-    <button id="sStop">■ stop</button>
+    <button id="sPlay">▶ Play endless rise</button>
+    <button id="sDir">Switch to endless fall</button>
+    <button id="sStop">■ Stop</button>
   </div>
   <canvas id="shepCanvas" width="860" height="260" data-stage></canvas>
   <div class="ro" id="sRead">One turn of the stairs is one octave. The brighter the lantern, the louder that note.</div>
@@ -60,11 +60,11 @@
 <p>Play a harmonic complex tone — a fundamental plus its whole-number multiples — and you hear one pitch: the fundamental. Now remove the fundamental and keep the multiples. In 1940 J. F. Schouten showed that cancelling the fundamental of a pitched tone did not change its pitch, and he named the surviving pitch the <i>residue</i>. His experiments also showed the missing fundamental is not being re-created inside the ear by distortion in any appreciable amount; he pointed at the periodicity of the waveform instead. That fits the arithmetic: 200, 300, 400, 500 and 600 Hz are harmonics 2–6 of 100 Hz, their greatest common divisor is still 100, and the summed wave still repeats 100 times a second — even though nothing in it vibrates at 100 Hz.</p>
 <div class="card">
   <div class="ctl">
-    <button id="mWith">▶ play WITH fundamental (100 Hz present)</button>
-    <button id="mWithout">▶ play WITHOUT fundamental (no 100 Hz component)</button>
-    <button id="mStop">■ stop</button>
+    <button id="mWith">▶ Play with the low note (100 Hz)</button>
+    <button id="mWithout">▶ Play without the low note</button>
+    <button id="mStop">■ Stop</button>
   </div>
-  <div class="ro" id="mRead">both versions are built to be heard at the same pitch — 100 Hz. only the first one contains any 100 Hz.</div>
+  <div class="ro" id="mRead">Both should sound like the same note, 100 Hz. Only the first one really has it.</div>
 </div>
 <table>
   <tr><th class="l">version</th><th class="l">frequencies actually played (Hz)</th><th>component at 100 Hz?</th><th>waveform repeats</th></tr>
@@ -77,11 +77,11 @@
 <p><b>You must use headphones for this one — speakers will not work.</b> Gerald Oster's 1973 <i>Scientific American</i> article "Auditory beats in the brain" describes what happens when tones of different frequency are presented separately to each ear: a slow modulation — a binaural beat — is perceived. Ordinary beats, heard when two tones mix in the air, pulse at the difference between the two frequencies. Binaural beats are different in kind: each ear receives one steady pure tone, nothing pulses in either channel, and the pulsing is perceived as a consequence of the two signals being combined in the brain. Oster notes binaural beats need low carrier tones — best perceived around 440 Hz, less distinct above that, and gone above about 1,000 Hz — which is why this demo's base tone is 400 Hz.</p>
 <div class="card">
   <div class="ctl">
-    <button id="bPlay">▶ play binaural beat</button>
-    <button id="bStop">■ stop</button>
+    <button id="bPlay">▶ Play the two-ear beat</button>
+    <button id="bStop">■ Stop</button>
     <label>difference Δ <input type="range" id="bDelta" min="1" max="30" step="1" value="6"> <span id="bDeltaVal">6 Hz</span></label>
   </div>
-  <div class="ro" id="bRead">left ear 400 Hz · right ear 406 Hz · perceived beat 6 Hz. the beat is perceived only — neither channel contains it.</div>
+  <div class="ro" id="bRead">Left ear 400 Hz · right ear 406 Hz · you hear a beat of 6 Hz. Your head makes it. Neither ear gets it.</div>
 </div>
 <p>What this page claims about binaural beats is only that: a beat at the difference frequency is perceived. Full stop. See the notes for what is deliberately not claimed.</p>
 
@@ -208,8 +208,8 @@ $('sPlay').addEventListener('click', sPlayFn);
 $('sStop').addEventListener('click', sStopFn);
 $('sDir').addEventListener('click', () => {
   sDir = -sDir;
-  $('sDir').textContent = sDir > 0 ? 'switch to endless fall' : 'switch to endless rise';
-  $('sPlay').textContent = sDir > 0 ? '▶ play endless rise' : '▶ play endless fall';
+  $('sDir').textContent = sDir > 0 ? 'Switch to endless fall' : 'Switch to endless rise';
+  $('sPlay').textContent = sDir > 0 ? '▶ Play endless rise' : '▶ Play endless fall';
   if (sVoices) sPlayFn();
 });
 drawShepard(0);
@@ -227,7 +227,7 @@ function mPlay(include) {
 }
 $('mWith').addEventListener('click', () => mPlay(true));
 $('mWithout').addEventListener('click', () => mPlay(false));
-$('mStop').addEventListener('click', () => { mStopFn(); $('mRead').textContent = 'stopped.'; });
+$('mStop').addEventListener('click', () => { mStopFn(); $('mRead').textContent = 'Stopped.'; });
 
 // --- Binaural beats ---
 let bVoices = null;
@@ -236,7 +236,7 @@ function bUpdate() {
   const d = +$('bDelta').value;
   const pair = binauralPair(TUNE.binaural.baseHz, d);
   $('bDeltaVal').textContent = d + ' Hz';
-  $('bRead').textContent = 'left ear ' + pair.leftHz + ' Hz · right ear ' + pair.rightHz + ' Hz · perceived beat ' + pair.beatHz + ' Hz. the beat is perceived only — neither channel contains it.';
+  $('bRead').textContent = 'Left ear ' + pair.leftHz + ' Hz · right ear ' + pair.rightHz + ' Hz · you hear a beat of ' + pair.beatHz + ' Hz. Your head makes it. Neither ear gets it.';
   if (bVoices) { bVoices[0].osc.frequency.value = pair.leftHz; bVoices[1].osc.frequency.value = pair.rightHz; }
   return pair;
 }
@@ -246,7 +246,7 @@ function bPlayFn() {
   bVoices = [makeVoice(pair.leftHz, 0.15, -1), makeVoice(pair.rightHz, 0.15, 1)];
 }
 $('bPlay').addEventListener('click', bPlayFn);
-$('bStop').addEventListener('click', () => { bStopFn(); $('bRead').textContent = 'stopped. headphones on, then play.'; });
+$('bStop').addEventListener('click', () => { bStopFn(); $('bRead').textContent = 'Stopped. Headphones on, then play.'; });
 $('bDelta').addEventListener('input', bUpdate);
 bUpdate();
 </script>

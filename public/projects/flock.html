@@ -8,13 +8,13 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .dial { border: 1.5px solid rgba(125,207,255,.55); border-radius: 12px; background: rgba(125,207,255,.06); padding: 18px 22px 14px; margin: 18px 0 8px; }
   .dial label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
   .dial input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: #7dcfff; }
-  .ticks { display: flex; justify-content: space-between; color: #787c99; font-size: 12px; }
+  .ticks { display: flex; justify-content: space-between; color: #a8b0c2; font-size: 12px; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
   .card canvas { width: 100%; height: auto; display: block; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; }
@@ -22,7 +22,7 @@
   .ctl button { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 4px 10px; font-family: monospace; font-size: 12px; cursor: pointer; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
@@ -64,7 +64,7 @@
     <canvas id="cv" width="840" height="480" class="is-square" data-stage></canvas>
     <div class="ctl">
       <button id="pauseBtn">Pause</button>
-      <button id="seedBtn">Reseed</button>
+      <button id="seedBtn">New flock</button>
       <span class="ro" id="ro-live" style="margin-top:0;"></span>
     </div>
   </div>
@@ -97,22 +97,22 @@
   <svg viewBox="0 0 880 320" width="100%" role="img" aria-label="Measured order parameter versus noise">
 <rect width="880" height="320" fill="#0f1017"/>
 <line x1="60" y1="280" x2="850" y2="280" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="284" font-size="11" text-anchor="end" fill="#787c99">0.00</text>
+<text x="52" y="284" font-size="11" text-anchor="end" fill="#a8b0c2">0.00</text>
 <line x1="60" y1="215" x2="850" y2="215" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="219" font-size="11" text-anchor="end" fill="#787c99">0.25</text>
+<text x="52" y="219" font-size="11" text-anchor="end" fill="#a8b0c2">0.25</text>
 <line x1="60" y1="150" x2="850" y2="150" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="154" font-size="11" text-anchor="end" fill="#787c99">0.50</text>
+<text x="52" y="154" font-size="11" text-anchor="end" fill="#a8b0c2">0.50</text>
 <line x1="60" y1="85" x2="850" y2="85" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="89" font-size="11" text-anchor="end" fill="#787c99">0.75</text>
+<text x="52" y="89" font-size="11" text-anchor="end" fill="#a8b0c2">0.75</text>
 <line x1="60" y1="20" x2="850" y2="20" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="24" font-size="11" text-anchor="end" fill="#787c99">1.00</text>
-<text x="60" y="300" font-size="11" text-anchor="middle" fill="#787c99">0</text>
-<text x="185.3968253968254" y="300" font-size="11" text-anchor="middle" fill="#787c99">1</text>
-<text x="310.7936507936508" y="300" font-size="11" text-anchor="middle" fill="#787c99">2</text>
-<text x="436.1904761904762" y="300" font-size="11" text-anchor="middle" fill="#787c99">3</text>
-<text x="561.5873015873016" y="300" font-size="11" text-anchor="middle" fill="#787c99">4</text>
-<text x="686.984126984127" y="300" font-size="11" text-anchor="middle" fill="#787c99">5</text>
-<text x="812.3809523809524" y="300" font-size="11" text-anchor="middle" fill="#787c99">6</text>
+<text x="52" y="24" font-size="11" text-anchor="end" fill="#a8b0c2">1.00</text>
+<text x="60" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">0</text>
+<text x="185.3968253968254" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">1</text>
+<text x="310.7936507936508" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">2</text>
+<text x="436.1904761904762" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">3</text>
+<text x="561.5873015873016" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">4</text>
+<text x="686.984126984127" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">5</text>
+<text x="812.3809523809524" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">6</text>
 <line x1="60" y1="150" x2="850" y2="150" stroke="#f7768e" stroke-dasharray="5 4"/>
 <text x="846" y="144" font-size="11" text-anchor="end" fill="#f7768e">phi = 0.5</text>
 <line x1="266.6539682539683" y1="20" x2="266.6539682539683" y2="280" stroke="#e0af68" stroke-dasharray="5 4"/>
@@ -176,8 +176,8 @@
 <circle cx="737.1" cy="266.2" r="3" fill="#7dcfff"/>
 <circle cx="774.8" cy="266.5" r="3" fill="#7dcfff"/>
 <circle cx="812.4" cy="266.5" r="3" fill="#7dcfff"/>
-<text x="455" y="318" font-size="12" text-anchor="middle" fill="#787c99">noise eta (radians)</text>
-<text x="14" y="150" font-size="12" text-anchor="middle" fill="#787c99" transform="rotate(-90 14 150)">order phi</text>
+<text x="455" y="318" font-size="12" text-anchor="middle" fill="#a8b0c2">noise eta (radians)</text>
+<text x="14" y="150" font-size="12" text-anchor="middle" fill="#a8b0c2" transform="rotate(-90 14 150)">order phi</text>
 </svg>
 
   <table>

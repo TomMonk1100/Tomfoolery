@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -25,7 +25,7 @@
   canvas { max-width: 100%; height: auto; display: block; margin: 10px auto 4px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -47,13 +47,13 @@
 
 <div class="card">
   <div class="ctl">
-    <label>temperature <input type="range" id="temp" min="-30" max="0" step="0.5" value="-15"> <span id="tempv">−15.0 °C</span></label>
-    <label>dampness of the air <input type="range" id="hum" min="0" max="100" step="1" value="90"> <span id="humv">high (0.90)</span></label>
+    <label>Temperature <input type="range" id="temp" min="-30" max="0" step="0.5" value="-15"> <span id="tempv">−15.0 °C</span></label>
+    <label>Dampness of the air <input type="range" id="hum" min="0" max="100" step="1" value="90"> <span id="humv">high (0.90)</span></label>
   </div>
   <div class="ctl">
-    <label>crystal no. <input type="text" id="seed" value="7" maxlength="8" inputmode="numeric"></label>
-    <button id="regrow">grow it again</button>
-    <button id="randseed" class="pip-primary">another crystal</button>
+    <label>Crystal number <input type="text" id="seed" value="7" maxlength="8" inputmode="numeric"></label>
+    <button id="regrow">Grow it again</button>
+    <button id="randseed" class="pip-primary">Another crystal</button>
   </div>
   <div class="ro" id="ro"></div>
   <p class="warn" style="font-size:13px;line-height:1.6;">A stylised growth visual informed by the real Nakaya diagram — the diagram is the science; the growing crystal is an illustration of its regimes, not a physics simulation.</p>

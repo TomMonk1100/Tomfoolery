@@ -7,6 +7,7 @@
                                      called again whenever the size changes.
                                      Returns { redraw, refit }; refit when
                                      the ratio itself has changed.
+     Lab.sheet(canvas, redraw)       the same for a chart that draws itself.
      Lab.loop(step)                  step(dt, now) each frame, skipped while the
                                      tab is hidden. Returns { stop }.
      Lab.reduced                     true when the visitor asked for less motion.
@@ -30,7 +31,7 @@
     gold: '#e4a853', cyan: '#7dcfff', green: '#9ece6a',
     pink: '#f7768e', purple: '#bb9af7', orange: '#ff9e64',
   };
-  const font = (px, weight) => (weight || 500) + ' ' + px + 'px "Inter Variable", system-ui, sans-serif';
+  const font = (px, weight) => (weight || 500) + ' ' + Math.max(13, px) + 'px "Inter Variable", system-ui, sans-serif';
 
   function stage(canvas, ratio, draw) {
     const ctx = canvas.getContext('2d');
@@ -56,6 +57,25 @@
     fit();
     new ResizeObserver(fit).observe(canvas);
     return { redraw, refit: () => { W = 0; fit(); }, get W() { return W; }, get H() { return H; } };
+  }
+
+  /* A chart drawn by hand: call at the top of the drawing function. The canvas
+     is re-sized to the width it is shown at, so its words stay full size on a
+     phone. Returns { ctx, W, H } in CSS pixels. height(w) is optional. */
+  function sheet(cv, redraw, height) {
+    if (!cv.labSheet) {
+      cv.labSheet = { ratio: cv.height / cv.width, w: 0 };
+      new ResizeObserver(() => { const w = Math.round(cv.clientWidth); if (w && w !== cv.labSheet.w) redraw(); }).observe(cv);
+    }
+    const shown = Math.round(cv.clientWidth), W = shown || cv.labSheet.w || 640;
+    const H = Math.round(height ? height(W) : Math.max(250, W * cv.labSheet.ratio));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.labSheet.w = shown;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = '100%'; cv.style.height = 'auto';
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, W, H };
   }
 
   function loop(step) {
@@ -160,7 +180,7 @@
 
   function label(ctx, text, x, y, o) {
     o = o || {}; ctx.save();
-    ctx.font = font(o.size || 13, o.weight || 600); ctx.textAlign = o.align || 'left';
+    ctx.font = font(o.size || 14, o.weight || 600); ctx.textAlign = o.align || 'left';
     ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,12,20,.78)';
     ctx.strokeText(text, x, y); ctx.fillStyle = o.color || c.ink; ctx.fillText(text, x, y); ctx.restore();
   }
@@ -188,7 +208,7 @@
 
   window.Lab = {
     wide, ramp, rampRGB, ink, meadow, glow, label, domino, seeded,
-    c, font, stage, loop, seg,
+    c, font, stage, sheet, loop, seg,
     reduced: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   };
 })();

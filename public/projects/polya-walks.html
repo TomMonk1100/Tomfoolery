@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -21,7 +21,7 @@
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
@@ -58,9 +58,9 @@
       <button id="dim1">1D</button><button id="dim2" class="on">2D</button><button id="dim3">3D</button>
       <button id="playBtn">Pause</button>
       <button id="resetBtn">Reset</button>
-      <label>speed <input id="speedSlider" type="range" min="1" max="64" step="1" value="8"> <span id="speedVal">8 steps/frame</span></label>
+      <label>Speed <input id="speedSlider" type="range" min="1" max="64" step="1" value="8"> <span id="speedVal">8 steps a frame</span></label>
     </div>
-    <div class="ro">step <span id="stepVal">0</span> of 4,096 · live sample: <span id="homeVal">–</span></div>
+    <div class="ro">Step <span id="stepVal">0</span> of 4,096 · walkers: <span id="homeVal">–</span></div>
   </div>
 
   <h2>What the sweep measured (simulation results, horizon stated)</h2>
@@ -307,7 +307,7 @@ playBtn.addEventListener('click', function () {
 document.getElementById('resetBtn').addEventListener('click', function () { reset(); });
 document.getElementById('speedSlider').addEventListener('input', function (e) {
   stepsPerFrame = Number(e.target.value);
-  document.getElementById('speedVal').textContent = stepsPerFrame + ' steps/frame';
+  document.getElementById('speedVal').textContent = stepsPerFrame + ' steps a frame';
 });
 [1, 2, 3].forEach(function (d) {
   document.getElementById('dim' + d).addEventListener('click', function () {

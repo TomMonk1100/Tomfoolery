@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -24,7 +24,7 @@
   .cols > div { flex: 1 1 340px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -45,7 +45,7 @@
 
 <div class="card">
   <div class="ctl">
-    <label>height of the sun <input type="range" id="sun" min="0" max="52" step="0.1" value="12"> <span id="sunVal">12.0°</span></label>
+    <label>Height of the sun <input type="range" id="sun" min="0" max="52" step="0.1" value="12"> <span id="sunVal">12.0°</span></label>
   </div>
   <canvas id="scene" width="1060" height="480" data-stage></canvas>
   <div class="ro" id="sceneRo"></div>
@@ -63,8 +63,8 @@
     </div>
   </div>
   <div class="ctl">
-    <label>where the light hits <input type="range" id="impact" min="0" max="0.99" step="0.005" value="0.86"> <span id="impactVal">0.860</span></label>
-    <label>colour
+    <label>Where the light hits the drop <input type="range" id="impact" min="0" max="0.99" step="0.005" value="0.86"> <span id="impactVal">0.860</span></label>
+    <label>Color
       <select id="colour">
         <option value="0">red</option>
         <option value="1">orange</option>
@@ -74,9 +74,9 @@
         <option value="5">violet</option>
       </select>
     </label>
-    <button id="k1" class="on">bounce once (main bow)</button>
-    <button id="k2">bounce twice (second bow)</button>
-    <button id="snap">jump to the rainbow ray</button>
+    <button id="k1" class="on">Bounce once (main bow)</button>
+    <button id="k2">Bounce twice (second bow)</button>
+    <button id="snap">Jump to the rainbow ray</button>
   </div>
   <div class="ro" id="dropRo"></div>
 </div>
@@ -178,7 +178,7 @@ const sceneView = Lab.stage($('scene'), w => w < 560 ? .8 : .47, (ctx, W, H) => 
 function drawScene() {
   const sun = +$('sun').value; $('sunVal').textContent = sun.toFixed(1) + '°'; sceneView.redraw();
   const pTop = BOWS[0].primary.angle - sun, sTop = BOWS[BOWS.length - 1].secondary.angle - sun;
-  $('sceneRo').textContent = 'main bow: ' + (pTop > 0 ? 'reaches ' + pTop.toFixed(1) + '° up' : 'below the horizon') + ' · second bow: ' + (sTop > 0 ? 'reaches ' + sTop.toFixed(1) + '° up' : 'below the horizon') + ' · the main bow disappears once the sun is higher than ' + BOWS[0].primary.angle.toFixed(2) + '°';
+  $('sceneRo').textContent = 'Main bow: ' + (pTop > 0 ? 'reaches ' + pTop.toFixed(1) + '° up' : 'below the horizon') + ' · second bow: ' + (sTop > 0 ? 'reaches ' + sTop.toFixed(1) + '° up' : 'below the horizon') + ' · the main bow disappears once the sun is higher than ' + BOWS[0].primary.angle.toFixed(2) + '°';
 }
 if (!Lab.reduced) Lab.loop(dt => { rainT += dt * 1.1; sceneView.redraw(); });
 
@@ -214,23 +214,21 @@ function drawDrop() {
   const col = COLOURS[+$('colour').value];
   const b = +$('impact').value;
   $('impactVal').textContent = b.toFixed(3);
-  const cv = $('drop'), ctx = cv.getContext('2d');
-  const cx = 196, cy = 180, R = 130;
-  ctx.clearRect(0, 0, cv.width, cv.height);
+  const sh = Lab.sheet($('drop'), drawDrop, (w) => Math.max(260, w * .72)), ctx = sh.ctx;
+  const cx = sh.W * .4, cy = sh.H / 2, R = Math.min(sh.W * .3, sh.H * .36);
   const water = ctx.createRadialGradient(cx - 40, cy - 45, 8, cx, cy, R); water.addColorStop(0, 'rgba(190,228,255,.32)'); water.addColorStop(1, 'rgba(70,130,190,.2)');
   ctx.fillStyle = water; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
   ctx.strokeStyle = '#7dcfff'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#787c99'; ctx.font = '12px monospace';
+  ctx.fillStyle = '#a8b0c2'; ctx.font = Lab.font(14);
   ctx.fillText('sunlight →', 2, cy - b * R - 6);
   const pts = traceRay(b, col.n, K);
   ctx.strokeStyle = col.css; ctx.lineWidth = 2; ctx.beginPath();
   pts.forEach((p, i) => { const x = cx + p[0] * R, y = cy - p[1] * R; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
   ctx.stroke();
   // deviation curve
-  const cv2 = $('curve'), c2 = cv2.getContext('2d');
-  c2.clearRect(0, 0, cv2.width, cv2.height);
-  const x0 = 45, x1 = 485, y0 = 320, y1 = 30;
+  const sh2 = Lab.sheet($('curve'), drawDrop, (w) => Math.max(260, w * .72)), c2 = sh2.ctx;
+  const x0 = 24, x1 = sh2.W - 12, y0 = sh2.H - 40, y1 = 30;
   let dLo = Infinity, dHi = -Infinity;
   const ds = [];
   for (let i = 0; i <= 90; i += 0.5) { const d = deviation(i, col.n, K); ds.push([i, d]); if (d < dLo) dLo = d; if (d > dHi) dHi = d; }
@@ -246,12 +244,12 @@ function drawDrop() {
   const iNow = Math.asin(b) * DEG, dNow = deviation(iNow, col.n, K);
   c2.fillStyle = '#c0caf5';
   c2.beginPath(); c2.arc(X(iNow), Y(dNow), 4, 0, Math.PI * 2); c2.fill();
-  c2.fillStyle = '#787c99'; c2.font = '12px monospace';
-  c2.fillText('how far the light is turned — ' + col.name + ', ' + K + ' reflection' + (K > 1 ? 's' : ''), x0, 16);
-  c2.fillText('green dot: minimum (the rainbow ray) · white dot: your ray', x0, y0 + 26);
-  $('dropRo').textContent = 'incidence ' + iNow.toFixed(1) + '° · deviation ' + dNow.toFixed(1) +
-    '° · bow angle |180° − D| = ' + Math.abs(180 - dNow).toFixed(2) + '° · minimum for ' + col.name +
-    ': D = ' + bow.dMin.toFixed(1) + '° at i = ' + bow.iOpt.toFixed(1) + '°, bow at ' + bow.angle.toFixed(2) + '°';
+  c2.fillStyle = '#a8b0c2'; c2.font = Lab.font(14);
+  c2.fillText('How far the light turns: ' + col.name + ', ' + K + ' bounce' + (K > 1 ? 's' : ''), 8, 18);
+  c2.fillText('Green: the rainbow ray. White: yours.', 8, y0 + 26);
+  $('dropRo').textContent = 'Light comes in at ' + iNow.toFixed(1) + '° · turns ' + dNow.toFixed(1) +
+    '° · bow angle ' + Math.abs(180 - dNow).toFixed(2) + '° · least turn for ' + col.name +
+    ': ' + bow.dMin.toFixed(1) + '° coming in at ' + bow.iOpt.toFixed(1) + '°, bow at ' + bow.angle.toFixed(2) + '°';
 }
 $('sun').addEventListener('input', drawScene);
 $('impact').addEventListener('input', drawDrop);

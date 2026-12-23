@@ -10,7 +10,7 @@ guide:
   question: "What does your history with a page look like?"
   idea: "Every visit you make adds a dot to a spiral. The lines between dots fade the longer you stay away."
   try:
-    - "Press \"add a link now\" a few times to see the spiral take shape."
+    - "Press \"Add a link now\" a few times to see the spiral take shape."
     - "Come back tomorrow and see what is still connected."
   notice: "Lines fade, but the dots stay. Your visits are only stored in your own browser."
 ---

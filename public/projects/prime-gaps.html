@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -20,13 +20,13 @@
   .ro b { color: #e0af68; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   td.hl { color: #e0af68; font-weight: 700; }
   canvas { display: block; width: 100%; margin-top: 12px; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
-  .stat { display: inline-block; margin-right: 26px; font-size: 13px; color: #787c99; }
+  .stat { display: inline-block; margin-right: 26px; font-size: 13px; color: #a8b0c2; }
   .stat b { color: #c0caf5; font-size: 17px; display: block; }
   .lead { font-size: 19px; margin: 16px 0 12px; } .lead b { color: var(--pip-accent); }
   .cap { font-size: 13px; color: var(--pip-muted); margin: 8px 0 14px; }
@@ -48,8 +48,8 @@
 <div class="card">
   <div class="ctl">
     <label>Start at <input type="text" id="start" value="47326000" inputmode="numeric"></label>
-    <button id="go" class="pip-primary">search from here</button>
-    <button data-at="1300">around 1,300</button> <button data-at="1350000">around a million</button> <button id="rec">the longest gap: 220</button>
+    <button id="go" class="pip-primary">Search from here</button>
+    <button data-at="1300">Around 1,300</button> <button data-at="1350000">Around a million</button> <button id="rec">The longest gap: 220</button>
   </div>
   <p class="lead" id="lead"></p>
   <canvas id="wall" data-stage></canvas>
@@ -60,7 +60,7 @@
 </div>
 
 <div class="card">
-<h2 style="margin-top:0">the record staircase</h2>
+<h2 style="margin-top:0">The record staircase</h2>
 <p>Every record gap to 10<sup>8</sup>: gap size against position (log scale). Each step is a stretch of composite numbers (numbers that are not prime) longer than any seen before it. The steps get taller and much farther apart — the last one, 220 wide, doesn't arrive until 47 million.</p>
   <canvas id="stairs"></canvas>
 </div>
@@ -186,8 +186,8 @@ const WIN = 200000;
 function run(near) {
   const ro = $('ro');
   let a = parseInt($('start').value.replace(/\D/g, ''), 10);
-  if (isNaN(a) || a < 2) { ro.textContent = 'give me a starting number of at least 2'; return; }
-  if (a > 100000000) { ro.textContent = 'the census stops at 100,000,000 — start at or below that'; return; }
+  if (isNaN(a) || a < 2) { ro.textContent = 'Start at 2 or higher'; return; }
+  if (a > 100000000) { ro.textContent = 'The count stops at 100,000,000. Start at or below that.'; return; }
   const b = a + WIN;
   const t0 = performance.now();
   const { prev, primes } = windowPrimes(a, b);

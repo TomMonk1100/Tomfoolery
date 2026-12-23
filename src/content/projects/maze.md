@@ -10,8 +10,8 @@ guide:
   question: "What makes a maze perfect?"
   idea: "A perfect maze has exactly one way between any two spots, with no loops and nothing sealed off. Three different recipes build one here."
   try:
-    - "Make one with backtracker, then one with prim, and compare the dead ends."
-    - "Press \"solve\" to light up the one route."
+    - "Make one with the backtracker builder, then one with prim, and compare the dead ends."
+    - "Press \"Solve\" to light up the one route."
     - "Walk it yourself."
   notice: "Backtracker makes long winding halls. Prim makes lots of short dead ends."
 ---

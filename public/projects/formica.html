@@ -12,7 +12,7 @@
     --line:#1c2330;
     --text:#e9edf5;
     --muted:#8b94a7;
-    --faint:#5a6376;
+    --faint:#8a93a8;
     --cyan:#4de3ff;
     --rose:#ff5db4;
     --amber:#ffb84d;
@@ -1269,7 +1269,7 @@ class FormicaSim {
       ctx.closePath(); ctx.fill();
 
       // label: small, quiet — name · population
-      ctx.font = '500 4.6px ' + FONT;
+      ctx.font = '600 5.8px ' + FONT;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.85)';
@@ -1282,7 +1282,7 @@ class FormicaSim {
       const ly = nst.y - MOUND_R - 6.5;
       ctx.fillStyle = alive ? css(col, 0.8) : '#6a7280';
       ctx.fillText(name, sx, ly);
-      ctx.fillStyle = '#7d8598';
+      ctx.fillStyle = '#a8b0c2';
       ctx.fillText(rest, sx + nameW, ly);
       ctx.shadowBlur = 0;
     }

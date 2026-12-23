@@ -11,7 +11,7 @@ guide:
   idea: "Water runs faster around the outside of a bend and wears that bank away, so every bend grows. When a loop almost closes, the river cuts across it."
   try:
     - "Let it run until a loop gets cut off."
-    - "Raise the migration rate to speed it up."
+    - "Raise \"How fast bends move\" to speed it up."
     - "Turn on \"Show the process\" to see which bank is wearing away."
   notice: "The curved ponds left behind. Those are oxbow lakes."
 ---

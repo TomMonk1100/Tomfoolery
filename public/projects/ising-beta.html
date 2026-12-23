@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -16,13 +16,13 @@
   .dial { border: 1.5px solid rgba(125,207,255,.55); border-radius: 12px; background: rgba(125,207,255,.06); padding: 18px 22px 14px; margin: 18px 0 8px; }
   .dial label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
   .dial input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: #7dcfff; }
-  .ticks { display: flex; justify-content: space-between; color: #787c99; font-size: 12px; }
+  .ticks { display: flex; justify-content: space-between; color: #a8b0c2; font-size: 12px; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .ctl { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 13px; flex-wrap: wrap; }
   .ctl label { cursor: pointer; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   .hit { color: #9ece6a; font-weight: 700; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
@@ -45,19 +45,19 @@
 
 <div class="dial">
   <p style="margin:0 0 10px;font-size:14px;">The verdict to watch: the plain fit will come in under 0.30 and the corrected fit won't — drag Tc and watch.</p>
-  <label for="tc">critical temperature Tc — drag it and watch β move</label>
+  <label for="tc">Tipping temperature Tc: drag it and watch β move</label>
   <div class="ctl" style="margin:8px 0 2px;">
     <button type="button" class="tcpreset" data-tc="4.510571" style="background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;padding:5px 12px;font-family:monospace;font-size:13px;cursor:pointer;">−1 SE · 4.510571</button>
-    <button type="button" class="tcpreset" data-tc="4.511565" style="background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;padding:5px 12px;font-family:monospace;font-size:13px;cursor:pointer;">central · 4.511565</button>
+    <button type="button" class="tcpreset" data-tc="4.511565" style="background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;padding:5px 12px;font-family:monospace;font-size:13px;cursor:pointer;">Central · 4.511565</button>
     <button type="button" class="tcpreset" data-tc="4.512559" style="background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;padding:5px 12px;font-family:monospace;font-size:13px;cursor:pointer;">+1 SE · 4.512559</button>
   </div>
   <input type="range" id="tc" min="4.505" max="4.518" step="0.0001" value="4.511565">
-  <div class="ticks"><span>4.505 (sealed window low)</span><span>4.511565 (measured crossing)</span><span>4.518 (sealed window high)</span></div>
+  <div class="ticks"><span>4.505 (promised range low)</span><span>4.511565 (measured crossing)</span><span>4.518 (promised range high)</span></div>
   <div class="ro" id="ro"></div>
   <div class="ctl">
-    <label><input type="checkbox" id="showPlain"> show the plain fit too (no correction term)</label>
-    <label><input type="checkbox" id="show24" checked> L = 24 points</label>
-    <label><input type="checkbox" id="show32" checked> L = 32 points</label>
+    <label><input type="checkbox" id="showPlain"> Show the plain fit too (no correction)</label>
+    <label><input type="checkbox" id="show24" checked> L = 24 dots</label>
+    <label><input type="checkbox" id="show32" checked> L = 32 dots</label>
   </div>
 </div>
 
@@ -66,7 +66,7 @@
 </div>
 <div class="card">
   <canvas id="strip" width="1040" height="120"></canvas>
-  <p style="margin:6px 0 0;font-size:12px;color:#787c99;">β strip: the gold band is the sealed prediction window [0.30, 0.35]; the white tick is the literature value 0.3265; the dots are the live refits at the Tc you set.</p>
+  <p style="margin:6px 0 0;font-size:12px;color:#a8b0c2;">β strip: the gold band is the sealed prediction window [0.30, 0.35]; the white tick is the literature value 0.3265; the dots are the live refits at the Tc you set.</p>
 </div>
 
 <h2>the sealed predictions, scored</h2>
@@ -126,9 +126,9 @@ function draw() {
   const Tc = parseFloat($('tc').value);
   const f24 = fit(P24, Tc, true), f32 = fit(P32, Tc, true);
   const p32 = fit(P32, Tc, false);
-  $('ro').textContent = 'Tc = ' + Tc.toFixed(6) + ' → corrected β: L=32 ' + f32.beta.toFixed(4) + ' · L=24 ' + f24.beta.toFixed(4) +
+  $('ro').textContent = 'Tc = ' + Tc.toFixed(6) + ' → fixed-up β: L=32 ' + f32.beta.toFixed(4) + ' · L=24 ' + f24.beta.toFixed(4) +
     ($('showPlain').checked ? ' · plain β (L=32): ' + p32.beta.toFixed(4) : '') +
-    ' · sealed window [0.30, 0.35]' + ((f32.beta >= 0.30 && f32.beta <= 0.35 && f24.beta >= 0.30 && f24.beta <= 0.35) ? ' — both inside' : ' — outside at this Tc');
+    ' · promised range [0.30, 0.35]' + ((f32.beta >= 0.30 && f32.beta <= 0.35 && f24.beta >= 0.30 && f24.beta <= 0.35) ? ' — both inside' : ' — outside at this Tc');
 
   state = { Tc, f24, f32, p32 }; plot.redraw(); strip.redraw();
 }

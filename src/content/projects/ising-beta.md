@@ -11,7 +11,7 @@ guide:
   idea: "Heat a magnet and it loses its strength at one exact temperature. This checks how neatly simulated measurements follow the curve on the way there."
   try:
     - "Drag the critical temperature a little to each side."
-    - "Press central to come back to the best estimate."
+    - "Press Central to come back to the best estimate."
   notice: "A tiny change in that temperature moves the answer, which is why it is hard to measure."
 ---
 

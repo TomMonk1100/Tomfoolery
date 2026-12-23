@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -20,7 +20,7 @@
   .ro.bad { color: #f7768e; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -56,18 +56,18 @@
 
 <div class="card">
   <div class="ctl">
-    <label>board
+    <label>Board
       <select id="size">
         <option value="3">3×3</option>
         <option value="4">4×4</option>
         <option value="5" selected>5×5</option>
       </select>
     </label>
-    <button id="newBoard">new board (guaranteed solvable)</button>
-    <button id="clearBoard">clear board</button>
-    <button id="solveBtn">solve</button>
-    <button id="stuckBtn">am I stuck?</button>
-    <span id="moves">moves: 0</span>
+    <button id="newBoard">New board</button>
+    <button id="clearBoard">Clear the board</button>
+    <button id="solveBtn">Solve</button>
+    <button id="stuckBtn">Am I stuck?</button>
+    <span id="moves">Moves: 0</span>
   </div>
   <div class="street" data-stage><div class="board" id="board"></div></div>
   <div class="ro" id="ro"></div>
@@ -80,7 +80,7 @@
 <h2>quiet patterns</h2>
 <p>Press patterns that change nothing at all — the kernel of A, shown live by the solver for the current board size (purple outline button below replays one on your board, if any exist). They are also the impossibility witnesses: a board is unsolvable exactly when it has odd overlap with the effect pattern of one of these. On 3×3 there are none, which is why every 3×3 board is solvable.</p>
 <div id="quietWrap"></div>
-<div class="ctl"><button id="quietBtn">press a quiet pattern on my board — a pattern of presses that cancels itself out (watch nothing change)</button></div>
+<div class="ctl"><button id="quietBtn">Press a quiet pattern: presses that cancel out, so nothing changes</button></div>
 
 <h2>notes</h2>
 <ul class="notes">
@@ -197,7 +197,7 @@ function render() {
     b.addEventListener('click', () => press(i));
     el.appendChild(b);
   }
-  $('moves').textContent = 'moves: ' + moves;
+  $('moves').textContent = 'Moves: ' + moves;
 }
 function press(i) {
   const x = i % n, y = Math.floor(i / n);

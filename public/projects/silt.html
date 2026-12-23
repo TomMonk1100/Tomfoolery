@@ -32,9 +32,9 @@
 <canvas id="c"></canvas>
 <div id="ui">
   <div class="ctl">
-    <button id="btnPause" type="button">pause</button>
-    <button id="btnClear" type="button">clear / re-settle</button>
-    <span class="hint">click or tap the water to stir it</span>
+    <button id="btnPause" type="button">Pause</button>
+    <button id="btnClear" type="button">Clear and settle again</button>
+    <span class="hint">Click or tap the water to stir it</span>
   </div>
   <details class="about">
     <summary>About this piece</summary>
@@ -310,7 +310,7 @@ if(typeof module !== "undefined" && module.exports){
   function togglePause(){
     paused = !paused;
     const b = document.getElementById("btnPause");
-    if(b && "textContent" in b) b.textContent = paused ? "resume" : "pause";
+    if(b && "textContent" in b) b.textContent = paused ? "Resume" : "Pause";
     if(!paused && !reduced) requestAnimationFrame(frame);
     return paused;
   }

@@ -10,9 +10,9 @@ guide:
   question: "Can you turn off every light?"
   idea: "Pressing a light flips it and the lights above, below, left, and right of it. Some boards can never be solved, and math can tell you before you start."
   try:
-    - "Press \"new board\" and try to clear it."
-    - "Stuck? Press \"solve\" to see which lights to press."
-    - "Clear the board, make your own pattern, and press \"am I stuck?\""
+    - "Press \"New board\" and try to clear it."
+    - "Stuck? Press \"Solve\" to see which lights to press."
+    - "Clear the board, make your own pattern, and press \"Am I stuck?\""
   notice: "The order you press them in does not matter, and pressing the same light twice undoes it."
 ---
 

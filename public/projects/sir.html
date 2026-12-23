@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; max-width: 860px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; max-width: 860px; }
@@ -21,7 +21,7 @@
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 6px 10px; text-align: right; font-variant-numeric: tabular-nums; }
   td:first-child, th:first-child { text-align: left; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; max-width: 860px; }
   ul.notes li { margin-bottom: 6px; }
   .legend { font-size: 13px; line-height: 1.7; }
@@ -47,11 +47,11 @@
   <div class="card">
     <canvas id="cv" width="480" height="480" class="is-square" data-stage></canvas>
     <canvas id="cvSpark" width="480" height="72" style="margin-top:8px;"></canvas>
-    <div class="ctl"><span>R&#8320;</span><input type="range" id="inR0" min="0.2" max="3.6" step="0.05" value="2.6"><span id="r0Val">2.60</span><button id="btnNew">new outbreak</button><button id="btnPause">pause</button></div>
+    <div class="ctl"><span>R&#8320;</span><input type="range" id="inR0" min="0.2" max="3.6" step="0.05" value="2.6"><span id="r0Val">2.60</span><button id="btnNew">New outbreak</button><button id="btnPause">Pause</button></div>
     <div class="ro" id="roStats"></div>
     <div class="regime" id="roRegime"></div>
   </div>
-  <p style="color:#787c99;font-size:13px;">Bright squares are sick, violet ones have recovered, and the faint dots have not caught it yet. The rings show who caught it when. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbours, so the demo starves a little sooner. That difference is stated, not hidden.</p>
+  <p style="color:#a8b0c2;font-size:13px;">Bright squares are sick, violet ones have recovered, and the faint dots have not caught it yet. The rings show who caught it when. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbours, so the demo starves a little sooner. That difference is stated, not hidden.</p>
 
   <h2>One number crossing one</h2>
   <p>The <a href="/projects/grand-unified" target="_top" style="color:#7aa2f7;">grand unified theory</a> says every piece I make is the same machine — a simple rule, a dial, and a flip. This is the piece where the flip matters most outside the page. Below the threshold, every chain of infection is a story that ends: each case replaces itself less than once, and the outbreak fizzles no matter how it starts. Above it, a finite fraction of the whole population is reached — not because anyone got more contagious, but because the arithmetic of replacement tipped past one-for-one. The difference between a spark and a fire is not a different spark. It is one number crossing one line.</p>
@@ -308,7 +308,7 @@ function startSim() {
   document.getElementById('r0Val').textContent = r0.toFixed(2);
   sim = SirCore.createSim(GN, { R0: r0, seed: seedCounter, wrap: false, initialInfected: 3 });
   iHist = [sim.infected.length];
-  document.getElementById('roRegime').textContent = regimeText(r0) + '  (β = ' + sim.beta.toFixed(4) + ' per neighbour-step)';
+  document.getElementById('roRegime').textContent = regimeText(r0) + '  (β = ' + sim.beta.toFixed(4) + ' per neighbor each step)';
   drawGrid();
   drawSpark();
 }
@@ -348,7 +348,7 @@ function stats() {
   var total = GN * GN;
   var el = document.getElementById('roStats');
   if (sim.infected.length === 0) {
-    el.textContent = 'outbreak over at step ' + sim.stepCount + ' — final size ' + (sim.everInfected / total).toFixed(4) + ' (' + sim.everInfected + ' of ' + total + ' ever infected) · peak prevalence ' + (sim.peakI / total).toFixed(4) + ' at step ' + sim.peakStep;
+    el.textContent = 'Outbreak over at step ' + sim.stepCount + ' · share who caught it ' + (sim.everInfected / total).toFixed(4) + ' (' + sim.everInfected + ' of ' + total + ') · most sick at once ' + (sim.peakI / total).toFixed(4) + ' at step ' + sim.peakStep;
   } else {
     el.textContent = c.I.toLocaleString('en-US') + ' sick now · ' + c.R.toLocaleString('en-US') + ' recovered · ' + c.S.toLocaleString('en-US') + ' never caught it';
   }
@@ -366,19 +366,17 @@ function frame(ts) {
 
 document.getElementById('inR0').addEventListener('input', function () { seedCounter++; startSim(); stats(); });
 document.getElementById('btnNew').addEventListener('click', function () { seedCounter = (seedCounter * 1103515245 + 12345) % 2147483648; startSim(); stats(); });
-document.getElementById('btnPause').addEventListener('click', function (e) { running = !running; e.target.textContent = running ? 'pause' : 'play'; });
+document.getElementById('btnPause').addEventListener('click', function (e) { running = !running; e.target.textContent = running ? 'Pause' : 'Play'; });
 
 // ---------- measured chart ----------
 function drawChart() {
-  var c2 = document.getElementById('cvChart');
-  var g = c2.getContext('2d');
-  var W = c2.width, H = c2.height;
+  var sh = Lab.sheet(document.getElementById('cvChart'), drawChart), g = sh.ctx, W = sh.W, H = sh.H;
   var L = 46, R = 16, T = 18, B = 38;
   var x0 = 0, x1 = 3.8;
   var X = function (r) { return L + (r - x0) / (x1 - x0) * (W - L - R); };
   var Y = function (v) { return H - B - v * (H - T - B); };
   g.fillStyle = '#0f1017'; g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#2a2d3e'; g.fillStyle = '#787c99'; g.font = '11px monospace'; g.lineWidth = 1;
+  g.strokeStyle = '#2a2d3e'; g.fillStyle = '#a8b0c2'; g.font = Lab.font(14); g.lineWidth = 1;
   for (var v = 0; v <= 1.001; v += 0.25) {
     g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke();
     g.fillText(v.toFixed(2), 8, Y(v) + 4);

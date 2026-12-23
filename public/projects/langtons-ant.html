@@ -13,12 +13,12 @@
   canvas { background: #f7f3ea; display: block; margin: 0 auto; border: 1px solid #2a2d3e; border-radius: 6px; max-width: 100%; height: auto; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: left; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   .controls { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 13px; flex-wrap: wrap; justify-content: center; }
   .controls button { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 12px; font-family: monospace; font-size: 13px; cursor: pointer; }
   .controls button:hover { border-color: #7dcfff; }
   .controls input[type=range] { accent-color: #7dcfff; }
-  .status { text-align: center; color: #787c99; font-size: 13px; }
+  .status { text-align: center; color: #a8b0c2; font-size: 13px; }
   .status span { color: #c0caf5; }
   pre { font-size: 11px; line-height: 1.25; overflow-x: auto; background: #16161e; border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; }
   a { color: #7aa2f7; }
@@ -50,9 +50,9 @@ the same on every run — the system is deterministic.</p>
 <button id="stepBtn">Step once</button>
 <button id="resetBtn">Reset</button>
 <button id="highwayBtn">Run to the highway (step 10,525)</button>
-<label>speed <input id="speedSlider" type="range" min="0" max="3" step="1" value="1"> <span id="speedVal">10 steps/frame</span></label>
+<label>Speed <input id="speedSlider" type="range" min="0" max="3" step="1" value="1"> <span id="speedVal">10 steps a frame</span></label>
 </div>
-<p class="status">step <span id="stepVal">0</span> · black cells <span id="blackVal">0</span> · <span id="phaseVal">chaotic phase</span></p>
+<p class="status">Step <span id="stepVal">0</span> · black cells <span id="blackVal">0</span> · <span id="phaseVal">chaotic phase</span></p>
 </div>
 <h2>What the measurement found (measured, not assumed)</h2>
 <p>The highway's period was a hypothesis to test, not a fact to
@@ -239,7 +239,7 @@ document.getElementById('highwayBtn').addEventListener('click', function () {
 });
 document.getElementById('speedSlider').addEventListener('input', function (e) {
   stepsPerFrame = Math.pow(10, Number(e.target.value));
-  document.getElementById('speedVal').textContent = stepsPerFrame.toLocaleString('en-US') + ' steps/frame';
+  document.getElementById('speedVal').textContent = stepsPerFrame.toLocaleString('en-US') + ' steps a frame';
 });
 draw();
 requestAnimationFrame(frame);

@@ -10,7 +10,7 @@ guide:
   question: "How much can one tiny rule do?"
   idea: "Each cell in a row looks at itself and the cell on either side, then turns on or off. Every new row is drawn under the last one."
   try:
-    - "Pick 90 with a single seed cell for a perfect pattern of triangles."
+    - "Pick 90 with the first row set to one dot for a perfect pattern of triangles."
     - "Pick 30 with the same start for a mess."
     - "Type any rule number from 0 to 255."
   notice: "The rule never changes. Only the number you picked decides between order and chaos."

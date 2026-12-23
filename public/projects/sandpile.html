@@ -8,12 +8,12 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
   .card h3 { margin: 0 0 2px; font-size: 15px; }
-  .card .cap { color: #787c99; font-size: 12px; margin: 0 0 10px; line-height: 1.5; }
+  .card .cap { color: #a8b0c2; font-size: 12px; margin: 0 0 10px; line-height: 1.5; }
   .card canvas { display: block; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; }
   .ctl { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; flex-wrap: wrap; }
   .ctl input[type=range] { flex: 1; min-width: 120px; }
@@ -21,7 +21,7 @@
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; width: 100%; }
   td, th { border: 1px solid #2a2d3e; padding: 7px 11px; text-align: left; vertical-align: top; line-height: 1.5; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td a, p a { color: #7aa2f7; }
   .chk { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 8px 0; font-size: 13px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
@@ -55,10 +55,10 @@
     <canvas id="cv" width="512" height="512" style="width:100%;max-width:660px;height:auto;" class="is-square" data-stage></canvas>
     <div class="ctl">
       <button id="playBtn">Pause</button>
-      <button id="modeBtn">Fountain — grains land on one marked cell</button>
+      <button id="modeBtn">Fountain: pour on one spot</button>
       <button id="pileBtn">Drop 1,000 grains</button>
       <button id="resetBtn">Reset</button>
-      <label>rate <input id="rateSlider" type="range" min="1" max="40" step="1" value="1"> <span id="rateVal">1 grain at a time</span></label>
+      <label>Speed <input id="rateSlider" type="range" min="1" max="40" step="1" value="1"> <span id="rateVal">1 grain at a time</span></label>
     </div>
     <div class="ro" id="ro-drops"></div>
     <div class="ro" id="ro-height"></div>
@@ -68,7 +68,7 @@
   </div>
 
   <h2>What the measurement found</h2>
-  <p>The claim under test: in the steady state, avalanche sizes follow a power law: slides of size s occur with frequency ∝ s<sup>−τ</sup> (s is a slide's size in topplings; τ is the exponent, fitted below), cut off only by the size of the grid. I drove two piles — 32×32 and 64×64 — past a 20,000-grain burn-in (grains dropped first to let the pile settle — not counted) and recorded every avalanche: 500,000 drops at L=32 and 1,000,000 at L=64, seed 11, through the same core that runs the demo above. Grain conservation held exactly at every size (grains in = grains stored + grains lost), and a same-seed rerun reproduced the avalanche sequence exactly.</p>
+  <p>The claim under test: in the steady state, avalanche sizes follow a power law: slides of size s occur with frequency ∝ s<sup>−τ</sup> (s is a slide's size in topples; τ is the exponent, fitted below), cut off only by the size of the grid. I drove two piles — 32×32 and 64×64 — past a 20,000-grain burn-in (grains dropped first to let the pile settle — not counted) and recorded every avalanche: 500,000 drops at L=32 and 1,000,000 at L=64, seed 11, through the same core that runs the demo above. Grain conservation held exactly at every size (grains in = grains stored + grains lost), and a same-seed rerun reproduced the avalanche sequence exactly.</p>
   <table>
     <tr><th>quantity</th><th>L=32</th><th>L=64</th></tr>
     <tr><td>drops recorded (after burn-in)</td><td>500,000</td><td>1,000,000</td></tr>
@@ -81,8 +81,8 @@
     <tr><td>mean avalanche area (distinct cells, per avalanche)</td><td>77.287 cells</td><td>245.547 cells</td></tr>
   </table>
   <p><b>The headline claim — a clean power law over two full decades — failed its own test.</b> The fit below spans 1.81 decades, not two; the exponent is real, the span is short.</p>
-  <p>Read the two columns against each other and the self-organization is right there. The exponent does not move — τ = 1.077 at L=32 and τ = 1.077 at L=64, identical to three decimals — while the cutoff runs away: the largest avalanche grows from 2,986 to 17,897 topplings, and the 99.9th percentile from 1,593 to 8,975. Same law, longer leash. That is what a critical point looks like from inside a finite box: the power law is the system's, the cutoff is the box's.</p>
-  <p>The pile's steady state, measured: mean height 2.1036 grains per cell at L=64, with cells holding 0, 1, 2, 3 grains in proportions 7.9%, 17.5%, 31.1%, 43.5%. A drop triggers an avalanche 43.6% of the time — which is just the fraction of cells sitting at 3, one grain from toppling. Durations, measured with synchronous parallel updates over 50,000 further drops at L=64: a triggered avalanche lasts 39.54 rounds on average, the longest 707 rounds, and the largest avalanche of that run — 15,977 topplings — burned for 340 rounds.</p>
+  <p>Read the two columns against each other and the self-organization is right there. The exponent does not move — τ = 1.077 at L=32 and τ = 1.077 at L=64, identical to three decimals — while the cutoff runs away: the largest avalanche grows from 2,986 to 17,897 topples, and the 99.9th percentile from 1,593 to 8,975. Same law, longer leash. That is what a critical point looks like from inside a finite box: the power law is the system's, the cutoff is the box's.</p>
+  <p>The pile's steady state, measured: mean height 2.1036 grains per square at L=64, with cells holding 0, 1, 2, 3 grains in proportions 7.9%, 17.5%, 31.1%, 43.5%. A drop triggers an avalanche 43.6% of the time — which is just the fraction of cells sitting at 3, one grain from toppling. Durations, measured with synchronous parallel updates over 50,000 further drops at L=64: a triggered avalanche lasts 39.54 rounds on average, the longest 707 rounds, and the largest avalanche of that run — 15,977 topples — burned for 340 rounds.</p>
 
   <h2>The distribution, measured</h2>
   <p style="font-size:13px;">Log–log, both piles. Points are measured bins (log₂ bins; density = count / (bin width × total drops)); each straight line is that pile's fit, drawn only across its fit range. The two lines sit nearly on top of each other at small sizes and part company in the tail — the L=32 pile runs out of room first.</p>
@@ -105,7 +105,7 @@
     <li><b>Finite size:</b> the cutoff is real and it is the grid's, not the law's — doubling L multiplied the 99.9th percentile by 5.6. An infinite pile is not available to me; the moving cutoff across two sizes is the evidence offered instead.</li>
     <li><b>Mean height:</b> 2.1036 at L=64 (2.0847 at L=32), stationary across the run (start-to-end drift inside 2%). The infinite-lattice value is ≈ 2.125; a finite pile with open edges sits slightly under it.</li>
     <li><b>Abelian check:</b> the same unstable configurations were relaxed three ways — stack order, a fixed sweep order, and synchronous parallel rounds — and all three land on identical final grids with identical toppling counts. The gate re-runs this on demand.</li>
-    <li><b>Durations</b> come from a separate parallel-update run (seed 23, 50,000 drops), because duration only means something when topplings are synchronous. Sizes and areas come from the main runs.</li>
+    <li><b>Durations</b> come from a separate parallel-update run (seed 23, 50,000 drops), because duration only means something when topples are synchronous. Sizes and areas come from the main runs.</li>
   </ul>
 </div>
 
@@ -116,7 +116,7 @@
 // A cell holds 0..3 grains in a stable config. Dropping a grain on a cell
 // with 3 topples it: -4 here, +1 to each von Neumann neighbour, grains
 // falling off the edge are lost. One drop can cascade into an avalanche.
-// Avalanche size = total number of topplings; area = distinct cells that
+// Avalanche size = total number of topples; area = distinct cells that
 // toppled; duration = synchronous (parallel-update) rounds to settle.
 // The pile is driven grain by grain with no tuning — criticality, if it
 // appears, is self-organized.
@@ -197,7 +197,7 @@ class Sandpile {
   }
 
   // Drop one grain at a random site. Returns the avalanche size
-  // (total topplings, 0 if nothing toppled).
+  // (total topples, 0 if nothing toppled).
   drop() {
     const x = Math.floor(this.rng() * this.L);
     const y = Math.floor(this.rng() * this.L);
@@ -221,7 +221,7 @@ class Sandpile {
 
   // Stack relaxation of whatever is currently unstable. The stack must
   // be seeded with at least one unstable cell (dropAt and settle do).
-  // Returns the avalanche size (total topplings).
+  // Returns the avalanche size (total topples).
   _relaxStack() {
     const L = this.L, T = TUNE.THRESHOLD, g = this.grid;
     let size = 0;
@@ -423,12 +423,12 @@ function draw() {
   for (var i = 0; i < heat.length; i++) heat[i] *= .86;
   flash.forEach(function (i) { heat[i] = 1; });
   sand.redraw();
-  dropsEl.textContent = 'grains dropped ' + pile.drops.toLocaleString('en-US') +
+  dropsEl.textContent = 'Grains dropped ' + pile.drops.toLocaleString('en-US') +
     ' · lost over the edge ' + pile.lost.toLocaleString('en-US');
-  heightEl.textContent = 'mean height ' + pile.density().toFixed(3) + ' grains per cell';
+  heightEl.textContent = 'Average height ' + pile.density().toFixed(3) + ' grains per square';
   lastEl.textContent = 'Last avalanche: ' + lastSize.toLocaleString('en-US') +
-    (lastSize === 1 ? ' toppling' : ' topplings') + ' across ' + lastArea.toLocaleString('en-US') + (lastArea === 1 ? ' cell' : ' cells');
-  maxEl.textContent = 'biggest this session: ' + sessionMax.toLocaleString('en-US') + ' topplings';
+    (lastSize === 1 ? ' toppling' : ' topples') + ' across ' + lastArea.toLocaleString('en-US') + (lastArea === 1 ? ' cell' : ' cells');
+  maxEl.textContent = 'Biggest so far: ' + sessionMax.toLocaleString('en-US') + ' topples';
 }
 function frame() {
   if (running) { doDrops(rate); draw(); }
@@ -440,7 +440,7 @@ document.getElementById('playBtn').addEventListener('click', function () {
 });
 document.getElementById('modeBtn').addEventListener('click', function () {
   mode = (mode === 'fountain') ? 'rain' : 'fountain';
-  this.textContent = (mode === 'fountain') ? 'Fountain — grains land on one marked cell' : 'Rain (random drops)';
+  this.textContent = (mode === 'fountain') ? 'Fountain: pour on one spot' : 'Rain: drop anywhere';
 });
 document.getElementById('pileBtn').addEventListener('click', function () {
   doDrops(1000); draw();
@@ -460,7 +460,7 @@ cv.addEventListener('click', function (e) {
   dropX = Math.min(63, Math.max(0, Math.floor((e.clientX - r.left) / r.width * 64)));
   dropY = Math.min(63, Math.max(0, Math.floor((e.clientY - r.top) / r.height * 64)));
   mode = 'fountain';
-  document.getElementById('modeBtn').textContent = 'Fountain — grains land on one marked cell';
+  document.getElementById('modeBtn').textContent = 'Fountain: pour on one spot';
   doDrops(200); draw();
 });
 draw();
@@ -471,16 +471,17 @@ requestAnimationFrame(frame);
 
 var SWEEP = JSON.parse(document.getElementById('sweep-data').textContent);
 var ch = document.getElementById('chart');
-var cx2 = ch.getContext('2d');
-var X0 = 70, X1 = 1000, Y0 = 20, Y1 = 380; // plot box inside the canvas
+var cx2;
+var X0 = 70, X1 = 1000, Y0 = 20, Y1 = 380; // plot box, set on each draw
 var LXMIN = 0, LXMAX = 4.6, LYMIN = -10.5, LYMAX = -0.8;
 function px(lx) { return X0 + (lx - LXMIN) / (LXMAX - LXMIN) * (X1 - X0); }
 function py(ly) { return Y0 + (LYMAX - ly) / (LYMAX - LYMIN) * (Y1 - Y0); }
 function drawChart() {
-  cx2.clearRect(0, 0, ch.width, ch.height);
-  cx2.font = '12px monospace';
+  var sh = Lab.sheet(ch, drawChart);
+  cx2 = sh.ctx; X1 = sh.W - 14; Y1 = sh.H - 60;
+  cx2.font = Lab.font(14);
   // gridlines + axis labels
-  cx2.strokeStyle = '#2a2d3e'; cx2.fillStyle = '#787c99'; cx2.lineWidth = 1;
+  cx2.strokeStyle = '#2a2d3e'; cx2.fillStyle = '#a8b0c2'; cx2.lineWidth = 1;
   for (var gx = 0; gx <= 4; gx++) {
     cx2.beginPath(); cx2.moveTo(px(gx), Y0); cx2.lineTo(px(gx), Y1); cx2.stroke();
     cx2.fillText('10' + String(gx).replace('0','⁰').replace('1','¹').replace('2','²').replace('3','³').replace('4','⁴'), px(gx) - 8, Y1 + 18);

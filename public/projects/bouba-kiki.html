@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -20,12 +20,12 @@
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .stage { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
   .shapebox { background: #0f1017; border: 1px solid #2a2d3e; border-radius: 10px; padding: 10px; text-align: center; }
-  .shapebox .lab { color: #787c99; font-size: 12px; margin-top: 4px; }
+  .shapebox .lab { color: #a8b0c2; font-size: 12px; margin-top: 4px; }
   .shapebox.pick { cursor: pointer; }
   .shapebox.pick:hover { border-color: #7dcfff; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -34,6 +34,7 @@
 .shapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; padding: 20px !important; }
 .shapes .shapebox { display: grid; justify-items: center; background: none; border: 1px solid transparent; border-radius: 12px; padding: 8px; }
 .shapes .shapebox svg { width: min(100%, 340px); height: auto; filter: drop-shadow(0 18px 26px rgba(0,0,0,.45)); transition: transform .2s ease; }
+.shapes .shapebox.pick { cursor: pointer; border-color: rgba(235,224,204,.16); } .shapes .shapebox.chosen { border-color: #e4a853; background: rgba(228,168,83,.12); } .shapes .shapebox:focus-visible { outline: 2px solid #ffd994; outline-offset: 3px; }
 .shapes .shapebox.pick:hover { border-color: rgba(228,168,83,.5); } .shapes .shapebox.pick:hover svg { transform: scale(1.04); }
 .shapes .lab { font: 600 14px "Inter Variable", system-ui, sans-serif; color: #efe9dc; }
 .shapes > p { grid-column: 1 / -1; }
@@ -54,7 +55,7 @@
 <p class="sub">sound symbolism, run on yourself · a toy replication you run on yourself — not a study · 2026-11-21</p>
 
 <div class="card">
-  <p id="prompt" style="margin-top:2px;">First, the classic. Two shapes, generated fresh. <b>Click the one that is “bouba”.</b> The other one is “kiki”, by elimination.</p>
+  <p id="prompt" style="margin-top:2px;"><b>Which shape is called “bouba”?</b> Tap it. The other one is “kiki”.</p>
   <div class="shapes" id="stage" data-stage></div>
   <div class="ctl" id="choices"></div>
   <div class="ro" id="ro"></div>
@@ -101,14 +102,21 @@ function showClassic(){
   var boxes=[{fam:'round',pts:roundPts},{fam:'sharp',pts:spikyPts}];
   if(!leftRound)boxes.reverse();
   $('stage').innerHTML='';
-  boxes.forEach(function(b){
+  boxes.forEach(function(b,n){
     var d=document.createElement('div');d.className='shapebox pick';
-    d.innerHTML=svgFor(b.pts,b.fam==='round'?'#f5c468':'#b06ad0')+'<div class="lab">this one is bouba</div>';
+    d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-label',(b.fam==='round'?'Round':'Spiky')+' shape. Tap if this one is bouba.');
+    d.innerHTML=svgFor(b.pts,b.fam==='round'?'#f5c468':'#b06ad0')+'<div class="lab">Shape '+(n+1)+'</div>';
+    d.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();d.click();}});
     d.addEventListener('click',function(){
+      if(classicDone)return;
       classicDone=true;
+      $('stage').querySelectorAll('.shapebox').forEach(function(el){
+        var me=el===d;el.classList.remove('pick');el.classList.toggle('chosen',me);
+        el.querySelector('.lab').textContent=me?'Your bouba':'So this is kiki';
+      });
       var hit=b.fam==='round';
-      $('ro').innerHTML=hit?'<span class="match">You put bouba on the round shape</span> — the majority pattern (95–98% as reported in 2001; 72% in the 2022 both-trials test). Now the invented rounds.':'<span class="miss">You put bouba on the spiky shape</span> — against the majority pattern. Fine. Now the invented rounds; go with your gut.';
-      setTimeout(nextRound,900);
+      $('ro').innerHTML=hit?'<span class="match">You gave bouba to the round shape</span>. So do most people (95–98% as reported in 2001; 72% in the 2022 both-trials test). Now some made-up words.':'<span class="miss">You gave bouba to the spiky shape</span>. Most people pick the round one. Now some made-up words, so go with your gut.';
+      setTimeout(nextRound,2200);
     });
     $('stage').appendChild(d);
   });
@@ -122,15 +130,15 @@ function nextRound(){
   var wr=makeWord('round',ROUND_BASE+runSeed*1000+idx*29+1),ws=makeWord('sharp',ROUND_BASE+runSeed*1000+idx*29+2);
   var words=rng()<0.5?[{w:wr,f:'round'},{w:ws,f:'sharp'}]:[{w:ws,f:'sharp'},{w:wr,f:'round'}];
   cur={family:fam};
-  $('prompt').innerHTML='Round '+(idx+1)+' of 10. One shape, two invented words. <b>Which word fits this shape?</b>';
-  $('stage').innerHTML='<div class="shapebox">'+svgFor(pts,spiky?'#b06ad0':'#f5c468')+'<div class="lab">round '+(idx+1)+' / 10</div></div>';
+  $('prompt').innerHTML='Round '+(idx+1)+' of 10. <b>Which made-up word fits this shape?</b>';
+  $('stage').innerHTML='<div class="shapebox">'+svgFor(pts,spiky?'#b06ad0':'#f5c468')+'<div class="lab">Round '+(idx+1)+' / 10</div></div>';
   $('choices').innerHTML='';
   words.forEach(function(o){
     var btn=document.createElement('button');btn.className='word';btn.textContent=o.w;
     btn.addEventListener('click',function(){
       rounds.push({family:fam,chosen:o.f});
       var hit=o.f===fam;idx++;
-      $('ro').innerHTML=hit?'<span class="match">matched the majority pattern</span> — that was a '+(fam==='round'?'round':'sharp')+'-family word for a '+(fam==='round'?'round':'spiky')+' shape.':'<span class="miss">against the majority pattern</span> — the shape was '+(fam==='round'?'round':'spiky')+', the word was from the '+(o.f==='round'?'round':'sharp')+' family.';
+      $('ro').innerHTML=hit?'<span class="match">Same as most people</span>: a '+(fam==='round'?'soft':'sharp')+' word for a '+(fam==='round'?'round':'spiky')+' shape.':'<span class="miss">Not what most people pick</span>: the shape was '+(fam==='round'?'round':'spiky')+', and that was a '+(o.f==='round'?'soft':'sharp')+' word.';
       setTimeout(nextRound,750);
     });
     $('choices').appendChild(btn);
@@ -150,7 +158,7 @@ function finish(){
   document.getElementById('againSame').addEventListener('click',function(){restart(0);});
   document.getElementById('againNew').addEventListener('click',function(){restart(1);});
 }
-function restart(fresh){runSeed=fresh?runSeed+1:0;rounds=[];classicDone=false;idx=0;cur=null;$('yours').textContent='— run the test —';$('ro').innerHTML='';$('choices').innerHTML='';$('prompt').innerHTML='First, the classic. Two shapes, generated fresh. <b>Click the one that is “bouba”.</b> The other one is “kiki”, by elimination.';showClassic();}
+function restart(fresh){runSeed=fresh?runSeed+1:0;rounds=[];classicDone=false;idx=0;cur=null;$('yours').textContent='— run the test —';$('ro').innerHTML='';$('choices').innerHTML='';$('prompt').innerHTML='<b>Which shape is called “bouba”?</b> Tap it. The other one is “kiki”.';showClassic();}
 showClassic();
 </script>
 </body>
