@@ -100,7 +100,7 @@ function grainParams(g){
   const rng = mulberry32(g.seed);
   return {
     x0: 0.08 + rng() * 0.84,
-    y0: 0.05 + rng() * 0.40,
+    y0: 0.22 + rng() * 0.23,   // below the buttons, even on a phone
     w1: (0.5 + rng()) / (6 * 864e5),
     w2: (0.5 + rng()) / (2.3 * 864e5),
     w3: (0.5 + rng()) / (3.7 * 864e5),
@@ -221,7 +221,9 @@ if(typeof module !== "undefined" && module.exports){
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     buildSpeckle();
+    if(still) render(Date.now());
   }
+  let still = false;
 
   // storage (volatile fallback)
   let storage;
@@ -477,7 +479,7 @@ if(typeof module !== "undefined" && module.exports){
   window.addEventListener("pagehide", () => C.save(st, storage));
 
   resize();
-  if(reduced){ render(Date.now()); setInterval(() => { if(paused) return; const n=Date.now(); C.tick(st,n); render(n); }, 2000); }
+  if(reduced){ still = true; render(Date.now()); setInterval(() => { if(paused) return; const n=Date.now(); C.tick(st,n); render(n); }, 2000); }
   else requestAnimationFrame(frame);
 })();
 </script>
