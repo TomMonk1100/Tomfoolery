@@ -588,7 +588,10 @@ export function initLanderGame(root: HTMLElement) {
     let h = Math.round(w * aspect);
     // The menu leaves room for the title above it and the cars below. The
     // screen grows to fill the window once the flight starts.
-    const maxH = Math.round(vh * (portrait ? 0.7 : state === 'start' ? 0.6 : 0.74));
+    // On a sideways phone every pixel counts: 12px more, which game.astro's
+    // scroll-margin-top makes room for.
+    const sideways = !portrait && vh <= 480 && state !== 'start';
+    const maxH = Math.round(vh * (portrait ? 0.7 : state === 'start' ? 0.6 : 0.74)) + (sideways ? 12 : 0);
     if (h > maxH && maxH > 160) h = maxH;
     if (Math.abs(w - width) < 2 && Math.abs(h - height) < 2) return;
     width = w;
@@ -2822,7 +2825,7 @@ export function initLanderGame(root: HTMLElement) {
       <p class="deck__level">Level ${levelIndex + 1}${sum ? ` · ${sum.gradeLabel} landing (${sum.grade})` : ' clear'}</p>
       ${sum ? `<p>${sum.missing.length
         ? `${sum.crewHome} of ${sum.crewTotal} crew home. ${sum.missing.join(' and ')} stayed behind.`
-        : `${sum.crewTotal > 1 ? 'The whole crew is' : `${terrain.camps[0].crew.name} is`} home. Each rescue adds an upgrade choice.`}${sum.extraShip ? ' You earned a spare ship.' : ''}</p>
+        : `${sum.crewTotal > 1 ? 'The whole crew is' : `${terrain.camps[0].crew.name} is`} home. <span class="deck__tip">Each rescue adds an upgrade choice.</span>`}${sum.extraShip ? ' You earned a spare ship.' : ''}</p>
       <p class="deck__small">+${sum.payout} stardust · +${sum.xpGained} XP${sum.streak >= 2 ? ` · ${sum.streak}× streak` : ''}</p>` : ''}
       <h2>Pick an upgrade</h2>
       <div class="deck__rows" data-upgrade-choices></div>
@@ -2982,33 +2985,37 @@ export function initLanderGame(root: HTMLElement) {
       return count > 1 ? `${name} ×${count}` : name;
     });
     const rk = rankForXp(meta.xp);
-    setOverlay(`<div class="deck">
-      <p class="deck__level">Level ${reached} · ${cfg.name}</p>
-      <h2>${advice.title}</h2>
-      <p>${advice.next}</p>
-      <div class="deck__facts">
-        <span>Time<b>${mm}:${ss}</b></span>
-        <span>Landings<b>${runStats.landings}</b></span>
-        <span>Stardust<b>+${runStats.stardustEarned}</b></span>
-      </div>
-      <button data-action="restart" data-autofocus class="deck__go">Try again <span aria-hidden="true">↗</span></button>
-      <div class="deck__links">
-        <button data-action="shop">Hangar</button>
-        <button data-action="menu">Main menu</button>
-      </div>
-      <details>
-        <summary>Post to leaderboard</summary>
-        <div class="deck__links">
-          <input data-lb-name maxlength="12" aria-label="Pilot name" placeholder="Pilot name" value="${pilotName.replace(/"/g, '')}" />
-          <button data-action="submit-score">Post score</button>
+    setOverlay(`<div class="deck deck--crash">
+      <div>
+        <p class="deck__level">Level ${reached} · ${cfg.name}</p>
+        <h2>${advice.title}</h2>
+        <p>${advice.next}</p>
+        <div class="deck__facts">
+          <span>Time<b>${mm}:${ss}</b></span>
+          <span>Landings<b>${runStats.landings}</b></span>
+          <span>Stardust<b>+${runStats.stardustEarned}</b></span>
         </div>
-        <p data-lb-status role="status"></p>
-      </details>
-      <details>
-        <summary>Flight log · ${rk.current.title}</summary>
-        <p>Best level ${best}</p>
-        ${equipment.length ? `<p>${equipment.join(' · ')}</p>` : ''}
-      </details>
+      </div>
+      <div>
+        <button data-action="restart" data-autofocus class="deck__go">Try again <span aria-hidden="true">↗</span></button>
+        <div class="deck__links">
+          <button data-action="shop">Hangar</button>
+          <button data-action="menu">Main menu</button>
+        </div>
+        <details>
+          <summary>Post to leaderboard</summary>
+          <div class="deck__links">
+            <input data-lb-name maxlength="12" aria-label="Pilot name" placeholder="Pilot name" value="${pilotName.replace(/"/g, '')}" />
+            <button data-action="submit-score">Post score</button>
+          </div>
+          <p data-lb-status role="status"></p>
+        </details>
+        <details data-flight-log>
+          <summary>Flight log <span class="deck__tip">· ${rk.current.title}</span></summary>
+          <p>Best level ${best}</p>
+          ${equipment.length ? `<p>${equipment.join(' · ')}</p>` : ''}
+        </details>
+      </div>
     </div>`);
   }
 

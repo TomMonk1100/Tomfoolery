@@ -12,7 +12,8 @@ camps, crew and refuelling. `src/pages/game.astro` is the shell and
   it), saved as `lander-touch-layout`. They share one set of buttons, which
   `applyTouchLayout()` moves between three `[data-tc-zone]` containers. Keep all
   three.
-- **Portrait comes first.** Landscape works but wasn't specially designed.
+- **Portrait comes first.** On a phone held sideways, picking an upgrade, pausing
+  and the crash screen have their own low layout, so that none of them scroll.
 
 ## Easy to break
 
