@@ -81,10 +81,29 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     for (const el of front) el.style.translate = by ? `0 ${(by * 1.2).toFixed(1)}px` : '';
   }
 
-  /** The still pictures stand in until the window has the painting. */
+  /** The cut-outs of the skylines, kept so they stay loaded. Safari hides the name completely while its mask is loading. */
+  const shapes = new Map<HTMLElement, { image: HTMLImageElement; ready: boolean }>();
+  function shapeReady(skyline: HTMLElement): boolean {
+    let shape = shapes.get(skyline);
+    if (!shape) {
+      const loading = { image: new Image(), ready: false };
+      shape = loading;
+      shapes.set(skyline, shape);
+      // Fetched the way a mask is. Otherwise Safari counts it as another file and loads it again.
+      shape.image.crossOrigin = 'anonymous';
+      shape.image.src = `/images/places/${skyline.dataset.place}-shape.webp`;
+      shape.image.decode().catch(() => {}).then(() => { loading.ready = true; keepGoing(); });
+    }
+    return shape.ready;
+  }
+
+  /** The still pictures stand in until the window has the painting and the name can be cut to it. */
   function handOver(id: SceneViewId): boolean {
-    const live = engine?.shows(id) ?? false;
+    const cut = shapeReady(skylineOf(id));
+    const live = cut && (engine?.shows(id) ?? false);
     now.classList.toggle('is-live', live);
+    // The other places too, ready for when the controls ask for one.
+    if (live) skylines.forEach(shapeReady);
     scene.classList.toggle('has-window', live);
     return live;
   }
