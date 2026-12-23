@@ -6,7 +6,8 @@
 import { longDate } from '../lib/notes';
 
 export interface Slip {
-  date: Date;
+  /** Left out when nothing says what day it was written. */
+  date?: Date;
   text: string;
   /** Set for a written post: where its page is, and what it is called. */
   href?: string;
@@ -31,11 +32,13 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
 <ol class="pile">
   {slips.map((slip, i) => {
     const style = `--lean:${LEAN[i % LEAN.length]}deg;--tab:${TABS[slip.tag ?? ''] ?? '#8A7A55'}`;
-    const day = (
+    const day = slip.date ? (
       <time class="pile__day" datetime={slip.date.toISOString().slice(0, 10)}>
         <b>{part(slip.date, { month: 'short', day: 'numeric' })}</b>
         <span>{part(slip.date, { year: 'numeric' })}</span>
       </time>
+    ) : (
+      <span class="pile__day">No date</span>
     );
     return slip.href ? (
       <li class="pile__slip" style={style}>
@@ -61,7 +64,7 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
             <span class="pile__go pile__plus" aria-hidden="true">+</span>
           </summary>
           <div class="pile__more">
-            <p class="sr-only">{longDate(slip.date)}</p>
+            {slip.date && <p class="sr-only">{longDate(slip.date)}</p>}
             <p>{slip.text}</p>
           </div>
         </details>

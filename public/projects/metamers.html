@@ -317,7 +317,7 @@ function makeEditor(key, cvId, swId, roId, warnId, bumpsId, init) {
     const xyz = spectrumToXYZ(ed.spec);
     const { lin, srgb, inGamut } = xyzToSrgb(xyz);
     $(swId).style.background = hexOf(srgb);
-    $(roId).textContent = `What your eye keeps: ${xyz.map(v => v.toFixed(2)).join(' · ')}`;
+    $(roId).textContent = `Your eye’s three numbers: ${xyz.map(v => v.toFixed(2)).join(' · ')}`;
     $(warnId).textContent = inGamut ? '' : `This light is more vivid than a screen can show, so the swatch is the nearest match.`;
     ed.xyz = xyz;
   }
@@ -482,7 +482,7 @@ function paintPair() {
   $('dbl').textContent = cut ? 'with one spike taken out' : 'only three thin spikes';
   document.querySelector('.lead').textContent = cut ? 'Take away one spike and the trick falls apart.' : "Those are two different lights, touching in the middle. Your eye can't find the seam.";
   $('cut').textContent = cut ? 'Put it back' : 'Take out one spike';
-  $('roM').textContent = 'What your eye keeps. First light: ' + target.xyz.map(v => v.toFixed(3)).join(' · ') + '   Double: ' + xyz.map(v => v.toFixed(3)).join(' · ') + '   (difference ' + deltaXYZ(xyz, target.xyz).toExponential(1) + ')';
+  $('roM').textContent = 'Your eye boils each light down to three numbers. First light: ' + target.xyz.map(v => v.toFixed(3)).join(' · ') + '. Double: ' + xyz.map(v => v.toFixed(3)).join(' · ') + (deltaXYZ(xyz, target.xyz) < 1e-6 ? '. The same.' : '. Not the same any more.');
   viewT.redraw(); viewM.redraw();
 }
 function newTarget() {

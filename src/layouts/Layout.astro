@@ -404,6 +404,11 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           const next = event.relatedTarget;
           if (menu && next instanceof Node && !menu.contains(next)) closeSiteIndex(true, true);
         });
+        // A turned phone or a widened window can take the button away: don't leave the page locked behind it.
+        window.addEventListener('resize', () => {
+          const button = document.querySelector('details.site-index[open] > summary');
+          if (button && !button.getClientRects().length) closeSiteIndex(false, true);
+        });
         document.addEventListener('astro:before-preparation', () => closeSiteIndex());
       }
 

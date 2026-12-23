@@ -13,16 +13,14 @@ const [now, pokemon, art] = await Promise.all([getCollection('now'), getCollecti
 const posts = [...now, ...pokemon, ...art].sort(byNewest);
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const { desk, slips } = fieldSlips;
-/** The last day anything was written for this page. */
-const written = new Date(Math.max(...now.map((post) => post.data.date.valueOf()), ...slips.map((slip) => noon(slip.date).valueOf())));
-
-/* The dated note about right now, filed with everything else. */
+/* The note about right now. It carries no date, so it files with the other undated one. */
 const rightNow = "Right now I'm working on losing weight, getting my steps in, and reading. I'm trying to keep my head up, too. I've been pretty depressed, but I'm making it.";
 
-/* One pile, newest first. On a shared day the written posts lie on top. */
+/* One pile, newest first, and anything undated at the bottom. On a shared day the written posts lie on top. */
+const day = (slip: Slip) => slip.date?.toISOString().slice(0, 10) ?? '';
 const pile: Slip[] = [
   ...posts.map((note) => ({
-    date: noteDate(note) ?? written,
+    date: noteDate(note),
     title: note.data.title,
     text: opening(note.body, 90),
     href: `/${note.collection}/${note.id}`,
@@ -30,9 +28,9 @@ const pile: Slip[] = [
     image: note.data.image,
     tag: note.collection === 'now' ? note.data.tag : undefined,
   })),
-  { date: written, text: rightNow },
+  { text: rightNow },
   ...slips.map((slip) => ({ date: noon(slip.date), text: slip.text, tag: slip.tag })),
-].sort((a, b) => b.date.toISOString().slice(0, 10).localeCompare(a.date.toISOString().slice(0, 10)));
+].sort((a, b) => day(b).localeCompare(day(a)));
 
 const POSTITS = ['#FFDC5E', '#FFB4B0', '#A8DCF2', '#C6E589'];
 const LEAN = [-2.2, 1.4, -0.9, 2.6];
@@ -121,9 +119,11 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
   import { mountFlock } from '../scripts/sky-life/flock';
   import { dayKey, today } from '../scripts/archive/calendar';
   import { loadMonth, on, yearOf } from '../scripts/archive/tweets';
+  import onThisDay from '../data/on-this-day.json';
 
-  /* A short, cheerful one: no links, no replies, nothing from a low day. */
-  const SKIP = /@|https?:|\bRT\b|depress|hate|sad\b|cry|die|dead|kill|sick|drunk|sex|damn|hell|fuck|shit|ass\b|bitch/i;
+  /* One tweet for each day of the year, picked by reading them: short, cheerful,
+     about nobody else. A day without a good one has no tweet boat. */
+  const picks: Record<string, string> = onThisDay;
 
   let page: AbortController | undefined;
   document.addEventListener('astro:before-swap', () => page?.abort());
@@ -162,10 +162,11 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
     const day = today();
     const link = root.querySelector<HTMLAnchorElement>('.new__day a')!;
     link.href = `/archive/tweets?date=${dayKey(day)}`;
-    loadMonth(day.m).then((tweets) => {
-      const good = on(tweets, day).filter((t) => t.text.length >= 20 && t.text.length <= 90 && !SKIP.test(t.text));
-      if (signal.aborted || !good.length) return;
-      const tweet = good[new Date().getFullYear() % good.length];
+    const pick = picks[dayKey(day)];
+    if (!pick) link.closest('li')!.hidden = true;
+    else loadMonth(day.m).then((tweets) => {
+      const tweet = on(tweets, day).find((t) => t.id === pick);
+      if (signal.aborted || !tweet) return;
       link.querySelector('[data-slip-words]')!.textContent = tweet.text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
       link.querySelector('[data-slip-when]')!.textContent = String(yearOf(tweet));
     }).catch(() => {});
@@ -187,6 +188,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
   .new::before { content: ""; position: absolute; z-index: -1; inset: var(--rise-up) 0 0; background: var(--open) center top / cover, var(--water); }
   .new__fleet { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1.1fr; align-items: end; gap: 1.4rem clamp(1rem, 2.5vw, 2.4rem); margin-block: 0; padding-top: 0; list-style: none; }
   .new__fleet li { position: relative; }
+  .new__fleet li[hidden] { display: none; }
   .new__fleet li:nth-child(2) { translate: 0 2.2rem; }
   .new__fleet li:nth-child(4) { translate: 0 1.6rem; }
   /* Where each one sits in the water. */

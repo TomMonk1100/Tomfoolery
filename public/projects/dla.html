@@ -197,9 +197,8 @@ function updateDim() {
   const tab = $('boxtab');
   tab.innerHTML = '<tr><th class="l">box size</th><th>occupied boxes</th></tr>' +
     counts.map(c => '<tr><td class="l">' + c.size + '</td><td>' + c.count.toLocaleString() + '</td></tr>').join('');
-  $('dimro').innerHTML = 'How crinkly it is (dimension): <span class="dim">D = ' + bd.dim.toFixed(2) +
-    '</span> (fit R² = ' + bd.r2.toFixed(3) + ', box sizes ' + bd.used.join(', ') +
-    ') — literature for large 2D DLA clusters is ≈1.71; finite clusters read noisy and small ones read low.';
+  $('dimro').innerHTML = 'How crinkly it is: <span class="dim">' + bd.dim.toFixed(2) +
+    '</span>, where a line is 1 and a solid disc is 2. Very big shapes like this come out near 1.71.';
 }
 function frame() {
   if (running && dla.points.length < target) {
