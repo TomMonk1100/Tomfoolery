@@ -18,8 +18,8 @@ const { href, title, when, color, class: className } = Astro.props;
   .boat__a { fill: var(--paper); }
   .boat__b { fill: color-mix(in srgb, var(--paper) 78%, #7E3F78); }
   .boat__c { fill: color-mix(in srgb, var(--paper) 90%, #B65C80); }
-  .boat__words { position: absolute; top: 49%; right: 15%; left: 15%; height: 44%; display: grid; align-content: center; font: 500 clamp(0.86rem, 1.15cqw, 1.2rem)/1.08 var(--font-hand); text-wrap: balance; }
+  .boat__words { position: absolute; top: 49%; right: 15%; left: 15%; height: 44%; display: grid; align-content: center; font: 500 clamp(0.95rem, 1.15cqw, 1.2rem)/1.04 var(--font-hand); text-wrap: balance; }
   .boat__words strong { font-weight: 640; }
-  .boat__words small { font-size: 0.78em; opacity: 0.86; }
+  .boat__words small { font-size: max(0.875rem, 0.78em); opacity: 0.86; }
   .boat:hover strong, .boat:focus-visible strong { text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.14em; }
 </style>

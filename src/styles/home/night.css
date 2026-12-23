@@ -29,7 +29,7 @@
 @media (max-width: 640px), (max-aspect-ratio: 4/5) {
   .flown { top: calc(var(--py) * var(--pane)); left: calc(var(--px) * 100cqw); width: calc(var(--pd) * var(--pane) / 100); }
   .flown--wide { display: none; }
-  .ship { bottom: max(var(--pane) * 0.3, 14.5rem); left: 60%; height: calc(var(--pane) * 0.24); }
+  .ship { bottom: max(var(--pane) * 0.3, 14.5rem); left: 60%; height: calc(var(--pane) * 0.21); }
 }
 @media (min-width: 641px) and (max-aspect-ratio: 4/5) { .ship { bottom: calc(var(--pane) * 0.1); left: 27%; } }
 
@@ -74,13 +74,13 @@
   .night__moon > .hour { --up: calc((1 - var(--moon, 0)) * (1 - var(--moon, 0)) * 75cqh); translate: 0 var(--up); opacity: 0; }
   .night__stage:is([data-at="sky"], [data-at="moon"]) .night__moon > .hour { opacity: 1; }
   .night__moon .place__sky, .night .hour--one-more-go .skyline::before { display: none; }
-  .night__moon .skyline { --sink: calc(1 - clamp(0, (var(--p, 0) - 0.78) / 0.13, 1)); --fall: 2.6em; }
+  .night__moon .skyline { --sink: calc(1 - clamp(0, (var(--p, 0) - 0.74) / 0.1, 1)); --fall: 2.6em; }
   .night__moon .board { translate: 0 calc((1 - var(--settle, 0)) * (1 - var(--settle, 0)) * 26rem); pointer-events: auto; }
   .night__stage:not([data-at="moon"]) .night__moon .board { pointer-events: none; }
 
   .ship { top: 0; bottom: auto; left: 0; width: 502px; height: 653px; translate: none; transform-origin: 251px 640px; visibility: hidden; will-change: transform; }
 
-  .night__dust { --t: clamp(0, (var(--p, 0) - 0.86) / 0.12, 1); position: absolute; z-index: 3; bottom: 6%; left: 50%; display: block; opacity: calc(4 * var(--t) * (1 - var(--t))); }
+  .night__dust { --t: clamp(0, (var(--p, 0) - 0.8) / 0.12, 1); position: absolute; z-index: 3; bottom: 6%; left: 50%; display: block; opacity: calc(4 * var(--t) * (1 - var(--t))); }
   .night__dust i { position: absolute; bottom: 0; width: 26cqh; height: 13cqh; margin-left: -13cqh; background: radial-gradient(closest-side, rgba(214, 208, 240, 0.95), rgba(180, 172, 220, 0.6) 55%, transparent); border-radius: 50%; translate: calc(var(--away-by) * var(--t)) calc(var(--t) * -3cqh); scale: calc(0.4 + var(--t) * 1.1); --away-by: -34cqh; }
   .night__dust i:nth-child(2) { --away-by: 34cqh; }
   .night__dust i:nth-child(3) { --away-by: -15cqh; }
