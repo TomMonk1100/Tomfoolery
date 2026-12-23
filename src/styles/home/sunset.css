@@ -13,6 +13,8 @@
 .sunset__sky { z-index: 1; overflow: clip; }
 .sunset__sky::before { content: ""; position: absolute; top: var(--sun-y); left: var(--sun-x); width: calc(var(--sun-r) * 7); aspect-ratio: 1; translate: -50% -50%; background: radial-gradient(closest-side, rgba(255, 226, 120, 0.85) 26%, rgba(255, 170, 70, 0.42) 46%, rgba(255, 120, 60, 0)); }
 .sunset__sky img { position: absolute; top: calc(var(--sun-y) - var(--sun-r)); left: calc(var(--sun-x) - var(--sun-r)); width: calc(var(--sun-r) * 2); height: calc(var(--sun-r) * 2); max-width: none; }
+/* While the shot runs, the sun is moved and scaled rather than resized, so nothing is laid out again. */
+.sunset__stage[data-at] .sunset__sky img { top: 0; left: 0; width: 240px; height: 240px; transform-origin: 0 0; translate: calc(var(--sun-x) - var(--sun-r)) calc(var(--sun-y) - var(--sun-r)); scale: var(--sun-s); }
 
 /* Its light on the water. */
 .sunset__path { z-index: 3; }
@@ -32,7 +34,7 @@
 
   .sunset__burst { position: absolute; inset: 0; z-index: 2; display: block; overflow: clip; background: #FFC84A; }
   .sunset__burst::before { content: ""; position: absolute; top: var(--sun-y); left: var(--sun-x); width: 300vmax; height: 300vmax; translate: -50% -50%; rotate: calc(var(--p, 0) * 160deg); background: radial-gradient(closest-side, #FFF6BE 0 5%, rgba(255, 246, 190, 0) 26%), repeating-conic-gradient(#FFC02E 0 7.5deg, #FF9B26 0 15deg); }
-  .sunset__burst img { position: absolute; top: calc(var(--form-y, var(--sun-y)) - var(--form-r, var(--sun-r))); left: calc(var(--form-x, var(--sun-x)) - var(--form-r, var(--sun-r))); width: calc(var(--form-r, var(--sun-r)) * 2); height: calc(var(--form-r, var(--sun-r)) * 2); max-width: none; border-radius: 50%; box-shadow: 0 0 3rem 1rem rgba(255, 246, 190, 0.75); opacity: clamp(0, (var(--p, 0) - 0.01) / 0.1, 1); }
+  .sunset__burst img { position: absolute; top: 0; left: 0; width: 240px; height: 240px; transform-origin: 0 0; translate: calc(var(--form-x, var(--sun-x)) - var(--form-r, var(--sun-r))) calc(var(--form-y, var(--sun-y)) - var(--form-r, var(--sun-r))); scale: var(--form-s, var(--sun-s)); max-width: none; border-radius: 50%; box-shadow: 0 0 3rem 1rem rgba(255, 246, 190, 0.75); opacity: clamp(0, (var(--p, 0) - 0.01) / 0.1, 1); }
   .sunset__burst i { position: absolute; top: -0.9rem; left: -0.9rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: radial-gradient(closest-side, #FFFCE6 22%, rgba(255, 246, 190, 0.8) 45%, rgba(255, 246, 190, 0)); scale: calc(2 - var(--n) * 0.17); opacity: 0; }
   /* Birds going home across the gold, from right to left. */
   .sunset__birds { --t: clamp(0, (var(--p, 0) - 0.1) / 0.36, 1); position: absolute; top: 60%; left: 0; width: min(70cqw, 30rem); height: auto; overflow: visible; fill: #8E3A12; translate: calc(100cqw - var(--t) * 120cqw) calc(var(--t) * -26cqh); }

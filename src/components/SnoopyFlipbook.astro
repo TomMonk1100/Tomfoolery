@@ -490,9 +490,16 @@ const firstPhoto = photos[0];
     reducedMotionQuery.addEventListener('change', syncReducedMotion);
 
     syncReducedMotion();
-    preloadAdjacent(0);
+    // The neighbouring pages are fetched once the book is in sight.
+    const inSight = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      inSight.disconnect();
+      preloadAdjacent(currentIndex);
+    });
+    inSight.observe(stage);
 
     cleanupFlipbook = () => {
+      inSight.disconnect();
       stopPlayback();
       isDragging = false;
       activePointerId = null;

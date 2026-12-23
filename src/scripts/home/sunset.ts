@@ -42,10 +42,13 @@ export function mountSunset(root: HTMLElement, signal: AbortSignal): void {
       stage.style.setProperty('--sun-y', `${y.toFixed(1)}px`);
       stage.style.setProperty('--sun-r', `${r.toFixed(1)}px`);
       stage.style.setProperty('--p', p.toFixed(4));
+      stage.style.setProperty('--sun-s', (r / 120).toFixed(4));
       // While the gold still fills the window the sun is already taking shape in it,
       // so the cards never leave behind a screen of nothing but rays.
       const size = sunAt(1, w, h).r;
-      stage.style.setProperty('--form-r', `${Math.min(r, zoom(size * 0.3, size * 1.5, smooth(part(p, CUES.form)))).toFixed(1)}px`);
+      const form = Math.min(r, zoom(size * 0.3, size * 1.5, smooth(part(p, CUES.form))));
+      stage.style.setProperty('--form-r', `${form.toFixed(1)}px`);
+      stage.style.setProperty('--form-s', (form / 120).toFixed(4));
       // It gets there along an arc, with a glow of dust where it has just been.
       const t = part(p, CUES.arc);
       const sun = arcAt(t, { x, y }, w, h);

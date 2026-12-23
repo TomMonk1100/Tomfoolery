@@ -43,4 +43,19 @@ const spec = PLACES[place];
     <div class="place__front site-container"><slot /></div>
     <div class="place__edge" aria-hidden="true"></div>
   </div>
+  {/* The painting is the biggest thing in the window, so it is asked for first. Only the right light and shape. */}
+  <script is:inline data-place={place} data-light={light}>
+    (function (s) {
+      if (s.dataset.place === 'moon') return;
+      var light = s.dataset.light || { night: 'night', golden: 'dusk' }[document.documentElement.dataset.skyTheme] || 'day';
+      ['-sky', innerWidth <= 640 ? '-m' : ''].forEach(function (part) {
+        var link = document.createElement('link');
+        link.rel = 'preload';
+        link.as = 'image';
+        link.fetchPriority = 'high';
+        link.href = '/images/places/' + s.dataset.place + '-' + light + part + '.webp';
+        document.head.appendChild(link);
+      });
+    })(document.currentScript);
+  </script>
 </header>

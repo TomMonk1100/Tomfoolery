@@ -145,8 +145,10 @@ export function mountFlock(scene: HTMLElement, signal: AbortSignal, awake = () =
     else drawBats(airs[0], airs[1], bats, time, COLORS[hour]);
   }
 
+  // Thirty frames a second is plenty for wings, and half the work.
   function step(now: number) {
     frame = 0;
+    if (now - last < 30) return run();
     time += Math.min(0.05, (now - last) / 1000);
     last = now;
     draw();
@@ -161,7 +163,7 @@ export function mountFlock(scene: HTMLElement, signal: AbortSignal, awake = () =
   function fit() {
     const { width, height } = canvases[0].getBoundingClientRect();
     if (!width || !height) return;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const ratio = Math.min(devicePixelRatio || 1, 1.5);
     canvases.forEach((canvas, i) => {
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);

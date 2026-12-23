@@ -18,9 +18,10 @@ interface Props extends Framing {
   heading?: string;
   /** Which of the Sky Window's views this is, where one hour can have any of them. */
   view?: string;
+  lazy?: boolean;
 }
 
-const { place, light, words, lines, rounds, heading, view, ...framing } = Astro.props;
+const { place, light, words, lines, rounds, heading, view, lazy, ...framing } = Astro.props;
 const spec = PLACES[place];
 ---
 
@@ -29,14 +30,14 @@ const spec = PLACES[place];
   {spec.woven && <div class="place__land place__land--behind skyline__still" aria-hidden="true"></div>}
   <div class="skyline__words">
     {heading
-      ? <h2 class="place__title" id={heading} tabindex="-1"><GiantWord text={words} lines={lines} rounds={rounds} shared stagger /></h2>
-      : <div class="place__title" aria-hidden="true"><GiantWord text={words} lines={lines} rounds={rounds} shared stagger hush /></div>}
+      ? <h2 class="place__title" id={heading} tabindex="-1"><GiantWord lazy={lazy} text={words} lines={lines} rounds={rounds} shared stagger /></h2>
+      : <div class="place__title" aria-hidden="true"><GiantWord lazy={lazy} text={words} lines={lines} rounds={rounds} shared stagger hush /></div>}
   </div>
   <div class:list={['place__land', spec.woven && 'place__land--woven', 'skyline__still']} aria-hidden="true"></div>
   {spec.water && (
     <div class="place__water skyline__water" aria-hidden="true">
       <svg width="0" height="0"><filter id="ripple" x="-5%" width="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.11" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G" /></filter></svg>
-      <div class="place__mirror"><GiantWord text={words} lines={lines} rounds={rounds} hush /></div>
+      <div class="place__mirror"><GiantWord lazy={lazy} text={words} lines={lines} rounds={rounds} hush /></div>
     </div>
   )}
   <slot name="air" />

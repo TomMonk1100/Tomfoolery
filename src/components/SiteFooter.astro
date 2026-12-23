@@ -18,11 +18,11 @@ const wood = endsIn === 'wood';
 const isCurrent = (href: string) => currentPath === href || currentPath.startsWith(`${href}/`);
 ---
 
-<footer class="downtown" data-place="town" data-ends={endsIn ? (wood ? 'wood' : 'colour') : undefined} style={endsIn && !wood ? `--ends-in:${endsIn}` : undefined}>
+<footer class="downtown" data-far data-place="town" data-ends={endsIn ? (wood ? 'wood' : 'colour') : undefined} style={endsIn && !wood ? `--ends-in:${endsIn}` : undefined}>
   <div class="downtown__stage">
     <div class="downtown__frame">
       <div class="place__sky" aria-hidden="true"></div>
-      <p class="downtown__bye" data-bye style={`--bye-em:${emWidth('Y’all come back')};--bye-line:${emWidth('Y’all come')}`}><GiantWord text="Y’all come back" lines={['Y’all come', 'back']} rounds={[{ kind: 'latte', name: 'latte-snoopy-hi' }]} /></p>
+      <p class="downtown__bye" data-bye style={`--bye-em:${emWidth('Y’all come back')};--bye-line:${emWidth('Y’all come')}`}><GiantWord lazy text="Y’all come back" lines={['Y’all come', 'back']} rounds={[{ kind: 'latte', name: 'latte-snoopy-hi' }]} /></p>
       <div class="place__land" aria-hidden="true"></div>
     </div>
 
