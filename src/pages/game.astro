@@ -358,6 +358,9 @@ const TICKETS = [
   @media (orientation: landscape) and (max-height: 30rem) {
     .drivein { --rim: 9px; padding-top: 4.3rem; }
     .drivein__title :global(.giant-word) { font-size: 13svh; }
+    /* The top of the frame tucks behind the signs. resize() in main.ts gives
+       those 12px to the picture. */
+    #lander-root { scroll-margin-top: calc(-1.4rem - 12px); }
   }
 </style>
 
