@@ -661,10 +661,12 @@ export function initLanderGame(root: HTMLElement) {
     } else {
       if (!restoreFocus && document.activeElement instanceof HTMLElement) restoreFocus = document.activeElement;
       overlay.classList.remove('hidden');
+      // Swapping one menu for the next drops the focused button on the floor.
+      const hadFocus = overlay.contains(document.activeElement);
       overlayContent.innerHTML = html;
       // Avoid forcing an autofocus outline on initial Start screen paint (Space/Enter
       // already launch via window keydown); preserve autofocus for modal transitions.
-      if (state !== 'start') {
+      if (state !== 'start' || hadFocus) {
         const initialFocus =
           overlayContent.querySelector<HTMLElement>('[data-autofocus]') ??
           overlayContent.querySelector<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
@@ -3558,6 +3560,11 @@ export function initLanderGame(root: HTMLElement) {
       e.preventDefault();
       startRun(false);
       return;
+    }
+    // Escape backs out of the hangar, the lesson and the other menus.
+    if (e.key === 'Escape' && state !== 'playing') {
+      const back = overlayContent.querySelector<HTMLButtonElement>('[data-action="menu"], [data-action="back-to-menu"], [data-action="close-settings"], [data-action="cancel-selfie"]');
+      if (back) { e.preventDefault(); back.click(); return; }
     }
     if (e.key === 'Escape' && state === 'levelComplete') {
       // §5.3: Escape triggers skip while the upgrade-choice overlay is open.

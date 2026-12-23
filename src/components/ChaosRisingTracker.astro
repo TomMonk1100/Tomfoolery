@@ -301,6 +301,8 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     transition: rotate 500ms cubic-bezier(0.34, 2, 0.5, 1), scale 300ms ease;
   }
   .folder__sticker:hover { rotate: -10deg; scale: 1.08; }
+  /* The star cuts off any outline, so focus turns the whole star white. */
+  .folder__sticker:focus-visible { background: #FFFFFF; rotate: -10deg; scale: 1.15; }
   .folder :focus-visible { outline-color: #FFC61A; }
 
   /* Phones: the empty sleeves are squares, and the score a size down. */

@@ -34,7 +34,7 @@ export function mountSurprise(signal: AbortSignal): void {
     timers = [];
     box.classList.remove('is-turning', 'is-dropped');
     say.textContent = rest;
-    crank.disabled = false;
+    crank.removeAttribute('aria-disabled');
   };
 
   /* Every bulb on: the cats come and dance. */
@@ -53,12 +53,14 @@ export function mountSurprise(signal: AbortSignal): void {
   };
 
   crank.addEventListener('click', () => {
+    if (crank.hasAttribute('aria-disabled')) return;
     const slug = pickUnlit(slugs, readLit(), last);
     if (!slug) return;
     last = slug;
     const go = () => void navigate(`/projects/${slug}/`);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return go();
-    crank.disabled = true;
+    // Not `disabled`: that would throw the keyboard's place away.
+    crank.setAttribute('aria-disabled', 'true');
     box.classList.remove('is-dropped');
     void box.offsetWidth;
     box.classList.add('is-turning');
