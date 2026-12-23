@@ -356,7 +356,7 @@ const isStandalone = variant === 'standalone';
   /* ---- Standing in the painting on the homepage ----
      One small sign with the place and the time. The controls open above it. */
   .sky-v2__peek { display: none; }
-  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { position: absolute; left: calc(max(var(--site-pad-x), 50% - var(--site-max-w) / 2 + var(--site-pad-x)) + 24.2rem); bottom: 2.7rem; padding: 0; background: none; }
+  .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { position: absolute; left: calc(max(var(--site-pad-x), 50% - var(--site-max-w) / 2 + var(--site-pad-x)) + 24.2rem); bottom: calc(2.7rem + var(--bar, 0px)); padding: 0; background: none; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__peek { display: flex; align-items: center; gap: 0.45rem; min-height: 3rem; padding: 0.55rem 1.1rem 0.35rem; color: #fff; background: var(--sky-panel); border: 0; border-radius: 0.8rem; box-shadow: inset 0 0 0 0.22rem var(--sky-panel), inset 0 0 0 0.4rem #fff, 0.08rem 0.12rem 0 #0A2A4E, 0.16rem 0.24rem 0 #0A2A4E, 0.4rem 0.8rem 1.2rem -0.2rem rgba(12, 14, 34, 0.45); font: 800 1.05rem/1.1 var(--font-sign); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__peek[aria-expanded="true"] svg { rotate: 180deg; }
   .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__dock { position: absolute; left: 0; bottom: calc(100% + 0.6rem); box-sizing: border-box; width: min(25.5rem, calc(100cqw - 1.8rem)); flex-wrap: wrap; gap: 0.6rem; padding: 0.9rem 1rem; background: var(--sky-panel); border-radius: 0.95rem; box-shadow: inset 0 0 0 0.22rem var(--sky-panel), inset 0 0 0 0.4rem #fff, 0.08rem 0.12rem 0 #0A2A4E, 0.16rem 0.24rem 0 #0A2A4E, 0.4rem 0.8rem 1.2rem -0.2rem rgba(12, 14, 34, 0.45); }
@@ -385,7 +385,7 @@ const isStandalone = variant === 'standalone';
   }
   /* No room beside the green sign: the blue one hangs over it. */
   @media (max-width: 1100px) {
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { bottom: 13.3rem; left: var(--site-pad-x); }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { bottom: calc(13.3rem + var(--bar, 0px)); left: var(--site-pad-x); }
   }
   @media (max-width: 640px) {
     .sky-v2__chrome { padding: 0.55rem 0.6rem calc(0.55rem + env(safe-area-inset-bottom)); }
@@ -399,7 +399,7 @@ const isStandalone = variant === 'standalone';
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__actions .sky-v2__action:not([data-sky-fullscreen-btn]) svg { display: none; }
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place { padding-inline: 0.2rem; }
 
-    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { bottom: 1.3rem; left: 0.9rem; }
+    .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__chrome { bottom: calc(1.3rem + var(--bar, 0px)); left: 0.9rem; }
     .sky-v2:not(.is-expanded, .sky-v2--standalone) .sky-v2__panel { max-height: calc(100cqh - 7.5rem); }
   }
 

@@ -34,7 +34,7 @@
 .hand__card i { background: radial-gradient(circle at var(--gx, 50%) var(--gy, 40%), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 32%), linear-gradient(calc(110deg + var(--ry, 0deg) * 3), rgba(255, 110, 180, 0.5), rgba(255, 224, 120, 0.5) 25%, rgba(120, 240, 190, 0.5) 45%, rgba(110, 190, 255, 0.5) 65%, rgba(200, 140, 255, 0.5) 85%); mix-blend-mode: soft-light; opacity: var(--shine, 0.3); transition: opacity 260ms ease; }
 .hand__card b { mix-blend-mode: screen; }
 .hand__card b::after { content: ""; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 32%, rgba(255, 90, 190, 0.5) 42%, rgba(255, 255, 255, 0.85) 50%, rgba(90, 220, 255, 0.5) 58%, transparent 68%); translate: calc(-110% + clamp(0, (var(--q, 1) - var(--from) + 0.02) / 0.3, 1) * 220%) 0; }
-.draw .draw__sign { position: absolute; bottom: 1.6rem; left: 50%; z-index: 2; translate: -50% calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
+.draw .draw__sign { position: absolute; bottom: calc(1.6rem + var(--bar, 0px)); left: 50%; z-index: 2; translate: -50% calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 
 @media (max-width: 640px), (max-aspect-ratio: 4/5) {
   .draw__title { top: max(6.4rem, 15cqh); }
@@ -46,9 +46,9 @@
   .hand--slowpoke-psyduck { --x: 50%; --b: 36cqh; --w: min(42cqw, 24cqh); }
   .hand--pikachu { --x: 28%; --b: 15cqh; --w: min(55cqw, 33cqh); }
   .hand--meowth { --x: 73%; --b: 15cqh; --w: min(55cqw, 33cqh); }
-  .draw .draw__sign { right: 0.9rem; bottom: 1.3rem; left: 0.9rem; width: auto; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
+  .draw .draw__sign { right: 0.9rem; bottom: calc(1.3rem + var(--bar, 0px)); left: 0.9rem; width: auto; translate: 0 calc((1 - clamp(0, (var(--q, 1) - 0.45) / 0.12, 1)) * 24rem); }
 }
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
-  .draw { height: calc(max(100svh, 34rem) + 60svh); }
-  .draw__stage { position: sticky; top: 0; }
+  .draw { height: calc(max(100lvh, 34rem) + 60svh); }
+  .draw__stage { position: sticky; top: 0; height: max(100lvh, 34rem); }
 }
