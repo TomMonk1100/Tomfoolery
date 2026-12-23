@@ -1,5 +1,4 @@
 ---
-import { getCollection } from 'astro:content';
 import path from 'node:path';
 import sharp from 'sharp';
 import Layout from '../../layouts/Layout.astro';
@@ -33,39 +32,10 @@ const PARADE = [
   { src: cut('for-you'), width: 732, height: 820, x: 0.755, y: 0.905, w: 0.12, tilt: -2, open: 22, phone: [0.905, 0.955, 0.12] },
   { src: cut('orange-hat'), width: 441, height: 656, x: 0.905, y: 0.93, w: 0.088, tilt: 4, open: 4 },
 ] as const;
-
-const artEntries = (await getCollection('art')).sort((a, b) => {
-  const aTime = a.data.date?.valueOf() ?? Number.NEGATIVE_INFINITY;
-  const bTime = b.data.date?.valueOf() ?? Number.NEGATIVE_INFINITY;
-  if (aTime !== bTime) return bTime - aTime;
-  return a.id.localeCompare(b.id);
-});
-
-const categoryLabels: Record<string, string> = {
-  'hand-drawn': 'Hand-drawn',
-  'coffee-art': 'Coffee art',
-  'ai-art': 'AI art',
-};
-
-const formatEntryDate = (date?: Date) =>
-  date?.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) ?? null;
-
-function excerptFromMarkdown(body?: string, maxLength = 190) {
-  if (!body) return '';
-  const plain = body
-    .replace(/^#+\s+/gm, '')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[*_`>#~]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  if (plain.length <= maxLength) return plain;
-  return `${plain.slice(0, maxLength).replace(/\s+\S*$/, '')}…`;
-}
 ---
 
 <Layout
   title="Art — Tomfoolery"
-  endsIn="wood"
   description="Recent Daily Snoopy drawings from Tom's sketchbook."
   image="/images/social/art.jpg"
   imageAlt="Tom's own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy."
@@ -171,37 +141,6 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
       </section>
 
     </div>
-
-    {artEntries.length > 0 && (
-      <section class="loose tabletop full-bleed" aria-labelledby="loose-sheets-heading">
-        <div class="site-container">
-          <h2 class="giant giant--l" id="loose-sheets-heading">Loose sheets</h2>
-          <p class="lede">Calendar pages, side sketches, and notes tucked behind the sketchbook.</p>
-          <div class="loose__desk">
-            {/* Things left lying beside the sheets: two of my cutouts and a pencil. */}
-            <img class="loose__cut loose__cut--left" src={cut('golfer')} width="627" height="820" alt="" loading="lazy" decoding="async" />
-            <img class="loose__cut loose__cut--right" src={cut('scooter')} width="707" height="900" alt="" loading="lazy" decoding="async" />
-            <div class="loose__pile">
-            {artEntries.map((entry, index) => (
-              <a href={`/art/${entry.id}`} class="loose__sheet on-table" style={`--turn:${index % 2 ? 1.4 : -1.3}deg`}>
-                <span class="ruled torn loose__paper">
-                  {entry.data.image && <img src={entry.data.image} alt="" loading="lazy" decoding="async" />}
-                  <span class="loose__meta">
-                    {categoryLabels[entry.data.category] ?? entry.data.category}
-                    {entry.data.date && <time datetime={entry.data.date.toISOString()}>{formatEntryDate(entry.data.date)}</time>}
-                  </span>
-                  <h3>{entry.data.title}</h3>
-                  <p>{excerptFromMarkdown(entry.body, 420)}</p>
-                </span>
-                <span class="loose__tape" aria-hidden="true"></span>
-              </a>
-            ))}
-            </div>
-            <img class="loose__pencil" src="/images/desk/pencil.webp" width="900" height="86" alt="" loading="lazy" decoding="async" />
-          </div>
-        </div>
-      </section>
-    )}
 
     <PhotoViewer id="art" label="Snoopy drawing viewer" first={photos[0]} />
     <script is:inline type="application/json" data-gallery-data set:html={JSON.stringify(viewerItems).replace(/</g, '\\u003c')}></script>
@@ -428,33 +367,4 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
   @media (scripting: none) { .print img { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .print img { transition: none; } }
   .print:hover, .print:focus-visible { z-index: 1; rotate: 0deg; scale: 1.06; }
-
-  /* The table at the end: notebook pages taped down, with things left beside them. */
-  .loose { margin-top: clamp(4rem, 7vw, 6rem); padding-block: clamp(3rem, 6vw, 5rem) clamp(2.5rem, 5vw, 4rem); box-shadow: 0 -0.5rem 1.4rem rgba(20, 10, 10, 0.3); }
-  .loose .lede { margin: 0.8rem 0 2.4rem; color: #FFF6E0; font-weight: 650; text-shadow: 0 1px 2px rgba(30, 8, 2, 0.85), 0 0 1.2em rgba(30, 8, 2, 0.6); }
-  .loose__desk { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem 1rem; align-items: center; justify-items: center; }
-  .loose__pile { grid-column: 1 / -1; grid-row: 1; display: flex; flex-direction: column; align-items: center; gap: 2.5rem; width: 100%; }
-  .loose__cut { width: min(100%, 9.5rem); height: auto; filter: drop-shadow(0.2rem 0.6rem 0.5rem rgba(30, 10, 2, 0.5)); }
-  .loose__cut--left { rotate: -7deg; }
-  .loose__cut--right { rotate: 6deg; }
-  .loose__pencil { grid-column: 1 / -1; width: min(100%, 26rem); height: auto; rotate: -3deg; filter: drop-shadow(0.1rem 0.45rem 0.3rem rgba(30, 10, 2, 0.5)); }
-  @media (min-width: 900px) {
-    .loose__desk { grid-template-columns: minmax(0, 1fr) minmax(0, 44rem) minmax(0, 1fr); gap: 2rem clamp(1rem, 3vw, 2.5rem); }
-    .loose__pile { grid-column: 2; }
-    .loose__cut { width: min(100%, 13rem); grid-row: 1; }
-    .loose__cut--left { grid-column: 1; align-self: end; }
-    .loose__cut--right { grid-column: 3; align-self: start; }
-    .loose__pencil { grid-column: 2; }
-    .loose__paper h3 { font-size: 1.8rem; }
-    .loose__paper p { font-size: 1.32rem; }
-  }
-  .loose__sheet { position: relative; display: block; width: min(100%, 44rem); color: inherit; text-decoration: none; rotate: var(--turn); transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), translate 420ms cubic-bezier(0.34, 1.7, 0.5, 1); }
-  .loose__sheet:is(:hover, :focus-visible) { rotate: 0deg; translate: 0 -0.4rem; }
-  .loose__paper { --head: 1; display: block; min-height: 22rem; }
-  .loose__paper img { display: block; width: 100%; height: auto; margin-bottom: var(--line); }
-  .loose__meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font: 500 1.02rem/var(--line) var(--font-hand); }
-  .loose__paper h3 { display: block; margin: 0; font: 750 1.45rem/var(--line) var(--font-hand); }
-  .loose__paper p { margin: 0; font: 500 1.14rem/var(--line) var(--font-hand); }
-  .loose__tape { position: absolute; top: -0.8rem; left: 50%; width: 7.5rem; height: 2rem; translate: -50% 0; rotate: -3deg; background: rgba(247, 230, 170, 0.78); box-shadow: 0 1px 3px rgba(40, 16, 4, 0.35); }
-  @media (max-width: 34rem) { .loose__paper { --m: 2.1rem; padding-right: 1.1rem; } }
 </style>

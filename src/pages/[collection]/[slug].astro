@@ -36,8 +36,8 @@ const d = entry.data as Record<string, any>;
 /* `left` and `room` are the stretch of sky a title can use, as fractions of the window. `peak` is the top
    of the tallest thing the letters could cross (the windmill, the old hotel), measured on the painting,
    and `sit` is the part of the painting that lands on the bottom of the header. */
-const SECTIONS: Record<NoteCollection, { label: string; back: string; place: PlaceId; socialAlt: string; peak: number; sit: number; left: number; room: number }> = {
-  now: { label: 'Now', back: 'Right now', place: 'lake', peak: 0.462, sit: 0.71, left: 0.04, room: 0.92, socialAlt: 'Right now in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
+const SECTIONS: Record<NoteCollection, { label: string; back: string; home?: string; place: PlaceId; socialAlt: string; peak: number; sit: number; left: number; room: number }> = {
+  now: { label: 'the notes', back: 'Old notes', home: '/now#old-notes', place: 'lake', peak: 0.462, sit: 0.71, left: 0.04, room: 0.92, socialAlt: 'What’s new in giant letters on the far shore of a lake at dusk, with a river of bats overhead.' },
   pokemon: { label: 'Pokémon', back: 'The cards', place: 'ranch', peak: 0.33, sit: 0.67, left: 0.04, room: 0.76, socialAlt: 'Pokémon in giant letters over a Texas ranch, with cards held up out of the grass.' },
   art: { label: 'Art', back: 'The sketchbook', place: 'town', peak: 0.15, sit: 0.47, left: 0.04, room: 0.92, socialAlt: 'Tom’s own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy.' },
 };
@@ -185,7 +185,7 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
       y={section.peak}
       height="medium"
     >
-      <a class="btn btn--brown back" href={`/${collection}`}>← {section.back}</a>
+      <a class="btn btn--brown back" href={section.home ?? `/${collection}`}>← {section.back}</a>
     </Place>
     </div>
 

@@ -1,18 +1,18 @@
 ---
 /** The lake at sunset: the gold off the cards shrinks into a sun, and the sun goes down behind the water. */
 import '../../styles/home/sunset.css';
-import type { CollectionEntry } from 'astro:content';
-import { noteDate } from '../../lib/notes';
+import { binder, newestDrawing, newestProject } from '../../lib/whats-new';
 import Boat from './Boat.astro';
 import Hour from './Hour.astro';
-
-interface Props { notes: CollectionEntry<'now'>[] }
-const { notes } = Astro.props;
 
 const PAPER = ['#FFF6DE', '#FFE27A', '#BFE3F5'] as const;
 /** A skein heading home: [x, y, size]. */
 const BIRDS = [[18, 64, 1.2], [46, 50, 1], [70, 66, 0.9], [78, 34, 0.85], [108, 24, 0.75], [114, 52, 0.7], [144, 40, 0.65], [170, 18, 0.55]] as const;
-const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) ?? '';
+const BOATS = [
+  { href: '/art', title: 'Newest drawing', when: 'Daily Snoopy', picture: { src: newestDrawing.thumbnail, alt: newestDrawing.alt } },
+  { href: `/projects/${newestProject.id}/`, title: 'Pip’s newest', when: newestProject.data.title, picture: { src: '/whats-new/pip.webp', alt: '' } },
+  { href: '/pokemon', title: 'The binder', when: `${binder.have} of ${binder.total}`, picture: { src: binder.picture, alt: '' } },
+];
 ---
 
 <div class="sunset day full-bleed" data-sunset>
@@ -26,13 +26,13 @@ const short = (date?: Date) => date?.toLocaleDateString('en-US', { month: 'short
         <canvas class="place__air air air--near" data-flock="near" aria-hidden="true"></canvas>
       </Fragment>
       <Fragment slot="ground">
-        {notes.slice(0, 3).map((note, i) => (
-          <Boat class={`fleet fleet--${i}`} href={`/now/${note.id}`} title={note.data.title} when={short(noteDate(note))} color={PAPER[i]} />
+        {BOATS.map((boat, i) => (
+          <Boat class={`fleet fleet--${i}`} color={PAPER[i]} {...boat} />
         ))}
       </Fragment>
       <div class="sign board">
-        <p>What I’m up to lately, set loose on Hubbard Creek Lake. Grab one before it floats off.</p>
-        <p class="board__go"><a class="btn btn--yellow" href="/now">Read the log</a></p>
+        <p>What’s new around here, set loose on Hubbard Creek Lake. Grab one before it floats off.</p>
+        <p class="board__go"><a class="btn btn--yellow" href="/now">See what’s new</a></p>
       </div>
     </Hour>
     <div class="sunset__night" aria-hidden="true"></div>

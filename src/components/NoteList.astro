@@ -6,9 +6,11 @@ interface Props {
   notes: readonly NoteEntry[];
   /** Open the newest one up: the whole of a short note, under a bigger title. */
   feature?: boolean;
+  /** A tight pile: one line or two each, small prints. */
+  compact?: boolean;
 }
 
-const { notes, feature = false } = Astro.props;
+const { notes, feature = false, compact = false } = Astro.props;
 /* Each kind of note gets its own colour of sticky label. */
 const LABELS: Readonly<Record<string, string>> = { travel: '#A8DCF2', coffee: '#F2C391', photo: '#FFB4B0', retreat: '#C6E589' };
 const part = (date: Date, options: Intl.DateTimeFormatOptions) => date.toLocaleDateString('en-US', { ...options, timeZone: 'UTC' });
@@ -18,7 +20,7 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
 );
 ---
 
-<div class="logbook">
+<div class:list={['logbook', compact && 'logbook--compact']}>
 <ol class="note-list">
   {notes.map((note, i) => {
     const { image, title } = note.data;
@@ -34,13 +36,13 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
               <time datetime={date.toISOString().slice(0, 10)}>
                 <b>{part(date, { month: 'short', day: 'numeric' })}</b> <span>{part(date, { year: 'numeric' })}</span>
               </time>
-            ) : <span class="entry__undated">No date</span>}
+            ) : null}
             {where && <span>{where}</span>}
             {tag && <span class="entry__tag" style={`--label:${LABELS[tag] ?? '#FFDC5E'};rotate:${i % 2 ? 2.5 : -3}deg`}>{tag}</span>}
           </span>
           <span class="entry__words">
             <h3 transition:name={`entry-title-${note.collection}-${note.id}`}>{title}</h3>
-            <span>{opening(note.body, lead ? 520 : 150)}</span>
+            <span>{opening(note.body, lead ? 520 : compact ? 90 : 150)}</span>
           </span>
           {image && (
             <span class="polaroid entry__photo">
@@ -82,7 +84,6 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
   .entry__when { display: grid; justify-items: end; gap: 0.1rem; padding: 0.1rem 1.1rem 0 2.2rem; color: #8E2320; font: 560 1rem/1.3 var(--font-hand); text-align: right; }
   .entry__when time { display: grid; justify-items: end; }
   .entry__when b { font-size: 1.7rem; font-weight: 720; line-height: 1.1; white-space: nowrap; }
-  .entry__undated { font-size: 1.25rem; line-height: 1.5; }
 
   .entry__words { padding: 0 1.6rem 0 2rem; }
   .entry h3 { font-size: clamp(1.45rem, 2.5vw, 2.1rem); font-weight: 820; line-height: 1.08; letter-spacing: -0.018em; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 0.11em; text-underline-offset: 0.16em; transition: text-decoration-color 160ms ease; }
@@ -95,6 +96,15 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
   .entry__photo img { aspect-ratio: 4 / 3; object-fit: cover; }
   .entry:hover .entry__photo { rotate: 1.5deg; }
 
+  /* Put away, not asking to be read: everything a size down. */
+  .logbook--compact .entry { padding-block: 0.9rem 0.85rem; }
+  .logbook--compact .entry::before { top: 1.15rem; }
+  .logbook--compact h3 { font-size: 1.3rem; }
+  .logbook--compact .entry__words > span { margin-top: 0.3rem; font-size: 1rem; }
+  .logbook--compact .entry__when b { font-size: 1.2rem; }
+  .logbook--compact .entry__photo { width: 7rem; }
+  .logbook--compact .entry--pictured { grid-template-columns: var(--date) minmax(0, 1fr) 8.6rem; }
+
   @media (max-width: 48rem) {
     .note-list { --date: 2rem; }
     .entry::before { top: 1.9rem; }
@@ -105,5 +115,7 @@ const SMALL: Readonly<Record<string, string>> = Object.fromEntries(
     .entry__when b { font-size: 1.3rem; }
     .entry__words { padding: 0.35rem 1rem 0; }
     .entry__photo { width: 12rem; margin: 1.1rem 0 0 1rem; }
+    .logbook--compact .entry--pictured { grid-template-columns: minmax(0, 1fr); }
+    .logbook--compact .entry__photo { width: 7rem; margin-top: 0.6rem; }
   }
 </style>

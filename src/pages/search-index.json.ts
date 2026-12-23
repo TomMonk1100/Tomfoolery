@@ -40,11 +40,11 @@ export const GET: APIRoute = async () => {
     },
     {
       id: 'room-now',
-      title: 'Now',
+      title: 'What’s new',
       section: 'Room',
       href: '/now',
-      summary: 'What I’m up to lately, and what’s on my desk.',
-      keywords: 'now current status life updates blog field slips',
+      summary: 'The newest drawing, experiment and cards, and my old notes.',
+      keywords: 'now new latest whats new current status updates old notes blog field slips',
     },
     {
       id: 'room-coffee',
@@ -129,7 +129,7 @@ export const GET: APIRoute = async () => {
       title: n.data.title,
       section: 'Now',
       href: `/now/${n.id}`,
-      summary: [n.data.tag, n.data.location].filter(Boolean).join(' · ') || 'A note',
+      summary: [n.data.tag, n.data.location].filter(Boolean).join(' · ') || 'An old note',
       keywords: `${n.id} ${n.data.tag ?? ''} ${n.data.location ?? ''} now journal`,
     })),
     ...pokemonEntries.map((c): SearchItem => ({

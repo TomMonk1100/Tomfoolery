@@ -23,7 +23,6 @@ const WALL = [
   { to: '/projects', frame: 'gold', shape: '4 / 5', tall: 20, drop: -1, lean: -1.2 },
   { to: '/pokemon', frame: 'black', src: card.src, srcset: card.srcset, shape: '3 / 4', tall: 20, drop: 1, lean: 2.4 },
   { to: '/archive', frame: 'walnut', src: '/images/archive/tweet-sky-m.webp', shape: '3 / 2', tall: 16, drop: -0.6, lean: -1.8 },
-  { to: '/now', frame: 'black', src: '/images/now-bats-640.webp', shape: '4 / 3', tall: 17, drop: 1.4, lean: 1.4 },
 ].map((picture) => ({ ...picture, road: ROADS.find((road) => road.href === picture.to)! }));
 ---
 
@@ -284,12 +283,16 @@ const WALL = [
   /* Hung in even rows: two by three, or three by two. */
   @media (min-width: 40.01rem) {
     .hung { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; justify-items: center; column-gap: clamp(2rem, 6vw, 5.5rem); }
+    .hung li:last-child { grid-column: 1 / -1; }
   }
   @media (min-width: 40.01rem) and (max-width: 62rem) {
     .hung .framed { height: calc(var(--tall) * 0.82); }
   }
+  /* Five frames: three over two, both rows centred. */
   @media (min-width: 62.01rem) {
-    .hung { grid-template-columns: repeat(3, auto); }
+    .hung { grid-template-columns: repeat(6, minmax(0, 11rem)); column-gap: 1rem; }
+    .hung li, .hung li:last-child { grid-column: span 2; }
+    .hung li:nth-child(4) { grid-column: 2 / span 2; }
   }
   /* A phone hangs them salon style: two across, no two quite level. */
   @media (max-width: 40rem) {
@@ -297,7 +300,8 @@ const WALL = [
     .hung li { width: 100%; --drop: 0rem !important; }
     .hung li:nth-child(even) { --drop: 1.7rem !important; }
     .hung .framed { width: 92%; height: auto; --edge: 1.2rem; }
-    .hung li:nth-child(2) .framed, .hung li:nth-child(5) .framed { width: 100%; }
+    .hung li:nth-child(2) .framed { width: 100%; }
+    .hung li:last-child { grid-column: 1 / -1; width: 54%; --drop: 0rem !important; }
     .hung li:nth-child(3) .framed { width: 80%; }
     .hung li:nth-child(4) .framed { width: 84%; }
     .hung .framed--black { --edge: 0.75rem; }

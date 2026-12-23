@@ -39,9 +39,13 @@ Each page keeps its place, so you learn your way around.
 | Homestead | Coffee, About |
 | Ranch | Pokémon, Projects (at night, with Pip's barn) |
 | Town, Walker Street | Art, Archive, the footer |
-| Lake, Hubbard Creek | Now, Tweets, page not found |
+| Lake, Hubbard Creek | What's new (`/now`), Tweets, page not found |
 | Drive-in | Moon Lander |
 | The Moon | The last stop on the homepage |
+
+What's new fills itself at build time (`src/lib/whats-new.ts`). Older written
+posts are past notes under it and on the Archive: nothing on the site waits to
+be typed.
 
 `src/data/places.ts` holds the measurements of each painting and
 `src/lib/place-style.ts` turns a title and a framing into CSS. A title is placed
