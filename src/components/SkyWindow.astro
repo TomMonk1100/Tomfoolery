@@ -382,6 +382,10 @@ const isStandalone = variant === 'standalone';
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__dock { flex-wrap: wrap; gap: 0.5rem; }
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__places { order: -1; width: 100%; }
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place { flex: 1 0 auto; }
+    /* Time and a small word about the weather on the left, one line each. */
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__now { flex: 1 1 0; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__time span { max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__actions { gap: 0.35rem; }
   }
   /* No room beside the green sign: the blue one hangs over it. */
   @media (max-width: 1100px) {

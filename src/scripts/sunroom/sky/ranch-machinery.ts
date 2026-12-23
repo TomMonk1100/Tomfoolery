@@ -22,9 +22,10 @@ function hardware(ctx: CanvasRenderingContext2D, atmo: WindmillAtmosphere) {
     // Match the WebGL2 sky palette: cool navy night, twilight blue-violet, warm golden hour,
     // moonlight lift (scaled by surface albedo so blades retain subtle highlights), storm flash & overcast.
     const moonGain = 0.35 + 0.65 * (r / 255);
-    const nightBaseR = 15 + moonVis * 16 * moonGain + stormGlow * 28;
-    const nightBaseG = 19 + moonVis * 20 * moonGain + stormGlow * 34;
-    const nightBaseB = 29 + moonVis * 28 * moonGain + stormGlow * 48;
+    // Starlight alone keeps the steel readable against the sky; the Moon silvers it.
+    const nightBaseR = 12 + (26 + moonVis * 42) * moonGain + stormGlow * 28;
+    const nightBaseG = 17 + (36 + moonVis * 54) * moonGain + stormGlow * 34;
+    const nightBaseB = 30 + (56 + moonVis * 74) * moonGain + stormGlow * 48;
     let rr = nightBaseR + day * (r - nightBaseR) + twi * (r * 0.22 + 12);
     let gg = nightBaseG + day * (g - nightBaseG) + twi * (g * 0.24 + 16);
     let bb = nightBaseB + day * (b - nightBaseB) + twi * (b * 0.34 + 34);

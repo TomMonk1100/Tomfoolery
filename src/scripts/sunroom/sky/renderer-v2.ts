@@ -544,7 +544,7 @@ void main() {
     vec3 mwCore = vec3(0.038, 0.033, 0.040);
     vec3 mwCol = mix(mwOuter, mwCore, clamp(m1 * 0.62 + bulge * 0.65, 0.0, 1.0));
     float profile = band * (0.32 + 0.72 * m1 + 0.25 * m2) + bulge * 0.28 * smoothstep(2.0, 18.0, altDeg);
-    sky += mwCol * profile * rift * nightW * mwCloudAtten * moonGlareAtten;
+    sky += mwCol * 1.9 * profile * rift * nightW * mwCloudAtten * moonGlareAtten;
 
     // Delicate faint background starfield (equatorial cube-sphere, strictly round dots, zero streaks!)
     vec3 ae = abs(eq);
@@ -558,14 +558,14 @@ void main() {
     vec2 cellF = fract(eqUv * cells);
     vec2 sc = cell + vec2(fId * 193.7, fId * 71.3);
     float seed = hash21(sc);
-    if (seed > 0.855) {
+    if (seed > 0.79) {
       vec2 jit = vec2(hash21(sc + vec2(3.7, 11.2)), hash21(sc + vec2(17.9, 5.4))) * 0.6 + 0.2;
       float dPx = length(cellF - jit);
       float dotS = oneMinusSmoothstep(0.02, 0.11, dPx);
       float ext = smoothstep(2.0, 18.0, altDeg);
-      float lumS = pow((seed - 0.855) / 0.145, 1.5) * (0.28 + 0.42 * band) * ext;
+      float lumS = pow((seed - 0.79) / 0.21, 2.2) * (0.42 + 0.60 * band) * ext;
       vec3 tintS = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.90, 0.76), hash21(sc + vec2(29.1, 41.3)));
-      sky += tintS * dotS * lumS * nightW * mwCloudAtten * 0.42;
+      sky += tintS * dotS * lumS * nightW * mwCloudAtten * 0.80;
     }
   }
 
@@ -589,6 +589,8 @@ void main() {
     float angM = 2.0 * asin(clamp(length(ray - moonDir) * 0.5, 0.0, 1.0));
     float moonRadiusRad = 0.0175; // gently enlarged (~2× real diameter) for pleasing legibility
     float haloOuter = moonRadiusRad * 5.2;
+    // A broad wash around the real Moon, so the sky itself says where it is.
+    sky += vec3(0.007, 0.013, 0.028) * (exp(-angM * 2.4) + 0.22) * u_moonFrac * u_moonFrac * nightW * moonVis;
     if (angM < haloOuter) {
       float haloFade = oneMinusSmoothstep(moonRadiusRad * 1.2, haloOuter, angM);
       float halo = exp(-angM * 36.0) * 0.22 * haloFade * (0.2 + 0.8 * u_moonFrac) * nightW;
@@ -673,14 +675,14 @@ void main() {
   float tw = (1.0 - twAmp) + twAmp * sin(u_animTime * (1.2 + a_seed * 2.4) + a_seed * 62.83);
 
   float bright = clamp(pow(10.0, -0.34 * (a_mag - 0.8)), 0.14, 2.2);
-  float radiusCss = clamp((1.55 - a_mag * 0.24) * clamp(u_cssSize.y / 720.0, 0.85, 1.35), 0.9, 3.2);
+  float radiusCss = clamp((1.80 - a_mag * 0.25) * clamp(u_cssSize.y / 720.0, 0.85, 1.35), 0.9, 3.2);
   float quadPx = radiusCss * 2.4;
 
   vec2 cssPos = proj.xy + a_quad * quadPx;
   vec2 ndc = vec2((cssPos.x / u_cssSize.x) * 2.0 - 1.0, 1.0 - (cssPos.y / u_cssSize.y) * 2.0);
   gl_Position = vec4(ndc, 0.0, 1.0);
   v_q = a_quad;
-  v_col = a_color * bright * tw * u_hdrGain;
+  v_col = a_color * bright * tw * 1.35 * u_hdrGain;
   v_alpha = u_starVisibility * ext * cloudPass;
 }
 `;
@@ -856,14 +858,18 @@ void main() {
   // Linear-light physical ground illumination matched 1:1 to sky LUT!
   vec3 dayLight = mix(vec3(0.84, 0.89, 1.00), vec3(1.16, 1.08, 0.94), sunSide * 0.65 + faceDot * 0.35);
   vec3 goldLight = mix(vec3(0.28, 0.32, 0.54), vec3(1.42, 0.72, 0.32), pow(max(sunSide * 0.72 + faceDot * 0.28, 1e-5), 1.15));
-  vec3 twiLight = mix(vec3(0.11, 0.16, 0.30), vec3(0.46, 0.26, 0.22), sunSide * 0.65);
-  vec3 nightLight = vec3(0.028, 0.045, 0.092) + vec3(0.036, 0.048, 0.075) * moonVis * (0.35 + 0.65 * (0.5 + 0.5 * moonHorizAlign));
+  vec3 twiLight = mix(vec3(0.17, 0.25, 0.46), vec3(0.64, 0.38, 0.30), sunSide * 0.65);
+  // Moonlight follows the real Moon: its height, its phase and which side it is on.
+  // Without one, starlight alone still keeps the shapes.
+  float moonK = smoothstep(-3.0, 22.0, degrees(u_moonAltRad)) * (0.10 + 0.90 * u_moonFrac) * (1.0 - u_overcast * 0.7);
+  vec3 nightLight = vec3(0.050, 0.082, 0.165)
+    + vec3(0.060, 0.090, 0.160) * moonK * (0.70 + 0.30 * (0.5 + 0.5 * moonHorizAlign));
 
   vec3 lightCol = (dayLight * dayW + goldLight * goldW + twiLight * twiW + nightLight * nightW) / totalW;
 
   // Painterly contrast compression under night & overcast so baked midday shadows soften naturally.
   float lum = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
-  float softContrast = clamp(nightW * 0.78 + twiW * 0.35 + u_overcast * 0.42, 0.0, 0.88);
+  float softContrast = clamp(nightW * 0.42 + twiW * 0.35 + u_overcast * 0.42, 0.0, 0.88);
   vec3 softAlbedo = pow(max(albedo, vec3(1e-4)), vec3(0.82)) * 0.92;
   albedo = mix(albedo, softAlbedo, softContrast);
 
@@ -886,6 +892,20 @@ void main() {
   float shadowMask = 1.0 - smoothstep(0.08, 0.42, lum);
   col += vec3(0.016, 0.024, 0.056) * shadowMask * (goldW * 0.65 + twiW * 0.45) * (1.0 - u_overcast * 0.6);
   col += zenCol * 0.16 * shadowMask * nightW;
+
+  // Moonlit night: color drains toward silver, pale things catch the light, and edges against
+  // the sky or a darker neighbor get a thin cool rim from the Moon's side. Black stays black.
+  float moonShade = nightW + twiW * 0.45 * (1.0 - nightW);
+  if (moonShade > 0.01) {
+    float glow = 0.40 + 0.60 * moonK;
+    col = mix(col, vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))) * vec3(0.82, 0.98, 1.38), 0.20 * nightW);
+    col += vec3(0.010, 0.020, 0.044) * smoothstep(0.10, 0.65, lum) * glow * moonShade;
+    float side = clamp(sin(u_moonAzRad - radians(az)) * 2.0, -1.0, 1.0);
+    vec4 near = textureGrad(u_atlas, artUv + vec2(0.0016 * side, -0.0032), ddx, ddy);
+    float nearLum = dot(srgbToLinear(near.rgb), vec3(0.2126, 0.7152, 0.0722));
+    float rim = (1.0 - near.a) * 0.85 + near.a * clamp((lum - nearLum - 0.045) * 2.6, 0.0, 1.0) * 0.42;
+    col += vec3(0.070, 0.125, 0.250) * rim * glow * moonShade * (1.0 - waterMask) * (1.0 - u_overcast * 0.6);
+  }
 
   // Gentle warm rim glow on tall silhouettes facing low sunset sun
   float rimFactor = goldW * (1.0 - u_overcast * 0.7) * smoothstep(-2.0, 18.0, alt) * pow(max(sunSide, 1e-5), 1.8);
@@ -934,6 +954,20 @@ void main() {
     float moonAlign = max(dot(reflDir, normalize(vec3(moonDir.x, max(0.02, moonDir.y), moonDir.z))), 1e-5);
     float moonSpec = (pow(moonAlign, 40.0) * 0.34 + pow(moonAlign, 130.0) * 0.20) * moonVis * nightW * (1.0 - u_overcast * 0.82);
     waterCol += vec3(0.55, 0.68, 0.90) * moonSpec;
+
+    // Moonlight on the water: silver on the wave tops, and a broken path under the Moon
+    // when it stands on this side of the sky. It widens toward the near shore.
+    if (nightW > 0.01) {
+      float moonOn = moonK * nightW;
+      waterCol += vec3(0.030, 0.050, 0.098) * smoothstep(0.60, 0.95, crest) * (0.35 * nightW + 0.65 * moonOn);
+      float dAz = atan(sin(radians(az) - u_moonAzRad), cos(radians(az) - u_moonAzRad));
+      float width = 0.045 + 0.16 * smoothstep(0.0, 0.32, -ray.y);
+      float path = exp(-sq(dAz / width)) * (1.0 - 0.65 * smoothstep(30.0, 70.0, degrees(u_moonAltRad)));
+      if (path > 0.004) {
+        float spark = surfaceNoise(vec2(artUv.x * 190.0, artUv.y * 560.0) - screenDrift * 1.3);
+        waterCol += vec3(0.62, 0.74, 0.96) * path * (0.030 + 0.46 * smoothstep(0.60, 0.90, spark)) * moonOn;
+      }
+    }
 
     col = mix(col, waterCol, waterMask);
   }
