@@ -223,8 +223,8 @@
   .hour .fleet .boat__words { right: 9%; left: 9%; }
 
   .barn { --wide: 29%; --base: 77%; --across: 60%; margin-left: 16cqw; }
-  .pip { top: 73.4%; left: calc(42% + 16cqw); width: 7%; }
-  .skyline__ground .pip__says { bottom: 43.5%; left: calc(37.4% + 16cqw); max-width: 15rem; }
+  .pip { top: 73.4%; left: calc(44.8% + 16cqw); width: 7%; }
+  .skyline__ground .pip__says { bottom: 43.5%; left: calc(40.2% + 16cqw); max-width: 15rem; }
   .pip__says::after { left: 2.6rem; }
 
 }

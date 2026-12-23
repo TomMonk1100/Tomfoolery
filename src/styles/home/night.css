@@ -69,7 +69,11 @@
 
   /* The ranch comes in with its name already up, and drops away under the ship. */
   .night__ranch { --drop-by: calc(var(--leave, 0) * var(--leave, 0) * 150cqh); }
-  .night__ranch > .hour { translate: 0 var(--drop-by); transform-origin: var(--loft-x) var(--loft-y); scale: calc(1 + clamp(0, var(--p, 0) / 0.38, 1) * 0.07); }
+  .night__ranch > .hour { translate: 0 var(--drop-by); transform-origin: var(--loft-x) var(--loft-y); scale: var(--lean-in); }
+  .night__ranch { --lean-in: calc(1 + clamp(0, var(--p, 0) / 0.38, 1) * 0.07); }
+  /* Only the painting leans in. The name and the sign undo it, so their margins hold. */
+  .night__ranch .hour__front { transform-origin: var(--loft-x) var(--loft-y); scale: calc(1 / var(--lean-in)); }
+  .night__ranch .skyline__words { transform-origin: var(--loft-x) var(--loft-y); scale: calc(1 / var(--lean-in)); }
   .night__ranch .place__sky { opacity: calc(1 - var(--leave, 0) * 2); }
   .night__ranch .skyline { --fall: 3.2em; --sink: max(1 - clamp(0, (var(--in, 1) - 0.25) / 0.75, 1), clamp(0, (var(--p, 0) - 0.37) / 0.11, 1)); }
   .night__ranch .board { --gone: clamp(0, (var(--p, 0) - 0.36) / 0.08, 1); translate: 0 calc(((1 - var(--in, 1)) + var(--gone) * var(--gone)) * 26rem); }

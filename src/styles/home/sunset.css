@@ -32,7 +32,12 @@
 
   .sunset__burst { position: absolute; inset: 0; z-index: 2; display: block; overflow: clip; background: #FFC84A; }
   .sunset__burst::before { content: ""; position: absolute; top: var(--sun-y); left: var(--sun-x); width: 300vmax; height: 300vmax; translate: -50% -50%; rotate: calc(var(--p, 0) * 160deg); background: radial-gradient(closest-side, #FFF6BE 0 5%, rgba(255, 246, 190, 0) 26%), repeating-conic-gradient(#FFC02E 0 7.5deg, #FF9B26 0 15deg); }
-  .sunset__burst img { position: absolute; top: calc(var(--sun-y) - var(--form-r, var(--sun-r))); left: calc(var(--sun-x) - var(--form-r, var(--sun-r))); width: calc(var(--form-r, var(--sun-r)) * 2); height: calc(var(--form-r, var(--sun-r)) * 2); max-width: none; border-radius: 50%; box-shadow: 0 0 3rem 1rem rgba(255, 246, 190, 0.75); opacity: clamp(0, (var(--p, 0) - 0.01) / 0.1, 1); }
+  .sunset__burst img { position: absolute; top: calc(var(--form-y, var(--sun-y)) - var(--form-r, var(--sun-r))); left: calc(var(--form-x, var(--sun-x)) - var(--form-r, var(--sun-r))); width: calc(var(--form-r, var(--sun-r)) * 2); height: calc(var(--form-r, var(--sun-r)) * 2); max-width: none; border-radius: 50%; box-shadow: 0 0 3rem 1rem rgba(255, 246, 190, 0.75); opacity: clamp(0, (var(--p, 0) - 0.01) / 0.1, 1); }
+  .sunset__burst i { position: absolute; top: -0.9rem; left: -0.9rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: radial-gradient(closest-side, #FFFCE6 22%, rgba(255, 246, 190, 0.8) 45%, rgba(255, 246, 190, 0)); scale: calc(2 - var(--n) * 0.17); opacity: 0; }
+  /* Birds going home across the gold, from right to left. */
+  .sunset__birds { --t: clamp(0, (var(--p, 0) - 0.1) / 0.36, 1); position: absolute; top: 60%; left: 0; width: min(70cqw, 30rem); height: auto; overflow: visible; fill: #8E3A12; translate: calc(100cqw - var(--t) * 120cqw) calc(var(--t) * -26cqh); }
+  .sunset__birds path { transform-box: fill-box; transform-origin: 50% 60%; animation: flap 760ms ease-in-out calc(var(--i) * -170ms) infinite alternate; }
+  .sunset__stage[data-at="sky"] .sunset__birds path { animation: none; }
   .sunset__stage[data-at="sky"] .sunset__burst { visibility: hidden; }
   .sunset__stage:not([data-at="sky"]) .sunset__sky img { visibility: hidden; }
 
@@ -47,3 +52,4 @@
   @media (max-width: 640px) { .sunset .fleet { --from: 2cqw; --drift: 0.5cqw; opacity: min(1, var(--t) * 2); scale: calc(0.6 + 0.4 * var(--t)); } .sunset .fleet--1 { --from: -2cqw; --drift: -0.5cqw; } }
   .sunset__night { opacity: calc(clamp(0, (var(--p, 0) - 0.84) / 0.16, 1) * 0.8); }
 }
+@keyframes flap { from { scale: 1 1; } to { scale: 1 0.25; } }

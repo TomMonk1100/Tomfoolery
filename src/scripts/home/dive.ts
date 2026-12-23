@@ -19,7 +19,7 @@ const PUP = { w: 732, h: 820, x: 613, y: 134 } as const;
 const BLOOM_IN_PUP = 0.27;
 
 /** When each part of the shot happens. The anchors in Dive.astro use the same numbers. */
-export const CUES = { leap: [0, 0.26], hold: [0.26, 0.42], push: [0.42, 0.62], bloom: [0.5, 0.63], flood: [0.61, 0.75], back: [0.68, 0.88], parade: [0.8, 0.97] } as const;
+export const CUES = { leap: [0, 0.26], hold: [0.26, 0.42], push: [0.42, 0.62], bloom: [0.5, 0.63], flood: [0.61, 0.75], back: [0.68, 0.88], parade: [0.78, 0.93] } as const;
 
 export interface Shot {
   /** Middle of the cup, its size and turn. */

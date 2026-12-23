@@ -116,6 +116,8 @@
   /* A phone has no room to slide the greeting in from the side without cutting it
      in half, so it swells up where it stands and stays whole. */
   @media (max-width: 640px), (max-aspect-ratio: 4/5) {
+    /* The greeting swells in above the drawing instead of crossing behind it. */
+    .doodle__title { --t: clamp(0, (var(--parade, 1) - 0.08) / 0.42, 1); translate: none; scale: calc(1 - (1 - var(--t)) * (1 - var(--t)) * 0.5); opacity: min(1, var(--t) * 1.6); }
     .pour__title { --t: clamp(0, (var(--p, 0) - 0.13) / 0.08, 1); --gone: clamp(0, (var(--p, 0) - 0.43) / 0.04, 1); translate: none; scale: calc(1 - (1 - var(--t)) * (1 - var(--t)) * 0.55 - var(--gone) * 0.4); opacity: min(var(--t) * 2, 1 - var(--gone)); transform-origin: 30% 50%; }
   }
   [data-at="cup"] .pour__sign { pointer-events: auto; }
