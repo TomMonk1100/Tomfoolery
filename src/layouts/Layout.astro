@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import '../styles/weather.css';
+import '../styles/phone-menu.css';
 import { ClientRouter } from 'astro:transitions';
 import CommandPalette from '../components/CommandPalette.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -177,13 +178,18 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
             <div class="site-index__shade" data-site-shade></div>
             <nav class="sign site-index__panel" aria-label="Every page">
               <ul class="mileage">
-                {ROADS.map((road) => (
-                  <li>
+                {ROADS.map((road, i) => (
+                  <li style={`--i:${i}`}>
                     <a href={road.href} aria-current={isCurrent(road.href) ? 'page' : undefined}>
                       <span>{road.label}</span><span aria-label={`${road.count.toLocaleString('en-US')} ${road.what}`}>{road.count.toLocaleString('en-US')}</span>
                     </a>
                   </li>
                 ))}
+              </ul>
+              {/* Not main roads: two small signs hung under the board. */}
+              <ul class="site-index__more" style={`--i:${ROADS.length}`}>
+                <li><a href="/sky/" class="sign sign--blue" aria-current={isCurrent('/sky') ? 'page' : undefined}>Sky Window</a></li>
+                <li><a href="/now" class="sign sign--white" aria-current={isCurrent('/now') ? 'page' : undefined}>What’s new</a></li>
               </ul>
             </nav>
           </details>
@@ -217,7 +223,8 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
 
     <script>
       import { initAtmosphere } from '../scripts/atmosphere';
-      import { initFoley } from '../scripts/foley';
+      import { initFoley, playStamp } from '../scripts/foley';
+      import { backCloses } from '../scripts/back-closes';
       // --- Scroll reveal (tiles/sections) ---
       let revealObserver: IntersectionObserver | null = null;
 
@@ -338,11 +345,13 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
 
       // --- Mobile index (<details class="site-index">) auto-close ---
       /** Shut the menu: the board swings back up first, unless asked for less motion. */
-      function closeSiteIndex(swing = false) {
+      function closeSiteIndex(swing = false, told = false) {
         document.querySelectorAll<HTMLDetailsElement>('details.site-index[open]').forEach((el) => {
           const shut = () => {
             el.open = false;
             el.classList.remove('is-closing');
+            // Lets the Back handling take its history entry off again.
+            if (told) el.dispatchEvent(new Event('close'));
           };
           if (!swing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return shut();
           if (el.classList.contains('is-closing')) return;
@@ -352,8 +361,24 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       }
 
       let siteIndexListenersBound = false;
+      /** The Back button (and the back swipe) shuts the menu too, and it clanks open. */
+      let menuGone: AbortController | undefined;
+      function setupMenuBack() {
+        menuGone?.abort();
+        menuGone = new AbortController();
+        const menu = document.querySelector<HTMLDetailsElement>('details.site-index');
+        if (!menu) return;
+        const opened = backCloses(menu as unknown as HTMLDialogElement, () => closeSiteIndex(true), menuGone.signal);
+        menu.addEventListener('toggle', () => {
+          if (!menu.open) return;
+          opened();
+          playStamp();
+        }, { signal: menuGone.signal });
+      }
+
       function setupSiteIndex() {
         closeSiteIndex();
+        setupMenuBack();
         if (siteIndexListenersBound) return;
         siteIndexListenersBound = true;
         document.addEventListener('click', (event) => {
@@ -364,20 +389,20 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           // The button itself, the dimmed page, or anywhere outside.
           const summary = target.closest('details.site-index > summary');
           if (summary) event.preventDefault();
-          if (summary || !menu.contains(target) || target.closest('[data-site-shade]')) closeSiteIndex(true);
+          if (summary || !menu.contains(target) || target.closest('[data-site-shade]')) closeSiteIndex(true, true);
         });
         document.addEventListener('keydown', (event) => {
           if (event.key !== 'Escape') return;
           const openDetails = document.querySelector<HTMLDetailsElement>('details.site-index[open]');
           if (!openDetails) return;
-          closeSiteIndex(true);
+          closeSiteIndex(true, true);
           openDetails.querySelector('summary')?.focus();
         });
         // Tabbing past the last road shuts it too.
         document.addEventListener('focusout', (event) => {
           const menu = document.querySelector<HTMLDetailsElement>('details.site-index[open]');
           const next = event.relatedTarget;
-          if (menu && next instanceof Node && !menu.contains(next)) closeSiteIndex(true);
+          if (menu && next instanceof Node && !menu.contains(next)) closeSiteIndex(true, true);
         });
         document.addEventListener('astro:before-preparation', () => closeSiteIndex());
       }

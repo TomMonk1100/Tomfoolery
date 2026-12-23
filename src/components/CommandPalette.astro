@@ -31,6 +31,7 @@ const experiments = (await getCollection('projects')).length;
     <div class="cmd-palette__try" data-cmd-try hidden>
       {['coffee', 'snoopy', 'moon', 'math', 'dog'].map((word) => <button type="button" class="sign sign--white" data-cmd-word={word}>{word}</button>)}
     </div>
+    <div class="cmd-palette__cat" data-cmd-cat aria-hidden="true" hidden></div>
     <ul id="cmd-palette-list" class="cmd-palette__list" data-cmd-list role="listbox" aria-label="Search results"></ul>
     <p class="cmd-palette__foot" aria-hidden="true"><span>↑ ↓ to move</span><span>Enter to go</span><span>⌘K opens this anywhere</span></p>
   </div>
@@ -39,6 +40,7 @@ const experiments = (await getCollection('projects')).length;
 <script>
   import { getSavedSkyMode, turnSky, type SkyMode } from '../scripts/atmosphere';
   import { navigate } from 'astro:transitions/client';
+  import { backCloses } from '../scripts/back-closes';
 
   interface SearchItem {
     id: string;
@@ -48,6 +50,9 @@ const experiments = (await getCollection('projects')).length;
     summary: string;
     keywords: string;
     action?: () => void;
+    picture?: string;
+    shape?: 'disc' | 'card' | 'print' | 'book';
+    cover?: string;
   }
 
   const SYNONYMS: Record<string, string[]> = {
@@ -85,6 +90,8 @@ const experiments = (await getCollection('projects')).length;
       section: 'Surprise',
       href: '/pokemon?pull=1',
       summary: 'One card out of the binder, turned to the light.',
+      picture: '/images/cutouts/card-gengar.webp',
+      shape: 'card',
       keywords: 'pokemon card pull pack random lucky gacha binder',
       action: () => navigate('/pokemon?pull=1'),
     },
@@ -153,7 +160,23 @@ const experiments = (await getCollection('projects')).length;
   };
   const SECTION_LOOKS: Record<string, Look> = { Lab: 'lens', Now: 'tire', 'Pokémon': 'foil', Art: 'drawing', Archive: 'record' };
 
+  /** A real picture where the thing has one; otherwise something round. */
   function roundFor(item: SearchItem): HTMLSpanElement {
+    if (item.picture || item.shape === 'book') {
+      const pic = document.createElement('span');
+      pic.className = `cmd-palette__pic cmd-palette__pic--${item.shape ?? 'print'}`;
+      pic.setAttribute('aria-hidden', 'true');
+      if (item.cover) pic.style.setProperty('--cover', item.cover);
+      if (item.picture) {
+        const img = document.createElement('img');
+        img.src = item.picture;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        pic.appendChild(img);
+      }
+      return pic;
+    }
     const look = LOOKS[item.id] ?? SECTION_LOOKS[item.section] ?? 'texas';
     const round = document.createElement('span');
     round.className = `cmd-palette__o cmd-palette__o--${look}`;
@@ -179,6 +202,8 @@ const experiments = (await getCollection('projects')).length;
     keywords: '',
   });
 
+  /** Each sign's way of telling the Back button it is up. */
+  const backs = new WeakMap<HTMLDialogElement, () => void>();
   let indexCache: SearchItem[] | null = null;
   let indexPromise: Promise<SearchItem[]> | null = null;
   let globalKeysBound = false;
@@ -236,6 +261,7 @@ const experiments = (await getCollection('projects')).length;
     const meta = document.querySelector<HTMLElement>('[data-cmd-meta]');
     if (!dialog || !input || !list || !meta) return;
 
+    const opened = () => backs.get(dialog)?.();
     let results: SearchItem[] = [];
     let selected = 0;
 
@@ -250,7 +276,8 @@ const experiments = (await getCollection('projects')).length;
       const found = results.filter((item) => item.id !== 'archive-search').length;
       meta.textContent = !words
         ? 'Every page, and the sky'
-        : found ? `${found} ${found === 1 ? 'match' : 'matches'}` : 'Nothing by that name. Try one of these:';
+        : found ? `${found} ${found === 1 ? 'match' : 'matches'}` : 'Nothing by that name. The cat looked too. Try one of these:';
+      void peeker(Boolean(words) && !found);
       const tries = dialog?.querySelector<HTMLElement>('[data-cmd-try]');
       if (tries) tries.hidden = !words || found > 0;
 
@@ -307,16 +334,26 @@ const experiments = (await getCollection('projects')).length;
     function activate(idx: number) {
       const item = results[idx];
       if (!item || !dialog) return;
-      dialog.close();
       if (item.action) {
+        // The sky and the fireflies stay on this page; the random ones go somewhere.
+        if (item.href.startsWith('#')) dialog.close();
         item.action();
       } else {
-        try {
-          navigate(item.href);
-        } catch {
-          window.location.assign(item.href);
-        }
+        // Left open: the Back handling takes its entry off before the page changes.
+        navigate(item.href);
       }
+    }
+
+    /** Nothing found: a cat looks over the edge. */
+    async function peeker(show: boolean) {
+      const box = dialog?.querySelector<HTMLElement>('[data-cmd-cat]');
+      if (!box) return;
+      box.hidden = !show;
+      if (!show || box.childElementCount) return;
+      const { peek } = await import('../scripts/cats/draw');
+      if (box.childElementCount) return;
+      const cat = peek(4, 'tongue');
+      box.innerHTML = cat.head + cat.paws;
     }
 
     async function runFilter() {
@@ -352,13 +389,18 @@ const experiments = (await getCollection('projects')).length;
         input.value = '';
         dialog.querySelector('.cats-row')?.remove();
         dialog.showModal();
+        // Before anything is awaited, so a phone brings its keyboard up with the tap.
+        input.focus();
+        opened?.();
         await runFilter();
-        if (dialog.open) input.focus();
       }
     }
 
     if (!dialog.dataset.cmdBound) {
       dialog.dataset.cmdBound = 'true';
+      const gone = new AbortController();
+      document.addEventListener('astro:before-swap', () => gone.abort(), { once: true });
+      backs.set(dialog, backCloses(dialog, () => dialog.close(), gone.signal));
       input.addEventListener('input', () => { void runFilter(); });
       dialog.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowDown') {
@@ -399,6 +441,8 @@ const experiments = (await getCollection('projects')).length;
       if (btn.dataset.cmdBound) return;
       btn.dataset.cmdBound = 'true';
       btn.addEventListener('click', () => { void openPalette(); });
+      // The index starts coming the moment a finger lands.
+      btn.addEventListener('pointerdown', () => { void loadIndex(); });
     });
 
     if (!globalKeysBound) {
@@ -441,7 +485,7 @@ const experiments = (await getCollection('projects')).length;
     border: 0;
   }
 
-  .cmd-palette[open] { animation: sign-drop 380ms cubic-bezier(0.34, 1.35, 0.5, 1) both; transform-origin: 50% 0; }
+  .cmd-palette[open] { animation: sign-drop 220ms cubic-bezier(0.34, 1.35, 0.5, 1) both; transform-origin: 50% 0; }
   .cmd-palette::backdrop { background: rgba(9, 12, 36, 0.62); }
 
   .cmd-palette__box {
@@ -484,6 +528,7 @@ const experiments = (await getCollection('projects')).length;
     display: flex;
     align-items: center;
     gap: 0.75rem;
+    min-height: 3.75rem;
     padding: 0.5rem 0.7rem 0.4rem 0.5rem;
     border-radius: 0.5rem;
     line-height: 1.22;
@@ -529,8 +574,26 @@ const experiments = (await getCollection('projects')).length;
   .cmd-palette__o--firefly::before { background: radial-gradient(circle, #FFFCE0 0 12%, #E8F476 24%, rgba(232, 244, 118, 0.2) 44%, transparent 60%), #14183A; }
   @media (prefers-reduced-motion: reduce) { .cmd-palette__o { transition: none; } }
 
+  /* Real things: a print, a card, a cup, an old composition book. */
+  .cmd-palette__pic { flex: none; box-sizing: border-box; width: 2.9rem; height: 2.5rem; margin-top: -0.1rem; padding: 0.15rem; background: #FFFDF6; border-radius: 0.15rem; box-shadow: 0.08rem 0.16rem 0.2rem rgba(8, 10, 24, 0.5); rotate: -3deg; transition: rotate 350ms cubic-bezier(0.34, 1.8, 0.5, 1), scale 350ms cubic-bezier(0.34, 1.8, 0.5, 1); }
+  .cmd-palette__pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cmd-palette__pic--disc { width: 2.9rem; height: 2.9rem; padding: 0.18rem; background: var(--giant-face, #FFF8E6); border-radius: 50%; }
+  .cmd-palette__pic--disc img { border-radius: 50%; }
+  .cmd-palette__pic--card { width: 2.9rem; height: 3.2rem; padding: 0; background: none; box-shadow: none; }
+  .cmd-palette__pic--card img { object-fit: contain; filter: drop-shadow(0.08rem 0.16rem 0.12rem rgba(8, 10, 24, 0.5)); }
+  .cmd-palette__pic--book { width: 2.3rem; height: 2.9rem; margin-inline: 0.3rem; padding: 0; background: linear-gradient(90deg, #191822 0 18%, transparent 0), linear-gradient(#FBF3DC, #FBF3DC) 68% 26% / 58% 28% no-repeat, var(--cover, #2F6B45); border-radius: 0.1rem 0.3rem 0.3rem 0.1rem; }
+  .cmd-palette__item.is-active .cmd-palette__pic { rotate: 5deg; scale: 1.12; }
+  @media (prefers-reduced-motion: reduce) { .cmd-palette__pic { transition: none; } }
+
+  .cmd-palette__cat { position: relative; align-self: center; flex: none; width: 9rem; aspect-ratio: 4 / 3; margin-bottom: 0.4rem; }
+  .cmd-palette__cat[hidden] { display: none; }
+  .cmd-palette__cat svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cmd-palette__cat:not([hidden]) { animation: pop-up 420ms cubic-bezier(0.34, 1.6, 0.5, 1) both; }
+  @keyframes pop-up { from { translate: 0 2rem; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .cmd-palette__cat:not([hidden]) { animation: none; } }
+
   .cmd-palette__list.is-board { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), auto); align-content: start; column-gap: 0.4rem; }
-  .is-board .cmd-palette__item { min-height: 3.1rem; padding-block: 0.3rem 0.2rem; }
+  .is-board .cmd-palette__item { min-height: 3.4rem; padding-block: 0.3rem 0.2rem; }
   .is-board .cmd-palette__copy strong { font-size: 1.04rem; line-height: 1.14; white-space: normal; }
   .is-board .cmd-palette__copy small, .is-board .cmd-palette__kind { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .is-board .cmd-palette__item { position: relative; }
@@ -548,5 +611,8 @@ const experiments = (await getCollection('projects')).length;
     .is-board .cmd-palette__item { gap: 0.5rem; padding-inline: 0.35rem; }
     .is-board .cmd-palette__copy strong { font-size: 0.95rem; }
     .is-board .cmd-palette__o { width: 2rem; height: 2rem; }
+    .is-board .cmd-palette__pic { width: 2.1rem; height: 1.85rem; }
+    .is-board .cmd-palette__pic--disc { height: 2.1rem; }
+    .is-board .cmd-palette__pic--card { height: 2.6rem; }
   }
 </style>

@@ -1,0 +1,23 @@
+/* The phone menu unfolds with a clank: the board swings out past flat, knocks
+   back and settles, and the roads drop in down it one after another. */
+.site-index[open] .site-index__panel { animation: clank 480ms cubic-bezier(0.3, 0.7, 0.4, 1) both; }
+.site-index.is-closing .site-index__panel { animation: sign-lift 190ms ease-in forwards; }
+@keyframes clank {
+  0% { opacity: 0; transform: perspective(700px) rotateX(-78deg); }
+  50% { opacity: 1; transform: perspective(700px) rotateX(11deg); }
+  70% { transform: perspective(700px) rotateX(-6deg); }
+  86% { transform: perspective(700px) rotateX(2.5deg); }
+  100% { opacity: 1; transform: perspective(700px) rotateX(0); }
+}
+.site-index__panel .mileage li, .site-index__more { animation: rung 320ms cubic-bezier(0.34, 1.6, 0.5, 1) both; animation-delay: calc(90ms + var(--i) * 28ms); }
+@keyframes rung { from { opacity: 0; translate: 1.2rem 0; } }
+.site-index__panel .mileage a { min-height: 3.1rem; align-items: center; padding-block: 0.1em 0; }
+
+.site-index__more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; margin: 0.45rem 0 0; padding: 0.7rem 0.1rem 0.2rem; list-style: none; border-top: 0.18rem solid rgba(255, 255, 255, 0.55); font-size: 1.05rem; }
+.site-index__more a { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.9rem; padding: 0.3em 0.5em 0.15em; text-align: center; transition: scale 120ms ease; }
+.site-index__more a:active { scale: 0.94; }
+.site-index__more a[aria-current="page"] { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-index[open] .site-index__panel, .site-index__panel .mileage li, .site-index__more { animation: none; }
+}
