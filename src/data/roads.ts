@@ -29,8 +29,7 @@ function readTweetTotal(): number {
 export const TWEET_TOTAL = readTweetTotal();
 export const CARD_TOTAL = vault.totalCards;
 
-const [now, projects, posts] = await Promise.all([
-  getCollection('now'),
+const [projects, posts] = await Promise.all([
   getCollection('projects'),
   getCollection('pastBlog'),
 ]);
@@ -39,7 +38,6 @@ export const POST_TOTAL = posts.length;
 export const PROJECT_TOTAL = projects.length;
 
 export const ROADS: readonly Road[] = [
-  { href: '/now', label: 'Now', count: now.length, what: 'field notes' },
   { href: '/coffee', label: 'Coffee', count: COFFEE_PHOTOS.length, what: 'lattes' },
   { href: '/pokemon', label: 'Pokémon', count: CARD_TOTAL, what: 'cards' },
   { href: '/art', label: 'Art', count: snoopyPhotos.length, what: 'Snoopy drawings' },

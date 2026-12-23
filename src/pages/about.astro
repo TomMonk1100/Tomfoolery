@@ -2,6 +2,7 @@
 /** About Tom: the house, the pets out front, and the wall just inside the door. */
 import Layout from '../layouts/Layout.astro';
 import Pets from '../components/Pets.astro';
+import Room from '../components/about/Room.astro';
 import PipFigure from '../components/lab/PipFigure.astro';
 import Place from '../components/Place.astro';
 import { CARD_PHOTOS } from '../data/card-photos';
@@ -12,6 +13,9 @@ import snoopyPhotos from '../data/snoopyPhotos.json';
 const latte = COFFEE_PHOTOS.find((photo) => photo.src.includes('latte-rosetta-doorway')) ?? COFFEE_PHOTOS[0];
 const card = CARD_PHOTOS.find((photo) => photo.caption === 'Clefairy') ?? CARD_PHOTOS[0];
 const drawing = snoopyPhotos[0];
+/* On a phone the letter is long, so a couple of prints lie between its paragraphs. */
+const desk = COFFEE_PHOTOS.find((photo) => photo.src.includes('latte-breakfast')) ?? latte;
+const pull = CARD_PHOTOS.find((photo) => photo.caption !== card.caption) ?? card;
 
 /** What hangs on the wall. No picture means Pip, in person. */
 const WALL = [
@@ -20,7 +24,6 @@ const WALL = [
   { to: '/projects', frame: 'gold', shape: '4 / 5', tall: 20, drop: -1, lean: -1.2 },
   { to: '/pokemon', frame: 'black', src: card.src, srcset: card.srcset, shape: '3 / 4', tall: 20, drop: 1, lean: 2.4 },
   { to: '/archive', frame: 'walnut', src: '/images/archive/tweet-sky-m.webp', shape: '3 / 2', tall: 16, drop: -0.6, lean: -1.8 },
-  { to: '/now', frame: 'black', src: '/images/now-bats-640.webp', shape: '4 / 3', tall: 17, drop: 1.4, lean: 1.4 },
 ].map((picture) => ({ ...picture, road: ROADS.find((road) => road.href === picture.to)! }));
 ---
 
@@ -61,7 +64,7 @@ const WALL = [
         <p class="hello">Work, coffee, collections, and a habit of learning by making things.</p>
         <div class="wall__main">
           <figure class="portrait">
-            <span class="framed framed--gold">
+            <span class="framed framed--gold" data-crooked>
               <img
                 src="/images/about-tom.webp"
                 srcset="/images/about-tom-480.webp 480w, /images/about-tom.webp 768w"
@@ -74,11 +77,12 @@ const WALL = [
               />
             </span>
             <figcaption class="plaque">Tom</figcaption>
+            <button type="button" class="portrait__nudge" data-nudge hidden aria-label="Straighten the picture"></button>
           </figure>
 
           <div class="letter framed">
             <p>
-              Most days, I work from home for a medical supply company. I handle
+              <span class="letter__open">Most days, I work from home for a medical supply company.</span> I handle
               revenue cycle work, mainly Medicare and Humana billing and
               collections, using FinThrive. There is a lot of detail to keep
               straight, but I enjoy taking a messy problem and finding a clear way
@@ -91,6 +95,9 @@ const WALL = [
               also trying to build better routines for my own time, because that is
               still a work in progress.
             </p>
+            <figure class="letter__snap">
+              <img src={desk.src} srcset={desk.srcset} sizes="17rem" alt={desk.alt} loading="lazy" decoding="async" />
+            </figure>
             <p>
               I have always been the person who wants to try the newest piece of
               technology and understand how it works. Lately that has meant spending
@@ -98,6 +105,9 @@ const WALL = [
               I am less interested in the hype than I am in finding out what these
               tools can actually make easier.
             </p>
+            <figure class="letter__snap letter__snap--tall">
+              <img src={pull.src} srcset={pull.srcset} sizes="12rem" alt={pull.alt} loading="lazy" decoding="async" />
+            </figure>
             <p>
               When I am not working or tinkering with something, I am usually taking
               care of <button type="button" data-pet="scout" title="Check on Scout">Scout</button>, my fourteen year old dog, and <button type="button" data-pet="theo" title="Check on Theo">Theo</button>, my new cat. I love
@@ -131,16 +141,13 @@ const WALL = [
           ))}
         </ul>
       </div>
-      <span class="wall__board" aria-hidden="true"></span>
-      <div class="wall__floor">
-        <span class="wall__rug" aria-hidden="true"></span>
-        <Pets talk scout={[0.545, 0.72, 0.13]} theo={[0.435, 0.7, 0.056]} scoutPhone={[0.6, 0.74, 0.4]} theoPhone={[0.3, 0.71, 0.17]} />
-      </div>
+      <Room />
     </div>
   </article>
 </Layout>
 
 <script>
+  import { mountRoom } from '../scripts/about/room';
   import { mountPets } from '../scripts/pets';
 
   let page: AbortController | undefined;
@@ -149,7 +156,8 @@ const WALL = [
     const root = document.querySelector<HTMLElement>('[data-about]');
     if (!root) return;
     page = new AbortController();
-    mountPets(root, page.signal);
+    mountPets(root, page.signal, async () => (await import('../scripts/cats/stage')).nameStrip());
+    mountRoom(root, page.signal);
     // Lets a finger on a frame count as touching it, on phones that need asking.
     root.addEventListener('touchstart', () => {}, { passive: true, signal: page.signal });
   });
@@ -184,16 +192,36 @@ const WALL = [
   .portrait { margin: 0; display: grid; justify-items: center; gap: 1.1rem; }
   .portrait .framed { width: 100%; }
   .letter { padding: clamp(1.4rem, 3.4vw, 3rem) clamp(1.3rem, 3.6vw, 3.4rem) clamp(1.2rem, 3vw, 2.6rem); color: #2A2017; font-size: clamp(1.12rem, 1.35vw, 1.26rem); line-height: 1.6; }
-  .letter p + p { margin-top: 1.1em; }
+  .letter p + p, .letter figure + p { margin-top: 1.1em; }
+  .letter__open { display: block; margin-bottom: 0.5em; font-size: 1.4em; font-weight: 750; line-height: 1.3; }
+  .letter__snap { display: none; }
   .letter button { padding: 0; color: #A02A20; background: none; border: 0; font: inherit; font-weight: 780; text-decoration: underline; text-decoration-thickness: 0.13em; text-underline-offset: 0.16em; cursor: pointer; }
   .letter button:hover { text-decoration-thickness: 0.24em; }
   .letter aside { margin-top: 1.2rem; padding: 0.9rem 1.1rem 0.7rem; background: #FFE389; border-radius: 0.2rem; box-shadow: 0.1rem 0.5rem 0.8rem -0.3rem rgba(60, 34, 10, 0.5); font: 500 1.14rem/1.35 var(--font-hand); rotate: -0.7deg; }
   .letter aside strong { font-weight: 750; }
 
-  .wall__quote { max-width: 27em; margin: clamp(4rem, 8vw, 7rem) auto 0; color: #FFF6E0; font-size: clamp(1.5rem, 2.7vw, 2.45rem); font-weight: 720; line-height: 1.26; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }
+  .wall__quote { max-width: 27em; margin: clamp(4rem, 7vw, 6rem) auto 0; color: #FFF6E0; font-size: clamp(1.5rem, 2.7vw, 2.45rem); font-weight: 720; line-height: 1.26; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }
 
   .hung { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2.8rem 2.5rem; margin: clamp(2.5rem, 5vw, 4.5rem) 0 0; padding: 0; list-style: none; }
-  .hung li { translate: 0 var(--drop); }
+  .hung li { translate: 0 var(--drop); transform-origin: 50% -2rem; }
+  /* The house breathes: each frame swings a little on its nail as you pass. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .hung li { animation: breathe linear both; animation-timeline: view(); }
+      .hung li:nth-child(even) { animation-direction: reverse; }
+      .portrait { animation: breathe-less linear both; animation-timeline: view(); }
+    }
+  }
+  @keyframes breathe { from { rotate: -2.4deg; } 50% { rotate: 1.4deg; } to { rotate: -1.6deg; } }
+  @keyframes breathe-less { from { rotate: 0.7deg; } to { rotate: -0.7deg; } }
+
+  /* The big one hangs crooked until somebody can't stand it. */
+  .portrait { position: relative; }
+  .portrait .framed { transform-origin: 50% 0; transition: rotate 900ms cubic-bezier(0.3, 2.6, 0.45, 1); }
+  .portrait .framed:global(.is-crooked) { rotate: -3.6deg; }
+  .portrait__nudge { position: absolute; inset: 0; padding: 0; background: none; border: 0; cursor: pointer; }
+  .portrait__nudge[hidden] { display: none; }
+  .portrait__nudge:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 0.6rem; }
   .hung a { position: relative; display: grid; justify-items: center; gap: 0.9rem; color: inherit; rotate: var(--lean); transform-origin: 50% -2rem; transition: rotate 800ms cubic-bezier(0.3, 2.4, 0.45, 1), scale 320ms cubic-bezier(0.34, 1.6, 0.5, 1); }
   .hung .framed { height: var(--tall); }
   .hung .framed--gold { --edge: 2.3rem; }
@@ -216,66 +244,27 @@ const WALL = [
   .hung li { z-index: 0; }
   .hung__sprout { position: absolute; bottom: 5%; left: 50%; width: 76%; aspect-ratio: 4 / 5; translate: -50% 0; }
 
-  /* White boards and a rail along the bottom of the wall */
-  .wall__board {
-    --wood: #F3EADB; --wood-2: #D9CCB8;
-    position: relative; display: block; height: clamp(7.5rem, 13vw, 12rem); margin-top: clamp(4.5rem, 9vw, 8rem);
-    background:
-      var(--board-lamp, linear-gradient(transparent, transparent)),
-      linear-gradient(var(--lip, #fff), var(--wood-2) 0.3rem, var(--wood) 0.35rem 0.9rem, var(--wood-2) 1rem, transparent 1.05rem),
-      repeating-linear-gradient(90deg, rgba(60, 40, 30, 0.22) 0 1px, var(--groove, rgba(255, 255, 255, 0.7)) 1px 3px, transparent 3px 3.4rem) 0 1rem,
-      var(--wood);
-    box-shadow: 0 -0.35rem 0.8rem rgba(10, 8, 20, 0.35);
-  }
-  :global(:root[data-sky-theme="golden"]) .wall__board { --wood: #F0CFB4; --wood-2: #C99C88; }
-  :global(:root[data-sky-theme="night"]) .wall__board { --wood: #2C4A63; --wood-2: #1D3148; --lip: #8FA3B4; --groove: rgba(170, 200, 224, 0.16); --board-lamp: radial-gradient(48rem 14rem at 26% 0, rgba(255, 186, 100, 0.3), transparent 70%); }
-
-  /* The floorboards, with a rag rug. */
-  .wall__floor {
-    position: relative;
-    display: block;
-    height: clamp(11rem, 20vw, 17rem);
-    background:
-      linear-gradient(rgba(20, 8, 4, 0.55), rgba(20, 8, 4, 0) 2.2rem),
-      var(--table-lamp), var(--table-wash), url("/images/desk/table.webp") 50% 100% / max(100%, 70rem) auto;
-    background-blend-mode: normal, screen, multiply, normal;
-    border-top: 0.55rem solid var(--wood-edge, #C9B493);
-  }
-  /* A braided rug: rings of rag, with the stitches showing across them. */
-  .wall__rug {
-    position: absolute;
-    top: 30%;
-    left: 50%;
-    width: min(40rem, 90%);
-    height: 56%;
-    translate: -50% 0;
-    border-radius: 50%;
-    background:
-      repeating-conic-gradient(rgba(40, 14, 8, 0.28) 0 0.7deg, rgba(255, 240, 214, 0.16) 0.7deg 1.8deg, transparent 1.8deg 2.6deg),
-      repeating-radial-gradient(closest-side, rgba(40, 14, 8, 0.35) 0 0.6%, transparent 0.9% 5%),
-      radial-gradient(closest-side, #B9553F 0 22%, #D9B47E 22% 34%, #8E3D33 34% 52%, #46697A 52% 63%, #D9B47E 63% 74%, #9C4636 74% 90%, #5C3A33 90%);
-    box-shadow: inset 0 0.4rem 0.9rem rgba(255, 244, 220, 0.3), inset 0 -0.3rem 0.6rem rgba(40, 14, 8, 0.4), 0 0.35rem 0.5rem rgba(20, 8, 4, 0.55);
-    filter: var(--post-light);
-  }
-  /* Indoors there is no grass to stand in. */
-  .wall__floor :global(.pet__grass) { display: none; }
-  :global(:root[data-sky-theme="golden"]) .wall__floor { --wood-edge: #A87868; }
-  :global(:root[data-sky-theme="night"]) .wall__floor { --wood-edge: #5A4650; --post-light: brightness(0.74) sepia(0.14); }
-
   @media (max-width: 60rem) {
     .wall__main { grid-template-columns: minmax(0, 1fr); }
     .portrait .framed { max-width: 22rem; }
     .letter { --edge: 1.5rem; }
+    .letter__snap { display: block; width: 90%; margin: 1.8rem auto 0.6rem; padding: 0.5rem 0.5rem 1.6rem; background: #FFFDF6; box-shadow: 0.1rem 0.6rem 1rem -0.3rem rgba(60, 34, 10, 0.5); rotate: -1.8deg; }
+    .letter__snap img { display: block; width: 100%; height: auto; }
+    .letter__snap--tall { width: 68%; rotate: 2deg; }
   }
   /* Hung in even rows: two by three, or three by two. */
   @media (min-width: 40.01rem) {
     .hung { display: grid; grid-template-columns: repeat(2, auto); justify-content: center; justify-items: center; column-gap: clamp(2rem, 6vw, 5.5rem); }
+    .hung li:last-child { grid-column: 1 / -1; }
   }
   @media (min-width: 40.01rem) and (max-width: 62rem) {
     .hung .framed { height: calc(var(--tall) * 0.82); }
   }
+  /* Five frames: three over two, both rows centred. */
   @media (min-width: 62.01rem) {
-    .hung { grid-template-columns: repeat(3, auto); }
+    .hung { grid-template-columns: repeat(6, minmax(0, 11rem)); column-gap: 1rem; }
+    .hung li, .hung li:last-child { grid-column: span 2; }
+    .hung li:nth-child(4) { grid-column: 2 / span 2; }
   }
   /* A phone hangs them salon style: two across, no two quite level. */
   @media (max-width: 40rem) {
@@ -283,7 +272,8 @@ const WALL = [
     .hung li { width: 100%; --drop: 0rem !important; }
     .hung li:nth-child(even) { --drop: 1.7rem !important; }
     .hung .framed { width: 92%; height: auto; --edge: 1.2rem; }
-    .hung li:nth-child(2) .framed, .hung li:nth-child(5) .framed { width: 100%; }
+    .hung li:nth-child(2) .framed { width: 100%; }
+    .hung li:last-child { grid-column: 1 / -1; width: 54%; --drop: 0rem !important; }
     .hung li:nth-child(3) .framed { width: 80%; }
     .hung li:nth-child(4) .framed { width: 84%; }
     .hung .framed--black { --edge: 0.75rem; }

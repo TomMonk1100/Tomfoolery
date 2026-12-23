@@ -42,6 +42,7 @@ import {
 import { AudioEngine } from './audio/sfx';
 import { MusicEngine } from './audio/music';
 import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
+import { drawBailout, drawCatCam, drawCoach } from './render/feel';
 import { drawBase, drawCamp, drawHomecoming, drawNotice, drawRouteStrip, drawWaypoint } from './render/rescue';
 import { steer } from './autopilot';
 import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
@@ -61,7 +62,7 @@ import {
   createNoodlePile, checkNoodleSquish, applyNoodleSquish, NOODLE_SQUISH_VY, NoodlePool, decayNoodlePile,
 } from './noodles';
 import { LayerCache, MAX_ZOOM, RIDGE_PACE, blitSky, blitStars, blitRidge, blitTerrain } from './render/layers';
-import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, type ShockwaveRing, type FloatingCallout } from './render/fx';
+import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, calloutSpot, type ShockwaveRing, type FloatingCallout } from './render/fx';
 import { DegradationGuard } from './perf';
 import type {
   UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile, Particle,
@@ -250,6 +251,15 @@ export function initLanderGame(root: HTMLElement) {
   let nearMissCooldown = 0;
   let touchdownSlowMoT = 0;
   let landingSquishT = 0;
+  let squishAmp = 1;          // a hard touchdown squats further on its legs
+  let moodHold: { mood: Mood; t: number } | null = null; // the cat's reaction to a landing
+  let bailout: { x: number; y: number; age: number } | null = null;
+  let coaching = false;       // a new pilot's first level is talked through
+  let hasTilted = false;
+  let camKick = 0;            // the view recoils as the engine catches
+  let lastBurnT = -10;
+  let cued: HTMLElement | null = null;
+  const CELEBRATE_S = 1.7;    // the happy beat before the upgrade cards
   let dailyMode = false;
   // §5.1 Alien Diplomacy stack 2+: ally shots fired by friendly UFOs at
   // asteroids (never at the ship). Kept separate from hostile `projectiles`
@@ -503,7 +513,7 @@ export function initLanderGame(root: HTMLElement) {
       near = p * p * (3 - 2 * p);
     }
     camClose += (near - camClose) * Math.min(1, dt * 2.2);
-    camZoom = baseScale() * (1 + camClose * (MAX_ZOOM - 1));
+    camZoom = baseScale() * (1 + camClose * (MAX_ZOOM - 1)) * (1 - camKick * 0.035);
     const vw = width / camZoom, vh = height / camZoom;
     const lead = Math.max(-0.24, Math.min(0.24, ship.vx / 320)) * vw * (1 - camClose * 0.7);
     // Parked with somewhere to go: the view leans that way.
@@ -651,10 +661,12 @@ export function initLanderGame(root: HTMLElement) {
     } else {
       if (!restoreFocus && document.activeElement instanceof HTMLElement) restoreFocus = document.activeElement;
       overlay.classList.remove('hidden');
+      // Swapping one menu for the next drops the focused button on the floor.
+      const hadFocus = overlay.contains(document.activeElement);
       overlayContent.innerHTML = html;
       // Avoid forcing an autofocus outline on initial Start screen paint (Space/Enter
       // already launch via window keydown); preserve autofocus for modal transitions.
-      if (state !== 'start') {
+      if (state !== 'start' || hadFocus) {
         const initialFocus =
           overlayContent.querySelector<HTMLElement>('[data-autofocus]') ??
           overlayContent.querySelector<HTMLElement>('button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
@@ -868,8 +880,11 @@ export function initLanderGame(root: HTMLElement) {
     const site = camp ?? terrain.start;
     const firstVisit = !!camp && !camp.visited;
     emitLandingDustRing(groundY);
+    const rough = landing.totalSpeed / stats.landingSpeedTol;
     landingSquishT = 0.36;
-    haptic(15);
+    squishAmp = 0.6 + rough * 1.4;
+    if (rough > 0.7) shakeT = Math.max(shakeT, 0.3);
+    haptic(rough > 0.7 ? 45 : 15);
     audio.stopThrust();
     if (camp && firstVisit) {
       camp.visited = true;
@@ -889,6 +904,7 @@ export function initLanderGame(root: HTMLElement) {
       unlockAch('ach_first');
       audio.landingSuccess();
       tellTheLot('pickup');
+      moodHold = { mood: style.grade === 'S' ? 'blep' : style.grade === 'A' ? 'happy' : 'surprised', t: 2.2 };
       toasts.push({ text: `${style.gradeLabel} landing · +${payout}✨`, t: 1.8 });
     } else {
       audio.select();
@@ -974,6 +990,11 @@ export function initLanderGame(root: HTMLElement) {
     windPhase = Math.random() * 10;
     updateCamera(performance.now() / 1000, ship, true);
     introT = 2.4;
+    moodHold = null;
+    bailout = null;
+    lastBurnT = -10;
+    hasTilted = false;
+    coaching = idx === 0 && meta.totalLandings < 2;
     for (const toast of toasts) toast.t = Math.min(toast.t, 1.6); // old news clears the view
     celebrateT = 0;
     bouncesUsed = 0;
@@ -1349,7 +1370,7 @@ export function initLanderGame(root: HTMLElement) {
     const intensity = t * Math.sqrt(t);
     const budgetScale = emitCount(10) / 10;
     const degraded = perfGuard.degraded;
-    dustAccum += 4.0 * intensity * budgetScale * (degraded ? 0.9 : 1);
+    dustAccum += 5.5 * intensity * budgetScale * (degraded ? 0.9 : 1);
     const count = Math.floor(dustAccum);
     if (count <= 0) return;
     dustAccum -= count;
@@ -1690,6 +1711,9 @@ export function initLanderGame(root: HTMLElement) {
   function updateFrameTimers(frameDt: number) {
     if (state === 'paused') return;
     if (shakeT > 0) shakeT -= frameDt;
+    if (camKick > 0) camKick = Math.max(0, camKick - frameDt * 5);
+    if (moodHold && (moodHold.t -= frameDt) <= 0) moodHold = null;
+    if (bailout && (bailout.age += frameDt) > 2.6) bailout = null;
     if (phoenixFlashT > 0) phoenixFlashT -= frameDt;
     if (crashNoteT > 0) crashNoteT -= frameDt;
     if (toasts.length && !callouts.length && crashNoteT <= 0 && !gaugeUp) {
@@ -1769,6 +1793,7 @@ export function initLanderGame(root: HTMLElement) {
     if (state !== 'playing') return;
     previousPose = { x: ship.x, y: ship.y, angle: ship.angle };
     if (dock) { stepDocked(dt); return; }
+    if (input.left || input.right) hasTilted = true;
 
     // Chrono Crystal: the world runs at 0.75^n below 120m (§5.1 — stacks
     // compound the slow-mo depth, not just its presence) — but the fuel
@@ -1904,6 +1929,9 @@ export function initLanderGame(root: HTMLElement) {
     const autopilotThrusting = valkyrieActive && valkyrieThrustOn;
     if (ship.thrusting || autopilotThrusting) {
       ship.thrusting = true;
+      // A recoil for a real launch, not for every feathered tap.
+      if (simTime - lastBurnT > 0.7 && !prefersReducedMotion()) camKick = 1;
+      lastBurnT = simTime;
       const a = thrustAccel(stats.thrustPower, mass);
       const effectiveThrottle = autopilotThrusting ? 1 : ship.throttle;
       ship.vx += Math.sin(ship.angle) * a * effectiveThrottle * effPdt;
@@ -1922,6 +1950,7 @@ export function initLanderGame(root: HTMLElement) {
       }
       thrusterParticleTick += 1;
       audio.startThrust();
+      audio.shapeThrust(thrustHeldT, Math.max(0, 1 - (terrainYAt(terrain.points, ship.x) - ship.y) / 120));
       music.duck(true);
     } else {
       // §7 Dyson Sail: +4 fuel/s ALWAYS, even thrusting (added below as a
@@ -2373,7 +2402,10 @@ export function initLanderGame(root: HTMLElement) {
     valkyrieActive = false;
     ships -= 1;
     respawning = ships > 0;
-    crashNoteT = respawning ? 4.2 : 1.05;
+    crashNoteT = respawning ? 3 : 1.05;
+    bailout = { x: ship.x, y: Math.min(ship.y, terrainYAt(terrain.points, ship.x) - 9 * S), age: 0 };
+    moodHold = null;
+    audio.mrow();
     callouts = []; // the reason for the crash has the screen to itself
     crashTimerId = window.setTimeout(respawning ? rollOutSpare : showCrashScreen, 1050);
   }
@@ -2420,8 +2452,8 @@ export function initLanderGame(root: HTMLElement) {
       if (completed > bestFor(difficulty)) saveBest(difficulty, completed);
       audio.landingSuccess();
       tellTheLot('home');
-      confetti();
       emitLandingDustRing(groundY);
+      squishAmp = 0.6 + (landing.totalSpeed / stats.landingSpeedTol) * 1.4;
       hitStopT = 0.04;
       haptic([15, 40, 15]);
 
@@ -2488,18 +2520,31 @@ export function initLanderGame(root: HTMLElement) {
       };
       rerollUsedThisOffer = false;
 
+      // A clean landing gets the party. A hard one gets a thud.
+      if (style.grade === 'B') shakeT = Math.max(shakeT, 0.35);
+      else confetti();
+      if (style.grade === 'S') confetti();
+      moodHold = { mood: style.grade === 'S' ? 'blep' : style.grade === 'A' ? 'happy' : 'surprised', t: 30 };
+
       const gradeCol = style.grade === 'S' ? '#FFC94A' : style.grade === 'A' ? '#9CE056' : '#F4EBDA';
       const subParts = [...style.tags];
       if (style.nextStreak >= 2) subParts.push(`${style.nextStreak}× STREAK (${style.streakMult}×)`);
+      // The words stand on their last line above the ship, however far the view is zoomed.
+      const short = height < 520;
+      const bannerScale = (style.grade === 'S' ? 1.6 : 1.25) * (short ? 0.75 : 1);
+      const at = calloutSpot({
+        shipX: ship.x, shipTop: ship.y - 20 * S, camX, camY, zoom: camZoom, height,
+        below: 48 * bannerScale, above: 12 * bannerScale, hud: short ? 112 : 160,
+      });
       callouts.push({
-        x: ship.x,
-        y: ship.y - 70, // clear of the crew hopping out
-        text: `${style.grade}-RANK · ${style.gradeLabel}! +${payout}✨`,
-        subtext: subParts.length ? subParts.join(' · ') : undefined,
+        x: at.x,
+        y: at.y,
+        text: style.grade === 'S' ? 'PERFECT!' : style.grade === 'A' ? 'Nice landing!' : 'Bumpy, but home',
+        subtext: [`${style.grade} rank · +${payout}✨`, ...subParts.slice(0, 1)].join(' · '),
         color: gradeCol,
         age: 0,
         duration: 2.1,
-        scale: style.grade === 'S' ? 1.15 : 1.0,
+        scale: bannerScale,
       });
       shockwaves.push({
         x: ship.x,
@@ -2538,7 +2583,7 @@ export function initLanderGame(root: HTMLElement) {
       ship.vx = 0; ship.vy = 0; ship.angle = 0; ship.omega = 0; ship.throttle = 0;
       landingSquishT = 0.36;
       state = 'levelComplete';
-      celebrateT = 1.15;
+      celebrateT = CELEBRATE_S;
       // levelIndex is advanced by loadLevel(levelIndex + levelsAdvanced) —
       // stash the target so showLevelComplete's "pick an upgrade" flow (and
       // skipUpgrade) both advance by the right amount for Big Crunch.
@@ -3516,6 +3561,11 @@ export function initLanderGame(root: HTMLElement) {
       startRun(false);
       return;
     }
+    // Escape backs out of the hangar, the lesson and the other menus.
+    if (e.key === 'Escape' && state !== 'playing') {
+      const back = overlayContent.querySelector<HTMLButtonElement>('[data-action="menu"], [data-action="back-to-menu"], [data-action="close-settings"], [data-action="cancel-selfie"]');
+      if (back) { e.preventDefault(); back.click(); return; }
+    }
     if (e.key === 'Escape' && state === 'levelComplete') {
       // §5.3: Escape triggers skip while the upgrade-choice overlay is open.
       skipUpgrade();
@@ -3626,9 +3676,47 @@ export function initLanderGame(root: HTMLElement) {
 
   // --- Rendering ---
   function currentMood(): Mood {
-    if (state === 'levelComplete') return 'happy';
+    if (moodHold) return moodHold.mood;
+    if (state === 'playing' && !dock && terrain) {
+      const alt = terrainYAt(terrain.points, ship.x) - ship.y;
+      const tol = stats.landingSpeedTol;
+      if (ship.vy > tol * 1.5 || (ship.vy > tol * 0.95 && alt < 180)) return 'scared';
+    }
     if (ship.thrusting && state === 'playing') return 'surprised';
     return 'neutral';
+  }
+
+  /** The one thing to do next, and which button does it. */
+  function coachStep(): { text: string; cue: HTMLElement | null } | null {
+    if (state !== 'playing' || levelIndex !== 0 || crashNoteT > 0 || !terrain) return null;
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const up = touch ? '▲' : 'Space';
+    const crew = terrain.camps[0].crew.name;
+    if (dock) {
+      if (dock.camp?.status === 'boarding') return { text: `${crew} is climbing in…`, cue: null };
+      if (dock.camp?.status === 'aboard') return { text: `Got ${crew}! Hold ${up} to take off`, cue: touchThrust };
+      return { text: `${crew} needs a lift. Hold ${up}`, cue: touchThrust };
+    }
+    if (!coaching) return null;
+    const stop = nextStop();
+    const dx = (stop.xStart + stop.xEnd) / 2 - ship.x;
+    const lean = (dir: number) => ({ key: touch ? (dir > 0 ? '↻' : '↺') : dir > 0 ? '→' : '←', el: dir > 0 ? touchRight : touchLeft });
+    const tol = stats.landingSpeedTol;
+    const alt = stop.y - ship.y;
+    if (!hasTilted) {
+      const l = lean(Math.sign(dx) || 1);
+      return { text: `Now tap ${l.key} to lean over`, cue: l.el };
+    }
+    if (ship.vy > tol * 0.8) return { text: `Falling fast! Hold ${up}`, cue: touchThrust };
+    if (Math.abs(dx) < 110 && alt < 220) {
+      if (Math.abs(ship.angle) > stats.landingAngleTol * 0.8) {
+        const l = lean(-Math.sign(ship.angle));
+        return { text: `Straighten up with ${l.key}`, cue: l.el };
+      }
+      if (Math.abs(dx) > (stop.xEnd - stop.xStart) / 2) return { text: 'Line up between the flags', cue: null };
+      return { text: 'Nice. Tap gently and settle', cue: null };
+    }
+    return { text: `Follow the arrow. Tap ${up} to stay up`, cue: null };
   }
 
   function draw() {
@@ -3679,7 +3767,7 @@ export function initLanderGame(root: HTMLElement) {
     // drawn before critters/pad so they visually sit "in" the ground.
     if (noodlePile.length > 0) drawNoodlePiles(ctx, noodlePile, terrain.points);
 
-    drawCritters(ctx, critters, t, ship.x, ship.y, ship.thrusting, celebrateT);
+    drawCritters(ctx, critters, t, ship.x, ship.y, ship.thrusting, Math.min(1.25, celebrateT));
     drawThermalVents(ctx, thermalVents, t, perfGuard.degraded);
     const approach = assessApproach(ship, terrain, stats);
     const lit = (site: Site) => approach.target === site && state !== 'crashed'
@@ -3830,15 +3918,15 @@ export function initLanderGame(root: HTMLElement) {
       const groundYNow = terrainYAt(terrain.points, ship.x);
       const altNow2 = groundYNow - ship.y;
 
-      if (ship.thrusting && Math.cos(ship.angle) > 0.35 && altNow2 < 120) {
+      if (ship.thrusting && Math.cos(ship.angle) > 0.35 && altNow2 < 180) {
         const spicy = stats.spicyFlame;
         const greenAmt = Math.min(255, 176 + stats.spicyStacks * 14);
         const flameColor = spicy ? `148, ${greenAmt}, 61` : '217, 164, 65';
-        const poolAlpha = 0.55 * (1 - altNow2 / 120) * shipThrustT;
+        const poolAlpha = 0.8 * (1 - altNow2 / 180) * shipThrustT * (0.9 + 0.1 * Math.sin(t * 37));
         if (poolAlpha > 0.003) {
           // §Commit 7: routed through addGlow for the degradation fallback.
           addGlow(ctx, perfGuard.degraded, () => {
-            const rx = 62 + altNow2 * 0.2, ry = 17;
+            const rx = 80 + altNow2 * 0.35, ry = 22;
             ctx.translate(ship.x, groundYNow);
             ctx.scale(rx / ry, 1);
             const poolGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, ry);
@@ -3922,8 +4010,8 @@ export function initLanderGame(root: HTMLElement) {
       if (landingSquishT > 0) {
         const u = landingSquishT / 0.36;
         const spring = Math.sin(u * Math.PI * 2.2) * u;
-        const sx = 1 + spring * 0.14;
-        const sy = 1 - spring * 0.20;
+        const sx = 1 + spring * 0.14 * squishAmp;
+        const sy = 1 - spring * 0.20 * squishAmp;
         const footY = renderShip.y + 9 * S;
         ctx.translate(renderShip.x, footY);
         ctx.scale(sx, sy);
@@ -3939,7 +4027,7 @@ export function initLanderGame(root: HTMLElement) {
       });
       ctx.restore();
       if (state === 'levelComplete') {
-        drawHomecoming(ctx, terrain, ship.x, reducedMotion ? 9 : 1.15 - Math.max(0, celebrateT), t);
+        drawHomecoming(ctx, terrain, ship.x, reducedMotion ? 9 : CELEBRATE_S - Math.max(0, celebrateT), t);
       }
       // v13 Diegetic flight ring around the lander (velocity vector, glide-slope ring, low-fuel arc, re-entry glow)
       if (state === 'playing' && !dock && !callouts.length) {
@@ -3948,6 +4036,7 @@ export function initLanderGame(root: HTMLElement) {
     }
 
     drawShockwaves(ctx, shockwaves, perfGuard.degraded);
+    if (bailout) drawBailout(ctx, bailout.x, bailout.y, bailout.age, S * 1.35, reducedMotion);
     drawCallouts(ctx, callouts, textScale);
 
     // Fog overlay — v9 fairness rework. The old fog was a near-black wall
@@ -4135,39 +4224,21 @@ export function initLanderGame(root: HTMLElement) {
     const short = height < 360;
     const gauge = state === 'playing' && !dock && !callouts.length && gaugeShowing(
       approach, renderShip, terrainYAt(terrain.points, renderShip.x) - renderShip.y, approach.target === nextStop());
-    const firstFlight = !!dock && state === 'playing' && levelIndex === 0 && dock.camp?.status !== 'boarding' && !callouts.length && crashNoteT <= 0;
+    const coach = coachStep();
+    if ((coach?.cue ?? null) !== cued) {
+      cued?.classList.remove('is-cue');
+      cued = coach?.cue ?? null;
+      cued?.classList.add('is-cue');
+    }
     gaugeUp = gauge;
     const fuelCard = !gauge && state === 'playing' && !dock && crashNoteT <= 0 && ship.fuel < stats.maxFuel * 0.2;
-
-    // The first flight teaches one thing at a time, on the pad where there is
-    // time to read it.
-    if (firstFlight && dock) {
-      const coarse = window.matchMedia('(pointer: coarse)').matches;
-      const crew = terrain.camps[0].crew.name;
-      const lines = dock.camp
-        ? [`${crew} is in. Now land at base.`, coarse ? 'Hold thrust to lift off' : 'Hold Space to lift off']
-        : [`${crew} is stranded past the ridge`, coarse ? 'Hold thrust, then tilt right' : 'Hold Space, then tilt with →'];
-      ctx.save();
-      ctx.textAlign = 'center';
-      const y = short ? height - 60 : 128;
-      ctx.fillStyle = 'rgba(9,19,38,.84)';
-      ctx.font = '700 15px "Overpass Variable", system-ui, sans-serif';
-      const bw = Math.min(width - 20, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 36);
-      ctx.fillRect(width / 2 - bw / 2, y - 24, bw, 56);
-      ctx.fillStyle = '#FFBE3D';
-      ctx.fillRect(width / 2 - bw / 2, y - 24, 3, 56);
-      ctx.fillStyle = '#FFF0C9';
-      ctx.fillText(lines[0], width / 2, y - 2);
-      ctx.fillStyle = '#FFBE3D';
-      ctx.fillText(lines[1], width / 2, y + 20);
-      ctx.restore();
-    }
 
     // On a wide, short screen the card sits along the bottom, between the thumbs.
     const banner = { width, y: Math.max(104, height * 0.22), bottom: short ? height - 8 : 0 };
     if (crashNoteT > 0 && (state === 'crashed' || state === 'playing')) {
       const left = `${ships} ${ships === 1 ? 'ship' : 'ships'} left`;
-      drawNotice(ctx, lastCrashAdvice.title, ships > 0 ? `${lastCrashAdvice.next} ${left}.` : lastCrashAdvice.next, '#FF8657', banner);
+      const short2 = lastCrashAdvice.next.match(/^.*?[.!](?: .*?[.!])?(?= |$)/)?.[0] ?? lastCrashAdvice.next;
+      drawNotice(ctx, lastCrashAdvice.title, ships > 0 ? `${short2} ${left}.` : short2, '#FF8657', banner);
     } else if (fuelCard) {
       ctx.save();
       if (!reducedMotion) ctx.globalAlpha = 0.78 + 0.22 * Math.sin(t * 7);
@@ -4311,8 +4382,8 @@ export function initLanderGame(root: HTMLElement) {
 
     // Toast queue (achievements, stardust payouts) — drawn unshaken, top center
     // below .flight-panel. Long ones wrap rather than shrink.
-    let toastY = !short && fuelCard ? banner.y + 88 : !short && firstFlight ? 185 : 134;
-    let stackEnd = !short && fuelCard ? banner.y + 61 : !short && firstFlight ? 160 : 96;
+    let toastY = !short && fuelCard ? banner.y + 88 : !short ? 180 : 134;
+    let stackEnd = !short && fuelCard ? banner.y + 61 : !short ? 168 : 96;
     for (const toast of callouts.length || crashNoteT > 0 || gauge ? [] : toasts.slice(0, 2)) {
       const alpha = Math.min(1, toast.t / 0.5) * Math.min(1, (4.8 - toast.t) * 2.4 + 0.2);
       ctx.save();
@@ -4353,6 +4424,16 @@ export function initLanderGame(root: HTMLElement) {
       }
     }
 
+    // The co-pilot, and on the first level what to do next.
+    if ((state === 'playing' || state === 'levelComplete') && crashNoteT <= 0 && !fuelCard) {
+      drawCatCam(ctx, short ? 42 : width - 40, 128, 28,
+        currentMood(), t, input.left ? -1 : input.right ? 1 : 0);
+    }
+    if (coach) {
+      const pulse = coach.cue && !reducedMotion ? Math.sin(t * 7) : 0;
+      drawCoach(ctx, coach.text, { width, y: short ? height - 30 : height - (hasTouchControls ? 128 : 40) }, pulse);
+    }
+
     // v12 Commit 1: vignette — LAST draw call, screen-space, one drawImage.
     if (vignetteCanvas) ctx.drawImage(vignetteCanvas, 0, 0);
   }
@@ -4381,13 +4462,15 @@ export function initLanderGame(root: HTMLElement) {
 
   function loop(t: number) {
     if (loopPaused) { raf = requestAnimationFrame(loop); return; }
+    // The opening scene behind the title only needs thirty frames a second.
+    if (state === 'start' && t - lastT < 30) { raf = requestAnimationFrame(loop); return; }
     const rawFrameMs = Math.max(0, t - lastT);
     // §8.5: the degradation guard needs the UN-clamped frame time — the
     // MAX_FRAME_TIME clamp below exists to stop the physics accumulator
     // from "catching up" in a huge burst after a tab-switch stall, but that
     // same stall is exactly the kind of jank the guard should notice and
     // react to, so it's sampled before clamping.
-    perfGuard.sample(rawFrameMs);
+    if (state !== 'start') perfGuard.sample(rawFrameMs);
 
     let frameDt = rawFrameMs / 1000;
     lastT = t;

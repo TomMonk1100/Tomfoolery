@@ -1,0 +1,142 @@
+---
+/**
+ * The way in for someone who just wants something fun: a gumball machine that
+ * rolls out an experiment they have not opened, and a sign for each mood.
+ * It needs scripts, so without them it is not there and the lists are.
+ */
+import { askOf, type Project } from '../../utils/laboratory';
+import { MOODS, moodsOf } from './moods';
+
+interface Props { entries: Project[] }
+const { entries } = Astro.props;
+
+/* Capsules piled in the globe, back row first. [x, y, colour] */
+const HUES = ['#6B5BD6', '#B65CC8', '#EE6E8E', '#F59A3C', '#FFC93F', '#FFF0C0', '#63BBE8'];
+const PILE: [number, number][] = [
+  [58, 118], [84, 108], [114, 112], [142, 119],
+  [46, 138], [70, 132], [98, 128], [126, 133], [153, 140],
+  [56, 156], [83, 150], [111, 151], [139, 155],
+  [68, 172], [97, 170], [126, 172], [112, 89], [63, 99],
+];
+const ICONS: Record<string, string> = {
+  watch: 'M2 12s3.600-6 10-6 10 6 10 6-3.600 6-10 6-10-6-10-6z M12 9.5a2.5 2.5 0 1 0 .01 0z',
+  poke: 'M9 11V5a1.800 1.800 0 0 1 3.600 0v5l5.200 1.200c1.400.400 2 1.400 1.800 2.800L18.800 20H11l-5-6c-.800-1.400 1-2.600 2.200-1.400z',
+  sing: 'M9 18a3 2.6 0 1 1-2-2.400V5l12-2v12.500a3 2.6 0 1 1-2-2.400V7.400L9 8.800z',
+  trick: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 0-7-7 5.500 5.500 0 0 0-5.500 5.500 4 4 0 0 0 4 4 2.800 2.800 0 0 0 2.800-2.800',
+};
+---
+
+<div class="gumball" data-gumball data-pieces={JSON.stringify(entries.map((e) => [e.id, askOf(e)]))}>
+  <button type="button" class="gumball__machine" data-crank aria-describedby="surprise-say">
+    <span class="gumball__art" aria-hidden="true">
+      <svg viewBox="0 0 200 320">
+        <defs>
+          {HUES.map((hue, i) => (
+            <radialGradient id={`gum-${i}`} cx="0.36" cy="0.3" r="0.75">
+              <stop offset="0" stop-color="#fff" /><stop offset="0.28" stop-color={hue} /><stop offset="1" stop-color="#2A1240" />
+            </radialGradient>
+          ))}
+          <linearGradient id="gum-brass" x1="0" x2="1">
+            <stop offset="0" stop-color="#7C4817" /><stop offset="0.2" stop-color="#FFE3A2" /><stop offset="0.45" stop-color="#C07F2C" /><stop offset="0.7" stop-color="#FFE7AE" /><stop offset="1" stop-color="#7C4817" />
+          </linearGradient>
+          <linearGradient id="gum-red" x1="0" x2="1">
+            <stop offset="0" stop-color="#6E1710" /><stop offset="0.3" stop-color="#D4452F" /><stop offset="0.55" stop-color="#B53323" /><stop offset="1" stop-color="#5A100C" />
+          </linearGradient>
+          <radialGradient id="gum-glass" cx="0.42" cy="0.36" r="0.66">
+            <stop offset="0.55" stop-color="#CFF0FF" stop-opacity="0.04" /><stop offset="0.9" stop-color="#BFE4FF" stop-opacity="0.3" /><stop offset="1" stop-color="#5D7FA8" stop-opacity="0.75" />
+          </radialGradient>
+          <clipPath id="gum-globe"><circle cx="100" cy="114" r="80" /></clipPath>
+        </defs>
+        <ellipse cx="100" cy="308" rx="86" ry="10" fill="#1B0D10" opacity="0.28" />
+        <circle cx="100" cy="114" r="82" fill="#2E2756" opacity="0.32" />
+        <g clip-path="url(#gum-globe)">
+          <g class="gumball__pile">
+            {PILE.map(([x, y], i) => (
+              <circle cx={x} cy={y} r="17" fill={`url(#gum-${(i * 3 + 1) % HUES.length})`} style={`--d:${(i % 5) * 45}ms`} />
+            ))}
+          </g>
+        </g>
+        <circle cx="100" cy="114" r="82" fill="url(#gum-glass)" />
+        <path d="M46 92 C54 60 78 44 104 42" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" opacity="0.7" />
+        <circle cx="43" cy="112" r="4.500" fill="#fff" opacity="0.7" />
+        <rect x="72" y="22" width="56" height="16" rx="7" fill="url(#gum-brass)" stroke="#3B1F12" stroke-width="2" />
+        <circle cx="100" cy="15" r="9" fill="url(#gum-brass)" stroke="#3B1F12" stroke-width="2" />
+        <rect x="46" y="186" width="108" height="18" rx="6" fill="url(#gum-brass)" stroke="#3B1F12" stroke-width="2.500" />
+        <path d="M54 204 H146 L162 290 H38 Z" fill="url(#gum-red)" stroke="#3B1F12" stroke-width="2.500" stroke-linejoin="round" />
+        <rect x="30" y="287" width="140" height="19" rx="7" fill="url(#gum-brass)" stroke="#3B1F12" stroke-width="2.500" />
+        <circle cx="100" cy="232" r="23" fill="url(#gum-brass)" stroke="#3B1F12" stroke-width="2.500" />
+        <g class="gumball__knob">
+          <rect x="80" y="226" width="40" height="12" rx="6" fill="#FFF0C4" stroke="#3B1F12" stroke-width="2.500" />
+          <circle cx="100" cy="232" r="5" fill="#7C4817" />
+        </g>
+        <path d="M78 287 V272 a22 14 0 0 1 44 0 V287 Z" fill="#23090A" stroke="url(#gum-brass)" stroke-width="5" />
+      </svg>
+      <span class="gumball__won"></span>
+    </span>
+    <span class="gumball__sign">Surprise me</span>
+  </button>
+
+  <div class="gumball__side">
+    <h2 id="surprise-heading" class="giant--l">Find something fun.</h2>
+    <p class="gumball__say" id="surprise-say" data-surprise-say role="status">Turn the crank and I'll roll you one you haven't opened.</p>
+    <p class="gumball__lit" data-lit-plate hidden><i aria-hidden="true"></i><span data-lit-count></span></p>
+    <div class="moods" role="group" aria-label="Pick a mood">
+      {MOODS.map((mood) => (
+        <button type="button" class="mood" data-mood={mood.id} data-mood-label={mood.label} aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[mood.id]} /></svg>
+          <span>{mood.label} <small>{entries.filter((e) => moodsOf(e).includes(mood.id)).length}</small></span>
+        </button>
+      ))}
+    </div>
+    <div class="gumball__party" data-party hidden></div>
+  </div>
+</div>
+
+<style>
+  .gumball { display: grid; grid-template-columns: auto minmax(0, 34rem); justify-content: center; align-items: center; gap: 1rem clamp(1.5rem, 6vw, 5rem); }
+  @media (scripting: none) { .gumball { display: none; } }
+  .gumball__machine { display: grid; justify-items: center; padding: 0; background: none; border: 0; cursor: pointer; font-family: var(--font-sign); }
+  .gumball__machine[aria-disabled] { cursor: progress; }
+  .gumball__machine:focus-visible { outline: 4px solid var(--color-accent); outline-offset: 6px; border-radius: 1rem; }
+  .gumball__art { position: relative; display: block; width: clamp(11rem, 22vw, 16rem); transition: rotate 300ms; transform-origin: 50% 95%; }
+  .gumball__art svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .gumball__sign { margin-top: -0.2rem; padding: 0.7rem 1.4rem 0.55rem; color: var(--sign-black); background: var(--sign-yellow); border-radius: 0.6rem; box-shadow: inset 0 0 0 0.14rem var(--sign-yellow), inset 0 0 0 0.3rem var(--sign-black), 0.15rem 0.3rem 0 rgba(30, 12, 8, 0.45); font-size: 1.35rem; font-weight: 850; line-height: 1; transition: translate 200ms; }
+  .gumball__machine:active .gumball__sign { translate: 0 3px; }
+  @media (hover: hover) { .gumball__machine:hover:not([aria-disabled]) .gumball__art { rotate: -2deg; } }
+  .gumball__knob { transform-origin: 100px 232px; transform-box: view-box; }
+  .is-turning .gumball__knob { animation: gum-crank 700ms cubic-bezier(0.5, 0, 0.3, 1) both; }
+  .is-turning .gumball__pile circle { animation: gum-jiggle 340ms var(--d) ease-in-out 3; }
+  @keyframes gum-crank { to { rotate: 360deg; } }
+  @keyframes gum-jiggle { 35% { translate: 3px -9px; } 70% { translate: -2px 2px; } }
+  /* The capsule you won: out of the hatch, a bounce, and it stops in front. */
+  .gumball__won { position: absolute; left: 50%; top: 83%; width: 17%; aspect-ratio: 1; margin-left: -8.500%; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #FFC93F 30%, #B4641A 75%, #5A2A0E); box-shadow: 0 0 1.4rem 0.3rem rgba(255, 201, 63, 0.75); opacity: 0; pointer-events: none; }
+  .gumball__won::after { content: ""; position: absolute; top: 46%; right: 0; left: 0; height: 8%; background: rgba(90, 42, 14, 0.55); }
+  .is-dropped .gumball__won { animation: gum-roll 900ms cubic-bezier(0.3, 0.6, 0.4, 1) forwards; }
+  @keyframes gum-roll {
+    0% { opacity: 1; translate: 0 -40%; scale: 0.6; }
+    35% { opacity: 1; translate: 40% 62%; rotate: 160deg; scale: 1; }
+    55% { translate: 100% 20%; rotate: 280deg; }
+    75% { translate: 140% 62%; rotate: 380deg; }
+    100% { opacity: 1; translate: 185% 62%; rotate: 500deg; scale: 1.1; }
+  }
+
+  .gumball__side { display: grid; gap: 0.9rem; justify-items: start; }
+  .gumball__say { max-width: 30rem; min-height: 3em; padding: 0.6rem 1rem 0.5rem; color: #2B2013; background: #F2E3B6; rotate: -0.8deg; font: 620 1.15rem/1.3 var(--font-hand); box-shadow: 0.1rem 0.25rem 0.5rem rgba(20, 8, 10, 0.25); }
+  .gumball__lit { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; font-size: 1.05rem; }
+  .gumball__lit i { width: 1.1rem; height: 1.4rem; border-radius: 50% 50% 45% 45% / 45% 45% 55% 55%; background: radial-gradient(circle at 38% 32%, #FFFBE6, #FFC93F 55%, #C57A12); box-shadow: 0 0 0.8rem 0.15rem rgba(255, 180, 40, 0.8), 0 0.3rem 0 -0.15rem #4A2A0E; }
+  .moods { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; width: 100%; }
+  .mood { display: flex; align-items: center; gap: 0.55rem; min-height: 3.4rem; padding: 0.55rem 0.8rem; color: var(--sign-black); background: var(--sign-white); border: 0; border-radius: 0.7rem; box-shadow: inset 0 0 0 0.14rem var(--sign-white), inset 0 0 0 0.28rem var(--sign-black), 0.15rem 0.28rem 0 rgba(30, 12, 8, 0.4); font: 800 1rem/1.15 var(--font-sign); text-align: left; cursor: pointer; transition: translate 200ms, rotate 200ms; }
+  .mood[aria-pressed="true"] { background: var(--sign-yellow); box-shadow: inset 0 0 0 0.14rem var(--sign-yellow), inset 0 0 0 0.28rem var(--sign-black), 0.15rem 0.28rem 0 rgba(30, 12, 8, 0.4); }
+  .mood svg { flex: none; width: 1.7rem; height: 1.7rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+  .mood small { font-size: 0.875rem; font-weight: 650; }
+  .mood:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+  @media (hover: hover) { .mood:hover { translate: 0 -3px; rotate: -0.8deg; } }
+  .gumball__party { width: 100%; }
+  @media (max-width: 40rem) {
+    .gumball { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 0.9rem; }
+    .gumball__art { width: 10rem; }
+    .gumball__side { justify-items: center; text-align: center; width: 100%; gap: 0.7rem; }
+    .moods { text-align: left; }
+    .mood { padding-inline: 0.6rem; gap: 0.4rem; font-size: 0.95rem; }
+  }
+</style>

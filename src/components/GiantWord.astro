@@ -34,10 +34,13 @@ interface Props {
   /** Numbers the letters (--i of --n) so they can move one after another. */
   stagger?: boolean;
   class?: string;
+  /** For words well down a page: the pictures wait until they are near. */
+  lazy?: boolean;
   as?: 'h1' | 'h2' | 'span' | 'strong';
 }
 
-const { text, lines = [text], rounds = [], shared = false, hush = false, stagger = false, class: className, as: Tag = 'span' } = Astro.props;
+const { text, lines = [text], rounds = [], shared = false, hush = false, stagger = false, class: className, as: Tag = 'span', lazy = false } = Astro.props;
+const loading = lazy ? 'lazy' : undefined;
 
 let seen = 0;
 let count = 0;
@@ -65,13 +68,13 @@ const widest = Math.max(...segments.map((segment) => segment.em));
       ? (
         <i class={`o o--${round.kind}`} style={style}>{
           round.kind === 'latte'
-            ? <img src={`/images/coffee/discs/${round.name}.webp`} alt="" width="480" height="480" decoding="async" />
+            ? <img loading={loading} src={`/images/coffee/discs/${round.name}.webp`} alt="" width="480" height="480" decoding="async" />
             : round.kind === 'image'
-              ? <img src={round.src} alt="" decoding="async" style={`--tilt:${round.tilt ?? 0}deg;--zoom:${round.zoom ?? 1}`} />
+              ? <img loading={loading} src={round.src} alt="" decoding="async" style={`--tilt:${round.tilt ?? 0}deg;--zoom:${round.zoom ?? 1}`} />
               : round.kind === 'sky'
-                ? <><img src={PICTURES.sun} alt="" width="480" height="480" decoding="async" /><img src={PICTURES.moon} alt="" width="720" height="720" decoding="async" /></>
+                ? <><img loading={loading} src={PICTURES.sun} alt="" width="480" height="480" decoding="async" /><img loading={loading} src={PICTURES.moon} alt="" width="720" height="720" decoding="async" /></>
                 : round.kind in PICTURES
-                  ? <><img src={PICTURES[round.kind as keyof typeof PICTURES]} alt="" width="480" height="480" decoding="async" />{round.kind === 'clock' && <><u></u><u></u></>}</>
+                  ? <><img loading={loading} src={PICTURES[round.kind as keyof typeof PICTURES]} alt="" width="480" height="480" decoding="async" />{round.kind === 'clock' && <><u></u><u></u></>}</>
                   : null
         }</i>
       )

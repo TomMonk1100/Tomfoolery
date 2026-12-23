@@ -8,6 +8,9 @@
  * A link followed while it is open (from search, say) takes the entry off
  * first, or Back would land on an address the router no longer knows.
  */
+/* Counts entries added by any of them: once another has added one, the entry left ahead is gone. */
+let pushes = 0;
+
 export function backCloses(dialog: HTMLDialogElement, close: () => void, signal: AbortSignal): () => void {
   let ours = false;
   let undoing = false;
@@ -15,12 +18,14 @@ export function backCloses(dialog: HTMLDialogElement, close: () => void, signal:
   let undone: (() => void) | null = null;
   /** The address of the entry left ahead of us once the dialog has closed. */
   let spent = '';
+  let spentAt = 0;
 
   const restore = () => history.replaceState(router, '');
 
   const undo = () => new Promise<void>((done) => {
     ours = false;
     spent = location.href;
+    spentAt = pushes;
     undoing = true;
     undone = done;
     history.back();
@@ -36,8 +41,9 @@ export function backCloses(dialog: HTMLDialogElement, close: () => void, signal:
       // An entry with a state of its own is another page: leave it alone.
       if (history.state === null) restore();
       spent = location.href;
+      spentAt = pushes;
       close();
-    } else if (history.state === null && location.href === spent) {
+    } else if (history.state === null && location.href === spent && spentAt === pushes) {
       // Forward, onto the entry the dialog left behind: step straight off it.
       undoing = true;
       history.back();
@@ -62,6 +68,7 @@ export function backCloses(dialog: HTMLDialogElement, close: () => void, signal:
   return () => {
     if (ours) return;
     ours = true;
+    pushes += 1;
     router = history.state;
     history.replaceState(null, '');
     history.pushState(null, '');

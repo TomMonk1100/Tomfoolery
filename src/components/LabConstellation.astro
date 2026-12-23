@@ -86,7 +86,7 @@ const { nodes, wings } = Astro.props;
   .stars__tab:focus-visible, .stars__canvas:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
 
   .stars__sky { position: relative; }
-  .stars__canvas { z-index: 1; position: relative; display: block; width: 100%; min-height: 480px; touch-action: pan-y; }
+  .stars__canvas { z-index: 1; position: relative; display: block; width: 100%; min-height: 480px; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .stars__canvas:focus-visible { outline-offset: -8px; }
   /* The ranch at night, up to its treetops. */
   .stars__land { height: 21vw; margin-top: -9vw; background: url("/images/places/ranch-night.webp") 50% -18vw / 100vw auto no-repeat; pointer-events: none; position: relative; filter: brightness(1.4) saturate(1.15); }

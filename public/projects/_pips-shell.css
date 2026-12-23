@@ -70,32 +70,7 @@ body.pip-shell-ready .wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-}
-
-.pip-preset-btn {
-  appearance: none;
-  border: 1px solid var(--pip-border-strong);
-  background: rgba(228, 168, 83, 0.12);
-  color: var(--pip-ink);
-  font-family: var(--pip-font-ui);
-  font-size: 14px;
-  font-weight: 600;
-  padding: 6px 11px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 140ms ease, transform 140ms ease, border-color 140ms ease;
-}
-
-.pip-preset-btn:hover {
-  background: rgba(228, 168, 83, 0.24);
-  transform: translateY(-1px);
-}
-
-.pip-preset-btn.is-active {
-  background: var(--pip-accent);
-  color: #141720;
-  border-color: var(--pip-accent);
+  gap: 8px;
 }
 
 /* Upgraded cards, dials, canvases & controls */
@@ -128,29 +103,6 @@ body.pip-shell-ready .card > canvas {
   margin-inline: auto;
 }
 
-/* One-of-many buttons and the one main action in a piece */
-body.pip-shell-ready .controls.pip-seg {
-  gap: 6px;
-  margin: 0 0 14px;
-}
-body.pip-shell-ready .card .pip-seg button.is-active,
-body.pip-shell-ready .card button.pip-primary {
-  background: var(--pip-accent);
-  border-color: var(--pip-accent);
-  color: #141720;
-  font-weight: 650;
-}
-body.pip-shell-ready button:focus-visible,
-body.pip-shell-ready input:focus-visible,
-body.pip-shell-ready select:focus-visible,
-.pip-drawer > summary:focus-visible {
-  outline: 2px solid var(--pip-accent);
-  outline-offset: 2px;
-}
-body.pip-shell-ready button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
 body.pip-shell-ready a {
   color: var(--pip-accent-2);
 }
@@ -181,33 +133,6 @@ body.pip-shell-ready .dial label {
   font-size: 14px;
   font-weight: 500;
   color: var(--pip-ink);
-}
-
-body.pip-shell-ready button,
-body.pip-shell-ready .controls button,
-body.pip-shell-ready .ctl button {
-  background: var(--pip-surface-2);
-  color: var(--pip-ink);
-  border: 1px solid var(--pip-border);
-  border-radius: 8px;
-  padding: 7px 13px;
-  font-family: var(--pip-font-ui);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-body.pip-shell-ready button:hover {
-  background: #2b3246;
-  border-color: var(--pip-border-strong);
-}
-
-body.pip-shell-ready input[type="range"] {
-  accent-color: var(--pip-accent);
-  height: 6px;
-  cursor: pointer;
-  max-width: 100%;
 }
 
 body.pip-shell-ready .ro,
@@ -250,6 +175,7 @@ body.pip-shell-ready .instr {
   font-size: 14px;
   font-weight: 600;
   color: var(--pip-ink);
+  -webkit-user-select: none;
   user-select: none;
 }
 
@@ -327,15 +253,6 @@ body.pip-shell-ready .instr {
   }
 }
 
-body.pip-shell-ready select {
-  background: var(--pip-surface-2);
-  color: var(--pip-ink);
-  border: 1px solid var(--pip-border);
-  border-radius: 8px;
-  padding: 6px 8px;
-  font: 500 14px var(--pip-font-ui);
-}
-
 /* Wide tables scroll inside themselves on a phone. */
 @media (max-width: 640px) {
   body.pip-shell-ready table { display: block; max-width: 100%; overflow-x: auto; }
@@ -395,4 +312,220 @@ body.pip-shell-ready p, body.pip-shell-ready .big { overflow-wrap: break-word; w
   body.pip-shell-ready button { min-width: 44px; }
   body.pip-shell-ready input[type="range"] { height: 44px; margin-block: 0; }
   body.pip-shell-ready label:has(input[type="checkbox"], input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+}
+
+/* ---- The instruments ----
+   One brass, lantern-lit machine: lacquered keys with a brass rim, a polished
+   brass key for the main action, a grooved rail with a glowing knob, and wells
+   that numbers sit in. Keys travel down when pressed. Selectors stay light so
+   a piece can still dress its own tiles. */
+:root {
+  --pip-brass: #d9a75a;
+  --pip-brass-deep: #7a521d;
+  --pip-brass-face: linear-gradient(180deg, #f6d596 0%, #e2ab57 52%, #c98d3a 100%);
+  --pip-brass-ink: #1f1505;
+  --pip-key-face: linear-gradient(180deg, #343a4e 0%, #262b3b 100%);
+  --pip-rim: rgba(226, 176, 100, 0.55);
+  --pip-well: #0b0e15;
+}
+
+body.pip-shell-ready button,
+body.pip-shell-ready .controls button,
+body.pip-shell-ready .ctl button {
+  background: var(--pip-key-face);
+  color: var(--pip-ink);
+  border: 1px solid var(--pip-rim);
+  border-radius: 9px;
+  padding: 7px 14px 8px;
+  font-family: var(--pip-font-ui);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.16), 0 3px 0 #0a0c12, 0 5px 10px -4px rgba(0, 0, 0, 0.7);
+  transition: translate 90ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+body.pip-shell-ready button:hover:not(:disabled) {
+  border-color: #f0c67c;
+  background: linear-gradient(180deg, #3d4358 0%, #2c3144 100%);
+}
+body.pip-shell-ready button:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5), 0 1px 0 #0a0c12;
+}
+
+/* The main action, and the chosen key in a row. */
+body.pip-shell-ready button:is(.is-active, .pip-primary, .on, .active, [aria-pressed="true"]),
+body.pip-shell-ready :is(.card, .controls, .ctl, .pip-presets) button:is(.is-active, .pip-primary, .on, .active, [aria-pressed="true"]) {
+  background: var(--pip-brass-face);
+  color: var(--pip-brass-ink);
+  border-color: #f3cd8b;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.7), 0 3px 0 var(--pip-brass-deep), 0 0 16px -4px rgba(240, 180, 80, 0.55);
+}
+body.pip-shell-ready button:is(.is-active, .pip-primary, .on, .active, [aria-pressed="true"]):active {
+  box-shadow: inset 0 2px 5px rgba(90, 55, 10, 0.55), 0 1px 0 var(--pip-brass-deep);
+}
+body.pip-shell-ready .controls.pip-seg { gap: 8px; margin: 0 0 14px; }
+
+body.pip-shell-ready button:focus-visible,
+body.pip-shell-ready input:focus-visible,
+body.pip-shell-ready select:focus-visible,
+.pip-drawer > summary:focus-visible {
+  outline: 2px solid #ffd994;
+  outline-offset: 3px;
+}
+body.pip-shell-ready button:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+
+/* Sliders: a brass rail and a lantern for a knob. */
+body.pip-shell-ready input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  height: 28px;
+  min-width: 110px;
+  max-width: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+body.pip-shell-ready input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--pip-rim);
+  background: linear-gradient(180deg, #06080d, #3a2c17);
+}
+body.pip-shell-ready input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -9px;
+  border-radius: 50%;
+  border: 2px solid #8a5c20;
+  background: radial-gradient(circle at 50% 42%, #fffaea 0 18%, #ffd47e 34%, #d29439 72%);
+  box-shadow: 0 0 0 4px rgba(245, 190, 90, 0.18), 0 0 14px 2px rgba(245, 190, 90, 0.45), 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+body.pip-shell-ready input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--pip-rim);
+  background: linear-gradient(180deg, #06080d, #3a2c17);
+}
+body.pip-shell-ready input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid #8a5c20;
+  background: radial-gradient(circle at 50% 42%, #fffaea 0 18%, #ffd47e 34%, #d29439 72%);
+  box-shadow: 0 0 14px 2px rgba(245, 190, 90, 0.45);
+}
+body.pip-shell-ready input[type="range"]:active::-webkit-slider-thumb { scale: 1.12; }
+body.pip-shell-ready input[type="range"]:disabled { opacity: 0.45; }
+
+/* A slider's number sits in its own little window. */
+body.pip-shell-ready .pip-value {
+  display: inline-block;
+  min-width: 3.4em;
+  padding: 2px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--pip-rim);
+  background: var(--pip-well);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.7);
+  color: #ffd994;
+  font: 600 14px/1.6 var(--pip-font-ui);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+body.pip-shell-ready input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-radius: 6px;
+  border: 1px solid var(--pip-rim);
+  background: var(--pip-well) center / 16px no-repeat;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+  vertical-align: middle;
+}
+body.pip-shell-ready input[type="checkbox"]:checked {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3.2 3.2L13 4.8' fill='none' stroke='%231f1505' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px no-repeat, var(--pip-brass-face);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 232, 0.6), 0 0 10px -2px rgba(240, 180, 80, 0.6);
+}
+
+body.pip-shell-ready select {
+  -webkit-appearance: none;
+  appearance: none;
+  color: var(--pip-ink);
+  border: 1px solid var(--pip-rim);
+  border-radius: 9px;
+  padding: 7px 32px 7px 12px;
+  font: 600 14px var(--pip-font-ui);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f0c67c' stroke-width='2'/%3E%3C/svg%3E") right 11px center / 12px no-repeat, var(--pip-key-face);
+  box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.16), 0 3px 0 #0a0c12;
+  cursor: pointer;
+  max-width: 100%;
+}
+body.pip-shell-ready select option { background: #222838; color: var(--pip-ink); }
+
+body.pip-shell-ready input:is([type="number"], [type="text"], [type="search"], :not([type])),
+body.pip-shell-ready textarea {
+  background: var(--pip-well);
+  color: #ffe6b8;
+  border: 1px solid var(--pip-rim);
+  border-radius: 9px;
+  padding: 7px 11px;
+  font: 600 16px var(--pip-font-ui);
+  font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.75);
+  max-width: 100%;
+}
+
+/* The "Try this" plate. */
+body.pip-shell-ready .pip-try-bar {
+  border-color: var(--pip-rim);
+  background: linear-gradient(90deg, rgba(228, 168, 83, 0.2), rgba(228, 168, 83, 0.04) 70%), var(--pip-surface);
+  box-shadow: inset 4px 0 0 var(--pip-brass), inset 0 1px 0 rgba(255, 236, 200, 0.1);
+  padding-left: 18px;
+}
+
+/* Panels and folds wear the same rim. */
+body.pip-shell-ready .card,
+body.pip-shell-ready .dial {
+  border-color: rgba(226, 176, 100, 0.24) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.07);
+}
+body.pip-shell-ready .pip-stage { border-color: var(--pip-rim); }
+.pip-drawer { border-color: rgba(226, 176, 100, 0.3); }
+.pip-drawer > summary { font-size: 15px; }
+.pip-drawer > summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--pip-rim);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f0c67c' stroke-width='2'/%3E%3C/svg%3E") center / 11px no-repeat, var(--pip-key-face);
+  box-shadow: 0 2px 0 #0a0c12;
+}
+
+/* Charts drawn as SVG inside the folds: light words, never squeezed to nothing. */
+.pip-drawer__body { overflow-x: auto; }
+.pip-drawer__body svg { display: block; min-width: 560px; max-width: 100%; height: auto; font-size: 14px; }
+.pip-drawer__body svg text { font-size: 14px; }
+.pip-drawer__body svg text:not([fill]) { fill: var(--pip-ink); }
+.pip-drawer__body th { color: var(--pip-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  body.pip-shell-ready button { transition: none; }
+}
+
+/* iPhone: a finger held on a picture drags it, it doesn't select it or raise the
+   copy menu; and Safari zooms the page into any field under 16px. */
+canvas { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) {
+  body.pip-shell-ready :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"])) { font-size: max(1rem, 16px) !important; }
 }

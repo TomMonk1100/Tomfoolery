@@ -396,6 +396,8 @@ export class SkyWindowEngine {
   private neonTappedAtMs = 0;
   private konamiFireflyUntilMs = 0;
   private meteor: LivingMeteor | null = null;
+  /** When the sky next drops a star on its own. */
+  private nextMeteorMs = 0;
   private speechBubble: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; untilMs: number; chip?: string } | null = null;
   private hoveredText: string | null = null;
   private lastActiveEventId: string | null = null;
@@ -1294,9 +1296,20 @@ export class SkyWindowEngine {
           return;
         }
         if (t.id === 'theo') {
-          this.showSpeech('Theo claims the warmest patch of dirt.', { uv: LANDSCAPE_DETAILS.homestead.theo });
+          const night = this.sunAltNow() < -4;
+          if (night) this.living.life.slowBlink(Date.now());
+          this.showSpeech(night ? 'Theo gives you a slow blink.' : 'Theo claims the warmest patch of dirt.', { uv: LANDSCAPE_DETAILS.homestead.theo });
+          this.scheduler.invalidate(2000);
           this.audio.playChime(440);
           return;
+        }
+        if (t.id === 'windmill-north' && !this.prefersReducedMotion) {
+          this.living.gust(this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom }).animTimeSec);
+          this.scheduler.invalidate(5000);
+        }
+        if (t.id === 'ranch-barn' && this.sunAltNow() < -5 && !this.prefersReducedMotion) {
+          this.living.life.callOwl(Date.now());
+          this.scheduler.invalidate(1500);
         }
         if (t.id === 'burch-neon-b') {
           // The tube stutters and catches, as old neon does.
@@ -1328,6 +1341,13 @@ export class SkyWindowEngine {
       return;
     }
 
+    // Bare scenery can answer too: a ring on the water, a window in the tower.
+    const art = lookedUpFrom(this.restFrame(this.viewId), this.height, this.lookUpMix);
+    if (art.opacity > 0.5 && this.living.life.tap(this.viewId, (x - art.x) / art.w, (y - art.y) / art.h, this.sunAltNow(), Date.now())) {
+      this.scheduler.invalidate(2600);
+      return;
+    }
+
     // Open dark sky click -> Make a wish! (1 single deliberate shooting star)
     const rayAlt = screenToAzAlt(x, y, this.currentCam);
     const sunAlt = sunPosition(d, BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
@@ -1335,6 +1355,24 @@ export class SkyWindowEngine {
       this.spawnMeteor(rayAlt.azDeg, rayAlt.altDeg);
       const note = FIELD_NOTES.find((n) => n.id === 'make-a-wish');
       if (note) this.onDiscoveryNote?.(note);
+    }
+  }
+
+  private sunAltNow(): number {
+    const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
+    return sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
+  }
+
+  /** Now and then, on a dark dry night, a star falls somewhere in view. */
+  private autoMeteor(nowMs: number, dark: boolean): void {
+    if (!dark || this.prefersReducedMotion) {
+      this.nextMeteorMs = 0;
+    } else if (!this.nextMeteorMs) {
+      this.nextMeteorMs = nowMs + 14_000 + Math.random() * 20_000;
+    } else if (nowMs >= this.nextMeteorMs) {
+      this.nextMeteorMs = nowMs + 70_000 + Math.random() * 80_000;
+      const at = screenToAzAlt(this.width * (0.15 + Math.random() * 0.55), this.height * (0.08 + Math.random() * 0.2), this.currentCam);
+      if (at.altDeg > 8) this.spawnMeteor(at.azDeg, at.altDeg);
     }
   }
 
@@ -1506,10 +1544,11 @@ export class SkyWindowEngine {
               alpha: Math.min(1, (this.speechBubble.untilMs - wallNowMs) / 600),
             }
           : null;
+      if (!pose) this.autoMeteor(wallNowMs, sun.altitude < -9 && rainIntensity === 0 && weather.overcastFactor < 0.5);
       if (this.meteor && wallNowMs > this.meteor.startedAtMs + this.meteor.durationMs) {
         this.meteor = null;
       }
-      this.living.render(lCtx, {
+      const living = this.living.render(lCtx, {
         viewId,
         camera,
         sunAltDeg: sun.altitude,
@@ -1533,6 +1572,7 @@ export class SkyWindowEngine {
         speechBubble: bubble,
         painting,
       });
+      if (living.busy && !pose) this.scheduler.invalidate(200);
     }
 
     // 5. Lazy on-demand Celestial Guide overlay (0 canvas allocation when OFF; planets/SGP4 strictly gated & cached!)
@@ -1688,7 +1728,7 @@ export class SkyWindowEngine {
           : this.weatherSnapshot
             ? `${Math.round(this.weatherSnapshot.temperatureF)}°F · ${formatWmoLabel(this.weatherSnapshot.weatherCode)} · ${Math.round(this.weatherSnapshot.windSpeedMph)}\u00A0mph`
             : this.weatherIsOffline
-              ? 'Weather unavailable offline'
+              ? 'No weather just now'
               : 'Loading weather…',
       weatherAgeText: this.weatherSnapshot
         ? formatObservationAge(this.weatherSnapshot.currentTimeIso, this.weatherSnapshot.observedAtMs, Date.now())
@@ -1750,8 +1790,18 @@ export class SkyWindowEngine {
     const k = w / this.width;
     ctx.save();
     ctx.globalAlpha = painting.opacity;
-    ctx.filter = `brightness(${0.46 + day * 0.54})`;
-    ctx.drawImage(img, painting.x * k, painting.y * k, painting.w * k, painting.h * k);
+    // Safari has no ctx.filter: the dark is laid over a copy of the painting.
+    const shade = document.createElement('canvas');
+    shade.width = Math.max(1, Math.round(painting.w * k));
+    shade.height = Math.max(1, Math.round(painting.h * k));
+    const g = shade.getContext('2d');
+    if (g) {
+      g.drawImage(img, 0, 0, shade.width, shade.height);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = `rgba(0,0,0,${0.38 * (1 - day)})`;
+      g.fillRect(0, 0, shade.width, shade.height);
+      ctx.drawImage(shade, painting.x * k, painting.y * k);
+    }
     ctx.restore();
   }
 

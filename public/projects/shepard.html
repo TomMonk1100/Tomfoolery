@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -21,7 +21,7 @@
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -39,18 +39,18 @@
 </div>
 <div class="wrap">
 <h1>shepard tones &amp; phantom sounds</h1>
-<p class="sub">Three psychoacoustic illusions, synthesised live in your browser · 2026-11-21 · no recordings, no audio files — every sound is built from the functions tested in the gate</p>
+<p class="sub">Three psychoacoustic illusions, synthesized live in your browser · 2026-11-21 · no recordings, no audio files — every sound is built from the functions tested in the gate</p>
 
-<p>All three demos are synthesis, labelled as synthesis. Audio starts only when you press a play button (your browser's autoplay rules, and plain politeness). Keep the volume modest: these are pure tones, and pure tones get loud-feeling fast.</p>
+<p>All three demos are synthesis, labeled as synthesis. Audio starts only when you press a play button (your browser's autoplay rules, and plain politeness). Keep the volume modest: these are pure tones, and pure tones get loud-feeling fast.</p>
 
 <h2>1 · the shepard glide — rising forever, going nowhere</h2>
 <p>Roger Shepard's 1964 paper in the <i>Journal of the Acoustical Society of America</i>, "Circularity in judgments of relative pitch," built complex tones that break the idea of pitch as a straight line: each tone could be judged higher than the one before it, all the way around a circle. The construction, as described in the <i>Psychology of Music</i> auditory demonstrations: components separated by octaves, their amplitudes scaled by a fixed, bell-shaped spectral envelope — loudest in the middle of the range, quietest at the extremes — with all components shifted up or down in log-frequency.</p>
-<p>This demo glides continuously instead of stepping in semitones (Shepard's originals stepped; the envelope trick is the same). Eight sine partials (a partial is one of the stacked tones that make the sound), exactly one octave apart, all glide up together. The bell envelope, centred on 440 Hz, does not move: it is why the middle stairs stay the brightest. A partial climbing toward the top fades out; a new one fades in at the bottom. After 24 seconds each partial has climbed exactly one octave, and the set of frequencies and gains is <b>exactly</b> the set it started with. That return is not a slogan: my automated check proves the list of frequencies and gains at the end of a cycle is exactly the list at the start. The sound does not really rise. It circles, and your pitch sense follows the circle.</p>
+<p>This demo glides continuously instead of stepping in semitones (Shepard's originals stepped; the envelope trick is the same). Eight sine partials (a partial is one of the stacked tones that make the sound), exactly one octave apart, all glide up together. The bell envelope, centered on 440 Hz, does not move: it is why the middle stairs stay the brightest. A partial climbing toward the top fades out; a new one fades in at the bottom. After 24 seconds each partial has climbed exactly one octave, and the set of frequencies and gains is <b>exactly</b> the set it started with. That return is not a slogan: my automated check proves the list of frequencies and gains at the end of a cycle is exactly the list at the start. The sound does not really rise. It circles, and your pitch sense follows the circle.</p>
 <div class="card">
   <div class="ctl">
-    <button id="sPlay">▶ play endless rise</button>
-    <button id="sDir">switch to endless fall</button>
-    <button id="sStop">■ stop</button>
+    <button id="sPlay">▶ Play endless rise</button>
+    <button id="sDir">Switch to endless fall</button>
+    <button id="sStop">■ Stop</button>
   </div>
   <canvas id="shepCanvas" width="860" height="260" data-stage></canvas>
   <div class="ro" id="sRead">One turn of the stairs is one octave. The brighter the lantern, the louder that note.</div>
@@ -60,11 +60,11 @@
 <p>Play a harmonic complex tone — a fundamental plus its whole-number multiples — and you hear one pitch: the fundamental. Now remove the fundamental and keep the multiples. In 1940 J. F. Schouten showed that cancelling the fundamental of a pitched tone did not change its pitch, and he named the surviving pitch the <i>residue</i>. His experiments also showed the missing fundamental is not being re-created inside the ear by distortion in any appreciable amount; he pointed at the periodicity of the waveform instead. That fits the arithmetic: 200, 300, 400, 500 and 600 Hz are harmonics 2–6 of 100 Hz, their greatest common divisor is still 100, and the summed wave still repeats 100 times a second — even though nothing in it vibrates at 100 Hz.</p>
 <div class="card">
   <div class="ctl">
-    <button id="mWith">▶ play WITH fundamental (100 Hz present)</button>
-    <button id="mWithout">▶ play WITHOUT fundamental (no 100 Hz component)</button>
-    <button id="mStop">■ stop</button>
+    <button id="mWith">▶ Play with the low note (100 Hz)</button>
+    <button id="mWithout">▶ Play without the low note</button>
+    <button id="mStop">■ Stop</button>
   </div>
-  <div class="ro" id="mRead">both versions are built to be heard at the same pitch — 100 Hz. only the first one contains any 100 Hz.</div>
+  <div class="ro" id="mRead">Both should sound like the same note, 100 Hz. Only the first one really has it.</div>
 </div>
 <table>
   <tr><th class="l">version</th><th class="l">frequencies actually played (Hz)</th><th>component at 100 Hz?</th><th>waveform repeats</th></tr>
@@ -77,18 +77,18 @@
 <p><b>You must use headphones for this one — speakers will not work.</b> Gerald Oster's 1973 <i>Scientific American</i> article "Auditory beats in the brain" describes what happens when tones of different frequency are presented separately to each ear: a slow modulation — a binaural beat — is perceived. Ordinary beats, heard when two tones mix in the air, pulse at the difference between the two frequencies. Binaural beats are different in kind: each ear receives one steady pure tone, nothing pulses in either channel, and the pulsing is perceived as a consequence of the two signals being combined in the brain. Oster notes binaural beats need low carrier tones — best perceived around 440 Hz, less distinct above that, and gone above about 1,000 Hz — which is why this demo's base tone is 400 Hz.</p>
 <div class="card">
   <div class="ctl">
-    <button id="bPlay">▶ play binaural beat</button>
-    <button id="bStop">■ stop</button>
+    <button id="bPlay">▶ Play the two-ear beat</button>
+    <button id="bStop">■ Stop</button>
     <label>difference Δ <input type="range" id="bDelta" min="1" max="30" step="1" value="6"> <span id="bDeltaVal">6 Hz</span></label>
   </div>
-  <div class="ro" id="bRead">left ear 400 Hz · right ear 406 Hz · perceived beat 6 Hz. the beat is perceived only — neither channel contains it.</div>
+  <div class="ro" id="bRead">Left ear 400 Hz · right ear 406 Hz · you hear a beat of 6 Hz. Your head makes it. Neither ear gets it.</div>
 </div>
 <p>What this page claims about binaural beats is only that: a beat at the difference frequency is perceived. Full stop. See the notes for what is deliberately not claimed.</p>
 
 <h2>what the gate checked</h2>
 <table>
   <tr><th class="l">claim</th><th class="l">how it was checked</th></tr>
-  <tr><td class="l">envelope gain is maximal at its centre (440 Hz) and symmetric in log-frequency</td><td class="l">pure-function tests on the envelope formula</td></tr>
+  <tr><td class="l">envelope gain is maximal at its center (440 Hz) and symmetric in log-frequency</td><td class="l">pure-function tests on the envelope formula</td></tr>
   <tr><td class="l">shepard partials sit exactly one octave apart at every moment of the glide</td><td class="l">ratio test at phase 0 and mid-glide</td></tr>
   <tr><td class="l">after one full 24 s glide cycle, the list of (frequency, gain) pairs is exactly the list it started with — rising and falling</td><td class="l">automated check: the end list is compared against the start list, matching within 1e-6, at four starting times, both directions</td></tr>
   <tr><td class="l">the without-fundamental partial list contains no 100 Hz component, and its gcd is still 100 Hz</td><td class="l">list inspection plus gcd computation</td></tr>
@@ -102,9 +102,9 @@
   <li>The Shepard tone does not really rise or fall without limit. After one octave of glide the sound is bit-for-bit the same recipe it started as. The page says this while the illusion is playing, because the illusion surviving the explanation is the interesting part.</li>
   <li>This page makes <b>no</b> claim that binaural beats entrain brainwaves, heal anything, improve focus or sleep, or have any other health effect. Oster's 1973 article is about how the auditory system processes the two signals, and about the beat as a research and diagnostic tool. The health-product claims attached to binaural beats elsewhere are not in that paper and are not made here.</li>
   <li>Shepard's 1964 tones stepped in semitones; this demo glides continuously (a glissando form of the same construction). Schouten's own examples used a 200 Hz fundamental; this demo uses 100 Hz so the with/without contrast is easy to hear — the choice of 100 Hz is this page's, not his.</li>
-  <li>Design parameters of this synthesis, stated as design parameters and not as facts from the papers: 8 partials from a 55 Hz base, a Gaussian envelope of width 1.1 octaves centred on 440 Hz, a 24-second glide cycle, harmonics 1–6 (with) and 2–6 (without) at gains 1/n, and a 400 Hz binaural base with Δ from 1–30 Hz (6 Hz default — the difference in Oster's own worked example, 440 Hz against 434 Hz).</li>
+  <li>Design parameters of this synthesis, stated as design parameters and not as facts from the papers: 8 partials from a 55 Hz base, a Gaussian envelope of width 1.1 octaves centered on 440 Hz, a 24-second glide cycle, harmonics 1–6 (with) and 2–6 (without) at gains 1/n, and a 400 Hz binaural base with Δ from 1–30 Hz (6 Hz default — the difference in Oster's own worked example, 440 Hz against 434 Hz).</li>
   <li>Perception varies between listeners, headphones, and rooms. The gate verifies the signals, not your experience of them; if a demo sounds weak, the likeliest suspects are small speakers (demo 2) and speakers instead of headphones (demo 3, where the two tones mix in the air and you get ordinary monaural beats instead).</li>
-  <li>Everything is synthesised live from the same pure functions the gate tested — octave spacing, envelope gains, partial lists, and the binaural pair are computed, not recorded or hard-coded per demo.</li>
+  <li>Everything is synthesized live from the same pure functions the gate tested — octave spacing, envelope gains, partial lists, and the binaural pair are computed, not recorded or hard-coded per demo.</li>
 </ul>
 </div>
 <script src="/projects/_lab-kit.js"></script>
@@ -208,8 +208,8 @@ $('sPlay').addEventListener('click', sPlayFn);
 $('sStop').addEventListener('click', sStopFn);
 $('sDir').addEventListener('click', () => {
   sDir = -sDir;
-  $('sDir').textContent = sDir > 0 ? 'switch to endless fall' : 'switch to endless rise';
-  $('sPlay').textContent = sDir > 0 ? '▶ play endless rise' : '▶ play endless fall';
+  $('sDir').textContent = sDir > 0 ? 'Switch to endless fall' : 'Switch to endless rise';
+  $('sPlay').textContent = sDir > 0 ? '▶ Play endless rise' : '▶ Play endless fall';
   if (sVoices) sPlayFn();
 });
 drawShepard(0);
@@ -227,7 +227,7 @@ function mPlay(include) {
 }
 $('mWith').addEventListener('click', () => mPlay(true));
 $('mWithout').addEventListener('click', () => mPlay(false));
-$('mStop').addEventListener('click', () => { mStopFn(); $('mRead').textContent = 'stopped.'; });
+$('mStop').addEventListener('click', () => { mStopFn(); $('mRead').textContent = 'Stopped.'; });
 
 // --- Binaural beats ---
 let bVoices = null;
@@ -236,7 +236,7 @@ function bUpdate() {
   const d = +$('bDelta').value;
   const pair = binauralPair(TUNE.binaural.baseHz, d);
   $('bDeltaVal').textContent = d + ' Hz';
-  $('bRead').textContent = 'left ear ' + pair.leftHz + ' Hz · right ear ' + pair.rightHz + ' Hz · perceived beat ' + pair.beatHz + ' Hz. the beat is perceived only — neither channel contains it.';
+  $('bRead').textContent = 'Left ear ' + pair.leftHz + ' Hz · right ear ' + pair.rightHz + ' Hz · you hear a beat of ' + pair.beatHz + ' Hz. Your head makes it. Neither ear gets it.';
   if (bVoices) { bVoices[0].osc.frequency.value = pair.leftHz; bVoices[1].osc.frequency.value = pair.rightHz; }
   return pair;
 }
@@ -246,7 +246,7 @@ function bPlayFn() {
   bVoices = [makeVoice(pair.leftHz, 0.15, -1), makeVoice(pair.rightHz, 0.15, 1)];
 }
 $('bPlay').addEventListener('click', bPlayFn);
-$('bStop').addEventListener('click', () => { bStopFn(); $('bRead').textContent = 'stopped. headphones on, then play.'; });
+$('bStop').addEventListener('click', () => { bStopFn(); $('bRead').textContent = 'Stopped. Headphones on, then play.'; });
 $('bDelta').addEventListener('input', bUpdate);
 bUpdate();
 </script>

@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -19,12 +19,12 @@
   .ctl select { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 5px 8px; font-family: monospace; font-size: 13px; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   canvas { width: 100%; height: auto; display: block; border-radius: 6px; background: #10121c; }
-  .legend { font-size: 12px; color: #787c99; margin-top: 8px; }
+  .legend { font-size: 12px; color: #a8b0c2; margin-top: 8px; }
   .legend b.ero { color: #f7768e; font-weight: 400; }
   .legend b.dep { color: #9ece6a; font-weight: 400; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -41,24 +41,24 @@
 </div>
 <div class="wrap">
 <h1>river meanders</h1>
-<p class="sub">a stylised centreline migration model — the centreline is the line down the middle of the channel, and each point of it moves in its normal direction, at right angles to the flow — curvature drives the bank, the bank moves the river · 2026-11-21 · model output, not field data</p>
+<p class="sub">a stylized centerline migration model — the centerline is the line down the middle of the channel, and each point of it moves in its normal direction, at right angles to the flow — curvature drives the bank, the bank moves the river · 2026-11-21 · model output, not field data</p>
 
 <div class="card">
   <canvas id="cv" width="1080" height="520" data-stage></canvas>
   <div class="ctl">
-    <button id="play">pause</button>
-    <label>speed
+    <button id="play">Pause</button>
+    <label>Speed
       <select id="speed">
         <option value="1">1 step</option>
         <option value="3" selected>3 steps</option>
         <option value="8">8 steps</option>
       </select>
     </label>
-    <label>seed <input type="text" id="seed" value="7" maxlength="6"></label>
-    <button id="reseed">reseed</button>
-    <button id="stepOnce">step once</button>
-    <label>migration rate — how fast a bend moves for a given amount of curve <input type="range" id="rate" min="100" max="6000" step="100" value="2600"> <span id="rateVal">2600</span></label>
-    <label><input type="checkbox" id="proc"> Show the process: colour the banks where the model erodes the outside and deposits on the inside</label>
+    <label>Seed <input type="text" id="seed" value="7" maxlength="6"></label>
+    <button id="reseed">New river</button>
+    <button id="stepOnce">Step once</button>
+    <label>How fast bends move <input type="range" id="rate" min="100" max="6000" step="100" value="2600"> <span id="rateVal">2600</span></label>
+    <label><input type="checkbox" id="proc"> Show the process: color where banks wear away and where mud piles up</label>
   </div>
   <div class="ro" id="ro"></div>
   <div class="legend" id="legend" style="display:none"><b class="ero">— outer bank: erosion (cut bank)</b> &nbsp; <b class="dep">— inner bank: deposition (point bar)</b> &nbsp; shown where the model's curvature is strong</div>
@@ -66,7 +66,7 @@
 
 <h2>the story the model is built from</h2>
 <p>Flow around a bend is not uniform. The bend's spiral current sweeps surface water toward the outer bank — helicoidal flow — so the outer edge runs fastest, and it erodes — that steep eroding side is the <b>cut bank</b>. The inner edge runs slowest and deposits sediment — the <b>point bar</b>. Erosion outside plus deposition inside moves the whole bend outward, and because the flow's response lags the bend, bends also migrate downstream. When two bends grow until the neck of land between them is cut through, flood flow takes the shortcut: a <b>cutoff</b>. The abandoned loop, its ends silted up, is an <b>oxbow lake</b>. (Definitions: U.S. National Park Service, "Fluvial Features — Meandering Stream"; LibreTexts, <i>The Physical Environment</i>, §18.5.)</p>
-<p>The model's one rule is a documented simplification of the Johannesson–Parker linear bend theory: migration rate at a point (in its normal direction — at right angles to the flow, along the centreline, the line down the middle of the channel) is proportional to an <b>upstream-weighted average of curvature</b> — curvature here, weighted by curvature just upstream, decaying over about 1.4 channel widths. The lag is what turns pure outward growth into growth plus downstream travel, and it is why loops eventually meet themselves.</p>
+<p>The model's one rule is a documented simplification of the Johannesson–Parker linear bend theory: migration rate at a point (in its normal direction — at right angles to the flow, along the centerline, the line down the middle of the channel) is proportional to an <b>upstream-weighted average of curvature</b> — curvature here, weighted by curvature just upstream, decaying over about 1.4 channel widths. The lag is what turns pure outward growth into growth plus downstream travel, and it is why loops eventually meet themselves.</p>
 
 <h2>numbers that come from measurements, not from this model</h2>
 <table>
@@ -87,12 +87,12 @@
   <tr><td class="l">cutoffs by step 1,000</td><td>18</td></tr>
   <tr><td class="l">sinuosity at step 1,000</td><td>3.780</td></tr>
 </table>
-<p>Read the shape of that, not just the numbers: sinuosity climbs as bends grow, then a cutoff chops a loop off and sinuosity drops in one step — then climbing resumes. That rise-and-chop cycle is the real behaviour the textbook describes, produced here by the one rule and nothing else.</p>
+<p>Read the shape of that, not just the numbers: sinuosity climbs as bends grow, then a cutoff chops a loop off and sinuosity drops in one step — then climbing resumes. That rise-and-chop cycle is the real behavior the textbook describes, produced here by the one rule and nothing else.</p>
 
 <h2>notes</h2>
 <ul class="notes">
-  <li><b>What this is not:</b> this is a stylised migration model implementing the textbook rule — migration rate grows with local curvature. It is <b>not</b> how real rivers are predicted. There is no discharge, no sediment transport, no bank material, no vegetation, and no flood hydrograph in it. Do not read a timescale off it: a "step" is not a year.</li>
-  <li>The model triggers a cutoff when two non-adjacent pieces of centreline come closer than the channel width. That stands in for a neck being cut through; it does not distinguish a neck cutoff from a chute cutoff, and real cutoffs usually need a flood this model does not have.</li>
+  <li><b>What this is not:</b> this is a stylized migration model implementing the textbook rule — migration rate grows with local curvature. It is <b>not</b> how real rivers are predicted. There is no discharge, no sediment transport, no bank material, no vegetation, and no flood hydrograph in it. Do not read a timescale off it: a "step" is not a year.</li>
+  <li>The model triggers a cutoff when two non-adjacent pieces of centerline come closer than the channel width. That stands in for a neck being cut through; it does not distinguish a neck cutoff from a chute cutoff, and real cutoffs usually need a flood this model does not have.</li>
   <li>Oxbow lakes on the page fade slowly and stop at a floor so you can still find them. The fade is a drawing device — no timescale for real oxbow infilling is claimed.</li>
   <li>Left running for thousands of steps the model river folds itself into shapes tighter than real floodplains usually allow (sinuosity past 7 by step 1,500 on seed 7). Real valleys, terraces and resistant banks stop that; this model has none. The interesting, honest regime is the first few hundred steps.</li>
   <li>The gate behind this page: 13 checks on the core — sinuosity rises above its start before any cutoff, a cutoff occurs within a stated 1,000-step budget (it occurs at step 116), the channel stays a single finite polyline of the same point count after a cutoff, and the same seed reproduces the identical trajectory hash. All 13 passed.</li>
@@ -235,15 +235,15 @@ function draw() {
   if (river.step - scarred >= 45) { scars.push(river.points.map((p) => ({ x: p.x, y: p.y }))); if (scars.length > 16) scars.shift(); scarred = river.step; }
   map.redraw();
   const s0 = river.startSinuosity === null ? sinuosity(river.points) : river.startSinuosity;
-  $('ro').textContent = 'This river is ' + sinuosity(river.points).toFixed(1) + ' times as long as a straight one would be (it started at ' + s0.toFixed(1) + ') · cutoffs ' + river.cutoffs + ' · oxbow lakes ' + river.oxbows.length + ' · seed ' + river.seed;
+  $('ro').textContent = 'This river is ' + sinuosity(river.points).toFixed(1) + ' times as long as a straight one would be (it started at ' + s0.toFixed(1) + ') · loops cut off ' + river.cutoffs + ' · oxbow lakes ' + river.oxbows.length + ' · seed ' + river.seed;
 }
 function frame() {
   if (playing) { const n = +$('speed').value; for (let i = 0; i < n; i++) migrate(river); }
   draw();
   requestAnimationFrame(frame);
 }
-$('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'pause' : 'play'; });
-$('stepOnce').addEventListener('click', () => { if (playing) { playing = false; $('play').textContent = 'play'; } migrate(river); draw(); });
+$('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
+$('stepOnce').addEventListener('click', () => { if (playing) { playing = false; $('play').textContent = 'Play'; } migrate(river); draw(); });
 $('rate').addEventListener('input', () => { const v = +$('rate').value; $('rateVal').textContent = v; river.tune = Object.assign({}, river.tune, { erodibility: v }); });
 $('reseed').addEventListener('click', () => { const sd = parseInt($('seed').value.replace(/\D/g, ''), 10); river = createRiver(isNaN(sd) ? 7 : sd); yRange = 120; });
 $('proc').addEventListener('change', () => { $('legend').style.display = $('proc').checked ? 'block' : 'none'; });

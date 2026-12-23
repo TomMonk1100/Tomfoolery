@@ -168,6 +168,7 @@ const clientPayload = JSON.stringify({
       <p class="label" style="font-size:0.875rem" data-vault-status aria-live="polite"></p>
     </div>
     <div class="shelf__spines" data-shelf-grid></div>
+    <button type="button" class="btn btn--white shelf__more" data-shelf-more aria-expanded="false" hidden></button>
   </div>
 
   <dialog class="card-box" data-card-lightbox aria-label="Card details">
@@ -195,6 +196,7 @@ const clientPayload = JSON.stringify({
   import { cardFace } from '../scripts/card-face';
   import { tilt } from '../scripts/tilt';
   import { backCloses } from '../scripts/back-closes';
+  import { slideBooks } from '../scripts/motion-d/shelf-books';
 
   interface CompactCard {
     n: string;
@@ -274,6 +276,7 @@ const clientPayload = JSON.stringify({
     const stageAllBtn = root?.querySelector<HTMLButtonElement>('[data-stage-all-toggle]');
     const shelfGrid = root?.querySelector<HTMLElement>('[data-shelf-grid]');
     const searchInput = root?.querySelector<HTMLInputElement>('[data-vault-search]');
+    const moreBtn = root?.querySelector<HTMLButtonElement>('[data-shelf-more]');
     const statusEl = root?.querySelector<HTMLElement>('[data-vault-status]');
     const filterButtons = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-shelf-filter]') ?? []);
     const randomBtns = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-lightbox-random]') ?? []);
@@ -314,6 +317,7 @@ const clientPayload = JSON.stringify({
     }
 
     const extras = new AbortController();
+    extras.signal.addEventListener('abort', () => { sliding.abort(); clearTimeout(pulling); });
     const openedForBack = lightbox ? backCloses(lightbox, () => lightbox.close(), extras.signal) : undefined;
 
     // A quick sideways flick goes to the next card. A slow drag still tips it in the light.
@@ -581,10 +585,29 @@ const clientPayload = JSON.stringify({
       const standing = list.map((s) => s.name).join('|');
       if (standing !== dealt) arrange();
       dealt = standing;
+      shelfGrid.classList.toggle('is-searching', Boolean(q));
+      syncMore();
+    }
+
+    /** A phone shows two planks until the sign under them is tapped. A search shows all it found. */
+    function syncMore(): void {
+      if (!moreBtn || !shelfGrid) return;
+      const open = shelfGrid.classList.contains('is-open');
+      moreBtn.hidden = shelfGrid.children.length <= 2 || shelfGrid.classList.contains('is-searching');
+      moreBtn.setAttribute('aria-expanded', String(open));
+      moreBtn.textContent = open ? 'Show two shelves' : `Show all ${books.length} on the shelf`;
+    }
+
+    function setOpenShelf(open: boolean): void {
+      shelfGrid?.classList.toggle('is-open', open);
+      syncMore();
     }
 
     const made = new Map<string, HTMLButtonElement>();
     let dealt = '';
+    let pulling = 0;
+    let sliding = new AbortController();
+    let slid = false;
 
     function makeBook(s: SetGroup): HTMLButtonElement {
       const book = document.createElement('button');
@@ -621,6 +644,7 @@ const clientPayload = JSON.stringify({
       book.addEventListener('focus', peek);
 
       book.addEventListener('click', (event) => {
+        const open = () => {
         activeSetName = s.name;
         if (activeFilter === 'hits') activeFilter = 'major';
         syncFilterPills();
@@ -628,6 +652,16 @@ const clientPayload = JSON.stringify({
         openStage();
         // From the keyboard, follow the page up to the binder that just opened.
         if (event.detail === 0) stageGrid?.querySelector<HTMLElement>('button.pocket')?.focus({ preventScroll: true });
+        };
+        if (still()) return open();
+        // Pulled out by its spine first, then the binder opens.
+        clearTimeout(pulling);
+        peek();
+        book.animate(
+          [{}, { translate: '0 -2.4rem', rotate: '-3deg', scale: 1.14, offset: 0.55 }, { translate: '0 -2rem', rotate: '-2deg', scale: 1.1 }],
+          { duration: 300, easing: 'ease-out' },
+        );
+        pulling = window.setTimeout(open, 250);
       });
       return book;
     }
@@ -661,7 +695,12 @@ const clientPayload = JSON.stringify({
           return plank;
         })
       );
+      syncMore();
       if (focused instanceof HTMLElement && shelfGrid.contains(focused)) focused.focus({ preventScroll: true });
+      // Only the first time: a filter or a search puts them straight where they go.
+      sliding.abort();
+      sliding = new AbortController();
+      if (!slid) shelfGrid.querySelectorAll<HTMLElement>('.shelf__row').forEach((row) => slideBooks(row, sliding.signal));
     }
 
     /** The fewest planks that will hold them, each about as full as the rest. */
@@ -908,6 +947,7 @@ const clientPayload = JSON.stringify({
     stageGrid.addEventListener('click', onSwipeClick, true);
     const onToShelf = () => {
       const book = shelfGrid.querySelector<HTMLElement>('.spine.is-selected');
+      if (book && !book.getClientRects().length) setOpenShelf(true);
       (book ?? shelfGrid).scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' });
       book?.focus({ preventScroll: true });
     };
@@ -916,6 +956,8 @@ const clientPayload = JSON.stringify({
       if (shelfGrid.clientWidth !== shelfWidth) arrange();
     });
     const onAllToggle = () => { showAllInStage = !showAllInStage; renderStage(); };
+
+    for (const type of ['click', 'input'] as const) root.querySelector('.shelf')?.addEventListener(type, () => { slid = true; }, { capture: true, signal: extras.signal });
 
     const onJump = (e: Event) => {
       const setName = (e as CustomEvent<{ set: string }>).detail?.set;
@@ -942,6 +984,13 @@ const clientPayload = JSON.stringify({
       btn.addEventListener('click', h);
       filterHandlers.push(() => btn.removeEventListener('click', h));
     }
+
+    moreBtn?.addEventListener('click', () => {
+      const open = !shelfGrid.classList.contains('is-open');
+      setOpenShelf(open);
+      // Closing from far down the shelf: stay with the sign.
+      if (!open) moreBtn.scrollIntoView({ block: 'center' });
+    }, { signal: extras.signal });
 
     const onClose = () => lightbox?.close();
     const onDialogClose = () => {
@@ -1046,7 +1095,7 @@ const clientPayload = JSON.stringify({
 </script>
 
 <style is:global>
-  .vault { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(5rem, 10vw, 9rem); margin-top: clamp(5rem, 10vw, 9rem); }
+  .vault { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(4rem, 7vw, 6rem); margin-top: clamp(4rem, 7vw, 6rem); }
 
   /* ---- The binder on the table --------------------------------------------- */
   .binder {
@@ -1174,12 +1223,14 @@ const clientPayload = JSON.stringify({
     justify-content: space-between;
     gap: 0.4rem;
     color: #FFF8E6;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(255, 255, 255, 0.2) 20%, rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.34)), var(--dye);
+    /* Dyed a shade deeper than the set's cloth, so the cream lettering reads on the gold ones. */
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0.36), rgba(255, 255, 255, 0.14) 20%, rgba(255, 255, 255, 0.03) 55%, rgba(0, 0, 0, 0.34)), color-mix(in srgb, var(--dye) 66%, #120E1A);
+    text-shadow: 0 1px 2px rgba(10, 8, 24, 0.6);
     border: 0;
     border-radius: 0.34rem 0.34rem 0.12rem 0.12rem;
     box-shadow: inset 0 0.5rem 0 -0.36rem rgba(255, 255, 255, 0.3), inset 0 -2.4rem 0 -2.28rem rgba(255, 248, 230, 0.55), 3px 0 7px -2px rgba(10, 8, 34, 0.5);
     cursor: pointer;
-    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
+    transition: translate 320ms cubic-bezier(0.34, 1.5, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.5, 0.5, 1), scale 320ms cubic-bezier(0.34, 1.5, 0.5, 1);
   }
 
   /* Slumped against the book before it. */
@@ -1188,6 +1239,7 @@ const clientPayload = JSON.stringify({
   .spine strong { flex: 1; min-height: 0; display: flex; align-items: center; writing-mode: vertical-rl; text-align: center; text-wrap: balance; font-size: 1.02rem; font-weight: 750; line-height: 1.12; }
   .spine__count { font-size: 0.875rem; font-weight: 750; font-variant-numeric: tabular-nums; }
   .spine:hover, .spine:focus-visible, .spine.is-selected { translate: 0 -0.8rem; }
+  .spine:hover, .spine:focus-visible { scale: 1.06; box-shadow: inset 0 0.5rem 0 -0.36rem rgba(255, 255, 255, 0.3), inset 0 -2.4rem 0 -2.28rem rgba(255, 248, 230, 0.55), 0 0.7rem 1rem rgba(10, 8, 34, 0.45); }
   .spine.is-leaning:hover, .spine.is-leaning:focus-visible { rotate: -4deg; }
   .spine:hover, .spine:focus-visible { z-index: 3; }
   .spine[data-badge="active"] strong, .spine[data-badge="complete"] strong, .spine.is-selected strong { color: #FFD25E; }
@@ -1229,5 +1281,18 @@ const clientPayload = JSON.stringify({
   @media (min-width: 800px) {
     .card-box__shell { grid-template-columns: auto minmax(0, 27rem); }
     .card-box__art { width: min(38vw, 58dvh); }
+  }
+
+  .shelf__more { display: none; }
+  @media (max-width: 40rem) {
+    .shelf__spines:not(.is-open, .is-searching) .shelf__row:nth-child(n + 3) { display: none; }
+    .shelf__more:not([hidden]) { display: block; margin: 1.4rem auto 0; }
+
+    /* The open binder: its sleeves and controls sit closer together. */
+    .binder { padding: 0.6rem; }
+    .binder__bar { gap: 0.5rem; padding: 0.2rem 0.3rem 0.7rem; }
+    .binder__controls, .binder__pager { gap: 0.4rem; }
+    .binder__controls:has([data-stage-all-toggle]:not([hidden])) [data-stage-counts] { display: none; }
+    .binder__btn { padding-inline: 0.65em; }
   }
 </style>

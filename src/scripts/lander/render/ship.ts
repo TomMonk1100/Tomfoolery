@@ -1,3 +1,4 @@
+import { drawCat } from './feel';
 import type { FaceMap, Mood, PaintDef, ShipStats, UpgradeId } from '../types';
 import type { ChassisId, CharmId } from '../meta';
 import { RARITY } from '../stats';
@@ -144,39 +145,6 @@ export function drawPhotoFace(
 }
 
 // Two warm running lights double as the pilot's eyes behind the dark visor.
-export function drawDefaultPilot(
-  c: CanvasRenderingContext2D, cockCY: number, cockR: number, mood: Mood, gaze = 0, blink = 0
-) {
-  c.save();
-  c.translate(gaze * cockR * 0.11, cockCY);
-  c.scale(cockR, cockR);
-  c.fillStyle = c.strokeStyle = '#FFF4CF';
-  c.lineCap = 'round';
-  c.lineWidth = 0.135;
-  for (const x of [-0.34, 0.34]) {
-    c.beginPath();
-    if (mood === 'happy') {
-      c.arc(x, 0.03, 0.14, Math.PI, Math.PI * 2);
-      c.stroke();
-    } else {
-      const r = mood === 'surprised' ? 0.158 : 0.117;
-      const h = mood === 'surprised' ? 0.4 : 0.414 - blink * 0.32;
-      c.roundRect(x - r, -h / 2 - 0.04, r * 2, h, r);
-      c.fill();
-    }
-  }
-  if (mood === 'surprised') {
-    c.beginPath();
-    c.ellipse(0, 0.24, 0.092, 0.12, 0, 0, Math.PI * 2);
-    c.fill();
-  } else if (mood === 'happy') {
-    c.beginPath();
-    c.arc(0, 0.1, 0.19, Math.PI * 0.13, Math.PI * 0.87);
-    c.stroke();
-  }
-  c.restore();
-}
-
 // §5.2: linear, unbounded per-stack growth. n=1 -> 1.0x (no visible change
 // from the legacy single-pick art), each additional stack +30%. Intentionally
 // uncapped — "ludicrous late-run ships that dwarf the hull" is desired
@@ -1332,7 +1300,7 @@ function drawEngine(p: DrawShipParams, time: number, clearance: number) {
   const { ctx: c, stats } = p;
   const throttle = Math.max(0, Math.min(1, p.thrustT ?? 1));
   const pulse = Math.sin(time * 28) * 0.06 + Math.sin(time * 47) * 0.035;
-  const length = Math.min(clearance, (6 + 26 * throttle) * (1 + pulse));
+  const length = Math.min(clearance, (9 + 38 * throttle) * (1 + pulse * 1.6));
   if (length <= 0) return;
   const { halo, plume } = getEngineColors(c, stats);
   c.save();
@@ -1340,12 +1308,12 @@ function drawEngine(p: DrawShipParams, time: number, clearance: number) {
   if (!p.degraded) {
     addGlow(c, false, () => {
       c.translate(0, length * 0.22);
-      c.scale(10 + throttle * 4, 5 + length * 0.78);
+      c.scale(13 + throttle * 6, 6 + length * 0.8);
       c.fillStyle = halo;
       c.fillRect(-1, -1, 2, 2);
     });
   }
-  c.scale(0.86 + throttle * 0.14, length);
+  c.scale(1.05 + throttle * 0.2, length);
   // A pair of turbulent edges around a steady white-hot core. Endpoints
   // stay within the terrain intersection even at the lowest clearances.
   const shear = Math.sin(time * 37) * 0.56;
@@ -1624,7 +1592,8 @@ export function drawShip(p: DrawShipParams) {
   c.arc(0, cockCY, cockR - 0.4, 0, Math.PI * 2);
   c.clip();
   if (pilotPhoto) {
-    drawPhotoFace(c, -cockR, cockCY - cockR, cockR * 2, cockR * 2, mood, pilotPhoto, faceMap);
+    drawPhotoFace(c, -cockR, cockCY - cockR, cockR * 2, cockR * 2,
+      mood === 'scared' ? 'surprised' : mood === 'blep' ? 'happy' : mood, pilotPhoto, faceMap);
   } else {
     // Reflection of the distant ridges stays level as the capsule turns.
     c.fillStyle = '#132538';
@@ -1636,7 +1605,10 @@ export function drawShip(p: DrawShipParams) {
     plate('#213C55', 0, -7, 2.4, -1.8, 4.1, 7, 2.4, 7, 7, -7, 7);
     c.restore();
     const blink = ship.thrusting ? 0 : Math.max(0, 1 - Math.abs(time % 4.6 - 3.3) / 0.095);
-    drawDefaultPilot(c, cockCY + 0.65, cockR, mood, p.rotDir, blink);
+    c.save();
+    c.translate(0, cockCY);
+    drawCat(c, cockR, mood, time, p.rotDir, blink);
+    c.restore();
     c.translate(-2.9, cockCY - 3.35);
     const glint = 1 + Math.sin(time * 3) * 0.14;
     c.scale(glint, glint);

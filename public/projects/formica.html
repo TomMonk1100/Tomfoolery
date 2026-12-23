@@ -2,254 +2,74 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Formica — emergent ant colonies</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Formica: emergent ant colonies</title>
 <style>
-  :root{
-    --bg:#07090d;
-    --panel:#0d1117;
-    --panel-2:#11161f;
-    --line:#1c2330;
-    --text:#e9edf5;
-    --muted:#8b94a7;
-    --faint:#5a6376;
-    --cyan:#4de3ff;
-    --rose:#ff5db4;
-    --amber:#ffb84d;
-    --food:#a4ff5e;
-    --radius:12px;
-    --font:"SF Pro Display",-apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
-    --mono:"SF Mono",ui-monospace,"Cascadia Code",Menlo,Consolas,monospace;
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-  html,body{height:100%;margin:0;}
-  body{
-    background:var(--bg);color:var(--text);font-family:var(--font);
-    display:flex;flex-direction:column;min-height:100dvh;
-    -webkit-font-smoothing:antialiased;overscroll-behavior:none;
-  }
-  header{
-    display:flex;align-items:center;gap:14px;
-    padding:10px 16px;border-bottom:1px solid var(--line);
-    background:rgba(13,17,23,.85);backdrop-filter:blur(8px);z-index:5;
-    flex:0 0 auto;
-  }
-  .brand{display:flex;flex-direction:column;line-height:1.1;margin-right:auto;}
-  .brand h1{
-    margin:0;font-size:17px;font-weight:700;letter-spacing:.42em;text-indent:.02em;
-  }
-  .brand span{font-size:14px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;}
-  .ctl{display:flex;align-items:center;gap:8px;}
-  button{
-    font-family:var(--font);color:var(--text);background:var(--panel-2);
-    border:1px solid var(--line);border-radius:9px;
-    padding:8px 12px;font-size:14px;font-weight:600;letter-spacing:.02em;
-    cursor:pointer;transition:border-color .15s,background .15s,transform .05s;
-    user-select:none;touch-action:manipulation;
-  }
-  button:hover{border-color:#334052;background:#151c28;}
-  button:active{transform:scale(.96);}
-  button.primary{background:#1a2433;border-color:#2b3a52;}
-  button svg{display:block;width:14px;height:14px;fill:currentColor;}
-  .seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px;}
-  .seg button{border:0;background:transparent;padding:6px 10px;font-size:14px;color:var(--muted);border-radius:7px;}
-  .seg button.on{background:#232d40;color:var(--text);}
-  button.tog{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-size:14px;padding:7px 10px;}
-  button.tog.on{color:var(--text);border-color:#2b3a52;background:#1a2433;}
-  main{position:relative;flex:0 0 auto;height:min(80vh,920px);min-height:520px;background:#04060a;}
-  #stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;}
-  .grain{
-    position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  }
-  .hint{
-    position:absolute;left:50%;bottom:10px;transform:translateX(-50%);
-    font-size:14px;color:var(--faint);letter-spacing:.08em;pointer-events:none;
-    background:rgba(7,9,13,.55);padding:4px 12px;border-radius:20px;border:1px solid var(--line);
-    white-space:nowrap;transition:opacity .4s;
-  }
-  /* ---- V4 overlays ---- */
-  /* ---- V5: season pill ---- */
-  #season-pill{
-    position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;
-    display:flex;align-items:center;gap:7px;
-    background:rgba(7,9,13,.66);border:1px solid var(--line);border-radius:20px;
-    padding:5px 12px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
-  }
-  #season-pill .sbar{width:52px;height:3px;background:#1c2330;border-radius:2px;overflow:hidden;}
-  #season-pill .sbar i{display:block;height:100%;width:0;background:#8b94a7;}
-  #inspector{
-    position:absolute;left:10px;top:10px;z-index:6;
-    background:rgba(13,17,23,.92);border:1px solid var(--line);border-radius:var(--radius);
-    padding:10px 12px;min-width:190px;max-width:250px;backdrop-filter:blur(6px);
-  }
-  #inspector[hidden]{display:none;}
-  .ins-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
-  .ins-head .dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor;}
-  #ins-name{font-size:14px;font-weight:700;letter-spacing:.05em;}
-  #ins-caste{
-    font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
-    color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 6px;margin-left:auto;
-  }
-  #ins-status{font-size:14px;color:var(--text);margin-bottom:4px;}
-  #ins-meta{font-family:var(--mono);font-size:14px;color:var(--muted);margin-bottom:8px;}
-  #inspector button{font-size:14px;padding:5px 10px;width:100%;}
-  #legend{
-    position:absolute;right:10px;top:10px;z-index:4;pointer-events:none;
-    background:rgba(7,9,13,.66);border:1px solid var(--line);border-radius:10px;
-    padding:7px 10px;display:flex;flex-direction:column;gap:4px;
-  }
-  #legend .lrow{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted);letter-spacing:.06em;}
-  .sw{flex:0 0 auto;border-radius:50%;}
-  .sw.scout{width:5px;height:5px;background:var(--cyan);opacity:.6;margin:0 2.5px;}
-  .sw.worker{width:8px;height:8px;background:var(--cyan);}
-  .sw.soldier{width:11px;height:11px;background:var(--rose);}
-  .sw.carrier{width:8px;height:8px;background:var(--cyan);box-shadow:inset 0 0 0 2px #fff;}
-  .sw.queen{width:8px;height:8px;background:var(--amber);box-shadow:0 0 6px var(--amber);}
-  footer{
-    flex:0 0 auto;background:var(--panel);border-top:1px solid var(--line);
-    padding:10px 14px calc(10px + env(safe-area-inset-bottom));z-index:5;
-  }
-  .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
-  .grp{display:flex;align-items:center;gap:8px;}
-  .grp-sep{width:1px;align-self:stretch;background:var(--line);}
-  .brush{display:flex;align-items:center;gap:8px;}
-  .brush input[type=range]{width:110px;accent-color:#7fd4ff;}
-  .stats{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
-  .col{
-    flex:1 1 0;min-width:150px;display:flex;align-items:center;gap:10px;
-    background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius);
-    padding:8px 10px;
-  }
-  .dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor;}
-  .col .meta{display:flex;flex-direction:column;line-height:1.25;margin-right:auto;min-width:0;}
-  .col .name{font-size:14px;font-weight:700;letter-spacing:.06em;}
-  .col .nums{font-family:var(--mono);font-size:14px;color:var(--muted);}
-  .col button{padding:5px 9px;font-size:14px;}
-  details.how{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel-2);}
-  details.how summary{
-    cursor:pointer;list-style:none;padding:9px 12px;font-size:14px;font-weight:600;
-    letter-spacing:.04em;color:var(--muted);user-select:none;
-  }
-  details.how summary::-webkit-details-marker{display:none;}
-  details.how summary::before{content:"+ ";color:var(--faint);}
-  details.how[open] summary::before{content:"– ";}
-  details.how p{margin:0;padding:0 14px 12px;font-size:14px;line-height:1.65;color:#c3cad9;}
-  details.how p b{color:var(--text);}
-  @media (max-width:560px){
-    .brand h1{font-size:14px;letter-spacing:.32em;}
-    .brand span{font-size:14px;}
-    header{gap:8px;padding:8px 10px;}
-    button{padding:7px 9px;font-size:14px;}
-    .seg button{padding:5px 6px;font-size:14px;}
-    button.tog{font-size:14px;padding:6px 8px;}
-    .brush input[type=range]{width:80px;}
-    .col{min-width:calc(50% - 4px);}
-    .hint{display:none;}
-    #legend{display:none;}
-  }
-  header{flex-wrap:wrap;}
-  .seg,.grp,.brush{flex-wrap:wrap;}
-  .brand span{letter-spacing:.04em;text-transform:none;}
-  #season-pill,#ins-caste{letter-spacing:.04em;}
-  @media (pointer: coarse), (max-width: 640px) {
-    button, details.how summary, .brush input[type=range] { min-height:44px; }
-    button { min-width:44px; }
-  }
-  @media (max-width:560px){
-    body{min-height:0;height:auto;}
-    main{height:calc(100vw * .625 + 56px);min-height:0;}
-    header .brand{flex-basis:100%;}
-    header .brand span{display:none;}
-    .col{min-width:100%;}
-    header .ctl{width:100%;justify-content:space-between;flex-wrap:nowrap;gap:6px;}
-    header .seg{flex-wrap:nowrap;}
-    header .seg button{min-width:38px;padding:5px 2px;}
-  }
+  body { margin:0; padding:16px; background:#13161f; color:#efe9dc; font-family:system-ui,sans-serif; }
+  canvas { display:block; width:100%; }
+  #stage { cursor:crosshair; -webkit-user-select:none; user-select:none; }
+  .seg { display:flex; flex-wrap:wrap; gap:8px; }
+  body.pip-shell-ready .seg button { padding-inline:12px; }
+  #inspector[hidden] { display:none; }
+  #stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px; }
+  .col { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid rgba(226,176,100,.24); background:#1a1f2c; }
+  .col .dot { flex:0 0 auto; width:12px; height:12px; border-radius:50%; }
+  .col .meta { flex:1; min-width:0; font-size:14px; line-height:1.45; color:#c9cfdd; }
+  .col b { display:block; color:#efe9dc; }
 </style>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 </head>
 <body>
-
-<header>
-  <div class="brand">
-    <h1>FORMICA</h1>
-    <span>emergent foraging colonies</span>
-  </div>
-  <div class="ctl">
-    <button id="btn-play" class="primary" title="Play / pause" aria-label="Play or pause">
-      <svg id="ico-pause" viewBox="0 0 16 16"><rect x="2" y="1" width="4" height="14" rx="1"/><rect x="10" y="1" width="4" height="14" rx="1"/></svg>
-      <svg id="ico-play" viewBox="0 0 16 16" style="display:none"><path d="M3 1.5v13l11-6.5z"/></svg>
-    </button>
-    <div class="seg" id="seg-speed" role="group" aria-label="Simulation speed">
-      <button data-v="0.25" class="on">&#188;&times;</button><button data-v="0.5">&#189;&times;</button><button data-v="1">1&times;</button><button data-v="2">2&times;</button><button data-v="4">4&times;</button>
-    </div>
-    <button id="btn-reset" title="Reset simulation">Reset</button>
-  </div>
-</header>
-
-<main>
-  <canvas id="stage"></canvas>
-  <div class="grain"></div>
-  <div id="inspector" hidden>
-    <div class="ins-head">
-      <span class="dot" id="ins-dot"></span><span id="ins-name"></span><span id="ins-caste"></span>
-    </div>
-    <div id="ins-status"></div>
-    <div id="ins-meta"></div>
-    <button id="btn-release" title="Stop following this ant">Stop following this ant</button>
-  </div>
-  <div id="legend" aria-hidden="true">
-    <div class="lrow"><i class="sw scout"></i>Scout</div>
-    <div class="lrow"><i class="sw worker"></i>Worker</div>
-    <div class="lrow"><i class="sw soldier"></i>Soldier</div>
-    <div class="lrow"><i class="sw carrier"></i>Carrier</div>
-    <div class="lrow"><i class="sw queen"></i>Queen</div>
-  </div>
-  <div id="season-pill" aria-hidden="true"><span id="season-emoji">🌱</span><span id="season-name">Spring</span><span class="sbar"><i id="season-fill"></i></span></div>
-  <div class="hint" id="hint">tap&nbsp;&middot;&nbsp;drop food&nbsp;&nbsp;&nbsp;drag&nbsp;&middot;&nbsp;draw</div>
-</main>
-
-<footer>
-  <div class="toolbar">
-    <div class="grp" role="group" aria-label="Brush tools">
-      <div class="seg" id="seg-tool" role="group" aria-label="Brush tool">
-        <button data-v="food" class="on">Food</button><button data-v="wall">Wall</button><button data-v="erase">Erase</button><button data-v="inspect">Inspect</button>
-      </div>
-      <div class="brush">
-        <input type="range" id="rng-size" min="1" max="9" step="1" value="4" aria-label="Brush size" title="Brush size">
-      </div>
-      <button id="btn-scatter" title="Scatter new food clusters">Scatter food</button>
-    </div>
-    <div class="grp-sep"></div>
-    <div class="grp" role="group" aria-label="World options">
-      <span style="font-size:14px;color:var(--muted);letter-spacing:.04em;">Food regrowth:</span>
-      <div class="seg" id="seg-regrow" role="group" aria-label="Food regrowth">
-        <button data-v="1" class="on">Regrows</button><button data-v="0">Finite</button>
-      </div>
-      <button id="btn-trails" class="tog" title="Show fading trails behind food carriers">Trails</button>
-      <button id="btn-heat" class="tog" title="Pheromone heatmap: foraging intensity">Heat</button>
-    </div>
-  </div>
-  <div class="stats" id="stats"></div>
-  <details class="how">
-    <summary>How it works</summary>
-    <p>Each ant follows <b>three simple rules</b> and nothing else. It smells with three sensors &mdash; left, center, right &mdash; and turns toward the strongest scent. An ant without food follows <b>food-scent</b> and drips <b>home-scent</b> behind it as it walks. An ant carrying food follows <b>home-scent</b> back to the nest and drips food-scent behind it. The nest always smells strongly of home, and all scents slowly fade and spread. No ant has a plan and no ant talks to another &mdash; the highways, the foraging parties, the way a whole colony pivots to a fresh find all <b>emerge</b> from those rules.</p>
-    <p>Ants come in <b>castes</b>. <b>Scouts</b> are fast, roam far, and lay faint trails when they stumble on food. <b>Workers</b> follow the strong trails and haul food home. <b>Soldiers</b> never forage &mdash; they patrol around the nest and attack rival ants on sight, though every fight risks the soldier&rsquo;s own life. The legend at the top-right of the field shows each caste at a glance; carriers glow white-hot at the core.</p>
-    <p>Each nest is a <b>mound of earth</b>: speckled soil, a raised crater rim around a dark entrance, scattered pebbles, and a small <b>pennant</b> in the colony&rsquo;s color &mdash; the only bright mark, so the mounds read as ground, not neon. Faint stippled earth fades out around each one, marking its territory. The small label gives <b>name and live population</b>. Deep in the entrance glows the <b>queen</b>. Delivered food goes into her store. She burns a little per ant every moment to keep the colony alive, and spends food to hatch new ants while the store is healthy. If it runs dry, ants begin to starve &mdash; and a colony left with no ants and no food <b>dies</b>, its mound going dark and its pennant gray.</p>
-    <p>The year turns through <b>four seasons</b>, about a minute each &mdash; watch the marker at the top of the field. <b>Spring</b> doubles the wild food that appears on its own. <b>Summer</b> bakes the scent-highways away half again as fast. <b>Autumn</b> thins new growth to a trickle. <b>Winter</b> stops it entirely and slows every ant with cold &mdash; while the queen&rsquo;s hunger never pauses. Spring and autumn bring <b>rain</b>: a single storm washes every scent field half away, so highways built for weeks can vanish in an afternoon.</p>
-    <p>Winter makes thieves. When the cold bites and a queen&rsquo;s store falls below 25, her <b>soldiers turn raider</b>: up to three march on the nearest rival mound, steal 8 food from its store, and run home. The return trip crosses patrolled ground, and defenders fight raiders with the usual deadly odds. Inspect a raider mid-march and the card tells you whose nest it is after.</p>
-    <p><b>Watching it.</b> Time runs at &frac14;&times; by default so you can actually follow a foraging trip, a fight, a haul home &mdash; crank it to 4&times; when you want colony-scale drama. The <b>Trails</b> toggle draws faint fading ribbons behind food carriers, so foraging highways materialize without shouting. <b>Heat</b> turns the scent field into a foraging-intensity heatmap, hiding colony colors so you see pure traffic. Pick the <b>Inspect</b> brush and tap any ant: the camera follows it and the card tells you its caste, its current job, its age, and how many hauls it has made. Tap empty ground or press Esc to stop following it.</p>
-    <p>The <b>legend</b> (top-right) reads the castes at a glance.</p>
-    <p>The <b>food-regrowth switch</b> (Regrows / Finite, in the toolbar) decides whether new clusters appear on their own. <b>Regrows</b> runs the ecosystem forever; <b>Finite</b> makes the world what you scatter &mdash; colonies can boom, then starve out.</p>
-  </details>
-</footer>
-<div style="box-sizing:border-box;max-width:980px;width:calc(100% - 32px);margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:#e9edf5;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
-<div style="font-size:14px;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">Tap the ground to drop food, drag with the wall brush to reshape the world, then watch the trails form. Three ant colonies live on this field, and no ant is in charge. Each ant just follows smells — the food smell out, the home smell back — and leaves a smell trail as it walks. From that one tiny rule come highways, traffic, fights, and colonies that feed or starve as the seasons turn.</p>
-<div style="font-size:14px;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">I built this to watch order appear out of almost nothing. No leader, no plan, no ant that can see the whole field — and still the colonies organise, raid each other in a hard winter, and live or die by a year none of them can see coming. Everything below is live: the world is yours to feed, wall off, and starve.</p>
+<div>
+<p><b>Explain it like I'm 5</b></p>
+<p>Tap the ground to drop food, drag with the wall brush to reshape the world, then watch the trails form. Three ant colonies live on this field, and no ant is in charge. Each ant just follows smells (the food smell out, the home smell back) and leaves a smell trail as it walks. From that one tiny rule come highways, traffic, fights, and colonies that feed or starve as the seasons turn.</p>
+<p><b>Why you're looking at this</b></p>
+<p>I built this to watch order appear out of almost nothing. No leader, no plan, no ant that can see the whole field, and still the colonies organize, raid each other in a hard winter, and live or die by a year none of them can see coming. Everything here is live: the world is yours to feed, wall off, and starve.</p>
 </div>
+<div class="wrap">
+<div class="card"><canvas id="stage" data-stage role="img" aria-label="A field with three ant nests. Ants walk out along colored scent trails to piles of green food and carry it home. Tap to drop food."></canvas></div>
+<div class="controls">
+  <button id="btn-play" type="button">Pause</button>
+  <button id="btn-reset" type="button">Reset</button>
+  <button id="btn-scatter" type="button">Scatter food</button>
+  <div class="seg" id="seg-speed" role="group" aria-label="Simulation speed">
+    <button type="button" data-v="0.25" class="on">&#188;&times;</button><button type="button" data-v="0.5">&#189;&times;</button><button type="button" data-v="1">1&times;</button><button type="button" data-v="2">2&times;</button><button type="button" data-v="4">4&times;</button>
+  </div>
+</div>
+<div class="controls">
+  <div class="seg" id="seg-tool" role="group" aria-label="What your finger does">
+    <button type="button" data-v="food" class="on">Food</button><button type="button" data-v="wall">Wall</button><button type="button" data-v="erase">Erase</button><button type="button" data-v="inspect">Inspect</button>
+  </div>
+  <label>Brush size <input type="range" id="rng-size" min="1" max="9" step="1" value="4"></label>
+</div>
+<div class="ctl"><p class="ro" id="hint" style="margin:0" aria-live="polite">Tap the ground to drop food.</p></div>
+<div class="card" id="inspector" hidden>
+  <p style="margin:0 0 4px"><b id="ins-name"></b> <span id="ins-caste"></span></p>
+  <p style="margin:0" id="ins-status"></p>
+  <p style="margin:0 0 10px" id="ins-meta"></p>
+  <button type="button" id="btn-release">Stop following this ant</button>
+</div>
+<div class="controls">
+  <div class="seg" id="seg-regrow" role="group" aria-label="Food regrowth">
+    <button type="button" data-v="1" class="on">Regrows</button><button type="button" data-v="0">Finite</button>
+  </div>
+  <button type="button" id="btn-trails" aria-pressed="false">Trails</button>
+  <button type="button" id="btn-heat" aria-pressed="false">Heat</button>
+</div>
+<div class="controls" id="stats"></div>
+<div>
 
+    <p>Each ant follows <b>three simple rules</b> and nothing else. It smells with three sensors, left, center, right, and turns toward the strongest scent. An ant without food follows <b>food-scent</b> and drips <b>home-scent</b> behind it as it walks. An ant carrying food follows <b>home-scent</b> back to the nest and drips food-scent behind it. The nest always smells strongly of home, and all scents slowly fade and spread. No ant has a plan and no ant talks to another, the highways, the foraging parties, the way a whole colony pivots to a fresh find all <b>emerge</b> from those rules.</p>
+    <p>Ants come in <b>castes</b>. <b>Scouts</b> are fast, roam far, and lay faint trails when they stumble on food. <b>Workers</b> follow the strong trails and haul food home. <b>Soldiers</b> never forage, they patrol around the nest and attack rival ants on sight, though every fight risks the soldier&rsquo;s own life. Soldiers are the big ones with the big heads, scouts are the small ones, and carriers hold a green crumb.</p>
+    <p>Each nest is a <b>mound of earth</b>: speckled soil, a raised crater rim around a dark entrance, scattered pebbles, and a small <b>pennant</b> in the colony&rsquo;s color, the only bright mark, so the mounds read as ground, not neon. Faint stippled earth fades out around each one, marking its territory. The small label gives <b>name and live population</b>. Deep in the entrance glows the <b>queen</b>. Delivered food goes into her store. She burns a little per ant every moment to keep the colony alive, and spends food to hatch new ants while the store is healthy. If it runs dry, ants begin to starve, and a colony left with no ants and no food <b>dies</b>, its mound going dark and its pennant gray.</p>
+    <p>The year turns through <b>four seasons</b>, about a minute each, watch the marker in the top corner of the field. <b>Spring</b> doubles the wild food that appears on its own. <b>Summer</b> bakes the scent-highways away half again as fast. <b>Autumn</b> thins new growth to a trickle. <b>Winter</b> stops it entirely and slows every ant with cold, while the queen&rsquo;s hunger never pauses. Spring and autumn bring <b>rain</b>: a single storm washes every scent field half away, so highways built for weeks can vanish in an afternoon.</p>
+    <p>Winter makes thieves. When the cold bites and a queen&rsquo;s store falls below 25, her <b>soldiers turn raider</b>: up to three march on the nearest rival mound, steal 8 food from its store, and run home. The return trip crosses patrolled ground, and defenders fight raiders with the usual deadly odds. Inspect a raider mid-march and the card tells you whose nest it is after.</p>
+    <p><b>Watching it.</b> Time runs at &frac14;&times; by default so you can actually follow a foraging trip, a fight, a haul home, crank it to 4&times; when you want colony-scale drama. The soft color on the ground is scent. The <b>Trails</b> toggle adds fading ribbons behind food carriers. <b>Heat</b> turns the scent field into a foraging-intensity heatmap, hiding colony colors so you see pure traffic. Pick the <b>Inspect</b> brush and tap any ant: the camera follows it and the card tells you its caste, its current job, its age, and how many hauls it has made. Tap empty ground or press Esc to stop following it.</p>
+    <p>The <b>food-regrowth switch</b> (Regrows / Finite, in the toolbar) decides whether new clusters appear on their own. <b>Regrows</b> runs the ecosystem forever; <b>Finite</b> makes the world what you scatter, colonies can boom, then starve out.</p>
+  </div>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 'use strict';
 //__CORE_START__
@@ -911,28 +731,35 @@ class FormicaSim {
 (function(){
   if (typeof document === 'undefined') return;
 
-  const FONT = "'SF Pro Display',-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif";
   const canvas = document.getElementById('stage');
-  const ctx = canvas.getContext('2d');
   const hint = document.getElementById('hint');
+  const reduced = Lab.reduced;
+  const DPR = () => Math.min(2, window.devicePixelRatio || 1);
 
   let sim = new FormicaSim();
-  let running = true;
+  let running = !reduced;
   const BASE_TICKS_PER_FRAME = 2;
-  let speedMul = 0.25;          // V3 default: slow enough to watch one ant work
+  let speedMul = 0.25;          // slow enough to watch one ant work
   let tickAcc = 0;
   let tool = 'food';
   let brushSize = 4;
-  let trailsOn = false;         // V3: motion ribbons behind carriers
-  let heatOn = false;           // V3: pheromone heatmap view
+  let trailsOn = false;         // motion ribbons behind carriers
+  let heatOn = false;           // pheromone heatmap view
   let diffuseEvery = TUNE.diffuseEvery;   // adaptive under load
-
-  // V3: follow camera — {x,y} current, {tx,ty} target, zoom eased
-  const cam = { x: GRID_W / 2, y: GRID_H / 2, zoom: 1,
-                tx: GRID_W / 2, ty: GRID_H / 2, tzoom: 1 };
+  let warm = 640;               // ticks fast-forwarded at the start, so trails exist
   let followed = null;          // ant under inspection, or null
+  const cam = { x: 0, y: 0, z: 1 };
 
-  // deterministic mound speckle per colony (seeded, computed once)
+  /* The field is 200 by 125. A tall screen sees it turned a quarter turn, so
+     the ants stay big enough to be ants. */
+  let ctx = null, W = 0, H = 0, s = 1, tall = false;
+  const sx = (x, y) => tall ? (GRID_H - y) * s : x * s;
+  const sy = (x, y) => tall ? x * s : y * s;
+  function worldTransform(g, d){
+    if (tall) g.transform(0, s * d, -s * d, 0, GRID_H * s * d, 0);
+    else g.transform(s * d, 0, 0, s * d, 0, 0);
+  }
+
   function mulberry32(seed){
     return function(){
       seed |= 0; seed = seed + 0x6D2B79F5 | 0;
@@ -941,6 +768,9 @@ class FormicaSim {
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
   }
+  function css(col, a){ return 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + a + ')'; }
+  const mix = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f));
+  function makeCanvas(w, h){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
 
   // ---- V4: baked mounds — real earth, pre-rendered once per colony ----
   // Each sprite: soft drop shadow, irregular soil dome with seeded speckle
@@ -1072,388 +902,304 @@ class FormicaSim {
     }
   }
 
-  // ---- V4: baked ground — faint disturbed-earth stipple per territory ----
-  let groundCanvas = null;
+  // ---- ant sprites: head, thorax, gaster, six legs, two feelers ----
+  const sprites = [];
+  function antSprite(col, caste, step, carry){
+    const k = 6, cv = makeCanvas(22 * k, 18 * k), g = cv.getContext('2d');
+    g.scale(k, k); g.translate(11, 9); g.lineCap = 'round'; g.lineJoin = 'round';
+    const big = caste === 'soldier';
+    const legs = () => {
+      g.beginPath();
+      [[1.6, 4.6, 1], [0.2, -0.2, -1], [-1.2, -4.8, 1]].forEach(([root, reach, gait]) => {
+        for (const side of [-1, 1]){
+          const sw = (step ? 1 : -1) * gait * side * 1.1;
+          g.moveTo(root, side * 0.8);
+          g.lineTo(root + reach * 0.35 + sw * 0.4, side * 4.1);
+          g.lineTo(root + reach * 0.85 + sw, side * 6.2);
+        }
+      });
+      g.moveTo(5.4, -1.1); g.lineTo(7.8, -2.6); g.lineTo(9.6, -2.1 - (step ? 0.6 : 0));
+      g.moveTo(5.4, 1.1); g.lineTo(7.8, 2.6); g.lineTo(9.6, 2.1 + (step ? 0 : 0.6));
+      g.stroke();
+    };
+    const body = (grow) => {
+      g.beginPath();
+      g.ellipse(-5, 0, 3.7 + grow, 2.7 + grow, 0, 0, 7);
+      g.ellipse(0.2, 0, 2.2 + grow, 1.45 + grow, 0, 0, 7);
+      g.ellipse(4.2, 0, (big ? 2.9 : 2.1) + grow, (big ? 2.8 : 1.9) + grow, 0, 0, 7);
+      g.rect(-2.2, -0.6 - grow, 4.6, 1.2 + grow * 2);
+      g.fill();
+    };
+    g.strokeStyle = 'rgba(8,6,10,.85)'; g.lineWidth = 2; legs();
+    g.fillStyle = '#0b0810'; body(0.8);
+    g.strokeStyle = css(mix(col, [40, 24, 30], 0.12), 1); g.lineWidth = 0.95; legs();
+    g.fillStyle = css(caste === 'scout' ? mix(col, [255, 255, 255], 0.35) : big ? mix(col, [90, 20, 40], 0.18) : col, 1);
+    body(0);
+    g.fillStyle = 'rgba(255,255,255,.55)';
+    g.beginPath(); g.ellipse(-5.4, -1, 1.7, 0.75, 0, 0, 7); g.ellipse(4.2, -0.8, 0.8, 0.45, 0, 0, 7); g.fill();
+    if (big){ g.strokeStyle = '#fff1d0'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(6.6, -1.4); g.quadraticCurveTo(9.2, -1.3, 8.6, 0); g.moveTo(6.6, 1.4); g.quadraticCurveTo(9.2, 1.3, 8.6, 0); g.stroke(); }
+    if (carry){
+      g.fillStyle = '#14200c'; g.beginPath(); g.arc(7.6, 0, 2.9, 0, 7); g.fill();
+      g.fillStyle = '#b6ff63'; g.beginPath(); g.arc(7.6, 0, 2.2, 0, 7); g.fill();
+      g.fillStyle = '#f4ffd8'; g.beginPath(); g.arc(7, -0.7, 0.8, 0, 7); g.fill();
+    }
+    return cv;
+  }
+  function bakeAnts(){
+    COLONY_DEFS.forEach((def, c) => {
+      sprites[c] = {};
+      for (const caste of ['scout', 'worker', 'soldier']) for (let step = 0; step < 2; step++) for (let carry = 0; carry < 2; carry++)
+        sprites[c][caste + step + carry] = antSprite(def.color, caste, step, carry);
+    });
+  }
+
+  // ---- food: little piles of seeds ----
+  const seedSprite = makeCanvas(48, 48);
+  (function(){
+    const g = seedSprite.getContext('2d');
+    const glow = g.createRadialGradient(24, 24, 6, 24, 24, 24);
+    glow.addColorStop(0, 'rgba(164,255,94,.4)'); glow.addColorStop(1, 'rgba(164,255,94,0)');
+    g.fillStyle = glow; g.fillRect(0, 0, 48, 48);
+    g.fillStyle = '#1b2a10'; g.beginPath(); g.ellipse(24, 25, 13, 11, -0.5, 0, 7); g.fill();
+    g.fillStyle = '#8fe04a'; g.beginPath(); g.ellipse(24, 24, 11, 9, -0.5, 0, 7); g.fill();
+    g.fillStyle = '#eaffc4'; g.beginPath(); g.ellipse(20, 20, 4, 2.6, -0.5, 0, 7); g.fill();
+  })();
+
+  // ---- the ground, painted once per size ----
+  let ground = null;
   function bakeGround(){
-    groundCanvas = document.createElement('canvas');
-    groundCanvas.width = GRID_W; groundCanvas.height = GRID_H;
-    const g = groundCanvas.getContext('2d');
-    for (let c = 0; c < sim.numColonies; c++){
-      const nst = sim.nests[c];
-      const rnd = mulberry32(7700 + c * 313);
-      // soft disturbed-earth wash right around the mound
-      const wash = g.createRadialGradient(nst.x, nst.y, 2, nst.x, nst.y, MOUND_R * 2.4);
-      wash.addColorStop(0, 'rgba(150,116,80,0.07)');
-      wash.addColorStop(1, 'rgba(150,116,80,0)');
-      g.fillStyle = wash;
-      g.beginPath(); g.arc(nst.x, nst.y, MOUND_R * 2.4, 0, Math.PI * 2); g.fill();
-      // stipple fading with distance
-      for (let i = 0; i < 260; i++){
-        const a = rnd() * Math.PI * 2;
-        const d = 11 + 40 * Math.sqrt(rnd());
-        const x = nst.x + Math.cos(a) * d, y = nst.y + Math.sin(a) * d;
-        const al = 0.15 * (1 - (d - 11) / 42);
-        const s = 0.25 + rnd() * 0.55;
-        g.fillStyle = 'rgba(148,118,88,' + al.toFixed(3) + ')';
-        g.fillRect(x - s / 2, y - s / 2, s, s);
-      }
-      for (let i = 0; i < 40; i++){
-        const a = rnd() * Math.PI * 2;
-        const d = 8 + 14 * rnd();
-        const x = nst.x + Math.cos(a) * d, y = nst.y + Math.sin(a) * d;
-        const s = 0.8 + rnd() * 0.8;
-        g.fillStyle = 'rgba(140,110,80,' + (0.10 * (1 - d / 24)).toFixed(3) + ')';
-        g.fillRect(x - s / 2, y - s / 2, s, s);
+    const d = DPR();
+    ground = makeCanvas(W * d, H * d);
+    const g = ground.getContext('2d'); g.scale(d, d);
+    const base = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+    base.addColorStop(0, '#2c2230'); base.addColorStop(1, '#151220');
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
+    const r = mulberry32(7700);
+    for (let i = 0; i < W * H / 90; i++){
+      const v = r();
+      g.fillStyle = v < 0.5 ? 'rgba(0,0,0,.28)' : v < 0.85 ? 'rgba(214,168,124,.16)' : 'rgba(255,230,196,.22)';
+      const z = 0.6 + r() * 1.8;
+      g.fillRect(r() * W, r() * H, z, z);
+    }
+    for (let i = 0; i < W * H / 4200; i++){
+      const x = r() * W, y = r() * H, z = 1.5 + r() * 3.5;
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, y + z * 0.35, z, z * 0.65, 0, 0, 7); g.fill();
+      g.fillStyle = r() < 0.5 ? '#4c4252' : '#5a4a44'; g.beginPath(); g.ellipse(x, y, z, z * 0.68, r() * 3, 0, 7); g.fill();
+    }
+    g.lineCap = 'round'; g.lineWidth = 1.4;
+    for (let i = 0; i < W * H / 5200; i++){
+      const x = r() * W, y = r() * H;
+      g.strokeStyle = r() < 0.5 ? '#35503f' : '#48603d';
+      for (let k = -2; k <= 2; k++){
+        g.beginPath(); g.moveTo(x + k, y);
+        g.quadraticCurveTo(x + k * 1.8, y - 5, x + k * 3.4, y - 6 - r() * 5); g.stroke();
       }
     }
   }
 
-  function css(col, a){ return 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + a + ')'; }
-
-  // ---- V5: seasonal ground tint — one translucent wash over the ground, under the ants ----
-  const SEASON_TINT = {
-    spring: [120, 200, 120, 0.06],
-    summer: [255, 190, 110, 0.04],
-    autumn: [220, 150,  60, 0.07],
-    winter: [150, 190, 240, 0.08],
-  };
-  const SEASON_EMOJI = { spring: '🌱', summer: '☀️', autumn: '🍂', winter: '❄️' };
-
-  // ---- V5: rain streak particles (screen space, cheap, capped) ----
-  let rainDrops = [];
-
   // ---- offscreen layers ----
-  const pherCanvas = document.createElement('canvas');
-  pherCanvas.width = GRID_W; pherCanvas.height = GRID_H;
+  const pherCanvas = makeCanvas(GRID_W, GRID_H);
   const pherCtx = pherCanvas.getContext('2d');
   const pherImg = pherCtx.createImageData(GRID_W, GRID_H);
-
-  const wallCanvas = document.createElement('canvas');
-  wallCanvas.width = GRID_W; wallCanvas.height = GRID_H;
+  const wallCanvas = makeCanvas(GRID_W * 5, GRID_H * 5);
   const wallCtx = wallCanvas.getContext('2d');
-  let wallsDirty = true;
+  let wallsDirty = true, pherAge = 0;
 
-  let vignette = null;
-
-  // ---- sizing (DPR aware) ----
-  let view = { w:0, h:0, dpr:1, scale:1 };
-  function resize(){
-    const r = canvas.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(1, Math.round(r.width * dpr));
-    canvas.height = Math.max(1, Math.round(r.height * dpr));
-    const s = Math.min(r.width / GRID_W, r.height / GRID_H);
-    view = { w:r.width, h:r.height, dpr, scale:s };
-    buildVignette();
-  }
-  function buildVignette(){
-    vignette = document.createElement('canvas');
-    vignette.width = canvas.width; vignette.height = canvas.height;
-    const vc = vignette.getContext('2d');
-    const g = vc.createRadialGradient(
-      canvas.width/2, canvas.height/2, Math.min(canvas.width, canvas.height)*0.35,
-      canvas.width/2, canvas.height/2, Math.max(canvas.width, canvas.height)*0.75);
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(1, 'rgba(0,0,0,0.55)');
-    vc.fillStyle = g;
-    vc.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  window.addEventListener('resize', resize);
-
-  // world scale incl. camera zoom
-  function worldScale(){ return view.scale * cam.zoom; }
-
-  // ---- pheromone rendering: additive glow per colony, or heatmap ----
+  // ---- scent: soft colour on the ground, or heat ----
   const invMax = 1 / MAX_PHER;
   function renderPheromones(){
     const d = pherImg.data, n = sim.n, C = sim.numColonies;
     if (heatOn){
-      // V3 heat view: foraging intensity only, colony colors hidden
       for (let i = 0; i < n; i++){
         let v = 0;
         for (let c = 0; c < C; c++) v += sim.foodPher[c][i];
-        const t = Math.min(1, v * invMax * 0.8);
-        const o = i * 4;
-        if (t > 0.004){
-          const k = Math.min(1, t * 2.2);
-          d[o]   = 255 * Math.min(1, k);
-          d[o+1] = 255 * Math.min(1, Math.max(0, k - 0.7));
-          d[o+2] = 255 * Math.min(1, Math.max(0, k - 1.6));
-          d[o+3] = 255;
-        } else { d[o] = d[o+1] = d[o+2] = d[o+3] = 0; }
+        const k = Math.min(1, Math.min(1, v * invMax * 0.8) * 2.2), o = i * 4;
+        const rgb = Lab.rampRGB(0.25 + 0.75 * k);
+        d[o] = rgb[0]; d[o+1] = rgb[1]; d[o+2] = rgb[2]; d[o+3] = v > 1 ? Math.min(255, 90 + k * 400) : 0;
       }
     } else {
       for (let i = 0; i < n; i++){
-        let r = 0, g = 0, b = 0;
+        let r = 0, g = 0, b = 0, sum = 0;
         for (let c = 0; c < C; c++){
-          const col = COLONY_DEFS[c].color;
-          // food trails full strength, home trails softer — foraging pops
-          const inten = Math.min(1, (sim.foodPher[c][i] + sim.homePher[c][i] * 0.45) * invMax);
-          if (inten > 0.004){
-            r += col[0] * inten; g += col[1] * inten; b += col[2] * inten;
+          // food trails full strength, home trails softer, so foraging pops
+          const v = sim.foodPher[c][i] + sim.homePher[c][i] * 0.32;
+          if (v > 0.6){
+            const col = COLONY_DEFS[c].color;
+            r += col[0] * v; g += col[1] * v; b += col[2] * v; sum += v;
           }
         }
         const o = i * 4;
-        d[o]   = r > 255 ? 255 : r;
-        d[o+1] = g > 255 ? 255 : g;
-        d[o+2] = b > 255 ? 255 : b;
-        d[o+3] = 255;
+        if (sum){
+          d[o] = r / sum; d[o+1] = g / sum; d[o+2] = b / sum;
+          d[o+3] = Math.min(195, Math.sqrt(sum * invMax) * 225);
+        } else d[o+3] = 0;
       }
     }
     pherCtx.putImageData(pherImg, 0, 0);
   }
 
   function renderWalls(){
+    wallCtx.setTransform(5, 0, 0, 5, 0, 0);
     wallCtx.clearRect(0, 0, GRID_W, GRID_H);
-    wallCtx.fillStyle = '#232b3a';
     const w = sim.wall;
-    for (let y = 0; y < GRID_H; y++)
-      for (let x = 0; x < GRID_W; x++)
-        if (w[y * GRID_W + x]) wallCtx.fillRect(x, y, 1, 1);
+    const stones = (dx, dy, base, colour) => {
+      let r = base;
+      wallCtx.fillStyle = colour; wallCtx.beginPath();
+      for (let y = 0; y < GRID_H; y++)
+        for (let x = 0; x < GRID_W; x++)
+          if (w[y * GRID_W + x]){ const j = (x * 7 + y * 13) % 5, px = x + 0.5 + dx + (j - 2) * 0.12, py = y + 0.5 + dy + ((x * 11 + y * 3) % 5 - 2) * 0.12; r = base * (0.72 + j * 0.14); wallCtx.moveTo(px + r, py); wallCtx.arc(px, py, r, 0, 7); }
+      wallCtx.fill();
+    };
+    stones(0.4, 0.5, 1.15, '#0e0b14');
+    stones(0, 0, 0.95, '#7b7486');
+    stones(-0.2, -0.25, 0.4, '#b4adbd');
     wallsDirty = false;
   }
 
-  function renderFood(t){
-    ctx.fillStyle = '#a4ff5e';
-    const f = sim.food, W = sim.W;
-    const tw = 0.75 + 0.25 * Math.sin(t * 0.004);
+  function renderFood(){
+    const f = sim.food;
     for (let y = 0; y < GRID_H; y++){
       for (let x = 0; x < GRID_W; x++){
-        const v = f[y * W + x];
-        if (v > 0.05){
-          const s = 1 + Math.min(1.6, v * 0.45);
-          ctx.globalAlpha = Math.min(1, 0.35 + v * 0.25) * tw;
-          ctx.fillRect(x - s/2, y - s/2, s, s);
-        }
+        const i = y * GRID_W + x, v = f[i];
+        if (v <= 0.05) continue;
+        const z = Math.max(6, s * (2.1 + Math.min(1.8, v * 0.35)));
+        const jx = ((i * 37) % 11 - 5) * 0.08, jy = ((i * 53) % 11 - 5) * 0.08;
+        ctx.drawImage(seedSprite, sx(x + 0.5 + jx, y + 0.5 + jy) - z, sy(x + 0.5 + jx, y + 0.5 + jy) - z, z * 2, z * 2);
       }
     }
-    ctx.globalAlpha = 1;
   }
 
-  // V4: mounds as baked earth sprites + quiet live details (flag, queen glow, label)
+  // mounds as baked earth sprites, with flag, queen glow and name
   function renderColonies(t){
     for (let c = 0; c < sim.numColonies; c++){
-      const nst = sim.nests[c], col = COLONY_DEFS[c].color;
-      const alive = sim.queens[c].alive;
-      const sp = moundSprites[c];
-      const half = sp.half;
-      ctx.drawImage(sp.cv, nst.x - half, nst.y - half, half * 2, half * 2);
-
-      const ex = nst.x, ey = nst.y - MOUND_R * 0.30;
-
-      if (!alive){
-        // dead colony: the earth goes cold
-        ctx.fillStyle = 'rgba(6,8,12,0.55)';
-        ctx.beginPath(); ctx.arc(nst.x, nst.y, MOUND_R + 1.5, 0, Math.PI * 2); ctx.fill();
-      } else {
-        // queen: a small ember deep in the entrance — warmth, not a searchlight
-        const qp = 0.38 + 0.10 * Math.sin(t * 0.0022 + c * 2.1);
-        const qg = ctx.createRadialGradient(ex, ey, 0.2, ex, ey, 1.7);
-        qg.addColorStop(0, css(col, qp));
-        qg.addColorStop(0.6, css(col, qp * 0.35));
-        qg.addColorStop(1, css(col, 0));
-        ctx.fillStyle = qg;
-        ctx.beginPath(); ctx.arc(ex, ey, 1.7, 0, Math.PI * 2); ctx.fill();
-      }
-
-      // pennant: the colony's one quiet mark
-      const bx = nst.x + MOUND_R * 0.58, by = nst.y - MOUND_R * 0.34;
-      ctx.strokeStyle = alive ? '#6a563e' : '#4a4d55';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 8.5); ctx.stroke();
-      ctx.fillStyle = alive ? css(col, 0.92) : 'rgba(120,126,138,0.85)';
-      ctx.beginPath();
-      ctx.moveTo(bx, by - 8.5);
-      ctx.lineTo(bx + 4.6, by - 7.3);
-      ctx.lineTo(bx, by - 6.1);
-      ctx.closePath(); ctx.fill();
-
-      // label: small, quiet — name · population
-      ctx.font = '500 4.6px ' + FONT;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0,0,0,0.85)';
-      ctx.shadowBlur = 3;
-      const name = COLONY_DEFS[c].name;
-      const rest = '  ·  ' + (alive ? sim.pop[c] : 'dead');
-      const nameW = ctx.measureText(name).width;
-      const restW = ctx.measureText(rest).width;
-      const sx = nst.x - (nameW + restW) / 2;
-      const ly = nst.y - MOUND_R - 6.5;
-      ctx.fillStyle = alive ? css(col, 0.8) : '#6a7280';
-      ctx.fillText(name, sx, ly);
-      ctx.fillStyle = '#7d8598';
-      ctx.fillText(rest, sx + nameW, ly);
-      ctx.shadowBlur = 0;
+      const nst = sim.nests[c], col = COLONY_DEFS[c].color, alive = sim.queens[c].alive;
+      const sp = moundSprites[c], u = s * 1.1;
+      const x = sx(nst.x, nst.y), y = sy(nst.x, nst.y), half = sp.half * u;
+      Lab.glow(ctx, x, y, MOUND_R * u * 2.6, col.join(','), alive ? 0.26 : 0);
+      ctx.drawImage(sp.cv, x - half, y - half, half * 2, half * 2);
+      if (alive) Lab.glow(ctx, x, y - MOUND_R * 0.3 * u, 4 * u, col.join(','), 0.6 + 0.2 * Math.sin(t * 0.0022 + c * 2.1));
+      else { ctx.fillStyle = 'rgba(6,8,12,0.55)'; ctx.beginPath(); ctx.arc(x, y, (MOUND_R + 1.5) * u, 0, 7); ctx.fill(); }
+      const bx = x + MOUND_R * 0.6 * u, by = y - MOUND_R * 0.3 * u;
+      ctx.strokeStyle = '#8a7358'; ctx.lineWidth = Math.max(1.5, 0.7 * u);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - 10 * u); ctx.stroke();
+      ctx.fillStyle = alive ? css(col, 1) : '#787e8a';
+      ctx.beginPath(); ctx.moveTo(bx, by - 10 * u);
+      ctx.quadraticCurveTo(bx + 4 * u, by - 10 * u + Math.sin(t * 0.004 + c) * u, bx + 7 * u, by - 8 * u);
+      ctx.lineTo(bx, by - 6 * u); ctx.fill();
+    }
+  }
+  function renderNames(){
+    for (let c = 0; c < sim.numColonies; c++){
+      const nst = sim.nests[c], col = COLONY_DEFS[c].color, x = sx(nst.x, nst.y), y = sy(nst.x, nst.y);
+      const below = y < 70;
+      Lab.label(ctx, COLONY_DEFS[c].name + ' nest · ' + (sim.queens[c].alive ? sim.pop[c] : 'dead'),
+        Math.max(64, Math.min(W - 64, x)), below ? y + MOUND_R * s + 16 : y - MOUND_R * s * 1.45,
+        { align: 'center', color: css(mix(col, [255, 255, 255], 0.3), 1) });
     }
   }
 
-  function renderAnts(){
+  function renderAnts(d){
     const ants = sim.ants;
-    // batch by colony + caste for fewer fillStyle switches
-    for (let c = 0; c < sim.numColonies; c++){
-      const col = COLONY_DEFS[c].color;
-      const cs = 'rgb(' + col[0] + ',' + col[1] + ',' + col[2] + ')';
-      ctx.fillStyle = cs;
-      // scouts: small and dim
-      ctx.globalAlpha = 0.65;
-      for (let k = 0; k < ants.length; k++){
-        const a = ants[k];
-        if (a.colony !== c || a.caste !== 'scout' || a.state !== 0) continue;
-        ctx.fillRect(a.x - 0.6, a.y - 0.6, 1.2, 1.2);
-      }
-      // workers
-      ctx.globalAlpha = 1;
-      for (let k = 0; k < ants.length; k++){
-        const a = ants[k];
-        if (a.colony !== c || a.caste !== 'worker' || a.state !== 0) continue;
-        ctx.fillRect(a.x - 0.8, a.y - 0.8, 1.6, 1.6);
-      }
-      // soldiers: bigger, always drawn (they don't forage)
-      for (let k = 0; k < ants.length; k++){
-        const a = ants[k];
-        if (a.colony !== c || a.caste !== 'soldier') continue;
-        ctx.fillRect(a.x - 1.2, a.y - 1.2, 2.4, 2.4);
-      }
-      // carriers: brighter body + white-hot core
-      for (let k = 0; k < ants.length; k++){
-        const a = ants[k];
-        if (a.colony !== c || a.state !== 1) continue;
-        ctx.fillRect(a.x - 1, a.y - 1, 2, 2);
-      }
-    }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#ffffff';
+    const unit = Math.max(11.5, s * 3.4) / 17;   // screen px per sprite unit
+    const turn = tall ? Math.PI / 2 : 0;
+    const z = cam.z;
     for (let k = 0; k < ants.length; k++){
       const a = ants[k];
-      if (a.state !== 1) continue;
-      ctx.fillRect(a.x - 0.5, a.y - 0.5, 1, 1);
-    }
-    // followed ant gets a highlight ring
-    if (followed && !followed.dead){
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 0.9;
-      ctx.globalAlpha = 0.55;
-      ctx.beginPath(); ctx.arc(followed.x, followed.y, 3.4, 0, Math.PI * 2); ctx.stroke();
-      ctx.globalAlpha = 1;
+      const px = (sx(a.x, a.y) - cam.x) * z + W / 2, py = (sy(a.x, a.y) - cam.y) * z + H / 2;
+      if (px < -20 || py < -20 || px > W + 20 || py > H + 20) continue;
+      const size = unit * z * (a.caste === 'soldier' ? 1.35 : a.caste === 'scout' ? 0.86 : 1) * d;
+      const h = a.heading + turn, co = Math.cos(h) * size, si = Math.sin(h) * size;
+      ctx.setTransform(co, si, -si, co, px * d, py * d);
+      const step = ((a.x + a.y) * 1.3 | 0) & 1;
+      ctx.drawImage(sprites[a.colony][a.caste + step + (a.state === 1 ? 1 : 0)], -11, -9, 22, 18);
     }
   }
 
-  // V3: fading motion ribbons behind food carriers (+ the followed ant)
+  // fading ribbons behind food carriers (and the followed ant)
   function renderTrails(){
-    const ants = sim.ants, K = TUNE.trailLen;
-    for (let j = 0; j < K; j++){
-      const alpha = ((j + 1) / K) * 0.26;
-      for (let c = 0; c < sim.numColonies; c++){
-        const col = COLONY_DEFS[c].color;
-        ctx.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',' + alpha.toFixed(3) + ')';
-        const sz = 0.8 + (j / K) * 0.9;
-        for (let k = 0; k < ants.length; k++){
-          const a = ants[k];
-          if (a.colony !== c) continue;
-          if (a.state !== 1 && a !== followed) continue;
-          const tr = a.trail;
-          if (!tr || tr.length < (j + 1) * 2) continue;
-          const o = tr.length - (j + 1) * 2;
-          ctx.fillRect(tr[o] - sz / 2, tr[o + 1] - sz / 2, sz, sz);
-        }
+    const ants = sim.ants;
+    ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1.5, s * 0.6);
+    for (let c = 0; c < sim.numColonies; c++){
+      ctx.strokeStyle = css(mix(COLONY_DEFS[c].color, [255, 255, 255], 0.35), 0.65);
+      ctx.beginPath();
+      for (const a of ants){
+        if (a.colony !== c || (a.state !== 1 && a !== followed)) continue;
+        const tr = a.trail;
+        if (!tr || tr.length < 4) continue;
+        ctx.moveTo(sx(tr[0], tr[1]), sy(tr[0], tr[1]));
+        for (let i = 2; i < tr.length; i += 2) ctx.lineTo(sx(tr[i], tr[i+1]), sy(tr[i], tr[i+1]));
+        ctx.lineTo(sx(a.x, a.y), sy(a.x, a.y));
       }
+      ctx.stroke();
     }
   }
 
+  const SEASON_TINT = {
+    spring: 'rgba(120,200,120,.06)', summer: 'rgba(255,190,110,.07)',
+    autumn: 'rgba(220,140,60,.11)', winter: 'rgba(160,200,255,.17)',
+  };
+  const Season = () => sim.season().replace(/^./, c => c.toUpperCase());
 
   function renderFrame(t){
-    renderPheromones();
+    if (!ctx) return;
+    const d = DPR();
+    if (pherAge-- <= 0){ renderPheromones(); pherAge = 1; }
     if (wallsDirty) renderWalls();
 
-    const s = worldScale();
-    ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
-    ctx.fillStyle = '#04060a';
-    ctx.fillRect(0, 0, view.w, view.h);
-    // camera: center (cam.x, cam.y) in the middle of the canvas
-    ctx.translate(view.w / 2, view.h / 2);
-    ctx.scale(s, s);
-    ctx.translate(-cam.x, -cam.y);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    ctx.fillStyle = '#0c0f16'; ctx.fillRect(0, 0, W, H);
+    ctx.translate(W / 2, H / 2); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+    ctx.drawImage(ground, 0, 0, W, H);
+    ctx.fillStyle = SEASON_TINT[sim.season()]; ctx.fillRect(0, 0, W, H);
 
-    // soft additive glow of pheromone field
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.globalAlpha = 0.9;
+    ctx.save(); worldTransform(ctx, 1);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(pherCanvas, 0, 0, GRID_W, GRID_H);
-    ctx.globalAlpha = 1;
-
-    // walls (crisp, on top of glow)
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.imageSmoothingEnabled = false;
     ctx.drawImage(wallCanvas, 0, 0, GRID_W, GRID_H);
+    ctx.restore();
 
-    // V4: baked disturbed-earth stipple under everything living
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(groundCanvas, 0, 0, GRID_W, GRID_H);
-    ctx.imageSmoothingEnabled = false;
-
-    // V5: seasonal tint — one translucent wash over the ground, under the ants
-    const tint = SEASON_TINT[sim.season()];
-    if (tint[3] > 0){
-      ctx.fillStyle = 'rgba(' + tint[0] + ',' + tint[1] + ',' + tint[2] + ',' + tint[3] + ')';
-      ctx.fillRect(0, 0, GRID_W, GRID_H);
-    }
-
-    renderFood(t);
+    renderFood();
     renderColonies(t);
     if (trailsOn) renderTrails();
-    renderAnts();
+    ctx.save();
+    renderAnts(d);
+    ctx.restore();
 
-    // vignette in screen space
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (vignette) ctx.drawImage(vignette, 0, 0);
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    if (followed && !followed.dead){
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc((sx(followed.x, followed.y) - cam.x) * cam.z + W / 2, (sy(followed.x, followed.y) - cam.y) * cam.z + H / 2, 6 * s * cam.z * 0.7 + 8, 0, 7); ctx.stroke();
+    } else renderNames();
 
-    // V5: rain streaks — screen space, cheap, capped
-    if (sim.rainTicks > 0){
-      for (let i = 0; i < 5 && rainDrops.length < 140; i++){
-        rainDrops.push({ x: Math.random() * canvas.width, y: -12,
-                         v: 9 + Math.random() * 6, len: 7 + Math.random() * 9 });
-      }
-    }
-    if (rainDrops.length){
-      ctx.strokeStyle = 'rgba(170,200,255,0.32)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let i = rainDrops.length - 1; i >= 0; i--){
-        const d = rainDrops[i];
-        d.y += d.v;
-        if (d.y - d.len > canvas.height){ rainDrops.splice(i, 1); continue; }
-        ctx.moveTo(d.x, d.y - d.len); ctx.lineTo(d.x, d.y);
+    if (sim.rainTicks > 0 && !reduced){
+      ctx.strokeStyle = 'rgba(170,200,255,.34)'; ctx.lineWidth = 1.2; ctx.beginPath();
+      for (let i = 0; i < 90; i++){
+        const x = (i * 197.3) % W, y = (i * 331.7 + t * 0.6) % (H + 30) - 15;
+        ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 13);
       }
       ctx.stroke();
     }
 
+    const name = Season() + (sim.rainTicks > 0 ? ' · rain' : '');
+    Lab.label(ctx, name, 12, 24, { color: '#ffe2ab' });
+    ctx.fillStyle = 'rgba(10,12,20,.7)'; ctx.fillRect(12, 32, 64, 5);
+    ctx.fillStyle = '#e4a853'; ctx.fillRect(12, 32, 64 * sim.seasonTick / TUNE.seasonLen, 5);
   }
 
-  // ---- tick formatter for the inspector's age readout ----
   function fmtTick(tick){
-    const s = Math.floor(tick / 60);
-    const m = Math.floor(s / 60);
-    return (m < 10 ? '0' + m : '' + m) + ':' + (s % 60 < 10 ? '0' + (s % 60) : '' + (s % 60));
+    const sec = Math.floor(tick / 60), m = Math.floor(sec / 60);
+    return m + ' min ' + (sec % 60) + ' s';
   }
 
-  // ---- V3: follow camera ----
-  function updateCamera(){
-    if (followed && !followed.dead){
-      cam.tx = followed.x; cam.ty = followed.y; cam.tzoom = 1.8;
-    } else {
-      if (followed && followed.dead) releaseFollow();
-      cam.tx = GRID_W / 2; cam.ty = GRID_H / 2; cam.tzoom = 1;
-    }
-    const k = 0.12;
-    cam.x += (cam.tx - cam.x) * k;
-    cam.y += (cam.ty - cam.y) * k;
-    cam.zoom += (cam.tzoom - cam.zoom) * k;
+  function updateCamera(snap){
+    if (followed && followed.dead) releaseFollow();
+    const tx = followed ? sx(followed.x, followed.y) : W / 2, ty = followed ? sy(followed.x, followed.y) : H / 2;
+    const tz = followed ? 2 : 1, k = snap ? 1 : 0.12;
+    const inside = (v, size) => Math.max(size / (2 * tz), Math.min(size - size / (2 * tz), v));
+    cam.x += (inside(tx, W) - cam.x) * k; cam.y += (inside(ty, H) - cam.y) * k; cam.z += (tz - cam.z) * k;
   }
 
   const inspEl = document.getElementById('inspector');
-  const insDot = document.getElementById('ins-dot');
   const insName = document.getElementById('ins-name');
   const insCaste = document.getElementById('ins-caste');
   const insStatus = document.getElementById('ins-status');
@@ -1462,222 +1208,157 @@ class FormicaSim {
   function antStatus(a){
     if (a.caste === 'soldier'){
       if (a.raid) return 'Raiding the ' + COLONY_DEFS[a.raid.target].name + ' nest';
-      return a.cool > 0 ? 'In combat — recovering' : 'Patrolling for rivals';
+      return a.cool > 0 ? 'In combat, recovering' : 'Patrolling for rivals';
     }
     return a.state === 1 ? 'Carrying food home' : 'Searching for food';
   }
   function refreshInspector(){
     if (!followed || followed.dead){ inspEl.hidden = true; return; }
     inspEl.hidden = false;
-    const def = COLONY_DEFS[followed.colony];
-    const cs = 'rgb(' + def.color[0] + ',' + def.color[1] + ',' + def.color[2] + ')';
-    insDot.style.background = cs;
-    insDot.style.color = cs;
-    insName.textContent = def.name + ' ant';
-    insCaste.textContent = followed.caste;
+    insName.textContent = COLONY_DEFS[followed.colony].name + ' ant';
+    insCaste.textContent = '(' + followed.caste + ')';
     insStatus.textContent = antStatus(followed);
-    insMeta.textContent = 'age ' + fmtTick(sim.tick - (followed.born || 0)) +
-      ' · hauls ' + (followed.delivered || 0);
+    insMeta.textContent = 'Age ' + fmtTick(sim.tick - (followed.born || 0)) + '. Hauls: ' + (followed.delivered || 0) + '.';
   }
-  function releaseFollow(){
-    followed = null;
-    inspEl.hidden = true;
-  }
+  function releaseFollow(){ followed = null; inspEl.hidden = true; }
 
-  function frame(t){
-    if (running){
-      const t0 = performance.now();
-      tickAcc += BASE_TICKS_PER_FRAME * speedMul;
-      let n = 0;
-      while (tickAcc >= 1 && n < 40){ sim.step(); tickAcc -= 1; n++; }
-      if (n === 40) tickAcc = 0;   // shed load rather than spiral
-      const dt = performance.now() - t0;
-      // adaptive: ease off diffusion if the device is struggling
-      if (dt > 26 && diffuseEvery < 6) diffuseEvery += 1;
-      else if (dt < 12 && diffuseEvery > TUNE.diffuseEvery) diffuseEvery -= 1;
-      TUNE.diffuseEvery = diffuseEvery;
-    }
-    updateCamera();
+  const redraw = () => { updateCamera(true); pherAge = 0; renderFrame(0); };
 
-    renderFrame(t);
-    requestAnimationFrame(frame);
-  }
-
-  // ---- input: tap = tool action, drag paints (except inspect) ----
+  // ---- input: tap = tool action, drag paints walls ----
   function toGrid(e){
     const r = canvas.getBoundingClientRect();
-    const s = worldScale();
-    return {
-      x: (e.clientX - r.left - view.w / 2) / s + cam.x,
-      y: (e.clientY - r.top - view.h / 2) / s + cam.y,
-    };
+    const px = (e.clientX - r.left - W / 2) / cam.z + cam.x, py = (e.clientY - r.top - H / 2) / cam.z + cam.y;
+    return tall ? { x: py / s, y: GRID_H - px / s } : { x: px / s, y: py / s };
   }
-  let painting = false;
+  let painting = false, tapAt = null;
   function applyTool(gx, gy){
     if (gx < 0 || gy < 0 || gx >= GRID_W || gy >= GRID_H) return;
-    if (tool === 'food'){
-      sim.dropFoodCluster(gx, gy, brushSize * 0.9, 3);
-    } else if (tool === 'wall'){
-      sim.paintWall(gx, gy, brushSize * 0.8, 1);
-      wallsDirty = true;
-    } else if (tool === 'erase'){
-      sim.paintWall(gx, gy, brushSize * 0.9, 0);
-      wallsDirty = true;
+    if (tool === 'food') sim.dropFoodCluster(gx, gy, brushSize * 0.9, 3);
+    else if (tool === 'wall'){ sim.paintWall(gx, gy, brushSize * 0.8, 1); wallsDirty = true; }
+    else if (tool === 'erase'){ sim.paintWall(gx, gy, brushSize * 0.9, 0); wallsDirty = true; }
+    else if (tool === 'inspect'){
+      const a = sim.antAt(gx, gy, 7);
+      if (a){ followed = a; refreshInspector(); } else releaseFollow();
     }
-  }
-  function inspectAt(gx, gy){
-    const a = sim.antAt(gx, gy, 7);
-    if (a){
-      followed = a;
-      refreshInspector();
-    } else {
-      releaseFollow();
-    }
+    if (!running) redraw();
   }
   canvas.addEventListener('pointerdown', e => {
+    // Food and Inspect wait for a clean tap on touch, so a thumb can still scroll.
+    if (e.pointerType === 'touch' && (tool === 'food' || tool === 'inspect')){ tapAt = { x: e.clientX, y: e.clientY }; return; }
     const p = toGrid(e);
-    if (tool === 'inspect'){
-      inspectAt(p.x, p.y);
-    } else {
-      painting = true;
-      canvas.setPointerCapture(e.pointerId);
-      applyTool(p.x, p.y);
-    }
-    if (hint) hint.style.opacity = '0';
+    if (tool !== 'inspect'){ painting = true; canvas.setPointerCapture(e.pointerId); }
+    applyTool(p.x, p.y);
     e.preventDefault();
   });
   canvas.addEventListener('pointermove', e => {
     if (!painting) return;
     const p = toGrid(e);
     applyTool(p.x, p.y);
-    e.preventDefault();
   });
-  function endPaint(e){ painting = false; }
-  canvas.addEventListener('pointerup', endPaint);
-  canvas.addEventListener('pointercancel', endPaint);
-  window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') releaseFollow();
+  canvas.addEventListener('pointerup', e => {
+    if (tapAt && Math.hypot(e.clientX - tapAt.x, e.clientY - tapAt.y) < 12){ const p = toGrid(e); applyTool(p.x, p.y); }
+    painting = false; tapAt = null;
   });
+  canvas.addEventListener('pointercancel', () => { painting = false; tapAt = null; });
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') releaseFollow(); });
 
   // ---- UI wiring ----
   const btnPlay = document.getElementById('btn-play');
-  const icoPlay = document.getElementById('ico-play');
-  const icoPause = document.getElementById('ico-pause');
-  function setRunning(v){
-    running = v;
-    icoPlay.style.display = v ? 'none' : 'block';
-    icoPause.style.display = v ? 'block' : 'none';
-  }
+  function setRunning(v){ running = v; btnPlay.textContent = v ? 'Pause' : 'Play'; }
+  setRunning(running);
   btnPlay.addEventListener('click', () => setRunning(!running));
 
-  document.getElementById('seg-speed').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    for (const x of e.currentTarget.children) x.classList.remove('on');
-    b.classList.add('on');
-    speedMul = parseFloat(b.dataset.v);
-    tickAcc = 0;
-  });
-
-  document.getElementById('seg-tool').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    for (const x of e.currentTarget.children) x.classList.remove('on');
-    b.classList.add('on');
-    tool = b.dataset.v;
+  function seg(id, onPick){
+    const el = document.getElementById(id), btns = Array.from(el.querySelectorAll('button'));
+    const set = b => btns.forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    set(btns.find(x => x.classList.contains('on')));
+    btns.forEach(b => b.addEventListener('click', () => { set(b); onPick(b.dataset.v); }));
+  }
+  seg('seg-speed', v => { speedMul = parseFloat(v); tickAcc = 0; });
+  const HINTS = {
+    food: 'Tap the ground to drop food.', wall: 'Drag across a trail to build a wall.',
+    erase: 'Drag over a wall to rub it out.', inspect: 'Tap an ant to follow it.',
+  };
+  seg('seg-tool', v => {
+    tool = v;
     if (tool !== 'inspect') releaseFollow();
-    if (hint){
-      hint.style.opacity = '1';
-      hint.innerHTML = tool === 'food' ? 'tap&nbsp;&middot;&nbsp;drop food&nbsp;&nbsp;&nbsp;drag&nbsp;&middot;&nbsp;scatter'
-        : tool === 'wall' ? 'drag&nbsp;&middot;&nbsp;build walls'
-        : tool === 'erase' ? 'drag&nbsp;&middot;&nbsp;erase walls'
-        : 'tap an ant&nbsp;&middot;&nbsp;follow it';
-      clearTimeout(hint._t);
-      hint._t = setTimeout(() => { hint.style.opacity = '0'; }, 2200);
-    }
+    canvas.style.touchAction = (tool === 'wall' || tool === 'erase') ? 'none' : 'pan-y';
+    hint.textContent = HINTS[tool];
   });
+  let regrowOn = true;
+  seg('seg-regrow', v => { regrowOn = v === '1'; sim.regrow = regrowOn; });
 
-  document.getElementById('rng-size').addEventListener('input', e => {
-    brushSize = parseInt(e.target.value, 10);
-  });
-
+  document.getElementById('rng-size').addEventListener('input', e => { brushSize = parseInt(e.target.value, 10); });
   document.getElementById('btn-reset').addEventListener('click', () => {
     sim = new FormicaSim();
     sim.regrow = regrowOn;
     wallsDirty = true;
     releaseFollow();
-    cam.x = cam.tx = GRID_W / 2; cam.y = cam.ty = GRID_H / 2;
-    cam.zoom = cam.tzoom = 1;
+    warm = 640;
+    if (!running){ while (warm > 0){ sim.step(); warm--; } redraw(); }
+    stats();
   });
+  document.getElementById('btn-scatter').addEventListener('click', () => { sim.seedFood(4); if (!running) redraw(); });
+  document.getElementById('btn-release').addEventListener('click', () => { releaseFollow(); if (!running) redraw(); });
+  for (const [id, flip] of [['btn-trails', () => (trailsOn = !trailsOn)], ['btn-heat', () => (heatOn = !heatOn)]]){
+    const b = document.getElementById(id);
+    b.addEventListener('click', () => { b.setAttribute('aria-pressed', String(flip())); if (!running) redraw(); });
+  }
 
-  document.getElementById('btn-scatter').addEventListener('click', () => {
-    sim.seedFood(4);
-  });
-
-  document.getElementById('btn-release').addEventListener('click', releaseFollow);
-
-  const btnTrails = document.getElementById('btn-trails');
-  btnTrails.addEventListener('click', () => {
-    trailsOn = !trailsOn;
-    btnTrails.classList.toggle('on', trailsOn);
-  });
-  const btnHeat = document.getElementById('btn-heat');
-  btnHeat.addEventListener('click', () => {
-    heatOn = !heatOn;
-    btnHeat.classList.toggle('on', heatOn);
-  });
-
-  let regrowOn = true;
-  document.getElementById('seg-regrow').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    for (const x of e.currentTarget.children) x.classList.remove('on');
-    b.classList.add('on');
-    regrowOn = b.dataset.v === '1';
-    sim.regrow = regrowOn;
-  });
-
-  // ---- stats ----
+  // ---- colony cards ----
   const statsEl = document.getElementById('stats');
-  const seasonEmojiEl = document.getElementById('season-emoji');
-  const seasonNameEl = document.getElementById('season-name');
-  const seasonFillEl = document.getElementById('season-fill');
   const statRows = COLONY_DEFS.map((def, c) => {
-    const cs = 'rgb(' + def.color[0] + ',' + def.color[1] + ',' + def.color[2] + ')';
     const el = document.createElement('div');
     el.className = 'col';
-    el.innerHTML =
-      '<span class="dot" style="background:' + cs + ';color:' + cs + '"></span>' +
-      '<span class="meta"><span class="name">' + def.name + '</span>' +
-      '<span class="nums"><span class="js-ants"></span> ants &middot; <span class="js-food"></span> food &middot; <span class="js-kills"></span> kills &middot; &#x1f451;<span class="js-store"></span></span></span>' +
-      '<button title="Add 40 ants">+ ants</button>';
-    el.querySelector('button').addEventListener('click', () => sim.addAnts(c, 40));
+    el.innerHTML = '<span class="dot" style="background:' + css(def.color, 1) + ';box-shadow:0 0 10px ' + css(def.color, 1) + '"></span>' +
+      '<span class="meta"><b>' + def.name + ' colony</b><span></span></span><button type="button" aria-label="Add 40 ants to ' + def.name + '">+ ants</button>';
+    el.querySelector('button').addEventListener('click', () => { sim.addAnts(c, 40); stats(); if (!running) redraw(); });
     statsEl.appendChild(el);
-    return {
-      ants: el.querySelector('.js-ants'),
-      food: el.querySelector('.js-food'),
-      kills: el.querySelector('.js-kills'),
-      store: el.querySelector('.js-store'),
-    };
+    return el.querySelector('.meta span');
   });
-  setInterval(() => {
+  function stats(){
     for (let c = 0; c < sim.numColonies; c++){
-      statRows[c].ants.textContent = sim.pop[c];
-      statRows[c].food.textContent = sim.scores[c];
-      statRows[c].kills.textContent = sim.kills[c];
-      statRows[c].store.textContent = sim.queens[c].alive ? Math.round(sim.queens[c].store) : 'dead';
+      statRows[c].textContent = sim.pop[c] + ' ants · ' + sim.scores[c] + ' hauls · ' + sim.kills[c] + ' kills · ' +
+        (sim.queens[c].alive ? Math.round(sim.queens[c].store) + ' food stored' : 'died out');
     }
-    // V5: season pill — name + progress through the season
-    const sn = sim.season();
-    seasonEmojiEl.textContent = SEASON_EMOJI[sn];
-    seasonNameEl.textContent = sn.charAt(0).toUpperCase() + sn.slice(1);
-    seasonFillEl.style.width = (100 * sim.seasonTick / TUNE.seasonLen).toFixed(1) + '%';
     refreshInspector();
-  }, 300);
+  }
 
   // ---- go ----
-  bakeGround();
   bakeMounds();
-  resize();
-  setTimeout(resize, 60);   // settle after mobile chrome bars
-  requestAnimationFrame(frame);
+  bakeAnts();
+  if (reduced){ while (warm > 0){ sim.step(); warm--; } }
+  else { while (warm > 400){ sim.step(); warm--; } }
+  Lab.stage(canvas, w => (w < 560 ? GRID_W / GRID_H : GRID_H / GRID_W), (c, w, h) => {
+    ctx = c; W = w; H = h; tall = H > W; s = tall ? W / GRID_H : W / GRID_W;
+    bakeGround(); redraw();
+  });
+  stats();
+  setInterval(stats, 500);
+
+  let onScreen = true;
+  new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; }).observe(canvas);
+  Lab.loop((dt, t) => {
+    if (!onScreen) return;
+    if (running){
+      const t0 = performance.now();
+      if (warm > 0){
+        while (warm > 0 && performance.now() - t0 < 12){ sim.step(); warm--; }
+      } else {
+        tickAcc += BASE_TICKS_PER_FRAME * speedMul * Math.min(2, dt * 60);
+        let n = 0;
+        while (tickAcc >= 1 && n < 40 && performance.now() - t0 < 22){ sim.step(); tickAcc -= 1; n++; }
+        if (tickAcc >= 1) tickAcc = 0;   // shed load rather than spiral
+        const each = n ? (performance.now() - t0) / n : 0;
+        // adaptive: ease off diffusion if the device is struggling
+        if (each > 12 && diffuseEvery < 6) diffuseEvery += 1;
+        else if (each < 6 && diffuseEvery > 2) diffuseEvery -= 1;
+        TUNE.diffuseEvery = diffuseEvery;
+      }
+    } else if (!followed) return;
+    updateCamera();
+    renderFrame(reduced ? 0 : t);
+  });
 })();
 </script>
 </body>

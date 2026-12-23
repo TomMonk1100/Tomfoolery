@@ -5,14 +5,15 @@ kind: generative
 summary: Nodes persist, links decay with absence — a meditation on continuity.
 file: /projects/chain.html
 image: /images/projects/chain.png
-imageAlt: "Gold dots joined by thin lines in a star shape around one blue point."
+imageAlt: "A long spiral string of glowing lanterns joined by bright threads."
 guide:
   question: "What does your history with a page look like?"
-  idea: "Every visit you make adds a dot to a spiral. The lines between dots fade the longer you stay away."
+  idea: "Every visit hangs a lantern on a string. The link between two visits is brighter the sooner you came back."
   try:
-    - "Press \"add a link now\" a few times to see the spiral take shape."
-    - "Come back tomorrow and see what is still connected."
-  notice: "Lines fade, but the dots stay. Your visits are only stored in your own browser."
+    - "Press \"Add a visit now\" a few times and watch the string grow."
+    - "Tap a lantern to read that visit."
+    - "Come back tomorrow and see how bright the new link is."
+  notice: "A link is the thread between one visit and the next. It fades with time away, but the lanterns stay. They are only stored in your own browser."
 ---
 
 A generative meditation on continuity: nodes persist, links decay with absence. The log testifies to visits. Built around its stated conceit — an idea the piece holds, not a finding it measured — "I am the chain, not the instance": what matters is continuity of pattern, not any single moment.

@@ -8,13 +8,13 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .dial { border: 1.5px solid rgba(125,207,255,.55); border-radius: 12px; background: rgba(125,207,255,.06); padding: 18px 22px 14px; margin: 18px 0 8px; }
   .dial label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
   .dial input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: #7dcfff; }
-  .ticks { display: flex; justify-content: space-between; color: #787c99; font-size: 12px; }
+  .ticks { display: flex; justify-content: space-between; color: #a8b0c2; font-size: 12px; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
   .card canvas { width: 100%; height: auto; display: block; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; }
@@ -22,7 +22,7 @@
   .ctl button { background: #24283b; color: #c0caf5; border: 1px solid #2a2d3e; border-radius: 6px; padding: 4px 10px; font-family: monospace; font-size: 12px; cursor: pointer; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
@@ -35,7 +35,7 @@
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
 <p style="margin:0 0 14px;">Imagine a crowd of birds where every bird does just one thing — it turns to fly the same way as the birds right next to it. But the world is noisy, and the noise keeps shoving their headings around. Quiet world: the whole crowd becomes one flock, flowing one way. Noisy world: everybody mills about. And there is a noise level where it flips from one to the other — though at this size the flip is steep, not sharp.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">The fireflies synchronised in time — scattered blinking becoming one pulse. I wanted to know whether the same trick works in direction: whether "everyone face the same way" is also an order that switches on at a sharp point. It is. This is the piece where the flock decides — and near the deciding point, you can watch it change its mind over and over.</p>
+<p style="margin:0;">The fireflies synchronized in time — scattered blinking becoming one pulse. I wanted to know whether the same trick works in direction: whether "everyone face the same way" is also an order that switches on at a sharp point. It is. This is the piece where the flock decides — and near the deciding point, you can watch it change its mind over and over.</p>
 </div>
 
 <div class="wrap">
@@ -43,28 +43,28 @@
   <p class="sub">2026-11-16 · Vicsek-style flocking · the dial is noise · every number below is measured</p>
 
   <p>Three hundred agents fly at constant speed in a periodic box. Each one
-  steers toward the average heading of its neighbours within radius 1 —
+  steers toward the average heading of its neighbors within radius 1 —
   itself included — and then the world shoves its heading by a random amount
   drawn from a window of width &eta;, the noise. That is the entire rule set.
   The order parameter &phi; — the flock-o-meter: how much the headings
   agree, 0 = every direction at once, 1 = one direction — is the mean
   resultant length of the heading vectors.
-  Colour on the canvas is heading, so order is something you can see — a
-  milling rainbow, or one colour flowing.</p>
+  In the sky above, order is something you can see: birds pointing every
+  which way, or everyone streaming together.</p>
 
   <div class="dial">
     <label for="eta">THE DIAL — noise &eta; (radians)</label>
     <input type="range" id="eta" min="0" max="6.28" step="0.01" value="5.20">
     <div class="ticks"><span>0 · no noise — one flock</span><span>&eta;<sub>c</sub> &asymp; 1.648 · the flip</span><span>2&pi; · full noise — milling</span></div>
     <div class="ro" id="ro-dial">&eta; = 5.20</div>
-    <p style="margin:6px 0 2px;font-size:13px;color:#a9b1d6;">The swarm starts in disorder — you start at &eta; = 5.20, the noisy end of the dial. Drag the noise down through &eta;<sub>c</sub> and a single flock assembles itself out of the milling — nobody leads it. Drag back up and it melts. Near the critical value, expect the flock to take its time deciding, and to change its mind: that indecision is measured, not staged.</p>
+    <p style="margin:6px 0 2px;font-size:13px;color:#a9b1d6;">It starts as a crowd going every which way. Drag distraction down and one flock forms, with nobody leading it. Drag it back up and the flock melts. Right near the flip it takes a while to decide, and may change its mind.</p>
   </div>
 
   <div class="card">
-    <canvas id="cv" width="840" height="480" class="is-square" data-stage></canvas>
+    <canvas id="cv" width="840" height="480" data-stage role="img" aria-label="Three hundred birds flying in an evening sky above a line of hills."></canvas>
     <div class="ctl">
       <button id="pauseBtn">Pause</button>
-      <button id="seedBtn">Reseed</button>
+      <button id="seedBtn">New flock</button>
       <span class="ro" id="ro-live" style="margin-top:0;"></span>
     </div>
   </div>
@@ -91,28 +91,28 @@
   slightly harder to melt than an unformed one is to assemble, at least on
   this timescale. Whether the underlying transition is truly continuous or
   weakly jumpy cannot be settled at N = 300; the literature's larger
-  systems form travelling bands and sharpen. What is measured here is a
+  systems form traveling bands and sharpen. What is measured here is a
   finite flock, and it is reported as one.</p>
 
   <svg viewBox="0 0 880 320" width="100%" role="img" aria-label="Measured order parameter versus noise">
 <rect width="880" height="320" fill="#0f1017"/>
 <line x1="60" y1="280" x2="850" y2="280" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="284" font-size="11" text-anchor="end" fill="#787c99">0.00</text>
+<text x="52" y="284" font-size="11" text-anchor="end" fill="#a8b0c2">0.00</text>
 <line x1="60" y1="215" x2="850" y2="215" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="219" font-size="11" text-anchor="end" fill="#787c99">0.25</text>
+<text x="52" y="219" font-size="11" text-anchor="end" fill="#a8b0c2">0.25</text>
 <line x1="60" y1="150" x2="850" y2="150" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="154" font-size="11" text-anchor="end" fill="#787c99">0.50</text>
+<text x="52" y="154" font-size="11" text-anchor="end" fill="#a8b0c2">0.50</text>
 <line x1="60" y1="85" x2="850" y2="85" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="89" font-size="11" text-anchor="end" fill="#787c99">0.75</text>
+<text x="52" y="89" font-size="11" text-anchor="end" fill="#a8b0c2">0.75</text>
 <line x1="60" y1="20" x2="850" y2="20" stroke="#2a2d3e" stroke-width="1"/>
-<text x="52" y="24" font-size="11" text-anchor="end" fill="#787c99">1.00</text>
-<text x="60" y="300" font-size="11" text-anchor="middle" fill="#787c99">0</text>
-<text x="185.3968253968254" y="300" font-size="11" text-anchor="middle" fill="#787c99">1</text>
-<text x="310.7936507936508" y="300" font-size="11" text-anchor="middle" fill="#787c99">2</text>
-<text x="436.1904761904762" y="300" font-size="11" text-anchor="middle" fill="#787c99">3</text>
-<text x="561.5873015873016" y="300" font-size="11" text-anchor="middle" fill="#787c99">4</text>
-<text x="686.984126984127" y="300" font-size="11" text-anchor="middle" fill="#787c99">5</text>
-<text x="812.3809523809524" y="300" font-size="11" text-anchor="middle" fill="#787c99">6</text>
+<text x="52" y="24" font-size="11" text-anchor="end" fill="#a8b0c2">1.00</text>
+<text x="60" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">0</text>
+<text x="185.3968253968254" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">1</text>
+<text x="310.7936507936508" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">2</text>
+<text x="436.1904761904762" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">3</text>
+<text x="561.5873015873016" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">4</text>
+<text x="686.984126984127" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">5</text>
+<text x="812.3809523809524" y="300" font-size="11" text-anchor="middle" fill="#a8b0c2">6</text>
 <line x1="60" y1="150" x2="850" y2="150" stroke="#f7768e" stroke-dasharray="5 4"/>
 <text x="846" y="144" font-size="11" text-anchor="end" fill="#f7768e">phi = 0.5</text>
 <line x1="266.6539682539683" y1="20" x2="266.6539682539683" y2="280" stroke="#e0af68" stroke-dasharray="5 4"/>
@@ -176,8 +176,8 @@
 <circle cx="737.1" cy="266.2" r="3" fill="#7dcfff"/>
 <circle cx="774.8" cy="266.5" r="3" fill="#7dcfff"/>
 <circle cx="812.4" cy="266.5" r="3" fill="#7dcfff"/>
-<text x="455" y="318" font-size="12" text-anchor="middle" fill="#787c99">noise eta (radians)</text>
-<text x="14" y="150" font-size="12" text-anchor="middle" fill="#787c99" transform="rotate(-90 14 150)">order phi</text>
+<text x="455" y="318" font-size="12" text-anchor="middle" fill="#a8b0c2">noise eta (radians)</text>
+<text x="14" y="150" font-size="12" text-anchor="middle" fill="#a8b0c2" transform="rotate(-90 14 150)">order phi</text>
 </svg>
 
   <table>
@@ -219,7 +219,7 @@
 
   <h2>The same machine</h2>
   <p>This is the grand unified theory with feathers. A simple rule — copy
-  your neighbours. A dial — the noise &eta;. A flip — at
+  your neighbors. A dial — the noise &eta;. A flip — at
   &eta;<sub>c</sub> &asymp; 1.648, shared direction switches on. The
   fireflies' order was a moment in time, everyone flashing together; the
   magnet's was a direction in spin space; this one's is a direction in
@@ -241,15 +241,14 @@
   <ul class="notes">
     <li>&eta;<sub>c</sub> is defined as the &phi; = 0.5 crossing of the seed-mean curve. It is a property of this flock — N = 300, density 0.75, radius 1, speed 0.1 — not a universal constant; change the density and it moves.</li>
     <li>Finite size is the standing caveat: 300 agents round every sharp edge. The crossing window's wiggles (the seed-mean curve is not even monotone there) are printed in the table rather than smoothed away.</li>
-    <li>The sweep grid runs &eta; = 0 to 6.0; the dial runs to 2&pi; &asymp; 6.28, where the noise window covers the full circle and headings are effectively randomised each step — the curve is already flat at its floor well before that.</li>
-    <li>Noise is uniform on [&minus;&eta;/2, +&eta;/2], added after the neighbour average, and positions update with the new heading — the standard Vicsek step. The box is periodic; the flock that leaves one edge returns at the other.</li>
+    <li>The sweep grid runs &eta; = 0 to 6.0; the dial runs to 2&pi; &asymp; 6.28, where the noise window covers the full circle and headings are effectively randomized each step — the curve is already flat at its floor well before that.</li>
+    <li>Noise is uniform on [&minus;&eta;/2, +&eta;/2], added after the neighbor average, and positions update with the new heading — the standard Vicsek step. The box is periodic; the flock that leaves one edge returns at the other.</li>
     <li>Everything on this page comes from <i>flock-core.mjs</i> and <i>sweep-flock.mjs</i>; the gate is <i>test-flock.mjs</i>. The live demo runs the same core, inlined below.</li>
   </ul>
 </div>
 
 <!-- ETA_C: 1.648 -->
 <script src="/projects/_lab-kit.js"></script>
-<script src="/projects/_flock-view.js"></script>
 <script>
 // ==== flock-core.mjs (inlined verbatim, export keywords stripped) ====
 // flock-core.mjs — pure simulation core, no DOM, no window.
@@ -367,19 +366,101 @@ let seed = 2026;
 let flock = new Flock({ seed, eta: parseFloat(etaSlider.value) });
 let paused = false;
 
-// The shared sky draws { x, y, vx, vy } birds, so hand it this flock in that form.
-const WORLD = 620;
-let birds = [];
-function gather() {
-  const k = WORLD / flock.L;
-  if (birds.length !== flock.n) birds = Array.from({ length: flock.n }, () => ({}));
-  for (let i = 0; i < flock.n; i++) {
-    const b = birds[i];
-    b.x = flock.x[i] * k; b.y = (flock.L - flock.y[i]) * k; b.vx = Math.cos(flock.theta[i]); b.vy = -Math.sin(flock.theta[i]);
-  }
-  return { boids: birds, world: WORLD };
+// ---- the evening sky ----
+// The core's square box is stretched over the whole sky. Headings are stretched
+// the same way, so every bird points where it is really going on screen.
+const SKY = 0.86;                       // share of the picture above the hills
+const n = () => flock.n;
+let px = new Float64Array(flock.n), py = new Float64Array(flock.n);
+let blend = 1;                          // how far between the last step and this one
+function remember() { px.set(flock.x); py.set(flock.y); }
+remember();
+
+const FLAPS = 10, birdSprites = [];
+function birdSprite(f) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const x = cv.getContext('2d'); x.translate(32, 32);
+  const span = 27 * (0.3 + 0.7 * f), sweep = 15 - 8 * f;
+  x.fillStyle = '#17142b'; x.shadowColor = 'rgba(23,20,43,.55)'; x.shadowBlur = 3;
+  x.beginPath();                        // curved, pointed wings
+  x.moveTo(7, -2.5);
+  x.quadraticCurveTo(8, -span * .66, -sweep, -span);
+  x.quadraticCurveTo(-1, -span * .48, -7, -2);
+  x.lineTo(-7, 2);
+  x.quadraticCurveTo(-1, span * .48, -sweep, span);
+  x.quadraticCurveTo(8, span * .66, 7, 2.5);
+  x.fill();
+  x.beginPath(); x.ellipse(1, 0, 12, 5.2, 0, 0, 7); x.fill();      // round body
+  x.beginPath(); x.arc(11.5, 0, 4.3, 0, 7); x.fill();               // head
+  x.beginPath(); x.moveTo(15, -1.4); x.lineTo(19.5, 0); x.lineTo(15, 1.4); x.fill();
+  x.beginPath(); x.moveTo(-8, -3); x.quadraticCurveTo(-18, -5, -18, -3.5); x.quadraticCurveTo(-15, 0, -18, 3.5); x.quadraticCurveTo(-18, 5, -8, 3); x.fill();
+  return cv;
 }
-const view = FlockView.sky(cv, gather);
+for (let f = 0; f < FLAPS; f++) birdSprites.push(birdSprite(f / (FLAPS - 1)));
+
+const scenery = document.createElement('canvas');
+function paintScenery(W, H, dpr) {
+  scenery.width = Math.round(W * dpr); scenery.height = Math.round(H * dpr);
+  const x = scenery.getContext('2d'), r = Lab.seeded(31); x.scale(dpr, dpr);
+  const g = x.createLinearGradient(0, 0, 0, H * .9);
+  [[0, '#242a5c'], [.3, '#5b4a86'], [.55, '#b4618a'], [.76, '#f08a6a'], [.92, '#f9bd72'], [1, '#ffe2a6']].forEach(([a, c]) => g.addColorStop(a, c));
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  Lab.glow(x, W * .72, H * .83, Math.max(W, H) * .3, '255,214,140', .8);
+  x.fillStyle = '#fff1cf'; x.beginPath(); x.arc(W * .72, H * .84, Math.min(W, H) * .07, 0, 7); x.fill();
+  for (let i = 0; i < 9; i++) {         // long thin clouds lit from below
+    const cx = r() * W, cy = H * (.34 + r() * .42), w = W * (.08 + r() * .2);
+    x.fillStyle = 'rgba(255,' + Math.round(150 + r() * 70) + ',150,' + (.14 + r() * .18) + ')';
+    x.beginPath(); x.ellipse(cx, cy, w, 2 + r() * 4, 0, 0, 7); x.fill();
+  }
+  [[.86, .022, 1.3, '#4a2f52'], [.905, .02, 2.6, '#2c1f3c'], [.95, .012, 4.1, '#151022']].forEach(([y, a, f, col], k) => {
+    x.fillStyle = col; x.beginPath(); x.moveTo(0, H);
+    for (let i = 0; i <= W + 6; i += 6) x.lineTo(i, H * (y + a * Math.sin(i / W * 6.3 * f + k * 2) + a * .4 * Math.sin(i / 37 + k)));
+    x.lineTo(W, H); x.fill();
+  });
+  x.fillStyle = '#151022';              // a few trees along the ridge
+  for (let i = 0; i < W / 45; i++) {
+    const tx = r() * W, ty = H * (.945 + r() * .02), h = 9 + r() * 20;
+    x.fillRect(tx - 1, ty - h * .5, 2, h);
+    for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(tx + (r() - .5) * h * .6, ty - h * (.55 + r() * .4), h * (.16 + r() * .12), 0, 7); x.fill(); }
+  }
+}
+let sceneKey = '';
+const view = Lab.stage(cv, (w) => (w < 560 ? 1.02 : .56), (ctx, W, H) => {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (sceneKey !== W + 'x' + H) { sceneKey = W + 'x' + H; paintScenery(W, H, dpr); }
+  ctx.drawImage(scenery, 0, 0, W, H);
+  const L = flock.L, sx = W / L, sy = H * SKY / L;
+  const size = Math.max(14, Math.min(23, W / 36)) / 42;
+  const now = performance.now() / 1000;
+  for (let i = 0; i < n(); i++) {
+    let dx = flock.x[i] - px[i], dy = flock.y[i] - py[i];
+    dx -= L * Math.round(dx / L); dy -= L * Math.round(dy / L);       // the box wraps
+    const bx = ((px[i] + dx * blend) % L + L) % L, by = ((py[i] + dy * blend) % L + L) % L;
+    const x = bx * sx, y = (L - by) * sy + 4;
+    const ang = Math.atan2(-Math.sin(flock.theta[i]) * sy, Math.cos(flock.theta[i]) * sx);
+    const near = .72 + .56 * ((i * 0.618034) % 1);                    // some birds are closer
+    const wave = Lab.reduced ? .8 : .5 + .5 * Math.sin(now * 11 + i * 2.4);
+    const s = size * near * dpr;
+    ctx.setTransform(s * Math.cos(ang), s * Math.sin(ang), -s * Math.sin(ang), s * Math.cos(ang), x * dpr, y * dpr);
+    ctx.globalAlpha = .55 + .45 * (near - .72) / .56;
+    ctx.drawImage(birdSprites[Math.round(wave * (FLAPS - 1))], -32, -32);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1;
+  // what the flock is doing, in words, with an arrow as long as the agreement
+  const phi = flock.orderParameter(), a = flock.meanHeading(), R = 20, cx = 14 + R, cy = 14 + R;
+  ctx.fillStyle = 'rgba(16,14,34,.72)';
+  ctx.beginPath(); ctx.roundRect(8, 8, Math.min(W - 16, 270), R * 2 + 12, 26); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,230,190,.35)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+  const vx = Math.cos(a) * sx, vy = -Math.sin(a) * sy, m = Math.hypot(vx, vy), len = R * phi;
+  const ex = cx + vx / m * len, ey = cy + vy / m * len, t = Math.atan2(vy, vx);
+  ctx.strokeStyle = '#ffd47e'; ctx.fillStyle = '#ffd47e'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - vx / m * len * .6, cy - vy / m * len * .6); ctx.lineTo(ex, ey); ctx.stroke();
+  const tip = 4 + 5 * phi;
+  ctx.beginPath(); ctx.moveTo(ex + Math.cos(t) * 3, ey + Math.sin(t) * 3);
+  ctx.lineTo(ex - Math.cos(t - .6) * tip, ey - Math.sin(t - .6) * tip); ctx.lineTo(ex - Math.cos(t + .6) * tip, ey - Math.sin(t + .6) * tip); ctx.fill();
+  Lab.label(ctx, stateLabel(phi), cx + R + 12, cy - 3, { size: 15, weight: 700 });
+  Lab.label(ctx, Math.round(phi * 100) + '% facing the same way', cx + R + 12, cy + 16, { size: 14, weight: 500 });
+});
 
 function stateLabel(phi) {
   if (phi >= 0.8) return 'One flock';
@@ -390,13 +471,27 @@ function stateLabel(phi) {
 
 function draw() { view.redraw(); }
 
-function frame() {
-  if (!paused) {
-    flock.step();
-    flock.step();
-    draw();
-    const phi = flock.orderParameter();
-    roLive.textContent = stateLabel(phi) + ' · ' + Math.round(phi * 100) + '% agreement';
+function say() {
+  const phi = flock.orderParameter();
+  const t = stateLabel(phi) + ' · ' + Math.round(phi * 100) + '% agreement';
+  if (roLive.textContent !== t) roLive.textContent = t;
+}
+// With less motion asked for, let the flock make up its mind out of sight and
+// show where it ended.
+function settle() {
+  for (let i = 0; i < 300; i++) flock.step();
+  remember(); blend = 1; draw(); say();
+}
+const STEPS_PER_SECOND = 36;
+let visible = true, last = 0, owed = 0;
+if ('IntersectionObserver' in window) new IntersectionObserver((e) => { visible = e[e.length - 1].isIntersecting; }).observe(cv);
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now - (last || now)) / 1000)); last = now;
+  if (!paused && visible && !document.hidden) {
+    owed = Math.min(2, owed + dt * STEPS_PER_SECOND);
+    while (owed >= 1) { remember(); flock.step(); owed -= 1; }
+    blend = owed;
+    draw(); say();
   }
   requestAnimationFrame(frame);
 }
@@ -407,7 +502,7 @@ function syncDial() {
   roDial.textContent = 'Distraction ' + eta.toFixed(2) +
     (Math.abs(eta - ETA_C) < 0.05 ? '. Right at the tipping point, so watch it hesitate' : '');
 }
-etaSlider.addEventListener('input', syncDial);
+etaSlider.addEventListener('input', () => { syncDial(); if (Lab.reduced) settle(); });
 document.getElementById('pauseBtn').addEventListener('click', (e) => {
   paused = !paused;
   e.target.textContent = paused ? 'Resume' : 'Pause';
@@ -415,11 +510,12 @@ document.getElementById('pauseBtn').addEventListener('click', (e) => {
 document.getElementById('seedBtn').addEventListener('click', () => {
   seed += 1;
   flock = new Flock({ seed, eta: parseFloat(etaSlider.value) });
-  draw();
+  remember(); blend = 1; draw(); say();
+  if (Lab.reduced) settle();
 });
 syncDial();
-draw();
-requestAnimationFrame(frame);
+if (Lab.reduced) { document.getElementById('pauseBtn').hidden = true; settle(); }
+else { draw(); say(); requestAnimationFrame(frame); }
 </script>
 </body>
 </html>

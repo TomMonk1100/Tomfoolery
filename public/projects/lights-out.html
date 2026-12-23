@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -20,7 +20,7 @@
   .ro.bad { color: #f7768e; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -56,18 +56,18 @@
 
 <div class="card">
   <div class="ctl">
-    <label>board
+    <label>Board
       <select id="size">
         <option value="3">3×3</option>
         <option value="4">4×4</option>
         <option value="5" selected>5×5</option>
       </select>
     </label>
-    <button id="newBoard">new board (guaranteed solvable)</button>
-    <button id="clearBoard">clear board</button>
-    <button id="solveBtn">solve</button>
-    <button id="stuckBtn">am I stuck?</button>
-    <span id="moves">moves: 0</span>
+    <button id="newBoard">New board</button>
+    <button id="clearBoard">Clear the board</button>
+    <button id="solveBtn">Solve</button>
+    <button id="stuckBtn">Am I stuck?</button>
+    <span id="moves">Moves: 0</span>
   </div>
   <div class="street" data-stage><div class="board" id="board"></div></div>
   <div class="ro" id="ro"></div>
@@ -80,7 +80,7 @@
 <h2>quiet patterns</h2>
 <p>Press patterns that change nothing at all — the kernel of A, shown live by the solver for the current board size (purple outline button below replays one on your board, if any exist). They are also the impossibility witnesses: a board is unsolvable exactly when it has odd overlap with the effect pattern of one of these. On 3×3 there are none, which is why every 3×3 board is solvable.</p>
 <div id="quietWrap"></div>
-<div class="ctl"><button id="quietBtn">press a quiet pattern on my board — a pattern of presses that cancels itself out (watch nothing change)</button></div>
+<div class="ctl"><button id="quietBtn">Press a quiet pattern: presses that cancel out, so nothing changes</button></div>
 
 <h2>notes</h2>
 <ul class="notes">
@@ -197,7 +197,7 @@ function render() {
     b.addEventListener('click', () => press(i));
     el.appendChild(b);
   }
-  $('moves').textContent = 'moves: ' + moves;
+  $('moves').textContent = 'Moves: ' + moves;
 }
 function press(i) {
   const x = i % n, y = Math.floor(i / n);
@@ -216,7 +216,7 @@ function newBoard() {
   board = applyPresses(n, board, p);
   moves = 0; solMarks = null;
   render();
-  say('new board dealt by applying ' + p.reduce((s, v) => s + v, 0) + ' random presses to the dark board — solvable by construction.', false);
+  say('New board. This one can always be cleared.', false);
 }
 function facts() {
   let rows = '<tr><th class="l">size</th><th>cells</th><th>rank</th><th>nullity</th><th>solvable fraction</th><th>solutions per solvable board</th></tr>';
@@ -234,24 +234,24 @@ function quiet() {
 }
 $('size').addEventListener('change', () => { n = +$('size').value; board = new Array(n * n).fill(0); moves = 0; solMarks = null; render(); quiet(); say('', false); });
 $('newBoard').addEventListener('click', newBoard);
-$('clearBoard').addEventListener('click', () => { clearInterval(timer); board = new Array(n * n).fill(0); moves = 0; solMarks = null; render(); say('board cleared. light cells by clicking — or deal a guaranteed-solvable one.', false); });
+$('clearBoard').addEventListener('click', () => { clearInterval(timer); board = new Array(n * n).fill(0); moves = 0; solMarks = null; render(); say('All dark. Click windows to light them, or start a new board.', false); });
 $('solveBtn').addEventListener('click', () => {
   clearInterval(timer);
   const sol = solve(n, board);
   if (sol === null) {
     solMarks = null; render();
-    say('this board is UNSOLVABLE. the GF(2) system A x = b is inconsistent — no sequence of presses turns it off. that is a fact about the board, not about you.', true);
+    say('This board can’t be solved. No set of presses turns it all off, and that is the board’s fault, not yours.', true);
     return;
   }
   const count = Math.pow(2, rankNullity(n).nullity);
   const presses = sol.map((v, i) => v ? i : -1).filter(i => i >= 0);
-  say('solvable — ' + count + ' solution' + (count === 1 ? '' : 's') + ' exist' + (count === 1 ? 's' : '') + ' (2 raised to the nullity). playing one of them: ' + presses.length + ' presses, outlined in green.', false);
+  say('Watch the green squares. ' + presses.length + (presses.length === 1 ? ' press clears it.' : ' presses clear it.'), false);
   solMarks = new Array(n * n).fill(0); render();
   let k = 0;
   timer = setInterval(() => {
     if (k >= presses.length) {
       clearInterval(timer);
-      if (board.every(v => v === 0)) say('done — all dark. that was one of the ' + count + ' solutions.', false);
+      if (board.every(v => v === 0)) say(count === 1 ? 'Done. Everyone is asleep.' : 'Done. Everyone is asleep. That was one of ' + count + ' ways to do it.', false);
       return;
     }
     const i = presses[k++];
@@ -262,10 +262,10 @@ $('solveBtn').addEventListener('click', () => {
   }, 260);
 });
 $('stuckBtn').addEventListener('click', () => {
-  if (board.every(v => v === 0)) { say('nothing lit — you are the opposite of stuck.', false); return; }
+  if (board.every(v => v === 0)) { say('Nothing is lit. You are the opposite of stuck.', false); return; }
   const sol = solve(n, board);
-  if (sol === null) say('yes — stuck for good. this board is unsolvable: no press sequence clears it, and the algebra knew before you started.', true);
-  else say('not stuck. this board is solvable in ' + sol.reduce((s, v) => s + v, 0) + ' presses (one shortest-form solution the solver found; others exist if nullity > 0). hit "solve" to watch it.', false);
+  if (sol === null) say('Yes, stuck for good. No set of presses clears this one.', true);
+  else say('Not stuck. It can be cleared in ' + sol.reduce((s, v) => s + v, 0) + ' presses. Press Solve to watch.', false);
 });
 $('quietBtn').addEventListener('click', () => {
   const basis = nullspaceBasis(n);

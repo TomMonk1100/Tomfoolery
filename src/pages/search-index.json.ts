@@ -1,6 +1,10 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import snoopyPhotos from '../data/snoopyPhotos.json';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { coverColor, getNotebooks } from '../lib/notebooks';
+import { newestProject } from '../lib/whats-new';
 
 export interface SearchItem {
   id: string;
@@ -9,6 +13,11 @@ export interface SearchItem {
   href: string;
   summary: string;
   keywords: string;
+  /** A small real picture of the thing, and how to hold it. */
+  picture?: string;
+  shape?: 'disc' | 'card' | 'print' | 'book';
+  /** Cloth colour of an old post's composition book. */
+  cover?: string;
 }
 
 export const GET: APIRoute = async () => {
@@ -17,8 +26,24 @@ export const GET: APIRoute = async () => {
     getCollection('pokemon'),
     getCollection('art'),
     getCollection('projects'),
-    getCollection('pastBlog'),
+    // In the order of the pile, so each book keeps the cover it has on its own page.
+    getNotebooks(),
   ]);
+
+  const small = (image: string) => {
+    const copy = image.replace(/\.webp$/, '-640.webp');
+    return existsSync(path.join(process.cwd(), 'public', copy)) ? copy : image;
+  };
+  const note = (data: Record<string, unknown>, otherwise: string, shape: SearchItem['shape'] = 'print') =>
+    typeof data.image === 'string' ? { picture: small(data.image), shape: 'print' as const } : { picture: otherwise, shape };
+  const thumb = (id: string, image?: string) => (image ? { picture: `/projects/thumb/${id}-480.webp`, shape: 'print' as const } : {});
+  const roomPictures: Record<string, Partial<SearchItem>> = {
+    'room-now': { picture: '/images/now-bats-640.webp', shape: 'print' },
+    'room-coffee': { picture: '/images/coffee/discs/latte-art-bear-tulip-96.webp', shape: 'disc' },
+    'room-pokemon': { picture: '/images/cutouts/card-slowpoke-psyduck.webp', shape: 'card' },
+    'room-art': { picture: snoopyPhotos[0].thumbnail, shape: 'print' },
+    'room-projects': thumb(newestProject.id, newestProject.data.image),
+  };
 
   // Strictly public routes only.
   const rooms: SearchItem[] = [
@@ -40,11 +65,11 @@ export const GET: APIRoute = async () => {
     },
     {
       id: 'room-now',
-      title: 'Now',
+      title: 'What’s new',
       section: 'Room',
       href: '/now',
-      summary: 'What I’m up to lately, and what’s on my desk.',
-      keywords: 'now current status life updates blog field slips',
+      summary: 'The newest drawing, experiment and cards, and my old notes.',
+      keywords: 'now new latest whats new current status updates old notes blog field slips',
     },
     {
       id: 'room-coffee',
@@ -113,7 +138,7 @@ export const GET: APIRoute = async () => {
   ];
 
   const items: SearchItem[] = [
-    ...rooms,
+    ...rooms.map((room) => ({ ...room, ...roomPictures[room.id] })),
     ...projectEntries
       .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
       .map((p): SearchItem => ({
@@ -123,14 +148,16 @@ export const GET: APIRoute = async () => {
         href: `/projects/${p.id}/`,
         summary: p.data.summary,
         keywords: `${p.id} ${p.data.kind} ${(p.data as Record<string, unknown>).wing ?? ''} pip lab simulation interactive`,
+        ...thumb(p.id, p.data.image),
       })),
     ...nowEntries.map((n): SearchItem => ({
       id: `now-${n.id}`,
       title: n.data.title,
       section: 'Now',
       href: `/now/${n.id}`,
-      summary: [n.data.tag, n.data.location].filter(Boolean).join(' · ') || 'A note',
+      summary: [n.data.tag, n.data.location].filter(Boolean).join(' · ') || 'An old note',
       keywords: `${n.id} ${n.data.tag ?? ''} ${n.data.location ?? ''} now journal`,
+      ...(n.data.tag === 'coffee' ? note(n.data, '/images/coffee/discs/latte-heart-brown-cup-96.webp', 'disc') : n.data.image ? note(n.data, '') : {}),
     })),
     ...pokemonEntries.map((c): SearchItem => ({
       id: `pokemon-${c.id}`,
@@ -139,6 +166,7 @@ export const GET: APIRoute = async () => {
       href: `/pokemon/${c.id}`,
       summary: [c.data.set, c.data.grade].filter(Boolean).join(' · ') || 'A card story',
       keywords: `${c.id} ${c.data.set ?? ''} ${c.data.grade ?? ''} pokemon tcg card binder`,
+      ...note(c.data, `/images/cutouts/card-${['slowpoke-psyduck', 'pikachu'].find((name) => c.id.startsWith(name.split('-')[0])) ?? 'meowth'}.webp`, 'card'),
     })),
     ...artEntries.map((a): SearchItem => ({
       id: `art-${a.id}`,
@@ -147,16 +175,18 @@ export const GET: APIRoute = async () => {
       href: `/art/${a.id}`,
       summary: a.data.category,
       keywords: `${a.id} ${a.data.category} art drawing`,
+      ...note(a.data, snoopyPhotos[0].thumbnail),
     })),
     ...blogEntries
-      .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-      .map((b): SearchItem => ({
+      .map((b, index): SearchItem => ({
         id: `blog-${b.id}`,
         title: b.data.title,
         section: 'Archive',
         href: `/archive/blog/${b.id}`,
         summary: `Written in ${b.data.date.getUTCFullYear()}`,
         keywords: `${b.id} ${b.data.date.getUTCFullYear()} archive past blog essay`,
+        shape: 'book',
+        cover: coverColor(index),
       })),
   ];
 

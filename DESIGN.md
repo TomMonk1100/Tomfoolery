@@ -39,9 +39,13 @@ Each page keeps its place, so you learn your way around.
 | Homestead | Coffee, About |
 | Ranch | Pokémon, Projects (at night, with Pip's barn) |
 | Town, Walker Street | Art, Archive, the footer |
-| Lake, Hubbard Creek | Now, Tweets, page not found |
+| Lake, Hubbard Creek | What's new (`/now`), Tweets, page not found |
 | Drive-in | Moon Lander |
 | The Moon | The last stop on the homepage |
+
+What's new fills itself at build time (`src/lib/whats-new.ts`). Older written
+posts are past notes under it and on the Archive: nothing on the site waits to
+be typed.
 
 `src/data/places.ts` holds the measurements of each painting and
 `src/lib/place-style.ts` turns a title and a framing into CSS. A title is placed
@@ -131,7 +135,13 @@ goes under 14px. Sentence case everywhere. No small spaced-out capitals and no m
 
 Every place has something that answers: a mug that pours, cards that tilt, a dog
 that wags, a binder that turns. Movement is physical and short, and it comes from
-the thing itself (it turns, tips, opens), not from fading in on scroll.
+the thing itself (it turns, tips, opens), not from fading in on scroll. Cutouts
+may act as a page scrolls (`src/scripts/motion`, `motion-d`), and undo it on the
+way back.
+
+Four scribbled cats turn up as rare surprises: tongue out, one eye squinting,
+dancing with a straight face (`src/scripts/cats/draw.ts`). Keep them few, and
+draw new poses there rather than using anyone else's cat.
 
 - Buttons are at least 44px tall and look like signs that were bolted on.
 - Focus is a thick yellow outline (white on yellow).

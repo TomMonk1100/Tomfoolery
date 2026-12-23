@@ -69,6 +69,22 @@ export function drawShockwaves(
   });
 }
 
+/**
+ * Where a touchdown banner goes, in world units: above the ship, clear of it and
+ * under the instruments. On a screen too short for both, it stands beside the
+ * ship, toward the middle. `below`, `above` and `hud` are screen pixels.
+ */
+export function calloutSpot(v: {
+  shipX: number; shipTop: number; camX: number; camY: number; zoom: number; height: number;
+  below: number; above: number; hud: number;
+}): { x: number; y: number } {
+  const y = v.shipTop - (v.below + 8) / v.zoom;
+  const highest = v.camY + (v.hud + v.above - v.height / 2) / v.zoom;
+  if (y >= highest) return { x: v.shipX, y };
+  const toward = v.shipX > v.camX ? -1 : 1;
+  return { x: v.shipX + (toward * 170) / v.zoom, y: highest };
+}
+
 export function drawCallouts(
   ctx: CanvasRenderingContext2D,
   callouts: FloatingCallout[],

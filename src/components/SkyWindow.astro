@@ -219,8 +219,10 @@ const isStandalone = variant === 'standalone';
 <script>
   import { initAllSkyWindows } from '../scripts/sunroom/sky/ui-controller';
 
-  document.addEventListener('astro:page-load', initAllSkyWindows);
-  if (document.readyState !== 'loading') initAllSkyWindows();
+  // The homepage mounts its own window once the page has settled (scripts/home/day.ts).
+  const init = () => { if (document.querySelector('[data-sky-variant="standalone"]')) initAllSkyWindows(); };
+  document.addEventListener('astro:page-load', init);
+  if (document.readyState !== 'loading') init();
 </script>
 
 <style>
@@ -333,7 +335,7 @@ const isStandalone = variant === 'standalone';
   .sky-v2__notes-grid :global(.sky-v2__note-actions) { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.4rem; }
   .sky-v2__settings-grid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.6rem; }
   .sky-v2__field { display: grid; gap: 0.2rem; color: var(--sky-soft); font-size: 0.95rem; }
-  .sky-v2__field select { min-height: 2.75rem; padding: 0.2rem 0.7rem 0; color: #fff; background: #0E2C58; border: 2px solid var(--sky-line); border-radius: 0.5rem; font: 700 0.98rem/1 var(--font-sign); }
+  .sky-v2__field select { min-height: 2.75rem; padding: 0.2rem 0.7rem 0; color: #fff; background: #0E2C58; border: 2px solid var(--sky-line); border-radius: 0.5rem; font: 700 1rem/1 var(--font-sign); }
 
   /* ---- Words that come and go over the picture ---- */
   .sky-v2__hover-chip, .sky-v2__toast, .sky-v2__settle-overlay { position: absolute; z-index: 6; box-sizing: border-box; color: #fff; background: var(--sign-green); border-radius: 0.6rem; box-shadow: inset 0 0 0 0.13rem var(--sign-green), inset 0 0 0 0.24rem #fff, 0 0.4rem 1rem rgba(4, 6, 24, 0.4); font: 700 1rem/1.2 var(--font-sign); pointer-events: none; }
@@ -382,6 +384,10 @@ const isStandalone = variant === 'standalone';
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__dock { flex-wrap: wrap; gap: 0.5rem; }
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__places { order: -1; width: 100%; }
     .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__place { flex: 1 0 auto; }
+    /* Time and a small word about the weather on the left, one line each. */
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__now { flex: 1 1 0; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__time span { max-width: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .sky-v2:is(.is-expanded, .sky-v2--standalone) .sky-v2__actions { gap: 0.35rem; }
   }
   /* No room beside the green sign: the blue one hangs over it. */
   @media (max-width: 1100px) {

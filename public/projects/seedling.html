@@ -77,7 +77,7 @@
 
 <div class="wide pip-stage"><canvas id="pad"></canvas></div>
 <section class="wide turtle">
-  <h2>pick a drawing</h2>
+  <h2>Pick a drawing</h2>
   <div class="row" id="draws"></div>
   <p class="drawnote">Seven new words drive a turtle — <code>fwd</code>
   <code>turn</code> <code>penup</code> <code>pendown</code> <code>home</code>
@@ -90,17 +90,17 @@
 </section>
 <main style="margin-top:14px">
   <section>
-    <h2>editor</h2>
+    <h2>Your program</h2>
     <textarea id="src" spellcheck="false"></textarea>
     <div class="row">
-      <button class="primary" id="run">run ▸</button>
-      <button id="clear">clear</button>
+      <button class="primary" id="run">Run ▸</button>
+      <button id="clear">Clear</button>
     </div>
     <div class="row" id="examples"></div>
   </section>
   <section>
-    <h2>output</h2>
-    <pre id="out">— press run —</pre>
+    <h2>What it says</h2>
+    <pre id="out">Press Run</pre>
     <div id="stackline">stack: <b>[ ]</b></div>
   </section>
 </main>
@@ -108,7 +108,7 @@
 
 
 <section class="wide">
-  <h2>how it works</h2>
+  <h2>How the language works</h2>
   <div class="how">
     <div><h3>1 · everything is a stack</h3>
       <p>Numbers and strings push themselves. Words pop their inputs off
@@ -133,7 +133,7 @@
 </section>
 
 <section class="wide">
-  <h2>word reference</h2>
+  <h2>Word list</h2>
   <table id="wordtable">
     <tr><th>word</th><th>group</th><th>effect</th></tr>
   </table>
@@ -298,7 +298,7 @@ function run(src) {
   return { stack: st.stack, output: st.out, turtle: st.turtle };
 }
 
-// One-line word reference for the playground's explainer.
+// One-line Word list for the playground's explainer.
 const WORDS = [
   ['Arithmetic', '+', '( a b → a+b )'], ['Arithmetic', '-', '( a b → a-b )'],
   ['Arithmetic', '*', '( a b → a*b )'], ['Arithmetic', '/', '( a b → a/b )'],
@@ -345,7 +345,7 @@ function doRun() {
   try {
     const r = run(src.value);
     out.innerHTML = '';
-    out.textContent = r.output === '' ? '(no output)' : r.output.replace(/\n$/, '');
+    out.textContent = r.output === '' ? '(nothing to say)' : r.output.replace(/\n$/, '');
     stackline.innerHTML = 'stack: <b>' + fmtStack(r.stack)
       .replace(/&/g,'&amp;').replace(/</g,'&lt;') + '</b>';
     drawTurtle(r.turtle);
@@ -382,7 +382,7 @@ function drawTurtle(t) {
 }
 document.getElementById('run').addEventListener('click', doRun);
 document.getElementById('clear').addEventListener('click', () => {
-  src.value = ''; out.textContent = '— press run —';
+  src.value = ''; out.textContent = 'Press Run';
   stackline.innerHTML = 'stack: <b>[ ]</b>';
   drawTurtle({ segs: [] });
 });

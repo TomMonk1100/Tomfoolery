@@ -51,12 +51,12 @@ const { photos } = Astro.props;
 </section>
 
 <style is:global>
-  .in-hand { margin-top: clamp(5rem, 10vw, 9rem); padding-block: clamp(2.8rem, 6vw, 5rem); }
+  .in-hand { margin-top: clamp(4rem, 7vw, 6rem); padding-block: clamp(2.8rem, 6vw, 5rem); }
   .in-hand__lede { max-width: 34rem; margin: 0.7rem 0 0; color: #FFF1D2; font-size: 1.18rem; font-weight: 650; text-shadow: 0 1px 3px rgba(24, 6, 4, 0.8); }
   .in-hand__swipe { display: none; }
   @media (pointer: coarse) and (scripting: enabled) { .in-hand__swipe { display: inline; } }
   .in-hand.is-all .in-hand__swipe { display: none; }
-  .in-hand__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin-top: 1.4rem; }
+  .in-hand__bar { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; margin-top: 1.4rem; }
   .in-hand__bar[hidden], .in-hand__again[hidden] { display: none; }
   .in-hand__count { margin: 0 0 0 0.4rem; color: #FFF1D2; font-weight: 750; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px rgba(24, 6, 4, 0.8); }
   .in-hand__again { display: flex; justify-content: center; margin: 1.6rem 0 0; }
@@ -78,6 +78,12 @@ const { photos } = Astro.props;
   .in-hand li.is-dealt { animation: hand-deal 460ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards; animation-delay: calc(var(--n) * 45ms); }
   @keyframes hand-deal { from { opacity: 0; translate: 3rem -5rem; rotate: 16deg; scale: 1.12; } }
 
+  /* Phones hold a hand of six as two rows of three. */
+  @media (max-width: 639.98px) {
+    .in-hand__spread { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem 0.5rem; }
+    .in-hand .polaroid { padding: 0.3rem 0.3rem 0; }
+    .in-hand .polaroid figcaption { padding-block: 0.35rem; font-size: 0.875rem; overflow-wrap: anywhere; }
+  }
   @media (min-width: 640px) { .in-hand__spread { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem 1.4rem; } }
   @media (min-width: 900px) { .in-hand__spread { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
   @media (min-width: 900px) { .in-hand .polaroid { padding: 0.6rem 0.6rem 0; } }

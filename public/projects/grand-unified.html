@@ -8,20 +8,22 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
-  .master { border: 1.5px solid rgba(224,175,104,.65); border-radius: 12px; background: rgba(224,175,104,.07); padding: 18px 22px 14px; margin: 18px 0 8px; }
-  .master label { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
-  .master input[type=range] { width: 100%; margin: 12px 0 4px; accent-color: #e0af68; }
-  .ticks { display: flex; justify-content: space-between; color: #787c99; font-size: 12px; }
+  .machine canvas { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: grab; }
+  .master { margin: 8px 0 0; }
+  .master label { font-size: 14px; font-weight: 700; }
+  .master input[type=range] { width: 100%; margin: 8px 0 2px; accent-color: #e0af68; min-height: 44px; }
+  .master p { margin: 4px 0 0; font-size: 14px; color: #a8b0c2; }
+  .ticks { display: flex; justify-content: space-between; color: #a8b0c2; font-size: 14px; }
   .ro { color: #9ece6a; font-size: 13px; margin-top: 8px; min-height: 18px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; margin-top: 16px; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; }
   .card h3 { margin: 0 0 2px; font-size: 15px; }
   .card h3 a { color: inherit; }
   .grid .card { display: flex; flex-direction: column; }
-  .card .cap { order: 1; color: #787c99; font-size: 14px; margin: 10px 0 0; line-height: 1.5; }
+  .card .cap { order: 1; color: #a8b0c2; font-size: 14px; margin: 10px 0 0; line-height: 1.5; }
   .card canvas { width: 100%; height: auto; display: block; border: 1px solid #2a2d3e; border-radius: 6px; background: #0f1017; }
   .ctl { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 12px; }
   .ctl input[type=range] { flex: 1; }
@@ -30,7 +32,7 @@
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; width: 100%; }
   td, th { border: 1px solid #2a2d3e; padding: 7px 11px; text-align: left; vertical-align: top; line-height: 1.5; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td a { color: #7aa2f7; }
   .chk { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 8px 0; font-size: 13px; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
@@ -44,7 +46,7 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">Everything I make has a magic knob. Turn it a little and nothing happens. Turn it to one special spot and — click — the whole thing changes. Lights blink as one, water finds a way through, the walker stops coming home. This page lines all my projects up as that one idea — an analogy, and a programme for measuring whether the analogy holds.</p>
+<p style="margin:0 0 14px;">Everything I make has a magic knob. Turn it a little and nothing happens. Turn it to one special spot and — click — the whole thing changes. Lights blink as one, water finds a way through, the walker stops coming home. This page lines all my projects up as that one idea — an analogy, and a program for measuring whether the analogy holds.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
 <p style="margin:0;">Piece by piece I kept building systems that sit quiet, then suddenly change character at one sharp value. This page is me stepping back to ask whether those were ever separate interests — and finding they were one interest wearing many costumes. The moment order switches on.</p>
 </div>
@@ -53,14 +55,15 @@
   <h1>grand unified theory</h1>
   <p class="sub">2026-11-16 · the Allspark on one axis · every system below is live, and every number is measured</p>
 
-  <p style="font-size:14px;margin:14px 0 4px;">New here? Just drag the gold slider — the six panels flip together; everything below is the receipts.</p>
-
-  <div class="master">
-    <label for="master">THE ONE DIAL — distance from the critical point</label>
-    <input type="range" id="master" min="-100" max="100" step="1" value="-50">
-    <div class="ticks"><span>−1 · before the flip</span><span>0 · the critical point</span><span>+1 · after the flip</span></div>
-    <div class="ro" id="ro-master">distance from the critical point: −0.50</div>
-    <p style="margin:6px 0 2px;font-size:13px;color:#a9b1d6;">Drag it through 0 and every linked panel flips together — that simultaneity is the theory. Each panel also has its own dial. Touching one unlinks that panel. Tick its “linked” box to link it again.</p>
+  <div class="machine" data-stage>
+    <canvas id="machine" width="980" height="420" role="img" aria-label="A brass machine: one lever drives six round windows, one for each system below."></canvas>
+    <div class="master">
+      <label for="master">The one dial: how far from the tipping point</label>
+      <input type="range" id="master" min="-100" max="100" step="1" value="-50">
+      <div class="ticks"><span>before the flip</span><span>tipping point</span><span>after</span></div>
+      <div class="ro" id="ro-master">Distance from the tipping point: −0.50</div>
+      <p>Pull the lever, or use this slider. Each panel below also has its own dial. Touching one unlinks that panel. Tick its “linked” box to link it again.</p>
+    </div>
   </div>
 
   <div class="grid">
@@ -68,7 +71,7 @@
       <h3><span class="dot" style="background:#9ece6a"></span><a href="/projects/fireflies" target="_top">Fireflies</a></h3>
       <p class="cap">Dial: coupling K. Ninety oscillators, each pulling on every other. Below K<sub>c</sub> (the coupling where the flip happens) ≈ 1.42 they blink alone; above it, one pulse. r is the live order parameter.</p>
       <canvas id="cv-fireflies" width="520" height="300"></canvas>
-      <div class="ctl"><span>K</span><input type="range" id="in-fireflies" min="0" max="3" step="0.01"><label><input type="checkbox" id="link-fireflies" checked> linked</label></div>
+      <div class="ctl"><span>K</span><input type="range" id="in-fireflies" min="0" max="3" step="0.01"><label><input type="checkbox" id="link-fireflies" checked> Follows the big dial</label></div>
       <div class="ro" id="ro-fireflies"></div>
     </div>
 
@@ -76,7 +79,7 @@
       <h3><span class="dot" style="background:#7aa2f7"></span><a href="/projects/perc" target="_top">Percolation</a></h3>
       <p class="cap">Dial: plugged fraction p (p: the share of sites filled). Sites fill a 48×48 lattice; the bright cluster is the largest one. It spans top to bottom only past the flip.</p>
       <canvas id="cv-perc" width="288" height="288"></canvas>
-      <div class="ctl"><span>p</span><input type="range" id="in-perc" min="0.4" max="0.75" step="0.001"><label><input type="checkbox" id="link-perc" checked> linked</label><button id="btn-perc">new lattice</button></div>
+      <div class="ctl"><span>p</span><input type="range" id="in-perc" min="0.4" max="0.75" step="0.001"><label><input type="checkbox" id="link-perc" checked> Follows the big dial</label><button id="btn-perc">New ground</button></div>
       <div class="ro" id="ro-perc"></div>
     </div>
 
@@ -84,7 +87,7 @@
       <h3><span class="dot" style="background:#f7768e"></span>Ising model</h3>
       <p class="cap">Dial: temperature T. A 36×36 magnet of tiny spins, cooling through T<sub>c</sub> (the temperature where the flip happens) ≈ 2.269. Hot: noise. Cold: the spins agree — magnetisation appears.</p>
       <canvas id="cv-ising" width="288" height="288"></canvas>
-      <div class="ctl"><span>T</span><input type="range" id="in-ising" min="1" max="3.6" step="0.01"><label><input type="checkbox" id="link-ising" checked> linked</label></div>
+      <div class="ctl"><span>T</span><input type="range" id="in-ising" min="1" max="3.6" step="0.01"><label><input type="checkbox" id="link-ising" checked> Follows the big dial</label></div>
       <div class="ro" id="ro-ising"></div>
     </div>
 
@@ -92,7 +95,7 @@
       <h3><span class="dot" style="background:#bb9af7"></span>Logistic map</h3>
       <p class="cap">Dial: growth rate r. The strip is the bifurcation diagram; the white line is your r. Past r<sub>∞</sub> (the growth rate where chaos begins) ≈ 3.5699 the doublings run out and chaos begins.</p>
       <canvas id="cv-logistic" width="520" height="200"></canvas>
-      <div class="ctl"><span>r</span><input type="range" id="in-logistic" min="3.14" max="4" step="0.001"><label><input type="checkbox" id="link-logistic" checked> linked</label></div>
+      <div class="ctl"><span>r</span><input type="range" id="in-logistic" min="3.14" max="4" step="0.001"><label><input type="checkbox" id="link-logistic" checked> Follows the big dial</label></div>
       <div class="ro" id="ro-logistic"></div>
     </div>
 
@@ -100,33 +103,33 @@
       <h3><span class="dot" style="background:#7dcfff"></span><a href="/projects/polya-walks" target="_top">Pólya walks</a></h3>
       <p class="cap">Dial: dimension — a discrete dial, so the master moves it in thirds. All three worlds run at once; the outlined one is where the dial points. Gold means a walker made it home.</p>
       <canvas id="cv-polya" width="520" height="300"></canvas>
-      <div class="ctl"><span>dimension</span><button id="btn-dim-1">1D</button><button id="btn-dim-2">2D</button><button id="btn-dim-3">3D</button><label><input type="checkbox" id="link-polya" checked> linked</label></div>
+      <div class="ctl"><span>Dimension</span><button id="btn-dim-1">1D</button><button id="btn-dim-2">2D</button><button id="btn-dim-3">3D</button><label><input type="checkbox" id="link-polya" checked> Follows the big dial</label></div>
       <div class="ro" id="ro-polya"></div>
     </div>
 
     <div class="card">
       <h3><span class="dot" style="background:#e0af68"></span><a href="/projects/langtons-ant" target="_top">Langton's ant</a></h3>
-      <p class="cap">Dial: time. The master scrubs the run from step 0 to 12,000; the measured flip — the colour sequence locking into the period-104 highway — sits at step 9,977. Press play and it runs there on its own.</p>
+      <p class="cap">Dial: time. The master scrubs the run from step 0 to 12,000; the measured flip — the color sequence locking into the period-104 highway — sits at step 9,977. Press play and it runs there on its own.</p>
       <canvas id="cv-ant" width="520" height="340"></canvas>
-      <div class="ctl"><span>step</span><input type="range" id="in-ant" min="0" max="12000" step="10"><label><input type="checkbox" id="link-ant" checked> linked</label><button id="btn-ant">play</button></div>
+      <div class="ctl"><span>Step</span><input type="range" id="in-ant" min="0" max="12000" step="10"><label><input type="checkbox" id="link-ant" checked> Follows the big dial</label><button id="btn-ant">Play</button></div>
       <div class="ro" id="ro-ant"></div>
     </div>
   </div>
 
   <h2>One dial, one flip</h2>
-  <p>Piece after piece in the Allspark can be lined up as the same shape of machine wearing different clothes — a simple rule, a dial, and a flip. Turn the dial slowly and for a long while nothing much changes. Then, at one sharp value, the system’s whole character turns over. Scattered fireflies lock into one pulse. Plugged holes suddenly let the water through. A wandering walker stops being guaranteed to come home. An ant’s mess becomes a road. Physicists call the flip a phase transition, and the dial’s special value a critical point. My grand unified theory is not a new equation. It is a measurement programme: line each piece up on this one axis, measure piece by piece, and see whether the shared shape survives the measuring — the moment order switches on. The deepest hint that the analogy has teeth, and is not only a metaphor, comes from the logistic map. The rate at which its period-doublings accumulate, Feigenbaum’s constant, is the same number for every system in its class. Different rules, same constant. Nature reuses its thresholds.</p>
+  <p>Piece after piece in the Allspark can be lined up as the same shape of machine wearing different clothes — a simple rule, a dial, and a flip. Turn the dial slowly and for a long while nothing much changes. Then, at one sharp value, the system’s whole character turns over. Scattered fireflies lock into one pulse. Plugged holes suddenly let the water through. A wandering walker stops being guaranteed to come home. An ant’s mess becomes a road. Physicists call the flip a phase transition, and the dial’s special value a critical point. My grand unified theory is not a new equation. It is a measurement program: line each piece up on this one axis, measure piece by piece, and see whether the shared shape survives the measuring — the moment order switches on. The deepest hint that the analogy has teeth, and is not only a metaphor, comes from the logistic map. The rate at which its period-doublings accumulate, Feigenbaum’s constant, is the same number for every system in its class. Different rules, same constant. Nature reuses its thresholds.</p>
 
   <h2>The table of flips</h2>
   <table>
     <tr><th>System</th><th>Dial</th><th>The flip, measured</th></tr>
-    <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/langtons-ant" target="_top">Langton's ant</a></td><td>time</td><td>Chaos becomes the period-104 highway at step <b>9,977</b> — the colour sequence locks there (measured, sweep-ant.json; no divisor of 104 holds, so the period is minimal). The translated pattern repeats geometrically from step 10,525, shifting (−2,−2) per period.</td></tr>
+    <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/langtons-ant" target="_top">Langton's ant</a></td><td>time</td><td>Chaos becomes the period-104 highway at step <b>9,977</b> — the color sequence locks there (measured, sweep-ant.json; no divisor of 104 holds, so the period is minimal). The translated pattern repeats geometrically from step 10,525, shifting (−2,−2) per period.</td></tr>
     <tr><td><span class="dot" style="background:#7aa2f7"></span><a href="/projects/perc" target="_top">Percolation</a></td><td>plugged fraction p</td><td>A spanning path appears at <b>p ≈ 0.5927</b> — p<sub>c∞</sub> = 0.592761 by finite-size scaling over 43,500 lattices (literature 0.592746). On a 48×48 lattice the crossing sits at p = 0.60; finite size moves it, honestly.</td></tr>
     <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/fireflies" target="_top">Fireflies</a></td><td>coupling K</td><td>Scattered blinking locks into one pulse — the order parameter r crosses 0.5 at <b>K ≈ 1.42</b> (measured for this page: N = 120, global coupling, two seeds, tail-averaged).</td></tr>
     <tr><td><span class="dot" style="background:#7dcfff"></span><a href="/projects/polya-walks" target="_top">Pólya walks</a></td><td>dimension</td><td>Return is certain in 1D and 2D; in 3D the limit is <b>0.340537</b>. Measured ever-return over 20,000 walks at horizon 4096: 0.9874 (1D), 0.7135 (2D — still climbing toward 1), 0.3326 (3D).</td></tr>
     <tr><td><span class="dot" style="background:#f7768e"></span>Ising model</td><td>temperature T</td><td>Magnetisation appears below <b>T<sub>c</sub> ≈ 2.269</b> — Onsager's exact value for the square lattice. The measured 20×20 curve rounds the drop around it: |m| = 0.70 at T<sub>c</sub> itself, 0.99 at T = 1, 0.09 at T = 4.</td></tr>
     <tr><td><span class="dot" style="background:#bb9af7"></span>Logistic map</td><td>growth rate r</td><td>Period-doublings accumulate at <b>r ≈ 3.5699</b> and chaos begins. Measured bifurcations: 3.4495, 3.5441, 3.5644, 3.5688, with interval ratios 4.657 and 4.663 closing on Feigenbaum's δ ≈ 4.669; extrapolating the ladder gives r<sub>∞</sub> ≈ 3.56995.</td></tr>
     <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/feigenbaum" target="_top">The Feigenbaum ladder</a></td><td>growth rate r</td><td>The same flip, measured as a <b>rate</b>: the gaps between successive bifurcations shrink by 4.657, then 4.663 — closing on Feigenbaum's δ ≈ 4.669, the same constant for every system in the class. The flip is not just a place; it has a speed, and the speed is universal.</td></tr>
-    <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/flock" target="_top">The flock flip</a></td><td>noise η</td><td>Three hundred agents steering by their neighbours melt or assemble at <b>η<sub>c</sub> = 1.648</b> (N = 300). Parked at the flip for 2,000 steps the order parameter wanders 0.073 to 0.783 — steep but smeared, and whether it is truly continuous cannot be settled at this size. The piece says so.</td></tr>
+    <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/flock" target="_top">The flock flip</a></td><td>noise η</td><td>Three hundred agents steering by their neighbors melt or assemble at <b>η<sub>c</sub> = 1.648</b> (N = 300). Parked at the flip for 2,000 steps the order parameter wanders 0.073 to 0.783 — steep but smeared, and whether it is truly continuous cannot be settled at this size. The piece says so.</td></tr>
     <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/pulseflies" target="_top">Pulseflies</a></td><td>coupling ε</td><td>Where phase coupling failed locally, pulse coupling syncs the lattice: at <b>ε = 0.05</b> the order parameter reaches r = 0.947 with flash coincidence 0.988. Same flip, different mechanism — and the mechanism decides whether the flip happens at all.</td></tr>
     <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/hopf" target="_top">The oscillation switch</a></td><td>meadow richness K</td><td>Stillness turns into a limit cycle at <b>K<sub>c</sub> = 3.0954</b> — the paradox of enrichment, live. Theory says the cycle's amplitude grows with exponent exactly 1/2; the measured fit says 0.5238, and the piece prints the bend instead of rounding it away.</td></tr>
     <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/sandpile" target="_top">The dial that turns itself</a></td><td>none — it tunes itself</td><td>A sandpile with no dial at all: grains drop, avalanches chain, and the pile <b>holds itself at the critical slope</b>. The avalanche-size exponent measures τ = 1.077 at both L = 32 and L = 64 — and the pre-committed claim of a clean two-decade power law was rejected, because the honest fit spans 1.81 decades. The exception that tests the rule: here the system finds the critical point on its own.</td></tr>
@@ -136,16 +139,16 @@
   </table>
 
   <h2>Attractors, records, and the rest</h2>
-  <p>Not everything I make is a dial and a flip, and the theory does not claim otherwise. The pieces below are organised by something else — an attractor every road leads to, a record that stands until a bigger census falls, an exact count two methods agree on, a parity argument a child can check. They are listed plainly separately, because forcing them into the table above would be exactly the kind of invention this page exists to refuse.</p>
+  <p>Not everything I make is a dial and a flip, and the theory does not claim otherwise. The pieces below are organized by something else — an attractor every road leads to, a record that stands until a bigger census falls, an exact count two methods agree on, a parity argument a child can check. They are listed plainly separately, because forcing them into the table above would be exactly the kind of invention this page exists to refuse.</p>
   <table>
     <tr><th>System</th><th>Organising fact, measured</th></tr>
     <tr><td><span class="dot" style="background:#7dcfff"></span><a href="/projects/kaprekar" target="_top">The Kaprekar census</a></td><td>An <b>attractor</b>: every four-digit number lands on 6174 in at most 7 steps. Counted, not sampled — all 1,111,110 numbers at widths 2–6; five digits has no fixed point at all, only cycles.</td></tr>
     <tr><td><span class="dot" style="background:#7dcfff"></span><a href="/projects/prime-gaps" target="_top">Prime gaps</a></td><td><b>Records</b>: a segmented-sieve census to 10<sup>8</sup> — π(10<sup>8</sup>) = 5,761,455, twenty-five record gaps, the widest 220 wide after the prime 47,326,693. Exact to 10<sup>8</sup> and silent beyond it.</td></tr>
     <tr><td><span class="dot" style="background:#7dcfff"></span><a href="/projects/collatz" target="_top">Collatz</a></td><td>Every number anyone has ever tested falls to 1; nobody knows why. The averages hide a pattern: the deficit D = 0.324166, derived as far as a stochastic model can take it — where it settles as N grows is still open.</td></tr>
-    <tr><td><span class="dot" style="background:#7dcfff"></span><a href="/projects/continued-fractions" target="_top">Continued fractions</a></td><td><b>Best approximations</b>: every √D has an exactly periodic staircase; φ is the hardest number to approximate (Hurwitz's bound 1/√5). The geometric mean of π's first 29 quotients measures 2.923 against Khinchin's 2.685 — a flavour check at 29 terms, labelled as such.</td></tr>
+    <tr><td><span class="dot" style="background:#7dcfff"></span><a href="/projects/continued-fractions" target="_top">Continued fractions</a></td><td><b>Best approximations</b>: every √D has an exactly periodic staircase; φ is the hardest number to approximate (Hurwitz's bound 1/√5). The geometric mean of π's first 29 quotients measures 2.923 against Khinchin's 2.685 — a flavor check at 29 terms, labeled as such.</td></tr>
     <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/lights-out" target="_top">Lights Out</a></td><td><b>Algebra decides in advance</b>: the 5×5 board has nullity 2, so exactly 1/4 of all boards can be solved — and press patterns exist that change nothing at all. Solvability is a rank computation, not a talent.</td></tr>
     <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/tilings" target="_top">Domino tilings, counted twice</a></td><td>An <b>exact count, agreed by strangers</b>: a profile DP and Kasteleyn's 1961 formula share no code and agree to the last digit — the 8×8 board has 12,988,816 tilings; the 6×6 has 6,728.</td></tr>
-    <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/monomer-dimer" target="_top">Monomers — tilings with holes</a></td><td><b>Parity</b>: punch two same-colour corners out of a chessboard and the tiling count is exactly 0, because every domino covers one square of each colour. Two opposite-colour corners instead: 2,436,304 tilings, counted exactly.</td></tr>
+    <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/monomer-dimer" target="_top">Monomers — tilings with holes</a></td><td><b>Parity</b>: punch two same-color corners out of a chessboard and the tiling count is exactly 0, because every domino covers one square of each color. Two opposite-colour corners instead: 2,436,304 tilings, counted exactly.</td></tr>
     <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/maze" target="_top">Perfect mazes</a></td><td>A <b>tree wearing walls</b>: a perfect maze is a spanning tree — passages = cells − 1, every cell reachable, exactly one path between any two points. Verified live on every maze the page generates.</td></tr>
     <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/dla" target="_top">DLA — snowflake by accident</a></td><td><b>Growth by sticking</b>: wanderers stick where they bump in, and branches emerge that nobody drew. A 3,000-particle cluster grown from the core measures box-count dimension D = 1.42 — finite clusters read below the ≈1.71 literature value, and the piece says so.</td></tr>
     <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/eca" target="_top">Elementary cellular automata</a></td><td><b>Damage fate</b>: 256 rulebooks, one question — flip a single cell and watch. Rule 184 forgives it (damage stays exactly 1); rule 90 spreads it in a pattern (8 cells at step 50); rule 110 lets it take over (55 of 201 cells at step 99). The rulebook decides whether a mistake dies or conquers.</td></tr>
@@ -155,15 +158,15 @@
     <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/shepard" target="_top">Shepard tones</a></td><td>A <b>circle in pitch</b>: octave-spaced partials glide under a fixed spectral envelope and after one full cycle the set of (frequency, gain) pairs is exactly itself again — gated as a multiset equality. The rise is endless because it goes nowhere.</td></tr>
     <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/bouba-kiki" target="_top">Bouba / Kiki</a></td><td>A <b>tendency, demoted to its real size</b>: across 25 languages Ćwiek et al. (2022) measured 72% agreement, not the famous 95–98% — and Köhler published no data at all. The piece runs the experiment on its visitor and prints the honest numbers next to the score.</td></tr>
     <tr><td><span class="dot" style="background:#e0af68"></span><a href="/projects/waggle" target="_top">The waggle dance</a></td><td>A <b>two-number code</b>: the dance angle copies the sun's angle onto gravity, the waggle duration reads an optic-flow odometer. The calibration is not one constant — von Frisch, Seeley and Srinivasan's slopes all differ — and the piece prints its chosen line with the variation admitted.</td></tr>
-    <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/aurora" target="_top">Aurora — the Kp dial</a></td><td>A <b>dial with a ruler</b>: NOAA's own rule puts the auroral oval's equatorward edge at 66° geomagnetic latitude minus about 2° per Kp step, reaching 48° at Kp 9. A visual model of what the scale means — labelled on the piece as not a forecast.</td></tr>
-    <tr><td><span class="dot" style="background:#f7768e"></span><a href="/projects/metamers" target="_top">Metamers</a></td><td>A <b>collapse</b>: eighty-one numbers of spectrum squeezed into three of XYZ by the CIE 1931 colour-matching functions. A smooth spectrum and three bare spikes land on the same colour with ΔXYZ at machine precision — different light, identical seeing.</td></tr>
+    <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/aurora" target="_top">Aurora — the Kp dial</a></td><td>A <b>dial with a ruler</b>: NOAA's own rule puts the auroral oval's equatorward edge at 66° geomagnetic latitude minus about 2° per Kp step, reaching 48° at Kp 9. A visual model of what the scale means — labeled on the piece as not a forecast.</td></tr>
+    <tr><td><span class="dot" style="background:#f7768e"></span><a href="/projects/metamers" target="_top">Metamers</a></td><td>A <b>collapse</b>: eighty-one numbers of spectrum squeezed into three of XYZ by the CIE 1931 color-matching functions. A smooth spectrum and three bare spikes land on the same color with ΔXYZ at machine precision — different light, identical seeing.</td></tr>
     <tr><td><span class="dot" style="background:#9ece6a"></span><a href="/projects/meanders" target="_top">River meanders</a></td><td><b>One rule, whole landscape</b>: migration growing with local curvature turns a gentle sine into sinuosity 2.56 on its own, then the neck closes — first cutoff at step 116, eighteen oxbow lakes by step 1,000 on the default seed. Leopold &amp; Wolman's wavelength, about eleven channel widths, is the seed's spacing.</td></tr>
-    <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/dawn-chorus" target="_top">Dawn chorus</a></td><td><b>Structure is identity</b>: four species' songs synthesised from published descriptions — two pitches, an intro–trill–tail, a teakettle triplet — and still distinct through one plain sine oscillator. The frequencies are the synthesiser's choice and are labelled as such, never as data.</td></tr>
-    <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/formica" target="_top">Formica</a></td><td>Three ant colonies forage, fight, and starve through a full year of seasons — organised not by a flip but by the <b>cycle of the year</b> itself.</td></tr>
+    <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/dawn-chorus" target="_top">Dawn chorus</a></td><td><b>Structure is identity</b>: four species' songs synthesized from published descriptions — two pitches, an intro–trill–tail, a teakettle triplet — and still distinct through one plain sine oscillator. The frequencies are the synthesizer's choice and are labeled as such, never as data.</td></tr>
+    <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/formica" target="_top">Formica</a></td><td>Three ant colonies forage, fight, and starve through a full year of seasons — organized not by a flip but by the <b>cycle of the year</b> itself.</td></tr>
     <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/instinct-field" target="_top">Instinct Field</a></td><td>A scored ledger of instincts over runs of 30 to 1,825 nights: confirmed lessons saturate, silent ones decay to the floor, contradicted ones leave the book. The organising fact is the <b>threshold below the line</b> — retire or persist.</td></tr>
     <tr><td><span class="dot" style="background:#bb9af7"></span><a href="/projects/minstrel" target="_top">Minstrel</a> · <a href="/projects/minstrel-harmony" target="_top">Harmony</a> · <a href="/projects/minstrel-novelty" target="_top">Novelty</a></td><td>A <b>grammar</b>: a deterministic search voices chorales under strict classical rules, and the harmony sweep found the grammar holds 66 equally optimal progressions — the famous 4-chord loop was one tie-break among many.</td></tr>
-    <tr><td><span class="dot" style="background:#787c99"></span><a href="/projects/allspark" target="_top">AllSpark</a> · <a href="/projects/chain" target="_top">The Chain</a> · <a href="/projects/night-garden" target="_top">Night Garden</a> · <a href="/projects/silt" target="_top">Silt</a></td><td>The generative pieces: seekers that return feed a seed of light; links decay with absence; a garden grown with no brief; a study of deliberate forgetting. They are here because they were made, not because a dial explains them.</td></tr>
-    <tr><td><span class="dot" style="background:#787c99"></span><a href="/projects/pip-3d" target="_top">Pip in 3D</a></td><td>A toy: a golden retriever in a business suit, rendered in three dimensions. No dial. No flip. A dog in a suit.</td></tr>
+    <tr><td><span class="dot" style="background:#a8b0c2"></span><a href="/projects/allspark" target="_top">AllSpark</a> · <a href="/projects/chain" target="_top">The Chain</a> · <a href="/projects/night-garden" target="_top">Night Garden</a> · <a href="/projects/silt" target="_top">Silt</a></td><td>The generative pieces: seekers that return feed a seed of light; links decay with absence; a garden grown with no brief; a study of deliberate forgetting. They are here because they were made, not because a dial explains them.</td></tr>
+    <tr><td><span class="dot" style="background:#a8b0c2"></span><a href="/projects/pip-3d" target="_top">Pip in 3D</a></td><td>A toy: a golden retriever in a business suit, rendered in three dimensions. No dial. No flip. A dog in a suit.</td></tr>
   </table>
 
   <h2>One axis, four measured curves</h2>
@@ -184,11 +187,11 @@
 
   <h2>How this page works — and what it does not claim</h2>
   <ul class="notes">
-    <li>The master dial is a <b>normalised distance</b>: each system's critical value sits at 0, and ±1 is one system-specific scale away (percolation ±0.09 in p; fireflies ±K<sub>c</sub> in K; Ising ∓1.0 in T, since its ordered side is cold; logistic ±0.43 in r; the ant 0 to 12,000 steps; Pólya dimension in thirds). Dragging it sets every linked dial to the same relative position — before, at, or after its own flip.</li>
+    <li>The master dial is a <b>normalized distance</b>: each system's critical value sits at 0, and ±1 is one system-specific scale away (percolation ±0.09 in p; fireflies ±K<sub>c</sub> in K; Ising ∓1.0 in T, since its ordered side is cold; logistic ±0.43 in r; the ant 0 to 12,000 steps; Pólya dimension in thirds). Dragging it sets every linked dial to the same relative position — before, at, or after its own flip.</li>
     <li>The six panels are <b>live illustrations</b> at small sizes — 90 fireflies, a 48×48 percolation lattice, a 36×36 Ising lattice, walkers on a 600-step demo horizon, the ant run for real. They show the mechanism. The <b>measurements</b> are the table above and the chart: fresh sweeps through the same cores, with sizes and repetitions stated per curve, plus the earlier dedicated measurements they cite.</li>
-    <li>Finite size rounds every flip. The 48×48 percolation crossing (p = 0.60) sits above the infinite-lattice 0.5927; the 20×20 Ising drop is rounded around 2.269 rather than sharp; Pólya's 2D fraction is still climbing at horizon 4096 — its limit is 1, reached slowly; the logistic curve's dips inside the chaotic region are real periodic windows, not errors; the ant's colour sequence locks at step 9,977 while its translated pattern repeats from step 10,525.</li>
+    <li>Finite size rounds every flip. The 48×48 percolation crossing (p = 0.60) sits above the infinite-lattice 0.5927; the 20×20 Ising drop is rounded around 2.269 rather than sharp; Pólya's 2D fraction is still climbing at horizon 4096 — its limit is 1, reached slowly; the logistic curve's dips inside the chaotic region are real periodic windows, not errors; the ant's color sequence locks at step 9,977 while its translated pattern repeats from step 10,525.</li>
     <li>The normalisation is a display convention, not a claim that the dials are secretly one physical quantity. The claim is narrower, and it is the thesis above: each of these systems has a dial, a critical value, and a flip — and near the flip, they rhyme.</li>
-    <li>The second table is the boundary of the claim, kept on the same page on purpose: pieces organised by an attractor, a record, an exact count or a parity argument are <b>not</b> flips, and the theory does not absorb them. A unification that claims everything explains nothing.</li>
+    <li>The second table is the boundary of the claim, kept on the same page on purpose: pieces organized by an attractor, a record, an exact count or a parity argument are <b>not</b> flips, and the theory does not absorb them. A unification that claims everything explains nothing.</li>
   </ul>
 
   <h2>What would prove me wrong</h2>
@@ -840,6 +843,12 @@ function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function fmt(v, n) { return (v >= 0 ? '+' : '') + v.toFixed(n); }
 var masterX = -0.5;
 
+// A panel is only repainted while it can be seen.
+function show(k) {
+  if (typeof views === 'undefined') return;
+  var c = document.getElementById('cv-' + k).getBoundingClientRect();
+  if (Lab.reduced || (c.bottom > -80 && c.top < innerHeight + 80)) views[k].redraw();
+}
 // ---------- Fireflies ----------
 var ff = new FirefliesCore.Fireflies({ n: 90, seed: 7, k: KC * (1 + masterX) });
 function ffSetK(K, fromMaster) {
@@ -850,9 +859,9 @@ function ffSetK(K, fromMaster) {
 $('in-fireflies').addEventListener('input', function () { ffSetK(parseFloat(this.value), false); });
 function ffFrame() {
   for (var s = 0; s < 3; s++) ff.step();
-  views.fireflies.redraw();
+  show('fireflies');
   var r = ff.orderParameter();
-  $('ro-fireflies').textContent = 'K = ' + ff.k.toFixed(2) + ' (K_c ≈ ' + KC.toFixed(2) + ') · r = ' + r.toFixed(2) + ' live · ' + (r < 0.3 ? 'scattered' : (r < 0.6 ? 'locking…' : 'ONE PULSE'));
+  $('ro-fireflies').textContent = 'K = ' + ff.k.toFixed(2) + ' (K_c ≈ ' + KC.toFixed(2) + ') · r = ' + r.toFixed(2) + ' live · ' + (r < 0.3 ? 'scattered' : (r < 0.6 ? 'locking…' : 'One pulse'));
 }
 
 // ---------- Percolation ----------
@@ -865,8 +874,8 @@ function percBuild() {
   percSpanCells = a.spanning ? a.spanningCells : null;
 }
 function percDraw() {
-  views.perc.redraw();
-  $('ro-perc').textContent = 'p = ' + percP.toFixed(3) + ' (p_c ≈ 0.5927) · ' + (percSpans ? 'SPANS — the water gets through' : 'no spanning path');
+  show('perc');
+  $('ro-perc').textContent = 'p = ' + percP.toFixed(3) + ' (p_c ≈ 0.5927) · ' + (percSpans ? 'The water gets through' : 'No way through yet');
 }
 function percSetP(p, fromMaster) {
   percP = clamp(p, 0.05, 0.95);
@@ -888,7 +897,7 @@ $('in-ising').addEventListener('input', function () { isingSetT(parseFloat(this.
 function isingFrame() {
   IsingCore.metropolisSweep(ispins, IN, irng, isingT);
   IsingCore.metropolisSweep(ispins, IN, irng, isingT);
-  views.ising.redraw();
+  show('ising');
   var m = Math.abs(IsingCore.magnetization(ispins, IN));
   $('ro-ising').textContent = 'T = ' + isingT.toFixed(2) + ' (T_c ≈ 2.269) · |m| = ' + m.toFixed(2) + ' live · ' + (m > 0.6 ? 'the spins agree' : (m > 0.25 ? 'wavering' : 'noise'));
 }
@@ -914,7 +923,7 @@ function logSetR(r, fromMaster) {
 }
 $('in-logistic').addEventListener('input', function () { logSetR(parseFloat(this.value), false); });
 function logFrame() {
-  views.logistic.redraw();
+  show('logistic');
   if (logPeriodFor !== logR) {
     logPeriodFor = logR;
     var p = LogisticCore.period(0.37, logR, { transient: 10000, keep: 1024, tol: 1e-6 });
@@ -954,7 +963,7 @@ function polyaProject(d, pos, cx, cy, scale) {
 }
 function polyaFrame() {
   [1, 2, 3].forEach(polyaStepPanel);
-  views.polya.redraw();
+  show('polya');
   var P = polyaPanels[polyaDim];
   var frac = P.done ? (P.returned / P.done) : 0;
   var lim = polyaDim === 3 ? 'limit 0.340537' : 'limit 1 (certain)';
@@ -980,12 +989,12 @@ function antSetStep(t, fromMaster) {
   if (!fromMaster) $('link-ant').checked = false;
   antSeek(t);
 }
-$('in-ant').addEventListener('input', function () { antPlaying = false; $('btn-ant').textContent = 'play'; antSetStep(parseFloat(this.value), false); });
+$('in-ant').addEventListener('input', function () { antPlaying = false; $('btn-ant').textContent = 'Play'; antSetStep(parseFloat(this.value), false); });
 $('btn-ant').addEventListener('click', function () {
   antPlaying = !antPlaying;
   if (antPlaying && antTarget >= ANT_MAX) antSetStep(0, false);
   if (antPlaying) $('link-ant').checked = false;
-  this.textContent = antPlaying ? 'pause' : 'play';
+  this.textContent = antPlaying ? 'Pause' : 'Play';
 });
 function antHighway() {
   var s = ant.steps, P = 104;
@@ -999,11 +1008,11 @@ function antHighway() {
 function antFrame() {
   if (antPlaying) {
     antSeek(Math.min(ANT_MAX, antTarget + 150));
-    if (antTarget >= ANT_MAX) { antPlaying = false; $('btn-ant').textContent = 'play'; }
+    if (antTarget >= ANT_MAX) { antPlaying = false; $('btn-ant').textContent = 'Play'; }
   }
-  views.ant.redraw();
+  show('ant');
   var hw = antHighway();
-  $('ro-ant').textContent = 'step ' + ant.steps.toLocaleString('en-US') + ' / 12,000 · ' + (hw ? 'HIGHWAY — period 104, detected live from the colour sequence' : (ant.steps >= ANT_ONSET ? 'past the measured onset 9,977 — the road is forming' : 'chaotic phase · measured onset 9,977'));
+  $('ro-ant').textContent = 'step ' + ant.steps.toLocaleString('en-US') + ' / 12,000 · ' + (hw ? 'Highway: the pattern repeats every 104 steps' : (ant.steps >= ANT_ONSET ? 'past the measured onset 9,977 — the road is forming' : 'chaotic phase · measured onset 9,977'));
 }
 
 // ---------- the six pictures, in the lab's shared palette ----------
@@ -1085,7 +1094,7 @@ var views = {
 // ---------- Master dial ----------
 function applyMaster(x) {
   masterX = x;
-  $('ro-master').textContent = 'distance from the critical point: ' + fmt(x, 2);
+  $('ro-master').textContent = 'Distance from the tipping point: ' + fmt(x, 2);
   if ($('link-fireflies').checked) ffSetK(KC * (1 + x), true);
   if ($('link-perc').checked) percSetP(PC + 0.09 * x, true);
   if ($('link-ising').checked) isingSetT(TC - x, true);
@@ -1097,12 +1106,12 @@ $('master').addEventListener('input', function () { applyMaster(parseFloat(this.
 
 // ---------- Measured chart ----------
 function drawChart() {
-  var c = $('cv-chart'), ctx = c.getContext('2d'), W = c.width, H = c.height;
+  var sh = Lab.sheet($('cv-chart'), drawChart), ctx = sh.ctx, W = sh.W, H = sh.H;
   var L = 54, R = 14, T = 16, B = 54, w = W - L - R, h = H - T - B;
   function X(v) { return L + (v + 1.05) / 2.1 * w; }
   function Y(v) { return T + (1 - v) * h; }
   ctx.fillStyle = '#0f1017'; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#2a2d3e'; ctx.fillStyle = '#787c99'; ctx.font = '12px monospace'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#2a2d3e'; ctx.fillStyle = '#a8b0c2'; ctx.font = Lab.font(14); ctx.lineWidth = 1;
   [0, 0.25, 0.5, 0.75, 1].forEach(function (g) {
     ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(L + w, Y(g)); ctx.stroke();
     ctx.textAlign = 'right'; ctx.fillText(g.toFixed(2), L - 8, Y(g) + 4);
@@ -1110,12 +1119,12 @@ function drawChart() {
   [-1, -0.5, 0, 0.5, 1].forEach(function (g) {
     ctx.textAlign = 'center'; ctx.fillText(fmt(g, g === 0 ? 0 : 1), X(g), H - 32);
   });
-  ctx.textAlign = 'center'; ctx.fillText('distance from critical point →', X(0), H - 12);
+  ctx.textAlign = 'center'; ctx.fillText('distance from tipping point →', X(0), H - 12);
   ctx.setLineDash([5, 4]); ctx.strokeStyle = '#e0af68';
   ctx.beginPath(); ctx.moveTo(X(0), T); ctx.lineTo(X(0), T + h); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = '#e0af68'; ctx.textAlign = 'left'; ctx.fillText('critical point', X(0) + 7, T + 14);
-  ctx.fillStyle = '#787c99'; ctx.fillText('order parameter', L, T + 2);
+  ctx.fillStyle = '#e0af68'; ctx.textAlign = 'left'; ctx.fillText('tipping point', X(0) + 7, T + 14);
+  ctx.fillStyle = '#a8b0c2'; ctx.fillText('how organized', L, T + 2);
   ['percolation', 'fireflies', 'ising', 'logistic'].forEach(function (k) {
     if (!$('chart-' + k).checked) return;
     var pts = DATA.curves[k].points;
@@ -1141,11 +1150,219 @@ polyaSetDim(masterX < -1 / 3 ? 1 : (masterX < 1 / 3 ? 2 : 3), true);
 antSeek(antTarget);
 applyMaster(masterX);
 drawChart();
-function frame() {
-  ffFrame(); isingFrame(); polyaFrame(); antFrame(); logFrame();
-  requestAnimationFrame(frame);
+/* ---------- the machine: one lever, six round windows ---------- */
+var mc = $('machine'), flash = 0, leverAt = masterX, sideWas = masterX >= 0;
+var ANT_X = ANT_ONSET / ANT_MAX * 2 - 1;   // where on the big dial the ant's road begins
+var PORTS = [
+  { name: 'fireflies', on: function () { return ff.orderParameter() >= 0.5; }, words: ['blinking alone', 'one pulse'] },
+  { name: 'water', on: function () { return percSpans; }, words: ['blocked', 'gets through'] },
+  { name: 'magnets', on: function () { return Math.abs(IsingCore.magnetization(ispins, IN)) > 0.6; }, words: ['jumbled', 'agreeing'], mid: function () { return Math.abs(IsingCore.magnetization(ispins, IN)) > 0.25 ? 'taking sides' : null; } },
+  { name: 'numbers', on: function () { return logPeriodTxt.indexOf('chaos') === 0; }, words: ['repeating', 'chaos'] },
+  { name: 'walkers', on: function () { return polyaDim === 3; }, words: ['find home', 'can get lost'] },
+  { name: 'ant', on: function () { return ant.steps >= ANT_ONSET; }, words: ['making a mess', 'a road'] }
+];
+function small(n) { var c = document.createElement('canvas'); c.width = c.height = n; return c; }
+var percPic = small(96), percPicFor = null, magPic = small(IN), logPic = null;
+var scenes = [
+  function (x, d) {
+    x.fillStyle = '#151c3d'; x.fillRect(0, 0, d, d);
+    x.fillStyle = '#10201f'; x.beginPath(); x.ellipse(d / 2, d * 1.08, d * .7, d * .26, 0, 0, 7); x.fill();
+    for (var i = 0; i < ff.n; i++) { var b = ff.brightness(i); Lab.glow(x, d * (.1 + .8 * ff.x[i]), d * (.1 + .8 * ff.y[i]), d * (.02 + b * .09), '245,206,104', .4 + .6 * b); }
+  },
+  function (x, d) {
+    if (percPicFor !== percGrid) {
+      percPicFor = percGrid;
+      var g = percPic.getContext('2d'); g.fillStyle = '#3a2c33'; g.fillRect(0, 0, 96, 96);
+      for (var i = 0; i < 48 * 48; i++) {
+        if (!percGrid[i]) continue;
+        g.fillStyle = percSpanCells && percSpanCells.has(i) ? '#63c8f5' : '#8d6f9e';
+        g.fillRect((i % 48) * 2, ((i / 48) | 0) * 2, 2, 2);
+      }
+    }
+    x.fillStyle = '#63c8f5'; x.fillRect(0, 0, d, d * .12);
+    x.drawImage(percPic, d * .1, d * .1, d * .8, d * .8);
+  },
+  function (x, d) {
+    var g = magPic.getContext('2d'), img = g.createImageData(IN, IN), i;
+    for (i = 0; i < IN * IN; i++) img.data.set(ispins[i] > 0 ? [160, 88, 54, 255] : [30, 40, 104, 255], i * 4);
+    g.putImageData(img, 0, 0); x.drawImage(magPic, 0, 0, d, d);
+    // nine compasses, each reading the magnets around it
+    for (var a = 0; a < 9; a++) {
+      var sum = 0;
+      for (var yy = 0; yy < 12; yy++) for (var xx = 0; xx < 12; xx++) sum += ispins[((a / 3 | 0) * 12 + yy) * IN + (a % 3) * 12 + xx];
+      var m = sum / 144, turn = (1 - m) * Math.PI / 2 * (a % 2 ? 1 : -1), h = d * .105;
+      x.save(); x.translate(d * (.24 + .26 * (a % 3)), d * (.24 + .26 * (a / 3 | 0))); x.rotate(turn);
+      x.fillStyle = 'rgba(12,10,26,.6)'; x.beginPath(); x.arc(0, 0, h * 1.15, 0, 7); x.fill();
+      x.fillStyle = '#ffd477'; x.beginPath(); x.moveTo(0, -h); x.lineTo(h * .34, 0); x.lineTo(-h * .34, 0); x.fill();
+      x.fillStyle = '#8f9ae6'; x.beginPath(); x.moveTo(0, h); x.lineTo(h * .34, 0); x.lineTo(-h * .34, 0); x.fill();
+      x.restore();
+    }
+  },
+  function (x, d) {
+    if (!logPic || logPic.width !== Math.round(d * 2)) {
+      var n = Math.round(d * 2); logPic = small(n);
+      var g = logPic.getContext('2d'); g.fillStyle = '#ffd98a';
+      for (var col = 0; col < n; col++) {
+        var rr = 3.3 + 0.7 * col / n, v = 0.37, i;
+        for (i = 0; i < 300; i++) v = LogisticCore.step(v, rr);
+        for (i = 0; i < 90; i++) { v = LogisticCore.step(v, rr); g.globalAlpha = .55; g.fillRect(col, n * (.95 - v * .9), 1.6, 1.6); }
+      }
+    }
+    x.fillStyle = '#141029'; x.fillRect(0, 0, d, d); x.drawImage(logPic, 0, 0, d, d);
+    var mx = Math.max(2, Math.min(d - 2, (logR - 3.3) / 0.7 * d));
+    x.strokeStyle = '#7dcfff'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx, 0); x.lineTo(mx, d); x.stroke();
+  },
+  function (x, d) {
+    var P = polyaPanels[polyaDim], far = 8;
+    x.fillStyle = '#15132b'; x.fillRect(0, 0, d, d);
+    P.walkers.forEach(function (w) { w.trail.forEach(function (t) { for (var a = 0; a < 3; a++) far = Math.max(far, Math.abs(t[a]) * 1.3); }); });
+    var scale = d * .45 / far;
+    Lab.glow(x, d / 2, d / 2, d * .2, '245,196,104', 1);
+    P.walkers.forEach(function (w, wi) {
+      var lane = polyaDim === 1 ? (wi % 7 - 3) * d * .07 : 0;
+      var at = function (t) { var q = polyaProject(polyaDim, t, d / 2, d / 2, scale); return polyaDim === 1 ? [q[0], d / 2 + lane] : q; };
+      x.beginPath(); w.trail.forEach(function (t, i) { var q = at(t); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); });
+      x.strokeStyle = 'rgba(190,130,220,.55)'; x.lineWidth = 1; x.stroke();
+      var h = at(w.pos); x.fillStyle = w.home && w.timer > 1 ? '#ffd477' : '#e6ccff';
+      x.beginPath(); x.arc(h[0], h[1], d * .022, 0, 7); x.fill();
+    });
+    Lab.label(x, polyaDim + 'D', d / 2, d * .9, { align: 'center' });
+  },
+  function (x, d) {
+    var minx = ant.x, maxx = ant.x, miny = ant.y, maxy = ant.y, pts = [];
+    ant.black.forEach(function (k) {
+      var i = k.indexOf(','), a = +k.slice(0, i), b = +k.slice(i + 1);
+      pts.push(a, b);
+      if (a < minx) minx = a; if (a > maxx) maxx = a; if (b < miny) miny = b; if (b > maxy) maxy = b;
+    });
+    x.fillStyle = '#1b2140'; x.fillRect(0, 0, d, d);
+    var c = Math.min(d * .09, d * .74 / (Math.max(maxx - minx, maxy - miny) + 1));
+    var ox = d / 2 - (minx + maxx + 1) / 2 * c, oy = d / 2 + (miny + maxy - 1) / 2 * c;
+    x.fillStyle = '#f2a65c';
+    for (var i = 0; i < pts.length; i += 2) x.fillRect(ox + pts[i] * c, oy - pts[i + 1] * c, Math.max(1, c * .9), Math.max(1, c * .9));
+    var ax = ox + (ant.x + .5) * c, ay = oy - (ant.y - .5) * c, s = d * .07;
+    Lab.glow(x, ax, ay, s * 2.6, '245,196,104', .9);
+    x.strokeStyle = '#ffe9c0'; x.lineWidth = 1.4;
+    for (var l = -1; l <= 1; l++) { x.beginPath(); x.moveTo(ax + l * s * .8, ay - s); x.lineTo(ax + l * s * .3, ay); x.lineTo(ax + l * s * .8, ay + s); x.stroke(); }
+    x.fillStyle = '#c4492f';
+    [[-.6, .42], [.05, .24], [.55, .32]].forEach(function (b) { x.beginPath(); x.arc(ax + b[0] * s, ay, b[1] * s, 0, 7); x.fill(); });
+  }
+];
+
+function layout(W) {
+  var cols = W < 660 ? 3 : 6, cell = (W - 16) / cols, d = Math.min(132, cell - 14);
+  var rowH = d + 56, rows = 6 / cols, R = Math.max(104, Math.min(170, W * .3));
+  var top = 14 + rows * rowH;
+  return { cols: cols, cell: cell, d: d, rowH: rowH, R: R, cx: W / 2, cy: top + R + 30, H: top + R + 92 };
 }
-requestAnimationFrame(frame);
+function brass(x, x0, y0, x1, y1) {
+  var g = x.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, '#f6dda0'); g.addColorStop(.35, '#b8863f'); g.addColorStop(.6, '#e2bb72'); g.addColorStop(1, '#6e4a22');
+  return g;
+}
+var lay = null;
+function paintMachine(x, W, H) {
+  var L = lay = layout(W), d = L.d;
+  Lab.ink(x, W, H);
+  var theta = leverAt * 1.25;          // ±1 on the dial is about 72° either way
+  PORTS.forEach(function (p, i) {
+    var px = 8 + (i % L.cols + .5) * L.cell, py = 14 + d / 2 + (i / L.cols | 0) * L.rowH, lit = p.on();
+    if (lit) Lab.glow(x, px, py, d * .82, '245,196,104', .55 + flash * .4);
+    else if (flash > .02) Lab.glow(x, px, py, d * .8, '245,196,104', flash * .6);
+    x.save(); x.beginPath(); x.arc(px, py, d / 2 - 3, 0, 7); x.clip(); x.translate(px - d / 2, py - d / 2); scenes[i](x, d); x.restore();
+    x.lineWidth = 7; x.strokeStyle = brass(x, px - d / 2, py - d / 2, px + d / 2, py + d / 2);
+    x.beginPath(); x.arc(px, py, d / 2 - 1, 0, 7); x.stroke();
+    x.lineWidth = 2; x.strokeStyle = lit ? '#fff0bd' : 'rgba(20,12,8,.7)';
+    x.beginPath(); x.arc(px, py, d / 2 + 3.5, 0, 7); x.stroke();
+    x.fillStyle = '#4a2f16';
+    for (var k = 0; k < 4; k++) { var a = .785 + k * 1.571; x.beginPath(); x.arc(px + Math.cos(a) * (d / 2 - 1), py + Math.sin(a) * (d / 2 - 1), 1.8, 0, 7); x.fill(); }
+    Lab.label(x, p.name, px, py + d / 2 + 21, { align: 'center', color: '#efe9dc' });
+    Lab.label(x, !lit && p.mid && p.mid() || p.words[lit ? 1 : 0], px, py + d / 2 + 40, { align: 'center', color: lit ? '#ffd477' : '#a8b0c2', weight: lit ? 700 : 500 });
+  });
+
+  // the dial: a brass half-wheel with a lever
+  var cx = L.cx, cy = L.cy, R = L.R;
+  var ang = function (v) { return -Math.PI / 2 + v * 1.25; };
+  var spot = function (v, rad) { return [cx + Math.cos(ang(v)) * rad, cy + Math.sin(ang(v)) * rad]; };
+  x.fillStyle = '#3b2618'; x.beginPath(); x.arc(cx, cy, R + 14, Math.PI, 0); x.lineTo(cx + R + 14, cy + 20); x.lineTo(cx - R - 14, cy + 20); x.fill();
+  x.lineWidth = 5; x.strokeStyle = brass(x, cx - R, cy - R, cx + R, cy);
+  x.stroke();
+  x.lineWidth = R * .16; x.strokeStyle = '#3a3670'; x.beginPath(); x.arc(cx, cy, R * .86, ang(-1), ang(0)); x.stroke();
+  x.strokeStyle = leverAt >= 0 ? '#c8893a' : '#7a5330'; x.beginPath(); x.arc(cx, cy, R * .86, ang(0), ang(1)); x.stroke();
+  x.strokeStyle = '#f3d99c';
+  for (var t = -10; t <= 10; t++) {
+    var p0 = spot(t / 10, R * .97), p1 = spot(t / 10, t % 5 ? R * 1.02 : R * 1.06);
+    x.lineWidth = t % 5 ? 1 : 2; x.beginPath(); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); x.stroke();
+  }
+  var n0 = spot(0, R * .72), n1 = spot(0, R * 1.1);
+  x.lineWidth = 4; x.strokeStyle = '#fff3d6'; x.beginPath(); x.moveTo(n0[0], n0[1]); x.lineTo(n1[0], n1[1]); x.stroke();
+  Lab.label(x, flash > .05 ? 'CLICK!' : 'click', cx, cy - R - 18, { align: 'center', color: '#ffe2a6', size: flash > .05 ? 14 + flash * 10 : 14 });
+  // walkers and the ant tip over later, so they get their own notches
+  [[1 / 3, 'walkers'], [ANT_X, 'ant']].forEach(function (m) {
+    var q = spot(m[0], R * .86);
+    x.fillStyle = leverAt >= m[0] ? '#fff3d6' : '#b9a27a'; x.beginPath(); x.arc(q[0], q[1], 5, 0, 7); x.fill();
+    var w = spot(m[0], R * 1.12);
+    Lab.label(x, m[1], w[0] + 4, w[1], { color: '#d8cfb8' });
+  });
+  var tip = spot(leverAt, R * .7), knob = spot(leverAt, R * .72);
+  x.lineCap = 'round';
+  x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 14; x.beginPath(); x.moveTo(cx + 5, cy + 5); x.lineTo(tip[0] + 5, tip[1] + 7); x.stroke();
+  x.strokeStyle = brass(x, cx - 10, cy, cx + 10, cy - R); x.lineWidth = 12; x.beginPath(); x.moveTo(cx, cy); x.lineTo(tip[0], tip[1]); x.stroke();
+  x.lineCap = 'butt';
+  Lab.glow(x, knob[0], knob[1], 48, '255,190,110', .45 + flash * .5);
+  var kg = x.createRadialGradient(knob[0] - 7, knob[1] - 8, 2, knob[0], knob[1], 22);
+  kg.addColorStop(0, '#ffb08a'); kg.addColorStop(.5, '#c4492f'); kg.addColorStop(1, '#63200f');
+  x.fillStyle = kg; x.beginPath(); x.arc(knob[0], knob[1], 21, 0, 7); x.fill();
+  x.fillStyle = brass(x, cx - 20, cy - 20, cx + 20, cy + 20); x.beginPath(); x.arc(cx, cy, 19, 0, 7); x.fill();
+  x.fillStyle = '#4a2f16'; x.beginPath(); x.arc(cx, cy, 6, 0, 7); x.fill();
+  Lab.label(x, Math.abs(leverAt) < .025 ? 'at the tipping point' : (leverAt < 0 ? 'before the click' : 'after the click'), cx, cy + 46, { align: 'center', size: 17, color: '#ffe2a6' });
+}
+var machine = Lab.stage(mc, function (w) { return layout(w).H / w; }, paintMachine);
+
+// drag the lever
+var held = false;
+function pull(e) {
+  var r = mc.getBoundingClientRect();
+  var v = Math.atan2(e.clientX - r.left - lay.cx, lay.cy - (e.clientY - r.top)) / 1.25;
+  v = Math.round(clamp(v, -1, 1) * 100);
+  if (v !== +$('master').value) { $('master').value = v; $('master').dispatchEvent(new Event('input')); }
+}
+mc.addEventListener('pointerdown', function (e) {
+  var y = e.clientY - mc.getBoundingClientRect().top;
+  if (!lay || y < lay.cy - lay.R - 36) return;
+  held = true; mc.setPointerCapture(e.pointerId); pull(e);
+});
+mc.addEventListener('pointermove', function (e) { if (held) pull(e); });
+['pointerup', 'pointercancel'].forEach(function (n) { mc.addEventListener(n, function () { held = false; }); });
+
+function simulate() { ffFrame(); isingFrame(); polyaFrame(); antFrame(); logFrame(); }
+var seenNow = new Set(), tick = 0;
+var watcher = new IntersectionObserver(function (list) {
+  list.forEach(function (e) { if (e.isIntersecting) seenNow.add(e.target); else seenNow.delete(e.target); });
+});
+[mc].concat(Array.from(document.querySelectorAll('.grid canvas'))).forEach(function (c) { watcher.observe(c); });
+function frame() {
+  requestAnimationFrame(frame);
+  if (!seenNow.size) return;
+  simulate();
+  var side = masterX >= 0;
+  if (side !== sideWas) { sideWas = side; flash = 1; }
+  flash *= .93;
+  leverAt += (masterX - leverAt) * (held ? .6 : .22);
+  if (seenNow.has(mc) && (++tick % 2 || held || flash > .05)) machine.redraw();
+}
+if (Lab.reduced) {
+  // no motion: run each system on out of sight, then show where it lands
+  var settle = function () {
+    for (var i = 0; i < 160; i++) { ffFrame(); if (i % 2) isingFrame(); polyaStepPanel(1); polyaStepPanel(2); polyaStepPanel(3); }
+    antFrame(); logFrame(); isingFrame(); polyaFrame(); ffFrame(); percDraw();
+    leverAt = masterX; machine.redraw();
+  };
+  seenNow.add = function () { return this; };
+  $('master').addEventListener('input', settle);
+  document.querySelectorAll('.grid input, .grid button').forEach(function (c) { c.addEventListener(c.type === 'range' || c.tagName === 'BUTTON' ? 'click' : 'change', settle); c.addEventListener('input', settle); });
+  settle();
+} else requestAnimationFrame(frame);
 </script>
 </body>
 </html>

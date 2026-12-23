@@ -7,6 +7,9 @@ import Rack from '../../components/lab/Rack.astro';
 import Room from '../../components/lab/Room.astro';
 import Walk from '../../components/lab/Walk.astro';
 import PipFigure from '../../components/lab/PipFigure.astro';
+import Garland from '../../components/lab/Garland.astro';
+import Gumball from '../../components/lab/Gumball.astro';
+import { moodsOf } from '../../components/lab/moods';
 import { preview } from '../../components/lab/preview';
 import room from '../../data/lab-room.json';
 import { getCollection } from 'astro:content';
@@ -116,9 +119,13 @@ const lens = (id: string) => {
   </Walk>
 
   <div class="site-container">
+  <section class="surprise" aria-label="Find something fun">
+    <Gumball entries={entries} />
+  </section>
+
   <section class="start" aria-labelledby="start-heading">
     <header class="start__head">
-      <h2 id="start-heading" class="giant--l">Start with one of&nbsp;these.</h2>
+      <h2 id="start-heading" class="giant--m">Or start with one of&nbsp;these.</h2>
       <p class="lede">No math needed. Each one makes sense in about a minute.</p>
     </header>
     <ul class="picks">
@@ -138,7 +145,7 @@ const lens = (id: string) => {
 
   </div>
 
-  <section class="racks full-bleed" id="all" data-shelf aria-labelledby="shelf-heading">
+  <section class="racks full-bleed" id="all" data-shelf data-far aria-labelledby="shelf-heading">
     <span class="place__edge place__edge--top" aria-hidden="true"></span>
     <div class="site-container">
       <header class="racks__head">
@@ -156,26 +163,38 @@ const lens = (id: string) => {
               <button type="button" class="tab" data-shelf-wing={wing.id} aria-pressed="false">{wing.label} <small>{pieces.length}</small></button>
             ))}
           </div>
+          <p class="find__mood" data-shelf-mood-note hidden><span data-shelf-mood-name></span> <button type="button" class="tab" data-shelf-mood-clear>Show everything</button></p>
+          <p class="find__lit" data-lit-plate hidden><span data-lit-count></span></p>
           <p class="sr" role="status" data-shelf-status></p>
         </div>
       </header>
 
       {shelves.map(({ wing, pieces }) => (
         <section class="station-rack" data-shelf-bench={wing.id} aria-labelledby={`bench-${wing.id}`}>
-          <header class="rackhead">
+          {wing.id === 'critical' && <Garland />}
+          <header class:list={['rackhead', wing.id === 'earth' && 'rackhead--peek']}>
             <span class="rackhead__lens" aria-hidden="true"><i style={lens(wing.id)}></i></span>
             <h3 id={`bench-${wing.id}`}>{wing.label}</h3>
             <p>{wing.blurb}</p>
+            <span class="rackhead__more">
+              <button type="button" class="slide" data-shelf-slide="-1" aria-label={`Slide ${wing.label} back`} hidden>←</button>
+              <button type="button" class="slide" data-shelf-slide="1" aria-label={`Slide ${wing.label} along`} hidden>→</button>
+              <button type="button" class="slide slide--all" data-shelf-more aria-expanded="false" aria-label={`Show all ${pieces.length} in ${wing.label}`} hidden>All {pieces.length}</button>
+            </span>
           </header>
+          {wing.id === 'earth' && (
+            <span class="hideout">
+              <button type="button" class="hideout__pip" data-pip-peek="board" aria-label="Say hello to Pip, peeking over the board"><PipFigure /></button>
+            </span>
+          )}
           <Rack kind={furniture(wing.id)}>
             {pieces.map((entry) => (
-              <li data-shelf-text={searchText(entry)}><Piece entry={entry} isNew={benchIds.has(entry.id)} /></li>
+              <li data-shelf-text={searchText(entry)} data-shelf-moods={moodsOf(entry).join(' ')}><Piece entry={entry} isNew={benchIds.has(entry.id)} /></li>
             ))}
           </Rack>
-          <button type="button" class="btn rackmore" data-shelf-more aria-expanded="false" hidden>Show all {pieces.length}</button>
         </section>
       ))}
-      <span class="racks__friend" data-shelf-friend aria-hidden="true" hidden><PipFigure /></span>
+      <button type="button" class="racks__friend" data-shelf-friend aria-label="Say hello to Pip, sitting on a shelf" hidden><PipFigure /></button>
       <p class="racks__none lede" data-shelf-none hidden>Nothing here matches that. Try a shorter word.</p>
     </div>
     <span class="place__edge" aria-hidden="true"></span>
@@ -271,33 +290,84 @@ const lens = (id: string) => {
   .find__tabs .tab:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
 
   .station-rack { position: relative; margin-top: clamp(3rem, 5vw, 4.5rem); }
-  .rackmore { display: none; }
-  .rackhead { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.2rem; align-items: center; margin-bottom: 1.1rem; }
+  .rackhead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 1.2rem; align-items: center; margin-bottom: 1.1rem; }
   .rackhead__lens { grid-row: span 2; position: relative; display: block; width: 6.6rem; aspect-ratio: 1; padding: 0.42rem; background: conic-gradient(from 20deg, #7C4A17, #F4CD7E 14%, #A8691F 30%, #FBE0A2 47%, #8A531A 63%, #E7B565 80%, #7C4A17); border-radius: 50%; box-shadow: 0.15rem 0.25rem 0 #5B3310, 0 0.8rem 1.4rem rgba(10, 2, 6, 0.55); }
   .rackhead__lens i { display: block; width: 100%; height: 100%; background-image: url("/images/lab/lab-day.webp"); background-repeat: no-repeat; border-radius: 50%; box-shadow: 0 0 0 2px #4A2A0E; }
   :global(:root[data-sky-theme="golden"]) .rackhead__lens i { background-image: url("/images/lab/lab-dusk.webp"); }
   :global(:root[data-sky-theme="night"]) .rackhead__lens i { background-image: url("/images/lab/lab-night.webp"); }
   .rackhead h3 { align-self: end; font-family: var(--font-giant); font-size: clamp(1.6rem, 2.8vw, 2.4rem); font-weight: 400; line-height: 0.98; text-shadow: 0.04em 0.06em 0 #4A200F, 0 0.1em 0.3em rgba(12, 2, 6, 0.6); }
-  .rackhead p { align-self: start; max-width: 36rem; margin-top: 0.35rem; line-height: 1.4; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
+  .rackhead p { grid-column: 2; align-self: start; max-width: 36rem; margin-top: 0.35rem; line-height: 1.4; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
 
-  .racks__friend { position: absolute; z-index: 1; width: 6.4rem; aspect-ratio: 4 / 5; pointer-events: none; }
+  .racks__friend { position: absolute; z-index: 1; width: 6.4rem; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; }
+  /* On a phone there is no free perch, so Pip keeps to the lights and the board. */
+  @media (max-width: 40rem) { .racks__friend { display: none !important; } }
+  .racks__friend:focus-visible, .hideout__pip:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; border-radius: 1rem; }
+  /* Pip behind the pinboard: only what is above the frame shows. */
+  .hideout { position: relative; display: block; height: 0; }
+  .hideout::before { content: ""; position: absolute; }
+  .hideout__pip { position: absolute; right: 0.6rem; bottom: -1.5rem; width: 5.6rem; aspect-ratio: 4 / 5; padding: 0; background: none; border: 0; cursor: pointer; clip-path: inset(-30% -30% 1.5rem -30%); rotate: -4deg; transition: transform 620ms cubic-bezier(0.34, 1.6, 0.5, 1), clip-path 620ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  .hideout__pip.is-hiding { transform: translateY(100%); clip-path: inset(-30% -30% 100% -30%); }
+  .rackhead--peek { padding-right: 6rem; }
   .station-rack :global(.rack--shelf) { position: relative; }
   .racks__none { margin-top: 3rem; }
   /* Search and the bench buttons need scripts. Without them, everything is simply out. */
   @media (scripting: none) { .find { display: none; } }
 
+  /* Each bench is one row you slide along, with the next one peeking in.
+     The sign on the right stands them all out. */
+  .rackhead__more { grid-column: 3; grid-row: 1 / span 2; display: flex; gap: 0.5rem; }
+  .slide { min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.7rem 0; color: #2B2013; background: #FFF9E8; border: 0; border-radius: 0.6rem; box-shadow: inset 0 0 0 0.14rem #FFF9E8, inset 0 0 0 0.26rem #2B2013, 0.1rem 0.22rem 0 rgba(20, 6, 6, 0.55); font: 800 1rem/1 var(--font-sign); cursor: pointer; }
+  .slide:disabled { opacity: 0.45; cursor: default; }
+  .slide:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 3px; }
+  .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack) { display: flex; gap: 1.4rem var(--gap); overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-inline: 0.7rem; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack > li) { flex: 0 0 15.5rem; width: auto; scroll-snap-align: start; }
+  @media (scripting: none) { .station-rack :global(.rack) { scrollbar-width: thin !important; } }
+  .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack--shelf .piece__screen::after), .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack--top .piece__screen::after) { right: -0.8rem; left: -0.8rem; }
+  .find__mood { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; font-weight: 750; font-size: 1.1rem; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
+  .find__mood .tab { color: #2B2013; background: #FFF9E8; text-shadow: none; }
+  .find__lit { display: flex; align-items: center; gap: 0.5rem; font-weight: 800; text-shadow: 0 1px 5px rgba(20, 6, 10, 0.85); }
+  .find__lit::before { content: ""; width: 0.8rem; height: 0.8rem; border-radius: 50%; background: #FFD76A; box-shadow: 0 0 0.7rem 0.2rem rgba(255, 190, 60, 0.85); }
+
+  .surprise { margin-top: clamp(2.5rem, 6vw, 5rem); margin-bottom: clamp(3rem, 6vw, 5rem); }
+
   @media (max-width: 60rem) {
     .picks { grid-template-columns: minmax(0, 1fr); max-width: 34rem; }
   }
   @media (max-width: 40rem) {
-    .rackhead__lens { width: min(4.6rem, 22vw); padding: 0.3rem; }
-    .rackhead p { grid-column: 1 / -1; margin-top: 0.7rem; }
-    .rackhead__lens { grid-row: auto; }
-    .rackhead h3 { align-self: center; }
+    .surprise { margin-top: 1.6rem; margin-bottom: 2.4rem; }
+    .start { margin-bottom: 2.2rem; }
+    .start__head .lede { display: none; }
+    /* Three slim slips: a small screen and the question beside it. */
+    .picks { gap: 0.9rem; margin-top: 1rem; }
+    .pick { --rim: 0.35rem; flex-direction: row; border-radius: 0.9rem; }
+    .pick::before { content: none; }
+    .pick__screen { flex: none; width: 7rem; aspect-ratio: auto; border-width: 0.2rem; border-radius: 0.6rem 0 0 0.6rem; }
+    .pick__screen img { position: absolute; inset: 0; }
+    .pick__words { gap: 0.3rem; padding: 0.6rem 0.75rem 0.5rem; border-radius: 0 0.6rem 0.6rem 0; }
+    .pick h3 { font-size: 1.15rem; }
+    .pick__name { font-size: 0.875rem; }
+    .pick__go { display: none; }
+    .racks { padding-top: 6rem; }
+    .racks__head .lede { display: none; }
+    .find { margin-top: 1rem; gap: 0.8rem; }
+    .station-rack { margin-top: 2rem; }
+    .rackhead { column-gap: 0.7rem; margin-bottom: 0.5rem; }
+    .rackhead__lens { width: 3rem; padding: 0.22rem; grid-row: auto; }
+    .rackhead h3 { align-self: center; font-size: 1.35rem; }
+    .rackhead p { display: none; }
+    .rackhead__more { grid-row: 1; }
+    .slide[data-shelf-slide] { display: none; }
+    .station-rack.is-open .rackhead p { display: block; grid-column: 1 / -1; margin-top: 0.6rem; }
+    .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack > li) { flex-basis: 41%; }
+    .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack--board > li) { flex-basis: 43%; }
+    .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack) { gap: 1rem 0.7rem; padding-block: 0.6rem 0.7rem; }
+    .station-rack:not(.is-open):not(.is-narrowed *) :global(.rack--shelf) { margin-inline: calc(-1 * var(--site-pad-x)); padding-inline: var(--site-pad-x); scroll-padding-inline: var(--site-pad-x); }
+    .station-rack :global(.piece__tag h4) { font-size: 0.9rem !important; }
+    .rackhead--peek { padding-right: 0; }
+    .rackhead--peek .rackhead__more { margin-right: 0; }
+    .hideout { display: none; }
     .find__tabs { flex-wrap: nowrap; margin-inline: calc(-1 * var(--site-pad-x)); padding: 3px var(--site-pad-x); overflow-x: auto; scrollbar-width: none; }
     .find__tabs .tab { flex: none; }
-    .rackmore:not([hidden]) { display: flex; justify-content: center; width: 100%; margin-top: 0.4rem; }
-    .is-narrowed .rackmore { display: none !important; }
   }
 </style>
 
@@ -306,6 +376,8 @@ const lens = (id: string) => {
   import { mountPip } from '../../scripts/lab/pip';
   import { mountWalk } from '../../scripts/lab/walk';
   import { mountShelf } from '../../scripts/lab/shelf';
+  import { mountSurprise } from '../../scripts/lab/surprise';
+  import '../../scripts/motion-d/projects';
 
   let page: AbortController | undefined;
   document.addEventListener('astro:before-swap', () => page?.abort());
@@ -320,5 +392,6 @@ const lens = (id: string) => {
     const pip = mountPip(view, room, signal);
     mountWalk(walk, { covered: room.cover, arrived: pip.welcome }, signal);
     mountShelf(shelf, signal);
+    mountSurprise(signal);
   });
 </script>

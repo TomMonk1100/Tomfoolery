@@ -16,8 +16,8 @@ guide:
   notice: "The one that squeezes into tight spots first is the one that never gets trapped."
 ---
 
-In plain terms: lay the twelve notes out on a tilted grid where neighbours are the most consonant moves in music — perfect fifths one way, major and minor thirds the others. That grid is the Tonnetz, three centuries old. Now walk it like a knight's tour: keep stepping to an unvisited note, never repeat one, and see how long you last before every neighbour has already been used and you are walled in.
+In plain terms: lay the twelve notes out on a tilted grid where neighbors are the most consonant moves in music — perfect fifths one way, major and minor thirds the others. That grid is the Tonnetz, three centuries old. Now walk it like a knight's tour: keep stepping to an unvisited note, never repeat one, and see how long you last before every neighbor has already been used and you are walled in.
 
-Three walkers were tried over 400 seeds each. The greedy walker, which steps anywhere legal, traps itself at a median of 60 steps — every single run. A roomier heuristic lasts 136. Warnsdorff's rule — always step to the neighbour with the fewest exits left, the trick that solves knight's tours — never trapped once, walking to the 2,000-step cap in all 400 runs. The core behind the page passes 918 checks; the trap is drawn on the page so you can watch a greedy walk paint itself into its corner.
+Three walkers were tried over 400 seeds each. The greedy walker, which steps anywhere legal, traps itself at a median of 60 steps — every single run. A roomier heuristic lasts 136. Warnsdorff's rule — always step to the neighbor with the fewest exits left, the trick that solves knight's tours — never trapped once, walking to the 2,000-step cap in all 400 runs. The core behind the page passes 918 checks; the trap is drawn on the page so you can watch a greedy walk paint itself into its corner.
 
 Why this one is on the bench: it is a music-theory object graded like a chess problem. The lattice is beautiful on its own; the lesson — spend your constrained moves first — is one I use everywhere.

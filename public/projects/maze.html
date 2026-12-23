@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -22,7 +22,7 @@
   .ro .bad { color: #f7768e; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -43,30 +43,30 @@
 
 <div class="card">
   <div class="ctl">
-    <label>size
+    <label>Size
       <select id="size">
         <option value="16x12">16 × 12</option>
         <option value="24x18" selected>24 × 18</option>
         <option value="32x24">32 × 24</option>
       </select>
     </label>
-    <label>generator
+    <label>Builder
       <select id="gen">
         <option value="backtracker">backtracker</option>
         <option value="kruskal">kruskal</option>
         <option value="prim">prim</option>
       </select>
     </label>
-    <label>seed <input type="text" id="seed" value="42" inputmode="numeric"></label>
-    <button id="new">new maze</button>
-    <button id="solve">solve</button>
+    <label>Seed <input type="text" id="seed" value="42" inputmode="numeric"></label>
+    <button id="new">New maze</button>
+    <button id="solve">Solve</button>
     <button id="walkBtn">Walk it yourself</button>
     <span id="walkRo"></span>
   </div>
   <canvas id="cv" width="1104" height="792" data-stage></canvas>
   <div class="ro" id="verify"></div>
   <div class="ro" id="ro" style="color:#e0af68"></div>
-  <p style="font-size:13px;color:#787c99;margin:6px 0 0;">Walk it yourself: turn walking on, then click or tap a cell next to your marker, or use the arrow keys / WASD, to move from the entrance (blue, top-left) to the exit (gold, bottom-right).</p>
+  <p style="font-size:13px;color:#a8b0c2;margin:6px 0 0;">Walk it yourself: turn walking on, then click or tap a cell next to your marker, or use the arrow keys / WASD, to move from the entrance (blue, top-left) to the exit (gold, bottom-right).</p>
 </div>
 
 <h2>the one fact that runs the page</h2>
@@ -304,11 +304,9 @@ function verify() {
   const p = passageCount(maze);
   const r = reachableCount(maze);
   const okP = p === cells - 1, okR = r === cells;
-  $('verify').innerHTML =
-    'verify: passages counted = ' + p + ' · cells − 1 = ' + (cells - 1) + ' · ' +
-    (okP ? 'equal ✓' : '<span class="bad">NOT EQUAL ✗</span>') +
-    ' &nbsp;|&nbsp; cells reachable from entrance = ' + r + ' / ' + cells + ' · ' +
-    (okR ? 'all reachable ✓ — this maze is perfect: exactly one route between any two cells' : '<span class="bad">UNREACHABLE CELLS ✗</span>');
+  $('verify').innerHTML = okP && okR
+    ? 'Checked: all ' + cells + ' squares can be reached, and there is exactly one route between any two.'
+    : '<span class="bad">Something is wrong with this maze: ' + r + ' of ' + cells + ' squares can be reached.</span>';
 }
 
 function build() {
@@ -319,7 +317,7 @@ function build() {
   if (isNaN(seed)) seed = 42;
   maze = GENERATORS[$('gen').value](w, h, mulberry32(seed));
   walkPos = [0, 0]; walkMoves = 0; walkDone = false;
-  if (walking) $('walkRo').textContent = 'walking: at the entrance · moves: 0';
+  if (walking) $('walkRo').textContent = 'Walking: at the entrance · moves: 0';
   $('ro').textContent = '';
   draw(0);
   verify();
@@ -332,7 +330,7 @@ $('seed').addEventListener('change', build);
 $('solve').addEventListener('click', () => {
   clearInterval(animTimer);
   fullPath = solve(maze);
-  if (!fullPath) { $('ro').textContent = 'no path found — this maze is not perfect'; return; }
+  if (!fullPath) { $('ro').textContent = 'No way through found, so this maze is broken'; return; }
   drawnPath = 0;
   const step = Math.max(1, Math.round(fullPath.length / 90));
   animTimer = setInterval(() => {
@@ -362,8 +360,8 @@ function tryWalk(dx, dy) {
 $('walkBtn').addEventListener('click', () => {
   walking = !walking;
   walkPos = [0, 0]; walkMoves = 0; walkDone = false;
-  $('walkBtn').textContent = walking ? 'stop walking' : 'Walk it yourself';
-  $('walkRo').textContent = walking ? 'walking: at the entrance · moves: 0' : '';
+  $('walkBtn').textContent = walking ? 'Stop walking' : 'Walk it yourself';
+  $('walkRo').textContent = walking ? 'Walking: at the entrance · moves: 0' : '';
   draw(drawnPath);
 });
 cv.addEventListener('click', (e) => {

@@ -1,21 +1,44 @@
 ---
 import { getCollection } from 'astro:content';
+import path from 'node:path';
+import sharp from 'sharp';
 import Layout from '../../layouts/Layout.astro';
 import ChaosRisingTracker from '../../components/ChaosRisingTracker.astro';
 import CollectionVault from '../../components/CollectionVault.astro';
 import Cutout from '../../components/Cutout.astro';
 import EntryTrail from '../../components/EntryTrail.astro';
 import InHand from '../../components/InHand.astro';
-import NoteList from '../../components/NoteList.astro';
 import PhotoViewer from '../../components/PhotoViewer.astro';
 import Place from '../../components/Place.astro';
 import RoadShield from '../../components/RoadShield.astro';
 import vault from '../../data/collection-vault.json';
 import cardImages from '../../data/card-images.json';
 import { CARD_PHOTOS } from '../../data/card-photos';
-import { byNewest } from '../../lib/notes';
 
-const notes = (await getCollection('pokemon')).sort(byNewest);
+/** Photos from the old card posts, with the words that were already under them. */
+const byId = Object.fromEntries((await getCollection('pokemon')).map((post) => [post.id, post.data]));
+const binderPrint = (id: string, name: string) => ({
+  href: `/pokemon/${id}`,
+  src: `/images/pokemon/${name}-640.webp`,
+  srcset: undefined,
+  alt: byId[id].imageAlt ?? byId[id].title,
+  caption: byId[id].title,
+});
+const [slowpoke, pikachu] = [binderPrint('slowpoke-binder', 'slowpoke-binder'), binderPrint('pikachu-binder', 'pikachu-binder')];
+const PRINTS = await Promise.all([
+  slowpoke,
+  {
+    href: '/pokemon/slowpoke-binder',
+    src: '/images/pokemon/slowpoke-cards.webp',
+    srcset: undefined,
+    alt: 'Tom holding a fan of five pink Slowpoke cards with the Dopey Face Ability.',
+    caption: 'The face of a man with exactly the right number of Slowpokes. For now.',
+  },
+  pikachu,
+].map(async (print) => {
+  const { width, height } = await sharp(path.join(process.cwd(), 'public', print.src)).metadata();
+  return { ...print, width, height };
+}));
 const viewerItems = CARD_PHOTOS.map(({ src, alt, caption, width, height }) => ({ src, alt, caption, width, height }));
 
 /** Tom's own hands, holding cards up out of the grass. */
@@ -66,19 +89,25 @@ const HANDS = [
       <ChaosRisingTracker />
       <CollectionVault />
 
-      <InHand photos={CARD_PHOTOS} />
+      <section class="binder-prints" aria-labelledby="binder-prints-heading">
+        <h2 class="giant giant--l" id="binder-prints-heading">Binder pages</h2>
+        <ul>
+          {PRINTS.map((print) => (
+            <li>
+              <a class="polaroid" href={print.href}>
+                <img src={print.src} srcset={print.srcset} sizes="(min-width: 48rem) 22rem, 80vw" width={print.width} height={print.height} alt={print.alt} loading="lazy" decoding="async" />
+                <span>{print.caption}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      {notes.length > 0 && (
-        <section class="card-talk" aria-labelledby="card-notes-heading">
-          <h2 class="giant giant--l" id="card-notes-heading">Card talk</h2>
-          <NoteList notes={notes} />
-        </section>
-      )}
+      <InHand photos={CARD_PHOTOS} />
 
       <EntryTrail
         ariaLabel="More across Tomfoolery"
         contextLinks={[
-          { href: '/now', label: 'Now', note: "What's happening in Breckenridge" },
           { href: '/art', label: 'Art', note: 'Snoopy drawings and sketchbook pages' },
         ]}
       />
@@ -133,10 +162,33 @@ const HANDS = [
   document.addEventListener('astro:before-swap', teardown);
 </script>
 
-<style>
-  .pokemon { padding-top: clamp(2.5rem, 6vw, 5rem); }
-  .pokemon__lede { margin: 0 0 clamp(3rem, 6vw, 5rem); }
+<script>
+  import '../../scripts/motion-d/pokemon';
+</script>
 
-  .card-talk { margin-top: clamp(5rem, 10vw, 9rem); }
-  .card-talk h2 { margin-bottom: clamp(1.5rem, 3vw, 2.4rem); }
+<style>
+  /* The cards in the grass can be spun. The flash is the card's own shape. */
+  .ranch-hands :global(.cutout.is-spinnable) { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ranch-hands :global(.cutout.is-spinnable:focus-visible) { outline: 3px solid var(--sign-yellow); outline-offset: 4px; border-radius: 0.6rem; }
+  :global(.cutout__flash) { position: absolute; inset: 0; opacity: 0; pointer-events: none; mix-blend-mode: screen; rotate: var(--tilt); background: linear-gradient(115deg, #FF7BB5 8%, #FFD25E 30%, #FFFDF0 46%, #8CF0A8 60%, #5CC8FF 76%, #C4AEFF 92%); -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; }
+
+  /* The binders: cards tucked in until the binder comes up the window, and pages
+     behind the cover for when it lifts. */
+  .pokemon :global(.folder__fan > span) { transform: translate(calc((1 - var(--open, 1)) * (1 - var(--i)) * 55%), calc((1 - var(--open, 1)) * 5.5rem)) rotate(calc((1 - var(--open, 1)) * (1 - var(--i)) * 8deg)); }
+  .pokemon :global(.folder__cover) { transform-origin: 0 50%; }
+  .pokemon :global(.folder::before) { content: ""; position: absolute; inset: 0.5rem 0.5rem 0.3rem 1rem; border-radius: 0.3rem 1rem 1rem 0.3rem; background: repeating-linear-gradient(#F4ECDB 0 1.6rem, #C9D6E4 1.6rem calc(1.6rem + 1px)); }
+
+  .pokemon { padding-top: clamp(2.5rem, 6vw, 5rem); }
+  .pokemon__lede { margin: 0 0 clamp(2.5rem, 4vw, 3.5rem); }
+
+  /* Three prints left out of the binder. */
+  .binder-prints { margin-top: clamp(4rem, 7vw, 6rem); }
+  .binder-prints ul { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 2.2rem clamp(1.4rem, 3vw, 2.8rem); margin: clamp(1.8rem, 3vw, 2.6rem) 0 0; padding: 0; list-style: none; }
+  .binder-prints li { width: min(100%, 21rem); }
+  .binder-prints a { display: block; rotate: -2deg; color: #2B2013; text-decoration: none; transition: rotate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 320ms cubic-bezier(0.34, 1.7, 0.5, 1); }
+  .binder-prints li:nth-child(2) a { rotate: 2.2deg; }
+  .binder-prints li:nth-child(3) a { rotate: -1deg; }
+  .binder-prints a:is(:hover, :focus-visible) { rotate: 0deg; scale: 1.035; }
+  .binder-prints a span { display: block; padding: 0.75rem 0.3rem 0.85rem; font: 500 1.12rem/1.3 var(--font-hand); text-align: center; text-wrap: balance; }
+  .binder-prints img { aspect-ratio: 4 / 5; object-fit: cover; }
 </style>

@@ -9,7 +9,7 @@
 <style>
 .say { font-size: 16px; margin: 0 0 10px; min-height: 1.6em; } .say b { color: var(--pip-accent); }
 .visit { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 4px; }
-.visit span { font: 600 12px/26px var(--pip-font-mono); text-align: center; border-radius: 6px; background: #0f131c; color: #5d667c; transition: background-color .3s, color .3s; }
+.visit span { font: 600 12px/26px var(--pip-font-mono); text-align: center; border-radius: 6px; background: #0f131c; color: #8a93ab; transition: background-color .3s, color .3s; }
 .visit span.on { background: rgba(228,168,83,.2); color: #f0c98a; } .visit span.now { background: var(--pip-accent); color: #141720; }
 .visit span.miss { outline: 2px solid var(--pip-pink, #f7768e); color: #f7768e; }
 .card h3 { margin: 0 0 8px; font-size: 14px; }
@@ -48,7 +48,7 @@ stretches, pressed against the low numbers, then leaps.</p>
   </div>
   <p class="say" id="say"></p>
   <canvas id="cv" role="img" aria-label="Arcs joining each number to the next one the walker lands on" data-stage></canvas>
-  <div class="controls"><button type="button" id="play" class="pip-primary">Pause</button><button type="button" id="step">One hop</button><button type="button" id="reset">Start again</button><label><input type="checkbox" id="snd"> play it as notes</label><span class="ro" id="readout"></span></div>
+  <div class="controls"><button type="button" id="play" class="pip-primary">Pause</button><button type="button" id="step">One hop</button><button type="button" id="reset">Start again</button><label><input type="checkbox" id="snd"> Play it as notes</label><span class="ro" id="readout"></span></div>
 </div>
 <div class="card"><h3>Numbers visited so far, from 1 to 60</h3><div class="visit" id="visit"></div></div>
 <h2>What the sweep found (n = 0..10,000, graded as written)</h2>
@@ -187,7 +187,7 @@ function firstDuplicate(a) {
   function note(v) {
     if (!$('snd').checked || N > 400) return;
     if (!au) { au = new (window.AudioContext || window.webkitAudioContext)(); gain = au.createGain(); gain.gain.value = .12; gain.connect(au.destination); }
-    if (au.state === 'suspended') au.resume();
+    if (au.state !== 'running') au.resume();
     var scale = [0, 2, 4, 7, 9], m = 45 + 12 * Math.floor((v % 25) / 5) + scale[v % 5], o = au.createOscillator(), e = au.createGain(), t = au.currentTime;
     o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(1, t + .015); e.gain.exponentialRampToValueAtTime(.0001, t + .5);
     o.connect(e); e.connect(gain); o.start(t); o.stop(t + .55);
@@ -203,9 +203,9 @@ function firstDuplicate(a) {
     if (end && N >= 10000) p.innerHTML = 'Ten thousand hops, 7,741 different numbers, and it still has not landed on <b>19</b>.';
     else if (!k) p.innerHTML = 'The walker starts at 0. Hop 1 is one long, hop 2 is two long, and so on.';
     else if (N > 100) p.innerHTML = 'Hop <b>' + k.toLocaleString() + '</b>. Each hop is one longer than the last, so the arcs keep growing.';
-    else p.innerHTML = 'Hop ' + k + ' is ' + k + ' long. ' + (back ? 'Going back lands on <b>' + a[k] + '</b>, which is new. It goes back.' :
+    else p.innerHTML = 'Hop ' + k + ' is ' + k + ' long. ' + (back ? 'Going back lands on <b>' + a[k] + '</b>, which is new, so it goes back.' :
       'Going back would land on ' + (a[k - 1] - k) + (a[k - 1] - k <= 0 ? ', off the end of the line. ' : ', already visited. ') + 'So it leaps forward to <b>' + a[k] + '</b>.');
-    $('readout').textContent = 'standing on ' + a[k].toLocaleString() + ' · ' + (seen.size - 1).toLocaleString() + ' numbers visited';
+    $('readout').textContent = 'Standing on ' + a[k].toLocaleString() + ' · ' + (seen.size - 1).toLocaleString() + ' numbers visited';
     $('play').textContent = end ? 'Play again' : playing ? 'Pause' : 'Play';
   }
   function show() { if (cells[a[k]]) cells[a[k]].classList.add('now'); if (Lab.reduced || N > 1000) aim(1); view.redraw(); words(); }

@@ -18,11 +18,11 @@ const { projects, newest } = Astro.props;
 
 /** Where each experiment ends up in the window, and how big, on desktop and on phones. Phones show the ones that have a place there. */
 const FLOWN = [
-  ['snowflakes', [0.09, 0.22, 17], [0.17, 0.158, 11]],
-  ['tilings', [0.89, 0.23, 18], [0.83, 0.158, 11]],
-  ['aurora', [0.36, 0.19, 14.5], [0.5, 0.148, 11]],
-  ['sandpile', [0.63, 0.2, 16], [0.335, 0.238, 9.5]],
-  ['hopf', [0.225, 0.205, 13], [0.665, 0.238, 9.5]],
+  ['snowflakes', [0.09, 0.22, 17], [0.17, 0.144, 11]],
+  ['tilings', [0.89, 0.23, 18], [0.83, 0.144, 11]],
+  ['aurora', [0.36, 0.19, 14.5], [0.5, 0.136, 11]],
+  ['sandpile', [0.63, 0.2, 16], [0.335, 0.213, 9.5]],
+  ['hopf', [0.225, 0.205, 13], [0.665, 0.213, 9.5]],
   ['dla', [0.76, 0.175, 12.5], null],
   ['tides', [0.495, 0.215, 13], null],
   ['seedling', [0.075, 0.585, 14], null],
@@ -42,13 +42,13 @@ const earth = (name: string): Round => ({ kind: 'image', src: `/images/rounds/ea
 const WINDMILL_OUT = 0.16;
 ---
 
-<div class="night day full-bleed" data-night data-scroll>
+<div class="night day full-bleed" data-night data-scroll data-far>
   <span class="night__mark" id="good-old-days"></span>
   <span class="night__mark" id="up-too-late"></span>
   <span class="night__mark night__mark--moon" id="one-more-go"></span>
   <div class="night__stage" data-night-stage>
     <div class="night__stars" aria-hidden="true"><i></i><i></i><i></i></div>
-    <img class="night__earth" data-night-earth src="/images/rounds/earth-texas.webp" alt="" width="480" height="480" decoding="sync" />
+    <img class="night__earth" data-night-earth src="/images/rounds/earth-texas.webp" alt="" width="480" height="480" loading="lazy" decoding="sync" />
 
     <div class="night__ranch" data-cue="0.33">
       <Hour name="up-too-late" place="ranch" light="night" words="Up too late" lines={['Up too', 'late']} rounds={[{ kind: 'lens' }]} x={0.06} w={0.88} y={0.5} rise={0.58} yPhone={0.47} risePhone={0.53} shiftPhone={WINDMILL_OUT}>
@@ -59,7 +59,7 @@ const WINDMILL_OUT = 0.16;
           </div>
         </Fragment>
         <Fragment slot="ground">
-          <img class="barn" data-night-barn src="/images/lab/barn-night.webp" alt="" width="1500" height="1160" decoding="sync" />
+          <img class="barn" data-night-barn src="/images/lab/barn-night.webp" alt="" width="1500" height="1160" loading="lazy" decoding="sync" />
           <div class="place__land place__land--grass" aria-hidden="true"></div>
           <span class="place__air night__glow" aria-hidden="true"><i></i></span>
           <button type="button" class="pip" data-pip-poke aria-label="Say hello to Pip"><PipFigure /></button>
@@ -79,13 +79,13 @@ const WINDMILL_OUT = 0.16;
       {flown.map(({ project, wide, tall }, i) => (
         <a class:list={['flown', !tall && 'flown--wide']} href={`/projects/${project.id}/`} aria-label={project.data.title} title={project.data.title}
           style={`--i:${i};--x:${wide[0]};--y:${wide[1]};--d:${wide[2]};${tall ? `--px:${tall[0]};--py:${tall[1]};--pd:${tall[2]}` : ''}`}>
-          <img src={`/images/home/lab-${project.id}.webp`} alt="" width="360" height="360" decoding="sync" />
+          <img src={`/images/home/lab-${project.id}.webp`} alt="" width="360" height="360" loading="lazy" decoding="sync" />
         </a>
       ))}
     </div>
 
     <div class="night__moon" data-cue="1">
-      <Hour name="one-more-go" place="moon" light="night" words="One more go" lines={['One more', 'go']} rounds={[earth('texas'), earth('africa'), earth('asia')]} x={0.07} w={0.86} y={0.545} rise={0.64} yPhone={0.58} risePhone={0.6}>
+      <Hour name="one-more-go" place="moon" light="night" words="One more go" lines={['One more', 'go']} rounds={[earth('texas'), earth('africa'), earth('asia')]} x={0.07} w={0.86} y={0.545} rise={0.64} yPhone={0.58} risePhone={0.6} focus={0.22}>
         <div class="sign sign--blue board">
           <p class="board__mile">No services<br />next 238,900 miles</p>
           <p>I was going to bed. Then I almost landed it.</p>
@@ -93,7 +93,19 @@ const WINDMILL_OUT = 0.16;
         </div>
       </Hour>
       <span class="night__dust" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span class="ship" data-night-ship aria-hidden="true"><i class="ship__flame"></i><img src="/images/home/ship.webp" alt="" width="502" height="653" decoding="sync" /></span>
+      <button type="button" class="ship" data-night-ship aria-label="Give the ship a hop" disabled>
+        <span class="ship__body">
+          <i class="ship__flame"></i>
+          <img src="/images/home/ship.webp" alt="" width="502" height="653" loading="lazy" decoding="sync" />
+          {/* The cat in the window, mid-wink: drawn over the same spots as the render. */}
+          <svg class="ship__wink" viewBox="0 0 502 653" aria-hidden="true">
+            <ellipse cx="264.7" cy="281.5" rx="10.2" ry="10.4" fill="#191425" />
+            <path d="M255.5 284q9.2-8 18.4-1" fill="none" stroke="#B9D468" stroke-width="3.2" stroke-linecap="round" />
+            <path d="M246.5 299.5h9v4.2a4.5 6 0 0 1-9 0z" fill="#EE8496" />
+            <path d="M251 300v5.5" stroke="#B9556A" stroke-width="1.1" stroke-linecap="round" />
+          </svg>
+        </span>
+      </button>
     </div>
   </div>
 </div>

@@ -9,14 +9,14 @@
 <style>
 table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   .hist { display: flex; align-items: flex-end; gap: 10px; height: 190px; margin: 18px 0 4px; padding: 0 6px; }
   .hist .bar { flex: 1; background: #7dcfff; border-radius: 4px 4px 0 0; position: relative; min-height: 3px; }
   .hist .bar.max { background: #9ece6a; }
   .hist .bar span { position: absolute; top: -20px; left: 0; right: 0; text-align: center; font-size: 11px; color: #c0caf5; }
   .histlab { display: flex; gap: 10px; padding: 0 6px; }
-  .histlab div { flex: 1; text-align: center; font-size: 11px; color: #787c99; }
+  .histlab div { flex: 1; text-align: center; font-size: 11px; color: #a8b0c2; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
 
@@ -27,7 +27,8 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
 .trail { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; } .trail button { font-family: var(--pip-font-mono) !important; padding: 4px 9px !important; } .trail span { color: var(--pip-muted); }
 .say { font-size: 16px; margin: 10px 0 0; min-height: 1.6em; } .say b { color: var(--pip-accent); }
 .card h3 { margin: 0 0 2px; font-size: 14px; } .card h3 + p { margin: 0 0 8px; font-size: 13px; color: var(--pip-muted); }
-#map { cursor: crosshair; image-rendering: pixelated; } #start { width: 6.2em; font: 600 17px var(--pip-font-mono); background: #0f131c; color: var(--pip-ink); border: 1px solid var(--pip-border); border-radius: 8px; padding: 6px 10px; }
+#river { display: block; width: 100%; cursor: pointer; }
+#map { cursor: crosshair; image-rendering: pixelated; width: 100%; max-width: 560px; display: block; margin-inline: auto; } #start { width: 6.2em; font: 600 17px var(--pip-font-mono); background: #0f131c; color: var(--pip-ink); border: 1px solid var(--pip-border); border-radius: 8px; padding: 6px 10px; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--pip-muted); margin-top: 8px; } .key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 </style>
 </head>
@@ -42,6 +43,7 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
 
 <h1>the kaprekar census</h1>
 <p class="sub">Kaprekar's routine, enumerated exhaustively at widths 2–6 · 2026-11-20 · every count below is a full census, not a sample</p>
+<div class="card"><canvas id="river" data-stage role="img" aria-label="Streams of numbers merging on the way down into one glowing number. A gold marble follows the walk of your number."></canvas></div>
 <div class="card">
   <div class="controls">
     <label>Start with <input type="text" id="start" value="2026" maxlength="6" inputmode="numeric"></label>
@@ -52,7 +54,7 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   <div class="trail" id="trail"></div>
   <p class="say" id="say" aria-live="polite"></p>
 </div>
-<div class="card"><h3 id="mapT"></h3><p>Each square is one starting number, in order from the top left. The colour is how many steps it takes. Click any square to walk it.</p><canvas id="map" role="img" aria-label="Every starting number, coloured by the number of steps it needs" data-stage></canvas><div class="key" id="key"></div></div>
+<div class="card"><h3 id="mapT"></h3><p>Each square is one starting number, in order from the top left. The color is how many steps it takes. Click any square to walk it.</p><canvas id="map" role="img" aria-label="Every starting number, colored by the number of steps it needs"></canvas><div class="key" id="key"></div></div>
 <h2>where everything lands</h2>
 <p>Each row is one width. Every non-repdigit number was walked until it repeated; the table is the complete set of endings and how many numbers fall into each. (Numbers like 1111 collapse to 0 in one step — the routine needs at least two different digits.)</p>
 <table>
@@ -97,7 +99,7 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
     var d = String(n).padStart(w, '0').split('').sort(), asc = +d.join(''), desc = +d.reverse().join('');
     return { desc: desc, asc: asc, next: desc - asc };
   }
-  var W = 4, path = [], at = 0, timer = 0, steps, LAYOUT = { 2: 10, 3: 40, 4: 100, 5: 400 };
+  var W = 4, path = [], at = 0, shownAt = 0, timer = 0, steps, LAYOUT = { 2: 10, 3: 40, 4: 100, 5: 400 };
   /* Steps until a number first reaches a value that repeats forever; -1 for repdigits, which fall to 0. */
   function census(w) {
     var N = Math.pow(10, w), next = new Int32Array(N), out = new Int16Array(N).fill(-2), i;
@@ -126,6 +128,158 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
     for (i = 0; i <= at && i < path.length; i++) { p = P(path[i]); ctx.fillStyle = i === at ? '#e4a853' : '#fff'; ctx.beginPath(); ctx.arc(p[0], p[1], i === at ? 7 : 4, 0, 7); ctx.fill(); }
     ctx.shadowBlur = 0;
   });
+  /* ---- the river: every number's walk drawn as water running into one place ----
+     A node is a number some other number turns into. A starting number that
+     nothing turns into is rain: it falls straight onto the node it becomes.
+     The width of a stream is how many starting numbers pass through it. */
+  var net, art = document.createElement('canvas'), artKey = '', marble = null, rolling = 0;
+  function network(w) {
+    var N = Math.pow(10, w), next = new Int32Array(N), nodes = new Map(), i;
+    for (i = 0; i < N; i++) next[i] = step(i, w).next;
+    for (i = 0; i < N; i++) if (next[i] && !nodes.has(next[i])) nodes.set(next[i], { n: next[i], level: steps[next[i]], own: 0, flow: 0, kids: [] });
+    var max = 0;
+    for (i = 0; i < N; i++) {
+      if (steps[i] < 0) continue;
+      if (steps[i] > max) max = steps[i];
+      if (!nodes.has(i)) nodes.get(next[i]).own++;
+      var n = nodes.has(i) ? i : next[i], hops = 0, seen = {};
+      while (!seen[n]) { seen[n] = 1; nodes.get(n).flow++; if (!steps[n]) break; n = next[n]; }
+    }
+    var roots = [];
+    nodes.forEach(function (d) { if (d.level) nodes.get(next[d.n]).kids.push(d); });
+    nodes.forEach(function (d) {
+      if (d.level) return;
+      var c = d.n, low = d.n; do { c = next[c]; low = Math.min(low, c); } while (c !== d.n);
+      d.loop = low; d.fixed = next[d.n] === d.n; roots.push(d);
+    });
+    roots.sort(function (a, b) { return a.loop - b.loop || a.n - b.n; });
+    // each branch gets room across the picture according to how busy it is
+    function room(d) { d.kids.sort(function (a, b) { return a.n - b.n; }); var sum = 0; d.kids.forEach(function (k) { sum += room(k); }); d.room = Math.max(sum + (d.own ? Math.pow(d.own, .4) * .25 : 0), Math.pow(d.flow, .4)); return d.room; }
+    var total = 0; roots.forEach(function (r) { total += room(r); });
+    function place(d, a, b) {
+      d.x = (a + b) / 2;
+      var sum = 0; d.kids.forEach(function (k) { sum += k.room; });
+      var spare = sum ? (b - a) / Math.max(sum, d.room) : 0, at0 = d.x - sum * spare / 2;
+      // the busiest stream runs down the middle
+      var order = d.kids.slice().sort(function (p, q) { return q.room - p.room; }), mid = [];
+      order.forEach(function (k, j) { mid[j % 2 ? 'push' : 'unshift'](k); });
+      mid.forEach(function (k) { place(k, at0, at0 + k.room * spare); at0 += k.room * spare; });
+    }
+    var x = 0; roots.forEach(function (r) { place(r, x / total, (x + r.room) / total); x += r.room; });
+    return { nodes: nodes, roots: roots, max: max, next: next, total: N };
+  }
+  var geom = function (cw, ch) { return { l: cw < 560 ? 30 : 118, r: cw < 560 ? 10 : 30, top: 54, bot: ch - (cw < 560 ? 62 : 74) }; };
+  function spot(d, cw, ch) { var g = geom(cw, ch); return [g.l + d.x * (cw - g.l - g.r), g.bot - d.level / Math.max(1, net.max) * (g.bot - g.top)]; }
+  /* Where any number sits: on its node, or up among the rain. */
+  function where(n, cw, ch) {
+    var d = net.nodes.get(n); if (d) return spot(d, cw, ch);
+    var g = geom(cw, ch);
+    if (steps[n] < 0) return n ? [cw * .5, g.top - 16] : [cw - g.r - 14, g.bot + 30];
+    var p = spot(net.nodes.get(net.next[n]), cw, ch), gap = (g.bot - g.top) / Math.max(1, net.max);
+    return [Math.max(g.l, Math.min(cw - g.r, p[0] + ((n * 0.618034) % 1 - .5) * (cw < 560 ? 36 : 90))), p[1] - gap * .9];
+  }
+  function bend(a, b, t) {
+    var u = 1 - t, m = (a[1] + b[1]) / 2;
+    return [u * u * u * a[0] + 3 * u * u * t * a[0] + 3 * u * t * t * b[0] + t * t * t * b[0], u * u * u * a[1] + 3 * u * u * t * m + 3 * u * t * t * m + t * t * t * b[1]];
+  }
+  function stream(x, a, b) { var m = (a[1] + b[1]) / 2; x.moveTo(a[0], a[1]); x.bezierCurveTo(a[0], m, b[0], m, b[0], b[1]); }
+  function paintRiver(cw, ch) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), g = geom(cw, ch), x = art.getContext('2d'), r = Lab.seeded(5);
+    art.width = Math.round(cw * dpr); art.height = Math.round(ch * dpr); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    Lab.ink(x, cw, ch); x.lineCap = 'round';
+    var phone = cw < 560, lv = function (l) { return g.bot - l / Math.max(1, net.max) * (g.bot - g.top); };
+    var tint = function (l, a) { return Lab.ramp(.92 - .68 * l / Math.max(1, net.max), a); };
+    for (var l = 0; l <= net.max; l++) {
+      x.strokeStyle = 'rgba(235,224,204,.09)'; x.lineWidth = 1; x.setLineDash([2, 6]); x.beginPath(); x.moveTo(g.l - 4, lv(l)); x.lineTo(cw - g.r, lv(l)); x.stroke(); x.setLineDash([]);
+      if (l) Lab.label(x, phone ? String(l) : l + (l === 1 ? ' step to go' : ' steps to go'), 10, lv(l) + 5, { color: '#c3c9d8', weight: 600 });
+    }
+    var list = Array.from(net.nodes.values()).sort(function (a, b) { return b.level - a.level; });
+    // rain: the starting numbers, drops falling onto the streams
+    var gap = (g.bot - g.top) / Math.max(1, net.max), thin = Math.max(1, list.length / 60);
+    list.forEach(function (d) {
+      if (!d.own) return;
+      var p = spot(d, cw, ch), drops = Math.max(1, Math.round(Math.sqrt(d.own) / (phone ? 2.6 : 1.5) / Math.sqrt(thin)));
+      for (var i = 0; i < drops; i++) {
+        var from = [Math.max(g.l, Math.min(cw - g.r, p[0] + (r() - .5) * (phone ? 40 : 110) / Math.sqrt(thin))), p[1] - gap * (.55 + r() * .5)];
+        x.strokeStyle = tint(d.level + 1, .3); x.lineWidth = 1; x.beginPath(); stream(x, from, p); x.stroke();
+        x.fillStyle = tint(d.level + 1, .95); x.beginPath(); x.arc(from[0], from[1], phone ? 1.4 : 2, 0, 7); x.fill();
+      }
+    });
+    // the rivers
+    var top = 0; list.forEach(function (d) { if (d.level && d.flow > top) top = d.flow; });
+    var wide = function (d) { return 1.2 + Math.sqrt(d.flow / Math.max(1, top)) * (phone ? 13 : 26); };
+    [[1, .3], [.5, .95], [.12, 1]].forEach(function (pass, k) {
+      list.forEach(function (d) {
+        if (!d.level) return;
+        var a = spot(d, cw, ch), b = spot(net.nodes.get(net.next[d.n]), cw, ch), w = wide(d);
+        x.strokeStyle = k === 2 ? 'rgba(255,246,224,.55)' : tint(d.level - .5, pass[1]); x.lineWidth = Math.max(.7, w * pass[0] * (k ? 1 : 1.5));
+        x.beginPath(); stream(x, a, b); x.stroke();
+      });
+    });
+    list.forEach(function (d) { if (!d.level) return; var p = spot(d, cw, ch); x.fillStyle = '#fff1d2'; x.beginPath(); x.arc(p[0], p[1], Math.max(1.6, Math.min(5, wide(d) * .22)), 0, 7); x.fill(); });
+    // where it all ends up
+    var loops = new Map(); net.roots.forEach(function (d) { if (!loops.has(d.loop)) loops.set(d.loop, []); loops.get(d.loop).push(d); });
+    loops.forEach(function (ring) {
+      var pts = ring.map(function (d) { return spot(d, cw, ch); });
+      if (ring.length > 1) {
+        var a = Math.min.apply(null, pts.map(function (p) { return p[0]; })), b = Math.max.apply(null, pts.map(function (p) { return p[0]; }));
+        x.strokeStyle = 'rgba(255,212,126,.8)'; x.lineWidth = 4; x.beginPath(); x.ellipse((a + b) / 2, g.bot, (b - a) / 2 + 9, 13, 0, 0, 7); x.stroke();
+      }
+      pts.forEach(function (p) { Lab.glow(x, p[0], p[1], ring.length > 1 ? 26 : phone ? 58 : 90, '255,200,100', ring.length > 1 ? .8 : 1); });
+    });
+    var single = net.roots.length === 1;
+    if (single) {
+      var p = spot(net.roots[0], cw, ch), text = String(net.roots[0].n).padStart(W, '0');
+      x.fillStyle = '#ffd47e'; x.beginPath(); x.ellipse(p[0], p[1] + 8, phone ? 56 : 80, phone ? 13 : 17, 0, 0, 7); x.fill();
+      x.fillStyle = '#fff1cf'; x.beginPath(); x.ellipse(p[0], p[1] + 6, phone ? 40 : 58, phone ? 8 : 11, 0, 0, 7); x.fill();
+      Lab.label(x, text, p[0], p[1] + (phone ? 49 : 60), { align: 'center', size: phone ? 30 : 40, weight: 800, color: '#ffdc94' });
+    } else {
+      var k = 0;
+      loops.forEach(function (ring) {
+        var mid = ring.reduce(function (s, d) { return s + spot(d, cw, ch)[0]; }, 0) / ring.length;
+        var word = ring.length > 1 ? 'loop of ' + ring.length : String(ring[0].n).padStart(W, '0');
+        Lab.label(x, word, Math.max(44, Math.min(cw - 44, mid)), g.bot + 32 + (k++ % 2) * 18, { align: 'center', size: 15, weight: 700, color: '#ffdc94' });
+      });
+    }
+    Lab.label(x, phone ? 'Rain is a starting number' : 'Each drop of rain is a starting number. Thicker water means more numbers.', cw / 2, 22, { align: 'center', size: 14, color: '#efe9dc' });
+    if (phone) Lab.label(x, 'numbers on the left: steps to go', cw / 2, 40, { align: 'center', size: 14, color: '#a8b0c2', weight: 500 });
+  }
+  var river = Lab.stage($('river'), function (w) { return w < 560 ? 1.22 : .62; }, function (ctx, cw, ch) {
+    if (!net) return;
+    var key = cw + 'x' + ch + 'w' + W;
+    if (key !== artKey) { artKey = key; paintRiver(cw, ch); }
+    ctx.drawImage(art, 0, 0, cw, ch);
+    if (!path.length) return;
+    var t = marble ? marble.t : 1, ease = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    var from = where(path[Math.max(0, marble ? marble.from : at)], cw, ch), to = where(path[at], cw, ch);
+    var p = at && steps[path[at]] === 0 && from[1] === to[1] ? [from[0] + (to[0] - from[0]) * ease, to[1] - Math.sin(ease * Math.PI) * 36] : bend(from, to, ease);
+    // the way it has come
+    ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.setLineDash([1, 6]); ctx.beginPath();
+    var upto = marble && marble.from < at ? marble.from : at;
+    for (var i = 1; i <= upto; i++) stream(ctx, where(path[i - 1], cw, ch), where(path[i], cw, ch));
+    ctx.stroke(); ctx.setLineDash([]);
+    Lab.glow(ctx, p[0], p[1], 30, '255,220,140', .9);
+    var R = cw < 560 ? 9 : 12, g2 = ctx.createRadialGradient(p[0] - R * .35, p[1] - R * .4, 1, p[0], p[1], R);
+    g2.addColorStop(0, '#ffffff'); g2.addColorStop(.35, '#bfe9ff'); g2.addColorStop(1, '#2f86c9');
+    ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(p[0], p[1], R, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    var word = fmt(path[at]); ctx.font = '700 17px "Inter Variable", system-ui, sans-serif';
+    var bw = ctx.measureText(word).width + 18, bx = Math.max(4, Math.min(cw - bw - 4, p[0] - bw / 2)), by = p[1] - R - 32;
+    if (by < 4) by = p[1] + R + 8;
+    ctx.fillStyle = '#fff6e2'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 26, 8); ctx.fill();
+    ctx.fillStyle = '#1c1830'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(word, bx + bw / 2, by + 14); ctx.textBaseline = 'alphabetic';
+  });
+  /* Roll the marble from where it was to where the walk has got to. */
+  function roll(from) {
+    cancelAnimationFrame(rolling);
+    if (Lab.reduced || from === at) { marble = null; river.redraw(); return; }
+    var t0 = performance.now(); marble = { from: from, t: 0 };
+    var tick = function (now) {
+      marble.t = Math.max(0, Math.min(1, (now - t0) / 850)); river.redraw();
+      if (marble.t < 1) rolling = requestAnimationFrame(tick); else marble = null;
+    };
+    tick(t0);
+  }
   var fmt = function (n) { return String(n).padStart(W, '0'); };
   var tiles = function (n, cls) { return '<div class="num ' + (cls || '') + '">' + fmt(n).split('').map(function (d) { return '<i>' + d + '</i>'; }).join('') + '</div>'; };
   function show() {
@@ -136,16 +290,16 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
       zero ? 'All the digits were the same, so the subtraction gives zero. Pick a number with two different digits.' :
       fixed ? '<b>' + fmt(n) + '.</b> It turns into itself, so the walk stops here after ' + at + ' step' + (at === 1 ? '' : 's') + '.' :
       'The next number is <b>' + fmt(r.next) + '</b>, which it has already been to. With ' + W + ' digits this walk goes round in a loop forever.';
-    map.redraw();
+    map.redraw(); roll(Math.abs(shownAt - at) === 1 ? shownAt : at); shownAt = at;
   }
   function go(n) {
     clearInterval(timer); path = [n]; at = 0; var seen = new Set([n]), cur = n;
     for (;;) { var nx = step(cur, W).next; if (seen.has(nx)) break; seen.add(nx); path.push(nx); cur = nx; }
-    show(); if (Lab.reduced) { at = path.length - 1; show(); return; }
+    shownAt = 0; show(); if (Lab.reduced) { at = path.length - 1; show(); return; }
     timer = setInterval(function () { if (at < path.length - 1) { at++; show(); } else clearInterval(timer); }, 1100);
   }
   function width(w) {
-    W = w; steps = census(W); paintBuf(); $('start').maxLength = W; $('mapT').textContent = 'All ' + steps.length.toLocaleString() + ' starting numbers at once';
+    W = w; steps = census(W); net = network(W); artKey = ''; path = []; paintBuf(); river.redraw(); $('start').maxLength = W; $('mapT').textContent = 'All ' + steps.length.toLocaleString() + ' starting numbers at once';
     var mx = 0; steps.forEach(function (v) { if (v > mx) mx = v; });
     var h = ''; for (var i = 0; i <= Math.min(mx, RAMP.length - 1); i++) h += '<span><i style="background:' + RAMP[i] + '"></i>' + i + (i === 1 ? ' step' : ' steps') + '</span>';
     $('key').innerHTML = h + '<span><i style="background:#1b2130"></i>falls to zero</span>'; map.refit();
@@ -156,6 +310,11 @@ table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   $('w').addEventListener('change', function () { width(+this.value); $('rand').click(); });
   $('trail').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { clearInterval(timer); at = +b.dataset.i; show(); } });
   $('map').addEventListener('click', function (e) { var r = this.getBoundingClientRect(), n = Math.floor((e.clientY - r.top) / r.height * buf.height) * buf.width + Math.floor((e.clientX - r.left) / r.width * buf.width); if (n >= 0 && n < steps.length) { $('start').value = fmt(n); go(n); } });
+  $('river').addEventListener('click', function (e) {
+    var b = this.getBoundingClientRect(), px = e.clientX - b.left, py = e.clientY - b.top, best = null, near = 1e9;
+    net.nodes.forEach(function (d) { var p = spot(d, river.W, river.H), far = Math.hypot(p[0] - px, p[1] - py); if (far < near) { near = far; best = d.n; } });
+    if (near < 40) { $('start').value = fmt(best); go(best); }
+  });
   width(4); go(2026);
 })();
 </script>

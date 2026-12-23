@@ -14,7 +14,7 @@
 <div class="wrap">
 <h1>Tonnetz Walk</h1>
 <p><strong>Explain it like I am 5:</strong> imagine a floor made of
-triangles. Every step to a neighbouring tile changes the note by a
+triangles. Every step to a neighboring tile changes the note by a
 fifth, a major third, or a minor third. The walker may never step on
 a tile twice. How long before it traps itself in a corner made of
 its own footprints?</p>
@@ -25,11 +25,11 @@ places but cannot avoid notes felt like both. What I measured
 median of 60 steps, always, longest 311 — degree six is not the
 freedom I predicted (P1 and P4 rejected). Its first repeated pitch
 class (the note name, ignoring octave) comes at a median step 7, so it repeats notes long before it
-runs out of places (P2 held, ratio 8.6). Choosing the neighbour
+runs out of places (P2 held, ratio 8.6). Choosing the neighbor
 with the <em>most</em> onward moves (roomy) more than doubles the
 median to 136 — my knight-tour intuition said it should not beat
 chance, and it did (that half of P3 rejected). Choosing the
-neighbour with the <em>fewest</em> onward moves (Warnsdorff) never
+neighbor with the <em>fewest</em> onward moves (Warnsdorff) never
 trapped at all: 400 of 400 reached the 2000 cap, and 10 of 10
 reached 20000. It is not wandering; it is filling — one seed fills
 72% of its bounding box, against roomy's 13%. The rule that avoids
@@ -169,13 +169,13 @@ function summarize(policy, seeds, cap = TUNE.cap) {
   function note(pt) {
     if (!$('snd').checked) return;
     if (!au) { au = new (window.AudioContext || window.webkitAudioContext)(); gain = au.createGain(); gain.gain.value = .13; gain.connect(au.destination); }
-    if (au.state === 'suspended') au.resume();
+    if (au.state !== 'running') au.resume();
     var o = au.createOscillator(), e = au.createGain(), t = au.currentTime, m = 60 + pt.pc;
     o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12); e.gain.setValueAtTime(.0001, t); e.gain.exponentialRampToValueAtTime(1, t + .015); e.gain.exponentialRampToValueAtTime(.0001, t + .55); o.connect(e); e.connect(gain); o.start(t); o.stop(t + .6);
   }
   function words() {
-    $('say').innerHTML = k >= r.steps ? (r.trapped ? '<b>Trapped after ' + r.steps + ' steps.</b> Every neighbouring note is already used.' : '<b>Still going at 2,000 steps.</b> It never got stuck; it paved the floor instead.') :
-      policy === 'greedy' ? 'Step to any neighbouring note, but never the same tile twice.' : policy === 'roomy' ? 'Always step where the most exits are still open.' : 'Always step where the fewest exits are left.';
+    $('say').innerHTML = k >= r.steps ? (r.trapped ? '<b>Trapped after ' + r.steps + ' steps.</b> Every neighboring note is already used.' : '<b>Still going at 2,000 steps.</b> It never got stuck; it paved the floor instead.') :
+      policy === 'greedy' ? 'Step to any neighboring note, but never the same tile twice.' : policy === 'roomy' ? 'Always step where the most exits are still open.' : 'Always step where the fewest exits are left.';
     $('readout').textContent = 'step ' + k.toLocaleString() + ' · now on ' + NAMES[r.path[k].pc];
   }
   var seg = Lab.seg($('pick'), function (v) { policy = v; fresh(); words(); }); seg.set(policy);

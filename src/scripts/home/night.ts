@@ -46,7 +46,8 @@ export function flightAt(p: number, loft: Pick<Spot, 'x' | 'y'>, w: number, h: n
       r: zoom(size * 0.05, size * 1.3, overshoot(out, 0.5)) * lerp(1, 1 / 1.3, smooth(part(p, [CUES.launch[1], CUES.moon[1]]))),
       turn: (1 - out) * -38 + Math.sin(cruise * Math.PI) * -13 + Math.sin(land * Math.PI) * 9,
     },
-    flame: p > CUES.launch[0] ? 1 - part(p, [CUES.land[1] - 0.03, CUES.land[1]]) : 0,
+    // Out as the feet touch: the ease has the ship all but down well before the cue ends.
+    flame: p > CUES.launch[0] ? 1 - part(p, [CUES.land[1] - 0.05, CUES.land[1] - 0.02]) : 0,
     earth: {
       x: lerp(w * 0.5, w * (tall ? 0.76 : 0.84), leave),
       y: lerp(h * 1.95, h * (tall ? 0.21 : 0.27), leave),
@@ -66,6 +67,22 @@ export function mountNight(root: HTMLElement, signal: AbortSignal): void {
   let h = 1;
   let loft = { x: 0, y: 0 };
   let met = false;
+  let landed = false;
+  let unwink = 0;
+  /** One eye and a tongue, for a beat. */
+  const wink = () => {
+    ship.classList.add('is-wink');
+    clearTimeout(unwink);
+    unwink = window.setTimeout(() => ship.classList.remove('is-wink'), 2200);
+  };
+  (ship as HTMLButtonElement).disabled = false;
+  ship.addEventListener('click', () => {
+    ship.classList.remove('is-hop');
+    void ship.offsetWidth;
+    ship.classList.add('is-hop');
+    wink();
+  }, { signal });
+  signal.addEventListener('abort', () => clearTimeout(unwink));
 
   mountTrack(root, stage, {
     measure(width, height) {
@@ -84,6 +101,9 @@ export function mountNight(root: HTMLElement, signal: AbortSignal): void {
       ship.style.setProperty('--flame', flight.flame.toFixed(3));
       place(earth, flight.earth, EARTH / 2, EARTH / 2, p * 90 - 90);
       earth.style.visibility = p > CUES.leave[0] ? 'visible' : 'hidden';
+      const down = p >= CUES.land[1] - 0.03;
+      if (down && !landed) wink();
+      landed = down;
       stage.style.setProperty('--p', p.toFixed(4));
       for (const name of ['burst', 'away', 'leave', 'moon', 'settle'] as const) stage.style.setProperty(`--${name}`, part(p, CUES[name]).toFixed(4));
       stage.dataset.at = p < CUES.leave[0] ? 'ranch' : p < CUES.moon[1] ? 'sky' : 'moon';

@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -26,7 +26,7 @@
   .fill { height: 100%; width: 0%; transition: width .18s linear; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   tr.peak td { color: #e0af68; font-weight: 700; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
@@ -38,7 +38,7 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">A magnet is made of tiny arrows that like to point the same way as their neighbours. Warm it up and the arrows start to wiggle. Right at one special temperature the magnet gives up — and just before it does, it cannot make up its mind. It flickers: almost all up, then patches of down, then almost settled again. The flickering is biggest exactly at that edge temperature, and the flicker is not just something you can see — you can measure it, and the measurement peaks.</p>
+<p style="margin:0 0 14px;">A magnet is made of tiny arrows that like to point the same way as their neighbors. Warm it up and the arrows start to wiggle. Right at one special temperature the magnet gives up — and just before it does, it cannot make up its mind. It flickers: almost all up, then patches of down, then almost settled again. The flickering is biggest exactly at that edge temperature, and the flicker is not just something you can see — you can measure it, and the measurement peaks.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
 <p style="margin:0;">This page is an exhibit. Elsewhere on this site I keep a "grand unified theory" of small systems, and its most exposed claim is a falsifiable one: measurable flicker — heat capacity and susceptibility — must peak at the transition, at the temperature theory names in advance. This is the fingerprint exhibit for that claim. The chart below is not a sketch of what theory says should happen; it is what my simulation actually measured, seed by seed, spread bars and all. Drag the temperature slider through 2.269 and watch the live meters swell. If the peaks were not there, the claim would be dead. They are there.</p>
 </div>
@@ -49,29 +49,29 @@
 <div class="card">
   <div class="cols">
     <div>
-      <canvas id="cv" width="420" height="420" class="is-square" data-stage></canvas>
+      <canvas id="cv" width="660" height="660" class="is-square" data-stage></canvas>
       <div class="ctl">
-        <label>temperature T <input type="range" id="temp" min="1" max="4" step="0.01" value="2.269"></label>
+        <label>Temperature T <input type="range" id="temp" min="1" max="4" step="0.01" value="2.269"></label>
         <span id="tval" style="color:#e0af68">T = 2.269</span>
-        <button id="reset">reset (all spins up)</button>
+        <button id="reset">Start again, all magnets up</button>
       </div>
       <div class="ro" id="live-ro"></div>
     </div>
     <div style="flex:1;min-width:280px">
       <p style="margin-top:2px">Live fluctuation meters — computed from a rolling window of the running simulation above (same formulas as the sweep: χ from the variance of the magnetisation, C from the variance of the energy). These are live estimates from this small 30×30 lattice, <b>not</b> the sweep numbers in the chart below. Park T near 2.269 and give them a few seconds: both swell.</p>
       <div class="meter">
-        <div class="lab"><span>χ proxy — N²·var(m) / T</span><span class="val" id="chi-val">—</span></div>
+        <div class="lab"><span>How jumpy the magnet is (χ)</span><span class="val" id="chi-val">—</span></div>
         <div class="track"><div class="fill" id="chi-fill" style="background:#f5c468"></div></div>
       </div>
       <div class="meter">
-        <div class="lab"><span>C proxy — N²·var(e) / T²</span><span class="val" id="c-val">—</span></div>
+        <div class="lab"><span>How jumpy the energy is (C)</span><span class="val" id="c-val">—</span></div>
         <div class="track"><div class="fill" id="c-fill" style="background:#ee8262"></div></div>
       </div>
       <div class="meter">
-        <div class="lab"><span>mean |m| in window</span><span class="val" id="m-val">—</span></div>
+        <div class="lab"><span>How lined up they are</span><span class="val" id="m-val">—</span></div>
         <div class="track"><div class="fill" id="m-fill" style="background:#b85692"></div></div>
       </div>
-      <div class="ro" id="samp-ro" style="color:#787c99"></div>
+      <div class="ro" id="samp-ro" style="color:#a8b0c2"></div>
     </div>
   </div>
 </div>
@@ -217,17 +217,82 @@ function resetSim() {
   rng = mulberry32(1234567);
   winM = []; winE = [];
 }
-const magnets = Lab.stage($('cv'), 1, (x, W, H) => {
-  Lab.ink(x, W, H);
-  const cell = W / LN;
-  for (let y = 0; y < LN; y++) for (let c = 0; c < LN; c++) {
-    const s = spins[idx(c, y, LN)], odd = (4 - s * neighborSum(spins, c, y, LN)) / 8;   // 0 deep inside a patch, 1 all alone
-    x.fillStyle = s > 0 ? Lab.ramp(.62 + .24 * odd) : Lab.ramp(.05 + .2 * odd);
-    x.beginPath(); x.roundRect(c * cell + .5, y * cell + .5, cell - 1, cell - 1, cell * .2); x.fill();
-    const q = cell * .22, px = (c + .5) * cell, py = (y + .5) * cell;
-    x.strokeStyle = s > 0 ? 'rgba(50,20,50,.45)' : 'rgba(190,190,255,.45)'; x.lineWidth = Math.max(1, cell * .09); x.lineCap = 'round';
-    x.beginPath(); x.moveTo(px, py + q * s); x.lineTo(px, py - q * s); x.moveTo(px - q * .7, py - q * .3 * s); x.lineTo(px, py - q * s); x.lineTo(px + q * .7, py - q * .3 * s); x.stroke();
+/* ---- the picture: a tray of little compasses ----
+   Each needle shows one spin (gold end up or down). It swings round on a
+   spring, so a flip can be seen, and trembles more as the heat rises. */
+const NN = LN * LN, TURNS = 90;
+const ang = new Float32Array(NN), vel = new Float32Array(NN), near = new Float32Array(NN);
+let needles = [], made = 0, clock = 0;
+for (let i = 0; i < NN; i++) ang[i] = spins[i] > 0 ? 0 : Math.PI;
+function sprites(size) {
+  const d = Math.min(window.devicePixelRatio || 1, 2), px = Math.ceil(size * d);
+  needles = []; made = size;
+  for (let k = 0; k < TURNS; k++) {
+    const c = document.createElement('canvas'); c.width = c.height = px;
+    const x = c.getContext('2d'); x.scale(px / size, px / size); x.translate(size / 2, size / 2); x.rotate(k / TURNS * 6.2832);
+    x.fillStyle = 'rgba(10,10,26,.34)'; x.strokeStyle = 'rgba(232,196,134,.38)'; x.lineWidth = Math.max(.7, size * .035);
+    x.beginPath(); x.arc(0, 0, size * .43, 0, 7); x.fill(); x.stroke();
+    const h = size * .46, w = size * .2;
+    const half = (tip, a, b) => {
+      x.fillStyle = a; x.beginPath(); x.moveTo(0, tip); x.lineTo(-w, 0); x.lineTo(0, 0); x.fill();
+      x.fillStyle = b; x.beginPath(); x.moveTo(0, tip); x.lineTo(w, 0); x.lineTo(0, 0); x.fill();
+    };
+    half(-h, '#ffe4a0', '#f2a14e');   // the pointing end
+    half(h, '#8f9ae6', '#56599f');    // the tail
+    x.fillStyle = '#fff6df'; x.beginPath(); x.arc(0, 0, size * .075, 0, 7); x.fill();
+    x.fillStyle = '#6b4a2c'; x.beginPath(); x.arc(0, 0, size * .03, 0, 7); x.fill();
+    needles.push(c);
   }
+}
+// tile color by how the cell and its four neighbors lean, all down to all up
+const TILE = [[27, 36, 96], [40, 40, 100], [64, 44, 94], [104, 54, 80], [140, 70, 66], [160, 88, 54]];
+// one pixel a cell, stretched smoothly, so patches read as soft blocks
+const field = document.createElement('canvas'); field.width = field.height = LN;
+const fx = field.getContext('2d'), pix = fx.createImageData(LN, LN);
+function lean() {
+  for (let y = 0; y < LN; y++) for (let x = 0; x < LN; x++) {
+    const i = y * LN + x;
+    near[i] = (spins[i] + neighborSum(spins, x, y, LN) + 5) / 2;   // 0 to 5
+  }
+}
+// move every needle towards its spin; still = jump straight there
+function swing(f, still) {
+  clock += f;
+  const shake = Math.max(0, T - 1.2) * .11;
+  for (let i = 0; i < NN; i++) {
+    const to = spins[i] > 0 ? 0 : Math.PI;
+    if (still) { ang[i] = to + Math.sin(i * 12.9) * shake * .7; vel[i] = 0; continue; }
+    const jit = Math.sin(clock * (.11 + (i % 7) * .017) + i * 2.4) * shake;
+    let d = to + jit - ang[i];
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    vel[i] = (vel[i] + d * .07 * f) * Math.pow(.8, f);
+    ang[i] += vel[i] * f;
+  }
+}
+const magnets = Lab.stage($('cv'), 1, (x, W, H) => {
+  const cell = W / LN, size = cell * 1.06;
+  if (made !== size) sprites(size);
+  x.fillStyle = '#10132a'; x.fillRect(0, 0, W, H);
+  lean();
+  for (let i = 0; i < NN; i++) pix.data.set([...TILE[near[i] | 0], 255], i * 4);
+  fx.putImageData(pix, 0, 0);
+  x.imageSmoothingEnabled = true; x.drawImage(field, 0, 0, W, W);
+  // heat: a warm light that rises with the temperature
+  const warm = Math.max(0, Math.min(1, (T - 1.5) / 2.2));
+  if (warm) {
+    x.globalCompositeOperation = 'lighter';
+    Lab.glow(x, W / 2, H * 1.08, W * .95, '190,70,30', warm * .55);
+    x.globalCompositeOperation = 'source-over';
+  }
+  for (let i = 0; i < NN; i++) {
+    const k = ((Math.round(ang[i] / 6.2832 * TURNS) % TURNS) + TURNS) % TURNS;
+    x.drawImage(needles[k], (i % LN + .5) * cell - size / 2, (((i / LN) | 0) + .5) * cell - size / 2, size, size);
+  }
+  const msg = T < 2.1 ? 'Cool: they agree' : (T <= 2.45 ? 'Tipping point: whole blocks swing' : 'Hot: every which way');
+  x.font = Lab.font(W < 420 ? 15 : 19, 600);
+  const wide = x.measureText(msg).width + 28;
+  x.fillStyle = 'rgba(14,12,28,.82)'; x.beginPath(); x.roundRect((W - wide) / 2, H - 40, wide, 32, 16); x.fill();
+  Lab.label(x, msg, W / 2, H - 18, { align: 'center', size: W < 420 ? 15 : 19, color: '#fff0c8' });
 });
 function drawSpins() { magnets.redraw(); }
 function varianceStats() {
@@ -244,14 +309,14 @@ function varianceStats() {
   const cap = LN * LN * Math.max(0, se2 / n - meanE * meanE) / (T * T);
   return { chi, cap, meanAbs, n };
 }
+function look() {
+  metropolisSweep(spins, LN, rng, T);
+  winM.push(magnetization(spins, LN));
+  winE.push(energy(spins, LN) / (LN * LN));
+  if (winM.length > WIN) { winM.shift(); winE.shift(); }
+}
 function tick() {
-  for (let s = 0; s < 4; s++) {
-    metropolisSweep(spins, LN, rng, T);
-    winM.push(magnetization(spins, LN));
-    winE.push(energy(spins, LN) / (LN * LN));
-    if (winM.length > WIN) { winM.shift(); winE.shift(); }
-  }
-  drawSpins();
+  look();
   const st = varianceStats();
   if (st) {
     $('chi-val').textContent = st.chi.toFixed(3);
@@ -260,7 +325,7 @@ function tick() {
     $('chi-fill').style.width = Math.min(100, st.chi / 10 * 100) + '%';
     $('c-fill').style.width = Math.min(100, st.cap / 2.2 * 100) + '%';
     $('m-fill').style.width = (st.meanAbs * 100) + '%';
-    $('samp-ro').textContent = 'rolling window: ' + st.n + ' samples (one per sweep, last ' + WIN + ' kept)';
+    $('samp-ro').textContent = 'Averaging the last ' + st.n + ' looks (up to ' + WIN + ')';
   }
   const d = Math.abs(T - TC);
   $('live-ro').textContent = T < TC - 0.005
@@ -269,14 +334,34 @@ function tick() {
       ? 'Hot: no direction wins, and the patches fall apart as fast as they form.'
       : 'Right at the edge: patches grow, merge and dissolve, and none of them last.');
 }
+// Asked for less motion: run the magnet on out of sight and show where it lands.
+function still() {
+  for (let i = 0; i < WIN; i++) look();
+  tick(); swing(1, true); drawSpins();
+}
 $('temp').addEventListener('input', () => {
   T = parseFloat($('temp').value);
   $('tval').textContent = 'T = ' + T.toFixed(3) + (Math.abs(T - TC) < 0.005 ? '  (= Tc)' : '');
   winM = []; winE = [];
+  if (Lab.reduced) still();
 });
-$('reset').addEventListener('click', resetSim);
+$('reset').addEventListener('click', () => {
+  resetSim();
+  if (Lab.reduced) { tick(); swing(1, true); drawSpins(); }
+});
 resetSim();
-setInterval(tick, 40);
+if (Lab.reduced) still();
+else {
+  let onScreen = true, wait = 0;
+  new IntersectionObserver((e) => { onScreen = e[0].isIntersecting; }).observe($('cv'));
+  Lab.loop((dt) => {
+    if (!onScreen) return;
+    wait += dt;
+    if (wait >= .05) { wait = Math.min(.05, wait - .05); tick(); }   // about twenty sweeps a second
+    swing(Math.min(3, dt * 60), false);
+    drawSpins();
+  });
+}
 
 // ---- measured sweep chart (data: sweep-ising-fluct.json, seed-averaged) ----
 const TEMPS = [1, 1.5, 2, 2.2, 2.269, 2.4, 2.7, 3, 4];
@@ -302,15 +387,16 @@ const CURVE_X = [
   { mean: 1.3525, min: 1.2495, max: 1.4455 },
   { mean: 0.3881, min: 0.3533, max: 0.4280 },
 ];
-const ch = $('chart'), cx = ch.getContext('2d');
-function panel(x0, w, data, ymax, color, title, peakLabel) {
-  const top = 34, bot = ch.height - 34, h = bot - top;
+const ch = $('chart');
+let cx;
+function panel(x0, w, y0, ph, data, ymax, color, title, peakLabel) {
+  const top = y0 + 34, bot = y0 + ph - 34, h = bot - top;
   const X = t => x0 + (t - 0.8) / (4.2 - 0.8) * w;
   const Y = v => bot - v / ymax * h;
   cx.strokeStyle = '#2a2d3e'; cx.lineWidth = 1;
   cx.strokeRect(x0, top, w, h);
-  cx.fillStyle = '#c0caf5'; cx.font = '13px monospace';
-  cx.fillText(title, x0, 20);
+  cx.fillStyle = '#c0caf5'; cx.font = Lab.font(14);
+  cx.fillText(title, x0, y0 + 20);
   // Tc line
   cx.strokeStyle = '#e0af68'; cx.setLineDash([5, 4]);
   cx.beginPath(); cx.moveTo(X(TC), top); cx.lineTo(X(TC), bot); cx.stroke();
@@ -338,18 +424,24 @@ function panel(x0, w, data, ymax, color, title, peakLabel) {
   // peak label
   let pi = 0;
   data.forEach((d, i) => { if (d.mean > data[pi].mean) pi = i; });
-  cx.fillStyle = '#e0af68'; cx.font = '12px monospace';
-  cx.fillText(peakLabel, Math.min(X(TEMPS[pi]) - 30, x0 + w - 118), Y(data[pi].mean) - 12);
+  cx.fillStyle = '#e0af68'; cx.font = Lab.font(14);
+  cx.textAlign = 'right'; cx.fillText(peakLabel, Math.max(x0 + 160, X(TEMPS[pi]) - 10), Y(data[pi].mean) - 4); cx.textAlign = 'left';
   // axis labels
-  cx.fillStyle = '#787c99'; cx.font = '11px monospace';
+  cx.fillStyle = '#a8b0c2'; cx.font = Lab.font(14);
   [1, 2, 2.269, 3, 4].forEach(t => cx.fillText(t === 2.269 ? '2.269' : String(t), X(t) - 8, bot + 18));
   cx.fillText('0', x0 - 12, bot + 4);
   cx.fillText(String(ymax), x0 - 22, top + 4);
 }
-cx.fillStyle = '#16161e';
-cx.fillRect(0, 0, ch.width, ch.height);
-panel(46, 470, CURVE_C, 2.0, '#9ece6a', 'heat capacity C(T) — measured', 'peak 1.7028 @ 2.269');
-panel(576, 470, CURVE_X, 10, '#7dcfff', 'susceptibility χ(T) — measured', 'peak 8.4212 @ 2.4');
+function drawChart() {
+  const narrow = (w) => w < 620;
+  const sh = Lab.sheet(ch, drawChart, (w) => (narrow(w) ? 520 : 300));
+  cx = sh.ctx;
+  cx.fillStyle = '#16161e'; cx.fillRect(0, 0, sh.W, sh.H);
+  const one = narrow(sh.W), w = one ? sh.W - 46 : sh.W / 2 - 46;
+  panel(34, w, 0, one ? 260 : sh.H, CURVE_C, 2.0, '#9ece6a', 'heat capacity C(T), measured', 'peak 1.7028 @ 2.269');
+  panel(one ? 34 : sh.W / 2 + 34, w, one ? 260 : 0, one ? 260 : sh.H, CURVE_X, 10, '#7dcfff', 'susceptibility χ(T), measured', 'peak 8.4212 @ 2.4');
+}
+drawChart();
 </script>
 </body>
 </html>

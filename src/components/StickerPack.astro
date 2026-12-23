@@ -47,6 +47,8 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
 </section>
 
 <script>
+  import { mountPeel } from '../scripts/motion/stickers';
+
   let stop: (() => void) | null = null;
   const teardown = () => { stop?.(); stop = null; };
 
@@ -56,6 +58,9 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
     const save = root?.querySelector<HTMLAnchorElement>('[data-sticker-save]');
     const status = root?.querySelector<HTMLElement>('[data-sticker-status]');
     if (!root || !save || !status) return;
+
+    const peel = mountPeel(root);
+    stop = peel;
 
     // Phones and tablets hold the files themselves; a computer just takes the zip.
     if (!matchMedia('(pointer: coarse)').matches) return;
@@ -115,13 +120,13 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
       }
     }, { signal });
 
-    stop = () => { near.disconnect(); controller.abort(); };
+    stop = () => { peel(); near.disconnect(); controller.abort(); };
   });
   document.addEventListener('astro:before-swap', teardown);
 </script>
 
 <style>
-  .stickers { display: grid; gap: clamp(1.6rem, 3vw, 2.4rem); max-width: 64rem; margin: clamp(5rem, 10vw, 9rem) auto 0; scroll-margin-top: 6rem; }
+  .stickers { display: grid; gap: clamp(1.6rem, 3vw, 2.4rem); max-width: 70rem; margin: clamp(4rem, 7vw, 6rem) auto 0; scroll-margin-top: 6rem; }
   .stickers__words { display: grid; justify-items: center; gap: 0.9rem; text-align: center; }
   .stickers__words p { max-width: 30rem; margin: 0; }
 
@@ -141,17 +146,36 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
     box-shadow: var(--sheet-shadow);
     filter: var(--paper-lamp);
   }
-  .stickers__sheet li { display: grid; place-items: center; aspect-ratio: 1; }
+  .stickers__sheet li { position: relative; display: grid; place-items: center; aspect-ratio: 1; }
+  /* The shadow a lifted sticker throws on the backing. It lies under the picture, so touching and holding still finds the file. */
+  .stickers__sheet li::before { content: ""; position: absolute; inset: 14% 8% 0 18%; background: radial-gradient(closest-side, rgba(18, 40, 72, 0.5), transparent); opacity: 0; pointer-events: none; transition: opacity 240ms ease; }
   .stickers__sheet img {
     width: 100%;
     height: 100%;
     object-fit: contain;
+    position: relative;
     rotate: var(--turn);
     filter: drop-shadow(0 2px 2px rgba(20, 30, 60, 0.35));
-    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
+    transform-origin: 30% 20%;
+    transition: rotate 420ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 420ms cubic-bezier(0.34, 1.7, 0.5, 1), translate 420ms cubic-bezier(0.34, 1.7, 0.5, 1);
   }
-  @media (hover: hover) { .stickers__sheet img:hover { rotate: 0deg; scale: 1.08; } }
-  @media (prefers-reduced-motion: reduce) { .stickers__sheet img { transition: none; } }
+  .stickers__sheet li :global(img) { backface-visibility: hidden; }
+  .stickers__sheet li:global(.is-waiting) img { opacity: 0; }
+  /* The lower corner comes away from the backing, about a line from corner to corner. */
+  @media (prefers-reduced-motion: no-preference) {
+    .stickers__sheet li { perspective: 420px; }
+    .stickers__sheet li:global(.is-peeled) img { rotate: 1 -1 0 34deg; scale: 1.07; translate: -2% -4%; animation: sticker-wobble 620ms ease-in-out 120ms; }
+    .stickers__sheet li:global(.is-peeled)::before { opacity: 1; }
+    @media (hover: hover) {
+      .stickers__sheet li:hover img { rotate: 1 -1 0 34deg; scale: 1.07; translate: -2% -4%; animation: sticker-wobble 620ms ease-in-out 120ms; }
+      .stickers__sheet li:hover::before { opacity: 1; }
+    }
+  }
+  @keyframes sticker-wobble {
+    25% { transform: rotate(4deg); }
+    50% { transform: rotate(-3deg); }
+    75% { transform: rotate(1.5deg); }
+  }
 
   .stickers__get { display: grid; justify-items: center; gap: 1rem; }
   .stickers__save { padding: 0.85em 1.3em 0.7em; font-size: 1.3rem; }
@@ -163,5 +187,13 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
   .stickers__steps li::before { content: counter(step); position: absolute; top: 0.1rem; left: 0; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; color: var(--sign-white); background: var(--sign-green); border-radius: 50%; font: 700 1.15rem/1 var(--font-sign); }
   .stickers__steps strong { display: block; }
   .stickers__note { margin: 0; color: var(--color-muted); font-size: 0.95rem; text-align: center; }
-  @media (min-width: 800px) { .stickers__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* With room for both, the sheet lies beside its heading, sign and steps: one scene. */
+  @media (min-width: 900px) {
+    .stickers { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; grid-template-areas: "sheet ." "sheet words" "sheet get" "sheet ."; column-gap: clamp(2.5rem, 5vw, 4.5rem); row-gap: 1.5rem; }
+    .stickers__sheet { grid-area: sheet; align-self: center; max-width: none; rotate: -1.2deg; }
+    .stickers__words { grid-area: words; justify-items: start; text-align: left; }
+    .stickers__get { grid-area: get; justify-items: start; }
+    .stickers__status, .stickers__note { text-align: left; }
+    .stickers__steps { margin-top: 0.4rem; }
+  }
 </style>

@@ -310,13 +310,6 @@
 @media (min-width: 2048px) { html { font-size: 112.5%; } }
 @media (min-width: 3000px) { html { font-size: 137.5%; } :root { --site-max-w: 104rem; } }
 
-#atmosphere-canvas {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
 @layer base {
   html {
     color-scheme: light;
@@ -353,6 +346,10 @@
   }
 
   p { text-wrap: pretty; }
+
+  /* iPhone lays a grey box over whatever you tap; on a cup, a cat or a card it
+     reads as a glitch. These all answer a press themselves. */
+  button, summary, label, canvas, [role="button"] { -webkit-tap-highlight-color: transparent; }
 
   ::selection {
     color: #14161F;
@@ -503,4 +500,10 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Pictures well down a page wait until you are a screen or two away. Put
+   data-far on the section; Layout.astro adds .is-near. */
+@media screen and (scripting: enabled) {
+  [data-far]:not(.is-near) :is(*, *::before, *::after) { background-image: none !important; -webkit-mask-image: none !important; mask-image: none !important; }
 }

@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; max-width: 860px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; max-width: 860px; }
@@ -21,7 +21,7 @@
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 6px 10px; text-align: right; font-variant-numeric: tabular-nums; }
   td:first-child, th:first-child { text-align: left; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; max-width: 860px; }
   ul.notes li { margin-bottom: 6px; }
   .legend { font-size: 13px; line-height: 1.7; }
@@ -33,29 +33,29 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">Imagine a rumour in a school where everyone sits in a grid and only whispers to the four people right beside them. One number says how catching the rumour is. Below a magic value it dies out in a corner. Above it, it crosses the whole school. This page measures that magic value — and shows it is not quite the number the simple textbook formula gives.</p>
+<p style="margin:0 0 14px;">Imagine a rumor in a school where everyone sits in a grid and only whispers to the four people right beside them. One number says how catching the rumor is. Below a magic value it dies out in a corner. Above it, it crosses the whole school. This page measures that magic value — and shows it is not quite the number the simple textbook formula gives.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
 <p style="margin:0;">Of all my flips, this is the one that walks around in ordinary life. A spark and a fire are the same physics; one number crossing one line decides which of the two you get. I built the grid version because the honest measurement surprised me — space itself pushes back, and the crossing moves. The gap between the formula and the ground is the part I find interesting.</p>
 </div>
 
 <div class="wrap">
   <h1>the one threshold</h1>
-  <p class="sub">2026-11-16 · SIR epidemic on a grid · the dial is R&#8320; · measured numbers are measured; theory is labelled theory</p>
+  <p class="sub">2026-11-16 · SIR epidemic on a grid · the dial is R&#8320; · measured numbers are measured; theory is labeled theory</p>
 
-  <p>Every cell is susceptible, infected, or recovered. An infected cell tries to pass it to each of its four neighbours with probability &beta; (&beta; is the chance per neighbour per step) for exactly 4 steps, then recovers and is immune. The dial is <b>R&#8320;</b> — the expected number of new cases one case makes in a fully susceptible population. On this grid R&#8320; = 4 &middot; (1 &minus; (1 &minus; &beta;)<sup>4</sup>), exactly; the slider sets R&#8320; and the core derives &beta;. Nothing else is tuned. Whether the spark becomes a fire is up to the arithmetic.</p>
+  <p>Every cell is susceptible, infected, or recovered. An infected cell tries to pass it to each of its four neighbors with probability &beta; (&beta; is the chance per neighbor per step) for exactly 4 steps, then recovers and is immune. The dial is <b>R&#8320;</b> — the expected number of new cases one case makes in a fully susceptible population. On this grid R&#8320; = 4 &middot; (1 &minus; (1 &minus; &beta;)<sup>4</sup>), exactly; the slider sets R&#8320; and the core derives &beta;. Nothing else is tuned. Whether the spark becomes a fire is up to the arithmetic.</p>
 
   <div class="card">
-    <canvas id="cv" width="480" height="480" class="is-square" data-stage></canvas>
-    <canvas id="cvSpark" width="480" height="72" style="margin-top:8px;"></canvas>
-    <div class="ctl"><span>R&#8320;</span><input type="range" id="inR0" min="0.2" max="3.6" step="0.05" value="2.6"><span id="r0Val">2.60</span><button id="btnNew">new outbreak</button><button id="btnPause">pause</button></div>
+    <canvas id="cv" width="480" height="480" class="is-square" data-stage role="img" aria-label="A town seen from above at night. Each house is one person. Lit windows are sick, violet roofs have got better, dark houses have not caught it."></canvas>
+    <canvas id="cvSpark" width="480" height="72" data-stage role="img" aria-label="How many are sick at once, step by step."></canvas>
+    <div class="ctl"><span>R&#8320;</span><input type="range" id="inR0" min="0.2" max="3.6" step="0.05" value="2.6"><span id="r0Val">2.60</span><button id="btnNew">New outbreak</button><button id="btnPause">Pause</button></div>
     <div class="ro" id="roStats"></div>
     <div class="regime" id="roRegime"></div>
   </div>
-  <p style="color:#787c99;font-size:13px;">Bright squares are sick, violet ones have recovered, and the faint dots have not caught it yet. The rings show who caught it when. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbours, so the demo starves a little sooner. That difference is stated, not hidden.</p>
+  <p style="color:#a8b0c2;font-size:13px;">Every house is one cell of the grid. Lit houses are sick, violet ones have recovered, and dark ones have not caught it yet. The violet bands show who caught it when. The strip underneath traces prevalence: how many are infected at once, step by step. The demo grid has open edges; the sweep below wraps into a torus (the grid wraps — the left edge joins the right edge, and the top edge joins the bottom). Edges have fewer neighbors, so the demo starves a little sooner. That difference is stated, not hidden.</p>
 
   <h2>One number crossing one</h2>
   <p>The <a href="/projects/grand-unified" target="_top" style="color:#7aa2f7;">grand unified theory</a> says every piece I make is the same machine — a simple rule, a dial, and a flip. This is the piece where the flip matters most outside the page. Below the threshold, every chain of infection is a story that ends: each case replaces itself less than once, and the outbreak fizzles no matter how it starts. Above it, a finite fraction of the whole population is reached — not because anyone got more contagious, but because the arithmetic of replacement tipped past one-for-one. The difference between a spark and a fire is not a different spark. It is one number crossing one line.</p>
-  <p>And then the grid argues with the textbook. The classic theory assumes everyone mixes with everyone, and its threshold sits at R&#8320; = 1. On a grid, a case can only reach its four neighbours, and it keeps wasting attempts on neighbours already infected or already recovered — the fire bumps into its own ash. Measured on a 60&times;60 torus (48 outbreaks per point), outbreaks at R&#8320; = 1.4 — where the well-mixed formula promises 0.5110 of the population — reached 0.0122, and only 2% of them took off at all ("takeoff" means the outbreak grows past 5% of the grid instead of dying in its corner). The takeoff fraction crosses one half at R&#8320; &asymp; 1.70 on this size in the fine sweep (latticeThreshold 1.6966, from sweep-sir.json). A coarser size check — fewer outbreaks per point, on a 0.2-wide R&#8320; grid — puts the same 60&times;60 crossing at 1.73, below 1.6 at 30&times;30 and 1.88 at 120&times;120; the 0.03 gap at 60&times;60 is the coarse grid's resolution, not a disagreement. Those three finite sizes climb toward 2, which is where the percolation argument points: a lattice outbreak's final size is a <a href="/projects/perc" target="_top" style="color:#7aa2f7;">percolation</a> cluster, and bond percolation on the square lattice turns on at transmissibility exactly 1/2, i.e. R&#8320; = 4 &middot; 1/2 = 2. That argument fixes the infinite-size limit; three finite sizes suggest the climb toward it — they do not establish it. Even at R&#8320; = 1.8, 81% of outbreaks pass a 5% "takeoff" cutoff — but those that do reach only 0.1534 on average. Near the line, the torus wraps big finite clusters into fake epidemics; size is the only cure, and the size check is printed so you can watch it heal. Above the line the argument flips sign: at R&#8320; = 3 the grid measured 0.9951 against the formula's 0.9405 — once a spatial wave is running, it sweeps cleaner than random mixing does, because the front always faces fresh susceptibles while mixing keeps drawing names already drawn.</p>
+  <p>And then the grid argues with the textbook. The classic theory assumes everyone mixes with everyone, and its threshold sits at R&#8320; = 1. On a grid, a case can only reach its four neighbors, and it keeps wasting attempts on neighbors already infected or already recovered — the fire bumps into its own ash. Measured on a 60&times;60 torus (48 outbreaks per point), outbreaks at R&#8320; = 1.4 — where the well-mixed formula promises 0.5110 of the population — reached 0.0122, and only 2% of them took off at all ("takeoff" means the outbreak grows past 5% of the grid instead of dying in its corner). The takeoff fraction crosses one half at R&#8320; &asymp; 1.70 on this size in the fine sweep (latticeThreshold 1.6966, from sweep-sir.json). A coarser size check — fewer outbreaks per point, on a 0.2-wide R&#8320; grid — puts the same 60&times;60 crossing at 1.73, below 1.6 at 30&times;30 and 1.88 at 120&times;120; the 0.03 gap at 60&times;60 is the coarse grid's resolution, not a disagreement. Those three finite sizes climb toward 2, which is where the percolation argument points: a lattice outbreak's final size is a <a href="/projects/perc" target="_top" style="color:#7aa2f7;">percolation</a> cluster, and bond percolation on the square lattice turns on at transmissibility exactly 1/2, i.e. R&#8320; = 4 &middot; 1/2 = 2. That argument fixes the infinite-size limit; three finite sizes suggest the climb toward it — they do not establish it. Even at R&#8320; = 1.8, 81% of outbreaks pass a 5% "takeoff" cutoff — but those that do reach only 0.1534 on average. Near the line, the torus wraps big finite clusters into fake epidemics; size is the only cure, and the size check is printed so you can watch it heal. Above the line the argument flips sign: at R&#8320; = 3 the grid measured 0.9951 against the formula's 0.9405 — once a spatial wave is running, it sweeps cleaner than random mixing does, because the front always faces fresh susceptibles while mixing keeps drawing names already drawn.</p>
 
   <h2>Final size vs R&#8320; — measured against theory</h2>
   <div class="card" style="max-width:820px;">
@@ -94,8 +94,8 @@
   <h2>Methods and honest limits</h2>
   <ul class="notes">
     <li>The infectious period is fixed at exactly 4 steps for everyone. Real diseases vary; a variable period fattens the tail of small outbreaks.</li>
-    <li>Everyone is identical — same &beta;, same four neighbours, no superspreaders, no households, no travel. A lattice is the opposite of an airport, and real contact networks sit somewhere between this grid and the well-mixed fiction.</li>
-    <li>Recovered means immune forever. No births, deaths, waning immunity, or behaviour change; this is one outbreak, not an endemic.</li>
+    <li>Everyone is identical — same &beta;, same four neighbors, no superspreaders, no households, no travel. A lattice is the opposite of an airport, and real contact networks sit somewhere between this grid and the well-mixed fiction.</li>
+    <li>Recovered means immune forever. No births, deaths, waning immunity, or behavior change; this is one outbreak, not an endemic.</li>
     <li>Final size counts the 3 index cases. The low-end floor (about 0.003 at R&#8320; &le; 1) is mostly them and their shortest chains.</li>
     <li>"Takeoff" means a final size above 5%. Near the threshold that cutoff counts wrapped finite clusters as epidemics on small tori — see the size check in the text above.</li>
     <li>R&#8320; here is the lattice definition: expected secondary infections in a fully susceptible grid. The same symbol in the well-mixed formula counts contacts across a whole population. Comparing the two final-size curves at equal R&#8320; is fair — that is the comparison the page is making — but the threshold moving from 1 to 2 is a statement about space, not about the disease.</li>
@@ -298,9 +298,11 @@ function nearestRow(r0) {
 
 function regimeText(r0) {
   var row = nearestRow(r0);
-  if (r0 < 1) return 'Below 1: every case replaces itself less than once, in any world. Watch the spark die. (Nearest sweep point R₀ = ' + row.R0.toFixed(1) + ': measured final size ' + row.meanFinalSize.toFixed(4) + '.)';
-  if (r0 < 2) return 'Between the two thresholds: well-mixed theory promises z = ' + row.theory.toFixed(3) + ', but on the grid only ' + Math.round(row.takeoffFrac * 100) + '% of outbreaks took off and the measured final size was ' + row.meanFinalSize.toFixed(4) + '. The fire starves on its own ash.';
-  return 'Past the grid’s threshold: the wave runs. At the nearest sweep point (R₀ = ' + row.R0.toFixed(1) + ') the measured final size was ' + row.meanFinalSize.toFixed(4) + ', against theory ' + row.theory.toFixed(4) + '.';
+  var caught = Math.round(row.meanFinalSize * 100);
+  var share = caught < 1 ? 'fewer than 1 in 100' : 'about ' + caught + ' in 100';
+  if (r0 < 1) return 'Each sick house passes it to less than one other, so it dies out. In my test runs ' + share + ' houses caught it.';
+  if (r0 < 2) return 'On a street you only meet your neighbors, so it often fizzles. In my test runs near this setting ' + share + ' houses caught it on average.';
+  return 'Catching enough to sweep the town. In my test runs near this setting ' + share + ' houses caught it.';
 }
 
 function startSim() {
@@ -308,77 +310,196 @@ function startSim() {
   document.getElementById('r0Val').textContent = r0.toFixed(2);
   sim = SirCore.createSim(GN, { R0: r0, seed: seedCounter, wrap: false, initialInfected: 3 });
   iHist = [sim.infected.length];
-  document.getElementById('roRegime').textContent = regimeText(r0) + '  (β = ' + sim.beta.toFixed(4) + ' per neighbour-step)';
+  document.getElementById('roRegime').textContent = regimeText(r0) + '  (β = ' + sim.beta.toFixed(4) + ' per neighbor each step)';
   drawGrid();
   drawSpark();
 }
 
 // The step each person caught it on, so the wave leaves rings behind it.
 var when = null, whenFor = null;
-var town = Lab.stage(cv, 1, function (x, W, H) {
+var calm = Lab.reduced, motes = [], lit = [], clock = 0;
+var BAND = 46, layer = document.createElement('canvas'), lx = layer.getContext('2d'), shownState = null, shownFor = null, cellPx = 0, sprites = {};
+
+/* One house, drawn once per look and then stamped. */
+function house(key, roof, wall, pane) {
+  var h = sprites[key];
+  if (h) return h;
+  h = document.createElement('canvas'); h.width = h.height = 32;
+  var g = h.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(8, 27, 22, 4);
+  g.fillStyle = wall; g.fillRect(6, 14, 20, 15);
+  g.fillStyle = roof; g.beginPath(); g.moveTo(1, 16); g.lineTo(16, 2); g.lineTo(31, 16); g.closePath(); g.fill();
+  g.fillStyle = pane; g.fillRect(11, 17, 10, 8);
+  return (sprites[key] = h);
+}
+var WELL = ['#46557c', '#3f4d70', '#4d5a86'];
+function spriteFor(i) {
+  var s = sim.grid[i];
+  if (s === 0) { var k = (i * 7 + (i / GN | 0) * 3) % 3; return house('s' + k, WELL[k], '#262e49', '#171d33'); }
+  if (s === 1) return house('i', '#ff9e4a', '#ffd98a', '#fffdf2');
+  var age = Math.round(Math.min(1, (when[i] || 0) / 110) * 7);
+  return house('r' + age, Lab.ramp(.16 + .46 * age / 7), '#2f2750', '#8d7bb8');
+}
+/* A phone shows a closer part of town, so the houses are big enough to see. */
+var NEAR = 26, view = { x: 0, y: 0, n: GN, sim: null };
+function at(i, cell) { return [(i % GN + .5 - view.x) * cell, BAND + (Math.floor(i / GN) + .5 - view.y) * cell]; }
+/* The part shown drifts toward the sick houses closest to it. */
+function aim(W) {
+  view.n = W < 560 ? NEAR : GN;
+  if (view.n === GN) { view.x = view.y = 0; return; }
+  var fresh = view.sim !== sim, half = view.n / 2, max = GN - view.n;
+  var cx = view.x + half, cy = view.y + half, ill = sim.infected;
+  if (!ill.length) return;
+  if (fresh) { cx = ill[0] % GN; cy = Math.floor(ill[0] / GN); view.sim = sim; }
+  var near = ill.map(function (i) { var a = i % GN, b = Math.floor(i / GN); return [(a - cx) * (a - cx) + (b - cy) * (b - cy), a, b]; }).sort(function (p, q) { return p[0] - q[0]; }).slice(0, 24);
+  var tx = 0, ty = 0; near.forEach(function (p) { tx += p[1]; ty += p[2]; });
+  tx = Math.max(0, Math.min(max, tx / near.length + .5 - half)); ty = Math.max(0, Math.min(max, ty / near.length + .5 - half));
+  var ease = fresh || calm ? 1 : .04;
+  view.x += (tx - view.x) * ease; view.y += (ty - view.y) * ease;
+}
+/* Only the houses that changed are painted again. */
+function paintLayer(W) {
+  var cell = W / view.n, side = cell * GN, dpr = Math.min(window.devicePixelRatio || 1, 2), all = cellPx !== cell || shownFor !== sim;
+  if (all) {
+    layer.width = layer.height = Math.round(side * dpr); lx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lx.fillStyle = '#0f1322'; lx.fillRect(0, 0, side, side);
+    shownState = new Int8Array(GN * GN).fill(-1); shownFor = sim; cellPx = cell; lit = [];
+  }
+  var changed = false;
+  for (var i = 0; i < GN * GN; i++) {
+    if (shownState[i] === sim.grid[i]) continue;
+    shownState[i] = sim.grid[i]; changed = true;
+    var x0 = (i % GN) * cell, y0 = Math.floor(i / GN) * cell;
+    lx.fillStyle = '#0f1322'; lx.fillRect(x0, y0, cell, cell);
+    lx.drawImage(spriteFor(i), x0 + cell * .02, y0 + cell * .02, cell * .96, cell * .96);
+  }
+  if (changed) lit = sim.infected.slice();
+}
+var town = Lab.stage(cv, function (w) { return (w + BAND) / w; }, function (x, W, H) {
   Lab.ink(x, W, H);
   if (!sim) return;
-  var cell = W / GN, lit = [];
-  for (var y = 0; y < GN; y++) for (var c = 0; c < GN; c++) {
-    var i = y * GN + c, s = sim.grid[i], px = (c + .5) * cell, py = (y + .5) * cell;
-    if (s === 0) { x.fillStyle = 'rgba(150,165,225,.2)'; x.fillRect(px - cell * .16, py - cell * .16, cell * .32, cell * .32); continue; }
-    if (s === 1) { lit.push([px, py]); continue; }
-    x.fillStyle = Lab.ramp(.1 + .52 * Math.min(1, (when[i] || 0) / 110)); x.fillRect(px - cell * .43, py - cell * .43, cell * .86, cell * .86);
+  aim(W);
+  var cell = W / view.n, now = performance.now();
+  paintLayer(W);
+  var px = layer.width / GN;
+  x.drawImage(layer, view.x * px, view.y * px, view.n * px, view.n * px, 0, BAND, W, W);
+  // lamplight from every sick house
+  x.save(); x.beginPath(); x.rect(0, BAND, W, W); x.clip(); x.globalCompositeOperation = 'lighter';
+  lit.forEach(function (i) { var p = at(i, cell); Lab.glow(x, p[0], p[1], cell * 2, '245,160,70', calm ? .34 : .3 + .08 * Math.sin(clock * 6 + i)); });
+  x.restore();
+  // the catching itself: a spark hops from one house to the next
+  motes = motes.filter(function (m) { return now - m.t0 < 460; });
+  motes.forEach(function (m) {
+    var f = (now - m.t0) / 460, a = at(m.from, cell), b = at(m.to, cell);
+    if (f < .65) {
+      var u = f / .65, mx = a[0] + (b[0] - a[0]) * u, my = a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * cell * 1.4;
+      Lab.glow(x, mx, my, Math.max(6, cell * 1.3), '255,235,170', 1);
+    } else {
+      var v = (f - .65) / .35;
+      x.strokeStyle = 'rgba(255,233,170,' + (1 - v).toFixed(2) + ')'; x.lineWidth = 1.5;
+      x.beginPath(); x.arc(b[0], b[1], cell * (.5 + v * 1.3), 0, 7); x.stroke();
+    }
+  });
+  if (view.n < GN) {
+    // where this is in the whole town
+    var m = 84, ox = W - m - 8, oy = BAND + W - m - 8, u = m / GN;
+    x.fillStyle = 'rgba(8,10,18,.82)'; x.fillRect(ox - 3, oy - 3, m + 6, m + 6);
+    x.drawImage(layer, ox, oy, m, m);
+    x.fillStyle = '#ffd98a'; lit.forEach(function (i) { x.fillRect(ox + (i % GN) * u, oy + Math.floor(i / GN) * u, 2, 2); });
+    x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.strokeRect(ox + view.x * u, oy + view.y * u, view.n * u, view.n * u);
+    Lab.label(x, 'close up: ' + (view.n * view.n).toLocaleString('en-US') + ' of 3,600 houses', 8, BAND + 20, { size: 14 });
   }
-  lit.forEach(function (p) { Lab.glow(x, p[0], p[1], cell * 2.1, '245,176,90', .8); });
-  x.fillStyle = '#fff3d6'; lit.forEach(function (p) { x.fillRect(p[0] - cell * .36, p[1] - cell * .36, cell * .72, cell * .72); });
+  // the key, in words, with a running count (always the whole town)
+  var c = SirCore.counts(sim), each = W / 3;
+  x.fillStyle = 'rgba(8,10,18,.6)'; x.fillRect(0, 0, W, BAND);
+  [[house('s0', WELL[0], '#262e49', '#171d33'), 'not yet', c.S, '#c3cbe0'],
+   [house('i', '#ff9e4a', '#ffd98a', '#fffdf2'), 'sick', c.I, '#ffd98a'],
+   [house('r3', Lab.ramp(.36), '#2f2750', '#8d7bb8'), 'got better', c.R, '#c9b6f0']].forEach(function (k, n) {
+    var left = n * each + Math.max(6, each / 2 - 56);
+    if (n === 1) Lab.glow(x, left + 13, BAND / 2, 22, '245,160,70', .7);
+    x.drawImage(k[0], left, BAND / 2 - 13, 26, 26);
+    x.textAlign = 'left'; x.fillStyle = k[3];
+    x.font = Lab.font(13, 600); x.fillText(k[1], left + 32, BAND / 2 - 4);
+    x.font = Lab.font(15, 700); x.fillText(k[2].toLocaleString('en-US'), left + 32, BAND / 2 + 14);
+  });
 });
 function drawGrid() {
-  if (whenFor !== sim) { when = new Uint16Array(GN * GN); whenFor = sim; }
+  if (whenFor !== sim) { when = new Uint16Array(GN * GN); whenFor = sim; motes = []; }
   for (var i = 0; i < when.length; i++) if (sim.grid[i] && !when[i]) when[i] = sim.stepCount + 1;
   town.redraw();
 }
-var curve = Lab.stage(spark, .15, function (x, W, H) {
+var curve = Lab.stage(spark, function (w) { return w < 500 ? .26 : .17; }, function (x, W, H) {
   Lab.ink(x, W, H);
+  Lab.label(x, 'how many are sick at once', 12, 19, { size: 13, color: Lab.c.muted });
   if (iHist.length < 2) return;
-  var top = Math.max(10, Math.max.apply(null, iHist)), X = function (i) { return i / (iHist.length - 1) * W; }, Y = function (v) { return H - 4 - v / top * (H - 26); };
+  var top = Math.max(10, Math.max.apply(null, iHist)), X = function (i) { return i / (iHist.length - 1) * (W - 6); }, Y = function (v) { return H - 4 - v / top * (H - 32); };
   var g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, Lab.ramp(.8, .9)); g.addColorStop(1, Lab.ramp(.4, .15));
-  x.beginPath(); x.moveTo(0, H); iHist.forEach(function (v, i) { x.lineTo(X(i), Y(v)); }); x.lineTo(W, H); x.fillStyle = g; x.fill();
-  Lab.label(x, 'sick at once', 12, 18, { size: 12, color: Lab.c.muted });
+  x.beginPath(); x.moveTo(0, H); iHist.forEach(function (v, i) { x.lineTo(X(i), Y(v)); }); x.lineTo(W - 6, H); x.fillStyle = g; x.fill();
+  x.beginPath(); iHist.forEach(function (v, i) { x[i ? 'lineTo' : 'moveTo'](X(i), Y(v)); }); x.strokeStyle = '#ffd98a'; x.lineWidth = 2; x.stroke();
+  Lab.glow(x, W - 6, Y(iHist[iHist.length - 1]), 9, '245,180,90', 1);
 });
 function drawSpark() { curve.redraw(); }
+
+/* One step of the outbreak, remembering who passed it to whom for the picture. */
+function advance() {
+  var before = sim.grid.slice();
+  SirCore.stepSim(sim);
+  iHist.push(sim.infected.length);
+  if (!calm) {
+    var t0 = performance.now();
+    sim.infected.forEach(function (i) {
+      if (before[i] !== 0 || motes.length > 70) return;
+      var x = i % GN, near = [x > 0 ? i - 1 : -1, x < GN - 1 ? i + 1 : -1, i - GN, i + GN].filter(function (n) { return before[n] === 1; });
+      if (near.length) motes.push({ from: near[i % near.length], to: i, t0: t0 + (i % 5) * 14 });
+    });
+  }
+}
 
 function stats() {
   var c = SirCore.counts(sim);
   var total = GN * GN;
   var el = document.getElementById('roStats');
   if (sim.infected.length === 0) {
-    el.textContent = 'outbreak over at step ' + sim.stepCount + ' — final size ' + (sim.everInfected / total).toFixed(4) + ' (' + sim.everInfected + ' of ' + total + ' ever infected) · peak prevalence ' + (sim.peakI / total).toFixed(4) + ' at step ' + sim.peakStep;
+    el.textContent = 'Outbreak over at step ' + sim.stepCount + ' · share who caught it ' + (sim.everInfected / total).toFixed(4) + ' (' + sim.everInfected + ' of ' + total + ') · most sick at once ' + (sim.peakI / total).toFixed(4) + ' at step ' + sim.peakStep;
   } else {
     el.textContent = c.I.toLocaleString('en-US') + ' sick now · ' + c.R.toLocaleString('en-US') + ' recovered · ' + c.S.toLocaleString('en-US') + ' never caught it';
   }
 }
 
+var seen = true, lastDraw = 0;
+new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; }).observe(cv);
 function frame(ts) {
-  if (running && sim && sim.infected.length > 0 && ts - lastStep > 90) {
-    lastStep = ts;
-    SirCore.stepSim(sim);
-    iHist.push(sim.infected.length);
-    drawGrid(); drawSpark(); stats();
+  if (seen && !document.hidden) {
+    if (running && sim && sim.infected.length > 0 && ts - lastStep > 90) {
+      lastStep = ts;
+      advance();
+      drawGrid(); drawSpark(); stats(); lastDraw = ts;
+    } else if (!calm && ts - lastDraw > 32 && (motes.length || (running && lit.length))) {
+      lastDraw = ts; clock = ts / 1000; town.redraw();
+    }
   }
   requestAnimationFrame(frame);
 }
+// With less motion asked for, show the wave caught part way; Play carries it on.
+function settle() {
+  if (!calm || running) return;
+  while (sim.infected.length > 0 && sim.stepCount < 40) advance();
+  drawGrid(); drawSpark();
+}
 
-document.getElementById('inR0').addEventListener('input', function () { seedCounter++; startSim(); stats(); });
-document.getElementById('btnNew').addEventListener('click', function () { seedCounter = (seedCounter * 1103515245 + 12345) % 2147483648; startSim(); stats(); });
-document.getElementById('btnPause').addEventListener('click', function (e) { running = !running; e.target.textContent = running ? 'pause' : 'play'; });
+document.getElementById('inR0').addEventListener('input', function () { seedCounter++; startSim(); settle(); stats(); });
+document.getElementById('btnNew').addEventListener('click', function () { seedCounter = (seedCounter * 1103515245 + 12345) % 2147483648; startSim(); settle(); stats(); });
+document.getElementById('btnPause').addEventListener('click', function (e) { running = !running; e.target.textContent = running ? 'Pause' : 'Play'; });
 
 // ---------- measured chart ----------
 function drawChart() {
-  var c2 = document.getElementById('cvChart');
-  var g = c2.getContext('2d');
-  var W = c2.width, H = c2.height;
+  var sh = Lab.sheet(document.getElementById('cvChart'), drawChart), g = sh.ctx, W = sh.W, H = sh.H;
   var L = 46, R = 16, T = 18, B = 38;
   var x0 = 0, x1 = 3.8;
   var X = function (r) { return L + (r - x0) / (x1 - x0) * (W - L - R); };
   var Y = function (v) { return H - B - v * (H - T - B); };
   g.fillStyle = '#0f1017'; g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#2a2d3e'; g.fillStyle = '#787c99'; g.font = '11px monospace'; g.lineWidth = 1;
+  g.strokeStyle = '#2a2d3e'; g.fillStyle = '#a8b0c2'; g.font = Lab.font(14); g.lineWidth = 1;
   for (var v = 0; v <= 1.001; v += 0.25) {
     g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - R, Y(v)); g.stroke();
     g.fillText(v.toFixed(2), 8, Y(v) + 4);
@@ -420,7 +541,9 @@ function drawChart() {
   });
 }
 
+if (calm) { running = false; document.getElementById('btnPause').textContent = 'Play'; }
 startSim();
+settle();
 stats();
 drawChart();
 requestAnimationFrame(frame);

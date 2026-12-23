@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -20,13 +20,13 @@
   .ro b { color: #e0af68; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   td.hl { color: #e0af68; font-weight: 700; }
   canvas { display: block; width: 100%; margin-top: 12px; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
-  .stat { display: inline-block; margin-right: 26px; font-size: 13px; color: #787c99; }
+  .stat { display: inline-block; margin-right: 26px; font-size: 13px; color: #a8b0c2; }
   .stat b { color: #c0caf5; font-size: 17px; display: block; }
   .lead { font-size: 19px; margin: 16px 0 12px; } .lead b { color: var(--pip-accent); }
   .cap { font-size: 13px; color: var(--pip-muted); margin: 8px 0 14px; }
@@ -39,7 +39,7 @@
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
 <p style="margin:0 0 14px;">Prime numbers are the ones that can't be split evenly — 2, 3, 5, 7, 11, and so on. Down low they show up all the time, but the bigger numbers get, the lonelier primes become: the empty stretches between one prime and the next keep growing. This page is a census of the loneliest spots — the biggest empty stretches anyone had ever seen, one record at a time, all the way up to a hundred million.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">I didn't sample the primes or trust a table — I sieved every number up to 10<sup>8</sup> and counted every gap between neighbours. That full census is what makes the records mean something: a record gap is only a record if nothing bigger slipped past earlier, and the only way to know that is to look at all of them. The records turned out to be the organising fact of the whole range — 25 of them, climbing from a gap of 1 to a gap of 220, and the staircase they make is the picture below.</p>
+<p style="margin:0;">I didn't sample the primes or trust a table — I sieved every number up to 10<sup>8</sup> and counted every gap between neighbors. That full census is what makes the records mean something: a record gap is only a record if nothing bigger slipped past earlier, and the only way to know that is to look at all of them. The records turned out to be the organising fact of the whole range — 25 of them, climbing from a gap of 1 to a gap of 220, and the staircase they make is the picture below.</p>
 </div>
 <div class="wrap">
 <h1>prime gaps</h1>
@@ -48,19 +48,19 @@
 <div class="card">
   <div class="ctl">
     <label>Start at <input type="text" id="start" value="47326000" inputmode="numeric"></label>
-    <button id="go" class="pip-primary">search from here</button>
-    <button data-at="1300">around 1,300</button> <button data-at="1350000">around a million</button> <button id="rec">the longest gap: 220</button>
+    <button id="go" class="pip-primary">Search from here</button>
+    <button data-at="1300">Around 1,300</button> <button data-at="1350000">Around a million</button> <button id="rec">The longest gap: 220</button>
   </div>
   <p class="lead" id="lead"></p>
   <canvas id="wall" data-stage></canvas>
-  <p class="cap">Each square is one whole number, read left to right like a page. <span style="color:#7dcfff">Blue squares are prime.</span> <span style="color:#e4a853">The gold stretch has none at all.</span> <span id="hov"></span></p>
+  <p class="cap">Each square is one whole number, read left to right like a page. <span style="color:#7dcfff">Blue squares are prime.</span> <span style="color:#e4a853">The gold stretch has none at all.</span> Where there is room, a gold square shows a number that divides it. <span id="hov"></span></p>
   <canvas id="strip" style="cursor:pointer"></canvas>
   <p class="cap">The 200,000 numbers we just searched, left to right. Tall bars are long empty stretches. Click one to see it above.</p>
   <div class="ro" id="ro"></div>
 </div>
 
 <div class="card">
-<h2 style="margin-top:0">the record staircase</h2>
+<h2 style="margin-top:0">The record staircase</h2>
 <p>Every record gap to 10<sup>8</sup>: gap size against position (log scale). Each step is a stretch of composite numbers (numbers that are not prime) longer than any seen before it. The steps get taller and much farther apart — the last one, 220 wide, doesn't arrive until 47 million.</p>
   <canvas id="stairs"></canvas>
 </div>
@@ -186,8 +186,8 @@ const WIN = 200000;
 function run(near) {
   const ro = $('ro');
   let a = parseInt($('start').value.replace(/\D/g, ''), 10);
-  if (isNaN(a) || a < 2) { ro.textContent = 'give me a starting number of at least 2'; return; }
-  if (a > 100000000) { ro.textContent = 'the census stops at 100,000,000 — start at or below that'; return; }
+  if (isNaN(a) || a < 2) { ro.textContent = 'Start at 2 or higher'; return; }
+  if (a > 100000000) { ro.textContent = 'The count stops at 100,000,000. Start at or below that.'; return; }
   const b = a + WIN;
   const t0 = performance.now();
   const { prev, primes } = windowPrimes(a, b);
@@ -214,32 +214,47 @@ function say() {
   $('lead').innerHTML = 'After the prime ' + after.toLocaleString() + ' the next one is <b>' + gap + '</b> numbers away' + (rec ? ', a record when it happened.' : '.');
 }
 /* Rows of whole numbers around the gap in focus. */
-const cols = w => w < 560 ? 20 : 40;
-function wallRows(w) { return focus ? Math.min(16, Math.max(10, Math.ceil(focus.gap / cols(w)) + 6)) : 10; }
+const cols = w => w < 560 ? 20 : 24;
+const HEAD = w => w < 560 ? 76 : 70;
+function wallRows(w) { return focus ? Math.min(16, Math.max(9, Math.ceil(focus.gap / cols(w)) + 3)) : 10; }
 let lit = 1;
-const wall = Lab.stage($('wall'), w => wallRows(w) / cols(w), (x, W, H) => {
+/* The smallest number that divides v, which is why that square is not prime. */
+function divisor(v) { if (v % 2 === 0) return 2; for (let d = 3; d * d <= v; d += 2) if (v % d === 0) return d; return v; }
+const wall = Lab.stage($('wall'), w => (wallRows(w) * w / cols(w) + HEAD(w)) / w, (x, W, H) => {
   Lab.ink(x, W, H); if (!focus) return;
-  const n = wallCols = cols(W), rows = wallRows(W), c = W / n, pr = new Set(found.chain);
-  wallStart = Math.max(1, (Math.floor(focus.after / n) - 2) * n + 1);
+  const n = wallCols = cols(W), rows = wallRows(W), c = W / n, pr = new Set(found.chain), top = HEAD(W);
+  wallStart = Math.max(1, (Math.floor(focus.after / n) - 1) * n + 1);
   const box = (px, py, pad) => { x.beginPath(); x.roundRect(px + pad, py + pad, c - 2 * pad, c - 2 * pad, c * .2); x.fill(); };
   const gems = [];
+  x.textAlign = 'center'; x.textBaseline = 'middle';
   for (let i = 0; i < n * rows; i++) {
-    const v = wallStart + i, k = v - focus.after, inGap = k > 0 && k < focus.gap, px = i % n * c, py = Math.floor(i / n) * c;
+    const v = wallStart + i, k = v - focus.after, inGap = k > 0 && k < focus.gap, px = i % n * c, py = top + Math.floor(i / n) * c;
     if (pr.has(v)) { gems.push([px, py, v]); continue; }
     // the empty stretch fills in one number at a time
-    x.fillStyle = inGap && k / focus.gap <= lit ? Lab.ramp(.6 + .3 * k / focus.gap) : '#2b3458';
+    const on = inGap && k / focus.gap <= lit;
+    x.fillStyle = on ? Lab.ramp(.6 + .3 * k / focus.gap) : '#2b3458';
     box(px, py, c * .07);
+    if (on && c >= 26) {
+      const t = '÷' + divisor(v); x.font = Lab.font(14, 700);
+      if (x.measureText(t).width <= c - 4) { x.fillStyle = '#3a1d18'; x.fillText(t, px + c / 2, py + c / 2 + 1); }
+    }
   }
   for (const [px, py, v] of gems) {
     Lab.glow(x, px + c / 2, py + c / 2, c * 1.25, '125,207,255', .65);
     x.fillStyle = '#8fdcff'; box(px, py, c * .05);
-    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.arc(px + c * .36, py + c * .36, c * .1, 0, 7); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.75)'; x.beginPath(); x.arc(px + c * .36, py + c * .3, c * .09, 0, 7); x.fill();
     if (v === focus.after || v === focus.after + focus.gap) { x.strokeStyle = '#fff'; x.lineWidth = Math.max(2, c * .09); x.beginPath(); x.roundRect(px + 1, py + 1, c - 2, c - 2, c * .2); x.stroke(); }
   }
+  x.textBaseline = 'alphabetic';
+  // what you are looking at, in words, on the picture
+  const m = focus.gap - 1, big = W < 560 ? 19 : 26;
+  x.font = Lab.font(big, 750); x.fillStyle = '#ffd98a'; x.fillText(m === 1 ? 'One number here is not prime' : m.toLocaleString() + ' in a row, not one prime', W / 2, W < 560 ? 30 : 32);
+  x.font = Lab.font(14, 600); x.fillStyle = '#8fdcff'; x.fillText('from prime ' + focus.after.toLocaleString() + ' to prime ' + (focus.after + focus.gap).toLocaleString(), W / 2, W < 560 ? 56 : 56);
+  x.textAlign = 'left';
 });
 function fill() { lit = Lab.reduced ? 1 : 0; wall.refit(); }
 Lab.loop(dt => { if (lit < 1) { lit = Math.min(1, lit + dt * .8); wall.redraw(); } });
-$('wall').addEventListener('pointermove', e => { const b = $('wall').getBoundingClientRect(), c = b.width / wallCols, v = wallStart + Math.floor((e.clientY - b.top) / c) * wallCols + Math.floor((e.clientX - b.left) / c); $('hov').textContent = 'This one is ' + v.toLocaleString() + '.'; });
+$('wall').addEventListener('pointermove', e => { const b = $('wall').getBoundingClientRect(), c = b.width / wallCols, row = Math.floor((e.clientY - b.top - HEAD(b.width)) / c), v = wallStart + row * wallCols + Math.floor((e.clientX - b.left) / c); if (row < 0) return; const d = divisor(v); $('hov').textContent = 'This one is ' + v.toLocaleString() + (d === v ? ', a prime.' : ', which is ' + d.toLocaleString() + ' × ' + (v / d).toLocaleString() + '.'); });
 /* Skyline: the longest gap starting in each slice of the searched window. */
 let slices = [];
 const strip = Lab.stage($('strip'), w => w < 560 ? .3 : .13, (x, W, H) => {

@@ -122,12 +122,8 @@ function handle(g: CanvasRenderingContext2D) {
   g.restore();
 }
 
-/** The whole picture. `coffee` draws the surface of the drink at the size asked. */
-export function drawPhoto(coffee: (size: number) => CanvasImageSource): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = PHOTO_PX;
-  const g = canvas.getContext('2d')!;
-  table(g);
+/** The saucer, handle, cup and coffee. */
+function setCup(g: CanvasRenderingContext2D, coffee: (size: number) => CanvasImageSource) {
   saucer(g);
   handle(g);
 
@@ -153,5 +149,25 @@ export function drawPhoto(coffee: (size: number) => CanvasImageSource): HTMLCanv
   g.strokeStyle = 'rgba(90, 54, 24, 0.3)';
   disc(g, X, Y, half + 1);
   g.stroke();
+}
+
+const sheet = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = PHOTO_PX;
+  return { canvas, g: canvas.getContext('2d')! };
+};
+
+/** The whole picture. `coffee` draws the surface of the drink at the size asked. */
+export function drawPhoto(coffee: (size: number) => CanvasImageSource): HTMLCanvasElement {
+  const { canvas, g } = sheet();
+  table(g);
+  setCup(g, coffee);
+  return canvas;
+}
+
+/** The cup alone on a clear sheet, to slide along the counter. */
+export function drawCupAlone(coffee: (size: number) => CanvasImageSource): HTMLCanvasElement {
+  const { canvas, g } = sheet();
+  setCup(g, coffee);
   return canvas;
 }

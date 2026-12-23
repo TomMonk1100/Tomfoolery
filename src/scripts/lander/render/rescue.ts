@@ -148,6 +148,14 @@ export function drawCamp(c: Ctx, camp: Camp, shipX: number, t: number): void {
   const home = camp.xStart - 48;
   drawShelter(c, home, camp.y, camp.status === 'waiting');
   if (camp.status === 'waiting') {
+    // A searchlight you can steer by from a screen away.
+    const beam = c.createLinearGradient(0, camp.y - 43, 0, camp.y - 340);
+    beam.addColorStop(0, 'rgba(255,190,61,.3)');
+    beam.addColorStop(1, 'rgba(255,190,61,0)');
+    c.fillStyle = beam;
+    c.globalAlpha = 0.75 + 0.25 * Math.sin(t * 2.5);
+    poly(c, [[home - 2, camp.y - 43], [home - 20, camp.y - 340], [home + 20, camp.y - 340], [home + 2, camp.y - 43]], beam as unknown as string);
+    c.globalAlpha = 1;
     // Distress lamp
     if (Math.sin(t * 5) > -0.2) {
       const glow = c.createRadialGradient(home, camp.y - 43, 1, home, camp.y - 43, 20);
@@ -228,6 +236,17 @@ export function drawHomecoming(c: Ctx, terrain: Terrain, shipX: number, since: n
     c.scale(u < 1 && to < shipX ? -1 : 1, 1);
     drawCrew(c, camp.crew.kind, t + i * 0.4, u >= 1, u < 1);
     c.restore();
+    if (u >= 1) {
+      // Glad to be home.
+      const rise = (t * 0.9 + i * 0.37) % 1;
+      c.save();
+      c.translate(x, pad.y - 40 - rise * 22);
+      c.globalAlpha = 1 - rise;
+      disc(c, -2.4, 0, 2.8, POPPY);
+      disc(c, 2.4, 0, 2.8, POPPY);
+      poly(c, [[-5, 1], [5, 1], [0, 7]], POPPY);
+      c.restore();
+    }
   });
 }
 

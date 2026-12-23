@@ -12,8 +12,8 @@ guide:
   idea: "Pip made this one. You stack up numbers, and short words use whatever is on top of the stack."
   try:
     - "Press \"spiral,\" then \"tree,\" and watch the turtle draw."
-    - "Type 2 3 + and press run."
-    - "Type 60 { 3 * fwd 91 turn } times and press run."
+    - "Type 2 3 + and press Run."
+    - "Type 60 { 3 * fwd 91 turn } times and press Run."
   notice: "The turtle draws whatever your program tells it to."
 ---
 

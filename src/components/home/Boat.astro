@@ -1,7 +1,7 @@
 ---
-/** A note folded into a paper boat. */
-interface Props { href: string; title: string; when: string; color: string; class?: string }
-const { href, title, when, color, class: className } = Astro.props;
+/** A paper boat with something standing in it: a picture, or a slip of paper in the slot. */
+interface Props { href: string; title: string; when?: string; color: string; picture?: { src: string; alt: string }; class?: string }
+const { href, title, when, color, picture, class: className } = Astro.props;
 ---
 
 <a class:list={['boat', className]} href={href} style={`--paper:${color}`}>
@@ -9,16 +9,22 @@ const { href, title, when, color, class: className } = Astro.props;
     <path d="M150 2 92 78h58Z" class="boat__a" /><path d="M150 2 208 78h-58Z" class="boat__b" />
     <path d="M4 62 92 78h116l88-16-62 104H66Z" class="boat__a" /><path d="M296 62 208 78l-20 88h46Z" class="boat__b" /><path d="M4 62 92 78l14 88H66Z" class="boat__c" />
   </svg>
-  <span class="boat__words"><strong>{title}</strong><small>{when}</small></span>
+  {picture && <span class="boat__load"><img src={picture.src} alt={picture.alt} width="480" height="360" loading="lazy" decoding="async" /></span>}
+  <slot />
+  <span class="boat__words"><strong>{title}</strong>{when && <small>{when}</small>}</span>
 </a>
 
 <style>
   .boat { position: absolute; display: block; color: #2A1838; text-align: center; text-decoration: none; }
-  .boat svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0.35rem 0.3rem rgba(60, 14, 50, 0.32)); }
+  /* The print stands on the rim, in front of the sail. */
+  .boat__load { position: absolute; bottom: 54%; left: 25%; width: 50%; padding: clamp(3px, 0.3cqw, 5px); background: #FFFDF6; border-radius: 3px; box-shadow: 0 0.3rem 0.5rem rgba(40, 10, 40, 0.4); rotate: -3deg; transition: translate 300ms cubic-bezier(0.34, 1.6, 0.5, 1), rotate 300ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  .boat__load img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+  .boat:is(:hover, :focus-visible) .boat__load { translate: 0 -0.5rem; rotate: 2deg; }
+  .boat svg { position: relative; display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0.35rem 0.3rem rgba(60, 14, 50, 0.32)); }
   .boat__a { fill: var(--paper); }
   .boat__b { fill: color-mix(in srgb, var(--paper) 78%, #7E3F78); }
   .boat__c { fill: color-mix(in srgb, var(--paper) 90%, #B65C80); }
-  .boat__words { position: absolute; top: 49%; right: 15%; left: 15%; height: 44%; display: grid; align-content: center; font: 500 clamp(0.95rem, 1.15cqw, 1.2rem)/1.04 var(--font-hand); text-wrap: balance; }
+  .boat__words { z-index: 1; position: absolute; top: 49%; right: 15%; left: 15%; height: 44%; display: grid; align-content: center; font: 500 clamp(0.95rem, 1.15cqw, 1.2rem)/1.04 var(--font-hand); text-wrap: balance; }
   .boat__words strong { font-weight: 640; }
   .boat__words small { font-size: max(0.875rem, 0.78em); opacity: 0.86; }
   .boat:hover strong, .boat:focus-visible strong { text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.14em; }

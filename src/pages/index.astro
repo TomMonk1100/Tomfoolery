@@ -12,10 +12,8 @@ import Dive from '../components/home/Dive.astro';
 import Night from '../components/home/Night.astro';
 import Sunset from '../components/home/Sunset.astro';
 import Layout from '../layouts/Layout.astro';
-import { byNewest } from '../lib/notes';
 
-const [nowNotes, projects] = await Promise.all([getCollection('now'), getCollection('projects')]);
-nowNotes.sort(byNewest);
+const projects = await getCollection('projects');
 const [newestProject] = projects.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.id.localeCompare(b.id));
 ---
 
@@ -23,7 +21,7 @@ const [newestProject] = projects.sort((a, b) => b.data.date.valueOf() - a.data.d
   <div data-home>
     <Dive />
     <Cards />
-    <Sunset notes={nowNotes} />
+    <Sunset />
     <Night projects={projects} newest={newestProject} />
   </div>
 </Layout>

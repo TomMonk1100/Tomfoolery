@@ -6,6 +6,7 @@ import EntryTrail from '../../../components/EntryTrail.astro';
 import { COFFEE_PHOTOS } from '../../../data/coffee';
 import { coverColor, fullDate, getNotebooks } from '../../../lib/notebooks';
 import { stripMarkdown } from '../../../utils/rss.utils';
+import '../../../styles/reading.css';
 
 export async function getStaticPaths() {
   const entries = await getNotebooks();
@@ -41,7 +42,7 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
   contentType="article"
   publishedTime={entry.data.date}
 >
-  <article>
+  <article data-reader>
     <div class="tabletop">
       <div class="site-container tabletop__things">
         <div class="book" style={`--cover:${coverColor(index)}`}>
@@ -56,9 +57,12 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
           <img class="book__pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" />
         </div>
 
-        <div class="page on-table"><div class="page__words ruled torn"><Content /></div></div>
+        <div class="page" data-read>
+          <div class="on-table"><div class="page__words ruled torn"><Content /></div></div>
+          <span class="margin-pencil" data-pencil aria-hidden="true"><img src="/images/desk/pencil.webp" alt="" width="900" height="86" /></span>
+        </div>
 
-        <span class="mug" aria-hidden="true"><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span>
+        <span class="mug-rail" aria-hidden="true"><span class="mug" data-cup><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span></span>
       </div>
       <span class="place__edge" aria-hidden="true"></span>
     </div>
@@ -66,16 +70,29 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
     <div class="site-container">
       <EntryTrail
         ariaLabel="More from the old blog"
+        pointOn
         newer={newer && { href: `/archive/blog/${newer.id}`, eyebrow: 'Newer from the old blog', title: newer.data.title }}
         older={older && { href: `/archive/blog/${older.id}`, eyebrow: 'Older from the old blog', title: older.data.title }}
         contextLinks={[
           { href: '/archive/tweets', label: 'On this day in tweets', note: 'another path through the archive' },
-          { href: '/now', label: 'Right now', note: 'the current chapter' },
         ]}
       />
     </div>
   </article>
 </Layout>
+
+<script>
+  import { mountReading } from '../../../scripts/reading';
+
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('article[data-reader]');
+    if (!root) return;
+    page = new AbortController();
+    mountReading(root, page.signal);
+  });
+</script>
 
 <style>
   .tabletop { padding-block: 8.5rem 8rem; overflow-x: clip; }
@@ -116,18 +133,25 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
 
   /* ---- A page, torn out along the spine ---- */
   .page { position: relative; z-index: 1; margin: 0.6rem 0 0 -2.2rem; rotate: 0.35deg; }
+  .page .margin-pencil { left: clamp(1rem, 7vw - 2rem, 3.6rem); }
+  [data-reading] .book__pencil { display: none; }
   .page__words { --m: clamp(2.9rem, 7vw, 6rem); padding-right: clamp(1.3rem, 4vw, 3.6rem); padding-bottom: calc(var(--line) * 3); font-size: 1.22rem; }
   .page__words > :global(* + *) { margin-top: var(--line); }
   .page__words :global(p) { text-wrap: pretty; overflow-wrap: break-word; }
   .page__words :global(a) { font-weight: 700; text-decoration: underline; text-decoration-thickness: 0.12em; }
 
   /* ---- Coffee, of course ---- */
-  .mug { position: absolute; top: 7.4rem; right: calc(50% - min(50vw, 45rem) + 1rem); width: min(10.5rem, 50vw - 36.5rem); aspect-ratio: 1; padding: 0.75rem; background: linear-gradient(140deg, #FDFCF8, #CFCABC); border-radius: 50%; box-shadow: 0.7rem 1.1rem 1.6rem rgba(20, 8, 10, 0.55), inset 0 2px 3px #fff; }
+  /* The cup keeps you company down the right side; where there is no room, it waits at the end. */
+  .mug-rail { position: absolute; top: 7.4rem; bottom: 8rem; right: calc(50% - min(50vw, 45rem) + 1rem); width: min(10.5rem, 50vw - 36.5rem); pointer-events: none; }
+  .mug { position: sticky; top: 8.5rem; display: block; width: 100%; aspect-ratio: 1; padding: 0.75rem; background: linear-gradient(140deg, #FDFCF8, #CFCABC); border-radius: 50%; box-shadow: 0.7rem 1.1rem 1.6rem rgba(20, 8, 10, 0.55), inset 0 2px 3px #fff; }
   .mug::before { content: ""; position: absolute; z-index: -1; top: 62%; left: 60%; width: 58%; height: 17%; rotate: 38deg; transform-origin: 0 50%; background: linear-gradient(#FDFCF8, #BDB7A6); border-radius: 0 1rem 1rem 0; box-shadow: 0.5rem 0.9rem 1rem rgba(20, 8, 10, 0.45); }
   .mug img { display: block; width: 100%; height: 100%; border-radius: 50%; }
   .mug::after { content: ""; position: absolute; inset: 0.75rem; border-radius: 50%; box-shadow: inset 0.3rem 0.5rem 0.8rem rgba(40, 14, 4, 0.55), inset -0.1rem -0.2rem 0.4rem rgba(255, 238, 210, 0.3); }
 
-  @media (max-width: 85rem) { .mug { display: none; } }
+  @media (max-width: 85rem) {
+    .mug-rail { position: static; grid-column: 1 / -1; justify-self: end; width: 7.5rem; margin: 2.4rem 1.2rem 0 0; }
+    .mug { position: relative; top: 0; }
+  }
 
   /* A short laptop: a smaller book, so all of it stays in view while you read. */
   @media (min-width: 56.01rem) and (max-height: 48rem) {
@@ -151,6 +175,7 @@ const latte = lattes[(index * 7 + 3) % lattes.length];
     .book__label p { padding-top: 0.3rem; font-size: 0.95rem; }
     .book__pencil { display: none; }
     .page { width: min(100%, 40rem); margin: -1.4rem 0 0; }
+    .page .margin-pencil { left: 0.75rem; }
     .page__words { --line: 1.95rem; --m: 2.1rem; --head: 1.4; padding-left: calc(var(--m) + 0.85rem); padding-right: 1.1rem; font-size: 1.12rem; }
   }
 </style>

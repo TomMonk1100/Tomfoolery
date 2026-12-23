@@ -2,7 +2,7 @@
 /**
  * A row of Pip's experiments on a piece of barn furniture: a shelf, a pinboard
  * or the workbench top. Each child is an <li> holding a Piece. On a phone the
- * bench is two across, and folds to four under an `is-folded` ancestor. The styles are
+ * rack is two across. The styles are
  * global because they dress the Piece inside; every one starts with `.rack`.
  */
 interface Props {
@@ -29,6 +29,12 @@ const { kind = 'shelf' } = Astro.props;
   .rack .piece__tag { flex: 1; margin-inline: 0.2rem; padding: 0.55rem 0.65rem 0.6rem; color: #2B2013; background: #FFF6DE; border-radius: 0.15rem 0.15rem 0.45rem 0.45rem; box-shadow: 0.12rem 0.24rem 0.6rem rgba(14, 3, 8, 0.5); }
   .rack .piece .piece__tag :is(h3, h4) { margin-top: 0; font-size: 1rem; line-height: 1.18; }
   .rack .piece .piece__tag p { margin-top: 0.3rem; color: #6A563A; font-size: 0.9rem; }
+  /* The screen switches on: a bright line opens, then the light sweeps across. */
+  .piece__screen .wake, .pick__screen .wake { position: absolute; z-index: 1; inset: 0; overflow: hidden; border-radius: 0.4rem; pointer-events: none; }
+  .wake i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; translate: -130% 0; rotate: 14deg; background: linear-gradient(90deg, transparent, rgba(255, 244, 214, 0.55) 45%, rgba(255, 255, 255, 0.85) 52%, transparent); animation: wake-sweep 760ms 130ms cubic-bezier(0.4, 0, 0.3, 1) forwards; }
+  .wake::before { content: ""; position: absolute; top: 50%; left: 0; right: 0; height: 100%; translate: 0 -50%; background: #FFF4D6; animation: wake-on 420ms ease-out both; }
+  @keyframes wake-on { 0% { scale: 1 0.02; opacity: 0.9; } 45% { scale: 1 1; opacity: 0.45; } 100% { scale: 1 1; opacity: 0; } }
+  @keyframes wake-sweep { to { translate: 290% 0; } }
   .rack .piece a::after { border-radius: 0.5rem; }
   .rack .piece a:focus-visible::after { outline-color: var(--sign-yellow); outline-offset: 3px; }
 
@@ -54,14 +60,13 @@ const { kind = 'shelf' } = Astro.props;
   .rack.rack--top .piece__screen { margin-bottom: 1.85rem; }
 
   @media (max-width: 40rem) {
-    /* On a phone each bench is two across. The page folds the long ones. */
+    /* On a phone a rack is two across. The index lays its benches out as rows. */
     .rack, .rack.rack--board, .rack.rack--top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 0.8rem; }
     .rack.rack--board { padding: 1.2rem 0.6rem 0.9rem; border-width: 0.5rem; }
     .rack.rack--top { padding: 0.9rem 0.6rem 1rem; }
     .rack .piece__screen::after { right: -0.6rem; left: -0.6rem; }
     .rack .piece .piece__tag :is(h3, h4) { font-size: 0.94rem; }
     .rack .piece .piece__tag p { font-size: 0.875rem; }
-    .is-folded:not(.is-narrowed *) .rack > li:nth-child(n + 5) { display: none; }
     /* An odd one out stands in the middle. */
     .rack > li:last-child:nth-child(odd):not([style*="grid-column"]) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 0.4rem); }
   }

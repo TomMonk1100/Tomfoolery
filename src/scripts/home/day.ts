@@ -37,9 +37,10 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   const skylines = [...now.querySelectorAll<HTMLElement>('.skyline')];
   const front = [...now.querySelectorAll<HTMLElement>('.hour__front, .sky-v2__chrome')];
 
-  initAllSkyWindows();
+  // The live window is the heaviest thing on the page, so the painted stills
+  // stand in until the page has loaded and gone quiet, or someone reaches for it.
   const root = find('[data-sky-v2-root]');
-  const engine = skyEngineOf(root);
+  let engine = skyEngineOf(root);
   const expanded = () => document.documentElement.classList.contains('is-sky-expanded');
 
   let height = 1;
@@ -257,12 +258,28 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     );
   }
 
+  let lastMode = getSavedSkyMode();
   addEventListener('tomfoolery:sky-change', (event) => {
     const { mode } = (event as CustomEvent<{ mode: SkyMode }>).detail;
+    start();
     if (mode !== lastMode) { lastMode = mode; preview(mode); }
   }, { signal });
-  let lastMode = getSavedSkyMode();
-  if (lastMode !== 'live') preview(lastMode);
+
+  function start() {
+    if (engine || signal.aborted) return;
+    initAllSkyWindows();
+    engine = skyEngineOf(root);
+    if (!engine) return;
+    if (lastMode !== 'live') preview(lastMode);
+    engine.setDirector(director, DPR);
+    rest();
+    keepGoing();
+  }
+
+  const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 200));
+  if (document.readyState === 'complete') soon();
+  else addEventListener('load', soon, { once: true, signal });
+  for (const type of ['pointerdown', 'keydown'] as const) addEventListener(type, start, { capture: true, passive: true, signal });
 
   /* ---- Starting ---------------------------------------------------------------- */
 
@@ -283,7 +300,8 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     engine?.setDirector(null);
   });
 
-  engine?.setDirector(director, DPR);
+  // Already mounted when you come back to the page.
+  if (engine) { engine.setDirector(director, DPR); if (lastMode !== 'live') preview(lastMode); }
   rest();
   keepGoing();
 }

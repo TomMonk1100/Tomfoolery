@@ -45,7 +45,7 @@ function ensureContext(): AudioContext | null {
       return null;
     }
   }
-  if (ctx.state === 'suspended') {
+  if (ctx.state !== 'running') {
     ctx.resume().catch(() => {});
   }
   return ctx;

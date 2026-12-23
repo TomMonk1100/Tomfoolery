@@ -1,0 +1,116 @@
+---
+/**
+ * The room at the bottom of About: Scout and Theo on the rug, a tennis ball to
+ * throw, and a shelf with a cup on it that Theo cannot leave alone.
+ * src/scripts/about/room.ts runs the ball and the cup.
+ */
+import Pets from '../Pets.astro';
+---
+
+<div class="room" data-room>
+  <span class="wall__board" aria-hidden="true"></span>
+  <div class="wall__floor">
+    <span class="wall__rug" aria-hidden="true"></span>
+    <Pets talk scout={[0.545, 0.72, 0.13]} theo={[0.435, 0.7, 0.056]} scoutPhone={[0.6, 0.74, 0.4]} theoPhone={[0.3, 0.71, 0.17]} />
+  </div>
+  <div class="shelf">
+    <span class="shelf__plank" aria-hidden="true"></span>
+    <span class="shelf__spill" aria-hidden="true"></span>
+    <button type="button" class="shelf__cup" data-cup-knock aria-label="A cup on the shelf. Theo has noticed it." disabled>
+      <svg viewBox="0 0 48 44" aria-hidden="true">
+        <path d="M34 13h3a9 9 0 0 1 0 18h-5" fill="none" stroke="#E9DCC3" stroke-width="5" stroke-linecap="round" />
+        <path d="M5 8h31v22a12 12 0 0 1-12 12h-7A12 12 0 0 1 5 30z" fill="url(#cup-glaze)" />
+        <path d="M5 17h31v6H5z" fill="#A8392C" />
+        <ellipse cx="20.5" cy="8" rx="15.5" ry="4.5" fill="#FFF7E6" />
+        <ellipse cx="20.5" cy="8.6" rx="12.5" ry="3.1" fill="#6B4022" />
+        <defs><linearGradient id="cup-glaze" x1="0" x2="1"><stop offset="0" stop-color="#C9B998" /><stop offset=".35" stop-color="#FBF2DE" /><stop offset="1" stop-color="#B9A682" /></linearGradient></defs>
+      </svg>
+    </button>
+  </div>
+  <button type="button" class="ball" data-ball aria-label="Tennis ball. Press to toss it, or drag and throw." disabled>
+    <span class="ball__shadow" aria-hidden="true"></span>
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="18" fill="url(#ball-felt)" />
+      <path d="M7 8c9 5 10 19 0 25M33 7c-9 6-9 20 0 26" fill="none" stroke="#F7F8E4" stroke-width="2.6" stroke-linecap="round" />
+      <defs><radialGradient id="ball-felt" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#F1FF8A" /><stop offset=".65" stop-color="#C6DC2E" /><stop offset="1" stop-color="#7E9415" /></radialGradient></defs>
+    </svg>
+  </button>
+</div>
+
+<style>
+  .room { position: relative; }
+  /* White boards and a rail along the bottom of the wall */
+  .wall__board {
+    --wood: #F3EADB; --wood-2: #D9CCB8;
+    position: relative; display: block; height: clamp(7.5rem, 13vw, 12rem); margin-top: clamp(4.5rem, 9vw, 8rem);
+    background:
+      var(--board-lamp, linear-gradient(transparent, transparent)),
+      linear-gradient(var(--lip, #fff), var(--wood-2) 0.3rem, var(--wood) 0.35rem 0.9rem, var(--wood-2) 1rem, transparent 1.05rem),
+      repeating-linear-gradient(90deg, rgba(60, 40, 30, 0.22) 0 1px, var(--groove, rgba(255, 255, 255, 0.7)) 1px 3px, transparent 3px 3.4rem) 0 1rem,
+      var(--wood);
+    box-shadow: 0 -0.35rem 0.8rem rgba(10, 8, 20, 0.35);
+  }
+  :global(:root[data-sky-theme="golden"]) .wall__board { --wood: #F0CFB4; --wood-2: #C99C88; }
+  :global(:root[data-sky-theme="night"]) .wall__board { --wood: #2C4A63; --wood-2: #1D3148; --lip: #8FA3B4; --groove: rgba(170, 200, 224, 0.16); --board-lamp: radial-gradient(48rem 14rem at 26% 0, rgba(255, 186, 100, 0.3), transparent 70%); }
+
+  /* The floorboards, with a rag rug. */
+  .wall__floor {
+    position: relative;
+    display: block;
+    height: clamp(11rem, 20vw, 17rem);
+    background:
+      linear-gradient(rgba(20, 8, 4, 0.55), rgba(20, 8, 4, 0) 2.2rem),
+      var(--table-lamp), var(--table-wash), url("/images/desk/table.webp") 50% 100% / max(100%, 70rem) auto;
+    background-blend-mode: normal, screen, multiply, normal;
+    border-top: 0.55rem solid var(--wood-edge, #C9B493);
+  }
+  /* A braided rug: rings of rag, with the stitches showing across them. */
+  .wall__rug {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    width: min(40rem, 90%);
+    height: 56%;
+    translate: -50% 0;
+    border-radius: 50%;
+    background:
+      repeating-conic-gradient(rgba(40, 14, 8, 0.28) 0 0.7deg, rgba(255, 240, 214, 0.16) 0.7deg 1.8deg, transparent 1.8deg 2.6deg),
+      repeating-radial-gradient(closest-side, rgba(40, 14, 8, 0.35) 0 0.6%, transparent 0.9% 5%),
+      radial-gradient(closest-side, #B9553F 0 22%, #D9B47E 22% 34%, #8E3D33 34% 52%, #46697A 52% 63%, #D9B47E 63% 74%, #9C4636 74% 90%, #5C3A33 90%);
+    box-shadow: inset 0 0.4rem 0.9rem rgba(255, 244, 220, 0.3), inset 0 -0.3rem 0.6rem rgba(40, 14, 8, 0.4), 0 0.35rem 0.5rem rgba(20, 8, 4, 0.55);
+    filter: var(--post-light);
+  }
+  /* Indoors there is no grass to stand in. */
+  .wall__floor :global(.pet__grass) { display: none; }
+  :global(:root[data-sky-theme="golden"]) .wall__floor { --wood-edge: #A87868; }
+  :global(:root[data-sky-theme="night"]) .wall__floor { --wood-edge: #5A4650; --post-light: brightness(0.74) sepia(0.14); }
+
+
+  /* A shelf on the white boards, with a cup near the edge. */
+  .shelf { position: absolute; z-index: 1; top: calc(4.5rem + clamp(7.5rem, 13vw, 12rem) * 0.5); left: max(0.8rem, 50% - 24rem); width: 9.5rem; height: 0.8rem; filter: var(--post-light); }
+  .shelf__plank { position: absolute; inset: 0; background: linear-gradient(#B8854E, #7C5230); border-radius: 0.2rem; box-shadow: inset 0 0.14rem 0 rgba(255, 230, 190, 0.6), 0 0.5rem 0.6rem -0.2rem rgba(20, 8, 4, 0.55); }
+  .shelf__plank::before, .shelf__plank::after { content: ""; position: absolute; top: 100%; left: 1rem; width: 0.5rem; height: 1.3rem; background: #5E3D24; clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .shelf__plank::after { left: auto; right: 1rem; }
+  .shelf__cup { position: absolute; right: 0.1rem; bottom: calc(100% - 3px); width: 3.2rem; height: 3rem; padding: 0; background: none; border: 0; cursor: pointer; }
+  .shelf__cup svg { display: block; width: 100%; height: 100%; }
+  .shelf__cup:disabled { cursor: default; }
+  .shelf__cup:focus-visible, .ball:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; border-radius: 50%; }
+  .shelf__spill { position: absolute; left: 0; top: 0; width: 4.6rem; height: 1.2rem; background: radial-gradient(closest-side, #8A5328 50%, #B98552 74%, rgba(233, 206, 164, 0.9) 84%, transparent); border-radius: 50%; opacity: 0; transition: opacity 250ms ease, scale 500ms cubic-bezier(0.2, 1, 0.4, 1); scale: 0.2; }
+  .shelf__spill:global(.is-wet) { opacity: 1; scale: 1; }
+  @media (max-width: 640px) { .shelf { top: calc(4.5rem + 3rem); width: 8.5rem; } }
+  :global(:root[data-sky-theme="golden"]) .shelf { --post-light: sepia(0.14); }
+  :global(:root[data-sky-theme="night"]) .shelf { --post-light: brightness(0.74) sepia(0.14); }
+
+  .ball { position: absolute; z-index: 5; left: 82%; bottom: 1.6rem; width: 2.75rem; height: 2.75rem; padding: 0.4rem; background: none; border: 0; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+  .ball:active { cursor: grabbing; }
+  .ball svg { position: relative; display: block; width: 100%; height: 100%; }
+  .ball__shadow { position: absolute; bottom: 0.15rem; left: 0.4rem; right: 0.4rem; height: 0.6rem; background: radial-gradient(closest-side, rgba(20, 8, 4, 0.6), transparent); border-radius: 50%; }
+  :global(:root[data-sky-theme="night"]) .ball svg { filter: brightness(0.82); }
+  @media (min-width: 641px) { .ball { left: calc(50% + 11rem); bottom: 4rem; } }
+
+  /* Theo up where no cat should be, and Scout turning to watch the ball. */
+  /* The pet stands centred on its button's origin, so that is where it has to
+     turn round and squash from. */
+  .room :global(.pet) { transform-origin: 0 0; transition: scale 200ms ease, rotate 260ms ease; }
+  .room :global(.pet--theo.is-aloft) { z-index: 3; }
+</style>

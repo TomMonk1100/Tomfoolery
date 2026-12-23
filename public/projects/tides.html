@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -21,7 +21,7 @@
   canvas { max-width: 100%; display: block; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -45,16 +45,16 @@
 <div class="card">
   <canvas id="pier" data-stage></canvas>
   <div class="ctl">
-    <label>day <input type="range" id="day" min="0" max="29" step="1" value="0"></label>
-    <button id="prev">← prev day</button>
-    <button id="next">next day →</button>
-    <button id="play">▶ play — advance the day</button>
+    <label>Day <input type="range" id="day" min="0" max="29" step="1" value="0"></label>
+    <button id="prev">← Day before</button>
+    <button id="next">Next day →</button>
+    <button id="play">▶ Play the month</button>
     <span id="daylab"></span>
   </div>
   <canvas id="month" width="1040" height="260"></canvas>
-  <p style="font-size:13px;color:#787c99;margin:10px 0 0;">The day scrubber zooms into a single day: the curve below is that one day, with its highs and lows marked. Press play and the day advances on its own.</p>
+  <p style="font-size:13px;color:#a8b0c2;margin:10px 0 0;">The slider picks one day. The curve below shows that day, with its high and low tides marked. Press play to move through the month.</p>
   <div class="ctl" id="toggles" style="margin-top:12px;">
-    <span><b>constituents on/off</b> — untick a wave and both curves are redrawn without it. Try unticking M2: on a day that had two highs, the second daily tide vanishes, because what is left is mostly the once-a-day waves.</span>
+    <span><b>Waves on and off.</b> The tide is many waves added up. Untick one and both curves redraw without it. Try M2 on a day with two high tides: the second one vanishes, because what is left is mostly once-a-day waves.</span>
   </div>
   <div class="flex" style="margin-top:14px;">
     <div style="flex:1;min-width:300px;">
@@ -68,10 +68,10 @@
   </div>
 </div>
 
-<div class="card warn"><b>Harmonic prediction from published constituents — not a live observation; wind, pressure and river flow move real water.</b> Heights are in metres relative to mean sea level. This is not an official NOAA prediction — see the notes at the bottom for exactly what was simplified.</div>
+<div class="card warn"><b>Harmonic prediction from published constituents — not a live observation; wind, pressure and river flow move real water.</b> Heights are in meters relative to mean sea level. This is not an official NOAA prediction — see the notes at the bottom for exactly what was simplified.</div>
 
-<h2>the waves being added</h2>
-<p>Every row is one steady wave; NOAA calls them constituents. Each row is one published constituent for Galveston Pier 21 (NOAA harmonic constituents endpoint for station 8771450, fetched 2026-11-21). <b>Units note:</b> amplitudes are shown in feet as NOAA publishes them, with metres alongside (1 ft = 0.3048 m); everywhere else on this page heights are in metres. The model is h(t) = Σ A·cos(speed·t − phase), with t in hours since 2026-11-21 00:00 UTC and the published GMT phase lag applied at that start instant. K1 and O1 — the once-a-day waves — are the biggest terms here. That is the whole reason Galveston's tide is mostly diurnal.</p>
+<h2>The waves being added</h2>
+<p>Every row is one steady wave; NOAA calls them constituents. Each row is one published constituent for Galveston Pier 21 (NOAA harmonic constituents endpoint for station 8771450, fetched 2026-11-21). <b>Units note:</b> amplitudes are shown in feet as NOAA publishes them, with meters alongside (1 ft = 0.3048 m); everywhere else on this page heights are in meters. The model is h(t) = Σ A·cos(speed·t − phase), with t in hours since 2026-11-21 00:00 UTC and the published GMT phase lag applied at that start instant. K1 and O1 — the once-a-day waves — are the biggest terms here. That is the whole reason Galveston's tide is mostly diurnal.</p>
 <table>
   <tr><th class="l">constituent</th><th>amplitude (ft)</th><th>amplitude (m)</th><th>phase GMT (°)</th><th>speed (°/h)</th><th>period (h)</th></tr>
   <tr><td class="l">K1</td><td>0.427</td><td>0.130</td><td>53.3</td><td>15.041069</td><td>23.93</td></tr>
@@ -96,7 +96,7 @@
 </table>
 <p>NOAA publishes 37 constituents for this station. This page uses the 19 above (amplitude at least 0.010 ft, speed at least 12°/h). The annual and semiannual terms (SA, SSA) and the terms under 0.010 ft are left out on purpose — see the notes.</p>
 
-<h2>daily range over the 30 days (model output)</h2>
+<h2>How far the water moves each day</h2>
 <p>Low, high and range for each day, computed by the same gated core that draws the curves. Watch the range breathe: that breathing is the M2/S2 beat (period 14.765 days, checked in the gate) plus the diurnal waves drifting in and out of step. Over the whole month the model spans −0.48 m to +0.28 m, a 0.76 m max-to-min span across all 30 days. That span is not the number to set against the station's published great diurnal range (GT, 0.43 m), which is a mean daily range. Like for like: the model's mean daily range over the same 30 days, computed from the same harmonic sum, is 0.47 m — close to GT's 0.43 m.</p>
 <table>
   <tr><th class="l">date (UTC)</th><th>low (m)</th><th>high (m)</th><th>range (m)</th></tr>
@@ -221,7 +221,7 @@ const dayView = Lab.stage($('dayc'), .36, (x, W, H) => {
   for (let hh = 0; hh < 24; hh += 6) x.fillText(String(hh).padStart(2, '0') + ':00', X(day * 24 + hh) + 4, H - 7);
   for (const e of extrema(day * 24, day * 24 + 24)) {
     Lab.glow(x, X(e.t), Y(e.h), 14, '245,196,104', 1);
-    Lab.label(x, e.k, Math.max(18, Math.min(W - 18, X(e.t))), Y(e.h) - 12, { align: 'center', size: 12 });
+    Lab.label(x, e.k === 'high' ? 'High' : 'Low', Math.max(18, Math.min(W - 18, X(e.t))), Y(e.h) - 12, { align: 'center', size: 12 });
   }
 });
 function drawDay(day) {
@@ -229,8 +229,8 @@ function drawDay(day) {
   dayView.redraw();
   const ex = extrema(day * 24, (day + 1) * 24);
   const d = new Date(START_MS + day * 86400000);
-  $('daylab').textContent = d.toISOString().slice(0, 10) + ' (day ' + (day + 1) + ' of 30)';
-  $('ro').innerHTML = ex.map(e => (e.k === 'high' ? '▲ high ' : '▼ low ') + fmtT(e.t) + ' · ' + (e.h >= 0 ? '+' : '') + e.h.toFixed(2) + ' m').join('<br>') || 'no turning point inside this day in the model';
+  $('daylab').textContent = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + ' · day ' + (day + 1) + ' of 30';
+  $('ro').innerHTML = ex.map(e => (e.k === 'high' ? '▲ High tide ' : '▼ Low tide ') + fmtT(e.t) + ' · ' + (e.h >= 0 ? '+' : '') + e.h.toFixed(2) + ' m').join('<br>') || 'No high or low tide inside this day';
   drawMoon(START_MS + (day + 0.5) * 86400000);
   drawMonth(day);
 }
@@ -249,7 +249,7 @@ const moonView = Lab.stage($('moon'), 1, (x, W, H) => {
 function drawMoon(ms) {
   const a = moonAge(ms), illum = (1 - Math.cos(2 * Math.PI * a / SYNODIC)) / 2;
   moonView.redraw();
-  $('moonlab').textContent = moonName(a) + ', ' + Math.round(illum * 100) + '% lit';
+  $('moonlab').textContent = moonName(a).replace(/^./, (c) => c.toUpperCase()) + ', ' + Math.round(illum * 100) + '% lit';
 }
 // constituent toggles: one checkbox per constituent in the table above
 CONS.forEach(c => {
@@ -263,8 +263,8 @@ CONS.forEach(c => {
 // play: advance the selected day about once a second
 let playTimer = null;
 $('play').addEventListener('click', () => {
-  if (playTimer) { clearInterval(playTimer); playTimer = null; $('play').textContent = '▶ play — advance the day'; return; }
-  $('play').textContent = '⏸ pause';
+  if (playTimer) { clearInterval(playTimer); playTimer = null; $('play').textContent = '▶ Play the month'; return; }
+  $('play').textContent = '⏸ Pause';
   playTimer = setInterval(() => { const v = (+$('day').value + 1) % 30; $('day').value = v; drawDay(v); }, 900);
 });
 $('day').addEventListener('input', () => drawDay(+$('day').value));
@@ -305,7 +305,7 @@ const pier = Lab.stage($('pier'), Lab.wide, (x, W, H) => {
   x.fillStyle = '#c4566a'; x.beginPath(); x.moveTo(-b, -b * .2); x.lineTo(b * 1.1, -b * .2); x.quadraticCurveTo(b * .8, b * .3, b * .5, b * .3); x.lineTo(-b * .6, b * .3); x.fill(); x.restore();
   sea(0, mix([26, 40, 88], [48, 112, 160], sun) .replace('rgb', 'rgba').replace(')', ',.9)'), 1.1); sea(H * .06, mix([18, 28, 66], [34, 88, 138], sun), 1.5);
   // the high and low marks for the month
-  [[mx, 'highest this month'], [mn, 'lowest this month']].forEach(([v, s]) => { const y = Y(v); x.strokeStyle = 'rgba(255,243,214,.55)'; x.setLineDash([4, 5]); x.lineWidth = 1; x.beginPath(); x.moveTo(W * .84, y); x.lineTo(W, y); x.stroke(); x.setLineDash([]); Lab.label(x, s, W - 10, y - 6, { align: 'right', size: 12 }); });
+  [[mx, 'Highest this month'], [mn, 'Lowest this month']].forEach(([v, s]) => { const y = Y(v); x.strokeStyle = 'rgba(255,243,214,.55)'; x.setLineDash([4, 5]); x.lineWidth = 1; x.beginPath(); x.moveTo(W * .84, y); x.lineTo(W, y); x.stroke(); x.setLineDash([]); Lab.label(x, s, W - 10, y - 6, { align: 'right', size: 12 }); });
   Lab.label(x, String(Math.floor(local)).padStart(2, '0') + ':00 in Galveston', 16, 26);
 });
 if (!Lab.reduced) Lab.loop((dt) => { hour = (hour + dt * 24 / 14) % 24; pier.redraw(); });

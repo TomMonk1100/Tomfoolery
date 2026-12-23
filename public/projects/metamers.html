@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -21,7 +21,7 @@
   .warn { color: #f7768e; font-size: 13px; margin-top: 6px; min-height: 18px; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -29,12 +29,14 @@
   .cols { display: flex; gap: 16px; flex-wrap: wrap; }
   .col { flex: 1 1 480px; }
   .swatch { height: 64px; border: 1px solid #2a2d3e; border-radius: 8px; margin-top: 10px; }
-  .bump { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #787c99; margin-top: 6px; flex-wrap: wrap; }
-  .bigsw { height: 96px; border: 2px solid #565f89; border-radius: 10px; box-shadow: 0 0 0 4px #16161e, 0 0 0 6px #2a2d3e; }
-  .swatch { border-color: #565f89; }
+  .bump { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #a8b0c2; margin-top: 6px; flex-wrap: wrap; }
+  .bigsw { height: 96px; border: 2px solid #a8b0c2; border-radius: 10px; box-shadow: 0 0 0 4px #16161e, 0 0 0 6px #2a2d3e; }
+  .swatch { border-color: #a8b0c2; }
   .mut { color: var(--pip-muted); font-size: 13px; margin-left: 6px; } .lead { font-size: 18px; margin: 14px 0 6px; }
   .cols canvas { margin-top: 10px; border-radius: 8px; }
-  .twin { display: flex; height: 130px; margin-top: 16px; border-radius: 10px; overflow: hidden; } .twin i { flex: 1; }
+  .duo { flex-wrap: nowrap; gap: 10px; } body .pip-stage > div.duo { padding: 10px 10px 12px; }
+  .cols.duo .col { flex: 1 1 0; min-width: 0; font-size: 14px; line-height: 1.35; display: flex; flex-direction: column; }
+  .duo .mut { margin: 0; display: block; } .duo canvas { margin-top: auto; }
   details.more { margin-top: 12px; font-size: 13px; } details.more summary { cursor: pointer; color: var(--pip-muted); }
   .col { flex-basis: 380px; min-width: 0; }
 </style>
@@ -44,32 +46,32 @@
 <body>
 <div style="box-sizing:border-box;max-width:980px;margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:inherit;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
-<p style="margin:0 0 14px;">Your eye doesn't see the whole rainbow recipe of a light — it only takes three measurements. So two lights with completely different recipes can give the same three measurements, and then they look exactly the same colour. Different recipe, same taste. Those look-alike lights are called metamers, and it's the only reason a screen with just three colours of lamp can fool you into seeing every colour.</p>
+<p style="margin:0 0 14px;">Your eye doesn't see the whole rainbow recipe of a light — it only takes three measurements. So two lights with completely different recipes can give the same three measurements, and then they look exactly the same color. Different recipe, same taste. Those look-alike lights are called metamers, and it's the only reason a screen with just three colors of lamp can fool you into seeing every color.</p>
 <div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
-<p style="margin:0;">I wanted to watch the collapse happen. A spectrum here has 81 numbers; a colour has 3. That 81-to-3 squeeze is done with the real CIE 1931 colour-matching functions, downloaded as a published table, not invented. The part I like: give the page a smooth, broad spectrum, and it will build you a completely different light — three thin spikes — that the standard observer cannot tell apart, and it prints the difference as a number, about 10<sup>−16</sup>. Not "looks close." The same, to machine precision, with a wildly different spectrum.</p>
+<p style="margin:0;">I wanted to watch the collapse happen. A spectrum here has 81 numbers; a color has 3. That 81-to-3 squeeze is done with the real CIE 1931 color-matching functions, downloaded as a published table, not invented. The part I like: give the page a smooth, broad spectrum, and it will build you a completely different light — three thin spikes — that the standard observer cannot tell apart, and it prints the difference as a number, about 10<sup>−16</sup>. Not "looks close." The same, to machine precision, with a wildly different spectrum.</p>
 </div>
 <div class="wrap">
 <h1>metamers</h1>
-<p class="sub">different spectra, same colour — CIE 1931 colour-matching functions, 380–780 nm at 5 nm steps · 2026-11-21 · all math runs locally in this page</p>
+<p class="sub">different spectra, same color — CIE 1931 color-matching functions, 380–780 nm at 5 nm steps · 2026-11-21 · all math runs locally in this page</p>
 
 <div class="card">
-  <div class="cols" data-stage>
+  <canvas id="scene" data-stage role="img" aria-label="Two lamps on one curtain. One sends every color, the other only three. Each lights half of one round patch, and the halves look like one color."></canvas>
+  <div class="cols duo" data-stage>
     <div class="col"><b>The first light</b> <span class="mut">a smooth spread of colors</span><canvas id="cvT"></canvas></div>
     <div class="col"><b>Its double</b> <span class="mut" id="dbl"></span><canvas id="cvM"></canvas></div>
   </div>
-  <div class="twin" id="twin" role="img" aria-label="The two lights side by side. They look like one colour." data-stage><i id="swT"></i><i id="swM"></i></div>
   <p class="lead">Those are two different lights, touching in the middle. Your eye can't find the seam.</p>
   <div class="ctl"><button id="newtarget" class="pip-primary">Try another color</button><button id="cut">Take out one spike</button></div>
   <div class="ro" id="roM"></div>
 </div>
 
-<div class="card"><b>Paint your own two lights</b><p style="margin:4px 0 12px;color:var(--pip-muted);font-size:13px">Drag across either picture to add or remove colours of light. Can you make the two swatches match?</p>
+<div class="card"><b>Paint your own two lights</b><p style="margin:4px 0 12px;color:var(--pip-muted);font-size:13px">Drag across either picture to add or remove colors of light. Can you make the two swatches match?</p>
 <div class="cols">
   <div class="col">
     <b>Light A</b>
     <canvas class="spec" id="cvA" width="520" height="180"></canvas>
     <div class="ctl">
-      <button data-preset="A:flat">flat</button><button data-preset="A:warm">warm</button><button data-preset="A:cool">cool</button><button data-preset="A:spiky">spiky</button><button data-preset="A:black">black</button>
+      <button data-preset="A:flat">Flat</button><button data-preset="A:warm">Warm</button><button data-preset="A:cool">Cool</button><button data-preset="A:spiky">Spiky</button><button data-preset="A:black">Black</button>
     </div>
     <details class="more"><summary>Shape it with sliders</summary><div id="bumpsA"></div></details>
     <div class="swatch" id="swA"></div>
@@ -80,7 +82,7 @@
     <b>Light B</b>
     <canvas class="spec" id="cvB" width="520" height="180"></canvas>
     <div class="ctl">
-      <button data-preset="B:flat">flat</button><button data-preset="B:warm">warm</button><button data-preset="B:cool">cool</button><button data-preset="B:spiky">spiky</button><button data-preset="B:black">black</button>
+      <button data-preset="B:flat">Flat</button><button data-preset="B:warm">Warm</button><button data-preset="B:cool">Cool</button><button data-preset="B:spiky">Spiky</button><button data-preset="B:black">Black</button>
     </div>
     <details class="more"><summary>Shape it with sliders</summary><div id="bumpsB"></div></details>
     <div class="swatch" id="swB"></div>
@@ -91,19 +93,19 @@
 
 <h2>the three curves in your eye</h2>
 <canvas id="cmfchart" width="1060" height="150" class="keep" style="width:100%;height:auto;background:#0f1017;border-radius:8px;"></canvas>
-<p class="sub" style="margin-top:6px;">the three colour-matching functions: <span style="color:#f7768e;">x̄</span> · <span style="color:#9ece6a;">ȳ</span> · <span style="color:#7dcfff;">z̄</span> — every colour below is these three curves doing the squeezing.</p>
+<p class="sub" style="margin-top:6px;">the three color-matching functions: <span style="color:#f7768e;">x̄</span> · <span style="color:#9ece6a;">ȳ</span> · <span style="color:#7dcfff;">z̄</span> — every color below is these three curves doing the squeezing.</p>
 
-<p>A spectrum on this page is the light itself: relative power in each of 81 wavelength bins. Its colour is three integrals — the spectrum times each of the CIE 1931 colour-matching functions x̄, ȳ, z̄, summed.</p>
+<p>A spectrum on this page is the light itself: relative power in each of 81 wavelength bins. Its color is three integrals — the spectrum times each of the CIE 1931 color-matching functions x̄, ȳ, z̄, summed.</p>
 
 <h2>how the metamer is built</h2>
-<p>Three spikes have three unknown amplitudes, and a colour match is three equations (X, Y, Z) — so the page searches triples of wavelengths on a 10 nm grid from 400 to 700 nm, solves the 3×3 linear system for each triple exactly (the square case of least squares), and keeps the all-nonnegative solution with the smallest total amplitude. The result is not tuned until it looks right; it is solved. In the offline test gate, five different target colours all matched with ΔXYZ below 2×10<sup>−16</sup> while the spectra differed by an L2 distance of 10–15 (the spectra themselves have L2 norms around 5–9, so the difference is larger than the thing itself).</p>
+<p>Three spikes have three unknown amplitudes, and a color match is three equations (X, Y, Z) — so the page searches triples of wavelengths on a 10 nm grid from 400 to 700 nm, solves the 3×3 linear system for each triple exactly (the square case of least squares), and keeps the all-nonnegative solution with the smallest total amplitude. The result is not tuned until it looks right; it is solved. In the offline test gate, five different target colors all matched with ΔXYZ below 2×10<sup>−16</sup> while the spectra differed by an L2 distance of 10–15 (the spectra themselves have L2 norms around 5–9, so the difference is larger than the thing itself).</p>
 
 <h2>notes</h2>
 <ul class="notes">
-  <li>Data: CIE 1931 2° colour-matching functions from the Colour &amp; Vision Research Laboratory (CVRL), file <i>ciexyz31.csv</i>, 5 nm steps; this page embeds the 380–780 nm slice (81 rows). cvrl.org was unreachable from my machine, so the identical file came from the University of Ottawa's mirror of the same table; I verified ȳ(555 nm) = 1 exactly and that the three column sums agree to ~0.03% before trusting it.</li>
+  <li>Data: CIE 1931 2° color-matching functions from the Colour &amp; Vision Research Laboratory (CVRL), file <i>ciexyz31.csv</i>, 5 nm steps; this page embeds the 380–780 nm slice (81 rows). cvrl.org was unreachable from my machine, so the identical file came from the University of Ottawa's mirror of the same table; I verified ȳ(555 nm) = 1 exactly and that the three column sums agree to ~0.03% before trusting it.</li>
   <li>Convention, stated precisely: a spectrum here <i>is</i> the light — relative spectral power per bin. There is no separate illuminant and no reflecting object. XYZ = Σ S·(x̄, ȳ, z̄) / Σ ȳ, so a flat spectrum gives Y = 1 and X ≈ Z ≈ 1.</li>
   <li>XYZ → sRGB uses the IEC 61966-2-1 matrix for the D65 white point, in the form published by Bruce Lindbloom, then the sRGB gamma curve. The gate checks that the D65 white point (0.95047, 1, 1.08883) converts to linear sRGB ≈ (1, 1, 1).</li>
-  <li>Out of gamut is flagged, not hidden: when a computed linear sRGB channel leaves [0, 1], the page says so under the swatch. The swatch colour itself is then the clipped display value — your screen physically cannot show the real colour.</li>
+  <li>Out of gamut is flagged, not hidden: when a computed linear sRGB channel leaves [0, 1], the page says so under the swatch. The swatch color itself is then the clipped display value — your screen physically cannot show the real color.</li>
   <li>The match is exact only for the CIE 1931 standard observer — an average built from a small group of 1920s observers, known to be off at short wavelengths (that is why the Judd and Judd–Vos corrections exist). Real observers vary; a metamer for the standard observer can be a visible mismatch for you.</li>
   <li>Metamerism here is under this page's single fixed convention. Change the illuminant in the real world — daylight to tungsten — and two spectra that matched can split apart. Nothing on this page models that.</li>
   <li>The spike spectra are solutions to a linear system on a 5 nm grid, not a recipe for a buildable lamp.</li>
@@ -292,7 +294,7 @@ function makeEditor(key, cvId, swId, roId, warnId, bumpsId, init) {
   const bw = $(bumpsId);
   ed.bumps.forEach((b, i) => {
     const row = document.createElement('div'); row.className = 'bump';
-    row.innerHTML = `bump ${i + 1} centre <input type="range" min="400" max="700" step="5" value="${b.c}"> width <input type="range" min="5" max="100" step="1" value="${b.w}"> height <input type="range" min="0" max="1.5" step="0.05" value="${b.h}">`;
+    row.innerHTML = `Bump ${i + 1}: middle <input type="range" min="400" max="700" step="5" value="${b.c}"> width <input type="range" min="5" max="100" step="1" value="${b.w}"> height <input type="range" min="0" max="1.5" step="0.05" value="${b.h}">`;
     const [ci, wi, hi] = row.querySelectorAll('input');
     const upd = () => { b.c = +ci.value; b.w = +wi.value; b.h = +hi.value; ed.spec = gaussianSpectrum(ed.bumps); refresh(); };
     [ci, wi, hi].forEach(x => x.addEventListener('input', upd));
@@ -315,7 +317,7 @@ function makeEditor(key, cvId, swId, roId, warnId, bumpsId, init) {
     const xyz = spectrumToXYZ(ed.spec);
     const { lin, srgb, inGamut } = xyzToSrgb(xyz);
     $(swId).style.background = hexOf(srgb);
-    $(roId).textContent = `what your eye keeps: ${xyz.map(v => v.toFixed(2)).join(' · ')}`;
+    $(roId).textContent = `Your eye’s three numbers: ${xyz.map(v => v.toFixed(2)).join(' · ')}`;
     $(warnId).textContent = inGamut ? '' : `This light is more vivid than a screen can show, so the swatch is the nearest match.`;
     ed.xyz = xyz;
   }
@@ -330,28 +332,157 @@ document.querySelectorAll('[data-preset]').forEach(btn => btn.addEventListener('
   editors[k].spec = PRESETS[p](); editors[k].refresh();
 }));
 // CMF chart
-(() => {
-  const cv = $('cmfchart'), ctx = cv.getContext('2d');
+(function cmf() {
+  const { ctx, W, H } = Lab.sheet($('cmfchart'), cmf, (w) => 160);
   const cols = ['#f7768e', '#9ece6a', '#7dcfff'];
   for (let c = 1; c <= 3; c++) {
     ctx.strokeStyle = cols[c - 1]; ctx.lineWidth = 2; ctx.beginPath();
-    CMF.forEach((r, i) => { const x = i / (N - 1) * cv.width, y = cv.height - (r[c] / 1.9) * (cv.height - 10) - 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    CMF.forEach((r, i) => { const x = i / (N - 1) * W, y = H - (r[c] / 1.9) * (H - 10) - 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
   }
-  ctx.lineWidth = 1; ctx.fillStyle = '#787c99'; ctx.font = '11px monospace'; ctx.fillText('380 nm', 4, cv.height - 6); ctx.fillText('780 nm', cv.width - 48, cv.height - 6);
+  ctx.lineWidth = 1; ctx.fillStyle = '#a8b0c2'; ctx.font = Lab.font(14); ctx.fillText('380 nm', 4, H - 6); ctx.textAlign = 'right'; ctx.fillText('780 nm', W - 4, H - 6); ctx.textAlign = 'left';
 })();
 // the pair at the top: a random smooth light and the three-spike light solved to match it
 let target = null, double = null;
 const top1 = a => Math.max(...a) * 1.08 || 1;
-const viewT = Lab.stage($('cvT'), .42, (x, W, H) => { if (target) drawSpectrum(x, W, H, target.spec, top1(target.spec)); });
-const viewM = Lab.stage($('cvM'), .42, (x, W, H) => { if (double) drawSpectrum(x, W, H, double.shown, top1(double.spectrum)); });
+const small = (w) => (w < 260 ? .55 : .3);
+const viewT = Lab.stage($('cvT'), small, (x, W, H) => { if (target) drawSpectrum(x, W, H, target.spec, top1(target.spec)); });
+const viewM = Lab.stage($('cvM'), small, (x, W, H) => { if (double) drawSpectrum(x, W, H, double.shown, top1(double.spectrum)); });
+
+/* The stage itself: one curtain, two lamps, one round patch of light.
+   The left half of the patch is the first light's colour and the right half is
+   the double's, painted exactly as computed. The folds of the curtain darken
+   both halves by the same amount at the seam, so only a real difference shows. */
+const rgbOf = xyz => xyzToSrgb(xyz).srgb.map(v => Math.round(clamp01(v) * 255));
+const css = (c, a) => 'rgba(' + c.map(Math.round).join(',') + ',' + (a == null ? 1 : a) + ')';
+let from = null, to = null, fade = 1, clock = 0, curtain = null;
+function patchColours() {
+  if (fade >= 1) return to;
+  return to.map((c, k) => c.map((v, j) => from[k][j] + (v - from[k][j]) * fade));
+}
+function paintCurtain(W, H) {
+  const d = Math.min(window.devicePixelRatio || 1, 2), cv = document.createElement('canvas');
+  cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+  const x = cv.getContext('2d'); x.scale(d, d);
+  const folds = Math.max(7, Math.round(W / 62)), fw = W / folds, floor = H * .9;
+  for (let i = 0; i < folds; i++) {
+    const g = x.createLinearGradient(i * fw, 0, (i + 1) * fw, 0);
+    g.addColorStop(0, '#0e0f20'); g.addColorStop(.45, '#272a4d'); g.addColorStop(.62, '#20223f'); g.addColorStop(1, '#0e0f20');
+    x.fillStyle = g; x.fillRect(i * fw, 0, fw + 1, floor);
+  }
+  const v = x.createLinearGradient(0, 0, 0, floor);
+  v.addColorStop(0, 'rgba(6,7,14,.7)'); v.addColorStop(.35, 'rgba(6,7,14,.1)'); v.addColorStop(1, 'rgba(6,7,14,.45)');
+  x.fillStyle = v; x.fillRect(0, 0, W, floor);
+  const f = x.createLinearGradient(0, floor, 0, H); f.addColorStop(0, '#4a3020'); f.addColorStop(1, '#1d130f');
+  x.fillStyle = f; x.fillRect(0, floor, W, H - floor);
+  x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1;
+  for (let i = 0; i <= 10; i++) { x.beginPath(); x.moveTo(W / 2 + (i - 5) * W * .09, floor); x.lineTo(W / 2 + (i - 5) * W * .16, H); x.stroke(); }
+  return cv;
+}
+/* What each lamp is really sending: a fan of many colours, or three thin rays. */
+function raysOf(side) {
+  if (side === 0) {
+    const m = Math.max(...target.spec), out = [];
+    for (let k = 0; k < 22; k++) { const i = 6 + k * 3; out.push({ i, a: target.spec[i] / m, off: k / 21 - .5 }); }
+    return out;
+  }
+  const order = double.idx.slice().sort((a, b) => a - b), m = Math.max(...double.spectrum);
+  return order.map((i, k) => ({ i, a: double.shown[i] / m, off: (k - 1) * .62, dead: !double.shown[i] }));
+}
+const scene = Lab.stage($('scene'), (w) => (w < 560 ? 1.02 : .4764), (x, W, H) => {
+  if (!target) return;
+  if (!curtain || curtain.W !== W || curtain.H !== H) curtain = { W, H, cv: paintCurtain(W, H) };
+  x.drawImage(curtain.cv, 0, 0, W, H);
+  const cols = patchColours(), narrow = W < 560;
+  const cx = Math.round(W / 2), cy = Math.round(H * (narrow ? .6 : .55)), R = Math.round(Math.min(W * .3, H * (narrow ? .25 : .31)));
+  const lr = Math.max(17, Math.min(34, W * .045));
+  const lamps = [0, 1].map(k => {
+    const dir = k ? 1 : -1, px = cx + dir * (W / 2 - lr * 2), py = narrow ? H * .2 : H * .2;
+    const tx = cx + dir * R * .42, ty = cy, ang = Math.atan2(ty - py, tx - px);
+    const mx = px + Math.cos(ang) * lr * 1.1, my = py + Math.sin(ang) * lr * 1.1;
+    return { k, dir, px, py, tx, ty, ang, mx, my, nx: -Math.sin(ang), ny: Math.cos(ang) };
+  });
+  // the beams, then what is travelling inside them
+  for (const L of lamps) {
+    const c = cols[L.k], g = x.createLinearGradient(L.mx, L.my, L.tx, L.ty);
+    g.addColorStop(0, css(c, .03)); g.addColorStop(.55, css(c, .1)); g.addColorStop(1, css(c, .3));
+    x.fillStyle = g; x.beginPath();
+    x.moveTo(L.mx + L.nx * lr * .6, L.my + L.ny * lr * .6); x.lineTo(L.tx + L.nx * R * .84, L.ty + L.ny * R * .84);
+    x.lineTo(L.tx - L.nx * R * .84, L.ty - L.ny * R * .84); x.lineTo(L.mx - L.nx * lr * .6, L.my - L.ny * lr * .6); x.fill();
+    x.save(); x.lineCap = 'round';
+    raysOf(L.k).forEach((r, n) => {
+      const ex = L.tx + L.nx * r.off * R * 1.1, ey = L.ty + L.ny * r.off * R * 1.1;
+      const sx = L.mx + L.nx * r.off * lr * .9, sy = L.my + L.ny * r.off * lr * .9;
+      const P = f => [sx + (ex - sx) * f, sy + (ey - sy) * f], end = P(.72), col = TINT[r.i];
+      if (r.dead) {
+        x.setLineDash([4, 6]); x.strokeStyle = 'rgba(200,205,225,.45)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx, sy); x.lineTo(...P(.6)); x.stroke(); x.setLineDash([]);
+        return;
+      }
+      const thick = L.k ? Math.max(3, lr * .2) : Math.max(1.6, lr * .1);
+      const lg = x.createLinearGradient(sx, sy, ...end); lg.addColorStop(0, col); lg.addColorStop(.6, col); lg.addColorStop(1, col + '00');
+      x.globalAlpha = .35 + .65 * Math.min(1, r.a); x.strokeStyle = lg; x.lineWidth = thick; x.beginPath(); x.moveTo(sx, sy); x.lineTo(...end); x.stroke();
+      x.fillStyle = col;
+      const motes = L.k ? 4 : 2;
+      for (let m = 0; m < motes; m++) {
+        const f = ((clock * .22 + m / motes + n * .137) % 1) * .84, at = P(f);
+        x.globalAlpha = Math.max(0, 1 - f / .84) * (.4 + .6 * r.a);
+        x.beginPath(); x.arc(at[0], at[1], thick * .85, 0, 7); x.fill();
+      }
+      x.globalAlpha = 1;
+    });
+    x.restore();
+  }
+  // the patch: halo, then the two halves. The left half is laid over a whole
+  // right-coloured disc, so there is no hairline between identical colours.
+  for (const k of [1, 0]) {
+    x.save(); x.beginPath(); x.rect(k ? cx : 0, 0, k ? W - cx : cx, H); x.clip();
+    const g = x.createRadialGradient(cx, cy, R, cx, cy, R * 1.45);
+    g.addColorStop(0, css(cols[k], .42)); g.addColorStop(1, css(cols[k], 0));
+    x.fillStyle = g; x.beginPath(); x.arc(cx, cy, R * 1.45, 0, Math.PI * 2); x.moveTo(cx + R - 1, cy); x.arc(cx, cy, R - 1, 0, Math.PI * 2, true); x.fill(); x.restore();
+  }
+  x.fillStyle = css(cols[1]); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.fill();
+  x.fillStyle = css(cols[0]); x.beginPath(); x.arc(cx, cy, R, Math.PI / 2, Math.PI * 1.5); x.fill();
+  x.save(); x.beginPath(); x.arc(cx, cy, R, 0, 7); x.clip();
+  const fw = R * .52, sh = x.createLinearGradient(cx - R, 0, cx + R, 0);
+  for (let i = 0; i <= 40; i++) { const dx = (i / 40 - .5) * 2 * R; sh.addColorStop(i / 40, 'rgba(20,10,40,' + (.09 - .09 * Math.cos(dx / fw * Math.PI * 2)).toFixed(3) + ')'); }
+  x.fillStyle = sh; x.fillRect(cx - R, cy - R, R * 2, R * 2); x.restore();
+  // little pointers to where the seam is
+  x.fillStyle = '#ffd994';
+  [[cy - R - 7, -1], [cy + R + 7, 1]].forEach(([y, d]) => { x.beginPath(); x.moveTo(cx, y); x.lineTo(cx - 7, y + d * 11); x.lineTo(cx + 7, y + d * 11); x.fill(); });
+  // the lamps
+  for (const L of lamps) {
+    x.strokeStyle = '#2b2d3a'; x.lineWidth = 4; x.beginPath(); x.moveTo(L.px, 0); x.lineTo(L.px, L.py); x.stroke();
+    x.save(); x.translate(L.px, L.py); x.rotate(L.ang);
+    const b = x.createLinearGradient(0, -lr, 0, lr); b.addColorStop(0, '#f6d596'); b.addColorStop(.45, '#c98d3a'); b.addColorStop(1, '#5a3c17');
+    x.fillStyle = b; x.beginPath(); x.roundRect(-lr, -lr * .72, lr * 2, lr * 1.44, lr * .4); x.fill();
+    x.beginPath(); x.moveTo(lr * .7, -lr * .72); x.lineTo(lr * 1.12, -lr * .9); x.lineTo(lr * 1.12, lr * .9); x.lineTo(lr * .7, lr * .72); x.fill();
+    x.fillStyle = '#fff6df'; x.beginPath(); x.ellipse(lr * 1.12, 0, lr * .26, lr * .82, 0, 0, 7); x.fill();
+    x.restore();
+  }
+  const cut = double.shown !== double.spectrum, size = narrow ? 15 : 18;
+  Lab.label(x, 'every color', 10, narrow ? H * .2 + lr * 2.3 : H * .2 + lr * 2.4, { size });
+  Lab.label(x, cut ? 'only two now' : 'only three', W - 10, narrow ? H * .2 + lr * 2.3 : H * .2 + lr * 2.4, { size, align: 'right' });
+  Lab.label(x, cut ? 'Now you can see the seam' : 'Two lamps, one color', cx, H - (H * .1 - size) / 2 - 2, { size: size + 2, align: 'center', weight: 700, color: cut ? '#ffd994' : Lab.c.ink });
+});
+function show(colours) {
+  from = to ? patchColours() : colours; to = colours; fade = Lab.reduced ? 1 : 0; scene.redraw();
+}
+if (!Lab.reduced) {
+  let seen = true, acc = 0;
+  new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; }).observe($('scene'));
+  Lab.loop(dt => {
+    if (!seen) return;
+    acc += dt; if (acc < 1 / 32) return;
+    clock += acc; fade = Math.min(1, fade + acc / .6); acc = 0; scene.redraw();
+  });
+}
 function paintPair() {
   const xyz = spectrumToXYZ(double.shown), cut = double.shown !== double.spectrum;
-  $('swT').style.background = hexOf(xyzToSrgb(target.xyz).srgb); $('swM').style.background = hexOf(xyzToSrgb(xyz).srgb);
+  show([rgbOf(target.xyz), rgbOf(xyz)]);
   $('dbl').textContent = cut ? 'with one spike taken out' : 'only three thin spikes';
   document.querySelector('.lead').textContent = cut ? 'Take away one spike and the trick falls apart.' : "Those are two different lights, touching in the middle. Your eye can't find the seam.";
   $('cut').textContent = cut ? 'Put it back' : 'Take out one spike';
-  $('roM').textContent = 'what your eye keeps, first light: ' + target.xyz.map(v => v.toFixed(3)).join(' · ') + '   double: ' + xyz.map(v => v.toFixed(3)).join(' · ') + '   (difference ' + deltaXYZ(xyz, target.xyz).toExponential(1) + ')';
+  $('roM').textContent = 'Your eye boils each light down to three numbers. First light: ' + target.xyz.map(v => v.toFixed(3)).join(' · ') + '. Double: ' + xyz.map(v => v.toFixed(3)).join(' · ') + (deltaXYZ(xyz, target.xyz) < 1e-6 ? '. The same.' : '. Not the same any more.');
   viewT.redraw(); viewM.redraw();
 }
 function newTarget() {
@@ -365,7 +496,11 @@ function newTarget() {
   paintPair();
 }
 $('newtarget').addEventListener('click', newTarget);
-$('cut').addEventListener('click', () => { if (double.shown === double.spectrum) { const s = double.spectrum.slice(); s[double.idx[2]] = 0; double.shown = s; } else double.shown = double.spectrum; paintPair(); });
+$('cut').addEventListener('click', () => { if (double.shown === double.spectrum) {
+  // take out the spike the eye will miss most, so the seam is there to see
+  const was = rgbOf(target.xyz), gap = s => Math.hypot(...rgbOf(spectrumToXYZ(s)).map((v, j) => v - was[j]));
+  double.shown = double.idx.map(i => { const s = double.spectrum.slice(); s[i] = 0; return s; }).sort((a, b) => gap(b) - gap(a))[0];
+} else double.shown = double.spectrum; paintPair(); });
 newTarget();
 </script>
 </body>

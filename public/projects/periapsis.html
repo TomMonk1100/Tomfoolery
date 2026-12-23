@@ -12,7 +12,7 @@
   }
   #stage { position: fixed; inset: 0; display: block; cursor: crosshair; }
   .hud {
-    position: fixed; pointer-events: none; user-select: none;
+    position: fixed; pointer-events: none; -webkit-user-select: none; user-select: none;
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
     color: rgba(200, 215, 235, 0.8);
   }
@@ -354,7 +354,7 @@ function createGame() {
   function refreshHud() {
     const L = game.level();
     levelEl.innerHTML = "<b>" + (game.G.levelIdx + 1) + " / " + game.LEVELS.length + "</b>&nbsp;&nbsp;" + L.name;
-    attemptsEl.textContent = game.G.attempts > 0 ? "attempt " + game.G.attempts : "";
+    attemptsEl.textContent = game.G.attempts > 0 ? "Try " + game.G.attempts : "";
     dotsEl.innerHTML = "";
     for (let i = 0; i < game.LEVELS.length; i++) {
       const b = document.createElement("button");

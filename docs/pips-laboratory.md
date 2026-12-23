@@ -6,7 +6,8 @@ inside a brass machine. All of that is built from three files per piece.
 ## The three files
 
 Nothing else needs editing. The room, shelves, star map, project page, search and
-homepage all pick the piece up.
+homepage all pick the piece up. Write every word a visitor sees with American
+spelling ("color", "neighbor"), including words painted on a canvas.
 
 | File | What it is |
 | --- | --- |
@@ -49,9 +50,11 @@ Start from a recent one, such as `public/projects/waggle.html` or
 `public/projects/perc.html`.
 
 - Load `_pips-shell.css` and `_pips-shell.js`. The shell supplies colors, type,
-  buttons, sliders and the "Try this" line, and folds long notes away.
-- Optional: add a one-line `prompt` for the slug in the `CONFIG` list at the top
-  of `_pips-shell.js`.
+  buttons, sliders and the "Try this" line, and folds long notes away. The
+  brass buttons and sliders come free from `_pips-shell.css`, so use a plain
+  `button` and `input type="range"` and don't style them.
+- Optional: the "Try this" line is a one-line `prompt` for the slug in the
+  `CONFIG` list at the top of `_pips-shell.js`.
 - The picture comes first. Add `data-stage` to the main canvas (or the element
   holding it) and the shell lifts it into the shared frame at the top. Add
   `class="is-square"` to a square canvas so it doesn't fill the whole screen.
@@ -68,6 +71,11 @@ Start from a recent one, such as `public/projects/waggle.html` or
 Draw what the idea is about before drawing a chart of it: the bee, the water,
 the cards. A chart can sit underneath. Label things in the picture, in words,
 rather than in a legend. Give color one meaning and keep it.
+
+A good example is `ising-beta.html`: a paper on measuring magnets opens on a
+horseshoe magnet dropping paperclips as it heats, and the fitted curve that sets
+the number of clips is charted underneath. It should be readable in five seconds,
+on a phone too, from the moment it loads.
 
 ### The look
 
@@ -105,6 +113,10 @@ music. Both are only for pieces that need them.
 the size of a playing card. Describe what is in the picture in `imageAlt`.
 
 ## Shelving
+
+`src/data/lab-moods.json` is optional: every piece already gets a mood from its
+`kind`, so a new one works without a line there.
+
 
 New pieces land in the Cabinet unless the front matter has a `wing:`. Benches,
 and the older pieces assigned to them, are in `src/utils/laboratory.ts`. The

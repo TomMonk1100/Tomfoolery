@@ -19,6 +19,16 @@ horizon and small discoveries. Real places follow photographs: the
 and the [bridge](https://breckenridgetexan.com/2026/03/03/routine-maintenance-scheduled-on-u-s-180-bridge-at-hubbard-creek-reservoir/).
 The Bertie & Olif front, the shops on the left and the homestead are imagined.
 
+## Night and visitors
+
+Night light is in the shader (`renderer-v2.ts`): starlight keeps the shapes, and
+moonlight, the rim on edges and the glitter on the lake follow the real Moon's
+height, phase and side. The rare visitors (owl, bats, heron, Theo's eyes, the
+tower windows, rings on the water) are in `night-life.ts`. Bats come March to
+November and fireflies April to September. A tap on the barn, windmill, Theo,
+a tower window or the water answers. The canvas fallback only brightens the
+painting.
+
 ## Keep these true
 
 - The homepage drives the window: a `Director` in `src/scripts/home/day.ts` sets

@@ -8,7 +8,7 @@
   body { background: #1a1b26; color: #c0caf5; font-family: monospace; margin: 0; padding: 24px; }
   h1 { font-size: 22px; margin: 0 0 4px; }
   h2 { font-size: 17px; margin: 34px 0 10px; }
-  p.sub { color: #787c99; margin: 0 0 20px; font-size: 13px; }
+  p.sub { color: #a8b0c2; margin: 0 0 20px; font-size: 13px; }
   p { line-height: 1.6; font-size: 14px; }
   .wrap { max-width: 1120px; margin: 0 auto; }
   .card { border: 1px solid #2a2d3e; border-radius: 10px; padding: 14px 16px; background: #16161e; margin-top: 16px; }
@@ -22,12 +22,12 @@
   .ro b { color: #c0caf5; }
   .panels { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 12px; }
   .panel { flex: 1 1 300px; min-width: 280px; }
-  .panel .cap { color: #787c99; font-size: 12px; margin-top: 6px; line-height: 1.5; }
+  .panel .cap { color: #a8b0c2; font-size: 12px; margin-top: 6px; line-height: 1.5; }
   #map { cursor: grab; touch-action: none !important; }
   canvas.stage { background: #0f1017; border: 1px solid #2a2d3e; border-radius: 8px; width: 100%; height: auto; display: block; }
   table { border-collapse: collapse; margin: 14px 0; font-size: 13px; }
   td, th { border: 1px solid #2a2d3e; padding: 5px 12px; text-align: right; font-variant-numeric: tabular-nums; }
-  th { color: #787c99; font-weight: 400; }
+  th { color: #a8b0c2; font-weight: 400; }
   td.l, th.l { text-align: left; }
   ul.notes { font-size: 13px; line-height: 1.6; padding-left: 18px; }
   ul.notes li { margin-bottom: 6px; }
@@ -52,7 +52,7 @@
   <div class="ctl">
     <label>where the sun is <input type="range" id="sun" min="0" max="359" value="100"> <span id="sunVal">100°</span></label>
     <label>how far the flowers are <input type="range" id="dist" min="0" max="3000" step="10" value="1200"> <span id="distVal">1200 m</span></label>
-    <button id="presetNear">right outside the hive</button>
+    <button id="presetNear">Right outside the hive</button>
     <button id="presetFar">2.5 km away</button>
   </div>
   <div class="panels" data-stage>
@@ -80,8 +80,8 @@
 
 <h2>the calibration this page uses</h2>
 <p>Distance is read from waggle-run duration with one straight line, the same line in both directions:</p>
-<p style="text-align:center;font-size:15px;"><b>waggle duration = 250 ms + 0.75 ms × distance in metres</b></p>
-<p>The slope is von Frisch's figure for his bees (<i>Apis mellifera carnica</i>): roughly <b>75 ms of extra waggle per 100 m</b> of flight. The 250 ms intercept is a modelling choice, not a quoted constant — real calibration curves do not start at zero, and 250 ms makes the line pass through Seeley's rule of thumb, <b>about 1 second of waggle for 1 km</b> (Seeley, <i>The Wisdom of the Hive</i>, 1995). Food closer than <b>50 m</b> gets the round dance instead — von Frisch's switch distance — which says "near, go search by smell" and carries no direction.</p>
+<p style="text-align:center;font-size:15px;"><b>waggle duration = 250 ms + 0.75 ms × distance in meters</b></p>
+<p>The slope is von Frisch's figure for his bees (<i>Apis mellifera carnica</i>): roughly <b>75 ms of extra waggle per 100 m</b> of flight. The 250 ms intercept is a modeling choice, not a quoted constant — real calibration curves do not start at zero, and 250 ms makes the line pass through Seeley's rule of thumb, <b>about 1 second of waggle for 1 km</b> (Seeley, <i>The Wisdom of the Hive</i>, 1995). Food closer than <b>50 m</b> gets the round dance instead — von Frisch's switch distance — which says "near, go search by smell" and carries no direction.</p>
 <table>
   <tr><th class="l">distance</th><th>waggle run</th><th class="l">dance</th></tr>
   <tr><td class="l">30 m</td><td>—</td><td class="l">round dance (too near to aim)</td></tr>
@@ -101,7 +101,7 @@
 <h2>notes</h2>
 <ul class="notes">
   <li><span class="warn">There is no universal calibration.</span> The 0.75 ms/m slope is von Frisch's, for one subspecies. Other races run measurably different slopes — "dance dialects" — and Srinivasan's own outdoor bees gave 1.88 ms/m in low, cluttered flight. A modern single-colony curve (Carniolan bees, Kohl &amp; Rutschmann 2021) runs 0.41 s at 100 m to 2.20 s at 1.7 km, steeper than the line used here. Treat every distance on this page as "on von Frisch's calibration", not as bee truth.</li>
-  <li>The round/waggle switch is also approximate: von Frisch put it at ~50 m; other accounts say 50–75 m or under 80 m, and some describe a transitional sickle dance in between, which this page does not model. Modern work argues the round dance is not a wholly separate, information-free dance either. The 50 m line here is von Frisch's figure, chosen and labelled.</li>
+  <li>The round/waggle switch is also approximate: von Frisch put it at ~50 m; other accounts say 50–75 m or under 80 m, and some describe a transitional sickle dance in between, which this page does not model. Modern work argues the round dance is not a wholly separate, information-free dance either. The 50 m line here is von Frisch's figure, chosen and labeled.</li>
   <li>Nothing here claims bees "understand geometry". The mechanism is a transposition — a sun-compass bearing re-expressed against gravity, an optic-flow total re-expressed as a run duration — carried out by sensory and motor machinery. The page describes the mechanism, not an inner mathematician.</li>
   <li>Real dances are noisy: individual runs scatter around the mean angle and duration, and recruits finish the job with odour and landmarks. This page decodes the idealised code exactly (the core's round-trip is exact by construction and gate-tested); a real follower bee gets an approximation.</li>
   <li>Dance vigour also varies with food quality (Seeley 1995) — a real part of the signal, deliberately out of scope here. The controls carry angle and duration only.</li>
@@ -138,7 +138,7 @@ function dancePath(runLen = 1, lobe = 0.55, stepsPerArc = 24) {
 }
 // ---- page ----
 const $ = id => document.getElementById(id);
-const C = { text: '#c0caf5', muted: '#787c99', border: '#2a2d3e', cyan: '#7dcfff', green: '#9ece6a', amber: '#e0af68', red: '#f7768e', purple: '#bb9af7', orange: '#ff9e64' };
+const C = { text: '#c0caf5', muted: '#a8b0c2', border: '#2a2d3e', cyan: '#7dcfff', green: '#9ece6a', amber: '#e0af68', red: '#f7768e', purple: '#bb9af7', orange: '#ff9e64' };
 const state = { sun: 100, bearing: 140, dist: 1200 };
 const PATH = dancePath(1, 0.42);
 const POINTS = ['north','north-east','east','south-east','south','south-west','west','north-west'];
@@ -199,7 +199,7 @@ const comb = Lab.stage($('comb'), 1, (x, W) => {
     for (const [i, j, run] of LEGS) { x.beginPath(); for (let k = i; k <= j; k++) { const q = at(k); x[k === i ? 'moveTo' : 'lineTo'](q.x, q.y); } x.strokeStyle = run ? '#fff' : 'rgba(255,255,255,.28)'; x.lineWidth = run ? 2.6 : 2; x.stroke(); }
     const [i, j] = LEGS[leg], f = i + (j - i) * legT, k = Math.min(j - 1, Math.floor(f)), p = at(k), q = at(k + 1); pos = { x: p.x + (q.x - p.x) * (f - k), y: p.y + (q.y - p.y) * (f - k) };
     dir = LEGS[leg][2] ? (a - 90) * Math.PI / 180 + Math.sin(clock * 38) * .32 : Math.atan2(q.y - p.y, q.x - p.x);
-    tag(x, 'up means “towards the sun”', c, 22, 'center'); tag(x, 'she waggles for ' + (enc.waggleMs / 1000).toFixed(2) + ' seconds', c, W - 14, 'center');
+    tag(x, 'up means “toward the sun”', c, 22, 'center'); tag(x, 'she waggles for ' + (enc.waggleMs / 1000).toFixed(2) + ' seconds', c, W - 14, 'center');
   }
   x.save(); x.translate(pos.x, pos.y); x.rotate(dir); bee(x, W * .05, clock); x.restore();
 });
@@ -216,7 +216,7 @@ function renderText() {
   if (enc.danceType === 'round') {
     $('encOut').innerHTML = 'The flowers are only <b>' + Math.round(state.dist) + ' m</b> away. Under 50 m she skips the directions and dances in circles.';
   } else {
-    { const d = Math.round(enc.danceAngleDeg); $('encOut').innerHTML = 'She is saying: fly <b>' + (d === 0 ? 'straight towards the sun' : Math.abs(d) === 180 ? 'directly away from the sun' : Math.abs(d) + '° to the ' + (d > 0 ? 'right' : 'left') + ' of the sun') + '</b> for <b>' + Math.round(state.dist).toLocaleString() + ' m</b>. (That is ' + compass(state.bearing) + ' of the hive.)'; }
+    { const d = Math.round(enc.danceAngleDeg); $('encOut').innerHTML = 'She is saying: fly <b>' + (d === 0 ? 'straight toward the sun' : Math.abs(d) === 180 ? 'directly away from the sun' : Math.abs(d) + '° to the ' + (d > 0 ? 'right' : 'left') + ' of the sun') + '</b> for <b>' + Math.round(state.dist).toLocaleString() + ' m</b>. (That is ' + compass(state.bearing) + ' of the hive.)'; }
   }
   map.redraw(); comb.redraw();
 }

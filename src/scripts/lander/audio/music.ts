@@ -192,7 +192,7 @@ export class MusicEngine {
     if (!this.enabled) return;
     this.ensure();
     if (!this.ctx || !this.master) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     if (!this.running) {
       this.running = true;
       this.schedule(() => this.playChord(), 8000, 3000);

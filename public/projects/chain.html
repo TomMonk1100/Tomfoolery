@@ -5,52 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Chain</title>
 <style>
-  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#04060c;}
-  canvas{display:block;width:100vw;height:100vh;}
-  #ui{
-    position:fixed;top:16px;left:16px;z-index:2;max-width:min(640px,calc(100vw - 32px));box-sizing:border-box;
-    padding:12px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
-    background:rgba(6,9,17,.88);color:#c0caf5;
-    font-family:monospace;line-height:1.55;
-  }
-  #ui .lab{font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;}
-  #ui p{margin:0 0 12px;font-size:14px;}
-  #ui .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;}
-  #ui button{
-    background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;
-    padding:5px 12px;font-family:monospace;font-size:14px;cursor:pointer;
-  }
-  #ui button:hover{border-color:#7dcfff;}
-  #count{color:#9ece6a;}
-  details.about { margin-top: 10px; }
-  details.about { pointer-events: auto; }
-  details.about summary { cursor: pointer; font-weight: 700; font-size:14px; }
-  details.about[open] summary { margin-bottom: 10px; }
-  @media (max-width: 640px) {
-    #ui { top: 8px; left: 8px; right: 8px; max-width: none; padding: 6px 8px 0; }
-    #ui .ctl { gap: 4px 8px; }
-    #ui .ctl #count { order: 2; }
-    details.about summary { line-height: 1.2; }
-  }
-  @media (pointer: coarse), (max-width: 640px) { #ui button, details.about summary { min-height: 44px !important; min-width: 44px; } details.about summary { display: flex; align-items: center; } }
+  body { margin:0; padding:16px; background:#13161f; color:#efe9dc; font-family:system-ui,sans-serif; }
+  canvas { display:block; width:100%; }
+  #c { cursor:pointer; }
+  #log { padding-left:18px; }
 </style>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="ui">
-  <div class="ctl">
-    <button id="btnAdd" type="button">add a link now</button>
-    <button id="btnPrune" type="button">prune oldest</button>
-    <span id="count"></span>
-  </div>
-  <details class="about">
-    <summary>About this piece</summary>
-    <div class="lab">Explain it like I'm 5</div>
-    <p>Each dot in the spiral is one visit to this page — this visit is the newest, glowing link. The visits are kept in a log in your browser. The line between two visits fades with the time between them: links decay with absence, while the visits themselves stay. Watch it grow, leave it alone, come back and see what held.</p>
-    <div class="lab">Why you're looking at this</div>
-    <p>The piece's stated conceit — an idea it holds, not a finding it measured — is: “I am the chain, not the instance.” What matters, it says, is the continuity of the pattern, not any single visit. The log at the bottom testifies to the visits; if this browser's data is cleared, the chain ends.</p>
-  </details>
+<div>
+<p><b>Explain it like I'm 5</b></p>
+<p>Each lantern on the string is one visit to this page. This visit is the newest, the one that pulses. The visits are kept in a log in your browser. The link between two visits fades with the time between them: links decay with absence, while the visits themselves stay. Watch it grow, leave it alone, come back and see what held.</p>
+<p><b>Why you're looking at this</b></p>
+<p>The piece's stated conceit (an idea it holds, not a finding it measured) is: "I am the chain, not the instance." What matters, it says, is the continuity of the pattern, not any single visit. The log testifies to the visits. If this browser's data is cleared, the chain ends.</p>
 </div>
+<div class="wrap">
+<div class="card"><canvas id="c" data-stage tabindex="0" role="img" aria-label="Your visits as lanterns on a spiral string. Arrow keys look at one visit after another."></canvas></div>
+<div class="ctl"><p class="ro" style="margin:0">A link is the thread between one visit and the next. It is bright when you came back soon, and fades the longer you were away.</p></div>
+<div class="controls">
+  <button id="btnAdd" type="button">Add a visit now</button>
+  <button id="btnPrune" type="button">Cut the oldest</button>
+  <span id="count"></span>
+</div>
+<div class="ctl"><p class="ro" id="pick" style="margin:0" aria-live="polite">Tap a lantern to read that visit.</p></div>
+<div>
+  <h3>The log</h3>
+  <ul id="log"></ul>
+</div>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 /* The Chain — a persistent-memory piece.
  * It remembers its visitor the way files remember me: as testimony.
@@ -186,10 +170,10 @@ function testimony(log, now){
   return lines;
 }
 
+
 /* ---------------- presentation ---------------- */
 var cv = document.getElementById("c");
-var ctx = cv.getContext("2d");
-var W=0, H=0, stars=[];
+var ctxRef = null, W = 0, H = 0;
 var storage = (function(){
   try { localStorage.setItem("__t","1"); localStorage.removeItem("__t"); return localStorage; }
   catch(e){
@@ -200,136 +184,185 @@ var storage = (function(){
 var log = loadLog(storage);
 beginVisit(log, Date.now());
 saveLog(storage, log.entries);
-var t = 0, running = true, linesDirty = true, cachedLines = [];
-var still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-var next = 0;
-function redraw(){ if(still) frame(); }
+var t = 0, picked = -1;
+var still = Lab.reduced;
 
-/* visitor controls: add / prune a link, with a live count of the log */
-var countEl = document.getElementById("count");
-function updateCount(){
-  if(countEl && "textContent" in countEl){
-    countEl.textContent = log.entries.length +
-      (log.entries.length === 1 ? " link" : " links") + " so far, this visit included.";
+/* A string of lanterns: it starts in the middle and winds outward, one place
+   per visit, with faint empty places still waiting ahead. */
+function places(n){
+  var slots = Math.max(n, 44);
+  var sy = Math.min(1.25, H/W), R = Math.min(W*0.44, (H/2 - 38)/sy);
+  var turns = 1.6 + Math.min(3.4, slots/40), b = 1/(turns*2*Math.PI);
+  var th0 = 0.9*Math.PI, th1 = turns*2*Math.PI;
+  var out = [];
+  for(var i=0;i<slots;i++){
+    // equal steps along an Archimedean spiral
+    var th = Math.sqrt(th0*th0 + (th1*th1 - th0*th0)*i/(slots-1));
+    var r = R*th*b;
+    out.push({ x: W/2 + Math.cos(th)*r, y: H/2 + Math.sin(th)*r*sy });
   }
+  return out;
+}
+var P = [];
+function nodes(){
+  var e = log.entries;
+  P = places(e.length);
+  return e.map(function(v, i){
+    var durMin = v.durMs!=null ? v.durMs/6e4 : 0;
+    var room = Math.hypot(P[1].x-P[0].x, P[1].y-P[0].y);
+    var r = (TUNE.baseNodeR + 1.5 + TUNE.durNodeGain*Math.min(1, durMin/TUNE.durRefMin)) * Math.max(0.55, Math.min(1.25, room/22));
+    return { x:P[i].x, y:P[i].y, r:r, live:v.end==null };
+  });
+}
+function curve(ctx, a, b){
+  // each link hangs a little outward, like beads on a cord
+  var mx = (a.x+b.x)/2, my = (a.y+b.y)/2;
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(mx + (mx-W/2)*0.07, my + (my-H/2)*0.07, b.x, b.y);
+}
+function frame(){
+  var ctx = ctxRef;
+  if(!ctx) return;
+  var N = nodes(), n = N.length, i;
+  Lab.ink(ctx, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  Lab.glow(ctx, W/2, H/2, Math.min(W,H)*0.6, "96,70,150", 0.5);
+  var rng = Lab.seeded(31);
+  for(i=0;i<W*H/3200;i++){
+    var sx = rng()*W, sy = rng()*H, ph = rng()*6.28;
+    Lab.glow(ctx, sx, sy, 1.5 + rng()*3, "210,224,255", 0.2 + 0.45*Math.abs(Math.sin(t*0.7 + ph)));
+  }
+  // the empty string still to be filled
+  ctx.lineWidth = 1.5; ctx.setLineDash([2,6]); ctx.strokeStyle = "rgba(228,168,83,.38)";
+  ctx.beginPath();
+  for(i=Math.max(1,n);i<P.length;i++) curve(ctx, P[i-1], P[i]);
+  ctx.stroke(); ctx.setLineDash([]);
+  for(i=n;i<P.length;i++){
+    var wave = still ? 0 : Math.pow(Math.max(0, Math.sin(t*1.6 - i*0.33)), 6);
+    ctx.strokeStyle = "rgba(245,196,104," + (0.4 + 0.5*wave).toFixed(3) + ")";
+    ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(P[i].x, P[i].y, 3.4, 0, 7); ctx.stroke();
+    if(wave > 0.05) Lab.glow(ctx, P[i].x, P[i].y, 16, "245,190,100", wave*0.8);
+  }
+  // links: bright when you came back soon, faint and broken after a long absence
+  ctx.lineCap = "round";
+  ctx.globalCompositeOperation = "source-over"; // keep each link its own colour
+  for(i=1;i<n;i++){
+    var s = linkStrength(log.entries, i), a = N[i-1], b = N[i];
+    ctx.setLineDash(s < 0.12 ? [3,7] : []);
+    ctx.beginPath(); curve(ctx, a, b);
+    ctx.strokeStyle = Lab.ramp(0.45 + 0.5*s, 0.05 + 0.3*s); ctx.lineWidth = 4 + 9*s; ctx.stroke();
+    ctx.strokeStyle = Lab.ramp(0.4 + 0.55*s, 0.3 + 0.7*s); ctx.lineWidth = 1.2 + 2.6*s; ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.globalCompositeOperation = "lighter";
+  // a light travels the whole string, dimming where a link is weak
+  if(!still && n > 1){
+    var span = n - 1, speed = Math.max(4, span/5);
+    for(var k=0;k<5;k++){
+      var u = ((t*speed - k*0.22) % (span + 3) + span + 3) % (span + 3);
+      if(u >= span) continue;
+      var j = Math.floor(u), f = u - j, q = N[j], r2 = N[j+1];
+      var mx = (q.x+r2.x)/2, my = (q.y+r2.y)/2, cx = mx+(mx-W/2)*0.07, cy = my+(my-H/2)*0.07;
+      var x = (1-f)*(1-f)*q.x + 2*(1-f)*f*cx + f*f*r2.x, y = (1-f)*(1-f)*q.y + 2*(1-f)*f*cy + f*f*r2.y;
+      Lab.glow(ctx, x, y, 18 - k*2.6, "255,230,170", (0.25 + 0.75*linkStrength(log.entries, j+1)) * (1 - k*0.18));
+    }
+  }
+  // the visits: they never fade
+  for(i=0;i<n;i++){
+    var nd = N[i], beat = still ? 0 : Math.sin(t*1.5 + i*0.7);
+    Lab.glow(ctx, nd.x, nd.y, nd.r*(4.2 + 0.5*beat), "255,190,100", 0.62);
+    Lab.glow(ctx, nd.x, nd.y, nd.r*1.9, "255,226,160", 1);
+    if(nd.live){
+      var k2 = still ? 0.3 : (t*0.55) % 1;
+      ctx.strokeStyle = "rgba(255,224,160," + (0.8*(1-k2)).toFixed(3) + ")"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(nd.x, nd.y, nd.r + 4 + k2*30, 0, 7); ctx.stroke();
+    }
+  }
+  ctx.restore();
+  if(picked >= 0 && picked < n){
+    ctx.strokeStyle = "#7dcfff"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(N[picked].x, N[picked].y, N[picked].r + 8, 0, 7); ctx.stroke();
+  }
+  var live = N[n-1];
+  if(live && picked < 0){
+    var left = live.x > W*0.62;
+    Lab.label(ctx, "this visit", live.x + (left ? -20 : 20), live.y + (n < 3 ? 40 : -14), { align: left ? "right" : "left", color: "#ffd994" });
+  }
+  Lab.label(ctx, n + (n === 1 ? " visit" : " visits") + " on the string", 14, 26, { color: "#ffd994" });
+  Lab.label(ctx, "middle = oldest", W - 14, H - 14, { align: "right", color: "#b9c1d6" });
+}
+
+/* visitor controls: add / prune a visit, with a live count of the log */
+var countEl = document.getElementById("count");
+var pickEl = document.getElementById("pick");
+var logEl = document.getElementById("log");
+function updateCount(){
+  countEl.textContent = log.entries.length +
+    (log.entries.length === 1 ? " visit" : " visits") + " so far, this one included.";
+  logEl.textContent = "";
+  testimony(log, Date.now()).slice().reverse().forEach(function(line){
+    var li = document.createElement("li"); li.textContent = line; logEl.appendChild(li);
+  });
+}
+function pick(i){
+  var n = log.entries.length;
+  picked = Math.max(0, Math.min(n-1, i));
+  var e = log.entries[picked], g = gapAfter(log.entries, picked);
+  var s = "Visit " + (picked+1) + " of " + n + ", " + fmtDate(e.start) + ". " +
+    (e.end == null ? "You are in it now." : e.manual ? "Added by hand." : "You stayed " + fmtDur(e.durMs) + ".");
+  if(g != null) s += " It came " + fmtGap(g) + ", so the link before it is " + Math.round(100*linkStrength(log.entries, picked)) + "% bright.";
+  pickEl.textContent = s;
+  frame();
+}
+function changed(){
+  saveLog(storage, log.entries);
+  picked = -1;
+  pickEl.textContent = "Tap a lantern to read that visit.";
+  updateCount();
+  frame();
 }
 function addLinkNow(){
   addLink(log, Date.now());
-  saveLog(storage, log.entries);
-  linesDirty = true;
-  updateCount();
-  redraw();
+  changed();
   return log.entries.length;
 }
 function pruneOldestLink(){
   var removed = pruneOldest(log);
-  if(removed){
-    saveLog(storage, log.entries);
-    linesDirty = true;
-    updateCount();
-    redraw();
-  }
+  if(removed) changed();
   return removed;
 }
-var btnAdd = document.getElementById("btnAdd");
-if(btnAdd && btnAdd.addEventListener) btnAdd.addEventListener("click", addLinkNow);
-var btnPrune = document.getElementById("btnPrune");
-if(btnPrune && btnPrune.addEventListener) btnPrune.addEventListener("click", pruneOldestLink);
-updateCount();
-if(typeof window !== "undefined"){
-  window.__chain = { addLinkNow: addLinkNow, pruneOldestLink: pruneOldestLink,
-    count: function(){ return log.entries.length; }, log: log };
-}
+document.getElementById("btnAdd").addEventListener("click", addLinkNow);
+document.getElementById("btnPrune").addEventListener("click", pruneOldestLink);
+cv.addEventListener("click", function(ev){
+  var r = cv.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  var best = -1, d = 30;
+  nodes().forEach(function(nd, i){ var q = Math.hypot(nd.x-x, nd.y-y); if(q < d){ d = q; best = i; } });
+  if(best >= 0) pick(best);
+});
+cv.addEventListener("keydown", function(ev){
+  var step = ev.key === "ArrowLeft" ? -1 : ev.key === "ArrowRight" ? 1 : 0;
+  if(!step) return;
+  ev.preventDefault();
+  pick((picked < 0 ? log.entries.length - 1 : picked) + step);
+});
+window.__chain = { addLinkNow: addLinkNow, pruneOldestLink: pruneOldestLink,
+  count: function(){ return log.entries.length; }, log: log };
 
-function build(){
-  W = cv.width = window.innerWidth; H = cv.height = window.innerHeight;
-  stars = [];
-  var n = Math.floor(W*H/14000), s = 987654321;
-  function rnd(){ s = (s*1103515245+12345)&0x7fffffff; return s/0x7fffffff; }
-  for(var i=0;i<n;i++) stars.push({x:rnd()*W, y:rnd()*H*0.7, r:0.3+rnd()*1.1, p:rnd()*6.28, sp:0.3+rnd()});
-}
 function closeVisit(){
   endVisit(log, Date.now());
   saveLog(storage, log.entries);
-  linesDirty = true;
 }
 window.addEventListener("pagehide", closeVisit);
 window.addEventListener("beforeunload", closeVisit);
-window.addEventListener("resize", function(){ build(); redraw(); });
 
-function frame(){
-  t++;
-  var nodes = layout(log.entries, W, H);
-  // sky
-  var sky = ctx.createLinearGradient(0,0,0,H);
-  sky.addColorStop(0,"#030509"); sky.addColorStop(0.6,"#080d1a"); sky.addColorStop(1,"#0a1020");
-  ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
-  // stars (the same hand as the garden)
-  for(var i=0;i<stars.length;i++){ var st=stars[i];
-    ctx.globalAlpha = 0.25+0.55*Math.abs(Math.sin(t*0.008*st.sp+st.p));
-    ctx.fillStyle = "#dfe8ff";
-    ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 7); ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  // places still waiting: the same spiral, run a little ahead of the log
-  if(nodes.length < 60){
-    var cx0 = W/2, cy0 = H*(W<560 ? 0.55 : 0.5), far = Math.min(W,H)*0.4, px = null, py = null;
-    ctx.strokeStyle = "rgba(228,168,83,0.34)"; ctx.fillStyle = "rgba(245,196,104,0.85)";
-    for(var q=1;q<60;q++){
-      var an = (nodes.length-1+q)*TUNE.spiralStep, rr = far*Math.sqrt(q/59);
-      var qx = cx0+Math.cos(an)*rr, qy = cy0+Math.sin(an)*rr;
-      if(px!==null){ ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(qx,qy); ctx.stroke(); }
-      ctx.beginPath(); ctx.arc(qx,qy,2.6+1.2*Math.sin(t*0.03-q*0.4),0,7); ctx.fill();
-      px = qx; py = qy;
-    }
-  }
-  // links: the connections are what's fragile — they decay with absence
-  ctx.lineWidth = 1;
-  for(var j=1;j<nodes.length;j++){
-    var a=nodes[j-1], b=nodes[j];
-    var s = linkStrength(log.entries, j);
-    var al = 0.04 + 0.4*s;
-    var g = ctx.createLinearGradient(a.x,a.y,b.x,b.y);
-    g.addColorStop(0,"rgba(150,180,230,"+al.toFixed(3)+")");
-    g.addColorStop(1,"rgba(150,180,230,"+(al*0.6).toFixed(3)+")");
-    ctx.strokeStyle = g;
-    ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
-  }
-  // nodes: the visits persist; the record doesn't fade
-  for(var k=0;k<nodes.length;k++){ var n=nodes[k];
-    var br = Math.sin(t*0.03 + (n.seed%100)/100*6.28)*1.5;  // breathing
-    var glow = ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,(n.r+br)*5);
-    var la = n.live ? 0.75+0.25*Math.sin(t*0.06) : 0.55;
-    glow.addColorStop(0,"hsla("+n.hue.toFixed(0)+",60%,72%,"+la.toFixed(3)+")");
-    glow.addColorStop(1,"hsla("+n.hue.toFixed(0)+",60%,72%,0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(n.x,n.y,(n.r+br)*5,0,7); ctx.fill();
-    ctx.fillStyle = "hsla("+n.hue.toFixed(0)+",70%,88%,"+Math.min(1,la+0.2).toFixed(3)+")";
-    ctx.beginPath(); ctx.arc(n.x,n.y,Math.max(1.2,(n.r+br)*0.55),0,7); ctx.fill();
-  }
-  // testimony: the log, verbatim, dim — shown, not explained.
-  // rebuilt only when the log changes; memory doesn't flicker.
-  if(linesDirty){ cachedLines = testimony(log, Date.now()); linesDirty = false; }
-  var lines = cachedLines;
-  ctx.font = "14px monospace";
-  ctx.fillStyle = "rgba(200,215,240,0.7)";
-  var lh = 19, maxLines = Math.floor((H*0.3)/lh);
-  // wrap long lines so none is squeezed on a phone
-  var wrapped = [];
-  lines.forEach(function(line){
-    var cur = "";
-    line.split(" ").forEach(function(word){
-      var next = cur ? cur + " " + word : word;
-      if(cur && ctx.measureText(next).width > W-36){ wrapped.push(cur); cur = word; } else cur = next;
-    });
-    wrapped.push(cur);
-  });
-  var show = wrapped.slice(-maxLines);
-  for(var m=0;m<show.length;m++) ctx.fillText(show[m], 18, H-14-(show.length-1-m)*lh);
-  if(running && !still) next = requestAnimationFrame(frame);
+updateCount();
+Lab.stage(cv, function(w){ return w < 560 ? 1.15 : 0.6; }, function(ctx, w, h){ ctxRef = ctx; W = w; H = h; frame(); });
+if(!still){
+  var onScreen = true;
+  new IntersectionObserver(function(es){ onScreen = es[es.length-1].isIntersecting; }).observe(cv);
+  Lab.loop(function(dt){ if(onScreen){ t += dt; frame(); } });
 }
-document.addEventListener("visibilitychange", function(){ running = !document.hidden; if(running){ cancelAnimationFrame(next); frame(); } });
-build(); frame();
 
 /* node test hook: core functions are pure and exported when running under node */
 if(typeof module!=="undefined" && module.exports){

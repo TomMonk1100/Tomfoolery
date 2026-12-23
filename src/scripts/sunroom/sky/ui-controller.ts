@@ -364,7 +364,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
         const recent = snap.weatherIsOffline ? ' · Recent' : '';
         weatherEl.textContent = `${Math.round(snap.weatherSnapshot.temperatureF)}°F · ${formatWmoLabel(snap.weatherSnapshot.weatherCode)}${recent}`;
       } else {
-        weatherEl.textContent = snap.weatherIsOffline ? 'Weather unavailable' : 'Loading weather…';
+        weatherEl.textContent = snap.weatherIsOffline ? 'No weather just now' : 'Checking weather…';
       }
     }
     if (settleClock) settleClock.textContent = snap.localTimeText;
