@@ -63,3 +63,21 @@
     background: none;
   }
 }
+
+/* 3. Very big text on a very narrow screen (32px text on a 320px phone).
+   An em in a media query is the reader's own text size, so this only matches
+   when the letters are huge for the window. Words may break, boxes may shrink,
+   and nothing gets pushed off the side. */
+@media (max-width: 16em) {
+  main, footer { overflow-wrap: anywhere; }
+  main :is(div, section, article, header, ul, ol, li, p, h2, h3, a, span, button, figure, figcaption) { min-width: 0; }
+  main .btn, main .tab { white-space: normal; max-width: 100%; }
+  main :is(h2, h3, p) { max-width: 100%; }
+  main .pile__peek { white-space: normal !important; }
+  main .pile__words { max-height: none !important; overflow: visible !important; }
+  main .folder__cover, main .letter { padding-inline: 0.5rem !important; }
+  main .letter { font-size: 0.8rem !important; --edge: 0.5rem; }
+  .gantry__main { padding-left: 0.4rem; padding-right: 0.2rem; gap: 0.1rem; }
+  .gantry .wordmark { font-size: min(1.05rem, 5.6vw); padding-right: 0.1rem; }
+  footer .downtown__sign { --sign-size: 0.62rem !important; }
+}
