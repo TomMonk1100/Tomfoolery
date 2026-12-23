@@ -27,6 +27,9 @@
 .day--opening { --pane: clamp(27rem, 81svh, 56rem); }
 /* The live sky pales towards the rooftops by day, so the name gets a darker side and some blue behind it. */
 :root:not([data-sky-theme="golden"], [data-sky-theme="night"]) .day--opening .skyline__words { --giant-side: #4A6FB4; --giant-side-2: #21407F; --giant-glow: rgba(28, 74, 150, 0.5); --o-glow: rgba(28, 74, 150, 0.5); }
+/* The name goes down nearly all together and fades as it goes: downtown's sky
+   runs low between the buildings, and stragglers there look like scraps. */
+.day--opening .skyline__words .giant-word :is(b, .o) { --down: clamp(0, var(--sink, 0) * 1.15 - var(--i) / var(--n) * 0.15, 1); opacity: clamp(0, (0.65 - var(--down)) * 3, 1); }
 /* All the letters have gone by the time 0.6 of the opening has left. */
 .day--opening .skyline { --sink: max(var(--hop-sink, 0), clamp(0, var(--out, 0) / 0.6, 1)); }
 
@@ -74,19 +77,23 @@
    title is cut along the skyline to look as if it stood behind it. */
 .skyline__still { transition: opacity 700ms ease, visibility 0s 700ms; }
 .is-live .skyline__still { opacity: 0; visibility: hidden; }
-.is-live .skyline__words {
-  /* The box is the window, not the painting: phones stack a title higher than
-     the painting, and Safari cuts at the edge of the box even with no-clip. The
-     painting is also several phones wide, too big a layer for Safari to keep. */
+/* The box the name stands in is the window, not the painting: phones stack a
+   title higher than the painting, and Safari cuts at the edge of the box even
+   with no-clip. The painting is also several phones wide, too big a layer for
+   Safari to keep. It is this size from the first frame, so nothing shifts when
+   the window takes over. */
+.skyline__words {
   inset: calc(-1 * var(--ft)) auto auto calc(-1 * var(--fl));
   width: 100cqw;
   height: 100cqh;
+}
+.skyline__words > .place__title { margin: var(--ft) 0 0 var(--fl); }
+.is-live .skyline__words {
   -webkit-mask: linear-gradient(#000 0 0), var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat;
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0), var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat;
   mask-composite: exclude;
 }
-.is-live .skyline__words > .place__title { margin: var(--ft) 0 0 var(--fl); }
 .day .sky-v2__gl, .day .sky-v2__living { transition: opacity 700ms ease; }
 .day__now:not(.is-live) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }
 
@@ -195,9 +202,6 @@
 /* ---- Smaller windows ---------------------------------------------------------------------------- */
 @media (max-width: 640px) {
   .day--opening { --pane: clamp(33rem, 76svh, 49rem); }
-  /* The street is open sky low down, so the sinking name is gone before it gets there. */
-  .day--opening [data-place="town"] .skyline__words .giant-word :is(b, .o) { opacity: clamp(0, (0.75 - var(--down)) * 8, 1); }
-
   .hour__front { flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 0.9rem; padding: 0 0.9rem 1.7rem; }
   .board { width: 100%; padding: 0.95em 1.15em 0.95em; font-size: 1.02rem; line-height: 1.3; }
   .board h1 { font-size: 1.42rem; }
@@ -212,9 +216,11 @@
   .board--hello h1 { font-size: 1.2rem; }
   .board--hello::before, .board--hello::after { display: none; }
 
-  .fleet--0 { top: 56.4%; left: 11.9%; width: 15.5%; }
-  .fleet--1 { top: 51.4%; left: 28.2%; width: 13.4%; }
+  /* Placed from the window's edge, not the painting's, so both boats are whole. */
+  .fleet--0 { top: 56.4%; left: calc(3cqw - var(--fl)); width: 42cqw; }
+  .fleet--1 { top: 51%; left: calc(55cqw - var(--fl)); width: 41cqw; }
   .fleet--2 { display: none; }
+  .hour .fleet .boat__words { right: 9%; left: 9%; }
 
   .barn { --wide: 29%; --base: 77%; --across: 60%; margin-left: 16cqw; }
   .pip { top: 73.4%; left: calc(42% + 16cqw); width: 7%; }

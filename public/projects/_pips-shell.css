@@ -79,7 +79,7 @@ body.pip-shell-ready .wrap {
   background: rgba(228, 168, 83, 0.12);
   color: var(--pip-ink);
   font-family: var(--pip-font-ui);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   padding: 6px 11px;
   border-radius: 999px;
@@ -167,7 +167,7 @@ body.pip-shell-ready .ctl {
   gap: 10px 14px;
   margin-top: 12px;
   font-family: var(--pip-font-ui);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--pip-muted);
 }
 
@@ -178,7 +178,7 @@ body.pip-shell-ready .dial label {
   align-items: center;
   gap: 8px;
   font-family: var(--pip-font-ui);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--pip-ink);
 }
@@ -192,7 +192,7 @@ body.pip-shell-ready .ctl button {
   border-radius: 8px;
   padding: 7px 13px;
   font-family: var(--pip-font-ui);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease;
@@ -213,14 +213,14 @@ body.pip-shell-ready input[type="range"] {
 body.pip-shell-ready .ro,
 body.pip-shell-ready .controls span[id],
 body.pip-shell-ready .ctl span[id] {
-  font: 600 13px/1.5 var(--pip-font-ui);
+  font: 600 14px/1.5 var(--pip-font-ui);
   font-variant-numeric: tabular-nums;
   color: var(--pip-accent);
 }
 
 body.pip-shell-ready .instr {
   color: var(--pip-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin: 10px 0 0;
 }
 
@@ -297,12 +297,12 @@ body.pip-shell-ready .instr {
   max-width: 100%;
   overflow-x: auto;
   font-family: var(--pip-font-mono);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .pip-drawer__body pre {
   font-family: var(--pip-font-mono);
-  font-size: 11.5px;
+  font-size: 14px;
   max-width: 100%;
   overflow-x: auto;
 }
@@ -333,7 +333,7 @@ body.pip-shell-ready select {
   border: 1px solid var(--pip-border);
   border-radius: 8px;
   padding: 6px 8px;
-  font: 500 13px var(--pip-font-ui);
+  font: 500 14px var(--pip-font-ui);
 }
 
 /* Wide tables scroll inside themselves on a phone. */
@@ -381,3 +381,18 @@ body.pip-shell-ready .card { max-width: none !important; }
 body.pip-shell-ready input[type="range"],
 body.pip-shell-ready input[type="checkbox"] { accent-color: var(--pip-accent) !important; }
 body.pip-shell-ready p, body.pip-shell-ready .big { overflow-wrap: break-word; word-break: normal; }
+
+/* The shell rearranges the page after it has been read. Keep it unseen until
+   that is done, so nothing jumps. It shows itself anyway if the script fails. */
+@media (scripting: enabled) {
+  body:has(> .wrap):not([data-pip-arranged]) { visibility: hidden; animation: pip-show 0s linear 2s forwards; }
+}
+@keyframes pip-show { to { visibility: visible; } }
+
+/* Fingers need room: every control is at least 44px on touch and on phones. */
+@media (pointer: coarse), (max-width: 640px) {
+  body.pip-shell-ready :is(button, select, summary, input:not([type="checkbox"], [type="radio"])) { min-height: 44px !important; }
+  body.pip-shell-ready button { min-width: 44px; }
+  body.pip-shell-ready input[type="range"] { height: 44px; margin-block: 0; }
+  body.pip-shell-ready label:has(input[type="checkbox"], input[type="radio"]) { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+}

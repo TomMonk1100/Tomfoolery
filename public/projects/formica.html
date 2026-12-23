@@ -38,12 +38,12 @@
   .brand h1{
     margin:0;font-size:17px;font-weight:700;letter-spacing:.42em;text-indent:.02em;
   }
-  .brand span{font-size:10.5px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;}
+  .brand span{font-size:14px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;}
   .ctl{display:flex;align-items:center;gap:8px;}
   button{
     font-family:var(--font);color:var(--text);background:var(--panel-2);
     border:1px solid var(--line);border-radius:9px;
-    padding:8px 12px;font-size:13px;font-weight:600;letter-spacing:.02em;
+    padding:8px 12px;font-size:14px;font-weight:600;letter-spacing:.02em;
     cursor:pointer;transition:border-color .15s,background .15s,transform .05s;
     user-select:none;touch-action:manipulation;
   }
@@ -52,9 +52,9 @@
   button.primary{background:#1a2433;border-color:#2b3a52;}
   button svg{display:block;width:14px;height:14px;fill:currentColor;}
   .seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:2px;gap:2px;}
-  .seg button{border:0;background:transparent;padding:6px 10px;font-size:12px;color:var(--muted);border-radius:7px;}
+  .seg button{border:0;background:transparent;padding:6px 10px;font-size:14px;color:var(--muted);border-radius:7px;}
   .seg button.on{background:#232d40;color:var(--text);}
-  button.tog{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-size:12px;padding:7px 10px;}
+  button.tog{border:1px solid var(--line);background:var(--panel-2);color:var(--muted);font-size:14px;padding:7px 10px;}
   button.tog.on{color:var(--text);border-color:#2b3a52;background:#1a2433;}
   main{position:relative;flex:0 0 auto;height:min(80vh,920px);min-height:520px;background:#04060a;}
   #stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;}
@@ -64,7 +64,7 @@
   }
   .hint{
     position:absolute;left:50%;bottom:10px;transform:translateX(-50%);
-    font-size:11px;color:var(--faint);letter-spacing:.08em;pointer-events:none;
+    font-size:14px;color:var(--faint);letter-spacing:.08em;pointer-events:none;
     background:rgba(7,9,13,.55);padding:4px 12px;border-radius:20px;border:1px solid var(--line);
     white-space:nowrap;transition:opacity .4s;
   }
@@ -74,7 +74,7 @@
     position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;
     display:flex;align-items:center;gap:7px;
     background:rgba(7,9,13,.66);border:1px solid var(--line);border-radius:20px;
-    padding:5px 12px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+    padding:5px 12px;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
   }
   #season-pill .sbar{width:52px;height:3px;background:#1c2330;border-radius:2px;overflow:hidden;}
   #season-pill .sbar i{display:block;height:100%;width:0;background:#8b94a7;}
@@ -86,20 +86,20 @@
   #inspector[hidden]{display:none;}
   .ins-head{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
   .ins-head .dot{width:10px;height:10px;border-radius:50%;box-shadow:0 0 8px currentColor;}
-  #ins-name{font-size:13px;font-weight:700;letter-spacing:.05em;}
+  #ins-name{font-size:14px;font-weight:700;letter-spacing:.05em;}
   #ins-caste{
-    font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    font-size:14px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
     color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 6px;margin-left:auto;
   }
-  #ins-status{font-size:12px;color:var(--text);margin-bottom:4px;}
-  #ins-meta{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-bottom:8px;}
-  #inspector button{font-size:11px;padding:5px 10px;width:100%;}
+  #ins-status{font-size:14px;color:var(--text);margin-bottom:4px;}
+  #ins-meta{font-family:var(--mono);font-size:14px;color:var(--muted);margin-bottom:8px;}
+  #inspector button{font-size:14px;padding:5px 10px;width:100%;}
   #legend{
     position:absolute;right:10px;top:10px;z-index:4;pointer-events:none;
     background:rgba(7,9,13,.66);border:1px solid var(--line);border-radius:10px;
     padding:7px 10px;display:flex;flex-direction:column;gap:4px;
   }
-  #legend .lrow{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);letter-spacing:.06em;}
+  #legend .lrow{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted);letter-spacing:.06em;}
   .sw{flex:0 0 auto;border-radius:50%;}
   .sw.scout{width:5px;height:5px;background:var(--cyan);opacity:.6;margin:0 2.5px;}
   .sw.worker{width:8px;height:8px;background:var(--cyan);}
@@ -123,30 +123,48 @@
   }
   .dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor;}
   .col .meta{display:flex;flex-direction:column;line-height:1.25;margin-right:auto;min-width:0;}
-  .col .name{font-size:12px;font-weight:700;letter-spacing:.06em;}
-  .col .nums{font-family:var(--mono);font-size:11px;color:var(--muted);}
-  .col button{padding:5px 9px;font-size:11px;}
+  .col .name{font-size:14px;font-weight:700;letter-spacing:.06em;}
+  .col .nums{font-family:var(--mono);font-size:14px;color:var(--muted);}
+  .col button{padding:5px 9px;font-size:14px;}
   details.how{margin-top:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel-2);}
   details.how summary{
-    cursor:pointer;list-style:none;padding:9px 12px;font-size:12.5px;font-weight:600;
+    cursor:pointer;list-style:none;padding:9px 12px;font-size:14px;font-weight:600;
     letter-spacing:.04em;color:var(--muted);user-select:none;
   }
   details.how summary::-webkit-details-marker{display:none;}
   details.how summary::before{content:"+ ";color:var(--faint);}
   details.how[open] summary::before{content:"– ";}
-  details.how p{margin:0;padding:0 14px 12px;font-size:13px;line-height:1.65;color:#c3cad9;}
+  details.how p{margin:0;padding:0 14px 12px;font-size:14px;line-height:1.65;color:#c3cad9;}
   details.how p b{color:var(--text);}
   @media (max-width:560px){
     .brand h1{font-size:14px;letter-spacing:.32em;}
-    .brand span{font-size:9px;}
+    .brand span{font-size:14px;}
     header{gap:8px;padding:8px 10px;}
-    button{padding:7px 9px;font-size:12px;}
-    .seg button{padding:5px 6px;font-size:11px;}
-    button.tog{font-size:11px;padding:6px 8px;}
+    button{padding:7px 9px;font-size:14px;}
+    .seg button{padding:5px 6px;font-size:14px;}
+    button.tog{font-size:14px;padding:6px 8px;}
     .brush input[type=range]{width:80px;}
     .col{min-width:calc(50% - 4px);}
     .hint{display:none;}
     #legend{display:none;}
+  }
+  header{flex-wrap:wrap;}
+  .seg,.grp,.brush{flex-wrap:wrap;}
+  .brand span{letter-spacing:.04em;text-transform:none;}
+  #season-pill,#ins-caste{letter-spacing:.04em;}
+  @media (pointer: coarse), (max-width: 640px) {
+    button, details.how summary, .brush input[type=range] { min-height:44px; }
+    button { min-width:44px; }
+  }
+  @media (max-width:560px){
+    body{min-height:0;height:auto;}
+    main{height:calc(100vw * .625 + 56px);min-height:0;}
+    header .brand{flex-basis:100%;}
+    header .brand span{display:none;}
+    .col{min-width:100%;}
+    header .ctl{width:100%;justify-content:space-between;flex-wrap:nowrap;gap:6px;}
+    header .seg{flex-wrap:nowrap;}
+    header .seg button{min-width:38px;padding:5px 2px;}
   }
 </style>
 </head>
@@ -204,7 +222,7 @@
     </div>
     <div class="grp-sep"></div>
     <div class="grp" role="group" aria-label="World options">
-      <span style="font-size:12px;color:var(--muted);letter-spacing:.04em;">Food regrowth:</span>
+      <span style="font-size:14px;color:var(--muted);letter-spacing:.04em;">Food regrowth:</span>
       <div class="seg" id="seg-regrow" role="group" aria-label="Food regrowth">
         <button data-v="1" class="on">Regrows</button><button data-v="0">Finite</button>
       </div>
@@ -226,9 +244,9 @@
   </details>
 </footer>
 <div style="box-sizing:border-box;max-width:980px;width:calc(100% - 32px);margin:22px auto 12px;padding:18px 22px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;background:rgba(130,145,165,.10);color:#e9edf5;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;line-height:1.55;text-align:left;">
-<div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
+<div style="font-size:14px;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Explain it like I'm 5</div>
 <p style="margin:0 0 14px;">Tap the ground to drop food, drag with the wall brush to reshape the world, then watch the trails form. Three ant colonies live on this field, and no ant is in charge. Each ant just follows smells — the food smell out, the home smell back — and leaves a smell trail as it walks. From that one tiny rule come highways, traffic, fights, and colonies that feed or starve as the seasons turn.</p>
-<div style="font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
+<div style="font-size:14px;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;">Why you're looking at this</div>
 <p style="margin:0;">I built this to watch order appear out of almost nothing. No leader, no plan, no ant that can see the whole field — and still the colonies organise, raid each other in a hard winter, and live or die by a year none of them can see coming. Everything below is live: the world is yours to feed, wall off, and starve.</p>
 </div>
 

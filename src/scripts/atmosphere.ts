@@ -362,6 +362,7 @@ function bindSkyToggles() {
       const current = getSavedSkyMode();
       const next = nextSkyMode(current);
       turnSky(next);
+      window.dispatchEvent(new CustomEvent('tomfoolery:sky-picked', { detail: next }));
     });
   });
 }

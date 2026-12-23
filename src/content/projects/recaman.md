@@ -5,7 +5,7 @@ kind: simulation
 summary: A sequence built by one rule — step backward by the step number if you land somewhere new, otherwise step forward. This page walks the first ten thousand steps and counts what shows up. Almost everything does. Nineteen never does.
 file: /projects/recaman.html
 image: /images/projects/recaman.png
-imageAlt: "Colored arcs looping back and forth along a number line, small and tangled near zero and wide and pink farther out."
+imageAlt: "Glowing loops hopping back and forth along a number line, violet near the start and turning rose, gold and cream as the hops grow."
 wing: number
 guide:
   question: "Will this pattern ever land on every number?"

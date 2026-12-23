@@ -20,7 +20,9 @@ const firstPhoto = photos[0];
 
 {total > 0 && firstPhoto && (
   <section class="flipbook" data-snoopy-flipbook aria-labelledby="snoopy-flipbook-heading">
-    <h2 class="giant giant--l flipbook__heading" id="snoopy-flipbook-heading">Flip through the book</h2>
+    <div class="flipbook__top">
+      <h2 class="giant giant--l flipbook__heading" id="snoopy-flipbook-heading">Flip through the book</h2>
+    </div>
 
     <div class="flipbook__book">
       <div class="flipbook__words">
@@ -154,8 +156,6 @@ const firstPhoto = photos[0];
     let isDragging = false;
     let activePointerId: number | null = null;
     let dragStartX = 0;
-    let dragStartIndex = 0;
-    let lastStepTime = performance.now();
     let lastRangeTime = performance.now();
 
     const preloadAdjacent = (centerIndex: number) => {
@@ -207,8 +207,8 @@ const firstPhoto = photos[0];
      * lands on the left as blank paper. Back, it comes over from the left
      * carrying the drawing before, while the old one waits to be covered.
      */
-    const turnPage = (forward: boolean, next: (typeof photos)[number]) => {
-      if (!turn || !leaf || !hold || reducedMotionQuery.matches || !leaf.animate) return;
+    const turnPage = (forward: boolean, next: (typeof photos)[number], held = false): Animation[] => {
+      if (!turn || !leaf || !hold || reducedMotionQuery.matches || !leaf.animate) return [];
       leaf.getAnimations().forEach((animation) => animation.cancel());
       const old = img.currentSrc || img.src;
       // On a narrow book there is no left page: the leaf lifts away instead.
@@ -222,24 +222,28 @@ const firstPhoto = photos[0];
       stage.classList.add('is-turning');
       const timing: KeyframeAnimationOptions = {
         duration: isPlaying ? 200 : 620,
-        easing: 'cubic-bezier(0.45, 0.05, 0.4, 1)',
+        // Under a finger the leaf goes exactly as far as the finger has.
+        easing: held ? 'linear' : 'cubic-bezier(0.45, 0.05, 0.4, 1)',
+        fill: held ? 'both' : 'none',
       };
       const swing = leaf.animate(forward ? [flat, over] : [over, flat], timing);
       // The paper darkens as it stands up, and throws its shadow on the page beneath.
-      shades.forEach((shade) => shade.animate([{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], timing));
+      const shading = shades.map((shade) => shade.animate([{ opacity: 0 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], timing));
       const near = { scale: '1 1', opacity: 0 };
       const far = { scale: '0.25 1', opacity: 0 };
-      cast?.animate([forward ? near : far, { scale: '0.75 1', opacity: 1, offset: 0.4 }, forward ? far : near], timing);
+      const thrown = cast?.animate([forward ? near : far, { scale: '0.75 1', opacity: 1, offset: 0.4 }, forward ? far : near], timing);
       swing.onfinish = () => {
         hold.style.visibility = 'hidden';
         stage.classList.remove('is-turning');
       };
+      return thrown ? [swing, ...shading, thrown] : [swing, ...shading];
     };
 
     const setFrame = (
       nextIndex: number,
       options: { playSound?: boolean; velocity?: number } = {},
     ) => {
+      letGo?.();
       const normalized = ((nextIndex % total) + total) % total;
       const changed = normalized !== currentIndex;
       if (changed) turnPage(nextIndex > currentIndex, photos[normalized]);
@@ -336,20 +340,24 @@ const firstPhoto = photos[0];
     };
 
     let dragStartY = 0;
-    let byTouch = false;
+    let dragStartTime = 0;
+    /** The leaf being held: which way it is going, and how far round it is. */
+    let held: { forward: boolean; target: number; leaves: Animation[]; far: number } | null = null;
+    let sideways = false;
+    let letGo: (() => void) | null = null;
+
+    const wrap = (index: number) => ((index % total) + total) % total;
 
     const onStagePointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (total <= 1) return;
+      if (e.button !== 0 || total <= 1 || !e.isPrimary) return;
       stopPlayback();
+      letGo?.();
       isDragging = true;
+      sideways = false;
       activePointerId = e.pointerId;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
-      byTouch = e.pointerType === 'touch';
-      dragStartIndex = currentIndex;
-      lastStepTime = performance.now();
-      stage.classList.add('is-dragging');
+      dragStartTime = e.timeStamp;
       try {
         stage.setPointerCapture(e.pointerId);
       } catch {
@@ -358,46 +366,77 @@ const firstPhoto = photos[0];
     };
 
     const onStagePointerMove = (e: PointerEvent) => {
-      if (!isDragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
-      // A finger swipes one page at a time (below); a mouse drags through the book.
-      if (byTouch) return;
+      if (!isDragging || e.pointerId !== activePointerId) return;
       const dx = e.clientX - dragStartX;
-      const pxPerFrame = Math.max(10, Math.min(20, stage.clientWidth / Math.min(total, 26)));
-      const frameDelta = Math.round(dx / pxPerFrame);
-      const nextIndex = ((dragStartIndex + frameDelta) % total + total) % total;
-
-      if (nextIndex !== currentIndex) {
-        const now = performance.now();
-        const dtSec = Math.max(0.012, (now - lastStepTime) / 1000);
-        const framesPerSec = 1 / dtSec;
-        const velocity = Math.max(0.35, Math.min(2.9, framesPerSec / 12));
-        lastStepTime = now;
-        setFrame(nextIndex, { playSound: true, velocity });
+      if (!sideways) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - dragStartY)) return;
+        sideways = true;
+        stage.classList.add('is-dragging');
       }
+      const forward = dx < 0;
+      if (held && held.forward !== forward) {
+        held.leaves.forEach((animation) => animation.cancel());
+        held = null;
+        stage.classList.remove('is-turning');
+        updateUI(currentIndex);
+      }
+      if (!held) {
+        const target = wrap(currentIndex + (forward ? 1 : -1));
+        const leaves = turnPage(forward, photos[target], true);
+        leaves.forEach((animation) => animation.pause());
+        if (leaves.length) updateUI(target);
+        held = { forward, target, leaves, far: 0 };
+      }
+      held.far = Math.min(0.99, Math.abs(dx) / (stage.clientWidth * 1.1));
+      for (const animation of held.leaves) animation.currentTime = held.far * 620;
     };
 
     const endDrag = (e: PointerEvent) => {
-      if (!isDragging) return;
-      if (activePointerId !== null && e.pointerId !== activePointerId) return;
-      const dx = e.clientX - dragStartX;
-      if (byTouch && e.type === 'pointerup' && Math.abs(dx) > 32 && Math.abs(dx) > Math.abs(e.clientY - dragStartY)) {
-        setFrame(currentIndex + (dx < 0 ? 1 : -1), { playSound: true, velocity: 0.9 });
-      }
+      if (!isDragging || e.pointerId !== activePointerId) return;
       isDragging = false;
+      activePointerId = null;
       stage.classList.remove('is-dragging');
-      if (activePointerId !== null) {
-        try {
-          if (stage.hasPointerCapture(activePointerId)) {
-            stage.releasePointerCapture(activePointerId);
-          }
-        } catch {
-          // Ignore
-        }
-        activePointerId = null;
+      const moved = e.clientX - dragStartX;
+
+      if (!sideways) {
+        // A tap: the right half turns on, the left half turns back.
+        if (e.type !== 'pointerup' || Math.hypot(moved, e.clientY - dragStartY) > 8) return;
+        const box = stage.getBoundingClientRect();
+        setFrame(currentIndex + (e.clientX > box.left + box.width * 0.4 ? 1 : -1), { playSound: true, velocity: 0.9 });
+        return;
       }
-      if (e.type === 'pointercancel') {
-        stage.classList.remove('is-dragging');
+      if (!held) return;
+      const { forward, target, leaves, far } = held;
+      held = null;
+      const flick = Math.abs(moved) > 30 && Math.abs(moved) / Math.max(1, e.timeStamp - dragStartTime) > 0.4;
+      const goes = e.type === 'pointerup' && moved < 0 === forward && (flick || far > 0.3);
+
+      if (!leaves.length) {
+        if (goes) setFrame(currentIndex + (forward ? 1 : -1), { playSound: true, velocity: 0.9 });
+        return;
       }
+      // Let go: the leaf carries on over, or falls back where it came from.
+      if (goes) {
+        currentIndex = target;
+        playPaperFlick(0.9);
+      }
+      let over = false;
+      const finish = () => {
+        if (over) return;
+        over = true;
+        letGo = null;
+        leaves.forEach((animation) => animation.cancel());
+        if (hold) hold.style.visibility = 'hidden';
+        stage.classList.remove('is-turning');
+        updateUI(currentIndex);
+      };
+      letGo = finish;
+      leaves.forEach((animation) => {
+        animation.updatePlaybackRate(goes ? 1.6 : -1.6);
+        animation.play();
+      });
+      // The swing has its own finish handler; this one also tidies the others.
+      leaves[0].onfinish = finish;
     };
 
     const onStageKeyDown = (e: KeyboardEvent) => {
@@ -484,7 +523,8 @@ const firstPhoto = photos[0];
 
 <style>
   .flipbook { display: grid; gap: 1.2rem; }
-  .flipbook__heading { margin: 0 0 0.4rem; }
+  .flipbook__top { margin-bottom: 0.4rem; text-align: center; }
+  .flipbook__heading { margin: 0; }
 
   /* An open sketchbook: a black cover, two cream pages and the binding between. */
   .flipbook__book {
@@ -538,6 +578,10 @@ const firstPhoto = photos[0];
     user-select: none;
   }
   .flipbook__stage.is-dragging { cursor: grabbing; }
+  /* A turned-up corner, so the page asks to be taken. */
+  .flipbook__stage::after { content: ""; position: absolute; z-index: 2; right: 0; bottom: 0; width: 2.4rem; height: 2.4rem; background: linear-gradient(315deg, #2A2731 0 50%, #FFFDF4 50%, #D9CCAE); border-radius: 0.7rem 0 0; box-shadow: -2px -2px 5px rgba(50, 30, 8, 0.28); pointer-events: none; transform-origin: 100% 100%; transition: scale 240ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  .flipbook__stage:hover::after { scale: 1.45; }
+  .flipbook__stage.is-turning::after { opacity: 0; }
   .flipbook__stage:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
 
   .flipbook__page { position: absolute; inset: 0; overflow: hidden; border-radius: 0.6rem 0.6rem 0 0; }
@@ -600,8 +644,11 @@ const firstPhoto = photos[0];
 
   @media (min-width: 800px) {
     .flipbook__book { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .flipbook__words { order: 1; padding: clamp(1.5rem, 4vw, 3.5rem); border: 0; border-radius: 0.6rem 0 0 0.6rem; box-shadow: inset -3rem 0 3rem -2rem rgba(70, 44, 16, 0.4); }
-    .flipbook__stage { order: 2; }
+    .flipbook__words { order: 1; align-items: center; gap: 1.1rem; padding: 1.5rem clamp(1.5rem, 3vw, 3rem); border: 0; border-radius: 0.6rem 0 0 0.6rem; box-shadow: inset -3rem 0 3rem -2rem rgba(70, 44, 16, 0.4); text-align: center; }
+    .flipbook__count { font-size: 1.3rem; }
+    .flipbook__caption { max-width: 22rem; min-height: 0; font-size: clamp(1.2rem, 2.1vw, 1.85rem); text-wrap: balance; }
+    .flipbook__row { justify-content: center; }
+    .flipbook__stage { order: 2; align-self: stretch; }
     .flipbook__page { border-radius: 0 0.6rem 0.6rem 0; box-shadow: inset 3rem 0 3rem -2rem rgba(70, 44, 16, 0.4); }
     .flipbook__spine {
       left: 50%;

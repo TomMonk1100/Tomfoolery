@@ -358,8 +358,10 @@ function summarize(instincts){
       cb.addEventListener('change',function(){visible[id]=cb.checked;draw();});
       var sw=document.createElement('span');
       sw.className='swatch';sw.style.background=COLORS[id];
-      li.appendChild(cb);li.appendChild(sw);
-      li.appendChild(document.createTextNode(LABELS[id]));
+      var lab=document.createElement('label');
+      lab.appendChild(cb);lab.appendChild(sw);
+      lab.appendChild(document.createTextNode(LABELS[id]));
+      li.appendChild(lab);
       legend.appendChild(li);
     });
   }

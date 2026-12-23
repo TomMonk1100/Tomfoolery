@@ -32,7 +32,7 @@
 
   .sunset__burst { position: absolute; inset: 0; z-index: 2; display: block; overflow: clip; background: #FFC84A; }
   .sunset__burst::before { content: ""; position: absolute; top: var(--sun-y); left: var(--sun-x); width: 300vmax; height: 300vmax; translate: -50% -50%; rotate: calc(var(--p, 0) * 160deg); background: radial-gradient(closest-side, #FFF6BE 0 5%, rgba(255, 246, 190, 0) 26%), repeating-conic-gradient(#FFC02E 0 7.5deg, #FF9B26 0 15deg); }
-  .sunset__burst img { position: absolute; top: calc(var(--sun-y) - var(--sun-r)); left: calc(var(--sun-x) - var(--sun-r)); width: calc(var(--sun-r) * 2); height: calc(var(--sun-r) * 2); max-width: none; opacity: clamp(0, (var(--p, 0) - 0.32) / 0.1, 1); }
+  .sunset__burst img { position: absolute; top: calc(var(--sun-y) - var(--form-r, var(--sun-r))); left: calc(var(--sun-x) - var(--form-r, var(--sun-r))); width: calc(var(--form-r, var(--sun-r)) * 2); height: calc(var(--form-r, var(--sun-r)) * 2); max-width: none; border-radius: 50%; box-shadow: 0 0 3rem 1rem rgba(255, 246, 190, 0.75); opacity: clamp(0, (var(--p, 0) - 0.01) / 0.1, 1); }
   .sunset__stage[data-at="sky"] .sunset__burst { visibility: hidden; }
   .sunset__stage:not([data-at="sky"]) .sunset__sky img { visibility: hidden; }
 
@@ -43,6 +43,7 @@
   .sunset .fleet--1 { --from: -60cqw; --late: 0.03; }
   .sunset .fleet--2 { --late: 0.07; }
   .sunset .board { --t: clamp(0, (var(--p, 0) - 0.5) / 0.1, 1); translate: 0 calc((1 - var(--t)) * (1 - var(--t)) * 24rem); }
-  @media (max-width: 640px) { .sunset .fleet { --from: 130cqw; } .sunset .fleet--1 { --from: -130cqw; } }
+  /* A phone has no room to sail them in from off the side without cutting their words. */
+  @media (max-width: 640px) { .sunset .fleet { --from: 2cqw; --drift: 0.5cqw; opacity: min(1, var(--t) * 2); scale: calc(0.6 + 0.4 * var(--t)); } .sunset .fleet--1 { --from: -2cqw; --drift: -0.5cqw; } }
   .sunset__night { opacity: calc(clamp(0, (var(--p, 0) - 0.84) / 0.16, 1) * 0.8); }
 }

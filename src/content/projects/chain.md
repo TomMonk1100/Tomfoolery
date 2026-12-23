@@ -5,7 +5,7 @@ kind: generative
 summary: Nodes persist, links decay with absence — a meditation on continuity.
 file: /projects/chain.html
 image: /images/projects/chain.png
-imageAlt: "Pale blue lines crossing between glowing points in the shape of a star."
+imageAlt: "Gold dots joined by thin lines in a star shape around one blue point."
 guide:
   question: "What does your history with a page look like?"
   idea: "Every visit you make adds a dot to a spiral. The lines between dots fade the longer you stay away."

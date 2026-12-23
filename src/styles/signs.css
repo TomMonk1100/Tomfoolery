@@ -208,6 +208,43 @@
 
 .gantry :focus-visible { outline-color: var(--sign-yellow); outline-offset: 2px; }
 
+/* What the blue sign just did: a small white one, swinging on two hooks. */
+.gantry__said {
+  position: absolute;
+  top: calc(100% + 0.75rem);
+  margin: 0;
+  padding: 0.6em 0.9em 0.45em;
+  font-size: 1rem;
+  white-space: nowrap;
+  visibility: hidden;
+  pointer-events: none;
+  transform-origin: 50% -0.7rem;
+}
+.gantry__said::before,
+.gantry__said::after { content: ""; position: absolute; bottom: 100%; left: 18%; width: 3px; height: 0.75rem; background: #8B97AA; }
+.gantry__said::after { right: 18%; left: auto; }
+.gantry__said.is-hung { visibility: visible; animation: hang 2.2s ease-out both; }
+/* Centred under the blue sign where there is room, flush with it where there isn't. */
+.gantry__skybox { display: flex; position: relative; }
+.gantry__said { right: 0; }
+@media (min-width: 72.51em) { .gantry__said { right: auto; left: 50%; translate: -50% 0; } }
+@keyframes hang {
+  0% { opacity: 0; rotate: -14deg; }
+  8% { opacity: 1; rotate: 9deg; }
+  17% { rotate: -5deg; }
+  26% { rotate: 2.5deg; }
+  34%, 90% { opacity: 1; rotate: 0deg; }
+  100% { opacity: 0; rotate: 0deg; }
+}
+@media (prefers-reduced-motion: reduce) { .gantry__said.is-hung { animation: none; } }
+.gantry:has(.site-index[open]) .gantry__said { display: none; }
+
+/* Pressed: every button on the gantry and every road gives under the thumb. */
+.gantry__btn, .site-index summary, .wordmark, .site-nav__link { transition: scale 120ms ease, background-color 120ms ease; }
+.gantry__btn:active, .site-index summary:active, .site-nav__link:active { background-color: rgba(255, 255, 255, 0.28); scale: 0.9; }
+.gantry__sky { transition: scale 140ms cubic-bezier(0.34, 1.8, 0.5, 1), filter 160ms ease; }
+.gantry__sky:active { scale: 0.92; }
+
 /* Phone menu: the same sign, opened out into a mileage board. */
 .site-index { display: none; }
 
@@ -293,8 +330,17 @@
 }
 
 .mileage a > span:last-child { font-variant-numeric: tabular-nums; }
+.mileage a { transition: translate 120ms ease, background-color 120ms ease; }
 .mileage a:hover { background: rgba(255, 255, 255, 0.16); }
+.mileage a:active { background-color: rgba(255, 255, 255, 0.3); translate: 0.3em 0; }
 .mileage a[aria-current="page"] { color: var(--sign-black); background: var(--sign-yellow); }
+
+/* The page dims behind an open menu, and a tap there only shuts it. */
+.site-index__shade { position: fixed; inset: 0; z-index: -1; background: rgba(9, 12, 36, 0.55); cursor: pointer; animation: shade 260ms ease both; }
+.site-index.is-closing .site-index__shade { animation: shade 190ms ease reverse forwards; }
+.site-index.is-closing .site-index__panel { animation: sign-lift 190ms ease-in forwards; }
+@keyframes shade { from { opacity: 0; } }
+@keyframes sign-lift { to { opacity: 0; transform: perspective(700px) rotateX(-38deg) translateY(-10px); } }
 
 .site-index__panel {
   position: absolute;

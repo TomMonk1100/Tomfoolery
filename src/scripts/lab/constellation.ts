@@ -81,10 +81,15 @@ export function setupConstellation(): void {
 
   function computeAnchors() {
     const cx = W / 2;
-    const cy = H * (W < 700 ? 0.46 : 0.44);
-    const rx = W < 700 ? W * 0.26 : W * 0.35;
-    const ry = H * (W < 700 ? 0.36 : 0.27);
+    const cy = H * 0.5;
+    const rx = W * 0.36;
+    const ry = H * 0.32;
     wingOrder.forEach((id, idx) => {
+      /* A narrow sky zigzags down, so no two benches sit side by side. */
+      if (W < 700) {
+        anchors.set(id, { x: W * (idx % 2 ? 0.66 : 0.34), y: H * (0.11 + (idx * 0.78) / Math.max(1, wingOrder.length - 1)) });
+        return;
+      }
       const a = (idx / Math.max(1, wingOrder.length)) * Math.PI * 2 - Math.PI / 2;
       anchors.set(id, { x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
     });
@@ -97,7 +102,7 @@ export function setupConstellation(): void {
     }
     const rect = canvas.getBoundingClientRect();
     W = Math.max(200, Math.round(rect.width || 900));
-    H = Math.round(W < 700 ? W * 1.55 : Math.max(480, Math.min(760, W * 0.47)));
+    H = Math.round(W < 700 ? W * 1.9 : Math.max(480, Math.min(760, W * 0.47)));
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
@@ -124,7 +129,7 @@ export function setupConstellation(): void {
       vy: 0,
       ax: anc.x,
       ay: anc.y,
-      r: n.id === 'grand-unified' ? 9 : 5,
+      r: 5,
       twinkle: i * 1.7,
     };
   });
@@ -133,6 +138,11 @@ export function setupConstellation(): void {
   const edges = THEMATIC_EDGES
     .map(([a, b]) => [nodeById.get(a), nodeById.get(b)] as const)
     .filter((pair): pair is readonly [SimNode, SimNode] => Boolean(pair[0] && pair[1]));
+  /* The more lines a star has, the bigger it burns. */
+  for (const n of nodes) {
+    const links = edges.filter(([a, b]) => a === n || b === n).length;
+    n.r = 5 + Math.min(5, links) * 1.25;
+  }
 
   function showCard(n: SimNode | null) {
     if (!card) return;
@@ -154,7 +164,7 @@ export function setupConstellation(): void {
   function stepPhysics(): number {
     /* Big windows get a roomier sky. */
     const roomy = Math.min(1.75, Math.max(0.62, W / 900));
-    const spread = 18 * roomy * roomy, reach = 2600 * roomy * roomy, rest = 75 * roomy;
+    const spread = 26 * roomy * roomy, reach = 3600 * roomy * roomy, rest = 90 * roomy;
     for (const n of nodes) {
       const anc = anchors.get(n.wing) ?? { x: W / 2, y: H / 2 };
       if (n !== dragging) {
@@ -211,13 +221,31 @@ export function setupConstellation(): void {
     const g = c.getContext('2d')!;
     const glow = g.createRadialGradient(48, 48, 0, 48, 48, 48);
     glow.addColorStop(0, '#fff');
-    glow.addColorStop(0.1, `hsl(${hue} 100% 88%)`);
-    glow.addColorStop(0.2, `hsl(${hue} 92% 68% / .55)`);
-    glow.addColorStop(0.5, `hsl(${hue} 90% 60% / .14)`);
+    glow.addColorStop(0.12, `hsl(${hue} 100% 92%)`);
+    glow.addColorStop(0.24, `hsl(${hue} 100% 72% / .8)`);
+    glow.addColorStop(0.5, `hsl(${hue} 95% 62% / .24)`);
     glow.addColorStop(1, `hsl(${hue} 90% 60% / 0)`);
     g.fillStyle = glow;
     g.fillRect(0, 0, 96, 96);
     sprites.set(hue, c);
+    return c;
+  }
+
+  /* A soft cloud of its own colour behind each bench. */
+  const mists = new Map<number, HTMLCanvasElement>();
+  function mist(hue: number): HTMLCanvasElement {
+    let c = mists.get(hue);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const g = c.getContext('2d')!;
+    const soft = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    soft.addColorStop(0, `hsl(${hue} 85% 58% / .3)`);
+    soft.addColorStop(0.55, `hsl(${hue} 80% 52% / .12)`);
+    soft.addColorStop(1, `hsl(${hue} 80% 50% / 0)`);
+    g.fillStyle = soft;
+    g.fillRect(0, 0, 128, 128);
+    mists.set(hue, c);
     return c;
   }
 
@@ -260,13 +288,31 @@ export function setupConstellation(): void {
       }
     }
 
+    for (const label of labels.values()) {
+      const own = nodes.filter((n) => n.wing === label.id);
+      if (!own.length) continue;
+      const xs = own.map((n) => n.x), ys = own.map((n) => n.y);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      /* Never past the edge of the canvas, where it would stop in a straight line. */
+      const rw = Math.min((Math.max(...xs) - Math.min(...xs)) * 0.95 + 70, cx, W - cx);
+      const rh = Math.min((Math.max(...ys) - Math.min(...ys)) * 0.95 + 70, cy, H - cy);
+      ctx.globalAlpha = activeWing === 'all' ? 1 : activeWing === label.id ? 1 : 0.25;
+      ctx.drawImage(mist(label.hue), cx - rw, cy - rh, rw * 2, rh * 2);
+    }
+    ctx.globalAlpha = 1;
+
+    /* Each line runs from one star's colour to the other's. */
     ctx.lineCap = 'round';
     for (const [a, b] of edges) {
       const inWing = activeWing === 'all' || a.wing === activeWing || b.wing === activeWing;
       const isLit = hovered && (a.id === hovered.id || b.id === hovered.id);
-      ctx.strokeStyle = isLit ? 'rgba(255, 206, 106, .9)' : inWing ? 'rgba(190, 200, 255, .26)' : 'rgba(190, 200, 255, .06)';
-      ctx.lineWidth = isLit ? 2 : 1.1;
-      ctx.setLineDash(isLit ? [] : [1, 6]);
+      const fade = isLit ? 0.95 : inWing ? (a.wing === b.wing ? 0.62 : 0.4) : 0.08;
+      const wash = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      wash.addColorStop(0, isLit ? `rgba(255, 214, 120, ${fade})` : `hsl(${a.hue} 90% 80% / ${fade})`);
+      wash.addColorStop(1, isLit ? `rgba(255, 214, 120, ${fade})` : `hsl(${b.hue} 90% 80% / ${fade})`);
+      ctx.strokeStyle = wash;
+      ctx.lineWidth = isLit ? 2.4 : 1.5;
+      ctx.setLineDash(a.wing === b.wing || isLit ? [] : [2, 6]);
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
@@ -277,10 +323,23 @@ export function setupConstellation(): void {
     for (const n of nodes) {
       const matchesWing = activeWing === 'all' || n.wing === activeWing;
       const isHot = hovered && neighbors.has(n.id);
-      const alpha = !matchesWing ? 0.18 : hovered ? (isHot ? 1 : 0.42) : 0.96;
-      const size = n.r * (n === hovered ? 10 : 7) * (1 + 0.09 * Math.sin(t * 2.1 + n.twinkle)) * (W < 700 ? 0.8 : 1);
-      ctx.globalAlpha = alpha * (0.88 + 0.12 * Math.sin(t * 1.3 + n.twinkle * 2));
+      const alpha = !matchesWing ? 0.18 : hovered ? (isHot ? 1 : 0.5) : 1;
+      const beat = Math.sin(t * 1.9 + n.twinkle);
+      const size = n.r * (n === hovered ? 11 : 8) * (1 + 0.1 * beat) * (W < 700 ? 0.72 : 1);
+      ctx.globalAlpha = alpha * (0.86 + 0.14 * Math.sin(t * 1.3 + n.twinkle * 2));
       ctx.drawImage(star(n.hue), n.x - size / 2, n.y - size / 2, size, size);
+      /* The big ones throw four thin points of light. */
+      if (n.r >= 8 || n === hovered) {
+        const arm = size * (0.34 + 0.07 * beat);
+        ctx.strokeStyle = `hsl(${n.hue} 100% 92% / ${alpha * 0.75})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(n.x - arm, n.y);
+        ctx.lineTo(n.x + arm, n.y);
+        ctx.moveTo(n.x, n.y - arm);
+        ctx.lineTo(n.x, n.y + arm);
+        ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
 

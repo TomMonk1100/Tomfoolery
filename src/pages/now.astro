@@ -70,7 +70,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
             {desk.map((item, i) => (
               <div class="postit" style={`--postit:${POSTITS[i % POSTITS.length]};rotate:${LEAN[i % LEAN.length]}deg`}>
                 <dt>{item.label}</dt>
-                <dd>{item.value}</dd>
+                <dd>{item.value.split(/(\S+-\S+)/).map((part, j) => (j % 2 ? <span class="whole">{part}</span> : part))}</dd>
               </div>
             ))}
           </dl>
@@ -106,7 +106,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
       {posts.length > 0 && (
         <section class="log" aria-labelledby="log-heading">
           <h2 id="log-heading" class="giant--l">The log</h2>
-          <NoteList notes={posts} />
+          <NoteList notes={posts} feature />
         </section>
       )}
 
@@ -117,7 +117,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
         </span>
         <span class="almanac__words">
           <span>Looking for the weather, sunset, moon phase, or the ISS?</span>
-          <strong>See the sky over Breckenridge <span aria-hidden="true">→</span></strong>
+          <strong>See the sky over <span class="whole">Breckenridge <span aria-hidden="true">→</span></span></strong>
         </span>
       </a>
     </div>
@@ -135,6 +135,8 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
     page = new AbortController();
     const { signal } = page;
     mountFlock(root.querySelector<HTMLElement>('.place')!, signal);
+    // iPhones only show a note as held if something is listening for the finger.
+    root.querySelector('.notes')?.addEventListener('touchstart', () => {}, { passive: true, signal });
 
     const tabs = root.querySelectorAll<HTMLButtonElement>('[data-slip-filter]');
     const slips = root.querySelectorAll<HTMLElement>('[data-slip-tag]');
@@ -172,16 +174,21 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
   /* ---- On the table ---- */
   .tabletop { margin-top: clamp(4rem, 8vw, 7rem); padding-block: clamp(6rem, 9vw, 8.5rem); }
   .things { display: grid; gap: clamp(4rem, 7vw, 6rem); }
-  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 1.4rem 1.8rem; margin-top: 2.2rem; }
-  .notes .postit { min-height: 11rem; transition: rotate 300ms cubic-bezier(0.34, 1.6, 0.5, 1); }
-  .notes .postit:hover { rotate: 0deg !important; }
+  .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 1.8rem; margin-top: 2.2rem; }
+  @media (min-width: 56rem) { .notes { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .notes .postit { position: relative; min-height: 11rem; transition: rotate 300ms cubic-bezier(0.34, 1.6, 0.5, 1), scale 300ms cubic-bezier(0.34, 1.6, 0.5, 1); }
+  /* Take hold of one and it comes up off the wood. */
+  .notes .postit:is(:hover, :active) { z-index: 2; rotate: 0deg !important; scale: 1.07; }
+  .notes .postit:active { scale: 1.03; }
   .notes dt { font: 700 0.94rem/1.2 var(--font-sign); opacity: 0.78; }
   .notes dd { margin: 0.6rem 0 0; font-size: 1.32rem; line-height: 1.26; text-wrap: balance; }
+  .whole { white-space: nowrap; }
   .things > section { position: relative; }
   .things__pencil { position: absolute; top: 1.2rem; right: 0; width: min(24rem, 38%); height: auto; rotate: -7deg; filter: drop-shadow(0.3rem 0.6rem 0.25rem rgba(20, 8, 10, 0.55)); }
 
   .slips__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 2rem; }
   .slips__tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .slips__tabs small { font-size: 0.875rem; }
   .slips ol { columns: 2; column-gap: 2.4rem; margin: 2rem 0 0; padding: 0; list-style: none; }
   .slips li { break-inside: avoid; padding-bottom: 1.8rem; animation: dealt 420ms cubic-bezier(0.2, 1.1, 0.4, 1) backwards; }
   .slips .ruled { --line: 1.9rem; --m: 2.6rem; --head: 0.75; padding-bottom: calc(var(--line) * 0.85); font-size: 1.12rem; }
@@ -209,6 +216,16 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
   @media (max-width: 44rem) {
     .today { grid-template-columns: 1fr; }
     .today .polaroid { max-width: 30rem; margin: 0.6rem auto 0; }
+  }
+
+  /* A phone: the four notes stuck two by two, edges over each other. */
+  @media (max-width: 36rem) {
+    .notes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin-top: 1.8rem; }
+    .notes .postit { min-width: 0; min-height: 10rem; margin: -0.2rem -0.2rem 0; padding: 1rem 0.8rem 0.9rem; }
+    .notes .postit:nth-child(even) { translate: 0 1.1rem; }
+    .notes .postit:nth-child(n + 3) { margin-top: -0.5rem; }
+    .notes .postit:last-child { margin-bottom: 1.1rem; }
+    .notes dd { font-size: 1.14rem; text-wrap: pretty; }
   }
 
   @media (max-width: 30rem) {

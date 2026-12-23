@@ -233,7 +233,7 @@ function fitScale() {
     if (Math.abs(hu[0]) > mx) mx = Math.abs(hu[0]);
     if (Math.abs(hu[1]) > my) my = Math.abs(hu[1]);
   }
-  return Math.min(14, (PW / 2 - 20) / mx, (PH / 2 - 20) / my);
+  return Math.min(22, (PW / 2 - 20) / mx, (PH / 2 - 20) / my);
 }
 function project(p) {
   var u = projectRaw(p);
@@ -250,6 +250,7 @@ function paint(x, W, H) {
     x.fillStyle = beam; x.fillRect(W / 2 - 40, 0, 80, H);
   } else Lab.glow(x, o[0], o[1], Math.min(W, H) * .32, '245,196,104', .55);
   x.lineJoin = 'round'; x.lineCap = 'round';
+  var u = Math.max(.8, Math.min(1.8, W / 520));
   // still out first, so the ones that made it home are drawn on top
   [false, true].forEach(function (home) {
     walkers.forEach(function (w, i) {
@@ -259,14 +260,26 @@ function paint(x, W, H) {
       for (var k = 0; k < parts; k++) {
         var seg = pts.slice(k * len, (k + 1) * len + 1); if (seg.length < 2) continue;
         x.beginPath(); seg.forEach(function (q, j) { j ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); });
-        x.strokeStyle = home ? Lab.ramp(.8, .1 + .1 * k) : Lab.ramp(.24 + .05 * k, .25 + .16 * k);
-        x.lineWidth = home ? 1.2 : 1.6; x.stroke();
+        x.strokeStyle = home ? Lab.ramp(.8, .14 + .13 * k) : Lab.ramp(.3 + .08 * k, .45 + .13 * k);
+        x.lineWidth = (home ? 1.6 : 2.6) * u; x.stroke();
       }
-      if (!home) { var h = pts[pts.length - 1]; Lab.glow(x, h[0], h[1], 11, '184,140,255', 1); }
+      if (!home) {
+        var h = pts[pts.length - 1];
+        Lab.glow(x, h[0], h[1], 15 * u, '238,130,160', .9);
+        x.fillStyle = '#ffe6ee'; x.beginPath(); x.arc(h[0], h[1], 3.2 * u, 0, 7); x.fill();
+      }
     });
   });
-  if (DIM !== 1) Lab.glow(x, o[0], o[1], 26, '245,196,104', 1);
-  Lab.label(x, 'home', o[0], DIM === 1 ? 20 : o[1] + 28, { align: 'center' });
+  house(x, o[0], o[1], 17 * u);
+  Lab.label(x, 'home', o[0], o[1] + 34 * u, { align: 'center' });
+}
+// home: a little house with the light on
+function house(x, cx, cy, s) {
+  Lab.glow(x, cx, cy, s * 3, '245,196,104', .9);
+  x.fillStyle = '#fff3d6'; x.fillRect(cx - s * .75, cy - s * .15, s * 1.5, s);
+  x.fillStyle = '#ee8262';
+  x.beginPath(); x.moveTo(cx - s * 1.05, cy - s * .1); x.lineTo(cx, cy - s); x.lineTo(cx + s * 1.05, cy - s * .1); x.closePath(); x.fill();
+  x.fillStyle = '#c8871f'; x.fillRect(cx - s * .2, cy + s * .25, s * .4, s * .6);
 }
 function draw() {
   if (!view) view = Lab.stage(cv, Lab.wide, paint); else view.redraw();
@@ -299,6 +312,9 @@ document.getElementById('speedSlider').addEventListener('input', function (e) {
 [1, 2, 3].forEach(function (d) {
   document.getElementById('dim' + d).addEventListener('click', function () {
     DIM = d; reset();
+    // a new walk starts by itself, so the two can be compared straight away
+    if (Lab.reduced) { stepsPerFrame = 600; stepWalkers(); stepsPerFrame = 8; draw(); }
+    else { running = true; playBtn.textContent = 'Pause'; }
     [1, 2, 3].forEach(function (e) {
       document.getElementById('dim' + e).classList.toggle('on', e === d);
     });
@@ -308,6 +324,11 @@ document.getElementById('speedSlider').addEventListener('input', function (e) {
 document.getElementById('exactVal').textContent =
   '1D ' + uExact(1, 10).toFixed(4) + ' · 2D ' + uExact(2, 10).toFixed(4) + ' · 3D ' + uExact(3, 10).toFixed(4);
 reset();
+if (Lab.reduced) {
+  // a finished still; Play carries on from here
+  stepsPerFrame = 600; stepWalkers(); stepsPerFrame = 8;
+  running = false; playBtn.textContent = 'Play'; draw();
+}
 requestAnimationFrame(frame);
 
 </script>

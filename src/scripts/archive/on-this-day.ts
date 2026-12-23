@@ -72,10 +72,13 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
       one.id = `t${t.id}`;
       return one;
     }));
+    for (const year of list.querySelectorAll<HTMLElement>('.year')) fold(year);
     list.removeAttribute('aria-busy');
 
     const target = anchor && document.getElementById(anchor);
     if (target) {
+      const more = target.closest('.year')?.querySelector<HTMLButtonElement>('.year__more[aria-expanded="false"]');
+      more?.click();
       target.classList.add('is-found');
       target.scrollIntoView({ block: 'center' });
       // Opened from the keyboard: carry on from the slip that was found.
@@ -84,6 +87,28 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
         target.focus({ preventScroll: true });
       }
     }
+  }
+
+  /** Phones only (the stylesheet decides): a long year shows three, then a button. */
+  function fold(year: HTMLElement) {
+    const all = year.querySelectorAll('.tweet').length;
+    if (all <= 4) return;
+    const name = year.querySelector('h3')!.textContent;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn--white year__more';
+    const say = () => {
+      const folded = year.classList.contains('is-folded');
+      button.textContent = folded ? `Show all ${all} from ${name}` : `Fold ${name} back up`;
+      button.setAttribute('aria-expanded', String(!folded));
+    };
+    year.classList.add('is-folded');
+    say();
+    button.addEventListener('click', () => {
+      if (year.classList.toggle('is-folded')) year.scrollIntoView({ block: 'start' });
+      say();
+    }, { signal });
+    year.append(button);
   }
 
   const sky = mountTweetSky(root, {

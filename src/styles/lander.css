@@ -24,7 +24,16 @@
   background: #070B19;
 }
 
-.lander-stage canvas { display: block; }
+.lander-stage { container-type: inline-size; }
+
+/* The canvas takes its shape before the game loads, so nothing below it moves.
+   These numbers mirror resize() in main.ts, which then sets exact pixels. */
+.lander-stage canvas { display: block; width: 100%; height: min(62cqw, 60svh); }
+@media (max-aspect-ratio: 10/11) { .lander-stage canvas { height: min(145cqw, 70svh); } }
+@media (scripting: none) { .lander-stage canvas { display: none; } }
+
+/* Nothing to pause while a menu is up, and no gap where it was. */
+.game-console:has(.lander-overlay:not(.hidden)) [data-pause] { display: none; }
 
 /* No double-tap zoom, text selection or grey flashes while playing. */
 .lander-stage canvas,
@@ -40,6 +49,7 @@
   inset: 0 0 auto;
   display: grid;
   grid-template-columns: auto 1fr auto;
+  column-gap: 0.35rem;
   align-items: center;
   padding: 0 0.4rem 0 1rem;
   background: var(--ink);
@@ -50,7 +60,7 @@
   pointer-events: none;
 }
 
-.flight-panel span { display: block; color: var(--mist); font-size: 0.78rem; font-weight: 600; }
+.flight-panel span { display: block; color: var(--mist); font-size: 0.875rem; font-weight: 600; }
 .flight-panel span span { display: inline; color: inherit; font: inherit; }
 .flight-panel b { font-weight: inherit; white-space: nowrap; }
 .flight-panel strong { color: var(--mint); font-weight: 750; }
@@ -72,8 +82,9 @@
 .flight-settings:hover { color: var(--lamp); }
 
 @media (max-width: 760px) {
-  .flight-panel { padding-inline: 0.75rem 0.1rem; font-size: 0.95rem; }
-  .flight-panel span { font-size: 0.72rem; }
+  .flight-panel { padding-inline: 0.5rem 0; font-size: 0.95rem; }
+  .flight-vitals { gap: clamp(0.5rem, 3vw, 1.6rem); }
+  .flight-vitals > div:nth-child(2) { min-width: 8.5ch; }
   .flight-vitals > div:last-child { display: none; }
 }
 
@@ -142,7 +153,7 @@
   width: 100%;
   min-height: 3.25rem;
   margin-top: 1rem;
-  padding: 0.2em 0.75em 0;
+  padding: 0.08em 0.75em 0;
   color: var(--ink);
   background: var(--poppy);
   border-radius: 0.4rem;
@@ -215,6 +226,25 @@
 .upg-card .upg-combo { color: var(--lamp); font-weight: 700; }
 .upg-card:hover { background: rgba(255, 243, 220, 0.09); box-shadow: 0.7rem 0 0 rgba(255, 243, 220, 0.09), -0.7rem 0 0 rgba(255, 243, 220, 0.09); }
 
+/* Upgrade choices fit a short phone without scrolling (six scroll a hair on
+   the smallest ones). */
+@container (max-height: 36rem) {
+  .deck:has([data-upgrade-choices]) { padding: 0.7rem 0.9rem; line-height: 1.25; }
+  .deck:has([data-upgrade-choices]) h2 { margin-block: 0.3em 0.2em; font-size: 1.5rem; }
+  .deck:has([data-upgrade-choices]) p { margin-block: 0.15em; font-size: 0.92rem; }
+  .upg-card { padding-block: 0.3rem 0.2rem; }
+  .upg-card .upg-desc { font-size: 0.875rem; line-height: 1.25; }
+  .lander-overlay:has([data-upgrade-choices]) { padding: 0.4rem; }
+  /* With five or six, only the choosing stays. */
+  .deck:has(.upg-card:nth-child(5)) { padding: 0.4rem 0.6rem; }
+  .deck:has(.upg-card:nth-child(5)) > p:not(.deck__level) { display: none; }
+  .deck:has(.upg-card:nth-child(6)) h2 { display: none; }
+  .lander-overlay:has(.upg-card:nth-child(5)) { padding: 0; }
+  .deck:has(.upg-card:nth-child(5)) .upg-card { gap: 0.5rem; padding-block: 0.2rem 0.1rem; }
+  .deck:has(.upg-card:nth-child(5)) .upg-desc { line-height: 1.2; }
+  .deck:has(.upg-card:nth-child(5)) .upg-name { font-size: 1rem; }
+}
+
 .deck__menu { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin: 0.9rem 0; border-top: var(--rule); }
 .deck__menu button { padding-top: 0.15em; border-bottom: var(--rule); font-weight: 700; text-align: left; }
 
@@ -225,11 +255,13 @@
 /* The hangar scrolls inside itself, so its tabs and the way out stay put. */
 .deck--hangar { display: flex; flex-direction: column; max-width: 38rem; height: calc(100cqh - 2rem); max-height: 40rem; }
 .deck__top { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.deck__contract { padding: 0.5rem 0 0.4rem; border-top: var(--rule); line-height: 1.3; }
+.deck__contract small { display: block; color: var(--mist); font-size: 0.9rem; }
 .deck__purse { color: var(--lamp); font-weight: 800; white-space: nowrap; }
 .deck__body { flex: 1; min-height: 0; padding-right: 0.5rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--poppy) transparent; }
 .deck--hangar .deck__go { flex: none; justify-content: center; }
 
-.deck__badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0 1.2rem; margin-top: 0.6rem; }
+.deck__badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0 1.2rem; margin-top: 0.6rem; }
 .deck__badges > div { padding: 0.55rem 0 0.45rem; border-top: var(--rule); line-height: 1.3; }
 .deck__badges .is-locked { color: var(--mist); }
 .deck__badges small { display: block; color: var(--mist); font-size: 0.9rem; }
@@ -302,7 +334,7 @@
 .touch-controls > div:empty { display: none; }
 
 .touch-btn {
-  --size: 3.7rem;
+  --size: 4.2rem;
   display: grid;
   place-items: center;
   width: var(--size);
@@ -316,13 +348,13 @@
 }
 
 .touch-btn.hidden { display: none; }
-.touch-btn.is-pressed { border-color: var(--lamp); transform: scale(0.92); }
-.touch-btn-thrust { --size: 4.7rem; color: var(--ink); background: var(--poppy); border-color: #FF9A7C; }
+.touch-btn.is-pressed { color: var(--ink); background: var(--lamp); border-color: var(--paper); transform: scale(0.9); }
+.touch-btn-thrust { --size: 5.4rem; color: var(--ink); background: var(--poppy); border-color: #FF9A7C; }
 .touch-btn-ability { --size: 3rem; font-size: 1.1rem; }
 
 /* The other layout: one button at each edge and thrust between them. */
 .layout-classic .touch-btn { --size: 4.4rem; }
-.layout-classic .touch-btn-thrust { --size: 5.3rem; }
+.layout-classic .touch-btn-thrust { --size: 5.6rem; }
 .layout-classic .touch-btn-ability { --size: 3.1rem; }
 
 /* ---- The plank under the screen ------------------------------------------- */
@@ -339,7 +371,6 @@
 .game-command-bar button { min-height: 2.75rem; padding: 0.15em 0.7em 0; color: inherit; border-radius: 0.4rem; font: inherit; cursor: pointer; }
 .game-command-bar button:hover { color: var(--ink); background: var(--lamp); }
 .game-command-bar > div { display: flex; margin-left: auto; }
-.game-console:has(.launch) [data-pause] { display: none; }
 
 @media (pointer: coarse) {
   [data-controls-copy] { display: none; }

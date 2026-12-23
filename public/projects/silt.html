@@ -9,22 +9,22 @@
   canvas { display:block; width:100vw; height:100vh; }
   #ui{
     position:fixed;top:16px;left:16px;z-index:2;max-width:min(640px,calc(100vw - 32px));box-sizing:border-box;
-    padding:12px 16px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
+    padding:10px 14px 2px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
     background:rgba(6,9,17,.88);color:#c0caf5;
     font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.55;
   }
-  #ui .lab{font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;}
-  #ui p{margin:0 0 12px;font-size:13.5px;}
-  #ui .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;}
+  #ui .lab{font-size:14px;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;}
+  #ui p{margin:0 0 12px;font-size:14px;}
+  #ui .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;}
   #ui button{
     background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;
-    padding:5px 12px;font-family:inherit;font-size:12.5px;cursor:pointer;
+    padding:5px 12px;font-family:inherit;font-size:14px;min-height:44px;cursor:pointer;
   }
   #ui button:hover{border-color:#7dcfff;}
-  #ui .hint{color:rgba(192,202,245,.55);}
-  details.about { margin-top: 10px; }
+  #ui .hint{color:rgba(192,202,245,.85);}
+  details.about { margin-top: 2px; max-height: 55vh; overflow: auto; }
   details.about { pointer-events: auto; }
-  details.about summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+  details.about summary { cursor: pointer; font-weight: 700; font-size: 14px; min-height: 44px; line-height: 44px; }
   details.about[open] summary { margin-bottom: 10px; }
 </style>
 </head>
@@ -34,7 +34,7 @@
   <div class="ctl">
     <button id="btnPause" type="button">pause</button>
     <button id="btnClear" type="button">clear / re-settle</button>
-    <span class="hint">click the water to stir the bed there — grains nearby are pushed aside, and the faintest ones let go and settle</span>
+    <span class="hint">click or tap the water to stir it</span>
   </div>
   <details class="about">
     <summary>About this piece</summary>
@@ -100,7 +100,7 @@ function grainParams(g){
   const rng = mulberry32(g.seed);
   return {
     x0: 0.08 + rng() * 0.84,
-    y0: 0.05 + rng() * 0.40,
+    y0: 0.22 + rng() * 0.23,   // below the buttons, even on a phone
     w1: (0.5 + rng()) / (6 * 864e5),
     w2: (0.5 + rng()) / (2.3 * 864e5),
     w3: (0.5 + rng()) / (3.7 * 864e5),
@@ -221,7 +221,9 @@ if(typeof module !== "undefined" && module.exports){
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     buildSpeckle();
+    if(still) render(Date.now());
   }
+  let still = false;
 
   // storage (volatile fallback)
   let storage;
@@ -332,6 +334,13 @@ if(typeof module !== "undefined" && module.exports){
       isPaused: () => paused, state: st };
   }
 
+  // older layers darker and cooler, newest warm
+  const STOPS = [[38,43,96],[94,72,160],[184,86,146],[238,130,98],[245,196,104]];
+  function STRATA(t){
+    const p = Math.min(3.999, Math.max(0, t*4)), k = Math.floor(p), f = p-k;
+    return "rgb(" + STOPS[k].map((v,j)=>Math.round(v + (STOPS[k+1][j]-v)*f)).join(",") + ")";
+  }
+
   function render(nowMs){
     buildSpeckle();
     const bedTop = bedTopFrac();
@@ -339,8 +348,16 @@ if(typeof module !== "undefined" && module.exports){
 
     // water
     const bg = ctx.createLinearGradient(0,0,0,H);
-    bg.addColorStop(0, "#04070d"); bg.addColorStop(0.62, "#070d18"); bg.addColorStop(1, "#0a101c");
+    bg.addColorStop(0, "#1f3a6e"); bg.addColorStop(0.5, "#1a2250"); bg.addColorStop(1, "#0e1130");
     ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+    // shafts of light from the surface
+    for(let i=0;i<4;i++){
+      const x = W*(0.16 + i*0.24) + Math.sin(nowMs/5200 + i*2)*W*0.03;
+      const sh = ctx.createLinearGradient(0,0,0,H*0.8);
+      sh.addColorStop(0,"rgba(160,210,255,0.15)"); sh.addColorStop(1,"rgba(160,210,255,0)");
+      ctx.fillStyle = sh; ctx.beginPath();
+      ctx.moveTo(x-W*0.025,0); ctx.lineTo(x+W*0.035,0); ctx.lineTo(x-W*0.05,H*0.8); ctx.lineTo(x-W*0.17,H*0.8); ctx.fill();
+    }
 
     // currents
     ctx.lineWidth = 1;
@@ -360,39 +377,35 @@ if(typeof module !== "undefined" && module.exports){
       ctx.fillStyle = rg; ctx.fillRect(mouse.x-130, mouse.y-130, 260, 260);
     }
 
-    // silt bed
-    if(bedH > 1){
-      const topY = H - bedH;
-      const fade = 26; // soft top edge: no hard line where water meets silt
-      const body = ctx.createLinearGradient(0, topY - fade, 0, H);
-      body.addColorStop(0, "rgba(74,58,36,0)");
-      body.addColorStop(fade / (bedH + fade), "rgba(74,58,36,0.40)");
-      body.addColorStop(1, "rgba(26,20,13,0.92)");
-      ctx.fillStyle = body;
-      ctx.fillRect(0, topY - fade, W, bedH + fade);
-      // thin luminous settling line at the surface
-      ctx.fillStyle = "rgba(214,186,140,0.07)";
-      ctx.fillRect(0, topY - 1, W, 2);
-      // speckle, kept below the perturbed surface
-      for(const d of speckle){
-        const surf = topY + edge(topY, d.x*W);
-        const sy = surf + d.y * (H - surf);
-        if(sy > H) continue;
-        const depthK = d.y; // 0 at surface -> 1 at bottom
-        const a = d.a * (0.25 + 0.75*depthK);
-        ctx.fillStyle = d.warm
-          ? "rgba(214,186,140," + a.toFixed(3) + ")"
-          : "rgba(160,175,195," + (a*0.7).toFixed(3) + ")";
-        ctx.beginPath(); ctx.arc(d.x*W, sy, d.r, 0, 6.2832); ctx.fill();
-      }
-      // faint glow just above the bed
-      const gl = ctx.createLinearGradient(0, topY-46, 0, topY);
-      gl.addColorStop(0, "rgba(214,186,140,0)");
-      gl.addColorStop(1, "rgba(214,186,140,0.05)");
-      ctx.fillStyle = gl; ctx.fillRect(0, topY-46, W, 46);
+    // the lake floor, which was there before any visit
+    function edge(x, k){
+      return Math.sin(x*0.011+1.7+k)*7 + Math.sin(x*0.027+0.4+k*2.3)*4 + Math.sin(x*0.083+2.9+k)*1.5;
     }
-    function edge(topY, x){
-      return Math.sin(x*0.011+1.7)*5 + Math.sin(x*0.031+0.4)*3 + Math.sin(x*0.083+2.9)*1.5;
+    function band(top, k, colour){
+      ctx.fillStyle = colour; ctx.beginPath(); ctx.moveTo(0,H);
+      for(let x=0;x<=W+8;x+=8) ctx.lineTo(x, top + edge(x,k));
+      ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+    }
+    band(H - 18, 5, "#2a2450");
+    // silt bed: one layer for every 24 grains let go, oldest at the bottom
+    if(bedH > 1){
+      const layers = Math.max(1, Math.min(9, Math.ceil(st.silt / 24)));
+      for(let i=layers-1;i>=0;i--){
+        const top = H - bedH * (i+1) / layers;
+        const t = 0.18 + 0.62 * (layers < 2 ? 1 : i/(layers-1));
+        const c = STRATA(t);
+        band(top, i*0.9, c);
+        ctx.strokeStyle = "rgba(255,236,200,0.28)"; ctx.lineWidth = 1.5; ctx.beginPath();
+        for(let x=0;x<=W+8;x+=8) x ? ctx.lineTo(x, top+edge(x,i*0.9)) : ctx.moveTo(x, top+edge(x,i*0.9));
+        ctx.stroke();
+      }
+      // speckle in the layers
+      for(const d of speckle){
+        const surf = H - bedH + edge(d.x*W, (layers-1)*0.9);
+        const sy = surf + d.y * (H - surf);
+        ctx.fillStyle = "rgba(255,236,200," + (d.a * 1.4).toFixed(3) + ")";
+        ctx.beginPath(); ctx.arc(d.x*W, sy + 3, d.r, 0, 6.2832); ctx.fill();
+      }
     }
 
     // grains
@@ -400,10 +413,19 @@ if(typeof module !== "undefined" && module.exports){
     for(const g of st.grains){
       const c = C.clarity(g, nowMs);
       const p = C.grainPos(g, nowMs, bedTop);
-      const r = p.r * m * (0.55 + 0.75*c);
-      const a = Math.pow(c, 1.25) * 0.92;
+      const r = Math.max(5, p.r * m * (1.3 + 2.2*c));
+      const a = 0.25 + 0.75*c;
       ctx.globalAlpha = a;
-      ctx.drawImage(sprite, p.x*W - r, p.y*H - r, r*2, r*2);
+      // a new grain sinks in from the surface
+      const k = reduced ? 1 : Math.min(1, (nowMs - g.bornMs) / 2600);
+      const gy = p.y*H * (1 - Math.pow(1-k, 3)), gx = p.x*W;
+      ctx.drawImage(sprite, gx - r*1.6, gy - r*1.6, r*3.2, r*3.2);
+      ctx.fillStyle = "#fff3d6";
+      ctx.beginPath(); ctx.arc(gx, gy, r*0.36, 0, 6.2832); ctx.fill();
+      if(k < 1){
+        ctx.globalAlpha = 1-k; ctx.strokeStyle = "#cfe6ff"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(gx, 3, 10 + k*70, 3 + k*9, 0, 0, 6.2832); ctx.stroke();
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -419,21 +441,18 @@ if(typeof module !== "undefined" && module.exports){
     ctx.globalAlpha = 1;
 
     // release log
-    ctx.font = "11px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillStyle = "rgba(190,205,220,0.38)";
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(235,240,250,0.85)";
+    ctx.shadowColor = "#0b0d20"; ctx.shadowBlur = 6;
     ctx.textBaseline = "bottom";
-    const entries = st.log.slice(-7);
-    let ly = H - Math.max(bedH, 0) - 26;
-    if(bedH < 1) ly = H - 26;
+    const entries = st.log.slice(W < 600 ? -3 : -6);
+    let ly = H - Math.max(bedH, 0) - 34;
     for(let i=entries.length-1;i>=0;i--){
       ctx.fillText(C.logLine(entries[i]), 18, ly);
-      ly -= 17;
+      ly -= 19;
     }
 
-    // wordmark
-    ctx.fillStyle = "rgba(190,205,220,0.20)";
-    ctx.textBaseline = "bottom";
-    ctx.fillText("silt", W - 44, H - 14);
+    ctx.shadowBlur = 0;
   }
 
   let lastSave = 0;
@@ -460,7 +479,7 @@ if(typeof module !== "undefined" && module.exports){
   window.addEventListener("pagehide", () => C.save(st, storage));
 
   resize();
-  if(reduced){ render(Date.now()); setInterval(() => { if(paused) return; const n=Date.now(); C.tick(st,n); render(n); }, 2000); }
+  if(reduced){ still = true; render(Date.now()); setInterval(() => { if(paused) return; const n=Date.now(); C.tick(st,n); render(n); }, 2000); }
   else requestAnimationFrame(frame);
 })();
 </script>

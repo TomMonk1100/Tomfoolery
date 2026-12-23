@@ -164,10 +164,16 @@ const sceneView = Lab.stage($('scene'), w => w < 560 ? .8 : .47, (ctx, W, H) => 
   hill(ground - 2, H * .012, 7, '#4b5a45'); hill(ground + H * .045, H * .014, 5, '#36432f'); hill(ground + H * .1, H * .01, 9, '#232e20');
   /* you, with your shadow pointing at the centre of the bow */
   const fy = H - 6, ph = H * .085; ctx.fillStyle = '#0d120f'; ctx.beginPath(); ctx.arc(cx, fy - ph, ph * .16, 0, 7); ctx.fill(); ctx.beginPath(); ctx.roundRect(cx - ph * .15, fy - ph * .82, ph * .3, ph * .82, 3); ctx.fill();
-  ctx.font = Lab.font(W < 560 ? 11 : 13, 550); ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 5; ctx.fillStyle = '#fbf5e8';
-  if (cy - (rP + sR) / 2 > 6) ctx.fillText('no light sent your way here', cx, cy - (rP + sR) / 2 + 4);
-  if (rP < sun * scale + 2) ctx.fillText('The sun is too high. The whole bow is below the horizon.', cx, H * .4);
-  ctx.textAlign = 'left'; ctx.fillText('you, with the sun behind you', cx + 16, fy - 8); ctx.shadowBlur = 0;
+  ctx.font = Lab.font(14, 550); ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 5; ctx.fillStyle = '#fbf5e8';
+  const gapY = cy - (rP + sR) / 2;
+  if (gapY > 6 && gapY < ground) {
+    // Written in the open sky above both bows, with a line down to the dark gap.
+    const ty = Math.max(20, cy - sV - 22);
+    ctx.fillText('dark gap between the bows', cx, ty);
+    ctx.strokeStyle = 'rgba(251,245,232,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx, ty + 6); ctx.lineTo(cx, gapY); ctx.stroke();
+  }
+  if (rP < sun * scale + 2) { ctx.fillText('The sun is too high.', cx, H * .4); ctx.fillText('The whole bow is below the horizon.', cx, H * .4 + 20); }
+  ctx.textAlign = 'left'; ctx.fillText(W < 560 ? 'you, sun at your back' : 'you, with the sun behind you', cx + 16, fy - 8); ctx.shadowBlur = 0;
 });
 function drawScene() {
   const sun = +$('sun').value; $('sunVal').textContent = sun.toFixed(1) + '°'; sceneView.redraw();

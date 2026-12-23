@@ -104,7 +104,8 @@
 
 /* The paper is drawn by ::before, so it can be torn and still cast a shadow. */
 .tweet { --slip: var(--page); position: relative; isolation: isolate; flex: 1 1 14rem; min-width: 11rem; max-width: min(100%, 24rem); padding: 1.05rem 1.3rem 0.8rem; color: var(--page-ink); font-size: 1.1rem; line-height: 1.45; rotate: -0.5deg; filter: drop-shadow(0 1px 0 rgba(120, 100, 70, 0.55)) drop-shadow(0.3rem 0.6rem 0.5rem rgba(20, 8, 10, 0.42)); animation: landed 300ms cubic-bezier(0.2, 1.15, 0.4, 1) backwards; animation-delay: calc(var(--n, 0) * 22ms); }
-@keyframes landed { from { opacity: 0; translate: 0 -0.9rem; scale: 1.03; } }
+/* No fade: a slip that has not landed yet is still a slip, never a hole. */
+@keyframes landed { from { translate: 0 -0.9rem; scale: 1.03; } }
 .tweet::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--slip); clip-path: polygon(0 4px, 8% 1px, 17% 5px, 29% 0, 41% 4px, 54% 1px, 66% 5px, 77% 1px, 89% 4px, 100% 0, 99.6% 50%, 100% calc(100% - 3px), 91% 100%, 80% calc(100% - 4px), 68% calc(100% - 1px), 55% calc(100% - 5px), 43% 100%, 31% calc(100% - 3px), 20% calc(100% - 1px), 9% calc(100% - 5px), 0 100%, 0.3% 55%); }
 .tweet:nth-child(even) { rotate: 0.7deg; }
 /* Every third one is off a ruled pad */

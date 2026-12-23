@@ -40,13 +40,13 @@
   <p class="sub">2026-10-22 · C major · root-position triads · deterministic voicing search under classical rules</p>
   <p class="gloss">Chord numerals, in plain words: I = the home chord, V = the chord that pulls home, IV = the chord a fourth above home, ii, iii and vi = the minor chords built on the second, third and sixth notes of the scale.</p>
   <p class="inspect">What to inspect: read the ASCII roll top-down per column — within any column the letters must run B,T,A,S from bottom to top (no voice crossing); watch the S row for stepwise motion and the B row for the root walk I–vi–IV–ii–V–I–iii–vi–V–I.</p>
-  <div class="card"><canvas id="voices" role="img" aria-label="Four voices drawn as ribbons, one column per chord" data-stage></canvas>
+  <div class="card"><canvas id="voices" role="img" aria-label="Four singers, bass to soprano, standing higher for higher notes, under a row of the chords" data-stage></canvas>
   <div class="controls">
   <button id="play" type="button">&#9654; Play</button>
   <button id="step" type="button">Step &#8594;</button>
   <button id="stop" type="button">&#9632; Stop</button>
   <span class="ro" id="ro">Press Play to hear the chorale, or Step to hear one chord at a time.</span>
-  <p class="volnote">Each column is a chord and each ribbon is one singer. The sound is made in your browser from exactly these notes.</p>
+  <p class="volnote">Each color is one singer. The higher the step, the higher the note. The sound is made in your browser from exactly these notes.</p>
 </div>
 </div>
 <h2>The exact notes, as a piano roll</h2>
@@ -147,7 +147,7 @@ function stopVoices() {
   voices = [];
 }
 const midiOf = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]] + (m[2] ? 1 : 0) + (+m[3] + 1) * 12; };
-const ribbons = VoicesView.mount($('voices'), CHORDS.map(c => ({ label: c.label, notes: [c.bass, c.tenor, c.alto, c.soprano].map(midiOf) })));
+const ribbons = VoicesView.mount($('voices'), CHORDS.map(c => ({ label: c.label, notes: [c.bass, c.tenor, c.alto, c.soprano].map(midiOf) })), { kind: 'choir' });
 function highlight(i) {
   cur = i;
   ribbons.at(i);

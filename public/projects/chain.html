@@ -14,18 +14,25 @@
     font-family:monospace;line-height:1.55;
   }
   #ui .lab{font-size:.8em;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;}
-  #ui p{margin:0 0 12px;font-size:13.5px;}
-  #ui .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;}
+  #ui p{margin:0 0 12px;font-size:14px;}
+  #ui .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;}
   #ui button{
     background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;
-    padding:5px 12px;font-family:monospace;font-size:12.5px;cursor:pointer;
+    padding:5px 12px;font-family:monospace;font-size:14px;cursor:pointer;
   }
   #ui button:hover{border-color:#7dcfff;}
   #count{color:#9ece6a;}
   details.about { margin-top: 10px; }
   details.about { pointer-events: auto; }
-  details.about summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+  details.about summary { cursor: pointer; font-weight: 700; font-size:14px; }
   details.about[open] summary { margin-bottom: 10px; }
+  @media (max-width: 640px) {
+    #ui { top: 8px; left: 8px; right: 8px; max-width: none; padding: 6px 8px 0; }
+    #ui .ctl { gap: 4px 8px; }
+    #ui .ctl #count { order: 2; }
+    details.about summary { line-height: 1.2; }
+  }
+  @media (pointer: coarse), (max-width: 640px) { #ui button, details.about summary { min-height: 44px !important; min-width: 44px; } details.about summary { display: flex; align-items: center; } }
 </style>
 </head>
 <body>
@@ -33,7 +40,7 @@
 <div id="ui">
   <div class="ctl">
     <button id="btnAdd" type="button">add a link now</button>
-    <button id="btnPrune" type="button">prune the oldest link</button>
+    <button id="btnPrune" type="button">prune oldest</button>
     <span id="count"></span>
   </div>
   <details class="about">
@@ -125,7 +132,7 @@ function linkStrength(entries, i){
  * angle permanently — direction is memory — while radial extent scales with
  * chain length, so the chain always fills its space and grows denser. */
 function layout(entries, W, H){
-  var cx = W/2, cy = H*0.44;
+  var cx = W/2, cy = H*(W<560 ? 0.55 : 0.5);
   var rMax = Math.min(W,H)*0.36;
   var n = entries.length;
   return entries.map(function(e, i){
@@ -194,13 +201,16 @@ var log = loadLog(storage);
 beginVisit(log, Date.now());
 saveLog(storage, log.entries);
 var t = 0, running = true, linesDirty = true, cachedLines = [];
+var still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var next = 0;
+function redraw(){ if(still) frame(); }
 
 /* visitor controls: add / prune a link, with a live count of the log */
 var countEl = document.getElementById("count");
 function updateCount(){
   if(countEl && "textContent" in countEl){
-    countEl.textContent = "the log currently holds " + log.entries.length +
-      (log.entries.length === 1 ? " link" : " links") + " — including this visit.";
+    countEl.textContent = log.entries.length +
+      (log.entries.length === 1 ? " link" : " links") + " so far, this visit included.";
   }
 }
 function addLinkNow(){
@@ -208,6 +218,7 @@ function addLinkNow(){
   saveLog(storage, log.entries);
   linesDirty = true;
   updateCount();
+  redraw();
   return log.entries.length;
 }
 function pruneOldestLink(){
@@ -216,6 +227,7 @@ function pruneOldestLink(){
     saveLog(storage, log.entries);
     linesDirty = true;
     updateCount();
+    redraw();
   }
   return removed;
 }
@@ -243,7 +255,7 @@ function closeVisit(){
 }
 window.addEventListener("pagehide", closeVisit);
 window.addEventListener("beforeunload", closeVisit);
-window.addEventListener("resize", build);
+window.addEventListener("resize", function(){ build(); redraw(); });
 
 function frame(){
   t++;
@@ -259,6 +271,18 @@ function frame(){
     ctx.beginPath(); ctx.arc(st.x, st.y, st.r, 0, 7); ctx.fill();
   }
   ctx.globalAlpha = 1;
+  // places still waiting: the same spiral, run a little ahead of the log
+  if(nodes.length < 60){
+    var cx0 = W/2, cy0 = H*(W<560 ? 0.55 : 0.5), far = Math.min(W,H)*0.4, px = null, py = null;
+    ctx.strokeStyle = "rgba(228,168,83,0.34)"; ctx.fillStyle = "rgba(245,196,104,0.85)";
+    for(var q=1;q<60;q++){
+      var an = (nodes.length-1+q)*TUNE.spiralStep, rr = far*Math.sqrt(q/59);
+      var qx = cx0+Math.cos(an)*rr, qy = cy0+Math.sin(an)*rr;
+      if(px!==null){ ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(qx,qy); ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(qx,qy,2.6+1.2*Math.sin(t*0.03-q*0.4),0,7); ctx.fill();
+      px = qx; py = qy;
+    }
+  }
   // links: the connections are what's fragile — they decay with absence
   ctx.lineWidth = 1;
   for(var j=1;j<nodes.length;j++){
@@ -287,14 +311,24 @@ function frame(){
   // rebuilt only when the log changes; memory doesn't flicker.
   if(linesDirty){ cachedLines = testimony(log, Date.now()); linesDirty = false; }
   var lines = cachedLines;
-  ctx.font = "11px monospace";
-  ctx.fillStyle = "rgba(200,215,240,0.38)";
-  var lh = 16, maxLines = Math.floor((H*0.3)/lh);
-  var show = lines.slice(-maxLines);
+  ctx.font = "14px monospace";
+  ctx.fillStyle = "rgba(200,215,240,0.7)";
+  var lh = 19, maxLines = Math.floor((H*0.3)/lh);
+  // wrap long lines so none is squeezed on a phone
+  var wrapped = [];
+  lines.forEach(function(line){
+    var cur = "";
+    line.split(" ").forEach(function(word){
+      var next = cur ? cur + " " + word : word;
+      if(cur && ctx.measureText(next).width > W-36){ wrapped.push(cur); cur = word; } else cur = next;
+    });
+    wrapped.push(cur);
+  });
+  var show = wrapped.slice(-maxLines);
   for(var m=0;m<show.length;m++) ctx.fillText(show[m], 18, H-14-(show.length-1-m)*lh);
-  if(running) requestAnimationFrame(frame);
+  if(running && !still) next = requestAnimationFrame(frame);
 }
-document.addEventListener("visibilitychange", function(){ running = !document.hidden; if(running) frame(); });
+document.addEventListener("visibilitychange", function(){ running = !document.hidden; if(running){ cancelAnimationFrame(next); frame(); } });
 build(); frame();
 
 /* node test hook: core functions are pure and exported when running under node */

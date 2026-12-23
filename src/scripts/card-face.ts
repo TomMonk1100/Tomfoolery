@@ -12,9 +12,26 @@ interface FaceOptions {
   readonly lazy?: boolean;
 }
 
+/** Jewel tones for sleeves whose set has no cloth colour to borrow. */
+const HUES = [228, 262, 318, 352, 22, 158, 192, 212];
+
+/** Steady per card, so the same sleeve always looks the same: its colour, how it sits, when the light catches it. */
+export function sleeveStyle(seed: string): string {
+  let h = 2166136261;
+  for (const char of seed) h = Math.imul(h ^ char.charCodeAt(0), 16777619) >>> 0;
+  const part = (shift: number) => ((h >>> shift) & 255) / 255;
+  return [
+    `--hue:${HUES[h % HUES.length]}`,
+    `--tip:${((part(8) - 0.5) * 3.6).toFixed(2)}deg`,
+    `--late:${(-part(16) * 5.5).toFixed(2)}s`,
+    `--turn:${Math.round(part(24) * 360)}deg`,
+  ].join(';');
+}
+
 export function cardFace({ name, num, src, hiRes, lazy = true }: FaceOptions): HTMLSpanElement {
   const face = document.createElement('span');
   face.className = 'cface';
+  face.style.cssText = sleeveStyle(`${name ?? ''}|${num ?? ''}|${src ?? ''}`);
   const back = document.createElement('span');
   back.className = 'cface__back';
   back.setAttribute('aria-hidden', 'true');

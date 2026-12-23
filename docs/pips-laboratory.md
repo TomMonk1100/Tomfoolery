@@ -60,6 +60,8 @@ Start from a recent one, such as `public/projects/waggle.html` or
 - The project page grows the frame to the height of the piece. Don't build on
   `100vh` unless it really is a fixed scene.
 - It has to work at 356 px wide, the width inside the frame on a phone.
+  The shell lifts any text to 14px and, on touch, any control to 44px. A piece
+  without the shell has to do both itself.
 
 ### Make the picture the thing itself
 

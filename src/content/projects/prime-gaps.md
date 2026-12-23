@@ -5,7 +5,7 @@ kind: simulation
 summary: "Explore the unpredictable spaces between prime numbers across a live 200,000-number window and trace the record-breaking gaps."
 file: /projects/prime-gaps.html
 image: /images/projects/prime-gaps.png
-imageAlt: "A grid of numbers with a few blue squares for primes and a thick gold band of 219 numbers in the middle with none."
+imageAlt: "Rows of squares, one per number: glowing blue for primes, and a long gold run with none."
 guide:
   question: "How far apart can prime numbers get?"
   idea: "A prime can only be divided by 1 and itself. They are everywhere among small numbers and get lonelier as you go up."

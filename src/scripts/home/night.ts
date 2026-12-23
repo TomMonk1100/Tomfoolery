@@ -11,7 +11,7 @@ const EARTH = 480;
 /** The middle of the hayloft window, as fractions of the picture of the barn. */
 const LOFT = { x: 0.427, y: 0.556 } as const;
 
-export const CUES = { burst: [0.02, 0.32], away: [0.38, 0.48], launch: [0.4, 0.57], leave: [0.48, 0.66], moon: [0.67, 0.84], land: [0.73, 0.92], settle: [0.91, 1] } as const;
+export const CUES = { burst: [0.02, 0.32], away: [0.38, 0.48], launch: [0.4, 0.57], leave: [0.48, 0.66], moon: [0.66, 0.8], land: [0.7, 0.86], settle: [0.83, 0.91] } as const;
 
 export interface Flight {
   /** The foot of the ship, its scale and how it leans. */
@@ -23,7 +23,7 @@ export interface Flight {
 /** @param loft  where the hayloft is in the window */
 export function flightAt(p: number, loft: Pick<Spot, 'x' | 'y'>, w: number, h: number): Flight {
   const tall = w / h < 0.8;
-  const size = (tall ? h * 0.24 : h * 0.36) / SHIP.h;
+  const size = (tall ? h * 0.21 : h * 0.36) / SHIP.h;
   // Clear of the sign, which fills the bottom of a phone and the right of a tablet.
   const rest = !tall ? { x: w * 0.5, y: h * 0.92 } : w > 640 ? { x: w * 0.27, y: h * 0.9 } : { x: w * 0.6, y: Math.min(h * 0.7, h - 232) };
   const mid = { x: w * 0.5, y: h * 0.74 };
@@ -46,7 +46,7 @@ export function flightAt(p: number, loft: Pick<Spot, 'x' | 'y'>, w: number, h: n
       r: zoom(size * 0.05, size * 1.3, overshoot(out, 0.5)) * lerp(1, 1 / 1.3, smooth(part(p, [CUES.launch[1], CUES.moon[1]]))),
       turn: (1 - out) * -38 + Math.sin(cruise * Math.PI) * -13 + Math.sin(land * Math.PI) * 9,
     },
-    flame: p > CUES.launch[0] ? 1 - part(p, [0.89, CUES.land[1]]) : 0,
+    flame: p > CUES.launch[0] ? 1 - part(p, [CUES.land[1] - 0.03, CUES.land[1]]) : 0,
     earth: {
       x: lerp(w * 0.5, w * (tall ? 0.76 : 0.84), leave),
       y: lerp(h * 1.95, h * (tall ? 0.21 : 0.27), leave),

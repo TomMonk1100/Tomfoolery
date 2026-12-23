@@ -169,6 +169,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
               <svg class="site-index__bars" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M1.5 3h13M1.5 8h13M1.5 13h13"></path></svg>
               <svg class="site-index__close" viewBox="0 0 16 16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m2.5 2.5 11 11M13.5 2.5l-11 11"></path></svg>
             </summary>
+            <div class="site-index__shade" data-site-shade></div>
             <nav class="sign site-index__panel" aria-label="Every page">
               <ul class="mileage">
                 {ROADS.map((road) => (
@@ -183,6 +184,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           </details>
         </div>
 
+        <div class="gantry__skybox">
         <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle aria-label="Change the time of day" title="Change the time of day: day, dusk, night or the live Texas sky">
           {/* The sun, as high on its arc as it is over Breckenridge. The moon takes over at night. */}
           <svg class="skydial" viewBox="0 0 40 25" aria-hidden="true">
@@ -196,6 +198,9 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           </span>
           <i class="skydial__live" aria-hidden="true"></i>
         </button>
+        {/* What the blue sign just did, hung under it for a moment. */}
+        <p class="sign sign--white gantry__said" data-sky-said role="status"></p>
+        </div>
       </div>
     </header>
     <main id="main-content" tabindex="-1" class="relative z-10">
@@ -309,10 +314,35 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         byeObserver.observe(bye);
       }
 
+      // --- The blue sign says which sky you just picked ---
+      const SKY_SAID: Record<string, string> = { live: 'Live Texas sky', paper: 'Day sky', golden: 'Dusk sky', night: 'Night sky' };
+      let saidTimer = 0;
+      window.addEventListener('tomfoolery:sky-picked', (event) => {
+        const tag = document.querySelector<HTMLElement>('[data-sky-said]');
+        if (!tag) return;
+        tag.textContent = SKY_SAID[(event as CustomEvent<string>).detail] ?? '';
+        tag.classList.remove('is-hung');
+        void tag.offsetWidth;
+        tag.classList.add('is-hung');
+        clearTimeout(saidTimer);
+        saidTimer = window.setTimeout(() => tag.classList.remove('is-hung'), 2200);
+      });
+
+      // Safari on iPhone only shows a pressed state where something listens for touches.
+      document.addEventListener('touchstart', () => {}, { passive: true });
+
       // --- Mobile index (<details class="site-index">) auto-close ---
-      function closeSiteIndex() {
+      /** Shut the menu: the board swings back up first, unless asked for less motion. */
+      function closeSiteIndex(swing = false) {
         document.querySelectorAll<HTMLDetailsElement>('details.site-index[open]').forEach((el) => {
-          el.open = false;
+          const shut = () => {
+            el.open = false;
+            el.classList.remove('is-closing');
+          };
+          if (!swing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return shut();
+          if (el.classList.contains('is-closing')) return;
+          el.classList.add('is-closing');
+          setTimeout(shut, 190);
         });
       }
 
@@ -323,19 +353,28 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         siteIndexListenersBound = true;
         document.addEventListener('click', (event) => {
           const target = event.target;
-          if (!(target instanceof Node)) return;
-          document.querySelectorAll<HTMLDetailsElement>('details.site-index[open]').forEach((el) => {
-            if (!el.contains(target)) el.open = false;
-          });
+          if (!(target instanceof Element)) return;
+          const menu = document.querySelector<HTMLDetailsElement>('details.site-index[open]');
+          if (!menu) return;
+          // The button itself, the dimmed page, or anywhere outside.
+          const summary = target.closest('details.site-index > summary');
+          if (summary) event.preventDefault();
+          if (summary || !menu.contains(target) || target.closest('[data-site-shade]')) closeSiteIndex(true);
         });
         document.addEventListener('keydown', (event) => {
           if (event.key !== 'Escape') return;
           const openDetails = document.querySelector<HTMLDetailsElement>('details.site-index[open]');
           if (!openDetails) return;
-          openDetails.open = false;
+          closeSiteIndex(true);
           openDetails.querySelector('summary')?.focus();
         });
-        document.addEventListener('astro:before-preparation', closeSiteIndex);
+        // Tabbing past the last road shuts it too.
+        document.addEventListener('focusout', (event) => {
+          const menu = document.querySelector<HTMLDetailsElement>('details.site-index[open]');
+          const next = event.relatedTarget;
+          if (menu && next instanceof Node && !menu.contains(next)) closeSiteIndex(true);
+        });
+        document.addEventListener('astro:before-preparation', () => closeSiteIndex());
       }
 
       const COLOPHON_DISPATCHES = [
@@ -356,6 +395,12 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           note.hidden = false;
           note.textContent = COLOPHON_DISPATCHES[colophonIdx % COLOPHON_DISPATCHES.length];
           colophonIdx += 1;
+          // The star spins and the note is slapped down again each time.
+          for (const el of [btn, note]) {
+            el.classList.remove('is-popped');
+            void el.offsetWidth;
+            el.classList.add('is-popped');
+          }
         });
       }
 
@@ -433,6 +478,20 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         );
       }
 
+      // --- The footer's road sign rocks on its posts when you knock it ---
+      function setupRoadsignKnock() {
+        const sign = document.querySelector<HTMLElement>('.downtown__sign');
+        if (!sign || sign.dataset.bound) return;
+        sign.dataset.bound = 'true';
+        const knock = () => {
+          if (sign.classList.contains('is-knocked')) return;
+          sign.classList.add('is-knocked');
+        };
+        sign.addEventListener('pointerdown', knock);
+        sign.addEventListener('pointerenter', (event) => { if (event.pointerType === 'mouse') knock(); });
+        sign.addEventListener('animationend', () => sign.classList.remove('is-knocked'));
+      }
+
       function initAll() {
         initAtmosphere();
         initFoley();
@@ -440,6 +499,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         setupGantry();
         setupSiteIndex();
         setupColophonEgg();
+        setupRoadsignKnock();
       }
 
       document.addEventListener('astro:before-swap', disconnectObservers);

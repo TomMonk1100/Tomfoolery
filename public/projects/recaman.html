@@ -137,30 +137,51 @@ function firstDuplicate(a) {
   var N, a, k, maxV, seen, playing = true, clock = 0, cells = [];
   for (var i = 1; i <= 60; i++) { var s = document.createElement('span'); s.textContent = i; $('visit').appendChild(s); cells[i] = s; }
   function load(n) { N = n; a = recamanSet(N); maxV = Math.max.apply(null, a); restart(); }
-  function restart() { k = 0; clock = 0; seen = new Set([0]); cells.forEach(function (c) { c.className = ''; }); if (view) view.redraw(); words(); }
-  var geo = function (W, H) { var sx = (W - 28) / maxV; return { X: function (v) { return 14 + v * sx; }, mid: H / 2 }; };
-  var colour = function (i) { var f = i / N; return 'hsl(' + (38 - f * 130 + 360) % 360 + ',' + 72 + '%,' + 66 + '%)'; };
-  function arc(ctx, W, H, i, alpha, width) {
+  function restart() { k = 0; far = 0; longest = 1; span = 10; rise = 1; clock = 0; seen = new Set([0]); cells.forEach(function (c) { c.className = ''; }); if (view) view.redraw(); words(); }
+  /* The number line is zoomed so the walk so far fills the frame, and the arcs are
+     stretched so the longest hop on it reaches the top and bottom. */
+  var span = 10, rise = 1, far = 0, longest = 1;
+  function aim(ease) {
+    var want = N > 1000 ? maxV : Math.max(8, far), tall = N > 1000 ? N : Math.max(1, longest);
+    span += (want - span) * ease; rise += (tall - rise) * ease;
+    return Math.abs(want - span) + Math.abs(tall - rise) > .05;
+  }
+  var geo = function (W, H) { var sx = (W - 28) / span; return { sx: sx, X: function (v) { return 14 + v * sx; }, mid: H / 2 }; };
+  var colour = function (i) { return Lab.ramp(.28 + .7 * i / Math.max(N > 1000 ? N : Math.min(N, Math.max(30, k)), 1)); };
+  function arc(ctx, W, H, i, alpha, width, col) {
     var g = geo(W, H), x0 = g.X(a[i - 1]), x1 = g.X(a[i]), rx = Math.abs(x1 - x0) / 2; if (rx < .3) return;
-    var ry = Math.min(rx, g.mid - 10);
-    ctx.strokeStyle = colour(i); ctx.globalAlpha = alpha; ctx.lineWidth = width; ctx.beginPath();
+    var ry = Math.max(Math.min(rx, 4), (g.mid - 10) * Math.min(1.06, i / rise));
+    ctx.strokeStyle = col || colour(i); ctx.globalAlpha = alpha; ctx.lineWidth = width; ctx.beginPath();
     ctx.ellipse((x0 + x1) / 2, g.mid, rx, ry, 0, i % 2 ? Math.PI : 0, i % 2 ? 2 * Math.PI : Math.PI); ctx.stroke(); ctx.globalAlpha = 1;
   }
   var view = null, layer = document.createElement('canvas'), painted = 0;
-  view = Lab.stage($('cv'), function (w) { return w < 560 ? .8 : .5; }, function (ctx, W, H) {
+  view = Lab.stage($('cv'), function (w) { return w < 560 ? .9 : .4764; }, function (ctx, W, H) {
     if (!a) return;
-    var dpr = ctx.canvas.width / W, L = layer.getContext('2d');
-    if (layer.width !== ctx.canvas.width || layer.height !== ctx.canvas.height || painted > k) { layer.width = ctx.canvas.width; layer.height = ctx.canvas.height; L.setTransform(dpr, 0, 0, dpr, 0, 0); painted = 0; }
-    var thin = N > 1000;
-    for (; painted < k; painted++) arc(L, W, H, painted + 1, thin ? .22 : N > 100 ? .5 : .85, thin ? .6 : N > 100 ? 1 : 1.8);
-    ctx.clearRect(0, 0, W, H);
+    var dpr = ctx.canvas.width / W, L = layer.getContext('2d'), thin = N > 1000;
+    Lab.ink(ctx, W, H);
     var g = geo(W, H); ctx.strokeStyle = 'rgba(235,224,204,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(8, g.mid); ctx.lineTo(W - 8, g.mid); ctx.stroke();
-    ctx.drawImage(layer, 0, 0, W, H);
-    ctx.font = Lab.font(11); ctx.fillStyle = C.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    var step = [10, 20, 50, 100, 500, 1000, 5000, 10000, 20000, 50000].filter(function (q) { return maxV / q <= Math.min(9, W / 60); })[0] || 50000;
-    for (var v = 0; v <= maxV; v += step) { ctx.fillStyle = '#0c0f16cc'; ctx.fillRect(g.X(v) - 16, g.mid + 4, 32, 13); ctx.fillStyle = C.muted; ctx.fillText(v.toLocaleString(), g.X(v), g.mid + 5); }
-    if (k) arc(ctx, W, H, k, 1, 3);
-    var x = g.X(a[k]); ctx.fillStyle = '#fff'; ctx.shadowColor = C.gold; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(x, g.mid, 5, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+    ctx.lineCap = 'round';
+    if (thin) {
+      /* too many to redraw each frame: paint each arc once onto its own layer */
+      if (layer.width !== ctx.canvas.width || layer.height !== ctx.canvas.height || painted > k) { layer.width = ctx.canvas.width; layer.height = ctx.canvas.height; L.setTransform(dpr, 0, 0, dpr, 0, 0); painted = 0; }
+      for (; painted < k; painted++) arc(L, W, H, painted + 1, .3, .7);
+      ctx.drawImage(layer, 0, 0, W, H);
+    } else {
+      var many = N > 100, wide = many ? 1 : Math.max(2, W / 300);
+      ctx.globalCompositeOperation = 'lighter';
+      for (var i = 1; i <= k; i++) {
+        if (!many) arc(ctx, W, H, i, .14, wide * 3.6);
+        arc(ctx, W, H, i, many ? .55 : .95, wide);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    if (!thin) for (var j = 0; j <= k; j++) Lab.glow(ctx, g.X(a[j]), g.mid, Math.max(5, W / 110), '255,226,160', N > 100 ? .15 : .35);
+    var step = [2, 5, 10, 20, 50, 100, 500, 1000, 5000, 10000, 20000, 50000].filter(function (q) { return span / q <= Math.min(9, W / 70); })[0] || 50000;
+    for (var v = 0; v <= span; v += step) Lab.label(ctx, v.toLocaleString(), g.X(v), g.mid + 8, { size: 14, align: 'center', color: C.ink });
+    if (k) { ctx.globalCompositeOperation = 'lighter'; arc(ctx, W, H, k, .35, 12, '#ffd27a'); ctx.globalCompositeOperation = 'source-over'; arc(ctx, W, H, k, 1, 3.5, '#fff3d6'); }
+    Lab.glow(ctx, g.X(a[k]), g.mid, 30, '255,200,90', 1);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(g.X(a[k]), g.mid, 6, 0, 7); ctx.fill();
   });
   var au, gain;
   function note(v) {
@@ -174,7 +195,7 @@ function firstDuplicate(a) {
   function hop() {
     if (k >= N) return;
     if (a[k] <= 60 && cells[a[k]]) cells[a[k]].classList.remove('now');
-    k++; seen.add(a[k]); if (cells[a[k]]) cells[a[k]].classList.add('on');
+    k++; seen.add(a[k]); far = Math.max(far, a[k]); longest = k; if (cells[a[k]]) cells[a[k]].classList.add('on');
   }
   function words() {
     var p = $('say'), end = k >= N, back = k && a[k] < a[k - 1];
@@ -187,13 +208,14 @@ function firstDuplicate(a) {
     $('readout').textContent = 'standing on ' + a[k].toLocaleString() + ' · ' + (seen.size - 1).toLocaleString() + ' numbers visited';
     $('play').textContent = end ? 'Play again' : playing ? 'Pause' : 'Play';
   }
-  function show() { if (cells[a[k]]) cells[a[k]].classList.add('now'); view.redraw(); words(); }
+  function show() { if (cells[a[k]]) cells[a[k]].classList.add('now'); if (Lab.reduced || N > 1000) aim(1); view.redraw(); words(); }
   var seg = Lab.seg($('pick'), function (v) { playing = true; load(+v); }); 
   $('play').addEventListener('click', function () { if (k >= N) { restart(); playing = true; } else playing = !playing; words(); });
   $('step').addEventListener('click', function () { playing = false; hop(); note(a[k]); show(); });
   $('reset').addEventListener('click', function () { playing = true; restart(); });
-  seg.set(65); load(65); for (var z = 0; z < 14; z++) hop(); show();
+  seg.set(65); load(65); for (var z = Lab.reduced ? 65 : 22; z > 0; z--) hop(); aim(1); if (Lab.reduced) playing = false; show();
   Lab.loop(function (dt) {
+    if (N <= 1000 && aim(Math.min(1, dt * 5))) view.redraw();
     if (!playing || k >= N) return;
     clock += dt; var gap = N <= 100 ? .4 : N <= 1000 ? .05 : 0;
     if (clock < gap) return; clock = 0;

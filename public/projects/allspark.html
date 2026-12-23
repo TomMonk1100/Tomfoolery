@@ -21,11 +21,11 @@
     border-radius: 12px; background: rgba(10, 13, 22, .88); line-height: 1.55;
   }
   #ui .panel .lab { font-size: .8em; font-weight: 700; letter-spacing: .08em; opacity: .75; margin: 0 0 4px; }
-  #ui .panel p { margin: 0 0 12px; font-size: 13.5px; }
+  #ui .panel p { margin: 0 0 12px; font-size:14px; }
   #ui .panel p:last-child { margin-bottom: 0; }
   #controls {
     pointer-events: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    margin-top: 10px; padding: 10px 14px; font-size: 12.5px;
+    margin-top: 10px; padding: 10px 14px; font-size:14px;
     border: 1px solid rgba(130,145,165,.35); border-radius: 10px; background: rgba(10, 13, 22, .82);
   }
   #controls button {
@@ -37,19 +37,19 @@
   #controls .hint { color: rgba(192,202,245,.55); }
   #wordmark {
     position: fixed; right: 18px; bottom: 14px;
-    font: 300 11px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font: 300 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
     letter-spacing: 0.55em; color: rgba(255, 217, 138, 0.28);
     user-select: none; pointer-events: none; text-transform: lowercase;
   }
   #returns {
     position: fixed; left: 18px; bottom: 14px;
-    font: 300 11px/1.7 "SFMono-Regular", Menlo, Consolas, monospace;
+    font: 300 14px/1.7 "SFMono-Regular", Menlo, Consolas, monospace;
     color: rgba(180, 200, 220, 0.30); white-space: pre;
     user-select: none; pointer-events: none;
   }
   #condition {
     position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-    font: 300 12px/1 "SFMono-Regular", Menlo, Consolas, monospace;
+    font: 300 14px/1 "SFMono-Regular", Menlo, Consolas, monospace;
     letter-spacing: 0.35em; text-transform: lowercase;
     color: rgba(200, 215, 235, 0.34);
     user-select: none; pointer-events: none; white-space: pre;
@@ -61,20 +61,35 @@
     background: rgba(6, 9, 16, 0.92);
     border: 1px solid rgba(255, 217, 138, 0.18);
     border-radius: 10px;
-    font: 300 13px/1.75 "SFMono-Regular", Menlo, Consolas, monospace;
+    font: 300 14px/1.75 "SFMono-Regular", Menlo, Consolas, monospace;
     color: rgba(215, 225, 240, 0.82);
     display: none; z-index: 10;
   }
   #about h2 {
-    margin: 0 0 10px; font-size: 13px; font-weight: 300;
+    margin: 0 0 10px; font-size:14px; font-weight: 300;
     letter-spacing: 0.35em; text-transform: lowercase;
     color: rgba(255, 217, 138, 0.75);
   }
   #about p { margin: 0 0 10px; }
   #about .close { color: rgba(255, 217, 138, 0.5); cursor: pointer; }
   details.about { pointer-events: auto; }
-  details.about summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+  details.about summary { cursor: pointer; font-weight: 700; font-size:14px; }
   details.about[open] summary { margin-bottom: 10px; }
+  @media (pointer: coarse), (max-width: 640px) { #ui button, #ui summary, #ui input, details.about summary { min-height: 44px !important; min-width: 44px; } details.about summary { display: flex; align-items: center; } #controls input[type=range] { height: 44px; } }
+  @media (max-width: 640px) {
+    #ui { padding: 10px 10px 0; }
+    #controls { margin-top: 8px; gap: 8px 10px; padding: 8px 10px; }
+    #controls { gap: 4px 8px; margin-top: 0; padding: 6px 8px; }
+    #controls label { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    #controls input[type=range] { flex: 1; min-width: 60px; }
+    #controls .hint { display: none; }
+    #ui { padding: 6px 6px 0; }
+    /* The long explanation waits down at the bottom, out of the picture's way. */
+    details.about { position: fixed; left: 8px; bottom: 66px; padding-block: 0 !important; }
+    details.about[open] { right: 8px; max-height: 60vh; overflow: auto; }
+    #condition { top: 124px !important; }
+    #wordmark { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -748,11 +763,12 @@ function createCore(opts) {
     canvas.style.height = H + "px";
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
-  window.addEventListener("resize", fit);
+  let still = null; // reduced motion: the one frame, drawn again after a resize
+  window.addEventListener("resize", function () { fit(); if (still) still(); });
   fit();
 
   let core = createCore({});
-  const cx = W / 2, cy = H / 2;
+  const cx = W / 2, cy = W < 560 ? H * 0.52 : H / 2;
   const boundR = Math.max(W, H) * TUNE.softBound;
 
   let restored = false;
@@ -1005,6 +1021,7 @@ function createCore(opts) {
   // bloom chart: the field's own history — population and trait means,
   // faint, bottom-right. The compounding made legible.
   function drawHistory() {
+    if (W < 560) return; // no room for the little chart on a phone
     const S = core.S, hist = S.history;
     if (!hist || hist.length < 2) return;
     const pw = 190, ph = 56;
@@ -1095,11 +1112,20 @@ function createCore(opts) {
     }
   }
 
+  // A first visit opens on a field that has been growing for a few minutes.
+  if (!restored && !reduced) {
+    for (let i = 0; i < 12000; i++) { if (i % 30 === 0) topUp(); core.tick(1 / 60); }
+  }
+
   if (reduced) {
     // one static, well-aged frame: no motion
     for (let i = 0; i < 24000; i++) core.tick(1 / 60);
+    still = function () {
+      const P = core.effParams(core.S.tick);
+      drawBackground(0, P); drawBranches(); drawSeed(0); drawSeekers(); drawHistory();
+    };
+    still();
     const P0 = core.effParams(core.S.tick);
-    drawBackground(0, P0); drawBranches(); drawSeed(0); drawSeekers(); drawHistory();
     returnsEl.textContent = "returns  " + core.S.growth + "\nlineage  gen " + core.S.maxGen;
     conditionEl.textContent = conditionLabel(P0);
     try { localStorage.setItem(KEY, core.serialize()); } catch (e) {}

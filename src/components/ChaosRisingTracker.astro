@@ -44,6 +44,11 @@ const specials = chase('Special Illustration Rare');
 const hypers = chase('Hyper Rare');
 const trophies = [...specials, ...hypers];
 
+/** As many across as leave the last row fullest, so no sleeve is left on its own. */
+const across = (count: number, choices: number[]) =>
+  choices.reduce((best, cols) => (((count % cols) || cols) / cols > ((count % best) || best) / best ? cols : best));
+const rows = (count: number) => `--s:${across(count, [5, 6])};--m:${across(count, [6, 7])};--l:${across(count, [9, 8, 7, 6])}`;
+
 const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0);
 ---
 
@@ -74,7 +79,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
         {chasingNumbers.length > 0 && (
           <div class="folder__missing">
             <p>{chasingNumbers.length} sleeves still empty:</p>
-            <ul>
+            <ul style={rows(chasingNumbers.length)}>
               {chasingNumbers.map((num) => <li title={`Missing card ${num}`}>{Number(num) || num}</li>)}
             </ul>
           </div>
@@ -109,7 +114,7 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
         {trophies.length > 0 && (
           <div class="folder__got">
             <p>All {specials.length} special illustrations and all {hypers.length} hyper rares:</p>
-            <ul>
+            <ul style={rows(trophies.length)}>
               {trophies.map((card) => (
                 <li>
                   <button type="button" data-trophy={card.number} aria-label={`${card.name}, number ${card.number}. Look closer`}>
@@ -220,10 +225,10 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
     --cover: #1C2B6B;
     --cover-2: #0F1845;
     position: relative;
-    display: grid;
+    display: flex;
+    flex-direction: column;
     gap: 0.85rem;
-    justify-items: start;
-    align-content: start;
+    align-items: flex-start;
     padding: clamp(1.4rem, 3vw, 2.3rem) clamp(1.3rem, 3vw, 2.3rem) clamp(1.5rem, 3vw, 2.4rem) clamp(3.6rem, 6.5vw, 5.4rem);
     color: #fff;
     background:
@@ -247,12 +252,16 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   .folder__bar { width: 100%; height: 0.85rem; padding: 2px; background: rgba(0, 0, 0, 0.4); border-radius: 99px; }
   .folder__bar span { display: block; height: 100%; background: linear-gradient(90deg, #FF7BB5, #FFD25E, #8CF0A8, #5CC8FF, #A98BFF); border-radius: 99px; }
 
-  .folder__missing { display: grid; gap: 0.55rem; }
-  .folder__missing ul { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.4rem; padding: 0; list-style: none; }
+  .folder__missing { display: grid; gap: 0.55rem; align-self: stretch; container-type: inline-size; }
+  /* Both buttons sit at the foot of their covers. */
+  .folder__cover > .btn { margin-top: auto; }
+  .folder__missing ul { display: grid; grid-template-columns: repeat(var(--s, 5), minmax(0, 1fr)); gap: 0.35rem; margin: 0 0 0.4rem; padding: 0; list-style: none; }
+  /* The empty sleeves are the same size as the filled ones next door. */
+  @container (min-width: 17.6rem) { .folder__missing ul { grid-template-columns: repeat(var(--m, 6), minmax(0, 1fr)); } }
+  @container (min-width: 27.5rem) { .folder__missing ul { grid-template-columns: repeat(var(--l, 9), minmax(0, 1fr)); } }
   .folder__missing li {
     display: grid;
     place-items: center;
-    width: 2.35rem;
     aspect-ratio: 245 / 342;
     font-size: 0.9rem;
     font-weight: 700;
@@ -262,14 +271,14 @@ const destinedTotalQty = destinedCards.reduce((sum, c) => sum + (c.qty || 1), 0)
   }
 
   .folder__got { display: grid; gap: 0.55rem; }
-  .folder__got ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
-  @container (min-width: 17.6rem) { .folder__got ul { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-  @container (min-width: 27.5rem) { .folder__got ul { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
-  .folder__got { justify-self: stretch; container-type: inline-size; }
+  .folder__got ul { display: grid; grid-template-columns: repeat(var(--s, 5), minmax(0, 1fr)); gap: 0.35rem; margin: 0; padding: 0; list-style: none; }
+  @container (min-width: 17.6rem) { .folder__got ul { grid-template-columns: repeat(var(--m, 6), minmax(0, 1fr)); } }
+  @container (min-width: 27.5rem) { .folder__got ul { grid-template-columns: repeat(var(--l, 9), minmax(0, 1fr)); } }
+  .folder__got { align-self: stretch; container-type: inline-size; }
   .folder__got button { display: block; width: 100%; padding: 0; background: none; border: 0; border-radius: 0.3rem; cursor: pointer; transition: translate 260ms cubic-bezier(0.34, 1.7, 0.5, 1), scale 260ms cubic-bezier(0.34, 1.7, 0.5, 1); }
   .folder__got button:hover, .folder__got button:focus-visible { translate: 0 -0.35rem; scale: 1.12; }
   .folder__got .cface { box-shadow: 0 0 0 2px #FFC61A, 0 3px 7px rgba(0, 0, 0, 0.45); }
-  .folder__got .cface__back { inset: 0; padding: 0; gap: 0; grid-template-rows: 1fr; border-radius: inherit; }
+  .folder__got .cface__back { inset: 0; rotate: none; padding: 0; gap: 0; grid-template-rows: 1fr; border-radius: inherit; }
   .folder__got .cface__num { display: block; font-size: 0.875rem; }
   .folder__got .cface__seal, .folder__got .cface__name { display: none; }
 

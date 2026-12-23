@@ -5,7 +5,7 @@ kind: generative
 summary: A ten-chord chorale in C major, voiced by a deterministic search under classical part-writing rules — root-position triads, no hand-picked notes, the notes of every voice printed on the page. The first piece from the Minstrel bench.
 file: /projects/minstrel.html
 image: /images/projects/minstrel.png
-imageAlt: "Four colored ribbons, one per voice, stepping up and down under a row of ten chord names."
+imageAlt: "Four singers in gold, green, blue and pink robes, each on a step as high as the note, under a row of ten chords."
 guide:
   question: "Can strict rules write good harmony?"
   idea: "The chords are already chosen. The computer tries every legal way to share the notes between four voices and keeps the best one."

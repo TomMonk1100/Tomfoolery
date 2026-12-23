@@ -7,11 +7,12 @@
 <style>
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#05070f;}
   canvas{display:block;width:100vw;height:100vh;}
-  .words{position:fixed;left:28px;bottom:26px;max-width:420px;color:#aebadd;font-family:Georgia,serif;font-size:15px;line-height:1.65;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.8);}
+  .words{position:fixed;left:14px;bottom:14px;max-width:min(420px,calc(100vw - 130px));box-sizing:border-box;padding:10px 14px;border-radius:12px;background:rgba(9,12,32,.74);color:#aebadd;font-family:Georgia,serif;font-size:15px;line-height:1.65;pointer-events:none;text-shadow:0 1px 8px rgba(0,0,0,.8);}
   .words .t{color:#dfe8ff;font-size:19px;margin-bottom:6px;}
   .words p{margin:0 0 6px;}
-  #pause{position:fixed;right:22px;bottom:22px;background:rgba(13,20,40,.55);color:#aebadd;border:1px solid rgba(174,186,221,.35);border-radius:6px;padding:5px 12px;font-family:Georgia,serif;font-size:13px;cursor:pointer;}
+  #pause{position:fixed;right:22px;bottom:22px;background:rgba(13,20,40,.55);color:#aebadd;border:1px solid rgba(174,186,221,.35);border-radius:6px;padding:5px 12px;font-family:Georgia,serif;font-size:14px;min-height:44px;min-width:72px;cursor:pointer;}
   #pause:hover{border-color:rgba(223,232,255,.7);color:#dfe8ff;}
+  @media (max-width:500px){ .words p+p{display:none;} }
 </style>
 </head>
 <body>
@@ -29,26 +30,29 @@
   const cv = document.getElementById('g');
   const ctx = cv.getContext('2d');
   let W, H, stars = [], flies = [], blades = [], hills = [];
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mouse = {x:-9999, y:-9999};
 
   function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
   const rnd = mulberry32(20260929);
 
   function build(){
-    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    W = innerWidth; H = innerHeight;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
     stars = [];
-    const n = Math.floor(W*H/9000);
-    for(let i=0;i<n;i++) stars.push({x:rnd()*W, y:rnd()*H*0.62, r:rnd()*1.3+0.3, p:rnd()*Math.PI*2, s:0.4+rnd()*1.2});
+    const n = Math.floor(W*H/3600);
+    for(let i=0;i<n;i++) stars.push({x:rnd()*W, y:rnd()*H*0.62, r:rnd()*1.4+0.4, p:rnd()*Math.PI*2, s:0.4+rnd()*1.2});
     flies = [];
-    for(let i=0;i<26;i++) flies.push(newFly(true));
+    for(let i=0;i<46;i++) flies.push(newFly(true));
     blades = [];
-    const bn = Math.floor(W/7);
-    for(let i=0;i<bn;i++) blades.push({x:rnd()*W, h:26+rnd()*70, p:rnd()*Math.PI*2, s:0.5+rnd()*0.9, hue:95+rnd()*40});
+    const bn = Math.floor(W/4.5);
+    for(let i=0;i<bn;i++) blades.push({x:rnd()*W, h:(0.09+rnd()*0.24)*H, p:rnd()*Math.PI*2, s:0.5+rnd()*0.9, hue:95+rnd()*40});
     hills = [];
     for(let l=0;l<3;l++){
-      const pts=[]; const base=H*(0.66+l*0.11); const amp=26+l*34; const f=0.0016+l*0.0011; const off=rnd()*10;
+      const pts=[]; const base=H*(0.6+l*0.11); const amp=H*(0.07-l*0.012); const f=(4.5+l*2.2)/Math.max(W,500); const off=rnd()*10;
       for(let x=0;x<=W;x+=8) pts.push(base + Math.sin(x*f+off)*amp + Math.sin(x*f*2.7+off*2)*amp*0.3);
-      hills.push({pts, c:['#0b1226','#0d152b','#101a33'][l]});
+      hills.push({pts, c:['#3a3a78','#252c60','#161f45'][l], rim:['#8a86d8','#6470b8','#47589a'][l]});
     }
   }
   function newFly(anywhere){
@@ -58,11 +62,11 @@
 
   let t = 0, shoot = null, nextShoot = 400+rnd()*500, paused = false;
   function frame(){
-    if(paused){ requestAnimationFrame(frame); return; }
+    if(paused){ if(!still) requestAnimationFrame(frame); return; }
     t++;
     // sky
     const sky = ctx.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,'#04060d'); sky.addColorStop(0.55,'#0a1024'); sky.addColorStop(1,'#0d1428');
+    sky.addColorStop(0,'#0c1030'); sky.addColorStop(0.42,'#2a2766'); sky.addColorStop(0.68,'#7a4a8c'); sky.addColorStop(0.8,'#c46f7c');
     ctx.fillStyle = sky; ctx.fillRect(0,0,W,H);
     // stars
     for(const st of stars){
@@ -72,14 +76,17 @@
     }
     ctx.globalAlpha = 1;
     // moon
-    const mx=W*0.78, my=H*0.2, mr=Math.min(W,H)*0.055;
-    const glow = ctx.createRadialGradient(mx,my,mr*0.4,mx,my,mr*4);
-    glow.addColorStop(0,'rgba(235,240,255,0.28)'); glow.addColorStop(1,'rgba(235,240,255,0)');
-    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(mx,my,mr*4,0,7); ctx.fill();
-    ctx.fillStyle = '#e8edfb'; ctx.beginPath(); ctx.arc(mx,my,mr,0,7); ctx.fill();
-    ctx.fillStyle = 'rgba(190,200,225,0.5)';
-    ctx.beginPath(); ctx.arc(mx-mr*0.3,my-mr*0.2,mr*0.22,0,7); ctx.fill();
-    ctx.beginPath(); ctx.arc(mx+mr*0.25,my+mr*0.3,mr*0.15,0,7); ctx.fill();
+    const mx=W*0.74, my=H*0.26, mr=Math.min(W,H)*0.13;
+    const glow = ctx.createRadialGradient(mx,my,mr*0.8,mx,my,mr*3.6);
+    glow.addColorStop(0,'rgba(255,226,170,0.42)'); glow.addColorStop(1,'rgba(255,226,170,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(mx,my,mr*3.6,0,7); ctx.fill();
+    const face = ctx.createRadialGradient(mx-mr*0.3,my-mr*0.3,mr*0.2,mx,my,mr);
+    face.addColorStop(0,'#fffbea'); face.addColorStop(1,'#f3d9a0');
+    ctx.fillStyle = face; ctx.beginPath(); ctx.arc(mx,my,mr,0,7); ctx.fill();
+    ctx.fillStyle = 'rgba(200,160,110,0.28)';
+    for(const [dx,dy,r] of [[-.34,-.18,.22],[.28,.32,.16],[.34,-.34,.1],[-.12,.42,.09]]){
+      ctx.beginPath(); ctx.arc(mx+mr*dx,my+mr*dy,mr*r,0,7); ctx.fill();
+    }
     // shooting star
     if(!shoot && t>nextShoot){ shoot={x:rnd()*W*0.7+W*0.15, y:rnd()*H*0.25, vx:-(6+rnd()*4), vy:3+rnd()*2, life:1}; }
     if(shoot){
@@ -95,14 +102,16 @@
     for(const h of hills){
       ctx.fillStyle=h.c; ctx.beginPath(); ctx.moveTo(0,H);
       h.pts.forEach((y,i)=>ctx.lineTo(i*8,y));
-      ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+      ctx.lineTo(W+8,H); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle=h.rim; ctx.lineWidth=2; ctx.beginPath();
+      h.pts.forEach((y,i)=>i?ctx.lineTo(i*8,y):ctx.moveTo(0,y)); ctx.stroke();
     }
     // grass
-    ctx.lineWidth=1.6;
+    ctx.lineWidth=2.4; ctx.lineCap='round';
     for(const b of blades){
       const sway = Math.sin(t*0.02*b.s + b.p)*10 + Math.sin(t*0.043+b.p)*3;
       const gx=b.x, gy=H;
-      ctx.strokeStyle='hsla('+b.hue+',38%,'+(14+b.h*0.08)+'%,0.9)';
+      ctx.strokeStyle='hsl('+(b.hue+45)+',40%,'+(12+b.h/H*75)+'%)';
       ctx.beginPath(); ctx.moveTo(gx,gy);
       ctx.quadraticCurveTo(gx+sway*0.4, gy-b.h*0.6, gx+sway, gy-b.h);
       ctx.stroke();
@@ -118,20 +127,20 @@
       f.x+=f.vx; f.y+=f.vy;
       if(f.x<0||f.x>W||f.y<H*0.3||f.y>H) flies[i]=newFly(false);
       const g=flies[i];
-      const blink=Math.pow(Math.max(0,Math.sin(g.p*2.2)),3);
+      const blink=0.35+0.65*Math.pow(Math.max(0,Math.sin(g.p*2.2)),2);
       g.a += ((blink)-g.a)*0.08;
       if(g.a>0.03){
-        const gr=ctx.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r*5);
+        const gr=ctx.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r*8);
         gr.addColorStop(0,'rgba(255,214,130,'+(g.a*0.9)+')');
         gr.addColorStop(1,'rgba(255,190,90,0)');
-        ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(g.x,g.y,g.r*5,0,7); ctx.fill();
+        ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(g.x,g.y,g.r*8,0,7); ctx.fill();
         ctx.fillStyle='rgba(255,236,180,'+g.a+')';
-        ctx.beginPath(); ctx.arc(g.x,g.y,g.r*0.7,0,7); ctx.fill();
+        ctx.beginPath(); ctx.arc(g.x,g.y,g.r*1.1,0,7); ctx.fill();
       }
     }
-    requestAnimationFrame(frame);
+    if(!still) requestAnimationFrame(frame);
   }
-  addEventListener('resize', build);
+  addEventListener('resize', ()=>{ build(); if(still) frame(); });
   // a click lets a few new fireflies loose where you click
   addEventListener('pointerdown', e=>{
     if(e.target && e.target.id==='pause') return;
@@ -141,6 +150,8 @@
       f.a = 0.6;
       flies.push(f);
     }
+    if(flies.length>120) flies.splice(0, flies.length-120);
+    if(still) frame();
   });
   const pbtn = document.getElementById('pause');
   pbtn.addEventListener('click', ()=>{
@@ -149,7 +160,7 @@
   });
   addEventListener('pointermove', e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
   addEventListener('pointerleave', ()=>{mouse.x=-9999;mouse.y=-9999;});
-  build(); frame();
+  build(); if(still) flies.forEach(f=>f.a=0.7); frame();
 })();
 </script>
 </body>

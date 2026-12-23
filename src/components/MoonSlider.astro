@@ -33,11 +33,11 @@ const { label, input, class: className } = Astro.props;
   .moonway__marks li { position: absolute; bottom: 0; left: calc(var(--at) * 100%); translate: -50% 0; }
   .moonway__marks li > * { display: block; padding: 0.42em 0.5em 0.26em; color: #fff; background: var(--sign-green); border-radius: 0.25em; box-shadow: inset 0 0 0 0.09em var(--sign-green), inset 0 0 0 0.17em rgba(255, 255, 255, 0.92); font-size: 0.92rem; font-weight: 750; line-height: 1; white-space: nowrap; }
 
-  .moonway__track { position: relative; height: calc(var(--moon) + 1.8rem); }
+  .moonway__track { container-type: inline-size; position: relative; height: calc(var(--moon) + 1.8rem); }
   /* The way it goes, dotted across the sky. */
   .moonway__track::before { content: ""; position: absolute; top: 50%; right: calc(var(--moon) / 2); left: calc(var(--moon) / 2); height: 0.4rem; translate: 0 -50%; background: radial-gradient(circle, #FFE9A8 0 0.16rem, transparent 0.2rem) 0 50% / 1.3rem 0.4rem repeat-x; opacity: 0.75; }
   .moonway input { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
   .moonway input:active { cursor: grabbing; }
-  .moonway__moon { position: absolute; z-index: 1; top: calc(50% - var(--moon) / 2); left: calc(var(--along, 0) * (100% - var(--moon))); width: var(--moon); height: var(--moon); border-radius: 50%; box-shadow: 0 0 2.4rem rgba(255, 244, 206, 0.6); rotate: calc(var(--along, 0) * 1800deg); pointer-events: none; }
+  .moonway__moon { position: absolute; z-index: 1; top: calc(50% - var(--moon) / 2); left: 0; translate: calc(var(--along, 0) * (100cqw - var(--moon))) 0; width: var(--moon); height: var(--moon); border-radius: 50%; box-shadow: 0 0 2.4rem rgba(255, 244, 206, 0.6); rotate: calc(var(--along, 0) * 1800deg); pointer-events: none; }
   .moonway input:focus-visible + .moonway__moon { outline: 3px solid var(--sign-yellow); outline-offset: 0.4rem; }
 </style>

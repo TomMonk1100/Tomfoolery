@@ -4,7 +4,7 @@ import { mountTrack, part, smooth, zoom, type Spot } from './track';
 
 /** sunset.css times the title, the boats, the sign and the dark by the same clock. */
 /** The stage comes to rest at p = 0.27. Until then the gold has to fill it, or its straight top edge shows. */
-export const CUES = { gather: [0.2, 0.46], set: [0.52, 0.96] } as const;
+export const CUES = { form: [0, 0.3], gather: [0.2, 0.46], set: [0.52, 0.96] } as const;
 
 /** Where the sun is. r is its radius, which starts out bigger than the window. */
 export function sunAt(p: number, w: number, h: number): Spot {
@@ -34,6 +34,10 @@ export function mountSunset(root: HTMLElement, signal: AbortSignal): void {
       stage.style.setProperty('--sun-y', `${y.toFixed(1)}px`);
       stage.style.setProperty('--sun-r', `${r.toFixed(1)}px`);
       stage.style.setProperty('--p', p.toFixed(4));
+      // While the gold still fills the window the sun is already taking shape in it,
+      // so the cards never leave behind a screen of nothing but rays.
+      const size = sunAt(1, w, h).r;
+      stage.style.setProperty('--form-r', `${Math.min(r, zoom(size * 0.3, size * 1.5, smooth(part(p, CUES.form)))).toFixed(1)}px`);
       // The burst covers everything. Once it is the size of the sun, the one in the sky takes over.
       const over = p < CUES.gather[1];
       stage.dataset.at = over ? 'burst' : 'sky';

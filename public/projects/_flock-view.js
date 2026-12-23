@@ -21,8 +21,9 @@
     ctx.fill(); ctx.restore();
   }
 
-  /* state(): { boids, world, hawk?, fearR?, marks? } */
-  function sky(canvas, state) {
+  /* state(): { boids, world, hawk?, fearR?, marks? }; size: how big to draw each bird */
+  function sky(canvas, state, size) {
+    const z = size || 1;
     const trails = new WeakMap();
     return Lab.stage(canvas, 1, (ctx, W) => {
       const s = state(), k = W / s.world;
@@ -33,7 +34,7 @@
         ctx.strokeStyle = 'rgba(247,118,142,' + (m.life * .8) + ')'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(m.x * k, m.y * k, (1 - m.life) * 16 + 3, 0, 7); ctx.stroke();
       });
-      ctx.lineWidth = Math.max(1, k * 1.1); ctx.lineCap = 'round';
+      ctx.lineWidth = Math.max(1, k * 1.1 * z); ctx.lineCap = 'round';
       s.boids.forEach((b) => {
         let t = trails.get(b); if (!t) { t = []; trails.set(b, t); }
         const last = t[t.length - 1];
@@ -50,7 +51,7 @@
         ctx.fillStyle = birdColour(b);
         for (const ox of [0, b.x < 10 ? s.world : b.x > s.world - 10 ? -s.world : 0])
           for (const oy of [0, b.y < 10 ? s.world : b.y > s.world - 10 ? -s.world : 0])
-            bird(ctx, (b.x + ox) * k, (b.y + oy) * k, a, k * .82, flap);
+            bird(ctx, (b.x + ox) * k, (b.y + oy) * k, a, k * .82 * z, flap);
       });
       if (s.hawk) {
         const h = s.hawk, x = h.x * k, y = h.y * k;
@@ -58,7 +59,7 @@
         r.addColorStop(0, 'rgba(247,118,142,.26)'); r.addColorStop(1, 'rgba(247,118,142,0)');
         ctx.fillStyle = r; ctx.beginPath(); ctx.arc(x, y, s.fearR * k, 0, 7); ctx.fill();
         ctx.fillStyle = '#ffdfe4';
-        bird(ctx, x, y, Math.atan2(h.vy, h.vx), k * 2.3, .85 + .15 * Math.sin(now / 70));
+        bird(ctx, x, y, Math.atan2(h.vy, h.vx), k * 2.3 * z, .85 + .15 * Math.sin(now / 70));
       }
     });
   }

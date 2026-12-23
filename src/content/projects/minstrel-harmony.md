@@ -5,7 +5,7 @@ kind: generative
 summary: "Hear a tiny rule-based composer search through chord progressions to invent its own favorite four-part loop."
 file: /projects/minstrel-harmony.html
 image: /images/projects/minstrel-harmony.png
-imageAlt: "Four colored ribbons, one per voice, moving under a row of twelve chord names that keep circling back."
+imageAlt: "Four glowing chords joined in a loop, with thicker paths where the music went more often, above all twelve chords in order."
 guide:
   question: "What would a computer write if it picked its own chords?"
   idea: "This time it picks the chords too. It checks every path from the first chord to the last and keeps the one that follows the rules best."

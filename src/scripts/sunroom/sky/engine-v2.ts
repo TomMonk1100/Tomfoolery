@@ -393,9 +393,10 @@ export class SkyWindowEngine {
   private lookUpAnimStartMs = 0;
   private lookUpAnimFrom = 0;
   private mothResting = false;
+  private neonTappedAtMs = 0;
   private konamiFireflyUntilMs = 0;
   private meteor: LivingMeteor | null = null;
-  private speechBubble: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; untilMs: number } | null = null;
+  private speechBubble: { text: string; uv?: readonly [number, number]; azDeg?: number; altDeg?: number; untilMs: number; chip?: string } | null = null;
   private hoveredText: string | null = null;
   private lastActiveEventId: string | null = null;
 
@@ -1262,6 +1263,17 @@ export class SkyWindowEngine {
     }
   }
 
+  /** 1 while the B burns steadily; it drops out twice just after a tap. */
+  private neonPower(): number {
+    if (!this.neonTappedAtMs || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 1;
+    // Counted from the first frame drawn after the tap, so a slow one still shows the dark.
+    if (this.neonTappedAtMs < 0) this.neonTappedAtMs = Date.now();
+    const t = Date.now() - this.neonTappedAtMs;
+    if (t < 260 || (t > 400 && t < 560)) return 0.05;
+    if (t < 560) return 0.8;
+    return Math.min(1, 0.45 + (t - 560) / 600);
+  }
+
   private handlePrimaryClick(x: number, y: number): void {
     const targets = this.living.getHitTargets();
     for (const t of targets) {
@@ -1286,12 +1298,20 @@ export class SkyWindowEngine {
           this.audio.playChime(440);
           return;
         }
+        if (t.id === 'burch-neon-b') {
+          // The tube stutters and catches, as old neon does.
+          this.neonTappedAtMs = -1;
+          this.audio.playChime(330);
+          this.scheduler.invalidate(1200);
+        }
         const painting = lookedUpFrom(this.restFrame(this.viewId), this.height, this.lookUpMix);
         const uv: [number, number] = [
           (t.x - painting.x) / Math.max(1, painting.w),
           (t.y - painting.y) / Math.max(1, painting.h),
         ];
         this.showSpeech(`${t.label}: ${t.detail}`, { uv }, 3600);
+        // Under a resting mouse the corner chip already says this; say it once.
+        if (this.speechBubble) this.speechBubble.chip = `${t.label} — ${t.detail}`;
         return;
       }
     }
@@ -1451,6 +1471,7 @@ export class SkyWindowEngine {
       const lstRad = gmstRadians(date) + BRECKENRIDGE_LON * (Math.PI / 180);
       const yearsSinceJ2000 = (date.valueOf() - Date.UTC(2000, 0, 1, 12, 0)) / (365.25 * 86400_000);
       this.renderer.render({
+        neonPower: this.neonPower(),
         viewId,
         camera,
         lighting,
@@ -1476,7 +1497,7 @@ export class SkyWindowEngine {
     const lCtx = this.livingCanvas.getContext('2d');
     if (lCtx) {
       const bubble =
-        !pose && this.speechBubble && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
+        !pose && this.speechBubble && this.speechBubble.chip !== this.hoveredText && wallNowMs < this.speechBubble.untilMs && !this.host.closest('.is-controls-hidden')
           ? {
               text: this.speechBubble.text,
               uv: this.speechBubble.uv,
@@ -1506,6 +1527,7 @@ export class SkyWindowEngine {
         prefersReducedMotion: this.prefersReducedMotion,
         activeEventId: activeEvt?.id ?? null,
         mothResting: this.mothResting,
+        neonPower: this.neonPower(),
         konamiFireflyUntilMs: this.konamiFireflyUntilMs,
         meteor: pose ? null : this.meteor,
         speechBubble: bubble,

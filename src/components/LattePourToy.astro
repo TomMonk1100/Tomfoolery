@@ -123,7 +123,24 @@ const ORDERS = [
 
   .pour__words { grid-area: words; display: grid; gap: 0.9rem; justify-items: start; align-content: start; }
   .pour__words h2 { margin-top: 0.6rem; }
-  .pour__status { scroll-margin-top: 6rem; max-width: 30rem; min-height: 3.2em; margin: 0; font-weight: 650; }
+  /* The step you are on: a note taped up where you can't miss it. */
+  .pour__status {
+    position: relative;
+    display: grid;
+    align-content: center;
+    scroll-margin-top: 6rem;
+    width: min(100%, 24rem);
+    min-height: 6.2rem;
+    margin: 0.4rem 0 0;
+    padding: 1.1rem 1.2rem 0.9rem;
+    color: #2B2013;
+    background: #FFE389;
+    border-radius: 0.2rem;
+    box-shadow: 0.15rem 0.8rem 1.2rem -0.6rem rgba(60, 34, 10, 0.55);
+    font: 650 1.2rem/1.35 var(--font-hand);
+    rotate: -1.2deg;
+  }
+  .pour__status::before { content: ""; position: absolute; top: -0.55rem; left: 50%; width: 5rem; height: 1.15rem; background: rgba(255, 253, 240, 0.72); box-shadow: 0 1px 2px rgba(60, 34, 10, 0.18); translate: -50% 0; rotate: 2.5deg; }
 
   .pour__station { grid-area: station; position: relative; display: grid; gap: 1.4rem; justify-items: center; align-content: start; }
 
@@ -274,8 +291,11 @@ const ORDERS = [
   .pour__serve { min-height: 3.6rem; padding-inline: 2.4em; font-size: 1.35rem; }
 
   /* What you made, set down as a photo: laid over the cup, or on a narrow
-     screen a dialog in the middle of it. */
+     screen standing where the cup was. */
   .pour__served {
+    position: absolute;
+    z-index: 5;
+    inset: 4% auto auto 50%;
     width: min(21rem, 86%);
     max-width: none;
     max-height: none;
@@ -285,23 +305,13 @@ const ORDERS = [
     color: inherit;
     background: none;
     border: 0;
-  }
-  .pour__served:not([open]) { display: none; }
-  .pour__served:not(:modal) {
-    position: absolute;
-    z-index: 5;
-    inset: 4% auto auto 50%;
     translate: -50% 0;
     rotate: -2.5deg;
     animation: pour-served 620ms cubic-bezier(0.25, 1.25, 0.4, 1) both;
   }
-  .pour__served:modal {
-    width: max(min(17rem, 100vw - 1.5rem), min(21rem, 100vw - 2.5rem, 100dvh - 17rem));
-    margin: auto;
-    animation: pour-served-up 480ms cubic-bezier(0.25, 1.25, 0.4, 1) both;
-  }
-  .pour__served::backdrop { background: rgba(14, 10, 24, 0.68); }
-  :global(html:has(.pour__served:modal)) { overflow: hidden; }
+  .pour__served:not([open]) { display: none; }
+  /* The tools are not half hidden behind it. */
+  .pour__station:has(.pour__served[open]) > .pour__tools { visibility: hidden; }
   .pour__served .polaroid { text-align: center; }
   .pour__served img { aspect-ratio: 1; object-fit: cover; background: #5A3418; }
   .pour__served figcaption { display: grid; gap: 0.15rem; }
@@ -309,7 +319,6 @@ const ORDERS = [
   .pour__served .tab { justify-content: center; min-height: 2.75rem; padding-inline: 0.5em; color: #2B2013; background: #FFF7E6; box-shadow: inset 0 0 0 2px rgba(43, 32, 19, 0.45); }
   .pour__served a.tab { grid-column: 1 / -1; }
   @keyframes pour-served { from { opacity: 0; translate: -50% -14%; rotate: 9deg; scale: 1.18; } }
-  @keyframes pour-served-up { from { opacity: 0; translate: 0 2rem; rotate: 5deg; scale: 0.94; } }
 
   .pour__stars { display: flex; justify-content: center; gap: 0.2rem; font-size: 1.9rem; line-height: 1; color: #B77905; }
   .pour__stars :global(b) { font-weight: 400; opacity: 0.55; }
@@ -322,7 +331,7 @@ const ORDERS = [
 
   .pour__cup.is-served { animation: pour-set 520ms cubic-bezier(0.3, 1.5, 0.5, 1); }
   @keyframes pour-set { 35% { translate: 0 -1.2rem; rotate: -5deg; } }
-  @media (prefers-reduced-motion: reduce) { .pour__served:not(:modal), .pour__served:modal, .pour__stars :global(b.is-won), .pour__cup.is-served { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .pour__served, .pour__stars :global(b.is-won), .pour__cup.is-served { animation: none; } }
 
   /* A phone: a narrower saucer and rim, so the coffee is as big as it can be
      and there is still room at the sides to scroll with a thumb. */
@@ -341,9 +350,25 @@ const ORDERS = [
     .pour__order { grid-auto-flow: column; justify-content: start; align-items: center; gap: 0.6rem; min-height: 3.6rem; padding: 0.5rem 0.7rem; font-size: 1.02rem; }
     .pour__order svg { width: 2.6rem; }
     .pour__actions { justify-content: center; }
+    .pour__status { justify-self: center; font-size: 1.1rem; min-height: 5.6rem; }
+    .pour__served { position: relative; inset: auto; width: min(21rem, 100%); translate: none; scroll-margin: 5.5rem 0 1rem; animation-name: pour-served-here; }
+    .pour__station:has(.pour__served[open]) > :is(.pour__cup, .pour__tools) { display: none; }
   }
+  @keyframes pour-served-here { from { opacity: 0; translate: 0 2rem; rotate: 5deg; scale: 0.94; } }
 
   @media (min-width: 900px) {
     .pour { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-areas: "words station" "bench station"; grid-template-rows: auto 1fr; }
+  }
+
+  /* A wide screen has the cup in the middle: what to do on one side, what to
+     pour on the other. */
+  @media (min-width: 1100px) {
+    .pour { grid-template-columns: minmax(0, 1fr) minmax(0, 34rem) minmax(0, 1fr); grid-template-areas: "words station bench"; grid-template-rows: auto; column-gap: clamp(1.5rem, 3vw, 3rem); align-items: center; }
+    .pour__bench { justify-items: center; }
+    .pour__orders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; max-width: 17rem; }
+    .pour__order { padding-block: 1rem 0.8rem; font-size: 1.05rem; }
+    .pour__order svg { width: 4.6rem; }
+    .pour__actions { justify-content: center; }
+    .pour__tools .tab { min-height: 2.75rem; }
   }
 </style>

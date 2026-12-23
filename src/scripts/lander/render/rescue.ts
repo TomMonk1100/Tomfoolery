@@ -214,6 +214,23 @@ export function drawBase(c: Ctx, terrain: Terrain, t: number, reducedMotion: boo
   c.restore();
 }
 
+/** After a safe landing at base: everyone aboard hops out and heads for the
+ *  domes. `since` is seconds since touchdown. */
+export function drawHomecoming(c: Ctx, terrain: Terrain, shipX: number, since: number, t: number): void {
+  const { pad } = terrain;
+  terrain.camps.filter((camp) => camp.status === 'aboard').forEach((camp, i) => {
+    const u = Math.min(1, Math.max(0, (since - 0.12 - i * 0.14) / 0.7));
+    if (u <= 0) return;
+    const to = pad.xEnd + 6 - i * 19;
+    const x = shipX + (to - shipX) * u;
+    c.save();
+    c.translate(x, pad.y - 1);
+    c.scale(u < 1 && to < shipX ? -1 : 1, 1);
+    drawCrew(c, camp.crew.kind, t + i * 0.4, u >= 1, u < 1);
+    c.restore();
+  });
+}
+
 /** The start and home flags on the strip, camps as dots, and the ship. */
 export function drawRouteStrip(
   c: Ctx, terrain: Terrain, ship: { x: number; y: number }, view: { width: number; top: number }, t: number
@@ -255,20 +272,46 @@ export function drawRouteStrip(
 
 /** Points along the screen edge at the next stop while it is out of view. */
 export function drawWaypoint(
-  c: Ctx, label: string, dir: -1 | 1, distance: number, color: string, view: { width: number; y: number }
+  c: Ctx, label: string, dir: -1 | 1, distance: number, color: string, view: { width: number; y: number }, t = 0
 ): void {
-  const x = dir > 0 ? view.width - 14 : 14;
+  const x = (dir > 0 ? view.width - 10 : 10) - dir * (t ? 4 + 4 * Math.sin(t * 5) : 0);
   c.save();
-  c.font = '700 12px "Overpass Variable", system-ui, sans-serif';
+  c.font = '800 16px "Overpass Variable", system-ui, sans-serif';
   c.textBaseline = 'middle';
   c.textAlign = dir > 0 ? 'right' : 'left';
   const text = `${label} ${Math.round(distance / 10)}m`;
   const tw = c.measureText(text).width;
-  const edge = dir > 0 ? x - tw - 24 : x - 6;
-  c.fillStyle = 'rgba(9,19,38,.84)';
-  c.fillRect(edge, view.y - 13, tw + 30, 26);
+  // A solid tag with an arrow head, in the colour of the pad it points to.
+  const back = x - dir * (tw + 40);
+  poly(c, [[back, view.y - 18], [x - dir * 16, view.y - 18], [x, view.y], [x - dir * 16, view.y + 18], [back, view.y + 18]], color);
+  c.fillStyle = '#101922';
+  c.fillText(text, x - dir * 24, view.y + 1);
+  c.restore();
+}
+
+/** A short card across the top of the picture: what happened, and what to do. */
+export function drawNotice(c: Ctx, title: string, detail: string, color: string, view: { width: number; y: number; bottom?: number }): void {
+  c.save();
+  const max = Math.min(view.width - 28, 340);
+  c.font = '600 15px "Overpass Variable", system-ui, sans-serif';
+  const lines: string[] = [''];
+  for (const word of detail.split(' ')) {
+    const next = lines[lines.length - 1] ? `${lines[lines.length - 1]} ${word}` : word;
+    if (lines[lines.length - 1] && c.measureText(next).width > max - 28) lines.push(word);
+    else lines[lines.length - 1] = next;
+  }
+  const left = (view.width - max) / 2;
+  const top = view.bottom ? view.bottom - 42 - lines.length * 19 : view.y;
+  c.fillStyle = 'rgba(16,25,34,.94)';
+  c.fillRect(left, top, max, 42 + lines.length * 19);
   c.fillStyle = color;
-  c.fillText(text, dir > 0 ? x - 16 : x + 16, view.y + 1);
-  poly(c, [[x, view.y], [x - dir * 8, view.y - 6], [x - dir * 8, view.y + 6]], color);
+  c.fillRect(left, top, max, 5);
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.font = '800 22px "Overpass Variable", system-ui, sans-serif';
+  c.fillText(title, view.width / 2, top + 31);
+  c.fillStyle = '#FFF3DC';
+  c.font = '600 15px "Overpass Variable", system-ui, sans-serif';
+  lines.forEach((line, i) => c.fillText(line, view.width / 2, top + 52 + i * 19));
   c.restore();
 }
