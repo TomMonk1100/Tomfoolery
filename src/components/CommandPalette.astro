@@ -228,6 +228,10 @@ const experiments = (await getCollection('projects')).length;
     return indexPromise;
   }
 
+  /** A word, or the start of one: “cat” finds cats, not “vacation”. Longer words may sit inside another. */
+  const hasWord = (text: string, t: string) =>
+    t.length > 4 ? text.includes(t) : new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text);
+
   function scoreItem(item: SearchItem, tokens: string[]): number {
     if (tokens.length === 0) return item.section === 'Room' || item.section === 'Action' || item.section === 'Surprise' ? 10 : 0;
     const title = item.title.toLowerCase();
@@ -243,10 +247,10 @@ const experiments = (await getCollection('projects')).length;
         const t = alts[i];
         const weight = i === 0 ? 1 : 0.65;
         if (title.startsWith(t)) bestTokenScore = Math.max(bestTokenScore, 14 * weight);
-        else if (title.includes(t)) bestTokenScore = Math.max(bestTokenScore, 10 * weight);
-        else if (section.includes(t)) bestTokenScore = Math.max(bestTokenScore, 7 * weight);
-        else if (keywords.includes(t)) bestTokenScore = Math.max(bestTokenScore, 6 * weight);
-        else if (summary.includes(t)) bestTokenScore = Math.max(bestTokenScore, 4 * weight);
+        else if (hasWord(title, t)) bestTokenScore = Math.max(bestTokenScore, 10 * weight);
+        else if (hasWord(section, t)) bestTokenScore = Math.max(bestTokenScore, 7 * weight);
+        else if (hasWord(keywords, t)) bestTokenScore = Math.max(bestTokenScore, 6 * weight);
+        else if (hasWord(summary, t)) bestTokenScore = Math.max(bestTokenScore, 4 * weight);
       }
       if (bestTokenScore === 0) return 0;
       score += bestTokenScore;
