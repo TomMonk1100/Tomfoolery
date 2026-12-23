@@ -36,7 +36,8 @@ export interface Shot {
  * @param w  how wide the window is
  * @param h  how tall
  */
-export function shotAt(p: number, o: Spot, w: number, h: number): Shot {
+/** `bar` is how much of the bottom a phone browser's own bar can cover. */
+export function shotAt(p: number, o: Spot, w: number, h: number, bar = 0): Shot {
   const tall = w / h < 0.8;
   const small = Math.min(w, h);
   const start = o.r / CUP.rim;
@@ -65,9 +66,9 @@ export function shotAt(p: number, o: Spot, w: number, h: number): Shot {
   // Backing out: the same flower shrinks into the paw that holds it.
   const back = smooth(part(p, CUES.back));
   const big = (small * 0.68) / BLOOM.w / BLOOM_IN_PUP;
-  const height = tall ? Math.min(h * 0.42, (w * 0.8 * PUP.h) / PUP.w) : h * 0.7;
+  const height = tall ? Math.min((h - bar) * 0.42, (w * 0.8 * PUP.h) / PUP.w) : h * 0.7;
   const rest = height / PUP.h;
-  const foot = tall ? h * 0.755 : h * 0.965;
+  const foot = tall ? (h - bar) * 0.755 : h * 0.965;
   const left = w * (tall ? 0.5 : 0.52) - (PUP.w * rest) / 2;
   const out = { x: left + PUP.x * rest, y: foot - (PUP.h - PUP.y) * rest };
   const pup = { r: zoom(big, rest, back), x: lerp(eye.x, out.x, back), y: lerp(eye.y, out.y, back) };
@@ -93,6 +94,7 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
 
   let w = 1;
   let h = 1;
+  let bar = 0;
   let o: Spot = { x: 0, y: 0, r: 20 };
 
   const reset = mountTrack(dive, stage, {
@@ -100,6 +102,7 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
     measure(width, height) {
       w = width;
       h = height;
+      bar = parseFloat(getComputedStyle(stage).getPropertyValue('--bar')) || 0;
       const box = stage.getBoundingClientRect();
       const view = find('.day__now').dataset.view ?? 'town';
       const rounds = [...dive.querySelectorAll<HTMLElement>(`.skyline[data-view="${view}"] .skyline__words .o`)];
@@ -108,7 +111,7 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
       stage.style.setProperty('--ox', `${o.x.toFixed(1)}px`);
     },
     draw(p) {
-      const shot = shotAt(p, o, w, h);
+      const shot = shotAt(p, o, w, h, bar);
       place(cup, shot.cup, CUP.x, CUP.y, shot.cup.turn);
       place(bloom, shot.bloom, BLOOM.x, BLOOM.y, shot.bloom.turn);
       place(pup, shot.pup, PUP.x, PUP.y);

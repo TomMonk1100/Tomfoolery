@@ -35,10 +35,10 @@
 
 /* ---- The shot itself -------------------------------------------------------------- */
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
-  .night { height: 410svh; --pane: 100svh; }
+  .night { height: calc(310svh + 100lvh); --pane: 100lvh; }
   .night::before { content: ""; position: absolute; z-index: 1; right: 0; bottom: calc(100% - 1px); left: 0; height: clamp(20px, 3vw, 44px); background: #0A1026; -webkit-mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; mask: var(--cut-edge) 0 0 / max(1400px, 100%) 100% repeat-x; }
   .night__mark--moon { bottom: auto; top: 310svh; }
-  .night__stage { position: sticky; top: 0; height: 100svh; overflow: clip; background: linear-gradient(#05061A, #0A0F2C); }
+  .night__stage { position: sticky; top: 0; height: 100lvh; overflow: clip; background: linear-gradient(#05061A, #0A0F2C); }
   .night__ranch, .night__moon { position: absolute; inset: 0; container-type: size; }
   .night__moon { pointer-events: none; }
   .night .hour, .night .hour__stage { height: 100%; }

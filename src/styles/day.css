@@ -10,6 +10,8 @@
      --beam      how dark it is out, 0 to 1, on .day__stage
    ========================================================================== */
 
+@property --bar { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
 .skyline[data-place="homestead"] { --shape: url("/images/places/homestead-shape.webp"); }
 .skyline[data-place="ranch"] { --shape: url("/images/places/ranch-shape.webp"); }
 .skyline[data-place="town"] { --shape: url("/images/places/town-shape.webp"); }
@@ -37,13 +39,19 @@
   background: var(--place-top);
 }
 
+/* A stage is as tall as the window with a phone browser's bars tucked away, so
+   it never stops short. --bar is what the bars can cover; signs stay above it. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 30rem) {
+  [data-home] { --bar: calc(100lvh - 100svh); }
+}
+
 /* ---- Layers. The window's canvases slip in between the ones from here. ---- */
 .day .sky-v2__gl { z-index: 1; }
 .skyline__words { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .skyline > .place__land:not(.place__land--behind), .skyline__water, .day .sky-v2__living { z-index: 3; }
 .skyline__ground { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .skyline__ground > :is(a, button, [data-holo-card]) { pointer-events: auto; }
-.hour__front { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; padding-bottom: 2.7rem; pointer-events: none; }
+.hour__front { position: absolute; inset: 0 0 var(--bar, 0px); z-index: 5; display: flex; align-items: flex-end; justify-content: space-between; gap: 2rem; padding-bottom: 2.7rem; pointer-events: none; }
 .hour__front > * { pointer-events: auto; }
 .day .sky-v2__chrome { z-index: 6; }
 .day .place__edge { z-index: 7; }
@@ -67,13 +75,15 @@
 .skyline__still { transition: opacity 700ms ease, visibility 0s 700ms; }
 .is-live .skyline__still { opacity: 0; visibility: hidden; }
 .is-live .skyline__words {
-  -webkit-mask: linear-gradient(#000 0 0), var(--shape) 0 0 / 100% 100% no-repeat;
+  /* Phones stack a title higher than the painting it stands behind, so the box
+     reaches up past it. Safari cuts at the edge of the box even with no-clip. */
+  top: calc(-1 * var(--fh));
+  -webkit-mask: linear-gradient(#000 0 0), var(--shape) 0 100% / 100% var(--fh) no-repeat;
   -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0), var(--shape) 0 0 / 100% 100% no-repeat;
+  mask: linear-gradient(#000 0 0), var(--shape) 0 100% / 100% var(--fh) no-repeat;
   mask-composite: exclude;
-  /* Phones stack a title higher than the painting it stands behind. */
-  mask-clip: no-clip;
 }
+.is-live .skyline__words > .place__title { margin-top: var(--fh); }
 .day .sky-v2__gl, .day .sky-v2__living { transition: opacity 700ms ease; }
 .day__now:not(.is-live) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }
 
