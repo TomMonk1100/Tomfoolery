@@ -7,6 +7,7 @@ import Cutout from '../../components/Cutout.astro';
 import PhotoViewer from '../../components/PhotoViewer.astro';
 import Place from '../../components/Place.astro';
 import SnoopyFlipbook from '../../components/SnoopyFlipbook.astro';
+import StickerPack from '../../components/StickerPack.astro';
 import photos from '../../data/snoopyPhotos.json';
 
 // The sketchbook data runs newest first; the dates are on the drawings.
@@ -98,6 +99,7 @@ function excerptFromMarkdown(body?: string, maxLength = 190) {
         I'm still working on my daily Snoopy. It's just not every day, but here are some of my recent ones.
       </p>
       <SnoopyFlipbook photos={photos} />
+      <StickerPack />
 
       <section class="compare" aria-labelledby="snoopy-compare-heading">
         <div class="compare__words">
