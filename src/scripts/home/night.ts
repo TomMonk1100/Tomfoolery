@@ -73,7 +73,7 @@ export function mountNight(root: HTMLElement, signal: AbortSignal): void {
   const wink = () => {
     ship.classList.add('is-wink');
     clearTimeout(unwink);
-    unwink = window.setTimeout(() => ship.classList.remove('is-wink'), 1100);
+    unwink = window.setTimeout(() => ship.classList.remove('is-wink'), 2200);
   };
   (ship as HTMLButtonElement).disabled = false;
   ship.addEventListener('click', () => {

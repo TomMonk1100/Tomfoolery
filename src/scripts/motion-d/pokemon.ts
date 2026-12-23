@@ -37,7 +37,9 @@ function hero(root: HTMLElement, signal: AbortSignal) {
       spinning = true;
       card.animate(
         [{ transform: `${SPIN}(0deg) translateY(0)` }, { transform: `${SPIN}(180deg) translateY(-14%)`, offset: 0.45 }, { transform: `${SPIN}(360deg) translateY(0)` }],
-        { duration: 720, easing: 'cubic-bezier(0.3, 0.1, 0.3, 1)' },
+        // Added on top of the transform that stands the card in the grass, not
+        // in place of it, or the card jumps out of the picture as it turns.
+        { duration: 720, easing: 'cubic-bezier(0.3, 0.1, 0.3, 1)', composite: 'add' },
       ).onfinish = () => { spinning = false; };
       flash.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.55 }, { opacity: 0 }], { duration: 1000, easing: 'ease-out' });
     };

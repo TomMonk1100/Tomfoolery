@@ -109,6 +109,8 @@ import Pets from '../Pets.astro';
   @media (min-width: 641px) { .ball { left: calc(50% + 11rem); bottom: 4rem; } }
 
   /* Theo up where no cat should be, and Scout turning to watch the ball. */
-  .room :global(.pet) { transition: scale 200ms ease, rotate 260ms ease; }
+  /* The pet stands centred on its button's origin, so that is where it has to
+     turn round and squash from. */
+  .room :global(.pet) { transform-origin: 0 0; transition: scale 200ms ease, rotate 260ms ease; }
   .room :global(.pet--theo.is-aloft) { z-index: 3; }
 </style>

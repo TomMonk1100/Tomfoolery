@@ -75,6 +75,7 @@ const DETOURS = [
 
 <script>
   let timer = 0;
+  let stop = () => {};
   document.addEventListener('astro:page-load', () => {
     const cat = document.querySelector<HTMLButtonElement>('[data-sitter]');
     if (!cat) return;
@@ -88,7 +89,8 @@ const DETOURS = [
       playClick();
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       cat.classList.add('is-dancing');
-      const stop = flipbook(cat, (still ? DANCE.slice(1, 2) : DANCE).map((pose, i) => drawCat('theo', pose, i + 1)), 300);
+      stop();
+      stop = flipbook(cat, (still ? DANCE.slice(1, 2) : DANCE).map((pose, i) => drawCat('theo', pose, i + 1)), 300);
       timer = window.setTimeout(() => {
         stop();
         cat.classList.remove('is-dancing');
