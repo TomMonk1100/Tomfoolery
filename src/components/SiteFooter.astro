@@ -197,7 +197,7 @@ const isCurrent = (href: string) => currentPath === href || currentPath.startsWi
 
   @media (max-width: 640px) {
     /* Tall enough that both lines clear the hotel roof, short phones too. */
-    .downtown__stage { height: clamp(34rem + 22vw, 100svh - 9.6rem, 51rem); }
+    .downtown__stage { height: max(clamp(34rem + 22vw, 100svh - 9.6rem, 51rem), 127.1vw + 7rem); }
 
     .downtown__frame {
       /* The phone crop has to reach both sides, however wide the phone. */
