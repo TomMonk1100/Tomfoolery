@@ -45,7 +45,7 @@ import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/sh
 import { drawBase, drawCamp, drawHomecoming, drawNotice, drawRouteStrip, drawWaypoint } from './render/rescue';
 import { steer } from './autopilot';
 import { drawCritters, drawUfos, drawPad, drawAsteroids, drawDrones, drawNoodle, drawNoodlePiles, drawCanisters, drawProjectileTracers, drawSignalRelays, drawBiomeAtmosphere, drawThermalVents } from './render/world';
-import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud } from './render/hud';
+import { updateHud as updateHudEl, drawAbilityPips, drawDiegeticFlightHud, gaugeShowing } from './render/hud';
 import { assessApproach, type LandingEvaluation } from './landing';
 import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, findPendingSynergies, UPGRADE_SYNERGIES, generateThermalVents, predictBallisticTrajectory, dailySeedForDate, type SignalRelay, type ThermalVent } from './scoring';
 import {
@@ -320,6 +320,7 @@ export function initLanderGame(root: HTMLElement) {
   let valkyrieThrustOn = false;      // set by runValkyrieAutopilot() each tick — whether the PD controller wants thrust
   let crashTimerId = 0;              // tracked so the crash-screen setTimeout can be cleared on restart/cleanup (Commit 1b)
   let lastCrashAdvice = collisionAdvice;
+  let gaugeUp = false; // last frame's landing gauge; toasts wait behind it
   let crashNoteT = 0; // how long the reason for the last crash stays on screen
   let fuelWarned = false;
   let restoreFocus: HTMLElement | null = null;
@@ -1688,7 +1689,7 @@ export function initLanderGame(root: HTMLElement) {
     if (shakeT > 0) shakeT -= frameDt;
     if (phoenixFlashT > 0) phoenixFlashT -= frameDt;
     if (crashNoteT > 0) crashNoteT -= frameDt;
-    if (toasts.length && !callouts.length && crashNoteT <= 0) {
+    if (toasts.length && !callouts.length && crashNoteT <= 0 && !gaugeUp) {
       for (const toast of toasts.slice(0, 2)) toast.t -= frameDt;
       toasts = toasts.filter((x) => x.t > 0);
     }
@@ -2370,6 +2371,7 @@ export function initLanderGame(root: HTMLElement) {
     ships -= 1;
     respawning = ships > 0;
     crashNoteT = respawning ? 4.2 : 1.05;
+    callouts = []; // the reason for the crash has the screen to itself
     crashTimerId = window.setTimeout(respawning ? rollOutSpare : showCrashScreen, 1050);
   }
 
@@ -4121,17 +4123,19 @@ export function initLanderGame(root: HTMLElement) {
 
     if (state === 'playing' || state === 'paused' || (state === 'crashed' && respawning)) {
       drawRouteStrip(ctx, terrain, renderShip, { width, top: 54 }, t);
-      const stopX = (stop.xStart + stop.xEnd) / 2;
-      const off = stopX - camX;
-      if (Math.abs(off) > viewW / 2 - 24 && (!dock || stop !== lastSite) && crashNoteT <= 0) {
-        const camp = terrain.camps.find((c) => c === stop);
-        drawWaypoint(ctx, camp ? camp.crew.name : 'Base', off > 0 ? 1 : -1, Math.abs(stopX - ship.x),
-          camp ? '#FFBE3D' : '#74EFBF', { width, y: height * 0.38 }, reducedMotion ? 0 : t);
-      }
     }
+
+    // Lay out the things that can share the screen so none covers another.
+    const short = height < 360;
+    const gauge = state === 'playing' && !dock && !callouts.length && gaugeShowing(
+      approach, renderShip, terrainYAt(terrain.points, renderShip.x) - renderShip.y, approach.target === nextStop());
+    const firstFlight = !!dock && state === 'playing' && levelIndex === 0 && dock.camp?.status !== 'boarding' && !callouts.length && crashNoteT <= 0;
+    gaugeUp = gauge;
+    const fuelCard = !gauge && state === 'playing' && !dock && crashNoteT <= 0 && ship.fuel < stats.maxFuel * 0.2;
+
     // The first flight teaches one thing at a time, on the pad where there is
     // time to read it.
-    if (dock && state === 'playing' && levelIndex === 0 && dock.camp?.status !== 'boarding' && !callouts.length && crashNoteT <= 0) {
+    if (firstFlight && dock) {
       const coarse = window.matchMedia('(pointer: coarse)').matches;
       const crew = terrain.camps[0].crew.name;
       const lines = dock.camp
@@ -4139,7 +4143,7 @@ export function initLanderGame(root: HTMLElement) {
         : [`${crew} is stranded past the ridge`, coarse ? 'Hold thrust, then tilt right' : 'Hold Space, then tilt with →'];
       ctx.save();
       ctx.textAlign = 'center';
-      const y = height < 360 ? height - 60 : 128;
+      const y = short ? height - 60 : 128;
       ctx.fillStyle = 'rgba(9,19,38,.84)';
       ctx.font = '700 15px "Overpass Variable", system-ui, sans-serif';
       const bw = Math.min(width - 20, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 36);
@@ -4153,11 +4157,12 @@ export function initLanderGame(root: HTMLElement) {
       ctx.restore();
     }
 
-    const banner = { width, y: Math.max(104, height * 0.22) };
+    // On a wide, short screen the card sits along the bottom, between the thumbs.
+    const banner = { width, y: Math.max(104, height * 0.22), bottom: short ? height - 8 : 0 };
     if (crashNoteT > 0 && (state === 'crashed' || state === 'playing')) {
       const left = `${ships} ${ships === 1 ? 'ship' : 'ships'} left`;
       drawNotice(ctx, lastCrashAdvice.title, ships > 0 ? `${lastCrashAdvice.next} ${left}.` : lastCrashAdvice.next, '#FF8657', banner);
-    } else if (state === 'playing' && !dock && ship.fuel < stats.maxFuel * 0.2) {
+    } else if (fuelCard) {
       ctx.save();
       if (!reducedMotion) ctx.globalAlpha = 0.78 + 0.22 * Math.sin(t * 7);
       drawNotice(ctx, ship.fuel > 0 ? 'Low fuel' : 'Out of fuel', ship.fuel > 0 ? 'Get to a pad.' : 'Coast to a pad if you can.', '#FFB84F', banner);
@@ -4300,9 +4305,9 @@ export function initLanderGame(root: HTMLElement) {
 
     // Toast queue (achievements, stardust payouts) — drawn unshaken, top center
     // below .flight-panel. Long ones wrap rather than shrink.
-    const fuelCard = state === 'playing' && !dock && crashNoteT <= 0 && ship.fuel < stats.maxFuel * 0.2;
-    let toastY = height < 360 ? height - 96 : fuelCard ? Math.max(104, height * 0.22) + 88 : 134;
-    for (const toast of callouts.length || crashNoteT > 0 ? [] : toasts.slice(0, 2)) {
+    let toastY = !short && fuelCard ? banner.y + 88 : !short && firstFlight ? 185 : 134;
+    let stackEnd = !short && fuelCard ? banner.y + 61 : !short && firstFlight ? 160 : 96;
+    for (const toast of callouts.length || crashNoteT > 0 || gauge ? [] : toasts.slice(0, 2)) {
       const alpha = Math.min(1, toast.t / 0.5) * Math.min(1, (4.8 - toast.t) * 2.4 + 0.2);
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, alpha)) * 0.95;
@@ -4324,7 +4329,22 @@ export function initLanderGame(root: HTMLElement) {
       ctx.fillStyle = '#F4EBDA';
       lines.forEach((l, i) => ctx.fillText(l, width / 2, toastY + 1 + i * 18));
       ctx.restore();
+      stackEnd = toastY - 17 + boxH;
       toastY += boxH + 8;
+    }
+
+    if (state === 'playing' || state === 'paused' || (state === 'crashed' && respawning)) {
+      const stopX = (stop.xStart + stop.xEnd) / 2;
+      const off = stopX - camX;
+      if (Math.abs(off) > viewW / 2 - 24 && (!dock || stop !== lastSite) && crashNoteT <= 0) {
+        const camp = terrain.camps.find((c) => c === stop);
+        // Below everything at the top, and below the ship while its gauge is up.
+        const shipY = (renderShip.y - camY) * camZoom + height / 2;
+        let y = Math.max(height * 0.38, stackEnd + 28);
+        if (gauge) y = Math.max(stackEnd + 28, shipY + 56);
+        drawWaypoint(ctx, camp ? camp.crew.name : 'Base', off > 0 ? 1 : -1, Math.abs(stopX - ship.x),
+          camp ? '#FFBE3D' : '#74EFBF', { width, y }, reducedMotion ? 0 : t);
+      }
     }
 
     // v12 Commit 1: vignette — LAST draw call, screen-space, one drawImage.

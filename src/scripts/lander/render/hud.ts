@@ -100,6 +100,14 @@ export function guidance(approach: ReturnType<typeof assessApproach>, ship: { x:
   }
 }
 
+/** Is the landing gauge up? Toasts and the low fuel card wait while it is. */
+export function gaugeShowing(
+  approach: ReturnType<typeof assessApproach>, ship: { x: number; vy: number }, alt: number, aiming: boolean
+): boolean {
+  const reach = Math.abs((approach.target.xStart + approach.target.xEnd) / 2 - ship.x);
+  return alt < 260 && reach < 170 && ship.vy > -8 && (aiming || approach.landing.reason !== 'off-pad');
+}
+
 /** What the tag beside the ship says on the way down, in plain words. */
 export function landingReadout(approach: ReturnType<typeof assessApproach>, ship: { x: number; vy: number }) {
   const speed = Math.round(approach.landing.totalSpeed);
@@ -160,8 +168,7 @@ export function drawDiegeticFlightHud(
 
   // Speed against the limit, above the antenna and clear of the pad. It only
   // shows on the way down to a pad: climbing away there is nothing to judge.
-  const reach = Math.abs((approach.target.xStart + approach.target.xEnd) / 2 - ship.x);
-  if (alt < 260 && reach < 170 && ship.vy > -8 && (aiming || landing.reason !== 'off-pad')) {
+  if (gaugeShowing(approach, ship, alt, aiming)) {
     const tag = landingReadout(approach, ship);
     const ink = tag.tone === 'good' ? '#74efbf' : tag.tone === 'fast' ? '#ff8657' : '#ffca63';
     c.save();
