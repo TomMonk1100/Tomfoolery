@@ -171,6 +171,50 @@ interface Fixed {
 }
 let fixed: Fixed | null = null;
 
+/** Smooth value noise, 0..1. */
+function noise(x: number, y: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const at = (i: number, j: number) => {
+    const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  const fx = smooth(0, 1, x - xi);
+  const fy = smooth(0, 1, y - yi);
+  const top = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * fx;
+  const low = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * fx;
+  return top + (low - top) * fy;
+}
+
+/**
+ * Tiny bubbles in the crema, each lit from the upper left, thickest round the
+ * edge. None is bright enough to pass for milk.
+ */
+function bubbles(crema: Uint8ClampedArray) {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 620; k++) {
+    const ang = random() * Math.PI * 2;
+    // Every third one anywhere, the rest gathered against the wall.
+    const far = k % 3 ? 0.97 - random() ** 2 * 0.2 : Math.sqrt(random()) * 0.9;
+    const cx = (0.5 + Math.cos(ang) * far * 0.5) * W;
+    const cy = (0.5 + Math.sin(ang) * far * 0.5) * W;
+    const big = 0.9 + random() ** 3 * 2.4;
+    for (let y = Math.floor(cy - big - 1); y <= cy + big + 1; y++) {
+      for (let x = Math.floor(cx - big - 1); x <= cx + big + 1; x++) {
+        const d = Math.hypot(x - cx, y - cy) / big;
+        if (d > 1.25 || x < 0 || y < 0 || x >= W || y >= W) continue;
+        const toLight = (cx - x + (cy - y)) / (big * 1.4);
+        const add = d > 0.62 ? (toLight > 0.2 ? -16 : 34 * (0.4 - toLight)) : d < 0.6 && toLight > 0.35 ? 42 : -5;
+        const o = (y * W + x) * 3;
+        crema[o] = Math.min(222, crema[o] + add);
+        crema[o + 1] = Math.min(160, crema[o + 1] + add * 0.82);
+        crema[o + 2] = Math.min(104, crema[o + 2] + add * 0.55);
+      }
+    }
+  }
+}
+
 function makeFixed(): Fixed {
   const lo = new Int16Array(W);
   const hi = new Int16Array(W);
@@ -194,20 +238,27 @@ function makeFixed(): Fixed {
       const i = y * W + x;
       const r = Math.hypot(dx, dy);
       const ang = Math.atan2(dy, dx);
-      // Hazelnut with slow tiger mottling and a scatter of tiny bubbles.
+      // Hazelnut with slow mottling, tiger flecks dragged round in a swirl and fine grain.
       const stripe =
         Math.sin(dx * 11 + Math.cos(dy * 9) * 1.4) * 0.5 +
         Math.sin(dx * 7 - dy * 8 + Math.sin(ang * 3) * 0.8) * 0.5;
       const mottle = Math.sin(dx * 23 + Math.sin(dy * 17) * 2) * Math.sin(dy * 21 + Math.sin(dx * 13) * 2);
+      // Long thin streaks: fine across the swirl, slow along it. The angle wraps cleanly.
+      const turn = ang + r * 2.6;
+      const tx = Math.cos(turn) * 4.5 + r * 2;
+      const ty = Math.sin(turn) * 4.5 + r * 23;
+      const tiger = noise(tx * 1.6, ty) * 0.7 + noise(tx * 4.1 + 31, ty * 2.1) * 0.3;
+      const dark = smooth(0.56, 0.76, tiger) * smooth(0.08, 0.35, r);
+      const light = smooth(0.44, 0.24, tiger);
       const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-      const grain = n - Math.floor(n);
-      const speck = grain > 0.993 ? 30 : (grain - 0.5) * 7;
-      crema[i * 3] = 162 + stripe * 17 + mottle * 11 + speck;
-      crema[i * 3 + 1] = 90 + stripe * 12 + mottle * 7 + speck * 0.8;
-      crema[i * 3 + 2] = 38 + stripe * 6 + mottle * 3 + speck * 0.5;
+      const speck = (n - Math.floor(n) - 0.5) * 7;
+      crema[i * 3] = 164 + stripe * 13 + mottle * 7 - dark * 38 + light * 15 + speck;
+      crema[i * 3 + 1] = 92 + stripe * 9 + mottle * 4 - dark * 28 + light * 11 + speck * 0.8;
+      crema[i * 3 + 2] = 39 + stripe * 5 + mottle * 2 - dark * 14 + light * 6 + speck * 0.5;
       rim[i] = clamp((r - 0.52) / 0.48, 0, 1) ** 1.3;
     }
   }
+  bubbles(crema);
   return { lo, hi, colAt, colPart, crema, rim };
 }
 

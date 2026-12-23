@@ -106,8 +106,8 @@ function noodle(a: P, mid: P, b: P, w0: number, w1: number): P[] {
 }
 
 const PINK = '#f48ca0';
-/** shy: both eyes still open and the tongue still in. */
-export type Mood = 'shy' | 'tongue';
+/** shy: both eyes still open and the tongue still in. joy: eyes squeezed shut. flat: a long, level stare. */
+export type Mood = 'shy' | 'tongue' | 'joy' | 'flat';
 interface Coat {
   fur: string; line: string; face: string; stripe?: string; ear: string; eye: string;
   /** head half width and height; body half widths at chest and hips, its height; limb width, leg length */
@@ -218,18 +218,22 @@ function head(sh: ReturnType<typeof sheet>, who: CatName, cx: number, cy: number
     sh.art.push(line(keys([[x - ex, y + 0.03], [x, y - up], [x + ex * 1.05, y + 0.06]]), 4.6, r, c.face));
     sh.art.push(line(keys([[x - ex * 0.55, y + 0.17], [x + ex * 0.6, y + 0.15]]), 2.2, r, c.face));
   };
-  if (who === 'theo') { open(-0.44, -0.12, 0.3, 0.37, -0.18); if (mood === 'shy') open(0.43, -0.16, 0.19, 0.25, -0.1); else squint(0.43, -0.18, 0.23, 0.11); }
-  if (who === 'marmalade') { open(-0.4, -0.2, 0.22, 0.29, 0.04); open(0.46, -0.14, 0.17, 0.2, 0.2); }
-  if (who === 'tabby') { squint(-0.44, -0.2, 0.25, -0.04); open(0.43, -0.16, 0.34, 0.4, -0.3); }
-  if (who === 'white') { open(-0.46, -0.08, 0.25, 0.33, -0.55); squint(0.42, -0.08, 0.18, 0.09); }
+  if (mood === 'joy') { squint(-0.44, -0.16, 0.25, 0.17); squint(0.43, -0.18, 0.23, 0.17); }
+  else if (mood === 'flat') { open(-0.43, -0.14, 0.24, 0.3, 0.05); open(0.43, -0.14, 0.24, 0.3, 0.05); }
+  else if (who === 'theo') { open(-0.44, -0.12, 0.3, 0.37, -0.18); if (mood === 'shy') open(0.43, -0.16, 0.19, 0.25, -0.1); else squint(0.43, -0.18, 0.23, 0.11); }
+  else if (who === 'marmalade') { open(-0.4, -0.2, 0.22, 0.29, 0.04); open(0.46, -0.14, 0.17, 0.2, 0.2); }
+  else if (who === 'tabby') { squint(-0.44, -0.2, 0.25, -0.04); open(0.43, -0.16, 0.34, 0.4, -0.3); }
+  else if (who === 'white') { open(-0.46, -0.08, 0.25, 0.33, -0.55); squint(0.42, -0.08, 0.18, 0.09); }
 
   const nx = who === 'white' ? -0.04 : 0.05;
   sh.art.push(`<path d="${poly([at(nx - 0.11, 0.17), at(nx + 0.12, 0.15), at(nx + 0.01, 0.3)])}" fill="${PINK}" stroke="${c.face}" stroke-width="2" stroke-linejoin="round"/>`);
   /* The tongue, left out and forgotten. */
   const tx = nx + (who === 'marmalade' ? -0.12 : 0.13);
   const tongue = curve(keys([[tx - 0.14, 0.45, 1], [tx + 0.13, 0.47, 1], [tx + 0.15, 0.7], [tx + 0.03, 0.83], [tx - 0.12, 0.72]]), true, 3);
-  if (mood !== 'shy') sh.art.push(`<path d="${poly(tongue)}" fill="${PINK}"/>`, contour(tongue, 2.6, r, c.line), line(keys([[tx, 0.5], [tx + 0.02, 0.68]]), 1.8, r, '#a63c58'));
-  sh.art.push(line(keys([[nx - 0.34, 0.41], [nx - 0.17, 0.5], [nx + 0.01, 0.32], [nx + 0.15, 0.49], [nx + 0.34, 0.39]]), 3.2, r, c.face));
+  const out = mood === 'tongue' || mood === 'joy';
+  if (out) sh.art.push(`<path d="${poly(tongue)}" fill="${PINK}"/>`, contour(tongue, 2.6, r, c.line), line(keys([[tx, 0.5], [tx + 0.02, 0.68]]), 1.8, r, '#a63c58'));
+  const mouth = mood === 'flat' ? [[nx - 0.3, 0.45], [nx + 0.01, 0.43], [nx + 0.3, 0.45]] : [[nx - 0.34, 0.41], [nx - 0.17, 0.5], [nx + 0.01, 0.32], [nx + 0.15, 0.49], [nx + 0.34, 0.39]];
+  sh.art.push(line(keys(mouth), 3.2, r, c.face));
 
   for (const [side, list] of [[-1, [[0.2, 0.06], [0.38, 0.42], [0.52, 0.66]]], [1, [[0.18, 0.02], [0.4, 0.5]]]] as [number, number[][]][]) {
     for (const [y, end] of list) {
@@ -247,7 +251,7 @@ function paw(sh: ReturnType<typeof sheet>, c: Coat, at: P, size: number, turn: n
 }
 
 /** One whole cat, standing on y = 232 of a 240 by 250 sheet. */
-export function cat(who: CatName, pose: Pose, seed: number): string {
+export function cat(who: CatName, pose: Pose, seed: number, mood: Mood = 'tongue'): string {
   const r = seeded(seed * 7919 + who.length * 131);
   const c = COATS[who];
   const sh = sheet();
@@ -314,7 +318,7 @@ export function cat(who: CatName, pose: Pose, seed: number): string {
   const headY = neckY - ry * 0.7;
   const behind = !!pose.up;
   if (behind) arms(); // raised arms go up from behind that big head
-  head(sh, who, neckX + (sit ? 3 : 0), headY + (sit ? 6 : 0), pose.tilt ?? 0, r);
+  head(sh, who, neckX + (sit ? 3 : 0), headY + (sit ? 6 : 0), pose.tilt ?? 0, r, mood);
   if (!behind) arms();
   return sh.svg('0 0 240 250', r);
 }
@@ -335,4 +339,4 @@ export function peek(seed: number, mood: Mood): { head: string; paws: string } {
 }
 
 export type PoseName = keyof typeof POSES;
-export const drawCat = (who: CatName, pose: PoseName, seed = 1) => cat(who, POSES[pose] as Pose, seed);
+export const drawCat = (who: CatName, pose: PoseName, seed = 1, mood: Mood = 'tongue') => cat(who, POSES[pose] as Pose, seed, mood);
