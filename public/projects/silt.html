@@ -5,45 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>silt</title>
 <style>
-  html, body { margin:0; padding:0; height:100%; background:#04070d; overflow:hidden; }
-  canvas { display:block; width:100vw; height:100vh; }
-  #ui{
-    position:fixed;top:16px;left:16px;z-index:2;max-width:min(640px,calc(100vw - 32px));box-sizing:border-box;
-    padding:10px 14px 2px;border:1.5px solid rgba(130,145,165,.55);border-radius:12px;
-    background:rgba(6,9,17,.88);color:#c0caf5;
-    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.55;
-  }
-  #ui .lab{font-size:14px;font-weight:700;letter-spacing:.08em;opacity:.75;margin:0 0 4px;}
-  #ui p{margin:0 0 12px;font-size:14px;}
-  #ui .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;}
-  #ui button{
-    background:#24283b;color:#c0caf5;border:1px solid #2a2d3e;border-radius:6px;
-    padding:5px 12px;font-family:inherit;font-size:14px;min-height:44px;cursor:pointer;
-  }
-  #ui button:hover{border-color:#7dcfff;}
-  #ui .hint{color:rgba(192,202,245,.85);}
-  details.about { margin-top: 2px; max-height: 55vh; overflow: auto; }
-  details.about { pointer-events: auto; }
-  details.about summary { cursor: pointer; font-weight: 700; font-size: 14px; min-height: 44px; line-height: 44px; }
-  details.about[open] summary { margin-bottom: 10px; }
+  body { margin:0; padding:16px; background:#13161f; color:#efe9dc; font-family:system-ui,sans-serif; }
+  canvas { display:block; width:100%; }
+  #c { cursor:pointer; }
+  #log { padding-left:18px; }
 </style>
+<link rel="stylesheet" href="/projects/_pips-shell.css">
+<script defer src="/projects/_pips-shell.js"></script>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="ui">
-  <div class="ctl">
-    <button id="btnPause" type="button">Pause</button>
-    <button id="btnClear" type="button">Clear and settle again</button>
-    <span class="hint">Click or tap the water to stir it</span>
-  </div>
-  <details class="about">
-    <summary>About this piece</summary>
-    <div class="lab">Explain it like I'm 5</div>
-    <p>Grains of silt drift in dark water. Each grain is a visit, and each grain's identity fades with time — after enough days away, a grain lets go and settles into the bed at the bottom, its name gone, only the sediment left. The small log at the bottom testifies to releases: it records that forgetting happened, never what was forgotten.</p>
-    <div class="lab">Why you're looking at this</div>
-    <p>This is the companion to The Chain — where the Chain is about memory that persists, Silt is about deliberate forgetting. It is an artwork, not an exhibit: there are no findings here. Visit, and your presence stirs the bed. Stay away, and it settles without you.</p>
-  </details>
+<div>
+<p><b>Explain it like I'm 5</b></p>
+<p>Grains of silt drift in dark water. Each bright grain is a visit, and each grain's identity fades with time. After enough days away, a grain lets go and settles into the bed at the bottom, its name gone, only the sediment left. The fine specks are just the water moving. The old stripes under everything are the lake floor, which was there before any visit.</p>
+<p><b>Why you're looking at this</b></p>
+<p>This is the companion to The Chain. Where The Chain is about memory that persists, Silt is about deliberate forgetting. It is an artwork, not an exhibit: there are no findings here. Visit, and your presence stirs the bed. Stay away, and it settles without you.</p>
 </div>
+<div class="wrap">
+<div class="card"><canvas id="c" data-stage role="img" aria-label="Dark water with shafts of light over coloured layers of sediment. Bright grains drift and sink. Tap or drag to stir."></canvas></div>
+<div class="controls">
+  <button id="btnStir" type="button">Stir the water</button>
+  <button id="btnPause" type="button">Pause</button>
+  <button id="btnClear" type="button">Clear and settle again</button>
+</div>
+<div class="ctl"><p class="ro" id="status" style="margin:0">The water is settling.</p></div>
+<div>
+  <h3>The release log</h3>
+  <p>It records that forgetting happened, never what was forgotten. Times are UTC.</p>
+  <ul id="log"></ul>
+</div>
+</div>
+<script src="/projects/_lab-kit.js"></script>
 <script>
 //__CORE_START__
 // Silt core — pure logic, no DOM. The water keeps what it is given and lets
@@ -213,17 +204,10 @@ if(typeof module !== "undefined" && module.exports){
 // ---- presentation -------------------------------------------------------
 (function(){
   const canvas = document.getElementById("c");
-  const ctx = canvas.getContext("2d");
-  let W = 0, H = 0, DPR = 1;
-  function resize(){
-    DPR = Math.min(2, window.devicePixelRatio || 1);
-    W = window.innerWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    buildSpeckle();
-    if(still) render(Date.now());
-  }
-  let still = false;
+  const statusEl = document.getElementById("status");
+  const logEl = document.getElementById("log");
+  const reduced = Lab.reduced;
+  const ratio = (w) => (w < 560 ? 1.2 : 0.56);
 
   // storage (volatile fallback)
   let storage;
@@ -234,9 +218,7 @@ if(typeof module !== "undefined" && module.exports){
     const mem = {};
     storage = { getItem:k=>mem[k]??null, setItem:(k,v)=>{mem[k]=String(v);}, removeItem:k=>{delete mem[k];} };
   }
-
-  const core = (typeof module !== "undefined" && module.exports) ? module.exports : null;
-  const C = core || { TUNE, mulberry32, makeState, visit, clarity, grainPos, tick, stir, bedHeightFrac, pushLog, logLine, save, load };
+  const C = { TUNE, mulberry32, makeState, visit, clarity, grainPos, tick, stir, bedHeightFrac, pushLog, logLine, save, load };
 
   const loaded = C.load(storage);
   const st = loaded.state;
@@ -247,71 +229,227 @@ if(typeof module !== "undefined" && module.exports){
   C.visit(st, now0);                   // this visit leaves a grain
   C.save(st, storage);
 
-  // grain sprite
-  const sprite = document.createElement("canvas");
-  sprite.width = sprite.height = 64;
-  (function(){
-    const g = sprite.getContext("2d");
-    const rg = g.createRadialGradient(32,32,0,32,32,32);
-    rg.addColorStop(0, "rgba(255,240,214,1)");
-    rg.addColorStop(0.35, "rgba(255,232,196,0.55)");
-    rg.addColorStop(1, "rgba(255,232,196,0)");
-    g.fillStyle = rg; g.fillRect(0,0,64,64);
-  })();
+  /* The picture is water above an old lake floor. The core's 0..1 fractions
+     are of the water; the floor is painted underneath it. */
+  let ctxRef = null, W = 0, H = 0, WH = 0;
+  function bedTopFrac(){ return 1 - C.bedHeightFrac(st.silt); }
 
-  // silt speckle, regenerated when the silt bucket changes
-  let speckle = [], speckleBucket = -1;
-  function buildSpeckle(){
-    const bucket = Math.floor(st.silt / 8);
-    if(bucket === speckleBucket) return;
-    speckleBucket = bucket;
-    const rng = mulberry32(9001 + bucket);
-    speckle = [];
-    for(let i=0;i<420;i++){
-      speckle.push({
-        x: rng(),
-        y: Math.pow(rng(), 0.65),          // denser toward the bottom
-        r: 0.4 + rng()*1.1,               // fine grain, not confetti
-        a: 0.08 + rng()*0.22,
-        warm: rng() < 0.6,
-      });
+  function edge(x, k){
+    return Math.sin(x*0.011+1.7+k)*7 + Math.sin(x*0.027+0.4+k*2.3)*4 + Math.sin(x*0.083+2.9+k)*1.5;
+  }
+  function path(g, top, k){
+    g.beginPath(); g.moveTo(0, H + 4);
+    for(let x=0;x<=W+8;x+=8) g.lineTo(x, top + edge(x,k) * (W < 560 ? 0.8 : 1.15));
+    g.lineTo(W + 8, H + 4); g.closePath();
+  }
+  function crest(g, top, k, colour, width){
+    g.strokeStyle = colour; g.lineWidth = width; g.beginPath();
+    for(let x=0;x<=W+8;x+=8){ const y = top + edge(x,k) * (W < 560 ? 0.8 : 1.15); x ? g.lineTo(x,y) : g.moveTo(x,y); }
+    g.stroke();
+  }
+
+  /* Ground, painted once per size and whenever the bed grows. */
+  const ground = document.createElement("canvas");
+  let groundKey = "";
+  function paintGround(){
+    const d = Math.min(2, window.devicePixelRatio || 1);
+    const key = W + "x" + H + ":" + st.silt;
+    if(key === groundKey) return;
+    groundKey = key;
+    ground.width = Math.round(W*d); ground.height = Math.round(H*d);
+    const g = ground.getContext("2d"); g.setTransform(d,0,0,d,0,0);
+    const rng = mulberry32(9001);
+    function layer(top, k, hi, lo, depth){
+      const gr = g.createLinearGradient(0, top - 8, 0, top + depth + 14);
+      gr.addColorStop(0, hi); gr.addColorStop(1, lo);
+      g.save(); path(g, top, k); g.fillStyle = gr; g.fill(); g.clip();
+      for(let i=0;i<W*depth/30;i++){
+        const x = rng()*W, y = top - 8 + rng()*(depth + 14), r = 0.4 + rng()*rng()*2.2;
+        g.fillStyle = rng() < 0.55 ? "rgba(255,232,196," + (0.1 + rng()*0.3).toFixed(2) + ")" : "rgba(12,8,24," + (0.2 + rng()*0.3).toFixed(2) + ")";
+        g.beginPath(); g.ellipse(x, y, r*1.5, r, 0, 0, 6.2832); g.fill();
+      }
+      g.restore();
+      crest(g, top, k, "rgba(255,230,190,.34)", 1.4);
+    }
+    // what you let go: one layer for every 24 grains, bright sand, newest on top
+    const bedH = WH * C.bedHeightFrac(st.silt);
+    if(bedH > 1){
+      const layers = Math.max(1, Math.min(9, Math.ceil(st.silt / 24)));
+      for(let i=layers-1;i>=0;i--){
+        const t = 0.6 + 0.34 * (layers < 2 ? 1 : i/(layers-1));
+        layer(WH - bedH * (i+1) / layers, i*0.9, Lab.ramp(t), Lab.ramp(t - 0.16), bedH / layers);
+      }
+    }
+    // the old floor underneath: five strata that were there already
+    const floor = H - WH;
+    const old = [["#6658a8","#3c3678"],["#8c5592","#5a3a70"],["#4d5296","#303264"],["#a35d78","#684066"],["#423272","#1f1a44"]];
+    old.forEach((c, i) => layer(WH + floor * (i * 0.19), 5 + i * 1.3, c[0], c[1], floor * 0.19));
+  }
+  function surfaceAt(x){ // top of whatever the floor is at x
+    const bedH = WH * C.bedHeightFrac(st.silt);
+    const layers = Math.max(1, Math.min(9, Math.ceil(st.silt / 24)));
+    return (bedH > 1 ? WH - bedH + edge(x, (layers-1)*0.9) * (W<560?0.8:1.15) : WH + edge(x, 5) * (W<560?0.8:1.15));
+  }
+
+  /* Fine sand in the water. Decoration only: it rests on the floor, lifts when
+     stirred and settles again, keeping its colour. */
+  let motes = [];
+  function seedMotes(){
+    const n = W < 560 ? 340 : 640, rng = mulberry32(4242);
+    motes = [];
+    for(let i=0;i<n;i++){
+      const m = { x: rng()*W, y: 0, vx: 0, vy: 0, t: 0.25 + rng()*0.75, s: 0.7 + rng()*rng()*2.2, sink: 4 + rng()*12, ph: rng()*6.28 };
+      m.y = i % 2 ? surfaceAt(m.x) - rng()*4 : rng()*WH;
+      motes.push(m);
+    }
+  }
+  const swirls = [], rings = [];
+  const finger = { x: -1, y: -1, down: false };
+  function stirMotes(x, y, dx, dy, power){
+    const R = Math.max(70, W * 0.16);
+    for(const m of motes){
+      const ex = m.x - x, ey = m.y - y, d = Math.hypot(ex, ey);
+      if(d > R) continue;
+      const f = (1 - d/R) * power, u = d > 1 ? 1/d : 1;
+      // round and up, so a stir makes a little whirlpool
+      m.vx += (-ey*u*150 + ex*u*50 + dx*5) * f;
+      m.vy += ( ex*u*150 + ey*u*50 + dy*5 - 70) * f;
+    }
+  }
+  function moveMotes(dt, t){
+    for(const m of motes){
+      const floor = surfaceAt(m.x) - 1;
+      const resting = m.y >= floor - 0.5 && Math.abs(m.vx) < 3 && Math.abs(m.vy) < 3;
+      if(resting){
+        if(Math.random() < dt * 0.008){ m.y = Math.random() * WH * 0.2; m.x = Math.random() * W; }
+        continue;
+      }
+      const k = Math.exp(-dt * 1.7);
+      m.vx *= k; m.vy *= k;
+      m.x += (m.vx + Math.sin(t*0.6 + m.ph)*5) * dt;
+      m.y += (m.vy + m.sink) * dt;
+      if(m.y > floor){ m.y = floor; m.vy = 0; m.vx *= 0.5; }
+      if(m.y < 2){ m.y = 2; m.vy = Math.abs(m.vy)*0.4; }
+      if(m.x < 0) m.x += W; else if(m.x > W) m.x -= W;
     }
   }
 
-  // faint current streaks
-  const streaks = (function(){
-    const rng = mulberry32(4242), arr = [];
-    for(let i=0;i<34;i++) arr.push({
-      x: rng(), y: rng()*0.72, len: 0.05+rng()*0.12,
-      sp: (4+rng()*9)/1000, a: 0.020+rng()*0.030, ph: rng()*6.283,
-    });
-    return arr;
-  })();
+  let paused = false, clock = 0;
+  function render(){
+    const ctx = ctxRef;
+    if(!ctx) return;
+    const nowMs = Date.now(), t = clock, bedTop = bedTopFrac();
+    paintGround();
 
-  const mouse = { x: -1, y: -1 };
-  window.addEventListener("pointermove", e => { mouse.x = e.clientX; mouse.y = e.clientY; });
-  window.addEventListener("pointerleave", () => { mouse.x = -1; mouse.y = -1; });
+    const bg = ctx.createLinearGradient(0,0,0,H);
+    bg.addColorStop(0, "#2d5a8c"); bg.addColorStop(0.28, "#1d356a"); bg.addColorStop(0.75, "#141844"); bg.addColorStop(1, "#0e1030");
+    ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
 
-  const settling = [];   // presentation-only falling specks
-  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    // shafts of light from the surface, swaying
+    for(let i=0;i<6;i++){
+      const x = W*(0.06 + i*0.19) + Math.sin(t*0.22 + i*2.1)*W*0.04;
+      const wide = W*(0.025 + 0.022*(i%3)), len = WH*(0.68 + 0.14*(i%2));
+      const sh = ctx.createLinearGradient(x, 0, x - W*0.12, len);
+      const a = 0.17 + 0.07*Math.sin(t*0.6 + i*1.7);
+      sh.addColorStop(0,"rgba(170,225,255," + a.toFixed(3) + ")");
+      sh.addColorStop(0.55,"rgba(150,190,255," + (a*0.35).toFixed(3) + ")");
+      sh.addColorStop(1,"rgba(150,190,255,0)");
+      ctx.fillStyle = sh;
+      for(const s of [1, 0.45]){ // a soft edge round a brighter core
+        ctx.beginPath();
+        ctx.moveTo(x-wide*s,0); ctx.lineTo(x+wide*s,0); ctx.lineTo(x-W*0.12+wide*2.4*s,len); ctx.lineTo(x-W*0.12-wide*2.4*s,len); ctx.fill();
+      }
+    }
+    // the surface itself
+    ctx.strokeStyle = "rgba(200,235,255,.4)"; ctx.lineWidth = 1.6;
+    for(let j=0;j<3;j++){
+      ctx.globalAlpha = 1 - j*0.3; ctx.beginPath();
+      for(let x=0;x<=W+8;x+=8){ const y = 4 + j*7 + Math.sin(x*0.035 + t*(1.1 - j*0.3) + j*2)*3 + Math.sin(x*0.013 - t*0.7)*2; x ? ctx.lineTo(x,y) : ctx.moveTo(x,y); }
+      ctx.stroke();
+    }
+    ctx.restore();
 
-  function bedTopFrac(){ return 1 - C.bedHeightFrac(st.silt); }
+    ctx.drawImage(ground, 0, 0, W, H);
 
-  // --- visitor controls: stir (click), pause, clear / re-settle ---
-  let paused = false;
+    for(const m of motes){
+      ctx.fillStyle = Lab.ramp(m.t, 0.82);
+      ctx.fillRect(m.x - m.s/2, m.y - m.s/2, m.s, m.s);
+    }
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    // swirls left by a finger
+    ctx.lineCap = "round";
+    for(let i=1;i<swirls.length;i++){
+      const a = swirls[i-1], b = swirls[i];
+      if(b.gap) continue;
+      const f = 1 - b.age/0.9;
+      if(f <= 0) continue;
+      ctx.strokeStyle = "rgba(150,215,255," + (0.55*f).toFixed(3) + ")"; ctx.lineWidth = 2 + 9*f;
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+    }
+    for(let i=rings.length-1;i>=0;i--){
+      const r = rings[i], f = r.age/1.4;
+      if(f >= 1){ rings.splice(i,1); continue; }
+      for(let j=0;j<3;j++){
+        const k = f - j*0.13;
+        if(k <= 0) continue;
+        ctx.strokeStyle = "rgba(190,232,255," + (0.6*(1-f)).toFixed(3) + ")"; ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.ellipse(r.x, r.y, 8 + k*90, (8 + k*90)*0.6, 0, 0, 6.2832); ctx.stroke();
+      }
+    }
+
+    // grains: the visits still remembered
+    const m = Math.min(W, WH);
+    for(const g of st.grains){
+      const c = C.clarity(g, nowMs);
+      const p = C.grainPos(g, nowMs, bedTop);
+      const r = Math.max(6, p.r * m * (1.3 + 2.2*c));
+      // a new grain sinks in from the surface
+      const k = reduced ? 1 : Math.min(1, (nowMs - g.bornMs) / 2200);
+      const gy = p.y*WH * (1 - Math.pow(1-k, 3)) + Math.sin(t*0.9 + g.seed%63/10)*3, gx = p.x*W + Math.cos(t*0.6 + g.seed%47/10)*3;
+      Lab.glow(ctx, gx, gy, r*4.2, "255,200,110", 0.3 + 0.7*c);
+      Lab.glow(ctx, gx, gy, r*1.5, "255,232,190", 0.4 + 0.6*c);
+      if(k < 1){
+        ctx.globalAlpha = 1-k; ctx.strokeStyle = "#cfe6ff"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(gx, 6, 10 + k*70, 3 + k*9, 0, 0, 6.2832); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.restore();
+
+    Lab.label(ctx, st.grains.length + (st.grains.length === 1 ? " grain still remembered" : " grains still remembered"), 14, 40, { color: "#ffe2ab" });
+    Lab.label(ctx, st.silt + " settled", W - 14, H - 14, { align: "right", color: "#e8d8ff" });
+  }
+
+  let wordsKey = "";
+  function words(){
+    const last = st.log[st.log.length - 1];
+    const key = st.grains.length + ":" + st.silt + ":" + st.log.length + ":" + (last ? last.t : 0);
+    if(key === wordsKey) return;
+    wordsKey = key;
+    statusEl.textContent = "Tap or drag the water to stir it. " + (last ? "Latest in the log: " + C.logLine(last) : "");
+    logEl.textContent = "";
+    st.log.slice().reverse().forEach(e => { const li = document.createElement("li"); li.textContent = C.logLine(e); logEl.appendChild(li); });
+  }
+
+  const still = () => reduced || paused;
   function stirAt(clientX, clientY){
-    const nowMs = Date.now();
-    const res = C.stir(st, nowMs, W > 0 ? clientX / W : 0, H > 0 ? clientY / H : 0, bedTopFrac());
-    for(let k = 0; k < 6; k++) settling.push({ x: clientX + (Math.random() - 0.5) * 24, y: clientY + (Math.random() - 0.5) * 16, born: nowMs });
+    const nowMs = Date.now(), r = canvas.getBoundingClientRect();
+    const x = clientX - r.left, y = clientY - r.top;
+    const res = C.stir(st, nowMs, W > 0 ? x / W : 0, WH > 0 ? y / WH : 0, bedTopFrac());
     C.save(st, storage);
-    if(reduced) render(nowMs);
+    rings.push({ x, y, age: 0 });
+    stirMotes(x, y, 0, 0, 1.3);
+    words();
+    if(still()) render();
     return res;
   }
   function togglePause(){
     paused = !paused;
-    const b = document.getElementById("btnPause");
-    if(b && "textContent" in b) b.textContent = paused ? "Resume" : "Pause";
-    if(!paused && !reduced) requestAnimationFrame(frame);
+    document.getElementById("btnPause").textContent = paused ? "Resume" : "Pause";
     return paused;
   }
   function clearResettle(){
@@ -319,168 +457,63 @@ if(typeof module !== "undefined" && module.exports){
     const nowMs = Date.now();
     C.pushLog(st, nowMs, 0, 0, "the bed was cleared — the silt starts over");
     C.visit(st, nowMs); // this visit still leaves its grain
-    speckleBucket = -1; buildSpeckle();
     C.save(st, storage);
-    if(reduced) render(nowMs);
+    seedMotes(); words(); render();
     return st;
   }
-  if(canvas.addEventListener) canvas.addEventListener("click", e => stirAt(e.clientX, e.clientY));
-  const btnPause = document.getElementById("btnPause");
-  if(btnPause && btnPause.addEventListener) btnPause.addEventListener("click", togglePause);
-  const btnClear = document.getElementById("btnClear");
-  if(btnClear && btnClear.addEventListener) btnClear.addEventListener("click", clearResettle);
-  if(typeof window !== "undefined"){
-    window.__silt = { stirAt: stirAt, togglePause: togglePause, clearResettle: clearResettle,
-      isPaused: () => paused, state: st };
+  canvas.addEventListener("click", e => stirAt(e.clientX, e.clientY));
+  function trail(e){
+    const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    const moved = finger.x >= 0, dx = moved ? x - finger.x : 0, dy = moved ? y - finger.y : 0;
+    finger.x = x; finger.y = y;
+    if(still()) return;
+    swirls.push({ x, y, age: 0, gap: !moved });
+    // a hovering mouse only nudges; a pressed finger stirs properly
+    stirMotes(x, y, dx, dy, finger.down ? 0.3 : 0.08);
   }
+  canvas.addEventListener("pointerdown", e => { finger.down = true; finger.x = -1; trail(e); });
+  canvas.addEventListener("pointermove", trail);
+  const lift = () => { finger.down = false; finger.x = -1; };
+  ["pointerup", "pointercancel", "pointerleave"].forEach(n => canvas.addEventListener(n, lift));
+  document.getElementById("btnStir").addEventListener("click", () => {
+    const r = canvas.getBoundingClientRect();
+    stirAt(r.left + W * (0.25 + Math.random()*0.5), r.top + WH * (0.35 + Math.random()*0.5));
+  });
+  document.getElementById("btnPause").addEventListener("click", togglePause);
+  document.getElementById("btnClear").addEventListener("click", clearResettle);
+  window.__silt = { stirAt, togglePause, clearResettle, isPaused: () => paused, state: st };
 
-  // older layers darker and cooler, newest warm
-  const STOPS = [[38,43,96],[94,72,160],[184,86,146],[238,130,98],[245,196,104]];
-  function STRATA(t){
-    const p = Math.min(3.999, Math.max(0, t*4)), k = Math.floor(p), f = p-k;
-    return "rgb(" + STOPS[k].map((v,j)=>Math.round(v + (STOPS[k+1][j]-v)*f)).join(",") + ")";
-  }
+  Lab.stage(canvas, ratio, (ctx, w, h) => {
+    ctxRef = ctx; W = w; H = h; WH = h * 0.78;
+    seedMotes(); render();
+  });
+  words();
 
-  function render(nowMs){
-    buildSpeckle();
-    const bedTop = bedTopFrac();
-    const bedH = H * C.bedHeightFrac(st.silt);
-
-    // water
-    const bg = ctx.createLinearGradient(0,0,0,H);
-    bg.addColorStop(0, "#1f3a6e"); bg.addColorStop(0.5, "#1a2250"); bg.addColorStop(1, "#0e1130");
-    ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
-    // shafts of light from the surface
-    for(let i=0;i<4;i++){
-      const x = W*(0.16 + i*0.24) + Math.sin(nowMs/5200 + i*2)*W*0.03;
-      const sh = ctx.createLinearGradient(0,0,0,H*0.8);
-      sh.addColorStop(0,"rgba(160,210,255,0.15)"); sh.addColorStop(1,"rgba(160,210,255,0)");
-      ctx.fillStyle = sh; ctx.beginPath();
-      ctx.moveTo(x-W*0.025,0); ctx.lineTo(x+W*0.035,0); ctx.lineTo(x-W*0.05,H*0.8); ctx.lineTo(x-W*0.17,H*0.8); ctx.fill();
-    }
-
-    // currents
-    ctx.lineWidth = 1;
-    const t = nowMs / 1000;
-    for(const s of streaks){
-      const x = ((s.x + t*s.sp) % 1.2 - 0.1) * W;
-      const y = s.y * H + Math.sin(t*0.3 + s.ph) * 6;
-      ctx.strokeStyle = "rgba(150,180,210," + s.a.toFixed(3) + ")";
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + s.len*W, y); ctx.stroke();
-    }
-
-    // cursor glow
-    if(mouse.x >= 0 && !reduced){
-      const rg = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 130);
-      rg.addColorStop(0, "rgba(190,215,240,0.055)");
-      rg.addColorStop(1, "rgba(190,215,240,0)");
-      ctx.fillStyle = rg; ctx.fillRect(mouse.x-130, mouse.y-130, 260, 260);
-    }
-
-    // the lake floor, which was there before any visit
-    function edge(x, k){
-      return Math.sin(x*0.011+1.7+k)*7 + Math.sin(x*0.027+0.4+k*2.3)*4 + Math.sin(x*0.083+2.9+k)*1.5;
-    }
-    function band(top, k, colour){
-      ctx.fillStyle = colour; ctx.beginPath(); ctx.moveTo(0,H);
-      for(let x=0;x<=W+8;x+=8) ctx.lineTo(x, top + edge(x,k));
-      ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
-    }
-    band(H - 18, 5, "#2a2450");
-    // silt bed: one layer for every 24 grains let go, oldest at the bottom
-    if(bedH > 1){
-      const layers = Math.max(1, Math.min(9, Math.ceil(st.silt / 24)));
-      for(let i=layers-1;i>=0;i--){
-        const top = H - bedH * (i+1) / layers;
-        const t = 0.18 + 0.62 * (layers < 2 ? 1 : i/(layers-1));
-        const c = STRATA(t);
-        band(top, i*0.9, c);
-        ctx.strokeStyle = "rgba(255,236,200,0.28)"; ctx.lineWidth = 1.5; ctx.beginPath();
-        for(let x=0;x<=W+8;x+=8) x ? ctx.lineTo(x, top+edge(x,i*0.9)) : ctx.moveTo(x, top+edge(x,i*0.9));
-        ctx.stroke();
-      }
-      // speckle in the layers
-      for(const d of speckle){
-        const surf = H - bedH + edge(d.x*W, (layers-1)*0.9);
-        const sy = surf + d.y * (H - surf);
-        ctx.fillStyle = "rgba(255,236,200," + (d.a * 1.4).toFixed(3) + ")";
-        ctx.beginPath(); ctx.arc(d.x*W, sy + 3, d.r, 0, 6.2832); ctx.fill();
-      }
-    }
-
-    // grains
-    const m = Math.min(W, H);
-    for(const g of st.grains){
-      const c = C.clarity(g, nowMs);
-      const p = C.grainPos(g, nowMs, bedTop);
-      const r = Math.max(5, p.r * m * (1.3 + 2.2*c));
-      const a = 0.25 + 0.75*c;
-      ctx.globalAlpha = a;
-      // a new grain sinks in from the surface
-      const k = reduced ? 1 : Math.min(1, (nowMs - g.bornMs) / 2600);
-      const gy = p.y*H * (1 - Math.pow(1-k, 3)), gx = p.x*W;
-      ctx.drawImage(sprite, gx - r*1.6, gy - r*1.6, r*3.2, r*3.2);
-      ctx.fillStyle = "#fff3d6";
-      ctx.beginPath(); ctx.arc(gx, gy, r*0.36, 0, 6.2832); ctx.fill();
-      if(k < 1){
-        ctx.globalAlpha = 1-k; ctx.strokeStyle = "#cfe6ff"; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(gx, 3, 10 + k*70, 3 + k*9, 0, 0, 6.2832); ctx.stroke();
-      }
-    }
-    ctx.globalAlpha = 1;
-
-    // settling specks
-    for(let i=settling.length-1;i>=0;i--){
-      const s = settling[i];
-      const k = (nowMs - s.born) / 2200;
-      if(k >= 1){ settling.splice(i,1); continue; }
-      const y = s.y + k*k*(bedTop*H - s.y + 8);
-      ctx.globalAlpha = 0.5*(1-k);
-      ctx.drawImage(sprite, s.x - 3, y - 3, 6, 6);
-    }
-    ctx.globalAlpha = 1;
-
-    // release log
-    ctx.font = "14px system-ui, sans-serif";
-    ctx.fillStyle = "rgba(235,240,250,0.85)";
-    ctx.shadowColor = "#0b0d20"; ctx.shadowBlur = 6;
-    ctx.textBaseline = "bottom";
-    const entries = st.log.slice(W < 600 ? -3 : -6);
-    let ly = H - Math.max(bedH, 0) - 34;
-    for(let i=entries.length-1;i>=0;i--){
-      ctx.fillText(C.logLine(entries[i]), 18, ly);
-      ly -= 19;
-    }
-
-    ctx.shadowBlur = 0;
-  }
-
-  let lastSave = 0;
-  function frame(){
-    if(paused) return; // frozen: loop stops until resume re-registers it
-    const nowMs = Date.now();
-    const released = C.tick(st, nowMs);
-    if(released.length){
-      const bedTop = bedTopFrac();
-      const m = Math.min(W, H);
-      for(const g of released.slice(0, 12)){
-        const p = C.grainPos(g, nowMs, bedTop);
-        for(let k=0;k<3;k++) settling.push({ x: p.x*W + (Math.random()-0.5)*8, y: p.y*H, born: nowMs });
-      }
-      C.save(st, storage);
-    }
-    render(nowMs);
-    if(nowMs - lastSave > 10000){ lastSave = nowMs; C.save(st, storage); }
-    if(!reduced) requestAnimationFrame(frame);
-  }
-
-  window.addEventListener("resize", resize);
+  let onScreen = true, lastSave = 0, lastTick = 0, puffed = false;
+  new IntersectionObserver(es => { onScreen = es[es.length-1].isIntersecting; }).observe(canvas);
   document.addEventListener("visibilitychange", () => { if(document.hidden) C.save(st, storage); });
   window.addEventListener("pagehide", () => C.save(st, storage));
+  if(reduced){ setInterval(() => { if(paused) return; C.tick(st, Date.now()); words(); render(); }, 2000); return; }
 
-  resize();
-  if(reduced){ still = true; render(Date.now()); setInterval(() => { if(paused) return; const n=Date.now(); C.tick(st,n); render(n); }, 2000); }
-  else requestAnimationFrame(frame);
+  Lab.loop((dt, now) => {
+    if(!onScreen || paused) return;
+    clock += dt;
+    // one gentle puff off the floor on arrival, to show the water is alive
+    if(!puffed && clock > 0.3){ puffed = true; [0.22, 0.7].forEach(f => stirMotes(W*f, surfaceAt(W*f), 6, 0, 1.5)); }
+    if(now - lastTick > 500){
+      lastTick = now;
+      const nowMs = Date.now();
+      const released = C.tick(st, nowMs);
+      if(released.length){ C.save(st, storage); }
+      words();
+      if(nowMs - lastSave > 10000){ lastSave = nowMs; C.save(st, storage); }
+    }
+    for(const r of rings) r.age += dt;
+    for(const s of swirls) s.age += dt;
+    while(swirls.length && swirls[0].age > 0.9) swirls.shift();
+    moveMotes(dt, clock);
+    render();
+  });
 })();
 </script>
 </body>
