@@ -121,7 +121,7 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
 </script>
 
 <style>
-  .stickers { display: grid; gap: clamp(1.6rem, 3vw, 2.4rem); max-width: 64rem; margin: clamp(5rem, 10vw, 9rem) auto 0; scroll-margin-top: 6rem; }
+  .stickers { display: grid; gap: clamp(1.6rem, 3vw, 2.4rem); max-width: 70rem; margin: clamp(4rem, 7vw, 6rem) auto 0; scroll-margin-top: 6rem; }
   .stickers__words { display: grid; justify-items: center; gap: 0.9rem; text-align: center; }
   .stickers__words p { max-width: 30rem; margin: 0; }
 
@@ -163,5 +163,13 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
   .stickers__steps li::before { content: counter(step); position: absolute; top: 0.1rem; left: 0; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; color: var(--sign-white); background: var(--sign-green); border-radius: 50%; font: 700 1.15rem/1 var(--font-sign); }
   .stickers__steps strong { display: block; }
   .stickers__note { margin: 0; color: var(--color-muted); font-size: 0.95rem; text-align: center; }
-  @media (min-width: 800px) { .stickers__steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* With room for both, the sheet lies beside its heading, sign and steps: one scene. */
+  @media (min-width: 900px) {
+    .stickers { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto 1fr; grid-template-areas: "sheet ." "sheet words" "sheet get" "sheet ."; column-gap: clamp(2.5rem, 5vw, 4.5rem); row-gap: 1.5rem; }
+    .stickers__sheet { grid-area: sheet; align-self: center; max-width: none; rotate: -1.2deg; }
+    .stickers__words { grid-area: words; justify-items: start; text-align: left; }
+    .stickers__get { grid-area: get; justify-items: start; }
+    .stickers__status, .stickers__note { text-align: left; }
+    .stickers__steps { margin-top: 0.4rem; }
+  }
 </style>

@@ -168,6 +168,7 @@ const clientPayload = JSON.stringify({
       <p class="label" style="font-size:0.875rem" data-vault-status aria-live="polite"></p>
     </div>
     <div class="shelf__spines" data-shelf-grid></div>
+    <button type="button" class="btn btn--white shelf__more" data-shelf-more aria-expanded="false" hidden></button>
   </div>
 
   <dialog class="card-box" data-card-lightbox aria-label="Card details">
@@ -274,6 +275,7 @@ const clientPayload = JSON.stringify({
     const stageAllBtn = root?.querySelector<HTMLButtonElement>('[data-stage-all-toggle]');
     const shelfGrid = root?.querySelector<HTMLElement>('[data-shelf-grid]');
     const searchInput = root?.querySelector<HTMLInputElement>('[data-vault-search]');
+    const moreBtn = root?.querySelector<HTMLButtonElement>('[data-shelf-more]');
     const statusEl = root?.querySelector<HTMLElement>('[data-vault-status]');
     const filterButtons = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-shelf-filter]') ?? []);
     const randomBtns = Array.from(root?.querySelectorAll<HTMLButtonElement>('[data-lightbox-random]') ?? []);
@@ -581,6 +583,22 @@ const clientPayload = JSON.stringify({
       const standing = list.map((s) => s.name).join('|');
       if (standing !== dealt) arrange();
       dealt = standing;
+      shelfGrid.classList.toggle('is-searching', Boolean(q));
+      syncMore();
+    }
+
+    /** A phone shows two planks until the sign under them is tapped. A search shows all it found. */
+    function syncMore(): void {
+      if (!moreBtn || !shelfGrid) return;
+      const open = shelfGrid.classList.contains('is-open');
+      moreBtn.hidden = shelfGrid.children.length <= 2 || shelfGrid.classList.contains('is-searching');
+      moreBtn.setAttribute('aria-expanded', String(open));
+      moreBtn.textContent = open ? 'Show two shelves' : `Show all ${books.length} on the shelf`;
+    }
+
+    function setOpenShelf(open: boolean): void {
+      shelfGrid?.classList.toggle('is-open', open);
+      syncMore();
     }
 
     const made = new Map<string, HTMLButtonElement>();
@@ -661,6 +679,7 @@ const clientPayload = JSON.stringify({
           return plank;
         })
       );
+      syncMore();
       if (focused instanceof HTMLElement && shelfGrid.contains(focused)) focused.focus({ preventScroll: true });
     }
 
@@ -908,6 +927,7 @@ const clientPayload = JSON.stringify({
     stageGrid.addEventListener('click', onSwipeClick, true);
     const onToShelf = () => {
       const book = shelfGrid.querySelector<HTMLElement>('.spine.is-selected');
+      if (book && !book.getClientRects().length) setOpenShelf(true);
       (book ?? shelfGrid).scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' });
       book?.focus({ preventScroll: true });
     };
@@ -942,6 +962,13 @@ const clientPayload = JSON.stringify({
       btn.addEventListener('click', h);
       filterHandlers.push(() => btn.removeEventListener('click', h));
     }
+
+    moreBtn?.addEventListener('click', () => {
+      const open = !shelfGrid.classList.contains('is-open');
+      setOpenShelf(open);
+      // Closing from far down the shelf: stay with the sign.
+      if (!open) moreBtn.scrollIntoView({ block: 'center' });
+    }, { signal: extras.signal });
 
     const onClose = () => lightbox?.close();
     const onDialogClose = () => {
@@ -1046,7 +1073,7 @@ const clientPayload = JSON.stringify({
 </script>
 
 <style is:global>
-  .vault { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(5rem, 10vw, 9rem); margin-top: clamp(5rem, 10vw, 9rem); }
+  .vault { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(4rem, 7vw, 6rem); margin-top: clamp(4rem, 7vw, 6rem); }
 
   /* ---- The binder on the table --------------------------------------------- */
   .binder {
@@ -1229,5 +1256,18 @@ const clientPayload = JSON.stringify({
   @media (min-width: 800px) {
     .card-box__shell { grid-template-columns: auto minmax(0, 27rem); }
     .card-box__art { width: min(38vw, 58dvh); }
+  }
+
+  .shelf__more { display: none; }
+  @media (max-width: 40rem) {
+    .shelf__spines:not(.is-open, .is-searching) .shelf__row:nth-child(n + 3) { display: none; }
+    .shelf__more:not([hidden]) { display: block; margin: 1.4rem auto 0; }
+
+    /* The open binder: its sleeves and controls sit closer together. */
+    .binder { padding: 0.6rem; }
+    .binder__bar { gap: 0.5rem; padding: 0.2rem 0.3rem 0.7rem; }
+    .binder__controls, .binder__pager { gap: 0.4rem; }
+    .binder__controls:has([data-stage-all-toggle]:not([hidden])) [data-stage-counts] { display: none; }
+    .binder__btn { padding-inline: 0.65em; }
   }
 </style>
