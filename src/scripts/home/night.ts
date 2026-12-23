@@ -67,6 +67,22 @@ export function mountNight(root: HTMLElement, signal: AbortSignal): void {
   let h = 1;
   let loft = { x: 0, y: 0 };
   let met = false;
+  let landed = false;
+  let unwink = 0;
+  /** One eye and a tongue, for a beat. */
+  const wink = () => {
+    ship.classList.add('is-wink');
+    clearTimeout(unwink);
+    unwink = window.setTimeout(() => ship.classList.remove('is-wink'), 1100);
+  };
+  (ship as HTMLButtonElement).disabled = false;
+  ship.addEventListener('click', () => {
+    ship.classList.remove('is-hop');
+    void ship.offsetWidth;
+    ship.classList.add('is-hop');
+    wink();
+  }, { signal });
+  signal.addEventListener('abort', () => clearTimeout(unwink));
 
   mountTrack(root, stage, {
     measure(width, height) {
@@ -85,6 +101,9 @@ export function mountNight(root: HTMLElement, signal: AbortSignal): void {
       ship.style.setProperty('--flame', flight.flame.toFixed(3));
       place(earth, flight.earth, EARTH / 2, EARTH / 2, p * 90 - 90);
       earth.style.visibility = p > CUES.leave[0] ? 'visible' : 'hidden';
+      const down = p >= CUES.land[1] - 0.03;
+      if (down && !landed) wink();
+      landed = down;
       stage.style.setProperty('--p', p.toFixed(4));
       for (const name of ['burst', 'away', 'leave', 'moon', 'settle'] as const) stage.style.setProperty(`--${name}`, part(p, CUES[name]).toFixed(4));
       stage.dataset.at = p < CUES.leave[0] ? 'ranch' : p < CUES.moon[1] ? 'sky' : 'moon';

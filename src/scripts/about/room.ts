@@ -180,9 +180,10 @@ function shelving(room: HTMLElement, theo: HTMLElement, calm: MediaQueryList, la
     // His shadow and grass stay behind the plank: only the cat sits on it.
     const dy = onto.top + 4 - from.bottom;
     const floor = room.querySelector<HTMLElement>('.wall__rug')!.getBoundingClientRect();
-    const drop = floor.top + floor.height * 0.45 - cup.getBoundingClientRect().bottom;
-    spill.style.translate = `${shelf.offsetWidth - 10}px ${floor.top + floor.height * 0.45 - onto.top - 12}px`;
-    const off = `${cup.offsetWidth * 0.8}px ${drop}px`;
+    const drop = floor.top + floor.height * 0.62 - cup.getBoundingClientRect().bottom;
+    // Short of Scout, with the puddle where the rim ends up.
+    spill.style.translate = `${cup.offsetLeft - 20}px ${floor.top + floor.height * 0.62 - onto.top - 12}px`;
+    const off = `4px ${drop}px`;
 
     const quick = calm.matches;
     const at = (x: number, y: number) => `${x}px ${y}px`;
@@ -196,7 +197,7 @@ function shelving(room: HTMLElement, theo: HTMLElement, calm: MediaQueryList, la
     // A look, a paw, another look, and over it goes.
     const push = Math.max(10, shelf.offsetWidth - from.width - cup.offsetWidth + 14);
     later(() => move(theo, [{ translate: at(dx, dy) }, { translate: at(dx + push * 0.6, dy), offset: 0.3 }, { translate: at(dx + push * 0.45, dy), offset: 0.6 }, { translate: at(dx + push, dy) }], 620, 'ease-in-out'), quick ? 0 : 900);
-    later(() => move(cup, [{ translate: '0 0', rotate: '0deg' }, { translate: '10px 0', rotate: '14deg', offset: 0.18 }, { translate: at(cup.offsetWidth * 0.6, drop * 0.35), rotate: '130deg', offset: 0.6 }, { translate: off, rotate: '250deg' }], 620, 'ease-in'), quick ? 0 : 1500);
+    later(() => move(cup, [{ translate: '0 0', rotate: '0deg' }, { translate: '10px 0', rotate: '14deg', offset: 0.18 }, { translate: at(14, drop * 0.35), rotate: '130deg', offset: 0.6 }, { translate: off, rotate: '250deg' }], 620, 'ease-in'), quick ? 0 : 1500);
     later(() => { playStamp(); spill.classList.add('is-wet'); }, quick ? 0 : 2100);
     // Down again, as if nothing happened.
     later(() => {
