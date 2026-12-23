@@ -1,6 +1,7 @@
 /** The tweets page: the sky, the road through the year, the day's tweets and the search. */
 import { playDialTick } from '../foley';
 import { dayAt, dayKey, dayName, dayNumber, parseDay, sameDay, today, type Day } from './calendar';
+import { mountSkyToys } from './sky-toys';
 import { mountTweetSky } from './tweet-sky';
 import { card, foundCard, yearGroups } from './slips';
 import { loadEverything, loadMonth, on, timeOf, writeTweet, yearOf, type Tweet } from './tweets';
@@ -111,7 +112,10 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
     year.append(button);
   }
 
+  let toys: ReturnType<typeof mountSkyToys> | undefined;
   const sky = mountTweetSky(root, {
+    caught: (star) => toys?.caught(star),
+    ready: () => toys?.ready(),
     day(next, settled) {
       if (!sameDay(next, day)) playDialTick(settled ? 1 : 1.6);
       if (settled) void open(next);
@@ -125,13 +129,16 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
       words.textContent = '';
       when.textContent = `${dayName(star.day)}, ${star.year}`;
       bubble.hidden = false;
+      bubble.classList.toggle('is-drag', star.finger !== undefined);
       const put = () => {
         const w = bubble.offsetWidth, room = bubble.parentElement!.clientWidth;
         const left = Math.min(room - w - 10, Math.max(10, x - w / 2));
-        const below = y < bubble.offsetHeight + 100;
+        // Over a finger the slip stands clear above the hand, not above the star.
+        const over = star.finger === undefined ? y - 24 : Math.min(y - 24, star.finger - 56);
+        const below = over - bubble.offsetHeight < 76;
         bubble.classList.toggle('is-below', below);
         bubble.style.left = `${left}px`;
-        bubble.style.top = `${below ? y + 24 : y - bubble.offsetHeight - 24}px`;
+        bubble.style.top = `${below ? Math.max(y, star.finger ?? y) + 34 : over - bubble.offsetHeight}px`;
         bubble.style.setProperty('--tail', `${Math.min(w - 22, Math.max(22, x - left))}px`);
       };
       put();
@@ -144,6 +151,8 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
       put();
     },
   }, signal);
+
+  toys = mountSkyToys(root, sky, (next, id) => { void open(next, id); }, signal);
 
   const step = (by: number) => { playDialTick(1); void open(dayAt(dayNumber(day) + by)); };
   find('day-prev').addEventListener('click', () => step(-1), { signal });
