@@ -2,13 +2,13 @@
 import { clamp, rnd } from './util.js';
 
 export function makeSound() {
-  let ac = null, out = null, noise = null, purrG = null, air = null, cricket = null, muted = false, last = {};
+  let ac = null, out = null, tail = null, noise = null, purrG = null, air = null, cricket = null, muted = false, last = {};
   const now = () => ac.currentTime;
   function start() {
     if (ac) { if (ac.state === 'suspended' && !muted) ac.resume().catch(() => {}); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try { ac = new C(); } catch { return; }
-    out = ac.createGain(); out.gain.value = muted ? 0 : 0.8; const lim = ac.createDynamicsCompressor(); out.connect(lim); lim.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = muted ? 0 : 0.8; const lim = ac.createDynamicsCompressor(); out.connect(lim); lim.connect(ac.destination); tail = ac.createGain(); tail.gain.value = muted ? 0 : 1; tail.connect(ac.destination);
     const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; noise = b;
     // Purr: a soft rumble switched on and off 25 times a second, breathing in and out.
     const src = loop(), lp = filt('lowpass', 210, 0.8), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), br = ac.createOscillator(), bg = ac.createGain(), sum = ac.createGain();
@@ -42,11 +42,16 @@ export function makeSound() {
     slide: () => hiss('bandpass', 1300, 2.5, 0.05, 0.16), clink: (v = 1) => { for (const [f, l] of [[2150, 0.3], [3390, 0.22], [5120, 0.14]]) ping(f * rnd(0.97, 1.03), 0.06 * v, l); hiss('highpass', 3000, 0.7, 0.05 * v, 0.05); }, crash: () => { S.thud(0.8); for (let i = 0; i < 4; i++) setTimeout(() => ac && S.clink(1 - i * 0.22), i * 105); },
     card: (v = 1) => { hiss('bandpass', 900, 0.8, 0.13 * v, 0.13); ping(150, 0.12 * v, 0.1, now(), 'triangle', 0.7); }, scuff: () => hiss('bandpass', 700, 0.7, 0.045, 0.2), jingle: (v = 1) => { for (let i = 0; i < 2; i++) ping(rnd(3300, 4300), 0.022 * v, 0.24, now() + i * 0.05); },
     tok: () => { ping(820, 0.16, 0.07, now(), 'sine', 0.8); hiss('bandpass', 2200, 2, 0.05, 0.04); }, swish: () => hiss('bandpass', 1500, 0.9, 0.035, 0.18), click: () => { hiss('highpass', 2500, 0.8, 0.09, 0.025); ping(1400, 0.05, 0.03); }, squeak: () => ping(1150, 0.05, 0.16, now(), 'sine', 1.7), tweet: () => { for (let i = 0; i < 5; i++) ping(rnd(3000, 3500), 0.02, 0.11, now() + i * 0.15, 'sine', 0.62); }, lick: () => hiss('bandpass', 2400, 1.2, 0.016, 0.07), tick: () => hiss('bandpass', 3600, 5, 0.012, 0.018),
+    pick: () => ping(620, 0.05, 0.09, now(), 'sine', 1.5), clack: (v = 1) => { ping(rnd(880, 1060), 0.1 * v, 0.05, now(), 'triangle', 0.7); hiss('bandpass', 2600, 1.6, 0.09 * v, 0.03); }, tap: (v = 1) => { ping(1500, 0.05 * v, 0.04, now(), 'triangle', 0.8); hiss('bandpass', 3200, 2, 0.05 * v, 0.02); }, soft: (v = 1) => { hiss('lowpass', 420, 0.6, 0.12 * v, 0.1); ping(140, 0.06 * v, 0.09, now(), 'sine', 0.7); },
+    rattle: () => { hiss('bandpass', 1100, 0.9, 0.09, 0.07); ping(rnd(500, 700), 0.05, 0.04, now(), 'triangle', 0.8); }, pop: () => { ping(300, 0.2, 0.12, now(), 'sine', 2.6); hiss('bandpass', 1800, 0.7, 0.12, 0.1); [784, 988, 1175].forEach((f, i) => ping(f, 0.04, 0.35, now() + 0.1 + i * 0.07)); }, secret: () => { S.pop(); [1319, 1568, 1976, 2637].forEach((f, i) => ping(f, 0.045, 0.7, now() + 0.35 + i * 0.1)); },
+    crunch: (v = 1) => { for (let i = 0; i < 3; i++) hiss('bandpass', rnd(1500, 3000), 1.4, 0.09 * v, 0.03, now() + i * 0.022); }, scratch: () => { for (let i = 0; i < 3; i++) hiss('bandpass', rnd(2200, 2900), 1.8, 0.05, 0.07, now() + i * 0.075); }, sneeze: () => { hiss('bandpass', 3400, 0.7, 0.16, 0.1); voice({ len: 0.16, pitch: [[0, 900], [1, 560]], open: [[0, 700, 2500], [1, 500, 1700]], peak: 0.08 }); }, needle: () => { hiss('lowpass', 700, 0.6, 0.1, 0.09); hiss('bandpass', 2400, 0.8, 0.05, 0.4, now() + 0.12); },
   };
   const play = (n, v, gap = 0.04) => { if (!ac || muted || ac.state !== 'running' || document.hidden) return; const t = now(); if (last[n] && t - last[n] < gap) return; last[n] = t; S[n](v); };
   return {
-    start, play,
-    set muted(v) { muted = v; if (out) out.gain.setTargetAtTime(v ? 0 : 0.8, now(), 0.05); }, get muted() { return muted; },
+    start, play, get ac() { return ac; },
+    /** Straight to the speakers: music goes on when the page is out of sight. */
+    get tail() { return tail; },
+    set muted(v) { muted = v; if (tail) tail.gain.setTargetAtTime(v ? 0 : 1, now(), 0.08); if (out) out.gain.setTargetAtTime(v ? 0 : 0.8, now(), 0.05); }, get muted() { return muted; },
     hush(v) { if (out) out.gain.setTargetAtTime(v || muted ? 0 : 0.8, now(), 0.2); },
     ambient(purr, night) { if (!ac) return; const t = now(); purrG.gain.setTargetAtTime(clamp(purr) * 0.62, t, 0.25); cricket.gain.setTargetAtTime(night * 0.012, t, 1); },
   };

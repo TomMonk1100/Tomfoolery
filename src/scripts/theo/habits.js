@@ -1,0 +1,100 @@
+/**
+ * Things Theo does with what is lying around: yarn, biscuits, the figures on the
+ * sill, the records and your armchair. Same rules as theo-mind.js, which lends
+ * him his legs: yield a number to wait that long, or nothing to wait one frame.
+ */
+import * as T from './three.js';
+import { clamp, pick, rnd } from './util.js';
+
+const V = (...a) => new T.Vector3(...a);
+
+export function makeHabits(h) {
+  const { cat, env, sound, yarn, treats, shelf, go, face, up, leap, down, step, facing, reach, hold, talk, slowBlink, attend } = h, you = () => h.cam.position, dt = () => h.dt();
+  const mouth = () => V(cat.head.x + Math.sin(cat.yaw) * 0.4, cat.head.y - 0.13, cat.head.z + Math.cos(cat.yaw) * 0.4);
+  const far = (p) => Math.hypot(p.x - cat.pos.x, p.z - cat.pos.z), inReach = (p) => p.x > -2.1 && p.x < 3 && p.z > -1.15 && p.z < 3.6;
+  let fed = 0, fedAt = -99;
+
+  /** After something that moves, for as long as it is worth it. */
+  function* after(p, near, s = 4) { cat.set('stand', 12); for (let k = 0; k < s && far(p) > near; k += dt()) { cat.gaze = p; cat.run = far(p) > 1.1; step(clamp(p.x, -2.1, 2.9), clamp(p.z, -1.1, 3.4), cat.run ? { run: true, v: 3.3 } : { v: 1.5 }); yield; } cat.speed = 0; cat.run = false; }
+
+  function* yarnplay() {
+    if (h.grounded()) yield 0; else yield* down(yarn.pos.x, yarn.pos.z);
+    attend(null); cat.face = { pu: 1, ef: 1 }; cat.gaze = yarn.pos; sound.play('mrrp'); let told = false; const rounds = Math.round(rnd(3, 6));
+    for (let i = 0; i < rounds; i++) {
+      while (yarn.held) { cat.gaze = yarn.pos; cat.set('crouch', 10); cat.wiggle = 0.6; yield; } cat.wiggle = 0;
+      yield* after(yarn.pos, 0.62); if (far(yarn.pos) > 0.9) continue; yield* face(facing(yarn.pos.x, yarn.pos.z)); cat.gaze = yarn.pos;
+      if (i === rounds - 1) break;
+      if (Math.random() < 0.45) { cat.set('crouch', 14); cat.wiggle = 1; yield rnd(0.4, 0.8); cat.wiggle = 0; } else yield 0.12;
+      if (far(yarn.pos) > 0.95 || yarn.held) continue;
+      const side = Math.random() < 0.5 ? 'fr' : 'fl'; reach(yarn.pos, side, 0.16); yield 0.1; reach(yarn.pos, side); const a = cat.yaw + rnd(-0.7, 0.7), v = rnd(1.8, 3.3); let x = Math.sin(a) * v, z = Math.cos(a) * v; if (yarn.pos.x + x * 0.6 > 2.9 || yarn.pos.x + x * 0.6 < -2) x *= -1; if (yarn.pos.z + z * 0.6 > 3.3 || yarn.pos.z + z * 0.6 < -1) z *= -1; yarn.push(x, z, 0.8); yield 0.1; cat.limbs = {}; if (!told) { told = true; talk('yarn'); }
+    }
+    if (far(yarn.pos) < 1 && !yarn.held) {
+      // Got it. Onto his side, all four feet, no mercy.
+      cat.set('grab', 13); cat.kick = 1; cat.gaze = null; const a = V(), b = V(), at = yarn.pos.clone(); yarn.carried = () => at; let s = 0;
+      try { yield* hold(rnd(1.8, 2.8), () => { s += dt(); a.setFromMatrixPosition(cat.bones.pawFL.matrixWorld); b.setFromMatrixPosition(cat.bones.pawFR.matrixWorld); at.lerp(a.add(b).multiplyScalar(0.5), 1 - Math.exp(-dt() * 14)); cat.kick = Math.sin(s * 3) > -0.3 ? 1 : 0; if (s % 0.3 < dt()) sound.play('scuff'); if (yarn.held) yarn.carried = null; }); } finally { yarn.carried = null; cat.kick = 0; }
+      yarn.push(Math.sin(cat.yaw) * 0.9, Math.cos(cat.yaw) * 0.9, 0.2); cat.set('flop', 9); attend(you); talk('yarnwon'); yield 2.2;
+    } else { cat.set('sit', 8); attend(you); yield 1.5; }
+  }
+
+  /** He carries it to you in his teeth. This is a very great honour. */
+  function* gift() {
+    if (!inReach(yarn.pos)) return; if (!h.grounded()) yield* down(yarn.pos.x, yarn.pos.z); attend(null); cat.gaze = yarn.pos; yield* go(yarn.pos.x, yarn.pos.z, { near: 0.5 }); if (far(yarn.pos) > 0.9) return; yield* face(facing(yarn.pos.x, yarn.pos.z));
+    cat.limbs = { ky: 0.42, kz: 0.62, kp: 20 }; cat.face = { mo: 0.6 }; yield 0.45; if (yarn.held) return; yarn.carried = mouth; sound.play('soft', 0.5); cat.limbs = { tp: 74, tc: 6 }; cat.face = { mo: 0.35, ol: 0.8, or: 0.8 };
+    try { cat.gaze = null; attend(you); yield* go(clamp(h.cam.position.x * 0.8, -1.3, 1.3), 3.5, { max: 9 }); yield* face(facing(h.cam.position.x, h.cam.position.z)); cat.set('sit', 8); yield 1; } finally { yarn.carried = null; }
+    cat.face = {}; yarn.push(Math.sin(cat.yaw) * 0.5, 0.5, 0.1); cat.limbs = {}; yield 0.5; talk('gift', true); sound.play('mrrp'); cat.tilt = 9; yield 2.4; cat.tilt = 0; yield* slowBlink(); yield 2;
+  }
+
+  function* treat() {
+    attend(null); cat.face = { pu: 1, ef: 1 }; if (treats.list[0]) cat.gaze = treats.list[0].o.position; if (cat.pose === 'sleep' || cat.pose === 'loaf') yield 0.25; let n = 0;
+    while (treats.list.length) {
+      const k = treats.list.reduce((a, b) => (far(a.o.position) < far(b.o.position) ? a : b)), p = k.o.position; cat.gaze = p; if (!h.grounded()) yield* down(p.x, p.z);
+      yield* after(p, 0.58, 5); for (let s = 0; !k.down && s < 1.2; s += dt()) yield; yield* face(facing(p.x, p.z)); if (far(p) > 0.62) yield* after(p, 0.56, 1);
+      cat.set('crouch', 10); cat.limbs = { ky: 0.3, kz: 0.64, kp: 26 }; yield 0.32; treats.eat(k); n++; fed = h.time() - fedAt > 150 ? 1 : fed + 1; fedAt = h.time(); cat.gaze = null; cat.limbs = { ky: 0.5, kz: 0.56, kp: 6 };
+      for (let i = 0; i < 4; i++) { cat.face = { mo: 0.55, ol: 0.15, or: 0.15, sm: 1 }; sound.play('crunch', 1 - i * 0.15); yield 0.13; cat.face = { mo: 0, ol: 0, or: 0, sm: 1 }; yield 0.13; }
+      cat.limbs = {}; cat.face = { pu: 0.9 }; if (n === 1 && fed < 6) talk('treat');
+    }
+    if (fed >= 6) { fed = 0; attend(you); cat.set('sit', 7); cat.face = { ol: 0.3, or: 0.3, sm: 1 }; yield 0.9; talk('full', true); cat.set('flop', 6); sound.play('thud', 0.8); yield 1.2; cat.set('belly', 6); yield 5; cat.face = {}; return; }
+    cat.set('sit', 9); attend(you); cat.lick = 1; for (let i = 0; i < 3; i++) { sound.play('lick'); yield 0.29; } cat.lick = 0;
+    cat.face = { pu: 1 }; cat.limbs = { frx: -0.14, fry: 0.74, frz: 0.5 }; yield 0.9; cat.tilt = 10; sound.play('mew'); yield 1.6; cat.tilt = 0; cat.limbs = {}; cat.face = {}; yield 1.2;
+  }
+
+  /** One of the little people is too near the edge, in his opinion. */
+  function* sill() {
+    const all = shelf.sill().filter((f) => Math.abs(f.home[0] + 0.35) < 0.75); if (!all.length) return; env.focus = 0.6; const f = pick(all), p = f.o.position; yield* up('bench'); yield* face(facing(p.x, p.z)); cat.set('sit', 9); attend(null); cat.gaze = p; cat.face = { pu: 0.3 }; yield 1.1; attend(you); yield 1; talk('sill', true); attend(null); cat.gaze = p; yield 0.7;
+    const at = V(); for (let i = 0; i < 2 && f.state === 'home'; i++) { at.copy(p); at.y += f.tall * 0.6; at.z += 0.05; reach(at, 'fr', 0.08); yield 0.2; reach(at, 'fr'); shelf.nudge(f, 0.02); sound.play('clack', 0.25); yield 0.14; cat.limbs = {}; attend(you); yield 0.9; attend(null); cat.gaze = p; yield 0.3; }
+    if (f.state === 'home') { at.copy(p); at.y += f.tall * 0.6; at.z -= 0.02; reach(at, 'fr', 0.05); yield 0.16; shelf.knock(f, clamp((p.x - cat.pos.x) * 2, -0.6, 0.6) || 0.4); yield 0.2; cat.limbs = {}; }
+    cat.face = { pu: 1, ef: 1 }; yield 1.1; attend(you); cat.face = { ol: 0.5, or: 0.5 }; h.smug(); talk('sillafter', true); yield 2.6; cat.face = {};
+  }
+
+  /** Nodding along by the record player, very nearly in time. */
+  function* vibe() {
+    if (!env.music.on) return; yield* go(-0.92, -0.5); yield* face(facing(h.cam.position.x, h.cam.position.z) - 0.3); cat.set('sit', 8); attend(null); cat.gaze = null; yield 0.8; talk('music'); const loafs = Math.random() < 0.4; if (loafs) cat.set('loaf', 6);
+    yield* hold(rnd(14, 26), (k, s) => { if (!env.music.on) return; const b = env.music.beat, bob = Math.exp(-b * 4.5) - 0.25, slow = Math.sin((s * Math.PI * env.music.tempo) / 120); cat.limbs = { kp: bob * 11, kr: slow * 7, wa: 20, ws: (env.music.tempo / 60) * Math.PI, my: bob * -0.012 }; cat.face = { ol: 0.18, or: 0.18, sm: 1 }; cat.lean.x = slow * 0.018; });
+    cat.lean.set(0, 0, 0); cat.limbs = {}; cat.face = {}; attend(you); yield env.music.on ? 1 : 2;
+  }
+
+  /** The armchair had it coming. */
+  function* scratch() {
+    yield* go(1.42, -0.62); yield* face(facing(1.86, -1.05)); attend(null); cat.gaze = V(1.86, 0.9, -1.05); cat.set('rear', 9); cat.face = { ol: 0.5, or: 0.5, ef: 0.4 }; yield 0.4; talk('scratch'); let was = -1;
+    yield* hold(3, (k, s) => { const p = Math.sin(s * 11), q = Math.floor(s * 3.5); cat.limbs = { flx: 0.12, fly: 0.98 + p * 0.14, flz: 0.5, frx: -0.12, fry: 0.98 - p * 0.14, frz: 0.5 }; if (q !== was) { was = q; sound.play('scratch'); } });
+    cat.limbs = {}; cat.set('stand', 10); yield 0.35; attend(you); cat.face = { pu: 1 }; yield 1.7; cat.set('sit', 8); cat.face = {}; attend(null); cat.gaze = V(-2, 3.4, 2); yield 2.4; attend(you); yield 1;
+  }
+  function* biscuits() { yield* up(pick(['chair', 'chair', 'bench'])); yield* face(h.home()); cat.set('loaf', 6); attend(null); cat.gaze = null; yield 0.9; talk('biscuits'); cat.knead = 1.5; cat.face = { ol: 0.1, or: 0.1, sm: 1 }; yield* hold(rnd(7, 12), () => { h.purr(); }); cat.knead = 0; cat.face = {}; attend(you); yield* slowBlink(); yield rnd(2, 5); }
+  function* itch() { if (h.grounded()) yield* go(rnd(-1.2, 1.5), rnd(0.7, 1.9)); yield* face(rnd(-0.6, 0.6)); cat.set('sit', 8); attend(null); cat.gaze = null; yield 0.7; for (let i = 0; i < 2; i++) { cat.tilt = -20; cat.face = { ol: 0, or: 0.2, sm: 1, er: 0.6 }; yield* hold(1.2, (k, s) => { const w = Math.sin(s * 40); cat.limbs = { lrx: -0.27, lry: 0.72 + w * 0.05, lrz: 0.2 + w * 0.04, kp: 10, kw: -10 }; if (s % 0.14 < dt()) sound.play('scuff'); }); cat.limbs = {}; cat.tilt = 0; cat.face = { pu: 0.8 }; yield 0.7; } attend(you); cat.face = {}; yield 1.6; }
+  function* sneeze() { if (h.grounded()) yield* go(rnd(-1.2, 1.4), rnd(0.8, 1.9)); yield* face(facing(h.cam.position.x, h.cam.position.z)); cat.set('sit', 8); attend(you); yield 1; attend(null); for (let i = 0; i < 2; i++) { cat.face = { ol: 0.3, or: 0.3, mo: 0.3 + i * 0.3 }; cat.limbs = { kp: -8 - i * 9 }; yield 0.42; } cat.face = { ol: 0, or: 0, sm: -1 }; cat.limbs = { kp: 30, kz: 0.3 }; cat.puff = 0.5; sound.play('sneeze'); yield 0.22; cat.limbs = {}; cat.puff = 0; cat.face = { pu: 1 }; attend(you); yield 1.2; talk('sneeze'); yield 2; cat.face = {}; }
+
+  /** You are holding something. What is it. Can he eat it. */
+  function* peek() {
+    const at = () => shelf.held?.o.position ?? shelf.opening?.b.o.position ?? h.cam.position; attend(at); cat.face = { pu: 1, ef: 0.5 }; yield 0.5; if (h.grounded()) { yield* go(clamp(h.cam.position.x * 0.8 + rnd(-0.4, 0.4), -1.3, 1.3), 2.5, { v: 1.5 }); yield* face(facing(h.cam.position.x, h.cam.position.z)); } attend(at); cat.set('sit', 8); yield 0.7; talk('figure'); let side = 1;
+    while (shelf.held || shelf.opening) { cat.tilt = 12 * side; side *= -1; for (let s = 0; s < 1.7 && (shelf.held || shelf.opening); s += dt()) yield; if (Math.random() < 0.3) { cat.set('rear', 8); cat.limbs = { frx: -0.1, fry: 1.3, frz: 0.5 }; for (let s = 0; s < 1.1 && shelf.held; s += dt()) yield; cat.limbs = {}; cat.set('sit', 8); } }
+    cat.tilt = 0; cat.face = {}; attend(you); yield 1.4;
+  }
+  const calm = () => !env.still;
+  return {
+    yarnplay, treat, peek,
+    acts: {
+      yarn: { w: () => (inReach(yarn.pos) && !yarn.held && calm() ? 1.7 : 0), f: yarnplay }, gift: { w: () => (inReach(yarn.pos) && !yarn.held ? 0.9 : 0), f: gift }, sill: { w: () => (shelf.sill().length > 2 && !shelf.downed().length ? 1.5 : 0), f: sill }, vibe: { w: () => (env.music.on ? 2.4 : 0), f: vibe },
+      scratch: { w: 1.1, f: scratch }, biscuits: { w: 1.1, f: biscuits }, itch: { w: 0.8, f: itch }, sneeze: { w: 0.4, f: sneeze },
+    },
+  };
+}

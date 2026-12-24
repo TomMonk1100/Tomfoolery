@@ -1,0 +1,80 @@
+/**
+ * Three records nobody pressed. Every note is made on the spot, so it never quite
+ * repeats and belongs to the room: soft electric piano, a sleepy bass, drums that
+ * drag a little, a tune that keeps coming back, and dust on the needle.
+ */
+import { seeded } from './util.js';
+
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+/** Chords are the left hand, `root` is the bass. Tunes only use `scale`. Numbers are piano keys: 60 is middle C. */
+export const RECORDS = [
+  { name: 'Porch light', bpm: 74, seed: 5, scale: [63, 65, 67, 70, 72, 75, 77, 79], bars: [[41, [56, 60, 63, 67]], [46, [56, 60, 62, 67]], [39, [55, 58, 62, 65]], [36, [55, 58, 60, 63]]] },
+  { name: 'Slow pour', bpm: 66, seed: 12, scale: [60, 62, 64, 67, 69, 72, 74, 76], bars: [[38, [53, 57, 60, 64]], [43, [53, 57, 59, 64]], [36, [52, 55, 59, 62]], [45, [55, 59, 60, 64]]] },
+  { name: 'Water tower', bpm: 80, seed: 31, scale: [64, 67, 69, 71, 74, 76, 79, 81], bars: [[45, [55, 59, 60, 64]], [41, [52, 55, 57, 60]], [38, [53, 57, 60, 64]], [40, [54, 57, 59, 62]]] },
+];
+
+/** Plays into `out`. `ac` can be a real one or, for listening tests, an offline one. */
+export function makeBand(ac, out) {
+  const n = ac.sampleRate, noise = ac.createBuffer(1, n * 2, n), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, filt = (type, f, q, to) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; if (to) x.connect(to); return x; };
+  // Everything goes through an old speaker, and ducks a little under the kick.
+  const master = gain(1), tone = filt('lowpass', 6800, 0.3), low = filt('highpass', 38, 0.5), warm = ac.createWaveShaper(); { const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = (i / 511.5 - 1) * 1.5; c[i] = Math.tanh(x) / 1.5; } warm.curve = c; }
+  master.connect(warm); warm.connect(tone); tone.connect(low); low.connect(out);
+  const duck = gain(1, master);
+  // A small room made of fading noise.
+  const verb = ac.createConvolver(); { const len = Math.floor(n * 1.7), b = ac.createBuffer(2, len, n); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = 0; i < len; i++) { y += ((Math.random() * 2 - 1) - y) * 0.3; d[i] = y * Math.exp((-i / n) * 3.6); } } verb.buffer = b; } const wet = gain(0.5, duck); verb.connect(wet); const send = gain(0.3, verb);
+  // Keys drift in pitch like a tape that has been left in a car.
+  const keys = gain(1, duck), keysLow = filt('lowpass', 2600, 0.4, keys), wow = ac.createOscillator(), wowG = gain(5); wow.frequency.value = 0.37; wow.connect(wowG); wow.start(); const flut = ac.createOscillator(), flutG = gain(1.6); flut.frequency.value = 5.1; flut.connect(flutG); flut.start(); keysLow.connect(send);
+  const tune = gain(1.45, duck), tuneSend = gain(0.55, verb); tune.connect(tuneSend);
+  // Dust: a quiet hiss, and a pop now and then.
+  { const len = n * 6, b = ac.createBuffer(1, len, n), d = b.getChannelData(0); let y = 0; for (let i = 0; i < len; i++) { y += ((Math.random() * 2 - 1) - y) * 0.5; d[i] = y * 0.018; } for (let k = 0; k < 46; k++) { const at = Math.floor(Math.random() * (len - 90)), a = 0.05 + Math.random() ** 4 * 0.42; for (let i = 0; i < 70; i++) d[at + i] += a * Math.exp(-i / 7) * (Math.random() * 2 - 1); } const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const g = gain(0.3, master); s.connect(filt('bandpass', 2600, 0.3, g)); s.start(); }
+
+  const ramp = (p, t, a, peak, len) => { p.setValueAtTime(0.0001, t); p.linearRampToValueAtTime(peak, t + a); p.setTargetAtTime(0.0001, t + a, len / 3.2); };
+  /** One electric piano note: a sine with a second one leaning on it, and a tiny bell at the front. */
+  function key(note, t, len, vel, to = keysLow) {
+    const f = hz(note), o = ac.createOscillator(), m = ac.createOscillator(), b = ac.createOscillator(), mg = ac.createGain(), bg = ac.createGain(), g = ac.createGain(), stop = t + len + 1.4;
+    o.frequency.value = f; m.frequency.value = f; b.frequency.value = f * 7.02; mg.gain.setValueAtTime(f * (0.5 + vel * 1.1), t); mg.gain.setTargetAtTime(f * 0.42, t, 0.4); bg.gain.setValueAtTime(f * vel * 0.5, t); bg.gain.setTargetAtTime(0, t, 0.05);
+    m.connect(mg); mg.connect(o.frequency); b.connect(bg); bg.connect(o.frequency); for (const x of [o, m]) { wowG.connect(x.detune); flutG.connect(x.detune); }
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.23, t + 0.008); g.gain.setTargetAtTime(vel * 0.12, t + 0.01, 0.5); g.gain.setTargetAtTime(0.0001, t + len, 0.16); o.connect(g); g.connect(to); for (const x of [o, m, b]) { x.start(t); x.stop(stop); } o.onended = () => { g.disconnect(); wowG.disconnect(o.detune); flutG.disconnect(o.detune); wowG.disconnect(m.detune); flutG.disconnect(m.detune); };
+  }
+  function bass(note, t, len, vel) { const o = ac.createOscillator(), h = ac.createOscillator(), g = ac.createGain(), hg = gain(0.34); o.frequency.value = hz(note); h.type = 'triangle'; h.frequency.value = hz(note) * 2; o.connect(g); h.connect(hg); hg.connect(g); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.17, t + 0.02); g.gain.setTargetAtTime(vel * 0.105, t + 0.03, 0.3); g.gain.setTargetAtTime(0.0001, t + len, 0.07); g.connect(duck); o.start(t); h.start(t); o.stop(t + len + 0.6); h.stop(t + len + 0.6); }
+  function hiss(t, type, f, q, vel, len, to = master) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = noise; ramp(g.gain, t, 0.002, vel, len); s.connect(filt(type, f, q, g)); g.connect(to); s.start(t, Math.random() * 1.5, len * 2 + 0.05); }
+  function kick(t, vel) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(47, t + 0.09); ramp(g.gain, t, 0.004, vel * 0.5, 0.26); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6); hiss(t, 'lowpass', 900, 0.4, vel * 0.09, 0.02); duck.gain.setTargetAtTime(0.7, t, 0.012); duck.gain.setTargetAtTime(1, t + 0.07, 0.12); }
+  function snare(t, vel) { hiss(t, 'bandpass', 1750, 0.6, vel * 0.5, 0.15); hiss(t, 'highpass', 4200, 0.4, vel * 0.13, 0.1); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(215, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08); ramp(g.gain, t, 0.002, vel * 0.16, 0.09); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.3); }
+  const hat = (t, vel, open) => hiss(t, 'highpass', 7600, 0.5, vel * 0.17, open ? 0.13 : 0.035);
+
+  // ---- the tune: a short phrase, said again, changed, then said again
+  const phrase = (rec, seed) => { const r = seeded(seed * 7919 + 13), out = []; let at = Math.floor(r() * 3) + 2; for (let s = r() < 0.5 ? 0 : 2; s < 14; s += [2, 2, 3, 4, 6][Math.floor(r() * 5)]) { at = Math.max(0, Math.min(rec.scale.length - 1, at + [-2, -1, -1, 1, 1, 2][Math.floor(r() * 6)])); out.push([s, at, 1 + Math.floor(r() * 4)]); if (r() < 0.2) s += 2; } return out; };
+
+  /** Write one bar down, `bar` bars into the record. Returns how long it lasts. */
+  function play(rec, bar, t0) {
+    const beat = 60 / rec.bpm, six = beat / 4, r = seeded(rec.seed * 131 + bar * 977 + 7), at = (s) => t0 + s * six + (s % 2 ? six * 0.24 : 0) + (r() - 0.3) * 0.009, part = Math.floor(bar / 8) % 6, k = bar % 8, [root, chord] = rec.bars[bar % 4];
+    // How full it is changes every eight bars, and it breathes out now and then.
+    const drums = bar >= 4 && part !== 3, deep = bar >= 4, sing = [1, 2, 4].includes(part), last = k === 7;
+    chord.forEach((n, i) => key(n, at(0) + i * 0.018, beat * 2.3, 0.5 + r() * 0.12)); const push = r() < 0.6 ? 10 : 8; chord.forEach((n, i) => { if (i || r() < 0.4) key(n, at(push) + i * 0.012, beat * (r() < 0.5 ? 0.8 : 1.3), 0.34 + r() * 0.1); });
+    if (r() < 0.35) key(chord[3] + 12, at(14), beat * 0.5, 0.2);
+    if (deep) { bass(root, at(0), beat * 1.4, 0.95); if (r() < 0.75) bass(root + (r() < 0.5 ? 7 : 12), at(7), beat * 0.4, 0.6); bass(r() < 0.6 ? root : root + 7, at(10), beat * 0.9, 0.8); if (last) bass(root + 5, at(14), beat * 0.4, 0.6); }
+    if (drums) {
+      kick(at(0), 1); if (r() < 0.55) kick(at(7), 0.55); kick(at(10), 0.85); if (last && r() < 0.6) kick(at(13), 0.5); snare(at(4) + 0.012, 0.9); snare(at(12) + 0.014, 1); if (r() < 0.3) snare(at(15), 0.25);
+      for (let s = 0; s < 16; s += 2) hat(at(s), s % 4 ? 0.8 : 0.5, s === 14 && k === 3); if (r() < 0.5) hat(at(5 + 2 * Math.floor(r() * 5)), 0.4);
+    } else if (deep) for (let s = 0; s < 16; s += 4) hat(at(s), 0.5);
+    if (sing && k !== 3 && k !== 7) { const v = phrase(rec, rec.seed + (k === 5 || k === 6 ? 40 + part : k % 2)); for (const [s, i, len] of v) if (!(k > 3 && r() < 0.14)) key(rec.scale[i], at(s) + 0.012, six * len * 1.2, 0.34 + r() * 0.14, tune); }
+    return beat * 4;
+  }
+  return { play, master };
+}
+
+export function makeMusic(sound) {
+  let band = null, out = null, on = false, side = 0, bar = 0, next = 0, timer = 0, began = 0;
+  /** Bars are written a little ahead of time: further ahead in a hidden tab, where timers run slow. */
+  function write() { const ac = sound.ac, ahead = document.hidden ? 4.5 : 1.4; if (!on || !ac) return; if (next < ac.currentTime) next = ac.currentTime + 0.08; while (next < ac.currentTime + ahead) { if (bar % 4 === 0) began = next; next += band.play(RECORDS[side], bar++, next); } }
+  return {
+    get on() { return on; }, get side() { return side; }, get name() { return RECORDS[side].name; },
+    start() { sound.start(); const ac = sound.ac; if (!ac || on) return; if (!band) { out = ac.createGain(); out.gain.value = 0; out.connect(sound.tail); band = makeBand(ac, out); } on = true; next = ac.currentTime + 0.5; bar = 0; out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0.5, ac.currentTime, 0.4); clearInterval(timer); timer = setInterval(write, 250); write(); },
+    stop() { on = false; clearInterval(timer); if (out) { out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0, sound.ac.currentTime, 0.18); } },
+    /** Turn the record over, or put on the next one. The old one is lifted off first. */
+    flip() { side = (side + 1) % RECORDS.length; if (on) { const ac = sound.ac; band.master.gain.cancelScheduledValues(0); band.master.gain.setTargetAtTime(0, ac.currentTime, 0.05); const old = band; setTimeout(() => old.master.disconnect(), 4000); band = makeBand(ac, out); bar = 0; next = ac.currentTime + 0.9; write(); } return RECORDS[side].name; },
+    /** Where in the beat we are, 0 to 1, for anybody nodding along. */
+    get beat() { return on && sound.ac ? (((sound.ac.currentTime - began) * RECORDS[side].bpm) / 60 + 400) % 1 : 0; }, get tempo() { return RECORDS[side].bpm; },
+  };
+}

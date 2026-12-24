@@ -31,16 +31,21 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <div id="wait">He’s coming…</div>
 <canvas id="room" role="img" aria-label="A cozy upstairs room with a black cat named Theo. Move your hand over him to pet him."></canvas>
 <button id="pet" type="button">Pet Theo</button>
+<button id="look" class="keys" type="button">Pick something up from the shelf</button>
+<button id="open" class="keys" type="button">Open a blind box</button>
 <div id="say" role="status"></div>
 <div id="note" role="status"></div>
 <button id="string" class="prop" type="button" aria-pressed="false"><span>string</span></button>
+<button id="treat" class="prop" type="button"><span>treat</span></button>
 <button id="box" class="prop" type="button"><span>box</span></button>
 <button id="sound" type="button" aria-pressed="true"><span>sound on</span></button>
+<button id="music" type="button" aria-pressed="true"><span>music on</span></button>
 <button id="brain" type="button" aria-pressed="false"><span></span></button>
 <button id="idea" type="button" hidden><span>any ideas?</span></button>
 <button id="mind" type="button" hidden aria-expanded="false" aria-controls="inside"><span>see him think</span></button>
 <a id="home" href="/"><span>go back outside</span></a>
 <div id="scrap"><ol id="plan" aria-label="What Theo is planning"></ol><div id="rate" role="group" aria-label="What did you think of that idea?"><button id="yes" type="button">good idea</button><button id="no" type="button">bad idea</button></div></div>
+<div id="tag" role="status"><p id="tag-name"></p><p id="tag-note"></p><div><button id="next-one" type="button">next one</button><button id="put-back" type="button">put it back</button></div></div>
 <div id="sorry" hidden>Theo needs WebGL to exist, and this browser has it switched off.</div>
 </main>
 <aside id="inside" aria-label="Inside Theo’s head" hidden>
@@ -71,7 +76,7 @@ body{font:500 17px/1.25 "Shantell Sans Variable","Comic Sans MS",cursive;color:v
 #say.on,#note.on{opacity:1}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 .prop{position:absolute;bottom:0;transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:max(10px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
-.prop span,#sound span,#brain span,#idea span,#mind span,#home span{background:var(--paper);padding:3px 11px 4px;border-radius:3px 8px 4px 7px;box-shadow:0 2px 0 rgba(60,30,50,.3);font-size:15px;white-space:nowrap}
+.prop span,#sound span,#brain span,#idea span,#mind span,#home span,#music span{background:var(--paper);padding:3px 11px 4px;border-radius:3px 8px 4px 7px;box-shadow:0 2px 0 rgba(60,30,50,.3);font-size:15px;white-space:nowrap}
 .prop span{rotate:-2deg}#box span{rotate:1.5deg}
 #sound{position:absolute;top:4px;right:4px;min-width:44px;min-height:44px;padding:8px;opacity:.62;transition:opacity .2s}#sound:hover,#sound:focus-visible{opacity:1}#sound span{font-size:14px;display:block}
 :focus-visible{outline:3px solid #ffd56a;outline-offset:-4px}
@@ -80,13 +85,20 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #scrap{position:absolute;left:50%;bottom:16px;translate:-50% 0;width:max-content;max-width:min(56cqw,640px);background:var(--paper);border-radius:3px 9px 4px 8px;box-shadow:0 3px 0 rgba(60,30,50,.28),0 8px 18px rgba(30,10,30,.2);rotate:-.4deg;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}#scrap.on{opacity:.97;visibility:visible;transition:opacity .35s}
 #plan{margin:0;padding:9px 18px 2px;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:1px 7px;font-size:14px;line-height:1.4}.quiet #plan{display:none}#plan li+li::before{content:'›';margin-right:7px;opacity:.5;font-weight:500;display:inline-block;text-decoration:none}#plan .done{opacity:.45;text-decoration:line-through}#plan .now{font-weight:700}
 #rate{display:flex;justify-content:center;gap:4px;padding:0 6px}#rate[hidden]{display:none}#rate button{min-height:44px;padding:0 14px;font-size:15px;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:#e0a24a}#rate #no{text-decoration-color:#a58fb0}@media(hover:hover){#rate button:hover{background:rgba(224,162,74,.2)}}#rate button:disabled{opacity:.35;cursor:default}#rate .picked:disabled{opacity:1}#rate button:focus-visible{outline-color:#8a4a1c}
-@container(max-width:640px){#scrap{bottom:88px;max-width:92cqw}#plan{font-size:14px}}
+@container(max-width:640px){#scrap{bottom:104px;max-width:92cqw}#plan{font-size:14px}}
 #say.dream{background:#d9e2ff;color:#37406b;border-radius:22px;padding:9px 20px 10px;font-weight:500}
 #say.dream::before,#say.dream::after{content:'';position:absolute;background:inherit;border-radius:50%;left:46%;bottom:-13px;width:11px;height:11px}#say.dream::after{left:42%;bottom:-23px;width:7px;height:7px}
-#pet{position:fixed;left:8px;top:-60px;background:var(--paper);padding:12px 16px;border-radius:8px}#pet:focus{top:8px}
+#pet,.keys{position:fixed;left:8px;top:-60px;background:var(--paper);padding:12px 16px;border-radius:8px}#pet:focus,.keys:focus{top:8px}
 #sorry{position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#2a2340;color:#ffe9cf}#sorry:not([hidden]){display:grid}
 #mind{position:absolute;top:74px;left:4px;min-width:44px;min-height:44px;padding:8px}#mind span{font-size:15px;display:block;rotate:.8deg}
-#home{position:absolute;top:38px;right:4px;min-width:44px;min-height:44px;padding:8px;color:inherit;text-decoration:none;opacity:.62;transition:opacity .2s}#home span{font-size:14px;display:block}#home:hover,#home:focus-visible{opacity:1}
+#home{position:absolute;top:4px;right:92px;min-width:44px;min-height:44px;padding:8px;color:inherit;text-decoration:none;opacity:.62;transition:opacity .2s}#home span{font-size:14px;display:block}#home:hover,#home:focus-visible{opacity:1}
+#music{position:absolute;top:4px;right:232px;min-width:44px;min-height:44px;padding:8px;opacity:.62;transition:opacity .2s}#music span{font-size:14px;display:block}#music:hover,#music:focus-visible{opacity:1}
+#treat span{rotate:1deg}
+/* The card that comes with a figure. */
+#tag{position:absolute;left:50%;bottom:22px;translate:-50% 0;width:max-content;max-width:min(92cqw,24em);padding:11px 22px 3px;text-align:center;background:var(--paper);border-radius:3px 9px 4px 8px;box-shadow:0 3px 0 rgba(60,30,50,.28),0 8px 18px rgba(30,10,30,.2);rotate:.5deg;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}#tag.on{opacity:1;visibility:visible;transition:opacity .25s}
+#tag p{margin:0;text-wrap:balance}#tag-name{font-size:20px;font-weight:700}#tag-note{font-size:16px;margin-top:2px!important}
+#tag button{min-height:44px;padding:0 12px;font-size:15px;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:#e0a24a}#tag button:focus-visible{outline-color:#8a4a1c}
+#stage:has(#tag.on) #scrap{visibility:hidden}
 /* Inside his head: a sheet of paper beside the room, or under it on a phone. */
 #inside{position:absolute;inset:0 0 0 auto;width:min(400px,42vw);display:flex;flex-direction:column;background:var(--paper);box-shadow:0 0 24px rgba(20,8,30,.45);-webkit-user-select:text;user-select:text;font-size:15px;line-height:1.4}#inside[hidden]{display:none}
 .looking #stage{right:min(400px,42vw)}
@@ -101,4 +113,5 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #inside footer{padding:2px 6px 6px 18px;display:flex;align-items:center;gap:8px;border-top:2px solid rgba(58,44,60,.12);font-size:14px;line-height:1.3}#inside footer p{flex:1;margin:0}
 @media(max-width:760px){.looking #plan{display:none}#inside{inset:auto 0 0;width:auto;height:48dvh}.looking #stage{right:0;bottom:48dvh}#inside #now{padding-bottom:6px}#word{padding:4px 10px}#next{min-height:0;height:66px;overflow:hidden}#inside footer p{display:none}#inside footer{justify-content:flex-end}}
 .only-heard{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container(max-width:640px){#tag{bottom:104px}#home{top:38px;right:4px}#music{top:72px;right:4px}}
 </style>

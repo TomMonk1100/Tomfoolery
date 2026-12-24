@@ -15,7 +15,7 @@ export const PERCH = {
 export const MUG_HOME = [-2.62, 0.98, 0.34];
 /** Where he may walk, and what is in the way: x, z, radius. */
 export const FLOOR = { x: [-2.2, 3.0], z: [-1.1, 2.5] };
-export const BLOCKS = [[2.75, -1.1, 1.05], [3.3, 0.9, 0.55]];
+export const BLOCKS = [[2.75, -1.1, 1.05], [3.3, 0.9, 0.55], [-1.78, -1.36, 0.42]];
 
 export function softRamp() {
   const n = 64, a = new Uint8Array(n);
@@ -140,13 +140,15 @@ export function buildRoom(ramp, now) {
   const bulb = add(new T.SphereGeometry(0.09, 14, 10), new T.MeshBasicMaterial({ color: 0xffe0a0 }), 0, 2.36, 0, { to: lamp, cast: false });
 
   // ---- shelf, clock, pictures
-  box(1.75, 0.07, 0.36, M.oak, 2.55, 2.62, back + 0.2); for (const x of [1.95, 3.15]) box(0.06, 0.22, 0.24, M.oak, x, 2.48, back + 0.14);
-  { let x = 1.86; for (let i = 0; i < 8; i++) { const w = 0.055 + r() * 0.06, h = 0.32 + r() * 0.14; box(w, h, 0.24, mat(bookC[i % 6]), x + w / 2, 2.655 + h / 2, back + 0.2, { rad: 0.012, r: [0, 0, i === 7 ? -0.16 : 0] }); x += w + 0.006; } }
+  box(1.85, 0.07, 0.36, M.oak, 2.6, 2.62, back + 0.2); for (const x of [1.95, 3.15]) box(0.06, 0.22, 0.24, M.oak, x, 2.48, back + 0.14);
+  { let x = 1.86; for (let i = 0; i < 3; i++) { const w = 0.05 + r() * 0.03, h = 0.32 + r() * 0.1; box(w, h, 0.24, mat(bookC[i % 6]), x + w / 2, 2.655 + h / 2, back + 0.2, { rad: 0.012 }); x += w + 0.006; } }
+  // A second shelf, higher up, for my drawings.
+  box(1.6, 0.05, 0.3, M.oak, 3.16, 3.197, back + 0.17); for (const x of [2.6, 3.72]) box(0.05, 0.16, 0.2, M.oak, x, 3.1, back + 0.12);
   const pot = (x, y, z, s, c, to) => { add(new T.LatheGeometry([[0, 0], [0.12, 0], [0.16, 0.2], [0.18, 0.21], [0.18, 0.26], [0.15, 0.26], [0.14, 0.22], [0, 0.22]].map(([a, b]) => new T.Vector2(a, b)), 26), mat(c), x, y, z, { s, to }); };
   const leafG = (() => { const q = new T.PlaneGeometry(0.16, 0.3, 4, 8), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getY(i) / 0.3 + 0.5, u = p.getX(i) / 0.08; p.setXYZ(i, u * 0.09 * Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.08)) ** 0.8, v * 0.3, Math.abs(u) * 0.025 - v * v * 0.08); } q.computeVertexNormals(); return q; })();
   const leafD = mat(0x6aa355, null, { side: T.DoubleSide }), leafE = mat(0x4a8a50, null, { side: T.DoubleSide });
   // Trailing plant on the shelf.
-  pot(3.18, 2.655, back + 0.21, 0.95, 0xd98a5a); for (let i = 0; i < 34; i++) { const a = r() * TAU, k = i / 34, trail = i > 14; add(leafG, i % 2 ? leafD : leafE, 3.18 + (trail ? 0.12 + Math.sin(i * 2) * 0.09 : Math.cos(a) * 0.1), trail ? 2.86 - (k - 0.4) * 1.5 : 2.88 + r() * 0.08, back + 0.24 + (trail ? 0.12 + r() * 0.05 : Math.sin(a) * 0.09), { r: [trail ? 2.3 + r() * 0.5 : 0.9 * Math.sin(a), trail ? r() * 2 - 1 : a, trail ? r() - 0.5 : 0], s: 0.52 + r() * 0.2 }); }
+  pot(3.32, 2.655, back + 0.21, 0.95, 0xd98a5a); for (let i = 0; i < 34; i++) { const a = r() * TAU, k = i / 34, trail = i > 14; add(leafG, i % 2 ? leafD : leafE, 3.32 + (trail ? 0.12 + Math.sin(i * 2) * 0.09 : Math.cos(a) * 0.1), trail ? 2.86 - (k - 0.4) * 1.5 : 2.88 + r() * 0.08, back + 0.24 + (trail ? 0.12 + r() * 0.05 : Math.sin(a) * 0.09), { r: [trail ? 2.3 + r() * 0.5 : 0.9 * Math.sin(a), trail ? r() * 2 - 1 : a, trail ? r() - 0.5 : 0], s: 0.52 + r() * 0.2 }); }
 
   const clock = new T.Group(); clock.position.set(1.93, 3.42, back + 0.05); g.add(clock);
   cyl(0.36, 0.36, 0.09, M.oak, 0, 0, 0, { to: clock, r: [Math.PI / 2, 0, 0], seg: 40 });
@@ -183,7 +185,7 @@ export function buildRoom(ramp, now) {
   // Somebody small who glows in the dark, somewhere different every day.
   const glowM = new T.MeshToonMaterial({ color: 0xdff0cf, gradientMap: ramp, emissive: 0x7dff9a, emissiveIntensity: 0 });
   const glow = new T.Group(); g.add(glow);
-  { const day = Math.floor(now.valueOf() / 86400000), spots = [[2.92, 2.655, back + 0.3, 0.2], [-1.05, 0.69, back + 0.92, 0.3], [-2.95, 0.98, 0.86, 0.9], [1.42, 0, -2.32, -0.2], [3.35, 0, -0.1, -0.7]], s = spots[day % spots.length]; glow.position.set(s[0], s[1], s[2]); glow.rotation.y = s[3]; const q = { to: glow }; add(new T.CapsuleGeometry(0.052, 0.07, 6, 14), glowM, 0, 0.085, 0, q); add(new T.SphereGeometry(0.075, 20, 16), glowM, 0, 0.21, 0, { ...q, s: [1, 0.95, 0.95] }); for (const e of [-1, 1]) { add(new T.CapsuleGeometry(0.018, 0.05, 4, 8), glowM, e * 0.058, 0.115, 0.03, { ...q, r: [-0.9, 0, e * 0.4] }); add(new T.SphereGeometry(0.009, 8, 6), M.ink, e * 0.026, 0.215, 0.069, { ...q, cast: false }); } }
+  { const day = Math.floor(now.valueOf() / 86400000), spots = [[2.92, 2.655, back + 0.3, 0.2], [-1.05, 0.69, back + 0.92, 0.3], [-2.95, 0.98, 0.86, 0.9], [1.45, 0, -1.3, -0.2], [3.35, 0, -0.1, -0.7]], s = spots[day % spots.length]; glow.position.set(s[0], s[1], s[2]); glow.rotation.y = s[3]; const q = { to: glow }; add(new T.CapsuleGeometry(0.052, 0.07, 6, 14), glowM, 0, 0.085, 0, q); add(new T.SphereGeometry(0.075, 20, 16), glowM, 0, 0.21, 0, { ...q, s: [1, 0.95, 0.95] }); for (const e of [-1, 1]) { add(new T.CapsuleGeometry(0.018, 0.05, 4, 8), glowM, e * 0.058, 0.115, 0.03, { ...q, r: [-0.9, 0, e * 0.4] }); add(new T.SphereGeometry(0.009, 8, 6), M.ink, e * 0.026, 0.215, 0.069, { ...q, cast: false }); } }
 
   // ---- outside
   const out = new T.Group(); g.add(out);

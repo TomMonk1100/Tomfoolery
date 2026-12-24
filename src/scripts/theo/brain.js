@@ -18,6 +18,10 @@ export const HAPPENED = {
   sun: 'theo is lying in a sunbeam', caught: 'theo caught the toy string', missed: 'theo jumped at the toy string and missed', back: 'the human came back after being away', lamp: 'the human turned the lamp off',
   glow: 'theo is looking at {glow}, a tiny figure that glows in the dark', blep: 'theo\'s tongue is sticking out and he forgot', love: 'theo slowly blinks at the human', ghost: 'theo is staring at an empty corner of the ceiling',
   wash: 'theo is washing his face', monstera: 'theo is sniffing the big monstera plant', dream: 'theo is asleep and dreaming', work: 'the human has been typing for a long time',
+  // These came after his last lessons, so he is guessing. They are waiting to be taught (docs/theo.md).
+  again: 'the human came back to visit theo', yarn: 'theo is chasing a ball of yarn', yarnwon: 'theo caught the ball of yarn', gift: 'theo carried the ball of yarn to the human as a present', treat: 'theo ate a fish treat', full: 'theo ate too many treats and is lying on his back',
+  sill: 'theo is about to push a tiny figure off the shelf', sillafter: 'a tiny figure fell off the shelf', figure: 'the human is looking at a tiny figure', unbox: 'the human opened a box and found a tiny figure inside', gold: 'the human found a golden statue of theo',
+  music: 'theo is listening to slow music on the record player', scratch: 'theo is scratching the armchair', biscuits: 'theo is kneading a blanket with his paws', sneeze: 'theo sneezed',
 };
 const PLAIN = { mug: 'the coffee mug', box: 'the box', bird: 'the red bird', glow: 'the glowing man' };
 const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*|suicid\w*|murder\w*|nazi\w*|gun|guns|blood\w*|die|kill\w*|christmas|santa)\b/i;

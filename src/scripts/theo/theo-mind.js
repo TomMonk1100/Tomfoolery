@@ -6,22 +6,23 @@
  */
 import * as T from './three.js';
 import { BLOCKS, FLOOR, PERCH } from './room.js';
+import { makeHabits } from './habits.js';
 import { makeActor } from './theo-plan.js';
 import { clamp, ease, lerp, pick, rnd, wrap } from './util.js';
 
 const V = (...a) => new T.Vector3(...a);
-const [IDLE, PET, STRING, BOX, SCENE] = [1, 3, 4, 5, 6];
+const [IDLE, LOOK, PET, STRING, BOX, SCENE] = [1, 2, 3, 4, 5, 6];
 
-export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain, show = () => {}, tell = () => {} }) {
+export function makeMind({ cat, mug, box, string, yarn, treats, shelf, sound, cam, env, speak, brain, show = () => {}, tell = () => {} }) {
   let dt = 0.016, t = 0, now = null, wait = null, air = false, queued = null, spot = null, inBox = false;
-  let first = false, later = false, heat = 0, lastPet = -99, zone = 'head', lastTouch = -99, engaged = 0, purr = 0, busyEyes = 0, words = -99, attention = null;
+  let first = false, later = false, hungry = false, heat = 0, lastPet = -99, zone = 'head', lastTouch = -99, engaged = 0, purr = 0, busyEyes = 0, words = -99, attention = null;
   const petAt = V(), did = {}, tmp = V(), tmp2 = V();
   const talk = (kind, force) => { brain.remember(kind); if (!force && t - words < 11) return; words = t; speak(kind); };
   // What sort of day he is having. The little brain is told; so is nobody else.
   let huff = -99, smug = -99;
   const mood = () => (t - huff < 50 ? 'offended' : t - smug < 40 ? 'smug' : engaged > 0.45 ? 'clingy' : env.night > 0.6 && Math.floor(t / 60) % 3 === 0 ? 'wild' : ['curious', 'sleepy', 'smug', 'curious', 'clingy', 'wild'][Math.floor(t / 90) % 6]);
   /** Things he will want words for shortly, so they are ready in time. */
-  const SOON = { mug: () => [mug.knocks ? 'mugAgain' : 'mug', 'mugAfter'], zoom: () => ['zoom', 'zoomed'], boxed: () => [box.spec?.kind ?? 'box'], hunt: () => ['caught', 'missed'], petted: () => ['pet', 'more', 'trap'], glass: () => ['glass'], nap: () => ['dream'], loaf: () => [seat.last ? 'sun' : 'loaf'], window: () => [env.bird ? 'bird' : 'town'], tail: () => ['tail'], plant: () => ['monstera'], wash: () => ['wash'] };
+  const SOON = { mug: () => [mug.knocks ? 'mugAgain' : 'mug', 'mugAfter'], zoom: () => ['zoom', 'zoomed'], boxed: () => [box.spec?.kind ?? 'box'], hunt: () => ['caught', 'missed'], petted: () => ['pet', 'more', 'trap'], glass: () => ['glass'], nap: () => ['dream'], loaf: () => [seat.last ? 'sun' : 'loaf'], window: () => [env.bird ? 'bird' : 'town'], tail: () => ['tail'], plant: () => ['monstera'], wash: () => ['wash'], yarn: () => ['yarn', 'yarnwon'], gift: () => ['gift'], sill: () => ['sill', 'sillafter'], vibe: () => ['music'], treat: () => ['treat'], scratch: () => ['scratch'], biscuits: () => ['biscuits'] };
   const calm = () => { cat.limbs = {}; cat.face = {}; cat.wiggle = cat.kick = cat.lick = cat.chatter = cat.knead = cat.tip = cat.puff = 0; cat.lean.set(0, 0, 0); cat.tilt = 0; cat.speed = 0; cat.run = false; string.held = null; };
   const start = (name, gen, level) => { if (level !== SCENE) env.close = 0; env.focus = 0; if (air) { queued = [name, gen, level]; return; } if (now?.gen) now.gen.return?.(); calm(); now = { name, gen: gen(), level }; wait = null; did[name] = t; for (const k of SOON[name]?.() ?? []) brain.prepare(k); if (level === IDLE) brain.ponder(); };
   const local = (p, out = tmp) => cat.root.worldToLocal(out.copy(p));
@@ -70,7 +71,7 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain,
   // ---- the things he does
   function* hello() {
     cat.pos.set(cam.position.x - 0.05, cam.position.y - 1.12, cam.position.z - (cam.aspect < 1 ? 3.3 : 2.35)); cat.yaw = 0.02; cat.set('sit'); cat.face = { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }; attention = you; cat.snap(); cat.tilt = 9; env.close = 1;
-    yield* linger(2.3, { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }); cat.face = { to: 0, pu: 0.9 }; cat.tilt = -8; yield 0.55; sound.play('mrrp'); talk('hello', true); yield* linger(1.5, { pu: 0.9 });
+    yield* linger(2.3, { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }); cat.face = { to: 0, pu: 0.9 }; cat.tilt = -8; yield 0.55; sound.play('mrrp'); talk(env.met ? 'again' : 'hello', true); yield* linger(1.5, { pu: 0.9 });
     cat.face = { ol: 0, or: 0, sm: 1 }; yield 0.6; cat.face = {}; yield 0.35; cat.tilt = 0;
     yield* face(-2.9); env.close = 0; attention = null; cat.gaze = V(0.3, 0, 1); yield* leap(0.35, 0, 1.55, 0.25); cat.set('stand'); yield 0.25; yield* face(0.15); cat.set('sit', 8); attention = you; yield 1.7;
   }
@@ -177,6 +178,8 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain,
     reach: (p, side, lift) => { const was = cat.limbs; reach(p, side, lift); const l = cat.limbs; cat.limbs = was; return l; },
     *into() { if (!box.here) return; let a = Math.atan2(cat.pos.x - box.pos.x, cat.pos.z - box.pos.z); const w = box.spec.w * 0.5 + 0.72; if (Math.cos(a) < 0) a = Math.sign(a) * 1.4; yield* go(box.pos.x + Math.sin(a) * w, box.pos.z + Math.cos(a) * w, { toBox: true, v: 1.7 }); yield* face(facing(box.pos.x, box.pos.z)); if (!box.here) return; yield* leap(box.pos.x, 0.05, box.pos.z, box.spec.h > 0.8 ? 1.3 : 0.65, { then: () => { inBox = box.here; } }); if (inBox) { box.bump(1.3); sound.play('card'); cat.pos.y = box.spec.kind === 'small' ? 0.13 : 0.05; box.squash = box.spec.kind === 'small' ? 1 : 0; } } });
   let scheme = null;
+  // ---- and with what is lying around
+  const play = makeHabits({ cat, env, sound, cam, yarn, treats, shelf, go, face, up, leap, down, step, facing, reach, hold, talk, slowBlink, dt: () => dt, time: () => t, grounded: () => !spot && !inBox, home: () => (spot ? spot.yaw + 0.25 : 0), attend: (f) => { attention = f; if (!f) cat.gaze = null; }, smug: () => { smug = t; }, purr: () => { purr = Math.max(purr, 0.8); } });
   function invent(plan) { scheme = plan; did.plan = t; start('plan', function* () { yield* perform(plan.beats, plan.on); }, IDLE); if (plan.idea) { words = t; speak(null, plan.idea); } }
 
   // ---- the string
@@ -252,11 +255,15 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain,
   const ACTS = {
     sit: { w: 2, f: () => sit() }, blep: { w: 2, f: () => sit('blep') }, love: { w: 1.1, f: () => sit('love') }, ghost: { w: 0.7, f: () => sit('ghost') }, wash: { w: 1.8, f: wash }, loaf: { w: 2, f: loaf }, window: { w: 1.6, f: window_ }, tail: { w: 0.8, f: tail }, plant: { w: 1.1, f: plant },
     nap: { w: () => (engaged < 0.15 ? 3.5 : 0.4) * (1 + env.night), f: () => nap() }, mug: { w: () => (mug.state === 'home' ? (mug.knocks ? 1.7 : 6) : 0), f: knock }, zoom: { w: () => (env.still ? 0 : 0.8 + env.night * 0.5), f: zoom }, glass: { w: 1.2, f: glass }, box: { w: () => (box.here && !box.held ? 2.2 : 0), f: () => boxed(false) },
+    ...play.acts,
   };
   function choose() {
     if (!first) { first = true; tell('choice', { did: 'mug', why: 'He always starts with the mug.' }); return start('mug', knock, IDLE); }
     if (inBox) return start('boxout', function* () { yield* down(0, 3); }, IDLE);
     if (env.bird && t - (did.window ?? -99) > 25) { tell('choice', { did: 'window', why: 'There is a bird.' }); return start('window', window_, IDLE); }
+    // His brain was taught before the yarn, the records and the figures came, so now and then the room decides.
+    const lure = Object.entries(play.acts).map(([n, a]) => [n, (typeof a.w === 'function' ? a.w() : a.w) * clamp((t - (did[n] ?? -99)) / 130, 0, 1)]).filter((x) => x[1] > 0.3);
+    if (lure.length && Math.random() < 0.34) { let k = Math.random() * lure.reduce((s, x) => s + x[1], 0); for (const [n, w] of lure) { k -= w; if (k <= 0) { tell('choice', { did: n, why: 'Something in the room caught his eye.' }); return start(n, play.acts[n].f, IDLE); } } }
     // If he has made up his own mind, that is what happens.
     const wish = brain.takeWish(); if (wish?.beats) { show(wish); tell('choice', { did: 'plan', why: wish.rated ? 'You liked this one before, so he is doing it again.' : 'His brain had an idea of its own.' }); return invent(wish); }
     const a = wish && ACTS[wish.act], able = a && (typeof a.w === 'function' ? a.w() : a.w) > 0 && t - (did[wish.act] ?? -99) > 40;
@@ -278,6 +285,10 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain,
     mugBack() { engaged = 1; if (now?.level === IDLE && !inBox) start('mug', knock, IDLE); else did.mug = -99; },
     /** Do this next, now if he can. */
     invent(plan) { if (now && now.level !== IDLE) return false; invent(plan); return true; }, get busy() { return !!now && now.level !== IDLE; },
+    /** The yarn was thrown, or a treat was, or you picked something up to look at. */
+    yarn() { engaged = 1; if (!now || now.level < STRING) start('yarn', play.yarnplay, STRING); },
+    treat() { engaged = 1; if (now?.name !== 'treat' && (now?.level ?? 0) < BOX) start('treat', play.treat, STRING); else if (now?.name !== 'treat') hungry = true; },
+    peek() { engaged = clamp(engaged + 0.4); if (cat.pose !== 'sleep' && (!now || now.level < LOOK) && !air) start('peek', play.peek, LOOK); },
     poke() { if (cat.pose === 'sleep') { cat.face = { ol: 0.35 }; } },
     lampOff() { huff = t; talk('lamp', true); if (now?.level === IDLE) { cat.startle = 0.5; } },
     update(step_, time) {
@@ -286,6 +297,7 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain,
       if (string.on && now?.name !== 'hunt' && (now?.level ?? 0) < STRING + (inBox ? 2 : 0)) start('hunt', hunt, inBox ? BOX + 0.5 : STRING);
       if (queued && !air) { const q = queued; queued = null; start(...q); }
       if (!now && later) { later = false; if (box.here) start('boxed', () => boxed(true), BOX); }
+      if (!now && hungry) { hungry = false; if (treats.list.length) start('treat', play.treat, STRING); }
       if (!now) choose();
       // Whatever happens, he is never left standing on nothing.
       if (!air && !spot && !inBox && cat.pos.y > 0 && now?.level !== SCENE) cat.pos.y = Math.max(0, cat.pos.y - dt * 4);

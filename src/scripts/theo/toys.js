@@ -129,3 +129,52 @@ export function makeString(room, sound) {
   };
   return m;
 }
+
+/** A ball of yarn: throw it and he will bring it to justice. */
+export function makeYarn(room, sound) {
+  const R = 0.135, g = new T.Group(); room.group.add(g); const r = seeded(9), wool = [0xe0607a, 0xd24e6c, 0xf07a90].map((c) => room.mat(c));
+  room.add(new T.SphereGeometry(R * 0.95, 26, 20), wool[1], 0, 0, 0, { to: g });
+  for (let i = 0; i < 26; i++) { const a = r() * 0.8, k = new T.TorusGeometry(Math.cos(a) * R * 0.97, 0.0095, 5, 30); k.translate(0, 0, Math.sin(a) * R * 0.97 * (i % 2 ? 1 : -1)); room.add(k, wool[i % 3], 0, 0, 0, { to: g, cast: false, r: [r() * TAU, r() * TAU, r() * TAU] }); }
+  const spot = room.contact(0, 0, 0.36, 0.36, 0.5, 0.05), axis = V(), q = new T.Quaternion();
+  const m = {
+    group: g, R, pos: V(1.2, R + 0.03, 1.9), vel: V(), held: false, carried: null, still: 9,
+    push(x, z, y = 0.5) { m.vel.set(x, y, z); m.still = 0; sound.play('soft', clamp(Math.hypot(x, z) / 4, 0.3)); },
+    get speed() { return Math.hypot(m.vel.x, m.vel.z); },
+    update(dt, box) {
+      const p = m.pos, low = R + 0.03;
+      if (m.carried) { p.copy(m.carried()); m.vel.set(0, 0, 0); m.still = 0; }
+      else if (m.held) { m.still = 0; p.y += (low + 0.12 - p.y) * ease(12, dt); }
+      else {
+        m.vel.y -= 11 * dt; p.addScaledVector(m.vel, dt); const drag = Math.exp(-dt * (p.y > low + 0.01 ? 0.2 : 1.35)); m.vel.x *= drag; m.vel.z *= drag;
+        if (p.y < low) { p.y = low; if (m.vel.y < -0.7) { sound.play('soft', clamp(-m.vel.y / 4)); m.vel.y *= -0.45; } else m.vel.y = 0; }
+        for (const [k, a, b] of [['x', -2.15, 3.1], ['z', -1.45, 3.7]]) if (p[k] < a || p[k] > b) { p[k] = clamp(p[k], a, b); if (Math.abs(m.vel[k]) > 0.5) sound.play('soft', 0.5); m.vel[k] *= -0.55; }
+        const away = (x, z, d) => { const ex = p.x - x, ez = p.z - z, e = Math.hypot(ex, ez) || 1; if (e < d) { p.x = x + (ex / e) * d; p.z = z + (ez / e) * d; const n = (m.vel.x * ex + m.vel.z * ez) / e; if (n < 0) { m.vel.x -= (1.5 * n * ex) / e; m.vel.z -= (1.5 * n * ez) / e; } } }; away(2.75, -1.1, 1.0); away(-1.78, -1.36, 0.42 + R); if (box.here && p.y < box.spec.h) away(box.pos.x, box.pos.z, box.spec.w * 0.62 + R);
+        m.still = m.speed < 0.12 ? m.still + dt : 0;
+      }
+      d3.copy(p).sub(g.position); const l = Math.hypot(d3.x, d3.z); if (l > 1e-5 && !m.carried) { axis.set(d3.z / l, 0, -d3.x / l); g.quaternion.premultiply(q.setFromAxisAngle(axis, l / R)); } g.position.copy(p); spot.position.set(p.x, 0.05, p.z); spot.material.opacity = 0.55 * clamp(1 - (p.y - low) * 1.4);
+    },
+  };
+  g.position.copy(m.pos); return m;
+}
+const d3 = V();
+
+/** A fish-shaped biscuit. */
+export const fishShape = () => { const s = new T.Shape(); s.moveTo(0.075, 0); s.bezierCurveTo(0.05, 0.05, -0.02, 0.045, -0.045, 0.008); s.lineTo(-0.085, 0.04); s.lineTo(-0.078, 0); s.lineTo(-0.085, -0.04); s.lineTo(-0.045, -0.008); s.bezierCurveTo(-0.02, -0.045, 0.05, -0.05, 0.075, 0); return new T.ExtrudeGeometry(s, { depth: 0.022, bevelSize: 0.007, bevelThickness: 0.007, bevelSegments: 2, curveSegments: 8 }).center(); };
+export function makeTreats(room, sound) {
+  const geo = fishShape(), m = room.mat(0xe0913f), list = [];
+  return {
+    list,
+    /** From your hand to the floor, by way of the air. */
+    toss(from, x, z) { if (list.length > 4) return false; const o = room.add(geo, m, from.x, from.y, from.z, { s: 1.25 }), T1 = 0.75; list.push({ o, v: V((x - from.x) / T1, (0.06 - from.y + 0.5 * 9 * T1 * T1) / T1, (z - from.z) / T1), w: V(Math.random() * 9, 5, 6), down: false }); sound.play('swish', 0.6); return true; },
+    eat(k) { const i = list.indexOf(k); if (i >= 0) { list.splice(i, 1); room.group.remove(k.o); } },
+    update(dt) { for (const k of list) { if (k.down) continue; k.v.y -= 9 * dt; const p = k.o.position; p.addScaledVector(k.v, dt); k.o.rotation.x += k.w.x * dt; k.o.rotation.y += k.w.y * dt; k.o.rotation.z += k.w.z * dt; if (p.y < 0.065 && k.v.y < 0) { p.y = 0.065; sound.play('tap', clamp(-k.v.y / 5)); if (k.v.y > -1.2) { k.down = true; k.o.rotation.set(-Math.PI / 2, 0, k.o.rotation.z); } else { k.v.y *= -0.3; k.v.x *= 0.45; k.v.z *= 0.45; } } } },
+  };
+}
+/** The jar they come in, for the edge of the screen. */
+export function jarModel(room, to) {
+  const glass = room.mat(0xdcecf0, null, { transparent: true, opacity: 0.35, depthWrite: false }), geo = fishShape(), m = room.mat(0xe0913f), r = seeded(4);
+  for (let i = 0; i < 17; i++) { const a = r() * TAU, k = Math.sqrt(r()) * 0.13; room.add(geo, m, Math.cos(a) * k, 0.06 + i * 0.019, Math.sin(a) * k, { to, r: [r() * 3, r() * 3, r() * 3], s: 1.05 }); }
+  room.add(new T.LatheGeometry([[0, 0], [0.2, 0], [0.225, 0.04], [0.225, 0.4], [0.17, 0.48], [0.17, 0.52]].map(([a, b]) => new T.Vector2(a, b)), 30), glass, 0, 0, 0, { to }); room.cyl(0.19, 0.19, 0.08, room.M.clay, 0, 0.55, 0, { to, seg: 28 }); room.add(new T.SphereGeometry(0.045, 14, 10), room.M.brass, 0, 0.61, 0, { to });
+  const [c, x] = canvas(256, 128); x.fillStyle = '#fff6e2'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#c8402f'; x.fillRect(0, 0, 256, 12); x.fillRect(0, 116, 256, 12); x.fillStyle = '#3a2c3c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 62px "Shantell Sans Variable", "Comic Sans MS", sans-serif'; x.fillText('BRIBES', 128, 68);
+  room.add(new T.CylinderGeometry(0.229, 0.229, 0.15, 24, 1, true, -0.62, 1.24), room.mat(0xffffff, texture(c)), 0, 0.22, 0, { to });
+}

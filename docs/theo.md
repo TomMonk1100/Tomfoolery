@@ -20,7 +20,10 @@ out of the sitemap, the search and the road signs.
 | `inside.js` | "See him think", the debug view |
 | `taste.js` | Your yes or no to his ideas, and what he does about it |
 | `words.js` | Lines written by hand, for when the brain is off or too slow |
-| `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string; the room, its painted surfaces, the real sun |
+| `habits.js` | What he does with the yarn, treats, figures, records and armchair |
+| `figures.js`, `trinkets.js` | The little figures, and picking them up, opening boxes and knocking them off |
+| `nook.js`, `music.js` | Record player, lava lamp and cards; the tunes, played live by code |
+| `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string, yarn, treats; the room, its painted surfaces, the real sun |
 | `public/theo/brain-2/` | The trained model, in four parts, with its license |
 | `assets/theo/` | What he was taught and the scripts that taught him |
 
@@ -28,6 +31,19 @@ There is no test for how he looks. To drive him by hand, set
 `window.__byHand = true` before the page loads, then use `__room.tick(dt)`,
 `__room.draw()`, `__room.setHour(18)`, `__room.mind.do('mug')` and
 `__room.act('jump on chair; tap lamp', 'my idea')`.
+
+## Little things
+
+The figures are Tom's own Snoopy drawings as stands, plus original ones: people
+who glow in the dark, a band called The Jalapeños, and odds and ends. They are
+in the spirit of Smiski and Peach Riot, not copies, and should stay that way
+(see "Not allowed" in `DESIGN.md`). To add one, add an entry to `FIGURES` with a
+free spot from `SPOTS` in `trinkets.js`. `boxed: true` puts it in a blind box.
+What a visitor has opened is kept in their browser (`theo-shelf`).
+
+The music is original and made as it plays, so there is nothing to license or
+download. A tune is an entry in `RECORDS` in `music.js`. It starts at the first
+touch, because browsers allow no sound before one, and the choice is remembered.
 
 ## How he thinks
 
@@ -52,6 +68,19 @@ It does three jobs:
 
 The movements themselves (poses, springs, walking) are written by hand. The model
 decides what to do with them.
+
+### Not taught yet
+
+The yarn, treats, figures, records and armchair came after his last lessons. So:
+
+- `HAPPENED` has phrases he was never trained on: `again`, `yarn`, `yarnwon`,
+  `gift`, `treat`, `full`, `sill`, `sillafter`, `figure`, `unbox`, `gold`,
+  `music`, `scratch`, `biscuits`, `sneeze`. The hand-written lines for them in
+  `words.js` show the voice. They need lines in the lessons.
+- He can't choose or plan with any of it. The words in `theo-plan.js` were left
+  alone so the current model still fits, and about a third of the time
+  `choose()` in `theo-mind.js` picks one of these itself. Once a brain knows
+  them, that rule can go.
 
 ## See him think
 
