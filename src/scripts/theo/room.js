@@ -260,7 +260,10 @@ export function buildRoom(ramp, now) {
   /** Lightning: everything at once, for a moment. */
   const flash = (f) => { hemi.intensity = bright * (1 + f * 1.7); skyU.flash.value = f; };
   /** Paints one moment of light onto everything. */
+  /** How lit the room is, 0 to 1, for whatever shines in it. */
+  let lightLevel = 1;
   function relight(L, beamSpot) {
+    lightLevel = clamp(Math.max(L.day, L.lamp * 0.62));
     const c = (u, v, k = 1) => u.setRGB(v[0] * k, v[1] * k, v[2] * k);
     c(sun.color, L.sun); sun.intensity = L.si; sun.position.set(L.dir[0] * 14, 1.2 + L.dir[1] * 14, 1.2 + L.dir[2] * 14);
     c(hemi.color, L.sky); c(hemi.groundColor, L.gnd); hemi.intensity = bright = L.hi * 2.05; skyU.grey.value = L.grey ?? 0;
@@ -287,5 +290,5 @@ export function buildRoom(ramp, now) {
     nudge = Math.max(0, nudge - dt * 0.5); for (const l of leaves) { l.arm.rotation.z = Math.sin(t * 0.5 + l.i * 1.9) * 0.008 + Math.sin(t * 7 + l.i) * nudge * 0.035; l.arm.rotation.x = Math.sin(t * 0.43 + l.i * 2.7) * 0.008 + Math.sin(t * 6 + l.i * 2) * nudge * 0.03; }
   }
   fuse(corner, leaves.map((l) => l.arm)); fuse(clock, Object.values(hands)); fuse(lamp); fuse(g, [corner, clock, lamp, glow, out, ...curtains.map((c) => c.k)]);
-  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, flash, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, windows: { back: bw, left: lw } };
+  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, get lightLevel() { return lightLevel; }, flash, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, windows: { back: bw, left: lw } };
 }

@@ -69,21 +69,25 @@ export const DREAMS = {
       { what: 'watch the horizon', by: ['window', 'rain'], plan: /window|squint/, try: 'jump on window; sit + squint + for a long time; nod + slowly', say: 'storm’s coming. or lunch.' },
     ] },
 };
-const ORDER = Object.keys(DREAMS), GAP = 40;
+const ORDER = Object.keys(DREAMS), GAP = 10;
 
 /** `day` counts days in town. `saved` is what this browser remembers. */
 export function makeDreams(saved, day, keep = () => {}) {
   const s = { day: null, id: null, found: {}, won: [], wear: null, ...saved }; s.won = s.won.filter((x) => DREAMS[x]); let t = 0, last = -GAP, news = null, tries = 0;
+  const it = () => DREAMS[s.id], got = () => (s.found[s.id] ??= []), left = () => it().clues.map((_, i) => i).filter((i) => !got().includes(i));
+  /** All four found, but it hasn't come true: he was interrupted, or the page was closed. */
+  const pending = () => !s.won.includes(s.id) && !left().length;
   /** A new day in town, a new dream. */
   function wake(day) {
     if (s.day === day && DREAMS[s.id]) return false;
+    // He has everything he needs and hasn't had his moment yet. He gets it before he moves on.
+    if (DREAMS[s.id] && pending()) { s.day = day; keep(s); return false; }
     // Around the list a day at a time, past the ones that came true, and never the same two days running.
     const i = ((day % ORDER.length) + ORDER.length) % ORDER.length, round = ORDER.map((_, k) => ORDER[(i + k) % ORDER.length]), open = round.filter((x) => !s.won.includes(x));
     s.id = open.find((x) => x !== s.id) ?? round.find((x) => x !== s.id); s.day = day; s.wear = s.won.includes(s.id) ? s.id : null; news = null; tries = 0; keep(s); return true;
   }
+  function find(i) { if (s.won.includes(s.id) || got().includes(i) || t - last < GAP) return false; last = t; got().push(i); news = { say: it().clues[i].say, done: false }; keep(s); return true; }
   wake(day);
-  const it = () => DREAMS[s.id], got = () => (s.found[s.id] ??= []), left = () => it().clues.map((_, i) => i).filter((i) => !got().includes(i));
-  function find(i) { if (s.won.includes(s.id) || got().includes(i) || t - last < GAP) return false; last = t; got().push(i); news = { say: it().clues[i].say, done: !left().length }; keep(s); return true; }
   return {
     wake, get id() { return s.id; }, get it() { return it(); }, get found() { return s.won.includes(s.id) ? it().clues.map((_, i) => i) : got(); }, get won() { return s.won; }, get done() { return s.won.includes(s.id); }, get wear() { return s.wear; },
     update(dt) { t += dt; }, get lesson() { return `${it().lesson} ${tries + 1}`; },
@@ -93,8 +97,8 @@ export function makeDreams(saved, day, keep = () => {}) {
     acted(plan, clue) { if (clue !== undefined) return find(clue); const i = left().find((k) => it().clues[k].plan.test(plan)); return i !== undefined && find(i); },
     /** His next go at it. Some of them teach him nothing. */
     next() { const open = left(), learn = open.length > 0 && Math.random() < 0.6, i = learn ? pick(open) : pick(it().clues.map((_, k) => k)); return { plan: it().clues[i].try, clue: learn ? i : undefined, title: `${it().lesson} ${++tries}`, flop: pick(it().flop) }; },
-    /** Whatever he has just worked out, once. */
-    takeNews() { const n = news; news = null; return n; },
+    /** Whatever he has just worked out, once. That it came true is news until `win()`. */
+    takeNews() { const n = pending() ? { done: true } : news; news = null; return n; },
     win() { if (!s.won.includes(s.id)) s.won.push(s.id); s.wear = s.id; keep(s); },
     /** On to the next hat he has earned, and then none. */
     change() { if (!s.won.length) return null; const i = s.won.indexOf(s.wear); s.wear = s.won[i + 1] ?? null; keep(s); return s.wear; },

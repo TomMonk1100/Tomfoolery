@@ -22,7 +22,7 @@ import { makeVacuum } from './vacuum.js';
 import { makePhotos, photoFrame } from './photo.js';
 import { think } from './words.js';
 import { makeBrain } from './brain.js';
-import { SIZE } from './brain-file.js';
+import { BRAIN, SIZE } from './brain-file.js';
 import { makePanels, makeShelf, makeVolumes } from './controls.js';
 import { SERIES } from './figures.js';
 import { makeInside } from './inside.js';
@@ -63,12 +63,12 @@ const can = () => ({ ...around({ box: box.here && box.landed, bird: !!env.bird, 
 // What he is short of, and what he secretly wants to be today (needs.js, dreams.js). Kept in this browser between visits.
 const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* he forgets */ } };
 const today = () => { const d = townTime(new Date()); return Math.floor(Date.UTC(d.year, d.month - 1, d.day) / 864e5); };
-const wasLike = recall('theo-needs'), needs = makeNeeds(wasLike), dream = makeDreams(recall('theo-dreams'), today(), (s) => store('theo-dreams', s)), hats = makeHats(cat, room, sound, vinyl); if (dream.wear) hats.wear(dream.wear, false); brain.dream = dream.it.goal;
+const wasLike = recall('theo-needs'), needs = makeNeeds(wasLike), dream = makeDreams(recall('theo-dreams'), today(), (s) => { store('theo-dreams', s); $('hat').hidden = !s.won.length; }), hats = makeHats(cat, room, sound, vinyl); if (dream.wear) hats.wear(dream.wear, false); brain.dream = dream.it.goal; $('hat').hidden = !dream.won.length;
 // Somebody tops his bowls up after a few hours. Until then they are how you left them.
 if (wasLike?.bowls && Date.now() - wasLike.at < 3 * 3600000) [dish.level, bowl.level] = wasLike.bowls;
 const saveNeeds = () => store('theo-needs', { ...needs.save, bowls: [+dish.level.toFixed(2), +bowl.level.toFixed(2)] });
 /** What his brain could have done about it, among the things it was taught to want. */
-const FIT = { rest: ['nap', 'loaf'], play: ['zoom', 'tail', 'mug'], company: ['glass', 'love'], comfort: ['wash', 'loaf'], wonder: ['window', 'plant', 'ghost'], safe: ['loaf', 'nap'] };
+const FIT = { rest: ['nap', 'loaf'], play: ['zoom', 'tail', 'mug'], company: ['glass', 'love'], comfort: ['wash', 'loaf'], wonder: ['window', 'plant', 'ghost'], safe: ['loaf', 'nap', 'box'] };
 const now_ = () => ({ time: hours(), mood: mind.mood, body: needs.body, fit: needs.v[needs.most] > 0.6 ? FIT[needs.most] : null, lesson: dream.done || needs.tired > 0.5 ? null : dream.lesson }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
 /** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
 async function speak(kind, line, mine = true) {
@@ -136,7 +136,7 @@ function pourWater() { hear(); if (bowl.level > 0.97) { note('It’s full to the
 waterB.addEventListener('click', pourWater);
 function pourFood() { hear(); if (dish.level > 0.95) { note('It’s heaped already.'); mind.dinner(); return; } if (dish.fill()) mind.dinner(); }
 /** A tap on his bell tries on whatever he has earned. Nobody is told about this. */
-function changeHat() { hear(); sound.play('jingle'); if (!dream.won.length) return; const id = dream.change(); hats.wear(id); $('hat').hidden = false; note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }
+function changeHat() { hear(); sound.play('jingle'); if (!dream.won.length) return; const id = dream.change(); hats.wear(id); note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }
 /** One biscuit, thrown more or less at him. */
 function giveTreat() {
   hear(); const at = from(treatB), a = rnd(-1.2, 1.2) + Math.atan2(cam.position.x - cat.pos.x, 3), high = cat.pos.y > 0.3, d = rnd(0.7, 1.4);
@@ -241,17 +241,21 @@ backB.addEventListener('click', putBack); nextB.addEventListener('click', () => 
 const panels = makePanels(), found = makeShelf(shelf, { pick: (f) => { lookAt(f); backB.focus({ focusVisible: false }); }, open: unbox });
 let hop = 0, petKey = 0, near_ = 0;
 $('pet').addEventListener('click', () => { hear(); petKey = 3; });
-addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || panels.shut(true)) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || panels.shut(true) || inside.shut()) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
 new ResizeObserver(size).observe(stage);
 // ---- his brain: a download, so it is offered once and remembered
-const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false; try { wise = localStorage.getItem('theo-brain') === '1'; } catch { /* private window */ }
+const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false;
+// What is remembered is which brain they said yes to, so a new one is offered again and not just fetched.
+// While he wakes it says so: if that is too much for the phone and the page dies, the next visit doesn't try again by itself.
+const minds = (v) => { try { localStorage.setItem('theo-brain', v); } catch { /* fine */ } }; try { const v = localStorage.getItem('theo-brain'); wise = v === BRAIN || (v === '1' && BRAIN === 'brain-2'); } catch { /* private window */ }
+addEventListener('pagehide', () => { if (wise && brain.state === 'waking') minds(BRAIN); });
 const showBrain = (s) => { inside.brain(brain.state === 'on', s); brainS.textContent = s ?? (brain.state === 'on' ? 'Turn it off' : `Turn it on (${SIZE} download)`); brainB.setAttribute('aria-pressed', brain.state === 'on'); $('brain-open').classList.toggle('awake', brain.state === 'on'); };
 async function wakeBrain() {
-  showBrain('Looking for it…'); const ok = await brain.wake((k) => { brainB.style.setProperty('--p', `${Math.round(k * 100)}%`); showBrain(k < 1 ? `Growing a brain… ${Math.round(k * 100)}%` : 'Waking up…'); }); brainB.style.removeProperty('--p'); showBrain(ok ? null : 'No brain today. Try again?');
+  showBrain('Looking for it…'); minds('waking'); const ok = await brain.wake((k) => { brainB.style.setProperty('--p', `${Math.round(k * 100)}%`); showBrain(k < 1 ? `Growing a brain… ${Math.round(k * 100)}%` : 'Waking up…'); }); brainB.style.removeProperty('--p'); showBrain(ok ? null : 'No brain today. Try again?');
   ideaB.hidden = !ok; if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
-  try { localStorage.setItem('theo-brain', ok ? '1' : '0'); } catch { /* fine */ }
+  wise = ok; minds(ok ? BRAIN : '0');
 }
-brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
+brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; showBrain(); wise = false; minds('0'); } else wakeBrain(); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
 // Either way he wants to know what you thought of it.
 const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'), rateB = [$('yes'), $('no')]; let planT = 0, shownPlan = null;
@@ -312,16 +316,18 @@ function tick(dt) {
   planT -= dt; if (mind.name !== 'plan') planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
   tipT -= dt; if (tipT < 0) tip.classList.remove('on');
   inside.now({ mood: mind.mood, time: hours(), doing: mind.name, needs, dream }); if ((saveT -= dt) < 0) { saveT = 10; saveNeeds(); if (dream.wake(today())) { brain.dream = dream.it.goal; hats.wear(dream.wear); } }
-  sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
+  head.copy(cat.head).project(cam); sound.place(head.x, cam.position.distanceTo(cat.head)); sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
 }
 const draw = () => post.render(scene, cam);
+// A phone short of memory takes the graphics away. Better to say so than to leave a frozen cat.
+let lost = false, bad = 0; const faint = () => { lost = true; $('lost').hidden = false; $('again').focus(); }; canvas.addEventListener('webglcontextlost', faint); $('again').addEventListener('click', () => location.reload());
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000;
+  if (lost) return; requestAnimationFrame(frame); const raw = (now - last) / 1000;
   // Sixty frames a second is plenty for a cat. A faster screen would only cost battery.
   if (raw < 0.0105) return;
   // Asleep and nobody near: half the frames, half the battery.
   if (mind.asleep && mind.engaged < 0.05 && !P.down && (skip = !skip)) return;
-  last = now; tick(clamp(raw, 0.001, 0.05)); draw();
+  last = now; try { tick(clamp(raw, 0.001, 0.05)); draw(); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad > 60) faint(); return; }
   // If this machine is struggling, draw fewer pixels.
   if (raw < 0.2 && !mind.asleep) { slow = lerp(slow, raw, 0.04); if (++frames > 90 && slow > 0.024 && quality > 0.55) { quality *= 0.84; cat.thin(); frames = 0; slow = 0.016; size(); } }
 }

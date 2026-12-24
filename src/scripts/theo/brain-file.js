@@ -8,8 +8,8 @@ import compat from '@wllama/wllama-compat/wasm/wllama.wasm?url';
 
 export { Wllama } from '@wllama/wllama';
 export const WASM = new URL(wasm, location.href).href, COMPAT = new URL(compat, location.href).href;
-export const SIZE = '145 MB';
-const PARTS = [0, 1, 2, 3].map((i) => `/theo/brain-2/theo.gguf.${i}.bin`), BYTES = 144810624;
+export const BRAIN = 'brain-2', SIZE = '145 MB';
+const PARTS = [0, 1, 2, 3].map((i) => `/theo/${BRAIN}/theo.gguf.${i}.bin`), BYTES = 144810624;
 
 /** `progress` hears 0 to 1. */
 export async function fetchBrain(progress) {

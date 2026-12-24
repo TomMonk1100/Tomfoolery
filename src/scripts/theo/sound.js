@@ -1,7 +1,8 @@
 /**
  * Every noise in the room, made on the spot. Nothing plays until the first touch.
  * Three volumes: `music` goes straight to the speakers, so records keep playing
- * when the page is out of sight. `room` and `theo` share a limiter.
+ * when the page is out of sight. `room` and `theo` share a limiter. What comes
+ * out of the cat comes from wherever he is, and grows as you get closer.
  */
 import { clamp, rnd } from './util.js';
 
@@ -12,13 +13,15 @@ const loud = (v) => v * v;
 
 export function makeSound() {
   const vol = { music: 0.8, room: 0.8, theo: 0.8 }, bus = {}; let to = null;
-  let ac = null, out = null, tail = null, noise = null, purrG = null, air = null, cricket = null, rainG = null, windG = null, motorG = null, muted = false, last = {};
+  let where = null, near = null, ac = null, out = null, tail = null, noise = null, purrG = null, air = null, cricket = null, rainG = null, windG = null, motorG = null, muted = false, last = {};
   const now = () => ac.currentTime;
   function start() {
     if (ac) { if (ac.state === 'suspended' && !muted) ac.resume().catch(() => {}); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     try { ac = new C(); } catch { return; }
-    out = ac.createGain(); out.gain.value = muted ? 0 : 0.8; const lim = ac.createDynamicsCompressor(); out.connect(lim); lim.connect(ac.destination); tail = ac.createGain(); tail.gain.value = muted ? 0 : loud(vol.music) * 1.5; tail.connect(ac.destination); for (const k of ['room', 'theo']) { bus[k] = ac.createGain(); bus[k].gain.value = loud(vol[k]) * 1.5; bus[k].connect(out); } to = bus.room;
+    out = ac.createGain(); out.gain.value = muted ? 0 : 0.8; const lim = ac.createDynamicsCompressor(); out.connect(lim); lim.connect(ac.destination); tail = ac.createGain(); tail.gain.value = muted ? 0 : loud(vol.music) * 1.5; tail.connect(ac.destination); for (const k of ['room', 'theo']) { bus[k] = ac.createGain(); bus[k].gain.value = loud(vol[k]) * 1.5; bus[k].connect(out); }
+    // Panning takes a little off the middle, so `place` puts it back.
+    if (ac.createStereoPanner) { where = ac.createStereoPanner(); near = ac.createGain(); near.gain.value = Math.SQRT2; bus.theo.disconnect(); bus.theo.connect(where); where.connect(near); near.connect(out); } to = bus.room;
     const n = ac.sampleRate * 2, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; noise = b;
     // Purr: a soft rumble switched on and off 25 times a second, breathing in and out.
     const src = loop(), lp = filt('lowpass', 210, 0.8), am = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain(), br = ac.createOscillator(), bg = ac.createGain(), sum = ac.createGain();
@@ -76,6 +79,8 @@ export function makeSound() {
     /** Turn one of the three up or down, 0 to 1. */
     level(k, v) { vol[k] = clamp(v); if (!ac) return; const g = k === 'music' ? tail : bus[k]; g.gain.setTargetAtTime(k === 'music' && muted ? 0 : loud(vol[k]) * 1.5, now(), 0.03); },
     hush(v) { if (out) out.gain.setTargetAtTime(v || muted ? 0 : 0.8, now(), 0.2); },
+    /** Where he is: -1 to 1 across the screen, and how far from you. Around seven away is as loud as it says on the slider. */
+    place(x, far) { if (!where) return; const t = now(); where.pan.setTargetAtTime(clamp(x, -1, 1) * 0.6, t, 0.08); near.gain.setTargetAtTime(Math.SQRT2 * clamp((7 / Math.max(far, 0.1)) ** 0.6, 0.75, 1.5), t, 0.15); },
     /** How hard it is raining, and blowing. */
     rain(v, wind) { if (!ac) return; const t = now(); rainG.gain.setTargetAtTime(v ** 1.4 * 0.17, t, 0.5); windG.gain.setTargetAtTime(wind * 0.11, t, 1.2); if (Math.random() < v * 0.35) this.play('patter', 1, 0.02); },
     motor(v) { if (ac) motorG.gain.setTargetAtTime(v * 0.05, now(), 0.35); },

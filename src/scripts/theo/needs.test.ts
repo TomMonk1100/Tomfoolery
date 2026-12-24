@@ -32,5 +32,11 @@ describe('what Theo wants to be', () => {
   it('comes true after four clues, not all at once', () => {
     const d = dreams(null, 3); expect(d.acted('', 0)).toBe(true); expect(d.acted('', 1)).toBe(false); for (const i of [1, 2, 3]) { d.update(60); expect(d.acted('', i)).toBe(true); } expect(d.takeNews().done).toBe(true); d.win(); expect(d.wear).toBe(d.id); expect(d.change()).toBe(null);
   });
+  it('still comes true if he was interrupted, or the page was closed, after the last clue', () => {
+    let saved: any = null; const keep = (s: any) => { saved = JSON.parse(JSON.stringify(s)); }, a = dreams(null, 7, keep); for (const i of [0, 1, 2, 3]) { a.update(60); a.acted('', i); } expect(a.takeNews()).toEqual({ done: true }); expect(a.takeNews()).toEqual({ done: true });
+    const b = dreams(saved, 7, keep); expect(b.done).toBe(false); expect(b.takeNews()).toEqual({ done: true });
+    // The next day he finishes that one first, and only then moves on.
+    const c = dreams(saved, 8, keep); expect(c.id).toBe(a.id); expect(c.takeNews()).toEqual({ done: true }); c.win(); expect(c.takeNews()).toBe(null); expect(c.wear).toBe(a.id); expect(c.wake(8)).toBe(false); expect(c.wake(9)).toBe(true); expect(c.id).not.toBe(a.id);
+  });
   it('gives every clue a way to be found', () => { for (const d of Object.values(DREAMS) as any[]) { expect(d.clues).toHaveLength(4); for (const c of d.clues) expect(c.by.length && c.try && c.say).toBeTruthy(); } });
 });

@@ -79,6 +79,7 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <div class="row"><button id="retake" class="wide" type="button">Another</button><button id="save-photo" class="wide main" type="button">Save it</button><button id="close-photo" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></div>
 </dialog>
 <div id="sorry" hidden>Theo needs WebGL to exist, and this browser has it switched off.</div>
+<div id="lost" role="alert" hidden><p>Theo knocked the lights out.</p><button id="again" class="wide" type="button">Turn them back on</button></div>
 </main>
 <aside id="inside" aria-label="Inside Theo’s head" hidden>
 <header><h2>Inside his head</h2><button id="shut" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></header>
@@ -193,7 +194,7 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 .credit{font-size:14px!important;padding-top:10px;border-top:1px solid var(--line)}.credit a{color:var(--text);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:6px 0}
 /* Only for the keyboard. */
 .reach{position:fixed;left:14px;top:-70px;z-index:3;background:var(--sun);color:var(--ink);padding:12px 18px;border-radius:22px;font-weight:700}.reach:focus{top:14px}
-#sorry{position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#2a2340}#sorry:not([hidden]){display:grid}
+#sorry,#lost{position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#2a2340}#sorry:not([hidden]),#lost:not([hidden]){display:grid}#lost{z-index:20;gap:16px;font:600 20px var(--hand)}
 /* Inside his head: beside the room, or under it on a phone. */
 #inside{position:absolute;inset:0 0 0 auto;width:min(400px,42vw);display:flex;flex-direction:column;background:#241a30;border-left:1px solid var(--line);-webkit-user-select:text;user-select:text;font-size:15px;line-height:1.4}#inside[hidden]{display:none}
 .looking #stage{right:min(400px,42vw)}.looking #plan{display:none}
