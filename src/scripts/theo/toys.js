@@ -170,11 +170,3 @@ export function makeTreats(room, sound) {
     update(dt) { for (const k of list) { if (k.down) continue; k.v.y -= 9 * dt; const p = k.o.position; p.addScaledVector(k.v, dt); k.o.rotation.x += k.w.x * dt; k.o.rotation.y += k.w.y * dt; k.o.rotation.z += k.w.z * dt; if (p.y < 0.065 && k.v.y < 0) { p.y = 0.065; sound.play('tap', clamp(-k.v.y / 5)); if (k.v.y > -1.2) { k.down = true; k.o.rotation.set(-Math.PI / 2, 0, k.o.rotation.z); } else { k.v.y *= -0.3; k.v.x *= 0.45; k.v.z *= 0.45; } } } },
   };
 }
-/** The jar they come in, for the edge of the screen. */
-export function jarModel(room, to) {
-  const glass = room.mat(0xdcecf0, null, { transparent: true, opacity: 0.35, depthWrite: false }), geo = fishShape(), m = room.mat(0xe0913f), r = seeded(4);
-  for (let i = 0; i < 17; i++) { const a = r() * TAU, k = Math.sqrt(r()) * 0.13; room.add(geo, m, Math.cos(a) * k, 0.06 + i * 0.019, Math.sin(a) * k, { to, r: [r() * 3, r() * 3, r() * 3], s: 1.05 }); }
-  room.add(new T.LatheGeometry([[0, 0], [0.2, 0], [0.225, 0.04], [0.225, 0.4], [0.17, 0.48], [0.17, 0.52]].map(([a, b]) => new T.Vector2(a, b)), 30), glass, 0, 0, 0, { to }); room.cyl(0.19, 0.19, 0.08, room.M.clay, 0, 0.55, 0, { to, seg: 28 }); room.add(new T.SphereGeometry(0.045, 14, 10), room.M.brass, 0, 0.61, 0, { to });
-  const [c, x] = canvas(256, 128); x.fillStyle = '#fff6e2'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#c8402f'; x.fillRect(0, 0, 256, 12); x.fillRect(0, 116, 256, 12); x.fillStyle = '#3a2c3c'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 62px "Shantell Sans Variable", "Comic Sans MS", sans-serif'; x.fillText('BRIBES', 128, 68);
-  room.add(new T.CylinderGeometry(0.229, 0.229, 0.15, 24, 1, true, -0.62, 1.24), room.mat(0xffffff, texture(c)), 0, 0.22, 0, { to });
-}

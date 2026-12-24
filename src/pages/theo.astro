@@ -4,6 +4,7 @@
  * Sky Window and on About). It stands alone, with no header or footer, because
  * the room fills the window. How it works, and how he was taught: docs/theo.md.
  */
+import '@fontsource-variable/overpass';
 import '@fontsource-variable/shantell-sans';
 
 const picture = new URL('/images/social/theo.jpg', Astro.site);
@@ -28,32 +29,54 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
   <body>
 <main id="stage">
 <h1 class="only-heard">Theo’s room</h1>
-<div id="wait">He’s coming…</div>
+<div id="wait"><p>He’s coming…</p></div>
 <canvas id="room" role="img" aria-label="A cozy upstairs room with a black cat named Theo. Move your hand over him to pet him."></canvas>
 <button id="pet" type="button">Pet Theo</button>
-<button id="look" class="keys" type="button">Pick something up from the shelf</button>
-<button id="open" class="keys" type="button">Open a blind box</button>
 <div id="say" role="status"></div>
-<div id="note" role="status"></div>
-<button id="string" class="prop" type="button" aria-pressed="false"><span>string</span></button>
-<button id="treat" class="prop" type="button"><span>treat</span></button>
-<button id="box" class="prop" type="button"><span>box</span></button>
-<button id="sound" type="button" aria-pressed="true"><span>sound on</span></button>
-<button id="music" type="button" aria-pressed="true"><span>music on</span></button>
-<button id="brain" type="button" aria-pressed="false"><span></span></button>
-<button id="idea" type="button" hidden><span>any ideas?</span></button>
-<button id="mind" type="button" hidden aria-expanded="false" aria-controls="inside"><span>see him think</span></button>
-<a id="home" href="/"><span>go back outside</span></a>
-<div id="scrap"><ol id="plan" aria-label="What Theo is planning"></ol><div id="rate" role="group" aria-label="What did you think of that idea?"><button id="yes" type="button">good idea</button><button id="no" type="button">bad idea</button></div></div>
-<div id="tag" role="status"><p id="tag-name"></p><p id="tag-note"></p><div><button id="next-one" type="button">next one</button><button id="put-back" type="button">put it back</button></div></div>
+<div id="note" class="glass" role="status"></div>
+<nav id="top" aria-label="Room controls">
+<a id="home" class="glass round" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><span>Outside</span></a>
+<div class="glass group">
+<button id="brain-open" class="tool" type="button" aria-expanded="false" aria-controls="brain-pop" aria-label="Theo’s brain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.8A3 3 0 0 0 6.6 7.3 3.2 3.2 0 0 0 4.8 12.5 3.3 3.3 0 0 0 7 17.8a2.900 2.900 0 0 0 5 .7zM12 5.8a3 3 0 0 1 5.400 1.5 3.2 3.2 0 0 1 1.8 5.2 3.3 3.3 0 0 1-2.2 5.3 2.900 2.900 0 0 1-5 .7M8.8 10.2c1 0 1.700.7 1.700 1.700M15.2 13.600c-1 0-1.700-.6-1.700-1.600"/></svg></button>
+<button id="sound-open" class="tool" type="button" aria-expanded="false" aria-controls="sound-pop" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4V5.5l-4.5 4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.600M18 6.5a8 8 0 0 1 0 11"/><path class="crossed" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
+</div>
+</nav>
+<section id="sound-pop" class="glass pop" aria-label="Sound" hidden>
+<div class="record"><i aria-hidden="true"></i><p><small>Now playing</small><b id="record"></b></p><button id="music" class="tool" type="button" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill play" d="M8.5 5.5v13l10-6.5z"/><path class="pause" d="M9 6v12M15 6v12"/></svg></button><button id="flip" class="tool" type="button" aria-label="Next record"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 6v12l8.5-6z"/><path d="M17.5 6v12"/></svg></button></div>
+<label class="slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V6l9-2v11.5"/><circle class="fill" cx="7" cy="17.5" r="2.5"/><circle class="fill" cx="16" cy="15.5" r="2.5"/></svg><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="1" /><output for="vol-music"></output></label>
+<label class="slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19H4z"/><path d="M10 19v-4.5h4V19"/></svg><span>Room</span><input id="vol-room" type="range" min="0" max="100" step="1" /><output for="vol-room"></output></label>
+<label class="slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5 8.8 7.5a9 9 0 0 1 6.400 0L19 4.5l.6 8a7.6 7.6 0 0 1-15.2 0z"/><circle class="eye" cx="9" cy="12.300" r="1"/><circle class="eye" cx="15" cy="12.300" r="1"/><path d="m11 15.3 1 .8 1-.8"/></svg><span>Theo</span><input id="vol-theo" type="range" min="0" max="100" step="1" /><output for="vol-theo"></output></label>
+<button id="sound" class="wide" type="button" aria-pressed="false"><span>Mute everything</span></button>
+</section>
+<section id="brain-pop" class="glass pop" aria-label="Theo’s brain" hidden>
+<h2>Theo’s brain</h2>
+<p>I trained a tiny language model to be Theo. With it on, his thoughts and ideas are his own. It runs on your device, and nothing you do here is sent anywhere.</p>
+<button id="brain" class="wide main" type="button" aria-pressed="false"><span></span><i></i></button>
+<button id="mind" class="wide" type="button" hidden aria-expanded="false" aria-controls="inside"><span>See him think</span></button>
+</section>
+<div id="dock" class="glass" role="group" aria-label="Things to do with Theo">
+<button id="string" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5 15.5 5"/><path d="M15.5 5c1.5-2 4.5-1 4 1.5-.3 1.300-1 2-1 3.5"/><path class="fill" d="M18.5 10c1.8 1.5 2.3 4 .9 6.5-1.900-1.2-2.8-4-.9-6.5z"/><path d="M18.3 11.5c-1.700.7-2.700 2.300-2.5 4.300"/></svg><span>String</span></button>
+<button id="treat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3.5 12c2.5-4.2 8.5-5.6 13-1.2L20.5 7.5v9l-4-3.300C12 17.6 6 16.2 3.5 12z"/><circle class="eye" cx="8" cy="11.2" r=".9"/></svg><span>Treat</span></button>
+<button id="water" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3.5c3 3.8 5.5 6.700 5.5 10a5.5 5.5 0 0 1-11 0c0-3.3 2.5-6.2 5.5-10z"/></svg><span>Water</span></button>
+<button id="box" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5h15v9.5h-15zM4.5 9.5 2.5 6l6-1.5 3.5 5m7.5 0 2-3.5-6-1.5-3.5 5"/><path d="M10 14.5h4"/></svg><span>Box</span></button>
+<button id="shelf-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11h17M3.5 20h17"/><circle class="fill" cx="7.5" cy="8" r="2.300"/><path class="fill" d="M13.5 5.5h5v5.5h-5zM5.5 15h4v5h-4z"/><circle class="fill" cx="16" cy="17.5" r="2.5"/></svg><span>Shelf</span></button>
+<button id="idea" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.900c.6.5.9 1.2.9 1.900h5.2c0-.7.3-1.400.9-1.900A6 6 0 0 0 12 3.5z"/></svg><span>Idea</span></button>
+</div>
+<div id="scrap" class="glass"><ol id="plan" aria-label="What Theo is planning"></ol><div id="rate" role="group" aria-label="What did you think of that idea?"><button id="yes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 10.5 11.5 4c1.700 0 2.3 1.3 2 2.700l-.6 2.8h5.100c1.3 0 2.100 1.2 1.8 2.400l-1.400 5.600a2 2 0 0 1-2 1.5H7.5zM4 10.5h3.5V19H4z"/></svg><span>Good idea</span></button><button id="no" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 13.5 11.5 20c1.700 0 2.300-1.3 2-2.700l-.6-2.8h5.100c1.3 0 2.100-1.2 1.8-2.400l-1.400-5.600a2 2 0 0 0-2-1.5H7.5zM4 13.5h3.5V5H4z"/></svg><span>Bad idea</span></button></div></div>
+<div id="tag" class="glass"><div id="tag-words" role="status"><p id="tag-series"></p><p id="tag-name"></p><p id="tag-note"></p></div><div class="row"><button id="last-one" class="tool" type="button" aria-label="The one before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button id="put-back" class="wide" type="button">Put it back</button><button id="open-more" class="wide main" type="button" hidden></button><button id="next-one" class="tool" type="button" aria-label="The next one"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button></div></div>
+<dialog id="shelf" aria-labelledby="shelf-name">
+<header><h2 id="shelf-name">On the shelf</h2><p id="shelf-count"></p><button id="shelf-shut" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></header>
+<div id="shelf-list"></div>
+<footer><button id="open" class="wide main" type="button"></button></footer>
+</dialog>
 <div id="sorry" hidden>Theo needs WebGL to exist, and this browser has it switched off.</div>
 </main>
 <aside id="inside" aria-label="Inside Theo’s head" hidden>
-<header><h2>Inside his head</h2><button id="shut" type="button">close</button></header>
+<header><h2>Inside his head</h2><button id="shut" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></header>
 <p id="now"></p>
 <section id="word"><h3>Picking the next word</h3><ol id="next" class="bars"><li>Waiting for a thought.</li></ol></section>
 <div id="thoughts" tabindex="0" role="log" aria-live="off" aria-label="His thoughts so far"></div>
-<footer><p>The thicker the gold under a word, the less sure he was. Tap a word to see what he nearly said.</p><button id="report" type="button">copy my ratings</button></footer>
+<footer><p>The thicker the gold under a word, the less sure he was. Tap a word to see what he nearly said.</p><button id="report" type="button">Copy my ratings</button></footer>
 </aside>
     <script>
       import '../scripts/theo/main.js';
@@ -62,56 +85,98 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 </html>
 
 <style is:global>
-:root{color-scheme:dark;--paper:#fff6e2;--ink:#3a2c3c}
+/* The page around the room. The room's own words (what Theo thinks) are handwritten. Everything else keeps quiet. */
+:root{color-scheme:dark;--glass:rgba(30,22,40,.62);--line:rgba(255,238,214,.14);--text:#fff6e8;--soft:#d8c9cf;--sun:#ffc861;--ink:#2a1d30;--hand:"Shantell Sans Variable","Comic Sans MS",cursive;--edge:max(14px,env(safe-area-inset-left));--low:max(14px,env(safe-area-inset-bottom))}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#1b1830;overscroll-behavior:none}
+body{font:500 16px/1.35 "Overpass Variable",system-ui,sans-serif;color:var(--text);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #stage{position:absolute;inset:0;overflow:hidden;container-type:size}
-body{font:500 17px/1.25 "Shantell Sans Variable","Comic Sans MS",cursive;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #room{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .9s}
 .ready #room{opacity:1}
-#wait{position:absolute;inset:0;display:grid;place-items:center;color:#f3dcb8;transition:opacity .6s;pointer-events:none}
+#wait{position:absolute;inset:0;display:grid;place-items:center;color:#f3dcb8;font:600 20px var(--hand);transition:opacity .6s;pointer-events:none}
 .ready #wait{opacity:0}
-#say,#note{position:absolute;left:0;top:0;padding:7px 15px 8px;background:var(--paper);border-radius:3px 9px 4px 8px;box-shadow:0 3px 0 rgba(60,30,50,.28),0 8px 18px rgba(30,10,30,.2);pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:min(92cqw,21em);text-wrap:balance;text-align:center;font-size:19px}
-#note{left:50%;top:16px;transform:translateX(-50%) rotate(.6deg);font-size:16px}
+button,a{font:inherit;color:inherit;text-decoration:none}button{border:0;background:none;padding:0;cursor:pointer}
+svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}svg .fill{fill:currentColor;fill-opacity:.22}svg .eye{fill:currentColor;stroke:none}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.glass{background:var(--glass);border:1px solid var(--line);box-shadow:0 10px 34px rgba(16,6,26,.34);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+.tool{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;transition:background .18s}
+.wide{min-height:46px;padding:0 18px;border-radius:23px;background:rgba(255,240,220,.12);font-weight:650;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .18s}
+.main{background:var(--sun);color:var(--ink);font-weight:750}
+@media(hover:hover){.tool:hover,.wide:hover,#home:hover{background:rgba(255,240,220,.2)}.main:hover{background:#ffd985}}
+/* Along the top. */
+#top{position:absolute;inset:14px var(--edge) auto;display:flex;justify-content:space-between;pointer-events:none}#top>*{pointer-events:auto}
+.group{display:flex;border-radius:26px;padding:2px}
+#home{display:flex;align-items:center;gap:4px;height:52px;padding:0 20px 0 12px;border-radius:26px;font-weight:650;transition:background .18s}
+[aria-expanded=true].tool{background:rgba(255,240,220,.2)}
+#brain-open.awake{color:var(--sun)}
+.crossed{display:none}.muted .crossed{display:inline}.muted .waves{display:none}
+/* What opens from it. */
+.pop{position:absolute;top:76px;right:var(--edge);width:min(332px,calc(100cqw - 28px));padding:18px;border-radius:26px;--glass:rgba(32,23,42,.84);display:grid;gap:12px;animation:drop .2s ease-out}.pop[hidden]{display:none}
+@keyframes drop{from{opacity:0;translate:0 -8px}}
+.pop h2{margin:0;font-size:19px;font-weight:750}.pop p{margin:0;color:var(--soft);font-size:15px}
+.record{display:flex;align-items:center;gap:4px;padding-bottom:12px;border-bottom:1px solid var(--line)}.record p{flex:1;min-width:0;margin-left:10px}.record small{display:block;font-size:14px;color:var(--soft)}.record b{display:block;color:var(--text);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.record i{width:46px;height:46px;flex:none;border-radius:50%;background:radial-gradient(circle,#1c1722 0 2px,var(--side,#d9573f) 3px 9px,transparent 10px),repeating-radial-gradient(circle,#17121c 0 1.5px,#2d2536 2px 3.5px);box-shadow:0 0 0 1px var(--line);animation:turn 1.8s linear infinite paused}.playing .record i{animation-play-state:running}
+@keyframes turn{to{rotate:1turn}}
+#music .play{display:inline}#music .pause{display:none}#music[aria-pressed=true] .play{display:none}#music[aria-pressed=true] .pause{display:inline;stroke-width:3}
+.slide{display:grid;grid-template-columns:24px 3.4em 1fr 2.1em;align-items:center;gap:12px;min-height:44px;font-weight:650}.slide output{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft);font-weight:500;font-size:15px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--sun) var(--p,80%),rgba(255,240,220,.2) 0)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--sun) var(--p,80%),rgba(255,240,220,.2) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;margin-top:-8px;border-radius:50%;background:#fff9ee;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:#fff9ee;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
+.muted .slide{opacity:.45}
+#sound[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#brain{position:relative;overflow:hidden}#brain span{position:relative;z-index:1}#brain i{position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:rgba(255,255,255,.42);transition:width .3s}#brain[aria-pressed=true]{background:rgba(255,240,220,.12);color:inherit;font-weight:650}
+#mind[hidden]{display:none}
+/* Along the bottom. */
+#dock{position:absolute;left:50%;bottom:var(--low);translate:-50% 0;display:flex;gap:2px;padding:6px;border-radius:28px;transition:opacity .25s,translate .3s,visibility 0s}
+#dock button{min-width:70px;height:62px;padding:6px 8px 4px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;font-weight:650;line-height:1.2;white-space:nowrap;transition:background .18s,transform .18s}#dock svg{width:26px;height:26px}
+#dock button[hidden]{display:none}#dock button:active{transform:scale(.94)}#dock button[aria-pressed=true]{background:var(--sun);color:var(--ink)}#dock button:disabled{opacity:.6}#dock .thirsty svg{color:var(--sun)}
+@media(hover:hover){#dock button:not([aria-pressed=true]):hover{background:rgba(255,240,220,.16)}#dock button:hover svg{transform:translateY(-2px)}}#dock svg{transition:transform .2s}
+#stage:has(#tag.on) :is(#dock,#scrap){opacity:0;visibility:hidden;translate:-50% 20px;transition:opacity .25s,translate .3s,visibility 0s .25s}
+/* What he thinks. */
+#say{position:absolute;left:0;top:0;padding:10px 20px 11px;background:#fffaf0;color:var(--ink);border-radius:24px;box-shadow:0 8px 26px rgba(24,8,30,.3);pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:min(92cqw,16em);text-wrap:balance;text-align:center;font:600 20px/1.25 var(--hand)}
+#say::after{content:'';position:absolute;left:50%;bottom:-8px;width:20px;height:14px;translate:-50% 0;background:#fffaf0;clip-path:path('M0 0H20C14 2 12 6 9 13C8 7 6 3 0 0Z')}
+#say.dream{background:#dfe7ff;color:#333c68}#say.dream::before,#say.dream::after{content:'';clip-path:none;translate:0;position:absolute;background:inherit;border-radius:50%;left:46%;bottom:-14px;width:12px;height:12px}#say.dream::after{left:42%;bottom:-25px;width:7px;height:7px}
+#note{position:absolute;left:50%;top:18px;translate:-50% 0;padding:10px 18px;border-radius:22px;font-weight:650;pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:calc(100cqw - 28px);text-align:center;--glass:rgba(32,23,42,.8)}
 #say.on,#note.on{opacity:1}
-button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
-.prop{position:absolute;bottom:0;transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;padding-bottom:max(10px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0}
-.prop span,#sound span,#brain span,#idea span,#mind span,#home span,#music span{background:var(--paper);padding:3px 11px 4px;border-radius:3px 8px 4px 7px;box-shadow:0 2px 0 rgba(60,30,50,.3);font-size:15px;white-space:nowrap}
-.prop span{rotate:-2deg}#box span{rotate:1.5deg}
-#sound{position:absolute;top:4px;right:4px;min-width:44px;min-height:44px;padding:8px;opacity:.62;transition:opacity .2s}#sound:hover,#sound:focus-visible{opacity:1}#sound span{font-size:14px;display:block}
-:focus-visible{outline:3px solid #ffd56a;outline-offset:-4px}
-#brain{position:absolute;top:4px;left:4px;min-width:44px;min-height:44px;padding:8px;opacity:.8;transition:opacity .2s}#brain[aria-pressed=true]{opacity:.62}#brain:hover,#brain:focus-visible{opacity:1}#brain span{font-size:14px;display:block}
-#idea{position:absolute;top:38px;left:4px;min-width:44px;min-height:44px;padding:8px}#idea span{font-size:15px;display:block;rotate:-1deg}#idea:disabled{opacity:.7}
-#scrap{position:absolute;left:50%;bottom:16px;translate:-50% 0;width:max-content;max-width:min(56cqw,640px);background:var(--paper);border-radius:3px 9px 4px 8px;box-shadow:0 3px 0 rgba(60,30,50,.28),0 8px 18px rgba(30,10,30,.2);rotate:-.4deg;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}#scrap.on{opacity:.97;visibility:visible;transition:opacity .35s}
-#plan{margin:0;padding:9px 18px 2px;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:1px 7px;font-size:14px;line-height:1.4}.quiet #plan{display:none}#plan li+li::before{content:'›';margin-right:7px;opacity:.5;font-weight:500;display:inline-block;text-decoration:none}#plan .done{opacity:.45;text-decoration:line-through}#plan .now{font-weight:700}
-#rate{display:flex;justify-content:center;gap:4px;padding:0 6px}#rate[hidden]{display:none}#rate button{min-height:44px;padding:0 14px;font-size:15px;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:#e0a24a}#rate #no{text-decoration-color:#a58fb0}@media(hover:hover){#rate button:hover{background:rgba(224,162,74,.2)}}#rate button:disabled{opacity:.35;cursor:default}#rate .picked:disabled{opacity:1}#rate button:focus-visible{outline-color:#8a4a1c}
-@container(max-width:640px){#scrap{bottom:104px;max-width:92cqw}#plan{font-size:14px}}
-#say.dream{background:#d9e2ff;color:#37406b;border-radius:22px;padding:9px 20px 10px;font-weight:500}
-#say.dream::before,#say.dream::after{content:'';position:absolute;background:inherit;border-radius:50%;left:46%;bottom:-13px;width:11px;height:11px}#say.dream::after{left:42%;bottom:-23px;width:7px;height:7px}
-#pet,.keys{position:fixed;left:8px;top:-60px;background:var(--paper);padding:12px 16px;border-radius:8px}#pet:focus,.keys:focus{top:8px}
-#sorry{position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#2a2340;color:#ffe9cf}#sorry:not([hidden]){display:grid}
-#mind{position:absolute;top:74px;left:4px;min-width:44px;min-height:44px;padding:8px}#mind span{font-size:15px;display:block;rotate:.8deg}
-#home{position:absolute;top:4px;right:92px;min-width:44px;min-height:44px;padding:8px;color:inherit;text-decoration:none;opacity:.62;transition:opacity .2s}#home span{font-size:14px;display:block}#home:hover,#home:focus-visible{opacity:1}
-#music{position:absolute;top:4px;right:232px;min-width:44px;min-height:44px;padding:8px;opacity:.62;transition:opacity .2s}#music span{font-size:14px;display:block}#music:hover,#music:focus-visible{opacity:1}
-#treat span{rotate:1deg}
-/* The card that comes with a figure. */
-#tag{position:absolute;left:50%;bottom:22px;translate:-50% 0;width:max-content;max-width:min(92cqw,24em);padding:11px 22px 3px;text-align:center;background:var(--paper);border-radius:3px 9px 4px 8px;box-shadow:0 3px 0 rgba(60,30,50,.28),0 8px 18px rgba(30,10,30,.2);rotate:.5deg;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}#tag.on{opacity:1;visibility:visible;transition:opacity .25s}
-#tag p{margin:0;text-wrap:balance}#tag-name{font-size:20px;font-weight:700}#tag-note{font-size:16px;margin-top:2px!important}
-#tag button{min-height:44px;padding:0 12px;font-size:15px;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-color:#e0a24a}#tag button:focus-visible{outline-color:#8a4a1c}
-#stage:has(#tag.on) #scrap{visibility:hidden}
-/* Inside his head: a sheet of paper beside the room, or under it on a phone. */
-#inside{position:absolute;inset:0 0 0 auto;width:min(400px,42vw);display:flex;flex-direction:column;background:var(--paper);box-shadow:0 0 24px rgba(20,8,30,.45);-webkit-user-select:text;user-select:text;font-size:15px;line-height:1.4}#inside[hidden]{display:none}
+/* His plan, crossed off as he goes. */
+#scrap{position:absolute;left:50%;bottom:calc(var(--low) + 88px);translate:-50% 0;width:max-content;max-width:min(calc(100cqw - 28px),620px);border-radius:24px;padding:12px 14px;display:grid;gap:8px;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}#scrap.on{opacity:1;visibility:visible;transition:opacity .35s}
+#plan{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:14px;font-weight:600;line-height:1.3}.quiet #plan{display:none}#plan li{padding:4px 11px;border-radius:14px;background:rgba(255,240,220,.1)}#plan .done{opacity:.5;text-decoration:line-through}#plan .now{background:var(--sun);color:var(--ink)}
+#rate{display:flex;justify-content:center;gap:8px}#rate[hidden]{display:none}#rate button{min-height:44px;padding:0 16px 0 12px;border-radius:22px;display:flex;align-items:center;gap:6px;font-weight:650;background:rgba(255,240,220,.12)}@media(hover:hover){#rate button:enabled:hover{background:rgba(255,240,220,.24)}}#rate button:disabled{opacity:.4;cursor:default}#rate .picked:disabled{opacity:1;background:var(--sun);color:var(--ink)}
+/* The card for whatever you are holding. */
+#tag{position:absolute;left:50%;bottom:var(--low);translate:-50% 14px;width:min(calc(100cqw - 28px),400px);padding:16px 16px 14px;border-radius:28px;text-align:center;--glass:rgba(32,23,42,.8);opacity:0;visibility:hidden;transition:opacity .25s,translate .3s,visibility 0s .25s}#tag.on{opacity:1;visibility:visible;translate:-50% 0;transition:opacity .25s,translate .3s}
+#tag p{margin:0;text-wrap:balance}#tag-series{font-size:14px;font-weight:700;color:var(--sun)}#tag-name{font-size:21px;font-weight:750;line-height:1.25}#tag-note{color:var(--soft);margin-top:3px!important}
+.row{display:flex;justify-content:center;gap:8px;margin-top:12px}.row .tool{background:rgba(255,240,220,.12)}.row [hidden]{display:none}
+/* Everything there is to find. */
+#shelf{width:min(860px,calc(100vw - 28px));max-height:min(780px,calc(100dvh - 28px));padding:0;border:1px solid var(--line);border-radius:30px;background:#2a1f36;color:var(--text);box-shadow:0 30px 90px rgba(10,2,18,.6);overflow:hidden}#shelf[open]{display:flex;flex-direction:column;animation:drop .22s ease-out}#shelf::backdrop{background:rgba(20,10,28,.55)}
+#shelf header{display:flex;align-items:center;gap:12px;padding:16px 14px 12px 24px}#shelf h2{margin:0;font-size:22px;font-weight:750}#shelf-count{flex:1;margin:0;color:var(--soft)}
+#shelf-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 24px 18px}#shelf-list h3{margin:14px 0 8px;font-size:16px;font-weight:700}#shelf-list h3 small{font-size:14px;font-weight:500;color:var(--soft);margin-left:8px}
+#shelf-list ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.piece{width:100%;height:100%;padding:8px 6px 10px;border-radius:20px;background:rgba(255,240,220,.07);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px;font-weight:600;line-height:1.2;text-wrap:balance;transition:background .18s,transform .18s}@media(hover:hover){.piece:hover{background:rgba(255,240,220,.17);transform:translateY(-2px)}}
+.piece i{width:92px;height:92px;background:url(/theo/figures/cast.webp) var(--x,0) var(--y,0)/500% 300% no-repeat}.piece .drawn{background-size:contain;background-position:center;scale:.86}
+.piece.closed i{filter:brightness(0) opacity(.34)}.piece.closed{color:var(--soft);position:relative}.piece.closed::before{content:'?';position:absolute;top:28px;font-size:44px;font-weight:800;color:var(--sun);z-index:1}
+#shelf footer{padding:12px 24px 16px;border-top:1px solid var(--line)}#shelf footer .wide{width:100%}#open:disabled{background:rgba(255,240,220,.12);color:var(--soft);cursor:default}
+/* Only for the keyboard. */
+#pet{position:fixed;left:14px;top:-70px;z-index:3;background:var(--sun);color:var(--ink);padding:12px 18px;border-radius:22px;font-weight:700}#pet:focus{top:14px}
+#sorry{position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#2a2340}#sorry:not([hidden]){display:grid}
+/* Inside his head: beside the room, or under it on a phone. */
+#inside{position:absolute;inset:0 0 0 auto;width:min(400px,42vw);display:flex;flex-direction:column;background:#241a30;border-left:1px solid var(--line);-webkit-user-select:text;user-select:text;font-size:15px;line-height:1.4}#inside[hidden]{display:none}
 .looking #stage{right:min(400px,42vw)}
-#inside header{display:flex;align-items:center;gap:4px;padding:6px 6px 0 18px}#inside h2{flex:1;margin:0;font-size:20px;font-weight:700}
-#inside button{min-height:44px;padding:0 12px;font-weight:700;text-decoration:underline;text-decoration-color:#e0a24a;text-decoration-thickness:2px;text-underline-offset:4px}#inside button:focus-visible,#inside summary:focus-visible{outline-color:#8a4a1c}
-#now{margin:0;padding:2px 18px 10px}
-.bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(5.5em,42%) 1fr 2.9em;align-items:center;gap:8px;min-height:22px}.bars b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars i{height:9px;border-radius:5px;background:linear-gradient(90deg,#c9b8a0 calc(var(--p)*100%),rgba(58,44,60,.09) 0)}.bars .picked i{background:linear-gradient(90deg,#d98a1f calc(var(--p)*100%),rgba(58,44,60,.09) 0)}.bars .picked b{font-weight:800}.bars span{text-align:right;font-variant-numeric:tabular-nums}
-#word{margin:0 12px;padding:8px 10px 10px;border:2px solid rgba(58,44,60,.16);border-radius:4px 10px 5px 9px}#word h3{margin:0 0 4px;font-size:15px;font-weight:700}#next{min-height:88px}
-#thoughts{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 18px 18px}
-.thought,.choice,.note{margin:14px 0 0;padding:0 0 0 12px;border-left:3px solid #d8c9ae}.thought.in{border-color:#5d8a4c}.thought.out{border-color:#b9553e}.choice{border-color:#7a6aa8}.choice p{margin:0 0 4px}
-.thought h3{margin:0;font-size:14px;font-weight:500;color:#6a5868}.words{margin:2px 0;font-size:18px;line-height:1.5;font-weight:700;min-height:1.5em;overflow-wrap:anywhere}.words span{cursor:pointer;background:linear-gradient(transparent 84%,rgba(217,138,31,calc(var(--doubt)*.95)) 0)}.out .words{color:#7c6a74}.end{margin:0}.thought details p{margin:0;color:#6a5868;overflow-wrap:anywhere}.thought summary{cursor:pointer;padding:6px 0;color:#6a5868}
-#inside footer{padding:2px 6px 6px 18px;display:flex;align-items:center;gap:8px;border-top:2px solid rgba(58,44,60,.12);font-size:14px;line-height:1.3}#inside footer p{flex:1;margin:0}
-@media(max-width:760px){.looking #plan{display:none}#inside{inset:auto 0 0;width:auto;height:48dvh}.looking #stage{right:0;bottom:48dvh}#inside #now{padding-bottom:6px}#word{padding:4px 10px}#next{min-height:0;height:66px;overflow:hidden}#inside footer p{display:none}#inside footer{justify-content:flex-end}}
+#inside header{display:flex;align-items:center;gap:4px;padding:10px 10px 0 20px}#inside h2{flex:1;margin:0;font-size:20px;font-weight:750}
+#now{margin:0;padding:2px 20px 12px;color:var(--soft)}
+.bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(5.5em,42%) 1fr 2.9em;align-items:center;gap:8px;min-height:22px}.bars b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars i{height:8px;border-radius:4px;background:linear-gradient(90deg,#8f7f9c calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked i{background:linear-gradient(90deg,var(--sun) calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked b{font-weight:750}.bars span{text-align:right;font-variant-numeric:tabular-nums}
+#word{margin:0 14px;padding:12px 14px;border-radius:18px;background:rgba(255,240,220,.07)}#word h3{margin:0 0 4px;font-size:15px;font-weight:700}#next{min-height:88px}
+#thoughts{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 18px}
+.thought,.choice,.note{margin:16px 0 0;padding:0 0 0 12px;border-left:3px solid #5b4b69;border-radius:2px}.thought.in{border-color:#8fce7b}.thought.out{border-color:#f08a70}.choice{border-color:#b19cf0}.choice p{margin:0 0 4px}
+.thought h3{margin:0;font-size:14px;font-weight:500;color:var(--soft)}.words{margin:2px 0;font:700 19px/1.5 var(--hand);min-height:1.5em;overflow-wrap:anywhere}.words span{cursor:pointer;background:linear-gradient(transparent 84%,rgba(255,200,97,calc(var(--doubt)*.95)) 0)}.out .words{color:#b7a6b8}.end{margin:0}.thought details p{margin:0;color:var(--soft);overflow-wrap:anywhere}.thought summary{cursor:pointer;padding:6px 0;color:var(--soft)}
+#inside footer{padding:10px 14px 12px 20px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.3;color:var(--soft)}#inside footer p{flex:1;margin:0}#report{min-height:44px;padding:0 16px;border-radius:22px;background:rgba(255,240,220,.12);color:var(--text);font-weight:650;white-space:nowrap}
 .only-heard{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@container(max-width:640px){#tag{bottom:104px}#home{top:38px;right:4px}#music{top:72px;right:4px}}
+@container(max-width:640px){#dock{padding:5px;gap:0}#dock button{min-width:0;width:58px;height:58px;padding:5px 0 3px}#note{top:78px}#home{padding:0;width:52px;justify-content:center}#home span{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}}
+@container(max-width:372px){#dock button{width:51px}}
+@container(max-height:460px){#dock button{height:50px}#scrap{bottom:calc(var(--low) + 74px)}.pop{top:14px;right:calc(var(--edge) + 112px);max-height:calc(100cqh - 28px);overflow-y:auto;gap:4px;padding:12px 16px}#tag{left:auto;right:var(--edge);translate:0 0!important;width:320px}}
+@media(max-width:760px){.looking #plan{display:none}#inside{inset:auto 0 0;width:auto;height:48dvh;border-left:0;border-top:1px solid var(--line)}.looking #stage{right:0;bottom:48dvh}#inside #now{padding-bottom:6px}#word{padding:8px 14px}#next{min-height:0;height:66px;overflow:hidden}#inside footer p{display:none}#inside footer{justify-content:flex-end}#shelf header{padding-left:18px}#shelf-list{padding:0 16px 14px}#shelf footer{padding:10px 16px 14px}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition-duration:.01s!important;animation-duration:.01s!important;animation-iteration-count:1!important}}
+@media(prefers-reduced-transparency:reduce){.glass{--glass:#2a1f36!important;backdrop-filter:none;-webkit-backdrop-filter:none}}
 </style>

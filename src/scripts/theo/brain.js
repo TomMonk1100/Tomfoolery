@@ -22,6 +22,7 @@ export const HAPPENED = {
   again: 'the human came back to visit theo', yarn: 'theo is chasing a ball of yarn', yarnwon: 'theo caught the ball of yarn', gift: 'theo carried the ball of yarn to the human as a present', treat: 'theo ate a fish treat', full: 'theo ate too many treats and is lying on his back',
   sill: 'theo is about to push a tiny figure off the shelf', sillafter: 'a tiny figure fell off the shelf', figure: 'the human is looking at a tiny figure', unbox: 'the human opened a box and found a tiny figure inside', gold: 'the human found a golden statue of theo',
   music: 'theo is listening to slow music on the record player', scratch: 'theo is scratching the armchair', biscuits: 'theo is kneading a blanket with his paws', sneeze: 'theo sneezed',
+  drink: 'theo is drinking water from his bowl', empty: 'theo\'s water bowl is empty', refill: 'the human filled theo\'s water bowl',
 };
 const PLAIN = { mug: 'the coffee mug', box: 'the box', bird: 'the red bird', glow: 'the glowing man' };
 const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*|suicid\w*|murder\w*|nazi\w*|gun|guns|blood\w*|die|kill\w*|christmas|santa)\b/i;

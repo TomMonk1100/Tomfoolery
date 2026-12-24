@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const pct = (p) => `${p < 0.01 ? '<1' : Math.round(p * 100)}%`;
 /** What the names of the things he does look like in plain words. */
-const DOING = { sit: 'sitting', blep: 'tongue out', love: 'slow blinking', ghost: 'staring at the ceiling', wash: 'washing', loaf: 'being a loaf', window: 'watching out the window', tail: 'chasing his tail', plant: 'visiting the monstera', nap: 'napping', mug: 'seeing about the mug', zoom: 'running around', glass: 'coming up to the screen', box: 'getting in the box', boxed: 'getting in the box', boxout: 'getting out of the box', plan: 'acting out his own idea', pet: 'being petted', hunt: 'hunting the string', hello: 'saying hello', yarn: 'after the yarn', gift: 'bringing you the yarn', sill: 'looking at the figures on the sill', vibe: 'listening to the record', scratch: 'scratching the armchair', biscuits: 'making biscuits', itch: 'having a scratch', sneeze: 'about to sneeze', treat: 'eating', peek: 'looking at what you’re holding', back: 'acting natural' };
+const DOING = { sit: 'sitting', blep: 'tongue out', love: 'slow blinking', ghost: 'staring at the ceiling', wash: 'washing', loaf: 'being a loaf', window: 'watching out the window', tail: 'chasing his tail', plant: 'visiting the monstera', nap: 'napping', mug: 'seeing about the mug', zoom: 'running around', glass: 'coming up to the screen', box: 'getting in the box', boxed: 'getting in the box', boxout: 'getting out of the box', plan: 'acting out his own idea', pet: 'being petted', hunt: 'hunting the string', hello: 'saying hello', drink: 'having a drink of water', yarn: 'after the yarn', gift: 'bringing you the yarn', sill: 'looking at the figures on the sill', vibe: 'listening to the record', scratch: 'scratching the armchair', biscuits: 'making biscuits', itch: 'having a scratch', sneeze: 'about to sneeze', treat: 'eating', peek: 'looking at what you’re holding', back: 'acting natural' };
 const KEEP = 30;
 
 export function makeInside({ taste }) {
@@ -49,9 +49,9 @@ export function makeInside({ taste }) {
 
   button.addEventListener('click', () => show(!open())); $('shut').addEventListener('click', () => { show(false); button.focus(); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && open()) show(false); });
-  function show(yes) { panel.hidden = !yes; document.body.classList.toggle('looking', yes); button.setAttribute('aria-expanded', yes); button.firstElementChild.textContent = yes ? 'stop looking' : 'see him think'; if (yes) { stuck = true; down(); } }
+  function show(yes) { panel.hidden = !yes; document.body.classList.toggle('looking', yes); button.setAttribute('aria-expanded', yes); button.firstElementChild.textContent = yes ? 'Stop looking' : 'See him think'; if (yes) { stuck = true; down(); } }
   $('report').addEventListener('click', async (e) => {
-    const b = e.currentTarget, n = taste.all.length; try { if (!n) throw new Error('none'); await navigator.clipboard.writeText(JSON.stringify(taste.all, null, 1)); b.textContent = `copied ${n}`; } catch { b.textContent = n ? 'couldn’t copy' : 'none yet'; } setTimeout(() => { b.textContent = 'copy my ratings'; }, 2200);
+    const b = e.currentTarget, n = taste.all.length; try { if (!n) throw new Error('none'); await navigator.clipboard.writeText(JSON.stringify(taste.all, null, 1)); b.textContent = `Copied ${n}`; } catch { b.textContent = n ? 'Couldn’t copy' : 'None yet'; } setTimeout(() => { b.textContent = 'Copy my ratings'; }, 2200);
   });
   const early = new URLSearchParams(location.search).has('debug'); button.hidden = !early; if (early) show(true);
 

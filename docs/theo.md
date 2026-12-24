@@ -10,7 +10,8 @@ out of the sitemap, the search and the road signs.
 | --- | --- |
 | `src/pages/theo.astro` | The page, its buttons and all its styles. It has no `Layout`, so leaving frees the 3D |
 | `src/scripts/theo/door.ts` | Going in after him |
-| `main.js`, `post.js`, `sound.js` | Hand, camera and clock; colour and glow; every noise |
+| `main.js`, `post.js`, `sound.js` | Hand, camera and clock; colour and glow; every noise, and its three volumes |
+| `controls.js` | The panels, the sliders and the page of everything to find |
 | `theo-shape.js` | His body, melted together from soft shapes at load, and which bone moves what |
 | `theo-fur.js` | The coat: shells of hair that bend where a hand goes |
 | `theo-rig.js` | Poses as lists of numbers on springs, then walking, breathing and looking on top |
@@ -20,12 +21,16 @@ out of the sitemap, the search and the road signs.
 | `inside.js` | "See him think", the debug view |
 | `taste.js` | Your yes or no to his ideas, and what he does about it |
 | `words.js` | Lines written by hand, for when the brain is off or too slow |
-| `habits.js` | What he does with the yarn, treats, figures, records and armchair |
-| `figures.js`, `trinkets.js` | The little figures, and picking them up, opening boxes and knocking them off |
+| `habits.js` | What he does with the water, yarn, treats, figures, records and armchair |
+| `bowl.js` | His water: the bowl, the ripples and the jug |
+| `figures.js`, `trinkets.js`, `cartons.js` | The little figures, picking them up and knocking them off; the blind boxes |
+| `vinyl.js`, `faces.js` | What the figures are made of, the light on them, and the printed faces |
 | `nook.js`, `music.js` | Record player, lava lamp and cards; the tunes, played live by code |
 | `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string, yarn, treats; the room, its painted surfaces, the real sun |
 | `public/theo/brain-2/` | The trained model, in four parts, with its license |
+| `public/theo/figures/` | The figures, a light and a detailed model of each, and their portraits |
 | `assets/theo/` | What he was taught and the scripts that taught him |
+| `assets/theo/figures/` | The scripts the figures are sculpted with |
 
 There is no test for how he looks. To drive him by hand, set
 `window.__byHand = true` before the page loads, then use `__room.tick(dt)`,
@@ -37,9 +42,25 @@ There is no test for how he looks. To drive him by hand, set
 The figures are Tom's own Snoopy drawings as stands, plus original ones: people
 who glow in the dark, a band called The Jalapeños, and odds and ends. They are
 in the spirit of Smiski and Peach Riot, not copies, and should stay that way
-(see "Not allowed" in `DESIGN.md`). To add one, add an entry to `FIGURES` with a
+(see "Not allowed" in `DESIGN.md`). Give a new one an entry in `FIGURES` with a
 free spot from `SPOTS` in `trinkets.js`. `boxed: true` puts it in a blind box.
 What a visitor has opened is kept in their browser (`theo-shelf`).
+
+They are sculpted in code, like clay: `clay.py` has the tools and `cast.py` the
+figures. The light model (`-lo`) stands on the shelf, and the detailed one (`-hi`)
+is only downloaded when somebody picks the figure up. To change one or add one:
+
+```sh
+pip install numpy numba scipy scikit-image fast-simplification
+cd assets/theo/figures && python cast.py serrana     # no name does them all
+NODE_PATH=$(npm root -g) node portraits.cjs          # with the dev server running
+```
+
+A new figure also needs its name in `LIST` in `portraits.cjs`, in the same order
+as `FIGURES`. The portraits are what the box art and the shelf page are made of.
+
+Music, the room and Theo have a volume each. A new noise belongs to the room unless
+its name is in `HIS` in `sound.js`.
 
 The music is original and made as it plays, so there is nothing to license or
 download. A tune is an entry in `RECORDS` in `music.js`. It starts at the first
@@ -71,11 +92,11 @@ decides what to do with them.
 
 ### Not taught yet
 
-The yarn, treats, figures, records and armchair came after his last lessons. So:
+The water, yarn, treats, figures, records and armchair came after his last lessons. So:
 
 - `HAPPENED` has phrases he was never trained on: `again`, `yarn`, `yarnwon`,
   `gift`, `treat`, `full`, `sill`, `sillafter`, `figure`, `unbox`, `gold`,
-  `music`, `scratch`, `biscuits`, `sneeze`. The hand-written lines for them in
+  `music`, `scratch`, `biscuits`, `sneeze`, `drink`, `empty`, `refill`. The hand-written lines for them in
   `words.js` show the voice. They need lines in the lessons.
 - He can't choose or plan with any of it. The words in `theo-plan.js` were left
   alone so the current model still fits, and about a third of the time

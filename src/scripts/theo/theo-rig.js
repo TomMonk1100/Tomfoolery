@@ -37,6 +37,7 @@ export const POSES = {
   flop: { hx: -0.02, hy: 0.21, hz: -0.3, hr: 82, cx: 0.0, cy: 0.21, cz: 0.26, cr: 78, fat: 1.08, flx: 0.4, fly: 0.32, flz: 0.32, frx: 0.42, fry: 0.13, frz: 0.44, llx: 0.42, lly: 0.3, llz: -0.3, lrx: 0.44, lry: 0.1, lrz: -0.42, kx: 0.06, ky: 0.27, kz: 0.55, kr: 66, kp: 4, look: 0.45, tp: -4, tw: -20, tc: 0, ts: -8, wa: 14, ws: 2 },
   belly: { hx: 0, hy: 0.24, hz: -0.27, hr: 168, hp: 4, cx: 0, cy: 0.24, cz: 0.26, cr: 170, cp: 4, fat: 1.1, flx: -0.13, fly: 0.56, flz: 0.32, frx: 0.15, fry: 0.53, frz: 0.36, llx: -0.22, lly: 0.5, llz: -0.3, lrx: 0.22, lry: 0.48, lrz: -0.34, kx: 0.05, ky: 0.27, kz: 0.58, kr: 128, kp: 0, look: 0.3, tp: 0, tw: 15, tc: 0, ts: 7, wa: 15, ws: 2, sm: 1, ol: 0.0, or: 0.0 },
   grab: { hx: 0, hy: 0.24, hz: -0.27, hr: 150, cx: 0, cy: 0.26, cz: 0.24, cr: 150, my: -0.03, fat: 1.06, flx: -0.02, fly: 0.55, flz: 0.56, frx: 0.14, fry: 0.56, frz: 0.6, llx: -0.06, lly: 0.55, llz: 0.02, lrx: 0.2, lry: 0.55, lrz: 0.0, kx: 0.02, ky: 0.4, kz: 0.62, kr: 118, kp: 20, look: 0, tp: 0, ts: 7, wa: 30, ws: 5, pu: 1, ol: 1, or: 1, er: 0.8 },
+  drink: { hy: 0.43, hz: -0.32, hp: -10, cy: 0.33, cz: 0.24, cp: -10, ...paws(0.13, 0.07, 0.36), ...feet(0.17, 0.07, -0.3), qs: 1.05, ky: 0.44, kz: 0.6, kp: -36, look: 0, tp: -16, tw: 14, tc: 7, wa: 6, ws: 1.2, ol: 0.55, or: 0.55, pu: 0.6 },
   rear: { hy: 0.36, hz: -0.14, hp: 72, cy: 0.88, cz: 0.02, cp: 76, ...paws(0.13, 1.05, 0.38), ...feet(0.18, 0.07, 0.02), qy: -0.05, qz: 0.05, ky: 1.32, kz: 0.14, kp: 22, tp: -40, tc: 9, wa: 14, ws: 3, pu: 1, ef: 0.5 },
   air: { hy: 0.5, hz: -0.42, hp: 4, cy: 0.56, cz: 0.36, cp: 6, ...paws(0.12, 0.5, 0.74), ...feet(0.13, 0.26, -0.78), ky: 0.88, kz: 0.66, look: 0.4, tp: 16, tc: 2, wa: 2, pu: 1, er: 0.35 },
 
@@ -46,28 +47,47 @@ const KEYS = Object.keys(STAND);
 /** Things that must be quick no matter how lazy the body is. */
 const FAST = { ol: 26, or: 26, mo: 18, to: 14, er: 18, ef: 16, pu: 7, sm: 20, sq: 14 };
 
-const HAND = V();
+const HAND = V(), WHITE = new T.Color(1, 1, 1);
 
-/** Eyes are painted by a shader on a little dome, lids and all. */
+/**
+ * An eye: a clear dome with the iris set back inside it, so it shifts as you
+ * move, a window shining on the front, and lids.
+ */
 function eyeMaterial(side) {
   return new T.ShaderMaterial({
-    uniforms: { uOpen: { value: 1 }, uSmile: { value: -1 }, uPupil: { value: 0.5 }, uGaze: { value: new T.Vector2() }, uLight: { value: new T.Color(1, 1, 1) }, uGlow: { value: 0 }, uSide: { value: side }, uLid: { value: new T.Color(0.0085, 0.0065, 0.011) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    uniforms: { uOpen: { value: 1 }, uSmile: { value: -1 }, uPupil: { value: 0.5 }, uGaze: { value: new T.Vector2() }, uLight: { value: new T.Color(1, 1, 1) }, uGlow: { value: 0 }, uSide: { value: side }, uShine: { value: new T.Color(1, 1, 1) }, uLid: { value: new T.Color(0.0085, 0.0065, 0.011) } },
+    vertexShader: 'varying vec3 vP, vE; void main(){ vP = position; vE = (inverse(modelViewMatrix) * vec4(0.0, 0.0, 0.0, 1.0)).xyz - position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      varying vec3 vP; uniform float uOpen, uSmile, uPupil, uGlow, uSide; uniform vec2 uGaze; uniform vec3 uLight, uLid;
+      varying vec3 vP, vE; uniform float uOpen, uSmile, uPupil, uGlow, uSide; uniform vec2 uGaze; uniform vec3 uLight, uLid, uShine;
+      float n1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+      float fib(float a, float f){ float x = a * f, i = floor(x), t = fract(x); t = t * t * (3.0 - 2.0 * t); return mix(n1(mod(i, floor(6.2832 * f))), n1(mod(i + 1.0, floor(6.2832 * f))), t); }
       void main(){
-        vec2 p = vP.xy; vec2 q = p - uGaze * 0.2;
-        float r = length(q);
-        vec3 col = mix(vec3(0.95, 0.80, 0.22), vec3(0.50, 0.66, 0.16), smoothstep(0.85, 0.25, r));
-        col = mix(col, vec3(1.0, 0.95, 0.55), smoothstep(0.1, -0.75, q.y) * 0.55 * smoothstep(0.95, 0.6, r));
-        float streak = 0.5 + 0.5 * sin(atan(q.y, q.x) * 26.0); col *= 0.93 + 0.1 * streak * smoothstep(0.9, 0.4, r);
-        col *= mix(1.0, 0.45, smoothstep(0.2, 1.0, p.y));
-        col = mix(col, vec3(0.03, 0.02, 0.03), smoothstep(0.84, 0.95, length(p)));
+        vec2 p = vP.xy; vec3 e = normalize(vE * vec3(1.0, 1.0, 0.5));
+        // Looking through the dome at the iris behind it.
+        vec2 q = p - uGaze * 0.2 - clamp(e.xy / max(e.z, 0.35), -0.8, 0.8) * 0.17 * max(0.0, 1.0 - dot(p, p));
+        float r = length(q), a = atan(q.y, q.x) + 3.14159;
         vec2 pr = vec2(mix(0.13, 0.66, uPupil), mix(0.66, 0.74, uPupil));
         float pu = length(q / pr);
-        col = mix(vec3(0.012, 0.01, 0.022), col, smoothstep(0.93, 1.03, pu));
-        col *= uLight; col += vec3(0.7, 0.9, 0.25) * uGlow * smoothstep(1.0, 0.7, r) * 0.6;
-        col += vec3(1.0) * (0.35 + 0.65 * uLight.g) * (smoothstep(0.25, 0.2, length(p - vec2(-0.27, 0.36))) + 0.7 * smoothstep(0.12, 0.08, length(p - vec2(0.3, -0.28))));
+        // Gold at the rim, spring green towards the middle, and threads running between.
+        float f1 = fib(a, 14.0), f2 = fib(a + r * 0.35, 38.0), f3 = fib(a - r * 0.2, 85.0), thread = f1 * 0.35 + f2 * 0.4 + f3 * 0.25;
+        vec3 gold = vec3(0.93, 0.70, 0.13), lime = vec3(0.60, 0.74, 0.16), deep = vec3(0.30, 0.46, 0.13);
+        vec3 col = mix(gold, lime, smoothstep(0.92, 0.45, r + (f1 - 0.5) * 0.3));
+        col = mix(col, deep, smoothstep(1.55, 1.0, pu + (f2 - 0.5) * 0.35) * 0.75);
+        col *= 0.72 + 0.56 * thread; col = mix(col, vec3(1.0, 0.95, 0.60), smoothstep(0.66, 0.95, f3 * 0.5 + f2 * 0.5) * 0.35 * smoothstep(0.95, 0.5, r));
+        // Light that came in at the top pools at the bottom.
+        col += vec3(0.75, 0.70, 0.22) * smoothstep(0.15, -0.7, q.y + q.x * 0.25 * uSide) * smoothstep(1.0, 0.72, r) * 0.42 * (0.6 + 0.8 * thread);
+        col *= mix(1.0, 0.36, smoothstep(0.05, 0.98, p.y + p.x * p.x * 0.3));
+        col = mix(col, vec3(0.10, 0.08, 0.02), smoothstep(0.80, 0.93, length(p) + (f2 - 0.5) * 0.04) * 0.85);
+        col = mix(vec3(0.006, 0.005, 0.012), col, smoothstep(0.92, 1.06, pu + (f3 - 0.5) * 0.05));
+        // Wet black edge.
+        float ed = length(p); col = mix(col, vec3(0.012, 0.008, 0.014), smoothstep(0.88, 0.94, ed));
+        col *= uLight; col += vec3(0.7, 0.9, 0.25) * uGlow * smoothstep(1.0, 0.7, r) * 0.55 * mix(0.12, 1.0, smoothstep(0.9, 1.08, pu)) * (0.7 + 0.5 * thread);
+        // The window, bent by the curve of the eye.
+        vec2 w = (p - vec2(-0.27, 0.37) - e.xy * 0.10) / vec2(0.25, 0.27); w += w * dot(p, p) * 0.18; w.x += w.y * 0.12;
+        vec2 aw = abs(w); float pane = smoothstep(1.0, 0.9, max(aw.x, aw.y)) * smoothstep(1.55, 1.42, aw.x + aw.y) * mix(1.0, 0.45, smoothstep(0.10, 0.05, min(aw.x, aw.y)));
+        float dot_ = smoothstep(0.115, 0.075, length(p - vec2(0.31, -0.30) - e.xy * 0.05)), rim = smoothstep(0.80, 0.87, ed) * smoothstep(0.95, 0.89, ed) * smoothstep(-0.35, -0.95, p.y);
+        float sky = smoothstep(0.35, 0.95, ed) * smoothstep(0.0, 0.8, p.y);
+        col += uShine * (0.35 + 0.65 * uLight.g) * (pane * 1.0 + dot_ * 0.6 + rim * 0.35 + sky * 0.05);
         // Lids: straight for sleepy, curved up when he is pleased.
         float o = clamp(uOpen, 0.0, 1.0), x2 = p.x * p.x;
         float top = mix(-0.12, 1.15, o) - x2 * mix(0.0, 0.35, o) + p.x * uSide * 0.22 * (1.0 - o) * step(0.02, o);
@@ -75,7 +95,9 @@ function eyeMaterial(side) {
         float curve = uSmile > 0.0 ? 0.16 - x2 * 0.62 : -0.22 + x2 * 0.42;
         float shut = 1.0 - smoothstep(0.03, 0.14, o);
         float lid = max(smoothstep(top - 0.03, top + 0.03, p.y), smoothstep(bot + 0.03, bot - 0.03, p.y));
-        vec3 lc = uLid * uLight * 1.5;
+        col *= mix(1.0, smoothstep(-0.02, -0.30, p.y - top) * 0.6 + 0.4, 1.0 - o);
+        float sheen = pow(max(0.0, 1.0 - abs(p.y - 0.35) * 1.4), 2.0) * 0.0035;
+        vec3 lc = uLid * uLight * 1.1 + sheen * uShine; lc = mix(lc, vec3(0.055, 0.035, 0.045) * uLight, smoothstep(0.075, 0.02, p.y - top) * step(0.05, o) * step(o, 0.97));
         float ln = smoothstep(0.13, 0.07, abs(p.y - curve)) * smoothstep(0.92, 0.8, abs(p.x));
         vec3 closed = mix(lc, vec3(0.42, 0.32, 0.37) * (uLight * 0.6 + 0.1), ln);
         col = mix(col, lc, lid); col = mix(col, closed, shut);
@@ -84,7 +106,23 @@ function eyeMaterial(side) {
   });
 }
 
-export function makeTheo({ ramp, detail = 1, shells = 18 }) {
+/** Cat noses are a soft triangle with a groove down the middle and a comma on each side. */
+function noseShape() {
+  const g = new T.SphereGeometry(1, 40, 28), p = g.attributes.position, c = [];
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const wide = y > 0 ? 1.06 - 0.12 * y : 1.06 + y * 0.72; x *= wide; y = y > 0 ? y * 0.72 + 0.08 * Math.abs(x) : y * 1.02;
+    const groove = Math.exp(-((x / 0.10) ** 2)) * (y < 0.45 ? 0.16 : 0), nx = Math.abs(x) - 0.52, ny = y + 0.16 - nx * 0.5, hole = z > 0 ? Math.exp(-((nx / 0.2) ** 2 + (ny / 0.15) ** 2)) : 0;
+    z -= groove + hole * 0.42; p.setXYZ(i, x, y, z); const k = 1 - 0.93 * Math.min(1, hole * 1.15) - groove * 1.5; c.push(k, k, k);
+  }
+  g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
+}
+/** A hair that ends in nothing. */
+function wisker(curve, r) {
+  const n = 18, g = new T.TubeGeometry(curve, n, r, 5), p = g.attributes.position, c = V();
+  for (let i = 0; i <= n; i++) { curve.getPointAt(i / n, c); const k = (1 - (i / n) ** 1.6) * 0.97 + 0.03; for (let j = 0; j <= 5; j++) { const q = i * 6 + j; p.setXYZ(q, c.x + (p.getX(q) - c.x) * k, c.y + (p.getY(q) - c.y) * k, c.z + (p.getZ(q) - c.z) * k); } } return g;
+}
+
+export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
   const root = new T.Group(), skin = buildTheo(detail);
   const bones = BONES.map((n) => { const b = new T.Bone(); b.name = n; root.add(b); return b; });
   const B = Object.fromEntries(BONES.map((n, i) => [n, bones[i]]));
@@ -100,31 +138,37 @@ export function makeTheo({ ramp, detail = 1, shells = 18 }) {
   for (const m of [base, furMesh]) { m.frustumCulled = false; m.bind(skel, new T.Matrix4()); root.add(m); }
 
   // ---- the face
-  const flat = (c, o = {}) => new T.MeshToonMaterial({ color: c, gradientMap: ramp, ...o });
+  const flat = (c, o = {}) => new T.MeshToonMaterial({ color: c, gradientMap: ramp, ...o }), real = (c, o = {}) => new T.MeshPhysicalMaterial({ color: c, envMap: env, envMapIntensity: 0.5, roughness: 0.4, ...o }), shiny = [];
   const face = new T.Group(); B.head.add(face);
-  const dome = new T.SphereGeometry(1, 28, 20, 0, TAU, 0, Math.PI / 2).rotateX(Math.PI / 2);
+  const dome = new T.SphereGeometry(1, 48, 28, 0, TAU, 0, Math.PI / 2).rotateX(Math.PI / 2);
   const eyes = [1, -1].map((s) => { const m = new T.Mesh(dome, eyeMaterial(s)); m.position.set(FACE.eye[0] * s, FACE.eye[1], FACE.eye[2]); m.rotation.set(-0.06, 0.42 * s, -0.1 * s, 'YXZ'); m.scale.set(0.094, 0.101, 0.05); face.add(m); return m; });
-  const nose = new T.Mesh(new T.SphereGeometry(1, 14, 10), flat(0x9a5f6e)); nose.scale.set(0.034, 0.022, 0.018); nose.position.set(0, -0.052, 0.3); face.add(nose);
+  const nose = new T.Mesh(noseShape(), real(0x8a4c5a, { vertexColors: true, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.35 })); nose.scale.set(0.036, 0.03, 0.021); nose.position.set(0, -0.052, 0.301); face.add(nose);
   const lipMat = flat(0x8d7482);
   const lip = (s) => new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([V(0, -0.072, 0.311), V(0.004 * s, -0.096, 0.314), V(0.03 * s, -0.113, 0.311), V(0.062 * s, -0.098, 0.296)]), 14, 0.0052, 6), lipMat);
   face.add(lip(1), lip(-1));
   const jaw = new T.Group(); jaw.position.set(0, -0.112, 0.282); face.add(jaw);
+  const wetPink = real(0xe8687a, { roughness: 0.32, clearcoat: 0.6, clearcoatRoughness: 0.3, emissive: 0x7a1f30, emissiveIntensity: 0.28 }); shiny.push(wetPink);
   const maw = new T.Mesh(new T.SphereGeometry(1, 20, 14), flat(0x5e1f33)); jaw.add(maw);
-  const inTongue = new T.Mesh(new T.SphereGeometry(1, 16, 12), flat(0xf0838f)); jaw.add(inTongue);
+  const inTongue = new T.Mesh(new T.SphereGeometry(1, 16, 12), wetPink); jaw.add(inTongue);
   const fangs = [1, -1].map((s) => { const m = new T.Mesh(new T.ConeGeometry(0.009, 0.03, 8).rotateX(Math.PI), flat(0xfff8ea)); m.position.set(0.03 * s, -0.012, 0.028); jaw.add(m); return m; });
   // The blep.
   const tg = new T.SphereGeometry(1, 18, 14); { const p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setZ(i, p.getZ(i) * (1 - 0.35 * Math.max(0, 1 - Math.abs(p.getX(i)) * 3)) + 0.5 * Math.max(0, -y) ** 2); } tg.computeVertexNormals(); }
-  const tongue = new T.Mesh(tg, flat(0xff8794)); face.add(tongue);
-  const wm = flat(0xe9e2ee, { transparent: true, opacity: 0.75 });
-  const whiskers = [1, -1].flatMap((s) => [0, 1, 2].map((i) => {
-    const c = new T.QuadraticBezierCurve3(V(0, 0, 0), V(0.15 * s, 0.022 - i * 0.022, 0.0), V(0.3 * s, 0.01 - i * 0.05, -0.05));
-    const m = new T.Mesh(new T.TubeGeometry(c, 10, 0.0028, 4), wm); m.position.set(0.085 * s, -0.085 - i * 0.016, 0.285); face.add(m); return { m, s, i };
+  const tongue = new T.Mesh(tg, wetPink); face.add(tongue);
+  const wm = flat(0xf0ebf4, { transparent: true, opacity: 0.85 });
+  const whiskers = [1, -1].flatMap((s) => [0, 1, 2, 3, 4].map((n) => {
+    const i = n * 0.5, long = [0.8, 1, 1.08, 0.95, 0.72][n], c = new T.QuadraticBezierCurve3(V(0, 0, 0), V(0.16 * s * long, 0.03 - i * 0.022, 0.012), V(0.33 * s * long, 0.012 - i * 0.055, -0.06));
+    const m = new T.Mesh(wisker(c, 0.0021), wm); m.position.set((0.082 + (n % 2) * 0.014) * s, -0.082 - i * 0.017, 0.287 - (n % 2) * 0.004); face.add(m); return { m, s, i };
   }));
+  for (const s of [1, -1]) for (const [a, l] of [[0, 1], [1, 0.8]]) { const m = new T.Mesh(wisker(new T.QuadraticBezierCurve3(V(0, 0, 0), V(0.02 * s, 0.05 * l, 0.03), V((0.055 + a * 0.03) * s, 0.105 * l, 0.03)), 0.0013), wm); m.position.set((0.125 + a * 0.03) * s, 0.128 - a * 0.012, 0.225); face.add(m); }
   // Collar and bell.
   const collar = new T.Group(); root.add(collar);
-  const band = new T.Mesh(new T.TorusGeometry(0.225, 0.03, 10, 40).rotateX(Math.PI / 2), flat(0xd9573f)); band.scale.set(1, 1.3, 0.95);
-  const bell = new T.Mesh(new T.SphereGeometry(0.052, 16, 12), flat(0xffc84a)); bell.position.set(0, -0.045, 0.262);
-  const slit = new T.Mesh(new T.BoxGeometry(0.052, 0.008, 0.02), flat(0x6d4320)); slit.position.set(0, -0.012, 0.036); bell.add(slit);
+  const band = new T.Mesh(new T.TorusGeometry(0.225, 0.03, 16, 64).rotateX(Math.PI / 2), real(0xb8412c, { roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.4 })); band.scale.set(1, 1.3, 0.95);
+  const brass = real(0xe2a63a, { metalness: 1, roughness: 0.22, envMapIntensity: 1 }), dark = flat(0x2a180c);
+  const bell = new T.Mesh(new T.SphereGeometry(0.052, 32, 24), brass); bell.position.set(0, -0.045, 0.262);
+  const belt = new T.Mesh(new T.TorusGeometry(0.052, 0.005, 10, 40).rotateX(Math.PI / 2), brass); belt.position.y = 0.004; bell.add(belt);
+  const slit = new T.Mesh(new T.CapsuleGeometry(0.0042, 0.05, 4, 10).rotateZ(Math.PI / 2), dark); slit.position.set(0, -0.022, 0.0475); bell.add(slit);
+  for (const x of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(0.0085, 12, 10), dark); o.position.set(0.028 * x, -0.021, 0.0395); bell.add(o); }
+  shiny.push(band.material, brass, nose.material);
   collar.add(band, bell); band.castShadow = bell.castShadow = true;
 
   // ---- state
@@ -144,6 +188,8 @@ export function makeTheo({ ramp, detail = 1, shells = 18 }) {
     gaze: null, tilt: 0, wiggle: 0, purr: 0, kick: 0, startle: 0, blink: 0, lean: V(), light: 1, dark: 0, puff: 0, lick: 0, chatter: 0, knead: 0, tip: 0,
     head: V(), chest: V(), hips: V(), nose: V(), tailTip: V(),
     set(pose, rate = 9) { me.pose = pose; me.rate = rate; goal = POSES[pose]; },
+    /** Thinner fur, for a computer that is struggling. */
+    thin() { const n = Math.max(12, Math.round(shellGeo.instanceCount * 0.8)); shellGeo.instanceCount = mats.u.uShells.value = n; },
     snap() { Object.assign(at, goal, me.face); for (const k of KEYS) vel[k] = 0; },
     touch(p, d, w) { const i = nextTouch++ % TOUCHES; touches[i].life = w; mats.u.uTouch.value[i].set(p.x, p.y, p.z, w); mats.u.uPush.value[i].copy(d); },
     update,
@@ -270,8 +316,9 @@ export function makeTheo({ ramp, detail = 1, shells = 18 }) {
     const pupil = clamp(q.pu + me.dark * 0.4, 0.05, 1);
     eyes.forEach((e, i) => {
       const u = e.material.uniforms; u.uOpen.value = clamp(at[i ? 'or' : 'ol'] * (1 - bl)); u.uSmile.value = q.sm; u.uPupil.value += (pupil - u.uPupil.value) * ease(9, dt);
-      u.uGaze.value.set(gx, gy); u.uLight.value.setScalar(lerp(0.5, 1.12, me.light)); u.uGlow.value = me.dark * 0.8;
+      u.uGaze.value.set(gx, gy); u.uLight.value.setScalar(lerp(0.5, 1.12, me.light)); u.uGlow.value = me.dark * 0.8; u.uShine.value.copy(mats.u.uRim.value).lerp(WHITE, 0.55);
     });
+    for (const m of shiny) m.envMapIntensity = (m.metalness ? 1 : 0.5) * lerp(0.35, 1, me.light);
     // Mouth.
     const mo = clamp(q.mo); jaw.visible = mo > 0.03; maw.scale.set(0.046 + mo * 0.014, 0.008 + mo * 0.062, 0.034); maw.position.y = -mo * 0.05;
     inTongue.scale.set(0.034, 0.006 + mo * 0.022, 0.022); inTongue.position.set(0, -mo * 0.082, 0.018); for (const f of fangs) f.visible = mo > 0.35;

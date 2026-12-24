@@ -31,6 +31,7 @@ const LINES = {
   sill: ['this one has to go.', 'you’re too close to the edge, little man.', 'I don’t like how he looks at me.'], sillafter: ['he jumped.', 'gravity did that.', 'he’s fine. he’s vinyl.'],
   figure: ['what is it. can I eat it.', 'show me. closer.', 'I could knock that over for you.'], unbox: ['is it me? it should be me.', 'keep the box. I need the box.', 'another small person.'], gold: ['finally. an accurate one.'],
   music: ['this is my song.', 'I know the drummer.', 'nice and slow. like me.'], scratch: ['the chair started it.', 'I’m improving it.'], biscuits: ['making biscuits.', 'one more batch.'], sneeze: ['excuse you.', 'that was the plant.'],
+  drink: ['a very good year.', 'hydrated. unstoppable.', 'cold. wet. perfect.', 'I could live in this bowl.'], empty: ['I can see the bottom.', 'the lake is gone.', 'this is a dry bowl. in this house.'], refill: ['fresh. you may stay.', 'finally, the good stuff.', 'my compliments to the tap.'],
   back: ['you saw nothing.', 'it was like this when I got here.', 'oh, you’re back. weird.'],
   lamp: ['hey. I was using that.', 'spooky.'],
   glow: ['he only moves when you blink.', 'we don’t talk about him.'],
