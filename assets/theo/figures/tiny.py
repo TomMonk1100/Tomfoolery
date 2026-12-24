@@ -36,9 +36,9 @@ def ghost():
     for q in sides:
         fr = (rot(3, q * 23, 0), v3(q * .092, .642, .222)); f.add(ball(1, 0, 0, 0, (.074, .08, .03)), fur, 'vinyl', h=.004, hi=900, lo=70, frame=fr); f.add(ball(1, 0, 0, .012, (.054, .06, .03)), 0xc6cc52, 'gloss', h=.0036, hi=1200, lo=90, frame=fr); f.add(ball(1, -q * .006, 0, .028, (.022, .042, .018)), INK, 'gloss', h=.0028, hi=600, lo=50, frame=fr); f.add(ball(1, -.014, .022, .043, (.011, .013, .006)), 0xffffff, 'gloss', h=.002, hi=300, lo=20, frame=fr)
     for x, y, a in ((.17, .2, 12), (-.155, .28, -9)):
-        # Sewn on: a square of the same shape as the sheet, a stitch's width proud of it.
+        # A square of the same shape as the sheet, standing a little proud of it.
         c = (0x8cc7b5, 0xe88a78)[x < 0]; R = rot(0, 0, a).astype(F); at = np.array([x, y, 0], F); sq = lambda p, R=R, at=at: np.abs((p - at) @ R)
-        patch = S(lambda p, sq=sq: np.maximum(loose.f(p) - .005, np.maximum(sq(p)[:, :2].max(1) - .054, .1 - p[:, 2])), [x - .09, y - .09, .1], [x + .09, y + .09, .4]); f.add(both(patch, S(lambda p: -loose.f(p) - .012, [-1] * 3, [1] * 3), k=.002), c, 'cloth', h=.0036, hi=1100, lo=60, paint=lambda p, n, k, sq=sq: k + ((np.abs(sq(p)[:, :2].max(1) - .043) < .0035) & (np.sin(sq(p)[:, :2].sum(1) * 330) > -.2))[:, None] * (1 - k) * .8)
+        patch = S(lambda p, sq=sq: np.maximum(loose.f(p) - .013, np.maximum(sq(p)[:, :2].max(1) - .054, .1 - p[:, 2])), [x - .09, y - .09, .1], [x + .09, y + .09, .4]); f.add(both(patch, S(lambda p: -loose.f(p) - .012, [-1] * 3, [1] * 3), k=.002), c, 'cloth', h=.0036, hi=2600, lo=160)
     return f
 
 
