@@ -5,12 +5,13 @@
  */
 import * as T from './three.js';
 import { BOWL } from './bowl.js';
+import { DISH } from './dish.js';
 import { clamp, pick, rnd } from './util.js';
 
 const V = (...a) => new T.Vector3(...a);
 
 export function makeHabits(h) {
-  const { cat, env, sound, yarn, treats, shelf, bowl, vacuum, board, go, face, up, leap, down, step, facing, reach, hold, grip, talk, slowBlink, attend } = h, you = () => h.cam.position, dt = () => h.dt();
+  const { cat, env, sound, yarn, treats, shelf, bowl, dish, needs, vacuum, board, go, face, up, leap, down, step, facing, reach, hold, grip, talk, slowBlink, attend } = h, you = () => h.cam.position, dt = () => h.dt();
   const mouth = () => V(cat.head.x + Math.sin(cat.yaw) * 0.4, cat.head.y - 0.13, cat.head.z + Math.cos(cat.yaw) * 0.4);
   const far = (p) => Math.hypot(p.x - cat.pos.x, p.z - cat.pos.z), inReach = (p) => p.x > -2.1 && p.x < 3 && p.z > -1.15 && p.z < 3.6;
   let fed = 0, fedAt = -99;
@@ -50,7 +51,7 @@ export function makeHabits(h) {
     while (treats.list.length) {
       const k = treats.list.reduce((a, b) => (far(a.o.position) < far(b.o.position) ? a : b)), p = k.o.position; cat.gaze = p; if (!h.grounded()) yield* down(p.x, p.z);
       yield* after(p, 0.58, 5); for (let s = 0; !k.down && s < 1.2; s += dt()) yield; yield* face(facing(p.x, p.z)); if (far(p) > 0.62) yield* after(p, 0.56, 1);
-      cat.set('crouch', 10); cat.limbs = { ky: 0.36, kz: 0.6, kp: -40 }; yield 0.32; treats.eat(k); n++; fed = h.time() - fedAt > 150 ? 1 : fed + 1; fedAt = h.time(); cat.gaze = null; cat.limbs = { ky: 0.5, kz: 0.56, kp: 6 };
+      cat.set('crouch', 10); cat.limbs = { ky: 0.36, kz: 0.6, kp: -40 }; yield 0.32; treats.eat(k); needs.meet('food', 0.1); n++; fed = h.time() - fedAt > 150 ? 1 : fed + 1; fedAt = h.time(); cat.gaze = null; cat.limbs = { ky: 0.5, kz: 0.56, kp: 6 };
       for (let i = 0; i < 4; i++) { cat.face = { mo: 0.55, ol: 0.15, or: 0.15, sm: 1 }; sound.play('crunch', 1 - i * 0.15); yield 0.13; cat.face = { mo: 0, ol: 0, or: 0, sm: 1 }; yield 0.13; }
       cat.limbs = {}; cat.face = { pu: 0.9 }; if (n === 1 && fed < 6) talk('treat');
     }
@@ -90,6 +91,27 @@ export function makeHabits(h) {
     while (shelf.held || shelf.opening) { cat.tilt = 12 * side; side *= -1; for (let s = 0; s < 1.7 && (shelf.held || shelf.opening); s += dt()) yield; if (Math.random() < 0.3) { cat.set('rear', 8); cat.limbs = { frx: -0.1, fry: 1.3, frz: 0.5 }; for (let s = 0; s < 1.1 && shelf.held; s += dt()) yield; cat.limbs = {}; cat.set('sit', 8); } }
     cat.tilt = 0; cat.face = {}; attend(you); yield 1.4;
   }
+  /** Dinner, which he will have you know is late. */
+  function* eat() {
+    if (!h.grounded()) yield* down(DISH.x - 1, DISH.z + 0.4); attend(null); cat.gaze = dish.at; yield* go(DISH.x - 0.95, DISH.z + 0.34, { v: 1.4 }); yield* go(DISH.x - 0.79, DISH.z + 0.3, { near: 0.05, max: 2 }); yield* face(facing(DISH.x, DISH.z)); env.focus = 1.2;
+    for (let s = 0; dish.pouring && s < 3; s += dt()) { cat.set('sit', 9); cat.gaze = V(DISH.x, 0.5, DISH.z); cat.face = { pu: 1, ef: 0.8 }; yield; }
+    if (dish.low) {
+      cat.set('sit', 9); cat.gaze = dish.at; cat.face = { pu: 0.9 }; yield 1; attend(you); yield 0.8; cat.face = { mo: 0.9 }; sound.play('meow'); yield 0.5; cat.face = {}; talk('nofood', true); yield 1; attend(null); cat.gaze = dish.at;
+      for (let i = 0; i < 3 && !dish.pouring; i++) { reach(V(DISH.x - 0.2, 0.13, DISH.z), 'fr', 0.1); yield 0.2; reach(V(DISH.x - 0.2, 0.13, DISH.z), 'fr'); sound.play('clink', 0.3); yield 0.16; cat.limbs = {}; yield 0.6; }
+      attend(you); for (let s = 0; s < 14 && !dish.pouring; s += dt()) yield; if (!dish.pouring) { cat.face = { ol: 0.4, or: 0.4 }; yield 1; cat.face = {}; return; }
+      attend(null); cat.gaze = dish.at; cat.face = { pu: 1, ef: 1 }; yield () => !dish.pouring; yield 0.3; talk('dinner', true); cat.face = {};
+    }
+    attend(null); cat.gaze = null; cat.set('drink', 8); cat.limbs = { ky: 0.4, kp: -40 }; yield 0.7; const bites = Math.round(rnd(9, 14)); let told = false;
+    for (let i = 0; i < bites && !dish.low && needs.v.food > 0.02; i++) {
+      cat.limbs = { ky: 0.37, kp: -46 }; cat.face = { mo: 0.4, ol: 0.5, or: 0.5 }; yield 0.2; dish.bite(); needs.meet('food', 0.085); cat.limbs = { ky: 0.45, kp: -30, kr: rnd(-6, 6) }; for (let k = 0; k < 3; k++) { cat.face = { mo: 0.35, ol: 0.2, or: 0.2, sm: 1 }; if (k) sound.play('crunch', 0.55); yield 0.12; cat.face = { mo: 0, ol: 0.2, or: 0.2, sm: 1 }; yield 0.12; }
+      if (i === 5) { cat.limbs = { ky: 0.62, kz: 0.46, kp: 2 }; cat.face = { ol: 0.9, or: 0.9 }; attend(you); yield 0.7; if (!told) { told = true; talk('eat'); } yield 0.8; attend(null); cat.gaze = null; }
+    }
+    cat.limbs = {}; cat.set('sit', 7); attend(you); cat.face = { ol: 0.4, or: 0.4, sm: 1 }; cat.lick = 1; for (let i = 0; i < 4; i++) { sound.play('lick'); yield 0.29; } cat.lick = 0; yield 0.8; cat.face = {}; yield 1;
+  }
+  /** Up out of reach of whatever that was. */
+  function* high() { yield* up(pick(['chair', 'bench'])); yield* face(h.home()); cat.set('loaf', 6); attend(you); cat.face = { pu: 0.7 }; yield 1; talk('high'); yield rnd(4, 7); cat.face = { ol: 0.5, or: 0.5 }; yield rnd(3, 6); cat.face = {}; }
+  /** Can hardly stand up, and would like it noted. */
+  function* yawn() { cat.set(cat.pose === 'loaf' ? 'loaf' : 'sit', 7); attend(null); cat.gaze = null; yield 0.4; sound.play('mrrp'); yield* hold(1.5, (k) => { const m = Math.sin(k * Math.PI); cat.face = { mo: m, ol: 1 - m, or: 1 - m, sm: 1 }; cat.limbs = { kp: 12 * m }; }); cat.face = {}; cat.limbs = {}; talk('tired'); attend(you); yield 1.6; cat.face = { ol: 0.15, or: 0.15 }; yield 1.1; cat.limbs = { kp: -16 }; yield 0.5; cat.limbs = {}; cat.face = { pu: 1 }; yield 1; cat.face = {}; yield 0.6; }
   /** Water. His favourite, after boxes. */
   function* drink() {
     const bx = BOWL.x, bz = BOWL.z, stay = 0.86, line = () => V(cat.pos.x + Math.sin(cat.yaw) * 0.86, bowl.y, cat.pos.z + Math.cos(cat.yaw) * 0.86);
@@ -112,7 +134,7 @@ export function makeHabits(h) {
       }
       attend(null); cat.gaze = null; cat.set('drink', 8); yield 0.7; const rounds = Math.round(rnd(2, 4));
       for (let r = 0; r < rounds && !bowl.low; r++) {
-        const n = Math.round(rnd(9, 15)); for (let i = 0; i < n && !bowl.low; i++) { const p = line(); cat.face = { to: 1, ol: r ? 0.12 : 0.5, or: r ? 0.12 : 0.5, sm: 1 }; cat.limbs = { ky: 0.405, kp: -43 }; yield 0.12; bowl.lap(p.x + rnd(-0.012, 0.012), p.z + rnd(-0.012, 0.012)); cat.face = { ...cat.face, to: 0.1 }; cat.limbs = { ky: 0.435, kp: -37 }; yield 0.15; }
+        const n = Math.round(rnd(9, 15)); for (let i = 0; i < n && !bowl.low; i++) { const p = line(); cat.face = { to: 1, ol: r ? 0.12 : 0.5, or: r ? 0.12 : 0.5, sm: 1 }; cat.limbs = { ky: 0.405, kp: -43 }; yield 0.12; bowl.lap(p.x + rnd(-0.012, 0.012), p.z + rnd(-0.012, 0.012)); needs.meet('water', 0.026); cat.face = { ...cat.face, to: 0.1 }; cat.limbs = { ky: 0.435, kp: -37 }; yield 0.15; }
         // Up for air, with a wet chin.
         cat.limbs = { ky: 0.62, kz: 0.46, kp: 2 }; cat.face = { ol: 0.8, or: 0.8 }; sound.play('gulp'); yield 0.3; const chin = V(cat.head.x + Math.sin(cat.yaw) * 0.3, cat.head.y - 0.2, cat.head.z + Math.cos(cat.yaw) * 0.3); bowl.drip(chin); if (r === 0) talk('drink'); yield 0.35; bowl.drip(chin); cat.lick = 1; for (let i = 0; i < 2; i++) { sound.play('lick'); yield 0.29; } cat.lick = 0; cat.limbs = {}; if (r < rounds - 1 && !bowl.low) yield rnd(0.2, 0.7);
       }
@@ -157,12 +179,13 @@ export function makeHabits(h) {
   }
   const calm = () => !env.still;
   return {
-    yarnplay, treat, peek, drink, crumb,
+    yarnplay, treat, peek, drink, eat, crumb,
     acts: {
       press: { w: () => (vacuum.out || vacuum.rests || !calm() ? 0 : 1.3), f: press }, crumb: { w: () => (vacuum.state === 'out' ? 2 : 0), f: crumb }, moth: { w: () => (env.moth ? 2.6 : 0), f: moth },
       rain: { w: () => (env.weather.wet || env.weather.now.snow > 0.3 ? 5 : 0), f: rain },
+      eat: { w: () => (needs.v.food < 0.25 ? 0 : 1.6), f: eat }, high: { w: () => needs.v.safe * 5, f: high }, yawn: { w: () => needs.tired * 7, f: yawn },
       // He loves to drink, and biscuits are salty.
-      drink: { w: () => (h.time() - fedAt < 90 ? 6 : 3.2), f: drink },
+      drink: { w: () => (h.time() - fedAt < 90 ? 5 : 2), f: drink },
       yarn: { w: () => (inReach(yarn.pos) && !yarn.held && calm() ? 1.7 : 0), f: yarnplay }, gift: { w: () => (inReach(yarn.pos) && !yarn.held ? 0.9 : 0), f: gift }, sill: { w: () => (shelf.sill().length > 2 && !shelf.downed().length ? 1.5 : 0), f: sill }, vibe: { w: () => (env.music.on ? 2.4 : 0), f: vibe },
       scratch: { w: 1.1, f: scratch }, biscuits: { w: 1.1, f: biscuits }, itch: { w: 0.8, f: itch }, sneeze: { w: 0.4, f: sneeze },
     },

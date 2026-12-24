@@ -22,10 +22,12 @@ out of the sitemap, the search and the road signs.
 | `taste.js` | Your yes or no to his ideas, and what he does about it |
 | `words.js` | Lines written by hand, for when the brain is off or too slow |
 | `habits.js` | What he does with the water, yarn, treats, figures, records and armchair |
+| `needs.js` | The eight things he can be short of, and what settles each |
+| `dreams.js`, `hats.js`, `tricks.js` | What he secretly wants to be today; what he wears once he is; what he can do then |
 | `weather.js` | The real weather in Breckenridge, outside the glass and on it |
 | `photo.js` | The camera, the prints and what is written on them |
 | `vacuum.js` | Crumb, a robot vacuum. He rides it |
-| `bowl.js` | His water: the bowl, the ripples and the jug |
+| `bowl.js`, `dish.js` | His water: the bowl, the ripples and the jug; his dinner, and the box it comes in |
 | `figures.js`, `trinkets.js`, `cartons.js` | The little figures, picking them up and knocking them off; the blind boxes |
 | `vinyl.js`, `faces.js` | What the figures are made of, the light on them, and the printed faces |
 | `nook.js`, `music.js` | Record player, lava lamp and cards; the tunes, played live by code |
@@ -54,6 +56,45 @@ the windows turns the weather: rain, storm, snow, fog, then the real thing again
 It comes from the same Open-Meteo client as the Sky Window, and the credit in
 the sound panel has to stay. The camera is in the top corner, and the last three
 prints hang from the lights (`theo-photos` in the visitor's browser).
+
+## What he needs
+
+Tom asked for hidden values that shape what he does, brain or no brain. Nothing
+in the room shows them. "Look inside him", in the brain panel, does. Each of the
+eight in `NEEDS` goes from 0 (content) to 1 (desperate) as time passes, and what he
+does brings it down (`GIVES`). `choose()` weighs everything by `needs.pull()`, and
+past 0.72 a need goes first nine times in ten.
+
+- They come from what animals have in common: the bodily drives, plus the seeking,
+  play, care and fear that
+  [Panksepp](https://pmc.ncbi.nlm.nih.gov/articles/PMC6344464/) found across mammals,
+  and the [Five Domains](https://pmc.ncbi.nlm.nih.gov/articles/PMC7602120/) used to judge
+  animal welfare. The cat's side is from the
+  [AAFP and ISFM guidelines](https://catvets.com/wp-content/uploads/2024/01/EnvironmentalNeedsGLS.pdf):
+  many small meals, food away from water, something to hunt, a safe place up high.
+- The rates are made up to fit an hour, since a real cat takes a day. Sleep fills in 30
+  minutes awake and empties in 15 asleep, so left alone he naps 15 to 20 minutes an
+  hour, in pieces. Kept up, he gets heavy lids and a slow step, yawns, and past
+  0.93 he puts the string down and goes to bed.
+- With the brain on, they set his mood word, put one line about his body in what he is
+  told, narrow what he may pick to what would help (`fit`), and take the tiring moves
+  out of the grammar when he is worn out (`feels`). His body can still overrule him.
+- They are kept in the browser (`theo-needs`) and drift back to normal while he is alone.
+
+## What he wants to be
+
+A dream a day (`DREAMS`), by the date in Breckenridge, so everybody gets the same one
+until some have come true. Each has four clues. He finds them in his own lessons, by accident
+while doing something else, in a plan his brain made up, or because of a tap in
+the room. All four, and he gets the hat and its trick for the day. A tap on his bell goes
+through the hats he has earned (`theo-dreams`). Nothing tells visitors that.
+
+With the brain on, about a third of his ideas are lessons: the title is given to the
+model and the plan is its own. A new dream is an entry in `DREAMS`, a hat in
+`MAKE` and a trick in `TRICKS`, all under one name. The creature trainer and Pom are
+our own, not anybody's franchise (see "Not allowed" in `DESIGN.md`).
+
+`needs.test.ts` checks the arithmetic of both.
 
 ## Keeping it fast and alive
 
@@ -125,13 +166,17 @@ decides what to do with them.
 
 ### Not taught yet
 
-The water, yarn, treats, figures, records, armchair, weather, vacuum and moth came after his last lessons. So:
+The water, yarn, treats, figures, records, armchair, weather, vacuum, moth, food bowl, needs and dreams came after his last lessons. So:
 
 - `HAPPENED` has phrases he was never trained on: `again`, `yarn`, `yarnwon`,
   `gift`, `treat`, `full`, `sill`, `sillafter`, `figure`, `unbox`, `gold`,
   `music`, `scratch`, `biscuits`, `sneeze`, `drink`, `empty`, `refill`,
-  `rain`, `snow`, `thunder`, `boop`, `five`, `vacuum`, `rideon`, `moth`, `days`. The hand-written lines for them in
+  `rain`, `snow`, `thunder`, `boop`, `five`, `vacuum`, `rideon`, `moth`, `days`, `eat`,
+  `nofood`, `dinner`, `tired`, `spent`, `high`, `try`. The hand-written lines for them in
   `words.js` show the voice. They need lines in the lessons.
+- What he is told can now include one line about his body, such as "theo is very
+  sleepy" (`body` in `needs.js`). It sits where "before:" goes, and he makes sense of it, but
+  lessons with those lines would help. So would real lessons for each dream.
 - He can't choose or plan with any of it. The words in `theo-plan.js` were left
   alone so the current model still fits, and about a third of the time
   `choose()` in `theo-mind.js` picks one of these itself. Once a brain knows
@@ -139,8 +184,8 @@ The water, yarn, treats, figures, records, armchair, weather, vacuum and moth ca
 
 ## See him think
 
-"See him think" appears once the brain is on. `/theo?debug` opens it from the
-start. It shows what he was told, each word as he picks it beside the ones he
+"See him think" is in the brain panel, and `/theo?debug` opens it from the start. With
+the brain off it is "Look inside him", with only his needs, his dream and his choices. It shows what he was told, each word as he picks it beside the ones he
 nearly picked, whether the thought was kept and why, and how he settled on what
 to do. It is the model's real output with its real odds, slowed enough to read,
 so it can run a few seconds behind him. A model this small has no hidden

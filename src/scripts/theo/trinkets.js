@@ -94,6 +94,8 @@ export function makeTrinkets(room, sound, vinyl) {
     /** Off the edge it goes. */
     knock(f, x = 0) { if (f.state !== 'home') return; f.state = 'falling'; f.v = V(x + rnd(-0.25, 0.25), 0.9, 1.1); f.w = V(rnd(5, 8), rnd(-2, 2), rnd(-5, 5)); f.bounces = 0; f.down = 0; },
     nudge(f, d) { f.o.position.z += d; f.o.rotation.y += rnd(-0.3, 0.3); f.hop = 0.5; },
+    /** Everybody jumps, not quite together. */
+    cheer() { for (const f of figs) if (f.state === 'home') f.hop = 0.75 + Math.random() * 0.6; },
     sill: () => figs.filter((f) => f.at[0] === 'sill' && f.state === 'home'), downed: () => figs.filter((f) => f.state === 'down'),
     next: (n = 1) => { const l = figs.filter((f) => f.state === 'home' || f === held), i = held ? l.indexOf(held) : -1; return l[(i + n + l.length) % l.length]; },
     onOpen: null, byId, pile,
@@ -124,7 +126,7 @@ export function makeTrinkets(room, sound, vinyl) {
         const p = f.o.position; f.v.y -= 9 * dt; p.addScaledVector(f.v, dt); f.o.rotation.x += f.w.x * dt; f.o.rotation.y += f.w.y * dt; f.o.rotation.z += f.w.z * dt; const low = (p.z < back + 0.98 && Math.abs(p.x + 0.35) < 1.85 ? PAD : 0.02) + 0.07;
         if (p.y < low && f.v.y < 0) { p.y = low; const v = -f.v.y; f.v.y = v * 0.42; f.v.x *= 0.7; f.v.z = low > 0.5 ? Math.max(f.v.z, 0.9) : f.v.z * 0.6; f.w.multiplyScalar(0.55); sound.play('clack', clamp(v / 3, 0.2)); if (v < 0.8 && low < 0.5) { f.state = 'down'; f.o.rotation.set(-Math.PI / 2 + 0.05, 0, f.o.rotation.z); p.y = 0.09; } }
       } else if (f.state === 'down') { f.down += dt; if (f.down > 80) { f.state = 'going'; f.k = 0; f.from = f.o.position.clone(); f.fromQ = f.o.quaternion.clone(); f.fromS = 1; } }
-      if (f.hop > 0 && f.state === 'home') { f.hop = Math.max(0, f.hop - dt * 2.2); f.body.position.y = Math.sin(f.hop * Math.PI) * 0.05; f.body.rotation.z = Math.sin(f.hop * 20) * 0.08 * f.hop; } else if (f.body.position.y) { f.body.position.y = 0; f.body.rotation.z = 0; }
+      if (f.hop > 0 && f.state === 'home') { f.hop = Math.max(0, f.hop - dt * 2.2); f.body.position.y = Math.max(0, Math.sin(f.hop * Math.PI)) * 0.05; f.body.rotation.z = Math.sin(f.hop * 20) * 0.08 * f.hop; } else if (f.body.position.y) { f.body.position.y = 0; f.body.rotation.z = 0; }
     }
     if (bits.visible) { let any = false; bit.forEach((b, i) => { b.life -= dt; b.v.y -= 2.4 * dt; b.v.multiplyScalar(Math.exp(-dt * 1.3)); b.p.addScaledVector(b.v, dt); const s = clamp(b.life * 2); any ||= s > 0; m4.compose(b.p, q.setFromEuler(e.set(b.r.x + t * 5, b.r.y + t * 3, b.r.z)), one.set(s, s, s)); bits.setMatrixAt(i, m4); }); bits.instanceMatrix.needsUpdate = true; bits.visible = any; }
   }

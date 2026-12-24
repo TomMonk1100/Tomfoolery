@@ -205,9 +205,11 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     face: {}, limbs: {},
     /** World point to look at, or null. */
     gaze: null, tilt: 0, cross: 0, wiggle: 0, purr: 0, kick: 0, startle: 0, blink: 0, lean: V(), light: 1, dark: 0, puff: 0, lick: 0, chatter: 0, knead: 0, tip: 0,
+    /** 0 to 1. Heavy lids, slow blinks, tail and ears down. */
+    tired: 0,
     /** A round thing his tail should go round, not through: x, z, radius, height. */
     bulk: null,
-    head: V(), chest: V(), hips: V(), nose: V(), tailTip: V(),
+    head: V(), chest: V(), hips: V(), nose: V(), tailTip: V(), bell: V(),
     set(pose, rate = 9) { me.pose = pose; me.rate = rate; goal = POSES[pose]; },
     /** Thinner fur, for a computer that is struggling. */
     thin() { const n = Math.max(12, Math.round(shellGeo.instanceCount * 0.8)); shellGeo.instanceCount = mats.u.uShells.value = n; },
@@ -257,6 +259,8 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     if (me.chatter) { q.mo = Math.max(q.mo, (Math.sin(t * 58) > 0 ? 0.42 : 0.1) * me.chatter); q.kr += Math.sin(t * 40) * me.chatter; }
     if (me.startle > 0) me.startle = Math.max(0, me.startle - dt * 1.8);
     q.my += me.startle * 0.12; q.er = Math.max(q.er, me.startle * 0.8); q.pu = Math.max(q.pu, me.startle);
+
+    if (me.tired > 0 && !asleep) { const w = me.tired * (1 - me.startle); q.kp += w * 7; q.ky -= w * 0.03; q.er = Math.max(q.er, w * 0.4); q.tp -= w * 10; }
 
     // Looking. The head turns first, the eyes make up the rest.
     root.position.copy(me.pos); root.rotation.set(-me.tip, me.yaw, 0, 'YXZ'); root.updateMatrixWorld();
@@ -338,11 +342,11 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     { const l = Math.hypot(tmp2.x, tmp2.z); if (l > 0.12) collar.quaternion.slerp(qa.setFromAxisAngle(UP, Math.atan2(tmp2.x, tmp2.z)), 0.5); }
 
     // Eyes.
-    nextBlink -= dt; if (nextBlink < 0) { blinkT = 0.16; nextBlink = 2 + Math.random() * 4.5; }
-    blinkT -= dt; const bl = Math.max(blinkT > 0 ? Math.sin((blinkT / 0.16) * Math.PI) : 0, me.blink);
+    const weary = me.tired * (1 - me.startle), LONG = 0.16 + weary * 0.75; nextBlink -= dt; if (nextBlink < 0) { blinkT = LONG; nextBlink = (2 + Math.random() * 4.5) * (1 - weary * 0.4); }
+    blinkT -= dt; const bl = Math.max(blinkT > 0 ? Math.sin(clamp(blinkT / LONG) * Math.PI) ** (weary > 0.2 ? 0.6 : 1) : 0, me.blink);
     const pupil = clamp(q.pu + me.dark * 0.4, 0.05, 1);
     eyes.forEach((e, i) => {
-      const u = e.material.uniforms; const o = clamp(at[i ? 'or' : 'ol'] * (1 - bl)); u.uOpen.value = o; e.visible = o > 0.05; mats.u.uShut.value[i ? 'y' : 'x'] = 1 - o;
+      const u = e.material.uniforms; const o = Math.min(clamp(at[i ? 'or' : 'ol'] * (1 - bl)), 1 - weary * 0.48 + Math.sin(t * 0.7) * 0.05 * weary); u.uOpen.value = o; e.visible = o > 0.05; mats.u.uShut.value[i ? 'y' : 'x'] = 1 - o;
       e.scale.z = 0.05 * (0.55 + 0.45 * smooth(0.05, 0.5, o)); seams[i].g.visible = o < 0.12; seams[i].happy.visible = q.sm > 0.25; seams[i].calm.visible = !seams[i].happy.visible; u.uSmile.value = q.sm; u.uPupil.value += (pupil - u.uPupil.value) * ease(9, dt);
       u.uGaze.value.set(lerp(clamp(gx, -1, 1), i ? 1.5 : -1.5, me.cross), lerp(gy, -0.8, me.cross)); u.uLight.value.setScalar(lerp(0.5, 1.12, me.light)); u.uGlow.value = me.dark * 0.8; u.uShine.value.copy(mats.u.uRim.value).lerp(WHITE, 0.55);
     });
@@ -358,7 +362,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     mats.u.uTime.value = t; mats.u.uPuff.value = 1 + me.puff * 0.7;
     root.updateMatrixWorld(true);
     me.head.setFromMatrixPosition(B.head.matrixWorld); me.chest.setFromMatrixPosition(B.mid.matrixWorld).lerp(tmp.setFromMatrixPosition(B.chest.matrixWorld), 0.6); me.hips.setFromMatrixPosition(B.hips.matrixWorld);
-    me.nose.set(0, -0.05, 0.32).applyMatrix4(B.head.matrixWorld);
+    me.nose.set(0, -0.05, 0.32).applyMatrix4(B.head.matrixWorld); me.bell.setFromMatrixPosition(bell.matrixWorld);
   }
   return me;
 }

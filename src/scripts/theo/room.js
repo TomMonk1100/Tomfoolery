@@ -16,7 +16,7 @@ export const PERCH = {
 export const MUG_HOME = [-2.62, 0.98, 0.34];
 /** Where he may walk, and what is in the way: x, z, radius. */
 export const FLOOR = { x: [-2.2, 3.0], z: [-1.1, 2.5] };
-export const BLOCKS = [[2.75, -1.1, 1.05], [3.3, 0.9, 0.55], [-1.78, -1.36, 0.42], [1.0, -1.0, 0.2]];
+export const BLOCKS = [[2.75, -1.1, 1.05], [3.3, 0.9, 0.55], [-1.78, -1.36, 0.42], [1.0, -1.0, 0.2], [2.38, 1.12, 0.2]];
 
 export function softRamp() {
   const n = 64, a = new Uint8Array(n);

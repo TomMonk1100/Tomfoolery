@@ -33,7 +33,7 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <canvas id="room" role="img" aria-label="A cozy upstairs room with a black cat named Theo. Move your hand over him to pet him."></canvas>
 <button id="pet" class="reach" type="button">Pet Theo</button>
 <div id="reach" role="group" aria-label="Things in the room">
-{[["boop", "Boop his nose"], ["five", "High five"], ["crumb", "Send out the vacuum"], ["clock", "Turn the clock"], ["window", "Change the weather"], ["lamp", "Pull the lamp cord"], ["player", "Touch the record player"], ["lava", "Lava lamp"], ["plant", "Shake the plant"]].map(([tap, words]) => <button class="reach" type="button" data-tap={tap}>{words}</button>)}
+{[["boop", "Boop his nose"], ["five", "High five"], ["crumb", "Send out the vacuum"], ["clock", "Turn the clock"], ["window", "Change the weather"], ["lamp", "Pull the lamp cord"], ["player", "Touch the record player"], ["lava", "Lava lamp"], ["plant", "Shake the plant"], ["dish", "Fill his food bowl"], ["hat", "Change his hat"]].map(([tap, words]) => <button class="reach" type="button" id={tap === "hat" ? "hat" : undefined} hidden={tap === "hat"} data-tap={tap}>{words}</button>)}
 </div>
 <div id="say" role="status"></div>
 <div id="note" class="glass" role="status"></div>
@@ -83,8 +83,12 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <aside id="inside" aria-label="Inside Theo’s head" hidden>
 <header><h2>Inside his head</h2><button id="shut" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></header>
 <p id="now"></p>
+<div id="scroll">
+<details id="body"><summary>What he needs</summary><ul id="needs" class="bars"></ul><p id="rested"></p></details>
+<details id="dream"><summary>His secret dream</summary><p id="dream-goal"></p><ol id="clues"></ol><p id="dreams-won"></p></details>
 <section id="word"><h3>Picking the next word</h3><ol id="next" class="bars"><li>Waiting for a thought.</li></ol></section>
 <div id="thoughts" tabindex="0" role="log" aria-live="off" aria-label="His thoughts so far"></div>
+</div>
 <footer><p>The thicker the gold under a word, the less sure he was. Tap a word to see what he nearly said.</p><button id="report" type="button">Copy my ratings</button></footer>
 </aside>
     <script>
@@ -183,7 +187,9 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #now{margin:0;padding:2px 20px 12px;color:var(--soft)}
 .bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(5.5em,42%) 1fr 2.9em;align-items:center;gap:8px;min-height:22px}.bars b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars i{height:8px;border-radius:4px;background:linear-gradient(90deg,#8f7f9c calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked i{background:linear-gradient(90deg,var(--sun) calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked b{font-weight:750}.bars span{text-align:right;font-variant-numeric:tabular-nums}
 #word{margin:0 14px;padding:12px 14px;border-radius:18px;background:rgba(255,240,220,.07)}#word h3{margin:0 0 4px;font-size:15px;font-weight:700}#next{min-height:88px}
-#thoughts{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 20px 18px}
+#scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}#scroll>*{flex:none}#scroll>#thoughts{flex:1 0 170px;overflow-y:auto;padding:4px 20px 18px}#inside:not(.thinks) footer{display:none}
+#scroll details{margin:0 14px 10px;padding:0 14px;border-radius:18px;background:rgba(255,240,220,.07)}#scroll details[open]{padding-bottom:12px}#scroll>details>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;list-style:none}#scroll>details>summary::-webkit-details-marker{display:none}#scroll>details>summary::after{content:"";width:8px;height:8px;margin-right:4px;border:solid var(--soft);border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px;transition:rotate .2s}#scroll>details[open]>summary::after{rotate:225deg;translate:0 2px}#scroll details p{margin:6px 0 0;color:var(--soft)}
+#clues{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px}#clues li{padding-left:24px;position:relative;color:var(--soft)}#clues li::before{content:"";position:absolute;left:2px;top:4px;width:11px;height:11px;border-radius:50%;border:2px solid #7c6b8a;box-sizing:border-box}#clues .got{color:var(--text)}#clues .got::before{background:var(--sun);border-color:var(--sun)}
 .thought,.choice,.note{margin:16px 0 0;padding:0 0 0 12px;border-left:3px solid #5b4b69;border-radius:2px}.thought.in{border-color:#8fce7b}.thought.out{border-color:#f08a70}.choice{border-color:#b19cf0}.choice p{margin:0 0 4px}
 .thought h3{margin:0;font-size:14px;font-weight:500;color:var(--soft)}.words{margin:2px 0;font:700 19px/1.5 var(--hand);min-height:1.5em;overflow-wrap:anywhere}.words span{cursor:pointer;background:linear-gradient(transparent 84%,rgba(255,200,97,calc(var(--doubt)*.95)) 0)}.out .words{color:#b7a6b8}.end{margin:0}.thought details p{margin:0;color:var(--soft);overflow-wrap:anywhere}.thought summary{cursor:pointer;padding:6px 0;color:var(--soft)}
 #inside footer{padding:10px 14px 12px 20px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.3;color:var(--soft)}#inside footer p{flex:1;margin:0}#report{min-height:44px;padding:0 16px;border-radius:22px;background:rgba(255,240,220,.12);color:var(--text);font-weight:650;white-space:nowrap}

@@ -19,14 +19,15 @@ export const HAPPENED = {
   glow: 'theo is looking at {glow}, a tiny figure that glows in the dark', blep: 'theo\'s tongue is sticking out and he forgot', love: 'theo slowly blinks at the human', ghost: 'theo is staring at an empty corner of the ceiling',
   wash: 'theo is washing his face', monstera: 'theo is sniffing the big monstera plant', dream: 'theo is asleep and dreaming', work: 'the human has been typing for a long time',
   // These came after his last lessons, so he is guessing. They are waiting to be taught (docs/theo.md).
-  days: 'the human came back after many days away', again: 'the human came back to visit theo', yarn: 'theo is chasing a ball of yarn', yarnwon: 'theo caught the ball of yarn', gift: 'theo carried the ball of yarn to the human as a present', treat: 'theo ate a fish treat', full: 'theo ate too many treats and is lying on his back',
+  days: 'the human came back after many days away', try: 'theo tried to {dream} and it did not work', again: 'the human came back to visit theo', yarn: 'theo is chasing a ball of yarn', yarnwon: 'theo caught the ball of yarn', gift: 'theo carried the ball of yarn to the human as a present', treat: 'theo ate a fish treat', full: 'theo ate too many treats and is lying on his back',
   sill: 'theo is about to push a tiny figure off the shelf', sillafter: 'a tiny figure fell off the shelf', figure: 'the human is looking at a tiny figure', unbox: 'the human opened a box and found a tiny figure inside', gold: 'the human found a golden statue of theo',
   music: 'theo is listening to slow music on the record player', scratch: 'theo is scratching the armchair', biscuits: 'theo is kneading a blanket with his paws', sneeze: 'theo sneezed',
   rain: 'theo is watching the rain run down the window', snow: 'theo is watching the snow fall outside', thunder: 'loud thunder scared theo', boop: 'the human touched theo on the nose', five: 'theo gave the human a high five',
   vacuum: 'a robot vacuum is driving around the room', rideon: 'theo is riding on top of the robot vacuum', moth: 'theo is watching a moth fly around the lamp',
+  eat: 'theo is eating his dinner', nofood: 'theo\'s food bowl is empty', dinner: 'the human filled theo\'s food bowl', tired: 'theo is very sleepy and needs a nap', spent: 'theo is too sleepy to play with the toy string', high: 'theo is hiding on top of the chair',
   drink: 'theo is drinking water from his bowl', empty: 'theo\'s water bowl is empty', refill: 'the human filled theo\'s water bowl',
 };
-const PLAIN = { mug: 'the coffee mug', box: 'the box', bird: 'the red bird', glow: 'the glowing man' };
+const PLAIN = { dream: 'fly', mug: 'the coffee mug', box: 'the box', bird: 'the red bird', glow: 'the glowing man' };
 const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*|suicid\w*|murder\w*|nazi\w*|gun|guns|blood\w*|die|kill\w*|christmas|santa)\b/i;
 
 /**
@@ -40,7 +41,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
   const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => names[k] ?? PLAIN[k]);
 
   function top(now, skip) {
-    const past = before.filter((k) => k !== skip).slice(-2).map((k) => HAPPENED[k]), called = Object.entries(names).map(([k, n]) => `${PLAIN[k]} is ${n}`);
+    const body = now.body ?? [], past = [...body, ...before.filter((k) => k !== skip).slice(body.length ? -1 : -2).map((k) => HAPPENED[k])], called = Object.entries(names).filter(([k]) => k !== 'dream').map(([k, n]) => `${PLAIN[k]} is ${n}`);
     return fill(`${now.time}. theo feels ${now.mood}.${past.length ? ` before: ${past.join('; ')}.` : ''}${called.length ? ` ${called.join(', ')}.` : ''}`);
   }
   let count = 0;
@@ -83,7 +84,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
   }
 
   return {
-    get state() { return state; }, get names() { return names; },
+    get state() { return state; }, get names() { return names; }, set dream(goal) { PLAIN.dream = goal; },
     /** Fetch him his mind. `progress` hears 0 to 1. */
     async wake(progress) {
       if (state !== 'off') return state === 'on';
@@ -109,8 +110,12 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
     /** Make up his mind ahead of time about what to do after this. */
     async ponder(now, can) {
       if (state !== 'on' || wishing || wish) return; wishing = true;
-      if (Math.random() < 0.65) { wish = await this.scheme(now, can); wishing = false; return; }
-      const a = await ask(`${top(now)}\ntheo wants:`, 1, { about: 'what to do next' }), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; wish = { act: m[1], why: fit(why) ? keep(why.text) : '' }; } wishing = false;
+      // Now and then he works on today's dream. The dream is given, and how to go about it is his.
+      if (now.lesson && Math.random() < 0.3) { const l = await this.scheme(now, { ...can, title: now.lesson }); wish = l && { ...l, lesson: true }; wishing = false; return; }
+      if (Math.random() < (now.fit?.length ? 0.25 : 0.65)) { wish = await this.scheme(now, can); wishing = false; return; }
+      // When his body is short of something, he picks from what would help. Which, and why, is up to him.
+      const rules = now.fit?.length ? { grammar: `root ::= " " (${now.fit.map((x) => `"${x}"`).join(' | ')}) ". " [A-Za-z] [A-Za-z0-9 ',.!?-]{4,76} "\\n"` } : {};
+      const a = await ask(`${top(now)}\ntheo wants:`, 1, { ...rules, about: now.fit?.length ? 'what to do about how he feels' : 'what to do next' }), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; wish = { act: m[1], why: fit(why) ? keep(why.text) : '' }; } wishing = false;
     },
     /**
      * Something of his own to do: an idea, then how his body will go about it.
@@ -125,7 +130,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
       return null;
     },
     /** What he decided, once. */
-    takeWish() { const w = wish; wish = null; return w; },
+    takeWish() { const w = wish; wish = null; return w; }, holdWish(w) { wish ??= w; },
     /** Give a thing a name, for good. */
     async name(thing) {
       if (names[thing] || state !== 'on') return null;

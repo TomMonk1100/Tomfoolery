@@ -6,6 +6,10 @@ import { makeTheo } from './theo-rig.js';
 import { makeMind } from './theo-mind.js';
 import { makeBox, makeMug, makeString, makeTreats, makeYarn } from './toys.js';
 import { makeBowl } from './bowl.js';
+import { makeDish } from './dish.js';
+import { makeDreams, DREAMS } from './dreams.js';
+import { makeHats } from './hats.js';
+import { NEEDS, makeNeeds } from './needs.js';
 import { makeNook } from './nook.js';
 import { makeVinyl } from './vinyl.js';
 import { makeTrinkets } from './trinkets.js';
@@ -36,7 +40,7 @@ const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 120), ram
 scene.background = new T.Color(0x0b1230);
 const room = buildRoom(ramp, new Date()); scene.add(room.group, cam);
 const vinyl = makeVinyl(gl), cat = makeTheo({ ramp, env: vinyl.env, detail: phone ? 0.8 : 1.15, shells: phone ? 14 : 24 }); room.group.add(cat.root);
-const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), weather = makeWeather(room, sound, { still }), vacuum = makeVacuum(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl), photos = makePhotos(room, { shoot });
+const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), dish = makeDish(room, sound, vinyl), weather = makeWeather(room, sound, { still }), vacuum = makeVacuum(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl), photos = makePhotos(room, { shoot });
 const shade = room.contact(0, 0, 1.1, 1.5, 0.5, 0.052);
 // Somebody small who glows in the dark, somewhere different every day.
 vinyl.load('hop', 'lo').then((m) => { m.scale.setScalar(0.34); room.glow.add(m); }).catch(() => { /* gone out */ });
@@ -46,16 +50,25 @@ const env = { music, weather, beam: null, night: 0, bird: null, pointer: null, c
 // ---- his thoughts, on a slip of paper by his head
 const slip = $('say'); let slipT = 0;
 const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
-const taste = makeTaste(), inside = makeInside({ taste }), brain = makeBrain({ dull: taste.dull, tell: inside.tell }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
-const can = () => around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2 });
-const now_ = () => ({ time: hours(), mood: mind.mood }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
+const taste = makeTaste(), inside = makeInside({ taste, opened: () => { $('brain-pop').hidden = true; $('brain-open').setAttribute('aria-expanded', 'false'); } }), brain = makeBrain({ dull: taste.dull, tell: inside.tell }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
+const can = () => ({ ...around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2 }), feels: needs.v.rest > 0.7 ? 'tired' : needs.v.play > 0.75 ? 'wild' : null });
+// What he is short of, and what he secretly wants to be today (needs.js, dreams.js). Kept in this browser between visits.
+const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* he forgets */ } };
+const today = () => { const d = townTime(new Date()); return Math.floor(Date.UTC(d.year, d.month - 1, d.day) / 864e5); };
+const wasLike = recall('theo-needs'), needs = makeNeeds(wasLike), dream = makeDreams(recall('theo-dreams'), today(), (s) => store('theo-dreams', s)), hats = makeHats(cat, room, sound, vinyl); if (dream.wear) hats.wear(dream.wear, false); brain.dream = dream.it.goal;
+// Somebody tops his bowls up after a few hours. Until then they are how you left them.
+if (wasLike?.bowls && Date.now() - wasLike.at < 3 * 3600000) [dish.level, bowl.level] = wasLike.bowls;
+const saveNeeds = () => store('theo-needs', { ...needs.save, bowls: [+dish.level.toFixed(2), +bowl.level.toFixed(2)] });
+/** What his brain could have done about it, among the things it was taught to want. */
+const FIT = { rest: ['nap', 'loaf'], play: ['zoom', 'tail', 'mug'], company: ['glass', 'love'], comfort: ['wash', 'loaf'], wonder: ['window', 'plant', 'ghost'], safe: ['loaf', 'nap'] };
+const now_ = () => ({ time: hours(), mood: mind.mood, body: needs.body, fit: needs.v[needs.most] > 0.6 ? FIT[needs.most] : null, lesson: dream.done || needs.tired > 0.5 ? null : dream.lesson }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
 /** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
 async function speak(kind, line) {
   if (line) { say(line); inside.tell('said', { text: line, own: true }); return; }
   const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); return; } }
-  const own = await brain.think(kind, now_()), words = own ?? think(kind); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own }); }
+  const own = await brain.think(kind, now_()), words = own ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own }); }
 }
-const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, vacuum, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish() }, show: (plan) => write(plan, true), tell: inside.tell });
+const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell });
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0, auto = 0;
@@ -111,6 +124,9 @@ function giveBox() { hear(); sound.play('scuff'); if (box.here) { mind.noBox(); 
 function used() { wandB.setAttribute('aria-pressed', string.on); put(wandB, string.on ? 'Stop' : 'String'); boxB.setAttribute('aria-pressed', box.here); put(boxB, box.here ? 'Take it' : 'Box'); }
 function pourWater() { hear(); if (bowl.level > 0.97) { note('It’s full to the top.'); mind.water(); return; } if (bowl.fill()) { sound.play('scuff'); mind.water(); } }
 waterB.addEventListener('click', pourWater);
+function pourFood() { hear(); if (dish.level > 0.95) { note('It’s heaped already.'); mind.dinner(); return; } if (dish.fill()) mind.dinner(); }
+/** A tap on his bell tries on whatever he has earned. Nobody is told about this. */
+function changeHat() { hear(); sound.play('jingle'); if (!dream.won.length) return; const id = dream.change(); hats.wear(id); $('hat').hidden = false; note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }
 /** One biscuit, thrown more or less at him. */
 function giveTreat() {
   hear(); const at = from(treatB), a = rnd(-1.2, 1.2) + Math.atan2(cam.position.x - cat.pos.x, 3), high = cat.pos.y > 0.3, d = rnd(0.7, 1.4);
@@ -147,7 +163,7 @@ snapB.addEventListener('click', snap); $('retake').addEventListener('click', () 
 
 // ---- your hand
 const ray = new T.Raycaster(), ndc = new T.Vector2(), P = { x: 0, y: 0, down: false, seen: false, grab: null, world: V(), throw: V(), moved: 0 }, hitP = V(), a1 = V(), a2 = V();
-const things = [['bowl', bowl.group], ['crumb', vacuum.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['plant', room.plant], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)]];
+const things = [['bowl', bowl.group], ['dish', dish.group], ['crumb', vacuum.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['plant', room.plant], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)]];
 const aim = (e) => { ndc.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2); ray.setFromCamera(ndc, cam); };
 /** Where the hand meets the fur, and which part of him that is. */
 function onCat() {
@@ -187,7 +203,7 @@ canvas.addEventListener('pointerdown', (e) => {
 function pullLamp() { sound.play('click'); const on = lamp > 0.4; lampSet = on ? 0 : 1; return on; }
 /** What a tap does to the things around the room. The buttons for keyboards use the same list. */
 const TAPS = {
-  bowl: pourWater, player: touchPlayer, clock: turnClock, window: changeSky,
+  bowl: pourWater, dish: pourFood, hat: changeHat, player: touchPlayer, clock: turnClock, window: changeSky,
   lava() { nook.toggleLava(); sound.play('click'); },
   lamp() { if (pullLamp()) mind.lampOff(); },
   crumb() { if (vacuum.out) vacuum.home(); else { vacuum.start(); mind.vacuum(); } },
@@ -195,12 +211,12 @@ const TAPS = {
   plant() { room.rustle(); sound.play('swish', 0.7); mind.heard(-2.8, 1.6, -1.6); },
   glow() { hop = 1; sound.play('squeak'); if (Math.random() < 0.6) speak('glow'); },
 };
-for (const b of document.querySelectorAll('#reach button')) b.addEventListener('click', () => { hear(); const n = b.dataset.tap; if (n === 'boop') mind.boop(); else if (n === 'five') mind.five('R'); else TAPS[n](); });
+for (const b of document.querySelectorAll('#reach button')) b.addEventListener('click', () => { hear(); const n = b.dataset.tap; dream.saw(`tap:${n}`); if (n === 'boop') mind.boop(); else if (n === 'five') mind.five('R'); else TAPS[n](); });
 function up() {
   if (P.grab === 'box') { box.held = false; if (P.moved < 8) { box.bump(1); sound.play('card', 0.6); } }
   if (P.grab === 'yarn') { const tap = P.moved < 8, a = rnd(Math.PI * 2); yarn.held = false; if (performance.now() - lastMove > 120) P.throw.multiplyScalar(0.2); if (tap) yarn.push(Math.sin(a) * 2.4, Math.cos(a) * 1.8, 1.4); else yarn.push(P.throw.x * 0.7, P.throw.z * 0.7, clamp(P.throw.length() * 0.25, 0.2, 1.8)); mind.yarn(); }
   // Tap a figure to pick it up, and anywhere else to put it back.
-  if (P.moved < 10) { if (P.grab === 'figure') lookAt(P.fig); else if (P.grab === 'blind') unbox(P.box); else if (P.grab === 'held') shelf.turn(0.9, 0); else if (shelf.held) putBack(); if (P.grab === 'print') photos.look(P.print); if (P.grab === 'cat') { const d = (b) => ray.ray.distanceToPoint(a1.setFromMatrixPosition(cat.bones[b].matrixWorld)); if (ray.ray.distanceToPoint(cat.nose) < 0.062) mind.boop(); else if (cat.pose === 'sit' && Math.min(d('pawFL'), d('pawFR')) < 0.12) mind.five(d('pawFL') < d('pawFR') ? 'L' : 'R'); } TAPS[P.grab]?.(); }
+  if (P.moved < 10) { if (P.grab === 'figure') lookAt(P.fig); else if (P.grab === 'blind') unbox(P.box); else if (P.grab === 'held') shelf.turn(0.9, 0); else if (shelf.held) putBack(); if (P.grab === 'print') photos.look(P.print); if (P.grab === 'cat') { const d = (b) => ray.ray.distanceToPoint(a1.setFromMatrixPosition(cat.bones[b].matrixWorld)); if (ray.ray.distanceToPoint(cat.nose) < 0.062) mind.boop(); else if (ray.ray.distanceToPoint(cat.bell) < 0.07) changeHat(); else if (cat.pose === 'sit' && Math.min(d('pawFL'), d('pawFR')) < 0.12) mind.five(d('pawFL') < d('pawFR') ? 'L' : 'R'); } if (TAPS[P.grab]) { dream.saw(`tap:${P.grab}`); TAPS[P.grab](); } }
   P.down = false; P.grab = null; if (string.on && phone) string.target.y = Math.min(string.target.y, 0.1);
 }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { lastPt = null; drift.tx = drift.ty = 0; env.pointer = null; });
@@ -222,10 +238,10 @@ const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = fal
 const showBrain = (s) => { brainS.textContent = s ?? (brain.state === 'on' ? 'Turn it off' : `Turn it on (${SIZE} download)`); brainB.setAttribute('aria-pressed', brain.state === 'on'); $('brain-open').classList.toggle('awake', brain.state === 'on'); };
 async function wakeBrain() {
   showBrain('Looking for it…'); const ok = await brain.wake((k) => { brainB.style.setProperty('--p', `${Math.round(k * 100)}%`); showBrain(k < 1 ? `Growing a brain… ${Math.round(k * 100)}%` : 'Waking up…'); }); brainB.style.removeProperty('--p'); showBrain(ok ? null : 'No brain today. Try again?');
-  ideaB.hidden = !ok; inside.offer(ok); if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
+  ideaB.hidden = !ok; inside.brain(ok); if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
   try { localStorage.setItem('theo-brain', ok ? '1' : '0'); } catch { /* fine */ }
 }
-brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; inside.offer(false); showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
+brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; inside.brain(false); showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
 // Either way he wants to know what you thought of it.
 const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'), rateB = [$('yes'), $('no')]; let planT = 0, shownPlan = null;
@@ -248,7 +264,7 @@ async function haveIdea() {
 ideaB.addEventListener('click', haveIdea);
 weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.start();
 showBrain(); if (wise && !window.__byHand) wakeBrain();
-let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = performance.now(); sound.hush(true); } else { sound.hush(false); last = performance.now(); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); } });
+let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = performance.now(); saveNeeds(); sound.hush(true); } else { sound.hush(false); last = performance.now(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); } });
 
 // ---- a red bird, some of the time
 const bird = { next: 32, stay: 0, k: 0 }, perch = V();
@@ -268,7 +284,7 @@ function moths(dt, t) {
 }
 
 // ---- every frame
-let t = 0, last = performance.now(), slow = 0, frames = 0, skip = false;
+let t = 0, saveT = 10, last = performance.now(), slow = 0, frames = 0, skip = false;
 const head = V();
 function tick(dt) {
   t += dt; env.idle += dt;
@@ -276,16 +292,16 @@ function tick(dt) {
   const want = lampSet ?? auto, was = lamp; lamp += (want - lamp) * ease(9, dt); lit -= dt; if (lit < 0 || shift !== shiftTo || weather.moving || Math.abs(lamp - was) > 0.002) { lit = 1; relight(); }
   if (petKey > 0) { petKey -= dt; const s = Math.sin(t * 5), p = V(cat.head.x + s * 0.15, cat.head.y + 0.3, cat.head.z + 0.1); mind.pet(p, V(Math.cos(t * 5), 0, 0), 'head', dt * 0.9); }
   birds(dt, t); moths(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
-  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); room.update(dt, t, shown()); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
+  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); dish.update(dt); waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); hats.update(dt, cam); room.update(dt, t, shown()); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
   shade.position.set(cat.pos.x + Math.sin(cat.yaw) * -0.05, cat.pos.y > 0.3 && !mind.inBox && !mind.flying ? cat.pos.y + 0.004 : 0.052, cat.pos.z); shade.rotation.y = cat.yaw; shade.visible = !mind.inBox; shade.material.opacity = 0.5;
   hop = Math.max(0, hop - dt * 1.6); room.glow.children.forEach((o) => { o.position.y = Math.sin(hop * Math.PI) * 0.14; });
   if (!still) { drift.x += ((drift.tx ?? 0) - drift.x) * ease(2, dt); drift.y += ((drift.ty ?? 0) - drift.y) * ease(2, dt); }
-  camera(dt); shelf.update(dt, t, cam, L.night, cam.position.distanceTo(cat.head)); { const h = shelf.held || shelf.opening ? 1 : 0; near_ += (h - near_) * ease(5, dt); vinyl.light(L, lerp(lerp(0.4, 1, Math.max(L.day, lamp * 0.45)), 0.95, near_)); } nook.update(dt, t, music.on && !sound.muted, L.night); fill.intensity += ((shelf.held || shelf.opening ? 2.6 : 0) - fill.intensity) * ease(5, dt);
+  camera(dt); shelf.update(dt, t, cam, L.night, cam.position.distanceTo(cat.head)); { const h = shelf.held || shelf.opening ? 1 : 0; near_ += (h - near_) * ease(5, dt); vinyl.light(L, lerp(lerp(0.4, 1, Math.max(L.day, lamp * 0.45)), 0.95, near_)); } nook.update(dt, t, music.on && !sound.muted, L.night); fill.intensity += ((shelf.held || shelf.opening ? 2.6 : env.show ? 1.7 : 0) - fill.intensity) * ease(5, dt); if (env.show) fill.color.setHSL((t * 0.13) % 1, 0.75, 0.62); else fill.color.setHex(0xfff0dc);
   slipT -= dt; if (slipT < 0) slip.classList.remove('on'); head.copy(cat.head); head.y += 0.62; head.project(cam); { const w = slip.offsetWidth / 2 + 10, x = clamp((head.x * 0.5 + 0.5) * W, w, W - w), y = clamp((0.5 - head.y * 0.5) * H, 54, shelf.held || shelf.opening ? H * 0.25 : H - 150); slip.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(-1.5deg)`; }
   // Once he is done there is time to answer, then the paper goes away.
   planT -= dt; if (mind.name !== 'plan') planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
   tipT -= dt; if (tipT < 0) tip.classList.remove('on');
-  inside.now({ mood: mind.mood, time: hours(), doing: mind.name });
+  inside.now({ mood: mind.mood, time: hours(), doing: mind.name, needs, dream }); if ((saveT -= dt) < 0) { saveT = 10; saveNeeds(); if (dream.wake(today())) { brain.dream = dream.it.goal; hats.wear(dream.wear); } }
   sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
 }
 const draw = () => post.render(scene, cam);
@@ -300,5 +316,5 @@ function frame(now) {
 let visits = 0; try { visits = +(localStorage.getItem('theo-visits') ?? 0); localStorage.setItem('theo-visits', visits + 1); } catch { /* private window */ } env.met = visits > 0; try { const was = +(localStorage.getItem('theo-seen') ?? 0); env.days = was ? (Date.now() - was) / 864e5 : 0; localStorage.setItem('theo-seen', Date.now()); } catch { /* private window */ }
 size(); mind.do(still ? 'love' : 'hello'); eye.set(0.35 * (aspect > 1 ? 1 : 0.2), 2.2, 8.6); cam.position.copy(eye); cam.lookAt(look); L = lightAt(shown()); weather.dress(L); lamp = auto = L.lamp; relight(); slow = 0.016;
 tick(0.016); camera(0, true); tick(0.016); draw(); document.body.classList.add('ready');
-if (window.__byHand) window.__room = { tick, draw, cat, mind, weather, snap, photos, vacuum, moth, changeSky, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
+if (window.__byHand) window.__room = { dish, needs, dream, hats, pourFood, changeHat, tick, draw, cat, mind, weather, snap, photos, vacuum, moth, changeSky, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
 else requestAnimationFrame(frame);

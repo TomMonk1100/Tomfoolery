@@ -22,13 +22,19 @@ export function around({ box, bird, glowLow }) {
   const b = box ? ['box'] : [], g = glowLow ? [] : ['glow'];
   return { places: [...PLACES, ...b], things: [...THINGS.filter((x) => !g.includes(x)), ...b], looks: [...LOOKS, ...b, ...(bird ? ['bird'] : [])], perches: ['table', 'chair', 'window', ...b], round: ['rug', ...b], box: !!box };
 }
-/** The same thing as a grammar, so his brain cannot ask for a part he doesn't have. */
+/** What his body won't hear of when it is worn out, and when it is wound up. */
+const NOT = { tired: ['run', 'hop', 'spin', 'kick', 'wiggle', 'quickly', 'stand tall', 'stretch'], wild: ['sleep', 'yawn', 'loaf', 'eyes closed', 'slowly', 'for a long time', 'flop'] };
+/**
+ * The same thing as a grammar, so his brain cannot ask for a part he doesn't have.
+ * `a.feels` leaves out what he is in no state for. `a.title` settles what the idea
+ * is, for a go at his dream, and leaves the how to him.
+ */
 export function grammar(a) {
-  const any = (l) => l.map((x) => `"${x}"`).join(' | ');
-  return `root ::= " " idea " | " beat ("; " beat) ("; " beat) ("; " beat)? ("; " beat)? ("; " beat)? "\\n"
+  const not = NOT[a.feels] ?? [], any = (l) => l.filter((x) => !not.includes(x)).map((x) => `"${x}"`).join(' | ');
+  return `root ::= " " ${a.title ? `"${a.title}"` : 'idea'} " | " beat ("; " beat) ("; " beat) ("; " beat)? ("; " beat)? ("; " beat)? "\\n"
 idea ::= [A-Za-z] [A-Za-z0-9 ',.!?-]{6,62}
 beat ::= move (" + " also)? (" + " also)? (" + " also)?
-move ::= (("walk" | "sneak" | "run" | "back up") " to " place) | ("jump on " perch) | ("circle " round) | body | ("half " half " half " half) | (touch " " thing) | ("look at " look) | part${a.box ? ' | "jump over box" | "hide behind box"' : ''}
+move ::= ((${any(['walk', 'sneak', 'run', 'back up'])}) " to " place) | ("jump on " perch) | ("circle " round) | body | ("half " half " half " half) | (touch " " thing) | ("look at " look) | part${a.box ? `${a.feels === 'tired' ? '' : ' | "jump over box"'} | "hide behind box"` : ''}
 also ::= part | ("look at " look)
 place ::= ${any(a.places)}
 perch ::= ${any(a.perches)}
