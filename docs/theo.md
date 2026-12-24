@@ -18,7 +18,7 @@ out of the sitemap, the search and the road signs.
 | `theo-mind.js` | What he does, as small scripts that can interrupt each other |
 | `brain.js`, `brain-file.js` | Asking the model and judging its answers; fetching it |
 | `theo-plan.js` | His body as a small language: the words, the grammar, and what acts a plan out |
-| `inside.js` | "See him think", the debug view |
+| `inside.js` | "See him think": his thoughts, needs and dream |
 | `taste.js` | Your yes or no to his ideas, and what he does about it |
 | `words.js` | Lines written by hand, for when the brain is off or too slow |
 | `habits.js` | What he does with the water, yarn, treats, figures, records and armchair |
@@ -185,14 +185,22 @@ The water, yarn, treats, figures, records, armchair, weather, vacuum, moth, food
 ## See him think
 
 "See him think" is in the brain panel, and `/theo?debug` opens it from the start. With
-the brain off it is "Look inside him", with only his needs, his dream and his choices. It shows what he was told, each word as he picks it beside the ones he
-nearly picked, whether the thought was kept and why, and how he settled on what
-to do. It is the model's real output with its real odds, slowed enough to read,
-so it can run a few seconds behind him. A model this small has no hidden
-reasoning beyond that, so don't dress it up as if it had.
+the brain off it is "Look inside him". It has three pages:
 
-The events come from `tell(what, about)` in `brain.js`, `theo-mind.js` and
-`main.js`: `ask`, `word`, `judge`, `said` and `choice`.
+- **Thinking** follows one line down: he thinks, he says, he does. A thought is one of
+  three jobs, named at the top right: something to say (words only), what to do next
+  (one act, and why), or an idea (a title, then moves). Words he would say are
+  handwritten and choices are yellow, because only choices move him. "He does" names
+  who decided: his brain, his body, the room, you, his dream, habit or chance.
+- **Needs** and **Dream** are what steers him when it isn't his brain.
+
+"He thinks" is the model's real output with its real odds, slowed enough to read, so it
+can run a few seconds behind him. "He says" and "He does" show at once. A model this
+small has no hidden reasoning beyond that, so don't dress it up as if it had.
+
+The events come from `tell(what, about)` in `brain.js`, `theo-mind.js` and `main.js`:
+`ask`, `word` and `judge` for a thought; `said`, `choice`, `step`, `wish` and `forgot`
+for what came of it. Anything new he can do needs a name in `DOING`.
 
 ## How he was taught
 

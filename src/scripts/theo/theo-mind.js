@@ -198,11 +198,11 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
   /** `plan.lesson` is a go at today's dream, his own or one of the ones in dreams.js. */
   function invent(plan) {
     scheme = plan; did.plan = t; if (plan.lesson) lesson = t + rnd(80, 140);
-    start(plan.lesson ? 'try' : 'plan', function* () { yield* perform(plan.beats, plan.on); const got = dream.acted(plan.beats.map((b) => b.text).join('; '), plan.clue); if (plan.lesson && !got) { cat.set('sit', 7); attention = you; cat.face = { ol: 0.5, or: 0.5 }; talk('try', true); yield 2.2; cat.face = {}; } }, IDLE);
-    if (plan.idea) { words = t; speak(null, plan.idea); }
+    start(plan.lesson ? 'try' : 'plan', function* () { yield* minded(() => perform(plan.beats, plan.on))(); const got = dream.acted(plan.beats.map((b) => b.text).join('; '), plan.clue); if (plan.lesson && !got) { cat.set('sit', 7); attention = you; cat.face = { ol: 0.5, or: 0.5 }; talk('try', true); yield 2.2; cat.face = {}; } }, IDLE);
+    if (plan.idea) { words = t; speak(null, plan.idea, !plan.scripted); }
   }
-  function practice() { const n = dream.next(), beats = parse(n.plan, around({ box: false, bird: false, glowLow: false })); if (beats) invent({ beats, clue: n.clue, idea: `${n.title}.`, lesson: true }); }
-  const tricks = makeTricks({ cat, env, sound, cam, hats, dream, treats, yarn, vacuum, shelf, string, go, face, up, down, leap, facing, hold, board, riding: () => spot === RIDE, spot: () => Object.keys(PERCH).find((k) => PERCH[k] === spot) ?? null, grounded: () => !spot && !inBox, dt: () => dt, air: (v) => { air = v; }, attend: (f) => { attention = f; if (!f) cat.gaze = null; }, serve: () => { hungry = true; }, five: (s) => five(s), talkOf: (kind, line) => { words = t; speak(null, line ?? pick(DREAMS[dream.wear].again)); } });
+  function practice() { const n = dream.next(), beats = parse(n.plan, around({ box: false, bird: false, glowLow: false })); if (beats) invent({ beats, clue: n.clue, idea: `${n.title}.`, lesson: true, scripted: true, on: (i) => tell('step', { i, beats }) }); }
+  const tricks = makeTricks({ cat, env, sound, cam, hats, dream, treats, yarn, vacuum, shelf, string, go, face, up, down, leap, facing, hold, board, riding: () => spot === RIDE, spot: () => Object.keys(PERCH).find((k) => PERCH[k] === spot) ?? null, grounded: () => !spot && !inBox, dt: () => dt, air: (v) => { air = v; }, attend: (f) => { attention = f; if (!f) cat.gaze = null; }, serve: () => { hungry = true; }, five: (s) => five(s), talkOf: (kind, line) => { words = t; speak(null, line ?? pick(DREAMS[dream.wear].again), false); } });
 
   // ---- the string
   function* hunt() {
@@ -302,32 +302,35 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
     nap: { w: () => 14 * needs.v.rest ** 2 * (engaged < 0.15 ? 1 : 0.35) * (1 + env.night * 0.5), f: () => nap() }, mug: { w: () => (mug.state === 'home' ? (mug.knocks ? 1.7 : 6) : 0), f: knock }, zoom: { w: () => (env.still ? 0 : 0.8 + env.night * 0.5), f: zoom }, glass: { w: 1.2, f: glass }, box: { w: () => (box.here && !box.held ? 2.2 : 0), f: () => boxed(false) },
     ...play.acts, trick: { w: () => (dream.wear ? 2 : 0), f: tricks.trick },
   };
+  /** Making up his mind shows: he looks up, has the thought, and then goes. */
+  const minded = (f) => function* () { if (cat.pose !== 'sleep' && !air) { const { x, y, z } = cat.pos; attention = null; cat.gaze = V(x * 0.6 - 1.2, y + 3.4, z + 2.2); cat.face = { pu: 0.6 }; yield 0.9; cat.gaze = null; cat.face = {}; yield 0.15; } yield* f(); };
   const want = (n) => { const a = ACTS[n]; return typeof a.w === 'function' ? a.w() : a.w; }, fresh = (n, s) => t - (did[n] ?? -999) > s;
   /** What he can do about a need right now, not counting what he has only just tried. */
   const ways = (k) => NEEDS[k].ways.filter((n) => (k === 'rest' || ((n === 'eat' || want(n) > 0) && fresh(n, (n === 'eat' && dish.low) || (n === 'drink' && bowl.low) ? 150 : 45))));
   function choose() {
-    if (!first) { first = true; tell('choice', { did: 'mug', why: 'He always starts with the mug.' }); return start('mug', knock, IDLE); }
+    if (!first) { first = true; tell('choice', { did: 'mug', by: 'habit', why: 'He always starts with the mug.' }); return start('mug', knock, IDLE); }
     if (inBox) return start('boxout', function* () { yield* down(0, 3); }, IDLE);
     // He has just worked something out, and it can't wait.
-    const news = dream.takeNews(); if (news) { tell('choice', { did: news.done ? 'won' : 'aha', why: news.done ? 'That was the last piece.' : 'Something about his dream just made sense.' }); return news.done ? start('won', tricks.won, BOX) : start('aha', () => tricks.aha(news.say), IDLE); }
+    const news = dream.takeNews(); if (news) { tell('choice', { did: news.done ? 'won' : 'aha', by: 'dream', why: news.done ? 'That was the last piece.' : 'Something about his dream just made sense.' }); return news.done ? start('won', tricks.won, BOX) : start('aha', () => tricks.aha(news.say), IDLE); }
     // The body goes first. His brain gets a say in how, if it had the same thing in mind.
     const need = needs.urgent, can = need ? ways(need) : [];
     if (can.length && Math.random() < 0.9) {
       const wish = brain.takeWish(), agreed = wish && can.includes(wish.act), n = agreed ? wish.act : pick(can); if (wish && !agreed) brain.holdWish(wish);
-      tell('choice', { did: n, why: `${NEEDS[need].why}${agreed ? ' His brain said so too.' : wish ? ' Whatever his brain had planned can wait.' : ''}` }); if (agreed && wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(n, ACTS[n].f, IDLE);
+      tell('choice', { did: n, by: 'body', wish: wish?.why ?? wish?.idea, why: `${NEEDS[need].why}${agreed ? ' His brain said so too.' : wish ? ' Whatever his brain had planned can wait.' : ''}` }); if (agreed && wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(n, ACTS[n].f, IDLE);
     }
-    if (env.bird && t - (did.window ?? -99) > 25) { tell('choice', { did: 'window', why: 'There is a bird.' }); return start('window', window_, IDLE); }
+    if (env.bird && t - (did.window ?? -99) > 25) { tell('choice', { did: 'window', by: 'room', why: 'There is a bird.' }); return start('window', window_, IDLE); }
     // His brain was taught before the yarn, the records and the figures came, so now and then the room decides.
-    if (!dream.done && t > lesson && Math.random() < 0.5 && needs.tired < 0.5) { tell('choice', { did: 'try', why: `Today he wants to ${dream.it.goal}.` }); return practice(); }
+    if (!dream.done && t > lesson && Math.random() < 0.5 && needs.tired < 0.5) { tell('choice', { did: 'try', by: 'dream', why: `Today he wants to ${dream.it.goal}.` }); return practice(); }
     const lure = Object.keys(play.acts).map((n) => [n, want(n) * needs.pull(n) * clamp((t - (did[n] ?? -99)) / 130, 0, 1)]).filter((x) => x[1] > 0.3);
-    if (lure.length && Math.random() < 0.34) { let k = Math.random() * lure.reduce((s, x) => s + x[1], 0); for (const [n, w] of lure) { k -= w; if (k <= 0) { tell('choice', { did: n, why: 'Something in the room caught his eye.' }); return start(n, ACTS[n].f, IDLE); } } }
+    if (lure.length && Math.random() < 0.34) { let k = Math.random() * lure.reduce((s, x) => s + x[1], 0); for (const [n, w] of lure) { k -= w; if (k <= 0) { tell('choice', { did: n, by: 'room', why: 'Something in the room caught his eye.' }); return start(n, ACTS[n].f, IDLE); } } }
     // If he has made up his own mind, that is what happens.
-    const wish = brain.takeWish(); if (wish?.beats) { show(wish); tell('choice', { did: 'plan', why: wish.lesson ? `Today he wants to ${dream.it.goal}, and his brain thought of a way to try.` : wish.rated ? 'You liked this one before, so he is doing it again.' : 'His brain had an idea of its own.' }); return invent(wish); }
+    const wish = brain.takeWish(); if (wish?.beats) { show(wish); tell('choice', { did: wish.lesson ? 'try' : 'plan', by: 'brain', beats: wish.beats, wish: wish.idea, why: wish.lesson ? `Today he wants to ${dream.it.goal}, and his brain thought of a way to try.` : wish.rated ? 'You liked this one before, so he is doing it again.' : 'His brain had an idea of its own.' }); return invent(wish); }
     const a = wish && ACTS[wish.act], able = a && (wish.act === 'nap' || want(wish.act) > 0) && fresh(wish.act, 40) && (needs.pull(wish.act) > 0.35 || needs.tired < 0.5);
-    if (able) { tell('choice', { did: wish.act, why: 'His brain picked it.' }); if (wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(wish.act, a.f, IDLE); }
+    if (able) { tell('choice', { did: wish.act, by: 'brain', wish: wish.why, why: wish.why ? `He wanted to, because “${wish.why}”` : 'He wanted to.' }); if (wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(wish.act, minded(a.f), IDLE); }
+    const gone = wish ? ` He’d wanted something else${wish.why ? ` (“${wish.why}”)` : ''}, but ${!a || !fresh(wish.act, 40) ? 'he’s only just done that' : want(wish.act) > 0 ? 'he’s too worn out for it' : 'the moment passed'}.` : '';
     const list = Object.keys(ACTS).map((n) => { const w = want(n) * needs.pull(n), ago = t - (did[n] ?? -60); return [n, w * clamp(ago / 95, 0.02, 1)]; });
     const all = list.reduce((s, x) => s + x[1], 0); let r = Math.random() * all;
-    for (const [n, w] of list) { r -= w; if (r <= 0) { tell('choice', { did: n, why: `${NEEDS[needs.most].why} So the dice were loaded.`, odds: list.map(([k, v]) => [k, v / all]).sort((a, b) => b[1] - a[1]).slice(0, 5) }); return start(n, ACTS[n].f, IDLE); } }
+    for (const [n, w] of list) { r -= w; if (r <= 0) { tell('choice', { did: n, by: 'chance', why: `${needs.v[needs.most] > 0.45 ? `${NEEDS[needs.most].why} That` : 'How he feels'} made some things likelier than others.${gone}`, wish: wish?.why, odds: list.map(([k, v]) => [k, v / all]).sort((a, b) => b[1] - a[1]).slice(0, 5) }); return start(n, ACTS[n].f, IDLE); } }
     start('sit', () => sit(), IDLE);
   }
 
@@ -341,7 +344,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
     /** Somebody put the mug back on the table. He takes it personally. */
     mugBack() { engaged = 1; if (now?.level === IDLE && !inBox) start('mug', knock, IDLE); else did.mug = -99; },
     /** Do this next, now if he can. */
-    invent(plan) { if (now && now.level !== IDLE) return false; invent(plan); return true; }, get busy() { return !!now && now.level !== IDLE; },
+    invent(plan) { if (now && now.level !== IDLE) return false; tell('choice', { did: 'plan', by: 'you', beats: plan.beats, why: 'You asked him for an idea. This one is all his.' }); invent(plan); return true; }, get busy() { return !!now && now.level !== IDLE; },
     /** The yarn was thrown, or a treat was, or you picked something up to look at. */
     yarn() { engaged = 1; if (zonked && cat.pose === 'sleep') return; if (!now || now.level < STRING) start('yarn', play.yarnplay, STRING); },
     treat() { engaged = 1; if (now?.name !== 'treat' && (now?.level ?? 0) < BOX) start('treat', play.treat, STRING); else if (now?.name !== 'treat') hungry = true; },

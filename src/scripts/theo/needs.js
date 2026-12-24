@@ -36,7 +36,9 @@ const GIVES = {
 };
 /** The same, by the second, for things that last as long as you like. */
 const LASTS = { hunt: { play: 0.022, rest: -0.0012 }, pet: { company: 0.04, safe: 0.04, comfort: 0.008 } };
-const KEYS = Object.keys(NEEDS), URGENT = 0.72;
+/** Past this he stops putting it off. */
+export const URGENT = 0.72;
+const KEYS = Object.keys(NEEDS);
 
 export function makeNeeds(saved, now = Date.now()) {
   const v = Object.fromEntries(KEYS.map((k) => [k, clamp(Number.isFinite(saved?.v?.[k]) ? saved.v[k] : NEEDS[k].home)]));

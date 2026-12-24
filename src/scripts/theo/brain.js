@@ -36,6 +36,7 @@ const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*
  */
 export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
   let llm = null, state = 'off', turn = Promise.resolve(), queue = 0, wish = null, wishing = false;
+  const settle = (w) => { wish = w ?? null; tell('wish', wish); };
   const ready = new Map(), said = [], before = [];
   let names = {}; try { names = JSON.parse(localStorage.getItem('theo-names')) ?? {}; } catch { /* he forgets */ }
   const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => names[k] ?? PLAIN[k]);
@@ -46,13 +47,13 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
   }
   let count = 0;
   /** One answer at a time, and never a long line of them, unless somebody asked him to his face. */
-  function ask(prompt, heat, { asked, about, ...more } = {}) {
+  function ask(prompt, heat, { asked, kind, limit, ...more } = {}) {
     if (state !== 'on' || (queue > 2 && !asked)) return Promise.resolve(null);
     queue++;
     return (turn = turn.then(async () => {
       try {
         if (!llm) return null;
-        const id = ++count, sure = []; let text = '', done = false; tell('ask', { id, about, prompt });
+        const id = ++count, sure = []; let text = '', done = false; tell('ask', { id, kind, prompt, limit });
         for await (const bit of await llm.createCompletion({ prompt, max_tokens: 26, temperature: heat, top_p: 0.92, stop: ['\n'], logprobs: 4, cache_prompt: true, stream: true, ...more })) {
           const c = bit.choices?.[0]; if (!c) continue; text += c.text ?? ''; done ||= c.finish_reason === 'stop';
           for (const x of c.logprobs?.content ?? []) { sure.push(x.logprob); tell('word', { id, text: x.token, p: Math.exp(x.logprob), also: (x.top_logprobs ?? []).filter((o) => o.token !== x.token).map((o) => [o.token, Math.exp(o.logprob)]) }); }
@@ -79,7 +80,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
   const keep = (s) => { said.push(s); if (said.length > 60) said.shift(); return s.replace(/'/g, '’'); };
   async function line(kind, now) {
     if (!HAPPENED[kind]) return null;
-    for (let i = 0; i < 3; i++) { const a = await ask(`${top(now, kind)}\nnow: ${fill(HAPPENED[kind])}.\ntheo thinks:`, 0.85, { about: fill(HAPPENED[kind]) }); if (fit(a)) return keep(a.text); }
+    for (let i = 0; i < 3; i++) { const a = await ask(`${top(now, kind)}\nnow: ${fill(HAPPENED[kind])}.\ntheo thinks:`, 0.85, { kind: 'say' }); if (fit(a)) return keep(a.text); }
     return null;
   }
 
@@ -100,7 +101,11 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
     /** Something happened. He may bring it up later. */
     remember(kind) { if (!HAPPENED[kind] || kind === 'dream' || before.at(-1) === kind) return; before.push(kind); if (before.length > 4) before.shift(); },
     /** Start thinking about something that is about to happen. */
-    prepare(kind, now) { if (state !== 'on' || ready.has(kind)) return; const p = line(kind, now); ready.set(kind, p); p.then((s) => { if (!s || ready.size > 6) ready.delete(kind); }); },
+    prepare(kind, now) { if (state !== 'on' || ready.has(kind)) return; const p = line(kind, now); ready.set(kind, p); p.then((s) => {
+      if (!s) { if (ready.get(kind) === p) ready.delete(kind); return; }
+      // He can only hold so many. The oldest goes, or new ones would never get a turn.
+      if (ready.size > 6) { const [old, was] = ready.entries().next().value; ready.delete(old); was.then((w) => { if (w) tell('forgot', w); }); }
+    }); },
     /** His thought about `kind`, or null if he has none within `patience` ms. */
     think(kind, now, patience = 1700) {
       if (state !== 'on') return Promise.resolve(null);
@@ -111,11 +116,11 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
     async ponder(now, can) {
       if (state !== 'on' || wishing || wish) return; wishing = true;
       // Now and then he works on today's dream. The dream is given, and how to go about it is his.
-      if (now.lesson && Math.random() < 0.3) { const l = await this.scheme(now, { ...can, title: now.lesson }); wish = l && { ...l, lesson: true }; wishing = false; return; }
-      if (Math.random() < (now.fit?.length ? 0.25 : 0.65)) { wish = await this.scheme(now, can); wishing = false; return; }
+      if (now.lesson && Math.random() < 0.3) { const l = await this.scheme(now, { ...can, title: now.lesson }); settle(l && { ...l, lesson: true }); wishing = false; return; }
+      if (Math.random() < (now.fit?.length ? 0.25 : 0.65)) { settle(await this.scheme(now, can)); wishing = false; return; }
       // When his body is short of something, he picks from what would help. Which, and why, is up to him.
       const rules = now.fit?.length ? { grammar: `root ::= " " (${now.fit.map((x) => `"${x}"`).join(' | ')}) ". " [A-Za-z] [A-Za-z0-9 ',.!?-]{4,76} "\\n"` } : {};
-      const a = await ask(`${top(now)}\ntheo wants:`, 1, { ...rules, about: now.fit?.length ? 'what to do about how he feels' : 'what to do next' }), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; wish = { act: m[1], why: fit(why) ? keep(why.text) : '' }; } wishing = false;
+      const a = await ask(`${top(now)}\ntheo wants:`, 1, { ...rules, kind: 'want', limit: now.fit?.length ? 'His body is short of something, so he may only pick what would help.' : '' }), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; settle({ act: m[1], why: fit(why) ? keep(why.text) : '' }); } wishing = false;
     },
     /**
      * Something of his own to do: an idea, then how his body will go about it.
@@ -123,18 +128,20 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
      */
     async scheme(now, can, asked = false) {
       for (let i = 0; i < 3 && state === 'on'; i++) {
-        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked, about: asked ? 'you asked for an idea' : 'something of his own to do' }), [idea, plan] = a?.text.split(' | ') ?? [];
+        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked, kind: 'idea', limit: [asked && 'You asked for this one.', can.title && 'It has to be practice for his dream.', can.feels === 'tired' && 'He’s too tired to run or jump, so he can’t pick those.', can.feels === 'wild' && 'He’s too wound up to pick anything restful.'].filter(Boolean).join(' ') }), [idea, plan] = a?.text.split(' | ') ?? [];
         if (!a) continue; const beats = plan && parse(plan, can); if (!beats) { tell('judge', { id: a.id, why: 'he never finished the plan' }); continue; }
-        if (dull(idea)) { tell('judge', { id: a.id, why: 'you called that one a bad idea' }); continue; } if (fit({ id: a.id, text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now };
+        if (dull(idea)) { tell('judge', { id: a.id, why: 'you called that one a bad idea' }); continue; } if (fit({ id: a.id, text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now, lesson: false };
       }
       return null;
     },
     /** What he decided, once. */
-    takeWish() { const w = wish; wish = null; return w; }, holdWish(w) { wish ??= w; },
+    takeWish() { const w = wish; if (w) settle(null); return w; }, holdWish(w) { if (!wish) settle(w); },
+    /** What just happened, in the words he was given. */
+    happened: (kind) => HAPPENED[kind] && fill(HAPPENED[kind]),
     /** Give a thing a name, for good. */
     async name(thing) {
       if (names[thing] || state !== 'on') return null;
-      const a = await ask(`theo names ${PLAIN[thing]}:`, 1.05, { about: `what to call ${PLAIN[thing]}` }), n = a?.text; if (!a?.done || !/^[A-Z][A-Za-z]*( [A-Z][A-Za-z]*){0,2}$/.test(n) || n.length > 20 || RUDE.test(n) || Object.values(names).includes(n)) { if (a) tell('judge', { id: a.id, why: 'not much of a name' }); return null; } tell('judge', { id: a.id, why: '' });
+      const a = await ask(`theo names ${PLAIN[thing]}:`, 1.05, { kind: 'name' }), n = a?.text; if (!a?.done || !/^[A-Z][A-Za-z]*( [A-Z][A-Za-z]*){0,2}$/.test(n) || n.length > 20 || RUDE.test(n) || Object.values(names).includes(n)) { if (a) tell('judge', { id: a.id, why: 'not much of a name' }); return null; } tell('judge', { id: a.id, why: '' });
       names = { ...names, [thing]: n }; try { localStorage.setItem('theo-names', JSON.stringify(names)); } catch { /* until he leaves */ } return pick([`I name you ${n}.`, `this one is ${n} now.`, `you look like a ${n}.`]);
     },
   };

@@ -82,14 +82,27 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 </main>
 <aside id="inside" aria-label="Inside Theo’s head" hidden>
 <header><h2>Inside his head</h2><button id="shut" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></header>
-<p id="now"></p>
+<div id="tabs" role="tablist" aria-label="Inside Theo"><button role="tab" id="tab-think" type="button" aria-selected="true" aria-controls="page-think">Thinking</button><button role="tab" id="tab-needs" type="button" aria-selected="false" aria-controls="page-needs" tabindex="-1">Needs</button><button role="tab" id="tab-dream" type="button" aria-selected="false" aria-controls="page-dream" tabindex="-1">Dream</button></div>
 <div id="scroll">
-<details id="body"><summary>What he needs</summary><ul id="needs" class="bars"></ul><p id="rested"></p></details>
-<details id="dream"><summary>His secret dream</summary><p id="dream-goal"></p><ol id="clues"></ol><p id="dreams-won"></p></details>
-<section id="word"><h3>Picking the next word</h3><ol id="next" class="bars"><li>Waiting for a thought.</li></ol></section>
-<div id="thoughts" tabindex="0" role="log" aria-live="off" aria-label="His thoughts so far"></div>
+<div id="page-think" role="tabpanel" aria-labelledby="tab-think">
+<p class="when-on key">Some of his thoughts are only words, and he says them. Others are choices, in yellow, and those are what move him.</p>
+<section class="step"><h3>He thinks<small id="job"></small></h3>
+<div class="when-on"><p id="words"></p><p id="fate">Waiting for something to think about.</p>
+<details id="how"><summary>How he got there</summary><h4>The words he was given</h4><p id="told">Nothing yet.</p><p id="limit" hidden></p><h4>Carrying on from there, one word at a time</h4><ol id="next" class="bars"><li>The likeliest usually wins.</li></ol></details></div>
+<div class="when-off"><p>His brain is off, so he runs on instinct and says lines written for him.</p><button id="wake" class="wide" type="button">Turn his brain on</button></div></section>
+<section class="step"><h3>He says</h3><p id="spoken">Nothing yet.</p><p id="voice"></p></section>
+<section class="step"><h3>He does</h3><p id="deed">Nothing yet.</p><p id="who" class="who"></p><p id="why"></p>
+<div id="moves" hidden><h4>The plan, one move at a time</h4><ol id="steps"></ol></div>
+<details id="odds" hidden><summary>What else he nearly did</summary><ol id="odds-list" class="bars"></ol></details><p id="later" hidden></p></section>
+<details id="before" class="when-on"><summary>Earlier thoughts</summary><ol id="earlier"></ol><button id="report" class="wide" type="button">Copy my ratings</button></details>
 </div>
-<footer><p>The thicker the gold under a word, the less sure he was. Tap a word to see what he nearly said.</p><button id="report" type="button">Copy my ratings</button></footer>
+<div id="page-needs" role="tabpanel" aria-labelledby="tab-needs" hidden>
+<p id="feeling" class="lead"></p><p id="wants"></p><ul id="needs" class="bars"></ul><p class="key">The bars fill up as time goes by, and what he does empties them. Past the mark, his body stops asking and decides for him.</p><p id="rested"></p>
+</div>
+<div id="page-dream" role="tabpanel" aria-labelledby="tab-dream" hidden>
+<p id="dream-goal" class="lead"></p><p id="dream-how"></p><ol id="clues"></ol><p id="dreams-won"></p>
+</div>
+</div>
 </aside>
     <script>
       import '../scripts/theo/main.js';
@@ -151,6 +164,7 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 /* What he thinks. */
 #say{position:absolute;left:0;top:0;padding:10px 20px 11px;background:#fffaf0;color:var(--ink);border-radius:24px;box-shadow:0 8px 26px rgba(24,8,30,.3);pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:min(92cqw,16em);text-wrap:balance;text-align:center;font:600 20px/1.25 var(--hand)}
 #say::after{content:'';position:absolute;left:50%;bottom:-8px;width:20px;height:14px;translate:-50% 0;background:#fffaf0;clip-path:path('M0 0H20C14 2 12 6 9 13C8 7 6 3 0 0Z')}
+#say.under:not(.dream)::after{bottom:auto;top:-8px;scale:1 -1}
 #say.dream{background:#dfe7ff;color:#333c68}#say.dream::before,#say.dream::after{content:'';clip-path:none;translate:0;position:absolute;background:inherit;border-radius:50%;left:46%;bottom:-14px;width:12px;height:12px}#say.dream::after{left:42%;bottom:-25px;width:7px;height:7px}
 #note{position:absolute;left:50%;top:18px;translate:-50% 0;padding:10px 18px;border-radius:22px;font-weight:650;pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:calc(100cqw - 28px);text-align:center;--glass:rgba(32,23,42,.8)}
 #say.on,#note.on{opacity:1}
@@ -182,22 +196,31 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #sorry{position:fixed;inset:0;place-content:center;text-align:center;padding:24px;background:#2a2340}#sorry:not([hidden]){display:grid}
 /* Inside his head: beside the room, or under it on a phone. */
 #inside{position:absolute;inset:0 0 0 auto;width:min(400px,42vw);display:flex;flex-direction:column;background:#241a30;border-left:1px solid var(--line);-webkit-user-select:text;user-select:text;font-size:15px;line-height:1.4}#inside[hidden]{display:none}
-.looking #stage{right:min(400px,42vw)}
-#inside header{display:flex;align-items:center;gap:4px;padding:10px 10px 0 20px}#inside h2{flex:1;margin:0;font-size:20px;font-weight:750}
-#now{margin:0;padding:2px 20px 12px;color:var(--soft)}
-.bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(5.5em,42%) 1fr 2.9em;align-items:center;gap:8px;min-height:22px}.bars b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars i{height:8px;border-radius:4px;background:linear-gradient(90deg,#8f7f9c calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked i{background:linear-gradient(90deg,var(--sun) calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked b{font-weight:750}.bars span{text-align:right;font-variant-numeric:tabular-nums}
-#word{margin:0 14px;padding:12px 14px;border-radius:18px;background:rgba(255,240,220,.07)}#word h3{margin:0 0 4px;font-size:15px;font-weight:700}#next{min-height:88px}
-#scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column}#scroll>*{flex:none}#scroll>#thoughts{flex:1 0 170px;overflow-y:auto;padding:4px 20px 18px}#inside:not(.thinks) footer{display:none}
-#scroll details{margin:0 14px 10px;padding:0 14px;border-radius:18px;background:rgba(255,240,220,.07)}#scroll details[open]{padding-bottom:12px}#scroll>details>summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;list-style:none}#scroll>details>summary::-webkit-details-marker{display:none}#scroll>details>summary::after{content:"";width:8px;height:8px;margin-right:4px;border:solid var(--soft);border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px;transition:rotate .2s}#scroll>details[open]>summary::after{rotate:225deg;translate:0 2px}#scroll details p{margin:6px 0 0;color:var(--soft)}
-#clues{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px}#clues li{padding-left:24px;position:relative;color:var(--soft)}#clues li::before{content:"";position:absolute;left:2px;top:4px;width:11px;height:11px;border-radius:50%;border:2px solid #7c6b8a;box-sizing:border-box}#clues .got{color:var(--text)}#clues .got::before{background:var(--sun);border-color:var(--sun)}
-.thought,.choice,.note{margin:16px 0 0;padding:0 0 0 12px;border-left:3px solid #5b4b69;border-radius:2px}.thought.in{border-color:#8fce7b}.thought.out{border-color:#f08a70}.choice{border-color:#b19cf0}.choice p{margin:0 0 4px}
-.thought h3{margin:0;font-size:14px;font-weight:500;color:var(--soft)}.words{margin:2px 0;font:700 19px/1.5 var(--hand);min-height:1.5em;overflow-wrap:anywhere}.words span{cursor:pointer;background:linear-gradient(transparent 84%,rgba(255,200,97,calc(var(--doubt)*.95)) 0)}.out .words{color:#b7a6b8}.end{margin:0}.thought details p{margin:0;color:var(--soft);overflow-wrap:anywhere}.thought summary{cursor:pointer;padding:6px 0;color:var(--soft)}
-#inside footer{padding:10px 14px 12px 20px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);font-size:14px;line-height:1.3;color:var(--soft)}#inside footer p{flex:1;margin:0}#report{min-height:44px;padding:0 16px;border-radius:22px;background:rgba(255,240,220,.12);color:var(--text);font-weight:650;white-space:nowrap}
+.looking #stage{right:min(400px,42vw)}.looking #plan{display:none}
+#inside header{display:flex;align-items:center;gap:4px;padding:10px 10px 0 20px}#inside h2{flex:1;margin:0;font-size:20px;font-weight:750}#inside p{margin:0}#inside h4{margin:14px 0 4px;font-size:14px;font-weight:500;color:var(--soft)}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 14px 0;padding:4px;border-radius:26px;background:rgba(255,240,220,.07)}#tabs button{min-height:44px;border-radius:22px;font-weight:650;transition:background .18s}#tabs [aria-selected=true]{background:rgba(255,240,220,.16)}
+#scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px max(24px,env(safe-area-inset-bottom));scrollbar-width:thin;scrollbar-color:#5b4b69 transparent}
+.when-on{display:none}.thinks .when-on{display:block}.thinks .when-off{display:none}.when-off .wide{margin-top:12px}
+/* A thought, from the words he's given down to what he does about it. */
+.step{position:relative;padding:0 0 26px 26px}.step::before{content:"";position:absolute;left:3px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--sun)}.step::after{content:"";position:absolute;left:8px;top:22px;bottom:-2px;width:2px;border-radius:1px;background:#4d3e5a}.step:last-of-type::after{display:none}
+.step h3{margin:0 0 6px;font-size:17px;font-weight:750;line-height:1.35;display:flex;justify-content:space-between;align-items:baseline;gap:10px}.step h3 small{font-size:14px;font-weight:500;color:var(--soft)}
+#told-by,#voice,#why,#wants,#dream-how,#rested,#dreams-won,.when-off p,#later,.key,#limit{color:var(--soft)}#page-think{display:flex;flex-direction:column}#page-think[hidden]{display:none}#page-think>.key{margin-bottom:18px!important;font-size:15px}@media(max-width:760px){#page-think>.key{order:1;margin:0 0 14px!important}#before{order:2}}#told{overflow-wrap:anywhere}#limit{margin-top:8px!important;padding-left:10px;border-left:3px solid #f08a70}
+#words{min-height:58px;margin:0 0 4px!important;font:700 21px/1.4 var(--hand);overflow-wrap:anywhere}#words span{cursor:pointer}#words .do{font:600 16px/1.6 "Overpass Variable",system-ui,sans-serif;color:var(--sun)}
+#fate{font-weight:650}#fate.in{color:#a5dd92}#fate.out{color:#ff9f86}
+.bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(5.5em,42%) 1fr 2.9em;align-items:center;gap:8px;min-height:24px}.bars li:not(:has(b)){display:block;color:var(--soft)}.bars b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars i{height:8px;border-radius:4px;background:linear-gradient(90deg,#8f7f9c calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked i{background:linear-gradient(90deg,var(--sun) calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked b{font-weight:750}.bars span{text-align:right;font-variant-numeric:tabular-nums}#next{min-height:72px}
+#spoken{font:700 21px/1.4 var(--hand);overflow-wrap:anywhere}#deed{font-size:19px;font-weight:700;line-height:1.35}
+.who:empty{display:none}.who{width:fit-content;margin:6px 0!important;padding:4px 12px 3px;border-radius:14px;background:#4b3c59;font-size:14px;font-weight:650}.who.brain{background:var(--sun);color:var(--ink)}.who.body{background:#f0a08a;color:var(--ink)}.who.dream{background:#c3b1f7;color:var(--ink)}.who.you{background:#9fd8c6;color:var(--ink)}
+#steps{margin:0;padding:0;list-style:none}#steps li{padding:3px 0 3px 24px;position:relative;color:var(--soft)}#steps li::before{content:"";position:absolute;left:3px;top:9px;width:8px;height:8px;border-radius:50%;background:#5b4b69}#steps .done::before{background:#a5dd92}#steps .now{color:var(--text);font-weight:700}#steps .now::before{background:var(--sun);box-shadow:0 0 0 4px rgba(255,200,97,.25)}#later{margin-top:12px!important}
+#inside details summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:650;list-style:none}#inside details summary::-webkit-details-marker{display:none}#inside details summary::after{content:"";width:8px;height:8px;margin-right:4px;border:solid var(--soft);border-width:0 2px 2px 0;rotate:45deg;translate:0 -2px}#inside details[open] summary::after{rotate:225deg;translate:0 2px}
+#before{border-top:1px solid var(--line)}#earlier{margin:0 0 14px;padding:0;list-style:none;display:grid;gap:12px}#earlier li{display:grid}#earlier q{font:700 17px/1.35 var(--hand);overflow-wrap:anywhere}#earlier span{font-size:14px;color:var(--soft)}
+/* What he needs, and what he wants to be. */
+#inside .lead{font-size:22px;font-weight:750;line-height:1.25;margin-bottom:8px}#needs{margin:20px 0 14px}#needs li{grid-template-columns:minmax(0,9.6em) 1fr 3.2em;min-height:34px}#needs i{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#a894b8 calc(var(--p)*100%),rgba(255,240,220,.1) 0)}#needs .picked i{background:linear-gradient(90deg,#f0a08a calc(var(--p)*100%),rgba(255,240,220,.1) 0)}#needs i::after{content:"";position:absolute;left:72%;top:-4px;bottom:-4px;width:2px;border-radius:1px;background:var(--text);opacity:.55}#rested{margin-top:12px!important}
+#clues{margin:18px 0;padding:0;list-style:none;display:grid;gap:12px}#clues li{padding-left:28px;position:relative;color:var(--soft)}#clues li::before{content:"";position:absolute;left:2px;top:3px;width:14px;height:14px;border-radius:50%;border:2px solid #7c6b8a;box-sizing:border-box}#clues .got{color:var(--text);font-weight:650}#clues .got::before{background:var(--sun);border-color:var(--sun)}
 .only-heard{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @container(max-width:640px){#dock{padding:5px;gap:0}#dock button{min-width:0;width:58px;height:58px;padding:5px 0 3px}#note{top:78px}#home{padding:0;width:52px;justify-content:center}#home span{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}}
 @container(max-width:372px){#dock button{width:51px}}
 @container(max-height:460px){#dock button{height:50px}#scrap{bottom:calc(var(--low) + 74px)}.pop{top:14px;right:calc(var(--edge) + 112px);max-height:calc(100cqh - 28px);overflow-y:auto;gap:4px;padding:12px 16px}#tag{left:auto;right:var(--edge);translate:0 0!important;width:320px}}
-@media(max-width:760px){.looking #plan{display:none}#inside{inset:auto 0 0;width:auto;height:48dvh;border-left:0;border-top:1px solid var(--line)}.looking #stage{right:0;bottom:48dvh}#inside #now{padding-bottom:6px}#word{padding:8px 14px}#next{min-height:0;height:66px;overflow:hidden}#inside footer p{display:none}#inside footer{justify-content:flex-end}#shelf header{padding-left:18px}#shelf-list{padding:0 16px 14px}#shelf footer{padding:10px 16px 14px}}
+@media(max-width:760px){.looking #dock button{width:52px;height:48px;font-size:0}.looking #scrap{bottom:calc(var(--low) + 66px);padding:6px;border-radius:28px}#inside{inset:auto 0 0;width:auto;height:48dvh;border-left:0;border-top:1px solid var(--line)}.looking #stage{right:0;bottom:48dvh}#inside header{padding-top:4px}#tabs{margin-top:0}#scroll{padding-top:14px}#shelf header{padding-left:18px}#shelf-list{padding:0 16px 14px}#shelf footer{padding:10px 16px 14px}}
 @media(prefers-reduced-motion:reduce){#stage.flash::after{display:none}*,::before,::after{transition-duration:.01s!important;animation-duration:.01s!important;animation-iteration-count:1!important}}
 @media(prefers-reduced-transparency:reduce){.glass{--glass:#2a1f36!important;backdrop-filter:none;-webkit-backdrop-filter:none}}
 </style>

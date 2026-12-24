@@ -50,8 +50,15 @@ const env = { music, weather, beam: null, night: 0, bird: null, pointer: null, c
 
 // ---- his thoughts, on a slip of paper by his head
 const slip = $('say'); let slipT = 0;
+/** Over his head, clear of the buttons. When there is no room up there it hangs under his chin. */
+function placeSlip() {
+  const w = slip.offsetWidth / 2 + 10, tall = slip.offsetHeight, py = (dy) => { head.copy(cat.head); head.y += dy; head.project(cam); return (0.5 - head.y * 0.5) * H; };
+  const chin = py(-0.7), top = py(0.62), x = clamp((head.x * 0.5 + 0.5) * W, w, W - w), under = top < tall + 40 && chin + tall < H - 110;
+  const y = under ? chin + tall + 12 : clamp(top, tall + 12, shelf.held || shelf.opening ? Math.max(H * 0.25, tall + 12) : H - 150);
+  slip.classList.toggle('under', under); slip.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(-1.5deg)`;
+}
 const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
-const taste = makeTaste(), inside = makeInside({ taste, opened: () => { $('brain-pop').hidden = true; $('brain-open').setAttribute('aria-expanded', 'false'); } }), brain = makeBrain({ dull: taste.dull, tell: inside.tell }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
+const taste = makeTaste(), inside = makeInside({ taste, opened: () => { $('brain-pop').hidden = true; $('brain-open').setAttribute('aria-expanded', 'false'); }, wake: () => { if (brain.state === 'off') wakeBrain(); } }), brain = makeBrain({ dull: taste.dull, tell: inside.tell }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
 const can = () => ({ ...around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2 }), feels: needs.v.rest > 0.7 ? 'tired' : needs.v.play > 0.75 ? 'wild' : null });
 // What he is short of, and what he secretly wants to be today (needs.js, dreams.js). Kept in this browser between visits.
 const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* he forgets */ } };
@@ -64,10 +71,10 @@ const saveNeeds = () => store('theo-needs', { ...needs.save, bowls: [+dish.level
 const FIT = { rest: ['nap', 'loaf'], play: ['zoom', 'tail', 'mug'], company: ['glass', 'love'], comfort: ['wash', 'loaf'], wonder: ['window', 'plant', 'ghost'], safe: ['loaf', 'nap'] };
 const now_ = () => ({ time: hours(), mood: mind.mood, body: needs.body, fit: needs.v[needs.most] > 0.6 ? FIT[needs.most] : null, lesson: dream.done || needs.tired > 0.5 ? null : dream.lesson }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
 /** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
-async function speak(kind, line) {
-  if (line) { say(line); inside.tell('said', { text: line, own: true }); return; }
-  const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); return; } }
-  const own = await brain.think(kind, now_()), words = own ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own }); }
+async function speak(kind, line, mine = true) {
+  if (line) { say(line); inside.tell('said', { text: line, own: mine }); return; }
+  const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); inside.tell('said', { text: named, own: true, about: `that’s what he has decided to call ${{ mug: 'the mug', box: 'the box', bird: 'the bird', glow: 'the glowing man' }[thing]}` }); return; } }
+  const own = await brain.think(kind, now_()), words = own ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own, about: brain.happened(kind)?.replace(/^theo\b/, 'he').replace(/\btheo\b/g, 'Theo').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have') }); }
 }
 const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell });
 
@@ -105,7 +112,9 @@ let zoomed = 0, quality = 1;
 function size() {
   W = stage.clientWidth || 1; H = stage.clientHeight || 1; aspect = W / H; const pr = Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75) * quality;
   gl.setPixelRatio(pr); gl.setSize(W, H, false); post.size(Math.round(W * pr), Math.round(H * pr)); room.dustU.px.value = pr;
-  cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55)); cam.updateProjectionMatrix();
+  cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55)); 
+  // In a short window the buttons take up most of the floor, so everything moves up a little.
+  if (H < 520) cam.setViewOffset(W, H, 0, Math.round(H * 0.09), W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
 }
 function camera(dt, snap) {
   const follow = lerp(0.95, 0.16, clamp((aspect - 0.5) / 1.1)), k = snap ? 1 : ease(1.5, dt), near = env.close ? 1 : 0;
@@ -236,20 +245,20 @@ addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || pho
 new ResizeObserver(size).observe(stage);
 // ---- his brain: a download, so it is offered once and remembered
 const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false; try { wise = localStorage.getItem('theo-brain') === '1'; } catch { /* private window */ }
-const showBrain = (s) => { brainS.textContent = s ?? (brain.state === 'on' ? 'Turn it off' : `Turn it on (${SIZE} download)`); brainB.setAttribute('aria-pressed', brain.state === 'on'); $('brain-open').classList.toggle('awake', brain.state === 'on'); };
+const showBrain = (s) => { inside.brain(brain.state === 'on', s); brainS.textContent = s ?? (brain.state === 'on' ? 'Turn it off' : `Turn it on (${SIZE} download)`); brainB.setAttribute('aria-pressed', brain.state === 'on'); $('brain-open').classList.toggle('awake', brain.state === 'on'); };
 async function wakeBrain() {
   showBrain('Looking for it…'); const ok = await brain.wake((k) => { brainB.style.setProperty('--p', `${Math.round(k * 100)}%`); showBrain(k < 1 ? `Growing a brain… ${Math.round(k * 100)}%` : 'Waking up…'); }); brainB.style.removeProperty('--p'); showBrain(ok ? null : 'No brain today. Try again?');
-  ideaB.hidden = !ok; inside.brain(ok); if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
+  ideaB.hidden = !ok; if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
   try { localStorage.setItem('theo-brain', ok ? '1' : '0'); } catch { /* fine */ }
 }
-brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; inside.brain(false); showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
+brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
 // Either way he wants to know what you thought of it.
 const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'), rateB = [$('yes'), $('no')]; let planT = 0, shownPlan = null;
 function write(plan, quiet) {
   if (quiet && plan.rated) return; shownPlan = plan; scrap.classList.toggle('quiet', !!quiet); $('rate').hidden = !plan.idea; for (const b of rateB) { b.disabled = false; b.classList.remove('picked'); }
   planL.replaceChildren(...plan.beats.map((b) => { const li = document.createElement('li'); li.textContent = b.text.replaceAll(' + ', ', '); return li; })); scrap.classList.add('on'); planT = 60;
-  plan.on = (i) => { inside.beat(plan.beats[i]?.text); [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); };
+  plan.on = (i) => { inside.tell('step', { i, beats: plan.beats }); [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); };
 }
 async function rate(yes) {
   const plan = shownPlan; if (!plan || plan.rated) return; plan.rated = true; hear(); for (const b of rateB) b.disabled = true; $(yes ? 'yes' : 'no').classList.add('picked');
@@ -298,7 +307,7 @@ function tick(dt) {
   hop = Math.max(0, hop - dt * 1.6); room.glow.children.forEach((o) => { o.position.y = Math.sin(hop * Math.PI) * 0.14; });
   if (!still) { drift.x += ((drift.tx ?? 0) - drift.x) * ease(2, dt); drift.y += ((drift.ty ?? 0) - drift.y) * ease(2, dt); }
   camera(dt); shelf.update(dt, t, cam, L.night, cam.position.distanceTo(cat.head)); { const h = shelf.held || shelf.opening ? 1 : 0; near_ += (h - near_) * ease(5, dt); vinyl.light(L, lerp(lerp(0.4, 1, Math.max(L.day, lamp * 0.45)), 0.95, near_)); } nook.update(dt, t, music.on && !sound.muted, L.night); fill.intensity += ((shelf.held || shelf.opening ? 2.6 : env.show ? 1.7 : 0) - fill.intensity) * ease(5, dt); if (env.show) fill.color.setHSL((t * 0.13) % 1, 0.75, 0.62); else fill.color.setHex(0xfff0dc);
-  slipT -= dt; if (slipT < 0) slip.classList.remove('on'); head.copy(cat.head); head.y += 0.62; head.project(cam); { const w = slip.offsetWidth / 2 + 10, x = clamp((head.x * 0.5 + 0.5) * W, w, W - w), y = clamp((0.5 - head.y * 0.5) * H, 54, shelf.held || shelf.opening ? H * 0.25 : H - 150); slip.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(-1.5deg)`; }
+  slipT -= dt; if (slipT < 0) slip.classList.remove('on'); if (slipT > -0.4) placeSlip();
   // Once he is done there is time to answer, then the paper goes away.
   planT -= dt; if (mind.name !== 'plan') planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
   tipT -= dt; if (tipT < 0) tip.classList.remove('on');
@@ -308,6 +317,8 @@ function tick(dt) {
 const draw = () => post.render(scene, cam);
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000;
+  // Sixty frames a second is plenty for a cat. A faster screen would only cost battery.
+  if (raw < 0.0105) return;
   // Asleep and nobody near: half the frames, half the battery.
   if (mind.asleep && mind.engaged < 0.05 && !P.down && (skip = !skip)) return;
   last = now; tick(clamp(raw, 0.001, 0.05)); draw();
