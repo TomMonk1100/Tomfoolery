@@ -361,6 +361,9 @@ function createGame() {
       b.className = (i < game.G.unlocked - 1 || (i === game.G.levelIdx && game.G.status === "win")) ? "done"
         : i === game.G.levelIdx ? "current"
         : i < game.G.unlocked ? "" : "locked";
+      b.setAttribute("aria-label", "Level " + (i + 1) + (i < game.G.unlocked ? "" : ", locked"));
+      if (i === game.G.levelIdx) b.setAttribute("aria-current", "true");
+      b.disabled = i >= game.G.unlocked;
       if (i < game.G.unlocked) {
         (function (idx) { b.addEventListener("click", function () { gotoLevel(idx); }); })(i);
       }
