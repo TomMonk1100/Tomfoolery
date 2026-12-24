@@ -6,9 +6,12 @@
  * Snoopy here.
  */
 export const TALL = 0.34;
+/** The girls are long in the leg, so they stand a little taller. */
+const GIRL = { tall: 0.4 };
 export const SERIES = {
   light: { name: 'Nightlights', line: 'They glow when you’re not looking.', colors: ['#1d2a4d', '#3d6a78', '#c9f5c0'], hero: 'sip' },
   band: { name: 'The Jalapeños', line: 'Four girls. One van. No map.', colors: ['#ff5f8f', '#ffb03a', '#2a1626'], hero: 'serrana' },
+  off: { name: 'Day Off', line: 'Same four girls. Nowhere to be.', colors: ['#7fb0b8', '#f6d3a2', '#33264a'], hero: 'poblana-off' },
   odds: { name: 'Odds & Ends', line: 'Small things from around here.', colors: ['#e06a3c', '#f7cf7e', '#3a2030'], hero: 'cactus' },
 };
 const f = (id, series, name, note, at, o) => ({ id, series, name, note, at, ...o });
@@ -20,15 +23,23 @@ export const FIGURES = [
   f('mug', 'light', 'The one in the mug', 'He was here first. The coffee can wait.', ['sill', 1], { boxed: true }),
   f('read', 'light', 'The one with the book', 'He’s on chapter two. He has been since spring.', ['sill', 3], { boxed: true }),
   f('chin', 'light', 'The one watching you', 'He’d like to know what you’re working on.', ['sill', 5], { boxed: true }),
-  f('serrana', 'band', 'Serrana, vocals', 'She’s the quiet one.', ['shelf', 1]),
-  f('poblana', 'band', 'Poblana, guitar', 'Knows four chords and one is made up.', ['shelf', 2]),
-  f('cayenne', 'band', 'Cayenne, drums', 'The neighbors know her by name.', ['shelf', 3], { boxed: true }),
-  f('habanera', 'band', 'Habanera, bass', 'Hasn’t blinked since the first show.', ['shelf', 4], { boxed: true }),
-  f('cactus', 'odds', 'A cactus in a hat', 'Not from around here, he says. In that hat.', ['shelf', 0], { tall: 0.36 }),
+  f('leaf', 'light', 'The one under the leaf', 'It isn’t raining. He’s being careful.', ['jungle', 0], { tall: 0.36 }),
+  f('moon', 'light', 'The one on the moon', 'Says the view of Texas is better from up there.', ['thread', 0], { boxed: true, tall: 0.38 }),
+  f('yarn', 'light', 'The one with the yarn', 'He was only going to hold it for a minute.', ['chair', 0], { boxed: true }),
+  f('serrana', 'band', 'Serrana, vocals', 'She’s the quiet one.', ['shelf', 0], GIRL),
+  f('poblana', 'band', 'Poblana, guitar', 'Knows four chords and one is made up.', ['shelf', 1], GIRL),
+  f('cayenne', 'band', 'Cayenne, drums', 'The neighbors know her by name.', ['shelf', 2], { ...GIRL, boxed: true }),
+  f('habanera', 'band', 'Habanera, bass', 'Hasn’t blinked since the first show.', ['shelf', 3], { ...GIRL, boxed: true }),
+  f('serrana-off', 'off', 'Serrana, before coffee', 'Don’t talk to her until the mug is empty.', ['shelf', 4], GIRL),
+  f('poblana-off', 'off', 'Poblana and somebody', 'He let her pick him up. That never happens.', ['shelf', 5], { ...GIRL, boxed: true }),
+  f('cayenne-off', 'off', 'Cayenne, out front', 'She landed it once. Nobody saw.', ['shelf', 6], { ...GIRL, boxed: true }),
+  f('habanera-off', 'off', 'Habanera, side B', 'She came home with one record. It was four.', ['shelf', 7], { ...GIRL, boxed: true }),
+  f('roadie', 'off', 'Theo, the roadie', 'All access. He mostly uses the kitchen.', ['ledge', 4], { boxed: true, secret: true, tall: 0.42 }),
+  f('cactus', 'odds', 'A cactus in a hat', 'Not from around here, he says. In that hat.', ['sill', -1], { tall: 0.36 }),
   f('rocket', 'odds', 'A very small rocket', 'Lands better than I do.', ['crate', 0], { tall: 0.36 }),
   f('jack', 'odds', 'A pocket pumpjack', 'Nods at everything. Great listener.', ['table', 1], { boxed: true, tall: 0.36 }),
   f('gold', 'odds', 'Theo, in gold', 'There’s only one of these. He’s unbearable about it.', ['clock', 0], { boxed: true, secret: true, tall: 0.36 }),
   ...[['strawberry', 'Snoopy, as a strawberry'], ['scooter', 'Snoopy on a scooter'], ['star-bouquet', 'Snoopy with stars'], ['orange-hat', 'Snoopy in the orange hat'], ['for-you', 'Snoopy, for you'], ['golfer', 'Snoopy at the golf course']].map(([id, name], i) => f(id, 'mine', name, 'One of my own drawings, cut out in acrylic.', i < 4 ? ['ledge', i] : i === 4 ? ['table', 0] : ['sill', 7], { drawing: `/images/cutouts/snoopy-${id}.webp`, tall: 0.44 })),
 ];
-/** Their portraits, five to a row, in public/theo/figures/cast.webp. */
-export const PORTRAITS = { src: '/theo/figures/cast.webp', across: 5, down: 3, order: FIGURES.filter((x) => !x.drawing).map((x) => x.id) };
+/** Their portraits, six to a row, in public/theo/figures/cast.webp. */
+export const PORTRAITS = { src: '/theo/figures/cast.webp', across: 6, down: 4, order: FIGURES.filter((x) => !x.drawing).map((x) => x.id) };

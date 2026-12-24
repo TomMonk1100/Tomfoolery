@@ -32,6 +32,11 @@ out of the sitemap, the search and the road signs.
 | `assets/theo/` | What he was taught and the scripts that taught him |
 | `assets/theo/figures/` | The scripts the figures are sculpted with |
 
+His collar is cut to fit his neck at load and moves with the same bones as his skin,
+and the fur lies flat under it. An eye closes by growing fur over it (`aLid` in
+`theo-shape.js`, `uShut` in `theo-fur.js`). After a change to his body or poses, look
+at the collar in `sit`, `flop`, `grab` and `stretch`, and at a wink from close up.
+
 There is no test for how he looks. To drive him by hand, set
 `window.__byHand = true` before the page loads, then use `__room.tick(dt)`,
 `__room.draw()`, `__room.setHour(18)`, `__room.mind.do('mug')` and
@@ -46,18 +51,24 @@ in the spirit of Smiski and Peach Riot, not copies, and should stay that way
 free spot from `SPOTS` in `trinkets.js`. `boxed: true` puts it in a blind box.
 What a visitor has opened is kept in their browser (`theo-shelf`).
 
-They are sculpted in code, like clay: `clay.py` has the tools and `cast.py` the
-figures. The light model (`-lo`) stands on the shelf, and the detailed one (`-hi`)
+The girls have small heads and long legs, like a fashion doll. Tom hated the big
+heads they had first. Their faces are printed flat (`faces.js`), not sculpted.
+
+They are sculpted in code, like clay: `clay.py` has the tools, `parts.py` the pieces
+they share, `band.py` the girls (`Girl` holds the body, so a new one is mostly hair,
+clothes and a pose) and `cast.py` everybody else. The light model (`-lo`) stands on the shelf, and the detailed one (`-hi`)
 is only downloaded when somebody picks the figure up. To change one or add one:
 
 ```sh
 pip install numpy numba scipy scikit-image fast-simplification
 cd assets/theo/figures && python cast.py serrana     # no name does them all
+FAST=1 python cast.py serrana                        # a rough one, in /tmp, to look at
 NODE_PATH=$(npm root -g) node portraits.cjs          # with the dev server running
 ```
 
 A new figure also needs its name in `LIST` in `portraits.cjs`, in the same order
-as `FIGURES`. The portraits are what the box art and the shelf page are made of.
+as `FIGURES`. If the grid grows, change `PORTRAITS` in `figures.js` and
+`background-size` on `.piece i` in `theo.astro` too. The portraits are what the box art and the shelf page are made of.
 
 Music, the room and Theo have a volume each. A new noise belongs to the room unless
 its name is in `HIS` in `sound.js`.

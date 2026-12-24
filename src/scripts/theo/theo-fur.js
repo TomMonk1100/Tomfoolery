@@ -40,6 +40,8 @@ export function coat(ramp, shells) {
     uTouch: { value: Array.from({ length: TOUCHES }, () => new T.Vector4(0, -9, 0, 0)) },
     uPush: { value: Array.from({ length: TOUCHES }, () => new T.Vector3()) },
     uRim: { value: new T.Color(1, 0.8, 0.5) }, uSun: { value: new T.Vector3(0, 1, 0) }, uRimAmt: { value: 1 },
+    /** How shut each eye is, his left first. */
+    uShut: { value: new T.Vector2() },
   };
   const make = (shell) => {
     const m = new T.MeshToonMaterial({ gradientMap: ramp, color: 0xffffff });
@@ -47,11 +49,12 @@ export function coat(ramp, shells) {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute float aFur; attribute vec3 aComb; attribute float aTint;
+        attribute float aFur; attribute vec3 aComb; attribute float aTint; attribute vec2 aLid; uniform vec2 uShut;
         uniform float uShells, uTime, uPuff; uniform vec4 uTouch[${TOUCHES}]; uniform vec3 uPush[${TOUCHES}];
         varying float vH, vTint, vFur; varying vec3 vB, vBN, vW, vT;`)
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>
-        vB = position; vBN = normal; vTint = aTint; vFur = aFur;
+        vB = position; vBN = normal; vTint = aTint;
+        float shut = position.x > 0.0 ? uShut.x : uShut.y, lid = aLid.x * smoothstep(0.85, 1.15, shut * 1.5 + aLid.y * 0.5 + 0.15), long_ = max(aFur, lid * 0.03); vFur = long_;
         vT = normalize((bindMatrixInverse * skinMatrix * bindMatrix * vec4(aComb + normal * 0.35, 0.0)).xyz); vT = normalize(mat3(modelMatrix) * vT);
         ${shell ? `vH = (float(gl_InstanceID) + 1.0) / uShells;` : 'vH = 0.0;'}
         ${shell ? `{
@@ -66,7 +69,7 @@ export function coat(ramp, shells) {
           vec3 k = position * 34.0; bend += 0.3 * vec3(sin(k.y * 1.3 + sin(k.z)), sin(k.z * 1.1 + sin(k.x * 1.2)) * 0.6, sin(k.x * 1.2 + sin(k.y * 0.9)));
           vec3 dir = normalize(n0 + bend * vH * 0.95);
           vT = normalize(mat3(modelMatrix) * (dir + bend * 0.6));
-          transformed += dir * aFur * uPuff * vH * (0.9 + 0.16 * sin(k.x * 0.8 + 1.7 * sin(k.y * 0.7 + k.z * 0.5))) * (1.0 - 0.6 * clamp(flat_, 0.0, 1.0));
+          transformed += dir * long_ * uPuff * vH * (0.9 + 0.16 * sin(k.x * 0.8 + 1.7 * sin(k.y * 0.7 + k.z * 0.5))) * (1.0 - 0.6 * clamp(flat_, 0.0, 1.0));
         }` : ''}
         vW = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -77,7 +80,7 @@ export function coat(ramp, shells) {
         vec3 an = abs(vBN);
         vec2 huv = an.x > an.y && an.x > an.z ? vB.zy : an.y > an.z ? vB.xz : vB.xy;
         vec4 hr = texture2D(uHair, huv * 1.9);
-        ${shell ? `if (vFur < 0.004) discard;
+        ${shell ? `if (vFur < 0.0015) discard;
         float cover = smoothstep(vH - 0.08, vH + 0.08, hr.r * 1.12 - 0.04);
         if (cover < 0.12) discard;` : ''}
         // Black, but the brown and plum kind that shows up in the sun.
@@ -90,6 +93,8 @@ export function coat(ramp, shells) {
         .replace('#include <opaque_fragment>', `
         vec3 vv = normalize(cameraPosition - vW), nn = inverseTransformDirection(normal, viewMatrix);
         float fr = pow(1.0 - clamp(dot(nn, vv), 0.0, 1.0), 3.0) * (0.8 + 0.2 * hr.g);
+        // The nape sits in the shade of his head, so no sun catches its edge.
+        fr *= 1.0 - 0.85 * smoothstep(0.17, 0.05, abs(dot(vB - vec3(0.0, 0.585, 0.33), vec3(0.0, 0.822, 0.57)) - 0.07));
         float back = 0.35 + 0.65 * clamp(dot(nn, uSun) * 0.6 + 0.5, 0.0, 1.0);
         outgoingLight += uRim * uRimAmt * fr * back * ${shell ? '(0.3 + 0.4 * vH)' : '0.2'};
         // Every hair is a tiny cylinder, so light runs across the coat in bands (Kajiya and Kay):

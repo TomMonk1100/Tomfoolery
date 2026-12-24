@@ -20,6 +20,7 @@ const ell = (bone, c, r) => ({ bone, d: (x, y, z) => { const a = (x - c[0]) / r[
 const cap = (bone, a, b, ra, rb) => { const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], n = v[0] ** 2 + v[1] ** 2 + v[2] ** 2; return { bone, d: (x, y, z) => { const px = x - a[0], py = y - a[1], pz = z - a[2]; const t = Math.max(0, Math.min(1, (px * v[0] + py * v[1] + pz * v[2]) / n)); return Math.hypot(px - v[0] * t, py - v[1] * t, pz - v[2] * t) - (ra + (rb - ra) * t); } }; };
 const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; };
 
+const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const both = (f) => [f(1, 'L'), f(-1, 'R')].flat();
 const body = [
   ell('hips', [0, 0.45, -0.31], [0.235, 0.235, 0.25]),
@@ -88,23 +89,54 @@ function skin(f, lo, hi, h) {
 const FUR = { hips: 0.075, mid: 0.075, chest: 0.08, neck: 0.06, head: 0.05, earL: 0.022, earR: 0.022, arm: 0.036, paw: 0.02, ha: 0.066, shin: 0.036 };
 const furOf = (b) => (b[0] === 't' ? 0.066 : FUR[b] ?? FUR[b.replace(/[FH]?[LR]$/, '')]);
 
+/** Where the collar sits: the middle of the neck, the way the neck points, and half the strap's width. */
+const COLLAR = { at: [0, 0.585, 0.33], up: [0, 0.822, 0.57], half: 0.027 };
+const alongNeck = (p) => (p[0] - COLLAR.at[0]) * COLLAR.up[0] + (p[1] - COLLAR.at[1]) * COLLAR.up[1] + (p[2] - COLLAR.at[2]) * COLLAR.up[2];
+/** Which bones pull on a point, and how hard. The skin and the collar share this, so they move as one. */
+function pull(near, soft) {
+  const by = new Map();
+  for (const q of near) { const w = Math.exp(-(q.d - near[0].d) / soft); if (w < 0.01) break; by.set(q.b, (by.get(q.b) ?? 0) + w); }
+  const w4 = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4), s = w4.reduce((a, b) => a + b[1], 0);
+  return [0, 1, 2, 3].map((i) => [w4[i]?.[0] ?? 0, (w4[i]?.[1] ?? 0) / s]);
+}
+const nearest = (prims, p) => prims.map((q) => ({ b: BONES.indexOf(q.bone), n: q.bone, d: q.d(...p) })).sort((a, b) => a.d - b.d);
+
+/** A strap cut to fit: laid on the skin all the way round, and skinned with the same bones, so it can't slide through him. */
+export function buildCollar() {
+  const N = 72, f = field(body, 0.09), up = new T.Vector3(...COLLAR.up).normalize(), front = new T.Vector3(1, 0, 0).cross(up).normalize(), side = new T.Vector3(1, 0, 0), c = new T.Vector3(...COLLAR.at), d = new T.Vector3(), p = new T.Vector3();
+  const radius = (h, a) => { d.copy(front).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); let r = 0.05; for (let i = 0; i < 40; i++) { p.copy(c).addScaledVector(up, h).addScaledVector(d, r); const v = f(p.x, p.y, p.z); if (Math.abs(v) < 5e-4) break; r -= v * 0.8; } return r; };
+  // Round the strap: out from the skin, and up from its middle. Corners are softened.
+  const H = COLLAR.half, prof = [[0.002, -H], [0.011, -H], [0.0175, -H * 0.75], [0.0205, 0], [0.0175, H * 0.75], [0.011, H], [0.002, H]], pos = [], uv = [], si = [], sw = [], idx = [];
+  let mid = null;
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2, r = (radius(-H, a) + radius(0, a) + radius(H, a)) / 3, tilt = (radius(H, a) - radius(-H, a)) / (2 * H);
+    prof.forEach(([o, h], j) => {
+      radius(0, a); p.copy(c).addScaledVector(up, h).addScaledVector(d, r + tilt * h + o); pos.push(p.x, p.y, p.z); uv.push((i / N) * 22, j / (prof.length - 1));
+      for (const [b, w] of pull(nearest(body, [p.x, p.y, p.z]), 0.055)) { si.push(b); sw.push(w); }
+      if (!i && j === 3) mid = p.clone();
+      if (i < N && j < prof.length - 1) { const q = i * prof.length + j, n = q + prof.length; idx.push(q, n, q + 1, q + 1, n, n + 1); }
+    });
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); g.setIndex(idx); g.computeVertexNormals();
+  g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.6, 0), 3);
+  return { geo: g, front: mid, pull: pull(nearest(body, mid.toArray()), 0.055), out: front };
+}
+
 export const FACE = { eye: [0.142, 0.012, 0.238], nose: [0, -0.052, 0.298] };
 
 export function buildTheo(detail = 1) {
-  const pos = [], nor = [], idx = [], si = [], sw = [], fur = [], comb = [], tint = [];
+  const pos = [], nor = [], idx = [], si = [], sw = [], fur = [], comb = [], tint = [], lid = [];
   const add = (prims, m, soft, off, extra) => {
     const base = pos.length / 3;
     for (let i = 0; i < m.pos.length; i += 3) {
       const p = [m.pos[i], m.pos[i + 1], m.pos[i + 2]], n = [m.nor[i], m.nor[i + 1], m.nor[i + 2]];
-      const near = prims.map((q) => ({ b: BONES.indexOf(q.bone), n: q.bone, d: q.d(...p) })).sort((a, b) => a.d - b.d);
-      const by = new Map();
+      const near = nearest(prims, p);
       let fl = 0, tot = 0;
-      for (const q of near) { const w = Math.exp(-(q.d - near[0].d) / soft); if (w < 0.01) break; by.set(q.b, (by.get(q.b) ?? 0) + w); fl += w * furOf(q.n); tot += w; }
-      const w4 = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4), s = w4.reduce((a, b) => a + b[1], 0);
-      for (let q = 0; q < 4; q++) { si.push(w4[q]?.[0] ?? 0); sw.push((w4[q]?.[1] ?? 0) / s); }
+      for (const q of near) { const w = Math.exp(-(q.d - near[0].d) / soft); if (w < 0.01) break; fl += w * furOf(q.n); tot += w; }
+      for (const [b, w] of pull(near, soft)) { si.push(b); sw.push(w); }
       pos.push(p[0] + off[0], p[1] + off[1], p[2] + off[2]); nor.push(...n);
       const e = extra(p, n, near[0].n);
-      fur.push((fl / tot) * (e.fur ?? 1)); tint.push(e.tint ?? 0); comb.push(...e.comb);
+      fur.push((fl / tot) * (e.fur ?? 1)); tint.push(e.tint ?? 0); comb.push(...e.comb); lid.push(...(e.lid ?? [0, 0]));
     }
     for (const q of m.idx) idx.push(q + base);
   };
@@ -114,7 +146,9 @@ export function buildTheo(detail = 1) {
     // Toe beans.
     // A bib, breeches and a soft stomach.
     const bib = b === 'neck' || b === 'chest' ? Math.max(0, n[2]) * Math.max(0, 1 - Math.abs(p[1] - 0.52) / 0.24) : 0, seat = b.startsWith('ha') ? Math.max(0, -n[2]) : 0, under = b === 'mid' ? Math.max(0, -n[1]) : 0, wisp = b[0] === 't' && b[1] >= '0' && b[1] <= '9' ? +b[1] * 0.035 : 0;
-    return { comb: leg ? [0, -0.8, 0.1] : bib > 0.1 ? [p[0] * 0.8, -0.95, 0.12] : [0, -0.25, -0.9], fur: leg && n[1] < -0.6 && p[1] < 0.05 ? 0.1 : 1 + bib * 0.75 + seat * 0.35 + under * 0.3 + wisp, tint: leg && n[1] < -0.75 && p[1] < 0.02 ? 1 : 0 };
+    // Flat under the collar, and lying over its edges.
+    const along = alongNeck(p), strap = b === 'neck' || b === 'chest' || b === 'mid' ? Math.max(smooth(0.024, 0.12, along), smooth(-0.026, -0.058, along), smooth(0.3, 0.42, Math.hypot(p[0], p[1] - 0.6, p[2] - 0.33))) : 1, bell = 0.3 + 0.7 * smooth(0.05, 0.13, Math.hypot(p[0], p[1] - 0.435, p[2] - 0.46));
+    return { comb: leg ? [0, -0.8, 0.1] : bib > 0.1 ? [p[0] * 0.8, -0.95, 0.12] : [0, -0.25, -0.9], fur: leg && n[1] < -0.6 && p[1] < 0.05 ? 0.1 : (1 + bib * 0.75 + seat * 0.35 + under * 0.3 + wisp) * strap * bell, tint: leg && n[1] < -0.75 && p[1] < 0.02 ? 1 : 0 };
   });
   const headAll = [...skull, ...ears], sk = field(skull, 0.075);
   const hf = (x, y, z) => smin(sk(x, y, z), Math.min(ears[0].d(x, y, z), ears[1].d(x, y, z)), 0.045);
@@ -122,19 +156,21 @@ export function buildTheo(detail = 1) {
   add(headAll, hm, 0.03, H, (p, n, b) => {
     const eye = Math.min(Math.hypot(p[0] - FACE.eye[0], p[1] - FACE.eye[1], (p[2] - FACE.eye[2]) * 0.6), Math.hypot(p[0] + FACE.eye[0], p[1] - FACE.eye[1], (p[2] - FACE.eye[2]) * 0.6));
     const nose = Math.hypot(p[0], p[1] - FACE.nose[1], p[2] - FACE.nose[2]), mouth = Math.hypot(p[0], (p[1] + 0.145) * 0.85, p[2] - 0.27);
-    const s = (a, b2, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b2 - a))); return t * t * (3 - 2 * t); };
-    const face = s(0.08, 0.17, eye) * s(0.03, 0.14, nose) * (0.12 + 0.88 * s(0.055, 0.17, mouth));
+    const s = smooth;
+    const face = s(0.08, 0.17, eye) * Math.max(0.15 * s(0.028, 0.05, nose), s(0.03, 0.14, nose) * (0.12 + 0.88 * s(0.055, 0.17, mouth)));
     const inner = n[2] > 0.1 && p[1] > 0.2 && Math.min(ears[0].in(p), ears[1].in(p)) < 0.028 ? 1 : 0;
     const out = [p[0], p[1] + 0.03, (p[2] - 0.32) * 0.7], l = Math.hypot(...out) || 1;
     // Cheeks: longest low on the sides, combed out and down.
     const cheek = s(0.17, 0.33, Math.abs(p[0])) * s(0.12, -0.08, p[1]) * s(0.22, 0.02, p[2]), side = Math.sign(p[0]);
     // Ear fluff grows from the inner edge, across the opening.
     if (inner) return { fur: 0.35 + 1.5 * s(0.4, 0.2, p[1]) * s(0.24, 0.17, Math.abs(p[0])), tint: 1, comb: [side * 0.7, 0.7, 0.25] };
-    return { fur: face * (1 + cheek * 0.95), tint: 0, comb: b.startsWith('ear') ? [0, 0.8, 0] : out.map((v, i) => (v / l) * 0.9 * (1 - cheek) + [side * 0.75, -0.8, -0.15][i] * cheek) };
+    // Eyelids: fur that only grows in as an eye shuts. How much, and how far down the eye it is.
+    const lid = [s(0.125, 0.085, eye), (p[1] - FACE.eye[1]) / 0.1];
+    return { fur: face * (1 + cheek * 0.95), tint: 0, lid, comb: b.startsWith('ear') ? [0, 0.8, 0] : out.map((v, i) => (v / l) * 0.9 * (1 - cheek) + [side * 0.75, -0.8, -0.15][i] * cheek) };
   });
   const g = new T.BufferGeometry();
   const f = (n, a, s) => g.setAttribute(n, new T.Float32BufferAttribute(a, s));
-  f('position', pos, 3); f('normal', nor, 3); f('skinWeight', sw, 4); f('aFur', fur, 1); f('aComb', comb, 3); f('aTint', tint, 1);
+  f('position', pos, 3); f('normal', nor, 3); f('skinWeight', sw, 4); f('aFur', fur, 1); f('aComb', comb, 3); f('aTint', tint, 1); f('aLid', lid, 2);
   g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4));
   g.setIndex(idx);
   g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.6, 0), 3);

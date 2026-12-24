@@ -70,7 +70,9 @@ def cut(a, *bs, k=0.0):
     return S(f, a.lo, a.hi)
 
 
-def both(a, b, k=0.0): return S(lambda p: -smin(-a.f(p), -b.f(p), k), np.maximum(a.lo, b.lo), np.minimum(a.hi, b.hi))
+def both(a, b, *more, k=0.0):
+    if more: b = both(b, *more, k=k)
+    return S(lambda p: -smin(-a.f(p), -b.f(p), k), np.maximum(a.lo, b.lo), np.minimum(a.hi, b.hi))
 def half(n, d):
     """Everything on the side away from n."""
     n = unit(n).astype(F); return S(lambda p: p @ n - F(d), [-9] * 3, [9] * 3)
@@ -223,7 +225,9 @@ def split(p, f, L):
 
 def mesh(s, h, tris, L):
     """Fine skin first, then thinned to `tris`, then laid back on the true surface."""
-    pad = h * 3; V = field(s, s.lo - pad, s.hi + pad, h); p, f, _, _ = marching_cubes(V, 0, spacing=(h,) * 3, gradient_direction='ascent'); p = (p + s.lo - pad).astype(F)
+    pad = h * 3; V = field(s, s.lo - pad, s.hi + pad, h)
+    if V.min() >= 0: return None
+    p, f, _, _ = marching_cubes(V, 0, spacing=(h,) * 3, gradient_direction='ascent'); p = (p + s.lo - pad).astype(F)
     if len(f) > tris: p, f = fast_simplification.simplify(p, f.astype(np.int32), target_count=int(tris), agg=3)
     p, f = split(p, f, L); p = p.astype(F)
     for _ in range(2): p = p - grad(s, p) * np.clip(s.f(p), -h, h)[:, None]
@@ -236,7 +240,7 @@ class Figure:
     def __init__(s, name): s.name, s.parts = name, []
 
     def add(s, shape, color, mat='vinyl', h=.005, hi=6000, lo=400, paint=None, uv=None, frame=None):
-        """`color` is 0xrrggbb. `paint(p, n)` gives a multiplier or colour per point. `uv(p, n)` maps a texture. `frame` is (rotation, place)."""
+        """`color` is 0xrrggbb. `paint(p, n)` gives a multiplier or colour per point. `uv(p, n)` maps a texture. `frame` is (rotation, place) or (rotation, place, size)."""
         s.parts.append(dict(s=shape, c=color, m=mat, h=h, hi=hi, lo=lo, paint=paint, uv=uv, frame=frame)); return s
 
 
@@ -247,16 +251,20 @@ def bake(fig, level):
     """Mesh every part, then find the light in the corners of the whole thing."""
     out = []
     for q in fig.parts:
-        p, f, n = mesh(q['s'], q['h'] * (1 if level == 'hi' else 1.8), q[level], .032 if level == 'hi' else .075); c = np.tile(lin(q['c']), (len(p), 1))
+        m = mesh(q['s'], q['h'] * (1 if level == 'hi' else 1.8), q[level], .032 if level == 'hi' else .075)
+        if m is None:
+            if level == 'hi': print(f"{fig.name}: a part (#{q['c']:06x}, {q['m']}) is empty or too thin to cast")
+            continue
+        p, f, n = m; c = np.tile(lin(q['c']), (len(p), 1))
         if q['paint']: c = np.clip(q['paint'](p, n, c), 0, 1)
         t = q['uv'](p, n) if q['uv'] else None
-        if q['frame']: R, o = q['frame']; p, n = p @ R.T.astype(F) + np.array(o, F), n @ R.T.astype(F)
+        if q['frame']: R, o, k = (*q['frame'], 1)[:3]; p, n = p @ R.T.astype(F) * F(k) + np.array(o, F), n @ R.T.astype(F)
         if t is not None:
             # A pattern that goes all the way round needs a seam where it meets itself.
             u = t[f][:, :, 0]; bad = u.max(1) - u.min(1) > .5; low = np.unique(f[bad][u[bad] < .5]); new = {a: len(p) + i for i, a in enumerate(low)}
             if len(low): fb = f[bad]; f = f.copy(); f[bad] = np.array([[new[a] if t[a, 0] < .5 else a for a in r] for r in fb]); p, n, c, t = np.vstack([p, p[low]]), np.vstack([n, n[low]]), np.vstack([c, c[low]]), np.vstack([t, t[low] + [1, 0]])
         out.append(dict(p=p.astype(F), n=n.astype(F), f=f, c=c, m=q['m'], uv=t))
-    shapes = [q['s'] if not q['frame'] else q['s'].at(*q['frame'][1], r=q['frame'][0]) for q in fig.parts]
+    shapes = [q['s'] if not q['frame'] else q['s'].at(*q['frame'][1], r=q['frame'][0], k=(*q['frame'], 1)[2]) for q in fig.parts]
     lo, hi = np.min([a.lo for a in shapes], 0) - .1, np.max([a.hi for a in shapes], 0) + .1; h = max(hi - lo) / 90
     n = np.ceil((hi - lo) / h).astype(int) + 1; g = np.stack(np.meshgrid(*[lo[i] + np.arange(n[i]) * h for i in range(3)], indexing='ij'), -1).reshape(-1, 3).astype(F)
     D = np.full(len(g), 9, F)

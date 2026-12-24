@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { FACES, paintFace } from './faces.js';
 import { canvas } from './paint.js';
+import { seeded } from './util.js';
 
 /** Softboxes, a warm floor and a window: what a shiny thing needs around it to look shiny. */
 export function studio(gl) {
@@ -25,14 +26,14 @@ const CLOTH = {
   stripe: () => { const t = tile(8, 64, (x, w, h) => { x.fillStyle = '#f7efe0'; x.fillRect(0, 0, w, h); x.fillStyle = '#4c3a86'; x.fillRect(0, 0, w, h / 2); }); t.repeat.set(1, 14); return t; },
   sock: () => { const t = tile(8, 64, (x, w, h) => { x.fillStyle = '#faf0de'; x.fillRect(0, 0, w, h); x.fillStyle = '#e8553f'; x.fillRect(0, 0, w, h / 2); }); t.repeat.set(1, 14); return t; },
   quilt: () => tile(512, 512, (x, w) => { const n = 8, s = w / n, c = ['#2f8f8a', '#f0b04a', '#e8705a', '#f7ecd6', '#6a5aa8']; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const k = (i * 2 + j * 3) % 5; x.fillStyle = c[k]; x.fillRect(i * s, j * s, s + 1, s + 1); x.fillStyle = k === 3 ? 'rgba(232,112,90,.75)' : 'rgba(255,246,226,.6)'; if ((i + j) % 2) for (let a = 0; a < 9; a++) { x.beginPath(); x.arc((i + 0.2 + (a % 3) * 0.3) * s, (j + 0.2 + Math.floor(a / 3) * 0.3) * s, 3.2, 0, 7); x.fill(); } x.strokeStyle = 'rgba(255,250,235,.85)'; x.lineWidth = 1.6; x.setLineDash([5, 4]); x.strokeRect((i + 0.07) * s, (j + 0.07) * s, s * 0.86, s * 0.86); } }),
-  denim: () => { const t = tile(128, 128, (x, w, h) => { x.fillStyle = '#3f6394'; x.fillRect(0, 0, w, h); for (let i = 0; i < 1500; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.16)' : 'rgba(10,16,40,.2)'; x.fillRect((i * 37) % w, (i * 71) % h, 2, 5); } }); t.repeat.set(6, 4); return t; },
+  denim: () => { const t = tile(128, 128, (x, w, h) => { x.fillStyle = '#3f6394'; x.fillRect(0, 0, w, h); const r = seeded(7); for (let i = 0; i < 2600; i++) { x.fillStyle = i % 2 ? 'rgba(255,255,255,.10)' : 'rgba(10,16,40,.13)'; x.fillRect(Math.floor(r() * w), Math.floor(r() * h), 1, 3 + r() * 6); } }); t.repeat.set(6, 4); return t; },
   check: () => { const t = tile(64, 64, (x, w, h) => { x.fillStyle = '#f7efe0'; x.fillRect(0, 0, w, h); x.fillStyle = '#1d1922'; x.fillRect(0, 0, w / 2, h / 2); x.fillRect(w / 2, h / 2, w / 2, h / 2); }); t.repeat.set(18, 8); return t; },
 };
 /** roughness, clearcoat, metalness, and how much light seems to pass through. */
 const STUFF = {
-  skin: { roughness: 0.5, clearcoat: 0.12, clearcoatRoughness: 0.5, soft: 0.5 }, face: { roughness: 0.46, clearcoat: 0.15, clearcoatRoughness: 0.45, soft: 0.5 }, hair: { roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.32, soft: 0.35 },
+  skin: { roughness: 0.62, clearcoat: 0.05, clearcoatRoughness: 0.6, soft: 0.42 }, face: { roughness: 0.6, clearcoat: 0.05, clearcoatRoughness: 0.6, soft: 0.42 }, hair: { roughness: 0.56, clearcoat: 0.12, clearcoatRoughness: 0.5, soft: 0.28 },
   vinyl: { roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.3, soft: 0.2 }, gloss: { roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.04 }, ceramic: { roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.12 }, leather: { roughness: 0.38, clearcoat: 0.45, clearcoatRoughness: 0.3 },
-  cloth: { roughness: 0.82 }, rubber: { roughness: 0.62 }, metal: { roughness: 0.24, metalness: 1 }, gold: { roughness: 0.2, metalness: 1, clearcoat: 0.4 }, glow: { roughness: 0.55, clearcoat: 0.1, clearcoatRoughness: 0.5, soft: 0.8 }, wood: { roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.25 }, toy: { roughness: 0.45, soft: 0.2 },
+  cloth: { roughness: 0.82 }, satin: { roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.4 }, rubber: { roughness: 0.62 }, metal: { roughness: 0.24, metalness: 1 }, gold: { roughness: 0.2, metalness: 1, clearcoat: 0.4 }, glow: { roughness: 0.55, clearcoat: 0.1, clearcoatRoughness: 0.5, soft: 0.8 }, wood: { roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.25 }, toy: { roughness: 0.45, soft: 0.2 },
   ...Object.fromEntries(Object.keys(CLOTH).map((k) => [k, { roughness: 0.8, cloth: k }])),
 };
 
@@ -47,8 +48,8 @@ export function makeVinyl(gl) {
     m.onBeforeCompile = (s) => {
       s.uniforms.uGlow = glow; s.uniforms.uDim = dim; if (m.userData.face) { s.uniforms.uFace = m.userData.face; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvF = uv;'); }
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uDim; ${m.userData.face ? 'uniform sampler2D uFace; varying vec2 vF;' : ''}`)
-        .replace('#include <color_fragment>', `float nook = vColor.a; diffuseColor.rgb *= vColor.rgb; ${m.userData.face ? 'diffuseColor.rgb *= texture2D(uFace, vF).rgb; vec2 ey = (vec2(abs(vF.x - 0.5), vF.y) - vec2(0.18, 0.496)) / vec2(0.088, 0.115); float wet = 1.0 - smoothstep(0.75, 1.0, length(ey));' : ''}`)
-        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${m.userData.face ? 'roughnessFactor = mix(roughnessFactor, 0.12, wet);' : ''}`)
+        .replace('#include <color_fragment>', `float nook = vColor.a; diffuseColor.rgb *= vColor.rgb; ${m.userData.face ? 'diffuseColor.rgb *= texture2D(uFace, vF).rgb; vec2 ey = (vec2(abs(vF.x - 0.5), vF.y) - vec2(0.18, 0.517)) / vec2(0.084, 0.109); float wet = 1.0 - smoothstep(0.75, 1.0, length(ey));' : ''}`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${m.userData.face ? 'roughnessFactor = mix(roughnessFactor, 0.28, wet);' : ''}`)
         .replace('#include <aomap_fragment>', `
           reflectedLight.indirectDiffuse *= nook * uDim; reflectedLight.directDiffuse *= mix(0.45, 1.0, nook); reflectedLight.indirectSpecular *= smoothstep(0.1, 0.8, nook) * uDim; reflectedLight.directSpecular *= smoothstep(0.0, 0.7, nook);
           #ifdef USE_CLEARCOAT

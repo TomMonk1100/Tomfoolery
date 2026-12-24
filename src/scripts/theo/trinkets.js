@@ -10,14 +10,17 @@ const V = (...a) => new T.Vector3(...a), { back } = ROOM, PAD = 0.846;
 /** Whose shelf is where: x, height, z and which way they face, by number. */
 const SPOTS = {
   sill: (i) => [-1.12 + i * 0.262, 1.2, back + 0.21, 0.05 - i * 0.02],
-  shelf: (i) => [2.14 + i * 0.262, 2.655, back + (i % 2 ? 0.24 : 0.2), -0.12 - i * 0.02],
-  ledge: (i) => [2.62 + i * 0.36, 3.222, back + 0.17, -0.2],
+  shelf: (i) => [2.05 + i * 0.268, 2.655, back + (i % 2 ? 0.23 : 0.19), -0.1 - i * 0.025],
+  ledge: (i) => [2.5 + i * 0.345, 3.222, back + 0.17, -0.2],
   table: (i) => [[-2.86, 0.98, 0.8, 0.5], [-2.72, 0.98, -0.42, 0.55]][i],
   crate: () => [-2.05, 0.6, back + 1.46, 0.3],
+  chair: () => [3.3, 1.74, -1.5, -0.5],
+  thread: () => [-0.98, 2.42, back + 0.3, 0.25],
+  jungle: () => [-2.79, 0.462, -1.6, 0.35],
   clock: () => [1.93, 3.79, back + 0.08, -0.1],
 };
-/** Where the boxes sit: four along the bottom, the rest on top of them. */
-const PILE = [[0.36, 0, 0.62], [0.54, 0, 0.6], [0.72, 0, 0.62], [0.9, 0, 0.6], [0.45, 1, 0.61], [0.63, 1, 0.61], [0.81, 1, 0.61]];
+/** Where the boxes sit: x, which layer, and how far from the wall. A row at the back, four on top of it, four in front. */
+const PILE = [...[0, 1, 2, 3, 4].map((i) => [0.2 + i * 0.178, 0, i % 2 ? 0.44 : 0.46]), ...[0, 1, 2, 3].map((i) => [0.29 + i * 0.178, 1, i % 2 ? 0.46 : 0.45]), ...[0, 1, 2, 3].map((i) => [0.28 + i * 0.182, 0, i % 2 ? 0.67 : 0.65])];
 
 export function makeTrinkets(room, sound, vinyl) {
   const g = room.group, loader = new T.ImageLoader(), clear = new T.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.32, roughness: 0.06, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.9, depthWrite: false });
@@ -38,6 +41,7 @@ export function makeTrinkets(room, sound, vinyl) {
   }
   function build(f) {
     const o = new T.Group(), body = new T.Group(); o.add(body); f.tall ??= TALL; f.h = 1; f.w = 0.8; g.add(o); f.home = SPOTS[f.at[0]](f.at[1]); f.o = o; f.body = body; f.hop = 0; f.state = 'home'; body.scale.setScalar(f.tall);
+    if (f.at[0] === 'thread') { f.thread = room.cyl(0.003, 0.003, 1, room.mat(0xe9dcc0), 0, f.tall * 0.62 + 0.5, 0.0, { to: o, cast: false }); }
     if (f.drawing) stand(f, body); else vinyl.load(f.id, 'lo').then((m) => { f.lo = m; body.add(m); const b = new T.Box3().setFromObject(m, true), k = o.scale.x * f.tall; f.h = (b.max.y - b.min.y) / k; f.w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / k; f.h = Math.min(1.12, f.h); }).catch(() => { /* one fewer figure */ });
     return f;
   }
@@ -53,7 +57,7 @@ export function makeTrinkets(room, sound, vinyl) {
   /** Take one from the bottom and the ones on top come down. */
   function stack(now) { pile.filter((b) => !b.gone).forEach((b, i) => { const [x, y, z] = PILE[i]; b.at.set(x, PAD + y * (BOX.h + 0.004), back + z); if (now) b.o.position.copy(b.at); }); }
   makeCartons(room, vinyl.env).then((carton) => {
-    const l = left(), order = ['light', 'band', 'odds', 'light', 'band', 'light', 'odds']; for (const s of order) { if (pile.filter((b) => b.series === s).length >= l.filter((f) => f.series === s).length) continue; const c = carton(s), i = pile.length; c.o.rotation.y = Math.sin(i * 2.7) * 0.14 - 0.06; g.add(c.o); pile.push({ ...c, series: s, at: V(), yaw: c.o.rotation.y, v: 0 }); } stack(true);
+    const l = left(), order = ['light', 'band', 'off', 'odds', 'light', 'off', 'band', 'light', 'off', 'odds', 'light', 'off', 'light']; for (const s of order) { if (pile.filter((b) => b.series === s).length >= l.filter((f) => f.series === s).length) continue; const c = carton(s), i = pile.length; c.o.rotation.y = Math.sin(i * 2.7) * 0.14 - 0.06; g.add(c.o); pile.push({ ...c, series: s, at: V(), yaw: c.o.rotation.y, v: 0 }); } stack(true);
   }).catch(() => { /* no boxes, then */ });
 
   // ---- scraps of paper that fly out
@@ -63,7 +67,8 @@ export function makeTrinkets(room, sound, vinyl) {
 
   // ---- in your hand
   let held = null, opening = null, turn = 0, tilt = 0, spin = 0, idle = 0; const hand = V(), face = new T.Quaternion(), off = new T.Quaternion();
-  const reach = (cam) => { const h = 2 * Math.tan((cam.fov * Math.PI) / 360) * 2.1; return { size: Math.min(h * 0.46, h * cam.aspect * 0.66), at: cam.localToWorld(hand.set(0, h * (cam.aspect < 1 ? 0.075 : 0.03), -2.1)) }; };
+  let arm = 2.1; // how far away you hold it: closer when he puts his face in the way
+  const reach = (cam) => { const h = 2 * Math.tan((cam.fov * Math.PI) / 360) * arm; return { size: Math.min(h * 0.46, h * cam.aspect * 0.66), at: cam.localToWorld(hand.set(0, h * (cam.aspect < 1 ? 0.075 : 0.03), -arm)) }; };
   const me = {
     all: figs, get held() { return held; }, get opening() { return opening; }, get left() { return left().length; },
     /** What a ray from the hand meets first. */
@@ -95,8 +100,8 @@ export function makeTrinkets(room, sound, vinyl) {
   };
   function finish() { const { f, b } = opening; opening = null; if (!open.includes(f.id)) { open.push(f.id); save(); } b.o.visible = false; f.o.visible = true; f.state = 'held'; held = f; }
 
-  function update(dt, t, cam, night) {
-    idle += dt; for (const f of figs) if (f.near?.isObject3D) { const on = f.o.scale.x > 1.3; f.near.visible = on; if (f.lo) f.lo.visible = !on; }
+  function update(dt, t, cam, night, cat = 9) {
+    idle += dt; arm = lerp(arm, clamp(cat - 0.85, 0.7, 2.1), held || opening ? ease(9, dt) : 1); for (const f of figs) if (f.near?.isObject3D) { const on = f === held || f === opening?.f || f.o.scale.x > 1.3; f.near.visible = on; if (f.lo) f.lo.visible = !on; }
     for (const b of pile) if (!b.gone) { const p = b.o.position, d = p.distanceTo(b.at); if (d > 0.001) { b.v += 6 * dt; const s = Math.min(1, (b.v * dt) / d); p.lerp(b.at, s); if (s === 1) { b.v = 0; sound.play('card', 0.5); } } }
     if (opening) {
       // Up to your eye, a good shake, then the lid.
@@ -112,6 +117,7 @@ export function makeTrinkets(room, sound, vinyl) {
     }
     if (held) { const f = held, r = reach(cam); f.k = Math.min(1, (f.k ?? 1) + dt * 2.6); const k = 1 - (1 - f.k) ** 3; pose(f, r, cam); if (k < 1) { const to = f.o.position.clone(), qq = f.o.quaternion.clone(); f.o.position.lerpVectors(f.from, to, k); f.o.quaternion.slerpQuaternions(f.fromQ, qq, k); } f.o.scale.setScalar(lerp(1, size(r, f), k)); }
     for (const f of figs) {
+      if (f.thread) { f.thread.visible = f.state === 'home'; if (f.state === 'home') f.o.rotation.y = f.home[3] + Math.sin(t * 0.5) * 0.3; }
       if (f.state === 'going') { f.k = Math.min(1, f.k + dt * 2.4); const k = f.k * f.k * (3 - 2 * f.k); f.o.position.lerpVectors(f.from, hand.set(...f.home), k); f.o.position.y += Math.sin(k * Math.PI) * 0.12; f.o.quaternion.slerpQuaternions(f.fromQ, q.setFromEuler(e.set(0, f.home[3], 0)), k); f.o.scale.setScalar(lerp(f.fromS, 1, k)); if (f.k >= 1) { settle(f); f.hop = 1; sound.play('clack', 0.5); } }
       else if (f.state === 'falling') {
         const p = f.o.position; f.v.y -= 9 * dt; p.addScaledVector(f.v, dt); f.o.rotation.x += f.w.x * dt; f.o.rotation.y += f.w.y * dt; f.o.rotation.z += f.w.z * dt; const low = (p.z < back + 0.98 && Math.abs(p.x + 0.35) < 1.85 ? PAD : 0.02) + 0.07;
