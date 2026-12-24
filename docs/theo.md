@@ -15,6 +15,7 @@ out of the sitemap, the search and the road signs.
 | `theo-shape.js` | His body, melted together from soft shapes at load, and which bone moves what |
 | `theo-fur.js` | The coat: shells of hair that bend where a hand goes |
 | `theo-rig.js` | Poses as lists of numbers on springs, then walking, breathing and looking on top |
+| `sway.js` | His tail and ears lagging behind the rest of him, and swinging past |
 | `theo-mind.js` | What he does, as small scripts that can interrupt each other |
 | `brain.js`, `brain-file.js` | Asking the model and judging its answers; fetching it |
 | `theo-plan.js` | His body as a small language: the words, the grammar, and what acts a plan out |
@@ -86,7 +87,8 @@ past 0.72 a need goes first nine times in ten.
 A dream a day (`DREAMS`), by the date in Breckenridge, so everybody gets the same one
 until some have come true. Each has four clues. He finds them in his own lessons, by accident
 while doing something else, in a plan his brain made up, or because of a tap in
-the room. All four, and he gets the hat and its trick for the day. A tap on his bell goes
+the room. All four, and he gets the hat and its trick for the day. If he is
+interrupted before that, or the page is closed, he does it as soon as he is free. A tap on his bell goes
 through the hats he has earned (`theo-dreams`). Nothing tells visitors that.
 
 With the brain on, about a third of his ideas are lessons: the title is given to the
@@ -134,7 +136,8 @@ as `order` in `PORTRAITS`. If the grid grows, change `PORTRAITS` in `figures.js`
 `background-size` on `.piece i` in `theo.astro` too. The portraits are what the box art and the shelf page are made of.
 
 Music, the room and Theo have a volume each. A new noise belongs to the room unless
-its name is in `HIS` in `sound.js`.
+its name is in `HIS` in `sound.js`. His noises also come from where he is on the screen, a
+little louder up close (`place`); the room and the records stay in the middle.
 
 The music is original and made as it plays, so there is nothing to license or
 download. A tune is an entry in `RECORDS` in `music.js`. It starts at the first
@@ -146,7 +149,12 @@ The model is SmolLM2-135M-Instruct (Hugging Face, Apache 2.0), trained further
 here and rounded to 8 bits. [wllama](https://github.com/ngxson/wllama) (MIT) runs
 it on the processor, in a worker. Nothing a visitor does is sent anywhere. The
 145 MB download only starts when they press the button, and then stays in the
-browser's cache.
+browser's cache (the server says `no-cache`, which means "check first", not "don't keep").
+
+`theo-brain` remembers which brain they said yes to, so a new one is offered again
+and never fetched unasked. While he wakes it says `waking`: a phone that runs out of
+memory there doesn't try again by itself on the next visit. A thought that comes too
+late for its moment is kept for the next one like it.
 
 It does three jobs:
 
@@ -206,8 +214,8 @@ for what came of it. Anything new he can do needs a name in `DOING`.
 
 `assets/theo/` has the lessons: `lines.txt` and `lines-2.txt` (about 1,850 things
 he might think, by situation and mood) and `plans.txt` and `plans-2.txt` (208
-ideas with plans). Claude wrote them. `train.py` turns them into 555 lessons and
-goes through them three times, which took 30 minutes on a processor. All of the
+ideas with plans). Claude wrote them. `train.py` goes
+through them three times, 555 steps in all, which took 30 minutes on a processor. All of the
 model is trained, not an add-on to it.
 
 What it changed, from asking each brain for the same 64 thoughts and 24 ideas:

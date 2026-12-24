@@ -37,7 +37,7 @@ const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*
 export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
   let llm = null, state = 'off', turn = Promise.resolve(), queue = 0, wish = null, wishing = false;
   const settle = (w) => { wish = w ?? null; tell('wish', wish); };
-  const ready = new Map(), said = [], before = [];
+  const ready = new Map(), said = [], before = [], held = new Set();
   let names = {}; try { names = JSON.parse(localStorage.getItem('theo-names')) ?? {}; } catch { /* he forgets */ }
   const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => names[k] ?? PLAIN[k]);
 
@@ -51,15 +51,16 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
     if (state !== 'on' || (queue > 2 && !asked)) return Promise.resolve(null);
     queue++;
     return (turn = turn.then(async () => {
+      let id;
       try {
         if (!llm) return null;
-        const id = ++count, sure = []; let text = '', done = false; tell('ask', { id, kind, prompt, limit });
+        id = ++count; const sure = []; let text = '', done = false; tell('ask', { id, kind, prompt, limit });
         for await (const bit of await llm.createCompletion({ prompt, max_tokens: 26, temperature: heat, top_p: 0.92, stop: ['\n'], logprobs: 4, cache_prompt: true, stream: true, ...more })) {
           const c = bit.choices?.[0]; if (!c) continue; text += c.text ?? ''; done ||= c.finish_reason === 'stop';
           for (const x of c.logprobs?.content ?? []) { sure.push(x.logprob); tell('word', { id, text: x.token, p: Math.exp(x.logprob), also: (x.top_logprobs ?? []).filter((o) => o.token !== x.token).map((o) => [o.token, Math.exp(o.logprob)]) }); }
         }
         return { id, text: text.trim(), done, sure: sure.length ? sure.reduce((a, b) => a + b, 0) / sure.length : 0 };
-      } catch (e) { console.warn('Theo lost his train of thought', e); return null; } finally { queue--; }
+      } catch (e) { console.warn('Theo lost his train of thought', e); if (id) tell('judge', { id, why: 'he lost his train of thought' }); return null; } finally { queue--; }
     }));
   }
   /** Why he would not say this, or nothing if he would. Rambling, rude, unsure and repeated lines are dropped. */
@@ -74,14 +75,21 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
     // A name he has not given to anything is a slip of the mind.
     const known = Object.values(names).join(' ').split(' ');
     if (s !== s.toUpperCase() && (s.match(/\b[A-Z][a-z]+/g) ?? []).some((n) => !known.includes(n))) return 'he named somebody who isn’t here';
-    return said.includes(s) ? 'he has said it already' : '';
+    return said.includes(s) || held.has(s) ? 'he has said it already' : '';
   }
   const fit = (a, id = a?.id) => { const why = doubt(a); if (id) tell('judge', { id, why }); return !why; };
-  const keep = (s) => { said.push(s); if (said.length > 60) said.shift(); return s.replace(/'/g, '’'); };
+  const curly = (s) => s.replace(/'/g, '’'), keep = (s) => { held.delete(s); said.push(s); if (said.length > 60) said.shift(); return curly(s); }, drop = (s) => { if (s && held.delete(s)) tell('forgot', curly(s)); };
   async function line(kind, now) {
     if (!HAPPENED[kind]) return null;
-    for (let i = 0; i < 3; i++) { const a = await ask(`${top(now, kind)}\nnow: ${fill(HAPPENED[kind])}.\ntheo thinks:`, 0.85, { kind: 'say' }); if (fit(a)) return keep(a.text); }
+    for (let i = 0; i < 3; i++) { const a = await ask(`${top(now, kind)}\nnow: ${fill(HAPPENED[kind])}.\ntheo thinks:`, 0.85, { kind: 'say' }); if (fit(a)) { held.add(a.text); return a.text; } }
     return null;
+  }
+  /** Keep a thought until its moment comes. He can only hold so many: the oldest goes, or new ones would never get a turn. */
+  function hold(kind, p) {
+    ready.set(kind, p); p.then((s) => {
+      if (!s) { if (ready.get(kind) === p) ready.delete(kind); return; }
+      if (ready.size > 6) { const [old, was] = ready.entries().next().value; ready.delete(old); was.then(drop); }
+    });
   }
 
   return {
@@ -97,20 +105,17 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
         state = 'on'; return true;
       } catch (e) { console.warn('Theo stays simple', e); state = 'off'; llm = null; return false; }
     },
-    sleep() { if (state !== 'on') return; state = 'off'; ready.clear(); wish = null; const old = llm; llm = null; turn.then(() => old.exit()).catch(() => {}); },
+    sleep() { if (state !== 'on') return; state = 'off'; ready.clear(); held.clear(); wish = null; const old = llm; llm = null; turn.then(() => old.exit()).catch(() => {}); },
     /** Something happened. He may bring it up later. */
     remember(kind) { if (!HAPPENED[kind] || kind === 'dream' || before.at(-1) === kind) return; before.push(kind); if (before.length > 4) before.shift(); },
     /** Start thinking about something that is about to happen. */
-    prepare(kind, now) { if (state !== 'on' || ready.has(kind)) return; const p = line(kind, now); ready.set(kind, p); p.then((s) => {
-      if (!s) { if (ready.get(kind) === p) ready.delete(kind); return; }
-      // He can only hold so many. The oldest goes, or new ones would never get a turn.
-      if (ready.size > 6) { const [old, was] = ready.entries().next().value; ready.delete(old); was.then((w) => { if (w) tell('forgot', w); }); }
-    }); },
-    /** His thought about `kind`, or null if he has none within `patience` ms. */
-    think(kind, now, patience = 1700) {
-      if (state !== 'on') return Promise.resolve(null);
+    prepare(kind, now) { if (state !== 'on' || ready.has(kind)) return; hold(kind, line(kind, now)); },
+    /** His thought about `kind`, or null if he has none within `patience` ms. One that comes too late is kept for next time. */
+    async think(kind, now, patience = 1700) {
+      if (state !== 'on') return null;
       const p = ready.get(kind) ?? line(kind, now); ready.delete(kind);
-      return Promise.race([p, new Promise((r) => { setTimeout(r, patience, null); })]);
+      const s = await Promise.race([p, new Promise((r) => { setTimeout(r, patience, null); })]); if (s) return keep(s);
+      if (state === 'on' && !ready.has(kind)) hold(kind, p); else p.then(drop); return null;
     },
     /** Make up his mind ahead of time about what to do after this. */
     async ponder(now, can) {
@@ -120,7 +125,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
       if (Math.random() < (now.fit?.length ? 0.25 : 0.65)) { settle(await this.scheme(now, can)); wishing = false; return; }
       // When his body is short of something, he picks from what would help. Which, and why, is up to him.
       const rules = now.fit?.length ? { grammar: `root ::= " " (${now.fit.map((x) => `"${x}"`).join(' | ')}) ". " [A-Za-z] [A-Za-z0-9 ',.!?-]{4,76} "\\n"` } : {};
-      const a = await ask(`${top(now)}\ntheo wants:`, 1, { ...rules, kind: 'want', limit: now.fit?.length ? 'His body is short of something, so he may only pick what would help.' : '' }), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; settle({ act: m[1], why: fit(why) ? keep(why.text) : '' }); } wishing = false;
+      const a = await ask(`${top(now)}\ntheo wants:`, 1, { ...rules, kind: 'want', limit: now.fit?.length ? 'His body is short of something, so he may only pick what would help.' : '' }), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; settle({ act: m[1], why: fit(why) ? keep(why.text) : '' }); } else if (a) tell('judge', { id: a.id, why: 'he couldn’t settle on anything' }); wishing = false;
     },
     /**
      * Something of his own to do: an idea, then how his body will go about it.

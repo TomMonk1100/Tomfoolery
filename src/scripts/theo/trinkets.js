@@ -26,6 +26,7 @@ const PILE = [...[0, 1, 2, 3, 4].map((i) => [0.2 + i * 0.178, 0, i % 2 ? 0.44 : 
 export function makeTrinkets(room, sound, vinyl) {
   const g = room.group, loader = new T.ImageLoader(), clear = new T.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.32, roughness: 0.06, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.9, depthWrite: false });
   let open = []; try { open = JSON.parse(localStorage.getItem('theo-shelf')) ?? []; } catch { /* nothing opened yet */ }
+  const sealed = (f) => f.boxed && !open.includes(f.id);
   const save = () => { try { localStorage.setItem('theo-shelf', JSON.stringify(open)); } catch { /* private window */ } };
 
   /** A drawing printed on a sheet of clear acrylic, cut to its outline, standing in a slot. */
@@ -43,15 +44,20 @@ export function makeTrinkets(room, sound, vinyl) {
   function build(f) {
     const o = new T.Group(), body = new T.Group(); o.add(body); f.tall ??= TALL; f.h = 1; f.w = 0.8; g.add(o); f.home = SPOTS[f.at[0]](f.at[1]); f.o = o; f.body = body; f.hop = 0; f.state = 'home'; body.scale.setScalar(f.tall);
     if (f.at[0] === 'thread') { f.thread = room.cyl(0.003, 0.003, 1, room.mat(0xe9dcc0), 0, f.tall * 0.62 + 0.5, 0.0, { to: o, cast: false }); }
-    if (f.drawing) stand(f, body); else vinyl.load(f.id, 'lo').then((m) => { f.lo = m; body.add(m); const b = new T.Box3().setFromObject(m, true), k = o.scale.x * f.tall; f.h = (b.max.y - b.min.y) / k; f.w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / k; f.h = Math.min(1.12, f.h); }).catch(() => { /* one fewer figure */ });
+    if (f.drawing) stand(f, body); else if (!sealed(f)) plain(f);
     return f;
+  }
+  /** The one that stands on the shelf. Whoever is still in a box is fetched while it is being opened. */
+  function plain(f) {
+    const { o, body } = f; if (f.asked) return; f.asked = true;
+    vinyl.load(f.id, 'lo').then((m) => { f.lo = m; body.add(m); const b = new T.Box3().setFromObject(m, true), k = o.scale.x * f.tall; f.h = (b.max.y - b.min.y) / k; f.w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / k; f.h = Math.min(1.12, f.h); }).catch(() => { f.asked = false; /* one fewer figure */ });
   }
   /** The detailed one comes out when you pick it up. */
   function closer(f) { if (f.drawing || f.near) return; f.near = 'coming'; vinyl.load(f.id, 'hi').then((m) => { f.near = m; f.body.add(m); m.visible = false; }).catch(() => { f.near = null; }); }
   const size = (r, f) => r.size / (f.tall * Math.max(f.h, f.w * 0.92, 0.8));
   const figs = FIGURES.map(build), byId = Object.fromEntries(figs.map((f) => [f.id, f]));
   const settle = (f) => { f.state = 'home'; f.o.position.set(...f.home); f.o.rotation.set(0, f.home[3], 0); f.o.scale.setScalar(1); f.o.visible = true; };
-  for (const f of figs) { settle(f); if (f.boxed && !open.includes(f.id)) { f.state = 'boxed'; f.o.visible = false; } }
+  for (const f of figs) { settle(f); if (sealed(f)) { f.state = 'boxed'; f.o.visible = false; } }
 
   // ---- blind boxes, stacked on the window seat
   const left = () => figs.filter((f) => f.state === 'boxed'), pile = [];
@@ -87,7 +93,7 @@ export function makeTrinkets(room, sound, vinyl) {
     /** Open that box, or whichever is next. The gold one is never first. */
     open(b) {
       if (typeof b !== 'object') { const s = pile.filter((x) => !x.gone); b = s.filter((x) => x.series === b).at(-1) ?? s.at(-1); }
-      if (!b || b.gone || opening) return null; const l = left().filter((f) => f.series === b.series), some = l.length > 1 || left().length > 3 ? l.filter((f) => !f.secret) : l, f = pick(some.length ? some : l); if (!f) return null; me.back(); closer(f);
+      if (!b || b.gone || opening) return null; const l = left().filter((f) => f.series === b.series), some = l.length > 1 || left().length > 3 ? l.filter((f) => !f.secret) : l, f = pick(some.length ? some : l); if (!f) return null; me.back(); plain(f); closer(f);
       b.gone = true; opening = { f, b, k: 0, popped: false, from: b.o.position.clone(), left: left().length - 1 }; stack(); sound.play('pick'); return f;
     },
     next: (n = 1) => { const l = figs.filter((f) => f.state === 'home' || f === held), i = held ? l.indexOf(held) : n > 0 ? -1 : 0; return l[(i + n + l.length) % l.length]; },
@@ -97,18 +103,19 @@ export function makeTrinkets(room, sound, vinyl) {
     /** Everybody jumps, not quite together. */
     cheer() { for (const f of figs) if (f.state === 'home') f.hop = 0.75 + Math.random() * 0.6; },
     sill: () => figs.filter((f) => f.at[0] === 'sill' && f.state === 'home'), downed: () => figs.filter((f) => f.state === 'down'),
-    next: (n = 1) => { const l = figs.filter((f) => f.state === 'home' || f === held), i = held ? l.indexOf(held) : -1; return l[(i + n + l.length) % l.length]; },
     onOpen: null, byId, pile,
     update,
   };
   function finish() { const { f, b } = opening; opening = null; if (!open.includes(f.id)) { open.push(f.id); save(); } b.o.visible = false; f.o.visible = true; f.state = 'held'; held = f; }
 
+  /** Four shakes, in seconds. He goes on shaking the box until whoever is in it has arrived. */
+  const SHAKE = (Math.PI * 8) / 42;
   function update(dt, t, cam, night, cat = 9) {
     idle += dt; arm = lerp(arm, clamp(cat - 0.85, 0.7, 2.1), held || opening ? ease(9, dt) : 1); for (const f of figs) if (f.near?.isObject3D) { const on = f === held || f === opening?.f || f.o.scale.x > 1.3; f.near.visible = on; if (f.lo) f.lo.visible = !on; }
     for (const b of pile) if (!b.gone) { const p = b.o.position, d = p.distanceTo(b.at); if (d > 0.001) { b.v += 6 * dt; const s = Math.min(1, (b.v * dt) / d); p.lerp(b.at, s); if (s === 1) { b.v = 0; sound.play('card', 0.5); } } }
     if (opening) {
       // Up to your eye, a good shake, then the lid.
-      const O = opening, { b, f } = O, r = reach(cam); O.k += dt; const k = O.k, fly = 1 - (1 - clamp(k / 0.6)) ** 3, big = (r.size / BOX.h) * 0.8;
+      const O = opening, { b, f } = O, r = reach(cam); O.k += dt; O.t = (O.t ?? 0) + dt; if (O.k > 1.58 && !O.torn && !f.lo && !f.near?.isObject3D && O.t < 8) O.k -= SHAKE; const k = O.k, fly = 1 - (1 - clamp(k / 0.6)) ** 3, big = (r.size / BOX.h) * 0.8;
       b.o.position.lerpVectors(O.from, r.at, fly); b.o.position.y -= r.size * 0.4 * fly; b.o.quaternion.slerp(q.copy(cam.quaternion).multiply(off.setFromEuler(e.set(0.24, k < 0.7 ? -0.5 + k * 3 : Math.sin((k - 0.7) * 2.2) * 0.5 + 0.3, 0))), ease(9, dt)); b.o.scale.setScalar(lerp(1, big, fly));
       if (k > 0.85 && k < 1.7) { const w = Math.sin(k * 42) * 0.07 * Math.sin(((k - 0.85) / 0.85) * Math.PI); b.o.rotateZ(w); b.o.rotateY(w * 1.4); if (Math.floor(k / 0.15) !== O.rat) { O.rat = Math.floor(k / 0.15); sound.play('rattle'); } }
       if (k > 1.8 && !O.torn) { O.torn = true; sound.play('card', 0.8); } b.set(clamp((k - 1.8) / 0.5) ** 0.7);

@@ -7,6 +7,7 @@ import * as T from './three.js';
 import { BIND, BONES, FACE, TAIL, TAIL_LEN, buildCollar, buildTheo } from './theo-shape.js';
 import { canvas } from './paint.js';
 import { TOUCHES, coat } from './theo-fur.js';
+import { makeSway } from './sway.js';
 import { RAD, TAU, clamp, ease, lerp, smooth } from './util.js';
 
 const V = (...a) => new T.Vector3(...a);
@@ -213,13 +214,13 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     set(pose, rate = 9) { me.pose = pose; me.rate = rate; goal = POSES[pose]; },
     /** Thinner fur, for a computer that is struggling. */
     thin() { const n = Math.max(12, Math.round(shellGeo.instanceCount * 0.8)); shellGeo.instanceCount = mats.u.uShells.value = n; },
-    snap() { Object.assign(at, goal, me.face); for (const k of KEYS) vel[k] = 0; },
+    snap() { Object.assign(at, goal, me.face); for (const k of KEYS) vel[k] = 0; sway.still(); },
     touch(p, d, w) { const i = nextTouch++ % TOUCHES; touches[i].life = w; mats.u.uTouch.value[i].set(p.x, p.y, p.z, w); mats.u.uPush.value[i].copy(d); },
     update,
   };
 
   const q = {}, tmp = V(), tmp2 = V(), eul = new T.Euler(), qa = Q(), qb = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0), qm = new T.Matrix4(), BACK = V(0, 0, -1);
-  const bulkAt = V(), look = { w: 0, p: 0, vw: 0, vp: 0 };
+  const sway = makeSway(TAIL), bulkAt = V(), look = { w: 0, p: 0, vw: 0, vp: 0 };
   let t = 0, nextBlink = 2, blinkT = -1, earT = 0, earSide = 0, lastHead = 0, bellSwing = 0, bellV = 0;
   const rot = (out, p, w, r) => out.setFromEuler(eul.set(-p * RAD, w * RAD, r * RAD, 'YXZ'));
   const put = (b, x, y, z) => b.position.set(x, y, z);
@@ -273,6 +274,9 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     look.w += (tw * q.look - look.w) * ease(8, dt); look.p += (tp * q.look - look.p) * ease(8, dt);
     const gx = clamp((tw - look.w) / 40, -1, 1), gy = clamp((tp - look.p) / 40, -1, 1);
 
+    // His tail and ears are the last to hear about it. Only real movement counts, not breathing or purring.
+    sway.update(dt, { turn: me.yaw / RAD, x: me.pos.x, z: me.pos.z, up: me.pos.y + at.hy, nod: at.kp + look.p, look: me.yaw / RAD + at.kw + look.w, high: me.pos.y + at.ky });
+
     // Torso.
     put(B.hips, q.hx, q.hy, q.hz); rot(B.hips.quaternion, q.hp, q.hw, q.hr); B.hips.scale.set(q.fat, 1, 1);
     put(B.chest, q.cx, q.cy, q.cz); rot(B.chest.quaternion, q.cp, q.cw + look.w * 0.1, q.cr); B.chest.scale.set(lerp(1, q.fat, 0.7), 1, 1);
@@ -294,8 +298,8 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     earT -= dt; if (earT < -4 - earSide * 3) { earT = 0.22; earSide = Math.random(); }
     for (const [b, s, i] of [[B.earL, 1, 0], [B.earR, -1, 1]]) {
       tmp.set(0.2 * s, 0.18, -0.03).applyQuaternion(B.head.quaternion).add(B.head.position); b.position.copy(tmp);
-      const flick = earT > 0 && (earSide > 0.5) === (i === 0) ? Math.sin(earT * 45) * 16 : 0;
-      rot(qa, q.ef * 12 - q.er * 12, -q.er * 42 * s + flick * s, -q.er * 46 * s - q.ef * -6 * s); b.quaternion.copy(B.head.quaternion).multiply(qa);
+      const flick = earT > 0 && (earSide > 0.5) === (i === 0) ? Math.sin(earT * 45) * 16 : 0, e = sway.ears[i];
+      rot(qa, q.ef * 12 - q.er * 12 + e.p.x, -q.er * 42 * s + flick * s, -q.er * 46 * s - q.ef * -6 * s - e.r.x); b.quaternion.copy(B.head.quaternion).multiply(qa);
     }
 
     // Legs.
@@ -322,12 +326,13 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     // Tail: one long lazy S.
     tmp.set(0, 0.1, -0.18).applyQuaternion(B.hips.quaternion).add(B.hips.position);
     const bulk = me.bulk; if (bulk) root.worldToLocal(bulkAt.set(bulk[0], 0, bulk[1]));
-    let p = q.tp, w = q.tw + (Math.abs(q.hw) > 90 ? q.hw : q.hw * 0.6);
+    let lag = 0, p = q.tp, w = q.tw + (Math.abs(q.hw) > 90 ? q.hw : q.hw * 0.6);
     for (let i = 0; i < TAIL; i++) {
       const b = B['t' + i], f = i / (TAIL - 1);
       const wave = Math.sin(t * q.ws * TAU * 0.5 - i * 0.62) * q.wa * (0.35 + f);
-      p += q.tc + (Math.abs(q.tp) < 30 ? Math.sin(t * 1.1 - i * 0.7) * 1.5 : 0) + me.startle * 3; w += q.ts + wave;
-      const cp = Math.cos(p * RAD); tmp2.set(Math.sin(w * RAD) * cp, Math.sin(p * RAD), -Math.cos(w * RAD) * cp);
+      p += q.tc + (Math.abs(q.tp) < 30 ? Math.sin(t * 1.1 - i * 0.7) * 1.5 : 0) + me.startle * 3 + sway.tail[i].p.x; lag += sway.tail[i].w.x; w += q.ts + wave;
+      // Held up, it leans. Held out, it trails.
+      const cp = Math.cos(p * RAD), up = 1 - Math.abs(cp); w += sway.tail[i].w.x; tmp2.set(Math.sin(w * RAD) * cp + Math.sin(lag * RAD) * up, Math.sin(p * RAD), -Math.cos(w * RAD) * cp);
       const floor = 0.068; if (tmp.y + tmp2.y * TAIL_LEN < floor) { tmp2.y = (floor - tmp.y) / TAIL_LEN; const h = Math.hypot(tmp2.x, tmp2.z) || 1, r = Math.sqrt(Math.max(0.05, 1 - tmp2.y ** 2)); tmp2.x *= r / h; tmp2.z *= r / h; }
       if (bulk && tmp.y + root.position.y < bulk[3]) { const nx = tmp.x + tmp2.x * TAIL_LEN - bulkAt.x, nz = tmp.z + tmp2.z * TAIL_LEN - bulkAt.z, e = Math.hypot(nx, nz) || 1; if (e < bulk[2]) { tmp2.x += ((nx / e) * (bulk[2] - e)) / TAIL_LEN; tmp2.z += ((nz / e) * (bulk[2] - e)) / TAIL_LEN; } }
       tmp2.normalize();

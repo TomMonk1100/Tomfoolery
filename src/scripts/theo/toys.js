@@ -54,7 +54,7 @@ export const BOXES = [
 function label(says) {
   const [c, x] = canvas(512, 256); x.fillStyle = '#d0a06a'; x.fillRect(0, 0, 512, 256);
   strokes(x, 512, 256, seeded(says.length), { colors: [0xb98450, 0xe6bd88], n: 260, len: 90, wide: 14, alpha: 0.18, spread: 0.3 });
-  x.fillStyle = 'rgba(70,36,34,.86)'; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 84; do x.font = `800 ${--s}px "Shantell Sans", "Comic Sans MS", sans-serif`; while (x.measureText(says).width > 420); x.save(); x.translate(256, 134); x.rotate(-0.035); x.fillText(says, 0, 0); x.restore();
+  x.fillStyle = 'rgba(70,36,34,.86)'; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 84; do x.font = `800 ${--s}px "Shantell Sans Variable", "Comic Sans MS", sans-serif`; while (x.measureText(says).width > 420); x.save(); x.translate(256, 134); x.rotate(-0.035); x.fillText(says, 0, 0); x.restore();
   return texture(c);
 }
 
@@ -76,7 +76,7 @@ export function makeBox(room, sound) {
     here: false, spec: null, pos: V(), vel: V(), y: 0, vy: 0, yaw: 0, held: false, squash: 0, wob: 0, age: 0,
     get group() { return g; },
     give(x, z) { m.take(); m.spec = BOXES[next++ % BOXES.length]; g = boxModel(room, m.spec); m.here = true; m.pos.set(x, 0, z); m.vel.set(0, 0, 0); m.y = 3.4; m.vy = 0; m.yaw = (Math.random() - 0.5) * 0.5; m.landed = false; m.age = 0; m.spot ??= room.contact(0, 0, 1, 1, 0.5, 0.05); m.spot.scale.set(m.spec.w * 1.7, 1, m.spec.d * 1.7); m.spot.visible = true; place(); },
-    take() { if (g) { room.group.remove(g); g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); } }); } g = null; m.here = false; m.held = false; if (m.spot) m.spot.visible = false; },
+    take() { if (g) { room.group.remove(g); g.traverse((o) => { if (!o.isMesh) return; o.geometry.dispose(); for (const x of [o.material].flat()) { if (x.map !== room.cardT) x.map?.dispose(); x.dispose(); } }); } g = null; m.here = false; m.held = false; if (m.spot) m.spot.visible = false; },
     bump(v = 1) { m.wob = Math.max(m.wob, v); },
     update(dt, t) {
       if (!g) return; m.age += dt;

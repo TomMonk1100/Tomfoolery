@@ -27,7 +27,8 @@ export function makeBand(ac, out) {
   const keys = gain(1, duck), keysLow = filt('lowpass', 2600, 0.4, keys), wow = ac.createOscillator(), wowG = gain(5); wow.frequency.value = 0.37; wow.connect(wowG); wow.start(); const flut = ac.createOscillator(), flutG = gain(1.6); flut.frequency.value = 5.1; flut.connect(flutG); flut.start(); keysLow.connect(send);
   const tune = gain(1.45, duck), tuneSend = gain(0.55, verb); tune.connect(tuneSend);
   // Dust: a quiet hiss, and a pop now and then.
-  { const len = n * 6, b = ac.createBuffer(1, len, n), d = b.getChannelData(0); let y = 0; for (let i = 0; i < len; i++) { y += ((Math.random() * 2 - 1) - y) * 0.5; d[i] = y * 0.018; } for (let k = 0; k < 46; k++) { const at = Math.floor(Math.random() * (len - 90)), a = 0.05 + Math.random() ** 4 * 0.42; for (let i = 0; i < 70; i++) d[at + i] += a * Math.exp(-i / 7) * (Math.random() * 2 - 1); } const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const g = gain(0.3, master); s.connect(filt('bandpass', 2600, 0.3, g)); s.start(); }
+  let dust;
+  { const len = n * 6, b = ac.createBuffer(1, len, n), d = b.getChannelData(0); let y = 0; for (let i = 0; i < len; i++) { y += ((Math.random() * 2 - 1) - y) * 0.5; d[i] = y * 0.018; } for (let k = 0; k < 46; k++) { const at = Math.floor(Math.random() * (len - 90)), a = 0.05 + Math.random() ** 4 * 0.42; for (let i = 0; i < 70; i++) d[at + i] += a * Math.exp(-i / 7) * (Math.random() * 2 - 1); } const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const g = gain(0.3, master); s.connect(filt('bandpass', 2600, 0.3, g)); s.start(); dust = s; }
 
   const ramp = (p, t, a, peak, len) => { p.setValueAtTime(0.0001, t); p.linearRampToValueAtTime(peak, t + a); p.setTargetAtTime(0.0001, t + a, len / 3.2); };
   /** One electric piano note: a sine with a second one leaning on it, and a tiny bell at the front. */
@@ -61,7 +62,9 @@ export function makeBand(ac, out) {
     if (sing && k !== 3 && k !== 7) { const v = phrase(rec, rec.seed + (k === 5 || k === 6 ? 40 + part : k % 2)); for (const [s, i, len] of v) if (!(k > 3 && r() < 0.14)) key(rec.scale[i], at(s) + 0.012, six * len * 1.2, 0.34 + r() * 0.14, tune); }
     return beat * 4;
   }
-  return { play, master };
+  /** Off for good. Whatever is left running keeps the whole record in memory. */
+  const stop = () => { for (const s of [wow, flut, dust]) s.stop(); master.disconnect(); };
+  return { play, master, stop };
 }
 
 export function makeMusic(sound) {
@@ -73,7 +76,7 @@ export function makeMusic(sound) {
     start() { sound.start(); const ac = sound.ac; if (!ac || on) return; if (!band) { out = ac.createGain(); out.gain.value = 0; out.connect(sound.tail); band = makeBand(ac, out); } on = true; next = ac.currentTime + 0.5; bar = 0; out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0.5, ac.currentTime, 0.4); clearInterval(timer); timer = setInterval(write, 250); write(); },
     stop() { on = false; clearInterval(timer); if (out) { out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0, sound.ac.currentTime, 0.18); } },
     /** Turn the record over, or put on the next one. The old one is lifted off first. */
-    flip() { side = (side + 1) % RECORDS.length; if (on) { const ac = sound.ac; band.master.gain.cancelScheduledValues(0); band.master.gain.setTargetAtTime(0, ac.currentTime, 0.05); const old = band; setTimeout(() => old.master.disconnect(), 4000); band = makeBand(ac, out); bar = 0; next = ac.currentTime + 0.9; write(); } return RECORDS[side].name; },
+    flip() { side = (side + 1) % RECORDS.length; if (on) { const ac = sound.ac; band.master.gain.cancelScheduledValues(0); band.master.gain.setTargetAtTime(0, ac.currentTime, 0.05); const old = band; setTimeout(() => old.stop(), 4000); band = makeBand(ac, out); bar = 0; next = ac.currentTime + 0.9; write(); } return RECORDS[side].name; },
     /** Where in the beat we are, 0 to 1, for anybody nodding along. */
     get beat() { return on && sound.ac ? (((sound.ac.currentTime - began) * RECORDS[side].bpm) / 60 + 400) % 1 : 0; }, get tempo() { return RECORDS[side].bpm; },
   };
