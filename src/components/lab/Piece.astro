@@ -10,7 +10,7 @@ interface Props {
 }
 
 const { entry, isNew = false, as: Heading = 'h4' } = Astro.props;
-const picture = await preview(entry, '(max-width: 40rem) 66vw, 19rem');
+const picture = await preview(entry, '(max-width: 40rem) 40vw, 19rem');
 ---
 
 <div class="piece" data-piece={entry.id}>

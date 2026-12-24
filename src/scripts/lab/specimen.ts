@@ -38,6 +38,58 @@ function fitFrame(iframe: HTMLIFrameElement, signal: AbortSignal) {
   if (iframe.contentDocument?.readyState === 'complete') setup();
 }
 
+/* Pieces animate for as long as they are open, and a browser does not slow a
+   frame just because you scrolled past it. Out of sight, a piece's next frame
+   is held until it is back, much as a hidden tab would do. One that is
+   playing music carries on, so you can listen while you read. */
+function restOutOfSight(iframe: HTMLIFrameElement, signal: AbortSignal) {
+  let seen = true;
+  let wake = () => {};
+  const setup = () => {
+    const win = iframe.contentWindow as (Window & typeof globalThis) | null;
+    if (!win || iframe.contentDocument?.URL === 'about:blank') return;
+    const ask = win.requestAnimationFrame.bind(win);
+    const cancel = win.cancelAnimationFrame.bind(win);
+    /* Held frames get ids below zero, so they never clash with the browser's. */
+    const held = new Map<number, FrameRequestCallback>();
+    const released = new Map<number, number>();
+    let lastId = 0;
+    const players: AudioContext[] = [];
+    if (win.AudioContext) {
+      win.AudioContext = new Proxy(win.AudioContext, {
+        construct(Context, options) {
+          const player: AudioContext = new Context(...options);
+          players.push(player);
+          return player;
+        },
+      });
+    }
+    win.requestAnimationFrame = (step) => {
+      if (seen || players.some((player) => player.state === 'running')) return ask(step);
+      held.set(--lastId, step);
+      return lastId;
+    };
+    win.cancelAnimationFrame = (id) => {
+      if (!held.delete(id)) cancel(released.get(id) ?? id);
+    };
+    wake = () => {
+      const steps = [...held];
+      held.clear();
+      for (const [id, step] of steps) {
+        released.set(id, ask((now) => { released.delete(id); step(now); }));
+      }
+    };
+  };
+  iframe.addEventListener('load', setup, { signal });
+  if (iframe.contentDocument?.readyState === 'complete') setup();
+  const watch = new IntersectionObserver((entries) => {
+    seen = entries[entries.length - 1].isIntersecting;
+    if (seen) wake();
+  }, { rootMargin: '200px 0px' });
+  watch.observe(iframe);
+  signal.addEventListener('abort', () => watch.disconnect());
+}
+
 function mountFrame(frame: HTMLElement, signal: AbortSignal) {
   const iframe = frame.querySelector<HTMLIFrameElement>('iframe[data-specimen-src]')!;
   const reset = frame.querySelector<HTMLButtonElement>('[data-specimen-reset]')!;
@@ -76,6 +128,7 @@ function mountFrame(frame: HTMLElement, signal: AbortSignal) {
   signal.addEventListener('abort', () => window.clearTimeout(patience));
 
   fitFrame(iframe, signal);
+  restOutOfSight(iframe, signal);
   sync();
 
   reset.addEventListener('click', () => {

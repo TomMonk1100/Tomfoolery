@@ -7,7 +7,7 @@
 import { join } from 'node:path';
 import sharp from 'sharp';
 
-export const PREVIEW_WIDTHS = [480, 960] as const;
+export const PREVIEW_WIDTHS = [480, 640, 960] as const;
 
 export const previewPath = (image: string) => join(process.cwd(), 'public', image);
 const previewUrl = (id: string, width: number) => `/projects/thumb/${id}-${width}.webp`;

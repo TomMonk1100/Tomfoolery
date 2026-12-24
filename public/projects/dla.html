@@ -80,7 +80,8 @@ function mulberry32(seed) {
   };
 }
 const TUNE = { spawnGap: 4, killFactor: 2, maxSteps: 200000 };
-const key = (x, y) => x + "," + y;
+/* One number per square: far quicker to look up than a string. */
+const key = (x, y) => x * 65536 + y;
 class DLA {
   constructor() {
     this.occupied = new Set([key(0, 0)]);

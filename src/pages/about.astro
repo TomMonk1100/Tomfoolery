@@ -106,7 +106,7 @@ const WALL = [
               tools can actually make easier.
             </p>
             <figure class="letter__snap letter__snap--tall">
-              <img src={pull.src} srcset={pull.srcset} sizes="12rem" alt={pull.alt} loading="lazy" decoding="async" />
+              <img src={pull.src} srcset={pull.srcset} sizes="10rem" alt={pull.alt} loading="lazy" decoding="async" />
             </figure>
             <p>
               When I am not working or tinkering with something, I am usually taking
@@ -130,7 +130,7 @@ const WALL = [
               <a href={to}>
                 <span class="hung__wire" aria-hidden="true"></span>
                 <span class:list={['framed', `framed--${frame}`, !src && 'hung__pip']} style={`aspect-ratio:${shape}`}>
-                  {src ? <img src={src} srcset={srcset} sizes="18rem" alt="" loading="lazy" decoding="async" /> : <span class="hung__sprout"><PipFigure /></span>}
+                  {src ? <img src={src} srcset={srcset} sizes="(min-width: 60rem) 14rem, 10rem" alt="" loading="lazy" decoding="async" /> : <span class="hung__sprout"><PipFigure /></span>}
                 </span>
                 <span class="plaque hung__plaque">
                   <b>{road.label}</b>
