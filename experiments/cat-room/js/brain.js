@@ -72,18 +72,20 @@ export function makeBrain({ dull = () => false } = {}) {
       if (state !== 'off') return state === 'on';
       state = 'waking';
       try {
-        let got = 0; const parts = await Promise.all(Array.from({ length: PARTS }, async (_, i) => {
+        let got = 0; const fetched = async (i) => {
           const r = await fetch(PART(i)); if (!r.ok) throw new Error(`model part ${i}: ${r.status}`);
           // JSON around base64, turned back into bytes as it arrives so the room never stutters.
-          const bits = [], read = r.body.pipeThrough(new TextDecoderStream()).getReader(); let text = '', inside = false;
+          const bits = [], read = r.body.pipeThrough(new TextDecoderStream()).getReader(); let text = '', inside = false, mine = 0;
           const melt = (s) => { const b = atob(s), a = new Uint8Array(b.length); for (let k = 0; k < b.length; k++) a[k] = b.charCodeAt(k); bits.push(a); };
           for (;;) {
-            const { done, value } = await read.read(); if (done) break; text += value; got += value.length; progress?.(clamp(got / BYTES));
+            const { done, value } = await read.read().catch((e) => { got -= mine; throw e; }); if (done) break; text += value; got += value.length; mine += value.length; progress?.(clamp(got / BYTES));
             if (!inside) { const at = text.indexOf('"base64": "'); if (at < 0) continue; inside = true; text = text.slice(at + 11); }
             const end = text.indexOf('"'), whole = end < 0 ? text.length - (text.length % 4) : end; if (whole) melt(text.slice(0, whole)); text = end < 0 ? text.slice(whole) : ''; if (end >= 0) break;
           }
           return new Blob(bits);
-        }));
+        };
+        // One dropped connection should not cost him the other six parts.
+        const parts = await Promise.all(Array.from({ length: PARTS }, async (_, i) => { for (let go = 0; ; go++) { try { return await fetched(i); } catch (e) { if (go > 1) throw e; await new Promise((r) => { setTimeout(r, 800); }); } } }));
         const at = (p) => new URL(`../vendor/wllama/${p}`, import.meta.url).href;
         llm = new Wllama({ default: at('wllama.wasm') }, { suppressNativeLog: true, allowOffline: true }); llm.setCompat({ wasm: at('wllama-compat.wasm') });
         // The graphics card is busy drawing him.
