@@ -8,7 +8,7 @@ import { Wllama } from '../vendor/wllama/index.js';
 import { grammar, parse } from './theo-plan.js';
 import { clamp, pick } from './util.js';
 
-const PARTS = 7, PART = (i) => new URL(`../model/theo-${i}.json`, import.meta.url), BYTES = 193e6;
+const PARTS = 7, PART = (i) => new URL(`../model/v2/theo-${i}.json`, import.meta.url), BYTES = 193e6;
 /** What just happened, in exactly the words he was trained on (brain/lines.txt). */
 export const HAPPENED = {
   hello: 'the human just opened the door', pet: 'the human is petting theo', more: 'the human stopped petting theo', trap: 'theo grabbed the human\'s hand with all four paws',
@@ -34,9 +34,9 @@ export function makeBrain({ dull = () => false } = {}) {
     const past = before.filter((k) => k !== skip).slice(-2).map((k) => HAPPENED[k]), called = Object.entries(names).map(([k, n]) => `${PLAIN[k]} is ${n}`);
     return fill(`${now.time}. theo feels ${now.mood}.${past.length ? ` before: ${past.join('; ')}.` : ''}${called.length ? ` ${called.join(', ')}.` : ''}`);
   }
-  /** One answer at a time, and never a long line of them. */
-  function ask(prompt, heat, more = {}) {
-    if (state !== 'on' || queue > 2) return Promise.resolve(null);
+  /** One answer at a time, and never a long line of them, unless somebody asked him to his face. */
+  function ask(prompt, heat, { asked, ...more } = {}) {
+    if (state !== 'on' || (queue > 2 && !asked)) return Promise.resolve(null);
     queue++;
     return (turn = turn.then(async () => {
       try {
@@ -112,9 +112,9 @@ export function makeBrain({ dull = () => false } = {}) {
      * Something of his own to do: an idea, then how his body will go about it.
      * `can` is what is in the room to do things with, or a function that says so.
      */
-    async scheme(now, can) {
+    async scheme(now, can, asked = false) {
       for (let i = 0; i < 3 && state === 'on'; i++) {
-        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can) }), [idea, plan] = a?.text.split(' | ') ?? [];
+        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked }), [idea, plan] = a?.text.split(' | ') ?? [];
         if (!plan) continue; const beats = parse(plan, can); if (beats && !dull(idea) && fit({ text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now };
       }
       return null;

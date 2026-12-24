@@ -174,7 +174,7 @@ async function rate(yes) {
 rateB.forEach((b, i) => b.addEventListener('click', () => rate(!i)));
 async function haveIdea() {
   sound.start(); if (ideaB.disabled) return; ideaB.disabled = true; ideaB.firstChild.textContent = 'hmm…';
-  const plan = await brain.scheme(now_(), can()); ideaB.disabled = false; ideaB.firstChild.textContent = 'any ideas?';
+  const plan = await brain.scheme(now_(), can(), true); ideaB.disabled = false; ideaB.firstChild.textContent = 'any ideas?';
   if (!plan) { say('no. nothing. it’s empty in here.'); return; } write(plan); if (!mind.invent(plan)) { scrap.classList.remove('on'); say('hold on. I’m busy.'); }
 }
 ideaB.addEventListener('click', haveIdea);

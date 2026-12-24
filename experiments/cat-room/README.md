@@ -42,16 +42,18 @@ with `__room.tick(dt)`, `__room.draw()`, `__room.setHour(18)` and
 `plans-2.txt`), how (`train.py`) and how it is
 packed for the page (`pack.py`). It is SmolLM2-135M-Instruct (Apache 2.0),
 trained on those lines until it makes up its own, and run by wllama in a worker
-on the visitor's own computer. The seven parts (190 MB) go in `model/` and are
+on the visitor's own computer. The seven parts (190 MB) go in `model/v2/` and are
 not committed. Without them the page works, and the button says so.
 
 The trained weights before packing are kept in the project files, in
-`cat-room/brain`. To teach him something new, add lines, then train and pack again:
+`cat-room/brain-2` (the first one, which mostly quoted his lessons, is in
+`cat-room/brain`). A new brain gets a new folder, here and in `js/brain.js`, so
+nobody downloads half of each. To teach him something new, add lines, then train and pack again:
 
 ```sh
 pip install torch transformers safetensors gguf
 python brain/train.py SmolLM2-135M-Instruct theo 3
-python brain/pack.py theo SmolLM2-135M-Instruct-Q8_0.gguf model
+python brain/pack.py theo SmolLM2-135M-Instruct-Q8_0.gguf model/v2
 ```
 
 About two times in three he does something of his own. He writes an idea and a
