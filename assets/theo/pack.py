@@ -1,10 +1,8 @@
 """Turn the trained model into one 8-bit file the page can run, cut into parts.
-The parts are JSON holding base64 text, since that is a kind of file every host will serve.
+GitHub refuses files over 100 MB, so no part is bigger than 40 MB. Joined end to end they are an ordinary GGUF.
 
-usage: python pack.py <trained folder> <any SmolLM2-135M .gguf, for its settings> <page's model folder>
+usage: python pack.py <trained folder> <any SmolLM2-135M .gguf, for its settings> <folder for the parts>
 """
-import base64
-import json
 import sys
 from pathlib import Path
 import numpy as np
@@ -39,9 +37,9 @@ def main(trained, base, out):
         if a.ndim == 1: g.add_tensor(t.name, a)
         else: g.add_tensor(t.name, quants.quantize(a, Q.Q8_0), raw_dtype=Q.Q8_0)
     g.write_header_to_file(); g.write_kv_data_to_file(); g.write_tensors_to_file(); g.close()
-    all_ = whole.read_bytes(); whole.unlink(); size = 21_000_000 // 3 * 3; parts = range(0, len(all_), size)
+    all_ = whole.read_bytes(); whole.unlink(); size = 40_000_000; parts = range(0, len(all_), size)
     for i, at in enumerate(parts):
-        (out / f'theo-{i}.json').write_text(json.dumps({'part': i, 'of': len(parts), 'base64': base64.b64encode(all_[at:at + size]).decode()}))
+        (out / f'theo.gguf.{i}.bin').write_bytes(all_[at:at + size])
     print(len(all_), 'bytes in', len(parts), 'parts')
 
 

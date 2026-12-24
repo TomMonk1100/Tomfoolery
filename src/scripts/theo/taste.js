@@ -28,6 +28,8 @@ export function makeTaste() {
     dull: (idea) => all[place(idea)]?.yes === false,
     /** Resolves false if the answer could not be kept anywhere. */
     async rate({ idea, beats, mood, time }, yes) { const id = place(idea); all[id] = { idea: idea.replace(/’/g, '\''), plan: beats.map((b) => b.text).join('; '), yes, mood, time, brain: 2, at: Date.now() }; const here = keep(); return await store(id) || here; },
+    /** Every answer so far, to take somewhere else. */
+    get all() { return Object.values(all).map(({ saved, ...r }) => r); },
     /** Something that went down well before and can be done with what is in the room now. */
     encore(can) { const liked = Object.values(all).filter((r) => r.yes), r = liked.length > 2 && pick(liked), beats = r && parse(r.plan, can); return beats ? { idea: r.idea.replace(/'/g, '’'), beats, rated: true } : null; },
   };

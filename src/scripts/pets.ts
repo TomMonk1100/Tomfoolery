@@ -1,3 +1,5 @@
+import { followTheo } from './theo/door';
+
 /** Checking on Scout and Theo: from the painting out front, or by name in the text. */
 const NOTES = {
   scout: [
@@ -56,6 +58,12 @@ export function mountPets(root: HTMLElement, signal: AbortSignal, aside?: () => 
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pet]');
     if (!button) return;
     const pet = button.dataset.pet as Pet;
+    // Out in the yard, Theo goes in and leaves the door open behind him.
+    if (button.hasAttribute('data-door')) {
+      speak(button, 'Theo looks at you, then trots inside.');
+      followTheo();
+      return;
+    }
     const text = NOTES[pet][seen[pet]++ % NOTES[pet].length];
     if (button.classList.contains('pet')) {
       button.classList.remove('is-up');

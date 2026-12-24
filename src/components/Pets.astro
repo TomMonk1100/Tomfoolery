@@ -14,15 +14,17 @@ interface Props {
   scoutPhone?: Spot;
   theoPhone?: Spot;
   talk?: boolean;
+  /** Clicking Theo leads into his room (/theo) instead of hearing from him. */
+  door?: boolean;
 }
 
-const { scout, theo, scoutPhone = scout, theoPhone = theo, talk = false } = Astro.props;
+const { scout, theo, scoutPhone = scout, theoPhone = theo, talk = false, door = false } = Astro.props;
 const Tag = talk ? 'button' : 'div';
 const at = ([x, y, w]: Spot, [xp, yp, wp]: Spot) => `--x:${x};--y:${y};--w:${w};--xp:${xp};--yp:${yp};--wp:${wp}`;
 const button = (name: string) => (talk ? { type: 'button', 'data-pet': name.toLowerCase(), 'aria-label': `Check on ${name}` } : { 'aria-hidden': 'true' });
 ---
 
-<Tag class="pet pet--theo" style={at(theo, theoPhone)} {...button('Theo')}>
+<Tag class="pet pet--theo" style={at(theo, theoPhone)} {...button('Theo')} {...(talk && door ? { 'data-door': true, 'aria-label': 'Follow Theo inside' } : {})}>
   <span class="pet__shadow"></span>
   <span class="pet__self">
     <img src="/images/cutouts/pet-theo.webp" alt="" width="334" height="242" decoding="async" />

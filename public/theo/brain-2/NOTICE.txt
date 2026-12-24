@@ -1,0 +1,18 @@
+Theo's brain
+
+This is a changed copy of SmolLM2-135M-Instruct by Hugging Face
+(https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct), shared under the
+Apache License 2.0. The license is in LICENSE.txt beside this file.
+
+What changed: it was trained further on about 1,850 short lines and 208 plans to
+think like one black cat, then rounded to 8 bits and cut into four parts.
+The lessons and the scripts are in assets/theo in
+https://github.com/TomMonk1100/Tomfoolery, and docs/theo.md there explains them.
+
+To put the parts back together:
+cat theo.gguf.0.bin theo.gguf.1.bin theo.gguf.2.bin theo.gguf.3.bin > theo.gguf
+
+sha256 of the whole file:
+99bbeee5ec2fb8a3555e339c73b93748bef0450099afe3ea017f4d6545a52362
+
+In the page it is run by wllama (https://github.com/ngxson/wllama), MIT license.

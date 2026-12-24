@@ -1,0 +1,113 @@
+# Theo's room
+
+A hidden page, `/theo`: one small real-time 3D room, one black cat, lit by the
+real sun over Breckenridge, with a language model small enough to run on the
+visitor's own computer. You get there by clicking Theo in the yard, in the Sky
+Window's homestead view or at the top of About. It is an easter egg, so keep it
+out of the sitemap, the search and the road signs.
+
+| File | What it holds |
+| --- | --- |
+| `src/pages/theo.astro` | The page, its buttons and all its styles. It has no `Layout`, so leaving frees the 3D |
+| `src/scripts/theo/door.ts` | Going in after him |
+| `main.js`, `post.js`, `sound.js` | Hand, camera and clock; colour and glow; every noise |
+| `theo-shape.js` | His body, melted together from soft shapes at load, and which bone moves what |
+| `theo-fur.js` | The coat: shells of hair that bend where a hand goes |
+| `theo-rig.js` | Poses as lists of numbers on springs, then walking, breathing and looking on top |
+| `theo-mind.js` | What he does, as small scripts that can interrupt each other |
+| `brain.js`, `brain-file.js` | Asking the model and judging its answers; fetching it |
+| `theo-plan.js` | His body as a small language: the words, the grammar, and what acts a plan out |
+| `inside.js` | "See him think", the debug view |
+| `taste.js` | Your yes or no to his ideas, and what he does about it |
+| `words.js` | Lines written by hand, for when the brain is off or too slow |
+| `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string; the room, its painted surfaces, the real sun |
+| `public/theo/brain-2/` | The trained model, in four parts, with its license |
+| `assets/theo/` | What he was taught and the scripts that taught him |
+
+There is no test for how he looks. To drive him by hand, set
+`window.__byHand = true` before the page loads, then use `__room.tick(dt)`,
+`__room.draw()`, `__room.setHour(18)`, `__room.mind.do('mug')` and
+`__room.act('jump on chair; tap lamp', 'my idea')`.
+
+## How he thinks
+
+The model is SmolLM2-135M-Instruct (Hugging Face, Apache 2.0), trained further
+here and rounded to 8 bits. [wllama](https://github.com/ngxson/wllama) (MIT) runs
+it on the processor, in a worker. Nothing a visitor does is sent anywhere. The
+145 MB download only starts when they press the button, and then stays in the
+browser's cache.
+
+It does three jobs:
+
+1. **Thoughts.** What just happened is put to him in the same words as in
+   `lines.txt` (`HAPPENED` in `brain.js`; change both together), with his mood and
+   the time of day. He answers in a line. `doubt()` throws away anything rambling,
+   rude, repeated or unsure, and a line from `words.js` steps in.
+2. **What to do next.** He picks from what he can reach.
+3. **Ideas.** He writes an idea and a plan, such as "sneak to plant + tail puffed;
+   hug plant; look at human + wink". `theo-plan.js` acts it out, a movement a
+   beat, with his paws, face, head and tail free to do other things meanwhile. Its
+   grammar is handed to the model while it writes, so he can't ask for a part he
+   lacks or a box that isn't there.
+
+The movements themselves (poses, springs, walking) are written by hand. The model
+decides what to do with them.
+
+## See him think
+
+"See him think" appears once the brain is on. `/theo?debug` opens it from the
+start. It shows what he was told, each word as he picks it beside the ones he
+nearly picked, whether the thought was kept and why, and how he settled on what
+to do. It is the model's real output with its real odds, slowed enough to read,
+so it can run a few seconds behind him. A model this small has no hidden
+reasoning beyond that, so don't dress it up as if it had.
+
+The events come from `tell(what, about)` in `brain.js`, `theo-mind.js` and
+`main.js`: `ask`, `word`, `judge`, `said` and `choice`.
+
+## How he was taught
+
+`assets/theo/` has the lessons: `lines.txt` and `lines-2.txt` (about 1,850 things
+he might think, by situation and mood) and `plans.txt` and `plans-2.txt` (208
+ideas with plans). Claude wrote them. `train.py` turns them into 555 lessons and
+goes through them three times, which took 30 minutes on a processor. All of the
+model is trained, not an add-on to it.
+
+What it changed, from asking each brain for the same 64 thoughts and 24 ideas:
+
+| | First brain (600 lines, 83 plans) | This one |
+| --- | --- | --- |
+| Thoughts that repeat a lesson word for word | 55 of 64 | 0 of 64 |
+| Idea titles that repeat a lesson | 9 of 24 | 9 of 24 |
+
+So his thoughts are his own now, and about a third of his idea titles are still
+borrowed. More lessons helped far more than more training.
+
+To teach him something new, add lines, then:
+
+```sh
+pip install torch transformers safetensors gguf
+# SmolLM2-135M-Instruct, and any 8-bit GGUF of it, both from Hugging Face
+python assets/theo/train.py SmolLM2-135M-Instruct theo 3
+python assets/theo/pack.py theo SmolLM2-135M-Instruct-Q8_0.gguf public/theo/brain-3
+```
+
+Give a new brain a new folder and change `brain-file.js` to match (folder, parts
+and size), so nobody ends up with half of each. Move the
+license files across and delete the old folder. GitHub refuses files over 100 MB, hence the parts, and
+every brain ever committed stays in the history, so don't commit experiments.
+
+A new movement word needs adding in three places: the lists at the top of
+`theo-plan.js`, the code there that performs it, and some examples in
+`plans.txt`. Then train again.
+
+`watch.py` trains from scratch while asking him the same six things along the
+way, and marks him on the lines kept back. `watch/story.py` boils its log down for
+the page in `watch/`.
+
+## Good idea, bad idea
+
+Each idea can be marked. A bad one is never done again and a good one may get an
+encore. The marks stay in the visitor's browser, because the site has nowhere to
+keep them. "Copy my ratings" in the debug view copies them, to train him on his
+human's taste.

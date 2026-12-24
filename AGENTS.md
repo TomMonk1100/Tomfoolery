@@ -17,6 +17,7 @@ Read only the row that matches the task.
 | The homepage drive or the Sky Window | `docs/sky-window.md` |
 | Moon Lander (`/game`) | `docs/moon-lander.md` |
 | Anything in `/projects` | `docs/pips-laboratory.md` |
+| Theo's room (`/theo`, hidden), his little language model or its training | `docs/theo.md` |
 | The site's own 3D and painted artwork | `assets/studio/README.md` |
 | Hosting, redirects, caching, the APIs, the domain | `docs/hosting.md` |
 

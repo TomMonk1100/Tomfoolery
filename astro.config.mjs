@@ -12,7 +12,8 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: 'https://tommuncie.com',
   integrations: [
-    sitemap(),
+    // Theo's room is meant to be stumbled on, so it stays off the map.
+    sitemap({ filter: (page) => !page.includes('/theo') }),
   ],
   vite: {
     plugins: [tailwindcss()]

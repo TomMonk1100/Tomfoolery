@@ -53,6 +53,7 @@ import {
   formatWmoLabel,
   type BreckenridgeWeatherSnapshot,
 } from '../../sky/weather-client';
+import { followTheo } from '../../theo/door';
 import { SkyAmbientAudio } from './audio';
 import { lookedUpFrom, paintingFrame, WINDOW_CENTERS, scheduledWindow, windowForAzimuth, type Painting, type TravelMode } from './windows';
 import {
@@ -1298,9 +1299,10 @@ export class SkyWindowEngine {
         if (t.id === 'theo') {
           const night = this.sunAltNow() < -4;
           if (night) this.living.life.slowBlink(Date.now());
-          this.showSpeech(night ? 'Theo gives you a slow blink.' : 'Theo claims the warmest patch of dirt.', { uv: LANDSCAPE_DETAILS.homestead.theo });
+          this.showSpeech(night ? 'Theo gives you a slow blink, then slips inside.' : 'Theo stretches, then trots inside.', { uv: LANDSCAPE_DETAILS.homestead.theo });
           this.scheduler.invalidate(2000);
           this.audio.playChime(440);
+          followTheo();
           return;
         }
         if (t.id === 'windmill-north' && !this.prefersReducedMotion) {

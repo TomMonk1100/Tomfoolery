@@ -77,6 +77,8 @@
    title is cut along the skyline to look as if it stood behind it. */
 .skyline__still { transition: opacity 700ms ease, visibility 0s 700ms; }
 .is-live .skyline__still { opacity: 0; visibility: hidden; }
+/* The live window is underneath, and everything in it can be clicked. */
+.is-live .skyline { pointer-events: none; }
 /* The box the name stands in is the window, not the painting: phones stack a
    title higher than the painting, and Safari cuts at the edge of the box even
    with no-clip. The painting is also several phones wide, too big a layer for

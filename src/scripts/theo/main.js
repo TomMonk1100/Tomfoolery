@@ -9,13 +9,15 @@ import { makeSound } from './sound.js';
 import { makePost } from './post.js';
 import { think } from './words.js';
 import { makeBrain } from './brain.js';
+import { SIZE } from './brain-file.js';
+import { makeInside } from './inside.js';
 import { makeTaste } from './taste.js';
 import { around, parse } from './theo-plan.js';
 import { clamp, ease, lerp, rnd, pick } from './util.js';
 
 const $ = (id) => document.getElementById(id), V = (...a) => new T.Vector3(...a);
 const phone = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const canvas = $('room');
+const canvas = $('room'), stage = $('stage');
 let gl;
 try { gl = new T.WebGLRenderer({ canvas, powerPreference: 'high-performance' }); } catch { $('sorry').hidden = false; throw new Error('no WebGL'); }
 gl.shadowMap.enabled = true; gl.toneMapping = T.NoToneMapping;
@@ -31,16 +33,16 @@ const env = { beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 
 // ---- his thoughts, on a slip of paper by his head
 const slip = $('say'); let slipT = 0;
 const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
-const taste = makeTaste(), brain = makeBrain({ dull: taste.dull }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
+const taste = makeTaste(), inside = makeInside({ taste }), brain = makeBrain({ dull: taste.dull, tell: inside.tell }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
 const can = () => around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2 });
 const now_ = () => ({ time: hours(), mood: mind.mood }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
 /** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
 async function speak(kind, line) {
-  if (line) { say(line); return; }
+  if (line) { say(line); inside.tell('said', { text: line, own: true }); return; }
   const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); return; } }
-  const own = await brain.think(kind, now_()), words = own ?? think(kind); if (words && (kind !== 'dream' || mind.asleep)) say(words, kind === 'dream');
+  const own = await brain.think(kind, now_()), words = own ?? think(kind); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own }); }
 }
-const mind = makeMind({ cat, mug, box, string, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish() }, show: (plan) => write(plan, true) });
+const mind = makeMind({ cat, mug, box, string, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish() }, show: (plan) => write(plan, true), tell: inside.tell });
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0;
@@ -73,7 +75,7 @@ const tip = $('note'); let tipT = 0; const note = (s) => { tip.textContent = s; 
 let W = 1, H = 1, aspect = 1, scale = 1; const look = V(0, 1.3, 0), eye = V(0.35, 2.2, 8.6), drift = { x: 0, y: 0 };
 let zoomed = 0, quality = 1;
 function size() {
-  W = innerWidth; H = innerHeight; aspect = W / H; const pr = Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75) * quality;
+  W = stage.clientWidth || 1; H = stage.clientHeight || 1; aspect = W / H; const pr = Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75) * quality;
   gl.setPixelRatio(pr); gl.setSize(W, H, false); post.size(Math.round(W * pr), Math.round(H * pr)); room.dustU.px.value = pr;
   cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55)); cam.updateProjectionMatrix(); dock();
 }
@@ -148,23 +150,23 @@ canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel
 let hop = 0, petKey = 0;
 $('pet').addEventListener('click', () => { sound.start(); petKey = 3; });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && string.on) toggleString(); });
-addEventListener('resize', size);
+new ResizeObserver(size).observe(stage);
 // ---- his brain: a download, so it is offered once and remembered
 const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false; try { wise = localStorage.getItem('theo-brain') === '1'; } catch { /* private window */ }
-const showBrain = (s) => { brainS.textContent = s ?? (brain.state === 'on' ? 'brain on' : 'give him a tiny brain (190 MB)'); brainB.setAttribute('aria-pressed', brain.state === 'on'); };
+const showBrain = (s) => { brainS.textContent = s ?? (brain.state === 'on' ? 'brain on' : `give him a tiny brain (${SIZE})`); brainB.setAttribute('aria-pressed', brain.state === 'on'); };
 async function wakeBrain() {
   showBrain('looking for it…'); const ok = await brain.wake((k) => showBrain(k < 1 ? `growing a brain… ${Math.round(k * 100)}%` : 'waking up…')); showBrain(ok ? null : 'no brain today. try again?');
-  ideaB.hidden = !ok; if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
+  ideaB.hidden = !ok; inside.offer(ok); if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
   try { localStorage.setItem('theo-brain', ok ? '1' : '0'); } catch { /* fine */ }
 }
-brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
+brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; inside.offer(false); showBrain(); try { localStorage.setItem('theo-brain', '0'); } catch { /* fine */ } } else wakeBrain(); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
 // Either way he wants to know what you thought of it.
 const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'), rateB = [$('yes'), $('no')]; let planT = 0, shownPlan = null;
 function write(plan, quiet) {
   if (quiet && plan.rated) return; shownPlan = plan; scrap.classList.toggle('quiet', !!quiet); $('rate').hidden = !plan.idea; for (const b of rateB) { b.disabled = false; b.classList.remove('picked'); }
   planL.replaceChildren(...plan.beats.map((b) => { const li = document.createElement('li'); li.textContent = b.text.replaceAll(' + ', ', '); return li; })); scrap.classList.add('on'); planT = 60;
-  plan.on = (i) => { [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); };
+  plan.on = (i) => { inside.beat(plan.beats[i]?.text); [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); };
 }
 async function rate(yes) {
   const plan = shownPlan; if (!plan || plan.rated) return; plan.rated = true; sound.start(); for (const b of rateB) b.disabled = true; $(yes ? 'yes' : 'no').classList.add('picked');
@@ -209,6 +211,7 @@ function tick(dt) {
   // Once he is done there is time to answer, then the paper goes away.
   planT -= dt; if (mind.name !== 'plan') planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
   tipT -= dt; if (tipT < 0) tip.classList.remove('on');
+  inside.now({ mood: mind.mood, time: hours(), doing: mind.name });
   sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
 }
 const draw = () => post.render(scene, cam);

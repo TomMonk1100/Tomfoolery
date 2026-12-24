@@ -12,7 +12,7 @@ import { clamp, ease, lerp, pick, rnd, wrap } from './util.js';
 const V = (...a) => new T.Vector3(...a);
 const [IDLE, PET, STRING, BOX, SCENE] = [1, 3, 4, 5, 6];
 
-export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain, show = () => {} }) {
+export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain, show = () => {}, tell = () => {} }) {
   let dt = 0.016, t = 0, now = null, wait = null, air = false, queued = null, spot = null, inBox = false;
   let first = false, later = false, heat = 0, lastPet = -99, zone = 'head', lastTouch = -99, engaged = 0, purr = 0, busyEyes = 0, words = -99, attention = null;
   const petAt = V(), did = {}, tmp = V(), tmp2 = V();
@@ -254,15 +254,16 @@ export function makeMind({ cat, mug, box, string, sound, cam, env, speak, brain,
     nap: { w: () => (engaged < 0.15 ? 3.5 : 0.4) * (1 + env.night), f: () => nap() }, mug: { w: () => (mug.state === 'home' ? (mug.knocks ? 1.7 : 6) : 0), f: knock }, zoom: { w: () => (env.still ? 0 : 0.8 + env.night * 0.5), f: zoom }, glass: { w: 1.2, f: glass }, box: { w: () => (box.here && !box.held ? 2.2 : 0), f: () => boxed(false) },
   };
   function choose() {
-    if (!first) { first = true; return start('mug', knock, IDLE); }
+    if (!first) { first = true; tell('choice', { did: 'mug', why: 'He always starts with the mug.' }); return start('mug', knock, IDLE); }
     if (inBox) return start('boxout', function* () { yield* down(0, 3); }, IDLE);
-    if (env.bird && t - (did.window ?? -99) > 25) return start('window', window_, IDLE);
+    if (env.bird && t - (did.window ?? -99) > 25) { tell('choice', { did: 'window', why: 'There is a bird.' }); return start('window', window_, IDLE); }
     // If he has made up his own mind, that is what happens.
-    const wish = brain.takeWish(); if (wish?.beats) { show(wish); return invent(wish); }
+    const wish = brain.takeWish(); if (wish?.beats) { show(wish); tell('choice', { did: 'plan', why: wish.rated ? 'You liked this one before, so he is doing it again.' : 'His brain had an idea of its own.' }); return invent(wish); }
     const a = wish && ACTS[wish.act], able = a && (typeof a.w === 'function' ? a.w() : a.w) > 0 && t - (did[wish.act] ?? -99) > 40;
-    if (able) { if (wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(wish.act, a.f, IDLE); }
+    if (able) { tell('choice', { did: wish.act, why: 'His brain picked it.' }); if (wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(wish.act, a.f, IDLE); }
     const list = Object.entries(ACTS).map(([n, a]) => { const w = typeof a.w === 'function' ? a.w() : a.w, ago = t - (did[n] ?? -60); return [n, w * clamp(ago / 95, 0.02, 1)]; });
-    let r = Math.random() * list.reduce((s, x) => s + x[1], 0); for (const [n, w] of list) { r -= w; if (r <= 0) return start(n, ACTS[n].f, IDLE); }
+    const all = list.reduce((s, x) => s + x[1], 0); let r = Math.random() * all;
+    for (const [n, w] of list) { r -= w; if (r <= 0) { tell('choice', { did: n, why: 'No idea was ready, so it was a roll of the dice.', odds: list.map(([k, v]) => [k, v / all]).sort((a, b) => b[1] - a[1]).slice(0, 5) }); return start(n, ACTS[n].f, IDLE); } }
     start('sit', () => sit(), IDLE);
   }
 

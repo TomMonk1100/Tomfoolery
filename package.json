@@ -29,8 +29,11 @@
     "@fontsource-variable/shantell-sans": "^5.3.1",
     "@fontsource/gasoek-one": "^5.3.1",
     "@tailwindcss/vite": "^4.3.2",
+    "@wllama/wllama": "^4.1.0",
+    "@wllama/wllama-compat": "^4.1.0",
     "astro": "^7.0.4",
-    "tailwindcss": "^4.3.2"
+    "tailwindcss": "^4.3.2",
+    "three": "^0.184.0"
   },
   "devDependencies": {
     "sharp": "^0.35.2",
