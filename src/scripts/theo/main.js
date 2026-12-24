@@ -12,6 +12,9 @@ import { makeTrinkets } from './trinkets.js';
 import { makeMusic } from './music.js';
 import { makeSound } from './sound.js';
 import { makePost } from './post.js';
+import { makeWeather } from './weather.js';
+import { makeVacuum } from './vacuum.js';
+import { makePhotos, photoFrame } from './photo.js';
 import { think } from './words.js';
 import { makeBrain } from './brain.js';
 import { SIZE } from './brain-file.js';
@@ -33,12 +36,12 @@ const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 120), ram
 scene.background = new T.Color(0x0b1230);
 const room = buildRoom(ramp, new Date()); scene.add(room.group, cam);
 const vinyl = makeVinyl(gl), cat = makeTheo({ ramp, env: vinyl.env, detail: phone ? 0.8 : 1.15, shells: phone ? 14 : 24 }); room.group.add(cat.root);
-const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl);
+const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), weather = makeWeather(room, sound, { still }), vacuum = makeVacuum(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl), photos = makePhotos(room, { shoot });
 const shade = room.contact(0, 0, 1.1, 1.5, 0.5, 0.052);
 // Somebody small who glows in the dark, somewhere different every day.
 vinyl.load('hop', 'lo').then((m) => { m.scale.setScalar(0.34); room.glow.add(m); }).catch(() => { /* gone out */ });
 const fill = new T.PointLight(0xfff0dc, 0, 3.4, 1.2); fill.position.set(0.7, 0.8, -0.6); cam.add(fill);
-const env = { music, beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 0, still, purr: 0, grabbed: 0, idle: 0, rustle: room.rustle, glow: V().copy(room.glow.position).add(V(0, 0.15, 0)), lamp: () => pullLamp(), hop: () => { hop = 1; sound.play('squeak'); } };
+const env = { music, weather, beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 0, still, purr: 0, grabbed: 0, idle: 0, rustle: room.rustle, glow: V().copy(room.glow.position).add(V(0, 0.15, 0)), lamp: () => pullLamp(), hop: () => { hop = 1; sound.play('squeak'); } };
 
 // ---- his thoughts, on a slip of paper by his head
 const slip = $('say'); let slipT = 0;
@@ -52,21 +55,21 @@ async function speak(kind, line) {
   const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); return; } }
   const own = await brain.think(kind, now_()), words = own ?? think(kind); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own }); }
 }
-const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish() }, show: (plan) => write(plan, true), tell: inside.tell });
+const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, vacuum, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish() }, show: (plan) => write(plan, true), tell: inside.tell });
 
 // ---- time of day
-let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0;
+let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0, auto = 0;
 const real = () => new Date(), shown = () => new Date(Date.now() + shift);
 function beamSpot() {
-  if (L.day < 0.35 || L.moon) return null;
+  if (L.day < 0.35 || L.moon || L.grey > 0.55) return null;
   const tries = []; const [dx, dy, dz] = L.dir, b = room.windows.back, l = room.windows.left;
   for (let y = 1.4; y < 3.6; y += 0.2) { const s = y / dy; if (dz < -0.08) tries.push([(b.x0 + b.x1) / 2 - dx * s, -2.7 - dz * s]); if (dx < -0.08) tries.push([-3.9 - dx * s, (l.z0 + l.z1) / 2 - dz * s]); }
   const ok = tries.filter(([x, z]) => x > FLOOR.x[0] + 0.3 && x < 1.7 && z > -0.5 && z < 2.4); if (!ok.length) return null;
   ok.sort((p, q) => Math.hypot(p[0], p[1] - 1.1) - Math.hypot(q[0], q[1] - 1.1)); return { x: ok[0][0], z: ok[0][1] };
 }
 function relight() {
-  const d = shown(); L = lightAt(d); L.phase = moonPhase(d);
-  const auto = L.lamp; L.lamp = lamp; if (lampSet !== null && lampSet > auto) L.lamp = lamp;
+  const d = shown(); L = weather.dress(lightAt(d)); L.phase = moonPhase(d);
+  auto = L.lamp; L.lamp = lamp; if (lampSet !== null && lampSet > auto) L.lamp = lamp;
   env.beam = beamSpot(); env.night = L.night; room.relight(L, env.beam);
   cat.light = clamp(Math.max(L.day, lamp * 0.62), 0.22); cat.dark = clamp(1 - Math.max(L.day, lamp * 0.9)); cat.skin.uRim.value.setRGB(...L.rim).lerp(new T.Color(1, 0.62, 0.32), lamp * 0.45); cat.skin.uRimAmt.value = lerp(0.62, 0.7, L.night); cat.skin.uSun.value.set(...L.dir); if (lamp > 0.5) cat.skin.uSun.value.lerp(V(0.75, 0.5, -0.45), 0.6).normalize();
   post.last.uniforms.night.value = L.night;
@@ -79,6 +82,7 @@ function turnClock() {
   else { peek = (peek + 1) % HOURS.length; if (peek === turnClock.first) peek = -1; }
   if (peek < 0) { shiftTo = 0; note(`${clockText(now)}. That’s really now.`); } else { shiftTo = townHour(now, HOURS[peek]) - now; if (shiftTo < shift - 3600000) shift = shiftTo - 1; note(`Pretend it’s ${clockText(new Date(now.valueOf() + shiftTo))}`); }
 }
+function changeSky() { sound.play('tok'); note(weather.turn()); }
 const tip = $('note'); let tipT = 0; const note = (s) => { tip.textContent = s; tip.classList.add('on'); tipT = 3; };
 
 // ---- the camera
@@ -128,9 +132,22 @@ const showSound = () => { sound.muted = quiet; soundB.setAttribute('aria-pressed
 makeVolumes(sound, (k) => { hear(); if (k === 'theo') sound.play('mrrp'); else if (k === 'room') sound.play('clink', 0.7); });
 soundB.addEventListener('click', () => { quiet = !quiet; hear(); showSound(); try { localStorage.setItem('theo-quiet', quiet ? '1' : '0'); } catch { /* fine */ } });
 
+// ---- the camera you hold
+/** Paint the picture straight into the print: a small square room, seen from nearer. */
+function shoot(x, left, top, S, kind) {
+  const { at, from: eye_ } = photoFrame(cam, cat, kind), was = cam.position.clone(), turn = cam.quaternion.clone(), [fov, asp] = [cam.fov, cam.aspect], yaw = cat.yaw, tilt = cat.tilt;
+  gl.setPixelRatio(1); gl.setSize(S, S, false); post.size(S, S); room.dustU.px.value = 1; cam.fov = 28; cam.aspect = 1; cam.updateProjectionMatrix(); cam.position.copy(eye_); cam.lookAt(at); cam.updateMatrixWorld(); fill.intensity = 1.1;
+  // He moved: several of him on one print.
+  const n = kind === 'blur' ? 6 : 1; for (let i = 0; i < n; i++) { if (n > 1) { cat.yaw = yaw + (i - 2.5) * 0.09; cat.tilt = tilt + (i - 2.5) * 5; cat.update(0.02); } draw(); x.globalAlpha = 1 / (i + 1); x.drawImage(canvas, left, top, S, S); } x.globalAlpha = 1;
+  cat.yaw = yaw; cat.tilt = tilt; cam.fov = fov; cam.aspect = asp; cam.position.copy(was); cam.quaternion.copy(turn); fill.intensity = 0; size(); cam.updateMatrixWorld(); draw();
+}
+const snapB = $('snap'); let snapping = false;
+function snap() { if (snapping || shelf.held || shelf.opening) return; hear(); snapping = true; note('Say fish…'); mind.photo(async (kind) => { sound.play('shutter'); stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash'); await photos.take(kind); tipT = 0; snapping = false; }); setTimeout(() => { snapping = false; }, 4000); }
+snapB.addEventListener('click', snap); $('retake').addEventListener('click', () => { $('photo').close(); snap(); });
+
 // ---- your hand
 const ray = new T.Raycaster(), ndc = new T.Vector2(), P = { x: 0, y: 0, down: false, seen: false, grab: null, world: V(), throw: V(), moved: 0 }, hitP = V(), a1 = V(), a2 = V();
-const things = [['bowl', bowl.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)]];
+const things = [['bowl', bowl.group], ['crumb', vacuum.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['plant', room.plant], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)]];
 const aim = (e) => { ndc.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2); ray.setFromCamera(ndc, cam); };
 /** Where the hand meets the fur, and which part of him that is. */
 function onCat() {
@@ -144,7 +161,8 @@ function under() {
   const c = onCat(), b = box.here ? near(box.group) : null; if (b && (!c || b.distance < c.s)) return { n: 'box', p: b.point };
   const y = a1.copy(yarn.pos).distanceTo(ray.ray.origin); if (!yarn.carried && ray.ray.distanceSqToPoint(yarn.pos) < 0.032 && (!c || y < c.s)) return { n: 'yarn' };
   const f = shelf.hit(ray.ray); if (f && (!c || f.d < c.s)) return f; if (c) return { n: 'cat', c };
-  for (const [n, o] of things) if (near(o)) return { n }; return null;
+  { const i = photos.pegs.findIndex((p) => p.g.visible && near(p.g)); if (i >= 0) return { n: 'print', i }; }
+  for (const [n, o] of things) if (near(o)) return { n }; return weather.windows.some((w) => ray.intersectObject(w).length) ? { n: 'window' } : null;
 }
 /** The feathers hang on a sheet of air in front of him, and slide along the floor below it. */
 function aimString() { const z = clamp(cat.pos.z + 0.35, 0.6, 2.4), s = (z - ray.ray.origin.z) / ray.ray.direction.z, p = ray.ray.at(s, V()); if (p.y < 0.1) { const f = onFloor(0.08); if (f) p.copy(f); } string.target.set(clamp(p.x, -3, 3.4), clamp(p.y, 0.08, 2.6), clamp(p.z, -0.6, 3.6)); }
@@ -162,16 +180,27 @@ const HAND = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://w
 canvas.addEventListener('pointermove', move);
 canvas.addEventListener('pointerdown', (e) => {
   hear(); try { canvas.setPointerCapture(e.pointerId); } catch { /* gone already */ } P.down = true; P.moved = 0; P.x = e.clientX; P.y = e.clientY; aim(e); lastPt = null; if (string.on) { aimString(); return; }
-  const u = under(); P.grab = u?.n ?? null; P.fig = u?.f; P.box = u?.b; if (u?.n === 'cat') { lastPt = u.c.p; mind.pet(u.c.p, V(0, -1, 0), u.c.zone, 0.12); mind.poke(); }
+  const u = under(); P.grab = u?.n ?? null; P.fig = u?.f; P.box = u?.b; P.print = u?.i; if (u?.n === 'cat') { lastPt = u.c.p; mind.pet(u.c.p, V(0, -1, 0), u.c.zone, 0.12); mind.poke(); }
   if (u?.n === 'yarn') { P.throw.set(0, 0, 0); canvas.style.cursor = 'grabbing'; lastMove = performance.now(); }
   if (u?.n === 'box') { const f = onFloor(0.2); P.off = f ? V(f.x - box.pos.x, 0, f.z - box.pos.z) : V(); canvas.style.cursor = 'grabbing'; lastMove = performance.now(); }
 });
 function pullLamp() { sound.play('click'); const on = lamp > 0.4; lampSet = on ? 0 : 1; return on; }
+/** What a tap does to the things around the room. The buttons for keyboards use the same list. */
+const TAPS = {
+  bowl: pourWater, player: touchPlayer, clock: turnClock, window: changeSky,
+  lava() { nook.toggleLava(); sound.play('click'); },
+  lamp() { if (pullLamp()) mind.lampOff(); },
+  crumb() { if (vacuum.out) vacuum.home(); else { vacuum.start(); mind.vacuum(); } },
+  mug() { if (mug.state !== 'floor') { sound.play('clink', 0.6); return; } mug.home(); mind.mugBack(); if (brain.names.mug) note(`This is ${brain.names.mug}.`); },
+  plant() { room.rustle(); sound.play('swish', 0.7); mind.heard(-2.8, 1.6, -1.6); },
+  glow() { hop = 1; sound.play('squeak'); if (Math.random() < 0.6) speak('glow'); },
+};
+for (const b of document.querySelectorAll('#reach button')) b.addEventListener('click', () => { hear(); const n = b.dataset.tap; if (n === 'boop') mind.boop(); else if (n === 'five') mind.five('R'); else TAPS[n](); });
 function up() {
   if (P.grab === 'box') { box.held = false; if (P.moved < 8) { box.bump(1); sound.play('card', 0.6); } }
   if (P.grab === 'yarn') { const tap = P.moved < 8, a = rnd(Math.PI * 2); yarn.held = false; if (performance.now() - lastMove > 120) P.throw.multiplyScalar(0.2); if (tap) yarn.push(Math.sin(a) * 2.4, Math.cos(a) * 1.8, 1.4); else yarn.push(P.throw.x * 0.7, P.throw.z * 0.7, clamp(P.throw.length() * 0.25, 0.2, 1.8)); mind.yarn(); }
   // Tap a figure to pick it up, and anywhere else to put it back.
-  if (P.moved < 10) { if (P.grab === 'figure') lookAt(P.fig); else if (P.grab === 'blind') unbox(P.box); else if (P.grab === 'held') shelf.turn(0.9, 0); else if (shelf.held) putBack(); if (P.grab === 'bowl') pourWater(); if (P.grab === 'player') touchPlayer(); if (P.grab === 'lava') { nook.toggleLava(); sound.play('click'); } if (P.grab === 'mug' && mug.state === 'floor') { mug.home(); mind.mugBack(); if (brain.names.mug) note(`This is ${brain.names.mug}.`); } else if (P.grab === 'mug') sound.play('clink', 0.6); if (P.grab === 'clock') turnClock(); if (P.grab === 'lamp') { if (pullLamp()) mind.lampOff(); } if (P.grab === 'glow') { hop = 1; sound.play('squeak'); if (Math.random() < 0.6) speak('glow'); } }
+  if (P.moved < 10) { if (P.grab === 'figure') lookAt(P.fig); else if (P.grab === 'blind') unbox(P.box); else if (P.grab === 'held') shelf.turn(0.9, 0); else if (shelf.held) putBack(); if (P.grab === 'print') photos.look(P.print); if (P.grab === 'cat') { const d = (b) => ray.ray.distanceToPoint(a1.setFromMatrixPosition(cat.bones[b].matrixWorld)); if (ray.ray.distanceToPoint(cat.nose) < 0.062) mind.boop(); else if (cat.pose === 'sit' && Math.min(d('pawFL'), d('pawFR')) < 0.12) mind.five(d('pawFL') < d('pawFR') ? 'L' : 'R'); } TAPS[P.grab]?.(); }
   P.down = false; P.grab = null; if (string.on && phone) string.target.y = Math.min(string.target.y, 0.1);
 }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { lastPt = null; drift.tx = drift.ty = 0; env.pointer = null; });
@@ -186,7 +215,7 @@ backB.addEventListener('click', putBack); nextB.addEventListener('click', () => 
 const panels = makePanels(), found = makeShelf(shelf, { pick: (f) => { lookAt(f); backB.focus({ focusVisible: false }); }, open: unbox });
 let hop = 0, petKey = 0, near_ = 0;
 $('pet').addEventListener('click', () => { hear(); petKey = 3; });
-addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || panels.shut(true)) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || panels.shut(true)) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
 new ResizeObserver(size).observe(stage);
 // ---- his brain: a download, so it is offered once and remembered
 const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false; try { wise = localStorage.getItem('theo-brain') === '1'; } catch { /* private window */ }
@@ -217,6 +246,7 @@ async function haveIdea() {
   if (!plan) { say('no. nothing. it’s empty in here.'); return; } write(plan); if (!mind.invent(plan)) { scrap.classList.remove('on'); say('hold on. I’m busy.'); }
 }
 ideaB.addEventListener('click', haveIdea);
+weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.start();
 showBrain(); if (wise && !window.__byHand) wakeBrain();
 let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = performance.now(); sound.hush(true); } else { sound.hush(false); last = performance.now(); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); } });
 
@@ -228,16 +258,25 @@ function birds(dt, t) {
   if (bird.stay) { bird.stay -= dt; const leaving = bird.stay < 0.9; bird.k = clamp(bird.k + (leaving ? -dt : dt) / 0.9); room.bird.visible = true; room.bird.position.lerpVectors(bird.from, perch, 1 - (1 - bird.k) ** 2); room.bird.position.y += Math.abs(Math.sin(t * 3)) ** 12 * 0.06; room.bird.rotation.y = 0.5 + Math.round(Math.sin(t * 0.9) * 1.4) * 0.6; if (Math.random() < dt * 0.25) sound.play('tweet', 1, 2); if (bird.stay <= 0) { bird.stay = 0; bird.next = rnd(55, 110); room.bird.visible = false; bird.k = 0; } env.bird = bird.stay > 1 && bird.k > 0.8 ? perch : null; } else env.bird = null;
 }
 
+// ---- a moth, once the lamp is on
+const moth = { o: new T.Group(), next: 20, stay: 0, p: V(), a: 0 }; moth.o.visible = false; room.group.add(moth.o);
+{ const w = new T.Shape(); w.moveTo(0, 0); w.bezierCurveTo(0.03, 0.05, 0.075, 0.05, 0.07, 0.012); w.bezierCurveTo(0.066, -0.012, 0.04, -0.008, 0.045, -0.035); w.bezierCurveTo(0.03, -0.055, 0.008, -0.03, 0, 0); const geo = new T.ShapeGeometry(w).rotateX(-Math.PI / 2), m = room.mat(0xe9d6b4, null, { side: T.DoubleSide, emissive: 0xffb060, emissiveIntensity: 0.25 }); moth.wings = [1, -1].map((s) => { const k = new T.Mesh(geo, m); k.scale.x = s; moth.o.add(k); return k; }); room.add(new T.SphereGeometry(0.011, 8, 6), m, 0, 0, 0, { to: moth.o, s: [0.8, 0.8, 2.6], cast: false }); }
+function moths(dt, t) {
+  moth.next -= dt; const on = lamp > 0.6 && L.night > 0.5; if (!moth.stay && moth.next < 0 && on) { moth.stay = rnd(24, 40); moth.a = 0; } if (!moth.stay) { env.moth = null; return; }
+  moth.stay = on ? Math.max(0, moth.stay - dt) : Math.min(moth.stay, 0.01); if (moth.stay <= 0.02) { moth.stay = 0; moth.next = rnd(50, 100); moth.o.visible = false; env.moth = null; return; }
+  moth.a = Math.min(1, moth.a + dt * 0.4); const far = 2.2 * (1 - moth.a) + 2 * clamp(1 - moth.stay / 1.5), k = t * 2.3; moth.p.set(3.5 + Math.sin(k) * 0.5 + Math.sin(k * 2.7) * 0.14 - far, 2.28 + Math.sin(k * 1.7) * 0.28 + Math.sin(k * 4.1) * 0.06 + far * 0.6, -1.62 + Math.cos(k) * 0.3); moth.o.lookAt(moth.p); moth.o.position.copy(moth.p); moth.o.visible = true; moth.wings.forEach((w, i) => { w.rotation.z = (i ? -1 : 1) * (0.35 + Math.sin(t * 46) * 0.85); }); env.moth = moth.p;
+}
+
 // ---- every frame
 let t = 0, last = performance.now(), slow = 0, frames = 0, skip = false;
 const head = V();
 function tick(dt) {
   t += dt; env.idle += dt;
   shift += (shiftTo - shift) * ease(1.6, dt); if (Math.abs(shift - shiftTo) < 20000) shift = shiftTo;
-  const want = lampSet ?? (L ? lightAt(shown()).lamp : 0), was = lamp; lamp += (want - lamp) * ease(9, dt); lit -= dt; if (lit < 0 || shift !== shiftTo || Math.abs(lamp - was) > 0.002) { lit = 1; relight(); }
+  const want = lampSet ?? auto, was = lamp; lamp += (want - lamp) * ease(9, dt); lit -= dt; if (lit < 0 || shift !== shiftTo || weather.moving || Math.abs(lamp - was) > 0.002) { lit = 1; relight(); }
   if (petKey > 0) { petKey -= dt; const s = Math.sin(t * 5), p = V(cat.head.x + s * 0.15, cat.head.y + 0.3, cat.head.z + 0.1); mind.pet(p, V(Math.cos(t * 5), 0, 0), 'head', dt * 0.9); }
-  birds(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
-  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); waterB.classList.toggle('thirsty', bowl.low); mind.update(dt, t); box.update(dt, t); cat.update(dt); room.update(dt, t, shown());
+  birds(dt, t); moths(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
+  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); room.update(dt, t, shown()); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
   shade.position.set(cat.pos.x + Math.sin(cat.yaw) * -0.05, cat.pos.y > 0.3 && !mind.inBox && !mind.flying ? cat.pos.y + 0.004 : 0.052, cat.pos.z); shade.rotation.y = cat.yaw; shade.visible = !mind.inBox; shade.material.opacity = 0.5;
   hop = Math.max(0, hop - dt * 1.6); room.glow.children.forEach((o) => { o.position.y = Math.sin(hop * Math.PI) * 0.14; });
   if (!still) { drift.x += ((drift.tx ?? 0) - drift.x) * ease(2, dt); drift.y += ((drift.ty ?? 0) - drift.y) * ease(2, dt); }
@@ -258,8 +297,8 @@ function frame(now) {
   // If this machine is struggling, draw fewer pixels.
   if (raw < 0.2 && !mind.asleep) { slow = lerp(slow, raw, 0.04); if (++frames > 90 && slow > 0.024 && quality > 0.55) { quality *= 0.84; cat.thin(); frames = 0; slow = 0.016; size(); } }
 }
-let visits = 0; try { visits = +(localStorage.getItem('theo-visits') ?? 0); localStorage.setItem('theo-visits', visits + 1); } catch { /* private window */ } env.met = visits > 0;
-size(); mind.do(still ? 'love' : 'hello'); eye.set(0.35 * (aspect > 1 ? 1 : 0.2), 2.2, 8.6); cam.position.copy(eye); cam.lookAt(look); L = lightAt(shown()); lamp = L.lamp; relight(); slow = 0.016;
+let visits = 0; try { visits = +(localStorage.getItem('theo-visits') ?? 0); localStorage.setItem('theo-visits', visits + 1); } catch { /* private window */ } env.met = visits > 0; try { const was = +(localStorage.getItem('theo-seen') ?? 0); env.days = was ? (Date.now() - was) / 864e5 : 0; localStorage.setItem('theo-seen', Date.now()); } catch { /* private window */ }
+size(); mind.do(still ? 'love' : 'hello'); eye.set(0.35 * (aspect > 1 ? 1 : 0.2), 2.2, 8.6); cam.position.copy(eye); cam.lookAt(look); L = lightAt(shown()); weather.dress(L); lamp = auto = L.lamp; relight(); slow = 0.016;
 tick(0.016); camera(0, true); tick(0.016); draw(); document.body.classList.add('ready');
-if (window.__byHand) window.__room = { tick, draw, cat, mind, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
+if (window.__byHand) window.__room = { tick, draw, cat, mind, weather, snap, photos, vacuum, moth, changeSky, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
 else requestAnimationFrame(frame);

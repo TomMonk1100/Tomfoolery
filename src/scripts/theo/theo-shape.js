@@ -148,7 +148,7 @@ export function buildTheo(detail = 1) {
     const bib = b === 'neck' || b === 'chest' ? Math.max(0, n[2]) * Math.max(0, 1 - Math.abs(p[1] - 0.52) / 0.24) : 0, seat = b.startsWith('ha') ? Math.max(0, -n[2]) : 0, under = b === 'mid' ? Math.max(0, -n[1]) : 0, wisp = b[0] === 't' && b[1] >= '0' && b[1] <= '9' ? +b[1] * 0.035 : 0;
     // Flat under the collar, and lying over its edges.
     const along = alongNeck(p), strap = b === 'neck' || b === 'chest' || b === 'mid' ? Math.max(smooth(0.024, 0.12, along), smooth(-0.026, -0.058, along), smooth(0.3, 0.42, Math.hypot(p[0], p[1] - 0.6, p[2] - 0.33))) : 1, bell = 0.3 + 0.7 * smooth(0.05, 0.13, Math.hypot(p[0], p[1] - 0.435, p[2] - 0.46));
-    return { comb: leg ? [0, -0.8, 0.1] : bib > 0.1 ? [p[0] * 0.8, -0.95, 0.12] : [0, -0.25, -0.9], fur: leg && n[1] < -0.6 && p[1] < 0.05 ? 0.1 : (1 + bib * 0.75 + seat * 0.35 + under * 0.3 + wisp) * strap * bell, tint: leg && n[1] < -0.75 && p[1] < 0.02 ? 1 : 0 };
+    return { comb: leg ? [0, -0.8, 0.1] : bib > 0.1 ? [p[0] * 0.8, -0.95, 0.12] : [0, -0.25, -0.9], fur: leg && n[1] < -0.6 && p[1] < 0.05 ? 0.1 : (1 + bib * 0.75 + seat * 0.35 + under * 0.3 + wisp) * strap * bell, tint: leg && n[1] < -0.35 && p[1] < 0.05 ? 1 : 0 };
   });
   const headAll = [...skull, ...ears], sk = field(skull, 0.075);
   const hf = (x, y, z) => smin(sk(x, y, z), Math.min(ears[0].d(x, y, z), ears[1].d(x, y, z)), 0.045);
@@ -163,7 +163,9 @@ export function buildTheo(detail = 1) {
     // Cheeks: longest low on the sides, combed out and down.
     const cheek = s(0.17, 0.33, Math.abs(p[0])) * s(0.12, -0.08, p[1]) * s(0.22, 0.02, p[2]), side = Math.sign(p[0]);
     // Ear fluff grows from the inner edge, across the opening.
-    if (inner) return { fur: 0.35 + 1.5 * s(0.4, 0.2, p[1]) * s(0.24, 0.17, Math.abs(p[0])), tint: 1, comb: [side * 0.7, 0.7, 0.25] };
+    // The pink stops short of the skull, which stays put when an ear folds back.
+    const root = inner && s(0.012, 0.05, sk(...p));
+    if (root > 0) return { fur: 0.35 + 1.5 * s(0.4, 0.2, p[1]) * s(0.24, 0.17, Math.abs(p[0])), tint: root, comb: [side * 0.7, 0.7, 0.25] };
     // Eyelids: fur that only grows in as an eye shuts. How much, and how far down the eye it is.
     const lid = [s(0.125, 0.085, eye), (p[1] - FACE.eye[1]) / 0.1];
     return { fur: face * (1 + cheek * 0.95), tint: 0, lid, comb: b.startsWith('ear') ? [0, 0.8, 0] : out.map((v, i) => (v / l) * 0.9 * (1 - cheek) + [side * 0.75, -0.8, -0.15][i] * cheek) };

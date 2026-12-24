@@ -1,7 +1,7 @@
 // Photographs everybody in cast.py for the box art and the collection. With the dev server up:
 //   NODE_PATH=$(npm root -g) node portraits.cjs     (needs Playwright)
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const LIST = 'sip:14 hug:8 flip:0 nap:0 mug:8 read:18 chin:16 leaf:10 moon:-10 yarn:12 serrana:-12 poblana:-8 cayenne:-14 habanera:8 serrana-off:-8 poblana-off:-12 cayenne-off:8 habanera-off:-16 roadie:12 cactus:8 rocket:20 jack:-16 gold:10'.split(' '), S = 280, A = 6, D = 4;
+const LIST = 'sip:14 hug:8 flip:0 nap:0 mug:8 read:18 chin:16 leaf:10 moon:-10 yarn:12 serrana:-12 poblana:-8 cayenne:-14 habanera:8 serrana-off:-8 poblana-off:-12 cayenne-off:8 habanera-off:-16 roadie:12 cactus:8 rocket:20 jack:-16 gold:10 toast:10 ghost:12 astro:12 cowboy:-12 boxed:14 crumb:20'.split(' '), S = 280, A = 6, D = 5;
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: S * A, height: S * D } });
   p.on('pageerror', (e) => console.log(e.message)); await p.route('**/blank', (r) => r.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><canvas id=c></canvas>' })); await p.goto('http://localhost:4321/blank');

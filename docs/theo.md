@@ -22,10 +22,14 @@ out of the sitemap, the search and the road signs.
 | `taste.js` | Your yes or no to his ideas, and what he does about it |
 | `words.js` | Lines written by hand, for when the brain is off or too slow |
 | `habits.js` | What he does with the water, yarn, treats, figures, records and armchair |
+| `weather.js` | The real weather in Breckenridge, outside the glass and on it |
+| `photo.js` | The camera, the prints and what is written on them |
+| `vacuum.js` | Crumb, a robot vacuum. He rides it |
 | `bowl.js` | His water: the bowl, the ripples and the jug |
 | `figures.js`, `trinkets.js`, `cartons.js` | The little figures, picking them up and knocking them off; the blind boxes |
 | `vinyl.js`, `faces.js` | What the figures are made of, the light on them, and the printed faces |
 | `nook.js`, `music.js` | Record player, lava lamp and cards; the tunes, played live by code |
+| `fuse.js` | Pours what stands still into a few big pieces, so there is less to draw |
 | `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string, yarn, treats; the room, its painted surfaces, the real sun |
 | `public/theo/brain-2/` | The trained model, in four parts, with its license |
 | `public/theo/figures/` | The figures, a light and a detailed model of each, and their portraits |
@@ -42,10 +46,28 @@ There is no test for how he looks. To drive him by hand, set
 `__room.draw()`, `__room.setHour(18)`, `__room.mind.do('mug')` and
 `__room.act('jump on chair; tap lamp', 'my idea')`.
 
+## Taps
+
+`TAPS` in `main.js` lists what a tap does to each thing in the room, and the
+buttons in `#reach` (seen only when reached by keyboard) use the same list. A tap on
+the windows turns the weather: rain, storm, snow, fog, then the real thing again.
+It comes from the same Open-Meteo client as the Sky Window, and the credit in
+the sound panel has to stay. The camera is in the top corner, and the last three
+prints hang from the lights (`theo-photos` in the visitor's browser).
+
+## Keeping it fast and alive
+
+- The room draws about 500 things a frame. `fuse()` keeps it there, so anything in
+  `room.js` or `nook.js` that moves or gets asked for by name has to be in its `keep`
+  list. A shut blind box is one shape with one picture.
+- His scripts are generators. A loop in one has to `yield` every way round, or
+  the whole page freezes. That has happened.
+
 ## Little things
 
 The figures are Tom's own Snoopy drawings as stands, plus original ones: people
-who glow in the dark, a band called The Jalapeños, and odds and ends. They are
+who glow in the dark, a band called The Jalapeños, Theo himself in six
+kinds of trouble, and odds and ends. They are
 in the spirit of Smiski and Peach Riot, not copies, and should stay that way
 (see "Not allowed" in `DESIGN.md`). Give a new one an entry in `FIGURES` with a
 free spot from `SPOTS` in `trinkets.js`. `boxed: true` puts it in a blind box.
@@ -56,7 +78,7 @@ heads they had first. Their faces are printed flat (`faces.js`), not sculpted.
 
 They are sculpted in code, like clay: `clay.py` has the tools, `parts.py` the pieces
 they share, `band.py` the girls (`Girl` holds the body, so a new one is mostly hair,
-clothes and a pose) and `cast.py` everybody else. The light model (`-lo`) stands on the shelf, and the detailed one (`-hi`)
+clothes and a pose), `tiny.py` the Tiny Theos (`theo()` in `parts.py` is the cat) and `cast.py` everybody else. The light model (`-lo`) stands on the shelf, and the detailed one (`-hi`)
 is only downloaded when somebody picks the figure up. To change one or add one:
 
 ```sh
@@ -67,7 +89,7 @@ NODE_PATH=$(npm root -g) node portraits.cjs          # with the dev server runni
 ```
 
 A new figure also needs its name in `LIST` in `portraits.cjs`, in the same order
-as `FIGURES`. If the grid grows, change `PORTRAITS` in `figures.js` and
+as `order` in `PORTRAITS`. If the grid grows, change `PORTRAITS` in `figures.js` and
 `background-size` on `.piece i` in `theo.astro` too. The portraits are what the box art and the shelf page are made of.
 
 Music, the room and Theo have a volume each. A new noise belongs to the room unless
@@ -103,11 +125,12 @@ decides what to do with them.
 
 ### Not taught yet
 
-The water, yarn, treats, figures, records and armchair came after his last lessons. So:
+The water, yarn, treats, figures, records, armchair, weather, vacuum and moth came after his last lessons. So:
 
 - `HAPPENED` has phrases he was never trained on: `again`, `yarn`, `yarnwon`,
   `gift`, `treat`, `full`, `sill`, `sillafter`, `figure`, `unbox`, `gold`,
-  `music`, `scratch`, `biscuits`, `sneeze`, `drink`, `empty`, `refill`. The hand-written lines for them in
+  `music`, `scratch`, `biscuits`, `sneeze`, `drink`, `empty`, `refill`,
+  `rain`, `snow`, `thunder`, `boop`, `five`, `vacuum`, `rideon`, `moth`, `days`. The hand-written lines for them in
   `words.js` show the voice. They need lines in the lessons.
 - He can't choose or plan with any of it. The words in `theo-plan.js` were left
   alone so the current model still fits, and about a third of the time

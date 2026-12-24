@@ -75,6 +75,9 @@ export function coat(ramp, shells) {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         uniform sampler2D uHair; uniform vec3 uRim, uSun; uniform float uRimAmt;
         varying float vH, vTint, vFur; varying vec3 vB, vBN, vW, vT;
+        // Under each paw: one big pad and four small ones, by where they are when he stands still.
+        float pad(vec2 p, vec2 at, vec2 r) { return smoothstep(1.12, 0.88, length((p - at) / r)); }
+        float beans(vec3 p) { if (p.y > 0.1) return 1.0; vec2 q = vec2(abs(p.x), p.z) - (p.z > 0.0 ? vec2(0.13, 0.325) : vec2(0.16, -0.335)); vec2 m = vec2(abs(q.x), q.y); return max(max(pad(q, vec2(0.0, -0.018), vec2(0.037, 0.030)), pad(m, vec2(0.021, -0.034), vec2(0.022, 0.020))), max(pad(m, vec2(0.0175, 0.058), vec2(0.0150, 0.022)), pad(m, vec2(0.049, 0.032), vec2(0.0140, 0.021)))); }
         float strand(vec3 t, vec3 h, float n) { float d = dot(t, h); return pow(max(0.0, 1.0 - d * d), n); }`)
         .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 an = abs(vBN);
@@ -86,7 +89,7 @@ export function coat(ramp, shells) {
         // Black, but the brown and plum kind that shows up in the sun.
         vec3 root = vec3(0.006, 0.0045, 0.009), tip = mix(vec3(0.021, 0.017, 0.027), vec3(0.040, 0.029, 0.035), hr.g * hr.g);
         vec3 fc = mix(root, tip, ${shell ? '0.25 + 0.75 * vH' : '0.2'});
-        diffuseColor.rgb = mix(fc, mix(vec3(0.42, 0.19, 0.23), vec3(0.10, 0.06, 0.085), ${shell ? 'vH * 0.9' : '0.0'}), vTint * 0.85);
+        diffuseColor.rgb = mix(fc, mix(vec3(0.42, 0.19, 0.23), vec3(0.10, 0.06, 0.085), ${shell ? 'vH * 0.9' : '0.0'}), vTint * 0.85 * beans(vB));
         // The lines between his toes.
         if (vB.y < 0.115 && vB.z > -0.62) { float cx = abs(vB.x) - (vB.z > 0.0 ? 0.13 : 0.16), fz = vB.z - (vB.z > 0.0 ? 0.36 : -0.29); float line = min(abs(cx), abs(abs(cx) - 0.043)); diffuseColor.rgb *= 1.0 - 0.85 * (1.0 - smoothstep(0.002, 0.009, line)) * smoothstep(-0.01, 0.035, fz) * (1.0 - smoothstep(0.075, 0.105, vB.y)); }
         ${shell ? 'diffuseColor.a = cover;' : ''}`)
@@ -102,7 +105,7 @@ export function coat(ramp, shells) {
         vec3 hv = normalize(uSun + vv), tt = normalize(vT); float facing = smoothstep(-0.25, 0.55, dot(nn, uSun)), jit = (hr.g - 0.5) * 0.5;
         float s1 = strand(normalize(tt + nn * (0.12 + jit)), hv, 70.0), s2 = strand(normalize(tt - nn * (0.18 - jit)), hv, 14.0);
         float up = clamp(nn.y * 0.6 + 0.4, 0.0, 1.0);
-        outgoingLight += (uRim * s1 * (0.35 + hr.g) * 0.075 + uRim * vec3(1.0, 0.72, 0.66) * s2 * 0.026) * uRimAmt * facing * ${shell ? '(0.15 + 0.85 * vH * vH)' : '0.1'} * (1.0 - vTint);
+        outgoingLight += (uRim * s1 * (0.35 + hr.g) * 0.075 + uRim * vec3(1.0, 0.72, 0.66) * s2 * 0.026) * uRimAmt * facing * ${shell ? '(0.15 + 0.85 * vH * vH)' : '0.1'} * (1.0 - vTint * beans(vB));
         // And a little cool sky from above, which is what makes black look like black and not like a hole.
         outgoingLight += vec3(0.30, 0.36, 0.52) * up * up * strand(tt, normalize(vec3(0.0, 1.0, 0.25) + vv), 10.0) * 0.018 * uRimAmt * ${shell ? 'vH' : '0.1'};
         ${shell ? 'gl_FragColor = vec4(outgoingLight, diffuseColor.a);' : '#include <opaque_fragment>'}`);

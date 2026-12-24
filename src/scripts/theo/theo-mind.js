@@ -8,14 +8,17 @@ import * as T from './three.js';
 import { BLOCKS, FLOOR, PERCH } from './room.js';
 import { makeHabits } from './habits.js';
 import { makeActor } from './theo-plan.js';
+import { POSES } from './theo-rig.js';
 import { clamp, ease, lerp, pick, rnd, wrap } from './util.js';
 
 const V = (...a) => new T.Vector3(...a);
 const [IDLE, LOOK, PET, STRING, BOX, SCENE] = [1, 2, 3, 4, 5, 6];
 
-export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sound, cam, env, speak, brain, show = () => {}, tell = () => {} }) {
+export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, vacuum, sound, cam, env, speak, brain, show = () => {}, tell = () => {} }) {
   let dt = 0.016, t = 0, now = null, wait = null, air = false, queued = null, spot = null, inBox = false;
   let first = false, later = false, hungry = false, heat = 0, lastPet = -99, zone = 'head', lastTouch = -99, engaged = 0, purr = 0, busyEyes = 0, words = -99, attention = null;
+  /** The top of the robot vacuum: a place to sit that goes somewhere. */
+  const RIDE = vacuum;
   const petAt = V(), did = {}, tmp = V(), tmp2 = V();
   const talk = (kind, force) => { brain.remember(kind); if (!force && t - words < 11) return; words = t; speak(kind); };
   // What sort of day he is having. The little brain is told; so is nobody else.
@@ -23,7 +26,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
   const mood = () => (t - huff < 50 ? 'offended' : t - smug < 40 ? 'smug' : engaged > 0.45 ? 'clingy' : env.night > 0.6 && Math.floor(t / 60) % 3 === 0 ? 'wild' : ['curious', 'sleepy', 'smug', 'curious', 'clingy', 'wild'][Math.floor(t / 90) % 6]);
   /** Things he will want words for shortly, so they are ready in time. */
   const SOON = { mug: () => [mug.knocks ? 'mugAgain' : 'mug', 'mugAfter'], zoom: () => ['zoom', 'zoomed'], boxed: () => [box.spec?.kind ?? 'box'], hunt: () => ['caught', 'missed'], petted: () => ['pet', 'more', 'trap'], glass: () => ['glass'], nap: () => ['dream'], loaf: () => [seat.last ? 'sun' : 'loaf'], window: () => [env.bird ? 'bird' : 'town'], tail: () => ['tail'], plant: () => ['monstera'], wash: () => ['wash'], yarn: () => ['yarn', 'yarnwon'], gift: () => ['gift'], sill: () => ['sill', 'sillafter'], vibe: () => ['music'], treat: () => ['treat'], scratch: () => ['scratch'], biscuits: () => ['biscuits'], drink: () => [bowl.low ? 'empty' : 'drink'] };
-  const calm = () => { cat.limbs = {}; cat.face = {}; cat.wiggle = cat.kick = cat.lick = cat.chatter = cat.knead = cat.tip = cat.puff = 0; cat.lean.set(0, 0, 0); cat.tilt = 0; cat.speed = 0; cat.run = false; string.held = null; };
+  const calm = () => { cat.limbs = {}; cat.face = {}; cat.wiggle = cat.kick = cat.lick = cat.chatter = cat.knead = cat.tip = cat.puff = 0; cat.lean.set(0, 0, 0); cat.tilt = cat.cross = 0; cat.speed = 0; cat.run = false; string.held = null; };
   const start = (name, gen, level) => { if (level !== SCENE) env.close = 0; env.focus = 0; if (air) { queued = [name, gen, level]; return; } if (now?.gen) now.gen.return?.(); calm(); now = { name, gen: gen(), level }; wait = null; did[name] = t; for (const k of SOON[name]?.() ?? []) brain.prepare(k); if (level === IDLE) brain.ponder(); };
   const local = (p, out = tmp) => cat.root.worldToLocal(out.copy(p));
   const facing = (x, z) => Math.atan2(x - cat.pos.x, z - cat.pos.z);
@@ -36,7 +39,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
     const goal = (o.v ?? (o.run ? 3.6 : 1.1)) * clamp(Math.cos(turn) * 1.15, 0.1, 1) * clamp(d / (o.run ? 0.6 : 0.3), 0.3, 1);
     cat.speed = lerp(cat.speed, goal, ease(o.run ? 6 : 6, dt));
     cat.pos.x += Math.sin(cat.yaw) * cat.speed * dt; cat.pos.z += Math.cos(cat.yaw) * cat.speed * dt;
-    const blocks = box.here && !o.toBox ? [...BLOCKS, [box.pos.x, box.pos.z, box.spec.w * 0.62]] : BLOCKS;
+    const blocks = box.here && !o.toBox ? [...BLOCKS, [box.pos.x, box.pos.z, box.spec.w * 0.62]] : [...BLOCKS]; blocks.push([vacuum.x, vacuum.z, 0.2]);
     for (const [bx, bz, r] of blocks) { const ex = cat.pos.x - bx, ez = cat.pos.z - bz, e = Math.hypot(ex, ez) || 1, R = r + 0.3; if (e < R && Math.hypot(x - bx, z - bz) > r) { const k = (R - e) * ease(12, dt); cat.pos.x += (ex / e) * k + (-ez / e) * k * 0.7; cat.pos.z += (ez / e) * k + (ex / e) * k * 0.7; } }
     const f = Math.floor(cat.phase * 4); if (f !== cat.foot) { cat.foot = f; sound.play('step', o.run ? 1.6 : 0.5, 0.05); if (o.run && f === 0) sound.play('jingle', 0.6); }
     return d;
@@ -64,14 +67,18 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
     const p = spot; if (!p) return; yield* face(facing(...p.from)); yield* leap(p.from[0], 0, p.from[1], 0.12, { off: () => { spot = null; } });
   }
   function* up(name) { const p = PERCH[name]; if (spot === p) return; yield* go(...p.from); yield* face(facing(p.x, p.z)); cat.gaze = V(p.x, p.y, p.z); yield* leap(p.x, p.y, p.z, 0.32, { then: () => { spot = p; } }); }
+  /** Onto the vacuum, which waits for him, and off he goes. */
+  function* board() { vacuum.wait = true; try { const f = vacuum.from; yield* go(...f, { max: 6 }); yield* face(facing(vacuum.x, vacuum.z)); cat.gaze = V(vacuum.x, 0.1, vacuum.z); yield* leap(vacuum.x, vacuum.y, vacuum.z, 0.3, { then: () => { spot = RIDE; } }); yield* face(vacuum.yaw); } finally { vacuum.wait = false; } }
   /** Hold out one paw to a point in the room. */
   const reach = (p, side = 'fr', lift = 0) => { local(p); cat.limbs = { ...cat.limbs, [side + 'x']: clamp(tmp.x, -0.5, 0.5), [side + 'y']: tmp.y + lift, [side + 'z']: clamp(tmp.z, 0.1, 0.95) }; };
+  /** Between his front paws, but never in his face. */
+  const grip = (out, away = 0.5) => { out.setFromMatrixPosition(cat.bones.pawFL.matrixWorld).add(tmp.setFromMatrixPosition(cat.bones.pawFR.matrixWorld)).multiplyScalar(0.5); tmp.copy(out).sub(cat.head); const l = tmp.length() || 1; if (l < away) out.addScaledVector(tmp, (away - l) / l); return out; };
   function* hold(s, each) { for (let k = 0; k < s; k += dt) { each?.(k / s, k); yield; } }
 
   // ---- the things he does
   function* hello() {
-    cat.pos.set(cam.position.x - 0.05, cam.position.y - 1.12, cam.position.z - (cam.aspect < 1 ? 3.3 : 2.35)); cat.yaw = 0.02; cat.set('sit'); cat.face = { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }; attention = you; cat.snap(); cat.tilt = 9; env.close = 1;
-    yield* linger(2.3, { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }); cat.face = { to: 0, pu: 0.9 }; cat.tilt = -8; yield 0.55; sound.play('mrrp'); talk(env.met ? 'again' : 'hello', true); yield* linger(1.5, { pu: 0.9 });
+    cat.pos.set(cam.position.x - 0.05, cam.position.y - 1.12, cam.position.z - (cam.aspect < 1 ? 3.6 : 2.35)); cat.yaw = 0.02; cat.set('sit'); cat.face = { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }; attention = you; cat.snap(); cat.tilt = 9; env.close = 1;
+    yield* linger(2.3, { to: 1, ol: 0, or: 1, sm: 1, pu: 0.75 }); cat.face = { to: 0, pu: 0.9 }; cat.tilt = -8; yield 0.55; sound.play('mrrp'); talk(env.days > 2 ? 'days' : env.met ? 'again' : 'hello', true); yield* linger(1.5, { pu: 0.9 });
     cat.face = { ol: 0, or: 0, sm: 1 }; yield 0.6; cat.face = {}; yield 0.35; cat.tilt = 0;
     yield* face(-2.9); env.close = 0; attention = null; cat.gaze = V(0.3, 0, 1); yield* leap(0.35, 0, 1.55, 0.25); cat.set('stand'); yield 0.25; yield* face(0.15); cat.set('sit', 8); attention = you; yield 1.7;
   }
@@ -174,12 +181,12 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
   }
 
   // ---- things nobody wrote: whatever his brain came up with, acted out
-  const perform = makeActor({ cat, box, mug, env, sound, cam, go, face, up, leap, facing, dt: () => dt, spot: () => Object.keys(PERCH).find((k) => PERCH[k] === spot) ?? null, inBox: () => inBox, attend: (f) => { attention = f; if (!f) cat.gaze = null; },
+  const perform = makeActor({ cat, box, mug, env, sound, cam, go, face, up, leap, facing, dt: () => dt, spot: () => Object.keys(PERCH).find((k) => PERCH[k] === spot) ?? (spot ? 'vacuum' : null), inBox: () => inBox, attend: (f) => { attention = f; if (!f) cat.gaze = null; },
     reach: (p, side, lift) => { const was = cat.limbs; reach(p, side, lift); const l = cat.limbs; cat.limbs = was; return l; },
     *into() { if (!box.here) return; let a = Math.atan2(cat.pos.x - box.pos.x, cat.pos.z - box.pos.z); const w = box.spec.w * 0.5 + 0.72; if (Math.cos(a) < 0) a = Math.sign(a) * 1.4; yield* go(box.pos.x + Math.sin(a) * w, box.pos.z + Math.cos(a) * w, { toBox: true, v: 1.7 }); yield* face(facing(box.pos.x, box.pos.z)); if (!box.here) return; yield* leap(box.pos.x, 0.05, box.pos.z, box.spec.h > 0.8 ? 1.3 : 0.65, { then: () => { inBox = box.here; } }); if (inBox) { box.bump(1.3); sound.play('card'); cat.pos.y = box.spec.kind === 'small' ? 0.13 : 0.05; box.squash = box.spec.kind === 'small' ? 1 : 0; } } });
   let scheme = null;
   // ---- and with what is lying around
-  const play = makeHabits({ cat, env, sound, cam, yarn, treats, shelf, bowl, go, face, up, leap, down, step, facing, reach, hold, talk, slowBlink, dt: () => dt, time: () => t, grounded: () => !spot && !inBox, home: () => (spot ? spot.yaw + 0.25 : 0), attend: (f) => { attention = f; if (!f) cat.gaze = null; }, smug: () => { smug = t; }, purr: () => { purr = Math.max(purr, 0.8); } });
+  const play = makeHabits({ cat, env, sound, cam, yarn, treats, shelf, bowl, vacuum, board, riding: () => spot === RIDE, go, face, up, leap, down, step, facing, reach, hold, grip, talk, slowBlink, dt: () => dt, time: () => t, grounded: () => !spot && !inBox, home: () => (spot ? spot.yaw + 0.25 : 0), attend: (f) => { attention = f; if (!f) cat.gaze = null; }, smug: () => { smug = t; }, purr: () => { purr = Math.max(purr, 0.8); } });
   function invent(plan) { scheme = plan; did.plan = t; start('plan', function* () { yield* perform(plan.beats, plan.on); }, IDLE); if (plan.idea) { words = t; speak(null, plan.idea); } }
 
   // ---- the string
@@ -188,6 +195,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
     if (inBox || spot) { cat.set(cat.pose === 'sleep' ? 'loaf' : cat.pose); yield 0.6; }
     let misses = 0; const L = string.lure, far = () => Math.hypot(L.x - cat.pos.x, L.z - cat.pos.z);
     while (string.on) {
+      yield; // every way round this loop has to let a frame go by, or the page freezes
       cat.gaze = L; cat.face = { pu: 1, ef: 1 }; cat.limbs = {}; cat.wiggle = 0;
       if (spot || inBox) { cat.set('crouch', 10); cat.wiggle = 0.7; yield 0.5; cat.wiggle = 0; yield* down(L.x, L.z); continue; }
       if (far() > 1.25) {
@@ -214,8 +222,29 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
   }
   function* gotcha() {
     string.held = string.lure.clone(); sound.play('jingle'); cat.set('grab', 13); cat.kick = 1; cat.gaze = null; const show = facing(cam.position.x, cam.position.z) - 0.5; let slip = 0; const len = rnd(1.8, 3);
-    for (let s = 0; s < len; s += dt) { if (!string.on) break; cat.yaw += clamp(wrap(show - cat.yaw) * 3, -3, 3) * dt; tmp2.setFromMatrixPosition(cat.bones.pawFL.matrixWorld).add(tmp.setFromMatrixPosition(cat.bones.pawFR.matrixWorld)).multiplyScalar(0.5); string.held.lerp(tmp2, ease(14, dt)); if (s > 0.9) cat.kick = Math.sin(s * 3) > -0.2 ? 1 : 0; if (string.pull > 0.35) slip += dt; if (slip > 0.35) break; if (s % 0.3 < dt) sound.play('scuff'); yield; }
+    for (let s = 0; s < len; s += dt) { if (!string.on) break; cat.yaw += clamp(wrap(show - cat.yaw) * 3, -3, 3) * dt; string.held.lerp(grip(tmp2, 0.62), ease(14, dt)); if (s > 0.9) cat.kick = Math.sin(s * 3) > -0.2 ? 1 : 0; if (string.pull > 0.35) slip += dt; if (slip > 0.35) break; if (s % 0.3 < dt) sound.play('scuff'); yield; }
     cat.kick = 0; string.held = null; if (slip > 0.35) { string.hit(0, 3, 1); cat.set('crouch', 15); yield 0.15; } else { cat.set('flop', 9); attention = you; talk('caught'); yield 1.5; attention = null; cat.set('crouch', 11); yield 0.35; }
+  }
+
+  // ---- small moments you start
+  /** One finger, on the nose. */
+  function* boop() { const was = cat.pose; attention = you; cat.cross = 1; cat.face = { pu: 0.3, ol: 1, or: 1 }; cat.limbs = { kz: (POSES[was]?.kz ?? 0.3) - 0.05, kp: 6 }; sound.play('squeak'); yield 0.95; cat.cross = 0; cat.limbs = {}; if (Math.random() < 0.3) { cat.face = { ol: 0, or: 0, sm: -1 }; cat.limbs = { kp: 24 }; sound.play('sneeze'); yield 0.25; cat.limbs = {}; cat.face = { pu: 1 }; yield 0.5; } else { cat.face = { to: 1, ol: 1, or: 1, sm: 1 }; cat.tilt = 8; yield 0.5; } talk('boop'); yield 1.6; cat.tilt = 0; cat.face = {}; yield 0.6; }
+  /** A high five, which he will do for free. */
+  function* five(side) {
+    if (inBox || cat.pose !== 'sit') { cat.set('sit', 10); yield 0.3; } yield* face(facing(cam.position.x, cam.position.z)); attention = you; cat.face = { pu: 0.8 }; const k = side === 'L' ? 1 : -1, n = side === 'L' ? 'fl' : 'fr';
+    cat.limbs = { [n + 'x']: k * 0.3, [n + 'y']: 0.72, [n + 'z']: 0.34 }; yield 0.24; cat.limbs = { [n + 'x']: k * 0.33, [n + 'y']: 0.98, [n + 'z']: 0.6 }; yield 0.13; sound.play('five'); cat.face = { ol: 0, or: 0, sm: 1 }; yield 0.5; talk('five'); yield 0.35; cat.limbs = {}; cat.face = {}; yield* slowBlink(); yield 0.6;
+  }
+  /** Somebody has a camera out. `click` says what he was doing when it went off. */
+  function* pose(click) {
+    const free = !spot && !inBox, kind = pick(free ? ['blep', 'wink', 'close', 'blur', 'loaf', 'paw', 'yawn', 'tilt'] : ['blep', 'wink', 'close', 'yawn', 'tilt', 'loaf']); attention = you; if (free) yield* face(facing(cam.position.x, cam.position.z) + rnd(-0.12, 0.12)); cat.set(kind === 'loaf' ? 'loaf' : 'sit', 11); yield 0.35;
+    if (kind === 'blep') cat.face = { to: 1, sm: 1 }; else if (kind === 'wink') { cat.face = { ol: 0, or: 1, sm: 1 }; cat.tilt = 7; } else if (kind === 'paw') cat.limbs = { frx: -0.16, fry: 0.98, frz: 0.52 }; else if (kind === 'yawn') cat.face = { mo: 1, ol: 0, or: 0, sm: 1 }; else if (kind === 'tilt') { cat.tilt = 17; cat.face = { pu: 1 }; } else if (kind === 'close') cat.face = { pu: 1 };
+    yield 0.62; click(kind); yield 0.9; cat.limbs = {}; cat.face = {}; cat.tilt = 0; yield 1;
+  }
+  /** That was loud. He was not scared. You were. */
+  function* thunder(near) {
+    cat.startle = 1; cat.puff = 1; attention = null; cat.gaze = V(-0.6, 3, -14); cat.face = { pu: 1, ol: 1, or: 1, er: 1 }; if (cat.pose === 'sleep' || cat.pose === 'loaf') cat.set('crouch', 14); yield 0.7;
+    if (near > 0.45 && !inBox) { if (spot) yield* down(0, 1.5); env.focus = 0.7; yield* go(clamp(cam.position.x * 0.8, -1.2, 1.2), 3.1, { run: true, near: 0.2 }); cat.puff = 0.3; yield* face(facing(cam.position.x, cam.position.z)); cat.set('crouch', 9); attention = you; yield 0.6; talk('thunder', true); yield 2.4; cat.puff = 0; cat.set('loaf', 6); cat.face = { pu: 0.8 }; yield 3.5; } else { yield 1.2; attention = you; talk('thunder'); cat.puff = 0; yield 1.6; }
+    cat.face = {};
   }
 
   // ---- being petted
@@ -290,8 +319,17 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
     treat() { engaged = 1; if (now?.name !== 'treat' && (now?.level ?? 0) < BOX) start('treat', play.treat, STRING); else if (now?.name !== 'treat') hungry = true; },
     /** Somebody filled his bowl. */
     water() { engaged = Math.max(engaged, 0.5); if (now?.name !== 'drink' && (!now || now.level === IDLE) && !inBox && !air && cat.pose !== 'sleep') start('drink', play.drink, LOOK); },
+    /** The vacuum has started. This needs dealing with. */
+    vacuum() { engaged = Math.max(engaged, 0.5); if ((now?.level ?? 0) <= LOOK && now?.name !== 'crumb' && !inBox && cat.pose !== 'sleep') start('crumb', play.crumb, LOOK); }, get riding() { return spot === RIDE; },
     peek() { engaged = clamp(engaged + 0.4); if (cat.pose !== 'sleep' && (!now || now.level < LOOK) && !air) start('peek', play.peek, LOOK); },
+    boop() { if (air || now?.level === SCENE || cat.pose === 'sleep') return; engaged = clamp(engaged + 0.4); if ((now?.level ?? 0) <= PET) start('boop', boop, PET); },
+    five(side) { if (air || now?.level === SCENE || cat.pose === 'sleep' || spot) return false; engaged = clamp(engaged + 0.4); if ((now?.level ?? 0) <= PET) start('five', () => five(side), PET); return true; },
+    /** Pose for a picture, or get caught doing whatever this is. */
+    photo(click) { if (!air && (now?.level ?? 0) <= PET && cat.pose !== 'sleep' && !inBox && cat.pos.z < 4 && spot !== RIDE) start('photo', () => pose(click), PET); else click(cat.pose === 'sleep' ? 'sleep' : inBox ? 'box' : spot === RIDE ? 'ride' : now?.name === 'hunt' ? 'hunt' : 'asis'); },
+    thunder(near) { if (air) return; if ((now?.level ?? 0) <= LOOK && t - (did.thunder ?? -99) > 30) start('thunder', () => thunder(near), LOOK); else cat.startle = Math.max(cat.startle, near * 0.7); },
     poke() { if (cat.pose === 'sleep') { cat.face = { ol: 0.35 }; } },
+    /** Something over there made a noise. */
+    heard(x, y, z) { if (now?.level !== IDLE || inBox || air || cat.pose === 'sleep') return; start('heard', function* () { attention = null; cat.gaze = V(x, y, z); cat.face = { pu: 0.9 }; yield 1.5; cat.face = {}; attention = you; yield 1.1; }, LOOK); },
     lampOff() { huff = t; talk('lamp', true); if (now?.level === IDLE) { cat.startle = 0.5; } },
     update(step_, time) {
       dt = step_; t = time; heat = Math.max(0, heat - dt * 0.55); engaged = Math.max(0, engaged - dt / 90); if (string.on) engaged = 1;
@@ -303,11 +341,13 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, sou
       if (!now) choose();
       // Whatever happens, he is never left standing on nothing.
       if (!air && !spot && !inBox && cat.pos.y > 0 && now?.level !== SCENE) cat.pos.y = Math.max(0, cat.pos.y - dt * 4);
+      if (spot === RIDE && !air) { cat.pos.set(vacuum.x, vacuum.y, vacuum.z); cat.yaw = wrap(cat.yaw + vacuum.turned); }
       if (inBox && box.here) {
         const inset = box.spec.kind === 'huge' ? -0.24 : box.spec.kind === 'box' ? -0.06 : 0; cat.pos.x = box.pos.x + Math.sin(cat.yaw) * inset; cat.pos.z = box.pos.z + Math.cos(cat.yaw) * inset; const v = Math.hypot(box.vel.x, box.vel.z);
         if (v > 0.9) { busyEyes = 0.6; engaged = 1; if (!env.rode) { env.rode = true; talk('ride', true); } } if (busyEyes > 0) { busyEyes -= dt; cat.face = { ...cat.face, pu: 1, er: 0.75, ol: 1, or: 1, to: 0 }; if (busyEyes <= 0) cat.face = {}; }
         cat.tilt = lerp(cat.tilt, clamp(box.vel.x * 5, -16, 16), ease(8, dt));
       }
+      cat.bulk = box.here && !inBox && !air ? [box.pos.x, box.pos.z, box.spec.w * 0.72, box.y + box.spec.h + 0.12] : null;
       if (attention) cat.gaze = attention();
       if (typeof wait === 'number') { wait -= dt; if (wait > 0) return; wait = null; } else if (typeof wait === 'function') { if (!wait()) return; wait = null; }
       const r = now.gen.next(); if (r.done) { did[now.name] = t; now = null; attention = null; } else wait = r.value ?? null;

@@ -10,7 +10,7 @@ import { clamp, pick, rnd } from './util.js';
 const V = (...a) => new T.Vector3(...a);
 
 export function makeHabits(h) {
-  const { cat, env, sound, yarn, treats, shelf, bowl, go, face, up, leap, down, step, facing, reach, hold, talk, slowBlink, attend } = h, you = () => h.cam.position, dt = () => h.dt();
+  const { cat, env, sound, yarn, treats, shelf, bowl, vacuum, board, go, face, up, leap, down, step, facing, reach, hold, grip, talk, slowBlink, attend } = h, you = () => h.cam.position, dt = () => h.dt();
   const mouth = () => V(cat.head.x + Math.sin(cat.yaw) * 0.4, cat.head.y - 0.13, cat.head.z + Math.cos(cat.yaw) * 0.4);
   const far = (p) => Math.hypot(p.x - cat.pos.x, p.z - cat.pos.z), inReach = (p) => p.x > -2.1 && p.x < 3 && p.z > -1.15 && p.z < 3.6;
   let fed = 0, fedAt = -99;
@@ -31,8 +31,8 @@ export function makeHabits(h) {
     }
     if (far(yarn.pos) < 1 && !yarn.held) {
       // Got it. Onto his side, all four feet, no mercy.
-      cat.set('grab', 13); cat.kick = 1; cat.gaze = null; const a = V(), b = V(), at = yarn.pos.clone(); yarn.carried = () => at; let s = 0;
-      try { yield* hold(rnd(1.8, 2.8), () => { s += dt(); a.setFromMatrixPosition(cat.bones.pawFL.matrixWorld); b.setFromMatrixPosition(cat.bones.pawFR.matrixWorld); at.lerp(a.add(b).multiplyScalar(0.5), 1 - Math.exp(-dt() * 14)); cat.kick = Math.sin(s * 3) > -0.3 ? 1 : 0; if (s % 0.3 < dt()) sound.play('scuff'); if (yarn.held) yarn.carried = null; }); } finally { yarn.carried = null; cat.kick = 0; }
+      cat.set('grab', 13); cat.kick = 1; cat.gaze = null; const a = V(), at = yarn.pos.clone(); yarn.carried = () => at; let s = 0;
+      try { yield* hold(rnd(1.8, 2.8), () => { s += dt(); at.lerp(grip(a, 0.52), 1 - Math.exp(-dt() * 14)); cat.kick = Math.sin(s * 3) > -0.3 ? 1 : 0; if (s % 0.3 < dt()) sound.play('scuff'); if (yarn.held) yarn.carried = null; }); } finally { yarn.carried = null; cat.kick = 0; }
       yarn.push(Math.sin(cat.yaw) * 0.9, Math.cos(cat.yaw) * 0.9, 0.2); cat.set('flop', 9); attend(you); talk('yarnwon'); yield 2.2;
     } else { cat.set('sit', 8); attend(you); yield 1.5; }
   }
@@ -119,10 +119,48 @@ export function makeHabits(h) {
     } finally { bowl.busy = false; }
     cat.limbs = {}; cat.set('sit', 7); attend(you); cat.face = { to: 0.5, ol: 0.7, or: 0.7, sm: 1 }; yield 1.2; cat.face = {}; yield* slowBlink(); if (bowl.low) { attend(null); cat.gaze = bowl.at; yield 0.8; attend(you); talk('empty'); } yield 1.4;
   }
+  /** The floor beast. First he watches, then he hits it, then it belongs to him. */
+  function* crumb() {
+    if (!vacuum.out) return; const at = () => V(vacuum.x, 0.12, vacuum.z);
+    if (!h.riding()) {
+      attend(at); cat.face = { pu: 1, ef: 1 }; if (h.grounded() && far(vacuum) < 1.3) { cat.startle = 1; const a = facing(vacuum.x, vacuum.z) + Math.PI; yield* leap(clamp(cat.pos.x + Math.sin(a) * 0.6, -1.9, 2.7), 0, clamp(cat.pos.z + Math.cos(a) * 0.6, -0.8, 3), 0.25, { quick: true, pose: 'arch' }); }
+      if (h.grounded()) { cat.set('arch', 9); cat.puff = 0.8; yield* face(facing(vacuum.x, vacuum.z)); } yield 1.3; cat.puff = 0; talk('vacuum'); yield 0.8;
+      if (!h.grounded()) yield* down(vacuum.x, vacuum.z);
+      for (let i = 0; i < 2 && vacuum.out; i++) { cat.set('stalk', 9); for (let k = 0; k < 4 && far(vacuum) > 0.82; k += dt()) { step(clamp(vacuum.x, -1.9, 2.8), clamp(vacuum.z, -0.9, 3.1), { v: 1.25 }); yield; } cat.speed = 0; if (far(vacuum) > 1.2) continue; vacuum.wait = true; try { yield* face(facing(vacuum.x, vacuum.z)); reach(at(), 'fr', 0.22); yield 0.18; reach(at(), 'fr', 0.02); sound.play('tok'); yield 0.12; cat.limbs = {}; } finally { vacuum.wait = false; } yield 0.7; }
+      if (vacuum.state !== 'out') { attend(you); yield 1.5; return; }
+      yield* board();
+    }
+    env.focus = 0.55; cat.set('sit', 8); attend(null); cat.gaze = null; cat.face = { ol: 0.55, or: 0.55, sm: 1 }; yield 1; talk('rideon', true); let n = vacuum.bumps, next = 5;
+    while (h.riding() && vacuum.out) {
+      if (vacuum.bumps !== n) { n = vacuum.bumps; cat.lean.set(0, 0, 0.05); cat.face = { pu: 1, ol: 1, or: 1 }; yield 0.35; cat.lean.set(0, 0, 0); cat.face = { ol: 0.55, or: 0.55, sm: 1 }; }
+      next -= dt(); if (next < 0) { next = rnd(4, 8); const w = Math.random(); if (w < 0.4) { attend(you); yield 1.6; attend(null); cat.gaze = null; } else if (w < 0.65) { cat.set('loaf', 6); yield rnd(3, 6); cat.set('sit', 7); } else if (w < 0.85) { attend(you); cat.limbs = { frx: -0.16, fry: 0.86, frz: 0.46 }; yield 0.3; cat.limbs = { frx: -0.24, fry: 0.92, frz: 0.44 }; yield 0.3; cat.limbs = { frx: -0.12, fry: 0.86, frz: 0.46 }; yield 0.3; cat.limbs = {}; attend(null); cat.gaze = null; } else cat.face = { to: 1, ol: 0.6, or: 0.6, sm: 1 }; }
+      yield;
+    }
+    cat.face = {}; attend(you); yield 1.2; if (h.riding()) { yield* slowBlink(); yield 1; yield* down(vacuum.x, vacuum.z); }
+  }
+  /** He knows which button it is. */
+  function* press() { yield* go(vacuum.x + 0.1, vacuum.z + 0.98); yield* face(facing(vacuum.x, vacuum.z)); if (vacuum.out) return; cat.set('sit', 8); attend(null); const at = V(vacuum.x, 0.13, vacuum.z + 0.2); cat.gaze = at; yield 0.8; attend(you); yield 0.8; attend(null); cat.gaze = at; reach(at, 'fr', 0.12); yield 0.25; reach(at, 'fr'); yield 0.12; vacuum.start(); cat.limbs = {}; yield 0.5; yield* crumb(); }
+  /** Something small and stupid is going round the lamp. */
+  function* moth() {
+    yield* up('chair'); cat.set('sit', 8); attend(() => env.moth ?? h.cam.position); cat.face = { pu: 1, ef: 1 }; yield 1; talk('moth');
+    for (let i = 0; i < 3 && env.moth; i++) { yield rnd(1.2, 2.4); cat.chatter = 1; sound.play('ek'); yield 0.5; cat.chatter = 0; if (Math.random() < 0.6 && env.moth) { cat.set('rear', 9); yield 0.35; for (const s of ['fr', 'fl', 'fr']) { cat.limbs = { [s + 'x']: s === 'fr' ? -0.08 : 0.08, [s + 'y']: 1.5, [s + 'z']: 0.5 }; yield 0.15; cat.limbs = {}; sound.play('swish'); yield 0.12; } cat.set('sit', 8); } }
+    attend(you); cat.face = {}; yield 1.8;
+  }
+  /** Rain on the window. He picks a drop and follows it all the way down. */
+  function* rain() {
+    yield* up('bench'); const s = Math.random() < 0.5 ? 1 : -1; yield* face(s * 2.7); cat.set('sit', 8); attend(null); const snows = env.weather.now.snow > env.weather.now.rain; let told = false; const p = V();
+    for (let i = 0; i < 5 && (env.weather.wet || snows); i++) {
+      const x = cat.pos.x + rnd(-0.35, 0.35), top = rnd(2.1, 2.5), low = rnd(1.35, 1.6); cat.face = { pu: 0.85, ef: 0.6 }; yield* hold(rnd(1.8, 3), (k) => { p.set(x + Math.sin(k * 9) * 0.02, top + (low - top) * k * k, -2.75); cat.gaze = p; }); if (!told) { told = true; talk(snows ? 'snow' : 'rain'); }
+      if (Math.random() < 0.6) { const side = Math.random() < 0.5 ? 'fl' : 'fr', at = V(x, clamp(p.y, 1.3, 1.7), -2.62); for (let n = 0; n < 2; n++) { reach(at, side, 0.12); yield 0.14; reach(at, side); sound.play('soft', 0.35); yield 0.18; } cat.limbs = {}; cat.tilt = rnd(-10, 10); yield 0.8; cat.tilt = 0; }
+    }
+    cat.face = { ol: 0.4, or: 0.4 }; yield rnd(2, 6); attend(you); cat.face = {}; yield 1.4;
+  }
   const calm = () => !env.still;
   return {
-    yarnplay, treat, peek, drink,
+    yarnplay, treat, peek, drink, crumb,
     acts: {
+      press: { w: () => (vacuum.out || vacuum.rests || !calm() ? 0 : 1.3), f: press }, crumb: { w: () => (vacuum.state === 'out' ? 2 : 0), f: crumb }, moth: { w: () => (env.moth ? 2.6 : 0), f: moth },
+      rain: { w: () => (env.weather.wet || env.weather.now.snow > 0.3 ? 5 : 0), f: rain },
       // He loves to drink, and biscuits are salty.
       drink: { w: () => (h.time() - fedAt < 90 ? 6 : 3.2), f: drink },
       yarn: { w: () => (inReach(yarn.pos) && !yarn.held && calm() ? 1.7 : 0), f: yarnplay }, gift: { w: () => (inReach(yarn.pos) && !yarn.held ? 0.9 : 0), f: gift }, sill: { w: () => (shelf.sill().length > 2 && !shelf.downed().length ? 1.5 : 0), f: sill }, vibe: { w: () => (env.music.on ? 2.4 : 0), f: vibe },

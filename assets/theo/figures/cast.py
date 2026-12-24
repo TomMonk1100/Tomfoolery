@@ -7,7 +7,7 @@ figures Tom collects, not copies of anybody's. See "Not allowed" in DESIGN.md.
 """
 import os, subprocess, sys, tempfile
 from parts import *
-import band
+import band, tiny
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../../public/theo/figures')
 
@@ -165,7 +165,7 @@ def gold():
     f.add(tubes([(curve([(q * .001, -.058, .216), (q * .006, -.08, .215), (q * .03, -.094, .206), (q * .05, -.085, .195)], 9), [.0035]) for q in sides]), 0x7a4a1c, 'gold', h=.0022, hi=700, lo=50, frame=fr); f.add(ring(.142, .02, (1, 1, .95)).at(0, .465, .012, (12, 0, 0)), 0xc8302a, 'gloss', h=.004, hi=2200, lo=160); f.add(cut(ball(.044, 0, .425, .15), block(.05, .007, .05, .002, 0, .412, .18), ball(.009, 0, .4, .19), k=.002), 0xffd76a, 'metal', h=.0028, hi=2200, lo=120); return f
 
 
-ALL = dict(sip=sip, hug=hug, flip=flip, nap=nap, mug=mug, read=read, chin=chin, hop=hop, leaf=leaf, moon=moon, yarn=yarn, **band.ALL, cactus=cactus, rocket=rocket, jack=jack, gold=gold)
+ALL = dict(sip=sip, hug=hug, flip=flip, nap=nap, mug=mug, read=read, chin=chin, hop=hop, leaf=leaf, moon=moon, yarn=yarn, **band.ALL, **tiny.ALL, cactus=cactus, rocket=rocket, jack=jack, gold=gold)
 FLAT = dict(plaid=0xa8332f, net=0x9a7a70, stripe=0xa396ac, denim=0x3f6394, check=0x8f8a88, sock=0xf0a08c, quilt=0xb98a78)
 if __name__ == '__main__':
     import time

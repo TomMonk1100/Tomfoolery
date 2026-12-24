@@ -204,7 +204,9 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     /** Overrides laid over the pose: expressions, a raised paw. Null lets go. */
     face: {}, limbs: {},
     /** World point to look at, or null. */
-    gaze: null, tilt: 0, wiggle: 0, purr: 0, kick: 0, startle: 0, blink: 0, lean: V(), light: 1, dark: 0, puff: 0, lick: 0, chatter: 0, knead: 0, tip: 0,
+    gaze: null, tilt: 0, cross: 0, wiggle: 0, purr: 0, kick: 0, startle: 0, blink: 0, lean: V(), light: 1, dark: 0, puff: 0, lick: 0, chatter: 0, knead: 0, tip: 0,
+    /** A round thing his tail should go round, not through: x, z, radius, height. */
+    bulk: null,
     head: V(), chest: V(), hips: V(), nose: V(), tailTip: V(),
     set(pose, rate = 9) { me.pose = pose; me.rate = rate; goal = POSES[pose]; },
     /** Thinner fur, for a computer that is struggling. */
@@ -215,7 +217,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
   };
 
   const q = {}, tmp = V(), tmp2 = V(), eul = new T.Euler(), qa = Q(), qb = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0), qm = new T.Matrix4(), BACK = V(0, 0, -1);
-  const look = { w: 0, p: 0, vw: 0, vp: 0 };
+  const bulkAt = V(), look = { w: 0, p: 0, vw: 0, vp: 0 };
   let t = 0, nextBlink = 2, blinkT = -1, earT = 0, earSide = 0, lastHead = 0, bellSwing = 0, bellV = 0;
   const rot = (out, p, w, r) => out.setFromEuler(eul.set(-p * RAD, w * RAD, r * RAD, 'YXZ'));
   const put = (b, x, y, z) => b.position.set(x, y, z);
@@ -315,6 +317,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
 
     // Tail: one long lazy S.
     tmp.set(0, 0.1, -0.18).applyQuaternion(B.hips.quaternion).add(B.hips.position);
+    const bulk = me.bulk; if (bulk) root.worldToLocal(bulkAt.set(bulk[0], 0, bulk[1]));
     let p = q.tp, w = q.tw + (Math.abs(q.hw) > 90 ? q.hw : q.hw * 0.6);
     for (let i = 0; i < TAIL; i++) {
       const b = B['t' + i], f = i / (TAIL - 1);
@@ -322,6 +325,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
       p += q.tc + (Math.abs(q.tp) < 30 ? Math.sin(t * 1.1 - i * 0.7) * 1.5 : 0) + me.startle * 3; w += q.ts + wave;
       const cp = Math.cos(p * RAD); tmp2.set(Math.sin(w * RAD) * cp, Math.sin(p * RAD), -Math.cos(w * RAD) * cp);
       const floor = 0.068; if (tmp.y + tmp2.y * TAIL_LEN < floor) { tmp2.y = (floor - tmp.y) / TAIL_LEN; const h = Math.hypot(tmp2.x, tmp2.z) || 1, r = Math.sqrt(Math.max(0.05, 1 - tmp2.y ** 2)); tmp2.x *= r / h; tmp2.z *= r / h; }
+      if (bulk && tmp.y + root.position.y < bulk[3]) { const nx = tmp.x + tmp2.x * TAIL_LEN - bulkAt.x, nz = tmp.z + tmp2.z * TAIL_LEN - bulkAt.z, e = Math.hypot(nx, nz) || 1; if (e < bulk[2]) { tmp2.x += ((nx / e) * (bulk[2] - e)) / TAIL_LEN; tmp2.z += ((nz / e) * (bulk[2] - e)) / TAIL_LEN; } }
       tmp2.normalize();
       b.position.copy(tmp); b.quaternion.setFromUnitVectors(BACK, tmp2); b.scale.setScalar(1 + me.puff * 0.7); b.scale.z = 1;
       tmp.addScaledVector(tmp2, TAIL_LEN);
@@ -340,7 +344,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     eyes.forEach((e, i) => {
       const u = e.material.uniforms; const o = clamp(at[i ? 'or' : 'ol'] * (1 - bl)); u.uOpen.value = o; e.visible = o > 0.05; mats.u.uShut.value[i ? 'y' : 'x'] = 1 - o;
       e.scale.z = 0.05 * (0.55 + 0.45 * smooth(0.05, 0.5, o)); seams[i].g.visible = o < 0.12; seams[i].happy.visible = q.sm > 0.25; seams[i].calm.visible = !seams[i].happy.visible; u.uSmile.value = q.sm; u.uPupil.value += (pupil - u.uPupil.value) * ease(9, dt);
-      u.uGaze.value.set(gx, gy); u.uLight.value.setScalar(lerp(0.5, 1.12, me.light)); u.uGlow.value = me.dark * 0.8; u.uShine.value.copy(mats.u.uRim.value).lerp(WHITE, 0.55);
+      u.uGaze.value.set(lerp(clamp(gx, -1, 1), i ? 1.5 : -1.5, me.cross), lerp(gy, -0.8, me.cross)); u.uLight.value.setScalar(lerp(0.5, 1.12, me.light)); u.uGlow.value = me.dark * 0.8; u.uShine.value.copy(mats.u.uRim.value).lerp(WHITE, 0.55);
     });
     for (const m of shiny) m.envMapIntensity = (m.metalness ? 1 : 0.5) * lerp(0.35, 1, me.light);
     // Mouth.

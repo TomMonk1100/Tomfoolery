@@ -81,7 +81,7 @@ def cup(f, at, k=1.0, color=0xf4e2c4, h=.0034):
     f.add(can(.091, .091, .008, .002, .134).at(*o, k=k), 0xffffff, 'ceramic', h=.0026, hi=3500, lo=140, paint=latte)
 
 
-def theo(f, fr, gaze=0.0, bell=True):
+def theo(f, fr, gaze=0.0, bell=True, whiskers=1):
     """The cat himself, about 0.9 tall, sitting up nicely for once."""
     fur, t = 0x241f29, fr.t; hd = fr.then((4 + gaze, 0, -5), (0, .63, .04)).t
     b = join(ball(1, 0, .2, -.03, (.2, .2, .185)), ball(1, 0, .38, .0, (.135, .15, .13)), *[ball(1, q * .12, .1, .05, (.085, .1, .14)) for q in sides], *[tube([(q * .085, .4, .05), (q * .085, .22, .13), (q * .075, .055, .175)], [.056, .046, .05]) for q in sides], *[ball(1, q * .13, .045, .15, (.05, .043, .075)) for q in sides], tube([(.1, .07, -.14), (.27, .06, -.12), (.33, .17, -.1), (.27, .29, -.1), (.31, .37, -.1)], [.05, .048, .044], 24), k=.04)
@@ -89,5 +89,5 @@ def theo(f, fr, gaze=0.0, bell=True):
     h = join(ball(1, 0, 0, 0, (.235, .19, .195)), *[ball(.105, q * .1, -.055, .06) for q in sides], *[ball(1, q * .034, -.072, .172, (.045, .036, .04)) for q in sides], k=.06); h = join(h, *[ear(q) for q in sides], k=.03); f.add(h, fur, 'vinyl', h=.0065, hi=9000, lo=650, frame=hd); f.add(ball(1, 0, -.045, .213, (.02, .014, .011)), 0xc87886, 'vinyl', h=.003, hi=400, lo=30, frame=hd)
     for q in sides:
         f.add(tubes([(np.array([(q * .15, .15, .046), (q * .18, .225, .03)]), [.03, .01])]).bump(lambda p: 0 * p[:, 0] - .004, .001), 0x8a5a6a, 'vinyl', h=.0045, hi=500, lo=40, frame=hd); f.add(ball(1, q * .087, .012, .166, (.052, .056, .034)), 0xc6cc52, 'gloss', h=.004, hi=1300, lo=90, frame=hd); f.add(ball(1, q * .085, .012, .1865, (.02, .038, .0175)), INK, 'gloss', h=.003, hi=600, lo=50, frame=hd); f.add(ball(1, q * .085 - .012, .032, .2, (.0105, .012, .006)), 0xffffff, 'gloss', h=.002, hi=300, lo=20, frame=hd)
-        f.add(tubes([(curve([(0, -.058, .215), (q * .006, -.08, .215), (q * .03, -.094, .206), (q * .05, -.085, .195)], 9), [.0042])]), 0x8d7482, 'vinyl', h=.0028, hi=400, lo=30, frame=hd); f.add(tubes([(curve([(q * .06, -.07 - i * .013, .195), (q * .15, -.062 - i * .022, .19), (q * .25, -.065 - i * .035, .15)], 9), [.0032, .003, .0014]) for i in range(3)]), 0xe8e2ea, 'vinyl', h=.0026, hi=800, lo=50, frame=hd)
+        f.add(tubes([(curve([(0, -.058, .215), (q * .006, -.08, .215), (q * .03, -.094, .206), (q * .05, -.085, .195)], 9), [.0042])]), 0x8d7482, 'vinyl', h=.0028, hi=400, lo=30, frame=hd); f.add(tubes([(curve([(q * .06, -.07 - i * .013, .195), (q * .15, -.062 - i * .022, .19), (q * (.15 + .1 * whiskers), -.065 - i * .035 * whiskers, .19 - .04 * whiskers)], 9), [.0032, .003, .0014]) for i in range(3)]), 0xe8e2ea, 'vinyl', h=.0026, hi=800, lo=50, frame=hd)
     if bell: f.add(ring(.14, .02, (1, 1, .95)).at(0, .465, .012, (12, 0, 0)), 0xc23b2a, 'leather', h=.005, hi=1500, lo=110, frame=t); f.add(cut(ball(.046, 0, .425, .15), block(.05, .007, .05, .002, 0, .412, .18), ball(.009, 0, .4, .19), k=.002), BRASS, 'metal', h=.0034, hi=1300, lo=90, frame=t)

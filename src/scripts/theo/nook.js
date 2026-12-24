@@ -2,6 +2,7 @@
 import * as T from './three.js';
 import { canvas, texture } from './paint.js';
 import { ROOM } from './room.js';
+import { fuse } from './fuse.js';
 import { TAU, clamp, ease, seeded } from './util.js';
 
 export function makeNook(room) {
@@ -23,6 +24,7 @@ export function makeNook(room) {
   const faces = ['#d9573f', '#3f7f82', '#f0b04a'].map(face), top = add(new T.CircleGeometry(0.163, 44).rotateX(-Math.PI / 2), mat(0xffffff, faces[0]), 0, 0.0075, 0, { to: disc, cast: false });
   const arm = new T.Group(); arm.position.set(0.19, 0.13, -0.13); p.add(arm); cyl(0.026, 0.03, 0.05, M.brass, 0, -0.012, 0, { to: arm }); cyl(0.0075, 0.0075, 0.25, M.white, 0, 0.012, 0.125, { to: arm, r: [Math.PI / 2, 0, 0] }); box(0.026, 0.02, 0.045, M.ink, 0, 0.004, 0.25, { to: arm, rad: 0.004 });
 
+  fuse(c, [disc, arm]);
   // ---- lava lamp, on the table
   const lava = new T.Group(); lava.position.set(-2.64, 0.98, -0.72); g.add(lava); const u = { t: { value: 0 }, on: { value: 1 } };
   add(new T.LatheGeometry([[0, 0], [0.1, 0], [0.105, 0.02], [0.06, 0.1], [0.075, 0.13], [0, 0.13]].map(([a, b]) => new T.Vector2(a, b)), 26), M.brass, 0, 0, 0, { to: lava });

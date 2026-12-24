@@ -12,6 +12,7 @@ const SPOTS = {
   sill: (i) => [-1.12 + i * 0.262, 1.2, back + 0.21, 0.05 - i * 0.02],
   shelf: (i) => [2.05 + i * 0.268, 2.655, back + (i % 2 ? 0.23 : 0.19), -0.1 - i * 0.025],
   ledge: (i) => [2.5 + i * 0.345, 3.222, back + 0.17, -0.2],
+  west: (i) => [-3.7, 1.32, -1.42 + i * 0.36, Math.PI / 2 - 0.35],
   table: (i) => [[-2.86, 0.98, 0.8, 0.5], [-2.72, 0.98, -0.42, 0.55]][i],
   crate: () => [-2.05, 0.6, back + 1.46, 0.3],
   chair: () => [3.3, 1.74, -1.5, -0.5],
@@ -19,8 +20,8 @@ const SPOTS = {
   jungle: () => [-2.79, 0.462, -1.6, 0.35],
   clock: () => [1.93, 3.79, back + 0.08, -0.1],
 };
-/** Where the boxes sit: x, which layer, and how far from the wall. A row at the back, four on top of it, four in front. */
-const PILE = [...[0, 1, 2, 3, 4].map((i) => [0.2 + i * 0.178, 0, i % 2 ? 0.44 : 0.46]), ...[0, 1, 2, 3].map((i) => [0.29 + i * 0.178, 1, i % 2 ? 0.46 : 0.45]), ...[0, 1, 2, 3].map((i) => [0.28 + i * 0.182, 0, i % 2 ? 0.67 : 0.65])];
+/** Where the boxes sit: x, which layer, and how far from the wall. A row at the back, four on top of it, four in front, three on those, and two at the very top. */
+const PILE = [...[0, 1, 2, 3, 4].map((i) => [0.2 + i * 0.178, 0, i % 2 ? 0.44 : 0.46]), ...[0, 1, 2, 3].map((i) => [0.29 + i * 0.178, 1, i % 2 ? 0.46 : 0.45]), ...[0, 1, 2, 3].map((i) => [0.28 + i * 0.182, 0, i % 2 ? 0.67 : 0.65]), ...[0, 1, 2].map((i) => [0.37 + i * 0.18, 1, i % 2 ? 0.65 : 0.66]), ...[0, 1].map((i) => [0.44 + i * 0.19, 2, 0.45])];
 
 export function makeTrinkets(room, sound, vinyl) {
   const g = room.group, loader = new T.ImageLoader(), clear = new T.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.32, roughness: 0.06, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.9, depthWrite: false });
@@ -57,7 +58,7 @@ export function makeTrinkets(room, sound, vinyl) {
   /** Take one from the bottom and the ones on top come down. */
   function stack(now) { pile.filter((b) => !b.gone).forEach((b, i) => { const [x, y, z] = PILE[i]; b.at.set(x, PAD + y * (BOX.h + 0.004), back + z); if (now) b.o.position.copy(b.at); }); }
   makeCartons(room, vinyl.env).then((carton) => {
-    const l = left(), order = ['light', 'band', 'off', 'odds', 'light', 'off', 'band', 'light', 'off', 'odds', 'light', 'off', 'light']; for (const s of order) { if (pile.filter((b) => b.series === s).length >= l.filter((f) => f.series === s).length) continue; const c = carton(s), i = pile.length; c.o.rotation.y = Math.sin(i * 2.7) * 0.14 - 0.06; g.add(c.o); pile.push({ ...c, series: s, at: V(), yaw: c.o.rotation.y, v: 0 }); } stack(true);
+    const l = left(), order = ['light', 'band', 'tiny', 'odds', 'light', 'off', 'tiny', 'light', 'off', 'tiny', 'light', 'off', 'band', 'tiny', 'odds', 'light', 'tiny', 'off']; for (const s of order) { if (pile.filter((b) => b.series === s).length >= l.filter((f) => f.series === s).length) continue; const c = carton(s), i = pile.length; c.o.rotation.y = Math.sin(i * 2.7) * 0.14 - 0.06; g.add(c.o); pile.push({ ...c, series: s, at: V(), yaw: c.o.rotation.y, v: 0 }); } stack(true);
   }).catch(() => { /* no boxes, then */ });
 
   // ---- scraps of paper that fly out

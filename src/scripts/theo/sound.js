@@ -12,7 +12,7 @@ const loud = (v) => v * v;
 
 export function makeSound() {
   const vol = { music: 0.8, room: 0.8, theo: 0.8 }, bus = {}; let to = null;
-  let ac = null, out = null, tail = null, noise = null, purrG = null, air = null, cricket = null, muted = false, last = {};
+  let ac = null, out = null, tail = null, noise = null, purrG = null, air = null, cricket = null, rainG = null, windG = null, motorG = null, muted = false, last = {};
   const now = () => ac.currentTime;
   function start() {
     if (ac) { if (ac.state === 'suspended' && !muted) ac.resume().catch(() => {}); return; }
@@ -26,6 +26,11 @@ export function makeSound() {
     const body = ac.createOscillator(), bd = ac.createGain(); body.type = 'triangle'; body.frequency.value = 50; bd.gain.value = 0.35; body.connect(bd); bd.connect(am);
     purrG = ac.createGain(); purrG.gain.value = 0; src.connect(lp); lp.connect(am); am.connect(sum); sum.connect(purrG); purrG.connect(bus.theo); lfo.start(); br.start(); body.start();
     air = ac.createGain(); air.gain.value = 0.012; const a = loop(), af = filt('lowpass', 420, 0.2); a.connect(af); af.connect(air); air.connect(bus.room);
+    // Rain on a roof: a wide hush with a patter in it. And wind, looking for a way in.
+    rainG = ac.createGain(); rainG.gain.value = 0; rainG.connect(bus.room); for (const [type, f, q, v] of [['lowpass', 900, 0.3, 0.5], ['bandpass', 3200, 0.6, 0.16], ['bandpass', 5600, 1.6, 0.07]]) { const s = loop(), x = filt(type, f, q), k = ac.createGain(); k.gain.value = v; s.connect(x); x.connect(k); k.connect(rainG); }
+    windG = ac.createGain(); windG.gain.value = 0; windG.connect(bus.room); { const s = loop(), x = filt('bandpass', 380, 3.2), l = ac.createOscillator(), k = ac.createGain(); l.frequency.value = 0.11; k.gain.value = 190; l.connect(k); k.connect(x.frequency); l.start(); s.connect(x); x.connect(windG); }
+    // A small motor that takes itself seriously.
+    motorG = ac.createGain(); motorG.gain.value = 0; motorG.connect(bus.room); { const s = loop(), x = filt('bandpass', 620, 0.9), k = ac.createGain(); k.gain.value = 0.55; s.connect(x); x.connect(k); k.connect(motorG); for (const [f, v] of [[118, 0.2], [236.5, 0.09]]) { const o = ac.createOscillator(), q = ac.createGain(); o.type = 'triangle'; o.frequency.value = f; q.gain.value = v; o.connect(q); q.connect(motorG); o.start(); } }
     // Crickets, far off, after dark.
     cricket = ac.createGain(); cricket.gain.value = 0; for (const [f, r] of [[4250, 17], [4520, 15.2]]) { const o = ac.createOscillator(), g = ac.createGain(), p = ac.createOscillator(), pg = ac.createGain(), s = ac.createOscillator(), sg = ac.createGain(), m = ac.createGain(); o.frequency.value = f; g.gain.value = 0; p.type = 'square'; p.frequency.value = r; pg.gain.value = 0.5; p.connect(pg); pg.connect(g.gain); s.frequency.value = 0.55 + r * 0.01; sg.gain.value = 0.5; m.gain.value = 0.3; s.connect(sg); sg.connect(m.gain); o.connect(g); g.connect(m); m.connect(cricket); o.start(); p.start(); s.start(); } const cf = filt('lowpass', 5200, 0.3); cricket.connect(cf); cf.connect(bus.room);
   }
@@ -56,6 +61,9 @@ export function makeSound() {
     rattle: () => { hiss('bandpass', 1100, 0.9, 0.09, 0.07); ping(rnd(500, 700), 0.05, 0.04, now(), 'triangle', 0.8); }, pop: () => { ping(300, 0.2, 0.12, now(), 'sine', 2.6); hiss('bandpass', 1800, 0.7, 0.12, 0.1); [784, 988, 1175].forEach((f, i) => ping(f, 0.04, 0.35, now() + 0.1 + i * 0.07)); }, secret: () => { S.pop(); [1319, 1568, 1976, 2637].forEach((f, i) => ping(f, 0.045, 0.7, now() + 0.35 + i * 0.1)); },
     lap: () => { const p = rnd(0.9, 1.15); hiss('bandpass', 1900 * p, 1.6, 0.05, 0.05); ping(520 * p, 0.05, 0.07, now() + 0.025, 'sine', 1.9); }, drip: (v = 1) => ping(rnd(900, 1300), 0.045 * v, 0.09, now(), 'sine', 2.1), gulp: () => ping(240, 0.05, 0.12, now(), 'sine', 0.6),
     pour: () => { hiss('bandpass', rnd(900, 1700), 0.9, 0.05, 0.2); ping(rnd(420, 900), 0.026, 0.1, now() + rnd(0, 0.06), 'sine', 1.7); },
+    patter: () => { hiss('bandpass', rnd(2600, 5200), 2.4, rnd(0.004, 0.014), 0.03); }, thunder: (v = 1) => { const t = now(); if (v > 0.8) hiss('bandpass', 1500, 0.4, 0.16 * v, 0.35, t); for (let i = 0; i < 5; i++) { const s = ac.createBufferSource(), x = filt('lowpass', rnd(90, 190), 0.6), g = ac.createGain(), at = t + i * rnd(0.22, 0.5), len = rnd(1.1, 2.4); s.buffer = noise; s.loop = true; g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime((0.95 - i * 0.13) * v, at + 0.09 + i * 0.05); g.gain.exponentialRampToValueAtTime(0.0001, at + len); s.connect(x); x.connect(g); g.connect(to); s.start(at, Math.random()); s.stop(at + len + 0.1); } },
+    five: () => { hiss('bandpass', 1300, 0.8, 0.22, 0.05); ping(330, 0.1, 0.07, now(), 'triangle', 0.7); }, shutter: () => { hiss('highpass', 2600, 0.8, 0.14, 0.03); hiss('bandpass', 1500, 1.2, 0.12, 0.05, now() + 0.07); ping(240, 0.05, 0.05, now() + 0.07, 'triangle', 0.8); hiss('bandpass', 1900, 0.9, 0.035, 0.5, now() + 0.24); },
+    chime: (v = 1) => [659, 880, 1047].forEach((f, i) => ping(f, 0.045 * v, 0.22, now() + i * 0.11)), bump: () => { ping(170, 0.12, 0.08, now(), 'triangle', 0.7); hiss('lowpass', 700, 0.7, 0.08, 0.05); },
     crunch: (v = 1) => { for (let i = 0; i < 3; i++) hiss('bandpass', rnd(1500, 3000), 1.4, 0.09 * v, 0.03, now() + i * 0.022); }, scratch: () => { for (let i = 0; i < 3; i++) hiss('bandpass', rnd(2200, 2900), 1.8, 0.05, 0.07, now() + i * 0.075); }, sneeze: () => { hiss('bandpass', 3400, 0.7, 0.16, 0.1); voice({ len: 0.16, pitch: [[0, 900], [1, 560]], open: [[0, 700, 2500], [1, 500, 1700]], peak: 0.08 }); }, needle: () => { hiss('lowpass', 700, 0.6, 0.1, 0.09); hiss('bandpass', 2400, 0.8, 0.05, 0.4, now() + 0.12); },
   };
   const play = (n, v, gap = 0.04) => { if (!ac || muted || ac.state !== 'running' || document.hidden) return; const t = now(); if (last[n] && t - last[n] < gap) return; last[n] = t; to = HIS.has(n) ? bus.theo : bus.room; S[n](v); };
@@ -68,6 +76,9 @@ export function makeSound() {
     /** Turn one of the three up or down, 0 to 1. */
     level(k, v) { vol[k] = clamp(v); if (!ac) return; const g = k === 'music' ? tail : bus[k]; g.gain.setTargetAtTime(k === 'music' && muted ? 0 : loud(vol[k]) * 1.5, now(), 0.03); },
     hush(v) { if (out) out.gain.setTargetAtTime(v || muted ? 0 : 0.8, now(), 0.2); },
+    /** How hard it is raining, and blowing. */
+    rain(v, wind) { if (!ac) return; const t = now(); rainG.gain.setTargetAtTime(v ** 1.4 * 0.17, t, 0.5); windG.gain.setTargetAtTime(wind * 0.11, t, 1.2); if (Math.random() < v * 0.35) this.play('patter', 1, 0.02); },
+    motor(v) { if (ac) motorG.gain.setTargetAtTime(v * 0.05, now(), 0.35); },
     ambient(purr, night) { if (!ac) return; const t = now(); purrG.gain.setTargetAtTime(clamp(purr) * 0.62, t, 0.25); cricket.gain.setTargetAtTime(night * 0.012, t, 1); },
   };
 }

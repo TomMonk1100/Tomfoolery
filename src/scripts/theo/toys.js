@@ -123,8 +123,8 @@ export function makeString(room, sound) {
       if (m.speed > 3) sound.play('swish', 1, 0.35);
       const a = line.geometry.attributes.position; pts.forEach((q, i) => a.setXYZ(i, q.p.x, q.p.y, q.p.z)); a.needsUpdate = true;
       lure.position.copy(m.lure); d.copy(pts[N - 3].p).sub(m.lure).normalize(); lure.quaternion.setFromUnitVectors(up, d);
-      // The stick goes back towards whoever is holding it.
-      d.copy(cam.position).add(V(1.3, -1.6, 0)).sub(m.tip); const l = d.length(); rod.scale.y = l; rod.position.copy(m.tip).addScaledVector(d, 0.5); rod.quaternion.setFromUnitVectors(up, d.multiplyScalar(-1 / l));
+      // The stick goes up and back to whoever is holding it, so it never crosses him.
+      d.copy(cam.position).add(V(1.1, 1.7, 0)).sub(m.tip); const l = d.length(); rod.scale.y = l; rod.position.copy(m.tip).addScaledVector(d, 0.5); rod.quaternion.setFromUnitVectors(up, d.multiplyScalar(-1 / l));
     },
   };
   return m;

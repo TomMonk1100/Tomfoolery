@@ -7,11 +7,12 @@
  */
 export const TALL = 0.34;
 /** The girls are long in the leg, so they stand a little taller. */
-const GIRL = { tall: 0.4 };
+const GIRL = { tall: 0.4 }, TINY = { tall: 0.36 };
 export const SERIES = {
   light: { name: 'Nightlights', line: 'They glow when you’re not looking.', colors: ['#1d2a4d', '#3d6a78', '#c9f5c0'], hero: 'sip' },
   band: { name: 'The Jalapeños', line: 'Four girls. One van. No map.', colors: ['#ff5f8f', '#ffb03a', '#2a1626'], hero: 'serrana' },
   off: { name: 'Day Off', line: 'Same four girls. Nowhere to be.', colors: ['#7fb0b8', '#f6d3a2', '#33264a'], hero: 'poblana-off' },
+  tiny: { name: 'Tiny Theos', line: 'One cat. Six problems.', colors: ['#2c3f66', '#d98c5f', '#1d1922'], hero: 'toast' },
   odds: { name: 'Odds & Ends', line: 'Small things from around here.', colors: ['#e06a3c', '#f7cf7e', '#3a2030'], hero: 'cactus' },
 };
 const f = (id, series, name, note, at, o) => ({ id, series, name, note, at, ...o });
@@ -39,7 +40,13 @@ export const FIGURES = [
   f('rocket', 'odds', 'A very small rocket', 'Lands better than I do.', ['crate', 0], { tall: 0.36 }),
   f('jack', 'odds', 'A pocket pumpjack', 'Nods at everything. Great listener.', ['table', 1], { boxed: true, tall: 0.36 }),
   f('gold', 'odds', 'Theo, in gold', 'There’s only one of these. He’s unbearable about it.', ['clock', 0], { boxed: true, secret: true, tall: 0.36 }),
+  f('toast', 'tiny', 'Theo, on toast', 'He got in there himself.', ['west', 1], TINY),
+  f('boxed', 'tiny', 'Theo, delivered', 'It was addressed to me. Doesn’t matter now.', ['west', 3], { ...TINY, boxed: true }),
+  f('ghost', 'tiny', 'Not Theo', 'We have no idea who that is.', ['west', 0], { ...TINY, boxed: true }),
+  f('astro', 'tiny', 'Theo, mission specialist', 'His job is to knock things off the console.', ['west', 2], { ...TINY, boxed: true }),
+  f('cowboy', 'tiny', 'Sheriff Theo', 'The town is about four feet wide.', ['west', 4], { ...TINY, boxed: true }),
+  f('crumb', 'tiny', 'Theo and Crumb', 'Off to fight crime. Mostly dust.', ['west', 5], { ...TINY, boxed: true, secret: true }),
   ...[['strawberry', 'Snoopy, as a strawberry'], ['scooter', 'Snoopy on a scooter'], ['star-bouquet', 'Snoopy with stars'], ['orange-hat', 'Snoopy in the orange hat'], ['for-you', 'Snoopy, for you'], ['golfer', 'Snoopy at the golf course']].map(([id, name], i) => f(id, 'mine', name, 'One of my own drawings, cut out in acrylic.', i < 4 ? ['ledge', i] : i === 4 ? ['table', 0] : ['sill', 7], { drawing: `/images/cutouts/snoopy-${id}.webp`, tall: 0.44 })),
 ];
 /** Their portraits, six to a row, in public/theo/figures/cast.webp. */
-export const PORTRAITS = { src: '/theo/figures/cast.webp', across: 6, down: 4, order: FIGURES.filter((x) => !x.drawing).map((x) => x.id) };
+export const PORTRAITS = { src: '/theo/figures/cast.webp', across: 6, down: 5, order: 'sip hug flip nap mug read chin leaf moon yarn serrana poblana cayenne habanera serrana-off poblana-off cayenne-off habanera-off roadie cactus rocket jack gold toast ghost astro cowboy boxed crumb'.split(' ') };

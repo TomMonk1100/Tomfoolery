@@ -11,7 +11,7 @@ const FONT = '"Shantell Sans Variable", "Comic Sans MS", sans-serif', W = 480, H
 const picture = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
 function print(key, cast) {
-  const s = SERIES[key], [a, b, c] = s.colors, all = FIGURES.filter((f) => f.series === key), band = key === 'band', light = key === 'light', off = key === 'off', ink = light ? c : '#fff8ea';
+  const s = SERIES[key], [a, b, c] = s.colors, all = FIGURES.filter((f) => f.series === key), band = key === 'band', light = key === 'light', off = key === 'off', tiny = key === 'tiny', ink = light ? c : '#fff8ea';
   const who = (x, id, cx, cy, k, flat) => { const i = PORTRAITS.order.indexOf(id), w = cast.width / PORTRAITS.across, h = cast.height / PORTRAITS.down; if (flat) { const [t, y] = canvas(w, h); y.drawImage(cast, (i % PORTRAITS.across) * w, Math.floor(i / PORTRAITS.across) * h, w, h, 0, 0, w, h); y.globalCompositeOperation = 'source-in'; y.fillStyle = flat; y.fillRect(0, 0, w, h); x.drawImage(t, cx - k / 2, cy - k / 2, k, k); } else x.drawImage(cast, (i % PORTRAITS.across) * w, Math.floor(i / PORTRAITS.across) * h, w, h, cx - k / 2, cy - k / 2, k, k); };
   const base = (w, h) => {
     const [k, x] = canvas(w, h), g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(1, b); x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -19,6 +19,8 @@ function print(key, cast) {
     else if (light) { for (let i = 0; i < 60; i++) { const q = (i * 97) % 53 / 53; x.fillStyle = `rgba(230,255,220,${0.2 + q * 0.6})`; x.beginPath(); x.arc((i * 137) % w, ((i * 211) % (h * 0.62)), 0.8 + q * 2.4, 0, TAU); x.fill(); } const m = x.createRadialGradient(w / 2, h * 0.56, 10, w / 2, h * 0.56, w * 0.62); m.addColorStop(0, 'rgba(190,255,190,.62)'); m.addColorStop(1, 'rgba(190,255,190,0)'); x.fillStyle = m; x.fillRect(0, 0, w, h); }
     // A picnic cloth, and a sun that has been up for hours.
     else if (off) { x.fillStyle = 'rgba(255,244,214,.85)'; x.beginPath(); x.arc(w * 0.5, h * 0.5, w * 0.4, 0, TAU); x.fill(); const q = w / 12; for (let j = 0; j < 5; j++) for (let i = 0; i < 12; i++) { x.fillStyle = ['#fff6e4', '#e8a08c', '#d2604c'][(i % 2) + (j % 2)]; x.fillRect(i * q, h - (5 - j) * q, q + 1, q + 1); } }
+    // Paw prints, walking off up the side, and a moon to do it by.
+    else if (tiny) { x.fillStyle = '#f7d9a6'; x.beginPath(); x.arc(w / 2, h * 0.5, w * 0.41, 0, TAU); x.fill(); x.fillStyle = 'rgba(255,244,220,.2)'; for (let i = 0; i < 9; i++) { x.save(); x.translate(w * (i % 2 ? 0.13 : 0.06) + (i > 4 ? w * 0.81 : 0), h * (0.95 - (i % 5) * 0.17)); x.rotate(0.25); x.beginPath(); x.ellipse(0, 0, 13, 11, 0, 0, TAU); x.fill(); for (let j = -1.5; j < 2; j++) { x.beginPath(); x.ellipse(j * 9, -17 + Math.abs(j) * 3, 4.4, 6, 0, 0, TAU); x.fill(); } x.restore(); } }
     else { x.fillStyle = 'rgba(255,244,214,.75)'; x.beginPath(); x.arc(w / 2, h * 0.5, w * 0.36, 0, TAU); x.fill(); x.fillStyle = '#a5482c'; x.beginPath(); x.moveTo(0, h * 0.8); for (let i = 0; i <= 12; i++) x.lineTo((i / 12) * w, h * (0.76 + 0.035 * Math.sin(i * 1.9))); x.lineTo(w, h); x.lineTo(0, h); x.fill(); }
     return [k, x];
   };
@@ -32,7 +34,9 @@ function print(key, cast) {
   const [back, z] = base(W, H); logo(z, W / 2, 84, 52, W - 90); z.fillStyle = 'rgba(255,248,234,.93)'; z.beginPath(); z.roundRect(38, 150, W - 76, H - 200, 20); z.fill(); words(z, s.line, W / 2, 205, 26, '#3a1c2c', W - 120, 700); ['Shake it if you must.', 'Not suitable for cats.', 'Cats disagree.'].forEach((t, i) => words(z, t, W / 2, 275 + i * 38, 24, '#5b4450', W - 120, 500)); z.fillStyle = '#1d1420'; for (let i = 0, q = 130; q < W - 130; i++) { const w = 2 + ((i * 7) % 4) * 1.6; z.fillRect(q, H - 200, w, 90); q += w + 2 + ((i * 5) % 3) * 2; }
   const [top, u] = base(W, W); logo(u, W / 2, W / 2 - 10, 66, W - 60); words(u, 'open here', W / 2, W - 60, 28, off ? c : ink, 300, 600);
   const [flap, v] = canvas(64, 64); v.fillStyle = '#cbbfac'; v.fillRect(0, 0, 64, 64); const [inside, q] = canvas(128, 128), g = q.createRadialGradient(64, 64, 8, 64, 64, 90); g.addColorStop(0, '#b9bcc9'); g.addColorStop(0.5, '#7d8092'); g.addColorStop(1, '#2a2430'); q.fillStyle = g; q.fillRect(0, 0, 128, 128); q.strokeStyle = 'rgba(255,255,255,.4)'; for (let i = 0; i < 12; i++) { q.beginPath(); q.moveTo(20 + i * 8, 10 + (i * 31) % 40); q.lineTo(30 + (i * 29) % 80, 118 - (i * 17) % 40); q.stroke(); }
-  return { front: tex(front), side: tex(side), back: tex(back), top: tex(top), flap: tex(flap), inside: tex(inside) };
+  // While it is shut, a box is one shape with one picture: the four printed sides on a sheet.
+  const [sheet, n] = canvas(W * 2, H * 2); n.drawImage(front, 0, 0); n.drawImage(side, W, 0); n.drawImage(back, 0, H); n.drawImage(top, W, H, W, H);
+  return { front: tex(front), side: tex(side), back: tex(back), top: tex(top), flap: tex(flap), inside: tex(inside), sheet: tex(sheet) };
 }
 
 /** One carton: `open(0..1)` swings the lid and the flaps. Origin at the middle of its base. */
@@ -40,12 +44,15 @@ export async function makeCartons(room, env) {
   const [cast] = await Promise.all([picture(PORTRAITS.src), document.fonts?.load(`800 60px ${FONT}`, 'Jalapeños').catch(() => {})]), made = {}, { w, h } = BOX;
   const card = (map) => new T.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.18, envMap: env, envMapIntensity: 0.42, side: T.FrontSide });
   for (const k in SERIES) { const p = print(k, cast); made[k] = Object.fromEntries(Object.entries(p).map(([n, t]) => [n, card(t)])); }
+  // Which quarter of the sheet each side of the box shows: right, left, top, bottom, front, back.
+  const shut = new T.BoxGeometry(w, h + 0.004, w), uv = shut.attributes.uv; [[1, 1], [1, 1], [1, 0], [1, 0], [0, 1], [0, 0]].forEach(([a, b], f) => { for (let i = f * 4; i < f * 4 + 4; i++) uv.setXY(i, (a + 0.004 + uv.getX(i) * 0.992) / 2, (b + 0.004 + uv.getY(i) * 0.992) / 2); });
   return (key) => {
-    const m = made[key], o = new T.Group(), t = 0.0022, mesh = (g, mat, x, y, z, to = o) => { const q = new T.Mesh(g, mat); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
+    const m = made[key], all = new T.Group(), o = new T.Group(), whole = new T.Mesh(shut, m.sheet), t = 0.0022, mesh = (g, mat, x, y, z, to = o) => { const q = new T.Mesh(g, mat); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; to.add(q); return q; };
+    whole.position.y = h / 2 + 0.002; whole.castShadow = whole.receiveShadow = true; all.add(o, whole); o.visible = false;
     mesh(new T.BoxGeometry(w, h, w), [m.side, m.side, m.inside, m.flap, m.front, m.back], 0, h / 2, 0);
     const hinge = (x, z, ry) => { const g = new T.Group(); g.position.set(x, h + t, z); g.rotation.y = ry; o.add(g); return g; };
     const lid = hinge(0, -w / 2, 0), tuck = new T.Group(); mesh(new T.BoxGeometry(w, t, w), [m.flap, m.flap, m.top, m.flap, m.flap, m.flap], 0, t, w / 2, lid); tuck.position.set(0, t, w - 0.005); lid.add(tuck); mesh(new T.BoxGeometry(w * 0.94, t, w * 0.24), m.flap, 0, 0, w * 0.12, tuck); tuck.rotation.x = Math.PI / 2 - 0.02;
     const ears = [-1, 1].map((s) => { const g = hinge(s * w / 2, 0, s * -Math.PI / 2); mesh(new T.BoxGeometry(w * 0.92, t * 0.7, w * 0.42), m.flap, 0, 0, w * 0.21, g); return g; });
-    return { o, set(k) { lid.rotation.x = -k * 2.15; tuck.rotation.x = Math.PI / 2 - 0.02 - k * 1.1; for (const e of ears) e.rotation.x = -Math.max(0, k * 1.5 - 0.5) * 2.1; } };
+    return { o: all, set(k) { o.visible = k > 0; whole.visible = !o.visible; lid.rotation.x = -k * 2.15; tuck.rotation.x = Math.PI / 2 - 0.02 - k * 1.1; for (const e of ears) e.rotation.x = -Math.max(0, k * 1.5 - 0.5) * 2.1; } };
   };
 }

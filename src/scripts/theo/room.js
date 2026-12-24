@@ -3,6 +3,7 @@ import * as T from './three.js';
 import { blob, canvas, cloth, css, planks, plaster, rug, monstera, strokes, texture, town, wood } from './paint.js';
 import { RAD, TAU, clamp, ease, lerp, seeded, smooth } from './util.js';
 import { townTime } from './light.js';
+import { fuse } from './fuse.js';
 
 /** Where the walls are. The camera looks towards -z. */
 export const ROOM = { left: -3.9, right: 4.1, back: -2.7, top: 7.5 };
@@ -177,8 +178,8 @@ export function buildRoom(ramp, now) {
   }
   contact(corner.position.x, corner.position.z, 1.6, 1.6, 0.55);
   // Little warm bulbs looped over the big window.
-  const lights = [], bulbG = new T.SphereGeometry(0.03, 10, 8);
-  const light = (x, y, z, i, c) => { const m = new T.MeshBasicMaterial({ color: c }); add(bulbG, m, x, y, z, { cast: false, take: false }); lights.push({ m, c: new T.Color(c), i }); };
+  const lights = [], bulbs = new T.InstancedMesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial(), 26), bulbC = new T.Color(); g.add(bulbs);
+  const light = (x, y, z, i, c) => { bulbs.setMatrixAt(i, new T.Matrix4().makeTranslation(x, y, z)); bulbs.setColorAt(i, bulbC.set(c)); lights.push({ c: new T.Color(c), i }); };
   for (let i = 0; i < 26; i++) { const k = i / 25, x = lerp(-2.1, 1.4, k), sag = Math.abs(Math.sin(k * Math.PI * 3)) * 0.2; light(x, 3.74 - sag, back + 0.3, i, i % 2 ? 0xffc860 : 0xffe9b0); }
   { const pts = Array.from({ length: 76 }, (_, i) => { const k = i / 75; return new T.Vector3(lerp(-2.1, 1.4, k), 3.78 - Math.abs(Math.sin(k * Math.PI * 3)) * 0.2, back + 0.3); }); add(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 150, 0.007, 5), M.ink, 0, 0, 0, { cast: false }); }
 
@@ -188,9 +189,9 @@ export function buildRoom(ramp, now) {
 
   // ---- outside
   const out = new T.Group(); g.add(out);
-  const skyU = { top: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() }, cloud: { value: new T.Color() }, disc: { value: new T.Vector3() }, sunC: { value: new T.Color() }, time: { value: 0 }, night: { value: 0 }, moon: { value: 0 }, phase: { value: 0.5 } };
+  const skyU = { top: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() }, cloud: { value: new T.Color() }, disc: { value: new T.Vector3() }, sunC: { value: new T.Color() }, time: { value: 0 }, night: { value: 0 }, moon: { value: 0 }, phase: { value: 0.5 }, grey: { value: 0 }, flash: { value: 0 } };
   const sky = new T.Mesh(new T.SphereGeometry(70, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: skyU, vertexShader: 'varying vec3 vD; void main(){ vD = (modelMatrix * vec4(position,1.0)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `
-    varying vec3 vD; uniform vec3 top, mid, low, cloud, disc, sunC; uniform float time, night, moon, phase;
+    varying vec3 vD; uniform vec3 top, mid, low, cloud, disc, sunC; uniform float time, night, moon, phase, grey, flash;
     float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
     float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
@@ -198,7 +199,7 @@ export function buildRoom(ramp, now) {
       vec3 d = normalize(vD); float y = asin(clamp(d.y, -1.0, 1.0)) * 57.3; float x = atan(d.x, -d.z) * 57.3;
       vec3 c = mix(low, mid, smoothstep(-1.0, 5.0, y)); c = mix(c, top, smoothstep(4.0, 17.0, y));
       vec3 dd = normalize(disc); float a = acos(clamp(dot(d, dd), -1.0, 1.0)) * 57.3;
-      float cl = fbm(vec2(x * 0.16 + time * 0.012, y * 0.42 - 3.0)); float puff = smoothstep(0.50, 0.66, cl + 0.05 * sin(x * 0.1));
+      float cl = fbm(vec2(x * 0.16 + time * 0.012, y * 0.42 - 3.0)); float puff = smoothstep(0.50 - 0.5 * grey, 0.66 - 0.36 * grey, cl + 0.05 * sin(x * 0.1));
       float under = smoothstep(0.52, 0.8, fbm(vec2(x * 0.16 + time * 0.012, y * 0.42 - 2.6)));
       if (moon < 0.5) { c += sunC * (0.55 * exp(-a * 0.42) + 0.12 * exp(-a * 0.09)); c = mix(c, vec3(1.6, 1.35, 0.95), smoothstep(1.45, 1.2, a)); }
       else {
@@ -208,7 +209,7 @@ export function buildRoom(ramp, now) {
         if (r2 < 1.0) { float z = sqrt(1.0 - r2 * r2); float an = phase * 6.2832; float lit = smoothstep(-0.05, 0.1, m.x * sin(an) - z * cos(an)); c = mix(c, vec3(1.15, 1.08, 0.88) * (0.86 + 0.14 * n(m * 3.0 + 4.0)), smoothstep(1.0, 0.94, r2) * (0.07 + 0.93 * lit)); }
         c += vec3(0.5, 0.55, 0.8) * 0.16 * exp(-a * 0.4);
       }
-      c = mix(c, mix(cloud, low, under * 0.45), puff * mix(0.82, 0.5, night));
+      c = mix(c, mix(cloud, low, under * 0.45), puff * mix(mix(0.82, 0.5, night), 0.94, grey)); c += vec3(0.75, 0.8, 1.0) * flash * (0.5 + 0.8 * cl);
       gl_FragColor = vec4(c, 1.0);
     }` }));
   sky.renderOrder = -10; out.add(sky);
@@ -255,12 +256,14 @@ export function buildRoom(ramp, now) {
   const cornerP = new T.PointLight(0xffa060, 0, 6, 1.2); cornerP.position.set(-2.3, 1.7, -1.0); g.add(cornerP);
   const bounce = new T.PointLight(0xffb080, 0, 5, 1.4); g.add(bounce);
 
-  let gust = 0;
+  let gust = 0, bright = 1;
+  /** Lightning: everything at once, for a moment. */
+  const flash = (f) => { hemi.intensity = bright * (1 + f * 1.7); skyU.flash.value = f; };
   /** Paints one moment of light onto everything. */
   function relight(L, beamSpot) {
     const c = (u, v, k = 1) => u.setRGB(v[0] * k, v[1] * k, v[2] * k);
     c(sun.color, L.sun); sun.intensity = L.si; sun.position.set(L.dir[0] * 14, 1.2 + L.dir[1] * 14, 1.2 + L.dir[2] * 14);
-    c(hemi.color, L.sky); c(hemi.groundColor, L.gnd); hemi.intensity = L.hi * 2.05;
+    c(hemi.color, L.sky); c(hemi.groundColor, L.gnd); hemi.intensity = bright = L.hi * 2.05; skyU.grey.value = L.grey ?? 0;
     lampL.intensity = L.lamp * 30; lampL.castShadow = L.lamp > 0.3; lampP.intensity = L.lamp * 5; shadeM.emissiveIntensity = L.lamp * 1.5; bulb.material.color.setRGB(1 + L.lamp, 0.85 + L.lamp * 0.5, 0.55 + L.lamp * 0.1); cornerP.intensity = 1.2 * L.lamp;
     for (const [k, v] of [['top', L.top], ['mid', L.mid], ['low', L.low], ['cloud', L.cloud]]) c(skyU[k].value, v);
     c(skyU.sunC.value, L.sun); skyU.disc.value.set(...L.disc); skyU.night.value = L.night; skyU.moon.value = L.moon ? 1 : 0; skyU.phase.value = L.phase;
@@ -280,8 +283,9 @@ export function buildRoom(ramp, now) {
     beam.rotation.z = Math.sin(t * 0.85) * 0.24;
     branch.rotation.z = Math.sin(t * 0.7) * 0.016 + gust * 0.02; branch.rotation.x = Math.sin(t * 0.53) * 0.02;
     const tt = townTime(date); hands.h.rotation.z = -((tt.hour % 12) + tt.minute / 60) * (TAU / 12); hands.m.rotation.z = -(tt.minute + tt.second / 60) * (TAU / 60); hands.s.rotation.z = -tt.second * (TAU / 60);
-    const n = clamp(skyU.night.value * 1.2 + 0.25); for (const l of lights) { const k = (0.55 + 1.5 * n) * (0.8 + 0.2 * Math.sin(t * 1.3 + l.i * 1.7)); l.m.color.copy(l.c).multiplyScalar(k); }
+    const n = clamp(skyU.night.value * 1.2 + 0.25); for (const l of lights) { const k = (0.55 + 1.5 * n) * (0.8 + 0.2 * Math.sin(t * 1.3 + l.i * 1.7)); bulbs.setColorAt(l.i, bulbC.copy(l.c).multiplyScalar(k)); } bulbs.instanceColor.needsUpdate = true;
     nudge = Math.max(0, nudge - dt * 0.5); for (const l of leaves) { l.arm.rotation.z = Math.sin(t * 0.5 + l.i * 1.9) * 0.008 + Math.sin(t * 7 + l.i) * nudge * 0.035; l.arm.rotation.x = Math.sin(t * 0.43 + l.i * 2.7) * 0.008 + Math.sin(t * 6 + l.i * 2) * nudge * 0.03; }
   }
-  return { group: g, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, windows: { back: bw, left: lw } };
+  fuse(corner, leaves.map((l) => l.arm)); fuse(clock, Object.values(hands)); fuse(lamp); fuse(g, [corner, clock, lamp, glow, out, ...curtains.map((c) => c.k)]);
+  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, flash, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, windows: { back: bw, left: lw } };
 }
