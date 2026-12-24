@@ -113,11 +113,14 @@ function readImageDimensions(src: string | undefined): { width: number; height: 
   return null;
 }
 
-/** Big pictures filed with a `-640` copy beside them let the screen take the one it needs. */
+/** Big pictures filed with a `-640` copy beside them (and perhaps a `-1100`) let the screen take the one it needs. */
 function smaller({ src, width }: { src: string; width?: number }) {
-  const copy = src.replace(/\.webp$/, '-640.webp');
-  if (copy === src || !width || !existsSync(resolve(process.cwd(), 'public', copy.slice(1)))) return {};
-  return { srcset: `${copy} 640w, ${src} ${width}w`, sizes: '(max-width: 40rem) 92vw, 32rem' };
+  if (!src.endsWith('.webp') || !width) return {};
+  const copies = [640, 1100]
+    .map((w) => ({ w, copy: src.replace(/\.webp$/, `-${w}.webp`) }))
+    .filter(({ copy }) => existsSync(resolve(process.cwd(), 'public', copy.slice(1))));
+  if (!copies.length) return {};
+  return { srcset: [...copies.map(({ w, copy }) => `${copy} ${w}w`), `${src} ${width}w`].join(', '), sizes: '(max-width: 40rem) 92vw, 32rem' };
 }
 
 const description = buildMetaDescription(entry.body, d.title);

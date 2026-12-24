@@ -25,11 +25,14 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
     <p>Nine of my Snoopys, cut out for your iPhone. Use them in Messages and other apps.</p>
   </div>
 
-  <!-- The pictures are the real files, so touching and holding one saves a real sticker. -->
+  <!-- The pictures are the real files, so touching and holding one saves a real sticker. A mouse gets the zip instead, and lighter pictures. -->
   <ul class="stickers__sheet">
     {STICKERS.map(({ name, alt, width, height }, index) => (
       <li style={`--turn:${((index * 5) % 7 - 3) * 1.1}deg`}>
-        <img src={file(name)} alt={alt} width={width} height={height} loading="lazy" decoding="async" data-sticker />
+        <picture>
+          <source media="(hover: hover) and (pointer: fine)" srcset={file(name).replace('.png', '-480.webp')} type="image/webp" />
+          <img src={file(name)} alt={alt} width={width} height={height} loading="lazy" decoding="async" data-sticker />
+        </picture>
       </li>
     ))}
   </ul>
@@ -149,6 +152,7 @@ const file = (name: string) => `/images/stickers/snoopy-${name}.png`;
   .stickers__sheet li { position: relative; display: grid; place-items: center; aspect-ratio: 1; }
   /* The shadow a lifted sticker throws on the backing. It lies under the picture, so touching and holding still finds the file. */
   .stickers__sheet li::before { content: ""; position: absolute; inset: 14% 8% 0 18%; background: radial-gradient(closest-side, rgba(18, 40, 72, 0.5), transparent); opacity: 0; pointer-events: none; transition: opacity 240ms ease; }
+  .stickers__sheet picture { display: contents; }
   .stickers__sheet img {
     width: 100%;
     height: 100%;

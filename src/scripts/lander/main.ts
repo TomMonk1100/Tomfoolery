@@ -4459,11 +4459,15 @@ export function initLanderGame(root: HTMLElement) {
   let raf = 0;
   let accumulator = 0;
   let loopPaused = false;
+  let inSight = true;
+  const sight = new IntersectionObserver((entries) => { inSight = entries[entries.length - 1].isIntersecting; });
+  sight.observe(canvas);
 
   function loop(t: number) {
     if (loopPaused) { raf = requestAnimationFrame(loop); return; }
     // The opening scene behind the title only needs thirty frames a second.
-    if (state === 'start' && t - lastT < 30) { raf = requestAnimationFrame(loop); return; }
+    // Out of sight it needs none.
+    if (state === 'start' && (!inSight || t - lastT < 30)) { raf = requestAnimationFrame(loop); return; }
     const rawFrameMs = Math.max(0, t - lastT);
     // §8.5: the degradation guard needs the UN-clamped frame time — the
     // MAX_FRAME_TIME clamp below exists to stop the physics accumulator
@@ -4546,6 +4550,7 @@ export function initLanderGame(root: HTMLElement) {
 
   return function cleanup() {
     disposed = true;
+    sight.disconnect();
     clearUpgradeTimer();
     window.clearTimeout(crashTimerId);
     window.clearTimeout(vvResizeT);

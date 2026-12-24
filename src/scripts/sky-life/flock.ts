@@ -18,7 +18,8 @@ const VULTURE: Half = [
 ];
 
 /**
- * Adds one flier to the current path. `lift` raises the wing tips, and `tilt`
+ * Adds one flier to the current path. It is left open: filling closes it, and
+ * closing a thousand of them by hand took most of the frame. `lift` raises the wing tips, and `tilt`
  * is how much we see it from the side rather than from below.
  */
 function trace(ctx: CanvasRenderingContext2D, shape: Half, x: number, y: number, size: number, heading: number, lift: number, tilt: number) {
@@ -31,7 +32,6 @@ function trace(ctx: CanvasRenderingContext2D, shape: Half, x: number, y: number,
   };
   for (let i = 0; i < shape.length; i++) put(shape[i][0], shape[i][1], i === 0);
   for (let i = shape.length - 2; i > 0; i--) put(shape[i][0], -shape[i][1], false);
-  ctx.closePath();
 }
 
 /* ---- The river of bats --------------------------------------------------- */

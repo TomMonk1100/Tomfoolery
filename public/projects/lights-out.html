@@ -189,14 +189,18 @@ const $ = id => document.getElementById(id);
 let n = 5, board = new Array(25).fill(0), moves = 0, solMarks = null, timer = null;
 function render() {
   const el = $('board');
+  // The buttons are made afresh each time, so the one in use gets its focus back.
+  const at = [...el.children].indexOf(document.activeElement);
   el.style.gridTemplateColumns = 'repeat(' + n + ', 52px)';
   el.innerHTML = '';
   for (let i = 0; i < n * n; i++) {
     const b = document.createElement('button');
     b.className = 'cell' + (board[i] ? ' lit' : '') + (solMarks && solMarks[i] ? ' sol' : '');
+    b.setAttribute('aria-label', 'Row ' + (Math.floor(i / n) + 1) + ', column ' + (i % n + 1) + ', ' + (board[i] ? 'lit' : 'dark') + (solMarks && solMarks[i] ? ', press this one' : ''));
     b.addEventListener('click', () => press(i));
     el.appendChild(b);
   }
+  if (at >= 0 && el.children[at]) el.children[at].focus({ preventScroll: true });
   $('moves').textContent = 'Moves: ' + moves;
 }
 function press(i) {

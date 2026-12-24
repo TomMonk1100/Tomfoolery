@@ -62,6 +62,9 @@ Start from a recent one, such as `public/projects/waggle.html` or
   `.card` for a panel and `.grid` for panels side by side.
 - The project page grows the frame to the height of the piece. Don't build on
   `100vh` unless it really is a fixed scene.
+- Scrolled out of sight, a piece's `requestAnimationFrame` is held until it is
+  back, unless it is playing sound (`src/scripts/lab/specimen.ts`). Clamp the time
+  between frames, as `Lab.loop` does, so nothing jumps.
 - It has to work at 356 px wide, the width inside the frame on a phone.
   The shell lifts any text to 14px and, on touch, any control to 44px. A piece
   without the shell has to do both itself.

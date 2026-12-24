@@ -147,9 +147,16 @@ function curtainEdges(field, x, t) {
   const bottom = 0.74 + 0.08 * Math.sin(x * 3.3 + field.bands[2].phase + t * 0.07 * a.raySpeed) + 0.04 * Math.sin(x * 8.9 + field.bands[0].phase * 2 - t * 0.11 * a.raySpeed) + 0.08 * a.coverage * Math.sin(x * 1.7 + 1.3);
   return { top, bottom };
 }
-function fieldSample(field, x, y, t) {
+/* What every height in one column shares: the curtain's edges, the wide bands,
+   and the few rays near enough to light it (past 4 widths a ray adds nothing). */
+function columnOf(field, x, t) {
+  let h = 0;
+  for (const b of field.bands) { const dx = (x - b.cx - 0.02 * Math.sin(t * b.speed + b.phase)) / b.w; h += b.amp * Math.exp(-dx * dx); }
+  return { e: curtainEdges(field, x, t), h, rays: field.rays.filter(ray => Math.abs(x - ray.cx) < ray.w * 4 + ray.sway) };
+}
+function fieldSample(field, x, y, t, column = columnOf(field, x, t)) {
   const a = field.activity;
-  const e = curtainEdges(field, x, t);
+  const { e, h, rays } = column;
   if (y < e.top - 0.06 || y > e.bottom + 0.02) return { i: 0, red: 0, green: 0, purple: 0 };
   const v = (y - e.top) / Math.max(0.05, e.bottom - e.top);
   let prof;
@@ -158,10 +165,8 @@ function fieldSample(field, x, y, t) {
   else if (v < 0.90) prof = 1.0 - 0.22 * ((v - 0.5) / 0.4);
   else if (v < 1.0) prof = 0.78 * (1 - (v - 0.90) / 0.10);
   else prof = 0;
-  let h = 0;
-  for (const b of field.bands) { const dx = (x - b.cx - 0.02 * Math.sin(t * b.speed + b.phase)) / b.w; h += b.amp * Math.exp(-dx * dx); }
   let r = 0;
-  for (const ray of field.rays) { const sway = ray.sway * Math.sin(t * ray.speed + ray.phase + v * 2.2); const dx = (x - ray.cx - sway) / ray.w; r += ray.amp * Math.exp(-dx * dx); }
+  for (const ray of rays) { const sway = ray.sway * Math.sin(t * ray.speed + ray.phase + v * 2.2); const dx = (x - ray.cx - sway) / ray.w; r += ray.amp * Math.exp(-dx * dx); }
   const rayMix = (1 - a.raySharpness) * 0.6 + a.raySharpness * clamp01(r);
   const i = a.brightness * prof * (0.50 * clamp01(h) + 0.62 * rayMix + 0.18);
   const vv = clamp01(v);
@@ -245,10 +250,10 @@ function paint(ctx, W, H) {
   }
   ctx.globalAlpha = 1;
   const d = img.data;
-  for (let py = 0; py < LH; py++) {
-    const y = py / LH * 0.88;
-    for (let px = 0; px < LW; px++) {
-      const s = fieldSample(field, .17 + .66 * px / LW, y, t);
+  for (let px = 0; px < LW; px++) {
+    const x = .17 + .66 * px / LW, column = columnOf(field, x, t);
+    for (let py = 0; py < LH; py++) {
+      const s = fieldSample(field, x, py / LH * 0.88, t, column);
       const o = (py * LW + px) * 4;
       const glow = 1 - Math.exp(-s.i * 1.6);
       d[o] = Math.min(255, (s.green * 90 + s.red * 255 + s.purple * 150) * glow * 1.4);
