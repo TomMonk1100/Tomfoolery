@@ -1,7 +1,7 @@
 # The Sky Window
 
 Four painted places in Breckenridge under one live WebGL2 sky, with real
-astronomy, local weather and Texas time. `src/components/SkyWindow.astro` is on
+astronomy and local weather, at the hour the visitor's clock reads. `src/components/SkyWindow.astro` is on
 the homepage and on `/sky/`. The engine is `src/scripts/sunroom/sky/`; the
 astronomy, clock and weather are `src/scripts/sky/`.
 
@@ -31,6 +31,9 @@ painting.
 
 ## Keep these true
 
+- Live means the visitor's own time. `skyNow()` in `visitor-clock.ts` gives the moment
+  Breckenridge clocks read the same as theirs. Use it for anything the sky shows,
+  and `Date.now()` for ages, timers and real events such as weather and ISS passes.
 - The homepage drives the window: a `Director` in `src/scripts/home/day.ts` sets
   the view, the minute and where the painting sits while it swings to another place. Returning
   `null` hands the window back to its own controls.

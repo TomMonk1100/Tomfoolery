@@ -1,7 +1,7 @@
 # Theo's room
 
 A hidden page, `/theo`: one small real-time 3D room, one black cat, lit by the
-real sun over Breckenridge, with a language model small enough to run on the
+sun over Breckenridge at the visitor's own hour (`sky/visitor-clock.ts`), with a language model small enough to run on the
 visitor's own computer. You get there by clicking Theo in the yard, in the Sky
 Window's homestead view or at the top of About. It is an easter egg, so keep it
 out of the sitemap, the search and the road signs.

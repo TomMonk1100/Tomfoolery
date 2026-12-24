@@ -7,13 +7,14 @@ import { solarStudyRange } from './solar-study';
  * - Controls stay hidden until a deliberate tap or keyboard command
  * - Fixed illustrated scenes can be selected from the dock
  * - Opaque theater / standalone suspends `atmosphere.ts` via ref-counted `suspendAtmosphereCanvas`
- * - Zero `tomfoolery:sky-mode` mutation on Preview / Light Study / Reset
+ * - Zero `tomfoolery:sky-pick` mutation on Preview / Light Study / Reset
  * - Full keyboard focus trap inside expanded dialog & clean `astro:before-swap` teardown
  */
 
 import { getCurrentSolarState, suspendAtmosphereCanvas } from '../../atmosphere';
 import { passVisibilityLabel } from '../../sky/satellites';
 import { formatLocalTime, getZoneWallParts, BRECKENRIDGE_TZ } from '../../sky/observer';
+import { skyDate } from '../../sky/visitor-clock';
 import { formatWmoLabel } from '../../sky/weather-client';
 import { FIELD_NOTES } from './events';
 import { SkyWindowEngine, type SkyEngineUiSnapshot } from './engine-v2';
@@ -351,12 +352,12 @@ function mountSkyWindow(root: HTMLElement): () => void {
             ? 'Paused'
             : 'Preview';
       const heading = VIEW_LABELS[snap.viewId];
-      statusLine.textContent = `${heading} · ${snap.localTimeText} ${snap.tzAbbr} · ${modeTag}`;
+      statusLine.textContent = `${heading} · ${snap.localTimeText} · ${modeTag}`;
     }
     if (statusSub) {
       statusSub.textContent = `${snap.sceneCaption} · ${snap.weatherSummary}`;
     }
-    if (clockEl) clockEl.textContent = `${snap.localTimeText} ${snap.tzAbbr}`;
+    if (clockEl) clockEl.textContent = snap.localTimeText;
     if (weatherEl) {
       if (!snap.weatherEffectiveIsLive) {
         weatherEl.textContent = 'Light study';
@@ -408,7 +409,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
 
     // Scrubber readout (integer minute, DST-aware label)
     if (scrubInput) {
-      const now = new Date();
+      const now = skyDate();
       const today = getZoneWallParts(now, BRECKENRIDGE_TZ);
       const dayKey = [today.year, today.month, today.day].join('/');
       if (dayKey !== lightDate) {
@@ -426,10 +427,10 @@ function mountSkyWindow(root: HTMLElement): () => void {
       }
       const step = Math.min(1435, Math.round(snap.minutesLocal / 5) * 5);
       if (scrubInput.valueAsNumber !== step) scrubInput.valueAsNumber = step;
-      scrubInput.setAttribute('aria-valuetext', snap.localTimeText + ' ' + snap.tzAbbr);
+      scrubInput.setAttribute('aria-valuetext', snap.localTimeText);
     }
     if (scrubReadout) {
-      scrubReadout.textContent = `${snap.localTimeText} ${snap.tzAbbr} · ${snap.phaseLabel}`;
+      scrubReadout.textContent = `${snap.localTimeText} · ${snap.phaseLabel}`;
     }
 
     // Weather panel
@@ -674,7 +675,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
   }, { signal });
   chairBtn?.addEventListener('click', () => {
     const ok = engine.rememberChair();
-    showToast(ok ? 'View saved locally. Reopens on live Texas time.' : 'Storage unavailable. View not saved.');
+    showToast(ok ? 'View saved locally. Reopens on your own time.' : 'Storage unavailable. View not saved.');
   }, { signal });
   forgetChairBtn?.addEventListener('click', () => {
     engine.forgetChair();
@@ -688,7 +689,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const localParts = getZoneWallParts(new Date(), BRECKENRIDGE_TZ);
+    const localParts = getZoneWallParts(skyDate(), BRECKENRIDGE_TZ);
     const localIso = `${localParts.year}-${String(localParts.month).padStart(2, '0')}-${String(localParts.day).padStart(2, '0')}`;
     a.href = url;
     a.download = `breckenridge-sky-${localIso}.png`;

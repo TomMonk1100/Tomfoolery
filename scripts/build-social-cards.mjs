@@ -61,9 +61,11 @@ async function shoot() {
       viewport: { width: WIDTH, height: HEIGHT },
       deviceScaleFactor: 2,
       reducedMotion: 'reduce',
+      // Cards name their hour, and the site follows the visitor's clock.
+      timezoneId: 'America/Chicago',
     });
     await context.addInitScript(([sky, view]) => {
-      localStorage.setItem('tomfoolery:sky-mode', sky);
+      sessionStorage.setItem('tomfoolery:sky-pick', `${sky} ${Date.now()}`);
       if (view) localStorage.setItem('tomfoolery:sky-chair-windows', JSON.stringify({ viewId: view }));
     }, [card.sky, card.view]);
     const page = await context.newPage();
