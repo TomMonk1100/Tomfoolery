@@ -3,7 +3,7 @@
  *
  * Separates real UTC astronomy time from monotonic animation elapsed time so:
  * - Waking a sleeping laptop immediately shows the true sky with no fast-forward replay
- * - Preview / Light Study never mutate the site's persisted `tomfoolery:sky-mode`
+ * - Preview / Light Study never mutate the site's picked `tomfoolery:sky-pick`
  * - Paused freezes animation while keeping navigation and manual controls live
  */
 
@@ -57,6 +57,8 @@ export interface SceneClockOptions {
   worldSeed?: number;
   nowMs?: () => number;
   monoMs?: () => number;
+  /** Turns the real moment into the one the sky shows (visitor-clock.ts). Weather ages keep real time. */
+  toSky?: (realMs: number) => number;
 }
 
 export const STALE_WEATHER_THRESHOLD_MS = 30 * 60_000;
@@ -98,13 +100,19 @@ export class SceneClock {
   private readonly worldSeed: number;
   private readonly nowFn: () => number;
   private readonly monoFn: () => number;
+  private readonly toSky: (realMs: number) => number;
 
   constructor(options: SceneClockOptions = {}) {
     this.observer = options.observer ?? BRECKENRIDGE_TOWN_OBSERVER;
     this.worldSeed = options.worldSeed ?? 327557;
     this.nowFn = options.nowMs ?? (() => Date.now());
     this.monoFn = options.monoMs ?? (() => (typeof performance !== 'undefined' ? performance.now() : Date.now()));
-    this.heldUtcMs = this.nowFn();
+    this.toSky = options.toSky ?? ((ms) => ms);
+    this.heldUtcMs = this.liveMs();
+  }
+
+  private liveMs(): number {
+    return this.toSky(this.nowFn());
   }
 
   setObserver(observer: ObserverOrigin): void {
@@ -143,7 +151,7 @@ export class SceneClock {
   returnToLive(): void {
     this.mode = 'live';
     this.pausedFromMode = 'live';
-    this.heldUtcMs = this.nowFn();
+    this.heldUtcMs = this.liveMs();
   }
 
   /** Enters preview at a specific absolute UTC instant (never mutates site theme). */
@@ -157,7 +165,7 @@ export class SceneClock {
   pause(): void {
     if (this.mode === 'paused') return;
     this.pausedFromMode = this.mode;
-    this.heldUtcMs = this.mode === 'live' ? this.nowFn() : this.heldUtcMs;
+    this.heldUtcMs = this.mode === 'live' ? this.liveMs() : this.heldUtcMs;
     this.mode = 'paused';
     this.lastMonoMs = null;
   }
@@ -170,7 +178,7 @@ export class SceneClock {
     if (this.mode !== 'paused') return;
     this.mode = this.pausedFromMode;
     if (this.mode === 'live') {
-      this.heldUtcMs = this.nowFn();
+      this.heldUtcMs = this.liveMs();
     }
     this.lastMonoMs = this.monoFn();
   }
@@ -206,7 +214,7 @@ export class SceneClock {
   /** Returns an immutable snapshot for one rendered frame. */
   snapshot(cameraPose: SceneCameraPose): Readonly<SceneSnapshot> {
     const wallNow = this.nowFn();
-    const utcMs = this.mode === 'live' ? wallNow : this.heldUtcMs;
+    const utcMs = this.mode === 'live' ? this.toSky(wallNow) : this.heldUtcMs;
 
     // Live weather may only be displayed as "current" in live mode (never over Preview/Light study!).
     const isLiveWeatherMode = this.mode === 'live' || (this.mode === 'paused' && this.pausedFromMode === 'live');

@@ -1,6 +1,7 @@
 /** Theo's room: puts the light, the furniture, the cat and your hand together. */
 import * as T from './three.js';
 import { lightAt, moonPhase, townHour, townTime } from './light.js';
+import { skyDate, skyNow } from '../sky/visitor-clock';
 import { FLOOR, buildRoom, softRamp } from './room.js';
 import { makeTheo } from './theo-rig.js';
 import { makeMind } from './theo-mind.js';
@@ -38,7 +39,7 @@ gl.shadowMap.enabled = true; gl.toneMapping = T.NoToneMapping;
 
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 120), ramp = softRamp(), sound = makeSound();
 scene.background = new T.Color(0x0b1230);
-const room = buildRoom(ramp, new Date()); scene.add(room.group, cam);
+const room = buildRoom(ramp, skyDate()); scene.add(room.group, cam);
 const vinyl = makeVinyl(gl), cat = makeTheo({ ramp, env: vinyl.env, detail: phone ? 0.8 : 1.15, shells: phone ? 14 : 24 }); room.group.add(cat.root);
 const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), dish = makeDish(room, sound, vinyl), weather = makeWeather(room, sound, { still }), vacuum = makeVacuum(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl), photos = makePhotos(room, { shoot });
 const shade = room.contact(0, 0, 1.1, 1.5, 0.5, 0.052);
@@ -72,7 +73,7 @@ const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, 
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0, auto = 0;
-const real = () => new Date(), shown = () => new Date(Date.now() + shift);
+const real = skyDate, shown = () => new Date(skyNow() + shift);
 function beamSpot() {
   if (L.day < 0.35 || L.moon || L.grey > 0.55) return null;
   const tries = []; const [dx, dy, dz] = L.dir, b = room.windows.back, l = room.windows.left;

@@ -33,6 +33,7 @@ import {
   resolveLocalWallTimeToUtcMs,
   wrap360,
 } from '../../sky/observer';
+import { skyDate, skyNow } from '../../sky/visitor-clock';
 import { projectPlanets, type PlanetId, type ProjectedPlanet } from '../../sky/planets';
 import {
   FALLBACK_SATELLITES,
@@ -115,7 +116,6 @@ export interface SkyEngineUiSnapshot {
   sceneCaption: string;
   timeMode: 'live' | 'preview' | 'light-study' | 'paused';
   localTimeText: string;
-  tzAbbr: string;
   phaseLabel: string;
   sunAltDeg: number;
   sunAzDeg: number;
@@ -348,7 +348,7 @@ export class SkyWindowEngine {
   private readonly onDiscoveryNote?: SkyEngineOptions['onDiscoveryNote'];
 
   private readonly ac = new AbortController();
-  private readonly clock = new SceneClock({ observer: BRECKENRIDGE_TOWN_OBSERVER });
+  private readonly clock = new SceneClock({ observer: BRECKENRIDGE_TOWN_OBSERVER, toSky: skyNow });
   private readonly living = new LivingBreckenridgeLayer();
   private readonly guides: CelestialGuideOverlay;
   private readonly audio = new SkyAmbientAudio(() => this.emitUi(true));
@@ -973,7 +973,7 @@ export class SkyWindowEngine {
   setZoom(_nextZoom: number): void {}
 
   setPreviewMinutes(minutesFromMidnight: number): void {
-    const nowParts = getZoneWallParts(new Date(), BRECKENRIDGE_TZ);
+    const nowParts = getZoneWallParts(skyDate(), BRECKENRIDGE_TZ);
     const hrs = Math.floor(minutesFromMidnight / 60);
     const mins = Math.floor(minutesFromMidnight % 60);
     const utcMs = resolveLocalWallTimeToUtcMs(
@@ -1017,7 +1017,7 @@ export class SkyWindowEngine {
   }
 
   watchLight(kind: 'sunrise' | 'sunset'): void {
-    const { from, to } = solarStudyRange(Date.now(), kind);
+    const { from, to } = solarStudyRange(skyNow(), kind);
     const targetView: SceneViewId = kind === 'sunrise' ? 'homestead' : 'bridge-study';
     this.cancelPendingSwitch();
     this.timelapseActive = false;
@@ -1083,7 +1083,7 @@ export class SkyWindowEngine {
       const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
       const sunAlt = sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
       if (sunAlt > -6) {
-        const { to } = solarStudyRange(Date.now(), 'sunset');
+        const { to } = solarStudyRange(skyNow(), 'sunset');
         this.timelapseActive = false;
         this.timelapseKind = null;
         this.clock.setPreviewInstant(to + 40 * 60_000, false);
@@ -1141,7 +1141,7 @@ export class SkyWindowEngine {
     const sunAlt = sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
     const isNightNote = note.id === 'make-a-wish' || note.id === 'moth-duty' || note.id === 'b-comes-on' || note.id === 'wildlife-patrol';
     if (isNightNote && sunAlt > -3) {
-      const { to } = solarStudyRange(Date.now(), 'sunset');
+      const { to } = solarStudyRange(skyNow(), 'sunset');
       this.timelapseActive = false;
       this.timelapseKind = null;
       const offsetMs = note.id === 'b-comes-on' ? 0 : 45 * 60_000;
@@ -1213,7 +1213,7 @@ export class SkyWindowEngine {
       : this.weatherSnapshot
         ? ' · Weather by Open-Meteo'
         : '';
-    const text = `${placeLabel} · Breckenridge, TX · ${localDate} ${formatLocalTime(snap.utcMs, { includeTz: true })}${sourceSuffix} · tommuncie.com`;
+    const text = `${placeLabel} · Breckenridge, TX · ${localDate} ${formatLocalTime(snap.utcMs)}${sourceSuffix} · tommuncie.com`;
     ctx.fillStyle = '#f6efe0';
     ctx.font = `500 ${Math.max(12, Math.round(barH * 0.36))}px "Overpass Variable", sans-serif`;
     ctx.textBaseline = 'middle';
@@ -1691,7 +1691,7 @@ export class SkyWindowEngine {
     if (pKey !== this.cachedPlanetsKey) {
       this.cachedPlanetsKey = pKey;
       // Tonight follows the real local evening even while previewing a different hour.
-      this.cachedPlanets = scanUpcomingNightPlanets(new Date());
+      this.cachedPlanets = scanUpcomingNightPlanets(skyDate());
     }
 
     const nextMin = Math.floor(snap.utcMs / 60_000);
@@ -1717,7 +1717,6 @@ export class SkyWindowEngine {
       sceneCaption: resolveSceneCaption(this.viewId, this.yawDeg, this.pitchDeg).caption,
       timeMode: snap.mode,
       localTimeText: formatLocalTime(snap.utcMs),
-      tzAbbr: formatLocalTime(snap.utcMs, { includeTz: true }).split(' ').pop() ?? 'CT',
       phaseLabel: phaseLabelFromSunAlt(sun.altitude, parts.hour),
       sunAltDeg: sun.altitude,
       sunAzDeg: wrap360(sun.azimuth),

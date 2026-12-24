@@ -120,18 +120,21 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
     <script is:inline>
       (function () {
         try {
-          var m = localStorage.getItem('tomfoolery:sky-mode');
-          var t = (!m || m === 'live') ? localStorage.getItem('tomfoolery:sky-resolved') : m;
+          // The same sky atmosphere.ts works out, before the first paint. Keep the two in step.
+          var pick = (sessionStorage.getItem('tomfoolery:sky-pick') || '').split(' ');
+          var m = pick[0] !== 'live' && Date.now() - Number(pick[1]) < 3600000 ? pick[0] : '';
+          var t = m;
           if (!t) {
             var now = new Date();
-            var h = Number(
-              new Intl.DateTimeFormat('en-US', {
-                timeZone: 'America/Chicago',
-                hour: 'numeric',
-                hour12: false,
-              }).format(now)
-            );
-            t = h < 6 || h >= 20 ? 'night' : h === 6 || h >= 18 ? 'golden' : 'paper';
+            var texas = new Date(now.toLocaleString('en-US', { timeZone: 'America/Chicago' }).replace(/\u202f/g, ' '));
+            var rad = Math.PI / 180;
+            var d = (+now + (+now - +texas)) / 86400000 - 10957.5;
+            var a = rad * (357.5291 + 0.98560028 * d);
+            var l = a + rad * (283.0 + 1.9148 * Math.sin(a) + 0.02 * Math.sin(2 * a));
+            var dec = Math.asin(Math.sin(rad * 23.44) * Math.sin(l));
+            var turn = rad * (280.16 + 360.9856235 * d - 98.9023) - Math.atan2(Math.sin(l) * Math.cos(rad * 23.44), Math.cos(l));
+            var up = Math.asin(Math.sin(rad * 32.7557) * Math.sin(dec) + Math.cos(rad * 32.7557) * Math.cos(dec) * Math.cos(turn)) / rad;
+            t = up < -4 ? 'night' : up <= 10 ? 'golden' : 'paper';
           }
           if (t === 'night' || t === 'golden' || t === 'paper') {
             document.documentElement.dataset.skyMode = m || 'live';
@@ -196,8 +199,8 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         </div>
 
         <div class="gantry__skybox">
-        <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle aria-label="Change the time of day" title="Change the time of day: day, dusk, night or the live Texas sky">
-          {/* The sun, as high on its arc as it is over Breckenridge. The moon takes over at night. */}
+        <button type="button" class="sign sign--blue gantry__sky" data-sky-toggle aria-label="Change the time of day" title="Change the time of day: day, dusk, night or your own time">
+          {/* The sun, as high on its arc as it is at the visitor's hour. The moon takes over at night. */}
           <svg class="skydial" viewBox="0 0 40 25" aria-hidden="true">
             <path class="skydial__arc" d="M5 21a15 15 0 0 1 30 0" />
             <path class="skydial__ground" d="M1.5 21h37" />
@@ -327,7 +330,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       }
 
       // --- The blue sign says which sky you just picked ---
-      const SKY_SAID: Record<string, string> = { live: 'Live Texas sky', paper: 'Day sky', golden: 'Dusk sky', night: 'Night sky' };
+      const SKY_SAID: Record<string, string> = { live: 'Your own time', paper: 'Day sky', golden: 'Dusk sky', night: 'Night sky' };
       let saidTimer = 0;
       window.addEventListener('tomfoolery:sky-picked', (event) => {
         const tag = document.querySelector<HTMLElement>('[data-sky-said]');

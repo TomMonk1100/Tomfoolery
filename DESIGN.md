@@ -84,10 +84,11 @@ you have scrolled through it decides where everything is:
 
 ## Light
 
-The page is painted in the colour of the sky over Breckenridge: `paper` by day,
+The page is painted in the colour of the sky over Breckenridge at the hour the
+visitor's own clock reads (`skyNow()` in `sky/visitor-clock.ts`): `paper` by day,
 `golden` around sunrise and sunset, `night` after dark. `solar-engine.ts` blends
 between the three from the real position of the sun, and the visitor can pick one
-with the blue sign in the header. Any scene can also keep an hour of its own with
+with the blue sign in the header, which is forgotten after an hour. Any scene can also keep an hour of its own with
 `data-light="day | dusk | night"`.
 
 Use the tokens in `global.css`, never a fixed colour, for anything that sits on

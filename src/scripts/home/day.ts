@@ -10,6 +10,7 @@
 import { getSavedSkyMode, type SkyMode } from '../atmosphere';
 import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON, formatLocalTime } from '../sky/observer';
 import { sunPosition } from '../sky/astro';
+import { skyNow } from '../sky/visitor-clock';
 import type { DayPose, Director } from '../sunroom/sky/engine-v2';
 import type { SceneViewId } from '../sunroom/sky/landmarks';
 import { clamp01, smoothstep, wrap180, wrap360 } from '../sunroom/sky/types';
@@ -204,7 +205,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     const id = view();
     if (handOver(id)) return;
     lower(0, 0);
-    follow(engine?.showing.utcMs ?? Date.now(), id);
+    follow(engine?.showing.utcMs ?? skyNow(), id);
   }
 
   const director: Director = {
@@ -251,7 +252,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   function preview(mode: SkyMode) {
     if (!engine) return;
     if (mode === 'live') { engine.returnToLive(); return; }
-    const midnight = Date.now() - 12 * 3600_000;
+    const midnight = skyNow() - 12 * 3600_000;
     engine.previewExactInstant(
       mode === 'paper' ? (nextSun(midnight, 20, true) + nextSun(nextSun(midnight, 20, true), 20, false)) / 2
         : nextSun(midnight, mode === 'golden' ? 2.5 : -16, false),

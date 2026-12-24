@@ -3,10 +3,11 @@
  *
  * Uses the exact same Breckenridge, TX solar-elevation astronomy as Outside
  * (src/scripts/sky/astro.ts) to adapt the site's palette across
- * day (paper), golden hour (dusk), and Bortle-3 dark sky (night), with a
- * user-selectable override persisted in localStorage.
+ * day (paper), golden hour (dusk), and Bortle-3 dark sky (night), at the hour
+ * the visitor's own clock reads. They can pick another sky for a while.
  */
 import { sunPosition } from './sky/astro';
+import { skyDate } from './sky/visitor-clock';
 import {
   applySolarTokens,
   computeSolarPalette,
@@ -19,8 +20,10 @@ import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from './sky/observer';
 export { BRECKENRIDGE_LAT, BRECKENRIDGE_LON };
 export type { SolarState };
 
-export const SKY_STORAGE_KEY = 'tomfoolery:sky-mode';
-export const SKY_RESOLVED_STORAGE_KEY = 'tomfoolery:sky-resolved';
+/** The sky picked by hand and when, as "night 1798130000000". The head of Layout.astro reads it too. */
+export const SKY_PICK_KEY = 'tomfoolery:sky-pick';
+/** After this long a pick is forgotten, so nobody comes back to last night's sky. */
+export const SKY_PICK_MS = 60 * 60_000;
 
 export type SkyMode = 'live' | 'paper' | 'golden' | 'night';
 export type ResolvedSkyTheme = 'paper' | 'golden' | 'night';
@@ -29,7 +32,7 @@ const MODES: readonly SkyMode[] = ['live', 'paper', 'golden', 'night'];
 
 let currentSolarState: SolarState | null = null;
 
-export function computeBreckenridgeTheme(date: Date = new Date()): ResolvedSkyTheme {
+export function computeBreckenridgeTheme(date: Date = skyDate()): ResolvedSkyTheme {
   const { altitude } = sunPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
   if (altitude < -4) return 'night';
   if (altitude <= 10) return 'golden';
@@ -38,9 +41,9 @@ export function computeBreckenridgeTheme(date: Date = new Date()): ResolvedSkyTh
 
 export function getSavedSkyMode(): SkyMode {
   try {
-    const raw = localStorage.getItem(SKY_STORAGE_KEY);
-    if (raw === 'live' || raw === 'paper' || raw === 'golden' || raw === 'night') {
-      return raw;
+    const [mode, at] = (sessionStorage.getItem(SKY_PICK_KEY) ?? '').split(' ');
+    if ((mode === 'paper' || mode === 'golden' || mode === 'night') && Date.now() - Number(at) < SKY_PICK_MS) {
+      return mode;
     }
   } catch {
     // Ignore storage errors (private mode / sandboxed iframe).
@@ -48,7 +51,7 @@ export function getSavedSkyMode(): SkyMode {
   return 'live';
 }
 
-export function resolveSkyTheme(mode: SkyMode, date: Date = new Date()): ResolvedSkyTheme {
+export function resolveSkyTheme(mode: SkyMode, date: Date = skyDate()): ResolvedSkyTheme {
   return mode === 'live' ? computeBreckenridgeTheme(date) : mode;
 }
 
@@ -77,7 +80,7 @@ function updateSkyToggleButtons(mode: SkyMode, solar: SolarState): void {
   const x = 20 + 15 * Math.cos(climb) * (rising ? -1 : 1);
   const y = 21 - 15 * Math.sin(climb);
   const how = mode === 'live' && !solar.isPreviewOverride
-    ? 'following the real sun over Breckenridge'
+    ? 'following your clock'
     : 'picked by hand';
   const name = `${word[0].toUpperCase()}${word.slice(1)}, ${how}. Change the time of day`;
   document.querySelectorAll<HTMLButtonElement>('[data-sky-toggle]').forEach((btn) => {
@@ -91,11 +94,10 @@ function updateSkyToggleButtons(mode: SkyMode, solar: SolarState): void {
 
 function applySkyModeInternal(
   mode: SkyMode,
-  persist: boolean,
-  writeResolvedCache: boolean
+  persist: boolean
 ): ResolvedSkyTheme {
   const solar = computeSolarState(
-    new Date(),
+    skyDate(),
     mode === 'live' ? undefined : { forcedTheme: mode }
   );
   const palette = computeSolarPalette(solar);
@@ -104,14 +106,7 @@ function applySkyModeInternal(
 
   if (persist) {
     try {
-      localStorage.setItem(SKY_STORAGE_KEY, mode);
-    } catch {
-      // ignore
-    }
-  }
-  if (writeResolvedCache) {
-    try {
-      localStorage.setItem(SKY_RESOLVED_STORAGE_KEY, resolved);
+      sessionStorage.setItem(SKY_PICK_KEY, `${mode} ${Date.now()}`);
     } catch {
       // ignore
     }
@@ -134,14 +129,14 @@ function applySkyModeInternal(
 }
 
 export function applySkyMode(mode: SkyMode, persist = true): ResolvedSkyTheme {
-  return applySkyModeInternal(mode, persist, true);
+  return applySkyModeInternal(mode, persist);
 }
 
 export function getCurrentSolarState(): SolarState {
   if (currentSolarState) return currentSolarState;
   const mode = getSavedSkyMode();
   return computeSolarState(
-    new Date(),
+    skyDate(),
     mode === 'live' ? undefined : { forcedTheme: mode }
   );
 }
@@ -151,12 +146,12 @@ export function previewSolarHour(hour: number | null): SolarState {
   if (hour === null) {
     delete root.dataset.skyPreview;
     const savedMode = getSavedSkyMode();
-    applySkyModeInternal(savedMode, false, false);
+    applySkyModeInternal(savedMode, false);
     return getCurrentSolarState();
   }
 
   const clampedHour = Math.max(0, Math.min(24, hour));
-  const previewDate = dateForBreckenridgeHour(clampedHour);
+  const previewDate = dateForBreckenridgeHour(clampedHour, skyDate());
   const solar = computeSolarState(previewDate, { isPreviewOverride: true });
   const palette = computeSolarPalette(solar);
   currentSolarState = solar;
@@ -275,6 +270,13 @@ export function initAtmosphere() {
   installed = true;
 
   waitForStar(true);
+
+  // A page left open, or a tab come back to, keeps up with the clock.
+  const keepUp = () => {
+    if (!document.hidden && !document.documentElement.dataset.skyPreview) applySkyMode(getSavedSkyMode(), false);
+  };
+  document.addEventListener('visibilitychange', keepUp);
+  window.setInterval(keepUp, 5 * 60_000);
 
   document.addEventListener('astro:after-swap', () => {
     const m = getSavedSkyMode();

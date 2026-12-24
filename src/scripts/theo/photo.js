@@ -45,7 +45,7 @@ export function makePhotos(room, { shoot }) {
     take(kind) {
       const S = 900, [c, x] = canvas(S + 100, S + 220), words = pick(CAPTIONS[kind] ?? CAPTIONS.asis); x.fillStyle = '#fbf6ea'; x.fillRect(0, 0, c.width, c.height); shoot(x, 50, 50, S, kind);
       x.fillStyle = '#3a2c44'; x.textBaseline = 'middle'; let s = 62; do x.font = `600 ${--s}px "Shantell Sans Variable", "Comic Sans MS", cursive`; while (x.measureText(words).width > S - 10); x.fillText(words, 56, S + 112);
-      x.font = '500 34px "Shantell Sans Variable", "Comic Sans MS", cursive'; x.fillStyle = '#8b7a86'; x.fillText(new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric' }), 57, S + 172);
+      x.font = '500 34px "Shantell Sans Variable", "Comic Sans MS", cursive'; x.fillStyle = '#8b7a86'; x.fillText(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), 57, S + 172);
       const [m, y] = canvas(500, 560); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, 500, 560); saved = [m.toDataURL('image/jpeg', 0.82), ...saved].slice(0, 3); pegs[0].sway = 1; hang(); try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* it hangs there until you leave */ }
       return new Promise((done) => c.toBlob((b) => { if (b) show(null, b); done(!!b); }, 'image/jpeg', 0.92));
     },
