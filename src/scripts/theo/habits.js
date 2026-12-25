@@ -34,8 +34,8 @@ export function makeHabits(h) {
       // Got it. Onto his side, all four feet, no mercy.
       cat.set('grab', 13); cat.kick = 1; cat.gaze = null; const a = V(), at = yarn.pos.clone(); yarn.carried = () => at; let s = 0;
       try { yield* hold(rnd(1.8, 2.8), () => { s += dt(); at.lerp(grip(a, 0.52), 1 - Math.exp(-dt() * 14)); cat.kick = Math.sin(s * 3) > -0.3 ? 1 : 0; if (s % 0.3 < dt()) sound.play('scuff'); if (yarn.held) yarn.carried = null; }); } finally { yarn.carried = null; cat.kick = 0; }
-      yarn.push(Math.sin(cat.yaw) * 0.9, Math.cos(cat.yaw) * 0.9, 0.2); cat.set('flop', 9); attend(you); talk('yarnwon'); yield 2.2;
-    } else { cat.set('sit', 8); attend(you); yield 1.5; }
+      yarn.push(Math.sin(cat.yaw) * 0.9, Math.cos(cat.yaw) * 0.9, 0.2); cat.set('flop', 9); attend(you); talk('yarnwon'); h.onOutcome?.('play', 'yarn'); yield 2.2;
+    } else { cat.set('sit', 8); attend(you); if (rounds >= 3) h.onOutcome?.('play', 'yarn'); yield 1.5; }
   }
 
   /** He carries it to you in his teeth. This is a very great honour. */
@@ -55,7 +55,8 @@ export function makeHabits(h) {
       for (let i = 0; i < 4; i++) { cat.face = { mo: 0.55, ol: 0.15, or: 0.15, sm: 1 }; sound.play('crunch', 1 - i * 0.15); yield 0.13; cat.face = { mo: 0, ol: 0, or: 0, sm: 1 }; yield 0.13; }
       cat.limbs = {}; cat.face = { pu: 0.9 }; if (n === 1 && fed < 6) talk('treat');
     }
-    if (fed >= 6) { fed = 0; attend(you); cat.set('sit', 7); cat.face = { ol: 0.3, or: 0.3, sm: 1 }; yield 0.9; talk('full', true); cat.set('flop', 6); sound.play('thud', 0.8); yield 1.2; cat.set('belly', 6); yield 5; cat.face = {}; return; }
+    if (fed >= 6) { fed = 0; attend(you); cat.set('sit', 7); cat.face = { ol: 0.3, or: 0.3, sm: 1 }; yield 0.9; talk('full', true); h.onOutcome?.('pet', 'treat'); cat.set('flop', 6); sound.play('thud', 0.8); yield 1.2; cat.set('belly', 6); yield 5; cat.face = {}; return; }
+    if (n > 0) h.onOutcome?.('pet', 'treat');
     cat.set('sit', 9); attend(you); cat.lick = 1; for (let i = 0; i < 3; i++) { sound.play('lick'); yield 0.29; } cat.lick = 0;
     cat.face = { pu: 1 }; cat.limbs = { frx: -0.14, fry: 0.74, frz: 0.5 }; yield 0.9; cat.tilt = 10; sound.play('mew'); yield 1.6; cat.tilt = 0; cat.limbs = {}; cat.face = {}; yield 1.2;
   }
@@ -70,7 +71,10 @@ export function makeHabits(h) {
 
   /** Nodding along by the record player, very nearly in time. */
   function* vibe() {
-    if (!env.music.on) return; yield* go(2.45, 0.35); yield* face(facing(h.cam.position.x, h.cam.position.z) + 0.25); cat.set('sit', 8); attend(null); cat.gaze = null; yield 0.8; talk('music'); const loafs = Math.random() < 0.4; if (loafs) cat.set('loaf', 6);
+    if (!env.music.on) return;
+    const pref = h.memory?.preferredRecord?.();
+    if (pref !== null && pref !== undefined && env.music.side !== pref && Math.random() < 0.35) h.preferRecord?.(pref);
+    yield* go(2.45, 0.35); yield* face(facing(h.cam.position.x, h.cam.position.z) + 0.25); cat.set('sit', 8); attend(null); cat.gaze = null; yield 0.8; talk('music'); const loafs = Math.random() < 0.4; if (loafs) cat.set('loaf', 6);
     yield* hold(rnd(14, 26), (k, s) => { if (!env.music.on) return; const b = env.music.beat, bob = Math.exp(-b * 4.5) - 0.25, slow = Math.sin((s * Math.PI * env.music.tempo) / 120); cat.limbs = { kp: bob * 11, kr: slow * 7, wa: 20, ws: (env.music.tempo / 60) * Math.PI, my: bob * -0.012 }; cat.face = { ol: 0.18, or: 0.18, sm: 1 }; cat.lean.x = slow * 0.018; });
     cat.lean.set(0, 0, 0); cat.limbs = {}; cat.face = {}; attend(you); yield env.music.on ? 1 : 2;
   }

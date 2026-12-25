@@ -29,8 +29,11 @@ import { makePanels, makeShelf, makeVolumes } from './controls.js';
 import { SERIES } from './figures.js';
 import { makeInside } from './inside.js';
 import { makeTaste } from './taste.js';
+import { makeMemory } from './memory.js';
+import { makeFocus, formatFocus } from './focus.js';
 import { around, parse } from './theo-plan.js';
 import { clamp, ease, lerp, rnd, pick } from './util.js';
+import { CAMERA_PRESETS, computeSafeRegion, createCameraState, stepCameraFraming } from './camera-frame.js';
 
 const $ = (id) => document.getElementById(id), V = (...a) => new T.Vector3(...a);
 const phone = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -51,21 +54,34 @@ const room = buildRoom(ramp, skyDate()); scene.add(room.group, cam);
 const vinyl = makeVinyl(gl), cat = makeTheo({ ramp, env: vinyl.env, detail: soft ? 0.75 : phone ? 0.8 : 1.15, shells: soft ? 12 : phone ? 14 : 24 }); room.group.add(cat.root);
 const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), dish = makeDish(room, sound, vinyl), weather = makeWeather(room, sound, { still }), vacuum = makeVacuum(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl, { samples: soft ? 0 : 4 }), photos = makePhotos(room, { shoot });
 const shade = room.contact(0, 0, 1.1, 1.5, 0.5, 0.052);
+const PAW_BONES = ['pawFL', 'pawFR', 'pawHL', 'pawHR'];
+const pawShades = PAW_BONES.map(() => room.contact(0, 0, 0.24, 0.24, 0, 0.054));
+let smudgeCooldown = 0;
 // Somebody small who glows in the dark, somewhere different every day.
 let dishReminded = false;
 vinyl.load('hop', 'lo').then((m) => { m.scale.setScalar(0.34); room.glow.add(m); setBound('glow', room.glow); }).catch(() => { /* gone out */ });
 const fill = new T.PointLight(0xfff0dc, 0, 3.4, 1.2); fill.position.set(0.7, 0.8, -0.6); cam.add(fill);
-const env = { music, weather, beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 0, focusing: false, still, purr: 0, grabbed: 0, idle: 0, rustle: room.rustle, glow: V().copy(room.glow.position).add(V(0, 0.15, 0)), lamp: () => pullLamp(), hop: () => { hop = 1; sound.play('squeak'); }, emptyDish: () => { if (!dishReminded) { dishReminded = true; note('His food bowl is empty. Tap the red dish to fill it.'); } } };
+const env = { music, weather, beam: null, night: 0, bird: null, visitor: null, lastCatFamiliar: false, onWitnessCat: () => bird.recordCatWitness(), onPreferRecord: (side) => { while (music.side !== side) music.flip(); nook.show(music.side); showMusic(); }, smudge: (p) => room.addSmudge?.(p), pointer: null, close: 0, focus: 0, focusing: false, still, purr: 0, grabbed: 0, idle: 0, rustle: room.rustle, glow: V().copy(room.glow.position).add(V(0, 0.15, 0)), lamp: () => pullLamp(), hop: () => { hop = 1; sound.play('squeak'); }, emptyDish: () => { if (!dishReminded) { dishReminded = true; note('His food bowl is empty. Tap the red dish to fill it.'); } } };
 
 // ---- his thoughts, on a slip of paper by his head
 const slip = $('say'); let slipT = 0, slipW = 0, slipH = 0;
 function measureSlip() { slipW = slip.offsetWidth / 2 + 10; slipH = slip.offsetHeight; }
-/** Over his head, clear of the buttons. When there is no room up there it hangs under his chin. */
+/** Over his head, clear of the buttons. Uses the open center gap between corner controls on short screens. */
 function placeSlip() {
   if (!slipW) measureSlip();
   const w = slipW, tall = slipH, py = (dy) => { head.copy(cat.head); head.y += dy; head.project(cam); return (0.5 - head.y * 0.5) * H; };
-  const chin = py(-0.7), top = py(0.62), x = clamp((head.x * 0.5 + 0.5) * W, w, W - w), under = top < tall + 40 && chin + tall < H - 110;
-  const y = under ? chin + tall + 12 : clamp(top, tall + 12, shelf.held || shelf.opening ? Math.max(H * 0.25, tall + 12) : H - 150);
+  const sTop = safeRegion.top, sBot = safeRegion.bottom;
+  const chin = py(-0.7), top = py(0.62), x = clamp((head.x * 0.5 + 0.5) * W, w, Math.max(w, W - w));
+  const stageR = stage.getBoundingClientRect();
+  const homeEl = $('home'), grpEl = document.querySelector('#top .group'), pillEl = $('focus-pill');
+  const homeRight = homeEl ? homeEl.getBoundingClientRect().right - stageR.left + 8 : 0;
+  const grpLeft = grpEl ? grpEl.getBoundingClientRect().left - stageR.left - 8 : W;
+  const pillActive = pillEl && !pillEl.hidden;
+  const inCenterGap = !pillActive && (x - w >= homeRight) && (x + w <= grpLeft);
+  const minTop = inCenterGap ? tall + 14 : sTop + tall;
+  const under = top < (inCenterGap ? tall * 0.65 : minTop + 4) && chin + tall < sBot - 4;
+  const maxY = shelf.held || shelf.opening ? Math.max(H * 0.25, minTop) : sBot;
+  const y = under ? clamp(chin + tall + 12, minTop, maxY) : clamp(top, minTop, Math.max(minTop, maxY));
   slip.classList.toggle('under', under); slip.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(-1.5deg)`;
 }
 const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); measureSlip(); placeSlip(); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
@@ -103,7 +119,8 @@ async function speak(kind, line, mine = true) {
   const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); inside.tell('said', { text: named, own: true, about: `that’s what he has decided to call ${{ mug: 'the mug', box: 'the box', bird: 'the bird', glow: 'the glowing man' }[thing]}` }); return; } }
   const own = await brain.think(kind, now_()), words = own ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own, about: brain.happened(kind)?.replace(/^theo\b/, 'he').replace(/\btheo\b/g, 'Theo').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have') }); }
 }
-const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, brain: { get on() { return brain.state === 'on'; }, full: BRAIN !== 'brain-2', state: () => brain.state, remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell, onNextDream: nextDream });
+const memory = makeMemory();
+const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, memory, brain: { get on() { return brain.state === 'on'; }, full: BRAIN !== 'brain-2', state: () => brain.state, invalidate: () => brain.invalidate(), remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell, onNextDream: nextDream });
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0, auto = 0;
@@ -119,23 +136,61 @@ function relight() {
   const d = shown(); L = weather.dress(lightAt(d)); L.phase = moonPhase(d);
   auto = L.lamp; L.lamp = lamp; if (lampSet !== null && lampSet > auto) L.lamp = lamp;
   env.beam = beamSpot(); env.night = L.night; room.relight(L, env.beam);
-  cat.light = clamp(Math.max(L.day, lamp * 0.62), 0.22); cat.dark = clamp(1 - Math.max(L.day, lamp * 0.9)); cat.skin.uRim.value.setRGB(...L.rim).lerp(new T.Color(1, 0.62, 0.32), lamp * 0.45); cat.skin.uRimAmt.value = lerp(0.62, 0.7, L.night); cat.skin.uSun.value.set(...L.dir); if (lamp > 0.5) cat.skin.uSun.value.lerp(V(0.75, 0.5, -0.45), 0.6).normalize();
+  cat.light = clamp(Math.max(L.day, lamp * 0.62), 0.22); cat.dark = clamp(1 - Math.max(L.day, lamp * 0.9)); cat.skin.uRim.value.setRGB(...L.rim).lerp(new T.Color(1, 0.62, 0.32), lamp * 0.45); cat.skin.uRimAmt.value = lerp(0.65, 0.84, L.night); cat.skin.uSun.value.set(...L.dir); if (lamp > 0.5) cat.skin.uSun.value.lerp(V(0.75, 0.5, -0.45), 0.6).normalize();
   post.last.uniforms.night.value = L.night;
 }
 const clockText = (d) => d.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
 const HOURS = [7.9, 10, 13, 17.1, 18.1, 21.5]; let peek = -1;
-let focusEnd = 0, lastClockSec = -1;
-function startFocus() {
-  focusEnd = Date.now() + 25 * 60_000; lastClockSec = -1; env.focusing = true;
-  room.setFocusTarget(25, shown()); $('focus-pill').hidden = false; $('focus-time').textContent = '25:00';
-  $('focus-btn').textContent = 'Stop timer'; $('clock-status').textContent = 'Theo is keeping quiet company until time is up.';
-  panels.shut(); speak('focus'); note('Timer started: 25 minutes.');
+const focusTimer = makeFocus();
+let selectedFocusMode = '25', focusEnd = 0, lastClockSec = -1;
+const focusLabel = (mode = selectedFocusMode) => (mode === 'untimed' ? 'Start quiet company' : `Work for ${mode} minutes`);
+function syncFocusChips() {
+  for (const b of document.querySelectorAll('#focus-modes [data-focus]')) b.setAttribute('aria-pressed', b.dataset.focus === selectedFocusMode);
+  if (!focusTimer.snapshot().active) $('focus-btn').textContent = focusLabel(selectedFocusMode);
+}
+for (const b of document.querySelectorAll('#focus-modes [data-focus]')) {
+  b.addEventListener('click', () => { hear(); sound.play('click'); selectedFocusMode = b.dataset.focus; syncFocusChips(); });
+}
+function startFocus(mode = selectedFocusMode) {
+  selectedFocusMode = mode;
+  const snap = focusTimer.start(mode);
+  focusEnd = snap.deadlineMs; lastClockSec = -1; env.focusing = true;
+  room.setFocusTarget(snap.mode === 'untimed' ? null : Number(snap.mode), shown());
+  $('focus-pill').hidden = false; $('focus-time').textContent = formatFocus(snap);
+  $('focus-btn').textContent = 'Stop timer';
+  $('clock-status').textContent = snap.mode === 'untimed' ? 'Theo is keeping quiet company with no timer.' : 'Theo is keeping quiet company until time is up.';
+  syncFocusChips();
+  panels.shut(); speak('focus');
+  note(snap.mode === 'untimed' ? 'Quiet company started.' : `Timer started: ${snap.mode} minutes.`);
 }
 function stopFocus(quiet = false) {
+  focusTimer.stop();
   focusEnd = 0; lastClockSec = -1; env.focusing = false;
   room.setFocusTarget(null); $('focus-pill').hidden = true;
-  $('focus-btn').textContent = 'Work for 25 minutes'; $('clock-status').textContent = 'Start a quiet 25-minute timer while you work. Theo will keep you company and knock when it is done.';
+  $('focus-btn').textContent = focusLabel(selectedFocusMode);
+  $('clock-status').textContent = 'Start a quiet 25-minute timer while you work. Theo will keep you company and knock when it is done.';
   if (!quiet) note('Timer stopped.');
+}
+function reconcileFocus(nowMs = Date.now()) {
+  const res = focusTimer.reconcile(nowMs);
+  if (res.event === 'complete') {
+    stopFocus(true);
+    sound.play('chime');
+    stage.classList.remove('quiet-done'); void stage.offsetWidth; stage.classList.add('quiet-done');
+    note(`${res.durationMin} minutes done. Time to stretch.`);
+    mind.breaktime();
+    return res;
+  }
+  if (res.active) {
+    focusEnd = res.deadlineMs;
+    if (res.mode === 'untimed') {
+      if (lastClockSec !== -2) { lastClockSec = -2; $('focus-time').textContent = 'Quiet'; }
+    } else {
+      const sec = Math.ceil(res.remainingMs / 1000);
+      if (sec !== lastClockSec) { lastClockSec = sec; $('focus-time').textContent = formatFocus(res); }
+    }
+  }
+  return res;
 }
 function turnClock() {
   sound.play('click'); const now = real(); const t = townTime(now), h = t.hour + t.minute / 60;
@@ -148,29 +203,85 @@ function changeSky() { sound.play('tok'); note(weather.turn()); }
 const tip = $('note'); let tipT = 0; const note = (s) => { tip.textContent = s; tip.classList.add('on'); tipT = 3; };
 
 // ---- the camera
-let W = 1, H = 1, aspect = 1, scale = 1; const look = V(0, 1.3, 0), eye = V(0.35, 2.2, 8.6), drift = { x: 0, y: 0 }, camTarget = V(), camLook = V();
-let zoomed = 0, quality = 1, bufW = 0, bufH = 0, needSize = false;
+let W = 1, H = 1, aspect = 1, scale = 1; const drift = { x: 0, y: 0 }, camState = createCameraState(), prevCatPos = V(), catVel = { x: 0, z: 0 }, pawTmp = V(), feetTmp = V();
+const eye = camState.eye, look = camState.look;
+let camPreset = 'default', safeRegion = computeSafeRegion({ width: 1280, height: 720 });
+let quality = 1, bufW = 0, bufH = 0, needSize = false, hasPrevCat = false;
+function measureSafeRegion() {
+  const stageR = stage.getBoundingClientRect();
+  const w = stageR.width || stage.clientWidth || 1, h = stageR.height || stage.clientHeight || 1;
+  const rel = (id) => {
+    const el = $(id);
+    if (!el || el.hidden) return null;
+    if (id === 'say' && !el.classList.contains('on')) return null;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none') return null;
+    if (!(id === 'dock' && el.classList.contains('idle')) && (cs.visibility === 'hidden' || cs.opacity === '0')) return null;
+    const b = el.getBoundingClientRect();
+    if (b.width <= 0 || b.height <= 0) return null;
+    return { left: b.left - stageR.left, top: b.top - stageR.top, right: b.right - stageR.left, bottom: b.bottom - stageR.top, width: b.width, height: b.height };
+  };
+  safeRegion = computeSafeRegion({ width: w, height: h, topRect: rel('top'), dockRect: rel('dock'), sayRect: rel('say') });
+  return safeRegion;
+}
+function setCamPreset(name, announce = true) {
+  if (!CAMERA_PRESETS.includes(name)) return;
+  camPreset = name;
+  for (const b of document.querySelectorAll('#cam-presets [data-cam]')) b.setAttribute('aria-pressed', b.dataset.cam === name);
+  if (announce) note({ default: 'Camera: Auto', room: 'Camera: Room', floor: 'Camera: Floor', chair: 'Camera: Chair' }[name]);
+}
+for (const b of document.querySelectorAll('#cam-presets [data-cam]')) b.addEventListener('click', () => { hear(); sound.play('click'); setCamPreset(b.dataset.cam); });
 function size(force = false) {
   const w = stage.clientWidth || 1, h = stage.clientHeight || 1, pr = (soft ? 0.75 : Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75)) * quality;
   const pw = Math.max(2, Math.round(w * pr)), ph = Math.max(2, Math.round(h * pr));
-  if (!force && w === W && h === H && pw === bufW && ph === bufH) return false;
+  if (!force && w === W && h === H && pw === bufW && ph === bufH) { measureSafeRegion(); return false; }
   W = w; H = h; bufW = pw; bufH = ph; aspect = W / H;
   gl.setPixelRatio(pr); gl.setSize(W, H, false); post.size(pw, ph); room.dustU.px.value = pr; slipW = 0;
   cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55));
-  // In a short window the buttons take up most of the floor, so everything moves up a little.
-  if (H < 520) cam.setViewOffset(W, H, 0, Math.round(H * 0.09), W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+  cam.clearViewOffset(); cam.updateProjectionMatrix();
+  measureSafeRegion();
   return true;
 }
 function camera(dt, snap) {
-  const follow = lerp(0.95, 0.16, clamp((aspect - 0.5) / 1.1)), k = snap ? 1 : ease(1.5, dt), near = env.close ? 1 : 0;
-  zoomed += ((cat.pos.z > 3.5 ? 0 : 1) * clamp(Math.max(mind.engaged * 0.55, env.purr, env.focus) - (string.on ? 0.3 : 0), 0, Math.max(1, env.focus)) - zoomed) * (snap ? 1 : ease(0.7, dt));
-  const z = 8.3 - zoomed * 2.5 * (aspect > 1 ? 1 : 0.6), cx = clamp(cat.pos.x, -2.6, 2.1) * lerp(follow, Math.min(1, follow + 0.84), zoomed);
-  eye.lerp(camTarget.set(0.35 * (aspect > 1 ? 1 : 0.2) + cx * 0.75 + drift.x * 0.22, lerp(2.2, 1.75 + cat.pos.y * 0.4, zoomed) + drift.y * 0.12, z), k);
-  const tx = lerp(cx, cat.head.x, near * 0.85), ty = lerp(lerp(1.3, 0.42 + cat.head.y * 0.55, zoomed * 0.9) + (aspect < 1 ? 0.05 : 0), cat.head.y, near * 0.8); look.lerp(camLook.set(tx, ty, near ? 1.5 : 0), snap ? 1 : ease(near ? 2.6 : 1.5, dt));
+  if (hasPrevCat && dt > 0.0005) {
+    catVel.x = clamp((cat.pos.x - prevCatPos.x) / dt, -5, 5);
+    catVel.z = clamp((cat.pos.z - prevCatPos.z) / dt, -5, 5);
+  } else { catVel.x = 0; catVel.z = 0; }
+  prevCatPos.copy(cat.pos); hasPrevCat = true;
+  const pawBone = mind.name === 'mug' ? cat.bones?.pawFR : null;
+  const paw = pawBone ? pawTmp.setFromMatrixPosition(pawBone.matrixWorld) : null;
+  feetTmp.set(cat.pos.x, cat.pos.y + 0.06, cat.pos.z);
+  const dragging = !!(P.down && (P.grab === 'box' || P.grab === 'yarn' || P.grab === 'held'));
+  const speed = Math.max(cat.speed ?? 0, Math.hypot(catVel.x, catVel.z));
+  stepCameraFraming(camState, {
+    viewport: { width: W, height: H, aspect, fovDeg: cam.fov },
+    safe: safeRegion,
+    cat: { pos: cat.pos, head: cat.head, chest: cat.chest, feet: feetTmp, paw, vel: catVel, speed, pose: cat.pose, asleep: mind.asleep, inAir: cat.pose === 'air' },
+    action: {
+      kind: mind.name,
+      close: !!env.close,
+      engaged: mind.engaged,
+      focus: env.focus,
+      focusing: env.focusing,
+      purr: env.purr,
+      stringOn: string.on,
+      pairPos: mind.name === 'mug' ? mug.group.position : null,
+      jumpDest: mind.jumpTarget ?? null,
+      visitorPos: mind.name === 'window' && env.bird ? env.bird : null,
+    },
+    interaction: { dragging, preset: camPreset, reducedMotion: still, drift },
+  }, dt, snap);
   cam.position.copy(eye); cam.lookAt(look); cam.updateMatrixWorld();
 }
 
 // ---- the buttons along the bottom
+const dock = $('dock'), DOCK_HIDE_SEC = 15; let dockIdle = 0, lastDockX = null, lastDockY = null;
+function wakeDock() { dockIdle = 0; dock.classList.remove('idle'); }
+function dockHeld() { return dock.matches(':hover') || dock.contains(document.activeElement) || !$('idea-pop').hidden; }
+addEventListener('pointermove', (e) => { if (lastDockX !== e.clientX || lastDockY !== e.clientY) { lastDockX = e.clientX; lastDockY = e.clientY; wakeDock(); } }, { passive: true });
+addEventListener('pointerdown', wakeDock, { passive: true });
+addEventListener('keydown', wakeDock, { passive: true });
+dock.addEventListener('focusin', wakeDock);
 const wandB = $('string'), boxB = $('box'), treatB = $('treat'), waterB = $('water'), put = (b, s) => { b.lastElementChild.textContent = s; };
 /** Where a button is, in the room, for anything that comes out of it. */
 const from = (b) => { const q = b.getBoundingClientRect(); return cam.localToWorld(V((((q.left + q.width / 2) / W) * 2 - 1) * Math.tan((cam.fov * Math.PI) / 360) * 3 * aspect, (1 - ((q.top + q.height / 2) / H) * 2) * Math.tan((cam.fov * Math.PI) / 360) * 3, -3)); };
@@ -196,8 +307,8 @@ const musicB = $('music'); let wantMusic = true; try { wantMusic = localStorage.
 /** Browsers only allow sound after a touch, so every touch asks. */
 function hear() { sound.start(); if (wantMusic && !music.on && sound.ac) music.start(); }
 const showMusic = () => { musicB.setAttribute('aria-pressed', wantMusic); musicB.setAttribute('aria-label', wantMusic ? 'Stop the music' : 'Play music'); $('record').textContent = music.name; $('sound-pop').style.setProperty('--side', ['#d9573f', '#3f7f82', '#f0b04a'][music.side % 3]); document.body.classList.toggle('playing', wantMusic && !quiet); };
-function setMusic(v) { wantMusic = v; sound.start(); if (v) { music.start(); sound.play('needle'); note(`Now playing: ${music.name}`); } else { music.stop(); sound.play('needle', 0.6); } showMusic(); try { localStorage.setItem('theo-music', v ? '1' : '0'); } catch { /* fine */ } }
-function touchPlayer() { if (!wantMusic) return setMusic(true); sound.play('needle'); const name = music.flip(); nook.show(music.side); showMusic(); note(`Now playing: ${name}`); }
+function setMusic(v) { wantMusic = v; sound.start(); if (v) { music.start(); sound.play('needle'); note(`Now playing: ${music.name}`); } else { music.stop(); sound.play('needle', 0.6); } sound.hush(document.hidden, music.on && !quiet); showMusic(); try { localStorage.setItem('theo-music', v ? '1' : '0'); } catch { /* fine */ } }
+function touchPlayer() { if (!wantMusic) return setMusic(true); sound.play('needle'); const name = music.flip(); nook.show(music.side); showMusic(); memory.observe('record', `side-${music.side}`, { amount: 0.24 }); note(`Now playing: ${name}`); }
 musicB.addEventListener('click', () => setMusic(!wantMusic)); $('flip').addEventListener('click', touchPlayer);
 const showSound = () => { sound.muted = quiet; soundB.setAttribute('aria-pressed', quiet); put(soundB, quiet ? 'Everything is muted' : 'Mute everything'); document.body.classList.toggle('muted', quiet); showMusic(); }; showSound();
 // Each slider answers with something from its own half of the room.
@@ -214,12 +325,12 @@ function shoot(x, left, top, S, kind) {
   cat.yaw = yaw; cat.tilt = tilt; cam.fov = fov; cam.aspect = asp; cam.position.copy(was); cam.quaternion.copy(turn); fill.intensity = 0; size(true); cam.updateMatrixWorld(); draw();
 }
 const snapB = $('snap'); let snapping = false;
-function snap() { if (snapping || shelf.held || shelf.opening) return; hear(); snapping = true; note('Say fish…'); mind.photo(async (kind) => { sound.play('shutter'); stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash'); await photos.take(kind); tipT = 0; snapping = false; }); setTimeout(() => { snapping = false; }, 4000); }
+function snap() { if (snapping || shelf.held || shelf.opening) return; hear(); snapping = true; note('Say fish…'); mind.photo(async (kind) => { sound.play('shutter'); stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash'); await photos.take(kind, weather.label ?? ''); tipT = 0; snapping = false; }); setTimeout(() => { snapping = false; }, 4000); }
 snapB.addEventListener('click', snap); $('retake').addEventListener('click', () => { $('photo').close(); snap(); });
 
 // ---- your hand
 const ray = new T.Raycaster(), ndc = new T.Vector2(), P = { x: 0, y: 0, down: false, seen: false, grab: null, world: V(), throw: V(), moved: 0 }, hitP = V(), a1 = V(), a2 = V();
-const things = [['bowl', bowl.group], ['dish', dish.group], ['crumb', vacuum.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['plant', room.plant], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)], ['dreamnote', room.notePad]];
+const things = [['bowl', bowl.group], ['dish', dish.group], ['crumb', vacuum.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['plant', room.plant], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)], ['dreamnote', room.notePad], ['album', room.albumBook]];
 const propBounds = new Map();
 function setBound(n, o) {
   if (!o) return;
@@ -289,6 +400,8 @@ const TAPS = {
   mug() { if (mug.state !== 'floor') { sound.play('clink', 0.6); return; } mug.home(); mind.mugBack(); if (brain.names.mug) note(`This is ${brain.names.mug}.`); },
   plant() { room.rustle(); sound.play('swish', 0.7); mind.heard(-2.8, 1.6, -1.6); },
   glow() { hop = 1; sound.play('squeak'); if (Math.random() < 0.6) speak('glow'); },
+  album() { sound.play('pick'); photos.openAlbum(document.activeElement); },
+  view() { sound.play('click'); const i = CAMERA_PRESETS.indexOf(camPreset); setCamPreset(CAMERA_PRESETS[(i + 1) % CAMERA_PRESETS.length]); },
 };
 for (const b of document.querySelectorAll('#reach button')) b.addEventListener('click', () => { hear(); const n = b.dataset.tap; dream.saw(`tap:${n}`); if (n === 'boop') mind.boop(); else if (n === 'five') mind.five('R'); else TAPS[n](); });
 function up() {
@@ -313,8 +426,8 @@ canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel
 // ---- something from the shelf, in your hand
 const tag = $('tag'), nextB = $('next-one'), lastB = $('last-one'), backB = $('put-back'), moreB = $('open-more');
 function label(f, left) { $('tag-series').textContent = SERIES[f.series]?.name ?? 'Snoopys'; $('tag-name').textContent = f.name; $('tag-note').textContent = f.note; tag.classList.add('on'); const opened = left !== undefined; nextB.hidden = lastB.hidden = opened; moreB.hidden = !left; moreB.textContent = `Open another (${left} left)`; }
-function lookAt(f) { hear(); shelf.take(f); label(f); mind.peek(); }
-function putBack() { shelf.back(); tag.classList.remove('on'); }
+function lookAt(f) { hear(); shelf.take(f); label(f); measureSafeRegion(); mind.peek(); }
+function putBack() { shelf.back(); tag.classList.remove('on'); measureSafeRegion(); }
 function unbox(b) { hear(); if (!shelf.open(b)) return; tag.classList.remove('on'); mind.peek(); }
 shelf.onOpen = (f, left) => { label(f, left); if (Math.random() < 0.75 || f.secret) speak(f.secret ? 'gold' : 'unbox'); };
 shelf.onPutBack = () => { speak('tidy'); };
@@ -328,12 +441,14 @@ function refreshIdeaPop() {
   if (yarnChip) yarnChip.hidden = !!(yarn.held || yarn.carried);
 }
 const panels = makePanels([['idea', 'idea-pop'], ['focus-pill', 'clock-pop']], { 'idea-pop': refreshIdeaPop }), found = makeShelf(shelf, { pick: (f) => { lookAt(f); backB.focus({ focusVisible: false }); }, open: unbox });
-$('focus-btn').addEventListener('click', () => { hear(); if (focusEnd > 0) { stopFocus(); panels.close('clock-pop'); } else startFocus(); });
+$('focus-btn').addEventListener('click', () => { hear(); if (focusTimer.snapshot().active) { stopFocus(); panels.close('clock-pop'); } else startFocus(); });
 $('light-btn').addEventListener('click', () => { hear(); turnClock(); });
 let hop = 0, petKey = 0, near_ = 0;
 $('pet').addEventListener('click', () => { hear(); petKey = 3; });
-addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || panels.shut(true) || inside.shut()) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
-new ResizeObserver(() => { if (size() && L && !lost) draw(); }).observe(stage);
+addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || photos.albumOpen || panels.shut(true) || inside.shut()) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
+const ro = new ResizeObserver(() => { if (size() && L && !lost) draw(); else measureSafeRegion(); });
+ro.observe(stage); ro.observe($('top')); ro.observe($('dock'));
+addEventListener('orientationchange', () => { if (size(true) && L && !lost) draw(); });
 // ---- his brain: a download, so it is offered once and remembered
 const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false;
 // What is remembered is which brain they said yes to, so a new one is offered again and not just fetched.
@@ -347,22 +462,18 @@ async function wakeBrain() {
   wise = ok; minds(ok ? BRAIN : '0');
 }
 brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; panels.close('idea-pop'); showBrain(); wise = false; minds('0'); } else wakeBrain(); });
+$('forget-memory').addEventListener('click', () => { hear(); memory.forget(); note('Learned preferences cleared. Photos and discoveries kept.'); panels.close('brain-pop'); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
-// Either way he wants to know what you thought of it.
-const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'), rateB = [$('yes'), $('no')]; let planT = 0, shownPlan = null;
+const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'); let planT = 0, shownPlan = null;
 function write(plan, quiet) {
-  if (quiet && (plan.rated || plan === shownPlan)) { if (plan === shownPlan) { scrap.classList.add('on'); planT = 60; } return; }
-  shownPlan = plan; scrap.classList.toggle('quiet', !!quiet); $('rate').hidden = !plan.idea; for (const b of rateB) { b.disabled = false; b.classList.remove('picked'); }
+  if (quiet) {
+    plan.on = (i) => { inside.tell('step', { i, beats: plan.beats }); };
+    return;
+  }
+  shownPlan = plan;
   planL.replaceChildren(...plan.beats.map((b) => { const li = document.createElement('li'); li.textContent = b.text.replaceAll(' + ', ', '); return li; })); scrap.classList.add('on'); planT = 60;
   plan.on = (i) => { inside.tell('step', { i, beats: plan.beats }); [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); };
 }
-async function rate(yes) {
-  const plan = shownPlan; if (!plan || plan.rated) return; plan.rated = true; hear(); for (const b of rateB) b.disabled = true; $(yes ? 'yes' : 'no').classList.add('picked');
-  say(pick(yes ? ['I know.', 'finally, someone with taste.', 'I’ll remember you said that.', 'there’s more where that came from.'] : ['wow. okay.', 'you’ll come around.', 'fine. never again.', 'art is hard.']));
-  if (!await taste.rate(plan, yes)) note('That answer didn’t save.');
-  $('idea-liked').hidden = taste.likedCount === 0;
-}
-rateB.forEach((b, i) => b.addEventListener('click', () => rate(!i)));
 async function haveIdea({ mode, focus } = {}) {
   hear(); panels.close('idea-pop');
   if (ideaB.disabled) return;
@@ -389,10 +500,10 @@ $('idea-liked').addEventListener('click', () => haveIdea({ mode: 'liked' }));
 for (const b of document.querySelectorAll('#idea-topics [data-topic]')) b.addEventListener('click', () => haveIdea({ focus: b.dataset.topic }));
 weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.start();
 showBrain(); if (wise && !window.__byHand) wakeBrain();
-let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = performance.now(); saveNeeds(); sound.hush(true); } else { sound.hush(false); last = performance.now(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); } });
+let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { stopLoop(); gone = performance.now(); saveNeeds(); sound.hush(true, music.on && !quiet); } else { sound.hush(false, music.on && !quiet); last = performance.now(); reconcileFocus(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); scheduleFrame(); } });
 
 // Only the cardinal is a target for Theo's existing bird reactions.
-const bird = visitorClock(room.garden, sound, still);
+const bird = visitorClock(room.garden, sound, still, { witnessedCats: memory.count('visitor', 'orangeCat'), isBusy: () => ['hello', 'back', 'won', 'breaktime', 'photo'].includes(mind.name) || snapping || shelf.opening });
 
 // ---- a moth, once the lamp is on
 const moth = { o: new T.Group(), next: 20, stay: 0, p: V(), a: 0 }; moth.o.visible = false; room.group.add(moth.o);
@@ -410,38 +521,75 @@ function tick(dt) {
   t += dt; env.idle += dt;
   shift += (shiftTo - shift) * ease(1.6, dt); if (Math.abs(shift - shiftTo) < 20000) shift = shiftTo;
   const want = lampSet ?? auto, was = lamp; lamp += (want - lamp) * ease(9, dt); lit -= dt; if (lit < 0 || shift !== shiftTo || weather.moving || Math.abs(lamp - was) > 0.002) { lit = 1; relight(); }
-  if (petKey > 0) { petKey -= dt; const s = Math.sin(t * 5), p = V(cat.head.x + s * 0.15, cat.head.y + 0.3, cat.head.z + 0.1); mind.pet(p, V(Math.cos(t * 5), 0, 0), 'head', dt * 0.9); }
-  env.bird = bird.update(dt, L.day, weather); moths(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
-  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); dish.update(dt); if (!dish.low) dishReminded = false; waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); hats.update(dt, cam); room.update(dt, t, shown()); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
-  shade.position.set(cat.pos.x + Math.sin(cat.yaw) * -0.05, cat.pos.y > 0.3 && !mind.inBox && !mind.flying ? cat.pos.y + 0.004 : 0.052, cat.pos.z); shade.rotation.y = cat.yaw; shade.visible = !mind.inBox; shade.material.opacity = 0.5;
+  if (petKey > 0) { petKey -= dt; const s = Math.sin(t * 5), p = V(cat.head.x + s * 0.15, cat.head.y + 0.3, cat.head.z + 0.1); mind.pet(p, V(Math.cos(t * 5), 0, 0), 'head', dt * 0.9, { keyboard: true }); }
+  env.bird = bird.update(dt, L.day, weather);
+  env.visitor = bird.active;
+  if (env.visitor?.kind === 'cat') env.lastCatFamiliar = !!env.visitor.familiar;
+  moths(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
+  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); dish.update(dt); if (!dish.low) dishReminded = false; waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); hats.update(dt, cam); room.update(dt, t, shown(), weather.now.wind); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
+  const seat = (!mind.inBox && !mind.flying && cat.pos.y > 0.65) ? (cat.pos.x > 1.5 ? 'chair' : cat.pos.x > -2.1 ? 'bench' : 'table') : null;
+  room.setSeatLoad?.(seat === 'chair' || seat === 'bench' ? seat : null, dt);
+  const surfY = seat === 'chair' ? 0.84 - (room.seatSink?.('chair') ?? 0) : seat === 'bench' ? 0.845 - (room.seatSink?.('bench') ?? 0) : seat === 'table' ? 0.984 : 0.052;
+  const seatSoft = seat === 'chair' || seat === 'bench';
+  const bodyA = (seatSoft ? 0.34 : 0.48) * Math.exp(-Math.max(0, cat.pos.y - (seat ? 0.84 : 0)) * 2.5);
+  shade.position.set(cat.pos.x + Math.sin(cat.yaw) * -0.05, surfY, cat.pos.z); shade.rotation.y = cat.yaw; shade.visible = !mind.inBox; shade.material.opacity = bodyA;
+  PAW_BONES.forEach((n, i) => {
+    const ps = pawShades[i], b = cat.bones[n];
+    if (!b || mind.inBox) { ps.visible = false; return; }
+    pawTmp.setFromMatrixPosition(b.matrixWorld);
+    const h = Math.max(0, pawTmp.y - 0.07 - surfY);
+    const op = clamp(1 - h / 0.14) * (seatSoft ? 0.24 : 0.36);
+    ps.visible = op > 0.02;
+    ps.position.set(pawTmp.x, surfY + 0.002, pawTmp.z);
+    ps.material.opacity = op;
+  });
+  smudgeCooldown = Math.max(0, smudgeCooldown - dt);
+  if (seat === 'bench' && Math.abs(cat.yaw) > 2.1 && cat.nose.z < -1.85 && smudgeCooldown <= 0) {
+    room.addSmudge?.(cat.nose);
+    smudgeCooldown = 45;
+  }
   hop = Math.max(0, hop - dt * 1.6); room.glow.children.forEach((o) => { o.position.y = Math.sin(hop * Math.PI) * 0.14; });
   if (!still) { drift.x += ((drift.tx ?? 0) - drift.x) * ease(2, dt); drift.y += ((drift.ty ?? 0) - drift.y) * ease(2, dt); }
   camera(dt); const camDist = cam.position.distanceTo(cat.head); cat.lod(camDist);
   shelf.update(dt, t, cam, L.night, camDist); { const h = shelf.held || shelf.opening ? 1 : 0; near_ += (h - near_) * ease(5, dt); vinyl.light(L, lerp(lerp(0.4, 1, Math.max(L.day, lamp * 0.45)), 0.95, near_)); } nook.update(dt, t, music.on && !sound.muted, L.night); fill.intensity += ((shelf.held || shelf.opening ? 2.6 : env.show ? 1.7 : 0) - fill.intensity) * ease(5, dt); if (env.show) fill.color.setHSL((t * 0.13) % 1, 0.75, 0.62); else fill.color.setHex(0xfff0dc);
   slipT -= dt; if (slipT < 0) slip.classList.remove('on'); if (slipT > 0) placeSlip();
-  // Once he is done there is time to answer, then the paper goes away.
-  planT -= dt; if (mind.name !== 'plan' && mind.name !== 'try' && !mind.queuedPlan) planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
+  if (dockHeld()) dockIdle = 0; else dockIdle += dt;
+  dock.classList.toggle('idle', dockIdle >= DOCK_HIDE_SEC);
+  // Once he is done, the paper goes away shortly after.
+  planT -= dt; if (mind.name !== 'plan' && mind.name !== 'try' && !mind.queuedPlan) planT = Math.min(planT, 1.6); if (planT < 0) scrap.classList.remove('on');
   tipT -= dt; if (tipT < 0) tip.classList.remove('on');
-  if (focusEnd > 0) {
-    const leftMs = focusEnd - Date.now();
-    if (leftMs <= 0) { stopFocus(true); sound.play('chime'); note('25 minutes done. Time to stretch.'); mind.breaktime(); }
-    else { const sec = Math.ceil(leftMs / 1000); if (sec !== lastClockSec) { lastClockSec = sec; $('focus-time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; } }
-  }
+  if (focusTimer.snapshot().active) reconcileFocus();
   inside.now({ mood: mind.mood, time: hours(), doing: mind.name, needs, dream }); if ((saveT -= dt) < 0) { saveT = 10; saveNeeds(); if (dream.wake(today())) { brain.dream = dream.it.goal; hats.wear(dream.wear); syncDreamNote(); syncHatUi(); inside.refreshDream?.(); } }
   head.copy(cat.head).project(cam); sound.place(head.x, camDist); sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
 }
 const draw = () => post.render(scene, cam);
 // A phone short of memory takes the graphics away. Better to say so than to leave a frozen cat.
-let lost = false, bad = 0; const faint = () => { lost = true; $('lost').hidden = false; $('again').focus(); }; canvas.addEventListener('webglcontextlost', faint); $('again').addEventListener('click', () => location.reload());
+let lost = false, bad = 0, rafId = 0;
+function stopLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
+function scheduleFrame() { if (rafId || lost || window.__byHand || document.hidden) return; rafId = requestAnimationFrame(frame); }
+const faint = () => { lost = true; stopLoop(); $('lost').hidden = false; $('again').focus(); };
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); faint(); });
+canvas.addEventListener('webglcontextrestored', () => {
+  lost = false; bad = 0; $('lost').hidden = true;
+  gl.resetState?.();
+  if (post.reset) post.reset(bufW, bufH);
+  size(true); relight();
+  try { draw(); } catch (e) { console.error(e); faint(); return; }
+  last = performance.now();
+  scheduleFrame();
+});
+$('again').addEventListener('click', () => location.reload());
 function frame(now) {
-  if (lost) return; requestAnimationFrame(frame); const raw = (now - last) / 1000;
+  rafId = 0;
+  if (lost || document.hidden) return;
+  const raw = (now - last) / 1000;
   // Sixty frames a second is plenty for a cat. A faster screen would only cost battery.
-  if (raw < (soft ? 0.065 : 0.0105)) return;
+  if (raw < (soft ? 0.065 : 0.0105)) { scheduleFrame(); return; }
   // Asleep or idle and nobody near: half the frames, half the battery.
   const paced = ((mind.asleep && mind.engaged < 0.05) || env.idle > 75) && !P.down && !string.on && !vacuum.out && !shelf.held && !shelf.opening;
-  if (paced && (skip = !skip)) { skipped = true; return; }
+  if (paced && (skip = !skip)) { skipped = true; scheduleFrame(); return; }
   const wasSkipped = skipped; skipped = false;
-  last = now; try { if (needSize) { needSize = false; size(); } tick(clamp(raw, 0.001, 0.05)); draw(); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad > 60) faint(); return; }
+  last = now; try { if (needSize) { needSize = false; size(); } tick(clamp(raw, 0.001, 0.05)); draw(); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad > 60) { faint(); return; } scheduleFrame(); return; }
   // If this machine is struggling, draw fewer pixels; recover slowly when headroom returns.
   if (!soft && !paced && !wasSkipped && raw < 0.2 && !mind.asleep) {
     slow = lerp(slow, raw, 0.04);
@@ -449,9 +597,11 @@ function frame(now) {
     if (++frames > 120 && slow > 0.028 && quality > 0.55) { quality *= 0.84; cat.thin(); frames = 0; goodFrames = 0; slow = 0.016; recoverFrames = Math.min(1800, Math.round(recoverFrames * 1.5)); needSize = true; }
     else if (raw < 0.018 && slow < 0.018 && quality < 1) { if (++goodFrames > recoverFrames) { quality = Math.min(1, quality / 0.88); goodFrames = 0; frames = 0; cat.thicken(); needSize = true; } }
   }
+  scheduleFrame();
 }
 let visits = 0; try { visits = +(localStorage.getItem('theo-visits') ?? 0); localStorage.setItem('theo-visits', visits + 1); } catch { /* private window */ } env.met = visits > 0; try { const was = +(localStorage.getItem('theo-seen') ?? 0); env.days = was ? (Date.now() - was) / 864e5 : 0; localStorage.setItem('theo-seen', Date.now()); } catch { /* private window */ }
+if (visits > 0 && wantMusic) { const pref = memory.preferredRecord(); if (pref !== null && pref !== music.side) { for (let i = 0; i < 3 && music.side !== pref; i++) music.flip(); nook.show(music.side); showMusic(); } }
 size(); mind.do(still ? 'love' : 'hello'); eye.set(0.35 * (aspect > 1 ? 1 : 0.2), 2.2, 8.6); cam.position.copy(eye); cam.lookAt(look); L = lightAt(shown()); weather.dress(L); lamp = auto = L.lamp; relight(); slow = 0.016;
 tick(0.016); camera(0, true); tick(0.016); draw(); document.body.classList.add('ready');
-if (window.__byHand) window.__room = { dish, needs, dream, hats, pourFood, changeHat, tick, draw, cat, mind, weather, snap, photos, vacuum, moth, changeSky, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, startFocus, stopFocus, nextDream, openIdea: () => panels.open('idea-pop'), trick: () => mind.trick(), focusEnd: () => focusEnd, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
-else requestAnimationFrame(frame);
+if (window.__byHand) window.__room = { dish, needs, dream, hats, pourFood, changeHat, tick, draw, cat, mind, weather, snap, photos, openAlbum: () => photos.openAlbum(), albumStore: photos.albumStore, takeSurprise: () => photos.takeSurprise(weather.label ?? ''), vacuum, moth, changeSky, box, mug, string, env, cam, turnClock, under, P, canvas, gl, post, room, pawShades, memory, stories: mind.stories, stageStory: (id) => mind.stageStory(id), focusTimer, reconcileFocus, setCamPreset, getCamPreset: () => camPreset, safeRegion: () => safeRegion, measureSafeRegion, wakeDock, get dockIdle() { return dockIdle; }, stageCat: (opts) => { bird.stageCatForTest(opts); env.visitor = bird.active; if (env.visitor?.kind === 'cat') env.lastCatFamiliar = !!env.visitor.familiar; return bird.active; }, info: () => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, textures: gl.info.memory.textures, geometries: gl.info.memory.geometries, programs: gl.info.programs?.length ?? 0, lost, rafActive: !!rafId, quality }), get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, startFocus, stopFocus, nextDream, openIdea: () => panels.open('idea-pop'), trick: () => mind.trick(), focusEnd: () => focusEnd, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
+else scheduleFrame();

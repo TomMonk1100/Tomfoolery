@@ -73,7 +73,25 @@ const ORDER = Object.keys(DREAMS), GAP = 10;
 
 /** `day` counts days in town. `saved` is what this browser remembers. */
 export function makeDreams(saved, day, keep = () => {}) {
-  const s = { day: null, id: null, found: {}, won: [], wear: null, replay: false, ...saved }; s.won = s.won.filter((x) => DREAMS[x]); let t = 0, last = -GAP, news = null, tries = 0;
+  const sv = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+  const won = Array.isArray(sv.won) ? [...new Set(sv.won.filter((x) => typeof x === 'string' && DREAMS[x]))] : [];
+  const found = {};
+  if (sv.found && typeof sv.found === 'object' && !Array.isArray(sv.found)) {
+    for (const k of Object.keys(sv.found)) {
+      if (!DREAMS[k] || !Array.isArray(sv.found[k])) continue;
+      const max = DREAMS[k].clues.length;
+      found[k] = [...new Set(sv.found[k].filter((i) => Number.isInteger(i) && i >= 0 && i < max))];
+    }
+  }
+  const s = {
+    day: Number.isFinite(sv.day) ? sv.day : null,
+    id: typeof sv.id === 'string' && DREAMS[sv.id] ? sv.id : null,
+    found,
+    won,
+    wear: typeof sv.wear === 'string' && won.includes(sv.wear) ? sv.wear : null,
+    replay: !!sv.replay,
+  };
+  let t = 0, last = -GAP, news = null, tries = 0;
   const it = () => DREAMS[s.id], got = () => (s.found[s.id] ??= []), left = () => it().clues.map((_, i) => i).filter((i) => !got().includes(i));
   const isDone = () => !s.replay && s.won.includes(s.id);
   /** All four found, but it hasn't come true: he was interrupted, or the page was closed. */

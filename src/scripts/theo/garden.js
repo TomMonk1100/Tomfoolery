@@ -176,47 +176,164 @@ export function makeGarden(out, back, mat, leafG) {
   oval(face,pink,0,-.049,.22,.031,.021,.017);
   const guests = { bird, butterfly, lights, lizard, squirrel, cat };
   for (const guest of Object.values(guests)) guest.visible = false;
-  const target = new T.Vector3();
-  function animate(kind, age, left, duration, still) {
-    const u = age / duration;
+  const target = new T.Vector3(), focusVec = new T.Vector3(), pawVec = new T.Vector3();
+  const info = { kind: null, focus: focusVec, visible: false, phase: 'idle', age: 0, duration: 0, familiar: false, blinking: false, pawWorld: null };
+  function animate(kind, age, left, duration, still, opts = {}) {
+    const u = duration > 0 ? age / duration : 0;
     const motion = still ? 0 : 1;
+    info.kind = kind;
+    info.visible = true;
+    info.age = age;
+    info.duration = duration;
+    info.familiar = !!opts.familiar;
+    info.blinking = false;
+    info.pawWorld = null;
+    if (!still) {
+      bird.scale.setScalar(1);
+      butterfly.scale.setScalar(1);
+      lizard.scale.setScalar(1);
+      squirrel.scale.setScalar(1);
+    }
     if (kind === 'cat') {
-      const peek = smooth(.09,.32,u) * (1-smooth(.74,.93,u));
-      face.position.y = lerp(-.42,.326,peek);
-      face.rotation.z = motion * .19 * (smooth(.32,.44,u) - smooth(.64,.73,u));
-      face.rotation.y = .12 + motion*.16*Math.sin(7*u);
-      const blink = smooth(.47,.51,u) - smooth(.54,.61,u);
-      eyes.forEach(eye => { eye.scale.y = 1 - .95*blink; });
-      paws.forEach((paw,i) => {
-        const k = smooth(i*.04,.12+i*.04,u) * (1-smooth(.86-i*.04,1-i*.04,u));
-        paw.position.y = lerp(-.19,.034,k);
-      });
+      paws[0].position.set(-0.181, -0.2, 0.249);
+      paws[1].position.set(0.181, -0.2, 0.249);
+      eyes.forEach(e => { e.scale.y = 1; });
+      if (duration >= 20) {
+        const s = age;
+        if (s < 3) {
+          info.phase = 'ears';
+          face.position.y = lerp(-0.46, -0.04, smooth(0.2, 2.8, s));
+          face.rotation.z = 0;
+          face.rotation.y = 0.08;
+        } else if (s < 6) {
+          info.phase = 'ear_cue';
+          face.position.y = lerp(-0.04, 0.06, smooth(3.0, 5.8, s));
+          face.rotation.z = motion * 0.07 * Math.sin((s - 3) * 1.6);
+          face.rotation.y = 0.08;
+        } else if (s < 12) {
+          info.phase = 'climb';
+          paws[0].position.y = lerp(-0.20, 0.04, smooth(6.2, 8.5, s));
+          paws[1].position.y = lerp(-0.20, 0.04, smooth(7.2, 9.4, s));
+          face.position.y = lerp(0.06, 0.38, smooth(6.5, 11.2, s));
+          face.rotation.z = motion * 0.12 * smooth(8.5, 11.5, s);
+          face.rotation.y = 0.08 + motion * 0.04 * smooth(8.5, 11.5, s);
+        } else if (s < 20) {
+          info.phase = 'blink';
+          face.position.y = 0.38;
+          paws[0].position.y = 0.04;
+          paws[1].position.y = 0.04;
+          face.rotation.z = motion * 0.12 * (1 - smooth(17.5, 19.5, s));
+          face.rotation.y = 0.12;
+          const blink = smooth(14.5, 15.1, s) * (1 - smooth(16.0, 17.0, s));
+          eyes.forEach(eye => { eye.scale.y = 1 - 0.92 * blink; });
+          info.blinking = blink > 0.35;
+        } else if (s < 26) {
+          info.phase = 'paw';
+          face.position.y = 0.38;
+          paws[0].position.y = 0.04;
+          face.rotation.y = 0.12;
+          if (opts.familiar) {
+            const k = smooth(20.2, 21.3, s) * (1 - smooth(24.7, 25.8, s));
+            paws[1].position.set(lerp(0.181, 0.25, k), lerp(0.04, 0.25, k), lerp(0.249, 0.34, k));
+            face.rotation.z = motion * -0.06 * k;
+            if (k > 0.35) {
+              paws[1].getWorldPosition(pawVec);
+              info.pawWorld = pawVec;
+            }
+          } else {
+            paws[1].position.y = 0.04;
+            face.rotation.z = motion * -0.1 * smooth(20.5, 22, s);
+          }
+        } else {
+          info.phase = 'leave';
+          face.position.y = lerp(0.38, -0.46, smooth(26.2, 30.8, s));
+          const down = smooth(27.0, 31.5, s);
+          paws[0].position.y = lerp(0.04, -0.20, down);
+          paws[1].position.y = lerp(0.04, -0.20, down);
+          face.rotation.z = 0;
+          face.rotation.y = lerp(0.12, 0.08, down);
+        }
+      } else {
+        const peek = smooth(.09,.32,u) * (1-smooth(.74,.93,u));
+        face.position.y = lerp(-.42,.326,peek);
+        face.rotation.z = motion * .19 * (smooth(.32,.44,u) - smooth(.64,.73,u));
+        face.rotation.y = .12 + motion*.16*Math.sin(7*u);
+        const blink = smooth(.47,.51,u) - smooth(.54,.61,u);
+        eyes.forEach(eye => { eye.scale.y = 1 - .95*blink; });
+        paws.forEach((paw,i) => {
+          const k = smooth(i*.04,.12+i*.04,u) * (1-smooth(.86-i*.04,1-i*.04,u));
+          paw.position.y = lerp(-.19,.034,k);
+        });
+        info.phase = u < 0.25 ? 'ears' : u < 0.75 ? 'blink' : 'leave';
+        info.blinking = blink > 0.35;
+      }
+      face.getWorldPosition(focusVec);
+      focusVec.y = Math.max(focusVec.y, 1.24);
+      return null;
     } else if (kind === 'squirrel') {
-      const arrive = smooth(0,.22,u), leave = smooth(.76,1,u);
-      const run = 1-arrive+leave;
-      bough.getPoint((2/3)*(1-run), squirrel.position);
-      squirrel.position.y += .043 + motion*.105*Math.abs(Math.sin(run*3*Math.PI));
-      squirrel.rotation.y = .25 + (Math.PI-.5)*smooth(.68,.77,u);
-      plume.rotation.z = motion*(.12*Math.sin(age*3)+.33*Math.sin(run*12));
-      snout.rotation.z = motion*.21*(.5+.5*Math.sin(14*age));
+      if (still) {
+        bough.getPoint(2 / 3, squirrel.position);
+        squirrel.position.y += 0.043;
+        squirrel.rotation.y = 0.25;
+        squirrel.scale.setScalar(smooth(0, 0.8, Math.min(age, left)));
+        plume.rotation.z = 0;
+        snout.rotation.z = 0;
+      } else {
+        const arrive = smooth(0,.22,u), leave = smooth(.76,1,u);
+        const run = 1-arrive+leave;
+        bough.getPoint((2/3)*(1-run), squirrel.position);
+        squirrel.position.y += .043 + motion*.105*Math.abs(Math.sin(run*3*Math.PI));
+        squirrel.rotation.y = .25 + (Math.PI-.5)*smooth(.68,.77,u);
+        plume.rotation.z = motion*(.12*Math.sin(age*3)+.33*Math.sin(run*12));
+        snout.rotation.z = motion*.21*(.5+.5*Math.sin(14*age));
+      }
+      info.phase = u < 0.22 ? 'arrive' : u > 0.76 ? 'leave' : 'stay';
+      squirrel.getWorldPosition(focusVec);
+      return null;
     } else if (kind === 'lizard') {
-      const climb = .23*smooth(0,.21,u) + .24*smooth(.33,.42,u) + .53*smooth(.71,1,u);
-      const stride = motion*Math.sin(climb*52);
-      lizard.position.set(.04+.088*Math.sin(climb*8), .79+3.55*climb, back-.16);
-      lizard.rotation.z = -.16*Math.cos(climb*8);
-      chin.rotation.z = motion*.47*(smooth(.46,.51,u)-smooth(.61,.66,u));
-      whip.rotation.z = .24*stride;
-      toes.forEach((leg,i) => { leg.rotation.z = (i%2 ? 1 : -1)*.37*stride; });
+      if (still) {
+        const climb = 0.48;
+        lizard.position.set(.04 + .088 * Math.sin(climb * 8), .79 + 3.55 * climb, back - .16);
+        lizard.rotation.z = -.16 * Math.cos(climb * 8);
+        lizard.scale.setScalar(smooth(0, 0.8, Math.min(age, left)));
+        chin.rotation.z = 0;
+        whip.rotation.z = 0;
+        toes.forEach((leg) => { leg.rotation.z = 0; });
+      } else {
+        const climb = .23*smooth(0,.21,u) + .24*smooth(.33,.42,u) + .53*smooth(.71,1,u);
+        const stride = motion*Math.sin(climb*52);
+        lizard.position.set(.04+.088*Math.sin(climb*8), .79+3.55*climb, back-.16);
+        lizard.rotation.z = -.16*Math.cos(climb*8);
+        chin.rotation.z = motion*.47*(smooth(.46,.51,u)-smooth(.61,.66,u));
+        whip.rotation.z = .24*stride;
+        toes.forEach((leg,i) => { leg.rotation.z = (i%2 ? 1 : -1)*.37*stride; });
+      }
+      info.phase = u < 0.21 ? 'arrive' : u > 0.71 ? 'leave' : 'stay';
+      lizard.getWorldPosition(focusVec);
+      return null;
     } else if (kind === 'lights') {
       sparks.forEach((dot, i) => {
         const k = motion * age * .74 + i * 2.3;
         dot.position.set(-2.45 + .58*Math.cos(k), .06 + .32*Math.sin(k*1.6) + i*.22, -.3 + .23*Math.sin(k));
         dot.scale.setScalar(.021 * smooth(0,2,Math.min(age,left)) * (.53 + .47*Math.sin((still ? .45*age : 0) + 2*k)));
       });
+      info.phase = age < 2 ? 'arrive' : left < 2 ? 'leave' : 'stay';
+      sparks[0].getWorldPosition(focusVec);
+      return null;
     } else if (kind === 'butterfly') {
-      butterfly.position.set(-4.6 + 5.7*u, .68 + .28*Math.sin(12*u) + .094*Math.sin(34*u), .36 + .16*Math.sin(9*u));
-      butterfly.rotation.set(.55, 1.14 + .35*Math.sin(9*u), 0);
-      panels.forEach((p,i) => { p.rotation.z = (i ? 1 : -1) * (.68 + .61*Math.sin(age*26)); });
+      if (still) {
+        butterfly.position.set(-1.1, 0.85, 0.36);
+        butterfly.rotation.set(0.55, 1.14, 0);
+        butterfly.scale.setScalar(smooth(0, 0.8, Math.min(age, left)));
+        panels.forEach((p, i) => { p.rotation.z = (i ? 1 : -1) * 0.42; });
+      } else {
+        butterfly.position.set(-4.6 + 5.7*u, .68 + .28*Math.sin(12*u) + .094*Math.sin(34*u), .36 + .16*Math.sin(9*u));
+        butterfly.rotation.set(.55, 1.14 + .35*Math.sin(9*u), 0);
+        panels.forEach((p,i) => { p.rotation.z = (i ? 1 : -1) * (.68 + .61*Math.sin(age*26)); });
+      }
+      info.phase = u < 0.2 ? 'arrive' : u > 0.8 ? 'leave' : 'stay';
+      butterfly.getWorldPosition(focusVec);
+      return null;
     } else {
       const approach = motion * (1 - clamp(age / 1.35)), exit = motion * (1 - clamp(left / 1.65));
       bird.scale.setScalar(still ? smooth(0, .8, Math.min(age, left)) : 1);
@@ -226,19 +343,36 @@ export function makeGarden(out, back, mat, leafG) {
       bird.position.y += .197 + flight*.94;
       bird.position.z -= 1.4*flight**2;
       bird.rotation.y = -1.09 - .48*approach - .95*exit;
-      head.rotation.y = .55*smooth(1.9,2.3,age) - .74*smooth(4.5,4.8,age) + .17*Math.sin(age*2);
-      head.rotation.z = .33*(smooth(2.5,2.7,age) - smooth(3.4,3.7,age));
-      tail.rotation.x = -.26 + .14*Math.sin(age*3);
+      head.rotation.y = still
+        ? .22 * smooth(1.9, 2.5, age) * (1 - smooth(4.5, 5.2, age))
+        : .55*smooth(1.9,2.3,age) - .74*smooth(4.5,4.8,age) + .17*Math.sin(age*2);
+      head.rotation.z = still ? 0 : .33*(smooth(2.5,2.7,age) - smooth(3.4,3.7,age));
+      tail.rotation.x = still ? -.26 : -.26 + .14*Math.sin(age*3);
       const open = smooth(0,.17,flight);
       wings.forEach((w,i) => {
         w.rotation.y = (i ? -1 : 1)*open*1.45;
         w.rotation.x = open*Math.sin(age*32)*1.13;
       });
+      info.phase = approach > 0 ? 'arrive' : exit > 0 ? 'leave' : 'perch';
+      bird.getWorldPosition(focusVec);
       if (!flight && Math.min(age, left) > .8) return bird.getWorldPosition(target);
     }
     return null;
   }
-  return { branch, bird, guests, animate };
+  return {
+    branch,
+    bird,
+    guests,
+    animate,
+    info,
+    clearInfo() {
+      info.kind = null;
+      info.visible = false;
+      info.phase = 'idle';
+      info.blinking = false;
+      info.pawWorld = null;
+    },
+  };
 }
 
 // One roll per encounter, never per frame.
@@ -249,49 +383,312 @@ export function pickVisitor(day, still, roll = Math.random()) {
   return roll < .885 ? 'lizard' : 'squirrel';
 }
 
-export function visitorClock(garden, sound, still) {
-  const state = { next: rnd(85, 200), stay: 0, kind: null, update };
-  // Reserve one ordinary visitor slot per active hour. Leave room for
-  // the full cooldown before the hour ends. Missed visits never queue up.
-  const catTime = () => rnd(12 * 60, 48 * 60);
-  let elapsed = 0, due = catTime();
-  let duration, called;
-  function update(dt, day, weather) {
-    elapsed += dt;
-    if (elapsed >= 3600) {
-      elapsed -= 3600;
-      due = catTime();
+export function visitorClock(garden, sound, still, opts = {}) {
+  const {
+    mode = 'v2',
+    rand = Math.random,
+    catChance = 0.15,
+    isBusy = () => false,
+    witnessedCats = 0,
+  } = opts;
+  const rr = (a, b) => a + rand() * (b - a);
+  const HOUR = 3600, MIN_GAP = 180;
+  const CAPS = { bird: 3, butterfly: 2, lizard: 1, squirrel: 1, lights: 3, cat: 1 };
+  const stats = {
+    hours: 0,
+    catOpportunities: 0,
+    catVisible: 0,
+    visitsByKind: { bird: 0, butterfly: 0, lizard: 0, squirrel: 0, lights: 0, cat: 0 },
+  };
+  let witnessed = Math.max(0, witnessedCats | 0);
+  let visitSeq = 0, activeVisitId = 0;
+  let duration = 0, called = false, activeFamiliar = false;
+
+  const catPhase = (age) => (
+    age < 3 ? 'ears' :
+    age < 6 ? 'ear_cue' :
+    age < 12 ? 'climb' :
+    age < 20 ? 'blink' :
+    age < 26 ? 'paw' : 'leave'
+  );
+
+  function buildActive(kind, age, dur, familiar) {
+    if (garden.info?.visible) {
+      return { ...garden.info, visitId: activeVisitId };
     }
-    const dry = !weather.wet && weather.now.snow < .1 && weather.now.storm < .2;
+    return {
+      kind,
+      focus: null,
+      visible: true,
+      phase: kind === 'cat' ? catPhase(age) : 'stay',
+      age,
+      duration: dur,
+      familiar,
+      blinking: kind === 'cat' && age >= 14.5 && age <= 17.0,
+      pawWorld: null,
+      visitId: activeVisitId,
+    };
+  }
+
+  const state = {
+    mode,
+    next: 0,
+    stay: 0,
+    kind: null,
+    active: null,
+    stats,
+    get witnessedCats() { return witnessed; },
+    set witnessedCats(v) { witnessed = Math.max(0, v | 0); },
+    recordCatWitness() {
+      witnessed++;
+      return witnessed;
+    },
+    stageCatForTest,
+    update,
+  };
+
+  function hideActive() {
+    if (state.kind) {
+      garden.guests[state.kind].visible = false;
+      state.kind = null;
+      state.stay = 0;
+      state.active = null;
+      garden.clearInfo?.();
+    }
+  }
+
+  function stageCatForTest({ familiar = false, age = 0 } = {}) {
+    hideActive();
+    for (const g of Object.values(garden.guests)) {
+      if (g) g.visible = false;
+    }
+    garden.guests.cat.visible = true;
+    state.kind = 'cat';
+    duration = 32;
+    const clampedAge = clamp(age, 0, 31.5);
+    state.stay = 32 - clampedAge;
+    activeFamiliar = !!familiar;
+    activeVisitId = ++visitSeq;
+    called = false;
+    garden.animate('cat', clampedAge, state.stay, duration, still, { familiar: activeFamiliar });
+    state.active = buildActive('cat', clampedAge, duration, activeFamiliar);
+    return state.active;
+  }
+
+  // Legacy mode preserves pre-Stage-5 scheduling for regression compatibility.
+  const catTime = () => rr(12 * 60, 48 * 60);
+  let legacyElapsed = 0, due = catTime();
+  if (mode === 'legacy') {
+    state.next = rr(85, 200);
+    stats.hours = 1;
+    stats.catOpportunities = 1;
+  }
+
+  function updateLegacy(dt, day, weather) {
+    legacyElapsed += dt;
+    if (legacyElapsed >= HOUR) {
+      legacyElapsed -= HOUR;
+      due = catTime();
+      stats.hours++;
+      stats.catOpportunities++;
+    }
+    const dry = !weather.wet && (weather.now?.snow ?? 0) < .1 && (weather.now?.storm ?? 0) < .2;
     if (!state.kind) {
       if ((state.next -= dt) > 0) return null;
       if (!dry || (day <= .4 && day >= .1)) {
-        state.next = rnd(35,75);
+        state.next = rr(35, 75);
         return null;
       }
-      if (elapsed >= due) {
+      if (legacyElapsed >= due) {
         state.kind = 'cat';
         due = Infinity;
-      } else state.kind = pickVisitor(day, still);
-      state.stay = duration = state.kind === 'bird' ? rnd(9,15) : rnd(7,12);
+      } else state.kind = pickVisitor(day, still, rand());
+      state.stay = duration = state.kind === 'bird' ? rr(9, 15) : rr(7, 12);
+      stats.visitsByKind[state.kind]++;
+      if (state.kind === 'cat') stats.catVisible++;
+      activeFamiliar = state.kind === 'cat' ? witnessed >= 1 : false;
+      activeVisitId = ++visitSeq;
       garden.guests[state.kind].visible = true;
       called = false;
     }
     const { kind } = state;
     state.stay -= dt;
     if (state.stay <= 0) {
-      garden.guests[kind].visible = false;
-      state.kind = null;
-      state.stay = 0;
-      state.next = rnd(210,420);
+      hideActive();
+      state.next = rr(210, 420);
       return null;
     }
     const age = duration - state.stay;
     if (kind === 'bird' && !called && age > 1.6) {
       called = true;
-      if (Math.random() < .65) sound.play('tweet', .65);
+      if (rand() < .65) sound.play('tweet', .65);
     }
-    return garden.animate(kind, age, state.stay, duration, still);
+    const res = garden.animate(kind, age, state.stay, duration, still, { familiar: activeFamiliar });
+    state.active = buildActive(kind, age, duration, activeFamiliar);
+    return kind === 'bird' ? res : null;
   }
+
+  // Stage 5A/5B/5C v2 hourly-budgeted cadence.
+  let hourIdx = 0, elapsed = 0, lastSlotTime = -MIN_GAP, slots = [], hourCounts = null;
+
+  function planHour(idx, carryMinStart) {
+    stats.hours++;
+    const budget = 4 + Math.min(3, Math.floor(rand() * 4));
+    const hasCat = rand() < catChance;
+    if (hasCat) stats.catOpportunities++;
+    const firstMin = idx === 0 ? rr(85, 200) : Math.max(90, carryMinStart);
+    const maxEnd = 3420;
+    const m = budget - 1;
+    const slack = Math.max(0, (maxEnd - firstMin) - m * MIN_GAP);
+    const times = [firstMin];
+    const cuts = Array.from({ length: m }, () => rand()).sort((a, b) => a - b);
+    for (let i = 0; i < m; i++) {
+      times.push(firstMin + (i + 1) * MIN_GAP + cuts[i] * slack);
+    }
+    let catSlotIdx = -1;
+    if (hasCat) {
+      const eligible = [];
+      for (let i = 0; i < times.length; i++) {
+        if (times[i] >= 720 && times[i] <= 2880) eligible.push(i);
+      }
+      if (eligible.length) {
+        catSlotIdx = eligible[Math.floor(rand() * eligible.length)];
+      } else {
+        catSlotIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < times.length; i++) {
+          const d = Math.abs(times[i] - 1800);
+          if (d < bestDist) {
+            bestDist = d;
+            catSlotIdx = i;
+          }
+        }
+        const lo = Math.max(720, catSlotIdx > 0 ? times[catSlotIdx - 1] + MIN_GAP : 720);
+        const hi = Math.min(2880, catSlotIdx < times.length - 1 ? times[catSlotIdx + 1] - MIN_GAP : 2880);
+        times[catSlotIdx] = lo <= hi ? lo + rand() * (hi - lo) : clamp(1800, 720, 2880);
+      }
+    }
+    slots = times.map((time, i) => ({ time, done: false, reservedCat: i === catSlotIdx }));
+    hourCounts = { bird: 0, butterfly: 0, lizard: 0, squirrel: 0, lights: 0, cat: 0 };
+  }
+
+  function pickDayKind() {
+    const choices = [
+      ['bird', 0.46],
+      ['butterfly', 0.26],
+      ['lizard', 0.14],
+      ['squirrel', 0.14],
+    ].filter(([k]) => hourCounts[k] < CAPS[k]);
+    if (!choices.length) return null;
+    const total = choices.reduce((sum, [, w]) => sum + w, 0);
+    let r = rand() * total;
+    for (const [k, w] of choices) {
+      r -= w;
+      if (r <= 0) return k;
+    }
+    return choices[choices.length - 1][0];
+  }
+
+  function updateNext() {
+    const nextSlot = slots.find((s) => !s.done);
+    state.next = nextSlot ? Math.max(0, nextSlot.time - elapsed) : Math.max(0, HOUR - elapsed);
+  }
+
+  if (mode !== 'legacy') {
+    planHour(0, 0);
+    updateNext();
+  }
+
+  function update(dt, day, weather) {
+    if (mode === 'legacy') return updateLegacy(dt, day, weather);
+    if (dt > 60) {
+      hideActive();
+      elapsed += dt;
+      while (elapsed >= HOUR) {
+        const carry = Math.max(0, lastSlotTime + MIN_GAP - HOUR);
+        elapsed -= HOUR;
+        hourIdx++;
+        lastSlotTime -= HOUR;
+        planHour(hourIdx, carry);
+      }
+      for (const slot of slots) {
+        if (slot.time <= elapsed + 90) slot.done = true;
+      }
+      updateNext();
+      return null;
+    }
+
+    elapsed += dt;
+    while (elapsed >= HOUR) {
+      const carry = Math.max(0, lastSlotTime + MIN_GAP - HOUR);
+      elapsed -= HOUR;
+      hourIdx++;
+      lastSlotTime -= HOUR;
+      planHour(hourIdx, carry);
+    }
+
+    const dry = !weather.wet && (weather.now?.snow ?? 0) < 0.1 && (weather.now?.storm ?? 0) < 0.2;
+    const twilight = day >= 0.1 && day <= 0.4;
+
+    if (!state.kind) {
+      const slot = slots.find((s) => !s.done && s.time <= elapsed);
+      if (!slot) {
+        updateNext();
+        return null;
+      }
+      slot.done = true;
+      if (!dry || twilight || isBusy()) {
+        updateNext();
+        return null;
+      }
+      let kind = null;
+      if (slot.reservedCat) {
+        kind = hourCounts.cat < 1 ? 'cat' : null;
+      } else if (day < 0.1) {
+        kind = hourCounts.lights < CAPS.lights ? 'lights' : null;
+      } else {
+        kind = pickDayKind();
+      }
+      if (!kind || elapsed - lastSlotTime < MIN_GAP) {
+        updateNext();
+        return null;
+      }
+      lastSlotTime = elapsed;
+      hourCounts[kind]++;
+      stats.visitsByKind[kind]++;
+      if (kind === 'cat') stats.catVisible++;
+      state.kind = kind;
+      duration = kind === 'cat' ? 32 : kind === 'bird' ? rr(9, 15) : kind === 'lights' ? rr(10, 15) : rr(8, 13);
+      state.stay = duration;
+      activeFamiliar = kind === 'cat' ? witnessed >= 1 : false;
+      activeVisitId = ++visitSeq;
+      garden.guests[kind].visible = true;
+      called = false;
+      state.next = 0;
+    }
+
+    if (state.kind) {
+      if (!dry && state.stay > 1.5) {
+        state.stay = state.kind === 'cat' ? Math.min(state.stay, 0.01) : 1.5;
+      }
+      state.stay -= dt;
+      if (state.stay <= 0) {
+        hideActive();
+        updateNext();
+        return null;
+      }
+      const age = duration - state.stay;
+      if (state.kind === 'bird' && !called && age > 1.6) {
+        called = true;
+        if (rand() < 0.65) sound.play('tweet', 0.65);
+      }
+      const birdPos = garden.animate(state.kind, age, state.stay, duration, still, { familiar: activeFamiliar });
+      state.active = buildActive(state.kind, age, duration, activeFamiliar);
+      return state.kind === 'bird' ? birdPos : null;
+    }
+    updateNext();
+    return null;
+  }
+
   return state;
 }

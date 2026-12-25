@@ -21,9 +21,9 @@ export function makeVacuum(room, sound, vinyl) {
   const brush = new T.Group(); brush.position.set(0.2, 0.012, 0.23); body.add(brush); for (let i = 0; i < 3; i++) put(new T.BoxGeometry(0.011, 0.006, 0.15).translate(0, 0, 0.075), dark, 0, 0, 0, { to: brush, r: [0, (i / 3) * TAU, 0], cast: false });
   const shade = room.contact(DOCK.x, DOCK.z, 0.95, 0.95, 0.55, 0.05), base = room.box(0.4, 0.17, 0.05, dark, DOCK.x, 0.085, ROOM.back + 1.0, { rad: 0.015 }); base.material = dark;
 
-  let turnTo = 0, back = 0, stray = 0, left = 0, late = 0, tired = 0;
+  let turnTo = 0, back = 0, stray = 0, left = 0, late = 0, tired = 0, snag = 0;
   const me = {
-    group: g, x: DOCK.x, z: DOCK.z, yaw: 0, y: TOP, state: 'dock', speed: 0, turned: 0, bumps: 0, wait: false, eyes: 0,
+    group: g, x: DOCK.x, z: DOCK.z, yaw: 0, y: TOP, state: 'dock', speed: 0, turned: 0, bumps: 0, wait: false, eyes: 0, snagging: false,
     get from() { const a = me.yaw + Math.PI / 2, s = me.x + Math.sin(a) * 0.95 > 2.7 || me.x + Math.sin(a) * 0.95 < -1.9 ? -1 : 1; return [clamp(me.x + Math.sin(a) * 0.95 * s, -1.9, 2.7), clamp(me.z + Math.cos(a) * 0.95 * s, -0.9, 3)]; },
     get out() { return me.state !== 'dock'; }, get rests() { return tired; },
     start() { if (me.state !== 'dock') return; me.state = 'out'; left = 48; stray = 0; late = 0; turnTo = me.yaw + rnd(-0.5, 0.5); back = 0; sound.play('chime'); },
@@ -45,7 +45,15 @@ export function makeVacuum(room, sound, vinyl) {
           const off = wrap(turnTo - me.yaw); me.yaw += clamp(off * 5, -2.2, 2.2) * dt; if (Math.abs(off) > 0.5) goal *= 0.12; if (me.wait || stuck) goal = 0; if (back > 0) { back -= dt; goal = -0.22; } stray -= dt;
           me.speed += (goal - me.speed) * ease(back > 0 ? 14 : 5, dt); const x = me.x + Math.sin(me.yaw) * me.speed * dt, z = me.z + Math.cos(me.yaw) * me.speed * dt;
           if (me.speed > 0 && !me.parking && hits(x, z) && (late < 22)) { if (back <= 0) { me.bumps++; sound.play('bump'); back = 0.45; me.speed = 0; stray = rnd(0.9, 1.8); const mid = Math.atan2(0.4 - me.x, 1 - me.z); turnTo = Math.random() < 0.6 ? mid + rnd(-0.8, 0.8) : me.yaw + rnd(1.5, 3) * (Math.random() < 0.5 ? 1 : -1); } } else { me.x = clamp(x, -2.1, 3); me.z = clamp(z, DOCK.z, 3.3); }
-          const yx = yarn.pos.x - me.x, yz = yarn.pos.z - me.z, e = Math.hypot(yx, yz) || 1; if (e < R + 0.14 && !yarn.held && !yarn.carried) yarn.push((yx / e) * 0.8, (yz / e) * 0.8, 0);
+          const yx = yarn.pos.x - me.x, yz = yarn.pos.z - me.z, e = Math.hypot(yx, yz) || 1;
+          if (snag > 0) {
+            snag = Math.max(0, snag - dt);
+            if (yarn.held || yarn.carried || snag <= 0) { snag = 0; me.snagging = false; yarn.push((yx / e) * 0.85, (yz / e) * 0.85, 0); }
+            else { me.snagging = true; yarn.pos.x = clamp(me.x + Math.sin(me.yaw) * (R + 0.1), -2.0, 2.9); yarn.pos.z = clamp(me.z + Math.cos(me.yaw) * (R + 0.1), -1.1, 3.2); }
+          } else if (e < R + 0.14 && !yarn.held && !yarn.carried) {
+            if (Math.random() < 0.3) { snag = 3.2; me.snagging = true; }
+            else yarn.push((yx / e) * 0.8, (yz / e) * 0.8, 0);
+          } else me.snagging = false;
         }
       }
       me.turned = wrap(me.yaw - was); g.position.set(me.x, me.out ? Math.sin(left * 61) * 0.0008 : 0, me.z); g.rotation.y = me.yaw; brush.rotation.y += (me.out && !me.wait ? 13 : 0) * dt; shade.position.set(me.x, 0.05, me.z); shade.material.opacity = 0.5;

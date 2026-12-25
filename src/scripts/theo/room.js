@@ -42,7 +42,7 @@ export function softRamp() {
 
 export function buildRoom(ramp, now) {
   const g = new T.Group(), r = seeded(77);
-  const tex = { wood: wood(), wall: plaster(), floor: planks(), rug: rug(), rust: cloth(0xb5512f, 0x8c3528, 0xd97a48), cream: cloth(0xeedfc0, 0xd8c09a, 0xfff6e2), teal: cloth(0x3f7f80, 0x2c6068, 0x5fa39a), linen: cloth(0xf4e6d2, 0xe2cbb0, 0xffffff) };
+  const tex = { wood: wood(), wall: plaster(), floor: planks(), rug: rug(), rust: cloth(0xb5512f, 0x8c3528, 0xd97a48), rustSeat: cloth(0xb5512f, 0x8c3528, 0xd97a48, { hollow: true }), cream: cloth(0xeedfc0, 0xd8c09a, 0xfff6e2), teal: cloth(0x3f7f80, 0x2c6068, 0x5fa39a), linen: cloth(0xf4e6d2, 0xe2cbb0, 0xffffff) };
   const mat = (color, map, o) => new T.MeshToonMaterial({ color, map: map ?? null, gradientMap: ramp, ...o });
   const M = { oak: mat(0xb0754c, tex.wood), dark: mat(0x7d4c3c, tex.wood), trim: mat(0xc89468, tex.wood), green: mat(0x3f7468, tex.wood), clay: mat(0xc76b45), white: mat(0xf7ecd8), ink: mat(0x3a3048), leaf: mat(0x5c9650), leaf2: mat(0x3f7a4c), brass: mat(0xe5b04e) };
 
@@ -215,12 +215,61 @@ export function buildRoom(ramp, now) {
   // ---- armchair
   const ch = new T.Group(); ch.position.set(2.75, 0, -1.12); ch.rotation.y = -0.62; g.add(ch);
   const rust = mat(0xffffff, tex.rust), o = { to: ch };
-  box(1.5, 0.3, 1.24, rust, 0, 0.42, 0, { ...o, rad: 0.12 }); box(1.08, 0.24, 1.12, rust, 0, 0.72, 0.1, { ...o, rad: 0.11 });
+  box(1.5, 0.3, 1.24, rust, 0, 0.42, 0, { ...o, rad: 0.12 });
+  const chairSeat = box(1.08, 0.24, 1.12, mat(0xffffff, tex.rustSeat), 0, 0.72, 0.1, { ...o, rad: 0.11 });
   box(1.42, 1.3, 0.34, rust, 0, 1.12, -0.52, { ...o, rad: 0.16, r: [-0.14, 0, 0] });
   for (const s of [-1, 1]) { box(0.32, 0.62, 1.24, rust, s * 0.7, 0.76, 0.02, { ...o, rad: 0.15 }); for (const z of [-0.45, 0.48]) cyl(0.05, 0.035, 0.28, M.dark, s * 0.6, 0.14, z, o); }
+  // Scratched front-left arm corner & a single loose frayed thread.
+  {
+    const snagM = mat(0x5e231a), snagG = new T.BoxGeometry(0.065, 0.008, 0.004);
+    for (const [sx, sy, sz, ry, rz] of [[-0.73, 0.695, 0.642, -0.18, 0.42], [-0.70, 0.675, 0.644, -0.12, 0.36], [-0.67, 0.655, 0.643, -0.08, 0.48]]) {
+      add(snagG, snagM, sx, sy, sz, { ...o, r: [0, ry, rz], cast: false });
+    }
+    const threadWay = new T.CatmullRomCurve3([new T.Vector3(-0.71, 0.675, 0.642), new T.Vector3(-0.74, 0.655, 0.672), new T.Vector3(-0.755, 0.618, 0.682), new T.Vector3(-0.735, 0.585, 0.665)]);
+    add(new T.TubeGeometry(threadWay, 10, 0.0045, 5), mat(0xe8cba4), 0, 0, 0, { ...o, cast: false });
+  }
   // A knitted blanket thrown over one arm.
   { const q = new T.PlaneGeometry(0.72, 1.7, 8, 30), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i), v = p.getY(i) / 0.85, a = clamp(v * 1.25, -1, 1) * (Math.PI / 2), rr = 0.185; const dn = Math.max(0, Math.abs(v) - 0.8) * 0.95 + (Math.abs(v) > 0.35 ? (Math.abs(v) - 0.35) * 0.55 : 0); p.setXYZ(i, 0.7 + Math.sin(a) * rr + Math.sin(u * 14 + v) * 0.006, 0.9 + Math.cos(a) * rr - dn, u + 0.12 + Math.sin(v * 5) * 0.012); } q.computeVertexNormals(); add(q, mat(0xffffff, tex.cream, { side: T.DoubleSide }), 0, 0, 0, o); }
   contact(2.75, -1.05, 2.5, 2.2, 0.62);
+
+  // ---- cushion compression & window nose smudges
+  const seatLoad = { chair: 0, bench: 0 };
+  function setSeatLoad(seatName, dt = 0.016) {
+    const tc = seatName === 'chair' ? 1 : 0, tb = seatName === 'bench' ? 1 : 0;
+    seatLoad.chair = lerp(seatLoad.chair, tc, ease(tc > seatLoad.chair ? 4.5 : 1.1, dt));
+    seatLoad.bench = lerp(seatLoad.bench, tb, ease(tb > seatLoad.bench ? 4.5 : 1.1, dt));
+    chairSeat.scale.y = 1 - seatLoad.chair * 0.11;
+    chairSeat.position.y = 0.72 - seatLoad.chair * 0.014;
+    pad.scale.y = 1 - seatLoad.bench * 0.08;
+    pad.position.y = 0.76 - seatLoad.bench * 0.007;
+  }
+  const seatSink = (seatName) => (seatName === 'chair' ? seatLoad.chair * 0.022 : seatName === 'bench' ? seatLoad.bench * 0.013 : 0);
+
+  const smudgeGeo = new T.PlaneGeometry(0.11, 0.11);
+  const smudges = Array.from({ length: 6 }, () => {
+    const mesh = new T.Mesh(smudgeGeo, new T.MeshBasicMaterial({ color: 0xeaf4ff, alphaMap: blobT, transparent: true, opacity: 0, depthWrite: false }));
+    mesh.renderOrder = 3;
+    mesh.visible = false;
+    g.add(mesh);
+    return { mesh, life: 0 };
+  });
+  let smudgeIdx = 0;
+  function addSmudge(worldPos) {
+    if (!worldPos) return;
+    const wx = worldPos.x ?? worldPos[0] ?? 0, wy = worldPos.y ?? worldPos[1] ?? 1.5, wz = worldPos.z ?? worldPos[2] ?? 0;
+    const bx = clamp(wx, bw.x0 + 0.1, bw.x1 - 0.1), by = clamp(wy, bw.y0 + 0.1, bw.y1 - 0.1), bz = back - 0.04;
+    const lx = left - 0.04, ly = clamp(wy, lw.y0 + 0.1, lw.y1 - 0.1), lz = clamp(wz, lw.z0 + 0.1, lw.z1 - 0.1);
+    const db = (wx - bx) ** 2 + (wy - by) ** 2 + (wz - bz) ** 2;
+    const dl = (wx - lx) ** 2 + (wy - ly) ** 2 + (wz - lz) ** 2;
+    const slot = smudges[smudgeIdx];
+    smudgeIdx = (smudgeIdx + 1) % smudges.length;
+    slot.life = 180;
+    slot.mesh.visible = true;
+    slot.mesh.material.opacity = 0.15;
+    if (db <= dl) { slot.mesh.position.set(bx, by, bz); slot.mesh.rotation.set(0, 0, 0); }
+    else { slot.mesh.position.set(lx, ly, lz); slot.mesh.rotation.set(0, Math.PI / 2, 0); }
+  }
+  const smudgeCount = () => smudges.filter((s) => s.life > 0).length;
 
   // ---- floor lamp
   const lamp = new T.Group(); lamp.position.set(3.72, 0, -2.0); g.add(lamp);
@@ -309,8 +358,8 @@ export function buildRoom(ramp, now) {
       gl_FragColor = vec4(c, 1.0);
     }` }));
   sky.renderOrder = -10; out.add(sky);
-  const art = town(), townU = { map: { value: art.map }, glow: { value: art.glow }, tint: { value: new T.Color() }, haze: { value: new T.Color() }, h: { value: 0.2 }, night: { value: 0 } };
-  const cards = new T.ShaderMaterial({ uniforms: townU, transparent: true, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `varying vec2 vU; uniform sampler2D map, glow; uniform vec3 tint, haze; uniform float h, night; void main(){ vec4 t = texture2D(map, vU); if (t.a < 0.02) discard; vec3 c = mix(t.rgb * tint, haze, h * smoothstep(0.1, 0.75, vU.y)); c += texture2D(glow, vU).rgb * night * 1.5; gl_FragColor = vec4(c, t.a); }` });
+  const art = town(), townU = { map: { value: art.map }, glow: { value: art.glow }, tint: { value: new T.Color() }, haze: { value: new T.Color() }, h: { value: 0.2 }, night: { value: 0 }, uTime: { value: 0 } };
+  const cards = new T.ShaderMaterial({ uniforms: townU, transparent: true, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: `varying vec2 vU; uniform sampler2D map, glow; uniform vec3 tint, haze; uniform float h, night, uTime; void main(){ vec4 t = texture2D(map, vU); if (t.a < 0.02) discard; vec3 c = mix(t.rgb * tint, haze, h * smoothstep(0.1, 0.75, vU.y)); vec2 cell = floor(vU * vec2(44.0, 22.0)); float ch = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453); float slowWave = 0.5 + 0.5 * sin(uTime * (0.025 + ch * 0.035) + ch * 62.83); float winLit = mix(1.0, smoothstep(0.18, 0.42, slowWave), step(0.68, ch)); float beacon = step(0.62, vU.x) * step(vU.x, 0.67) * step(0.84, vU.y); float beaconPulse = 0.55 + 0.45 * sin(uTime * 1.4); c += texture2D(glow, vU).rgb * night * 1.5 * mix(winLit, beaconPulse, beacon); gl_FragColor = vec4(c, t.a); }` });
   const downtown = new T.Mesh(new T.PlaneGeometry(26, 13), cards); downtown.position.set(-4.6, 0.75, -25); out.add(downtown);
   // Hills, and a pumpjack that never stops nodding.
   const hillM = new T.MeshBasicMaterial({ color: 0xffffff }); { const s = new T.Shape(); s.moveTo(-40, -12); for (let i = 0; i <= 60; i++) { const x = -40 + (i / 60) * 80; s.lineTo(x, 3.1 + Math.sin(x * 0.21) * 0.6 + Math.sin(x * 0.53 + 2) * 0.28); } s.lineTo(40, -12); const k = new T.Mesh(new T.ShapeGeometry(s), hillM); k.position.z = -44; out.add(k); }
@@ -369,20 +418,38 @@ export function buildRoom(ramp, now) {
   }
 
   let bulbDt = 1;
-  function update(dt, t, date) {
-    skyU.time.value = t; shaftU.time.value = t; dustU.time.value = t;
-    gust = lerp(gust, 0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.083 + 1), ease(1, dt));
+  function update(dt, t, date, wind = 0.3) {
+    skyU.time.value = t; shaftU.time.value = t; dustU.time.value = t; townU.uTime.value = t;
+    gust = lerp(gust, (0.25 + wind * 0.95) * (0.55 + 0.45 * Math.sin(t * 0.27) * Math.sin(t * 0.11 + 1)), ease(1.2, dt));
     curtainU.uTime.value = t; curtainU.uGust.value = gust;
     beam.rotation.z = Math.sin(t * 0.85) * 0.24;
-    branch.rotation.z = Math.sin(t * 0.7) * 0.016 + gust * 0.02; branch.rotation.x = Math.sin(t * 0.53) * 0.02;
+    branch.rotation.z = Math.sin(t * 0.7) * 0.016 + gust * 0.028; branch.rotation.x = Math.sin(t * 0.53) * 0.02;
     const tt = townTime(date); hands.h.rotation.z = -((tt.hour % 12) + tt.minute / 60) * (TAU / 12); hands.m.rotation.z = -(tt.minute + tt.second / 60) * (TAU / 60); hands.s.rotation.z = -tt.second * (TAU / 60);
     bulbDt += dt;
     if (bulbDt >= 0.05) {
       bulbDt = 0;
       const n = clamp(skyU.night.value * 1.2 + 0.25); for (const l of lights) { const k = (0.55 + 1.5 * n) * (0.8 + 0.2 * Math.sin(t * 1.3 + l.i * 1.7)); bulbs.setColorAt(l.i, bulbC.copy(l.c).multiplyScalar(k)); } bulbs.instanceColor.needsUpdate = true;
     }
-    nudge = Math.max(0, nudge - dt * 0.5); for (const l of leaves) { l.arm.rotation.z = Math.sin(t * 0.5 + l.i * 1.9) * 0.008 + Math.sin(t * 7 + l.i) * nudge * 0.035; l.arm.rotation.x = Math.sin(t * 0.43 + l.i * 2.7) * 0.008 + Math.sin(t * 6 + l.i * 2) * nudge * 0.03; }
+    nudge = Math.max(0, nudge - dt * 0.5);
+    const leafSway = 0.006 + gust * 0.014;
+    for (const l of leaves) {
+      l.arm.rotation.z = Math.sin(t * 0.5 + l.i * 1.9) * leafSway + gust * 0.01 + Math.sin(t * 7 + l.i) * nudge * 0.035;
+      l.arm.rotation.x = Math.sin(t * 0.43 + l.i * 2.7) * leafSway + Math.sin(t * 6 + l.i * 2) * nudge * 0.03;
+    }
+    for (const s of smudges) {
+      if (s.life <= 0) continue;
+      s.life = Math.max(0, s.life - dt);
+      if (s.life <= 0) { s.mesh.visible = false; s.mesh.material.opacity = 0; }
+      else s.mesh.material.opacity = 0.15 * clamp(s.life / 45, 0, 1);
+    }
   }
-  fuse(corner, leaves.map((l) => l.arm)); fuse(clock, [...Object.values(hands), focusHand]); fuse(lamp); fuse(g, [corner, clock, lamp, glow, out, ...curtains, notePad]);
-  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, get lightLevel() { return lightLevel; }, flash, update, clock, glow, garden, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, notePad, writeDreamNote, setFocusTarget, windows: { back: bw, left: lw } };
+  // ---- photo album, resting beside the record crate
+  const albumBook = new T.Group(); albumBook.position.set(3.12, 0.03, 0.88); albumBook.rotation.y = -0.45; g.add(albumBook);
+  box(0.36, 0.055, 0.44, mat(0xffffff, tex.rust), 0, 0, 0, { to: albumBook, rad: 0.01 });
+  box(0.33, 0.042, 0.41, M.white, 0.012, 0, 0, { to: albumBook, rad: 0.006 });
+  box(0.03, 0.06, 0.44, M.brass, -0.175, 0, 0, { to: albumBook, rad: 0.008 });
+  contact(3.12, 0.88, 0.56, 0.62, 0.42);
+
+  fuse(corner, leaves.map((l) => l.arm)); fuse(clock, [...Object.values(hands), focusHand]); fuse(lamp); fuse(ch, [chairSeat]); fuse(g, [corner, clock, lamp, glow, out, ...curtains, notePad, ch, pad, albumBook, ...smudges.map((s) => s.mesh)]);
+  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, get lightLevel() { return lightLevel; }, flash, update, clock, glow, garden, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, notePad, albumBook, writeDreamNote, setFocusTarget, windows: { back: bw, left: lw }, chairSeat, setSeatLoad, seatSink, addSmudge, smudgeCount };
 }

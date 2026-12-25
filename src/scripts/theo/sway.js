@@ -22,12 +22,21 @@ export function spring(f, z, most) {
 export function makeSway(joints) {
   // The tip is slower than the root, so a turn runs down the tail like a wave.
   const tail = Array.from({ length: joints }, (_, i) => { const f = 11 - (i / (joints - 1)) * 5; return { w: spring(f, 0.3, 12), p: spring(f, 0.34, 9) }; });
-  const ears = [25, 22].map((f) => ({ p: spring(f, 0.24, 11), r: spring(f, 0.24, 9) })), all = [...tail, ...ears].flatMap((o) => Object.values(o)); let was = null;
+  const ears = [25, 22].map((f) => ({ p: spring(f, 0.24, 11), r: spring(f, 0.24, 9), aimY: 0, aimP: 0 }));
+  const all = [...tail.flatMap((j) => [j.w, j.p]), ...ears.flatMap((e) => [e.p, e.r])];
+  let was = null;
   return {
-    tail, ears, still() { was = null; for (const s of all) s.still(); },
+    tail, ears,
+    still() {
+      was = null;
+      for (const s of all) s.still();
+      for (const e of ears) { e.aimY = 0; e.aimP = 0; }
+    },
     /** `turn` and `side`, `up`: which way his hips face and where they are. `nod`, `look`, `high`: the same for his head. */
     update(dt, now) {
-      const d = {}; for (const k in now) d[k] = was ? now[k] - was[k] : 0; was = { ...now };
+      const d = {};
+      for (const k in now) if (typeof now[k] === 'number') d[k] = was ? now[k] - was[k] : 0;
+      was = { ...now };
       d.turn -= Math.round(d.turn / 360) * 360; d.look -= Math.round(d.look / 360) * 360;
       // He was put somewhere else, which is not the same as moving there.
       if (Math.abs(d.turn) > 70 || Math.hypot(d.x, d.z) > 0.6 || Math.abs(d.up) > 0.6) { this.still(); was = { ...now }; return; }
@@ -35,6 +44,20 @@ export function makeSway(joints) {
       for (const j of tail) { j.w.pull(side * 9 - d.turn * 0.13); j.p.pull(d.up * 11); }
       for (const e of ears) { e.p.pull(d.nod * 0.35 + d.high * 45); e.r.pull(d.look * 0.16); }
       for (const s of all) s.step(dt);
+
+      const aim = now.earAim;
+      const w = aim && aim.weight > 0 ? clamp(aim.weight, 0, 1) : 0;
+      const yaw = w > 0 ? (aim.yaw ?? 0) : 0;
+      const pitch = w > 0 ? (aim.pitch ?? 0) : 0;
+      const baseYaw = clamp(yaw * 0.45, -26, 26);
+      const targetP = clamp(pitch * 0.14, -8, 8) * w;
+      const t = 1 - Math.exp(-18 * dt);
+      for (let i = 0; i < ears.length; i++) {
+        const bias = i === 0 ? (yaw > 0 ? 1 : 0.55) : (yaw < 0 ? 1 : 0.55);
+        const targetY = baseYaw * bias * w;
+        ears[i].aimY += (targetY - ears[i].aimY) * t;
+        ears[i].aimP += (targetP - ears[i].aimP) * t;
+      }
     },
   };
 }

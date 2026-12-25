@@ -27,7 +27,8 @@ export function makePost(gl, { samples = 4 } = {}) {
   const pass = (m, to) => { tri.material = m; gl.setRenderTarget(to); gl.render(scene, cam); };
   return {
     last,
-    size(w, h) { if (main.width === w && main.height === h) return; main.setSize(w, h); const q = Math.max(2, w >> 2), r = Math.max(2, h >> 2); a.setSize(q, r); b.setSize(q, r); c.setSize(q >> 1, r >> 1); d.setSize(q >> 1, r >> 1); bright.uniforms.px.value.set(1 / w, 1 / h); last.uniforms.asp.value = w / h; },
+    size(w, h, force = false) { if (!force && main.width === w && main.height === h) return; main.setSize(w, h); const q = Math.max(2, w >> 2), r = Math.max(2, h >> 2); a.setSize(q, r); b.setSize(q, r); c.setSize(q >> 1, r >> 1); d.setSize(q >> 1, r >> 1); bright.uniforms.px.value.set(1 / w, 1 / h); last.uniforms.asp.value = w / h; },
+    reset(w = main.width, h = main.height) { this.size(w, h, true); },
     render(world, view) {
       gl.setRenderTarget(main); gl.render(world, view);
       bright.uniforms.t.value = main.texture; pass(bright, a);
@@ -35,5 +36,6 @@ export function makePost(gl, { samples = 4 } = {}) {
       go(a, b, 1.4, 0); go(b, a, 0, 1.4); go(a, c, 1.8, 0); go(c, d, 0, 1.8);
       pass(last, null);
     },
+    dispose() { for (const x of [main, a, b, c, d, bright, blur, last, tri.geometry]) x.dispose(); },
   };
 }

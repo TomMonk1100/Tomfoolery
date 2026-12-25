@@ -43,10 +43,10 @@ export function townHour(now, hour) {
 const hex = (h) => [(h >> 16) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255].map((v) => Math.pow(v, 2.2));
 /** One row per height of the sun. Colours are linear by the time anyone sees them. */
 const KEYS = [
-  { a: -9, sun: 0x9db8ff, si: 1.5, sky: 0x4a5596, gnd: 0x3c2c4c, hi: 1.05, top: 0x0b1230, mid: 0x1b2654, low: 0x3f4580, cloud: 0x39457c, rim: 0x9ab4ff, lamp: 1, beam: 0.10 },
-  { a: -3, sun: 0xb8a4e8, si: 0.9, sky: 0x6a66a6, gnd: 0x4d3754, hi: 1.5, top: 0x27326b, mid: 0x7a62a3, low: 0xf09a86, cloud: 0xb878a0, rim: 0xd8b0e8, lamp: 0.85, beam: 0.05 },
-  { a: 2, sun: 0xff9a55, si: 4.6, sky: 0x8d78a8, gnd: 0x74485a, hi: 1.8, top: 0x5c72b4, mid: 0xe08f9c, low: 0xffc47c, cloud: 0xffa48a, rim: 0xffb070, lamp: 0.45, beam: 0.34 },
-  { a: 10, sun: 0xffb96c, si: 5.6, sky: 0x93a0c4, gnd: 0x8a5c5c, hi: 1.95, top: 0x5f8fd0, mid: 0xb3b6d0, low: 0xffdca4, cloud: 0xffe0b8, rim: 0xffca88, lamp: 0.12, beam: 0.32 },
+  { a: -9, sun: 0x9db8ff, si: 1.5, sky: 0x4a5596, gnd: 0x45355a, hi: 1.12, top: 0x0b1230, mid: 0x1b2654, low: 0x3f4580, cloud: 0x39457c, rim: 0xaec6ff, lamp: 1, beam: 0.10 },
+  { a: -3, sun: 0xb8a4e8, si: 0.9, sky: 0x6a66a6, gnd: 0x563f5e, hi: 1.5, top: 0x27326b, mid: 0x7a62a3, low: 0xf09a86, cloud: 0xb878a0, rim: 0xe2bef0, lamp: 0.85, beam: 0.05 },
+  { a: 2, sun: 0xff9a55, si: 4.6, sky: 0x8d78a8, gnd: 0x7e4d5a, hi: 1.8, top: 0x5c72b4, mid: 0xe08f9c, low: 0xffc47c, cloud: 0xffa48a, rim: 0xffb070, lamp: 0.45, beam: 0.34 },
+  { a: 10, sun: 0xffb96c, si: 5.6, sky: 0x93a0c4, gnd: 0x92625e, hi: 1.95, top: 0x5f8fd0, mid: 0xb3b6d0, low: 0xffdca4, cloud: 0xffe0b8, rim: 0xffca88, lamp: 0.12, beam: 0.32 },
   { a: 24, sun: 0xffdb9c, si: 5.6, sky: 0xa2bbd8, gnd: 0x927060, hi: 2.1, top: 0x4a93dc, mid: 0x8cc3ee, low: 0xe4eee0, cloud: 0xfffaf0, rim: 0xffe4b4, lamp: 0, beam: 0.24 },
   { a: 55, sun: 0xfff0cf, si: 5.4, sky: 0xaccce8, gnd: 0x9a8068, hi: 2.4, top: 0x3a8ae0, mid: 0x7cc0f2, low: 0xd8f0f4, cloud: 0xffffff, rim: 0xfff0d0, lamp: 0, beam: 0.18 },
 ];

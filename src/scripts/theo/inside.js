@@ -23,7 +23,7 @@ const KEEP = 24;
 
 export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDream = () => {}, onWearHat = () => {}, onTrick = () => {} }) {
   const panel = $('inside'), next = $('next'), line = $('words'), told = $('told'), fate = $('fate'), job = $('job'), log = $('earlier'), button = $('mind'), open = () => !panel.hidden;
-  const queue = [], early = new Map(); let busy = false, card = null, chosen = null, doing = '', thinks = false, wait = 0;
+  const queue = [], early = new Map(); let busy = false, card = null, chosen = null, doing = '', pendingDeed = null, pendingState = null, thinks = false, wait = 0;
 
   // ---- 1. he thinks
   function bars(list) { return list.map(([name, p, picked]) => { const li = el('li', picked ? 'picked' : ''); li.append(el('b', '', name), el('i'), el('span', '', pct(p))); li.children[1].style.setProperty('--p', p); return li; }); }
@@ -116,7 +116,7 @@ export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDr
   const LOOK = () => (thinks ? 'See him think' : 'Look inside him'), tabs = [...panel.querySelectorAll('[role=tab]')];
   function turn(t, focus) { for (const x of tabs) { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $(x.getAttribute('aria-controls')).hidden = !on; } $('scroll').scrollTop = 0; if (focus) t.focus(); }
   tabs.forEach((t, i) => { t.addEventListener('click', () => turn(t)); t.addEventListener('keydown', (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) turn(tabs[(i + d + tabs.length) % tabs.length], true); }); });
-  function show(yes) { panel.hidden = !yes; document.body.classList.toggle('looking', yes); button.setAttribute('aria-expanded', yes); button.firstElementChild.textContent = yes ? 'Stop looking' : LOOK(); if (yes) { opened(); wait = 0; } }
+  function show(yes) { panel.hidden = !yes; document.body.classList.toggle('looking', yes); button.setAttribute('aria-expanded', yes); button.firstElementChild.textContent = yes ? 'Stop looking' : LOOK(); if (yes) { opened(); wait = 0; if (pendingDeed) { const d = pendingDeed; pendingDeed = null; deed(d); } if (pendingState) vitals(pendingState.needs, pendingState.dream, pendingState.mood, pendingState.time); } }
   /** Closes it, if it is open, and says whether it was. */
   function shut() { if (!open()) return false; show(false); $('brain-open').focus(); return true; }
   button.addEventListener('click', () => show(!open())); $('shut').addEventListener('click', shut); $('wake').addEventListener('click', wake);
@@ -133,6 +133,6 @@ export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDr
     tell(what, about) { if (NOW[what]) { NOW[what](about); return; } queue.push([what, about]); if (!open() && queue.length > 300) queue.splice(0, queue.findIndex((x, i) => i > 150 && x[0] === 'ask')); if (!busy) play(); },
     /** Whether there is any thinking to look at, on top of the rest of him. */
     brain(on, note) { thinks = on; panel.classList.toggle('thinks', on); $('wake').textContent = note ?? 'Turn his brain on'; if (!on) { queue.length = 0; early.clear(); NOW.wish(null); } if (!open()) button.firstElementChild.textContent = LOOK(); },
-    now({ mood, time, doing: d, needs, dream }) { if (d && (d !== doing || chosen?.did === d)) { doing = d; deed(d); } if (open()) vitals(needs, dream, mood, time); },
+    now({ mood, time, doing: d, needs, dream }) { pendingState = { mood, time, needs, dream }; if (d && (d !== doing || chosen?.did === d)) { doing = d; if (open()) deed(d); else pendingDeed = d; } if (open()) vitals(needs, dream, mood, time); },
   };
 }

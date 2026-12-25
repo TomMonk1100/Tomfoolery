@@ -8,6 +8,7 @@ import { BIND, BONES, FACE, TAIL, TAIL_LEN, buildCollar, buildTheo } from './the
 import { canvas } from './paint.js';
 import { TOUCHES, coat } from './theo-fur.js';
 import { makeSway } from './sway.js';
+import { stageWeights } from './attention.js';
 import { RAD, TAU, clamp, ease, lerp, smooth } from './util.js';
 
 const V = (...a) => new T.Vector3(...a);
@@ -208,7 +209,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     /** Overrides laid over the pose: expressions, a raised paw. Null lets go. */
     face: {}, limbs: {},
     /** World point to look at, or null. */
-    gaze: null, tilt: 0, cross: 0, wiggle: 0, purr: 0, kick: 0, startle: 0, blink: 0, lean: V(), light: 1, dark: 0, puff: 0, lick: 0, chatter: 0, knead: 0, tip: 0,
+    gaze: null, attentionStage: null, sniff: 0, tilt: 0, cross: 0, wiggle: 0, purr: 0, kick: 0, startle: 0, blink: 0, lean: V(), light: 1, dark: 0, puff: 0, lick: 0, chatter: 0, knead: 0, tip: 0,
     /** 0 to 1. Heavy lids, slow blinks, tail and ears down. */
     tired: 0,
     /** A round thing his tail should go round, not through: x, z, radius, height. */
@@ -240,11 +241,24 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     snap() { Object.assign(at, goal, me.face); for (const k of KEYS) vel[k] = 0; sway.still(); },
     touch(p, d, w) { const i = nextTouch++ % TOUCHES; touches[i].life = w; mats.u.uTouch.value[i].set(p.x, p.y, p.z, w); mats.u.uPush.value[i].copy(d); },
     update,
+    debug: () => ({
+      look: { ...look },
+      eyeLook: { ...eyeLook },
+      exertion,
+      gazeAge,
+      blink: blLast,
+      earAim: sway.ears.map((e) => ({ y: e.aimY ?? 0, p: e.aimP ?? 0 })),
+    }),
   };
 
   const q = {}, tmp = V(), tmp2 = V(), prevDir = V(), eul = new T.Euler(), qa = Q(), qb = Q(), prevQ = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0), qm = new T.Matrix4(), BACK = V(0, 0, -1);
-  const sway = makeSway(TAIL), bulkAt = V(), look = { w: 0, p: 0, vw: 0, vp: 0 };
-  let t = 0, tailPhase = 0, nextBlink = 2, blinkT = -1, earT = 0, earSide = 0, lastHead = 0, bellSwing = 0, bellV = 0;
+  const sway = makeSway(TAIL), bulkAt = V(), look = { w: 0, p: 0, vw: 0, vp: 0 }, eyeLook = { w: 0, p: 0 };
+  let t = 0, tailPhase = 0, nextBlink = 2, blinkT = -1, blLast = 0, earT = 0, earSide = 0, lastHead = 0, bellSwing = 0, bellV = 0;
+  let gazeAge = 0, lastGazeW = 0, lastGazeP = 0, hadGaze = false;
+  let exertion = 0, breathPhase = 0;
+  let microHold = 2.8 + Math.random() * 2.8, microT = 0, microTx = 0, microTy = 0, microX = 0, microY = 0;
+  let nextNoseTwitch = 1.5 + Math.random() * 3.0, noseT = 0;
+  let nextDip = 9 + Math.random() * 5, dipT = -1;
   const rot = (out, p, w, r) => out.setFromEuler(eul.set(-p * RAD, w * RAD, r * RAD, 'YXZ'));
   const put = (b, x, y, z) => b.position.set(x, y, z);
   /** Point a bone built hanging down from `from` to `to`, stretching to fit. */
@@ -263,18 +277,38 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     // Walking and running.
     const v = me.speed, gait = clamp(v / 0.5);
     if (v > 0.02) {
-      const cycle = me.run ? 1.55 : 0.62; me.phase = (me.phase + (v * dt) / cycle) % 1;
-      const amp = (cycle / 4) * gait, lift = (me.run ? 0.16 : 0.085) * gait;
-      const step = (ph, kz, ky, kp) => { const f = (me.phase + ph) % 1; let z, y = 0; if (f < 0.5) z = 1 - f * 4; else { const s = (f - 0.5) * 2; z = -1 + 2 * smooth(0, 1, s); y = Math.sin(s * Math.PI); } q[kz] += z * amp; q[ky] += y * lift; q[kp] += y * -34 * gait; };
+      const strideScale = clamp(v / 0.42, 0.32, 1);
+      const cycle = (me.run ? 1.55 : 0.62) * strideScale;
+      me.phase = (me.phase + (v * dt) / cycle) % 1;
+      const amp = cycle / 4;
+      const lift = (me.run ? 0.16 : 0.085) * gait;
+      const step = (ph, kz, ky, kp) => {
+        const f = (me.phase + ph) % 1;
+        let z, y = 0;
+        if (f < 0.55) z = 1 - (f / 0.55) * 2;
+        else { const s = (f - 0.55) / 0.45; z = -1 + 2 * smooth(0, 1, s); y = Math.sin(s * Math.PI); }
+        q[kz] += z * amp; q[ky] = Math.max(0.07, q[ky] + y * lift); q[kp] += y * -34 * gait;
+      };
       const o = me.run ? [0, 0.1, 0.5, 0.6] : [0, 0.5, 0.75, 0.25];
       step(o[0], 'flz', 'fly', 'flp'); step(o[1], 'frz', 'fry', 'frp'); step(o[2], 'llz', 'lly', 'llp'); step(o[3], 'lrz', 'lry', 'lrp');
       const s1 = Math.sin(me.phase * TAU), s2 = Math.sin(me.phase * TAU * 2);
       if (me.run) { q.hp += s1 * 13; q.cp -= s1 * 11; q.my += s1 * 0.05; q.hy += 0.05 + s1 * 0.05; q.cy += 0.05 - s1 * 0.05; q.ky += 0.04 - s1 * 0.03; }
-      else { q.hy += s2 * 0.012 * gait; q.cy -= s2 * 0.01 * gait; q.hx += s1 * 0.022 * gait; q.hr += s1 * 5 * gait; q.cr -= s1 * 4 * gait; q.hw += s1 * 6 * gait; q.kx += s1 * 0.006; q.ky += s2 * 0.008; }
+      else { q.hy += s2 * 0.012 * gait; q.cy -= s2 * 0.01 * gait; q.hx += s1 * 0.024 * gait; q.cx += s1 * 0.014 * gait; q.hr += s1 * 5 * gait; q.cr -= s1 * 4 * gait; q.hw += s1 * 6 * gait; q.kx += s1 * 0.006; q.ky += s2 * 0.008; }
     }
-    // Breath, purr, wiggle.
-    const asleep = me.pose === 'sleep', br = Math.sin(t * (asleep ? 1.5 : 2.5)) * (asleep ? 0.026 : 0.013);
-    q.fat += br; q.my += br * 0.35; q.ky += br * 0.22;
+    if (me.pose === 'stand') {
+      for (const k of ['fly', 'fry', 'lly', 'lry']) {
+        if (me.limbs[k] === undefined) q[k] = Math.max(0.07, q[k]);
+      }
+    }
+    // Layered breathing by posture & exertion, purr, wiggle.
+    const asleep = me.pose === 'sleep';
+    exertion = clamp(exertion + (me.run || me.speed > 1.4 || me.pose === 'air' ? dt * 0.18 : -dt * 0.08));
+    const freq = asleep ? 1.45 : (me.pose === 'loaf' || me.pose === 'sit') ? 2.15 + exertion * 1.4 : 2.6 + exertion * 2.1;
+    breathPhase += dt * freq;
+    const raw = Math.sin(breathPhase);
+    const breath = raw > 0 ? Math.pow(raw, 0.85) : -Math.pow(-raw, 1.25);
+    const amp = (asleep ? 0.028 : (me.pose === 'loaf' ? 0.015 : 0.012)) + exertion * 0.012;
+    q.fat += breath * amp; q.my += breath * amp * 0.34; q.ky += breath * amp * (asleep ? 0.14 : 0.18);
     if (me.purr > 0.01) { const p = Math.sin(t * 150) * 0.0022 * me.purr; q.my += p; q.ky += p; }
     if (me.wiggle) { const w = Math.sin(t * 17) * me.wiggle; q.hx += w * 0.05; q.hw += w * 9; q.hr += w * 7; }
     if (me.kick) { const k = Math.sin(t * 26); q.llz += k * 0.14 * me.kick; q.lrz -= k * 0.14 * me.kick; q.lly += Math.cos(t * 26) * 0.06; }
@@ -285,24 +319,79 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     q.my += me.startle * 0.12; q.er = Math.max(q.er, me.startle * 0.8); q.pu = Math.max(q.pu, me.startle);
 
     if (me.tired > 0 && !asleep) { const w = me.tired * (1 - me.startle); q.kp += w * 7; q.ky -= w * 0.03; q.er = Math.max(q.er, w * 0.4); q.tp -= w * 10; }
+    // Subtle sleepy head dip.
+    if (me.tired > 0.65 && !asleep && me.speed < 0.05 && me.startle < 0.1) {
+      if (dipT < 0) {
+        nextDip -= dt;
+        if (nextDip <= 0) { dipT = 0; nextDip = 9 + Math.random() * 5; }
+      }
+      if (dipT >= 0) {
+        dipT += dt;
+        let dip = 0;
+        if (dipT < 1.4) dip = smooth(0, 1.4, dipT);
+        else if (dipT < 1.65) dip = 1 - smooth(1.4, 1.65, dipT);
+        else dipT = -1;
+        q.kp += dip * 6;
+      }
+    } else {
+      dipT = -1;
+    }
 
-    // Looking. The head turns first, the eyes make up the rest.
+    // Staged attention: ear -> eyes -> head -> shoulders.
     root.position.copy(me.pos); root.rotation.set(-me.tip, me.yaw, 0, 'YXZ'); root.updateMatrixWorld();
     let tw = 0, tp = 0;
     if (me.gaze) {
       root.worldToLocal(tmp.copy(me.gaze)); tmp.sub(tmp2.set(q.kx, q.ky, q.kz));
       const w = Math.atan2(tmp.x, tmp.z) / RAD, p = Math.atan2(tmp.y, Math.hypot(tmp.x, tmp.z)) / RAD;
       if (Math.abs(w) < 140) { tw = clamp(w, -78, 78); tp = clamp(p, -48, 46); }
+      if (!hadGaze || Math.hypot(tw - lastGazeW, tp - lastGazeP) > 12) {
+        gazeAge = 0; lastGazeW = tw; lastGazeP = tp;
+      } else {
+        gazeAge += dt;
+      }
+      hadGaze = true;
+    } else {
+      hadGaze = false; gazeAge = 0;
     }
-    look.w += (tw * q.look - look.w) * ease(8, dt); look.p += (tp * q.look - look.p) * ease(8, dt);
-    const gx = clamp((tw - look.w) / 40, -1, 1), gy = clamp((tp - look.p) / 40, -1, 1);
+    const st = me.attentionStage ?? (hadGaze ? stageWeights(gazeAge) : { ear: 0, eyes: 1, head: 1, shoulders: 0 });
+    eyeLook.w += (tw * q.look * st.eyes - eyeLook.w) * ease(22, dt);
+    eyeLook.p += (tp * q.look * st.eyes - eyeLook.p) * ease(22, dt);
+    look.w += (tw * q.look * st.head - look.w) * ease(6.8, dt);
+    look.p += (tp * q.look * st.head - look.p) * ease(6.8, dt);
+    let gx = clamp((eyeLook.w - look.w) / 36, -1, 1), gy = clamp((eyeLook.p - look.p) / 36, -1, 1);
+
+    // Calm occasional micro-glances between long still periods.
+    if (!asleep && me.speed < 0.04 && !me.cross && q.look > 0.5) {
+      if (microT > 0) {
+        microT -= dt;
+        if (microT <= 0) microHold = 2.8 + Math.random() * 2.8;
+      } else {
+        microHold -= dt;
+        if (microHold <= 0) {
+          microT = 0.45 + Math.random() * 0.4;
+          microTx = (Math.random() * 2 - 1) * 0.14;
+          microTy = (Math.random() * 2 - 1) * 0.08;
+        }
+      }
+    } else {
+      microT = 0;
+    }
+    microX += ((microT > 0 ? microTx : 0) - microX) * ease(12, dt);
+    microY += ((microT > 0 ? microTy : 0) - microY) * ease(12, dt);
+    gx = clamp(gx + microX, -1, 1);
+    gy = clamp(gy + microY, -1, 1);
 
     // His tail and ears are the last to hear about it. Only real movement counts, not breathing or purring.
-    sway.update(dt, { turn: me.yaw / RAD, x: me.pos.x, z: me.pos.z, up: me.pos.y + at.hy, nod: at.kp + look.p, look: me.yaw / RAD + at.kw + look.w, high: me.pos.y + at.ky });
+    sway.update(dt, {
+      turn: me.yaw / RAD, x: me.pos.x, z: me.pos.z,
+      up: me.pos.y + at.hy, nod: at.kp + look.p, look: me.yaw / RAD + at.kw + look.w, high: me.pos.y + at.ky,
+      earAim: me.gaze ? { yaw: tw, pitch: tp, weight: st.ear * (1 - clamp(q.er, 0, 1)) } : null,
+    });
 
     // Torso.
+    const shYaw = Math.abs(look.w) > 22 ? clamp((Math.abs(look.w) - 22) * Math.sign(look.w) * 0.28, -11, 11) * st.shoulders : 0;
     put(B.hips, q.hx, q.hy, q.hz); rot(B.hips.quaternion, q.hp, q.hw, q.hr); B.hips.scale.set(q.fat, 1, 1);
-    put(B.chest, q.cx, q.cy, q.cz); rot(B.chest.quaternion, q.cp, q.cw + look.w * 0.1, q.cr); B.chest.scale.set(lerp(1, q.fat, 0.7), 1, 1);
+    put(B.chest, q.cx, q.cy, q.cz); rot(B.chest.quaternion, q.cp, q.cw + shYaw, q.cr); B.chest.scale.set(lerp(1, q.fat, 0.7), 1, 1);
     B.mid.quaternion.slerpQuaternions(B.hips.quaternion, B.chest.quaternion, 0.5);
     put(B.mid, (q.hx + q.cx) / 2 + q.mx, (q.hy + q.cy) / 2 - 0.01 + q.my, (q.hz + q.cz) / 2 + q.mz);
     { const l = Math.hypot(q.hx - q.cx, q.hy - q.cy, q.hz - q.cz) / 0.58; B.mid.scale.set(q.fat, clamp(1 / Math.sqrt(l), 0.92, 1.12), clamp(l, 0.8, 1.25)); }
@@ -322,7 +411,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     for (const [b, s, i] of [[B.earL, 1, 0], [B.earR, -1, 1]]) {
       tmp.set(0.2 * s, 0.18, -0.03).applyQuaternion(B.head.quaternion).add(B.head.position); b.position.copy(tmp);
       const flick = earT > 0 && (earSide > 0.5) === (i === 0) ? Math.sin(earT * 45) * 16 : 0, e = sway.ears[i];
-      rot(qa, q.ef * 12 - q.er * 12 + e.p.x, -q.er * 42 * s + flick * s, -q.er * 46 * s - q.ef * -6 * s - e.r.x); b.quaternion.copy(B.head.quaternion).multiply(qa);
+      rot(qa, q.ef * 12 - q.er * 12 + e.p.x + (e.aimP ?? 0), -q.er * 42 * s + flick * s + (e.aimY ?? 0), -q.er * 46 * s - q.ef * -6 * s - e.r.x); b.quaternion.copy(B.head.quaternion).multiply(qa);
     }
 
     // Legs.
@@ -376,18 +465,34 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     // Eyes.
     const weary = me.tired * (1 - me.startle), LONG = 0.16 + weary * 0.75; nextBlink -= dt; if (nextBlink < 0) { blinkT = LONG; nextBlink = (2 + Math.random() * 4.5) * (1 - weary * 0.4); }
     blinkT -= dt; const bl = Math.max(blinkT > 0 ? Math.sin(clamp(blinkT / LONG) * Math.PI) ** (weary > 0.2 ? 0.6 : 1) : 0, me.blink);
-    const pupil = clamp(q.pu + me.dark * 0.4, 0.05, 1);
+    blLast = bl;
+    const pupil = clamp(q.pu + me.dark * 0.4 - Math.max(0, me.light - 0.5) * 0.14 + me.purr * 0.12 + exertion * 0.12, 0.05, 1);
     eyes.forEach((e, i) => {
       const u = e.material.uniforms; const o = Math.min(clamp(at[i ? 'or' : 'ol'] * (1 - bl)), 1 - weary * 0.48 + Math.sin(t * 0.7) * 0.05 * weary); u.uOpen.value = o; e.visible = o > 0.05; mats.u.uShut.value[i ? 'y' : 'x'] = 1 - o;
       e.scale.z = 0.05 * (0.55 + 0.45 * smooth(0.05, 0.5, o)); seams[i].g.visible = o < 0.12; seams[i].happy.visible = q.sm > 0.25; seams[i].calm.visible = !seams[i].happy.visible; u.uSmile.value = q.sm; u.uPupil.value += (pupil - u.uPupil.value) * ease(9, dt);
       u.uGaze.value.set(lerp(clamp(gx, -1, 1), i ? 1.5 : -1.5, me.cross), lerp(gy, -0.8, me.cross)); u.uLight.value.setScalar(lerp(0.5, 1.12, me.light)); u.uGlow.value = me.dark * 0.8; u.uShine.value.copy(mats.u.uRim.value).lerp(WHITE, 0.55);
     });
     for (const m of shiny) m.envMapIntensity = (m.metalness ? 1 : 0.5) * lerp(0.35, 1, me.light);
-    // Mouth.
+    // Mouth, nose & whiskers.
     const mo = clamp(q.mo); jaw.visible = mo > 0.03; maw.scale.set(0.046 + mo * 0.014, 0.008 + mo * 0.062, 0.034); maw.position.y = -mo * 0.05;
     inTongue.scale.set(0.034, 0.006 + mo * 0.022, 0.022); inTongue.position.set(0, -mo * 0.082, 0.018); for (const f of fangs) f.visible = mo > 0.35;
     const to = clamp(q.to); tongue.visible = to > 0.04; if (tongue.visible && Math.abs(to - stuck) > 0.004) stick(stuck = to);
-    for (const k of whiskers) k.m.rotation.z = k.s * (Math.sin(t * 2 + k.i) * 0.03 + q.ef * 0.12 + mo * 0.1);
+    const invest = asleep ? 0 : clamp(Math.max(me.sniff, q.ef * 0.75, me.gaze && me.gaze.distanceTo(me.head) < 1.3 ? 0.55 : 0), 0, 1);
+    let twitch = 0;
+    if (!asleep) {
+      nextNoseTwitch -= dt * (1 + invest * 2.2);
+      if (nextNoseTwitch <= 0) { noseT = 0.28 + Math.random() * 0.18; nextNoseTwitch = 1.8 + Math.random() * 3.6; }
+      if (noseT > 0) { noseT = Math.max(0, noseT - dt); twitch = Math.max(0, Math.sin(noseT * 34)) * Math.sin(clamp(noseT / 0.35) * Math.PI); }
+    } else {
+      noseT = 0;
+    }
+    nose.position.y = -0.052 + twitch * 0.0028;
+    nose.scale.x = 0.036 * (1 + twitch * 0.045);
+    const wAmp = asleep ? 0.003 : 0.012;
+    for (const k of whiskers) {
+      k.m.rotation.z = k.s * (Math.sin(t * 2 + k.i) * wAmp + q.ef * 0.12 + mo * 0.1);
+      k.m.rotation.y = -k.s * invest * 0.14;
+    }
 
     // Fur.
     touches.forEach((x, i) => { x.life *= Math.exp(-dt * 1.5); mats.u.uTouch.value[i].w = x.life; });

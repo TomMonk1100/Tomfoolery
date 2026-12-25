@@ -41,7 +41,9 @@ export const URGENT = 0.72;
 const KEYS = Object.keys(NEEDS);
 
 export function makeNeeds(saved, now = Date.now()) {
-  const v = Object.fromEntries(KEYS.map((k) => [k, clamp(Number.isFinite(saved?.v?.[k]) ? saved.v[k] : NEEDS[k].home)]));
+  const sv = saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
+  const svV = sv?.v && typeof sv.v === 'object' ? sv.v : null;
+  const v = Object.fromEntries(KEYS.map((k) => [k, clamp(Number.isFinite(svV?.[k]) ? svV[k] : NEEDS[k].home)]));
   let clock = 0, slept = 0; const naps = [];
   const change = (gives, k = 1) => { for (const n in gives) v[n] = clamp(v[n] - gives[n] * k); };
   const me = {
@@ -63,7 +65,7 @@ export function makeNeeds(saved, now = Date.now()) {
     did(name, secs = 99) { if (GIVES[name] && secs > 2.5) change(GIVES[name]); },
     meet(need, much) { v[need] = clamp(v[need] - much); }, scare(much) { v.safe = clamp(v.safe + much); },
     /** Nobody was here for this many minutes, and he looked after himself. */
-    away(min) { const k = 1 - Math.exp(-min / 45); for (const n of KEYS) v[n] = lerp(v[n], NEEDS[n].home, k); },
+    away(min) { if (!Number.isFinite(min) || min <= 0) return; const k = 1 - Math.exp(-min / 45); for (const n of KEYS) v[n] = lerp(v[n], NEEDS[n].home, k); },
     /** The one that will not wait, if there is one. Sleep, water and food go first. */
     get urgent() { let best = null; for (const k of KEYS) { const x = v[k] + ({ rest: 0.12, water: 0.06, food: 0.06 }[k] ?? 0); if (v[k] > URGENT && (!best || x > best.x)) best = { k, x }; } return best?.k ?? null; },
     /** What he feels most, whether or not it is pressing. */
@@ -84,6 +86,6 @@ export function makeNeeds(saved, now = Date.now()) {
     get napped() { return naps.reduce((s, [a, b]) => s + b - Math.max(a, clock - 3600), 0) / 60; }, get slept() { return slept; },
     get save() { return { at: Date.now(), v: Object.fromEntries(KEYS.map((k) => [k, +v[k].toFixed(3)])) }; },
   };
-  if (saved?.at) me.away(clamp((now - saved.at) / 60000, 0, 1e6));
+  if (Number.isFinite(sv?.at)) me.away(clamp((now - sv.at) / 60000, 0, 1e6));
   return me;
 }

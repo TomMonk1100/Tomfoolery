@@ -33,7 +33,7 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <canvas id="room" role="img" aria-label="A cozy upstairs room with a black cat named Theo. Move your hand over him to pet him."></canvas>
 <button id="pet" class="reach" type="button">Pet Theo</button>
 <div id="reach" role="group" aria-label="Things in the room">
-{[["boop", "Boop his nose"], ["five", "High five"], ["crumb", "Send out the vacuum"], ["clock", "Turn the clock"], ["window", "Change the weather"], ["lamp", "Pull the lamp cord"], ["player", "Touch the record player"], ["lava", "Lava lamp"], ["plant", "Shake the plant"], ["dish", "Fill his food bowl"], ["hat", "Change his hat"], ["trick", "Do his hat trick"]].map(([tap, words]) => <button class="reach" type="button" id={tap === "hat" ? "hat" : undefined} hidden={tap === "hat" || tap === "trick"} data-tap={tap}>{words}</button>)}
+{[["boop", "Boop his nose"], ["five", "High five"], ["crumb", "Send out the vacuum"], ["clock", "Turn the clock"], ["window", "Change the weather"], ["lamp", "Pull the lamp cord"], ["player", "Touch the record player"], ["lava", "Lava lamp"], ["plant", "Shake the plant"], ["dish", "Fill his food bowl"], ["hat", "Change his hat"], ["trick", "Do his hat trick"], ["album", "Open photo album"], ["view", "Change camera view"]].map(([tap, words]) => <button class="reach" type="button" id={tap === "hat" ? "hat" : undefined} hidden={tap === "hat" || tap === "trick"} data-tap={tap}>{words}</button>)}
 </div>
 <div id="say" role="status"></div>
 <div id="note" class="glass" role="status"></div>
@@ -59,12 +59,30 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <p>I trained a tiny language model to be Theo. With it on, his thoughts and ideas are his own. It runs on your device, and nothing you do here is sent anywhere.</p>
 <button id="brain" class="wide main" type="button" aria-pressed="false"><span></span><i></i></button>
 <button id="mind" class="wide" type="button" hidden aria-expanded="false" aria-controls="inside"><span>See him think</span></button>
+<div class="mem-reset">
+<p class="pop-sub">Learned habits</p>
+<p>Clears preferences Theo picked up from your visits. Keeps your photos, shelf, and dreams.</p>
+<button id="forget-memory" class="wide" type="button">Forget learned preferences</button>
+</div>
 </section>
 <section id="clock-pop" class="glass pop" aria-label="Clock" hidden>
 <h2>Wall clock</h2>
 <p id="clock-status">Start a quiet 25-minute timer while you work. Theo will keep you company and knock when it is done.</p>
+<div id="focus-modes" role="group" aria-label="Quiet company duration">
+<button class="chip" type="button" data-focus="25" aria-pressed="true">25 min</button>
+<button class="chip" type="button" data-focus="45" aria-pressed="false">45 min</button>
+<button class="chip" type="button" data-focus="60" aria-pressed="false">60 min</button>
+<button class="chip" type="button" data-focus="untimed" aria-pressed="false">Untimed</button>
+</div>
 <button id="focus-btn" class="wide main" type="button">Work for 25 minutes</button>
 <button id="light-btn" class="wide" type="button">Turn the light</button>
+<p class="pop-sub">Camera view</p>
+<div id="cam-presets" role="group" aria-label="Camera view">
+<button class="chip" type="button" data-cam="default" aria-pressed="true">Auto</button>
+<button class="chip" type="button" data-cam="room" aria-pressed="false">Room</button>
+<button class="chip" type="button" data-cam="floor" aria-pressed="false">Floor</button>
+<button class="chip" type="button" data-cam="chair" aria-pressed="false">Chair</button>
+</div>
 </section>
 <div id="dock" class="glass" role="group" aria-label="Things to do with Theo">
 <button id="string" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5 15.5 5"/><path d="M15.5 5c1.5-2 4.5-1 4 1.5-.3 1.300-1 2-1 3.5"/><path class="fill" d="M18.5 10c1.8 1.5 2.3 4 .9 6.5-1.900-1.2-2.8-4-.9-6.5z"/><path d="M18.3 11.5c-1.700.7-2.700 2.300-2.5 4.300"/></svg><span>String</span></button>
@@ -74,7 +92,7 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <button id="shelf-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11h17M3.5 20h17"/><circle class="fill" cx="7.5" cy="8" r="2.300"/><path class="fill" d="M13.5 5.5h5v5.5h-5zM5.5 15h4v5h-4z"/><circle class="fill" cx="16" cy="17.5" r="2.5"/></svg><span>Shelf</span></button>
 <button id="idea" type="button" hidden aria-expanded="false" aria-controls="idea-pop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.900c.6.5.9 1.2.9 1.900h5.2c0-.7.3-1.400.9-1.900A6 6 0 0 0 12 3.5z"/></svg><span>Idea</span></button>
 </div>
-<div id="scrap" class="glass"><ol id="plan" aria-label="What Theo is planning"></ol><div id="rate" role="group" aria-label="What did you think of that idea?"><button id="yes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 10.5 11.5 4c1.700 0 2.3 1.3 2 2.700l-.6 2.8h5.100c1.3 0 2.100 1.2 1.8 2.400l-1.400 5.600a2 2 0 0 1-2 1.5H7.5zM4 10.5h3.5V19H4z"/></svg><span>Good idea</span></button><button id="no" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 13.5 11.5 20c1.700 0 2.300-1.3 2-2.700l-.6-2.8h5.100c1.3 0 2.100-1.2 1.8-2.400l-1.400-5.600a2 2 0 0 0-2-1.5H7.5zM4 13.5h3.5V5H4z"/></svg><span>Bad idea</span></button></div></div>
+<div id="scrap" class="glass"><ol id="plan" aria-label="What Theo is planning"></ol></div>
 <section id="idea-pop" class="glass pop" aria-label="Ask for an idea" hidden>
 <h2>Ask for an idea</h2>
 <button id="idea-any" class="wide main" type="button">Surprise me</button>
@@ -94,6 +112,18 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <dialog id="photo" aria-label="Your picture of Theo">
 <img id="print" alt="Your picture of Theo, with a caption written on the border" width="1000" height="1120" />
 <div class="row"><button id="retake" class="wide" type="button">Another</button><button id="save-photo" class="wide main" type="button">Save it</button><button id="close-photo" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></div>
+</dialog>
+<dialog id="album" aria-labelledby="album-title">
+<header>
+<div><h2 id="album-title">Photo album</h2><p id="album-space"></p></div>
+<div class="album-tabs" role="group" aria-label="Filter photos">
+<button id="album-all" class="chip" type="button" aria-pressed="true">All</button>
+<button id="album-fav" class="chip" type="button" aria-pressed="false">Favorites</button>
+</div>
+<button id="album-shut" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button>
+</header>
+<p id="album-full" class="album-warn" hidden>Album is full. Save a photo you want to keep, or remove one to make room.</p>
+<div id="album-grid"></div>
 </dialog>
 <div id="sorry" hidden>Theo needs WebGL to exist, and this browser has it switched off.</div>
 <div id="lost" role="alert" hidden><p>Theo knocked the lights out.</p><button id="again" class="wide" type="button">Turn them back on</button></div>
@@ -165,8 +195,9 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .pop h2{margin:0;font-size:19px;font-weight:750}.pop p{margin:0;color:var(--soft);font-size:15px}
 .pop-sub{margin:2px 0 0;font-size:14px!important;font-weight:650;color:var(--soft)}
 #idea-pop{bottom:calc(var(--low) + 86px);top:auto;left:50%;right:auto;translate:-50% 0;width:min(350px,calc(100cqw - 28px));animation-name:rise}
-#idea-topics,#hat-chips{display:flex;flex-wrap:wrap;gap:6px}
+#idea-topics,#hat-chips,#cam-presets,#focus-modes{display:flex;flex-wrap:wrap;gap:6px}
 .chip{min-height:44px;padding:0 14px;border-radius:22px;background:rgba(255,240,220,.12);font-size:14px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;transition:background .18s}
+#cam-presets .chip[aria-pressed=true],#focus-modes .chip[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 .wide[hidden],.chip[hidden],#hat-section[hidden]{display:none}
 .record{display:flex;align-items:center;gap:4px;padding-bottom:12px;border-bottom:1px solid var(--line)}.record p{flex:1;min-width:0;margin-left:10px}.record small{display:block;font-size:14px;color:var(--soft)}.record b{display:block;color:var(--text);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .record i{width:46px;height:46px;flex:none;border-radius:50%;background:radial-gradient(circle,#1c1722 0 2px,var(--side,#d9573f) 3px 9px,transparent 10px),repeating-radial-gradient(circle,#17121c 0 1.5px,#2d2536 2px 3.5px);box-shadow:0 0 0 1px var(--line);animation:turn 1.8s linear infinite paused}.playing .record i{animation-play-state:running}
@@ -183,12 +214,14 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #sound[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 #brain{position:relative;overflow:hidden}#brain span{position:relative;z-index:1}#brain i{position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:rgba(255,255,255,.42);transition:width .3s}#brain[aria-pressed=true]{background:rgba(255,240,220,.12);color:inherit;font-weight:650}
 #mind[hidden]{display:none}
+.mem-reset{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 /* Along the bottom. */
 #dock{position:absolute;left:50%;bottom:var(--low);translate:-50% 0;display:flex;gap:2px;padding:6px;border-radius:28px;transition:opacity .25s,translate .3s,visibility 0s}
 #dock button{min-width:70px;height:62px;padding:6px 8px 4px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;font-weight:650;line-height:1.2;white-space:nowrap;transition:background .18s,transform .18s}#dock svg{width:26px;height:26px}
 #dock button[hidden]{display:none}#dock button:active{transform:scale(.94)}#dock button[aria-pressed=true]{background:var(--sun);color:var(--ink)}#dock button[aria-expanded=true]{background:rgba(255,240,220,.2)}#dock button:disabled{opacity:.6}#dock .thirsty svg{color:var(--sun)}
 @media(hover:hover){#dock button:not([aria-pressed=true]):hover{background:rgba(255,240,220,.16)}#dock button:hover svg{transform:translateY(-2px)}}#dock svg{transition:transform .2s}
 #stage:has(#tag.on) :is(#dock,#scrap){opacity:0;visibility:hidden;translate:-50% 20px;transition:opacity .25s,translate .3s,visibility 0s .25s}
+#dock.idle{opacity:0;visibility:hidden;pointer-events:none;translate:-50% 20px;transition:opacity .25s,translate .3s,visibility 0s .25s}
 /* What he thinks. */
 #say{position:absolute;left:0;top:0;padding:10px 20px 11px;background:#fffaf0;color:var(--ink);border-radius:24px;box-shadow:0 8px 26px rgba(24,8,30,.3);pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:min(92cqw,16em);text-wrap:balance;text-align:center;font:600 20px/1.25 var(--hand)}
 #say::after{content:'';position:absolute;left:50%;bottom:-8px;width:20px;height:14px;translate:-50% 0;background:#fffaf0;clip-path:path('M0 0H20C14 2 12 6 9 13C8 7 6 3 0 0Z')}
@@ -199,8 +232,7 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #say.on,#note.on{opacity:1}
 /* His plan, crossed off as he goes. */
 #scrap{position:absolute;left:50%;bottom:calc(var(--low) + 88px);translate:-50% 0;width:max-content;max-width:min(calc(100cqw - 28px),620px);border-radius:24px;padding:12px 14px;display:grid;gap:8px;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}#scrap.on{opacity:1;visibility:visible;transition:opacity .35s}
-#plan{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:14px;font-weight:600;line-height:1.3}.quiet #plan{display:none}#plan li{padding:4px 11px;border-radius:14px;background:rgba(255,240,220,.1)}#plan .done{opacity:.5;text-decoration:line-through}#plan .now{background:var(--sun);color:var(--ink)}
-#rate{display:flex;justify-content:center;gap:8px}#rate[hidden]{display:none}#rate button{min-height:44px;padding:0 16px 0 12px;border-radius:22px;display:flex;align-items:center;gap:6px;font-weight:650;background:rgba(255,240,220,.12)}@media(hover:hover){#rate button:enabled:hover{background:rgba(255,240,220,.24)}}#rate button:disabled{opacity:.4;cursor:default}#rate .picked:disabled{opacity:1;background:var(--sun);color:var(--ink)}
+#plan{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:14px;font-weight:600;line-height:1.3}#plan li{padding:4px 11px;border-radius:14px;background:rgba(255,240,220,.1)}#plan .done{opacity:.5;text-decoration:line-through}#plan .now{background:var(--sun);color:var(--ink)}
 /* The card for whatever you are holding. */
 #tag{position:absolute;left:50%;bottom:var(--low);translate:-50% 14px;width:min(calc(100cqw - 28px),400px);padding:16px 16px 14px;border-radius:28px;text-align:center;--glass:rgba(32,23,42,.8);opacity:0;visibility:hidden;transition:opacity .25s,translate .3s,visibility 0s .25s}#tag.on{opacity:1;visibility:visible;translate:-50% 0;transition:opacity .25s,translate .3s}
 #tag p{margin:0;text-wrap:balance}#tag-series{font-size:14px;font-weight:700;color:var(--sun)}#tag-name{font-size:21px;font-weight:750;line-height:1.25}#tag-note{color:var(--soft);margin-top:3px!important}
@@ -217,8 +249,19 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 /* A picture of him. */
 #photo{border:0;padding:0;background:none;color:var(--text);max-width:none;max-height:none;overflow:visible;margin:auto}#photo::backdrop{background:rgba(20,10,28,.6)}#photo[open]{animation:print .5s cubic-bezier(.2,1.2,.4,1)}
 #print{display:block;width:min(84vw,calc((100dvh - 150px)*.893),440px);height:auto;border-radius:4px;box-shadow:0 24px 70px rgba(10,2,18,.6);rotate:-1.5deg;background:#fbf6ea}#photo .row{margin-top:22px}#photo .wide:not(.main),#photo .tool{background:#3b2c49}
+#album{width:min(900px,calc(100vw - 24px));max-height:min(820px,calc(100dvh - 24px));padding:0;border:1px solid var(--line);border-radius:30px;background:#2a1f36;color:var(--text);box-shadow:0 30px 90px rgba(10,2,18,.62);overflow:hidden}#album[open]{display:flex;flex-direction:column;animation:drop .22s ease-out}#album::backdrop{background:rgba(20,10,28,.6)}
+#album header{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:10px;padding:16px 14px 12px 22px;border-bottom:1px solid var(--line)}#album header>div:first-child{min-width:0}#album h2{margin:0;font-size:21px;font-weight:750}#album-space{margin:2px 0 0;font-size:14px;color:var(--soft)}
+@media(max-width:520px){#album header{grid-template-columns:1fr auto}#album header .album-tabs{grid-column:1/-1;order:3}#album-shut{grid-column:2;grid-row:1}}
+.album-tabs{display:flex;gap:6px}.album-tabs .chip[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+.album-warn{margin:10px 22px 0;padding:10px 14px;border-radius:16px;background:rgba(240,138,112,.18);color:#ffd8cc;font-size:14px}
+#album-grid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;align-content:start}
+.album-empty{grid-column:1/-1;color:var(--soft);text-align:center;padding:28px 12px;margin:0}
+.album-card{background:#fbf6ea;color:var(--ink);border-radius:8px;padding:10px 10px 12px;display:grid;gap:8px;box-shadow:0 12px 28px rgba(10,2,18,.35);rotate:var(--tilt,0deg)}.album-card img{width:100%;aspect-ratio:1000/1120;object-fit:cover;border-radius:4px;background:#e8dfd1;display:block}
+.album-meta{font-size:13px;color:#5c4b5f;margin:0;line-height:1.3}.album-note{width:100%;min-height:40px;padding:8px 10px;border-radius:10px;border:1px solid rgba(58,44,68,.22);background:#fffdf8;color:var(--ink);font:500 14px/1.3 "Overpass Variable",system-ui,sans-serif}
+.album-actions{display:flex;flex-wrap:wrap;gap:6px}.album-actions button{min-height:40px;padding:0 10px;border-radius:12px;background:rgba(58,44,68,.1);color:var(--ink);font-size:13px;font-weight:650}.album-actions button[aria-pressed=true]{background:#3a2c44;color:#fff6e8}.album-actions .danger{color:#8c2a24}
 @keyframes print{from{opacity:0;translate:0 60px;rotate:6deg}}
 #stage.flash::after{content:'';position:absolute;inset:0;background:#fffaf0;pointer-events:none;animation:flash .5s ease-out both}@keyframes flash{from{opacity:.95}to{opacity:0}}
+#stage.quiet-done::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 4px rgba(255,200,97,.7),inset 0 0 60px rgba(255,200,97,.28);animation:quietPulse 2.4s ease-out both}@keyframes quietPulse{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
 .credit{font-size:14px!important;padding-top:10px;border-top:1px solid var(--line)}.credit a{color:var(--text);text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:6px 0}
 /* Only for the keyboard. */
 .reach{position:fixed;left:14px;top:-70px;z-index:3;background:var(--sun);color:var(--ink);padding:12px 18px;border-radius:22px;font-weight:700}.reach:focus{top:14px}

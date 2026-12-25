@@ -81,12 +81,26 @@ export function wood() {
   return texture(c, [1, 1]);
 }
 
-export function cloth(base, a, b) {
+export function cloth(base, a, b, { hollow = false } = {}) {
   const [c, x] = canvas(512, 512), r = seeded(base & 1023);
   x.fillStyle = css(base); x.fillRect(0, 0, 512, 512);
   strokes(x, 512, 512, r, { colors: [a, b], n: 700, len: 46, wide: 9, alpha: 0.2, spread: 0.4 });
   strokes(x, 512, 512, r, { colors: [a, b], n: 700, len: 46, wide: 7, alpha: 0.16, spread: 0.4, angle: Math.PI / 2 });
   for (let i = 0; i < 512; i += 6) { x.fillStyle = `rgba(30,10,20,${i % 12 ? 0.05 : 0.09})`; x.fillRect(0, i, 512, 2); x.fillRect(i, 0, 2, 512); }
+  if (hollow) {
+    x.save();
+    x.translate(256, 268);
+    x.scale(1.18, 0.88);
+    const g = x.createRadialGradient(0, 0, 12, 0, 0, 150);
+    g.addColorStop(0, 'rgba(42, 16, 18, 0.14)');
+    g.addColorStop(0.55, 'rgba(42, 16, 18, 0.07)');
+    g.addColorStop(1, 'rgba(42, 16, 18, 0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.arc(0, 0, 150, 0, TAU);
+    x.fill();
+    x.restore();
+  }
   return texture(c, [1, 1]);
 }
 
@@ -181,6 +195,20 @@ export function monstera(seed) {
     const y1 = y - S * 0.054, from = len * (0.42 + r() * 0.14), to = S * 0.62, wide = 15 + r() * 7, m = Math.tan(a - 0.05);
     x.beginPath(); x.moveTo(cx + k * to, y1 + m * to - wide * 1.3); x.lineTo(cx + k * from, y1 + m * from - wide * 0.4); x.quadraticCurveTo(cx + k * (from - wide * 0.8), y1 + m * from, cx + k * from, y1 + m * from + wide * 0.4); x.lineTo(cx + k * to, y1 + m * to + wide * 1.3); x.fill();
     if (r() < 0.8) { x.beginPath(); x.ellipse(cx + k * len * 0.2, y1 + m * len * 0.2, 20, 8, k * (a - 0.1), 0, TAU); x.fill(); }
+  }
+  if (seed === 3) {
+    // One small cat-sized bite notch out of the outer lower-right lobe edge.
+    x.beginPath();
+    x.arc(S * 0.915, S * 0.79, 19, 0, TAU);
+    x.arc(S * 0.892, S * 0.822, 15, 0, TAU);
+    x.fill();
+    x.beginPath();
+    x.moveTo(S * 0.95, S * 0.75);
+    x.lineTo(S * 0.862, S * 0.79);
+    x.lineTo(S * 0.88, S * 0.848);
+    x.lineTo(S * 0.95, S * 0.835);
+    x.closePath();
+    x.fill();
   }
   return c;
 }

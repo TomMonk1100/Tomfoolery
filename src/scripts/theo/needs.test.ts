@@ -86,3 +86,62 @@ describe('what Theo wants to be', () => {
     expect(d2.wake(11)).toBe(true); expect(saved.replay).toBe(false); expect(d2.done).toBe(true);
   });
 });
+
+describe('saved-data validation', () => {
+  it('sanitizes null, corrupt, out-of-range, and future-dated saved needs', () => {
+    const cases: any[] = [
+      null,
+      'corrupt',
+      { at: 'bad', v: { rest: NaN, food: 99, water: -5 } },
+      { at: Date.now() + 1e9 },
+    ];
+    for (const saved of cases) {
+      const n = makeNeeds(saved);
+      expect(Object.keys(n.v)).toHaveLength(8);
+      for (const k of Object.keys(NEEDS)) {
+        expect(Number.isFinite(n.v[k])).toBe(true);
+        expect(Number.isNaN(n.v[k])).toBe(false);
+        expect(n.v[k]).toBeGreaterThanOrEqual(0);
+        expect(n.v[k]).toBeLessThanOrEqual(1);
+      }
+    }
+    const clamped = makeNeeds({ at: 'bad', v: { rest: NaN, food: 99, water: -5 } } as any);
+    expect(clamped.v.rest).toBe(NEEDS.rest.home);
+    expect(clamped.v.food).toBe(1);
+    expect(clamped.v.water).toBe(0);
+  });
+
+  it('sanitizes corrupt dream saves, filters invalid entries, and preserves valid progress', () => {
+    for (const saved of [
+      null,
+      'corrupt' as any,
+      { won: null, found: null, wear: 'nonexistent', id: 'bad', day: NaN },
+    ]) {
+      const d = dreams(saved, 100);
+      expect(Object.keys(DREAMS)).toContain(d.id);
+      expect(d.won).toEqual([]);
+      expect(d.wear).toBeNull();
+      expect(d.found).toEqual([]);
+    }
+
+    let kept: any = null;
+    const partialSaved = {
+      id: 'fly',
+      day: 100,
+      found: { fly: [-1, 0, 0, 99, 'x'] },
+      won: ['fly', 'invalid'],
+      wear: 'invalid',
+    };
+    const d = dreams(partialSaved, 100, (s: any) => { kept = JSON.parse(JSON.stringify(s)); });
+    expect(d.id).toBe('fly');
+    expect(d.won).toEqual(['fly']);
+    expect(d.wear).toBeNull();
+    d.put(null);
+    expect(kept.found.fly).toEqual([0]);
+
+    const replaying = dreams({ ...partialSaved, replay: true }, 100);
+    expect(replaying.won).toEqual(['fly']);
+    expect(replaying.wear).toBeNull();
+    expect(replaying.found).toEqual([0]);
+  });
+});

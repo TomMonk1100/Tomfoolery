@@ -17,6 +17,24 @@ export const RECORDS = [
 export function makeBand(ac, out) {
   const n = ac.sampleRate, noise = ac.createBuffer(1, n * 2, n), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, filt = (type, f, q, to) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; if (to) x.connect(to); return x; };
+  const safe = (fn) => { try { fn(); } catch {} }, disc = (...nodes) => { for (const x of nodes) if (x) safe(() => x.disconnect()); };
+  const live = new Set(); let stopped = false;
+  const track = (srcs, nodes, fn) => {
+    for (const s of srcs) live.add(s);
+    let left = srcs.length, done = false;
+    for (const s of srcs) {
+      s.onended = () => {
+        live.delete(s);
+        if (done) return;
+        if (--left === 0 || s === srcs[0]) {
+          done = true;
+          for (const x of srcs) live.delete(x);
+          disc(...nodes, ...srcs);
+          fn?.();
+        }
+      };
+    }
+  };
   // Everything goes through an old speaker, and ducks a little under the kick.
   const master = gain(1), tone = filt('lowpass', 6800, 0.3), low = filt('highpass', 38, 0.5), warm = ac.createWaveShaper(); { const c = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = (i / 511.5 - 1) * 1.5; c[i] = Math.tanh(x) / 1.5; } warm.curve = c; }
   master.connect(warm); warm.connect(tone); tone.connect(low); low.connect(out);
@@ -33,15 +51,45 @@ export function makeBand(ac, out) {
   const ramp = (p, t, a, peak, len) => { p.setValueAtTime(0.0001, t); p.linearRampToValueAtTime(peak, t + a); p.setTargetAtTime(0.0001, t + a, len / 3.2); };
   /** One electric piano note: a sine with a second one leaning on it, and a tiny bell at the front. */
   function key(note, t, len, vel, to = keysLow) {
+    if (stopped) return;
     const f = hz(note), o = ac.createOscillator(), m = ac.createOscillator(), b = ac.createOscillator(), mg = ac.createGain(), bg = ac.createGain(), g = ac.createGain(), stop = t + len + 1.4;
     o.frequency.value = f; m.frequency.value = f; b.frequency.value = f * 7.02; mg.gain.setValueAtTime(f * (0.5 + vel * 1.1), t); mg.gain.setTargetAtTime(f * 0.42, t, 0.4); bg.gain.setValueAtTime(f * vel * 0.5, t); bg.gain.setTargetAtTime(0, t, 0.05);
     m.connect(mg); mg.connect(o.frequency); b.connect(bg); bg.connect(o.frequency); for (const x of [o, m]) { wowG.connect(x.detune); flutG.connect(x.detune); }
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.23, t + 0.008); g.gain.setTargetAtTime(vel * 0.12, t + 0.01, 0.5); g.gain.setTargetAtTime(0.0001, t + len, 0.16); o.connect(g); g.connect(to); for (const x of [o, m, b]) { x.start(t); x.stop(stop); } o.onended = () => { g.disconnect(); wowG.disconnect(o.detune); flutG.disconnect(o.detune); wowG.disconnect(m.detune); flutG.disconnect(m.detune); };
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.23, t + 0.008); g.gain.setTargetAtTime(vel * 0.12, t + 0.01, 0.5); g.gain.setTargetAtTime(0.0001, t + len, 0.16); o.connect(g); g.connect(to);
+    track([o, m, b], [mg, bg, g], () => { safe(() => wowG.disconnect(o.detune)); safe(() => flutG.disconnect(o.detune)); safe(() => wowG.disconnect(m.detune)); safe(() => flutG.disconnect(m.detune)); });
+    for (const x of [o, m, b]) { x.start(t); x.stop(stop); }
   }
-  function bass(note, t, len, vel) { const o = ac.createOscillator(), h = ac.createOscillator(), g = ac.createGain(), hg = gain(0.34); o.frequency.value = hz(note); h.type = 'triangle'; h.frequency.value = hz(note) * 2; o.connect(g); h.connect(hg); hg.connect(g); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.17, t + 0.02); g.gain.setTargetAtTime(vel * 0.105, t + 0.03, 0.3); g.gain.setTargetAtTime(0.0001, t + len, 0.07); g.connect(duck); o.start(t); h.start(t); o.stop(t + len + 0.6); h.stop(t + len + 0.6); }
-  function hiss(t, type, f, q, vel, len, to = master) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = noise; ramp(g.gain, t, 0.002, vel, len); s.connect(filt(type, f, q, g)); g.connect(to); s.start(t, Math.random() * 1.5, len * 2 + 0.05); }
-  function kick(t, vel) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(47, t + 0.09); ramp(g.gain, t, 0.004, vel * 0.5, 0.26); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6); hiss(t, 'lowpass', 900, 0.4, vel * 0.09, 0.02); duck.gain.setTargetAtTime(0.7, t, 0.012); duck.gain.setTargetAtTime(1, t + 0.07, 0.12); }
-  function snare(t, vel) { hiss(t, 'bandpass', 1750, 0.6, vel * 0.5, 0.15); hiss(t, 'highpass', 4200, 0.4, vel * 0.13, 0.1); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(215, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08); ramp(g.gain, t, 0.002, vel * 0.16, 0.09); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.3); }
+  function bass(note, t, len, vel) {
+    if (stopped) return;
+    const o = ac.createOscillator(), h = ac.createOscillator(), g = ac.createGain(), hg = gain(0.34);
+    o.frequency.value = hz(note); h.type = 'triangle'; h.frequency.value = hz(note) * 2;
+    o.connect(g); h.connect(hg); hg.connect(g);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vel * 0.17, t + 0.02); g.gain.setTargetAtTime(vel * 0.105, t + 0.03, 0.3); g.gain.setTargetAtTime(0.0001, t + len, 0.07); g.connect(duck);
+    track([o, h], [hg, g]);
+    o.start(t); h.start(t); o.stop(t + len + 0.6); h.stop(t + len + 0.6);
+  }
+  function hiss(t, type, f, q, vel, len, to = master) {
+    if (stopped) return;
+    const s = ac.createBufferSource(), g = ac.createGain(), x = filt(type, f, q, g);
+    s.buffer = noise; ramp(g.gain, t, 0.002, vel, len); s.connect(x); g.connect(to);
+    track([s], [x, g]);
+    s.start(t, Math.random() * 1.5, len * 2 + 0.05);
+  }
+  function kick(t, vel) {
+    if (stopped) return;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(118, t); o.frequency.exponentialRampToValueAtTime(47, t + 0.09); ramp(g.gain, t, 0.004, vel * 0.5, 0.26);
+    o.connect(g); g.connect(master); track([o], [g]);
+    o.start(t); o.stop(t + 0.6); hiss(t, 'lowpass', 900, 0.4, vel * 0.09, 0.02); duck.gain.setTargetAtTime(0.7, t, 0.012); duck.gain.setTargetAtTime(1, t + 0.07, 0.12);
+  }
+  function snare(t, vel) {
+    if (stopped) return;
+    hiss(t, 'bandpass', 1750, 0.6, vel * 0.5, 0.15); hiss(t, 'highpass', 4200, 0.4, vel * 0.13, 0.1);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(215, t); o.frequency.exponentialRampToValueAtTime(160, t + 0.08); ramp(g.gain, t, 0.002, vel * 0.16, 0.09);
+    o.connect(g); g.connect(master); track([o], [g]);
+    o.start(t); o.stop(t + 0.3);
+  }
   const hat = (t, vel, open) => hiss(t, 'highpass', 7600, 0.5, vel * 0.17, open ? 0.13 : 0.035);
 
   // ---- the tune: a short phrase, said again, changed, then said again
@@ -49,6 +97,7 @@ export function makeBand(ac, out) {
 
   /** Write one bar down, `bar` bars into the record. Returns how long it lasts. */
   function play(rec, bar, t0) {
+    if (stopped) return 0;
     const beat = 60 / rec.bpm, six = beat / 4, r = seeded(rec.seed * 131 + bar * 977 + 7), at = (s) => t0 + s * six + (s % 2 ? six * 0.24 : 0) + (r() - 0.3) * 0.009, part = Math.floor(bar / 8) % 6, k = bar % 8, [root, chord] = rec.bars[bar % 4];
     // How full it is changes every eight bars, and it breathes out now and then.
     const drums = bar >= 4 && part !== 3, deep = bar >= 4, sing = [1, 2, 4].includes(part), last = k === 7;
@@ -63,20 +112,52 @@ export function makeBand(ac, out) {
     return beat * 4;
   }
   /** Off for good. Whatever is left running keeps the whole record in memory. */
-  const stop = () => { for (const s of [wow, flut, dust]) s.stop(); master.disconnect(); };
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    for (const s of [wow, flut, dust]) { safe(() => s.stop()); safe(() => s.disconnect()); }
+    for (const s of live) { s.onended = null; safe(() => s.stop()); safe(() => s.disconnect()); }
+    live.clear();
+    disc(wowG, flutG, keys, keysLow, tune, tuneSend, send, wet, verb, duck, tone, low, warm, master);
+  };
   return { play, master, stop };
 }
 
 export function makeMusic(sound) {
-  let band = null, out = null, on = false, side = 0, bar = 0, next = 0, timer = 0, began = 0;
+  let band = null, out = null, on = false, side = 0, bar = 0, next = 0, timer = 0, began = 0, stopTimer = 0;
+  const oldBands = new Set();
+  const flushOld = () => { for (const item of oldBands) { clearTimeout(item.timer); item.band.stop(); } oldBands.clear(); };
   /** Bars are written a little ahead of time: further ahead in a hidden tab, where timers run slow. */
-  function write() { const ac = sound.ac, ahead = document.hidden ? 4.5 : 1.4; if (!on || !ac) return; if (next < ac.currentTime) next = ac.currentTime + 0.08; while (next < ac.currentTime + ahead) { if (bar % 4 === 0) began = next; next += band.play(RECORDS[side], bar++, next); } }
+  function write() { const ac = sound.ac, ahead = document.hidden ? 4.5 : 1.4; if (!on || !ac || !band) return; if (next < ac.currentTime) next = ac.currentTime + 0.08; while (next < ac.currentTime + ahead) { if (bar % 4 === 0) began = next; next += band.play(RECORDS[side], bar++, next); } }
+  function stop(immediate = false) {
+    on = false; clearInterval(timer); timer = 0;
+    if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
+    if (out && sound.ac) { out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0, sound.ac.currentTime, 0.18); }
+    if (immediate) { if (band) { band.stop(); band = null; } flushOld(); }
+    else if (band || oldBands.size) stopTimer = setTimeout(() => { stopTimer = 0; if (band) { band.stop(); band = null; } flushOld(); }, 350);
+  }
   return {
     get on() { return on; }, get side() { return side; }, get name() { return RECORDS[side].name; },
-    start() { sound.start(); const ac = sound.ac; if (!ac || on) return; if (!band) { out = ac.createGain(); out.gain.value = 0; out.connect(sound.tail); band = makeBand(ac, out); } on = true; next = ac.currentTime + 0.5; bar = 0; out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0.5, ac.currentTime, 0.4); clearInterval(timer); timer = setInterval(write, 250); write(); },
-    stop() { on = false; clearInterval(timer); if (out) { out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0, sound.ac.currentTime, 0.18); } },
+    start() {
+      sound.start(); const ac = sound.ac; if (!ac || on) return;
+      if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
+      if (!out) { out = ac.createGain(); out.gain.value = 0; out.connect(sound.tail); }
+      if (!band) band = makeBand(ac, out);
+      on = true; next = ac.currentTime + 0.5; bar = 0; out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0.5, ac.currentTime, 0.4); clearInterval(timer); timer = setInterval(write, 250); write();
+    },
+    stop,
     /** Turn the record over, or put on the next one. The old one is lifted off first. */
-    flip() { side = (side + 1) % RECORDS.length; if (on) { const ac = sound.ac; band.master.gain.cancelScheduledValues(0); band.master.gain.setTargetAtTime(0, ac.currentTime, 0.05); const old = band; setTimeout(() => old.stop(), 4000); band = makeBand(ac, out); bar = 0; next = ac.currentTime + 0.9; write(); } return RECORDS[side].name; },
+    flip() {
+      side = (side + 1) % RECORDS.length;
+      if (on && band && sound.ac) {
+        const ac = sound.ac; band.master.gain.cancelScheduledValues(0); band.master.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+        const old = band, entry = { band: old, timer: 0 }; oldBands.add(entry);
+        entry.timer = setTimeout(() => { oldBands.delete(entry); old.stop(); }, 4000);
+        band = makeBand(ac, out); bar = 0; next = ac.currentTime + 0.9; write();
+      }
+      return RECORDS[side].name;
+    },
+    dispose() { stop(true); if (out) { try { out.disconnect(); } catch {} out = null; } },
     /** Where in the beat we are, 0 to 1, for anybody nodding along. */
     get beat() { return on && sound.ac ? (((sound.ac.currentTime - began) * RECORDS[side].bpm) / 60 + 400) % 1 : 0; }, get tempo() { return RECORDS[side].bpm; },
   };

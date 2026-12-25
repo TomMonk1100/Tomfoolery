@@ -160,3 +160,41 @@ it('taste tracks likedCount and requires >2 likes for automatic encore unless ma
     vi.unstubAllGlobals();
   }
 });
+
+it('rejects stale ponder() reply after brain.invalidate()', async () => {
+  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (w: string, a: any) => heard.push([w, a]) } as any);
+  await brain.wake(() => {});
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  answer = 'nap. time for a quiet nap.'; slow = 40; tokenLogprobs = [-0.4];
+  const p = brain.ponder(now, {});
+  brain.invalidate();
+  await p;
+  vi.restoreAllMocks();
+  slow = 0;
+  expect(brain.takeWish()).toBeNull();
+  expect(heard.filter(([w]) => w === 'judge').at(-1)?.[1].why).toBe('the moment passed');
+});
+
+it('rejects stale scheme() reply after brain.invalidate()', async () => {
+  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (w: string, a: any) => heard.push([w, a]) } as any);
+  await brain.wake(() => {});
+  const can = around({ box: true, yarn: true, crumb: true });
+  answer = 'late plan | walk to rug; sit'; slow = 40; tokenLogprobs = [-0.4];
+  const p = brain.scheme(now, can, true);
+  brain.invalidate();
+  const res = await p;
+  slow = 0;
+  expect(res).toBeNull();
+  expect(heard.filter(([w]) => w === 'judge').at(-1)?.[1].why).toBe('the moment passed');
+});
+
+it('rejects infeasible ponder() act when can.acts excludes it', async () => {
+  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (w: string, a: any) => heard.push([w, a]) } as any);
+  await brain.wake(() => {});
+  vi.spyOn(Math, 'random').mockReturnValue(0.99);
+  answer = 'mug. going to shove that mug.'; slow = 0; tokenLogprobs = [-0.4];
+  await brain.ponder(now, { acts: ['sit', 'loaf', 'nap'] });
+  vi.restoreAllMocks();
+  expect(brain.takeWish()).toBeNull();
+  expect(heard.filter(([w]) => w === 'judge').at(-1)?.[1].why).toBe('not possible right now');
+});

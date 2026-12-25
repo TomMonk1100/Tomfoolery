@@ -38,7 +38,7 @@ const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*
  * `tell(what, about)` hears every step of his thinking, for inside.js to show.
  */
 export function makeBrain({ dull = () => false, tell = () => {}, observing = () => true } = {}) {
-  let llm = null, state = 'off', turn = Promise.resolve(), queue = 0, wish = null, wishing = false;
+  let llm = null, state = 'off', turn = Promise.resolve(), queue = 0, wish = null, wishing = false, scheming = false, sceneRev = 0;
   const settle = (w) => { wish = w ?? null; tell('wish', wish); };
   const ready = new Map(), said = [], before = [], held = new Set();
   let names = {}; try { names = JSON.parse(localStorage.getItem('theo-names')) ?? {}; } catch { /* he forgets */ }
@@ -107,7 +107,8 @@ export function makeBrain({ dull = () => false, tell = () => {}, observing = () 
   }
 
   return {
-    get state() { return state; }, get names() { return names; }, set dream(goal) { PLAIN.dream = goal; },
+    get state() { return state; }, get names() { return names; }, get revision() { return sceneRev; }, set dream(goal) { PLAIN.dream = goal; },
+    invalidate() { sceneRev += 1; if (wish) settle(null); return sceneRev; },
     /** Fetch him his mind. `progress` hears 0 to 1. */
     async wake(progress) {
       if (state !== 'off') return state === 'on';
@@ -119,39 +120,65 @@ export function makeBrain({ dull = () => false, tell = () => {}, observing = () 
         state = 'on'; return true;
       } catch (e) { console.warn('Theo stays simple', e); state = 'off'; llm = null; return false; }
     },
-    sleep() { if (state !== 'on') return; state = 'off'; ready.clear(); held.clear(); wish = null; const old = llm; llm = null; turn.then(() => old.exit()).catch(() => {}); },
+    sleep() { if (state !== 'on') return; state = 'off'; sceneRev += 1; scheming = false; ready.clear(); held.clear(); wish = null; const old = llm; llm = null; turn.then(() => old.exit()).catch(() => {}); },
     /** Something happened. He may bring it up later. */
     remember(kind) { if (!HAPPENED[kind] || kind === 'dream' || before.at(-1) === kind) return; before.push(kind); if (before.length > 4) before.shift(); },
     /** Start thinking about something that is about to happen. */
     prepare(kind, now) { if (state !== 'on' || ready.has(kind)) return; hold(kind, line(kind, now)); },
-    /** His thought about `kind`, or null if he has none within `patience` ms. One that comes too late is kept for next time. */
-    async think(kind, now, patience = 1700) {
+    /** His thought about `kind`, or null if he has none within `patience` ms. One that comes too late is kept for next time (unless the scene moved on). */
+    async think(kind, now, patience = 1700, rev = sceneRev) {
       if (state !== 'on') return null;
+      const reqRev = rev;
       const p = ready.get(kind) ?? line(kind, now); ready.delete(kind);
-      const s = await Promise.race([p, new Promise((r) => { setTimeout(r, patience, null); })]); if (s) return keep(s);
+      const s = await Promise.race([p, new Promise((r) => { setTimeout(r, patience, null); })]);
+      if (reqRev !== sceneRev) { p.then(drop); return null; }
+      if (s) return keep(s);
       if (state === 'on' && !ready.has(kind)) hold(kind, p); else p.then(drop); return null;
     },
     /** Make up his mind ahead of time about what to do after this. */
-    async ponder(now, can) {
+    async ponder(now, can, rev = sceneRev) {
       if (state !== 'on' || wishing || wish) return; wishing = true;
-      // Now and then he works on today's dream. The dream is given, and how to go about it is his.
-      if (now.lesson && Math.random() < 0.3) { const l = await this.scheme(now, { ...can, title: now.lesson }); settle(l && { ...l, lesson: true }); wishing = false; return; }
-      if (Math.random() < (now.fit?.length ? 0.25 : 0.65)) { settle(await this.scheme(now, can)); wishing = false; return; }
-      // When his body is short of something, he picks from what would help. Which, and why, is up to him.
-      const rules = now.fit?.length ? { grammar: `root ::= " " (${now.fit.map((x) => `"${x}"`).join(' | ')}) ". " [A-Za-z] [A-Za-z0-9 ',.!?-]{4,76} "\\n"` } : {};
-      const a = await ask(`${top(now)}\ntheo wants:`, 1, { ...rules, kind: 'want', limit: now.fit?.length ? 'His body is short of something, so he may only pick what would help.' : '' }), m = a?.text.match(/^(\w+)\. (.+)/); if (m && a.done) { const why = { ...a, text: m[2] }; settle({ act: m[1], why: fit(why) ? keep(why.text) : '' }); } else if (a) tell('judge', { id: a.id, why: 'he couldn’t settle on anything' }); wishing = false;
+      const reqRev = rev;
+      const allowed = Array.isArray(can?.acts) ? can.acts : null;
+      try {
+        // Now and then he works on today's dream. The dream is given, and how to go about it is his.
+        if (now.lesson && Math.random() < 0.3) {
+          const l = await this.scheme(now, { ...can, title: now.lesson }, false, reqRev);
+          if (reqRev !== sceneRev || state !== 'on') return;
+          settle(l && { ...l, lesson: true }); return;
+        }
+        if (Math.random() < (now.fit?.length ? 0.25 : 0.65)) {
+          const plan = await this.scheme(now, can, false, reqRev);
+          if (reqRev !== sceneRev || state !== 'on') return;
+          settle(plan); return;
+        }
+        // When his body is short of something, he picks from what would help. Which, and why, is up to him.
+        const rules = now.fit?.length ? { grammar: `root ::= " " (${now.fit.map((x) => `"${x}"`).join(' | ')}) ". " [A-Za-z] [A-Za-z0-9 ',.!?-]{4,76} "\\n"` } : {};
+        const a = await ask(`${top(now)}\ntheo wants:`, 1, { ...rules, kind: 'want', limit: now.fit?.length ? 'His body is short of something, so he may only pick what would help.' : '' }), m = a?.text.match(/^(\w+)\. (.+)/);
+        if (reqRev !== sceneRev || state !== 'on') { if (a?.id) tell('judge', { id: a.id, why: 'the moment passed' }); return; }
+        if (m && a.done) {
+          if (allowed && !allowed.includes(m[1])) { tell('judge', { id: a.id, why: 'not possible right now' }); return; }
+          const why = { ...a, text: m[2] }; settle({ act: m[1], why: fit(why) ? keep(why.text) : '' });
+        } else if (a) tell('judge', { id: a.id, why: 'he couldn’t settle on anything' });
+      } finally { wishing = false; }
     },
     /**
      * Something of his own to do: an idea, then how his body will go about it.
      * `can` is what is in the room to do things with, or a function that says so.
      */
-    async scheme(now, can, asked = false) {
-      for (let i = 0; i < 3 && state === 'on'; i++) {
-        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked, kind: 'idea', limit: [asked && 'You asked for this one.', can.title && 'It has to be practice for his dream.', can.focus && `It has to involve the ${can.focus}.`, can.feels === 'tired' && 'He’s too tired to run or jump, so he can’t pick those.', can.feels === 'wild' && 'He’s too wound up to pick anything restful.'].filter(Boolean).join(' ') }), [idea, plan] = a?.text.split(' | ') ?? [];
-        if (!a) continue; const beats = plan && parse(plan, can); if (!beats) { tell('judge', { id: a.id, why: 'he never finished the plan' }); continue; }
-        if (dull(idea)) { tell('judge', { id: a.id, why: 'you called that one a bad idea' }); continue; } if (fit({ id: a.id, text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now, lesson: false };
-      }
-      return null;
+    async scheme(now, can, asked = false, rev = sceneRev) {
+      if (scheming && !asked) return null;
+      const reqRev = rev;
+      scheming = true;
+      try {
+        for (let i = 0; i < 3 && state === 'on'; i++) {
+          const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked, kind: 'idea', limit: [asked && 'You asked for this one.', can.title && 'It has to be practice for his dream.', can.focus && `It has to involve the ${can.focus}.`, can.feels === 'tired' && 'He’s too tired to run or jump, so he can’t pick those.', can.feels === 'wild' && 'He’s too wound up to pick anything restful.'].filter(Boolean).join(' ') }), [idea, plan] = a?.text.split(' | ') ?? [];
+          if (reqRev !== sceneRev || state !== 'on') { if (a?.id) tell('judge', { id: a.id, why: 'the moment passed' }); return null; }
+          if (!a) continue; const beats = plan && parse(plan, can); if (!beats) { tell('judge', { id: a.id, why: 'he never finished the plan' }); continue; }
+          if (dull(idea)) { tell('judge', { id: a.id, why: 'you called that one a bad idea' }); continue; } if (fit({ id: a.id, text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now, lesson: false };
+        }
+        return null;
+      } finally { scheming = false; }
     },
     /** What he decided, once. */
     takeWish() { const w = wish; if (w) settle(null); return w; }, holdWish(w) { if (!wish) settle(w); },

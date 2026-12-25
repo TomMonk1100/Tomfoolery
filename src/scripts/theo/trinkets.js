@@ -25,7 +25,7 @@ const PILE = [...[0, 1, 2, 3, 4].map((i) => [0.2 + i * 0.178, 0, i % 2 ? 0.44 : 
 
 export function makeTrinkets(room, sound, vinyl) {
   const g = room.group, loader = new T.ImageLoader(), clear = new T.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.32, roughness: 0.06, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.9, depthWrite: false });
-  let open = []; try { open = JSON.parse(localStorage.getItem('theo-shelf')) ?? []; } catch { /* nothing opened yet */ }
+  let open = []; try { const parsed = JSON.parse(localStorage.getItem('theo-shelf')); if (Array.isArray(parsed)) open = parsed.filter((x) => typeof x === 'string'); } catch { /* nothing opened yet */ }
   const sealed = (f) => f.boxed && !open.includes(f.id);
   const save = () => { try { localStorage.setItem('theo-shelf', JSON.stringify(open)); } catch { /* private window */ } };
 

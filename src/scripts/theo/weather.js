@@ -56,8 +56,9 @@ export function makeWeather(room, sound, { still }) {
   const now = { ...NONE };
   const want = () => (pretend >= 0 ? { ...NONE, ...PRETEND[pretend][1] } : real ?? NONE);
   const me = {
-    now, windows: wet, onThunder: null,
+    now, windows: wet, sheets: all, onThunder: null,
     get wet() { return now.rain > 0.25; }, get pretending() { return pretend >= 0; }, get moving() { const w = want(); return KEYS.some((k) => Math.abs(now[k] - w[k]) > 0.01); },
+    get windStrength() { return clamp(now.wind, 0, 1); },
     /** What it says when you ask. Null if nobody has told us. */
     get says() { return report ? `${formatWmoLabel(report.weatherCode)}, ${Math.round(report.temperatureF)}°F. That’s really now.` : 'Back to normal.'; },
     turn() { pretend = pretend + 1 >= PRETEND.length ? -1 : pretend + 1; bolt = rnd(2.5, 5); return pretend < 0 ? me.says : PRETEND[pretend][0]; },
@@ -66,16 +67,17 @@ export function makeWeather(room, sound, { still }) {
     /** Clouds in front of the sun: changes a moment of light (light.js) to suit. */
     dress(L) {
       const g = clamp(Math.max(smooth(0.45, 1, now.cloud), now.rain * 1.3, now.fog * 0.9)), grey = (c, k, tone = 0.86) => { const y = (c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15) * tone; return [lerp(c[0], y * 0.86, k), lerp(c[1], y * 0.96, k), lerp(c[2], y * 1.12, k)]; };
-      L.si *= lerp(1, L.moon ? 0.45 : 0.2, g); L.beam *= 1 - g; for (const k of ['top', 'mid', 'low', 'cloud']) L[k] = grey(L[k], g * 0.85, lerp(0.86, 0.66, now.rain)); L.sky = grey(L.sky, g * 0.5, 1); L.gnd = grey(L.gnd, g * 0.3, 1); L.hi *= lerp(1, 0.94, g); L.rim = grey(L.rim, g * 0.6, 0.8); L.lamp = Math.max(L.lamp, clamp(now.rain * 1.4) * 0.8, now.snow * 0.6); L.grey = g; return L;
+      L.si *= lerp(1, L.moon ? 0.45 : 0.2, g); L.beam *= 1 - g; for (const k of ['top', 'mid', 'low', 'cloud']) L[k] = grey(L[k], g * 0.85, lerp(0.86, 0.66, now.rain)); L.sky = grey(L.sky, g * 0.5, 1); L.gnd = grey(L.gnd, g * 0.3, 1); L.hi *= lerp(1, 0.94, g); if (now.storm > 0.35) { L.si *= lerp(1, 0.72, now.storm); L.hi *= lerp(1, 0.88, now.storm); } L.rim = grey(L.rim, g * 0.6, 0.8); L.lamp = Math.max(L.lamp, clamp(now.rain * 1.4) * 0.8, now.snow * 0.6); L.grey = g; return L;
     },
     update(dt, L) {
-      const w = want(), k = ease(0.7, dt); for (const n of KEYS) now[n] += (w[n] - now[n]) * k;
+      const w = want(), k = ease(0.7, dt); for (const n of KEYS) { now[n] += (w[n] - now[n]) * k; if (w[n] === 0 && Math.abs(now[n]) < 0.004) now[n] = 0; }
       u.t.value = (u.t.value + dt * (still ? 0.25 : 1)) % 4000; u.rain.value = now.rain; u.snow.value = now.snow; u.wind.value = now.wind; u.fog.value = now.fog; u.hi.value.setRGB(...L.mid).lerp(tint.setRGB(...L.low), 0.4); u.lo.value.setRGB(...L.gnd).multiplyScalar(0.6);
       all.forEach((m, i) => { m.visible = i > 1 ? now.rain > 0.03 : now.rain > 0.03 || now.snow > 0.03 || now.fog > 0.03; });
       // Light first, then the sound of it, later the further off it was.
       if (now.storm > 0.6) { bolt -= dt; if (bolt < 0) { bolt = rnd(9, 26); const near = Math.random(); flash = still ? 0 : lerp(0.45, 1, near); rolls.push({ in: lerp(2.6, 0.5, near), near }); } }
+      if (now.storm < 0.05) { rolls.length = 0; flash = 0; }
       for (const r of rolls) { r.in -= dt; if (r.in <= 0) { sound.play('thunder', lerp(0.45, 1, r.near)); me.onThunder?.(r.near); } } rolls = rolls.filter((r) => r.in > 0);
-      flash = Math.max(0, flash - dt * 2.6); const f = flash * (0.6 + 0.4 * Math.sign(Math.sin(flash * 24))); room.flash(f); sound.rain(now.rain, now.wind * Math.max(now.rain, now.storm, now.snow * 0.7));
+      flash = Math.max(0, flash - dt * 2.1); const f = flash * flash; room.flash(f); sound.rain(now.rain, now.wind * Math.max(now.rain, now.storm, now.snow * 0.7));
     },
   };
   const tint = new T.Color();
