@@ -1,4 +1,5 @@
 /** The upstairs room: everything that stands still, and the few things that don't quite. */
+import { makeGarden } from './garden.js';
 import * as T from './three.js';
 import { blob, canvas, cloth, css, planks, plaster, rug, monstera, strokes, texture, town, wood } from './paint.js';
 import { RAD, TAU, clamp, ease, lerp, seeded, smooth } from './util.js';
@@ -316,14 +317,8 @@ export function buildRoom(ramp, now) {
   const jackM = new T.MeshBasicMaterial({ color: 0x222233 }), jack = new T.Group(); jack.position.set(6.3, 3.9, -43); out.add(jack);
   const jb = (w, h, x, y, rz, to) => { const k = new T.Mesh(new T.BoxGeometry(w, h, 0.05), jackM); k.position.set(x, y, 0); k.rotation.z = rz; to.add(k); return k; };
   jb(0.09, 1.3, -0.2, 0.3, -0.28, jack); jb(0.09, 1.3, 0.2, 0.3, 0.28, jack); const beam = new T.Group(); beam.position.y = 0.92; jack.add(beam); jb(2.1, 0.11, 0, 0, 0, beam); jb(0.22, 0.6, -1.1, -0.1, 0.12, beam); jb(0.34, 0.34, 0.95, -0.05, 0, beam); jb(0.05, 1.4, -1.1, -0.9, 0, jack);
-  // The mesquite branch just outside, with somewhere for a bird to land.
-  const branch = new T.Group(); branch.position.set(1.7, 2.55, back - 1.5); out.add(branch);
-  const barkM = new T.MeshToonMaterial({ color: 0x5c4038, gradientMap: ramp }), blade = mat(0x86a04e, null, { side: T.DoubleSide });
-  const limb = (pts, w) => { const k = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map((p) => new T.Vector3(...p))), 20, w, 7), barkM); branch.add(k); };
-  limb([[1.2, 0.5, 0], [0.4, 0.25, 0.05], [-0.4, 0.3, 0], [-1.25, 0.12, 0.05]], 0.05); limb([[0.2, 0.26, 0], [-0.1, 0.65, 0.1], [-0.5, 0.95, 0]], 0.03); limb([[-0.5, 0.3, 0], [-0.8, 0.62, 0], [-1.25, 0.75, 0.1]], 0.022);
-  { const im = new T.InstancedMesh(leafG, blade, 150), m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(); for (let i = 0; i < 150; i++) { const k = r(), arm = i % 3; const p = arm === 0 ? [lerp(0.9, -1.3, k), 0.28 - k * 0.12, 0] : arm === 1 ? [lerp(0.1, -0.6, k), lerp(0.35, 1.0, k), 0.05] : [lerp(-0.5, -1.35, k), lerp(0.35, 0.8, k), 0.05]; q.setFromEuler(e.set(r() * 6, r() * 6, r() * 6)); m.compose(new T.Vector3(p[0] + (r() - 0.5) * 0.18, p[1] + (r() - 0.5) * 0.18, p[2] + (r() - 0.5) * 0.24), q, new T.Vector3(0.3, 0.42 + r() * 0.2, 0.3)); im.setMatrixAt(i, m); } branch.add(im); }
-  const bird = new T.Group(); bird.visible = false; out.add(bird);
-  { const red = mat(0xe0402e), b = { to: bird, take: false, cast: false }; add(new T.SphereGeometry(0.11, 18, 14), red, 0, 0, 0, { ...b, s: [0.85, 0.9, 1.2] }); add(new T.SphereGeometry(0.078, 16, 12), red, 0, 0.12, 0.08, b); add(new T.ConeGeometry(0.04, 0.12, 8), red, 0, 0.2, 0.04, { ...b, r: [-0.5, 0, 0] }); add(new T.SphereGeometry(0.05, 12, 10), M.ink, 0, 0.115, 0.115, b); add(new T.ConeGeometry(0.024, 0.07, 8), mat(0xffa040), 0, 0.115, 0.18, { ...b, r: [Math.PI / 2, 0, 0] }); add(new T.BoxGeometry(0.07, 0.02, 0.2), red, 0, 0.0, -0.2, { ...b, r: [0.35, 0, 0] }); for (const s of [-1, 1]) add(new T.SphereGeometry(0.011, 6, 5), M.white, s * 0.036, 0.145, 0.142, b); }
+  const garden = makeGarden(out, back, mat, leafG);
+  const { branch, bird } = garden;
 
   // ---- sun shafts and dust
   const shaftU = { dir: { value: new T.Vector3() }, col: { value: new T.Color() }, amt: { value: 0 }, time: { value: 0 } };
@@ -373,7 +368,6 @@ export function buildRoom(ramp, now) {
     c(bounce.color, L.sun); if (beamSpot) bounce.position.set(beamSpot.x, 0.5, beamSpot.z); bounce.intensity = beamSpot ? L.day * 1.6 : 0;
   }
 
-  const at = { bird: 0 };
   let bulbDt = 1;
   function update(dt, t, date) {
     skyU.time.value = t; shaftU.time.value = t; dustU.time.value = t;
@@ -390,5 +384,5 @@ export function buildRoom(ramp, now) {
     nudge = Math.max(0, nudge - dt * 0.5); for (const l of leaves) { l.arm.rotation.z = Math.sin(t * 0.5 + l.i * 1.9) * 0.008 + Math.sin(t * 7 + l.i) * nudge * 0.035; l.arm.rotation.x = Math.sin(t * 0.43 + l.i * 2.7) * 0.008 + Math.sin(t * 6 + l.i * 2) * nudge * 0.03; }
   }
   fuse(corner, leaves.map((l) => l.arm)); fuse(clock, [...Object.values(hands), focusHand]); fuse(lamp); fuse(g, [corner, clock, lamp, glow, out, ...curtains, notePad]);
-  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, get lightLevel() { return lightLevel; }, flash, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, notePad, writeDreamNote, setFocusTarget, windows: { back: bw, left: lw } };
+  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, get lightLevel() { return lightLevel; }, flash, update, clock, glow, garden, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, notePad, writeDreamNote, setFocusTarget, windows: { back: bw, left: lw } };
 }

@@ -2,6 +2,7 @@
 import * as T from './three.js';
 import { lightAt, moonPhase, townHour, townTime } from './light.js';
 import { skyDate, skyNow } from '../sky/visitor-clock';
+import { visitorClock } from './garden.js';
 import { FLOOR, buildRoom, softRamp } from './room.js';
 import { collectObstacles, resolvePoint } from './nav.js';
 import { makeTheo } from './theo-rig.js';
@@ -390,13 +391,8 @@ weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.
 showBrain(); if (wise && !window.__byHand) wakeBrain();
 let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = performance.now(); saveNeeds(); sound.hush(true); } else { sound.hush(false); last = performance.now(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); } });
 
-// ---- a red bird, some of the time
-const bird = { next: 32, stay: 0, k: 0 }, perch = V();
-function birds(dt, t) {
-  bird.next -= dt; if (bird.next < 0 && !bird.stay) { if (L.day > 0.4) { bird.stay = rnd(14, 22); bird.from = V(rnd(-1, 1) * 3 + 2, 4.4, -6); sound.play('tweet'); } else bird.next = 20; }
-  perch.set(room.branch.position.x - 0.55, room.branch.position.y + 0.42 + Math.sin(t * 0.7) * 0.02, room.branch.position.z + 0.02);
-  if (bird.stay) { bird.stay -= dt; const leaving = bird.stay < 0.9; bird.k = clamp(bird.k + (leaving ? -dt : dt) / 0.9); room.bird.visible = true; room.bird.position.lerpVectors(bird.from, perch, 1 - (1 - bird.k) ** 2); room.bird.position.y += Math.abs(Math.sin(t * 3)) ** 12 * 0.06; room.bird.rotation.y = 0.5 + Math.round(Math.sin(t * 0.9) * 1.4) * 0.6; if (Math.random() < dt * 0.25) sound.play('tweet', 1, 2); if (bird.stay <= 0) { bird.stay = 0; bird.next = rnd(55, 110); room.bird.visible = false; bird.k = 0; } env.bird = bird.stay > 1 && bird.k > 0.8 ? perch : null; } else env.bird = null;
-}
+// Only the cardinal is a target for Theo's existing bird reactions.
+const bird = visitorClock(room.garden, sound, still);
 
 // ---- a moth, once the lamp is on
 const moth = { o: new T.Group(), next: 20, stay: 0, p: V(), a: 0 }; moth.o.visible = false; room.group.add(moth.o);
@@ -415,7 +411,7 @@ function tick(dt) {
   shift += (shiftTo - shift) * ease(1.6, dt); if (Math.abs(shift - shiftTo) < 20000) shift = shiftTo;
   const want = lampSet ?? auto, was = lamp; lamp += (want - lamp) * ease(9, dt); lit -= dt; if (lit < 0 || shift !== shiftTo || weather.moving || Math.abs(lamp - was) > 0.002) { lit = 1; relight(); }
   if (petKey > 0) { petKey -= dt; const s = Math.sin(t * 5), p = V(cat.head.x + s * 0.15, cat.head.y + 0.3, cat.head.z + 0.1); mind.pet(p, V(Math.cos(t * 5), 0, 0), 'head', dt * 0.9); }
-  birds(dt, t); moths(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
+  env.bird = bird.update(dt, L.day, weather); moths(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
   string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); dish.update(dt); if (!dish.low) dishReminded = false; waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); hats.update(dt, cam); room.update(dt, t, shown()); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
   shade.position.set(cat.pos.x + Math.sin(cat.yaw) * -0.05, cat.pos.y > 0.3 && !mind.inBox && !mind.flying ? cat.pos.y + 0.004 : 0.052, cat.pos.z); shade.rotation.y = cat.yaw; shade.visible = !mind.inBox; shade.material.opacity = 0.5;
   hop = Math.max(0, hop - dt * 1.6); room.glow.children.forEach((o) => { o.position.y = Math.sin(hop * Math.PI) * 0.14; });

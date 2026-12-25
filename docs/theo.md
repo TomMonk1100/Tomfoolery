@@ -33,6 +33,7 @@ out of the sitemap, the search and the road signs.
 | `vinyl.js`, `faces.js` | What the figures are made of, the light on them, and the printed faces |
 | `nook.js`, `music.js` | Record player, lava lamp and cards; the tunes, played live by code |
 | `fuse.js` | Pours what stands still into a few big pieces, so there is less to draw |
+| `garden.js` | The mesquite hosts a cardinal and squirrel. A butterfly and climbing anole visit by day, fireflies by night. Each active hour, the orange cat takes the next eligible slot after a random point between minutes 12 and 48. Missed visits expire at the hour boundary. Reloading resets the clock. One timer for the whole window, with 85 to 200 seconds before the first visit and 210 to 420 seconds between visits. Only a perched cardinal gets Theo's attention. |
 | `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string, yarn, treats; the room, its painted surfaces, the real sun |
 | `public/theo/brain-3/` | The trained model, in four parts, with its license |
 | `public/theo/figures/` | The figures, a light and a detailed model of each, and their portraits |
