@@ -1,7 +1,7 @@
 /** The mug, the box and the string: things that move because somebody moved them. */
 import * as T from './three.js';
 import { canvas, cardboard, strokes, texture } from './paint.js';
-import { MUG_HOME } from './room.js';
+import { BLOCKS, BOX_BLOCKS, MUG_HOME } from './room.js';
 import { TAU, clamp, ease, lerp, seeded } from './util.js';
 
 const V = (...a) => new T.Vector3(...a);
@@ -148,7 +148,10 @@ export function makeYarn(room, sound) {
         m.vel.y -= 11 * dt; p.addScaledVector(m.vel, dt); const drag = Math.exp(-dt * (p.y > low + 0.01 ? 0.2 : 1.35)); m.vel.x *= drag; m.vel.z *= drag;
         if (p.y < low) { p.y = low; if (m.vel.y < -0.7) { sound.play('soft', clamp(-m.vel.y / 4)); m.vel.y *= -0.45; } else m.vel.y = 0; }
         for (const [k, a, b] of [['x', -2.15, 3.1], ['z', -1.45, 3.7]]) if (p[k] < a || p[k] > b) { p[k] = clamp(p[k], a, b); if (Math.abs(m.vel[k]) > 0.5) sound.play('soft', 0.5); m.vel[k] *= -0.55; }
-        const away = (x, z, d) => { const ex = p.x - x, ez = p.z - z, e = Math.hypot(ex, ez) || 1; if (e < d) { p.x = x + (ex / e) * d; p.z = z + (ez / e) * d; const n = (m.vel.x * ex + m.vel.z * ez) / e; if (n < 0) { m.vel.x -= (1.5 * n * ex) / e; m.vel.z -= (1.5 * n * ez) / e; } } }; away(2.75, -1.1, 1.0); away(-1.78, -1.36, 0.42 + R); if (box.here && p.y < box.spec.h) away(box.pos.x, box.pos.z, box.spec.w * 0.62 + R);
+        const away = (x, z, d) => { const ex = p.x - x, ez = p.z - z, e = Math.hypot(ex, ez) || 1; if (e < d) { p.x = x + (ex / e) * d; p.z = z + (ez / e) * d; const n = (m.vel.x * ex + m.vel.z * ez) / e; if (n < 0) { m.vel.x -= (1.5 * n * ex) / e; m.vel.z -= (1.5 * n * ez) / e; } } };
+        for (const [bx, bz, r] of BLOCKS) away(bx, bz, r + R);
+        for (const [x0, x1, z0, z1] of BOX_BLOCKS) away(clamp(p.x, x0, x1), clamp(p.z, z0, z1), R + 0.04);
+        if (box.here && p.y < box.spec.h) away(box.pos.x, box.pos.z, Math.max(box.spec.w, box.spec.d) * 0.58 + R);
         m.still = m.speed < 0.12 ? m.still + dt : 0;
       }
       d3.copy(p).sub(g.position); const l = Math.hypot(d3.x, d3.z); if (l > 1e-5 && !m.carried) { axis.set(d3.z / l, 0, -d3.x / l); g.quaternion.premultiply(q.setFromAxisAngle(axis, l / R)); } g.position.copy(p); spot.position.set(p.x, 0.05, p.z); spot.material.opacity = 0.55 * clamp(1 - (p.y - low) * 1.4);

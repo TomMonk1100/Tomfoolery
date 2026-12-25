@@ -27,7 +27,7 @@ export function makePost(gl, { samples = 4 } = {}) {
   const pass = (m, to) => { tri.material = m; gl.setRenderTarget(to); gl.render(scene, cam); };
   return {
     last,
-    size(w, h) { main.setSize(w, h); const q = Math.max(2, w >> 2), r = Math.max(2, h >> 2); a.setSize(q, r); b.setSize(q, r); c.setSize(q >> 1, r >> 1); d.setSize(q >> 1, r >> 1); bright.uniforms.px.value.set(1 / w, 1 / h); last.uniforms.asp.value = w / h; },
+    size(w, h) { if (main.width === w && main.height === h) return; main.setSize(w, h); const q = Math.max(2, w >> 2), r = Math.max(2, h >> 2); a.setSize(q, r); b.setSize(q, r); c.setSize(q >> 1, r >> 1); d.setSize(q >> 1, r >> 1); bright.uniforms.px.value.set(1 / w, 1 / h); last.uniforms.asp.value = w / h; },
     render(world, view) {
       gl.setRenderTarget(main); gl.render(world, view);
       bright.uniforms.t.value = main.texture; pass(bright, a);

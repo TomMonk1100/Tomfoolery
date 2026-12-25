@@ -1,20 +1,20 @@
 /** The corner by the window: a crate of records, something to play them on, a lava lamp and some favourite cards. */
 import * as T from './three.js';
 import { canvas, texture } from './paint.js';
-import { ROOM } from './room.js';
+import { CRATE, ROOM } from './room.js';
 import { fuse } from './fuse.js';
 import { TAU, clamp, ease, seeded } from './util.js';
 
 export function makeNook(room) {
   const { group: g, M, mat, box, cyl, add } = room, { back } = ROOM, r = seeded(31);
   // ---- crate
-  const c = new T.Group(); c.position.set(-1.78, 0, back + 1.32); c.rotation.y = 0.22; g.add(c); const o = { to: c, rad: 0.012 };
+  const c = new T.Group(); c.position.set(CRATE.x, 0, CRATE.z); c.rotation.y = CRATE.ry; g.add(c); const o = { to: c, rad: 0.012 };
   box(0.74, 0.035, 0.52, M.oak, 0, 0.05, 0, o); box(0.78, 0.04, 0.56, M.oak, 0, 0.58, 0, o);
   for (const s of [-1, 1]) for (const y of [0.16, 0.32, 0.48]) box(0.03, 0.12, 0.52, M.oak, s * 0.36, y, 0, o);
   for (const y of [0.16, 0.48]) box(0.74, 0.1, 0.025, M.oak, 0, y, -0.25, o);
   const cols = [0xd9573f, 0x3f7f82, 0xf0b04a, 0x5a4a78, 0xf3e6cc, 0x6b8e4e, 0xe88f8f, 0x2c2434];
   for (let i = 0; i < 24; i++) box(0.018, 0.4 + r() * 0.03, 0.42, mat(cols[Math.floor(r() * 8)]), -0.32 + i * 0.0278, 0.28, 0.02 + r() * 0.02, { ...o, rad: 0.003, r: [0, 0, (r() - 0.5) * 0.05] });
-  room.contact(-1.78, back + 1.36, 1.2, 1.0, 0.5);
+  room.contact(CRATE.x, CRATE.z + 0.04, 1.2, 1.0, 0.5);
   // ---- record player
   const p = new T.Group(); p.position.set(0.1, 0.6, 0); c.add(p); const q = { to: p };
   box(0.5, 0.085, 0.4, mat(0x4f8f8a), 0, 0.05, 0, { ...q, rad: 0.02 }); box(0.47, 0.012, 0.37, M.white, 0, 0.096, 0, { ...q, rad: 0.004 });

@@ -3,6 +3,7 @@ import * as T from './three.js';
 import { lightAt, moonPhase, townHour, townTime } from './light.js';
 import { skyDate, skyNow } from '../sky/visitor-clock';
 import { FLOOR, buildRoom, softRamp } from './room.js';
+import { collectObstacles, resolvePoint } from './nav.js';
 import { makeTheo } from './theo-rig.js';
 import { makeMind } from './theo-mind.js';
 import { makeBox, makeMug, makeString, makeTreats, makeYarn } from './toys.js';
@@ -147,13 +148,17 @@ const tip = $('note'); let tipT = 0; const note = (s) => { tip.textContent = s; 
 
 // ---- the camera
 let W = 1, H = 1, aspect = 1, scale = 1; const look = V(0, 1.3, 0), eye = V(0.35, 2.2, 8.6), drift = { x: 0, y: 0 }, camTarget = V(), camLook = V();
-let zoomed = 0, quality = 1;
-function size() {
-  W = stage.clientWidth || 1; H = stage.clientHeight || 1; aspect = W / H; const pr = (soft ? 0.75 : Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75)) * quality;
-  gl.setPixelRatio(pr); gl.setSize(W, H, false); post.size(Math.round(W * pr), Math.round(H * pr)); room.dustU.px.value = pr; slipW = 0;
-  cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55)); 
+let zoomed = 0, quality = 1, bufW = 0, bufH = 0, needSize = false;
+function size(force = false) {
+  const w = stage.clientWidth || 1, h = stage.clientHeight || 1, pr = (soft ? 0.75 : Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75)) * quality;
+  const pw = Math.max(2, Math.round(w * pr)), ph = Math.max(2, Math.round(h * pr));
+  if (!force && w === W && h === H && pw === bufW && ph === bufH) return false;
+  W = w; H = h; bufW = pw; bufH = ph; aspect = W / H;
+  gl.setPixelRatio(pr); gl.setSize(W, H, false); post.size(pw, ph); room.dustU.px.value = pr; slipW = 0;
+  cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55));
   // In a short window the buttons take up most of the floor, so everything moves up a little.
   if (H < 520) cam.setViewOffset(W, H, 0, Math.round(H * 0.09), W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
+  return true;
 }
 function camera(dt, snap) {
   const follow = lerp(0.95, 0.16, clamp((aspect - 0.5) / 1.1)), k = snap ? 1 : ease(1.5, dt), near = env.close ? 1 : 0;
@@ -169,7 +174,7 @@ const wandB = $('string'), boxB = $('box'), treatB = $('treat'), waterB = $('wat
 /** Where a button is, in the room, for anything that comes out of it. */
 const from = (b) => { const q = b.getBoundingClientRect(); return cam.localToWorld(V((((q.left + q.width / 2) / W) * 2 - 1) * Math.tan((cam.fov * Math.PI) / 360) * 3 * aspect, (1 - ((q.top + q.height / 2) / H) * 2) * Math.tan((cam.fov * Math.PI) / 360) * 3, -3)); };
 function toggleString() { hear(); if (string.on) { string.drop(); } else { string.target.set(cat.pos.x + 0.8, 0.5, clamp(cat.pos.z + 0.7, 0.8, 2.6)); string.pick(string.target); sound.play('jingle'); } used(); }
-function giveBox() { hear(); sound.play('scuff'); if (box.here) { mind.noBox(); box.take(); } else { let x = cat.pos.y > 0.3 ? rnd(-0.6, 0.9) : cat.pos.x + (cat.pos.x > 0.3 ? -1.35 : 1.35); if (cat.pos.z > 4) x = 0; box.give(clamp(x, -1.4, 1.7), clamp(cat.pos.y > 0.3 ? 1.1 : cat.pos.z, 0.5, 1.8)); mind.newBox(); } used(); }
+function giveBox() { hear(); sound.play('scuff'); if (box.here) { mind.noBox(); box.take(); } else { let x = cat.pos.y > 0.3 ? rnd(-0.6, 0.9) : cat.pos.x + (cat.pos.x > 0.3 ? -1.35 : 1.35); if (cat.pos.z > 4) x = 0; const q = resolvePoint(clamp(x, -1.4, 1.7), clamp(cat.pos.y > 0.3 ? 1.1 : cat.pos.z, 0.5, 1.8), 0.65, collectObstacles({ vacuum })); box.give(clamp(q.x, -1.8, 2.2), clamp(q.z, -0.4, 2.4)); mind.newBox(); } used(); }
 function used() { wandB.setAttribute('aria-pressed', string.on); put(wandB, string.on ? 'Stop' : 'String'); boxB.setAttribute('aria-pressed', box.here); put(boxB, box.here ? 'Take it' : 'Box'); }
 function pourWater() { hear(); if (bowl.level > 0.97) { note('It’s full to the top.'); mind.water(); return; } if (bowl.fill()) { sound.play('scuff'); mind.water(); } }
 waterB.addEventListener('click', pourWater);
@@ -179,7 +184,8 @@ function changeHat() { hear(); sound.play('jingle'); if (!dream.won.length) retu
 /** One biscuit, thrown more or less at him. */
 function giveTreat() {
   hear(); const at = from(treatB), a = rnd(-1.2, 1.2) + Math.atan2(cam.position.x - cat.pos.x, 3), high = cat.pos.y > 0.3, d = rnd(0.7, 1.4);
-  if (!treats.toss(at, clamp((high ? 0.3 : cat.pos.x) + Math.sin(a) * d, -1.9, 2.6), clamp((high ? 0.6 : Math.min(cat.pos.z, 3)) + Math.cos(a) * d, 0.2, 2.9))) { note('That’s plenty for now.'); return; } mind.treat();
+  const q = resolvePoint(clamp((high ? 0.3 : cat.pos.x) + Math.sin(a) * d, -1.9, 2.6), clamp((high ? 0.6 : Math.min(cat.pos.z, 3)) + Math.cos(a) * d, 0.2, 2.9), 0.28, collectObstacles({ box, vacuum }));
+  if (!treats.toss(at, q.x, q.z)) { note('That’s plenty for now.'); return; } mind.treat();
 }
 treatB.addEventListener('click', giveTreat);
 wandB.addEventListener('click', toggleString); boxB.addEventListener('click', giveBox);
@@ -204,7 +210,7 @@ function shoot(x, left, top, S, kind) {
   gl.setPixelRatio(1); gl.setSize(S, S, false); post.size(S, S); room.dustU.px.value = 1; cam.fov = 28; cam.aspect = 1; cam.updateProjectionMatrix(); cam.position.copy(eye_); cam.lookAt(at); cam.updateMatrixWorld(); fill.intensity = 1.1;
   // He moved: several of him on one print.
   const n = kind === 'blur' ? 6 : 1; for (let i = 0; i < n; i++) { if (n > 1) { cat.yaw = yaw + (i - 2.5) * 0.09; cat.tilt = tilt + (i - 2.5) * 5; cat.update(0.02); } draw(); x.globalAlpha = 1 / (i + 1); x.drawImage(canvas, left, top, S, S); } x.globalAlpha = 1;
-  cat.yaw = yaw; cat.tilt = tilt; cam.fov = fov; cam.aspect = asp; cam.position.copy(was); cam.quaternion.copy(turn); fill.intensity = 0; size(); cam.updateMatrixWorld(); draw();
+  cat.yaw = yaw; cat.tilt = tilt; cam.fov = fov; cam.aspect = asp; cam.position.copy(was); cam.quaternion.copy(turn); fill.intensity = 0; size(true); cam.updateMatrixWorld(); draw();
 }
 const snapB = $('snap'); let snapping = false;
 function snap() { if (snapping || shelf.held || shelf.opening) return; hear(); snapping = true; note('Say fish…'); mind.photo(async (kind) => { sound.play('shutter'); stage.classList.remove('flash'); void stage.offsetWidth; stage.classList.add('flash'); await photos.take(kind); tipT = 0; snapping = false; }); setTimeout(() => { snapping = false; }, 4000); }
@@ -326,7 +332,7 @@ $('light-btn').addEventListener('click', () => { hear(); turnClock(); });
 let hop = 0, petKey = 0, near_ = 0;
 $('pet').addEventListener('click', () => { hear(); petKey = 3; });
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || panels.shut(true) || inside.shut()) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
-new ResizeObserver(size).observe(stage);
+new ResizeObserver(() => { if (size() && L && !lost) draw(); }).observe(stage);
 // ---- his brain: a download, so it is offered once and remembered
 const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false;
 // What is remembered is which brain they said yes to, so a new one is offered again and not just fetched.
@@ -402,7 +408,7 @@ function moths(dt, t) {
 }
 
 // ---- every frame
-let t = 0, saveT = 10, last = performance.now(), slow = 0, frames = 0, goodFrames = 0, skip = false;
+let t = 0, saveT = 10, last = performance.now(), slow = 0, frames = 0, goodFrames = 0, recoverFrames = 480, skip = false, skipped = false;
 const head = V();
 function tick(dt) {
   t += dt; env.idle += dt;
@@ -436,14 +442,16 @@ function frame(now) {
   // Sixty frames a second is plenty for a cat. A faster screen would only cost battery.
   if (raw < (soft ? 0.065 : 0.0105)) return;
   // Asleep or idle and nobody near: half the frames, half the battery.
-  if (((mind.asleep && mind.engaged < 0.05) || env.idle > 75) && !P.down && !string.on && !vacuum.out && !shelf.held && !shelf.opening && (skip = !skip)) return;
-  last = now; try { tick(clamp(raw, 0.001, 0.05)); draw(); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad > 60) faint(); return; }
-  // If this machine is struggling, draw fewer pixels; recover when headroom returns.
-  if (!soft && raw < 0.2 && !mind.asleep) {
+  const paced = ((mind.asleep && mind.engaged < 0.05) || env.idle > 75) && !P.down && !string.on && !vacuum.out && !shelf.held && !shelf.opening;
+  if (paced && (skip = !skip)) { skipped = true; return; }
+  const wasSkipped = skipped; skipped = false;
+  last = now; try { if (needSize) { needSize = false; size(); } tick(clamp(raw, 0.001, 0.05)); draw(); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad > 60) faint(); return; }
+  // If this machine is struggling, draw fewer pixels; recover slowly when headroom returns.
+  if (!soft && !paced && !wasSkipped && raw < 0.2 && !mind.asleep) {
     slow = lerp(slow, raw, 0.04);
-    if (slow > 0.024) goodFrames = 0;
-    if (++frames > 90 && slow > 0.024 && quality > 0.55) { quality *= 0.84; cat.thin(); frames = 0; slow = 0.016; size(); }
-    else if (raw < 0.0175 && env.idle < 75 && quality < 1) { if (++goodFrames > 180) { quality = Math.min(1, quality / 0.88); goodFrames = 0; cat.thicken(); size(); } }
+    if (slow > 0.028) goodFrames = 0;
+    if (++frames > 120 && slow > 0.028 && quality > 0.55) { quality *= 0.84; cat.thin(); frames = 0; goodFrames = 0; slow = 0.016; recoverFrames = Math.min(1800, Math.round(recoverFrames * 1.5)); needSize = true; }
+    else if (raw < 0.018 && slow < 0.018 && quality < 1) { if (++goodFrames > recoverFrames) { quality = Math.min(1, quality / 0.88); goodFrames = 0; frames = 0; cat.thicken(); needSize = true; } }
   }
 }
 let visits = 0; try { visits = +(localStorage.getItem('theo-visits') ?? 0); localStorage.setItem('theo-visits', visits + 1); } catch { /* private window */ } env.met = visits > 0; try { const was = +(localStorage.getItem('theo-seen') ?? 0); env.days = was ? (Date.now() - was) / 864e5 : 0; localStorage.setItem('theo-seen', Date.now()); } catch { /* private window */ }

@@ -70,14 +70,14 @@ export function makeHabits(h) {
 
   /** Nodding along by the record player, very nearly in time. */
   function* vibe() {
-    if (!env.music.on) return; yield* go(-0.92, -0.5); yield* face(facing(h.cam.position.x, h.cam.position.z) - 0.3); cat.set('sit', 8); attend(null); cat.gaze = null; yield 0.8; talk('music'); const loafs = Math.random() < 0.4; if (loafs) cat.set('loaf', 6);
+    if (!env.music.on) return; yield* go(2.45, 0.35); yield* face(facing(h.cam.position.x, h.cam.position.z) + 0.25); cat.set('sit', 8); attend(null); cat.gaze = null; yield 0.8; talk('music'); const loafs = Math.random() < 0.4; if (loafs) cat.set('loaf', 6);
     yield* hold(rnd(14, 26), (k, s) => { if (!env.music.on) return; const b = env.music.beat, bob = Math.exp(-b * 4.5) - 0.25, slow = Math.sin((s * Math.PI * env.music.tempo) / 120); cat.limbs = { kp: bob * 11, kr: slow * 7, wa: 20, ws: (env.music.tempo / 60) * Math.PI, my: bob * -0.012 }; cat.face = { ol: 0.18, or: 0.18, sm: 1 }; cat.lean.x = slow * 0.018; });
     cat.lean.set(0, 0, 0); cat.limbs = {}; cat.face = {}; attend(you); yield env.music.on ? 1 : 2;
   }
 
   /** The armchair had it coming. */
   function* scratch() {
-    yield* go(1.42, -0.62); yield* face(facing(1.86, -1.05)); attend(null); cat.gaze = V(1.86, 0.9, -1.05); cat.set('rear', 9); cat.face = { ol: 0.5, or: 0.5, ef: 0.4 }; yield 0.4; talk('scratch'); let was = -1;
+    yield* go(1.48, -0.58); yield* face(facing(1.86, -1.05)); attend(null); cat.gaze = V(1.86, 0.9, -1.05); cat.set('rear', 9); cat.face = { ol: 0.5, or: 0.5, ef: 0.4 }; yield 0.4; talk('scratch'); let was = -1;
     yield* hold(3, (k, s) => { const p = Math.sin(s * 11), q = Math.floor(s * 3.5); cat.limbs = { flx: 0.12, fly: 0.98 + p * 0.14, flz: 0.5, frx: -0.12, fry: 0.98 - p * 0.14, frz: 0.5 }; if (q !== was) { was = q; sound.play('scratch'); } });
     cat.limbs = {}; cat.set('stand', 10); yield 0.35; attend(you); cat.face = { pu: 1 }; yield 1.7; cat.set('sit', 8); cat.face = {}; attend(null); cat.gaze = V(-2, 3.4, 2); yield 2.4; attend(you); yield 1;
   }

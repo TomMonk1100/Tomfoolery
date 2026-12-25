@@ -5,7 +5,7 @@ import { TAU, clamp, rnd, seeded } from './util.js';
 
 const V = (...a) => new T.Vector3(...a), MANY = 74;
 /** Middle of the dish on the floor. Away from the water, which is how cats like it. */
-export const DISH = { x: 2.38, z: 1.12 };
+export const DISH = { x: 2.68, z: 1.44 };
 const lathe = (pts, n = 64) => new T.LatheGeometry(new T.SplineCurve(pts.map(([a, b]) => new T.Vector2(a, b))).getPoints(60), n);
 
 function front() {

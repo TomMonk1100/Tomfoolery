@@ -1,7 +1,7 @@
 /** Crumb, a robot vacuum. It does the floor badly, goes home by itself, and carries passengers. */
 import * as T from './three.js';
 import { canvas, texture } from './paint.js';
-import { BLOCKS, ROOM } from './room.js';
+import { BLOCKS, BOX_BLOCKS, ROOM } from './room.js';
 import { TAU, clamp, ease, rnd, wrap } from './util.js';
 
 /** Where it lives: against the window seat, facing the room. */
@@ -32,7 +32,7 @@ export function makeVacuum(room, sound, vinyl) {
     update(dt, { box, yarn, cat, rider, night }) {
       const was = me.yaw; tired = Math.max(0, tired - dt); const k = clamp(room.lightLevel ?? 1, 0.3, 1); for (const m of mats) m.envMapIntensity = 0.45 * k;
       if (me.out) {
-        const wide = R + (rider ? 0.1 : 0.02), hits = (x, z) => { if (x < -2.12 + wide * 0.3 || x > 2.95 || z > 3.2 || z < -1.36) return true; if (Math.hypot(me.x - DOCK.x, me.z - DOCK.z) < 0.4) return false; for (const [a, b, r] of BLOCKS) if (Math.hypot(x - a, z - b) < r * 0.94 + wide * 0.8) return true; if (box.here && Math.hypot(x - box.pos.x, z - box.pos.z) < box.spec.w * 0.56 + wide) return true; return !rider && cat.y < 0.3 && Math.hypot(x - cat.x, z - cat.z) < 0.34 + wide; };
+        const wide = R + (rider ? 0.1 : 0.02), hits = (x, z) => { if (x < -2.12 + wide * 0.3 || x > 2.95 || z > 3.2 || z < -1.36) return true; if (Math.hypot(me.x - DOCK.x, me.z - DOCK.z) < 0.4) return false; for (const [a, b, r] of BLOCKS) if (Math.hypot(x - a, z - b) < r * 0.94 + wide * 0.8) return true; for (const [x0, x1, z0, z1] of BOX_BLOCKS) if (Math.hypot(x - clamp(x, x0, x1), z - clamp(z, z0, z1)) < wide * 0.85) return true; if (box.here && Math.hypot(x - box.pos.x, z - box.pos.z) < box.spec.w * 0.56 + wide) return true; return !rider && cat.y < 0.3 && Math.hypot(x - cat.x, z - cat.z) < 0.34 + wide; };
         left -= dt; if (left < 0) me.home();
         let goal = 0.46;
         // He is lying in the way. Wait a while, politely, then give up on being polite.

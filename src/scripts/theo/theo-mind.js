@@ -6,6 +6,7 @@
  */
 import * as T from './three.js';
 import { BLOCKS, FLOOR, PERCH } from './room.js';
+import { CAT_R, collectObstacles, resolvePoint, steerDirection } from './nav.js';
 import { makeHabits } from './habits.js';
 import { DREAMS } from './dreams.js';
 import { NEEDS } from './needs.js';
@@ -39,15 +40,19 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
 
   // ---- getting about
   function step(x, z, o) {
-    const dx = x - cat.pos.x, dz = z - cat.pos.z, d = Math.hypot(dx, dz), turn = wrap(Math.atan2(dx, dz) - cat.yaw), T1 = o.run ? 8 : 4;
-    cat.yaw += clamp(turn * 6, -T1, T1) * dt;
-    const goal = (o.v ?? (o.run ? 3.6 : 1.1)) * (1 - 0.35 * needs.tired) * clamp(Math.cos(turn) * 1.15, 0.1, 1) * clamp(d / (o.run ? 0.6 : 0.3), 0.3, 1);
-    cat.speed = lerp(cat.speed, goal, ease(o.run ? 6 : 6, dt));
-    cat.pos.x += Math.sin(cat.yaw) * cat.speed * dt; cat.pos.z += Math.cos(cat.yaw) * cat.speed * dt;
-    const blocks = box.here && !o.toBox ? [...BLOCKS, [box.pos.x, box.pos.z, box.spec.w * 0.62]] : [...BLOCKS]; blocks.push([vacuum.x, vacuum.z, 0.2]);
-    for (const [bx, bz, r] of blocks) { const ex = cat.pos.x - bx, ez = cat.pos.z - bz, e = Math.hypot(ex, ez) || 1, R = r + 0.3; if (e < R && Math.hypot(x - bx, z - bz) > r) { const k = (R - e) * ease(12, dt); cat.pos.x += (ex / e) * k + (-ez / e) * k * 0.7; cat.pos.z += (ez / e) * k + (ex / e) * k * 0.7; } }
+    const obs = collectObstacles({ box, vacuum, ignoreBox: o.toBox, ignoreCrumb: o.toCrumb });
+    const dx = x - cat.pos.x, dz = z - cat.pos.z, d = Math.hypot(dx, dz);
+    const dir = steerDirection(cat.pos.x, cat.pos.z, x, z, CAT_R, obs);
+    const heading = dir.x || dir.z ? Math.atan2(dir.x, dir.z) : Math.atan2(dx, dz);
+    const turn = wrap(heading - cat.yaw), T1 = o.run ? 8.5 : 5;
+    cat.yaw += clamp(turn * 6.5, -T1, T1) * dt;
+    const goal = (o.v ?? (o.run ? 3.6 : 1.1)) * (1 - 0.35 * needs.tired) * clamp(Math.cos(turn) * 1.15, 0.12, 1) * clamp(d / (o.run ? 0.6 : 0.3), 0.3, 1);
+    cat.speed = lerp(cat.speed, goal, ease(6, dt));
+    const nx = cat.pos.x + Math.sin(cat.yaw) * cat.speed * dt, nz = cat.pos.z + Math.cos(cat.yaw) * cat.speed * dt;
+    const res = resolvePoint(nx, nz, CAT_R, obs, { x, z });
+    cat.pos.x = res.x; cat.pos.z = res.z;
     const f = Math.floor(cat.phase * 4); if (f !== cat.foot) { cat.foot = f; sound.play('step', o.run ? 1.6 : 0.5, 0.05); if (o.run && f === 0) sound.play('jingle', 0.6); }
-    return d;
+    return Math.hypot(x - cat.pos.x, z - cat.pos.z);
   }
   function* go(x, z, o = {}) {
     if (spot || inBox) yield* down(x, z);
@@ -58,7 +63,10 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
   function* face(yaw) { for (let s = 0; s < 2.4; s += dt) { const d = wrap(yaw - cat.yaw); if (Math.abs(d) < 0.05) break; cat.yaw += clamp(d * 5, -4.2, 4.2) * dt; cat.speed = 0.32; cat.run = false; yield; } cat.speed = 0; }
   /** Through the air. `h` is how far above the higher end he goes. */
   function* leap(x, y, z, h = 0.35, o = {}) {
-    if (box.here && !o.stay && !inBox && y === 0 && !air) { const r = box.spec.w * 0.5 + 0.5, ex = x - box.pos.x, ez = z - box.pos.z, e = Math.hypot(ex, ez) || 1; if (e < r) { x = box.pos.x + (ex / e) * r; z = box.pos.z + (ez / e) * r; } }
+    if (!o.stay && !inBox && y === 0 && !air) {
+      const res = resolvePoint(x, z, CAT_R + 0.04, collectObstacles({ box, vacuum, ignoreBox: o.toBox, ignoreCrumb: o.toCrumb }));
+      x = res.x; z = res.z;
+    }
     const a = cat.pos.clone(), b = V(x, y, z);
     air = true;
     if (!o.quick) { cat.set('crouch', 15); cat.face = { ...cat.face, pu: 0.9 }; yield 0.3; }
@@ -149,7 +157,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
   function* tail() { if (!spot) yield* go(rnd(-0.8, 1.2), rnd(0.9, 1.7)); cat.set('stand', 11); attention = null; cat.gaze = cat.tailTip; cat.face = { pu: 1 }; cat.limbs = { ts: 14, tw: 25, tp: 8, tc: 0 }; yield 0.9; talk('tail'); yield* hold(2.6, () => { cat.yaw += 6.4 * dt; cat.speed = 1.3; }); cat.speed = 0; cat.yaw = wrap(cat.yaw); cat.limbs = {}; cat.set('flop', 8); sound.play('thud', 0.7); cat.face = { pu: 0.9 }; yield* hold(1.4, (k, s) => { cat.tilt = Math.sin(s * 7) * 9 * (1 - k); }); cat.tilt = 0; attention = you; yield 2.2; }
   /** The monstera: a sniff, a wave, and one leaf that had it coming. */
   function* plant() {
-    yield* go(-1.98, -0.98); yield* face(facing(-3.0, -1.85)); cat.set('sit', 8); attention = null; const leaf = V(-2.45, 1.05, -1.3); cat.gaze = leaf; cat.face = { pu: 0.9, ef: 1 }; yield 0.8; talk('monstera', true);
+    yield* go(-2.02, -1.16); yield* face(facing(-3.0, -1.85)); cat.set('sit', 8); attention = null; const leaf = V(-2.45, 1.05, -1.3); cat.gaze = leaf; cat.face = { pu: 0.9, ef: 1 }; yield 0.8; talk('monstera', true);
     cat.limbs = { kz: 0.5, ky: 0.98 }; yield* hold(1.3, (k, s) => { cat.lean.set(0, Math.sin(s * 16) * 0.007, 0); }); cat.lean.set(0, 0, 0); cat.limbs = {}; yield 0.5;
     for (let i = 0; i < 3; i++) { reach(leaf, 'fr', i % 2 ? 0.1 : -0.05); yield 0.16; env.rustle(); sound.play('swish', 0.7); cat.limbs = {}; yield rnd(0.25, 0.7); }
     cat.face = { pu: 1 }; yield 1.2; cat.face = { ol: 0, or: 0, sm: 1 }; yield 1; cat.face = {}; attention = you; yield 1.8;
@@ -413,7 +421,18 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
         if (v > 0.9) { busyEyes = 0.6; engaged = 1; if (!env.rode) { env.rode = true; talk('ride', true); } } if (busyEyes > 0) { busyEyes -= dt; cat.face = { ...cat.face, pu: 1, er: 0.75, ol: 1, or: 1, to: 0 }; if (busyEyes <= 0) cat.face = {}; }
         cat.tilt = lerp(cat.tilt, clamp(box.vel.x * 5, -16, 16), ease(8, dt));
       }
-      cat.bulk = box.here && !inBox && !air ? [box.pos.x, box.pos.z, box.spec.w * 0.72, box.y + box.spec.h + 0.12] : null;
+      cat.bulk = null;
+      if (!inBox && !air && !spot) {
+        let best = 0.85;
+        if (box.here) {
+          const d = Math.hypot(cat.pos.x - box.pos.x, cat.pos.z - box.pos.z) - box.spec.w * 0.72;
+          if (d < best) { best = d; cat.bulk = [box.pos.x, box.pos.z, box.spec.w * 0.72, box.y + box.spec.h + 0.12]; }
+        }
+        for (const [bx, bz, r] of BLOCKS) {
+          const d = Math.hypot(cat.pos.x - bx, cat.pos.z - bz) - r;
+          if (d < best) { best = d; cat.bulk = [bx, bz, r + 0.1, 0.95]; }
+        }
+      }
       if (attention) cat.gaze = attention();
       if (typeof wait === 'number') { wait -= dt; if (wait > 0) return; wait = null; } else if (typeof wait === 'function') { if (!wait()) return; wait = null; }
       const r = now.gen.next(); if (r.done) { did[now.name] = t; ended(now); now = null; attention = null; } else wait = r.value ?? null;

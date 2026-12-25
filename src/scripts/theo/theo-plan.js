@@ -5,6 +5,9 @@
  * parts are doing at the time, so most of what he does this way nobody drew.
  */
 import * as T from './three.js';
+import { CRATE } from './room.js';
+import { DISH } from './dish.js';
+import { CAT_R, collectObstacles, resolvePoint } from './nav.js';
 import { POSES } from './theo-rig.js';
 import { clamp, ease, pick, rnd } from './util.js';
 
@@ -79,9 +82,10 @@ export function parse(text, a) {
 export function makeActor(h) {
   const { cat, box, mug, env, sound, cam } = h;
   const boxAt = () => V(box.pos.x, 0.4, box.pos.z);
-  const SEE = { ceiling: () => V(cat.pos.x - 1, 6, cat.pos.z - 1), clock: () => V(1.93, 3.42, -2.6), tail: () => cat.tailTip, human: () => cam.position, window: () => V(-0.6, 3, -14), plant: () => V(-2.5, 1.15, -1.35), lamp: () => V(3.72, 2.2, -2), mug: () => mug.group.position, chair: () => V(2.7, 0.9, -1), glow: () => env.glow, box: boxAt, bird: () => env.bird ?? V(2, 3, -4), corner: () => V(3.3, 0.6, 2.6), rug: () => V(0.15, 0, 0.95), table: () => V(-3, 1.1, 0), bowl: () => V(1.0, 0.12, -1.0), dish: () => V(2.38, 0.12, 1.12), player: () => V(-1.68, 0.72, -1.38), yarn: () => h.yarn?.pos ?? V(1.2, 0.16, 1.9), crumb: () => V(h.vacuum?.x ?? -0.86, 0.14, h.vacuum?.z ?? -1.36) };
-  const beside = (p, r) => { const x = cat.pos.x - p.x, z = cat.pos.z - p.z, a = Math.atan2(x, Math.max(z, 0.2)); return [clamp(p.x + Math.sin(a) * r, -2.0, 2.9), clamp(p.z + Math.cos(a) * r, -1, 2.8)]; };
-  const spots = { rug: () => [rnd(-0.6, 0.9), rnd(0.7, 1.5)], plant: () => [-1.98, -0.98], table: () => [-1.85, 0.25], chair: () => [1.55, 0.15], window: () => [-0.35, -0.98], corner: () => [2.5, 2.1], human: () => [clamp(cam.position.x * 0.8, -1.4, 1.4), 3.7], box: () => beside(box.pos, box.spec.w * 0.5 + 0.6), glow: () => beside(env.glow, 0.6), mug: () => beside(mug.group.position, 0.72), bowl: () => beside(V(1.0, 0, -1.0), 0.78), dish: () => beside(V(2.38, 0, 1.12), 0.76), player: () => [-0.95, -0.62], yarn: () => beside(h.yarn?.pos ?? V(1.2, 0, 1.9), 0.55), crumb: () => h.vacuum?.from ?? [-0.86, -0.41] };
+  const playerAt = () => V(CRATE.x + 0.1 * Math.cos(CRATE.ry), 0.72, CRATE.z - 0.1 * Math.sin(CRATE.ry));
+  const SEE = { ceiling: () => V(cat.pos.x - 1, 6, cat.pos.z - 1), clock: () => V(1.93, 3.42, -2.6), tail: () => cat.tailTip, human: () => cam.position, window: () => V(-0.6, 3, -14), plant: () => V(-2.5, 1.15, -1.35), lamp: () => V(3.72, 2.2, -2), mug: () => mug.group.position, chair: () => V(2.7, 0.9, -1), glow: () => env.glow, box: boxAt, bird: () => env.bird ?? V(2, 3, -4), corner: () => V(3.3, 0.6, 2.6), rug: () => V(0.15, 0, 0.95), table: () => V(-3, 1.1, 0), bowl: () => V(1.0, 0.12, -1.0), dish: () => V(DISH.x, 0.12, DISH.z), player: playerAt, yarn: () => h.yarn?.pos ?? V(1.2, 0.16, 1.9), crumb: () => V(h.vacuum?.x ?? -0.86, 0.14, h.vacuum?.z ?? -1.36) };
+  const beside = (p, r) => { const x = cat.pos.x - p.x, z = cat.pos.z - p.z, a = Math.atan2(x, Math.max(z, 0.2)); const q = resolvePoint(clamp(p.x + Math.sin(a) * r, -2.1, 3.2), clamp(p.z + Math.cos(a) * r, -1.2, 2.9), CAT_R, collectObstacles({ box, vacuum: h.vacuum })); return [q.x, q.z]; };
+  const spots = { rug: () => [rnd(-0.6, 0.9), rnd(0.7, 1.5)], plant: () => [-2.02, -1.16], table: () => [-1.85, 0.25], chair: () => [1.55, 0.15], window: () => [-0.25, -0.92], corner: () => [2.5, 2.1], human: () => [clamp(cam.position.x * 0.8, -1.4, 1.4), 3.7], box: () => beside(box.pos, box.spec.w * 0.5 + 0.6), glow: () => beside(env.glow, 0.6), mug: () => beside(mug.group.position, 0.72), bowl: () => beside(V(1.0, 0, -1.0), 0.78), dish: () => beside(V(DISH.x, 0, DISH.z), 0.78), player: () => [2.45, 0.35], yarn: () => beside(h.yarn?.pos ?? V(1.2, 0, 1.9), 0.55), crumb: () => h.vacuum?.from ?? [-0.86, -0.41] };
   let part = new Set(), body = 'sit', clock = 0, held = null, going = false;
 
   /** Everything his smaller parts are doing, laid over whatever the rest of him is up to. */
@@ -114,7 +118,7 @@ export function makeActor(h) {
   function* travel(x, z, b, near) {
     const o = { ...speed(b), near }; if (part.has('slowly') && !o.run) o.v = 0.5; if (part.has('quickly')) o.v = o.run ? 4 : 2;
     if (b.how === 'back up' && !h.spot() && !h.inBox()) { // Backwards: his face stays where it was.
-      yield* along(h.face(h.facing(2 * cat.pos.x - x, 2 * cat.pos.z - z))); cat.set('stand', 11); const d = V(x - cat.pos.x, 0, z - cat.pos.z), n = clamp(d.length(), 0, 2.2) / 0.75; d.normalize(); for (let s = 0; s < n; s += h.dt()) { cat.pos.x = clamp(cat.pos.x + d.x * 0.75 * h.dt(), -2, 2.9); cat.pos.z = clamp(cat.pos.z + d.z * 0.75 * h.dt(), -1, 4); cat.speed = 0.001; cat.phase = (cat.phase - h.dt() * 1.2 + 1) % 1; const w = Math.sin(cat.phase * 6.283) * 0.05; also(h.dt(), { flz: 0.29 + w * 2, fly: 0.07 + Math.max(0, w), frz: 0.29 - w * 2, fry: 0.07 + Math.max(0, -w), llz: -0.37 - w * 2, lrz: -0.37 + w * 2 }); yield; } cat.speed = 0; return;
+      yield* along(h.face(h.facing(2 * cat.pos.x - x, 2 * cat.pos.z - z))); cat.set('stand', 11); const d = V(x - cat.pos.x, 0, z - cat.pos.z), n = clamp(d.length(), 0, 2.2) / 0.75; d.normalize(); for (let s = 0; s < n; s += h.dt()) { const q = resolvePoint(cat.pos.x + d.x * 0.75 * h.dt(), cat.pos.z + d.z * 0.75 * h.dt(), CAT_R, collectObstacles({ box, vacuum: h.vacuum })); cat.pos.x = q.x; cat.pos.z = q.z; cat.speed = 0.001; cat.phase = (cat.phase - h.dt() * 1.2 + 1) % 1; const w = Math.sin(cat.phase * 6.283) * 0.05; also(h.dt(), { flz: 0.29 + w * 2, fly: 0.07 + Math.max(0, w), frz: 0.29 - w * 2, fry: 0.07 + Math.max(0, -w), llz: -0.37 - w * 2, lrz: -0.37 + w * 2 }); yield; } cat.speed = 0; return;
     }
     yield* along(h.go(x, z, o));
   }
@@ -133,8 +137,8 @@ export function makeActor(h) {
     if (n === 'box') p.set(box.pos.x, box.spec.h * 0.8, box.pos.z);
     if (n === 'human') p.set(cat.pos.x, 1.2, cat.pos.z + 1);
     if (n === 'bowl') p.set(1.0, 0.14, -1.0);
-    if (n === 'dish') p.set(2.38, 0.14, 1.12);
-    if (n === 'player') p.set(-1.68, 0.72, -1.38);
+    if (n === 'dish') p.set(DISH.x, 0.14, DISH.z);
+    if (n === 'player') p.copy(playerAt());
     if (n === 'yarn') p.copy(h.yarn ? h.yarn.pos : V(1.2, 0.16, 1.9));
     if (n === 'crumb') p.set(h.vacuum?.x ?? -0.86, 0.14, h.vacuum?.z ?? -1.36);
     return p;
@@ -184,7 +188,7 @@ export function makeActor(h) {
         if (b.look && b.look !== 'tail' && cat.pose !== 'sleep') { const p = SEE[b.look](), to = h.facing(p.x, p.z), off = Math.atan2(Math.sin(to - cat.yaw), Math.cos(to - cat.yaw)); if (Math.abs(off) > 1.1) yield* along(h.face(to - Math.sign(off) * 0.5)); }
         yield* hold(pace(b.look && !b.body && !b.mix ? 1.5 : 1.9));
       }
-      if (!h.spot() && !h.inBox()) { cat.pos.x = clamp(cat.pos.x, -2.3, 3.1); cat.pos.z = clamp(cat.pos.z, -1.3, 4.6); }
+      if (!h.spot() && !h.inBox()) { const q = resolvePoint(cat.pos.x, cat.pos.z, CAT_R, collectObstacles({ box, vacuum: h.vacuum })); cat.pos.x = q.x; cat.pos.z = q.z; }
       cat.speed = 0; if (part.has('spin')) { cat.yaw = Math.atan2(Math.sin(cat.yaw), Math.cos(cat.yaw)); if (!h.spot() && !h.inBox()) { part.delete('spin'); yield* along(h.face(h.facing(cam.position.x, cam.position.z) + rnd(-0.4, 0.4))); } }
     }
     on?.(beats.length); part = new Set(); cat.kick = cat.wiggle = cat.knead = cat.puff = 0; cat.tilt = 0; h.attend(() => cam.position); yield* hold(1.1); if (body === 'stand tall' || Array.isArray(body)) wear('sit', 8); yield 0.4;

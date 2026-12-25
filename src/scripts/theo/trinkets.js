@@ -1,7 +1,7 @@
 /** The shelves: figures you can pick up and turn over, and blind boxes to open for the rest. */
 import * as T from './three.js';
 import { canvas, texture } from './paint.js';
-import { ROOM } from './room.js';
+import { CRATE, ROOM } from './room.js';
 import { BOX, makeCartons } from './cartons.js';
 import { FIGURES, TALL } from './figures.js';
 import { clamp, ease, lerp, pick, rnd } from './util.js';
@@ -14,7 +14,7 @@ const SPOTS = {
   ledge: (i) => [2.5 + i * 0.345, 3.222, back + 0.17, -0.2],
   west: (i) => [-3.7, 1.32, -1.42 + i * 0.36, Math.PI / 2 - 0.35],
   table: (i) => [[-2.86, 0.98, 0.8, 0.5], [-2.72, 0.98, -0.42, 0.55]][i],
-  crate: () => [-2.05, 0.6, back + 1.46, 0.3],
+  crate: () => [CRATE.x - 0.27 * Math.cos(CRATE.ry) + 0.08 * Math.sin(CRATE.ry), 0.6, CRATE.z + 0.27 * Math.sin(CRATE.ry) + 0.08 * Math.cos(CRATE.ry), CRATE.ry + 0.12],
   chair: () => [3.3, 1.74, -1.5, -0.5],
   thread: () => [-0.98, 2.42, back + 0.3, 0.25],
   jungle: () => [-2.79, 0.462, -1.6, 0.35],

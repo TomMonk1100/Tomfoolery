@@ -16,7 +16,7 @@ out of the sitemap, the search and the road signs.
 | `theo-fur.js` | The coat: shells of hair that bend where a hand goes |
 | `theo-rig.js` | Poses as lists of numbers on springs, then walking, breathing and looking on top |
 | `sway.js` | His tail and ears lagging behind the rest of him, and swinging past |
-| `theo-mind.js` | What he does, as small scripts that can interrupt each other |
+| `theo-mind.js`, `nav.js` | What he does, as small scripts that can interrupt each other; floor steering and collision |
 | `brain.js`, `brain-file.js` | Asking the model and judging its answers; fetching it |
 | `theo-plan.js` | His body as a small language: the words, the grammar, and what acts a plan out |
 | `inside.js` | "See him think": his thoughts, needs and dream |

@@ -242,9 +242,9 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     update,
   };
 
-  const q = {}, tmp = V(), tmp2 = V(), eul = new T.Euler(), qa = Q(), qb = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0), qm = new T.Matrix4(), BACK = V(0, 0, -1);
+  const q = {}, tmp = V(), tmp2 = V(), prevDir = V(), eul = new T.Euler(), qa = Q(), qb = Q(), prevQ = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0), qm = new T.Matrix4(), BACK = V(0, 0, -1);
   const sway = makeSway(TAIL), bulkAt = V(), look = { w: 0, p: 0, vw: 0, vp: 0 };
-  let t = 0, nextBlink = 2, blinkT = -1, earT = 0, earSide = 0, lastHead = 0, bellSwing = 0, bellV = 0;
+  let t = 0, tailPhase = 0, nextBlink = 2, blinkT = -1, earT = 0, earSide = 0, lastHead = 0, bellSwing = 0, bellV = 0;
   const rot = (out, p, w, r) => out.setFromEuler(eul.set(-p * RAD, w * RAD, r * RAD, 'YXZ'));
   const put = (b, x, y, z) => b.position.set(x, y, z);
   /** Point a bone built hanging down from `from` to `to`, stretching to fit. */
@@ -349,17 +349,21 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     // Tail: one long lazy S.
     tmp.set(0, 0.1, -0.18).applyQuaternion(B.hips.quaternion).add(B.hips.position);
     const bulk = me.bulk; if (bulk) root.worldToLocal(bulkAt.set(bulk[0], 0, bulk[1]));
-    let lag = 0, p = q.tp, w = q.tw + (Math.abs(q.hw) > 90 ? q.hw : q.hw * 0.6);
+    tailPhase = (tailPhase + dt * q.ws * TAU * 0.5) % TAU;
+    const lowBob = 1 - smooth(24, 34, Math.abs(q.tp));
+    let lag = 0, p = q.tp, w = q.tw + q.hw * lerp(0.6, 1, smooth(60, 100, Math.abs(q.hw)));
+    prevDir.copy(BACK); prevQ.identity();
     for (let i = 0; i < TAIL; i++) {
       const b = B['t' + i], f = i / (TAIL - 1);
-      const wave = Math.sin(t * q.ws * TAU * 0.5 - i * 0.62) * q.wa * (0.35 + f);
-      p += q.tc + (Math.abs(q.tp) < 30 ? Math.sin(t * 1.1 - i * 0.7) * 1.5 : 0) + me.startle * 3 + sway.tail[i].p.x; lag += sway.tail[i].w.x; w += q.ts + wave;
+      const wave = Math.sin(tailPhase - i * 0.62) * q.wa * (0.35 + f);
+      p += q.tc + lowBob * Math.sin(t * 1.1 - i * 0.7) * 1.5 + me.startle * 3 + sway.tail[i].p.x; lag += sway.tail[i].w.x; w += q.ts + wave;
       // Held up, it leans. Held out, it trails.
       const cp = Math.cos(p * RAD), up = 1 - Math.abs(cp); w += sway.tail[i].w.x; tmp2.set(Math.sin(w * RAD) * cp + Math.sin(lag * RAD) * up, Math.sin(p * RAD), -Math.cos(w * RAD) * cp);
       const floor = 0.068; if (tmp.y + tmp2.y * TAIL_LEN < floor) { tmp2.y = (floor - tmp.y) / TAIL_LEN; const h = Math.hypot(tmp2.x, tmp2.z) || 1, r = Math.sqrt(Math.max(0.05, 1 - tmp2.y ** 2)); tmp2.x *= r / h; tmp2.z *= r / h; }
       if (bulk && tmp.y + root.position.y < bulk[3]) { const nx = tmp.x + tmp2.x * TAIL_LEN - bulkAt.x, nz = tmp.z + tmp2.z * TAIL_LEN - bulkAt.z, e = Math.hypot(nx, nz) || 1; if (e < bulk[2]) { tmp2.x += ((nx / e) * (bulk[2] - e)) / TAIL_LEN; tmp2.z += ((nz / e) * (bulk[2] - e)) / TAIL_LEN; } }
       tmp2.normalize();
-      b.position.copy(tmp); b.quaternion.setFromUnitVectors(BACK, tmp2); b.scale.setScalar(1 + me.puff * 0.7); b.scale.z = 1;
+      qa.setFromUnitVectors(prevDir, tmp2); prevQ.premultiply(qa); prevDir.copy(tmp2);
+      b.position.copy(tmp); b.quaternion.copy(prevQ); b.scale.setScalar(1 + me.puff * 0.7); b.scale.z = 1;
       tmp.addScaledVector(tmp2, TAIL_LEN);
     }
     me.tailTip.copy(tmp).applyMatrix4(root.matrixWorld);

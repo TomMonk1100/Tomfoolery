@@ -9,14 +9,27 @@ import { fuse } from './fuse.js';
 export const ROOM = { left: -3.9, right: 4.1, back: -2.7, top: 7.5 };
 /** Places he can jump up to: where he lands, how high, and where he jumps from. */
 export const PERCH = {
-  bench: { x: -0.35, z: -2.16, y: 0.84, from: [-0.35, -0.95], yaw: 0 },
+  bench: { x: -0.35, z: -2.16, y: 0.84, from: [-0.25, -0.92], yaw: 0 },
   chair: { x: 2.62, z: -1.02, y: 0.88, from: [1.6, 0.1], yaw: -0.6 },
   table: { x: -3.0, z: -0.24, y: 0.98, from: [-1.85, 0.25], yaw: 0.6 },
 };
 export const MUG_HOME = [-2.62, 0.98, 0.34];
-/** Where he may walk, and what is in the way: x, z, radius. */
+/** Where the record crate sits, beside the armchair on the right side of the room. */
+export const CRATE = { x: 3.45, z: 0.25, ry: -0.78 };
+/** Where he may walk, and what is in the way: circles [x, z, radius] and boxes [x0, x1, z0, z1]. */
 export const FLOOR = { x: [-2.2, 3.0], z: [-1.1, 2.5] };
-export const BLOCKS = [[2.75, -1.1, 1.05], [3.3, 0.9, 0.55], [-1.78, -1.36, 0.42], [1.0, -1.0, 0.2], [2.38, 1.12, 0.2]];
+export const BLOCKS = [
+  [2.75, -1.12, 0.96],
+  [CRATE.x, CRATE.z, 0.46],
+  [-3.0, -1.85, 0.42],
+  [1.0, -1.0, 0.3],
+  [2.68, 1.44, 0.28],
+  [3.72, -2.0, 0.26],
+];
+export const BOX_BLOCKS = [
+  [-3.82, -2.42, -0.98, 1.08],
+  [-2.3, 1.6, -2.75, -1.66],
+];
 
 export function softRamp() {
   const n = 64, a = new Uint8Array(n);
@@ -222,8 +235,8 @@ export function buildRoom(ramp, now) {
   const pot = (x, y, z, s, c, to) => { add(new T.LatheGeometry([[0, 0], [0.12, 0], [0.16, 0.2], [0.18, 0.21], [0.18, 0.26], [0.15, 0.26], [0.14, 0.22], [0, 0.22]].map(([a, b]) => new T.Vector2(a, b)), 26), mat(c), x, y, z, { s, to }); };
   const leafG = (() => { const q = new T.PlaneGeometry(0.16, 0.3, 4, 8), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const v = p.getY(i) / 0.3 + 0.5, u = p.getX(i) / 0.08; p.setXYZ(i, u * 0.09 * Math.sin(Math.PI * Math.min(1, v * 0.92 + 0.08)) ** 0.8, v * 0.3, Math.abs(u) * 0.025 - v * v * 0.08); } q.computeVertexNormals(); return q; })();
   const leafD = mat(0x6aa355, null, { side: T.DoubleSide }), leafE = mat(0x4a8a50, null, { side: T.DoubleSide });
-  // A trailing plant on a bracket of its own, round the corner.
-  const vine = new T.Group(); vine.position.set(right - 0.2, 2.75, -0.95); vine.rotation.y = -Math.PI / 2; g.add(vine); box(0.46, 0.045, 0.34, M.oak, 0, -0.022, 0, { to: vine }); box(0.05, 0.18, 0.2, M.oak, 0, -0.12, -0.06, { to: vine });
+  // A trailing plant on a bracket of its own, mounted on the right wall.
+  const vine = new T.Group(); vine.position.set(right + 0.66, 2.75, -1.95); vine.rotation.y = -Math.PI / 2; g.add(vine); box(0.46, 0.045, 0.34, M.oak, 0, -0.022, 0, { to: vine }); box(0.05, 0.18, 0.2, M.oak, 0, -0.12, -0.06, { to: vine });
   pot(0, 0, 0, 0.95, 0xd98a5a, vine); for (let i = 0; i < 34; i++) { const a = r() * TAU, k = i / 34, trail = i > 14; add(leafG, i % 2 ? leafD : leafE, (trail ? 0.12 + Math.sin(i * 2) * 0.09 : Math.cos(a) * 0.1), trail ? 0.205 - (k - 0.4) * 1.5 : 0.225 + r() * 0.08, 0.03 + (trail ? 0.12 + r() * 0.05 : Math.sin(a) * 0.09), { r: [trail ? 2.3 + r() * 0.5 : 0.9 * Math.sin(a), trail ? r() * 2 - 1 : a, trail ? r() - 0.5 : 0], s: 0.52 + r() * 0.2, to: vine }); }
 
   const clock = new T.Group(); clock.position.set(1.93, 3.42, back + 0.05); g.add(clock);
@@ -267,7 +280,7 @@ export function buildRoom(ramp, now) {
 
   // Somebody small who glows in the dark, somewhere different every day.
   const glow = new T.Group(); g.add(glow);
-  { const day = Math.floor(now.valueOf() / 86400000), spots = [[-0.55, 0.69, back + 0.95, 0.15], [-1.05, 0.69, back + 0.92, 0.3], [-2.95, 0.98, 0.86, 0.9], [1.45, 0, -1.3, -0.2], [3.35, 0, -0.1, -0.7]], s = spots[day % spots.length]; glow.position.set(s[0], s[1], s[2]); glow.rotation.y = s[3]; }
+  { const day = Math.floor(now.valueOf() / 86400000), spots = [[-0.55, 0.69, back + 0.95, 0.15], [-1.05, 0.69, back + 0.92, 0.3], [-2.95, 0.98, 0.86, 0.9], [1.45, 0, -1.3, -0.2], [3.65, 0, 1.02, -0.8]], s = spots[day % spots.length]; glow.position.set(s[0], s[1], s[2]); glow.rotation.y = s[3]; }
 
   // ---- outside
   const out = new T.Group(); g.add(out);
