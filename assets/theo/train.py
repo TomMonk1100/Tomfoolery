@@ -1,7 +1,7 @@
 """Teach a small open model (SmolLM2-135M-Instruct, Apache 2.0) to be Theo.
 
 usage: python train.py <model folder> <where to save it> [passes]
-He studies lines.txt, lines-2.txt, plans.txt and plans-2.txt. Every pass is saved
+He studies lines.txt, lines-2.txt, lines-3.txt, plans.txt, plans-2.txt and plans-3.txt. Every pass is saved
 beside the last, because the final one is not always the best (see watch.py).
 """
 import random, re, sys, time
@@ -12,7 +12,9 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 random.seed(7); torch.manual_seed(7)
 TIMES = ['morning', 'midday', 'afternoon', 'evening', 'night']
 MOODS = ['smug', 'sleepy', 'clingy', 'wild', 'offended', 'curious']
-SLOTS = {'mug': 'the coffee mug', 'box': 'the box', 'bird': 'the red bird', 'glow': 'the glowing man'}
+SLOTS = {'mug': 'the coffee mug', 'box': 'the box', 'bird': 'the red bird', 'glow': 'the glowing man', 'dream': 'learn to fly'}
+DREAMS_GOALS = ['learn to fly', 'become a chef', 'be the greatest creature trainer of all time', 'walk on the Moon', 'learn magic', 'be a rock star', 'be king', 'be a cowboy']
+BODY = ['theo is very sleepy', 'theo is very hungry', 'theo is very thirsty', 'theo has too much energy', 'theo missed the human', 'theo needs a wash', 'theo is bored', 'theo is a little scared']
 
 
 HERE = Path(__file__).parent
@@ -22,8 +24,11 @@ def lessons():
     """Everything he is taught, and the lines kept back to mark him with."""
     lines, wants, names, happened = read(HERE / 'lines.txt')
     more, want_more, _, _ = read(HERE / 'lines-2.txt')
-    kept = more[29::30]
-    return (lines + [x for i, x in enumerate(more) if i % 30 != 29], wants + want_more, names, happened), kept
+    more3, want_3, _, happened_3 = read(HERE / 'lines-3.txt')
+    kept = more[29::30] + more3[29::30]
+    happened = {**happened, **happened_3}
+    train_lines = lines + [x for i, x in enumerate(more) if i % 30 != 29] + [x for i, x in enumerate(more3) if i % 30 != 29]
+    return (train_lines, wants + want_more + want_3, names, happened), kept
 
 
 def read(path):
@@ -71,18 +76,26 @@ def schemes(*paths):
 
 
 def context(happened, names, only=None, skip=()):
-    """The same few words the page will write: when, how he feels, what he did, what things are called."""
+    """The same few words the page will write: when, how he feels, what things are called, what he did."""
     when = [w for w in only or [] if w in TIMES]; mood = [w for w in only or [] if w in MOODS]
     known = {k: random.choice(v) for k, v in names.items() if random.random() < 0.6}
-    fill = lambda s: re.sub(r'\{(\w+)\}', lambda m: known.get(m[1], SLOTS[m[1]]), s)
-    before = random.sample([v for k, v in happened.items() if k not in skip], random.choice([0, 1, 2, 2]))
+    dream_goal = random.choice(DREAMS_GOALS)
+    subs = {**known, 'dream': dream_goal}
+    fill = lambda s: re.sub(r'\{(\w+)\}', lambda m: subs.get(m[1], SLOTS[m[1]]), s)
+    if random.random() < 0.3:
+        body = [random.choice(BODY)]
+        before = random.sample([v for k, v in happened.items() if k not in skip], random.choice([0, 1]))
+    else:
+        body = []
+        before = random.sample([v for k, v in happened.items() if k not in skip], random.choice([0, 1, 2, 2]))
+    past = body + before
     top = f"{random.choice(when or TIMES)}. theo feels {random.choice(mood or MOODS)}."
-    if before:
-        top += ' before: ' + '; '.join(before) + '.'
     called = [f'{SLOTS[k]} is {n}' for k, n in known.items()]
     random.shuffle(called)
     if called:
         top += ' ' + ', '.join(called) + '.'
+    if past:
+        top += ' before: ' + '; '.join(past) + '.'
     return top, fill
 
 
@@ -95,7 +108,7 @@ def examples(data):
         top, fill = context(happened, names, moods, (act,))
         yield f'{fill(top)}\ntheo wants:', f' {act}. {fill(line)}'
     for _ in range(3):
-        for scheme in schemes(HERE / 'plans.txt', HERE / 'plans-2.txt'):
+        for scheme in schemes(HERE / 'plans.txt', HERE / 'plans-2.txt', HERE / 'plans-3.txt'):
             top, fill = context(happened, names)
             yield f"{fill(top)}\ntheo's idea:", ' ' + scheme
     for thing, list_ in names.items():
@@ -105,7 +118,10 @@ def examples(data):
 
 def main(base, out, passes=4, data=None, watch=None):
     """`watch(step, steps, loss, model, tok)` is called before every step, for looking over his shoulder."""
-    tok = AutoTokenizer.from_pretrained(base); model = AutoModelForCausalLM.from_pretrained(base, dtype=torch.float32)
+    dev = torch.device('cuda' if torch.cuda.is_available() else 'mps' if torch.backends.mps.is_available() else 'cpu')
+    use_bf16 = (dev.type == 'cuda' and torch.cuda.is_bf16_supported()) or dev.type == 'cpu'
+    dtype = torch.bfloat16 if use_bf16 else torch.float32
+    tok = AutoTokenizer.from_pretrained(base); model = AutoModelForCausalLM.from_pretrained(base, dtype=dtype).to(dev)
     data = data or lessons()[0]; model.train()
     size, all_, ends = 16, [], []
     for _ in range(passes):
@@ -116,7 +132,11 @@ def main(base, out, passes=4, data=None, watch=None):
             near = sorted(some[i:i + size * 8], key=lambda e: len(e[0]) + len(e[1])); few = [near[j:j + size] for j in range(0, len(near), size)]
             random.shuffle(few); all_ += few
         ends.append(len(all_))
-    opt = torch.optim.AdamW(model.parameters(), lr=1e-4, weight_decay=0.05, betas=(0.9, 0.98)); start = time.time()
+    # Keep fp32 master weights when training in bf16 so AdamW at lr=1e-4 avoids rounding stagnation.
+    params = list(model.parameters())
+    master = [p.detach().float().clone().requires_grad_(True) for p in params] if dtype != torch.float32 else params
+    opt = torch.optim.AdamW(master, lr=1e-4, weight_decay=0.05, betas=(0.9, 0.98)); start = time.time()
+    print(f'training on {dev} ({dtype}), {len(all_)} steps across {passes} passes', flush=True)
     for n, group in enumerate(all_):
         for g in opt.param_groups:
             g['lr'] = 1e-4 * min(1, (n + 1) / 15) * (1 - 0.95 * n / len(all_))
@@ -124,18 +144,27 @@ def main(base, out, passes=4, data=None, watch=None):
         ids = torch.zeros(len(group), long, dtype=torch.long); lab = torch.full_like(ids, -100)
         for k, (p, c) in enumerate(group):
             ids[k, :len(p) + len(c)] = torch.tensor(p + c); lab[k, len(p):len(p) + len(c)] = torch.tensor(c)
-        with torch.autocast('cpu', torch.bfloat16):
-            loss = model(input_ids=ids, labels=lab).loss
+        ids = ids.to(dev); lab = lab.to(dev)
+        loss = model(input_ids=ids, labels=lab).loss
         if watch:
             watch(n, len(all_), loss.item(), model, tok)
-        loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); opt.step(); opt.zero_grad()
+        loss.backward()
+        with torch.no_grad():
+            if master is not params:
+                for p, mp in zip(params, master):
+                    mp.grad = p.grad.float() if p.grad is not None else None
+            torch.nn.utils.clip_grad_norm_(master, 1.0)
+            opt.step(); opt.zero_grad(); model.zero_grad(set_to_none=True)
+            if master is not params:
+                for p, mp in zip(params, master):
+                    p.copy_(mp)
         if n + 1 in ends[:-1]:
             model.save_pretrained(f'{out}-pass{ends.index(n + 1) + 1}'); tok.save_pretrained(f'{out}-pass{ends.index(n + 1) + 1}')
         if n % 20 == 0 or n == len(all_) - 1:
             print(f'{n}/{len(all_)} loss {loss.item():.2f} {time.time() - start:.0f}s', flush=True)
     if watch:
         watch(len(all_), len(all_), None, model, tok)
-    model.eval(); model.to(torch.float16).save_pretrained(out); tok.save_pretrained(out)
+    model.eval(); model.to('cpu', torch.float16).save_pretrained(out); tok.save_pretrained(out)
 
 
 if __name__ == '__main__':

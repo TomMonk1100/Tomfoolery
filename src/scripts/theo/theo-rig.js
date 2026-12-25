@@ -198,6 +198,9 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
   const touches = []; let nextTouch = 0;
   for (let i = 0; i < TOUCHES; i++) touches.push({ life: 0 });
 
+  let maxShells = shells, lodDist = null;
+  const origShells = shells;
+
   const me = {
     root, bones: B, skin: mats.u, eyes,
     pos: V(0, 0, 0), yaw: 0, speed: 0, run: false, phase: 0,
@@ -213,7 +216,27 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     head: V(), chest: V(), hips: V(), nose: V(), tailTip: V(), bell: V(),
     set(pose, rate = 9) { me.pose = pose; me.rate = rate; goal = POSES[pose]; },
     /** Thinner fur, for a computer that is struggling. */
-    thin() { const n = Math.max(12, Math.round(shellGeo.instanceCount * 0.8)); shellGeo.instanceCount = mats.u.uShells.value = n; },
+    thin() {
+      const next = Math.max(12, Math.round(maxShells * 0.85));
+      if (next !== maxShells) { maxShells = next; lodDist = null; }
+      shellGeo.instanceCount = mats.u.uShells.value = Math.min(shellGeo.instanceCount, maxShells);
+    },
+    /** Restore fur shells up toward the initial quality when headroom returns. */
+    thicken() {
+      const next = Math.min(origShells, Math.max(maxShells + 2, Math.round(maxShells * 1.15)));
+      if (next !== maxShells) {
+        maxShells = next;
+        lodDist = null;
+        shellGeo.instanceCount = mats.u.uShells.value = maxShells;
+      }
+    },
+    /** Distance-based shell LOD with hysteresis to avoid flickering on small camera drift. */
+    lod(camDist) {
+      if (lodDist !== null && Math.abs(camDist - lodDist) < 0.25) return;
+      lodDist = camDist;
+      const minShells = Math.max(11, Math.round(maxShells * 0.62));
+      shellGeo.instanceCount = mats.u.uShells.value = Math.round(lerp(maxShells, minShells, smooth(4.2, 7.8, camDist)));
+    },
     snap() { Object.assign(at, goal, me.face); for (const k of KEYS) vel[k] = 0; sway.still(); },
     touch(p, d, w) { const i = nextTouch++ % TOUCHES; touches[i].life = w; mats.u.uTouch.value[i].set(p.x, p.y, p.z, w); mats.u.uPush.value[i].copy(d); },
     update,

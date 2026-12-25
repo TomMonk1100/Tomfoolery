@@ -9,19 +9,48 @@ import compat from '@wllama/wllama-compat/wasm/wllama.wasm?url';
 export { Wllama } from '@wllama/wllama';
 export const WASM = new URL(wasm, location.href).href, COMPAT = new URL(compat, location.href).href;
 export const BRAIN = 'brain-2', SIZE = '145 MB';
-const PARTS = [0, 1, 2, 3].map((i) => `/theo/${BRAIN}/theo.gguf.${i}.bin`), BYTES = 144810624;
+const PART_SIZE = 40_000_000, PARTS = [0, 1, 2, 3].map((i) => `/theo/${BRAIN}/theo.gguf.${i}.bin`), BYTES = 144810624;
+const CACHE = 'theo-brain-v1', KEY = `/theo/${BRAIN}/theo.gguf.full`;
 
 /** `progress` hears 0 to 1. */
 export async function fetchBrain(progress) {
+  let cache = null;
+  if ('caches' in globalThis) {
+    try {
+      cache = await caches.open(CACHE);
+      for (const req of await cache.keys()) if (!req.url.includes(`/${BRAIN}/`)) await cache.delete(req);
+      const hit = await cache.match(KEY);
+      if (hit) {
+        const blob = await hit.blob();
+        if (blob.size === BYTES) { progress?.(1); return blob; }
+        await cache.delete(KEY);
+      }
+    } catch { cache = null; }
+  }
+  const buf = new Uint8Array(BYTES);
   let got = 0;
-  const part = async (url) => {
+  const part = async (url, offset) => {
     const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`);
-    const bits = [], read = r.body.getReader(); let mine = 0;
-    for (;;) { const { done, value } = await read.read().catch((e) => { got -= mine; throw e; }); if (done) return new Blob(bits); bits.push(value); got += value.length; mine += value.length; progress?.(Math.min(1, got / BYTES)); }
+    const read = r.body.getReader(); let mine = 0;
+    for (;;) {
+      const { done, value } = await read.read().catch((e) => { got -= mine; throw e; });
+      if (done) return mine;
+      if (offset + mine + value.length > BYTES) { got -= mine; throw new Error(`${url}: too many bytes`); }
+      buf.set(value, offset + mine);
+      mine += value.length;
+      got += value.length;
+      progress?.(Math.min(1, got / BYTES));
+    }
   };
   // One dropped connection should not cost him the other parts.
-  const stubborn = async (url) => { for (let go = 0; ; go++) { try { return await part(url); } catch (e) { if (go > 1) throw e; await new Promise((r) => { setTimeout(r, 800); }); } } };
-  const parts = await Promise.all(PARTS.map(stubborn)), whole = new Blob(parts);
-  if (whole.size !== BYTES) throw new Error(`his brain came out ${whole.size} bytes`);
+  const stubborn = async (url, offset) => { for (let go = 0; ; go++) { try { return await part(url, offset); } catch (e) { if (go > 1) throw e; await new Promise((r) => { setTimeout(r, 800); }); } } };
+  const sizes = await Promise.all(PARTS.map((url, idx) => stubborn(url, idx * PART_SIZE)));
+  const total = sizes.reduce((a, b) => a + b, 0);
+  if (total !== BYTES) throw new Error(`his brain came out ${total} bytes`);
+  const whole = new Blob([buf]);
+  if (cache) {
+    try { await cache.put(KEY, new Response(whole, { headers: { 'Content-Type': 'application/octet-stream' } })); }
+    catch { /* private browsing or quota */ }
+  }
   return whole;
 }

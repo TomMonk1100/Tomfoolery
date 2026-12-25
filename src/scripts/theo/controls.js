@@ -8,13 +8,54 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 
-/** The two panels at the top right. One at a time, and anywhere else closes them. */
-export function makePanels() {
-  const pairs = [['sound-open', 'sound-pop'], ['brain-open', 'brain-pop']].map(([b, p]) => [$(b), $(p)]);
-  const shut = (focus) => { let any = false; for (const [b, p] of pairs) if (!p.hidden) { p.hidden = true; b.setAttribute('aria-expanded', 'false'); any = true; if (focus) b.focus(); } return any; };
-  for (const [b, p] of pairs) b.addEventListener('click', () => { const open = p.hidden; shut(); p.hidden = !open; b.setAttribute('aria-expanded', open); });
-  addEventListener('pointerdown', (e) => { if (!pairs.some(([b, p]) => b.contains(e.target) || p.contains(e.target))) shut(); }, true);
-  return { shut };
+/** The popovers around the room. One at a time, and anywhere else closes them. */
+export function makePanels(extraPairs = [], onOpen = {}) {
+  const pairs = [['sound-open', 'sound-pop'], ['brain-open', 'brain-pop'], ...extraPairs]
+    .map(([b, p]) => [$(b), $(p)])
+    .filter(([b, p]) => b && p);
+  const shut = (focus) => {
+    let any = false;
+    for (const [b, p] of pairs) {
+      if (!p.hidden) {
+        p.hidden = true;
+        b.setAttribute('aria-expanded', 'false');
+        any = true;
+        if (focus && !b.hidden) b.focus();
+      }
+    }
+    return any;
+  };
+  const open = (popId) => {
+    const pair = pairs.find(([, p]) => p.id === popId);
+    if (!pair) return;
+    const [b, p] = pair;
+    shut();
+    onOpen[p.id]?.();
+    p.hidden = false;
+    b.setAttribute('aria-expanded', 'true');
+  };
+  const close = (popId) => {
+    const pair = pairs.find(([, p]) => p.id === popId);
+    if (!pair) return;
+    const [b, p] = pair;
+    p.hidden = true;
+    b.setAttribute('aria-expanded', 'false');
+  };
+  for (const [b, p] of pairs) {
+    b.addEventListener('click', () => {
+      const shouldOpen = p.hidden;
+      shut();
+      if (shouldOpen) {
+        onOpen[p.id]?.();
+        p.hidden = false;
+        b.setAttribute('aria-expanded', 'true');
+      }
+    });
+  }
+  addEventListener('pointerdown', (e) => {
+    if (!pairs.some(([b, p]) => b.contains(e.target) || p.contains(e.target))) shut();
+  }, true);
+  return { shut, open, close };
 }
 
 /** Music, room and Theo. `heard` is told after each change, so there is something to judge it by. */

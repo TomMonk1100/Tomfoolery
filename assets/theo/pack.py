@@ -1,9 +1,9 @@
-"""Turn the trained model into one 8-bit file the page can run, cut into parts.
+"""Turn the trained model into one quantized file the page can run, cut into parts.
 GitHub refuses files over 100 MB, so no part is bigger than 40 MB. Joined end to end they are an ordinary GGUF.
 
-usage: python pack.py <trained folder> <any SmolLM2-135M .gguf, for its settings> <folder for the parts>
+usage: python pack.py <trained folder> <any SmolLM2-135M .gguf, for its settings> <folder for the parts> [quant]
 """
-import sys
+import hashlib, sys
 from pathlib import Path
 import numpy as np
 import torch
@@ -14,7 +14,8 @@ NAMES = {'self_attn.q_proj': 'attn_q', 'self_attn.k_proj': 'attn_k', 'self_attn.
          'mlp.up_proj': 'ffn_up', 'mlp.down_proj': 'ffn_down', 'input_layernorm': 'attn_norm', 'post_attention_layernorm': 'ffn_norm'}
 
 
-def main(trained, base, out):
+def main(trained, base, out, quant_name='Q8_0'):
+    quant_type = getattr(Q, quant_name)
     w = {k: v.float() for k, v in load_file(Path(trained) / 'model.safetensors').items()}; r = GGUFReader(base); out = Path(out); out.mkdir(parents=True, exist_ok=True)
     whole = out / 'theo.gguf'; g = GGUFWriter(whole, 'llama')
     heads = int(r.fields['llama.attention.head_count'].contents()); kv = int(r.fields['llama.attention.head_count_kv'].contents())
@@ -34,14 +35,20 @@ def main(trained, base, out):
             if short == 'attn_q': x = turn(x, heads)
             if short == 'attn_k': x = turn(x, kv)
         a = x.numpy().astype(np.float32); assert list(a.shape) == list(reversed([int(d) for d in t.shape])), t.name
-        if a.ndim == 1: g.add_tensor(t.name, a)
-        else: g.add_tensor(t.name, quants.quantize(a, Q.Q8_0), raw_dtype=Q.Q8_0)
+        if a.ndim == 1:
+            g.add_tensor(t.name, a)
+        else:
+            q = Q.Q8_0 if t.name == 'token_embd.weight' else quant_type
+            g.add_tensor(t.name, quants.quantize(a, q), raw_dtype=q)
     g.write_header_to_file(); g.write_kv_data_to_file(); g.write_tensors_to_file(); g.close()
     all_ = whole.read_bytes(); whole.unlink(); size = 40_000_000; parts = range(0, len(all_), size)
+    part_sizes = []
     for i, at in enumerate(parts):
-        (out / f'theo.gguf.{i}.bin').write_bytes(all_[at:at + size])
-    print(len(all_), 'bytes in', len(parts), 'parts')
+        chunk = all_[at:at + size]
+        (out / f'theo.gguf.{i}.bin').write_bytes(chunk)
+        part_sizes.append(len(chunk))
+    print(len(all_), 'bytes in', len(parts), 'parts', part_sizes, 'sha256:', hashlib.sha256(all_).hexdigest())
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:5])

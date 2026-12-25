@@ -34,7 +34,7 @@ export function makeTrinkets(room, sound, vinyl) {
     room.cyl(0.27, 0.27, 0.035, clear, 0, 0.0175, 0, { to: body, cast: false, seg: 48 }); room.box(0.3, 0.04, 0.09, clear, 0, 0.052, 0, { to: body, cast: false, rad: 0.012 });
     loader.load(f.drawing, (img) => {
       const pad = 26, k = 440 / Math.max(img.width, img.height), w = img.width * k, h = img.height * k, [art, x] = canvas(w + pad * 2, h + pad * 2), [cut, y] = canvas(art.width, art.height); x.drawImage(img, pad, pad, w, h);
-      for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; y.drawImage(img, pad + Math.cos(a) * 17, pad + Math.sin(a) * 17, w, h); } y.drawImage(img, pad, pad, w, h); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff'; y.fillRect(0, 0, art.width, art.height);
+      for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; y.drawImage(img, pad + Math.cos(a) * 17, pad + Math.sin(a) * 17, w, h); } y.drawImage(img, pad, pad, w, h); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff'; y.fillRect(0, 0, art.width, art.height);
       const tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, high = 0.93, wide = (high * art.width) / art.height, geo = new T.PlaneGeometry(wide, high), sheet = tex(cut), print = tex(art); f.w = wide;
       const glassy = new T.MeshPhysicalMaterial({ map: sheet, alphaTest: 0.5, transparent: true, opacity: 0.62, roughness: 0.05, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.8, side: T.DoubleSide, color: 0xe4f3f8 }), edge = new T.MeshBasicMaterial({ map: sheet, alphaTest: 0.5, transparent: true, opacity: 0.2, color: 0xbfe3ee, side: T.DoubleSide, depthWrite: false });
       for (let i = 1; i < 6; i++) room.add(geo, edge, 0, 0.5, -0.02 + i * 0.0066, { to: body, cast: false, take: false }); room.add(geo, glassy, 0, 0.5, -0.021, { to: body, cast: false });
@@ -44,7 +44,7 @@ export function makeTrinkets(room, sound, vinyl) {
   function build(f) {
     const o = new T.Group(), body = new T.Group(); o.add(body); f.tall ??= TALL; f.h = 1; f.w = 0.8; g.add(o); f.home = SPOTS[f.at[0]](f.at[1]); f.o = o; f.body = body; f.hop = 0; f.state = 'home'; body.scale.setScalar(f.tall);
     if (f.at[0] === 'thread') { f.thread = room.cyl(0.003, 0.003, 1, room.mat(0xe9dcc0), 0, f.tall * 0.62 + 0.5, 0.0, { to: o, cast: false }); }
-    if (f.drawing) stand(f, body); else if (!sealed(f)) plain(f);
+    if (f.drawing) stand(f, body);
     return f;
   }
   /** The one that stands on the shelf. Whoever is still in a box is fetched while it is being opened. */
@@ -58,6 +58,7 @@ export function makeTrinkets(room, sound, vinyl) {
   const figs = FIGURES.map(build), byId = Object.fromEntries(figs.map((f) => [f.id, f]));
   const settle = (f) => { f.state = 'home'; f.o.position.set(...f.home); f.o.rotation.set(0, f.home[3], 0); f.o.scale.setScalar(1); f.o.visible = true; };
   for (const f of figs) { settle(f); if (sealed(f)) { f.state = 'boxed'; f.o.visible = false; } }
+  requestAnimationFrame(() => figs.filter((f) => !f.drawing && !sealed(f)).forEach((f, i) => setTimeout(() => plain(f), i * 18)));
 
   // ---- blind boxes, stacked on the window seat
   const left = () => figs.filter((f) => f.state === 'boxed'), pile = [];
@@ -87,8 +88,8 @@ export function makeTrinkets(room, sound, vinyl) {
     },
     /** Held already? Then does the ray touch that. */
     onHeld(ray, cam) { if (!held && !opening) return false; const r = reach(cam); return ray.distanceSqToPoint(r.at) < (r.size * 0.62) ** 2; },
-    take(f) { me.back(); closer(f); held = f; f.state = 'held'; f.k = 0; f.from = f.o.position.clone(); f.fromQ = f.o.quaternion.clone(); turn = 0; tilt = 0; spin = 1.6; idle = 0; sound.play('pick'); return f; },
-    back() { if (opening) finish(); if (!held) return; const f = held; held = null; f.state = 'going'; f.k = 0; f.from = f.o.position.clone(); f.fromQ = f.o.quaternion.clone(); f.fromS = f.o.scale.x; sound.play('swish', 0.7); },
+    take(f) { me.back(); if (!f.lo && !f.drawing) plain(f); closer(f); held = f; if (f.state === 'down') f.wasDown = true; f.state = 'held'; f.k = 0; f.from = f.o.position.clone(); f.fromQ = f.o.quaternion.clone(); turn = 0; tilt = 0; spin = 1.6; idle = 0; sound.play('pick'); return f; },
+    back() { if (opening) finish(); if (!held) return; const f = held; held = null; f.state = 'going'; f.k = 0; f.from = f.o.position.clone(); f.fromQ = f.o.quaternion.clone(); f.fromS = f.o.scale.x; sound.play('swish', 0.7); if (f.wasDown) { f.wasDown = false; me.onPutBack?.(f); } },
     turn(dx, dy) { turn += dx; tilt = clamp(tilt + dy, -0.7, 0.7); spin = clamp(dx * 40, -6, 6); idle = 0; },
     /** Open that box, or whichever is next. The gold one is never first. */
     open(b) {
@@ -103,7 +104,7 @@ export function makeTrinkets(room, sound, vinyl) {
     /** Everybody jumps, not quite together. */
     cheer() { for (const f of figs) if (f.state === 'home') f.hop = 0.75 + Math.random() * 0.6; },
     sill: () => figs.filter((f) => f.at[0] === 'sill' && f.state === 'home'), downed: () => figs.filter((f) => f.state === 'down'),
-    onOpen: null, byId, pile,
+    onOpen: null, onPutBack: null, byId, pile,
     update,
   };
   function finish() { const { f, b } = opening; opening = null; if (!open.includes(f.id)) { open.push(f.id); save(); } b.o.visible = false; f.o.visible = true; f.state = 'held'; held = f; }

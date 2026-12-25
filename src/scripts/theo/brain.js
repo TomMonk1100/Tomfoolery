@@ -26,6 +26,9 @@ export const HAPPENED = {
   vacuum: 'a robot vacuum is driving around the room', rideon: 'theo is riding on top of the robot vacuum', moth: 'theo is watching a moth fly around the lamp',
   eat: 'theo is eating his dinner', nofood: 'theo\'s food bowl is empty', dinner: 'the human filled theo\'s food bowl', tired: 'theo is very sleepy and needs a nap', spent: 'theo is too sleepy to play with the toy string', high: 'theo is hiding on top of the chair',
   drink: 'theo is drinking water from his bowl', empty: 'theo\'s water bowl is empty', refill: 'the human filled theo\'s water bowl',
+  focus: 'the human started a timer to get some work done', breaktime: 'the work timer finished and it is time for a break',
+  impostor: 'the human is holding a tiny figure that looks suspiciously like another cat', mini: 'the human is holding a tiny figure of theo',
+  snoopy: 'the human is holding a cutout drawing of a little white dog', tidy: 'the human picked a tiny figure up off the floor and put it back',
 };
 const PLAIN = { dream: 'fly', mug: 'the coffee mug', box: 'the box', bird: 'the red bird', glow: 'the glowing man' };
 const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*|suicid\w*|murder\w*|nazi\w*|gun|guns|blood\w*|die|kill\w*|christmas|santa)\b/i;
@@ -34,7 +37,7 @@ const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*
  * `dull(idea)` says whether the human has already turned an idea down.
  * `tell(what, about)` hears every step of his thinking, for inside.js to show.
  */
-export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
+export function makeBrain({ dull = () => false, tell = () => {}, observing = () => true } = {}) {
   let llm = null, state = 'off', turn = Promise.resolve(), queue = 0, wish = null, wishing = false;
   const settle = (w) => { wish = w ?? null; tell('wish', wish); };
   const ready = new Map(), said = [], before = [], held = new Set();
@@ -43,7 +46,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
 
   function top(now, skip) {
     const body = now.body ?? [], past = [...body, ...before.filter((k) => k !== skip).slice(body.length ? -1 : -2).map((k) => HAPPENED[k])], called = Object.entries(names).filter(([k]) => k !== 'dream').map(([k, n]) => `${PLAIN[k]} is ${n}`);
-    return fill(`${now.time}. theo feels ${now.mood}.${past.length ? ` before: ${past.join('; ')}.` : ''}${called.length ? ` ${called.join(', ')}.` : ''}`);
+    return fill(`${now.time}. theo feels ${now.mood}.${called.length ? ` ${called.join(', ')}.` : ''}${past.length ? ` before: ${past.join('; ')}.` : ''}`);
   }
   let count = 0;
   /** One answer at a time, and never a long line of them, unless somebody asked him to his face. */
@@ -54,11 +57,22 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
       let id;
       try {
         if (!llm) return null;
-        id = ++count; const sure = []; let text = '', done = false; tell('ask', { id, kind, prompt, limit });
-        for await (const bit of await llm.createCompletion({ prompt, max_tokens: 26, temperature: heat, top_p: 0.92, stop: ['\n'], logprobs: 4, cache_prompt: true, stream: true, ...more })) {
-          const c = bit.choices?.[0]; if (!c) continue; text += c.text ?? ''; done ||= c.finish_reason === 'stop';
-          for (const x of c.logprobs?.content ?? []) { sure.push(x.logprob); tell('word', { id, text: x.token, p: Math.exp(x.logprob), also: (x.top_logprobs ?? []).filter((o) => o.token !== x.token).map((o) => [o.token, Math.exp(o.logprob)]) }); }
-        }
+        id = ++count; const sure = [], watch = observing(); let text = '', done = false; tell('ask', { id, kind, prompt, limit });
+        const res = await llm.createCompletion({ prompt, max_tokens: 26, temperature: heat, top_p: 0.92, stop: ['\n'], logprobs: watch ? 4 : 1, cache_prompt: true, stream: watch, ...more });
+        const eat = (bit) => {
+          const c = bit?.choices?.[0]; if (!c) return;
+          text += c.text ?? '';
+          done ||= c.finish_reason === 'stop';
+          for (const x of c.logprobs?.content ?? []) {
+            sure.push(x.logprob);
+            if (watch) tell('word', { id, text: x.token, p: Math.exp(x.logprob), also: (x.top_logprobs ?? []).filter((o) => o.token !== x.token).map((o) => [o.token, Math.exp(o.logprob)]) });
+          }
+          if (!c.logprobs?.content && Array.isArray(c.logprobs?.token_logprobs)) {
+            for (const lp of c.logprobs.token_logprobs) if (Number.isFinite(lp)) sure.push(lp);
+          }
+        };
+        if (res && typeof res[Symbol.asyncIterator] === 'function') { for await (const bit of res) eat(bit); }
+        else eat(res);
         return { id, text: text.trim(), done, sure: sure.length ? sure.reduce((a, b) => a + b, 0) / sure.length : 0 };
       } catch (e) { console.warn('Theo lost his train of thought', e); if (id) tell('judge', { id, why: 'he lost his train of thought' }); return null; } finally { queue--; }
     }));
@@ -73,7 +87,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
     if (RUDE.test(s)) return 'not a nice word';
     if (w.some((x, i) => i > 2 && x === w[i - 1] && x === w[i - 2] && x === w[i - 3])) return 'he got stuck on one word';
     // A name he has not given to anything is a slip of the mind.
-    const known = Object.values(names).join(' ').split(' ');
+    const known = ['Crumb', ...Object.values(names).join(' ').split(' ')];
     if (s !== s.toUpperCase() && (s.match(/\b[A-Z][a-z]+/g) ?? []).some((n) => !known.includes(n))) return 'he named somebody who isn’t here';
     return said.includes(s) || held.has(s) ? 'he has said it already' : '';
   }
@@ -101,7 +115,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
       try {
         const file = await fetchBrain(progress); llm = new Wllama({ default: WASM }, { suppressNativeLog: true, allowOffline: true }); llm.setCompat({ wasm: COMPAT });
         // The graphics card is busy drawing him.
-        await llm.loadModel([file], { n_ctx: 512, n_gpu_layers: 0, n_parallel: 1 });
+        await llm.loadModel([file], { n_ctx: 256, n_gpu_layers: 0, n_parallel: 1, n_threads: globalThis.crossOriginIsolated ? Math.min(4, globalThis.navigator?.hardwareConcurrency || 2) : 1 });
         state = 'on'; return true;
       } catch (e) { console.warn('Theo stays simple', e); state = 'off'; llm = null; return false; }
     },
@@ -133,7 +147,7 @@ export function makeBrain({ dull = () => false, tell = () => {} } = {}) {
      */
     async scheme(now, can, asked = false) {
       for (let i = 0; i < 3 && state === 'on'; i++) {
-        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked, kind: 'idea', limit: [asked && 'You asked for this one.', can.title && 'It has to be practice for his dream.', can.feels === 'tired' && 'He’s too tired to run or jump, so he can’t pick those.', can.feels === 'wild' && 'He’s too wound up to pick anything restful.'].filter(Boolean).join(' ') }), [idea, plan] = a?.text.split(' | ') ?? [];
+        const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked, kind: 'idea', limit: [asked && 'You asked for this one.', can.title && 'It has to be practice for his dream.', can.focus && `It has to involve the ${can.focus}.`, can.feels === 'tired' && 'He’s too tired to run or jump, so he can’t pick those.', can.feels === 'wild' && 'He’s too wound up to pick anything restful.'].filter(Boolean).join(' ') }), [idea, plan] = a?.text.split(' | ') ?? [];
         if (!a) continue; const beats = plan && parse(plan, can); if (!beats) { tell('judge', { id: a.id, why: 'he never finished the plan' }); continue; }
         if (dull(idea)) { tell('judge', { id: a.id, why: 'you called that one a bad idea' }); continue; } if (fit({ id: a.id, text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now, lesson: false };
       }

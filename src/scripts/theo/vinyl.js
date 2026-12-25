@@ -69,7 +69,7 @@ export function makeVinyl(gl) {
     async load(id, level) {
       const { scene } = await loader.loadAsync(`/theo/figures/${id}-${level}.glb`), g = new T.Group(), meshes = []; scene.updateMatrixWorld(true);
       scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
-      for (const o of meshes) { const name = o.material.name; o.material = stuff(name, name === 'face' ? id : null); o.castShadow = level === 'lo'; o.receiveShadow = level === 'lo'; g.add(o); } return g;
+      for (const o of meshes) { const name = o.material.name; o.material = stuff(name, name === 'face' ? id : null); o.castShadow = false; o.receiveShadow = level === 'lo'; g.add(o); } return g;
     },
     /** Dimmer after dark, so nothing on the shelf looks lit by a studio that is not there. */
     light(L, k) { glow.value = L.night; dim.value = k; },

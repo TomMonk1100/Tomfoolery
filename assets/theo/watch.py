@@ -33,14 +33,16 @@ def main(base, out, log, passes=6):
         if not looks(n, all_):
             return
         dice = random.getstate(), torch.get_rng_state(); model.eval(); says = []
-        with torch.no_grad(), torch.autocast('cpu', torch.bfloat16):
+        dev = next(model.parameters()).device
+        with torch.no_grad():
             for key, _, prompt, most in ASK:
-                torch.manual_seed(4); x = tok(prompt, return_tensors='pt')
+                torch.manual_seed(4); x = {k: v.to(dev) for k, v in tok(prompt, return_tensors='pt').items()}
                 y = model.generate(**x, do_sample=True, temperature=0.8, top_p=0.92, max_new_tokens=most, eos_token_id=tok('\n').input_ids[0], pad_token_id=tok.eos_token_id)
-                says.append(tok.decode(y[0, x.input_ids.shape[1]:], skip_special_tokens=True).strip()[:400])
+                says.append(tok.decode(y[0, x['input_ids'].shape[1]:], skip_special_tokens=True).strip()[:400])
             total = count = 0
             for p, c in test:
-                a, b = tok(p).input_ids, tok(c).input_ids; ids = torch.tensor([a + b]); lab = torch.tensor([[-100] * len(a) + b])
+                a, b = tok(p).input_ids, tok(c).input_ids
+                ids = torch.tensor([a + b], device=dev); lab = torch.tensor([[-100] * len(a) + b], device=dev)
                 total += model(input_ids=ids, labels=lab).loss.item() * len(b); count += len(b)
         model.train(); random.setstate(dice[0]); torch.set_rng_state(dice[1])
         story['looks'].append({'step': n, 'at': round(time.time() - story['started']), 'test': round(total / count, 3), 'says': says})

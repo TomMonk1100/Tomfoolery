@@ -58,6 +58,13 @@ It comes from the same Open-Meteo client as the Sky Window, and the credit in
 the sound panel has to stay. The camera is in the top corner, and the last three
 prints hang from the lights (`theo-photos` in the visitor's browser).
 
+Tapping the wall clock opens `#clock-pop` with a quiet 25-minute wall-clock work
+timer (`#focus-pill` in `#top`, a gold target hand `focusHand` on the clock) and
+a button to turn the light. While it runs, Theo skips knocking the mug off the
+table and keeps calm company, then knocks on the glass when time is up. Picking
+up a figure triggers a reaction tailored to it (`gold`, `impostor`, `mini`,
+`snoopy`), and putting a knocked-down figure back triggers `tidy`.
+
 ## What he needs
 
 Tom asked for hidden values that shape what he does, brain or no brain. Nothing
@@ -84,12 +91,18 @@ past 0.72 a need goes first nine times in ten.
 
 ## What he wants to be
 
-A dream a day (`DREAMS`), by the date in Breckenridge, so everybody gets the same one
-until some have come true. Each has four clues. He finds them in his own lessons, by accident
-while doing something else, in a plan his brain made up, or because of a tap in
-the room. All four, and he gets the hat and its trick for the day. If he is
-interrupted before that, or the page is closed, he does it as soon as he is free. A tap on his bell goes
-through the hats he has earned (`theo-dreams`). Nothing tells visitors that.
+A dream starts from the date in Breckenridge (`skyDate()`), so everybody sees the
+same first one that day. Each has four clues. He finds them in his own lessons,
+by accident while doing something else, in a plan his brain made up, or because
+of a tap in the room. All four, and he gets the hat and its trick. If he is
+interrupted before that, or the page is closed, he does it as soon as he is free.
+About 80 seconds after a win, or whenever you press "Dream of something else" in
+the Dream tab, `another()` moves him on to a different dream on the same day.
+
+A yellow note on the side table (`notePad` in `room.js`) shows today's dream and
+clue progress. A tap on his bell goes through the hats he has earned
+(`theo-dreams`), the Dream tab shows earned-hat chips and a trick button, and
+tapping his hat directly triggers its trick.
 
 With the brain on, about a third of his ideas are lessons: the title is given to the
 model and the plan is its own. A new dream is an entry in `DREAMS`, a hat in
@@ -101,8 +114,13 @@ our own, not anybody's franchise (see "Not allowed" in `DESIGN.md`).
 ## Keeping it fast and alive
 
 - The room draws about 500 things a frame. `fuse()` keeps it there, so anything in
-  `room.js` or `nook.js` that moves or gets asked for by name has to be in its `keep`
-  list. A shut blind box is one shape with one picture.
+  `room.js` or `nook.js` that moves or gets asked for by name (`notePad`,
+  `focusHand`, and so on) has to be in its `keep` list. A shut blind box is one
+  shape with one picture, and open-box textures wait until one is opened.
+- Fur shells use distance LOD with hysteresis and automatic quality recovery, the
+  curtains sway in a vertex shader, glow passes are symmetric 4-pass blurs, idle
+  frames drop to 30 fps, and software WebGL renderers disable MSAA and shadows
+  and pace to about 15 fps.
 - His scripts are generators. A loop in one has to `yield` every way round, or
   the whole page freezes. That has happened.
 
@@ -148,8 +166,9 @@ touch, because browsers allow no sound before one, and the choice is remembered.
 The model is SmolLM2-135M-Instruct (Hugging Face, Apache 2.0), trained further
 here and rounded to 8 bits. [wllama](https://github.com/ngxson/wllama) (MIT) runs
 it on the processor, in a worker. Nothing a visitor does is sent anywhere. The
-145 MB download only starts when they press the button, and then stays in the
-browser's cache (the server says `no-cache`, which means "check first", not "don't keep").
+145 MB download only starts when they press the button, and then stays in Cache
+API storage (`theo-brain-v1`) so repeat visits wake straight from disk (the server
+also sends `no-cache`, which means "check first", not "don't keep").
 
 `theo-brain` remembers which brain they said yes to, so a new one is offered again
 and never fetched unasked. While he wakes it says `waking`: a phone that runs out of
@@ -167,28 +186,30 @@ It does three jobs:
    hug plant; look at human + wink". `theo-plan.js` acts it out, a movement a
    beat, with his paws, face, head and tail free to do other things meanwhile. Its
    grammar is handed to the model while it writes, so he can't ask for a part he
-   lacks or a box that isn't there.
+   lacks or a box that isn't there. Asking via **Idea** opens `#idea-pop`:
+   *Surprise me*, *Practice his dream*, *Do one I liked*, or room topic chips
+   backed by `a.focus` grammar rules. If he is busy, the idea queues until he is free.
 
 The movements themselves (poses, springs, walking) are written by hand. The model
 decides what to do with them.
 
-### Not taught yet
+### Not taught yet (staged for `brain-3`)
 
-The water, yarn, treats, figures, records, armchair, weather, vacuum, moth, food bowl, needs and dreams came after his last lessons. So:
+`public/theo/brain-2/` is still live on the site. The water, yarn, treats,
+figures, records, armchair, weather, vacuum, moth, food bowl, needs, dreams,
+timer, and figure-specific reactions are not in `brain-2` yet, though the
+lessons and grammar for them are now staged in the repo:
 
-- `HAPPENED` has phrases he was never trained on: `again`, `yarn`, `yarnwon`,
-  `gift`, `treat`, `full`, `sill`, `sillafter`, `figure`, `unbox`, `gold`,
-  `music`, `scratch`, `biscuits`, `sneeze`, `drink`, `empty`, `refill`,
-  `rain`, `snow`, `thunder`, `boop`, `five`, `vacuum`, `rideon`, `moth`, `days`, `eat`,
-  `nofood`, `dinner`, `tired`, `spent`, `high`, `try`. The hand-written lines for them in
-  `words.js` show the voice. They need lines in the lessons.
-- What he is told can now include one line about his body, such as "theo is very
-  sleepy" (`body` in `needs.js`). It sits where "before:" goes, and he makes sense of it, but
-  lessons with those lines would help. So would real lessons for each dream.
-- He can't choose or plan with any of it. The words in `theo-plan.js` were left
-  alone so the current model still fits, and about a third of the time
-  `choose()` in `theo-mind.js` picks one of these itself. Once a brain knows
-  them, that rule can go.
+- `assets/theo/lines-3.txt` holds 851 new lines covering all 34 previously
+  untaught events plus `focus`, `breaktime`, `impostor`, `mini`, `snoopy`, and
+  `tidy`, and 13 `[next:...]` sections.
+- `assets/theo/plans-3.txt` holds 104 new plans (64 prop plans and 40 dream
+  lessons), and `theo-plan.js` now knows `bowl`, `dish`, `player`, `yarn`, and
+  `crumb`.
+- Until `brain-3` is packed and installed in place of `brain-2`, `choose()` in
+  `theo-mind.js` keeps its room-habit lure active when `brain.on` is true and
+  `brain.full` is false. Once `BRAIN` changes to `'brain-3'`, `brain.full` turns
+  true and `taste.js` tags new ratings with `brain: 3`.
 
 ## See him think
 
@@ -204,7 +225,9 @@ the brain off it is "Look inside him". It has three pages:
 
 "He thinks" is the model's real output with its real odds, slowed enough to read, so it
 can run a few seconds behind him. "He says" and "He does" show at once. A model this
-small has no hidden reasoning beyond that, so don't dress it up as if it had.
+small has no hidden reasoning beyond that, so don't dress it up as if it had. When
+"See him think" is closed, `brain.js` runs with `stream: false` and `logprobs: 1`
+to save work.
 
 The events come from `tell(what, about)` in `brain.js`, `theo-mind.js` and `main.js`:
 `ask`, `word` and `judge` for a thought; `said`, `choice`, `step`, `wish` and `forgot`
@@ -214,13 +237,14 @@ for what came of it. Anything new he can do needs a name in `DOING`.
 
 `assets/theo/` has the lessons: `lines.txt` and `lines-2.txt` (about 1,850 things
 he might think, by situation and mood) and `plans.txt` and `plans-2.txt` (208
-ideas with plans). Claude wrote them. `train.py` goes
-through them three times, 555 steps in all, which took 30 minutes on a processor. All of the
-model is trained, not an add-on to it.
+ideas with plans) built the live `brain-2` model. `lines-3.txt` (851 more lines)
+and `plans-3.txt` (104 more plans, 312 total) are ready for `brain-3`. Claude
+wrote them. `train.py` auto-selects CUDA, Apple Silicon MPS, or CPU and goes
+through the lessons three times. All of the model is trained, not an add-on to it.
 
-What it changed, from asking each brain for the same 64 thoughts and 24 ideas:
+What changed for `brain-2`, from asking each brain for the same 64 thoughts and 24 ideas:
 
-| | First brain (600 lines, 83 plans) | This one |
+| | First brain (600 lines, 83 plans) | `brain-2` (live) |
 | --- | --- | --- |
 | Thoughts that repeat a lesson word for word | 55 of 64 | 0 of 64 |
 | Idea titles that repeat a lesson | 9 of 24 | 9 of 24 |
@@ -228,11 +252,17 @@ What it changed, from asking each brain for the same 64 thoughts and 24 ideas:
 So his thoughts are his own now, and about a third of his idea titles are still
 borrowed. More lessons helped far more than more training.
 
-To teach him something new, add lines, then:
+To train, select the best pass, pack `public/theo/brain-3/`, update
+`brain-file.js`, remove `brain-2/`, and benchmark in one step:
 
 ```sh
-pip install torch transformers safetensors gguf
-# SmolLM2-135M-Instruct, and any 8-bit GGUF of it, both from Hugging Face
+pip install torch transformers safetensors gguf huggingface_hub
+python assets/theo/ship.py            # Q8_0 (default), or --quant Q5_K for ~102 MB
+```
+
+Or run the pieces separately:
+
+```sh
 python assets/theo/train.py SmolLM2-135M-Instruct theo 3
 python assets/theo/pack.py theo SmolLM2-135M-Instruct-Q8_0.gguf public/theo/brain-3
 ```

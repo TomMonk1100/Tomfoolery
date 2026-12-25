@@ -73,10 +73,11 @@ const ORDER = Object.keys(DREAMS), GAP = 10;
 
 /** `day` counts days in town. `saved` is what this browser remembers. */
 export function makeDreams(saved, day, keep = () => {}) {
-  const s = { day: null, id: null, found: {}, won: [], wear: null, ...saved }; s.won = s.won.filter((x) => DREAMS[x]); let t = 0, last = -GAP, news = null, tries = 0;
+  const s = { day: null, id: null, found: {}, won: [], wear: null, replay: false, ...saved }; s.won = s.won.filter((x) => DREAMS[x]); let t = 0, last = -GAP, news = null, tries = 0;
   const it = () => DREAMS[s.id], got = () => (s.found[s.id] ??= []), left = () => it().clues.map((_, i) => i).filter((i) => !got().includes(i));
+  const isDone = () => !s.replay && s.won.includes(s.id);
   /** All four found, but it hasn't come true: he was interrupted, or the page was closed. */
-  const pending = () => !s.won.includes(s.id) && !left().length;
+  const pending = () => !isDone() && !left().length;
   /** A new day in town, a new dream. */
   function wake(day) {
     if (s.day === day && DREAMS[s.id]) return false;
@@ -84,12 +85,12 @@ export function makeDreams(saved, day, keep = () => {}) {
     if (DREAMS[s.id] && pending()) { s.day = day; keep(s); return false; }
     // Around the list a day at a time, past the ones that came true, and never the same two days running.
     const i = ((day % ORDER.length) + ORDER.length) % ORDER.length, round = ORDER.map((_, k) => ORDER[(i + k) % ORDER.length]), open = round.filter((x) => !s.won.includes(x));
-    s.id = open.find((x) => x !== s.id) ?? round.find((x) => x !== s.id); s.day = day; s.wear = s.won.includes(s.id) ? s.id : null; news = null; tries = 0; keep(s); return true;
+    s.id = open.find((x) => x !== s.id) ?? round.find((x) => x !== s.id); s.day = day; s.wear = s.won.includes(s.id) ? s.id : null; s.replay = false; news = null; tries = 0; keep(s); return true;
   }
-  function find(i) { if (s.won.includes(s.id) || got().includes(i) || t - last < GAP) return false; last = t; got().push(i); news = { say: it().clues[i].say, done: false }; keep(s); return true; }
+  function find(i) { if (isDone() || got().includes(i) || t - last < GAP) return false; last = t; got().push(i); news = { say: it().clues[i].say, done: false }; keep(s); return true; }
   wake(day);
   return {
-    wake, get id() { return s.id; }, get it() { return it(); }, get found() { return s.won.includes(s.id) ? it().clues.map((_, i) => i) : got(); }, get won() { return s.won; }, get done() { return s.won.includes(s.id); }, get wear() { return s.wear; },
+    wake, get id() { return s.id; }, get it() { return it(); }, get found() { return isDone() ? it().clues.map((_, i) => i) : got(); }, get won() { return s.won; }, get done() { return isDone(); }, get wear() { return s.wear; },
     update(dt) { t += dt; }, get lesson() { return `${it().lesson} ${tries + 1}`; },
     /** Something happened. If it was what he needed to see, he gets it. */
     saw(what) { const i = left().find((k) => it().clues[k].by.includes(what)); return i !== undefined && find(i); },
@@ -99,7 +100,15 @@ export function makeDreams(saved, day, keep = () => {}) {
     next() { const open = left(), learn = open.length > 0 && Math.random() < 0.6, i = learn ? pick(open) : pick(it().clues.map((_, k) => k)); return { plan: it().clues[i].try, clue: learn ? i : undefined, title: `${it().lesson} ${++tries}`, flop: pick(it().flop) }; },
     /** Whatever he has just worked out, once. That it came true is news until `win()`. */
     takeNews() { const n = pending() ? { done: true } : news; news = null; return n; },
-    win() { if (!s.won.includes(s.id)) s.won.push(s.id); s.wear = s.id; keep(s); },
+    win() { s.replay = false; if (!s.won.includes(s.id)) s.won.push(s.id); s.wear = s.id; keep(s); },
+    /** Switch to another dream (optionally `wantId`), replaying won dreams fresh while keeping his current hat. */
+    another(wantId) {
+      const idx = ORDER.indexOf(s.id), after = ORDER.map((_, k) => ORDER[(idx + 1 + k) % ORDER.length]);
+      const nextId = (wantId && DREAMS[wantId] && wantId !== s.id) ? wantId : (after.find((x) => !s.won.includes(x) && x !== s.id) ?? after.find((x) => x !== s.id));
+      s.id = nextId; news = null; tries = 0;
+      if (s.won.includes(nextId)) { s.found[nextId] = []; s.replay = true; } else { s.replay = false; }
+      keep(s); return s.id;
+    },
     /** On to the next hat he has earned, and then none. */
     change() { if (!s.won.length) return null; const i = s.won.indexOf(s.wear); s.wear = s.won[i + 1] ?? null; keep(s); return s.wear; },
     put(id) { if (id && !s.won.includes(id)) return; s.wear = id; keep(s); },

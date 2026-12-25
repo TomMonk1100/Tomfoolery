@@ -39,4 +39,50 @@ describe('what Theo wants to be', () => {
     const c = dreams(saved, 8, keep); expect(c.id).toBe(a.id); expect(c.takeNews()).toEqual({ done: true }); c.win(); expect(c.takeNews()).toBe(null); expect(c.wear).toBe(a.id); expect(c.wake(8)).toBe(false); expect(c.wake(9)).toBe(true); expect(c.id).not.toBe(a.id);
   });
   it('gives every clue a way to be found', () => { for (const d of Object.values(DREAMS) as any[]) { expect(d.clues).toHaveLength(4); for (const c of d.clues) expect(c.by.length && c.try && c.say).toBeTruthy(); } });
+  it('another() moves to the next unearned dream on the same day while keeping the hat', () => {
+    let saved: any = null; const keep = (s: any) => { saved = JSON.parse(JSON.stringify(s)); };
+    const order = Object.keys(DREAMS), d = dreams(null, 0, keep), firstId = d.id;
+    for (const i of [0, 1, 2, 3]) { d.update(60); d.acted('', i); }
+    d.win(); expect(d.wear).toBe(firstId); expect(d.done).toBe(true);
+    const expectedNext = order[(order.indexOf(firstId) + 1) % order.length];
+    const nextId = d.another();
+    expect(nextId).toBe(expectedNext); expect(d.id).toBe(expectedNext); expect(d.done).toBe(false);
+    expect(d.wear).toBe(firstId); expect(saved.wear).toBe(firstId); expect(saved.day).toBe(0);
+  });
+  it('another(wantId) moves to an explicit dream and preserves partial clues for unearned dreams', () => {
+    let saved: any = null; const keep = (s: any) => { saved = JSON.parse(JSON.stringify(s)); };
+    const order = Object.keys(DREAMS), d = dreams(null, 2, keep), firstId = d.id;
+    d.update(60); expect(d.acted('', 0)).toBe(true); d.update(60); expect(d.acted('', 2)).toBe(true);
+    expect(d.found).toEqual([0, 2]);
+    const otherId = order.find((x) => x !== firstId)!;
+    expect(d.another(otherId)).toBe(otherId); expect(d.id).toBe(otherId); expect(d.found).toEqual([]);
+    expect(d.another(firstId)).toBe(firstId); expect(d.id).toBe(firstId); expect(d.found).toEqual([0, 2]);
+    expect(saved.replay).toBe(false);
+  });
+  it('another() enters replay mode for won dreams, collects all 4 clues, and win() exits cleanly without duplicates', () => {
+    let saved: any = null; const keep = (s: any) => { saved = JSON.parse(JSON.stringify(s)); };
+    const allIds = Object.keys(DREAMS), d = dreams({ won: [...allIds], day: 5, id: 'fly', wear: 'fly' }, 5, keep);
+    expect(d.done).toBe(true); expect(d.won).toHaveLength(allIds.length);
+    const replayed = d.another();
+    expect(replayed).not.toBe('fly'); expect(d.done).toBe(false); expect(d.found).toEqual([]);
+    expect(saved.replay).toBe(true); expect(d.wear).toBe('fly');
+    for (const i of [0, 1, 2, 3]) { d.update(60); expect(d.acted('', i)).toBe(true); }
+    expect(d.found).toEqual([0, 1, 2, 3]); expect(d.takeNews()).toEqual({ done: true });
+    d.win();
+    expect(d.done).toBe(true); expect(d.wear).toBe(replayed); expect(saved.replay).toBe(false);
+    expect(d.won).toHaveLength(allIds.length); expect(new Set(d.won).size).toBe(allIds.length);
+  });
+  it('another(wonId) enters replay mode even before all dreams are won, and wake(nextDay) resets replay', () => {
+    let saved: any = null; const keep = (s: any) => { saved = JSON.parse(JSON.stringify(s)); };
+    const d = dreams({ won: ['fly'], day: 5, id: 'chef', wear: 'fly' }, 5, keep);
+    expect(d.another('fly')).toBe('fly'); expect(d.done).toBe(false); expect(d.found).toEqual([]);
+    expect(saved.replay).toBe(true); expect(d.wear).toBe('fly');
+    expect(d.wake(6)).toBe(true);
+    expect(saved.replay).toBe(false); expect(d.id).not.toBe('fly'); expect(d.done).toBe(false);
+
+    // Also when all 8 are won, wake(nextDay) resets replay to false.
+    const allIds = Object.keys(DREAMS), d2 = dreams({ won: [...allIds], day: 10, id: 'fly', wear: 'fly' }, 10, keep);
+    d2.another(); expect(saved.replay).toBe(true); expect(d2.done).toBe(false);
+    expect(d2.wake(11)).toBe(true); expect(saved.replay).toBe(false); expect(d2.done).toBe(true);
+  });
 });

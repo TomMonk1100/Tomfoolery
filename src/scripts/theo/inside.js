@@ -12,15 +12,16 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const pct = (p) => `${p < 0.01 ? '<1' : Math.round(p * 100)}%`, cap = (s) => s[0].toUpperCase() + s.slice(1), plain = (s) => s.replace(/’/g, '\'').trim().toLowerCase(), tidy = (s) => s.replaceAll(' + ', ', ');
 /** What the names of the things he does look like in plain words. */
-const DOING = { sit: 'sitting', blep: 'sticking his tongue out', love: 'slow blinking', ghost: 'staring at the ceiling', wash: 'washing', loaf: 'being a loaf', window: 'watching out the window', tail: 'chasing his tail', plant: 'visiting the monstera', nap: 'napping', mug: 'seeing about the mug', zoom: 'running around', glass: 'coming up to the screen', box: 'getting in the box', boxed: 'being in the box', boxout: 'getting out of the box', plan: 'acting out his own idea', pet: 'being petted', hunt: 'hunting the string', hello: 'saying hello', drink: 'having a drink of water', yarn: 'after the yarn', gift: 'bringing you the yarn', sill: 'looking at the figures on the sill', vibe: 'listening to the record', scratch: 'scratching the armchair', biscuits: 'making biscuits', itch: 'having a scratch', sneeze: 'about to sneeze', treat: 'eating a treat', peek: 'looking at what you’re holding', back: 'acting natural', eat: 'having his dinner', high: 'keeping out of reach', yawn: 'struggling to stay awake', try: 'practicing for his dream', trick: 'showing off', won: 'living the dream', aha: 'having a breakthrough', press: 'switching the vacuum on', crumb: 'dealing with the vacuum', moth: 'watching the moth', rain: 'watching the weather', boop: 'recovering from a boop', five: 'giving a high five', photo: 'posing', thunder: 'being brave about the thunder', heard: 'listening' };
+const DOING = { sit: 'sitting', blep: 'sticking his tongue out', love: 'slow blinking', ghost: 'staring at the ceiling', wash: 'washing', loaf: 'being a loaf', window: 'watching out the window', tail: 'chasing his tail', plant: 'visiting the monstera', nap: 'napping', mug: 'seeing about the mug', zoom: 'running around', glass: 'coming up to the screen', box: 'getting in the box', boxed: 'being in the box', boxout: 'getting out of the box', plan: 'acting out his own idea', pet: 'being petted', hunt: 'hunting the string', hello: 'saying hello', drink: 'having a drink of water', yarn: 'after the yarn', gift: 'bringing you the yarn', sill: 'looking at the figures on the sill', vibe: 'listening to the record', scratch: 'scratching the armchair', biscuits: 'making biscuits', itch: 'having a scratch', sneeze: 'about to sneeze', treat: 'eating a treat', peek: 'looking at what you’re holding', back: 'acting natural', eat: 'having his dinner', high: 'keeping out of reach', yawn: 'struggling to stay awake', try: 'practicing for his dream', trick: 'showing off', won: 'living the dream', aha: 'having a breakthrough', press: 'switching the vacuum on', crumb: 'dealing with the vacuum', moth: 'watching the moth', rain: 'watching the weather', boop: 'recovering from a boop', five: 'giving a high five', photo: 'posing', thunder: 'being brave about the thunder', heard: 'listening', focus: 'keeping quiet company', breaktime: 'calling time for a break' };
 /** Things that weren't up to him. */
-const YOU = { pet: 'You’re petting him.', hunt: 'You’re waving the string.', treat: 'You threw him a treat.', boop: 'You touched his nose.', five: 'You held up a hand.', photo: 'You got the camera out.', boxed: 'You gave him a box.', peek: 'You picked something up.', hello: 'You opened the door.', back: 'You came back.', drink: 'You filled his water.', eat: 'You filled his bowl.', yarn: 'You threw the yarn.', crumb: 'You sent the vacuum out.', mug: 'You put the mug back.' };
+const YOU = { pet: 'You’re petting him.', hunt: 'You’re waving the string.', treat: 'You threw him a treat.', boop: 'You touched his nose.', five: 'You held up a hand.', photo: 'You got the camera out.', boxed: 'You gave him a box.', peek: 'You picked something up.', hello: 'You opened the door.', back: 'You came back.', drink: 'You filled his water.', eat: 'You filled his bowl.', yarn: 'You threw the yarn.', crumb: 'You sent the vacuum out.', mug: 'You put the mug back.', trick: 'You tapped his hat.' };
 const ROOM = { thunder: 'That was loud.', heard: 'Something made a noise.', boxout: 'He’s had enough of the box.' };
 const WHO = { brain: 'His brain decided', body: 'His body decided', room: 'The room decided', you: 'You started it', dream: 'His dream decided', chance: 'No plan, just a feeling', habit: 'Force of habit' };
 const JOB = { say: 'Something to say', want: 'What to do next', idea: 'Making up an idea', name: 'Naming something' };
+const HAT_NAMES = { fly: 'Propeller cap', chef: 'Chef hat', trainer: 'Trainer cap', moon: 'Space helmet', wizard: 'Wizard hat', star: 'Star shades', king: 'Crown', cowboy: 'Cowboy hat' };
 const KEEP = 24;
 
-export function makeInside({ taste, opened = () => {}, wake = () => {} }) {
+export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDream = () => {}, onWearHat = () => {}, onTrick = () => {} }) {
   const panel = $('inside'), next = $('next'), line = $('words'), told = $('told'), fate = $('fate'), job = $('job'), log = $('earlier'), button = $('mind'), open = () => !panel.hidden;
   const queue = [], early = new Map(); let busy = false, card = null, chosen = null, doing = '', thinks = false, wait = 0;
 
@@ -84,9 +85,30 @@ export function makeInside({ taste, opened = () => {}, wake = () => {} }) {
     $('feeling').textContent = `He feels ${mood} this ${time}.`.replace('this night', 'tonight').replace('this midday', 'right now'); $('wants').textContent = top ? `${NEEDS[k].why} That comes before anything his brain has in mind.` : needs.v[k] > 0.45 ? `${NEEDS[k].why} It isn’t urgent, so it only nudges what he picks.` : 'Nothing is bothering him, so he does as he likes.';
     for (const n in row) { const v = needs.v[n]; row[n].children[1].style.setProperty('--p', v); if (row[n].children[2].textContent !== feels(v)) row[n].children[2].textContent = feels(v); row[n].className = n === top ? 'picked' : ''; }
     $('rested').textContent = `He has slept ${m} minute${m === 1 ? '' : 's'} of the last hour. He likes at least 15.`;
-    const text = `${dream.id}${dream.done}${dream.found.length}${dream.won.length}`, goal = $('dream-goal'); if (goal.dataset.key === text) return; goal.dataset.key = text;
+    const text = `${dream.id}${dream.done}${dream.found.length}${dream.won.length}${dream.wear ?? ''}`, goal = $('dream-goal'); if (goal.dataset.key === text) return; goal.dataset.key = text;
     goal.textContent = `${dream.done ? 'He wanted to' : 'He wants to'} ${dream.it.goal}.`; $('dream-how').textContent = dream.done ? `It came true. Now he ${dream.it.trick}.` : `He has worked out ${dream.found.length} of the 4 things it takes. He practices, he picks things up by accident, and sometimes you show him without meaning to.`;
-    $('clues').replaceChildren(...dream.it.clues.map((c, i) => el('li', dream.found.includes(i) ? 'got' : '', dream.found.includes(i) ? cap(c.what) : 'He hasn’t got this one yet'))); $('dreams-won').textContent = dream.won.length ? `${dream.won.length} of ${Object.keys(DREAMS).length} dreams have come true here. Tap his bell to change his hat.` : 'When he has all four, something happens. Tomorrow he’ll want something else.';
+    $('clues').replaceChildren(...dream.it.clues.map((c, i) => el('li', dream.found.includes(i) ? 'got' : '', dream.found.includes(i) ? cap(c.what) : 'He hasn’t got this one yet')));
+    const hatSec = $('hat-section'), hatChips = $('hat-chips'), trickB = $('do-trick');
+    hatSec.hidden = !dream.won.length;
+    if (dream.won.length) {
+      const chips = dream.won.map((id) => {
+        const b = el('button', `chip${dream.wear === id ? ' picked' : ''}`, HAT_NAMES[id] ?? cap(id));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', dream.wear === id);
+        b.addEventListener('click', () => onWearHat(id));
+        return b;
+      });
+      if (dream.wear) {
+        const none = el('button', 'chip', 'None');
+        none.type = 'button';
+        none.setAttribute('aria-pressed', 'false');
+        none.addEventListener('click', () => onWearHat(null));
+        chips.push(none);
+      }
+      hatChips.replaceChildren(...chips);
+    }
+    trickB.hidden = !dream.wear;
+    $('dreams-won').textContent = dream.won.length ? `${dream.won.length} of ${Object.keys(DREAMS).length} dreams have come true here. Tap his bell to change his hat.` : 'When he has all four, something happens. Tomorrow he’ll want something else.';
   }
 
   // ---- the panel
@@ -98,6 +120,7 @@ export function makeInside({ taste, opened = () => {}, wake = () => {} }) {
   /** Closes it, if it is open, and says whether it was. */
   function shut() { if (!open()) return false; show(false); $('brain-open').focus(); return true; }
   button.addEventListener('click', () => show(!open())); $('shut').addEventListener('click', shut); $('wake').addEventListener('click', wake);
+  $('next-dream').addEventListener('click', onNextDream); $('do-trick').addEventListener('click', onTrick);
   $('report').addEventListener('click', async (e) => {
     const b = e.currentTarget, n = taste.all.length; try { if (!n) throw new Error('none'); await navigator.clipboard.writeText(JSON.stringify(taste.all, null, 1)); b.textContent = `Copied ${n}`; } catch { b.textContent = n ? 'Couldn’t copy' : 'None yet'; } setTimeout(() => { b.textContent = 'Copy my ratings'; }, 2200);
   });
@@ -105,6 +128,7 @@ export function makeInside({ taste, opened = () => {}, wake = () => {} }) {
 
   return {
     shut,
+    refreshDream() { $('dream-goal').dataset.key = ''; wait = 0; },
     /** One step of his thinking, remembered even while nobody is looking, or something he just said or decided. */
     tell(what, about) { if (NOW[what]) { NOW[what](about); return; } queue.push([what, about]); if (!open() && queue.length > 300) queue.splice(0, queue.findIndex((x, i) => i > 150 && x[0] === 'ask')); if (!busy) play(); },
     /** Whether there is any thinking to look at, on top of the rest of him. */

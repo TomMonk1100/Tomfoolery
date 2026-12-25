@@ -45,6 +45,12 @@ const LINES = {
   love: ['you’re all right.', 'don’t make it weird.', 'slow blink. you do it now.', 'you can stay.'], ghost: ['don’t turn around.', 'he’s waving.', 'oh. there are two of them now.', 'it’s fine. he lives here too.'], wash: ['someone has to be clean here.', 'this paw first. always this paw.', 'do you mind.', 'black doesn’t show dirt. I still know.'],
   work: ['still typing?', 'look up. blink. look at me. good.', 'that can wait. I can’t.', 'you’ve been staring at that box for an hour. I do that too.'],
   blep: ['mlem.', 'forgot what I was doing.', 'it lives out here now.', 'what. what are you looking at.'],
+  focus: ['you set a timer. I set a nap.', 'twenty-five minutes of pretending to work. I do that all day.', 'don’t mind me. I’ll just sit on the mouse.', 'oh, a clock for sitting still. my specialty.'],
+  breaktime: ['time’s up. my turn.', 'the little bell rang. that means treats.', 'you worked so hard. now pet me.', 'break time. I have been on break since breakfast.'],
+  impostor: ['who is that. and why is he in my room.', 'one black cat is plenty.', 'he’s smaller than me. I still don’t like him.', 'you brought another one? bold.'],
+  mini: ['yes. that’s my good side.', 'finally, someone got the ears right.', 'tiny, handsome, and doesn’t shed. suspicious.', 'put him somewhere high. he deserves it.'],
+  snoopy: ['a dog. in my house. on purpose.', 'he’s very flat for a dog.', 'he’s sleeping on a roof. I respect the form, not the species.', 'keep him on the shelf.'],
+  tidy: ['I put that on the floor on purpose.', 'you put it back. bold.', 'we’ll see how long it stays up there.', 'that’s fine. I have all afternoon.'],
 };
 
 const last = {};

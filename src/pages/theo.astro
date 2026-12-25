@@ -33,12 +33,13 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <canvas id="room" role="img" aria-label="A cozy upstairs room with a black cat named Theo. Move your hand over him to pet him."></canvas>
 <button id="pet" class="reach" type="button">Pet Theo</button>
 <div id="reach" role="group" aria-label="Things in the room">
-{[["boop", "Boop his nose"], ["five", "High five"], ["crumb", "Send out the vacuum"], ["clock", "Turn the clock"], ["window", "Change the weather"], ["lamp", "Pull the lamp cord"], ["player", "Touch the record player"], ["lava", "Lava lamp"], ["plant", "Shake the plant"], ["dish", "Fill his food bowl"], ["hat", "Change his hat"]].map(([tap, words]) => <button class="reach" type="button" id={tap === "hat" ? "hat" : undefined} hidden={tap === "hat"} data-tap={tap}>{words}</button>)}
+{[["boop", "Boop his nose"], ["five", "High five"], ["crumb", "Send out the vacuum"], ["clock", "Turn the clock"], ["window", "Change the weather"], ["lamp", "Pull the lamp cord"], ["player", "Touch the record player"], ["lava", "Lava lamp"], ["plant", "Shake the plant"], ["dish", "Fill his food bowl"], ["hat", "Change his hat"], ["trick", "Do his hat trick"]].map(([tap, words]) => <button class="reach" type="button" id={tap === "hat" ? "hat" : undefined} hidden={tap === "hat" || tap === "trick"} data-tap={tap}>{words}</button>)}
 </div>
 <div id="say" role="status"></div>
 <div id="note" class="glass" role="status"></div>
 <nav id="top" aria-label="Room controls">
 <a id="home" class="glass round" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><span>Outside</span></a>
+<button id="focus-pill" class="glass round" type="button" hidden aria-expanded="false" aria-controls="clock-pop" aria-label="Work timer"><span id="focus-time">25:00</span></button>
 <div class="glass group">
 <button id="brain-open" class="tool" type="button" aria-expanded="false" aria-controls="brain-pop" aria-label="Theo’s brain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.8A3 3 0 0 0 6.6 7.3 3.2 3.2 0 0 0 4.8 12.5 3.3 3.3 0 0 0 7 17.8a2.900 2.900 0 0 0 5 .7zM12 5.8a3 3 0 0 1 5.400 1.5 3.2 3.2 0 0 1 1.8 5.2 3.3 3.3 0 0 1-2.2 5.3 2.900 2.900 0 0 1-5 .7M8.8 10.2c1 0 1.700.7 1.700 1.700M15.2 13.600c-1 0-1.700-.6-1.700-1.600"/></svg></button>
 <button id="snap" class="tool" type="button" aria-label="Take a picture of Theo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.5L9 6h6l1.5 2.5H20V18.500H4z"/><circle class="fill" cx="12" cy="13.2" r="3.2"/></svg></button>
@@ -59,20 +60,36 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <button id="brain" class="wide main" type="button" aria-pressed="false"><span></span><i></i></button>
 <button id="mind" class="wide" type="button" hidden aria-expanded="false" aria-controls="inside"><span>See him think</span></button>
 </section>
+<section id="clock-pop" class="glass pop" aria-label="Clock" hidden>
+<h2>Wall clock</h2>
+<p id="clock-status">Start a quiet 25-minute timer while you work. Theo will keep you company and knock when it is done.</p>
+<button id="focus-btn" class="wide main" type="button">Work for 25 minutes</button>
+<button id="light-btn" class="wide" type="button">Turn the light</button>
+</section>
 <div id="dock" class="glass" role="group" aria-label="Things to do with Theo">
 <button id="string" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5 15.5 5"/><path d="M15.5 5c1.5-2 4.5-1 4 1.5-.3 1.300-1 2-1 3.5"/><path class="fill" d="M18.5 10c1.8 1.5 2.3 4 .9 6.5-1.900-1.2-2.8-4-.9-6.5z"/><path d="M18.3 11.5c-1.700.7-2.700 2.300-2.5 4.300"/></svg><span>String</span></button>
 <button id="treat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M3.5 12c2.5-4.2 8.5-5.6 13-1.2L20.5 7.5v9l-4-3.300C12 17.6 6 16.2 3.5 12z"/><circle class="eye" cx="8" cy="11.2" r=".9"/></svg><span>Treat</span></button>
 <button id="water" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M12 3.5c3 3.8 5.5 6.700 5.5 10a5.5 5.5 0 0 1-11 0c0-3.3 2.5-6.2 5.5-10z"/></svg><span>Water</span></button>
 <button id="box" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5h15v9.5h-15zM4.5 9.5 2.5 6l6-1.5 3.5 5m7.5 0 2-3.5-6-1.5-3.5 5"/><path d="M10 14.5h4"/></svg><span>Box</span></button>
 <button id="shelf-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11h17M3.5 20h17"/><circle class="fill" cx="7.5" cy="8" r="2.300"/><path class="fill" d="M13.5 5.5h5v5.5h-5zM5.5 15h4v5h-4z"/><circle class="fill" cx="16" cy="17.5" r="2.5"/></svg><span>Shelf</span></button>
-<button id="idea" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.900c.6.5.9 1.2.9 1.900h5.2c0-.7.3-1.400.9-1.900A6 6 0 0 0 12 3.5z"/></svg><span>Idea</span></button>
+<button id="idea" type="button" hidden aria-expanded="false" aria-controls="idea-pop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.900c.6.5.9 1.2.9 1.900h5.2c0-.7.3-1.400.9-1.900A6 6 0 0 0 12 3.5z"/></svg><span>Idea</span></button>
 </div>
 <div id="scrap" class="glass"><ol id="plan" aria-label="What Theo is planning"></ol><div id="rate" role="group" aria-label="What did you think of that idea?"><button id="yes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 10.5 11.5 4c1.700 0 2.3 1.3 2 2.700l-.6 2.8h5.100c1.3 0 2.100 1.2 1.8 2.400l-1.400 5.600a2 2 0 0 1-2 1.5H7.5zM4 10.5h3.5V19H4z"/></svg><span>Good idea</span></button><button id="no" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 13.5 11.5 20c1.700 0 2.300-1.3 2-2.700l-.6-2.8h5.100c1.3 0 2.100-1.2 1.8-2.400l-1.400-5.600a2 2 0 0 0-2-1.5H7.5zM4 13.5h3.5V5H4z"/></svg><span>Bad idea</span></button></div></div>
-<div id="tag" class="glass"><div id="tag-words" role="status"><p id="tag-series"></p><p id="tag-name"></p><p id="tag-note"></p></div><div class="row"><button id="last-one" class="tool" type="button" aria-label="The one before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button id="put-back" class="wide" type="button">Put it back</button><button id="open-more" class="wide main" type="button" hidden></button><button id="next-one" class="tool" type="button" aria-label="The next one"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button></div></div>
+<section id="idea-pop" class="glass pop" aria-label="Ask for an idea" hidden>
+<h2>Ask for an idea</h2>
+<button id="idea-any" class="wide main" type="button">Surprise me</button>
+<button id="idea-dream" class="wide" type="button">Practice his dream</button>
+<button id="idea-liked" class="wide" type="button" hidden>Do one I liked</button>
+<p class="pop-sub">With something in the room</p>
+<div id="idea-topics">
+{[["mug", "Mug"], ["plant", "Plant"], ["chair", "Chair"], ["window", "Window"], ["crumb", "Crumb"], ["yarn", "Yarn"], ["player", "Player"], ["box", "Box"]].map(([topic, label]) => <button class="chip" type="button" data-topic={topic}>{label}</button>)}
+</div>
+</section>
+<div id="tag" class="glass"><div id="tag-words" role="status"><p id="tag-series"></p><p id="tag-name"></p><p id="tag-note"></p></div><div class="row"><button id="last-one" class="tool" type="button" aria-label="The one before"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button><button id="put-back" class="wide" type="button">Put it back</button><button id="open-more" class="wide main" type="button" hidden>Open another</button><button id="next-one" class="tool" type="button" aria-label="The next one"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button></div></div>
 <dialog id="shelf" aria-labelledby="shelf-name">
 <header><h2 id="shelf-name">On the shelf</h2><p id="shelf-count"></p><button id="shelf-shut" class="tool" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button></header>
 <div id="shelf-list"></div>
-<footer><button id="open" class="wide main" type="button"></button></footer>
+<footer><button id="open" class="wide main" type="button">Open a blind box</button></footer>
 </dialog>
 <dialog id="photo" aria-label="Your picture of Theo">
 <img id="print" alt="Your picture of Theo, with a caption written on the border" width="1000" height="1120" />
@@ -101,7 +118,10 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <p id="feeling" class="lead"></p><p id="wants"></p><ul id="needs" class="bars"></ul><p class="key">The bars fill up as time goes by, and what he does empties them. Past the mark, his body stops asking and decides for him.</p><p id="rested"></p>
 </div>
 <div id="page-dream" role="tabpanel" aria-labelledby="tab-dream" hidden>
-<p id="dream-goal" class="lead"></p><p id="dream-how"></p><ol id="clues"></ol><p id="dreams-won"></p>
+<p id="dream-goal" class="lead"></p><p id="dream-how"></p><ol id="clues"></ol>
+<button id="next-dream" class="wide" type="button">Dream of something else</button>
+<div id="hat-section" hidden><h4>Hats he has earned</h4><div id="hat-chips"></div><button id="do-trick" class="wide main" type="button" hidden>Do his hat trick</button></div>
+<p id="dreams-won"></p>
 </div>
 </div>
 </aside>
@@ -129,18 +149,25 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .tool{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;transition:background .18s}
 .wide{min-height:46px;padding:0 18px;border-radius:23px;background:rgba(255,240,220,.12);font-weight:650;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .18s}
 .main{background:var(--sun);color:var(--ink);font-weight:750}
-@media(hover:hover){.tool:hover,.wide:hover,#home:hover{background:rgba(255,240,220,.2)}.main:hover{background:#ffd985}}
+@media(hover:hover){.tool:hover,.wide:hover,#home:hover,#focus-pill:hover,.chip:hover{background:rgba(255,240,220,.2)}.main:hover{background:#ffd985}}
 /* Along the top. */
-#top{position:absolute;inset:14px var(--edge) auto;display:flex;justify-content:space-between;pointer-events:none}#top>*{pointer-events:auto}
+#top{position:absolute;inset:14px var(--edge) auto;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}#top>*{pointer-events:auto}
 .group{display:flex;border-radius:26px;padding:2px}
 #home{display:flex;align-items:center;gap:4px;height:52px;padding:0 20px 0 12px;border-radius:26px;font-weight:650;transition:background .18s}
+#focus-pill{height:52px;padding:0 18px;border-radius:26px;display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;transition:background .18s}#focus-pill[hidden]{display:none}#focus-pill::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--sun)}#focus-pill[aria-expanded=true]{background:rgba(255,240,220,.2)}
 [aria-expanded=true].tool{background:rgba(255,240,220,.2)}
 #brain-open.awake{color:var(--sun)}
 .crossed{display:none}.muted .crossed{display:inline}.muted .waves{display:none}
 /* What opens from it. */
-.pop{position:absolute;top:76px;right:var(--edge);width:min(332px,calc(100cqw - 28px));padding:18px;border-radius:26px;--glass:rgba(32,23,42,.84);display:grid;gap:12px;animation:drop .2s ease-out}.pop[hidden]{display:none}
+.pop{position:absolute;top:76px;right:var(--edge);z-index:2;width:min(332px,calc(100cqw - 28px));padding:18px;border-radius:26px;--glass:rgba(32,23,42,.84);display:grid;gap:12px;animation:drop .2s ease-out}.pop[hidden]{display:none}
 @keyframes drop{from{opacity:0;translate:0 -8px}}
+@keyframes rise{from{opacity:0;translate:-50% 8px}}
 .pop h2{margin:0;font-size:19px;font-weight:750}.pop p{margin:0;color:var(--soft);font-size:15px}
+.pop-sub{margin:2px 0 0;font-size:14px!important;font-weight:650;color:var(--soft)}
+#idea-pop{bottom:calc(var(--low) + 86px);top:auto;left:50%;right:auto;translate:-50% 0;width:min(350px,calc(100cqw - 28px));animation-name:rise}
+#idea-topics,#hat-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:0 14px;border-radius:22px;background:rgba(255,240,220,.12);font-size:14px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;transition:background .18s}
+.wide[hidden],.chip[hidden],#hat-section[hidden]{display:none}
 .record{display:flex;align-items:center;gap:4px;padding-bottom:12px;border-bottom:1px solid var(--line)}.record p{flex:1;min-width:0;margin-left:10px}.record small{display:block;font-size:14px;color:var(--soft)}.record b{display:block;color:var(--text);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .record i{width:46px;height:46px;flex:none;border-radius:50%;background:radial-gradient(circle,#1c1722 0 2px,var(--side,#d9573f) 3px 9px,transparent 10px),repeating-radial-gradient(circle,#17121c 0 1.5px,#2d2536 2px 3.5px);box-shadow:0 0 0 1px var(--line);animation:turn 1.8s linear infinite paused}.playing .record i{animation-play-state:running}
 @keyframes turn{to{rotate:1turn}}
@@ -159,7 +186,7 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 /* Along the bottom. */
 #dock{position:absolute;left:50%;bottom:var(--low);translate:-50% 0;display:flex;gap:2px;padding:6px;border-radius:28px;transition:opacity .25s,translate .3s,visibility 0s}
 #dock button{min-width:70px;height:62px;padding:6px 8px 4px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;font-weight:650;line-height:1.2;white-space:nowrap;transition:background .18s,transform .18s}#dock svg{width:26px;height:26px}
-#dock button[hidden]{display:none}#dock button:active{transform:scale(.94)}#dock button[aria-pressed=true]{background:var(--sun);color:var(--ink)}#dock button:disabled{opacity:.6}#dock .thirsty svg{color:var(--sun)}
+#dock button[hidden]{display:none}#dock button:active{transform:scale(.94)}#dock button[aria-pressed=true]{background:var(--sun);color:var(--ink)}#dock button[aria-expanded=true]{background:rgba(255,240,220,.2)}#dock button:disabled{opacity:.6}#dock .thirsty svg{color:var(--sun)}
 @media(hover:hover){#dock button:not([aria-pressed=true]):hover{background:rgba(255,240,220,.16)}#dock button:hover svg{transform:translateY(-2px)}}#dock svg{transition:transform .2s}
 #stage:has(#tag.on) :is(#dock,#scrap){opacity:0;visibility:hidden;translate:-50% 20px;transition:opacity .25s,translate .3s,visibility 0s .25s}
 /* What he thinks. */
@@ -168,6 +195,7 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #say.under:not(.dream)::after{bottom:auto;top:-8px;scale:1 -1}
 #say.dream{background:#dfe7ff;color:#333c68}#say.dream::before,#say.dream::after{content:'';clip-path:none;translate:0;position:absolute;background:inherit;border-radius:50%;left:46%;bottom:-14px;width:12px;height:12px}#say.dream::after{left:42%;bottom:-25px;width:7px;height:7px}
 #note{position:absolute;left:50%;top:18px;translate:-50% 0;padding:10px 18px;border-radius:22px;font-weight:650;pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:calc(100cqw - 28px);text-align:center;--glass:rgba(32,23,42,.8)}
+#stage:has(#focus-pill:not([hidden])) #note{top:78px}
 #say.on,#note.on{opacity:1}
 /* His plan, crossed off as he goes. */
 #scrap{position:absolute;left:50%;bottom:calc(var(--low) + 88px);translate:-50% 0;width:max-content;max-width:min(calc(100cqw - 28px),620px);border-radius:24px;padding:12px 14px;display:grid;gap:8px;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}#scrap.on{opacity:1;visibility:visible;transition:opacity .35s}
@@ -217,11 +245,12 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 /* What he needs, and what he wants to be. */
 #inside .lead{font-size:22px;font-weight:750;line-height:1.25;margin-bottom:8px}#needs{margin:20px 0 14px}#needs li{grid-template-columns:minmax(0,9.6em) 1fr 3.2em;min-height:34px}#needs i{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#a894b8 calc(var(--p)*100%),rgba(255,240,220,.1) 0)}#needs .picked i{background:linear-gradient(90deg,#f0a08a calc(var(--p)*100%),rgba(255,240,220,.1) 0)}#needs i::after{content:"";position:absolute;left:72%;top:-4px;bottom:-4px;width:2px;border-radius:1px;background:var(--text);opacity:.55}#rested{margin-top:12px!important}
 #clues{margin:18px 0;padding:0;list-style:none;display:grid;gap:12px}#clues li{padding-left:28px;position:relative;color:var(--soft)}#clues li::before{content:"";position:absolute;left:2px;top:3px;width:14px;height:14px;border-radius:50%;border:2px solid #7c6b8a;box-sizing:border-box}#clues .got{color:var(--text);font-weight:650}#clues .got::before{background:var(--sun);border-color:var(--sun)}
+#next-dream{width:100%;margin-bottom:14px}#hat-section{margin:14px 0;display:grid;gap:10px}#hat-chips .chip[aria-pressed=true]{background:var(--sun);color:var(--ink)}#do-trick{width:100%}
 .only-heard{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@container(max-width:640px){#dock{padding:5px;gap:0}#dock button{min-width:0;width:58px;height:58px;padding:5px 0 3px}#note{top:78px}#home{padding:0;width:52px;justify-content:center}#home span{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}}
+@container(max-width:640px){#dock{padding:5px;gap:0}#dock button{min-width:0;width:58px;height:58px;padding:5px 0 3px}#note{top:78px}#home{padding:0;width:52px;justify-content:center}#home span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 @container(max-width:372px){#dock button{width:51px}}
-@container(max-height:460px){#dock button{height:50px}#scrap{bottom:calc(var(--low) + 74px)}.pop{top:14px;right:calc(var(--edge) + 112px);max-height:calc(100cqh - 28px);overflow-y:auto;gap:4px;padding:12px 16px}#tag{left:auto;right:var(--edge);translate:0 0!important;width:320px}}
-@media(max-width:760px){.looking #dock button{width:52px;height:48px;font-size:0}.looking #scrap{bottom:calc(var(--low) + 66px);padding:6px;border-radius:28px}#inside{inset:auto 0 0;width:auto;height:48dvh;border-left:0;border-top:1px solid var(--line)}.looking #stage{right:0;bottom:48dvh}#inside header{padding-top:4px}#tabs{margin-top:0}#scroll{padding-top:14px}#shelf header{padding-left:18px}#shelf-list{padding:0 16px 14px}#shelf footer{padding:10px 16px 14px}}
+@container(max-height:460px){#dock button{height:50px}#scrap{bottom:calc(var(--low) + 74px)}.pop{top:14px;right:calc(var(--edge) + 112px);max-height:calc(100cqh - 28px);overflow-y:auto;gap:4px;padding:12px 16px}#idea-pop{top:auto;bottom:calc(var(--low) + 70px);left:50%;right:auto;translate:-50% 0;max-height:calc(100cqh - var(--low) - 84px)}#tag{left:auto;right:var(--edge);translate:0 0!important;width:320px}}
+@media(max-width:760px){.looking #dock button{width:52px;height:48px}.looking #dock button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.looking #scrap{bottom:calc(var(--low) + 66px);padding:6px;border-radius:28px}.looking #idea-pop{bottom:calc(var(--low) + 64px)}#inside{inset:auto 0 0;width:auto;height:48dvh;border-left:0;border-top:1px solid var(--line)}.looking #stage{right:0;bottom:48dvh}#inside header{padding-top:4px}#tabs{margin-top:0}#scroll{padding-top:14px}#shelf header{padding-left:18px}#shelf-list{padding:0 16px 14px}#shelf footer{padding:10px 16px 14px}}
 @media(prefers-reduced-motion:reduce){#stage.flash::after{display:none}*,::before,::after{transition-duration:.01s!important;animation-duration:.01s!important;animation-iteration-count:1!important}}
 @media(prefers-reduced-transparency:reduce){.glass{--glass:#2a1f36!important;backdrop-filter:none;-webkit-backdrop-filter:none}}
 </style>

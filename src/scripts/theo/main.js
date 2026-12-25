@@ -35,40 +35,65 @@ const phone = matchMedia('(pointer: coarse)').matches, still = matchMedia('(pref
 const canvas = $('room'), stage = $('stage');
 let gl;
 try { gl = new T.WebGLRenderer({ canvas, powerPreference: 'high-performance' }); } catch { $('sorry').hidden = false; throw new Error('no WebGL'); }
-gl.shadowMap.enabled = true; gl.toneMapping = T.NoToneMapping;
+const soft = (() => {
+  try {
+    const ctx = gl.getContext(), ext = ctx.getExtension('WEBGL_debug_renderer_info');
+    return !!(ext && /SwiftShader|llvmpipe|Software|Basic Render/i.test(ctx.getParameter(ext.UNMASKED_RENDERER_WEBGL)));
+  } catch { return false; }
+})();
+gl.shadowMap.enabled = !soft; gl.toneMapping = T.NoToneMapping;
 
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, 0.1, 120), ramp = softRamp(), sound = makeSound();
 scene.background = new T.Color(0x0b1230);
 const room = buildRoom(ramp, skyDate()); scene.add(room.group, cam);
-const vinyl = makeVinyl(gl), cat = makeTheo({ ramp, env: vinyl.env, detail: phone ? 0.8 : 1.15, shells: phone ? 14 : 24 }); room.group.add(cat.root);
-const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), dish = makeDish(room, sound, vinyl), weather = makeWeather(room, sound, { still }), vacuum = makeVacuum(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl), photos = makePhotos(room, { shoot });
+const vinyl = makeVinyl(gl), cat = makeTheo({ ramp, env: vinyl.env, detail: soft ? 0.75 : phone ? 0.8 : 1.15, shells: soft ? 12 : phone ? 14 : 24 }); room.group.add(cat.root);
+const mug = makeMug(room, sound), box = makeBox(room, sound), string = makeString(room, sound), yarn = makeYarn(room, sound), treats = makeTreats(room, sound), nook = makeNook(room), shelf = makeTrinkets(room, sound, vinyl), bowl = makeBowl(room, sound, vinyl), dish = makeDish(room, sound, vinyl), weather = makeWeather(room, sound, { still }), vacuum = makeVacuum(room, sound, vinyl), music = makeMusic(sound), post = makePost(gl, { samples: soft ? 0 : 4 }), photos = makePhotos(room, { shoot });
 const shade = room.contact(0, 0, 1.1, 1.5, 0.5, 0.052);
 // Somebody small who glows in the dark, somewhere different every day.
-vinyl.load('hop', 'lo').then((m) => { m.scale.setScalar(0.34); room.glow.add(m); }).catch(() => { /* gone out */ });
+let dishReminded = false;
+vinyl.load('hop', 'lo').then((m) => { m.scale.setScalar(0.34); room.glow.add(m); setBound('glow', room.glow); }).catch(() => { /* gone out */ });
 const fill = new T.PointLight(0xfff0dc, 0, 3.4, 1.2); fill.position.set(0.7, 0.8, -0.6); cam.add(fill);
-const env = { music, weather, beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 0, still, purr: 0, grabbed: 0, idle: 0, rustle: room.rustle, glow: V().copy(room.glow.position).add(V(0, 0.15, 0)), lamp: () => pullLamp(), hop: () => { hop = 1; sound.play('squeak'); } };
+const env = { music, weather, beam: null, night: 0, bird: null, pointer: null, close: 0, focus: 0, focusing: false, still, purr: 0, grabbed: 0, idle: 0, rustle: room.rustle, glow: V().copy(room.glow.position).add(V(0, 0.15, 0)), lamp: () => pullLamp(), hop: () => { hop = 1; sound.play('squeak'); }, emptyDish: () => { if (!dishReminded) { dishReminded = true; note('His food bowl is empty. Tap the red dish to fill it.'); } } };
 
 // ---- his thoughts, on a slip of paper by his head
-const slip = $('say'); let slipT = 0;
+const slip = $('say'); let slipT = 0, slipW = 0, slipH = 0;
+function measureSlip() { slipW = slip.offsetWidth / 2 + 10; slipH = slip.offsetHeight; }
 /** Over his head, clear of the buttons. When there is no room up there it hangs under his chin. */
 function placeSlip() {
-  const w = slip.offsetWidth / 2 + 10, tall = slip.offsetHeight, py = (dy) => { head.copy(cat.head); head.y += dy; head.project(cam); return (0.5 - head.y * 0.5) * H; };
+  if (!slipW) measureSlip();
+  const w = slipW, tall = slipH, py = (dy) => { head.copy(cat.head); head.y += dy; head.project(cam); return (0.5 - head.y * 0.5) * H; };
   const chin = py(-0.7), top = py(0.62), x = clamp((head.x * 0.5 + 0.5) * W, w, W - w), under = top < tall + 40 && chin + tall < H - 110;
   const y = under ? chin + tall + 12 : clamp(top, tall + 12, shelf.held || shelf.opening ? Math.max(H * 0.25, tall + 12) : H - 150);
   slip.classList.toggle('under', under); slip.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(-1.5deg)`;
 }
-const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
-const taste = makeTaste(), inside = makeInside({ taste, opened: () => { $('brain-pop').hidden = true; $('brain-open').setAttribute('aria-expanded', 'false'); }, wake: () => { if (brain.state === 'off') wakeBrain(); } }), brain = makeBrain({ dull: taste.dull, tell: inside.tell }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
-const can = () => ({ ...around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2 }), feels: needs.v.rest > 0.7 ? 'tired' : needs.v.play > 0.75 ? 'wild' : null });
+const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); measureSlip(); placeSlip(); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
+const taste = makeTaste(Number(BRAIN.split('-')[1]) || 2), inside = makeInside({ taste, opened: () => { $('brain-pop').hidden = true; $('brain-open').setAttribute('aria-expanded', 'false'); }, wake: () => { if (brain.state === 'off') wakeBrain(); }, onNextDream: () => { hear(); nextDream(); }, onWearHat: (id) => { hear(); dream.put(id); hats.wear(id); syncHatUi(); inside.refreshDream?.(); note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }, onTrick: () => { hear(); mind.trick(); } }), brain = makeBrain({ dull: taste.dull, tell: inside.tell, observing: () => !$('inside').hidden }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
+const can = () => ({ ...around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2, yarn: !yarn.held && !yarn.carried, crumb: true }), feels: needs.v.rest > 0.7 ? 'tired' : needs.v.play > 0.75 ? 'wild' : null });
 // What he is short of, and what he secretly wants to be today (needs.js, dreams.js). Kept in this browser between visits.
 const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* he forgets */ } };
-const today = () => { const d = townTime(new Date()); return Math.floor(Date.UTC(d.year, d.month - 1, d.day) / 864e5); };
-const wasLike = recall('theo-needs'), needs = makeNeeds(wasLike), dream = makeDreams(recall('theo-dreams'), today(), (s) => { store('theo-dreams', s); $('hat').hidden = !s.won.length; }), hats = makeHats(cat, room, sound, vinyl); if (dream.wear) hats.wear(dream.wear, false); brain.dream = dream.it.goal; $('hat').hidden = !dream.won.length;
+const today = () => { const d = townTime(skyDate()); return Math.floor(Date.UTC(d.year, d.month - 1, d.day) / 864e5); };
+const wasLike = recall('theo-needs'), needs = makeNeeds(wasLike);
+function syncHatUi(s = dream) {
+  const has = s.won.length > 0, wearing = !!s.wear;
+  $('hat').hidden = !has;
+  const tBtn = document.querySelector('#reach [data-tap="trick"]');
+  if (tBtn) tBtn.hidden = !wearing;
+}
+const dream = makeDreams(recall('theo-dreams'), today(), (s) => {
+  store('theo-dreams', s);
+  syncHatUi(s);
+  const goal = DREAMS[s.id]?.goal ?? '', done = !s.replay && s.won.includes(s.id), foundCount = done ? (DREAMS[s.id]?.clues.length ?? 4) : (s.found[s.id]?.length ?? 0);
+  room.writeDreamNote(goal, foundCount, done);
+});
+const syncDreamNote = () => room.writeDreamNote(dream.it.goal, dream.found.length, dream.done);
+const hats = makeHats(cat, room, sound, vinyl); if (dream.wear) hats.wear(dream.wear, false); brain.dream = dream.it.goal; syncHatUi(); syncDreamNote();
+document.fonts?.ready?.then(() => { room.writeDreamNote(' ', 0, false); syncDreamNote(); });
+function nextDream() { dream.another(); brain.dream = dream.it.goal; syncDreamNote(); syncHatUi(); inside.refreshDream?.(); note(`Next dream: ${dream.it.goal}`); }
 // Somebody tops his bowls up after a few hours. Until then they are how you left them.
 if (wasLike?.bowls && Date.now() - wasLike.at < 3 * 3600000) [dish.level, bowl.level] = wasLike.bowls;
 const saveNeeds = () => store('theo-needs', { ...needs.save, bowls: [+dish.level.toFixed(2), +bowl.level.toFixed(2)] });
 /** What his brain could have done about it, among the things it was taught to want. */
-const FIT = { rest: ['nap', 'loaf'], play: ['zoom', 'tail', 'mug'], company: ['glass', 'love'], comfort: ['wash', 'loaf'], wonder: ['window', 'plant', 'ghost'], safe: ['loaf', 'nap', 'box'] };
+const FIT = { rest: ['nap', 'loaf'], food: ['eat'], water: ['drink'], play: ['yarn', 'zoom', 'tail', 'mug', 'box'], company: ['glass', 'gift', 'love'], comfort: ['wash', 'biscuits', 'scratch', 'loaf'], wonder: ['window', 'plant', 'sill', 'vibe', 'press', 'ghost'], safe: ['box', 'high', 'loaf'] };
 const now_ = () => ({ time: hours(), mood: mind.mood, body: needs.body, fit: needs.v[needs.most] > 0.6 ? FIT[needs.most] : null, lesson: dream.done || needs.tired > 0.5 ? null : dream.lesson }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
 /** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
 async function speak(kind, line, mine = true) {
@@ -76,7 +101,7 @@ async function speak(kind, line, mine = true) {
   const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); inside.tell('said', { text: named, own: true, about: `that’s what he has decided to call ${{ mug: 'the mug', box: 'the box', bird: 'the bird', glow: 'the glowing man' }[thing]}` }); return; } }
   const own = await brain.think(kind, now_()), words = own ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own, about: brain.happened(kind)?.replace(/^theo\b/, 'he').replace(/\btheo\b/g, 'Theo').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have') }); }
 }
-const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, brain: { remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell });
+const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, brain: { get on() { return brain.state === 'on'; }, full: BRAIN !== 'brain-2', state: () => brain.state, remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell, onNextDream: nextDream });
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0, auto = 0;
@@ -97,21 +122,35 @@ function relight() {
 }
 const clockText = (d) => d.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
 const HOURS = [7.9, 10, 13, 17.1, 18.1, 21.5]; let peek = -1;
+let focusEnd = 0, lastClockSec = -1;
+function startFocus() {
+  focusEnd = Date.now() + 25 * 60_000; lastClockSec = -1; env.focusing = true;
+  room.setFocusTarget(25, shown()); $('focus-pill').hidden = false; $('focus-time').textContent = '25:00';
+  $('focus-btn').textContent = 'Stop timer'; $('clock-status').textContent = 'Theo is keeping quiet company until time is up.';
+  panels.shut(); speak('focus'); note('Timer started: 25 minutes.');
+}
+function stopFocus(quiet = false) {
+  focusEnd = 0; lastClockSec = -1; env.focusing = false;
+  room.setFocusTarget(null); $('focus-pill').hidden = true;
+  $('focus-btn').textContent = 'Work for 25 minutes'; $('clock-status').textContent = 'Start a quiet 25-minute timer while you work. Theo will keep you company and knock when it is done.';
+  if (!quiet) note('Timer stopped.');
+}
 function turnClock() {
   sound.play('click'); const now = real(); const t = townTime(now), h = t.hour + t.minute / 60;
   if (peek < 0) peek = HOURS.findIndex((x) => x > h + 0.7), peek = peek < 0 ? 0 : peek, turnClock.first = peek;
   else { peek = (peek + 1) % HOURS.length; if (peek === turnClock.first) peek = -1; }
   if (peek < 0) { shiftTo = 0; note(`${clockText(now)}. That’s really now.`); } else { shiftTo = townHour(now, HOURS[peek]) - now; if (shiftTo < shift - 3600000) shift = shiftTo - 1; note(`Pretend it’s ${clockText(new Date(now.valueOf() + shiftTo))}`); }
+  if (focusEnd > 0) room.setFocusTarget(Math.max(0.1, (focusEnd - Date.now()) / 60_000), new Date(skyNow() + shiftTo));
 }
 function changeSky() { sound.play('tok'); note(weather.turn()); }
 const tip = $('note'); let tipT = 0; const note = (s) => { tip.textContent = s; tip.classList.add('on'); tipT = 3; };
 
 // ---- the camera
-let W = 1, H = 1, aspect = 1, scale = 1; const look = V(0, 1.3, 0), eye = V(0.35, 2.2, 8.6), drift = { x: 0, y: 0 };
+let W = 1, H = 1, aspect = 1, scale = 1; const look = V(0, 1.3, 0), eye = V(0.35, 2.2, 8.6), drift = { x: 0, y: 0 }, camTarget = V(), camLook = V();
 let zoomed = 0, quality = 1;
 function size() {
-  W = stage.clientWidth || 1; H = stage.clientHeight || 1; aspect = W / H; const pr = Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75) * quality;
-  gl.setPixelRatio(pr); gl.setSize(W, H, false); post.size(Math.round(W * pr), Math.round(H * pr)); room.dustU.px.value = pr;
+  W = stage.clientWidth || 1; H = stage.clientHeight || 1; aspect = W / H; const pr = (soft ? 0.75 : Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75)) * quality;
+  gl.setPixelRatio(pr); gl.setSize(W, H, false); post.size(Math.round(W * pr), Math.round(H * pr)); room.dustU.px.value = pr; slipW = 0;
   cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55)); 
   // In a short window the buttons take up most of the floor, so everything moves up a little.
   if (H < 520) cam.setViewOffset(W, H, 0, Math.round(H * 0.09), W, H); else cam.clearViewOffset(); cam.updateProjectionMatrix();
@@ -120,8 +159,8 @@ function camera(dt, snap) {
   const follow = lerp(0.95, 0.16, clamp((aspect - 0.5) / 1.1)), k = snap ? 1 : ease(1.5, dt), near = env.close ? 1 : 0;
   zoomed += ((cat.pos.z > 3.5 ? 0 : 1) * clamp(Math.max(mind.engaged * 0.55, env.purr, env.focus) - (string.on ? 0.3 : 0), 0, Math.max(1, env.focus)) - zoomed) * (snap ? 1 : ease(0.7, dt));
   const z = 8.3 - zoomed * 2.5 * (aspect > 1 ? 1 : 0.6), cx = clamp(cat.pos.x, -2.6, 2.1) * lerp(follow, Math.min(1, follow + 0.84), zoomed);
-  eye.lerp(V(0.35 * (aspect > 1 ? 1 : 0.2) + cx * 0.75 + drift.x * 0.22, lerp(2.2, 1.75 + cat.pos.y * 0.4, zoomed) + drift.y * 0.12, z), k);
-  const tx = lerp(cx, cat.head.x, near * 0.85), ty = lerp(lerp(1.3, 0.42 + cat.head.y * 0.55, zoomed * 0.9) + (aspect < 1 ? 0.05 : 0), cat.head.y, near * 0.8); look.lerp(V(tx, ty, near ? 1.5 : 0), snap ? 1 : ease(near ? 2.6 : 1.5, dt));
+  eye.lerp(camTarget.set(0.35 * (aspect > 1 ? 1 : 0.2) + cx * 0.75 + drift.x * 0.22, lerp(2.2, 1.75 + cat.pos.y * 0.4, zoomed) + drift.y * 0.12, z), k);
+  const tx = lerp(cx, cat.head.x, near * 0.85), ty = lerp(lerp(1.3, 0.42 + cat.head.y * 0.55, zoomed * 0.9) + (aspect < 1 ? 0.05 : 0), cat.head.y, near * 0.8); look.lerp(camLook.set(tx, ty, near ? 1.5 : 0), snap ? 1 : ease(near ? 2.6 : 1.5, dt));
   cam.position.copy(eye); cam.lookAt(look); cam.updateMatrixWorld();
 }
 
@@ -136,7 +175,7 @@ function pourWater() { hear(); if (bowl.level > 0.97) { note('It’s full to the
 waterB.addEventListener('click', pourWater);
 function pourFood() { hear(); if (dish.level > 0.95) { note('It’s heaped already.'); mind.dinner(); return; } if (dish.fill()) mind.dinner(); }
 /** A tap on his bell tries on whatever he has earned. Nobody is told about this. */
-function changeHat() { hear(); sound.play('jingle'); if (!dream.won.length) return; const id = dream.change(); hats.wear(id); note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }
+function changeHat() { hear(); sound.play('jingle'); if (!dream.won.length) return; const id = dream.change(); hats.wear(id); syncHatUi(); inside.refreshDream?.(); note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }
 /** One biscuit, thrown more or less at him. */
 function giveTreat() {
   hear(); const at = from(treatB), a = rnd(-1.2, 1.2) + Math.atan2(cam.position.x - cat.pos.x, 3), high = cat.pos.y > 0.3, d = rnd(0.7, 1.4);
@@ -173,7 +212,23 @@ snapB.addEventListener('click', snap); $('retake').addEventListener('click', () 
 
 // ---- your hand
 const ray = new T.Raycaster(), ndc = new T.Vector2(), P = { x: 0, y: 0, down: false, seen: false, grab: null, world: V(), throw: V(), moved: 0 }, hitP = V(), a1 = V(), a2 = V();
-const things = [['bowl', bowl.group], ['dish', dish.group], ['crumb', vacuum.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['plant', room.plant], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)]];
+const things = [['bowl', bowl.group], ['dish', dish.group], ['crumb', vacuum.group], ['player', nook.crate], ['lava', nook.lava], ['mug', mug.group], ['plant', room.plant], ['clock', room.clock], ['glow', room.glow], ['lamp', room.group.children.find((o) => o.type === 'Group' && Math.abs(o.position.x - 3.72) < 0.01)], ['dreamnote', room.notePad]];
+const propBounds = new Map();
+function setBound(n, o) {
+  if (!o) return;
+  o.updateWorldMatrix(true, true);
+  const bx = new T.Box3().setFromObject(o), sp = new T.Sphere();
+  if (bx.isEmpty()) { sp.center.copy(o.position); sp.center.y += 0.18; sp.radius = 0.4; }
+  else bx.getBoundingSphere(sp);
+  if (n === 'crumb' || n === 'mug') {
+    const off = sp.center.clone().sub(o.position);
+    propBounds.set(n, { rSq: (sp.radius * 1.15 + off.length() + 0.05) ** 2, center: (out) => out.copy(o.position).add(off) });
+  } else {
+    const c = sp.center.clone();
+    propBounds.set(n, { rSq: (sp.radius * 1.15 + 0.05) ** 2, center: () => c });
+  }
+}
+for (const [n, o] of things) setBound(n, o);
 const aim = (e) => { ndc.set((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2); ray.setFromCamera(ndc, cam); };
 /** Where the hand meets the fur, and which part of him that is. */
 function onCat() {
@@ -188,7 +243,12 @@ function under() {
   const y = a1.copy(yarn.pos).distanceTo(ray.ray.origin); if (!yarn.carried && ray.ray.distanceSqToPoint(yarn.pos) < 0.032 && (!c || y < c.s)) return { n: 'yarn' };
   const f = shelf.hit(ray.ray); if (f && (!c || f.d < c.s)) return f; if (c) return { n: 'cat', c };
   { const i = photos.pegs.findIndex((p) => p.g.visible && near(p.g)); if (i >= 0) return { n: 'print', i }; }
-  for (const [n, o] of things) if (near(o)) return { n }; return weather.windows.some((w) => ray.intersectObject(w).length) ? { n: 'window' } : null;
+  for (const [n, o] of things) {
+    const bd = propBounds.get(n);
+    if (bd && ray.ray.distanceSqToPoint(bd.center(a1)) > bd.rSq) continue;
+    if (near(o)) return { n };
+  }
+  return weather.windows.some((w) => ray.intersectObject(w).length) ? { n: 'window' } : null;
 }
 /** The feathers hang on a sheet of air in front of him, and slide along the floor below it. */
 function aimString() { const z = clamp(cat.pos.z + 0.35, 0.6, 2.4), s = (z - ray.ray.origin.z) / ray.ray.direction.z, p = ray.ray.at(s, V()); if (p.y < 0.1) { const f = onFloor(0.08); if (f) p.copy(f); } string.target.set(clamp(p.x, -3, 3.4), clamp(p.y, 0.08, 2.6), clamp(p.z, -0.6, 3.6)); }
@@ -213,7 +273,9 @@ canvas.addEventListener('pointerdown', (e) => {
 function pullLamp() { sound.play('click'); const on = lamp > 0.4; lampSet = on ? 0 : 1; return on; }
 /** What a tap does to the things around the room. The buttons for keyboards use the same list. */
 const TAPS = {
-  bowl: pourWater, dish: pourFood, hat: changeHat, player: touchPlayer, clock: turnClock, window: changeSky,
+  bowl: pourWater, dish: pourFood, hat: changeHat, trick: () => mind.trick(), player: touchPlayer, window: changeSky,
+  clock() { panels.open('clock-pop'); },
+  dreamnote() { note(dream.done ? `He wanted to ${dream.it.goal}, and did! Tap his hat for a trick.` : `Today he wants to ${dream.it.goal} (${dream.found.length} of 4 worked out).`); },
   lava() { nook.toggleLava(); sound.play('click'); },
   lamp() { if (pullLamp()) mind.lampOff(); },
   crumb() { if (vacuum.out) vacuum.home(); else { vacuum.start(); mind.vacuum(); } },
@@ -226,7 +288,18 @@ function up() {
   if (P.grab === 'box') { box.held = false; if (P.moved < 8) { box.bump(1); sound.play('card', 0.6); } }
   if (P.grab === 'yarn') { const tap = P.moved < 8, a = rnd(Math.PI * 2); yarn.held = false; if (performance.now() - lastMove > 120) P.throw.multiplyScalar(0.2); if (tap) yarn.push(Math.sin(a) * 2.4, Math.cos(a) * 1.8, 1.4); else yarn.push(P.throw.x * 0.7, P.throw.z * 0.7, clamp(P.throw.length() * 0.25, 0.2, 1.8)); mind.yarn(); }
   // Tap a figure to pick it up, and anywhere else to put it back.
-  if (P.moved < 10) { if (P.grab === 'figure') lookAt(P.fig); else if (P.grab === 'blind') unbox(P.box); else if (P.grab === 'held') shelf.turn(0.9, 0); else if (shelf.held) putBack(); if (P.grab === 'print') photos.look(P.print); if (P.grab === 'cat') { const d = (b) => ray.ray.distanceToPoint(a1.setFromMatrixPosition(cat.bones[b].matrixWorld)); if (ray.ray.distanceToPoint(cat.nose) < 0.062) mind.boop(); else if (ray.ray.distanceToPoint(cat.bell) < 0.07) changeHat(); else if (cat.pose === 'sit' && Math.min(d('pawFL'), d('pawFR')) < 0.12) mind.five(d('pawFL') < d('pawFR') ? 'L' : 'R'); } if (TAPS[P.grab]) { dream.saw(`tap:${P.grab}`); TAPS[P.grab](); } }
+  if (P.moved < 10) {
+    if (P.grab === 'figure') lookAt(P.fig); else if (P.grab === 'blind') unbox(P.box); else if (P.grab === 'held') shelf.turn(0.9, 0); else if (shelf.held) putBack();
+    if (P.grab === 'print') photos.look(P.print);
+    if (P.grab === 'cat') {
+      const d = (b) => ray.ray.distanceToPoint(a1.setFromMatrixPosition(cat.bones[b].matrixWorld));
+      if (ray.ray.distanceToPoint(cat.nose) < 0.062) mind.boop();
+      else if (ray.ray.distanceToPoint(cat.bell) < 0.085) changeHat();
+      else if (dream.wear && ray.ray.closestPointToPoint(cat.head, a1) && a1.y > cat.head.y + 0.13 && a1.distanceTo(cat.head) < 0.48) mind.trick();
+      else if (cat.pose === 'sit' && Math.min(d('pawFL'), d('pawFR')) < 0.12) mind.five(d('pawFL') < d('pawFR') ? 'L' : 'R');
+    }
+    if (TAPS[P.grab]) { dream.saw(`tap:${P.grab}`); TAPS[P.grab](); }
+  }
   P.down = false; P.grab = null; if (string.on && phone) string.target.y = Math.min(string.target.y, 0.1);
 }
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { lastPt = null; drift.tx = drift.ty = 0; env.pointer = null; });
@@ -237,8 +310,19 @@ function lookAt(f) { hear(); shelf.take(f); label(f); mind.peek(); }
 function putBack() { shelf.back(); tag.classList.remove('on'); }
 function unbox(b) { hear(); if (!shelf.open(b)) return; tag.classList.remove('on'); mind.peek(); }
 shelf.onOpen = (f, left) => { label(f, left); if (Math.random() < 0.75 || f.secret) speak(f.secret ? 'gold' : 'unbox'); };
+shelf.onPutBack = () => { speak('tidy'); };
 backB.addEventListener('click', putBack); nextB.addEventListener('click', () => lookAt(shelf.next())); lastB.addEventListener('click', () => lookAt(shelf.next(-1))); moreB.addEventListener('click', () => unbox());
-const panels = makePanels(), found = makeShelf(shelf, { pick: (f) => { lookAt(f); backB.focus({ focusVisible: false }); }, open: unbox });
+function refreshIdeaPop() {
+  $('idea-dream').hidden = dream.done;
+  $('idea-liked').hidden = taste.likedCount === 0;
+  const boxChip = document.querySelector('#idea-topics [data-topic="box"]');
+  if (boxChip) boxChip.hidden = !box.here;
+  const yarnChip = document.querySelector('#idea-topics [data-topic="yarn"]');
+  if (yarnChip) yarnChip.hidden = !!(yarn.held || yarn.carried);
+}
+const panels = makePanels([['idea', 'idea-pop'], ['focus-pill', 'clock-pop']], { 'idea-pop': refreshIdeaPop }), found = makeShelf(shelf, { pick: (f) => { lookAt(f); backB.focus({ focusVisible: false }); }, open: unbox });
+$('focus-btn').addEventListener('click', () => { hear(); if (focusEnd > 0) { stopFocus(); panels.close('clock-pop'); } else startFocus(); });
+$('light-btn').addEventListener('click', () => { hear(); turnClock(); });
 let hop = 0, petKey = 0, near_ = 0;
 $('pet').addEventListener('click', () => { hear(); petKey = 3; });
 addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || panels.shut(true) || inside.shut()) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
@@ -255,12 +339,13 @@ async function wakeBrain() {
   ideaB.hidden = !ok; if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
   wise = ok; minds(ok ? BRAIN : '0');
 }
-brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; showBrain(); wise = false; minds('0'); } else wakeBrain(); });
+brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; panels.close('idea-pop'); showBrain(); wise = false; minds('0'); } else wakeBrain(); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
 // Either way he wants to know what you thought of it.
 const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'), rateB = [$('yes'), $('no')]; let planT = 0, shownPlan = null;
 function write(plan, quiet) {
-  if (quiet && plan.rated) return; shownPlan = plan; scrap.classList.toggle('quiet', !!quiet); $('rate').hidden = !plan.idea; for (const b of rateB) { b.disabled = false; b.classList.remove('picked'); }
+  if (quiet && (plan.rated || plan === shownPlan)) { if (plan === shownPlan) { scrap.classList.add('on'); planT = 60; } return; }
+  shownPlan = plan; scrap.classList.toggle('quiet', !!quiet); $('rate').hidden = !plan.idea; for (const b of rateB) { b.disabled = false; b.classList.remove('picked'); }
   planL.replaceChildren(...plan.beats.map((b) => { const li = document.createElement('li'); li.textContent = b.text.replaceAll(' + ', ', '); return li; })); scrap.classList.add('on'); planT = 60;
   plan.on = (i) => { inside.tell('step', { i, beats: plan.beats }); [...planL.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); };
 }
@@ -268,14 +353,33 @@ async function rate(yes) {
   const plan = shownPlan; if (!plan || plan.rated) return; plan.rated = true; hear(); for (const b of rateB) b.disabled = true; $(yes ? 'yes' : 'no').classList.add('picked');
   say(pick(yes ? ['I know.', 'finally, someone with taste.', 'I’ll remember you said that.', 'there’s more where that came from.'] : ['wow. okay.', 'you’ll come around.', 'fine. never again.', 'art is hard.']));
   if (!await taste.rate(plan, yes)) note('That answer didn’t save.');
+  $('idea-liked').hidden = taste.likedCount === 0;
 }
 rateB.forEach((b, i) => b.addEventListener('click', () => rate(!i)));
-async function haveIdea() {
-  hear(); if (ideaB.disabled) return; ideaB.disabled = true; put(ideaB, 'Hmm…');
-  const plan = await brain.scheme(now_(), can(), true); ideaB.disabled = false; put(ideaB, 'Idea');
-  if (!plan) { say('no. nothing. it’s empty in here.'); return; } write(plan); if (!mind.invent(plan)) { scrap.classList.remove('on'); say('hold on. I’m busy.'); }
+async function haveIdea({ mode, focus } = {}) {
+  hear(); panels.close('idea-pop');
+  if (ideaB.disabled) return;
+  let plan;
+  if (mode === 'liked') {
+    plan = taste.encore(can(), true);
+    if (!plan) { say('nothing fits the room right now.'); return; }
+  } else {
+    ideaB.disabled = true; put(ideaB, 'Hmm…');
+    const opts = mode === 'dream' ? { ...can(), title: dream.lesson } : focus ? { ...can(), focus } : can();
+    plan = await brain.scheme(now_(), opts, true);
+    ideaB.disabled = false; put(ideaB, 'Idea');
+    if (!plan) { say('no. nothing. it’s empty in here.'); return; }
+    if (mode === 'dream') { plan.lesson = true; plan.title = dream.lesson; note(`Practicing: ${dream.it.goal}`); }
+  }
+  write(plan);
+  const res = mind.invent(plan);
+  if (res === 'later') say('right after this.');
+  else if (!res) scrap.classList.remove('on');
 }
-ideaB.addEventListener('click', haveIdea);
+$('idea-any').addEventListener('click', () => haveIdea());
+$('idea-dream').addEventListener('click', () => haveIdea({ mode: 'dream' }));
+$('idea-liked').addEventListener('click', () => haveIdea({ mode: 'liked' }));
+for (const b of document.querySelectorAll('#idea-topics [data-topic]')) b.addEventListener('click', () => haveIdea({ focus: b.dataset.topic }));
 weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.start();
 showBrain(); if (wise && !window.__byHand) wakeBrain();
 let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { gone = performance.now(); saveNeeds(); sound.hush(true); } else { sound.hush(false); last = performance.now(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); } });
@@ -298,7 +402,7 @@ function moths(dt, t) {
 }
 
 // ---- every frame
-let t = 0, saveT = 10, last = performance.now(), slow = 0, frames = 0, skip = false;
+let t = 0, saveT = 10, last = performance.now(), slow = 0, frames = 0, goodFrames = 0, skip = false;
 const head = V();
 function tick(dt) {
   t += dt; env.idle += dt;
@@ -306,17 +410,23 @@ function tick(dt) {
   const want = lampSet ?? auto, was = lamp; lamp += (want - lamp) * ease(9, dt); lit -= dt; if (lit < 0 || shift !== shiftTo || weather.moving || Math.abs(lamp - was) > 0.002) { lit = 1; relight(); }
   if (petKey > 0) { petKey -= dt; const s = Math.sin(t * 5), p = V(cat.head.x + s * 0.15, cat.head.y + 0.3, cat.head.z + 0.1); mind.pet(p, V(Math.cos(t * 5), 0, 0), 'head', dt * 0.9); }
   birds(dt, t); moths(dt, t); mug.update(dt, t, cam.position); if (mug.state === 'floor' && mug.away > 75) mug.home();
-  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); dish.update(dt); waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); hats.update(dt, cam); room.update(dt, t, shown()); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
+  string.update(dt, cam); { const x = yarn.pos.x - cat.pos.x, z = yarn.pos.z - cat.pos.z, e = Math.hypot(x, z) || 1; if (e < 0.42 && cat.pos.y < 0.3 && !yarn.held && !yarn.carried && mind.name !== 'yarn' && mind.name !== 'gift') yarn.push((x / e) * 0.5, (z / e) * 0.5, 0); } yarn.update(dt, box); treats.update(dt); bowl.update(dt, t, L, lamp); dish.update(dt); if (!dish.low) dishReminded = false; waterB.classList.toggle('thirsty', bowl.low); vacuum.update(dt, { box, yarn, cat: cat.pos, rider: mind.riding, night: L.night }); mind.update(dt, t); box.update(dt, t); cat.update(dt); hats.update(dt, cam); room.update(dt, t, shown()); weather.update(dt, L); photos.update(dt, t, weather.now.wind);
   shade.position.set(cat.pos.x + Math.sin(cat.yaw) * -0.05, cat.pos.y > 0.3 && !mind.inBox && !mind.flying ? cat.pos.y + 0.004 : 0.052, cat.pos.z); shade.rotation.y = cat.yaw; shade.visible = !mind.inBox; shade.material.opacity = 0.5;
   hop = Math.max(0, hop - dt * 1.6); room.glow.children.forEach((o) => { o.position.y = Math.sin(hop * Math.PI) * 0.14; });
   if (!still) { drift.x += ((drift.tx ?? 0) - drift.x) * ease(2, dt); drift.y += ((drift.ty ?? 0) - drift.y) * ease(2, dt); }
-  camera(dt); shelf.update(dt, t, cam, L.night, cam.position.distanceTo(cat.head)); { const h = shelf.held || shelf.opening ? 1 : 0; near_ += (h - near_) * ease(5, dt); vinyl.light(L, lerp(lerp(0.4, 1, Math.max(L.day, lamp * 0.45)), 0.95, near_)); } nook.update(dt, t, music.on && !sound.muted, L.night); fill.intensity += ((shelf.held || shelf.opening ? 2.6 : env.show ? 1.7 : 0) - fill.intensity) * ease(5, dt); if (env.show) fill.color.setHSL((t * 0.13) % 1, 0.75, 0.62); else fill.color.setHex(0xfff0dc);
-  slipT -= dt; if (slipT < 0) slip.classList.remove('on'); if (slipT > -0.4) placeSlip();
+  camera(dt); const camDist = cam.position.distanceTo(cat.head); cat.lod(camDist);
+  shelf.update(dt, t, cam, L.night, camDist); { const h = shelf.held || shelf.opening ? 1 : 0; near_ += (h - near_) * ease(5, dt); vinyl.light(L, lerp(lerp(0.4, 1, Math.max(L.day, lamp * 0.45)), 0.95, near_)); } nook.update(dt, t, music.on && !sound.muted, L.night); fill.intensity += ((shelf.held || shelf.opening ? 2.6 : env.show ? 1.7 : 0) - fill.intensity) * ease(5, dt); if (env.show) fill.color.setHSL((t * 0.13) % 1, 0.75, 0.62); else fill.color.setHex(0xfff0dc);
+  slipT -= dt; if (slipT < 0) slip.classList.remove('on'); if (slipT > 0) placeSlip();
   // Once he is done there is time to answer, then the paper goes away.
-  planT -= dt; if (mind.name !== 'plan') planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
+  planT -= dt; if (mind.name !== 'plan' && mind.name !== 'try' && !mind.queuedPlan) planT = Math.min(planT, shownPlan?.rated || !shownPlan?.idea ? 1.6 : 10); if (planT < 0) scrap.classList.remove('on');
   tipT -= dt; if (tipT < 0) tip.classList.remove('on');
-  inside.now({ mood: mind.mood, time: hours(), doing: mind.name, needs, dream }); if ((saveT -= dt) < 0) { saveT = 10; saveNeeds(); if (dream.wake(today())) { brain.dream = dream.it.goal; hats.wear(dream.wear); } }
-  head.copy(cat.head).project(cam); sound.place(head.x, cam.position.distanceTo(cat.head)); sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
+  if (focusEnd > 0) {
+    const leftMs = focusEnd - Date.now();
+    if (leftMs <= 0) { stopFocus(true); sound.play('chime'); note('25 minutes done. Time to stretch.'); mind.breaktime(); }
+    else { const sec = Math.ceil(leftMs / 1000); if (sec !== lastClockSec) { lastClockSec = sec; $('focus-time').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; } }
+  }
+  inside.now({ mood: mind.mood, time: hours(), doing: mind.name, needs, dream }); if ((saveT -= dt) < 0) { saveT = 10; saveNeeds(); if (dream.wake(today())) { brain.dream = dream.it.goal; hats.wear(dream.wear); syncDreamNote(); syncHatUi(); inside.refreshDream?.(); } }
+  head.copy(cat.head).project(cam); sound.place(head.x, camDist); sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
 }
 const draw = () => post.render(scene, cam);
 // A phone short of memory takes the graphics away. Better to say so than to leave a frozen cat.
@@ -324,15 +434,20 @@ let lost = false, bad = 0; const faint = () => { lost = true; $('lost').hidden =
 function frame(now) {
   if (lost) return; requestAnimationFrame(frame); const raw = (now - last) / 1000;
   // Sixty frames a second is plenty for a cat. A faster screen would only cost battery.
-  if (raw < 0.0105) return;
-  // Asleep and nobody near: half the frames, half the battery.
-  if (mind.asleep && mind.engaged < 0.05 && !P.down && (skip = !skip)) return;
+  if (raw < (soft ? 0.065 : 0.0105)) return;
+  // Asleep or idle and nobody near: half the frames, half the battery.
+  if (((mind.asleep && mind.engaged < 0.05) || env.idle > 75) && !P.down && !string.on && !vacuum.out && !shelf.held && !shelf.opening && (skip = !skip)) return;
   last = now; try { tick(clamp(raw, 0.001, 0.05)); draw(); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad > 60) faint(); return; }
-  // If this machine is struggling, draw fewer pixels.
-  if (raw < 0.2 && !mind.asleep) { slow = lerp(slow, raw, 0.04); if (++frames > 90 && slow > 0.024 && quality > 0.55) { quality *= 0.84; cat.thin(); frames = 0; slow = 0.016; size(); } }
+  // If this machine is struggling, draw fewer pixels; recover when headroom returns.
+  if (!soft && raw < 0.2 && !mind.asleep) {
+    slow = lerp(slow, raw, 0.04);
+    if (slow > 0.024) goodFrames = 0;
+    if (++frames > 90 && slow > 0.024 && quality > 0.55) { quality *= 0.84; cat.thin(); frames = 0; slow = 0.016; size(); }
+    else if (raw < 0.0175 && env.idle < 75 && quality < 1) { if (++goodFrames > 180) { quality = Math.min(1, quality / 0.88); goodFrames = 0; cat.thicken(); size(); } }
+  }
 }
 let visits = 0; try { visits = +(localStorage.getItem('theo-visits') ?? 0); localStorage.setItem('theo-visits', visits + 1); } catch { /* private window */ } env.met = visits > 0; try { const was = +(localStorage.getItem('theo-seen') ?? 0); env.days = was ? (Date.now() - was) / 864e5 : 0; localStorage.setItem('theo-seen', Date.now()); } catch { /* private window */ }
 size(); mind.do(still ? 'love' : 'hello'); eye.set(0.35 * (aspect > 1 ? 1 : 0.2), 2.2, 8.6); cam.position.copy(eye); cam.lookAt(look); L = lightAt(shown()); weather.dress(L); lamp = auto = L.lamp; relight(); slow = 0.016;
 tick(0.016); camera(0, true); tick(0.016); draw(); document.body.classList.add('ready');
-if (window.__byHand) window.__room = { dish, needs, dream, hats, pourFood, changeHat, tick, draw, cat, mind, weather, snap, photos, vacuum, moth, changeSky, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
+if (window.__byHand) window.__room = { dish, needs, dream, hats, pourFood, changeHat, tick, draw, cat, mind, weather, snap, photos, vacuum, moth, changeSky, box, mug, string, env, cam, turnClock, under, P, get shiftTo() { return shiftTo; }, get lampSet() { return lampSet; }, setHour: (h) => { const n = real(); shift = shiftTo = townHour(n, h) - n; relight(); }, giveBox, giveTreat, toggleString, yarn, treats, shelf, bowl, pourWater, nook, music, lookAt, unbox, putBack, touchPlayer, sound, bird, things, brain, speak, wakeBrain, haveIdea, can, startFocus, stopFocus, nextDream, openIdea: () => panels.open('idea-pop'), trick: () => mind.trick(), focusEnd: () => focusEnd, act: (text, idea) => { const beats = parse(text, can()), plan = { idea, beats }; if (!beats) return false; write(plan); return mind.invent(plan); } };
 else requestAnimationFrame(frame);

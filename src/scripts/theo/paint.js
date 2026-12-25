@@ -45,29 +45,29 @@ export function plaster() {
 }
 
 export function planks() {
-  const S = 2048, [c, x] = canvas(S, S), r = seeded(11), n = 14, w = S / n;
+  const S = 1024, [c, x] = canvas(S, S), r = seeded(11), n = 14, w = S / n;
   const tones = [0xa9705a, 0x9c644f, 0xb57d62, 0x93604f, 0xa86a50, 0xba8468];
   for (let i = 0; i < n; i++) {
-    let y = -r() * 700;
+    let y = -r() * 350;
     while (y < S) {
-      const l = 500 + r() * 700, t = tones[Math.floor(r() * tones.length)];
+      const l = 250 + r() * 350, t = tones[Math.floor(r() * tones.length)];
       x.save(); x.beginPath(); x.rect(i * w, y, w, l); x.clip();
       x.fillStyle = css(t); x.fillRect(i * w, y, w, l);
       for (let k = 0; k < 46; k++) {
         x.strokeStyle = css(r() < 0.5 ? 0x6b3f3c : 0xdca37c, 0.06 + r() * 0.13);
-        x.lineWidth = 1 + r() * 9;
+        x.lineWidth = 0.5 + r() * 4.5;
         const gx = i * w + r() * w, s = r() * 9;
         x.beginPath(); x.moveTo(gx, y);
-        for (let q = 0; q <= l; q += 60) x.lineTo(gx + Math.sin(q / 150 + s) * 5, y + q);
+        for (let q = 0; q <= l; q += 30) x.lineTo(gx + Math.sin(q / 75 + s) * 2.5, y + q);
         x.stroke();
       }
-      if (r() < 0.4) { x.fillStyle = 'rgba(80,42,42,.35)'; x.beginPath(); x.ellipse(i * w + w * (0.3 + r() * 0.4), y + l * r(), 8, 17, 0, 0, TAU); x.fill(); }
-      x.strokeStyle = 'rgba(255,214,170,.28)'; x.lineWidth = 5; x.strokeRect(i * w + 5, y + 5, w - 10, l - 10);
+      if (r() < 0.4) { x.fillStyle = 'rgba(80,42,42,.35)'; x.beginPath(); x.ellipse(i * w + w * (0.3 + r() * 0.4), y + l * r(), 4, 8.5, 0, 0, TAU); x.fill(); }
+      x.strokeStyle = 'rgba(255,214,170,.28)'; x.lineWidth = 2.5; x.strokeRect(i * w + 2.5, y + 2.5, w - 5, l - 5);
       x.restore();
-      x.fillStyle = 'rgba(58,28,38,.75)'; x.fillRect(i * w, y - 2, w, 5);
+      x.fillStyle = 'rgba(58,28,38,.75)'; x.fillRect(i * w, y - 1, w, 2.5);
       y += l;
     }
-    x.fillStyle = 'rgba(58,28,38,.8)'; x.fillRect(i * w - 3, 0, 6, S);
+    x.fillStyle = 'rgba(58,28,38,.8)'; x.fillRect(i * w - 1.5, 0, 3, S);
   }
   return texture(c, [1, 1]);
 }
@@ -91,20 +91,20 @@ export function cloth(base, a, b) {
 }
 
 export function rug() {
-  const W = 1536, H = 1024, [c, x] = canvas(W, H), r = seeded(8);
+  const W = 1024, H = 684, sc = 2 / 3, [c, x] = canvas(W, H), r = seeded(8);
   const red = '#a9463c', cream = '#e8cfa6', ink = '#5a3a52', gold = '#d08d4a', teal = '#4c7f80';
   x.fillStyle = red; x.fillRect(0, 0, W, H);
-  const frame = (m, t, col) => { x.strokeStyle = col; x.lineWidth = t; x.strokeRect(m, m, W - 2 * m, H - 2 * m); };
+  const frame = (m, t, col) => { x.strokeStyle = col; x.lineWidth = t * sc; x.strokeRect(m * sc, m * sc, W - 2 * m * sc, H - 2 * m * sc); };
   frame(22, 44, ink); frame(84, 72, cream); frame(136, 16, gold); frame(166, 22, teal);
-  const dia = (cx, cy, a, b, col) => { x.fillStyle = col; x.beginPath(); const s = 7; for (let k = 0; k < 4; k++) for (let i = 0; i < s; i++) { const t = i / s, u = (i + 1) / s, sx = [1, -1, -1, 1][k], sy = [1, 1, -1, -1][k]; const f = k % 2 ? [1 - t, t, u] : [t, 1 - t, 1 - t]; if (k % 2) { x.lineTo(cx + sx * a * t, cy + sy * b * (1 - t)); x.lineTo(cx + sx * a * u, cy + sy * b * (1 - t)); } else { x.lineTo(cx + sx * a * (1 - t), cy + sy * b * t); x.lineTo(cx + sx * a * (1 - t), cy + sy * b * u); } } x.closePath(); x.fill(); };
-  for (let i = 0; i < 22; i++) { const px = 100 + i * ((W - 200) / 21); for (const y of [84, H - 84]) dia(px, y, 26, 26, i % 2 ? red : teal); }
-  for (let i = 1; i < 14; i++) { const py = 84 + i * ((H - 168) / 14); for (const px of [84, W - 84]) dia(px, py, 26, 26, i % 2 ? red : teal); }
+  const dia = (cx, cy, a, b, col) => { x.fillStyle = col; x.beginPath(); const s = 7; for (let k = 0; k < 4; k++) for (let i = 0; i < s; i++) { const t = i / s, u = (i + 1) / s, sx = [1, -1, -1, 1][k], sy = [1, 1, -1, -1][k]; if (k % 2) { x.lineTo(cx + sx * a * t, cy + sy * b * (1 - t)); x.lineTo(cx + sx * a * u, cy + sy * b * (1 - t)); } else { x.lineTo(cx + sx * a * (1 - t), cy + sy * b * t); x.lineTo(cx + sx * a * (1 - t), cy + sy * b * u); } } x.closePath(); x.fill(); };
+  for (let i = 0; i < 22; i++) { const px = 100 * sc + i * ((W - 200 * sc) / 21); for (const y of [84 * sc, H - 84 * sc]) dia(px, y, 26 * sc, 26 * sc, i % 2 ? red : teal); }
+  for (let i = 1; i < 14; i++) { const py = 84 * sc + i * ((H - 168 * sc) / 14); for (const px of [84 * sc, W - 84 * sc]) dia(px, py, 26 * sc, 26 * sc, i % 2 ? red : teal); }
   // One big medallion, small stars around it, plenty of plain red to nap on.
-  { const cx = W / 2, cy = H / 2; dia(cx, cy, 400, 270, ink); dia(cx, cy, 366, 244, cream); dia(cx, cy, 316, 208, red); dia(cx, cy, 210, 138, teal); dia(cx, cy, 172, 112, cream); dia(cx, cy, 128, 82, gold); dia(cx, cy, 70, 44, ink); }
-  for (const [px, py] of [[0.2, 0.28], [0.2, 0.72], [0.8, 0.28], [0.8, 0.72]]) { dia(W * px, H * py, 74, 74, ink); dia(W * px, H * py, 52, 52, gold); dia(W * px, H * py, 24, 24, cream); }
-  for (const px of [0.165, 0.835]) { dia(W * px, H * 0.5, 40, 40, teal); dia(W * px, H * 0.5, 18, 18, cream); }
-  strokes(x, W, H, r, { colors: [0xfff0d0, 0x3a1a30, 0xffc080], n: 2600, len: 34, wide: 5, alpha: 0.13, spread: 0.25, tile: false });
-  for (let i = 0; i < H; i += 7) { x.fillStyle = 'rgba(40,12,30,.09)'; x.fillRect(0, i, W, 3); }
+  { const cx = W / 2, cy = H / 2; for (const [a, b, col] of [[400, 270, ink], [366, 244, cream], [316, 208, red], [210, 138, teal], [172, 112, cream], [128, 82, gold], [70, 44, ink]]) dia(cx, cy, a * sc, b * sc, col); }
+  for (const [px, py] of [[0.2, 0.28], [0.2, 0.72], [0.8, 0.28], [0.8, 0.72]]) { dia(W * px, H * py, 74 * sc, 74 * sc, ink); dia(W * px, H * py, 52 * sc, 52 * sc, gold); dia(W * px, H * py, 24 * sc, 24 * sc, cream); }
+  for (const px of [0.165, 0.835]) { dia(W * px, H * 0.5, 40 * sc, 40 * sc, teal); dia(W * px, H * 0.5, 18 * sc, 18 * sc, cream); }
+  strokes(x, W, H, r, { colors: [0xfff0d0, 0x3a1a30, 0xffc080], n: 1600, len: 34 * sc, wide: 5 * sc, alpha: 0.13, spread: 0.25, tile: false });
+  for (let i = 0; i < H; i += Math.round(5)) { x.fillStyle = 'rgba(40,12,30,.09)'; x.fillRect(0, i, W, 2); }
   return texture(c);
 }
 

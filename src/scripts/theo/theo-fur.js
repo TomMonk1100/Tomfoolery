@@ -20,17 +20,28 @@ function hair() {
 function strands(a, S, cells, seed, tall, thick) {
   const r = seeded(seed), pts = [];
   for (let j = 0; j < cells; j++) for (let i = 0; i < cells; i++) pts.push([(i + 0.15 + r() * 0.7) / cells, (j + 0.15 + r() * 0.7) / cells, 0.55 + r() * 0.45, r()]);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const u = (x + 0.5) / S, v = (y + 0.5) / S, ci = Math.floor(u * cells), cj = Math.floor(v * cells);
-    let best = 0, tone = 0;
-    for (let dj = -1; dj < 2; dj++) for (let di = -1; di < 2; di++) {
-      const p = pts[((cj + dj + cells) % cells) * cells + ((ci + di + cells) % cells)];
-      let dx = Math.abs(p[0] - u), dy = Math.abs(p[1] - v); dx = Math.min(dx, 1 - dx); dy = Math.min(dy, 1 - dy);
-      const q = p[2] * tall * (1 - ((dx * dx + dy * dy) * cells * cells) / thick);
-      if (q > best) { best = q; tone = p[3]; }
+  const bestBuf = new Float32Array(S * S), toneBuf = new Float32Array(S * S);
+  const radius = Math.ceil((Math.sqrt(thick) / cells) * S) + 1;
+  for (let k = 0; k < pts.length; k++) {
+    const p = pts[k], px = p[0], py = p[1], h = p[2], pTone = p[3];
+    const cx = Math.floor(px * S), cy = Math.floor(py * S);
+    for (let sy = cy - radius; sy <= cy + radius; sy++) {
+      const y = ((sy % S) + S) % S, v = (y + 0.5) / S;
+      let dy = Math.abs(py - v); dy = Math.min(dy, 1 - dy);
+      const dy2 = dy * dy;
+      if (dy2 * cells * cells >= thick) continue;
+      const row = y * S;
+      for (let sx = cx - radius; sx <= cx + radius; sx++) {
+        const x = ((sx % S) + S) % S, u = (x + 0.5) / S;
+        let dx = Math.abs(px - u); dx = Math.min(dx, 1 - dx);
+        const q = h * tall * (1 - ((dx * dx + dy2) * cells * cells) / thick);
+        const idx = row + x;
+        if (q > bestBuf[idx]) { bestBuf[idx] = q; toneBuf[idx] = pTone; }
+      }
     }
-    const o = (y * S + x) * 4;
-    if (best * 255 > a[o]) { a[o] = best * 255; a[o + 1] = tone * 255; }
+  }
+  for (let idx = 0, o = 0; idx < S * S; idx++, o += 4) {
+    if (bestBuf[idx] * 255 > a[o]) { a[o] = bestBuf[idx] * 255; a[o + 1] = toneBuf[idx] * 255; }
   }
 }
 

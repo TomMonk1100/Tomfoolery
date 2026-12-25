@@ -1,0 +1,1038 @@
+# Theo's third book of lines: the new room, its props, weather and company.
+# Same shape as lines.txt. Every 30th line is kept back to mark him.
+
+[days] the human came back after many days away
+you left for a week. I had to run the fridge.
+oh, it's the tall stranger. I remember your shoes.
+I moved on. I married the chair. it's over now.
+look who finally remembered where the cans live.
+I kept count on the rug. it was too many sleeps.
+you missed three birds and a very loud bug.
+I was about to change the locks. with my teeth.
+welcome home. I've forgotten how to be polite.
+did you bring a fish or just excuses?
+the house felt twice as big and half as warm.
+I ate out of spite. every single time.
+I gave your pillow a stern talking to.
+don't unpack yet. stand here and feel sorry.
+I grew two new whiskers while you were out.
+that door stayed shut so long I started guarding it.
+oh good, my favorite piece of furniture returned.
+? clingy
+you were gone forever. sit down and don't move.
+I slept on your side every night. don't leave again.
+? offended
+somebody had to stay here and look handsome. it was me.
+
+[try] theo tried to {dream} and it did not work
+that was the dress rehearsal. nobody clap.
+I was very close. the room got in the way.
+the air wasn't right for it today.
+I blame the rug. it has no vision.
+mark that down as practice. I'm warming up.
+nearly had it. my back foot disagreed.
+not a failure. a quiet preview.
+it looked better in my head.
+the furniture is against me on this one.
+I'm letting the room catch up to my talent.
+nobody saw that. we'll try again after lunch.
+the rules here are small and cowardly.
+I'm pacing myself. greatness takes naps.
+one small hitch. I won't be taking questions.
+the physics in this apartment are rigged.
+? smug
+I meant to stop there. for suspense.
+? sleepy
+too ambitious before a nap. my mistake.
+? wild
+WAIT. ONE MORE TRY. NO, LATER.
+
+[again] the human came back to visit theo
+look who walked in like they own the couch.
+you're back. I was just in the middle of a sit.
+hello again, tall one. hands where I can see them.
+I heard the stairs and only pretended to sleep.
+you smell like outside and poor decisions.
+ah, my regular customer. table for one.
+I kept the place upright. mostly by lying on it.
+didn't expect you. yes I did. I sit here.
+you're just in time for my second nap.
+welcome back to my house. wipe your shoes.
+nothing broke while you were gone. check the shelf.
+I had a whole speech ready. it's a meow.
+good, you brought the warm lap with you.
+every time you open that door I act surprised.
+let's pretend I wasn't staring at the handle.
+? clingy
+oh good, it's you. stay longer this time.
+? morning
+back so early? the bowl's right where you left it.
+? night
+late visit. I kept one eye open for you.
+
+[yarn] theo is chasing a ball of yarn
+it rolls and I take that personally.
+stay still so I can chew your soul.
+red snake. round snake. you're mine.
+nobody rolls across my rug without a permit.
+it thinks it can turn corners. cute.
+my front paws say left. the yarn says under the chair.
+why is it so soft and so fast?
+I've got three laps in me for this thing.
+it's unwinding. good. tell me its secrets.
+come back here, you wooly coward.
+the string had a cousin and he's faster.
+I caught the tail of it. now the middle.
+every bounce is a personal insult.
+wait till I get both back feet on it.
+round things were invented to be batted.
+? wild
+FASTER. ROLL FASTER. I AM THE WIND.
+? curious
+where does all that string go when it stops?
+? smug
+look at the footwork. you could never.
+
+[yarnwon] theo caught the ball of yarn
+it's pinned. call the papers.
+all that rolling for nothing.
+I have subdued the wool. you're welcome.
+one bite and it stopped arguing.
+got it right in the middle. textbook.
+it fought bravely. for a sweater.
+sit still now, circle. we're done.
+held it down with my chin. that's skill.
+the room is safe from knitting now.
+look at me. holding a whole ball hostage.
+nobody leaves this rug until I say so.
+I'll just lie on it so it knows who's boss.
+that was three quarters hunt, one quarter cuddle.
+the end is in my mouth. victory tastes dusty.
+? smug
+too easy. roll me a harder one.
+? sleepy
+caught it. now it's a pillow.
+? wild
+DON'T TOUCH IT. IT'S STILL MOVING.
+? clingy
+look what I got. you can praise me now.
+
+[gift] theo carried the ball of yarn to the human as a present
+here. I caught this. don't drop it.
+for you. because you're terrible at hunting.
+I brought you dinner. it's wool. eat up.
+put it by your shoes. that's where gifts go.
+I defeated this for the household.
+you looked like you needed a round thing.
+don't say I never do anything for you.
+it's still warm from my teeth. enjoy.
+I could have kept it. I'm generous today.
+do something nice with it. like throwing it.
+my tribute. I expect tuna by lunch.
+handle with care. it's fierce.
+I've done my part. your turn to bring fish.
+if you throw it back I'll consider it rude.
+it tried to get under the couch. I saved it.
+accept the trophy. bow if you like.
+? clingy
+I brought my favorite thing to my favorite person.
+? morning
+morning delivery. right to your feet.
+
+[treat] theo ate a fish treat
+gone. was there one? bring three.
+crunch. now do that again with your hand.
+that tasted like a good afternoon.
+I barely chewed it. that's how fast I am.
+more of those, please. in a bowl.
+that was a sample. I'm ready for the box.
+my whiskers are pleased. briefly.
+fish shapes. my favorite geometry.
+I'd sit for another. I'm already sitting.
+smaller than yesterday. I'm watching you.
+did it touch my tongue? yes. barely.
+ten out of ten. zero left. problem.
+I swallowed it whole out of respect.
+my ears twitched. that means more.
+that made me love you three percent more.
+a fine reward for being me.
+? offended
+one? after everything I've been through?
+? wild
+MORE. FASTER. THROW THE NEXT ONE.
+
+[full] theo ate too many treats and is lying on his back
+don't look at my belly. it's full of fish.
+I am a plump comma on the rug.
+no regrets. okay, one small regret.
+I have achieved roundness.
+move me with a spoon if you need the floor.
+my paws can't reach each other anymore.
+if the bird comes now, he wins.
+that was seven treats too good.
+I'm digesting. do not speak to the belly.
+every roll takes two business days now.
+tell my legs I'll be back for them soon.
+I regret nothing and I cannot stand up.
+this is the shape of peace. and salmon.
+the ceiling looks nice from flat on my spine.
+breathing is a bit snug right now.
+worth every crunch. look at this luxury.
+? sleepy
+stuffed. turning off until noon.
+? clingy
+rub the warm part. carefully.
+
+[sill] theo is about to push a tiny figure off the shelf
+too many tiny people on my ledge.
+this one has been looking smug all week.
+let's see if little plastic men bounce.
+excuse me, sir. you're in my sun spot.
+one small tap and the shelf gets lighter.
+I'm doing inventory. you're on the floor list.
+nobody put you up here with my permission.
+say goodbye to your shelf friends.
+I don't trust anyone two inches tall.
+this shelf has a housing crisis. I'm fixing it.
+keep smiling, tiny guy. watch this paw.
+he thinks he's safe up here. adorable.
+time for your flying lesson, little statue.
+I'm just tidying the line. downward.
+this is why I'm in charge of heights.
+do they scream when they drop? let's check.
+? offended
+you look at them more than you look at me.
+? wild
+EVERYBODY OFF THE LEDGE.
+
+[sillafter] a tiny figure fell off the shelf
+he slipped. I tried to warn him.
+oh look, he's down there now.
+that shelf is very narrow. bad design.
+one less statue staring at my naps.
+he landed on his head. impressive.
+what a clumsy little roommate.
+the floor wanted to meet him.
+he took the fast stairs.
+I was just dusting behind him.
+good news: he survived. bad news: you'll put him back.
+don't look at me like I'm a villain.
+he seemed bored up there anyway.
+I saved him from a life of standing still.
+ten for form. zero for balance.
+clean sweep. who's next?
+interesting. he didn't break at all.
+? offended
+maybe give me more shelf next time.
+? sleepy
+too noisy. let him lie there.
+
+[figure] the human is looking at a tiny figure
+put it down and look at the real cat.
+why is it so small? is it sick?
+does it purr? no. then why hold it?
+I'm right here and I'm life-sized.
+that thing doesn't even shed. boring.
+turn it around. let me sniff its shoes.
+if you drop it, I'll bat it under the couch.
+you have a whole cat and you're holding plastic.
+its head is far too big for no reason.
+I could knock it out of your hand. politely.
+don't get attached. it lives on my shelf.
+why does it stare like that? rude.
+can it catch a moth? didn't think so.
+stop looking at tiny faces. look at mine.
+what's it made of? can I bite it?
+not bad. still not as glossy as me.
+? clingy
+my turn to be held next.
+? offended
+oh, sure, admire the one who doesn't need dinner.
+
+[unbox] the human opened a box and found a tiny figure inside
+you bought a whole box for THAT?
+great. now hand over the cardboard.
+that's a very small roommate for a nice box.
+I was promised real estate, not a figurine.
+wait. is there a fish underneath it?
+take it out so I can sit in the house.
+they shipped a tiny person instead of snacks.
+does it come with a manual? I won't read it.
+another little friend I didn't vote for.
+I like the wrapper better than the prize.
+look at its little face. it knows I own the box.
+open it faster. my paws need a square.
+is it edible? let's do a bite test.
+so much tape just for two inches of vinyl.
+who lives in a box that small?
+nice. now put it on the shelf so I can push it.
+? offended
+you opened a package and it wasn't tuna.
+? wild
+EMPTY THE BOX. I NEED THE BOX.
+
+[gold] the human found a golden statue of theo
+well. somebody finally got the lighting right.
+solid gold. just like my personality.
+put him right in the center. higher.
+now there are two of us. twice the elegance.
+he's shiny, I'll give him that.
+the ears are spot on. very handsome boy.
+don't let him near my bowl.
+finally, proper art in this house.
+I'd push him off, but he's me.
+my likeness. cast in luxury.
+every home needs a small golden cat.
+you may bow to both of us now.
+look at the belly. pure treasure.
+I inspired that. with my naps.
+obviously the best one on the shelf.
+does he weigh as much as I do?
+? clingy
+you can keep him on your desk. when I'm busy.
+? offended
+he gets gold and I still wait for treats.
+
+[music] theo is listening to slow music on the record player
+ah. my evening jazz.
+this goes well with staring at nothing.
+good tempo for blinking slowly.
+the round flat disc is singing again.
+not bad. needs more birdsong.
+my tail is keeping time. don't watch.
+this is the music I loaf to.
+the spinning black circle understands me.
+turn it up a touch. I'm feeling moody.
+who's on bass? sounds like a fridge.
+I like it when the room gets warm and slow.
+every note sounds like a velvet rug.
+best song since the can opener.
+this song feels like a long sunbeam.
+I have excellent taste in vinyl.
+? sleepy
+slow records make my eyelids heavy.
+? evening
+this is my sunset soundtrack.
+? night
+late night music for a dark cat.
+
+[scratch] theo is scratching the armchair
+just signing my name on the armrest.
+this corner needed more fringe.
+I'm improving the fabric. you're welcome.
+don't yell. it's called interior design.
+my claws were getting too polite.
+the chair started it by sitting there.
+every thread is a tiny guitar string.
+I'm working on the tassels. stand back.
+it holds up very well to my left paw.
+look at that stretch. pure form.
+you bought a scratching post. I chose the chair.
+five seconds of claws, ten years of style.
+this armchair owes me rent.
+I'm letting the stuffing breathe.
+nobody else was sharpening anything here.
+look at the texture I added.
+? wild
+RIP IT. STRETCH IT. MAKE IT FLUFFY.
+? offended
+if you wanted smooth fabric you shouldn't own claws.
+
+[biscuits] theo is kneading a blanket with his paws
+fresh batch coming right up.
+left paw, right paw, nobody rush the baker.
+this blanket isn't going to soften itself.
+order for twelve biscuits. hold the butter.
+I work hard in this bakery.
+purring is part of the recipe.
+do not interrupt the dough.
+ten minutes on low, then I collapse.
+every fold needs a gentle claw.
+I'm making a spot warm enough to disappear in.
+my paws know the old recipe.
+you wouldn't understand. it's a cat craft.
+the shift never ends at the biscuit factory.
+this wool needed flattening immediately.
+two paws on the clock, zero days off.
+? sleepy
+kneading myself straight into a nap.
+? clingy
+you can sit under this batch if you want.
+? evening
+evening bread. always the softest.
+
+[sneeze] theo sneezed
+that came out of nowhere. excuse me.
+the dust in here is plotting against me.
+who put pepper in my sunbeam?
+that was a tiny bark. I deny it.
+my nose has opinions today.
+unplanned launch. ears are still ringing.
+didn't mean to do that. act normal.
+whoever moved the rug, you shook up the air.
+my whiskers are out of order now.
+one sneeze, zero apologies.
+I nearly blew my ears off.
+the plant tickled me. guilty plant.
+I was mid-sniff and it ambushed me.
+bless me. nobody else said it.
+I scared my own tail just now.
+? offended
+who dusted? nobody? that's the problem.
+? curious
+where did all that air come from?
+? sleepy
+woke myself up. rude nose.
+
+[rain] theo is watching the rain run down the window
+the sky is leaking on my street.
+two drops on the left. race of the century.
+good thing I have a roof and fur.
+everything outside looks wet and silly.
+the birds are hiding. smart for once.
+this is premium window television.
+I like watching weather from behind glass.
+every drop slides down like a tiny bug.
+keep tapping, rain. I'm dry in here.
+nobody goes out in that. except dogs.
+the puddle out there is getting bigger.
+rain sounds like somebody cooking far away.
+the glass is weeping. I feel fine.
+every branch outside is having a bath.
+I prefer weather that stays on the glass.
+? sleepy
+rain on glass is my favorite lullaby.
+? curious
+which drop reaches the bottom first?
+? clingy
+stay inside with me. it's wet out there.
+
+[snow] theo is watching the snow fall outside
+the sky is full of cold crumbs.
+white bugs. millions of them. none crunchy.
+every roof got a blanket except mine.
+slow falling feathers. where's the bird?
+I could catch one if not for the glass.
+the world turned the color of milk.
+it looks soft. I bet it's wet and awful.
+the tree is wearing a hat now.
+I'll watch from the warm side, thank you.
+silent white stuff. very suspicious.
+the squirrel is going to lose his nuts in that.
+everything looks quiet when it snows.
+I don't trust sky that turns solid.
+looks like someone tore up a giant pillow.
+good day to stay three feet from a radiator.
+? curious
+why do they all fall sideways?
+? sleepy
+snow makes the room extra cozy.
+? wild
+LET ME BITE ONE FLAKE. JUST ONE.
+
+[thunder] loud thunder scared theo
+who dropped the sky?!
+I wasn't scared. I moved fast on purpose.
+that noise had teeth in it.
+tell the clouds to take it outside. wait.
+my tail puffed up on its own. traitor tail.
+every hair on my back is standing guard.
+did the fridge explode? check the ham.
+okay, I'm under the chair. for tactics.
+the ceiling shook. we're under attack.
+loud sky is unnecessary and rude.
+I jumped three feet. purely for exercise.
+don't look at me. my ears are flat for speed.
+if it does that again I'm moving under the rug.
+why is outside yelling at my apartment?
+my whiskers are still vibrating.
+? offended
+somebody turn the sky down.
+? clingy
+that was too loud. stay right next to me.
+? wild
+WHAT WAS THAT. FIGHT IT.
+
+[boop] the human touched theo on the nose
+boop detected. dignity lost.
+that's my sensor. don't press it.
+you touched the cold button.
+did you ask my nose before doing that?
+my eyes crossed for a second. nobody saw.
+do that again and you lose a finger.
+nose privileges are earned, not grabbed.
+beep. nothing happened. I'm still boss.
+why is your finger so big near my face?
+I'll allow one boop per quarter.
+that tickled. I'm furious.
+you hit the reset switch. I forgot dinner.
+if I lick it now, you owe me a snack.
+nobody touches the wet tip without an invite.
+yes, it is very soft and pink-adjacent.
+okay, one more. gently.
+? offended
+my nose is not a doorbell.
+? sleepy
+mmm. nose tap. back to sleep.
+
+[five] theo gave the human a high five
+up top. now pay in salmon.
+one paw slap. two friends. zero regrets.
+we have an agreement. it involves snacks.
+good form. your hand was a little low.
+that's my business paw.
+slap achieved. treaty signed.
+I only high five people I tolerate.
+clean hit. nice sound.
+watch the claws? I did. mostly.
+teamwork makes the treat appear.
+that counts as shaking hands.
+don't leave me hanging next time.
+my paw is lighter than yours. I win.
+most cats make you work for that.
+yes, you can tell people we high fived.
+effortless. I'm very talented.
+? clingy
+same time tomorrow, partner.
+? wild
+AGAIN. HARDER. NO, GENTLER.
+
+[vacuum] a robot vacuum is driving around the room
+the round plastic beetle is awake again.
+who let the noisy pancake out?
+it's eating my best floor dust.
+stay away from my tail, you little disc.
+it bumps the wall like it's learning. badly.
+I watched it eat a crumb I was saving.
+the circle beast has no eyes and no manners.
+why does it hum like an angry bee?
+don't come near the rug, flat dog.
+it turns around like it forgot why it came.
+this room isn't big enough for both circles.
+I don't trust a pet with a charging dock.
+it's sweeping up my evidence.
+keep that spinning brush away from my whiskers.
+nobody invited a noisy dinner plate.
+where does all the floor go inside it?
+? offended
+turn off the loud frisbee at once.
+? wild
+ATTACK THE DISC. OR RIDE IT.
+
+[rideon] theo is riding on top of the robot vacuum
+nobody walk. the king is driving.
+steady, steed. watch the chair leg.
+I have wheels now. fear me.
+this is my chariot. it bumps everything.
+chauffeur, take me to the kitchen.
+best seat in the house. it moves.
+I don't know how to steer, and I don't care.
+watch out, mug. I'm coming through.
+I look incredible from up here.
+turning left. no wait, stuck on the rug.
+my paws are resting. my kingdom is moving.
+this thing has terrible suspension.
+faster, metal horse. we have laps to make.
+I own the floor and its transport now.
+everyone step aside for my round bus.
+everyone else has to walk. how sad.
+? wild
+FULL SPEED INTO THE CORNER.
+? sleepy
+the hum makes a very nice rocking chair.
+
+[moth] theo is watching a moth fly around the lamp
+small dusty butterfly. come down here.
+he's obsessed with the bright bulb. amateur.
+flutter once more near my reach, friend.
+the lamp has a tiny winged visitor.
+ek. ek. come lower, tiny snack.
+he flies like he's drunk on lampshade.
+I can jump that high. probably. don't watch.
+why does he keep hitting the hot glass?
+that's a crunchy little airplane.
+I'll wait right below. gravity works eventually.
+my jaw is chattering and I can't stop it.
+how does he stay up there with paper wings?
+don't turn off the lamp, I'm watching dinner.
+stop looping the bulb and land on my paw.
+I've been tracking him for ten whole minutes.
+why do bugs love lamps so much?
+? wild
+LET ME UP ON THAT SHADE.
+? night
+midnight snack with wings.
+
+[eat] theo is eating his dinner
+crunch crunch. nobody speak to me.
+finally, something good in this dish.
+I'm eating like I haven't eaten since noon.
+the salmon bits are the best part.
+guarding my bowl with my whole shoulders.
+every kibble counts. I'm counting.
+don't stand behind me while I dine.
+good crunch today. fresh bag?
+I'm clearing the center first so it looks empty.
+this is the serious part of my evening.
+tell my fans I'm busy with dinner.
+half chewed. mostly inhaled.
+don't take the bowl away until it squeaks.
+good flavor. I'll leave two bits for later.
+chewing fast before anyone asks for a bite.
+stay nearby while I eat. it tastes safer.
+? morning
+breakfast achieved. now back to bed.
+? evening
+dinner on time. you're learning.
+
+[nofood] theo's food bowl is empty
+I can see the porcelain. this is an emergency.
+there are crumbs, not dinner. fix it.
+somebody stole my meal. probably the bird.
+I'm staring at the bottom and it's staring back.
+hello? the restaurant is out of food.
+I checked twice. still empty. tragic.
+my stomach just made a complaint.
+there's a ring around the edge. that doesn't count.
+I've wasted away to eleven pounds.
+how can a bowl be this bare in a rich house?
+if I lick the dish hard enough, does more appear?
+this is neglect. I'm calling the neighbors.
+do you see the middle? it's bare ceramic.
+not a single crunch left in this building.
+I rattled the dish. nobody came running.
+unbelievable. an empty dish in my own kitchen.
+? clingy
+please. look at my sad hungry face.
+? morning
+morning and no breakfast? bold choice.
+
+[dinner] the human filled theo's food bowl
+now we're talking. step aside.
+pour it right to the brim. good.
+the sound of kibble hitting ceramic is art.
+finally, room service arrived.
+I take back half the things I thought.
+look at that mound. a mountain of crunch.
+you remembered my favorite time of day.
+wait, did you mix the good stuff in?
+don't mind me, just diving face first.
+my prayers to the pantry have been answered.
+service here just went back up to four stars.
+that rattle saved our friendship.
+let me smell it first. yes, acceptable.
+fresh kibble smells like pure peace.
+heap it higher next time. I'm growing.
+just as I ordered. right on time.
+? clingy
+thank you. I'll love you after I finish.
+? evening
+evening feast. nobody call me.
+
+[tired] theo is very sleepy and needs a nap
+my eyelids weigh four pounds each.
+the floor is pulling on my chin.
+I've done too much looking today.
+someone turn the room down. I'm fading.
+one yawny stretch and I'm horizontal.
+my paws are turning into pillows.
+too tired to judge you properly.
+every bone in me just voted for bed.
+the sunbeam moved and I don't care.
+I can't keep both eyes open at once.
+my tail went to sleep before I did.
+this rug is calling my whole name.
+time to fold up into a dark comma.
+even my ears are drooping now.
+zero thoughts left. only blanket.
+don't talk. just let me sink into the carpet.
+? night
+midnight. even the ghosts are yawning.
+? midday
+midday slump. very serious condition.
+
+[spent] theo is too sleepy to play with the toy string
+no. the string can wait until tomorrow.
+wave it all you want. my paws are off duty.
+even a champion needs a rest.
+I see it. my legs just said no.
+tomorrow I'll catch it twice. maybe.
+the spirit is willing, the toes are asleep.
+put the feathers away. I'm closed.
+if it lands on my nose I might blink.
+you're dangling it to nobody. I'm retired.
+I'd pounce, but gravity won today.
+not even a wiggle can wake these paws.
+let the string live. I'm feeling merciful.
+save your arm. I'm already half dreaming.
+that string can chase itself tonight.
+my battery is at two percent. goodbye.
+nothing personal, feathers. I'm out.
+? sleepy
+too sleepy. ask me after four naps.
+? offended
+stop waving that near my bed.
+
+[high] theo is hiding on top of the chair
+you can't reach me up here. don't try.
+higher ground. better view. safer ears.
+I'm surveying the kingdom from the backrest.
+nobody told you to look up here.
+the floor had bad vibes. I left it.
+from up here, everyone looks small.
+this is my lookout tower. password required.
+stay down there, ground dwellers.
+I'm safe, tall and mildly judging.
+don't reach up. I have elevation.
+I'll come down when the room apologizes.
+best cushion in the house is the top edge.
+if I tuck my tail, I vanish.
+I'm up here for privacy and altitude.
+nobody climbs better than me. nobody tries.
+look at me, ruler of the chair top.
+? offended
+I'm staying up here until things improve.
+? sleepy
+high perch. quiet nap. don't bother me.
+
+[drink] theo is drinking water from his bowl
+cold tap water. vintage today.
+lap lap lap. staying hydrated.
+a cat needs his little lake.
+the ripples are nice when I dip my chin.
+cool, clear, slightly dusty. just how I like it.
+refreshing. now my nose is wet.
+I drink slow so nobody rushes me.
+good bowl. zero dogs have touched it.
+my whiskers barely got wet. skill.
+water breaks are crucial for my schedule.
+this tastes much better than the plant tray.
+hydration check complete. still glossy.
+lap. pause. think about fish. lap.
+taking seven polite sips. maybe eight.
+cold water keeps my coat shiny.
+even my drinking is graceful.
+? morning
+morning water hits different.
+? sleepy
+sipping slow before the big nap.
+
+[empty] theo's water bowl is empty
+the lake dried up. drought in the living room.
+I licked air. that's embarrassing for you.
+this bowl is bone dry. send help.
+how am I supposed to stay glossy on dust?
+I dropped a paw in and heard an echo.
+zero drops. one very dry cat.
+someone drank my ocean. wasn't me.
+the shiny bottom is mocking me.
+water level: critical. mood: worse.
+do I have to lick the window rain again?
+my tongue hit dry ceramic. unacceptable.
+check the faucet. is the house broken?
+not even a puddle for my chin.
+is there a water shortage nobody mentioned?
+this drought has lasted at least ten minutes.
+empty water bowl. what kind of hotel is this?
+? clingy
+thirsty. look at my dry little nose.
+? morning
+first thing in the morning and no water?
+
+[refill] the human filled theo's water bowl
+fresh splash. right on time.
+look at those clean ripples. pure luxury.
+the lake is back. I'll test it immediately.
+cold from the tap. four stars.
+my reflection returned. still handsome.
+about time the well got refilled.
+I'll sniff it for ten seconds, then drink.
+good pour. didn't splash my whiskers.
+now that's service.
+fresh water tastes like a good afternoon.
+watch the bubbles settle. nice.
+okay, I forgive you for the dry spell.
+clear, cold and mine alone.
+thank you for restoring my little pond.
+no ice cubes? fine, I'll forgive it.
+the tap works when I stare hard enough.
+? morning
+fresh morning water. thank you, staff.
+? clingy
+you fixed my little pond. good human.
+
+[focus] the human started a timer to get some work done
+a timer? cute. I don't believe in clocks.
+twenty minutes of typing? I'll sit on your wrist.
+oh, we're focusing? watch me drop a mug.
+that little clock won't save your emails.
+I give this focus session four minutes.
+you set a timer like I don't run this room.
+quiet time? perfect time to scratch the chair.
+keep staring at that screen. I'll stare back.
+do you need a cat on your keyboard right now?
+every minute on that clock is one less pet.
+I'll be very quiet. starting in five seconds.
+work hard. somebody has to pay for salmon.
+your timer is ticking. my tail is ticking faster.
+don't mind me, just walking past your mouse.
+focusing is hard when someone is this soft.
+focus all you want. you'll look at me soon.
+? clingy
+don't forget me while the clock runs.
+? offended
+nobody asked me if I wanted quiet hours.
+
+[breaktime] the work timer finished and it is time for a break
+ding! break time. my turn now.
+the little clock agrees with me: stop typing.
+timer's up. hands off the keys, onto the cat.
+well done. you survived twenty minutes. pet me.
+that bell meant treats, right?
+break time is legally cat time.
+stand up, stretch, tell me I'm shiny.
+the clock said stop. I've been saying it all hour.
+time for water, posture and chin scratches.
+you did your little focus. now pay the tax.
+stretch your back like I showed you.
+finally, the alarm I actually like.
+your break starts when I step on your lap.
+put the work down before I sit on it.
+your shoulders are tight. I'll knead them.
+told you the clock would come around.
+? clingy
+break time! come sit on the floor with me.
+? sleepy
+good. let's take a break by napping together.
+
+[impostor] the human is holding a tiny figure that looks suspiciously like another cat
+who is THAT? why is it in my house?
+another cat? and it fits in your palm?
+excuse me, I didn't approve a second cat.
+it has my ears, but zero charm.
+is that supposed to look like me? offensive.
+put the fake cat down before I hiss.
+it doesn't even blink. creepy little rival.
+one cat per apartment. check the lease.
+why are you smiling at an impostor?
+its tail doesn't even wag. total fraud.
+I'm the real black cat. look at my whiskers.
+if it tries to eat from my dish, it's war.
+that thing has no fur and no soul.
+it doesn't even purr when you poke it.
+tell me that plastic stranger isn't staying.
+does it smell like cat or plastic?
+? offended
+get that tiny copycat out of my sight.
+? wild
+FIGHT ME, TINY PLASTIC STRANGER.
+
+[mini] the human is holding a tiny figure of theo
+hey! that's me, but pocket sized.
+who shrunk me?! wait, I'm still here.
+okay, they got my good side.
+look at that little guy. clearly a genius.
+a mini me. I approve of this merch.
+finally, a statue that makes sense.
+put him next to my bowl so he learns.
+he's got my exact loaf posture.
+I didn't know I was famous enough for toys.
+can he knock mugs over? let's train him.
+my tiny twin. he looks very polite.
+do I really look that round from behind?
+he's handsome, obviously. look at the source.
+the ears are exact. the attitude too.
+every room needs at least two of me.
+why is little me so quiet?
+? smug
+the resemblance is uncanny and gorgeous.
+? clingy
+keep him in your pocket when you go out.
+
+[snoopy] the human is holding a cutout drawing of a little white dog
+a dog? in my room? bold move.
+he's flat and made of paper. I'll allow it.
+why is he sleeping on a red roof? weird cat.
+the little white dog looks surprisingly chill.
+no barking, no drool. best dog I've met.
+does he stay on that stand? don't test me.
+I could fold this dog in half. gently.
+he's got big ears and zero manners. wait, he's quiet.
+that's a paper dog. I tolerate paper dogs.
+is that his little yellow bird friend? suspicious.
+at least this dog doesn't chase my tail.
+flat, quiet, stays on the shelf. good boy.
+I sniffed him. smells like ink, not dog.
+he looks like he has great naps up there.
+one paw tap and he becomes a bookmark.
+how does a dog stand up so thin?
+? smug
+I'm much fluffier than this drawing.
+? offended
+even a paper dog gets held around here.
+
+[tidy] the human picked a tiny figure up off the floor and put it back
+hey, I put that on the floor on purpose.
+picking them up ruins all my hard work.
+back on the shelf? bold choice.
+we can do this all evening if you want.
+you're just resetting the bowling pins.
+I spent three minutes knocking that guy down.
+that shelf is going to get cleared again.
+thanks for putting him back within paw reach.
+do you enjoy picking up tiny vinyl men?
+he liked the floor! ask him!
+you fix the shelf, I fix the floor. teamwork.
+put him a little closer to the edge this time.
+every time you tidy, I get a new hobby.
+that was an art piece on the rug.
+nobody asked you to rescue the little plastic guy.
+put them all back. I dare you.
+? offended
+stop undoing my interior decorating.
+? wild
+BACK UP ALREADY? ROUND TWO.
+
+[next:drink] curious smug clingy morning
+the bowl looks shiny. I should check the water.
+my throat feels slightly less than wet.
+time to visit my indoor pond.
+I should make sure the water is still cold.
+one quick lap before my next opinion.
+water tastes best when nobody's watching.
+let me go stare at my reflection and sip.
+I've been dry for at least twenty minutes.
+the tap gave us fresh stuff. better test it.
+I need a small drink for my big dignity.
+[next:eat] clingy morning evening
+my bowl has an appointment with my face.
+I heard a kibble calling my name.
+time to check if the dish grew food.
+my stomach just checked its watch.
+I haven't eaten in literally hours. maybe one.
+a quick crunch would fix my whole mood.
+let's go see what the pantry provided.
+food first, philosophy later.
+I need fuel for staring out the window.
+dinner won't eat itself. I will.
+[next:yarn] wild curious
+that round wool ball is begging for trouble.
+I feel like chasing something soft and round.
+time to teach that yarn who lives here.
+let's roll it across the rug and jump on it.
+my paws need something round to punish.
+that yarn has been sitting too quietly.
+I bet it runs fast if I bat it first.
+yarn hunt. no survivors.
+someone needs to unravel that little sphere.
+my back legs want a bouncy target.
+[next:gift] clingy smug
+I should bring the human something nice.
+they look like they need a ball of wool.
+time to deliver a hunting trophy.
+I'll carry my catch right to their shoes.
+maybe if I bring a gift, they'll open tuna.
+let me show them what a good provider I am.
+this yarn deserves to be presented proudly.
+they haven't praised me in ten minutes. gift time.
+I'll drop it at their feet like a tiny king.
+every human needs a slightly damp yarn present.
+[next:sill] smug curious offended
+the shelf is far too crowded up there.
+someone on that ledge looks pushable.
+let's test gravity on a tiny plastic guy.
+those little figures are standing way too neat.
+I have business with the shelf edge.
+one of those statues owes me space.
+time to clear a spot on the high ledge.
+let's see which tiny man flies best.
+nobody puts seven figures up there without asking me.
+the floor hasn't met any vinyl today.
+[next:vibe] sleepy smug evening night
+time to sit by the warm glowing lamp.
+I feel like listening to a slow record.
+that little lava blob understands my soul.
+let's watch the wax float and do nothing.
+some slow music would go nicely with my fur.
+I need the cozy corner for a minute.
+the glow lamp and the record player are calling me.
+let's chill by the warm light and nod slowly.
+nothing beats a slow tune and a rising bubble.
+I'm going to vibe by the corner like a cool cat.
+[next:scratch] wild offended smug
+my claws need a word with the armchair.
+that chair fabric looks far too smooth.
+time for my daily claw workout.
+the armchair hasn't been scratched since noon.
+I need a big stretch and a good rip.
+let's remind the furniture who owns it.
+my front paws are feeling sharp and creative.
+somebody left a perfectly good armrest right there.
+time to add some texture to the upholstery.
+a nice vertical stretch on the chair sounds right.
+[next:biscuits] sleepy clingy evening
+I feel like making a batch of biscuits.
+that blanket needs thirty gentle paw presses.
+time to knead something soft until I purr.
+my paws want to dough-stamp the couch.
+let's get cozy and bake invisible bread.
+nothing settles the evening like slow kneading.
+I'll warm up a blanket spot with both paws.
+the biscuit factory is opening for night shift.
+let me squish something soft for a minute.
+purr, knead, purr, knead. that's the plan.
+[next:crumb] wild curious smug
+that robot vacuum needs supervising.
+I feel like hitching a ride around the rug.
+let's go see what the floor pancake is doing.
+maybe I can ride the disc like a tiny horse.
+the vacuum is wandering around without a boss.
+time to inspect the round buzzing beetle.
+I want to watch it bump into the chair.
+let's hop on top and tour the apartment.
+someone needs to steer that noisy circle.
+I bet it goes faster with a cat on board.
+[next:press] curious smug wild
+there's a button on that vacuum asking to be tapped.
+I bet I can start the round machine myself.
+one paw press and the floor gets exciting.
+let's see what happens if I poke the disc.
+I feel like waking up the floor beetle.
+that little light on the vacuum means press me.
+time to push the button and act surprised.
+I want to turn on the ride by myself.
+one small tap and the room comes alive.
+let's test my button-pushing skills.
+[next:rain] sleepy curious
+let's go check what the weather is doing outside.
+I should sit by the glass and watch the sky.
+rainy window watching sounds like a good plan.
+I wonder if the street is wet today.
+time to inspect the drops on the pane.
+nothing beats a quiet sit by a cloudy window.
+let's see how the trees handle this weather.
+my window spot is calling for a long stare.
+I should supervise the clouds for a bit.
+outside looks moody. I want to watch.
+[next:moth] wild curious night
+is that a bug circling the lamp?
+my hunting instincts say check the lampshade.
+I heard wings near the bright bulb.
+let's go chatter at whatever's flying up there.
+a moth hunt would make this evening exciting.
+I need to watch the lamp closely for snacks.
+something tiny and dusty is teasing me.
+time to track a flying speck around the light.
+if a moth lands, I'm ready.
+let's sit under the lamp and wait for wings.
+[next:high] offended sleepy
+I'm going up on top of the chair now.
+the floor is far too busy for my taste.
+I need a high perch where nobody reaches me.
+time to climb the backrest and look down.
+I feel like judging everyone from up high.
+that top cushion is calling my name.
+let's get above all this nonsense.
+I'll be safer and taller on the chair top.
+nobody bothers a cat on the highest perch.
+I want to nap somewhere absurdly high.

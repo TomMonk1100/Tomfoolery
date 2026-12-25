@@ -89,10 +89,26 @@ export function buildRoom(ramp, now) {
   const wl = new T.Group(); wl.position.set(left, (lw.y0 + lw.y1) / 2, (lw.z0 + lw.z1) / 2); wl.rotation.y = Math.PI / 2; g.add(wl); frame(lw.z1 - lw.z0, lw.y1 - lw.y0, 3, 3, wl);
 
   // ---- curtains
-  const curtains = [];
+  const curtains = [], curtainU = { uTime: { value: 0 }, uGust: { value: 0 } };
+  const curtainM = mat(0xfff2de, tex.linen, { side: T.DoubleSide, transparent: true, opacity: 0.93 });
+  curtainM.onBeforeCompile = (s) => {
+    s.uniforms.uTime = curtainU.uTime; s.uniforms.uGust = curtainU.uGust;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aSide;\nattribute float aDrop;\nuniform float uTime, uGust;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat _d2 = aDrop * aDrop; transformed.x -= aSide * _d2 * 0.05 * uGust; transformed.z += _d2 * (0.09 * uGust + 0.05 * sin(uTime * 0.9 + position.x * 3.0 + aSide));');
+  };
+  curtainM.customProgramCacheKey = () => 'curtain-wind';
   const curtain = (x, w, h, y, to, side) => {
-    const q = new T.PlaneGeometry(w, h, 26, 14), m = mat(0xfff2de, tex.linen, { side: T.DoubleSide, transparent: true, opacity: 0.93 });
-    const k = add(q, m, x, y, 0.2, { to }); curtains.push({ k, base: q.attributes.position.array.slice(), w, h, side });
+    const q = new T.PlaneGeometry(w, h, 26, 14), p = q.attributes.position, aSide = new Float32Array(p.count), aDrop = new Float32Array(p.count);
+    for (let i = 0; i < p.count; i++) {
+      const vx = p.getX(i), vy = p.getY(i), d = 0.5 - vy / h, f = Math.sin((vx / w) * 26) * 0.045;
+      p.setX(i, vx * (1 + 0.1 * d)); p.setZ(i, f * (0.6 + 0.5 * d));
+      aSide[i] = side; aDrop[i] = d;
+    }
+    q.setAttribute('aSide', new T.BufferAttribute(aSide, 1));
+    q.setAttribute('aDrop', new T.BufferAttribute(aDrop, 1));
+    q.computeVertexNormals();
+    curtains.push(add(q, curtainM, x, y, 0.2, { to }));
   };
   curtain(-1.78, 0.62, 2.95, -0.06, wb, -1); curtain(1.78, 0.62, 2.95, -0.06, wb, 1); curtain(1.42, 0.5, 2.6, -0.05, wl, 1); curtain(-1.42, 0.5, 2.6, -0.05, wl, -1);
   const rod = (w, to, y) => { cyl(0.028, 0.028, w, M.brass, 0, y, 0.22, { to, r: [0, 0, Math.PI / 2] }); for (const s of [-1, 1]) add(new T.SphereGeometry(0.06, 14, 10), M.brass, (s * w) / 2, y, 0.22, { to }); };
@@ -122,6 +138,65 @@ export function buildRoom(ramp, now) {
   const glass = mat(0xdcecf0, null, { transparent: true, opacity: 0.42 });
   add(new T.LatheGeometry([[0.0, 0], [0.15, 0], [0.17, 0.05], [0.14, 0.2], [0.045, 0.3], [0.05, 0.33], [0.15, 0.5]].map(([a, b]) => new T.Vector2(a, b)), 28), glass, 0, 0, 0, { to: pour, cast: false });
   add(new T.LatheGeometry([[0, 0.012], [0.145, 0.012], [0.16, 0.05], [0.148, 0.13], [0, 0.13]].map(([a, b]) => new T.Vector2(a, b)), 28), mat(0x5b2f1d), 0, 0, 0, { to: pour }); cyl(0.058, 0.058, 0.1, M.trim, 0, 0.3, 0, { to: pour }); add(new T.ConeGeometry(0.14, 0.17, 24, 1, true).rotateX(Math.PI), mat(0xfffaf0, null, { side: T.DoubleSide }), 0, 0.45, 0, { to: pour });
+  // A yellow paper note on the corner of the table.
+  const [noteC, noteX] = canvas(256, 256), noteTex = new T.CanvasTexture(noteC);
+  noteTex.colorSpace = T.SRGBColorSpace; noteTex.anisotropy = 4;
+  let noteKey = '';
+  function writeDreamNote(goalText = '', foundCount = 0, done = false) {
+    const key = `${goalText}|${foundCount}|${done}`;
+    if (key === noteKey) return;
+    noteKey = key;
+    noteX.fillStyle = '#f9e37c'; noteX.fillRect(0, 0, 256, 256);
+    const sh = noteX.createLinearGradient(0, 212, 0, 256);
+    sh.addColorStop(0, 'rgba(175,118,40,0)'); sh.addColorStop(1, 'rgba(175,118,40,0.22)');
+    noteX.fillStyle = sh; noteX.fillRect(0, 212, 256, 44);
+    noteX.fillStyle = '#4b3544'; noteX.textAlign = 'left'; noteX.textBaseline = 'top';
+    noteX.font = '600 20px "Shantell Sans Variable", sans-serif';
+    noteX.fillText('today:', 22, 22);
+    noteX.font = '600 22px "Shantell Sans Variable", sans-serif';
+    const words = String(goalText ?? '').trim().split(/\s+/).filter(Boolean), lines = [];
+    let line = '';
+    for (const w of words) {
+      const next = line ? `${line} ${w}` : w;
+      if (noteX.measureText(next).width > 212 && line) { lines.push(line); line = w; }
+      else line = next;
+    }
+    if (line) lines.push(line);
+    let y = 56;
+    for (const ln of lines.slice(0, 4)) { noteX.fillText(ln, 22, y); y += 29; }
+    for (let i = 0; i < 4; i++) {
+      const cx = 34 + i * 38, cy = 218;
+      noteX.beginPath(); noteX.arc(cx, cy, 10, 0, TAU);
+      if (i < foundCount) {
+        noteX.fillStyle = '#2f7a80'; noteX.fill();
+        noteX.strokeStyle = '#fff8ea'; noteX.lineWidth = 2.4; noteX.lineCap = 'round'; noteX.lineJoin = 'round';
+        noteX.beginPath(); noteX.moveTo(cx - 4.5, cy); noteX.lineTo(cx - 1.2, cy + 3.5); noteX.lineTo(cx + 5, cy - 3.5); noteX.stroke();
+      } else {
+        noteX.strokeStyle = '#4b3544'; noteX.lineWidth = 2.2; noteX.stroke();
+      }
+    }
+    if (done) {
+      const sx = 214, sy = 218;
+      noteX.fillStyle = '#d9573f'; noteX.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 ? 5.5 : 13, a = (i / 10) * TAU - Math.PI / 2;
+        noteX[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * rr, sy + Math.sin(a) * rr);
+      }
+      noteX.closePath(); noteX.fill();
+    }
+    noteTex.needsUpdate = true;
+  }
+  writeDreamNote('', 0, false);
+  const noteGeo = new T.PlaneGeometry(0.28, 0.28, 4, 4).rotateX(-Math.PI / 2);
+  {
+    const p = noteGeo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const u = clamp(p.getX(i) / 0.28 + 0.5, 0, 1), v = clamp(p.getZ(i) / 0.28 + 0.5, 0, 1);
+      p.setY(i, Math.max(0, (u + v - 1.1) / 0.9) ** 2 * 0.022);
+    }
+    noteGeo.computeVertexNormals();
+  }
+  const notePad = add(noteGeo, mat(0xffffff, noteTex, { side: T.DoubleSide }), -2.52, 0.986, 0.88, { r: [0, 0.28, 0], cast: false, take: true });
 
   // ---- armchair
   const ch = new T.Group(); ch.position.set(2.75, 0, -1.12); ch.rotation.y = -0.62; g.add(ch);
@@ -156,6 +231,13 @@ export function buildRoom(ramp, now) {
   { const [c, x] = canvas(256, 256); x.fillStyle = '#fff6e2'; x.beginPath(); x.arc(128, 128, 126, 0, TAU); x.fill(); x.strokeStyle = '#3a3048'; x.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; x.lineWidth = i % 3 ? 5 : 10; x.beginPath(); x.moveTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108); x.lineTo(128 + Math.cos(a) * (i % 3 ? 98 : 90), 128 + Math.sin(a) * (i % 3 ? 98 : 90)); x.stroke(); } const f = add(new T.CircleGeometry(0.31, 40), mat(0xffffff, texture(c)), 0, 0, 0.048, { to: clock, cast: false }); f.name = 'face'; }
   const hand = (l, w, m, z) => { const k = new T.Group(); k.position.z = z; clock.add(k); add(new T.BoxGeometry(w, l, 0.008), m, 0, l / 2 - 0.02, 0, { to: k, cast: false }); return k; };
   const hands = { h: hand(0.17, 0.024, M.ink, 0.056), m: hand(0.25, 0.016, M.ink, 0.064), s: hand(0.25, 0.007, M.clay, 0.071) };
+  const focusHand = new T.Group(); focusHand.position.z = 0.051; focusHand.visible = false; clock.add(focusHand);
+  add(new T.ConeGeometry(0.024, 0.07, 4), M.brass, 0, 0.255, 0, { to: focusHand, cast: false, r: [0, 0, Math.PI], s: [1, 1, 0.25] });
+  function setFocusTarget(minutesFromNowOrNull, date = new Date()) {
+    if (minutesFromNowOrNull == null || minutesFromNowOrNull <= 0) { focusHand.visible = false; return; }
+    const tt = townTime(date), targetMinutes = tt.minute + (tt.second ?? 0) / 60 + minutesFromNowOrNull;
+    focusHand.rotation.z = -(targetMinutes / 60) * TAU; focusHand.visible = true;
+  }
 
   // A small painting of the lake, and a portrait of the landlord.
   const pic = (w, h, draw, x, y, z, ry, m = M.dark) => { const [c, k] = canvas(512, Math.round((512 * h) / w)); draw(k, 512, c.height); const p = new T.Group(); p.position.set(x, y, z); p.rotation.y = ry; g.add(p); box(w + 0.13, h + 0.13, 0.05, m, 0, 0, 0, { to: p, rad: 0.015 }); add(new T.PlaneGeometry(w, h), mat(0xffffff, texture(c)), 0, 0, 0.028, { to: p, cast: false }); return p; };
@@ -279,16 +361,21 @@ export function buildRoom(ramp, now) {
   }
 
   const at = { bird: 0 };
+  let bulbDt = 1;
   function update(dt, t, date) {
     skyU.time.value = t; shaftU.time.value = t; dustU.time.value = t;
     gust = lerp(gust, 0.5 + 0.5 * Math.sin(t * 0.21) * Math.sin(t * 0.083 + 1), ease(1, dt));
-    for (const { k, base, w, h, side } of curtains) { const p = k.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = base[i * 3], y = base[i * 3 + 1], d = 0.5 - y / h; const f = Math.sin((x / w) * 26) * 0.045; p.setX(i, x * (1 + 0.1 * d) - side * d * d * 0.05 * gust); p.setZ(i, f * (0.6 + 0.5 * d) + d * d * (0.09 * gust + 0.05 * Math.sin(t * 0.9 + x * 3 + side))); } p.needsUpdate = true; k.geometry.computeVertexNormals(); }
+    curtainU.uTime.value = t; curtainU.uGust.value = gust;
     beam.rotation.z = Math.sin(t * 0.85) * 0.24;
     branch.rotation.z = Math.sin(t * 0.7) * 0.016 + gust * 0.02; branch.rotation.x = Math.sin(t * 0.53) * 0.02;
     const tt = townTime(date); hands.h.rotation.z = -((tt.hour % 12) + tt.minute / 60) * (TAU / 12); hands.m.rotation.z = -(tt.minute + tt.second / 60) * (TAU / 60); hands.s.rotation.z = -tt.second * (TAU / 60);
-    const n = clamp(skyU.night.value * 1.2 + 0.25); for (const l of lights) { const k = (0.55 + 1.5 * n) * (0.8 + 0.2 * Math.sin(t * 1.3 + l.i * 1.7)); bulbs.setColorAt(l.i, bulbC.copy(l.c).multiplyScalar(k)); } bulbs.instanceColor.needsUpdate = true;
+    bulbDt += dt;
+    if (bulbDt >= 0.05) {
+      bulbDt = 0;
+      const n = clamp(skyU.night.value * 1.2 + 0.25); for (const l of lights) { const k = (0.55 + 1.5 * n) * (0.8 + 0.2 * Math.sin(t * 1.3 + l.i * 1.7)); bulbs.setColorAt(l.i, bulbC.copy(l.c).multiplyScalar(k)); } bulbs.instanceColor.needsUpdate = true;
+    }
     nudge = Math.max(0, nudge - dt * 0.5); for (const l of leaves) { l.arm.rotation.z = Math.sin(t * 0.5 + l.i * 1.9) * 0.008 + Math.sin(t * 7 + l.i) * nudge * 0.035; l.arm.rotation.x = Math.sin(t * 0.43 + l.i * 2.7) * 0.008 + Math.sin(t * 6 + l.i * 2) * nudge * 0.03; }
   }
-  fuse(corner, leaves.map((l) => l.arm)); fuse(clock, Object.values(hands)); fuse(lamp); fuse(g, [corner, clock, lamp, glow, out, ...curtains.map((c) => c.k)]);
-  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, get lightLevel() { return lightLevel; }, flash, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, windows: { back: bw, left: lw } };
+  fuse(corner, leaves.map((l) => l.arm)); fuse(clock, [...Object.values(hands), focusHand]); fuse(lamp); fuse(g, [corner, clock, lamp, glow, out, ...curtains, notePad]);
+  return { group: g, plant: corner, rustle: () => { nudge = 1; }, mat, M, add, box, cyl, rbox, blobT, contact, relight, get lightLevel() { return lightLevel; }, flash, update, clock, glow, bird, branch, pour, pad, floor, dustU, sun, lampL, theoPic, notePad, writeDreamNote, setFocusTarget, windows: { back: bw, left: lw } };
 }

@@ -87,15 +87,24 @@ export function makeHabits(h) {
 
   /** You are holding something. What is it. Can he eat it. */
   function* peek() {
-    const at = () => shelf.held?.o.position ?? shelf.opening?.b.o.position ?? h.cam.position; attend(at); cat.face = { pu: 1, ef: 0.5 }; yield 0.5; if (h.grounded()) { yield* go(clamp(h.cam.position.x * 0.8 + rnd(-0.4, 0.4), -1.3, 1.3), 2.5, { v: 1.5 }); yield* face(facing(h.cam.position.x, h.cam.position.z)); } attend(at); cat.set('sit', 8); yield 0.7; talk('figure'); let side = 1;
-    while (shelf.held || shelf.opening) { cat.tilt = 12 * side; side *= -1; for (let s = 0; s < 1.7 && (shelf.held || shelf.opening); s += dt()) yield; if (Math.random() < 0.3) { cat.set('rear', 8); cat.limbs = { frx: -0.1, fry: 1.3, frz: 0.5 }; for (let s = 0; s < 1.1 && shelf.held; s += dt()) yield; cat.limbs = {}; cat.set('sit', 8); } }
-    cat.tilt = 0; cat.face = {}; attend(you); yield 1.4;
+    const at = () => shelf.held?.o.position ?? shelf.opening?.b.o.position ?? h.cam.position; attend(at); cat.face = { pu: 1, ef: 0.5 }; yield 0.5; if (h.grounded()) { yield* go(clamp(h.cam.position.x * 0.8 + rnd(-0.4, 0.4), -1.3, 1.3), 2.5, { v: 1.5 }); yield* face(facing(h.cam.position.x, h.cam.position.z)); } attend(at); cat.set('sit', 8); yield 0.7;
+    const f = shelf.held;
+    if (f?.id === 'gold') { cat.face = { ol: 0.5, or: 0.5, sm: 1 }; h.purr(); talk('gold', true); yield* slowBlink(); }
+    else if (f?.id === 'ghost') { cat.puff = 0.7; cat.face = { ol: 0.4, or: 0.4 }; talk('impostor', true); }
+    else if (f?.series === 'tiny' || f?.id === 'roadie') { cat.face = { pu: 1, ef: 0.6 }; cat.tilt = 14; talk('mini', true); }
+    else if (f?.id === 'rocket' || f?.id === 'moon' || f?.id === 'astro') { cat.chatter = 1; sound.play('ek'); yield 0.45; cat.chatter = 0; talk('figure'); }
+    else if (f?.series === 'mine') { cat.tilt = 10; h.purr(); talk('snoopy', true); }
+    else talk('figure');
+    let side = 1;
+    while (shelf.held || shelf.opening) { cat.tilt = 12 * side; side *= -1; for (let s = 0; s < 1.7 && (shelf.held || shelf.opening); s += dt()) yield; if (Math.random() < 0.3) { cat.set('rear', 8); cat.limbs = { frx: -0.1, fry: 1.3, frz: 0.5 }; for (let s = 0; s < 1.1 && (shelf.held || shelf.opening); s += dt()) yield; cat.limbs = {}; cat.set('sit', 8); } }
+    cat.tilt = 0; cat.puff = 0; cat.face = {}; attend(you); yield 1.4;
   }
   /** Dinner, which he will have you know is late. */
   function* eat() {
     if (!h.grounded()) yield* down(DISH.x - 1, DISH.z + 0.4); attend(null); cat.gaze = dish.at; yield* go(DISH.x - 0.95, DISH.z + 0.34, { v: 1.4 }); yield* go(DISH.x - 0.79, DISH.z + 0.3, { near: 0.05, max: 2 }); yield* face(facing(DISH.x, DISH.z)); env.focus = 1.2;
     for (let s = 0; dish.pouring && s < 3; s += dt()) { cat.set('sit', 9); cat.gaze = V(DISH.x, 0.5, DISH.z); cat.face = { pu: 1, ef: 0.8 }; yield; }
     if (dish.low) {
+      env.emptyDish?.();
       cat.set('sit', 9); cat.gaze = dish.at; cat.face = { pu: 0.9 }; yield 1; attend(you); yield 0.8; cat.face = { mo: 0.9 }; sound.play('meow'); yield 0.5; cat.face = {}; talk('nofood', true); yield 1; attend(null); cat.gaze = dish.at;
       for (let i = 0; i < 3 && !dish.pouring; i++) { reach(V(DISH.x - 0.2, 0.13, DISH.z), 'fr', 0.1); yield 0.2; reach(V(DISH.x - 0.2, 0.13, DISH.z), 'fr'); sound.play('clink', 0.3); yield 0.16; cat.limbs = {}; yield 0.6; }
       attend(you); for (let s = 0; s < 14 && !dish.pouring; s += dt()) yield; if (!dish.pouring) { cat.face = { ol: 0.4, or: 0.4 }; yield 1; cat.face = {}; return; }
@@ -186,7 +195,7 @@ export function makeHabits(h) {
       eat: { w: () => (needs.v.food < 0.25 ? 0 : 1.6), f: eat }, high: { w: () => needs.v.safe * 5, f: high }, yawn: { w: () => needs.tired * 7, f: yawn },
       // He loves to drink, and biscuits are salty.
       drink: { w: () => (h.time() - fedAt < 90 ? 5 : 2), f: drink },
-      yarn: { w: () => (inReach(yarn.pos) && !yarn.held && calm() ? 1.7 : 0), f: yarnplay }, gift: { w: () => (inReach(yarn.pos) && !yarn.held ? 0.9 : 0), f: gift }, sill: { w: () => (shelf.sill().length > 2 && !shelf.downed().length ? 1.5 : 0), f: sill }, vibe: { w: () => (env.music.on ? 2.4 : 0), f: vibe },
+      yarn: { w: () => (inReach(yarn.pos) && !yarn.held && calm() ? 1.7 : 0), f: yarnplay }, gift: { w: () => (inReach(yarn.pos) && !yarn.held ? 0.9 : 0), f: gift }, sill: { w: () => (env.focusing ? 0 : shelf.sill().length > 2 && !shelf.downed().length ? 1.5 : 0), f: sill }, vibe: { w: () => (env.music.on ? 2.4 : 0), f: vibe },
       scratch: { w: 1.1, f: scratch }, biscuits: { w: 1.1, f: biscuits }, itch: { w: 0.8, f: itch }, sneeze: { w: 0.4, f: sneeze },
     },
   };

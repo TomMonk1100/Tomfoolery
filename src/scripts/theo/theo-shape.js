@@ -59,13 +59,40 @@ function field(prims, k) {
 /** Naive surface nets: one point per cell the skin passes through. */
 function skin(f, lo, hi, h) {
   const n = [0, 1, 2].map((i) => Math.ceil((hi[i] - lo[i]) / h) + 1), [nx, ny, nz] = n, at = (i, j, k) => i + nx * (j + ny * k);
-  const v = new Float32Array(nx * ny * nz), id = new Int32Array(v.length).fill(-1), pos = [], idx = [];
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) v[at(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+  const v = new Float32Array(nx * ny * nz), filled = new Uint8Array(v.length), id = new Int32Array(v.length).fill(-1), pos = [], idx = [];
+  const thr = h * 3.6;
+  for (let k = 0; k < nz; k += 2) for (let j = 0; j < ny; j += 2) for (let i = 0; i < nx; i += 2) {
+    const o = at(i, j, k);
+    v[o] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
+    filled[o] = 1;
+  }
+  for (let k = 0; k + 2 < nz; k += 2) for (let j = 0; j + 2 < ny; j += 2) for (let i = 0; i + 2 < nx; i += 2) {
+    const c000 = v[at(i, j, k)], c100 = v[at(i + 2, j, k)], c010 = v[at(i, j + 2, k)], c110 = v[at(i + 2, j + 2, k)];
+    const c001 = v[at(i, j, k + 2)], c101 = v[at(i + 2, j, k + 2)], c011 = v[at(i, j + 2, k + 2)], c111 = v[at(i + 2, j + 2, k + 2)];
+    const s = c000 < 0;
+    const sameSign = (c100 < 0) === s && (c010 < 0) === s && (c110 < 0) === s && (c001 < 0) === s && (c101 < 0) === s && (c011 < 0) === s && (c111 < 0) === s;
+    if (sameSign && Math.abs(c000) > thr && Math.abs(c100) > thr && Math.abs(c010) > thr && Math.abs(c110) > thr && Math.abs(c001) > thr && Math.abs(c101) > thr && Math.abs(c011) > thr && Math.abs(c111) > thr) {
+      for (let dk = 0; dk < 3; dk++) for (let dj = 0; dj < 3; dj++) for (let di = 0; di < 3; di++) {
+        const o = at(i + di, j + dj, k + dk);
+        if (!filled[o]) { v[o] = c000; filled[o] = 2; }
+      }
+    } else {
+      for (let dk = 0; dk < 3; dk++) for (let dj = 0; dj < 3; dj++) for (let di = 0; di < 3; di++) {
+        const o = at(i + di, j + dj, k + dk);
+        if (filled[o] !== 1) { v[o] = f(lo[0] + (i + di) * h, lo[1] + (j + dj) * h, lo[2] + (k + dk) * h); filled[o] = 1; }
+      }
+    }
+  }
+  if ((nx - 1) & 1) { const i = nx - 1; for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) { const o = at(i, j, k); if (filled[o] !== 1) { v[o] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); filled[o] = 1; } } }
+  if ((ny - 1) & 1) { const j = ny - 1; for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const o = at(i, j, k); if (filled[o] !== 1) { v[o] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); filled[o] = 1; } } }
+  if ((nz - 1) & 1) { const k = nz - 1; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const o = at(i, j, k); if (filled[o] !== 1) { v[o] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h); filled[o] = 1; } } }
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const o0 = at(i, j, k), s0 = v[o0] < 0;
+    if ((v[o0 + 1] < 0) === s0 && (v[o0 + nx] < 0) === s0 && (v[o0 + nx + 1] < 0) === s0 && (v[o0 + nx * ny] < 0) === s0 && (v[o0 + nx * ny + 1] < 0) === s0 && (v[o0 + nx * ny + nx] < 0) === s0 && (v[o0 + nx * ny + nx + 1] < 0) === s0) continue;
     let sx = 0, sy = 0, sz = 0, c = 0;
-    const edge = (a, b, ax, o) => { const p = v[at(i + a[0], j + a[1], k + a[2])], q = v[at(i + b[0], j + b[1], k + b[2])]; if (p < 0 === q < 0) return; const t = p / (p - q), e = [a[0], a[1], a[2]]; e[ax] += t; sx += e[0]; sy += e[1]; sz += e[2]; c++; };
+    const edge = (a, b, ax) => { const p = v[at(i + a[0], j + a[1], k + a[2])], q = v[at(i + b[0], j + b[1], k + b[2])]; if (p < 0 === q < 0) return; const t = p / (p - q), e = [a[0], a[1], a[2]]; e[ax] += t; sx += e[0]; sy += e[1]; sz += e[2]; c++; };
     for (let ax = 0; ax < 3; ax++) for (let u = 0; u < 2; u++) for (let w = 0; w < 2; w++) { const a = [0, 0, 0]; a[(ax + 1) % 3] = u; a[(ax + 2) % 3] = w; const b = a.slice(); b[ax] = 1; edge(a, b, ax); }
-    if (c) { id[at(i, j, k)] = pos.length / 3; pos.push(lo[0] + (i + sx / c) * h, lo[1] + (j + sy / c) * h, lo[2] + (k + sz / c) * h); }
+    if (c) { id[o0] = pos.length / 3; pos.push(lo[0] + (i + sx / c) * h, lo[1] + (j + sy / c) * h, lo[2] + (k + sz / c) * h); }
   }
   const step = [1, nx, nx * ny];
   for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
@@ -88,18 +115,72 @@ function skin(f, lo, hi, h) {
 
 const FUR = { hips: 0.075, mid: 0.075, chest: 0.08, neck: 0.06, head: 0.05, earL: 0.022, earR: 0.022, arm: 0.036, paw: 0.02, ha: 0.066, shin: 0.036 };
 const furOf = (b) => (b[0] === 't' ? 0.066 : FUR[b] ?? FUR[b.replace(/[FH]?[LR]$/, '')]);
+const prepPrims = (prims) => {
+  for (let i = 0; i < prims.length; i++) {
+    const q = prims[i];
+    if (q.boneIndex === undefined) { q.boneIndex = BONES.indexOf(q.bone); q.furLen = furOf(q.bone); }
+  }
+  return prims;
+};
+prepPrims(body);
 
 /** Where the collar sits: the middle of the neck, the way the neck points, and half the strap's width. */
 const COLLAR = { at: [0, 0.585, 0.33], up: [0, 0.822, 0.57], half: 0.027 };
 const alongNeck = (p) => (p[0] - COLLAR.at[0]) * COLLAR.up[0] + (p[1] - COLLAR.at[1]) * COLLAR.up[1] + (p[2] - COLLAR.at[2]) * COLLAR.up[2];
-/** Which bones pull on a point, and how hard. The skin and the collar share this, so they move as one. */
-function pull(near, soft) {
-  const by = new Map();
-  for (const q of near) { const w = Math.exp(-(q.d - near[0].d) / soft); if (w < 0.01) break; by.set(q.b, (by.get(q.b) ?? 0) + w); }
-  const w4 = [...by].sort((a, b) => b[1] - a[1]).slice(0, 4), s = w4.reduce((a, b) => a + b[1], 0);
-  return [0, 1, 2, 3].map((i) => [w4[i]?.[0] ?? 0, (w4[i]?.[1] ?? 0) / s]);
+
+const nearDist = new Float64Array(32), nearIdx = new Int32Array(32);
+const boneW = new Float64Array(BONES.length), seenB = new Int32Array(BONES.length);
+const topB = new Int32Array(4), topW = new Float64Array(4);
+
+function nearest(prims, x, y, z) {
+  const n = prims.length;
+  for (let i = 0; i < n; i++) {
+    const d = prims[i].d(x, y, z);
+    let j = i;
+    while (j > 0 && nearDist[j - 1] > d) {
+      nearDist[j] = nearDist[j - 1];
+      nearIdx[j] = nearIdx[j - 1];
+      j--;
+    }
+    nearDist[j] = d;
+    nearIdx[j] = i;
+  }
+  return n;
 }
-const nearest = (prims, p) => prims.map((q) => ({ b: BONES.indexOf(q.bone), n: q.bone, d: q.d(...p) })).sort((a, b) => a.d - b.d);
+
+/** Which bones pull on a point, and how hard. The skin and the collar share this, so they move as one. */
+function pull(prims, n, soft) {
+  const d0 = nearDist[0];
+  let seen = 0, fl = 0, tot = 0;
+  for (let i = 0; i < n; i++) {
+    const w = Math.exp(-(nearDist[i] - d0) / soft);
+    if (w < 0.01) break;
+    const q = prims[nearIdx[i]], b = q.boneIndex;
+    if (boneW[b] === 0) seenB[seen++] = b;
+    boneW[b] += w;
+    fl += w * q.furLen;
+    tot += w;
+  }
+  topB.fill(0); topW.fill(0);
+  let k = 0;
+  for (let i = 0; i < seen; i++) {
+    const b = seenB[i], w = boneW[b];
+    boneW[b] = 0;
+    if (k < 4 || w > topW[3]) {
+      let j = k < 4 ? k++ : 3;
+      while (j > 0 && topW[j - 1] < w) {
+        topW[j] = topW[j - 1];
+        topB[j] = topB[j - 1];
+        j--;
+      }
+      topW[j] = w;
+      topB[j] = b;
+    }
+  }
+  const s = topW[0] + topW[1] + topW[2] + topW[3];
+  for (let i = 0; i < 4; i++) topW[i] /= s;
+  return fl / tot;
+}
 
 /** A strap cut to fit: laid on the skin all the way round, and skinned with the same bones, so it can't slide through him. */
 export function buildCollar() {
@@ -112,14 +193,16 @@ export function buildCollar() {
     const a = (i / N) * Math.PI * 2, r = (radius(-H, a) + radius(0, a) + radius(H, a)) / 3, tilt = (radius(H, a) - radius(-H, a)) / (2 * H);
     prof.forEach(([o, h], j) => {
       radius(0, a); p.copy(c).addScaledVector(up, h).addScaledVector(d, r + tilt * h + o); pos.push(p.x, p.y, p.z); uv.push((i / N) * 22, j / (prof.length - 1));
-      for (const [b, w] of pull(nearest(body, [p.x, p.y, p.z]), 0.055)) { si.push(b); sw.push(w); }
+      pull(body, nearest(body, p.x, p.y, p.z), 0.055);
+      for (let b = 0; b < 4; b++) { si.push(topB[b]); sw.push(topW[b]); }
       if (!i && j === 3) mid = p.clone();
       if (i < N && j < prof.length - 1) { const q = i * prof.length + j, n = q + prof.length; idx.push(q, n, q + 1, q + 1, n, n + 1); }
     });
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); g.setIndex(idx); g.computeVertexNormals();
   g.boundingSphere = new T.Sphere(new T.Vector3(0, 0.6, 0), 3);
-  return { geo: g, front: mid, pull: pull(nearest(body, mid.toArray()), 0.055), out: front };
+  pull(body, nearest(body, mid.x, mid.y, mid.z), 0.055);
+  return { geo: g, front: mid, pull: [0, 1, 2, 3].map((b) => [topB[b], topW[b]]), out: front };
 }
 
 export const FACE = { eye: [0.142, 0.012, 0.238], nose: [0, -0.052, 0.298] };
@@ -127,16 +210,17 @@ export const FACE = { eye: [0.142, 0.012, 0.238], nose: [0, -0.052, 0.298] };
 export function buildTheo(detail = 1) {
   const pos = [], nor = [], idx = [], si = [], sw = [], fur = [], comb = [], tint = [], lid = [];
   const add = (prims, m, soft, off, extra) => {
-    const base = pos.length / 3;
+    const base = pos.length / 3, p = [0, 0, 0], n = [0, 0, 0];
     for (let i = 0; i < m.pos.length; i += 3) {
-      const p = [m.pos[i], m.pos[i + 1], m.pos[i + 2]], n = [m.nor[i], m.nor[i + 1], m.nor[i + 2]];
-      const near = nearest(prims, p);
-      let fl = 0, tot = 0;
-      for (const q of near) { const w = Math.exp(-(q.d - near[0].d) / soft); if (w < 0.01) break; fl += w * furOf(q.n); tot += w; }
-      for (const [b, w] of pull(near, soft)) { si.push(b); sw.push(w); }
-      pos.push(p[0] + off[0], p[1] + off[1], p[2] + off[2]); nor.push(...n);
-      const e = extra(p, n, near[0].n);
-      fur.push((fl / tot) * (e.fur ?? 1)); tint.push(e.tint ?? 0); comb.push(...e.comb); lid.push(...(e.lid ?? [0, 0]));
+      p[0] = m.pos[i]; p[1] = m.pos[i + 1]; p[2] = m.pos[i + 2];
+      n[0] = m.nor[i]; n[1] = m.nor[i + 1]; n[2] = m.nor[i + 2];
+      const nNear = nearest(prims, p[0], p[1], p[2]);
+      const furLen = pull(prims, nNear, soft);
+      for (let b = 0; b < 4; b++) { si.push(topB[b]); sw.push(topW[b]); }
+      pos.push(p[0] + off[0], p[1] + off[1], p[2] + off[2]); nor.push(n[0], n[1], n[2]);
+      const e = extra(p, n, prims[nearIdx[0]].bone);
+      fur.push(furLen * (e.fur ?? 1)); tint.push(e.tint ?? 0); comb.push(e.comb[0], e.comb[1], e.comb[2]);
+      if (e.lid) lid.push(e.lid[0], e.lid[1]); else lid.push(0, 0);
     }
     for (const q of m.idx) idx.push(q + base);
   };
@@ -150,7 +234,7 @@ export function buildTheo(detail = 1) {
     const along = alongNeck(p), strap = b === 'neck' || b === 'chest' || b === 'mid' ? Math.max(smooth(0.024, 0.12, along), smooth(-0.026, -0.058, along), smooth(0.3, 0.42, Math.hypot(p[0], p[1] - 0.6, p[2] - 0.33))) : 1, bell = 0.3 + 0.7 * smooth(0.05, 0.13, Math.hypot(p[0], p[1] - 0.435, p[2] - 0.46));
     return { comb: leg ? [0, -0.8, 0.1] : bib > 0.1 ? [p[0] * 0.8, -0.95, 0.12] : [0, -0.25, -0.9], fur: leg && n[1] < -0.6 && p[1] < 0.05 ? 0.1 : (1 + bib * 0.75 + seat * 0.35 + under * 0.3 + wisp) * strap * bell, tint: leg && n[1] < -0.35 && p[1] < 0.05 ? 1 : 0 };
   });
-  const headAll = [...skull, ...ears], sk = field(skull, 0.075);
+  const headAll = prepPrims([...skull, ...ears]), sk = field(skull, 0.075);
   const hf = (x, y, z) => smin(sk(x, y, z), Math.min(ears[0].d(x, y, z), ears[1].d(x, y, z)), 0.045);
   const hm = skin(hf, [-0.42, -0.34, -0.36], [0.42, 0.56, 0.4], h * 0.84);
   add(headAll, hm, 0.03, H, (p, n, b) => {
