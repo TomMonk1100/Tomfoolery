@@ -1,6 +1,6 @@
 /**
- * Where his brain is kept: public/theo/brain-2, one 145 MB file cut into parts
- * GitHub will take. A new brain gets a new folder, so nobody ends up with half
+ * Where his brain is kept: public/theo/brain-3, one 145 MB file cut into four
+ * parts GitHub will take. A new brain gets a new folder, so nobody ends up with half
  * of each.
  */
 import wasm from '@wllama/wllama/esm/wasm/wllama.wasm?url';
@@ -8,7 +8,7 @@ import compat from '@wllama/wllama-compat/wasm/wllama.wasm?url';
 
 export { Wllama } from '@wllama/wllama';
 export const WASM = new URL(wasm, location.href).href, COMPAT = new URL(compat, location.href).href;
-export const BRAIN = 'brain-2', SIZE = '145 MB';
+export const BRAIN = 'brain-3', SIZE = '145 MB';
 const PART_SIZE = 40_000_000, PARTS = [0, 1, 2, 3].map((i) => `/theo/${BRAIN}/theo.gguf.${i}.bin`), BYTES = 144810624;
 const CACHE = 'theo-brain-v1', KEY = `/theo/${BRAIN}/theo.gguf.full`;
 

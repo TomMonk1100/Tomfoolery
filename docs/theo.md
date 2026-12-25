@@ -34,7 +34,7 @@ out of the sitemap, the search and the road signs.
 | `nook.js`, `music.js` | Record player, lava lamp and cards; the tunes, played live by code |
 | `fuse.js` | Pours what stands still into a few big pieces, so there is less to draw |
 | `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string, yarn, treats; the room, its painted surfaces, the real sun |
-| `public/theo/brain-2/` | The trained model, in four parts, with its license |
+| `public/theo/brain-3/` | The trained model, in four parts, with its license |
 | `public/theo/figures/` | The figures, a light and a detailed model of each, and their portraits |
 | `assets/theo/` | What he was taught and the scripts that taught him |
 | `assets/theo/figures/` | The scripts the figures are sculpted with |
@@ -193,23 +193,6 @@ It does three jobs:
 The movements themselves (poses, springs, walking) are written by hand. The model
 decides what to do with them.
 
-### Not taught yet (staged for `brain-3`)
-
-`public/theo/brain-2/` is still live on the site. The water, yarn, treats,
-figures, records, armchair, weather, vacuum, moth, food bowl, needs, dreams,
-timer, and figure-specific reactions are not in `brain-2` yet, though the
-lessons and grammar for them are now staged in the repo:
-
-- `assets/theo/lines-3.txt` holds 851 new lines covering all 34 previously
-  untaught events plus `focus`, `breaktime`, `impostor`, `mini`, `snoopy`, and
-  `tidy`, and 13 `[next:...]` sections.
-- `assets/theo/plans-3.txt` holds 104 new plans (64 prop plans and 40 dream
-  lessons), and `theo-plan.js` now knows `bowl`, `dish`, `player`, `yarn`, and
-  `crumb`.
-- Until `brain-3` is packed and installed in place of `brain-2`, `choose()` in
-  `theo-mind.js` keeps its room-habit lure active when `brain.on` is true and
-  `brain.full` is false. Once `BRAIN` changes to `'brain-3'`, `brain.full` turns
-  true and `taste.js` tags new ratings with `brain: 3`.
 
 ## See him think
 
@@ -237,20 +220,20 @@ for what came of it. Anything new he can do needs a name in `DOING`.
 
 `assets/theo/` has the lessons: `lines.txt` and `lines-2.txt` (about 1,850 things
 he might think, by situation and mood) and `plans.txt` and `plans-2.txt` (208
-ideas with plans) built the live `brain-2` model. `lines-3.txt` (851 more lines)
-and `plans-3.txt` (104 more plans, 312 total) are ready for `brain-3`. Claude
-wrote them. `train.py` auto-selects CUDA, Apple Silicon MPS, or CPU and goes
+ideas with plans) built `brain-2`. `lines-3.txt` (851 more lines)
+and `plans-3.txt` (104 more plans, 312 total) then built the live `brain-3`.
+Claude wrote them. `train.py` auto-selects CUDA, Apple Silicon MPS, or CPU and goes
 through the lessons three times. All of the model is trained, not an add-on to it.
 
-What changed for `brain-2`, from asking each brain for the same 64 thoughts and 24 ideas:
+What changed with each brain, from asking each brain for the same 64 thoughts and 24 ideas:
 
-| | First brain (600 lines, 83 plans) | `brain-2` (live) |
-| --- | --- | --- |
-| Thoughts that repeat a lesson word for word | 55 of 64 | 0 of 64 |
-| Idea titles that repeat a lesson | 9 of 24 | 9 of 24 |
+| | First brain (600 lines, 83 plans) | `brain-2` | `brain-3` (live) |
+| --- | --- | --- | --- |
+| Thoughts that repeat a lesson word for word | 55 of 64 | 0 of 64 | 0 of 64 |
+| Idea titles that repeat a lesson | 9 of 24 | 9 of 24 | 1 of 24 |
 
-So his thoughts are his own now, and about a third of his idea titles are still
-borrowed. More lessons helped far more than more training.
+So his thoughts are his own now, and his idea titles nearly are too: one in
+24 still repeats a lesson. More lessons helped far more than more training.
 
 To train, select the best pass, pack `public/theo/brain-3/`, update
 `brain-file.js`, remove `brain-2/`, and benchmark in one step:
