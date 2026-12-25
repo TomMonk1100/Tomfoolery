@@ -16,16 +16,20 @@ const CACHE = 'theo-brain-v1', KEY = `/theo/${BRAIN}/theo.gguf.full`;
 export async function fetchBrain(progress) {
   let cache = null;
   if ('caches' in globalThis) {
-    try {
-      cache = await caches.open(CACHE);
-      for (const req of await cache.keys()) if (!req.url.includes(`/${BRAIN}/`)) await cache.delete(req);
-      const hit = await cache.match(KEY);
-      if (hit) {
-        const blob = await hit.blob();
-        if (blob.size === BYTES) { progress?.(1); return blob; }
+    const hit = await Promise.race([
+      (async () => {
+        cache = await caches.open(CACHE);
+        for (const req of await cache.keys()) if (!req.url.includes(`/${BRAIN}/`)) await cache.delete(req);
+        const m = await cache.match(KEY);
+        if (!m) return null;
+        const blob = await m.blob();
+        if (blob.size === BYTES) return blob;
         await cache.delete(KEY);
-      }
-    } catch { cache = null; }
+        return null;
+      })().catch(() => { cache = null; return null; }),
+      new Promise((r) => { setTimeout(r, 1500, null); }),
+    ]);
+    if (hit) { progress?.(1); return hit; }
   }
   const buf = new Uint8Array(BYTES);
   let got = 0;
@@ -49,7 +53,7 @@ export async function fetchBrain(progress) {
   if (total !== BYTES) throw new Error(`his brain came out ${total} bytes`);
   const whole = new Blob([buf]);
   if (cache) {
-    try { await cache.put(KEY, new Response(whole, { headers: { 'Content-Type': 'application/octet-stream' } })); }
+    try { cache.put(KEY, new Response(whole, { headers: { 'Content-Type': 'application/octet-stream' } })).catch(() => {}); }
     catch { /* private browsing or quota */ }
   }
   return whole;

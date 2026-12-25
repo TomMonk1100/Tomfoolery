@@ -115,7 +115,7 @@ export function makeBrain({ dull = () => false, tell = () => {}, observing = () 
       try {
         const file = await fetchBrain(progress); llm = new Wllama({ default: WASM }, { suppressNativeLog: true, allowOffline: true }); llm.setCompat({ wasm: COMPAT });
         // The graphics card is busy drawing him.
-        await llm.loadModel([file], { n_ctx: 256, n_gpu_layers: 0, n_parallel: 1, n_threads: globalThis.crossOriginIsolated ? Math.min(4, globalThis.navigator?.hardwareConcurrency || 2) : 1 });
+        await llm.loadModel([file], { n_ctx: 256, n_gpu_layers: 0, n_parallel: 1 });
         state = 'on'; return true;
       } catch (e) { console.warn('Theo stays simple', e); state = 'off'; llm = null; return false; }
     },
