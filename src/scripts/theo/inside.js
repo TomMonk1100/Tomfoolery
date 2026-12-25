@@ -18,7 +18,7 @@ const YOU = { pet: 'You’re petting him.', hunt: 'You’re waving the string.',
 const ROOM = { thunder: 'That was loud.', heard: 'Something made a noise.', boxout: 'He’s had enough of the box.' };
 const WHO = { brain: 'His brain decided', body: 'His body decided', room: 'The room decided', you: 'You started it', dream: 'His dream decided', chance: 'No plan, just a feeling', habit: 'Force of habit' };
 const JOB = { say: 'Something to say', want: 'What to do next', idea: 'Making up an idea', name: 'Naming something' };
-const HAT_NAMES = { fly: 'Propeller cap', chef: 'Chef hat', trainer: 'Trainer cap', moon: 'Space helmet', wizard: 'Wizard hat', star: 'Star shades', king: 'Crown', cowboy: 'Cowboy hat' };
+const HAT_NAMES = { fly: 'Propeller cap', chef: 'Chef hat', trainer: 'Trainer cap', moon: 'Space helmet', pioneer: 'Tie & book bag', star: 'Star shades', king: 'Crown', cowboy: 'Cowboy hat' };
 const KEEP = 24;
 
 export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDream = () => {}, onWearHat = () => {}, onTrick = () => {} }) {

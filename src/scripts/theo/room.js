@@ -280,6 +280,34 @@ export function buildRoom(ramp, now) {
 
   // ---- shelf, clock, pictures
   box(2.2, 0.07, 0.36, M.oak, 2.98, 2.62, back + 0.2); for (const x of [2.05, 2.98, 3.88]) box(0.06, 0.22, 0.24, M.oak, x, 2.48, back + 0.14);
+  // Tucked onto the far left end of the shelf: a silver-gray New World Translation Bible.
+  {
+    const nwt = new T.Group(); nwt.position.set(1.915, 2.655, back + 0.16); nwt.rotation.set(0, -0.18, 0.03); g.add(nwt);
+    const [spC, spX] = canvas(128, 512);
+    spX.fillStyle = '#828990'; spX.fillRect(0, 0, 128, 512);
+    spX.fillStyle = '#70777e'; spX.fillRect(0, 0, 12, 512); spX.fillRect(116, 0, 12, 512);
+    spX.fillStyle = '#e8edf2'; spX.fillRect(20, 88, 88, 3); spX.fillRect(20, 422, 88, 3);
+    spX.save(); spX.translate(64, 256); spX.rotate(Math.PI / 2); spX.fillStyle = '#f4f7fa'; spX.textAlign = 'center'; spX.textBaseline = 'middle';
+    spX.font = '700 22px sans-serif'; spX.fillText('NEW WORLD TRANSLATION', 0, -14);
+    spX.font = '600 14px sans-serif'; spX.fillText('OF THE HOLY SCRIPTURES', 0, 14);
+    spX.restore();
+    const [cvC, cvX] = canvas(256, 384);
+    cvX.fillStyle = '#848b92'; cvX.fillRect(0, 0, 256, 384);
+    cvX.strokeStyle = '#717880'; cvX.lineWidth = 6; cvX.strokeRect(10, 10, 236, 364);
+    cvX.fillStyle = '#f4f7fa'; cvX.textAlign = 'center'; cvX.textBaseline = 'middle';
+    cvX.font = '700 26px sans-serif'; cvX.fillText('NEW WORLD', 128, 120); cvX.fillText('TRANSLATION', 128, 152);
+    cvX.font = 'italic 16px serif'; cvX.fillText('of the', 128, 182);
+    cvX.font = '700 20px sans-serif'; cvX.fillText('HOLY SCRIPTURES', 128, 212);
+    const coverM = mat(0x848b92), silverM = mat(0xe6eaef), spineM = mat(0xffffff, texture(spC)), frontM = mat(0xffffff, texture(cvC));
+    // Two soft gray cover boards, rounded spine facing out, gleaming silver-edged page block, and a tiny gray ribbon.
+    box(0.009, 0.31, 0.22, coverM, -0.031, 0.155, 0, { to: nwt, rad: 0.003 });
+    box(0.009, 0.31, 0.22, coverM, 0.031, 0.155, 0, { to: nwt, rad: 0.003 });
+    box(0.071, 0.31, 0.014, coverM, 0, 0.155, 0.105, { to: nwt, rad: 0.005 });
+    box(0.053, 0.298, 0.206, silverM, 0, 0.155, -0.002, { to: nwt, rad: 0.002, cast: false });
+    add(new T.PlaneGeometry(0.066, 0.302), spineM, 0, 0.155, 0.113, { to: nwt, cast: false });
+    add(new T.PlaneGeometry(0.212, 0.302), frontM, -0.0365, 0.155, 0, { to: nwt, r: [0, -Math.PI / 2, 0], cast: false });
+    add(new T.PlaneGeometry(0.011, 0.055), mat(0x6c737a, null, { side: T.DoubleSide }), -0.004, 0.014, 0.125, { to: nwt, r: [-1.05, -0.1, 0], cast: false });
+  }
   // A second shelf, higher up, for my drawings.
   box(1.76, 0.05, 0.3, M.oak, 3.2, 3.197, back + 0.17); for (const x of [2.6, 3.82]) box(0.05, 0.16, 0.2, M.oak, x, 3.1, back + 0.12);
   const pot = (x, y, z, s, c, to) => { add(new T.LatheGeometry([[0, 0], [0.12, 0], [0.16, 0.2], [0.18, 0.21], [0.18, 0.26], [0.15, 0.26], [0.14, 0.22], [0, 0.22]].map(([a, b]) => new T.Vector2(a, b)), 26), mat(c), x, y, z, { s, to }); };

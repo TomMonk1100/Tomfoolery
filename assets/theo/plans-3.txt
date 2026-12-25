@@ -103,12 +103,12 @@ space training 3 | jump on chair; loaf + eyes wide; crouch + wiggle + tail puffe
 space training 4 | walk to crumb; crouch + wiggle; tap crumb; nod + slowly; hop + quickly
 space training 5 // space training 3 | jump on box; crouch + look at ceiling; nod + freeze; stand tall + both paws up + slowly
 
-# ---- magic practice (5 plans) ----
-magic practice 1 | jump on table; look at mug + eyes wide + for a long time; look at mug + squint; freeze
-magic practice 2 // magic practice 1 | stand tall + paw up; spin + slowly; stand tall + both paws up; tail wag + look at human
-magic practice 3 | sneak to plant; sniff plant; circle rug + slowly + tail up; look at plant + nod
-magic practice 4 | jump on chair; look at lamp + eyes wide; stand tall + paw up; tap lamp; wink
-magic practice 5 // magic practice 4 | walk to rug; sit + look at glow + freeze; paw up + tail wag; look at lamp + eyes wide
+# ---- field service (5 plans) ----
+field service 1 | sit + lick paw + for a long time; shake head; sit + tail up; look at human + nod
+field service 2 // field service 1 | walk to human; sit + paw up; tap human; tilt head + meow
+field service 3 | jump on window; sit + look at clock + for a long time; nod + slowly; look at window
+field service 4 | jump on table; sniff mug; look at human + nod; hop + tail up
+field service 5 // field service 2 | walk to chair; sit + lick paw; walk to human; tap human; wink
 
 # ---- band practice (5 plans) ----
 band practice 1 | walk to player; tap player; sit + nod + for a long time; half sit half loaf + tail wag; nod + eyes closed

@@ -143,5 +143,13 @@ describe('saved-data validation', () => {
     expect(replaying.won).toEqual(['fly']);
     expect(replaying.wear).toBeNull();
     expect(replaying.found).toEqual([0]);
+
+    expect(DREAMS).toHaveProperty('pioneer');
+    expect(DREAMS).not.toHaveProperty('wizard');
+    const legacy = dreams({ id: 'wizard', day: 100, found: { wizard: [0, 1] }, won: ['wizard', 'chef'], wear: 'wizard' }, 100);
+    expect(legacy.id).not.toBe('wizard');
+    expect(Object.keys(DREAMS)).toContain(legacy.id);
+    expect(legacy.won).toEqual(['chef']);
+    expect(legacy.wear).toBeNull();
   });
 });

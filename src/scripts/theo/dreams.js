@@ -40,12 +40,12 @@ export const DREAMS = {
       { what: 'build the ship', by: ['boxed', 'box'], plan: /box|jump on chair/, try: 'jump on chair; loaf + eyes wide; crouch + wiggle + tail puffed', say: 'this seat goes to space.' },
       { what: 'learn to count backwards', by: ['tap:crumb', 'press'], plan: /freeze|nod/, try: 'crouch + wiggle; tap human; nod + slowly; hop + quickly', say: 'three. two. some more. go.' },
     ] },
-  wizard: { goal: 'learn magic', lesson: 'magic practice', trick: 'can lift things by looking at them', won: 'EVERYTHING IS A LITTLE BIT MINE NOW.', again: ['rise, yarn.', 'I barely tried.'], flop: ['wrong word.', 'it moved. you blinked.', 'the spell needs fish.'],
+  pioneer: { goal: 'be a pioneer', lesson: 'field service', trick: 'goes door to door with his book bag', won: 'GOOD MORNING! GOT A MINUTE?', again: ['good morning, neighbor.', 'got my little book bag ready.'], flop: ['forgot my tie.', 'nobody answered.', 'gotta practice the knock.'],
     clues: [
-      { what: 'stare until it moves', by: ['ghost', 'tap:mug'], plan: /eyes wide|freeze/, try: 'jump on table; look at mug + eyes wide + for a long time; look at mug + squint', say: 'it moved. a bit. it did.' },
-      { what: 'wave something', by: ['hunt', 'tail'], plan: /paw up|tail wag/, try: 'stand tall + paw up; spin + slowly; stand tall + both paws up', say: 'swish, and then flick.' },
-      { what: 'find a strange plant', by: ['plant', 'tap:plant'], plan: /plant/, try: 'sneak to plant; sniff plant; circle rug + slowly + tail up', say: 'one leaf. for the potion.' },
-      { what: 'command the light', by: ['tap:lamp', 'tap:lava'], plan: /lamp/, try: 'jump on chair; look at lamp + eyes wide; stand tall + paw up; wink', say: 'let there be lamp.' },
+      { what: 'get dressed up neat', by: ['wash', 'photo'], plan: /lick paw|shake head/, try: 'sit + lick paw + for a long time; shake head; sit + tail up', say: 'fur flat. tie straight. ready.' },
+      { what: 'practice the knock', by: ['glass', 'five', 'tap:mug'], plan: /tap |paw up/, try: 'walk to human; sit + paw up; tap human; tilt head + meow', say: 'two polite taps. not a scratch.' },
+      { what: 'check the time', by: ['tap:clock', 'window'], plan: /look at clock|window/, try: 'jump on window; sit + look at clock + for a long time; nod + slowly', say: 'early start. beat the heat.' },
+      { what: 'pack the book bag', by: ['boxed', 'sill', 'tap:album'], plan: /table|chair|box/, try: 'jump on table; sniff mug; look at human + nod; hop', say: 'tracts, notebook, and the gray one.' },
     ] },
   star: { goal: 'be a rock star', lesson: 'band practice', trick: 'puts on a show', won: 'THANK YOU, BRECKENRIDGE!', again: ['this one’s for the bird.', 'two, three, four.'], flop: ['wrong key.', 'the crowd was cold.', 'from the top.'],
     clues: [

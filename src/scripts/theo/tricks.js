@@ -51,14 +51,25 @@ export function makeTricks(h) {
     }
     yield* face(front()); cat.set('sit', 6); attend(you); cat.limbs = { frx: -0.12, fry: 0.92, frz: 0.3 }; yield 1.6; cat.limbs = {}; cat.face = {}; yield 1;
   }
-  /** The yarn has been told to come up here. */
-  function* wizard() {
-    yield* stage(0.1, 1.3); cat.set('sit', 8); if (yarn.held) { attend(you); yield 1; return; } attend(null); cat.gaze = yarn.pos; cat.face = { pu: 1, ef: 1 }; yield 1; cat.limbs = { frx: -0.12, fry: 0.9, frz: 0.56 }; yield 0.4;
-    const p = yarn.pos.clone(), to = V(); let s = 0, off = 0; yarn.carried = () => p;
-    try {
-      while (s < 7.5 && !yarn.held) { s += dt(); const up = smooth(0, 1.6, s) * (1 - smooth(6.6, 7.5, s)), a = s * 1.7; to.set(cat.pos.x + Math.sin(a) * 0.75, 0.2 + 1.35 * up + Math.sin(s * 3) * 0.06, cat.pos.z + 0.25 + Math.cos(a) * 0.55); p.lerp(to, ease(1 + up * 4, dt())); cat.gaze = p; cat.limbs = { frx: -0.12 + Math.sin(a) * 0.09, fry: 0.92 + Math.cos(a) * 0.05, frz: 0.56 }; off -= dt(); if (off < 0) { off = 0.5; hats.sparkle(p, 1, 0.3); if (s < 5) sound.play('chime', 0.25); } yield; }
-    } finally { yarn.carried = null; }
-    cat.limbs = {}; if (!yarn.held) yarn.push(rnd(-0.6, 0.6), 0.6, 0); cat.face = { ol: 0.4, or: 0.4, sm: 1 }; attend(you); yield 2; cat.face = {};
+  /** Polite knock, warm greeting, and a visit to the neighbors on the shelf. */
+  function* pioneer() {
+    yield* stage(0.1, 2.05); cat.set('sit', 9); attend(you); cat.face = { ef: 0.9, ol: 0.95, or: 0.95 }; yield 0.45;
+    // Three polite knocks with his right paw, then a hopeful head tilt.
+    for (let i = 0; i < 3; i++) {
+      cat.limbs = { frx: -0.14, fry: 0.86, frz: 0.58 }; sound.play('tok', 0.72); yield 0.16;
+      cat.limbs = { frx: -0.14, fry: 0.74, frz: 0.46 }; yield 0.15;
+    }
+    cat.limbs = {}; cat.tilt = 11; yield 0.65; cat.tilt = 0;
+    // Somebody answered: bright smile, cheerful greeting, and a warm wave.
+    cat.face = { sm: 1, ol: 0.72, or: 0.72, mo: 0.45 }; sound.play('mrrp'); hats.sparkle(cat.head, 4, 0.5);
+    yield* hold(1.5, (k, s) => { cat.limbs = { frx: -0.16, fry: 0.82 + Math.sin(s * 5.2) * 0.05, frz: 0.48, kp: Math.sin(s * 6) * 10, wa: 16, ws: 1.8 }; });
+    cat.face = { sm: 1, ol: 0.55, or: 0.55 }; cat.limbs = {}; yield* h.five('R');
+    // Next stop: over by the shelves to greet the little neighbors.
+    yield* go(1.15, -0.35); yield* face(facing(2.98, -2.5)); cat.set('sit', 9); attend(() => V(2.98, 2.65, -2.5)); cat.face = { ef: 0.8, ol: 0.9, or: 0.9 }; yield 0.35;
+    for (let i = 0; i < 2; i++) { cat.limbs = { frx: -0.14, fry: 0.88, frz: 0.54 }; sound.play('tok', 0.65); yield 0.17; cat.limbs = {}; yield 0.16; }
+    sound.play('mrrp'); shelf.cheer(); hats.sparkle(cat.head, 6, 0.6); sound.play('chime', 0.45);
+    cat.face = { sm: 1, ol: 0.45, or: 0.45 }; yield 1.4;
+    yield* face(front()); attend(you); cat.face = { sm: 1, ol: 0.4, or: 0.4 }; yield 1.5; cat.face = {};
   }
   /** With the band, or without it. */
   function* star() {
@@ -84,7 +95,7 @@ export function makeTricks(h) {
     while (h.riding() && vacuum.out && s < 16) { s += dt(); const buck = Math.floor(s / 4) % 2 === 1; cat.tip = buck ? Math.sin(s * 7) * 0.13 : 0; cat.lean.set(0, buck ? Math.abs(Math.sin(s * 7)) * 0.05 : 0, 0); cat.limbs = { frx: -0.2 + Math.sin(s * 9) * 0.1, fry: 1.02 + Math.cos(s * 9) * 0.05, frz: 0.26, wa: 20, ws: 2 }; if (s % 4 < dt() && s > 1) { attend(you); sound.play('mrrp'); } else if (s % 4 > 2) { attend(null); cat.gaze = null; } yield; }
     cat.tip = 0; cat.lean.set(0, 0, 0); cat.limbs = {}; if (h.riding()) yield* down(vacuum.x, vacuum.z); cat.set('sit', 8); attend(you); cat.face = { ol: 0.4, or: 0.4 }; yield 2; cat.face = {};
   }
-  const TRICKS = { fly, chef, trainer, moon, wizard, star, king, cowboy };
+  const TRICKS = { fly, chef, trainer, moon, pioneer, star, king, cowboy };
 
   return {
     /** Do the thing. */

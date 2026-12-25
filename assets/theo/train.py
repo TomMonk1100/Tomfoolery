@@ -13,7 +13,7 @@ random.seed(7); torch.manual_seed(7)
 TIMES = ['morning', 'midday', 'afternoon', 'evening', 'night']
 MOODS = ['smug', 'sleepy', 'clingy', 'wild', 'offended', 'curious']
 SLOTS = {'mug': 'the coffee mug', 'box': 'the box', 'bird': 'the red bird', 'glow': 'the glowing man', 'dream': 'learn to fly'}
-DREAMS_GOALS = ['learn to fly', 'become a chef', 'be the greatest creature trainer of all time', 'walk on the Moon', 'learn magic', 'be a rock star', 'be king', 'be a cowboy']
+DREAMS_GOALS = ['learn to fly', 'become a chef', 'be the greatest creature trainer of all time', 'walk on the Moon', 'be a pioneer', 'be a rock star', 'be king', 'be a cowboy']
 BODY = ['theo is very sleepy', 'theo is very hungry', 'theo is very thirsty', 'theo has too much energy', 'theo missed the human', 'theo needs a wash', 'theo is bored', 'theo is a little scared']
 
 

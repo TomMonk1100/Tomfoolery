@@ -38,9 +38,68 @@ export function makeHats(cat, room, sound, vinyl) {
       const glass = new T.MeshPhysicalMaterial({ color: 0xdff3ff, roughness: 0.03, transparent: true, opacity: 0.06, envMap: vinyl.env, envMapIntensity: 1.6, clearcoat: 1, depthWrite: false }); shiny.push(glass); const b = add(g, new T.SphereGeometry(0.53, 48, 32), glass, 0, -0.17, 0.02, { cast: false }); b.renderOrder = 5; b.receiveShadow = false;
       add(g, new T.TorusGeometry(0.37, 0.036, 14, 72).rotateX(Math.PI / 2), gloss(0xf2f2ee), 0, -0.55, 0); add(g, new T.TorusGeometry(0.372, 0.013, 10, 72).rotateX(Math.PI / 2), gloss(0xe0713f), 0, -0.522, 0); const a = add(g, new T.CylinderGeometry(0.005, 0.005, 0.13, 8), gloss(0xd8d8d4), 0.24, 0.32, 0); a.rotation.z = -0.35; g.lamp = add(g, new T.SphereGeometry(0.021, 14, 10), new T.MeshBasicMaterial({ color: 0xff7a55 }), 0.262, 0.385, 0, { cast: false });
     },
-    wizard(g) {
-      const night = cloth(0xffffff, dots('#43358a', 0, (x) => { for (let i = 0; i < 26; i++) { const a = (i * 197) % 512, b = 24 + ((i * 89) % 210), r = 5 + (i % 4) * 3; x.fillStyle = i % 3 ? '#ffd76a' : '#cbbcff'; x.beginPath(); for (let k = 0; k < 10; k++) { const h = (k / 10) * TAU, q = k % 2 ? r * 0.42 : r; x.lineTo(a + Math.sin(h) * q, b + Math.cos(h) * q); } x.fill(); } })), cone = new T.CylinderGeometry(0.012, 0.185, 0.46, 48, 24, true).translate(0, 0.22, 0), p = cone.attributes.position; for (let i = 0; i < p.count; i++) { const y = clamp(p.getY(i) / 0.45), wr = 1 + Math.sin(y * 24) * 0.045 * y; p.setX(i, p.getX(i) * wr + y ** 2.6 * 0.15); p.setZ(i, p.getZ(i) * wr - y * y * 0.05); p.setY(i, p.getY(i) - y ** 4 * 0.05); } cone.computeVertexNormals(); add(g, cone, night);
-      add(g, lathe([[0.17, 0.004], [0.24, -0.008], [0.315, 0.012]], 64), cloth(0x43358a), 0, -0.002, 0); add(g, new T.TorusGeometry(0.183, 0.017, 10, 60).rotateX(Math.PI / 2), cloth(0xe5b04e), 0, 0.02, 0); g.rotation.x = -0.12;
+    pioneer(g) {
+      // Crisp white shirt collar + striped navy necktie attached to the front of his collar.
+      const tieWrap = new T.Group(); tieWrap.visible = false; cat.collar.add(tieWrap);
+      const white = cloth(0xfffaf2), brass = gloss(0xe5b04e, { metalness: 0.78, roughness: 0.24 });
+      const tieTex = dots('#223f6e', 0, (x) => {
+        x.strokeStyle = '#e7c676'; x.lineWidth = 18;
+        for (let i = -256; i < 768; i += 86) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 256, 256); x.stroke(); }
+        x.strokeStyle = '#4e79b2'; x.lineWidth = 10;
+        for (let i = -256; i < 768; i += 86) { x.beginPath(); x.moveTo(i + 30, 0); x.lineTo(i + 286, 256); x.stroke(); }
+      });
+      tieTex.wrapT = T.RepeatWrapping; tieTex.repeat.set(9, 9);
+      const navy = cloth(0xffffff, tieTex);
+      // Folded white dress shirt collar points peeking out beside the knot.
+      const wing = new T.Shape(); wing.moveTo(0, 0.02); wing.lineTo(0.082, 0.008); wing.lineTo(0.056, -0.048); wing.lineTo(0.004, -0.024); wing.closePath();
+      const wingGeo = new T.ExtrudeGeometry(wing, { depth: 0.009, bevelEnabled: true, bevelSize: 0.0025, bevelThickness: 0.0025, bevelSegments: 2 });
+      for (const s of [-1, 1]) {
+        const w = add(tieWrap, wingGeo, white, s * 0.006, -0.006, 0.026, { r: [-0.14, s * -0.44, s * 0.08], s: [s, 1, 1] });
+        w.castShadow = false;
+      }
+      // Neat triangular tie knot.
+      const knotShape = new T.Shape(); knotShape.moveTo(-0.026, 0.02); knotShape.lineTo(0.026, 0.02); knotShape.lineTo(0.016, -0.022); knotShape.lineTo(-0.016, -0.022); knotShape.closePath();
+      add(tieWrap, new T.ExtrudeGeometry(knotShape, { depth: 0.024, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 }), navy, 0, -0.02, 0.025, { r: [-0.12, 0, 0] });
+      // Hanging tie blade + tiny brass tie clip.
+      const bladePivot = new T.Group(); bladePivot.position.set(0, -0.036, 0.044); bladePivot.rotation.x = -0.34; tieWrap.add(bladePivot);
+      const bladeShape = new T.Shape(); bladeShape.moveTo(-0.014, 0); bladeShape.lineTo(0.014, 0); bladeShape.lineTo(0.037, -0.148); bladeShape.lineTo(0, -0.188); bladeShape.lineTo(-0.037, -0.148); bladeShape.closePath();
+      add(bladePivot, new T.ExtrudeGeometry(bladeShape, { depth: 0.01, bevelEnabled: true, bevelSize: 0.0025, bevelThickness: 0.0025, bevelSegments: 2 }), navy, 0, 0, 0);
+      add(bladePivot, new T.BoxGeometry(0.056, 0.009, 0.012), brass, 0, -0.095, 0.01);
+
+      // Leather pioneer service book bag resting at his side with a shoulder strap.
+      const bagWrap = new T.Group(); bagWrap.visible = false; cat.root.add(bagWrap);
+      const bag = new T.Group(); bagWrap.add(bag);
+      const leather = cloth(0x7c492b), darkLeather = cloth(0x57301b), stitch = cloth(0xc7935b);
+      add(bag, room.rbox(0.095, 0.2, 0.25, 0.018), leather, 0, 0, 0);
+      add(bag, room.rbox(0.03, 0.125, 0.205, 0.01), darkLeather, 0.044, -0.024, 0);
+      // Folded top flap + subtle trim band.
+      add(bag, room.rbox(0.112, 0.024, 0.258, 0.01), leather, 0.004, 0.096, 0);
+      add(bag, room.rbox(0.022, 0.102, 0.256, 0.008), leather, 0.056, 0.05, 0, { r: [0, 0, 0.06] });
+      add(bag, new T.BoxGeometry(0.006, 0.006, 0.236), stitch, 0.066, 0.006, 0, { cast: false });
+      // Two front buckle straps & brass buckles.
+      for (const z of [-0.066, 0.066]) {
+        add(bag, room.rbox(0.014, 0.135, 0.022, 0.003), darkLeather, 0.064, 0.02, z);
+        add(bag, new T.BoxGeometry(0.012, 0.026, 0.03), brass, 0.069, -0.015, z);
+        add(bag, new T.TorusGeometry(0.014, 0.0035, 8, 18), brass, 0, 0.095, Math.sign(z) * 0.128, { r: [0, Math.PI / 2, 0] });
+      }
+      // Top carrying handle.
+      add(bag, new T.TorusGeometry(0.042, 0.009, 10, 24, Math.PI), darkLeather, 0, 0.102, 0, { r: [0, Math.PI / 2, 0] });
+      // Miniature gray New World Translation Bible & blue-and-white tract peeking out of the bag.
+      const miniCover = cloth(0x9aa0a6), silverPages = gloss(0xe5e9ee, { metalness: 0.35, roughness: 0.35 });
+      const miniBible = new T.Group(); miniBible.position.set(0.022, 0.088, 0.042); miniBible.rotation.set(0.08, 0.05, -0.14); bag.add(miniBible);
+      add(miniBible, room.rbox(0.026, 0.115, 0.088, 0.004), miniCover, 0, 0, 0);
+      add(miniBible, new T.BoxGeometry(0.018, 0.108, 0.082), silverPages, 0.003, 0.004, 0.003, { cast: false });
+      const tractTex = dots('#f8f4ea', 0, (x) => {
+        x.fillStyle = '#3c78a8'; x.fillRect(0, 0, 512, 86);
+        x.fillStyle = '#d8dee4'; for (let y = 116; y < 230; y += 26) x.fillRect(38, y, 436, 10);
+      });
+      add(bag, new T.BoxGeometry(0.008, 0.108, 0.072), cloth(0xffffff, tractTex), 0.034, 0.082, -0.042, { r: [-0.08, 0.06, -0.18], cast: false });
+
+      // Dynamic leather shoulder straps connecting the bag's D-rings up toward his shoulder.
+      const strapGeo = new T.BoxGeometry(0.022, 0.008, 1).translate(0, 0, 0.5);
+      const straps = [-0.125, 0.125].map((z) => { const m = add(bagWrap, strapGeo, darkLeather, 0, 0, 0, { cast: false }); m.userData.ringZ = z; return m; });
+      g.extras = [tieWrap, bagWrap];
+      g.pioneer = { tieWrap, bladePivot, bagWrap, bag, straps, pos: V(0.35, 0.38, 0.02), ready: false };
     },
     star(g) {
       // Sunglasses, shaped like you would expect.
@@ -56,6 +115,8 @@ export function makeHats(cat, room, sound, vinyl) {
     },
   };
   function build(id) { if (made[id]) return made[id]; const g = new T.Group(); MAKE[id](g); g.position.set(0, id === 'moon' || id === 'star' ? 0.3 : 0.292, id === 'moon' || id === 'star' ? 0 : 0.015); g.visible = false; holder.add(g); return (made[id] = g); }
+  const showOutfit = (g, v) => { g.visible = v; if (g.extras) for (const e of g.extras) e.visible = v; };
+  const tmpA = V(), tmpB = V();
 
   // ---- Pom: round, fond of him, nobody else's idea
   let pom = null; const at = V(0.6, 0, 2), vel = V();
@@ -70,12 +131,44 @@ export function makeHats(cat, room, sound, vinyl) {
   const me = {
     get on() { return on; }, pom: { get at() { return at; }, hop: 0, busy: false },
     /** Put one on, or `null` for a bare head. */
-    wear(id, pop = true) { if (on === id) return; if (on) made[on].visible = false; on = id; if (!id) return; build(id).visible = true; size = pop ? 0.01 : 1; if (pop) { sound.play('pop'); me.sparkle(cat.head, 10); } if (id === 'trainer') { if (!pom) makePom(); at.set(clamp(cat.pos.x + 0.8, -1.9, 2.4), 0, clamp(cat.pos.z + 0.3, 0, 2.8)); } },
+    wear(id, pop = true) { if (on === id) return; if (on) showOutfit(made[on], false); on = id; cat.showBell?.(id !== 'pioneer'); if (!id) return; showOutfit(build(id), true); size = pop ? 0.01 : 1; if (pop) { sound.play('pop'); me.sparkle(cat.head, 10); } if (id === 'trainer') { if (!pom) makePom(); at.set(clamp(cat.pos.x + 0.8, -1.9, 2.4), 0, clamp(cat.pos.z + 0.3, 0, 2.8)); } },
     sparkle(p, n = 8, up = 1) { for (let i = 0; i < n; i++) { const b = bits[next++ % bits.length]; b.m.position.set(p.x + rnd(-0.25, 0.25), p.y + rnd(0, 0.35), p.z + rnd(-0.1, 0.3)); b.v.set(rnd(-0.9, 0.9), rnd(0.8, 2.1) * up, rnd(-0.2, 0.8)); b.life = rnd(0.7, 1.4); b.m.visible = true; } },
     whirl(v) { whirl = v; },
     update(dt, cam) {
       t += dt; const k = clamp(room.lightLevel ?? 1, 0.3, 1); for (const m of shiny) m.envMapIntensity = lerp(0.35, 1, k) * (m.transparent ? 0.8 : m.metalness ? 1.2 : 0.6);
-      if (on) { const g = made[on]; size += (1 - size) * ease(7, dt); const s = size * (1 + Math.sin(Math.min(1, size) * Math.PI) * 0.25); g.scale.setScalar(s); if (g.blades) g.blades.rotation.y += dt * (whirl * 6 + cat.speed * 9); if (g.lamp) g.lamp.material.color.setHex(Math.sin(t * 4) > 0.4 ? 0xff7a55 : 0x7a3a30); }
+      if (on) {
+        const g = made[on]; size += (1 - size) * ease(7, dt); const s = size * (1 + Math.sin(Math.min(1, size) * Math.PI) * 0.25); g.scale.setScalar(s);
+        if (g.extras) for (const e of g.extras) e.scale.setScalar(s);
+        if (g.blades) g.blades.rotation.y += dt * (whirl * 6 + cat.speed * 9);
+        if (g.lamp) g.lamp.material.color.setHex(Math.sin(t * 4) > 0.4 ? 0xff7a55 : 0x7a3a30);
+        if (g.pioneer) {
+          const P = g.pioneer, lying = ['flop', 'belly', 'grab', 'sleep'].includes(cat.pose);
+          const sway = Math.sin(t * (3.2 + cat.speed * 5.5)) * (0.04 + cat.speed * 0.14);
+          P.bladePivot.rotation.z = sway;
+          P.bladePivot.rotation.x = -0.34 - cat.speed * 0.08 + Math.cos(t * 2.4) * 0.02;
+          const mid = cat.bones.mid.position, ch = cat.bones.chest.position, nk = cat.bones.neck.position;
+          if (lying) {
+            tmpA.set(0.42, 0.125, 0.14);
+          } else {
+            const bob = cat.speed > 0.05 ? Math.abs(Math.sin(t * 7.5)) * 0.025 : 0;
+            tmpA.set(0.355, Math.max(0.14, lerp(mid.y, ch.y, 0.35) - 0.05 + bob), lerp(mid.z, ch.z, 0.45) + 0.03);
+          }
+          if (!P.ready) { P.pos.copy(tmpA); P.ready = true; } else P.pos.lerp(tmpA, ease(9, dt));
+          P.bag.position.copy(P.pos);
+          P.bag.rotation.set(lying ? 0 : Math.sin(t * (3 + cat.speed * 5)) * 0.03, lying ? 0.28 : 0.26, lying ? 0 : 0.12 + sway * 0.4);
+          // Connect the two shoulder straps from the bag's brass D-rings up to his collar/shoulder.
+          tmpB.set(0.12, nk.y - 0.03, nk.z - 0.03);
+          for (const st of P.straps) {
+            st.visible = !lying;
+            if (lying) continue;
+            tmpA.set(0, 0.095, st.userData.ringZ).applyEuler(P.bag.rotation).add(P.bag.position);
+            st.position.copy(tmpA);
+            const len = tmpA.distanceTo(tmpB);
+            st.scale.set(1, 1, Math.max(0.01, len));
+            st.lookAt(tmpB.clone().applyMatrix4(cat.root.matrixWorld));
+          }
+        }
+      }
       for (const b of bits) if (b.life > 0) { b.life -= dt; b.v.y -= 3.4 * dt; b.m.position.addScaledVector(b.v, dt); b.m.quaternion.copy(cam.quaternion); b.m.rotateZ(b.life * 5); b.m.scale.setScalar(clamp(b.life * 2.4)); if (b.life <= 0) b.m.visible = false; }
       if (pom) {
         pom.visible = pom.spot.visible = on === 'trainer'; if (!pom.visible) return; const side = cat.pos.x > 1.2 ? -1 : 1;

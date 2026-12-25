@@ -203,7 +203,8 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
   const origShells = shells;
 
   const me = {
-    root, bones: B, skin: mats.u, eyes,
+    root, bones: B, collar, skin: mats.u, eyes,
+    showBell(v) { bell.visible = loop.visible = !!v; },
     pos: V(0, 0, 0), yaw: 0, speed: 0, run: false, phase: 0,
     pose: 'sit', rate: 9,
     /** Overrides laid over the pose: expressions, a raised paw. Null lets go. */
