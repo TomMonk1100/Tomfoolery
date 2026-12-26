@@ -82,7 +82,7 @@ home() { # the giant mug, the Moon and its ship, the Earths, the tumbleweed
 }
 
 heights() { # everybody and everything on the height page
-  for what in tom wave you you-red you-blue mug penguin fridge door stop hoop giraffe windmill saturn; do
+  for what in tom wave you you-blue you-plum mug penguin fridge door stop hoop giraffe windmill saturn; do
     render heights $what 1040 40
   done
   "$py" heights_finish.py

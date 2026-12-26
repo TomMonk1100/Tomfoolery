@@ -6,11 +6,11 @@ import numpy as np
 import scipy.ndimage as nd
 from look import load, rgb, tone
 from paths import REPO, WORK
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 OUT = REPO / "public/images/heights"
 OUT.mkdir(parents=True, exist_ok=True)
-NAMES = "tom wave you you-red you-blue mug penguin fridge door stop hoop giraffe windmill saturn".split()
+NAMES = "tom wave you you-blue you-plum mug penguin fridge door stop hoop giraffe windmill saturn".split()
 
 
 def finish(name, gain=1.4):
@@ -23,8 +23,21 @@ def finish(name, gain=1.4):
     return Image.fromarray((np.dstack([s, a]) * 255).round().astype(np.uint8), "RGBA")
 
 
+def sticker(im, width=5):
+    """Cuts a person out of white paper, so nobody gets lost against the grass."""
+    im = ImageOps.expand(im, width + 2, (255, 255, 255, 0))
+    a = np.asarray(im.getchannel("A")) / 255
+    away = nd.distance_transform_edt(a < 0.5)
+    paper = np.clip(width + 0.5 - away, 0, 1)
+    sheet = np.dstack([np.full(a.shape, v / 255) for v in (255, 252, 244)])
+    alpha = a + paper * (1 - a)
+    c = (np.asarray(im)[..., :3] / 255 * a[..., None] + sheet * (paper * (1 - a))[..., None]) / np.maximum(alpha, 1e-3)[..., None]
+    return Image.fromarray((np.dstack([c, alpha]) * 255).round().astype(np.uint8), "RGBA")
+
+
 names = sys.argv[1:] or NAMES
-done = {n: finish(n) for n in names}
+people = ("tom", "wave", "you")
+done = {n: sticker(finish(n)) if n.startswith(people) else finish(n) for n in names}
 for n, im in done.items():
     box = im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox()
     if n in ("tom", "wave"):  # both poses keep one frame, so Tom's feet don't move
@@ -36,7 +49,7 @@ for n, im in done.items():
     im = im.crop(box)
     im.save(OUT / f"{n}.webp", quality=88, method=6)
     print(n, im.size)
-    if n.startswith(("tom", "wave", "you")):
+    if n.startswith(people):
         continue
     im.thumbnail((400, 260))
     im.save(OUT / f"{n}-s.webp", quality=84, method=6)

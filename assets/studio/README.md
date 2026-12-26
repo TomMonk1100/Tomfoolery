@@ -57,7 +57,7 @@ numbers into `src/data/lab-room.json` so the buttons follow.
 
 | File | Makes |
 | --- | --- |
-| `heights.py`, then `heights_finish.py` | Tom at 6 foot 8 (standing and waving), the wooden figure that is you, and the things to stand beside, each modelled at its true size in metres |
+| `heights.py`, then `heights_finish.py` | Tom at 6 foot 8 (standing and waving), the painted wooden figures (red is you, blue and plum are friends), and the things to stand beside, each modelled at its true size in metres |
 
 Tom's figure is drawn from the photo on the About page. If it changes shape, move
 the marks in `src/scripts/heights/measure.ts` ("You come up to my beard"). Sizes
