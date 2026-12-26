@@ -38,8 +38,8 @@ export const THINGS: readonly Thing[] = [
   { id: 'door', name: 'Front door', short: 'Door', a: 'a standard door', tall: 80, ...made('door', 409, 1020) },
   { id: 'stop', name: 'Stop sign', short: 'Sign', a: 'a stop sign in town', tall: 114, ...made('stop', 270, 1020) },
   { id: 'hoop', name: 'Basketball hoop', short: 'Hoop', a: 'a basketball rim', tall: 156, known: 120, note: 'rim at', ...made('hoop', 471, 1020) },
-  { id: 'giraffe', name: 'Giraffe', short: 'Giraffe', a: 'a tall giraffe', tall: 216, ...made('giraffe', 572, 1020) },
+  { id: 'giraffe', name: 'Giraffe', short: 'Giraffe', a: 'a tall giraffe', tall: 216, ...made('giraffe', 607, 1020) },
   { id: 'lander', name: 'Moon lander', short: 'Lander', a: 'the Apollo moon lander', tall: 275, src: '/images/home/ship.webp', size: [502, 653] },
-  { id: 'windmill', name: 'Ranch windmill', short: 'Windmill', a: 'a ranch windmill', tall: 444, ...made('windmill', 326, 1020) },
+  { id: 'windmill', name: 'Ranch windmill', short: 'Windmill', a: 'a ranch windmill', tall: 444, ...made('windmill', 339, 1020) },
   { id: 'saturn', name: 'Saturn V rocket', short: 'Rocket', a: 'the Saturn V rocket', tall: 4356, ...made('saturn', 134, 1019) },
 ];
