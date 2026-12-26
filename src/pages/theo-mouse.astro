@@ -1,0 +1,246 @@
+---
+/**
+ * Theo Mouse: a free Mac app to download, starring Theo. Nothing to do with his
+ * hidden room at /theo. For a new version, put its installer in public/downloads
+ * and change APP below.
+ */
+import Layout from '../layouts/Layout.astro';
+import Place from '../components/Place.astro';
+
+const APP = { file: '/downloads/Theo-Mouse-1.0.dmg', version: '1.0', size: '1.2 MB' };
+const art = (name: string) => `/images/theo-mouse/${name}.webp`;
+
+/** What he does when you press him at the top of the page. */
+const POSES = ['tongue-out', 'dizzy', 'asleep', 'sitting'];
+
+const HABITS = [
+  { pose: 'walking', alt: 'Theo walking with his tail up.', says: 'He watches your pointer, then strolls over. Uphill when he goes up the screen, downhill when he comes down.' },
+  { pose: 'sitting', alt: 'Theo sitting and looking to the side.', says: 'He sits beside it. Click near him and he paws at the spot. Scroll and he rolls.' },
+  { pose: 'dizzy', alt: 'Theo lying on his side with stars around his head.', says: 'Shake the mouse hard and he falls over, dizzy.' },
+  { pose: 'asleep', alt: 'Theo curled up asleep.', says: 'Leave the mouse still for about 45 seconds and he curls up asleep.' },
+  { pose: 'zoomies', alt: 'Theo running flat out.', says: 'He gets the zoomies. He also yawns, grooms, pounces and chases his tail.' },
+  { pose: 'tongue-out', alt: 'Theo sitting with his head tilted and his tongue out.', says: 'Sometimes he sits with his tongue out. That’s the brain cell resting.' },
+];
+---
+
+<Layout
+  title="Theo Mouse — Tomfoolery"
+  endsIn="wood"
+  description="A free Mac app: my cat Theo lives on your desktop and follows your mouse pointer around."
+  image="/images/social/theo-mouse.jpg"
+  imageAlt="Theo Mouse in giant letters behind a painted Texas pasture, with a huge black cat sitting in the grass beside a mouse pointer."
+>
+  <article data-theo-mouse>
+    {/* He is black, so this pasture keeps to daylight. */}
+    <Place
+      place="ranch"
+      light="day"
+      title="Theo Mouse"
+      lines={['Theo', 'Mouse']}
+      rounds={[{ kind: 'image', src: art('o-theo') }, { kind: 'image', src: art('o-tongue') }]}
+      x={0.05}
+      w={0.7}
+      y={0.525}
+      yPhone={0.525}
+      rise={0.42}
+      risePhone={0.5}
+      height="medium"
+    >
+      <button type="button" class="big-theo" data-poke data-poses={POSES.map(art).join(' ')} aria-label="Poke Theo">
+        <img src={art('sitting')} alt="" width="800" height="800" decoding="async" fetchpriority="high" />
+      </button>
+      <svg class="pointer" viewBox="0 0 24 34" aria-hidden="true"><path d="M2 2v25l6-5.4 4.2 9.6 4.6-2-4.2-9.4H21z" /></svg>
+    </Place>
+
+    <section class="site-container get" aria-label="Download Theo Mouse">
+      <div class="get__words">
+        <p class="lede">This is Theo, my cat. Now he can live on your desktop too, right next to your mouse pointer. He has one brain cell.</p>
+        <div class="get__phone">
+          <p><strong>You’ll need a Mac for this one.</strong> Open <b>tommuncie.com/theo-mouse</b> there to download him.</p>
+          <button type="button" class="btn btn--white" data-share hidden>Send the link</button>
+        </div>
+        <a class="btn btn--yellow get__btn" href={APP.file} download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M6 10l6 6 6-6M4 21h16" fill="none" stroke="currentColor" stroke-width="3.2" /></svg>
+          Download for Mac
+        </a>
+        <p class="get__needs">Free. Version {APP.version}, {APP.size}. Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or later.</p>
+        <p class="get__needs">Your Mac will block him the first time. <a href="#install">Here’s how to let him in.</a></p>
+      </div>
+      <figure class="get__clip">
+        <span class="framed framed--black">
+          <video src="/images/theo-mouse/following.mp4" poster={art('following')} width="820" height="460" muted loop playsinline controls preload="metadata" aria-label="Theo following a mouse pointer around a screen" data-clip></video>
+        </span>
+        <figcaption class="note">He goes where the pointer goes.</figcaption>
+      </figure>
+    </section>
+
+    <div class="tabletop full-bleed table-top">
+      <div class="site-container">
+        <section class="install" id="install" aria-labelledby="install-heading">
+          <div class="on-table">
+            <div class="torn ruled install__sheet">
+              <h2 id="install-heading">Letting him in</h2>
+              <p>Theo Mouse isn’t notarized by Apple, so macOS blocks it the first time you open it.</p>
+              <ol>
+                <li>Open the downloaded file and drag <b>Theo Mouse</b> onto <b>Applications</b>.</li>
+                <li>Open Theo Mouse from Applications. Your Mac will say it couldn’t verify him. Click <b>Done</b>, not Move to Trash.</li>
+                <li>Open <b>System Settings</b>, choose <b>Privacy &amp; Security</b>, scroll down to Security, and click <b>Open Anyway</b> next to the message about Theo Mouse. Then confirm. The button stays there for about an hour after step 2.</li>
+                <li>You only do this once. Theo appears beside your pointer.</li>
+              </ol>
+            </div>
+          </div>
+          <div class="install__notes">
+            <div class="postit" style="--lean:1.6deg">
+              <h3>If he has to go</h3>
+              <p>Turn off Start at Login if you use it. Choose Quit from the cat menu. Then drag the app to the Trash.</p>
+            </div>
+            <div class="postit" style="--lean:-1.2deg;--postit:#BFE3F5">
+              <h3>Where he won’t run</h3>
+              <p>Intel Macs, Windows, iPhones and iPads.</p>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="habits-heading">
+          <h2 id="habits-heading" class="giant giant--l">What he does all day</h2>
+          <ul class="habits">
+            {HABITS.map(({ pose, alt, says }) => (
+              <li>
+                <figure class="polaroid">
+                  <img src={art(pose)} alt={alt} width="800" height="800" loading="lazy" decoding="async" />
+                  <figcaption>{says}</figcaption>
+                </figure>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="manners-heading">
+          <h2 id="manners-heading" class="giant giant--l">Good manners</h2>
+          <ul class="manners">
+            <li class="postit" style="--lean:-1.4deg">
+              <h3>He stays out of the way</h3>
+              <p>Clicks go straight through him, and he hides while you type.</p>
+            </li>
+            <li class="postit" style="--lean:0.9deg;--postit:#FFB9A3">
+              <h3>He lives in the menu bar</h3>
+              <p>The cat icon has his size, sounds, tricks, Start at Login and Quit. There is no Dock icon.</p>
+            </li>
+            <li class="postit" style="--lean:-0.7deg;--postit:#C9E8A8">
+              <h3>He keeps to himself</h3>
+              <p>No account, ads or tracking, and this version never goes online. He notices that a key was pressed, never which one. He needs no permissions.</p>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </article>
+</Layout>
+
+<script>
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-theo-mouse]');
+    if (!root) return;
+    page = new AbortController();
+    const { signal } = page;
+
+    // Poke him and he does something else.
+    const theo = root.querySelector<HTMLButtonElement>('[data-poke]')!;
+    const picture = theo.querySelector('img')!;
+    const poses = theo.dataset.poses!.split(' ');
+    let turn = 0;
+    let ready: Promise<unknown> | undefined;
+    const fetchPoses = () => (ready ??= Promise.allSettled(poses.map((src) => Object.assign(new Image(), { src }).decode())));
+    theo.addEventListener('pointerenter', fetchPoses, { signal });
+    theo.addEventListener('click', async () => {
+      await fetchPoses();
+      picture.src = poses[turn++ % poses.length];
+    }, { signal });
+
+    // The clip plays by itself while it can be seen, unless less motion was asked for.
+    const clip = root.querySelector<HTMLVideoElement>('[data-clip]')!;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const watch = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) clip.play().catch(() => {});
+        else clip.pause();
+      }, { threshold: 0.3 });
+      watch.observe(clip);
+      signal.addEventListener('abort', () => watch.disconnect());
+    }
+
+    // On a phone, the useful thing is getting this page over to the Mac.
+    const share = root.querySelector<HTMLButtonElement>('[data-share]')!;
+    if ('share' in navigator) {
+      share.hidden = false;
+      share.addEventListener('click', () => {
+        navigator.share({ title: 'Theo Mouse', url: location.origin + location.pathname }).catch(() => {});
+      }, { signal });
+    }
+  });
+</script>
+
+<style>
+  /* --s is the side of his square picture. The button is only the part he fills,
+     and he is sized to the window, so all of him shows on any screen. */
+  .big-theo, .pointer { --s: min(92cqh, 165cqw); }
+  .big-theo { position: absolute; bottom: 2.6rem; left: calc(50% - 0.3 * var(--s)); width: calc(0.7 * var(--s)); height: calc(0.52 * var(--s)); padding: 0; background: none; border: 0; cursor: pointer; }
+  .big-theo img { position: absolute; top: calc(-0.29 * var(--s)); left: calc(-0.2 * var(--s)); width: var(--s); max-width: none; height: var(--s); transform-origin: 50% 80%; transition: scale 260ms cubic-bezier(0.34, 2.2, 0.5, 1); pointer-events: none; }
+  .big-theo:active img { scale: 1.04 0.95; }
+  .big-theo:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
+
+  /* Your pointer, at Theo's scale. */
+  .pointer { position: absolute; bottom: calc(2.6rem + 0.22 * var(--s)); left: max(5%, 50% - 0.36 * var(--s)); width: calc(0.1 * var(--s)); overflow: visible; fill: #14161F; stroke: #fff; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0.2rem 0.4rem 0.3rem rgba(24, 14, 44, 0.4)); pointer-events: none; }
+
+  .get { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem clamp(2rem, 5vw, 4.5rem); align-items: center; padding-block: clamp(1.4rem, 3vw, 2.5rem) clamp(3rem, 6vw, 5rem); }
+  .get__btn { gap: 0.6em; margin-top: 1.4rem; font-size: clamp(1.35rem, 2vw, 1.6rem); }
+  .get__btn svg { width: 1.15em; margin-top: -0.15em; }
+  .get__needs { max-width: 34rem; margin-top: 1rem; font-weight: 550; }
+  .get__needs a { color: var(--color-accent-ink); font-weight: 750; text-decoration: underline; text-decoration-thickness: 0.12em; text-underline-offset: 0.18em; }
+  .get__clip { margin: 0; }
+  .get__clip video { display: block; width: 100%; height: auto; }
+  .get__clip figcaption { margin-top: 0.8rem; text-align: center; }
+
+  /* Fingers only: a phone or a tablet, which can't run him. */
+  .get__phone { display: none; }
+  @media (hover: none) and (pointer: coarse) {
+    .get__phone { display: grid; justify-items: start; gap: 0.9rem; margin-top: 1.2rem; }
+    .get__phone b { overflow-wrap: anywhere; }
+  }
+
+  .table-top { padding-block: clamp(3rem, 6vw, 5.5rem) clamp(4rem, 8vw, 7rem); }
+  .table-top section + section { margin-top: clamp(4rem, 8vw, 6.5rem); }
+
+  .install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 19rem); gap: 2.5rem clamp(2rem, 5vw, 4rem); align-items: start; scroll-margin-top: 6rem; }
+  .install__sheet { font-size: 1.14rem; }
+  .install__sheet h2 { margin-bottom: calc(var(--line) * 0.5); font-size: clamp(1.9rem, 3.6vw, 2.8rem); line-height: calc(var(--line) * 1.5); }
+  .install__sheet ol { margin: var(--line) 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .install__sheet li { position: relative; counter-increment: step; }
+  .install__sheet li + li { margin-top: var(--line); }
+  /* The numbers sit in the margin, in red pen. */
+  .install__sheet li::before { content: counter(step); position: absolute; right: calc(100% + 1.9rem); color: #A02A20; font: 700 1.9rem/var(--line) var(--font-hand); }
+  .install__notes { display: grid; gap: 2rem; }
+  .postit { rotate: var(--lean); }
+  .postit h3 { margin-bottom: 0.4rem; font-family: var(--font-hand); font-size: 1.35rem; font-weight: 750; }
+
+  .habits, .manners { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.6rem, 3vw, 2.6rem); margin: clamp(1.8rem, 3vw, 2.8rem) 0 0; padding: 0; list-style: none; }
+  .habits li:nth-child(odd) { rotate: -1.3deg; }
+  .habits li:nth-child(3n + 2) { rotate: 1deg; }
+  .habits .polaroid { height: 100%; }
+  /* A light wall behind a black cat. His Zs need it a little deeper than white. */
+  .habits img { aspect-ratio: 8 / 5; object-fit: cover; object-position: 50% 70%; background: linear-gradient(#9CC6DD, #C6E0EA 64%, #E6D3B0 65%, #D9BF93); }
+  .manners { align-items: start; }
+
+  @media (max-width: 60rem) {
+    .habits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .install, .manners { grid-template-columns: minmax(0, 1fr); }
+    .install__notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 48rem) { .get { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 40rem) {
+    .habits, .install__notes { grid-template-columns: minmax(0, 1fr); }
+    .install__sheet { --m: 2.6rem; padding-right: 1rem; }
+    .install__sheet li::before { right: calc(100% + 1.5rem); }
+  }
+</style>

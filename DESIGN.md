@@ -39,7 +39,7 @@ Each page keeps its place, so you learn your way around.
 | Place | Pages |
 | --- | --- |
 | Homestead | Coffee, About |
-| Ranch | Pokémon, Projects (at night, with Pip's barn) |
+| Ranch | Pokémon, Projects (at night, with Pip's barn), Theo Mouse (always by day, because he is black) |
 | Town, Walker Street | Art, Archive, the footer |
 | Lake, Hubbard Creek | What's new (`/now`), Tweets, page not found |
 | Drive-in | Moon Lander |

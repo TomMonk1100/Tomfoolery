@@ -13,7 +13,7 @@ export default defineConfig({
   site: 'https://tommuncie.com',
   integrations: [
     // Theo's room is meant to be stumbled on, so it stays off the map.
-    sitemap({ filter: (page) => !page.includes('/theo') }),
+    sitemap({ filter: (page) => !/\/theo\/?$/.test(page) }),
   ],
   vite: {
     plugins: [tailwindcss()]
