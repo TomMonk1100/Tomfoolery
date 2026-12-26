@@ -13,12 +13,14 @@ export interface Thing {
   readonly many?: string;
   /** From the ground to the very top of the picture. */
   readonly tall: number;
-  /** The height people know it by, where that isn't the top. */
+  /** The size people know it by, where that isn't the top. */
   readonly known?: number;
   readonly note?: string;
   readonly src: string;
   readonly thumb?: string;
   readonly size: readonly [width: number, height: number];
+  /** So long that everybody else stands in front of it. */
+  readonly behind?: boolean;
   /** What the board says about it, where a plain comparison would miss the point. */
   readonly says?: (size: (inches: number) => string) => string;
 }
@@ -35,12 +37,11 @@ const made = (id: string, width: number, height: number) =>
   ({ src: `/images/heights/${id}.webp`, thumb: `/images/heights/${id}-s.webp`, size: [width, height] }) as const;
 
 const BIBLE: readonly Thing[] = [
-  { id: 'scroll', name: 'Goliath, Dead Sea Scroll', short: 'Goliath?', a: 'the Dead Sea Scroll’s Goliath', tall: (4 * CUBIT + SPAN) * SPEAR, known: 4 * CUBIT + SPAN, ...made('goliath', 342, 989), says: () => 'The Dead Sea Scroll says four cubits and a span. That makes me taller than Goliath.' },
-  { id: 'goliath', name: 'Goliath, Hebrew text', short: 'Goliath?', a: 'the Hebrew text’s Goliath', tall: (6 * CUBIT + SPAN) * SPEAR, known: 6 * CUBIT + SPAN, ...made('goliath', 342, 989), says: (size) => `The standard Hebrew text says six cubits and a span, ${size(6 * CUBIT + SPAN - TOM)} more than me.` },
-  { id: 'covenant', name: 'Ark of the covenant', short: 'Ark', a: 'the ark of the covenant', tall: 52.4, known: Math.round(1.5 * CUBIT), note: 'chest', ...made('covenant', 972, 533), says: () => 'The chest comes up to my knees. The Bible doesn’t say how tall the cherubs were.' },
-  { id: 'boaz', name: 'Boaz, a temple pillar', short: 'Boaz', a: 'Solomon’s temple pillar Boaz', tall: Math.floor(23 * CUBIT), ...made('boaz', 256, 972) },
-  { id: 'ark', name: 'Noah’s ark', short: 'Noah’s ark', a: 'Noah’s ark', tall: 30 * CUBIT, ...made('ark', 1636, 542), says: (size) => `Noah’s ark is 6.6 of me high. This is the narrow end, and it goes back ${size(300 * CUBIT)}.` },
-  { id: 'image', name: 'Nebuchadnezzar’s image', short: 'Image', a: 'Nebuchadnezzar’s image', tall: 60 * CUBIT, ...made('image', 98, 981), says: () => 'Sixty cubits high and only six wide. That’s 13 of me, one on top of the other.' },
+  { id: 'goliath', name: 'Goliath', short: 'Goliath', a: 'Goliath', tall: (6 * CUBIT + SPAN) * SPEAR, known: 6 * CUBIT + SPAN, ...made('goliath', 342, 989), says: (size) => `Goliath was six cubits and a span, ${size(6 * CUBIT + SPAN - TOM)} more than me.` },
+  { id: 'covenant', name: 'Ark of the covenant', short: 'Ark', a: 'the ark of the covenant', tall: 52.4, known: Math.round(1.5 * CUBIT), note: 'chest', ...made('covenant', 972, 533), says: () => 'The gold chest that held the Ten Commandments. The chest part comes up to my knees.' },
+  { id: 'boaz', name: 'Boaz, a temple pillar', short: 'Pillar', a: 'Boaz', tall: Math.floor(23 * CUBIT), ...made('boaz', 256, 972), says: () => 'Boaz is a pillar. Two copper ones stood at the front of Solomon’s temple, and each had a name. The other was Jachin.' },
+  { id: 'ark', name: 'Noah’s ark', short: 'Noah’s ark', a: 'Noah’s ark', tall: 30 * CUBIT, known: 300 * CUBIT, note: 'length', behind: true, ...made('ark', 2386, 234), says: (size) => `Noah’s ark was ${size(300 * CUBIT)} long and ${size(30 * CUBIT)} high. Lying down head to toe, it takes 66 of me to match it.` },
+  { id: 'image', name: 'Nebuchadnezzar’s image', short: 'Image', a: 'Nebuchadnezzar’s image', tall: 60 * CUBIT, ...made('image', 98, 981), says: () => 'The gold image the king of Babylon told everybody to bow to. Three men wouldn’t. It was 13 of me tall.' },
 ];
 
 const WATCHTOWERS: readonly Thing[] = [
@@ -77,9 +78,9 @@ export const THINGS: readonly Thing[] = SHELVES.flatMap(({ things }) => things);
 
 /** Lineups worth seeing, ready made. */
 export const SCENES = [
-  { name: 'Goliath, twice', things: ['scroll', 'goliath'], says: 'One Bible text makes Goliath a giant. An older copy makes me the taller one.' },
-  { name: 'Two by two', things: ['ark', 'giraffe'], says: 'The ark was split into three decks, so a giraffe this tall had to duck.' },
-  { name: 'Solomon’s temple', things: ['covenant', 'boaz'], says: 'Boaz stood out front, five of me high. The ark was kept inside.' },
+  { name: 'Facing Goliath', things: ['goliath', 'door'], says: 'A front door is just my height. It would only come up to Goliath’s chest.' },
+  { name: 'Noah’s ark', things: ['ark', 'giraffe', 'saturn'], says: 'Noah’s ark was longer than the moon rocket is tall. The second arrow is pointing at me.' },
+  { name: 'Solomon’s temple', things: ['covenant', 'boaz'], says: 'The pillar is Boaz, one of two at the front of the temple. The ark of the covenant, a gold chest, was kept inside.' },
   { name: 'Out witnessing', things: ['cart', 'door'], says: 'One for the sidewalk, and one for knocking on.' },
   { name: 'All the watchtowers', things: ['watchtower', 'letter', 'cart'], says: 'One to keep watch from, one to light up Brooklyn, and one to wheel around town.' },
 ] as const;
