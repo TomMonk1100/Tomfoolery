@@ -149,8 +149,8 @@ export const GET: APIRoute = async () => {
       title: 'Theo Mouse',
       section: 'Room',
       href: '/theo-mouse',
-      summary: 'A free Mac app. My cat follows your mouse pointer around.',
-      keywords: 'theo mouse cat mac app download desktop pet pointer cursor free macos',
+      summary: 'A free Mac app. My cat or my dog follows your mouse pointer around.',
+      keywords: 'theo mouse sully cat dog yorkie sheriff mac app download desktop pet pointer cursor free macos',
     },
   ];
 
