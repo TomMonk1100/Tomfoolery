@@ -89,8 +89,6 @@
   .dive__stage { position: sticky; top: 0; height: 100lvh; overflow: clip; background: var(--color-canvas); }
   .dive__stage:is([data-at="flower"], [data-at="pup"]) { background: #FF6FA8; }
   .dive .day--opening { --pane: 100lvh; }
-  /* Each letter is painted once and then only moved, so the name never has to be redrawn while it sinks. */
-  .day--opening .skyline__words .giant-word :is(b, .o) { will-change: translate, opacity; }
   .pour, .doodle { position: absolute; inset: 0; height: auto; }
   .pour { z-index: 1; background: none; pointer-events: none; container-type: size; }
   /* Clipped rather than hidden, so Tab still reaches the link in it. */
@@ -101,7 +99,7 @@
 
   /* The camera leans in on the letter while the rest of the name goes down. */
   .day--opening .skyline { --sink: max(var(--hop-sink, 0), clamp(0, var(--p, 0) / 0.17, 1)); }
-  .day--opening .sky-v2:not(.is-expanded) .sky-v2__stage { transform: scale(calc(1 + var(--leap, 0) * 0.16)); transform-origin: var(--ox, 50%) 60%; }
+  .day--opening .sky-v2:not(.is-expanded) :is(.sky-v2__gl, .sky-v2__living) { transform: scale(calc(1 + var(--leap, 0) * 0.16)); transform-origin: var(--ox, 50%) 60%; }
   .day--opening :is(.hour__front, .sky-v2:not(.is-expanded) .sky-v2__chrome) { transform: translateY(calc(clamp(0, (var(--p, 0) - 0.05) / 0.12, 1) * 24rem)); }
   .day--opening .place__edge { display: none; }
 

@@ -12,10 +12,10 @@
 
 @property --bar { syntax: "<length>"; inherits: true; initial-value: 0px; }
 
-.skyline[data-place="homestead"] { --shape: url("/images/places/homestead-shape.webp"); }
-.skyline[data-place="ranch"] { --shape: url("/images/places/ranch-shape.webp"); }
-.skyline[data-place="town"] { --shape: url("/images/places/town-shape.webp"); }
-.skyline[data-place="lake"] { --shape: url("/images/places/lake-shape.webp"); }
+.skyline[data-place="homestead"] { --shape: url("/images/places/homestead-sky-mask.webp"); }
+.skyline[data-place="ranch"] { --shape: url("/images/places/ranch-sky-mask.webp"); }
+.skyline[data-place="town"] { --shape: url("/images/places/town-sky-mask.webp"); }
+.skyline[data-place="lake"] { --shape: url("/images/places/lake-sky-mask.webp"); }
 [data-place="moon"] { --sky: url("/images/places/ranch-night-sky.webp"); --land: url("/images/home/moon.webp"); --land-phone: url("/images/home/moon-m.webp"); }
 
 .day {
@@ -75,8 +75,8 @@
 
 /* Once the window has drawn a painting, it does the sky and the land, and the
    title is cut along the skyline to look as if it stood behind it. */
-.skyline__still { transition: opacity 700ms ease, visibility 0s 700ms; }
-.is-live .skyline__still { opacity: 0; visibility: hidden; }
+.skyline__still { transition: opacity 700ms ease, visibility 0s; }
+.is-live .skyline__still { opacity: 0; visibility: hidden; transition: opacity 700ms ease, visibility 0s 700ms; }
 /* The live window is underneath, and everything in it can be clicked. */
 .is-live .skyline { pointer-events: none; }
 /* The box the name stands in is the window, not the painting: phones stack a
@@ -91,10 +91,13 @@
 }
 .skyline__words > .place__title { margin: var(--ft) 0 0 var(--fl); }
 .is-live .skyline__words {
-  -webkit-mask: linear-gradient(#000 0 0), var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat;
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0), var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat;
-  mask-composite: exclude;
+  isolation: isolate;
+  -webkit-mask:
+    var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat,
+    linear-gradient(#000 0 0) 0 0 / 100% max(0px, calc(var(--ft) + 1px)) no-repeat;
+  mask:
+    var(--shape) var(--fl) var(--ft) / var(--fw) var(--fh) no-repeat,
+    linear-gradient(#000 0 0) 0 0 / 100% max(0px, calc(var(--ft) + 1px)) no-repeat;
 }
 .day .sky-v2__gl, .day .sky-v2__living { transition: opacity 700ms ease; }
 .day__now:not(.is-live) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }

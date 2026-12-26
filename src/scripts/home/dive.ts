@@ -142,7 +142,14 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
     },
   }, signal);
 
-  const swapped = new MutationObserver(reset);
-  swapped.observe(find('.day__now'), { attributeFilter: ['data-view'] });
+  const dayNow = find('.day__now');
+  let lastView = dayNow.dataset.view ?? '';
+  const swapped = new MutationObserver(() => {
+    const nextView = dayNow.dataset.view ?? '';
+    if (nextView === lastView) return;
+    lastView = nextView;
+    reset();
+  });
+  swapped.observe(dayNow, { attributeFilter: ['data-view'] });
   signal.addEventListener('abort', () => swapped.disconnect());
 }

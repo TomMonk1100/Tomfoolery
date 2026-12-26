@@ -1,5 +1,6 @@
-"""The outline of each place, for cutting a title along its skyline while the Sky Window paints the
-place itself. Where a tree is woven through the letters, only the parts that come in front count."""
+"""The open-sky mask of each place, for cutting a title behind its skyline while the Sky Window
+paints the place itself. Opaque where the letters show, transparent where buildings or foreground
+tree limbs stand in front, so CSS masking needs no exclude/xor composite and never fails open."""
 
 from PIL import Image, ImageChops
 
@@ -14,10 +15,11 @@ def alpha(name):
 
 
 for place in ("homestead", "ranch", "town", "lake"):
-    shape = alpha(f"{place}-day")
+    foreground = alpha(f"{place}-day")
     if (PLACES / f"{place}-front.webp").exists():
-        shape = ImageChops.multiply(shape, alpha(f"{place}-front"))
+        foreground = ImageChops.multiply(foreground, alpha(f"{place}-front"))
+    sky = ImageChops.invert(foreground)
     empty = Image.new("L", SIZE, 0)
-    out = PLACES / f"{place}-shape.webp"
-    Image.merge("RGBA", (empty, empty, empty, shape)).save(out, quality=60, alpha_quality=82, method=6)
+    out = PLACES / f"{place}-sky-mask.webp"
+    Image.merge("RGBA", (empty, empty, empty, sky)).save(out, quality=60, alpha_quality=82, method=6)
     print(place, out.stat().st_size // 1024, "KB")

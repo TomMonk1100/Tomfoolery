@@ -49,6 +49,11 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   let frame = 0;
   let shownTime = '';
   let shownLight = '';
+  let shownDrop = '';
+  let shownSink = '';
+  let shownFront = '';
+  let shownFade = '';
+  let isLive: boolean | null = null;
   /** The controls are taking us to another place. */
   let hop: { from: SceneViewId; since: number; swap: (() => void) | null } | null = null;
 
@@ -76,14 +81,32 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
 
   /** Drops the land by some pixels, with whatever stands on it and the sign in front. */
   function lower(by: number, sink: number) {
-    for (const el of skylines) {
-      el.style.setProperty('--drop', `${by.toFixed(1)}px`);
-      el.style.setProperty('--hop-sink', sink.toFixed(3));
+    const safeBy = Math.abs(by) < 0.05 ? 0 : by;
+    const drop = `${safeBy.toFixed(1)}px`;
+    const hopSink = sink.toFixed(3);
+    const move = safeBy ? `0 ${(safeBy * 1.2).toFixed(1)}px` : '';
+    if (drop !== shownDrop || hopSink !== shownSink) {
+      shownDrop = drop;
+      shownSink = hopSink;
+      for (const el of skylines) {
+        el.style.setProperty('--drop', drop);
+        el.style.setProperty('--hop-sink', hopSink);
+      }
     }
-    for (const el of front) el.style.translate = by ? `0 ${(by * 1.2).toFixed(1)}px` : '';
+    if (move !== shownFront) {
+      shownFront = move;
+      for (const el of front) el.style.translate = move;
+    }
   }
 
-  /** The cut-outs of the skylines, kept so they stay loaded. Safari hides the name completely while its mask is loading. */
+  function setFade(opacity: number) {
+    const fade = opacity.toFixed(3);
+    if (fade === shownFade) return;
+    shownFade = fade;
+    for (const el of skylines) el.style.setProperty('--fade', fade);
+  }
+
+  /** The sky masks of the skylines, kept so they stay loaded. */
   const shapes = new Map<HTMLElement, { image: HTMLImageElement; ready: boolean }>();
   function shapeReady(skyline: HTMLElement): boolean {
     let shape = shapes.get(skyline);
@@ -93,8 +116,20 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
       shapes.set(skyline, shape);
       // Fetched the way a mask is. Otherwise Safari counts it as another file and loads it again.
       shape.image.crossOrigin = 'anonymous';
-      shape.image.src = `/images/places/${skyline.dataset.place}-shape.webp`;
-      shape.image.decode().catch(() => {}).then(() => { loading.ready = true; keepGoing(); });
+      shape.image.src = `/images/places/${skyline.dataset.place}-sky-mask.webp`;
+      shape.image.decode().then(
+        () => {
+          if (loading.image.naturalWidth > 0) {
+            loading.ready = true;
+            keepGoing();
+          } else {
+            shapes.delete(skyline);
+          }
+        },
+        () => {
+          shapes.delete(skyline);
+        },
+      );
     }
     return shape.ready;
   }
@@ -103,10 +138,13 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   function handOver(id: SceneViewId): boolean {
     const cut = shapeReady(skylineOf(id));
     const live = cut && (engine?.shows(id) ?? false);
-    now.classList.toggle('is-live', live);
-    // The other places too, ready for when the controls ask for one.
-    if (live) skylines.forEach(shapeReady);
-    scene.classList.toggle('has-window', live);
+    if (live !== isLive) {
+      isLive = live;
+      now.classList.toggle('is-live', live);
+      scene.classList.toggle('has-window', live);
+      // The other places too, ready for when the controls ask for one.
+      if (live) skylines.forEach(shapeReady);
+    }
     return live;
   }
 
@@ -124,7 +162,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
 
   /** The name and the sign keep to whatever the window's own controls are showing. */
   function follow(utcMs: number, id: SceneViewId) {
-    now.dataset.view = id;
+    if (now.dataset.view !== id) now.dataset.view = id;
     const light = lightAt(sunAltitude(utcMs));
     if (light !== shownLight) {
       shownLight = light;
@@ -169,6 +207,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     follow(utcMs, id);
     handOver(id);
     lower(drop, clamp01((arrived ? 1 - t : t) / 0.32));
+    setFade(1);
     return {
       view: id,
       utcMs,
@@ -205,6 +244,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     const id = view();
     if (handOver(id)) return;
     lower(0, 0);
+    setFade(1);
     follow(engine?.showing.utcMs ?? skyNow(), id);
   }
 
@@ -217,7 +257,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
       follow(engine!.showing.utcMs, id);
       // Looking up slides the painting down the window. The title goes with it.
       lower(painting.y - rectOf(skylineOf(id)).y, 0);
-      for (const el of skylines) el.style.setProperty('--fade', painting.opacity.toFixed(3));
+      setFade(painting.opacity);
     },
     change(swap) {
       if (expanded()) { queueMicrotask(swap); return; }
