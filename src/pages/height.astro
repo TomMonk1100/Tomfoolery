@@ -7,7 +7,7 @@ import { say, SHORTEST, TALLEST } from '../scripts/heights/measure';
 
 /* What stands there before the script takes over, or without it. */
 const STILL = [
-  { who: 'tom', tall: TOM, src: '/images/heights/tom.webp', w: 718, h: 1025, name: 'Tom' },
+  { who: 'tom', tall: TOM, src: '/images/heights/tom.webp', w: 691, h: 1039, name: 'Tom' },
   { who: 'door', tall: 80, src: '/images/heights/door.webp', w: 409, h: 1020, name: 'Door' },
 ];
 ---
@@ -17,7 +17,7 @@ const STILL = [
   endsIn="wood"
   description="Tom is 6 foot 8. Put in your height and stand next to Tom, a giraffe or a rocket, all at the same scale."
   image="/images/social/height.jpg"
-  imageAlt="How tall, in giant letters over a pasture, where a bald, bearded 3D figure of Tom in a suit stands beside a wooden figure and a door."
+  imageAlt="How tall, in giant letters over a pasture, where Tom, with a photo for a head and a 3D body in a suit, stands beside a red wooden figure and a door."
 >
   <article data-height>
     <div class="yard">
@@ -147,6 +147,7 @@ const STILL = [
   .is-still .standee, .is-still .standee *, .is-still .shade { transition: none !important; }
 
   .standee__wave { opacity: 0; }
+  .is-live .is-waving { z-index: 1; }
   .is-waving .standee__wave { opacity: 1; animation: height-wave 460ms ease-in-out 4 alternate; transform-origin: 50% 100%; }
   .is-waving .standee__figure img:not(.standee__wave) { opacity: 0; }
   @keyframes height-wave { from { rotate: -0.7deg; } to { rotate: 0.9deg; } }
