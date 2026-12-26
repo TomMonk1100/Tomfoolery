@@ -45,7 +45,7 @@ const BIBLE: readonly Thing[] = [
 ];
 
 const WATCHTOWERS: readonly Thing[] = [
-  { id: 'cart', name: 'Literature cart', short: 'Cart', a: 'a literature cart', tall: 56.75, ...made('cart', 341, 1178), says: () => 'With its sign on, it comes up to my tie. Over 420,000 have been sent out.' },
+  { id: 'cart', name: 'Literature cart', short: 'Cart', a: 'a literature cart', tall: 56.75, ...made('cart', 341, 1178), says: () => 'With its sign on, it comes up to my chest. Over 420,000 have been sent out.' },
   { id: 'letter', name: 'W from the Watchtower sign', short: 'Big W', a: 'the W from the Watchtower sign', tall: 180, ...made('letter', 832, 642), says: () => 'Red letters this tall spelled WATCHTOWER over Brooklyn for almost 50 years.' },
   { id: 'watchtower', name: 'Vineyard watchtower', short: 'Watchtower', a: 'a vineyard watchtower', tall: 240, note: 'about', ...made('watchtower', 986, 1174), says: () => 'Isaiah’s vineyard had a watchtower in the middle of it. This one is 3 of me.' },
 ];
@@ -87,7 +87,7 @@ export const THINGS: readonly Thing[] = SHELVES.flatMap(({ things }) => things);
 /** Lineups worth seeing, ready made. */
 export const SCENES = [
   { name: 'Facing Goliath', things: ['goliath', 'door'], says: 'A front door is just my height. It would only come up to Goliath’s chest.' },
-  { name: 'Noah’s ark', things: ['ark', 'giraffe', 'saturn'], says: 'Noah’s ark was longer than the moon rocket is tall. The second arrow is pointing at me.' },
+  { name: 'Noah’s ark', things: ['ark', 'giraffe', 'saturn'], says: 'Noah’s ark was longer than the moon rocket is tall. That tiny first figure is me.' },
   { name: 'Solomon’s temple', things: ['covenant', 'boaz'], says: 'The pillar is Boaz, one of two at the front of the temple. The ark of the covenant, a gold chest, was kept inside.' },
   { name: 'Out witnessing', things: ['cart', 'door'], says: 'One for the sidewalk, and one for knocking on.' },
   { name: 'All the watchtowers', things: ['watchtower', 'letter', 'cart'], says: 'One to keep watch from, one to light up Brooklyn, and one to wheel around town.' },

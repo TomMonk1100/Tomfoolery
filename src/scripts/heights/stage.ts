@@ -1,30 +1,19 @@
-/**
- * The lineup on /height: Tom, whoever is visiting, and whatever they stand
- * next to the two of them, always at one scale. Everybody is a picture as tall as the
- * space allows, shrunk by a transform, so a change of scale is one smooth move.
- */
+/** One baseline and a shared physical scale for every comparison. */
 import { SCENES, THINGS, TOM } from '../../data/heights';
-import { playClick } from '../foley';
+import { playChime, playClick, playPour } from '../foley';
 import { fit, fromHash, read, reaches, say, SHORTEST, TALLEST, ticks, toHash, verdict, versus, type Friend, type Lineup, CM } from './measure';
 
-/** Besides Tom and you. */
 const MOST = 4;
-const WOOD = ['you-blue', 'you-plum'] as const;
-const FIGURE = [338, 1175] as const;
-/** Tom's picture leaves room for a raised arm. This much of it is Tom. */
-const TOM_SIZE = [766, 1176] as const;
-const TOM_BODY = 0.58;
-
-interface Standee {
-  readonly key: string;
-  readonly tall: number;
-  /** Inches across. */
-  readonly wide: number;
-  readonly name: string;
-  readonly plate: string;
-  readonly src: string;
-  readonly size: readonly [number, number];
-  readonly behind?: boolean;
+const visitor = '/images/heights/visitor.svg';
+interface Figure {
+  key: string;
+  name: string;
+  tall: number;
+  wide: number;
+  src: string;
+  behind?: boolean;
+  known?: number;
+  note?: string;
 }
 
 /** "About 25.4 cm" would claim too much. */
@@ -44,27 +33,28 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   const find = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const lineup = find('lineup');
   const crowd = find('crowd');
-  const shades = find('shades');
   const ruler = find('ruler');
-  const line = find('line');
-  const says = find('tom-says');
+  const message = find('message');
+  const peek = find('peek');
+  const stack = find('stack');
+  const legend = find('legend');
   const field = find<HTMLInputElement>('you');
   const slider = find<HTMLInputElement>('slide');
   const oops = find('oops');
   const result = find('verdict');
   const extra = find('versus');
-  const marker = find('marker');
-  const rail = find('rail');
   const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-chip]')];
   const dialog = find<HTMLDialogElement>('somebody');
   const spoken = find('spoken');
   const toys = [...root.querySelectorAll<HTMLButtonElement>('[data-thing]')];
 
-  const state: Lineup = { you: 66, unit: usesFeet() ? 'ft' : 'cm', things: ['door'], friends: [], ...fromHash(location.hash, MOST) };
+  const state: Lineup = { you: 66, unit: usesFeet() ? 'ft' : 'cm', things: [], friends: [], ...fromHash(location.hash, MOST) };
   /** The order things arrived in, so the one that has stood longest makes room. */
   let queue: (string | Friend)[] = [...state.things, ...state.friends];
   const nodes = new Map<string, HTMLElement>();
-  const shadows = new Map<string, HTMLElement>();
+  const hasStack = () => new URLSearchParams(location.hash.slice(1)).get('stack') === '1';
+  let stacked = hasStack();
+  let matched = false;
   const friendKeys = new WeakMap<Friend, string>();
   let friendCount = 0;
   /** What was added last, which is what the board talks about. */
@@ -76,9 +66,6 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   let hush = 0;
   let saying = 0;
   let speaking = 0;
-  crowd.replaceChildren();
-  shades.replaceChildren();
-
   const keyOf = (friend: Friend) => {
     if (!friendKeys.has(friend)) friendKeys.set(friend, `friend-${friendCount++}`);
     return friendKeys.get(friend)!;
@@ -90,145 +77,146 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   }
   latest = newest();
 
-  function everybody(small: boolean): Standee[] {
-    const across = (tall: number, [w, h]: readonly [number, number]) => (tall * w) / h;
+
+  function everybody(): Figure[] {
     return [
-      { key: 'you', tall: state.you, wide: across(state.you, FIGURE), name: 'You', plate: say(state.you, state.unit, true), src: '/images/heights/you.webp', size: FIGURE },
-      { key: 'tom', tall: TOM, wide: across(TOM, TOM_SIZE) * TOM_BODY, name: 'Tom', plate: say(TOM, state.unit, true), src: '/images/heights/tom.webp', size: TOM_SIZE },
-      ...queue.map((each): Standee => {
-        if (typeof each !== 'string') {
-          const n = Number(keyOf(each).split('-')[1]);
-          return { key: keyOf(each), tall: each.tall, wide: across(each.tall, FIGURE), name: each.name, plate: say(each.tall, state.unit, true), src: `/images/heights/${WOOD[n % 2]}.webp`, size: FIGURE };
-        }
-        const thing = THINGS.find(({ id }) => id === each)!;
-        return { key: each, tall: thing.tall, wide: across(thing.tall, thing.size), name: thing.short, plate: `${!thing.note || (small && thing.behind && queue.length === MOST) ? '' : !small ? `${thing.note} ` : thing.note === 'about' ? '~' : `${thing.note.split(' ')[0]} `}${rough(say(thing.known ?? thing.tall, state.unit, true), thing.note)}`, src: thing.src, size: thing.size, behind: thing.behind };
+      { key: 'tom', name: 'Tom', tall: TOM, wide: TOM * 166 / 400, src: '/images/heights/tom-classic.svg' },
+      { key: 'you', name: 'You', tall: state.you, wide: state.you * 134 / 400, src: visitor },
+      ...queue.map((each): Figure => {
+        if (typeof each !== 'string') return { key: keyOf(each), ...each, wide: each.tall * 134 / 400, src: visitor };
+        const { tall, size, short, src, behind, known, note } = THINGS.find(({ id }) => id === each)!;
+        const tower = each === 'mug' && stacked;
+        return { key: each, name: tower ? '20 mugs' : short, tall: tower ? tall * 20 : tall,
+          wide: tall * size[0] / size[1], src, behind, known, note };
       }),
     ];
   }
 
-  function build(who: Standee): HTMLElement {
+  function caption(who: Figure, compact = false) {
+    const value = who.known ?? who.tall;
+    const prefix = who.note === 'about' ? '≈' : who.note ? who.note + ' ' : '';
+    const single = (unit: Lineup['unit']) => rough(say(value, unit, true), who.note);
+    return prefix + (compact || who.note ? single(state.unit) : single('ft') + ' · ' + single('cm'));
+  }
+
+  function build(who: Figure) {
     const node = document.createElement('div');
-    node.className = 'standee is-new';
-    node.classList.toggle('is-behind', !!who.behind);
+    node.className = 'ht-person';
     node.dataset.who = who.key;
-    node.innerHTML = '<div class="standee__figure"><img alt="" decoding="async" draggable="false"></div><i class="standee__here" aria-hidden="true"></i><button type="button" class="standee__plate"><b></b><span></span></button>';
-    node.classList.toggle('can-go', who.key !== 'you' && who.key !== 'tom');
-    const [w, h] = who.size;
-    node.style.setProperty('--ratio', String(w / h));
+    node.classList.toggle('ht-behind', !!who.behind);
+    node.innerHTML = '<div class="ht-figure"><img alt="" draggable="false"></div><button type="button"><b></b><span></span></button>';
     const img = node.querySelector('img')!;
-    img.width = w;
-    img.height = h;
     img.src = who.src;
-    if (who.key === 'tom') {
-      const wave = img.cloneNode() as HTMLImageElement;
-      wave.src = '/images/heights/wave.webp';
-      wave.className = 'standee__wave';
-      img.after(wave);
-    }
     const act = () => {
       if (who.key === 'tom') sayHi();
       else if (who.key === 'you') { field.focus({ preventScroll: true }); field.select(); }
       else sendHome(who.key);
     };
     node.querySelector('button')!.addEventListener('click', act);
-    node.querySelector('.standee__figure')!.addEventListener('click', act);
+    if (who.key !== 'you') img.addEventListener('click', act);
+    else {
+      img.addEventListener('pointerdown', startDrag);
+      img.addEventListener('click', () => { if (!dragged) act(); });
+    }
+    if (who.key.startsWith('friend-')) img.style.filter = 'hue-rotate(' + (85 + (Number(who.key.slice(7)) % MOST) * 68) + 'deg)';
     crowd.append(node);
-    const shade = document.createElement('i');
-    shade.className = 'shade is-new';
-    shades.append(shade);
-    shadows.set(who.key, shade);
     return node;
   }
 
   function draw(): void {
     const width = lineup.clientWidth;
-    const height = crowd.clientHeight;
+    const height = lineup.clientHeight;
     if (!width || !height) return;
-    lineup.style.setProperty('--tall', `${height}px`);
-    const small = width < 640;
-    const gap = small ? 4 : 16;
-    // The ruler stands at the left edge and needs its own room.
-    const left = small ? 40 : 76;
-    const people = everybody(small);
-    const room = width - left - gap * (people.length - 1);
-    // On a phone a plate is only as wide as its words, at about 7px a letter.
-    const plates = people.map(({ name, plate, behind }) => (small ? Math.max(44, 10 + 7.9 * Math.min(behind && queue.length < MOST ? 14 : 8, Math.max(name.length, plate.length * 0.98))) : Math.max(92, 16 + 8.4 * plate.length)));
-    const squeeze = Math.min(1, (room - 1) / plates.reduce((sum, each) => sum + each, 0));
-    // What stands behind the others takes the whole row, and only its plate needs a place in it.
-    const all = people.map((who, i) => ({ ...who, wide: who.behind ? 0 : who.wide, least: plates[i] * squeeze }));
-    const scale = Math.min(fit(all, width - left, height, gap), ...people.filter(({ behind }) => behind).map(({ wide }) => (width - left) / wide));
-    const slots = all.map(({ wide, least }) => Math.max(least, wide * scale));
+    const people = everybody();
+    const gap = width < 540 ? 5 : 16;
+    const maxSlot = (width - gap * (people.length - 1)) / people.length;
+    const least = Math.min(maxSlot - 0.1, people.length === 2 ? Math.max(132, height * 0.46) : Math.min(145, maxSlot * 0.8));
+    const all = people.map(who => ({ ...who, wide: who.behind ? 0 : who.wide, least }));
+    const scale = Math.min(fit(all, width, height, gap), ...people.filter(p => p.behind).map(p => width / p.wide));
+    const slots = all.map(({ wide }) => Math.max(least, wide * scale));
     scaled = scale;
-    let x = left + Math.max(0, (width - left - slots.reduce((sum, slot) => sum + slot, 0) - gap * (all.length - 1)) / 2);
-
-    const seen = new Set(all.map(({ key }) => key));
-    nodes.forEach((node, key) => {
-      if (seen.has(key)) return;
+    let x = (width - slots.reduce((a, b) => a + b, 0) - gap * (people.length - 1)) / 2;
+    const dense = least < 99 || people.some(p => p.behind);
+    lineup.classList.toggle('ht-dense', dense);
+    for (const [key, node] of nodes) {
+      if (people.some(who => who.key === key)) continue;
+      if (node.contains(document.activeElement)) nodes.get('you')?.querySelector('button')?.focus({ preventScroll: true });
+      node.remove();
       nodes.delete(key);
-      if (node.contains(document.activeElement)) (nodes.get('you')?.querySelector('button') as HTMLElement | null)?.focus({ preventScroll: true });
-      node.classList.add('is-leaving');
-      node.inert = true;
-      const shade = shadows.get(key)!;
-      shadows.delete(key);
-      shade.classList.add('is-leaving');
-      setTimeout(() => { node.remove(); shade.remove(); }, 320);
-    });
-
-    all.forEach((who, i) => {
+    }
+    people.forEach((who, i) => {
       const node = nodes.get(who.key) ?? build(who);
-      const fresh = !nodes.has(who.key);
       nodes.set(who.key, node);
-      const shade = shadows.get(who.key)!;
       const spot = x + slots[i] / 2;
-      const middle = who.behind ? left + (width - left) / 2 : spot;
-      node.style.setProperty('--x', `${spot.toFixed(1)}px`);
-      node.style.setProperty('--off', `${(middle - spot).toFixed(1)}px`);
-      node.style.setProperty('--k', ((who.tall * scale) / height).toFixed(5));
-      shade.style.setProperty('--x', `${middle.toFixed(1)}px`);
-      shade.style.setProperty('--wide', (((who.key === 'tom' ? 0.7 : 1) * people[i].wide * scale) / 100).toFixed(4));
-      node.style.setProperty('--slot', `${Math.floor(slots[i])}px`);
-      node.style.setProperty('--head', `${(who.tall * scale).toFixed(1)}px`);
-      node.classList.toggle('is-tiny', !who.behind && who.tall * scale < 40);
-      node.querySelector('b')!.textContent = who.name;
-      node.querySelector('.standee__plate span')!.textContent = who.plate;
-      const full = `${who.name}, ${who.plate.replace('′', ' ft').replace('″', ' in').replace('~', 'about ')}`;
-      node.querySelector('button')!.setAttribute('aria-label', who.key === 'tom' ? `${full}. Say hi` : who.key === 'you' ? `${full}. Change your height` : `${full}. Send home`);
-      if (fresh) requestAnimationFrame(() => requestAnimationFrame(() => { node.classList.remove('is-new'); shade.classList.remove('is-new'); }));
-      // Read out and tabbed through from left to right.
+      const h = who.tall * scale;
+      const button = node.querySelector('button')!;
+      node.style.setProperty('--slot', Math.floor(slots[i]) + 'px');
+      node.style.setProperty('--pos', spot + 'px');
+      node.style.setProperty('--off', (who.behind ? width / 2 - spot : 0) + 'px');
+      node.style.setProperty('--h', h + 'px');
+      node.style.setProperty('--w', (who.wide * scale) + 'px');
+      node.classList.toggle('ht-tiny', h < 34);
+      node.classList.toggle('ht-tower', who.key === 'mug' && stacked);
+      const full = who.name + ', ' + say(who.known ?? who.tall, state.unit);
+      button.setAttribute('aria-label', full + (i > 1 ? '. Remove' : i ? '. Change your height' : '. Say hi'));
+      button.title = button.getAttribute('aria-label')!;
+      button.querySelector('b')!.textContent = dense && i > 1 ? String(i - 1) : who.name;
+      button.querySelector('span')!.textContent = caption(who, slots[i] < 129);
       if (crowd.children[i] !== node) crowd.insertBefore(node, crowd.children[i] ?? null);
       x += slots[i] + gap;
     });
-
     drawRuler(height / scale, scale);
-    // A string from the top of your head to wherever it lands on Tom.
-    marker.style.setProperty('--up', `${-(state.you * scale)}px`);
-    marker.textContent = say(state.you, state.unit, true);
-    const at = (key: string) => parseFloat(nodes.get(key)!.style.getPropertyValue('--x'));
-    const from = small ? 34 : 66;
-    line.style.setProperty('--from', `${from}px`);
-    line.style.setProperty('--span', `${at('tom') - from}px`);
-    line.style.setProperty('--up', `${-(state.you * scale)}px`);
-    line.hidden = state.you * scale < 90 || Math.abs(state.you - TOM) < 0.5;
-    const beside = height - TOM * scale < 64;
-    const edge = beside ? at('tom') - 8 * scale - 14 : Math.min(width - 125, Math.max(125, at('tom')));
-    says.classList.toggle('is-beside', beside);
-    says.style.maxWidth = beside ? `${Math.min(248, edge)}px` : '';
-    says.style.setProperty('--x', `${edge}px`);
-    says.style.setProperty('--tail', `${at('tom') - edge}px`);
-    says.style.setProperty('--up', `${-((beside ? 71 : TOM) * scale)}px`);
   }
 
-  function drawRuler(top: number, scale: number): void {
-    const [first, second] = ticks(top, state.unit);
-    ruler.style.setProperty('--minor', `${(((second ?? first * 2) - first) * scale) / (state.unit === 'cm' ? 5 : 4)}px`);
-    ruler.replaceChildren(...ticks(top, state.unit).map((inches) => {
+  function drawRuler(top: number, scale: number) {
+    const rows = [0, ...ticks(top, state.unit)];
+    const unit = top * CM >= 1000 ? 'm' : 'cm';
+    ruler.dataset.metric = unit;
+    ruler.replaceChildren(...rows.map(inches => {
       const mark = document.createElement('i');
-      mark.style.setProperty('--up', `${-(inches * scale).toFixed(1)}px`);
-      const word = document.createElement('span');
-      word.textContent = state.unit === 'cm' ? say(inches, 'cm').replace(' cm', '').replace(' ', '') : inches % 12 ? `${inches}″` : `${inches / 12}′`;
-      mark.append(word);
+      mark.style.bottom = inches * scale + 'px';
+      const cm = inches * CM;
+      mark.dataset.left = String(unit === 'm' ? Math.round(cm) / 100 : Math.round(cm * 10) / 10);
+      mark.dataset.right = state.unit === 'cm' ? String(Math.round(inches / 12 * 10) / 10) + '′' : say(inches, 'ft', true);
       return mark;
     }));
+    ruler.style.setProperty('--interval', ((rows[1] ?? top) * scale) + 'px');
+  }
+
+  function notify(words: string, cat = false) {
+    peek.hidden = !cat;
+    message.querySelector('span')!.textContent = words;
+    message.hidden = false;
+    clearTimeout(hush);
+    hush = window.setTimeout(() => { message.hidden = true; }, 3700);
+  }
+
+  function sayHi() {
+    const lines = TOM_SAYS(state.you, queue);
+    const cat = ++saying % 3 === 0;
+    if (cat) playChime();
+    notify(cat ? 'Theo measures everything in naps.' : lines[(saying - 1) % lines.length], cat);
+  }
+
+  let dragged = false;
+  function startDrag(start: PointerEvent) {
+    if (!start.isPrimary || start.button !== 0) return;
+    const handle = start.currentTarget as HTMLElement;
+    const from = state.you, per = scaled;
+    dragged = false;
+    handle.setPointerCapture(start.pointerId);
+    lineup.classList.add('ht-held');
+    const move = (e: PointerEvent) => {
+      const dy = start.clientY - e.clientY;
+      if (!dragged && Math.abs(dy) < 3) return;
+      dragged = true;
+      setYou(Math.round((from + dy / per) * 2) / 2);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('lostpointercapture', () => {
+      handle.removeEventListener('pointermove', move);
+      lineup.classList.remove('ht-held');
+    }, { once: true });
   }
 
   function tell(): void {
@@ -241,7 +229,35 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     extra.textContent = told || (friend
       ? friend.tall <= TOM ? `${friend.name} comes up to ${reaches(friend.tall)}.` : `${friend.name} is taller than ${state.you > friend.tall ? 'me, but not you' : 'both of us'}.`
       : versus(latest, state.you, state.unit));
-    extra.hidden = !extra.textContent;
+    if (stacked && latest === 'mug') extra.textContent = 'Twenty mugs and we’re eye to eye. Nobody sneeze.';
+    if (state.things.includes('theo') && state.things.includes('scout') && ['theo','scout'].includes(latest)) {
+      extra.textContent = 'Scout wins on height. Theo has requested a recount from the top of the fridge.';
+    }
+    const same = Math.abs(state.you - TOM) < 0.5;
+    if (same && !matched) {
+      playChime();
+      notify('Welcome to the doorframe club!');
+    }
+    matched = same;
+    lineup.classList.toggle('ht-match', same);
+    find('extras').hidden = !queue.length;
+    stack.hidden = !state.things.includes('mug');
+    stack.textContent = stacked ? 'Unstack' : 'Stack 20 mugs';
+    const active = document.activeElement;
+    const restore = active instanceof HTMLElement && legend.contains(active) ? active.dataset.remove : null;
+    legend.replaceChildren(...everybody().slice(2).map((who, i) => {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.dataset.remove = who.key;
+      const text = (i + 1) + '. ' + who.name + ' · ' + caption(who, true);
+      remove.textContent = text + '  ×';
+      remove.setAttribute('aria-label', 'Remove ' + text);
+      return remove;
+    }));
+    if (restore) {
+      const target = legend.querySelector<HTMLButtonElement>('[data-remove="' + restore + '"]');
+      (target ?? legend.querySelector('button') ?? field).focus({ preventScroll: true });
+    }
     root.querySelector<HTMLElement>('[data-clear]')!.hidden = !queue.length;
     toys.forEach((toy) => toy.setAttribute('aria-pressed', String(state.things.includes(toy.dataset.thing!))));
     root.querySelectorAll<HTMLElement>('[data-unit]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.unit === state.unit)));
@@ -253,53 +269,49 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     speaking = window.setTimeout(() => { spoken.textContent = `${result.textContent} ${extra.textContent}`; }, 700);
   }
 
-  /** On a phone there is room for one of the two things to say: the one about what you just did. */
-  const about = (what: 'you' | 'things') => { root.dataset.about = what; };
-
   function change(): void {
     state.things = queue.filter((each): each is string => typeof each === 'string');
     state.friends = queue.filter((each): each is Friend => typeof each !== 'string');
+    if (!state.things.includes('mug')) stacked = false;
     tell();
     draw();
+  }
+
+  function showChart() {
+    // After choosing from the collection on a phone, bring the result back into view.
+    const chart = lineup.parentElement!;
+    const top = chart.getBoundingClientRect().top;
+    if (top < 0) window.scrollBy({ top: top - 74, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
 
   function add(newcomer: string | Friend): void {
     told = '';
     queue.push(newcomer);
-    if (queue.length > MOST) queue.shift();
+    if (queue.length > MOST) {
+      queue.shift();
+      notify('I moved the oldest extra out to make room.');
+    }
     latest = typeof newcomer === 'string' ? newcomer : keyOf(newcomer);
-    about('things');
+
     playClick();
     change();
+    showChart();
   }
 
   function sendHome(key: string): void {
     told = '';
     queue = queue.filter((each) => (typeof each === 'string' ? each : keyOf(each)) !== key);
     if (latest === key) latest = newest();
-    about(queue.length ? 'things' : 'you');
+
     playClick();
     change();
-  }
-
-  function sayHi(): void {
-    const tom = nodes.get('tom')!;
-    const lines = TOM_SAYS(state.you, queue);
-    says.textContent = lines[saying++ % lines.length];
-    says.hidden = false;
-    says.style.animation = 'none';
-    void says.offsetWidth;
-    says.style.animation = '';
-    tom.classList.add('is-waving');
-    clearTimeout(hush);
-    hush = window.setTimeout(() => { says.hidden = true; tom.classList.remove('is-waving'); }, 4200);
   }
 
   function setYou(inches: number): void {
     state.you = Math.min(TALLEST, Math.max(SHORTEST, inches));
     oops.hidden = true;
     field.removeAttribute('aria-invalid');
-    about('you');
+
     change();
   }
 
@@ -341,20 +353,27 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     signal.addEventListener('abort', stop);
   });
 
-  // The yellow tag on the ruler is a handle.
-  on(marker, 'pointerdown', (event) => {
-    const start = event as PointerEvent;
-    const [from, per] = [state.you, scaled];
-    start.preventDefault();
-    marker.setPointerCapture(start.pointerId);
-    lineup.classList.add('is-held');
-    const move = (e: PointerEvent) => setYou(Math.round((from + (start.clientY - e.clientY) / per) * 2) / 2);
-    const done = () => { marker.removeEventListener('pointermove', move); lineup.classList.remove('is-held'); };
-    marker.addEventListener('pointermove', move, { signal });
-    marker.addEventListener('lostpointercapture', done, { once: true });
+  on(find('hi'), 'click', sayHi);
+  on(legend, 'click', event => {
+    const key = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]')?.dataset.remove;
+    if (key) sendHome(key);
   });
+  on(stack, 'click', () => {
+    latest = 'mug';
+    stacked = !stacked;
+    if (stacked) playPour();
+    change();
+  });
+  on(slider, 'pointerdown', event => {
+    slider.setPointerCapture((event as PointerEvent).pointerId);
+    lineup.classList.add('ht-held');
+  });
+  on(slider, 'lostpointercapture', () => lineup.classList.remove('ht-held'));
+  on(slider, 'pointerup', () => lineup.classList.remove('ht-held'));
 
   root.querySelectorAll<HTMLElement>('[data-unit]').forEach((button) => on(button, 'click', () => {
+    oops.hidden = true;
+    field.removeAttribute('aria-invalid');
     state.unit = button.dataset.unit as Lineup['unit'];
     playClick();
     change();
@@ -366,45 +385,40 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   }));
 
   root.querySelectorAll<HTMLElement>('[data-scene]').forEach((button) => on(button, 'click', () => {
+    stacked = false;
     const scene = SCENES[Number(button.dataset.scene)];
     queue = [...scene.things];
     told = scene.says;
     latest = newest();
-    about('things');
     playClick();
     change();
+    showChart();
   }));
 
   on(find('clear'), 'click', () => {
     told = '';
     queue = [];
     latest = '';
-    about('you');
+
     playClick();
     change();
     field.focus({ preventScroll: true });
   });
 
-  // One long shelf: the signs above it jump to a part, and show which part you are looking at.
-  const parts = [...rail.querySelectorAll<HTMLElement>('[data-part]')];
-  const slide = (x: number) => rail.scrollTo({ left: x, behavior: calm() ? 'auto' : 'smooth' });
-  const where = () => {
-    const end = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 4;
-    const now = end ? parts.length - 1 : parts.findLastIndex((part) => part.offsetLeft - rail.scrollLeft < rail.clientWidth * 0.3);
-    chips.forEach((chip, i) => chip.setAttribute('aria-current', String(i === Math.max(0, now))));
-    const lit = chips[Math.max(0, now)];
-    const row = lit.parentElement!;
-    row.scrollLeft = lit.offsetLeft - row.offsetLeft - (row.clientWidth - lit.offsetWidth) / 2;
-    find<HTMLButtonElement>('back').disabled = rail.scrollLeft < 4;
-    find<HTMLButtonElement>('on').disabled = end;
-  };
-  chips.forEach((chip, i) => on(chip, 'click', () => slide(parts[i].offsetLeft - 8)));
-  on(find('back'), 'click', () => slide(rail.scrollLeft - rail.clientWidth * 0.8));
-  on(find('on'), 'click', () => slide(rail.scrollLeft + rail.clientWidth * 0.8));
-  on(rail, 'scroll', where);
-  where();
+  const parts = [...root.querySelectorAll<HTMLElement>('[data-part]')];
+  chips.forEach((chip, i) => on(chip, 'click', () => {
+    chips.forEach((button, j) => button.setAttribute('aria-pressed', String(i === j)));
+    parts.forEach((part, j) => { part.hidden = i !== j; });
+    playClick();
+  }));
 
-  on(find('ask'), 'click', () => dialog.showModal());
+  on(find('ask'), 'click', () => {
+    const height = dialog.querySelector<HTMLInputElement>('[name=tall]')!;
+    height.placeholder = state.unit === 'cm' ? '158 cm' : '5 ft 2';
+    find('friend-oops').hidden = true;
+    height.removeAttribute('aria-invalid');
+    dialog.showModal();
+  });
   on(dialog, 'click', (event) => { if (event.target === dialog || (event.target as HTMLElement).closest('[data-close]')) dialog.close(); });
 
   const form = find<HTMLFormElement>('friend');
@@ -419,29 +433,27 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     form.reset();
   });
 
-  const share = find<HTMLButtonElement>('share');
-  let settle = 0;
-  on(share, 'click', async () => {
-    const url = `${location.origin}${location.pathname}${toHash(state)}`;
-    let word = 'Link copied';
+  on(find('share'), 'click', async () => {
+    const url = location.origin + location.pathname + toHash(state) + (stacked ? '&stack=1' : '');
     try {
-      if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: 'How tall?', url }); return; }
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        await navigator.share({ title: 'How tall?', url });
+        return;
+      }
       await navigator.clipboard.writeText(url);
+      notify('Link copied');
     } catch (error) {
       if ((error as Error).name === 'AbortError') return;
-      // No clipboard here, so the address bar holds the link instead.
       history.replaceState(history.state, '', url);
-      word = 'It’s in the address bar';
+      notify('Copy the link from your address bar.');
     }
-    share.textContent = word;
-    clearTimeout(settle);
-    settle = window.setTimeout(() => { share.textContent = 'Share'; }, 2600);
   });
 
   on(window, 'hashchange', () => {
     const next = fromHash(location.hash, MOST);
     if (next.you === undefined && !next.things) return;
     Object.assign(state, next);
+    stacked = hasStack();
     queue = [...state.things, ...state.friends];
     told = '';
     latest = newest();
@@ -452,15 +464,12 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     // Following the window, not a tap: no sliding about.
     lineup.classList.add('is-still');
     draw();
-    where();
     requestAnimationFrame(() => requestAnimationFrame(() => lineup.classList.remove('is-still')));
   });
   watch.observe(lineup);
-  signal.addEventListener('abort', () => { watch.disconnect(); clearTimeout(hush); clearTimeout(speaking); clearTimeout(settle); });
-  lineup.classList.add('is-live');
+  signal.addEventListener('abort', () => { watch.disconnect(); clearTimeout(hush); clearTimeout(speaking); });
   change();
 }
 
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Feet and inches for the few places that measure people in them. */
 const usesFeet = () => /-(US|GB|CA|IE|IN|LR|MM)\b/i.test(navigator.language) || navigator.language === 'en';

@@ -50,17 +50,17 @@ export function read(text: string, unit: Unit): number | null {
   return bare > TALLEST ? bare / CM : bare;
 }
 
-/** Where on Tom a height lands, measured on the 3D figure in assets/studio/heights.py. */
+/** Where on Tom a height lands, estimated from the chart silhouette. */
 const MARKS: readonly [from: number, where: string][] = [
   [78, 'the very top of my head'],
   [75.8, 'my forehead'],
   [74.4, 'my eyes'],
   [72.4, 'my nose'],
   [71, 'my mustache'],
-  [66, 'my beard'],
-  [64.2, 'my collar'],
-  [57.5, 'my tie'],
-  [45, 'my jacket buttons'],
+  [69, 'my beard'],
+  [65, 'my shoulders'],
+  [55, 'my chest'],
+  [45, 'my waist'],
   [38, 'my hands'],
   [27, 'the middle of my legs'],
   [20, 'my knees'],

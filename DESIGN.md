@@ -30,6 +30,8 @@ There are no cards, panels or pills.
 - A page that ends in wood or something dark passes `endsIn` to `Layout.astro`,
   so the footer's torn edge is cut from the same stuff.
 
+The exception is the Classic height chart at `/height`. Its white graph paper, teal and violet silhouettes, Overpass labels and quiet controls keep heights readable at every hour. The photo stays in the margin. The notes below still sit on wood.
+
 ## Places
 
 Each page keeps its place, so you learn your way around.
@@ -37,7 +39,7 @@ Each page keeps its place, so you learn your way around.
 | Place | Pages |
 | --- | --- |
 | Homestead | Coffee, About |
-| Ranch | Pokémon, Projects (at night, with Pip's barn), How tall? (`/height`) |
+| Ranch | Pokémon, Projects (at night, with Pip's barn) |
 | Town, Walker Street | Art, Archive, the footer |
 | Lake, Hubbard Creek | What's new (`/now`), Tweets, page not found |
 | Drive-in | Moon Lander |

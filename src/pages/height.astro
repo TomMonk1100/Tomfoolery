@@ -1,138 +1,130 @@
 ---
-/** How tall? Tom, 6 foot 8, in a pasture, and whoever wants to stand next to Tom. */
 import Layout from '../layouts/Layout.astro';
-import Place from '../components/Place.astro';
 import { CUBIT, SCENES, SHELVES, THINGS, TOM } from '../data/heights';
 import { say, SHORTEST, TALLEST } from '../scripts/heights/measure';
+import '../styles/height.css';
 
-/* What stands there before the script takes over, or without it. */
-const STILL = [
-  { who: 'tom', tall: TOM, src: '/images/heights/tom.webp', w: 766, h: 1176, name: 'Tom' },
-  { who: 'door', tall: 80, src: '/images/heights/door.webp', w: 448, h: 1178, name: 'Door' },
-];
-const picture = (id: string) => { const { thumb, src } = THINGS.find((each) => each.id === id)!; return thumb ?? src; };
+const picture = (id: string) => {
+  const thing = THINGS.find((each) => each.id === id)!;
+  return thing.thumb ?? thing.src;
+};
 ---
 
 <Layout
   title="How tall? — Tomfoolery"
   endsIn="wood"
-  description="Tom is 6 foot 8. Put in your height and stand next to Tom, Goliath, a giraffe or a rocket, all at the same scale."
+  description="I’m 6 foot 8. Stand next to me, bring a friend, then try Theo, Goliath, a giraffe or a moon rocket. All on the same ruler."
   image="/images/social/height.jpg"
-  imageAlt="How tall, in giant letters over a pasture, where Tom, with a photo for a head and a 3D body in a suit, stands beside a red wooden figure and a door."
+  imageAlt="Tom at 6 feet 8 inches and a visitor at 5 feet 6 inches, side by side on a height chart."
 >
-  <article data-height data-about="you">
-    <div class="yard">
-      <Place
-        place="ranch"
-        title="How tall?"
-        lines={['How tall?']}
-        rounds={[{ kind: 'image', src: '/images/cutouts/o-tom.webp' }]}
-        x={0.045}
-        w={0.27}
-        size={0.066}
-        y={0.33}
-        yPhone={0.5}
-        rise={0.6}
-        risePhone={0.42}
-        height="full"
-      />
-
-      <div class="lineup" data-lineup>
-        <div class="ruler" data-ruler aria-hidden="true"></div>
-        <i class="string" data-line hidden aria-hidden="true"></i>
-        <div class="shades" data-shades aria-hidden="true"></div>
-        <div class="crowd" data-crowd>
-          {STILL.map(({ who, tall, src, w, h, name }) => (
-            <div class="standee" data-who={who} style={`--ratio:${w / h}`}>
-              <div class="standee__figure"><img src={src} alt="" width={w} height={h} decoding="async" /></div>
-              <p class="standee__plate"><b>{name}</b><span>{say(tall, 'ft', true)}</span></p>
+  <article data-height>
+    <div class="height-sheet">
+      <div class="height-board">
+        <section class="height-controls" aria-label="Your comparison">
+          <header>
+            <h1>How tall?</h1>
+            <p>Stand next to me.</p>
+          </header>
+          <button type="button" class="height-author" data-hi aria-label="Say hi to Tom">
+            <img src="/images/cutouts/o-tom.webp" width="56" height="56" alt="" />
+            <span><b>Tom</b>{say(TOM, 'ft', true)} &nbsp; / &nbsp; {say(TOM, 'cm')}</span>
+          </button>
+          <div class="height-input">
+            <label for="you">Your height</label>
+            <div class="height-units" role="group" aria-label="Units">
+              <button type="button" data-unit="ft" aria-pressed="true">ft</button>
+              <button type="button" data-unit="cm" aria-pressed="false">cm</button>
             </div>
-          ))}
-        </div>
-        <span class="marker" data-marker aria-hidden="true"></span>
-        <p class="tom-says" data-tom-says role="status" hidden></p>
+            <div class="height-dial">
+              <button type="button" data-step="-1" aria-label="Shorter">−</button>
+              <input id="you" type="text" value="5 ft 6 in" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="you-oops" data-you />
+              <button type="button" data-step="1" aria-label="Taller">+</button>
+            </div>
+            <input type="range" min={SHORTEST} max={TALLEST} step="0.5" value="66" aria-label="Your height" data-slide />
+            <p id="you-oops" data-oops role="alert" hidden></p>
+          </div>
+          <p data-verdict>I’m 6 foot 8.</p>
+          <div class="height-actions">
+            <button type="button" class="height-add" data-ask><span aria-hidden="true">＋</span> Add a friend</button>
+            <button type="button" data-share aria-label="Share lineup" title="Share lineup">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m9 11 6-4m-6 7 6 4"/></svg>
+            </button>
+          </div>
+        </section>
+
+        <section class="height-stage" aria-label="Height chart">
+          <div class="height-plot" data-lineup>
+            <div data-ruler aria-hidden="true"></div>
+            <div data-crowd></div>
+            <noscript>
+              <div class="height-still">
+                <div style="height:100%">Tom 6′ 8″<img src="/images/heights/tom-classic.svg" alt="" /></div>
+                <div style="height:82.5%">You 5′ 6″<img src="/images/heights/visitor.svg" alt="" /></div>
+              </div>
+            </noscript>
+          </div>
+          <div class="height-message" role="status" data-message hidden>
+            <img src="/images/cutouts/pet-theo.webp" alt="" width="48" height="35" hidden data-peek />
+            <span></span>
+          </div>
+        </section>
       </div>
 
-      <section class="bench" aria-label="Who stands here">
-        <div class="told">
-          <p data-verdict>I’m 6 foot 8.</p>
-          <p data-versus hidden></p>
-          <p class="sr-only" data-spoken aria-live="polite"></p>
-        </div>
+      <div class="height-extras" data-extras hidden>
+        <div data-legend></div>
+        <p data-versus></p>
+        <button type="button" data-stack hidden>Stack 20 mugs</button>
+        <button type="button" data-clear>Clear extras</button>
+      </div>
+      <p class="sr-only" data-spoken aria-live="polite"></p>
 
-        <div class="mine">
-          <label for="you"><span>How tall are you?</span></label>
-          <div class="units" role="group" aria-label="Units">
-            <button type="button" data-unit="ft" aria-pressed="true">ft</button>
-            <button type="button" data-unit="cm" aria-pressed="false">cm</button>
-          </div>
-          <div class="dial">
-            <button type="button" class="btn btn--white" data-step="-1" aria-label="Shorter">−</button>
-            <input id="you" class="field" type="text" value="5 ft 6 in" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="you-oops" data-you />
-            <button type="button" class="btn btn--white" data-step="1" aria-label="Taller">+</button>
-          </div>
-          <input class="slide" type="range" min={SHORTEST} max={TALLEST} step="0.5" value="66" aria-label="Your height" data-slide />
-          <p class="oops" id="you-oops" data-oops role="alert" hidden></p>
-        </div>
-
-        <div class="do">
-          <button type="button" class="btn btn--white" data-clear hidden>Clear</button>
-          <button type="button" class="btn btn--green" data-share>Share</button>
-        </div>
-
-        <div class="shelf">
-          <div class="shelf__top">
-            <div class="chips" role="group" aria-label="Parts of the shelf">
-              {['Lineups', ...SHELVES.map(({ name }) => name)].map((name) => <button type="button" class="chip" data-chip>{name}</button>)}
-            </div>
-          </div>
-          <div class="rail" data-rail tabindex="-1">
-            <div class="part" data-part role="group" aria-label="Lineups">
-              <button type="button" class="toy toy--ask" data-ask>
-                <span class="toy__pic"><img src="/images/heights/you-blue-s.webp" alt="" /><img src="/images/heights/you-plum-s.webp" alt="" /></span>
-                <span class="toy__tag"><b>Somebody you know</b><span>Type a height</span></span>
-              </button>
-              {SCENES.map(({ name, things }, i) => (
-                <button type="button" class="toy toy--scene" data-scene={i}>
-                  <span class="toy__pic">{things.map((id) => <img src={picture(id)} alt="" loading="lazy" decoding="async" />)}</span>
-                  <span class="toy__tag"><b>{name}</b><span>{things.length} at once</span></span>
-                </button>
-              ))}
-            </div>
-            {SHELVES.map(({ name, things }) => (
-              <div class="part" data-part role="group" aria-label={name}>
-                {things.map(({ id, name, tall, known, note, src, thumb, size }) => (
-                  <button type="button" class="toy" data-thing={id} aria-pressed="false">
-                    <span class="toy__pic"><img src={thumb ?? src} alt="" width={size[0]} height={size[1]} loading="lazy" decoding="async" /></span>
-                    <span class="toy__tag"><b>{name}</b><span data-inches={known ?? tall} data-note={note}>{note && `${note} `}{say(known ?? tall, 'ft')}</span></span>
-                  </button>
-                ))}
-              </div>
+      <section class="height-collection" aria-label="Add to the comparison">
+        <div class="height-nav">
+          <h2>Compare with</h2>
+          <div class="height-tabs" role="group" aria-label="Categories">
+            {['Lineups', ...SHELVES.map(({ name }) => name)].map((name, i) => (
+              <button type="button" data-chip aria-pressed={i === 0} aria-controls={`height-group-${i}`}>{name}</button>
             ))}
           </div>
-          <button type="button" class="turn turn--back" data-back aria-label="Back along the shelf">‹</button>
-          <button type="button" class="turn turn--on" data-on aria-label="Further along the shelf">›</button>
         </div>
+        <div class="height-options" id="height-group-0" data-part>
+          {SCENES.map(({ name, things }, i) => (
+            <button type="button" data-scene={i}>
+              <span class="height-sample">{things.map((id) => <img src={picture(id)} alt="" decoding="async" />)}</span>
+              <span><b>{name}</b>{things.length} comparisons</span>
+            </button>
+          ))}
+        </div>
+        {SHELVES.map(({ things }, i) => (
+          <div class="height-options" data-part id={`height-group-${i+1}`} hidden>
+            {things.map(({ id, name, tall, known, note, src, thumb }) => (
+              <button type="button" data-thing={id} aria-pressed="false">
+                <span class="height-sample"><img src={thumb ?? src} alt="" loading="lazy" decoding="async" /></span>
+                <span><b>{name}</b><span data-inches={known ?? tall} data-note={note}>{note && `${note} `}{say(known ?? tall, 'ft')}</span></span>
+              </button>
+            ))}
+          </div>
+        ))}
       </section>
     </div>
 
-    <dialog class="somebody" data-somebody aria-labelledby="somebody">
-      <form class="postit friend" data-friend novalidate>
-        <h2 id="somebody">Somebody you know</h2>
-        <label>Name <input name="name" type="text" class="field" maxlength="14" autocomplete="off" placeholder="Grandma" /></label>
-        <label>Height <input name="tall" type="text" class="field" autocomplete="off" placeholder="5 ft 2" aria-describedby="friend-oops" /></label>
+    <dialog class="height-friend" data-somebody aria-labelledby="somebody">
+      <form class="friend" data-friend novalidate>
+        <h2 id="somebody">Add a friend</h2>
+        <label>Name <input name="name" type="text" maxlength="14" autocomplete="off" placeholder="Grandma" /></label>
+        <label>Height <input name="tall" type="text" autocomplete="off" placeholder="5 ft 2" aria-describedby="friend-oops" /></label>
         <p class="oops" id="friend-oops" data-friend-oops role="alert" hidden></p>
         <div class="friend__do">
-          <button type="submit" class="btn btn--green">Stand them next to me</button>
-          <button type="button" class="btn btn--white" data-close>Never mind</button>
+          <button type="submit" class="btn btn--green">Add to chart</button>
+          <button type="button" data-close>Cancel</button>
         </div>
         <p class="friend__small">Names and heights stay in your browser. They only go somewhere if you share the link.</p>
       </form>
     </dialog>
 
-    <div class="tabletop full-bleed notes">
+    <div class="tabletop full-bleed height-notes">
       <div class="site-container">
-      <section class="ruled sources" aria-labelledby="sources">
+      <section class="ruled height-sources" aria-labelledby="sources">
         <h2 id="sources">How I know</h2>
         <ul>
           <li><b>The cubit</b> is an elbow to a fingertip. I used {CUBIT} inches ({(CUBIT * 2.54).toFixed(1)} cm) for everything, because King Hezekiah’s tunnel was 1,200 cubits long and people have <a href="https://www.jw.org/en/library/books/Insight-on-the-Scriptures/Cubit/">measured the tunnel</a>.</li>
@@ -164,223 +156,3 @@ const picture = (id: string) => { const { thumb, src } = THINGS.find((each) => e
     mountHeights(root, page.signal);
   });
 </script>
-
-<style is:global>
-  /* The script builds what stands here, so these can't be scoped. */
-  .yard { --lip: 1.5rem; --bench: 17.2rem; position: relative; display: flex; flex-direction: column; height: max(100svh, 40rem); max-height: 74rem; overflow: hidden; isolation: isolate; }
-  .yard .place { --stage-h: 100% !important; position: absolute; inset: 0 0 calc(var(--bench) - 3rem); }
-  .yard .place__front { display: none; }
-  .yard .place__edge { display: none; }
-  /* The pasture is a little out of focus, the way it is behind a portrait. */
-  .yard .place__land { filter: blur(1.6px); }
-  /* The words hang just under the signs, however short the window is. */
-  .yard .place__title { top: calc(6.2rem - var(--ft)) !important; transform: none !important; }
-  .yard::before { content: ""; position: absolute; z-index: 1; inset: 0; background: radial-gradient(60% 62% at 64% 62%, rgba(255, 246, 220, 0.34), rgba(255, 246, 220, 0) 72%); pointer-events: none; }
-  :root[data-sky-theme="golden"] .yard::before { background: radial-gradient(60% 62% at 64% 62%, rgba(255, 206, 150, 0.32), rgba(255, 206, 150, 0) 72%); }
-  :root[data-sky-theme="night"] .yard::before { background: radial-gradient(60% 62% at 64% 62%, rgba(150, 176, 255, 0.24), rgba(150, 176, 255, 0) 72%); }
-
-  .lineup { position: relative; z-index: 3; flex: 1; min-height: 0; margin: 6.4rem clamp(1rem, 3vw, 3.4rem) -0.95rem max(23rem, 29vw); pointer-events: none; }
-  .crowd, .shades, .ruler { position: absolute; inset: 0; }
-  .crowd { isolation: isolate; }
-  .lineup:not(.is-live) .crowd { display: flex; align-items: flex-end; justify-content: center; gap: 2rem; }
-
-  .standee { --ease: 620ms cubic-bezier(0.3, 1.25, 0.5, 1); height: 100%; }
-  .standee__figure { position: relative; height: 100%; aspect-ratio: var(--ratio); filter: var(--figure-light); }
-  .standee__figure img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
-  .yard { --figure-light: none; --wood-light: none; }
-  :root[data-sky-theme="golden"] .yard { --figure-light: sepia(0.16) hue-rotate(-10deg) brightness(0.98) saturate(1.05); --wood-light: brightness(0.94); }
-  :root[data-sky-theme="night"] .yard { --figure-light: brightness(0.8) saturate(1.05); --wood-light: brightness(0.7); }
-
-  .is-live .standee { position: absolute; bottom: 0; left: 0; width: 0; translate: var(--x) 0; transition: translate var(--ease), opacity 260ms ease; }
-  /* scale and rotate work from the feet: the picture is centred on a point by its margin. */
-  .is-live .standee__figure { position: absolute; bottom: 0; left: 0; height: 100%; width: calc(var(--tall) * var(--ratio)); margin-left: calc(var(--tall) * var(--ratio) / -2 + var(--off, 0px)); scale: var(--k); transform-origin: 50% 100%; transition: scale var(--ease), rotate var(--ease); pointer-events: auto; cursor: pointer; }
-  .is-live .is-behind { z-index: -1; }
-  .standee.is-new { opacity: 0; }
-  .standee.is-new .standee__figure { rotate: -14deg; }
-  .standee.is-leaving { opacity: 0; }
-  .standee.is-leaving .standee__figure { rotate: 18deg; }
-  :is(.is-still, .is-held) :is(.standee, .standee *, .shade, .string, .marker) { transition: none !important; }
-
-  /* Where somebody touches the boards. */
-  .shade { position: absolute; bottom: -0.42rem; left: -50px; width: 100px; height: 0.95rem; background: radial-gradient(50% 50%, rgba(30, 10, 4, 0.72), rgba(30, 10, 4, 0.4) 55%, rgba(30, 10, 4, 0) 100%); translate: calc(var(--x) - 0.25rem) 0; scale: calc(var(--wide) * 1.14) 1; transition: translate 620ms cubic-bezier(0.3, 1.25, 0.5, 1), scale 620ms cubic-bezier(0.3, 1.25, 0.5, 1), opacity 260ms ease; }
-  .shade.is-new, .shade.is-leaving { opacity: 0; }
-
-  .standee__wave { opacity: 0; }
-  .is-live .is-waving { z-index: 1; }
-  .is-waving .standee__wave { opacity: 1; animation: height-wave 460ms ease-in-out 4 alternate; transform-origin: 50% 100%; }
-  .is-waving .standee__figure img:not(.standee__wave) { opacity: 0; }
-  @keyframes height-wave { from { rotate: -0.7deg; } to { rotate: 0.9deg; } }
-
-  /* Name plates, screwed to the front of the bench. */
-  .standee__plate { display: grid; justify-items: center; align-content: center; min-height: 2.75rem; margin: 0; padding: 0.3rem 0.4rem 0.16rem; color: var(--sign-black); background: var(--sign-white); border: 0; border-radius: 0.35rem; box-shadow: inset 0 1px 0 #fff, 0 1px 0 #7C8494, 0 0.2rem 0.35rem rgba(20, 6, 2, 0.6); font: 600 1rem/1.12 var(--font-sign); text-align: center; white-space: nowrap; }
-  .standee__plate b { max-width: 100%; overflow: hidden; font-weight: 800; text-overflow: ellipsis; }
-  .is-live .standee__plate { position: absolute; top: calc(100% + 1.35rem); left: 0; width: min(var(--slot), 8.4rem); translate: -50% 0; pointer-events: auto; cursor: pointer; transition: scale 160ms cubic-bezier(0.34, 1.8, 0.5, 1); }
-  .is-live .standee__plate:active { scale: 0.95; }
-  .standee__plate:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
-  .can-go .standee__plate::after { content: "×"; position: absolute; top: -0.55rem; right: -0.4rem; display: grid; place-items: center; width: 1.35rem; height: 1.35rem; padding-top: 0.02rem; color: #fff; background: var(--sign-red); border-radius: 50%; box-shadow: 0 1px 3px rgba(20, 6, 2, 0.6); font: 800 1.05rem/1 var(--font-sign); }
-  .can-go .standee__plate:hover::after { scale: 1.18; }
-  .lineup:not(.is-live) .standee { display: grid; grid-template-rows: 100% auto; justify-items: center; }
-  .lineup:not(.is-live) .standee__plate { margin-top: 1.35rem; padding-inline: 0.8rem; }
-  [data-who="you"] .standee__plate { background: var(--sign-yellow); box-shadow: inset 0 1px 0 #FFE58A, 0 1px 0 #7A5C00, 0 0.2rem 0.35rem rgba(20, 6, 2, 0.6); }
-  [data-who="tom"] .standee__plate { color: #fff; background: var(--sign-green); box-shadow: inset 0 1px 0 #3F9A7C, 0 1px 0 #003626, 0 0.2rem 0.35rem rgba(20, 6, 2, 0.6); }
-
-  /* Next to a rocket, people need pointing out. */
-  .standee__here { display: none; }
-  .is-tiny .standee__here { display: block; position: absolute; bottom: calc(var(--head) + 0.4rem); left: -0.6rem; width: 1.2rem; height: 1.5rem; background: var(--sign-yellow); clip-path: polygon(34% 0, 66% 0, 66% 50%, 100% 50%, 50% 100%, 0 50%, 34% 50%); animation: height-here 900ms ease-in-out infinite alternate; }
-  @keyframes height-here { to { translate: 0 -0.35rem; } }
-
-  /* A surveyor's rod, with a faint line across the pasture at every number. */
-  .ruler::before { content: ""; position: absolute; top: -0.8rem; bottom: 0; left: 0; width: 2.9rem; background: repeating-linear-gradient(0deg, #1D1B22 0 2px, transparent 2px var(--minor, 1rem)) 100% 100% / 0.55rem 100% no-repeat, linear-gradient(90deg, #D9D3C4, #FFFDF4 26%, #F6F1E2 72%, #C9C2B2); border-radius: 0.25rem 0.25rem 0 0; box-shadow: 0.25rem 0 0.7rem rgba(20, 14, 40, 0.32); filter: var(--figure-light); }
-  .ruler i { position: absolute; right: 0; bottom: 0; left: 0; height: 0; translate: 0 var(--up); }
-  .ruler i::before { content: ""; position: absolute; top: -2px; left: 1.75rem; width: 1.15rem; height: 3px; background: #C4231A; }
-  .ruler i::after { content: ""; position: absolute; top: -1px; right: 0; left: 2.9rem; height: 1px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.28)); }
-  .ruler span { position: absolute; top: -0.6rem; left: 0; width: 1.75rem; color: #1D1B22; font: 800 0.95rem/1.3 var(--font-sign); font-style: normal; text-align: right; padding-right: 0.15rem; white-space: nowrap; letter-spacing: -0.02em; }
-
-  .string { position: absolute; bottom: 0; left: 0; width: var(--span); height: 0; border-top: 2px solid var(--sign-yellow); translate: var(--from) var(--up); transition: translate 620ms cubic-bezier(0.3, 1.25, 0.5, 1); filter: drop-shadow(0 1px 1px rgba(12, 14, 34, 0.6)); }
-  /* Your height on the rod. Take hold of it and slide. */
-  .marker { position: absolute; z-index: 3; bottom: -0.95rem; left: 0.2rem; display: none; align-items: center; justify-content: center; width: 4.4rem; height: 1.9rem; padding: 0.12rem 0.8rem 0 0.2rem; color: var(--sign-black); background: var(--sign-yellow); clip-path: polygon(0 12%, 4% 0, 80% 0, 100% 50%, 80% 100%, 4% 100%, 0 88%); font: 800 1rem/1 var(--font-sign); white-space: nowrap; translate: 0 var(--up); transition: translate 620ms cubic-bezier(0.3, 1.25, 0.5, 1); pointer-events: auto; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
-  .marker::after { content: ""; position: absolute; inset: -0.5rem 0; }
-  .is-live .marker { display: flex; }
-
-  .tom-says { position: absolute; z-index: 4; bottom: 0; left: 0; width: max-content; max-width: 15.5rem; margin: 0; padding: 0.7rem 1rem 0.55rem; color: #1B1640; background: #FFF9E8; border-radius: 1rem; box-shadow: 0 0.7rem 1.6rem rgba(10, 8, 26, 0.4); font-size: 1.06rem; font-weight: 600; line-height: 1.32; translate: calc(var(--x) - 50%) max(calc(var(--up) - 1.1rem), calc(-1 * var(--tall) + 3rem)); animation: height-says 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-  .tom-says::after { content: ""; position: absolute; top: calc(100% - 1px); left: calc(50% + var(--tail, 0px)); width: 1.3rem; height: 0.8rem; background: inherit; translate: -50% 0; clip-path: polygon(0 0, 100% 0, 40% 100%); }
-  /* No room over my head, so it hangs beside it. */
-  .tom-says.is-beside { translate: calc(var(--x) - 100%) var(--up); }
-  .tom-says.is-beside::after { top: auto; bottom: 0.5rem; left: calc(100% - 1px); width: 0.8rem; height: 1.1rem; translate: none; clip-path: polygon(0 0, 100% 80%, 0 100%); }
-  @keyframes height-says { from { opacity: 0; scale: 0.9; } }
-
-  /* A short window: one line, so the sign below has its room. */
-  @media (min-width: 1100px) and (max-height: 700px) {
-    .yard .place__title { width: auto !important; }
-    .yard .place__title .giant-word { font-size: 3.6rem !important; white-space: nowrap !important; }
-  }
-  @media (max-width: 1099px) {
-    .yard { --bench: 22.9rem; }
-    .lineup { margin: 9.2rem 0.7rem -0.95rem 0.6rem; }
-    .yard .place__title { z-index: 5; top: calc(5.5rem - var(--ft)) !important; width: auto !important; }
-    .yard .place__title .giant-word { font-size: clamp(2.2rem, 10.5vw, 3.4rem) !important; white-space: nowrap !important; }
-  }
-  @media (max-width: 640px) {
-    .standee__plate { padding-inline: 0.12rem; font-size: 0.875rem; letter-spacing: -0.02em; }
-    .ruler::before { width: 2rem; background-size: 0.35rem 100%, auto; }
-    .ruler span { width: 1.3rem; font-size: 0.875rem; padding: 0; }
-    .ruler i::before { left: 1.4rem; width: 0.6rem; height: 2px; }
-    .ruler i::after { left: 2rem; }
-    .marker { left: 0; width: 3.2rem; height: 1.6rem; bottom: -0.8rem; padding-right: 0.55rem; font-size: 0.875rem; letter-spacing: -0.03em; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .standee, .standee *, .shade, .string, .marker, .tom-says { transition: none !important; animation: none !important; }
-  }
-</style>
-
-<style>
-  /* ---- The bench they stand on. Everything you can do is on its front. ---- */
-  .bench { --wood: url("/images/desk/table.webp"); position: relative; z-index: 2; flex: none; display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 0 2.4rem; height: var(--bench); padding: calc(var(--lip) + 4.1rem) clamp(1.1rem, 3vw, 3.4rem) 0.9rem; color: #FFF1D2; }
-  .bench::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(180deg, #F3C98C 0, #D79B5C calc(var(--lip) - 3px), #8A4A22 calc(var(--lip) - 3px), #6A3012 var(--lip), rgba(28, 8, 2, 0.62) var(--lip), rgba(28, 8, 2, 0.12) calc(var(--lip) + 1.1rem), rgba(28, 8, 2, 0.05) calc(var(--lip) + 3.9rem), rgba(28, 8, 2, 0.34) calc(var(--lip) + 3.9rem), rgba(28, 8, 2, 0.3)), var(--wood) 50% 0 / max(100%, 90rem) auto; filter: var(--wood-light); }
-
-  .told { position: absolute; z-index: 3; bottom: calc(100% + 1.6rem); left: clamp(1.1rem, 3vw, 3.4rem); display: grid; gap: 0.4rem; width: min(20rem, 24vw); padding: 1rem 1.15rem 0.85rem; color: var(--sign-black); background: var(--sign-white); border-radius: 0.9rem; box-shadow: inset 0 0 0 0.2rem #fff, inset 0 0 0 0.32rem var(--sign-black), 0.3rem 0.7rem 1.3rem -0.3rem rgba(12, 14, 34, 0.55); }
-  .told p { margin: 0; font-size: 1.2rem; font-weight: 750; line-height: 1.28; }
-  .told p + p { font-weight: 500; font-size: 1.08rem; line-height: 1.34; }
-
-  .mine { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem 0.8rem; align-content: start; align-items: center; }
-  .mine label { font-size: 1.25rem; font-weight: 800; line-height: 1.1; text-shadow: 0 1px 2px #38180A; }
-  .units { display: flex; }
-  .units button { min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.4rem 0; color: #FFF1D2; background: rgba(30, 8, 2, 0.5); border: 0; font: 750 1rem/1 var(--font-sign); cursor: pointer; }
-  .units button:first-child { border-radius: 0.6rem 0 0 0.6rem; }
-  .units button:last-child { border-radius: 0 0.6rem 0.6rem 0; }
-  .units button[aria-pressed="true"] { color: var(--sign-black); background: var(--sign-yellow); }
-  .dial { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; }
-  .dial .btn { width: 3.2rem; padding-inline: 0; font-size: 1.5rem; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .mine .field { width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.3rem 0.4rem 0.15rem; color: var(--sign-black); background: #FFFCF1; border-color: var(--sign-black); font-size: 1.4rem; font-weight: 800; text-align: center; }
-  .field[aria-invalid] { border-color: var(--sign-red); }
-  .oops { margin: 0; color: #9E1B14; font: 650 1rem/1.3 var(--font-sign); }
-  .mine .oops { grid-column: 1 / -1; position: absolute; z-index: 6; margin-top: 8.2rem; padding: 0.4rem 0.7rem 0.3rem; background: #FFF9E8; border-radius: 0.5rem; }
-
-  .slide { grid-column: 1 / -1; width: 100%; height: 2.75rem; margin: 0; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; }
-  .slide::-webkit-slider-runnable-track { height: 0.5rem; background: linear-gradient(90deg, var(--sign-yellow) var(--full, 56%), rgba(30, 8, 2, 0.6) 0); border-radius: 1rem; box-shadow: inset 0 1px 2px rgba(20, 4, 0, 0.5); }
-  .slide::-moz-range-track { height: 0.5rem; background: rgba(30, 8, 2, 0.6); border-radius: 1rem; }
-  .slide::-moz-range-progress { height: 0.5rem; background: var(--sign-yellow); border-radius: 1rem; }
-  .slide::-webkit-slider-thumb { width: 1.5rem; height: 1.5rem; margin-top: -0.5rem; background: #FFFCF1; border: 0.32rem solid var(--sign-yellow); border-radius: 50%; box-shadow: 0 2px 5px rgba(20, 4, 0, 0.6); appearance: none; -webkit-appearance: none; }
-  .slide::-moz-range-thumb { width: 0.9rem; height: 0.9rem; background: #FFFCF1; border: 0.32rem solid var(--sign-yellow); border-radius: 50%; box-shadow: 0 2px 5px rgba(20, 4, 0, 0.6); }
-  .bench :focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
-
-  .shelf { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 0.3rem; min-width: 0; }
-  .shelf__top { padding-right: 12rem; min-width: 0; }
-  .chips { display: flex; gap: 0.25rem; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .chip { flex: none; min-height: 2.75rem; padding: 0.3rem 0.85rem 0.12rem; color: #FFF1D2; background: none; border: 0; border-radius: 0.6rem; font: 700 1.05rem/1 var(--font-sign); text-shadow: 0 1px 2px #38180A; cursor: pointer; }
-  .chip:hover { background: rgba(30, 8, 2, 0.34); }
-  .chip[aria-current="true"] { background: rgba(30, 8, 2, 0.62); box-shadow: inset 0 -0.2rem 0 var(--sign-yellow); }
-  .do { position: absolute; top: calc(var(--lip) + 4.1rem); right: clamp(1.1rem, 3vw, 3.4rem); z-index: 2; display: flex; gap: 0.5rem; }
-  .do .btn { font-size: 1rem; }
-  .rail { position: relative; display: flex; gap: 1.3rem; min-width: 0; overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, #000 calc(100% - 3rem), transparent); mask: linear-gradient(90deg, #000 calc(100% - 3rem), transparent); padding-right: 3rem; }
-  .rail::-webkit-scrollbar, .chips::-webkit-scrollbar { display: none; }
-  .part { display: flex; flex: none; gap: 0.3rem; }
-  .part + .part { padding-left: 1.3rem; box-shadow: inset 2px 0 0 -1px rgba(30, 8, 2, 0.55); }
-  .toy { display: grid; grid-template-rows: auto auto; justify-items: center; gap: 0.25rem; align-content: start; min-width: 6.4rem; padding: 0.3rem 0.4rem 0.1rem; color: inherit; background: none; border: 0; border-radius: 0.7rem; cursor: pointer; }
-  .toy:hover { background: rgba(30, 8, 2, 0.3); }
-  .toy__pic { display: flex; align-items: flex-end; justify-content: center; gap: 0.2rem; height: var(--pic, 5.3rem); }
-  .toy__pic img { width: auto; max-width: 5.8rem; height: auto; max-height: 100%; filter: drop-shadow(0.1rem 0.2rem 0.25rem rgba(20, 4, 0, 0.6)); transition: translate 260ms cubic-bezier(0.34, 1.7, 0.5, 1); }
-  .toy__pic img + img { margin-left: -0.35rem; }
-  .toy--scene .toy__pic img, .toy--ask .toy__pic img { max-width: 3.6rem; }
-  .toy__tag { display: grid; justify-items: center; font: 500 0.92rem/1.2 var(--font-sign); text-shadow: 0 1px 2px #2A0E04; white-space: nowrap; }
-  .toy__tag b { font-weight: 750; font-size: 1rem; }
-  .toy[aria-pressed="true"] { color: var(--sign-black); background: var(--sign-yellow); }
-  .toy[aria-pressed="true"] .toy__tag { text-shadow: none; }
-  @media (hover: hover) { .toy:hover .toy__pic img { translate: 0 -0.2rem; } }
-  .toy:active { scale: 0.96; }
-  .turn { position: absolute; z-index: 1; right: -1.6rem; bottom: 1.6rem; width: 2.75rem; height: 2.75rem; padding: 0 0 0.3rem; color: var(--sign-black); background: var(--sign-white); border: 0; border-radius: 50%; box-shadow: 0 2px 6px rgba(20, 4, 0, 0.6); font: 700 1.9rem/1 var(--font-sign); cursor: pointer; }
-  .turn--back { right: auto; left: -1.6rem; }
-  .turn:disabled { visibility: hidden; }
-
-  /* ---- Somebody you know ---- */
-  .somebody { width: min(24rem, 100vw - 2rem); margin: auto; padding: 0; overflow: visible; background: none; border: 0; }
-  .somebody::backdrop { background: rgba(14, 10, 30, 0.55); }
-  .somebody[open] { animation: stuck 300ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-  @keyframes stuck { from { opacity: 0; scale: 0.9; rotate: -4deg; } }
-  .friend { display: grid; gap: 0.8rem; rotate: -1deg; }
-  .friend h2 { margin: 0; font: 750 1.5rem/1.2 var(--font-hand); }
-  .friend label { display: grid; gap: 0.25rem; font-weight: 650; }
-  .friend .field { width: 100%; min-height: 3rem; color: #2B2013; background: #FFFCF1; border-color: #2B2013; }
-  .friend .field::placeholder { color: #6A5A3C; font-weight: 500; }
-  .friend__do { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.3rem; }
-  .friend__small { margin: 0; font-size: 1rem; }
-
-  /* ---- How I know ---- */
-  .notes { margin-top: 0; padding-block: clamp(2.8rem, 6vw, 4.8rem) clamp(4rem, 8vw, 6rem); }
-  .sources { --line: 1.9rem; --head: 1.6; max-width: 58rem; margin-inline: auto; }
-  .sources h2 { margin: 0; font: 750 1.5rem/var(--line) var(--font-hand); }
-  .sources ul { margin: 0; padding: 0; list-style: none; }
-  .sources li { font-size: 1.06rem; line-height: var(--line); }
-  .sources li + li { margin-top: var(--line); }
-  .sources a { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
-
-  @media (max-width: 1099px) {
-    .bench { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 0.55rem; padding: calc(var(--lip) + 4rem) 0.8rem 0.5rem; }
-    .told { position: static; display: block; width: auto; min-height: 2.6rem; padding: 0; color: inherit; background: none; box-shadow: none; text-align: center; text-wrap: balance; text-shadow: 0 1px 2px #2A0E04; }
-    .told p, .told p + p { font-size: 1rem; font-weight: 650; line-height: 1.3; }
-    [data-about="you"] .told [data-versus], [data-about="things"] .told [data-versus]:not([hidden]) { display: none; }
-    [data-about="things"] .told:has([data-versus]:not([hidden])) [data-versus] { display: block; }
-    [data-about="things"] .told:has([data-versus]:not([hidden])) [data-verdict] { display: none; }
-    .mine { grid-template-columns: minmax(0, 1fr) auto; width: min(100%, 30rem); margin-inline: auto; }
-    .mine label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .dial { grid-column: 1; grid-row: 1; gap: 0.35rem; }
-    .dial .btn { width: 2.9rem; }
-    .mine .field { font-size: 1.2rem; }
-    .units { grid-column: 2; grid-row: 1; }
-    .slide { display: none; }
-    .mine .oops { margin-top: 3.4rem; }
-    .shelf { grid-template-rows: auto minmax(0, 1fr); }
-    .shelf__top { padding: 0; }
-    .do { top: calc(-1 * (100svh - var(--bench)) + 5.1rem); right: 0.7rem; gap: 0.35rem; }
-    .do .btn { padding-inline: 0.8em; font-size: 0.95rem; }
-    .toy { --pic: 3.9rem; }
-    .chip { padding-inline: 0.6rem; font-size: 1rem; }
-    .toy { min-width: 5.4rem; padding-inline: 0.25rem; }
-    .toy__pic img { max-width: 4.8rem; }
-    .turn { display: none; }
-    .rail { margin-right: -0.8rem; }
-    .sources { --m: 1.1rem; padding-right: 1rem; }
-  }
-  @media (prefers-reduced-motion: reduce) { .somebody[open] { animation: none; } .toy__pic img { transition: none; } }
-  @media (scripting: none) { .bench > *, .notes + * { display: none; } }
-</style>
