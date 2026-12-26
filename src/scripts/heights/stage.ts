@@ -12,8 +12,8 @@ const MOST = 4;
 const WOOD = ['you-blue', 'you-plum'] as const;
 const FIGURE = [365, 1030] as const;
 /** Tom's picture leaves room for a raised arm. This much of it is Tom. */
-const TOM_SIZE = [613, 1036] as const;
-const TOM_BODY = 0.57;
+const TOM_SIZE = [691, 1039] as const;
+const TOM_BODY = 0.68;
 
 interface Standee {
   readonly key: string;

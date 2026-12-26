@@ -21,7 +21,7 @@ describe('reading a height', () => {
 
 describe('what it says', () => {
   it('compares you with Tom', () => {
-    expect(verdict(66, 'ft')).toBe('You’re 14 inches shorter than me. You come up to my collar.');
+    expect(verdict(66, 'ft')).toBe('You’re 14 inches shorter than me. You come up to my beard.');
     expect(verdict(79, 'ft')).toContain('1 inch shorter');
     expect(verdict(40, 'ft')).toContain('3 ft 4 in shorter');
     expect(verdict(82, 'ft')).toContain('2 inches taller');
