@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   computeSolarState,
   contrastRatioOklch,
-  oklchToRelativeLuminance,
 } from '../../solar-engine';
 
 describe('Solar Engine 24-Hour & Contrast Verification', () => {
@@ -56,8 +55,6 @@ describe('Solar Engine 24-Hour & Contrast Verification', () => {
         const d = new Date(solsticeDate.getTime());
         d.setUTCHours(Math.floor(h), (h % 1) * 60, 0, 0);
 
-        const state = computeSolarState(d);
-        // We can test canonical forced themes as well to ensure palette contrast
         for (const theme of ['paper', 'golden', 'night'] as const) {
           const forced = computeSolarState(d, { forcedTheme: theme });
           expect(forced.resolved).toBe(theme);

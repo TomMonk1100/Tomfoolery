@@ -9,7 +9,7 @@
 import type { ResolvedSkyTheme } from './atmosphere';
 import { sunPosition } from './sky/astro';
 
-import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON, BRECKENRIDGE_TZ } from './sky/observer';
+import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from './sky/observer';
 
 export interface SolarState {
   altitude: number;
@@ -516,85 +516,6 @@ export function computeSolarPalette(state: SolarState): SolarPalette {
     glassNavBg: formatOklch(spec.glassNavBg),
     themeColorHex,
   };
-}
-
-function getZoneParts(date: Date, timeZone: string): {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-} {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts = formatter.formatToParts(date);
-  const get = (type: Intl.DateTimeFormatPartTypes): number =>
-    Number(parts.find((p) => p.type === type)?.value ?? 0);
-  const hour = get('hour') % 24;
-  return {
-    year: get('year'),
-    month: get('month'),
-    day: get('day'),
-    hour,
-    minute: get('minute'),
-  };
-}
-
-export function dateForBreckenridgeHour(hour: number, baseDate: Date = new Date()): Date {
-  const clampedHour = clamp(hour, 0, 24);
-  const wholeHours = Math.floor(clampedHour);
-  const minutes = Math.round((clampedHour - wholeHours) * 60);
-
-  try {
-    const baseParts = getZoneParts(baseDate, BRECKENRIDGE_TZ);
-    const targetUtcAsWall = Date.UTC(
-      baseParts.year,
-      baseParts.month - 1,
-      baseParts.day,
-      wholeHours,
-      minutes,
-      0,
-      0
-    );
-
-    // Initial guess assuming CST (UTC-6), then refine twice against Intl Chicago wall clock.
-    let candidate = targetUtcAsWall + 6 * 3600_000;
-    for (let i = 0; i < 2; i++) {
-      const actual = getZoneParts(new Date(candidate), BRECKENRIDGE_TZ);
-      const actualUtcAsWall = Date.UTC(
-        actual.year,
-        actual.month - 1,
-        actual.day,
-        actual.hour,
-        actual.minute,
-        0,
-        0
-      );
-      const deltaMs = targetUtcAsWall - actualUtcAsWall;
-      if (deltaMs === 0) break;
-      candidate += deltaMs;
-    }
-    return new Date(candidate);
-  } catch {
-    // Fallback to fixed CST (UTC-6) if Intl timeZone is unavailable.
-    const utcMidnight = Date.UTC(
-      baseDate.getUTCFullYear(),
-      baseDate.getUTCMonth(),
-      baseDate.getUTCDate(),
-      wholeHours + 6,
-      minutes,
-      0,
-      0
-    );
-    return new Date(utcMidnight);
-  }
 }
 
 export function applySolarTokens(

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sunPosition, moonPosition, moonIllumination, moonPhaseName, moonDarkPath, moonDistanceKm } from '../astro';
+import { sunPosition, moonIllumination, moonPhaseName, moonDarkPath, moonDistanceKm } from '../astro';
 
 // Breckenridge, TX — the widget's default location.
 const LAT = 32.7557, LON = -98.9023;

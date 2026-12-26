@@ -142,7 +142,7 @@ function relight() {
 const clockText = (d) => d.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
 const HOURS = [7.9, 10, 13, 17.1, 18.1, 21.5]; let peek = -1;
 const focusTimer = makeFocus();
-let selectedFocusMode = '25', focusEnd = 0, lastClockSec = -1;
+let selectedFocusMode = '25', focusEnd = 0, lastClockSec = -1, focusBell = 0;
 const focusLabel = (mode = selectedFocusMode) => (mode === 'untimed' ? 'Start quiet company' : `Work for ${mode} minutes`);
 function syncFocusChips() {
   for (const b of document.querySelectorAll('#focus-modes [data-focus]')) b.setAttribute('aria-pressed', b.dataset.focus === selectedFocusMode);
@@ -155,6 +155,8 @@ function startFocus(mode = selectedFocusMode) {
   selectedFocusMode = mode;
   const snap = focusTimer.start(mode);
   focusEnd = snap.deadlineMs; lastClockSec = -1; env.focusing = true;
+  // The room stands still in a hidden tab, so the end of the work has a clock of its own.
+  clearTimeout(focusBell); if (focusEnd) focusBell = setTimeout(reconcileFocus, focusEnd - Date.now() + 50);
   room.setFocusTarget(snap.mode === 'untimed' ? null : Number(snap.mode), shown());
   $('focus-pill').hidden = false; $('focus-time').textContent = formatFocus(snap);
   $('focus-btn').textContent = 'Stop timer';
@@ -165,7 +167,7 @@ function startFocus(mode = selectedFocusMode) {
   note(snap.mode === 'untimed' ? 'Quiet company started.' : `Timer started: ${snap.mode} minutes.`);
 }
 function stopFocus(quiet = false) {
-  focusTimer.stop();
+  focusTimer.stop(); clearTimeout(focusBell);
   focusEnd = 0; lastClockSec = -1; env.focusing = false;
   room.setFocusTarget(null); $('focus-pill').hidden = true;
   $('focus-btn').textContent = focusLabel(selectedFocusMode);
@@ -173,11 +175,11 @@ function stopFocus(quiet = false) {
   syncCamUi();
   if (!quiet) note('Timer stopped.');
 }
-function reconcileFocus(nowMs = Date.now()) {
-  const res = focusTimer.reconcile(nowMs);
+function reconcileFocus() {
+  const res = focusTimer.reconcile(Date.now());
   if (res.event === 'complete') {
     stopFocus(true);
-    sound.play('chime');
+    sound.ring();
     stage.classList.remove('quiet-done'); void stage.offsetWidth; stage.classList.add('quiet-done');
     note(`${res.durationMin} minutes done. Time to stretch.`);
     mind.breaktime();
@@ -441,7 +443,8 @@ canvas.addEventListener('pointerdown', (e) => {
     const [p1, p2] = [...activeTouches.values()];
     pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     pinchMid = { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 };
-    P.grab = 'pinch'; P.moved = 999; return;
+    // Whatever the first finger was carrying is put down.
+    box.held = yarn.held = false; P.grab = 'pinch'; P.moved = 999; return;
   }
   P.down = true; P.moved = 0; P.x = e.clientX; P.y = e.clientY; aim(e); lastPt = null; if (string.on) { aimString(); return; }
   if (e.button === 2 && !shelf.held && !shelf.opening) { startCamDrag(e, true); return; }
@@ -616,7 +619,7 @@ $('idea-liked').addEventListener('click', () => haveIdea({ mode: 'liked' }));
 for (const b of document.querySelectorAll('#idea-topics [data-topic]')) b.addEventListener('click', () => haveIdea({ focus: b.dataset.topic }));
 weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.start();
 showBrain(); if (wise && !window.__byHand) setTimeout(() => { if (brain.state === 'off') wakeBrain(); }, 400);
-let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { stopLoop(); gone = performance.now(); saveNeeds(); sound.hush(true, music.on && !quiet); } else { sound.hush(false, music.on && !quiet); last = performance.now(); reconcileFocus(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); scheduleFrame(); } });
+let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { stopLoop(); gone = performance.now(); saveNeeds(); sound.hush(true, music.on && !quiet); } else { sound.hush(false, music.on && !quiet); last = performance.now(); reconcileFocus(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox && mind.name !== 'breaktime') mind.do('back'); scheduleFrame(); } });
 
 // Only the cardinal is a target for Theo's existing bird reactions.
 const bird = visitorClock(room.garden, sound, still, { witnessedCats: memory.count('visitor', 'orangeCat'), isBusy: () => ['hello', 'back', 'won', 'breaktime', 'photo'].includes(mind.name) || snapping || shelf.opening });

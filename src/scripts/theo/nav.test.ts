@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCKS, BOX_BLOCKS, PERCH } from './room.js';
+import { PERCH } from './room.js';
 import { DISH } from './dish.js';
 import { BOWL } from './bowl.js';
 import { CAT_R, collectObstacles, resolvePoint, steerDirection } from './nav.js';

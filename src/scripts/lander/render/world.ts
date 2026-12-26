@@ -1,4 +1,4 @@
-import type { Canister, Critter, Drone, Projectile, ShipStats, Site, Terrain, Ufo } from '../types';
+import type { Canister, Critter, Drone, Projectile, ShipStats, Site, Ufo } from '../types';
 import type { Asteroid } from '../entities';
 import { droneWorldPos } from '../entities';
 import { drawNoodle, drawNoodlePiles } from '../noodles';

@@ -33,7 +33,7 @@ out of the sitemap, the search and the road signs.
 | `vinyl.js`, `faces.js` | What the figures are made of, the light on them, and the printed faces |
 | `nook.js`, `music.js` | Record player, lava lamp and cards; the tunes, played live by code |
 | `fuse.js` | Pours what stands still into a few big pieces, so there is less to draw |
-| `garden.js` | The mesquite hosts a cardinal and squirrel. A butterfly and climbing anole visit by day, fireflies by night. Each active hour, the orange cat takes the next eligible slot after a random point between minutes 12 and 48. Missed visits expire at the hour boundary. Reloading resets the clock. One timer for the whole window, with 85 to 200 seconds before the first visit and 210 to 420 seconds between visits. Only a perched cardinal gets Theo's attention. |
+| `garden.js` | The mesquite's visitors: a cardinal, a squirrel, a butterfly and an anole by day, fireflies by night. Each hour has 4 to 7 of them at least three minutes apart, and about one hour in seven the orange cat comes too. None in the rain or at dusk, and reloading starts a new hour. Only a perched cardinal gets Theo's hunting reactions |
 | `toys.js`, `room.js`, `paint.js`, `light.js` | Mug, boxes, string, yarn, treats; the room, its painted surfaces, the real sun |
 | `public/theo/brain-3/` | The trained model, in four parts, with its license |
 | `public/theo/figures/` | The figures, a light and a detailed model of each, and their portraits |
@@ -62,7 +62,8 @@ prints hang from the lights (`theo-photos` in the visitor's browser).
 Tapping the wall clock opens `#clock-pop` with a quiet 25-minute wall-clock work
 timer (`#focus-pill` in `#top`, a gold target hand `focusHand` on the clock) and
 a button to turn the light. While it runs, Theo skips knocking the mug off the
-table and keeps calm company, then knocks on the glass when time is up. Picking
+table and keeps calm company, then knocks on the glass when time is up. The bell has
+its own timeout (`sound.ring()`), because the room stands still in a hidden tab. Picking
 up a figure triggers a reaction tailored to it (`gold`, `impostor`, `mini`,
 `snoopy`), and putting a knocked-down figure back triggers `tidy`.
 
@@ -268,7 +269,8 @@ the page in `watch/`.
 
 ## Good idea, bad idea
 
-Each idea can be marked. A bad one is never done again and a good one may get an
-encore. The marks stay in the visitor's browser, because the site has nowhere to
+The buttons for marking an idea were taken out at Tom's request (December 25, 2026).
+Marks made before then still count: a bad one is never done again and a good one
+may get an encore. They stay in the visitor's browser, because the site has nowhere to
 keep them. "Copy my ratings" in the debug view copies them, to train him on his
 human's taste.

@@ -393,6 +393,29 @@ describe('audio lifecycle', () => {
     expect(outGain.gain.setTargetAtTime.mock.calls.at(-1)?.[0]).toBe(0);
   });
 
+  it('ring() wakes a hidden, suspended room for the work timer, then lets it sleep again, and respects mute', async () => {
+    const sound = makeSound() as any;
+    sound.start();
+    sound.hush(true, false);
+    vi.advanceTimersByTime(1500);
+    await Promise.resolve();
+    expect(mockAc.state).toBe('suspended');
+
+    const before = mockAc.oscillators.length;
+    await sound.ring();
+    expect(mockAc.state).toBe('running');
+    expect(mockAc.oscillators.length - before).toBe(3);
+
+    vi.advanceTimersByTime(3000);
+    await Promise.resolve();
+    expect(mockAc.state).toBe('suspended');
+
+    sound.muted = true;
+    const quiet = mockAc.oscillators.length;
+    await sound.ring();
+    expect(mockAc.oscillators.length).toBe(quiet);
+  });
+
   it('stepWood creates a 640Hz hiss buffer source and 185Hz oscillator, while stepRug creates only a 280Hz lowpass buffer source, disconnecting all nodes on onended', () => {
     const sound = makeSound() as any;
     sound.start();

@@ -12,7 +12,6 @@ import {
   applySolarTokens,
   computeSolarPalette,
   computeSolarState,
-  dateForBreckenridgeHour,
   type SolarState,
 } from './solar-engine';
 
@@ -113,7 +112,6 @@ function applySkyModeInternal(
   }
 
   const root = document.documentElement;
-  delete root.dataset.skyPreview;
   root.dataset.skyMode = mode;
   root.dataset.skyTheme = resolved;
   applySolarTokens(root, solar, palette);
@@ -139,38 +137,6 @@ export function getCurrentSolarState(): SolarState {
     skyDate(),
     mode === 'live' ? undefined : { forcedTheme: mode }
   );
-}
-
-export function previewSolarHour(hour: number | null): SolarState {
-  const root = document.documentElement;
-  if (hour === null) {
-    delete root.dataset.skyPreview;
-    const savedMode = getSavedSkyMode();
-    applySkyModeInternal(savedMode, false);
-    return getCurrentSolarState();
-  }
-
-  const clampedHour = Math.max(0, Math.min(24, hour));
-  const previewDate = dateForBreckenridgeHour(clampedHour, skyDate());
-  const solar = computeSolarState(previewDate, { isPreviewOverride: true });
-  const palette = computeSolarPalette(solar);
-  currentSolarState = solar;
-
-  const savedMode = getSavedSkyMode();
-  root.dataset.skyTheme = solar.resolved;
-  root.dataset.skyPreview = 'true';
-  applySolarTokens(root, solar, palette);
-
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (meta) meta.content = palette.themeColorHex;
-
-  updateSkyToggleButtons(savedMode, solar);
-  window.dispatchEvent(
-    new CustomEvent('tomfoolery:sky-change', {
-      detail: { mode: savedMode, resolved: solar.resolved, solar },
-    })
-  );
-  return solar;
 }
 
 // --- The weather behind the page (styles/weather.css) ---
@@ -273,7 +239,7 @@ export function initAtmosphere() {
 
   // A page left open, or a tab come back to, keeps up with the clock.
   const keepUp = () => {
-    if (!document.hidden && !document.documentElement.dataset.skyPreview) applySkyMode(getSavedSkyMode(), false);
+    if (!document.hidden) applySkyMode(getSavedSkyMode(), false);
   };
   document.addEventListener('visibilitychange', keepUp);
   window.setInterval(keepUp, 5 * 60_000);

@@ -136,6 +136,16 @@ export function makeSound() {
     vol,
     /** Turn one of the three up or down, 0 to 1. */
     level(k, v) { vol[k] = clamp(v); if (!ac) return; const g = k === 'music' ? tail : bus[k]; g.gain.setTargetAtTime(k === 'music' && muted ? 0 : loud(vol[k]) * 1.5, now(), 0.03); },
+    /** The work timer is up. It rings in a tab nobody is looking at too, because that is where the work is. */
+    async ring() {
+      if (!ac || muted) return;
+      if (!hushed) { play('chime'); return; }
+      clearTimeout(suspendTimer); suspendTimer = 0;
+      try { await ac.resume?.(); } catch { return; }
+      if (!ac || muted) return;
+      const t = now(); out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0.8, t, 0.01); to = bus.room; S.chime(1.6);
+      setTimeout(() => { if (!ac) return; if (hushed) out.gain.setTargetAtTime(0, now(), 0.1); syncPower(); }, 1200);
+    },
     hush(hidden, musicPlaying = false) {
       hushed = !!hidden; keepMusic = !!musicPlaying;
       if (ac) {

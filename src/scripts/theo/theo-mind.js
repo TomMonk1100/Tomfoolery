@@ -542,7 +542,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
         stories.advance(t, storyCtx(), true);
       } else if (id === 'offerGift') {
         stories.advance(t, storyCtx(), true);
-        yield* play.gift();
+        yield* play.acts.gift.f();
         stories.advance(t, storyCtx(), true);
       } else if (id === 'safeShelf') {
         yield* up('bench');
@@ -694,7 +694,6 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
       return true;
     },
     breaktime() {
-      if (air) return;
       engaged = 1;
       start('breaktime', function* () {
         if (cat.pose === 'sleep') { cat.set('stretch', 6); yield 1.4; }
