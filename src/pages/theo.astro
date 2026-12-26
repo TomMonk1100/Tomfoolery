@@ -71,8 +71,7 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 </section>
 <section id="brain-pop" class="glass pop" aria-label="Theo’s brain" hidden>
 <h2>Theo’s brain</h2>
-<p>I trained a tiny language model to be Theo. With it on, his thoughts and ideas are his own. It runs on your device, and nothing you do here is sent anywhere.</p>
-<button id="brain" class="wide main" type="button" aria-pressed="false"><span></span><i></i></button>
+<p>I trained a tiny language model to be Theo, asked it for thousands of thoughts, and saved the good ones here. Which one comes up depends on his mood, what just happened and a lot of luck. Nothing you do here is sent anywhere.</p>
 <button id="mind" class="wide" type="button" hidden aria-expanded="false" aria-controls="inside"><span>See him think</span></button>
 <div class="mem-reset">
 <p class="pop-sub">Learned habits</p>
@@ -144,8 +143,8 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <p class="when-on key">Some of his thoughts are only words, and he says them. Others are choices, in yellow, and those are what move him.</p>
 <section class="step"><h3>He thinks<small id="job"></small></h3>
 <div class="when-on"><p id="words"></p><p id="fate">Waiting for something to think about.</p>
-<details id="how"><summary>How he got there</summary><h4>The words he was given</h4><p id="told">Nothing yet.</p><p id="limit" hidden></p><h4>Carrying on from there, one word at a time</h4><ol id="next" class="bars"><li>The likeliest usually wins.</li></ol></details></div>
-<div class="when-off"><p>His brain is off, so he runs on instinct and says lines written for him.</p><button id="wake" class="wide" type="button">Turn his brain on</button></div></section>
+<details id="how"><summary>How he got there</summary><h4>What was going on</h4><p id="scene">Nothing yet.</p><p id="limit" hidden></p><h4>Where it came from</h4><p id="from">He has thousands of saved thoughts to pick from.</p><div id="nearly" hidden><h4>What else could have come up</h4><ol id="next"></ol></div></details></div>
+<div class="when-off"><p>His thoughts haven’t loaded yet, so he runs on instinct.</p></div></section>
 <section class="step"><h3>He says</h3><p id="spoken">Nothing yet.</p><p id="voice"></p></section>
 <section class="step"><h3>He does</h3><p id="deed">Nothing yet.</p><p id="who" class="who"></p><p id="why"></p>
 <div id="moves" hidden><h4>The plan, one move at a time</h4><ol id="steps"></ol></div>
@@ -194,9 +193,7 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 #home{display:flex;align-items:center;gap:4px;height:52px;padding:0 20px 0 12px;border-radius:26px;font-weight:650;transition:background .18s}
 #focus-pill,#cam-pill{height:52px;padding:0 16px;border-radius:26px;display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .18s}#focus-pill[hidden],#cam-pill[hidden]{display:none}#focus-pill::before,#cam-pill::before{content:'';width:8px;height:8px;flex:none;border-radius:50%;background:var(--sun)}#focus-pill[aria-expanded=true]{background:rgba(255,240,220,.2)}
 [aria-expanded=true].tool{background:rgba(255,240,220,.2)}
-#brain-open.awake,#cam-open.active-cam{color:var(--sun)}
-#brain-open.waking{color:var(--sun);animation:brainWake 1.6s ease-in-out infinite}
-@keyframes brainWake{0%,100%{opacity:1}50%{opacity:.45}}
+#cam-open.active-cam{color:var(--sun)}
 .crossed{display:none}.muted .crossed{display:inline}.muted .waves{display:none}
 /* What opens from it. */
 .pop{position:absolute;top:76px;right:var(--edge);z-index:2;width:min(332px,calc(100cqw - 28px));padding:18px;border-radius:26px;--glass:rgba(32,23,42,.84);display:grid;gap:12px;animation:drop .2s ease-out}.pop[hidden]{display:none}
@@ -222,7 +219,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 .muted .slide{opacity:.45}
 #sound[aria-pressed=true]{background:var(--sun);color:var(--ink)}
-#brain{position:relative;overflow:hidden}#brain span{position:relative;z-index:1}#brain i{position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:rgba(255,255,255,.42);transition:width .3s}#brain[aria-pressed=true]{background:rgba(255,240,220,.12);color:inherit;font-weight:650}
+
 #mind[hidden]{display:none}
 .mem-reset{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
 /* Along the bottom. */
@@ -282,14 +279,14 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #inside header{display:flex;align-items:center;gap:4px;padding:10px 10px 0 20px}#inside h2{flex:1;margin:0;font-size:20px;font-weight:750}#inside p{margin:0}#inside h4{margin:14px 0 4px;font-size:14px;font-weight:500;color:var(--soft)}
 #tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 14px 0;padding:4px;border-radius:26px;background:rgba(255,240,220,.07)}#tabs button{min-height:44px;border-radius:22px;font-weight:650;transition:background .18s}#tabs [aria-selected=true]{background:rgba(255,240,220,.16)}
 #scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px max(24px,env(safe-area-inset-bottom));scrollbar-width:thin;scrollbar-color:#5b4b69 transparent}
-.when-on{display:none}.thinks .when-on{display:block}.thinks .when-off{display:none}.when-off .wide{margin-top:12px}
+.when-on{display:none}.thinks .when-on{display:block}.thinks .when-off{display:none}
 /* A thought, from the words he's given down to what he does about it. */
 .step{position:relative;padding:0 0 26px 26px}.step::before{content:"";position:absolute;left:3px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--sun)}.step::after{content:"";position:absolute;left:8px;top:22px;bottom:-2px;width:2px;border-radius:1px;background:#4d3e5a}.step:last-of-type::after{display:none}
 .step h3{margin:0 0 6px;font-size:17px;font-weight:750;line-height:1.35;display:flex;justify-content:space-between;align-items:baseline;gap:10px}.step h3 small{font-size:14px;font-weight:500;color:var(--soft)}
-#told-by,#voice,#why,#wants,#dream-how,#rested,#dreams-won,.when-off p,#later,.key,#limit{color:var(--soft)}#page-think{display:flex;flex-direction:column}#page-think[hidden]{display:none}#page-think>.key{margin-bottom:18px!important;font-size:15px}@media(max-width:760px){#page-think>.key{order:1;margin:0 0 14px!important}#before{order:2}}#told{overflow-wrap:anywhere}#limit{margin-top:8px!important;padding-left:10px;border-left:3px solid #f08a70}
+#scene,#from,#voice,#why,#wants,#dream-how,#rested,#dreams-won,.when-off p,#later,.key,#limit{color:var(--soft)}#page-think{display:flex;flex-direction:column}#page-think[hidden]{display:none}#page-think>.key{margin-bottom:18px!important;font-size:15px}@media(max-width:760px){#page-think>.key{order:1;margin:0 0 14px!important}#before{order:2}}#limit{margin-top:8px!important;padding-left:10px;border-left:3px solid #f08a70}
 #words{min-height:58px;margin:0 0 4px!important;font:700 21px/1.4 var(--hand);overflow-wrap:anywhere}#words span{cursor:pointer}#words .do{font:600 16px/1.6 "Overpass Variable",system-ui,sans-serif;color:var(--sun)}
 #fate{font-weight:650}#fate.in{color:#a5dd92}#fate.out{color:#ff9f86}
-.bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(5.5em,42%) 1fr 2.9em;align-items:center;gap:8px;min-height:24px}.bars li:not(:has(b)){display:block;color:var(--soft)}.bars b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars i{height:8px;border-radius:4px;background:linear-gradient(90deg,#8f7f9c calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked i{background:linear-gradient(90deg,var(--sun) calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked b{font-weight:750}.bars span{text-align:right;font-variant-numeric:tabular-nums}#next{min-height:72px}
+.bars{margin:0;padding:0;list-style:none}.bars li{display:grid;grid-template-columns:minmax(5.5em,42%) 1fr 2.9em;align-items:center;gap:8px;min-height:24px}.bars li:not(:has(b)){display:block;color:var(--soft)}.bars b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bars i{height:8px;border-radius:4px;background:linear-gradient(90deg,#8f7f9c calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked i{background:linear-gradient(90deg,var(--sun) calc(var(--p)*100%),rgba(255,240,220,.1) 0)}.bars .picked b{font-weight:750}.bars span{text-align:right;font-variant-numeric:tabular-nums}#next{margin:0;padding:0;list-style:none;display:grid;gap:4px;color:var(--soft)}
 #spoken{font:700 21px/1.4 var(--hand);overflow-wrap:anywhere}#deed{font-size:19px;font-weight:700;line-height:1.35}
 .who:empty{display:none}.who{width:fit-content;margin:6px 0!important;padding:4px 12px 3px;border-radius:14px;background:#4b3c59;font-size:14px;font-weight:650}.who.brain{background:var(--sun);color:var(--ink)}.who.body{background:#f0a08a;color:var(--ink)}.who.dream{background:#c3b1f7;color:var(--ink)}.who.you{background:#9fd8c6;color:var(--ink)}
 #steps{margin:0;padding:0;list-style:none}#steps li{padding:3px 0 3px 24px;position:relative;color:var(--soft)}#steps li::before{content:"";position:absolute;left:3px;top:9px;width:8px;height:8px;border-radius:50%;background:#5b4b69}#steps .done::before{background:#a5dd92}#steps .now{color:var(--text);font-weight:700}#steps .now::before{background:var(--sun);box-shadow:0 0 0 4px rgba(255,200,97,.25)}#later{margin-top:12px!important}

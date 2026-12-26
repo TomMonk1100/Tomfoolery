@@ -24,7 +24,6 @@ import { makeVacuum } from './vacuum.js';
 import { makePhotos, photoFrame } from './photo.js';
 import { think } from './words.js';
 import { makeBrain } from './brain.js';
-import { BRAIN, SIZE } from './brain-file.js';
 import { makePanels, makeShelf, makeVolumes } from './controls.js';
 import { SERIES } from './figures.js';
 import { makeInside } from './inside.js';
@@ -85,7 +84,7 @@ function placeSlip() {
   slip.classList.toggle('under', under); slip.style.transform = `translate(-50%, -100%) translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(-1.5deg)`;
 }
 const say = (line, dream) => { slip.textContent = line; slip.classList.toggle('dream', !!dream); measureSlip(); placeSlip(); slip.classList.add('on'); slipT = 2.4 + line.length * 0.05; };
-const taste = makeTaste(Number(BRAIN.split('-')[1]) || 2), inside = makeInside({ taste, opened: () => { $('brain-pop').hidden = true; $('brain-open').setAttribute('aria-expanded', 'false'); }, wake: () => { if (brain.state === 'off') wakeBrain(); }, onNextDream: () => { hear(); nextDream(); }, onWearHat: (id) => { hear(); dream.put(id); hats.wear(id); syncHatUi(); inside.refreshDream?.(); note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }, onTrick: () => { hear(); mind.trick(); } }), brain = makeBrain({ dull: taste.dull, tell: inside.tell, observing: () => !$('inside').hidden }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
+const taste = makeTaste(3), inside = makeInside({ taste, opened: () => { $('brain-pop').hidden = true; $('brain-open').setAttribute('aria-expanded', 'false'); }, onNextDream: () => { hear(); nextDream(); }, onWearHat: (id) => { hear(); dream.put(id); hats.wear(id); syncHatUi(); inside.refreshDream?.(); note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }, onTrick: () => { hear(); mind.trick(); } }), brain = makeBrain({ dull: taste.dull, tell: inside.tell }), hours = () => { const h = townTime(shown()).hour; return h < 5 || h > 20 ? 'night' : h < 11 ? 'morning' : h < 14 ? 'midday' : h < 17 ? 'afternoon' : 'evening'; };
 const can = () => ({ ...around({ box: box.here && box.landed, bird: !!env.bird, glowLow: room.glow.position.y < 1.2, yarn: !yarn.held && !yarn.carried, crumb: true }), feels: needs.v.rest > 0.7 ? 'tired' : needs.v.play > 0.75 ? 'wild' : null });
 // What he is short of, and what he secretly wants to be today (needs.js, dreams.js). Kept in this browser between visits.
 const recall = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* he forgets */ } };
@@ -113,14 +112,16 @@ const saveNeeds = () => store('theo-needs', { ...needs.save, bowls: [+dish.level
 /** What his brain could have done about it, among the things it was taught to want. */
 const FIT = { rest: ['nap', 'loaf'], food: ['eat'], water: ['drink'], play: ['yarn', 'zoom', 'tail', 'mug', 'box'], company: ['glass', 'gift', 'love'], comfort: ['wash', 'biscuits', 'scratch', 'loaf'], wonder: ['window', 'plant', 'sill', 'vibe', 'press', 'ghost'], safe: ['box', 'high', 'loaf'] };
 const now_ = () => ({ time: hours(), mood: mind.mood, body: needs.body, fit: needs.v[needs.most] > 0.6 ? FIT[needs.most] : null, lesson: dream.done || needs.tired > 0.5 ? null : dream.lesson }), met = {}, THING = { mugAgain: 'mug', box: 'box', bird: 'bird', glow: 'glow' };
-/** What he thinks, in his own words if he has a brain and it is quick enough, or else in mine. */
-async function speak(kind, line, mine = true) {
+/** What he thinks: one of his own thoughts or a line of mine, whichever comes up. */
+function speak(kind, line, mine = true) {
   if (line) { say(line); inside.tell('said', { text: line, own: mine }); return; }
-  const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = await brain.name(thing); if (named) { say(named); inside.tell('said', { text: named, own: true, about: `that’s what he has decided to call ${{ mug: 'the mug', box: 'the box', bird: 'the bird', glow: 'the glowing man' }[thing]}` }); return; } }
-  const own = await brain.think(kind, now_()), words = own ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words && (kind !== 'dream' || mind.asleep)) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!own, about: brain.happened(kind)?.replace(/^theo\b/, 'he').replace(/\btheo\b/g, 'Theo').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have') }); }
+  const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = brain.name(thing); if (named) { say(named); inside.tell('said', { text: named, own: true, about: `that’s what he has decided to call ${{ mug: 'the mug', box: 'the box', bird: 'the bird', glow: 'the glowing man' }[thing]}` }); return; } }
+  if (kind === 'dream' && !mind.asleep) return;
+  // When a go at his dream has failed, he mostly has something to say about that dream.
+  const got = kind === 'try' && Math.random() < 0.6 ? null : brain.think(kind, now_()), words = got?.text ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!got?.own, about: brain.happened(kind)?.replace(/^theo\b/, 'he').replace(/\btheo\b/g, 'Theo').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have') }); }
 }
 const memory = makeMemory();
-const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, memory, brain: { get on() { return brain.state === 'on'; }, full: BRAIN !== 'brain-2', state: () => brain.state, invalidate: () => brain.invalidate(), remember: brain.remember, prepare: (k) => brain.prepare(k, now_()), ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell, onNextDream: nextDream });
+const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, memory, brain: { invalidate: () => brain.invalidate(), remember: brain.remember, ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell, onNextDream: nextDream });
 
 // ---- time of day
 let shift = 0, shiftTo = 0, L = null, lit = -1, lampSet = null, lamp = 0, auto = 0;
@@ -555,32 +556,9 @@ const ro = new ResizeObserver(() => { if (size() && L && !lost) draw(); else mea
 ro.observe(stage); ro.observe($('top')); ro.observe($('dock'));
 addEventListener('orientationchange', () => { if (size(true) && L && !lost) draw(); });
 // ---- his brain: wakes automatically unless turned off, on Data Saver, low RAM, or after a crash
-const brainB = $('brain'), brainS = brainB.querySelector('span');
-const minds = (v) => { try { localStorage.setItem('theo-brain', v); } catch { /* fine */ } };
-let wise = (() => {
-  let v = null; try { v = localStorage.getItem('theo-brain'); } catch { /* private window */ }
-  if (v === '0' || v === 'waking') return false;
-  if (v === BRAIN || (v === '1' && BRAIN === 'brain-2')) return true;
-  if (navigator.connection?.saveData) return false;
-  if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2) return false;
-  return true;
-})();
-addEventListener('pagehide', () => { if (wise && brain.state === 'waking') minds(BRAIN); });
-const showBrain = (s, waking = brain.state === 'waking') => {
-  inside.brain(brain.state === 'on', s);
-  brainS.textContent = s ?? (brain.state === 'on' ? 'Turn it off' : `Turn it on (${SIZE} download)`);
-  brainB.setAttribute('aria-pressed', brain.state === 'on');
-  const openB = $('brain-open');
-  openB.classList.toggle('awake', brain.state === 'on');
-  openB.classList.toggle('waking', waking);
-  openB.setAttribute('aria-label', brain.state === 'on' ? 'Theo’s brain (on)' : waking ? 'Theo’s brain (waking up)' : 'Theo’s brain');
-};
-async function wakeBrain() {
-  showBrain('Looking for it…', true); minds('waking'); const ok = await brain.wake((k) => { brainB.style.setProperty('--p', `${Math.round(k * 100)}%`); showBrain(k < 1 ? `Growing a brain… ${Math.round(k * 100)}%` : 'Waking up…', true); }); brainB.style.removeProperty('--p'); showBrain(ok ? null : 'No brain today. Try again?', false);
-  ideaB.hidden = !ok; if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
-  wise = ok; minds(ok ? BRAIN : '0');
-}
-brainB.addEventListener('click', () => { if (brain.state === 'waking') return; if (brain.state === 'on') { brain.sleep(); ideaB.hidden = true; panels.close('idea-pop'); showBrain(); wise = false; minds('0'); } else wakeBrain(); });
+// His thoughts are small and come right after the room. He used to run a 145 MB brain here: give that room back.
+async function wakeBrain() { const ok = await brain.wake(); $('idea').hidden = !ok; inside.brain(ok); }
+try { localStorage.removeItem('theo-brain'); caches?.delete('theo-brain-v1').catch(() => {}); } catch { /* private window */ }
 $('forget-memory').addEventListener('click', () => { hear(); memory.forget(); note('Learned preferences cleared. Photos and discoveries kept.'); panels.close('brain-pop'); });
 // Ask him for an idea, and his plan turns up on a scrap of paper, crossed off as he goes.
 const ideaB = $('idea'), scrap = $('scrap'), planL = $('plan'); let planT = 0, shownPlan = null;
@@ -603,7 +581,8 @@ async function haveIdea({ mode, focus } = {}) {
   } else {
     ideaB.disabled = true; put(ideaB, 'Hmm…');
     const opts = mode === 'dream' ? { ...can(), title: dream.lesson } : focus ? { ...can(), focus } : can();
-    plan = await brain.scheme(now_(), opts, true);
+    await new Promise((r) => { setTimeout(r, 700); }); // he likes to be seen thinking about it
+    plan = brain.scheme(now_(), opts, true);
     ideaB.disabled = false; put(ideaB, 'Idea');
     if (!plan) { say('no. nothing. it’s empty in here.'); return; }
     if (mode === 'dream') { plan.lesson = true; plan.title = dream.lesson; note(`Practicing: ${dream.it.goal}`); }
@@ -618,7 +597,7 @@ $('idea-dream').addEventListener('click', () => haveIdea({ mode: 'dream' }));
 $('idea-liked').addEventListener('click', () => haveIdea({ mode: 'liked' }));
 for (const b of document.querySelectorAll('#idea-topics [data-topic]')) b.addEventListener('click', () => haveIdea({ focus: b.dataset.topic }));
 weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.start();
-showBrain(); if (wise && !window.__byHand) setTimeout(() => { if (brain.state === 'off') wakeBrain(); }, 400);
+if (!window.__byHand) wakeBrain();
 let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { stopLoop(); gone = performance.now(); saveNeeds(); sound.hush(true, music.on && !quiet); } else { sound.hush(false, music.on && !quiet); last = performance.now(); reconcileFocus(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox && mind.name !== 'breaktime') mind.do('back'); scheduleFrame(); } });
 
 // Only the cardinal is a target for Theo's existing bird reactions.
@@ -634,7 +613,7 @@ function moths(dt, t) {
 }
 
 // ---- every frame
-let t = 0, saveT = 10, last = performance.now(), slow = 0, frames = 0, goodFrames = 0, recoverFrames = 480, skip = false, skipped = false;
+let t = 0, saveT = 10, last = performance.now(), slow = 0, frames = 0, goodFrames = 0, recoverFrames = 480, skip = false, skipped = false, calm = false;
 const head = V();
 function tick(dt) {
   t += dt; env.idle += dt;
@@ -681,7 +660,9 @@ function tick(dt) {
   inside.now({ mood: mind.mood, time: hours(), doing: mind.name, needs, dream }); if ((saveT -= dt) < 0) { saveT = 10; saveNeeds(); if (dream.wake(today())) { brain.dream = dream.it.goal; hats.wear(dream.wear); syncDreamNote(); syncHatUi(); inside.refreshDream?.(); } }
   head.copy(cat.head).project(cam); sound.place(head.x, camDist); sound.ambient(env.purr, L.night); if (!mind.inBox || !box.held) env.rode = env.rode && mind.inBox;
 }
-const draw = () => post.render(scene, cam);
+// His shadow is drawn afresh every other frame. Nobody can tell, and it is a big part of the work.
+let drawn = 0; gl.shadowMap.autoUpdate = false;
+const draw = () => { if (window.__byHand || calm || drawn++ % 2 === 0) gl.shadowMap.needsUpdate = true; post.render(scene, cam); };
 // A phone short of memory takes the graphics away. Better to say so than to leave a frozen cat.
 let lost = false, bad = 0, rafId = 0;
 function stopLoop() { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } }
@@ -704,8 +685,9 @@ function frame(now) {
   const raw = (now - last) / 1000;
   // Sixty frames a second is plenty for a cat. A faster screen would only cost battery.
   if (raw < (soft ? 0.065 : 0.0105)) { scheduleFrame(); return; }
-  // Asleep or idle and nobody near: half the frames, half the battery.
-  const paced = ((mind.asleep && mind.engaged < 0.05) || env.idle > 75) && !P.down && !string.on && !vacuum.out && !shelf.held && !shelf.opening;
+  // Asleep, or nobody has touched anything for a bit: half the frames, half the battery.
+  const paced = ((mind.asleep && mind.engaged < 0.05) || env.idle > 12 && !cat.run) && !P.down && !string.on && !vacuum.out && !shelf.held && !shelf.opening;
+  calm = paced;
   if (paced && (skip = !skip)) { skipped = true; scheduleFrame(); return; }
   const wasSkipped = skipped; skipped = false;
   last = now; try { if (needSize) { needSize = false; size(); } tick(clamp(raw, 0.001, 0.05)); draw(); bad = 0; } catch (e) { if (!bad++) console.error(e); if (bad > 60) { faint(); return; } scheduleFrame(); return; }

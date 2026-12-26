@@ -15,4 +15,4 @@ cat theo.gguf.0.bin theo.gguf.1.bin theo.gguf.2.bin theo.gguf.3.bin > theo.gguf
 sha256 of the whole file:
 07ad248307871fa783c6e1f221307a118ddb5db994bd229f6d77d172743b6385
 
-In the page it is run by wllama (https://github.com/ngxson/wllama), MIT license.
+The page does not run it: harvest.mjs asks it for thoughts ahead of time.

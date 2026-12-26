@@ -1,4 +1,4 @@
-"""Train, pick the best pass, pack brain-3, update brain-file.js, and benchmark.
+"""Train, pick the best pass, pack brain-3, and benchmark.
 
 usage:
   python assets/theo/ship.py [--base HuggingFaceTB/SmolLM2-135M-Instruct] [--passes 3] [--quant Q8_0] [--ref path.gguf]
@@ -74,11 +74,11 @@ def resolve_ref_gguf(tmp_dir, ref_arg):
     if ref_arg:
         return Path(ref_arg).resolve(), None
     candidates = sorted(
-        (d for d in (REPO / 'public/theo').glob('brain-*') if d.is_dir() and list(d.glob('theo.gguf.*.bin'))),
+        (d for d in (REPO / 'assets/theo').glob('brain-*') if d.is_dir() and list(d.glob('theo.gguf.*.bin'))),
         key=lambda d: int(d.name.split('-')[-1]) if d.name.split('-')[-1].isdigit() else 0,
     )
     if not candidates:
-        raise SystemExit('Could not find public/theo/brain-*/theo.gguf.*.bin. Pass --ref <path.gguf>.')
+        raise SystemExit('Could not find assets/theo/brain-*/theo.gguf.*.bin. Pass --ref <path.gguf>.')
     src = candidates[-1]
     parts = sorted(src.glob('theo.gguf.*.bin'), key=lambda p: int(p.name.split('.')[-2]))
     ref = tmp_dir / 'ref.gguf'
@@ -167,30 +167,6 @@ def benchmark(best_dir, happened):
         print(f'  sample [idea]: {s}')
 
 
-def update_brain_file(size_mb, part_count, total_bytes):
-    path = REPO / 'src/scripts/theo/brain-file.js'
-    text = path.read_text()
-    word = NUM_WORDS.get(part_count, str(part_count))
-    idxs = ', '.join(str(i) for i in range(part_count))
-    text = re.sub(
-        r'public/theo/brain-\d+, one \d+ MB file cut into [a-z0-9]+ parts',
-        f'public/theo/{TARGET_BRAIN}, one {size_mb} MB file cut into {word} parts',
-        text,
-    )
-    text = re.sub(
-        r"export const BRAIN = 'brain-\d+', SIZE = '\d+ MB';",
-        f"export const BRAIN = '{TARGET_BRAIN}', SIZE = '{size_mb} MB';",
-        text,
-    )
-    text = re.sub(
-        r'PARTS = \[[^\]]+\]\.map\(\(i\) => `/theo/\$\{BRAIN\}/theo\.gguf\.\$\{i\}\.bin`\), BYTES = \d+;',
-        f'PARTS = [{idxs}].map((i) => `/theo/${{BRAIN}}/theo.gguf.${{i}}.bin`), BYTES = {total_bytes};',
-        text,
-    )
-    path.write_text(text)
-    print(f'Updated {path.relative_to(REPO)} -> {TARGET_BRAIN}, {size_mb} MB, {part_count} parts, {total_bytes} bytes', flush=True)
-
-
 def write_notice(out_dir, total_lines, total_plans, quant, part_names, sha256_hex):
     n = len(part_names)
     word = NUM_WORDS.get(n, str(n))
@@ -210,7 +186,7 @@ def write_notice(out_dir, total_lines, total_plans, quant, part_names, sha256_he
         f"{join_cmd}\n\n"
         "sha256 of the whole file:\n"
         f"{sha256_hex}\n\n"
-        "In the page it is run by wllama (https://github.com/ngxson/wllama), MIT license.\n"
+        "The page does not run it: harvest.mjs asks it for thoughts ahead of time.\n"
     )
     (out_dir / 'NOTICE.txt').write_text(text)
 
@@ -264,7 +240,7 @@ def main():
             mark = '  <-- winner' if label == best_label else ''
             print(f'  {label}: test loss {scores.get(label, float("nan")):.4f}{mark}')
 
-        dest = REPO / 'public/theo' / TARGET_BRAIN
+        dest = REPO / 'assets/theo' / TARGET_BRAIN
         if dest.exists():
             shutil.rmtree(dest)
         dest.mkdir(parents=True, exist_ok=True)
@@ -287,16 +263,15 @@ def main():
             (dest / 'LICENSE.txt').write_bytes(lic_bytes)
         total_lines, total_plans = lesson_counts()
         write_notice(dest, total_lines, total_plans, args.quant, [p.name for p in parts], sha256_hex)
-        update_brain_file(size_mb, len(parts), total_bytes)
 
-        old_dir = REPO / 'public/theo/brain-2'
+        old_dir = REPO / 'assets/theo/brain-2'
         if old_dir.exists():
             shutil.rmtree(old_dir)
-            print('Removed public/theo/brain-2/', flush=True)
+            print('Removed assets/theo/brain-2/', flush=True)
 
         benchmark(str(best_dir), happened)
         print(f'\nDone in {round((time.time() - t0) / 60, 1)} min. Total {total_bytes} bytes ({size_mb} MB) in {len(parts)} parts. sha256: {sha256_hex}')
-        print('Next: update docs/theo.md with the numbers above, run npm run verify, and commit/push.')
+        print('Next: run harvest.mjs and keep.mjs so the page gets the new thoughts, update docs/theo.md with the numbers above, run npm run verify, and commit/push.')
 
 
 if __name__ == '__main__':

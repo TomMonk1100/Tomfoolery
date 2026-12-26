@@ -1,10 +1,10 @@
 /**
- * What goes through Theo's head when his little brain (brain.js) is off, still
- * loading, or slower than the moment. Written by hand.
+ * Lines written for Theo by hand. They are mixed in with the ones his own brain
+ * thought up (brain.js), and stand in for them until those have loaded.
  */
 import { pick } from './util.js';
 
-const LINES = {
+export const LINES = {
   hello: ['oh. it’s you.', 'you’re late.', 'finally. staff.'],
   pet: ['yes. there.', 'a little to the left.', 'you may continue.', 'I’m not purring. that’s the fridge.'],
   more: ['did I say stop?', 'excuse me. the hand.', 'we weren’t finished.'],

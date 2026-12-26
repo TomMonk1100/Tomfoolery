@@ -1,211 +1,70 @@
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
-let answer = '', slow = 0, asked = 0, lastOpts: any = null, tokenLogprobs = [-0.5];
-vi.mock('./brain-file.js', () => ({
-  WASM: '', COMPAT: '', fetchBrain: async () => new Blob([]),
-  Wllama: class {
-    setCompat() {} async loadModel() {} async exit() {}
-    async createCompletion(opts: any) {
-      asked++; lastOpts = opts; const text = answer, lps = [...tokenLogprobs];
-      await new Promise((r) => { setTimeout(r, slow); });
-      if (opts?.stream === false) {
-        return { choices: [{ text, finish_reason: 'stop', logprobs: { token_logprobs: lps } }] };
-      }
-      return (async function* () {
-        yield { choices: [{ text, finish_reason: 'stop', logprobs: { content: [{ token: text, logprob: lps[0], top_logprobs: [] }] } }] };
-      })();
-    }
-  },
-}));
-const { makeBrain } = await import('./brain.js'), now = { time: 'night', mood: 'smug' }, later = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
+const kept = new Map<string, string>();
+vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } });
+const { HAPPENED, makeBrain } = await import('./brain.js');
 const { around, parse } = await import('./theo-plan.js');
 const { makeTaste } = await import('./taste.js');
+const { DREAMS } = await import('./dreams.js');
+const { NEEDS } = await import('./needs.js');
+const { default: book } = await import('./thoughts.json') as any;
 
-it('keeps a thought that came too late and says it the next time', async () => {
-  const heard: any[] = [], brain = makeBrain({ tell: (what: string, about: any) => { heard.push([what, about]); } } as any); await brain.wake(() => {});
-  answer = 'I meant to do that.'; slow = 40; expect(await brain.think('pet', now, 5)).toBe(null); await later(80);
-  expect(await brain.think('pet', now, 5)).toBe('I meant to do that.'); expect(asked).toBe(1);
-  // Now that he has said it, he won't say it again.
-  slow = 0; expect(await brain.think('pet', now, 60)).toBe(null); expect(heard.filter(([w]) => w === 'judge').at(-1)[1].why).toBe('he has said it already');
+const now = { time: 'night', mood: 'smug', body: [], fit: null, lesson: null } as any, room = around({ box: true, bird: true, yarn: true, crumb: true });
+const small = { say: { pet: [['first', 0, 4], ['second', 1, 0], ['after the mug', 1, 0, 'mugAfter']] }, want: [['nap', 'my eyes are heavy', 0, 4], ['mug', 'it is too far from the floor', 0, 4]], idea: [['a walk', 'walk to rug; sit', 0, 4], ['a chase', 'run to plant; hop', 0, 4], ['a box thing', 'hide behind box; sit', 0, 4]], lesson: { 'flying lesson': ['jump on chair; hop'] }, name: { mug: ['Barnaby'] }, rare: ['the moon owes me money.'], taught: { say: { pet: [['only when clingy', 'clingy']] }, want: [['loaf', 'be bread', 'smug']], idea: [['a sit', 'sit; loaf']] } };
+async function awake(b: any = small, more: any = {}) { const heard: any[] = [], brain: any = makeBrain({ fetchBook: async () => b, tell: (w: string, a: any) => heard.push([w, a]), ...more } as any); await brain.wake(); return { brain, heard }; }
+beforeEach(() => { kept.clear(); vi.restoreAllMocks(); });
+
+it('has nothing to say until his thoughts have loaded, and carries on if they never do', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const brain: any = makeBrain({ fetchBook: async () => { throw new Error('offline'); } } as any);
+  expect(brain.think('pet', now)).toBeNull(); expect(await brain.wake()).toBe(false); expect(brain.think('pet', now)).toBeNull(); brain.ponder(now, room); expect(brain.takeWish()).toBeNull();
 });
 
-it('says so when he wants nothing he can name', async () => {
-  const heard: any[] = [], brain = makeBrain({ tell: (what: string, about: any) => { heard.push([what, about]); } } as any); await brain.wake(() => {});
-  vi.spyOn(Math, 'random').mockReturnValue(0.99); answer = 'hm'; await brain.ponder(now, {}); vi.restoreAllMocks(); expect(heard.at(-1)[1].why).toMatch(/settle/);
+it('does not say the same thing twice until it has said everything, even on the next visit', async () => {
+  const { brain } = await awake({ ...small, rare: [] }), lines = new Set<string>(); for (let i = 0; i < 4; i++) lines.add(brain.think('pet', now).text); expect(lines.size).toBe(4); expect(brain.think('pet', { ...now, mood: 'clingy' })).not.toBeNull(); lines.clear(); kept.clear();
+  const again = (await awake({ ...small, rare: [] })).brain; for (let i = 0; i < 7; i++) lines.add(again.think('pet', now).text); expect(lines.size).toBe(7); // three of his, four by hand
+  expect(lines).not.toContain('only when clingy'); const third = (await awake({ ...small, rare: [] })).brain; expect(third.think('pet', { ...now, mood: 'clingy' }).text).toBeTruthy();
+  expect(again.think('pet', now)).not.toBeNull();
 });
 
-it('uses non-streaming completion when observing is false and still checks sureness', async () => {
-  slow = 0;
-  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (what: string, about: any) => { heard.push([what, about]); } } as any);
-  await brain.wake(() => {});
-
-  answer = 'maybe a snack.'; tokenLogprobs = [-2.5];
-  expect(await brain.think('pet', now, 500)).toBe(null);
-  expect(lastOpts.stream).toBe(false);
-  expect(lastOpts.logprobs).toBe(1);
-  expect(heard.filter(([w]) => w === 'word')).toHaveLength(0);
-  expect(heard.filter(([w]) => w === 'judge').at(-1)[1].why).toBe('he wasn’t sure enough of it');
-
-  answer = 'very good pets.'; tokenLogprobs = [-0.4, -0.6];
-  expect(await brain.think('pet', now, 500)).toBe('very good pets.');
-  expect(lastOpts.stream).toBe(false);
-  expect(lastOpts.logprobs).toBe(1);
-  expect(heard.filter(([w]) => w === 'word')).toHaveLength(0);
-  expect(heard.filter(([w]) => w === 'judge').at(-1)[1].why).toBe('');
+it('leans towards the mood he is in and what has just happened, and still surprises', async () => {
+  const n: Record<string, number> = {};
+  for (let i = 0; i < 1500; i++) { kept.clear(); const { brain } = await awake({ ...small, rare: [] }); brain.remember('mugAfter'); const s = brain.think('pet', now).text; n[s] = (n[s] ?? 0) + 1; }
+  expect(n.first).toBeGreaterThan(n.second * 2); expect(n['after the mug']).toBeGreaterThan(n.second * 2); expect(n.second).toBeGreaterThan(10);
 });
 
-it('uses streaming completion with logprobs: 4 and emits word events when observing is true', async () => {
-  slow = 0; tokenLogprobs = [-0.5];
-  const heard: any[] = [], brain = makeBrain({ observing: () => true, tell: (what: string, about: any) => { heard.push([what, about]); } } as any);
-  await brain.wake(() => {});
-
-  answer = 'purring nicely.';
-  expect(await brain.think('pet', now, 500)).toBe('purring nicely.');
-  expect(lastOpts.stream).toBe(true);
-  expect(lastOpts.logprobs).toBe(4);
-  expect(heard.filter(([w]) => w === 'word').length).toBeGreaterThan(0);
+it('can talk himself into something', async () => {
+  const { brain } = await awake({ ...small, say: { pet: [['I need a nap.', 0, 4]] }, rare: [] }); let wish: any = null;
+  for (let i = 0; i < 200 && !wish?.led; i++) { brain.think('pet', now); wish = brain.takeWish(); } expect(wish).toMatchObject({ led: expect.any(String) });
 });
 
-it('doubt() accepts Crumb as a known name and rejects unknown proper nouns', async () => {
-  slow = 0; tokenLogprobs = [-0.5];
-  const heard: any[] = [], brain = makeBrain({ tell: (what: string, about: any) => { heard.push([what, about]); } } as any);
-  await brain.wake(() => {});
-
-  answer = 'Steve is very loud.';
-  expect(await brain.think('vacuum', now, 500)).toBe(null);
-  expect(heard.filter(([w]) => w === 'judge').at(-1)[1].why).toBe('he named somebody who isn’t here');
-
-  answer = 'Crumb is very loud.';
-  expect(await brain.think('vacuum', now, 500)).toBe('Crumb is very loud.');
-  expect(heard.filter(([w]) => w === 'judge').at(-1)[1].why).toBe('');
+it('wants only what helps when his body is short of something', async () => {
+  vi.spyOn(Math, 'random').mockReturnValue(0.99); const { brain } = await awake(); brain.ponder({ ...now, fit: ['nap'] }, room); expect(brain.takeWish()).toMatchObject({ act: 'nap', why: 'my eyes are heavy' });
 });
 
-it('top() places named items before before: so back-to-back thoughts share a stable prompt prefix', async () => {
-  slow = 0; tokenLogprobs = [-0.5];
-  const brain = makeBrain({ observing: () => false } as any);
-  await brain.wake(() => {});
-
-  answer = 'Barnaby';
-  expect(await brain.name('mug')).toContain('Barnaby');
-
-  brain.remember('hello');
-  answer = 'that mug looks shaky.';
-  await brain.think('pet', now, 500);
-  const firstPrompt: string = lastOpts.prompt;
-  expect(firstPrompt).toContain('the coffee mug is Barnaby.');
-  expect(firstPrompt).toContain('before:');
-  expect(firstPrompt.indexOf('the coffee mug is Barnaby')).toBeLessThan(firstPrompt.indexOf('before:'));
-
-  brain.remember('sun');
-  answer = 'time for a nice wash.';
-  await brain.think('wash', now, 500);
-  const secondPrompt: string = lastOpts.prompt;
-  const prefixEnd = 'the coffee mug is Barnaby.';
-  const idx1 = firstPrompt.indexOf(prefixEnd) + prefixEnd.length;
-  const idx2 = secondPrompt.indexOf(prefixEnd) + prefixEnd.length;
-  expect(firstPrompt.slice(0, idx1)).toBe(secondPrompt.slice(0, idx2));
-});
-
-it('scheme() includes can.focus constraint in limit', async () => {
-  slow = 0; tokenLogprobs = [-0.5];
-  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (what: string, about: any) => { heard.push([what, about]); } } as any);
-  await brain.wake(() => {});
-
-  const can = { ...around({ box: true, yarn: true, crumb: true }), focus: 'crumb', feels: 'tired' };
-  answer = 'riding the round horse | walk to crumb; jump on crumb';
-  const res = await brain.scheme(now, can, false);
-  expect(res).not.toBeNull();
-  expect(res!.idea).toBe('riding the round horse');
-  const askEvent = heard.filter(([w]) => w === 'ask').at(-1)[1];
-  expect(askEvent.limit).toContain('It has to involve the crumb.');
-  expect(askEvent.limit).toContain('He’s too tired to run or jump, so he can’t pick those.');
-});
-
-it('taste tracks likedCount and requires >2 likes for automatic encore unless manual is true', async () => {
-  const store = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => { store.set(k, v); },
-  });
-  try {
-    const can = around({ box: true, yarn: true, crumb: true });
-    const taste = makeTaste();
-    await taste.ready;
-    expect(taste.likedCount).toBe(0);
-    expect(taste.encore(can, false)).toBeNull();
-    expect(taste.encore(can, true)).toBeNull();
-
-    await taste.rate({ idea: 'first idea', beats: parse('walk to rug; sit', can), mood: 'smug', time: 'night' }, true);
-    expect(taste.likedCount).toBe(1);
-    expect(taste.encore(can, false)).toBeNull();
-    expect(taste.encore(can, true)?.idea).toBe('first idea');
-
-    await taste.rate({ idea: 'bad idea', beats: parse('walk to rug; loaf', can), mood: 'smug', time: 'night' }, false);
-    expect(taste.likedCount).toBe(1);
-    expect(taste.dull('bad idea')).toBe(true);
-    expect(taste.encore(can, false)).toBeNull();
-
-    await taste.rate({ idea: 'second idea', beats: parse('walk to chair; sit', can), mood: 'smug', time: 'night' }, true);
-    expect(taste.likedCount).toBe(2);
-    expect(taste.encore(can, false)).toBeNull();
-    expect(taste.encore(can, true)).not.toBeNull();
-
-    await taste.rate({ idea: 'third idea', beats: parse('walk to corner; loaf', can), mood: 'smug', time: 'night' }, true);
-    expect(taste.likedCount).toBe(3);
-    const auto = taste.encore(can, false);
-    expect(auto).not.toBeNull();
-    expect(auto!.rated).toBe(true);
-    expect(auto!.beats.length).toBeGreaterThan(1);
-  } finally {
-    vi.unstubAllGlobals();
+it('has only ideas the room and his legs allow', async () => {
+  for (let i = 0; i < 40; i++) {
+    const { brain } = await awake(); expect(brain.scheme(now, { ...around({ box: false, crumb: true }), feels: 'tired' }).idea).toMatch(/a walk|a sit/); expect(brain.scheme(now, { ...room, focus: 'box' }, true).idea).toBe('a box thing');
   }
+  const { brain } = await awake(small, { dull: (s: string) => s !== 'a chase' }); expect(brain.scheme(now, room).idea).toBe('a chase'); expect(brain.scheme(now, { ...room, title: 'flying lesson 3' })).toMatchObject({ idea: 'flying lesson 3', beats: [{ on: 'chair' }, {}] });
 });
 
-it('rejects stale ponder() reply after brain.invalidate()', async () => {
-  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (w: string, a: any) => heard.push([w, a]) } as any);
-  await brain.wake(() => {});
-  vi.spyOn(Math, 'random').mockReturnValue(0.99);
-  answer = 'nap. time for a quiet nap.'; slow = 40; tokenLogprobs = [-0.4];
-  const p = brain.ponder(now, {});
-  brain.invalidate();
-  await p;
-  vi.restoreAllMocks();
-  slow = 0;
-  expect(brain.takeWish()).toBeNull();
-  expect(heard.filter(([w]) => w === 'judge').at(-1)?.[1].why).toBe('the moment passed');
+it('forgets what he was about to do when something comes up', async () => { const { brain } = await awake(); brain.holdWish({ act: 'nap' }); brain.invalidate(); expect(brain.takeWish()).toBeNull(); });
+
+it('names a thing once and calls it that', async () => {
+  const { brain } = await awake({ ...small, say: { mugAfter: [['the mug fell.', 0, 4]] }, rare: [] }); expect(brain.name('mug')).toContain('Barnaby'); expect(brain.name('mug')).toBeNull(); expect(brain.happened('mugAfter')).toContain('Barnaby');
 });
 
-it('rejects stale scheme() reply after brain.invalidate()', async () => {
-  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (w: string, a: any) => heard.push([w, a]) } as any);
-  await brain.wake(() => {});
-  const can = around({ box: true, yarn: true, crumb: true });
-  answer = 'late plan | walk to rug; sit'; slow = 40; tokenLogprobs = [-0.4];
-  const p = brain.scheme(now, can);
-  brain.invalidate();
-  const res = await p;
-  slow = 0;
-  expect(res).toBeNull();
-  expect(heard.filter(([w]) => w === 'judge').at(-1)?.[1].why).toBe('the moment passed');
+it('has a book with enough in it for everything that can happen', () => {
+  for (const kind of Object.keys(HAPPENED)) expect(book.say[kind]?.length, kind).toBeGreaterThan(11);
+  for (const { ways } of Object.values(NEEDS) as any[]) for (const act of ways.filter((w: string) => w !== 'itch')) expect(book.want.some(([a]: string[]) => a === act), act).toBe(true);
+  for (const [, plan] of [...book.idea, ...book.taught.idea]) expect(parse(plan, room), plan).not.toBeNull();
+  for (const d of Object.values(DREAMS) as any[]) { expect(book.lesson[d.lesson]?.length, d.lesson).toBeGreaterThan(7); for (const plan of book.lesson[d.lesson]) expect(parse(plan, room), plan).not.toBeNull(); }
+  for (const thing of ['mug', 'box', 'bird', 'glow']) expect(book.name[thing].length + book.taught.name[thing].length).toBeGreaterThan(15);
 });
 
-it('rejects infeasible ponder() act when can.acts excludes it', async () => {
-  const heard: any[] = [], brain = makeBrain({ observing: () => false, tell: (w: string, a: any) => heard.push([w, a]) } as any);
-  await brain.wake(() => {});
-  vi.spyOn(Math, 'random').mockReturnValue(0.99);
-  answer = 'mug. going to shove that mug.'; slow = 0; tokenLogprobs = [-0.4];
-  await brain.ponder(now, { acts: ['sit', 'loaf', 'nap'] });
-  vi.restoreAllMocks();
-  expect(brain.takeWish()).toBeNull();
-  expect(heard.filter(([w]) => w === 'judge').at(-1)?.[1].why).toBe('not possible right now');
-});
-
-it('keeps an idea you asked for, even if you pet him while he thinks', async () => {
-  const brain = makeBrain({ observing: () => false } as any);
-  await brain.wake(() => {});
-  answer = 'late plan | walk to rug; sit'; slow = 40; tokenLogprobs = [-0.4];
-  const p = brain.scheme(now, around({ box: true, yarn: true, crumb: true }), true);
-  brain.invalidate();
-  const res = await p;
-  slow = 0;
-  expect(res?.beats.length).toBe(2);
+it('remembers ideas marked good and bad', async () => {
+  const taste = makeTaste(); await taste.ready; const rate = (idea: string, yes: boolean) => taste.rate({ idea, beats: parse('walk to rug; sit', room), mood: 'smug', time: 'night' } as any, yes);
+  await rate('first', true); await rate('bad idea', false); expect(taste.dull('bad idea')).toBe(true); expect(taste.encore(room, false)).toBeNull(); expect(taste.encore(room, true)?.idea).toBe('first');
+  await rate('second', true); await rate('third', true); expect(taste.encore(room, false)?.rated).toBe(true);
 });

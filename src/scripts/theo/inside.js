@@ -1,9 +1,8 @@
 /**
  * Inside his head. Three pages: what he is thinking and what comes of it, what
  * he needs, and what he secretly wants to be. The first one follows a thought
- * all the way: the words he is given, each word he picks, whether it was kept,
- * and then what he says and does. It is what the model really did, only slowed
- * down enough to read. What he says and does is shown the moment it happens.
+ * all the way: what was going on, which of his saved thoughts it brought up and
+ * why that one, and then what he says and does.
  */
 import { DREAMS } from './dreams.js';
 import { NEEDS, URGENT } from './needs.js';
@@ -21,48 +20,33 @@ const JOB = { say: 'Something to say', want: 'What to do next', idea: 'Making up
 const HAT_NAMES = { fly: 'Propeller cap', chef: 'Chef hat', trainer: 'Trainer cap', moon: 'Space helmet', pioneer: 'Tie & book bag', star: 'Star shades', king: 'Crown', cowboy: 'Cowboy hat' };
 const KEEP = 24;
 
-export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDream = () => {}, onWearHat = () => {}, onTrick = () => {} }) {
-  const panel = $('inside'), next = $('next'), line = $('words'), told = $('told'), fate = $('fate'), job = $('job'), log = $('earlier'), button = $('mind'), open = () => !panel.hidden;
-  const queue = [], early = new Map(); let busy = false, card = null, chosen = null, doing = '', pendingDeed = null, pendingState = null, thinks = false, wait = 0;
+export function makeInside({ taste, opened = () => {}, onNextDream = () => {}, onWearHat = () => {}, onTrick = () => {} }) {
+  const panel = $('inside'), next = $('next'), line = $('words'), fate = $('fate'), job = $('job'), log = $('earlier'), button = $('mind'), open = () => !panel.hidden;
+  let card = null, chosen = null, doing = '', pendingDeed = null, pendingState = null, thinks = false, wait = 0;
 
   // ---- 1. he thinks
   function bars(list) { return list.map(([name, p, picked]) => { const li = el('li', picked ? 'picked' : ''); li.append(el('b', '', name), el('i'), el('span', '', pct(p))); li.children[1].style.setProperty('--p', p); return li; }); }
-  // The model ends a thought with a new line or a stop mark. Both just mean he is finished.
-  const over = (t) => t === '' || t.includes('\n') || t.startsWith('<|'), shown = (t) => (over(t) ? '(stop here)' : t.trim() || '(space)');
-  function choices(w) {
-    const seen = new Map([[shown(w.text), [w.p, true]]]); for (const [t, p] of w.also) if (!seen.has(shown(t))) seen.set(shown(t), [p, false]);
-    next.replaceChildren(...bars([...seen].slice(0, 3).map(([n, [p, on]]) => [n, p, on]).sort((x, y) => y[1] - x[1])));
-  }
   /** One line in the list of earlier thoughts, and what became of it. */
   function file(text, kind, end) { const li = el('li'); li.append(el('q', kind === 'say' ? '' : 'does', text), el('span', '', end)); log.prepend(li); while (log.children.length > KEEP) log.lastChild.remove(); return li; }
   /** Whatever he was going to do with that thought, he just did. */
-  function used(text, end) { const k = plain(text), li = [...log.children].find((x) => plain(x.dataset.says ?? '') === k); if (li) li.lastChild.textContent = end; else { early.set(k, end); if (early.size > 40) early.delete(early.keys().next().value); } if (card?.says && plain(card.says) === k) fate.textContent = end; }
-
-  const SHOW = {
-    ask({ id, kind, prompt, limit }) {
-      card = { id, kind, part: kind === 'want' ? 'do' : 'say', text: '' }; job.textContent = JOB[kind] ?? ''; line.replaceChildren(); fate.className = ''; fate.textContent = 'Thinking…';
-      told.textContent = `“${prompt.trim().replace(/\n/g, ' ')}”`; $('limit').textContent = limit ?? ''; $('limit').hidden = !limit;
-    },
-    word(w) {
-      if (card?.id !== w.id) return; choices(w); if (over(w.text)) return; card.text += w.text;
-      // An idea is a title, a bar, and then moves. A want is a move, a full stop, and then why.
-      if (card.kind === 'idea' && w.text.includes('|')) { card.part = 'do'; line.append(el('br')); return; }
-      const s = el('span', card.part, w.text); s.onclick = () => choices(w); line.append(s);
-      if (card.kind === 'idea' && card.part === 'do' && w.text.includes(';')) line.append(el('br')); if (card.kind === 'want' && card.part === 'do' && w.text.includes('.')) { card.part = 'say'; line.append(el('br')); }
-    },
-    judge({ id, why }) {
-      if (card?.id !== id) return; const [a, b] = card.kind === 'idea' ? card.text.split('|') : card.kind === 'want' ? [card.text.slice(card.text.indexOf('.') + 1), card.text.split('.')[0]] : [card.text]; card.says = (a ?? '').trim();
-      const good = { say: 'Kept, to say when the moment comes.', want: `Kept. Next he’d like to be ${DOING[b?.trim()] ?? 'doing that'}.`, idea: 'Kept. He’ll act this out next.', name: 'Kept. That’s its name now.' }[card.kind];
-      fate.className = why ? 'out' : 'in'; fate.textContent = why ? `Thrown out: ${why}.` : good; if (!card.says) return; if (why) { file(card.says, card.kind, `Thrown out: ${why}`); return; }
-      // The panel runs a little behind him, so he may have used it already.
-      const k = plain(card.says), end = early.get(k); early.delete(k); if (end) fate.textContent = end; file(card.says, card.kind, end ?? 'Kept, not used yet').dataset.says = card.says;
-    },
-  };
+  function used(text, end) { const k = plain(text), li = [...log.children].find((x) => plain(x.dataset.says ?? '') === k); if (li) li.lastChild.textContent = end; if (card && plain(card.text) === k) fate.textContent = end; }
+  const list = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
+  /** A thought, and how it came up. */
+  function thought(c) {
+    card = c; job.textContent = JOB[c.kind] ?? ''; line.replaceChildren();
+    if (c.kind === 'want') line.append(el('span', 'do', `${cap(DOING[c.act] ?? c.act)}.`), el('br'));
+    line.append(el('span', 'say', c.text)); if (c.kind === 'idea') for (const beat of c.plan.split(/;\s*/)) line.append(el('br'), el('span', 'do', tidy(beat)));
+    fate.className = 'in'; fate.textContent = { say: 'He said it out loud.', want: 'That’s what he’d like to do next.', idea: 'He’ll act this out next.', name: 'That’s its name now.' }[c.kind];
+    $('scene').textContent = c.scene; $('limit').textContent = c.limit ?? ''; $('limit').hidden = !c.limit;
+    $('from').textContent = c.odd ? 'Nowhere. Once in a while something comes out that has nothing to do with anything.' : `${c.many === 1 ? 'Only this one fitted.' : `One of ${c.many} that fitted, picked by luck.`} ${!c.own ? 'It was written for him.' : c.because.length ? `This one was likelier, because when he first thought it, ${list(c.because)}.` : c.kind === 'name' || c.lesson ? '' : 'He first thought it in another mood, so it was a long shot.'}`.trim();
+    $('nearly').hidden = !(c.odds.length > 1); next.replaceChildren(...c.odds.slice(1).map(([t]) => el('li', '', t.replace(/'/g, '’'))));
+    file(c.text, c.kind, fate.textContent).dataset.says = c.text;
+  }
   // ---- 2. he says, and 3. he does, both straight away
   const NOW = {
-    said({ text, own, about }) { $('spoken').textContent = `“${text}”`; $('voice').textContent = `${own ? 'His own words' : 'A line written for him'}${about ? `, because ${about}` : ''}.${about && !own && thinks ? ' His own weren’t ready.' : ''}`; $('voice').className = own ? 'own' : ''; if (own) used(text, 'He said it out loud'); },
+    said({ text, own, about }) { $('spoken').textContent = `“${text}”`; $('voice').textContent = `${own ? 'His own words' : 'A line written for him'}${about ? `, because ${about}` : ''}.`; $('voice').className = own ? 'own' : ''; if (own) used(text, 'He said it out loud'); },
     choice(c) { chosen = c; $('steps').replaceChildren(); $('steps').beats = null; if (c.beats) NOW.step({ i: -1, beats: c.beats }); if (c.wish) used(c.wish, c.by === 'brain' ? 'He did it' : c.by === 'body' ? 'Put off, his body came first' : 'He never got to it'); },
-    forgot(text) { used(text, 'The moment never came'); },
+    thought,
     wish(w) { $('later').hidden = !w; if (w) $('later').textContent = w.beats ? `Next idea, if his body lets him: “${w.idea}${/[.!?…]$/.test(w.idea) ? '' : '.'}”` : `Next, if his body lets him: ${DOING[w.act] ?? w.act}.`; },
     step({ i, beats }) { const l = $('steps'); if (l.beats !== beats) { l.beats = beats; l.replaceChildren(...beats.map((b) => el('li', '', tidy(b.text)))); } [...l.children].forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'now' : ''; }); },
   };
@@ -71,12 +55,6 @@ export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDr
     $('deed').textContent = cap(DOING[d] ?? d); $('who').textContent = WHO[c.by] ?? ''; $('who').className = `who ${c.by}`; $('why').textContent = c.why ?? ''; $('moves').hidden = !steps; 
     $('odds').hidden = !c.odds; if (c.odds) $('odds-list').replaceChildren(...bars(c.odds.map(([k, p]) => [cap(DOING[k] ?? k), p, k === d])));
   }
-  function play() {
-    const e = queue.shift(); if (!e) { busy = false; return; } busy = true; SHOW[e[0]](e[1]);
-    // Long enough to read how it ended, unless he is already on to the next thing.
-    const rush = queue.length > 160; setTimeout(play, rush ? 6 : e[0] === 'word' ? (queue.length > 70 ? 30 : 60) : e[0] === 'judge' ? (queue.length > 70 ? 500 : 1500) : 250);
-  }
-
   // ---- his needs
   const row = Object.fromEntries(Object.entries(NEEDS).map(([k, n]) => { const li = el('li'); li.append(el('b', '', n.name), el('i'), el('span')); $('needs').append(li); return [k, li]; }));
   const feels = (v) => (v > URGENT ? 'Now' : v > 0.55 ? 'Soon' : v > 0.3 ? 'A bit' : 'Fine');
@@ -119,7 +97,7 @@ export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDr
   function show(yes) { panel.hidden = !yes; document.body.classList.toggle('looking', yes); button.setAttribute('aria-expanded', yes); button.firstElementChild.textContent = yes ? 'Stop looking' : LOOK(); if (yes) { opened(); wait = 0; if (pendingDeed) { const d = pendingDeed; pendingDeed = null; deed(d); } if (pendingState) vitals(pendingState.needs, pendingState.dream, pendingState.mood, pendingState.time); } }
   /** Closes it, if it is open, and says whether it was. */
   function shut() { if (!open()) return false; show(false); $('brain-open').focus(); return true; }
-  button.addEventListener('click', () => show(!open())); $('shut').addEventListener('click', shut); $('wake').addEventListener('click', wake);
+  button.addEventListener('click', () => show(!open())); $('shut').addEventListener('click', shut);
   $('next-dream').addEventListener('click', onNextDream); $('do-trick').addEventListener('click', onTrick);
   $('report').addEventListener('click', async (e) => {
     const b = e.currentTarget, n = taste.all.length; try { if (!n) throw new Error('none'); await navigator.clipboard.writeText(JSON.stringify(taste.all, null, 1)); b.textContent = `Copied ${n}`; } catch { b.textContent = n ? 'Couldn’t copy' : 'None yet'; } setTimeout(() => { b.textContent = 'Copy my ratings'; }, 2200);
@@ -129,10 +107,10 @@ export function makeInside({ taste, opened = () => {}, wake = () => {}, onNextDr
   return {
     shut,
     refreshDream() { $('dream-goal').dataset.key = ''; wait = 0; },
-    /** One step of his thinking, remembered even while nobody is looking, or something he just said or decided. */
-    tell(what, about) { if (NOW[what]) { NOW[what](about); return; } queue.push([what, about]); if (!open() && queue.length > 300) queue.splice(0, queue.findIndex((x, i) => i > 150 && x[0] === 'ask')); if (!busy) play(); },
-    /** Whether there is any thinking to look at, on top of the rest of him. */
-    brain(on, note) { thinks = on; panel.classList.toggle('thinks', on); $('wake').textContent = note ?? 'Turn his brain on'; if (!on) { queue.length = 0; early.clear(); NOW.wish(null); } if (!open()) button.firstElementChild.textContent = LOOK(); },
+    /** Something he just thought, said or decided. */
+    tell(what, about) { NOW[what]?.(about); },
+    /** Whether his thoughts have loaded. */
+    brain(on) { thinks = on; panel.classList.toggle('thinks', on); if (!open()) button.firstElementChild.textContent = LOOK(); },
     now({ mood, time, doing: d, needs, dream }) { pendingState = { mood, time, needs, dream }; if (d && (d !== doing || chosen?.did === d)) { doing = d; if (open()) deed(d); else pendingDeed = d; } if (open()) vitals(needs, dream, mood, time); },
   };
 }

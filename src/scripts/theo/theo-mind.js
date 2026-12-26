@@ -35,8 +35,6 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
   // What sort of day he is having. The little brain is told; so is nobody else.
   let huff = -99, smug = -99, zonked = false, lesson = 45;
   const mood = () => (t - huff < 50 ? 'offended' : t - smug < 40 ? 'smug' : needs.mood ? needs.mood : engaged > 0.45 ? 'clingy' : env.night > 0.6 && Math.floor(t / 60) % 3 === 0 ? 'wild' : ['curious', 'sleepy', 'smug', 'curious', 'clingy', 'wild'][Math.floor(t / 90) % 6]);
-  /** Things he will want words for shortly, so they are ready in time. */
-  const SOON = { mug: () => [mug.knocks ? 'mugAgain' : 'mug', 'mugAfter'], zoom: () => ['zoom', 'zoomed'], boxed: () => [box.spec?.kind ?? 'box'], hunt: () => ['caught', 'missed'], petted: () => ['pet', 'more', 'trap'], glass: () => ['glass'], nap: () => ['dream'], loaf: () => [seat.last ? 'sun' : 'loaf'], window: () => [env.bird ? 'bird' : 'town'], tail: () => ['tail'], plant: () => ['monstera'], wash: () => ['wash'], yarn: () => ['yarn', 'yarnwon'], gift: () => ['gift'], sill: () => ['sill', 'sillafter'], vibe: () => ['music'], treat: () => ['treat'], scratch: () => ['scratch'], biscuits: () => ['biscuits'], drink: () => [bowl.low ? 'empty' : 'drink'], eat: () => [dish.low ? 'nofood' : 'eat'], yawn: () => ['tired'], high: () => ['high'], try: () => ['try'] };
   const calm = () => { cat.limbs = {}; cat.face = {}; cat.wiggle = cat.kick = cat.lick = cat.chatter = cat.knead = cat.tip = cat.puff = 0; cat.lean.set(0, 0, 0); cat.tilt = cat.cross = 0; cat.speed = 0; cat.run = false; string.held = null; };
   /** That is that done, or as much of it as he got to. It counts for his needs, and towards today's dream. */
   const ended = (n, cut) => { if (n.name === 'won') wonAt = t; const s = t - n.at; if (cut && s < 6) return; needs.did(n.name, s); if (s > 2.5) dream.saw(n.name); };
@@ -45,7 +43,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
       if (name === 'nap') stories.suspendForNap(t);
       else stories.interrupt(name, t);
     }
-    if (name === 'won') wonAt = null; if (level !== SCENE) env.close = 0; env.focus = 0; if (air) { queued = [name, gen, level]; return; } if (now?.gen) { now.gen.return?.(); ended(now, true); } jumpTarget = null; calm(); now = { name, gen: gen(), level, at: t }; wait = null; did[name] = t; for (const k of SOON[name]?.() ?? []) brain.prepare(k); if (level === IDLE) brain.ponder();
+    if (name === 'won') wonAt = null; if (level !== SCENE) env.close = 0; env.focus = 0; if (air) { queued = [name, gen, level]; return; } if (now?.gen) { now.gen.return?.(); ended(now, true); } jumpTarget = null; calm(); now = { name, gen: gen(), level, at: t }; wait = null; did[name] = t; if (level === IDLE) brain.ponder();
   };
   const local = (p, out = tmp) => cat.root.worldToLocal(out.copy(p));
   const facing = (x, z) => Math.atan2(x - cat.pos.x, z - cat.pos.z);
@@ -172,7 +170,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
     // Until he has had enough, a few minutes at the most, or less if you are being good company.
     const from = t, most = len ?? (engaged > 0.4 ? rnd(40, 80) : rnd(150, 320)), least = Math.min(most, 25);
     let vision = t + rnd(6, 10);
-    while (t < from + least || (t < from + most && needs.v.rest > 0.05)) { yield rnd(3, 7); if (t > vision) { vision = t + rnd(22, 40); speak('dream'); brain.prepare('dream'); } if (Math.random() < 0.6) yield* hold(1.1, () => { cat.limbs = { flz: 0.34 + Math.sin(t * 23) * 0.03, llz: 0.2 + Math.sin(t * 19) * 0.025 }; }); cat.limbs = {}; if (Math.random() < 0.14) { cat.face = { ol: 0.25 }; yield 1.1; cat.face = {}; } }
+    while (t < from + least || (t < from + most && needs.v.rest > 0.05)) { yield rnd(3, 7); if (t > vision) { vision = t + rnd(22, 40); speak('dream'); } if (Math.random() < 0.6) yield* hold(1.1, () => { cat.limbs = { flz: 0.34 + Math.sin(t * 23) * 0.03, llz: 0.2 + Math.sin(t * 19) * 0.025 }; }); cat.limbs = {}; if (Math.random() < 0.14) { cat.face = { ol: 0.25 }; yield 1.1; cat.face = {}; } }
     cat.set('loaf', 5); cat.face = { ol: 0.4, or: 0.4 }; yield 1.2; cat.face = {}; yield* stretch();
   }
   function* stretch() { if (inBox) return; cat.set('stand', 7); yield 0.5; cat.set('stretch', 6); cat.face = { mo: 0.9 }; yield 1.5; cat.face = {}; yield 0.3; cat.set('stand', 7); yield 0.6; }
@@ -605,12 +603,10 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
     }
     // His brain was taught before the yarn, the records and the figures came, so now and then the room decides.
     if (!dream.done && t > lesson && Math.random() < 0.5 && needs.tired < 0.5) { tell('choice', { did: 'try', by: 'dream', why: `Today he wants to ${dream.it.goal}.` }); return practice(); }
-    const lure = Object.keys(play.acts).map((n) => [n, want(n) * needs.pull(n) * clamp((t - (did[n] ?? -99)) / 130, 0, 1)]).filter((x) => x[1] > 0.3);
-    if (brain.on && !brain.full && lure.length && Math.random() < 0.34) { let k = Math.random() * lure.reduce((s, x) => s + x[1], 0); for (const [n, w] of lure) { k -= w; if (k <= 0) { tell('choice', { did: n, by: 'room', why: 'Something in the room caught his eye.' }); return start(n, ACTS[n].f, IDLE); } } }
     // If he has made up his own mind, that is what happens.
     const wish = brain.takeWish(); if (wish?.beats) { show(wish); tell('choice', { did: wish.lesson ? 'try' : 'plan', by: 'brain', beats: wish.beats, wish: wish.idea, why: wish.lesson ? `Today he wants to ${dream.it.goal}, and his brain thought of a way to try.` : wish.rated ? 'You liked this one before, so he is doing it again.' : 'His brain had an idea of its own.' }); return inventInternal(wish); }
     const a = wish && ACTS[wish.act], able = a && (wish.act === 'nap' || want(wish.act) > 0) && fresh(wish.act, 40) && (needs.pull(wish.act) > 0.35 || needs.tired < 0.5);
-    if (able) { tell('choice', { did: wish.act, by: 'brain', wish: wish.why, why: wish.why ? `He wanted to, because “${wish.why}”` : 'He wanted to.' }); if (wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(wish.act, minded(a.f), IDLE); }
+    if (able) { tell('choice', { did: wish.act, by: 'brain', wish: wish.why, why: wish.led ? `He said “${wish.led}”, and then he couldn’t stop thinking about it.` : wish.why ? `He wanted to, because “${wish.why}”` : 'He wanted to.' }); if (wish.why && t - words > 7) { words = t; speak(null, wish.why); } return start(wish.act, minded(a.f), IDLE); }
     const gone = wish ? ` He’d wanted something else${wish.why ? ` (“${wish.why}”)` : ''}, but ${!a || !fresh(wish.act, 40) ? 'he’s only just done that' : want(wish.act) > 0 ? 'he’s too worn out for it' : 'the moment passed'}.` : '';
     const present = {
       mugHome: mug.state === 'home',

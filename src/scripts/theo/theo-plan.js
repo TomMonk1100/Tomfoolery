@@ -27,8 +27,10 @@ export function around({ box, bird, glowLow, yarn, crumb } = {}) {
 }
 /** What his body won't hear of when it is worn out, and when it is wound up. */
 const NOT = { tired: ['run', 'hop', 'spin', 'kick', 'wiggle', 'quickly', 'stand tall', 'stretch'], wild: ['sleep', 'yawn', 'loaf', 'eyes closed', 'slowly', 'for a long time', 'flop'] };
+/** Whether a plan leaves those out. */
+export const suits = (plan, feels) => !(feels === 'tired' && plan.includes('jump over')) && !NOT[feels]?.some((x) => new RegExp(`\\b${x}\\b`).test(plan));
 /**
- * The same thing as a grammar, so his brain cannot ask for a part he doesn't have.
+ * The same thing as a grammar, so his brain cannot ask for a part he doesn't have (assets/theo/harvest.mjs).
  * `a.feels` leaves out what he is in no state for. `a.title` settles what the idea
  * is, for a go at his dream, and leaves the how to him.
  */

@@ -1,22 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
-
-let answer = '';
-vi.mock('./brain-file.js', () => ({
-  WASM: '', COMPAT: '', fetchBrain: async () => new Blob([]),
-  Wllama: class {
-    setCompat() {} async loadModel() {} async exit() {}
-    async createCompletion() {
-      return { choices: [{ text: answer, finish_reason: 'stop', logprobs: { token_logprobs: [-0.4] } }] };
-    }
-  },
-}));
+import { describe, expect, it } from 'vitest';
 
 const { around, grammar, parse } = await import('./theo-plan.js');
 const { DREAMS } = await import('./dreams.js');
-const { HAPPENED, makeBrain } = await import('./brain.js');
+const { HAPPENED } = await import('./brain.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const readAsset = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -246,16 +235,11 @@ describe('asset plans and DREAMS clues', () => {
 describe('assets/theo/lines-3.txt validation', () => {
   const RUDE = /\b(fuck\w*|shit\w*|bitch\w*|damn|crap|sex\w*|naked|porn\w*|rape\w*|suicid\w*|murder\w*|nazi\w*|gun|guns|blood\w*|die|kill\w*|christmas|santa)\b/i;
 
-  it('every [kind] header matches HAPPENED verbatim and every content line passes doubt() checks', async () => {
+  it('every [kind] header matches HAPPENED verbatim and every content line is one he could say', () => {
     const lines = readAsset('assets/theo/lines-3.txt').split(/\r?\n/);
     let currentKind: string | null = null;
-    let isNext = false;
-    let kindLines = 0;
     let headersChecked = 0;
     const seenKinds = new Set<string>();
-
-    let brain = makeBrain({ observing: () => false } as any);
-    await brain.wake(() => {});
 
     for (const [idx, raw] of lines.entries()) {
       const s = raw.trim();
@@ -264,17 +248,12 @@ describe('assets/theo/lines-3.txt validation', () => {
       const head = s.match(/^\[(\w+)(?::(\w+))?\]\s*(.*)$/);
       if (head) {
         if (head[1] === 'next') {
-          isNext = true;
           currentKind = head[2];
         } else {
-          isNext = false;
           currentKind = head[1];
           expect((HAPPENED as Record<string, string>)[currentKind], `lines-3.txt:${idx + 1} unknown HAPPENED key [${currentKind}]`).toBe(head[3]);
           seenKinds.add(currentKind);
           headersChecked++;
-          // Fresh brain per section so `said` (capped at 60) never interferes across sections.
-          brain = makeBrain({ observing: () => false } as any);
-          await brain.wake(() => {});
         }
         continue;
       }
@@ -282,7 +261,7 @@ describe('assets/theo/lines-3.txt validation', () => {
       if (s.startsWith('?')) continue;
       expect(currentKind, `lines-3.txt:${idx + 1} line outside section: ${s}`).not.toBeNull();
 
-      // Explicit doubt() checks (length, word count, word length <= 12, charset, RUDE, no banned substrings, no unexpected capitalized words).
+      // What keep.mjs asks of a line (length, word count, word length <= 12, charset, RUDE, no banned substrings, no unexpected capitalized words).
       const words = s.toLowerCase().match(/[a-z']+/g) ?? [];
       expect(s.length, `lines-3.txt:${idx + 1} length < 3: "${s}"`).toBeGreaterThanOrEqual(3);
       expect(s.length, `lines-3.txt:${idx + 1} length > 84: "${s}"`).toBeLessThanOrEqual(84);
@@ -305,17 +284,9 @@ describe('assets/theo/lines-3.txt validation', () => {
           `lines-3.txt:${idx + 1} unexpected capitalized word in "${s}"`,
         ).toEqual([]);
       }
-
-      if (!isNext && currentKind) {
-        answer = s;
-        const said = await brain.think(currentKind, { time: 'night', mood: 'smug' }, 500);
-        expect(said, `lines-3.txt:${idx + 1} rejected by brain.doubt(): "${s}"`).toBe(s.replace(/'/g, '’'));
-        kindLines++;
-      }
     }
 
     expect(headersChecked).toBeGreaterThan(0);
     expect(seenKinds.size).toBe(headersChecked);
-    expect(kindLines).toBeGreaterThan(0);
   });
 });
