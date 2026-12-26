@@ -1,13 +1,13 @@
 #!/bin/bash
 # Makes the site's own artwork. See README.md.
 #   ./build.sh               everything, about an hour and a half on four cores
-#   ./build.sh lab           one set: places, lab, props, drivein or home
+#   ./build.sh lab           one set: places, lab, props, drivein, home or heights
 #   ./build.sh lab draft     small and grainy, to check a change
 set -euo pipefail
 cd "$(dirname "$0")"
 export LAB_WORK="${LAB_WORK:-/tmp/lab}"
 py="${PYTHON:-python3}"
-sets="${1:-places lab props drivein home}"
+sets="${1:-places lab props drivein home heights}"
 [ "${2:-}" = draft ] && draft=1 || draft=
 f="$LAB_WORK/final"
 
@@ -79,6 +79,13 @@ home() { # the giant mug, the Moon and its ship, the Earths, the tumbleweed
   "$py" home_finish.py
   "$py" earth.py
   "$py" tumbleweed.py
+}
+
+heights() { # everybody and everything on the height page
+  for what in tom wave you you-red you-blue mug penguin fridge door stop hoop giraffe windmill saturn; do
+    render heights $what 1040 40
+  done
+  "$py" heights_finish.py
 }
 
 for set in $sets; do "$set"; done

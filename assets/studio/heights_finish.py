@@ -1,0 +1,57 @@
+"""Trims and finishes the pictures from heights.py for /height, and prints their sizes."""
+
+import sys
+
+import numpy as np
+import scipy.ndimage as nd
+from look import load, rgb, tone
+from paths import REPO, WORK
+from PIL import Image, ImageDraw
+
+OUT = REPO / "public/images/heights"
+OUT.mkdir(parents=True, exist_ok=True)
+NAMES = "tom wave you you-red you-blue mug penguin fridge door stop hoop giraffe windmill saturn".split()
+
+
+def finish(name, gain=1.4):
+    c = rgb(load(f"{WORK}/heights-{name}.exr"), "Combined")
+    a = np.clip(c[..., 3], 0, 1)
+    q = np.where(a[..., None] > 1e-3, c[..., :3] / np.maximum(a[..., None], 1e-3), 0)
+    near = nd.distance_transform_edt(a < 0.5, return_distances=False, return_indices=True)
+    s = tone(q * gain)
+    s = np.where((a < 0.5)[..., None], s[near[0], near[1]], s)
+    return Image.fromarray((np.dstack([s, a]) * 255).round().astype(np.uint8), "RGBA")
+
+
+names = sys.argv[1:] or NAMES
+done = {n: finish(n) for n in names}
+for n, im in done.items():
+    box = im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox()
+    if n in ("tom", "wave"):  # both poses keep one frame, so Tom's feet don't move
+        half = 0
+        for k in ("tom", "wave"):
+            b = done[k].getchannel("A").point(lambda v: 255 * (v > 40)).getbbox()
+            half = max(half, done[k].width / 2 - b[0], b[2] - done[k].width / 2)
+        box = (round(im.width / 2 - half), box[1], round(im.width / 2 + half), box[3])
+    im = im.crop(box)
+    im.save(OUT / f"{n}.webp", quality=88, method=6)
+    print(n, im.size)
+    if n.startswith(("tom", "wave", "you")):
+        continue
+    im.thumbnail((400, 260))
+    im.save(OUT / f"{n}-s.webp", quality=84, method=6)
+
+# A card out of Tom's hand: the photo squared up, with its round corners back.
+if len(sys.argv) < 2:
+    photo = Image.open(REPO / "public/images/cutouts/card-slowpoke-psyduck.webp").convert("RGB")
+    w, h = 460, 642
+    card = photo.transform((w, h), Image.QUAD, (82, 12, 61, 681, 559, 681, 543, 12), Image.BICUBIC)
+    mask = Image.new("L", (w * 4, h * 4))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w * 4 - 1, h * 4 - 1), 88, fill=255)
+    card.putalpha(mask.resize((w, h), Image.LANCZOS))
+    card.save(OUT / "card.webp", quality=86, method=6)
+    pencil = Image.open(REPO / "public/images/desk/pencil.webp").convert("RGBA").rotate(-90, expand=True)
+    pencil.save(OUT / "pencil.webp", quality=88, method=6)
+    for name, im in (("card", card), ("pencil", pencil)):
+        im.thumbnail((400, 260))
+        im.save(OUT / f"{name}-s.webp", quality=84, method=6)

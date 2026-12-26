@@ -1,0 +1,270 @@
+---
+/** How tall? Tom, 6 foot 8, in a pasture, and whoever wants to stand next to Tom. */
+import Layout from '../layouts/Layout.astro';
+import Place from '../components/Place.astro';
+import { THINGS, TOM } from '../data/heights';
+import { say, SHORTEST, TALLEST } from '../scripts/heights/measure';
+
+/* What stands there before the script takes over, or without it. */
+const STILL = [
+  { who: 'tom', tall: TOM, src: '/images/heights/tom.webp', w: 718, h: 1025, name: 'Tom' },
+  { who: 'door', tall: 80, src: '/images/heights/door.webp', w: 409, h: 1020, name: 'Door' },
+];
+---
+
+<Layout
+  title="How tall? — Tomfoolery"
+  endsIn="wood"
+  description="Tom is 6 foot 8. Put in your height and stand next to Tom, a giraffe or a rocket, all at the same scale."
+  image="/images/social/height.jpg"
+  imageAlt="How tall, in giant letters over a pasture, where a bald, bearded 3D figure of Tom in a suit stands beside a wooden figure and a door."
+>
+  <article data-height>
+    <div class="yard">
+      <Place
+        place="ranch"
+        title="How tall?"
+        lines={['How tall?']}
+        rounds={[{ kind: 'image', src: '/images/cutouts/o-tom.webp' }]}
+        x={0.045}
+        w={0.3}
+        size={0.077}
+        y={0.35}
+        yPhone={0.5}
+        rise={0.54}
+        risePhone={0.31}
+        height="full"
+      >
+        <div class="lineup" data-lineup>
+          <div class="shades" data-shades aria-hidden="true"></div>
+          <div class="ruler" data-ruler aria-hidden="true"></div>
+          <div class="crowd" data-crowd>
+            {STILL.map(({ who, tall, src, w, h, name }) => (
+              <div class="standee" data-who={who} style={`--ratio:${w / h}`}>
+                <div class="standee__figure"><img src={src} alt="" width={w} height={h} decoding="async" /></div>
+                <p class="standee__plate"><b>{name}</b><span>{say(tall, 'ft', true)}</span></p>
+              </div>
+            ))}
+          </div>
+          <i class="string" data-line hidden aria-hidden="true"></i>
+          <p class="tom-says" data-tom-says role="status" hidden></p>
+        </div>
+      </Place>
+
+      <section class="board" aria-label="Your height">
+        <div class="board__top">
+          <label for="you">How tall are you?</label>
+          <div class="units" role="group" aria-label="Units">
+            <button type="button" data-unit="ft" aria-pressed="true">ft</button>
+            <button type="button" data-unit="cm" aria-pressed="false">cm</button>
+          </div>
+        </div>
+        <div class="board__dial">
+          <button type="button" class="btn btn--white" data-step="-1" aria-label="Shorter">−</button>
+          <input id="you" class="field" type="text" value="5 ft 6 in" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="you-oops" data-you />
+          <button type="button" class="btn btn--white" data-step="1" aria-label="Taller">+</button>
+        </div>
+        <input class="slide" type="range" min={SHORTEST} max={TALLEST} step="0.5" value="66" aria-label="Your height" data-slide />
+        <p class="oops" id="you-oops" data-oops role="alert" hidden></p>
+        <div class="board__says">
+          <p data-verdict>I’m 6 foot 8.</p>
+          <p data-versus hidden></p>
+        </div>
+        <button type="button" class="btn btn--green" data-share>Copy a link to this</button>
+        <p class="sr-only" data-spoken aria-live="polite"></p>
+      </section>
+    </div>
+
+    <section class="tabletop full-bleed toys" aria-labelledby="toys">
+      <div class="site-container">
+        <h2 class="giant--l" id="toys">Who else?</h2>
+        <p class="said toys__lede">Pick anything off the table and it stands in the pasture with us, at the same scale. There’s room for four.</p>
+        <ul class="toys__all">
+          {THINGS.map(({ id, name, tall, known, note, src, thumb, size }) => (
+            <li>
+              <button type="button" class="toy" data-thing={id} aria-pressed="false">
+                <span class="toy__pic"><img src={thumb ?? src} alt="" width={size[0]} height={size[1]} loading="lazy" decoding="async" /></span>
+                <span class="toy__tag"><b>{name}</b><span data-inches={known ?? tall} data-note={note}>{note && `${note} `}{say(known ?? tall, 'ft')}</span></span>
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <form class="postit friend" data-friend novalidate>
+          <h3>Somebody you know</h3>
+          <label>Name <input name="name" type="text" class="field" maxlength="14" autocomplete="off" placeholder="Grandma" /></label>
+          <label>Height <input name="tall" type="text" class="field" autocomplete="off" placeholder="5 ft 2" aria-describedby="friend-oops" /></label>
+          <p class="oops" id="friend-oops" data-friend-oops role="alert" hidden></p>
+          <button type="submit" class="btn btn--yellow">Stand them next to me</button>
+          <p class="friend__small">Names and heights stay in your browser. They only go somewhere if you share the link.</p>
+        </form>
+      </div>
+    </section>
+  </article>
+</Layout>
+
+<script>
+  import { mountHeights } from '../scripts/heights/stage';
+
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-height]');
+    if (!root) return;
+    page = new AbortController();
+    mountHeights(root, page.signal);
+  });
+</script>
+
+<style is:global>
+  /* The script builds what stands here, so these can't be scoped. */
+  .yard { position: relative; }
+  .yard .place__front { width: auto; max-width: none; margin: 0; padding: 0; }
+  /* The whole lineup is on screen at once, feet and all. */
+  .yard .place { --stage-h: clamp(44.5rem, 94svh, 90rem); }
+  .lineup { position: absolute; right: clamp(1rem, 3vw, 3rem); bottom: clamp(4.6rem, 9vh, 6.6rem); left: max(27rem, 33vw); height: calc(100% - clamp(13rem, 24vh, 15rem)); pointer-events: none !important; }
+  .crowd, .shades { position: absolute; inset: 0; }
+  .lineup:not(.is-live) .crowd { display: flex; align-items: flex-end; justify-content: center; gap: 2rem; }
+
+  .standee { --ease: 620ms cubic-bezier(0.3, 1.25, 0.5, 1); height: 100%; }
+  .standee__figure { position: relative; height: 100%; aspect-ratio: var(--ratio); filter: var(--figure-light); }
+  .standee__figure img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+  /* Shadows lie in a layer of their own, so nobody stands in anybody else’s. */
+  .shade { position: absolute; bottom: 0; left: 0; width: calc(var(--tall) * var(--ratio)); height: var(--tall); margin-left: calc(var(--tall) * var(--ratio) / -2); translate: var(--x) 0; scale: var(--k); transform-origin: 50% 100%; transition: translate 620ms cubic-bezier(0.3, 1.25, 0.5, 1), scale 620ms cubic-bezier(0.3, 1.25, 0.5, 1), opacity 260ms ease; }
+  .shade.is-new, .shade.is-leaving { opacity: 0; }
+  .shade::before { content: ""; position: absolute; inset: 0; background: var(--cast); -webkit-mask: var(--cut) 0 0 / 100% 100% no-repeat; mask: var(--cut) 0 0 / 100% 100% no-repeat; transform: translateY(-0.4%) var(--cast-shape) scaleY(0.72); transform-origin: 50% 100%; }
+  .yard { --figure-light: none; }
+  :root[data-sky-theme="golden"] .yard { --figure-light: sepia(0.22) hue-rotate(-14deg) brightness(0.96); }
+  :root[data-sky-theme="night"] .yard { --figure-light: brightness(0.74) saturate(1.1); }
+
+  .is-live .standee { position: absolute; bottom: 0; left: 0; width: 0; translate: var(--x) 0; transition: translate var(--ease), opacity 260ms ease; }
+  /* scale and rotate work from the feet: the picture is centred on a point by its margin. */
+  .is-live .standee__figure { position: absolute; bottom: 0; left: 0; height: 100%; width: calc(var(--tall) * var(--ratio)); margin-left: calc(var(--tall) * var(--ratio) / -2); scale: var(--k); transform-origin: 50% 100%; transition: scale var(--ease), rotate var(--ease); pointer-events: auto; cursor: pointer; }
+  .standee.is-new { opacity: 0; }
+  .standee.is-new .standee__figure { rotate: -14deg; }
+  .standee.is-leaving { opacity: 0; }
+  .standee.is-leaving .standee__figure { rotate: 18deg; }
+  .is-still .standee, .is-still .standee *, .is-still .shade { transition: none !important; }
+
+  .standee__wave { opacity: 0; }
+  .is-waving .standee__wave { opacity: 1; animation: height-wave 460ms ease-in-out 4 alternate; transform-origin: 50% 100%; }
+  .is-waving .standee__figure img:not(.standee__wave) { opacity: 0; }
+  @keyframes height-wave { from { rotate: -0.7deg; } to { rotate: 0.9deg; } }
+
+  /* Name plates, at everybody's feet. */
+  .standee__plate { display: grid; justify-items: center; align-content: center; min-height: 2.75rem; margin: 0; padding: 0.34rem 0.3rem 0.2rem; color: var(--sign-black); background: var(--sign-white); border: 0; border-radius: 0.4rem; box-shadow: inset 0 0 0 0.11rem #fff, inset 0 0 0 0.2rem var(--sign-black), 0.06rem 0.1rem 0 #6F7889, 0.2rem 0.4rem 0.6rem -0.1rem rgba(12, 14, 34, 0.45); font: 600 1rem/1.1 var(--font-sign); text-align: center; white-space: nowrap; }
+  .standee__plate b { max-width: 100%; overflow: hidden; font-weight: 800; text-overflow: ellipsis; }
+  .is-live .standee__plate { position: absolute; top: calc(100% + 0.7rem); left: 0; width: min(var(--slot), 7.6rem); translate: -50% 0; pointer-events: auto; cursor: pointer; transition: scale 160ms cubic-bezier(0.34, 1.8, 0.5, 1); }
+  .is-live .standee__plate:hover { scale: 1.06; }
+  .is-live .standee__plate:active { scale: 0.95; }
+  .standee__plate:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
+  .lineup:not(.is-live) .standee { display: grid; grid-template-rows: 100% auto; justify-items: center; }
+  .lineup:not(.is-live) .standee__plate { margin-top: 0.7rem; padding-inline: 0.8rem; }
+  [data-who="you"] .standee__plate { background: var(--sign-yellow); box-shadow: inset 0 0 0 0.11rem var(--sign-yellow), inset 0 0 0 0.2rem var(--sign-black), 0.06rem 0.1rem 0 #7A5C00, 0.2rem 0.4rem 0.6rem -0.1rem rgba(12, 14, 34, 0.45); }
+  [data-who="tom"] .standee__plate { color: #fff; background: var(--sign-green); box-shadow: inset 0 0 0 0.11rem var(--sign-green), inset 0 0 0 0.2rem #fff, 0.06rem 0.1rem 0 #003626, 0.2rem 0.4rem 0.6rem -0.1rem rgba(12, 14, 34, 0.45); }
+
+  /* Next to a rocket, people need pointing out. */
+  .standee__here { display: none; }
+  .is-tiny .standee__here { display: block; position: absolute; bottom: calc(var(--head) + 0.5rem); left: -0.7rem; width: 1.4rem; height: 1.7rem; background: var(--sign-yellow); clip-path: polygon(34% 0, 66% 0, 66% 50%, 100% 50%, 50% 100%, 0 50%, 34% 50%); animation: height-here 900ms ease-in-out infinite alternate; }
+  @keyframes height-here { to { translate: 0 -0.35rem; } }
+
+  /* The ruler: marks from the ground up, each with a string across the pasture. */
+  .ruler { position: absolute; inset: 0; }
+  .ruler::before { content: ""; position: absolute; top: -0.6rem; bottom: 0; left: 0; width: 2.9rem; background: linear-gradient(90deg, #C99A55, #E8C386 30%, #DDB170 75%, #A97A3B); border-radius: 0.2rem 0.2rem 0 0; box-shadow: 0.2rem 0.1rem 0.5rem rgba(20, 14, 40, 0.4); filter: var(--figure-light); }
+  .ruler i { position: absolute; right: 0; bottom: 0; left: 0; height: 0; border-top: 2px dashed rgba(255, 255, 255, 0.42); translate: 0 var(--up); }
+  .ruler i::before { content: ""; position: absolute; top: -2px; left: 1.9rem; width: 1rem; height: 2px; background: #3A220C; }
+  .ruler span { position: absolute; top: -0.62rem; left: 0; width: 2.9rem; padding-left: 0.25rem; color: #2B1806; font: 750 0.95rem/1.2 var(--font-sign); font-style: normal; white-space: nowrap; }
+  .ruler i:has(span:empty) { display: none; }
+
+  .string { position: absolute; bottom: 0; left: 0; width: var(--span); height: 0; border-top: 3px solid var(--sign-yellow); translate: var(--from) var(--up); transition: translate 620ms cubic-bezier(0.3, 1.25, 0.5, 1); filter: drop-shadow(0 1px 1px rgba(12, 14, 34, 0.7)); }
+  .string::after { content: ""; position: absolute; top: calc(-0.35rem - 1.5px); right: -0.35rem; width: 0.7rem; height: 0.7rem; background: var(--sign-yellow); border-radius: 50%; }
+
+  .tom-says { position: absolute; z-index: 4; bottom: 0; left: 0; width: max-content; max-width: 15.5rem; margin: 0; padding: 0.7rem 1rem 0.55rem; color: #1B1640; background: #FFF9E8; border-radius: 1rem; box-shadow: 0 0.7rem 1.6rem rgba(10, 8, 26, 0.4); font-size: 1.06rem; font-weight: 600; line-height: 1.32; translate: calc(var(--x) - 50%) calc(var(--up) - 1.1rem); animation: height-says 260ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+  .tom-says::after { content: ""; position: absolute; top: calc(100% - 1px); left: calc(50% + var(--tail, 0px)); width: 1.3rem; height: 0.8rem; background: inherit; translate: -50% 0; clip-path: polygon(0 0, 100% 0, 40% 100%); }
+  @keyframes height-says { from { opacity: 0; scale: 0.9; } }
+
+  @media (min-width: 1200px) {
+    .yard .place__title { top: max(calc(var(--ty) * var(--fh)), calc(5.8rem + 1.75 * 0.077 * var(--fw) - var(--ft))); }
+    .yard .place__edge::after { background: var(--table-wash), url("/images/desk/table.webp") 50% 0 / max(100%, 80rem) auto; background-blend-mode: multiply; }
+    .yard .place__edge::before { background: #E0B283; }
+  }
+  @media (max-width: 1199px) {
+    .lineup { right: 0.6rem; bottom: 4.6rem; left: 0.6rem; height: calc(100% - 11.2rem - var(--word)); }
+    .yard .place { --stage-h: clamp(31rem, 78svh, 50rem) !important; }
+    .yard .place__stage > * { --word: min(12cqw, 17cqh); }
+  }
+  /* Between a phone and a desk the title takes one line, over everybody's heads. */
+  @media (min-width: 641px) and (max-width: 1199px) {
+    .yard .place__title { top: calc(5.4rem + 0.78 * var(--word) - var(--ft)); width: auto !important; }
+    .yard .place__title .giant-word { font-size: var(--word) !important; white-space: nowrap !important; }
+  }
+  @media (max-width: 640px) {
+    .lineup { height: calc(100% - 17.6rem); }
+    .standee__plate { padding-inline: 0.1rem; font-size: 0.875rem; letter-spacing: -0.02em; }
+    .ruler::before, .ruler span { width: 2rem; }
+    .ruler span { font-size: 0.875rem; padding-left: 0.15rem; }
+    .ruler i::before { left: 1.55rem; width: 0.45rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .standee, .standee *, .shade, .string, .tom-says { transition: none !important; animation: none !important; }
+  }
+</style>
+
+<style>
+  .board { position: absolute; z-index: 3; bottom: clamp(3.4rem, 7vh, 5.4rem); left: var(--site-pad-x); display: grid; gap: 0.8rem; width: min(21.5rem, 27vw); min-width: 19rem; padding: 1.25rem 1.3rem 1.2rem; color: var(--sign-black); background: var(--sign-white); border-radius: 1.1rem; box-shadow: inset 0 0 0 0.25rem #fff, inset 0 0 0 0.42rem var(--sign-black), 0.1rem 0.16rem 0 #6F7889, 0.18rem 0.28rem 0 #6F7889, 0.4rem 0.9rem 1.5rem -0.3rem rgba(12, 14, 34, 0.5); }
+  .board__top { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  .board label { font-size: 1.3rem; font-weight: 800; line-height: 1.15; }
+  .units { display: flex; flex: none; }
+  .units button { min-width: 2.75rem; min-height: 2.75rem; padding: 0.2rem 0.4rem 0; color: var(--sign-black); background: #fff; border: 2px solid var(--sign-black); font: 750 1rem/1 var(--font-sign); cursor: pointer; }
+  .units button:first-child { border-radius: 0.6rem 0 0 0.6rem; }
+  .units button:last-child { margin-left: -2px; border-radius: 0 0.6rem 0.6rem 0; }
+  .units button[aria-pressed="true"] { background: var(--sign-yellow); }
+  .board__dial { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem; }
+  .board__dial .btn { width: 3.2rem; padding-inline: 0; font-size: 1.5rem; }
+  .board .field { width: 100%; min-width: 0; padding-inline: 0.4rem; color: var(--sign-black); background: #fff; border-color: var(--sign-black); font-size: 1.45rem; font-weight: 800; text-align: center; }
+  .field[aria-invalid] { border-color: var(--sign-red); }
+  .oops { margin: 0; color: #9E1B14; font: 650 1rem/1.3 var(--font-sign); }
+
+  .slide { width: 100%; height: 2.75rem; margin: -0.35rem 0; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; }
+  .slide::-webkit-slider-runnable-track { height: 0.55rem; background: linear-gradient(90deg, var(--sign-yellow) var(--full, 56%), #D8DCE4 0); border: 2px solid var(--sign-black); border-radius: 1rem; }
+  .slide::-moz-range-track { height: 0.35rem; background: #D8DCE4; border: 2px solid var(--sign-black); border-radius: 1rem; }
+  .slide::-moz-range-progress { height: 0.35rem; background: var(--sign-yellow); }
+  .slide::-webkit-slider-thumb { width: 1.7rem; height: 1.7rem; margin-top: -0.7rem; background: var(--sign-yellow); border: 3px solid var(--sign-black); border-radius: 50%; appearance: none; -webkit-appearance: none; }
+  .slide::-moz-range-thumb { width: 1.4rem; height: 1.4rem; background: var(--sign-yellow); border: 3px solid var(--sign-black); border-radius: 50%; }
+  .board :focus-visible { outline: 3px solid var(--sign-blue); outline-offset: 2px; }
+
+  .board__says { display: grid; align-content: start; gap: 0.45rem; min-height: 6rem; }
+  .board__says p { margin: 0; font-size: 1.14rem; font-weight: 700; line-height: 1.3; }
+  .board__says p + p { font: 500 1.1rem/1.3 var(--font-hand); }
+
+  /* ---- The table they are picked from ---- */
+  .toys { margin-top: 0; padding-block: clamp(2.8rem, 6vw, 4.8rem) clamp(4rem, 8vw, 6rem); }
+  .toys__lede { max-width: 34em; margin: 0.8rem 0 0; font-size: 1.15rem; }
+  .toys__all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.6rem, 44%), 1fr)); gap: 2rem 1rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+  .toy { display: grid; gap: 0.7rem; justify-items: center; width: 100%; padding: 0.4rem; color: inherit; background: none; border: 0; border-radius: 1rem; cursor: pointer; }
+  .toy__pic { display: grid; align-items: end; justify-items: center; width: 100%; height: 8.6rem; transition: translate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), opacity 200ms ease; }
+  .toy__pic img { width: auto; max-width: 88%; height: auto; max-height: 8.6rem; filter: drop-shadow(0.3rem 0.5rem 0.4rem rgba(24, 8, 6, 0.55)); }
+  .toy__tag { display: grid; justify-items: center; min-width: 7.4rem; padding: 0.5rem 0.7rem 0.35rem; color: #2B2013; background: #FFFCF1; border-radius: 0.25rem; box-shadow: 0 1px 1px rgba(40, 16, 4, 0.4), 0.15rem 0.5rem 0.6rem -0.2rem rgba(24, 8, 6, 0.6); font-size: 1rem; line-height: 1.2; text-align: center; }
+  .toy__tag b { font-weight: 750; }
+  .toy[aria-pressed="true"] .toy__tag { background: var(--sign-yellow); }
+  /* It is out in the pasture, so there is only its shape left on the table. */
+  .toy[aria-pressed="true"] .toy__pic { opacity: 0.32; }
+  @media (hover: hover) { .toy:hover .toy__pic { translate: 0 -0.5rem; rotate: -3deg; } }
+  .toy:active .toy__pic { translate: 0 0.2rem; }
+  .toy:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
+
+  .friend { display: grid; gap: 0.8rem; width: min(100%, 24rem); margin: clamp(2.6rem, 5vw, 4rem) auto 0; rotate: -1deg; }
+  .friend h3 { margin: 0; font: 750 1.5rem/1.2 var(--font-hand); }
+  .friend label { display: grid; gap: 0.25rem; font-weight: 650; }
+  .friend .field { width: 100%; min-height: 3rem; color: #2B2013; background: #FFFCF1; border-color: #2B2013; }
+  .friend .field::placeholder { color: #6A5A3C; font-weight: 500; }
+  .friend .btn { justify-self: start; margin-top: 0.3rem; }
+  .friend__small { margin: 0; font-size: 1rem; }
+
+  @media (max-width: 1199px) {
+    .board { position: relative; bottom: auto; left: auto; width: min(100% - 2 * var(--site-pad-x), 30rem); min-width: 0; margin: -1.2rem auto 2.4rem; }
+    .board__says { min-height: 5.4rem; }
+  }
+  @media (prefers-reduced-motion: reduce) { .toy__pic { transition: none; } }
+  @media (scripting: none) { .board, .toys { display: none; } }
+</style>
