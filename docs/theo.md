@@ -166,15 +166,17 @@ touch, because browsers allow no sound before one, and the choice is remembered.
 
 The model is SmolLM2-135M-Instruct (Hugging Face, Apache 2.0), trained further
 here and rounded to 8 bits. [wllama](https://github.com/ngxson/wllama) (MIT) runs
-it on the processor, in a worker. Nothing a visitor does is sent anywhere. The
-145 MB download only starts when they press the button, and then stays in Cache
-API storage (`theo-brain-v1`) so repeat visits wake straight from disk (the server
-also sends `no-cache`, which means "check first", not "don't keep").
+it on the processor, in a worker. Nothing a visitor does is sent anywhere. It
+wakes automatically shortly after the room loads (skipping Data Saver, devices
+reporting `<= 2` GB RAM, anyone who turned it off, or a device that crashed
+mid-wake) and stays in Cache API storage (`theo-brain-v1`) so repeat visits
+wake straight from disk (the server also sends `no-cache`, which means "check
+first", not "don't keep").
 
-`theo-brain` remembers which brain they said yes to, so a new one is offered again
-and never fetched unasked. While he wakes it says `waking`: a phone that runs out of
-memory there doesn't try again by itself on the next visit. A thought that comes too
-late for its moment is kept for the next one like it.
+`theo-brain` remembers whether they turned it off (`0`) or woke it (`brain-3`).
+While he wakes it says `waking`: a phone that runs out of memory there doesn't
+try again by itself on the next visit. A thought that comes too late for its
+moment is kept for the next one like it.
 
 It does three jobs:
 

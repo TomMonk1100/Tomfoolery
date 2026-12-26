@@ -33,7 +33,7 @@ import { makeMemory } from './memory.js';
 import { makeFocus, formatFocus } from './focus.js';
 import { around, parse } from './theo-plan.js';
 import { clamp, ease, lerp, rnd, pick } from './util.js';
-import { CAMERA_PRESETS, computeSafeRegion, createCameraState, stepCameraFraming } from './camera-frame.js';
+import { CAMERA_PRESETS, computeSafeRegion, createCameraState, orbitCamera, panFreeCamera, resetFollowOrbit, stepCameraFraming, syncFreeFromCurrent, zoomCamera } from './camera-frame.js';
 
 const $ = (id) => document.getElementById(id), V = (...a) => new T.Vector3(...a);
 const phone = matchMedia('(pointer: coarse)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -73,10 +73,10 @@ function placeSlip() {
   const sTop = safeRegion.top, sBot = safeRegion.bottom;
   const chin = py(-0.7), top = py(0.62), x = clamp((head.x * 0.5 + 0.5) * W, w, Math.max(w, W - w));
   const stageR = stage.getBoundingClientRect();
-  const homeEl = $('home'), grpEl = document.querySelector('#top .group'), pillEl = $('focus-pill');
+  const homeEl = $('home'), grpEl = document.querySelector('#top .group'), pillEl = $('focus-pill'), camPillEl = $('cam-pill');
   const homeRight = homeEl ? homeEl.getBoundingClientRect().right - stageR.left + 8 : 0;
   const grpLeft = grpEl ? grpEl.getBoundingClientRect().left - stageR.left - 8 : W;
-  const pillActive = pillEl && !pillEl.hidden;
+  const pillActive = (pillEl && !pillEl.hidden) || (camPillEl && !camPillEl.hidden);
   const inCenterGap = !pillActive && (x - w >= homeRight) && (x + w <= grpLeft);
   const minTop = inCenterGap ? tall + 14 : sTop + tall;
   const under = top < (inCenterGap ? tall * 0.65 : minTop + 4) && chin + tall < sBot - 4;
@@ -160,6 +160,7 @@ function startFocus(mode = selectedFocusMode) {
   $('focus-btn').textContent = 'Stop timer';
   $('clock-status').textContent = snap.mode === 'untimed' ? 'Theo is keeping quiet company with no timer.' : 'Theo is keeping quiet company until time is up.';
   syncFocusChips();
+  syncCamUi();
   panels.shut(); speak('focus');
   note(snap.mode === 'untimed' ? 'Quiet company started.' : `Timer started: ${snap.mode} minutes.`);
 }
@@ -169,6 +170,7 @@ function stopFocus(quiet = false) {
   room.setFocusTarget(null); $('focus-pill').hidden = true;
   $('focus-btn').textContent = focusLabel(selectedFocusMode);
   $('clock-status').textContent = 'Start a quiet 25-minute timer while you work. Theo will keep you company and knock when it is done.';
+  syncCamUi();
   if (!quiet) note('Timer stopped.');
 }
 function reconcileFocus(nowMs = Date.now()) {
@@ -224,13 +226,31 @@ function measureSafeRegion() {
   safeRegion = computeSafeRegion({ width: w, height: h, topRect: rel('top'), dockRect: rel('dock'), sayRect: rel('say') });
   return safeRegion;
 }
+const CAM_LABELS = { default: 'Camera: Auto', follow: 'Camera: Follow Theo', free: 'Camera: Free look', room: 'Camera: Room', floor: 'Camera: Floor', chair: 'Camera: Chair' };
+function syncCamUi() {
+  for (const b of document.querySelectorAll('#cam-presets [data-cam]')) b.setAttribute('aria-pressed', b.dataset.cam === camPreset);
+  const camOpen = $('cam-open'), camPill = $('cam-pill'), camPillText = $('cam-pill-text');
+  if (camOpen) camOpen.classList.toggle('active-cam', camPreset === 'follow' || camPreset === 'free');
+  if (camPill) {
+    const focusShown = $('focus-pill') && !$('focus-pill').hidden;
+    const showPill = (camPreset === 'follow' || camPreset === 'free') && !(W < 540 && focusShown);
+    camPill.hidden = !showPill;
+    if (showPill && camPillText) {
+      camPillText.textContent = camPreset === 'follow' ? (W < 460 ? 'Locked' : 'Locked on Theo') : 'Back to Theo';
+      camPill.setAttribute('aria-label', camPreset === 'follow' ? 'Unlock camera from Theo' : 'Return camera to Theo');
+    }
+  }
+}
 function setCamPreset(name, announce = true) {
   if (!CAMERA_PRESETS.includes(name)) return;
+  if (name === 'free' && camPreset !== 'free') syncFreeFromCurrent(camState);
   camPreset = name;
-  for (const b of document.querySelectorAll('#cam-presets [data-cam]')) b.setAttribute('aria-pressed', b.dataset.cam === name);
-  if (announce) note({ default: 'Camera: Auto', room: 'Camera: Room', floor: 'Camera: Floor', chair: 'Camera: Chair' }[name]);
+  syncCamUi();
+  if (announce) note(CAM_LABELS[name]);
 }
 for (const b of document.querySelectorAll('#cam-presets [data-cam]')) b.addEventListener('click', () => { hear(); sound.play('click'); setCamPreset(b.dataset.cam); });
+$('cam-pill')?.addEventListener('click', () => { hear(); sound.play('click'); setCamPreset('default'); });
+$('cam-reset')?.addEventListener('click', () => { hear(); sound.play('click'); resetFollowOrbit(camState); setCamPreset('default'); panels.close('cam-pop'); });
 function size(force = false) {
   const w = stage.clientWidth || 1, h = stage.clientHeight || 1, pr = (soft ? 0.75 : Math.min(devicePixelRatio || 1, phone ? 1.6 : 1.75)) * quality;
   const pw = Math.max(2, Math.round(w * pr)), ph = Math.max(2, Math.round(h * pr));
@@ -240,6 +260,7 @@ function size(force = false) {
   cam.aspect = aspect; cam.fov = aspect > 1.45 ? 30 : aspect > 1 ? lerp(35, 30, (aspect - 1) / 0.45) : lerp(41, 35, clamp((aspect - 0.45) / 0.55));
   cam.clearViewOffset(); cam.updateProjectionMatrix();
   measureSafeRegion();
+  syncCamUi();
   return true;
 }
 function camera(dt, snap) {
@@ -371,23 +392,72 @@ function under() {
 /** The feathers hang on a sheet of air in front of him, and slide along the floor below it. */
 function aimString() { const z = clamp(cat.pos.z + 0.35, 0.6, 2.4), s = (z - ray.ray.origin.z) / ray.ray.direction.z, p = ray.ray.at(s, V()); if (p.y < 0.1) { const f = onFloor(0.08); if (f) p.copy(f); } string.target.set(clamp(p.x, -3, 3.4), clamp(p.y, 0.08, 2.6), clamp(p.z, -0.6, 3.6)); }
 let lastPt = null, lastMove = 0;
+const activeTouches = new Map(); let pinchDist = 0, pinchMid = null;
+function startCamDrag(e, forceOrbit = false) {
+  P.grab = 'cam';
+  P.camMode = forceOrbit || e.button === 2 || e.shiftKey || camPreset === 'follow' ? 'orbit' : 'pan';
+  if (camPreset !== 'free' && camPreset !== 'follow') setCamPreset('free', false);
+  canvas.style.cursor = 'grabbing';
+}
 function move(e) {
-  P.seen = true; env.idle = 0; const dx = e.clientX - P.x, dy = e.clientY - P.y; P.x = e.clientX; P.y = e.clientY; P.moved += Math.hypot(dx, dy); aim(e); drift.tx = ndc.x; drift.ty = ndc.y;
+  P.seen = true; env.idle = 0;
+  if (activeTouches.has(e.pointerId)) activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activeTouches.size === 2 && !string.on && !shelf.held && !shelf.opening) {
+    const [p1, p2] = [...activeTouches.values()];
+    const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const mid = { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 };
+    if (pinchDist > 10 && pinchMid) {
+      if (camPreset !== 'free' && camPreset !== 'follow') setCamPreset('free', false);
+      const ratio = clamp(pinchDist / Math.max(10, dist), 0.75, 1.35);
+      zoomCamera(camState, camPreset, ratio);
+      const mdx = mid.x - pinchMid.x, mdy = mid.y - pinchMid.y;
+      if (camPreset === 'follow') orbitCamera(camState, 'follow', (-mdx / Math.max(240, W)) * 2.6, (mdy / Math.max(240, H)) * 2.0);
+      else panFreeCamera(camState, mdx / Math.max(240, W), mdy / Math.max(240, H), { fovDeg: cam.fov, aspect });
+    }
+    pinchDist = dist; pinchMid = mid; P.grab = 'pinch'; P.moved = 999; return;
+  }
+  const dx = e.clientX - P.x, dy = e.clientY - P.y; P.x = e.clientX; P.y = e.clientY; P.moved += Math.hypot(dx, dy); aim(e); drift.tx = ndc.x; drift.ty = ndc.y;
   env.pointer = ray.ray.at(6, P.world); if (string.on) { aimString(); canvas.style.cursor = 'none'; return; }
+  if (P.down && P.grab === 'window' && P.moved > 8 && !shelf.held && !shelf.opening) startCamDrag(e);
+  if (P.grab === 'cam') {
+    const orbit = P.camMode === 'orbit' || e.shiftKey || camPreset === 'follow';
+    if (orbit) orbitCamera(camState, camPreset, (-dx / Math.max(240, W)) * 2.8, (dy / Math.max(240, H)) * 2.1);
+    else panFreeCamera(camState, dx / Math.max(240, W), dy / Math.max(240, H), { fovDeg: cam.fov, aspect });
+    canvas.style.cursor = 'grabbing'; return;
+  }
   if (P.grab === 'box') { const f = onFloor(0.2); if (f && box.here) { const gap = Math.max(8, performance.now() - lastMove) / 1000, nx = clamp(f.x - P.off.x, -1.95, 2.35), nz = clamp(f.z - P.off.z, -0.85, 2.7); box.vel.lerp(a1.set((nx - box.pos.x) / gap, 0, (nz - box.pos.z) / gap).clampLength(0, 6), 0.4); box.pos.x = nx; box.pos.z = nz; box.held = true; if (Math.hypot(dx, dy) > 5) sound.play('scuff', 1, 0.16); } lastMove = performance.now(); return; }
   if (P.grab === 'held') { shelf.turn(dx * 0.011, dy * 0.006); return; }
   if (P.grab === 'yarn') { const f = onFloor(0.2); if (f) { const gap = Math.max(8, performance.now() - lastMove) / 1000, nx = clamp(f.x, -2.1, 3), nz = clamp(f.z, -1.3, 3.6); P.throw.lerp(a1.set((nx - yarn.pos.x) / gap, 0, (nz - yarn.pos.z) / gap).clampLength(0, 7), 0.45); yarn.pos.x = nx; yarn.pos.z = nz; yarn.held = true; } lastMove = performance.now(); return; }
-  const u = P.grab === 'cat' ? { n: 'cat', c: onCat() } : under(); canvas.style.cursor = u?.n === 'cat' ? HAND : ['box', 'yarn', 'held'].includes(u?.n) ? 'grab' : u ? 'pointer' : 'default';
+  const u = P.grab === 'cat' ? { n: 'cat', c: onCat() } : under(); canvas.style.cursor = u?.n === 'cat' ? HAND : ['box', 'yarn', 'held'].includes(u?.n) ? 'grab' : u ? 'pointer' : 'grab';
   if (u?.n === 'cat' && u.c && (P.down || e.pointerType === 'mouse')) { const p = u.c.p; if (lastPt) { a2.copy(p).sub(lastPt); const len = a2.length(); if (len > 0.004 && len < 0.8) mind.pet(p, a2.normalize(), u.c.zone, clamp((Math.hypot(dx, dy) / H) * (P.down ? 3.4 : 2.2), 0, 0.2)); } lastPt = p; } else lastPt = null;
 }
 const HAND = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><path d="M13 39c-3-4-6-9-8-14-1-3 3-5 5-2l3 5V9c0-4 5-4 5.500 0l.8 11L20 5.500c.2-4 5.500-4 5.700 0L26 20l2-12c.7-3.500 5.500-3 5.200.8L32 22l2.600-7c1.300-3 5.400-1.600 4.700 1.600C37.500 25 37 33 32 39z" fill="#ffe9cf" stroke="#4a3040" stroke-width="2.400" stroke-linejoin="round"/></svg>')}") 20 18, grab`;
 canvas.addEventListener('pointermove', move);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
-  hear(); try { canvas.setPointerCapture(e.pointerId); } catch { /* gone already */ } P.down = true; P.moved = 0; P.x = e.clientX; P.y = e.clientY; aim(e); lastPt = null; if (string.on) { aimString(); return; }
-  const u = under(); P.grab = u?.n ?? null; P.fig = u?.f; P.box = u?.b; P.print = u?.i; if (u?.n === 'cat') { lastPt = u.c.p; mind.pet(u.c.p, V(0, -1, 0), u.c.zone, 0.12); mind.poke(); }
+  hear(); try { canvas.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+  activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activeTouches.size === 2) {
+    const [p1, p2] = [...activeTouches.values()];
+    pinchDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    pinchMid = { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 };
+    P.grab = 'pinch'; P.moved = 999; return;
+  }
+  P.down = true; P.moved = 0; P.x = e.clientX; P.y = e.clientY; aim(e); lastPt = null; if (string.on) { aimString(); return; }
+  if (e.button === 2 && !shelf.held && !shelf.opening) { startCamDrag(e, true); return; }
+  const u = under(); P.grab = u?.n ?? null; P.fig = u?.f; P.box = u?.b; P.print = u?.i;
+  if (!u && !shelf.held && !shelf.opening) { startCamDrag(e); return; }
+  if (u?.n === 'cat') { lastPt = u.c.p; mind.pet(u.c.p, V(0, -1, 0), u.c.zone, 0.12); mind.poke(); }
   if (u?.n === 'yarn') { P.throw.set(0, 0, 0); canvas.style.cursor = 'grabbing'; lastMove = performance.now(); }
   if (u?.n === 'box') { const f = onFloor(0.2); P.off = f ? V(f.x - box.pos.x, 0, f.z - box.pos.z) : V(); canvas.style.cursor = 'grabbing'; lastMove = performance.now(); }
 });
+canvas.addEventListener('wheel', (e) => {
+  if (shelf.held || shelf.opening || found.open || photos.open || photos.albumOpen) return;
+  e.preventDefault(); wakeDock();
+  if (camPreset !== 'free' && camPreset !== 'follow') setCamPreset('free', false);
+  const delta = e.deltaMode === 1 ? e.deltaY * 18 : e.deltaMode === 2 ? e.deltaY * 160 : e.deltaY;
+  zoomCamera(camState, camPreset, Math.exp(clamp(delta, -180, 180) * 0.0014));
+}, { passive: false });
 function pullLamp() { sound.play('click'); const on = lamp > 0.4; lampSet = on ? 0 : 1; return on; }
 /** What a tap does to the things around the room. The buttons for keyboards use the same list. */
 const TAPS = {
@@ -404,7 +474,11 @@ const TAPS = {
   view() { sound.play('click'); const i = CAMERA_PRESETS.indexOf(camPreset); setCamPreset(CAMERA_PRESETS[(i + 1) % CAMERA_PRESETS.length]); },
 };
 for (const b of document.querySelectorAll('#reach button')) b.addEventListener('click', () => { hear(); const n = b.dataset.tap; dream.saw(`tap:${n}`); if (n === 'boop') mind.boop(); else if (n === 'five') mind.five('R'); else TAPS[n](); });
-function up() {
+function up(e) {
+  if (e?.pointerId !== undefined) activeTouches.delete(e.pointerId);
+  if (activeTouches.size < 2) { pinchDist = 0; pinchMid = null; }
+  if (P.grab === 'pinch') { if (!activeTouches.size) { P.down = false; P.grab = null; } return; }
+  if (P.grab === 'cam') { if (P.moved < 10 && shelf.held) putBack(); P.down = false; P.grab = null; canvas.style.cursor = 'grab'; return; }
   if (P.grab === 'box') { box.held = false; if (P.moved < 8) { box.bump(1); sound.play('card', 0.6); } }
   if (P.grab === 'yarn') { const tap = P.moved < 8, a = rnd(Math.PI * 2); yarn.held = false; if (performance.now() - lastMove > 120) P.throw.multiplyScalar(0.2); if (tap) yarn.push(Math.sin(a) * 2.4, Math.cos(a) * 1.8, 1.4); else yarn.push(P.throw.x * 0.7, P.throw.z * 0.7, clamp(P.throw.length() * 0.25, 0.2, 1.8)); mind.yarn(); }
   // Tap a figure to pick it up, and anywhere else to put it back.
@@ -440,24 +514,66 @@ function refreshIdeaPop() {
   const yarnChip = document.querySelector('#idea-topics [data-topic="yarn"]');
   if (yarnChip) yarnChip.hidden = !!(yarn.held || yarn.carried);
 }
-const panels = makePanels([['idea', 'idea-pop'], ['focus-pill', 'clock-pop']], { 'idea-pop': refreshIdeaPop }), found = makeShelf(shelf, { pick: (f) => { lookAt(f); backB.focus({ focusVisible: false }); }, open: unbox });
+const panels = makePanels([['cam-open', 'cam-pop'], ['idea', 'idea-pop'], ['focus-pill', 'clock-pop']], { 'idea-pop': refreshIdeaPop }), found = makeShelf(shelf, { pick: (f) => { lookAt(f); backB.focus({ focusVisible: false }); }, open: unbox });
 $('focus-btn').addEventListener('click', () => { hear(); if (focusTimer.snapshot().active) { stopFocus(); panels.close('clock-pop'); } else startFocus(); });
 $('light-btn').addEventListener('click', () => { hear(); turnClock(); });
 let hop = 0, petKey = 0, near_ = 0;
 $('pet').addEventListener('click', () => { hear(); petKey = 3; });
-addEventListener('keydown', (e) => { if (e.key !== 'Escape' || found.open || photos.open || photos.albumOpen || panels.shut(true) || inside.shut()) return; if (shelf.held) putBack(); else if (string.on) toggleString(); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (found.open || photos.open || photos.albumOpen || panels.shut(true) || inside.shut()) return;
+    if (shelf.held) putBack(); else if (string.on) toggleString(); else if (camPreset === 'free') setCamPreset('default');
+    return;
+  }
+  const tagName = document.activeElement?.tagName;
+  if (tagName === 'INPUT' || tagName === 'TEXTAREA' || tagName === 'SELECT' || found.open || photos.open || photos.albumOpen || !$('inside').hidden || shelf.held || shelf.opening) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    if (document.activeElement?.closest('#top, #dock, .pop')) return;
+    e.preventDefault();
+    if (camPreset !== 'free' && camPreset !== 'follow') setCamPreset('free', false);
+    const sx = e.key === 'ArrowLeft' ? 1 : e.key === 'ArrowRight' ? -1 : 0;
+    const sy = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (camPreset === 'follow' || e.shiftKey) orbitCamera(camState, camPreset, sx * 0.14, sy * 0.1);
+    else panFreeCamera(camState, sx * 0.08, sy * 0.08, { fovDeg: cam.fov, aspect });
+  } else if (e.key === '+' || e.key === '=') {
+    e.preventDefault();
+    if (camPreset !== 'free' && camPreset !== 'follow') setCamPreset('free', false);
+    zoomCamera(camState, camPreset, 0.86);
+  } else if (e.key === '-' || e.key === '_') {
+    e.preventDefault();
+    if (camPreset !== 'free' && camPreset !== 'follow') setCamPreset('free', false);
+    zoomCamera(camState, camPreset, 1.16);
+  } else if (e.key === '0' && camPreset !== 'default') {
+    e.preventDefault();
+    resetFollowOrbit(camState); setCamPreset('default');
+  }
+});
 const ro = new ResizeObserver(() => { if (size() && L && !lost) draw(); else measureSafeRegion(); });
 ro.observe(stage); ro.observe($('top')); ro.observe($('dock'));
 addEventListener('orientationchange', () => { if (size(true) && L && !lost) draw(); });
-// ---- his brain: a download, so it is offered once and remembered
-const brainB = $('brain'), brainS = brainB.querySelector('span'); let wise = false;
-// What is remembered is which brain they said yes to, so a new one is offered again and not just fetched.
-// While he wakes it says so: if that is too much for the phone and the page dies, the next visit doesn't try again by itself.
-const minds = (v) => { try { localStorage.setItem('theo-brain', v); } catch { /* fine */ } }; try { const v = localStorage.getItem('theo-brain'); wise = v === BRAIN || (v === '1' && BRAIN === 'brain-2'); } catch { /* private window */ }
+// ---- his brain: wakes automatically unless turned off, on Data Saver, low RAM, or after a crash
+const brainB = $('brain'), brainS = brainB.querySelector('span');
+const minds = (v) => { try { localStorage.setItem('theo-brain', v); } catch { /* fine */ } };
+let wise = (() => {
+  let v = null; try { v = localStorage.getItem('theo-brain'); } catch { /* private window */ }
+  if (v === '0' || v === 'waking') return false;
+  if (v === BRAIN || (v === '1' && BRAIN === 'brain-2')) return true;
+  if (navigator.connection?.saveData) return false;
+  if (typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 2) return false;
+  return true;
+})();
 addEventListener('pagehide', () => { if (wise && brain.state === 'waking') minds(BRAIN); });
-const showBrain = (s) => { inside.brain(brain.state === 'on', s); brainS.textContent = s ?? (brain.state === 'on' ? 'Turn it off' : `Turn it on (${SIZE} download)`); brainB.setAttribute('aria-pressed', brain.state === 'on'); $('brain-open').classList.toggle('awake', brain.state === 'on'); };
+const showBrain = (s, waking = brain.state === 'waking') => {
+  inside.brain(brain.state === 'on', s);
+  brainS.textContent = s ?? (brain.state === 'on' ? 'Turn it off' : `Turn it on (${SIZE} download)`);
+  brainB.setAttribute('aria-pressed', brain.state === 'on');
+  const openB = $('brain-open');
+  openB.classList.toggle('awake', brain.state === 'on');
+  openB.classList.toggle('waking', waking);
+  openB.setAttribute('aria-label', brain.state === 'on' ? 'Theo’s brain (on)' : waking ? 'Theo’s brain (waking up)' : 'Theo’s brain');
+};
 async function wakeBrain() {
-  showBrain('Looking for it…'); minds('waking'); const ok = await brain.wake((k) => { brainB.style.setProperty('--p', `${Math.round(k * 100)}%`); showBrain(k < 1 ? `Growing a brain… ${Math.round(k * 100)}%` : 'Waking up…'); }); brainB.style.removeProperty('--p'); showBrain(ok ? null : 'No brain today. Try again?');
+  showBrain('Looking for it…', true); minds('waking'); const ok = await brain.wake((k) => { brainB.style.setProperty('--p', `${Math.round(k * 100)}%`); showBrain(k < 1 ? `Growing a brain… ${Math.round(k * 100)}%` : 'Waking up…', true); }); brainB.style.removeProperty('--p'); showBrain(ok ? null : 'No brain today. Try again?', false);
   ideaB.hidden = !ok; if (ok) { say('oh. I have thoughts now.'); for (const k of ['pet', 'mugAfter']) brain.prepare(k, now_()); }
   wise = ok; minds(ok ? BRAIN : '0');
 }
@@ -499,7 +615,7 @@ $('idea-dream').addEventListener('click', () => haveIdea({ mode: 'dream' }));
 $('idea-liked').addEventListener('click', () => haveIdea({ mode: 'liked' }));
 for (const b of document.querySelectorAll('#idea-topics [data-topic]')) b.addEventListener('click', () => haveIdea({ focus: b.dataset.topic }));
 weather.onThunder = (near) => mind.thunder(near); if (!window.__byHand) weather.start();
-showBrain(); if (wise && !window.__byHand) wakeBrain();
+showBrain(); if (wise && !window.__byHand) setTimeout(() => { if (brain.state === 'off') wakeBrain(); }, 400);
 let gone = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { stopLoop(); gone = performance.now(); saveNeeds(); sound.hush(true, music.on && !quiet); } else { sound.hush(false, music.on && !quiet); last = performance.now(); reconcileFocus(); if (gone) needs.away((performance.now() - gone) / 60000); if (gone && performance.now() - gone > 40000 && !string.on && !mind.inBox) mind.do('back'); scheduleFrame(); } });
 
 // Only the cardinal is a target for Theo's existing bird reactions.

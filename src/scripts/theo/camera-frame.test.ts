@@ -6,8 +6,13 @@ import {
   CAMERA_PRESETS,
   computeSafeRegion,
   createCameraState,
+  orbitCamera,
+  panFreeCamera,
   projectPoint,
+  resetFollowOrbit,
   stepCameraFraming,
+  syncFreeFromCurrent,
+  zoomCamera,
 } from './camera-frame.js';
 
 interface ViewportSpec {
@@ -516,5 +521,60 @@ describe('Theo Room camera framing', () => {
     const rmWithDrift = settlePreset('room', { x: 1, y: 1 }, true);
     expect(rmWithDrift.eye.distanceTo(rmNoDrift.eye)).toBeLessThan(1e-6);
     expect(rmWithDrift.look.distanceTo(rmNoDrift.look)).toBeLessThan(1e-6);
+  });
+
+  it('tracks Theo tightly in follow (cat-locked) mode and allows bounded orbit and zoom', () => {
+    expect(CAMERA_PRESETS).toEqual(expect.arrayContaining(['follow', 'free']));
+    const vp = VIEWPORTS.desktop;
+    const safe = makeSafe(vp);
+    const state = createCameraState();
+
+    // Move Theo to the armchair perch and verify camera locks tightly onto him.
+    const chairCat = { pos: V(2.62, 0.88, -1.02), head: V(2.62, 1.65, -0.88), chest: V(2.62, 1.38, -0.95) };
+    runSteps(state, makeInput(vp, safe, { cat: chairCat, interaction: { preset: 'follow' } }), 180, 1 / 60, false);
+    const projected = projectWithCamera(chairCat.head, state.eye, state.look, vp);
+    expect(Math.abs(projected.ndcX)).toBeLessThan(0.15);
+    expect(Math.abs(projected.ndcY)).toBeLessThan(0.2);
+
+    // Orbit and zoom while staying inside the room walls.
+    orbitCamera(state, 'follow', 5, -5);
+    zoomCamera(state, 'follow', 0.1);
+    runSteps(state, makeInput(vp, safe, { cat: chairCat, interaction: { preset: 'follow' } }), 120, 1 / 60, false);
+    expect(state.eye.x).toBeGreaterThanOrEqual(-3.36);
+    expect(state.eye.x).toBeLessThanOrEqual(3.56);
+    expect(state.eye.y).toBeGreaterThanOrEqual(0.34);
+    expect(state.eye.y).toBeLessThanOrEqual(3.76);
+    expect(state.eye.z).toBeGreaterThanOrEqual(-1.51);
+
+    resetFollowOrbit(state);
+    expect(state.follow.yaw).toBe(0);
+  });
+
+  it('enters free look without jumping, pans/orbits smoothly, and dollies close to the back shelf within room bounds', () => {
+    const vp = VIEWPORTS.desktop;
+    const safe = makeSafe(vp);
+    const state = createCameraState();
+    const startEye = state.eye.clone();
+    const startLook = state.look.clone();
+
+    syncFreeFromCurrent(state);
+    stepCameraFraming(state, makeInput(vp, safe, { interaction: { preset: 'free' } }), 1 / 60, true);
+    expect(state.eye.distanceTo(startEye)).toBeLessThan(0.05);
+    expect(state.look.distanceTo(startLook)).toBeLessThan(0.05);
+
+    // Pan up-right toward the back shelf and zoom in deeply.
+    panFreeCamera(state, -0.35, 0.35, vp);
+    for (let i = 0; i < 18; i++) zoomCamera(state, 'free', 0.85);
+    orbitCamera(state, 'free', 0.25, -0.1);
+    runSteps(state, makeInput(vp, safe, { interaction: { preset: 'free' } }), 120, 1 / 60, false);
+
+    // Camera moved right and up and dollied deep into the room while respecting wall bounds.
+    expect(state.look.x).toBeGreaterThan(1.0);
+    expect(state.look.y).toBeGreaterThan(2.0);
+    expect(state.look.z).toBeLessThan(-0.5);
+    expect(state.eye.z).toBeLessThan(2.5);
+    expect(state.eye.z).toBeGreaterThanOrEqual(-1.51);
+    expect(state.eye.x).toBeGreaterThanOrEqual(-3.36);
+    expect(state.eye.x).toBeLessThanOrEqual(3.56);
   });
 });

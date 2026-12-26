@@ -40,12 +40,27 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 <nav id="top" aria-label="Room controls">
 <a id="home" class="glass round" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg><span>Outside</span></a>
 <button id="focus-pill" class="glass round" type="button" hidden aria-expanded="false" aria-controls="clock-pop" aria-label="Work timer"><span id="focus-time">25:00</span></button>
+<button id="cam-pill" class="glass round" type="button" hidden aria-label="Return camera to Theo"><span id="cam-pill-text">Back to Theo</span></button>
 <div class="glass group">
+<button id="cam-open" class="tool" type="button" aria-expanded="false" aria-controls="cam-pop" aria-label="Camera view"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle class="fill" cx="12" cy="12" r="3"/></svg></button>
 <button id="brain-open" class="tool" type="button" aria-expanded="false" aria-controls="brain-pop" aria-label="Theo’s brain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.8A3 3 0 0 0 6.6 7.3 3.2 3.2 0 0 0 4.8 12.5 3.3 3.3 0 0 0 7 17.8a2.900 2.900 0 0 0 5 .7zM12 5.8a3 3 0 0 1 5.400 1.5 3.2 3.2 0 0 1 1.8 5.2 3.3 3.3 0 0 1-2.2 5.3 2.900 2.900 0 0 1-5 .7M8.8 10.2c1 0 1.700.7 1.700 1.700M15.2 13.600c-1 0-1.700-.6-1.700-1.600"/></svg></button>
 <button id="snap" class="tool" type="button" aria-label="Take a picture of Theo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3.5L9 6h6l1.5 2.5H20V18.500H4z"/><circle class="fill" cx="12" cy="13.2" r="3.2"/></svg></button>
 <button id="sound-open" class="tool" type="button" aria-expanded="false" aria-controls="sound-pop" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4V5.5l-4.5 4z"/><path class="waves" d="M15.5 9.2a4 4 0 0 1 0 5.600M18 6.5a8 8 0 0 1 0 11"/><path class="crossed" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
 </div>
 </nav>
+<section id="cam-pop" class="glass pop" aria-label="Camera view" hidden>
+<h2>Camera</h2>
+<p>Drag the room to look around, scroll or pinch to zoom, or lock the view onto Theo. Right-drag or hold Shift to orbit.</p>
+<div id="cam-presets" role="group" aria-label="Camera view">
+<button class="chip" type="button" data-cam="default" aria-pressed="true">Auto</button>
+<button class="chip" type="button" data-cam="follow" aria-pressed="false">Follow Theo</button>
+<button class="chip" type="button" data-cam="free" aria-pressed="false">Free look</button>
+<button class="chip" type="button" data-cam="room" aria-pressed="false">Room</button>
+<button class="chip" type="button" data-cam="floor" aria-pressed="false">Floor</button>
+<button class="chip" type="button" data-cam="chair" aria-pressed="false">Chair</button>
+</div>
+<button id="cam-reset" class="wide" type="button">Reset view</button>
+</section>
 <section id="sound-pop" class="glass pop" aria-label="Sound" hidden>
 <div class="record"><i aria-hidden="true"></i><p><small>Now playing</small><b id="record"></b></p><button id="music" class="tool" type="button" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill play" d="M8.5 5.5v13l10-6.5z"/><path class="pause" d="M9 6v12M15 6v12"/></svg></button><button id="flip" class="tool" type="button" aria-label="Next record"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 6v12l8.5-6z"/><path d="M17.5 6v12"/></svg></button></div>
 <label class="slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 17.5V6l9-2v11.5"/><circle class="fill" cx="7" cy="17.5" r="2.5"/><circle class="fill" cx="16" cy="15.5" r="2.5"/></svg><span>Music</span><input id="vol-music" type="range" min="0" max="100" step="1" /><output for="vol-music"></output></label>
@@ -76,13 +91,6 @@ const picture = new URL('/images/social/theo.jpg', Astro.site);
 </div>
 <button id="focus-btn" class="wide main" type="button">Work for 25 minutes</button>
 <button id="light-btn" class="wide" type="button">Turn the light</button>
-<p class="pop-sub">Camera view</p>
-<div id="cam-presets" role="group" aria-label="Camera view">
-<button class="chip" type="button" data-cam="default" aria-pressed="true">Auto</button>
-<button class="chip" type="button" data-cam="room" aria-pressed="false">Room</button>
-<button class="chip" type="button" data-cam="floor" aria-pressed="false">Floor</button>
-<button class="chip" type="button" data-cam="chair" aria-pressed="false">Chair</button>
-</div>
 </section>
 <div id="dock" class="glass" role="group" aria-label="Things to do with Theo">
 <button id="string" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20.5 15.5 5"/><path d="M15.5 5c1.5-2 4.5-1 4 1.5-.3 1.300-1 2-1 3.5"/><path class="fill" d="M18.5 10c1.8 1.5 2.3 4 .9 6.5-1.900-1.2-2.8-4-.9-6.5z"/><path d="M18.3 11.5c-1.700.7-2.700 2.300-2.5 4.300"/></svg><span>String</span></button>
@@ -179,14 +187,16 @@ svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .tool{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;transition:background .18s}
 .wide{min-height:46px;padding:0 18px;border-radius:23px;background:rgba(255,240,220,.12);font-weight:650;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .18s}
 .main{background:var(--sun);color:var(--ink);font-weight:750}
-@media(hover:hover){.tool:hover,.wide:hover,#home:hover,#focus-pill:hover,.chip:hover{background:rgba(255,240,220,.2)}.main:hover{background:#ffd985}}
+@media(hover:hover){.tool:hover,.wide:hover,#home:hover,#focus-pill:hover,#cam-pill:hover,.chip:hover{background:rgba(255,240,220,.2)}.main:hover{background:#ffd985}}
 /* Along the top. */
 #top{position:absolute;inset:14px var(--edge) auto;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}#top>*{pointer-events:auto}
 .group{display:flex;border-radius:26px;padding:2px}
 #home{display:flex;align-items:center;gap:4px;height:52px;padding:0 20px 0 12px;border-radius:26px;font-weight:650;transition:background .18s}
-#focus-pill{height:52px;padding:0 18px;border-radius:26px;display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;transition:background .18s}#focus-pill[hidden]{display:none}#focus-pill::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--sun)}#focus-pill[aria-expanded=true]{background:rgba(255,240,220,.2)}
+#focus-pill,#cam-pill{height:52px;padding:0 16px;border-radius:26px;display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;transition:background .18s}#focus-pill[hidden],#cam-pill[hidden]{display:none}#focus-pill::before,#cam-pill::before{content:'';width:8px;height:8px;flex:none;border-radius:50%;background:var(--sun)}#focus-pill[aria-expanded=true]{background:rgba(255,240,220,.2)}
 [aria-expanded=true].tool{background:rgba(255,240,220,.2)}
-#brain-open.awake{color:var(--sun)}
+#brain-open.awake,#cam-open.active-cam{color:var(--sun)}
+#brain-open.waking{color:var(--sun);animation:brainWake 1.6s ease-in-out infinite}
+@keyframes brainWake{0%,100%{opacity:1}50%{opacity:.45}}
 .crossed{display:none}.muted .crossed{display:inline}.muted .waves{display:none}
 /* What opens from it. */
 .pop{position:absolute;top:76px;right:var(--edge);z-index:2;width:min(332px,calc(100cqw - 28px));padding:18px;border-radius:26px;--glass:rgba(32,23,42,.84);display:grid;gap:12px;animation:drop .2s ease-out}.pop[hidden]{display:none}
@@ -228,7 +238,7 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #say.under:not(.dream)::after{bottom:auto;top:-8px;scale:1 -1}
 #say.dream{background:#dfe7ff;color:#333c68}#say.dream::before,#say.dream::after{content:'';clip-path:none;translate:0;position:absolute;background:inherit;border-radius:50%;left:46%;bottom:-14px;width:12px;height:12px}#say.dream::after{left:42%;bottom:-25px;width:7px;height:7px}
 #note{position:absolute;left:50%;top:18px;translate:-50% 0;padding:10px 18px;border-radius:22px;font-weight:650;pointer-events:none;opacity:0;transition:opacity .28s;width:max-content;max-width:calc(100cqw - 28px);text-align:center;--glass:rgba(32,23,42,.8)}
-#stage:has(#focus-pill:not([hidden])) #note{top:78px}
+#stage:has(#focus-pill:not([hidden]),#cam-pill:not([hidden])) #note{top:78px}
 #say.on,#note.on{opacity:1}
 /* His plan, crossed off as he goes. */
 #scrap{position:absolute;left:50%;bottom:calc(var(--low) + 88px);translate:-50% 0;width:max-content;max-width:min(calc(100cqw - 28px),620px);border-radius:24px;padding:12px 14px;display:grid;gap:8px;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}#scrap.on{opacity:1;visibility:visible;transition:opacity .35s}
@@ -290,7 +300,7 @@ input[type=range]:focus-visible{outline-offset:-4px;border-radius:12px}
 #clues{margin:18px 0;padding:0;list-style:none;display:grid;gap:12px}#clues li{padding-left:28px;position:relative;color:var(--soft)}#clues li::before{content:"";position:absolute;left:2px;top:3px;width:14px;height:14px;border-radius:50%;border:2px solid #7c6b8a;box-sizing:border-box}#clues .got{color:var(--text);font-weight:650}#clues .got::before{background:var(--sun);border-color:var(--sun)}
 #next-dream{width:100%;margin-bottom:14px}#hat-section{margin:14px 0;display:grid;gap:10px}#hat-chips .chip[aria-pressed=true]{background:var(--sun);color:var(--ink)}#do-trick{width:100%}
 .only-heard{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@container(max-width:640px){#dock{padding:5px;gap:0}#dock button{min-width:0;width:58px;height:58px;padding:5px 0 3px}#note{top:78px}#home{padding:0;width:52px;justify-content:center}#home span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+@container(max-width:640px){#dock{padding:5px;gap:0}#dock button{min-width:0;width:58px;height:58px;padding:5px 0 3px}#note{top:78px}#home{padding:0;width:52px;justify-content:center}#home span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#cam-pill{padding:0 12px;gap:6px;font-size:14px}}
 @container(max-width:372px){#dock button{width:51px}}
 @container(max-height:460px){#dock button{height:50px}#scrap{bottom:calc(var(--low) + 74px)}.pop{top:14px;right:calc(var(--edge) + 112px);max-height:calc(100cqh - 28px);overflow-y:auto;gap:4px;padding:12px 16px}#idea-pop{top:auto;bottom:calc(var(--low) + 70px);left:50%;right:auto;translate:-50% 0;max-height:calc(100cqh - var(--low) - 84px)}#tag{left:auto;right:var(--edge);translate:0 0!important;width:320px}}
 @media(max-width:760px){.looking #dock button{width:52px;height:48px}.looking #dock button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.looking #scrap{bottom:calc(var(--low) + 66px);padding:6px;border-radius:28px}.looking #idea-pop{bottom:calc(var(--low) + 64px)}#inside{inset:auto 0 0;width:auto;height:48dvh;border-left:0;border-top:1px solid var(--line)}.looking #stage{right:0;bottom:48dvh}#inside header{padding-top:4px}#tabs{margin-top:0}#scroll{padding-top:14px}#shelf header{padding-left:18px}#shelf-list{padding:0 16px 14px}#shelf footer{padding:10px 16px 14px}}

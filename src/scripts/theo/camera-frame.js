@@ -1,7 +1,7 @@
 import * as T from './three.js';
 import { clamp, ease, lerp } from './util.js';
 
-export const CAMERA_PRESETS = ['default', 'room', 'floor', 'chair'];
+export const CAMERA_PRESETS = ['default', 'follow', 'free', 'room', 'floor', 'chair'];
 
 // Room framing bounds (camera never backs behind unseen wall at z = 10.5).
 const EYE_X_MIN = -2.9;
@@ -10,6 +10,28 @@ const EYE_Y_MIN = 1.15;
 const EYE_Y_MAX = 3.2;
 const EYE_Z_MIN = 4.2;
 const EYE_Z_MAX = 9.95;
+
+// Expanded interior bounds for Free Look and Follow Theo so visitors can inspect shelves, table, and floor without clipping outside the room.
+const FREE_EYE_X_MIN = -3.35;
+const FREE_EYE_X_MAX = 3.55;
+const FREE_EYE_Y_MIN = 0.35;
+const FREE_EYE_Y_MAX = 3.75;
+const FREE_EYE_Z_MIN = -1.5;
+const FREE_EYE_Z_MAX = 9.85;
+
+const FREE_LOOK_X_MIN = -3.45;
+const FREE_LOOK_X_MAX = 3.65;
+const FREE_LOOK_Y_MIN = 0.15;
+const FREE_LOOK_Y_MAX = 3.55;
+const FREE_LOOK_Z_MIN = -2.48;
+const FREE_LOOK_Z_MAX = 2.6;
+
+const FREE_DIST_MIN = 1.1;
+const FREE_DIST_MAX = 9.8;
+const FOLLOW_DIST_MIN = 1.8;
+const FOLLOW_DIST_MAX = 7.2;
+const FOLLOW_DEFAULT_DIST = 3.6;
+const FOLLOW_DEFAULT_PITCH = 0.18;
 
 const LOOK_X_MIN = -3.05;
 const LOOK_X_MAX = 2.55;
@@ -25,6 +47,10 @@ const _projEye = new T.Vector3();
 const _projLook = new T.Vector3();
 const _candEye = new T.Vector3();
 const _candLook = new T.Vector3();
+const _fwd = new T.Vector3();
+const _right = new T.Vector3();
+const _up = new T.Vector3();
+const _worldUp = new T.Vector3(0, 1, 0);
 
 /**
  * Compute the usable viewport rectangle and NDC bounds inside top chrome and bottom dock.
@@ -109,6 +135,18 @@ export function createCameraState() {
     anchorX: 0,
     anchorY: 1.3,
     settled: false,
+    free: {
+      look: new T.Vector3(0, 1.3, 0),
+      yaw: 0,
+      pitch: 0.1,
+      dist: 8.6,
+      ready: false,
+    },
+    follow: {
+      yaw: 0,
+      pitch: FOLLOW_DEFAULT_PITCH,
+      dist: FOLLOW_DEFAULT_DIST,
+    },
   };
 }
 
@@ -118,9 +156,114 @@ function clampEye(eye) {
   eye.z = clamp(eye.z, EYE_Z_MIN, EYE_Z_MAX);
 }
 
+function clampFreeEye(eye) {
+  eye.x = clamp(eye.x, FREE_EYE_X_MIN, FREE_EYE_X_MAX);
+  eye.y = clamp(eye.y, FREE_EYE_Y_MIN, FREE_EYE_Y_MAX);
+  eye.z = clamp(eye.z, FREE_EYE_Z_MIN, FREE_EYE_Z_MAX);
+}
+
+function clampFreeLook(look) {
+  look.x = clamp(look.x, FREE_LOOK_X_MIN, FREE_LOOK_X_MAX);
+  look.y = clamp(look.y, FREE_LOOK_Y_MIN, FREE_LOOK_Y_MAX);
+  look.z = clamp(look.z, FREE_LOOK_Z_MIN, FREE_LOOK_Z_MAX);
+}
+
 function clampLook(look) {
   look.x = clamp(look.x, LOOK_X_MIN, LOOK_X_MAX);
   look.y = clamp(look.y, LOOK_Y_MIN, LOOK_Y_MAX);
+}
+
+function sphericalEye(out, target, yaw, pitch, dist) {
+  const cp = Math.cos(pitch);
+  out.set(
+    target.x + Math.sin(yaw) * cp * dist,
+    target.y + Math.sin(pitch) * dist,
+    target.z + Math.cos(yaw) * cp * dist,
+  );
+  clampFreeEye(out);
+  return out;
+}
+
+/** Seed Free Look state from the camera's current pose so entering Free Look never jumps. */
+export function syncFreeFromCurrent(state) {
+  const f = state.free;
+  f.look.copy(state.look);
+  clampFreeLook(f.look);
+  const dx = state.eye.x - f.look.x;
+  const dy = state.eye.y - f.look.y;
+  const dz = state.eye.z - f.look.z;
+  const dist = Math.hypot(dx, dy, dz) || 8.4;
+  f.dist = clamp(dist, FREE_DIST_MIN, FREE_DIST_MAX);
+  f.yaw = clamp(Math.atan2(dx, Math.max(0.05, dz)), -1.15, 1.15);
+  f.pitch = clamp(Math.asin(clamp(dy / dist, -0.95, 0.95)), -0.35, 0.72);
+  f.ready = true;
+}
+
+/** Reset the cat-locked orbit back to a clean front view of Theo. */
+export function resetFollowOrbit(state) {
+  state.follow.yaw = 0;
+  state.follow.pitch = FOLLOW_DEFAULT_PITCH;
+  state.follow.dist = FOLLOW_DEFAULT_DIST;
+}
+
+/** Pan the Free Look target across the room in screen space, scaled smoothly by zoom distance. */
+export function panFreeCamera(state, dxFrac, dyFrac, viewport) {
+  if (!state.free.ready) syncFreeFromCurrent(state);
+  const f = state.free;
+  const fovRad = ((viewport?.fovDeg ?? 32) * Math.PI) / 180;
+  const spanH = 2 * Math.tan(fovRad * 0.5) * f.dist;
+  const spanW = spanH * (viewport?.aspect ?? 1.5);
+  sphericalEye(_candEye, f.look, f.yaw, f.pitch, f.dist);
+  _fwd.copy(f.look).sub(_candEye).normalize();
+  _right.crossVectors(_fwd, _worldUp).normalize();
+  _up.crossVectors(_right, _fwd).normalize();
+  f.look.addScaledVector(_right, -dxFrac * spanW);
+  f.look.addScaledVector(_up, dyFrac * spanH);
+  clampFreeLook(f.look);
+  state.settled = false;
+}
+
+/** Orbit camera angle around the active target (Theo in follow mode, or look point in free mode). */
+export function orbitCamera(state, preset, dYaw, dPitch) {
+  if (preset === 'follow') {
+    state.follow.yaw = clamp(state.follow.yaw + dYaw, -1.15, 1.15);
+    state.follow.pitch = clamp(state.follow.pitch + dPitch, -0.15, 0.68);
+  } else {
+    if (!state.free.ready) syncFreeFromCurrent(state);
+    state.free.yaw = clamp(state.free.yaw + dYaw, -1.15, 1.15);
+    state.free.pitch = clamp(state.free.pitch + dPitch, -0.35, 0.72);
+  }
+  state.settled = false;
+}
+
+/** Zoom closer or further in free or follow mode. `factor < 1` zooms in, `factor > 1` zooms out. */
+export function zoomCamera(state, preset, factor) {
+  const k = clamp(factor, 0.5, 2.0);
+  if (preset === 'follow') {
+    state.follow.dist = clamp(state.follow.dist * k, FOLLOW_DIST_MIN, FOLLOW_DIST_MAX);
+  } else {
+    if (!state.free.ready) syncFreeFromCurrent(state);
+    const f = state.free;
+    const prev = f.dist;
+    const next = prev * k;
+    if (k < 1 && next < 2.2) {
+      // Dolly the look point forward along the camera ray so you can zoom all the way to the back shelf or side table.
+      sphericalEye(_candEye, f.look, f.yaw, f.pitch, Math.max(f.dist, 1.2));
+      _fwd.copy(f.look).sub(_candEye).normalize();
+      const step = Math.min(0.65, (2.2 - next) * 0.85);
+      f.look.addScaledVector(_fwd, step);
+      clampFreeLook(f.look);
+      f.dist = clamp(next, FREE_DIST_MIN, FREE_DIST_MAX);
+    } else if (k > 1 && f.look.z < -0.05) {
+      // Pull the look point back toward the middle of the room as you zoom back out.
+      const pull = Math.min(-f.look.z, (next - prev) * 0.9);
+      f.look.z = Math.min(0, f.look.z + pull);
+      f.dist = clamp(prev + (next - prev) * 0.45, FREE_DIST_MIN, FREE_DIST_MAX);
+    } else {
+      f.dist = clamp(next, FREE_DIST_MIN, FREE_DIST_MAX);
+    }
+  }
+  state.settled = false;
 }
 
 function isPointInsideSafe(pt, eye, look, viewport, safe, margin = 0) {
@@ -132,6 +275,41 @@ function isPointInsideSafe(pt, eye, look, viewport, safe, margin = 0) {
     p.ndcY >= safe.ndcBottom + margin &&
     p.ndcY <= safe.ndcTop - margin
   );
+}
+
+function stepFollowCamera(state, cat, viewport, dt, snap) {
+  const o = state.follow;
+  const dist = viewport.aspect < 1 ? clamp(o.dist * 1.18, FOLLOW_DIST_MIN, FOLLOW_DIST_MAX + 1.0) : o.dist;
+  const headY = cat.head?.y ?? ((cat.pos?.y ?? 0) + 0.75);
+  const chestY = cat.chest?.y ?? ((cat.pos?.y ?? 0) + 0.48);
+  _candLook.set(
+    clamp(cat.head?.x ?? cat.pos.x, FREE_LOOK_X_MIN, FREE_LOOK_X_MAX),
+    clamp(lerp(chestY, headY, 0.55), FREE_LOOK_Y_MIN, FREE_LOOK_Y_MAX),
+    clamp(cat.head?.z ?? cat.pos.z, FREE_LOOK_Z_MIN, FREE_LOOK_Z_MAX),
+  );
+  sphericalEye(_candEye, _candLook, o.yaw, o.pitch, dist);
+  const tLook = snap ? 1 : ease(6.0, dt);
+  const tEye = snap ? 1 : ease(4.2, dt);
+  state.look.lerp(_candLook, tLook);
+  state.eye.lerp(_candEye, tEye);
+  state.zoomed += (0 - state.zoomed) * tEye;
+  state.settled = false;
+  return { eye: state.eye, look: state.look, zoomed: state.zoomed, settled: false };
+}
+
+function stepFreeCamera(state, dt, snap) {
+  if (!state.free.ready) syncFreeFromCurrent(state);
+  const f = state.free;
+  clampFreeLook(f.look);
+  sphericalEye(_candEye, f.look, f.yaw, f.pitch, f.dist);
+  const t = snap ? 1 : ease(9.0, dt);
+  state.look.lerp(f.look, t);
+  state.eye.lerp(_candEye, t);
+  state.zoomed += (0 - state.zoomed) * t;
+  state.settled =
+    state.eye.distanceTo(_candEye) < 0.008 &&
+    state.look.distanceTo(f.look) < 0.008;
+  return { eye: state.eye, look: state.look, zoomed: state.zoomed, settled: state.settled };
 }
 
 function stepPresetCamera(state, preset, cat, viewport, dx, dy, dt, snap) {
@@ -301,6 +479,12 @@ export function stepCameraFraming(state, input, dt, snap = false) {
   }
 
   const preset = interaction?.preset ?? 'default';
+  if (preset === 'free') {
+    return stepFreeCamera(state, dt, snap);
+  }
+  if (preset === 'follow') {
+    return stepFollowCamera(state, cat, viewport, dt, snap);
+  }
   const calmFocus = !!(action?.focusing && !action?.stringOn && !interaction?.dragging && preset === 'default');
   const dx = interaction?.reducedMotion || calmFocus ? 0 : clamp(interaction?.drift?.x ?? 0, -1, 1);
   const dy = interaction?.reducedMotion || calmFocus ? 0 : clamp(interaction?.drift?.y ?? 0, -1, 1);
