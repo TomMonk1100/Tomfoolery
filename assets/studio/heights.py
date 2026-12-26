@@ -1,6 +1,6 @@
 """Everybody and everything on the height page, each one at its true size in metres.
 
-python heights.py -- what=tom|wave|you|you-red|you-blue|mug|penguin|fridge|door|stop|hoop|giraffe|windmill|saturn w=1000 spp=32
+python heights.py -- what=tom|wave|you|you-blue|you-plum|mug|penguin|fridge|door|stop|hoop|giraffe|windmill|saturn w=1000 spp=32
 
 The camera has no perspective, so a picture's height is the thing's height.
 `w` is the picture's longest side.
@@ -67,144 +67,306 @@ def front(name, im, box, rough=0.75):
     return t.done(kit._bsdf(t, tx, rough))
 
 
-# ---- Tom, drawn from the photo on the About page ---------------------------
-SUIT = "#454754"
+# ---- Tom, from the photo on the About page ---------------------------------
+def smooth_path(points, n=10):
+    """Fills in between rows of numbers with a curve that passes through every row."""
+    rows = [points[0], *points, points[-1]]
+    out = []
+    for i in range(1, len(rows) - 2):
+        a, b, c, d = rows[i - 1 : i + 3]
+        for k in range(n):
+            t = k / n
+            out.append([
+                0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t**3)
+                for p, q, r, s in zip(a, b, c, d)
+            ])
+    return out + [list(points[-1])]
 
 
-def suit():
-    x0, z0, x1, z1 = -0.5, 0.8, 0.5, 1.7
-    S = 2000
-    im = Image.new("RGB", (S, int(S * (z1 - z0) / (x1 - x0))), SUIT)
-    d = ImageDraw.Draw(im)
-    at = lambda x, z: ((x - x0) / (x1 - x0) * S, (z1 - z) / (x1 - x0) * S)
-    shape = lambda pts, fill: d.polygon([at(*p) for p in pts], fill=fill)
-    button = 1.17
-    shape([(-0.15, 1.70), (0.15, 1.70), (0.012, button), (-0.012, button)], "#F4E6C6")
-    shape([(-0.034, 1.60), (0.034, 1.60), (0.048, 1.29), (0.004, button), (-0.004, button), (-0.048, 1.29)], "#1F2C50")
-    for k in range(7):  # small gold flecks, like the tie in the photo
-        for j in (-1, 0, 1):
-            x, z = j * 0.022 + (0.011 if k % 2 else 0), 1.52 - k * 0.042
-            if abs(x) < 0.036:
-                cx, cy = at(x, z)
-                d.ellipse((cx - 7, cy - 7, cx + 7, cy + 7), fill="#C9A24A")
-    for s in (-1, 1):
-        shape([(s * 0.145, 1.70), (s * 0.235, 1.50), (s * 0.18, 1.475), (s * 0.205, 1.44), (s * 0.012, button)], "#2B2D38")
-        shape([(s * 0.15, 1.70), (s * 0.222, 1.505), (s * 0.165, 1.475), (s * 0.19, 1.445), (s * 0.014, button + 0.012)], "#545766")
-        d.line([at(s * 0.13, 1.02), at(s * 0.245, 1.035)], fill="#2B2D38", width=12)
-    d.line([at(0.0, button), at(0.03, 0.80)], fill="#25272F", width=9)
-    for z in (button - 0.015, button - 0.12):
-        cx, cy = at(0.014, z)
-        d.ellipse((cx - 17, cy - 17, cx + 17, cy + 17), fill="#1C1D25")
-    return front("suit", im, (x0, z0, x1, z1), 0.82)
+def loft(name, mat, rows, square=2.0, crease=0.0, wrinkle=0.0, seg=72, upright=False):
+    """A tailored tube: rows of x, y, z, half width, half depth. `square` 2 is an ellipse, more is boxier."""
+    rows = smooth_path(rows)
+    bm = bmesh.new()
+    rings = []
+    for i, (x, y, z, rx, ry) in enumerate(rows):
+        a, b = rows[max(0, i - 1)], rows[min(len(rows) - 1, i + 1)]
+        along = Vector((b[0] - a[0], b[1] - a[1], b[2] - a[2])).normalized()
+        deep = Vector((0, 1, 0)) if upright else (Vector((0, 1, 0)) - along * along.y).normalized()
+        side = Vector((1, 0, 0)) if upright else deep.cross(along)
+        ring = []
+        for k in range(seg):
+            t = k / seg * math.tau
+            c, s = math.cos(t), math.sin(t)
+            u = math.copysign(abs(c) ** (2 / square), c)
+            v = math.copysign(abs(s) ** (2 / square), s)
+            if crease and s < 0:
+                v -= crease * math.exp(-((c / 0.16) ** 2))
+            ring.append(bm.verts.new(Vector((x, y, z)) + side * rx * u + deep * ry * v))
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for k in range(seg):
+            bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+    bm.faces.new(rings[0])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = link(name, bm, mat, True)
+    if wrinkle:
+        tex = bpy.data.textures.new(name, "CLOUDS")
+        tex.noise_scale, tex.noise_depth = 0.085, 1
+        m = ob.modifiers.new("wrinkle", "DISPLACE")
+        m.texture, m.strength, m.mid_level, m.texture_coords = tex, wrinkle, 0.5, "GLOBAL"
+    return ob
+
+
+def surface(ob):
+    """Where the front of something is, at any x and z."""
+    from mathutils.bvhtree import BVHTree
+
+    bpy.context.view_layer.update()
+    me = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    tree = BVHTree.FromPolygons([ob.matrix_world @ v.co for v in me.vertices], [p.vertices for p in me.polygons])
+
+    def at(x, z):
+        hit = tree.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))[0]
+        return hit.y if hit else 0.0
+
+    return at
+
+
+def patch(name, mat, points, at, lift=0.002, thick=0.004):
+    """A flat piece of cloth, cut to an outline of x and z, and laid on a surface."""
+    bm = bmesh.new()
+    bm.faces.new([bm.verts.new((x, 0, z)) for x, z in points])
+    for axis in (0, 2):  # squares of 1 cm, so it can follow the body underneath
+        low, high = min(p[axis // 2] for p in points), max(p[axis // 2] for p in points)
+        for k in range(math.floor(low * 100) + 1, math.ceil(high * 100)):
+            at_line, across = [0, 0, 0], [0, 0, 0]
+            at_line[axis], across[axis] = k / 100, 1
+            bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], dist=1e-5, plane_co=at_line, plane_no=across)
+    rim = [e for e in bm.edges if e.is_boundary]
+    for v in bm.verts:
+        v.co.y = at(v.co.x, v.co.z) - lift - thick
+    side = bmesh.ops.extrude_edge_only(bm, edges=rim)["geom"]
+    for v in side:
+        if isinstance(v, bmesh.types.BMVert):
+            v.co.y += thick + lift
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = link(name, bm, mat, True)
+    edges = {f.index for f in ob.data.polygons if abs(f.normal.y) < 0.2}
+    for i in edges:
+        ob.data.polygons[i].use_smooth = False
+    return ob
+
+
+def lid(mat, c, r, facing, keep):
+    """Part of a shell around an eyeball."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=5, radius=r)
+    n = Vector(facing).normalized()
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.normalized().dot(n) < keep], context="VERTS")
+    ob = link("lid", bm, mat, True, c, (0, 0, 0), (1.12, 0.9, 0.86))
+    ob.modifiers.new("thick", "SOLIDIFY").thickness = -0.0012
+    return ob
+
+
+def bristle(name, mat, on, count, length, fall, thick=0.0008, keep=lambda p: True):
+    """Real hairs, rooted all over something and combed downward."""
+    bpy.context.view_layer.update()
+    me = on.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    spots = [(on.matrix_world @ v.co, v.normal.copy()) for v in me.vertices if keep(on.matrix_world @ v.co)]
+    bm = bmesh.new()
+    for _ in range(count):
+        p, n = random.choice(spots)
+        p = p + Vector(random.uniform(-0.002, 0.002) for _ in range(3))
+        out = (n + Vector((0, 0, -fall)) + Vector(random.uniform(-0.45, 0.45) for _ in range(3))).normalized()
+        size = length * random.uniform(0.5, 1.25)
+        curl = Vector(random.uniform(-0.35, 0.35) for _ in range(3)) + Vector((0, 0, -0.3))
+        side = out.cross(Vector((0.3, 1, 0.2))).normalized() * thick
+        a = [bm.verts.new(p + side), bm.verts.new(p - side)]
+        mid = p + out * size * 0.55
+        b = [bm.verts.new(mid + side * 0.8), bm.verts.new(mid - side * 0.8)]
+        tip = bm.verts.new(p + (out + curl * 0.5).normalized() * size)
+        bm.faces.new((a[0], a[1], b[1], b[0]))
+        bm.faces.new((b[0], b[1], tip))
+    return link(name, bm, mat, False)
 
 
 def tom(wave=False):
-    skin = paint("skin", "#E0A27E", 0.5, 0, 0.07, 6, None, 0.12)
-    pink = paint("pink", "#D88468", 0.55, 0, 0.06, 6)
-    hair = paint("hair", "#33201A", 0.85, 0, 0.35, 34, "#6B3B22")
-    cloth = paint("cloth", SUIT, 0.85, 0, 0.1, 9)
-    legs = paint("legs", "#3B3D49", 0.85, 0, 0.1, 9)
-    shoe = paint("shoe", "#4A2A1A", 0.62, 0, 0.2, 9)
-    cream = paint("cream", "#F4E6C6", 0.7, 0, 0.05)
-    black = paint("black", "#1B1418", 0.15, 0, 0.05, 5, None, 0.7)
+    skin = paint("skin", "#D99A76", 0.52, 0, 0.06, 7, None, 0.06)
+    warm = paint("warm", "#CC8465", 0.55, 0, 0.06, 7)
+    hair = paint("hair", "#2A1A14", 0.8, 0, 0.3, 40, "#4A2B1C")
+    strand = paint("strand", "#38221A", 0.6, 0, 0.45, 60, "#7A4A2E")
+    cloth = paint("cloth", "#3A3E4E", 0.88, 0, 0.09, 30)
+    lapel = paint("lapel", "#434859", 0.85, 0, 0.07, 30)
+    dark = paint("seam", "#1F222D", 0.85, 0, 0.05)
+    slack = paint("slack", "#343847", 0.88, 0, 0.09, 30)
+    shoe = paint("shoe", "#3E2417", 0.6, 0, 0.2, 9)
+    next(n for n in shoe.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0.1
+    sole = paint("sole", "#17131A", 0.9)
+    cream = paint("cream", "#F3E7CB", 0.75, 0, 0.04)
+    navy = paint("tie", "#1D3260", 0.5, 0, 0.08, 20)
+    gold = paint("fleck", "#D49A3C", 0.5, 0, 0.05)
 
     for s in (-1, 1):
-        blob("shoe", shoe, [((s * 0.135, 0.05, 0.058), (s * 0.165, -0.15, 0.048), 0.062, 0.056, 1)], 0.008, 6)
-        blob("sole", paint("sole", "#1E1A1E", 0.9), [((s * 0.135, 0.05, 0.012), (s * 0.165, -0.15, 0.012), 0.062, 0.058, 1)], 0.006, 2).scale = (1, 1, 0.22)
-    blob(
-        "trousers",
-        legs,
-        [((s * 0.115, 0, 0.98), (s * 0.128, 0, 0.55), 0.128, 0.104, 0.9) for s in (-1, 1)]
-        + [((s * 0.128, 0, 0.55), (s * 0.138, 0.01, 0.12), 0.104, 0.086, 0.95) for s in (-1, 1)],
-        0.012,
-        6,
-    )
-    blob(
+        blob("shoe", shoe, [((s * 0.122, 0.07, 0.050), (s * 0.140, -0.13, 0.040), 0.047, 0.047, 1), ((s * 0.140, -0.13, 0.036), (s * 0.147, -0.185, 0.032), 0.046, 0.034, 1)], 0.006, 5)
+        blob("sole", sole, [((s * 0.122, 0.07, 0), (s * 0.147, -0.185, 0), 0.050, 0.044, 1)], 0.006, 2).scale = (1, 1, 0.3)
+        loft(
+            "leg",
+            slack,
+            [(s * 0.092, 0.0, 1.02, 0.108, 0.125), (s * 0.098, 0.0, 0.86, 0.103, 0.118), (s * 0.106, 0.0, 0.55, 0.077, 0.090), (s * 0.114, 0.012, 0.30, 0.066, 0.082), (s * 0.121, 0.012, 0.075, 0.061, 0.086)],
+            2.2,
+            0.07,
+            0.012,
+        )
+
+    body = loft(
         "jacket",
-        suit(),
+        cloth,
         [
-            *(((s * 0.085, 0, 0.90), (s * 0.095, -0.015, 1.12), 0.176, 0.186, 0.92) for s in (-1, 1)),
-            *(((s * 0.095, -0.015, 1.12), (s * 0.115, -0.005, 1.38), 0.186, 0.180, 0.92) for s in (-1, 1)),
-            ((-0.205, 0, 1.485), (0.205, 0, 1.485), 0.112, 0.112, 1.0),
-            ((-0.09, 0, 1.55), (0.09, 0, 1.55), 0.095, 0.095, 1.0),
+            (0, 0, 0.885, 0.212, 0.150),
+            (0, 0, 0.98, 0.214, 0.152),
+            (0, 0, 1.10, 0.208, 0.152),
+            (0, 0, 1.23, 0.199, 0.150),
+            (0, 0, 1.38, 0.221, 0.154),
+            (0, 0, 1.50, 0.240, 0.150),
+            (0, 0, 1.60, 0.258, 0.130),
+            (0, 0.005, 1.658, 0.240, 0.106),
+            (0, 0.010, 1.694, 0.168, 0.090),
+            (0, 0.012, 1.722, 0.092, 0.078),
         ],
-        0.011,
-        16,
+        2.35,
+        0,
+        0.006,
+        96,
+        True,
     )
-    bpy.data.objects["jacket"].modifiers.new("hem", "BOOLEAN")
-    cutter = Boards("cutter", cloth)
-    cutter.box((0, 0, 0.60), (2, 2, 0.50), bev=0)
-    cutter = cutter.done()
-    cutter.hide_render = True
-    hem = bpy.data.objects["jacket"].modifiers["hem"]
-    hem.object, hem.operation, hem.solver = cutter, "DIFFERENCE", "EXACT"
-    ball("flap", cream, (0, -0.02, 1.625), 1, (0.125, 0.115, 0.05))
+    body = surface(body)
+    button = 1.235
+    patch("shirt", cream, [(-0.098, 1.700), (0.098, 1.700), (0.088, 1.56), (0.012, button), (-0.012, button), (-0.088, 1.56)], body, 0.001, 0.003)
+    tie = [(-0.021, 1.690), (0.021, 1.690), (0.027, 1.60), (0.040, 1.40), (0.022, button), (-0.022, button), (-0.040, 1.40), (-0.027, 1.60)]
+    patch("tie", navy, tie, body, 0.006, 0.006)
+    for k in range(13):
+        for j in (-1, 0, 1):
+            x, z = j * 0.024 + (0.012 if k % 2 else 0), 1.645 - k * 0.030
+            if abs(x) < 0.029:
+                w, h = (0.0048, 0.0022) if (k + j) % 2 else (0.0022, 0.0048)
+                patch("fleck", gold, [(x - w, z - h), (x + w, z - h), (x + w, z + h), (x - w, z + h)], body, 0.0125, 0.001)
+    for s in (-1, 1):
+        # notched lapels, folded back over the chest, with a dark line of shade under them
+        edge = [(s * 0.100, 1.712), (s * 0.152, 1.600), (s * 0.116, 1.577), (s * 0.158, 1.556), (s * 0.128, 1.44), (s * 0.010, button - 0.004), (s * 0.052, 1.44), (s * 0.078, 1.58)]
+        patch("shade", dark, [(x + s * (0.0045 if i in (1, 2, 3, 4) else 0), z - (0.003 if i in (3, 4, 5) else 0)) for i, (x, z) in enumerate(edge)], body, 0.003, 0.002)
+        patch("lapel", lapel, edge, body, 0.012, 0.006)
+        patch("flap", lapel, [(s * 0.095, 1.088), (s * 0.182, 1.098), (s * 0.183, 1.056), (s * 0.097, 1.046)], body, 0.002, 0.005)
+        patch("seam", dark, [(s * 0.094, 1.092), (s * 0.183, 1.102), (s * 0.183, 1.096), (s * 0.094, 1.086)], body, 0.005, 0.004)
+        patch("dart", dark, [(s * 0.128, 1.42), (s * 0.1295, 1.42), (s * 0.1335, 1.11), (s * 0.132, 1.11)], body, 0.002, 0.001)
+    patch("breast", lapel, [(0.128, 1.455), (0.196, 1.470), (0.196, 1.450), (0.128, 1.435)], body, 0.002, 0.004)
+    patch("closing", dark, [(0.008, button), (0.0125, button), (0.030, 1.02), (0.062, 0.886), (0.056, 0.886), (0.024, 1.02)], body, 0.003, 0.003)
+    patch("cutaway", slack, [(-0.030, 0.884), (0.060, 0.884), (0.030, 1.000), (0.018, 1.000)], body, 0.0025, 0.001)
+    for z in (button - 0.012, button - 0.115):
+        ball("button", dark, (0.006, -0.1555 if z > 1.15 else -0.158, z), 1, (0.0095, 0.005, 0.0095))
 
-    def arm(s, elbow, wrist, tip):
-        shoulder = (s * 0.275, 0, 1.485)
-        blob("sleeve", cloth, [(shoulder, elbow, 0.098, 0.076, 1), (elbow, wrist, 0.076, 0.060, 1)], 0.010, 6)
-        e, w, t = Vector(elbow), Vector(wrist), Vector(tip)
-        way = (w - e).normalized()
-        cyl("cuff", cream, w + way * 0.02, w + way * 0.075, 0.054, 32, 0.052)
-        return w + way * 0.075, t
-
-    hang = lambda s: ((s * 0.385, 0.02, 1.20), (s * 0.375, -0.05, 0.965), (s * 0.36, -0.07, 0.80))
+    cloth_arm = lambda rows: loft("sleeve", cloth, rows, 2.1, 0, 0.012)
     for s in (-1, 1):
         if wave and s == 1:
-            root, _ = arm(s, (0.52, -0.03, 1.37), (0.60, -0.08, 1.62), (0, 0, 0))
-            palm = root + Vector((0.018, -0.005, 0.055))
-            parts = [(root, palm, 0.042, 0.050, 0.6)]
-            for k, (dx, dz) in enumerate(((-0.040, 0.112), (-0.006, 0.128), (0.030, 0.120), (0.062, 0.098))):
-                parts.append((palm + Vector((dx * 0.6, 0, 0.02)), palm + Vector((dx, 0, dz)), 0.0175, 0.0155, 1))
-            parts.append((palm + Vector((-0.02, 0, -0.02)), palm + Vector((-0.088, -0.01, 0.045)), 0.020, 0.0165, 1))
-            blob("hand", skin, parts, 0.0055, 5)
-        else:
-            root, tip = arm(s, *hang(s))
-            blob(
-                "hand",
-                skin,
-                [
-                    (root, tip + Vector((0, 0, 0.06)), 0.044, 0.050, 0.72),
-                    (tip + Vector((0, 0, 0.06)), tip, 0.047, 0.036, 0.72),
-                    (root + Vector((-s * 0.03, -0.02, -0.02)), tip + Vector((-s * 0.052, -0.03, 0.055)), 0.022, 0.018, 1),
-                ],
-                0.007,
-                5,
-            )
+            cloth_arm([(0.140, 0.005, 1.606, 0.058, 0.070), (0.245, 0.0, 1.592, 0.064, 0.072), (0.340, -0.01, 1.548, 0.057, 0.064), (0.420, -0.03, 1.524, 0.052, 0.058), (0.486, -0.045, 1.552, 0.049, 0.055), (0.518, -0.060, 1.615, 0.047, 0.052), (0.532, -0.072, 1.680, 0.044, 0.048), (0.540, -0.08, 1.745, 0.041, 0.044)])
+            wrist, palm = Vector((0.543, -0.082, 1.76)), Vector((0.550, -0.086, 1.835))
+            cyl("cuff", cream, (0.538, -0.080, 1.735), (0.543, -0.082, 1.762), 0.038, 32, 0.037)
+            parts = [(wrist, palm + Vector((0, 0, -0.03)), 0.026, 0.034, 0.7), (palm + Vector((-0.016, 0, 0)), palm + Vector((0.018, 0, 0)), 0.027, 0.026, 0.55)]
+            for dx, dz, r in ((-0.036, 0.098, 0.0102), (-0.012, 0.112, 0.0106), (0.014, 0.107, 0.0104), (0.040, 0.086, 0.0092)):
+                parts.append((palm + Vector((dx * 0.8, 0, 0.012)), palm + Vector((dx * 1.12, -0.004, dz)), r, r * 0.86, 1))
+            parts.append((palm + Vector((-0.022, 0, -0.022)), palm + Vector((-0.070, -0.008, 0.030)), 0.0140, 0.0100, 1))
+            blob("hand", skin, parts, 0.0036, 3)
+            continue
+        cloth_arm([(s * 0.150, 0.006, 1.640, 0.026, 0.060), (s * 0.214, 0.005, 1.628, 0.044, 0.074), (s * 0.254, 0.004, 1.560, 0.054, 0.077), (s * 0.268, 0.004, 1.44, 0.055, 0.070), (s * 0.280, 0.006, 1.29, 0.051, 0.062), (s * 0.287, -0.014, 1.18, 0.048, 0.056), (s * 0.290, -0.045, 1.035, 0.040, 0.046)])
+        cyl("cuff", cream, (s * 0.290, -0.043, 1.045), (s * 0.290, -0.050, 1.018), 0.036, 32, 0.036)
+        root = Vector((s * 0.290, -0.052, 1.015))
+        parts = [(root, root + Vector((s * 0.002, -0.012, -0.075)), 0.029, 0.034, 0.75)]
+        for k in range(4):  # a loose hand, its back half turned to us, fingers curling in
+            knuckle = root + Vector((-s * (0.022 - k * 0.0150), -0.030 + k * 0.012, -0.084 + 0.004 * abs(k - 1)))
+            bend = knuckle + Vector((s * 0.001, -0.007, -0.046 + abs(k - 1) * 0.005))
+            parts += [(knuckle, bend, 0.0104, 0.0098, 1), (bend, bend + Vector((-s * 0.006, 0.012, -0.036 + 0.005 * abs(k - 1))), 0.0096, 0.0080, 1)]
+        thumb = root + Vector((-s * 0.038, -0.030, -0.052))
+        parts += [(root + Vector((-s * 0.008, -0.012, -0.018)), thumb, 0.0165, 0.0120, 1), (thumb, thumb + Vector((-s * 0.003, -0.008, -0.044)), 0.0115, 0.0090, 1)]
+        blob("hand", skin, parts, 0.0036, 3)
+
+    # neck and collar
+    loft("neck", skin, [(0, 0.022, 1.68, 0.074, 0.076), (0, 0.018, 1.75, 0.070, 0.074), (0, 0.012, 1.83, 0.072, 0.078)], upright=True)
+    loft("stand", cream, [(0, 0.012, 1.690, 0.096, 0.094), (0, 0.014, 1.720, 0.084, 0.086), (0, 0.018, 1.752, 0.079, 0.082)], upright=True)
+    for s in (-1, 1):
+        bm = bmesh.new()
+        ring = [bm.verts.new(v) for v in ((s * 0.004, -0.076, 1.748), (s * 0.076, -0.030, 1.764), (s * 0.094, -0.060, 1.706), (s * 0.052, -0.122, 1.655))]
+        bm.faces.new(ring)
+        ob = link("collar", bm, cream, False)
+        m = ob.modifiers.new("thick", "SOLIDIFY")
+        m.thickness, m.offset = 0.006, 0
+        m = ob.modifiers.new("edge", "BEVEL")
+        m.width, m.segments = 0.002, 2
+    blob("knot", navy, [((-0.010, -0.104, 1.722), (0.010, -0.104, 1.722), 0.016, 0.016, 0.8), ((0, -0.106, 1.722), (0, -0.112, 1.690), 0.019, 0.013, 0.8)], 0.003, 4)
 
     # the head: 2.032 m is the top of it
-    top, c = 2.032, 1.862
-    blob("head", skin, [((0, 0, c), (0, 0, c), 0.170, 0.170, 1), ((0, -0.01, 1.79), (0, -0.01, 1.76), 0.142, 0.125, 1)], 0.009, 5).scale = (0.93, 0.98, 1)
+    face = blob(
+        "head",
+        skin,
+        [
+            ((0, 0.018, 1.932), (0, 0.018, 1.932), 0.100, 0.100, 1.16),
+            ((0, -0.030, 1.930), (0, -0.030, 1.930), 0.084, 0.084, 1),
+            ((0, -0.012, 1.90), (0, -0.018, 1.835), 0.090, 0.074, 1.1),
+            ((-0.050, -0.062, 1.930), (0.050, -0.062, 1.930), 0.034, 0.034, 1),
+            ((-0.050, -0.066, 1.872), (-0.028, -0.082, 1.868), 0.030, 0.026, 1),
+            ((0.050, -0.066, 1.872), (0.028, -0.082, 1.868), 0.030, 0.026, 1),
+            ((0, -0.100, 1.928), (0, -0.126, 1.888), 0.0115, 0.0165, 1),
+            ((-0.0145, -0.112, 1.881), (0.0145, -0.112, 1.881), 0.0125, 0.0125, 1),
+        ],
+        0.0042,
+        5,
+    )
+    white, iris, pupil = paint("white", "#EDE6DA", 0.25), paint("iris", "#465A30", 0.25), paint("pupil", "#120E10", 0.12, 0, 0.02, 5, None, 0.8)
+    skin_at = surface(face)
     for s in (-1, 1):
-        ball("ear", pink, (s * 0.163, 0.015, 1.825), 1, (0.024, 0.038, 0.050), (0, 0, s * 0.3))
-        ball("cheek", pink, (s * 0.088, -0.128, 1.806), 1, (0.040, 0.022, 0.027), (0, 0, s * 0.5))
-        ball("white", cream, (s * 0.057, -0.143, 1.858), 1, (0.023, 0.017, 0.0165), (0, 0, s * 0.3))
-        ball("eye", black, (s * 0.053, -0.156, 1.858), 0.0150, (1, 0.6, 1.1))
-        ball("shine", glow("shine", "#FFFFFF", 5, "warm"), (s * 0.055 - 0.005, -0.1655, 1.863), 0.0038, seg=12)
-        tube("lid", skin, [(s * 0.030, -0.158, 1.868), (s * 0.057, -0.163, 1.8785), (s * 0.085, -0.147, 1.866)], 0.0065)
-        tube("brow", hair, [(s * 0.026, -0.166, 1.893), (s * 0.060, -0.163, 1.907), (s * 0.098, -0.137, 1.894)], 0.0098)
-    blob("nose", skin, [((0, -0.165, 1.855), (0, -0.186, 1.812), 0.017, 0.026, 1), ((-0.018, -0.172, 1.807), (0.018, -0.172, 1.807), 0.0165, 0.0165, 1)], 0.005, 5)
+        blob("ear", warm, [((s * 0.099, 0.022, 1.922), (s * 0.095, 0.012, 1.876), 0.019, 0.012, 1.1)], 0.004, 3)
+        x, z, r = s * 0.0375, 1.9035, 0.0165
+        c = Vector((x, skin_at(x, z) + 0.0055, z))
+        ball("eyeball", white, c, r, (1.12, 0.9, 0.86))
+        ball("iris", iris, c + Vector((-s * 0.0006, -0.0118, 0)), 0.0094, (1, 0.5, 1))
+        ball("pupil", pupil, c + Vector((-s * 0.0006, -0.0143, 0)), 0.0052, (1, 0.5, 1))
+        ball("shine", glow("shine", "#FFFFFF", 4, "warm"), c + Vector((-0.0026, -0.0166, 0.0030)), 0.0013, seg=10)
+        lid(hair, c, r * 1.05, (s * 0.15, -0.52, 0.85), 0.83)
+        lid(skin, c, r * 1.13, (s * 0.15, -0.42, 0.90), 0.785)
+        lid(skin, c, r * 1.10, (0, -0.35, -0.94), 0.74)
+        spine = [(s * 0.0190, 1.9365, 0.0036), (s * 0.034, 1.9410, 0.0046), (s * 0.050, 1.9400, 0.0042), (s * 0.0660, 1.9320, 0.0022)]
+        on = [(Vector((x, skin_at(x, z) - 0.0005, z)), r) for x, z, r in spine]
+        brow = blob("brow", hair, [(a, b, ra, rb, 1) for (a, ra), (b, rb) in zip(on, on[1:])], 0.0022, 2)
+        bristle("browhair", strand, brow, 420, 0.008, 0.0, 0.0005, lambda p: p.y < skin_at(p.x, p.z) + 0.001)
     beard = [
-        ((0, -0.075, 1.695), (0, -0.085, 1.610), 0.122, 0.082, 0.95),
-        ((-0.080, -0.065, 1.72), (0.080, -0.065, 1.72), 0.085, 0.085, 1.05),
-        ((0, -0.085, 1.60), (0, -0.09, 1.565), 0.075, 0.045, 0.9),
+        ((-0.036, -0.050, 1.800), (0.036, -0.050, 1.800), 0.050, 0.050, 1.0),
+        ((0, -0.066, 1.812), (0, -0.066, 1.788), 0.045, 0.045, 1.0),
+        ((-0.022, -0.088, 1.836), (0.022, -0.088, 1.836), 0.019, 0.019, 1.0),
     ]
     for s in (-1, 1):
-        beard += [((s * 0.115, -0.045, 1.735), (s * 0.152, -0.012, 1.845), 0.056, 0.019, 1.3)]
-        beard += [((s * 0.012, -0.170, 1.779), (s * 0.078, -0.140, 1.748), 0.021, 0.018, 1)]
-    ob = blob("beard", hair, beard, 0.0075, 4)
-    tex = bpy.data.textures.new("curl", "CLOUDS")
-    tex.noise_scale, tex.noise_depth = 0.022, 2
-    m = ob.modifiers.new("curls", "DISPLACE")
-    m.texture, m.strength, m.mid_level = tex, 0.022, 0.5
-    tube("smile", paint("lip", "#B4604E", 0.6, 0, 0.05), [(-0.044, -0.186, 1.759), (-0.022, -0.196, 1.742), (0.022, -0.196, 1.742), (0.044, -0.186, 1.759)], 0.0080)
-    return 1.6 if wave else 1.2, top
+        beard += [
+            ((s * 0.091, 0.000, 1.915), (s * 0.087, -0.014, 1.865), 0.0090, 0.019, 1.2),
+            ((s * 0.087, -0.014, 1.865), (s * 0.062, -0.040, 1.806), 0.019, 0.038, 1.1),
+            ((s * 0.004, -0.1160, 1.8650), (s * 0.034, -0.1020, 1.8530), 0.0092, 0.0095, 1),
+            ((s * 0.034, -0.1020, 1.8530), (s * 0.052, -0.080, 1.826), 0.0095, 0.0150, 1),
+        ]
+    whiskers = blob("beard", hair, beard, 0.0042, 4)
+    beard_at = surface(whiskers)
+    smile = [(-0.0260, 1.8560), (-0.0140, 1.8522), (0, 1.8510), (0.0140, 1.8522), (0.0260, 1.8560)]
+    lips = [(x, min(beard_at(x, z), skin_at(x, z)) - 0.0065, z) for x, z in smile]
+    tube("mouth", paint("lip", "#B0614F", 0.6, 0, 0.05), [(x * 0.8, y, z - 0.0016) for x, y, z in lips], 0.0036)
+    tube("smile", paint("parting", "#3A1A16", 0.8, 0, 0.05), [(x, y - 0.0022, z + 0.0018) for x, y, z in lips], 0.0014)
+    clear = lambda p: p.y < 0.03 and not (abs(p.x) < 0.022 and 1.850 < p.z < 1.858 and p.y < -0.07)
+    bristle("whisker", strand, whiskers, 11000, 0.012, 0.55, 0.0006, clear)
+    bristle("under", strand, whiskers, 700, 0.008, 0.5, 0.0006, lambda p: p.y < -0.07 and abs(p.x) < 0.032 and 1.834 < p.z < 1.851)
+    return 1.6 if wave else 1.2, 2.032
 
 
 # ---- You: an artist's wooden figure, so it can be anybody ------------------
-def you(color=None):
+def you(color):
     grain = paint("birch", "#DBA561", 0.5, 0, 0.13, 7, "#EFC88A", 0.15)
-    body = paint("coat", color, 0.42, 0, 0.12, 6, None, 0.3) if color else grain
+    body = paint("coat", color, 0.42, 0, 0.12, 6, None, 0.3)
+    toe = paint("toe", color, 0.8, 0, 0.12, 6)  # seen end on, a glossy foot only shows the sky
+    next(n for n in toe.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0
     joint = paint("joint", "#A9682F", 0.5, 0, 0.15, 9, None, 0.15)
 
     def limb(a, b, ra, rb, mat=None, belly=0.10):
@@ -220,7 +382,7 @@ def you(color=None):
         lathe("limb", mat or body, prof, 40, a, v.to_track_quat("Z", "Y").to_euler())
 
     for s in (-1, 1):
-        blob("foot", body, [((s * 0.105, 0.03, 0.045), (s * 0.125, -0.13, 0.034), 0.045, 0.036, 1)], 0.007, 5)
+        blob("foot", toe, [((s * 0.105, 0.03, 0.045), (s * 0.125, -0.13, 0.034), 0.045, 0.036, 1)], 0.007, 5)
         ball("j", joint, (s * 0.105, 0.01, 0.098), 0.034)
         limb((s * 0.103, 0, 0.115), (s * 0.098, 0, 0.475), 0.040, 0.054)
         ball("j", joint, (s * 0.097, 0, 0.495), 0.046)
@@ -540,9 +702,9 @@ if not os.path.exists(f"{WORK}/tex/road.ttf"):
 MAKE = {
     "tom": tom,
     "wave": lambda: tom(True),
-    "you": you,
-    "you-red": lambda: you("#C23B2E"),
+    "you": lambda: you("#CC2E1C"),
     "you-blue": lambda: you("#2D66A8"),
+    "you-plum": lambda: you("#7A4AA0"),
 }
 wide, tall = (MAKE.get(WHAT) or globals()[WHAT])()
 

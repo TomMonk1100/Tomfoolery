@@ -9,11 +9,11 @@ import { fit, fromHash, read, reaches, say, SHORTEST, TALLEST, ticks, toHash, ve
 
 /** Besides Tom and you. */
 const MOST = 4;
-const WOOD = ['you-red', 'you-blue'] as const;
-const FIGURE = [355, 1021] as const;
+const WOOD = ['you-blue', 'you-plum'] as const;
+const FIGURE = [365, 1030] as const;
 /** Tom's picture leaves room for a raised arm. This much of it is Tom. */
-const TOM_SIZE = [718, 1025] as const;
-const TOM_BODY = 0.63;
+const TOM_SIZE = [613, 1036] as const;
+const TOM_BODY = 0.57;
 
 interface Standee {
   readonly key: string;
