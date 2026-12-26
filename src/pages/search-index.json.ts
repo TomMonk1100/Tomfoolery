@@ -42,6 +42,7 @@ export const GET: APIRoute = async () => {
     'room-coffee': { picture: '/images/coffee/discs/latte-art-bear-tulip-96.webp', shape: 'disc' },
     'room-pokemon': { picture: '/images/cutouts/card-slowpoke-psyduck.webp', shape: 'card' },
     'room-art': { picture: snoopyPhotos[0].thumbnail, shape: 'print' },
+    'room-theo-mouse': { picture: '/images/theo-mouse/o-theo.webp', shape: 'disc' },
     'room-projects': thumb(newestProject.id, newestProject.data.image),
   };
 
@@ -142,6 +143,14 @@ export const GET: APIRoute = async () => {
       href: '/height',
       summary: 'I’m 6 foot 8. Stand next to me, a giraffe or a rocket.',
       keywords: 'height tall how tall compare comparison size scale feet inches cm door giraffe rocket',
+    },
+    {
+      id: 'room-theo-mouse',
+      title: 'Theo Mouse',
+      section: 'Room',
+      href: '/theo-mouse',
+      summary: 'A free Mac app. My cat follows your mouse pointer around.',
+      keywords: 'theo mouse cat mac app download desktop pet pointer cursor free macos',
     },
   ];
 
