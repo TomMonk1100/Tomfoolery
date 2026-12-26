@@ -6,7 +6,7 @@ import numpy as np
 import scipy.ndimage as nd
 from look import load, rgb, tone
 from paths import REPO, WORK
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 OUT = REPO / "public/images/heights"
 OUT.mkdir(parents=True, exist_ok=True)
@@ -36,8 +36,27 @@ def sticker(im, width=5):
 
 
 names = sys.argv[1:] or NAMES
+def crown(im):
+    """Puts Tom's own head, cut out of the About photo, on the shoulders. The crown is at 2.032 m."""
+    metre = im.height / (2.032 * 1.02)
+    head = Image.open("tom-head.webp")
+    tall = round(0.375 * metre)
+    head = head.resize((round(head.width * tall / head.height), tall), Image.LANCZOS)
+    at = round((im.width - head.width) / 2), round(im.height / 2 - 1.016 * metre)
+    under = Image.new("L", im.size)  # the shade of the beard on the collar
+    under.paste(head.getchannel("A"), (at[0] - 4, at[1] + 9))
+    dim = 1 - 0.5 * np.asarray(under.filter(ImageFilter.GaussianBlur(6))) / 255
+    px = np.asarray(im).astype(float)
+    px[..., :3] *= dim[..., None]
+    im = Image.fromarray(px.round().astype(np.uint8), "RGBA")
+    im.alpha_composite(head, at)
+    return im
+
+
 people = ("tom", "wave", "you")
-done = {n: sticker(finish(n)) if n.startswith(people) else finish(n) for n in names}
+done = {n: finish(n) for n in names}
+done = {n: crown(im) if n in ("tom", "wave") else im for n, im in done.items()}
+done = {n: sticker(im) if n.startswith(people) else im for n, im in done.items()}
 for n, im in done.items():
     box = im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox()
     if n in ("tom", "wave"):  # both poses keep one frame, so Tom's feet don't move
