@@ -2,7 +2,7 @@
 /** How tall? Tom, 6 foot 8, in a pasture, and whoever wants to stand next to Tom. */
 import Layout from '../layouts/Layout.astro';
 import Place from '../components/Place.astro';
-import { THINGS, TOM } from '../data/heights';
+import { CUBIT, SCENES, SHELVES, TOM } from '../data/heights';
 import { say, SHORTEST, TALLEST } from '../scripts/heights/measure';
 
 /* What stands there before the script takes over, or without it. */
@@ -15,7 +15,7 @@ const STILL = [
 <Layout
   title="How tall? — Tomfoolery"
   endsIn="wood"
-  description="Tom is 6 foot 8. Put in your height and stand next to Tom, a giraffe or a rocket, all at the same scale."
+  description="Tom is 6 foot 8. Put in your height and stand next to Tom, Goliath, a giraffe or a rocket, all at the same scale."
   image="/images/social/height.jpg"
   imageAlt="How tall, in giant letters over a pasture, where Tom, with a photo for a head and a 3D body in a suit, stands beside a red wooden figure and a door."
 >
@@ -79,25 +79,51 @@ const STILL = [
       <div class="site-container">
         <h2 class="giant--l" id="toys">Who else?</h2>
         <p class="said toys__lede">Pick anything off the table and it stands in the pasture with us, at the same scale. There’s room for four.</p>
-        <ul class="toys__all">
-          {THINGS.map(({ id, name, tall, known, note, src, thumb, size }) => (
-            <li>
-              <button type="button" class="toy" data-thing={id} aria-pressed="false">
-                <span class="toy__pic"><img src={thumb ?? src} alt="" width={size[0]} height={size[1]} loading="lazy" decoding="async" /></span>
-                <span class="toy__tag"><b>{name}</b><span data-inches={known ?? tall} data-note={note}>{note && `${note} `}{say(known ?? tall, 'ft')}</span></span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div class="scenes" role="group" aria-label="Ready-made lineups">
+          {SCENES.map(({ name }, i) => <button type="button" class="btn btn--yellow" data-scene={i}>{name}</button>)}
+        </div>
+        {SHELVES.map(({ name, things }) => (
+          <section class="shelf" aria-label={name}>
+            <h3>{name}</h3>
+            <ul class="toys__all">
+              {things.map(({ id, name, tall, known, note, src, thumb, size }) => (
+                <li>
+                  <button type="button" class="toy" data-thing={id} aria-pressed="false">
+                    <span class="toy__pic"><img src={thumb ?? src} alt="" width={size[0]} height={size[1]} loading="lazy" decoding="async" /></span>
+                    <span class="toy__tag"><b>{name}</b><span data-inches={known ?? tall} data-note={note}>{note && `${note} `}{say(known ?? tall, 'ft')}</span></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
 
-        <form class="postit friend" data-friend novalidate>
-          <h3>Somebody you know</h3>
-          <label>Name <input name="name" type="text" class="field" maxlength="14" autocomplete="off" placeholder="Grandma" /></label>
-          <label>Height <input name="tall" type="text" class="field" autocomplete="off" placeholder="5 ft 2" aria-describedby="friend-oops" /></label>
-          <p class="oops" id="friend-oops" data-friend-oops role="alert" hidden></p>
-          <button type="submit" class="btn btn--yellow">Stand them next to me</button>
-          <p class="friend__small">Names and heights stay in your browser. They only go somewhere if you share the link.</p>
-        </form>
+        <div class="toys__papers">
+          <form class="postit friend" data-friend novalidate>
+            <h3>Somebody you know</h3>
+            <label>Name <input name="name" type="text" class="field" maxlength="14" autocomplete="off" placeholder="Grandma" /></label>
+            <label>Height <input name="tall" type="text" class="field" autocomplete="off" placeholder="5 ft 2" aria-describedby="friend-oops" /></label>
+            <p class="oops" id="friend-oops" data-friend-oops role="alert" hidden></p>
+            <button type="submit" class="btn btn--yellow">Stand them next to me</button>
+            <p class="friend__small">Names and heights stay in your browser. They only go somewhere if you share the link.</p>
+          </form>
+
+          <section class="ruled sources" aria-labelledby="sources">
+            <h3 id="sources">How I know</h3>
+            <ul>
+              <li><b>The cubit</b> is an elbow to a fingertip. I used {CUBIT} inches ({(CUBIT * 2.54).toFixed(1)} cm) for everything, because King Hezekiah’s tunnel was 1,200 cubits long and people have <a href="https://www.jw.org/en/library/books/Insight-on-the-Scriptures/Cubit/">measured the tunnel</a>. Some think it was longer, and then all of these grow.</li>
+              <li><b>Goliath</b> has two heights at 1 Samuel 17:4. The standard Hebrew text says six cubits and a span. A Dead Sea Scroll, the Greek Septuagint and Josephus <a href="https://www.crossway.org/articles/how-tall-was-goliath-a-textual-dilemma/">say four</a>. Most Bibles print six.</li>
+              <li><b>Noah’s ark</b> was 300 cubits long, 50 wide and 30 high (Genesis 6:15). The text describes <a href="https://www.jw.org/en/library/books/Insight-on-the-Scriptures/Ark/">a chest, not a ship</a>, so that’s how I drew it.</li>
+              <li><b>The ark of the covenant</b> was a cubit and a half high (Exodus 25:10). The feet and cherubs are my guess.</li>
+              <li><b>Boaz</b> is 18 cubits of pillar and 5 of capital (1 Kings 7:15, 16).</li>
+              <li><b>Nebuchadnezzar’s image</b> was 60 cubits by 6 (Daniel 3:1). Nobody knows what it looked like, so the king is a guess.</li>
+              <li><b>The cart</b> is <span data-inches="56.75">4 ft 9 in</span> with the sign board on, from <a href="https://archive.org/details/jehovahs-witness-literature-carts">its own parts sheet</a>. The posters and covers on mine are made up.</li>
+              <li><b>The big W</b> is from the sign on the old headquarters in Brooklyn. The letters were <a href="https://brooklyneagle.com/articles/2017/12/07/the-watchtower-sign-is-gone-from-the-jehovahs-witnesses-old-headquarters-in-brooklyn-heights/">15 feet tall</a> and came down in December 2017.</li>
+              <li><b>Vineyard watchtowers</b> (Isaiah 5:2) came in all sizes, from <a href="https://bibletruthpublishers.com/tower/page-share/lxps-ljm-22387">15 feet to 50</a>. I went with two floors.</li>
+              <li><b>The penguin</b> used to be too tall here. Emperors are 45 inches long, but <a href="https://en.wikipedia.org/wiki/Emperor_penguin">measured standing up</a> they’re 32 to 43.</li>
+            </ul>
+          </section>
+        </div>
       </div>
     </section>
   </article>
@@ -241,7 +267,17 @@ const STILL = [
   /* ---- The table they are picked from ---- */
   .toys { margin-top: 0; padding-block: clamp(2.8rem, 6vw, 4.8rem) clamp(4rem, 8vw, 6rem); }
   .toys__lede { max-width: 34em; margin: 0.8rem 0 0; font-size: 1.15rem; }
-  .toys__all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.6rem, 44%), 1fr)); gap: 2rem 1rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+  .scenes { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 1.5rem; }
+  .shelf { margin-top: 2.6rem; }
+  .shelf h3 { margin: 0; color: #FFF6DF; text-shadow: 0 2px 5px rgba(30, 10, 2, 0.7); font: 750 clamp(1.7rem, 3vw, 2.2rem)/1.15 var(--font-hand); }
+  .toys__papers { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4rem); align-items: start; margin-top: clamp(3rem, 6vw, 4.6rem); }
+  .sources { --line: 1.9rem; --head: 1.6; }
+  .sources h3 { margin: 0; font: 750 1.5rem/var(--line) var(--font-hand); }
+  .sources ul { margin: 0; padding: 0; list-style: none; }
+  .sources li { font-size: 1.06rem; line-height: var(--line); }
+  .sources li + li { margin-top: var(--line); }
+  .sources a { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+  .toys__all { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(9.6rem, 44%), 1fr)); gap: 2rem 1rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
   .toy { display: grid; gap: 0.7rem; justify-items: center; width: 100%; padding: 0.4rem; color: inherit; background: none; border: 0; border-radius: 1rem; cursor: pointer; }
   .toy__pic { display: grid; align-items: end; justify-items: center; width: 100%; height: 8.6rem; transition: translate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), rotate 320ms cubic-bezier(0.34, 1.7, 0.5, 1), opacity 200ms ease; }
   .toy__pic img { width: auto; max-width: 88%; height: auto; max-height: 8.6rem; filter: drop-shadow(0.3rem 0.5rem 0.4rem rgba(24, 8, 6, 0.55)); }
@@ -254,7 +290,7 @@ const STILL = [
   .toy:active .toy__pic { translate: 0 0.2rem; }
   .toy:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 2px; }
 
-  .friend { display: grid; gap: 0.8rem; width: min(100%, 24rem); margin: clamp(2.6rem, 5vw, 4rem) auto 0; rotate: -1deg; }
+  .friend { display: grid; gap: 0.8rem; width: min(100%, 24rem); margin: 0 auto; rotate: -1deg; }
   .friend h3 { margin: 0; font: 750 1.5rem/1.2 var(--font-hand); }
   .friend label { display: grid; gap: 0.25rem; font-weight: 650; }
   .friend .field { width: 100%; min-height: 3rem; color: #2B2013; background: #FFFCF1; border-color: #2B2013; }
@@ -262,6 +298,7 @@ const STILL = [
   .friend .btn { justify-self: start; margin-top: 0.3rem; }
   .friend__small { margin: 0; font-size: 1rem; }
 
+  @media (max-width: 860px) { .toys__papers { grid-template-columns: minmax(0, 1fr); } .sources { --m: 1.1rem; padding-right: 1rem; } }
   @media (max-width: 1199px) {
     .board { position: relative; bottom: auto; left: auto; width: min(100% - 2 * var(--site-pad-x), 30rem); min-width: 0; margin: -1.2rem auto 2.4rem; }
     .board__says { min-height: 5.4rem; }

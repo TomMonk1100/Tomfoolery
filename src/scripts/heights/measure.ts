@@ -82,9 +82,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const times = (n: number) => (n >= 10 ? String(Math.round(n)) : String(tidy(n)));
 
 /** One thing against both of us. */
-export function versus(id: string, you: number): string {
+export function versus(id: string, you: number, unit: Unit = 'ft'): string {
   const thing = THINGS.find((each) => each.id === id);
   if (!thing) return '';
+  if (thing.says) return thing.says((inches) => say(inches, unit));
   const tall = thing.known ?? thing.tall;
   const A = thing.a[0].toUpperCase() + thing.a.slice(1);
   if (tall === TOM) return `${A} is exactly as tall as I am. No room for a hat.`;

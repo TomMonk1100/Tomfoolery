@@ -19,21 +19,44 @@ export interface Thing {
   readonly src: string;
   readonly thumb?: string;
   readonly size: readonly [width: number, height: number];
+  /** What the board says about it, where a plain comparison would miss the point. */
+  readonly says?: (size: (inches: number) => string) => string;
 }
+
+/** Elbow to fingertip. Hezekiah's tunnel in Jerusalem, 1,200 of them long, puts it at 17.5 inches. */
+export const CUBIT = 17.5;
+const SPAN = CUBIT / 2;
+/** Goliath's spear reaches past the head, which is where height stops. */
+const SPEAR = 1.35;
 
 export const TOM = 80;
 
 const made = (id: string, width: number, height: number) =>
   ({ src: `/images/heights/${id}.webp`, thumb: `/images/heights/${id}-s.webp`, size: [width, height] }) as const;
 
-export const THINGS: readonly Thing[] = [
+const BIBLE: readonly Thing[] = [
+  { id: 'scroll', name: 'Goliath, Dead Sea Scroll', short: 'Goliath?', a: 'the Dead Sea Scroll’s Goliath', tall: (4 * CUBIT + SPAN) * SPEAR, known: 4 * CUBIT + SPAN, ...made('goliath', 342, 989), says: () => 'The Dead Sea Scroll says four cubits and a span. That makes me taller than Goliath.' },
+  { id: 'goliath', name: 'Goliath, Hebrew text', short: 'Goliath?', a: 'the Hebrew text’s Goliath', tall: (6 * CUBIT + SPAN) * SPEAR, known: 6 * CUBIT + SPAN, ...made('goliath', 342, 989), says: (size) => `The standard Hebrew text says six cubits and a span, ${size(6 * CUBIT + SPAN - TOM)} more than me.` },
+  { id: 'covenant', name: 'Ark of the covenant', short: 'Ark', a: 'the ark of the covenant', tall: 52.4, known: Math.round(1.5 * CUBIT), note: 'chest', ...made('covenant', 972, 533), says: () => 'The chest comes up to my knees. The Bible doesn’t say how tall the cherubs were.' },
+  { id: 'boaz', name: 'Boaz, a temple pillar', short: 'Boaz', a: 'Solomon’s temple pillar Boaz', tall: Math.floor(23 * CUBIT), ...made('boaz', 256, 972) },
+  { id: 'ark', name: 'Noah’s ark', short: 'Noah’s ark', a: 'Noah’s ark', tall: 30 * CUBIT, ...made('ark', 1636, 542), says: (size) => `Noah’s ark is 6.6 of me high. This is the narrow end, and it goes back ${size(300 * CUBIT)}.` },
+  { id: 'image', name: 'Nebuchadnezzar’s image', short: 'Image', a: 'Nebuchadnezzar’s image', tall: 60 * CUBIT, ...made('image', 98, 981), says: () => 'Sixty cubits high and only six wide. That’s 13 of me, one on top of the other.' },
+];
+
+const WATCHTOWERS: readonly Thing[] = [
+  { id: 'cart', name: 'Literature cart', short: 'Cart', a: 'a literature cart', tall: 56.75, ...made('cart', 278, 982), says: () => 'With its sign on, it comes up to my tie. More than 420,000 of these carts have been sent out.' },
+  { id: 'letter', name: 'W from the Watchtower sign', short: 'Big W', a: 'the W from the Watchtower sign', tall: 180, ...made('letter', 952, 716), says: () => 'Red letters this tall spelled WATCHTOWER over Brooklyn for almost 50 years.' },
+  { id: 'watchtower', name: 'Vineyard watchtower', short: 'Watchtower', a: 'a vineyard watchtower', tall: 240, note: 'about', ...made('watchtower', 822, 978), says: () => 'Isaiah’s vineyard had a watchtower in the middle of it. This one is 3 of me.' },
+];
+
+const REST: readonly Thing[] = [
   { id: 'card', name: 'Pokémon card', short: 'Card', a: 'a Pokémon card', many: 'Pokémon cards', tall: 3.5, ...made('card', 460, 642) },
   { id: 'mug', name: 'Coffee mug', short: 'Mug', a: 'a coffee mug', many: 'coffee mugs', tall: 4, ...made('mug', 741, 622) },
   { id: 'pencil', name: 'Pencil', short: 'Pencil', a: 'a pencil', many: 'pencils', tall: 7.5, ...made('pencil', 86, 900) },
   { id: 'theo', name: 'Theo, lying down', short: 'Theo', a: 'Theo', tall: 10, note: 'about', src: '/images/cutouts/pet-theo.webp', size: [334, 242] },
   { id: 'cone', name: 'Traffic cone', short: 'Cone', a: 'a traffic cone', tall: 28, src: '/images/roadwork/cone.webp', size: [206, 302] },
   { id: 'scout', name: 'Scout', short: 'Scout', a: 'Scout', tall: 28, note: 'about', src: '/images/cutouts/pet-scout.webp', size: [760, 553] },
-  { id: 'penguin', name: 'Emperor penguin', short: 'Penguin', a: 'an emperor penguin', tall: 45, ...made('penguin', 601, 1018) },
+  { id: 'penguin', name: 'Emperor penguin', short: 'Penguin', a: 'an emperor penguin', tall: 37, note: 'about', ...made('penguin', 473, 987), says: (size) => `Standing, it comes up to my hands. The ${size(45)} you read about is from beak to tail.` },
   { id: 'fridge', name: 'Fridge', short: 'Fridge', a: 'a fridge', tall: 66, ...made('fridge', 464, 1020) },
   { id: 'door', name: 'Front door', short: 'Door', a: 'a standard door', tall: 80, ...made('door', 409, 1020) },
   { id: 'stop', name: 'Stop sign', short: 'Sign', a: 'a stop sign in town', tall: 114, ...made('stop', 270, 1020) },
@@ -43,3 +66,20 @@ export const THINGS: readonly Thing[] = [
   { id: 'windmill', name: 'Ranch windmill', short: 'Windmill', a: 'a ranch windmill', tall: 444, ...made('windmill', 339, 1020) },
   { id: 'saturn', name: 'Saturn V rocket', short: 'Rocket', a: 'the Saturn V rocket', tall: 4356, ...made('saturn', 134, 1019) },
 ];
+
+export const SHELVES = [
+  { name: 'From the Bible', things: BIBLE },
+  { name: 'Watchtowers and witnessing', things: WATCHTOWERS },
+  { name: 'Everything else', things: REST },
+] as const;
+
+export const THINGS: readonly Thing[] = SHELVES.flatMap(({ things }) => things);
+
+/** Lineups worth seeing, ready made. */
+export const SCENES = [
+  { name: 'Goliath, twice', things: ['scroll', 'goliath'], says: 'One Bible text makes Goliath a giant. An older copy makes me the taller one.' },
+  { name: 'Two by two', things: ['ark', 'giraffe'], says: 'The ark was split into three decks, so a giraffe this tall had to duck.' },
+  { name: 'Solomon’s temple', things: ['covenant', 'boaz'], says: 'Boaz stood out front, five of me high. The ark was kept inside.' },
+  { name: 'Out witnessing', things: ['cart', 'door'], says: 'One for the sidewalk, and one for knocking on.' },
+  { name: 'All the watchtowers', things: ['watchtower', 'letter', 'cart'], says: 'One to keep watch from, one to light up Brooklyn, and one to wheel around town.' },
+] as const;
