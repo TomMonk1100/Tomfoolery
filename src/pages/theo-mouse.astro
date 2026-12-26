@@ -1,19 +1,22 @@
 ---
 /**
- * Theo Mouse: a free Mac app to download, starring Theo. Nothing to do with his
- * hidden room at /theo. For a new version, put its installer in public/downloads
- * and change APP below.
+ * Theo Mouse: a free Mac app to download, starring Theo and Sully. Nothing to do
+ * with the hidden room at /theo. For a new version, put its installer in
+ * public/downloads and change APP below. Older installers stay, so links to them work.
  */
 import Layout from '../layouts/Layout.astro';
 import Place from '../components/Place.astro';
 
-const APP = { file: '/downloads/Theo-Mouse-1.0.dmg', version: '1.0', size: '1.2 MB' };
+const APP = { file: '/downloads/Theo-Mouse-1.1.dmg', version: '1.1', size: '1.2 MB' };
 const art = (name: string) => `/images/theo-mouse/${name}.webp`;
 
-/** What he does when you press him at the top of the page. */
-const POSES = ['tongue-out', 'dizzy', 'asleep', 'sitting'];
+/** The two at the top of the page, and what each does when pressed. */
+const STARS = [
+  { name: 'Theo', sits: 'sitting', poses: ['tongue-out', 'dizzy', 'asleep', 'sitting'] },
+  { name: 'Sully', sits: 'sully-sitting', poses: ['sully-on-guard', 'sully-dizzy', 'sully-asleep', 'sully-sitting'] },
+];
 
-const HABITS = [
+const THEO = [
   { pose: 'walking', alt: 'Theo walking with his tail up.', says: 'He watches your pointer, then strolls over. Uphill when he goes up the screen, downhill when he comes down.' },
   { pose: 'sitting', alt: 'Theo sitting and looking to the side.', says: 'He sits beside it. Click near him and he paws at the spot. Scroll and he rolls.' },
   { pose: 'dizzy', alt: 'Theo lying on his side with stars around his head.', says: 'Shake the mouse hard and he falls over, dizzy.' },
@@ -21,23 +24,33 @@ const HABITS = [
   { pose: 'zoomies', alt: 'Theo running flat out.', says: 'He gets the zoomies. He also yawns, grooms, pounces and chases his tail.' },
   { pose: 'tongue-out', alt: 'Theo sitting with his head tilted and his tongue out.', says: 'Sometimes he sits with his tongue out. That’s the brain cell resting.' },
 ];
+
+/* Tom hasn't said whether Sully is a he or a she, so it is always the name. */
+const SULLY = [
+  { pose: 'sully-on-guard', alt: 'Sully standing guard, barking.', says: 'Sully stands guard and barks at nothing in particular.' },
+  { pose: 'sully-walking', alt: 'Sully trotting along with a tongue out.', says: 'Sully trots beside the pointer, then patrols either side of it.' },
+  { pose: 'sully-sitting', alt: 'Sully sitting, a gold star hanging from the bandana.', says: 'Bandana, gold star, a bit of tongue out. That’s the uniform.' },
+  { pose: 'sully-asleep', alt: 'Sully lying asleep.', says: 'Wake Sully up and you get barked at. Same if the pointer moves after a quiet spell.' },
+  { pose: 'sully-zoomies', alt: 'Sully running flat out.', says: 'Sully gets the zoomies too. Also head tilts, ear scratches and play bows.' },
+  { pose: 'sully-dizzy', alt: 'Sully rolled over with stars overhead.', says: 'Even the sheriff gets dizzy.' },
+];
 ---
 
 <Layout
   title="Theo Mouse — Tomfoolery"
   endsIn="wood"
-  description="A free Mac app: my cat Theo lives on your desktop and follows your mouse pointer around."
+  description="A free Mac app: my cat Theo or my dog Sully lives on your desktop and follows your mouse pointer around."
   image="/images/social/theo-mouse.jpg"
-  imageAlt="Theo Mouse in giant letters behind a painted Texas pasture, with a huge black cat sitting in the grass beside a mouse pointer."
+  imageAlt="Theo Mouse in giant letters behind a painted Texas pasture, with a huge black cat and a huge Yorkie sitting in the grass beside a mouse pointer."
 >
   <article data-theo-mouse>
-    {/* He is black, so this pasture keeps to daylight. */}
+    {/* Theo is black, so this pasture keeps to daylight. */}
     <Place
       place="ranch"
       light="day"
       title="Theo Mouse"
       lines={['Theo', 'Mouse']}
-      rounds={[{ kind: 'image', src: art('o-theo') }, { kind: 'image', src: art('o-tongue') }]}
+      rounds={[{ kind: 'image', src: art('o-theo') }, { kind: 'image', src: art('o-sully') }]}
       x={0.05}
       w={0.7}
       y={0.525}
@@ -46,17 +59,19 @@ const HABITS = [
       risePhone={0.57}
       height="medium"
     >
-      <button type="button" class="big-theo" data-poke data-poses={POSES.map(art).join(' ')} aria-label="Poke Theo">
-        <img src={art('sitting')} alt="" width="800" height="800" decoding="async" fetchpriority="high" />
-      </button>
+      {STARS.map(({ name, sits, poses }) => (
+        <button type="button" class:list={['star', `star--${name.toLowerCase()}`]} data-poke data-poses={poses.map(art).join(' ')} aria-label={`Poke ${name}`}>
+          <img src={art(sits)} alt="" width="800" height="800" decoding="async" fetchpriority="high" />
+        </button>
+      ))}
       <svg class="pointer" viewBox="0 0 24 34" aria-hidden="true"><path d="M2 2v25l6-5.4 4.2 9.6 4.6-2-4.2-9.4H21z" /></svg>
     </Place>
 
     <section class="site-container get" aria-label="Download Theo Mouse">
       <div class="get__words">
-        <p class="lede">This is Theo, my cat. Now he can live on your desktop too, right next to your mouse pointer. He has one brain cell.</p>
+        <p class="lede">This is Theo, my cat, and Sully, my dog. Pick one to live on your desktop, right next to your mouse pointer. Theo has one brain cell. Sully is the sheriff.</p>
         <div class="get__phone">
-          <p><strong>You’ll need a Mac for this one.</strong> Open <b>tommuncie.com/theo-mouse</b> there to download him.</p>
+          <p><strong>You’ll need a Mac for this one.</strong> Open <b>tommuncie.com/theo-mouse</b> there to download it.</p>
           <button type="button" class="btn btn--white" data-share hidden>Send the link</button>
         </div>
         <a class="btn btn--yellow get__btn" href={APP.file} download>
@@ -64,13 +79,13 @@ const HABITS = [
           Download for Mac
         </a>
         <p class="get__needs">Free. Version {APP.version}, {APP.size}. Needs a Mac with Apple silicon (M1 or newer) and macOS 14 or later.</p>
-        <p class="get__needs">Your Mac will block him the first time. <a href="#install">Here’s how to let him in.</a></p>
+        <p class="get__needs">Your Mac will block the app the first time. <a href="#install">Here’s how to let it in.</a></p>
       </div>
       <figure class="get__clip">
         <span class="framed framed--black">
           <video src="/images/theo-mouse/following.mp4" poster={art('following')} width="820" height="460" muted loop playsinline controls preload="metadata" aria-label="Theo following a mouse pointer around a screen" data-clip></video>
         </span>
-        <figcaption class="note">He goes where the pointer goes.</figcaption>
+        <figcaption class="note">Theo goes where the pointer goes.</figcaption>
       </figure>
     </section>
 
@@ -79,7 +94,7 @@ const HABITS = [
         <section class="install" id="install" aria-labelledby="install-heading">
           <div class="on-table">
             <div class="torn ruled install__sheet">
-              <h2 id="install-heading">Letting him in</h2>
+              <h2 id="install-heading">Letting them in</h2>
               <p>Theo Mouse isn’t notarized by Apple, so macOS blocks it the first time you open it.</p>
               <ol>
                 <li>Open the downloaded file and drag <b>Theo Mouse</b> onto <b>Applications</b>.</li>
@@ -91,20 +106,47 @@ const HABITS = [
           </div>
           <div class="install__notes">
             <div class="postit" style="--lean:1.6deg">
-              <h3>If he has to go</h3>
+              <h3>If they have to go</h3>
               <p>Turn off Start at Login if you use it. Choose Quit from the cat menu. Then drag the app to the Trash.</p>
             </div>
             <div class="postit" style="--lean:-1.2deg;--postit:#BFE3F5">
-              <h3>Where he won’t run</h3>
+              <h3>Where it won’t run</h3>
               <p>Intel Macs, Windows, iPhones and iPads.</p>
             </div>
           </div>
         </section>
 
-        <section aria-labelledby="habits-heading">
-          <h2 id="habits-heading" class="giant giant--l">What he does all day</h2>
+        <section aria-labelledby="theo-heading">
+          <h2 id="theo-heading" class="giant giant--l">What Theo does all day</h2>
           <ul class="habits">
-            {HABITS.map(({ pose, alt, says }) => (
+            {THEO.map(({ pose, alt, says }) => (
+              <li>
+                <figure class="polaroid">
+                  <img src={art(pose)} alt={alt} width="800" height="800" loading="lazy" decoding="async" />
+                  <figcaption>{says}</figcaption>
+                </figure>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="sully-heading">
+          <div class="sheriff">
+            <div>
+              <h2 id="sully-heading" class="giant giant--l">Sully is the sheriff</h2>
+              <p class="lede">A small Yorkie in a skull-and-crossbones bandana, who protects us from everyone, even if they are not a threat.</p>
+              <div class="postit sheriff__how" style="--lean:-1.1deg">
+                <p>Choose Sully from Pet in the menu bar icon. The barking stays off until you turn on Sound there.</p>
+              </div>
+            </div>
+            <figure class="get__clip">
+              <span class="framed framed--black">
+                <video src="/images/theo-mouse/sully-on-patrol.mp4" poster={art('sully-on-patrol')} width="820" height="460" muted loop playsinline controls preload="metadata" aria-label="Sully patrolling around a mouse pointer on a screen" data-clip></video>
+              </span>
+            </figure>
+          </div>
+          <ul class="habits habits--sully">
+            {SULLY.map(({ pose, alt, says }) => (
               <li>
                 <figure class="polaroid">
                   <img src={art(pose)} alt={alt} width="800" height="800" loading="lazy" decoding="async" />
@@ -119,16 +161,16 @@ const HABITS = [
           <h2 id="manners-heading" class="giant giant--l">Good manners</h2>
           <ul class="manners">
             <li class="postit" style="--lean:-1.4deg">
-              <h3>He stays out of the way</h3>
-              <p>Clicks go straight through him, and he hides while you type.</p>
+              <h3>Out of the way</h3>
+              <p>Clicks go straight through Theo, and he hides while you type.</p>
             </li>
             <li class="postit" style="--lean:0.9deg;--postit:#FFB9A3">
-              <h3>He lives in the menu bar</h3>
-              <p>The cat icon has his size, sounds, tricks, Start at Login and Quit. There is no Dock icon.</p>
+              <h3>Up in the menu bar</h3>
+              <p>The cat icon has the pet picker, size, sounds, tricks, Start at Login and Quit. There is no Dock icon.</p>
             </li>
             <li class="postit" style="--lean:-0.7deg;--postit:#C9E8A8">
-              <h3>He keeps to himself</h3>
-              <p>No account, ads or tracking, and this version never goes online. He notices that a key was pressed, never which one. He needs no permissions.</p>
+              <h3>Nobody’s business</h3>
+              <p>No account, ads or tracking, and this version never goes online. The app notices that a key was pressed, never which one. It needs no permissions.</p>
             </li>
           </ul>
         </section>
@@ -146,27 +188,30 @@ const HABITS = [
     page = new AbortController();
     const { signal } = page;
 
-    // Poke him and he does something else.
-    const theo = root.querySelector<HTMLButtonElement>('[data-poke]')!;
-    const picture = theo.querySelector('img')!;
-    const poses = theo.dataset.poses!.split(' ');
-    let turn = 0;
-    let ready: Promise<unknown> | undefined;
-    const fetchPoses = () => (ready ??= Promise.allSettled(poses.map((src) => Object.assign(new Image(), { src }).decode())));
-    theo.addEventListener('pointerenter', fetchPoses, { signal });
-    theo.addEventListener('click', async () => {
-      await fetchPoses();
-      picture.src = poses[turn++ % poses.length];
-    }, { signal });
+    // Poke one of them and you get another pose.
+    for (const star of root.querySelectorAll<HTMLButtonElement>('[data-poke]')) {
+      const picture = star.querySelector('img')!;
+      const poses = star.dataset.poses!.split(' ');
+      let turn = 0;
+      let ready: Promise<unknown> | undefined;
+      const fetchPoses = () => (ready ??= Promise.allSettled(poses.map((src) => Object.assign(new Image(), { src }).decode())));
+      star.addEventListener('pointerenter', fetchPoses, { signal });
+      star.addEventListener('click', async () => {
+        await fetchPoses();
+        picture.src = poses[turn++ % poses.length];
+      }, { signal });
+    }
 
-    // The clip plays by itself while it can be seen, unless less motion was asked for.
-    const clip = root.querySelector<HTMLVideoElement>('[data-clip]')!;
+    // A clip plays by itself while it can be seen, unless less motion was asked for.
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const watch = new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting) clip.play().catch(() => {});
-        else clip.pause();
+      const watch = new IntersectionObserver((entries) => {
+        for (const { target, isIntersecting } of entries) {
+          const clip = target as HTMLVideoElement;
+          if (isIntersecting) clip.play().catch(() => {});
+          else clip.pause();
+        }
       }, { threshold: 0.3 });
-      watch.observe(clip);
+      root.querySelectorAll('[data-clip]').forEach((clip) => watch.observe(clip));
       signal.addEventListener('abort', () => watch.disconnect());
     }
 
@@ -182,21 +227,26 @@ const HABITS = [
 </script>
 
 <style>
-  /* --s is the side of his square picture. The button is only the part he fills,
-     and he is sized to the window, so all of him shows on any screen. */
-  .big-theo, .pointer { --s: min(92cqh, 165cqw); }
-  .big-theo { position: absolute; bottom: 2.6rem; left: calc(50% - 0.3 * var(--s)); width: calc(0.7 * var(--s)); height: calc(0.52 * var(--s)); padding: 0; background: none; border: 0; cursor: pointer; }
-  .big-theo img { position: absolute; top: calc(-0.29 * var(--s)); left: calc(-0.2 * var(--s)); width: var(--s); max-width: none; height: var(--s); transform-origin: 50% 80%; transition: scale 260ms cubic-bezier(0.34, 2.2, 0.5, 1); pointer-events: none; }
-  .big-theo:active img { scale: 1.04 0.95; }
-  .big-theo:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
+  /* --s is the side of a star's square picture and --at is where the star sits. The
+     button is only the part a sitting body fills. Sized to the window, so all of
+     both shows on any screen. */
+  .star, .pointer { --s: min(92cqh, 100cqw); }
+  .star { position: absolute; bottom: 2.6rem; left: calc(var(--at) - 0.22 * var(--s)); width: calc(0.48 * var(--s)); height: calc(0.52 * var(--s)); padding: 0; background: none; border: 0; cursor: pointer; }
+  .star--theo { --at: 41%; }
+  .star--sully { --at: 60%; }
+  .star img { position: absolute; top: calc(-0.29 * var(--s)); left: calc(-0.28 * var(--s)); width: var(--s); max-width: none; height: var(--s); transform-origin: 50% 80%; transition: scale 260ms cubic-bezier(0.34, 2.2, 0.5, 1); pointer-events: none; }
+  .star:active img { scale: 1.04 0.95; }
+  .star:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
 
-  /* Your pointer, at Theo's scale. */
-  .pointer { position: absolute; bottom: calc(2.6rem + 0.22 * var(--s)); left: max(5%, 50% - 0.36 * var(--s)); width: calc(0.1 * var(--s)); overflow: visible; fill: #14161F; stroke: #fff; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0.2rem 0.4rem 0.3rem rgba(24, 14, 44, 0.4)); pointer-events: none; }
+  /* Your pointer, at their scale. */
+  .pointer { position: absolute; bottom: calc(2.6rem + 0.22 * var(--s)); left: max(4%, 41% - 0.36 * var(--s)); width: calc(0.1 * var(--s)); overflow: visible; fill: #14161F; stroke: #fff; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0.2rem 0.4rem 0.3rem rgba(24, 14, 44, 0.4)); pointer-events: none; }
 
   /* Both lines of the name need sky above the hills, on short phones too. */
   @media (max-width: 640px) {
     [data-theo-mouse] :global(.place--medium) { --stage-h: clamp(32rem, 66svh, 38rem); }
-    .big-theo, .pointer { --s: min(76cqh, 165cqw); }
+    .star, .pointer { --s: min(76cqh, 104cqw); }
+    .star--theo { --at: 36%; }
+    .star--sully { --at: 74%; }
   }
 
   .get { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem clamp(2rem, 5vw, 4.5rem); align-items: center; padding-block: clamp(1.4rem, 3vw, 2.5rem) clamp(3rem, 6vw, 5rem); }
@@ -236,6 +286,11 @@ const HABITS = [
   .habits .polaroid { height: 100%; }
   /* A light wall behind a black cat. His Zs need it a little deeper than white. */
   .habits img { aspect-ratio: 8 / 5; object-fit: cover; object-position: 50% 70%; background: linear-gradient(#9CC6DD, #C6E0EA 64%, #E6D3B0 65%, #D9BF93); }
+  /* Sully is the colour of sand, so the floor is grass. */
+  .habits--sully img { background-image: linear-gradient(#A9CFE4, #D3E8EE 64%, #8FAE7C 65%, #7A9A68); }
+  .sheriff { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem clamp(2rem, 5vw, 4.5rem); align-items: center; }
+  .sheriff .lede { margin-top: 1rem; color: #FFF3DB; text-shadow: 0 1px 4px rgba(24, 6, 4, 0.7); }
+  .sheriff__how { width: fit-content; max-width: 25rem; margin-top: 1.6rem; }
   .manners { align-items: start; }
 
   @media (max-width: 60rem) {
@@ -243,7 +298,7 @@ const HABITS = [
     .install, .manners { grid-template-columns: minmax(0, 1fr); }
     .install__notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-  @media (max-width: 48rem) { .get { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 48rem) { .get, .sheriff { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 40rem) {
     .habits, .install__notes { grid-template-columns: minmax(0, 1fr); }
     .install__sheet { --m: 2.6rem; padding-right: 1rem; }
