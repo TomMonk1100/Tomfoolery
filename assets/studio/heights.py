@@ -1137,89 +1137,76 @@ def image():
 
 
 def ark():
-    """Three hundred cubits by fifty by thirty: a chest, not a ship, seen nearly end on. It runs back out of the picture's reach."""
+    """Three hundred cubits by fifty by thirty: a chest, not a ship, seen from its long side with the door in it."""
     L, W_, H_ = 300 * CUBIT, 50 * CUBIT, 30 * CUBIT
-    turn = Matrix.Rotation(0.105, 4, "Z")
     planks = wood("planks", "#8A5C34", "#BC8650", "#DDAE74", 0.85, 0.30, 0.2, 0.10)
     ribs = wood("ribs", "#5E3C20", "#865A34", "#A97A4C", 0.85, 0.25, 0.2, 0.10)
     dark = paint("dark", "#1C120B", 0.95, 0, 0.1, 0.2)
-    lamp = paint("inside", "#C98A3C", 0.8, 0, 0.2, 0.3)
+    lamp = paint("inside", "#4A2B12", 0.9, 0, 0.2, 0.3)
+    shakes = wood("shakes", "#4A3222", "#65472F", "#7E5B3C", 0.9, 0.25, 0.2, 0.10)
     eave = H_ - 1.75
-    place = lambda c: turn @ Vector(c) + Vector((7, 0, 0))  # both visible sides in the middle
-
-    def put(b, c, size, bev=0.03, rot=None):
-        b.box(place(c), size, turn @ rot if rot else turn, bev)
+    light_at = eave - CUBIT * 1.5
+    door, half, sill, lintel = 9.0, 2.6, 0.7, 3.55
 
     core = Boards("core", dark)
-    put(core, (0, L / 2, eave / 2 + 0.3), (W_ - 0.5, L - 0.5, eave - 0.6))
+    core.box((0, W_ / 2 + 0.4, eave / 2 + 0.3), (L - 0.5, W_ - 0.5, eave - 0.6))
     core.done()
     wall, frame = Boards("wall", planks), Boards("frame", ribs)
-    rows = 22
+    rows = 24
     h = (eave - 0.45) / rows
     for r in range(rows):
         z = 0.45 + (r + 0.5) * h
-        if abs(z - (eave - CUBIT * 1.5)) < CUBIT * 0.9:
+        if abs(z - light_at) < CUBIT * 0.9:
             continue  # the light opening, a cubit from the top
-        x = -W_ / 2 - random.uniform(0, 4)
-        while x < W_ / 2:
-            n = random.uniform(4.5, 8)
-            a, b = max(x, -W_ / 2), min(x + n, W_ / 2)
-            if b - a > 0.3:
-                put(wall, ((a + b) / 2, 0, z), (b - a - 0.04, 0.3, h - 0.035))
-            x += n
-        y = -random.uniform(0, 5)
-        while y < L:
+        x = -L / 2 - random.uniform(0, 8)
+        while x < L / 2:
             n = random.uniform(7, 13)
-            a, b = max(y, 0), min(y + n, L)
-            hole = 58 < (a + b) / 2 < 76 and 4.3 < z < 8.3
-            if b - a > 0.3 and not hole:
-                put(wall, (-W_ / 2, (a + b) / 2, z), (0.3, b - a - 0.06, h - 0.035))
-            y += n
+            spans = [(max(x, -L / 2), min(x + n, L / 2))]
+            if z < lintel:  # the doorway is left open
+                a, b = spans[0]
+                spans = [(a, min(b, door - half)), (max(a, door + half), b)]
+            for a, b in spans:
+                if b - a > 0.2:
+                    wall.box(((a + b) / 2, 0, z), (b - a - 0.05, 0.3, h - 0.045), (0, 0, 0), 0.03)
+            x += n
     for z in (0.45, eave * 0.345, eave * 0.67, eave):  # three decks
-        put(frame, (0, -0.16, z), (W_ + 0.7, 0.45, 0.42), 0.05)
-        put(frame, (-W_ / 2 - 0.16, L / 2, z), (0.45, L + 0.4, 0.42), 0.05)
-    for i in range(9):
-        x = -W_ / 2 + i * W_ / 8
-        put(frame, (x, -0.12, eave / 2 + 0.2), (0.46, 0.46, eave), 0.05)
-    for i in range(1, 25):
-        if 58 < i * L / 24 < 76:
-            continue
-        put(frame, (-W_ / 2 - 0.12, i * L / 24, eave / 2 + 0.2), (0.46, 0.46, eave), 0.05)
-    for y in (57.4, 76.6):  # the door in its side
-        put(frame, (-W_ / 2 - 0.14, y, 6.4), (0.6, 1.5, 4.6), 0.05)
-    put(frame, (-W_ / 2 - 0.14, 67, 8.75), (0.6, 21, 0.7), 0.05)
+        frame.box((0, -0.2, z), (L + 0.7, 0.55, 0.42), (0, 0, 0), 0.05)
+    for i in range(41):
+        x = -L / 2 + i * L / 40
+        if abs(x - door) > half + 0.3:
+            frame.box((x, -0.12, eave / 2 + 0.2), (0.42, 0.5, eave), (0, 0, 0), 0.05)
+        else:
+            frame.box((x, -0.12, (eave + lintel) / 2), (0.42, 0.5, eave - lintel), (0, 0, 0), 0.05)
+    for s in (-1, 1):
+        frame.box((door + s * half, -0.2, (sill + lintel) / 2), (0.6, 0.7, lintel - sill + 0.4), (0, 0, 0), 0.05)
+    frame.box((door, -0.2, lintel + 0.1), (2 * half + 1.4, 0.75, 0.6), (0, 0, 0), 0.05)
     frame.done()
     wall.done()
     glow_ = Boards("lit", lamp)
-    put(glow_, (0, 0.35, eave - CUBIT * 1.5), (W_ - 1, 0.2, CUBIT * 1.6), 0.01)
+    glow_.box((0, 0.35, light_at), (L - 1, 0.2, CUBIT * 1.6), (0, 0, 0), 0.01)
     glow_.done()
     # a low roof, so the whole of it is thirty cubits high
-    roof = Boards("roof", ribs)
+    roof = Boards("roof", shakes)
     slope = math.atan2(H_ - eave - 0.35, W_ / 2)
     long = (W_ / 2 + 0.9) / math.cos(slope)
-    for s in (-1, 1):
-        for i in range(26):
-            y = -0.9 + (i + 0.5) * (L + 1.8) / 26 if i else -0.6
-            put(roof, (s * (W_ / 4 + 0.40), y, (H_ + eave) / 2 - 0.12), (long, (L + 1.8) / 26 - 0.10, 0.32), 0.04, Matrix.Rotation(s * slope, 4, "Y"))
+    tilt = Matrix.Rotation(slope, 4, "X")
+    roof.box((0, W_ / 4 - 0.4, (H_ + eave) / 2 - 0.2), (L + 1.7, long, 0.3), tilt, 0.04)
+    for i in range(150):
+        n = (L + 1.8) / 150
+        roof.box((-L / 2 - 0.9 + (i + 0.5) * n, W_ / 4 - 0.4, (H_ + eave) / 2 - 0.1), (n - 0.06, long, 0.2), tilt, 0.03)
     roof.done()
-    gable = Boards("gable", planks)
-    for i in range(24):
-        x = -W_ / 2 + (i + 0.5) * W_ / 24
-        top = (H_ - eave - 0.45) * (1 - abs(x) / (W_ / 2))
-        if top > 0.12:
-            put(gable, (x, 0, eave + top / 2), (W_ / 24 - 0.05, 0.3, top))
-    gable.done()
-    # it rests on trestles of logs, with a ramp to the door in its side
+    # it rests on logs, with a ramp along the wall to the door
     logs = Boards("logs", ribs)
-    for i in range(12):
-        put(logs, (-W_ / 2 + 1 + i * (W_ - 2) / 11, 1.0, 0.24), (0.55, 3.2, 0.48), 0.12)
+    for i in range(56):
+        logs.box((-L / 2 + 1 + i * (L - 2) / 55, 0.6, 0.24), (0.55, 2.2, 0.48), (0, 0, 0), 0.12)
     logs.done()
     ramp = Boards("ramp", planks)
-    for i in range(12):
-        a, b = place((-W_ / 2, 59 + i * 1.35, 4.35)), place((-W_ / 2 - 9.5, 59 + i * 1.35, 0.15))
-        ramp.beam(a, b, 1.25, 0.3, 0.05)
+    for i in range(3):
+        y = -1.0 - i * 1.2
+        ramp.beam((door - half - 13, y, 0.15), (door - half + 0.4, y, sill + 0.25), 1.1, 0.3, 0.05)
+        ramp.box((door + 0.2, y, sill + 0.25), (2 * half - 0.3, 1.1, 0.3), (0, 0, 0), 0.05)
     ramp.done()
-    return 41.6, H_
+    return L + 2.6, H_
 
 
 from fontTools.ttLib import TTFont  # noqa: E402

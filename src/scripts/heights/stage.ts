@@ -24,6 +24,7 @@ interface Standee {
   readonly plate: string;
   readonly src: string;
   readonly size: readonly [number, number];
+  readonly behind?: boolean;
 }
 
 const TOM_SAYS = (you: number, beside: readonly unknown[]) => [
@@ -91,7 +92,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
           return { key: keyOf(each), tall: each.tall, wide: across(each.tall, FIGURE), name: each.name, plate: say(each.tall, state.unit, true), src: `/images/heights/${WOOD[n % 2]}.webp`, size: FIGURE };
         }
         const thing = THINGS.find(({ id }) => id === each)!;
-        return { key: each, tall: thing.tall, wide: across(thing.tall, thing.size), name: thing.short, plate: `${!thing.note ? '' : !small ? `${thing.note} ` : thing.note === 'about' ? '~' : `${thing.note.split(' ')[0]} `}${say(thing.known ?? thing.tall, state.unit, true)}`, src: thing.src, size: thing.size };
+        return { key: each, tall: thing.tall, wide: across(thing.tall, thing.size), name: thing.short, plate: `${!thing.note || (small && thing.behind && queue.length === MOST) ? '' : !small ? `${thing.note} ` : thing.note === 'about' ? '~' : `${thing.note.split(' ')[0]} `}${say(thing.known ?? thing.tall, state.unit, true)}`, src: thing.src, size: thing.size, behind: thing.behind };
       }),
     ];
   }
@@ -99,6 +100,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   function build(who: Standee): HTMLElement {
     const node = document.createElement('div');
     node.className = 'standee is-new';
+    node.classList.toggle('is-behind', !!who.behind);
     node.dataset.who = who.key;
     node.innerHTML = '<div class="standee__figure"><img alt="" decoding="async" draggable="false"></div><i class="standee__here" aria-hidden="true"></i><button type="button" class="standee__plate"><b></b><span></span></button>';
     const [w, h] = who.size;
@@ -142,10 +144,13 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     const people = everybody(small);
     const room = width - left - gap * (people.length - 1);
     // On a phone a plate is only as wide as its words, at about 7px a letter.
-    const plates = people.map(({ name, plate }) => (small ? Math.max(44, 9 + 7.1 * Math.min(8, Math.max(name.length, plate.length * 0.98))) : 92));
+    const plates = people.map(({ name, plate, behind }) => (small ? Math.max(44, 9 + 7.1 * Math.min(behind && queue.length < MOST ? 14 : 8, Math.max(name.length, plate.length * 0.98))) : behind ? 122 : 92));
+    // Their shadows would land on its wall, not on the grass behind it.
+    shades.classList.toggle('is-walled', people.some(({ behind }) => behind));
     const squeeze = Math.min(1, (room - 1) / plates.reduce((sum, each) => sum + each, 0));
-    const all = people.map((who, i) => ({ ...who, least: plates[i] * squeeze }));
-    const scale = fit(all, width - left, height, gap);
+    // What stands behind the others takes the whole row, and only its plate needs a place in it.
+    const all = people.map((who, i) => ({ ...who, wide: who.behind ? 0 : who.wide, least: plates[i] * squeeze }));
+    const scale = Math.min(fit(all, width - left, height, gap), ...people.filter(({ behind }) => behind).map(({ wide }) => (width - left) / wide));
     const slots = all.map(({ wide, least }) => Math.max(least, wide * scale));
     let x = left + Math.max(0, (width - left - slots.reduce((sum, slot) => sum + slot, 0) - gap * (all.length - 1)) / 2);
 
@@ -167,13 +172,18 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
       const fresh = !nodes.has(who.key);
       nodes.set(who.key, node);
       const shade = shadows.get(who.key)!;
+      const spot = x + slots[i] / 2;
+      const middle = who.behind ? left + (width - left) / 2 : spot;
+      node.style.setProperty('--x', `${spot.toFixed(1)}px`);
+      node.style.setProperty('--off', `${(middle - spot).toFixed(1)}px`);
+      shade.classList.toggle('is-behind', !!who.behind);
+      shade.style.setProperty('--x', `${middle.toFixed(1)}px`);
       for (const each of [node, shade]) {
-        each.style.setProperty('--x', `${(x + slots[i] / 2).toFixed(1)}px`);
         each.style.setProperty('--k', ((who.tall * scale) / height).toFixed(5));
       }
       node.style.setProperty('--slot', `${Math.floor(slots[i])}px`);
       node.style.setProperty('--head', `${(who.tall * scale).toFixed(1)}px`);
-      node.classList.toggle('is-tiny', who.tall * scale < 40);
+      node.classList.toggle('is-tiny', !who.behind && who.tall * scale < 40);
       node.querySelector('b')!.textContent = who.name;
       node.querySelector('.standee__plate span')!.textContent = who.plate;
       const full = `${who.name}, ${who.plate.replace('′', ' ft').replace('″', ' in').replace('~', 'about ')}`;
