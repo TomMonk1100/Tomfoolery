@@ -37,6 +37,7 @@ const cards = [
   { key: 'archive-tweets', path: '/archive/tweets/', sky: 'night' },
   { key: 'game', path: '/game/', sky: 'night' },
   { key: 'about', path: '/about/', sky: 'golden' },
+  { key: 'height', path: '/height/', sky: 'paper', hide: '.board, .tom-says' },
   { key: '404', path: '/404/', sky: 'golden' },
 ];
 const fileOf = ({ key }) => path.join(root, 'public/images/social', `${key}.jpg`);

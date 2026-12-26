@@ -192,10 +192,11 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
                   </li>
                 ))}
               </ul>
-              {/* Not main roads: two small signs hung under the board. */}
+              {/* Not main roads: small signs hung under the board. */}
               <ul class="site-index__more" style={`--i:${ROADS.length}`}>
                 <li><a href="/sky/" class="sign sign--blue" aria-current={isCurrent('/sky') ? 'page' : undefined}>Sky Window</a></li>
                 <li><a href="/now" class="sign sign--white" aria-current={isCurrent('/now') ? 'page' : undefined}>What’s new</a></li>
+                <li><a href="/height" class="sign sign--yellow" aria-current={isCurrent('/height') ? 'page' : undefined}>How tall?</a></li>
               </ul>
             </nav>
           </details>

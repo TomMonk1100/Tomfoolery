@@ -54,6 +54,10 @@ const WALL = [
           <span class="roadsign__posts"><i></i><i></i></span>
           <span class="roadsign__face"><span class="sign citylimit"><b>Tom Muncie</b><span>CITY LIMIT</span><span>POP. 3</span></span></span>
         </div>
+        <a href="/height" class="roadsign roadsign--single planted planted--wide clearance" style="--px:0.365;--py:0.8;--post-h:3.6em;--sign-w:0.0118" aria-label="Clearance 6 feet 8 inches. See how tall you are next to me">
+          <span class="roadsign__posts" aria-hidden="true"><i></i></span>
+          <span class="roadsign__face"><span class="clearance__sign"><b>6′ 8″</b><span>TALL</span></span></span>
+        </a>
         <Pets talk door scout={[0.6, 0.812, 0.172]} theo={[0.468, 0.818, 0.074]} scoutPhone={[0.445, 0.86, 0.175]} theoPhone={[0.3, 0.875, 0.078]} />
       </Fragment>
     </Place>
@@ -169,6 +173,14 @@ const WALL = [
   .citylimit { display: grid; justify-items: center; padding: 0.7em 1.3em 0.5em; line-height: 1.12; font-size: 1.35em; font-weight: 750; text-align: center; white-space: nowrap; --inset: 0.14em; --rule: 0.13em; }
   .citylimit b { font-size: 1.36em; font-weight: 780; letter-spacing: -0.01em; }
   .citylimit span { font-size: 0.94em; }
+
+  /* The low-bridge sign, for somebody who has to read them. It leads to /height. */
+  .clearance { --half: 4.4em; text-decoration: none; }
+  .clearance__sign { position: relative; display: grid; place-content: center; justify-items: center; width: 6.6em; aspect-ratio: 1; color: var(--sign-black); font-weight: 800; line-height: 1; isolation: isolate; }
+  .clearance__sign::before { content: ""; position: absolute; z-index: -1; inset: 14%; rotate: 45deg; background: var(--sign-yellow); border-radius: 0.5em; box-shadow: inset 0 0 0 0.12em var(--sign-yellow), inset 0 0 0 0.26em var(--sign-black), 0.12em 0.02em 0 #7A5C00; }
+  .clearance__sign b { font-size: 1.45em; font-weight: 850; letter-spacing: -0.03em; }
+  .clearance__sign span { font-size: 0.8em; }
+  .clearance:focus-visible { outline: 3px solid var(--sign-yellow); outline-offset: 4px; }
 
   /* The first thing written on the wall, just inside the door. */
   .hello { max-width: 21em; margin: 0 auto clamp(2.5rem, 5vw, 4.5rem); color: #FFF6E0; font-size: clamp(1.6rem, 3.4vw, 3rem); font-weight: 750; line-height: 1.2; letter-spacing: -0.01em; text-align: center; text-wrap: balance; text-shadow: 0 0.05em 0.1em rgba(8, 10, 24, 0.45); }

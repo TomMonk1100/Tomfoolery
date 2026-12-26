@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { THINGS, TOM } from '../../data/heights';
+import { CM, fit, fromHash, read, say, ticks, toHash, verdict, versus } from './measure';
+
+describe('reading a height', () => {
+  it.each([
+    [`5'6"`, 66], ['5’6”', 66], ['5 6', 66], ['5ft 6', 66], ['5 ft 6 in', 66], ['5 foot 6', 66], ['5-6', 66],
+    [`5'`, 60], ['5.5 ft', 66], ['66 in', 66], ['66', 66], ['6', 72], [`5' 10.5"`, 70.5], [`6'8''`, 80],
+  ])('%s', (text, inches) => expect(read(text, 'ft')).toBeCloseTo(inches));
+  it.each([['168 cm', 'ft'], ['168', 'cm'], ['1.68 m', 'ft'], ['1.68', 'cm'], ['1,68', 'cm'], ['168', 'ft']] as const)('%s in %s', (text, unit) =>
+    expect(read(text, unit)! * CM).toBeCloseTo(168));
+  it.each(['', 'tall', '5 ft 14', '5 6 7'])('says no to "%s"', (text) => expect(read(text, 'ft')).toBeNull());
+  it('reads back everything it writes', () => {
+    for (let inches = 12; inches <= 108; inches++) {
+      expect(read(say(inches, 'ft'), 'ft')).toBe(inches);
+      expect(read(say(inches, 'ft', true), 'ft')).toBe(inches);
+      expect(Math.abs(read(say(inches, 'cm'), 'cm')! - inches)).toBeLessThan(0.25);
+    }
+  });
+});
+
+describe('what it says', () => {
+  it('compares you with Tom', () => {
+    expect(verdict(66, 'ft')).toBe('You’re 14 inches shorter than me. You come up to my beard.');
+    expect(verdict(79, 'ft')).toContain('1 inch shorter');
+    expect(verdict(40, 'ft')).toContain('3 ft 4 in shorter');
+    expect(verdict(82, 'ft')).toContain('2 inches taller');
+    expect(verdict(TOM, 'cm')).toContain('same height');
+  });
+  it('has something to say about every thing', () => {
+    for (const { id } of THINGS) expect(versus(id, 66)).toMatch(/^[A-Z].+\.$/);
+    expect(versus('door', 66)).toContain('exactly as tall');
+    expect(versus('giraffe', 72)).toBe('A tall giraffe is 2.7 of me, or 3 of you.');
+    expect(versus('card', 66)).toContain('23 Pokémon cards');
+  });
+});
+
+describe('fitting', () => {
+  it('fills the height when there is room, and the width when there is not', () => {
+    expect(fit([{ tall: 80, wide: 34, least: 60 }, { tall: 66, wide: 23, least: 60 }], 1000, 400, 10)).toBe(5);
+    const crowd = Array.from({ length: 6 }, () => ({ tall: 80, wide: 40, least: 50 }));
+    const scale = fit(crowd, 500, 400, 10);
+    expect(scale * 40 * 6 + 50).toBeCloseTo(500, 0);
+  });
+  it('keeps the ruler to a few round steps', () => {
+    for (const unit of ['ft', 'cm'] as const) for (const { tall } of THINGS) {
+      const marks = ticks(Math.max(tall, TOM), unit);
+      expect(marks.length).toBeGreaterThan(1);
+      expect(marks.length).toBeLessThanOrEqual(8);
+    }
+  });
+});
+
+describe('links', () => {
+  it('come back as they left', () => {
+    const lineup = { you: 63, unit: 'cm' as const, things: ['door', 'giraffe'], friends: [{ name: 'Sam & Jo', tall: 50 }] };
+    expect(fromHash(toHash(lineup), 4)).toEqual(lineup);
+  });
+  it('ignore nonsense', () => {
+    expect(fromHash('#you=9000&with=door.door.bogus&and=x&unit=miles', 4)).toEqual({ things: ['door'], friends: [] });
+    expect(fromHash('', 4)).toEqual({});
+  });
+});

@@ -135,6 +135,14 @@ export const GET: APIRoute = async () => {
       summary: 'Me, Scout, Theo and Breckenridge, Texas.',
       keywords: 'about tom scout dog theo cat baking work bio breckenridge',
     },
+    {
+      id: 'room-height',
+      title: 'How tall?',
+      section: 'Room',
+      href: '/height',
+      summary: 'I’m 6 foot 8. Stand next to me, a giraffe or a rocket.',
+      keywords: 'height tall how tall compare comparison size scale feet inches cm door giraffe rocket',
+    },
   ];
 
   const items: SearchItem[] = [
