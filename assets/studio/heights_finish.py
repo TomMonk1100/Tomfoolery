@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 OUT = REPO / "public/images/heights"
 OUT.mkdir(parents=True, exist_ok=True)
-NAMES = "tom wave you you-blue you-plum mug penguin fridge door stop hoop giraffe windmill saturn".split()
+NAMES = "tom wave you you-blue you-plum mug penguin fridge door stop hoop giraffe windmill saturn goliath cart letter watchtower covenant boaz image ark".split()
 
 
 def finish(name, gain=1.4):

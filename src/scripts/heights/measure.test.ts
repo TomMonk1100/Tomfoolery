@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { THINGS, TOM } from '../../data/heights';
+import { SCENES, THINGS, TOM } from '../../data/heights';
 import { CM, fit, fromHash, read, say, ticks, toHash, verdict, versus } from './measure';
 
 describe('reading a height', () => {
@@ -31,6 +31,8 @@ describe('what it says', () => {
     for (const { id } of THINGS) expect(versus(id, 66)).toMatch(/^[A-Z].+\.$/);
     expect(versus('door', 66)).toContain('exactly as tall');
     expect(versus('giraffe', 72)).toBe('A tall giraffe is 2.7 of me, or 3 of you.');
+    expect(versus('goliath', 66)).toContain('2 ft 10 in more than me');
+    expect(versus('ark', 66, 'cm')).toContain('133.4 m');
     expect(versus('card', 66)).toContain('23 Pokémon cards');
   });
 });
@@ -48,6 +50,14 @@ describe('fitting', () => {
       expect(marks.length).toBeGreaterThan(1);
       expect(marks.length).toBeLessThanOrEqual(8);
     }
+  });
+});
+
+describe('ready-made lineups', () => {
+  it('only ask for things there are', () => {
+    const ids = THINGS.map(({ id }) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const { things } of SCENES) for (const id of things) expect(ids).toContain(id);
   });
 });
 

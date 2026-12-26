@@ -3,7 +3,7 @@
  * next to the two of them, always at one scale. Everybody is a picture as tall as the
  * space allows, shrunk by a transform, so a change of scale is one smooth move.
  */
-import { THINGS, TOM } from '../../data/heights';
+import { SCENES, THINGS, TOM } from '../../data/heights';
 import { playClick } from '../foley';
 import { fit, fromHash, read, reaches, say, SHORTEST, TALLEST, ticks, toHash, verdict, versus, type Friend, type Lineup, CM } from './measure';
 
@@ -26,7 +26,9 @@ interface Standee {
   readonly size: readonly [number, number];
 }
 
-const TOM_SAYS = (you: number) => [
+const TOM_SAYS = (you: number, beside: readonly unknown[]) => [
+  ...(beside.includes('goliath') ? ['I’d still want the sling.'] : []),
+  ...(beside.includes('ark') ? ['Two of everything, and one of me.'] : []),
   'That’s 80 inches of me.',
   'Or 23 Pokémon cards, end to end.',
   'Or 20 coffee mugs, if you stack them carefully.',
@@ -59,6 +61,8 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   let friendCount = 0;
   /** What was added last, which is what the board talks about. */
   let latest = '';
+  /** What a ready-made lineup has to say, until somebody changes it. */
+  let told = '';
   let hush = 0;
   let saying = 0;
   let speaking = 0;
@@ -87,7 +91,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
           return { key: keyOf(each), tall: each.tall, wide: across(each.tall, FIGURE), name: each.name, plate: say(each.tall, state.unit, true), src: `/images/heights/${WOOD[n % 2]}.webp`, size: FIGURE };
         }
         const thing = THINGS.find(({ id }) => id === each)!;
-        return { key: each, tall: thing.tall, wide: across(thing.tall, thing.size), name: thing.short, plate: `${!thing.note ? '' : !small ? `${thing.note} ` : thing.note === 'about' ? '~' : 'rim '}${say(thing.known ?? thing.tall, state.unit, true)}`, src: thing.src, size: thing.size };
+        return { key: each, tall: thing.tall, wide: across(thing.tall, thing.size), name: thing.short, plate: `${!thing.note ? '' : !small ? `${thing.note} ` : thing.note === 'about' ? '~' : `${thing.note.split(' ')[0]} `}${say(thing.known ?? thing.tall, state.unit, true)}`, src: thing.src, size: thing.size };
       }),
     ];
   }
@@ -169,7 +173,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
       }
       node.style.setProperty('--slot', `${Math.floor(slots[i])}px`);
       node.style.setProperty('--head', `${(who.tall * scale).toFixed(1)}px`);
-      node.classList.toggle('is-tiny', who.tall * scale < 14);
+      node.classList.toggle('is-tiny', who.tall * scale < 40);
       node.querySelector('b')!.textContent = who.name;
       node.querySelector('.standee__plate span')!.textContent = who.plate;
       const full = `${who.name}, ${who.plate.replace('′', ' ft').replace('″', ' in').replace('~', 'about ')}`;
@@ -186,7 +190,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     line.style.setProperty('--from', `${at('you')}px`);
     line.style.setProperty('--span', `${at('tom') - at('you')}px`);
     line.style.setProperty('--up', `${-(state.you * scale)}px`);
-    line.hidden = state.you * scale < 40 || Math.abs(state.you - TOM) < 0.5;
+    line.hidden = state.you * scale < 90 || Math.abs(state.you - TOM) < 0.5;
     says.style.setProperty('--x', `${Math.min(width - 125, Math.max(125, at('tom')))}px`);
     says.style.setProperty('--tail', `${at('tom') - Math.min(width - 125, Math.max(125, at('tom')))}px`);
     says.style.setProperty('--up', `${-(TOM * scale)}px`);
@@ -197,7 +201,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
       const mark = document.createElement('i');
       mark.style.setProperty('--up', `${-(inches * scale).toFixed(1)}px`);
       const word = document.createElement('span');
-      word.textContent = state.unit === 'cm' ? say(inches, 'cm').replace(' cm', '') : inches % 12 ? `${inches}″` : `${inches / 12}′`;
+      word.textContent = state.unit === 'cm' ? say(inches, 'cm').replace(' cm', '').replace(' ', '') : inches % 12 ? `${inches}″` : `${inches / 12}′`;
       mark.append(word);
       return mark;
     }));
@@ -210,9 +214,9 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     slider.style.setProperty('--full', `${((state.you - SHORTEST) / (TALLEST - SHORTEST)) * 100}%`);
     result.textContent = verdict(state.you, state.unit);
     const friend = state.friends.find((each) => keyOf(each) === latest);
-    extra.textContent = friend
+    extra.textContent = told || (friend
       ? friend.tall <= TOM ? `${friend.name} comes up to ${reaches(friend.tall)}.` : `${friend.name} is taller than ${state.you > friend.tall ? 'me, but not you' : 'both of us'}.`
-      : versus(latest, state.you);
+      : versus(latest, state.you, state.unit));
     extra.hidden = !extra.textContent;
     toys.forEach((toy) => toy.setAttribute('aria-pressed', String(state.things.includes(toy.dataset.thing!))));
     root.querySelectorAll<HTMLElement>('[data-unit]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.unit === state.unit)));
@@ -232,17 +236,23 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   }
 
   function add(newcomer: string | Friend): void {
+    told = '';
     queue.push(newcomer);
     if (queue.length > MOST) queue.shift();
     latest = typeof newcomer === 'string' ? newcomer : keyOf(newcomer);
     playClick();
     change();
+    comeAndSee();
+  }
+
+  function comeAndSee(): void {
     const box = lineup.getBoundingClientRect();
     // Below the painting on a phone, the newcomer would arrive unseen.
     if (box.top < -60 || box.bottom < innerHeight * 0.35) root.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth' });
   }
 
   function sendHome(key: string): void {
+    told = '';
     queue = queue.filter((each) => (typeof each === 'string' ? each : keyOf(each)) !== key);
     if (latest === key) latest = newest();
     playClick();
@@ -251,7 +261,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
 
   function sayHi(): void {
     const tom = nodes.get('tom')!;
-    const lines = TOM_SAYS(state.you);
+    const lines = TOM_SAYS(state.you, queue);
     says.textContent = lines[saying++ % lines.length];
     says.hidden = false;
     says.style.animation = 'none';
@@ -303,6 +313,16 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     else add(id);
   }));
 
+  root.querySelectorAll<HTMLElement>('[data-scene]').forEach((button) => on(button, 'click', () => {
+    const scene = SCENES[Number(button.dataset.scene)];
+    queue = [...scene.things];
+    told = scene.says;
+    latest = newest();
+    playClick();
+    change();
+    comeAndSee();
+  }));
+
   const form = find<HTMLFormElement>('friend');
   on(form, 'submit', (event) => {
     event.preventDefault();
@@ -338,6 +358,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     if (next.you === undefined && !next.things) return;
     Object.assign(state, next);
     queue = [...state.things, ...state.friends];
+    told = '';
     latest = newest();
     change();
   });
