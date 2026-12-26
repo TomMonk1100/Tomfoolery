@@ -39,6 +39,9 @@ const RARE = 45;
 const plain = (s) => s.replace(/’/g, '\'').toLowerCase(), curly = (s) => s.replace(/'/g, '’');
 const mark = (s) => { let h = 5381; for (const c of plain(s)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h.toString(36); };
 
+/** What was put to him about Theo and the human, as you would tell it to the human: he and you. */
+export const told = (s) => curly(s).replace(/\btheo’s\b/g, 'his').replace(/\btheo\b/, 'he').replace(/\btheo\b/g, 'him').replace(/\bthe human’s\b/g, 'your').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have');
+
 /**
  * `dull(idea)` says whether the human has already turned an idea down.
  * `tell(what, about)` hears what he thought and how he came by it, for inside.js to show.
@@ -75,7 +78,7 @@ export function makeBrain({ dull = () => false, tell = () => {}, fetchBook = asy
   /** Thoughts he had in this mood, at this hour, or after the same thing had happened, come first. */
   const suit = (now, mood, time, after) => (MOODS[mood] === now.mood ? 3 : 1) * (TIMES[time] === now.time ? 1.6 : 1) * (after && before.slice(-3).includes(after) ? 5 : 1);
   const because = (now, mood, time, after) => [MOODS[mood] === now.mood && `he felt ${now.mood} then too`, TIMES[time] === now.time && `it was the same time of day`, after && before.slice(-3).includes(after) && `the same thing had just happened: ${fill(HAPPENED[after])}`].filter(Boolean);
-  const scene = (now, kind) => `It’s ${now.time === 'midday' ? 'the middle of the day' : now.time}, and he feels ${now.mood}. ${[...(now.body ?? []), kind && HAPPENED[kind]].filter(Boolean).map((s) => { const f = curly(fill(s)).replace(/\btheo’s\b/g, 'his').replace(/\btheo\b/, 'he').replace(/\btheo\b/g, 'him').replace(/\bthe human’s\b/g, 'your').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have'); return `${f[0].toUpperCase()}${f.slice(1)}.`; }).join(' ')}`.trim();
+  const scene = (now, kind) => `It’s ${now.time === 'midday' ? 'the middle of the day' : now.time}, and he feels ${now.mood}. ${[...(now.body ?? []), kind && HAPPENED[kind]].filter(Boolean).map((s) => { const f = told(fill(s)); return `${f[0].toUpperCase()}${f.slice(1)}.`; }).join(' ')}`.trim();
 
   return {
     get state() { return state; }, get names() { return names; }, set dream(goal) { PLAIN.dream = goal; },

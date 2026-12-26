@@ -23,7 +23,7 @@ import { makeWeather } from './weather.js';
 import { makeVacuum } from './vacuum.js';
 import { makePhotos, photoFrame } from './photo.js';
 import { think } from './words.js';
-import { makeBrain } from './brain.js';
+import { makeBrain, told } from './brain.js';
 import { makePanels, makeShelf, makeVolumes } from './controls.js';
 import { SERIES } from './figures.js';
 import { makeInside } from './inside.js';
@@ -118,7 +118,7 @@ function speak(kind, line, mine = true) {
   const thing = THING[kind]; if (thing && !brain.names[thing] && (met[thing] = (met[thing] ?? 0) + 1) > (thing === 'mug' ? 0 : 1)) { const named = brain.name(thing); if (named) { say(named); inside.tell('said', { text: named, own: true, about: `that’s what he has decided to call ${{ mug: 'the mug', box: 'the box', bird: 'the bird', glow: 'the glowing man' }[thing]}` }); return; } }
   if (kind === 'dream' && !mind.asleep) return;
   // When a go at his dream has failed, he mostly has something to say about that dream.
-  const got = kind === 'try' && Math.random() < 0.6 ? null : brain.think(kind, now_()), words = got?.text ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!got?.own, about: brain.happened(kind)?.replace(/^theo\b/, 'he').replace(/\btheo\b/g, 'Theo').replace(/\bthe human\b/g, 'you').replace('you is', 'you are').replace('you has', 'you have') }); }
+  const got = kind === 'try' && Math.random() < 0.6 ? null : brain.think(kind, now_()), words = got?.text ?? (kind === 'try' ? pick(dream.it.flop) : think(kind)); if (words) { say(words, kind === 'dream'); inside.tell('said', { text: words, own: !!got?.own, about: brain.happened(kind) && told(brain.happened(kind)) }); }
 }
 const memory = makeMemory();
 const mind = makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dish, needs, dream, hats, vacuum, sound, cam, env, speak, memory, brain: { invalidate: () => brain.invalidate(), remember: brain.remember, ponder: () => { brain.ponder(now_(), can()); }, takeWish: () => (brain.state === 'on' && Math.random() < 0.1 && taste.encore(can())) || brain.takeWish(), holdWish: brain.holdWish }, show: (plan) => write(plan, true), tell: inside.tell, onNextDream: nextDream });
