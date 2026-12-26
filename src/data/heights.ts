@@ -44,13 +44,12 @@ const BIBLE: readonly Thing[] = [
   { id: 'image', name: 'Nebuchadnezzar’s image', short: 'Image', a: 'Nebuchadnezzar’s image', tall: 60 * CUBIT, ...made('image', 149, 1177), says: () => 'The gold image the king of Babylon told everybody to bow to. Three men wouldn’t. It was 13 of me tall.' },
 ];
 
-const WATCHTOWERS: readonly Thing[] = [
-  { id: 'cart', name: 'Literature cart', short: 'Cart', a: 'a literature cart', tall: 56.75, ...made('cart', 341, 1178), says: () => 'With its sign on, it comes up to my chest. Over 420,000 have been sent out.' },
-  { id: 'letter', name: 'W from the Watchtower sign', short: 'Big W', a: 'the W from the Watchtower sign', tall: 180, ...made('letter', 832, 642), says: () => 'Red letters this tall spelled WATCHTOWER over Brooklyn for almost 50 years.' },
-  { id: 'watchtower', name: 'Vineyard watchtower', short: 'Watchtower', a: 'a vineyard watchtower', tall: 240, note: 'about', ...made('watchtower', 986, 1174), says: () => 'Isaiah’s vineyard had a watchtower in the middle of it. This one is 3 of me.' },
-];
+const drawn = (id: string, width: number) =>
+  ({ src: `/images/heights/${id}.svg`, size: [width, 100] }) as const;
 
 const EVERYDAY: readonly Thing[] = [
+  { id: 'cart', name: 'Literature cart', short: 'Cart', a: 'a literature cart', tall: 56.75, ...made('cart', 341, 1178), says: () => 'With its sign on, it comes up to my chest. Over 420,000 have been sent out.' },
+  { id: 'apple', name: 'Apple', short: 'Apple', a: 'an apple', many: 'apples', tall: 3, ...drawn('apple', 94) },
   { id: 'door', name: 'Front door', short: 'Door', a: 'a standard door', tall: 80, ...made('door', 448, 1178) },
   { id: 'fridge', name: 'Fridge', short: 'Fridge', a: 'a fridge', tall: 66, ...made('fridge', 669, 1178) },
   { id: 'stop', name: 'Stop sign', short: 'Sign', a: 'a stop sign in town', tall: 114, ...made('stop', 298, 1178) },
@@ -64,7 +63,13 @@ const EVERYDAY: readonly Thing[] = [
 const ANIMALS: readonly Thing[] = [
   { id: 'scout', name: 'Scout', short: 'Scout', a: 'Scout', tall: 28, note: 'about', src: '/images/cutouts/pet-scout.webp', size: [760, 553] },
   { id: 'theo', name: 'Theo, lying down', short: 'Theo', a: 'Theo', tall: 10, note: 'about', src: '/images/cutouts/pet-theo.webp', size: [334, 242] },
+  { id: 'mouse', name: 'House mouse', short: 'Mouse', a: 'a mouse', many: 'mice', tall: 2, note: 'about', ...drawn('mouse', 242) },
+  { id: 'rabbit', name: 'Lionhead rabbit', short: 'Rabbit', a: 'a rabbit', many: 'rabbits', tall: 10, note: 'about', ...drawn('rabbit', 112) },
+  { id: 'duck', name: 'Mallard', short: 'Mallard', a: 'a mallard', many: 'mallards', tall: 16, note: 'about', ...drawn('duck', 142) },
+  { id: 'capybara', name: 'Capybara', short: 'Capybara', a: 'a capybara', tall: 28, note: 'about', ...drawn('capybara', 172) },
   { id: 'penguin', name: 'Emperor penguin', short: 'Penguin', a: 'an emperor penguin', tall: 37, note: 'about', ...made('penguin', 546, 1185), says: (size) => `Standing, it comes up to my hands. The ${size(45)} you read about is from beak to tail.` },
+  { id: 'ostrich', name: 'Ostrich', short: 'Ostrich', a: 'an ostrich', tall: 96, note: 'about', ...drawn('ostrich', 62) },
+  { id: 'elephant', name: 'African elephant', short: 'Elephant', a: 'an African elephant', tall: 120, note: 'about', ...drawn('elephant', 169) },
   { id: 'giraffe', name: 'Giraffe', short: 'Giraffe', a: 'a tall giraffe', tall: 216, ...made('giraffe', 700, 1178) },
 ];
 
@@ -76,7 +81,6 @@ const GIANTS: readonly Thing[] = [
 
 export const SHELVES = [
   { name: 'Bible', things: BIBLE },
-  { name: 'Watchtowers', things: WATCHTOWERS },
   { name: 'Animals', things: ANIMALS },
   { name: 'Everyday', things: EVERYDAY },
   { name: 'Giants', things: GIANTS },
@@ -84,11 +88,13 @@ export const SHELVES = [
 
 export const THINGS: readonly Thing[] = SHELVES.flatMap(({ things }) => things);
 
+export const STACKS = THINGS.filter(({ many }) => many).sort((a, b) => a.tall - b.tall);
+
 /** Lineups worth seeing, ready made. */
 export const SCENES = [
+  { name: 'Apples & mice', things: ['apple', 'mouse'], stack: true, says: 'I’m 40 mice tall. The tricky part is getting them to hold still.' },
   { name: 'Facing Goliath', things: ['goliath', 'door'], says: 'A front door is just my height. It would only come up to Goliath’s chest.' },
   { name: 'Noah’s ark', things: ['ark', 'giraffe', 'saturn'], says: 'Noah’s ark was longer than the moon rocket is tall. That tiny first figure is me.' },
   { name: 'Solomon’s temple', things: ['covenant', 'boaz'], says: 'The pillar is Boaz, one of two at the front of the temple. The ark of the covenant, a gold chest, was kept inside.' },
   { name: 'Out witnessing', things: ['cart', 'door'], says: 'One for the sidewalk, and one for knocking on.' },
-  { name: 'All the watchtowers', things: ['watchtower', 'letter', 'cart'], says: 'One to keep watch from, one to light up Brooklyn, and one to wheel around town.' },
 ] as const;

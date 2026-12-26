@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import { CUBIT, SCENES, SHELVES, THINGS, TOM } from '../data/heights';
-import { say, SHORTEST, TALLEST } from '../scripts/heights/measure';
+import { CUBIT, SCENES, SHELVES, STACKS, THINGS, TOM } from '../data/heights';
+import { count, say, SHORTEST, TALLEST } from '../scripts/heights/measure';
 import '../styles/height.css';
 
 const picture = (id: string) => {
@@ -18,11 +18,31 @@ const picture = (id: string) => {
   imageAlt="Tom at 6 feet 8 inches and a visitor at 5 feet 6 inches, side by side on a height chart."
 >
   <article data-height>
+    <script is:inline data-astro-rerun>
+      // Apply the saved palette before the first chart paint.
+      (() => {
+        const root = document.querySelector('[data-height]');
+        let theme = new URLSearchParams(location.hash.slice(1)).get('theme');
+        if (theme !== 'dark' && theme !== 'light') {
+          try { theme = localStorage.getItem('tomfoolery:height-theme'); } catch {}
+        }
+        root.dataset.palette = theme === 'dark' || theme === 'light' ? theme :
+          matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      })();
+    </script>
     <div class="height-sheet">
       <div class="height-board">
         <section class="height-controls" aria-label="Your comparison">
           <header>
-            <h1>How tall?</h1>
+            <div class="height-heading">
+              <h1>How tall?</h1>
+              <button type="button" data-palette-toggle aria-label="Dark mode" aria-pressed="false" title="Dark mode">
+                <svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path class="ht-moon" d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z" />
+                  <g class="ht-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></g>
+                </svg>
+              </button>
+            </div>
             <p>Stand next to me.</p>
           </header>
           <button type="button" class="height-author" data-hi aria-label="Say hi to Tom">
@@ -42,6 +62,18 @@ const picture = (id: string) => {
             </div>
             <input type="range" min={SHORTEST} max={TALLEST} step="0.5" value="66" aria-label="Your height" data-slide />
             <p id="you-oops" data-oops role="alert" hidden></p>
+          </div>
+          <div class="height-stacks" data-stacks hidden>
+            <div class="height-row" role="group" aria-label="Stack to the height of">
+              <b>Stack to</b>
+              <button type="button" data-target="tom" aria-pressed="true">Tom</button>
+              <button type="button" data-target="you" aria-pressed="false">You</button>
+            </div>
+            {STACKS.map(({ id, many = '', tall }) => (
+              <div class="height-row" data-count={id} hidden>
+                <span>{many}</span><b>{count(TOM, tall)}</b><b data-total></b>
+              </div>
+            ))}
           </div>
           <p data-verdict>I’m 6 foot 8.</p>
           <div class="height-actions">
@@ -73,7 +105,7 @@ const picture = (id: string) => {
       <div class="height-extras" data-extras hidden>
         <div data-legend></div>
         <p data-versus></p>
-        <button type="button" data-stack hidden>Stack 20 mugs</button>
+        <button type="button" data-stack hidden>Stack</button>
         <button type="button" data-clear>Clear extras</button>
       </div>
       <p class="sr-only" data-spoken aria-live="polite"></p>
@@ -82,7 +114,7 @@ const picture = (id: string) => {
         <div class="height-nav">
           <h2>Compare with</h2>
           <div class="height-tabs" role="group" aria-label="Categories">
-            {['Lineups', ...SHELVES.map(({ name }) => name)].map((name, i) => (
+            {['Lineups', 'Stacks', ...SHELVES.map(({ name }) => name)].map((name, i) => (
               <button type="button" data-chip aria-pressed={i === 0} aria-controls={`height-group-${i}`}>{name}</button>
             ))}
           </div>
@@ -91,12 +123,20 @@ const picture = (id: string) => {
           {SCENES.map(({ name, things }, i) => (
             <button type="button" data-scene={i}>
               <span class="height-sample">{things.map((id) => <img src={picture(id)} alt="" decoding="async" />)}</span>
-              <span><b>{name}</b>{things.length} comparisons</span>
+              <span><b>{name}</b>{'stack' in SCENES[i] ? 'Stack to my height' : `${things.length} comparisons`}</span>
+            </button>
+          ))}
+        </div>
+        <div class="height-options" data-part id="height-group-1" hidden>
+          {STACKS.map(({ id, many, tall }) => (
+            <button type="button" data-tower={id} aria-pressed="false">
+              <span class="height-sample"><img src={picture(id)} alt="" loading="lazy" decoding="async" /></span>
+              <span><b>{many.charAt(0).toUpperCase() + many.slice(1)}</b>Tom · {count(TOM, tall)}<br />You · <span data-yours={id}>{count(66, tall)}</span></span>
             </button>
           ))}
         </div>
         {SHELVES.map(({ things }, i) => (
-          <div class="height-options" data-part id={`height-group-${i+1}`} hidden>
+          <div class="height-options" data-part id={`height-group-${i+2}`} hidden>
             {things.map(({ id, name, tall, known, note, src, thumb }) => (
               <button type="button" data-thing={id} aria-pressed="false">
                 <span class="height-sample"><img src={thumb ?? src} alt="" loading="lazy" decoding="async" /></span>
@@ -134,8 +174,8 @@ const picture = (id: string) => {
           <li><b>Boaz and Jachin</b> were <a href="https://www.jw.org/en/library/books/Insight-on-the-Scriptures/Boaz-II/">two huge copper pillars</a> at the front of Solomon’s temple. Boaz was the one on the north side, and the name may mean “in strength.” Each was <a href="https://wol.jw.org/en/wol/d/r1/lp-e/1200000884">18 cubits of pillar with 5 of capital on top</a> (1 Kings 7:15-21). There’s a man named Boaz in the Bible too, in the book of Ruth.</li>
           <li><b>Nebuchadnezzar’s image</b> was a gold statue the king of Babylon set up for everybody to bow to. Shadrach, Meshach and Abednego wouldn’t, and came out of the furnace without a burn. It was <a href="https://www.jw.org/en/library/bible/study-bible/books/daniel/3">60 cubits high and 6 wide</a> (Daniel 3:1). Nobody knows what it looked like, so the king on top is a guess.</li>
           <li><b>The cart</b> is <span data-inches="56.75">4 ft 9 in</span> with the sign board on, from <a href="https://archive.org/details/jehovahs-witness-literature-carts">its own parts sheet</a>. The posters and covers on mine are made up.</li>
-          <li><b>The big W</b> is from the sign on the old headquarters in Brooklyn. The letters were <a href="https://www.jw.org/en/jehovahs-witnesses/activities/bethel/watchtower-sign-brooklyn-landmark/">15 feet tall</a>, and they <a href="https://brooklyneagle.com/articles/2017/12/07/the-watchtower-sign-is-gone-from-the-jehovahs-witnesses-old-headquarters-in-brooklyn-heights/">came down in December 2017</a>.</li>
-          <li><b>Vineyard watchtowers</b> were where watchmen <a href="https://www.jw.org/en/library/books/Isaiahs-Prophecy-Light-for-All-Mankind-I/Woe-to-the-Unfaithful-Vineyard/">guarded the grapes from thieves and animals</a> (Isaiah 5:2). The Bible doesn’t give a height. They ran from <a href="https://bibletruthpublishers.com/tower/page-share/lxps-ljm-22387">15 feet to 50</a>, and I went with two floors.</li>
+          <li><b>Stacks</b> use a <span data-inches="3">3 in</span> apple and a <span data-inches="2">2 in</span> <a href="https://www.dimensions.com/element/house-mouse">house mouse</a>. The stack stops at the top of your head or mine, even partway through the last apple.</li>
+          <li><b>Animals</b> vary, so I picked examples. I estimated the <a href="https://www.dimensions.com/element/lionhead-rabbit">rabbit</a> and <a href="https://animals.sandiegozoo.org/animals/capybara">capybara</a> up to their ears, the <a href="https://www.dimensions.com/element/mallard-anas-platyrhynchos">mallard</a> and <a href="https://nationalzoo.si.edu/animals/news/meet-our-new-ostrich-linda">ostrich</a> standing, and the <a href="https://animals.sandiegozoo.org/animals/elephant">elephant</a> at the shoulder.</li>
           <li><b>The penguin</b> used to be too tall here. Emperors are 45 inches long, but <a href="https://en.wikipedia.org/wiki/Emperor_penguin">measured standing up</a> they’re 32 to 43.</li>
         </ul>
       </section>

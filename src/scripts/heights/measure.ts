@@ -1,5 +1,5 @@
 /** The arithmetic behind /height. Everything is kept in inches. */
-import { THINGS, TOM } from '../../data/heights';
+import { STACKS, THINGS, TOM } from '../../data/heights';
 
 export type Unit = 'ft' | 'cm';
 export const CM = 2.54;
@@ -82,6 +82,16 @@ export function verdict(you: number, unit: Unit): string {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const times = (n: number) => (n >= 10 ? String(Math.round(n)) : String(tidy(n)));
 
+/** Use a fraction when it fits exactly. Keep the actual artwork at full precision. */
+export function count(height: number, piece: number): string {
+  const n = height / piece;
+  if (Number.isInteger(n)) return String(n);
+  const whole = Math.floor(n);
+  const fractions = [[1/4, '¼'], [1/3, '⅓'], [1/2, '½'], [2/3, '⅔'], [3/4, '¾']] as const;
+  const match = fractions.find(([f]) => Math.abs(n - whole - f) < 1e-8);
+  return match ? (whole || '') + match[1] : '≈' + tidy(n);
+}
+
 /** One thing against both of us. */
 export function versus(id: string, you: number, unit: Unit = 'ft'): string {
   const thing = THINGS.find((each) => each.id === id);
@@ -92,7 +102,7 @@ export function versus(id: string, you: number, unit: Unit = 'ft'): string {
   if (tall === TOM) return `${A} is exactly as tall as I am. No room for a hat.`;
   if (tall > TOM) return `${A} is ${times(tall / TOM)} of me, or ${times(tall / you)} of you.`;
   return thing.many
-    ? `It would take ${Math.round(TOM / tall)} ${thing.many}, end to end, to reach the top of my head.`
+    ? `I’m ${count(TOM, tall)} ${thing.many} tall. You’re ${count(you, tall)}.`
     : `${A} comes up to ${reaches(tall)}.`;
 }
 
@@ -127,11 +137,15 @@ export function ticks(tallest: number, unit: Unit): number[] {
 /* ---- A link that remembers the lineup. It lives after the #, so names and
    heights stay in the browser and never reach a server. ---- */
 export interface Friend { name: string; tall: number }
-export interface Lineup { you: number; unit: Unit; things: string[]; friends: Friend[] }
+export interface Lineup { you: number; unit: Unit; things: string[]; friends: Friend[]; stacks?: string[]; target?: 'you' | 'tom' }
 
-export function toHash({ you, unit, things, friends }: Lineup): string {
-  const words = new URLSearchParams({ you: String(tidy(you)), unit });
+export function toHash({ you, unit, things, friends, stacks, target }: Lineup): string {
+  const words = new URLSearchParams({ you: String(you), unit });
   if (things.length) words.set('with', things.join('.'));
+  if (stacks?.length) {
+    words.set('stack', stacks.join('.'));
+    if (target === 'you') words.set('target', target);
+  }
   for (const { name, tall } of friends) words.append('and', `${tidy(tall)} ${name}`);
   return `#${words}`;
 }
@@ -145,6 +159,13 @@ export function fromHash(hash: string, most: number): Partial<Lineup> {
   if (unit === 'ft' || unit === 'cm') found.unit = unit;
   if (!words.has('you') && !words.has('with') && !words.has('and')) return found;
   found.things = [...new Set((words.get('with') ?? '').split('.'))].filter((id) => THINGS.some((each) => each.id === id)).slice(0, most);
+  const stack = words.get('stack');
+  const ids = stack === '1' ? ['mug'] : stack?.split('.');
+  const stacks = found.things.filter(id => ids?.includes(id) && STACKS.some(item => item.id === id));
+  if (stacks.length) {
+    found.stacks = stacks;
+    if (words.get('target') === 'you') found.target = 'you';
+  }
   found.friends = words.getAll('and').flatMap((each) => {
     const [, tall, name] = each.match(/^(\d+(?:\.\d+)?) (.+)$/) ?? [];
     return name && Number(tall) >= 1 && Number(tall) <= 5000 ? [{ name: name.slice(0, 14), tall: Number(tall) }] : [];

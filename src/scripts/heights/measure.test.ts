@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCENES, THINGS, TOM } from '../../data/heights';
-import { CM, fit, fromHash, read, say, ticks, toHash, verdict, versus } from './measure';
+import { CM, count, fit, fromHash, read, say, ticks, toHash, verdict, versus } from './measure';
 
 describe('reading a height', () => {
   it.each([
@@ -33,7 +33,7 @@ describe('what it says', () => {
     expect(versus('giraffe', 72)).toBe('A tall giraffe is 2.7 of me, or 3 of you.');
     expect(versus('goliath', 66)).toContain('2 ft 10 in more than me');
     expect(versus('ark', 66, 'cm')).toContain('133.4 m');
-    expect(versus('card', 66)).toContain('23 Pokémon cards');
+    expect(versus('card', 66)).toContain('≈22.9 Pokémon cards');
   });
 });
 
@@ -58,6 +58,23 @@ describe('ready-made lineups', () => {
     const ids = THINGS.map(({ id }) => id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const { things } of SCENES) for (const id of things) expect(ids).toContain(id);
+  });
+});
+
+describe('stacks', () => {
+  it('counts full and fractional pieces for both people', () => {
+    expect(versus('apple', 66)).toBe('I’m 26⅔ apples tall. You’re 22.');
+    expect(versus('mouse', 67)).toBe('I’m 40 mice tall. You’re 33½.');
+    expect(count(12, 16)).toBe('¾');
+    expect(count(80, 4)).toBe('20');
+  });
+  it('preserves the target and metric heights when sharing', () => {
+    const lineup = { you: 171 / CM, unit: 'cm' as const, things: ['mouse', 'apple'], friends: [], stacks: ['mouse', 'apple'], target: 'you' as const };
+    expect(fromHash(toHash(lineup), 4)).toEqual(lineup);
+  });
+  it('supports old mug links and limits stacks to eligible items in view', () => {
+    expect(fromHash('#with=mug&stack=1', 4).stacks).toEqual(['mug']);
+    expect(fromHash('#with=apple.cart.letter.watchtower&stack=apple.cart.mouse', 4)).toEqual({ things: ['apple', 'cart'], stacks: ['apple'], friends: [] });
   });
 });
 

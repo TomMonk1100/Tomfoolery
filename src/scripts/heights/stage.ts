@@ -1,7 +1,7 @@
 /** One baseline and a shared physical scale for every comparison. */
-import { SCENES, THINGS, TOM } from '../../data/heights';
+import { SCENES, STACKS, THINGS, TOM } from '../../data/heights';
 import { playChime, playClick, playPour } from '../foley';
-import { fit, fromHash, read, reaches, say, SHORTEST, TALLEST, ticks, toHash, verdict, versus, type Friend, type Lineup, CM } from './measure';
+import { count, fit, fromHash, read, reaches, say, SHORTEST, TALLEST, ticks, toHash, verdict, versus, type Friend, type Lineup, CM } from './measure';
 
 const MOST = 4;
 const visitor = '/images/heights/visitor.svg';
@@ -14,6 +14,7 @@ interface Figure {
   behind?: boolean;
   known?: number;
   note?: string;
+  pieces?: number;
 }
 
 /** "About 25.4 cm" would claim too much. */
@@ -31,6 +32,14 @@ const TOM_SAYS = (you: number, beside: readonly unknown[]) => [
 
 export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   const find = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
+  const theme = find('palette-toggle');
+  const preference = matchMedia('(prefers-color-scheme: dark)');
+  const applyPalette = (dark: boolean) => {
+    root.dataset.palette = dark ? 'dark' : 'light';
+    theme.setAttribute('aria-pressed', String(dark));
+    theme.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+  };
+  applyPalette(root.dataset.palette === 'dark');
   const lineup = find('lineup');
   const crowd = find('crowd');
   const ruler = find('ruler');
@@ -52,8 +61,13 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   /** The order things arrived in, so the one that has stood longest makes room. */
   let queue: (string | Friend)[] = [...state.things, ...state.friends];
   const nodes = new Map<string, HTMLElement>();
-  const hasStack = () => new URLSearchParams(location.hash.slice(1)).get('stack') === '1';
-  let stacked = hasStack();
+  const targets = [...root.querySelectorAll<HTMLButtonElement>('[data-target]')];
+  const stacks = STACKS.map(item => ({
+    ...item,
+    row: root.querySelector<HTMLElement>(`[data-count="${item.id}"]`)!,
+    button: root.querySelector<HTMLButtonElement>(`[data-tower="${item.id}"]`)!,
+    yours: root.querySelector<HTMLElement>(`[data-yours="${item.id}"]`)!,
+  }));
   let matched = false;
   const friendKeys = new WeakMap<Friend, string>();
   let friendCount = 0;
@@ -84,10 +98,14 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
       { key: 'you', name: 'You', tall: state.you, wide: state.you * 134 / 400, src: visitor },
       ...queue.map((each): Figure => {
         if (typeof each !== 'string') return { key: keyOf(each), ...each, wide: each.tall * 134 / 400, src: visitor };
-        const { tall, size, short, src, behind, known, note } = THINGS.find(({ id }) => id === each)!;
-        const tower = each === 'mug' && stacked;
-        return { key: each, name: tower ? '20 mugs' : short, tall: tower ? tall * 20 : tall,
-          wide: tall * size[0] / size[1], src, behind, known, note };
+        const { tall, size, short, src, behind, known, note, many } = THINGS.find(({ id }) => id === each)!;
+        const wide = tall * size[0] / size[1];
+        if (many && state.stacks?.includes(each)) {
+          const height = state.target === 'you' ? state.you : TOM;
+          return { key: each, name: count(height, tall) + ' ' + (height === tall ? short.toLowerCase() : many),
+            tall: height, wide, src, pieces: height / tall };
+        }
+        return { key: each, name: short, tall, wide, src, behind, known, note };
       }),
     ];
   }
@@ -123,6 +141,24 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     return node;
   }
 
+  // Fractional pixel positions keep all 40 mice aligned even on a narrow phone.
+  // A repeating CSS background would round each tile independently.
+  function drawStack(node: HTMLElement, who: Figure) {
+    const figure = node.querySelector<HTMLElement>('.ht-figure')!;
+    node.classList.toggle('ht-tower', !!who.pieces);
+    const pieces = who.pieces ?? 0;
+    const total = Math.ceil(pieces);
+    while (figure.childElementCount > total + 1) figure.lastElementChild!.remove();
+    if (!total) return;
+    figure.style.setProperty('--piece', 100 / pieces + '%');
+    while (figure.childElementCount < total + 1) {
+      const tile = document.createElement('i');
+      tile.style.backgroundImage = 'url("' + who.src + '")';
+      tile.style.bottom = 'calc(var(--piece) * ' + (figure.childElementCount - 1) + ')';
+      figure.append(tile);
+    }
+  }
+
   function draw(): void {
     const width = lineup.clientWidth;
     const height = lineup.clientHeight;
@@ -156,11 +192,11 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
       node.style.setProperty('--h', h + 'px');
       node.style.setProperty('--w', (who.wide * scale) + 'px');
       node.classList.toggle('ht-tiny', h < 34);
-      node.classList.toggle('ht-tower', who.key === 'mug' && stacked);
+      drawStack(node, who);
       const full = who.name + ', ' + say(who.known ?? who.tall, state.unit);
       button.setAttribute('aria-label', full + (i > 1 ? '. Remove' : i ? '. Change your height' : '. Say hi'));
       button.title = button.getAttribute('aria-label')!;
-      button.querySelector('b')!.textContent = dense && i > 1 ? String(i - 1) : who.name;
+      button.querySelector('b')!.textContent = dense && i > 1 ? (who.pieces ? who.name.split(' ')[0] + '×' : String(i - 1)) : who.name;
       button.querySelector('span')!.textContent = caption(who, slots[i] < 129);
       if (crowd.children[i] !== node) crowd.insertBefore(node, crowd.children[i] ?? null);
       x += slots[i] + gap;
@@ -229,7 +265,9 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     extra.textContent = told || (friend
       ? friend.tall <= TOM ? `${friend.name} comes up to ${reaches(friend.tall)}.` : `${friend.name} is taller than ${state.you > friend.tall ? 'me, but not you' : 'both of us'}.`
       : versus(latest, state.you, state.unit));
-    if (stacked && latest === 'mug') extra.textContent = 'Twenty mugs and we’re eye to eye. Nobody sneeze.';
+    if (state.stacks?.includes('apple') && state.stacks.includes('mouse') && latest === 'mouse') extra.textContent = SCENES.find(scene => 'stack' in scene)!.says;
+    if (state.stacks?.includes('mouse') && state.things.includes('theo')) extra.textContent = 'Theo has volunteered to count the mice. I’m getting a second opinion.';
+    if (state.stacks?.includes('mug') && latest === 'mug' && state.target !== 'you') extra.textContent = 'Twenty mugs and we’re eye to eye. Nobody sneeze.';
     if (state.things.includes('theo') && state.things.includes('scout') && ['theo','scout'].includes(latest)) {
       extra.textContent = 'Scout wins on height. Theo has requested a recount from the top of the fridge.';
     }
@@ -241,8 +279,23 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     matched = same;
     lineup.classList.toggle('ht-match', same);
     find('extras').hidden = !queue.length;
-    stack.hidden = !state.things.includes('mug');
-    stack.textContent = stacked ? 'Unstack' : 'Stack 20 mugs';
+    const selected = stacks.find(item => item.id === latest);
+    stack.hidden = !selected;
+    stack.textContent = state.stacks?.includes(latest) ? 'Show one' : 'Stack ' + (selected?.many ?? '');
+    find('stacks').hidden = !state.stacks?.length;
+    for (const button of targets) {
+      button.setAttribute('aria-pressed', String(button.dataset.target === (state.target ?? 'tom')));
+    }
+    const counts: string[] = [];
+    for (const { id, tall, many, row, button, yours } of stacks) {
+      const active = !!state.stacks?.includes(id);
+      button.setAttribute('aria-pressed', String(active));
+      row.hidden = !active;
+      yours.textContent = count(state.you, tall);
+      if (!active) continue;
+      row.querySelector('[data-total]')!.textContent = yours.textContent;
+      counts.push(many + ', Tom ' + count(TOM, tall) + ', you ' + yours.textContent + '.');
+    }
     const active = document.activeElement;
     const restore = active instanceof HTMLElement && legend.contains(active) ? active.dataset.remove : null;
     legend.replaceChildren(...everybody().slice(2).map((who, i) => {
@@ -266,13 +319,14 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     });
     // Sliding through thirty heights should be read out once.
     clearTimeout(speaking);
-    speaking = window.setTimeout(() => { spoken.textContent = `${result.textContent} ${extra.textContent}`; }, 700);
+    speaking = window.setTimeout(() => { spoken.textContent = `${result.textContent} ${extra.textContent} ${counts.join(' ')}`; }, 700);
   }
 
   function change(): void {
     state.things = queue.filter((each): each is string => typeof each === 'string');
     state.friends = queue.filter((each): each is Friend => typeof each !== 'string');
-    if (!state.things.includes('mug')) stacked = false;
+    state.stacks = state.stacks?.filter(id => state.things.includes(id));
+    if (!state.stacks?.length) state.target = 'tom';
     tell();
     draw();
   }
@@ -358,12 +412,44 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     const key = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]')?.dataset.remove;
     if (key) sendHome(key);
   });
-  on(stack, 'click', () => {
-    latest = 'mug';
-    stacked = !stacked;
-    if (stacked) playPour();
-    change();
+  on(theme, 'click', () => {
+    const dark = root.dataset.palette !== 'dark';
+    applyPalette(dark);
+    try { localStorage.setItem('tomfoolery:height-theme', root.dataset.palette!); } catch {}
+    // A direct dark link shouldn't override a later choice on reload.
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (params.has('theme')) {
+      params.delete('theme');
+      history.replaceState(history.state, '', location.pathname + location.search + (params.size ? '#' + params : ''));
+    }
   });
+  on(preference, 'change', () => {
+    try {
+      if (!localStorage.getItem('tomfoolery:height-theme') && !new URLSearchParams(location.hash.slice(1)).has('theme')) applyPalette(preference.matches);
+    } catch {}
+  });
+
+  function toggleStack(id: string) {
+    told = '';
+    latest = id;
+    if (state.stacks?.includes(id)) state.stacks = state.stacks.filter(key => key !== id);
+    else {
+      state.stacks = [...(state.stacks ?? []), id];
+      if (id === 'mug') playPour();
+    }
+    if (!state.things.includes(id)) add(id);
+    else { change(); showChart(); }
+  }
+  on(stack, 'click', () => toggleStack(latest));
+  stacks.forEach(({ id, button }) => on(button, 'click', () => {
+    if (state.stacks?.includes(id)) sendHome(id);
+    else toggleStack(id);
+  }));
+  targets.forEach(button => on(button, 'click', () => {
+    state.target = button.dataset.target === 'you' ? 'you' : 'tom';
+    playClick();
+    change();
+  }));
   on(slider, 'pointerdown', event => {
     slider.setPointerCapture((event as PointerEvent).pointerId);
     lineup.classList.add('ht-held');
@@ -385,8 +471,9 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   }));
 
   root.querySelectorAll<HTMLElement>('[data-scene]').forEach((button) => on(button, 'click', () => {
-    stacked = false;
     const scene = SCENES[Number(button.dataset.scene)];
+    state.stacks = 'stack' in scene ? [...scene.things] : [];
+    state.target = 'tom';
     queue = [...scene.things];
     told = scene.says;
     latest = newest();
@@ -434,7 +521,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   });
 
   on(find('share'), 'click', async () => {
-    const url = location.origin + location.pathname + toHash(state) + (stacked ? '&stack=1' : '');
+    const url = location.origin + location.pathname + toHash(state);
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
         await navigator.share({ title: 'How tall?', url });
@@ -450,10 +537,11 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   });
 
   on(window, 'hashchange', () => {
+    const palette = new URLSearchParams(location.hash.slice(1)).get('theme');
+    if (palette === 'dark' || palette === 'light') applyPalette(palette === 'dark');
     const next = fromHash(location.hash, MOST);
     if (next.you === undefined && !next.things) return;
-    Object.assign(state, next);
-    stacked = hasStack();
+    Object.assign(state, { stacks: [], target: 'tom' }, next);
     queue = [...state.things, ...state.friends];
     told = '';
     latest = newest();
