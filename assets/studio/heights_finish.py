@@ -6,11 +6,19 @@ import numpy as np
 import scipy.ndimage as nd
 from look import load, rgb, tone
 from paths import REPO, WORK
-from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = REPO / "public/images/heights"
 OUT.mkdir(parents=True, exist_ok=True)
 NAMES = "tom wave you you-blue you-plum mug penguin fridge door stop hoop giraffe windmill saturn goliath cart letter watchtower covenant boaz image ark".split()
+
+
+def grade(x):
+    """Deeper shadows and a little more colour, so everything has the same weight."""
+    x = np.clip(x, 0, 1)
+    x = x * 0.45 + (x * x * (3 - 2 * x)) * 0.55
+    grey = x.mean(-1, keepdims=True)
+    return np.clip(grey + (x - grey) * 1.12, 0, 1)
 
 
 def finish(name, gain=1.4):
@@ -18,29 +26,16 @@ def finish(name, gain=1.4):
     a = np.clip(c[..., 3], 0, 1)
     q = np.where(a[..., None] > 1e-3, c[..., :3] / np.maximum(a[..., None], 1e-3), 0)
     near = nd.distance_transform_edt(a < 0.5, return_distances=False, return_indices=True)
-    s = tone(q * gain)
+    s = grade(tone(q * gain))
     s = np.where((a < 0.5)[..., None], s[near[0], near[1]], s)
     return Image.fromarray((np.dstack([s, a]) * 255).round().astype(np.uint8), "RGBA")
 
 
-def sticker(im, width=5):
-    """Cuts a person out of white paper, so nobody gets lost against the grass."""
-    im = ImageOps.expand(im, width + 2, (255, 255, 255, 0))
-    a = np.asarray(im.getchannel("A")) / 255
-    away = nd.distance_transform_edt(a < 0.5)
-    paper = np.clip(width + 0.5 - away, 0, 1)
-    sheet = np.dstack([np.full(a.shape, v / 255) for v in (255, 252, 244)])
-    alpha = a + paper * (1 - a)
-    c = (np.asarray(im)[..., :3] / 255 * a[..., None] + sheet * (paper * (1 - a))[..., None]) / np.maximum(alpha, 1e-3)[..., None]
-    return Image.fromarray((np.dstack([c, alpha]) * 255).round().astype(np.uint8), "RGBA")
-
-
-names = sys.argv[1:] or NAMES
 def crown(im):
     """Puts Tom's own head, cut out of the About photo, on the shoulders. The crown is at 2.032 m."""
     metre = im.height / (2.032 * 1.02)
     head = Image.open("tom-head.webp")
-    tall = round(0.375 * metre)
+    tall = round(0.36 * metre)
     head = head.resize((round(head.width * tall / head.height), tall), Image.LANCZOS)
     at = round((im.width - head.width) / 2), round(im.height / 2 - 1.016 * metre)
     under = Image.new("L", im.size)  # the shade of the beard on the collar
@@ -53,10 +48,9 @@ def crown(im):
     return im
 
 
-people = ("tom", "wave", "you")
+names = sys.argv[1:] or NAMES
 done = {n: finish(n) for n in names}
 done = {n: crown(im) if n in ("tom", "wave") else im for n, im in done.items()}
-done = {n: sticker(im) if n.startswith(people) else im for n, im in done.items()}
 for n, im in done.items():
     box = im.getchannel("A").point(lambda v: 255 * (v > 40)).getbbox()
     if n in ("tom", "wave"):  # both poses keep one frame, so Tom's feet don't move
@@ -68,7 +62,7 @@ for n, im in done.items():
     im = im.crop(box)
     im.save(OUT / f"{n}.webp", quality=88, method=6)
     print(n, im.size)
-    if n.startswith(people):
+    if n in ("tom", "wave", "you"):
         continue
     im.thumbnail((400, 260))
     im.save(OUT / f"{n}-s.webp", quality=84, method=6)
