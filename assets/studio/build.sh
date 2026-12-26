@@ -82,9 +82,11 @@ home() { # the giant mug, the Moon and its ship, the Earths, the tumbleweed
 }
 
 heights() { # everybody and everything on the height page
-  for what in tom wave you you-blue you-plum mug penguin fridge door stop hoop giraffe windmill saturn goliath cart letter watchtower covenant boaz image ark; do
-    render heights $what 1040 40
+  ./people.sh
+  for what in tom wave you you-blue you-plum mug penguin fridge door stop hoop giraffe windmill saturn goliath cart letter watchtower covenant boaz image; do
+    render heights $what 1200 48
   done
+  render heights ark 2400 32
   "$py" heights_finish.py
 }
 

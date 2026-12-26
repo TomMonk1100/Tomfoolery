@@ -55,9 +55,14 @@ numbers into `src/data/lab-room.json` so the buttons follow.
 
 ## `heights`: who stands in line on `/height`
 
+The bodies and clothes come from MakeHuman's CC0 models: `people.sh` downloads
+them (data only, about 100 MB, kept in the work folder) and `people.py` shapes,
+poses and dresses them. Every object shares one sun, from the viewer's right,
+which is where it was in Tom's photo.
+
 | File | Makes |
 | --- | --- |
-| `heights.py`, then `heights_finish.py` | Tom at 6 foot 8 (standing and waving; the head is `tom-head.webp`, cut out of the About photo), the painted wooden figures (red is you, blue and plum are friends), and the things to stand beside, from a mug to Noah's ark (one cubit is 17.5 inches), each modelled at its true size in metres |
+| `heights.py`, then `heights_finish.py` | Tom at 6 foot 8 (standing and waving; the head is `tom-head.webp`, cut out of the About photo), plain shop-window figures (a red shirt is you, blue and plum are friends), Goliath, and the things to stand beside, from a mug to Noah's ark (one cubit is 17.5 inches), each modelled at its true size in metres |
 
 Tom's figure is drawn from the photo on the About page. If it changes shape, move
 the marks in `src/scripts/heights/measure.ts` ("You come up to my beard"). Sizes

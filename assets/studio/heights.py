@@ -14,6 +14,8 @@ import sys
 import bpy
 import bmesh  # only there once bpy is
 import kit
+import numpy as np
+import people
 from kit import *
 from mathutils import Vector
 from paths import REPO, WORK
@@ -28,6 +30,22 @@ os.makedirs(f"{WORK}/tex", exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 random.seed(6)
 kit.GROUP = "warm"
+_paint, _brass = kit.paint, kit.brass
+
+
+def paint(name, color, rough=0.62, metal=0.0, mottle=0.22, *more):
+    """Paint and metal here are cleaner than in the older sets: these things are seen up close."""
+    return _paint(name, color, rough, metal, mottle * 0.45, *more)
+
+
+def brass(name="brass", color="#D99A3A", rough=0.26, dark="#5A3518"):
+    a, b = (np.array([int(c[i : i + 2], 16) for i in (1, 3, 5)]) for c in (color, dark))
+    if a[2] > a[0]:  # steel is grey out here, and the sky makes it blue enough
+        a, b = a.mean() * np.array([1.03, 1.0, 0.95]), b.mean() * np.array([1.06, 1.0, 0.92])
+        color = "#%02X%02X%02X" % tuple(int(min(255, v)) for v in a)
+    return _brass(name, color, rough, "#%02X%02X%02X" % tuple(int(v) for v in a * 0.6 + b * 0.4))
+
+
 
 
 def blob(name, mat, parts, voxel=0.012, smooth=10):
@@ -191,161 +209,100 @@ def bristle(name, mat, on, count, length, fall, thick=0.0008, keep=lambda p: Tru
     return link(name, bm, mat, False)
 
 
+def fabric(name, picture, rough=0.9, weave=0.25, fold=0.0, sheen=0.25, tint=None, bumps=None):
+    """Cloth with its own picture, a weave you feel rather than see, and soft folds."""
+    t = NT(name)
+    uv = t.n("UVMap").outputs[0]
+    color = t.n("TexImage", {0: uv}, image=bpy.data.images.load(str(picture))).outputs[0]
+    if tint:
+        color = t.mix(1.0, color, lin(tint), "MULTIPLY")
+    fine = t.n("TexNoise", {"Vector": uv, "Scale": 420.0, "Detail": 2.0}).outputs[0]
+    bump = t.n("Bump", {"Strength": weave, "Distance": 0.002, "Height": fine}).outputs[0]
+    if bumps:
+        im = bpy.data.images.load(str(bumps))
+        im.colorspace_settings.name = "Non-Color"
+        bump = t.n("NormalMap", {0: 1.0, 1: t.n("TexImage", {0: uv}, image=im).outputs[0]}).outputs[0]
+    if fold:
+        co = t.n("Mapping", {0: t.n("NewGeometry").outputs["Position"], 2: (0, 0.5, 0), 3: (5.0, 5.0, 11.0)}).outputs[0]
+        wide = t.n("TexNoise", {"Vector": co, "Scale": 1.0, "Detail": 1.5, "Roughness": 0.45, "Distortion": 1.4}).outputs[0]
+        bump = t.n("Bump", {"Strength": fold, "Distance": 0.03, "Height": wide, "Normal": bump}).outputs[0]
+    return t.done(kit._bsdf(t, color, rough, 0, bump, Sheen_Weight=sheen, Sheen_Roughness=0.5))
+
+
+def suit_cloth():
+    """The suit in the About photo: slate navy, a white shirt, and a blue tie with amber flecks."""
+    px = np.asarray(Image.open(people.DATA / "textures/outfit_male_elegantsuit01.jpg").convert("RGB")).astype(float) / 255
+    grey, spread = px.mean(2), px.max(2) - px.min(2)
+    n = len(px)
+    y, x = np.mgrid[0:n, 0:n] / n
+    dark = grey < 0.42
+    wear = np.clip(grey / 0.165, 0.35, 1.5)[..., None]
+    out = np.where(dark[..., None], np.array([0x30, 0x34, 0x3F]) / 255 * wear, px * [1.0, 0.985, 0.95])
+    shoes = (x > 0.72) & (y > 0.46) & (y < 0.72)
+    out[shoes] = px[shoes]
+    neck = (x > 0.35) & (x < 0.42) & (y > 0.07) & (y < 0.19)
+    edge = (y - 0.085) / 0.10
+    tie = neck & (np.abs(x - (0.4 - 0.033 * edge)) < 0.022 - 0.012 * np.clip(edge, 0, 1)) & (edge > 0) & ((spread > 0.08) | (grey > 0.5))
+    u, v = (x + 0.3 * y) * 230, (y - 0.3 * x) * 230
+    fleck = ((u % 2 < 0.45) & (v % 1.6 < 0.9)) | (((u + 1) % 2 < 0.9) & ((v + 0.8) % 1.6 < 0.35))
+    out[tie] = np.where(fleck[tie][:, None], np.array([0xD0, 0x92, 0x3E]) / 255, np.array([0x1F, 0x35, 0x66]) / 255)
+    Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(f"{WORK}/tex/suit.png")
+    return f"{WORK}/tex/suit.png"
+
+
+def flesh(name="flesh", picture="skin_middleage_caucasian_male", tint="#F0B898"):
+    t = NT(name)
+    color = t.n("TexImage", {0: t.n("UVMap").outputs[0]}, image=bpy.data.images.load(str(people.DATA / f"textures/{picture}.jpg"))).outputs[0]
+    color = t.mix(1.0, color, (*lin(tint)[:3], 1), "MULTIPLY")
+    return t.done(kit._bsdf(t, color, 0.5, 0, None, Subsurface_Weight=0.15, Subsurface_Scale=0.02))
+
+
+BUILD = {
+    "macrodetails/universal-male-young-averagemuscle-maxweight": 1.0, "stomach/stomach-pregnant-incr": 0.6,
+    "torso/torso-scale-horiz-incr": 0.8, "torso/torso-scale-depth-incr": 0.6, "hip/hip-scale-horiz-incr": 0.5, "neck/neck-scale-horiz-incr": 0.8,
+}
+
+
 def tom(wave=False):
     """Everything below the beard. The head is Tom's own photo, added by heights_finish.py."""
-    skin = paint("skin", "#C67F63", 0.52, 0, 0.06, 7, None, 0.06)
-    cloth = paint("cloth", "#3A3E4E", 0.88, 0, 0.09, 30)
-    lapel = paint("lapel", "#434859", 0.85, 0, 0.07, 30)
-    dark = paint("seam", "#1F222D", 0.85, 0, 0.05)
-    slack = paint("slack", "#343847", 0.88, 0, 0.09, 30)
-    shoe = paint("shoe", "#3E2417", 0.6, 0, 0.2, 9)
-    next(n for n in shoe.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0
-    sole = paint("sole", "#17131A", 0.9)
-    cream = paint("cream", "#F3E7CB", 0.75, 0, 0.04)
-    navy = paint("tie", "#1D3260", 0.5, 0, 0.08, 20)
-    gold = paint("fleck", "#D49A3C", 0.5, 0, 0.05)
-
-    for s in (-1, 1):
-        blob("shoe", shoe, [((s * 0.165, 0.07, 0.056), (s * 0.186, -0.13, 0.046), 0.056, 0.056, 1), ((s * 0.186, -0.13, 0.042), (s * 0.194, -0.185, 0.038), 0.055, 0.041, 1)], 0.006, 5)
-        blob("sole", sole, [((s * 0.165, 0.07, 0), (s * 0.194, -0.185, 0), 0.060, 0.052, 1)], 0.006, 2).scale = (1, 1, 0.3)
-        loft(
-            "leg",
-            slack,
-            [(s * 0.140, 0.0, 1.02, 0.150, 0.175), (s * 0.143, 0.0, 0.86, 0.146, 0.168), (s * 0.152, 0.0, 0.55, 0.112, 0.128), (s * 0.160, 0.012, 0.30, 0.092, 0.108), (s * 0.166, 0.012, 0.075, 0.084, 0.108)],
-            2.2,
-            0.07,
-            0.012,
-        )
-
-    body = loft(
-        "jacket",
-        cloth,
-        [
-            (0, -0.020, 0.870, 0.312, 0.240),
-            (0, -0.025, 0.98, 0.324, 0.258),
-            (0, -0.030, 1.10, 0.329, 0.266),
-            (0, -0.025, 1.22, 0.323, 0.256),
-            (0, -0.015, 1.36, 0.314, 0.232),
-            (0, -0.005, 1.48, 0.310, 0.204),
-            (0, 0, 1.58, 0.306, 0.172),
-            (0, 0.005, 1.645, 0.284, 0.136),
-            (0, 0.010, 1.690, 0.200, 0.108),
-            (0, 0.012, 1.722, 0.118, 0.094),
-        ],
-        2.35,
-        0,
-        0.006,
-        96,
-        True,
-    )
-    body = surface(body)
-    button = 1.190
-    patch("shirt", cream, [(-0.128, 1.700), (0.128, 1.700), (0.112, 1.54), (0.014, button), (-0.014, button), (-0.112, 1.54)], body, 0.001, 0.003)
-    tie = [(-0.026, 1.660), (0.026, 1.660), (0.034, 1.56), (0.050, 1.37), (0.026, button), (-0.026, button), (-0.050, 1.37), (-0.034, 1.56)]
-    patch("tie", navy, tie, body, 0.006, 0.006)
-    for k in range(13):
-        for j in (-1, 0, 1):
-            x, z = j * 0.028 + (0.014 if k % 2 else 0), 1.600 - k * 0.030
-            if abs(x) < 0.030:
-                w, h = (0.0048, 0.0022) if (k + j) % 2 else (0.0022, 0.0048)
-                patch("fleck", gold, [(x - w, z - h), (x + w, z - h), (x + w, z + h), (x - w, z + h)], body, 0.0125, 0.001)
-    for s in (-1, 1):
-        # notched lapels, folded back over the chest, with a dark line of shade under them
-        edge = [(s * 0.128, 1.712), (s * 0.206, 1.590), (s * 0.160, 1.565), (s * 0.214, 1.542), (s * 0.174, 1.41), (s * 0.010, button - 0.004), (s * 0.068, 1.41), (s * 0.100, 1.56)]
-        patch("shade", dark, [(x + s * (0.0045 if i in (1, 2, 3, 4) else 0), z - (0.003 if i in (3, 4, 5) else 0)) for i, (x, z) in enumerate(edge)], body, 0.003, 0.002)
-        patch("lapel", lapel, edge, body, 0.012, 0.006)
-        patch("flap", lapel, [(s * 0.150, 1.052), (s * 0.264, 1.064), (s * 0.265, 1.014), (s * 0.152, 1.002)], body, 0.002, 0.005)
-        patch("seam", dark, [(s * 0.149, 1.056), (s * 0.265, 1.068), (s * 0.265, 1.062), (s * 0.149, 1.050)], body, 0.005, 0.004)
-        patch("dart", dark, [(s * 0.186, 1.38), (s * 0.1875, 1.38), (s * 0.2025, 1.075), (s * 0.201, 1.075)], body, 0.002, 0.001)
-    patch("breast", lapel, [(0.186, 1.440), (0.262, 1.456), (0.262, 1.434), (0.186, 1.418)], body, 0.002, 0.004)
-    patch("closing", dark, [(0.008, button), (0.0125, button), (0.032, 1.00), (0.074, 0.872), (0.067, 0.872), (0.026, 1.00)], body, 0.003, 0.003)
-    patch("cutaway", slack, [(-0.036, 0.871), (0.071, 0.871), (0.032, 0.985), (0.018, 0.985)], body, 0.0025, 0.001)
-    for z in (button - 0.012, button - 0.115):
-        ball("button", dark, (0.006, body(0.006, z) - 0.004, z), 1, (0.0095, 0.005, 0.0095))
-
-    cloth_arm = lambda rows: loft("sleeve", cloth, rows, 2.1, 0, 0.012)
-    for s in (-1, 1):
-        if wave and s == 1:
-            cloth_arm([(0.200, 0.005, 1.590, 0.072, 0.086), (0.300, 0.0, 1.578, 0.080, 0.090), (0.405, -0.01, 1.540, 0.073, 0.081), (0.490, -0.03, 1.520, 0.066, 0.073), (0.560, -0.045, 1.553, 0.062, 0.068), (0.594, -0.060, 1.618, 0.058, 0.063), (0.608, -0.072, 1.680, 0.054, 0.058), (0.616, -0.08, 1.745, 0.048, 0.052)])
-            wrist, palm = Vector((0.619, -0.082, 1.76)), Vector((0.626, -0.086, 1.835))
-            cyl("cuff", cream, (0.614, -0.080, 1.735), (0.619, -0.082, 1.762), 0.044, 32, 0.043)
-            parts = [(wrist, palm + Vector((0, 0, -0.03)), 0.026, 0.034, 0.7), (palm + Vector((-0.016, 0, 0)), palm + Vector((0.018, 0, 0)), 0.027, 0.026, 0.55)]
-            for dx, dz, r in ((-0.036, 0.098, 0.0102), (-0.012, 0.112, 0.0106), (0.014, 0.107, 0.0104), (0.040, 0.086, 0.0092)):
-                parts.append((palm + Vector((dx * 0.8, 0, 0.012)), palm + Vector((dx * 1.12, -0.004, dz)), r, r * 0.86, 1))
-            parts.append((palm + Vector((-0.022, 0, -0.022)), palm + Vector((-0.070, -0.008, 0.030)), 0.0140, 0.0100, 1))
-            blob("hand", skin, [(a, b, ra * 1.18, rb * 1.18, flat) for a, b, ra, rb, flat in parts], 0.0036, 3)
-            continue
-        cloth_arm([(s * 0.200, 0.006, 1.630, 0.030, 0.072), (s * 0.282, 0.005, 1.612, 0.054, 0.090), (s * 0.334, 0.004, 1.535, 0.070, 0.094), (s * 0.360, 0.004, 1.42, 0.073, 0.088), (s * 0.384, 0.006, 1.28, 0.068, 0.079), (s * 0.396, -0.014, 1.17, 0.062, 0.071), (s * 0.400, -0.045, 1.035, 0.051, 0.057)])
-        cyl("cuff", cream, (s * 0.400, -0.043, 1.045), (s * 0.400, -0.050, 1.018), 0.046, 32, 0.046)
-        root = Vector((s * 0.400, -0.052, 1.015))
-        parts = [(root, root + Vector((s * 0.002, -0.012, -0.075)), 0.029, 0.034, 0.75)]
-        for k in range(4):  # a loose hand, its back half turned to us, fingers curling in
-            knuckle = root + Vector((-s * (0.022 - k * 0.0150), -0.030 + k * 0.012, -0.084 + 0.004 * abs(k - 1)))
-            bend = knuckle + Vector((s * 0.001, -0.007, -0.046 + abs(k - 1) * 0.005))
-            parts += [(knuckle, bend, 0.0104, 0.0098, 1), (bend, bend + Vector((-s * 0.006, 0.012, -0.036 + 0.005 * abs(k - 1))), 0.0096, 0.0080, 1)]
-        thumb = root + Vector((-s * 0.038, -0.030, -0.052))
-        parts += [(root + Vector((-s * 0.008, -0.012, -0.018)), thumb, 0.0165, 0.0120, 1), (thumb, thumb + Vector((-s * 0.003, -0.008, -0.044)), 0.0115, 0.0090, 1)]
-        blob("hand", skin, [(a, b, ra * 1.18, rb * 1.18, flat) for a, b, ra, rb, flat in parts], 0.0036, 3)
-
-    # neck and collar
-    loft("neck", skin, [(0, 0.022, 1.68, 0.084, 0.080), (0, 0.018, 1.75, 0.080, 0.078), (0, 0.012, 1.80, 0.076, 0.074)], upright=True)
-    loft("stand", cream, [(0, 0.012, 1.690, 0.122, 0.104), (0, 0.014, 1.720, 0.110, 0.098), (0, 0.018, 1.750, 0.102, 0.092)], upright=True)
-    for s in (-1, 1):
-        bm = bmesh.new()
-        ring = [bm.verts.new(v) for v in ((s * 0.004, -0.086, 1.725), (s * 0.098, -0.040, 1.752), (s * 0.122, -0.078, 1.690), (s * 0.072, body(0.072, 1.598) - 0.016, 1.598))]
-        bm.faces.new(ring)
-        ob = link("collar", bm, cream, False)
-        m = ob.modifiers.new("thick", "SOLIDIFY")
-        m.thickness, m.offset = 0.006, 0
-        m = ob.modifiers.new("edge", "BEVEL")
-        m.width, m.segments = 0.002, 2
-    blob("knot", navy, [((-0.013, body(0, 1.660) - 0.020, 1.672), (0.013, body(0, 1.660) - 0.020, 1.672), 0.021, 0.021, 0.8), ((0, body(0, 1.660) - 0.022, 1.672), (0, body(0, 1.625) - 0.022, 1.632), 0.024, 0.016, 0.8)], 0.003, 4)
-
-    return 1.6 if wave else 1.2, 2.032
+    body = people.shape(1, 0.55, 0.62, 1.0, 0.75, 0.6, BUILD)
+    turns = people.at_ease(body, arm=0.60, step=0.07)
+    if wave:
+        turns |= {"upperarm01.L": people.turn((0, 0, 1), 0.35), "lowerarm01.L": people.turn((0, 0, 1), 1.85)}
+        turns |= people.hand(body, "L", 1.5, 0.03, 0.10)
+    who = people.Person(body, turns, 2.032)
+    who.dress("outfit_male_elegantsuit01").dress("shoes_shoes04")
+    suit = fabric("suit", suit_cloth(), fold=0.35)
+    shoe = fabric("shoe", people.DATA / "textures/outfit_shoes01.jpg", 0.42, 0.1, 0, 0)
+    who.parts(flesh(), {"outfit_male_elegantsuit01": suit, "shoes_shoes04": shoe}, lambda p: (p[:, 2] < 1.74) | (p[:, 0] > 0.3))
+    return 1.7 if wave else 1.3, 2.032
 
 
-# ---- You: an artist's wooden figure, so it can be anybody ------------------
+# ---- You: a painted figure in everyday clothes, so it can be anybody --------
 def you(color):
-    grain = paint("birch", "#DBA561", 0.5, 0, 0.13, 7, "#EFC88A", 0.15)
-    body = paint("coat", color, 0.42, 0, 0.12, 6, None, 0.3)
-    toe = paint("toe", color, 0.8, 0, 0.12, 6)  # seen end on, a glossy foot only shows the sky
-    next(n for n in toe.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Specular IOR Level"].default_value = 0
-    joint = paint("joint", "#A9682F", 0.5, 0, 0.15, 9, None, 0.15)
-
-    def limb(a, b, ra, rb, mat=None, belly=0.10):
-        a, b = Vector(a), Vector(b)
-        v = b - a
-        n = 24
-        prof = [(0, 0)]
-        for i in range(n + 1):
-            t = i / n
-            r = (ra + (rb - ra) * t) * (1 + belly * math.sin(P * t)) * min(1, (math.sin(P * min(max(t, 0.012), 0.988)) * 7) ** 0.5)
-            prof.append((r, v.length * t))
-        prof.append((0, v.length))
-        lathe("limb", mat or body, prof, 40, a, v.to_track_quat("Z", "Y").to_euler())
-
-    for s in (-1, 1):
-        blob("foot", toe, [((s * 0.105, 0.03, 0.045), (s * 0.125, -0.13, 0.034), 0.045, 0.036, 1)], 0.007, 5)
-        ball("j", joint, (s * 0.105, 0.01, 0.098), 0.034)
-        limb((s * 0.103, 0, 0.115), (s * 0.098, 0, 0.475), 0.040, 0.054)
-        ball("j", joint, (s * 0.097, 0, 0.495), 0.046)
-        limb((s * 0.097, 0, 0.515), (s * 0.088, 0, 0.88), 0.054, 0.074)
-        ball("j", joint, (s * 0.198, 0, 1.392), 0.050)
-        limb((s * 0.222, 0, 1.372), (s * 0.262, 0.01, 1.128), 0.044, 0.037)
-        ball("j", joint, (s * 0.265, 0.01, 1.108), 0.036)
-        limb((s * 0.267, 0.005, 1.090), (s * 0.268, -0.03, 0.862), 0.037, 0.028)
-        ball("j", joint, (s * 0.268, -0.032, 0.846), 0.024)
-        blob("hand", body, [((s * 0.268, -0.036, 0.815), (s * 0.262, -0.045, 0.735), 0.030, 0.022, 0.7), ((s * 0.255, -0.045, 0.805), (s * 0.236, -0.055, 0.765), 0.013, 0.011, 1)], 0.006, 4)
-    blob("hips", body, [((-0.066, 0, 0.925), (0.066, 0, 0.925), 0.084, 0.084, 0.9), ((-0.058, 0, 1.0), (0.058, 0, 1.0), 0.078, 0.078, 0.9)], 0.009, 8)
-    ball("waist", joint, (0, 0, 1.085), 0.088, (1.12, 0.85, 1))
-    blob("chest", body, [((-0.058, 0, 1.185), (0.058, 0, 1.185), 0.082, 0.082, 0.95), *(((s * 0.058, 0, 1.185), (s * 0.098, 0, 1.36), 0.082, 0.090, 0.95) for s in (-1, 1)), ((-0.098, 0, 1.36), (0.098, 0, 1.36), 0.090, 0.090, 0.95), ((-0.03, 0, 1.24), (0.03, 0, 1.30), 0.095, 0.095, 0.9)], 0.009, 10)
-    cyl("neck", joint, (0, 0, 1.43), (0, 0, 1.535), 0.040, 32, 0.036)
-    prof = []
-    for i in range(41):
-        a = i / 40 * P
-        z = -math.cos(a)
-        prof.append((max(0, math.sin(a) * 0.092 * (1 + 0.12 * z)), 1.632 + z * 0.118))
-    lathe("face", grain, prof, 56)
+    pictures = people.DATA / "textures"
+    skin = paint("skin", "#A89C8E", 0.55, 0, 0.02, 6, None, 0.1)  # a shop mannequin
+    grey = np.asarray(Image.open(pictures / "outfit_male_casualsuit04_dye.jpg").convert("RGB")).astype(float) / 255
+    jeans = np.asarray(Image.open(pictures / "outfit_male_casualsuit04.jpg").convert("RGB").resize(grey.shape[1::-1])).astype(float) / 255
+    n = len(grey)
+    y, x = np.mgrid[0:n, 0:n] / n
+    badge = (np.abs(x - 0.558) < 0.066) & (np.abs(y - 0.166) < 0.066)
+    grey[badge] = grey[(y > 0.24) & (y < 0.34) & (np.abs(x - 0.558) < 0.066)].mean(0) + np.random.default_rng(1).normal(0, 0.008, (badge.sum(), 1))
+    tone = np.array([lin(color)[i] ** (1 / 2.2) for i in range(3)])
+    shirt = np.where(grey > 0.93, 0.80, grey) / 0.80 * tone  # the piping goes too
+    out = np.where((y < 0.405)[..., None], shirt, jeans * [0.62, 0.70, 0.86])
+    Image.fromarray((np.clip(out, 0, 1) * 255).astype(np.uint8)).save(f"{WORK}/tex/shirt-{WHAT}.png")
+    clothes = fabric("clothes", f"{WORK}/tex/shirt-{WHAT}.png", 0.88, 0.2, 0.3, 0.2, None, pictures / "outfit_male_casualsuit04_normal.jpg")
+    shoes = paint("shoes", "#F4F0E8", 0.55, 0, 0.04, 6)
+    body = people.shape(0.62, 0.5, 0.5, 0.5, 0.55, 0.9)
+    who = people.Person(body, people.at_ease(body, 0.68, step=0.06), 1.75)
+    who.dress("outfit_male_casualsuit04").dress("shoes_shoes06").dress("eyes_low-poly")
+    parts = who.parts(skin, {"outfit_male_casualsuit04": clothes, "shoes_shoes06": shoes, "eyes_low-poly": skin})
+    for part in (parts["skin"], parts["eyes_low-poly"]):  # nobody in particular
+        face = part.vertex_groups.new(name="face")
+        face.add([v.index for v in part.data.vertices if v.co.z > 1.52 and v.co.y < 0.01], 1, "REPLACE")
+        m = part.modifiers.new("plain", "SMOOTH")
+        m.factor, m.iterations, m.vertex_group = 0.6, 45, "face"
     return 1.0, 1.75
 
 
@@ -375,8 +332,8 @@ def penguin():
     gold = paint("gold", "#F3A52A", 0.65, 0, 0.10, 12)
     feet = paint("toes", "#2B262E", 0.7)
     turn = lambda x, y, z: Matrix.Rotation(-0.62, 3, "Z") @ Vector((x, y, z))  # glancing over a wing
-    blob("body", back, [((0, 0.035, 0.135), (0, 0.030, 0.36), 0.148, 0.176, 0.95), ((0, 0.030, 0.36), (0, 0.018, 0.60), 0.176, 0.128, 0.95), ((0, 0.018, 0.60), (0, 0.004, 0.755), 0.128, 0.074, 0.98), ((0, 0.13, 0.12), (0, 0.18, 0.02), 0.06, 0.020, 0.7)], 0.007, 10)
-    blob("belly", white, [((0, -0.022, 0.120), (0, -0.030, 0.35), 0.132, 0.160, 0.95), ((0, -0.030, 0.35), (0, -0.026, 0.585), 0.160, 0.112, 0.95), ((0, -0.026, 0.585), (0, -0.020, 0.690), 0.112, 0.074, 0.95)], 0.007, 10)
+    blob("body", back, [((0, 0.035, 0.135), (0, 0.030, 0.36), 0.148, 0.176, 0.95), ((0, 0.030, 0.36), (0, 0.018, 0.60), 0.176, 0.128, 0.95), ((0, 0.018, 0.60), (0, 0.004, 0.755), 0.128, 0.074, 0.98), ((0, 0.13, 0.12), (0, 0.18, 0.02), 0.06, 0.020, 0.7)], 0.007, 50)
+    blob("belly", white, [((0, -0.022, 0.120), (0, -0.030, 0.35), 0.132, 0.160, 0.95), ((0, -0.030, 0.35), (0, -0.026, 0.585), 0.160, 0.112, 0.95), ((0, -0.026, 0.585), (0, -0.020, 0.690), 0.112, 0.074, 0.95)], 0.007, 60)
     blob("throat", cream, [((0, -0.034, 0.655), (0, -0.026, 0.722), 0.084, 0.063, 0.95)], 0.006, 10)
     blob("head", black, [((0, 0, 0.740), (0, 0, 0.830), 0.071, 0.080, 1), (tuple(turn(0, 0.004, 0.857)), tuple(turn(0, -0.012, 0.859)), 0.081, 0.076, 1)], 0.005, 8)
     for s in (-1, 1):
@@ -652,45 +609,42 @@ bronze = lambda: paint("bronze", "#A8672C", 0.38, 0.35, 0.18, 6.0, "#D79A4E", 0.
 
 
 def goliath():
-    """The gear is the text's: helmet, coat of scales, greaves, javelin, and a spear like a weaver's beam. Head at 2.032 m."""
-    skin = paint("skin", "#A9683F", 0.6, 0, 0.08, 7)
-    warm = paint("warm", "#955633", 0.6, 0, 0.08, 7)
-    hair = paint("hair", "#17110F", 0.85, 0, 0.25, 40)
-    strand = paint("strand", "#221713", 0.6, 0, 0.4, 60, "#4A3022")
+    """The gear is the text's: helmet, coat of scales, greaves, javelin, and a spear like a weaver's beam. Helmet at 2.032 m."""
+    skin = flesh("tan", "skin_middleage_caucasian_male", "#B98058")
+    strand = paint("strand", "#1B120F", 0.6, 0, 0.4, 60, "#3A261A")
     metal, dull = bronze(), paint("dull", "#6E4220", 0.5, 0.3, 0.15, 6)
-    wool = paint("wool", "#7A2A22", 0.9, 0, 0.12, 20)
-    hem = paint("hem", "#D8B26A", 0.8, 0, 0.08, 20)
     hide_ = paint("hide", "#4A2C1B", 0.75, 0, 0.15, 12)
     iron = brass("iron", "#7C838C", 0.4, "#3D434C")
+    wool = fabric("wool", people.DATA / "textures/outfit_wdg_mycenaean_tunic.jpg", 0.95, 0.4, 0.6, 0.2, "#8E2C22")
 
-    for s in (-1, 1):
-        x = s * 0.150
-        loft("shin", skin, [(s * 0.125, 0, 0.86, 0.108, 0.120), (s * 0.140, 0, 0.62, 0.086, 0.096), (x, -0.005, 0.52, 0.070, 0.078), (x, 0.012, 0.38, 0.076, 0.088), (x + s * 0.004, 0.018, 0.10, 0.044, 0.052)], 2.1)
-        loft("greave", metal, [(x, -0.012, 0.555, 0.068, 0.078), (x, -0.010, 0.50, 0.080, 0.088), (x, 0.006, 0.37, 0.085, 0.098), (x + s * 0.004, 0.012, 0.13, 0.056, 0.066)], 2.1, 0.10)
-        for z, r in ((0.505, 0.090), (0.145, 0.064)):
-            torus("roll", dull, (x + (s * 0.004 if z < 0.3 else 0), 0, z), r - 0.004, 0.008, (0, 0, 0), 48, 10)
-        blob("foot", skin, [((x, 0.05, 0.045), (x + s * 0.02, -0.12, 0.036), 0.046, 0.044, 1)] + [((x + s * (0.02 + d), -0.12, 0.028), (x + s * (0.022 + d), -0.175, 0.022), 0.015, 0.012, 1) for d in (-0.030, -0.012, 0.006, 0.022, 0.036)], 0.005, 4)
-        blob("sandal", hide_, [((x, 0.07, 0.008), (x + s * 0.022, -0.17, 0.008), 0.056, 0.054, 1)], 0.005, 2).scale = (1, 1, 0.5)
-        for a in (0.055, -0.045, -0.10):
-            torus("strap", hide_, (x + s * 0.010, a + 0.01, 0.040), 0.050, 0.008, (P / 2 - 0.3, 0, 0), 32, 8)
-
-    skirt = loft("skirt", wool, [(0, 0, 0.64, 0.262, 0.200), (0, 0, 0.80, 0.246, 0.186), (0, 0, 1.02, 0.222, 0.165)], 2.2, 0, 0.012, 96, True)
-    at = surface(skirt)
-    patch("hem", hem, [(-0.250, 0.645), (0.250, 0.645), (0.247, 0.690), (-0.247, 0.690)], at, 0.004, 0.004)
-    trunk = loft(
-        "trunk", dull,
-        [(0, 0, 0.80, 0.238, 0.182), (0, 0, 0.98, 0.226, 0.172), (0, 0, 1.12, 0.222, 0.166), (0, 0, 1.30, 0.246, 0.172), (0, 0, 1.47, 0.272, 0.170), (0, 0, 1.58, 0.268, 0.146), (0, 0.005, 1.655, 0.225, 0.110), (0, 0.010, 1.70, 0.130, 0.090)],
-        2.3, 0, 0, 96, True,
-    )
-    at = surface(trunk)
+    body = people.shape(1, 0.62, 0.95, 0.62, 0.7, 1.0, {"torso/torso-muscle-pectoral-incr": 0.6, "torso/torso-vshape-incr": 0.6, "neck/neck-scale-horiz-incr": 0.6})
+    turns = people.at_ease(body, 0.50, 0.15, 0.0)
+    turns |= people.hand(body, "L", 0.15, 1.05)
+    turns |= {"upperarm01.L": people.turn((0, 0, 1), -0.42), "lowerarm01.L": people.turn((1, 0, 0), -1.25)}
+    who = people.Person(body, turns, 1.99)
+    who.dress("outfit_wdg_mycenaean_tunic", 0.5).dress("eyes_low-poly").dress("eyebrows_eyebrow010")
+    eyes = fabric("eyes", people.DATA / "textures/eyes_darkbrown.png", 0.15, 0, 0, 0)
+    brows = paint("brows", "#1B120F", 0.8)
+    parts = who.parts(skin, {"outfit_wdg_mycenaean_tunic": wool, "eyes_low-poly": eyes, "eyebrows_eyebrow010": brows})
+    spots = who.place(who.skin)
+    arm, leg = people.held(who, ("lowerarm", "wrist")), people.held(who, ("lowerleg", "foot", "toe"))
+    for s, side in ((-1, "R"), (1, "L")):
+        near = spots[:, 0] * s > 0
+        elbow, wrist = (who.spot(f"{b}.{side}____head") for b in ("lowerarm01", "wrist"))
+        along = (spots - elbow) @ (wrist - elbow) / ((wrist - elbow) @ (wrist - elbow))
+        who.shell("cuff", metal, (arm > 0.5) & near & (along > 0.42) & (along < 1.0), 0.010)
+        who.shell("greave", metal, (leg > 0.5) & near & (spots[:, 2] > 0.15) & (spots[:, 2] < 0.56), 0.012)
+        who.shell("boot", hide_, (leg > 0.5) & near & (spots[:, 2] < 0.17), 0.006)
+    at = surface(parts["outfit_wdg_mycenaean_tunic"])
+    trunk = parts["outfit_wdg_mycenaean_tunic"]
     # a coat of scales, row over row from the hem up
     bm = bmesh.new()
-    rows = 25
+    rows = 23
     for row in range(rows):
-        z = 0.800 + row * 0.0345
-        for i in range(-10, 11):
+        z = 0.830 + row * 0.0345
+        for i in range(-9, 10):
             x = (i + (0.5 if row % 2 else 0)) * 0.0290
-            if abs(x) > (0.232 if z < 1.2 else 0.255 if z < 1.6 else 0.20):
+            if abs(x) > (0.215 if z < 1.2 else 0.235 if z < 1.5 else 0.19) or at(x, z) > -0.02:
                 continue
             shape = [(-0.0142, 0.034), (0.0142, 0.034), (0.0142, 0.000), (0.0100, -0.013), (0, -0.019), (-0.0100, -0.013), (-0.0142, 0.000)]
             face = []
@@ -706,108 +660,37 @@ def goliath():
     ob = link("scales", bm, metal)
     m = ob.modifiers.new("edge", "BEVEL")
     m.width, m.segments = 0.0010, 2
-    patch("belt", hide_, [(-0.224, 1.055), (0.224, 1.055), (0.224, 1.112), (-0.224, 1.112)], at, 0.012, 0.008)
+    patch("belt", hide_, [(-0.205, 1.055), (0.205, 1.055), (0.205, 1.112), (-0.205, 1.112)], at, 0.012, 0.008)
     lathe("buckle", gilt(), [(0, 0), (0.040, 0), (0.036, 0.010), (0.018, 0.013), (0, 0.016)], 32, (0, at(0, 1.083) - 0.018, 1.083), (P / 2, 0, 0))
-    patch("strap", hide_, [(-0.225, 1.600), (-0.185, 1.640), (0.215, 1.150), (0.215, 1.090)], at, 0.013, 0.007)
+    patch("strap", hide_, [(-0.215, 1.560), (-0.175, 1.600), (0.205, 1.150), (0.205, 1.090)], at, 0.013, 0.007)
+    for s, side in ((-1, "R"), (1, "L")):
+        root = Vector(who.spot(f"upperarm01.{side}____head"))
+        ball("pauldron", metal, root + Vector((s * 0.004, 0, 0.012)), 0.092, (1, 1.05, 0.80))
 
-    # arms: one hand down, one around the spear
-    pole = 0.455
-    for s in (-1, 1):
-        if s < 0:
-            loft("arm", skin, [(-0.215, 0.005, 1.610, 0.050, 0.075), (-0.285, 0, 1.560, 0.078, 0.088), (-0.325, 0, 1.44, 0.076, 0.084), (-0.350, 0.004, 1.29, 0.060, 0.066), (-0.362, -0.01, 1.20, 0.062, 0.064), (-0.378, -0.04, 1.00, 0.037, 0.040)], 2.0)
-            loft("cuff", metal, [(-0.366, -0.018, 1.165, 0.064, 0.067), (-0.377, -0.040, 1.015, 0.045, 0.048)], 2.0)
-            root = Vector((-0.380, -0.045, 0.985))
-            parts = [(root, root + Vector((-0.002, -0.012, -0.080)), 0.034, 0.040, 0.75)]
-            for k in range(4):
-                knuckle = root + Vector((0.026 - k * 0.0175, -0.030 + k * 0.012, -0.090 + 0.004 * abs(k - 1)))
-                bend = knuckle + Vector((-0.001, -0.010, -0.048))
-                parts += [(knuckle, bend, 0.0122, 0.0115, 1), (bend, bend + Vector((0.007, 0.016, -0.036)), 0.0112, 0.0094, 1)]
-            thumb = root + Vector((0.044, -0.030, -0.058))
-            parts += [(root + Vector((0.010, -0.012, -0.020)), thumb, 0.019, 0.014, 1), (thumb, thumb + Vector((0.002, -0.010, -0.044)), 0.0135, 0.0105, 1)]
-        else:
-            loft("arm", skin, [(0.215, 0.005, 1.610, 0.050, 0.075), (0.285, 0, 1.560, 0.078, 0.088), (0.330, 0, 1.44, 0.076, 0.084), (0.368, -0.01, 1.31, 0.062, 0.068), (0.398, -0.06, 1.255, 0.060, 0.062), (0.432, -0.15, 1.285, 0.042, 0.044)], 2.0)
-            loft("cuff", metal, [(0.402, -0.075, 1.258, 0.062, 0.064), (0.430, -0.145, 1.282, 0.047, 0.050)], 2.0)
-            hand = Vector((pole, -0.185, 1.300))
-            parts = [(hand + Vector((-0.024, 0.012, -0.022)), hand + Vector((-0.024, 0.012, 0.026)), 0.030, 0.030, 1)]
-            for k in range(4):
-                z = -0.036 + k * 0.024
-                parts.append((hand + Vector((-0.030, -0.030, z)), hand + Vector((0.034, -0.026, z)), 0.0135, 0.0120, 1))
-            parts.append((hand + Vector((-0.030, -0.030, 0.050)), hand + Vector((0.018, -0.040, 0.064)), 0.0145, 0.0110, 1))
-        blob("hand", skin, parts, 0.0045, 3)
-        blob("pauldron", metal, [((s * 0.225, 0, 1.625), (s * 0.300, 0, 1.560), 0.082, 0.090, 1.0)], 0.008, 8)
-        torus("rim", dull, (s * 0.335, 0, 1.530), 0.082, 0.009, (0, s * 0.95, 0), 48, 10)
-    cyl("shaft", wood("ash", "#6B4526", "#93683C", "#B98B55"), (pole, -0.185, 0.0), (pole, -0.185, 2.30), 0.024, 24, 0.022)
-    lathe("head", iron, [(0, 0), (0.030, 0.0), (0.030, 0.11), (0.062, 0.17), (0.050, 0.28), (0, 0.46)], 4, (pole, -0.185, 2.26), (0, 0, 0), None, (1, 0.35, 1), False)
-    torus("collar", gilt(), (pole, -0.185, 2.275), 0.030, 0.008, (0, 0, 0), 32, 10)
+    # the spear goes through the fist
+    first, last, wrist = (Vector(who.spot(f"{b}.L____head")) for b in ("finger2-2", "finger5-2", "wrist"))
+    fist = (first + last) / 2 * 0.62 + wrist * 0.38
+    pole, y = fist.x, fist.y
+    cyl("shaft", wood("ash", "#6B4526", "#93683C", "#B98B55"), (pole, y, 0.0), (pole, y, 2.30), 0.024, 24, 0.022)
+    lathe("head", iron, [(0, 0), (0.030, 0.0), (0.030, 0.11), (0.062, 0.17), (0.050, 0.28), (0, 0.46)], 4, (pole, y, 2.26), (0, 0, 0), None, (1, 0.35, 1), False)
+    torus("collar", gilt(), (pole, y, 2.275), 0.030, 0.008, (0, 0, 0), 32, 10)
     # the javelin of bronze, slung between the shoulders
     cyl("javelin", metal, (-0.10, 0.17, 1.35), (-0.300, 0.17, 1.95), 0.014, 16)
     lathe("tip", metal, [(0, 0), (0.034, 0.03), (0, 0.20)], 4, (-0.298, 0.17, 1.94), (0, -0.322, 0), None, (1, 0.4, 1), False)
 
-    loft("neck", skin, [(0, 0.022, 1.66, 0.100, 0.090), (0, 0.018, 1.75, 0.084, 0.084), (0, 0.012, 1.83, 0.080, 0.080)], upright=True)
-    # the head
-    face = blob(
-        "head",
-        skin,
-        [
-            ((0, 0.018, 1.932), (0, 0.018, 1.932), 0.100, 0.100, 1.16),
-            ((0, -0.030, 1.930), (0, -0.030, 1.930), 0.084, 0.084, 1),
-            ((0, -0.012, 1.90), (0, -0.018, 1.835), 0.090, 0.074, 1.1),
-            ((-0.050, -0.062, 1.930), (0.050, -0.062, 1.930), 0.034, 0.034, 1),
-            ((-0.050, -0.066, 1.872), (-0.028, -0.082, 1.868), 0.030, 0.026, 1),
-            ((0.050, -0.066, 1.872), (0.028, -0.082, 1.868), 0.030, 0.026, 1),
-            ((0, -0.100, 1.928), (0, -0.126, 1.888), 0.0115, 0.0165, 1),
-            ((-0.0145, -0.112, 1.881), (0.0145, -0.112, 1.881), 0.0125, 0.0125, 1),
-        ],
-        0.0042,
-        5,
-    )
-    white, iris, pupil = paint("white", "#EDE6DA", 0.25), paint("iris", "#465A30", 0.25), paint("pupil", "#120E10", 0.12, 0, 0.02, 5, None, 0.8)
-    skin_at = surface(face)
-    for s in (-1, 1):
-        blob("ear", warm, [((s * 0.099, 0.022, 1.922), (s * 0.095, 0.012, 1.876), 0.019, 0.012, 1.1)], 0.004, 3)
-        x, z, r = s * 0.0375, 1.9035, 0.0165
-        c = Vector((x, skin_at(x, z) + 0.0055, z))
-        ball("eyeball", white, c, r, (1.12, 0.9, 0.86))
-        ball("iris", iris, c + Vector((-s * 0.0006, -0.0118, 0)), 0.0094, (1, 0.5, 1))
-        ball("pupil", pupil, c + Vector((-s * 0.0006, -0.0143, 0)), 0.0052, (1, 0.5, 1))
-        ball("shine", glow("shine", "#FFFFFF", 4, "warm"), c + Vector((-0.0026, -0.0166, 0.0030)), 0.0013, seg=10)
-        lid(hair, c, r * 1.05, (s * 0.15, -0.52, 0.85), 0.83)
-        lid(skin, c, r * 1.13, (s * 0.15, -0.42, 0.90), 0.785)
-        lid(skin, c, r * 1.10, (0, -0.35, -0.94), 0.74)
-        spine = [(s * 0.0190, 1.9365, 0.0036), (s * 0.034, 1.9410, 0.0046), (s * 0.050, 1.9400, 0.0042), (s * 0.0660, 1.9320, 0.0022)]
-        on = [(Vector((x, skin_at(x, z) - 0.0005, z)), r) for x, z, r in spine]
-        brow = blob("brow", hair, [(a, b, ra, rb, 1) for (a, ra), (b, rb) in zip(on, on[1:])], 0.0022, 2)
-        bristle("browhair", strand, brow, 420, 0.008, 0.0, 0.0005, lambda p: p.y < skin_at(p.x, p.z) + 0.001)
-    beard = [
-        ((-0.036, -0.050, 1.800), (0.036, -0.050, 1.800), 0.050, 0.050, 1.0),
-        ((0, -0.066, 1.812), (0, -0.066, 1.788), 0.045, 0.045, 1.0),
-        ((-0.022, -0.088, 1.836), (0.022, -0.088, 1.836), 0.019, 0.019, 1.0),
-    ]
-    for s in (-1, 1):
-        beard += [
-            ((s * 0.091, 0.000, 1.915), (s * 0.087, -0.014, 1.865), 0.0090, 0.019, 1.2),
-            ((s * 0.087, -0.014, 1.865), (s * 0.062, -0.040, 1.806), 0.019, 0.038, 1.1),
-            ((s * 0.004, -0.1160, 1.8650), (s * 0.034, -0.1020, 1.8530), 0.0092, 0.0095, 1),
-            ((s * 0.034, -0.1020, 1.8530), (s * 0.052, -0.080, 1.826), 0.0095, 0.0150, 1),
-        ]
-    whiskers = blob("beard", hair, beard, 0.0042, 4)
-    beard_at = surface(whiskers)
-    smile = [(-0.0260, 1.8560), (-0.0140, 1.8522), (0, 1.8510), (0.0140, 1.8522), (0.0260, 1.8560)]
-    lips = [(x, min(beard_at(x, z), skin_at(x, z)) - 0.0065, z) for x, z in smile]
-    tube("mouth", paint("lip", "#B0614F", 0.6, 0, 0.05), [(x * 0.8, y, z - 0.0016) for x, y, z in lips], 0.0036)
-    tube("smile", paint("parting", "#3A1A16", 0.8, 0, 0.05), [(x, y - 0.0022, z + 0.0018) for x, y, z in lips], 0.0014)
-    clear = lambda p: p.y < 0.03 and not (abs(p.x) < 0.022 and 1.850 < p.z < 1.858 and p.y < -0.07)
-    bristle("whisker", strand, whiskers, 11000, 0.012, 0.55, 0.0006, clear)
-    bristle("under", strand, whiskers, 700, 0.008, 0.5, 0.0006, lambda p: p.y < -0.07 and abs(p.x) < 0.032 and 1.834 < p.z < 1.851)
-    # an open bronze helmet with a horsehair crest
-    prof = [(0.1215 * math.cos(i / 16 * P / 2), 0.120 * math.sin(i / 16 * P / 2)) for i in range(17)]
-    lathe("helmet", metal, [(0.124, -0.030), (0.123, -0.012), *prof], 64, (0, 0.012, 1.966), scale=(1, 1.06, 0.92))
-    torus("brow", dull, (0, 0.008, 1.944), 0.123, 0.0085, (0, 0, 0), 64, 12).scale = (1, 1.08, 1)
-    for s in (-1, 1):
-        ball("rivet", gilt(), (s * 0.092, -0.086, 1.966), 0.008)
-        blob("cheek", metal, [((s * 0.112, -0.012, 1.935), (s * 0.106, -0.030, 1.850), 0.026, 0.016, 0.9)], 0.005, 5)
-    crest = blob("crest", wool, [((0, 0.09, 2.030), (0, 0.0, 2.092), 0.020, 0.028, 1), ((0, 0.0, 2.092), (0, -0.075, 2.055), 0.028, 0.018, 1)], 0.006, 3)
-    bristle("plume", paint("plume", "#A5382C", 0.7, 0, 0.3, 30), crest, 2600, 0.040, -1.2, 0.0010)
+    # beard, helmet and crest
+    head = spots[people.held(who, ("head", "jaw", "oris", "temporalis", "special")) > 0.5]
+    crown, wide = head[:, 2].max(), np.abs(head[:, 0]).max()
+    mid = (head[:, 1].max() + head[:, 1].min()) / 2
+    chin = crown - 0.262
+    jaw = lambda p: p.y < mid + 0.02 and chin - 0.015 < p.z < chin + 0.072 + max(0, (abs(p.x) - 0.045) * 1.2) and not (abs(p.x) < 0.026 and chin + 0.036 < p.z < chin + 0.056)
+    bristle("beard", strand, parts["skin"], 26000, 0.034, 0.75, 0.0009, jaw)
+    r = wide + 0.004
+    prof = [(r * math.cos(i / 16 * P / 2), r * 1.12 * math.sin(i / 16 * P / 2)) for i in range(17)]
+    lathe("helmet", metal, [(r + 0.004, -0.030), (r + 0.003, -0.012), *prof], 64, (0, mid - 0.004, crown - r * 0.62), scale=(1, 1.22, 0.62))
+    torus("brow", dull, (0, mid - 0.004, crown - r * 0.62 - 0.016), r + 0.004, 0.0075, (0, 0, 0), 64, 12).scale = (1, 1.22, 1)
+    crest = blob("crest", dull, [((0, 0.09, crown), (0, 0.0, crown + 0.030), 0.012, 0.016, 1), ((0, 0.0, crown + 0.030), (0, -0.095, crown - 0.012), 0.016, 0.010, 1)], 0.005, 3)
+    bristle("plume", paint("plume", "#A5382C", 0.7, 0, 0.3, 30), crest, 5200, 0.050, -1.4, 0.0011)
     return 1.35, 2.72
 
 
@@ -1225,19 +1108,27 @@ MAKE = {
 }
 wide, tall = (MAKE.get(WHAT) or globals()[WHAT])()
 
+# Things with a flat front are seen a little from the right, so they have a side.
+YAW = {"fridge": 0.45, "door": 0.36, "stop": 0.30, "hoop": 0.42, "mug": -0.18, "penguin": 0.30, "cart": 0.42, "letter": 0.34, "covenant": 0.36, "image": 0.34, "windmill": 0.2}.get(WHAT, 0)
+wide *= 1 + abs(YAW)
+around = Matrix.Rotation(YAW, 3, "Z")
+sun = lambda *v: around @ Vector(v)
+
 world = bpy.data.worlds.new("w")
 world.use_nodes = True
 bpy.context.scene.world = world
 bg = world.node_tree.nodes["Background"].inputs
-bg[0].default_value, bg[1].default_value = lin("#B4CCEA"), 0.85
+bg[0].default_value, bg[1].default_value = lin("#AFC4E4"), 0.62
 # the same late-morning sun as the drive-in, at any size
-light("SUN", (0, 0, 0), 3.4, "#FFEFD0", "warm", 0.12, target=(0.62, 0.85, -0.85))
-light("SUN", (0, 0, 0), 0.7, "#C6D6FF", "warm", 0.6, target=(-0.7, 0.7, -0.2))
+light("SUN", (0, 0, 0), 4.2, "#FFE9C8", "warm", 0.10, target=sun(-0.75, 0.80, -0.72))
+light("SUN", (0, 0, 0), 1.6, "#BFD2FF", "warm", 0.4, target=sun(0.95, -0.35, -0.35))
 
 pad = 1.02  # a sliver of air above and below; heights_finish.py trims it
 W, H = wide, tall * pad
 s = LONG / max(W, H)
 cam = setup((0, -max(20, tall * 3), tall / 2), round(W * s), round(H * s), SPP, f"{WORK}/heights-{WHAT}.exr", 0, 50, True, 5)
+cam.location = around @ cam.location
+cam.rotation_euler.z = YAW
 cam.data.type = "ORTHO"
 cam.data.ortho_scale = max(W, H)
 cam.data.clip_end = 2000
