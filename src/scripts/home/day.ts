@@ -108,6 +108,8 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
 
   /** The sky masks of the skylines, kept so they stay loaded. */
   const shapes = new Map<HTMLElement, { image: HTMLImageElement; ready: boolean }>();
+  /** One that fails is asked for again, but not on every frame. */
+  const retry = (skyline: HTMLElement) => { setTimeout(() => { shapes.delete(skyline); if (!signal.aborted) keepGoing(); }, 5000); };
   function shapeReady(skyline: HTMLElement): boolean {
     let shape = shapes.get(skyline);
     if (!shape) {
@@ -122,13 +124,9 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
           if (loading.image.naturalWidth > 0) {
             loading.ready = true;
             keepGoing();
-          } else {
-            shapes.delete(skyline);
-          }
+          } else retry(skyline);
         },
-        () => {
-          shapes.delete(skyline);
-        },
+        () => retry(skyline),
       );
     }
     return shape.ready;

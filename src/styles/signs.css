@@ -204,7 +204,7 @@
 
 /* The neon B's green: this one is following the real sky. */
 .skydial__live { position: absolute; top: 0.5rem; right: 0.5rem; width: 0.4rem; height: 0.4rem; background: #5BE69A; border-radius: 50%; box-shadow: 0 0 0.35rem #5BE69A; opacity: 0; }
-:root[data-sky-mode="live"]:not([data-sky-preview]) .skydial__live { opacity: 1; }
+:root[data-sky-mode="live"] .skydial__live { opacity: 1; }
 @media (scripting: none) { .gantry__sky { display: none; } }
 
 .gantry :focus-visible { outline-color: var(--sign-yellow); outline-offset: 2px; }

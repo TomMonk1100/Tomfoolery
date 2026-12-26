@@ -173,7 +173,8 @@ export function makeBrain({ dull = () => false, tell = () => {}, observing = () 
       try {
         for (let i = 0; i < 3 && state === 'on'; i++) {
           const a = await ask(`${top(now)}\ntheo's idea:`, 0.95 + i * 0.05, { max_tokens: 130, grammar: grammar(can), asked, kind: 'idea', limit: [asked && 'You asked for this one.', can.title && 'It has to be practice for his dream.', can.focus && `It has to involve the ${can.focus}.`, can.feels === 'tired' && 'He’s too tired to run or jump, so he can’t pick those.', can.feels === 'wild' && 'He’s too wound up to pick anything restful.'].filter(Boolean).join(' ') }), [idea, plan] = a?.text.split(' | ') ?? [];
-          if (reqRev !== sceneRev || state !== 'on') { if (a?.id) tell('judge', { id: a.id, why: 'the moment passed' }); return null; }
+          // An idea you asked for is still wanted, even if you petted him while he was thinking.
+          if ((!asked && reqRev !== sceneRev) || state !== 'on') { if (a?.id) tell('judge', { id: a.id, why: 'the moment passed' }); return null; }
           if (!a) continue; const beats = plan && parse(plan, can); if (!beats) { tell('judge', { id: a.id, why: 'he never finished the plan' }); continue; }
           if (dull(idea)) { tell('judge', { id: a.id, why: 'you called that one a bad idea' }); continue; } if (fit({ id: a.id, text: idea, done: true, sure: Math.max(a.sure, -1.5) })) return { idea: keep(idea), beats, ...now, lesson: false };
         }
