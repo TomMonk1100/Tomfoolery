@@ -12,7 +12,6 @@
  *     Arrows 5°, Shift+Arrows 15°, +/- zoom, 0 reset zoom, Home opening pose, H horizon, U look up
  */
 
-import { wrap360 } from '../../sky/observer';
 import type { RectilinearCamera } from './camera-v2';
 
 export type InteractionSurfaceMode = 'inline' | 'theater' | 'standalone';
@@ -334,10 +333,4 @@ export function createSkyInputController(
     syncTouchPolicy,
     destroy: () => clearDrag(),
   };
-}
-
-/** Pure helper computing wrapped yaw target delta using shortest-arc travel across north. */
-export function shortestYawDeltaDeg(fromDeg: number, toDeg: number): number {
-  const diff = ((((wrap360(toDeg) - wrap360(fromDeg)) % 360) + 540) % 360) - 180;
-  return diff === -180 ? 180 : diff;
 }

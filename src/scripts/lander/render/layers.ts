@@ -182,8 +182,6 @@ export class LayerCache {
   ridgeNearCanvas: HTMLCanvasElement | null = null;
   terrainCanvas: HTMLCanvasElement | null = null;
 
-  private width = 0;
-  private height = 0;
   private dirty = false;
   private lastRebuildTime = 0;
   private lastInput: LayerBuildInput | null = null;
@@ -543,8 +541,6 @@ export class LayerCache {
   }
 
   build(input: LayerBuildInput): void {
-    this.width = input.width;
-    this.height = input.height;
     this.lastInput = input;
     this.buildSkyLayer(input);
     this.buildStarLayers(input);

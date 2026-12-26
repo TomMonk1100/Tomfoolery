@@ -7,16 +7,9 @@
  * - Pauses periodic refresh when `document.hidden === true`.
  * - Exponential backoff on HTTP errors / 429 / offline failures.
  * - Never masks scrubbed Preview times with live weather (`resolveEffectiveWeather` helper).
- * - Carries linked attribution metadata ("Weather by Open-Meteo", CC BY 4.0 / non-commercial API note).
  */
 
 import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON } from './observer';
-
-export const WEATHER_ATTRIBUTION = {
-  label: 'Weather by Open-Meteo',
-  url: 'https://open-meteo.com/',
-  note: 'Open-Meteo public weather API · Non-commercial / CC BY 4.0',
-} as const;
 
 export interface HourlyWeatherPoint {
   atMs: number;

@@ -15,7 +15,7 @@ import {
   DEMOS, NAMES, STEPS, ZIGZAG_SECONDS, currentStep, finished, lift, move, press, progress, startGuide,
   statusFor, zigzag, type Guide, type Order, type Point, type Tool,
 } from './guides';
-import { BROWN, createToothpick } from './toothpick';
+import { createToothpick } from './toothpick';
 
 const TICK = 1 / 60;
 /** A slow frame pours this much at most, so it never runs away. */

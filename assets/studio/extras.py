@@ -1,14 +1,13 @@
-# door, window views, light shaft, pets for the sill
+# door and light shaft
 import numpy as np
 import os
 import cv2
-from paths import OUT_DIR, REPO, WORK
+from paths import OUT_DIR, WORK
 from PIL import Image
 from look import load, rgb, tone
 import scipy.ndimage as nd
 
 O = f"{OUT_DIR}/"
-R = f"{REPO}/"
 
 
 def paintish(o, seed=3, k=0.9):
@@ -36,21 +35,6 @@ c = rgb(load(f"{WORK}/door.exr"), "Combined")
 d = paintish((tone(c[..., :3] * 1.0) * 255).astype(np.float32))
 Image.fromarray(d.astype(np.uint8)).save(O + "barn-door.webp", quality=80, method=6)
 print("door", d.shape, os.path.getsize(O + "barn-door.webp") // 1024)
-for t in ("day", "dusk", "night"):
-    s = (
-        Image.open(R + f"public/images/places/ranch-{t}-sky.webp")
-        .convert("RGBA")
-        .resize((1672, 940), Image.LANCZOS)
-    )
-    s.alpha_composite(
-        Image.open(R + f"public/images/places/ranch-{t}.webp")
-        .convert("RGBA")
-        .resize((1672, 940), Image.LANCZOS)
-    )
-    # windmill country: the barn itself stays out of its own window
-    v = s.convert("RGB").crop((250, 215, 810, 215 + 414))
-    v.resize((980, 724), Image.LANCZOS).save(O + f"window-{t}.webp", quality=78, method=6)
-    print(t, os.path.getsize(O + f"window-{t}.webp") // 1024)
 # light shaft: each pane carried down to the floor along the sun's direction
 W, H = 960, 540
 at = lambda x, y, z: (

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import { writeSchemaTag } from '../persistence';
 
 // §3: "Write localStorage.setItem('lander-schema', '10') on first load of

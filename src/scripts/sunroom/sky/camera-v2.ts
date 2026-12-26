@@ -97,19 +97,6 @@ export interface RectilinearCamera {
   readonly uiScale: number;
 }
 
-export interface CameraUniforms {
-  readonly cssSize: readonly [number, number];
-  readonly backingSize: readonly [number, number];
-  readonly focalPx: number;
-  readonly forward: readonly [number, number, number];
-  readonly right: readonly [number, number, number];
-  readonly up: readonly [number, number, number];
-  readonly yawDeg: number;
-  readonly pitchDeg: number;
-  readonly vFovDeg: number;
-  readonly hFovDeg: number;
-}
-
 export interface ProjectedPoint {
   readonly x: number;
   readonly y: number;
@@ -335,22 +322,6 @@ export function createRectilinearCamera(
     up: basis.up,
     isOverhead: safePitch >= 58,
     uiScale: clamp(Math.min(w / 760, h / 460), 0.9, 1.8),
-  };
-}
-
-/** Exports shader uniforms matching exact CSS↔backing-pixel mapping. */
-export function cameraToUniforms(cam: RectilinearCamera): CameraUniforms {
-  return {
-    cssSize: [cam.width, cam.height],
-    backingSize: [cam.backingWidth, cam.backingHeight],
-    focalPx: cam.focalPx,
-    forward: [cam.forward.x, cam.forward.y, cam.forward.z],
-    right: [cam.right.x, cam.right.y, cam.right.z],
-    up: [cam.up.x, cam.up.y, cam.up.z],
-    yawDeg: cam.yawDeg,
-    pitchDeg: cam.pitchDeg,
-    vFovDeg: cam.vFovDeg,
-    hFovDeg: cam.hFovDeg,
   };
 }
 

@@ -14,7 +14,7 @@
 // change (pass stats.noodleStacks instead of 0/1).
 // ---------------------------------------------------------------------------
 
-import type { Noodle, Terrain, TerrainPoint } from './types';
+import type { Noodle, TerrainPoint } from './types';
 
 export const NOODLE_DEPOSIT_PER_HIT = 1.2;    // px added to a segment per noodle landing in it
 export const NOODLE_BASE_CAP = 26;             // px, base per-segment cap (stack 0/1)

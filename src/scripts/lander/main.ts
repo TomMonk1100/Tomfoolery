@@ -41,7 +41,7 @@ import {
 } from './physics';
 import { AudioEngine } from './audio/sfx';
 import { MusicEngine } from './audio/music';
-import { DEFAULT_FACE, analyzeFace, drawShip, checkGhostSave } from './render/ship';
+import { DEFAULT_FACE, analyzeFace, drawShip } from './render/ship';
 import { drawBailout, drawCatCam, drawCoach } from './render/feel';
 import { drawBase, drawCamp, drawHomecoming, drawNotice, drawRouteStrip, drawWaypoint } from './render/rescue';
 import { steer } from './autopilot';
@@ -52,7 +52,7 @@ import { evaluateLandingStyle, generateSignalRelays, findNewSynergies, findPendi
 import {
   CHASSIS_LIST, CHARM_LIST, getChassis, getCharm, rankForXp,
   defaultMetaState, sanitizeMetaState, advanceContracts, pickRadioChatter, recordDiscovery,
-  type MetaState, type ChassisId, type CharmId, type ContractEvent,
+  type MetaState, type ChassisId, type ContractEvent,
 } from './meta';
 import { shopRowHtml, trailSwatch, diffButtonsHtml } from './ui/overlays';
 import { collisionAdvice, flightLessonHtml, touchdownAdvice } from './ui/mission';
@@ -65,9 +65,9 @@ import { LayerCache, MAX_ZOOM, RIDGE_PACE, blitSky, blitStars, blitRidge, blitTe
 import { addGlow, drawShockwaves, drawCallouts, drawTrajectoryArc, drawSpeedLines, calloutSpot, type ShockwaveRing, type FloatingCallout } from './render/fx';
 import { DegradationGuard } from './perf';
 import type {
-  UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile, Particle,
+  UpgradeId, LevelConfig, Terrain, Star, Planet, Critter, Ufo, Projectile,
   ShipStats, FaceMap, Mood, GameState, Difficulty, ScoreRow, Toast, UpgradeDef, Rarity, RunStats,
-  Drone, Noodle, AbilityDef, AbilityId, Camp, Canister, Site,
+  Drone, AbilityDef, AbilityId, Camp, Canister, Site,
 } from './types';
 
 // --- Main game -----------------------------------------------------------------
@@ -334,9 +334,6 @@ export function initLanderGame(root: HTMLElement) {
   let crashNoteT = 0; // how long the reason for the last crash stays on screen
   let fuelWarned = false;
   let restoreFocus: HTMLElement | null = null;
-  // The ready deck teaches a first flight, then retries return straight to
-  // the descent. It is deliberately session-local: saved games stay intact.
-  let needsReadyDeck = true;
 
   // Pilot selfie — session-only, in memory (never persisted to disk).
   let pilotPhoto: HTMLCanvasElement | null = null;
@@ -763,7 +760,6 @@ export function initLanderGame(root: HTMLElement) {
     setOverlay(null);
     resize();
     loadLevel(0);
-    needsReadyDeck = false;
     // Returning from a long menu can leave the instruments under the sticky nav.
     root.scrollIntoView({ block: 'start', behavior: 'instant' });
     applySound();
@@ -772,7 +768,6 @@ export function initLanderGame(root: HTMLElement) {
 
   function beginDescent() {
     if (state !== 'ready') return;
-    needsReadyDeck = false;
     state = 'playing';
     setOverlay(null);
     toasts.push({ text: 'FOLLOW THE LIT CHEVRONS · GREEN = SAFE', t: 4.8 });
@@ -2858,11 +2853,6 @@ export function initLanderGame(root: HTMLElement) {
   // --- Overlays ---
 
   // --- Upgrade picker ------------------------------------------------------
-  const UPGRADE_PICK_SECONDS = 20;
-  let upgradeTimerId = 0;
-  function clearUpgradeTimer() {
-    if (upgradeTimerId) { window.clearInterval(upgradeTimerId); upgradeTimerId = 0; }
-  }
   function showLevelComplete() {
     const sum = lastLandingSummary;
     const reroll = !rerollUsedThisOffer && stardust >= 25;
@@ -2883,32 +2873,11 @@ export function initLanderGame(root: HTMLElement) {
     overlayContent.querySelector<HTMLElement>('[data-pick]')?.focus({ preventScroll: true });
   }
 
-  function startUpgradeCountdown() {
-    clearUpgradeTimer();
-    const deadline = performance.now() + UPGRADE_PICK_SECONDS * 1000;
-    const bar = overlayContent.querySelector('[data-upg-bar]') as HTMLElement | null;
-    const secs = overlayContent.querySelector('[data-upg-secs]') as HTMLElement | null;
-    upgradeTimerId = window.setInterval(() => {
-      if (state !== 'levelComplete') { clearUpgradeTimer(); return; }
-      const left = Math.max(0, deadline - performance.now());
-      if (bar) bar.style.width = `${(left / (UPGRADE_PICK_SECONDS * 1000)) * 100}%`;
-      if (secs) {
-        secs.textContent = String(Math.ceil(left / 1000));
-        secs.style.color = left < 5000 ? 'var(--color-accent)' : '';
-      }
-      if (left <= 0) {
-        clearUpgradeTimer();
-        skipUpgrade(); // time's up — travel light, keep the run moving
-      }
-    }, 100);
-  }
-
   // §5.3 Skip option: no pick, +15 stardust, advance immediately. Reachable
   // by clicking the skip link or pressing Escape while the upgrade overlay
   // is open (handled in the `keydown` listener below).
   function skipUpgrade() {
     if (state !== 'levelComplete') return;
-    clearUpgradeTimer();
     runStats.skips += 1;
     stardustAdd(15);
     toasts.push({ text: '+15✨ · travel light', t: 2.2 });
@@ -2989,7 +2958,6 @@ export function initLanderGame(root: HTMLElement) {
 
     container.querySelectorAll('[data-pick]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        clearUpgradeTimer();
         const id = (btn as HTMLElement).dataset.pick as UpgradeId;
         pickedUpgrades.push(id);
         stats = computeStats(pickedUpgrades, difficulty);
@@ -4551,7 +4519,6 @@ export function initLanderGame(root: HTMLElement) {
   return function cleanup() {
     disposed = true;
     sight.disconnect();
-    clearUpgradeTimer();
     window.clearTimeout(crashTimerId);
     window.clearTimeout(vvResizeT);
     window.clearTimeout(orientationTimerId);

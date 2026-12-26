@@ -44,7 +44,7 @@ only need redoing if the drawing itself changes shape.
 | `room.py`, then `room_finish.py` | The room, one picture per light, so the page can dim and color each light alone |
 | `barn.py`, then `barn_finish.py` | The barn in the pasture by day, dusk and night |
 | `wall.py`, then `wall_finish.py` | The lamp-lit wall behind each experiment, and a tile that repeats below it |
-| `door.py`, `extras.py` | The big door, the views through the window, the shaft of light |
+| `door.py`, `extras.py` | The big door, the shaft of light |
 | `pip_figure.py`, then `pip_finish.py` | Pip, in eight layers that move on their own |
 | `pets.py` | Theo and Scout, cut out of their painting |
 | `swirl.mjs` | The O in the page title, drawn by the room's own shader |

@@ -1,6 +1,6 @@
 /** Playing with the sky: light up a year, play through it, or catch a falling one. */
 import { playClick, playDialTick, playStamp } from '../foley';
-import { dayName, dayNumber, type Day } from './calendar';
+import { dayName, type Day } from './calendar';
 import type { PickedStar, TweetSky } from './tweet-sky';
 import { loadMonth, on, writeTweet, yearOf, type Tweet } from './tweets';
 

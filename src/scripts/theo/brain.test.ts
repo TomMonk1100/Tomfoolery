@@ -180,7 +180,7 @@ it('rejects stale scheme() reply after brain.invalidate()', async () => {
   await brain.wake(() => {});
   const can = around({ box: true, yarn: true, crumb: true });
   answer = 'late plan | walk to rug; sit'; slow = 40; tokenLogprobs = [-0.4];
-  const p = brain.scheme(now, can, true);
+  const p = brain.scheme(now, can);
   brain.invalidate();
   const res = await p;
   slow = 0;
@@ -197,4 +197,15 @@ it('rejects infeasible ponder() act when can.acts excludes it', async () => {
   vi.restoreAllMocks();
   expect(brain.takeWish()).toBeNull();
   expect(heard.filter(([w]) => w === 'judge').at(-1)?.[1].why).toBe('not possible right now');
+});
+
+it('keeps an idea you asked for, even if you pet him while he thinks', async () => {
+  const brain = makeBrain({ observing: () => false } as any);
+  await brain.wake(() => {});
+  answer = 'late plan | walk to rug; sit'; slow = 40; tokenLogprobs = [-0.4];
+  const p = brain.scheme(now, around({ box: true, yarn: true, crumb: true }), true);
+  brain.invalidate();
+  const res = await p;
+  slow = 0;
+  expect(res?.beats.length).toBe(2);
 });
