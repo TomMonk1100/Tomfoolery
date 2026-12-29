@@ -136,6 +136,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
   let contextLost = false;
   let packed8 = false;
   let lastVersion = -1;
+  let lastSurfaceRef: Float32Array | null = null;
   let lastFoamSize = 0;
   let lastCoarse = 0;
   let texturesAllocated = false;
@@ -160,6 +161,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
     uniforms = null;
     texturesAllocated = false;
     lastVersion = -1;
+    lastSurfaceRef = null;
   }
 
   function initGL(): boolean {
@@ -288,8 +290,8 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
     g.bindTexture(g.TEXTURE_2D, foamTex);
     g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, foamSize, foamSize, g.RGBA, g.UNSIGNED_BYTE, foamBuf);
 
-    // 2. Pack 96x96 flow (ox_uv, oy_uv, blend, veil) + wave (wave, cu, cv, 0).
-    const { ox, oy, blend, veil, wave, cu, cv } = surface;
+    // 2. Pack 96x96 flow (ox_uv, oy_uv, blend, veil) + wave (wave, cu, cv, fold).
+    const { ox, oy, blend, veil, wave, cu, cv, fold } = surface;
     const coarseTotal = coarse * coarse;
     const invSize = 1 / foamSize;
 
@@ -303,7 +305,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
         waveBuf[p] = wave[i];
         waveBuf[p + 1] = cu[i];
         waveBuf[p + 2] = cv[i];
-        waveBuf[p + 3] = 0;
+        waveBuf[p + 3] = fold ? fold[i] : 0;
       }
 
       if (sizeChanged) {
@@ -337,7 +339,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
         waveBuf8[p] = packByte(wave[i] * 2.0 + 0.5);
         waveBuf8[p + 1] = packByte(cu[i] * 0.5 + 0.5);
         waveBuf8[p + 2] = packByte(cv[i] * 0.5 + 0.5);
-        waveBuf8[p + 3] = 0;
+        waveBuf8[p + 3] = packByte(fold ? fold[i] : 0);
       }
 
       g.activeTexture(g.TEXTURE1);
@@ -350,6 +352,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
     }
 
     lastVersion = surface.version;
+    lastSurfaceRef = surface.a;
   }
 
   const onContextLost = (e: Event) => {
@@ -357,6 +360,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
     contextLost = true;
     texturesAllocated = false;
     lastVersion = -1;
+    lastSurfaceRef = null;
   };
 
   const onContextRestored = () => {
@@ -388,6 +392,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
     }
 
     if (
+      surface.a !== lastSurfaceRef ||
       surface.version !== lastVersion ||
       !texturesAllocated ||
       surface.size !== lastFoamSize ||

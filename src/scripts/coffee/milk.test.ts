@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { zigzag, ZIGZAG_SECONDS } from './guides';
 import { createCup, CUP_PX, type Cup } from './milk';
 
 /** A pour held on one spot, as the page sends it: sixty calls a second. */
@@ -478,6 +479,8 @@ describe('smooth meniscus, swirl, dimple and surface bridge', () => {
     expect(s0.oy.length).toBe(96 * 96);
     expect(s0.blend.length).toBe(96 * 96);
     expect(s0.veil.length).toBe(96 * 96);
+    expect(s0.fold).toBeInstanceOf(Float32Array);
+    expect(s0.fold.length).toBe(96 * 96);
     expect(s0.wave.length).toBe(96 * 96);
     expect(s0.cu.length).toBe(96 * 96);
     expect(s0.cv.length).toBe(96 * 96);
@@ -529,6 +532,174 @@ describe('smooth meniscus, swirl, dimple and surface bridge', () => {
     let maxWave = 0;
     for (const v of cup.surface().wave) maxWave = Math.max(maxWave, Math.abs(v));
     expect(maxWave).toBe(0);
+  });
+});
+
+describe('crema entrainment (fold)', () => {
+  it('avoids concentric ring stripes or closed spout rings during a stationary wiggle', () => {
+    const cup = createCup();
+    cup.press(0.5, 0.42);
+    for (let i = 1; i <= 96; i++) {
+      const x = 0.5 + Math.sin((i / 96) * 8 * Math.PI) * 0.12;
+      cup.pourTo(x, 0.42, 1 / 60);
+    }
+    for (let i = 0; i < 18; i++) cup.pourTo(0.5, 0.42, 1 / 60);
+    while (cup.settle(0.1));
+
+    expect(cup.coverage()).toBeGreaterThan(0.12);
+
+    const img = picture(cup);
+    const rowY = Math.round(0.42 * CUP_PX);
+    let xMin = CUP_PX;
+    let xMax = -1;
+    for (let x = 0; x < CUP_PX; x++) {
+      if (cup.foamAt((x + 0.5) / CUP_PX, 0.42) > 0.5) {
+        if (x < xMin) xMin = x;
+        if (x > xMax) xMax = x;
+      }
+    }
+    const colX = Math.round(0.5 * CUP_PX);
+    let yMin = CUP_PX;
+    let yMax = -1;
+    for (let y = 0; y < CUP_PX; y++) {
+      if (cup.foamAt(0.5, (y + 0.5) / CUP_PX) > 0.5) {
+        if (y < yMin) yMin = y;
+        if (y > yMax) yMax = y;
+      }
+    }
+
+    const lumAt = (x: number, y: number) => {
+      const o = (y * CUP_PX + x) * 4;
+      return 0.3 * img[o] + 0.59 * img[o + 1] + 0.11 * img[o + 2];
+    };
+
+    let hDips = 0;
+    let inDip = false;
+    const hStart = Math.round(xMin + (xMax - xMin) * 0.15);
+    const hEnd = Math.round(xMax - (xMax - xMin) * 0.15);
+    for (let x = hStart; x <= hEnd; x++) {
+      const dark = lumAt(x, rowY) <= 190;
+      if (dark && !inDip) hDips++;
+      inDip = dark;
+    }
+
+    let vDips = 0;
+    inDip = false;
+    const vStart = Math.round(yMin + (yMax - yMin) * 0.15);
+    const vEnd = Math.round(yMax - (yMax - yMin) * 0.15);
+    for (let y = vStart; y <= vEnd; y++) {
+      const dark = lumAt(colX, y) <= 190;
+      if (dark && !inDip) vDips++;
+      inDip = dark;
+    }
+
+    expect(hDips).toBeLessThanOrEqual(1);
+    expect(vDips).toBeLessThanOrEqual(1);
+  });
+
+  it('avoids concentric ring stripes during a sloppy wandering wiggle', () => {
+    const cup = createCup();
+    cup.press(0.5, 0.46);
+    const steps = Math.round(2.4 * 60);
+    for (let i = 1; i <= steps; i++) {
+      const u = i / steps;
+      const x = 0.5 + Math.sin(u * 8 * Math.PI) * 0.13;
+      const y = 0.46 - 0.05 * u + 0.025 * Math.sin(u * 2 * Math.PI);
+      cup.pourTo(x, y, 1 / 60);
+    }
+    cup.settle(0.5);
+    while (cup.settle(0.25));
+
+    expect(cup.coverage()).toBeGreaterThan(0.15);
+
+    const img = picture(cup);
+    const rowY = Math.round(0.45 * CUP_PX);
+    let xMin = CUP_PX;
+    let xMax = -1;
+    for (let x = 0; x < CUP_PX; x++) {
+      if (cup.foamAt((x + 0.5) / CUP_PX, 0.45) > 0.5) {
+        if (x < xMin) xMin = x;
+        if (x > xMax) xMax = x;
+      }
+    }
+    const colX = Math.round(0.5 * CUP_PX);
+    let yMin = CUP_PX;
+    let yMax = -1;
+    for (let y = 0; y < CUP_PX; y++) {
+      if (cup.foamAt(0.5, (y + 0.5) / CUP_PX) > 0.5) {
+        if (y < yMin) yMin = y;
+        if (y > yMax) yMax = y;
+      }
+    }
+
+    const lumAt = (x: number, y: number) => {
+      const o = (y * CUP_PX + x) * 4;
+      return 0.3 * img[o] + 0.59 * img[o + 1] + 0.11 * img[o + 2];
+    };
+
+    let hDips = 0;
+    let inDip = false;
+    const hStart = Math.round(xMin + (xMax - xMin) * 0.15);
+    const hEnd = Math.round(xMax - (xMax - xMin) * 0.15);
+    for (let x = hStart; x <= hEnd; x++) {
+      const dark = lumAt(x, rowY) <= 190;
+      if (dark && !inDip) hDips++;
+      inDip = dark;
+    }
+
+    let vDips = 0;
+    inDip = false;
+    const vStart = Math.round(yMin + (yMax - yMin) * 0.15);
+    const vEnd = Math.round(yMax - (yMax - yMin) * 0.15);
+    for (let y = vStart; y <= vEnd; y++) {
+      const dark = lumAt(colX, y) <= 190;
+      if (dark && !inDip) vDips++;
+      inDip = dark;
+    }
+
+    expect(hDips).toBeLessThanOrEqual(1);
+    expect(vDips).toBeLessThanOrEqual(1);
+  });
+
+  it('tracks fold in surface(), stays 0 on heart, rises on tulip/rosetta, and round-trips snapshots', () => {
+    const maxFold = (cup: Cup) => {
+      let m = 0;
+      for (const v of cup.surface().fold) if (v > m) m = v;
+      return m;
+    };
+
+    // Steady heart keeps fold at 0.
+    const heartCup = createCup();
+    expect(heartCup.surface().fold).toBeInstanceOf(Float32Array);
+    expect(heartCup.surface().fold.length).toBe(96 * 96);
+    hold(heartCup, 0.5, 0.47, 1.6);
+    expect(maxFold(heartCup)).toBe(0);
+
+    // Tulip 3-press raises fold (> 0.2).
+    const tulipCup = createCup();
+    for (const [y, seconds] of [[0.64, 0.8], [0.5, 0.6], [0.37, 0.45]]) {
+      hold(tulipCup, 0.5, y, seconds);
+      tulipCup.settle(0.4);
+    }
+    expect(maxFold(tulipCup)).toBeGreaterThan(0.2);
+
+    // Rosetta zigzag raises fold (> 0.2) and round-trips through snapshot/restore.
+    const rosettaCup = createCup();
+    rosettaCup.press(...zigzag(0));
+    const steps = Math.round(ZIGZAG_SECONDS * 60);
+    for (let i = 1; i <= steps; i++) rosettaCup.pourTo(...zigzag(i / steps), 1 / 60);
+    expect(maxFold(rosettaCup)).toBeGreaterThan(0.2);
+
+    const saved = rosettaCup.snapshot();
+    const expectedFold = rosettaCup.surface().fold.slice();
+    const expectedPic = picture(rosettaCup);
+
+    rosettaCup.reset();
+    expect(maxFold(rosettaCup)).toBe(0);
+
+    rosettaCup.restore(saved);
+    expect(rosettaCup.surface().fold).toEqual(expectedFold);
+    expect(same(picture(rosettaCup), expectedPic)).toBe(true);
   });
 });
 

@@ -71,6 +71,13 @@ describe('Latte WebGL2 GLSL ES 3.00 portability guard', () => {
     expect(LATTE_FRAG_SHADER).not.toMatch(/0\.5\s*\+\s*0\.5\s*\*\s*cos\s*\(/);
   });
 
+  it('uses multi-scale analyzeCremaVein and eliminates concentric mr * 14.0 crema banding', () => {
+    expect(LATTE_FRAG_SHADER).toContain('analyzeCremaVein');
+    expect(LATTE_FRAG_SHADER).toContain('edgeOpen');
+    expect(LATTE_FRAG_SHADER).not.toContain('veinIndent');
+    expect(LATTE_FRAG_SHADER).not.toContain('mr * 14.0');
+  });
+
   it('safely degrades when created without a DOM/WebGL2 context', () => {
     const gl = createLatteGL();
     expect(gl.isAvailable()).toBe(false);
