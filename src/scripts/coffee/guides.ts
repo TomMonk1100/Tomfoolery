@@ -255,3 +255,32 @@ export const DEMOS: Record<Order, readonly Move[]> = {
   }),
   free: ROSETTA,
 };
+
+/** Index the pauses, not every gesture. A rosetta ends with a connected hold. */
+export function practiceSteps(order: Order) {
+  if (order === 'free') return [];
+  const labels = {
+    heart: ['Build the pool', 'Cut the heart'],
+    tulip: ['Base layer', 'Middle layer', 'Top layer', 'Draw the stem'],
+    rosetta: ['Wiggle the leaves', 'Draw the stem'],
+    bear: ['Face', 'Left ear', 'Right ear', 'Left ear detail', 'Right ear detail', 'Left eye', 'Right eye', 'Muzzle', 'Nose', 'Smile'],
+    flower: ['Petal 1', 'Petal 2', 'Petal 3', 'Petal 4', 'Petal 5', 'Petal 6', 'Petal 7', 'Open the center'],
+  }[order];
+  let step = 0;
+  return DEMOS[order].flatMap((m,index) => m.kind === 'aim' ? [{ index, label: labels[step++] }] : []);
+}
+
+/** Give one useful correction immediately after an unfinished stroke. */
+export function correction(g: Guide, tool: Tool, height: number, x: number, y: number) {
+  const s = currentStep(g);
+  if (!s) return '';
+  if (s.kind === 'arrow') return 'Start above the foam and pull down past the bottom edge in one stroke.';
+  if (s.kind === 'cocoa') return g.traced ? 'Follow the whole curve, including both ends.' : 'Start on the dotted line with Cocoa.';
+  if (tool !== 'pour') return 'Switch to Pour to build the foam.';
+  if (height >= 65) return 'The milk is sinking. Lower Height to Low for a white line.';
+  if (s.kind === 'zigzag') return g.turns < 4 ? 'Make four wider turns as you move up.' : 'Carry the wiggle farther up the cup.';
+  if (g.poured > 0) return 'Stay on the same spot until the ring fills. Then lift.';
+  const dx = s.at[0] - x, dy = s.at[1] - y;
+  const direction = Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'right' : 'left' : dy > 0 ? 'down' : 'up';
+  return `Move ${direction} into the ring, then hold still.`;
+}

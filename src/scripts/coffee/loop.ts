@@ -3,6 +3,7 @@ import { playback, type Trace } from './replay';
 import { drawFinish } from './ceramics';
 import { paintPortrait } from './portrait';
 import { createLatteGL, type LatteGL } from './gl-latte';
+import type { Placement } from './studio';
 import type { Scene } from './photo';
 
 const le = (v: number, n = 4) => Uint8Array.from({length:n}, (_,i) => v >>> (8*i));
@@ -38,7 +39,7 @@ function surface(w: number, h = w, alpha = false) {
 }
 
 export async function makeLoop(head: Trace, photo: HTMLCanvasElement, scene: Scene | 'portrait',
-  stale: () => boolean, progress: (pct: number) => void) {
+  stale: () => boolean, progress: (pct: number) => void, placement?: Placement) {
   let loopGl: LatteGL | null = createLatteGL();
   if (!loopGl.isAvailable()) {
     loopGl.dispose();
@@ -91,7 +92,10 @@ export async function makeLoop(head: Trace, photo: HTMLCanvasElement, scene: Sce
         paintPortrait(out, coffee.canvas);
       } else {
         const r = finish.width * .355;
-        out.translate(270, 270);
+        if (placement) {
+          out.translate(540 * placement.x, 540 * placement.y);
+          out.scale(placement.scale, placement.scale);
+        } else out.translate(270, 270);
         out.beginPath();
         out.arc(0, 0, r, 0, Math.PI * 2);
         out.clip();

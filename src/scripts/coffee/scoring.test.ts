@@ -175,3 +175,21 @@ describe('a drawing', () => {
     expect(score(blank, 64, 'free', 0.001).kind).toBe('empty');
   });
 });
+
+it('coaches opposite corrections for opposite sides of the cup', () => {
+  for (const [x,direction] of [[.27,'right'],[.73,'left']] as const) {
+    const verdict = judge(settle(poured(at(x,.48),1.4)), 'free');
+    expect(verdict.feedback).toContain(direction);
+    expect(verdict.stars).toBeLessThan(3);
+  }
+});
+
+it('does not mistake scattered bright flecks for deliberate line work', () => {
+  const size = 128;
+  const data = new Uint8ClampedArray(size*size*4);
+  for (let y=0; y<size; y+=3) for (let x=0; x<size; x+=3) {
+    const i = 4*(y*size+x);
+    data.fill(255,i,i+4);
+  }
+  expect(score(data,size,'free').stars).toBe(1);
+});

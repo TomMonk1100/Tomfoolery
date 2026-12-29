@@ -121,12 +121,20 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
         <figcaption>
           <span class="pour__stars" role="img" data-latte-served-stars></span>
           <span data-latte-served-note></span>
+          <small data-feedback hidden></small>
         </figcaption>
         <div class="scenes" role="group" aria-label="Photo setting">
           <button type="button" class="tab" data-scene="desk">Desk</button>
           <button type="button" class="tab" data-scene="night">Night</button>
           <button type="button" class="tab" data-scene="classic">Table</button>
           <button type="button" class="tab" data-scene="portrait">Tom’s</button>
+          <button type="button" class="tab" data-scene="mine" title="Choose a photo from your device">Mine</button>
+        </div>
+        <input hidden data-backdrop type="file" accept="image/*" />
+        <div data-studio hidden>
+          <span data-tip>Tap to place your cup. Your photo stays on this device.</span>
+          <label>Size <input type="range" min="25" max="100" value="65" data-scale /></label>
+          <button type="button" class="tab" data-replace>Change photo</button>
         </div>
         <div class="pour__served-row">
           <button type="button" class="tab" data-latte-served-keep>Keep tweaking</button>
@@ -159,6 +167,11 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
       <button type="button" class="btn" data-camera>Photo mode</button>
       <button type="button" class="btn pour__demo" data-latte-demo data-latte-pour>Show me</button>
       <button type="button" class="tab" data-replay disabled>Replay mine</button>
+      <div class="practice" data-practice hidden>
+        <label for="latte-step">Watch the setup, then take over</label>
+        <select id="latte-step" aria-label="Choose a step to practice"></select>
+        <button type="button" class="tab" data-start-step>Practice</button>
+      </div>
     </div>
 
     <div class="pour__shelf" role="group" aria-labelledby="pour-shelf">
@@ -528,4 +541,14 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     .pour__order svg { width: 4.6rem; }
     .pour__tools .tab { min-height: 2.75rem; }
   }
+  [data-feedback] { font: 600 .9rem var(--font-sign); }
+  .practice:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .4rem; }
+  .practice label { grid-column: 1 / -1; font: 600 .95rem var(--font-sign); text-align: center; }
+  .practice select { width: 100%; min-height: 2.8rem; padding-inline: .55rem; font: 600 1rem var(--font-sign); background: #fff7e6; color: #402819; border: 2px solid #745237; border-radius: .65rem; }
+  .practice button { min-height: 2.8rem; padding-inline: .7rem; }
+  [data-studio]:not([hidden]) { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-bottom: .55rem; gap: .35rem; font: 600 .9rem var(--font-sign); }
+  [data-tip] { grid-column: 1 / -1; }
+  [data-studio] label { display: flex; gap: .35rem; align-items: center; min-width: 0; }
+  [data-scale] { min-width: 0; width: 100%; accent-color: #84441a; }
+  .pour__served .scenes .tab { padding-inline: .1rem; font-size: clamp(.76rem,3vw,.94rem); }
 </style>

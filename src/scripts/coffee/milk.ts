@@ -297,6 +297,31 @@ function makeFixed(): Fixed {
       }
     }
   }
+  // Microbubbles collect at the wall in little groups. Bake a dark cavity
+  // and a window reflection into the advected texture once per page.
+  for (let k = 0; k < 174; k++) {
+    const angle = hash01(k, 574) * 2 * Math.PI;
+    const distance = half - 3 - 42 * hash01(k, 814) ** 3;
+    for (let n = 0; n < 3; n++) {
+      const cx = half + distance * Math.cos(angle) + (hash01(k, 40 + n) - 0.5) * 8;
+      const cy = half + distance * Math.sin(angle) + (hash01(k, 90 + n) - 0.5) * 8;
+      const radius = 0.65 + (n ? 0.58 : 1.5) * hash01(k, 65 + n) ** 2;
+      for (let y = Math.max(0, Math.floor(cy - 3)); y <= Math.min(W - 1, cy + 3); y++) {
+        for (let x = Math.max(lo[y], Math.floor(cx - 3)); x < Math.min(hi[y], cx + 3); x++) {
+          const dx = (x - cx) / radius;
+          const dy = (y - cy) / radius;
+          const mask = clamp(1.35 - Math.hypot(dx, dy), 0, 1);
+          if (!mask) continue;
+          const glint = Math.max(0, 1 - (dx + 0.37) ** 2 - (dy + 0.42) ** 2);
+          const change = mask * (152 * glint ** 4 - 47 + 28 * (dx + dy));
+          const offset = (y * W + x) * 3;
+          crema[offset] += change;
+          crema[offset + 1] += change * 0.86;
+          crema[offset + 2] += change * 0.72;
+        }
+      }
+    }
+  }
   return { lo, hi, colAt, colPart, crema, rim, grain };
 }
 
@@ -311,6 +336,9 @@ export function createCup(): Cup {
   const v0 = new Float32Array(v.length);
   const pressure = new Float32Array(N * N);
   const source = new Float32Array(N * N);
+  // A plunging jet pulls crema down at the impact point and returns mixed
+  // coffee further out. The dimple still follows the jet, not the return.
+  const impactLoad = new Float32Array(N * N);
   const cu = new Float32Array(N * N);
   const cv = new Float32Array(N * N);
   const rowU = new Float32Array(N);
@@ -709,6 +737,40 @@ export function createCup(): Cup {
       for (let k = 0; k < wet; k++) {
         const q = cells[k];
         source[q] = (source[q] / total) * each - each / wet;
+      }
+    }
+
+    impactLoad.set(source);
+    if (plunge > 0 && total > 0) {
+      // A zero-net-volume exchange. Normalize the return independently so
+      // hitting the cup wall cannot inject extra volume into the simulation.
+      const reach = SOURCE * (1.55 + 0.9 * plunge);
+      const inv = 1 / (reach * reach);
+      const left = cellAt(Math.min(x0, x1) - reach);
+      const right = cellAt(Math.max(x0, x1) + reach);
+      const top = cellAt(Math.min(y0, y1) - reach);
+      const bottom = cellAt(Math.max(y0, y1) + reach);
+      let returned = 0;
+      for (let j = top; j <= bottom; j++) {
+        for (let i = left; i <= right; i++) {
+          if (!fluid[j * N + i]) continue;
+          const t = near((i + 0.5) * h, (j + 0.5) * h, x0, y0, x1, y1) * inv;
+          if (t < 1) returned += t * (1 - t) ** 2;
+        }
+      }
+      if (returned > 0) {
+        const exchange = FLOW * rate * plunge * plunge * 0.31 / (h * h);
+        for (let j = top; j <= bottom; j++) {
+          for (let i = left; i <= right; i++) {
+            const q = j * N + i;
+            if (!fluid[q]) continue;
+            const d2 = near((i + 0.5) * h, (j + 0.5) * h, x0, y0, x1, y1);
+            const t = d2 * inv;
+            if (t >= 1) continue;
+            const down = d2 < r2 ? (1 - d2 / r2) ** 2 / total : 0;
+            source[q] += exchange * (t * (1 - t) ** 2 / returned - down);
+          }
+        }
       }
     }
 
@@ -1213,7 +1275,7 @@ export function createCup(): Cup {
   /** Critically-damped viscous capillary meniscus / impact dimple solver.
    * Overdamped viscosity and gentle spatial smoothing prevent pond-water
    * dispersion rings while keeping a living dimple under the stream. */
-  function ripple() {
+  function ripple(pouring = false) {
     const impact = 0.0018 + 0.009 * plunge;
     for (let k = 0; k < wet; k++) {
       const q = cells[k];
@@ -1226,7 +1288,7 @@ export function createCup(): Cup {
         0.6 * (smoothZ - previous[q]) +
         0.18 * curve -
         0.055 * smoothZ -
-        Math.min(0.18, Math.max(0, source[q]) * impact);
+        (pouring ? Math.min(0.18, Math.max(0, impactLoad[q]) * impact) : 0);
       previous[q] = next < -0.25 ? -0.25 : next > 0 ? 0 : next;
     }
     const tmp = wave;
@@ -1301,7 +1363,7 @@ export function createCup(): Cup {
       speed = 0;
       return;
     }
-    ripple();
+    ripple(pouring);
     advectPicture();
     if (inkTiles) carryInk();
     if (pouring) deposit(x0, y0);

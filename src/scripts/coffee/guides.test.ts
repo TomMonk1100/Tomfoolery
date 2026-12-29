@@ -84,3 +84,23 @@ describe('guides', () => {
     expect(DEMOS.tulip.filter((m) => m.kind === 'aim')).toHaveLength(4);
   });
 });
+
+import { practiceSteps, correction } from './guides';
+
+it('hands off at each actual lesson boundary, including the connected rosetta', () => {
+  for (const order of Object.keys(STEPS) as Order[]) {
+    const lessons = practiceSteps(order);
+    expect(lessons).toHaveLength(STEPS[order].length);
+    for (const {index,label} of lessons) {
+      expect(label).toBeTruthy();
+      expect(DEMOS[order][index].kind).toBe('aim');
+    }
+  }
+  expect(practiceSteps('rosetta')[1].index).toBe(3);
+});
+it('distinguishes misplaced pours, high pours and short holds', () => {
+  const g = startGuide('heart');
+  expect(correction(g,'pour',10,.2,.42)).toContain('right');
+  expect(correction(g,'pour',75,.5,.42)).toContain('sinking');
+  expect(correction({...g,poured:.2},'pour',10,.5,.42)).toContain('ring fills');
+});

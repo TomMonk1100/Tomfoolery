@@ -24,12 +24,21 @@ export interface Verdict {
   stars: 1 | 2 | 3;
   kind: Kind;
   quip: string;
+  feedback?: string;
 }
 
 /** What can be measured of a drawing. */
 export interface Features {
   /** Share of the cup that is milk. */
   milk: number;
+  /** Signed distance of the milk centroid from the cup centre in cup widths. */
+  offset: readonly [number, number];
+  /** How much milk has a matching amount on the other side of its row. */
+  balance: number;
+  /** Width divided by height after removing the tilt. */
+  aspect: number;
+  /** Share of milk in pools large enough to be intentional strokes. */
+  coherent: number;
   /** Share of the milk that is in the largest piece. */
   main: number;
   /** Depth of the dip in the top edge, as a share of the height. */
@@ -61,6 +70,8 @@ function milkMask(data: Uint8ClampedArray, size: number) {
   const half = size / 2;
   let milk = 0;
   let inside = 0;
+  let sumX = 0;
+  let sumY = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       if (Math.hypot(x + 0.5 - half, y + 0.5 - half) > half * 0.97) continue;
@@ -69,10 +80,13 @@ function milkMask(data: Uint8ClampedArray, size: number) {
       if (data[o] * 0.3 + data[o + 1] * 0.59 + data[o + 2] * 0.11 > MILK) {
         mask[y * size + x] = 1;
         milk++;
+        sumX += x + 0.5 - half;
+        sumY += y + 0.5 - half;
       }
     }
   }
-  return { mask, share: milk / inside, count: milk };
+  const scale = size * Math.max(milk, 1);
+  return { mask, share: milk / inside, count: milk, offset: [sumX / scale, sumY / scale] as const };
 }
 
 /** Keep the two smaller pools above the face distinct from the face itself. */
@@ -82,6 +96,7 @@ function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
   const angles: number[] = [];
   let centre = false;
   let best = 0;
+  let coherent = 0;
   let left = false;
   let right = false;
   for (let start = 0; start < mask.length; start++) {
@@ -106,6 +121,7 @@ function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
       }
     }
     best = Math.max(best, count);
+    if (count >= total * 0.005) coherent += count;
     if (count < total * 0.02) continue;
     const dx = sumX / count - axis.x;
     const dy = sumY / count - axis.y;
@@ -123,7 +139,7 @@ function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
   angles.sort((a, b) => a - b);
   const petals = angles.length >= 5 && main < 0.36 && angles.every((a, i) =>
     (angles[i + 1] ?? angles[0] + Math.PI * 2) - a < 2.1);
-  return { main, ears: main > 0.5 && left && right, petals, centre };
+  return { main, coherent: coherent / total, ears: main > 0.5 && left && right, petals, centre };
 }
 
 /**
@@ -252,8 +268,8 @@ function upright(mask: Uint8Array, size: number, axis: Axis) {
 }
 
 export function measure(data: Uint8ClampedArray, size: number, withInk?: Uint8ClampedArray): Features {
-  const { mask, share, count } = milkMask(data, size);
-  const none: Features = { milk: share, main: 0, dip: 0, point: 1, bands: 0, lines: 0, stem: 0, detail: 0, ears: false, petals: false, centre: false };
+  const { mask, share, count, offset } = milkMask(data, size);
+  const none: Features = { milk: share, offset, coherent: 0, aspect: 0, balance: 0, main: 0, dip: 0, point: 1, bands: 0, lines: 0, stem: 0, detail: 0, ears: false, petals: false, centre: false };
   if (share < 0.01) return none;
 
   let edge = 0;
@@ -323,7 +339,21 @@ export function measure(data: Uint8ClampedArray, size: number, withInk?: Uint8Cl
     return a <= half ? b - a : 0;
   };
   let widest = 1;
-  for (let row = 0; row < tall; row++) widest = Math.max(widest, span(row));
+  // Compare row masses instead of exact mirrored pixels. In a rosetta the
+  // opposite leaves are staggered, even when the hand is perfectly steady.
+  let matched = 0;
+  let total = 0;
+  for (let row = 0; row < tall; row++) {
+    widest = Math.max(widest, span(row));
+    let left = 0;
+    let right = 0;
+    for (let u = 1; u <= half; u++) {
+      left += at(-u, row);
+      right += at(u, row);
+    }
+    matched += 2 * Math.min(left, right);
+    total += left + right;
+  }
   const point = span(Math.floor(tall * 0.92)) / widest;
 
   const near = Math.max(4, Math.round(half * 0.08));
@@ -350,6 +380,9 @@ export function measure(data: Uint8ClampedArray, size: number, withInk?: Uint8Cl
   return {
     milk: share,
     ...pieces(mask, size, count, axis),
+    offset,
+    aspect: widest / tall,
+    balance: matched / Math.max(1, total),
     face: withInk ? faceMarks(mask, size, axis, data, withInk) : undefined,
     dip,
     point,
@@ -415,7 +448,17 @@ const DREW = 'You drew on it. Now nobody can drink it.';
 export function score(data: Uint8ClampedArray, size: number, order: Order, ink = 0, withInk?: Uint8ClampedArray): Verdict {
   const f = measure(data, size, withInk);
   const drawn = ink > DRAWN;
-  const say = (stars: 1 | 2 | 3, kind: Kind, quip: string): Verdict => ({ stars, kind, quip });
+  const [x,y] = f.offset;
+  const distance = Math.hypot(x,y);
+  const direction = Math.abs(x) >= Math.abs(y) ? x > 0 ? 'left' : 'right' : y > 0 ? 'up' : 'down';
+  const say = (stars: 1 | 2 | 3, kind: Kind, quip: string): Verdict => {
+    if (f.milk < .045 || f.milk > .72) return {stars,kind,quip};
+    const coverage = Math.round(f.milk * 100) + '% foam';
+    const advice = distance > .105 ? `Shift the pour ${direction} a little.`
+      : order !== 'free' && order !== 'flower' && f.balance < .72 ? 'Keep the left and right strokes even.'
+      : 'Centered in the cup.';
+    return {stars,kind,quip,feedback: coverage + ' · ' + advice};
+  };
 
   if (drawn && order === 'free') return say(3, 'nailed', DREW);
 
@@ -423,15 +466,20 @@ export function score(data: Uint8ClampedArray, size: number, order: Order, ink =
   if (f.milk < 0.045) return say(1, 'barely', 'A whisper of milk. Hold a bit longer.');
   if (f.milk > 0.72) return say(1, 'flood', 'That is mostly a glass of milk.');
 
+  // Fine flecks can generate many edges without forming any connected strokes.
+  if (f.coherent < .55) return say(1, 'wild', 'Hold lower and let the foam join up.');
   const made = seen(f);
+  if (distance > .21 && (made === order || order === 'free')) {
+    return say(2, 'close', 'Leave a little more crema around the edge.');
+  }
   if (order === 'free') {
-    if (made || (f.milk > 0.08 && f.milk < 0.65 && f.detail > 1.5)) return say(3, 'nailed', NAILED.free);
+    if (made || (f.milk > 0.08 && f.milk < 0.65 && f.detail > 1.5 && f.coherent > .85 && f.balance > .42)) return say(3, 'nailed', NAILED.free);
     return say(2, 'close', 'Tidy. Try a cut or some etching.');
   }
   if (made === order) return say(3, 'nailed', drawn && order !== 'bear' ? DREW : NAILED[order]);
   if (made) return say(2, 'other', `Ordered a ${order}, got a ${made}. Still drinking it.`);
 
   const marks = MARKS[order](f);
-  if (!marks.some(Boolean)) return say(1, 'wild', 'Abstract. The barista stands by it.');
+  if (!marks.some(Boolean)) return say(1, 'wild', NEXT[order][0]);
   return say(2, 'close', NEXT[order][marks.indexOf(false)]);
 }

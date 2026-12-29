@@ -323,6 +323,21 @@ describe('toothpick crema', () => {
 });
 
 describe('pitcher controls', () => {
+  it('entrains crema beneath a raised jet with return flow outside, while a low pour spreads', () => {
+    const radial = (height: number) => {
+      const cup = createCup();
+      cup.setPitcher(0.6, height);
+      hold(cup, 0.5, 0.5, 0.28);
+      const { coarse, cu } = cup.surface();
+      const center = (coarse / 2 - 1) * coarse + coarse / 2;
+      return (offset: number) => (cu[center + offset] - cu[center - 1 - offset]) / 2;
+    };
+    const high = radial(1);
+    expect(high(2)).toBeLessThan(-0.02);
+    expect(high(9)).toBeGreaterThan(0.01);
+    expect(radial(0.1)(2)).toBeGreaterThan(0.1);
+  });
+
   it('keeps the lesson calibration and varies surface area with the flow', () => {
     const cup = createCup();
     const pour = (flow: number) => {
