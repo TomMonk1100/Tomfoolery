@@ -34,3 +34,23 @@ it('recreates the solver state including pitcher changes, etching and drawing', 
   cup.reset();
   expect(tape.head()).toBeNull();
 });
+
+it('scrubs both ways across simultaneous strokes and branches precisely', () => {
+  const tape = record(createCup());
+  tape.cup.press(0.5,0.5);
+  tape.cup.pourTo(0.5,0.5,0.22);
+  const pivot = tape.head();
+  const expected = tape.cup.snapshot();
+  tape.cup.setPitcher(0.9,0.8);
+  tape.cup.pourTo(0.5,0.6,0.18);
+  const film = playback(tape.head()!, createCup());
+  while (!film.seek(1)) {}
+  while (!film.seek(0.5)) {}
+  expect(film.current()).toBe(pivot);
+  const actual = film.target.snapshot();
+  expect(actual.fields.every((a,i) => a.every((v,k) => v === expected.fields[i][k]))).toBe(true);
+  expect(film.seek(0)).toBe(true);
+  expect(film.current()).toBeNull();
+  expect(film.advance(1)).toBe(false);
+  expect(film.current()).toBe(tape.head());
+});

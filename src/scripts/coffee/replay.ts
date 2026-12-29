@@ -62,11 +62,31 @@ export function record(raw: Cup) {
 export function playback(head: Trace, target: Cup) {
   const future: Trace[] = [];
   for (let node: Trace | null = head; node; node = node.prev) future.push(node);
+  const steps = future.slice().reverse();
   let t = 0;
   let current: Trace | null = null;
   return {
     target,
     current: (): Trace | null => current,
+    // Only rewind once per backwards jump. Bound work per frame for long pours.
+    seek(fraction: number) {
+      const next = Math.round(Math.min(1, Math.max(0, fraction)) * steps.length);
+      if (next < (current?.count ?? 0)) {
+        target.reset();
+        target.setPitcher(0.6, 0);
+        current = null;
+        future.length = 0;
+        for (let i = steps.length - 1; i >= 0; i--) future.push(steps[i]);
+      }
+      const deadline = performance.now() + 10;
+      while ((current?.count ?? 0) < next) {
+        current = future.pop()!;
+        current.run(target);
+        if (performance.now() >= deadline) break;
+      }
+      t = current?.time ?? 0;
+      return (current?.count ?? 0) === next;
+    },
     advance(dt: number) {
       t += dt;
       let count = 0;

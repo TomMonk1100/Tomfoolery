@@ -82,7 +82,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
       <div class="pour__film" data-film hidden>
         <button type="button" class="tab" data-pause>Pause</button>
         <button type="button" class="tab" data-speed title="Change replay speed">0.5×</button>
-        <progress max="1" value="0" aria-label="Replay progress"></progress>
+        <input type="range" min="0" max="1" step="any" value="0" aria-label="Rewind or advance the pour" />
         <button type="button" class="tab" data-take>Pour from here</button>
         <button type="button" class="tab" data-stop>Back</button>
       </div>
@@ -126,7 +126,9 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
         <div class="pour__served-row">
           <button type="button" class="tab" data-latte-served-keep>Keep tweaking</button>
           <button type="button" class="tab" data-latte-served-close>Pour another</button>
-          <a class="tab" data-latte-served-save download="tomfoolery-latte.png" href="#">Save the photo</a>
+          <button type="button" class="tab" data-loop disabled>Make a loop</button>
+          <a class="tab" data-loop-save hidden>Save loop</a>
+          <a class="tab" data-latte-served-save download="tomfoolery-latte.png" href="#">Save photo</a>
         </div>
       </figure>
     </dialog>
@@ -260,7 +262,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   [data-glaze="jade"]::before { background: #669c8b !important; }
   .pour__glazes button[aria-pressed="true"]::before { outline: 3px solid var(--color-ink); outline-offset: 3px; }
   .pour__film:not([hidden]) { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; }
-  .pour__film progress { flex: 1 1 4rem; width: 5rem; accent-color: var(--color-accent-ink); }
+  .pour__film input { flex: 1 0 100%; order: -1; width: 100%; height: 2.75rem; cursor: ew-resize; accent-color: var(--color-accent-ink); }
   .pour__tools:has(.pour__film:not([hidden])) > :is(.pour__switch, .pour__row) { display: none; }
   .pour__browse, .pour__trace { grid-column: 1 / -1; justify-content: center; }
   .pour__trace:not([hidden]) { display: flex; align-items: center; gap: .7rem; font-weight: 700; }
@@ -427,7 +429,9 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   .pour__served figcaption { display: grid; gap: 0.15rem; }
   .pour__served-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; padding-bottom: 0.9rem; }
   .pour__served .tab { justify-content: center; min-height: 2.75rem; padding-inline: 0.5em; color: #2B2013; background: #FFF7E6; box-shadow: inset 0 0 0 2px rgba(43, 32, 19, 0.45); }
-  .pour__served a.tab { grid-column: 1 / -1; }
+  .pour__served .tab[hidden] { display: none; }
+  .pour__served .tab { min-width: 0; font-size: clamp(.82rem,3vw,1rem); }
+  .pour__served-row { padding-bottom: 0; }
 
   .pour__stars { display: flex; justify-content: center; gap: 0.2rem; font-size: 1.9rem; line-height: 1; color: #B77905; }
   .pour__stars :global(b) { font-weight: 400; opacity: 0.55; }

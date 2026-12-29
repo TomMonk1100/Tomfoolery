@@ -7,6 +7,13 @@ export function portrait(coffee: HTMLCanvasElement, desk: HTMLImageElement) {
   g.imageSmoothingQuality = 'high';
   g.scale(3,3);
   g.drawImage(desk,0,0,360,480);
+  g.resetTransform();
+  paintPortrait(g,coffee);
+  return canvas;
+}
+
+export function paintPortrait(g: CanvasRenderingContext2D, coffee: HTMLCanvasElement) {
+  g.scale(3,3);
   g.translate(166.5,341);
   g.rotate(-0.055);
   g.scale(130,112);
@@ -20,5 +27,4 @@ export function portrait(coffee: HTMLCanvasElement, desk: HTMLImageElement) {
   light.addColorStop(1,'#50220f77');
   g.fillStyle = light;
   g.fillRect(-1,-1,2,2);
-  return canvas;
 }

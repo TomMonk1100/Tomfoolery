@@ -137,7 +137,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const replayBtn = one<HTMLButtonElement>('[data-replay]')!;
   const film = one<HTMLElement>('[data-film]')!;
   const pauseBtn = one<HTMLButtonElement>('[data-pause]')!;
-  const progressEl = film.querySelector('progress')!;
+  const progressEl = film.querySelector('input')!;
   let glaze: Glaze = 'ivory';
   drawTable(china, glaze, false);
   drawFinish(finish);
@@ -187,6 +187,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let introduced = false;
   let introTimer = 0;
   let photo = '';
+  let loopURL = '';
+  let seekTo: number | null = null;
   /** Where the arrow's dot sits, found above the milk when the step arrives. */
   let dotAt: number | null = null;
   /** The jug lifting away from where it last poured. */
@@ -212,7 +214,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const status = () => {
-    if (replay) setStatus('Half speed. Pause anywhere to try a different ending.');
+    if (replay) setStatus('Slide through your pour. Pick a moment to try a new ending.');
     else if (demo) setStatus(caption());
     else if (tool === 'cocoa' && currentStep(guide)?.kind !== 'cocoa' && !finished(guide)) setStatus('Draw with cocoa on the white foam. Flow sets the line width.');
     else if (tool === 'etch') setStatus('Drag the needle through the edge of the foam to curl it.');
@@ -276,6 +278,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   const clearServed = () => {
     serving++;
+    if (loopURL) URL.revokeObjectURL(loopURL);
+    loopURL = '';
     counter?.stop();
     counter = null;
     if (served?.open) served.close();
@@ -1020,9 +1024,14 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     const before = guide.order === order ? guide.step : -1;
 
     if (replay) {
-      if (!paused) {
+      if (seekTo !== null) {
+        const done = replay.seek(seekTo);
+        dirty = true;
+        if (!done) { wake(); return; }
+        seekTo = null;
+      } else if (!paused) {
         const more = replay.advance(dt * replaySpeed);
-        progressEl.value = (replay.current()?.time ?? 0) / Math.max(0.001, tape.head()!.time);
+        progressEl.valueAsNumber = (replay.current()?.count ?? 0) / tape.head()!.count;
         dirty = true;
         if (!more) stopReplay();
       }
@@ -1106,6 +1115,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   function stopReplay() {
     if (!replay) return;
     replay = null;
+    seekTo = null;
     lastTs = 0;
     // The targets alternate on the same display, so force a complete repaint.
     redraw();
@@ -1119,11 +1129,18 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     hover = null;
     paused = false;
     pauseBtn.textContent = 'Pause';
-    progressEl.value = 0;
+    progressEl.valueAsNumber = 0;
     replay = playback(head, createCup());
     lastTs = 0;
     redraw();
     pauseBtn.focus({ preventScroll: true });
+  });
+  on(progressEl, 'input', () => {
+    if (!replay) return;
+    seekTo = progressEl.valueAsNumber;
+    paused = true;
+    pauseBtn.textContent = 'Resume';
+    wake();
   });
   let replaySpeed = 0.5;
   const speedBtn = one<HTMLButtonElement>('[data-speed]')!;
@@ -1142,7 +1159,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     replayBtn.focus({ preventScroll: true });
   });
   on(one('[data-take]'), 'click', () => {
-    if (!replay) return;
+    if (!replay || seekTo !== null) return;
     if (kept) remember(kept);
     kept = null;
     remember(entry());
@@ -1324,10 +1341,20 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       }
       playChime();
     }
+    const make = served.querySelector<HTMLButtonElement>('[data-loop]')!;
+    const download = served.querySelector<HTMLAnchorElement>('[data-loop-save]')!;
+    const head = replay ? replay.current() : tape.head();
     const buttons = Array.from(served.querySelectorAll<HTMLButtonElement>('[data-scene]'));
     let version = 0;
     const render = async () => {
       const id = ++version;
+      if (loopURL) URL.revokeObjectURL(loopURL);
+      loopURL = '';
+      make.hidden = false;
+      make.disabled = true;
+      make.textContent = 'Make a loop';
+      download.hidden = true;
+      download.removeAttribute('href');
       const stale = () => destroyed || mine !== serving || id !== version;
       choose(buttons, buttons.find(b => b.dataset.scene === scene)!);
       note.textContent = verdict?.quip ?? 'Choose a setting for your latte.';
@@ -1355,6 +1382,32 @@ export function mountLattePourToy(root: HTMLElement): () => void {
         img.alt = 'Your latte · ' + buttons.find(b => b.dataset.scene === scene)?.textContent;
         img.style.opacity = '1';
         save.href = photo;
+        make.disabled = !head || head.count >= 24000;
+        make.onclick = async () => {
+          if (!head || stale()) return;
+          make.disabled = true;
+          make.textContent = 'Starting…';
+          try {
+            const { makeLoop } = await import('./loop');
+            if (stale()) return;
+            const clip = await makeLoop(head,frame,scene,stale,pct => {
+              make.textContent = 'Making ' + pct + '%';
+            });
+            if (!clip || stale()) return;
+            loopURL = URL.createObjectURL(clip);
+            img.src = download.href = loopURL;
+            download.download = `tomfoolery-${order}-${scene}.webp`;
+            download.hidden = false;
+            make.hidden = true;
+            note.textContent = 'Loop ready. Save the animation or the still photo.';
+            download.focus({ preventScroll: true });
+          } catch {
+            if (stale()) return;
+            note.textContent = 'Could not encode animated WebP here. You can still save the photo.';
+            make.textContent = 'Try again';
+            make.disabled = false;
+          }
+        };
         save.download = `tomfoolery-latte-${order}-${scene}.png`;
       }, 'image/png');
     };
