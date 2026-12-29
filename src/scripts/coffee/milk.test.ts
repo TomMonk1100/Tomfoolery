@@ -407,3 +407,128 @@ describe('moving surface', () => {
     expect(cup.coverage()).toBe(0);
   });
 });
+
+describe('smooth meniscus, swirl, dimple and surface bridge', () => {
+  it('keeps a monotonic radial luminance profile with no periodic ripple oscillations in a heart pool', () => {
+    const cup = createCup();
+    hold(cup, 0.5, 0.5, 1.4);
+    const checkRadial = (img: Uint8ClampedArray) => {
+      const cy = CUP_PX >> 1;
+      const cx = CUP_PX >> 1;
+      const lums: number[] = [];
+      for (let x = cx; x < CUP_PX; x++) {
+        if (cup.foamAt((x + 0.5) / CUP_PX, 0.5) < 0.6) break;
+        const o = (cy * CUP_PX + x) * 4;
+        lums.push(0.3 * img[o] + 0.59 * img[o + 1] + 0.11 * img[o + 2]);
+      }
+      expect(lums.length).toBeGreaterThan(40);
+      let maxOscillation = 0;
+      for (let i = 1; i < lums.length - 1; i++) {
+        const d1 = lums[i] - lums[i - 1];
+        const d2 = lums[i + 1] - lums[i];
+        if (d1 * d2 < 0) maxOscillation = Math.max(maxOscillation, Math.min(Math.abs(d1), Math.abs(d2)));
+      }
+      expect(maxOscillation).toBeLessThanOrEqual(2);
+      expect(lums[0]).toBeGreaterThanOrEqual(lums[lums.length - 1]);
+    };
+    checkRadial(picture(cup));
+    while (cup.settle(0.25));
+    checkRadial(picture(cup));
+  });
+
+  it('induces tangential flow on swirl(), settles cleanly and reproduces across snapshot/restore', () => {
+    const cup = createCup();
+    hold(cup, 0.5, 0.38, 0.6);
+    while (cup.settle(0.25));
+    expect(cup.flowing()).toBe(false);
+
+    cup.swirl(1);
+    expect(cup.flowing()).toBe(true);
+    const surf = cup.surface();
+    let maxTangential = 0;
+    for (let j = 0; j < surf.coarse; j++) {
+      for (let i = 0; i < surf.coarse; i++) {
+        maxTangential = Math.max(maxTangential, Math.hypot(surf.cu[j * surf.coarse + i], surf.cv[j * surf.coarse + i]));
+      }
+    }
+    expect(maxTangential).toBeGreaterThan(0.1);
+
+    const saved = cup.snapshot();
+    while (cup.settle(0.25));
+    expect(cup.flowing()).toBe(false);
+    const settled = picture(cup);
+
+    cup.restore(saved);
+    expect(cup.flowing()).toBe(true);
+    while (cup.settle(0.25));
+    expect(same(picture(cup), settled)).toBe(true);
+  });
+
+  it('exposes valid zero-copy typed arrays via surface() and increments version on mutations', () => {
+    const cup = createCup();
+    const s0 = cup.surface();
+    expect(s0.size).toBe(CUP_PX);
+    expect(s0.coarse).toBe(96);
+    expect(s0.a).toBeInstanceOf(Float32Array);
+    expect(s0.a.length).toBe(CUP_PX * CUP_PX);
+    expect(s0.b.length).toBe(CUP_PX * CUP_PX);
+    expect(s0.c.length).toBe(CUP_PX * CUP_PX);
+    expect(s0.ink.length).toBe(CUP_PX * CUP_PX);
+    expect(s0.ox.length).toBe(96 * 96);
+    expect(s0.oy.length).toBe(96 * 96);
+    expect(s0.blend.length).toBe(96 * 96);
+    expect(s0.veil.length).toBe(96 * 96);
+    expect(s0.wave.length).toBe(96 * 96);
+    expect(s0.cu.length).toBe(96 * 96);
+    expect(s0.cv.length).toBe(96 * 96);
+
+    let prev = s0.version;
+    cup.press(0.5, 0.5);
+    expect(cup.surface().version).toBeGreaterThan(prev);
+    prev = cup.surface().version;
+
+    cup.pourTo(0.5, 0.5, 0.05);
+    expect(cup.surface().version).toBeGreaterThan(prev);
+    prev = cup.surface().version;
+
+    cup.etchTo(0.45, 0.5, 0.55, 0.5);
+    expect(cup.surface().version).toBeGreaterThan(prev);
+    prev = cup.surface().version;
+
+    cup.inkTo(0.48, 0.5, 0.52, 0.5, 0.01, 0.01, 1);
+    expect(cup.surface().version).toBeGreaterThan(prev);
+    prev = cup.surface().version;
+
+    const snap = cup.snapshot();
+    cup.dimple(0.5, 0.5, 1);
+    expect(cup.surface().version).toBeGreaterThan(prev);
+    prev = cup.surface().version;
+
+    cup.swirl(-1);
+    expect(cup.surface().version).toBeGreaterThan(prev);
+    prev = cup.surface().version;
+
+    cup.restore(snap);
+    expect(cup.surface().version).toBeGreaterThan(prev);
+    prev = cup.surface().version;
+
+    cup.reset();
+    expect(cup.surface().version).toBeGreaterThan(prev);
+  });
+
+  it('perturbs wave on dimple() and settles cleanly back to 0', () => {
+    const cup = createCup();
+    cup.dimple(0.5, 0.5, 1);
+    expect(cup.flowing()).toBe(true);
+    let minWave = 0;
+    for (const v of cup.surface().wave) if (v < minWave) minWave = v;
+    expect(minWave).toBeLessThan(-0.02);
+
+    while (cup.settle(0.1));
+    expect(cup.flowing()).toBe(false);
+    let maxWave = 0;
+    for (const v of cup.surface().wave) maxWave = Math.max(maxWave, Math.abs(v));
+    expect(maxWave).toBe(0);
+  });
+});
+

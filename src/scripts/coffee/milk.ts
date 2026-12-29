@@ -90,12 +90,12 @@ const HAIR_TAPER = 0.0016;
 const ETCH: Tool = { wide: 0.03, long: 0.028, grip: 0.9, hair: 0 };
 const TIP: Tool = { wide: 0.02, long: 0.024, grip: 0.95, hair: 0 };
 
-const MILK = [251, 245, 235];
-const GOLD = [211, 155, 86];
-const LINE = [136, 78, 34];
+const MILK = [252, 247, 238];
+const GOLD = [218, 166, 98];
+const LINE = [154, 90, 40];
 /* The toothpick's crema: dark down its middle, warmer where it thins. */
-const INK = [74, 34, 12];
-const INK_EDGE = [168, 102, 46];
+const INK = [76, 35, 13];
+const INK_EDGE = [178, 114, 54];
 /** How hard a drawn line is pulled back together as it is carried. */
 const INK_SHARPEN = 0.16;
 
@@ -109,6 +109,23 @@ export interface CupSnapshot {
 export interface InkSnapshot {
   readonly tiles: Int16Array;
   readonly values: Float32Array;
+}
+
+export interface CupSurface {
+  readonly size: number;
+  readonly coarse: number;
+  readonly a: Float32Array;
+  readonly b: Float32Array;
+  readonly c: Float32Array;
+  readonly ink: Float32Array;
+  readonly ox: Float32Array;
+  readonly oy: Float32Array;
+  readonly blend: Float32Array;
+  readonly veil: Float32Array;
+  readonly wave: Float32Array;
+  readonly cu: Float32Array;
+  readonly cv: Float32Array;
+  readonly version: number;
 }
 
 export interface Cup {
@@ -132,6 +149,12 @@ export interface Cup {
   inkRestore(s: InkSnapshot): void;
   /** Share of the cup that is drawn on. */
   inkShare(): number;
+  /** Inject a smooth tangential swirl into the cup. */
+  swirl(direction?: 1 | -1): void;
+  /** Add a tiny smooth capillary dimple at (x, y). */
+  dimple(x: number, y: number, strength?: number): void;
+  /** Zero-copy view of the underlying simulation fields for GPU rendering. */
+  surface(): CupSurface;
   /** Whether the surface is still on the move. */
   flowing(): boolean;
   /** The hand is off: run the flow on. False once it is still. */
@@ -156,14 +179,6 @@ const smooth = (lo: number, hi: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-// Light striations from the initial flow of milk. Tabulate the changing
-// concentration so the inner paint loop is independent of the wave shape.
-const bands = Float32Array.from({ length: 1025 }, (_, i) => {
-  const t = i / 768;
-  const wave = 0.5 + 0.5 * Math.cos(28 * t + 0.95 * Math.sin(17 * t));
-  return (1 - smooth(0.02, 1.3, t)) * (3 + 24 * wave ** 4);
-});
-
 /** The flow cell a coordinate falls in. */
 const cellAt = (at: number) => clamp(Math.floor(at * N), 0, N - 1);
 
@@ -182,67 +197,28 @@ interface Fixed {
 }
 let fixed: Fixed | null = null;
 
-/** A tile of lattice values shared by every octave of the crema texture.
- * Building it once avoids millions of trigonometric calls on first paint. */
-function makeNoise() {
-  const values = Float32Array.from({ length: 256 * 256 }, (_, k) => {
-    const x = (k & 255) - 128;
-    const y = (k >> 8) - 128;
-    const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
-    return n - Math.floor(n);
-  });
-  return (x: number, y: number) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    const fx = smooth(0, 1, x - xi);
-    const fy = smooth(0, 1, y - yi);
-    const x0 = (xi + 128) & 255;
-    const x1 = (xi + 129) & 255;
-    const y0 = ((yi + 128) & 255) << 8;
-    const y1 = ((yi + 129) & 255) << 8;
-    const top = values[y0 + x0] + (values[y0 + x1] - values[y0 + x0]) * fx;
-    const low = values[y1 + x0] + (values[y1 + x1] - values[y1 + x0]) * fx;
-    return top + (low - top) * fy;
-  };
-}
-
-/**
- * Tiny bubbles in the crema, each lit from the upper left, thickest round the
- * edge. None is bright enough to pass for milk.
- */
-function bubbles(crema: Uint8ClampedArray) {
-  let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let k = 0; k < 620; k++) {
-    const ang = random() * Math.PI * 2;
-    // Every third one anywhere, the rest gathered against the wall.
-    const far = k % 3 ? 0.97 - random() ** 2 * 0.2 : Math.sqrt(random()) * 0.9;
-    const cx = (0.5 + Math.cos(ang) * far * 0.5) * W;
-    const cy = (0.5 + Math.sin(ang) * far * 0.5) * W;
-    const big = 0.9 + random() ** 3 * 2.4;
-    for (let y = Math.floor(cy - big - 1); y <= cy + big + 1; y++) {
-      for (let x = Math.floor(cx - big - 1); x <= cx + big + 1; x++) {
-        const d = Math.hypot(x - cx, y - cy) / big;
-        if (d > 1.25 || x < 0 || y < 0 || x >= W || y >= W) continue;
-        const toLight = (cx - x + (cy - y)) / (big * 1.4);
-        const add = d > 0.62 ? (toLight > 0.2 ? -16 : 34 * (0.4 - toLight)) : d < 0.6 && toLight > 0.35 ? 42 : -5;
-        const o = (y * W + x) * 3;
-        crema[o] = Math.min(222, crema[o] + add);
-        crema[o + 1] = Math.min(160, crema[o + 1] + add * 0.82);
-        crema[o + 2] = Math.min(104, crema[o + 2] + add * 0.55);
-      }
-    }
-  }
+/** Fast deterministic lattice hash in 0..1 without trigonometry. */
+function hash01(x: number, y: number): number {
+  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) * (1 / 4294967296);
 }
 
 function makeFixed(): Fixed {
-  const noise = makeNoise();
+  const values = new Float32Array(256 * 256);
+  for (let y = 0; y < 256; y++) {
+    const off = y << 8;
+    for (let x = 0; x < 256; x++) {
+      values[off + x] = hash01(x - 128, y - 128);
+    }
+  }
   const lo = new Int16Array(W);
   const hi = new Int16Array(W);
   const crema = new Uint8ClampedArray(AREA * 3);
   const rim = new Float32Array(AREA);
   const grain = new Int8Array(AREA);
   const half = W / 2;
+  const invHalf = 1 / half;
   const colAt = new Uint8Array(W);
   const colPart = new Float32Array(W);
   for (let x = 0; x < W; x++) {
@@ -250,41 +226,76 @@ function makeFixed(): Fixed {
     colAt[x] = g | 0;
     colPart[x] = g - (g | 0);
   }
+  // Inline lattice lookup for positive-shifted coordinates (avoids Math.floor & closures).
+  const noise = (x: number, y: number) => {
+    const sx = x + 1024;
+    const sy = y + 1024;
+    const xi = sx | 0;
+    const yi = sy | 0;
+    const dx = sx - xi;
+    const dy = sy - yi;
+    const fx = dx * dx * (3 - 2 * dx);
+    const fy = dy * dy * (3 - 2 * dy);
+    const x0 = xi & 255;
+    const x1 = (xi + 1) & 255;
+    const y0 = (yi & 255) << 8;
+    const y1 = ((yi + 1) & 255) << 8;
+    const top = values[y0 + x0] + (values[y0 + x1] - values[y0 + x0]) * fx;
+    const low = values[y1 + x0] + (values[y1 + x1] - values[y1 + x0]) * fx;
+    return top + (low - top) * fy;
+  };
   for (let y = 0; y < W; y++) {
-    const dy = (y + 0.5 - half) / half;
-    const span = Math.sqrt(Math.max(0, 1 - dy * dy)) * half;
-    lo[y] = Math.max(0, Math.ceil(half - span - 0.5));
-    hi[y] = Math.min(W, Math.floor(half + span - 0.5) + 1);
-    for (let x = 0; x < W; x++) {
-      const dx = (x + 0.5 - half) / half;
+    const dy = (y + 0.5 - half) * invHalf;
+    const dy2 = dy * dy;
+    const span = Math.sqrt(Math.max(0, 1 - dy2)) * half;
+    const rowLo = Math.max(0, Math.ceil(half - span - 0.5));
+    const rowHi = Math.min(W, Math.floor(half + span - 0.5) + 1);
+    lo[y] = rowLo;
+    hi[y] = rowHi;
+    const xStart = Math.max(0, rowLo - 4);
+    const xEnd = Math.min(W, rowHi + 4);
+    for (let x = xStart; x < xEnd; x++) {
+      const dx = (x + 0.5 - half) * invHalf;
       const i = y * W + x;
-      const r = Math.hypot(dx, dy);
-      const ang = Math.atan2(dy, dx);
-      // Hazelnut with slow mottling, tiger flecks dragged round in a swirl and fine grain.
-      const stripe =
-        Math.sin(dx * 11 + Math.cos(dy * 9) * 1.4) * 0.5 +
-        Math.sin(dx * 7 - dy * 8 + Math.sin(ang * 3) * 0.8) * 0.5;
-      const mottle = Math.sin(dx * 23 + Math.sin(dy * 17) * 2) * Math.sin(dy * 21 + Math.sin(dx * 13) * 2);
-      // Long thin streaks: fine across the swirl, slow along it. The angle wraps cleanly.
-      const turn = ang + r * 2.6 + noise(dx * 7, dy * 7) * 0.24;
-      const tx = Math.cos(turn) * 4.5 + r * 2;
-      const ty = Math.sin(turn) * 4.5 + r * 23 + noise(dx * 6 + 8, dy * 6) * 1.3;
+      const r = Math.sqrt(dx * dx + dy2);
+      const invR = r > 1e-6 ? 1 / r : 0;
+      const ca = dx * invR;
+      const sa = dy * invR;
+      // Warm toasted hazelnut/amber with tiger-striping and silky micro-grain.
+      const stripe = (noise(dx * 3.5 + 4, dy * 3.5 + 4) - 0.5) * 1.4 + (noise(dx * 7.2 + dy * 2.1 + 19, dy * 7.2 - dx * 2.1 + 19) - 0.5) * 0.85;
+      const mottle = (noise(dx * 14 + 3, dy * 14 + 7) - 0.5) * 1.6;
+      // Long thin streaks: fine across the swirl, slow along it.
+      const swirlAng = r * 2.6 + (noise(dx * 7, dy * 7) - 0.5) * 0.48;
+      const cs = Math.cos(swirlAng);
+      const sn = Math.sin(swirlAng);
+      const tx = (ca * cs - sa * sn) * 4.5 + r * 2;
+      const ty = (sa * cs + ca * sn) * 4.5 + r * 23 + (noise(dx * 6 + 8, dy * 6) - 0.5) * 2.2;
       const tiger = noise(tx * 1.6, ty) * 0.7 + noise(tx * 4.1 + 31, ty * 2.1) * 0.3;
-      const dark = smooth(0.56, 0.76, tiger) * smooth(0.08, 0.35, r);
-      const light = smooth(0.44, 0.24, tiger);
-      const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
-      const speck = (n - Math.floor(n) - 0.5) * 11;
-      const fleck = noise(dx * 61 + 10, dy * 61) - 0.5;
-      // Tiny pocks and specular points break up the otherwise flat milk film.
-      grain[i] = speck * 0.7 + fleck * 7 + (speck < -5.25 ? -7 : speck > 5.3 ? 6 : 0);
-      const glint = -8 * dx - 12 * dy + fleck * 13 + speck;
-      crema[i * 3] = 174 + stripe * 12 + mottle * 6 - dark * 37 + light * 20 + glint;
-      crema[i * 3 + 1] = 103 + stripe * 9 + mottle * 4 - dark * 28 + light * 17 + glint * 0.9;
-      crema[i * 3 + 2] = 48 + stripe * 5 + mottle * 2 - dark * 16 + light * 13 + glint * 0.7;
-      rim[i] = clamp((r - 0.58) / 0.42, 0, 1) ** 1.5;
+      let dark = 0;
+      if (tiger > 0.55 && r > 0.08) {
+        const dt = clamp((tiger - 0.55) * (1 / 0.21), 0, 1);
+        const dr = clamp((r - 0.08) * (1 / 0.27), 0, 1);
+        dark = dt * dt * (3 - 2 * dt) * dr * dr * (3 - 2 * dr);
+      }
+      let light = 0;
+      if (tiger < 0.45) {
+        const lt = clamp((0.45 - tiger) * (1 / 0.21), 0, 1);
+        light = lt * lt * (3 - 2 * lt);
+      }
+      const speck = (hash01(x, y) - 0.5) * 3;
+      const fleck = noise(dx * 58 + 10, dy * 58) - 0.5;
+      grain[i] = speck * 0.7 + fleck * 3;
+      const glint = -5 * dx - 7 * dy + fleck * 5 + speck;
+      const o = i * 3;
+      crema[o] = 184 + stripe * 13 + mottle * 6 - dark * 42 + light * 22 + glint;
+      crema[o + 1] = 112 + stripe * 9 + mottle * 4 - dark * 32 + light * 18 + glint * 0.88;
+      crema[o + 2] = 50 + stripe * 5 + mottle * 2 - dark * 18 + light * 14 + glint * 0.65;
+      if (r > 0.58) {
+        const t = (r - 0.58) / 0.42;
+        rim[i] = t >= 1 ? 1 : t * Math.sqrt(t);
+      }
     }
   }
-  bubbles(crema);
   return { lo, hi, colAt, colPart, crema, rim, grain };
 }
 
@@ -304,14 +315,20 @@ export function createCup(): Cup {
   const rowU = new Float32Array(N);
   const rowV = new Float32Array(N);
   const fluid = new Uint8Array(N * N);
+  const vortTaper = new Float32Array(N * N);
+  const omega = new Float32Array(N * N);
+  const vortX = new Float32Array(N * N);
+  const vortY = new Float32Array(N * N);
   const openU = new Uint8Array(u.length);
   const openV = new Uint8Array(v.length);
   let wet = 0;
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
       // A ring of solid cells stays all round, so neighbours never wrap.
-      if (Math.hypot((i + 0.5) * h - 0.5, (j + 0.5) * h - 0.5) < 0.5 - h * 0.6) {
+      const r = Math.hypot((i + 0.5) * h - 0.5, (j + 0.5) * h - 0.5);
+      if (r < 0.5 - h * 0.6) {
         fluid[j * N + i] = 1;
+        vortTaper[j * N + i] = smooth(0, 4 * h, 0.5 - h * 0.6 - r);
         wet++;
       }
     }
@@ -326,7 +343,7 @@ export function createCup(): Cup {
   const cells = new Int32Array(wet);
   const faces = new Int32Array(wet);
   const share = new Float32Array(wet);
-  const spread = new Float64Array(wet);
+  const spread = new Float32Array(wet);
   let dark = 0;
   for (let colour = 0, k = 0; colour < 2; colour++) {
     if (colour === 1) dark = k;
@@ -354,18 +371,18 @@ export function createCup(): Cup {
   let ox2 = new Float32Array(Q * Q);
   let oy2 = new Float32Array(Q * Q);
   // Two passive tracers share the crema backtrace. Blend tracks milk mixed
-  // below the surface, and birth carries the time of contact along each fold.
+  // below the surface, and veil carries smooth leading-edge crema entrainment.
   let blend = new Float32Array(Q * Q);
   let blend2 = new Float32Array(Q * Q);
-  let birth = new Float32Array(Q * Q);
-  let birth2 = new Float32Array(Q * Q);
-  // A shallow wave rides over the transported pigments. The 96×96
-  // velocity grid and the lighting grid share one sample per cell.
+  let veil = new Float32Array(Q * Q);
+  let veil2 = new Float32Array(Q * Q);
+  // A critically-damped meniscus dimple rides over the transported pigments.
+  // The 96×96 velocity grid and the lighting grid share one sample per cell.
   let wave = new Float32Array(N * N);
   let previous = new Float32Array(N * N);
   const reflection = new Float32Array(N * N);
   const lineBlend = new Float32Array(Q);
-  const lineBirth = new Float32Array(Q);
+  const lineVeil = new Float32Array(Q);
   /*
    * The state of each tile, for each of the two pictures: 0 is bare, SOLID is
    * one layer all over, and anything else is MIXED.
@@ -414,6 +431,7 @@ export function createCup(): Cup {
   const inkMoved = new Int32Array(AREA);
   let inkTiles = 0;
   let showInk = true;
+  let version = 0;
 
   /* Scratch for the crema lines (at half size) and the lighting. */
   const H = W / 2;
@@ -485,8 +503,8 @@ export function createCup(): Cup {
     reflection.fill(0);
     blend.fill(0);
     blend2.fill(0);
-    birth.fill(0);
-    birth2.fill(0);
+    veil.fill(0);
+    veil2.fill(0);
     has.fill(0);
     has2.fill(0);
     ink.fill(0);
@@ -499,47 +517,111 @@ export function createCup(): Cup {
     drive = false;
     inked = -1;
     endX = endY = -1;
+    version++;
   }
   reset();
 
-  /** Value of a face grid at a point given in its own cell units. */
-  function sample(g: Float32Array, wide: number, tall: number, x: number, y: number): number {
-    x = clamp(x, 0, wide - 1.001);
-    y = clamp(y, 0, tall - 1.001);
-    const i = x | 0;
-    const j = y | 0;
-    const p = x - i;
-    const q = y - j;
-    const k = j * wide + i;
-    const top = g[k] + (g[k + 1] - g[k]) * p;
-    return top + (g[k + wide] + (g[k + wide + 1] - g[k + wide]) * p - top) * q;
-  }
-
-  /** The flow carries itself, then thins out. */
+  /** The flow carries itself, keeps subtle curl via vorticity confinement, then thins out. */
   function advectFlow() {
     u0.set(u);
     v0.set(v);
+    if (speed > 0) {
+      // Gentle vorticity confinement tapered to zero near the cup wall.
+      const VORT_EPS = 0.26;
+      const vortScale = VORT_EPS * 0.1;
+      for (let j = 1; j < N - 1; j++) {
+        const row = j * N;
+        const fRow = j * (N + 1);
+        for (let i = 1; i < N - 1; i++) {
+          const q = row + i;
+          if (!fluid[q]) {
+            omega[q] = 0;
+            continue;
+          }
+          const f = fRow + i;
+          const ucUp = (u0[f - N - 1] + u0[f - N]) * 0.5;
+          const ucDn = (u0[f + N + 1] + u0[f + N + 2]) * 0.5;
+          const vcLt = (v0[q - 1] + v0[q + N - 1]) * 0.5;
+          const vcRt = (v0[q + 1] + v0[q + N + 1]) * 0.5;
+          omega[q] = ((vcRt - vcLt) - (ucDn - ucUp)) * 0.5;
+        }
+      }
+      for (let j = 1; j < N - 1; j++) {
+        const row = j * N;
+        for (let i = 1; i < N - 1; i++) {
+          const q = row + i;
+          const taper = vortTaper[q];
+          if (taper <= 0) {
+            vortX[q] = 0;
+            vortY[q] = 0;
+            continue;
+          }
+          const gx = Math.abs(omega[q + 1]) - Math.abs(omega[q - 1]);
+          const gy = Math.abs(omega[q + N]) - Math.abs(omega[q - N]);
+          const len = Math.sqrt(gx * gx + gy * gy);
+          if (len <= 1e-6) {
+            vortX[q] = 0;
+            vortY[q] = 0;
+            continue;
+          }
+          const w = (omega[q] * taper * vortScale) / len;
+          vortX[q] = gy * w;
+          vortY[q] = -gx * w;
+        }
+      }
+    } else {
+      vortX.fill(0);
+      vortY.fill(0);
+    }
     const s = DT / h;
     const keep = Math.exp(-DT / DRAG);
+    const maxU = N - 0.001;
+    const maxV = N - 1.001;
     for (let j = 0; j < N; j++) {
+      const fRow = j * (N + 1);
+      const kRow = j * N;
+      const upOff = j > 0 ? -N - 1 : 0;
+      const dnOff = j < N - 1 ? N + 1 : 0;
       for (let i = 1; i < N; i++) {
-        const f = j * (N + 1) + i;
+        const f = fRow + i;
         if (!openU[f]) continue;
-        const k = j * N + i;
+        const k = kRow + i;
         const across = (v0[k] + v0[k - 1] + v0[k + N] + v0[k + N - 1]) * 0.25;
-        let next = sample(u0, N + 1, N, i - u0[f] * s, j - across * s);
-        next += VISCOSITY * (u0[f - 1] + u0[f + 1] + (j > 0 ? u0[f - N - 1] : u0[f]) + (j < N - 1 ? u0[f + N + 1] : u0[f]) - 4 * u0[f]);
+        let sx = i - u0[f] * s;
+        let sy = j - across * s;
+        sx = sx < 0 ? 0 : sx > maxU ? maxU : sx;
+        sy = sy < 0 ? 0 : sy > maxV ? maxV : sy;
+        const si = sx | 0;
+        const sj = sy | 0;
+        const sp = sx - si;
+        const sk = sj * (N + 1) + si;
+        const top = u0[sk] + (u0[sk + 1] - u0[sk]) * sp;
+        let next = top + (u0[sk + N + 1] + (u0[sk + N + 2] - u0[sk + N + 1]) * sp - top) * (sy - sj);
+        next += VISCOSITY * (u0[f - 1] + u0[f + 1] + u0[f + upOff] + u0[f + dnOff] - 4 * u0[f]);
+        next += (vortX[k - 1] + vortX[k]) * 0.5;
         u[f] = next * keep;
       }
     }
     for (let j = 1; j < N; j++) {
+      const fRow = j * N;
+      const kRow = j * (N + 1);
       for (let i = 0; i < N; i++) {
-        const f = j * N + i;
+        const f = fRow + i;
         if (!openV[f]) continue;
-        const k = j * (N + 1) + i;
+        const k = kRow + i;
         const across = (u0[k] + u0[k + 1] + u0[k - N - 1] + u0[k - N]) * 0.25;
-        let next = sample(v0, N, N + 1, i - across * s, j - v0[f] * s);
+        let sx = i - across * s;
+        let sy = j - v0[f] * s;
+        sx = sx < 0 ? 0 : sx > maxV ? maxV : sx;
+        sy = sy < 0 ? 0 : sy > maxU ? maxU : sy;
+        const si = sx | 0;
+        const sj = sy | 0;
+        const sp = sx - si;
+        const sk = sj * N + si;
+        const top = v0[sk] + (v0[sk + 1] - v0[sk]) * sp;
+        let next = top + (v0[sk + N] + (v0[sk + N + 1] - v0[sk + N]) * sp - top) * (sy - sj);
         next += VISCOSITY * ((i > 0 ? v0[f - 1] : v0[f]) + (i < N - 1 ? v0[f + 1] : v0[f]) + v0[f - N] + v0[f + N] - 4 * v0[f]);
+        next += (vortY[f - N] + vortY[f]) * 0.5;
         v[f] = next * keep;
       }
     }
@@ -724,32 +806,70 @@ export function createCup(): Cup {
     const toC = c2;
     const us = rowU;
     const vs = rowV;
+    const maxW = W - 1.001;
+    const rowOff = y * W;
+    let bMask = bits;
+    let least = low;
     for (let x = start; x < end; x++) {
-      let gx = (x + 0.5) / PER - 0.5;
-      gx = gx < 0 ? 0 : gx > N - 1.001 ? N - 1.001 : gx;
-      const n = gx | 0;
-      const p = gx - n;
-      const dx = us[n] + (us[n + 1] - us[n]) * p;
-      const dy = vs[n] + (vs[n + 1] - vs[n]) * p;
-      carry(fromA, fromB, fromC, toA, toB, toC, y * W + x, x - dx, y - dy);
+      const n = colAt[x];
+      const p = colPart[x];
+      let sx = x - (us[n] + (us[n + 1] - us[n]) * p);
+      let sy = y - (vs[n] + (vs[n + 1] - vs[n]) * p);
+      sx = sx < 0 ? 0 : sx > maxW ? maxW : sx;
+      sy = sy < 0 ? 0 : sy > maxW ? maxW : sy;
+      const px = sx | 0;
+      const py = sy | 0;
+      const fx = sx - px;
+      const fy = sy - py;
+      const k = (py * W + px) | 0;
+      const w11 = fx * fy;
+      const w10 = fx - w11;
+      const w01 = fy - w11;
+      const w00 = 1 - fx - w01;
+      let fa = fromA[k] * w00 + fromA[k + 1] * w10 + fromA[k + W] * w01 + fromA[k + W + 1] * w11;
+      let fb = fromB[k] * w00 + fromB[k + 1] * w10 + fromB[k + W] * w01 + fromB[k + W + 1] * w11;
+      let fc = fromC[k] * w00 + fromC[k + 1] * w10 + fromC[k + W] * w01 + fromC[k + W + 1] * w11;
+      let m = fa + fb + fc;
+      if (m < 0.004) {
+        fa = fb = fc = m = 0;
+      } else if (m < 0.999 || (fa < m && fb < m && fc < m)) {
+        const crisp = m < 0.999 ? m + SHARPEN * m * (1 - m) * (m - 0.5) : 1;
+        const squares = fa * fa + fb * fb + fc * fc;
+        const own = ((1 - UNMIX) * crisp) / m;
+        const lean = (UNMIX * crisp) / squares;
+        fa = fa * own + fa * fa * lean;
+        fb = fb * own + fb * fb * lean;
+        fc = fc * own + fc * fc * lean;
+        m = crisp;
+      }
+      const dst = rowOff + x;
+      toA[dst] = fa;
+      toB[dst] = fb;
+      toC[dst] = fc;
+      if (fa > 0) bMask |= 1;
+      if (fb > 0) bMask |= 2;
+      if (fc > 0) bMask |= 4;
+      if (m < least) least = m;
     }
+    bits = bMask;
+    low = least;
   }
 
   /** The same for a place with only one layer about: a third of the work. */
   function carryOne(from: Float32Array, to: Float32Array, y: number, start: number, end: number) {
     const us = rowU;
     const vs = rowV;
+    const maxW = W - 1.001;
+    const rowOff = y * W;
     let least = low;
     let any = 0;
     for (let x = start; x < end; x++) {
-      let gx = (x + 0.5) / PER - 0.5;
-      gx = gx < 0 ? 0 : gx > N - 1.001 ? N - 1.001 : gx;
-      const n = gx | 0;
-      let p = gx - n;
+      const n = colAt[x];
+      let p = colPart[x];
       let sx = x - (us[n] + (us[n + 1] - us[n]) * p);
       let sy = y - (vs[n] + (vs[n + 1] - vs[n]) * p);
-      sx = sx < 0 ? 0 : sx > W - 1.001 ? W - 1.001 : sx;
-      sy = sy < 0 ? 0 : sy > W - 1.001 ? W - 1.001 : sy;
+      sx = sx < 0 ? 0 : sx > maxW ? maxW : sx;
+      sy = sy < 0 ? 0 : sy > maxW ? maxW : sy;
       const px = sx | 0;
       const py = sy | 0;
       p = sx - px;
@@ -761,7 +881,7 @@ export function createCup(): Cup {
         any = 1;
         if (f < 0.999) f += SHARPEN * f * (1 - f) * (f - 0.5);
       }
-      to[y * W + x] = f;
+      to[rowOff + x] = f;
       if (f < least) least = f;
     }
     low = least;
@@ -769,7 +889,7 @@ export function createCup(): Cup {
   }
 
   /** How far the crema at quarter-size cell i has moved, taken from (x, y) there. */
-  function swirl(i: number, x: number, y: number, dx: number, dy: number) {
+  function traceCrema(i: number, x: number, y: number, dx: number, dy: number) {
     x = x < 0 ? 0 : x > Q - 1.001 ? Q - 1.001 : x;
     y = y < 0 ? 0 : y > Q - 1.001 ? Q - 1.001 : y;
     const px = x | 0;
@@ -782,55 +902,101 @@ export function createCup(): Cup {
     const w01 = q - w11;
     const w00 = 1 - p - w01;
     blend2[i] = blend[k] * w00 + blend[k + 1] * w10 + blend[k + Q] * w01 + blend[k + Q + 1] * w11;
-    birth2[i] = birth[k] * w00 + birth[k + 1] * w10 + birth[k + Q] * w01 + birth[k + Q + 1] * w11;
+    veil2[i] = veil[k] * w00 + veil[k + 1] * w10 + veil[k + Q] * w01 + veil[k + Q + 1] * w11;
     ox2[i] = ox[k] * w00 + ox[k + 1] * w10 + ox[k + Q] * w01 + ox[k + Q + 1] * w11 + dx;
     oy2[i] = oy[k] * w00 + oy[k + 1] * w10 + oy[k + Q] * w01 + oy[k + Q + 1] * w11 + dy;
   }
 
-  /** The flow across one picture row, at pixel height y. */
-  function rows(y: number) {
+  /** The flow across one picture row, at pixel height y, for coarse columns [from..to]. */
+  function rowsRange(y: number, from: number, to: number) {
     const gy = clamp((y + 0.5) / PER - 0.5, 0, N - 1.001);
     const j = gy | 0;
     const q = gy - j;
     const s = DT * W;
-    for (let i = 0; i < N; i++) {
+    for (let i = from; i <= to; i++) {
       const k = j * N + i;
       rowU[i] = (cu[k] + (cu[k + N] - cu[k]) * q) * s;
       rowV[i] = (cv[k] + (cv[k + N] - cv[k]) * q) * s;
     }
   }
 
+  function rows(y: number) {
+    rowsRange(y, 0, N - 1);
+  }
+
   function advectCrema() {
     const s = DT * W;
+    const maxN = N - 1.001;
+    const maxQ = Q - 1.001;
     for (let y = 0; y < Q; y++) {
       const j = Math.min(N - 1, y);
       const at = y * 4;
       // One cell past the wall each side, so nothing is read half carried.
       const left = Math.max(0, (Math.min(lo[at], lo[at + 3]) >> 2) - 1);
       const right = Math.min(Q, (Math.max(hi[at], hi[at + 3]) >> 2) + 2);
+      const rowQ = y * Q;
+      const rowN = j * N;
       for (let x = left; x < right; x++) {
-        const k = j * N + x;
-        const dx = cu[k] * s;
-        const dy = cv[k] * s;
-        swirl(y * Q + x, x - dx / 4, y - dy / 4, -dx, -dy);
+        const k0 = rowN + x;
+        const dx0 = cu[k0] * s;
+        const dy0 = cv[k0] * s;
+        // RK2 midpoint backtrace keeps circular swirls coherent without spiral drift.
+        let mx = x - 0.125 * dx0;
+        let my = y - 0.125 * dy0;
+        mx = mx < 0 ? 0 : mx > maxN ? maxN : mx;
+        my = my < 0 ? 0 : my > maxN ? maxN : my;
+        const mi = mx | 0;
+        const mj = my | 0;
+        const mp = mx - mi;
+        const mq = my - mj;
+        const mk = mj * N + mi;
+        const mw11 = mp * mq;
+        const mw10 = mp - mw11;
+        const mw01 = mq - mw11;
+        const mw00 = 1 - mp - mw01;
+        const dx = (cu[mk] * mw00 + cu[mk + 1] * mw10 + cu[mk + N] * mw01 + cu[mk + N + 1] * mw11) * s;
+        const dy = (cv[mk] * mw00 + cv[mk + 1] * mw10 + cv[mk + N] * mw01 + cv[mk + N + 1] * mw11) * s;
+        let sx = x - dx * 0.25;
+        let sy = y - dy * 0.25;
+        sx = sx < 0 ? 0 : sx > maxQ ? maxQ : sx;
+        sy = sy < 0 ? 0 : sy > maxQ ? maxQ : sy;
+        const px = sx | 0;
+        const py = sy | 0;
+        const p = sx - px;
+        const q = sy - py;
+        const k = py * Q + px;
+        const w11 = p * q;
+        const w10 = p - w11;
+        const w01 = q - w11;
+        const w00 = 1 - p - w01;
+        const dst = rowQ + x;
+        blend2[dst] = blend[k] * w00 + blend[k + 1] * w10 + blend[k + Q] * w01 + blend[k + Q + 1] * w11;
+        veil2[dst] = veil[k] * w00 + veil[k + 1] * w10 + veil[k + Q] * w01 + veil[k + Q + 1] * w11;
+        ox2[dst] = ox[k] * w00 + ox[k + 1] * w10 + ox[k + Q] * w01 + ox[k + Q + 1] * w11 - dx;
+        oy2[dst] = oy[k] * w00 + oy[k + 1] * w10 + oy[k + Q] * w01 + oy[k + Q + 1] * w11 - dy;
       }
     }
     let t = ox; ox = ox2; ox2 = t;
     t = oy; oy = oy2; oy2 = t;
-    t = birth; birth = birth2; birth2 = t;
+    t = veil; veil = veil2; veil2 = t;
     t = blend; blend = blend2; blend2 = t;
   }
 
-  /** Which layers are in and around each tile, and which tiles cannot change. */
-  function mark() {
-    for (let ty = 0; ty < T; ty++) {
-      for (let tx = 0; tx < T; tx++) {
+  /** Which layers are in and around each tile in a box, and which tiles cannot change. */
+  function markBox(tx0: number, ty0: number, tx1: number, ty1: number) {
+    for (let ty = ty0; ty <= ty1; ty++) {
+      const j0 = Math.max(0, ty - 1);
+      const j1 = Math.min(T - 1, ty + 1);
+      for (let tx = tx0; tx <= tx1; tx++) {
         const own = has[ty * T + tx];
         let found = 0;
         let alike = 1;
-        for (let j = Math.max(0, ty - 1); j <= Math.min(T - 1, ty + 1); j++) {
-          for (let i = Math.max(0, tx - 1); i <= Math.min(T - 1, tx + 1); i++) {
-            const state = has[j * T + i];
+        const i0 = Math.max(0, tx - 1);
+        const i1 = Math.min(T - 1, tx + 1);
+        for (let j = j0; j <= j1; j++) {
+          const row = j * T;
+          for (let i = i0; i <= i1; i++) {
+            const state = has[row + i];
             found |= state & 7;
             if (state !== own) alike = 0;
           }
@@ -841,13 +1007,22 @@ export function createCup(): Cup {
     }
   }
 
-  /** The layers within two tiles of each, from those within one. */
-  function spreadOnce() {
-    for (let ty = 0; ty < T; ty++) {
-      for (let tx = 0; tx < T; tx++) {
+  function mark() {
+    markBox(0, 0, T - 1, T - 1);
+  }
+
+  /** The layers within two tiles of each in a box, from those within one. */
+  function spreadOnceBox(tx0: number, ty0: number, tx1: number, ty1: number) {
+    for (let ty = ty0; ty <= ty1; ty++) {
+      const j0 = Math.max(0, ty - 1);
+      const j1 = Math.min(T - 1, ty + 1);
+      for (let tx = tx0; tx <= tx1; tx++) {
         let found = 0;
-        for (let j = Math.max(0, ty - 1); j <= Math.min(T - 1, ty + 1); j++) {
-          for (let i = Math.max(0, tx - 1); i <= Math.min(T - 1, tx + 1); i++) found |= want[j * T + i];
+        const i0 = Math.max(0, tx - 1);
+        const i1 = Math.min(T - 1, tx + 1);
+        for (let j = j0; j <= j1; j++) {
+          const row = j * T;
+          for (let i = i0; i <= i1; i++) found |= want[row + i];
         }
         about[ty * T + tx] = found;
       }
@@ -870,11 +1045,10 @@ export function createCup(): Cup {
     mark();
     // A very fast flow could cross a whole tile, so nothing is taken as read.
     const slow = speed * DT * W < TILE - 1;
-    const one = [a, b, c];
-    const spare = [a2, b2, c2];
     for (let ty = 0; ty < T; ty++) {
       const first = ty * T;
-      let any = false;
+      let txMin = T;
+      let txMax = -1;
       for (let tx = 0; tx < T; tx++) {
         const k = first + tx;
         mode[tx] = 0;
@@ -892,19 +1066,24 @@ export function createCup(): Cup {
         bitsOf[tx] = 0;
         lowOf[tx] = 1;
         fresh[k] = 1;
-        any = true;
+        if (tx < txMin) txMin = tx;
+        if (tx > txMax) txMax = tx;
       }
-      if (!any) continue;
+      if (txMax < txMin) continue;
+      const colFrom = Math.max(0, colAt[txMin * TILE]);
+      const colTo = Math.min(N - 1, colAt[(txMax + 1) * TILE - 1] + 1);
       for (let y = ty * TILE; y < (ty + 1) * TILE; y++) {
-        rows(y);
-        for (let tx = 0; tx < T; tx++) {
+        rowsRange(y, colFrom, colTo);
+        for (let tx = txMin; tx <= txMax; tx++) {
           const how = mode[tx];
           if (!how) continue;
           bits = 0;
           low = lowOf[tx];
           const start = Math.max(lo[y], tx * TILE);
           const end = Math.min(hi[y], (tx + 1) * TILE);
-          if (how < 4) carryOne(one[how - 1], spare[how - 1], y, start, end);
+          if (how === 1) carryOne(a, a2, y, start, end);
+          else if (how === 2) carryOne(b, b2, y, start, end);
+          else if (how === 3) carryOne(c, c2, y, start, end);
           else carryRun(y, start, end);
           lowOf[tx] = low;
           if (bits) bitsOf[tx] |= how < 4 ? 1 << (how - 1) : bits;
@@ -950,15 +1129,24 @@ export function createCup(): Cup {
   /** Deposit a ribbon, or mix it into the base as the pitcher rises. */
   function deposit(x0: number, y0: number) {
     const reach = SOURCE + plunge * 0.04;
+    const reach2 = reach * reach;
+    const stream2 = stream * stream;
     for (let j = cellAt(Math.min(y0, sy) - reach); j <= cellAt(Math.max(y0, sy) + reach); j++) {
       for (let i = cellAt(Math.min(x0, sx) - reach); i <= cellAt(Math.max(x0, sx) + reach); i++) {
         const d2 = near((i + 0.5) * h, (j + 0.5) * h, x0, y0, sx, sy);
-        if (d2 >= reach * reach) continue;
+        if (d2 >= reach2) continue;
         const k = j * Q + i;
-        const weight = 1 - d2 / (reach * reach);
+        const weight = 1 - d2 / reach2;
         blend[k] += (plunge - blend[k]) * weight * 0.28 * rate;
-        if (d2 < stream * stream) birth[k] = age;
-        stale[Math.floor(j * PER / TILE) * T + Math.floor(i * PER / TILE)] = 1;
+        // Fresh milk landing on exposed crema gently raises veil at the outer fringe;
+        // pure fresh milk pouring at the core smoothly lowers veil toward 0.
+        const coreFoam = total((j * PER + (PER >> 1)) * W + (i * PER + (PER >> 1)));
+        const fringe = (1 - smooth(0.18, 0.78, coreFoam)) * (0.48 + 0.32 * plunge);
+        const inCore = stream > 0.001 && d2 < stream2 * 0.45 && coreFoam > 0.45;
+        const target = inCore ? 0 : fringe;
+        const mix = target > veil[k] ? 0.65 : inCore ? 0.35 : 0.24;
+        veil[k] += (target - veil[k]) * weight * mix * rate;
+        stale[(j >> 1) * T + (i >> 1)] = 1;
       }
     }
     if (plunge > 0) {
@@ -968,17 +1156,24 @@ export function createCup(): Cup {
     if (stream > 0.001) lay(x0, y0, sx, sy, stream, 1 - plunge * plunge);
   }
 
-  /** Damped surface waves. Each wet cell has four neighbours including
-   * the pinned contact line around the cup. The squared Courant number
-   * stays below 1/2. Taller streams make deeper dimples on impact. */
+  /** Critically-damped viscous capillary meniscus / impact dimple solver.
+   * Overdamped viscosity and gentle spatial smoothing prevent pond-water
+   * dispersion rings while keeping a living dimple under the stream. */
   function ripple() {
-    const impact = 0.0024 + 0.013 * plunge;
+    const impact = 0.0018 + 0.009 * plunge;
     for (let k = 0; k < wet; k++) {
       const q = cells[k];
       const z = wave[q];
-      const curve = wave[q - 1] + wave[q + 1] + wave[q - N] + wave[q + N] - 4 * z;
-      previous[q] = z + 0.89 * (z - previous[q]) + 0.39 * curve - 0.014 * z
-        - Math.min(0.25, Math.max(0, source[q]) * impact);
+      const avg = (wave[q - 1] + wave[q + 1] + wave[q - N] + wave[q + N]) * 0.25;
+      const curve = 4 * (avg - z);
+      const smoothZ = z + 0.045 * curve;
+      const next =
+        smoothZ +
+        0.6 * (smoothZ - previous[q]) +
+        0.18 * curve -
+        0.055 * smoothZ -
+        Math.min(0.18, Math.max(0, source[q]) * impact);
+      previous[q] = next < -0.25 ? -0.25 : next > 0 ? 0 : next;
     }
     const tmp = wave;
     wave = previous;
@@ -991,10 +1186,10 @@ export function createCup(): Cup {
     for (let k = 0; k < wet; k++) {
       const q = cells[k];
       const tilt = wave[q + 1] - wave[q - 1] + wave[q + N] - wave[q - N];
-      const shine = 1.08 * tilt / (1 + Math.abs(tilt));
-      if (Math.abs(shine - reflection[q]) > 0.01) {
-        const row = Math.floor(q / N);
-        stale[Math.floor(row * PER / TILE) * T + Math.floor((q % N) * PER / TILE)] = 1;
+      const shine = (0.62 * tilt) / (1 + Math.abs(tilt) * 1.4);
+      if (Math.abs(shine - reflection[q]) > 0.008) {
+        const row = (q / N) | 0;
+        stale[(row >> 1) * T + ((q % N) >> 1)] = 1;
       }
       reflection[q] = shine;
     }
@@ -1015,16 +1210,35 @@ export function createCup(): Cup {
       age += DT;
     }
     if (!pouring && speed === 0) return;
-    advectFlow();
-    if (pouring) fall(fromX, fromY, sx, sy);
-    else source.fill(0);
-    project();
+    version++;
+    if (pouring || speed > STILL) {
+      advectFlow();
+      if (pouring) fall(fromX, fromY, sx, sy);
+      else source.fill(0);
+      project();
+    } else {
+      source.fill(0);
+      speed = 0;
+    }
     if (!pouring && speed < STILL) {
       u.fill(0);
       v.fill(0);
       cu.fill(0);
       cv.fill(0);
       pressure.fill(0);
+      ripple();
+      let wavePeak = 0;
+      for (let k = 0; k < wet; k++) {
+        const q = cells[k];
+        const a0 = Math.abs(wave[q]);
+        const b0 = Math.abs(wave[q] - previous[q]);
+        if (a0 > wavePeak) wavePeak = a0;
+        if (b0 > wavePeak) wavePeak = b0;
+      }
+      if (wavePeak >= 0.001) {
+        speed = STILL;
+        return;
+      }
       wave.fill(0);
       previous.fill(0);
       reflection.fill(0);
@@ -1062,6 +1276,7 @@ export function createCup(): Cup {
    * which would show as a small ring. Give it to the sweep before.
    */
   function join() {
+    let mutated = false;
     if (turned && age - turned < FLICK) {
       const from = [a, b, c][layer];
       const into = [a, b, c][(layer + 2) % 3];
@@ -1078,9 +1293,11 @@ export function createCup(): Cup {
           const tile = ((y / TILE) | 0) * T + ((x / TILE) | 0);
           has[tile] = (has[tile] & 7) | bit | MIXED;
           fresh[tile] = stale[tile] = 1;
+          mutated = true;
         }
       }
     }
+    if (mutated) version++;
     turned = 0;
   }
 
@@ -1096,6 +1313,76 @@ export function createCup(): Cup {
     drive = holding(0.02);
     if (drive && stream > 0.001) lay(sx, sy, sx, sy, MOAT * (stream / SPOUT), 1, -1);
     deposit(sx, sy);
+    version++;
+  }
+
+  function swirl(direction: 1 | -1 = 1) {
+    const dir = direction === -1 ? -1 : 1;
+    const R = 0.46;
+    const invR2 = 1 / (R * R);
+    const amp = 2.8 * dir;
+    for (let j = 0; j < N; j++) {
+      const y = (j + 0.5) * h - 0.5;
+      for (let i = 1; i < N; i++) {
+        const f = j * (N + 1) + i;
+        if (!openU[f]) continue;
+        const x = i * h - 0.5;
+        const r2 = (x * x + y * y) * invR2;
+        if (r2 >= 1) continue;
+        const t = 1 - r2;
+        u[f] += -y * amp * t * t;
+      }
+    }
+    for (let j = 1; j < N; j++) {
+      const y = j * h - 0.5;
+      for (let i = 0; i < N; i++) {
+        const f = j * N + i;
+        if (!openV[f]) continue;
+        const x = (i + 0.5) * h - 0.5;
+        const r2 = (x * x + y * y) * invR2;
+        if (r2 >= 1) continue;
+        const t = 1 - r2;
+        v[f] += x * amp * t * t;
+      }
+    }
+    speed = 0;
+    for (let k = 0; k < wet; k++) {
+      const q = cells[k];
+      const f = faces[k];
+      cu[q] = (u[f] + u[f + 1]) * 0.5;
+      cv[q] = (v[q] + v[q + N]) * 0.5;
+      const s = Math.abs(cu[q]) + Math.abs(cv[q]);
+      if (s > speed) speed = s;
+    }
+    if (speed < STILL * 2) speed = STILL * 2;
+    version++;
+  }
+
+  function dimple(x: number, y: number, strength = 1) {
+    const cx = clamp(x, 0, 1);
+    const cy = clamp(y, 0, 1);
+    const r = 0.04;
+    const r2 = r * r;
+    const amp = 0.07 * (Number.isFinite(strength) ? strength : 1);
+    for (let j = cellAt(cy - r); j <= cellAt(cy + r); j++) {
+      const dy = (j + 0.5) * h - cy;
+      for (let i = cellAt(cx - r); i <= cellAt(cx + r); i++) {
+        const q = j * N + i;
+        if (!fluid[q]) continue;
+        const dx = (i + 0.5) * h - cx;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= r2) continue;
+        const w = 1 - d2 / r2;
+        const drop = amp * w * w;
+        const nextZ = wave[q] - drop;
+        wave[q] = nextZ < -0.25 ? -0.25 : nextZ > 0 ? 0 : nextZ;
+        const nextPrev = previous[q] - drop * 0.5;
+        previous[q] = nextPrev < -0.25 ? -0.25 : nextPrev > 0 ? 0 : nextPrev;
+      }
+    }
+    reflect();
+    if (speed < STILL) speed = STILL;
+    version++;
   }
 
   /** Whether at least this share of the cup is milk already, by a quick look. */
@@ -1242,6 +1529,7 @@ export function createCup(): Cup {
     const bottom = Math.min(W - 1, Math.ceil(Math.max(ay, ay + dy) + r));
     const left = Math.floor(Math.min(ax, ax + dx) - r);
     const right = Math.ceil(Math.max(ax, ax + dx) + r);
+    let touched = false;
     for (let y = Math.max(0, Math.floor(Math.min(ay, ay + dy) - r)); y <= bottom; y++) {
       for (let x = Math.max(left, lo[y]); x <= right && x < hi[y]; x++) {
         const t = len > 0 ? clamp(((x - ax) * dx + (y - ay) * dy) / len, 0, 1) : 0;
@@ -1260,8 +1548,10 @@ export function createCup(): Cup {
           inkTiles++;
         }
         stale[tile] = 1;
+        touched = true;
       }
     }
+    if (touched) version++;
   }
 
   function inkSnapshot(): InkSnapshot {
@@ -1292,6 +1582,7 @@ export function createCup(): Cup {
       inkHas[k] = 1;
     });
     inkTiles = s.tiles.length;
+    version++;
   }
 
   function inkShare(): number {
@@ -1316,15 +1607,24 @@ export function createCup(): Cup {
     const ay = y0 * W - 0.5;
     const length = Math.hypot(x1 - x0, y1 - y0) * W;
     if (length < 1e-6) return;
+    version++;
     const ex = ((x1 - x0) * W) / length;
     const ey = ((y1 - y0) * W) / length;
     const wide = tool.wide * W;
     const long = tool.long * W;
-    const reach = Math.max(wide * FAR, long * 1.9);
+    const invLong = 1 / long;
+    const invWide = 1 / wide;
+    const aspect = wide * invLong;
+    const fallScale = 512 / FAR;
+    const alongMax = long * Math.sqrt(FAR);
+    const acrossMax = wide * FAR;
+    const baseReachX = Math.abs(ex) * alongMax + Math.abs(ey) * acrossMax;
+    const baseReachY = Math.abs(ey) * alongMax + Math.abs(ex) * acrossMax;
     // At most two pixels a step, and a few steps to each resampling of the picture.
     const steps = Math.ceil(length / 2);
     const size = length / steps;
     const strength = size * tool.grip;
+    const marginPerStep = strength * (1.5 + 1.5 * aspect);
     for (let done = 0; done < steps; ) {
       const count = Math.min(6, steps - done);
       for (let n = 0; n < count; n++) {
@@ -1335,56 +1635,77 @@ export function createCup(): Cup {
       done += count;
       const bx = pathX[count - 1];
       const by = pathY[count - 1];
-      const top = Math.max(0, Math.floor(Math.min(pathY[0], by) - reach));
-      const bottom = Math.min(W - 1, Math.ceil(Math.max(pathY[0], by) + reach));
-      const left = Math.floor(Math.min(pathX[0], bx) - reach);
-      const right = Math.ceil(Math.max(pathX[0], bx) + reach);
+      const margin = count * marginPerStep + 2;
+      const reachX = baseReachX + margin;
+      const reachY = baseReachY + margin;
+      const top = Math.max(0, Math.floor(Math.min(pathY[0], by) - reachY));
+      const bottom = Math.min(W - 1, Math.ceil(Math.max(pathY[0], by) + reachY));
+      const left = Math.floor(Math.min(pathX[0], bx) - reachX);
+      const right = Math.ceil(Math.max(pathX[0], bx) + reachX);
       // Where there is no milk about, only the crema needs moving. A needle
-      // can carry further than one tile, so look two round.
-      mark();
-      spreadOnce();
+      // can carry further than one tile, so look two round — restricted to the stroke box.
+      const btx0 = Math.max(0, (Math.max(0, left) / TILE) | 0);
+      const btx1 = Math.min(T - 1, (Math.min(W - 1, right) / TILE) | 0);
+      const bty0 = Math.max(0, (top / TILE) | 0);
+      const bty1 = Math.min(T - 1, (bottom / TILE) | 0);
+      markBox(Math.max(0, btx0 - 1), Math.max(0, bty0 - 1), Math.min(T - 1, btx1 + 1), Math.min(T - 1, bty1 + 1));
+      spreadOnceBox(btx0, bty0, btx1, bty1);
       let held = 0;
       let drawn = 0;
       if (inkTiles) inkAround(2);
       for (let y = top; y <= bottom; y++) {
-        const end = Math.min(hi[y], right + 1);
-        const tile = ((y / TILE) | 0) * T;
-        for (let x = Math.max(left, lo[y]); x < end; x++) {
-          const bare = !about[tile + ((x / TILE) | 0)];
-          if (bare && (x | y) & 3) continue;
-          const i = y * W + x;
-          // Trace this pixel back through the steps, newest first.
-          let px = x;
-          let py = y;
-          for (let n = count - 1; n >= 0; n--) {
-            const rx = px - pathX[n];
-            const ry = py - pathY[n];
-            const along = (rx * ex + ry * ey) / long;
-            const across = (ry * ex - rx * ey) / wide;
-            const off = Math.abs(across);
-            const d = along * along + off;
-            if (d >= FAR) continue;
-            // Peaked along the path, so the milk comes to a point there.
-            const push = strength * FALL[(d * (512 / FAR)) | 0];
-            const forward = push * (1 - off);
-            const side = push * 2 * along * across * (wide / long);
-            px -= forward * ex - side * ey;
-            py -= forward * ey + side * ex;
+        const rowLeft = Math.max(left, lo[y]);
+        const rowEnd = Math.min(hi[y], right + 1);
+        if (rowLeft >= rowEnd) continue;
+        const tile = (y >> 3) * T;
+        const ySkip = (y & 3) !== 0;
+        const yRow = y * W;
+        const txStart = rowLeft >> 3;
+        const txEnd = (rowEnd - 1) >> 3;
+        for (let tx = txStart; tx <= txEnd; tx++) {
+          const tIdx = tile + tx;
+          const bare = !about[tIdx];
+          const hasInk = inkTiles && inkNear[tIdx];
+          if (bare && !hasInk && ySkip) continue;
+          const xStart = Math.max(rowLeft, tx * TILE);
+          const xEnd = Math.min(rowEnd, (tx + 1) * TILE);
+          const stepX = bare && !hasInk ? 4 : 1;
+          const firstX = stepX === 4 ? (xStart + 3) & ~3 : xStart;
+          for (let x = firstX; x < xEnd; x += stepX) {
+            const i = yRow + x;
+            // Trace this pixel back through the steps, newest first.
+            let px = x;
+            let py = y;
+            for (let n = count - 1; n >= 0; n--) {
+              const rx = px - pathX[n];
+              const ry = py - pathY[n];
+              const along = (rx * ex + ry * ey) * invLong;
+              const across = (ry * ex - rx * ey) * invWide;
+              const off = across < 0 ? -across : across;
+              const d = along * along + off;
+              if (d >= FAR) continue;
+              // Peaked along the path, so the milk comes to a point there.
+              const push = strength * FALL[(d * fallScale) | 0];
+              const forward = push * (1 - off);
+              const side = push * 2 * along * across * aspect;
+              px -= forward * ex - side * ey;
+              py -= forward * ey + side * ex;
+            }
+            const gone = Math.abs(px - x) + Math.abs(py - y);
+            if (!((x | y) & 3)) {
+              const k = (y >> 2) * Q + (x >> 2);
+              traceCrema(k, px * 0.25, py * 0.25, px - x, py - y);
+              moved[held++] = -1 - k;
+              if (gone > DRIFT) stale[tIdx] = 1;
+            }
+            if (hasInk && gone >= 0.02) {
+              ink2[i] = inkFrom(px, py, gone);
+              inkMoved[drawn++] = i;
+            }
+            if (bare || gone < 0.02) continue;
+            carry(a, b, c, a2, b2, c2, i, px, py);
+            moved[held++] = i;
           }
-          const gone = Math.abs(px - x) + Math.abs(py - y);
-          if (!((x | y) & 3)) {
-            const k = (y >> 2) * Q + (x >> 2);
-            swirl(k, px / 4, py / 4, px - x, py - y);
-            moved[held++] = -1 - k;
-            if (gone > DRIFT) stale[tile + ((x / TILE) | 0)] = 1;
-          }
-          if (inkTiles && gone >= 0.02 && inkNear[tile + ((x / TILE) | 0)]) {
-            ink2[i] = inkFrom(px, py, gone);
-            inkMoved[drawn++] = i;
-          }
-          if (bare || gone < 0.02) continue;
-          carry(a, b, c, a2, b2, c2, i, px, py);
-          moved[held++] = i;
         }
       }
       for (let n = 0; n < held; n++) {
@@ -1394,7 +1715,7 @@ export function createCup(): Cup {
           ox[k] = ox2[k];
           oy[k] = oy2[k];
           blend[k] = blend2[k];
-          birth[k] = birth2[k];
+          veil[k] = veil2[k];
           continue;
         }
         a[i] = a2[i];
@@ -1624,10 +1945,10 @@ export function createCup(): Cup {
       const sheen = glimmer(srcX, srcY, s);
       const lift = (lineLean[n] + (lineLean[n + 1] - lineLean[n]) * p) * 22;
       const body = lineBlend[n] + (lineBlend[n + 1] - lineBlend[n]) * p;
-      const froth = (tone[3 * i] - 174) * 0.55 + grain[i];
-      const r = tone[s] + sheen * (1 - body) - edge * 94 + lift + (210 + froth - tone[s]) * body + 0.5;
-      const g = tone[s + 1] + sheen * 0.83 * (1 - body) - edge * 63 + lift + (149 + froth - tone[s + 1]) * body + 0.5;
-      const bl = tone[s + 2] + sheen * 0.6 * (1 - body) - edge * 29 + lift * 1.1 + (91 + froth - tone[s + 2]) * body + 0.5;
+      const froth = (tone[3 * i] - 184) * 0.5 + grain[i];
+      const r = tone[s] + sheen * (1 - body) - edge * 94 + lift + (214 + froth - tone[s]) * body + 0.5;
+      const g = tone[s + 1] + sheen * 0.83 * (1 - body) - edge * 63 + lift + (154 + froth - tone[s + 1]) * body + 0.5;
+      const bl = tone[s + 2] + sheen * 0.6 * (1 - body) - edge * 29 + lift * 1.1 + (94 + froth - tone[s + 2]) * body + 0.5;
       to32[i] =
         0xff000000 |
         ((bl < 0 ? 0 : bl > 255 ? 255 : bl | 0) << 16) |
@@ -1663,10 +1984,10 @@ export function createCup(): Cup {
         s = (((srcY + 0.5) | 0) * W + ((srcX + 0.5) | 0)) * 3;
         const sheen = glimmer(srcX, srcY, s);
         const body = lineBlend[n] + (lineBlend[n + 1] - lineBlend[n]) * p;
-        const froth = (crema[3 * i] - 174) * 0.55 + grain[i];
-        r = crema[s] + sheen * (1 - body) - edge * 94 + (210 + froth - crema[s]) * body;
-        g = crema[s + 1] + sheen * 0.83 * (1 - body) - edge * 63 + (149 + froth - crema[s + 1]) * body;
-        bl = crema[s + 2] + sheen * 0.6 * (1 - body) - edge * 29 + (91 + froth - crema[s + 2]) * body;
+        const froth = (crema[3 * i] - 184) * 0.5 + grain[i];
+        r = crema[s] + sheen * (1 - body) - edge * 94 + (214 + froth - crema[s]) * body;
+        g = crema[s + 1] + sheen * 0.83 * (1 - body) - edge * 63 + (154 + froth - crema[s + 1]) * body;
+        bl = crema[s + 2] + sheen * 0.6 * (1 - body) - edge * 29 + (94 + froth - crema[s + 2]) * body;
         if (m > 0.02) {
           // A golden fringe first, then ivory.
           const gold = smooth(0.04, 0.5, m) * 0.92;
@@ -1680,15 +2001,13 @@ export function createCup(): Cup {
           bl += (MILK[2] * shade - bl) * white;
         }
       }
-      // The first milk to land is streaked with caramel. Time of contact
-      // follows the flow, so these striations fold under cuts and etching.
+      // Smooth monotonic golden-cream blush on foam outer fringe (zero rings).
       if (m > 0.5) {
-        const t = lineBirth[n] + (lineBirth[n + 1] - lineBirth[n]) * p;
-        const gold = bands[Math.min(1024, (t * 768) | 0)];
-        const speck = grain[i] * 0.59;
-        r += speck - gold * 0.45;
-        g += speck - gold;
-        bl += speck - gold * 1.26;
+        const v = lineVeil[n] + (lineVeil[n + 1] - lineVeil[n]) * p;
+        const speck = grain[i] * 0.35;
+        r += speck - v * 6;
+        g += speck - v * 15;
+        bl += speck - v * 22;
       }
       // The crema line between pours, softened, warm at its edges and
       // showing the grain of the crema it stands for.
@@ -1710,9 +2029,9 @@ export function createCup(): Cup {
           g += (GOLD[1] - g) * warm;
           bl += (GOLD[2] - bl) * warm;
           const dark = smooth(0.25, 0.9, line) * 0.84 * show;
-          r += (LINE[0] + (crema[s] - 162) * 0.8 - r) * dark;
-          g += (LINE[1] + (crema[s + 1] - 90) * 0.8 - g) * dark;
-          bl += (LINE[2] + (crema[s + 2] - 38) * 0.8 - bl) * dark;
+          r += (LINE[0] + (crema[s] - 184) * 0.7 - r) * dark;
+          g += (LINE[1] + (crema[s + 1] - 112) * 0.7 - g) * dark;
+          bl += (LINE[2] + (crema[s + 2] - 50) * 0.7 - bl) * dark;
         }
       }
       // A narrow catchlight where raised microfoam meets the coffee.
@@ -1727,10 +2046,10 @@ export function createCup(): Cup {
       if (drawn > 0 && showInk) {
         const cover = smooth(0.03, 0.75, drawn) * 0.96;
         const deep = smooth(0.35, 1, drawn);
-        const grain = (crema[i * 3] - 162) * 0.45;
-        r += (INK_EDGE[0] + (INK[0] - INK_EDGE[0]) * deep + grain - r) * cover;
-        g += (INK_EDGE[1] + (INK[1] - INK_EDGE[1]) * deep + grain * 0.7 - g) * cover;
-        bl += (INK_EDGE[2] + (INK[2] - INK_EDGE[2]) * deep + grain * 0.4 - bl) * cover;
+        const inkGrain = (crema[i * 3] - 184) * 0.4;
+        r += (INK_EDGE[0] + (INK[0] - INK_EDGE[0]) * deep + inkGrain - r) * cover;
+        g += (INK_EDGE[1] + (INK[1] - INK_EDGE[1]) * deep + inkGrain * 0.7 - g) * cover;
+        bl += (INK_EDGE[2] + (INK[2] - INK_EDGE[2]) * deep + inkGrain * 0.4 - bl) * cover;
       }
       const lift = (lineLean[n] + (lineLean[n + 1] - lineLean[n]) * p) * (m > 0.5 ? 26 : 22);
       r += lift + 0.5;
@@ -1795,7 +2114,7 @@ export function createCup(): Cup {
           lineX[n] = ox[k] + (ox[k + Q] - ox[k]) * q;
           lineY[n] = oy[k] + (oy[k + Q] - oy[k]) * q;
           lineBlend[n] = blend[k] + (blend[k + Q] - blend[k]) * q;
-          lineBirth[n] = birth[k] + (birth[k + Q] - birth[k]) * q;
+          lineVeil[n] = veil[k] + (veil[k + Q] - veil[k]) * q;
           const lean = slope[k] + reflection[k];
           lineLean[n] = lean + (slope[k + Q] + reflection[k + Q] - lean) * q;
         }
@@ -1822,7 +2141,7 @@ export function createCup(): Cup {
 
   function snapshot(): CupSnapshot {
     return {
-      fields: [a, b, c, ox, oy, u, v, Float32Array.from(has), pressure, blend, birth, wave, previous].map((f) => f.slice()),
+      fields: [a, b, c, ox, oy, u, v, Float32Array.from(has), pressure, blend, veil, wave, previous].map((f) => f.slice()),
       hand: [sx, sy, tx, ty, layer, way, turnAt, farthest, owed, speed, inked, endX, endY, drive ? 1 : 0, wasX, wasY, age, turned],
       ink: inkSnapshot(),
     };
@@ -1833,12 +2152,12 @@ export function createCup(): Cup {
     has.set(s.fields[7]);
     pressure.set(s.fields[8]);
     blend.set(s.fields[9]);
-    birth.set(s.fields[10]);
+    veil.set(s.fields[10]);
     wave.set(s.fields[11]);
     previous.set(s.fields[12]);
     reflect();
     blend2.set(blend);
-    birth2.set(birth);
+    veil2.set(veil);
     inkRestore(s.ink);
     has2.set(has);
     painted = null;
@@ -1857,6 +2176,11 @@ export function createCup(): Cup {
     let wasDriven: number;
     [sx, sy, tx, ty, layer, way, turnAt, farthest, owed, speed, inked, endX, endY, wasDriven, wasX, wasY, age, turned] = s.hand;
     drive = wasDriven === 1;
+    version++;
+  }
+
+  function surface(): CupSurface {
+    return { size: W, coarse: N, a, b, c, ink, ox, oy, blend, veil, wave, cu, cv, version };
   }
 
   return {
@@ -1870,6 +2194,9 @@ export function createCup(): Cup {
     inkSnapshot,
     inkRestore,
     inkShare,
+    swirl,
+    dimple,
+    surface,
     flowing: () => speed > 0,
     settle,
     snapshot,

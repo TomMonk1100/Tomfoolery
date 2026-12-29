@@ -4,6 +4,7 @@ export function portrait(coffee: HTMLCanvasElement, desk: HTMLImageElement) {
   canvas.width = 1080;
   canvas.height = 1440;
   const g = canvas.getContext('2d')!;
+  g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.scale(3,3);
   g.drawImage(desk,0,0,360,480);
@@ -20,6 +21,8 @@ export function paintPortrait(g: CanvasRenderingContext2D, coffee: HTMLCanvasEle
   g.beginPath();
   g.arc(0,0,1,0,Math.PI*2);
   g.clip();
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
   g.drawImage(coffee,-1.012,-1.012,2.024,2.024);
   const light = g.createRadialGradient(-.04,-.04,.58,0,0,1);
   light.addColorStop(0,'#ffdeb51a');

@@ -61,47 +61,103 @@ function paintJug(g: G) {
     g.stroke();
   };
   handle(g);
-  stroke(0.03, '#596374');
-  stroke(0.02, '#C9CFDA');
+  stroke(0.03, '#4f596a');
+  stroke(0.02, '#cdd3de');
   g.save();
-  g.translate(-0.003, -0.003);
+  g.translate(-0.0025, -0.0025);
   handle(g);
-  stroke(0.005, '#FFFFFF');
+  stroke(0.0045, 'rgba(255, 255, 255, 0.85)');
   g.restore();
 
-  // Brushed steel: bands of light down a round side.
-  const steel = g.createLinearGradient(0.06, 0.02, 0.26, -0.01);
-  for (const [at, colour] of [[0, '#8A95A7'], [0.16, '#F7F9FC'], [0.34, '#A7B0C0'], [0.52, '#E4E8EF'], [0.78, '#7D879A'], [0.93, '#D9DEE7'], [1, '#8C95A6']] as const) {
+  // Brushed stainless steel: smooth anisotropic bands down the curved body.
+  const steel = g.createLinearGradient(0.055, 0.02, 0.262, -0.012);
+  for (const [at, colour] of [
+    [0, '#7c8799'],
+    [0.09, '#c7cfd9'],
+    [0.17, '#f7f9fc'],
+    [0.25, '#d8dfe9'],
+    [0.36, '#a4aebf'],
+    [0.48, '#dde3ec'],
+    [0.57, '#eef2f7'],
+    [0.68, '#9aa4b6'],
+    [0.8, '#778194'],
+    [0.92, '#d1d7e2'],
+    [1, '#8690a2'],
+  ] as const) {
     steel.addColorStop(at, colour);
   }
   body(g);
   g.fillStyle = steel;
   g.fill();
-  stroke(0.004, 'rgba(48, 58, 78, 0.7)');
-  // The turned-over foot.
+
+  g.save();
+  body(g);
+  g.clip();
+  // Soft vertical curvature shading and warm golden-amber coffee bounce along the lower spout belly.
+  const vertical = g.createLinearGradient(0.14, -0.08, 0.16, 0.19);
+  vertical.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
+  vertical.addColorStop(0.55, 'rgba(255, 255, 255, 0)');
+  vertical.addColorStop(1, 'rgba(32, 40, 56, 0.24)');
+  g.fillStyle = vertical;
+  g.fillRect(-0.02, -0.12, 0.3, 0.34);
+
+  const bounce = g.createRadialGradient(0.105, 0.145, 0.008, 0.118, 0.135, 0.135);
+  bounce.addColorStop(0, 'rgba(224, 146, 66, 0.3)');
+  bounce.addColorStop(0.45, 'rgba(198, 114, 44, 0.15)');
+  bounce.addColorStop(0.8, 'rgba(176, 94, 34, 0.04)');
+  bounce.addColorStop(1, 'rgba(176, 94, 34, 0)');
+  g.fillStyle = bounce;
+  g.fillRect(-0.02, -0.02, 0.3, 0.24);
+  g.restore();
+
+  // Crisp rim bevel and turned-over foot.
+  body(g);
+  stroke(0.0038, 'rgba(42, 52, 70, 0.68)');
   g.beginPath();
   g.moveTo(0.112, 0.146);
   g.quadraticCurveTo(0.175, 0.184, 0.237, 0.136);
-  stroke(0.005, 'rgba(255, 255, 255, 0.75)');
+  stroke(0.0046, 'rgba(255, 255, 255, 0.72)');
+  // Refined spout lip bevel highlight.
+  g.beginPath();
+  g.moveTo(0.004, 0.001);
+  g.quadraticCurveTo(0.044, 0.006, 0.068, 0.039);
+  stroke(0.0032, 'rgba(255, 252, 246, 0.55)');
 
   mouth(g);
-  const inside = g.createLinearGradient(0.08, -0.08, 0.16, 0.03);
-  inside.addColorStop(0, '#465064');
-  inside.addColorStop(1, '#AAB3C2');
+  const inside = g.createLinearGradient(0.075, -0.085, 0.165, 0.03);
+  inside.addColorStop(0, '#3c4658');
+  inside.addColorStop(0.52, '#7d889b');
+  inside.addColorStop(1, '#b6bfcd');
   g.fillStyle = inside;
   g.fill();
-  // The milk, running out to the lip.
+
+  // Silky milk meniscus inside the jug mouth with soft warm-ivory shading.
   g.beginPath();
   g.moveTo(0, 0);
   g.bezierCurveTo(0.05, -0.012, 0.085, -0.05, 0.16, -0.052);
   g.bezierCurveTo(0.225, -0.05, 0.235, -0.028, 0.214, -0.012);
   g.bezierCurveTo(0.17, 0.018, 0.11, 0.026, 0.085, 0.022);
   g.quadraticCurveTo(0.048, 0.015, 0, 0);
-  g.fillStyle = '#FBF5E9';
+  const milk = g.createRadialGradient(0.12, -0.012, 0.01, 0.135, -0.016, 0.135);
+  milk.addColorStop(0, '#fffdf8');
+  milk.addColorStop(0.62, '#fbf2e3');
+  milk.addColorStop(1, '#ecdbc2');
+  g.fillStyle = milk;
   g.fill();
+  // Soft meniscus sheen along the curved milk edge.
+  g.beginPath();
+  g.moveTo(0.036, -0.01);
+  g.bezierCurveTo(0.074, -0.032, 0.118, -0.048, 0.176, -0.047);
+  stroke(0.0028, 'rgba(255, 255, 255, 0.65)');
+
+  // Refined mouth & spout rim bevel.
   mouth(g);
-  stroke(0.01, '#EEF1F6');
-  stroke(0.0035, 'rgba(56, 66, 88, 0.65)');
+  stroke(0.009, '#eef1f6');
+  stroke(0.0034, 'rgba(48, 58, 78, 0.64)');
+  g.beginPath();
+  g.moveTo(0.003, -0.001);
+  g.bezierCurveTo(0.046, -0.013, 0.068, -0.066, 0.145, -0.082);
+  stroke(0.0028, 'rgba(255, 255, 255, 0.78)');
 }
 
 const cache = new Map<number, JugArt>();
@@ -132,7 +188,7 @@ export function jugArt(s: number): JugArt {
   shade.g.lineWidth = 0.03;
   shade.g.stroke();
 
-  // A window in the surface: one soft patch and two hard little lights.
+  // Gentle translucent window sheen on the liquid surface (Canvas 2D fallback).
   const glint = document.createElement('canvas');
   glint.width = glint.height = Math.ceil(size * 0.36);
   const g = glint.getContext('2d')!;
@@ -141,24 +197,29 @@ export function jugArt(s: number): JugArt {
   g.rotate(-0.62);
   g.scale(1, 0.46);
   const soft = g.createRadialGradient(0, 0, 0, 0, 0, mid * 0.94);
-  soft.addColorStop(0, 'rgba(255, 253, 246, 0.3)');
+  soft.addColorStop(0, 'rgba(255, 253, 246, 0.22)');
+  soft.addColorStop(0.45, 'rgba(255, 252, 242, 0.1)');
+  soft.addColorStop(0.78, 'rgba(255, 252, 242, 0.025)');
   soft.addColorStop(1, 'rgba(255, 253, 246, 0)');
   g.fillStyle = soft;
   g.beginPath();
   g.arc(0, 0, mid * 0.94, 0, Math.PI * 2);
   g.fill();
-  g.lineCap = 'round';
-  g.strokeStyle = 'rgba(255, 255, 252, 0.75)';
-  g.lineWidth = size * 0.016;
+
+  const pane = g.createRadialGradient(-mid * 0.12, -mid * 0.14, 0, -mid * 0.1, -mid * 0.1, mid * 0.48);
+  pane.addColorStop(0, 'rgba(255, 255, 252, 0.16)');
+  pane.addColorStop(0.6, 'rgba(255, 254, 248, 0.05)');
+  pane.addColorStop(1, 'rgba(255, 254, 248, 0)');
+  g.fillStyle = pane;
   g.beginPath();
-  g.arc(0, mid * 0.5, mid * 0.72, -2.25, -1.25);
-  g.stroke();
-  g.beginPath();
-  g.arc(0, mid * 0.5, mid * 0.72, -0.98, -0.9);
-  g.stroke();
+  g.arc(-mid * 0.1, -mid * 0.1, mid * 0.48, 0, Math.PI * 2);
+  g.fill();
 
   const made: JugArt = { jug: jug.canvas, shadow: shade.canvas, glint, lip: [LIP[0] * size, LIP[1] * size] };
-  if (cache.size > 2) cache.clear();
   cache.set(size, made);
+  if (cache.size > 3) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
   return made;
 }

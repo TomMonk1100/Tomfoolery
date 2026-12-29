@@ -7,6 +7,16 @@ export type Scene = 'classic' | 'desk' | 'night';
 export type Glaze = Parameters<typeof drawTable>[1];
 export const PHOTO_PX = 1080;
 
+let cachedFinish: HTMLCanvasElement | null = null;
+function getFinish(): HTMLCanvasElement {
+  if (!cachedFinish) {
+    cachedFinish = document.createElement('canvas');
+    cachedFinish.width = cachedFinish.height = PHOTO_PX;
+    drawFinish(cachedFinish);
+  }
+  return cachedFinish;
+}
+
 export function drawPhoto(coffee: HTMLCanvasElement, glaze: Glaze, wood = true, scene: Scene = 'classic') {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PHOTO_PX;
@@ -16,13 +26,11 @@ export function drawPhoto(coffee: HTMLCanvasElement, glaze: Glaze, wood = true, 
   g.beginPath();
   g.arc(540, 540, 0.355 * PHOTO_PX, 0, Math.PI * 2);
   g.clip();
+  g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.drawImage(coffee, 0.145 * PHOTO_PX, 0.145 * PHOTO_PX, 0.71 * PHOTO_PX, 0.71 * PHOTO_PX);
   g.restore();
-  const finish = document.createElement('canvas');
-  finish.width = finish.height = PHOTO_PX;
-  drawFinish(finish);
-  g.drawImage(finish, 0, 0);
+  g.drawImage(getFinish(), 0, 0);
   if (scene === 'classic') return canvas;
   const photo = document.createElement('canvas');
   photo.width = photo.height = PHOTO_PX;

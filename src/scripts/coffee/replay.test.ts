@@ -54,3 +54,23 @@ it('scrubs both ways across simultaneous strokes and branches precisely', () => 
   expect(film.advance(1)).toBe(false);
   expect(film.current()).toBe(tape.head());
 });
+
+it('records and replays cup swirls identically', () => {
+  const tape = record(createCup());
+  const { cup } = tape;
+  cup.press(0.5, 0.4);
+  cup.pourTo(0.5, 0.4, 0.4);
+  cup.swirl(1);
+  cup.settle(0.3);
+  cup.swirl(-1);
+  cup.settle(0.4);
+
+  const expected = cup.snapshot();
+  const film = playback(tape.head()!, createCup());
+  expect(film.advance(10)).toBe(false);
+  const actual = film.target.snapshot();
+  expect(actual.hand).toEqual(expected.hand);
+  for (const [i, field] of actual.fields.entries()) {
+    expect(field.every((v, k) => v === expected.fields[i][k])).toBe(true);
+  }
+});

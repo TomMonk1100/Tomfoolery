@@ -218,11 +218,23 @@ function lights(c: Pen) {
   c.restore();
 }
 
-export function frameDesk(c: Pen, cup: HTMLCanvasElement, night: boolean) {
-  let seed = 1915;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+let cachedDay: HTMLCanvasElement | null = null;
+let cachedNight: HTMLCanvasElement | null = null;
+let cachedWood: { data: ImageData; seed: number } | null = null;
+
+function makeRand(initialSeed: number) {
+  let seed = initialSeed;
+  return {
+    next: () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    seed: () => seed,
+  };
+}
+
+function getWood(c: Pen): { data: ImageData; seed: number } {
+  if (cachedWood) return cachedWood;
+  const rng = makeRand(1915);
   const wood = c.createImageData(1080, 1080);
-  const tones = Float32Array.from({length: 2048}, () => random() - 0.5);
+  const tones = Float32Array.from({ length: 2048 }, () => rng.next() - 0.5);
   for (let y = 0; y < 1080; y++) {
     for (let x = 0; x < 1080; x++) {
       // The centre of the desk is hidden beneath the saucer.
@@ -231,15 +243,22 @@ export function frameDesk(c: Pen, cup: HTMLCanvasElement, night: boolean) {
       const v = y + x * 0.14 + 12 * Math.sin(x / 155 + y / 90);
       const g = v + 4 * Math.cos(v / 16 + x / 90);
       const t = 18 * Math.sin(g / 8) + tones[Math.floor(g) & 2047] * 21 +
-        tones[Math.floor(v / 12) & 2047] * 22 + (random() - 0.5) * 17;
+        tones[Math.floor(v / 12) & 2047] * 22 + (rng.next() - 0.5) * 17;
       wood.data[p] = 128 + t;
       wood.data[p + 1] = 77 + 0.73 * t;
       wood.data[p + 2] = 43 + 0.53 * t;
       wood.data[p + 3] = 255;
     }
   }
-  c.putImageData(wood, 0, 0);
-  plant(c, random);
+  cachedWood = { data: wood, seed: rng.seed() };
+  return cachedWood;
+}
+
+function paintBackdrop(c: Pen, night: boolean): void {
+  const wood = getWood(c);
+  const rng = makeRand(wood.seed);
+  c.putImageData(wood.data, 0, 0);
+  plant(c, rng.next);
   keyboard(c, night);
   paper(c);
   kitten(c);
@@ -249,6 +268,14 @@ export function frameDesk(c: Pen, cup: HTMLCanvasElement, night: boolean) {
     c.fillStyle = ramp(c.createLinearGradient(110, 50, 1050, 530), '#ffe9b133', '#fffad40a', '#3d1c1336');
   }
   c.fillRect(0, 0, 1080, 1080);
+
+  // Soft contact shadow grounding the saucer on the desk surface.
+  const saucerShadow = c.createRadialGradient(548, 552, 392, 548, 552, 448);
+  saucerShadow.addColorStop(0, '#16070224');
+  saucerShadow.addColorStop(0.55, '#1607020f');
+  saucerShadow.addColorStop(1, '#16070200');
+  oval(c, 548, 552, 448, 448, saucerShadow);
+
   if (night) {
     lights(c);
     // A small pool of lamplight picks out the kitten near the handle.
@@ -257,6 +284,30 @@ export function frameDesk(c: Pen, cup: HTMLCanvasElement, night: boolean) {
     oval(c, 926, 929, 168, 168, ramp(c.createRadialGradient(926, 929, 0, 926, 929, 168),
       '#ffab5a37', '#ff8b4519', '#fc783300'));
     c.restore();
+  }
+}
+
+function getBackdrop(night: boolean): HTMLCanvasElement | null {
+  const existing = night ? cachedNight : cachedDay;
+  if (existing) return existing;
+  if (typeof document === 'undefined') return null;
+  const offscreen = document.createElement('canvas');
+  offscreen.width = 1080;
+  offscreen.height = 1080;
+  const ctx = offscreen.getContext('2d');
+  if (!ctx) return null;
+  paintBackdrop(ctx, night);
+  if (night) cachedNight = offscreen;
+  else cachedDay = offscreen;
+  return offscreen;
+}
+
+export function frameDesk(c: Pen, cup: HTMLCanvasElement, night: boolean) {
+  const backdrop = getBackdrop(night);
+  if (backdrop) {
+    c.drawImage(backdrop, 0, 0);
+  } else {
+    paintBackdrop(c, night);
   }
   c.imageSmoothingQuality = 'high';
   c.drawImage(cup, 100, 100, 880, 880);

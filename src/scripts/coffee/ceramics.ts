@@ -12,6 +12,7 @@ const glazes = {
   ivory: ['#fffdf4', '#f4ede1', '#d6c7b5', '#928172', '#493124'],
   jade: ['#c3dfca', '#71a297', '#3e746d', '#234447', '#182528'],
   blue: ['#95c3d8', '#40789a', '#235175', '#122d49', '#101b2c'],
+  dark: ['#685c54', '#4a413b', '#362f2b', '#221d1a', '#120f0d'],
 };
 
 function sequence() {
@@ -174,17 +175,38 @@ export function drawTable(canvas: HTMLCanvasElement, glaze: keyof typeof glazes,
     c.globalAlpha = 0.09 + rand() ** 3 * 0.43;
     disc(c, 0.32 + rand() ** 7 * 1.85, dark, Math.cos(angle) * r, Math.sin(angle) * r);
   }
+  // Matte stoneware dark glaze also carries subtle warm light-mineral specks.
+  if (glaze === 'dark') {
+    for (let i = 0; i < 380; i++) {
+      const angle = rand() * tau;
+      const r = 368 + rand() * 87;
+      if (angle > 0.38 && angle < 0.9 && r > 382) continue;
+      c.globalAlpha = 0.06 + rand() ** 3 * 0.22;
+      const speck = rand() > 0.42 ? '#c6b6a4' : '#9c8b7a';
+      disc(c, 0.28 + rand() ** 6 * 1.35, speck, Math.cos(angle) * r, Math.sin(angle) * r);
+    }
+  }
   c.globalAlpha = 1;
   glint(379, 3.49, 4.08, 3.2, '#fffef6cd');
   glint(379, 4.13, 4.34, 2.8, '#fffffeb5');
   glint(376, 3.48, 4.37, 1, '#fffef785');
   disc(c, 368, bevel(368, [[0, deep], [0.39, mid], [0.79, body], [1, light]]));
-  disc(c, 368, radial(368, [[0.95, '#341305c4'], [0.971, '#58260f6a'], [0.994, '#50809000'], [1, '#fffefa4a']]));
+  disc(c, 368, radial(368, [
+    [0.95, '#341305c4'],
+    [0.967, '#4f200a98'],
+    [0.975, '#c4742a40'],
+    [0.986, '#de97471e'],
+    [0.994, '#50809000'],
+    [1, '#fffefa4a'],
+  ]));
+  // Warm golden-espresso bounce light where the liquid meets the inner ceramic wall.
+  glint(361, 0.14, 1.36, 3.4, '#e6984528');
+  glint(361.5, 3.45, 4.34, 2.0, '#f3b46422');
   disc(c, 356, '#713819');
   c.restore();
 }
 
-export function drawFinish(canvas: HTMLCanvasElement): void {
+export function drawFinish(canvas: HTMLCanvasElement, skipBubbles = true): void {
   const c = canvas.getContext('2d');
   if (!c) return;
   c.save();
@@ -213,22 +235,24 @@ export function drawFinish(canvas: HTMLCanvasElement): void {
     c.stroke();
   }
 
-  // Small clusters collect along the edge. Each has a dark core and a
-  // reflection on its cap, with a thin crescent catching the light below.
-  const rand = sequence();
-  for (let i = 0; i < 161; i++) {
-    const a = rand() * tau;
-    const count = 2 + Math.floor(rand() ** 2 * 12);
-    const radius = i < 122 ? 350 - rand() ** 3 * 14 : 320 * Math.sqrt(rand());
-    for (let j = 0; j < count; j++) {
-      const angle = a + rand() * 0.09;
-      const r = radius - rand() ** 2 * 10;
-      const size = 0.45 + rand() ** 5 * (i < 122 ? 4.2 : 1.55);
-      const x = r * Math.cos(angle);
-      const y = r * Math.sin(angle);
-      disc(c, size, '#fff4d253', x, y + 0.42);
-      disc(c, size * 0.94, '#38130491', x, y);
-      disc(c, size * 0.31, '#fff8dfc0', x - 0.3 * size, y - 0.38 * size);
+  if (!skipBubbles) {
+    // Small clusters collect along the edge. Each has a dark core and a
+    // reflection on its cap, with a thin crescent catching the light below.
+    const rand = sequence();
+    for (let i = 0; i < 161; i++) {
+      const a = rand() * tau;
+      const count = 2 + Math.floor(rand() ** 2 * 12);
+      const radius = i < 122 ? 350 - rand() ** 3 * 14 : 320 * Math.sqrt(rand());
+      for (let j = 0; j < count; j++) {
+        const angle = a + rand() * 0.09;
+        const r = radius - rand() ** 2 * 10;
+        const size = 0.45 + rand() ** 5 * (i < 122 ? 4.2 : 1.55);
+        const x = r * Math.cos(angle);
+        const y = r * Math.sin(angle);
+        disc(c, size, '#fff4d253', x, y + 0.42);
+        disc(c, size * 0.94, '#38130491', x, y);
+        disc(c, size * 0.31, '#fff8dfc0', x - 0.3 * size, y - 0.38 * size);
+      }
     }
   }
   c.restore();

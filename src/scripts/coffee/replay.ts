@@ -50,6 +50,10 @@ export function record(raw: Cup) {
       raw.inkTo(...v);
       append(0, [v[2], v[3]], c => c.inkTo(...v));
     },
+    swirl(direction = 1) {
+      raw.swirl(direction);
+      append(0, null, c => c.swirl(direction));
+    },
     settle(dt) {
       const moving = raw.settle(dt);
       if (tip) append(dt, null, c => c.settle(dt));
