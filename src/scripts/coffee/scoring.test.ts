@@ -90,17 +90,26 @@ const judge = (data: Uint8ClampedArray | Picture, order: Order) =>
   data instanceof Uint8ClampedArray ? score(data, CUP_PX, order) : score(data.plain, CUP_PX, order, data.ink, data.withInk);
 
 describe('scoring', () => {
-  describe.each(['heart', 'tulip', 'rosetta', 'bear'] as const)('a %s', (design) => {
+  describe.each(['heart', 'tulip', 'rosetta', 'bear', 'flower'] as const)('a %s', (design) => {
     it.each(HANDS)('gets three stars poured %s', (_, hand) => {
       expect(judge(played(design, hand), design)).toMatchObject({ stars: 3, kind: 'nailed' });
     });
 
     it('is named when something else was ordered', () => {
       const picture = played(design, HANDS[0][1]);
-      for (const order of (['heart', 'tulip', 'rosetta', 'bear'] as const).filter((o) => o !== design)) {
+      for (const order of (['heart', 'tulip', 'rosetta', 'bear', 'flower'] as const).filter((o) => o !== design)) {
         expect(judge(picture, order)).toMatchObject({ stars: 2, kind: 'other', quip: `Ordered a ${order}, got a ${design}. Still drinking it.` });
       }
     });
+  });
+
+  it('looks for an actual bloom in the middle of the petals', () => {
+    const cup = createCup();
+    for (const m of DEMOS.flower.slice(0, -1)) {
+      if (m.kind === 'aim') cup.settle(m.secs);
+      else if (m.kind === 'pour') poured(m.path, m.secs, cup);
+    }
+    expect(judge(settle(cup), 'flower')).toMatchObject({ stars: 2, kind: 'close', quip: expect.stringContaining('middle') });
   });
 
   it('sees the bear from cocoa marks, not the amount of ink', () => {
@@ -151,7 +160,7 @@ describe('scoring', () => {
 
   it('keeps every hint short', () => {
     const picture = settle(poured(at(0.5, 0.47), 1.6));
-    for (const order of ['heart', 'tulip', 'rosetta', 'bear', 'free'] as const) {
+    for (const order of ['heart', 'tulip', 'rosetta', 'bear', 'flower', 'free'] as const) {
       const { quip } = judge(picture, order);
       expect(quip.split(' ').length).toBeLessThan(12);
     }

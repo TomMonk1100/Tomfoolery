@@ -5,7 +5,7 @@
  * the cup with y downwards, as in milk.ts.
  */
 
-export type Order = 'heart' | 'tulip' | 'rosetta' | 'bear' | 'free';
+export type Order = 'heart' | 'tulip' | 'rosetta' | 'bear' | 'flower' | 'free';
 export type Tool = 'pour' | 'cut' | 'etch' | 'toothpick' | 'cocoa';
 export type Point = readonly [number, number];
 
@@ -46,10 +46,27 @@ const BEAR: { step: Spot | Cocoa; say: string }[] = [
     say: 'Finish with a little W for the smile.' },
 ];
 
+// A spiral of petals. Pour a little longer at the top to balance the
+// downward push of the jug. The last pour opens the flower from its centre.
+const FLOWER = Array.from({ length: 7 }, (_, i) => {
+  const a = 2 * Math.PI * i / 7;
+  const x = 0.5 + 0.16 * Math.sin(a);
+  const y = 0.46 - 0.16 * Math.cos(a);
+  return { ...spot(y, 0.37 + 0.1 * Math.cos(a), x), radius: 0.052 };
+});
+FLOWER.push({ ...spot(0.43, 0.25), radius: 0.052 });
+
+function flowerCue(i: number) {
+  if (i === 0) return 'Hold on 1 until the ring fills, then lift.';
+  if (i === 7) return 'One last dab on 8 to open the flower.';
+  return `A short pour on ${i + 1}, then lift.`;
+}
+
 export const STEPS: Record<Order, readonly Step[]> = {
   heart: [{ kind: 'ring', at: [0.5, 0.42], radius: 0.215, secs: 1.5 }, arrow(0.12, 0.8)],
   tulip: [spot(0.55, 0.8), spot(0.42, 0.6), spot(0.29, 0.45), arrow(0.12, 0.86)],
   rosetta: [{ kind: 'zigzag' }, arrow(0.12, 0.88)],
+  flower: FLOWER,
   bear: BEAR.map(({ step }) => step),
   free: [],
 };
@@ -147,7 +164,7 @@ export function move(g: Guide, tool: Tool, x: number, y: number, dt: number): Gu
     return turns >= 4 && y <= 0.34 && low - y >= 0.22 ? next(now) : now;
   }
 
-  if (Math.hypot(x - s.at[0], y - s.at[1]) > (s.kind === 'ring' ? NEAR + 0.02 : NEAR)) return now;
+  if (Math.hypot(x - s.at[0], y - s.at[1]) > (s.kind === 'ring' ? NEAR + 0.02 : g.order === 'flower' ? 0.09 : NEAR)) return now;
   now = { ...now, poured: now.poured + dt };
   return s.kind === 'ring' && now.poured >= s.secs - 0.1 ? next(now) : now;
 }
@@ -166,13 +183,14 @@ export function lift(g: Guide): Guide {
   return g.poured >= s.secs * 0.3 ? next(g) : g;
 }
 
-export const NAMES: Record<Order, string> = { heart: 'heart', tulip: 'tulip', rosetta: 'rosetta', bear: 'bear', free: 'free pour' };
+export const NAMES: Record<Order, string> = { heart: 'heart', tulip: 'tulip', rosetta: 'rosetta', bear: 'bear', flower: 'flower', free: 'free pour' };
 
 const PULL = 'Now start on the dot above the milk and drag straight down.';
 
 /** One plain sentence for the step in hand. */
 export function statusFor(g: Guide): string {
   if (finished(g)) return `That is a ${NAMES[g.order]}. Press Serve it when you are happy.`;
+  if (g.order === 'flower') return flowerCue(g.step);
   if (g.order === 'bear') return BEAR[g.step].say;
   const s = currentStep(g);
   if (!s) return 'Hold to pour. Shape the milk with Cut or Etch, then draw with Cocoa or the Toothpick.';
@@ -224,6 +242,10 @@ export const DEMOS: Record<Order, readonly Move[]> = {
     ...cut(4, 0.12, 0.86, 0.6, 1),
   ],
   rosetta: ROSETTA,
+  flower: FLOWER.flatMap<Move>(({ at, secs }, i) => [
+    aim(at, i === 0 ? 1 : 0.48, `${i + 1}. ${flowerCue(i)}`),
+    { kind: 'pour', path: () => at, secs, press: true },
+  ]),
   bear: BEAR.flatMap<Move>(({ step, say }, i) => {
     const label = `${i + 1}. ${say}`;
     if (step.kind === 'spot') {

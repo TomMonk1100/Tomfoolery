@@ -9,6 +9,7 @@ import { openCup, packCup, pileOn, type PackedCup } from './history';
 import { CUP_PX, createCup } from './milk';
 import type { Counter } from './counter';
 import { jugArt } from './jug';
+import { portrait } from './portrait';
 import { drawPhoto, type Glaze } from './photo';
 import { drawTable, drawFinish } from './ceramics';
 import { playback, record, type Trace } from './replay';
@@ -232,7 +233,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     else if (tool === 'toothpick') cue.textContent = 'Pour some milk first';
     else if (tool !== 'pour') cue.textContent = 'Drag here to draw';
     else if (!showGuide || order === 'free') cue.textContent = 'Hold here to pour';
-    else cue.textContent = order === 'heart' ? 'Hold in the ring' : (order === 'tulip' || order === 'bear') ? 'Hold on 1' : 'Start on the dot';
+    else cue.textContent = order === 'heart' ? 'Hold in the ring' : (order === 'tulip' || order === 'bear' || order === 'flower') ? 'Hold on 1' : 'Start on the dot';
   };
 
   const sync = () => {
@@ -1011,7 +1012,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   const tick = (ts: number) => {
     frame = 0;
-    if (destroyed) return;
+    if (destroyed || served?.open) return;
     const gap = lastTs ? ts - lastTs : 1000 * TICK;
     lastTs = ts;
     const dt = Math.min(MAX_DT, Math.max(0, gap / 1000));
@@ -1020,7 +1021,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
     if (replay) {
       if (!paused) {
-        const more = replay.advance(dt * 0.5);
+        const more = replay.advance(dt * replaySpeed);
         progressEl.value = (replay.current()?.time ?? 0) / Math.max(0.001, tape.head()!.time);
         dirty = true;
         if (!more) stopReplay();
@@ -1123,6 +1124,12 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     lastTs = 0;
     redraw();
     pauseBtn.focus({ preventScroll: true });
+  });
+  let replaySpeed = 0.5;
+  const speedBtn = one<HTMLButtonElement>('[data-speed]')!;
+  on(speedBtn, 'click', () => {
+    replaySpeed = replaySpeed === 1 ? 0.25 : replaySpeed * 2;
+    speedBtn.textContent = replaySpeed + '×';
   });
   on(pauseBtn, 'click', () => {
     paused = !paused;
@@ -1254,7 +1261,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   const serve = () => {
     endStroke();
-    stopIntro();
+    introduced = true;
+    window.clearTimeout(introTimer);
+    stopReplay();
     clearServed();
     finishDemo();
     for (let i = 0; i < 40 && cup.settle(0.1); i++);
@@ -1284,56 +1293,93 @@ export function mountLattePourToy(root: HTMLElement): () => void {
         present(verdict);
       });
       counterEl.scrollIntoView({ block: 'nearest', behavior: motion.matches ? 'auto' : 'smooth' });
-    }).catch(() => present(verdict));
+    }).catch(() => { if (!destroyed && mine === serving) present(verdict); });
   };
 
   /** Set the finished cup down beside you as a photo. */
-  const present = ({ stars, quip }: Verdict) => {
+  const cameraBtn = one<HTMLButtonElement>('[data-camera]');
+  let returnTo = serveBtn;
+  let scene: 'portrait' | 'desk' | 'night' | 'classic' = 'desk';
+  const present = (verdict?: Verdict) => {
     if (!served) return;
+    returnTo = verdict ? serveBtn : cameraBtn;
     hover = null;
     airCtx.clearRect(0, 0, air.width, air.height);
-    setStatus(`${stars} of 3 stars. ${quip}`);
-    const asked = order;
     const mine = serving;
-    drawPhoto(offscreen, glaze).toBlob((blob) => {
-      if (!blob || destroyed || mine !== serving) return;
-      if (photo) URL.revokeObjectURL(photo);
-      photo = URL.createObjectURL(blob);
-      const img = served.querySelector<HTMLImageElement>('[data-latte-served-img]')!;
-      img.src = photo;
-      const save = served.querySelector<HTMLAnchorElement>('[data-latte-served-save]');
-      if (save) {
-        save.href = photo;
-        save.download = `tomfoolery-latte-${asked}.png`;
-      }
-      const row = served.querySelector<HTMLElement>('[data-latte-served-stars]')!;
+    const img = served.querySelector<HTMLImageElement>('[data-latte-served-img]')!;
+    const save = served.querySelector<HTMLAnchorElement>('[data-latte-served-save]')!;
+    const row = served.querySelector<HTMLElement>('[data-latte-served-stars]')!;
+    row.hidden = !verdict;
+    row.replaceChildren();
+    const note = served.querySelector('[data-latte-served-note]')!;
+    if (verdict) {
+      const {stars, quip} = verdict;
+      setStatus(`${stars} of 3 stars. ${quip}`);
       row.setAttribute('aria-label', `${stars} of 3 stars`);
-      row.replaceChildren(...[0, 1, 2].map((i) => {
+      for (let i=0; i<3; i++) {
         const star = document.createElement('b');
         star.textContent = i < stars ? '★' : '☆';
         star.classList.toggle('is-won', i < stars);
-        star.setAttribute('aria-hidden', 'true');
-        return star;
-      }));
-      served.querySelector('[data-latte-served-note]')!.textContent = quip;
-      if (served.open) served.close();
-      served.show();
-      stage?.classList.add('is-served');
-      served.scrollIntoView({ block: 'nearest', behavior: motion.matches ? 'auto' : 'smooth' });
-      keepBtn?.focus({ preventScroll: true });
+        row.append(star);
+      }
       playChime();
-      wake();
-    }, 'image/png');
+    }
+    const buttons = Array.from(served.querySelectorAll<HTMLButtonElement>('[data-scene]'));
+    let version = 0;
+    const render = async () => {
+      const id = ++version;
+      const stale = () => destroyed || mine !== serving || id !== version;
+      choose(buttons, buttons.find(b => b.dataset.scene === scene)!);
+      note.textContent = verdict?.quip ?? 'Choose a setting for your latte.';
+      save.removeAttribute('href');
+      img.style.opacity = '0.4';
+      let frame: HTMLCanvasElement;
+      if (scene === 'portrait') {
+        const desk = new Image();
+        desk.src = '/images/coffee/latte-art-cat-face-paws.webp';
+        try {
+          await desk.decode();
+          if (stale()) return;
+          frame = portrait(offscreen, desk);
+        } catch {
+          if (!stale()) note.textContent = 'Photo unavailable. Try another setting.';
+          return;
+        }
+      } else frame = drawPhoto(offscreen, glaze, true, scene);
+      img.classList.toggle('portrait', scene === 'portrait');
+      frame.toBlob(blob => {
+        if (stale()) return;
+        if (!blob) { note.textContent = 'Could not save. Try another setting.'; return; }
+        if (photo) URL.revokeObjectURL(photo);
+        img.src = photo = URL.createObjectURL(blob);
+        img.alt = 'Your latte · ' + buttons.find(b => b.dataset.scene === scene)?.textContent;
+        img.style.opacity = '1';
+        save.href = photo;
+        save.download = `tomfoolery-latte-${order}-${scene}.png`;
+      }, 'image/png');
+    };
+    for (const b of buttons) b.onclick = () => { scene = b.dataset.scene as typeof scene; void render(); };
+    served.showModal();
+    served.scrollTop = 0;
+    void render();
   };
 
   /** Put the photo away and leave the cup as it was. */
   const keepTweaking = () => {
     clearServed();
     redraw();
-    serveBtn?.focus({ preventScroll: true });
+    returnTo?.focus({ preventScroll: true });
   };
 
-  on(serveBtn, 'click', serve);
+  on(cameraBtn, 'click', () => {
+    endStroke();
+    introduced = true;
+    window.clearTimeout(introTimer);
+    clearServed();
+    repaint();
+    present();
+  });
+  on(serveBtn, 'click', () => serve());
   on(keepBtn, 'click', keepTweaking);
   on(one('[data-latte-served-close]'), 'click', () => {
     // Undo brings the served cup back, a demonstration's too.

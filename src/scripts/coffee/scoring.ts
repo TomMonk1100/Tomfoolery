@@ -46,6 +46,9 @@ export interface Features {
   detail: number;
   /** Bear ears in the foam and details drawn onto that foam. */
   ears: boolean;
+  /** A ring of distinct petals and a separate central bloom. */
+  petals: boolean;
+  centre: boolean;
   face?: ReturnType<typeof faceMarks>;
 }
 
@@ -76,6 +79,8 @@ function milkMask(data: Uint8ClampedArray, size: number) {
 function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
   const seen = new Uint8Array(mask.length);
   const stack = new Int32Array(mask.length);
+  const angles: number[] = [];
+  let centre = false;
   let best = 0;
   let left = false;
   let right = false;
@@ -101,9 +106,12 @@ function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
       }
     }
     best = Math.max(best, count);
-    if (count < total * 0.02 || count > total * 0.23) continue;
+    if (count < total * 0.02) continue;
     const dx = sumX / count - axis.x;
     const dy = sumY / count - axis.y;
+    if (Math.hypot(dx, dy) < 0.115 * size) centre ||= count <= total * 0.23;
+    else angles.push(Math.atan2(dy, dx));
+    if (count > total * 0.23) continue;
     if (dy * axis.cos - dx * axis.sin < -0.09 * size) {
       const u = dx * axis.cos + dy * axis.sin;
       if (u < -0.09 * size) left = true;
@@ -111,7 +119,11 @@ function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
     }
   }
   const main = best / total;
-  return { main, ears: main > 0.5 && left && right };
+  // Separate pools should wrap around the centre, not line up along a stem.
+  angles.sort((a, b) => a - b);
+  const petals = angles.length >= 5 && main < 0.36 && angles.every((a, i) =>
+    (angles[i + 1] ?? angles[0] + Math.PI * 2) - a < 2.1);
+  return { main, ears: main > 0.5 && left && right, petals, centre };
 }
 
 /**
@@ -241,7 +253,7 @@ function upright(mask: Uint8Array, size: number, axis: Axis) {
 
 export function measure(data: Uint8ClampedArray, size: number, withInk?: Uint8ClampedArray): Features {
   const { mask, share, count } = milkMask(data, size);
-  const none: Features = { milk: share, main: 0, dip: 0, point: 1, bands: 0, lines: 0, stem: 0, detail: 0, ears: false };
+  const none: Features = { milk: share, main: 0, dip: 0, point: 1, bands: 0, lines: 0, stem: 0, detail: 0, ears: false, petals: false, centre: false };
   if (share < 0.01) return none;
 
   let edge = 0;
@@ -350,19 +362,21 @@ export function measure(data: Uint8ClampedArray, size: number, withInk?: Uint8Cl
 
 /** The features each design is known by. All of them make it plain. */
 const MARKS: Record<Design, (f: Features) => boolean[]> = {
+  flower: (f) => [f.petals, f.centre],
   bear: (f) => [f.ears, !!f.face?.earMarks, !!f.face?.eyes, !!f.face?.muzzle, !!f.face?.nose, !!f.face?.smile],
   heart: (f) => [f.main > 0.9 && f.lines <= 1 && f.bands <= 2, f.dip > 0.025, f.point < 0.5],
-  tulip: (f) => [f.bands >= 3 && f.lines < 4, f.stem > 0.5],
+  tulip: (f) => [f.bands >= 3 && f.lines < 4 && !f.petals, f.stem > 0.5],
   rosetta: (f) => [f.lines >= 4, f.stem > 0.5],
 };
 
 /** What the drawing plainly is, if anything. */
 function seen(f: Features): Design | null {
-  return (['bear', 'rosetta', 'tulip', 'heart'] as const).find((design) => MARKS[design](f).every(Boolean)) ?? null;
+  return (['bear', 'rosetta', 'flower', 'tulip', 'heart'] as const).find((design) => MARKS[design](f).every(Boolean)) ?? null;
 }
 
 /** What to try when a design is nearly there, by the first feature missing. */
 const NEXT: Record<Design, readonly string[]> = {
+  flower: ['Lift between petals and work around the circle.', 'Add one small bloom in the middle.'],
   bear: [
     'Add two small ears above the big round face.',
     'Draw a cocoa curve inside each ear.',
@@ -381,6 +395,7 @@ const NEXT: Record<Design, readonly string[]> = {
 };
 
 const NAILED: Record<Order, string> = {
+  flower: 'Freshly picked. No vase required.',
   bear: 'A sleepy little bear. Let him have the coffee.',
   heart: 'That is a heart. Somebody likes you.',
   tulip: 'A real tulip. Scout is impressed.',

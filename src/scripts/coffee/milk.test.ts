@@ -370,3 +370,40 @@ describe('pitcher controls', () => {
     for (const field of cup.snapshot().fields) expect(field.every(Number.isFinite)).toBe(true);
   });
 });
+
+describe('moving surface', () => {
+  it('resumes a wake exactly when undo returns to a moving pour', () => {
+    const cup = createCup();
+    cup.setPitcher(0.9, 0.8);
+    cup.press(0.42, 0.45);
+    cup.pourTo(0.62, 0.54, 0.24);
+    const saved = cup.snapshot();
+    const impact = picture(cup);
+    expect(cup.settle(0.1)).toBe(true);
+    const wake = picture(cup);
+    expect(same(wake, impact)).toBe(false);
+    cup.reset();
+    cup.restore(saved);
+    expect(same(impact, picture(cup))).toBe(true);
+    cup.settle(0.1);
+    expect(same(wake, picture(cup))).toBe(true);
+  });
+
+  it('leaves the same settled reflections in cached and freshly painted cups', () => {
+    const cup = createCup();
+    cup.setPitcher(1, 0.95);
+    cup.press(0.5, 0.5);
+    const cached = picture(cup);
+    for (let i = 0; i < 24; i++) {
+      cup.pourTo(0.5 + 0.15 * Math.sin(i / 6), 0.5, 1 / 60);
+      cup.paint(cached);
+    }
+    for (let i = 0; i < 100 && cup.flowing(); i++) {
+      cup.settle(1 / 60);
+      cup.paint(cached);
+    }
+    expect(cup.flowing()).toBe(false);
+    expect(same(cached, picture(cup))).toBe(true);
+    expect(cup.coverage()).toBe(0);
+  });
+});

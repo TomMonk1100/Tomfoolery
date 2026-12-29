@@ -12,7 +12,7 @@ const at = (x: number, y: number) => (): Point => [x, y];
 const down = (from: number, to: number, x = 0.5) => (u: number): Point => [x, from + (to - from) * u];
 
 describe('guides', () => {
-  it.each(['heart', 'tulip', 'rosetta', 'bear'] as Order[])('the %s demo finishes its guide', (order) => {
+  it.each(['heart', 'tulip', 'rosetta', 'bear', 'flower'] as Order[])('the %s demo finishes its guide', (order) => {
     let g = startGuide(order);
     for (const m of DEMOS[order]) {
       if (m.kind === 'aim') continue;
@@ -66,7 +66,7 @@ describe('guides', () => {
   });
 
   it('says one sentence for each step, and nothing is left over', () => {
-    for (const order of ['heart', 'tulip', 'rosetta', 'bear'] as Order[]) {
+    for (const order of ['heart', 'tulip', 'rosetta', 'bear', 'flower'] as Order[]) {
       const lines = STEPS[order].map((_, step) => statusFor({ ...startGuide(order), step }));
       expect(new Set(lines).size).toBe(lines.length);
       expect(statusFor({ ...startGuide(order), step: lines.length })).toContain('Serve');
@@ -74,10 +74,10 @@ describe('guides', () => {
   });
 
   it('keeps each lesson short, with a numbered line for each step', () => {
-    for (const order of ['heart', 'tulip', 'rosetta', 'bear'] as Order[]) {
+    for (const order of ['heart', 'tulip', 'rosetta', 'bear', 'flower'] as Order[]) {
       const secs = DEMOS[order].reduce((all, m) => all + m.secs, 0);
       expect(secs).toBeGreaterThanOrEqual(5);
-      expect(secs).toBeLessThanOrEqual(order === 'bear' ? 13 : 6.2);
+      expect(secs).toBeLessThanOrEqual(order === 'bear' ? 13 : order === 'flower' ? 8 : 6.2);
       const lines = DEMOS[order].flatMap((m) => (m.kind === 'aim' ? [m.say] : []));
       expect(lines.map((line) => Number.parseInt(line, 10))).toEqual(lines.map((_, i) => i + 1));
     }
