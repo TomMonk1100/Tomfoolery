@@ -320,3 +320,53 @@ describe('toothpick crema', () => {
     expect(cup.inkShare()).toBe(0);
   });
 });
+
+describe('pitcher controls', () => {
+  it('keeps the lesson calibration and varies surface area with the flow', () => {
+    const cup = createCup();
+    const pour = (flow: number) => {
+      cup.reset();
+      cup.setPitcher(flow, 0.1);
+      hold(cup, 0.5, 0.5, 0.75);
+      return cup.coverage();
+    };
+    hold(cup, 0.5, 0.5, 0.75);
+    const original = picture(cup);
+    const standard = pour(0.6);
+    expect(same(original, picture(cup))).toBe(true);
+    expect(pour(0.25)).toBeLessThan(standard * 0.6);
+    expect(pour(1)).toBeGreaterThan(standard * 1.35);
+  });
+
+  it('mixes a high stream below the surface and restores its colour after a low pour', () => {
+    const cup = createCup();
+    const middle = (CUP_PX / 2 * CUP_PX + CUP_PX / 2) * 4;
+    const before = picture(cup);
+    cup.setPitcher(0.6, 1);
+    hold(cup, 0.5, 0.5, 0.8);
+    const mixed = picture(cup);
+    expect(mixed[middle + 1]).toBeGreaterThan(before[middle + 1] + 15);
+    expect(cup.coverage()).toBe(0);
+
+    const saved = cup.snapshot();
+    cup.setPitcher(0.6, 0.1);
+    cup.pourTo(0.5, 0.5, 0.5);
+    expect(cup.coverage()).toBeGreaterThan(0.04);
+    const lowered = picture(cup);
+    cup.restore(saved);
+    expect(same(mixed, picture(cup))).toBe(true);
+    cup.pourTo(0.5, 0.5, 0.5);
+    expect(same(lowered, picture(cup))).toBe(true);
+  });
+
+  it('preserves finite flow through changing pressure and height near the rim', () => {
+    const cup = createCup();
+    cup.press(0.5, 0.05);
+    for (let i = 0; i < 45; i++) {
+      cup.setPitcher(i % 3 === 0 ? 1 : 0.1, i / 45);
+      cup.pourTo(0.5 + Math.sin(i * 0.3) * 0.17, 0.05, 1 / 60);
+    }
+    cup.settle(0.25);
+    for (const field of cup.snapshot().fields) expect(field.every(Number.isFinite)).toBe(true);
+  });
+});

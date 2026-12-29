@@ -9,7 +9,9 @@ import { openCup, packCup, pileOn, type PackedCup } from './history';
 import { CUP_PX, createCup } from './milk';
 import type { Counter } from './counter';
 import { jugArt } from './jug';
-import { drawCupAlone, drawPhoto } from './photo';
+import { drawPhoto, type Glaze } from './photo';
+import { drawTable, drawFinish } from './ceramics';
+import { playback, record, type Trace } from './replay';
 import { score, type Verdict } from './scoring';
 import {
   DEMOS, NAMES, STEPS, ZIGZAG_SECONDS, currentStep, finished, lift, move, press, progress, startGuide,
@@ -89,6 +91,7 @@ interface Entry {
   guide: Guide;
   owner: Owner;
   milk: boolean;
+  trace: Trace | null;
 }
 
 export function mountLattePourToy(root: HTMLElement): () => void {
@@ -119,12 +122,34 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const toolButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-tool-btn]'));
   const orderButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-order]'));
 
-  const cup = createCup();
+  const tape = record(createCup());
+  const { cup } = tape;
+  const china = one<HTMLCanvasElement>('[data-latte-china]')!;
+  const finish = one<HTMLCanvasElement>('[data-latte-finish]')!;
+  const flow = one<HTMLInputElement>('[data-flow]')!;
+  const height = one<HTMLInputElement>('[data-height]')!;
+  const album = one<HTMLDialogElement>('[data-album]')!;
+  const trace = one<HTMLElement>('[data-trace]')!;
+  const opacity = trace.querySelector('input')!;
+  const reference = pin?.querySelector('img');
+  const redoBtn = one<HTMLButtonElement>('[data-redo]')!;
+  const replayBtn = one<HTMLButtonElement>('[data-replay]')!;
+  const film = one<HTMLElement>('[data-film]')!;
+  const pauseBtn = one<HTMLButtonElement>('[data-pause]')!;
+  const progressEl = film.querySelector('progress')!;
+  let glaze: Glaze = 'ivory';
+  drawTable(china, glaze, false);
+  drawFinish(finish);
+  let replay: ReturnType<typeof playback> | null = null;
+  let paused = false;
+  const redo: Entry[] = [];
+  const pitcher = () => cup.setPitcher(flow.valueAsNumber / 100, height.valueAsNumber / 100);
   const pick = createToothpick(cup);
   /** What to say while the toothpick is in hand. */
   let pickSay = DIP_SAY;
   const blank = packCup(cup.snapshot());
   const picture = offCtx.createImageData(CUP_PX, CUP_PX);
+  const preview = offCtx.createImageData(CUP_PX, CUP_PX);
 
   const listening = new AbortController();
   const on = (target: EventTarget | null, type: string, fn: (e: never) => void, options: AddEventListenerOptions = {}) =>
@@ -186,9 +211,14 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const status = () => {
-    if (demo) setStatus(caption());
+    if (replay) setStatus('Half speed. Pause anywhere to try a different ending.');
+    else if (demo) setStatus(caption());
+    else if (tool === 'cocoa' && currentStep(guide)?.kind !== 'cocoa' && !finished(guide)) setStatus('Draw with cocoa on the white foam. Flow sets the line width.');
+    else if (tool === 'etch') setStatus('Drag the needle through the edge of the foam to curl it.');
+    else if (tool === 'cut') setStatus('Pull from above the foam down through the middle.');
     else if (tool === 'toothpick') setStatus(hasMilk ? pickSay : 'Pour some milk first, then draw on it.');
     else if (owner === 'demo') setStatus(`That is a ${order === 'free' ? 'rosetta' : order}. Your turn: press the cup for a fresh one.`);
+    else if (!showGuide || order === 'free') setStatus('Hold still for a pool of milk. Move slowly to leave a ribbon.');
     else if (guide.order !== order) setStatus(`Press Fresh shot to start a ${NAMES[order]}.`);
     else setStatus(statusFor(guide));
   };
@@ -197,27 +227,34 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const syncCue = () => {
     if (!cue) return;
     const yours = owner === 'demo' && !demo;
-    cue.classList.toggle('is-away', Boolean(stroke) || Boolean(demo) || (hasMilk && !yours));
+    cue.classList.toggle('is-away', Boolean(stroke || demo || replay) || (hasMilk && !yours));
     if (yours) cue.textContent = 'Your turn';
     else if (tool === 'toothpick') cue.textContent = 'Pour some milk first';
     else if (tool !== 'pour') cue.textContent = 'Drag here to draw';
     else if (!showGuide || order === 'free') cue.textContent = 'Hold here to pour';
-    else cue.textContent = order === 'heart' ? 'Hold in the ring' : order === 'tulip' ? 'Hold on 1' : 'Start on the dot';
+    else cue.textContent = order === 'heart' ? 'Hold in the ring' : (order === 'tulip' || order === 'bear') ? 'Hold on 1' : 'Start on the dot';
   };
 
   const sync = () => {
     if (demoBtn) demoBtn.textContent = demo ? 'Skip' : 'Show me';
     demoBtn?.classList.toggle('is-on', Boolean(demo));
     if (undoBtn) undoBtn.disabled = !kept && undo.length === 0;
+    redoBtn.disabled = !redo.length || !!demo;
+    replayBtn.disabled = !!demo || !!replay || !tape.head() || !!stroke;
+    replayBtn.textContent = owner === 'demo' ? 'Slow replay' : 'Replay mine';
+    film.hidden = !replay;
     status();
     syncCue();
   };
 
   /* ---- The cup's history --------------------------------------------------- */
 
-  const entry = (): Entry => ({ cup: packCup(cup.snapshot()), guide, owner, milk: hasMilk });
-  const emptyEntry = (): Entry => ({ cup: blank, guide: startGuide(order), owner: 'empty', milk: false });
-  const remember = (e: Entry) => pileOn(undo, e);
+  const entry = (): Entry => ({ cup: packCup(cup.snapshot()), guide, owner, milk: hasMilk, trace: tape.head() });
+  const emptyEntry = (): Entry => ({ cup: blank, guide: startGuide(order), owner: 'empty', milk: false, trace: null });
+  const remember = (e: Entry) => {
+    redo.length = 0;
+    pileOn(undo, e);
+  };
   const dryTip = () => {
     pick.wipe();
     pickSay = DIP_SAY;
@@ -263,6 +300,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   const startPour = (s: Stroke) => {
     s.kind = 'pour';
+    pitcher();
     cup.press(...s.start);
     guide = press(guide, s.start[0]);
     owner = 'mine';
@@ -293,7 +331,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     sync();
   };
 
-  const startDrag = (s: Stroke, kind: 'cut' | 'etch') => {
+  const startDrag = (s: Stroke, kind: 'cut' | 'etch' | 'cocoa') => {
     s.kind = kind;
     guide = press(guide, s.start[0]);
     owner = 'mine';
@@ -314,7 +352,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   /** The guide only listens while it is the one for this cup. */
   const follow = (kind: Tool, [x, y]: Point, dt: number) => {
-    if (kind === 'toothpick') return;
+    if (kind === 'toothpick' || (kind === 'pour' && height.valueAsNumber >= 65)) return;
     if (guide.order !== order) return;
     // A cut in an empty cup is not the arrow yet.
     if (kind !== 'pour' && !hasMilk) return;
@@ -339,9 +377,22 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       dirty = true;
       return;
     }
+    if (s.kind === 'cocoa') {
+      const step = currentStep(guide);
+      const r = showGuide && step?.kind === 'cocoa' ? step.radius : 0.0025 + flow.valueAsNumber * 0.00012;
+      if (s.poured === 0) points.unshift(s.start);
+      for (const p of points) {
+        cup.inkTo(...s.last, ...p, r, r, 0.95);
+        follow('cocoa', p, dt);
+        s.last = p;
+        dirty = true;
+      }
+      s.poured += dt;
+    }
     const flowing = cup.settle(dt);
     if (flowing || moving) dirty = true;
     moving = flowing;
+    if (s.kind === 'cocoa') return;
     if (s.kind === 'toothpick') {
       // A still hand keeps reporting, so a dot swells and a line catches up.
       if (!points.length) points.push(s.latest);
@@ -377,10 +428,12 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       dirty = true;
       if (loupe) loupe.hidden = true;
     }
+    if (loupe) loupe.hidden = true;
     stroke = null;
     if (s.kind === 'pour' && !motion.matches) lifted = { at: s.latest, since: performance.now() };
-    if (canvas.hasPointerCapture?.(s.id)) canvas.releasePointerCapture(s.id);
+    if (s.id >= 0 && canvas.hasPointerCapture?.(s.id)) canvas.releasePointerCapture(s.id);
     if (guide.order === order) guide = lift(guide);
+    if (order === 'bear' && showGuide && !finished(guide) && currentStep(guide)?.kind === 'cocoa' && tool === 'pour') setTool('cocoa');
     hasMilk = cup.coverage() > 0.001;
     moving = true;
     sync();
@@ -394,14 +447,14 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   const onDown = (e: PointerEvent, lip = false) => {
     // A second finger does not get the jug.
-    if (stroke || e.button !== 0) return;
+    if (stroke || replay || e.button !== 0) return;
     e.preventDefault();
     window.getSelection()?.removeAllRanges();
     stopIntro();
     clearServed();
     pin?.classList.remove('is-big');
     lifted = null;
-    canvas.setPointerCapture?.(e.pointerId);
+    if (e.pointerId >= 0) canvas.setPointerCapture?.(e.pointerId);
     const at = toCup(e, undefined, tool === 'toothpick' ? 0.495 : undefined);
     if (tool === 'toothpick') {
       // A demonstration stops where it is; the cup is taken over only by a mark.
@@ -432,6 +485,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     hover = null;
     lastTs = 0;
     if (tool !== 'pour') startDrag(s, tool);
+    else if (height.valueAsNumber >= 65 || (showGuide && guide.order === order && currentStep(guide)?.kind === 'spot')) startPour(s);
+    else if (showGuide && guide.order === order && currentStep(guide)?.kind === 'arrow' && Math.abs(at[0] - 0.5) < 0.12 && at[1] < 0.35) startDrag(s, 'cut');
     else if (!(cup.foamAt(...at) < 0.3 && milkBelow(at))) startPour(s);
     sync();
     wake();
@@ -487,16 +542,20 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       d.last = [d.from[0] + (m.to[0] - d.from[0]) * u, d.from[1] + (m.to[1] - d.from[1]) * u];
       moving = cup.settle(TICK);
     } else {
-      const path = m.kind === 'pour' ? m.path : (u: number): Point => [m.from[0] + (m.to[0] - m.from[0]) * u, m.from[1] + (m.to[1] - m.from[1]) * u];
+      const path = m.kind !== 'cut' ? m.path : (u: number): Point => [m.from[0] + (m.to[0] - m.from[0]) * u, m.from[1] + (m.to[1] - m.from[1]) * u];
       if (d.tick === 0) {
         d.last = path(0);
-        if (m.kind === 'cut' || m.press) {
+        if (m.kind !== 'pour' || m.press) {
           if (m.kind === 'pour') cup.press(...d.last);
           guide = press(guide, d.last[0]);
         }
       }
       const p = path((d.tick + 1) / n);
       if (m.kind === 'pour') cup.pourTo(p[0], p[1], TICK);
+      else if (m.kind === 'cocoa') {
+        cup.settle(TICK);
+        cup.inkTo(...d.last, ...p, m.radius, m.radius, 0.95);
+      }
       else cup.cutTo(d.last[0], d.last[1], p[0], p[1], TICK);
       guide = move(guide, m.kind, p[0], p[1], TICK);
       d.last = p;
@@ -528,9 +587,11 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     endStroke();
     stopIntro();
     clearServed();
-    if (owner === 'mine' && hasMilk && !demo) kept = entry();
+    if (owner === 'mine' && tape.head() && !demo) kept = entry();
     clearCup();
+    setTool('pour');
     owner = 'demo';
+    cup.setPitcher(0.6, 0.1);
     // The jug starts off to the upper right and comes over to the first spot.
     demo = { move: 0, tick: 0, last: [0.72, 0.3], from: [0.72, 0.3], owed: 0, unasked };
     lastTs = 0;
@@ -546,40 +607,6 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   /* ---- Drawing ------------------------------------------------------------- */
-
-  /** A window reflected on the surface, and the shade under the lip: painted once per size. */
-  const gloss = document.createElement('canvas');
-  const glossAt = (size: number) => {
-    if (gloss.width === size) return gloss;
-    gloss.width = gloss.height = size;
-    const g = gloss.getContext('2d')!;
-    const sheen = g.createRadialGradient(size * 0.3, size * 0.24, size * 0.02, size * 0.3, size * 0.24, size * 0.4);
-    sheen.addColorStop(0, 'rgba(255, 250, 238, 0.2)');
-    sheen.addColorStop(1, 'rgba(255, 250, 238, 0)');
-    g.fillStyle = sheen;
-    g.fillRect(0, 0, size, size);
-    // The surface rounds away from the window, so milk has a soft creamy side.
-    const dome = g.createRadialGradient(size * 0.36, size * 0.3, size * 0.14, size * 0.42, size * 0.36, size * 0.68);
-    dome.addColorStop(0, 'rgba(190, 128, 62, 0)');
-    dome.addColorStop(1, 'rgba(190, 128, 62, 0.2)');
-    g.fillStyle = dome;
-    g.fillRect(0, 0, size, size);
-    const lipShade = g.createRadialGradient(size * 0.52, size * 0.55, size * 0.34, size * 0.5, size * 0.5, size * 0.5);
-    lipShade.addColorStop(0, 'rgba(28, 12, 4, 0)');
-    lipShade.addColorStop(1, 'rgba(28, 12, 4, 0.5)');
-    g.fillStyle = lipShade;
-    g.fillRect(0, 0, size, size);
-    // Where the surface climbs the china it catches the light.
-    g.lineCap = 'round';
-    for (const [from, to, alpha] of [[0.12, 0.3, 0.55], [0.36, 0.41, 0.4], [1.12, 1.3, 0.3]] as const) {
-      g.strokeStyle = `rgba(255, 236, 206, ${alpha})`;
-      g.lineWidth = size * 0.007;
-      g.beginPath();
-      g.arc(size / 2, size / 2, size * 0.486, Math.PI * from, Math.PI * to);
-      g.stroke();
-    }
-    return gloss;
-  };
 
   /** Cream on a thin dark edge, so it reads on milk and on crema. */
   const inked = (w: number, width: number, dash: number[], trace: () => void) => {
@@ -641,6 +668,16 @@ export function mountLattePourToy(root: HTMLElement): () => void {
           ctx.fillStyle = CREAM;
           ctx.fillText(String(i + 1), x, y + w * 0.004);
         }
+      } else if (s.kind === 'cocoa') {
+        if (current) {
+          inked(w, 0.005, [0.012, 0.009], () => {
+            for (let k = 0; k <= 32; k++) {
+              const [x, y] = s.path(k / 32);
+              ctx[k ? 'lineTo' : 'moveTo'](x * w, y * w);
+            }
+          });
+          dot(w, s.path(0), 0.011);
+        }
       } else if (s.kind === 'zigzag') {
         inked(w, 0.008, [0.022, 0.02], () => {
           for (let k = 0; k <= 80; k++) {
@@ -680,20 +717,27 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(offscreen, 0, 0, size, size);
-    ctx.drawImage(glossAt(size), 0, 0);
+    if (!demo && !replay && owner !== 'demo' && !trace.hidden && reference?.complete && reference.naturalWidth) {
+      ctx.globalAlpha = opacity.valueAsNumber / 100;
+      ctx.drawImage(reference, 0, 0, size, size);
+      ctx.globalAlpha = 1;
+    }
     const art = jugArt(size);
     // The light on the surface leans towards whatever is disturbing it.
     const lean = jug ? 0.09 * (1 - jug.away) : 0;
     const [gx, gy] = [0.31 + ((jug?.at[0] ?? 0.31) - 0.31) * lean, 0.25 + ((jug?.at[1] ?? 0.25) - 0.25) * lean];
     ctx.drawImage(art.glint, gx * size - art.glint.width / 2, gy * size - art.glint.height / 2);
-    if (jug && jug.kind !== 'etch') {
+    if (jug && (jug.kind === 'pour' || jug.kind === 'cut')) {
       // The jug's shadow: close and dark when it is low, far and faint when lifted.
       ctx.globalAlpha = Math.max(0, 0.34 - jug.high * 0.2) * (1 - jug.away);
       ctx.drawImage(art.shadow, (jug.at[0] + 0.06 + 0.1 * jug.high) * size - art.lip[0], (jug.at[1] - 0.05 + 0.06 * jug.high) * size - art.lip[1]);
       ctx.globalAlpha = 1;
     }
-    drawGuide(size);
-    if (hover && !stroke && !demo && tool !== 'toothpick') {
+    if (replay) {
+      const point = replay.current()?.at;
+      if (point) dot(size, point, 0.016);
+    } else drawGuide(size);
+    if (hover && !stroke && !demo && !replay && tool !== 'toothpick') {
       ctx.strokeStyle = 'rgba(255, 248, 230, 0.85)';
       ctx.lineWidth = size * 0.004;
       ctx.beginPath();
@@ -704,8 +748,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const repaint = () => {
-    cup.paint(picture.data);
-    offCtx.putImageData(picture, 0, 0);
+    const buffer = replay ? preview : picture;
+    (replay?.target ?? cup).paint(buffer.data);
+    offCtx.putImageData(buffer, 0, 0);
     dirty = false;
   };
 
@@ -801,6 +846,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       // hovers, and rises where you can see it before the cut.
       let high = kind === 'pour' ? 0 : 1;
       if (stroke && kind === 'pour' && !motion.matches) high = 1 - ease(Math.min(1, (performance.now() - stroke.pressedAt) / DOWN_MS));
+      if (stroke && kind === 'pour') high = Math.max(high, height.valueAsNumber / 100);
       if (aiming && demo) {
         const u = ease(Math.min(1, demo.tick / (aiming.secs * 60) / 0.55));
         high = kind === 'pour' ? 0.3 + Math.sin(ts * 0.004) * 0.02 : u;
@@ -843,7 +889,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     const g = airCtx;
     g.lineCap = 'round';
 
-    if (kind === 'etch') {
+    if (kind === 'cocoa' || kind === 'etch') {
       // A needle with a wooden grip, its point on the spot.
       const part = (from: number, to: number, width: number, colour: string) => {
         g.strokeStyle = colour;
@@ -854,6 +900,13 @@ export function mountLattePourToy(root: HTMLElement): () => void {
         g.stroke();
       };
       part(0.006, 0.15, 0.014, 'rgba(40, 16, 4, 0.5)');
+      if (kind === 'cocoa') {
+        part(0, 0.2, 0.015, '#562509');
+        part(0.06, 0.28, 0.045, '#3B1D0A');
+        part(0.08, 0.26, 0.017, '#955831');
+        if (stroke?.touch) drawLoupe(stroke, dpr);
+        return;
+      }
       part(0.002, 0.15, 0.008, '#E8ECF2');
       part(0.15, 0.26, 0.034, '#6B3F1F');
       part(0.155, 0.25, 0.012, '#B67B45');
@@ -869,8 +922,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     const cy = ty + (y - ty) * 0.08;
     // A low jug lays a fat ribbon, a high one a thin thread.
     const thin = pouring ? Math.max(0, 1 - high * (away ? 2.4 : 0.66)) : 0;
-    const top = pouring ? (0.038 + Math.sin(t * 23) * 0.002) * thin : 0.008;
-    const foot = pouring ? (0.026 + Math.sin(t * 19 + 2) * 0.0015) * thin : 0.006;
+    const rate = stroke ? Math.sqrt(flow.valueAsNumber / 60) : 1;
+    const top = pouring ? rate * (0.038 + Math.sin(t * 23) * 0.002) * thin : 0.008;
+    const foot = pouring ? rate * (0.026 + Math.sin(t * 19 + 2) * 0.0015) * thin : 0.006;
     const fall = (width: number, colour: string, dx = 0, dy = 0) => {
       g.fillStyle = colour;
       g.beginPath();
@@ -948,7 +1002,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     const size = Math.max(120, Math.round((canvas.clientWidth || 320) * dpr));
     // A slow phone repaints the milk every other frame.
     if (dirty && !((stroke || demo) && pace > 24 && frames % 2)) repaint();
-    const jug = jugNow(ts);
+    const jug = replay ? null : jugNow(ts);
     drawCup(size, jug);
     drawJug(ts, dpr, jug);
   };
@@ -964,6 +1018,17 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     frames++;
     const before = guide.order === order ? guide.step : -1;
 
+    if (replay) {
+      if (!paused) {
+        const more = replay.advance(dt * 0.5);
+        progressEl.value = (replay.current()?.time ?? 0) / Math.max(0.001, tape.head()!.time);
+        dirty = true;
+        if (!more) stopReplay();
+      }
+      draw(ts);
+      if (replay && !paused) wake();
+      return;
+    }
     if (stroke || demo) pace += (Math.min(gap, 100) - pace) * 0.1;
     if (stroke) {
       carry(stroke, dt);
@@ -999,6 +1064,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   /** The person has pressed something: the first showing is over, or never starts. */
   function stopIntro() {
+    stopReplay();
     introduced = true;
     window.clearTimeout(introTimer);
     if (!demo?.unasked) return;
@@ -1020,27 +1086,99 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     }
   };
 
+  function setTool(next: Tool) {
+    if (next !== tool) dryTip();
+    tool = next;
+    canvas!.style.cursor = tool === 'toothpick' ? 'none' : '';
+    choose(toolButtons, toolButtons.find(b => b.dataset.latteToolBtn === next)!);
+  }
+
   for (const btn of toolButtons) {
     on(btn, 'click', () => {
       endStroke();
       stopIntro();
-      const next = btn.dataset.latteToolBtn as Tool;
-      if (next !== tool) dryTip();
-      tool = next;
-      canvas.style.cursor = tool === 'toothpick' ? 'none' : '';
-      choose(toolButtons, btn);
+      setTool(btn.dataset.latteToolBtn as Tool);
       redraw();
     });
   }
+
+  function stopReplay() {
+    if (!replay) return;
+    replay = null;
+    lastTs = 0;
+    // The targets alternate on the same display, so force a complete repaint.
+    redraw();
+  }
+
+  on(replayBtn, 'click', () => {
+    const head = tape.head();
+    if (!head || demo || stroke) return;
+    clearServed();
+    lifted = null;
+    hover = null;
+    paused = false;
+    pauseBtn.textContent = 'Pause';
+    progressEl.value = 0;
+    replay = playback(head, createCup());
+    lastTs = 0;
+    redraw();
+    pauseBtn.focus({ preventScroll: true });
+  });
+  on(pauseBtn, 'click', () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+    lastTs = 0;
+    wake();
+  });
+  on(one('[data-stop]'), 'click', () => {
+    stopReplay();
+    replayBtn.focus({ preventScroll: true });
+  });
+  on(one('[data-take]'), 'click', () => {
+    if (!replay) return;
+    if (kept) remember(kept);
+    kept = null;
+    remember(entry());
+    cup.restore(replay.target.snapshot());
+    tape.branch(replay.current());
+    hasMilk = cup.coverage() > 0.001;
+    moving = true;
+    owner = 'mine';
+    dryTip();
+    order = 'free';
+    guide = startGuide(order);
+    choose(orderButtons, orderButtons.find(btn => btn.dataset.latteOrder === order)!);
+    stopReplay();
+    canvas.focus({ preventScroll: true });
+  });
+
+  const adjust = () => {
+    stopIntro();
+    one('[data-rate]')!.textContent = flow.value + '%';
+    const h = height.valueAsNumber;
+    one('[data-lift]')!.textContent = h < 30 ? 'Low' : h < 65 ? 'Mid' : 'High';
+    if (stroke?.kind === 'pour') pitcher();
+    wake();
+  };
+  on(flow, 'input', adjust);
+  on(height, 'input', adjust);
+  const glazes = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-glaze]'));
+  for (const btn of glazes) on(btn, 'click', () => {
+    clearServed();
+    glaze = btn.dataset.glaze as Glaze;
+    choose(glazes, btn);
+    drawTable(china, glaze, false);
+  });
 
   for (const btn of orderButtons) {
     on(btn, 'click', () => {
       endStroke();
       stopIntro();
       order = btn.dataset.latteOrder as Order;
+      if (order !== 'free') setTool('pour');
       choose(orderButtons, btn);
       // Your own milk stays. An empty or demonstration cup starts over.
-      if (demo || owner !== 'mine' || !hasMilk) {
+      if (demo || owner !== 'mine' || !tape.head()) {
         if (kept) remember(kept);
         kept = null;
         clearServed();
@@ -1058,29 +1196,38 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     if (own) remember(own);
     kept = null;
     clearCup();
+    setTool('pour');
     redraw();
   };
   on(one('[data-latte-reset]'), 'click', freshShot);
 
-  on(undoBtn, 'click', () => {
+  const rewind = (forward: boolean) => {
     endStroke();
     stopIntro();
-    const back = kept ?? undo.pop();
+    const back = forward ? redo.pop() : kept ?? undo.pop();
     if (!back) return;
+    pileOn(forward ? undo : redo, entry());
     kept = null;
     demo = null;
     clearServed();
+    dryTip();
     cup.restore(openCup(back.cup));
+    tape.branch(back.trace);
     ({ guide, owner, milk: hasMilk } = back);
-    // An empty cup follows whatever is ordered now.
     if (!hasMilk) {
       guide = startGuide(order);
       owner = 'empty';
+    } else {
+      order = guide.order;
+      choose(orderButtons, orderButtons.find(b => b.dataset.latteOrder === order)!);
     }
+    if (order === 'bear') setTool(currentStep(guide)?.kind === 'cocoa' ? 'cocoa' : 'pour');
     moving = true;
     dotAt = null;
     redraw();
-  });
+  };
+  on(undoBtn, 'click', () => rewind(false));
+  on(redoBtn, 'click', () => rewind(true));
 
   on(guideBtn, 'click', () => {
     stopIntro();
@@ -1105,17 +1252,6 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   /* ---- Serving ------------------------------------------------------------- */
 
-  /** The finished surface, at whatever size a picture of it needs. */
-  const coffeeAt = (size: number) => {
-    const coffee = document.createElement('canvas');
-    coffee.width = coffee.height = size;
-    const g = coffee.getContext('2d')!;
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(offscreen, 0, 0, size, size);
-    g.drawImage(glossAt(size), 0, 0);
-    return coffee;
-  };
-
   const serve = () => {
     endStroke();
     stopIntro();
@@ -1125,9 +1261,12 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     moving = false;
     lifted = null;
     pin?.classList.remove('is-big');
-    // Judged on the milk alone; the photo has the drawing.
+    // Compare the bear’s cocoa against the plain foam.
     cup.paint(picture.data, false);
-    const verdict = score(picture.data, CUP_PX, order, cup.inkShare());
+    const plain = order === 'bear' ? picture.data.slice() : picture.data;
+    const verdict = order === 'bear'
+      ? (cup.paint(picture.data), score(plain, CUP_PX, order, cup.inkShare(), picture.data))
+      : score(plain, CUP_PX, order, cup.inkShare());
     repaint();
     hover = null;
     draw(performance.now());
@@ -1136,7 +1275,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     setStatus('Served. Someone would like a look.');
     void import('./counter').then(({ serveAtCounter }) => {
       if (destroyed || mine !== serving) return;
-      const full = drawCupAlone(coffeeAt);
+      const full = drawPhoto(offscreen, glaze, false);
       const small = document.createElement('canvas');
       small.width = small.height = 540;
       small.getContext('2d')!.drawImage(full, 0, 0, 540, 540);
@@ -1156,7 +1295,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     setStatus(`${stars} of 3 stars. ${quip}`);
     const asked = order;
     const mine = serving;
-    drawPhoto(coffeeAt).toBlob((blob) => {
+    drawPhoto(offscreen, glaze).toBlob((blob) => {
       if (!blob || destroyed || mine !== serving) return;
       if (photo) URL.revokeObjectURL(photo);
       photo = URL.createObjectURL(blob);
@@ -1213,18 +1352,38 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const unpin = () => {
     if (!pin) return;
     pin.hidden = true;
+    trace.hidden = true;
+    wake();
     pin.classList.remove('is-big');
     for (const b of refButtons) b.setAttribute('aria-pressed', 'false');
   };
 
+  on(one('[data-browse]'), 'click', () => {
+    stopIntro();
+    album.showModal();
+  });
+  on(opacity, 'input', wake);
+  on(reference ?? null, 'load', wake);
   for (const btn of refButtons) {
     on(btn, 'click', () => {
       if (!pin) return;
+      if (album.open) album.close();
       if (btn.getAttribute('aria-pressed') === 'true') return unpin();
       stopIntro();
       clearServed();
       unpin();
-      btn.setAttribute('aria-pressed', 'true');
+      if (owner === 'demo' || demo) {
+        if (kept) remember(kept);
+        kept = null;
+        clearCup();
+      }
+      order = 'free';
+      guide = startGuide(order);
+      choose(orderButtons, orderButtons.find(b => b.dataset.latteOrder === 'free')!);
+      setTool('pour');
+      for (const b of refButtons) b.setAttribute('aria-pressed', String(b.dataset.latteRef === btn.dataset.latteRef));
+      trace.hidden = false;
+      redraw();
       const img = pin.querySelector('img')!;
       img.src = btn.dataset.latteRef!;
       img.alt = btn.dataset.alt ?? '';
@@ -1259,7 +1418,50 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     wake();
   });
   on(canvas, 'contextmenu', (e: Event) => e.preventDefault());
-  on(document, 'visibilitychange', () => (document.hidden ? sleep() : wake()));
+  // Keyboard strokes use the same solver and guide as a finger or stylus.
+  let cursor: Point = [0.5, 0.47];
+  on(canvas, 'focus', () => {
+    if (stroke) return;
+    const step = currentStep(guide);
+    if (step && showGuide) cursor = step.kind === 'arrow' ? step.from : step.kind === 'zigzag' ? zigzag(0) : step.kind === 'cocoa' ? step.path(0) : step.at;
+    hover = cursor;
+    wake();
+  });
+  on(canvas, 'keydown', (e: KeyboardEvent) => {
+    if (replay || e.altKey || e.metaKey || e.ctrlKey) return;
+    const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
+    const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
+    if (!dx && !dy && e.code !== 'Space') return;
+    e.preventDefault();
+    if (stroke && stroke.id !== -1) return;
+    const step = e.shiftKey ? 0.004 : 0.018;
+    const rect = canvas.getBoundingClientRect();
+    const event = new PointerEvent('pointermove', {
+      pointerId: -1, pointerType: 'mouse', button: 0,
+      clientX: rect.left + (cursor[0] + dx * step) * rect.width,
+      clientY: rect.top + (cursor[1] + dy * step) * rect.height,
+    });
+    cursor = toCup(event, rect);
+    if (dx || dy) onMove(event);
+    else if (!e.repeat) onDown(event);
+  });
+  on(canvas, 'keyup', (e: KeyboardEvent) => {
+    if (e.code === 'Space' && stroke?.id === -1) {
+      endStroke();
+      hover = cursor;
+      wake();
+    }
+  });
+  on(canvas, 'blur', () => {
+    if (stroke?.id === -1) endStroke();
+    hover = null;
+    wake();
+  });
+  on(window, 'blur', endStroke);
+  on(document, 'visibilitychange', () => {
+    if (document.hidden) { endStroke(); sleep(); }
+    else wake();
+  });
   on(motion, 'change', redraw);
 
   const sized = new ResizeObserver(() => {

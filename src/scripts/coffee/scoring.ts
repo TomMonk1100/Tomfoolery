@@ -44,6 +44,9 @@ export interface Features {
   stem: number;
   /** Length of the milk's edge for its area. A round pool is 1. */
   detail: number;
+  /** Bear ears in the foam and details drawn onto that foam. */
+  ears: boolean;
+  face?: ReturnType<typeof faceMarks>;
 }
 
 /** Brighter than this is milk. */
@@ -69,21 +72,27 @@ function milkMask(data: Uint8ClampedArray, size: number) {
   return { mask, share: milk / inside, count: milk };
 }
 
-/** The size of the largest joined piece of milk. */
-function largest(mask: Uint8Array, size: number) {
+/** Keep the two smaller pools above the face distinct from the face itself. */
+function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
   const seen = new Uint8Array(mask.length);
   const stack = new Int32Array(mask.length);
   let best = 0;
+  let left = false;
+  let right = false;
   for (let start = 0; start < mask.length; start++) {
     if (!mask[start] || seen[start]) continue;
     let top = 0;
     let count = 0;
+    let sumX = 0;
+    let sumY = 0;
     stack[top++] = start;
     seen[start] = 1;
     while (top) {
       const i = stack[--top];
       count++;
       const x = i % size;
+      sumX += x;
+      sumY += Math.floor(i / size);
       for (const n of [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, i - size, i + size]) {
         if (n >= 0 && n < mask.length && mask[n] && !seen[n]) {
           seen[n] = 1;
@@ -92,8 +101,56 @@ function largest(mask: Uint8Array, size: number) {
       }
     }
     best = Math.max(best, count);
+    if (count < total * 0.02 || count > total * 0.23) continue;
+    const dx = sumX / count - axis.x;
+    const dy = sumY / count - axis.y;
+    if (dy * axis.cos - dx * axis.sin < -0.09 * size) {
+      const u = dx * axis.cos + dy * axis.sin;
+      if (u < -0.09 * size) left = true;
+      if (u > 0.09 * size) right = true;
+    }
   }
-  return best;
+  const main = best / total;
+  return { main, ears: main > 0.5 && left && right };
+}
+
+/**
+ * Compare the two renders so natural crema lines never become cocoa. Count
+ * only marks on milk in the drawing's own coordinates. A stripe across the
+ * face does not count as two eyes, nor does a muzzle arch count as a nose.
+ */
+function faceMarks(mask: Uint8Array, size: number, axis: Axis, plain: Uint8ClampedArray, drawn: Uint8ClampedArray) {
+  const ears = [0, 0];
+  const eyes = [0, 0];
+  const muzzle = [0, 0];
+  const smile = [0, 0];
+  let bridge = 0;
+  let nose = 0;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || plain[4 * i + 1] - drawn[4 * i + 1] < 50) continue;
+    const dx = i % size - axis.x;
+    const dy = Math.floor(i / size) - axis.y;
+    const u = (dx * axis.cos + dy * axis.sin) / size;
+    const v = (dy * axis.cos - dx * axis.sin) / size;
+    const x = Math.abs(u);
+    const side = u > 0 ? 1 : 0;
+    if (v < -0.105 && x > 0.12) ears[side]++;
+    if (v > -0.085 && v < 0.035) {
+      if (x > 0.045 && x < 0.17) eyes[side]++;
+      if (x < 0.035) bridge++;
+    }
+    if (x > 0.108 && x < 0.215 && v > 0.075 && v < 0.255) muzzle[side]++;
+    if (x > 0.03 && x < 0.095 && v > 0.116 && v < 0.22) smile[side]++;
+    if (x < 0.036 && v > 0.08 && v < 0.133) nose++;
+  }
+  const dot = size * size * 0.00032;
+  return {
+    earMarks: Math.min(...ears) >= dot,
+    eyes: Math.min(...eyes) >= dot && bridge < dot,
+    muzzle: Math.min(...muzzle) >= dot,
+    nose: nose >= dot,
+    smile: Math.min(...smile) >= dot * 0.5,
+  };
 }
 
 interface Axis {
@@ -182,16 +239,17 @@ function upright(mask: Uint8Array, size: number, axis: Axis) {
   return { grid, half, wide, tall };
 }
 
-export function measure(data: Uint8ClampedArray, size: number): Features {
+export function measure(data: Uint8ClampedArray, size: number, withInk?: Uint8ClampedArray): Features {
   const { mask, share, count } = milkMask(data, size);
-  const none: Features = { milk: share, main: 0, dip: 0, point: 1, bands: 0, lines: 0, stem: 0, detail: 0 };
+  const none: Features = { milk: share, main: 0, dip: 0, point: 1, bands: 0, lines: 0, stem: 0, detail: 0, ears: false };
   if (share < 0.01) return none;
 
   let edge = 0;
   for (let i = size; i < mask.length - size; i++) {
     if (mask[i] && (!mask[i - 1] || !mask[i + 1] || !mask[i - size] || !mask[i + size])) edge++;
   }
-  const { grid, half, wide, tall } = upright(mask, size, centreLine(mask, size));
+  const axis = centreLine(mask, size);
+  const { grid, half, wide, tall } = upright(mask, size, axis);
   const at = (u: number, row: number) => grid[row * wide + half + u];
 
   /** Separate stretches of milk going down one column. */
@@ -279,7 +337,8 @@ export function measure(data: Uint8ClampedArray, size: number): Features {
 
   return {
     milk: share,
-    main: largest(mask, size) / count,
+    ...pieces(mask, size, count, axis),
+    face: withInk ? faceMarks(mask, size, axis, data, withInk) : undefined,
     dip,
     point,
     bands,
@@ -291,6 +350,7 @@ export function measure(data: Uint8ClampedArray, size: number): Features {
 
 /** The features each design is known by. All of them make it plain. */
 const MARKS: Record<Design, (f: Features) => boolean[]> = {
+  bear: (f) => [f.ears, !!f.face?.earMarks, !!f.face?.eyes, !!f.face?.muzzle, !!f.face?.nose, !!f.face?.smile],
   heart: (f) => [f.main > 0.9 && f.lines <= 1 && f.bands <= 2, f.dip > 0.025, f.point < 0.5],
   tulip: (f) => [f.bands >= 3 && f.lines < 4, f.stem > 0.5],
   rosetta: (f) => [f.lines >= 4, f.stem > 0.5],
@@ -298,11 +358,19 @@ const MARKS: Record<Design, (f: Features) => boolean[]> = {
 
 /** What the drawing plainly is, if anything. */
 function seen(f: Features): Design | null {
-  return (['rosetta', 'tulip', 'heart'] as const).find((design) => MARKS[design](f).every(Boolean)) ?? null;
+  return (['bear', 'rosetta', 'tulip', 'heart'] as const).find((design) => MARKS[design](f).every(Boolean)) ?? null;
 }
 
 /** What to try when a design is nearly there, by the first feature missing. */
 const NEXT: Record<Design, readonly string[]> = {
+  bear: [
+    'Add two small ears above the big round face.',
+    'Draw a cocoa curve inside each ear.',
+    'Give the bear two little sleepy eyes.',
+    'Draw a big arch for the muzzle.',
+    'Dot a cocoa nose just above the smile.',
+    'Finish with a little smile under the nose.',
+  ],
   heart: [
     'Close. Keep the jug still in one spot.',
     'Close. Lift and cut straight down through the top.',
@@ -313,6 +381,7 @@ const NEXT: Record<Design, readonly string[]> = {
 };
 
 const NAILED: Record<Order, string> = {
+  bear: 'A sleepy little bear. Let him have the coffee.',
   heart: 'That is a heart. Somebody likes you.',
   tulip: 'A real tulip. Scout is impressed.',
   rosetta: 'A proper rosetta. Frame it, then drink it.',
@@ -325,10 +394,11 @@ const DREW = 'You drew on it. Now nobody can drink it.';
 
 /**
  * `data` is the milk without any drawing, so lines on a heart leave it a heart.
- * `ink` is the share of the cup drawn on.
+ * `ink` is the share of the cup drawn on. For the bear, `withInk` is
+ * the same picture with drawing enabled.
  */
-export function score(data: Uint8ClampedArray, size: number, order: Order, ink = 0): Verdict {
-  const f = measure(data, size);
+export function score(data: Uint8ClampedArray, size: number, order: Order, ink = 0, withInk?: Uint8ClampedArray): Verdict {
+  const f = measure(data, size, withInk);
   const drawn = ink > DRAWN;
   const say = (stars: 1 | 2 | 3, kind: Kind, quip: string): Verdict => ({ stars, kind, quip });
 
@@ -343,7 +413,7 @@ export function score(data: Uint8ClampedArray, size: number, order: Order, ink =
     if (made || (f.milk > 0.08 && f.milk < 0.65 && f.detail > 1.5)) return say(3, 'nailed', NAILED.free);
     return say(2, 'close', 'Tidy. Try a cut or some etching.');
   }
-  if (made === order) return say(3, 'nailed', drawn ? DREW : NAILED[order]);
+  if (made === order) return say(3, 'nailed', drawn && order !== 'bear' ? DREW : NAILED[order]);
   if (made) return say(2, 'other', `Ordered a ${order}, got a ${made}. Still drinking it.`);
 
   const marks = MARKS[order](f);

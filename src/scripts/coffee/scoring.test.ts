@@ -27,7 +27,12 @@ function settle(cup: Cup) {
   return data;
 }
 
-const made = new Map<string, Uint8ClampedArray>();
+interface Picture {
+  plain: Uint8ClampedArray;
+  withInk?: Uint8ClampedArray;
+  ink?: number;
+}
+const made = new Map<string, Picture>();
 
 /** A demonstration's gestures, as an unsteady hand might make them. */
 function played(order: Order, hand: Hand) {
@@ -36,7 +41,7 @@ function played(order: Order, hand: Hand) {
   return made.get(key)!;
 }
 
-function play(order: Order, hand: Hand) {
+function play(order: Order, hand: Hand, omitCocoa?: number): Picture {
   const cup = createCup();
   let seed = 7;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
@@ -45,12 +50,14 @@ function play(order: Order, hand: Hand) {
     shake = [(shake[0] + random() * 2 * hand.jitter) / 2, (shake[1] + random() * 2 * hand.jitter) / 2];
     return [x + hand.off[0] + shake[0], y + hand.off[1] + shake[1]];
   };
+  let cocoa = 0;
   for (const m of DEMOS[order]) {
+    if (m.kind === 'cocoa' && ++cocoa === omitCocoa) continue;
     if (m.kind === 'aim') {
       cup.settle(m.secs / hand.speed);
       continue;
     }
-    const path = m.kind === 'pour' ? m.path : (u: number): Point => [m.from[0] + (m.to[0] - m.from[0]) * u, m.from[1] + (m.to[1] - m.from[1]) * u];
+    const path = m.kind !== 'cut' ? m.path : (u: number): Point => [m.from[0] + (m.to[0] - m.from[0]) * u, m.from[1] + (m.to[1] - m.from[1]) * u];
     const secs = m.secs / hand.speed;
     const n = Math.max(1, Math.round(secs * HZ));
     let last = held(path(0));
@@ -58,11 +65,17 @@ function play(order: Order, hand: Hand) {
     for (let i = 1; i <= n; i++) {
       const p = held(path(i / n));
       if (m.kind === 'pour') cup.pourTo(p[0], p[1], secs / n);
+      else if (m.kind === 'cocoa') cup.inkTo(...last, ...p, m.radius, m.radius, 0.95);
       else cup.cutTo(last[0], last[1], p[0], p[1], secs / n);
       last = p;
     }
   }
-  return settle(cup);
+  const withInk = settle(cup);
+  const ink = cup.inkShare();
+  if (!ink) return { plain: withInk };
+  const plain = new Uint8ClampedArray(withInk.length);
+  cup.paint(plain, false);
+  return { plain, withInk, ink };
 }
 
 function poured(path: (u: number) => Point, secs: number, cup = createCup()) {
@@ -73,20 +86,43 @@ function poured(path: (u: number) => Point, secs: number, cup = createCup()) {
 }
 
 const at = (x: number, y: number) => (): Point => [x, y];
-const judge = (data: Uint8ClampedArray, order: Order) => score(data, CUP_PX, order);
+const judge = (data: Uint8ClampedArray | Picture, order: Order) =>
+  data instanceof Uint8ClampedArray ? score(data, CUP_PX, order) : score(data.plain, CUP_PX, order, data.ink, data.withInk);
 
 describe('scoring', () => {
-  describe.each(['heart', 'tulip', 'rosetta'] as const)('a %s', (design) => {
+  describe.each(['heart', 'tulip', 'rosetta', 'bear'] as const)('a %s', (design) => {
     it.each(HANDS)('gets three stars poured %s', (_, hand) => {
       expect(judge(played(design, hand), design)).toMatchObject({ stars: 3, kind: 'nailed' });
     });
 
     it('is named when something else was ordered', () => {
       const picture = played(design, HANDS[0][1]);
-      for (const order of (['heart', 'tulip', 'rosetta'] as const).filter((o) => o !== design)) {
+      for (const order of (['heart', 'tulip', 'rosetta', 'bear'] as const).filter((o) => o !== design)) {
         expect(judge(picture, order)).toMatchObject({ stars: 2, kind: 'other', quip: `Ordered a ${order}, got a ${design}. Still drinking it.` });
       }
     });
+  });
+
+  it('sees the bear from cocoa marks, not the amount of ink', () => {
+    const picture = played('bear', HANDS[0][1]);
+    expect(judge({ ...picture, withInk: picture.plain }, 'bear')).toMatchObject({ stars: 2, kind: 'close', quip: expect.stringContaining('ear') });
+    expect(judge({ ...picture, withInk: undefined }, 'bear').stars).toBe(2);
+  });
+
+  it.each([[1, 'ear'], [4, 'eyes'], [5, 'muzzle'], [6, 'nose'], [7, 'smile']] as const)('notices missing cocoa stroke %i', (stroke, hint) => {
+    const picture = play('bear', HANDS[0][1], stroke);
+    expect(judge(picture, 'bear')).toMatchObject({ stars: 2, kind: 'close', quip: expect.stringContaining(hint) });
+  });
+
+  it('rejects a cocoa stripe drawn straight across both eyes', () => {
+    const picture = played('bear', HANDS[0][1]);
+    const withInk = picture.withInk!.slice();
+    const middle = CUP_PX / 2;
+    for (let row = middle - 3; row <= middle; row++) {
+      const start = 4 * (row * CUP_PX + middle - 40);
+      withInk.fill(32, start, start + 80 * 4);
+    }
+    expect(judge({ ...picture, withInk }, 'bear').quip).toContain('eyes');
   });
 
   it('asks for a cut when a pool was ordered as a heart', () => {
@@ -115,7 +151,7 @@ describe('scoring', () => {
 
   it('keeps every hint short', () => {
     const picture = settle(poured(at(0.5, 0.47), 1.6));
-    for (const order of ['heart', 'tulip', 'rosetta', 'free'] as const) {
+    for (const order of ['heart', 'tulip', 'rosetta', 'bear', 'free'] as const) {
       const { quip } = judge(picture, order);
       expect(quip.split(' ').length).toBeLessThan(12);
     }

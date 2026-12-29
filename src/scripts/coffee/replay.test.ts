@@ -1,0 +1,36 @@
+import { expect, it } from 'vitest';
+import { createCup } from './milk';
+import { playback, record } from './replay';
+
+it('recreates the solver state including pitcher changes, etching and drawing', () => {
+  const tape = record(createCup());
+  const { cup } = tape;
+  cup.setPitcher(0.85, 0.2);
+  cup.press(0.5, 0.5);
+  cup.pourTo(0.5, 0.48, 0.7);
+  const pivot = tape.head()!;
+  const early = cup.snapshot();
+  cup.cutTo(0.5, 0.2, 0.5, 0.8, 0.15);
+  cup.etchTo(0.35, 0.4, 0.52, 0.6);
+  cup.nudgeTo(0.48, 0.52, 0.51, 0.55, 1);
+  cup.inkTo(0.45, 0.5, 0.55, 0.5, 0.01, 0.01, 1);
+  cup.settle(0.25);
+  const film = playback(tape.head()!, createCup());
+  expect(film.advance(0.7)).toBe(true);
+  expect(film.current()).toBe(pivot);
+  const same = (state: typeof early) => {
+    const copy = film.target.snapshot();
+    expect(copy.hand).toEqual(state.hand);
+    for (const [i, a] of copy.fields.entries()) expect(a.every((v, k) => v === state.fields[i][k])).toBe(true);
+    expect(copy.ink).toEqual(state.ink);
+  };
+  same(early);
+  expect(film.advance(1)).toBe(false);
+  same(cup.snapshot());
+  tape.branch(pivot);
+  cup.restore(early);
+  cup.settle(0.1);
+  expect(tape.head()?.prev).toBe(pivot);
+  cup.reset();
+  expect(tape.head()).toBeNull();
+});

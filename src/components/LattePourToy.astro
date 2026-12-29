@@ -11,6 +11,7 @@ const ORDERS = [
   { id: 'heart', name: 'Heart', art: 'M24 36C13 29 11 22 13.500 17.500C16 13 22 13 24 18C26 13 32 13 34.500 17.500C37 22 35 29 24 36Z' },
   { id: 'tulip', name: 'Tulip', art: 'M24 9C27 11 29 13 24 17C19 13 21 11 24 9ZM15 19Q24 17 33 19Q31 26 24 23Q17 26 15 19ZM11 27Q24 27 37 27Q34 39 24 39Q14 39 11 27Z' },
   { id: 'rosetta', name: 'Rosetta', art: 'M24 8Q29 11 24 15Q19 11 24 8ZM16 15Q24 22 32 15Q31 21 24 21Q17 21 16 15ZM12 22Q24 31 36 22Q34 29 24 29Q14 29 12 22ZM11 30Q24 40 37 30Q34 39 24 39Q14 39 11 30Z' },
+  { id: 'bear', name: 'Bear', art: 'M14 17a5 5 0 1 1 6-4Q24 12 28 13a5 5 0 1 1 6 4C45 43 3 43 14 17ZM17 22a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M28 22a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M21 26Q24 24 27 26Q24 32 21 26' },
   { id: 'free', name: 'Free pour', art: 'M13 31C16 17 24 14 25 22C26 29 18 29 20 23C23 13 36 13 35 23C34 29 31 33 26 36C33 34 38 29 37 20L31 13C20 9 11 18 13 31Z' },
 ] as const;
 
@@ -27,32 +28,45 @@ const ICONS = {
   cut: 'M12 3.200Q12.500 11 11.800 20.800M7.600 16.400L11.900 21L16.400 16.200M5 6.200C2.500 11 4.500 15 7 12M19 6C21.800 10.500 19.800 15 17 12.200',
   etch: 'M20.800 3.400L11.500 12.900M17.800 3.200Q21 2.600 21 6.400M3.200 17.800C5.800 13.600 9.600 14.400 9 17.600C8.600 20.400 12.600 21.600 15.800 18.600',
   toothpick: 'M3.400 20.800L16.400 7.400Q19 3.400 20.800 4.200Q21.600 6 17.800 8.600ZM3.400 20.800L7.600 17.600',
+  cocoa: 'M5 19L7 13L16 4Q18 2 21 5L20 8L11 17ZM14 6L18 10M4 21L3 22',
   undo: 'M8.600 4.600L3.800 9.400L8.800 13.800M4.200 9.400C10 8.600 18.600 8.400 19.400 14.200C20 18.800 15.600 20.400 11 19.800',
   fresh: 'M5 10.200Q11 9.400 17 10.400C16.600 16 14.400 19.600 11 19.600C7.400 19.600 5.400 16 5 10.200ZM16.800 11.600C21 11 20.800 16.400 15.800 16M8.800 7.200Q7.400 5.400 9 3.400M13 7.200Q11.600 5.400 13.200 3.400',
   guide: 'M12 3.600Q14 3.600 15.600 4.400M19 7Q20.400 8.800 20.400 11M20 15.200Q18.800 17.800 16.600 19.200M12.600 20.400Q10.200 20.600 8.200 19.600M5 17Q3.600 15 3.600 12.600M4.200 8.200Q5.600 5.800 7.800 4.600M12 10.800L12.200 13.200M10.800 12L13.200 12',
 } as const;
-const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick', 'Toothpick']] as const;
+const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick', 'Pick'], ['cocoa', 'Cocoa']] as const;
 ---
 
-<section class="pour" data-latte-toy aria-label="Pour your own latte art">
+<section id="pour" class="pour" data-latte-toy aria-label="Pour your own latte art">
   <div class="pour__words">
     <slot />
     <h2 class="giant giant--m">Pour one yourself</h2>
+    <div class="pour__settings pour__needs-js">
+      <div class="pour__glazes" role="group" aria-label="Cup glaze">
+        <span>My mug</span>
+        {['Ivory','Jade','Blue'].map((colour, i) => (
+          <button type="button" data-glaze={colour.toLowerCase()} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={colour} title={colour}></button>
+        ))}
+      </div>
+      <label>Flow <input type="range" min="10" max="100" step="5" value="60" data-flow /><output data-rate>60%</output></label>
+      <label>Height <input type="range" min="0" max="100" step="5" value="10" data-height /><output data-lift>Low</output></label>
+      <p>Pour low for white foam. Lift the jug to blend it in.</p>
+    </div>
     <p class="pour__status" data-latte-status aria-live="polite">Hold in the ring until it fills.</p>
   </div>
 
   <div class="pour__station">
     <div class="pour__cup" data-latte-stage>
-      <span class="pour__saucer" aria-hidden="true"></span>
-      <span class="pour__handle" aria-hidden="true"></span>
+      <canvas class="pour__china" width="1080" height="1080" data-latte-china aria-hidden="true"></canvas>
       <div class="pour__rim" data-latte-cup>
         <canvas
           data-latte-canvas
-          role="img"
-          aria-label="A cup of espresso. Press and hold to pour milk."
+          role="application" tabindex="0"
+          aria-label="Latte art cup. Move with the arrows and hold Space to use your tool."
+          aria-describedby="pour-keys"
         ></canvas>
         <canvas class="pour__air pour__needs-js" data-latte-air aria-hidden="true"></canvas>
       </div>
+      <canvas class="pour__china" width="1080" height="1080" data-latte-finish aria-hidden="true"></canvas>
       <span class="pour__cue pour__needs-js" data-latte-cue aria-hidden="true">Hold in the ring</span>
       <span class="pour__steam" aria-hidden="true"><i></i><i></i><i></i></span>
       <figure class="pour__pin" data-latte-pin hidden>
@@ -64,20 +78,28 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     </div>
 
     <div class="pour__tools pour__needs-js">
+      <div class="pour__film" data-film hidden>
+        <button type="button" class="tab" data-pause>Pause</button>
+        <progress max="1" value="0" aria-label="Replay progress"></progress>
+        <button type="button" class="tab" data-take>Pour from here</button>
+        <button type="button" class="tab" data-stop>Back</button>
+      </div>
       <div class="pour__switch" role="group" aria-label="Barista tool">
         {TOOLS.map(([id, name]) => (
-          <button type="button" class:list={['tab', id === 'pour' && 'is-active']} data-latte-tool-btn={id} aria-pressed={id === 'pour' ? 'true' : 'false'}>
+          <button type="button" class:list={['tab', id === 'pour' && 'is-active']} data-latte-tool-btn={id} title={id === 'toothpick' ? 'Toothpick' : name} aria-pressed={id === 'pour' ? 'true' : 'false'}>
             <svg class="pour__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[id]} /></svg>{name}
           </button>
         ))}
       </div>
       <div class="pour__row">
         <button type="button" class="tab" data-latte-undo disabled><svg class="pour__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.undo} /></svg>Undo</button>
+        <button type="button" class="tab" data-redo disabled>Redo</button>
         <button type="button" class="tab" data-latte-reset><svg class="pour__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.fresh} /></svg>Fresh shot</button>
         <button type="button" class="tab" data-latte-guide aria-pressed="true"><svg class="pour__icon" viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS.guide} /></svg>Guide</button>
       </div>
     </div>
 
+    <p id="pour-keys" class="pour__keys">Move with the arrow keys. Hold Space to draw. Shift slows you down.</p>
     <div class="pour__counter" data-latte-counter hidden>
       <span class="pour__wood" aria-hidden="true"></span>
       <span class="pour__catbox" aria-hidden="true"><span data-latte-cat></span></span>
@@ -110,7 +132,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
         <button type="button" class:list={['pour__order', id === 'heart' && 'is-active']} data-latte-order={id} aria-pressed={id === 'heart' ? 'true' : 'false'}>
           <svg viewBox="0 0 48 48" aria-hidden="true">
             <circle class="pour__order-cup" cx="24" cy="24" r="22" />
-            <path d={art} />
+            <path fill-rule="evenodd" d={art} />
           </svg>
           <span>{name}</span>
         </button>
@@ -120,6 +142,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     <div class="pour__actions">
       <button type="button" class="btn btn--yellow pour__serve" data-latte-serve>Serve it</button>
       <button type="button" class="btn pour__demo" data-latte-demo data-latte-pour>Show me</button>
+      <button type="button" class="tab" data-replay disabled>Replay mine</button>
     </div>
 
     <div class="pour__shelf" role="group" aria-labelledby="pour-shelf">
@@ -130,9 +153,19 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
           <span>{photo.label}</span>
         </button>
       ))}
+      <button type="button" class="tab pour__browse" data-browse>See all {COFFEE_PHOTOS.length} cups</button>
+      <label class="pour__trace" data-trace hidden>Trace <input type="range" min="0" max="75" value="32" aria-label="Reference opacity" /></label>
     </div>
+    <dialog class="pour__album" aria-label="Choose a latte to trace" data-album>
+      <form method="dialog"><h3>Pick one to trace</h3><button class="tab" type="submit">Close</button></form>
+      <div>{COFFEE_PHOTOS.map((photo) => (
+        <button type="button" data-latte-ref={photo.disc} data-alt={photo.alt} aria-pressed="false" title={photo.caption}>
+          <img src={photo.disc.replace('.webp', '-240.webp')} alt={photo.caption} width="240" height="240" loading="lazy" decoding="async" />
+        </button>
+      ))}</div>
+    </dialog>
   </div>
-  <noscript><style is:inline>.pour__needs-js, .pour__status { display: none !important; }</style></noscript>
+  <noscript><style is:inline>.pour__station, .pour__needs-js, .pour__status { display: none !important; }</style></noscript>
 </section>
 
 <script>
@@ -193,57 +226,43 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   .pour__cup {
     position: relative;
     width: min(100%, 40rem);
-    aspect-ratio: 1.16;
-  }
-
-  .pour__saucer,
-  .pour__rim {
-    position: absolute;
-    top: 0;
-    left: 0;
-    height: 100%;
     aspect-ratio: 1;
-    border-radius: 50%;
   }
-
-  .pour__saucer {
-    background:
-      radial-gradient(circle, transparent 0 61%, rgba(60, 40, 20, 0.16) 63%, transparent 66%),
-      radial-gradient(circle at 36% 30%, #FFFEFA, #F1E7D6 58%, #DCCDB4 72%);
-    box-shadow:
-      inset 0 0 0 0.5rem rgba(255, 255, 255, 0.5),
-      calc(var(--shadow-x) * 1.6) calc(var(--shadow-y) * 1.7) calc(var(--shadow-blur) * 1.5) rgba(20, 18, 50, 0.34);
+  .pour__china { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .pour__rim { position: absolute; inset: 11%; padding: 3.5%; border-radius: 50%; }
+  .pour__keys { display: none; font-weight: 650; font-size: 0.94rem; }
+  .pour__station:has([data-latte-canvas]:focus-visible) .pour__keys { display: block; }
+  .pour__settings {
+    max-width: 22rem; width: 100%; display: grid; align-items: center;
+    color: var(--color-ink); font: 700 1rem/1.25 var(--font-sign);
   }
-
-  /* Seen from above, the handle is a thick bar. */
-  .pour__handle {
-    position: absolute;
-    top: 42.5%;
-    left: 43%;
-    width: 57%;
-    height: 15%;
-    background: linear-gradient(90deg, #E9DBC3 74%, #FFFBF2 88%, #E4D5BB);
-    border-radius: 0 1.6rem 1.6rem 0;
-    box-shadow:
-      inset 0 5px 7px #fff,
-      inset 0 -5px 8px rgba(110, 80, 40, 0.16),
-      calc(var(--shadow-x) * 0.7) calc(var(--shadow-y) * 0.9) var(--shadow-blur) rgba(40, 24, 10, 0.34);
-    rotate: -24deg;
-    transform-origin: 0 50%;
+  .pour__settings label { display: grid; grid-template-columns: 3.7rem 1fr 3rem; align-items: center; gap: .55rem; }
+  .pour__settings output { text-align: right; font-variant-numeric: tabular-nums; }
+  .pour__settings p { font: 550 .95rem/1.35 var(--font-sign); color: var(--color-muted); }
+  .pour input { width: 100%; min-width: 0; height: 44px; accent-color: var(--color-accent-ink); cursor: pointer; }
+  .pour__glazes { display: flex; align-items: center; gap: .4rem; }
+  .pour__glazes span { margin-right: auto; }
+  .pour__glazes button { display: grid; width: 44px; height: 44px; place-items: center; cursor: pointer; }
+  .pour__glazes button::before {
+    content: ""; display: block; width: 30px; height: 30px; border-radius: 50%; background: #f7ecdb;
+    box-shadow: inset 0 -3px 4px #2b160940, inset 0 3px 3px #fff9, 0 2px 4px #36211155;
   }
-
-  .pour__rim {
-    inset: 10% auto auto 0;
-    left: 8.62%;
-    height: 80%;
-    padding: clamp(0.75rem, 1.8vw, 1.25rem);
-    background: linear-gradient(145deg, #FFFDF8, #EADDC6);
-    box-shadow:
-      calc(var(--shadow-x) * 0.8) var(--shadow-y) calc(var(--shadow-blur) * 1.1) rgba(40, 24, 10, 0.36),
-      inset 0 0 0 1px rgba(90, 60, 30, 0.12),
-      inset 0 3px 5px #fff;
-  }
-
+  [data-glaze="blue"]::before { background: #487698 !important; }
+  [data-glaze="jade"]::before { background: #669c8b !important; }
+  .pour__glazes button[aria-pressed="true"]::before { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+  .pour__film:not([hidden]) { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; }
+  .pour__film progress { flex: 1 1 4rem; width: 5rem; accent-color: var(--color-accent-ink); }
+  .pour__tools:has(.pour__film:not([hidden])) > :is(.pour__switch, .pour__row) { display: none; }
+  .pour__browse, .pour__trace { grid-column: 1 / -1; justify-content: center; }
+  .pour__trace:not([hidden]) { display: flex; align-items: center; gap: .7rem; font-weight: 700; }
+  .pour__album { margin: auto; padding: 0 1.25rem 1.25rem; border-radius: .25rem; width: min(44rem, 94vw); max-height: 78svh; background: #fff9ed; color: #2b2013; }
+  .pour__album::backdrop { background: #170d08b8; }
+  .pour__album form { display: flex; position: sticky; top: 0; background: inherit; justify-content: space-between; align-items: center; padding-block: 1rem; gap: .5rem; }
+  .pour__album h3 { font: 750 1.25rem/1.2 var(--font-hand); }
+  .pour__album div { display: grid; gap: .7rem; grid-template-columns: repeat(auto-fill, minmax(min(5rem, 25%), 1fr)); }
+  .pour__album div button { border-radius: 50%; cursor: pointer; }
+  .pour__album div button:is(:hover, [aria-pressed="true"]) { outline: .22rem solid #a64e28; }
+  .pour__album img { width: 100%; border-radius: 50%; }
   .pour__rim canvas:not(.pour__air) {
     width: 100%;
     height: 100%;
@@ -265,8 +284,8 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   /* A note in Tom's hand, stuck to the near side of the saucer. */
   .pour__cue {
     position: absolute;
-    bottom: 14%;
-    left: 43%;
+    bottom: 6%;
+    left: 50%;
     z-index: 2;
     padding: 0.55rem 1rem 0.45rem;
     color: #2B2013;
@@ -356,7 +375,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
 
   .pour__bench { grid-area: bench; display: grid; gap: 1.5rem; align-content: start; justify-items: start; }
 
-  /* What to pour: four white signs, each with its design on it. */
+  /* Each pattern has a sign. */
   .pour__orders { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.55rem; width: 100%; max-width: 27rem; }
   .pour__order {
     display: grid;
@@ -382,7 +401,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   .pour__order path { fill: #FBF3E2; }
 
   .pour__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9rem; }
-  .pour__demo { justify-content: center; min-width: 8.5rem; min-height: 3rem; }
+  .pour__demo { justify-content: center; min-height: 3rem; }
   .pour__demo:global(.is-on) { translate: 0 2px; filter: brightness(0.86); }
   .pour__serve { min-height: 3.6rem; padding-inline: 2.4em; font-size: 1.35rem; }
 
@@ -432,9 +451,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   /* A phone: a narrower saucer and rim, so the coffee is as big as it can be
      and there is still room at the sides to scroll with a thumb. */
   @media (max-width: 699px) {
-    .pour__cup { aspect-ratio: 1.06; }
-    .pour__rim { top: 6%; left: 5.66%; height: 88%; padding: 0.5rem; }
-    .pour__handle { left: 47%; width: 60%; }
+
     .pour__air { width: 115%; }
     .pour { row-gap: 0.8rem; }
     .pour__station { gap: 0.7rem; }
@@ -474,5 +491,42 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     .pour__order svg { width: 4.6rem; }
     .pour__actions { justify-content: center; }
     .pour__tools .tab { min-height: 2.75rem; }
+  }
+  .pour__actions { display: grid; width: min(100%, 22rem); grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .pour__actions > button { justify-content: center; font-size: 1rem; min-width: 0; padding-inline: .3rem; }
+  .pour__actions .pour__serve { grid-column: 1 / -1; font-size: 1.3rem; min-height: 3rem; }
+  .pour__orders { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 22rem; gap: .6rem; }
+  .pour__order { padding: .65rem .15rem; gap: .3rem; }
+  .pour__order svg { width: min(3.5rem, 100%); }
+  .pour__order:last-child { grid-column: 1 / -1; grid-auto-flow: column; justify-content: center; align-items: center; gap: .8rem; padding: .4rem; }
+  .pour__order:last-child svg { width: 2rem; }
+  .pour__tools { width: 100%; }
+  .pour__switch { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: min(100%, 28rem); }
+  .pour__switch .tab { padding-inline: 0; flex-direction: column; gap: .15rem; font-size: .95rem; }
+  .pour__row { display: flex; width: 100%; flex-wrap: wrap; gap: .42rem; }
+  .pour__row .tab { font-size: .94rem; padding-inline: .7rem; }
+  .pour__station { gap: .65rem; }
+  .pour__bench { gap: 1.15rem; }
+  @media (max-width: 56.24em) {
+    .pour { grid-template-areas: "words" "orders" "status" "station" "actions" "settings" "shelf"; grid-template-columns: minmax(0,1fr); gap: 1.2rem; justify-items: center; }
+    .pour__words, .pour__bench { display: contents; }
+    .pour__words :global(.lede) { display: none; }
+    .pour__words h2 { grid-area: words; text-align: center; }
+    .pour__settings { grid-area: settings; }
+    .pour__status { grid-area: status; align-self: start; width: min(100%, 26rem); min-height: 5rem; font-size: 1rem; margin-top: 0; padding: .75rem 1rem; }
+    .pour__station { width: min(100%, 32rem); margin-top: 0; }
+    .pour__orders { grid-area: orders; grid-template-columns: repeat(5, minmax(0,1fr)); max-width: 32rem; gap: .3rem; }
+    .pour__orders .pour__order { grid-column: auto; grid-auto-flow: row; justify-content: stretch; gap: .15rem; font-size: .9rem; padding: .5rem .12rem; }
+    .pour__orders .pour__order svg { width: min(2.6rem, 100%); }
+    .pour__actions { grid-area: actions; grid-template-columns: 1fr 1fr 1fr; width: min(100%, 28rem); }
+    .pour__actions .pour__serve { grid-column: auto; font-size: 1.03rem; }
+    .pour__shelf { grid-area: shelf; }
+  }
+  @media (max-width: 470px) {
+    .pour__row .pour__icon { display: none; }
+    .pour__row .tab { padding-inline: .48rem; font-size: .88rem; }
+    .pour__orders .pour__order { font-size: .875rem; }
+    .pour__order:last-child span { font-size: 0; }
+    .pour__order:last-child span::before { content: "Free"; font-size: .875rem; }
   }
 </style>
