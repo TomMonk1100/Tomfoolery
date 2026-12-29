@@ -6,15 +6,12 @@ import { COFFEE_PHOTOS } from '../data/coffee';
  * the milk is milk.ts, the guides are guides.ts, the toothpick toothpick.ts,
  * the pitcher jug.ts and the serving counter.ts.
  */
-/** Each design, drawn small on its button. */
-const ORDERS = [
-  { id: 'heart', name: 'Heart', art: 'M24 36C13 29 11 22 13.500 17.500C16 13 22 13 24 18C26 13 32 13 34.500 17.500C37 22 35 29 24 36Z' },
-  { id: 'tulip', name: 'Tulip', art: 'M24 9C27 11 29 13 24 17C19 13 21 11 24 9ZM15 19Q24 17 33 19Q31 26 24 23Q17 26 15 19ZM11 27Q24 27 37 27Q34 39 24 39Q14 39 11 27Z' },
-  { id: 'rosetta', name: 'Rosetta', art: 'M24 8Q29 11 24 15Q19 11 24 8ZM16 15Q24 22 32 15Q31 21 24 21Q17 21 16 15ZM12 22Q24 31 36 22Q34 29 24 29Q14 29 12 22ZM11 30Q24 40 37 30Q34 39 24 39Q14 39 11 30Z' },
-  { id: 'bear', name: 'Bear', art: 'M14 17a5 5 0 1 1 6-4Q24 12 28 13a5 5 0 1 1 6 4C45 43 3 43 14 17ZM17 22a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M28 22a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M21 26Q24 24 27 26Q24 32 21 26' },
-  { id: 'flower', name: 'Flower', art: 'M24 19C11 13 25 1 27 13Q27 17 24 19ZM29 21C26 7 44 14 36 21Q33 23 29 21ZM29 26C40 17 45 35 33 31Q30 30 29 26ZM26 29C40 32 27 46 24 35Q23 32 26 29ZM21 28C27 41 8 40 15 31Q17 28 21 28ZM19 24C12 36 3 19 14 20Q17 21 19 24ZM20 20C6 21 14 5 20 14Q21 17 20 20ZM20 24a4 4 0 1 0 8 0a4 4 0 1 0-8 0' },
-  { id: 'free', name: 'Free pour', art: 'M13 31C16 17 24 14 25 22C26 29 18 29 20 23C23 13 36 13 35 23C34 29 31 33 26 36C33 34 38 29 37 20L31 13C20 9 11 18 13 31Z' },
-] as const;
+import { menuCup } from '../scripts/coffee/menu';
+const ORDERS = await Promise.all((['heart','tulip','rosetta','bear','flower','free'] as const)
+  .map(async id => ({
+    id, name: id === 'free' ? 'Free pour' : id[0].toUpperCase()+id.slice(1),
+    art: await menuCup(id),
+  })));
 
 /** Three real cups off the wall, to pin up and copy. */
 const SHELF = [
@@ -51,7 +48,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
       </div>
       <label>Flow <input type="range" min="10" max="100" step="5" value="60" data-flow /><output data-rate>60%</output></label>
       <label>Height <input type="range" min="0" max="100" step="5" value="10" data-height /><output data-lift>Low</output></label>
-      <p>Pour low for white foam. Lift the jug to blend it in.</p>
+      <p>Pour low for foam, high to blend. <span class="pour__mouse">Scroll while pouring to lift or lower the jug.</span><span class="pour__touch">Slide a second finger up or down on the cup to change height.</span></p>
     </div>
     <p class="pour__status" data-latte-status aria-live="polite">Hold in the ring until it fills.</p>
   </div>
@@ -65,13 +62,14 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
           <canvas
             data-latte-canvas
             role="application" tabindex="0"
-            aria-label="Latte art cup. Move with the arrows and hold Space to use your tool."
+            aria-label="Latte art cup. Move with the arrows and hold Space to use your tool. Page Up and Page Down change height while pouring."
             aria-describedby="pour-keys"
           ></canvas>
         </div>
         <canvas class="pour__air pour__needs-js" data-latte-air aria-hidden="true"></canvas>
       </div>
       <canvas class="pour__china" width="1080" height="1080" data-latte-finish aria-hidden="true"></canvas>
+      <span class="pour__lift" data-live-lift hidden></span>
       <span class="pour__cue pour__needs-js" data-latte-cue aria-hidden="true">Hold in the ring</span>
       <canvas class="pour__steam-canvas pour__needs-js" data-latte-steam width="180" height="220" aria-hidden="true"></canvas>
       <figure class="pour__pin" data-latte-pin hidden>
@@ -106,7 +104,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
       </div>
     </div>
 
-    <p id="pour-keys" class="pour__keys">Move with the arrow keys. Hold Space to draw. Shift slows you down.</p>
+    <p id="pour-keys" class="pour__keys">Move with the arrow keys. Hold Space to draw. Shift slows you down. Page Up and Page Down change height.</p>
     <div class="pour__counter" data-latte-counter hidden>
       <span class="pour__wood" aria-hidden="true"></span>
       <span class="pour__catbox" aria-hidden="true"><span data-latte-cat></span></span>
@@ -153,10 +151,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     <div class="pour__orders" role="group" aria-label="What to pour">
       {ORDERS.map(({ id, name, art }) => (
         <button type="button" class:list={['pour__order', id === 'heart' && 'is-active']} data-latte-order={id} aria-pressed={id === 'heart' ? 'true' : 'false'}>
-          <svg viewBox="0 0 48 48" aria-hidden="true">
-            <circle class="pour__order-cup" cx="24" cy="24" r="22" />
-            <path fill-rule="evenodd" d={art} />
-          </svg>
+          <img src={art} alt="" width="144" height="144" />
           {id === 'free' ? (<><span class="pour__label-full">Free pour</span><span class="pour__label-short" aria-hidden="true">Free</span></>) : <span>{name}</span>}
         </button>
       ))}
@@ -326,6 +321,11 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   .pour__loupe[hidden] { display: none; }
 
   /* A note in Tom's hand, stuck to the near side of the saucer. */
+  .pour__lift:not([hidden]) {
+    position: absolute; z-index: 4; left: 50%; bottom: 3%; translate: -50%;
+    padding: .35em .85em; background: #173c30; color: #fff9df; border-radius: 1rem;
+    font: 700 .9rem var(--font-sign); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+  }
   .pour__cue {
     position: absolute;
     bottom: 6%;
@@ -441,9 +441,9 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   .pour__order:active { scale: 0.96; }
   .pour__order.is-active { background: var(--sign-yellow); box-shadow: inset 0 0 0 0.16rem var(--sign-yellow), inset 0 0 0 0.3rem var(--sign-black), 0 0.2rem 0 #8A6300, 0 0.5rem 0.8rem -0.3rem rgba(12, 14, 34, 0.45); }
   .pour__order:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
-  .pour__order svg { width: min(3.5rem, 100%); aspect-ratio: 1; }
-  .pour__order-cup { fill: #8A4E24; stroke: #FFFDF5; stroke-width: 3; }
-  .pour__order path { fill: #FBF3E2; }
+  .pour__order img { width: min(3.25rem, 100%); height: auto; border-radius: 50%; box-shadow: 0 0 0 2px #fffcf1, 1px 3px 5px #46261266; }
+  .pour__touch { display: none; }
+  @media (pointer: coarse) { .pour__touch { display: inline; } .pour__mouse { display: none; } }
   .pour__label-short { display: none; }
 
   .pour__actions { display: grid; width: min(100%, 22rem); grid-template-columns: 1fr 1fr; gap: 0.6rem; align-items: center; }
@@ -479,7 +479,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   @keyframes pour-set { 35% { translate: 0 -1.2rem; rotate: -5deg; } }
   @media (prefers-reduced-motion: reduce) { .pour__served, .pour__stars :global(b.is-won), .pour__cup.is-served { animation: none; } }
 
-  #pour { scroll-margin-top: 6rem; }
+  #pour { scroll-margin-top: 0; }
 
   /* Phones and small tablets: single centered stack. */
   @media (max-width: 56.24em) {
@@ -492,7 +492,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     .pour__station { width: min(100%, 32rem); margin-top: 0; }
     .pour__orders { grid-area: orders; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 32rem; gap: 0.45rem; }
     .pour__orders .pour__order { grid-auto-flow: column; justify-content: center; align-items: center; gap: 0.35rem; min-height: 2.9rem; padding: 0.45rem 0.25rem; font-size: 0.92rem; }
-    .pour__orders .pour__order svg { width: min(1.9rem, 100%); }
+    .pour__orders .pour__order img { width: min(1.9rem, 100%); }
     .pour__actions { grid-area: actions; grid-template-columns: 1fr 1fr; width: min(100%, 28rem); }
     .pour__actions .pour__serve { font-size: 1.05rem; }
     .pour__shelf { grid-area: shelf; justify-self: center; }
@@ -534,11 +534,11 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
 
   /* Wide screen: cup in the middle, instructions left, patterns/actions right. */
   @media (min-width: 68.75em) {
-    .pour { grid-template-columns: minmax(0, 1fr) minmax(0, 34rem) minmax(0, 1fr); grid-template-areas: "words station bench"; grid-template-rows: auto; column-gap: clamp(1.5rem, 3vw, 3rem); align-items: center; }
+    .pour { grid-template-columns: minmax(0, 1fr) minmax(0, min(43vw, 35rem, max(24rem, 64svh))) minmax(0, 1fr); grid-template-areas: "words station bench"; grid-template-rows: auto; column-gap: clamp(1.5rem, 3vw, 3rem); align-items: center; }
     .pour__bench { justify-items: center; }
-    .pour__orders { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; max-width: 17rem; }
-    .pour__order { padding-block: 1rem 0.8rem; font-size: 1.05rem; }
-    .pour__order svg { width: 4.6rem; }
+    .pour__orders { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+    .pour__order { padding-block: .55rem; font-size: .94rem; }
+    .pour__order img { width: clamp(2.6rem,4vw,3.4rem); }
     .pour__tools .tab { min-height: 2.75rem; }
   }
   [data-feedback] { font: 600 .9rem var(--font-sign); }
@@ -551,4 +551,52 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   [data-studio] label { display: flex; gap: .35rem; align-items: center; min-width: 0; }
   [data-scale] { min-width: 0; width: 100%; accent-color: #84441a; }
   .pour__served .scenes .tab { padding-inline: .1rem; font-size: clamp(.76rem,3vw,.94rem); }
+  /* Woven café towel under the saucer. Keep both the outer rim and the jug free. */
+  .pour__cup::before {
+    content: ""; position: absolute; inset: 2% 0; rotate: -3deg; border-radius: 3% 2% 4% 2%;
+    background-color: #8baea0;
+    background-image:
+      repeating-linear-gradient(0deg,#fff2 0 1px,transparent 1px 3px),
+      repeating-linear-gradient(90deg,#173b2914 0 1px,transparent 1px 3px),
+      linear-gradient(117deg, #fffae647,transparent 47%,#12352736),
+      repeating-linear-gradient(0deg,#fcf3d849 0 5%,transparent 5% 10%),
+      repeating-linear-gradient(90deg,#fcf3d849 0 5%,transparent 5% 10%);
+    outline: 1px dashed #f8f2dca8; outline-offset: -.48rem;
+    box-shadow: 0 2px 2px #173b2955,0 .6rem 1rem -.5rem #17221c55;
+    pointer-events: none;
+  }
+  .pour__cup { margin-bottom: .65rem; }
+  .pour__order { gap: .52rem; border-radius: .65rem; box-shadow: inset 0 0 0 1px #6a4a2c38,0 2px 0 #6a4a2c40; }
+  .pour__order.is-active { box-shadow: inset 0 0 0 2px #49321d,0 2px 0 #56351e60; }
+  .pour__orders { align-items: stretch; }
+  .pour__bench { gap: .95rem; }
+  @media (min-width: 56.25em) {
+    .pour__words :global(.lede) { font-size: 1.05rem; line-height: 1.38; }
+    .pour__words h2 { margin-top: 0; }
+    .pour__shelf { gap: .45rem; }
+    .pour__ref { font-size: .85rem; }
+    .pour__ref img { max-width: 3.8rem; }
+    .pour__row { gap: .35rem; }
+    .pour__row .tab { padding-inline: .45rem; }
+  }
+  @media (min-width: 68.75em) and (max-height: 800px) {
+    .pour__words { gap: .65rem; }
+    .pour__bench { gap: .75rem; }
+    .pour__orders .pour__order { padding-block: .4rem; }
+    .pour__order img { width: 2.6rem; }
+    .pour__shelf { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .pour__shelf p { display: none; }
+    .pour__ref img { max-width: 2.9rem; }
+    .pour__tools .tab { font-size: .88rem; }
+    .pour__station { gap: .45rem; }
+  }
+  @media (min-width: 56.25em) and (max-width: 74em) {
+    .pour__row .pour__icon { display: none; }
+    .pour__label-short { display: inline; }
+    .pour__label-full { display: none; }
+  }
+  @media (max-width: 390px) {
+    .pour__orders .pour__order { grid-auto-flow: column; gap: .28rem; }
+    .pour__orders .pour__order img { width: 1.45rem; }
+  }
 </style>

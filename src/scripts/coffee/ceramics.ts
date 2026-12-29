@@ -69,6 +69,46 @@ function walnut(c: Context, n: number) {
   c.putImageData(frame, 0, 0);
 }
 
+// A turning tool leaves shallow ridges. Each ring shares a slight wobble
+// from the potter's wheel, but the glaze pools differently in each groove.
+function thrown(c: Context, dark: string, matte: boolean) {
+  c.save();
+  const rand = sequence();
+  const ring = (r: number, offset: number, thickness: number, color: Paint, alpha: number) => {
+    c.beginPath();
+    for (let k = 0; k <= 256; k++) {
+      const a = k * tau / 256;
+      const d = r + offset + 1.45 * Math.sin(3 * a + r * .01)
+        + .75 * Math.sin(7 * a + r * .04) + .24 * Math.sin(18 * a + r * .15);
+      c.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
+    c.closePath();
+    c.lineWidth = thickness;
+    c.strokeStyle = color;
+    c.globalAlpha = alpha;
+    c.stroke();
+  };
+  for (let r = 392; r < 444; r += 7 + rand() * 5) {
+    ring(r, 0, 3.3, dark, .025 + rand() * .034);
+    ring(r, 2, 2.8, '#fffad9', .023 + rand() * .047);
+  }
+  // The glaze breaks over the raised outer ridge, exposing the clay.
+  ring(446, 0, 4.5, dark, .38);
+  ring(446, -.5, 2.6, '#b67847', .48);
+  ring(446, 2.4, 1.8, '#fffad8', .5);
+  ring(432, 0, 2.2, dark, .14);
+  ring(432, -1.5, 1.8, '#fff8e1', .16);
+  // Reflected window panes, distorted by the concavity of the saucer.
+  for (const [angle, radius, strength] of [[.78,.31,.21],[1.16,.15,.15],[3.97,.32,.08],[5.09,.18,.09]]) {
+    const x = 420 * Math.cos(angle), y = 420 * Math.sin(angle);
+    const glow = gradient(c.createRadialGradient(x,y,0,x,y,radius * 440), [
+      [0,'#fff6d8'], [.85,'#ffefd920'], [1,'#ffede300'],
+    ]);
+    ring(420, 0, 60, glow, strength * (matte ? .55 : 1));
+  }
+  c.restore();
+}
+
 function handle(c: Context, [light, body, mid, deep, dark]: string[]) {
   c.save();
   c.rotate(0.64);
@@ -112,6 +152,31 @@ function handle(c: Context, [light, body, mid, deep, dark]: string[]) {
   c.moveTo(420, -80);
   c.quadraticCurveTo(472, -91, 494, -65);
   c.stroke();
+  // A cool narrow catch light on the inside curve, a warmer reflected
+  // edge underneath and a darker patch where the strap meets the bowl.
+  rib(41, gradient(c.createLinearGradient(373, -5, 445, 0), [
+    [0,'#13070894'], [.4,'#411c1022'], [1,'#611d0900'],
+  ]), 0, 0);
+  c.lineCap = 'round';
+  c.strokeStyle = '#fff8e287';
+  c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(408,56);
+  c.bezierCurveTo(441,59,468,75,497,32);
+  c.stroke();
+  c.lineWidth = 2;
+  c.strokeStyle = '#ffd39a63';
+  c.beginPath();
+  c.moveTo(467,79);
+  c.bezierCurveTo(514,68,531,33,527,-9);
+  c.stroke();
+  const rand = sequence();
+  for (let i = 0; i < 110; i++) {
+    const a = (rand() - .5) * Math.PI;
+    const r = 55 + rand() * 31;
+    c.globalAlpha = .07 + rand() * .29;
+    disc(c,.4 + rand() ** 6 * 1.75,dark,447 + r * Math.cos(a), r * Math.sin(a));
+  }
   c.restore();
 }
 
@@ -156,11 +221,10 @@ export function drawTable(canvas: HTMLCanvasElement, glaze: keyof typeof glazes,
   glint(454, 3.37, 4.02, 2.5, '#ffffffb0');
   glint(454, 4.06, 4.42, 2, '#ffffff94');
   glint(447, 0.32, 1.23, 3, '#fff9ee7d');
-  glint(435, 0, tau, 2, '#6f381636');
-  glint(430, 0, tau, 1, '#62371730');
+  thrown(c, dark, glaze === 'dark');
 
-  shadow(342, 42, 56, 455, 0.39);
-  shadow(360, 12, 17, 421, 0.45);
+  shadow(342, 42, 56, 455, 0.53);
+  shadow(360, 12, 17, 421, 0.56);
   handle(c, glazes[glaze]);
   disc(c, 384, bevel(384, [[0, light], [0.45, mid], [0.84, deep], [1, dark]]));
   disc(c, 382, bevel(382, [[0, light], [0.42, body], [0.83, mid], [1, deep]]));
@@ -187,6 +251,36 @@ export function drawTable(canvas: HTMLCanvasElement, glaze: keyof typeof glazes,
     }
   }
   c.globalAlpha = 1;
+  // An impressed paw on the saucer. The lower edge catches the window;
+  // iron oxide gathers in the little dents under the glaze.
+  c.save();
+  c.translate(-37, 411);
+  c.rotate(-.13);
+  for (const [dy, colour] of [[1.6, '#fffdf299'], [0, '#22100882']] as const) {
+    c.save();
+    c.translate(0, dy);
+    c.fillStyle = colour;
+    c.beginPath();
+    c.moveTo(-9, 5);
+    c.bezierCurveTo(-4,-4, 2,-6, 9,5);
+    c.bezierCurveTo(14,13, 4,11, 0,10);
+    c.bezierCurveTo(-4,10,-14,14,-9,5);
+    c.fill();
+    for (const side of [-1,1]) {
+      c.beginPath();
+      c.ellipse(side * 4.5,-8,3.35,5,side * .16,0,tau);
+      c.fill();
+      c.beginPath();
+      c.ellipse(side * 12,-2.8,3.15,4.55,side * .46,0,tau);
+      c.fill();
+    }
+    c.restore();
+  }
+  c.restore();
+  // Paired highlights break as the lip curves past a mullion.
+  glint(374, .21, .43, 2.4, '#ffe9ba56');
+  glint(374, .46, .83, 2.3, '#ffefd27e');
+  glint(375, .86, 1.16, 2.4, '#ffefd23d');
   glint(379, 3.49, 4.08, 3.2, '#fffef6cd');
   glint(379, 4.13, 4.34, 2.8, '#fffffeb5');
   glint(376, 3.48, 4.37, 1, '#fffef785');

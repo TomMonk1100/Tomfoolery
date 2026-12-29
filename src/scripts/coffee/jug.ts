@@ -54,35 +54,106 @@ function sheet(s: number) {
   return { canvas, g };
 }
 
+// A little enamel shop cat on the front, drawn for a 25 px face.
+// The tilt follows the steel rather than the upright page.
+function shopCat(g: G) {
+  g.save();
+  g.translate(.163, .096);
+  g.transform(.00091, -.00012, .00016, .00091, 0, 0);
+  const coat = g.createLinearGradient(-36, 0, 33, 0);
+  coat.addColorStop(0, '#123635');
+  coat.addColorStop(.52, '#24605b');
+  coat.addColorStop(1, '#112c32');
+  g.beginPath();
+  g.moveTo(-32,-4);
+  g.quadraticCurveTo(-34,-21,-29,-34);
+  g.quadraticCurveTo(-25,-37,-11,-20);
+  g.quadraticCurveTo(0,-23,11,-20);
+  g.quadraticCurveTo(27,-37,30,-34);
+  g.quadraticCurveTo(35,-22,32,-4);
+  g.bezierCurveTo(43,32,-43,32,-32,-4);
+  g.closePath();
+  g.lineWidth=3;
+  g.strokeStyle='#fdf4d9';
+  g.stroke();
+  g.fillStyle=coat;
+  g.fill();
+  for (const side of [-1,1]) {
+    g.save();
+    g.scale(side,1);
+    g.fillStyle='#e89c6e';
+    g.beginPath();
+    g.moveTo(17,-18);
+    g.lineTo(27,-28);
+    g.lineTo(28,-13);
+    g.fill();
+    g.strokeStyle='#fff6d8';
+    g.lineWidth=3.8;
+    g.beginPath();
+    g.moveTo(7,-5);
+    g.quadraticCurveTo(14,3,21,-6);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0,6);
+    g.quadraticCurveTo(4,13,9,7);
+    g.lineWidth=2.2;
+    g.stroke();
+    g.restore();
+  }
+  g.fillStyle='#ffc47c';
+  g.beginPath();
+  g.moveTo(-4,2);
+  g.quadraticCurveTo(0,0,4,2);
+  g.quadraticCurveTo(0,11,-4,2);
+  g.fill();
+  g.restore();
+}
+
 function paintJug(g: G) {
-  const stroke = (width: number, colour: string) => {
+  const stroke = (width: number, colour: string | CanvasGradient) => {
     g.lineWidth = width;
     g.strokeStyle = colour;
     g.stroke();
   };
   handle(g);
-  stroke(0.03, '#4f596a');
-  stroke(0.02, '#cdd3de');
+  const strap = g.createLinearGradient(.25, -.027, .292, .1);
+  strap.addColorStop(0, '#34404b');
+  strap.addColorStop(.2, '#fffef5');
+  strap.addColorStop(.35, '#c2cfda');
+  strap.addColorStop(.42, '#515863');
+  strap.addColorStop(.5, '#342b2d');
+  strap.addColorStop(.76, '#b99271');
+  strap.addColorStop(1, '#514137');
+  stroke(.03, '#352f30');
+  stroke(.026, strap);
+  stroke(.018, '#13152144');
   g.save();
   g.translate(-0.0025, -0.0025);
   handle(g);
-  stroke(0.0045, 'rgba(255, 255, 255, 0.85)');
+  stroke(0.0025, 'rgba(255, 255, 255, 0.65)');
   g.restore();
 
   // Brushed stainless steel: smooth anisotropic bands down the curved body.
   const steel = g.createLinearGradient(0.055, 0.02, 0.262, -0.012);
   for (const [at, colour] of [
-    [0, '#7c8799'],
-    [0.09, '#c7cfd9'],
-    [0.17, '#f7f9fc'],
-    [0.25, '#d8dfe9'],
-    [0.36, '#a4aebf'],
-    [0.48, '#dde3ec'],
-    [0.57, '#eef2f7'],
-    [0.68, '#9aa4b6'],
-    [0.8, '#778194'],
-    [0.92, '#d1d7e2'],
-    [1, '#8690a2'],
+    [0, '#3e4448'],
+    [.068, '#818b95'],
+    [.13, '#e9e9e7'],
+    [.18, '#fffdf4'],
+    [.195, '#d0d7da'],
+    [.24, '#e5ebec'],
+    [.34, '#979b9d'],
+    [.396, '#777c82'],
+    [.415, '#b8bcc1'],
+    [.58, '#fbf8ed'],
+    [.62, '#e4e7e8'],
+    [.72, '#929da9'],
+    [.76, '#505762'],
+    [.84, '#333741'],
+    [.87, '#625e5a'],
+    [.9, '#e3dfd5'],
+    [.96, '#afb7be'],
+    [1, '#4f565d'],
   ] as const) {
     steel.addColorStop(at, colour);
   }
@@ -93,6 +164,26 @@ function paintJug(g: G) {
   g.save();
   body(g);
   g.clip();
+  // The counter and the window reflected in the rounded belly.
+  const counter = g.createLinearGradient(.16,.054,.17,.175);
+  counter.addColorStop(0,'#473b3400');
+  counter.addColorStop(.49,'#63361333');
+  counter.addColorStop(.75,'#a4602773');
+  counter.addColorStop(1,'#3a231bc9');
+  g.fillStyle = counter;
+  g.beginPath();
+  g.moveTo(.064,.05);
+  g.bezierCurveTo(.138,.12,.178,.073,.27,.074);
+  g.lineTo(.27,.19);
+  g.lineTo(.064,.19);
+  g.fill();
+  for (let i=0; i<63; i++) {
+    const y=.0025*i;
+    g.beginPath();
+    g.moveTo(.064,y);
+    g.quadraticCurveTo(.144,.05+y,.26,y-.02);
+    stroke(.00054,i%3 === 0 ? '#20140c1a' : '#ffffff29');
+  }
   // Soft vertical curvature shading and warm golden-amber coffee bounce along the lower spout belly.
   const vertical = g.createLinearGradient(0.14, -0.08, 0.16, 0.19);
   vertical.addColorStop(0, 'rgba(255, 255, 255, 0.12)');
@@ -110,13 +201,16 @@ function paintJug(g: G) {
   g.fillRect(-0.02, -0.02, 0.3, 0.24);
   g.restore();
 
+  shopCat(g);
+
   // Crisp rim bevel and turned-over foot.
   body(g);
   stroke(0.0038, 'rgba(42, 52, 70, 0.68)');
   g.beginPath();
   g.moveTo(0.112, 0.146);
   g.quadraticCurveTo(0.175, 0.184, 0.237, 0.136);
-  stroke(0.0046, 'rgba(255, 255, 255, 0.72)');
+  stroke(.009, '#51403c73');
+  stroke(.0034, steel);
   // Refined spout lip bevel highlight.
   g.beginPath();
   g.moveTo(0.004, 0.001);
@@ -125,9 +219,13 @@ function paintJug(g: G) {
 
   mouth(g);
   const inside = g.createLinearGradient(0.075, -0.085, 0.165, 0.03);
-  inside.addColorStop(0, '#3c4658');
-  inside.addColorStop(0.52, '#7d889b');
-  inside.addColorStop(1, '#b6bfcd');
+  inside.addColorStop(0, '#29313a');
+  inside.addColorStop(.3, '#4d5760');
+  inside.addColorStop(.45, '#b9c3c6');
+  inside.addColorStop(.56, '#eee8da');
+  inside.addColorStop(.65, '#605b56');
+  inside.addColorStop(.8, '#413833');
+  inside.addColorStop(1, '#aba29a');
   g.fillStyle = inside;
   g.fill();
 
@@ -144,6 +242,19 @@ function paintJug(g: G) {
   milk.addColorStop(1, '#ecdbc2');
   g.fillStyle = milk;
   g.fill();
+  stroke(.003, '#fff7ebaf');
+  // Tiny pinholes collect at the far side where the foam touches steel.
+  for (let i = 0; i < 28; i++) {
+    const t = Math.sin(i * 43) * .72 - .65;
+    const r = .0011 + .0012 * Math.cos(i * 19.7) ** 6;
+    const x = .158 + (.059 + .003 * Math.sin(i * 1.5)) * Math.cos(t);
+    const y = -.032 + (.014 + .004 * Math.cos(i * 9.6)) * Math.sin(t);
+    g.beginPath();
+    g.ellipse(x, y, r, r * .72, -.2, 0, 2 * Math.PI);
+    g.fillStyle = '#fffcf5';
+    g.fill();
+    stroke(.0007, '#b4997559');
+  }
   // Soft meniscus sheen along the curved milk edge.
   g.beginPath();
   g.moveTo(0.036, -0.01);
@@ -152,8 +263,9 @@ function paintJug(g: G) {
 
   // Refined mouth & spout rim bevel.
   mouth(g);
-  stroke(0.009, '#eef1f6');
-  stroke(0.0034, 'rgba(48, 58, 78, 0.64)');
+  stroke(.009, '#232832ab');
+  stroke(.0065, steel);
+  stroke(.0019, '#fffffff5');
   g.beginPath();
   g.moveTo(0.003, -0.001);
   g.bezierCurveTo(0.046, -0.013, 0.068, -0.066, 0.145, -0.082);

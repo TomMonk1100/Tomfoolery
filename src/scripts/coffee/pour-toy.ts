@@ -4,6 +4,7 @@
  * milk.ts, the guides' rules are guides.ts and the toothpick is toothpick.ts.
  */
 
+import { liftSetting, streamMotion } from './pour-motion';
 import { playChime } from '../foley';
 import { openCup, packCup, pileOn, type PackedCup } from './history';
 import { CUP_PX, createCup } from './milk';
@@ -471,7 +472,13 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     }
   };
 
+  let second: {id: number; y: number; start: number} | null = null;
+  let wheelHeight: number | undefined;
+  const liftReadout = one<HTMLElement>('[data-live-lift]')!;
   const endStroke = () => {
+    second = null;
+    wheelHeight = undefined;
+    liftReadout.hidden = true;
     const s = stroke;
     if (!s) return;
     if (s.kind === 'wait') decide(s, true);
@@ -583,6 +590,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const onUp = (e: PointerEvent) => {
+    if (second?.id === e.pointerId) second = null;
     if (stroke && e.pointerId === stroke.id) endStroke();
   };
 
@@ -956,6 +964,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
    * the cup so they are not trimmed at its rim. The jug comes from the upper
    * right and stays clear of the milk under the hand.
    */
+  const motionAtLip = streamMotion();
   const drawJug = (ts: number, dpr: number, jug: Jug | null) => {
     const sheet = getAirRect();
     const rect = getCanvasRect();
@@ -1005,10 +1014,11 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     const pouring = kind === 'pour';
     const t = motion.matches ? 0 : ts * 0.001;
     // Held in from the edge of its sheet, so a pour on the right keeps a whole jug.
-    const tx = Math.min(x + s * (0.13 + 0.09 * high), wide - s * 0.3);
-    const ty = y - s * (0.15 + 0.16 * high);
-    const cx = x + (tx - x) * 0.22 + Math.sin(t * 17) * s * 0.0025;
-    const cy = ty + (y - ty) * 0.08;
+    const bend = motionAtLip(at, ts, high, motion.matches || !!away || aiming);
+    const tx = Math.min(x + s * (0.13 + 0.09 * high + bend.x), wide - s * 0.3);
+    const ty = y - s * (0.15 + 0.16 * high - bend.y);
+    const cx = x + (tx - x) * 0.22 - bend.x * s * .52 + Math.sin(t * 17) * s * 0.0025;
+    const cy = ty + (y - ty) * 0.08 - bend.y * s * .45;
     // A low jug lays a fat ribbon, a high one a thin thread.
     const thin = pouring ? Math.max(0, 1 - high * (away ? 2.4 : 0.66)) : 0;
     const rate = stroke ? Math.sqrt(flow.valueAsNumber / 60) : 1;
@@ -1126,7 +1136,8 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     g.globalAlpha = 1 - away * away;
     g.translate(tx, ty);
     // Upright while it only hovers, tipped further over the lower it pours.
-    g.rotate(aiming && pouring ? 0.05 : pouring ? -0.34 + 0.3 * high : 0.08);
+    const tipAngle = pouring ? -.34 + .3 * high - (rate - 1) * .17 : .08;
+    g.rotate(aiming && pouring ? .05 : tipAngle + bend.roll);
     g.drawImage(art.jug, -art.lip[0], -art.lip[1]);
     g.restore();
   };
@@ -1790,14 +1801,48 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   /* ---- Coming and going ----------------------------------------------------- */
 
-  on(canvas, 'pointerdown', (e: PointerEvent) => onDown(e));
+  // The second hand moves the pitcher vertically without breaking a stroke.
+  const liftTo = (value: number) => {
+    const h = liftSetting(value);
+    if (height.valueAsNumber !== h) {
+      height.valueAsNumber = h;
+      adjust();
+    }
+    liftReadout.hidden = false;
+    liftReadout.textContent = h + '% · ' + (h >= 65 ? 'Blend' : h >= 30 ? 'Ribbon' : 'Foam');
+  };
+  on(canvas, 'wheel', (e: WheelEvent) => {
+    if (stroke?.kind !== 'pour' || e.ctrlKey || !e.deltaY) return;
+    e.preventDefault();
+    const pixels = e.deltaMode === 0 ? e.deltaY : e.deltaY * 18;
+    wheelHeight = Math.max(0, Math.min(100, (wheelHeight ?? height.valueAsNumber) - pixels * .23));
+    liftTo(wheelHeight);
+  }, {passive:false});
+  on(canvas, 'pointerdown', (e: PointerEvent) => {
+    if (stroke?.touch && e.pointerType === 'touch' && e.pointerId !== stroke.id && !second && tool === 'pour') {
+      e.preventDefault();
+      if (stroke.kind === 'wait') startPour(stroke);
+      if (stroke.kind !== 'pour') return;
+      second = {id:e.pointerId, y:e.clientY, start:height.valueAsNumber};
+      canvas.setPointerCapture(e.pointerId);
+      liftTo(second.start);
+      return;
+    }
+    onDown(e);
+  });
   // Without this an iPhone takes a long hold for selecting text.
   on(canvas, 'touchstart', (e: TouchEvent) => e.cancelable && e.preventDefault(), { passive: false });
   // With the cup nearly all milk, a press on the lip beside it dips too.
   on(rimEl, 'pointerdown', (e: PointerEvent) => {
     if (e.target !== canvas && tool === 'toothpick' && cup.coverage() > LITTLE_CREMA) onDown(e, true);
   });
-  on(canvas, 'pointermove', onMove);
+  on(canvas, 'pointermove', (e: PointerEvent) => {
+    if (second?.id === e.pointerId) {
+      liftTo(second.start + (second.y-e.clientY)*200/Math.max(1,getCanvasRect().width));
+      return;
+    }
+    onMove(e);
+  });
   on(canvas, 'pointerup', onUp);
   on(canvas, 'pointercancel', onUp);
   on(canvas, 'lostpointercapture', onUp);
@@ -1820,6 +1865,11 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   });
   on(canvas, 'keydown', (e: KeyboardEvent) => {
     if (replay || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (stroke?.kind === 'pour' && (e.key === 'PageUp' || e.key === 'PageDown')) {
+      e.preventDefault();
+      liftTo(height.valueAsNumber + (e.key === 'PageUp' ? 5 : -5));
+      return;
+    }
     const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft');
     const dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
     if (!dx && !dy && e.code !== 'Space') return;
