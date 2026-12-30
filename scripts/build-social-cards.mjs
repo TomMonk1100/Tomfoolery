@@ -39,6 +39,7 @@ const cards = [
   { key: 'about', path: '/about/', sky: 'golden' },
   { key: 'height', path: '/height/', sky: 'paper', hide: '.board, .tom-says' },
   { key: 'theo-mouse', path: '/theo-mouse/', sky: 'paper' },
+  { key: 'bench', path: '/bench/', sky: 'golden' },
   { key: '404', path: '/404/', sky: 'golden' },
 ];
 const fileOf = ({ key }) => path.join(root, 'public/images/social', `${key}.jpg`);
