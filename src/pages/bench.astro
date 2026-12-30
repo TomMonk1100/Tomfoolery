@@ -1,0 +1,477 @@
+---
+/**
+ * Tom's Bench: how the local models do at Clerk's job. The numbers come from
+ * src/data/bench-runs.json by way of src/lib/bench.ts, so a new run needs only a new line there
+ * and, if it deserves one, a remark in REMARKS.
+ */
+import Layout from '../layouts/Layout.astro';
+import Place from '../components/Place.astro';
+import { BASELINE, BASELINE_STORY, RANKED, RUNS, SPEEDS, one, type Run } from '../lib/bench';
+
+const best = RANKED[0];
+const topRest = RANKED.filter((run, i) => i > 0 && !run.production)[0];
+const topProduction = RANKED.find((run) => run.production)!;
+const count = (value: number) => value.toLocaleString('en-US');
+const TOP_SPEED = 100;
+
+const REMARKS: Record<string, string> = {
+  'Tundra with a schema': 'Fast engine, lighter IQ3 weights than production.',
+  'Pi adapter': 'Production plus a small add-on. About 8% fewer tokens on the Clerk job.',
+  'Unsloth v3.5': 'IQ3_XXS weights. More of it had to sit in ordinary memory to fit.',
+  'Dory 2.0, 2 loops': 'NVIDIA’s 4B model that runs its layers in a loop.',
+  'Dory 2.0, 1 loop': 'The same model with the loop off.',
+  'Dory 2.0, 4 loops': '17 answers hit the length limit and got cut off.',
+  'Tundra, raw': 'Nothing held it to the JSON format, so the Clerk part scored zero.',
+};
+
+const GATES = [
+  ['Graphics memory', 'stays under 11,988 MiB. That is the 12 GB card less some breathing room.'],
+  ['Swap', 'grows by no more than half a GiB.'],
+  ['Schema', 'is right every time, after one retry.'],
+  ['Answers', 'never get cut off.'],
+  ['Transcription', 'runs without getting stuck in a loop.'],
+];
+
+const LESSONS = [
+  { title: 'Tundra is quick', text: 'It wrote the story 1.7 times as fast as production. Raw, it can’t be held to a JSON schema. Through its chat door it can, and it got the best score so far. It also failed the swap gate, so it’s a lead, not a promotion.' },
+  { title: 'Pi says less', text: 'Same score as production, about 8% fewer tokens.', color: '#BFE3F5' },
+  { title: 'Loops help, then hurt', text: 'Dory went from 0 of 5 small tasks to 3 of 5 with a second loop, but got worse at pulling out notes. Two loops was its best. It isn’t a Clerk at any setting.', color: '#C9E8A8' },
+  { title: 'Thinking less isn’t faster', text: 'Unsloth’s v3.5 used about 6% fewer tokens. On this card it was still a quarter slower on the story and more than a third slower on the list, and it scored below production.', color: '#FFB9A3' },
+  { title: 'It earns its keep', text: 'On December 29, 2026, Clerk moved to a new version picked with this bench. No score changes Clerk by itself. That’s my call.', color: '#E3D2F5' },
+];
+
+const SPECS = [
+  ['Computer', 'HP OMEN 30L'],
+  ['Processor', 'AMD Ryzen 5 5600G'],
+  ['Graphics card', 'NVIDIA RTX 3060, 12 GB'],
+  ['Memory', '28 GB'],
+  ['System', 'Bazzite Linux'],
+  ['Clerk’s model', 'Qwen4-35B-A3B, a mixture of experts, run by llama.cpp'],
+];
+
+const told = (run: Run) => ({
+  title: `${run.n}. ${run.label}`,
+  lines: [
+    `Tom Rating ${one(run.rating)}`,
+    `Clerk quality ${one(run.clerkScore)}`,
+    `Small tasks ${Math.round(run.taskScore)}`,
+    `${one(run.story)} tokens a second`,
+    run.gates,
+  ],
+});
+const notes = Object.fromEntries(RUNS.map((run) => [run.n, told(run)]));
+---
+
+<Layout
+  title="Tom’s Bench — Tomfoolery"
+  endsIn="wood"
+  description="I test local AI models on one real job: turning my recorded work calls into notes. Every run, every score, and a leaderboard."
+  image="/images/social/bench.jpg"
+  imageAlt="Tom’s Bench in giant letters behind a painted Texas pasture, with a computer fan for its O and a green road sign listing the best scores."
+>
+  <article data-bench>
+    <Place place="ranch" title="Tom’s Bench" lines={['Tom’s', 'Bench']} rounds={[{ kind: 'image', src: '/images/bench/fan.svg' }]} x={0.05} w={0.72} y={0.525} yPhone={0.525} rise={0.5} risePhone={0.57} height="medium">
+      <nav class="roadsign podium" aria-label="Best scores">
+        <span class="roadsign__posts" aria-hidden="true"><i></i><i></i></span>
+        <ul class="sign roadsign__face mileage">
+          {[best, topProduction, topRest].sort((a, b) => a.rank - b.rank).map((run) => (
+            <li><a href="#leaderboard"><span>{run.production ? 'Production' : run.name.replace(' with a schema', '')}</span><span>{one(run.rating)}</span></a></li>
+          ))}
+        </ul>
+      </nav>
+    </Place>
+
+    <div class="site-container opening">
+      <p class="lede">I run AI models at home, and one of them has a real job. It’s called Clerk, and it turns my recorded work calls into notes. Tom’s Bench is how I find out if something else would do that job better.</p>
+      <p class="lede">So far that’s {RUNS.length} runs on the current version, all on the same computer.</p>
+    </div>
+
+    <div class="tabletop full-bleed top">
+      <div class="site-container">
+        <section class="how" aria-labelledby="how-heading">
+          <div class="on-table">
+            <div class="torn ruled how__sheet">
+              <h2 id="how-heading">How it works</h2>
+              <p>Every setup gets the same fixed set of tests on the same machine. Every run goes in a ledger that only gets added to. This is version 4.0.0. It has three parts.</p>
+              <ol>
+                <li><b>Speed.</b> Write a story, write a list, read a long prompt. I time the writing, the reading, and the wait for the first word.</li>
+                <li><b>The Clerk job.</b> Read meeting transcripts and pull out the claims, decisions and to-dos, as JSON in a strict format. Five things get scored: is the format right after a retry, are the quotes real, did it find what it had to find, did it cover the main points, and how much of it isn’t junk.</li>
+                <li><b>Small tasks.</b> Five short instructions to follow exactly, and two questions about a long document.</li>
+              </ol>
+              <p class="how__last">Speed gets reported but never changes the score. A fast wrong note is still wrong.</p>
+            </div>
+          </div>
+          <div class="how__notes">
+            <div class="postit" style="--lean:1.4deg">
+              <h3>Tom Rating v2</h3>
+              <p class="sum"><b>70%</b> Clerk quality</p>
+              <p class="sum"><b>30%</b> small tasks and long documents</p>
+              <p>Clerk quality is the average of its five scores. It counts most because it’s the job.</p>
+            </div>
+            <div class="postit" style="--lean:-1.1deg;--postit:#BFE3F5">
+              <h3>The gates</h3>
+              <p>Pass or fail, kept apart from the score. You can come first and still fail one. Tundra did.</p>
+              <ul>{GATES.map(([name, rule]) => <li><b>{name}</b> {rule}</li>)}</ul>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="graphs-heading">
+          <h2 id="graphs-heading" class="giant giant--l">The graphs</h2>
+          <div class="graphs">
+            <figure class="sheet sheet--wide">
+              <figcaption>
+                <h3>Tom Rating, run by run</h3>
+                <p>Oldest first. The shaded band is production’s own three runs, {one(BASELINE[0])} to {one(BASELINE[1])}. A gap smaller than that doesn’t mean much.</p>
+                <ul class="key"><li class="is-production">Production</li><li class="is-other">Everything else</li><li class="is-band">Production’s range</li></ul>
+              </figcaption>
+              <ol class="climb" style={`--lo:${BASELINE[0]};--hi:${BASELINE[1]}`}>
+                {RUNS.map((run, i) => (
+                  <li class:list={['climb__run', run.production ? 'is-production' : 'is-other', run.day !== RUNS[i - 1]?.day && 'is-newday']} style={`--v:${run.rating.toFixed(2)};--n:${i}`} data-run={run.n}>
+                    <button type="button" data-tip aria-label={`Run ${run.n}, ${run.day}. ${run.name}. Tom Rating ${one(run.rating)}. ${run.gates}.`}>
+                      <span class="climb__track"><i class="climb__stem"></i><i class="climb__dot"></i><b>{one(run.rating)}</b></span>
+                      <span class="climb__name"><span>{run.label}</span><small>{run.day}</small></span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </figure>
+
+            <figure class="sheet">
+              <figcaption>
+                <h3>How fast they write</h3>
+                <p>Tokens a second on the story, fastest first. A token is most of a word. Production is its middle run of three, which went from {one(BASELINE_STORY[0])} to {one(BASELINE_STORY[1])}.</p>
+                <ul class="key"><li class="is-production">Production</li><li class="is-other">Everything else</li></ul>
+              </figcaption>
+              <ul class="bars">
+                {SPEEDS.map((run) => (
+                  <li class:list={[run.production ? 'is-production' : 'is-other']} data-run={run.n} data-tip>
+                    <span class="bars__name">{run.production ? 'Production' : run.label}</span>
+                    <span class="bars__track"><span class="bar" style={`--v:${(run.story / TOP_SPEED) * 100}`}></span><b>{one(run.story)}</b></span>
+                  </li>
+                ))}
+              </ul>
+            </figure>
+
+            <figure class="sheet">
+              <figcaption>
+                <h3>The job against the small tasks</h3>
+                <p>Both out of 100, oldest run first. Being good at one says very little about the other.</p>
+                <ul class="key"><li class="is-clerk">Clerk quality</li><li class="is-tasks">Small tasks and long documents</li></ul>
+              </figcaption>
+              <ul class="bars bars--pair">
+                {RUNS.map((run) => (
+                  <li data-run={run.n} data-tip>
+                    <span class="bars__name">{run.label}</span>
+                    <span class="bars__track is-clerk"><span class="sr-only">Clerk quality</span><span class="bar" style={`--v:${run.clerkScore}`}></span><b>{one(run.clerkScore)}</b></span>
+                    <span class="bars__track is-tasks"><span class="sr-only">Small tasks</span><span class="bar" style={`--v:${run.taskScore}`}></span><b>{Math.round(run.taskScore)}</b></span>
+                  </li>
+                ))}
+              </ul>
+            </figure>
+          </div>
+        </section>
+
+        <section id="leaderboard" aria-labelledby="leaderboard-heading">
+          <h2 id="leaderboard-heading" class="giant giant--l">Leaderboard</h2>
+          <div class="sheet sheet--table">
+            <table role="table" class="ledger ledger--board">
+              <caption class="sr-only">Every version 4.0.0 run, ranked by Tom Rating v2</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th role="columnheader" scope="col">Rank</th><th role="columnheader" scope="col">Setup</th><th role="columnheader" scope="col">Tom Rating</th><th role="columnheader" scope="col">Clerk quality</th><th role="columnheader" scope="col">Small tasks</th><th role="columnheader" scope="col">Tokens a second</th><th role="columnheader" scope="col">Gates</th>
+              </tr></thead>
+              <tbody role="rowgroup">
+                {RANKED.map((run) => (
+                  <tr role="row" data-run={run.n}>
+                    <td role="cell" class="ledger__rank">{run.rank}</td>
+                    <th role="rowheader" scope="row">{run.label}<small>{run.day}{REMARKS[run.name] && `. ${REMARKS[run.name]}`}</small></th>
+                    <td role="cell" class="ledger__score">{one(run.rating)}</td>
+                    <td role="cell" data-label="Clerk quality">{one(run.clerkScore)}</td>
+                    <td role="cell" data-label="Small tasks">{Math.round(run.taskScore)}</td>
+                    <td role="cell" data-label="Tokens a second">{one(run.story)}</td>
+                    <td role="cell" data-label="Gates" class:list={['ledger__gates', run.failed.length > 0 && 'is-failed']}>{run.gates}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="lessons-heading">
+          <h2 id="lessons-heading" class="giant giant--l">What I’ve learned</h2>
+          <ul class="lessons">
+            {LESSONS.map(({ title, text, color }, i) => (
+              <li class="postit" style={`--lean:${[-1.2, 0.9, -0.6, 1.1, -0.9][i % 5]}deg${color ? `;--postit:${color}` : ''}`}>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="runs-heading">
+          <h2 id="runs-heading" class="giant giant--l">Every run</h2>
+          <div class="sheet sheet--table">
+            <table role="table" class="ledger ledger--runs">
+              <caption class="sr-only">Every version 4.0.0 run in the order they ran, times in Texas</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th role="columnheader" scope="col">Run</th><th role="columnheader" scope="col">Setup</th><th role="columnheader" scope="col">Tom Rating</th><th role="columnheader" scope="col">Story, tokens a second</th><th role="columnheader" scope="col">List, tokens a second</th><th role="columnheader" scope="col">First word, seconds</th><th role="columnheader" scope="col">Clerk job, minutes</th><th role="columnheader" scope="col">Clerk job, tokens</th><th role="columnheader" scope="col">Cut-off answers</th><th role="columnheader" scope="col">Peak graphics memory, MiB</th>
+              </tr></thead>
+              <tbody role="rowgroup">
+                {RUNS.map((run) => (
+                  <tr role="row" data-run={run.n}>
+                    <td role="cell" class="ledger__rank">{run.n}</td>
+                    <th role="rowheader" scope="row">{run.label}<small>{run.day}, {run.time}</small></th>
+                    <td role="cell" class="ledger__score">{one(run.rating)}</td>
+                    <td role="cell" data-label="Story, tokens a second">{one(run.story)}</td>
+                    <td role="cell" data-label="List, tokens a second">{one(run.list)}</td>
+                    <td role="cell" data-label="First word, seconds">{run.firstToken.toFixed(2)}</td>
+                    <td role="cell" data-label="Clerk job, minutes">{one(run.minutes)}</td>
+                    <td role="cell" data-label="Clerk job, tokens">{count(run.tokens)}</td>
+                    <td role="cell" data-label="Cut-off answers">{run.cutOff}</td>
+                    <td role="cell" data-label="Peak graphics memory, MiB">{count(run.vram)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div class="after">
+            <div class="postit" style="--lean:-0.8deg">
+              <h3>The first day</h3>
+              <p>There were six runs before these, all on December 26, 2026, all production, on version 1.0.1. Three used the Python runner and three the Rust one. The scoring has changed since, so they aren’t ranked here.</p>
+            </div>
+            <div class="sheet specs">
+              <h2>The computer</h2>
+              <dl>{SPECS.map(([name, value]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div class="postit tip" data-tip-note hidden aria-hidden="true"><strong></strong><ul></ul></div>
+    <script type="application/json" data-bench-notes is:inline set:html={JSON.stringify(notes)} />
+  </article>
+</Layout>
+
+<script>
+  interface Told { title: string; lines: string[] }
+  let page: AbortController | undefined;
+  document.addEventListener('astro:before-swap', () => page?.abort());
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-bench]');
+    if (!root) return;
+    page = new AbortController();
+    const { signal } = page;
+    const notes: Record<string, Told> = JSON.parse(root.querySelector('[data-bench-notes]')!.textContent!);
+    const tip = root.querySelector<HTMLElement>('[data-tip-note]')!;
+
+    // Point at a run anywhere and it lights up everywhere. On a graph, a note says the rest.
+    let lit = '';
+    const light = (run: string) => {
+      if (run === lit) return;
+      lit = run;
+      root.querySelectorAll('.is-lit').forEach((el) => el.classList.remove('is-lit'));
+      if (run) root.querySelectorAll(`[data-run="${run}"]`).forEach((el) => el.classList.add('is-lit'));
+    };
+    const hide = () => { tip.hidden = true; light(''); };
+    const show = (target: Element, at?: { x: number; y: number }) => {
+      const mark = target.closest<HTMLElement>('[data-run]');
+      if (!mark) return hide();
+      light(mark.dataset.run!);
+      const spot = target.closest('[data-tip]');
+      if (!spot) { tip.hidden = true; return; }
+      const { title, lines } = notes[mark.dataset.run!];
+      tip.querySelector('strong')!.textContent = title;
+      tip.querySelector('ul')!.replaceChildren(...lines.map((line) => Object.assign(document.createElement('li'), { textContent: line })));
+      tip.hidden = false;
+      const box = spot.getBoundingClientRect();
+      const { x, y } = at ?? { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const { offsetWidth: w, offsetHeight: h } = tip;
+      const left = x + 18 + w > innerWidth - 8 ? x - 18 - w : x + 18;
+      tip.style.left = `${Math.max(8, Math.min(left, innerWidth - w - 8))}px`;
+      tip.style.top = `${y - h - 16 < 90 ? y + 20 : y - h - 16}px`;
+    };
+
+    root.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse') show(event.target as Element, { x: event.clientX, y: event.clientY });
+    }, { signal });
+    root.addEventListener('pointerleave', hide, { signal });
+    // A finger taps a run to read it, and taps anywhere else to put it away.
+    document.addEventListener('click', (event) => {
+      const target = event.target as Element;
+      if (root.contains(target)) show(target, event.detail ? { x: event.clientX, y: event.clientY } : undefined);
+      else hide();
+    }, { signal });
+    root.addEventListener('focusin', (event) => {
+      const target = event.target as Element;
+      if (target.matches('[data-tip]:focus-visible')) show(target);
+    }, { signal });
+    root.addEventListener('focusout', hide, { signal });
+    addEventListener('scroll', hide, { passive: true, signal });
+    addEventListener('keydown', (event) => { if (event.key === 'Escape') hide(); }, { signal });
+  });
+</script>
+
+<style>
+  [data-bench] { --production: #1F6FB5; --other: #C4530F; --clerk: #007A54; --tasks: #8A4FBF; }
+  .is-production { --mark: var(--production); }
+  .is-other { --mark: var(--other); }
+  .is-clerk { --mark: var(--clerk); }
+  .is-tasks { --mark: var(--tasks); }
+
+  /* The best three, on a road sign in the pasture. */
+  .podium { --post-h: 1.6em; --sign-size: clamp(1.05rem, 1.9vw, 1.7rem); right: calc(var(--site-pad-x) + 1rem); bottom: calc(2.2rem + var(--post-h)); }
+  .podium .mileage { width: 12.5em; padding: 0.75em 0.75em 0.6em; }
+  @media (max-width: 640px) {
+    [data-bench] :global(.place--medium) { --stage-h: clamp(32rem, 66svh, 38rem); }
+    .podium { --post-h: 1.3em; right: var(--site-pad-x); bottom: calc(1.9rem + var(--post-h)); }
+    .podium .mileage { width: 11em; padding-block: 0.4em 0.3em; }
+    .podium .mileage a { min-height: 2.75rem; align-items: center; }
+  }
+
+  .opening { display: grid; gap: 1rem; padding-block: clamp(1.4rem, 3vw, 2.5rem) clamp(3rem, 6vw, 5rem); }
+
+  .top { padding-block: clamp(3rem, 6vw, 5.5rem) clamp(4rem, 8vw, 7rem); }
+  .top section + section { margin-top: clamp(4rem, 8vw, 6.5rem); scroll-margin-top: 7rem; }
+
+  .how { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: 2.5rem clamp(2rem, 4vw, 3.5rem); align-items: start; }
+  .how__sheet { font-size: 1.14rem; }
+  .how__sheet h2 { margin-bottom: calc(var(--line) * 0.5); font-size: clamp(1.9rem, 3.6vw, 2.8rem); line-height: calc(var(--line) * 1.5); }
+  .how__sheet ol { margin: var(--line) 0; padding: 0; list-style: none; counter-reset: part; }
+  .how__sheet li { position: relative; counter-increment: part; }
+  .how__sheet li + li { margin-top: var(--line); }
+  .how__sheet li::before { content: counter(part); position: absolute; right: calc(100% + 1.9rem); color: #A02A20; font: 700 1.9rem/var(--line) var(--font-hand); }
+  .how__notes { display: grid; gap: 2rem; }
+  .how__notes ul { display: grid; gap: 0.45rem; margin: 0.7rem 0 0; padding: 0; list-style: none; }
+  .postit { rotate: var(--lean); }
+  .postit h3 { margin-bottom: 0.4rem; font-family: var(--font-hand); font-size: 1.35rem; font-weight: 750; }
+  .postit b { font-weight: 750; }
+  .sum { font-size: 1.25rem; }
+  .sum + p:not(.sum) { margin-top: 0.6rem; }
+  .sum b { display: inline-block; min-width: 2.6em; color: #8E1F18; font-size: 1.3em; }
+
+  /* ---- Sheets of plain paper ---- */
+  .sheet { margin: 0; padding: clamp(1.2rem, 2.4vw, 2rem); color: var(--page-ink); background: var(--page); border-radius: 0.2rem; box-shadow: 0 1px 0 rgba(120, 100, 70, 0.6), 0.4rem 0.8rem 0.9rem rgba(20, 8, 10, 0.45); filter: var(--paper-lamp); }
+  .sheet h3, .specs h2 { font-family: var(--font-giant); font-size: clamp(1.4rem, 2.3vw, 1.9rem); font-weight: 400; line-height: 1.1; }
+  .sheet figcaption p { max-width: 40rem; margin-top: 0.5rem; }
+  .graphs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.4rem, 2.6vw, 2.2rem); align-items: start; margin-top: clamp(1.4rem, 3vw, 2.4rem); }
+  .sheet--wide { grid-column: 1 / -1; }
+
+  .key { display: flex; flex-wrap: wrap; gap: 0.3rem 1.3rem; margin: 0.8rem 0 0; padding: 0; list-style: none; font-weight: 650; }
+  .key li::before { content: ""; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; background: var(--mark); border-radius: 0.2em; }
+  .key .is-band::before { width: 1.4em; background: color-mix(in srgb, var(--production) 24%, transparent); border-radius: 0; }
+
+  /* ---- Tom Rating: a stem and a dot for each run, standing up, or lying down on phones ---- */
+  .climb { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); margin: 1.6rem 0 0; padding: 0; list-style: none; }
+  .climb__run { --p: calc(var(--v) * 1%); }
+  .climb button { display: grid; align-content: start; width: 100%; height: 100%; padding: 0; color: inherit; background: none; border: 0; font: inherit; cursor: pointer; }
+  /* Each run draws its own piece of the rules and of the band, edge to edge with the next. */
+  .climb__track { --band: color-mix(in srgb, var(--production) 24%, transparent); position: relative; height: 21rem;
+    background:
+      linear-gradient(0deg, transparent calc(var(--lo) * 1%), var(--band) 0 calc(var(--hi) * 1%), transparent 0),
+      repeating-linear-gradient(0deg, var(--page-rule) 0 1px, transparent 1px 25%);
+    border-top: 1px solid var(--page-rule); }
+  .climb__stem, .climb__dot, .climb b { position: absolute; left: 50%; translate: -50% 0; }
+  .climb__stem { bottom: 0; width: 3px; height: var(--p); background: var(--mark); }
+  .climb__dot { bottom: calc(var(--p) - 0.5rem); width: 1rem; height: 1rem; background: var(--mark); border-radius: 50%; box-shadow: 0 0 0 2px var(--page); }
+  .climb b { bottom: calc(var(--p) + 0.7rem); padding: 0 0.2rem; font-size: 1.05rem; font-weight: 750; line-height: 1.1; background: var(--page); border-radius: 0.2rem; }
+  .climb__name { display: grid; align-content: start; gap: 0.2rem; padding: 0.6rem 0.25rem 0; font-weight: 600; line-height: 1.15; text-align: center; }
+  .climb__name small { font-size: 0.875rem; font-weight: 500; }
+  .is-newday:not(:first-child) .climb__track { box-shadow: inset 1px 0 0 var(--page-margin); }
+  .climb__dot, .climb__stem, .bar { transition: scale 200ms cubic-bezier(0.34, 1.8, 0.5, 1); }
+  .is-lit .climb__dot { scale: 1.45; }
+  .is-lit .climb__stem { scale: 1.8 1; }
+
+  /* ---- Bars ---- */
+  .bars { display: grid; gap: 0.75rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
+  .bars li { display: grid; grid-template-columns: 10.6rem minmax(0, 1fr); align-items: center; gap: 0 0.8rem; }
+  .bars__name { font-weight: 600; line-height: 1.15; }
+  .bars__track { grid-column: 2; display: flex; align-items: center; gap: 0.5rem; padding-right: 3.2rem; border-left: 2px solid var(--page-ink); }
+  .bars__track b { width: 0; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .bar { flex: none; width: calc(var(--v) * 1%); height: 1.35rem; background: var(--mark); border-radius: 0 4px 4px 0; transform-origin: 0 50%; }
+  .is-lit .bar { scale: 1 1.2; }
+  .bars--pair { gap: 0.95rem; }
+  .bars--pair li { row-gap: 2px; }
+  .bars--pair .bars__name { grid-row: span 2; }
+  .bars--pair .bar { height: 1rem; }
+  .bars--pair b { font-size: 0.95rem; }
+
+  /* ---- The two tables ---- */
+  .sheet--table { margin-top: clamp(1.4rem, 3vw, 2.4rem); padding-block: 0.8rem; }
+  .ledger { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .ledger :is(th, td) { padding: 0.75rem 0.7rem 0.6rem; border-bottom: 1px solid var(--page-rule); text-align: right; vertical-align: baseline; font-weight: 500; }
+  .ledger tbody tr:last-child > * { border-bottom: 0; }
+  .ledger thead th { vertical-align: bottom; font-size: 0.95rem; font-weight: 700; line-height: 1.15; border-bottom: 2px solid var(--page-ink); }
+  .ledger tbody th { font-size: 1.1rem; font-weight: 750; line-height: 1.2; }
+  .ledger :is(th:nth-child(2), .ledger__gates, thead th:first-child, .ledger__rank) { text-align: left; }
+  .ledger--board thead th:last-child { text-align: left; }
+  .ledger tbody small { display: block; max-width: 24rem; margin-top: 0.2rem; font-size: 0.95rem; font-weight: 500; line-height: 1.3; }
+  .ledger__rank { font: 700 1.5rem/1 var(--font-hand) !important; color: #8E1F18; }
+  .ledger__score { font-size: 1.25rem; font-weight: 800 !important; }
+  .ledger__gates { max-width: 12rem; }
+  .is-failed { color: #8E1F18; font-weight: 700 !important; }
+  .ledger .is-lit > * { background: rgba(255, 196, 0, 0.28); }
+
+  .lessons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(1.6rem, 3vw, 2.4rem); align-items: start; margin: clamp(1.8rem, 3vw, 2.8rem) 0 0; padding: 0; list-style: none; }
+  .lessons li { grid-column: span 2; }
+  .lessons li:nth-child(n + 4) { grid-column: span 3; }
+
+  .after { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 2.5rem clamp(2rem, 5vw, 4rem); align-items: start; margin-top: clamp(2.4rem, 5vw, 4rem); }
+  .specs dl { margin: 1rem 0 0; }
+  .specs dl div { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.2rem 1rem; padding: 0.6rem 0 0.45rem; border-top: 1px solid var(--page-rule); }
+  .specs dt { font-weight: 750; }
+  .specs dd { margin: 0; }
+
+  .tip { position: fixed; z-index: 40; width: max-content; max-width: min(19rem, calc(100vw - 1rem)); padding: 0.8rem 1rem 0.6rem; font-size: 1.05rem; pointer-events: none; }
+  .tip[hidden] { display: none; }
+  .tip ul { margin: 0.3rem 0 0; padding: 0; list-style: none; }
+
+  @media (max-width: 64rem) {
+    .graphs, .how, .after { grid-template-columns: minmax(0, 1fr); }
+    .how__notes { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+    .lessons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .lessons li:nth-child(n) { grid-column: auto; }
+
+    /* A row of a table becomes a slip: rank, name and score, then the rest underneath. */
+    .ledger, .ledger :is(tbody, th, td) { display: block; }
+    .ledger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .ledger tbody tr { display: grid; grid-template-columns: 2.2rem repeat(2, minmax(0, 1fr)) auto; gap: 0.35rem 0.9rem; padding: 1rem 0 0.8rem; border-bottom: 1px solid var(--page-rule); }
+    .ledger tbody tr:last-child { border-bottom: 0; }
+    .ledger tbody :is(th, td) { padding: 0; border: 0; text-align: left; }
+    .ledger tbody th { grid-column: 2 / 4; }
+    .ledger__score { grid-column: 4; font-size: 1.5rem; line-height: 1; }
+    .ledger td[data-label] { grid-column: 2 / -1; display: flex; justify-content: space-between; gap: 1rem; max-width: none; }
+    .ledger td[data-label]::before { content: attr(data-label); font-weight: 500; color: var(--page-ink); }
+    .ledger td.ledger__gates { text-align: right; }
+    .ledger tbody tr.is-lit { background: rgba(255, 196, 0, 0.28); }
+    .ledger .is-lit > * { background: none; }
+  }
+
+  @media (max-width: 64rem) {
+    .climb { display: block; }
+    .climb button { grid-template-columns: 10.6rem minmax(0, 1fr); min-height: 3.1rem; text-align: left; }
+    .climb__name { order: -1; align-content: center; gap: 0.1rem; padding: 0.2rem 0.6rem 0.2rem 0; text-align: left; }
+    .climb__track { height: 100%; margin-right: 2.6rem; border-top: 0; border-right: 1px solid var(--page-rule);
+      background:
+        linear-gradient(90deg, transparent calc(var(--lo) * 1%), var(--band) 0 calc(var(--hi) * 1%), transparent 0),
+        repeating-linear-gradient(90deg, var(--page-rule) 0 1px, transparent 1px 25%); }
+    .climb__stem, .climb__dot, .climb b { top: 50%; bottom: auto; translate: 0 -50%; }
+    .climb__stem { left: 0; width: var(--p); height: 3px; }
+    .climb__dot { left: calc(var(--p) - 0.5rem); }
+    .climb b { left: calc(var(--p) + 0.7rem); }
+    .is-newday:not(:first-child) .climb__track { box-shadow: none; }
+    .is-newday:not(:first-child) { border-top: 1px solid var(--page-margin); }
+    .is-lit .climb__stem { scale: 1 1.8; }
+  }
+  @media (max-width: 48rem) {
+    .climb button { grid-template-columns: 7.6rem minmax(0, 1fr); }
+    .bars li { grid-template-columns: 7.6rem minmax(0, 1fr); gap: 0 0.6rem; }
+  }
+  @media (max-width: 40rem) {
+    .how__notes, .lessons { grid-template-columns: minmax(0, 1fr); }
+    .how__sheet { --m: 2.6rem; padding-right: 1rem; }
+    .how__sheet li::before { right: calc(100% + 1.5rem); }
+    .specs dl div { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) { .climb__dot, .climb__stem, .bar { transition: none; } }
+</style>

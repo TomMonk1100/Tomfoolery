@@ -43,6 +43,7 @@ export const GET: APIRoute = async () => {
     'room-pokemon': { picture: '/images/cutouts/card-slowpoke-psyduck.webp', shape: 'card' },
     'room-art': { picture: snoopyPhotos[0].thumbnail, shape: 'print' },
     'room-theo-mouse': { picture: '/images/theo-mouse/o-theo.webp', shape: 'disc' },
+    'room-bench': { picture: '/images/bench/fan.svg', shape: 'disc' },
     'room-projects': newestProject ? thumb(newestProject.id, newestProject.data.image) : {},
   };
 
@@ -159,6 +160,14 @@ export const GET: APIRoute = async () => {
       href: '/theo-mouse',
       summary: 'A free Mac app. My cat or my dog follows your mouse pointer around.',
       keywords: 'theo mouse sully cat dog yorkie sheriff mac app download desktop pet pointer cursor free macos',
+    },
+    {
+      id: 'room-bench',
+      title: 'Tom’s Bench',
+      section: 'Room',
+      href: '/bench',
+      summary: 'Local AI models, tested on one real job. Every run and a leaderboard.',
+      keywords: 'bench benchmark ai llm local model clerk qwen tundra dory unsloth llama tom rating leaderboard speed gpu',
     },
   ];
 
