@@ -18,7 +18,7 @@
 
 /* Its light on the water. */
 .sunset__path { z-index: 3; }
-.sunset__path i { position: absolute; top: 50%; bottom: 0; left: calc(-1 * var(--fl) + var(--sun-x)); width: calc(var(--sun-r) * 2.6); translate: -50% 0; background: repeating-linear-gradient(rgba(255, 236, 160, 0.95) 0 0.5cqh, rgba(255, 190, 90, 0.25) 0.7cqh 1.5cqh); -webkit-mask: radial-gradient(50% 100% at 50% 0, #000 20%, transparent); mask: radial-gradient(50% 100% at 50% 0, #000 20%, transparent); filter: url("#ripple"); opacity: var(--lit, 0.8); }
+.sunset__path i { position: absolute; top: 50%; bottom: 0; left: calc(-1 * var(--fl) + var(--sun-x)); width: calc(var(--sun-r) * 2.6); translate: -50% 0; background: repeating-linear-gradient(rgba(255, 236, 160, 0.95) 0 0.5cqh, rgba(255, 190, 90, 0.25) 0.7cqh 1.5cqh); -webkit-mask: radial-gradient(50% 100% at 50% 0, #000 20%, transparent); mask: radial-gradient(50% 100% at 50% 0, #000 20%, transparent); filter: var(--ripple, url("#ripple")); opacity: var(--lit, 0.8); }
 
 .sunset__night { position: absolute; inset: 0; background: linear-gradient(#4B3F92, #6A4C8E); mix-blend-mode: multiply; opacity: 0; pointer-events: none; }
 

@@ -70,19 +70,28 @@ function binders(root: HTMLElement, signal: AbortSignal) {
 function deal(root: HTMLElement, signal: AbortSignal) {
   const spread = root.querySelector<HTMLElement>('[data-hand-spread]');
   if (!spread) return;
-  const prints = [...spread.children].filter((li): li is HTMLElement => !(li as HTMLElement).hidden);
-  const table = spread.getBoundingClientRect();
-  arrive(spread, prints.map((li, i) => {
-    const box = li.getBoundingClientRect();
-    const x = table.right - box.right;
-    const y = table.top - box.top - box.height * 0.6;
-    return { el: li, from: [{ translate: `${x}px ${y}px`, rotate: `${18 - (i % 4) * 7}deg`, scale: 1.1 }], delay: i * 80, duration: 560 };
-  }), signal);
+  const cancel = new AbortController();
+  const stop = () => cancel.abort();
+  const startWidth = innerWidth;
+  signal.addEventListener('abort', stop, { once: true });
+  root.querySelector('[data-hand-shuffle]')?.addEventListener('click', stop, { once: true, signal: cancel.signal });
+  addEventListener('resize', () => { if (innerWidth !== startWidth) stop(); }, { signal: cancel.signal });
+  // After the page's own script has laid out the first hand.
+  requestAnimationFrame(() => {
+    if (cancel.signal.aborted) return;
+    const prints = [...spread.children].filter((li): li is HTMLElement => !(li as HTMLElement).hidden);
+    const table = spread.getBoundingClientRect();
+    arrive(spread, prints.map((li, i) => {
+      const box = li.getBoundingClientRect();
+      const x = table.right - box.right;
+      const y = table.top - box.top - box.height * 0.6;
+      return { el: li, from: [{ translate: `${x}px ${y}px`, rotate: `${18 - (i % 4) * 7}deg`, scale: 1.1 }], delay: i * 80, duration: 560 };
+    }), cancel.signal);
+  });
 }
 
 onPage('[data-pokemon]', (root, signal) => {
   hero(root, signal);
   binders(root, signal);
-  // After the page's own script has laid out the first hand.
-  requestAnimationFrame(() => { if (!signal.aborted) deal(root, signal); });
+  deal(root, signal);
 });

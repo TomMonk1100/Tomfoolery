@@ -897,8 +897,9 @@ export function drawShipModules(
       c.save();
       c.strokeStyle = '#7BA7C7';
       c.lineWidth = 0.7;
+      c.translate(0, -10.5);
       c.rotate(t * 2);
-      c.beginPath(); c.arc(0, -10.5, 3.2, 0, Math.PI * 1.4); c.stroke();
+      c.beginPath(); c.arc(0, 0, 3.2, 0, Math.PI * 1.4); c.stroke();
       c.restore();
     });
   }
@@ -954,8 +955,9 @@ export function drawShipModules(
       c.save();
       c.strokeStyle = '#B07BD6';
       c.lineWidth = 1;
+      c.translate(0, 2);
       c.rotate(t * 2.5);
-      c.beginPath(); c.ellipse(0, 2, 3, 1.4, 0, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.ellipse(0, 0, 3, 1.4, 0, 0, Math.PI * 2); c.stroke();
       c.restore();
     });
   }
@@ -963,6 +965,7 @@ export function drawShipModules(
     drawModule(c, n('gravity_flip'), 0, 7, rarityColorOf('gravity_flip'), () => {
       // inverted pendulum gizmo
       c.strokeStyle = '#B9A480';
+      c.fillStyle = '#B9A480';
       c.lineWidth = 0.6;
       const swing = Math.sin(t * 2) * 0.5;
       c.beginPath(); c.moveTo(0, 5.6); c.lineTo(swing * 3, 8); c.stroke();
@@ -1033,8 +1036,9 @@ export function drawShipModules(
       c.save();
       c.strokeStyle = 'rgba(176, 123, 214, 0.6)';
       c.lineWidth = 0.5;
+      c.translate(0, 4);
       c.rotate(t * 3);
-      c.beginPath(); c.ellipse(0, 4, 2.6, 1, 0, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.ellipse(0, 0, 2.6, 1, 0, 0, Math.PI * 2); c.stroke();
       c.restore();
     });
   }

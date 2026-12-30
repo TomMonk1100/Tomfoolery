@@ -268,6 +268,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
       b.setAttribute('aria-expanded', b.dataset.skyDrawerToggle === activeDrawer ? 'true' : 'false');
     }
     if (openedEl !== null) {
+      if (activeDrawer === 'tonight') engine.ensureTonightData();
       const target = openedEl;
       window.requestAnimationFrame(() => {
         target.scrollIntoView({ behavior: 'auto', block: 'nearest' });
@@ -282,6 +283,7 @@ function mountSkyWindow(root: HTMLElement): () => void {
     isExpanded = next;
     root.classList.toggle('is-expanded', next);
     document.documentElement.classList.toggle('is-sky-expanded', next);
+    window.dispatchEvent(new CustomEvent('tomfoolery:sky-expanded', { detail: { expanded: next } }));
     if (backdrop) backdrop.hidden = !next;
     setAtmosphereSuspended(next);
     engine.setSurfaceMode(next ? 'theater' : 'inline');
@@ -781,7 +783,9 @@ function mountSkyWindow(root: HTMLElement): () => void {
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     void wakeLockSentinel?.release?.().catch(() => {});
     setAtmosphereSuspended(false);
+    const wasExpanded = isExpanded && variant === 'inline';
     document.documentElement.classList.remove('is-sky-expanded');
+    if (wasExpanded) window.dispatchEvent(new CustomEvent('tomfoolery:sky-expanded', { detail: { expanded: false } }));
     ac.abort();
     if (chromeEl) {
       chromeEl.inert = false;

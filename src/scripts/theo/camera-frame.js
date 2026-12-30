@@ -267,13 +267,20 @@ export function zoomCamera(state, preset, factor) {
 }
 
 function isPointInsideSafe(pt, eye, look, viewport, safe, margin = 0) {
-  const p = projectPoint(pt, eye, look, viewport.fovDeg, viewport.aspect, viewport.width, viewport.height);
+  _projCam.fov = viewport.fovDeg;
+  _projCam.aspect = viewport.aspect;
+  _projCam.position.set(eye.x, eye.y, eye.z);
+  _projCam.lookAt(look.x, look.y, look.z);
+  _projCam.updateProjectionMatrix();
+  _projCam.updateMatrixWorld();
+  _projVec.set(pt.x, pt.y, pt.z).project(_projCam);
   return (
-    p.inFront &&
-    p.ndcX >= safe.ndcLeft + margin &&
-    p.ndcX <= safe.ndcRight - margin &&
-    p.ndcY >= safe.ndcBottom + margin &&
-    p.ndcY <= safe.ndcTop - margin
+    _projVec.z >= -1 &&
+    _projVec.z <= 1 &&
+    _projVec.x >= safe.ndcLeft + margin &&
+    _projVec.x <= safe.ndcRight - margin &&
+    _projVec.y >= safe.ndcBottom + margin &&
+    _projVec.y <= safe.ndcTop - margin
   );
 }
 
@@ -397,7 +404,15 @@ function fitPointsToSafeRegion(points, viewport, safe) {
   const targetTop = safe.ndcTop - padY;
   const horizScale = clamp(aspect, 0.55, 1.8);
 
+  _projCam.fov = fovDeg;
+  _projCam.aspect = aspect;
+  _projCam.updateProjectionMatrix();
+
   for (let pass = 0; pass < SOLVER_PASSES; pass++) {
+    _projCam.position.copy(_candEye);
+    _projCam.lookAt(_candLook);
+    _projCam.updateMatrixWorld();
+
     let anyBehind = false;
     let minX = Infinity;
     let maxX = -Infinity;
@@ -405,15 +420,16 @@ function fitPointsToSafeRegion(points, viewport, safe) {
     let maxY = -Infinity;
 
     for (let i = 0; i < points.length; i++) {
-      const p = projectPoint(points[i], _candEye, _candLook, fovDeg, aspect, width, height);
-      if (!p.inFront) {
+      const pt = points[i];
+      _projVec.set(pt.x, pt.y, pt.z).project(_projCam);
+      if (_projVec.z < -1 || _projVec.z > 1) {
         anyBehind = true;
         continue;
       }
-      if (p.ndcX < minX) minX = p.ndcX;
-      if (p.ndcX > maxX) maxX = p.ndcX;
-      if (p.ndcY < minY) minY = p.ndcY;
-      if (p.ndcY > maxY) maxY = p.ndcY;
+      if (_projVec.x < minX) minX = _projVec.x;
+      if (_projVec.x > maxX) maxX = _projVec.x;
+      if (_projVec.y < minY) minY = _projVec.y;
+      if (_projVec.y > maxY) maxY = _projVec.y;
     }
 
     if (anyBehind || minX === Infinity) {

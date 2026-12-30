@@ -4,8 +4,8 @@ import { drawPhoto, PHOTO_PX, type Glaze } from './photo';
 export type Placement = Readonly<{ x: number; y: number; scale: number }>;
 
 export function placeCup(x: number, y: number, scale: number): Placement {
-  const size = Math.min(1, Math.max(.25, scale));
-  const fit = (v: number) => Math.min(1 - size / 2, Math.max(size / 2, v));
+  const size = Math.min(1, Math.max(.25, Number.isFinite(scale) ? scale : 0.5));
+  const fit = (v: number) => Math.min(1 - size / 2, Math.max(size / 2, Number.isFinite(v) ? v : 0.5));
   return { x: fit(x), y: fit(y), scale: size };
 }
 
@@ -54,31 +54,60 @@ export function setupStudio(dialog: HTMLDialogElement, changed: () => void) {
     if (!selected) return;
     const id = ++revision;
     const label = active ? tip : note;
-    const src = URL.createObjectURL(selected);
+    let src: string | null = null;
+    let bitmap: ImageBitmap | null = null;
+    let image: HTMLImageElement | null = null;
     try {
-      if (!/^image\/(jpeg|png|webp|avif|heic|heif)$/i.test(selected.type)) throw Error();
-      const image = new Image();
-      image.src = src;
-      await image.decode();
+      if (selected.type && !/^image\/(jpeg|jpg|png|webp|avif|heic|heif|gif|bmp)$/i.test(selected.type)) throw Error();
+      let source: CanvasImageSource;
+      let w: number;
+      let h: number;
+      if (typeof createImageBitmap === 'function') {
+        try {
+          bitmap = await createImageBitmap(selected);
+          source = bitmap;
+          w = bitmap.width;
+          h = bitmap.height;
+        } catch {
+          bitmap?.close();
+          bitmap = null;
+          src = URL.createObjectURL(selected);
+          image = new Image();
+          image.src = src;
+          await image.decode();
+          source = image;
+          w = image.naturalWidth;
+          h = image.naturalHeight;
+        }
+      } else {
+        src = URL.createObjectURL(selected);
+        image = new Image();
+        image.src = src;
+        await image.decode();
+        source = image;
+        w = image.naturalWidth;
+        h = image.naturalHeight;
+      }
       if (id !== revision || !dialog.open) return;
+      if (!(w > 0 && h > 0)) throw Error();
       // Keep only the square crop, never the original file or its metadata.
       const crop = document.createElement('canvas');
       crop.width = crop.height = PHOTO_PX;
       const g = crop.getContext('2d')!;
       g.imageSmoothingQuality = 'high';
-      const w = image.naturalWidth;
-      const h = image.naturalHeight;
       const side = Math.min(w, h);
       g.fillStyle = '#f6e9ce';
       g.fillRect(0, 0, PHOTO_PX, PHOTO_PX);
-      g.drawImage(image, (w-side)/2, (h-side)/2, side, side, 0, 0, PHOTO_PX, PHOTO_PX);
+      g.drawImage(source, (w - side) / 2, (h - side) / 2, side, side, 0, 0, PHOTO_PX, PHOTO_PX);
       background = crop;
       tip.textContent = hint;
     } catch {
       if (id === revision && dialog.open) label.textContent = 'Could not open that photo. Try a JPEG or PNG.';
       return;
     } finally {
-      URL.revokeObjectURL(src);
+      bitmap?.close();
+      if (image) image.src = '';
+      if (src) URL.revokeObjectURL(src);
     }
     changed();
   }, { signal });
@@ -91,6 +120,7 @@ export function setupStudio(dialog: HTMLDialogElement, changed: () => void) {
   preview.addEventListener('click', e => {
     if (!active) return;
     const box = preview.getBoundingClientRect();
+    if (!box.width || !box.height) return;
     move((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height);
   }, { signal });
   preview.addEventListener('keydown', e => {

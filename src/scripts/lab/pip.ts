@@ -198,14 +198,21 @@ export function mountPip(view: HTMLElement, light: RoomHandle, signal: AbortSign
     if (panel.hidden || document.querySelector('dialog[open]')) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     if (e.key !== 'Tab') return;
-    const stops = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
-    const first = stops[0], last = stops.at(-1)!;
     const now = document.activeElement;
-    if (!panel.contains(now) || (e.shiftKey ? now === first : now === last)) {
+    if (!panel.contains(now)) return;
+    const stops = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+    if (!stops.length) return;
+    const first = stops[0], last = stops.at(-1)!;
+    if (e.shiftKey ? now === first : now === last) {
       e.preventDefault();
       (e.shiftKey ? last : first).focus();
     }
   }, { signal });
+  const folioSight = new IntersectionObserver((entries) => {
+    if (!entries[entries.length - 1].isIntersecting && !panel.hidden) close();
+  });
+  folioSight.observe(view);
+  signal.addEventListener('abort', () => folioSight.disconnect());
   /* Clicking the room behind the list puts it away. */
   room.addEventListener('click', (e) => { if (!panel.hidden && !(e.target as Element).closest('button')) close(); }, { signal });
 
@@ -224,9 +231,14 @@ export function mountPip(view: HTMLElement, light: RoomHandle, signal: AbortSign
   const labels = stations.map((station) => ({ station, plate: station.querySelector<HTMLElement>('.station__plate')! }));
   function keepLabels() {
     const edge = pan.getBoundingClientRect();
-    const spots = labels.map(({ station, plate }) => ({ plate, box: station.getBoundingClientRect(), half: plate.offsetWidth / 2 + 10 }));
-    for (const { plate, box, half } of spots) {
-      const middle = box.left + plate.offsetLeft;
+    const spots = labels.map(({ station, plate }) => ({
+      plate,
+      box: station.getBoundingClientRect(),
+      half: plate.offsetWidth / 2 + 10,
+      offsetLeft: plate.offsetLeft,
+    }));
+    for (const { plate, box, half, offsetLeft } of spots) {
+      const middle = box.left + offsetLeft;
       const seen = Math.min(box.right, edge.right) - Math.max(box.left, edge.left);
       const fits = !narrow.matches || seen > Math.min(half, box.width * 0.4);
       const nudge = narrow.matches && fits ? Math.min(Math.max(middle, edge.left + half), edge.right - half) - middle : 0;

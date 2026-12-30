@@ -133,9 +133,20 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const orderButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-order]'));
 
   const gl: LatteGL | null = glCanvas ? createLatteGL(glCanvas) : null;
+  let wasGL = Boolean(gl?.isAvailable());
+  let lastGLValid = false;
+  let lastGLSurface: Float32Array | null = null;
+  let lastGLVersion = -1;
+  let lastGLSize = 0;
+  let lastGLJugX = -1;
+  let lastGLJugY = -1;
+  let lastGLJugHigh = -1;
+  let lastGLJugAlpha = -1;
+  let lastGLShowInk = true;
+  let lastGLScene: SceneMode = 'live';
   let photoGl: ReturnType<typeof createLatteGL> | null = null;
   let photoGlTried = false;
-  rimEl?.classList.toggle('has-gl', Boolean(gl?.isAvailable()));
+  rimEl?.classList.toggle('has-gl', wasGL);
   const steam: SteamController | null = steamCanvas ? createSteam(steamCanvas) : null;
   const pourAudio: PourAudio = createPourAudio();
   const coffeePlate = document.createElement('canvas');
@@ -184,7 +195,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const pick = createToothpick(cup);
   /** What to say while the toothpick is in hand. */
   let pickSay = DIP_SAY;
-  const blank = packCup(cup.snapshot());
+  const blank = packCup(cup.snapshotView());
   const picture = offCtx.createImageData(CUP_PX, CUP_PX);
   const preview = offCtx.createImageData(CUP_PX, CUP_PX);
 
@@ -211,6 +222,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   let frame = 0;
   let lastTs = 0;
+  let lastSteamTs = 0;
   /** The flow is still running on after the hand. */
   let moving = false;
   /** The picture of the cup is out of date. */
@@ -236,6 +248,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let counter: Counter | null = null;
   /** Counts servings, so a late one does not turn up after it was called off. */
   let serving = 0;
+  let closingServed = false;
 
   /* ---- Words and buttons --------------------------------------------------- */
 
@@ -301,7 +314,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
 
   /* ---- The cup's history --------------------------------------------------- */
 
-  const entry = (): Entry => ({ cup: packCup(cup.snapshot()), guide, owner, milk: hasMilk, trace: tape.head() });
+  const entry = (): Entry => ({ cup: packCup(cup.snapshotView()), guide, owner, milk: hasMilk, trace: tape.head() });
   const emptyEntry = (): Entry => ({ cup: blank, guide: startGuide(order), owner: 'empty', milk: false, trace: null });
   const remember = (e: Entry) => {
     redo.length = 0;
@@ -333,7 +346,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     loopURL = '';
     counter?.stop();
     counter = null;
-    if (served?.open) served.close();
+    if (served?.open) {
+      closingServed = true;
+      served.close();
+    }
     stage?.classList.remove('is-served');
     pourAudio.stop();
   };
@@ -472,18 +488,32 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     }
   };
 
+  const capturePointer = (id: number) => {
+    if (id < 0) return;
+    try { canvas.setPointerCapture?.(id); } catch { /* pointer may already be gone */ }
+  };
+  const releasePointer = (id: number) => {
+    if (id < 0) return;
+    try {
+      if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
+    } catch { /* ignore invalid or already-released pointer */ }
+  };
+
   let second: {id: number; y: number; start: number} | null = null;
   let wheelHeight: number | undefined;
   const liftReadout = one<HTMLElement>('[data-live-lift]')!;
   const endStroke = () => {
+    const prevSecond = second;
     second = null;
+    if (prevSecond) releasePointer(prevSecond.id);
     wheelHeight = undefined;
     liftReadout.hidden = true;
     const s = stroke;
     if (!s) return;
     if (s.kind === 'wait') decide(s, true);
     // A quick tap still leaves a dot of foam.
-    carry(s, s.kind === 'pour' && s.poured < 0.1 ? 0.12 - s.poured : 0);
+    const pad = s.kind === 'pour' && s.poured < 0.1 ? 0.12 - s.poured : 0;
+    if (pad > 0 || (s.kind !== 'pour' && s.queue.length > 0)) carry(s, pad);
     if (s.kind === 'toothpick') {
       pick.lift();
       if (pick.ranDry()) pickSay = DRY_SAY;
@@ -495,7 +525,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     stroke = null;
     pourAudio.stop();
     if (s.kind === 'pour' && !motion.matches) lifted = { at: s.latest, since: performance.now(), hits: [false, false, false] };
-    if (s.id >= 0 && canvas.hasPointerCapture?.(s.id)) canvas.releasePointerCapture(s.id);
+    releasePointer(s.id);
     const beforeLift = guide;
     if (guide.order === order) guide = lift(guide);
     if (order === 'bear' && showGuide && !finished(guide) && currentStep(guide)?.kind === 'cocoa' && tool === 'pour') setTool('cocoa');
@@ -525,7 +555,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     measure();
     pin?.classList.remove('is-big');
     lifted = null;
-    if (e.pointerId >= 0) canvas.setPointerCapture?.(e.pointerId);
+    capturePointer(e.pointerId);
     const at = toCup(e, undefined, tool === 'toothpick' ? 0.495 : undefined);
     if (tool === 'toothpick') {
       // A demonstration stops where it is; the cup is taken over only by a mark.
@@ -590,7 +620,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   };
 
   const onUp = (e: PointerEvent) => {
-    if (second?.id === e.pointerId) second = null;
+    if (second?.id === e.pointerId) {
+      releasePointer(second.id);
+      second = null;
+    }
     if (stroke && e.pointerId === stroke.id) endStroke();
   };
 
@@ -1151,21 +1184,67 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     let usingGL = Boolean(gl?.isAvailable());
 
     if (usingGL && gl) {
-      const ok = gl.render(activeCup.surface(), Math.max(512, Math.min(1024, size)), {
-        jugPos: jug && (jug.kind === 'pour' || jug.kind === 'cut') ? jug.at : undefined,
-        jugHigh: jug?.high ?? 0,
-        jugAlpha: jug && (jug.kind === 'pour' || jug.kind === 'cut') ? Math.max(0, 1 - jug.away) : 0,
-        scene: 'live',
-        showInk: true,
-        time: ts * 0.001,
-      });
-      if (ok) dirty = false;
-      else usingGL = false;
+      const surf = activeCup.surface();
+      const glSize = Math.max(512, Math.min(1024, size));
+      const jugActive = Boolean(jug && (jug.kind === 'pour' || jug.kind === 'cut'));
+      const jugPos = jugActive ? jug!.at : undefined;
+      const jugX = jugPos ? jugPos[0] : -1;
+      const jugY = jugPos ? jugPos[1] : -1;
+      const jugHigh = jug?.high ?? 0;
+      const jugAlpha = jugActive ? Math.max(0, 1 - jug!.away) : 0;
+      const showInk = true;
+      const sceneMode: SceneMode = 'live';
+      const needsLoupe = Boolean(stroke?.touch && (tool === 'toothpick' || tool === 'cocoa'));
+      const sameGL =
+        lastGLValid &&
+        surf.a === lastGLSurface &&
+        surf.version === lastGLVersion &&
+        glSize === lastGLSize &&
+        jugX === lastGLJugX &&
+        jugY === lastGLJugY &&
+        jugHigh === lastGLJugHigh &&
+        jugAlpha === lastGLJugAlpha &&
+        showInk === lastGLShowInk &&
+        sceneMode === lastGLScene;
+
+      if (sameGL && !needsLoupe) {
+        dirty = false;
+      } else {
+        const ok = gl.render(surf, glSize, {
+          jugPos,
+          jugHigh,
+          jugAlpha,
+          scene: sceneMode,
+          showInk,
+          time: ts * 0.001,
+        });
+        if (ok) {
+          dirty = false;
+          lastGLValid = true;
+          lastGLSurface = surf.a;
+          lastGLVersion = surf.version;
+          lastGLSize = glSize;
+          lastGLJugX = jugX;
+          lastGLJugY = jugY;
+          lastGLJugHigh = jugHigh;
+          lastGLJugAlpha = jugAlpha;
+          lastGLShowInk = showInk;
+          lastGLScene = sceneMode;
+        } else {
+          lastGLValid = false;
+          usingGL = false;
+        }
+      }
+    } else {
+      lastGLValid = false;
     }
+
+    const glLost = wasGL && !usingGL;
+    wasGL = usingGL;
     rimEl?.classList.toggle('has-gl', usingGL);
     if (!usingGL) {
-      // A slow phone repaints the milk every other frame.
-      if (dirty && !((stroke || demo) && pace > 24 && frames % 2)) repaint();
+      // A slow phone repaints the milk every other frame; force immediately when falling back from GL.
+      if ((dirty || glLost) && (glLost || !((stroke || demo) && pace > 24 && frames % 2))) repaint();
     }
     drawCup(size, jug, usingGL);
     drawJug(ts, dpr, jug);
@@ -1180,15 +1259,22 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     if (destroyed) return;
     if (served?.open || counter) {
       steam?.clear();
+      lastSteamTs = 0;
       pourAudio.stop();
       return;
+    }
+    const steamActive = Boolean(steam && inView && !document.hidden && !motion.matches && !served?.open && !counter);
+    if (!replay && !stroke && !demo && !moving && !lifted && !needsDraw && !dirty && steamActive) {
+      if (lastSteamTs && ts - lastSteamTs < 38) {
+        wake();
+        return;
+      }
     }
     const gap = lastTs ? ts - lastTs : 1000 * TICK;
     lastTs = ts;
     const dt = Math.min(MAX_DT, Math.max(0, gap / 1000));
     frames++;
     const before = guide.order === order ? guide.step : -1;
-    const steamActive = Boolean(steam && inView && !document.hidden && !motion.matches && !served?.open && !counter);
 
     if (replay) {
       pourAudio.stop();
@@ -1198,8 +1284,13 @@ export function mountLattePourToy(root: HTMLElement): () => void {
         dirty = true;
         replayDirty = true;
         if (!done) {
-          if (steamActive) steam!.tick(ts, null);
-          else steam?.clear();
+          if (steamActive) {
+            steam!.tick(ts, null);
+            lastSteamTs = ts;
+          } else {
+            steam?.clear();
+            lastSteamTs = 0;
+          }
           wake();
           return;
         }
@@ -1210,10 +1301,18 @@ export function mountLattePourToy(root: HTMLElement): () => void {
         dirty = true;
         replayDirty = true;
         if (!more) stopReplay();
+      } else if (!replayDirty && steamActive && lastSteamTs && ts - lastSteamTs < 38) {
+        wake();
+        return;
       }
       if (replayDirty) draw(ts);
-      if (steamActive) steam!.tick(ts, null);
-      else steam?.clear();
+      if (steamActive) {
+        steam!.tick(ts, null);
+        lastSteamTs = ts;
+      } else {
+        steam?.clear();
+        lastSteamTs = 0;
+      }
       if ((replay && !paused) || steamActive) wake();
       else lastTs = 0;
       return;
@@ -1246,7 +1345,9 @@ export function mountLattePourToy(root: HTMLElement): () => void {
       }
     }
 
-    pourAudio.update(stroke?.kind === 'pour', flow.valueAsNumber / 100, height.valueAsNumber / 100);
+    if (stroke?.kind === 'pour') {
+      pourAudio.update(true, flow.valueAsNumber / 100, height.valueAsNumber / 100);
+    }
 
     if (!demo && guide.order === order && guide.step !== before) status();
     const activeLoop = Boolean(stroke || demo || moving || lifted);
@@ -1256,8 +1357,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     }
     if (steamActive) {
       steam!.tick(ts, jug && !jug.aiming ? { x: jug.at[0], y: jug.at[1], active: true } : null);
+      lastSteamTs = ts;
     } else {
       steam?.clear();
+      lastSteamTs = 0;
     }
     if (activeLoop || steamActive) wake();
     else lastTs = 0;

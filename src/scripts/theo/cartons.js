@@ -24,8 +24,8 @@ function print(key, cast, onlySheet = false) {
     else { x.fillStyle = 'rgba(255,244,214,.75)'; x.beginPath(); x.arc(w / 2, h * 0.5, w * 0.36, 0, TAU); x.fill(); x.fillStyle = '#a5482c'; x.beginPath(); x.moveTo(0, h * 0.8); for (let i = 0; i <= 12; i++) x.lineTo((i / 12) * w, h * (0.76 + 0.035 * Math.sin(i * 1.9))); x.lineTo(w, h); x.lineTo(0, h); x.fill(); }
     return [k, x];
   };
-  const words = (x, t, cx, cy, size, col, max, weight = 800) => { x.textAlign = 'center'; x.textBaseline = 'middle'; do { x.font = `${weight} ${size}px ${FONT}`; size -= 2; } while (x.measureText(t).width > max); x.fillStyle = col; x.fillText(t, cx, cy); };
-  const logo = (x, cx, cy, size, max) => { x.save(); x.translate(cx, cy); if (band) { x.rotate(-0.06); x.lineJoin = 'round'; x.strokeStyle = c; x.lineWidth = size * 0.3; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = size; do { x.font = `800 ${z}px ${FONT}`; z -= 2; } while (x.measureText(s.name).width > max); x.strokeText(s.name, 0, 0); } words(x, s.name, 0, 0, size, band ? '#fff3c4' : off ? c : ink, max); x.restore(); };
+  const words = (x, t, cx, cy, size, col, max, weight = 800) => { x.textAlign = 'center'; x.textBaseline = 'middle'; do { x.font = `${weight} ${size}px ${FONT}`; size -= 2; } while (x.measureText(t).width > max && size > 10); x.fillStyle = col; x.fillText(t, cx, cy); };
+  const logo = (x, cx, cy, size, max) => { x.save(); x.translate(cx, cy); if (band) { x.rotate(-0.06); x.lineJoin = 'round'; x.strokeStyle = c; x.lineWidth = size * 0.3; x.textAlign = 'center'; x.textBaseline = 'middle'; let z = size; do { x.font = `800 ${z}px ${FONT}`; z -= 2; } while (x.measureText(s.name).width > max && z > 10); x.strokeText(s.name, 0, 0); } words(x, s.name, 0, 0, size, band ? '#fff3c4' : off ? c : ink, max); x.restore(); };
   const tex = (k) => { const t = new T.CanvasTexture(k); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; };
   const [front, x] = base(W, H); who(x, s.hero, W / 2 + (band ? 6 : 0), H * 0.56, W * (band || off ? 1.14 : 1.02)); logo(x, W / 2, 74, 74, W - 60);
   x.fillStyle = band ? c : 'rgba(20,12,30,.62)'; x.beginPath(); x.roundRect(40, H - 74, W - 80, 46, 23); x.fill(); words(x, `1 of ${all.length} inside. Which one?`, W / 2, H - 50, 24, '#fff8ea', W - 120, 700);
@@ -43,9 +43,10 @@ function print(key, cast, onlySheet = false) {
 }
 
 /** One carton: `open(0..1)` swings the lid and the flaps. Origin at the middle of its base. */
-export async function makeCartons(room, env) {
-  const [cast] = await Promise.all([picture(PORTRAITS.src), document.fonts?.load(`800 60px ${FONT}`, 'Jalapeños').catch(() => {})]), sheets = {}, opened = {}, { w, h } = BOX;
-  const card = (map) => new T.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.18, envMap: env, envMapIntensity: 0.42, side: T.FrontSide });
+export async function makeCartons(room, env, onEnv) {
+  const [cast] = await Promise.all([picture(PORTRAITS.src), document.fonts?.load(`800 60px ${FONT}`, 'Jalapeños').catch(() => {})]), sheets = {}, opened = {}, envMats = [], { w, h } = BOX;
+  const card = (map) => { const m = new T.MeshPhysicalMaterial({ map, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.18, envMap: env, envMapIntensity: 0.42, side: T.FrontSide }); envMats.push(m); return m; };
+  onEnv?.((nextEnv) => { env = nextEnv; for (const m of envMats) { m.envMap = nextEnv; m.needsUpdate = true; } });
   const openMats = (k) => (opened[k] ??= Object.fromEntries(Object.entries(print(k, cast, false)).map(([n, t]) => [n, card(t)])));
   for (const k in SERIES) sheets[k] = card(print(k, cast, true).sheet);
   // Which quarter of the sheet each side of the box shows: right, left, top, bottom, front, back.

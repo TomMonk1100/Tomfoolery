@@ -131,8 +131,11 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
       cup.style.visibility = p > 0.004 && p < CUES.flood[1] ? 'visible' : 'hidden';
       bloom.style.visibility = p > CUES.bloom[0] && p < 0.72 ? 'visible' : 'hidden';
       pink.style.clipPath = p >= CUES.flood[1] ? 'none' : `circle(${shot.flood.toFixed(1)}px at ${shot.pup.x.toFixed(1)}px ${shot.pup.y.toFixed(1)}px)`;
-      // Out of sight, the live sky stops drawing.
-      opening.style.translate = p > CUES.flood[1] ? '-300vw 0' : '';
+      // Out of sight, the live sky stops drawing. Never apply translate while expanded or fixed positioning breaks.
+      opening.style.translate =
+        p > CUES.flood[1] && !document.documentElement.classList.contains('is-sky-expanded')
+          ? '-300vw 0'
+          : '';
       for (const [name, cue] of [['--leap', CUES.leap], ['--parade', CUES.parade]] as const) stage.style.setProperty(name, part(p, cue).toFixed(4));
       stage.style.setProperty('--p', p.toFixed(4));
       stage.dataset.at = p < 0.17 ? 'town' : p < 0.47 ? 'cup' : p < 0.82 ? 'flower' : 'pup';

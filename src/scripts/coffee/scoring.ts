@@ -113,11 +113,21 @@ function pieces(mask: Uint8Array, size: number, total: number, axis: Axis) {
       const x = i % size;
       sumX += x;
       sumY += Math.floor(i / size);
-      for (const n of [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, i - size, i + size]) {
-        if (n >= 0 && n < mask.length && mask[n] && !seen[n]) {
-          seen[n] = 1;
-          stack[top++] = n;
-        }
+      if (x > 0) {
+        const n = i - 1;
+        if (mask[n] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
+      }
+      if (x < size - 1) {
+        const n = i + 1;
+        if (mask[n] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
+      }
+      if (i >= size) {
+        const n = i - size;
+        if (mask[n] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
+      }
+      if (i + size < mask.length) {
+        const n = i + size;
+        if (mask[n] && !seen[n]) { seen[n] = 1; stack[top++] = n; }
       }
     }
     best = Math.max(best, count);
@@ -356,7 +366,7 @@ export function measure(data: Uint8ClampedArray, size: number, withInk?: Uint8Cl
   }
   const point = span(Math.floor(tall * 0.92)) / widest;
 
-  const near = Math.max(4, Math.round(half * 0.08));
+  const near = Math.min(half, Math.max(4, Math.round(half * 0.08)));
   const flank = Math.round(half * 0.35);
   let rows = 0;
   let split = 0;

@@ -13,9 +13,17 @@ export const RECORDS = [
   { name: 'Water tower', bpm: 80, seed: 31, scale: [64, 67, 69, 71, 74, 76, 79, 81], bars: [[45, [55, 59, 60, 64]], [41, [52, 55, 57, 60]], [38, [53, 57, 60, 64]], [40, [54, 57, 59, 62]]] },
 ];
 
+function makeBandBuffers(ac) {
+  const n = ac.sampleRate;
+  const noise = ac.createBuffer(1, n * 2, n), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const verbLen = Math.floor(n * 1.7), verbBuf = ac.createBuffer(2, verbLen, n); for (let c = 0; c < 2; c++) { const d = verbBuf.getChannelData(c); let y = 0; for (let i = 0; i < verbLen; i++) { y += ((Math.random() * 2 - 1) - y) * 0.3; d[i] = y * Math.exp((-i / n) * 3.6); } }
+  const dustLen = n * 6, dustBuf = ac.createBuffer(1, dustLen, n), dd = dustBuf.getChannelData(0); let y = 0; for (let i = 0; i < dustLen; i++) { y += ((Math.random() * 2 - 1) - y) * 0.5; dd[i] = y * 0.018; } for (let k = 0; k < 46; k++) { const at = Math.floor(Math.random() * (dustLen - 90)), a = 0.05 + Math.random() ** 4 * 0.42; for (let i = 0; i < 70; i++) dd[at + i] += a * Math.exp(-i / 7) * (Math.random() * 2 - 1); }
+  return { noise, verbBuf, dustBuf };
+}
+
 /** Plays into `out`. `ac` can be a real one or, for listening tests, an offline one. */
-export function makeBand(ac, out) {
-  const n = ac.sampleRate, noise = ac.createBuffer(1, n * 2, n), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+export function makeBand(ac, out, shared = null) {
+  const { noise, verbBuf, dustBuf } = shared ?? makeBandBuffers(ac);
   const gain = (v, to) => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, filt = (type, f, q, to) => { const x = ac.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = q; if (to) x.connect(to); return x; };
   const safe = (fn) => { try { fn(); } catch {} }, disc = (...nodes) => { for (const x of nodes) if (x) safe(() => x.disconnect()); };
   const live = new Set(); let stopped = false;
@@ -40,13 +48,13 @@ export function makeBand(ac, out) {
   master.connect(warm); warm.connect(tone); tone.connect(low); low.connect(out);
   const duck = gain(1, master);
   // A small room made of fading noise.
-  const verb = ac.createConvolver(); { const len = Math.floor(n * 1.7), b = ac.createBuffer(2, len, n); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = 0; i < len; i++) { y += ((Math.random() * 2 - 1) - y) * 0.3; d[i] = y * Math.exp((-i / n) * 3.6); } } verb.buffer = b; } const wet = gain(0.5, duck); verb.connect(wet); const send = gain(0.3, verb);
+  const verb = ac.createConvolver(); verb.buffer = verbBuf; const wet = gain(0.5, duck); verb.connect(wet); const send = gain(0.3, verb);
   // Keys drift in pitch like a tape that has been left in a car.
   const keys = gain(1, duck), keysLow = filt('lowpass', 2600, 0.4, keys), wow = ac.createOscillator(), wowG = gain(5); wow.frequency.value = 0.37; wow.connect(wowG); wow.start(); const flut = ac.createOscillator(), flutG = gain(1.6); flut.frequency.value = 5.1; flut.connect(flutG); flut.start(); keysLow.connect(send);
   const tune = gain(1.45, duck), tuneSend = gain(0.55, verb); tune.connect(tuneSend);
   // Dust: a quiet hiss, and a pop now and then.
   let dust;
-  { const len = n * 6, b = ac.createBuffer(1, len, n), d = b.getChannelData(0); let y = 0; for (let i = 0; i < len; i++) { y += ((Math.random() * 2 - 1) - y) * 0.5; d[i] = y * 0.018; } for (let k = 0; k < 46; k++) { const at = Math.floor(Math.random() * (len - 90)), a = 0.05 + Math.random() ** 4 * 0.42; for (let i = 0; i < 70; i++) d[at + i] += a * Math.exp(-i / 7) * (Math.random() * 2 - 1); } const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const g = gain(0.3, master); s.connect(filt('bandpass', 2600, 0.3, g)); s.start(); dust = s; }
+  { const s = ac.createBufferSource(); s.buffer = dustBuf; s.loop = true; const g = gain(0.3, master); s.connect(filt('bandpass', 2600, 0.3, g)); s.start(); dust = s; }
 
   const ramp = (p, t, a, peak, len) => { p.setValueAtTime(0.0001, t); p.linearRampToValueAtTime(peak, t + a); p.setTargetAtTime(0.0001, t + a, len / 3.2); };
   /** One electric piano note: a sine with a second one leaning on it, and a tiny bell at the front. */
@@ -125,7 +133,15 @@ export function makeBand(ac, out) {
 
 export function makeMusic(sound) {
   let band = null, out = null, on = false, side = 0, bar = 0, next = 0, timer = 0, began = 0, stopTimer = 0;
+  let bufferAc = null, buffers = null;
   const oldBands = new Set();
+  const getBuffers = (ac) => {
+    if (bufferAc !== ac) {
+      bufferAc = ac;
+      buffers = makeBandBuffers(ac);
+    }
+    return buffers;
+  };
   const flushOld = () => { for (const item of oldBands) { clearTimeout(item.timer); item.band.stop(); } oldBands.clear(); };
   /** Bars are written a little ahead of time: further ahead in a hidden tab, where timers run slow. */
   function write() { const ac = sound.ac, ahead = document.hidden ? 4.5 : 1.4; if (!on || !ac || !band) return; if (next < ac.currentTime) next = ac.currentTime + 0.08; while (next < ac.currentTime + ahead) { if (bar % 4 === 0) began = next; next += band.play(RECORDS[side], bar++, next); } }
@@ -136,28 +152,36 @@ export function makeMusic(sound) {
     if (immediate) { if (band) { band.stop(); band = null; } flushOld(); }
     else if (band || oldBands.size) stopTimer = setTimeout(() => { stopTimer = 0; if (band) { band.stop(); band = null; } flushOld(); }, 350);
   }
+  function switchTo(nextSide) {
+    side = nextSide;
+    if (on && band && sound.ac) {
+      const ac = sound.ac; band.master.gain.cancelScheduledValues(0); band.master.gain.setTargetAtTime(0, ac.currentTime, 0.05);
+      const old = band, entry = { band: old, timer: 0 }; oldBands.add(entry);
+      entry.timer = setTimeout(() => { oldBands.delete(entry); old.stop(); }, 4000);
+      band = makeBand(ac, out, getBuffers(ac)); bar = 0; next = ac.currentTime + 0.9; write();
+    }
+    return RECORDS[side].name;
+  }
   return {
     get on() { return on; }, get side() { return side; }, get name() { return RECORDS[side].name; },
     start() {
       sound.start(); const ac = sound.ac; if (!ac || on) return;
       if (stopTimer) { clearTimeout(stopTimer); stopTimer = 0; }
       if (!out) { out = ac.createGain(); out.gain.value = 0; out.connect(sound.tail); }
-      if (!band) band = makeBand(ac, out);
+      if (!band) band = makeBand(ac, out, getBuffers(ac));
       on = true; next = ac.currentTime + 0.5; bar = 0; out.gain.cancelScheduledValues(0); out.gain.setTargetAtTime(0.5, ac.currentTime, 0.4); clearInterval(timer); timer = setInterval(write, 250); write();
     },
     stop,
     /** Turn the record over, or put on the next one. The old one is lifted off first. */
-    flip() {
-      side = (side + 1) % RECORDS.length;
-      if (on && band && sound.ac) {
-        const ac = sound.ac; band.master.gain.cancelScheduledValues(0); band.master.gain.setTargetAtTime(0, ac.currentTime, 0.05);
-        const old = band, entry = { band: old, timer: 0 }; oldBands.add(entry);
-        entry.timer = setTimeout(() => { oldBands.delete(entry); old.stop(); }, 4000);
-        band = makeBand(ac, out); bar = 0; next = ac.currentTime + 0.9; write();
-      }
-      return RECORDS[side].name;
+    flip() { return switchTo((side + 1) % RECORDS.length); },
+    /** Put on a specific record index with a single crossfade. */
+    select(target) {
+      if (!Number.isInteger(target)) return RECORDS[side].name;
+      const nextSide = Math.max(0, Math.min(RECORDS.length - 1, target));
+      if (nextSide === side) return RECORDS[side].name;
+      return switchTo(nextSide);
     },
-    dispose() { stop(true); if (out) { try { out.disconnect(); } catch {} out = null; } },
+    dispose() { stop(true); if (out) { try { out.disconnect(); } catch {} out = null; } bufferAc = null; buffers = null; },
     /** Where in the beat we are, 0 to 1, for anybody nodding along. */
     get beat() { return on && sound.ac ? (((sound.ac.currentTime - began) * RECORDS[side].bpm) / 60 + 400) % 1 : 0; }, get tempo() { return RECORDS[side].bpm; },
   };

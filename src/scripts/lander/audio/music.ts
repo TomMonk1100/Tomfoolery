@@ -18,7 +18,7 @@ export class MusicEngine {
   running = false;
   enabled = true;
   tension = 0;
-  timeouts: ReturnType<typeof setTimeout>[] = [];
+  timeouts = new Set<ReturnType<typeof setTimeout>>();
   chordStep = 0;
   vol = 0.75;      // 0..1 user volume
   ducked = false;  // thrust ducking state, so volume changes re-apply correctly
@@ -179,13 +179,22 @@ export class MusicEngine {
     osc.stop(t0 + 3.6);
   }
 
-  private schedule(fn: () => void, min: number, spread: number) {
+  private schedule(fn: () => void, min: number, spread: number | (() => number)) {
     const loop = () => {
       if (!this.running) return;
       fn();
-      this.timeouts.push(setTimeout(loop, min + Math.random() * spread));
+      const s = typeof spread === 'function' ? spread() : spread;
+      const id = setTimeout(() => {
+        this.timeouts.delete(id);
+        loop();
+      }, min + Math.random() * s);
+      this.timeouts.add(id);
     };
-    this.timeouts.push(setTimeout(loop, 300 + Math.random() * 1200));
+    const id = setTimeout(() => {
+      this.timeouts.delete(id);
+      loop();
+    }, 300 + Math.random() * 1200);
+    this.timeouts.add(id);
   }
 
   start() {
@@ -196,7 +205,7 @@ export class MusicEngine {
     if (!this.running) {
       this.running = true;
       this.schedule(() => this.playChord(), 8000, 3000);
-      this.schedule(() => this.playPluck(), 1600, 2600 - this.tension * 800);
+      this.schedule(() => this.playPluck(), 1600, () => 2600 - this.tension * 800);
       this.schedule(() => this.playRumble(), 11000, 12000);
     }
     this.master.gain.cancelScheduledValues(this.ctx.currentTime);
@@ -206,7 +215,7 @@ export class MusicEngine {
   stop() {
     this.running = false;
     this.timeouts.forEach((t) => clearTimeout(t));
-    this.timeouts = [];
+    this.timeouts.clear();
     if (!this.ctx || !this.master) return;
     this.master.gain.cancelScheduledValues(this.ctx.currentTime);
     this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.8);

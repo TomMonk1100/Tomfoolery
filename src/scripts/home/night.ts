@@ -99,6 +99,7 @@ export function mountNight(root: HTMLElement, signal: AbortSignal): void {
       place(ship, flight.ship, SHIP.w / 2, SHIP.foot, flight.ship.turn);
       ship.style.visibility = p > CUES.launch[0] ? 'visible' : 'hidden';
       ship.style.setProperty('--flame', flight.flame.toFixed(3));
+      ship.classList.toggle('is-burning', flight.flame > 0);
       place(earth, flight.earth, EARTH / 2, EARTH / 2, p * 90 - 90);
       earth.style.visibility = p > CUES.leave[0] ? 'visible' : 'hidden';
       const down = p >= CUES.land[1] - 0.03;
@@ -109,6 +110,6 @@ export function mountNight(root: HTMLElement, signal: AbortSignal): void {
       stage.dataset.at = p < CUES.leave[0] ? 'ranch' : p < CUES.moon[1] ? 'sky' : 'moon';
       if (p > 0 && !met) { met = true; pip.dispatchEvent(new Event('day:arrive')); }
     },
-    clear() { for (const el of [stage, ship, earth]) el.removeAttribute('style'); delete stage.dataset.at; },
+    clear() { for (const el of [stage, ship, earth]) el.removeAttribute('style'); ship.classList.remove('is-burning'); delete stage.dataset.at; },
   }, signal);
 }

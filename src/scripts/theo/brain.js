@@ -51,8 +51,8 @@ export function makeBrain({ dull = () => false, tell = () => {}, fetchBook = asy
   let book = null, state = 'off', wish = null;
   const before = [], settle = (w) => { wish = w ?? null; tell('wish', wish); };
   // He remembers what he has said for a few visits, so it is a long time before he says it again.
-  let said = []; try { said = JSON.parse(localStorage.getItem('theo-said')) ?? []; } catch { /* he forgets */ }
-  let names = {}; try { names = JSON.parse(localStorage.getItem('theo-names')) ?? {}; } catch { /* he forgets */ }
+  let said = []; try { const s = JSON.parse(localStorage.getItem('theo-said')); if (Array.isArray(s)) said = s; } catch { /* he forgets */ }
+  let names = {}; try { const n = JSON.parse(localStorage.getItem('theo-names')); if (n && typeof n === 'object' && !Array.isArray(n)) names = n; } catch { /* he forgets */ }
   const fill = (s) => s.replace(/\{(\w+)\}/g, (_, k) => names[k] ?? PLAIN[k]);
   /** If he has named the mug, he mostly calls it that. */
   const called = (s) => (names.mug && Math.random() < 0.7 ? s.replace(/\b(the|that|this) (coffee )?mug\b/gi, names.mug) : s);

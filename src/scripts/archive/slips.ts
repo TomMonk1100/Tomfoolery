@@ -40,14 +40,21 @@ export function foundCard(tweet: Tweet, words: string, base = ''): HTMLLIElement
 
 /** One painted year and its slips, in the order the tweets are given. */
 export function yearGroups(tweets: Tweet[], make: (t: Tweet) => HTMLLIElement): HTMLLIElement[] {
+  const byYear = new Map<number, Tweet[]>();
+  for (const t of tweets) {
+    const year = yearOf(t);
+    const list = byYear.get(year);
+    if (list) list.push(t);
+    else byYear.set(year, [t]);
+  }
   let n = 0;
-  return [...new Set(tweets.map(yearOf))].map((year) => {
+  return [...byYear.entries()].map(([year, group]) => {
     const li = document.createElement('li');
     li.className = 'year';
     const h = document.createElement('h3');
     h.textContent = String(year);
     const ol = document.createElement('ol');
-    ol.append(...tweets.filter((t) => yearOf(t) === year).map((t) => {
+    ol.append(...group.map((t) => {
       const one = make(t);
       // Dealt one after another, but never slowly.
       one.style.setProperty('--n', String(Math.min(n++, 14)));
@@ -56,4 +63,16 @@ export function yearGroups(tweets: Tweet[], make: (t: Tweet) => HTMLLIElement): 
     li.append(h, ol);
     return li;
   });
+}
+
+/** Appends year groups, merging the first group into the last existing year when they match. */
+export function appendYearGroups(target: HTMLElement, groups: HTMLLIElement[]): void {
+  if (!groups.length) return;
+  const last = target.lastElementChild;
+  const lastYear = last?.querySelector('h3')?.textContent;
+  const firstYear = groups[0].querySelector('h3')?.textContent;
+  if (last && lastYear && lastYear === firstYear) {
+    last.querySelector('ol')!.append(...groups.shift()!.querySelector('ol')!.children);
+  }
+  target.append(...groups);
 }

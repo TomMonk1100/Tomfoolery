@@ -52,7 +52,13 @@ export function troupeRow(box: HTMLElement, before: Element | null): void {
   row.className = 'cats-row';
   row.setAttribute('aria-label', 'Four cats dancing. Tap to send them home.');
   TROUPE.forEach((who, i) => row.append(dancer(who, DANCE, 300 + (i % 2) * 14, i % 2 ? 2 : 0)));
-  row.addEventListener('click', () => { playClick(); row.remove(); });
+  const dlg = box.closest('dialog');
+  const remove = () => {
+    dlg?.removeEventListener('close', remove);
+    row.remove();
+  };
+  row.addEventListener('click', () => { playClick(); remove(); });
+  dlg?.addEventListener('close', remove, { once: true });
   box.insertBefore(row, before);
 }
 
@@ -142,21 +148,33 @@ export function peekOver(perch: HTMLElement): void {
 
   const timers: number[] = [];
   const later = (fn: () => void, ms: number) => timers.push(window.setTimeout(fn, ms));
+  const leave = new AbortController();
   const up = head.animate([{ translate: '0 100%' }, { translate: '0 55%', offset: 0.4 }, { translate: '0 55%', offset: 0.6 }, { translate: '0 0' }], { duration: 2600, easing: 'ease-in-out', fill: 'both' });
-  paws.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], { duration: 180, delay: 500, fill: 'both' });
+  const pawsIn = paws.animate([{ opacity: 0, translate: '0 -8px' }, { opacity: 1, translate: '0 0' }], { duration: 180, delay: 500, fill: 'both' });
+  const cleanup = () => {
+    leave.abort();
+    timers.forEach(clearTimeout);
+    timers.length = 0;
+    boil();
+    up.cancel();
+    pawsIn.cancel();
+    button.remove();
+  };
+  document.addEventListener('astro:before-swap', cleanup, { once: true, signal: leave.signal });
   const down = (ms: number) => {
     paws.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: ms * 0.5, fill: 'forwards' });
-    head.animate([{ translate: '0 100%' }], { duration: ms, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' }).onfinish = () => button.remove();
+    head.animate([{ translate: '0 100%' }], { duration: ms, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' }).onfinish = cleanup;
   };
   later(() => wear('tongue'), 3300);
   later(() => down(1500), 7200);
   button.addEventListener('click', () => {
     timers.forEach(clearTimeout);
+    timers.length = 0;
     button.disabled = true;
     // Caught. Hold perfectly still, then go.
     up.pause();
     boil();
     playClick();
-    window.setTimeout(() => down(190), 800);
-  });
+    later(() => down(190), 800);
+  }, { signal: leave.signal });
 }

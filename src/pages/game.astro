@@ -378,12 +378,15 @@ const TICKETS = [
     stop = () => { page.abort(); quit(); };
 
     const lot = document.querySelector<HTMLElement>('.lot');
+    let momentTimer = 0;
+    page.signal.addEventListener('abort', () => window.clearTimeout(momentTimer));
     root.addEventListener('lander:moment', (event) => {
       const crashed = (event as CustomEvent<string>).detail === 'crash';
+      window.clearTimeout(momentTimer);
       lot?.classList.remove('is-cheering', 'is-gasping');
       void lot?.offsetWidth; // start the animation again
       lot?.classList.add(crashed ? 'is-gasping' : 'is-cheering');
-      window.setTimeout(() => lot?.classList.remove('is-cheering', 'is-gasping'), 2000);
+      momentTimer = window.setTimeout(() => lot?.classList.remove('is-cheering', 'is-gasping'), 2000);
     }, { signal: page.signal });
   });
 

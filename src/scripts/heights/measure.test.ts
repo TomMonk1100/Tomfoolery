@@ -88,3 +88,16 @@ describe('links', () => {
     expect(fromHash('', 4)).toEqual({});
   });
 });
+
+describe('metric min rounding tolerance', () => {
+  it('accepts rounded metric lower bounds and clamps them inside [low, high]', async () => {
+    const { clampInput } = await import('./stage');
+    const { SHORTEST, TALLEST } = await import('./measure');
+    expect(clampInput(read('30 cm', 'cm'), 'cm', SHORTEST, TALLEST)).toBe(SHORTEST);
+    expect(clampInput(read('2.5 cm', 'cm'), 'cm', 1, 5000)).toBe(1);
+    expect(clampInput(read('29 cm', 'cm'), 'cm', SHORTEST, TALLEST)).toBeNull();
+    expect(clampInput(read('2.4 cm', 'cm'), 'cm', 1, 5000)).toBeNull();
+    expect(clampInput(read('274.5 cm', 'cm'), 'cm', SHORTEST, TALLEST)).toBe(TALLEST);
+    expect(clampInput(read('11.9 in', 'ft'), 'ft', SHORTEST, TALLEST)).toBeNull();
+  });
+});

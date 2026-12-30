@@ -25,14 +25,16 @@ export function mountReading(root: HTMLElement, signal: AbortSignal): void {
   const place = () => {
     frame = 0;
     const page = paper.getBoundingClientRect();
-    const read = clamp((innerHeight * 0.55 - page.top) / page.height);
-    if (pencil) pencil.style.translate = `0 ${Math.round(read * Math.max(0, page.height - pencil.offsetHeight))}px`;
-    if (cup) {
+    const pencilHeight = pencil ? pencil.offsetHeight : 0;
+    const box = cup ? cup.getBoundingClientRect() : null;
+    const viewHeight = innerHeight;
+    const read = clamp((viewHeight * 0.55 - page.top) / Math.max(1, page.height));
+    if (pencil) pencil.style.translate = `0 ${Math.round(read * Math.max(0, page.height - pencilHeight))}px`;
+    if (cup && box) {
       // Beside the page, the cup lasts as long as the reading does. Below it, it
       // is drunk as it comes up the screen.
-      const box = cup.getBoundingClientRect();
       const beside = box.left >= page.right || box.right <= page.left;
-      const drunk = beside ? read : clamp((innerHeight * 0.95 - box.top) / (innerHeight * 0.55));
+      const drunk = beside ? read : clamp((viewHeight * 0.95 - box.top) / Math.max(1, viewHeight * 0.55));
       cup.style.setProperty('--drunk', drunk.toFixed(3));
     }
   };

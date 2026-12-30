@@ -53,7 +53,7 @@ export function drawAsteroids(ctx: CanvasRenderingContext2D, asteroids: Asteroid
     // convention as the terrain slope shading) is the lit side.
     const maxR = r * 1.3;
     c.save();
-    c.rotate(lightAng);
+    c.rotate(lightAng - rot);
     c.fillStyle = 'rgba(185,164,128,0.22)';
     c.fillRect(-maxR, -maxR, maxR, maxR * 2);
     c.fillStyle = 'rgba(0,0,0,0.25)';
@@ -199,11 +199,13 @@ export function drawCritters(
 // moving. `shipX`/`shipY` are needed to aim the cone.
 export function drawUfos(
   ctx: CanvasRenderingContext2D, ufos: Ufo[], projectiles: Projectile[], stats: ShipStats,
-  shipX: number, shipY: number, degraded: boolean = false
+  shipX: number, shipY: number, degraded: boolean = false,
+  hackedUfos?: ReadonlySet<Ufo>, escortUfos?: ReadonlySet<Ufo>
 ) {
   const c = ctx;
   for (const u of ufos) {
     if (!u.alive) continue;
+    const isAlly = !!(stats.ufosFriendly || hackedUfos?.has(u) || escortUfos?.has(u));
     c.save();
     c.translate(u.x, u.y);
     c.scale(1.25, 1.25);
@@ -250,8 +252,8 @@ export function drawUfos(
     for (let i = -1; i <= 1; i++) {
       c.beginPath();
       c.arc(i * 7, 1.5, 1.1, 0, Math.PI * 2);
-      // Friendly (diplomacy) UFOs run green running-lights instead of amber
-      c.fillStyle = stats.ufosFriendly
+      // Friendly (diplomacy, hacked, or escort) UFOs run green running-lights instead of amber
+      c.fillStyle = isAlly
         ? ((Math.floor(performance.now() / 300) + i) % 2 === 0 ? '#94B03D' : '#7C8F5C')
         : ((Math.floor(performance.now() / 300) + i) % 2 === 0 ? '#D9A441' : '#C97B3D');
       c.fill();
@@ -271,7 +273,15 @@ export function drawUfos(
     c.restore();
   }
 
-  drawProjectileTracers(c, projectiles, '#D9A441', degraded);
+  const hostile: Projectile[] = [];
+  const ally: Projectile[] = [];
+  for (const p of projectiles) {
+    if (!p.alive) continue;
+    if (p.huntsUfo) ally.push(p);
+    else hostile.push(p);
+  }
+  drawProjectileTracers(c, hostile, '#D9A441', degraded);
+  drawProjectileTracers(c, ally, '#74EFBF', degraded);
 }
 
 // v12 Commit 6: capsule tracer — a short additive line along the velocity
@@ -282,23 +292,33 @@ export function drawProjectileTracers(
   ctx: CanvasRenderingContext2D, projectiles: { x: number; y: number; vx: number; vy: number; alive: boolean }[], color: string,
   degraded: boolean = false
 ) {
-  const c = ctx;
+  if (projectiles.length === 0) return;
+  let hasAlive = false;
   for (const p of projectiles) {
-    if (!p.alive) continue;
-    addGlow(c, degraded, () => {
-      c.strokeStyle = color;
-      c.lineWidth = 3;
-      c.lineCap = 'round';
-      c.beginPath();
+    if (p.alive) { hasAlive = true; break; }
+  }
+  if (!hasAlive) return;
+  const c = ctx;
+  addGlow(c, degraded, () => {
+    c.strokeStyle = color;
+    c.lineWidth = 3;
+    c.lineCap = 'round';
+    c.beginPath();
+    for (const p of projectiles) {
+      if (!p.alive) continue;
       c.moveTo(p.x, p.y);
       c.lineTo(p.x - p.vx * 0.045, p.y - p.vy * 0.045);
-      c.stroke();
-      c.fillStyle = '#F4EBDA';
-      c.beginPath();
+    }
+    c.stroke();
+    c.fillStyle = '#F4EBDA';
+    c.beginPath();
+    for (const p of projectiles) {
+      if (!p.alive) continue;
+      c.moveTo(p.x + 2.2, p.y);
       c.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
-      c.fill();
-    });
-  }
+    }
+    c.fill();
+  });
 }
 
 // v13 sculpted orbital sentinel drones (replacing placeholder bee circles):

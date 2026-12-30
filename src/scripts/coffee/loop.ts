@@ -12,6 +12,9 @@ const chunk = (tag: string, data: Blob) => new Blob([tag, le(data.size), data, l
 // Reuse the browser's still encoder. Keep only image chunks, never EXIF or ICC.
 export async function animationFrame(still: Blob, width: number, height: number, ms: number) {
   const bytes = new DataView(await still.arrayBuffer());
+  if (bytes.byteLength < 12 || bytes.getUint32(0) !== 0x52494646 || bytes.getUint32(8) !== 0x57454250) {
+    throw Error('WebP encoder unavailable');
+  }
   for (let i=12; i+8<=bytes.byteLength;) {
     const size = bytes.getUint32(i+4,true);
     const type = bytes.getUint32(i);
@@ -39,10 +42,11 @@ function surface(w: number, h = w, alpha = false) {
 }
 
 export async function makeLoop(head: Trace, photo: HTMLCanvasElement, scene: Scene | 'portrait',
-  stale: () => boolean, progress: (pct: number) => void, placement?: Placement) {
-  let loopGl: LatteGL | null = createLatteGL();
-  if (!loopGl.isAvailable()) {
-    loopGl.dispose();
+  stale: () => boolean, progress: (pct: number) => void, placement?: Placement, sharedGl?: LatteGL | null) {
+  const ownsGl = !(sharedGl && sharedGl.isAvailable());
+  let loopGl: LatteGL | null = ownsGl ? createLatteGL() : sharedGl!;
+  if (ownsGl && !loopGl!.isAvailable()) {
+    loopGl!.dispose();
     loopGl = null;
   }
   try {
@@ -116,6 +120,6 @@ export async function makeLoop(head: Trace, photo: HTMLCanvasElement, scene: Sce
     }
     return assemble(frames, 540, out.canvas.height);
   } finally {
-    loopGl?.dispose();
+    if (ownsGl) loopGl?.dispose();
   }
 }

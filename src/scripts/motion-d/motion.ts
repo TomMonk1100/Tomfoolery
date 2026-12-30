@@ -6,6 +6,30 @@
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 
+interface Follower {
+  el: HTMLElement;
+  draw: (box: DOMRect, view: number) => void;
+  box?: DOMRect;
+}
+
+const pending = new Set<Follower>();
+let sharedFrame = 0;
+
+function flushFollowers() {
+  sharedFrame = 0;
+  const batch = [...pending];
+  pending.clear();
+  const view = document.documentElement.clientHeight;
+  // Read all target boxes before running any write callbacks.
+  for (const target of batch) target.box = target.el.getBoundingClientRect();
+  for (const target of batch) target.draw(target.box!, view);
+}
+
+function scheduleFollower(target: Follower) {
+  pending.add(target);
+  sharedFrame ||= requestAnimationFrame(flushFollowers);
+}
+
 /**
  * Draws while `el` is near the window: once now, then once a frame as the page
  * scrolls. The things in `moving` are promoted only while it does.
@@ -13,13 +37,9 @@ export const clamp01 = (n: number) => Math.min(1, Math.max(0, n));
 export function follow(el: HTMLElement, draw: (box: DOMRect, view: number) => void, signal: AbortSignal, moving: HTMLElement[] = []): void {
   if (still()) return;
   let near = false;
-  let frame = 0;
   let idle = 0;
-  const run = () => {
-    frame = 0;
-    draw(el.getBoundingClientRect(), document.documentElement.clientHeight);
-  };
-  const ask = () => { if (near && !signal.aborted) frame ||= requestAnimationFrame(run); };
+  const target: Follower = { el, draw };
+  const ask = () => { if (near && !signal.aborted) scheduleFollower(target); };
   const scroll = () => {
     if (!near) return;
     if (!idle) for (const part of moving) part.style.willChange = 'transform';
@@ -27,7 +47,9 @@ export function follow(el: HTMLElement, draw: (box: DOMRect, view: number) => vo
     idle = window.setTimeout(() => { idle = 0; for (const part of moving) part.style.willChange = ''; }, 200);
     ask();
   };
-  const seen = new IntersectionObserver(([entry]) => {
+  const seen = new IntersectionObserver((entries) => {
+    const entry = entries[entries.length - 1];
+    if (!entry) return;
     near = true;
     ask();
     near = entry.isIntersecting;
@@ -35,7 +57,12 @@ export function follow(el: HTMLElement, draw: (box: DOMRect, view: number) => vo
   seen.observe(el);
   addEventListener('scroll', scroll, { passive: true, signal });
   addEventListener('resize', ask, { signal });
-  signal.addEventListener('abort', () => { seen.disconnect(); cancelAnimationFrame(frame); clearTimeout(idle); });
+  signal.addEventListener('abort', () => {
+    seen.disconnect();
+    pending.delete(target);
+    if (!pending.size && sharedFrame) { cancelAnimationFrame(sharedFrame); sharedFrame = 0; }
+    clearTimeout(idle);
+  });
 }
 
 export interface Entrance { el: Element; from: Keyframe[]; delay?: number; duration?: number; easing?: string }
@@ -54,11 +81,22 @@ export function arrive(trigger: Element, parts: Entrance[], signal: AbortSignal)
     move.pause();
     return move;
   });
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const finish = () => { seen.disconnect(); for (const move of moves) move.cancel(); };
+  const cancelPaused = () => {
+    seen.disconnect();
+    for (const move of moves) if (move.playState === 'paused') move.cancel();
+  };
   const go = () => { seen.disconnect(); for (const move of moves) if (move.playState === 'paused') move.play(); };
-  const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) go(); }, { rootMargin: '0px 0px -10% 0px' });
+  const seen = new IntersectionObserver((entries) => {
+    const entry = entries[entries.length - 1];
+    if (entry?.isIntersecting) go();
+  }, { rootMargin: '0px 0px -10% 0px' });
   seen.observe(trigger);
-  trigger.addEventListener('focusin', () => { seen.disconnect(); for (const move of moves) move.cancel(); }, { once: true, signal });
-  signal.addEventListener('abort', () => { seen.disconnect(); for (const move of moves) move.cancel(); });
+  trigger.addEventListener('focusin', finish, { once: true, signal });
+  addEventListener('beforeprint', cancelPaused, { signal });
+  reduce.addEventListener('change', () => { if (reduce.matches) cancelPaused(); }, { signal });
+  signal.addEventListener('abort', finish);
 }
 
 /** Sets a page's motion up each time the page is shown, and takes it down on the way out. */

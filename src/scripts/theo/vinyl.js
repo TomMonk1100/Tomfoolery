@@ -12,10 +12,14 @@ import { seeded } from './util.js';
 
 /** Softboxes, a warm floor and a window: what a shiny thing needs around it to look shiny. */
 export function studio(gl) {
-  const s = new T.Scene(), box = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  s.add(new T.Mesh(new T.SphereGeometry(20, 32, 20), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 p; void main(){ vec3 c = mix(vec3(0.42, 0.27, 0.20), vec3(0.34, 0.36, 0.44), smoothstep(-0.5, 0.5, p.y)); gl_FragColor = vec4(c + vec3(0.25, 0.2, 0.16) * smoothstep(0.35, 1.0, p.y), 1.0); }' })));
+  const s = new T.Scene(), temp = [];
+  const box = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); temp.push(m); };
+  const dome = new T.Mesh(new T.SphereGeometry(20, 32, 20), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 p; void main(){ vec3 c = mix(vec3(0.42, 0.27, 0.20), vec3(0.34, 0.36, 0.44), smoothstep(-0.5, 0.5, p.y)); gl_FragColor = vec4(c + vec3(0.25, 0.2, 0.16) * smoothstep(0.35, 1.0, p.y), 1.0); }' }));
+  s.add(dome); temp.push(dome);
   box(0xfff1dc, 9, 5, 7, -8, 6, 7); box(0xdfeaff, 5, 3, 9, 10, 3, 3); box(0xffffff, 6, 7, 2.5, 0, 11, 1); box(0xffc890, 4, 4, 6, 7, 2, -9); box(0xffffff, 3, 1.2, 8, -10, 2, -5);
-  const g = new T.PMREMGenerator(gl), t = g.fromScene(s, 0.02).texture; g.dispose(); return t;
+  const g = new T.PMREMGenerator(gl), rt = g.fromScene(s, 0.02); g.dispose();
+  for (const m of temp) { m.geometry.dispose(); m.material.dispose(); }
+  return rt;
 }
 
 const tile = (w, h, draw) => { const [c, x] = canvas(w, h); draw(x, w, h); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
@@ -38,7 +42,8 @@ const STUFF = {
 };
 
 export function makeVinyl(gl) {
-  const env = studio(gl), made = {}, glow = { value: 0 }, dim = { value: 1 }, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  let rt = studio(gl), env = rt.texture;
+  const made = {}, listeners = new Set(), glow = { value: 0 }, dim = { value: 1 }, loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   /** Painted corners stay dark, soft plastic glows a little at the edges, and the glowing kind glows for real. */
   function stuff(name, face) {
     const key = face ? `face-${face}` : name; if (made[key]) return made[key];
@@ -64,7 +69,16 @@ export function makeVinyl(gl) {
     m.customProgramCacheKey = () => `vinyl-${name}-${!!m.userData.face}`; return m;
   }
   return {
-    env, glow, dim, stuff,
+    get env() { return env; }, glow, dim, stuff,
+    onEnv(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    reset() {
+      rt.dispose();
+      rt = studio(gl);
+      env = rt.texture;
+      for (const m of Object.values(made)) { m.envMap = env; m.needsUpdate = true; }
+      for (const fn of listeners) fn(env);
+      return env;
+    },
     /** 'lo' for the shelf and 'hi' for your hand. */
     async load(id, level) {
       const { scene } = await loader.loadAsync(`/theo/figures/${id}-${level}.glb`), g = new T.Group(), meshes = []; scene.updateMatrixWorld(true);

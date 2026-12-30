@@ -73,6 +73,12 @@ export function setupConstellation(): void {
   let raf = 0;
   let timer = 0;
   let inView = true;
+  let settled = false;
+  let staticDirty = true;
+  let bgLayer: HTMLCanvasElement | null = null;
+  let labelLayer: HTMLCanvasElement | null = null;
+  const ctx = canvas.getContext('2d');
+  const sky = canvas.closest<HTMLElement>('.stars__sky');
   const labels = new Map(payload.wings.map((w) => [w.id, { ...w, x: 0, y: 0 }]));
 
   // Anchor centers for each wing around an ellipse
@@ -108,8 +114,12 @@ export function setupConstellation(): void {
     canvas.height = Math.round(H * dpr);
     canvas.style.height = `${H}px`;
     computeAnchors();
+    settled = false;
+    staticDirty = true;
     if (shouldWake) {
-      for (let i = 0; i < 90; i++) stepPhysics();
+      let maxSpeed = 0;
+      for (let i = 0; i < 90; i++) maxSpeed = stepPhysics();
+      if (maxSpeed < 0.04) settled = true;
       drawFrame();
       wake();
     }
@@ -270,14 +280,122 @@ export function setupConstellation(): void {
     return { box: best, clear: bestCost < 120 };
   }
 
+  function rebuildStaticLayers() {
+    const pw = Math.round(W * dpr);
+    const ph = Math.round(H * dpr);
+    if (!bgLayer) bgLayer = document.createElement('canvas');
+    if (!labelLayer) labelLayer = document.createElement('canvas');
+    if (bgLayer.width !== pw || bgLayer.height !== ph) { bgLayer.width = pw; bgLayer.height = ph; }
+    if (labelLayer.width !== pw || labelLayer.height !== ph) { labelLayer.width = pw; labelLayer.height = ph; }
+    const bctx = bgLayer.getContext('2d');
+    const lctx = labelLayer.getContext('2d');
+    if (!bctx || !lctx) return;
+
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.clearRect(0, 0, W, H);
+    for (const label of labels.values()) {
+      const own = nodes.filter((n) => n.wing === label.id);
+      if (!own.length) continue;
+      const xs = own.map((n) => n.x), ys = own.map((n) => n.y);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      /* Never past the edge of the canvas, where it would stop in a straight line. */
+      const rw = Math.min((Math.max(...xs) - Math.min(...xs)) * 0.95 + 70, cx, W - cx);
+      const rh = Math.min((Math.max(...ys) - Math.min(...ys)) * 0.95 + 70, cy, H - cy);
+      bctx.globalAlpha = activeWing === 'all' ? 1 : activeWing === label.id ? 1 : 0.25;
+      bctx.drawImage(mist(label.hue), cx - rw, cy - rh, rw * 2, rh * 2);
+    }
+    bctx.globalAlpha = 1;
+
+    /* Each line runs from one star's colour to the other's. */
+    bctx.lineCap = 'round';
+    for (const [a, b] of edges) {
+      const inWing = activeWing === 'all' || a.wing === activeWing || b.wing === activeWing;
+      const isLit = hovered && (a.id === hovered.id || b.id === hovered.id);
+      const fade = isLit ? 0.95 : inWing ? (a.wing === b.wing ? 0.62 : 0.4) : 0.08;
+      const wash = bctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      wash.addColorStop(0, isLit ? `rgba(255, 214, 120, ${fade})` : `hsl(${a.hue} 90% 80% / ${fade})`);
+      wash.addColorStop(1, isLit ? `rgba(255, 214, 120, ${fade})` : `hsl(${b.hue} 90% 80% / ${fade})`);
+      bctx.strokeStyle = wash;
+      bctx.lineWidth = isLit ? 2.4 : 1.5;
+      bctx.setLineDash(a.wing === b.wing || isLit ? [] : [2, 6]);
+      bctx.beginPath();
+      bctx.moveTo(a.x, a.y);
+      bctx.lineTo(b.x, b.y);
+      bctx.stroke();
+    }
+    bctx.setLineDash([]);
+
+    lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    lctx.clearRect(0, 0, W, H);
+    /* The name of each bench: above its own stars, or below if that's taken. */
+    const taken: Box[] = [];
+    const small = W < 700;
+    lctx.textAlign = 'center';
+    lctx.lineJoin = 'round';
+    lctx.strokeStyle = 'rgba(6, 10, 34, .8)';
+    lctx.lineWidth = 4;
+    for (const label of labels.values()) {
+      const own = nodes.filter((n) => n.wing === label.id);
+      if (!own.length) continue;
+      const x = own.reduce((s, n) => s + n.x, 0) / own.length;
+      const top = Math.min(...own.map((n) => n.y));
+      const bottom = Math.max(...own.map((n) => n.y));
+      lctx.font = `520 ${small ? 15 : 19}px "Shantell Sans Variable", cursive`;
+      const w = lctx.measureText(label.label).width + 8;
+      const h = small ? 20 : 25;
+      const gap = small ? 11 : 16;
+      const { box } = place(
+        [0, -0.4, 0.4].flatMap((shift) => [
+          { x: x - w / 2 + shift * w, y: top - gap - h, w, h },
+          { x: x - w / 2 + shift * w, y: bottom + gap, w, h },
+        ]),
+        taken,
+      );
+      taken.push(box);
+      lctx.fillStyle = `hsl(${label.hue} 80% 84% / ${activeWing === 'all' || activeWing === label.id ? (hovered && hovered.wing !== label.id ? 0.55 : 0.96) : 0.2})`;
+      lctx.strokeText(label.label, box.x + box.w / 2, box.y + h - 6);
+      lctx.fillText(label.label, box.x + box.w / 2, box.y + h - 6);
+    }
+
+    /* Star names: the one in hand first, so it always gets a place. */
+    lctx.font = `700 ${small ? 14 : 15}px "Overpass Variable", sans-serif`;
+    lctx.textAlign = 'left';
+    const named = nodes
+      .filter((n) => n === hovered || (activeWing === 'all' ? n.id === 'grand-unified' : n.wing === activeWing))
+      .sort((a, b) => Number(b === hovered) - Number(a === hovered));
+    for (const n of named) {
+      const w = lctx.measureText(n.title).width + 6;
+      const h = 19;
+      const { box, clear } = place(
+        [
+          { x: n.x + 12, y: n.y - h / 2, w, h },
+          { x: n.x - 12 - w, y: n.y - h / 2, w, h },
+          { x: n.x - w / 2, y: n.y + 11, w, h },
+          { x: n.x - w / 2, y: n.y - 11 - h, w, h },
+          { x: n.x - 4, y: n.y + 12, w, h },
+          { x: n.x + 4 - w, y: n.y - 12 - h, w, h },
+        ],
+        taken,
+        n,
+      );
+      /* A crowded name stays off until its star is picked. */
+      if (!clear && n !== hovered) continue;
+      taken.push(box);
+      lctx.strokeText(n.title, box.x + 3, box.y + 14);
+      lctx.fillStyle = n === hovered ? '#FFDD94' : `rgba(248, 239, 221, ${hovered ? 0.6 : 0.95})`;
+      lctx.fillText(n.title, box.x + 3, box.y + 14);
+    }
+    staticDirty = false;
+  }
+
   function drawFrame() {
-    if (!canvas || !canvas.isConnected) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!canvas || !canvas.isConnected || !ctx) return;
+    if (staticDirty || !bgLayer || !labelLayer) rebuildStaticLayers();
     const t = reducedMotion ? 0 : performance.now() / 1000;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
+    if (bgLayer) ctx.drawImage(bgLayer, 0, 0, W, H);
 
     const neighbors = new Set<string>();
     if (hovered) {
@@ -287,38 +405,6 @@ export function setupConstellation(): void {
         if (b.id === hovered.id) neighbors.add(a.id);
       }
     }
-
-    for (const label of labels.values()) {
-      const own = nodes.filter((n) => n.wing === label.id);
-      if (!own.length) continue;
-      const xs = own.map((n) => n.x), ys = own.map((n) => n.y);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-      /* Never past the edge of the canvas, where it would stop in a straight line. */
-      const rw = Math.min((Math.max(...xs) - Math.min(...xs)) * 0.95 + 70, cx, W - cx);
-      const rh = Math.min((Math.max(...ys) - Math.min(...ys)) * 0.95 + 70, cy, H - cy);
-      ctx.globalAlpha = activeWing === 'all' ? 1 : activeWing === label.id ? 1 : 0.25;
-      ctx.drawImage(mist(label.hue), cx - rw, cy - rh, rw * 2, rh * 2);
-    }
-    ctx.globalAlpha = 1;
-
-    /* Each line runs from one star's colour to the other's. */
-    ctx.lineCap = 'round';
-    for (const [a, b] of edges) {
-      const inWing = activeWing === 'all' || a.wing === activeWing || b.wing === activeWing;
-      const isLit = hovered && (a.id === hovered.id || b.id === hovered.id);
-      const fade = isLit ? 0.95 : inWing ? (a.wing === b.wing ? 0.62 : 0.4) : 0.08;
-      const wash = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
-      wash.addColorStop(0, isLit ? `rgba(255, 214, 120, ${fade})` : `hsl(${a.hue} 90% 80% / ${fade})`);
-      wash.addColorStop(1, isLit ? `rgba(255, 214, 120, ${fade})` : `hsl(${b.hue} 90% 80% / ${fade})`);
-      ctx.strokeStyle = wash;
-      ctx.lineWidth = isLit ? 2.4 : 1.5;
-      ctx.setLineDash(a.wing === b.wing || isLit ? [] : [2, 6]);
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
-    }
-    ctx.setLineDash([]);
 
     for (const n of nodes) {
       const matchesWing = activeWing === 'all' || n.wing === activeWing;
@@ -342,65 +428,7 @@ export function setupConstellation(): void {
       }
     }
     ctx.globalAlpha = 1;
-
-    /* The name of each bench: above its own stars, or below if that's taken. */
-    const taken: Box[] = [];
-    const small = W < 700;
-    ctx.textAlign = 'center';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(6, 10, 34, .8)';
-    ctx.lineWidth = 4;
-    for (const label of labels.values()) {
-      const own = nodes.filter((n) => n.wing === label.id);
-      if (!own.length) continue;
-      const x = own.reduce((s, n) => s + n.x, 0) / own.length;
-      const top = Math.min(...own.map((n) => n.y));
-      const bottom = Math.max(...own.map((n) => n.y));
-      ctx.font = `520 ${small ? 15 : 19}px "Shantell Sans Variable", cursive`;
-      const w = ctx.measureText(label.label).width + 8;
-      const h = small ? 20 : 25;
-      const gap = small ? 11 : 16;
-      const { box } = place(
-        [0, -0.4, 0.4].flatMap((shift) => [
-          { x: x - w / 2 + shift * w, y: top - gap - h, w, h },
-          { x: x - w / 2 + shift * w, y: bottom + gap, w, h },
-        ]),
-        taken,
-      );
-      taken.push(box);
-      ctx.fillStyle = `hsl(${label.hue} 80% 84% / ${activeWing === 'all' || activeWing === label.id ? (hovered && hovered.wing !== label.id ? 0.55 : 0.96) : 0.2})`;
-      ctx.strokeText(label.label, box.x + box.w / 2, box.y + h - 6);
-      ctx.fillText(label.label, box.x + box.w / 2, box.y + h - 6);
-    }
-
-    /* Star names: the one in hand first, so it always gets a place. */
-    ctx.font = `700 ${small ? 14 : 15}px "Overpass Variable", sans-serif`;
-    ctx.textAlign = 'left';
-    const named = nodes
-      .filter((n) => n === hovered || (activeWing === 'all' ? n.id === 'grand-unified' : n.wing === activeWing))
-      .sort((a, b) => Number(b === hovered) - Number(a === hovered));
-    for (const n of named) {
-      const w = ctx.measureText(n.title).width + 6;
-      const h = 19;
-      const { box, clear } = place(
-        [
-          { x: n.x + 12, y: n.y - h / 2, w, h },
-          { x: n.x - 12 - w, y: n.y - h / 2, w, h },
-          { x: n.x - w / 2, y: n.y + 11, w, h },
-          { x: n.x - w / 2, y: n.y - 11 - h, w, h },
-          { x: n.x - 4, y: n.y + 12, w, h },
-          { x: n.x + 4 - w, y: n.y - 12 - h, w, h },
-        ],
-        taken,
-        n,
-      );
-      /* A crowded name stays off until its star is picked. */
-      if (!clear && n !== hovered) continue;
-      taken.push(box);
-      ctx.strokeText(n.title, box.x + 3, box.y + 14);
-      ctx.fillStyle = n === hovered ? '#FFDD94' : `rgba(248, 239, 221, ${hovered ? 0.6 : 0.95})`;
-      ctx.fillText(n.title, box.x + 3, box.y + 14);
-    }
+    if (labelLayer) ctx.drawImage(labelLayer, 0, 0, W, H);
   }
 
   function stepAndDraw() {
@@ -410,12 +438,19 @@ export function setupConstellation(): void {
     }
     if (document.hidden || !inView) {
       raf = 0;
+      clearTimeout(timer);
+      timer = 0;
       return;
     }
-    const maxSpeed = stepPhysics();
+    let maxSpeed = 0;
+    if (!settled || dragging) {
+      maxSpeed = stepPhysics();
+      staticDirty = true;
+      settled = !dragging && maxSpeed < 0.04;
+    }
     drawFrame();
     raf = 0;
-    if (dragging || maxSpeed >= 0.04) raf = requestAnimationFrame(stepAndDraw);
+    if (dragging || !settled) raf = requestAnimationFrame(stepAndDraw);
     /* Once the stars settle they only twinkle, a few times a second. */
     else timer = window.setTimeout(wake, 80);
   }
@@ -428,6 +463,7 @@ export function setupConstellation(): void {
     }
     if (!raf && !document.hidden && inView) {
       clearTimeout(timer);
+      timer = 0;
       raf = requestAnimationFrame(stepAndDraw);
     }
   }
@@ -468,15 +504,18 @@ export function setupConstellation(): void {
       opens = !touch || (hovered === hit && !card.hidden);
       const pt = canvasPoint(e.clientX, e.clientY);
       dragging = hit;
+      settled = false;
       dragMoved = false;
       downX = pt.x;
       downY = pt.y;
       hovered = hit;
+      staticDirty = true;
       showCard(hit);
       canvas.setPointerCapture(e.pointerId);
       wake();
     } else {
       hovered = null;
+      staticDirty = true;
       showCard(null);
       drawFrame();
     }
@@ -493,6 +532,8 @@ export function setupConstellation(): void {
         dragging.y = Math.max(20, Math.min(H - 20, pt.y));
         dragging.vx = 0;
         dragging.vy = 0;
+        settled = false;
+        staticDirty = true;
         wake();
       }
       return;
@@ -500,6 +541,7 @@ export function setupConstellation(): void {
     const hit = pickNode(e.clientX, e.clientY);
     if (hit !== hovered) {
       hovered = hit;
+      staticDirty = true;
       canvas.style.cursor = hit ? 'pointer' : 'grab';
       if (hit) showCard(hit);
       drawFrame();
@@ -521,6 +563,7 @@ export function setupConstellation(): void {
     /* The finger was scrolling the page, not picking a star. */
     if (dragging && !dragMoved) {
       hovered = null;
+      staticDirty = true;
       showCard(null);
     }
     dragging = null;
@@ -531,6 +574,14 @@ export function setupConstellation(): void {
     wake();
   });
 
+  const dismissCard = (returnFocus = false) => {
+    hovered = null;
+    staticDirty = true;
+    showCard(null);
+    drawFrame();
+    if (returnFocus) canvas.focus();
+  };
+
   canvas.addEventListener('keydown', (e) => {
     const visible = activeWing === 'all' ? nodes : nodes.filter((n) => n.wing === activeWing);
     if (visible.length === 0) return;
@@ -538,34 +589,40 @@ export function setupConstellation(): void {
       e.preventDefault();
       const idx = hovered ? visible.indexOf(hovered) : -1;
       hovered = visible[(idx + 1) % visible.length];
+      staticDirty = true;
       showCard(hovered);
       drawFrame();
     } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       e.preventDefault();
       const idx = hovered ? visible.indexOf(hovered) : 0;
       hovered = visible[(idx - 1 + visible.length) % visible.length];
+      staticDirty = true;
       showCard(hovered);
       drawFrame();
     } else if ((e.key === 'Enter' || e.key === ' ') && hovered) {
       e.preventDefault();
       window.location.assign(`/projects/${hovered.id}/`);
     } else if (e.key === 'Escape') {
-      hovered = null;
-      showCard(null);
-      drawFrame();
+      e.preventDefault();
+      dismissCard(true);
     }
   });
 
-  closeBtn?.addEventListener('click', () => {
-    hovered = null;
-    showCard(null);
-    drawFrame();
-  });
+  const onSkyKeydown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && e.target !== canvas && (!card.hidden || hovered)) {
+      e.preventDefault();
+      dismissCard(true);
+    }
+  };
+  sky?.addEventListener('keydown', onSkyKeydown);
+
+  closeBtn?.addEventListener('click', () => dismissCard(true));
 
   const wingButtons = document.querySelectorAll<HTMLButtonElement>('[data-const-wing]');
   wingButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
       activeWing = btn.dataset.constWing ?? 'all';
+      staticDirty = true;
       wingButtons.forEach((b) => {
         const active = b === btn;
         b.classList.toggle('is-active', active);
@@ -585,6 +642,8 @@ export function setupConstellation(): void {
       return;
     }
     if (document.hidden) {
+      clearTimeout(timer);
+      timer = 0;
       if (raf) {
         cancelAnimationFrame(raf);
         raf = 0;
@@ -600,9 +659,13 @@ export function setupConstellation(): void {
       (entries) => {
         inView = entries.some((entry) => entry.isIntersecting);
         if (inView) wake();
-        else if (raf) {
-          cancelAnimationFrame(raf);
-          raf = 0;
+        else {
+          clearTimeout(timer);
+          timer = 0;
+          if (raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          }
         }
       },
       { rootMargin: '80px 0px' }
@@ -616,11 +679,13 @@ export function setupConstellation(): void {
 
   function cleanup() {
     clearTimeout(timer);
+    timer = 0;
     if (raf) {
       cancelAnimationFrame(raf);
       raf = 0;
     }
     watcher.disconnect();
+    sky?.removeEventListener('keydown', onSkyKeydown);
     document.removeEventListener('visibilitychange', onVisibility);
     document.removeEventListener('astro:before-swap', cleanup);
     io?.disconnect();
@@ -631,8 +696,11 @@ export function setupConstellation(): void {
   document.addEventListener('astro:before-swap', cleanup, { once: true });
 
   /* Let the stars find their places before anyone sees them. */
-  for (let i = 0; i < 90; i++) stepPhysics();
+  let initSpeed = 0;
+  for (let i = 0; i < 90; i++) initSpeed = stepPhysics();
+  settled = initSpeed < 0.04;
+  staticDirty = true;
   drawFrame();
-  void document.fonts.ready.then(drawFrame);
+  void document.fonts.ready.then(() => { staticDirty = true; drawFrame(); });
   wake();
 }

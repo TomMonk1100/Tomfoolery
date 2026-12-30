@@ -47,11 +47,27 @@ function throwing(room: HTMLElement, scout: HTMLElement, signal: AbortSignal): v
   let held: { id: number; dx: number; dz: number; moved: boolean; trail: Array<[number, number, number]> } | null = null;
   ball.disabled = false;
 
-  const edges = () => ({ min: 4 - ball.offsetLeft, max: room.clientWidth - ball.offsetWidth - 4 - ball.offsetLeft, top: ball.offsetTop - 40 });
+  let bounds = { min: 0, max: 0, top: 0, ballCenter: 0, scoutLeft: 0, roomWidth: 0 };
+  function measure() {
+    const roomWidth = room.clientWidth;
+    const ballLeft = ball.offsetLeft;
+    const ballWidth = ball.offsetWidth;
+    bounds = {
+      min: 4 - ballLeft,
+      max: roomWidth - ballWidth - 4 - ballLeft,
+      top: ball.offsetTop - 40,
+      ballCenter: ballLeft + ballWidth / 2,
+      scoutLeft: scout.offsetLeft,
+      roomWidth,
+    };
+  }
+  measure();
+  const ro = new ResizeObserver(measure);
+  ro.observe(room);
 
   function watch() {
-    const b = ball.offsetLeft + x + ball.offsetWidth / 2;
-    const s = scout.offsetLeft; // the middle of Scout: the button is centred on it
+    const b = bounds.ballCenter + x;
+    const s = bounds.scoutLeft; // the middle of Scout: the button is centred on it
     const right = b > s;
     // Scout is drawn facing left.
     scout.style.scale = right ? '-1 1' : '1 1';
@@ -75,9 +91,9 @@ function throwing(room: HTMLElement, scout: HTMLElement, signal: AbortSignal): v
   }
 
   function step(now: number) {
-    const dt = Math.min(0.032, (now - last) / 1000);
+    const dt = Math.min(0.032, Math.max(0, (now - last) / 1000));
     last = now;
-    const { min, max } = edges();
+    const { min, max } = bounds;
     vz -= GRAVITY * dt;
     x += vx * dt;
     z += vz * dt;
@@ -107,7 +123,7 @@ function throwing(room: HTMLElement, scout: HTMLElement, signal: AbortSignal): v
 
   /** A tap or a key: send it past Scout to the other side. */
   function toss() {
-    const { min, max } = edges();
+    const { min, max, roomWidth } = bounds;
     const middle = (min + max) / 2;
     if (calm.matches) {
       x = x > middle ? min + 30 : max - 30;
@@ -117,7 +133,7 @@ function throwing(room: HTMLElement, scout: HTMLElement, signal: AbortSignal): v
       return;
     }
     const way = x > middle ? -1 : 1;
-    go(way * (240 + Math.random() * 180) * Math.min(1.6, room.clientWidth / 390), 640 + Math.random() * 180);
+    go(way * (240 + Math.random() * 180) * Math.min(1.6, roomWidth / 390), 640 + Math.random() * 180);
   }
 
   ball.addEventListener('pointerdown', (e) => {
@@ -132,7 +148,7 @@ function throwing(room: HTMLElement, scout: HTMLElement, signal: AbortSignal): v
     const [sx, sy] = held.trail[0];
     if (!held.moved && Math.hypot(e.clientX - sx, e.clientY - sy) < 6) return;
     held.moved = true;
-    const { min, max, top } = edges();
+    const { min, max, top } = bounds;
     x = Math.min(max, Math.max(min, e.clientX - held.dx));
     z = Math.min(top, Math.max(0, held.dz - e.clientY));
     put();
@@ -157,7 +173,7 @@ function throwing(room: HTMLElement, scout: HTMLElement, signal: AbortSignal): v
   ball.addEventListener('pointercancel', release, { signal });
   // Enter and space; a pointer has already been dealt with.
   ball.addEventListener('click', (e) => { if (e.detail === 0) toss(); }, { signal });
-  signal.addEventListener('abort', () => { cancelAnimationFrame(raf); clearTimeout(rest); });
+  signal.addEventListener('abort', () => { ro.disconnect(); cancelAnimationFrame(raf); clearTimeout(rest); });
 }
 
 /** Theo jumps up, looks at you, and pushes the cup off. */

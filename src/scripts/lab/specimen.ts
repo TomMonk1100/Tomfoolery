@@ -4,10 +4,11 @@
    they are, so there is one scrollbar instead of two. Pieces that fill
    whatever window they are given (games, wall-sized art) keep the fixed
    height from the stylesheet. */
-function fitFrame(iframe: HTMLIFrameElement, signal: AbortSignal) {
+function fitFrame(frame: HTMLElement, iframe: HTMLIFrameElement, signal: AbortSignal) {
   let observer: ResizeObserver | null = null;
   const viewport = iframe.parentElement;
-  if (!viewport) return;
+  if (!viewport) return () => {};
+  const isExpanded = () => frame.classList.contains('is-expanded') || document.fullscreenElement === frame;
 
   const contentHeight = (doc: Document) => {
     const box = doc.body.getBoundingClientRect();
@@ -16,6 +17,7 @@ function fitFrame(iframe: HTMLIFrameElement, signal: AbortSignal) {
   };
   const setup = () => {
     observer?.disconnect();
+    if (isExpanded()) return;
     const doc = iframe.contentDocument;
     if (!doc?.body || doc.URL === 'about:blank') return;
     viewport.classList.remove('is-fitted');
@@ -27,7 +29,10 @@ function fitFrame(iframe: HTMLIFrameElement, signal: AbortSignal) {
     const tall = contentHeight(doc);
     iframe.style.height = '';
     if (Math.abs(short - tall) > 4 || short < 330) return;
-    const fit = () => viewport.style.setProperty('--fit', `${contentHeight(doc)}px`);
+    const fit = () => {
+      if (isExpanded()) return;
+      viewport.style.setProperty('--fit', `${contentHeight(doc)}px`);
+    };
     fit();
     viewport.classList.add('is-fitted');
     observer = new ResizeObserver(fit);
@@ -36,6 +41,7 @@ function fitFrame(iframe: HTMLIFrameElement, signal: AbortSignal) {
   iframe.addEventListener('load', setup, { signal });
   signal.addEventListener('abort', () => observer?.disconnect());
   if (iframe.contentDocument?.readyState === 'complete') setup();
+  return setup;
 }
 
 /* Pieces animate for as long as they are open, and a browser does not slow a
@@ -54,23 +60,89 @@ function restOutOfSight(iframe: HTMLIFrameElement, signal: AbortSignal) {
     const held = new Map<number, FrameRequestCallback>();
     const released = new Map<number, number>();
     let lastId = 0;
-    const players: AudioContext[] = [];
+    interface TrackedPlayer {
+      ctx: AudioContext;
+      active: Set<AudioScheduledSourceNode>;
+      endTimes: WeakMap<AudioScheduledSourceNode, number>;
+    }
+    let players: TrackedPlayer[] = [];
+    const trackNode = (entry: TrackedPlayer, node: AudioScheduledSourceNode) => {
+      const done = () => {
+        entry.active.delete(node);
+        entry.endTimes.delete(node);
+      };
+      node.addEventListener('ended', done, { once: true });
+      const origStart = node.start;
+      node.start = ((...args: [when?: number, offset?: number, duration?: number]) => {
+        entry.active.add(node);
+        const [when, , duration] = args;
+        if (typeof duration === 'number' && Number.isFinite(duration)) {
+          const startAt = Math.max(typeof when === 'number' && Number.isFinite(when) ? when : entry.ctx.currentTime, entry.ctx.currentTime);
+          entry.endTimes.set(node, startAt + Math.max(0, duration));
+        }
+        return Reflect.apply(origStart, node, args);
+      }) as typeof node.start;
+      const origStop = node.stop.bind(node);
+      node.stop = ((when?: number) => {
+        const stopAt = typeof when === 'number' && Number.isFinite(when) ? when : entry.ctx.currentTime;
+        if (stopAt <= entry.ctx.currentTime) done();
+        else entry.endTimes.set(node, stopAt);
+        return origStop(when);
+      }) as typeof node.stop;
+    };
+    const hasActiveAudio = () => {
+      players = players.filter((p) => p.ctx.state !== 'closed');
+      for (const entry of players) {
+        if (entry.ctx.state !== 'running') continue;
+        const now = entry.ctx.currentTime;
+        for (const node of entry.active) {
+          const end = entry.endTimes.get(node);
+          if (end !== undefined && now >= end) {
+            entry.active.delete(node);
+            entry.endTimes.delete(node);
+          }
+        }
+        if (entry.active.size > 0) return true;
+      }
+      return false;
+    };
     if (win.AudioContext) {
       win.AudioContext = new Proxy(win.AudioContext, {
         construct(Context, options) {
-          const player: AudioContext = new Context(...options);
-          players.push(player);
-          return player;
+          const ctx: AudioContext = new Context(...options);
+          const entry: TrackedPlayer = { ctx, active: new Set(), endTimes: new WeakMap() };
+          const origOsc = ctx.createOscillator.bind(ctx);
+          ctx.createOscillator = () => {
+            const node = origOsc();
+            trackNode(entry, node);
+            return node;
+          };
+          const origBuf = ctx.createBufferSource.bind(ctx);
+          ctx.createBufferSource = () => {
+            const node = origBuf();
+            trackNode(entry, node);
+            return node;
+          };
+          players.push(entry);
+          return ctx;
         },
       });
     }
     win.requestAnimationFrame = (step) => {
-      if (seen || players.some((player) => player.state === 'running')) return ask(step);
+      if (seen || hasActiveAudio()) return ask(step);
       held.set(--lastId, step);
       return lastId;
     };
     win.cancelAnimationFrame = (id) => {
-      if (!held.delete(id)) cancel(released.get(id) ?? id);
+      if (!held.delete(id)) {
+        const mapped = released.get(id);
+        if (mapped !== undefined) {
+          released.delete(id);
+          cancel(mapped);
+        } else {
+          cancel(id);
+        }
+      }
     };
     wake = () => {
       const steps = [...held];
@@ -94,11 +166,15 @@ function mountFrame(frame: HTMLElement, signal: AbortSignal) {
   const iframe = frame.querySelector<HTMLIFrameElement>('iframe[data-specimen-src]')!;
   const reset = frame.querySelector<HTMLButtonElement>('[data-specimen-reset]')!;
   const full = frame.querySelector<HTMLButtonElement>('[data-specimen-fullscreen]')!;
+  let wasExpanded = false;
+  let refit = () => {};
 
   const sync = () => {
     const on = document.fullscreenElement === frame || frame.classList.contains('is-expanded');
     full.setAttribute('aria-pressed', String(on));
     full.textContent = on ? 'Exit full screen' : 'Full screen';
+    if (wasExpanded && !on) refit();
+    wasExpanded = on;
   };
   /* Phones without real full screen get the frame stretched over the page. */
   const collapse = () => {
@@ -127,7 +203,7 @@ function mountFrame(frame: HTMLElement, signal: AbortSignal) {
   if (doc && doc.URL !== 'about:blank' && doc.readyState === 'complete') ready();
   signal.addEventListener('abort', () => window.clearTimeout(patience));
 
-  fitFrame(iframe, signal);
+  refit = fitFrame(frame, iframe, signal);
   restOutOfSight(iframe, signal);
   sync();
 

@@ -79,16 +79,22 @@
   }
 
   function loop(step) {
-    let last = performance.now(), on = true;
+    let last = performance.now(), on = true, rafId = 0;
     function frame(now) {
+      rafId = 0;
       if (!on) return;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       if (!document.hidden) step(dt, now);
-      requestAnimationFrame(frame);
+      if (on) rafId = requestAnimationFrame(frame);
     }
-    requestAnimationFrame(frame);
-    return { stop() { on = false; } };
+    rafId = requestAnimationFrame(frame);
+    return {
+      stop() {
+        on = false;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      },
+    };
   }
 
   function seg(container, onPick) {

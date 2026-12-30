@@ -17,6 +17,13 @@ const loud = (v) => v * v;
 export function makeSound() {
   const vol = { music: 0.8, room: 0.8, theo: 0.8 }, bus = {}; let to = null;
   let where = null, near = null, ac = null, out = null, tail = null, noise = null, purrG = null, air = null, cricket = null, rainG = null, windG = null, motorG = null, glassLP = null, activeVoices = 0, lastBell = -99, muted = false, hushed = false, keepMusic = false, suspendTimer = 0, last = {};
+  const prevParam = { pan: NaN, near: NaN, rain: NaN, wind: NaN, motor: NaN, purr: NaN, cricket: NaN };
+  const setTarget = (param, key, next, t, tc) => {
+    if (Number.isNaN(prevParam[key]) || Math.abs(next - prevParam[key]) > 1e-4) {
+      prevParam[key] = next;
+      param.setTargetAtTime(next, t, tc);
+    }
+  };
   const cont = [], disc = (...nodes) => { for (const x of nodes) if (x) try { x.disconnect(); } catch {} };
   const now = () => ac.currentTime;
   function syncPower() {
@@ -155,11 +162,11 @@ export function makeSound() {
       syncPower();
     },
     /** Where he is: -1 to 1 across the screen, and how far from you. Around seven away is as loud as it says on the slider. */
-    place(x, far) { if (!where) return; const t = now(); where.pan.setTargetAtTime(clamp(x, -1, 1) * 0.6, t, 0.08); near.gain.setTargetAtTime(Math.SQRT2 * clamp((7 / Math.max(far, 0.1)) ** 0.6, 0.75, 1.5), t, 0.15); },
+    place(x, far) { if (!where) return; const t = now(); setTarget(where.pan, 'pan', clamp(x, -1, 1) * 0.6, t, 0.08); setTarget(near.gain, 'near', Math.SQRT2 * clamp((7 / Math.max(far, 0.1)) ** 0.6, 0.75, 1.5), t, 0.15); },
     /** How hard it is raining, and blowing. */
-    rain(v, wind) { if (!ac) return; const t = now(), rv = clamp(Number.isFinite(v) ? v : 0, 0, 1), wv = clamp(Number.isFinite(wind) ? wind : 0, 0, 1); rainG.gain.setTargetAtTime(rv ** 1.4 * 0.17, t, 0.5); windG.gain.setTargetAtTime(wv * 0.11, t, 1.2); if (Math.random() < rv * 0.35) this.play('patter', 1, 0.02); },
-    motor(v) { if (ac) motorG.gain.setTargetAtTime(clamp(Number.isFinite(v) ? v : 0, 0, 1) * 0.05, now(), 0.35); },
-    ambient(purr, night) { if (!ac) return; const t = now(); purrG.gain.setTargetAtTime(clamp(Number.isFinite(purr) ? purr : 0, 0, 1) * 0.62, t, 0.25); cricket.gain.setTargetAtTime(clamp(Number.isFinite(night) ? night : 0, 0, 1) * 0.012, t, 1); },
+    rain(v, wind) { if (!ac) return; const t = now(), rv = clamp(Number.isFinite(v) ? v : 0, 0, 1), wv = clamp(Number.isFinite(wind) ? wind : 0, 0, 1); setTarget(rainG.gain, 'rain', rv ** 1.4 * 0.17, t, 0.5); setTarget(windG.gain, 'wind', wv * 0.11, t, 1.2); if (Math.random() < rv * 0.35) this.play('patter', 1, 0.02); },
+    motor(v) { if (ac) setTarget(motorG.gain, 'motor', clamp(Number.isFinite(v) ? v : 0, 0, 1) * 0.05, now(), 0.35); },
+    ambient(purr, night) { if (!ac) return; const t = now(); setTarget(purrG.gain, 'purr', clamp(Number.isFinite(purr) ? purr : 0, 0, 1) * 0.62, t, 0.25); setTarget(cricket.gain, 'cricket', clamp(Number.isFinite(night) ? night : 0, 0, 1) * 0.012, t, 1); },
     dispose() {
       clearTimeout(suspendTimer); suspendTimer = 0;
       for (const s of cont) { try { s.stop(); } catch {} try { s.disconnect(); } catch {} }
@@ -167,6 +174,7 @@ export function makeSound() {
       disc(out, tail, bus.room, bus.theo, where, near, purrG, air, rainG, windG, motorG, cricket, glassLP);
       out = tail = where = near = to = noise = purrG = air = rainG = windG = motorG = cricket = glassLP = null;
       activeVoices = 0; lastBell = -99;
+      for (const k in prevParam) prevParam[k] = NaN;
       delete bus.room; delete bus.theo;
       const ctx = ac; ac = null; ctx?.close?.().catch(() => {});
     },

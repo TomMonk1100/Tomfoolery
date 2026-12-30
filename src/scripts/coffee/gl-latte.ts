@@ -232,12 +232,19 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
     }
   }
 
-  function allocateTextures(g: WebGL2RenderingContext, foamSize: number, coarse: number): void {
-    g.bindTexture(g.TEXTURE_2D, foamTex);
-    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, foamSize, foamSize, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+  function allocateTextures(
+    g: WebGL2RenderingContext,
+    foamSize: number,
+    coarse: number,
+    reallocateFoam = true,
+  ): void {
+    if (reallocateFoam) {
+      g.bindTexture(g.TEXTURE_2D, foamTex);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, foamSize, foamSize, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+    }
 
     if (!packed8) {
-      while (g.getError() !== g.NO_ERROR) {
+      for (let k = 0; k < 16 && g.getError() !== g.NO_ERROR; k++) {
         // Clear pending error flags before probing RGBA16F allocation.
       }
       g.bindTexture(g.TEXTURE_2D, flowTex);
@@ -309,7 +316,7 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
       }
 
       if (sizeChanged) {
-        while (g.getError() !== g.NO_ERROR) {
+        for (let k = 0; k < 16 && g.getError() !== g.NO_ERROR; k++) {
           // Clear prior error flags before probing FLOAT texSubImage2D.
         }
       }
@@ -323,9 +330,9 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
       g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, coarse, coarse, g.RGBA, g.FLOAT, waveBuf);
 
       if (sizeChanged && g.getError() !== g.NO_ERROR) {
-        // Fallback to RGBA8 packed encoding if FLOAT upload is rejected.
+        // Fallback to RGBA8 packed encoding without wiping foamTex.
         packed8 = true;
-        allocateTextures(g, foamSize, coarse);
+        allocateTextures(g, foamSize, coarse, false);
       }
     }
 
@@ -463,7 +470,14 @@ export function createLatteGL(providedCanvas?: HTMLCanvasElement): LatteGL {
     canvas.removeEventListener('webglcontextlost', onContextLost);
     canvas.removeEventListener('webglcontextrestored', onContextRestored);
     releaseResources();
+    if (gl && !gl.isContextLost()) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
     gl = null;
+    if (!providedCanvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }
 
   return {

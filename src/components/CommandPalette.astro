@@ -384,7 +384,7 @@ const experiments = (await getCollection('projects')).length;
       const asked = /(^|\s)(cats?|meow|dance|dancing)(\s|$)/;
       if (!asked.test(q)) return box.querySelector('.cats-row')?.remove();
       const { troupeRow } = await import('../scripts/cats/stage');
-      if (asked.test(input!.value.trim().toLowerCase())) troupeRow(box, box.querySelector('.cmd-palette__foot'));
+      if (dialog?.open && asked.test(input!.value.trim().toLowerCase())) troupeRow(box, box.querySelector('.cmd-palette__foot'));
     }
 
     async function openPalette() {

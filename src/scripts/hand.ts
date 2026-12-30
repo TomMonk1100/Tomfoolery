@@ -56,20 +56,25 @@ export function mountHand(section: HTMLElement, onOrder: (order: number[]) => vo
   back.addEventListener('click', () => step(-1), { signal });
 
   // Swiping across the cards deals the next hand, or takes the last one back.
-  let from: { x: number; y: number } | null = null;
+  let from: { id: number; x: number; y: number } | null = null;
   let swiped = false;
   spread.addEventListener('pointerdown', (event) => {
     swiped = false;
-    from = all || event.pointerType === 'mouse' || !event.isPrimary ? null : { x: event.clientX, y: event.clientY };
+    from = all || event.pointerType === 'mouse' || !event.isPrimary ? null : { id: event.pointerId, x: event.clientX, y: event.clientY };
   }, { signal });
   spread.addEventListener('pointermove', (event) => {
-    if (!from) return;
+    if (!from || event.pointerId !== from.id) return;
     const dx = event.clientX - from.x;
     if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(event.clientY - from.y) * 1.4) return;
     from = null;
     swiped = true;
     step(dx < 0 ? 1 : -1);
   }, { signal });
+  const endSwipe = (event: PointerEvent) => {
+    if (from && event.pointerId === from.id) from = null;
+  };
+  spread.addEventListener('pointerup', endSwipe, { signal });
+  spread.addEventListener('pointercancel', endSwipe, { signal });
   spread.addEventListener('click', (event) => {
     // The end of a swipe is not a pick. The keyboard (detail 0) always is.
     if (!swiped || event.detail === 0) return;

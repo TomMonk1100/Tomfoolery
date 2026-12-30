@@ -26,6 +26,7 @@ function speckle() {
 
 export function makeBowl(room, sound, vinyl) {
   const g = new T.Group(), glaze = (o) => new T.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 0.85, clearcoatRoughness: 0.12, envMap: vinyl.env, envMapIntensity: 0.5, ...o }), clay = glaze({ map: speckle(), side: T.DoubleSide }), teal = glaze({ color: 0x1f6470 }), mats = [clay, teal]; g.position.set(BOWL.x, 0.0, BOWL.z); g.rotation.y = -0.12; room.group.add(g);
+  vinyl.onEnv?.((e) => { for (const m of mats) { m.envMap = e; m.needsUpdate = true; } wet.envMap = e; wet.needsUpdate = true; });
   const put = (geo, mat, o = {}) => { const m = new T.Mesh(geo, mat); m.castShadow = o.cast ?? true; m.receiveShadow = true; (o.to ?? g).add(m); return m; };
   // A round mat, woven, for the drips.
   { const [c, x] = canvas(512, 512); x.fillStyle = '#d9b98a'; x.fillRect(0, 0, 512, 512); for (let r = 250, i = 0; r > 4; r -= 11, i++) { for (let a = 0; a < TAU; a += 10 / r) { x.fillStyle = i % 8 === 1 || i % 8 === 2 ? (Math.round(a * r / 10) % 2 ? '#2f7a80' : '#3c8b8f') : Math.round(a * r / 10) % 2 ? '#e4c99c' : '#c9a272'; x.save(); x.translate(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); x.rotate(a + 0.5); x.fillRect(-5, -4, 10, 8); x.restore(); } } const t = texture(c); t.anisotropy = 8; const m = put(new T.CylinderGeometry(0.4, 0.405, 0.014, 64), room.mat(0xffffff, t), { cast: false }); m.position.y = 0.007; }

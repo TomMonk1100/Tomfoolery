@@ -192,7 +192,7 @@ export function buildCollar() {
   for (let i = 0; i <= N; i++) {
     const a = (i / N) * Math.PI * 2, r = (radius(-H, a) + radius(0, a) + radius(H, a)) / 3, tilt = (radius(H, a) - radius(-H, a)) / (2 * H);
     prof.forEach(([o, h], j) => {
-      radius(0, a); p.copy(c).addScaledVector(up, h).addScaledVector(d, r + tilt * h + o); pos.push(p.x, p.y, p.z); uv.push((i / N) * 22, j / (prof.length - 1));
+      p.copy(c).addScaledVector(up, h).addScaledVector(d, r + tilt * h + o); pos.push(p.x, p.y, p.z); uv.push((i / N) * 22, j / (prof.length - 1));
       pull(body, nearest(body, p.x, p.y, p.z), 0.055);
       for (let b = 0; b < 4; b++) { si.push(topB[b]); sw.push(topW[b]); }
       if (!i && j === 3) mid = p.clone();

@@ -25,6 +25,7 @@ interface Star {
   /** Which of that date's tweets it is, counting from the first. */
   nth: number;
   day: Day;
+  dayNum: number;
 }
 
 export interface PickedStar {
@@ -76,10 +77,11 @@ function roll(i: number, salt: number): number {
 
 const key = (day: Day) => day.m * 40 + day.d;
 
-function chart(file: StarFile): { stars: Star[]; byDay: Map<number, Star[]>; years: number } {
+function chart(file: StarFile): { stars: Star[]; byDay: Map<number, Star[]>; byYear: Map<number, Star[]>; years: number } {
   const years = file.maxYear - file.minYear + 1;
   const nth = new Map<string, number>();
   const byDay = new Map<number, Star[]>();
+  const byYear = new Map<number, Star[]>();
   const stars = file.points.map(([when, hour, m, d], i): Star => {
     const year = Math.min(years - 1, Math.floor(when));
     const date = `${year}-${m}-${d}`;
@@ -89,8 +91,9 @@ function chart(file: StarFile): { stars: Star[]; byDay: Map<number, Star[]>; yea
     /* Before November 2010 Twitter kept the day and not the time. Those stars
        go anywhere in their night. */
     const height = hour > 0 ? (hour + (a - 0.5) * 0.4) / 24 : a;
+    const dayNum = dayNumber({ m, d });
     /* A few stray sideways, so a stretch of busy weeks has no hard edge. */
-    const x = (year + (dayNumber({ m, d }) - 0.5) / DAYS_IN_YEAR) / years + (b - 0.5) * 0.0018 + (roll(i, 4) * 2 - 1) ** 5 * 0.03;
+    const x = (year + (dayNum - 0.5) / DAYS_IN_YEAR) / years + (b - 0.5) * 0.0018 + (roll(i, 4) * 2 - 1) ** 5 * 0.03;
     const star: Star = {
       x,
       y: Math.min(1, Math.max(0, height)),
@@ -100,17 +103,21 @@ function chart(file: StarFile): { stars: Star[]; byDay: Map<number, Star[]>; yea
       year: file.minYear + year,
       nth: n,
       day: { m, d },
+      dayNum,
     };
     const same = byDay.get(key(star.day));
     if (same) same.push(star);
     else byDay.set(key(star.day), [star]);
+    const sameYear = byYear.get(star.year);
+    if (sameYear) sameYear.push(star);
+    else byYear.set(star.year, [star]);
     return star;
   });
   /* Up through one year and down through the next, like a real constellation. */
   for (const same of byDay.values()) {
     same.sort((p, q) => p.year - q.year || (p.year % 2 ? q.y - p.y : p.y - q.y));
   }
-  return { stars, byDay, years };
+  return { stars, byDay, byYear, years };
 }
 
 /** A box blur, r across and then `down` down. */
@@ -159,9 +166,12 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   const ink = live.getContext('2d')!;
   const lamp = lamps.getContext('2d')!;
   const halo = glow(GOLD);
+  const sprites = TINTS.map((t) => glow(t, 32));
 
   let W = 0, H = 0, dpr = 1, top = 0;
   let sky: Awaited<ReturnType<typeof loadChart>> | null = null;
+  let paintedSky: Awaited<ReturnType<typeof loadChart>> | null = null;
+  let cornerCache = new Map<number, Star[]>();
   let day: Day | null = null;
   let lit: Star[] = [];
   let since = 0;
@@ -189,6 +199,7 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   };
 
   function paintStill() {
+    paintedSky = sky;
     const w = Math.max(1, Math.round(W * dpr)), h = Math.max(1, Math.round(H * dpr));
     still.width = live.width = lamps.width = w;
     still.height = live.height = lamps.height = h;
@@ -205,7 +216,7 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     for (const r of [5, 3, 4]) crowd = soften(crowd, hw, hh, Math.max(2, Math.round((r * hw) / 200)));
     /* The tweets all but stop one week in 2013. Spread sideways, the light fades out there instead of ending in a line. */
     for (const r of [11, 8]) crowd = soften(crowd, hw, hh, Math.max(2, Math.round((r * hw) / 200)), 1);
-    const most = [...crowd].sort((p, q) => p - q)[Math.floor(crowd.length * 0.985)] || 1;
+    const most = crowd.slice().sort()[Math.floor(crowd.length * 0.985)] || 1;
     const g = haze.getContext('2d')!;
     const im = g.createImageData(hw, hh);
     for (let i = 0; i < crowd.length; i += 1) {
@@ -223,7 +234,6 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     paper.drawImage(haze, 0, 0, W, H);
     paper.globalCompositeOperation = 'lighter';
 
-    const sprites = TINTS.map((t) => glow(t, 32));
     for (const s of sky.stars) {
       const x = px(s), y = py(s);
       if (s.size > 1.1) {
@@ -252,14 +262,17 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   }
 
   /** One star for each month that had any: the corners of a year's constellation. */
-  function corners(year: number): Array<Star | undefined> {
+  function corners(year: number): Star[] {
+    const cached = cornerCache.get(year);
+    if (cached) return cached;
     const best: Array<Star | undefined> = Array(12);
-    for (const s of sky!.stars) {
-      if (s.year !== year) continue;
+    for (const s of sky!.byYear.get(year) ?? []) {
       const had = best[s.day.m - 1];
       if (!had || Math.abs(s.day.d - 15) - s.size * 6 < Math.abs(had.day.d - 15) - had.size * 6) best[s.day.m - 1] = s;
     }
-    return best;
+    const result = best.filter((s): s is Star => !!s);
+    cornerCache.set(year, result);
+    return result;
   }
 
   /** Painted on its own sheet, a few more days at a time, so playing costs little. */
@@ -268,9 +281,8 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     if (after <= 0) lamp.clearRect(0, 0, W, H);
     if (!sky) return;
     lamp.globalCompositeOperation = 'lighter';
-    for (const s of sky.stars) {
-      if (s.year !== year) continue;
-      const n = dayNumber(s.day);
+    for (const s of sky.byYear.get(year) ?? []) {
+      const n = s.dayNum;
       if (n <= after || n > upto) continue;
       const r = s.size * 4.5;
       lamp.globalAlpha = 0.34;
@@ -280,11 +292,11 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
       lamp.fillRect(px(s) - s.size * 0.75, py(s) - s.size * 0.75, s.size * 1.5, s.size * 1.5);
     }
     lamp.globalCompositeOperation = 'source-over';
-    const all = corners(year).filter((s): s is Star => !!s);
+    const all = corners(year);
     lamp.strokeStyle = '#FFE7A8';
     lamp.lineWidth = 1.6;
     for (let i = 0; i < all.length; i += 1) {
-      const n = dayNumber(all[i].day);
+      const n = all[i].dayNum;
       if (n <= after || n > upto) continue;
       const x = px(all[i]), y = py(all[i]);
       lamp.globalAlpha = 0.85;
@@ -467,21 +479,26 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
     raf = 0;
     if (!seen || document.hidden || signal.aborted) return;
     const busy = now - since < 1600 || falling !== null || burst !== null || trail.length > 0;
-    if (busy || now - lastFrame > 32) {
+    if (calm.matches || busy || now - lastFrame > 32) {
       lastFrame = now;
       draw(now);
     }
-    if (!calm.matches) raf = requestAnimationFrame(tick);
+    if (!calm.matches) wake();
   }
-  const wake = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  const wake = () => { if (!raf && !signal.aborted) raf = requestAnimationFrame(tick); };
 
   function measure() {
-    W = air.clientWidth;
-    H = air.clientHeight;
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    const nextW = air.clientWidth;
+    const nextH = air.clientHeight;
+    const nextDpr = Math.min(devicePixelRatio || 1, 2);
     /* Stars start below the signs overhead. */
     const nav = document.querySelector('.gantry')?.getBoundingClientRect();
-    top = Math.min(H * 0.3, Math.max(0, (nav?.height ?? 70) + 18));
+    const nextTop = Math.min(nextH * 0.3, Math.max(0, (nav?.height ?? 70) + 18));
+    if (sky === paintedSky && nextW === W && nextH === H && nextDpr === dpr && nextTop === top) return;
+    W = nextW;
+    H = nextH;
+    dpr = nextDpr;
+    top = nextTop;
     if (W && H) { paintStill(); wake(); }
   }
 
@@ -588,6 +605,7 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   loadChart().then((ready) => {
     if (signal.aborted) return;
     sky = ready;
+    cornerCache = new Map();
     root.classList.add('has-stars');
     measure();
     if (day) { const first = day; day = null; show(first); }
@@ -597,16 +615,18 @@ export function mountTweetSky(root: HTMLElement, hooks: SkyHooks, signal: AbortS
   return {
     show: (next) => show(next),
     year(year, upto = 366) {
-      const after = year === glowing && upto >= glowUpto ? glowUpto : 0;
+      const nextUpto = year === null ? 0 : upto;
+      if (year === glowing && nextUpto === glowUpto) return;
+      const after = year === glowing && nextUpto >= glowUpto ? glowUpto : 0;
       glowing = year;
-      glowUpto = year === null ? 0 : upto;
+      glowUpto = nextUpto;
       air.classList.toggle('is-year', year !== null);
       if (year === null) return;
       look(null);
-      paintYear(year, after, upto);
+      paintYear(year, after, nextUpto);
     },
     pick(year, month, skip = 0) {
-      const all = sky?.stars.filter((s) => s.year === year && s.day.m === month) ?? [];
+      const all = sky?.byYear.get(year)?.filter((s) => s.day.m === month) ?? [];
       return all.length > skip ? picked(all[(Math.floor(all.length / 2) + skip) % all.length]) : null;
     },
     any: () => (sky ? picked(sky.stars[Math.floor(Math.random() * sky.stars.length)]) : null),

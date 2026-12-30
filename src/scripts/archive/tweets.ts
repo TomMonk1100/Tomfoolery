@@ -26,8 +26,26 @@ export function loadMonth(m: number): Promise<Tweet[]> {
   return month;
 }
 
-export const loadEverything = async (): Promise<Tweet[]> =>
-  (await Promise.all(Array.from({ length: 12 }, (_, i) => loadMonth(i + 1)))).flat();
+let all: Promise<Tweet[]> | undefined;
+const searchText = new WeakMap<Tweet, string>();
+
+export function loadEverything(): Promise<Tweet[]> {
+  if (!all) {
+    all = Promise.all(Array.from({ length: 12 }, (_, i) => loadMonth(i + 1))).then((lists) => lists.flat());
+    all.catch(() => { all = undefined; });
+  }
+  return all;
+}
+
+/** Lowercase, unescaped text cached per tweet for search. */
+export function searchableText(t: Tweet): string {
+  let text = searchText.get(t);
+  if (text === undefined) {
+    text = unescapeText(t.text).toLowerCase();
+    searchText.set(t, text);
+  }
+  return text;
+}
 
 export const on = (tweets: Tweet[], day: Day): Tweet[] => tweets.filter((t) => t.ts.slice(5, 10) === dayKey(day));
 
@@ -58,4 +76,4 @@ export function writeTweet(into: HTMLElement, tweet: Tweet): void {
 }
 
 /** Twitter's export wrote & < > as entities. */
-const unescapeText = (s: string): string => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+export const unescapeText = (s: string): string => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

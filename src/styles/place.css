@@ -262,7 +262,7 @@
   opacity: 0.42;
   transform: scaleY(-1);
   transform-origin: 50% 0;
-  filter: url("#ripple") blur(1.5px);
+  filter: var(--ripple, url("#ripple")) blur(1.5px);
 }
 
 .place__mirror > .giant-word { font-size: calc(min(var(--tw) * var(--fw), 92cqw) / var(--em)); translate: 0 -100%; }

@@ -43,8 +43,16 @@ export const GET: APIRoute = async () => {
     'room-pokemon': { picture: '/images/cutouts/card-slowpoke-psyduck.webp', shape: 'card' },
     'room-art': { picture: snoopyPhotos[0].thumbnail, shape: 'print' },
     'room-theo-mouse': { picture: '/images/theo-mouse/o-theo.webp', shape: 'disc' },
-    'room-projects': thumb(newestProject.id, newestProject.data.image),
+    'room-projects': newestProject ? thumb(newestProject.id, newestProject.data.image) : {},
   };
+
+  const ART_CATEGORIES: Record<string, string> = {
+    'coffee-art': 'Coffee art',
+    'hand-drawn': 'Hand drawn',
+    'ai-art': 'AI art',
+  };
+  const humanizeCategory = (slug: string) =>
+    ART_CATEGORIES[slug] ?? slug.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
   // Strictly public routes only.
   const rooms: SearchItem[] = [
@@ -190,7 +198,7 @@ export const GET: APIRoute = async () => {
       title: a.data.title,
       section: 'Art',
       href: `/art/${a.id}`,
-      summary: a.data.category,
+      summary: humanizeCategory(a.data.category),
       keywords: `${a.id} ${a.data.category} art drawing`,
       ...note(a.data, snoopyPhotos[0].thumbnail),
     })),

@@ -76,15 +76,33 @@ const DETOURS = [
 <script>
   let timer = 0;
   let stop = () => {};
+  let watch: IntersectionObserver | null = null;
+  let pageAbort: AbortController | null = null;
+  const cleanup = () => {
+    watch?.disconnect();
+    watch = null;
+    clearTimeout(timer);
+    timer = 0;
+    stop();
+    stop = () => {};
+    pageAbort?.abort();
+    pageAbort = null;
+  };
+  document.addEventListener('astro:before-swap', cleanup);
   document.addEventListener('astro:page-load', () => {
+    cleanup();
     const cat = document.querySelector<HTMLButtonElement>('[data-sitter]');
     if (!cat) return;
+    pageAbort = new AbortController();
+    const { signal } = pageAbort;
     const tired = cat.innerHTML;
-    new IntersectionObserver(([entry]) => cat.classList.toggle('is-off', !entry.isIntersecting)).observe(cat);
+    watch = new IntersectionObserver(([entry]) => cat.classList.toggle('is-off', !entry.isIntersecting));
+    watch.observe(cat);
     cat.addEventListener('click', async () => {
       const [{ flipbook, DANCE }, { drawCat }, { playClick }] = await Promise.all([
         import('../scripts/cats/stage'), import('../scripts/cats/draw'), import('../scripts/foley'),
       ]);
+      if (signal.aborted || !cat.isConnected) return;
       clearTimeout(timer);
       playClick();
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -96,7 +114,7 @@ const DETOURS = [
         cat.classList.remove('is-dancing');
         cat.innerHTML = tired;
       }, 6000);
-    });
+    }, { signal });
   });
 </script>
 

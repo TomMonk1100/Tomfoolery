@@ -28,10 +28,15 @@ export function moonPhase(date) {
 }
 
 const wall = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+let townTimeSec = NaN, townTimeCache = null;
 /** What the clocks say in Breckenridge. */
 export function townTime(date) {
+  const sec = Math.floor(date.getTime() / 1000);
+  if (sec === townTimeSec && townTimeCache) return townTimeCache;
   const o = {};
   for (const p of wall.formatToParts(date)) o[p.type] = Number(p.value);
+  townTimeSec = sec;
+  townTimeCache = o;
   return o;
 }
 /** The moment today when Breckenridge clocks read `hour`. */

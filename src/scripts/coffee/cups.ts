@@ -119,12 +119,16 @@ export function mountCups(root: HTMLElement): (() => void) | null {
     // Cups still below the window make their entrance when they are reached.
     const later = () => arriving.arm(cups.filter((cup) => seats.has(cup) && !cup.getAnimations().length));
     if (!moving) { later(); return; }
+    const after = new Map<HTMLElement, DOMRect>();
+    cups.forEach((cup) => {
+      if (seats.has(cup)) after.set(cup, cup.getBoundingClientRect());
+    });
     let order = 0;
     cups.forEach((cup) => {
       const was = before.get(cup);
       const delay = Math.min(order * 7, 200);
       if (seats.has(cup)) {
-        const now = cup.getBoundingClientRect();
+        const now = after.get(cup)!;
         if (!nearView(now) && !(was && nearView(was))) return;
         order += 1;
         if (was) {

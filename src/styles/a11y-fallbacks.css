@@ -4,14 +4,6 @@
 
 /* 1. Reduced Motion Safety */
 @media (prefers-reduced-motion: reduce) {
-  .reveal,
-  .reveal.is-visible {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-    animation: none !important;
-  }
-
   ::view-transition-old(*),
   ::view-transition-new(*),
   ::view-transition-group(*) {
@@ -24,25 +16,20 @@
 
 /* 2. No-JS / Scripting Fallbacks */
 @media (scripting: none) {
-  .reveal {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
   /* Buttons, filters and boxes that only scripts can answer are not offered.
      Pictures that are also buttons stay where they are. */
   .gantry__btn,
   [data-foley-toggle],
   .colophon-egg,
   .coffee__filters > .tab,
-  .slips__tabs,
   .notebooks__years,
   .desk > div:has([data-vault-search]),
   [data-vault-jump],
   .folder__sticker,
-  .sketchbook__foot .tab,
   .flipbook__row,
   .flipbook__controls,
+  .compare__divider,
+  .compare__range,
   [data-specimen-reset],
   [data-specimen-fullscreen],
   .game-command-bar,

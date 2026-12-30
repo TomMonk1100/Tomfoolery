@@ -156,6 +156,8 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
   const theme = () => (document.documentElement.dataset.skyTheme as ResolvedSkyTheme) || 'paper';
 
   let gl: WebGL2RenderingContext | null = null;
+  const lifeCtx = life.getContext('2d');
+  const textures: (WebGLTexture | null)[] = new Array(TEXTURES.length).fill(null);
   let uniform: Record<string, WebGLUniformLocation | null> = {};
   let ready = false;
   let loading = false;
@@ -172,6 +174,8 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
   let W = 0;
   let H = 0;
   let dpr = 1;
+  let lastSx = '';
+  let lastSy = '';
 
   /* Where the light and the view are now, and where they are heading. */
   const hour = structuredClone(HOURS[theme()]);
@@ -185,11 +189,21 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
   let flip = 0;
   let flipTo = 0;
   let nextFlip = 14;
+  let io: IntersectionObserver | null = null;
+  let ro: ResizeObserver | null = null;
 
   signal.addEventListener('abort', () => {
     cancelAnimationFrame(raf);
     clearTimeout(resting);
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    io?.disconnect();
+    ro?.disconnect();
+    if (gl) {
+      for (const tex of textures) {
+        if (tex) gl.deleteTexture(tex);
+      }
+      textures.fill(null);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
     gl = null;
   });
 
@@ -208,15 +222,22 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
     if (!gl) return;
     const unit = TEXTURES.indexOf(name);
     gl.activeTexture(gl.TEXTURE0 + unit);
-    const tex = gl.createTexture();
+    let tex = textures[unit];
+    const isNew = !tex;
+    if (!tex) {
+      tex = gl.createTexture();
+      textures[unit] = tex;
+    }
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, img);
     gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    if (isNew) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
     gl.uniform1i(uniform[name], unit);
   }
 
@@ -284,8 +305,10 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
     hour.machine += (to.machine - hour.machine) * k;
     hour.jars += (to.jars - hour.jars) * k;
     hour.night += (to.night - hour.night) * k;
-    hour.window = hour.window.map((c, i) => c + (to.window[i] - c) * k);
-    hour.beam = hour.beam.map((c, i) => c + (to.beam[i] - c) * k);
+    for (let i = 0; i < 3; i++) {
+      hour.window[i] += (to.window[i] - hour.window[i]) * k;
+      hour.beam[i] += (to.beam[i] - hour.beam[i]) * k;
+    }
     skyMix += ((skyFront ? 1 : 0) - skyMix) * (dt ? ease(3) : 1);
 
     /* With nobody steering, the view drifts a little so the depth shows. */
@@ -295,8 +318,10 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
     shift.y += (shift.ty - shift.y) * ease(3.2);
     const sx = shift.x * 0.03;
     const sy = shift.y * 0.016;
-    root.style.setProperty('--sx', `${((-sx * W) / room.overscan).toFixed(2)}px`);
-    root.style.setProperty('--sy', `${((-sy * H) / room.overscan).toFixed(2)}px`);
+    const nextSx = `${((-sx * W) / room.overscan).toFixed(2)}px`;
+    const nextSy = `${((-sy * H) / room.overscan).toFixed(2)}px`;
+    if (nextSx !== lastSx) { lastSx = nextSx; root.style.setProperty('--sx', nextSx); }
+    if (nextSy !== lastSy) { lastSy = nextSy; root.style.setProperty('--sy', nextSy); }
 
     hot.now += (hot.to - hot.now) * ease(7);
     spinSpeed *= Math.exp(-dt * 0.55);
@@ -323,12 +348,11 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
     gl.uniform1f(uniform.uFlip, flip);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    const ctx = life.getContext('2d');
-    if (ctx) {
+    if (lifeCtx) {
       stepLife(world, dt, time);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, W, H);
-      drawLife(ctx, world, { W, H, sx, sy, time, night: hour.night, beam: hour.beam });
+      lifeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lifeCtx.clearRect(0, 0, W, H);
+      drawLife(lifeCtx, world, { W, H, sx, sy, time, night: hour.night, beam: hour.beam });
     }
   }
 
@@ -345,12 +369,20 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
     draw(dt);
     /* Still behind at the lowest detail: draw a few times a second and leave the
        rest of the time to the page. */
-    if (slow > 40) resting = window.setTimeout(() => { resting = 0; raf = requestAnimationFrame(frame); }, Math.min(600, gap));
-    else raf = requestAnimationFrame(frame);
+    if (slow > 40) {
+      resting = window.setTimeout(() => {
+        resting = 0;
+        if (signal.aborted || document.hidden || !visible || covered || still.matches) return;
+        last = performance.now();
+        raf = requestAnimationFrame(frame);
+      }, Math.min(600, gap));
+    } else {
+      raf = requestAnimationFrame(frame);
+    }
   }
 
   function wake() {
-    if (!ready || raf || resting || !visible || covered || still.matches) return;
+    if (document.hidden || !ready || raf || resting || !visible || covered || still.matches) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
   }
@@ -359,16 +391,18 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
   /* The pictures are big, so let the page itself settle first. */
   const idle = (fn: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 1200 }) : setTimeout(fn, 300));
 
-  new IntersectionObserver((entries, observer) => {
+  io = new IntersectionObserver((entries, observer) => {
     if (signal.aborted) return observer.disconnect();
     visible = entries.some((e) => e.isIntersecting);
     if (visible) { idle(() => void load()); wake(); }
-  }, { rootMargin: '900px 0px' }).observe(root);
-  new ResizeObserver((_, observer) => {
+  }, { rootMargin: '900px 0px' });
+  io.observe(root);
+  ro = new ResizeObserver((_, observer) => {
     if (signal.aborted) return observer.disconnect();
     size();
     once();
-  }).observe(root);
+  });
+  ro.observe(root);
   document.addEventListener('visibilitychange', wake, { signal });
   still.addEventListener('change', () => { once(); wake(); }, { signal });
 

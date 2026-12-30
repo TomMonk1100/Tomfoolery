@@ -7,7 +7,8 @@ import { projectPicture } from '../../lib/whats-new';
 export const GET: APIRoute = async () => {
   const file = path.join(process.cwd(), 'public', projectPicture());
   const { channels } = await sharp(file).stats();
-  const dark = (channels[0].mean + channels[1].mean + channels[2].mean) / 3 < 60;
+  const colorChannels = channels.slice(0, 3);
+  const dark = colorChannels.length > 0 && colorChannels.reduce((sum, ch) => sum + ch.mean, 0) / colorChannels.length < 60;
   let picture = sharp(file);
   if (dark) {
     // A dark, busy picture is mud at thumbnail size: come in close and turn the lamp up.

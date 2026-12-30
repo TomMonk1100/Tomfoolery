@@ -116,6 +116,8 @@
   to { translate: -2vw -1.25rem; }
 }
 
+:root.is-sky-expanded .weather { display: none; }
+
 @media print {
   .weather { display: none; }
 }

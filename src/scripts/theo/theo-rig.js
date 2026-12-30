@@ -119,7 +119,7 @@ function wisker(curve, r) {
   for (let i = 0; i <= n; i++) { curve.getPointAt(i / n, c); const k = (1 - (i / n) ** 1.6) * 0.97 + 0.03; for (let j = 0; j <= 5; j++) { const q = i * 6 + j; p.setXYZ(q, c.x + (p.getX(q) - c.x) * k, c.y + (p.getY(q) - c.y) * k, c.z + (p.getZ(q) - c.z) * k); } } return g;
 }
 
-export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
+export function makeTheo({ ramp, env, onEnv, detail = 1, shells = 18 }) {
   const root = new T.Group(), skin = buildTheo(detail);
   const bones = BONES.map((n) => { const b = new T.Bone(); b.name = n; root.add(b); return b; });
   const B = Object.fromEntries(BONES.map((n, i) => [n, bones[i]]));
@@ -190,6 +190,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
   const slit = new T.Mesh(new T.CapsuleGeometry(0.0042, 0.05, 4, 10).rotateZ(Math.PI / 2), dark); slit.position.set(0, -0.022, 0.0475); bell.add(slit);
   for (const x of [-1, 1]) { const o = new T.Mesh(new T.SphereGeometry(0.0085, 12, 10), dark); o.position.set(0.028 * x, -0.021, 0.0395); bell.add(o); }
   shiny.push(band.material, brass, nose.material);
+  onEnv?.((e) => { for (const m of shiny) { m.envMap = e; m.needsUpdate = true; } });
   collar.add(loop, bell); band.receiveShadow = band.castShadow = bell.castShadow = true;
 
   // ---- state
@@ -240,7 +241,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
       shellGeo.instanceCount = mats.u.uShells.value = Math.round(lerp(maxShells, minShells, smooth(4.2, 7.8, camDist)));
     },
     snap() { Object.assign(at, goal, me.face); for (const k of KEYS) vel[k] = 0; sway.still(); },
-    touch(p, d, w) { const i = nextTouch++ % TOUCHES; touches[i].life = w; mats.u.uTouch.value[i].set(p.x, p.y, p.z, w); mats.u.uPush.value[i].copy(d); },
+    touch(p, d, w) { const i = nextTouch++ % TOUCHES; touches[i].life = w; mats.u.uTouch.value[i].set(p.x, p.y, p.z, w); mats.u.uPush.value[i].copy(d); if (w > 0.001) mats.u.uTouchOn.value = 1; },
     update,
     debug: () => ({
       look: { ...look },
@@ -253,6 +254,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
   };
 
   const q = {}, tmp = V(), tmp2 = V(), prevDir = V(), eul = new T.Euler(), qa = Q(), qb = Q(), prevQ = Q(), DOWN = V(0, -1, 0), UP = V(0, 1, 0), qm = new T.Matrix4(), BACK = V(0, 0, -1);
+  const PAW_Y_KEYS = ['fly', 'fry', 'lly', 'lry'], EAR_PAIRS = [[B.earL, 1, 0], [B.earR, -1, 1]], FRONT_LEGS = [['L', 1, 'fl'], ['R', -1, 'fr']], HIND_LEGS = [['L', 1, 'll'], ['R', -1, 'lr']];
   const sway = makeSway(TAIL), bulkAt = V(), look = { w: 0, p: 0, vw: 0, vp: 0 }, eyeLook = { w: 0, p: 0 };
   let t = 0, tailPhase = 0, nextBlink = 2, blinkT = -1, blLast = 0, earT = 0, earSide = 0, lastHead = 0, bellSwing = 0, bellV = 0;
   let gazeAge = 0, lastGazeW = 0, lastGazeP = 0, hadGaze = false;
@@ -297,7 +299,7 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
       else { q.hy += s2 * 0.012 * gait; q.cy -= s2 * 0.01 * gait; q.hx += s1 * 0.024 * gait; q.cx += s1 * 0.014 * gait; q.hr += s1 * 5 * gait; q.cr -= s1 * 4 * gait; q.hw += s1 * 6 * gait; q.kx += s1 * 0.006; q.ky += s2 * 0.008; }
     }
     if (me.pose === 'stand') {
-      for (const k of ['fly', 'fry', 'lly', 'lry']) {
+      for (const k of PAW_Y_KEYS) {
         if (me.limbs[k] === undefined) q[k] = Math.max(0.07, q[k]);
       }
     }
@@ -409,29 +411,29 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
 
     // Ears: flicks when he is only half listening.
     earT -= dt; if (earT < -4 - earSide * 3) { earT = 0.22; earSide = Math.random(); }
-    for (const [b, s, i] of [[B.earL, 1, 0], [B.earR, -1, 1]]) {
+    for (const [b, s, i] of EAR_PAIRS) {
       tmp.set(0.2 * s, 0.18, -0.03).applyQuaternion(B.head.quaternion).add(B.head.position); b.position.copy(tmp);
       const flick = earT > 0 && (earSide > 0.5) === (i === 0) ? Math.sin(earT * 45) * 16 : 0, e = sway.ears[i];
       rot(qa, q.ef * 12 - q.er * 12 + e.p.x + (e.aimP ?? 0), -q.er * 42 * s + flick * s + (e.aimY ?? 0), -q.er * 46 * s - q.ef * -6 * s - e.r.x); b.quaternion.copy(B.head.quaternion).multiply(qa);
     }
 
     // Legs.
-    for (const [n, s, k] of [['L', 1, 'fl'], ['R', -1, 'fr']]) {
+    for (const [n, s, k] of FRONT_LEGS) {
       tmp2.set(0.13 * s, -0.1, 0.03).applyQuaternion(B.chest.quaternion).add(B.chest.position);
       HAND.set(q[k + 'x'], q[k + 'y'], q[k + 'z']);
       const paw = B['pawF' + n]; paw.position.copy(HAND); 
-      limb(B['arm' + n], tmp2.clone(), HAND, 0.33);
+      limb(B['arm' + n], tmp2, HAND, 0.33);
       rot(paw.quaternion, q[k + 'p'], 0, 0);
       // A paw in the air follows its arm.
       const up = smooth(0.14, 0.34, q[k + 'y'] - (me.speed > 0.05 ? 0.15 : 0)); if (up > 0) { tmp.copy(HAND).sub(tmp2).normalize(); qb.setFromUnitVectors(DOWN, tmp); paw.quaternion.slerp(qb, up * 0.85); }
     }
-    for (const [n, s, k] of [['L', 1, 'll'], ['R', -1, 'lr']]) {
+    for (const [n, s, k] of HIND_LEGS) {
       const ha = B['ha' + n];
       tmp2.set((0.15 + q.qo) * s, -0.1 + q.qy, -0.01 + q.qz).applyQuaternion(B.hips.quaternion).add(B.hips.position);
       ha.position.copy(tmp2); ha.quaternion.copy(B.hips.quaternion); ha.scale.setScalar(q.qs);
       HAND.set(q[k + 'x'], q[k + 'y'], q[k + 'z']);
       tmp2.set(0.01 * s, -0.04, -0.04).applyQuaternion(ha.quaternion).add(ha.position);
-      limb(B['shin' + n], tmp2.clone(), HAND, 0.25);
+      limb(B['shin' + n], tmp2, HAND, 0.25);
       const paw = B['pawH' + n]; paw.position.copy(HAND); rot(paw.quaternion, q[k + 'p'], 0, 0);
       const up = smooth(0.16, 0.4, q[k + 'y'] - (me.speed > 0.05 ? 0.15 : 0)); if (up > 0) { tmp.copy(HAND).sub(tmp2).normalize(); qb.setFromUnitVectors(DOWN, tmp); paw.quaternion.slerp(qb, up * 0.8); }
     }
@@ -468,11 +470,12 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     blinkT -= dt; const bl = Math.max(blinkT > 0 ? Math.sin(clamp(blinkT / LONG) * Math.PI) ** (weary > 0.2 ? 0.6 : 1) : 0, me.blink);
     blLast = bl;
     const pupil = clamp(q.pu + me.dark * 0.4 - Math.max(0, me.light - 0.5) * 0.14 + me.purr * 0.12 + exertion * 0.12, 0.05, 1);
-    eyes.forEach((e, i) => {
+    for (let i = 0; i < eyes.length; i++) {
+      const e = eyes[i];
       const u = e.material.uniforms; const o = Math.min(clamp(at[i ? 'or' : 'ol'] * (1 - bl)), 1 - weary * 0.48 + Math.sin(t * 0.7) * 0.05 * weary); u.uOpen.value = o; e.visible = o > 0.05; mats.u.uShut.value[i ? 'y' : 'x'] = 1 - o;
       e.scale.z = 0.05 * (0.55 + 0.45 * smooth(0.05, 0.5, o)); seams[i].g.visible = o < 0.12; seams[i].happy.visible = q.sm > 0.25; seams[i].calm.visible = !seams[i].happy.visible; u.uSmile.value = q.sm; u.uPupil.value += (pupil - u.uPupil.value) * ease(9, dt);
       u.uGaze.value.set(lerp(clamp(gx, -1, 1), i ? 1.5 : -1.5, me.cross), lerp(gy, -0.8, me.cross)); u.uLight.value.setScalar(lerp(0.5, 1.12, me.light)); u.uGlow.value = me.dark * 0.8; u.uShine.value.copy(mats.u.uRim.value).lerp(WHITE, 0.55);
-    });
+    }
     for (const m of shiny) m.envMapIntensity = (m.metalness ? 1 : 0.5) * lerp(0.35, 1, me.light);
     // Mouth, nose & whiskers.
     const mo = clamp(q.mo); jaw.visible = mo > 0.03; maw.scale.set(0.046 + mo * 0.014, 0.008 + mo * 0.062, 0.034); maw.position.y = -mo * 0.05;
@@ -496,7 +499,14 @@ export function makeTheo({ ramp, env, detail = 1, shells = 18 }) {
     }
 
     // Fur.
-    touches.forEach((x, i) => { x.life *= Math.exp(-dt * 1.5); mats.u.uTouch.value[i].w = x.life; });
+    let anyActive = false;
+    for (let i = 0; i < TOUCHES; i++) {
+      const x = touches[i];
+      x.life *= Math.exp(-dt * 1.5);
+      mats.u.uTouch.value[i].w = x.life;
+      if (x.life > 0.001) anyActive = true;
+    }
+    mats.u.uTouchOn.value = anyActive ? 1 : 0;
     mats.u.uTime.value = t; mats.u.uPuff.value = 1 + me.puff * 0.7;
     root.updateMatrixWorld(true);
     me.head.setFromMatrixPosition(B.head.matrixWorld); me.chest.setFromMatrixPosition(B.mid.matrixWorld).lerp(tmp.setFromMatrixPosition(B.chest.matrixWorld), 0.6); me.hips.setFromMatrixPosition(B.hips.matrixWorld);

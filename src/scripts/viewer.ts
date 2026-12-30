@@ -42,26 +42,42 @@ function inView(el: HTMLElement): boolean {
   return box.width > 0 && box.bottom > 0 && box.top < innerHeight && box.right > 0 && box.left < innerWidth;
 }
 
+let morphToken = 0;
+let activeMorphFrom: HTMLElement | null = null;
+let activeMorphTarget: HTMLElement | null = null;
+
 /** Run a DOM change as an in-page transition from one element to another. */
 function morph(from: HTMLElement | null, to: () => HTMLElement | null, change: () => void): void {
   if (still() || !from || !document.startViewTransition || !inView(from)) {
     change();
     return;
   }
+  if (activeMorphFrom) activeMorphFrom.style.viewTransitionName = '';
+  if (activeMorphTarget) activeMorphTarget.style.viewTransitionName = '';
+  const token = ++morphToken;
   const root = document.documentElement;
   root.classList.add('is-morphing');
+  activeMorphFrom = from;
+  activeMorphTarget = null;
   from.style.viewTransitionName = MORPH;
   let target: HTMLElement | null = null;
   const transition = document.startViewTransition(() => {
-    from.style.viewTransitionName = '';
+    if (token === morphToken) from.style.viewTransitionName = '';
     change();
     target = to();
-    if (target) target.style.viewTransitionName = MORPH;
+    if (token === morphToken && target) {
+      activeMorphTarget = target;
+      target.style.viewTransitionName = MORPH;
+    }
   });
   // A second press skips the first one's animation, which is not an error.
   transition.ready.catch(() => {});
   transition.finished.finally(() => {
+    if (token !== morphToken) return;
+    from.style.viewTransitionName = '';
     if (target) target.style.viewTransitionName = '';
+    activeMorphFrom = null;
+    activeMorphTarget = null;
     root.classList.remove('is-morphing');
   });
 }
@@ -79,6 +95,7 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
   let position = 0;
   let returnFocus: HTMLElement | null = null;
   let opening = false;
+  let closing = false;
   const figure = dialog.querySelector<HTMLElement>('[data-viewer-figure]')!;
 
   const at = (pos: number) => order[(pos + order.length) % order.length];
@@ -97,6 +114,7 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
     position = (pos + order.length) % order.length;
     const index = order[position];
     const item = items[index];
+    image.loading = 'eager';
     image.width = item.width;
     image.height = item.height;
     image.src = item.src;
@@ -112,10 +130,15 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
   };
 
   const close = () => {
-    if (!dialog.open) return;
+    if (!dialog.open || closing) return;
+    closing = true;
     const home = source?.(order[position]) ?? returnFocus;
     // A dragged picture flies home from where the finger let go of it.
-    morph(home && inView(home) ? image : null, () => home, () => { dialog.close(); settle(); });
+    morph(home && inView(home) ? image : null, () => home, () => {
+      closing = false;
+      if (dialog.open) dialog.close();
+      settle();
+    });
   };
 
   /** The next or previous picture slides in from its own side. */
@@ -155,6 +178,7 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
     close();
   }, { signal });
   dialog.addEventListener('close', () => {
+    closing = false;
     if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
     returnFocus = null;
   }, { signal });
@@ -247,8 +271,9 @@ export function mountViewer({ dialog, items, label, source }: ViewerOptions): Vi
       position = 0;
     },
     destroy() {
-      controller.abort();
+      closing = false;
       if (dialog.open) dialog.close();
+      controller.abort();
     },
   };
 }

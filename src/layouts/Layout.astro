@@ -233,36 +233,11 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       import { initAtmosphere } from '../scripts/atmosphere';
       import { initFoley, playStamp } from '../scripts/foley';
       import { backCloses } from '../scripts/back-closes';
-      // --- Scroll reveal (tiles/sections) ---
-      let revealObserver: IntersectionObserver | null = null;
-
       function disconnectObservers() {
-        revealObserver?.disconnect();
-        revealObserver = null;
         byeObserver?.disconnect();
-      }
-
-      function setupReveal() {
-        revealObserver?.disconnect();
-        revealObserver = null;
-        const els = document.querySelectorAll('.reveal:not(.is-visible)');
-        if (!('IntersectionObserver' in window) || els.length === 0) {
-          document.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-visible'));
-          return;
-        }
-        const io = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (entry.isIntersecting) {
-                entry.target.classList.add('is-visible');
-                io.unobserve(entry.target);
-              }
-            });
-          },
-          { threshold: 0.15, rootMargin: '0px 0px -40px 0px' }
-        );
-        revealObserver = io;
-        els.forEach((el) => io.observe(el));
+        byeObserver = null;
+        nearObserver?.disconnect();
+        nearObserver = null;
       }
 
       // --- Which way the landscape passes (global.css, "Moving between pages") ---
@@ -277,7 +252,12 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       let way: 'on' | 'back' = 'on';
       /** A move to another section, where no title or picture carries across. */
       let far = false;
+      const clearNav = () => {
+        delete document.documentElement.dataset.nav;
+        delete document.documentElement.dataset.navFar;
+      };
       document.addEventListener('astro:before-preparation', (event) => {
+        clearNav();
         const from = placeInLine(event.from.pathname);
         const to = placeInLine(event.to.pathname);
         const step = from && to ? to[0] - from[0] || to[1] - from[1] : 0;
@@ -287,15 +267,24 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         if (event.from.pathname === event.to.pathname) return;
         document.documentElement.dataset.nav = way;
         document.documentElement.toggleAttribute('data-nav-far', far);
+        const load = event.loader;
+        event.loader = async () => {
+          try {
+            await load();
+          } catch (err) {
+            clearNav();
+            throw err;
+          }
+        };
+        queueMicrotask(() => {
+          if (event.defaultPrevented) clearNav();
+        });
       });
       document.addEventListener('astro:before-swap', (event) => {
         if (!document.documentElement.dataset.nav) return;
         event.newDocument.documentElement.dataset.nav = way;
         event.newDocument.documentElement.toggleAttribute('data-nav-far', far);
-        event.viewTransition.finished.finally(() => {
-          delete document.documentElement.dataset.nav;
-          delete document.documentElement.dataset.navFar;
-        });
+        event.viewTransition.finished.finally(clearNav);
       });
 
       // --- Back and Forward land where you were ---
@@ -539,17 +528,22 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       let nearObserver: IntersectionObserver | null = null;
       function setupFar() {
         nearObserver?.disconnect();
+        nearObserver = null;
+        const els = document.querySelectorAll('[data-far]');
+        if (!('IntersectionObserver' in window)) {
+          els.forEach((el) => el.classList.add('is-near'));
+          return;
+        }
         nearObserver = new IntersectionObserver((entries) => {
           for (const { isIntersecting, target } of entries) if (isIntersecting) { target.classList.add('is-near'); nearObserver?.unobserve(target); }
         }, { rootMargin: '150% 0px' });
-        document.querySelectorAll('[data-far]').forEach((el) => nearObserver!.observe(el));
+        els.forEach((el) => nearObserver!.observe(el));
       }
 
       function initAll() {
         setupFar();
         initAtmosphere();
         initFoley();
-        setupReveal();
         setupGantry();
         setupSiteIndex();
         setupColophonEgg();

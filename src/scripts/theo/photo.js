@@ -62,12 +62,11 @@ export function makePhotos(room, { shoot }) {
 
   const bytes = (src) => { const s = atob(src.split(',')[1]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: 'image/jpeg' }); };
   const shares = () => matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] });
-  function show(src, blob) { if (url) URL.revokeObjectURL(url); url = blob ? URL.createObjectURL(blob) : null; img.src = url ?? src; file = new File([blob ?? bytes(src)], 'theo.jpg', { type: 'image/jpeg' }); save.textContent = shares() ? 'Share or save' : 'Save it'; box.showModal(); }
+  function show(src, blob) { if (url) URL.revokeObjectURL(url); url = blob ? URL.createObjectURL(blob) : null; img.src = url ?? src; file = new File([blob ?? bytes(src)], 'theo.jpg', { type: 'image/jpeg' }); save.textContent = shares() ? 'Share or save' : 'Save it'; if (!box.open) box.showModal(); }
   function exportDataUrl(src, name = 'theo.jpg') {
     const b = bytes(src), u = URL.createObjectURL(b);
-    albumUrls.push(u);
     const a = document.createElement('a'); a.href = u; a.download = name; a.click();
-    setTimeout(() => { URL.revokeObjectURL(u); const idx = albumUrls.indexOf(u); if (idx >= 0) albumUrls.splice(idx, 1); }, 4000);
+    setTimeout(() => { URL.revokeObjectURL(u); }, 4000);
   }
   save.addEventListener('click', async () => {
     if (shares()) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -177,7 +176,7 @@ export function makePhotos(room, { shoot }) {
     x.fillStyle = '#fbf6ea'; x.fillRect(0, 0, c.width, c.height);
     shoot(x, 50, 50, S, kind);
     x.fillStyle = '#3a2c44'; x.textBaseline = 'middle'; let s = 62;
-    do x.font = `600 ${--s}px "Shantell Sans Variable", "Comic Sans MS", cursive`; while (x.measureText(words).width > S - 10);
+    do x.font = `600 ${--s}px "Shantell Sans Variable", "Comic Sans MS", cursive`; while (x.measureText(words).width > S - 10 && s > 10);
     x.fillText(words, 56, S + 112);
     x.font = '500 34px "Shantell Sans Variable", "Comic Sans MS", cursive'; x.fillStyle = '#8b7a86';
     x.fillText(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), 57, S + 172);

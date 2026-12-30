@@ -63,6 +63,7 @@ export function makeAlbumStore(opts = {}) {
   let storageBlocked = idb === BLOCKED;
   let db = null;
   let initialized = false;
+  let initPromise = null;
   let mutatedAfterInit = false;
   let seq = 0;
 
@@ -70,11 +71,25 @@ export function makeAlbumStore(opts = {}) {
   const memPhotos = new Map();
   const memMeta = new Map();
 
+  const normalize = (rec) => (rec ? { ...rec, thumbnail: rec.thumbnail || rec.image } : rec);
+
   function syncItemsToMem() {
     memPhotos.clear();
     for (const [id, rec] of items.entries()) {
       memPhotos.set(id, { ...rec });
     }
+  }
+
+  function ensureInit() {
+    if (initialized) {
+      return Promise.resolve({ ok: true, count: items.size, storageBlocked, migrated: false });
+    }
+    if (!initPromise) {
+      initPromise = runInit().finally(() => {
+        if (!initialized) initPromise = null;
+      });
+    }
+    return initPromise;
   }
 
   async function openDb() {
@@ -170,20 +185,21 @@ export function makeAlbumStore(opts = {}) {
 
   async function putPhotoStrict(rec) {
     const copy = { ...rec };
-    if (!db) {
+    if (!db || storageBlocked) {
       memPhotos.set(copy.id, copy);
       return;
     }
     await idbPut(ALBUM_STORE, copy);
-    memPhotos.set(copy.id, { ...copy });
   }
 
   async function persistPhotoSafe(rec) {
     const copy = { ...rec };
-    memPhotos.set(copy.id, copy);
-    if (!db || storageBlocked) return;
+    if (!db || storageBlocked) {
+      memPhotos.set(copy.id, copy);
+      return;
+    }
     try {
-      await idbPut(ALBUM_STORE, { ...copy });
+      await idbPut(ALBUM_STORE, copy);
     } catch {
       storageBlocked = true;
       syncItemsToMem();
@@ -192,8 +208,10 @@ export function makeAlbumStore(opts = {}) {
   }
 
   async function deletePhotoSafe(id) {
-    memPhotos.delete(id);
-    if (!db || storageBlocked) return;
+    if (!db || storageBlocked) {
+      memPhotos.delete(id);
+      return;
+    }
     try {
       await idbDelete(ALBUM_STORE, id);
     } catch {
@@ -215,7 +233,7 @@ export function makeAlbumStore(opts = {}) {
     }
   }
 
-  async function init() {
+  async function runInit() {
     if (idb && idb !== BLOCKED) {
       storageBlocked = false;
     }
@@ -228,16 +246,16 @@ export function makeAlbumStore(opts = {}) {
       const existing = await readAll();
       for (const rec of existing) {
         if (rec && typeof rec.id === 'string') {
-          items.set(rec.id, { ...rec });
+          items.set(rec.id, { ...rec, thumbnail: rec.thumbnail && rec.thumbnail !== rec.image ? rec.thumbnail : '' });
         }
       }
-      if (db) syncItemsToMem();
+      if (!db || storageBlocked) syncItemsToMem();
     } catch {
       storageBlocked = true;
       db = null;
       for (const rec of memPhotos.values()) {
         if (rec && typeof rec.id === 'string') {
-          items.set(rec.id, { ...rec });
+          items.set(rec.id, { ...rec, thumbnail: rec.thumbnail && rec.thumbnail !== rec.image ? rec.thumbnail : '' });
         }
       }
     }
@@ -264,7 +282,7 @@ export function makeAlbumStore(opts = {}) {
               surprise: false,
               pinnedSlot: i,
               byteSize: s.length,
-              thumbnail: s,
+              thumbnail: '',
               image: s,
             };
             await putPhotoStrict(rec);
@@ -282,13 +300,16 @@ export function makeAlbumStore(opts = {}) {
           items.clear();
           for (const rec of readBack) {
             if (rec && typeof rec.id === 'string') {
-              items.set(rec.id, { ...rec });
+              items.set(rec.id, { ...rec, thumbnail: rec.thumbnail && rec.thumbnail !== rec.image ? rec.thumbnail : '' });
             }
           }
           await putMeta('migratedLegacy', true);
           migrated = true;
         } catch {
-          if (idb && idb !== BLOCKED) storageBlocked = true;
+          if (idb && idb !== BLOCKED) {
+            storageBlocked = true;
+            syncItemsToMem();
+          }
           initialized = true;
           return { ok: true, count: items.size, storageBlocked, migrated: false };
         }
@@ -318,10 +339,11 @@ export function makeAlbumStore(opts = {}) {
   }
 
   async function list({ favoritesOnly = false } = {}) {
+    await ensureInit();
     const out = [];
     for (const item of items.values()) {
       if (favoritesOnly && !item.favorite) continue;
-      out.push({ ...item });
+      out.push(normalize(item));
     }
     out.sort((a, b) => b.capturedAt - a.capturedAt);
     return out;
@@ -331,7 +353,7 @@ export function makeAlbumStore(opts = {}) {
     const slots = [null, null, null];
     for (const item of items.values()) {
       if (item.pinnedSlot === 0 || item.pinnedSlot === 1 || item.pinnedSlot === 2) {
-        slots[item.pinnedSlot] = { ...item };
+        slots[item.pinnedSlot] = normalize(item);
       }
     }
     return slots;
@@ -358,10 +380,12 @@ export function makeAlbumStore(opts = {}) {
     surprise = false,
     autoPin = !surprise,
   } = {}) {
+    await ensureInit();
     if (!isDataImg(image)) {
       return { ok: false, reason: 'invalid', usage: usage() };
     }
-    const thumb = isDataImg(thumbnail) ? thumbnail : image;
+    const rawThumb = isDataImg(thumbnail) ? thumbnail : '';
+    const storedThumb = rawThumb && rawThumb !== image ? rawThumb : '';
     const byteSize = image.length;
     const u = usage();
     if (u.count >= maxPhotos || u.bytes + byteSize > maxBytes) {
@@ -379,7 +403,7 @@ export function makeAlbumStore(opts = {}) {
       surprise: !!surprise,
       pinnedSlot: null,
       byteSize,
-      thumbnail: thumb,
+      thumbnail: storedThumb,
       image,
     };
 
@@ -409,10 +433,11 @@ export function makeAlbumStore(opts = {}) {
     mutatedAfterInit = true;
     if (shouldPin) syncLegacyCache();
 
-    return { ok: true, item: { ...rec }, usage: usage() };
+    return { ok: true, item: normalize(rec), usage: usage() };
   }
 
   async function setPin(id, slot) {
+    await ensureInit();
     const item = items.get(id);
     if (!item) return { ok: false, reason: 'missing' };
 
@@ -435,6 +460,7 @@ export function makeAlbumStore(opts = {}) {
   }
 
   async function setFavorite(id, fav) {
+    await ensureInit();
     const item = items.get(id);
     if (!item) return { ok: false, reason: 'missing' };
 
@@ -442,10 +468,11 @@ export function makeAlbumStore(opts = {}) {
     await persistPhotoSafe(item);
     mutatedAfterInit = true;
 
-    return { ok: true, item: { ...item } };
+    return { ok: true, item: normalize(item) };
   }
 
   async function setNote(id, text) {
+    await ensureInit();
     const item = items.get(id);
     if (!item) return { ok: false, reason: 'missing' };
 
@@ -453,10 +480,11 @@ export function makeAlbumStore(opts = {}) {
     await persistPhotoSafe(item);
     mutatedAfterInit = true;
 
-    return { ok: true, item: { ...item } };
+    return { ok: true, item: normalize(item) };
   }
 
   async function remove(id) {
+    await ensureInit();
     if (!items.has(id)) {
       return { ok: false, reason: 'missing', pinned: pinned(), usage: usage() };
     }
@@ -471,7 +499,7 @@ export function makeAlbumStore(opts = {}) {
 
   function get(id) {
     const item = items.get(id);
-    return item ? { ...item } : null;
+    return item ? normalize(item) : null;
   }
 
   function dispose() {
@@ -492,7 +520,7 @@ export function makeAlbumStore(opts = {}) {
     get storageBlocked() {
       return storageBlocked;
     },
-    init,
+    init: ensureInit,
     usage,
     list,
     pinned,

@@ -124,25 +124,35 @@ vec4 sampleFoamBicubic(vec2 uv) {
   vec4 wx = catmullWeights(f.x);
   vec4 wy = catmullWeights(f.y);
 
-  vec4 s00 = texelFetch(u_foamTex, clamp(i0 + ivec2(0, 0), ivec2(0), ivec2(maxIdx)), 0);
-  vec4 s10 = texelFetch(u_foamTex, clamp(i0 + ivec2(1, 0), ivec2(0), ivec2(maxIdx)), 0);
-  vec4 s01 = texelFetch(u_foamTex, clamp(i0 + ivec2(0, 1), ivec2(0), ivec2(maxIdx)), 0);
-  vec4 s11 = texelFetch(u_foamTex, clamp(i0 + ivec2(1, 1), ivec2(0), ivec2(maxIdx)), 0);
+  int x0 = clamp(i0.x - 1, 0, maxIdx);
+  int x1 = clamp(i0.x, 0, maxIdx);
+  int x2 = clamp(i0.x + 1, 0, maxIdx);
+  int x3 = clamp(i0.x + 2, 0, maxIdx);
 
-  vec4 lo = min(min(s00, s10), min(s01, s11));
-  vec4 hi = max(max(s00, s10), max(s01, s11));
-
+  vec4 s00 = vec4(0.0);
+  vec4 s10 = vec4(0.0);
+  vec4 s01 = vec4(0.0);
+  vec4 s11 = vec4(0.0);
   vec4 accum = vec4(0.0);
   for (int j = -1; j <= 2; j++) {
     float wj = (j == -1) ? wy.x : (j == 0) ? wy.y : (j == 1) ? wy.z : wy.w;
     int cy = clamp(i0.y + j, 0, maxIdx);
-    vec4 row =
-      texelFetch(u_foamTex, ivec2(clamp(i0.x - 1, 0, maxIdx), cy), 0) * wx.x +
-      texelFetch(u_foamTex, ivec2(clamp(i0.x, 0, maxIdx), cy), 0) * wx.y +
-      texelFetch(u_foamTex, ivec2(clamp(i0.x + 1, 0, maxIdx), cy), 0) * wx.z +
-      texelFetch(u_foamTex, ivec2(clamp(i0.x + 2, 0, maxIdx), cy), 0) * wx.w;
+    vec4 t0 = texelFetch(u_foamTex, ivec2(x0, cy), 0);
+    vec4 t1 = texelFetch(u_foamTex, ivec2(x1, cy), 0);
+    vec4 t2 = texelFetch(u_foamTex, ivec2(x2, cy), 0);
+    vec4 t3 = texelFetch(u_foamTex, ivec2(x3, cy), 0);
+    if (j == 0) {
+      s00 = t1;
+      s10 = t2;
+    } else if (j == 1) {
+      s01 = t1;
+      s11 = t2;
+    }
+    vec4 row = t0 * wx.x + t1 * wx.y + t2 * wx.z + t3 * wx.w;
     accum += row * wj;
   }
+  vec4 lo = min(min(s00, s10), min(s01, s11));
+  vec4 hi = max(max(s00, s10), max(s01, s11));
   return clamp(accum, lo, hi);
 }
 
@@ -182,6 +192,9 @@ vec4 analyzeCremaVein(vec2 uv, vec2 matP) {
 
   vec3 broad = fine * 0.42 + outer * 0.58;
   float broadSecond = (broad.r + broad.g + broad.b) - max(broad.r, max(broad.g, broad.b)) - min(broad.r, min(broad.g, broad.b));
+  if (fineSecond <= 1e-4 && broadSecond <= 1e-4) {
+    return vec4(0.0);
+  }
   float thirdCrowding = min(outer.r, min(outer.g, outer.b));
   float outerMilk = clamp((outer.r + outer.g + outer.b) * 0.125, 0.0, 1.0);
 
@@ -204,47 +217,57 @@ vec4 analyzeCremaVein(vec2 uv, vec2 matP) {
   return vec4(fineSecond, broadSecond, thirdCrowding, edgeOpen);
 }
 
-/** Analytical 3D liquid + microfoam heightfield for surface normals. */
-float surfaceHeight(vec2 uv) {
-  vec2 cp = uv * 2.0 - 1.0;
-  float r = length(cp);
+/** Analytical & low-tap 3D liquid + microfoam surface gradient for normals. */
+vec2 surfaceGradient(vec2 uv, vec2 cp, float r, float mC, float eps) {
+  // Cup wall capillary meniscus analytical derivative rising gently near the rim.
+  vec2 gradMeniscus = vec2(0.0);
+  if (r > 0.88) {
+    float dmdr = 0.33 * pow(max(r - 0.88, 1e-5) / 0.12, 1.2);
+    gradMeniscus = dmdr * (cp / max(r, 1e-5)) * 2.0;
+  }
 
-  // Cup wall capillary meniscus rising gently near the rim.
-  float meniscus = pow(max(r - 0.88, 1e-5) / 0.12, 2.2) * 0.018;
-
-  // Pillowy low-pass raised microfoam dome (4-tap + center).
+  // Pillowy low-pass raised microfoam dome gradient directly from 4 +-o1 + 4 +-o2 taps.
   float o1 = 0.012;
-  float o2 = 0.025;
-  vec4 fC = texture(u_foamTex, clamp(uv, vec2(0.0), vec2(1.0)));
-  vec3 lA =
-    texture(u_foamTex, clamp(uv + vec2(o1, 0.0), vec2(0.0), vec2(1.0))).rgb +
-    texture(u_foamTex, clamp(uv - vec2(o1, 0.0), vec2(0.0), vec2(1.0))).rgb +
-    texture(u_foamTex, clamp(uv + vec2(0.0, o1), vec2(0.0), vec2(1.0))).rgb +
-    texture(u_foamTex, clamp(uv - vec2(0.0, o1), vec2(0.0), vec2(1.0))).rgb;
-  vec3 lB =
-    texture(u_foamTex, clamp(uv + vec2(o2, o2) * 0.7071, vec2(0.0), vec2(1.0))).rgb +
-    texture(u_foamTex, clamp(uv + vec2(-o2, o2) * 0.7071, vec2(0.0), vec2(1.0))).rgb +
-    texture(u_foamTex, clamp(uv + vec2(o2, -o2) * 0.7071, vec2(0.0), vec2(1.0))).rgb +
-    texture(u_foamTex, clamp(uv + vec2(-o2, -o2) * 0.7071, vec2(0.0), vec2(1.0))).rgb;
+  float d2 = 0.025 * 0.7071;
+  float mXp = clamp(dot(texture(u_foamTex, clamp(uv + vec2(o1, 0.0), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  float mXn = clamp(dot(texture(u_foamTex, clamp(uv - vec2(o1, 0.0), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  float mYp = clamp(dot(texture(u_foamTex, clamp(uv + vec2(0.0, o1), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  float mYn = clamp(dot(texture(u_foamTex, clamp(uv - vec2(0.0, o1), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  vec2 gradNear = vec2(mXp - mXn, mYp - mYn) / (2.0 * o1);
 
-  float mC = clamp(fC.r + fC.g + fC.b, 0.0, 1.0);
-  float mNear = clamp(dot(lA, vec3(0.25)), 0.0, 1.0);
-  float mBroad = clamp(dot(lB, vec3(0.25)), 0.0, 1.0);
-  float foamLoft = mNear * 0.0044 + mBroad * 0.0020;
+  float mPP = clamp(dot(texture(u_foamTex, clamp(uv + vec2(d2, d2), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  float mNP = clamp(dot(texture(u_foamTex, clamp(uv + vec2(-d2, d2), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  float mPN = clamp(dot(texture(u_foamTex, clamp(uv + vec2(d2, -d2), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  float mNN = clamp(dot(texture(u_foamTex, clamp(uv + vec2(-d2, -d2), vec2(0.0), vec2(1.0))).rgb, vec3(1.0)), 0.0, 1.0);
+  vec2 gradBroad = vec2(mPP - mNP + mPN - mNN, mPP + mNP - mPN - mNN) / (4.0 * d2);
+  vec2 gradFoam = gradNear * 0.0044 + gradBroad * 0.0020;
 
-  // Satin micro-bubble perturbation (silky wet steamed milk, smoother gloss on crema).
-  float fine = valueNoise(uv * 185.0) * 0.62 + valueNoise(uv * 350.0) * 0.38;
+  // Satin micro-bubble perturbation gradient (silky wet steamed milk, smoother gloss on crema).
   float satinAmp = mix(0.00028, 0.00046, smoothstep(0.18, 0.72, mC));
-  float satin = (fine - 0.5) * satinAmp;
+  float sXp = valueNoise((uv + vec2(eps, 0.0)) * 185.0) * 0.62 + valueNoise((uv + vec2(eps, 0.0)) * 350.0) * 0.38;
+  float sXn = valueNoise((uv - vec2(eps, 0.0)) * 185.0) * 0.62 + valueNoise((uv - vec2(eps, 0.0)) * 350.0) * 0.38;
+  float sYp = valueNoise((uv + vec2(0.0, eps)) * 185.0) * 0.62 + valueNoise((uv + vec2(0.0, eps)) * 350.0) * 0.38;
+  float sYn = valueNoise((uv - vec2(0.0, eps)) * 185.0) * 0.62 + valueNoise((uv - vec2(0.0, eps)) * 350.0) * 0.38;
+  vec2 gradSatin = vec2(sXp - sXn, sYp - sYn) * (satinAmp / (2.0 * eps));
 
-  // Slight cocoa/toothpick etching trough indentation.
-  float inkTrough = -fC.a * u_showInk * 0.0022;
+  // Slight cocoa/toothpick etching trough indentation gradient.
+  vec2 gradInk = vec2(0.0);
+  if (u_showInk > 0.001) {
+    float iXp = texture(u_foamTex, clamp(uv + vec2(eps, 0.0), vec2(0.0), vec2(1.0))).a;
+    float iXn = texture(u_foamTex, clamp(uv - vec2(eps, 0.0), vec2(0.0), vec2(1.0))).a;
+    float iYp = texture(u_foamTex, clamp(uv + vec2(0.0, eps), vec2(0.0), vec2(1.0))).a;
+    float iYn = texture(u_foamTex, clamp(uv - vec2(0.0, eps), vec2(0.0), vec2(1.0))).a;
+    gradInk = vec2(iXp - iXn, iYp - iYn) * (-u_showInk * 0.0022 / (2.0 * eps));
+  }
 
-  // Critically-damped surface meniscus & pour stream dimple wave.
-  vec4 w = sampleWave(uv);
-  float waveH = w.r * 0.022;
+  // Critically-damped surface meniscus & pour stream dimple wave gradient.
+  float wXp = sampleWave(uv + vec2(eps, 0.0)).r;
+  float wXn = sampleWave(uv - vec2(eps, 0.0)).r;
+  float wYp = sampleWave(uv + vec2(0.0, eps)).r;
+  float wYn = sampleWave(uv - vec2(0.0, eps)).r;
+  vec2 gradWave = vec2(wXp - wXn, wYp - wYn) * (0.022 / (2.0 * eps));
 
-  return meniscus + foamLoft + satin + inkTrough + waveH;
+  return gradMeniscus + gradFoam + gradSatin + gradInk + gradWave;
 }
 
 float dGgx(float nDotH, float rough) {
@@ -368,7 +391,7 @@ void main() {
 
   // 2. Domain-warped swirled espresso crema.
   float mr = length(matP);
-  float ma = atan(matP.y, matP.x);
+  float ma = mr > 1e-5 ? atan(matP.y, matP.x) : 0.0;
   vec2 qWarp = vec2(fbm(matP * 4.2 + vec2(1.7, 9.2)), fbm(matP * 4.2 + vec2(8.3, 2.8)));
   float turn = ma + mr * 1.9 + (qWarp.x - 0.5) * 1.35;
   vec2 swirlVec = vec2(cos(turn), sin(turn));
@@ -423,37 +446,39 @@ void main() {
   // Tapered rosetta & tulip crema folds along entrained layer boundaries.
   if (m > 0.14) {
     vec4 vein = analyzeCremaVein(v_uv, matP);
-    float rimFade = 1.0 - 0.86 * smoothstep(0.76, 0.95, r);
-    float veinOrganic = mix(0.72, 1.16, fbm(matP * 11.5 + vec2(3.1, 7.4)));
-    float crowdingFade = 1.0 - 0.88 * smoothstep(0.14, 0.95, vein.z);
-    float foldMask = smoothstep(0.08, 0.62, entrained);
-    float showBase = smoothstep(0.18, 0.58, m) * rimFade;
+    if (vein.x > 1e-4 || vein.y > 1e-4) {
+      float rimFade = 1.0 - 0.86 * smoothstep(0.76, 0.95, r);
+      float veinOrganic = mix(0.72, 1.16, fbm(matP * 11.5 + vec2(3.1, 7.4)));
+      float crowdingFade = 1.0 - 0.88 * smoothstep(0.14, 0.95, vein.z);
+      float foldMask = smoothstep(0.08, 0.62, entrained);
+      float showBase = smoothstep(0.18, 0.58, m) * rimFade;
 
-    // Smooth peaked bell curves (zero flat-topped noodle plateaus!).
-    float fineNorm = clamp(vein.x / 3.9, 0.0, 1.0);
-    float broadNorm = clamp(vein.y / 3.6, 0.0, 1.0);
-    float fineBell = pow(max(fineNorm, 1e-5), 1.55);
-    float broadBell = pow(max(broadNorm, 1e-5), 1.15);
+      // Smooth peaked bell curves (zero flat-topped noodle plateaus!).
+      float fineNorm = clamp(vein.x / 3.9, 0.0, 1.0);
+      float broadNorm = clamp(vein.y / 3.6, 0.0, 1.0);
+      float fineBell = pow(max(fineNorm, 1e-5), 1.55);
+      float broadBell = pow(max(broadNorm, 1e-5), 1.15);
 
-    // Taper strongly: wide & rich where crema funnels in from outside, feathery whisper deep inside foam.
-    float edgeTaper = mix(0.28, 1.18, vein.w);
+      // Taper strongly: wide & rich where crema funnels in from outside, feathery whisper deep inside foam.
+      float edgeTaper = mix(0.28, 1.18, vein.w);
 
-    // Layer A: wide, buttery vanilla-latte shoulder blending softly into leaf ivory.
-    float creamyHalo = broadBell * showBase * (0.20 + 0.58 * foldMask) * mix(0.65, 1.15, vein.w);
-    vec3 vanillaCreamSrgb = mix(vec3(0.94, 0.83, 0.67), cremaSrgb * 1.16, 0.28);
-    surfSrgb = mix(surfSrgb, vanillaCreamSrgb, clamp(creamyHalo * 0.66, 0.0, 1.0));
+      // Layer A: wide, buttery vanilla-latte shoulder blending softly into leaf ivory.
+      float creamyHalo = broadBell * showBase * (0.20 + 0.58 * foldMask) * mix(0.65, 1.15, vein.w);
+      vec3 vanillaCreamSrgb = mix(vec3(0.94, 0.83, 0.67), cremaSrgb * 1.16, 0.28);
+      surfSrgb = mix(surfSrgb, vanillaCreamSrgb, clamp(creamyHalo * 0.66, 0.0, 1.0));
 
-    // Layer B: soft feathered golden-caramel crema ribbon (no abrupt wall).
-    float veinShow = showBase * foldMask * crowdingFade * veinOrganic * edgeTaper;
-    float cremaChannel = fineBell * veinShow;
-    vec3 caramelVeinSrgb = mix(vec3(0.84, 0.61, 0.35), cremaSrgb * 1.08, 0.42);
-    surfSrgb = mix(surfSrgb, caramelVeinSrgb, clamp(cremaChannel * 0.72, 0.0, 1.0));
+      // Layer B: soft feathered golden-caramel crema ribbon (no abrupt wall).
+      float veinShow = showBase * foldMask * crowdingFade * veinOrganic * edgeTaper;
+      float cremaChannel = fineBell * veinShow;
+      vec3 caramelVeinSrgb = mix(vec3(0.84, 0.61, 0.35), cremaSrgb * 1.08, 0.42);
+      surfSrgb = mix(surfSrgb, caramelVeinSrgb, clamp(cremaChannel * 0.72, 0.0, 1.0));
 
-    // Layer C: rich toasted-amber espresso depth ONLY along open-flank / fresh-press folds.
-    float deepMask = smoothstep(0.35, 0.90, entrained) * mix(0.22, 1.0, vein.w);
-    float cremaCore = pow(max(fineBell, 1e-5), 1.75) * veinShow * deepMask;
-    vec3 espressoFoldSrgb = mix(vec3(0.62, 0.36, 0.17), cremaSrgb * 0.84, 0.50);
-    surfSrgb = mix(surfSrgb, espressoFoldSrgb, clamp(cremaCore * 0.58, 0.0, 1.0));
+      // Layer C: rich toasted-amber espresso depth ONLY along open-flank / fresh-press folds.
+      float deepMask = smoothstep(0.35, 0.90, entrained) * mix(0.22, 1.0, vein.w);
+      float cremaCore = pow(max(fineBell, 1e-5), 1.75) * veinShow * deepMask;
+      vec3 espressoFoldSrgb = mix(vec3(0.62, 0.36, 0.17), cremaSrgb * 0.84, 0.50);
+      surfSrgb = mix(surfSrgb, espressoFoldSrgb, clamp(cremaCore * 0.58, 0.0, 1.0));
+    }
   }
 
   // 4. Capillary-diffused cocoa / toothpick ink.
@@ -469,9 +494,8 @@ void main() {
 
   // 5. Analytical 3D normal map from liquid/foam heightfield.
   float eps = 1.0 / max(u_foamSize, 64.0);
-  float dhdx = (surfaceHeight(v_uv + vec2(eps, 0.0)) - surfaceHeight(v_uv - vec2(eps, 0.0))) / (2.0 * eps);
-  float dhdy = (surfaceHeight(v_uv + vec2(0.0, eps)) - surfaceHeight(v_uv - vec2(0.0, eps))) / (2.0 * eps);
-  vec3 N = normalize(vec3(-dhdx, -dhdy, 1.0));
+  vec2 gradH = surfaceGradient(v_uv, p, r, m, eps);
+  vec3 N = normalize(vec3(-gradH.x, -gradH.y, 1.0));
   vec3 V = normalize(vec3(-p.x * 0.34, -p.y * 0.34, 1.0));
   float nDotV = max(dot(N, V), 1e-4);
 

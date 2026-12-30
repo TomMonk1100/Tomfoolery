@@ -27,7 +27,7 @@ export function arcAt(t: number, to: Pick<Spot, 'x' | 'y'>, w: number, h: number
   return { x: bend(w * 0.04, w * 0.1, to.x), y: bend(h * 0.82, to.y - h * 0.08, to.y) };
 }
 
-export function mountSunset(root: HTMLElement, signal: AbortSignal): void {
+export function mountSunset(root: HTMLElement, signal: AbortSignal, onSky?: () => void): void {
   const stage = root.querySelector<HTMLElement>('[data-sunset-stage]')!;
   const burst = stage.querySelector<HTMLElement>('[data-sunset-burst]')!;
   const motes = [...burst.querySelectorAll<HTMLElement>('i')];
@@ -63,7 +63,11 @@ export function mountSunset(root: HTMLElement, signal: AbortSignal): void {
       });
       // The burst covers everything. Once it is the size of the sun, the one in the sky takes over.
       const over = p < CUES.gather[1];
-      stage.dataset.at = over ? 'burst' : 'sky';
+      const nextAt = over ? 'burst' : 'sky';
+      if (stage.dataset.at !== nextAt) {
+        stage.dataset.at = nextAt;
+        if (nextAt === 'sky') onSky?.();
+      }
       burst.style.clipPath = `circle(${r.toFixed(1)}px at ${x.toFixed(1)}px ${y.toFixed(1)}px)`;
     },
     clear() { for (const el of [stage, burst]) el.removeAttribute('style'); for (const mote of motes) mote.removeAttribute('style'); delete stage.dataset.at; },

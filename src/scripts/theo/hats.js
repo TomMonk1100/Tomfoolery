@@ -16,6 +16,7 @@ function dots(base, spots, draw) { const [c, x] = canvas(512, 256); x.fillStyle 
 export function makeHats(cat, room, sound, vinyl) {
   const holder = new T.Group(), made = {}, shiny = []; cat.bones.head.add(holder); let on = null, size = 0, t = 0, whirl = 0.6;
   const gloss = (color, o = {}) => { const m = new T.MeshPhysicalMaterial({ color, roughness: 0.35, clearcoat: 0.6, envMap: vinyl.env, envMapIntensity: 0.6, side: T.DoubleSide, ...o }); shiny.push(m); return m; }, cloth = (color, map) => { const m = room.mat(color, map); m.side = T.DoubleSide; return m; };
+  vinyl.onEnv?.((e) => { for (const m of shiny) { m.envMap = e; m.needsUpdate = true; } });
   const add = (g, geo, m, x = 0, y = 0, z = 0, o = {}) => { const k = new T.Mesh(geo, m); k.position.set(x, y, z); if (o.r) k.rotation.set(...o.r); if (o.s) k.scale.set(...o.s); k.castShadow = o.cast ?? true; k.receiveShadow = true; g.add(k); return k; };
 
   /** Zero is the top of his head, between the ears. */
@@ -116,7 +117,7 @@ export function makeHats(cat, room, sound, vinyl) {
   };
   function build(id) { if (made[id]) return made[id]; const g = new T.Group(); MAKE[id](g); g.position.set(0, id === 'moon' || id === 'star' ? 0.3 : 0.292, id === 'moon' || id === 'star' ? 0 : 0.015); g.visible = false; holder.add(g); return (made[id] = g); }
   const showOutfit = (g, v) => { g.visible = v; if (g.extras) for (const e of g.extras) e.visible = v; };
-  const tmpA = V(), tmpB = V();
+  const tmpA = V(), tmpB = V(), tmpC = V(), LYING = new Set(['flop', 'belly', 'grab', 'sleep']);
 
   // ---- Pom: round, fond of him, nobody else's idea
   let pom = null; const at = V(0.6, 0, 2), vel = V();
@@ -142,7 +143,7 @@ export function makeHats(cat, room, sound, vinyl) {
         if (g.blades) g.blades.rotation.y += dt * (whirl * 6 + cat.speed * 9);
         if (g.lamp) g.lamp.material.color.setHex(Math.sin(t * 4) > 0.4 ? 0xff7a55 : 0x7a3a30);
         if (g.pioneer) {
-          const P = g.pioneer, lying = ['flop', 'belly', 'grab', 'sleep'].includes(cat.pose);
+          const P = g.pioneer, lying = LYING.has(cat.pose);
           const sway = Math.sin(t * (3.2 + cat.speed * 5.5)) * (0.04 + cat.speed * 0.14);
           P.bladePivot.rotation.z = sway;
           P.bladePivot.rotation.x = -0.34 - cat.speed * 0.08 + Math.cos(t * 2.4) * 0.02;
@@ -165,7 +166,7 @@ export function makeHats(cat, room, sound, vinyl) {
             st.position.copy(tmpA);
             const len = tmpA.distanceTo(tmpB);
             st.scale.set(1, 1, Math.max(0.01, len));
-            st.lookAt(tmpB.clone().applyMatrix4(cat.root.matrixWorld));
+            st.lookAt(tmpC.copy(tmpB).applyMatrix4(cat.root.matrixWorld));
           }
         }
       }
@@ -173,7 +174,7 @@ export function makeHats(cat, room, sound, vinyl) {
       if (pom) {
         pom.visible = pom.spot.visible = on === 'trainer'; if (!pom.visible) return; const side = cat.pos.x > 1.2 ? -1 : 1;
         // He keeps beside Theo, a hop at a time.
-        const gx = clamp(cat.pos.x + side * 0.85, -1.95, 2.0), gz = clamp(cat.pos.z + 0.35, 0.05, 2.9), dx = gx - at.x, dz = gz - at.z, d = Math.hypot(dx, dz), moving = !me.pom.busy && d > 0.3; vel.lerp(V(moving ? dx / d : 0, 0, moving ? dz / d : 0).multiplyScalar(Math.min(1.5, d * 1.6)), ease(6, dt)); if (!me.pom.busy) at.addScaledVector(vel, dt);
+        const gx = clamp(cat.pos.x + side * 0.85, -1.95, 2.0), gz = clamp(cat.pos.z + 0.35, 0.05, 2.9), dx = gx - at.x, dz = gz - at.z, d = Math.hypot(dx, dz), moving = !me.pom.busy && d > 0.3; vel.lerp(tmpC.set(moving ? dx / d : 0, 0, moving ? dz / d : 0).multiplyScalar(Math.min(1.5, d * 1.6)), ease(6, dt)); if (!me.pom.busy) at.addScaledVector(vel, dt);
         me.pom.hop = Math.max(0, me.pom.hop - dt * 1.7); const h = (moving ? Math.abs(Math.sin(t * 8)) * 0.13 : Math.abs(Math.sin(t * 2.2)) * 0.012) + Math.sin(me.pom.hop * Math.PI) * 0.5; pom.position.set(at.x, 0.05 + h, at.z); pom.spot.position.set(at.x, 0.052, at.z); pom.spot.material.opacity = 0.5 * clamp(1 - h * 1.5); const sq = 1 + Math.cos(t * (moving ? 16 : 4.4)) * 0.035; pom.body.scale.set(1 / sq, sq, 1 / sq); pom.rotation.y = lerp(pom.rotation.y, moving ? Math.atan2(vel.x, vel.z) : Math.atan2(cat.pos.x - at.x, 2.4) * 0.6, ease(6, dt));
       }
     },

@@ -44,10 +44,17 @@ const [newestProject] = projects.sort((a, b) => b.data.date.valueOf() - a.data.d
     const { signal } = page;
     mountScroll(home, signal);
     mountToys(home, signal);
-    mountFlock(home.querySelector<HTMLElement>('[data-hour="golden-hour"]')!, signal, () => true);
+    const sunset = home.querySelector<HTMLElement>('[data-sunset]')!;
+    const sunsetStage = sunset.querySelector<HTMLElement>('[data-sunset-stage]')!;
+    const wakeFlock = mountFlock(
+      home.querySelector<HTMLElement>('[data-hour="golden-hour"]')!,
+      signal,
+      () => sunsetStage.dataset.at === 'sky' && !document.documentElement.classList.contains('is-sky-expanded'),
+    );
+    window.addEventListener('tomfoolery:sky-expanded', wakeFlock, { signal });
     mountDay(home.querySelector<HTMLElement>('[data-day]')!, signal);
     mountDive(home.querySelector<HTMLElement>('[data-dive]')!, signal);
-    mountSunset(home.querySelector<HTMLElement>('[data-sunset]')!, signal);
+    mountSunset(sunset, signal, wakeFlock);
     mountNight(home.querySelector<HTMLElement>('[data-night]')!, signal);
   });
 </script>

@@ -55,7 +55,9 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   let shownFade = '';
   let isLive: boolean | null = null;
   /** The controls are taking us to another place. */
-  let hop: { from: SceneViewId; since: number; swap: (() => void) | null } | null = null;
+  let hop: { from: SceneViewId; to: SceneViewId; since: number; swap: (() => void) | null } | null = null;
+  let needsMeasure = false;
+  let expandedSize: { w: number; h: number } | null = null;
 
   /* ---- Measuring --------------------------------------------------------- */
 
@@ -65,7 +67,10 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   const rectOf = (skyline: HTMLElement) => rects.get(skyline) ?? { x: 0, y: 0, w: 16, h: 9 };
 
   function measure() {
-    if (expanded() || !scene.clientHeight) return;
+    if (expanded() || !scene.clientHeight) {
+      if (expanded()) needsMeasure = true;
+      return;
+    }
     const dive = day.closest('.dive');
     dive?.classList.add('is-measuring');
     const box = scene.getBoundingClientRect();
@@ -185,7 +190,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
 
   /** The camera swings up, over and down to the place the controls asked for. */
   function swing(nowMs: number): DayPose {
-    const { from, since } = hop!;
+    const { from, to, since } = hop!;
     const t = clamp01((nowMs - since) / HOP_MS);
     const over = t >= 0.5;
     if (over && hop!.swap) {
@@ -199,7 +204,8 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     const { utcMs, weather } = engine!.showing;
     const lift = arrived ? smoothstep(0, 1, 2 - 2 * t) : smoothstep(0, 1, Math.min(1, 2 * t));
     const drop = lift * DROP * height;
-    const yaw = WINDOW_CENTERS[from];
+    const fromYaw = WINDOW_CENTERS[from];
+    const toYaw = WINDOW_CENTERS[to];
     if (t >= 1) hop = null;
     else keepGoing();
     follow(utcMs, id);
@@ -211,7 +217,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
       utcMs,
       weather,
       lookUp: lift,
-      yawDeg: wrap360(yaw + wrap180(WINDOW_CENTERS[view()] - yaw) * (arrived ? smoothstep(0, 1, t) : 0)),
+      yawDeg: wrap360(fromYaw + wrap180(toYaw - fromYaw) * smoothstep(0, 1, t)),
       frame: rectOf(skylineOf(id)),
       drop,
       cloudShift: 0,
@@ -257,11 +263,17 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
       lower(painting.y - rectOf(skylineOf(id)).y, 0);
       setFade(painting.opacity);
     },
-    change(swap) {
+    change(swap, to) {
       if (expanded()) { queueMicrotask(swap); return; }
       hop?.swap?.();
-      hop = { from: view(), since: performance.now(), swap };
+      hop = { from: view(), to, since: performance.now(), swap };
       keepGoing();
+    },
+    cancel() {
+      if (!hop) return;
+      hop = null;
+      lower(0, 0);
+      setFade(1);
     },
   };
 

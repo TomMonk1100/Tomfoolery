@@ -43,6 +43,8 @@
 [data-palette=dark] .height-sources { filter: none; }
 [data-palette=dark] [data-who=tom] img, [data-palette=dark] .height-still div:first-child img { filter: brightness(2.05) saturate(.74); }
 [data-palette=dark] [data-who=you] img, [data-palette=dark] .height-still div:last-child img { filter: brightness(1.6) saturate(.82); }
+[data-who^="friend-"] img { filter: hue-rotate(var(--hue)); }
+[data-palette=dark] [data-who^="friend-"] img { filter: hue-rotate(var(--hue)) brightness(1.6) saturate(.82); }
 .height-sheet, .height-friend {
   background: var(--paper);
   color: var(--ink);

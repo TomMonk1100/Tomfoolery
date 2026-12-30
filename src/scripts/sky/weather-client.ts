@@ -158,11 +158,19 @@ function writeCache(snap: BreckenridgeWeatherSnapshot): void {
 
 export class BreckenridgeWeatherClient {
   private inFlight: Promise<WeatherClientResult> | null = null;
+  private activeController: AbortController | null = null;
   private cached: BreckenridgeWeatherSnapshot | null = null;
   private consecutiveErrors = 0;
   private nextAllowedFetchMs = 0;
   private timerId: ReturnType<typeof setInterval> | null = null;
+  private listeningOnline = false;
   private disposed = false;
+
+  private readonly handleOnline = (): void => {
+    this.consecutiveErrors = 0;
+    this.nextAllowedFetchMs = 0;
+    if (!this.disposed) void this.fetchNow(false);
+  };
 
   constructor(private readonly onUpdate: (res: WeatherClientResult) => void) {
     this.cached = readCache();
@@ -183,6 +191,10 @@ export class BreckenridgeWeatherClient {
         isStaleOrOffline: offline || ageMs >= REFRESH_MS,
         errorMessage: null,
       });
+    }
+    if (!this.listeningOnline && typeof window !== 'undefined') {
+      this.listeningOnline = true;
+      window.addEventListener('online', this.handleOnline);
     }
     void this.fetchNow(false);
     if (this.timerId === null) {
@@ -215,6 +227,7 @@ export class BreckenridgeWeatherClient {
     }
 
     const controller = new AbortController();
+    this.activeController = controller;
     const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
     this.inFlight = fetch(buildOpenMeteoUrl(), {
       signal: controller.signal,
@@ -234,6 +247,9 @@ export class BreckenridgeWeatherClient {
         return res;
       })
       .catch((err) => {
+        if (this.disposed) {
+          return { snapshot: this.cached, isStaleOrOffline: true, errorMessage: null };
+        }
         this.consecutiveErrors = Math.min(6, this.consecutiveErrors + 1);
         const backoffMs = Math.min(30 * 60_000, 30_000 * 2 ** (this.consecutiveErrors - 1));
         this.nextAllowedFetchMs = Date.now() + backoffMs;
@@ -242,11 +258,12 @@ export class BreckenridgeWeatherClient {
           isStaleOrOffline: true,
           errorMessage: err instanceof Error ? err.message : 'Weather unavailable',
         };
-        if (!this.disposed) this.onUpdate(res);
+        this.onUpdate(res);
         return res;
       })
       .finally(() => {
         clearTimeout(timeout);
+        if (this.activeController === controller) this.activeController = null;
         this.inFlight = null;
       });
 
@@ -255,6 +272,12 @@ export class BreckenridgeWeatherClient {
 
   dispose(): void {
     this.disposed = true;
+    this.activeController?.abort();
+    this.activeController = null;
+    if (this.listeningOnline && typeof window !== 'undefined') {
+      window.removeEventListener('online', this.handleOnline);
+      this.listeningOnline = false;
+    }
     if (this.timerId !== null) {
       clearInterval(this.timerId);
       this.timerId = null;

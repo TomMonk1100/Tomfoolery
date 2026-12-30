@@ -171,4 +171,80 @@ describe('Foley 2.0 Engine', () => {
     playSwirlTone(1.2);
     expect(createBufSpy.mock.calls.length).toBe(4);
   });
+
+  it('gates playback when AudioContext is suspended and resumes safely on enable/suspend on disable', async () => {
+    const createOsc = vi.fn();
+    const createBuf = vi.fn();
+    const suspend = vi.fn(() => Promise.resolve());
+    const resumeResolvers: Array<() => void> = [];
+    const instances: SuspendedAudioContext[] = [];
+
+    class SuspendedAudioContext extends MockAudioContext {
+      state = 'suspended';
+      suspend = suspend;
+      constructor() {
+        super();
+        instances.push(this);
+      }
+      override createOscillator() {
+        createOsc();
+        return super.createOscillator();
+      }
+      override createBufferSource() {
+        createBuf();
+        return super.createBufferSource();
+      }
+      override resume() {
+        return new Promise<void>((resolve) => {
+          resumeResolvers.push(() => {
+            this.state = 'running';
+            resolve();
+          });
+        });
+      }
+    }
+
+    vi.stubGlobal('window', { AudioContext: SuspendedAudioContext });
+
+    let perfNow = 2000;
+    vi.stubGlobal('performance', { now: () => perfNow });
+
+    setFoleyEnabled(true);
+    expect(instances).toHaveLength(1);
+    // Chime must not queue nodes while suspended.
+    expect(createOsc).not.toHaveBeenCalled();
+
+    playPaperFlick(1);
+    playDialTick(1);
+    playSwirlTone(1);
+    expect(createOsc).not.toHaveBeenCalled();
+    expect(createBuf).not.toHaveBeenCalled();
+
+    // Once resumed to running, opt-in chime plays.
+    resumeResolvers.splice(0).forEach((fn) => fn());
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(createOsc).toHaveBeenCalledTimes(2);
+
+    // Subsequent calls now play normally.
+    perfNow += 200;
+    playPaperFlick(1);
+    expect(createBuf).toHaveBeenCalledTimes(1);
+
+    // Disabling calls suspend() when supported.
+    setFoleyEnabled(false);
+    expect(suspend).toHaveBeenCalledTimes(1);
+  });
+
+  it('caches foley enabled state in memory until __resetFoleyThrottlesForTest clears it', () => {
+    setFoleyEnabled(true);
+    expect(isFoleyEnabled()).toBe(true);
+
+    // External storage mutation without storage event stays cached until reset.
+    localStorageMock[FOLEY_STORAGE_KEY] = 'off';
+    expect(isFoleyEnabled()).toBe(true);
+
+    __resetFoleyThrottlesForTest();
+    expect(isFoleyEnabled()).toBe(false);
+  });
 });

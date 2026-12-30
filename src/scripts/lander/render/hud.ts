@@ -49,11 +49,21 @@ function setText(el: HTMLElement | undefined | null, next: string): void {
   if (el.textContent !== next) el.textContent = next;
 }
 
-function setStyle<K extends keyof CSSStyleDeclaration>(
-  el: HTMLElement | undefined | null, prop: K, next: CSSStyleDeclaration[K]
+const styleCache = new WeakMap<HTMLElement, Record<string, string>>();
+
+function setStyle(
+  el: HTMLElement | undefined | null, prop: 'color' | 'width', next: string
 ): void {
   if (!el) return;
-  if (el.style[prop] !== next) el.style[prop] = next;
+  let cached = styleCache.get(el);
+  if (!cached) {
+    cached = {};
+    styleCache.set(el, cached);
+  }
+  if (cached[prop] !== next) {
+    cached[prop] = next;
+    el.style[prop] = next;
+  }
 }
 
 export function updateHud(p: UpdateHudParams) {
@@ -62,16 +72,17 @@ export function updateHud(p: UpdateHudParams) {
   setText(hud.fuel, `${Math.round(ship.fuel)}`);
   setStyle(hud.fuel, 'color', ship.fuel < stats.maxFuel * 0.2 ? '#ff8657' : '');
   if (hud.fuelBar) {
-    setStyle(hud.fuelBar, 'width', `${Math.max(0, Math.min(100, (ship.fuel / stats.maxFuel) * 100))}%`);
+    const pct = stats.maxFuel > 0 ? Math.max(0, Math.min(100, (ship.fuel / stats.maxFuel) * 100)) : 0;
+    setStyle(hud.fuelBar, 'width', `${pct.toFixed(1)}%`);
   }
-  setText(hud.altitude, terrain ? `${Math.max(0, Math.round(terrainYAt(terrain.points, ship.x) - ship.y))}m` : '—');
+  const height = terrain ? terrainYAt(terrain.points, ship.x) - ship.y : 0;
+  setText(hud.altitude, terrain ? `${Math.max(0, Math.round(height))}m` : '—');
   const approach = terrain && assessApproach(ship, terrain, stats);
   const speed = approach?.landing.totalSpeed ?? Math.hypot(ship.vx, ship.vy);
   const limit = approach?.limit ?? stats.landingSpeedTol;
   setText(hud.limit, `<${Math.ceil(limit)}`);
   setText(hud.speed, `${Math.round(speed)} u/s`);
   setText(hud.drift, `${Math.round(Math.abs(approach?.relativeX ?? ship.vx))} u/s`);
-  const height = terrain ? terrainYAt(terrain.points, ship.x) - ship.y : 0;
   const away = approach ? Math.abs((approach.target.xStart + approach.target.xEnd) / 2 - ship.x) : 0;
   // Speed only turns amber or red with a pad close enough for it to matter.
   setStyle(hud.speed, 'color', height > 220 || away > 170 ? '' : speed < limit * 0.8 ? '#74efbf' : speed < limit ? '#ffca63' : '#ff8657');

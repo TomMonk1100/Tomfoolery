@@ -50,6 +50,7 @@ export function cardFace({ name, num, src, hiRes, lazy = true }: FaceOptions): H
     const img = document.createElement('img');
     img.alt = '';
     img.decoding = 'async';
+    img.dataset.managed = '';
     if (lazy) img.loading = 'lazy';
     // Unseen until it is in, then it fades up over the sleeve (CardFace.astro).
     img.className = 'is-wait';

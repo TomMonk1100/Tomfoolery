@@ -50,6 +50,7 @@ export function coat(ramp, shells) {
     uHair: { value: hair() }, uShells: { value: shells }, uTime: { value: 0 }, uPuff: { value: 1 },
     uTouch: { value: Array.from({ length: TOUCHES }, () => new T.Vector4(0, -9, 0, 0)) },
     uPush: { value: Array.from({ length: TOUCHES }, () => new T.Vector3()) },
+    uTouchOn: { value: 0 },
     uRim: { value: new T.Color(1, 0.8, 0.5) }, uSun: { value: new T.Vector3(0, 1, 0) }, uRimAmt: { value: 1 },
     /** How shut each eye is, his left first. */
     uShut: { value: new T.Vector2() },
@@ -61,12 +62,12 @@ export function coat(ramp, shells) {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute float aFur; attribute vec3 aComb; attribute float aTint; attribute vec2 aLid; uniform vec2 uShut;
-        uniform float uShells, uTime, uPuff; uniform vec4 uTouch[${TOUCHES}]; uniform vec3 uPush[${TOUCHES}];
+        uniform float uShells, uTime, uPuff, uTouchOn; uniform vec4 uTouch[${TOUCHES}]; uniform vec3 uPush[${TOUCHES}];
         varying float vH, vTint, vFur; varying vec3 vB, vBN, vW, vT;`)
         .replace('#include <skinning_vertex>', `#include <skinning_vertex>
         vB = position; vBN = normal; vTint = aTint;
         float shut = position.x > 0.0 ? uShut.x : uShut.y, lid = aLid.x * smoothstep(0.85, 1.15, shut * 1.5 + aLid.y * 0.5 + 0.15), long_ = max(aFur, lid * 0.03); vFur = long_;
-        vT = normalize((bindMatrixInverse * skinMatrix * bindMatrix * vec4(aComb + normal * 0.35, 0.0)).xyz); vT = normalize(mat3(modelMatrix) * vT);
+        ${shell ? '' : 'vT = normalize((bindMatrixInverse * skinMatrix * bindMatrix * vec4(aComb + normal * 0.35, 0.0)).xyz); vT = normalize(mat3(modelMatrix) * vT);'}
         ${shell ? `vH = (float(gl_InstanceID) + 1.0) / uShells;` : 'vH = 0.0;'}
         ${shell ? `{
           vec3 n0 = normalize(objectNormal);
@@ -74,7 +75,12 @@ export function coat(ramp, shells) {
           vec3 w0 = (modelMatrix * vec4(transformed, 1.0)).xyz;
           vec3 bend = cb * 0.85 + vec3(0.0, -0.22, 0.0);
           float flat_ = 0.0;
-          for (int i = 0; i < ${TOUCHES}; i++) { vec3 d = w0 - uTouch[i].xyz; float f = uTouch[i].w * exp(-dot(d, d) * 55.0); bend += (transpose(mat3(modelMatrix)) * uPush[i]) * f * 2.6; flat_ += f; }
+          if (uTouchOn > 0.5) {
+            mat3 invM = transpose(mat3(modelMatrix));
+            for (int i = 0; i < ${TOUCHES}; i++) {
+              if (uTouch[i].w > 0.001) { vec3 d = w0 - uTouch[i].xyz; float f = uTouch[i].w * exp(-dot(d, d) * 55.0); bend += (invM * uPush[i]) * f * 2.6; flat_ += f; }
+            }
+          }
           bend += 0.05 * vec3(sin(uTime * 1.7 + w0.x * 9.0), 0.0, cos(uTime * 1.3 + w0.z * 8.0));
           // Real fur falls in locks, not one hair at a time.
           vec3 k = position * 34.0; bend += 0.3 * vec3(sin(k.y * 1.3 + sin(k.z)), sin(k.z * 1.1 + sin(k.x * 1.2)) * 0.6, sin(k.x * 1.2 + sin(k.y * 0.9)));

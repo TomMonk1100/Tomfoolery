@@ -34,14 +34,15 @@ function getContext(): AudioContext | null {
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!sharedCtx) {
+  if (!sharedCtx || sharedCtx.state === 'closed') {
+    sharedNoise = null;
     try {
       sharedCtx = new AudioCtx();
     } catch {
       return null;
     }
   }
-  if (sharedCtx.state === 'suspended') {
+  if (sharedCtx.state !== 'running') {
     sharedCtx.resume().catch(() => {});
   }
   return sharedCtx;
@@ -76,9 +77,36 @@ function getNoiseBuffer(ac: AudioContext): AudioBuffer {
 export function createPourAudio(): PourAudio {
   let graph: PourGraph | null = null;
   let disposed = false;
+  let active = false;
+  let teardownTimer = 0;
+
+  const teardownGraph = () => {
+    if (teardownTimer) {
+      window.clearTimeout(teardownTimer);
+      teardownTimer = 0;
+    }
+    if (!graph) return;
+    try {
+      graph.source.stop();
+    } catch {
+      // ignore if already stopped
+    }
+    graph.source.disconnect();
+    graph.lowFilter.disconnect();
+    graph.lowGain.disconnect();
+    graph.highFilter.disconnect();
+    graph.highGain.disconnect();
+    graph.masterGain.disconnect();
+    graph = null;
+  };
 
   const ensureGraph = (ac: AudioContext): PourGraph => {
+    if (teardownTimer) {
+      window.clearTimeout(teardownTimer);
+      teardownTimer = 0;
+    }
     if (graph && graph.ctx === ac) return graph;
+    if (graph) teardownGraph();
     const source = ac.createBufferSource();
     source.buffer = getNoiseBuffer(ac);
     source.loop = true;
@@ -112,14 +140,25 @@ export function createPourAudio(): PourAudio {
   };
 
   const stop = () => {
+    if (!active) return;
+    active = false;
     if (!graph) return;
     const now = graph.ctx.currentTime;
     graph.masterGain.gain.cancelScheduledValues(now);
     graph.masterGain.gain.setTargetAtTime(0, now, 0.045);
+    if (teardownTimer) window.clearTimeout(teardownTimer);
+    if (typeof window !== 'undefined') {
+      // Disconnect idle noise loop once exponential fade-out reaches silence.
+      teardownTimer = window.setTimeout(() => {
+        teardownTimer = 0;
+        if (!active) teardownGraph();
+      }, 280);
+    }
   };
 
   const update = (pouring: boolean, flow: number, height: number) => {
     if (disposed) return;
+    if (!pouring && !active) return;
     if (!isFoleyEnabled()) {
       stop();
       return;
@@ -132,6 +171,7 @@ export function createPourAudio(): PourAudio {
     const ac = getContext();
     if (!ac) return;
     const g = ensureGraph(ac);
+    active = true;
     const now = ac.currentTime;
 
     const f = clamp(Number.isFinite(flow) ? flow : 0.5, 0, 1);
@@ -207,20 +247,8 @@ export function createPourAudio(): PourAudio {
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    if (graph) {
-      try {
-        graph.source.stop();
-      } catch {
-        // ignore if already stopped
-      }
-      graph.source.disconnect();
-      graph.lowFilter.disconnect();
-      graph.lowGain.disconnect();
-      graph.highFilter.disconnect();
-      graph.highGain.disconnect();
-      graph.masterGain.disconnect();
-      graph = null;
-    }
+    active = false;
+    teardownGraph();
   };
 
   return { update, playSwirl, stop, dispose };

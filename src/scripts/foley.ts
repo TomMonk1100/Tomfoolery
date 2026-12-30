@@ -12,16 +12,20 @@ export const FOLEY_STORAGE_KEY = 'tomfoolery:foley';
 let ctx: AudioContext | null = null;
 let noiseBuffer: AudioBuffer | null = null;
 let listenersBound = false;
+let enabledCache: boolean | null = null;
 
 export function isFoleyEnabled(): boolean {
+  if (enabledCache !== null) return enabledCache;
   try {
-    return localStorage.getItem(FOLEY_STORAGE_KEY) === 'on';
+    enabledCache = localStorage.getItem(FOLEY_STORAGE_KEY) === 'on';
   } catch {
-    return false;
+    enabledCache = false;
   }
+  return enabledCache;
 }
 
 export function setFoleyEnabled(enabled: boolean): void {
+  enabledCache = enabled;
   try {
     localStorage.setItem(FOLEY_STORAGE_KEY, enabled ? 'on' : 'off');
   } catch {
@@ -29,12 +33,19 @@ export function setFoleyEnabled(enabled: boolean): void {
   }
   syncToggleButtons(enabled);
   if (enabled) {
-    ensureContext();
-    playChime();
+    const ac = getOrCreateContext();
+    if (ac) {
+      if (ac.state === 'running') playChime();
+      else ac.resume().then(() => {
+        if (isFoleyEnabled() && ac.state === 'running') playChime();
+      }).catch(() => {});
+    }
+  } else {
+    ctx?.suspend?.()?.catch(() => {});
   }
 }
 
-function ensureContext(): AudioContext | null {
+function getOrCreateContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
@@ -45,10 +56,17 @@ function ensureContext(): AudioContext | null {
       return null;
     }
   }
-  if (ctx.state !== 'running') {
-    ctx.resume().catch(() => {});
-  }
   return ctx;
+}
+
+function ensureContext(): AudioContext | null {
+  const ac = getOrCreateContext();
+  if (!ac) return null;
+  if (ac.state !== 'running') {
+    ac.resume().catch(() => {});
+    return null;
+  }
+  return ac;
 }
 
 function getNoiseBuffer(ac: AudioContext): AudioBuffer {
@@ -174,6 +192,9 @@ export function __resetFoleyThrottlesForTest(): void {
   lastPaperFlickTime = 0;
   lastDialTickTime = 0;
   lastSwirlToneTime = 0;
+  enabledCache = null;
+  ctx = null;
+  noiseBuffer = null;
 }
 
 export function playPaperFlick(velocity = 1): void {
@@ -300,12 +321,14 @@ export function initFoley(): void {
   document.addEventListener('click', (e) => {
     if (!isFoleyEnabled() || !(e.target instanceof Element)) return;
     if (e.target.closest('[data-latte-pour]')) playPour();
-    else if (e.target.closest('[data-colophon-egg], [data-moon-trigger]')) playChime();
+    else if (e.target.closest('[data-colophon-egg]')) playChime();
     else if (e.target.closest('[data-sky-toggle], [data-cmd-open]')) playClick();
   });
 
-  document.addEventListener('pointerenter', (e) => {
-    if (!isFoleyEnabled() || !(e.target instanceof Element)) return;
-    if (e.target.matches('[data-binder-card]')) playCardRustle();
-  }, true);
+  window.addEventListener?.('storage', (e) => {
+    if (e.key === FOLEY_STORAGE_KEY || e.key === null) {
+      enabledCache = e.newValue === 'on';
+      syncToggleButtons(enabledCache);
+    }
+  });
 }

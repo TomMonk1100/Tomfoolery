@@ -870,7 +870,10 @@ export class LivingBreckenridgeLayer {
     // 10. Single quiet shooting star (*Make a wish* on open dark-sky tap!)
     if (state.meteor) {
       const m = state.meteor;
-      const p = (state.nowMs - m.startedAtMs) / m.durationMs;
+      const rawP = (state.nowMs - m.startedAtMs) / m.durationMs;
+      const p = state.prefersReducedMotion
+        ? (rawP >= 0 && rawP <= 1 ? 0.55 : -1)
+        : rawP;
       if (p >= 0 && p <= 1) {
         const curAz = m.startAz + (m.endAz - m.startAz) * p;
         const curAlt = m.startAlt + (m.endAlt - m.startAlt) * p;

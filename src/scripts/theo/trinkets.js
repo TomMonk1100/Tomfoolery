@@ -24,7 +24,8 @@ const SPOTS = {
 const PILE = [...[0, 1, 2, 3, 4].map((i) => [0.2 + i * 0.178, 0, i % 2 ? 0.44 : 0.46]), ...[0, 1, 2, 3].map((i) => [0.29 + i * 0.178, 1, i % 2 ? 0.46 : 0.45]), ...[0, 1, 2, 3].map((i) => [0.28 + i * 0.182, 0, i % 2 ? 0.67 : 0.65]), ...[0, 1, 2].map((i) => [0.37 + i * 0.18, 1, i % 2 ? 0.65 : 0.66]), ...[0, 1].map((i) => [0.44 + i * 0.19, 2, 0.45])];
 
 export function makeTrinkets(room, sound, vinyl) {
-  const g = room.group, loader = new T.ImageLoader(), clear = new T.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.32, roughness: 0.06, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.9, depthWrite: false });
+  const g = room.group, loader = new T.ImageLoader(), clear = new T.MeshPhysicalMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.32, roughness: 0.06, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.9, depthWrite: false }), envMats = [clear];
+  vinyl.onEnv?.((e) => { for (const m of envMats) { m.envMap = e; m.needsUpdate = true; } });
   let open = []; try { const parsed = JSON.parse(localStorage.getItem('theo-shelf')); if (Array.isArray(parsed)) open = parsed.filter((x) => typeof x === 'string'); } catch { /* nothing opened yet */ }
   const sealed = (f) => f.boxed && !open.includes(f.id);
   const save = () => { try { localStorage.setItem('theo-shelf', JSON.stringify(open)); } catch { /* private window */ } };
@@ -37,6 +38,7 @@ export function makeTrinkets(room, sound, vinyl) {
       for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; y.drawImage(img, pad + Math.cos(a) * 17, pad + Math.sin(a) * 17, w, h); } y.drawImage(img, pad, pad, w, h); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#fff'; y.fillRect(0, 0, art.width, art.height);
       const tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; }, high = 0.93, wide = (high * art.width) / art.height, geo = new T.PlaneGeometry(wide, high), sheet = tex(cut), print = tex(art); f.w = wide;
       const glassy = new T.MeshPhysicalMaterial({ map: sheet, alphaTest: 0.5, transparent: true, opacity: 0.62, roughness: 0.05, clearcoat: 1, envMap: vinyl.env, envMapIntensity: 0.8, side: T.DoubleSide, color: 0xe4f3f8 }), edge = new T.MeshBasicMaterial({ map: sheet, alphaTest: 0.5, transparent: true, opacity: 0.2, color: 0xbfe3ee, side: T.DoubleSide, depthWrite: false });
+      envMats.push(glassy);
       for (let i = 1; i < 6; i++) room.add(geo, edge, 0, 0.5, -0.02 + i * 0.0066, { to: body, cast: false, take: false }); room.add(geo, glassy, 0, 0.5, -0.021, { to: body, cast: false });
       room.add(geo, room.mat(0xffffff, print, { side: T.DoubleSide, alphaTest: 0.4, emissive: 0xffffff, emissiveMap: print, emissiveIntensity: 0.1 }), 0, 0.5, 0.0195, { to: body });
     });
@@ -49,8 +51,8 @@ export function makeTrinkets(room, sound, vinyl) {
   }
   /** The one that stands on the shelf. Whoever is still in a box is fetched while it is being opened. */
   function plain(f) {
-    const { o, body } = f; if (f.asked) return; f.asked = true;
-    vinyl.load(f.id, 'lo').then((m) => { f.lo = m; body.add(m); const b = new T.Box3().setFromObject(m, true), k = o.scale.x * f.tall; f.h = (b.max.y - b.min.y) / k; f.w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / k; f.h = Math.min(1.12, f.h); }).catch(() => { f.asked = false; /* one fewer figure */ });
+    const { body } = f; if (f.asked) return; f.asked = true;
+    vinyl.load(f.id, 'lo').then((m) => { const b = new T.Box3().setFromObject(m, true); f.h = Math.min(1.12, b.max.y - b.min.y); f.w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z); f.lo = m; body.add(m); }).catch(() => { f.asked = false; /* one fewer figure */ });
   }
   /** The detailed one comes out when you pick it up. */
   function closer(f) { if (f.drawing || f.near) return; f.near = 'coming'; vinyl.load(f.id, 'hi').then((m) => { f.near = m; f.body.add(m); m.visible = false; }).catch(() => { f.near = null; }); }
@@ -64,7 +66,7 @@ export function makeTrinkets(room, sound, vinyl) {
   const left = () => figs.filter((f) => f.state === 'boxed'), pile = [];
   /** Take one from the bottom and the ones on top come down. */
   function stack(now) { pile.filter((b) => !b.gone).forEach((b, i) => { const [x, y, z] = PILE[i]; b.at.set(x, PAD + y * (BOX.h + 0.004), back + z); if (now) b.o.position.copy(b.at); }); }
-  makeCartons(room, vinyl.env).then((carton) => {
+  makeCartons(room, vinyl.env, vinyl.onEnv).then((carton) => {
     const l = left(), order = ['light', 'band', 'tiny', 'odds', 'light', 'off', 'tiny', 'light', 'off', 'tiny', 'light', 'off', 'band', 'tiny', 'odds', 'light', 'tiny', 'off']; for (const s of order) { if (pile.filter((b) => b.series === s).length >= l.filter((f) => f.series === s).length) continue; const c = carton(s), i = pile.length; c.o.rotation.y = Math.sin(i * 2.7) * 0.14 - 0.06; g.add(c.o); pile.push({ ...c, series: s, at: V(), yaw: c.o.rotation.y, v: 0 }); } stack(true);
   }).catch(() => { /* no boxes, then */ });
 
@@ -123,10 +125,10 @@ export function makeTrinkets(room, sound, vinyl) {
       if (k > 2.2) {
         if (!O.popped) { O.popped = true; sound.play(f.secret ? 'secret' : 'pop'); burst(r.at); f.o.visible = true; turn = -2.4; tilt = 0; spin = 5; idle = 0; me.onOpen?.(f, O.left); }
         const p = clamp((k - 2.2) / 0.75), s = size(r, f); b.o.position.addScaledVector(hand.set(0, -1, 0).applyQuaternion(cam.quaternion), r.size * 1.5 * p * p); b.o.scale.setScalar(big * (1 - p * 0.35));
-        f.o.scale.setScalar(s * Math.max(0.001, 1 - 2 ** (-8 * p) * Math.cos(p * 9))); pose(f, r, cam); if (p >= 1) finish();
+        f.o.scale.setScalar(s * Math.max(0.001, 1 - 2 ** (-8 * p) * Math.cos(p * 9))); pose(f, r, cam, dt); if (p >= 1) finish();
       }
     }
-    if (held) { const f = held, r = reach(cam); f.k = Math.min(1, (f.k ?? 1) + dt * 2.6); const k = 1 - (1 - f.k) ** 3; pose(f, r, cam); if (k < 1) { const to = f.o.position.clone(), qq = f.o.quaternion.clone(); f.o.position.lerpVectors(f.from, to, k); f.o.quaternion.slerpQuaternions(f.fromQ, qq, k); } f.o.scale.setScalar(lerp(1, size(r, f), k)); }
+    if (held) { const f = held, r = reach(cam); f.k = Math.min(1, (f.k ?? 1) + dt * 2.6); const k = 1 - (1 - f.k) ** 3; pose(f, r, cam, dt); if (k < 1) { const to = f.o.position.clone(), qq = f.o.quaternion.clone(); f.o.position.lerpVectors(f.from, to, k); f.o.quaternion.slerpQuaternions(f.fromQ, qq, k); } f.o.scale.setScalar(lerp(1, size(r, f), k)); }
     for (const f of figs) {
       if (f.thread) { f.thread.visible = f.state === 'home'; if (f.state === 'home') f.o.rotation.y = f.home[3] + Math.sin(t * 0.5) * 0.3; }
       if (f.state === 'going') { f.k = Math.min(1, f.k + dt * 2.4); const k = f.k * f.k * (3 - 2 * f.k); f.o.position.lerpVectors(f.from, hand.set(...f.home), k); f.o.position.y += Math.sin(k * Math.PI) * 0.12; f.o.quaternion.slerpQuaternions(f.fromQ, q.setFromEuler(e.set(0, f.home[3], 0)), k); f.o.scale.setScalar(lerp(f.fromS, 1, k)); if (f.k >= 1) { settle(f); f.hop = 1; sound.play('clack', 0.5); } }
@@ -139,6 +141,6 @@ export function makeTrinkets(room, sound, vinyl) {
     if (bits.visible) { let any = false; bit.forEach((b, i) => { b.life -= dt; b.v.y -= 2.4 * dt; b.v.multiplyScalar(Math.exp(-dt * 1.3)); b.p.addScaledVector(b.v, dt); const s = clamp(b.life * 2); any ||= s > 0; m4.compose(b.p, q.setFromEuler(e.set(b.r.x + t * 5, b.r.y + t * 3, b.r.z)), one.set(s, s, s)); bits.setMatrixAt(i, m4); }); bits.instanceMatrix.needsUpdate = true; bits.visible = any; }
   }
   /** Turning slowly in front of the camera until you turn it yourself. */
-  function pose(f, r, cam) { spin = idle > 1.2 ? lerp(spin, 0.5, 0.05) : spin * 0.94; turn += spin * 0.016; f.o.position.copy(r.at); face.copy(cam.quaternion); off.setFromEuler(e.set(tilt + 0.1, turn, 0, 'XYZ')); f.o.quaternion.copy(face).multiply(off); f.o.position.add(hand.set(0, -f.h * f.tall * f.o.scale.x * 0.5, 0).applyQuaternion(f.o.quaternion)); }
+  function pose(f, r, cam, dt) { spin = idle > 1.2 ? lerp(spin, 0.5, ease(3.1, dt)) : spin * Math.exp(-3.7 * dt); turn += spin * dt; f.o.position.copy(r.at); face.copy(cam.quaternion); off.setFromEuler(e.set(tilt + 0.1, turn, 0, 'XYZ')); f.o.quaternion.copy(face).multiply(off); f.o.position.add(hand.set(0, -f.h * f.tall * f.o.scale.x * 0.5, 0).applyQuaternion(f.o.quaternion)); }
   return me;
 }

@@ -30,6 +30,14 @@ const TOM_SAYS = (you: number, beside: readonly unknown[]) => [
   you < TOM - 1 ? `From up here I can see the top of your head.` : 'Finally, somebody I don’t have to look down at.',
 ];
 
+/** Allows half a display unit of metric rounding and clamps back into [low, high]. */
+export function clampInput(inches: number | null, unit: Lineup['unit'], low: number, high: number): number | null {
+  if (inches === null) return null;
+  const pad = unit === 'cm' ? (low < 12 ? 0.05 : 0.5) / CM : 0;
+  if (inches < low - pad || inches > high + pad) return null;
+  return Math.min(high, Math.max(low, inches));
+}
+
 export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   const find = <T extends HTMLElement>(name: string) => root.querySelector<T>(`[data-${name}]`)!;
   const theme = find('palette-toggle');
@@ -60,6 +68,11 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   const state: Lineup = { you: 66, unit: usesFeet() ? 'ft' : 'cm', things: [], friends: [], ...fromHash(location.hash, MOST) };
   /** The order things arrived in, so the one that has stood longest makes room. */
   let queue: (string | Friend)[] = [...state.things, ...state.friends];
+  const extrasEl = find('extras');
+  const stacksEl = find('stacks');
+  const clearButton = find('clear');
+  const unitButtons = [...root.querySelectorAll<HTMLElement>('[data-unit]')];
+  const catalogLabels = [...root.querySelectorAll<HTMLElement>('[data-inches]')];
   const nodes = new Map<string, HTMLElement>();
   const targets = [...root.querySelectorAll<HTMLButtonElement>('[data-target]')];
   const stacks = STACKS.map(item => ({
@@ -77,6 +90,11 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   let told = '';
   /** Pixels to an inch, as last drawn. */
   let scaled = 1;
+  let plotW = 0;
+  let plotH = 0;
+  let rulerTop = NaN;
+  let rulerScale = NaN;
+  let rulerUnit: Lineup['unit'] | '' = '';
   let hush = 0;
   let saying = 0;
   let speaking = 0;
@@ -136,7 +154,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
       img.addEventListener('pointerdown', startDrag);
       img.addEventListener('click', () => { if (!dragged) act(); });
     }
-    if (who.key.startsWith('friend-')) img.style.filter = 'hue-rotate(' + (85 + (Number(who.key.slice(7)) % MOST) * 68) + 'deg)';
+    if (who.key.startsWith('friend-')) node.style.setProperty('--hue', (85 + (Number(who.key.slice(7)) % MOST) * 68) + 'deg');
     crowd.append(node);
     return node;
   }
@@ -160,8 +178,8 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   }
 
   function draw(): void {
-    const width = lineup.clientWidth;
-    const height = lineup.clientHeight;
+    const width = plotW || (plotW = lineup.clientWidth);
+    const height = plotH || (plotH = lineup.clientHeight);
     if (!width || !height) return;
     const people = everybody();
     const gap = width < 540 ? 5 : 16;
@@ -205,6 +223,10 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   }
 
   function drawRuler(top: number, scale: number) {
+    if (top === rulerTop && scale === rulerScale && state.unit === rulerUnit) return;
+    rulerTop = top;
+    rulerScale = scale;
+    rulerUnit = state.unit;
     const rows = [0, ...ticks(top, state.unit)];
     const unit = top * CM >= 1000 ? 'm' : 'cm';
     ruler.dataset.metric = unit;
@@ -212,7 +234,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
       const mark = document.createElement('i');
       mark.style.bottom = inches * scale + 'px';
       const cm = inches * CM;
-      mark.dataset.left = String(unit === 'm' ? Math.round(cm) / 100 : Math.round(cm * 10) / 10);
+      mark.dataset.left = String(unit === 'm' ? Math.round(cm / 10) / 10 : cm < 30 ? Math.round(cm * 10) / 10 : Math.round(cm));
       mark.dataset.right = state.unit === 'cm' ? String(Math.round(inches / 12 * 10) / 10) + '′' : say(inches, 'ft', true);
       return mark;
     }));
@@ -255,7 +277,7 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     }, { once: true });
   }
 
-  function tell(): void {
+  function tell(full = true): void {
     field.value = say(state.you, state.unit);
     slider.value = String(state.you);
     slider.setAttribute('aria-valuetext', say(state.you, state.unit));
@@ -278,56 +300,62 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     }
     matched = same;
     lineup.classList.toggle('ht-match', same);
-    find('extras').hidden = !queue.length;
-    const selected = stacks.find(item => item.id === latest);
-    stack.hidden = !selected;
-    stack.textContent = state.stacks?.includes(latest) ? 'Show one' : 'Stack ' + (selected?.many ?? '');
-    find('stacks').hidden = !state.stacks?.length;
-    for (const button of targets) {
-      button.setAttribute('aria-pressed', String(button.dataset.target === (state.target ?? 'tom')));
-    }
     const counts: string[] = [];
     for (const { id, tall, many, row, button, yours } of stacks) {
       const active = !!state.stacks?.includes(id);
-      button.setAttribute('aria-pressed', String(active));
-      row.hidden = !active;
+      if (full) {
+        button.setAttribute('aria-pressed', String(active));
+        row.hidden = !active;
+      }
       yours.textContent = count(state.you, tall);
       if (!active) continue;
       row.querySelector('[data-total]')!.textContent = yours.textContent;
       counts.push(many + ', Tom ' + count(TOM, tall) + ', you ' + yours.textContent + '.');
     }
-    const active = document.activeElement;
-    const restore = active instanceof HTMLElement && legend.contains(active) ? active.dataset.remove : null;
-    legend.replaceChildren(...everybody().slice(2).map((who, i) => {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.dataset.remove = who.key;
-      const text = (i + 1) + '. ' + who.name + ' · ' + caption(who, true);
-      remove.textContent = text + '  ×';
-      remove.setAttribute('aria-label', 'Remove ' + text);
-      return remove;
-    }));
-    if (restore) {
-      const target = legend.querySelector<HTMLButtonElement>('[data-remove="' + restore + '"]');
-      (target ?? legend.querySelector('button') ?? field).focus({ preventScroll: true });
+    if (full) {
+      extrasEl.hidden = !queue.length;
+      const selected = stacks.find(item => item.id === latest);
+      stack.hidden = !selected;
+      stack.textContent = state.stacks?.includes(latest) ? 'Show one' : 'Stack ' + (selected?.many ?? '');
+      stacksEl.hidden = !state.stacks?.length;
+      for (const button of targets) {
+        button.setAttribute('aria-pressed', String(button.dataset.target === (state.target ?? 'tom')));
+      }
+      const active = document.activeElement;
+      const restore = active instanceof HTMLElement && legend.contains(active) ? active.dataset.remove : null;
+      legend.replaceChildren(...everybody().slice(2).map((who, i) => {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.dataset.remove = who.key;
+        const text = (i + 1) + '. ' + who.name + ' · ' + caption(who, true);
+        remove.textContent = text + '  ×';
+        remove.setAttribute('aria-label', 'Remove ' + text);
+        return remove;
+      }));
+      if (restore) {
+        const target = legend.querySelector<HTMLButtonElement>('[data-remove="' + restore + '"]');
+        (target ?? legend.querySelector('button') ?? field).focus({ preventScroll: true });
+      }
+      clearButton.hidden = !queue.length;
+      toys.forEach((toy) => toy.setAttribute('aria-pressed', String(state.things.includes(toy.dataset.thing!))));
+      unitButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.unit === state.unit)));
+      catalogLabels.forEach((each) => {
+        each.textContent = `${each.dataset.note ? `${each.dataset.note} ` : ''}${rough(say(Number(each.dataset.inches), state.unit), each.dataset.note)}`;
+      });
     }
-    root.querySelector<HTMLElement>('[data-clear]')!.hidden = !queue.length;
-    toys.forEach((toy) => toy.setAttribute('aria-pressed', String(state.things.includes(toy.dataset.thing!))));
-    root.querySelectorAll<HTMLElement>('[data-unit]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.unit === state.unit)));
-    root.querySelectorAll<HTMLElement>('[data-inches]').forEach((each) => {
-      each.textContent = `${each.dataset.note ? `${each.dataset.note} ` : ''}${rough(say(Number(each.dataset.inches), state.unit), each.dataset.note)}`;
-    });
     // Sliding through thirty heights should be read out once.
     clearTimeout(speaking);
     speaking = window.setTimeout(() => { spoken.textContent = `${result.textContent} ${extra.textContent} ${counts.join(' ')}`; }, 700);
   }
 
-  function change(): void {
-    state.things = queue.filter((each): each is string => typeof each === 'string');
-    state.friends = queue.filter((each): each is Friend => typeof each !== 'string');
-    state.stacks = state.stacks?.filter(id => state.things.includes(id));
-    if (!state.stacks?.length) state.target = 'tom';
-    tell();
+  function change(live = false): void {
+    if (!live) {
+      state.things = queue.filter((each): each is string => typeof each === 'string');
+      state.friends = queue.filter((each): each is Friend => typeof each !== 'string');
+      state.stacks = state.stacks?.filter(id => state.things.includes(id));
+      if (!state.stacks?.length) state.target = 'tom';
+    }
+    tell(!live);
     draw();
   }
 
@@ -366,15 +394,16 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
     oops.hidden = true;
     field.removeAttribute('aria-invalid');
 
-    change();
+    change(true);
   }
 
   /** Takes whatever was typed, or says why it can't. */
   function take(input: HTMLInputElement, note: HTMLElement, low: number, high: number): number | null {
     const inches = read(input.value, state.unit);
-    const good = inches !== null && inches >= low && inches <= high;
+    const clamped = clampInput(inches, state.unit, low, high);
+    const good = clamped !== null;
     note.hidden = good;
-    if (good) { input.removeAttribute('aria-invalid'); return inches; }
+    if (good) { input.removeAttribute('aria-invalid'); return clamped; }
     input.setAttribute('aria-invalid', 'true');
     note.textContent = inches === null
       ? `Try it like ${state.unit === 'cm' ? '168 cm' : '5 ft 6'}.`
@@ -549,6 +578,8 @@ export function mountHeights(root: HTMLElement, signal: AbortSignal): void {
   });
 
   const watch = new ResizeObserver(() => {
+    plotW = lineup.clientWidth;
+    plotH = lineup.clientHeight;
     // Following the window, not a tap: no sliding about.
     lineup.classList.add('is-still');
     draw();

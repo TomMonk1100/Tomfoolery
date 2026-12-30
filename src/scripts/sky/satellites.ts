@@ -435,13 +435,17 @@ export const FALLBACK_SATELLITES: readonly OrbitalElement[] = [
 // ---------------------------------------------------------------------------
 
 /** Days since J2000.0 (2000-01-01T12:00:00Z). */
+function toDaysMs(ms: number): number {
+  return ms / 86400000 - 0.5 + 2440588 - 2451545;
+}
+
 function toDays(date: Date): number {
-  return date.valueOf() / 86400000 - 0.5 + 2440588 - 2451545;
+  return toDaysMs(date.valueOf());
 }
 
 /** Greenwich Mean Sidereal Time in radians (IAU 1982). */
-function gmstRadians(date: Date): number {
-  const d = toDays(date);
+function gmstRadiansMs(ms: number): number {
+  const d = toDaysMs(ms);
   const t = d / 36525;
   const deg =
     280.46061837 +
@@ -497,36 +501,94 @@ function normalizeDeg(deg: number): number {
   return m < 0 ? m + 360 : m;
 }
 
-/**
- * Propagate an orbital element set to `date` and compute topocentric
- * azimuth/elevation/range from observer `(lat, lon)` (geodetic degrees).
- */
-export function propagateSatellite(
-  sat: OrbitalElement,
-  date: Date,
-  lat: number,
-  lon: number
-): SatellitePropagation {
+interface PrecomputedSat {
+  sat: OrbitalElement;
+  epochMs: number;
+  a: number;
+  e: number;
+  sqrt1MinusE2: number;
+  cosI: number;
+  sinI: number;
+  raan0: number;
+  argp0: number;
+  m0: number;
+  raanDot: number;
+  argPerigeeDot: number;
+  meanAnomalyDot: number;
+}
+
+interface ObserverEcef {
+  sinPhi: number;
+  cosPhi: number;
+  sinLam: number;
+  cosLam: number;
+  xObs: number;
+  yObs: number;
+  zObs: number;
+}
+
+function precomputeSat(sat: OrbitalElement): PrecomputedSat {
   const n = (sat.meanMotion * TWO_PI) / 86400; // rad/s
   const a = Math.cbrt(MU / (n * n));           // semi-major axis (km)
   const e = Math.max(0, Math.min(0.99, sat.eccentricity));
+  const sqrt1MinusE2 = Math.sqrt(1 - e * e);
   const inc = sat.inclination * DEG2RAD;
   const cosI = Math.cos(inc);
   const sinI = Math.sin(inc);
-
   const epochMs = Date.parse(sat.epoch);
-  const dtSec = Number.isFinite(epochMs) ? (date.valueOf() - epochMs) / 1000 : 0;
 
   // J2 secular precession rates
   const p = a * (1 - e * e);
   const j2Factor = 0.75 * n * J2 * Math.pow(RE / p, 2);
-  const raanDot = -2 * j2Factor * cosI;
-  const argPerigeeDot = j2Factor * (5 * cosI * cosI - 1);
-  const meanAnomalyDot = n + j2Factor * Math.sqrt(1 - e * e) * (3 * cosI * cosI - 1);
+  return {
+    sat,
+    epochMs,
+    a,
+    e,
+    sqrt1MinusE2,
+    cosI,
+    sinI,
+    raan0: sat.raan * DEG2RAD,
+    argp0: sat.argPerigee * DEG2RAD,
+    m0: sat.meanAnomaly * DEG2RAD,
+    raanDot: -2 * j2Factor * cosI,
+    argPerigeeDot: j2Factor * (5 * cosI * cosI - 1),
+    meanAnomalyDot: n + j2Factor * sqrt1MinusE2 * (3 * cosI * cosI - 1),
+  };
+}
 
-  const raan = sat.raan * DEG2RAD + raanDot * dtSec;
-  const argp = sat.argPerigee * DEG2RAD + argPerigeeDot * dtSec;
-  const rawM = sat.meanAnomaly * DEG2RAD + meanAnomalyDot * dtSec;
+function precomputeObserver(lat: number, lon: number): ObserverEcef {
+  const phi = lat * DEG2RAD;
+  const lambda = lon * DEG2RAD;
+  const sinPhi = Math.sin(phi);
+  const cosPhi = Math.cos(phi);
+  const sinLam = Math.sin(lambda);
+  const cosLam = Math.cos(lambda);
+
+  const primeVertical = RE / Math.sqrt(1 - E2 * sinPhi * sinPhi);
+  return {
+    sinPhi,
+    cosPhi,
+    sinLam,
+    cosLam,
+    xObs: primeVertical * cosPhi * cosLam,
+    yObs: primeVertical * cosPhi * sinLam,
+    zObs: primeVertical * (1 - E2) * sinPhi,
+  };
+}
+
+function propagatePrepared(
+  pSat: PrecomputedSat,
+  obs: ObserverEcef,
+  tMs: number,
+  includeSunlit: boolean
+): SatellitePropagation {
+  const { a, e, sqrt1MinusE2, cosI, sinI } = pSat;
+  const dtSec = Number.isFinite(pSat.epochMs) ? (tMs - pSat.epochMs) / 1000 : 0;
+
+  const raan = pSat.raan0 + pSat.raanDot * dtSec;
+  const argp = pSat.argp0 + pSat.argPerigeeDot * dtSec;
+  const rawM = pSat.m0 + pSat.meanAnomalyDot * dtSec;
   const M = ((rawM % TWO_PI) + TWO_PI) % TWO_PI;
 
   // Solve Kepler's equation M = E - e * sin(E) via 6 Newton-Raphson iterations
@@ -540,7 +602,7 @@ export function propagateSatellite(
   const cosE = Math.cos(E);
   const sinE = Math.sin(E);
   const xp = a * (cosE - e);
-  const yp = a * Math.sqrt(1 - e * e) * sinE;
+  const yp = a * sqrt1MinusE2 * sinE;
 
   // Perifocal -> ECI
   const cosO = Math.cos(raan);
@@ -561,34 +623,21 @@ export function propagateSatellite(
   const zEci = pz * xp + qz * yp;
 
   // ECI -> ECEF via exact GMST
-  const thetaG = gmstRadians(date);
+  const thetaG = gmstRadiansMs(tMs);
   const cosG = Math.cos(thetaG);
   const sinG = Math.sin(thetaG);
   const xEcef = cosG * xEci + sinG * yEci;
   const yEcef = -sinG * xEci + cosG * yEci;
   const zEcef = zEci;
 
-  // Observer WGS-84 geodetic -> ECEF
-  const phi = lat * DEG2RAD;
-  const lambda = lon * DEG2RAD;
-  const sinPhi = Math.sin(phi);
-  const cosPhi = Math.cos(phi);
-  const sinLam = Math.sin(lambda);
-  const cosLam = Math.cos(lambda);
-
-  const primeVertical = RE / Math.sqrt(1 - E2 * sinPhi * sinPhi);
-  const xObs = primeVertical * cosPhi * cosLam;
-  const yObs = primeVertical * cosPhi * sinLam;
-  const zObs = primeVertical * (1 - E2) * sinPhi;
-
   // ECEF range vector -> Topocentric South-East-Zenith (SEZ)
-  const dx = xEcef - xObs;
-  const dy = yEcef - yObs;
-  const dz = zEcef - zObs;
+  const dx = xEcef - obs.xObs;
+  const dy = yEcef - obs.yObs;
+  const dz = zEcef - obs.zObs;
 
-  const south = sinPhi * cosLam * dx + sinPhi * sinLam * dy - cosPhi * dz;
-  const east = -sinLam * dx + cosLam * dy;
-  const zenith = cosPhi * cosLam * dx + cosPhi * sinLam * dy + sinPhi * dz;
+  const south = obs.sinPhi * obs.cosLam * dx + obs.sinPhi * obs.sinLam * dy - obs.cosPhi * dz;
+  const east = -obs.sinLam * dx + obs.cosLam * dy;
+  const zenith = obs.cosPhi * obs.cosLam * dx + obs.cosPhi * obs.sinLam * dy + obs.sinPhi * dz;
 
   const rangeKm = Math.sqrt(south * south + east * east + zenith * zenith);
   const elevation = Math.asin(Math.max(-1, Math.min(1, zenith / rangeKm))) * RAD2DEG;
@@ -607,8 +656,21 @@ export function propagateSatellite(
     rangeKm,
     altitudeKm,
     eciKm,
-    sunlit: isSatelliteSunlit(eciKm, date),
+    sunlit: includeSunlit ? isSatelliteSunlit(eciKm, new Date(tMs)) : false,
   };
+}
+
+/**
+ * Propagate an orbital element set to `date` and compute topocentric
+ * azimuth/elevation/range from observer `(lat, lon)` (geodetic degrees).
+ */
+export function propagateSatellite(
+  sat: OrbitalElement,
+  date: Date,
+  lat: number,
+  lon: number
+): SatellitePropagation {
+  return propagatePrepared(precomputeSat(sat), precomputeObserver(lat, lon), date.valueOf(), true);
 }
 
 // ---------------------------------------------------------------------------

@@ -48,7 +48,17 @@ function lights(garland: HTMLElement, signal: AbortSignal) {
       for (const bulb of bulbs) { bulb.style.rotate = ''; bulb.style.willChange = ''; }
     }
   };
-  const seen = new IntersectionObserver(([entry]) => { near = entry.isIntersecting; last = scrollY; });
+  const seen = new IntersectionObserver((entries) => {
+    near = entries[entries.length - 1].isIntersecting;
+    last = scrollY;
+    if (!near) {
+      angle = 0;
+      speed = 0;
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      time = 0;
+      for (const bulb of bulbs) { bulb.style.rotate = ''; bulb.style.willChange = ''; }
+    }
+  });
   seen.observe(garland);
   addEventListener('scroll', () => {
     const moved = scrollY - last;
@@ -73,9 +83,14 @@ function screens(root: HTMLElement, signal: AbortSignal) {
     light.setAttribute('aria-hidden', 'true');
     light.append(document.createElement('i'));
     screen.append(light);
-    light.firstElementChild!.addEventListener('animationend', () => light.remove());
+    const done = () => light.remove();
+    light.firstElementChild!.addEventListener('animationend', done, { once: true });
+    light.firstElementChild!.addEventListener('animationcancel', done, { once: true });
   };
   const all = [...root.querySelectorAll<HTMLElement>('.piece__screen, .pick__screen')];
+  signal.addEventListener('abort', () => {
+    for (const w of root.querySelectorAll('.wake')) w.remove();
+  });
   if (matchMedia('(hover: hover)').matches) {
     for (const screen of all) {
       const card = screen.closest<HTMLElement>('.piece, .pick')!;

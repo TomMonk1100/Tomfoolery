@@ -197,7 +197,6 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
     <div class="tabletop note-table">
       <div class:list={['site-container', 'spread', prints.length > 0 && 'spread--photos']}>
         <div class="spread__paper" data-read>
-          <h2 class="sr-only" transition:name={`entry-title-${collection}-${entry.id}`}>{d.title}</h2>
           <div class="on-table sheet-shadow">
             <div class:list={['sheet', PAPER[collection], coffee && 'sheet--ringed']}>
               {facts.length > 0 && <p class="sheet__facts">{facts.join(', ')}</p>}
@@ -284,7 +283,7 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
       source: (index) => picks[index].querySelector('img'),
     });
     dialog.toggleAttribute('data-single', picks.length < 2);
-    picks.forEach((pick, index) => pick.addEventListener('click', () => viewer.open(index, pick.querySelector('img')!), { signal }));
+    picks.forEach((pick, index) => pick.addEventListener('click', () => viewer.open(index, pick), { signal }));
     signal.addEventListener('abort', () => viewer.destroy());
   });
 </script>

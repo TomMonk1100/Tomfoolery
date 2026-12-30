@@ -29,11 +29,11 @@ export function isAbilityReady(def: AbilityDef): boolean {
 // (matched by id against the `owned` list) that has charge. Returns null if
 // no owned ability is ready (or none are owned) — a true no-op, matching the
 // plan's "no-op if none are ready" requirement.
-export function resolveReadyAbility(owned: AbilityDef[]): AbilityDef | null {
+export function resolveReadyAbility(owned: AbilityDef[], canUse?: (def: AbilityDef) => boolean): AbilityDef | null {
   const byId = new Map(owned.map((d) => [d.id, d] as const));
   for (const id of ABILITY_PRIORITY) {
     const def = byId.get(id);
-    if (def && isAbilityReady(def)) return def;
+    if (def && isAbilityReady(def) && (!canUse || canUse(def))) return def;
   }
   return null;
 }

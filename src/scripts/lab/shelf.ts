@@ -63,15 +63,20 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
       if (!gap && rack.clientWidth - end.offsetLeft - end.offsetWidth >= 8 * rem) gap = end;
       perch ??= laid.items[Math.min(laid.cols, laid.items.length) - 1];
     }
-    const by = gap ?? perch ?? shelf.querySelector<HTMLElement>('[data-shelf-bench]:not([hidden]) .rack > li:nth-child(3)') ?? undefined;
+    let by = gap ?? perch;
+    if (!by) {
+      const visibleItems = [...shelf.querySelectorAll<HTMLElement>('[data-shelf-bench]:not([hidden]) .rack > li:not([hidden])')];
+      by = visibleItems[2] ?? visibleItems[0];
+    }
     const screen = by?.querySelector<HTMLElement>('.piece__screen');
     const bench = by?.closest<HTMLElement>('[data-shelf-bench]');
     if (!friend || !by || !screen || !bench) return;
-    bench.append(friend);
-    friend.hidden = false;
     const home = bench.getBoundingClientRect();
     const box = screen.getBoundingClientRect();
     const rack = by.parentElement!.getBoundingClientRect();
+    if (!(box.width > 0 && box.height > 0)) return;
+    bench.append(friend);
+    friend.hidden = false;
     const left = gap ? box.right + (rack.right - box.right - friend.offsetWidth) / 2 : box.right - friend.offsetWidth * 0.9;
     friend.style.left = `${left - home.left}px`;
     friend.style.top = `${(gap ? box.bottom : box.top) - home.top - friend.offsetHeight * 0.955}px`;
@@ -79,16 +84,25 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
 
   /* A bench is one row you slide along; its sign stands every piece out. The
      arrows are for a mouse, and both only show when there is more to see. */
-  const signs = () => {
-    for (const bench of benches) {
+  const signs = (only?: HTMLElement) => {
+    const narrowed = shelf.classList.contains('is-narrowed');
+    const list = only ? [only] : benches;
+    const metrics = list.map((bench) => {
       const rack = bench.querySelector<HTMLElement>('.rack')!;
-      const open = bench.classList.contains('is-open');
-      const narrowed = shelf.classList.contains('is-narrowed');
-      const more = !narrowed && !open && rack.scrollWidth > rack.clientWidth + 8;
+      return {
+        bench,
+        open: bench.classList.contains('is-open'),
+        scrollWidth: rack.scrollWidth,
+        clientWidth: rack.clientWidth,
+        scrollLeft: rack.scrollLeft,
+      };
+    });
+    for (const { bench, open, scrollWidth, clientWidth, scrollLeft } of metrics) {
+      const more = !narrowed && !open && scrollWidth > clientWidth + 8;
       bench.querySelector<HTMLElement>('[data-shelf-more]')!.hidden = !(more || (open && !narrowed));
       for (const slide of bench.querySelectorAll<HTMLButtonElement>('[data-shelf-slide]')) {
         slide.hidden = !more;
-        slide.disabled = slide.dataset.shelfSlide === '-1' ? rack.scrollLeft < 8 : rack.scrollLeft > rack.scrollWidth - rack.clientWidth - 8;
+        slide.disabled = slide.dataset.shelfSlide === '-1' ? scrollLeft < 8 : scrollLeft > scrollWidth - clientWidth - 8;
       }
     }
   };
@@ -104,7 +118,7 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
       more.setAttribute('aria-expanded', String(open));
       rack.scrollLeft = 0;
       arrange();
-      signs();
+      signs(bench);
       if (!open) bench.scrollIntoView({ block: 'nearest' });
     }, { signal });
     for (const slide of bench.querySelectorAll<HTMLButtonElement>('[data-shelf-slide]')) {
@@ -112,7 +126,7 @@ export function mountShelf(shelf: HTMLElement, signal: AbortSignal): void {
         rack.scrollBy({ left: Number(slide.dataset.shelfSlide) * rack.clientWidth * 0.8, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
       }, { signal });
     }
-    rack.addEventListener('scroll', signs, { signal, passive: true });
+    rack.addEventListener('scroll', () => signs(bench), { signal, passive: true });
   }
 
   const apply = () => {

@@ -112,14 +112,27 @@ export function levelConfigFor(idx: number, diff: Difficulty): LevelConfig {
 }
 
 export function terrainYAt(points: TerrainPoint[], x: number): number {
-  for (let i = 0; i < points.length - 1; i++) {
-    const a = points[i], b = points[i + 1];
-    if (x >= a.x && x <= b.x) {
+  const n = points.length;
+  if (n === 0) return 0;
+  if (x <= points[0].x) return points[0].y;
+  const last = points[n - 1];
+  if (x >= last.x) return last.y;
+  let lo = 0;
+  let hi = n - 2;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const a = points[mid];
+    const b = points[mid + 1];
+    if (x < a.x) {
+      hi = mid - 1;
+    } else if (x > b.x) {
+      lo = mid + 1;
+    } else {
       const t = (x - a.x) / (b.x - a.x || 1);
       return a.y + (b.y - a.y) * t;
     }
   }
-  return points[points.length - 1]?.y ?? 0;
+  return last.y;
 }
 
 export function generateTerrain(cfg: LevelConfig, width: number, height: number): Terrain {

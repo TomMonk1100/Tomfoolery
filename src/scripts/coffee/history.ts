@@ -1,6 +1,6 @@
 /** The pile Undo takes from. A cup is mostly bare, so only the parts with something in them are kept. */
 
-import type { CupSnapshot } from './milk';
+import type { CupSnapshot, CupSnapshotView } from './milk';
 
 export const STEPS_BACK = 40;
 const RUN = 32;
@@ -17,7 +17,7 @@ export interface PackedCup {
   readonly rest: Omit<CupSnapshot, 'fields'>;
 }
 
-function packField(field: Float32Array): Packed {
+function packField(field: Float32Array | Uint8Array): Packed {
   const runs: number[] = [];
   for (let at = 0; at < field.length; at += RUN) {
     const end = Math.min(field.length, at + RUN);
@@ -41,7 +41,7 @@ function openField({ length, runs, values }: Packed): Float32Array {
   return field;
 }
 
-export function packCup({ fields, ...rest }: CupSnapshot): PackedCup {
+export function packCup({ fields, ...rest }: CupSnapshot | CupSnapshotView): PackedCup {
   return { fields: fields.map(packField), rest };
 }
 

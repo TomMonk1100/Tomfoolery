@@ -88,13 +88,21 @@ function mountParade(root: HTMLElement, signal: AbortSignal): void {
     if (shadow) shadow.style.opacity = '';
   });
 
+  let sizes: Array<{ w: number; h: number; wide: number }> = [];
+  const measure = () => {
+    const wide = hero.clientWidth;
+    sizes = cast.map(({ el }) => ({ w: el.offsetWidth, h: el.offsetHeight, wide }));
+  };
+  measure();
+  const watch = new ResizeObserver(measure);
+  watch.observe(hero);
+  for (const { el } of cast) watch.observe(el);
+  signal.addEventListener('abort', () => watch.disconnect());
+
   scrub(hero, 0.62, {
     clear,
     moving: (on) => cast.forEach(({ el }) => { el.style.willChange = on ? 'translate, rotate, scale' : ''; }),
     draw(p) {
-      const wide = hero.clientWidth;
-      // Read everything first, then write.
-      const sizes = cast.map(({ el }) => ({ w: el.offsetWidth, h: el.offsetHeight, wide }));
       cast.forEach(({ el, act, shadow }, i) => {
         const { x = 0, y = 0, turn = 0, sx = 1, sy = 1, ground = 1 } = act.pose(p, sizes[i]);
         el.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
@@ -130,7 +138,7 @@ function mountParade(root: HTMLElement, signal: AbortSignal): void {
 
 /** Prints are dealt from below, to one side and then the other. */
 function mountDeal(root: HTMLElement, signal: AbortSignal): void {
-  const prints = [...root.querySelectorAll<HTMLElement>('.print')];
+  const prints = [...root.querySelectorAll<HTMLElement>('.art-print')];
   const deals = arrivals((print, order) => {
     const turn = parseFloat(print.style.getPropertyValue('--turn')) || 0;
     const side = prints.indexOf(print) % 2 ? 1 : -1;
@@ -154,7 +162,7 @@ function mountDeal(root: HTMLElement, signal: AbortSignal): void {
     held = null;
   };
   const lean = (event: PointerEvent) => {
-    const print = (event.target as HTMLElement).closest<HTMLElement>('.print');
+    const print = (event.target as HTMLElement).closest<HTMLElement>('.art-print');
     if (print !== held) rest();
     if (!print || still.matches) return;
     held = print;

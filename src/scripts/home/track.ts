@@ -39,6 +39,9 @@ export function mountTrack(section: HTMLElement, stage: HTMLElement, track: Trac
   let shown = -1;
   let last = 0;
   let frame = 0;
+  let inRange = typeof IntersectionObserver === 'undefined';
+  let needsMeasure = false;
+  let expandedSize: { w: number; h: number } | null = null;
 
   const ahead = () => (track.lead ?? 0) * h;
   const run = () => section.offsetHeight - h + ahead();
@@ -57,18 +60,27 @@ export function mountTrack(section: HTMLElement, stage: HTMLElement, track: Trac
     track.draw(shown);
     if (shown !== to) ask(); else last = 0;
   }
-  function ask() { if (!frame && !signal.aborted) frame = requestAnimationFrame(step); }
+  function ask() { if (inRange && !frame && !signal.aborted) frame = requestAnimationFrame(step); }
 
   function reset() {
     if (!runs.matches) { track.clear(); return; }
     // Opened out to fill the window, the Sky Window has the stage to itself.
-    if (document.documentElement.classList.contains('is-sky-expanded')) return;
+    if (document.documentElement.classList.contains('is-sky-expanded')) {
+      needsMeasure = true;
+      return;
+    }
     h = stage.clientHeight;
     section.classList.add('is-measuring');
     track.measure(stage.clientWidth, h);
     section.classList.remove('is-measuring');
     shown = -1;
-    ask();
+    if (inRange) {
+      ask();
+    } else {
+      const to = target();
+      shown = to;
+      track.draw(shown);
+    }
   }
 
   // A link further along is brought into view when Tab reaches it.
@@ -79,14 +91,78 @@ export function mountTrack(section: HTMLElement, stage: HTMLElement, track: Trac
     if (Math.abs(target() - at) > 0.09) scrollTo({ top: scrollY + section.getBoundingClientRect().top - ahead() + at * run(), behavior: 'instant' });
   }, { signal });
 
-  // Unpacked ahead of time, so nothing is late to its own entrance.
-  for (const img of stage.querySelectorAll<HTMLImageElement>('img[decoding="sync"]')) img.decode().catch(() => {});
+  // Unpacked ahead of time, so nothing is late to its own entrance; lazy ones wait until near.
+  const lazyImgs: HTMLImageElement[] = [];
+  for (const img of stage.querySelectorAll<HTMLImageElement>('img[decoding="sync"]')) {
+    if (img.loading === 'lazy') lazyImgs.push(img);
+    else img.decode().catch(() => {});
+  }
+  let imgObs: IntersectionObserver | null = null;
+  if (lazyImgs.length > 0 && typeof IntersectionObserver !== 'undefined') {
+    imgObs = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      imgObs?.disconnect();
+      imgObs = null;
+      for (const img of lazyImgs) img.decode().catch(() => {});
+    }, { rootMargin: '150% 0px' });
+    imgObs.observe(section);
+  } else if (lazyImgs.length > 0) {
+    for (const img of lazyImgs) img.decode().catch(() => {});
+  }
+
+  let rangeObs: IntersectionObserver | null = null;
+  if (typeof IntersectionObserver !== 'undefined') {
+    rangeObs = new IntersectionObserver((entries) => {
+      const hit = entries[0]?.isIntersecting ?? false;
+      if (hit) {
+        inRange = true;
+        ask();
+      } else if (inRange) {
+        inRange = false;
+        cancelAnimationFrame(frame);
+        frame = 0;
+        if (runs.matches) {
+          const to = target();
+          if (to !== shown) {
+            shown = to;
+            track.draw(shown);
+          }
+        }
+      }
+    }, { rootMargin: '60% 0px' });
+    rangeObs.observe(section);
+  }
+
+  addEventListener('resize', () => {
+    if (document.documentElement.classList.contains('is-sky-expanded')) {
+      if (expandedSize && (expandedSize.w !== window.innerWidth || expandedSize.h !== window.innerHeight)) {
+        needsMeasure = true;
+      }
+    }
+  }, { signal });
+  addEventListener('tomfoolery:sky-expanded', (event) => {
+    if ((event as CustomEvent<{ expanded: boolean }>).detail.expanded) {
+      expandedSize = { w: window.innerWidth, h: window.innerHeight };
+      return;
+    }
+    const resized = Boolean(expandedSize && (expandedSize.w !== window.innerWidth || expandedSize.h !== window.innerHeight));
+    expandedSize = null;
+    if (needsMeasure || resized) {
+      needsMeasure = false;
+      reset();
+    }
+  }, { signal });
 
   const resize = new ResizeObserver(reset);
   resize.observe(stage);
   void document.fonts.ready.then(() => { if (!signal.aborted) reset(); });
   addEventListener('scroll', ask, { passive: true, signal });
   runs.addEventListener('change', reset, { signal });
-  signal.addEventListener('abort', () => { resize.disconnect(); cancelAnimationFrame(frame); });
+  signal.addEventListener('abort', () => {
+    resize.disconnect();
+    imgObs?.disconnect();
+    rangeObs?.disconnect();
+    cancelAnimationFrame(frame);
+  });
   return reset;
 }

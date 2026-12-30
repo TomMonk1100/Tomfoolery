@@ -16,11 +16,16 @@ function mountCards(day: HTMLElement, signal: AbortSignal) {
   const cards = [...day.querySelectorAll<HTMLElement>('[data-holo-card]')];
   if (!matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return;
   for (const card of cards) {
-    card.addEventListener('pointerenter', () => playCardRustle(), { signal });
+    const parent = card.parentElement ?? card;
+    let box: DOMRect | null = null;
+    card.addEventListener('pointerenter', () => {
+      box = parent.getBoundingClientRect();
+      playCardRustle();
+    }, { signal });
     card.addEventListener('pointermove', (event) => {
-      const box = card.getBoundingClientRect();
-      const x = (event.clientX - box.left) / box.width;
-      const y = (event.clientY - box.top) / box.height;
+      box ??= parent.getBoundingClientRect();
+      const x = (event.clientX - box.left) / Math.max(1, box.width);
+      const y = (event.clientY - box.top) / Math.max(1, box.height);
       card.style.setProperty('--ry', `${((x - 0.5) * 26).toFixed(1)}deg`);
       card.style.setProperty('--rx', `${((0.5 - y) * 18).toFixed(1)}deg`);
       card.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
@@ -28,6 +33,7 @@ function mountCards(day: HTMLElement, signal: AbortSignal) {
       card.style.setProperty('--shine', '1');
     }, { signal });
     card.addEventListener('pointerleave', () => {
+      box = null;
       for (const name of ['--rx', '--ry', '--shine']) card.style.removeProperty(name);
     }, { signal });
   }

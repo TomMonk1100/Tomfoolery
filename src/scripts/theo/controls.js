@@ -85,7 +85,7 @@ export function makeShelf(shelf, { pick, open }) {
     }));
     openB.disabled = !shelf.left; openB.textContent = shelf.left ? `Open a blind box (${shelf.left} left)` : 'Every box is open';
   }
-  $('shelf-open').addEventListener('click', () => { fill(); box.showModal(); list.scrollTop = 0; }); $('shelf-shut').addEventListener('click', () => box.close());
+  $('shelf-open').addEventListener('click', () => { fill(); if (!box.open) box.showModal(); list.scrollTop = 0; }); $('shelf-shut').addEventListener('click', () => box.close());
   box.addEventListener('click', (e) => { if (e.target === box) box.close(); }); openB.addEventListener('click', () => { box.close(); open(); });
   return { get open() { return box.open; } };
 }

@@ -11,22 +11,28 @@ export const newestDrawing = drawings[0];
 const projects = await getCollection('projects');
 export const newestProject = projects.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.id.localeCompare(b.id))[0];
 
-export const projectDate = newestProject.data.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+export const projectDate = newestProject
+  ? newestProject.data.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+  : '';
 
 /** The experiment's own picture, or one from the barn if it came without. Served small by /whats-new/pip.webp. */
 export function projectPicture(): string {
+  if (!newestProject) return '/images/home/lab-aurora.webp';
   const own = newestProject.data.image ?? `/images/projects/${newestProject.id}.png`;
   return existsSync(path.join(process.cwd(), 'public', own)) ? own : '/images/home/lab-aurora.webp';
 }
 
 /** A photo of the binder's top card, if Tom has taken one of it. */
-const slug = chaos.highlights[0]?.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') ?? '';
-const photo = `/images/pokemon/pokemon-${slug}-in-hand-640.webp`;
+const slug = (chaos.highlights[0]?.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') ?? '').replace(/^-+|-+$/g, '');
+const photo = slug ? `/images/pokemon/pokemon-${slug}-in-hand-640.webp` : '';
+const hasPhoto = Boolean(photo) && existsSync(path.join(process.cwd(), 'public', photo));
 
 export const binder = {
   have: chaos.collectedCount,
   total: chaos.targetTotal,
   name: chaos.setName.replace(/^.*:\s*/, ''),
-  picture: existsSync(path.join(process.cwd(), 'public', photo)) ? photo : '/images/pokemon/slowpoke-binder-640.webp',
-  alt: chaos.highlights[0] ? `${chaos.highlights[0].name}, a card from the ${chaos.setName} binder.` : 'A binder page of cards.',
+  picture: hasPhoto ? photo : '/images/pokemon/slowpoke-binder-640.webp',
+  alt: hasPhoto && chaos.highlights[0]
+    ? `${chaos.highlights[0].name}, a card from the ${chaos.setName} binder.`
+    : 'A binder page of cards.',
 };

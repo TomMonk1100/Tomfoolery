@@ -250,6 +250,8 @@ export function drawHomecoming(c: Ctx, terrain: Terrain, shipX: number, since: n
   });
 }
 
+const reliefBoundsCache = new WeakMap<Terrain, { summit: number; floor: number }>();
+
 /** The start and home flags on the strip, camps as dots, and the ship. */
 export function drawRouteStrip(
   c: Ctx, terrain: Terrain, ship: { x: number; y: number }, view: { width: number; top: number }, t: number
@@ -260,8 +262,20 @@ export function drawRouteStrip(
   const top = view.top;
   const px = (x: number) => left + (x / terrain.width) * w;
   // Exaggerate the relief: the strip is for reading what is over the next rise.
-  const heights = terrain.points.filter((p) => p.x > 150 && p.x < terrain.width - 150).map((p) => p.y);
-  const summit = Math.min(...heights), floor = Math.max(...heights);
+  let bounds = reliefBoundsCache.get(terrain);
+  if (!bounds) {
+    let summit = Infinity;
+    let floor = -Infinity;
+    for (const p of terrain.points) {
+      if (p.x > 150 && p.x < terrain.width - 150) {
+        if (p.y < summit) summit = p.y;
+        if (p.y > floor) floor = p.y;
+      }
+    }
+    bounds = summit === Infinity ? { summit: 0, floor: 120 } : { summit, floor };
+    reliefBoundsCache.set(terrain, bounds);
+  }
+  const { summit, floor } = bounds;
   const py = (y: number) => top + 9 + Math.max(-0.35, (y - summit) / Math.max(120, floor - summit)) * (h - 13);
   c.save();
   c.fillStyle = 'rgba(9,19,38,.72)';

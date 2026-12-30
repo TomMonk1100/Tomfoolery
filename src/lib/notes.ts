@@ -19,7 +19,7 @@ export function noteDate(note: NoteEntry): Date | undefined {
 export function byNewest(a: NoteEntry, b: NoteEntry): number {
   const time = (note: NoteEntry) => noteDate(note)?.valueOf() ?? Number.NEGATIVE_INFINITY;
   if (time(a) !== time(b)) return time(b) - time(a);
-  return a.id < b.id ? 1 : -1;
+  return b.id.localeCompare(a.id);
 }
 
 /** The first sentence or two. */

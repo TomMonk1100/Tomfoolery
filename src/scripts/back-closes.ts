@@ -3,74 +3,161 @@
  * leaving the page. Opening adds a history entry; closing any other way takes
  * it off again.
  *
- * The page router ignores history entries with no state, so while the dialog is
- * open both entries have none, and the router's own state is put back after.
- * A link followed while it is open (from search, say) takes the entry off
- * first, or Back would land on an address the router no longer knows.
+ * A single LIFO stack coordinates nested dialogs so the router's original
+ * history state is preserved until the last open dialog closes, popstate only
+ * closes the topmost dialog, and close-then-reopen while an undo traversal is
+ * in flight is queued instead of corrupting the history stack.
  */
-/* Counts entries added by any of them: once another has added one, the entry left ahead is gone. */
-let pushes = 0;
+interface Entry {
+  readonly dialog: HTMLDialogElement;
+  readonly close: () => void;
+}
 
-export function backCloses(dialog: HTMLDialogElement, close: () => void, signal: AbortSignal): () => void {
-  let ours = false;
-  let undoing = false;
-  let router: unknown = null;
-  let undone: (() => void) | null = null;
-  /** The address of the entry left ahead of us once the dialog has closed. */
-  let spent = '';
-  let spentAt = 0;
+const stack: Entry[] = [];
+let savedState: unknown = null;
+let hasSavedState = false;
+let pendingUndos = 0;
+let undoWaiters: Array<() => void> = [];
+const pendingPushes: Entry[] = [];
+/** The address left ahead of us after the stack emptied (for Forward bounce). */
+let spentHref = '';
+let spentGen = 0;
+let canBounce = false;
+let gen = 0;
+let bound = false;
 
-  const restore = () => history.replaceState(router, '');
+function restore(): void {
+  if (!hasSavedState) return;
+  const state = savedState;
+  hasSavedState = false;
+  savedState = null;
+  canBounce = state !== null;
+  if (history.state === null) history.replaceState(state, '');
+}
 
-  const undo = () => new Promise<void>((done) => {
-    ours = false;
-    spent = location.href;
-    spentAt = pushes;
-    undoing = true;
-    undone = done;
-    history.back();
-  });
+function flushUndoWaiters(): void {
+  const waiters = undoWaiters.splice(0);
+  waiters.forEach((fn) => fn());
+}
+
+function ensureBound(): void {
+  if (bound) return;
+  bound = true;
 
   window.addEventListener('popstate', () => {
-    if (undoing) {
-      undoing = false;
-      restore();
-      undone?.();
-    } else if (ours) {
-      ours = false;
-      // An entry with a state of its own is another page: leave it alone.
-      if (history.state === null) restore();
-      spent = location.href;
-      spentAt = pushes;
-      close();
-    } else if (history.state === null && location.href === spent && spentAt === pushes) {
-      // Forward, onto the entry the dialog left behind: step straight off it.
-      undoing = true;
+    if (pendingUndos > 0) {
+      pendingUndos -= 1;
+      if (pendingUndos === 0) {
+        if (pendingPushes.length > 0) {
+          const queued = pendingPushes.splice(0);
+          for (const item of queued) {
+            history.pushState(null, '');
+            stack.push(item);
+            gen += 1;
+          }
+        } else if (stack.length === 0) {
+          restore();
+        }
+        flushUndoWaiters();
+      }
+      return;
+    }
+
+    if (stack.length > 0) {
+      const top = stack.pop()!;
+      if (stack.length === 0) {
+        restore();
+        spentHref = location.href;
+        spentGen = gen;
+      }
+      top.close();
+      return;
+    }
+
+    if (canBounce && history.state === null && location.href === spentHref && spentGen === gen) {
+      // Forward onto the entry a closed dialog left behind: step straight off it.
+      spentHref = '';
+      pendingUndos += 1;
       history.back();
     }
-  }, { signal });
+  });
 
   document.addEventListener('astro:before-preparation', (event) => {
-    if (!ours || event.navigationType === 'traverse') return;
+    if (stack.length === 0 && pendingUndos === 0 && pendingPushes.length === 0) return;
+    if (event.navigationType === 'traverse') {
+      stack.length = 0;
+      pendingPushes.length = 0;
+      hasSavedState = false;
+      savedState = null;
+      spentHref = '';
+      canBounce = false;
+      return;
+    }
     const load = event.loader;
     event.loader = async () => {
-      await undo();
-      spent = '';
+      pendingPushes.length = 0;
+      const toUndo = stack.length;
+      stack.length = 0;
+      if (toUndo > 0) {
+        await new Promise<void>((resolve) => {
+          undoWaiters.push(resolve);
+          pendingUndos += 1;
+          history.go(-toUndo);
+        });
+      } else if (pendingUndos > 0) {
+        await new Promise<void>((resolve) => {
+          undoWaiters.push(resolve);
+        });
+      }
+      spentHref = '';
       await load();
     };
-  }, { signal });
+  });
+}
+
+export function backCloses(dialog: HTMLDialogElement, close: () => void, signal: AbortSignal): () => void {
+  ensureBound();
+  const entry: Entry = { dialog, close };
 
   dialog.addEventListener('close', () => {
-    if (ours) void undo();
+    const queuedIdx = pendingPushes.indexOf(entry);
+    if (queuedIdx !== -1) {
+      pendingPushes.splice(queuedIdx, 1);
+      return;
+    }
+    const idx = stack.indexOf(entry);
+    if (idx === -1) return;
+    stack.splice(idx, 1);
+    if (stack.length === 0) {
+      spentHref = location.href;
+      spentGen = gen;
+    }
+    pendingUndos += 1;
+    history.back();
   }, { signal });
+
+  signal.addEventListener('abort', () => {
+    const queuedIdx = pendingPushes.indexOf(entry);
+    if (queuedIdx !== -1) pendingPushes.splice(queuedIdx, 1);
+    const idx = stack.indexOf(entry);
+    if (idx !== -1) stack.splice(idx, 1);
+  }, { once: true });
 
   /** Call once the dialog is open. */
   return () => {
-    if (ours) return;
-    ours = true;
-    pushes += 1;
-    router = history.state;
-    history.replaceState(null, '');
+    if (stack.includes(entry) || pendingPushes.includes(entry)) return;
+    if (pendingUndos > 0) {
+      pendingPushes.push(entry);
+      return;
+    }
+    if (!hasSavedState) {
+      savedState = history.state;
+      hasSavedState = true;
+      canBounce = false;
+      history.replaceState(null, '');
+    }
     history.pushState(null, '');
+    stack.push(entry);
+    gen += 1;
   };
 }

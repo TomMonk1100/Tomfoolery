@@ -1,7 +1,7 @@
 /** The archive's front desk: one search over the old posts and tweets, and the pile of notebooks. */
 import { MONTHS } from './calendar';
-import { foundCard, yearGroups } from './slips';
-import { loadEverything, type Tweet } from './tweets';
+import { appendYearGroups, foundCard, yearGroups } from './slips';
+import { loadEverything, searchableText, type Tweet } from './tweets';
 
 interface Post { slug: string; title: string; date: string; text: string }
 
@@ -68,8 +68,11 @@ function mountSearch(root: HTMLElement, signal: AbortSignal) {
   };
 
   function deal(next: number) {
+    const prevShown = shown;
     shown = Math.min(tweets.length, next);
-    list.replaceChildren(...yearGroups(tweets.slice(0, shown), (t) => foundCard(t, sought, '/archive/tweets')));
+    const groups = yearGroups(tweets.slice(prevShown, shown), (t) => foundCard(t, sought, '/archive/tweets'));
+    if (prevShown === 0) list.replaceChildren(...groups);
+    else appendYearGroups(list, groups);
     const left = tweets.length - shown;
     more.hidden = left === 0;
     more.textContent = `Show ${Math.min(PAGE, left)} more`;
@@ -79,6 +82,7 @@ function mountSearch(root: HTMLElement, signal: AbortSignal) {
     table.hidden = true;
     pages.replaceChildren();
     list.replaceChildren();
+    shown = 0;
   };
 
   async function look(words: string) {
@@ -90,7 +94,7 @@ function mountSearch(root: HTMLElement, signal: AbortSignal) {
       const [blog, all] = await Promise.all([loadPosts(), loadEverything()]);
       found = [
         blog.filter((b) => `${b.title}\n${b.text}`.toLowerCase().includes(words)),
-        all.filter((t) => t.text.toLowerCase().includes(words)).sort((a, b) => (a.ts < b.ts ? -1 : 1)),
+        all.filter((t) => searchableText(t).includes(words)).sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0)),
       ];
     } catch {
       if (mine === asked) status.textContent = 'Could not open the archive. Try again in a minute.';
@@ -100,6 +104,7 @@ function mountSearch(root: HTMLElement, signal: AbortSignal) {
     const [blog, hits] = found;
     sought = words;
     tweets = hits;
+    shown = 0;
     if (!blog.length && !hits.length) { status.textContent = 'Nothing in the boxes says that.'; clear(); return; }
     status.textContent = `${blog.length} blog post${blog.length === 1 ? '' : 's'} and ${hits.length.toLocaleString('en-US')} tweet${hits.length === 1 ? '' : 's'}${blog.length > MOST_POSTS ? `. Here are the first ${MOST_POSTS} posts.` : ''}`;
     pages.replaceChildren(...blog.slice(0, MOST_POSTS).map(page));

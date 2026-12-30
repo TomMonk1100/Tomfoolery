@@ -78,6 +78,12 @@ describe('Latte WebGL2 GLSL ES 3.00 portability guard', () => {
     expect(LATTE_FRAG_SHADER).not.toContain('mr * 14.0');
   });
 
+  it('guards atan(matP.y, matP.x) against (0, 0) undefined behavior', () => {
+    expect(LATTE_FRAG_SHADER).toContain('mr > 1e-5 ? atan(matP.y, matP.x) : 0.0');
+    const unguarded = LATTE_FRAG_SHADER.match(/(?<!mr > 1e-5 \? )atan\(matP\.y,\s*matP\.x\)/g) ?? [];
+    expect(unguarded).toEqual([]);
+  });
+
   it('safely degrades when created without a DOM/WebGL2 context', () => {
     const gl = createLatteGL();
     expect(gl.isAvailable()).toBe(false);

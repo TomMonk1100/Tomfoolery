@@ -24,22 +24,34 @@ export function makeSway(joints) {
   const tail = Array.from({ length: joints }, (_, i) => { const f = 11 - (i / (joints - 1)) * 5; return { w: spring(f, 0.3, 12), p: spring(f, 0.34, 9) }; });
   const ears = [25, 22].map((f) => ({ p: spring(f, 0.24, 11), r: spring(f, 0.24, 9), aimY: 0, aimP: 0 }));
   const all = [...tail.flatMap((j) => [j.w, j.p]), ...ears.flatMap((e) => [e.p, e.r])];
-  let was = null;
+  const KEYS = ['turn', 'x', 'z', 'up', 'nod', 'look', 'high'];
+  const was = { turn: 0, x: 0, z: 0, up: 0, nod: 0, look: 0, high: 0 };
+  const d = { turn: 0, x: 0, z: 0, up: 0, nod: 0, look: 0, high: 0 };
+  let hasWas = false;
   return {
     tail, ears,
     still() {
-      was = null;
+      hasWas = false;
       for (const s of all) s.still();
       for (const e of ears) { e.aimY = 0; e.aimP = 0; }
     },
     /** `turn` and `side`, `up`: which way his hips face and where they are. `nod`, `look`, `high`: the same for his head. */
     update(dt, now) {
-      const d = {};
-      for (const k in now) if (typeof now[k] === 'number') d[k] = was ? now[k] - was[k] : 0;
-      was = { ...now };
+      for (let i = 0; i < KEYS.length; i++) {
+        const k = KEYS[i];
+        const val = now[k];
+        d[k] = hasWas ? val - was[k] : 0;
+        was[k] = val;
+      }
+      hasWas = true;
       d.turn -= Math.round(d.turn / 360) * 360; d.look -= Math.round(d.look / 360) * 360;
       // He was put somewhere else, which is not the same as moving there.
-      if (Math.abs(d.turn) > 70 || Math.hypot(d.x, d.z) > 0.6 || Math.abs(d.up) > 0.6) { this.still(); was = { ...now }; return; }
+      if (Math.abs(d.turn) > 70 || Math.hypot(d.x, d.z) > 0.6 || Math.abs(d.up) > 0.6) {
+        this.still();
+        for (let i = 0; i < KEYS.length; i++) { const k = KEYS[i]; was[k] = now[k]; }
+        hasWas = true;
+        return;
+      }
       const a = (now.turn * Math.PI) / 180, side = d.x * Math.cos(a) - d.z * Math.sin(a);
       for (const j of tail) { j.w.pull(side * 9 - d.turn * 0.13); j.p.pull(d.up * 11); }
       for (const e of ears) { e.p.pull(d.nod * 0.35 + d.high * 45); e.r.pull(d.look * 0.16); }

@@ -25,29 +25,25 @@ const VULTURE: Half = [
 function trace(ctx: CanvasRenderingContext2D, shape: Half, x: number, y: number, size: number, heading: number, lift: number, tilt: number) {
   const c = Math.cos(heading), s = Math.sin(heading);
   const spread = Math.cos(lift), up = Math.sin(lift);
-  const put = (f: number, v: number, first: boolean) => {
+  const len = shape.length;
+  for (let i = 0; i < len; i++) {
+    const f = shape[i][0], v = shape[i][1];
     const px = x + size * (c * f - s * v * spread);
     const py = y + size * ((s * f + c * v * spread) * tilt - Math.abs(v) * up);
-    if (first) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  };
-  for (let i = 0; i < shape.length; i++) put(shape[i][0], shape[i][1], i === 0);
-  for (let i = shape.length - 2; i > 0; i--) put(shape[i][0], -shape[i][1], false);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  for (let i = len - 2; i > 0; i--) {
+    const f = shape[i][0], v = -shape[i][1];
+    const px = x + size * (c * f - s * v * spread);
+    const py = y + size * ((s * f + c * v * spread) * tilt - Math.abs(v) * up);
+    ctx.lineTo(px, py);
+  }
 }
 
 /* ---- The river of bats --------------------------------------------------- */
 
 /** The way out: up from the trees, across, and over our heads. Fractions of the sky. */
 const RIVER = [[0.075, 1.2], [0.08, 1.02], [0.105, 0.76], [0.22, 0.6], [0.37, 0.62], [0.5, 0.49], [0.63, 0.31], [0.79, 0.28], [0.93, 0.09], [1.12, -0.12]] as const;
-
-/** A point on the river and which way it runs there (Catmull-Rom). */
-function river(t: number): [number, number, number, number] {
-  const span = Math.min(RIVER.length - 3.0001, Math.max(0, t) * (RIVER.length - 3));
-  const i = Math.floor(span), f = span - i;
-  const [a, b, c, d] = [RIVER[i], RIVER[i + 1], RIVER[i + 2], RIVER[i + 3]];
-  const at = (k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * f + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f * f + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f ** 3);
-  const way = (k: 0 | 1) => 0.5 * (c[k] - a[k] + 2 * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * f + 3 * (3 * b[k] - a[k] - 3 * c[k] + d[k]) * f * f);
-  return [at(0), at(1), way(0), way(1)];
-}
 
 interface Bat { at: number; pace: number; side: number; high: number; beat: number; phase: number; own: number }
 
@@ -59,11 +55,28 @@ const makeBats = (n: number): Bat[] => Array.from({ length: n }, () => {
 function drawBats(far: Air, near: Air, bats: readonly Bat[], time: number, color: string) {
   const { w, h } = far;
   const scale = Math.min(1.25, Math.max(0.62, w / 1440));
-  for (const air of [far, near]) { air.ctx.beginPath(); }
-  for (const b of bats) {
+  far.ctx.beginPath();
+  near.ctx.beginPath();
+  const riverMax = RIVER.length - 3.0001;
+  const riverSpan = RIVER.length - 3;
+  for (let bi = 0; bi < bats.length; bi++) {
+    const b = bats[bi];
     // they seem to speed up and spread out as they come closer
     const t = ((b.at + time * 0.026 * b.pace) % 1) ** 2.3;
-    const [x, y, vx, vy] = river(t);
+    const span = Math.min(riverMax, Math.max(0, t) * riverSpan);
+    const i = Math.floor(span), f = span - i;
+    const f2 = f * f, f3 = f2 * f;
+    const a = RIVER[i], rp = RIVER[i + 1], c = RIVER[i + 2], d = RIVER[i + 3];
+    const a0 = a[0], b0 = rp[0], c0 = c[0], d0 = d[0];
+    const a1 = a[1], b1 = rp[1], c1 = c[1], d1 = d[1];
+    const c2x = 2 * a0 - 5 * b0 + 4 * c0 - d0;
+    const c3x = 3 * b0 - a0 - 3 * c0 + d0;
+    const x = 0.5 * (2 * b0 + (c0 - a0) * f + c2x * f2 + c3x * f3);
+    const vx = 0.5 * (c0 - a0 + 2 * c2x * f + 3 * c3x * f2);
+    const c2y = 2 * a1 - 5 * b1 + 4 * c1 - d1;
+    const c3y = 3 * b1 - a1 - 3 * c1 + d1;
+    const y = 0.5 * (2 * b1 + (c1 - a1) * f + c2y * f2 + c3y * f3);
+    const vy = 0.5 * (c1 - a1 + 2 * c2y * f + 3 * c3y * f2);
     const dx = vx * w, dy = vy * h, long = Math.hypot(dx, dy) || 1;
     // the whole river sways, and each bat wanders in it
     const sway = Math.sin(t * 9 - time * 0.42) * 0.05 * t + Math.sin(t * 21 + time * 0.7) * 0.016 * t;
@@ -78,7 +91,10 @@ function drawBats(far: Air, near: Air, bats: readonly Bat[], time: number, color
     const lift = Math.sin(time * b.beat * (1 - t * 0.55) + b.phase) * 0.85 + 0.1;
     trace((t > 0.5 && b.side > -0.1 ? near : far).ctx, size > 5 ? BAT : SPECK, px, py, size, roll, lift, 0.85);
   }
-  for (const air of [far, near]) { air.ctx.fillStyle = color; air.ctx.fill(); }
+  far.ctx.fillStyle = color;
+  far.ctx.fill();
+  near.ctx.fillStyle = color;
+  near.ctx.fill();
 }
 
 /* ---- Vultures on a warm afternoon ---------------------------------------- */
@@ -181,9 +197,19 @@ export function mountFlock(scene: HTMLElement, signal: AbortSignal, awake = () =
   const watch = new IntersectionObserver(([entry]) => {
     seen = entry.isIntersecting;
     if (seen) { last = performance.now(); run(); }
+    else { cancelAnimationFrame(frame); frame = 0; }
   });
   watch.observe(scene);
-  const wake = () => { last = performance.now(); draw(); run(); };
+  const wake = () => {
+    if (!seen || document.hidden || !awake()) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      return;
+    }
+    last = performance.now();
+    draw();
+    run();
+  };
   document.addEventListener('visibilitychange', wake, { signal });
   window.addEventListener('tomfoolery:sky-change', wake, { signal });
   still.addEventListener('change', wake, { signal });

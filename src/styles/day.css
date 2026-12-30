@@ -100,7 +100,7 @@
     linear-gradient(#000 0 0) 0 0 / 100% max(0px, calc(var(--ft) + 1px)) no-repeat;
 }
 .day .sky-v2__gl, .day .sky-v2__living { transition: opacity 700ms ease; }
-.day__now:not(.is-live) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }
+.day__now:not(.is-live) .sky-v2:not(.is-expanded) :is(.sky-v2__gl, .sky-v2__living) { opacity: 0; }
 
 /* The top of the big mesquite is not in the window's painting. */
 .is-live [data-place="homestead"] > .place__land--behind { z-index: 1; opacity: 1; visibility: inherit; background-image: none; filter: brightness(calc(1 - var(--beam, 0) * 0.8)); }

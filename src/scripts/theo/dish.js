@@ -16,6 +16,7 @@ function front() {
 
 export function makeDish(room, sound, vinyl) {
   const g = new T.Group(), glaze = (o) => new T.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.15, envMap: vinyl.env, envMapIntensity: 0.5, ...o }), red = glaze({ color: 0xc95338, side: T.DoubleSide }), cream = glaze({ color: 0xf3e6cd }); g.position.set(DISH.x, 0, DISH.z); room.group.add(g);
+  vinyl.onEnv?.((e) => { red.envMap = cream.envMap = e; red.needsUpdate = cream.needsUpdate = true; });
   const put = (geo, mat, y = 0, to = g) => { const m = new T.Mesh(geo, mat); m.position.y = y; m.castShadow = m.receiveShadow = true; to.add(m); return m; };
   put(lathe([[0.02, 0.01], [0.17, 0.01], [0.2, 0.022], [0.226, 0.06], [0.246, 0.108], [0.246, 0.118], [0.236, 0.118], [0.222, 0.094], [0.196, 0.05], [0.15, 0.03], [0.02, 0.028]]), red); put(new T.TorusGeometry(0.2415, 0.0075, 12, 80).rotateX(Math.PI / 2), cream, 0.118);
   const shade = room.contact(DISH.x, DISH.z, 0.68, 0.68, 0.5, 0.012);

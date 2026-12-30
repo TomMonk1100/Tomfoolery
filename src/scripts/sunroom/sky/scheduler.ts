@@ -211,6 +211,7 @@ export class SkyFrameScheduler {
       if (this.settledTimerId !== null) {
         clearTimeout(this.settledTimerId);
         this.settledTimerId = null;
+        this.lastWasActive = false;
       }
       if (this.rafId === null) {
         this.rafId = requestAnimationFrame(this.handleRaf);
@@ -224,6 +225,7 @@ export class SkyFrameScheduler {
     }
 
     if (this.rafId !== null || this.settledTimerId !== null) return;
+    this.lastWasActive = false;
     const elapsed = nowMs - this.lastRenderMs;
     const waitMs = Math.max(8, this.settledIntervalMs - elapsed);
     this.settledTimerId = setTimeout(() => {

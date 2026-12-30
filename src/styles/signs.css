@@ -154,7 +154,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding: 0.2rem 0.7rem 0;
   color: inherit;
   background: none;
@@ -208,6 +208,10 @@
 @media (scripting: none) { .gantry__sky { display: none; } }
 
 .gantry :focus-visible { outline-color: var(--sign-yellow); outline-offset: 2px; }
+.gantry [aria-current="page"]:focus-visible,
+:is(.btn--yellow, .sign--yellow, .tab[aria-pressed="true"], .tab.is-active):focus-visible {
+  outline-color: #fff;
+}
 
 /* What the blue sign just did: a small white one, swinging on two hooks. */
 .gantry__said {
@@ -339,7 +343,6 @@
 /* The page dims behind an open menu, and a tap there only shuts it. */
 .site-index__shade { position: fixed; inset: 0; z-index: -1; background: rgba(9, 12, 36, 0.55); cursor: pointer; animation: shade 260ms ease both; }
 .site-index.is-closing .site-index__shade { animation: shade 190ms ease reverse forwards; }
-.site-index.is-closing .site-index__panel { animation: sign-lift 190ms ease-in forwards; }
 @keyframes shade { from { opacity: 0; } }
 @keyframes sign-lift { to { opacity: 0; transform: perspective(700px) rotateX(-38deg) translateY(-10px); } }
 
@@ -356,7 +359,6 @@
   --inset: 0.22rem;
   --rule: 0.2rem;
   transform-origin: 50% 0;
-  animation: sign-drop 420ms cubic-bezier(0.34, 1.35, 0.5, 1) both;
 }
 
 @media (min-width: 700px) {
@@ -435,7 +437,7 @@
   box-shadow: inset 0 0 0 2px var(--sign-black);
 }
 .tab:disabled { opacity: 0.45; cursor: not-allowed; }
-.tab small { font-size: 0.86em; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tab small { font-size: 0.875rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ---- Signs standing in the landscape --------------------------------------- */
 .roadsign {
@@ -512,10 +514,6 @@
 }
 
 .shield svg { grid-area: 1 / 1; width: 88%; margin-top: 0.4em; fill: #fff; }
-.shield b { grid-area: 1 / 1; position: relative; margin: 0.55em 0 0 0.9em; font-size: 1.95em; font-weight: 800; letter-spacing: -0.05em; }
-.shield[data-digits="1"] b, .shield[data-digits="2"] b { font-size: 2.3em; }
-.shield[data-digits="4"] b { font-size: 1.62em; margin-left: 0.75em; }
-.shield[data-digits="5"] b { font-size: 1.36em; margin-left: 0.8em; letter-spacing: -0.06em; }
 .shield__word { position: absolute; top: 0.95em; left: 0.62em; color: #fff; font-size: 0.68em; font-weight: 800; letter-spacing: 0.02em; }
 .shield__word--long { font-size: 0.56em; left: 0.7em; }
 .shield__word--end { top: auto; right: 0.6em; bottom: 0.55em; left: auto; }
@@ -555,4 +553,7 @@
 @keyframes toast {
   0%, 100% { opacity: 0; transform: translateY(1.5rem) rotate(-3deg); }
   9%, 90% { opacity: 1; transform: rotate(-1deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
 }

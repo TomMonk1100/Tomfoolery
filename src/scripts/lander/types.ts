@@ -118,6 +118,7 @@ export interface Ufo {
 }
 export interface Projectile {
   x: number; y: number; vx: number; vy: number; alive: boolean;
+  huntsUfo?: Ufo;
 }
 
 // --- Particles ----------------------------------------------------------------

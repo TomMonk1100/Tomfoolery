@@ -383,6 +383,7 @@ const lens = (id: string) => {
   let page: AbortController | undefined;
   document.addEventListener('astro:before-swap', () => page?.abort());
   document.addEventListener('astro:page-load', () => {
+    page?.abort();
     const walk = document.querySelector<HTMLElement>('[data-walk]');
     const view = document.querySelector<HTMLElement>('[data-roomview]');
     const shelf = document.querySelector<HTMLElement>('[data-shelf]');

@@ -89,9 +89,14 @@ export function stepLife(life: Life, dt: number, time: number): void {
 }
 
 const GLOW = new Map<string, HTMLCanvasElement>();
+const MAX_GLOW_CACHE = 16;
 function glow(rgb: string): HTMLCanvasElement {
   let c = GLOW.get(rgb);
   if (c) return c;
+  if (GLOW.size >= MAX_GLOW_CACHE) {
+    const first = GLOW.keys().next().value;
+    if (first !== undefined && first !== '255,214,110') GLOW.delete(first);
+  }
   c = document.createElement('canvas'); c.width = c.height = 64;
   const g = c.getContext('2d')!, d = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   d.addColorStop(0, `rgba(${rgb},1)`); d.addColorStop(0.18, `rgba(${rgb},.55)`); d.addColorStop(0.5, `rgba(${rgb},.14)`); d.addColorStop(1, `rgba(${rgb},0)`);
@@ -126,7 +131,11 @@ export function drawLife(ctx: CanvasRenderingContext2D, life: Life, view: View):
 
   ctx.globalCompositeOperation = 'lighter';
   /* Dust turning over in the light from the window. */
-  const w = room.window, tint = view.beam.map((c) => Math.round(255 * Math.min(1, c / Math.max(...view.beam)))).join(',');
+  const w = room.window;
+  const maxBeam = Math.max(...view.beam) || 1;
+  const tint = view.beam
+    .map((c) => Math.min(255, Math.round((255 * Math.min(1, c / maxBeam)) / 8) * 8))
+    .join(',');
   const dust = glow(tint);
   for (const m of life.motes) {
     const top = [w.x + w.w * m.across, w.y + w.h * m.down];

@@ -51,8 +51,14 @@ export function assessApproach(
   ship: { x: number; vx: number; vy: number; angle: number },
   terrain: ApproachTerrain, stats: ApproachStats
 ) {
-  const covers = (p: { xStart: number; xEnd: number }) =>
-    ship.x > p.xStart - stats.padBonus / 2 && ship.x < p.xEnd + stats.padBonus / 2;
+  const covers = (p: { xStart: number; xEnd: number }) => {
+    if (stats.slideLanding > 0) {
+      const mid = (p.xStart + p.xEnd) / 2;
+      const half = ((p.xEnd - p.xStart + stats.padBonus) * 0.9) / 2;
+      return ship.x > mid - half && ship.x < mid + half;
+    }
+    return ship.x > p.xStart - stats.padBonus / 2 && ship.x < p.xEnd + stats.padBonus / 2;
+  };
   const onPad = covers(terrain.pad);
   const camp = terrain.camps.find(covers);
   const onStart = covers(terrain.start);

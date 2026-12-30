@@ -180,14 +180,15 @@ function handle(c: Context, [light, body, mid, deep, dark]: string[]) {
   c.restore();
 }
 
-export function drawTable(canvas: HTMLCanvasElement, glaze: keyof typeof glazes, wood = true): void {
-  const c = canvas.getContext('2d');
-  if (!c) return;
-  const scale = canvas.width / 1000;
+const TABLE_CACHE_MAX = 4;
+const tableCache = new Map<string, HTMLCanvasElement>();
+
+function renderTable(c: Context, width: number, height: number, glaze: keyof typeof glazes, wood: boolean): void {
+  const scale = width / 1000;
   const [light, body, mid, deep, dark] = glazes[glaze];
   c.save();
-  if (wood) walnut(c, canvas.width);
-  else c.clearRect(0, 0, canvas.width, canvas.height);
+  if (wood) walnut(c, width);
+  else c.clearRect(0, 0, width, height);
   c.scale(scale, scale);
   c.translate(500, 500);
   const shadow = (r: number, x: number, y: number, outer: number, alpha: number) => {
@@ -298,6 +299,39 @@ export function drawTable(canvas: HTMLCanvasElement, glaze: keyof typeof glazes,
   glint(361.5, 3.45, 4.34, 2.0, '#f3b46422');
   disc(c, 356, '#713819');
   c.restore();
+}
+
+export function drawTable(canvas: HTMLCanvasElement, glaze: keyof typeof glazes, wood = true): void {
+  const c = canvas.getContext('2d');
+  if (!c || canvas.width <= 0 || canvas.height <= 0) return;
+  if (typeof document === 'undefined') {
+    renderTable(c, canvas.width, canvas.height, glaze, wood);
+    return;
+  }
+  const key = `${glaze}:${wood ? 1 : 0}:${canvas.width}x${canvas.height}`;
+  let plate = tableCache.get(key);
+  if (plate) {
+    tableCache.delete(key);
+    tableCache.set(key, plate);
+  } else {
+    plate = document.createElement('canvas');
+    plate.width = canvas.width;
+    plate.height = canvas.height;
+    const plateCtx = plate.getContext('2d');
+    if (!plateCtx) return;
+    renderTable(plateCtx, plate.width, plate.height, glaze, wood);
+    tableCache.set(key, plate);
+    while (tableCache.size > TABLE_CACHE_MAX) {
+      const oldest = tableCache.keys().next().value;
+      if (oldest === undefined) break;
+      const evicted = tableCache.get(oldest)!;
+      tableCache.delete(oldest);
+      evicted.width = 0;
+      evicted.height = 0;
+    }
+  }
+  c.clearRect(0, 0, canvas.width, canvas.height);
+  c.drawImage(plate, 0, 0);
 }
 
 export function drawFinish(canvas: HTMLCanvasElement, skipBubbles = true): void {

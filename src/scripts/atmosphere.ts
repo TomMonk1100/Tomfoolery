@@ -151,6 +151,12 @@ let shootTimer = 0;
  */
 export function suspendAtmosphereCanvas(suspended: boolean): void {
   suspendCount = Math.max(0, suspendCount + (suspended ? 1 : -1));
+  if (suspendCount > 0) {
+    clearTimeout(shootTimer);
+    shootTimer = 0;
+  } else if (installed && shootTimer === 0) {
+    waitForStar();
+  }
 }
 
 /** One shooting star, somewhere off to the side of what is on screen. */
@@ -176,19 +182,26 @@ function shoot(): void {
   );
 }
 
+function canShootStar(): boolean {
+  return (
+    !document.hidden &&
+    suspendCount === 0 &&
+    document.documentElement.dataset.skyTheme === 'night' &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 /** Now and then at night, while someone is looking. */
 function waitForStar(first = false): void {
   clearTimeout(shootTimer);
+  shootTimer = 0;
+  if (!canShootStar()) return;
   shootTimer = window.setTimeout(() => {
-    if (
-      !document.hidden &&
-      suspendCount === 0 &&
-      document.documentElement.dataset.skyTheme === 'night' &&
-      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
+    shootTimer = 0;
+    if (canShootStar()) {
       shoot();
+      waitForStar();
     }
-    waitForStar();
   }, first ? 3500 : 9000 + Math.random() * 14000);
 }
 
@@ -237,9 +250,33 @@ export function initAtmosphere() {
 
   waitForStar(true);
 
+  window.addEventListener('tomfoolery:sky-change', () => {
+    if (canShootStar()) {
+      if (shootTimer === 0) waitForStar(true);
+    } else {
+      clearTimeout(shootTimer);
+      shootTimer = 0;
+    }
+  });
+  window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+    if (canShootStar()) {
+      if (shootTimer === 0) waitForStar();
+    } else {
+      clearTimeout(shootTimer);
+      shootTimer = 0;
+    }
+  });
+
   // A page left open, or a tab come back to, keeps up with the clock.
   const keepUp = () => {
-    if (!document.hidden) applySkyMode(getSavedSkyMode(), false);
+    if (document.hidden) {
+      clearTimeout(shootTimer);
+      shootTimer = 0;
+      return;
+    }
+    const activeMode = getSavedSkyMode();
+    if (activeMode === 'live') applySkyMode(activeMode, false);
+    if (shootTimer === 0) waitForStar();
   };
   document.addEventListener('visibilitychange', keepUp);
   window.setInterval(keepUp, 5 * 60_000);

@@ -3,8 +3,8 @@ import { playDialTick } from '../foley';
 import { dayAt, dayKey, dayName, dayNumber, parseDay, sameDay, today, type Day } from './calendar';
 import { mountSkyToys } from './sky-toys';
 import { mountTweetSky } from './tweet-sky';
-import { card, foundCard, yearGroups } from './slips';
-import { loadEverything, loadMonth, on, timeOf, writeTweet, yearOf, type Tweet } from './tweets';
+import { appendYearGroups, card, foundCard, yearGroups } from './slips';
+import { loadEverything, loadMonth, on, searchableText, timeOf, writeTweet, yearOf, type Tweet } from './tweets';
 
 const PAGE = 60;
 const count = (n: number, one = 'tweet') => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
@@ -194,8 +194,11 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
   let sought = '';
 
   function deal(next: number) {
+    const prevShown = shown;
     shown = Math.min(hits.length, next);
-    results.replaceChildren(...yearGroups(hits.slice(0, shown), found));
+    const groups = yearGroups(hits.slice(prevShown, shown), found);
+    if (prevShown === 0) results.replaceChildren(...groups);
+    else appendYearGroups(results, groups);
     const left = hits.length - shown;
     more.hidden = left === 0;
     more.textContent = `Show ${Math.min(PAGE, left)} more`;
@@ -205,12 +208,15 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
   async function look(words: string) {
     const mine = ++query;
     results.replaceChildren();
+    shown = 0;
     more.hidden = true;
     if (words.length < 2) { status.textContent = ''; return; }
     status.textContent = 'Reading all ten years…';
     let found: Tweet[];
     try {
-      found = (await loadEverything()).filter((t) => t.text.toLowerCase().includes(words)).sort((a, b) => (a.ts < b.ts ? -1 : 1));
+      found = (await loadEverything())
+        .filter((t) => searchableText(t).includes(words))
+        .sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
     } catch {
       if (mine === query) status.textContent = 'Could not load the tweets. Try again in a minute.';
       return;
@@ -218,6 +224,7 @@ export function mountOnThisDay(root: HTMLElement, signal: AbortSignal): void {
     if (mine !== query || signal.aborted) return;
     hits = found;
     sought = words;
+    shown = 0;
     deal(PAGE);
   }
 

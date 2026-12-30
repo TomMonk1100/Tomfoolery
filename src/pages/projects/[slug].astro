@@ -196,6 +196,7 @@ function fmt(date: Date) {
   let page: AbortController | undefined;
   document.addEventListener('astro:before-swap', () => page?.abort());
   document.addEventListener('astro:page-load', () => {
+    page?.abort();
     if (!document.querySelector('[data-specimen-frame]')) return;
     page = new AbortController();
     mountSpecimen(page.signal);
@@ -371,11 +372,12 @@ function fmt(date: Date) {
     .machine__screen:not(:global(.is-fitted)) iframe { height: 72svh; min-height: 380px; }
   }
   /* A phone on its side: words and instructions share the width. */
-  @media (max-height: 32rem) and (min-width: 40rem) {
+  @media (orientation: landscape) and (max-height: 30rem) {
     .wall__head { grid-template-columns: minmax(0, 1fr) minmax(17rem, 0.8fr); gap: 1.4rem; align-items: start; }
     .wall__words { padding-bottom: 1.4rem; }
     .wall__side { align-self: start; padding-bottom: 5rem; }
     .wall__pip { width: 5.6rem; }
     .tips { font-size: 0.95rem; }
+    .machine__screen:not(:global(.is-fitted)) iframe { min-height: 220px; }
   }
 </style>

@@ -19,16 +19,7 @@ interface VaultCard {
 
 const imageMap = cardImagesData.images as Record<string, string>;
 
-const setMap = new Map<string, VaultCard[]>();
-for (const card of vault.cards as VaultCard[]) {
-  if (!setMap.has(card.set)) setMap.set(card.set, []);
-  setMap.get(card.set)!.push(card);
-}
-
-function numericOrder(num: string): number {
-  const m = String(num || '').match(/(\d+)/);
-  return m ? parseInt(m[1], 10) : 999999;
-}
+const setCount = new Set((vault.cards as VaultCard[]).map((c) => c.set)).size;
 
 function hitRank(rarity: string): number {
   if (/special illustration|hyper/i.test(rarity)) return 5;
@@ -37,71 +28,6 @@ function hitRank(rarity: string): number {
   if (/double rare|holo/i.test(rarity)) return 2;
   return 1;
 }
-
-const PINNED_SETS = ['Chaos Rising', 'Destined Rivals'];
-
-const setsPayload = [...setMap.entries()]
-  .map(([setName, cards]) => {
-    const sortedCards = [...cards].sort((a, b) => {
-      const diff = numericOrder(a.number) - numericOrder(b.number);
-      if (diff !== 0) return diff;
-      return a.name.localeCompare(b.name);
-    });
-
-    const totalQty = sortedCards.reduce((sum, c) => sum + (c.qty || 1), 0);
-    const uniqueNumbers = new Set(sortedCards.map((c) => c.number || c.name)).size;
-    const latestDate = sortedCards.reduce(
-      (max, c) => (c.dateAdded && c.dateAdded > max ? c.dateAdded : max),
-      ''
-    );
-
-    const previews: string[] = [];
-    const seenPreview = new Set<string>();
-    const byHit = [...sortedCards].sort((a, b) => hitRank(b.rarity) - hitRank(a.rarity));
-    for (const c of byHit) {
-      const img = c.number ? imageMap[`${c.set}::${c.number}`] : undefined;
-      if (img && !seenPreview.has(img)) {
-        seenPreview.add(img);
-        previews.push(img);
-        if (previews.length >= 3) break;
-      }
-    }
-
-    return {
-      name: setName,
-      totalQty,
-      uniqueCount: uniqueNumbers,
-      latestDate,
-      previews,
-      badge:
-        setName === 'Chaos Rising'
-          ? 'active'
-          : setName === 'Destined Rivals'
-            ? 'complete'
-            : null,
-      cards: sortedCards.map((c) => ({
-        n: c.name,
-        num: c.number,
-        r: c.rarity,
-        v: c.variant,
-        g: c.grade,
-        c: c.condition,
-        q: c.qty,
-        d: c.dateAdded,
-        img: c.number ? imageMap[`${c.set}::${c.number}`] ?? '' : '',
-      })),
-    };
-  })
-  .sort((a, b) => {
-    const pa = PINNED_SETS.indexOf(a.name);
-    const pb = PINNED_SETS.indexOf(b.name);
-    if (pa !== -1 || pb !== -1) {
-      if (pa === -1) return 1;
-      if (pb === -1) return -1;
-      return pa - pb;
-    }
-    return b.totalQty - a.totalQty || a.name.localeCompare(b.name);
-  });
 
 // Curated Collector's Display Case: top 8 illustrated hits across the collection
 const displayHits = (vault.cards as VaultCard[])
@@ -114,10 +40,6 @@ const displayHits = (vault.cards as VaultCard[])
     }
     return acc;
   }, []);
-
-const clientPayload = JSON.stringify({
-  sets: setsPayload,
-}).replace(/</g, '\\u003c');
 ---
 
 <section class="vault-gallery vault" id="card-vault" aria-labelledby="vault-gallery-heading">
@@ -150,7 +72,7 @@ const clientPayload = JSON.stringify({
 
   <div class="shelf">
     <div class="shelf__head">
-      <h2 class="giant giant--l">All {setsPayload.length} sets</h2>
+      <h2 class="giant giant--l">All {setCount} sets</h2>
       <input
         type="search"
         class="shelf__search"
@@ -188,8 +110,6 @@ const clientPayload = JSON.stringify({
       </div>
     </div>
   </dialog>
-
-  <script type="application/json" data-vault-payload set:html={clientPayload} />
 </section>
 
 <script>
@@ -222,7 +142,23 @@ const clientPayload = JSON.stringify({
 
   let cleanupVault: (() => void) | null = null;
   let vaultBound = false;
+  let vaultPromise: Promise<SetGroup[]> | null = null;
 
+  function loadVaultSets(): Promise<SetGroup[]> {
+    if (!vaultPromise) {
+      vaultPromise = fetch('/pokemon/vault.json')
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json() as Promise<{ sets?: SetGroup[] }>;
+        })
+        .then((data) => data.sets ?? [])
+        .catch((err) => {
+          vaultPromise = null;
+          throw err;
+        });
+    }
+    return vaultPromise;
+  }
 
   function toHiRes(url: string): string {
     return url && url.endsWith('.png') && !url.endsWith('_hires.png')
@@ -240,7 +176,7 @@ const clientPayload = JSON.stringify({
   }
 
   /** The same cloth as the set's spine on the shelf; its sleeves take the colour too. */
-  const dyeFor = (name: string, badge?: string): string =>
+  const dyeFor = (name: string, badge?: string | null): string =>
     badge === 'active' || /chaos rising/i.test(name) ? '#1C2B6B'
       : badge === 'complete' || /destined rivals/i.test(name) ? '#97211C'
         : SPINE_DYES[hash(name) % SPINE_DYES.length];
@@ -263,7 +199,6 @@ const clientPayload = JSON.stringify({
     cleanupVault = null;
 
     const root = document.querySelector<HTMLElement>('.vault-gallery');
-    const payloadEl = root?.querySelector<HTMLScriptElement>('[data-vault-payload]');
     const stageEl = root?.querySelector<HTMLElement>('[data-binder-stage]');
     const stageKicker = root?.querySelector<HTMLElement>('[data-stage-kicker]');
     const stageTitle = root?.querySelector<HTMLElement>('[data-stage-title]');
@@ -283,14 +218,30 @@ const clientPayload = JSON.stringify({
     const shelfBack = root?.querySelector<HTMLButtonElement>('[data-stage-shelf]');
     const lightbox = root?.querySelector<HTMLDialogElement>('[data-card-lightbox]');
 
-    if (!root || !payloadEl || !stageGrid || !shelfGrid) return;
+    if (!root || !stageGrid || !shelfGrid) return;
 
-    let sets: SetGroup[] = [];
-    try {
-      sets = JSON.parse(payloadEl.textContent || '{}').sets || [];
-    } catch {
-      return;
-    }
+    const extras = new AbortController();
+    const onBeforeSwap = () => {
+      cleanupVault?.();
+      cleanupVault = null;
+    };
+    document.addEventListener('astro:before-swap', onBeforeSwap, { once: true });
+    cleanupVault = () => {
+      extras.abort();
+      document.removeEventListener('astro:before-swap', onBeforeSwap);
+    };
+
+    void loadVaultSets().then((sets) => {
+      if (extras.signal.aborted || !root.isConnected || !stageGrid.isConnected || !shelfGrid.isConnected) return;
+      mountVault(sets);
+    }).catch(() => {
+      if (extras.signal.aborted || !root.isConnected) return;
+      if (stageCounts) stageCounts.textContent = 'Offline right now';
+      if (statusEl) statusEl.textContent = 'Could not load the binders. Check your connection and try again.';
+    });
+
+    function mountVault(sets: SetGroup[]): void {
+    if (!root || !stageGrid || !shelfGrid) return;
 
     let activeSetName = sets[0]?.name || 'Chaos Rising';
     let activeFilter: 'major' | 'all' | 'hits' | 'small' = 'major';
@@ -316,7 +267,6 @@ const clientPayload = JSON.stringify({
       });
     }
 
-    const extras = new AbortController();
     extras.signal.addEventListener('abort', () => { sliding.abort(); clearTimeout(pulling); });
     const openedForBack = lightbox ? backCloses(lightbox, () => lightbox.close(), extras.signal) : undefined;
 
@@ -787,7 +737,8 @@ const clientPayload = JSON.stringify({
       renderStage();
       stageGrid.classList.remove('is-turning');
       const fresh = Array.from(stageGrid.querySelectorAll<HTMLElement>(':scope > .pocket'));
-      if (at >= 0) (fresh[Math.min(at, fresh.length - 1)] as HTMLElement | undefined)?.focus({ preventScroll: true });
+      const freshButtons = Array.from(stageGrid.querySelectorAll<HTMLButtonElement>(':scope > button.pocket'));
+      if (at >= 0 && freshButtons.length > 0) freshButtons[Math.min(at, freshButtons.length - 1)]?.focus({ preventScroll: true });
       else if (focused === stageNext && stageNext.disabled) stagePrev.focus({ preventScroll: true });
       else if (focused === stagePrev && stagePrev.disabled) stageNext.focus({ preventScroll: true });
       if (still() || old.length < 9 || fresh.length < 9) return;
@@ -1047,12 +998,6 @@ const clientPayload = JSON.stringify({
       pullTimer = window.setTimeout(onRandomPull, 120);
     }
 
-    const onBeforeSwap = () => {
-      cleanupVault?.();
-      cleanupVault = null;
-    };
-    document.addEventListener('astro:before-swap', onBeforeSwap, { once: true });
-
     cleanupVault = () => {
       extras.abort();
       if (pullTimer !== null) {
@@ -1085,9 +1030,9 @@ const clientPayload = JSON.stringify({
       window.removeEventListener('keydown', onKeyDown);
       filterHandlers.forEach((fn) => fn());
     };
+    }
   }
 
-  setupVault();
   if (!vaultBound) {
     vaultBound = true;
     document.addEventListener('astro:page-load', setupVault);
@@ -1136,12 +1081,12 @@ const clientPayload = JSON.stringify({
 
   .pocket .cface { height: 100%; aspect-ratio: auto; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); transition: transform 380ms cubic-bezier(0.34, 1.5, 0.5, 1); }
   .pocket::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(118deg, rgba(255, 255, 255, 0.26) 8%, transparent 26%, transparent 70%, rgba(255, 255, 255, 0.09)); pointer-events: none; }
-  .pocket.is-holo::before { content: ""; position: absolute; inset: 4.5%; z-index: 1; border-radius: 0.34rem; background: linear-gradient(115deg, transparent 25%, rgba(255, 123, 181, 0.5) 38%, rgba(255, 210, 94, 0.5) 46%, rgba(92, 200, 255, 0.5) 56%, transparent 70%) 0 0 / 260% 100%; mix-blend-mode: color-dodge; opacity: 0; pointer-events: none; transition: opacity 260ms ease, background-position 900ms ease; }
+  .pocket.is-holo .cface::before { content: ""; position: absolute; inset: 0 -80%; z-index: 1; background: linear-gradient(115deg, transparent 25%, rgba(255, 123, 181, 0.5) 38%, rgba(255, 210, 94, 0.5) 46%, rgba(92, 200, 255, 0.5) 56%, transparent 70%); mix-blend-mode: color-dodge; opacity: 0; translate: 30% 0; pointer-events: none; transition: opacity 260ms ease, translate 900ms ease; }
   button.pocket:hover, button.pocket:focus-visible { z-index: 2; }
   .is-turning button.pocket { animation: pocket-in 380ms cubic-bezier(0.34, 1.4, 0.5, 1) backwards; animation-delay: calc(var(--n) * 22ms); }
   @keyframes pocket-in { from { opacity: 0; rotate: y 70deg; } }
   button.pocket:hover .cface { transform: translateY(-7%) scale(1.05) rotate(-1deg); }
-  button.pocket.is-holo:hover::before { opacity: 1; background-position: 100% 0; }
+  button.pocket.is-holo:hover .cface::before { opacity: 1; translate: -30% 0; }
   .pocket--empty { cursor: default; opacity: 0.6; }
   .pocket__qty { position: absolute; right: -0.2rem; top: -0.3rem; z-index: 2; padding: 0.24em 0.5em 0.1em; color: #14161F; background: #FFC61A; border-radius: 0.35em; font-size: 0.95rem; font-weight: 850; line-height: 1.1; }
 

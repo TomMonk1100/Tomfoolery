@@ -76,6 +76,8 @@ export interface SkyRenderFrameState {
   neonPower?: number;
   /** Where the landscape sits on the stage right now. */
   painting: Painting;
+  /** Adaptive quality tier used to size and throttle the cloud map FBO. */
+  resolvedQuality?: import('./scheduler').ResolvedQuality;
 }
 
 type AtlasSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
@@ -263,8 +265,6 @@ uniform float u_sunAzRad;
 uniform float u_moonAltRad;
 uniform float u_moonAzRad;
 uniform float u_moonFrac;
-uniform float u_stormGlow;
-uniform float u_stormGlowAzRad;
 uniform int u_cloudSqrtPack;
 
 const float FOUR_PI = 12.56637061436;
@@ -411,14 +411,6 @@ void main() {
   cumCol += vec3(0.06, 0.085, 0.145) * moonSilver * 0.25;
   cumCol *= nightScale;
 
-  // Soft distant storm cloud brightening (never strobe!)
-  if (u_stormGlow > 0.005) {
-    float viewAz = atan(viewDir.x, viewDir.z);
-    float fAlign = pow(max(cos(viewAz - u_stormGlowAzRad), 1e-5), 3.0);
-    float fAlt = smoothstep(2.0, 20.0, altDeg) * oneMinusSmoothstep(42.0, 78.0, altDeg);
-    cumCol += vec3(0.28, 0.34, 0.48) * u_stormGlow * (0.25 + 0.75 * fAlign) * fAlt;
-  }
-
   // Porter-Duff premultiplied composite (cumulus over cirrus)
   vec3 premul = cumCol * cumAlpha + ciCol * ciA * (1.0 - cumAlpha);
   float totalA = cumAlpha + ciA * (1.0 - cumAlpha);
@@ -483,7 +475,7 @@ float fbm4(vec2 p) {
 }
 
 vec3 sampleSkyLut(vec3 dir) {
-  float az = atan(dir.x, dir.z);
+  float az = length(dir.xz) < 1e-5 ? 0.0 : atan(dir.x, dir.z);
   float relAz = mod(az - u_sunAzRad + PI, TWO_PI) - PI;
   float u = relAz / TWO_PI + 0.5;
   float altNorm = clamp(asin(clamp(dir.y, -1.0, 1.0)) / (PI * 0.5), -1.0, 1.0);
@@ -563,7 +555,7 @@ void main() {
       float dPx = length(cellF - jit);
       float dotS = oneMinusSmoothstep(0.02, 0.11, dPx);
       float ext = smoothstep(2.0, 18.0, altDeg);
-      float lumS = pow((seed - 0.79) / 0.21, 2.2) * (0.42 + 0.60 * band) * ext;
+      float lumS = pow(max((seed - 0.79) / 0.21, 1e-5), 2.2) * (0.42 + 0.60 * band) * ext;
       vec3 tintS = mix(vec3(0.76, 0.86, 1.0), vec3(1.0, 0.90, 0.76), hash21(sc + vec2(29.1, 41.3)));
       sky += tintS * dotS * lumS * nightW * mwCloudAtten * 0.80;
     }
@@ -713,6 +705,8 @@ ${GLSL_CAMERA_AND_MATH}
 uniform sampler2D u_cloudMap;
 uniform int u_cloudSqrtPack;
 uniform float u_hdrGain;
+uniform float u_stormGlow;
+uniform float u_stormGlowAzRad;
 
 void main() {
   vec3 ray = fragToWorldRay(gl_FragCoord.xy);
@@ -725,6 +719,14 @@ void main() {
   vec3 rawRgb = u_cloudSqrtPack == 1 ? (c.rgb * c.rgb) : c.rgb;
   // Decode Reinhard-packed linear cloud radiance
   vec3 premulLin = rawRgb / max(vec3(1.0) - rawRgb * 0.999, vec3(0.01));
+  // Soft distant storm cloud brightening (never strobe, no 512x512 cloud FBM rebuild!)
+  if (u_stormGlow > 0.005 && c.a > 0.001) {
+    float viewAz = length(ray.xz) < 1e-5 ? 0.0 : atan(ray.x, ray.z);
+    float altDeg = degrees(asin(clamp(ray.y, -1.0, 1.0)));
+    float fAlign = pow(max(cos(viewAz - u_stormGlowAzRad), 1e-5), 3.0);
+    float fAlt = smoothstep(2.0, 20.0, altDeg) * (1.0 - smoothstep(42.0, 78.0, altDeg));
+    premulLin += vec3(0.28, 0.34, 0.48) * u_stormGlow * (0.25 + 0.75 * fAlign) * fAlt * c.a;
+  }
   float horSoft = smoothstep(0.0, 0.035, ray.y);
   fragColor = vec4(premulLin * horSoft * u_hdrGain, c.a * horSoft);
 }
@@ -784,7 +786,7 @@ float surfaceNoise(vec2 p) {
 }
 
 vec3 sampleSkyLutSimple(vec3 dir) {
-  float az = atan(dir.x, dir.z);
+  float az = length(dir.xz) < 1e-5 ? 0.0 : atan(dir.x, dir.z);
   float relAz = mod(az - u_sunAzRad + PI, TWO_PI) - PI;
   float u = relAz / TWO_PI + 0.5;
   float altNorm = clamp(asin(clamp(dir.y, -1.0, 1.0)) / (PI * 0.5), -1.0, 1.0);
@@ -853,7 +855,8 @@ void main() {
   float moonVis = smoothstep(2.0, 15.0, degrees(u_moonAltRad)) * u_moonFrac;
 
   vec3 horCol = sampleSkyLutSimple(normalize(vec3(ray.x, 0.02, ray.z)));
-  vec3 zenCol = sampleSkyLutSimple(vec3(0.0, 1.0, 0.0));
+  vec4 zt = texture(u_skyLut, vec2(0.5, 1.0));
+  vec3 zenCol = u_useRgbm == 1 ? zt.rgb * zt.a * 6.0 : zt.rgb;
 
   // Linear-light physical ground illumination matched 1:1 to sky LUT!
   vec3 dayLight = mix(vec3(0.84, 0.89, 1.00), vec3(1.16, 1.08, 0.94), sunSide * 0.65 + faceDot * 0.35);
@@ -1221,6 +1224,7 @@ export function createSkyWorldRenderer(
   let maxAnisotropy = 1;
 
   let lost = false;
+  let destroyed = false;
   let lutRebuilds = 0;
   let cloudRebuilds = 0;
   let lastDrawMs = 0;
@@ -1248,6 +1252,7 @@ export function createSkyWorldRenderer(
   let lutFbo: WebGLFramebuffer | null = null;
   let cloudTex: WebGLTexture | null = null;
   let cloudFbo: WebGLFramebuffer | null = null;
+  let cloudSize = 512;
   let hdrTex: WebGLTexture | null = null;
   let hdrFbo: WebGLFramebuffer | null = null;
   let hdrW = 0;
@@ -1287,7 +1292,8 @@ export function createSkyWorldRenderer(
   let lastCloudTime = -1;
 
   const createFboTarget = (w: number, h: number, useHalfFloat: boolean, wrapS: number = gl.CLAMP_TO_EDGE) => {
-    const tex = gl.createTexture()!;
+    const tex = gl.createTexture();
+    if (!tex) return null;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -1298,7 +1304,11 @@ export function createSkyWorldRenderer(
     } else {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     }
-    const fbo = gl.createFramebuffer()!;
+    const fbo = gl.createFramebuffer();
+    if (!fbo) {
+      gl.deleteTexture(tex);
+      return null;
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     const complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
@@ -1316,7 +1326,8 @@ export function createSkyWorldRenderer(
     mipmap: boolean,
     wraps360: boolean
   ) => {
-    const tex = gl.createTexture()!;
+    const tex = gl.createTexture();
+    if (!tex) return null;
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
@@ -1345,130 +1356,214 @@ export function createSkyWorldRenderer(
   let cloudUsesFloat = false;
   let hdrUsesFloat = false;
 
-  const initResources = (): boolean => {
-    // Re-query WebGL2 extensions on every init/restore per spec so context restore never hits GL_INVALID_ENUM.
-    hasFloat = Boolean(gl.getExtension('EXT_color_buffer_float'));
-    hasHalfFloat = Boolean(gl.getExtension('EXT_color_buffer_half_float'));
-    floatLutSupported = hasFloat || hasHalfFloat;
-    anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
-    maxAnisotropy = anisotropy ? Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
-
-    // Reset stale handles from any lost WebGL context so recovery rebuilds EVERYTHING cleanly!
+  const resetHandles = () => {
+    skyLutProg = null;
+    cloudMapProg = null;
+    worldSkyProg = null;
+    starProg = null;
+    cloudCompProg = null;
+    atlasProg = null;
+    postProg = null;
+    quadVao = null;
+    quadVbo = null;
+    starVao = null;
+    starQuadVbo = null;
+    starInstVbo = null;
+    lutTex = null;
+    lutFbo = null;
+    cloudTex = null;
+    cloudFbo = null;
     hdrTex = null;
     hdrFbo = null;
     hdrW = 0;
     hdrH = 0;
-    for (const a of atlases.values()) a.albedoTex = a.maskTex = null;
-
-    skyLutProg = link(gl, FULLSCREEN_VERT, SKY_LUT_FRAG);
-    cloudMapProg = link(gl, FULLSCREEN_VERT, CLOUD_MAP_FRAG);
-    worldSkyProg = link(gl, FULLSCREEN_VERT, WORLD_SKY_FRAG);
-    starProg = link(gl, STAR_VERT, STAR_FRAG);
-    cloudCompProg = link(gl, FULLSCREEN_VERT, CLOUD_COMPOSITE_FRAG);
-    atlasProg = link(gl, FULLSCREEN_VERT, ATLAS_FRAG);
-    postProg = link(gl, FULLSCREEN_VERT, FINAL_POST_FRAG);
-    if (!skyLutProg || !cloudMapProg || !worldSkyProg || !starProg || !cloudCompProg || !atlasProg || !postProg) {
-      return false;
+    for (const a of atlases.values()) {
+      a.albedoTex = null;
+      a.maskTex = null;
     }
+  };
 
-    const camNames = ['u_cssSize', 'u_backingSize', 'u_focalPx', 'u_camForward', 'u_camRight', 'u_camUp'];
-    uSkyLut = cacheUniforms(skyLutProg, [
-      'u_sunAltRad', 'u_sunAzRad', 'u_overcast', 'u_cloudCover', 'u_storm', 'u_townGlowAzRad', 'u_useRgbm',
-    ]);
-    uCloudMap = cacheUniforms(cloudMapProg, [
-      'u_cloudTravel', 'u_windDir', 'u_cloudCover', 'u_overcast', 'u_storm',
-      'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad', 'u_moonAzRad', 'u_moonFrac',
-      'u_stormGlow', 'u_stormGlowAzRad', 'u_cloudSqrtPack',
-    ]);
-    uWorldSky = cacheUniforms(worldSkyProg, [
-      ...camNames, 'u_skyLut', 'u_useRgbm', 'u_sunAltRad', 'u_sunAzRad',
-      'u_moonAltRad', 'u_moonAzRad', 'u_moonFrac', 'u_cloudCover', 'u_overcast',
-      'u_storm', 'u_lstRad', 'u_latRad', 'u_precessRad', 'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
-    ]);
-    uStar = cacheUniforms(starProg, [
-      ...camNames, 'u_cloudMap', 'u_animTime', 'u_starVisibility', 'u_hdrGain',
-    ]);
-    uCloudComp = cacheUniforms(cloudCompProg, [
-      ...camNames, 'u_cloudMap', 'u_cloudSqrtPack', 'u_hdrGain',
-    ]);
-    uAtlas = cacheUniforms(atlasProg, [
-      ...camNames, 'u_painting', 'u_atlas', 'u_mask', 'u_skyLut',
-      'u_useRgbm', 'u_hasMask', 'u_neonMaskEnabled', 'u_landscapeOpacity', 'u_hazeScale',
-      'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
-      'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
-      'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_cloudTravel', 'u_emissiveLevel', 'u_neonPower',
-      'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
-    ]);
-    uPost = cacheUniforms(postProg, [
-      'u_sceneHdr', 'u_cssSize', 'u_backingSize', 'u_rainIntensity', 'u_rainTint',
-      'u_windDirRad', 'u_camYawRad', 'u_animTime', 'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
-    ]);
-
-    quadVao = gl.createVertexArray();
-    quadVbo = gl.createBuffer();
-    gl.bindVertexArray(quadVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null);
-
-    starVao = gl.createVertexArray();
-    starQuadVbo = gl.createBuffer();
-    starInstVbo = gl.createBuffer();
-    gl.bindVertexArray(starVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, starQuadVbo);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
-    // Instance stride = 8 floats: dir(3), color(3), mag(1), seed(1)
-    gl.bindBuffer(gl.ARRAY_BUFFER, starInstVbo);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 0);
-    gl.vertexAttribDivisor(1, 1);
-    gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 32, 12);
-    gl.vertexAttribDivisor(2, 1);
-    gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 32, 24);
-    gl.vertexAttribDivisor(3, 1);
-    gl.enableVertexAttribArray(4);
-    gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 32, 28);
-    gl.vertexAttribDivisor(4, 1);
-    gl.bindVertexArray(null);
-
-    // Sky-View LUT: float16 if available, else automatic RGBM RGBA8; REPEAT wrapS eliminates anti-solar seam!
-    let lut = floatLutSupported ? createFboTarget(256, 128, true, gl.REPEAT) : null;
-    if (lut) {
-      lutUsesFloat = true;
-    } else {
-      lut = createFboTarget(256, 128, false, gl.REPEAT);
-      lutUsesFloat = false;
+  const deleteResources = () => {
+    const progs = [skyLutProg, cloudMapProg, worldSkyProg, starProg, cloudCompProg, atlasProg, postProg];
+    for (const p of progs) if (p) gl.deleteProgram(p);
+    if (quadVao) gl.deleteVertexArray(quadVao);
+    if (quadVbo) gl.deleteBuffer(quadVbo);
+    if (starVao) gl.deleteVertexArray(starVao);
+    if (starQuadVbo) gl.deleteBuffer(starQuadVbo);
+    if (starInstVbo) gl.deleteBuffer(starInstVbo);
+    if (lutTex) gl.deleteTexture(lutTex);
+    if (lutFbo) gl.deleteFramebuffer(lutFbo);
+    if (cloudTex) gl.deleteTexture(cloudTex);
+    if (cloudFbo) gl.deleteFramebuffer(cloudFbo);
+    if (hdrTex) gl.deleteTexture(hdrTex);
+    if (hdrFbo) gl.deleteFramebuffer(hdrFbo);
+    for (const a of atlases.values()) {
+      if (a.albedoTex) gl.deleteTexture(a.albedoTex);
+      if (a.maskTex) gl.deleteTexture(a.maskTex);
     }
-    if (!lut) return false;
-    lutTex = lut.tex;
-    lutFbo = lut.fbo;
+    resetHandles();
+  };
 
+  const ensureCloudTarget = (size: number) => {
+    if (cloudFbo && cloudTex && cloudSize === size) return true;
+    if (cloudTex) {
+      gl.deleteTexture(cloudTex);
+      cloudTex = null;
+    }
+    if (cloudFbo) {
+      gl.deleteFramebuffer(cloudFbo);
+      cloudFbo = null;
+    }
     // Cloud map: RGBA16F when supported, else perceptual sqrt() RGBA8 (ZERO cyan-green zenith banding!)
-    let cloud = floatLutSupported ? createFboTarget(512, 512, true) : null;
+    let cloud = floatLutSupported ? createFboTarget(size, size, true) : null;
     if (cloud) {
       cloudUsesFloat = true;
     } else {
-      cloud = createFboTarget(512, 512, false);
+      cloud = createFboTarget(size, size, false);
       cloudUsesFloat = false;
     }
     if (!cloud) return false;
     cloudTex = cloud.tex;
     cloudFbo = cloud.fbo;
-
-    if (atlas) uploadAtlas(atlas);
-
-    lastLutKey = '';
+    cloudSize = size;
     lastCloudKey = '';
     lastCloudTime = -1;
-    cachedStarRef = null;
     return true;
+  };
+
+  const initResources = (): boolean => {
+    // Reset stale handles from any lost WebGL context so recovery rebuilds EVERYTHING cleanly
+    // and partial failure cleanup never deletes handles from a previous context.
+    resetHandles();
+
+    try {
+      // Re-query WebGL2 extensions on every init/restore per spec so context restore never hits GL_INVALID_ENUM.
+      hasFloat = Boolean(gl.getExtension('EXT_color_buffer_float'));
+      hasHalfFloat = Boolean(gl.getExtension('EXT_color_buffer_half_float'));
+      floatLutSupported = hasFloat || hasHalfFloat;
+      anisotropy = gl.getExtension('EXT_texture_filter_anisotropic');
+      maxAnisotropy = anisotropy ? Math.min(4, gl.getParameter(anisotropy.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
+
+      skyLutProg = link(gl, FULLSCREEN_VERT, SKY_LUT_FRAG);
+      cloudMapProg = link(gl, FULLSCREEN_VERT, CLOUD_MAP_FRAG);
+      worldSkyProg = link(gl, FULLSCREEN_VERT, WORLD_SKY_FRAG);
+      starProg = link(gl, STAR_VERT, STAR_FRAG);
+      cloudCompProg = link(gl, FULLSCREEN_VERT, CLOUD_COMPOSITE_FRAG);
+      atlasProg = link(gl, FULLSCREEN_VERT, ATLAS_FRAG);
+      postProg = link(gl, FULLSCREEN_VERT, FINAL_POST_FRAG);
+      if (!skyLutProg || !cloudMapProg || !worldSkyProg || !starProg || !cloudCompProg || !atlasProg || !postProg) {
+        deleteResources();
+        return false;
+      }
+
+      const camNames = ['u_cssSize', 'u_backingSize', 'u_focalPx', 'u_camForward', 'u_camRight', 'u_camUp'];
+      uSkyLut = cacheUniforms(skyLutProg, [
+        'u_sunAltRad', 'u_sunAzRad', 'u_overcast', 'u_cloudCover', 'u_storm', 'u_townGlowAzRad', 'u_useRgbm',
+      ]);
+      uCloudMap = cacheUniforms(cloudMapProg, [
+        'u_cloudTravel', 'u_windDir', 'u_cloudCover', 'u_overcast', 'u_storm',
+        'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad', 'u_moonAzRad', 'u_moonFrac',
+        'u_cloudSqrtPack',
+      ]);
+      uWorldSky = cacheUniforms(worldSkyProg, [
+        ...camNames, 'u_skyLut', 'u_useRgbm', 'u_sunAltRad', 'u_sunAzRad',
+        'u_moonAltRad', 'u_moonAzRad', 'u_moonFrac', 'u_cloudCover', 'u_overcast',
+        'u_storm', 'u_lstRad', 'u_latRad', 'u_precessRad', 'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
+      ]);
+      uStar = cacheUniforms(starProg, [
+        ...camNames, 'u_cloudMap', 'u_animTime', 'u_starVisibility', 'u_hdrGain',
+      ]);
+      uCloudComp = cacheUniforms(cloudCompProg, [
+        ...camNames, 'u_cloudMap', 'u_cloudSqrtPack', 'u_hdrGain',
+        'u_stormGlow', 'u_stormGlowAzRad',
+      ]);
+      uAtlas = cacheUniforms(atlasProg, [
+        ...camNames, 'u_painting', 'u_atlas', 'u_mask', 'u_skyLut',
+        'u_useRgbm', 'u_hasMask', 'u_neonMaskEnabled', 'u_landscapeOpacity', 'u_hazeScale',
+        'u_sunAltRad', 'u_sunAzRad', 'u_moonAltRad',
+        'u_moonAzRad', 'u_moonFrac', 'u_overcast', 'u_storm', 'u_stormGlow',
+        'u_stormGlowAzRad', 'u_rainIntensity', 'u_animTime', 'u_cloudCover', 'u_cloudTravel', 'u_emissiveLevel', 'u_neonPower',
+        'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
+      ]);
+      uPost = cacheUniforms(postProg, [
+        'u_sceneHdr', 'u_cssSize', 'u_backingSize', 'u_rainIntensity', 'u_rainTint',
+        'u_windDirRad', 'u_camYawRad', 'u_animTime', 'u_unlitMode', 'u_rawMatteBg', 'u_hdrGain',
+      ]);
+
+      quadVao = gl.createVertexArray();
+      quadVbo = gl.createBuffer();
+      if (!quadVao || !quadVbo) {
+        deleteResources();
+        return false;
+      }
+      gl.bindVertexArray(quadVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, quadVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+
+      starVao = gl.createVertexArray();
+      starQuadVbo = gl.createBuffer();
+      starInstVbo = gl.createBuffer();
+      if (!starVao || !starQuadVbo || !starInstVbo) {
+        deleteResources();
+        return false;
+      }
+      gl.bindVertexArray(starVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, starQuadVbo);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+      // Instance stride = 8 floats: dir(3), color(3), mag(1), seed(1)
+      gl.bindBuffer(gl.ARRAY_BUFFER, starInstVbo);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 0);
+      gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(2);
+      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 32, 12);
+      gl.vertexAttribDivisor(2, 1);
+      gl.enableVertexAttribArray(3);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 32, 24);
+      gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4);
+      gl.vertexAttribPointer(4, 1, gl.FLOAT, false, 32, 28);
+      gl.vertexAttribDivisor(4, 1);
+      gl.bindVertexArray(null);
+
+      // Sky-View LUT: float16 if available, else automatic RGBM RGBA8; REPEAT wrapS eliminates anti-solar seam!
+      let lut = floatLutSupported ? createFboTarget(256, 128, true, gl.REPEAT) : null;
+      if (lut) {
+        lutUsesFloat = true;
+      } else {
+        lut = createFboTarget(256, 128, false, gl.REPEAT);
+        lutUsesFloat = false;
+      }
+      if (!lut) {
+        deleteResources();
+        return false;
+      }
+      lutTex = lut.tex;
+      lutFbo = lut.fbo;
+
+      if (!ensureCloudTarget(cloudSize)) {
+        deleteResources();
+        return false;
+      }
+
+      if (atlas) uploadAtlas(atlas);
+
+      lastLutKey = '';
+      lastCloudKey = '';
+      lastCloudTime = -1;
+      cachedStarRef = null;
+      return true;
+    } catch (err) {
+      console.error('[SkyRendererV2] resource init error:', err);
+      deleteResources();
+      return false;
+    }
   };
 
   if (!initResources()) {
@@ -1477,8 +1572,14 @@ export function createSkyWorldRenderer(
 
   const ensureHdrTarget = (w: number, h: number) => {
     if (hdrFbo && hdrW === w && hdrH === h) return true;
-    if (hdrTex) gl.deleteTexture(hdrTex);
-    if (hdrFbo) gl.deleteFramebuffer(hdrFbo);
+    if (hdrTex) {
+      gl.deleteTexture(hdrTex);
+      hdrTex = null;
+    }
+    if (hdrFbo) {
+      gl.deleteFramebuffer(hdrFbo);
+      hdrFbo = null;
+    }
     let target = floatLutSupported ? createFboTarget(w, h, true) : null;
     if (target) {
       hdrUsesFloat = true;
@@ -1533,6 +1634,7 @@ export function createSkyWorldRenderer(
     'webglcontextlost',
     (e) => {
       e.preventDefault();
+      if (destroyed) return;
       lost = true;
       onContextEvent?.(true);
     },
@@ -1541,6 +1643,7 @@ export function createSkyWorldRenderer(
   canvas.addEventListener(
     'webglcontextrestored',
     () => {
+      if (destroyed) return;
       const ok = initResources();
       lost = !ok;
       onContextEvent?.(!ok);
@@ -1618,18 +1721,21 @@ export function createSkyWorldRenderer(
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
 
-      // 2. Update Hemispherical Cloud Map at ~8 Hz (or immediately on time/weather change)
+      // 2. Update Hemispherical Cloud Map (256px low / 512px medium-high, throttled by monotonic animTimeSec)
+      const desiredCloudSize = state.resolvedQuality === 'low' ? 256 : 512;
+      if (!ensureCloudTarget(desiredCloudSize) || !cloudFbo || !cloudTex) return false;
       drift.advance(state.cloudTimeSec, windDirRad, state.prefersReducedMotion);
       const blown = state.cloudShift ?? 0;
       const travelX = drift.x - Math.sin(windDirRad) * blown;
       const travelZ = drift.z - Math.cos(windDirRad) * blown;
-      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${lighting.moonAz.toFixed(1)}|${lighting.moonFrac.toFixed(2)}|${weather.windDirectionDeg.toFixed(0)}|${state.stormGlow.toFixed(2)}|${blown.toFixed(1)}`;
-      if (cloudKey !== lastCloudKey || (!state.prefersReducedMotion && Math.abs(state.cloudTimeSec - lastCloudTime) >= 0.125)) {
+      const cloudRebuildIntervalSec = state.resolvedQuality === 'low' ? 0.25 : 0.15;
+      const cloudKey = `${lutKey}|${lighting.moonAlt.toFixed(1)}|${lighting.moonAz.toFixed(1)}|${lighting.moonFrac.toFixed(2)}|${weather.windDirectionDeg.toFixed(0)}|${blown.toFixed(1)}`;
+      if (cloudKey !== lastCloudKey || (!state.prefersReducedMotion && Math.abs(state.animTimeSec - lastCloudTime) >= cloudRebuildIntervalSec)) {
         lastCloudKey = cloudKey;
-        lastCloudTime = state.cloudTimeSec;
+        lastCloudTime = state.animTimeSec;
         cloudRebuilds++;
         gl.bindFramebuffer(gl.FRAMEBUFFER, cloudFbo);
-        gl.viewport(0, 0, 512, 512);
+        gl.viewport(0, 0, cloudSize, cloudSize);
         gl.disable(gl.BLEND);
         gl.useProgram(cloudMapProg);
         gl.uniform2f(uCloudMap.u_cloudTravel, travelX, travelZ);
@@ -1644,8 +1750,6 @@ export function createSkyWorldRenderer(
         gl.uniform1f(uCloudMap.u_moonAltRad, moonAltRad);
         gl.uniform1f(uCloudMap.u_moonAzRad, moonAzRad);
         gl.uniform1f(uCloudMap.u_moonFrac, lighting.moonFrac);
-        gl.uniform1f(uCloudMap.u_stormGlow, state.stormGlow);
-        gl.uniform1f(uCloudMap.u_stormGlowAzRad, state.stormGlowAzDeg * d2r);
         gl.uniform1i(uCloudMap.u_cloudSqrtPack, cloudSqrtPack);
         gl.bindVertexArray(quadVao);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1714,6 +1818,8 @@ export function createSkyWorldRenderer(
         gl.uniform1i(uCloudComp.u_cloudMap, 0);
         gl.uniform1i(uCloudComp.u_cloudSqrtPack, cloudSqrtPack);
         gl.uniform1f(uCloudComp.u_hdrGain, hdrGain);
+        gl.uniform1f(uCloudComp.u_stormGlow, state.stormGlow);
+        gl.uniform1f(uCloudComp.u_stormGlowAzRad, state.stormGlowAzDeg * d2r);
         gl.bindVertexArray(quadVao);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
@@ -1813,25 +1919,14 @@ export function createSkyWorldRenderer(
     }),
 
     destroy() {
-      const progs = [skyLutProg, cloudMapProg, worldSkyProg, starProg, cloudCompProg, atlasProg, postProg];
-      for (const p of progs) if (p) gl.deleteProgram(p);
-      if (quadVao) gl.deleteVertexArray(quadVao);
-      if (quadVbo) gl.deleteBuffer(quadVbo);
-      if (starVao) gl.deleteVertexArray(starVao);
-      if (starQuadVbo) gl.deleteBuffer(starQuadVbo);
-      if (starInstVbo) gl.deleteBuffer(starInstVbo);
-      if (lutTex) gl.deleteTexture(lutTex);
-      if (lutFbo) gl.deleteFramebuffer(lutFbo);
-      if (cloudTex) gl.deleteTexture(cloudTex);
-      if (cloudFbo) gl.deleteFramebuffer(cloudFbo);
-      if (hdrTex) gl.deleteTexture(hdrTex);
-      if (hdrFbo) gl.deleteFramebuffer(hdrFbo);
-      for (const a of atlases.values()) {
-        gl.deleteTexture(a.albedoTex);
-        gl.deleteTexture(a.maskTex);
-      }
+      if (destroyed) return;
+      destroyed = true;
+      deleteResources();
       atlases.clear();
       atlas = null;
+      canvas.width = 0;
+      canvas.height = 0;
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
 }

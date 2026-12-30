@@ -214,7 +214,9 @@ export interface Director {
   /** Where the controls have put the painting, on frames without a pose. */
   onPainting(painting: Painting, view: SceneViewId): void;
   /** The controls picked another place. Call `swap` once the old one is out of sight. */
-  change(swap: () => void): void;
+  change(swap: () => void, to: SceneViewId): void;
+  /** Cancels any in-flight switch swing started by `change`. */
+  cancel?(): void;
 }
 
 const SAVED_CHAIR_KEY = 'tomfoolery:sky-chair-windows';
@@ -358,7 +360,10 @@ export class SkyWindowEngine {
 
   private renderer: SkyWorldRenderer | null = null;
   private fallback2dCanvas: HTMLCanvasElement | null = null;
+  private fallbackShadeCanvas: HTMLCanvasElement | null = null;
+  private fallback2dDrawn = false;
   private pendingSwitchTimer: number | null = null;
+  private readonly cleanupTimers = new Set<number>();
   private surfaceMode: InteractionSurfaceMode;
 
   private viewId: SceneViewId = 'town';
@@ -405,11 +410,17 @@ export class SkyWindowEngine {
 
   private weatherSnapshot: BreckenridgeWeatherSnapshot | null = null;
   private weatherIsOffline = false;
+  private tonightDataRequested = false;
+  private satellitesStarted = false;
   private satellites: readonly OrbitalElement[] = FALLBACK_SATELLITES;
   private issSource: SatelliteCatalogState['source'] = 'fallback';
   private issPasses: VisiblePass[] = [];
   private cachedPlanetsKey = '';
   private cachedPlanets: ReadonlyArray<{ planet: ProjectedPlanet; utcMs: number; localLabel: string }> = [];
+  private cachedWallPartsMinute = -1;
+  private cachedWallParts: ReturnType<typeof getZoneWallParts> | null = null;
+  private lastAudioSyncMs = 0;
+  private lastAudioKey = '';
   private cachedStarsKey = '';
   private cachedStars: { stars: ProjectedStar[]; constellations: ProjectedConstellation[] } = {
     stars: [],
@@ -575,6 +586,7 @@ export class SkyWindowEngine {
         const vis = !document.hidden;
         if (vis) {
           this.clock.resetFrameAnchor();
+          void this.weatherClient.fetchNow(false);
           this.scheduler.invalidate(0);
         }
         this.scheduler.setDocumentVisible(vis);
@@ -603,10 +615,16 @@ export class SkyWindowEngine {
     }
     this.syncSize();
 
-    // Kick off non-blocking manifests, weather & satellites
+    // Kick off non-blocking manifests & weather; tonight/satellite data loads lazily on demand.
     this.weatherClient.start();
+    window.addEventListener(
+      'online',
+      () => {
+        void this.weatherClient.fetchNow(false);
+      },
+      { signal: this.ac.signal }
+    );
     void this.loadInitialView();
-    void this.loadSatellites();
     this.syncTravelTimer();
   }
 
@@ -833,6 +851,7 @@ export class SkyWindowEngine {
     this.requestedView = null;
     if (this.pendingSwitchTimer !== null) window.clearTimeout(this.pendingSwitchTimer);
     this.pendingSwitchTimer = null;
+    this.director?.cancel?.();
     this.host.classList.remove('is-view-dissolving');
   }
 
@@ -863,7 +882,7 @@ export class SkyWindowEngine {
           return;
         }
         if (this.director && !this.prefersReducedMotion) {
-          this.director.change(commit);
+          this.director.change(commit, next);
           this.scheduler.invalidate(100);
           return;
         }
@@ -1070,8 +1089,24 @@ export class SkyWindowEngine {
     this.emitUi(true);
   }
 
+  private startTonightData(): boolean {
+    const firstRequest = !this.tonightDataRequested;
+    this.tonightDataRequested = true;
+    if (!this.satellitesStarted) {
+      this.satellitesStarted = true;
+      void this.loadSatellites();
+    }
+    const pKey = String(Math.floor(Date.now() / 600_000));
+    return firstRequest || pKey !== this.cachedPlanetsKey;
+  }
+
+  ensureTonightData(): void {
+    if (this.startTonightData()) this.emitUi(true);
+  }
+
   setPathsEnabled(enabled: boolean): void {
     this.pathsEnabled = enabled;
+    if (enabled) this.startTonightData();
     this.scheduler.invalidate(80);
     this.emitUi(true);
   }
@@ -1107,7 +1142,7 @@ export class SkyWindowEngine {
 
   setAudioEnabled(enabled: boolean): boolean {
     const res = this.audio.setEnabled(enabled);
-    if (res) this.syncAudioMix();
+    if (res) this.syncAudioMix(undefined, undefined, undefined, true);
     this.emitUi(true);
     return res;
   }
@@ -1222,6 +1257,24 @@ export class SkyWindowEngine {
     return new Promise((resolve) => out.toBlob((blob) => resolve(blob), 'image/png'));
   }
 
+  private scheduleCleanupRedraw(durationMs: number): void {
+    if (!this.scheduler.getStats().paused && !this.prefersReducedMotion) return;
+    const id = window.setTimeout(() => {
+      this.cleanupTimers.delete(id);
+      if (!this.disposed) this.scheduler.invalidate(0);
+    }, durationMs + 50);
+    this.cleanupTimers.add(id);
+  }
+
+  private getCachedWallParts(date: Date): ReturnType<typeof getZoneWallParts> {
+    const min = Math.floor(date.valueOf() / 60_000);
+    if (min !== this.cachedWallPartsMinute || !this.cachedWallParts) {
+      this.cachedWallPartsMinute = min;
+      this.cachedWallParts = getZoneWallParts(date, BRECKENRIDGE_TZ);
+    }
+    return this.cachedWallParts;
+  }
+
   private showSpeech(
     text: string,
     anchor: { uv?: readonly [number, number]; azDeg?: number; altDeg?: number },
@@ -1229,18 +1282,21 @@ export class SkyWindowEngine {
   ): void {
     this.speechBubble = { text, uv: anchor.uv, azDeg: anchor.azDeg, altDeg: anchor.altDeg, untilMs: Date.now() + durationMs };
     this.scheduler.invalidate(durationMs + 200);
+    this.scheduleCleanupRedraw(durationMs);
   }
 
   private spawnMeteor(azDeg: number, altDeg: number): void {
+    const durationMs = this.prefersReducedMotion ? 1600 : 1250;
     this.meteor = {
       startAz: azDeg,
       startAlt: Math.min(72, Math.max(12, altDeg)),
       endAz: azDeg + 22,
       endAlt: Math.max(6, altDeg - 14),
       startedAtMs: Date.now(),
-      durationMs: this.prefersReducedMotion ? 1600 : 1250,
+      durationMs,
     };
     this.scheduler.invalidate(1800);
+    this.scheduleCleanupRedraw(durationMs);
   }
 
   private handleHover(x: number | null, y: number | null): void {
@@ -1268,10 +1324,17 @@ export class SkyWindowEngine {
 
   /** 1 while the B burns steadily; it drops out twice just after a tap. */
   private neonPower(): number {
-    if (!this.neonTappedAtMs || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 1;
+    if (!this.neonTappedAtMs || this.prefersReducedMotion || this.scheduler.getStats().paused) {
+      this.neonTappedAtMs = 0;
+      return 1;
+    }
     // Counted from the first frame drawn after the tap, so a slow one still shows the dark.
     if (this.neonTappedAtMs < 0) this.neonTappedAtMs = Date.now();
     const t = Date.now() - this.neonTappedAtMs;
+    if (t >= 1160) {
+      this.neonTappedAtMs = 0;
+      return 1;
+    }
     if (t < 260 || (t > 400 && t < 560)) return 0.05;
     if (t < 560) return 0.8;
     return Math.min(1, 0.45 + (t - 560) / 600);
@@ -1315,9 +1378,11 @@ export class SkyWindowEngine {
         }
         if (t.id === 'burch-neon-b') {
           // The tube stutters and catches, as old neon does.
-          this.neonTappedAtMs = -1;
+          if (!this.scheduler.getStats().paused && !this.prefersReducedMotion) {
+            this.neonTappedAtMs = -1;
+            this.scheduler.invalidate(1200);
+          }
           this.audio.playChime(330);
-          this.scheduler.invalidate(1200);
         }
         const painting = lookedUpFrom(this.restFrame(this.viewId), this.height, this.lookUpMix);
         const uv: [number, number] = [
@@ -1347,6 +1412,7 @@ export class SkyWindowEngine {
     const art = lookedUpFrom(this.restFrame(this.viewId), this.height, this.lookUpMix);
     if (art.opacity > 0.5 && this.living.life.tap(this.viewId, (x - art.x) / art.w, (y - art.y) / art.h, this.sunAltNow(), Date.now())) {
       this.scheduler.invalidate(2600);
+      this.scheduleCleanupRedraw(2600);
       return;
     }
 
@@ -1378,17 +1444,36 @@ export class SkyWindowEngine {
     }
   }
 
-  private syncAudioMix(): void {
-    const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
-    const wx = weatherOf(snap);
-    const sunAlt = sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
-    const rain = wx.precipKind === 'heavy-rain' ? 1 : wx.precipKind === 'rain' ? 0.65 : wx.precipKind === 'drizzle' ? 0.3 : 0;
+  private syncAudioMix(
+    wxArg?: ResolvedSkyWeather,
+    sunAltArg?: number,
+    rainArg?: number,
+    force = false
+  ): void {
+    if (!this.audio.isEnabled()) return;
+    let wx = wxArg;
+    let sunAlt = sunAltArg;
+    if (!wx || sunAlt === undefined) {
+      const snap = this.clock.snapshot({ yawDeg: this.yawDeg, pitchDeg: this.pitchDeg, zoom: this.zoom });
+      wx = wx ?? weatherOf(snap);
+      sunAlt = sunAlt ?? sunPosition(new Date(snap.utcMs), BRECKENRIDGE_LAT, BRECKENRIDGE_LON).altitude;
+    }
+    const rain =
+      rainArg ??
+      (wx.precipKind === 'heavy-rain' ? 1 : wx.precipKind === 'rain' ? 0.62 : wx.precipKind === 'drizzle' ? 0.28 : 0);
+    const nightWeight = Math.max(0, Math.min(1, (-sunAlt - 1) / 9));
+    const isBridgeView = this.viewId === 'bridge-study';
+    const audioKey = `${Math.round(wx.windSpeedMph)}|${rain.toFixed(2)}|${nightWeight.toFixed(2)}|${isBridgeView ? 1 : 0}`;
+    const nowMs = Date.now();
+    if (!force && audioKey === this.lastAudioKey && nowMs - this.lastAudioSyncMs < 1000) return;
+    this.lastAudioSyncMs = nowMs;
+    this.lastAudioKey = audioKey;
     this.audio.update({
-      enabled: this.audio.isEnabled(),
+      enabled: true,
       windSpeedMph: wx.windSpeedMph,
       rainIntensity: rain,
-      nightWeight: Math.max(0, Math.min(1, (-sunAlt - 1) / 9)),
-      isBridgeView: this.viewId === 'bridge-study',
+      nightWeight,
+      isBridgeView,
     });
   }
 
@@ -1435,12 +1520,13 @@ export class SkyWindowEngine {
     if (!pose && painted) this.director?.onPainting(painting, viewId);
 
     const date = new Date(pose?.utcMs ?? snap.utcMs);
+    const wallParts = this.getCachedWallParts(date);
     const sun = sunPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
     const solar = {
       altitude: sun.altitude,
       azimuth: wrap360(sun.azimuth),
       resolved: (sun.altitude < -4 ? 'night' : sun.altitude <= 10 ? 'golden' : 'paper') as 'night' | 'golden' | 'paper',
-      phaseLabel: phaseLabelFromSunAlt(sun.altitude, getZoneWallParts(date, BRECKENRIDGE_TZ).hour),
+      phaseLabel: phaseLabelFromSunAlt(sun.altitude, wallParts.hour),
       shadowX: 0,
       shadowY: 0,
       shadowBlur: 0,
@@ -1468,7 +1554,6 @@ export class SkyWindowEngine {
             : 0;
 
     // Poll quiet autonomous event scheduler (wait 20s after mount so opening view stays calm & quiet!)
-    const wallParts = getZoneWallParts(date, BRECKENRIDGE_TZ);
     if (!pose && snap.mode === 'live') this.updateTravel(snap.utcMs, sun.altitude, wallParts.hour);
     const dateKey = `${wallParts.year}-${String(wallParts.month).padStart(2, '0')}-${String(wallParts.day).padStart(2, '0')}`;
     const activeEvt = pose
@@ -1507,11 +1592,12 @@ export class SkyWindowEngine {
         stormGlowAzDeg = wrap360(WINDOW_CENTERS[viewId] - 24 + (slot % 5) * 12);
       }
     }
+    const neonPower = this.neonPower();
     if (this.renderer && !this.contextLost) {
       const lstRad = gmstRadians(date) + BRECKENRIDGE_LON * (Math.PI / 180);
       const yearsSinceJ2000 = (date.valueOf() - Date.UTC(2000, 0, 1, 12, 0)) / (365.25 * 86400_000);
       this.renderer.render({
-        neonPower: this.neonPower(),
+        neonPower,
         viewId,
         camera,
         lighting,
@@ -1528,9 +1614,17 @@ export class SkyWindowEngine {
         stars: this.cachedStars.stars,
         prefersReducedMotion: this.prefersReducedMotion,
         painting,
+        resolvedQuality: this.scheduler.getStats().resolvedQuality,
       });
     } else if (this.fallback2dCanvas) {
-      this.renderFallback2d(sun.altitude, painting);
+      if (this.director && !this.renderer && this.surfaceMode === 'inline') {
+        if (this.fallback2dDrawn) {
+          this.fallback2dCanvas.getContext('2d')?.clearRect(0, 0, this.fallback2dCanvas.width, this.fallback2dCanvas.height);
+          this.fallback2dDrawn = false;
+        }
+      } else {
+        this.renderFallback2d(sun.altitude, painting);
+      }
     }
 
     // 4. Render Living Breckenridge matched overlay
@@ -1568,7 +1662,7 @@ export class SkyWindowEngine {
         prefersReducedMotion: this.prefersReducedMotion,
         activeEventId: activeEvt?.id ?? null,
         mothResting: this.mothResting,
-        neonPower: this.neonPower(),
+        neonPower,
         konamiFireflyUntilMs: this.konamiFireflyUntilMs,
         meteor: pose ? null : this.meteor,
         speechBubble: bubble,
@@ -1583,11 +1677,10 @@ export class SkyWindowEngine {
       let moonAz = 0;
       let moonLabel: string | undefined;
       if (this.pathsEnabled) {
-        const moon = moonPosition(date, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
-        moonAlt = moon.altitude;
-        moonAz = moon.azimuth;
+        moonAlt = lighting.moonAlt;
+        moonAz = lighting.moonAz;
         const mIllum = moonIllumination(date);
-        moonLabel = `${moonPhaseName(mIllum.fraction, mIllum.waxing)} · ${Math.round(moon.altitude)}°`;
+        moonLabel = `${moonPhaseName(lighting.moonFrac, mIllum.waxing)} · ${Math.round(moonAlt)}°`;
 
         const plKey = `${Math.floor(snap.utcMs / 60_000)}`;
         if (plKey !== this.cachedGuidePlanetsKey) {
@@ -1668,7 +1761,7 @@ export class SkyWindowEngine {
       });
     }
 
-    if (this.audio.isEnabled()) this.syncAudioMix();
+    if (this.audio.isEnabled()) this.syncAudioMix(weather, sun.altitude, rainIntensity);
     // Static controls need updates at minute boundaries, not on every animation frame.
     if (pose) return;
     if (Math.floor(snap.utcMs / 60_000) !== this.cachedNextEventMinute ||
@@ -1685,13 +1778,15 @@ export class SkyWindowEngine {
     const sun = sunPosition(d, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
     const moon = moonPosition(d, BRECKENRIDGE_LAT, BRECKENRIDGE_LON);
     const mIllum = moonIllumination(d);
-    const parts = getZoneWallParts(d, BRECKENRIDGE_TZ);
+    const parts = this.getCachedWallParts(d);
 
-    const pKey = String(Math.floor(Date.now() / 600_000));
-    if (pKey !== this.cachedPlanetsKey) {
-      this.cachedPlanetsKey = pKey;
-      // Tonight follows the real local evening even while previewing a different hour.
-      this.cachedPlanets = scanUpcomingNightPlanets(skyDate());
+    if (this.tonightDataRequested) {
+      const pKey = String(Math.floor(Date.now() / 600_000));
+      if (pKey !== this.cachedPlanetsKey) {
+        this.cachedPlanetsKey = pKey;
+        // Tonight follows the real local evening even while previewing a different hour.
+        this.cachedPlanets = scanUpcomingNightPlanets(skyDate());
+      }
     }
 
     const nextMin = Math.floor(snap.utcMs / 60_000);
@@ -1765,8 +1860,10 @@ export class SkyWindowEngine {
   private renderFallback2d(sunAltDeg: number, painting: Painting): void {
     const c = this.fallback2dCanvas;
     if (!c) return;
+    if (this.director && !this.renderer && this.surfaceMode === 'inline') return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    this.fallback2dDrawn = true;
     const w = c.width;
     const h = c.height;
     const day = Math.max(0, Math.min(1, (sunAltDeg + 6) / 24));
@@ -1792,15 +1889,21 @@ export class SkyWindowEngine {
     ctx.save();
     ctx.globalAlpha = painting.opacity;
     // Safari has no ctx.filter: the dark is laid over a copy of the painting.
-    const shade = document.createElement('canvas');
-    shade.width = Math.max(1, Math.round(painting.w * k));
-    shade.height = Math.max(1, Math.round(painting.h * k));
+    const shadeW = Math.max(1, Math.round(painting.w * k));
+    const shadeH = Math.max(1, Math.round(painting.h * k));
+    const shade = (this.fallbackShadeCanvas ??= document.createElement('canvas'));
+    if (shade.width !== shadeW || shade.height !== shadeH) {
+      shade.width = shadeW;
+      shade.height = shadeH;
+    }
     const g = shade.getContext('2d');
     if (g) {
-      g.drawImage(img, 0, 0, shade.width, shade.height);
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, shadeW, shadeH);
+      g.drawImage(img, 0, 0, shadeW, shadeH);
       g.globalCompositeOperation = 'source-atop';
       g.fillStyle = `rgba(0,0,0,${0.38 * (1 - day)})`;
-      g.fillRect(0, 0, shade.width, shade.height);
+      g.fillRect(0, 0, shadeW, shadeH);
       ctx.drawImage(shade, painting.x * k, painting.y * k);
     }
     ctx.restore();
@@ -1808,6 +1911,8 @@ export class SkyWindowEngine {
 
   destroy(): void {
     this.disposed = true;
+    for (const id of this.cleanupTimers) window.clearTimeout(id);
+    this.cleanupTimers.clear();
     if (this.initialLoadRetryTimer !== null) window.clearTimeout(this.initialLoadRetryTimer);
     this.initialLoadRetryTimer = null;
     if (this.travelTimer !== null) window.clearInterval(this.travelTimer);
@@ -1816,6 +1921,7 @@ export class SkyWindowEngine {
       window.clearTimeout(this.pendingSwitchTimer);
       this.pendingSwitchTimer = null;
     }
+    this.director?.cancel?.();
     this.ac.abort();
     this.intersectionObs?.disconnect();
     this.resizeObs?.disconnect();
@@ -1825,8 +1931,17 @@ export class SkyWindowEngine {
     this.guides.releaseCanvas?.();
     this.renderer?.destroy();
     this.renderer = null;
-    this.fallback2dCanvas?.remove();
-    this.fallback2dCanvas = null;
+    if (this.fallbackShadeCanvas) {
+      this.fallbackShadeCanvas.width = 0;
+      this.fallbackShadeCanvas.height = 0;
+      this.fallbackShadeCanvas = null;
+    }
+    if (this.fallback2dCanvas) {
+      this.fallback2dCanvas.width = 0;
+      this.fallback2dCanvas.height = 0;
+      this.fallback2dCanvas.remove();
+      this.fallback2dCanvas = null;
+    }
     this.switchGeneration++;
     this.activeManifest = null;
   }

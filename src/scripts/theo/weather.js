@@ -11,6 +11,8 @@ import { clamp, ease, lerp, rnd, smooth } from './util.js';
 const NONE = { cloud: 0.2, rain: 0, snow: 0, fog: 0, storm: 0, wind: 0.3 }, KEYS = Object.keys(NONE);
 /** Things to pretend, in the order a tap brings them. */
 const PRETEND = [['Pretend it’s raining.', { cloud: 1, rain: 0.7, wind: 0.4 }], ['Pretend there’s a storm.', { cloud: 1, rain: 1, storm: 1, wind: 1 }], ['Pretend it’s snowing.', { cloud: 0.9, snow: 0.8, wind: 0.2 }], ['Pretend it’s foggy.', { cloud: 0.8, fog: 1, wind: 0.1 }]];
+const PRETEND_LABELS = ['Rain', 'Storm', 'Snow', 'Fog'];
+const PRETEND_WEATHER = PRETEND.map(([, o]) => ({ ...NONE, ...o }));
 
 /** A weather code from the forecast, as something the window can show. */
 export function outside(code, cover = 20, wind = 8) {
@@ -54,11 +56,13 @@ export function makeWeather(room, sound, { still }) {
 
   let real = null, report = null, pretend = -1, flash = 0, bolt = rnd(5, 10), rolls = [];
   const now = { ...NONE };
-  const want = () => (pretend >= 0 ? { ...NONE, ...PRETEND[pretend][1] } : real ?? NONE);
+  const want = () => (pretend >= 0 ? PRETEND_WEATHER[pretend] : real ?? NONE);
   const me = {
     now, windows: wet, sheets: all, onThunder: null,
     get wet() { return now.rain > 0.25; }, get pretending() { return pretend >= 0; }, get moving() { const w = want(); return KEYS.some((k) => Math.abs(now[k] - w[k]) > 0.01); },
     get windStrength() { return clamp(now.wind, 0, 1); },
+    /** Short label for the current weather, shown on photo metadata. */
+    get label() { return pretend >= 0 ? PRETEND_LABELS[pretend] : report ? formatWmoLabel(report.weatherCode) : ''; },
     /** What it says when you ask. Null if nobody has told us. */
     get says() { return report ? `${formatWmoLabel(report.weatherCode)}, ${Math.round(report.temperatureF)}°F. That’s really now.` : 'Back to normal.'; },
     turn() { pretend = pretend + 1 >= PRETEND.length ? -1 : pretend + 1; bolt = rnd(2.5, 5); return pretend < 0 ? me.says : PRETEND[pretend][0]; },
@@ -76,7 +80,11 @@ export function makeWeather(room, sound, { still }) {
       // Light first, then the sound of it, later the further off it was.
       if (now.storm > 0.6) { bolt -= dt; if (bolt < 0) { bolt = rnd(9, 26); const near = Math.random(); flash = still ? 0 : lerp(0.45, 1, near); rolls.push({ in: lerp(2.6, 0.5, near), near }); } }
       if (now.storm < 0.05) { rolls.length = 0; flash = 0; }
-      for (const r of rolls) { r.in -= dt; if (r.in <= 0) { sound.play('thunder', lerp(0.45, 1, r.near)); me.onThunder?.(r.near); } } rolls = rolls.filter((r) => r.in > 0);
+      if (rolls.length) {
+        let expired = false;
+        for (const r of rolls) { r.in -= dt; if (r.in <= 0) { expired = true; sound.play('thunder', lerp(0.45, 1, r.near)); me.onThunder?.(r.near); } }
+        if (expired) rolls = rolls.filter((r) => r.in > 0);
+      }
       flash = Math.max(0, flash - dt * 2.1); const f = flash * flash; room.flash(f); sound.rain(now.rain, now.wind * Math.max(now.rain, now.storm, now.snow * 0.7));
     },
   };

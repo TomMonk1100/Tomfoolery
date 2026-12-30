@@ -64,7 +64,7 @@ export function mountSkyToys(root: HTMLElement, sky: TweetSky, openDay: (day: Da
     let began = 0;
     let month = 0;
     play.textContent = 'Stop';
-    const step = async (now: number) => {
+    const step = (now: number) => {
       if (signal.aborted) return;
       began ||= now;
       const n = Math.min(366, Math.ceil(((now - began) / PLAY_MS) * 366));
@@ -121,14 +121,22 @@ export function mountSkyToys(root: HTMLElement, sky: TweetSky, openDay: (day: Da
     if (air.top < -innerHeight * 0.2) window.scrollBy({ top: air.top, behavior: calm.matches ? 'instant' : 'smooth' });
     sky.fall();
   }, { signal });
-  get('[data-slip-close]').addEventListener('click', () => { stop(); away(); catcher.focus({ preventScroll: true }); }, { signal });
+  const dismiss = () => {
+    const wasRunning = raf !== 0;
+    const focusInside = slip.contains(document.activeElement);
+    stop();
+    if (wasRunning) sky.year(lit);
+    away();
+    if (focusInside) (lit !== null ? play : catcher).focus({ preventScroll: true });
+  };
+  get('[data-slip-close]').addEventListener('click', dismiss, { signal });
   get('[data-slip-open]').addEventListener('click', () => {
     if (!held) return;
     stop();
     slip.hidden = true;
     openDay(held.day, held.id);
   }, { signal });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !slip.hidden) { stop(); away(); } }, { signal });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !slip.hidden) dismiss(); }, { signal });
   signal.addEventListener('abort', () => { cancelAnimationFrame(raf); asked += 1; });
 
   return {

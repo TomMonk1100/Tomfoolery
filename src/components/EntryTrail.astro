@@ -30,7 +30,7 @@ const {
 const on = pointOn ? (older ? 'older' : newer ? 'newer' : null) : null;
 ---
 
-<footer class="trail">
+<aside class="trail" aria-label="Keep reading">
   <div class:list={['sign', 'trail__sign', (newer || older) && 'trail__sign--wide']}>
     {(newer || older) && (
       <nav class="trail__pages" aria-label={ariaLabel}>
@@ -64,7 +64,7 @@ const on = pointOn ? (older ? 'older' : newer ? 'newer' : null) : null;
       </nav>
     )}
   </div>
-</footer>
+</aside>
 
 <style>
   /* One guide sign ends the page: the notes either side, then the roads out. */

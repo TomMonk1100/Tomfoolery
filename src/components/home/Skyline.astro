@@ -23,9 +23,13 @@ interface Props extends Framing {
 
 const { place, light, words, lines, rounds, heading, view, lazy, ...framing } = Astro.props;
 const spec = PLACES[place];
+const rippleId = spec.water ? `ripple-${heading ?? view ?? `${place}-${light ?? 'base'}`}` : undefined;
+const frameStyle = rippleId
+  ? `${placeStyle(spec, words, framing)};--ripple:url(#${rippleId})`
+  : placeStyle(spec, words, framing);
 ---
 
-<div class="place__frame skyline" data-place={place} data-light={light} data-view={view} style={placeStyle(spec, words, framing)}>
+<div class="place__frame skyline" data-place={place} data-light={light} data-view={view} style={frameStyle}>
   <div class="place__sky skyline__still" aria-hidden="true"></div>
   {spec.woven && <div class="place__land place__land--behind skyline__still" aria-hidden="true"></div>}
   <div class="skyline__words">
@@ -36,7 +40,7 @@ const spec = PLACES[place];
   <div class:list={['place__land', spec.woven && 'place__land--woven', 'skyline__still']} aria-hidden="true"></div>
   {spec.water && (
     <div class="place__water skyline__water" aria-hidden="true">
-      <svg width="0" height="0"><filter id="ripple" x="-5%" width="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.11" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G" /></filter></svg>
+      <svg width="0" height="0"><filter id={rippleId} x="-5%" width="110%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.11" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="26" xChannelSelector="R" yChannelSelector="G" /></filter></svg>
       <div class="place__mirror"><GiantWord lazy={lazy} text={words} lines={lines} rounds={rounds} hush /></div>
     </div>
   )}

@@ -56,4 +56,21 @@ describe('undo', () => {
     expect(pile).toHaveLength(STEPS_BACK);
     expect(pile[0]).toBe(5);
   });
+
+  it('packs directly from snapshotView() with the same restored image as snapshot()', () => {
+    const cup = createCup();
+    cup.press(0.5, 0.5);
+    for (let i = 0; i < 60; i++) cup.pourTo(0.5, 0.5, 1 / 60);
+    const expected = new Uint8ClampedArray(CUP_PX * CUP_PX * 4);
+    cup.paint(expected);
+
+    const view = cup.snapshotView();
+    const packed = packCup(view);
+    cup.reset();
+    cup.restore(openCup(packed));
+
+    const actual = new Uint8ClampedArray(CUP_PX * CUP_PX * 4);
+    cup.paint(actual);
+    expect(Buffer.from(actual).equals(Buffer.from(expected))).toBe(true);
+  });
 });

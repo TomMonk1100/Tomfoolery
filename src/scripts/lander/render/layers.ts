@@ -185,6 +185,7 @@ export class LayerCache {
   private dirty = false;
   private lastRebuildTime = 0;
   private lastInput: LayerBuildInput | null = null;
+  private regolithKey: { terrain: Terrain; seed: number; levelIndex: number } | null = null;
 
   // Broad, flat color separations like a printed travel poster. Only the
   // small star layer twinkles. The halftone and orbital lines stay still.
@@ -546,9 +547,17 @@ export class LayerCache {
     this.buildStarLayers(input);
     this.ridgeFarCanvas = this.buildRidge(input, true);
     this.ridgeNearCanvas = this.buildRidge(input, false);
-    this.regolith = this.buildRegolith(input);
-    this.buildTerrainLayer(input);
-    this.dirty = false;
+    const sameTerrain =
+      this.regolithKey !== null &&
+      this.regolithKey.terrain === input.terrain &&
+      this.regolithKey.seed === input.cfg.seed &&
+      this.regolithKey.levelIndex === input.levelIndex;
+    if (!sameTerrain || !this.regolith || !this.terrainCanvas) {
+      this.regolith = this.buildRegolith(input);
+      this.buildTerrainLayer(input);
+      this.regolithKey = { terrain: input.terrain, seed: input.cfg.seed, levelIndex: input.levelIndex };
+      this.dirty = false;
+    }
   }
 
   // Terraform()/noodle-pile edits call this. The actual rebuild is deferred

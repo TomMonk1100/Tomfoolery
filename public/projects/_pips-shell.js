@@ -217,27 +217,57 @@
 
   function addTouchBridge() {
     document.querySelectorAll('canvas').forEach((canvas) => {
-      const forward = (touchType, mouseType) => {
-        canvas.addEventListener(
-          touchType,
-          (e) => {
-            if (e.touches.length > 1) return;
-            const t = e.changedTouches[0];
-            if (!t) return;
-            const evt = new MouseEvent(mouseType, {
-              bubbles: true,
-              cancelable: true,
-              clientX: t.clientX,
-              clientY: t.clientY,
-            });
-            canvas.dispatchEvent(evt);
-          },
-          { passive: true }
-        );
+      let startX = 0;
+      let startY = 0;
+      let active = false;
+      let dragging = false;
+      let moved = false;
+      const dispatch = (mouseType, clientX, clientY) => {
+        canvas.dispatchEvent(new MouseEvent(mouseType, {
+          bubbles: true,
+          cancelable: true,
+          clientX,
+          clientY,
+        }));
       };
-      forward('touchstart', 'mousedown');
-      forward('touchmove', 'mousemove');
-      forward('touchend', 'mouseup');
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        startX = t.clientX;
+        startY = t.clientY;
+        active = true;
+        dragging = false;
+        moved = false;
+      }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        if (!active || e.touches.length !== 1) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        const dx = t.clientX - startX;
+        const dy = t.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 8) {
+          moved = true;
+          if (Math.abs(dy) > Math.abs(dx) * 1.2) {
+            /* Vertical page scroll — do not emit hover or drag mouse events. */
+            active = false;
+            return;
+          }
+          dragging = true;
+          dispatch('mousedown', startX, startY);
+        }
+        if (dragging) dispatch('mousemove', t.clientX, t.clientY);
+      }, { passive: true });
+      const end = (e) => {
+        if (!active) return;
+        const t = e.changedTouches[0];
+        if (dragging && t) dispatch('mouseup', t.clientX, t.clientY);
+        active = false;
+        dragging = false;
+        moved = false;
+      };
+      canvas.addEventListener('touchend', end, { passive: true });
+      canvas.addEventListener('touchcancel', end, { passive: true });
     });
   }
 
@@ -260,22 +290,43 @@
   /* Nothing a visitor reads is smaller than 14px, whatever a piece asked for.
      Words added later are caught too. */
   const floored = new WeakSet();
-  function floorText(root) {
-    for (const el of [root, ...root.querySelectorAll('*')]) {
-      if (floored.has(el) || !(el instanceof HTMLElement)) continue;
+  function floorElements(roots) {
+    const candidates = [];
+    const seen = new Set();
+    const visit = (el) => {
+      if (!(el instanceof HTMLElement) || seen.has(el) || floored.has(el)) return;
+      seen.add(el);
       const words = el.matches('button, select, input, textarea') ||
         Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-      if (!words) continue;
-      floored.add(el);
-      if (parseFloat(getComputedStyle(el).fontSize) < 14) el.style.setProperty('font-size', '14px', 'important');
+      if (words) {
+        floored.add(el);
+        candidates.push(el);
+      }
+    };
+    for (const root of roots) {
+      if (!(root instanceof HTMLElement)) continue;
+      visit(root);
+      for (const el of root.querySelectorAll('*')) visit(el);
+    }
+    if (!candidates.length) return;
+    const toRaise = [];
+    for (const el of candidates) {
+      if (parseFloat(getComputedStyle(el).fontSize) < 14) toRaise.push(el);
+    }
+    for (const el of toRaise) {
+      el.style.setProperty('font-size', '14px', 'important');
     }
   }
   function keepTextReadable() {
-    floorText(document.body);
+    floorElements([document.body]);
     new MutationObserver((changes) => {
+      const added = [];
       for (const change of changes) {
-        if (change.target instanceof HTMLElement) floorText(change.target);
+        for (const node of change.addedNodes) {
+          if (node instanceof HTMLElement) added.push(node);
+        }
       }
+      if (added.length) floorElements(added);
     }).observe(document.body, { childList: true, subtree: true });
   }
 

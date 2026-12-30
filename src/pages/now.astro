@@ -55,9 +55,11 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
         <li class="new__drawing">
           <Boat href="/art" title="Newest drawing" when="Daily Snoopy" color="#FFF6DE" picture={{ src: newestDrawing.thumbnail, alt: newestDrawing.alt }} />
         </li>
-        <li>
-          <Boat href={`/projects/${newestProject.id}/`} title={`Pip, ${projectDate.replace(/, \d{4}$/, '')}`} when={newestProject.data.title} color="#FFE27A" picture={{ src: '/whats-new/pip.webp', alt: newestProject.data.imageAlt ?? newestProject.data.summary }} />
-        </li>
+        {newestProject && (
+          <li>
+            <Boat href={`/projects/${newestProject.id}/`} title={`Pip, ${projectDate.replace(/, \d{4}$/, '')}`} when={newestProject.data.title} color="#FFE27A" picture={{ src: '/whats-new/pip.webp', alt: newestProject.data.imageAlt ?? newestProject.data.summary }} />
+          </li>
+        )}
         <li>
           <Boat href="/pokemon" title={binder.name} when={`${binder.have} of ${binder.total} cards`} color="#BFE3F5" picture={{ src: binder.picture, alt: binder.alt }} />
         </li>
@@ -80,7 +82,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
 
           <div class="old__side">
             <figure class="polaroid">
-              <img src="/images/now-bats-640.webp" width="1400" height="1051" alt="Tom looking up at a sky filled with bats at dusk." loading="lazy" decoding="async" />
+              <img src="/images/now-bats-640.webp" width="640" height="480" alt="Tom looking up at a sky filled with bats at dusk." loading="lazy" decoding="async" />
               <figcaption>A good reminder to look up once in a while.</figcaption>
             </figure>
 

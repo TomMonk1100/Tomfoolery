@@ -110,7 +110,13 @@ export function mountWalk(root: HTMLElement, options: WalkOptions, signal: Abort
     if (!raf) { last = performance.now() - 16; raf = requestAnimationFrame(frameTick); }
   }
 
+  let stroll = 0;
+  const stop = () => { cancelAnimationFrame(stroll); stroll = 0; };
+
   function reset() {
+    stop();
+    cancelAnimationFrame(raf);
+    raf = 0;
     if (walking()) {
       root.classList.add('is-walking');
       measure();
@@ -133,12 +139,11 @@ export function mountWalk(root: HTMLElement, options: WalkOptions, signal: Abort
     if (walking() && goal < 0.97) { scrollTo({ top: end(), behavior: 'instant' }); follow(); }
   }, { signal });
 
-  let stroll = 0;
-  const stop = () => { cancelAnimationFrame(stroll); stroll = 0; };
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href="#inside"]')) {
     link.addEventListener('click', (e) => {
       if (!walking() || still.matches) return;
       e.preventDefault();
+      stop();
       const from = scrollY, to = end(), t0 = performance.now(), ms = 3400;
       const go = (t: number) => {
         const k = clamp((t - t0) / ms);
@@ -150,17 +155,18 @@ export function mountWalk(root: HTMLElement, options: WalkOptions, signal: Abort
     }, { signal });
   }
   for (const kind of ['wheel', 'touchstart', 'keydown'] as const) addEventListener(kind, stop, { signal, passive: true });
-  signal.addEventListener('abort', () => { stop(); cancelAnimationFrame(raf); });
 
   addEventListener('scroll', follow, { signal, passive: true });
   still.addEventListener('change', reset, { signal });
   let width = 0, height = 0;
-  new ResizeObserver((_, observer) => {
+  const ro = new ResizeObserver((_, observer) => {
     if (signal.aborted) return observer.disconnect();
     if (stage.clientWidth === width && stage.clientHeight === height) return;
     width = stage.clientWidth;
     height = stage.clientHeight;
     reset();
-  }).observe(stage);
+  });
+  ro.observe(stage);
+  signal.addEventListener('abort', () => { stop(); cancelAnimationFrame(raf); raf = 0; ro.disconnect(); });
   reset();
 }

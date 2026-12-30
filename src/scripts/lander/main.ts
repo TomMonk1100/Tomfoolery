@@ -152,12 +152,8 @@ export function initLanderGame(root: HTMLElement) {
   const audio = new AudioEngine();
   const music = new MusicEngine();
 
-  // --- Separate SFX / music toggles + volume sliders ---
-  const sfxBtn = root.querySelector('[data-mute-sfx]') as HTMLElement | null;
-  const musicBtn = root.querySelector('[data-mute-music]') as HTMLElement | null;
+  // --- Separate SFX / music toggles + volume prefs ---
   const pauseBtn = root.querySelector('[data-pause]') as HTMLElement | null;
-  const sfxSlider = root.querySelector('[data-vol-sfx]') as HTMLInputElement | null;
-  const musicSlider = root.querySelector('[data-vol-music]') as HTMLInputElement | null;
   let sfxOn = true;
   let musicOn = true;
   try {
@@ -171,38 +167,13 @@ export function initLanderGame(root: HTMLElement) {
     const mv = parseInt(localStorage.getItem('lander-music-vol') ?? '75', 10);
     audio.setVolume((isNaN(sv) ? 90 : sv) / 100);
     music.setVolume((isNaN(mv) ? 75 : mv) / 100);
-    if (sfxSlider) sfxSlider.value = String(isNaN(sv) ? 90 : sv);
-    if (musicSlider) musicSlider.value = String(isNaN(mv) ? 75 : mv);
   } catch (e) {}
-
-  sfxSlider?.addEventListener('input', () => {
-    audio.setVolume(parseInt(sfxSlider.value, 10) / 100);
-    try { localStorage.setItem('lander-sfx-vol', sfxSlider.value); } catch (e) {}
-  });
-  musicSlider?.addEventListener('input', () => {
-    music.setVolume(parseInt(musicSlider.value, 10) / 100);
-    try { localStorage.setItem('lander-music-vol', musicSlider.value); } catch (e) {}
-  });
 
   function applySound() {
     audio.enabled = sfxOn;
     if (!sfxOn) audio.stopThrust();
     music.setEnabled(musicOn && state !== 'start');
-    if (sfxBtn) sfxBtn.textContent = sfxOn ? '🔊' : '🔇';
-    if (musicBtn) musicBtn.textContent = musicOn ? '🎵' : '🔕';
-    if (sfxBtn) sfxBtn.style.opacity = sfxOn ? '1' : '0.5';
-    if (musicBtn) musicBtn.style.opacity = musicOn ? '1' : '0.5';
   }
-  sfxBtn?.addEventListener('click', () => {
-    sfxOn = !sfxOn;
-    try { localStorage.setItem('lander-sfx', sfxOn ? '1' : '0'); } catch (e) {}
-    applySound();
-  });
-  musicBtn?.addEventListener('click', () => {
-    musicOn = !musicOn;
-    try { localStorage.setItem('lander-music', musicOn ? '1' : '0'); } catch (e) {}
-    applySound();
-  });
   pauseBtn?.addEventListener('click', () => { if (state === 'playing') pauseGame(); else if (state === 'paused') resumeGame(); });
 
   // --- Run state ---
@@ -273,6 +244,7 @@ export function initLanderGame(root: HTMLElement) {
   // unbounded array grown via .push()/reaped via .filter().
   let noodlePile: Float32Array = new Float32Array(0);
   const noodlePool = new NoodlePool();
+  let noodlesActive = false;
   let thrusterParticleTick = 0; // counts thruster-particle emissions for the "every 3rd is a noodle" rule
   // §6.3 Drones — pooled per stats.droneCharges (0 today, no upgrade sets it).
   let drones: Drone[] = [];
@@ -578,7 +550,7 @@ export function initLanderGame(root: HTMLElement) {
   function viewportHeight() {
     return window.visualViewport?.height ?? window.innerHeight;
   }
-  function resize() {
+  function resize(skipLayers = false) {
     const rect = canvas.parentElement!.getBoundingClientRect();
     const vh = viewportHeight();
     mobilePerf = window.matchMedia('(pointer: coarse)').matches && window.innerWidth < 820;
@@ -609,7 +581,7 @@ export function initLanderGame(root: HTMLElement) {
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (terrain) {
+    if (terrain && !skipLayers) {
       sky = generateSky(cfg, width, height);
       rebuildLayers();
       updateCamera(performance.now() / 1000, ship, true);
@@ -632,6 +604,7 @@ export function initLanderGame(root: HTMLElement) {
       vctx.fillRect(0, 0, width, height);
       vignetteCanvas = vc;
     }
+    if (!skipLayers) ensureLoop();
   }
 
   // §8.1: (re)prerenders all three static layers (sky/planet/ridge, star
@@ -649,6 +622,9 @@ export function initLanderGame(root: HTMLElement) {
 
   function setOverlay(html: string | null) {
     if (!overlay || !overlayContent) return;
+    if (overlayContent.querySelector('[data-selfie-video]')) {
+      stopCameraStream();
+    }
     if (html === null) {
       overlay.classList.add('hidden');
       overlayContent.innerHTML = '';
@@ -710,6 +686,7 @@ export function initLanderGame(root: HTMLElement) {
         <button data-action="menu">Main menu</button>
       </div>
     </div>`);
+    ensureLoop();
   }
   function resumeGame() {
     if (state !== 'paused') return;
@@ -718,12 +695,14 @@ export function initLanderGame(root: HTMLElement) {
     lastT = performance.now();
     accumulator = 0;
     canvas.focus({ preventScroll: true });
+    ensureLoop();
   }
   // Note: lastT/accumulator are declared below these functions in file order
   // (near the RAF loop) — hoisting via `let` at current position is fine
   // since calls only happen after init; do not reorder declarations.
 
   function startRun(isDaily: boolean = false) {
+    stopCameraStream();
     dailyMode = isDaily;
     // Focus the canvas so keyboard input goes to the game, not the page.
     canvas.tabIndex = -1;
@@ -758,22 +737,13 @@ export function initLanderGame(root: HTMLElement) {
     music.ensure();
     state = 'playing';
     setOverlay(null);
-    resize();
+    resize(true);
     loadLevel(0);
     // Returning from a long menu can leave the instruments under the sticky nav.
     root.scrollIntoView({ block: 'start', behavior: 'instant' });
     applySound();
     if (musicOn) music.start();
-  }
-
-  function beginDescent() {
-    if (state !== 'ready') return;
-    state = 'playing';
-    setOverlay(null);
-    toasts.push({ text: 'FOLLOW THE LIT CHEVRONS · GREEN = SAFE', t: 4.8 });
-    applySound();
-    if (musicOn) music.start();
-    canvas.focus({ preventScroll: true });
+    ensureLoop();
   }
 
   /** Engine off, feet on the deck. */
@@ -919,12 +889,17 @@ export function initLanderGame(root: HTMLElement) {
     invulnT = REVIVE_INVULN_S;
     clearInputs();
     state = 'playing';
+    ensureLoop();
   }
 
   function loadLevel(idx: number) {
     levelIndex = idx;
     stats = computeStats(pickedUpgrades, difficulty);
     applyChassisAndCharmStats();
+    cosmicDiceRoll = stats.cosmicDiceStacks > 0 ? rollCosmicDice() : null;
+    if (cosmicDiceRoll) {
+      applyCosmicDice();
+    }
     cfg = levelConfigFor(idx, difficulty);
 
     if (dailyMode) {
@@ -949,11 +924,11 @@ export function initLanderGame(root: HTMLElement) {
     critters = generateCritters(cfg, terrain, worldW);
     ufos = generateUfos(cfg, worldW, WORLD_H);
     hackedUfos.clear();
+    escortUfos.clear();
     // §7 Mothership's Favor: +1 friendly escort UFO per stack that shoots
-    // asteroids & hostile UFOs (con: "sky gets +1 (friendly) UFO of
-    // crowding" — spawned in addition to the level's hazard UFOs, then
-    // marked as hacked/friendly immediately below via hackedUfos so
-    // updateUfos treats it as an ally from tick one).
+    // hostile UFOs (or asteroids when no hostile UFO is alive). Tracked in
+    // `escortUfos` separately from `hackedUfos` so escorts don't consume
+    // UFO Hacker slots.
     if (stats.escortUfos > 0) {
       const erand = mulberry32(cfg.seed * 919 + 5);
       for (let i = 0; i < stats.escortUfos; i++) {
@@ -964,7 +939,7 @@ export function initLanderGame(root: HTMLElement) {
           phase: erand() * Math.PI * 2, fireCooldown: 1 + erand() * 1.5, telegraph: 0, alive: true,
         };
         ufos.push(escort);
-        hackedUfos.add(escort);
+        escortUfos.add(escort);
       }
     }
     projectiles = [];
@@ -997,6 +972,7 @@ export function initLanderGame(root: HTMLElement) {
     // wouldn't map to this level's new terrain sample points anyway).
     noodlePile = createNoodlePile(terrain.points.length);
     noodlePool.clear();
+    noodlesActive = false;
     // §6.3 Drone pool rebuilt from the current droneCharges stat (0 today).
     drones = buildDronePool(stats.droneCharges);
     // §8.1: fresh terrain/sky this level — rebuild all three static layers.
@@ -1029,10 +1005,8 @@ export function initLanderGame(root: HTMLElement) {
     landedWithDice = false;
     landedWithAutopilot = false;
     moonAngle = 0;
-    cosmicDiceRoll = stats.cosmicDiceStacks > 0 ? rollCosmicDice() : null;
     if (cosmicDiceRoll) {
       toasts.push({ text: `🎲 ${cosmicDiceRoll.up} ×2 / ${cosmicDiceRoll.down} ×0.5`, t: 3.5 });
-      applyCosmicDice();
     }
     syncAbilityDefStates();
     music.setTension(Math.min(1, idx / 14));
@@ -1058,8 +1032,11 @@ export function initLanderGame(root: HTMLElement) {
     if (!cosmicDiceRoll) return;
     const up = cosmicDiceRoll.up as keyof ShipStats;
     const down = cosmicDiceRoll.down as keyof ShipStats;
-    (stats[up] as number) = (stats[up] as number) * 2;
-    (stats[down] as number) = (stats[down] as number) * 0.5;
+    for (let i = 0; i < stats.cosmicDiceStacks; i++) {
+      (stats[up] as number) = (stats[up] as number) * 2;
+      (stats[down] as number) = (stats[down] as number) * 0.5;
+    }
+    stats.maxFuel = Math.max(20, stats.maxFuel);
   }
 
   // §6.2: rebuilds abilityDefStates from stats.abilityDefs (owned ability
@@ -1104,18 +1081,21 @@ export function initLanderGame(root: HTMLElement) {
   // owned/ready.
   function fireAbility() {
     if (state !== 'playing' || !terrain || dock) return;
-    const def = resolveReadyAbility(abilityDefStates);
-    if (!def) return;
     const stop = nextStop();
     const padCx = (stop.xStart + stop.xEnd) / 2;
-
-    // Precondition checks before consuming a charge.
-    if (def.id === 'grappling_hook' && Math.hypot(padCx - ship.x, stop.y - ship.y) > 240) {
-      toasts.push({ text: '🪝 too far from pad (>240m)', t: 1.5 });
-      return;
-    }
-    if (def.id === 'wormhole_pocket' && ship.fuel < 12) {
-      toasts.push({ text: '🌀 need 12 fuel for wormhole', t: 1.5 });
+    const canUse = (candidate: AbilityDef) => {
+      if (candidate.id === 'grappling_hook') return Math.hypot(padCx - ship.x, stop.y - ship.y) <= 240;
+      if (candidate.id === 'wormhole_pocket') return ship.fuel >= 12;
+      return true;
+    };
+    const def = resolveReadyAbility(abilityDefStates, canUse);
+    if (!def) {
+      const blocked = resolveReadyAbility(abilityDefStates);
+      if (blocked?.id === 'grappling_hook') {
+        toasts.push({ text: '🪝 too far from pad (>240m)', t: 1.5 });
+      } else if (blocked?.id === 'wormhole_pocket') {
+        toasts.push({ text: '🌀 need 12 fuel for wormhole', t: 1.5 });
+      }
       return;
     }
 
@@ -1339,6 +1319,7 @@ export function initLanderGame(root: HTMLElement) {
   // instead of `noodles.push(makeNoodle(...))`. §8.5: also halved under
   // sustained frame-time pressure, same as regular thruster particles.
   function emitNoodles(stacks: number) {
+    noodlesActive = true;
     const count = emitCount(Math.max(1, Math.round(stacks)));
     for (let i = 0; i < count; i++) {
       const spread = (Math.random() - 0.5) * 0.6;
@@ -1945,7 +1926,6 @@ export function initLanderGame(root: HTMLElement) {
       }
       thrusterParticleTick += 1;
       audio.startThrust();
-      audio.shapeThrust(thrustHeldT, Math.max(0, 1 - (terrainYAt(terrain.points, ship.x) - ship.y) / 120));
       music.duck(true);
     } else {
       // §7 Dyson Sail: +4 fuel/s ALWAYS, even thrusting (added below as a
@@ -2115,9 +2095,19 @@ export function initLanderGame(root: HTMLElement) {
     // map as a cheap live overlay directly over the blitted terrain each
     // frame (bounded by segment count, not a full canvas repaint), which is
     // both correct (always current) and fast.
-    if (noodlePile.length > 0 || noodlePool.slots.some((s) => s.alive)) {
+    if (noodlesActive) {
       noodlePool.simulate(noodlePile, terrain.points, terrainYAt, pdt, stats.noodleStacks);
       decayNoodlePile(noodlePile, pdt);
+      let anyAlive = false;
+      for (let i = 0; i < noodlePool.slots.length; i++) {
+        if (noodlePool.slots[i].alive) { anyAlive = true; break; }
+      }
+      if (!anyAlive) {
+        for (let i = 0; i < noodlePile.length; i++) {
+          if (noodlePile[i] > 0) { anyAlive = true; break; }
+        }
+      }
+      noodlesActive = anyAlive;
     }
 
     // §6.3 Drones: advance orbit angles. Pool is empty (droneCharges=0)
@@ -2146,6 +2136,7 @@ export function initLanderGame(root: HTMLElement) {
     // this still routes into the existing touchdown/crash logic).
     if (contact.hit) {
       handleTouchdown(groundY);
+      if (state !== 'playing' || dock) return;
     }
 
     // §7 Pocket Moon: orbiting moonlet — permanently blocks projectiles and
@@ -2190,10 +2181,14 @@ export function initLanderGame(root: HTMLElement) {
           // A permanently-orbiting moonlet also protects on direct contact.
           hit.alive = false;
         } else if (stats.shieldCharges > 0) {
+          hit.alive = false;
+          invulnT = Math.max(invulnT, 0.35);
           stats.shieldCharges -= 1;
           shieldFlash = 0.5;
           ship.vx *= -0.5; ship.vy *= -0.5;
         } else if (stats.bubbleWrapCharges > bubbleWrapUsed) {
+          hit.alive = false;
+          invulnT = Math.max(invulnT, 0.35);
           bubbleWrapUsed += 1;
           ship.vy = Math.max(-80, ship.vy * -0.4);
           ship.vx *= 0.5;
@@ -2312,7 +2307,7 @@ export function initLanderGame(root: HTMLElement) {
       }
       if (!grazed) {
         for (const p of projectiles) {
-          if (!p.alive) continue;
+          if (!p.alive || p.huntsUfo) continue;
           const d = Math.hypot(ship.x - p.x, ship.y - p.y) - 9 * S;
           if (d > 0 && d < 22) { grazed = true; break; }
         }
@@ -2403,6 +2398,7 @@ export function initLanderGame(root: HTMLElement) {
     audio.mrow();
     callouts = []; // the reason for the crash has the screen to itself
     crashTimerId = window.setTimeout(respawning ? rollOutSpare : showCrashScreen, 1050);
+    ensureLoop();
   }
 
   function handleTouchdown(groundY: number) {
@@ -2583,7 +2579,12 @@ export function initLanderGame(root: HTMLElement) {
       // stash the target so showLevelComplete's "pick an upgrade" flow (and
       // skipUpgrade) both advance by the right amount for Big Crunch.
       pendingNextLevel = levelIndex + levelsAdvanced;
-    } else if (stats.slopeLandCharges > geckoUsed && angle <= 0.35 && !onPad && !camp && !onStart) {
+    } else if (
+      stats.slopeLandCharges > geckoUsed &&
+      angle <= Math.max(0.35, stats.landingAngleTol) &&
+      Math.abs(Math.atan2(terrainYAt(terrain.points, ship.x + 8) - terrainYAt(terrain.points, ship.x - 8), 16)) <= 0.35 &&
+      !onPad && !camp && !onStart
+    ) {
       // §7 Gecko Struts: safe landing on any <=0.35 rad slope, anywhere —
       // does NOT complete the level, awards half stardust, refuels +15.
       geckoUsed += 1;
@@ -2592,7 +2593,7 @@ export function initLanderGame(root: HTMLElement) {
       stardustAdd(payout);
       toasts.push({ text: `🦎 +${payout}✨ · gecko landing`, t: 2 });
       ship.fuel = Math.min(stats.maxFuel, ship.fuel + 15);
-      ship.vx = 0; ship.vy = 0; ship.angle = 0;
+      ship.vx = 0; ship.vy = -32; ship.angle = 0;
       ship.y = groundY - 10 * S; // lift off the ground hitbox so the next swept tick isn't a t=0 re-contact
       shakeT = 0.1;
     } else if (stats.cheeseDrillCharges > cheeseUsed) {
@@ -2673,17 +2674,17 @@ export function initLanderGame(root: HTMLElement) {
     return false;
   }
 
-  // §7 UFO Hacker: the first N UFOs each level (N = stack count) become
-  // allies that shoot other (hostile) UFOs instead of the ship. Tracked via
-  // ufoHackerAllyCount + a per-UFO marker set (WeakSet-like via index on
-  // the ufo object itself, since Ufo has no free boolean field — we key off
-  // array position through a Set of converted indices instead).
+  // §7 UFO Hacker: the first N hostile UFOs each level (N = stack count) become
+  // allies that shoot other (hostile) UFOs instead of the ship. Mothership's
+  // Favor escorts live in their own `escortUfos` set so they don't consume
+  // UFO Hacker slots.
   const hackedUfos = new Set<Ufo>();
+  const escortUfos = new Set<Ufo>();
   function updateUfos(dt: number) {
     if (stats.ufoHackerStacks > 0 && hackedUfos.size < stats.ufoHackerStacks) {
       for (const u of ufos) {
         if (hackedUfos.size >= stats.ufoHackerStacks) break;
-        if (u.alive && !hackedUfos.has(u)) hackedUfos.add(u);
+        if (u.alive && !hackedUfos.has(u) && !escortUfos.has(u)) hackedUfos.add(u);
       }
     }
     for (const u of ufos) {
@@ -2694,22 +2695,33 @@ export function initLanderGame(root: HTMLElement) {
       if (u.x > worldW - 30) { u.x = worldW - 30; u.vx *= -1; }
       u.y = u.baseY + Math.sin(u.phase * 0.8) * 10;
 
-      if (hackedUfos.has(u)) {
-        // Hacked ally UFO: fire at the nearest hostile (non-hacked, alive)
-        // UFO instead of idling/threatening the ship.
+      if (hackedUfos.has(u) || escortUfos.has(u)) {
+        // Hacked or escort ally UFO: fire at the nearest hostile (non-ally,
+        // alive) UFO, or fall back to the nearest alive asteroid when no
+        // hostile UFO is alive.
         u.fireCooldown -= dt;
         if (u.fireCooldown <= 0) {
-          const target = ufos.filter((o) => o.alive && o !== u && !hackedUfos.has(o))
+          const target = ufos.filter((o) => o.alive && o !== u && !hackedUfos.has(o) && !escortUfos.has(o))
             .sort((a, b) => Math.hypot(u.x - a.x, u.y - a.y) - Math.hypot(u.x - b.x, u.y - b.y))[0];
           if (target) {
             const dx = target.x - u.x;
             const dy = target.y - u.y;
             const dist = Math.hypot(dx, dy) || 1;
             const speed = cfg.projSpeed * stats.projSpeedMult;
-            const proj = { x: u.x, y: u.y, vx: (dx / dist) * speed, vy: (dy / dist) * speed, alive: true };
-            (proj as any).huntsUfo = target;
-            projectiles.push(proj as Projectile);
+            const proj: Projectile = { x: u.x, y: u.y, vx: (dx / dist) * speed, vy: (dy / dist) * speed, alive: true, huntsUfo: target };
+            projectiles.push(proj);
             audio.ufoFire();
+          } else {
+            const rock = asteroids.filter((a) => a.alive)
+              .sort((a, b) => Math.hypot(u.x - a.x, u.y - a.y) - Math.hypot(u.x - b.x, u.y - b.y))[0];
+            if (rock) {
+              const dx = rock.x - u.x;
+              const dy = rock.y - u.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              const speed = cfg.projSpeed * 0.85 * stats.projSpeedMult;
+              allyProjectiles.push({ x: u.x, y: u.y, vx: (dx / dist) * speed, vy: (dy / dist) * speed, alive: true, target: rock });
+              audio.ufoFire();
+            }
           }
           u.fireCooldown = 1.8 + Math.random() * 1.4;
         }
@@ -2759,9 +2771,11 @@ export function initLanderGame(root: HTMLElement) {
     for (const p of projectiles) {
       if (!p.alive) continue;
       const px0 = p.x, py0 = p.y;
-      // §7 Deflector Coils (magnet_storm): projectiles within 90px of the
-      // ship curve away — 120px/s² repulsion, ×n stacks.
-      if (stats.magnetDeflect > 0) {
+      const huntTarget = p.huntsUfo;
+      // §7 Deflector Coils (magnet_storm): hostile projectiles within 90px of the
+      // ship curve away — 120px/s² repulsion, ×n stacks. Skip ally huntsUfo shots
+      // so the deflector doesn't knock them off target.
+      if (!huntTarget && stats.magnetDeflect > 0) {
         const dx = p.x - ship.x, dy = p.y - ship.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 0 && dist < 90) {
@@ -2772,9 +2786,8 @@ export function initLanderGame(root: HTMLElement) {
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      // §7 UFO Hacker ally shots: a projectile hunting a hostile UFO pops it
-      // on contact instead of testing against the ship.
-      const huntTarget = (p as any).huntsUfo as Ufo | undefined;
+      // §7 UFO Hacker / escort ally shots: a projectile hunting a hostile UFO
+      // pops it on contact instead of testing against the ship.
       if (huntTarget) {
         if (!huntTarget.alive || Math.hypot(p.x - huntTarget.x, p.y - huntTarget.y) < 10) {
           if (huntTarget.alive) huntTarget.alive = false;
@@ -2886,6 +2899,7 @@ export function initLanderGame(root: HTMLElement) {
     loadLevel(pendingNextLevel);
     state = 'playing';
     setOverlay(null);
+    ensureLoop();
   }
 
   // Weighted-by-rarity draw of 3 upgrades. §5.1: owned upgrades roll at 0.75
@@ -2981,6 +2995,7 @@ export function initLanderGame(root: HTMLElement) {
         loadLevel(pendingNextLevel);
         state = 'playing';
         setOverlay(null);
+        ensureLoop();
       });
     });
   }
@@ -3307,6 +3322,7 @@ export function initLanderGame(root: HTMLElement) {
         </div>
       </section>
     `);
+    ensureLoop();
   }
 
   function showPilot() {
@@ -3332,6 +3348,7 @@ export function initLanderGame(root: HTMLElement) {
   }
 
   function showSettings() {
+    stopCameraStream();
     let sfxStored = '90', musicStored = '75';
     try { sfxStored = localStorage.getItem('lander-sfx-vol') ?? '90'; musicStored = localStorage.getItem('lander-music-vol') ?? '75'; } catch {}
     const sfxParsed = parseInt(sfxStored, 10);
@@ -3458,7 +3475,6 @@ export function initLanderGame(root: HTMLElement) {
     if (target.dataset.action === 'resume') resumeGame();
     if (target.dataset.action === 'restart') startRun(false);
     if (target.dataset.action === 'daily') startRun(true);
-    if (target.dataset.action === 'begin-descent') beginDescent();
     if (target.dataset.action === 'lesson') showLessonScreen();
     if (target.dataset.action === 'back-to-menu') showStartScreen();
     if (target.dataset.action === 'close-settings') {
@@ -3485,7 +3501,7 @@ export function initLanderGame(root: HTMLElement) {
   });
 
   root.querySelectorAll<HTMLElement>('[data-settings]').forEach((button) => button.addEventListener('click', () => {
-    if (respawning) return;
+    if (respawning || celebrateT > 0 || (state === 'crashed' && overlay.classList.contains('hidden'))) return;
     if (state === 'playing') pauseGame();
     showSettings();
   }));
@@ -3524,17 +3540,24 @@ export function initLanderGame(root: HTMLElement) {
       startRun(dailyMode);
       return;
     }
-    if (state === 'start' && !e.repeat && !onInteractive && (e.key === ' ' || e.key === 'Enter')) {
+    if (state === 'start' && !e.repeat && !onInteractive && !!overlayContent.querySelector('.launch') && (e.key === ' ' || e.key === 'Enter')) {
       e.preventDefault();
       startRun(false);
       return;
+    }
+    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && (state === 'playing' || state === 'paused') && !e.repeat) {
+      if (!overlayContent.querySelector('[data-action="close-settings"]')) {
+        e.preventDefault();
+        if (state === 'playing') pauseGame(); else resumeGame();
+        return;
+      }
     }
     // Escape backs out of the hangar, the lesson and the other menus.
     if (e.key === 'Escape' && state !== 'playing') {
       const back = overlayContent.querySelector<HTMLButtonElement>('[data-action="menu"], [data-action="back-to-menu"], [data-action="close-settings"], [data-action="cancel-selfie"]');
       if (back) { e.preventDefault(); back.click(); return; }
     }
-    if (e.key === 'Escape' && state === 'levelComplete') {
+    if (e.key === 'Escape' && state === 'levelComplete' && celebrateT <= 0 && !overlay.classList.contains('hidden')) {
       // §5.3: Escape triggers skip while the upgrade-choice overlay is open.
       skipUpgrade();
       return;
@@ -3552,10 +3575,6 @@ export function initLanderGame(root: HTMLElement) {
         showLevelComplete();
         return;
       }
-    }
-    if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && (state === 'playing' || state === 'paused')) {
-      if (state === 'playing') pauseGame(); else resumeGame();
-      return;
     }
     if (state !== 'playing') return;
     if (e.repeat) return;
@@ -3599,12 +3618,14 @@ export function initLanderGame(root: HTMLElement) {
   // "one press fires ... one ability per press"). Hidden by default via CSS
   // class, shown only when abilityDefStates is non-empty (updateAbilityButtonVisibility).
   if (touchAbility) {
+    const releaseAbility = (e: Event) => { e.preventDefault(); touchAbility.classList.remove('is-pressed'); };
     touchAbility.addEventListener('touchstart', (e) => {
       e.preventDefault();
       touchAbility.classList.add('is-pressed');
       if (state === 'playing') { fireAbility(); haptic(10); }
     }, { passive: false });
-    touchAbility.addEventListener('touchend', (e) => { e.preventDefault(); touchAbility.classList.remove('is-pressed'); }, { passive: false });
+    touchAbility.addEventListener('touchend', releaseAbility, { passive: false });
+    touchAbility.addEventListener('touchcancel', releaseAbility, { passive: false });
     touchAbility.addEventListener('mousedown', () => { if (state === 'playing') fireAbility(); });
   }
 
@@ -3733,7 +3754,7 @@ export function initLanderGame(root: HTMLElement) {
 
     // §6.1 Noodle piles — soft rounded blob layer directly over the terrain,
     // drawn before critters/pad so they visually sit "in" the ground.
-    if (noodlePile.length > 0) drawNoodlePiles(ctx, noodlePile, terrain.points);
+    if (noodlesActive && noodlePile.length > 0) drawNoodlePiles(ctx, noodlePile, terrain.points);
 
     drawCritters(ctx, critters, t, ship.x, ship.y, ship.thrusting, Math.min(1.25, celebrateT));
     drawThermalVents(ctx, thermalVents, t, perfGuard.degraded);
@@ -3754,15 +3775,17 @@ export function initLanderGame(root: HTMLElement) {
     // step via entities.ts (§4.4, no gameplay mutation in the render path).
     drawAsteroids(ctx, asteroids, simTime);
 
-    drawUfos(ctx, ufos, projectiles, stats, ship.x, ship.y, perfGuard.degraded);
+    drawUfos(ctx, ufos, projectiles, stats, ship.x, ship.y, perfGuard.degraded, hackedUfos, escortUfos);
 
     // §6.3 Drones — placeholder generic look; no-op while the pool is empty.
     if (drones.length > 0) drawDrones(ctx, drones, ship.x, ship.y);
 
     // §6.1 Airborne noodle strands (pre-absorption into the pile).
-    for (const noo of noodlePool.slots) {
-      if (!noo.alive) continue;
-      drawNoodle(ctx, noo, S);
+    if (noodlesActive) {
+      for (const noo of noodlePool.slots) {
+        if (!noo.alive) continue;
+        drawNoodle(ctx, noo, S);
+      }
     }
 
     // Ally shots (Alien Diplomacy stack 2+, §5.1) — same capsule-tracer
@@ -3782,74 +3805,18 @@ export function initLanderGame(root: HTMLElement) {
     // "group by color" available under the current per-particle-alpha model.
     // v12 Commit 5: branch on `kind` — dot/smoke still batch through the
     // shared arc + color-cache path below (smoke just draws softer/fading
-    // in at 0.45x alpha since it also grows); spark and chunk get their own
-    // draw calls (a line segment under additive compositing, and a rotated
-    // triangle) since neither can reuse the arc/fillStyle-cache shape.
-    // Spark counts are always <25/frame (explode() emits 18 max), so a
-    // per-spark save/restore composite toggle is cheap — no need to batch
-    // them into a separate pass.
+    // in at 0.45x alpha since it also grows); chunks draw as rotated
+    // triangles; sparks are deferred into a single batched addGlow() pass
+    // below so additive composite state only toggles once per frame.
     let lastParticleColor = '';
+    let hasSparks = false;
     for (const p of particlePool.slots) {
       if (!p.alive) continue;
-      const alpha = Math.max(0, p.life / p.maxLife);
       if (p.kind === PARTICLE_SPARK) {
-        // §Commit 7: routed through addGlow so the degradation guard can
-        // fall back to a cheap source-over stroke instead of additive.
-        // Round 17 pass 3: starting from pass 1 (ramp 0.20, width 8.5,
-        // trail 0.8 untouched so alpha >= 0.34 off-2 strokes never widen),
-        // narrow the cutoff taper to [0.10, 0.32] and raise wash coeff to
-        // 0.36 so alpha <= 0.20 cutoff remnants drop further in lit AREA
-        // while alpha 0.25-0.35 recovers dy 90-120 climb presence.
-        // High-alpha sparks (alpha >= 0.45) stay byte-identical.
-        // (globalAlpha is set BEFORE addGlow exactly as the original —
-        // addGlow multiplies it by 0.6 in degraded mode — and the callback
-        // reads that effective alpha back as a0, preserving the dimming.)
-        const dx = p.vx * 0.02;
-        const dy = p.vy * 0.02;
-        ctx.globalAlpha = alpha;
-        addGlow(ctx, perfGuard.degraded, () => {
-          const a0 = ctx.globalAlpha;
-          ctx.strokeStyle = p.color;
-          if (alpha < 0.45) {
-            const t = Math.min(1, (0.45 - alpha) / 0.2);
-            const s = t * t * (3 - 2 * t);
-            const prevCap = ctx.lineCap;
-            ctx.lineCap = 'round';
-            if (!perfGuard.degraded) {
-              const segSq = dx * dx + dy * dy;
-              const velGate = segSq >= 9 ? 1 : segSq / 9;
-              const ws = s * velGate;
-              const ct = alpha < 0.32 ? Math.max(0, (alpha - 0.1) / 0.22) : 1;
-              const cutoff = ct * ct;
-              if (ws * cutoff > 0.001) {
-                const wShape = ws * ct;
-                const trailScale = 1 + wShape * 0.8;
-                ctx.globalAlpha = a0 * ws * 0.36 * cutoff;
-                ctx.lineWidth = 1.5 + wShape * 8.5;
-                ctx.beginPath();
-                ctx.moveTo(p.x, p.y);
-                ctx.lineTo(p.x - dx * trailScale, p.y - dy * trailScale);
-                ctx.stroke();
-              }
-            }
-            ctx.globalAlpha = a0 * (1 - s * 0.14);
-            ctx.lineWidth = 1.5 + s * (perfGuard.degraded ? 1.5 : 1.0);
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x - dx, p.y - dy);
-            ctx.stroke();
-            ctx.lineCap = prevCap;
-          } else {
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p.x - dx, p.y - dy);
-            ctx.stroke();
-          }
-        });
-        lastParticleColor = '';
+        hasSparks = true;
         continue;
       }
+      const alpha = Math.max(0, p.life / p.maxLife);
       if (p.kind === PARTICLE_CHUNK) {
         ctx.save();
         ctx.globalAlpha = alpha;
@@ -3874,6 +3841,65 @@ export function initLanderGame(root: HTMLElement) {
         lastParticleColor = p.color;
       }
       ctx.fill();
+    }
+    if (hasSparks) {
+      // §Commit 7: routed through a single addGlow so the degradation guard
+      // falls back to source-over strokes instead of toggling composite state
+      // per spark. Reset globalAlpha before entering addGlow so degraded mode
+      // multiplies 1 * 0.6 once cleanly.
+      const degraded = perfGuard.degraded;
+      const baseAlpha = degraded ? 0.6 : 1;
+      ctx.globalAlpha = 1;
+      addGlow(ctx, degraded, () => {
+        let lastSparkColor = '';
+        for (const p of particlePool.slots) {
+          if (!p.alive || p.kind !== PARTICLE_SPARK) continue;
+          const alpha = Math.max(0, p.life / p.maxLife);
+          const a0 = alpha * baseAlpha;
+          const dx = p.vx * 0.02;
+          const dy = p.vy * 0.02;
+          if (p.color !== lastSparkColor) {
+            ctx.strokeStyle = p.color;
+            lastSparkColor = p.color;
+          }
+          if (alpha < 0.45) {
+            const t = Math.min(1, (0.45 - alpha) / 0.2);
+            const s = t * t * (3 - 2 * t);
+            ctx.lineCap = 'round';
+            if (!degraded) {
+              const segSq = dx * dx + dy * dy;
+              const velGate = segSq >= 9 ? 1 : segSq / 9;
+              const ws = s * velGate;
+              const ct = alpha < 0.32 ? Math.max(0, (alpha - 0.1) / 0.22) : 1;
+              const cutoff = ct * ct;
+              if (ws * cutoff > 0.001) {
+                const wShape = ws * ct;
+                const trailScale = 1 + wShape * 0.8;
+                ctx.globalAlpha = a0 * ws * 0.36 * cutoff;
+                ctx.lineWidth = 1.5 + wShape * 8.5;
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                ctx.lineTo(p.x - dx * trailScale, p.y - dy * trailScale);
+                ctx.stroke();
+              }
+            }
+            ctx.globalAlpha = a0 * (1 - s * 0.14);
+            ctx.lineWidth = 1.5 + s * (degraded ? 1.5 : 1.0);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - dx, p.y - dy);
+            ctx.stroke();
+          } else {
+            ctx.lineCap = 'butt';
+            ctx.globalAlpha = a0;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(p.x - dx, p.y - dy);
+            ctx.stroke();
+          }
+        }
+      });
     }
     ctx.globalAlpha = 1;
 
@@ -4428,14 +4454,54 @@ export function initLanderGame(root: HTMLElement) {
   let accumulator = 0;
   let loopPaused = false;
   let inSight = true;
-  const sight = new IntersectionObserver((entries) => { inSight = entries[entries.length - 1].isIntersecting; });
+
+  function stopLoop() {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }
+
+  function hasActiveParticles(): boolean {
+    for (let i = 0; i < particlePool.slots.length; i++) {
+      if (particlePool.slots[i].alive) return true;
+    }
+    return false;
+  }
+
+  function shouldKeepLooping(): boolean {
+    if (disposed || document.hidden || !inSight || loopPaused) return false;
+    if (state === 'playing' || state === 'ready') return true;
+    if (state === 'start' || state === 'paused') return false;
+    if (state === 'levelComplete' && (celebrateT > 0 || overlay.classList.contains('hidden'))) return true;
+    if (state === 'crashed' && (respawning || overlay.classList.contains('hidden'))) return true;
+    return (
+      shakeT > 0 || camKick > 0 || hitStopT > 0 ||
+      touchdownSlowMoT > 0 || landingSquishT > 0 ||
+      phoenixFlashT > 0 || crashNoteT > 0 ||
+      bailout !== null || shockwaves.length > 0 ||
+      callouts.length > 0 || toasts.length > 0 ||
+      hasActiveParticles()
+    );
+  }
+
+  function ensureLoop() {
+    if (disposed || document.hidden || !inSight || loopPaused || raf) return;
+    lastT = performance.now();
+    accumulator = 0;
+    raf = requestAnimationFrame(loop);
+  }
+
+  const sight = new IntersectionObserver((entries) => {
+    inSight = entries[entries.length - 1].isIntersecting;
+    if (inSight) ensureLoop();
+    else stopLoop();
+  });
   sight.observe(canvas);
 
   function loop(t: number) {
-    if (loopPaused) { raf = requestAnimationFrame(loop); return; }
-    // The opening scene behind the title only needs thirty frames a second.
-    // Out of sight it needs none.
-    if (state === 'start' && (!inSight || t - lastT < 30)) { raf = requestAnimationFrame(loop); return; }
+    raf = 0;
+    if (disposed || document.hidden || !inSight || loopPaused) return;
     const rawFrameMs = Math.max(0, t - lastT);
     // §8.5: the degradation guard needs the UN-clamped frame time — the
     // MAX_FRAME_TIME clamp below exists to stop the physics accumulator
@@ -4458,7 +4524,7 @@ export function initLanderGame(root: HTMLElement) {
       hitStopT -= rawFrameMs / 1000;
       draw();
       updateHud();
-      raf = requestAnimationFrame(loop);
+      if (shouldKeepLooping()) raf = requestAnimationFrame(loop);
       return;
     }
 
@@ -4470,9 +4536,15 @@ export function initLanderGame(root: HTMLElement) {
       accumulator -= DT;
     }
 
+    if (state === 'playing' && !dock && ship.thrusting && terrain) {
+      audio.shapeThrust(thrustHeldT, Math.max(0, 1 - (terrainYAt(terrain.points, ship.x) - ship.y) / 120));
+    }
+
     draw();
     updateHud();
-    raf = requestAnimationFrame(loop);
+    if (shouldKeepLooping()) {
+      raf = requestAnimationFrame(loop);
+    }
   }
 
   // Pause physics accumulation + stop thrust audio when the tab is hidden;
@@ -4480,41 +4552,41 @@ export function initLanderGame(root: HTMLElement) {
   function onVisibilityChange() {
     if (document.hidden) {
       loopPaused = true;
+      stopLoop();
       audio.stopThrust();
       music.duck(false);
       pauseGame();
     } else {
       loopPaused = false;
-      lastT = performance.now();
-      accumulator = 0;
+      ensureLoop();
     }
   }
   document.addEventListener('visibilitychange', onVisibilityChange);
 
+  const onResize = () => resize();
   resize();
   // The opening is a live, playable scene rather than a disconnected card.
   // It uses the same deterministic first-level world but never steps physics
-  // until the pilot chooses "begin descent".
+  // until the pilot starts a run.
   loadLevel(0);
-  window.addEventListener('resize', resize);
+  window.addEventListener('resize', onResize);
   // visualViewport fires its own resize event when the address bar
   // collapses/expands or the on-screen keyboard opens, independent of
   // window's resize event on some mobile browsers — listen to both.
   let vvResizeT = 0;
   function onVisualViewportResize() {
     window.clearTimeout(vvResizeT);
-    vvResizeT = window.setTimeout(resize, 60);
+    vvResizeT = window.setTimeout(onResize, 60);
   }
   window.visualViewport?.addEventListener('resize', onVisualViewportResize);
   let orientationTimerId = 0;
   function onOrientation() {
     window.clearTimeout(orientationTimerId);
-    orientationTimerId = window.setTimeout(resize, 150);
+    orientationTimerId = window.setTimeout(onResize, 150);
   }
   window.addEventListener('orientationchange', onOrientation);
   applySound();
   showStartScreen();
-  raf = requestAnimationFrame(loop);
 
   return function cleanup() {
     disposed = true;
@@ -4522,8 +4594,8 @@ export function initLanderGame(root: HTMLElement) {
     window.clearTimeout(crashTimerId);
     window.clearTimeout(vvResizeT);
     window.clearTimeout(orientationTimerId);
-    cancelAnimationFrame(raf);
-    window.removeEventListener('resize', resize);
+    stopLoop();
+    window.removeEventListener('resize', onResize);
     window.visualViewport?.removeEventListener('resize', onVisualViewportResize);
     window.removeEventListener('orientationchange', onOrientation);
     window.removeEventListener('keydown', keydown);

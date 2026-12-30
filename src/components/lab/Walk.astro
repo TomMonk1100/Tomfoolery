@@ -157,7 +157,7 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
   }
 
   /* A phone on its side: the board is one low plank, so the title stays whole. */
-  @media (max-height: 30rem) and (min-width: 641px) {
+  @media (orientation: landscape) and (max-height: 30rem) {
     .walk__post { width: 24rem; bottom: max(4%, var(--cut) + 0.6rem); }
     .walk__board { padding: 0.55rem 0.8rem 0.6rem; font-size: 0.875rem; line-height: 1.3; background-image: none; }
     .walk__board p span { display: none; }

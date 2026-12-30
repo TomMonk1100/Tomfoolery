@@ -34,6 +34,7 @@ export function mountScroll(root: HTMLElement, signal: AbortSignal): void {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const scenes = [...root.querySelectorAll<HTMLElement>('[data-scroll]')];
   const near = new Set<HTMLElement>();
+  const prev = new WeakMap<HTMLElement, { in: string; out: string; q: string }>();
   let frame = 0;
 
   function update() {
@@ -46,19 +47,32 @@ export function mountScroll(root: HTMLElement, signal: AbortSignal): void {
       return { el, ...travel(top, height, top + scrollY, view), q: passage(top, height, view) };
     });
     for (const move of moves) {
-      move.el.style.setProperty('--in', move.in.toFixed(4));
-      move.el.style.setProperty('--out', move.out.toFixed(4));
-      move.el.style.setProperty('--q', move.q.toFixed(4));
+      const nextIn = move.in.toFixed(4);
+      const nextOut = move.out.toFixed(4);
+      const nextQ = move.q.toFixed(4);
+      const last = prev.get(move.el);
+      if (last?.in !== nextIn) move.el.style.setProperty('--in', nextIn);
+      if (last?.out !== nextOut) move.el.style.setProperty('--out', nextOut);
+      if (last?.q !== nextQ) move.el.style.setProperty('--q', nextQ);
+      if (!last || last.in !== nextIn || last.out !== nextOut || last.q !== nextQ) {
+        prev.set(move.el, { in: nextIn, out: nextOut, q: nextQ });
+      }
     }
   }
   const ask = () => { frame ||= requestAnimationFrame(update); };
 
-  // One window either side is enough. A scene that has just left gets one last update.
+  // One window either side is enough. Leaving scenes get one batched final update.
   const seen = new IntersectionObserver((entries) => {
+    const leaving: HTMLElement[] = [];
     for (const { target, isIntersecting } of entries) {
-      if (isIntersecting) near.add(target as HTMLElement);
-      else { near.add(target as HTMLElement); update(); near.delete(target as HTMLElement); }
-      target.classList.toggle('is-near', isIntersecting);
+      const el = target as HTMLElement;
+      near.add(el);
+      if (!isIntersecting) leaving.push(el);
+    }
+    if (leaving.length) {
+      cancelAnimationFrame(frame);
+      update();
+      for (const el of leaving) near.delete(el);
     }
     ask();
   }, { rootMargin: '60% 0px' });
@@ -67,7 +81,12 @@ export function mountScroll(root: HTMLElement, signal: AbortSignal): void {
   addEventListener('scroll', ask, { passive: true, signal });
   addEventListener('resize', ask, { signal });
   still.addEventListener('change', () => {
-    for (const { style } of scenes) { style.removeProperty('--in'); style.removeProperty('--out'); style.removeProperty('--q'); }
+    for (const el of scenes) {
+      el.style.removeProperty('--in');
+      el.style.removeProperty('--out');
+      el.style.removeProperty('--q');
+      prev.delete(el);
+    }
     ask();
   }, { signal });
   signal.addEventListener('abort', () => { seen.disconnect(); cancelAnimationFrame(frame); });

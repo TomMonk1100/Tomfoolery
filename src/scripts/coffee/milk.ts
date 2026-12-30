@@ -105,6 +105,23 @@ export interface CupSnapshot {
   readonly ink: InkSnapshot;
 }
 
+/** Read-only live view of simulation fields for synchronous zero-copy packing. */
+export interface CupSnapshotView {
+  readonly fields: readonly (Float32Array | Uint8Array)[];
+  readonly hand: readonly number[];
+  readonly ink: InkSnapshot;
+}
+
+const CREMA_AROUND_OFFSETS: readonly (readonly [number, number])[] = [
+  [-0.085, 0],
+  [-0.064, -0.056],
+  [0, -0.085],
+  [0.064, -0.056],
+  [0.085, 0],
+  [-0.125, -0.015],
+  [0.125, -0.015],
+];
+
 /** The drawing alone, kept as only the tiles that hold any of it. */
 export interface InkSnapshot {
   readonly tiles: Int16Array;
@@ -161,6 +178,8 @@ export interface Cup {
   /** The hand is off: run the flow on. False once it is still. */
   settle(seconds: number): boolean;
   snapshot(): CupSnapshot;
+  /** Zero-copy view of live fields for synchronous packing (must not be retained across mutations). */
+  snapshotView(): CupSnapshotView;
   restore(s: CupSnapshot): void;
   reset(): void;
   foamAt(x: number, y: number): number;
@@ -1537,12 +1556,13 @@ export function createCup(): Cup {
   }
 
   function pourTo(x: number, y: number, seconds: number) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
     const fromX = tx;
     const fromY = ty;
     const toX = clamp(x, 0, 1);
     const toY = clamp(y, 0, 1);
     const before = owed;
-    owed += Math.max(0, seconds);
+    owed += seconds;
     for (let n = 1; owed > DT - 1e-7; n++) {
       const t = clamp((n * DT - before) / seconds, 0, 1);
       tx = fromX + (toX - fromX) * t;
@@ -1947,22 +1967,14 @@ export function createCup(): Cup {
 
   function cremaAround(cx: number, cy: number): number {
     let sum = 0;
-    const pts: readonly [number, number][] = [
-      [cx - 0.085, cy],
-      [cx - 0.064, cy - 0.056],
-      [cx, cy - 0.085],
-      [cx + 0.064, cy - 0.056],
-      [cx + 0.085, cy],
-      [cx - 0.125, cy - 0.015],
-      [cx + 0.125, cy - 0.015],
-    ];
-    for (let n = 0; n < 7; n++) {
-      const px = clamp(pts[n][0], 0.02, 0.98);
-      const py = clamp(pts[n][1], 0.02, 0.98);
+    for (let n = 0; n < CREMA_AROUND_OFFSETS.length; n++) {
+      const [dx, dy] = CREMA_AROUND_OFFSETS[n];
+      const px = clamp(cx + dx, 0.02, 0.98);
+      const py = clamp(cy + dy, 0.02, 0.98);
       const idx = clamp(Math.floor(py * W), 0, W - 1) * W + clamp(Math.floor(px * W), 0, W - 1);
       sum += 1 - clamp(total(idx), 0, 1);
     }
-    return sum / 7;
+    return sum / CREMA_AROUND_OFFSETS.length;
   }
 
   function coverage(): number {
@@ -2199,10 +2211,10 @@ export function createCup(): Cup {
       // The crema line between pours, softened, warm at its edges and
       // showing the grain of the crema it stands for.
       if (m > 0.2) {
-        const hx = x * 0.5 - 0.5;
-        const hy = y * 0.5 - 0.5;
-        const ix = hx > 0 ? hx | 0 : 0;
-        const iy = hy > 0 ? hy | 0 : 0;
+        const hx = clamp(x * 0.5 - 0.5, 0, H - 1.001);
+        const hy = clamp(y * 0.5 - 0.5, 0, H - 1.001);
+        const ix = hx | 0;
+        const iy = hy | 0;
         const fx = hx - ix;
         const fy = hy - iy;
         const z = iy * H + ix;
@@ -2326,10 +2338,26 @@ export function createCup(): Cup {
     }
   }
 
+  function handState(): number[] {
+    return [sx, sy, tx, ty, layer, way, turnAt, farthest, owed, speed, inked, endX, endY, drive ? 1 : 0, wasX, wasY, age, turned, turnSpan, turnY, lastLayerY];
+  }
+
   function snapshot(): CupSnapshot {
     return {
-      fields: [a, b, c, ox, oy, u, v, Float32Array.from(has), pressure, blend, veil, wave, previous, fold].map((f) => f.slice()),
-      hand: [sx, sy, tx, ty, layer, way, turnAt, farthest, owed, speed, inked, endX, endY, drive ? 1 : 0, wasX, wasY, age, turned, turnSpan, turnY, lastLayerY],
+      fields: [
+        a.slice(), b.slice(), c.slice(), ox.slice(), oy.slice(), u.slice(), v.slice(),
+        Float32Array.from(has),
+        pressure.slice(), blend.slice(), veil.slice(), wave.slice(), previous.slice(), fold.slice(),
+      ],
+      hand: handState(),
+      ink: inkSnapshot(),
+    };
+  }
+
+  function snapshotView(): CupSnapshotView {
+    return {
+      fields: [a, b, c, ox, oy, u, v, has, pressure, blend, veil, wave, previous, fold],
+      hand: handState(),
       ink: inkSnapshot(),
     };
   }
@@ -2393,6 +2421,7 @@ export function createCup(): Cup {
     flowing: () => speed > 0,
     settle,
     snapshot,
+    snapshotView,
     restore,
     reset,
     foamAt,

@@ -100,7 +100,7 @@ const WALL = [
               still a work in progress.
             </p>
             <figure class="letter__snap">
-              <img src={desk.src} srcset={desk.srcset} sizes="17rem" alt={desk.alt} loading="lazy" decoding="async" />
+              <img src={desk.src} srcset={desk.srcset} width={desk.width} height={desk.height} sizes="17rem" alt={desk.alt} loading="lazy" decoding="async" />
             </figure>
             <p>
               I have always been the person who wants to try the newest piece of
@@ -110,7 +110,7 @@ const WALL = [
               tools can actually make easier.
             </p>
             <figure class="letter__snap letter__snap--tall">
-              <img src={pull.src} srcset={pull.srcset} sizes="10rem" alt={pull.alt} loading="lazy" decoding="async" />
+              <img src={pull.src} srcset={pull.srcset} width={pull.width} height={pull.height} sizes="10rem" alt={pull.alt} loading="lazy" decoding="async" />
             </figure>
             <p>
               When I am not working or tinkering with something, I am usually taking
@@ -219,9 +219,9 @@ const WALL = [
   /* The house breathes: each frame swings a little on its nail as you pass. */
   @supports (animation-timeline: view()) {
     @media (prefers-reduced-motion: no-preference) {
-      .hung li { animation: breathe linear both; animation-timeline: view(); }
+      .hung li { animation-name: breathe; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); }
       .hung li:nth-child(even) { animation-direction: reverse; }
-      .portrait { animation: breathe-less linear both; animation-timeline: view(); }
+      .portrait { animation-name: breathe-less; animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); }
     }
   }
   @keyframes breathe { from { rotate: -2.4deg; } 50% { rotate: 1.4deg; } to { rotate: -1.6deg; } }

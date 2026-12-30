@@ -121,7 +121,8 @@
   [data-at="cup"] .pour__sign { pointer-events: auto; }
   .dive__stage:not([data-at="town"], [data-at="cup"]) .pour > :not(.pour__cup) { visibility: hidden; }
 
-  .dive.is-measuring .skyline { --sink: 0; transform: none !important; }
+  .dive.is-measuring .skyline { --sink: 0; --drop: 0px !important; transform: none !important; }
 }
 :root.is-sky-expanded .dive__stage { overflow: visible; }
+:root.is-sky-expanded [data-day] { translate: none !important; }
 :root.is-sky-expanded :is(.pour, .doodle, .dive__bloom) { visibility: hidden !important; }

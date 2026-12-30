@@ -716,5 +716,27 @@ describe('crema entrainment (fold)', () => {
     expect(rosettaCup.surface().fold).toEqual(expectedFold);
     expect(same(picture(rosettaCup), expectedPic)).toBe(true);
   });
+
+  it('ignores non-positive and non-finite pourTo durations without corrupting state', () => {
+    const cup = createCup();
+    cup.press(0.5, 0.5);
+    cup.pourTo(0.5, 0.5, 0.01);
+    cup.pourTo(0.5, 0.5, 0.01);
+    const before = cup.snapshot();
+    const beforeCov = cup.coverage();
+
+    cup.pourTo(0.8, 0.8, 0);
+    cup.pourTo(0.2, 0.2, -0.5);
+    cup.pourTo(0.7, 0.3, NaN);
+    cup.pourTo(0.4, 0.6, Infinity);
+
+    const after = cup.snapshot();
+    expect(cup.coverage()).toBe(beforeCov);
+    expect(after.hand).toEqual(before.hand);
+    expect(after.hand.every(Number.isFinite)).toBe(true);
+    for (const field of after.fields) {
+      expect(field.every(Number.isFinite)).toBe(true);
+    }
+  });
 });
 

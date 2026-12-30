@@ -40,7 +40,7 @@ export function softRamp() {
   return t;
 }
 
-export function buildRoom(ramp, now) {
+export function buildRoom(ramp, now, { phone = false } = {}) {
   const g = new T.Group(), r = seeded(77);
   const tex = { wood: wood(), wall: plaster(), floor: planks(), rug: rug(), rust: cloth(0xb5512f, 0x8c3528, 0xd97a48), rustSeat: cloth(0xb5512f, 0x8c3528, 0xd97a48, { hollow: true }), cream: cloth(0xeedfc0, 0xd8c09a, 0xfff6e2), teal: cloth(0x3f7f80, 0x2c6068, 0x5fa39a), linen: cloth(0xf4e6d2, 0xe2cbb0, 0xffffff) };
   const mat = (color, map, o) => new T.MeshToonMaterial({ color, map: map ?? null, gradientMap: ramp, ...o });
@@ -416,9 +416,10 @@ export function buildRoom(ramp, now) {
       vA = max(b, b2) * (0.5 + 0.5 * sin(time * 0.9 + s * 3.0)); vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = px * (2.0 + fract(s) * 3.0) * 8.0 / -mv.z; }`, fragmentShader: 'varying float vA; uniform vec3 col; uniform float amt; void main(){ float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(col * amt * vA * smoothstep(0.5, 0.0, d), 1.0); }' })); dust.frustumCulled = false; dust.renderOrder = 6; g.add(dust);
 
   // ---- light
-  const sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6.5, bottom: -6.5, near: 1, far: 34 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.2; g.add(sun, sun.target); sun.target.position.set(0, 1.2, 1.2);
+  const sunMap = phone ? 1024 : 2048, lampMap = phone ? 512 : 1024;
+  const sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(sunMap, sunMap); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 6.5, bottom: -6.5, near: 1, far: 34 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.2; g.add(sun, sun.target); sun.target.position.set(0, 1.2, 1.2);
   const hemi = new T.HemisphereLight(0xffffff, 0x888888, 1); g.add(hemi);
-  const lampL = new T.SpotLight(0xffb066, 0, 14, 1.18, 0.75, 1.05); lampL.position.set(3.55, 2.5, -1.75); lampL.target.position.set(0.4, 0, 0.9); lampL.castShadow = true; lampL.shadow.mapSize.set(1024, 1024); lampL.shadow.camera.near = 0.3; lampL.shadow.camera.far = 12; lampL.shadow.bias = -0.0015; lampL.shadow.normalBias = 0.03; lampL.shadow.radius = 2; g.add(lampL, lampL.target);
+  const lampL = new T.SpotLight(0xffb066, 0, 14, 1.18, 0.75, 1.05); lampL.position.set(3.55, 2.5, -1.75); lampL.target.position.set(0.4, 0, 0.9); lampL.castShadow = true; lampL.shadow.mapSize.set(lampMap, lampMap); lampL.shadow.camera.near = 0.3; lampL.shadow.camera.far = 12; lampL.shadow.bias = -0.0015; lampL.shadow.normalBias = 0.03; lampL.shadow.radius = 2; g.add(lampL, lampL.target);
   const lampP = new T.PointLight(0xffa858, 0, 7, 1.3); lampP.position.set(3.6, 2.7, -1.8); g.add(lampP);
   const cornerP = new T.PointLight(0xffa060, 0, 6, 1.2); cornerP.position.set(-2.3, 1.7, -1.0); g.add(cornerP);
   const bounce = new T.PointLight(0xffb080, 0, 5, 1.4); g.add(bounce);
@@ -441,7 +442,8 @@ export function buildRoom(ramp, now) {
     townU.tint.value.setRGB(L.sky[0] * 1.35 + L.sun[0] * L.si * 0.07, L.sky[1] * 1.2 + L.sun[1] * L.si * 0.07, L.sky[2] * 1.2 + L.sun[2] * L.si * 0.07).multiplyScalar(lerp(0.42, 1.05, L.day)); c(townU.haze.value, L.low); townU.h.value = lerp(0.16, 0.42, L.day); townU.night.value = smooth(0.25, 0.8, L.night);
     hillM.color.setRGB(lerp(L.low[0], L.mid[0] * 0.5, 0.5), lerp(L.low[1], L.mid[1] * 0.55, 0.5), lerp(L.low[2], L.mid[2] * 0.75, 0.5)); jackM.color.copy(hillM.color).multiplyScalar(0.45);
     shaftU.dir.value.set(...L.dir); c(shaftU.col.value, L.sun); shaftU.amt.value = L.beam * 0.034; dustU.dir.value.set(...L.dir); c(dustU.col.value, L.sun); dustU.amt.value = L.beam * 4;
-    sb.visible = L.dir[2] < -0.08; sl.visible = L.dir[0] < -0.08;
+    const hasBeam = L.beam > 0.005;
+    sb.visible = hasBeam && L.dir[2] < -0.08; sl.visible = hasBeam && L.dir[0] < -0.08; dust.visible = hasBeam;
     c(bounce.color, L.sun); if (beamSpot) bounce.position.set(beamSpot.x, 0.5, beamSpot.z); bounce.intensity = beamSpot ? L.day * 1.6 : 0;
   }
 

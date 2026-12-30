@@ -3,6 +3,7 @@ import * as T from './three.js';
 import { canvas, cardboard, strokes, texture } from './paint.js';
 import { BLOCKS, BOX_BLOCKS, MUG_HOME } from './room.js';
 import { TAU, clamp, ease, lerp, seeded } from './util.js';
+import { fuse } from './fuse.js';
 
 const V = (...a) => new T.Vector3(...a);
 
@@ -54,7 +55,7 @@ export const BOXES = [
 function label(says) {
   const [c, x] = canvas(512, 256); x.fillStyle = '#d0a06a'; x.fillRect(0, 0, 512, 256);
   strokes(x, 512, 256, seeded(says.length), { colors: [0xb98450, 0xe6bd88], n: 260, len: 90, wide: 14, alpha: 0.18, spread: 0.3 });
-  x.fillStyle = 'rgba(70,36,34,.86)'; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 84; do x.font = `800 ${--s}px "Shantell Sans Variable", "Comic Sans MS", sans-serif`; while (x.measureText(says).width > 420); x.save(); x.translate(256, 134); x.rotate(-0.035); x.fillText(says, 0, 0); x.restore();
+  x.fillStyle = 'rgba(70,36,34,.86)'; x.textAlign = 'center'; x.textBaseline = 'middle'; let s = 84; do x.font = `800 ${--s}px "Shantell Sans Variable", "Comic Sans MS", sans-serif`; while (x.measureText(says).width > 420 && s > 10); x.save(); x.translate(256, 134); x.rotate(-0.035); x.fillText(says, 0, 0); x.restore();
   return texture(c);
 }
 
@@ -102,7 +103,7 @@ export function wandModel(room, to) {
 export function makeString(room, sound) {
   const N = 11, LEN = 1.05, seg = LEN / (N - 1), pts = Array.from({ length: N }, () => ({ p: V(), o: V() }));
   const { group: g, lure } = wandModel(room, room.group); g.visible = false;
-  const rod = room.cyl(0.014, 0.028, 1, room.M.oak, 0, 0, 0, { to: g }), up = V(0, 1, 0), d = V();
+  const rod = room.cyl(0.014, 0.028, 1, room.M.oak, 0, 0, 0, { to: g }), up = V(0, 1, 0), d = V(), before = V(), rodOff = V(1.1, 1.7, 0);
   const line = new T.Line(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(N * 3), 3)), new T.LineBasicMaterial({ color: 0xfff0d8 })); line.frustumCulled = false; g.add(line);
   const m = {
     on: false, target: V(0, 0.4, 1), tip: V(0, 2, 1), lure: V(), vel: V(), held: null, slack: 0, speed: 0,
@@ -113,7 +114,7 @@ export function makeString(room, sound) {
     update(dt, cam) {
       if (!m.on || dt <= 0) return;
       d.copy(m.target); d.y += LEN * 0.92; m.tip.lerp(d, ease(13, dt));
-      const before = m.lure.clone(), n = 3, h = dt / n;
+      before.copy(m.lure); const n = 3, h = dt / n;
       for (let s = 0; s < n; s++) {
         for (let i = 1; i < N; i++) { const q = pts[i], k = i === N - 1 ? 0.988 : 0.97; const vx = (q.p.x - q.o.x) * k, vy = (q.p.y - q.o.y) * k, vz = (q.p.z - q.o.z) * k; q.o.copy(q.p); q.p.x += vx; q.p.y += vy - 9 * h * h; q.p.z += vz; }
         for (let it = 0; it < 7; it++) { pts[0].p.copy(m.tip); if (m.held) pts[N - 1].p.copy(m.held); for (let i = 1; i < N; i++) { const a = pts[i - 1].p, b = pts[i].p; d.copy(b).sub(a); const l = d.length() || 1e-5; if (l <= seg) continue; d.multiplyScalar((l - seg) / l); const wa = i === 1 ? 0 : 0.5, wb = m.held && i === N - 1 ? 0 : 1 - wa; a.addScaledVector(d, wa); b.addScaledVector(d, -wb); } for (let i = 1; i < N; i++) if (pts[i].p.y < 0.07) { pts[i].p.y = 0.07; pts[i].o.x = lerp(pts[i].o.x, pts[i].p.x, 0.12); pts[i].o.z = lerp(pts[i].o.z, pts[i].p.z, 0.12); } }
@@ -124,7 +125,7 @@ export function makeString(room, sound) {
       const a = line.geometry.attributes.position; pts.forEach((q, i) => a.setXYZ(i, q.p.x, q.p.y, q.p.z)); a.needsUpdate = true;
       lure.position.copy(m.lure); d.copy(pts[N - 3].p).sub(m.lure).normalize(); lure.quaternion.setFromUnitVectors(up, d);
       // The stick goes up and back to whoever is holding it, so it never crosses him.
-      d.copy(cam.position).add(V(1.1, 1.7, 0)).sub(m.tip); const l = d.length(); rod.scale.y = l; rod.position.copy(m.tip).addScaledVector(d, 0.5); rod.quaternion.setFromUnitVectors(up, d.multiplyScalar(-1 / l));
+      d.copy(cam.position).add(rodOff).sub(m.tip); const l = d.length(); rod.scale.y = l; rod.position.copy(m.tip).addScaledVector(d, 0.5); rod.quaternion.setFromUnitVectors(up, d.multiplyScalar(-1 / l));
     },
   };
   return m;
@@ -135,23 +136,25 @@ export function makeYarn(room, sound) {
   const R = 0.135, g = new T.Group(); room.group.add(g); const r = seeded(9), wool = [0xe0607a, 0xd24e6c, 0xf07a90].map((c) => room.mat(c));
   room.add(new T.SphereGeometry(R * 0.95, 26, 20), wool[1], 0, 0, 0, { to: g });
   for (let i = 0; i < 26; i++) { const a = r() * 0.8, k = new T.TorusGeometry(Math.cos(a) * R * 0.97, 0.0095, 5, 30); k.translate(0, 0, Math.sin(a) * R * 0.97 * (i % 2 ? 1 : -1)); room.add(k, wool[i % 3], 0, 0, 0, { to: g, cast: false, r: [r() * TAU, r() * TAU, r() * TAU] }); }
-  const spot = room.contact(0, 0, 0.36, 0.36, 0.5, 0.05), axis = V(), q = new T.Quaternion();
+  fuse(g);
+  const spot = room.contact(0, 0, 0.36, 0.36, 0.5, 0.05), axis = V(), q = new T.Quaternion(), low = R + 0.03;
+  const away = (p, vel, x, z, d) => { const ex = p.x - x, ez = p.z - z, e = Math.hypot(ex, ez) || 1; if (e < d) { p.x = x + (ex / e) * d; p.z = z + (ez / e) * d; const n = (vel.x * ex + vel.z * ez) / e; if (n < 0) { vel.x -= (1.5 * n * ex) / e; vel.z -= (1.5 * n * ez) / e; } } };
   const m = {
-    group: g, R, pos: V(1.2, R + 0.03, 1.9), vel: V(), held: false, carried: null, still: 9,
+    group: g, R, pos: V(1.2, low, 1.9), vel: V(), held: false, carried: null, still: 9,
     push(x, z, y = 0.5) { m.vel.set(x, y, z); m.still = 0; sound.play('soft', clamp(Math.hypot(x, z) / 4, 0.3)); },
     get speed() { return Math.hypot(m.vel.x, m.vel.z); },
     update(dt, box) {
-      const p = m.pos, low = R + 0.03;
+      const p = m.pos;
       if (m.carried) { p.copy(m.carried()); m.vel.set(0, 0, 0); m.still = 0; }
       else if (m.held) { m.still = 0; p.y += (low + 0.12 - p.y) * ease(12, dt); }
-      else {
+      else if (m.still <= 0.5 || box.held || m.vel.y !== 0 || p.y > low + 0.001) {
         m.vel.y -= 11 * dt; p.addScaledVector(m.vel, dt); const drag = Math.exp(-dt * (p.y > low + 0.01 ? 0.2 : 1.35)); m.vel.x *= drag; m.vel.z *= drag;
         if (p.y < low) { p.y = low; if (m.vel.y < -0.7) { sound.play('soft', clamp(-m.vel.y / 4)); m.vel.y *= -0.45; } else m.vel.y = 0; }
-        for (const [k, a, b] of [['x', -2.15, 3.1], ['z', -1.45, 3.7]]) if (p[k] < a || p[k] > b) { p[k] = clamp(p[k], a, b); if (Math.abs(m.vel[k]) > 0.5) sound.play('soft', 0.5); m.vel[k] *= -0.55; }
-        const away = (x, z, d) => { const ex = p.x - x, ez = p.z - z, e = Math.hypot(ex, ez) || 1; if (e < d) { p.x = x + (ex / e) * d; p.z = z + (ez / e) * d; const n = (m.vel.x * ex + m.vel.z * ez) / e; if (n < 0) { m.vel.x -= (1.5 * n * ex) / e; m.vel.z -= (1.5 * n * ez) / e; } } };
-        for (const [bx, bz, r] of BLOCKS) away(bx, bz, r + R);
-        for (const [x0, x1, z0, z1] of BOX_BLOCKS) away(clamp(p.x, x0, x1), clamp(p.z, z0, z1), R + 0.04);
-        if (box.here && p.y < box.spec.h) away(box.pos.x, box.pos.z, Math.max(box.spec.w, box.spec.d) * 0.58 + R);
+        if (p.x < -2.15 || p.x > 3.1) { p.x = clamp(p.x, -2.15, 3.1); if (Math.abs(m.vel.x) > 0.5) sound.play('soft', 0.5); m.vel.x *= -0.55; }
+        if (p.z < -1.45 || p.z > 3.7) { p.z = clamp(p.z, -1.45, 3.7); if (Math.abs(m.vel.z) > 0.5) sound.play('soft', 0.5); m.vel.z *= -0.55; }
+        for (const [bx, bz, r] of BLOCKS) away(p, m.vel, bx, bz, r + R);
+        for (const [x0, x1, z0, z1] of BOX_BLOCKS) away(p, m.vel, clamp(p.x, x0, x1), clamp(p.z, z0, z1), R + 0.04);
+        if (box.here && p.y < box.spec.h) away(p, m.vel, box.pos.x, box.pos.z, Math.max(box.spec.w, box.spec.d) * 0.58 + R);
         m.still = m.speed < 0.12 ? m.still + dt : 0;
       }
       d3.copy(p).sub(g.position); const l = Math.hypot(d3.x, d3.z); if (l > 1e-5 && !m.carried) { axis.set(d3.z / l, 0, -d3.x / l); g.quaternion.premultiply(q.setFromAxisAngle(axis, l / R)); } g.position.copy(p); spot.position.set(p.x, 0.05, p.z); spot.material.opacity = 0.55 * clamp(1 - (p.y - low) * 1.4);

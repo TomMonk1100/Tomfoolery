@@ -1,5 +1,6 @@
 /** Wraps every match of `words` (lower case) in <mark>, text node by text node. */
 export function markWords(into: HTMLElement, words: string): void {
+  if (!words) return;
   const walker = document.createTreeWalker(into, NodeFilter.SHOW_TEXT);
   const texts: Text[] = [];
   while (walker.nextNode()) texts.push(walker.currentNode as Text);

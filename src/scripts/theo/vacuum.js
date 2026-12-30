@@ -11,6 +11,7 @@ export function makeVacuum(room, sound, vinyl) {
   const g = new T.Group(); g.position.set(DOCK.x, 0, DOCK.z); room.group.add(g);
   const body = new T.Group(); body.scale.set(1, 1.3, 1); g.add(body);
   const gloss = (o) => new T.MeshPhysicalMaterial({ roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2, envMap: vinyl.env, envMapIntensity: 0.45, ...o }), shell = gloss({ color: 0xf4ede0 }), dark = gloss({ color: 0x2f2a3a, roughness: 0.5 }), teal = gloss({ color: 0x3f8f8c }), mats = [shell, dark, teal];
+  vinyl.onEnv?.((e) => { for (const m of mats) { m.envMap = e; m.needsUpdate = true; } });
   const lathe = (pts) => new T.LatheGeometry(pts.map(([a, b]) => new T.Vector2(a, b)), 56), put = (geo, m, x = 0, y = 0, z = 0, o = {}) => room.add(geo, m, x, y, z, { to: body, ...o });
   put(lathe([[0, 0.02], [R - 0.03, 0.02], [R - 0.004, 0.034], [R, 0.05], [R, 0.074], [R - 0.008, 0.088]]), dark); put(lathe([[R - 0.008, 0.088], [R - 0.018, 0.1], [R - 0.045, 0.108], [0, 0.111]]), shell);
   // The turret it looks about with, and a pair of eyes somebody stuck on.
@@ -39,7 +40,7 @@ export function makeVacuum(room, sound, vinyl) {
         const ahead = [cat.x - me.x, cat.z - me.z], stuck = !rider && cat.y < 0.3 && late < 50 && Math.hypot(...ahead) < R + 0.36 && (me.parking || ahead[0] * Math.sin(me.yaw) + ahead[1] * Math.cos(me.yaw) > 0) && me.state === 'home' && late > 6;
         if (me.state === 'home') {
           late += dt; const near = Math.hypot(me.x - DOCK.x, me.z - (DOCK.z + 0.55)); if (stray <= 0) turnTo = Math.atan2(DOCK.x - me.x, DOCK.z + 0.55 - me.z);
-          if (near < 0.12 || me.parking) { me.parking = true; turnTo = 0; if (Math.abs(wrap(me.yaw)) < 0.06) { goal = 0; if (!stuck || cat.z > me.z) { me.x += (DOCK.x - me.x) * ease(3, dt); me.z -= dt * 0.22; } if (me.z <= DOCK.z) { me.z = DOCK.z; me.x = DOCK.x; me.yaw = 0; me.parking = false; me.state = 'dock'; me.speed = 0; tired = 40; sound.play('chime', 0.8); } } else goal = 0; }
+          if (near < 0.12 || me.parking) { me.parking = true; turnTo = 0; if (Math.abs(wrap(me.yaw)) < 0.06) { goal = 0; if (!stuck || cat.z > me.z) { me.x += (DOCK.x - me.x) * ease(3, dt); me.z -= dt * 0.22; } if (me.z <= DOCK.z) { me.z = DOCK.z; me.x = DOCK.x; me.yaw = 0; me.parking = false; me.state = 'dock'; me.speed = 0; snag = 0; me.snagging = false; tired = 40; sound.play('chime', 0.8); } } else goal = 0; }
         }
         if (me.out) {
           const off = wrap(turnTo - me.yaw); me.yaw += clamp(off * 5, -2.2, 2.2) * dt; if (Math.abs(off) > 0.5) goal *= 0.12; if (me.wait || stuck) goal = 0; if (back > 0) { back -= dt; goal = -0.22; } stray -= dt;
@@ -48,7 +49,7 @@ export function makeVacuum(room, sound, vinyl) {
           const yx = yarn.pos.x - me.x, yz = yarn.pos.z - me.z, e = Math.hypot(yx, yz) || 1;
           if (snag > 0) {
             snag = Math.max(0, snag - dt);
-            if (yarn.held || yarn.carried || snag <= 0) { snag = 0; me.snagging = false; yarn.push((yx / e) * 0.85, (yz / e) * 0.85, 0); }
+            if (yarn.held || yarn.carried || snag <= 0) { snag = 0; me.snagging = false; if (!yarn.held && !yarn.carried) yarn.push((yx / e) * 0.85, (yz / e) * 0.85, 0); }
             else { me.snagging = true; yarn.pos.x = clamp(me.x + Math.sin(me.yaw) * (R + 0.1), -2.0, 2.9); yarn.pos.z = clamp(me.z + Math.cos(me.yaw) * (R + 0.1), -1.1, 3.2); }
           } else if (e < R + 0.14 && !yarn.held && !yarn.carried) {
             if (Math.random() < 0.3) { snag = 3.2; me.snagging = true; }

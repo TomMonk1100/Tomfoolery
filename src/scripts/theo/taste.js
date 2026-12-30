@@ -11,28 +11,26 @@ const KEY = 'theo-taste', plain = (s) => s.replace(/’/g, '\'').toLowerCase();
 const place = (s) => { let h = 5381; for (const c of plain(s)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return `i${h.toString(36)}`; };
 
 export function makeTaste(brainVersion = 2) {
-  let all = {}, shelf = null; try { all = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { /* starts fresh */ }
+  let all = {}; try { const parsed = JSON.parse(localStorage.getItem(KEY)); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) all = parsed; } catch { /* starts fresh */ }
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(all)); return true; } catch { return false; } };
-  async function store(id) {
-    if (!shelf || !all[id]) return false; const { saved, ...doc } = all[id];
-    try { await shelf.doc(id).set(doc); if (all[id]?.at === doc.at) all[id].saved = true; keep(); return true; } catch (e) { console.warn('That answer is only on this computer for now', e); return false; }
-  }
-  const ready = (async () => {
-    const db = await window.claude?.use?.('db'); if (!db) return; shelf = db.collection('ratings');
-    try { for (const d of (await shelf.get()).docs) { const r = d.data(); if (!(all[d.id]?.at > r.at)) all[d.id] = { ...r, saved: true }; } keep(); } catch (e) { console.warn('Could not look up old answers', e); }
-    for (const id in all) if (!all[id].saved) await store(id);
-  })().catch(() => {});
   return {
-    ready,
+    ready: Promise.resolve(),
     /** Has this been turned down before? */
     dull: (idea) => all[place(idea)]?.yes === false,
     /** Resolves false if the answer could not be kept anywhere. */
-    async rate({ idea, beats, mood, time }, yes) { const id = place(idea); all[id] = { idea: idea.replace(/’/g, '\''), plan: beats.map((b) => b.text).join('; '), yes, mood, time, brain: brainVersion, at: Date.now() }; const here = keep(); return await store(id) || here; },
+    async rate({ idea, beats, mood, time }, yes) { const id = place(idea); all[id] = { idea: idea.replace(/’/g, '\''), plan: beats.map((b) => b.text).join('; '), yes, mood, time, brain: brainVersion, at: Date.now() }; return keep(); },
     /** Every answer so far, to take somewhere else. */
     get all() { return Object.values(all).map(({ saved, ...r }) => r); },
     /** How many ideas have been marked yes. */
     get likedCount() { return Object.values(all).filter((r) => r.yes).length; },
     /** Something that went down well before and can be done with what is in the room now. */
-    encore(can, manual = false) { const liked = Object.values(all).filter((r) => r.yes), r = (manual ? liked.length > 0 : liked.length > 2) && pick(liked), beats = r && parse(r.plan, can); return beats ? { idea: r.idea.replace(/'/g, '’'), beats, rated: true } : null; },
+    encore(can, manual = false) {
+      const liked = Object.values(all).filter((r) => r.yes);
+      if (!(manual ? liked.length > 0 : liked.length > 2)) return null;
+      const fit = [];
+      for (const r of liked) { const beats = parse(r.plan, can); if (beats) fit.push({ r, beats }); }
+      const chosen = pick(fit);
+      return chosen ? { idea: chosen.r.idea.replace(/'/g, '’'), beats: chosen.beats, rated: true } : null;
+    },
   };
 }

@@ -120,7 +120,7 @@ const PARADE = [
           {photos.map((photo, index) => (
             <button
               type="button"
-              class="print"
+              class="art-print"
               style={`--r:${(photo.width / photo.height).toFixed(3)};--turn:${((index * 37) % 7 - 3) * 0.42}deg;--sketch:url(${sketches[index]})`}
               data-gallery-open={index}
               aria-label={`Open drawing ${index + 1} of ${photos.length}: ${photo.alt}`}
@@ -220,7 +220,7 @@ const PARADE = [
 
     const controller = new AbortController();
     const { signal } = controller;
-    const prints = Array.from(root.querySelectorAll<HTMLElement>('.print'));
+    const prints = Array.from(root.querySelectorAll<HTMLElement>('.art-print'));
     let opener: HTMLElement | null = null;
     let openedAt = -1;
     const viewer = mountViewer({
@@ -358,7 +358,7 @@ const PARADE = [
   .prints::after { content: ""; flex: 100 1 0; }
   .prints.is-set::after { content: none; }
 
-  .print {
+  .art-print {
     flex: var(--r) 1 calc(var(--r) * var(--row));
     max-width: calc(var(--r) * var(--row) * 1.7);
     padding: clamp(5px, 0.7vw, 10px);
@@ -372,13 +372,13 @@ const PARADE = [
   }
 
   /* Until the photograph arrives, the print shows it soft, as if still developing. */
-  .print img { width: 100%; aspect-ratio: var(--r); height: auto; display: block; object-fit: cover; opacity: 0; transition: opacity 420ms ease; background: none; }
-  .print { background: var(--sketch) center / cover content-box no-repeat, #FFFDF6; box-sizing: border-box; }
-  .print.is-in img { opacity: 1; }
-  @media (scripting: none) { .print img { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .print img { transition: none; } }
-  .print:hover, .print:focus-visible { z-index: 1; rotate: 0deg; scale: 1.06; }
-  .print:global(.is-waiting) { opacity: 0; }
-  .print { touch-action: manipulation; }
+  .art-print img { width: 100%; aspect-ratio: var(--r); height: auto; display: block; object-fit: cover; opacity: 0; transition: opacity 420ms ease; background: none; }
+  .art-print { background: var(--sketch) center / cover content-box no-repeat, #FFFDF6; box-sizing: border-box; }
+  .art-print.is-in img { opacity: 1; }
+  @media (scripting: none) { .art-print img { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .art-print img { transition: none; } }
+  .art-print:hover, .art-print:focus-visible { z-index: 1; rotate: 0deg; scale: 1.06; }
+  .art-print:global(.is-waiting) { opacity: 0; }
+  .art-print { touch-action: manipulation; }
 
 </style>
