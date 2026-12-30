@@ -33,7 +33,7 @@ export function makeSound() {
       suspendTimer = setTimeout(() => { suspendTimer = 0; if (ac && (muted || (hushed && !keepMusic))) ac.suspend?.().catch(() => {}); }, 260);
     } else {
       clearTimeout(suspendTimer); suspendTimer = 0;
-      if (ac.state === 'suspended') ac.resume?.().catch(() => {});
+      if (ac.state !== 'running' && ac.state !== 'closed') ac.resume?.().catch(() => {});
     }
   }
   function start() {

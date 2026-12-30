@@ -99,7 +99,7 @@ export function makeTricks(h) {
 
   return {
     /** Do the thing. */
-    *trick() { const id = dream.wear; if (!TRICKS[id] || (env.still && ['fly', 'moon', 'star', 'cowboy'].includes(id))) { attend(you); cat.set('sit', 8); yield 2; return; } if (Math.random() < 0.7) talkOf('trick'); yield* TRICKS[id](); },
+    *trick() { const id = dream.wear; if (!TRICKS[id] || (env.still && ['fly', 'moon', 'star', 'cowboy'].includes(id))) { attend(you); cat.set('sit', 8); talkOf('trick'); hats.sparkle(cat.head, 4, 0.5); yield 2; return; } if (Math.random() < 0.7) talkOf('trick'); yield* TRICKS[id](); },
     /** Something has just made sense to him. */
     *aha(say) { attend(null); cat.gaze = V(cat.head.x + 0.5, cat.head.y + 1.6, cat.head.z + 1); if (cat.pose !== 'loaf') cat.set('sit', 9); cat.face = { pu: 1, ol: 1, or: 1, ef: 1 }; cat.limbs = { tp: 70 }; yield 0.7; sound.play('chime', 0.6); hats.sparkle(cat.head, 3, 0.6); talkOf(null, say); yield 1.8; cat.limbs = {}; attend(you); cat.face = { ol: 0.6, or: 0.6, sm: 1 }; yield 1.4; cat.face = {}; },
     /** All four. This is the day. */

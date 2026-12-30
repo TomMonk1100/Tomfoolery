@@ -75,7 +75,7 @@ export function makeHabits(h) {
     const pref = h.memory?.preferredRecord?.();
     if (pref !== null && pref !== undefined && env.music.side !== pref && Math.random() < 0.35) h.preferRecord?.(pref);
     yield* go(2.45, 0.35); yield* face(facing(h.cam.position.x, h.cam.position.z) + 0.25); cat.set('sit', 8); attend(null); cat.gaze = null; yield 0.8; talk('music'); const loafs = Math.random() < 0.4; if (loafs) cat.set('loaf', 6);
-    yield* hold(rnd(14, 26), (k, s) => { if (!env.music.on) return; const b = env.music.beat, bob = Math.exp(-b * 4.5) - 0.25, slow = Math.sin((s * Math.PI * env.music.tempo) / 120); cat.limbs = { kp: bob * 11, kr: slow * 7, wa: 20, ws: (env.music.tempo / 60) * Math.PI, my: bob * -0.012 }; cat.face = { ol: 0.18, or: 0.18, sm: 1 }; cat.lean.x = slow * 0.018; });
+    for (let s = 0, long = rnd(14, 26); s < long && env.music.on; s += dt()) { const b = env.music.beat, bob = Math.exp(-b * 4.5) - 0.25, slow = Math.sin((s * Math.PI * env.music.tempo) / 120); cat.limbs = { kp: bob * 11, kr: slow * 7, wa: 20, ws: (env.music.tempo / 60) * Math.PI, my: bob * -0.012 }; cat.face = { ol: 0.18, or: 0.18, sm: 1 }; cat.lean.x = slow * 0.018; yield; }
     cat.lean.set(0, 0, 0); cat.limbs = {}; cat.face = {}; attend(you); yield env.music.on ? 1 : 2;
   }
 
