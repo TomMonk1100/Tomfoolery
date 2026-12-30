@@ -43,7 +43,7 @@ export function makeMind({ cat, mug, box, string, yarn, treats, shelf, bowl, dis
       if (name === 'nap') stories.suspendForNap(t);
       else stories.interrupt(name, t);
     }
-    if (name === 'won') wonAt = null; if (level !== SCENE) env.close = 0; env.focus = 0; if (air) { queued = [name, gen, level]; return; } if (now?.gen) { now.gen.return?.(); ended(now, true); } jumpTarget = null; calm(); now = { name, gen: gen(), level, at: t }; wait = null; did[name] = t; if (level === IDLE) brain.ponder();
+    if (name === 'won') wonAt = null; if (level !== SCENE) env.close = 0; env.focus = 0; if (air) { if (!queued || level >= queued[2]) queued = [name, gen, level]; return; } if (now?.gen) { now.gen.return?.(); ended(now, true); } jumpTarget = null; calm(); now = { name, gen: gen(), level, at: t }; wait = null; did[name] = t; if (level === IDLE) brain.ponder();
   };
   const local = (p, out = tmp) => cat.root.worldToLocal(out.copy(p));
   const facing = (x, z) => Math.atan2(x - cat.pos.x, z - cat.pos.z);

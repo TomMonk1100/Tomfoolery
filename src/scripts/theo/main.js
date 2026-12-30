@@ -310,8 +310,8 @@ const dock = $('dock'), DOCK_HIDE_SEC = 15; let dockIdle = 0, lastDockX = null, 
 function wakeDock() { dockIdle = 0; dock.classList.remove('idle'); }
 function dockHeld() { return dock.matches(':hover') || dock.contains(document.activeElement) || !$('idea-pop').hidden; }
 addEventListener('pointermove', (e) => { if (lastDockX !== e.clientX || lastDockY !== e.clientY) { lastDockX = e.clientX; lastDockY = e.clientY; wakeDock(); } }, { passive: true });
-addEventListener('pointerdown', wakeDock, { passive: true });
-addEventListener('keydown', wakeDock, { passive: true });
+// A tap or a key anywhere counts as somebody being here, or the room would go on drawing at half speed.
+for (const kind of ['pointerdown', 'keydown']) addEventListener(kind, () => { wakeDock(); env.idle = 0; }, { passive: true });
 dock.addEventListener('focusin', wakeDock);
 const wandB = $('string'), boxB = $('box'), treatB = $('treat'), waterB = $('water'), put = (b, s) => { b.lastElementChild.textContent = s; };
 /** Where a button is, in the room, for anything that comes out of it. */
@@ -320,7 +320,7 @@ function toggleString() { hear(); if (string.on) { string.drop(); } else { strin
 function giveBox() { hear(); sound.play('scuff'); if (box.here) { mind.noBox(); box.take(); } else { let x = cat.pos.y > 0.3 ? rnd(-0.6, 0.9) : cat.pos.x + (cat.pos.x > 0.3 ? -1.35 : 1.35); if (cat.pos.z > 4) x = 0; const q = resolvePoint(clamp(x, -1.4, 1.7), clamp(cat.pos.y > 0.3 ? 1.1 : cat.pos.z, 0.5, 1.8), 0.65, collectObstacles({ vacuum })); box.give(clamp(q.x, -1.8, 2.2), clamp(q.z, -0.4, 2.4)); mind.newBox(); } used(); }
 function used() { wandB.setAttribute('aria-pressed', string.on); put(wandB, string.on ? 'Stop' : 'String'); boxB.setAttribute('aria-pressed', box.here); put(boxB, box.here ? 'Take it' : 'Box'); }
 function pourWater() { hear(); if (bowl.level > 0.97) { note('It’s full to the top.'); mind.water(); return; } if (bowl.fill()) { sound.play('scuff'); mind.water(); } }
-waterB.addEventListener('click', pourWater);
+waterB.addEventListener('click', () => { pourWater(); dream.saw('tap:bowl'); });
 function pourFood() { hear(); if (dish.level > 0.95) { note('It’s heaped already.'); mind.dinner(); return; } if (dish.fill()) mind.dinner(); }
 /** A tap on his bell tries on whatever he has earned. Nobody is told about this. */
 function changeHat() { hear(); sound.play('jingle'); if (!dream.won.length) return; const id = dream.change(); hats.wear(id); syncHatUi(); inside.refreshDream?.(); note(id ? `The day he wanted to ${DREAMS[id].goal}` : 'Just Theo'); }
@@ -408,12 +408,15 @@ function under() {
   const c = onCat(), b = box.here ? near(box.group) : null; if (b && (!c || b.distance < c.s)) return { n: 'box', p: b.point };
   const y = a1.copy(yarn.pos).distanceTo(ray.ray.origin); if (!yarn.carried && ray.ray.distanceSqToPoint(yarn.pos) < 0.032 && (!c || y < c.s)) return { n: 'yarn' };
   const f = shelf.hit(ray.ray); if (f && (!c || f.d < c.s)) return f; if (c) return { n: 'cat', c };
-  { const i = photos.pegs.findIndex((p) => p.g.visible && near(p.g)); if (i >= 0) return { n: 'print', i }; }
+  // Whatever is in front, not whatever comes first in the list.
+  let best = null; const nearer = (h, u) => { if (h && (!best || h.distance < best.d)) best = { ...u, d: h.distance }; };
+  photos.pegs.forEach((p, i) => { if (p.g.visible) nearer(near(p.g), { n: 'print', i }); });
   for (const [n, o] of things) {
     const bd = propBounds.get(n);
     if (bd && ray.ray.distanceSqToPoint(bd.center(a1)) > bd.rSq) continue;
-    if (near(o)) return { n };
+    nearer(near(o), { n });
   }
+  if (best) return best;
   return weather.windows.some((w) => ray.intersectObject(w).length) ? { n: 'window' } : null;
 }
 /** The feathers hang on a sheet of air in front of him, and slide along the floor below it. */
@@ -524,14 +527,15 @@ function up(e) {
   }
   P.down = false; P.grab = null; if (string.on && phone) string.target.y = Math.min(string.target.y, 0.1);
 }
-canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('pointerleave', () => { lastPt = null; drift.tx = drift.ty = 0; env.pointer = null; });
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', (e) => { P.moved = 999; up(e); }); // the phone took the touch away, so it was not a tap
+ canvas.addEventListener('pointerleave', () => { lastPt = null; drift.tx = drift.ty = 0; env.pointer = null; });
 // ---- something from the shelf, in your hand
 const tag = $('tag'), nextB = $('next-one'), lastB = $('last-one'), backB = $('put-back'), moreB = $('open-more');
 function label(f, left) { $('tag-series').textContent = SERIES[f.series]?.name ?? 'Snoopys'; $('tag-name').textContent = f.name; $('tag-note').textContent = f.note; tag.classList.add('on'); const opened = left !== undefined; nextB.hidden = lastB.hidden = opened; moreB.hidden = !left; moreB.textContent = `Open another (${left} left)`; }
 function lookAt(f) { hear(); shelf.take(f); label(f); measureSafeRegion(); mind.peek(); }
 function putBack() { shelf.back(); tag.classList.remove('on'); measureSafeRegion(); }
 function unbox(b) { hear(); if (!shelf.open(b)) return; tag.classList.remove('on'); mind.peek(); }
-shelf.onOpen = (f, left) => { label(f, left); if (Math.random() < 0.75 || f.secret) speak(f.secret ? 'gold' : 'unbox'); };
+shelf.onOpen = (f, left) => { label(f, left); if (!document.activeElement || document.activeElement === document.body) backB.focus({ focusVisible: false }); if (Math.random() < 0.75 || f.secret) speak(f.secret ? 'gold' : 'unbox'); };
 shelf.onPutBack = () => { speak('tidy'); };
 backB.addEventListener('click', putBack); nextB.addEventListener('click', () => lookAt(shelf.next())); lastB.addEventListener('click', () => lookAt(shelf.next(-1))); moreB.addEventListener('click', () => unbox());
 function refreshIdeaPop() {

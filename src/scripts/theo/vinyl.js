@@ -49,11 +49,11 @@ export function makeVinyl(gl) {
     const key = face ? `face-${face}` : name; if (made[key]) return made[key];
     const { soft = 0, cloth, ...o } = STUFF[name] ?? STUFF.vinyl, m = made[key] = new T.MeshPhysicalMaterial({ vertexColors: true, envMap: env, envMapIntensity: 0.6, ...o });
     if (cloth) m.map = CLOTH[cloth]();
-    if (face && FACES[face]) { const t = new T.CanvasTexture(paintFace(FACES[face])); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; m.userData.face = { value: t }; }
+    if (face && FACES[face]) { const t = new T.CanvasTexture(paintFace(FACES[face])); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; m.userData.face = { value: t }; const { shut, wink } = FACES[face]; m.userData.wet = { value: new T.Vector2(shut || wink === -1 ? 0 : 1, shut || wink === 1 ? 0 : 1) }; }
     m.onBeforeCompile = (s) => {
-      s.uniforms.uGlow = glow; s.uniforms.uDim = dim; if (m.userData.face) { s.uniforms.uFace = m.userData.face; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvF = uv;'); }
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uDim; ${m.userData.face ? 'uniform sampler2D uFace; varying vec2 vF;' : ''}`)
-        .replace('#include <color_fragment>', `float nook = vColor.a; diffuseColor.rgb *= vColor.rgb; ${m.userData.face ? 'diffuseColor.rgb *= texture2D(uFace, vF).rgb; vec2 ey = (vec2(abs(vF.x - 0.5), vF.y) - vec2(0.18, 0.517)) / vec2(0.084, 0.109); float wet = 1.0 - smoothstep(0.75, 1.0, length(ey));' : ''}`)
+      s.uniforms.uGlow = glow; s.uniforms.uDim = dim; if (m.userData.face) { s.uniforms.uFace = m.userData.face; s.uniforms.uWet = m.userData.wet; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vF;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvF = uv;'); }
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGlow, uDim; ${m.userData.face ? 'uniform sampler2D uFace; uniform vec2 uWet; varying vec2 vF;' : ''}`)
+        .replace('#include <color_fragment>', `float nook = vColor.a; diffuseColor.rgb *= vColor.rgb; ${m.userData.face ? 'diffuseColor.rgb *= texture2D(uFace, vF).rgb; vec2 ey = (vec2(abs(vF.x - 0.5), vF.y) - vec2(0.18, 0.517)) / vec2(0.084, 0.109); float wet = (1.0 - smoothstep(0.75, 1.0, length(ey))) * (vF.x < 0.5 ? uWet.x : uWet.y);' : ''}`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${m.userData.face ? 'roughnessFactor = mix(roughnessFactor, 0.28, wet);' : ''}`)
         .replace('#include <aomap_fragment>', `
           reflectedLight.indirectDiffuse *= nook * uDim; reflectedLight.directDiffuse *= mix(0.45, 1.0, nook); reflectedLight.indirectSpecular *= smoothstep(0.1, 0.8, nook) * uDim; reflectedLight.directSpecular *= smoothstep(0.0, 0.7, nook);

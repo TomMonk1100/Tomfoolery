@@ -95,6 +95,7 @@ export function makeTrinkets(room, sound, vinyl) {
     turn(dx, dy) { turn += dx; tilt = clamp(tilt + dy, -0.7, 0.7); spin = clamp(dx * 40, -6, 6); idle = 0; },
     /** Open that box, or whichever is next. The gold one is never first. */
     open(b) {
+      if (opening?.popped) finish(); // the last one is already out of its box
       if (typeof b !== 'object') { const s = pile.filter((x) => !x.gone); b = s.filter((x) => x.series === b).at(-1) ?? s.at(-1); }
       if (!b || b.gone || opening) return null; const l = left().filter((f) => f.series === b.series), some = l.length > 1 || left().length > 3 ? l.filter((f) => !f.secret) : l, f = pick(some.length ? some : l); if (!f) return null; me.back(); plain(f); closer(f);
       b.gone = true; opening = { f, b, k: 0, popped: false, from: b.o.position.clone(), left: left().length - 1 }; stack(); sound.play('pick'); return f;
