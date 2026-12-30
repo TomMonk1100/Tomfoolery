@@ -32,6 +32,8 @@ There are no cards, panels or pills.
 
 The exception is the Classic height chart at `/height`. Its white graph paper, teal and violet silhouettes, Overpass labels and quiet controls keep heights readable at every hour. The photo stays in the margin. The notes below still sit on wood.
 
+Tom's Bench at `/bench` is the other exception, at Tom's request: it is for people who came for the data. Plain white (or near black at night), Overpass only, charts and one sortable table. No painting, paper, wood, giant letters or handwriting.
+
 ## Places
 
 Each page keeps its place, so you learn your way around.
@@ -39,7 +41,7 @@ Each page keeps its place, so you learn your way around.
 | Place | Pages |
 | --- | --- |
 | Homestead | Coffee, About |
-| Ranch | Pokémon, Projects (at night, with Pip's barn), Theo Mouse (always by day, because he is black), Tom's Bench |
+| Ranch | Pokémon, Projects (at night, with Pip's barn), Theo Mouse (always by day, because he is black) |
 | Town, Walker Street | Art, Archive, the footer |
 | Lake, Hubbard Creek | What's new (`/now`), Tweets, page not found |
 | Drive-in | Moon Lander |
