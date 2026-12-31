@@ -13,9 +13,9 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
 ---
 
 <Layout
-  title="Latte Art — Tomfoolery"
+  title={`Latte art: ${total} cups I poured at home — Tomfoolery`}
   endsIn="wood"
-  description="A gallery of my latte art: faces, hearts, leaves, and little foam doodles."
+  description={`Photos of ${total} lattes I poured at home: Snoopy, bears, cats, ghosts, hearts and rosettas. Plus a latte you can pour yourself, right on the page.`}
   image="/images/social/coffee.jpg"
   imageAlt="Coffee in giant letters behind a stone house in Texas, with a latte for the O."
 >
@@ -41,6 +41,7 @@ const viewerItems = COFFEE_PHOTOS.map(({ src, alt, caption, width, height }) => 
       <LattePourToy>
         <p class="lede">
           Rosettas, hearts, and the occasional foam doodle, poured at home and mostly drunk at my desk.
+          The <a href="/coffee/snoopy">Snoopy latte art</a> has its own table.
         </p>
       </LattePourToy>
     </div>

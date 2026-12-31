@@ -30,6 +30,7 @@ const cards = [
   { key: 'home', path: '/', sky: 'golden', view: 'ranch', at: '2026-06-21T20:20:00-05:00', hide: '.board, .sky-v2__chrome', css: '.day { --pane: 41rem; }' },
   { key: 'now', path: '/now/', sky: 'golden' },
   { key: 'coffee', path: '/coffee/', sky: 'paper' },
+  { key: 'coffee-snoopy', path: '/coffee/snoopy/', sky: 'paper' },
   { key: 'pokemon', path: '/pokemon/', sky: 'paper' },
   { key: 'art', path: '/art/', sky: 'paper' },
   { key: 'projects', path: '/projects/', sky: 'night' },

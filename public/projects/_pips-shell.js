@@ -364,6 +364,13 @@
     addTouchBridge();
 
     const slug = getSlug();
+    // The page around this one is the one to find in a search.
+    if (slug && !document.querySelector('link[rel="canonical"]')) {
+      const home = document.createElement('link');
+      home.rel = 'canonical';
+      home.href = `https://tommuncie.com/projects/${slug}/`;
+      document.head.append(home);
+    }
     const cfg = CONFIG[slug] || {};
     const wrap = document.querySelector('.wrap');
 

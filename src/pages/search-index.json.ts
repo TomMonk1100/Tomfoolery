@@ -40,6 +40,7 @@ export const GET: APIRoute = async () => {
   const roomPictures: Record<string, Partial<SearchItem>> = {
     'room-now': { picture: '/images/now-bats-640.webp', shape: 'print' },
     'room-coffee': { picture: '/images/coffee/discs/latte-art-bear-tulip-96.webp', shape: 'disc' },
+    'room-snoopy-lattes': { picture: '/images/coffee/discs/latte-snoopy-flower-96.webp', shape: 'disc' },
     'room-pokemon': { picture: '/images/cutouts/card-slowpoke-psyduck.webp', shape: 'card' },
     'room-art': { picture: snoopyPhotos[0].thumbnail, shape: 'print' },
     'room-theo-mouse': { picture: '/images/theo-mouse/o-theo.webp', shape: 'disc' },
@@ -87,6 +88,14 @@ export const GET: APIRoute = async () => {
       href: '/coffee',
       summary: 'A hundred lattes: faces, hearts, rosettas and a few Snoopys.',
       keywords: 'coffee latte espresso foam rosetta art gallery drinks morning ritual',
+    },
+    {
+      id: 'room-snoopy-lattes',
+      title: 'Snoopy latte art',
+      section: 'Room',
+      href: '/coffee/snoopy',
+      summary: 'Every Snoopy I have drawn in a latte, and how I do it.',
+      keywords: 'snoopy latte art coffee foam drawing toothpick crema peanuts dog',
     },
     {
       id: 'room-pokemon',
@@ -166,7 +175,7 @@ export const GET: APIRoute = async () => {
       section: 'Room',
       href: '/bench',
       summary: 'Local AI models, tested on one real job. Every run and a leaderboard.',
-      keywords: 'bench benchmark ai llm local model clerk qwen4 tundra nemotron dory unsloth quantization llama.cpp tom rating leaderboard speed gpu',
+      keywords: 'bench benchmark ai llm local model clerk qwen4 tundra nemotron dory unsloth quantization llama.cpp tom rating leaderboard speed gpu rtx 3060 12gb vram ram qwen',
     },
   ];
 

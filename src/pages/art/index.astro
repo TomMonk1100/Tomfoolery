@@ -8,6 +8,7 @@ import Place from '../../components/Place.astro';
 import SnoopyFlipbook from '../../components/SnoopyFlipbook.astro';
 import StickerPack from '../../components/StickerPack.astro';
 import photos from '../../data/snoopyPhotos.json';
+import { picture } from '../../lib/seo';
 
 // The sketchbook data runs newest first; the dates are on the drawings.
 const latest = photos[0];
@@ -35,10 +36,11 @@ const PARADE = [
 ---
 
 <Layout
-  title="Art — Tomfoolery"
-  description="Recent Daily Snoopy drawings from Tom's sketchbook."
+  title="Snoopy drawings from my sketchbook — Tomfoolery"
+  description={`${photos.length} of my own Snoopy drawings, from a not quite daily sketchbook. Flip through the book, compare the oldest with the newest, or save the free sticker pack.`}
   image="/images/social/art.jpg"
   imageAlt="Tom's own Snoopy drawings, cut out and parading down Main Street under the words Daily Snoopy."
+  schema={[{ '@type': 'ImageGallery', name: 'Daily Snoopy', image: photos.map((photo) => picture(photo)) }]}
 >
   <article data-art>
     <Place
@@ -67,6 +69,7 @@ const PARADE = [
     <div class="site-container art">
       <p class="art__lede">
         I'm still working on my daily Snoopy. It's just not every day, but here are some of my recent ones.
+        He also turns up as <a href="/coffee/snoopy">Snoopy latte art</a>.
       </p>
       <SnoopyFlipbook photos={photos} />
       <StickerPack />
@@ -131,7 +134,7 @@ const PARADE = [
                 sizes="(min-width: 761px) 17vw, 40vw"
                 width={photo.width}
                 height={photo.height}
-                alt=""
+                alt={photo.alt}
                 loading="lazy"
                 decoding="async"
               />

@@ -5,6 +5,7 @@ import Rack from '../../components/lab/Rack.astro';
 import PipFigure from '../../components/lab/PipFigure.astro';
 import { preview } from '../../components/lab/preview';
 import { getCollection, render } from 'astro:content';
+import { absolute, clip } from '../../lib/seo';
 import { accessionNumbers, askOf, kindLabel, wingById, wingOf } from '../../utils/laboratory';
 
 export async function getStaticPaths() {
@@ -43,6 +44,9 @@ const steps = guide.try ?? [];
 const wing = wingById.get(wingOf(entry));
 /* The question is the headline. A piece without a guide leads with its name. */
 const headline = guide.question ?? d.title;
+/* People search for the question, so it goes in the title when it fits. */
+const asked = `${d.title}: ${guide.question}`;
+const title = guide.question && !d.title.includes('?') && asked.length <= 75 ? asked : d.title;
 const idea = guide.idea ?? (guide.question ? undefined : d.summary);
 const size = headline.length > 46 ? 'long' : headline.length > 26 ? 'medium' : 'short';
 
@@ -52,8 +56,12 @@ function fmt(date: Date) {
 ---
 
 <Layout
-  title={`${d.title} — Tomfoolery`}
-  description={d.summary}
+  title={`${title} — Tomfoolery`}
+  description={clip(guide.idea ?? d.summary)}
+  schema={[{
+    '@type': 'LearningResource', name: d.title, description: d.summary, url: absolute(`/projects/${entry.id}/`), learningResourceType: kindLabel[d.kind], isAccessibleForFree: true,
+    ...(d.image && { image: absolute(d.image) }),
+  }]}
   image="/images/social/projects.jpg"
   imageAlt="Projects in giant letters above a red barn at night, with its lights on."
   contentType="article"
