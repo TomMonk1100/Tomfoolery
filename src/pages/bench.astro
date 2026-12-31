@@ -5,6 +5,7 @@
  * src/lib/bench.ts, so a new run needs a new line there and, if it deserves one, a line in REMARKS.
  */
 import Layout from '../layouts/Layout.astro';
+import { absolute } from '../lib/seo';
 import { BASELINE, BASELINE_STORY, RANKED, RUNS, SPEEDS, one, type Run } from '../lib/bench';
 
 const best = RANKED[0];
@@ -63,6 +64,34 @@ const SPECS = [
   ['OS', 'Bazzite Linux'],
 ];
 
+/** What people with a small card come to find out, answered from the runs themselves. */
+const range = (values: number[], show: (value: number) => string = one) => {
+  const [low, high] = [Math.min(...values), Math.max(...values)].map(show);
+  return low === high ? low : `${low} to ${high}`;
+};
+const gib = (mib: number) => one(mib / 1024);
+const qwen = RUNS.filter((run) => run.model.startsWith('Qwen4-35B-A3B'));
+const small = RUNS.filter((run) => run.model.includes('4B Q4_K_M'));
+const swapped = [...RUNS].sort((a, b) => b.swap - a.swap)[0];
+const FIT = [
+  ['Can an RTX 3060 12 GB run a 35B model?', `Yes, if it’s a mixture of experts. Qwen4-35B-A3B at 3 or 4 bits wrote the story at ${range(qwen.map((run) => run.story))} tokens per second here, depending on the quantization and the engine.`],
+  ['How much VRAM does it use?', `The 35B runs peaked at ${range(qwen.map((run) => run.vram), gib)} GiB, so they fill a 12 GB card. Nemotron Dory 2.0 4B peaked at ${range(small.map((run) => run.vram), gib)} GiB.`],
+  ['Is 28 GB of RAM enough?', `Mostly. ${RUNS.filter((run) => run.failed.includes('swap_ok')).length} of the ${RUNS.length} runs grew swap past the 0.5 GiB limit. The worst was ${swapped.model} on ${swapped.engine}, at ${swapped.swap.toFixed(2)} GiB.`],
+];
+
+const DATASET = {
+  '@type': 'Dataset',
+  name: 'Tom’s Bench: local LLM runs on an RTX 3060 12 GB',
+  description: `${RUNS.length} benchmark runs of local LLMs on one PC with an NVIDIA RTX 3060 12 GB, an AMD Ryzen 5 5600G and 28 GB of RAM. Each run has decode speed, time to first token, peak VRAM, swap growth, structured extraction scores and instruction-following scores.`,
+  url: absolute('/bench/'),
+  creator: { '@type': 'Person', name: 'Tom Muncie', url: absolute('/about/') },
+  isAccessibleForFree: true,
+  keywords: ['local LLM benchmark', 'RTX 3060 12 GB', '12 GB VRAM', 'limited RAM', 'llama.cpp', 'tokens per second', ...new Set(RUNS.map((run) => run.model))],
+  temporalCoverage: `${RUNS[0].at.slice(0, 10)}/${RUNS[RUNS.length - 1].at.slice(0, 10)}`,
+  variableMeasured: ['Decode speed (tokens per second)', 'Time to first token (seconds)', 'Peak VRAM (MiB)', 'Swap growth (GiB)', 'Tom Rating v2'],
+  distribution: [{ '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: absolute('/bench.csv') }],
+};
+
 const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
   title: `#${run.n} ${run.name}`,
   lines: [`Rating ${one(run.rating)}`, `Clerk ${one(run.clerkScore)}, capability ${Math.round(run.taskScore)}`, `Story ${one(run.story)} tok/s`, run.gates],
@@ -70,17 +99,18 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
 ---
 
 <Layout
-  title="Tom’s Bench — Tomfoolery"
+  title="RTX 3060 12 GB local LLM benchmark: Tom’s Bench — Tomfoolery"
   endsIn="var(--bench-page)"
-  description="Local LLM setups graded on one real job. Ratings, speeds and gates for every run, on one RTX 3060."
+  schema={[DATASET]}
+  description={`Local LLMs on an RTX 3060 12 GB with 28 GB of RAM: tokens per second, peak VRAM, swap and scores for ${RUNS.length} runs of Qwen4-35B-A3B and Nemotron.`}
   image="/images/social/bench.jpg"
   imageAlt="Tom’s Bench: the headline numbers and the top of the leaderboard."
 >
   <article data-bench>
     <div class="site-container wrap">
       <header class="head">
-        <h1>Tom’s Bench</h1>
-        <p>Local LLM setups, graded on one job: Clerk, which turns my audio transcripts into structured notes. Same tests, same machine, every run kept.</p>
+        <h1>Tom’s Bench <span>Local LLMs on an RTX 3060 12 GB</span></h1>
+        <p>Local LLM setups, graded on one job: Clerk, which turns my audio transcripts into structured notes. Same tests, every run kept, all on one PC with 12 GB of VRAM and 28 GB of RAM.</p>
       </header>
 
       <dl class="facts">
@@ -91,7 +121,7 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
         <div class="bar-top">
           <div>
             <h2 id="runs-heading">Leaderboard</h2>
-            <p>Ranked by Tom Rating v2: 70% Clerk, 30% capability.<span data-needs-script hidden> Sort by any column, or open a run for its full scores.</span></p>
+            <p>Ranked by Tom Rating v2: 70% Clerk, 30% capability.<span data-needs-script hidden> Sort by any column, or open a run for its full scores.</span> <a href="/bench.csv" download>Download every run as a CSV</a>.</p>
           </div>
           <label class="only" data-needs-script hidden><input type="checkbox" data-only-passed /> Only runs that passed every gate</label>
         </div>
@@ -195,6 +225,10 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
       </section>
 
       <div class="words">
+        <section class="fit" aria-labelledby="fit-heading">
+          <h2 id="fit-heading">Running local LLMs on 12 GB of VRAM</h2>
+          <div>{FIT.map(([question, answer]) => <div><h3>{question}</h3><p>{answer}</p></div>)}</div>
+        </section>
         <section aria-labelledby="findings-heading">
           <h2 id="findings-heading">Findings</h2>
           <ul class="findings">{FINDINGS.map((finding) => <li>{finding}</li>)}</ul>
@@ -350,6 +384,7 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
   .wrap > section { scroll-margin-top: 6rem; }
   h1, h2, h3 { font-family: var(--font-sign); font-weight: 750; letter-spacing: -0.01em; line-height: 1.2; color: var(--ink); }
   h1 { font-size: clamp(2rem, 4vw, 2.6rem); }
+  h1 span { display: block; margin-top: 0.2rem; font-size: 1.5rem; font-weight: 600; color: var(--soft); }
   h2 { font-size: 1.5rem; }
   h3 { font-size: 1.2rem; }
   p { margin: 0; }
@@ -435,6 +470,10 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
 
   /* ---- The words ---- */
   .words { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 4vw, 3rem) clamp(2rem, 5vw, 4rem); padding-top: clamp(2rem, 4vw, 3rem); border-top: 1px solid var(--line); }
+  .fit { grid-column: 1 / -1; }
+  .fit > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 1.2rem clamp(2rem, 4vw, 3rem); }
+  .fit h3 { margin-bottom: 0.3rem; }
+  .bar-top a { color: var(--link); text-decoration: underline; text-underline-offset: 0.18em; }
   .words h2 { margin-bottom: 0.6rem; }
   .findings { display: grid; gap: 0.6rem; margin: 0; padding-left: 1.1rem; list-style: disc; }
   .rows { margin: 0; }

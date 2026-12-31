@@ -6,6 +6,7 @@ import { ClientRouter } from 'astro:transitions';
 import CommandPalette from '../components/CommandPalette.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { ROADS } from '../data/roads';
+import { pageSchema } from '../lib/seo';
 import giantFontURL from '@fontsource/gasoek-one/files/gasoek-one-latin-400-normal.woff2?url';
 import signFontURL from '@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2?url';
 
@@ -20,6 +21,8 @@ interface Props {
   contentType?: 'website' | 'article';
   publishedTime?: Date | string;
   noindex?: boolean;
+  /** Extra schema.org things on this page, for search engines. See src/lib/seo.ts. */
+  schema?: readonly Record<string, unknown>[];
   preconnectWeather?: boolean;
   /**
    * What the bottom of the page is, when it isn't open sky: a CSS colour, or
@@ -32,8 +35,8 @@ interface Props {
 }
 
 const {
-  title = "Tomfoolery",
-  description = "Tom's personal hub — photos, collections, coffee, and whatever else.",
+  title = "Tom Muncie — Tomfoolery",
+  description = "I’m Tom, in Breckenridge, Texas. Snoopy drawings, Snoopy latte art, Pokémon binders, a local LLM benchmark, a Moon game and dozens of small experiments.",
   image = "/images/social/home.jpg",
   imageAlt = "Tomfoolery in giant letters, standing in a painted ranch at sunset with lattes for its O's.",
   imageWidth = 1200,
@@ -41,6 +44,7 @@ const {
   contentType = 'website',
   publishedTime,
   noindex = false,
+  schema = [],
   preconnectWeather = false,
   endsIn,
 } = Astro.props;
@@ -66,7 +70,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex, follow" />}
+    <meta name="robots" content={noindex ? 'noindex, follow' : 'max-image-preview:large'} />
     <title>{title}</title>
     <link rel="canonical" href={canonicalURL} />
     <link
@@ -101,6 +105,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
     <meta name="twitter:image" content={imageURL} />
     <meta name="twitter:image:alt" content={imageAlt} />
     <meta name="theme-color" content="#D5EDFB" />
+    {!noindex && <script is:inline type="application/ld+json" set:html={pageSchema({ url: canonicalURL.href, title, description, image: imageURL.href, imageAlt, article: contentType === 'article', published: publishedTime, schema })} />}
 
     <link
       rel="preload"

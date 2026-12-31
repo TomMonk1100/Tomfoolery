@@ -1,0 +1,125 @@
+---
+/** Every latte with Snoopy drawn in it, as prints on the table, and how Tom draws them. */
+import EntryTrail from '../../components/EntryTrail.astro';
+import Layout from '../../layouts/Layout.astro';
+import Pets from '../../components/Pets.astro';
+import PhotoViewer from '../../components/PhotoViewer.astro';
+import Place from '../../components/Place.astro';
+import { SNOOPY_LATTES } from '../../data/coffee';
+import { picture } from '../../lib/seo';
+
+const total = SNOOPY_LATTES.length;
+const viewerItems = SNOOPY_LATTES.map(({ src, alt, caption, width, height }) => ({ src, alt, caption, width, height }));
+---
+
+<Layout
+  title="Snoopy latte art, drawn with a toothpick — Tomfoolery"
+  endsIn="wood"
+  description={`${total} lattes with Snoopy drawn in the foam: with flowers, hearts, stars and a tie. Real photos of my own cups, and how I draw him with a toothpick.`}
+  image="/images/social/coffee-snoopy.jpg"
+  imageAlt="Snoopy latte art in giant letters behind a stone house in Texas, with Snoopy lattes for the O's."
+  schema={[{ '@type': 'ImageGallery', name: 'Snoopy latte art', image: SNOOPY_LATTES.map((photo) => picture(photo)) }]}
+>
+  <article data-snoopy-lattes>
+    <Place
+      place="homestead"
+      title="Snoopy latte art"
+      lines={['Snoopy', 'latte art']}
+      rounds={[{ kind: 'latte', name: 'latte-snoopy-flower' }, { kind: 'latte', name: 'latte-snoopy-hi' }]}
+      x={0.05}
+      w={0.5}
+      size={0.108}
+      y={0.315}
+      yPhone={0.3}
+      rise={0.625}
+      risePhone={0.58}
+      height="full"
+    >
+      <Fragment slot="ground">
+        <Pets scout={[0.52, 0.814, 0.073]} theo={[0.474, 0.8, 0.027]} scoutPhone={[0.435, 0.835, 0.085]} theoPhone={[0.38, 0.82, 0.032]} />
+      </Fragment>
+    </Place>
+
+    <div class="tabletop full-bleed snoopy-table">
+      <div class="site-container">
+        <div class="snoopy-table__top">
+          <div>
+            <h2 class="giant giant--l">{total} Snoopys</h2>
+            <p class="lede">I draw a lot of Snoopy, and sometimes he ends up in my coffee. Every one of these is a real latte I made at home.</p>
+          </div>
+          <div class="on-table">
+            <div class="ruled torn how">
+              <h2>How I draw him</h2>
+              <ol>
+                <li>Pour a big plain circle of foam, with a ring of dark crema left around it.</li>
+                <li>Dip a toothpick in the crema. That’s the ink.</li>
+                <li>Draw with lots of dips and little lines. The color runs out fast, so keep dipping.</li>
+              </ol>
+              <p>You can try it in <a href="/coffee">the cup on my coffee page</a>. It has a toothpick.</p>
+            </div>
+          </div>
+        </div>
+
+        <ul class="snoopy-prints">
+          {SNOOPY_LATTES.map((photo, index) => (
+            <li style={`--turn:${((index * 5) % 7 - 3) * 0.5}deg`}>
+              <figure class="polaroid">
+                <button type="button" data-print={index} aria-label={`Open photo ${index + 1} of ${total}: ${photo.caption}`}>
+                  <img src={photo.src} srcset={photo.srcset} sizes="(min-width: 64rem) 17rem, (min-width: 40rem) 30vw, 45vw" width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async" />
+                </button>
+                <figcaption>{photo.caption}</figcaption>
+              </figure>
+            </li>
+          ))}
+        </ul>
+
+        <EntryTrail
+          ariaLabel="More Snoopy and more coffee"
+          contextLinks={[
+            { href: '/art', label: 'Snoopy drawings', note: 'the sketchbook, on paper' },
+            { href: '/coffee', label: 'All the lattes', note: 'bears, cats, hearts and rosettas' },
+          ]}
+        />
+      </div>
+    </div>
+
+    <PhotoViewer id="snoopy-lattes" label="Snoopy latte photographs" first={SNOOPY_LATTES[0]} />
+    <script is:inline type="application/json" data-print-photos set:html={JSON.stringify(viewerItems).replace(/</g, '\\u003c')}></script>
+  </article>
+</Layout>
+
+<script>
+  import { mountViewer, type Viewer, type ViewerItem } from '../../scripts/viewer';
+
+  let viewer: Viewer | undefined;
+  document.addEventListener('astro:before-swap', () => { viewer?.destroy(); viewer = undefined; });
+  document.addEventListener('astro:page-load', () => {
+    const root = document.querySelector<HTMLElement>('[data-snoopy-lattes]');
+    if (!root || viewer) return;
+    const prints = [...root.querySelectorAll<HTMLElement>('[data-print]')];
+    viewer = mountViewer({
+      dialog: root.querySelector<HTMLDialogElement>('[data-viewer]')!,
+      items: JSON.parse(root.querySelector('[data-print-photos]')!.textContent!) as ViewerItem[],
+      label: (position, total) => `Latte ${position} of ${total}`,
+      source: (index) => prints[index].querySelector('img'),
+    });
+    prints.forEach((print, index) => print.addEventListener('click', () => viewer?.open(index, print)));
+  });
+</script>
+
+<style>
+  .snoopy-table { padding-block: clamp(3rem, 7vw, 5rem) clamp(2.5rem, 5vw, 4rem); }
+  .snoopy-table__top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 2rem clamp(2rem, 5vw, 4rem); align-items: center; }
+  .snoopy-table .lede { margin: 0.8rem 0 0; color: #FFF6E0; font-weight: 650; text-shadow: 0 1px 2px rgba(30, 8, 2, 0.85), 0 0 1.2em rgba(30, 8, 2, 0.6); }
+  .how { --head: 1.5; }
+  .how h2 { margin: 0; font: 700 1.5rem/var(--line) var(--font-hand); color: inherit; }
+  .how ol { margin: 0; padding-left: 1.2rem; list-style: decimal; }
+  .how p { margin: 0; }
+  .how a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 0.18em; }
+  .snoopy-prints { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 44%), 1fr)); gap: clamp(1.2rem, 3vw, 2.2rem); margin: clamp(2rem, 5vw, 3.5rem) 0; padding: 0; list-style: none; }
+  .snoopy-prints li { rotate: var(--turn); }
+  .snoopy-prints button { display: block; width: 100%; padding: 0; background: none; border: 0; cursor: pointer; transition: scale 200ms ease; }
+  .snoopy-prints img { aspect-ratio: 3 / 4; object-fit: cover; }
+  @media (hover: hover) { .snoopy-prints button:hover { scale: 1.03; } }
+  @media (prefers-reduced-motion: reduce) { .snoopy-prints button { transition: none; } }
+</style>
