@@ -40,3 +40,6 @@ has been lost. Stop and tell Tom.
 
 It is written in two places, `site` in `astro.config.mjs` and the `Sitemap:` line
 in `public/robots.txt`. Change both or neither.
+
+`public/googledd59abed1b23981b.html` proves to Google Search Console that the site is
+Tom's. Google checks it again from time to time, so don't delete it.
