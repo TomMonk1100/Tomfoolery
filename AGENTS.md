@@ -18,6 +18,7 @@ Read only the row that matches the task.
 | Moon Lander (`/game`) | `docs/moon-lander.md` |
 | Anything in `/projects` | `docs/pips-laboratory.md` |
 | Theo's room (`/theo`, hidden), his little language model or its training | `docs/theo.md` |
+| Tom's Bench (`/bench`) | The `/bench` rule in `DESIGN.md`; name subjects from `SUBJECT-NAMES.md` in the private `toms-bench` repo |
 | The site's own 3D and painted artwork | `assets/studio/README.md` |
 | Hosting, redirects, caching, the APIs, the domain | `docs/hosting.md` |
 
@@ -59,6 +60,17 @@ into `main` deploys in the same way.
 - A broken build never deploys, and nothing announces it. After a push, wait a
   few minutes until https://tommuncie.com/healthz.txt ends in your commit's short
   hash, then load the changed page and confirm the change is there.
+
+## Search
+
+The main search targets are Snoopy drawings, Snoopy latte art, and local
+LLMs on an RTX 3060 12 GB or a machine with limited RAM.
+
+- Every new page needs its own title, description and alt text. Page data
+  comes from `src/lib/seo.ts`.
+- `/theo` stays hidden: noindex, and out of the sitemap.
+- `public/googledd59abed1b23981b.html` is the Google Search Console
+  verification file. Never delete it.
 
 ## Working with Tom
 
