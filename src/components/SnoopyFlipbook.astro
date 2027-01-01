@@ -55,15 +55,16 @@ const firstPhoto = photos[0];
             alt={firstPhoto.alt}
             width={firstPhoto.width}
             height={firstPhoto.height}
-            decoding="sync"
+            loading="lazy"
+            decoding="async"
             draggable="false"
           />
-          <img class="flipbook__img flipbook__hold" data-flipbook-hold src={firstPhoto.thumbnail} alt="" aria-hidden="true" draggable="false" />
+          <img class="flipbook__img flipbook__hold" data-flipbook-hold alt="" aria-hidden="true" draggable="false" />
         </span>
         <span class="flipbook__cast" data-flipbook-cast aria-hidden="true"></span>
         <span class="flipbook__leaf" data-flipbook-leaf aria-hidden="true">
           <span class="flipbook__face flipbook__page">
-            <img class="flipbook__img" data-flipbook-turn src={firstPhoto.thumbnail} alt="" draggable="false" />
+            <img class="flipbook__img" data-flipbook-turn alt="" draggable="false" />
             <span class="flipbook__shade" data-flipbook-shade></span>
           </span>
           <span class="flipbook__face flipbook__face--back"><span class="flipbook__shade" data-flipbook-shade></span></span>

@@ -15,7 +15,7 @@ const { id, label, first, paper = false } = Astro.props;
   <p class="viewer__count" data-viewer-count aria-live="polite"></p>
   <button type="button" class="btn btn--red viewer__close" data-viewer-close aria-label="Close the viewer">Close</button>
   <figure class="viewer__figure" data-viewer-figure>
-    <img class="viewer__image" data-viewer-image loading="eager" src={first.src} alt={first.alt} width={first.width} height={first.height} />
+    <img class="viewer__image" data-viewer-image loading="lazy" decoding="async" alt={first.alt} width={first.width} height={first.height} />
     <figcaption class="viewer__caption note" data-viewer-caption aria-live="polite"></figcaption>
   </figure>
   <button type="button" class="btn viewer__prev" data-viewer-prev aria-label="Previous">←</button>

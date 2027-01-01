@@ -33,6 +33,19 @@ const VIEWS = [
               if (chair && /^(ranch|homestead|town|bridge-study)$/.test(chair.viewId)) view = chair.viewId;
             } catch (e) {}
             el.dataset.view = view;
+            var place = view === 'bridge-study' ? 'lake' : view;
+            var theme = document.documentElement.dataset.skyTheme;
+            var light = theme === 'golden' ? 'dusk' : theme === 'night' ? 'night' : 'day';
+            var suffix = matchMedia('(max-width: 640px)').matches ? '-m.webp' : '.webp';
+            ['/images/places/' + place + '-' + light + '-sky.webp', '/images/places/' + place + '-' + light + suffix].forEach(function (href) {
+              if (document.head.querySelector('link[rel="preload"][href="' + href + '"]')) return;
+              var link = document.createElement('link');
+              link.rel = 'preload';
+              link.as = 'image';
+              link.fetchPriority = 'high';
+              link.href = href;
+              document.head.appendChild(link);
+            });
           })();
         </script>
         <SkyWindow variant="inline" />

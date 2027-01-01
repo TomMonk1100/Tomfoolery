@@ -52,7 +52,11 @@ const screens = room.screens.map((quad, i) => {
 const chalk = room.chalk;
 const listed = [...bench, ...shelves.flatMap((s) => s.pieces)];
 const small = new Map(await Promise.all(listed.map(async (e) => [e.id, await preview(e, '9rem')] as const)));
-const featuredPreview = featured && !hero ? await preview(featured, '(max-width: 40rem) 92vw, 28rem') : undefined;
+const smallBare = (id: string) => {
+  const pic = small.get(id);
+  if (!pic) return undefined;
+  return { src: pic.src, srcset: pic.srcset, sizes: pic.sizes };
+};
 const latest = newest ? (newest.data.title.length > 26 ? `${newest.data.title.slice(0, 25)}…` : newest.data.title) : '';
 const pip = room.spots.home;
 ---
@@ -142,7 +146,7 @@ const pip = room.spots.home;
             <li>
               <a href={`/projects/${entry.id}/`}>
                 {entry.data.image
-                  ? <img {...small.get(entry.id)} alt="" loading="lazy" decoding="async" />
+                  ? <img {...smallBare(entry.id)} alt="" loading="lazy" decoding="async" />
                   : <span class="folio__nopic">{kindLabel[entry.data.kind]}</span>}
                 <span>
                   <strong>{askOf(entry)}</strong>
@@ -161,7 +165,7 @@ const pip = room.spots.home;
               <li>
                 <a href={`/projects/${entry.id}/`}>
                   {entry.data.image
-                    ? <img {...small.get(entry.id)} alt="" loading="lazy" decoding="async" />
+                    ? <img {...smallBare(entry.id)} alt="" loading="lazy" decoding="async" />
                     : <span class="folio__nopic">{kindLabel[entry.data.kind]}</span>}
                   <span>
                     <strong>{askOf(entry)}</strong>

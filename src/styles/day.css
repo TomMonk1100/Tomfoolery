@@ -245,10 +245,23 @@
   .day--opening { --cap-phone: 12cqh; }
 }
 
-/* The three skylines the window isn't showing wait until it is live. */
+/* The three skylines the window isn't showing wait until they are selected; once live, stills hide (keeping homestead's mesquite crown). */
 @media (scripting: enabled) {
-  .day__now:not(.is-live)[data-view="town"] .skyline:not([data-view="town"]) .skyline__still,
-  .day__now:not(.is-live)[data-view="ranch"] .skyline:not([data-view="ranch"]) .skyline__still,
-  .day__now:not(.is-live)[data-view="homestead"] .skyline:not([data-view="homestead"]) .skyline__still,
-  .day__now:not(.is-live)[data-view="bridge-study"] .skyline:not([data-view="bridge-study"]) .skyline__still { background-image: none; }
+  .day__now[data-view="town"] .skyline:not([data-view="town"]) .skyline__still,
+  .day__now[data-view="town"] .skyline:not([data-view="town"]) .skyline__still::before,
+  .day__now[data-view="town"] .skyline:not([data-view="town"]) .skyline__still::after,
+  .day__now[data-view="ranch"] .skyline:not([data-view="ranch"]) .skyline__still,
+  .day__now[data-view="ranch"] .skyline:not([data-view="ranch"]) .skyline__still::before,
+  .day__now[data-view="ranch"] .skyline:not([data-view="ranch"]) .skyline__still::after,
+  .day__now[data-view="homestead"] .skyline:not([data-view="homestead"]) .skyline__still,
+  .day__now[data-view="homestead"] .skyline:not([data-view="homestead"]) .skyline__still::before,
+  .day__now[data-view="homestead"] .skyline:not([data-view="homestead"]) .skyline__still::after,
+  .day__now[data-view="bridge-study"] .skyline:not([data-view="bridge-study"]) .skyline__still,
+  .day__now[data-view="bridge-study"] .skyline:not([data-view="bridge-study"]) .skyline__still::before,
+  .day__now[data-view="bridge-study"] .skyline:not([data-view="bridge-study"]) .skyline__still::after,
+  .day__now.is-live .skyline__still {
+    background-image: none !important;
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
 }

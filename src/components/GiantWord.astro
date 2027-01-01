@@ -68,7 +68,7 @@ const widest = Math.max(...segments.map((segment) => segment.em));
       ? (
         <i class={`o o--${round.kind}`} style={style}>{
           round.kind === 'latte'
-            ? <img loading={loading} src={`/images/coffee/discs/${round.name}.webp`} alt="" width="480" height="480" decoding="async" />
+            ? <img loading={loading} src={`/images/coffee/discs/${round.name}.webp`} srcset={`/images/coffee/discs/${round.name}-240.webp 240w, /images/coffee/discs/${round.name}.webp 480w`} sizes="(max-width: 640px) 20vw, 14vw" alt="" width="480" height="480" decoding="async" />
             : round.kind === 'image'
               ? <img loading={loading} src={round.src} alt="" decoding="async" style={`--tilt:${round.tilt ?? 0}deg;--zoom:${round.zoom ?? 1}`} />
               : round.kind === 'sky'

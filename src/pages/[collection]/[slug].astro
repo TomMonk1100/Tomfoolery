@@ -203,8 +203,8 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
               <div class="prose">{words === undefined ? <Content /> : <Fragment set:html={words} />}</div>
             </div>
           </div>
-          <img class="thing thing--pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" loading="lazy" />
-          <span class:list={['margin-pencil', `margin-pencil--${collection}`]} data-pencil aria-hidden="true"><img src="/images/desk/pencil.webp" alt="" width="900" height="86" /></span>
+          <img class="thing thing--pencil" src="/images/desk/pencil.webp" alt="" width="900" height="86" loading="lazy" decoding="async" />
+          <span class:list={['margin-pencil', `margin-pencil--${collection}`]} data-pencil aria-hidden="true"><img src="/images/desk/pencil.webp" alt="" width="900" height="86" loading="lazy" decoding="async" /></span>
         </div>
 
         {prints.length > 0 && (

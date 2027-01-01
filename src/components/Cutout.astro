@@ -38,5 +38,5 @@ const style = [
   aria-label={Tag === 'button' ? alt : undefined}
 >
   {!afloat && <span class="cutout__shadow" aria-hidden="true"></span>}
-  <img class="cutout__paper" src={src} width={width} height={height} alt={Tag === 'button' ? '' : alt} decoding="async" />
+  <img class="cutout__paper" src={src} width={width} height={height} alt={Tag === 'button' ? '' : alt} decoding="async" crossorigin={src.startsWith('/') ? 'anonymous' : undefined} />
 </Tag>

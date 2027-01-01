@@ -16,7 +16,7 @@ const blurs = new Map<string, Promise<string>>();
 function blur(image: string): Promise<string> {
   let made = blurs.get(image);
   if (!made) {
-    made = sharp(previewPath(image)).resize(24).webp({ quality: 40 }).toBuffer()
+    made = sharp(previewPath(image)).resize(16).webp({ quality: 35 }).toBuffer()
       .then((b) => `data:image/webp;base64,${b.toString('base64')}`);
     blurs.set(image, made);
   }

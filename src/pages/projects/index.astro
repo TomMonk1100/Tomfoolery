@@ -61,7 +61,7 @@ const entries = (await getCollection('projects')).sort(
 /* Optional wide hero crops for a keystone, keyed by slug. Presentation only:
    a featured piece without an entry here simply uses its preview image. */
 const FEATURED_HERO: Record<string, string> = {
-  'grand-unified': '/images/projects/grand-unified-hero.png',
+  'grand-unified': '/images/projects/grand-unified-hero.webp',
 };
 
 const specimenNo = accessionNumbers(entries);
@@ -392,7 +392,7 @@ const lens = (id: string) => {
     const { signal } = page;
     const room = mountRoom(view.querySelector<HTMLElement>('[data-room]')!, signal);
     const pip = mountPip(view, room, signal);
-    mountWalk(walk, { covered: room.cover, arrived: pip.welcome }, signal);
+    mountWalk(walk, { covered: room.cover, arrived: pip.welcome, warm: room.warm }, signal);
     mountShelf(shelf, signal);
     mountSurprise(signal);
   });

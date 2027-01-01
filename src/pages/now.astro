@@ -71,7 +71,7 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
       </ul>
     </section>
 
-    <section class="tabletop full-bleed old" id="old-notes" aria-labelledby="old-heading">
+    <section class="tabletop full-bleed old" id="old-notes" data-far aria-labelledby="old-heading">
       <span class="place__edge place__edge--top" aria-hidden="true"></span>
       <div class="site-container">
         <h2 id="old-heading" class="giant--l">Old notes</h2>
@@ -166,12 +166,34 @@ const LEAN = [-2.2, 1.4, -0.9, 2.6];
     link.href = `/archive/tweets?date=${dayKey(day)}`;
     const pick = picks[dayKey(day)];
     if (!pick) link.closest('li')!.hidden = true;
-    else loadMonth(day.m).then((tweets) => {
-      const tweet = on(tweets, day).find((t) => t.id === pick);
-      if (signal.aborted || !tweet) return;
-      link.querySelector('[data-slip-words]')!.textContent = tweet.text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-      link.querySelector('[data-slip-when]')!.textContent = String(yearOf(tweet));
-    }).catch(() => {});
+    else {
+      let fetched = false;
+      const fillToday = () => {
+        if (fetched || signal.aborted) return;
+        fetched = true;
+        loadMonth(day.m).then((tweets) => {
+          const tweet = on(tweets, day).find((t) => t.id === pick);
+          if (signal.aborted || !tweet) return;
+          link.querySelector('[data-slip-words]')!.textContent = tweet.text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+          link.querySelector('[data-slip-when]')!.textContent = String(yearOf(tweet));
+        }).catch(() => {});
+      };
+      const fleetWatch = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          fleetWatch.disconnect();
+          fillToday();
+        }
+      }, { rootMargin: '350px 0px' });
+      fleetWatch.observe(fleet);
+      signal.addEventListener('abort', () => fleetWatch.disconnect());
+      if ('requestIdleCallback' in window) {
+        const idleId = window.requestIdleCallback(fillToday, { timeout: 1500 });
+        signal.addEventListener('abort', () => window.cancelIdleCallback(idleId));
+      } else {
+        const timer = setTimeout(fillToday, 1200);
+        signal.addEventListener('abort', () => clearTimeout(timer));
+      }
+    }
   });
 </script>
 

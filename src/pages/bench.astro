@@ -105,6 +105,7 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
   description={`Local LLMs on an RTX 3060 12 GB with 28 GB of RAM: tokens per second, peak VRAM, swap and scores for ${RUNS.length} runs of Qwen4-35B-A3B and Nemotron.`}
   image="/images/social/bench.jpg"
   imageAlt="Tom’s Bench: the headline numbers and the top of the leaderboard."
+  opaque
 >
   <article data-bench>
     <div class="site-container wrap">
@@ -121,9 +122,9 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
         <div class="bar-top">
           <div>
             <h2 id="runs-heading">Leaderboard</h2>
-            <p>Ranked by Tom Rating v2: 70% Clerk, 30% capability.<span data-needs-script hidden> Sort by any column, or open a run for its full scores.</span> <a href="/bench.csv" download>Download every run as a CSV</a>.</p>
+            <p>Ranked by Tom Rating v2: 70% Clerk, 30% capability.<span data-needs-script> Sort by any column, or open a run for its full scores.</span> <a href="/bench.csv" download>Download every run as a CSV</a>.</p>
           </div>
-          <label class="only" data-needs-script hidden><input type="checkbox" data-only-passed /> Only runs that passed every gate</label>
+          <label class="only" data-needs-script><input type="checkbox" data-only-passed /> Only runs that passed every gate</label>
         </div>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="runs-heading">
           <table data-runs>
@@ -430,6 +431,15 @@ const notes = Object.fromEntries(RUNS.map((run) => [run.n, {
   .is-failed { color: var(--bad); }
   .is-lit > tr:not(.more) > *, .is-lit > tr:not(.more) > .name { background: var(--lift); }
   .more td { height: auto; padding: 0; text-align: left; white-space: normal; background: var(--lift); }
+  @media (scripting: none) {
+    [data-needs-script] { display: none; }
+  }
+  @media (scripting: enabled) {
+    article[data-bench]:not([data-ready]) .more { display: none; }
+    article[data-bench]:not([data-ready]) [data-needs-script] { visibility: hidden; pointer-events: none; }
+    article[data-bench]:not([data-ready]) thead [data-sort] { display: inline-flex; flex-wrap: wrap; flex-direction: column; justify-content: end; align-items: end; min-width: 2.75rem; min-height: 2.75rem; padding-bottom: 0.45rem; }
+    article[data-bench]:not([data-ready]) .name [data-open] { display: inline-flex; flex-direction: column; justify-content: center; width: 100%; min-height: 2.75rem; padding-left: 1.1rem; }
+  }
   .more__in { position: sticky; left: 0; width: min(100%, calc(100vw - 2 * var(--site-pad-x))); padding: 0.9rem 1rem; }
   .more dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0 2rem; margin: 0.6rem 0 0; }
   .more dl div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; border-top: 1px solid var(--line); }

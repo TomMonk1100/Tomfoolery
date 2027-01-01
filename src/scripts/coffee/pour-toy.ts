@@ -128,7 +128,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   const guideBtn = one<HTMLButtonElement>('[data-latte-guide]');
   const counterEl = one<HTMLElement>('[data-latte-counter]');
   const pin = one<HTMLElement>('[data-latte-pin]');
-  const refButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-ref]'));
+  const getRefButtons = () => Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-ref]'));
   const toolButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-tool-btn]'));
   const orderButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-latte-order]'));
 
@@ -1854,46 +1854,75 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     needsDraw = true;
     wake();
     pin.classList.remove('is-big');
-    for (const b of refButtons) b.setAttribute('aria-pressed', 'false');
+    for (const b of getRefButtons()) b.setAttribute('aria-pressed', 'false');
+  };
+
+  let albumBuilt = false;
+  const ensureAlbum = () => {
+    if (albumBuilt) return;
+    albumBuilt = true;
+    const grid = album.querySelector<HTMLElement>('[data-album-grid]');
+    const dataEl = album.querySelector<HTMLScriptElement>('[data-album-items]');
+    if (!grid || !dataEl) return;
+    const items = JSON.parse(dataEl.textContent || '[]') as Array<{ d: string; a: string; c: string }>;
+    const frag = document.createDocumentFragment();
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.latteRef = item.d;
+      btn.dataset.alt = item.a;
+      btn.setAttribute('aria-pressed', 'false');
+      btn.title = item.c;
+      const img = document.createElement('img');
+      img.src = item.d.replace('.webp', '-240.webp');
+      img.alt = item.c;
+      img.width = 240;
+      img.height = 240;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      btn.append(img);
+      frag.append(btn);
+    }
+    grid.append(frag);
   };
 
   on(one('[data-browse]'), 'click', () => {
     stopIntro();
+    ensureAlbum();
     album.showModal();
   });
   on(opacity, 'input', () => { needsDraw = true; wake(); });
   on(reference ?? null, 'load', () => { needsDraw = true; wake(); });
-  for (const btn of refButtons) {
-    on(btn, 'click', () => {
-      if (!pin) return;
-      if (album.open) album.close();
-      if (btn.getAttribute('aria-pressed') === 'true') return unpin();
-      stopIntro();
-      clearServed();
-      unpin();
-      if (owner === 'demo' || demo) {
-        if (kept) remember(kept);
-        kept = null;
-        clearCup();
-      }
-      order = 'free';
-      guide = startGuide(order);
-      choose(orderButtons, orderButtons.find(b => b.dataset.latteOrder === 'free')!);
-      setTool('pour');
-      for (const b of refButtons) b.setAttribute('aria-pressed', String(b.dataset.latteRef === btn.dataset.latteRef));
-      trace.hidden = false;
-      redraw();
-      const img = pin.querySelector('img')!;
-      img.src = btn.dataset.latteRef!;
-      img.alt = btn.dataset.alt ?? '';
-      pin.hidden = false;
-      // The shelf may be below the cup, so go back up to where it is pinned.
-      if (narrow.matches) statusEl?.scrollIntoView({ block: 'start', behavior: motion.matches ? 'auto' : 'smooth' });
-    });
-  }
+  on(root, 'click', (e: MouseEvent) => {
+    const btn = (e.target as Element | null)?.closest<HTMLButtonElement>('button[data-latte-ref]');
+    if (!btn || !root.contains(btn) || !pin) return;
+    if (album.open) album.close();
+    if (btn.getAttribute('aria-pressed') === 'true') return unpin();
+    stopIntro();
+    clearServed();
+    unpin();
+    if (owner === 'demo' || demo) {
+      if (kept) remember(kept);
+      kept = null;
+      clearCup();
+    }
+    order = 'free';
+    guide = startGuide(order);
+    choose(orderButtons, orderButtons.find(b => b.dataset.latteOrder === 'free')!);
+    setTool('pour');
+    for (const b of getRefButtons()) b.setAttribute('aria-pressed', String(b.dataset.latteRef === btn.dataset.latteRef));
+    trace.hidden = false;
+    redraw();
+    const img = pin.querySelector('img')!;
+    img.src = btn.dataset.latteRef!;
+    img.alt = btn.dataset.alt ?? '';
+    pin.hidden = false;
+    // The shelf may be below the cup, so go back up to where it is pinned.
+    if (narrow.matches) statusEl?.scrollIntoView({ block: 'start', behavior: motion.matches ? 'auto' : 'smooth' });
+  });
   on(one('[data-latte-pin-zoom]'), 'click', () => pin?.classList.toggle('is-big'));
   on(one('[data-latte-pin-off]'), 'click', () => {
-    const was = refButtons.find((b) => b.getAttribute('aria-pressed') === 'true');
+    const was = getRefButtons().find((b) => b.getAttribute('aria-pressed') === 'true');
     unpin();
     was?.focus({ preventScroll: true });
   });
@@ -2005,7 +2034,10 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     needsDraw = true;
     wake();
   }, { passive: true });
-  on(window, 'scroll', measure, { passive: true });
+  on(window, 'scroll', () => {
+    canvasRect = null;
+    airRect = null;
+  }, { passive: true });
   on(glCanvas, 'webglcontextlost', () => {
     needsDraw = true;
     wake();

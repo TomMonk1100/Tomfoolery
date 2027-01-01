@@ -30,8 +30,25 @@ const TICKETS = [
   description="Fly across the Moon, pick up stranded crew and get them home. Upgrades between flights, no two runs alike. Plays in your browser, on a phone or a computer."
   image="/images/social/game.jpg"
   imageAlt="Moon Lander in giant letters over a drive-in screen, showing a little ship lifting off a red moon."
+  opaque
 >
   <section class="drivein" data-drivein>
+    <script is:inline>
+      (function () {
+        try {
+          var m = matchMedia('(max-width: 640px)').matches ? '-m.webp' : '.webp';
+          ['/images/places/ranch-night-sky.webp', '/images/places/ranch-night' + m].forEach(function (href) {
+            if (document.head.querySelector('link[rel="preload"][href="' + href + '"]')) return;
+            var link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = 'image';
+            link.fetchPriority = 'high';
+            link.href = href;
+            document.head.appendChild(link);
+          });
+        } catch (e) {}
+      })();
+    </script>
     <div class="place drivein__night" data-place="ranch" data-light="night" style={night} aria-hidden="true">
       <div class="place__stage">
         <div class="place__frame">
@@ -101,13 +118,13 @@ const TICKETS = [
 
     <div class="lot" aria-hidden="true">
       <div class="lot__light"></div>
-      <img class="lot__speaker" src="/images/drivein/speaker.webp" alt="" width="194" height="448" decoding="async" />
+      <img class="lot__speaker" src="/images/drivein/speaker.webp" alt="" width="194" height="448" loading="lazy" decoding="async" />
       {CARS.map(({ name, width, height, lamps }) => (
         <span class={`car car--${name}`} style={`--l:${lamps[0]}%;--r:${lamps[1]}%;--t:${lamps[2]}%`}>
-          <img src={`/images/drivein/${name}.webp`} alt="" width={width} height={height} decoding="async" />
+          <img src={`/images/drivein/${name}.webp`} alt="" width={width} height={height} loading="lazy" decoding="async" />
         </span>
       ))}
-      <img class="lot__speaker lot__speaker--far" src="/images/drivein/speaker.webp" alt="" width="194" height="448" decoding="async" />
+      <img class="lot__speaker lot__speaker--far" src="/images/drivein/speaker.webp" alt="" width="194" height="448" loading="lazy" decoding="async" />
     </div>
   </section>
 
@@ -279,6 +296,8 @@ const TICKETS = [
     background:
       radial-gradient(52% 34% at 50% 34%, rgba(255, 186, 104, 0.2), transparent 75%),
       linear-gradient(#171917, #1A1626 45%, #241B3A);
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
   }
 
   .boxoffice h2 { margin: 0 0 2.2rem; font-size: clamp(2.1rem, 4.6vw, 3.4rem); line-height: 1; text-align: center; text-wrap: balance; text-shadow: 0 0 0.6em rgba(255, 176, 92, 0.5); }

@@ -24,7 +24,7 @@ interface Props {
 const { nodes, wings } = Astro.props;
 ---
 
-<section class="stars full-bleed" aria-labelledby="constellation-heading">
+<section class="stars full-bleed" data-far aria-labelledby="constellation-heading">
   <div class="place__edge place__edge--top" aria-hidden="true"></div>
   <div class="site-container stars__head">
     <h2 id="constellation-heading" class="giant--l">Or pick a star.</h2>
@@ -62,9 +62,38 @@ const { nodes, wings } = Astro.props;
 </section>
 
 <script>
-  import { setupConstellation } from '../scripts/lab/constellation';
+  let cleanup: (() => void) | null = null;
+  const teardown = () => { cleanup?.(); cleanup = null; };
 
-  document.addEventListener('astro:page-load', setupConstellation);
+  document.addEventListener('astro:before-swap', teardown);
+  document.addEventListener('astro:page-load', () => {
+    teardown();
+    const section = document.querySelector<HTMLElement>('.stars');
+    if (!section) return;
+    const ac = new AbortController();
+    const { signal } = ac;
+    let started = false;
+    const boot = () => {
+      if (started || signal.aborted) return;
+      started = true;
+      io?.disconnect();
+      void import('../scripts/lab/constellation').then(({ setupConstellation }) => {
+        if (!signal.aborted && section.isConnected) setupConstellation();
+      });
+    };
+    let io: IntersectionObserver | null = null;
+    if ('IntersectionObserver' in window) {
+      io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) boot();
+      }, { rootMargin: '450px 0px' });
+      io.observe(section);
+    } else {
+      boot();
+    }
+    section.addEventListener('pointerdown', boot, { once: true, passive: true, signal });
+    section.addEventListener('focusin', boot, { once: true, signal });
+    cleanup = () => { io?.disconnect(); ac.abort(); };
+  });
 </script>
 
 <style>

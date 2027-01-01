@@ -144,14 +144,39 @@ const displayHits = (vault.cards as VaultCard[])
   let vaultBound = false;
   let vaultPromise: Promise<SetGroup[]> | null = null;
 
+  function unpackImg(val: string | undefined, bases: Array<[string, string]>): string {
+    if (!val) return '';
+    const match = /^(\d+):(.*)$/.exec(val);
+    if (!match) return val;
+    const base = bases[Number(match[1])];
+    return base ? `${base[0]}${match[2]}${base[1]}` : val;
+  }
+
   function loadVaultSets(): Promise<SetGroup[]> {
     if (!vaultPromise) {
       vaultPromise = fetch('/pokemon/vault.json')
         .then((res) => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return res.json() as Promise<{ sets?: SetGroup[] }>;
+          return res.json() as Promise<{ imgBases?: Array<[string, string]>; sets?: SetGroup[] }>;
         })
-        .then((data) => data.sets ?? [])
+        .then((data) => {
+          const bases = data.imgBases ?? [];
+          return (data.sets ?? []).map((s) => ({
+            ...s,
+            previews: (s.previews ?? []).map((p) => unpackImg(p, bases)),
+            cards: (s.cards ?? []).map((c) => ({
+              n: c.n,
+              num: c.num,
+              r: c.r,
+              v: c.v ?? 'Normal',
+              g: c.g ?? 'Ungraded',
+              c: c.c ?? 'Near Mint',
+              q: c.q ?? 1,
+              d: c.d ?? '',
+              img: unpackImg(c.img, bases),
+            })),
+          }));
+        })
         .catch((err) => {
           vaultPromise = null;
           throw err;
@@ -226,19 +251,57 @@ const displayHits = (vault.cards as VaultCard[])
       cleanupVault = null;
     };
     document.addEventListener('astro:before-swap', onBeforeSwap, { once: true });
+    let loadingStarted = false;
+    let vaultIo: IntersectionObserver | null = null;
+    const queuedEvents: Event[] = [];
+    const onQueuedEvent = (e: Event) => {
+      if (e.type === 'vault:open-set' || e.type === 'vault:open-card') queuedEvents.push(e);
+      startLoad();
+    };
+    const startLoad = () => {
+      if (loadingStarted || extras.signal.aborted) return;
+      loadingStarted = true;
+      vaultIo?.disconnect();
+      vaultIo = null;
+      window.removeEventListener('vault:open-set', onQueuedEvent);
+      window.removeEventListener('vault:open-card', onQueuedEvent);
+      window.removeEventListener('vault:pick', onQueuedEvent);
+      void loadVaultSets().then((sets) => {
+        if (extras.signal.aborted || !root.isConnected || !stageGrid.isConnected || !shelfGrid.isConnected) return;
+        mountVault(sets);
+        while (queuedEvents.length) {
+          const ev = queuedEvents.shift()!;
+          window.dispatchEvent(ev);
+        }
+      }).catch(() => {
+        if (extras.signal.aborted || !root.isConnected) return;
+        if (stageCounts) stageCounts.textContent = 'Offline right now';
+        if (statusEl) statusEl.textContent = 'Could not load the binders. Check your connection and try again.';
+      });
+    };
+
     cleanupVault = () => {
+      vaultIo?.disconnect();
+      window.removeEventListener('vault:open-set', onQueuedEvent);
+      window.removeEventListener('vault:open-card', onQueuedEvent);
+      window.removeEventListener('vault:pick', onQueuedEvent);
       extras.abort();
       document.removeEventListener('astro:before-swap', onBeforeSwap);
     };
 
-    void loadVaultSets().then((sets) => {
-      if (extras.signal.aborted || !root.isConnected || !stageGrid.isConnected || !shelfGrid.isConnected) return;
-      mountVault(sets);
-    }).catch(() => {
-      if (extras.signal.aborted || !root.isConnected) return;
-      if (stageCounts) stageCounts.textContent = 'Offline right now';
-      if (statusEl) statusEl.textContent = 'Could not load the binders. Check your connection and try again.';
-    });
+    window.addEventListener('vault:open-set', onQueuedEvent);
+    window.addEventListener('vault:open-card', onQueuedEvent);
+    window.addEventListener('vault:pick', onQueuedEvent);
+    root.addEventListener('pointerdown', startLoad, { once: true, passive: true, signal: extras.signal });
+    root.addEventListener('focusin', startLoad, { once: true, signal: extras.signal });
+    if (new URLSearchParams(window.location.search).get('pull') === '1' || !('IntersectionObserver' in window)) {
+      startLoad();
+    } else {
+      vaultIo = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) startLoad();
+      }, { rootMargin: '500px 0px' });
+      vaultIo.observe(root);
+    }
 
     function mountVault(sets: SetGroup[]): void {
     if (!root || !stageGrid || !shelfGrid) return;
@@ -616,15 +679,29 @@ const displayHits = (vault.cards as VaultCard[])
       return book;
     }
 
+    let cachedForWidth = 0;
+    const widthCache = new Map<HTMLButtonElement, number>();
+
     /** Share the books out so every plank is about as full as the next. */
     function arrange(): void {
       if (!shelfGrid) return;
       const focused = document.activeElement;
       shelfWidth = shelfGrid.clientWidth;
-      // Measure the books standing loose, then deal them onto planks.
-      shelfGrid.replaceChildren(...books);
+      if (shelfWidth !== cachedForWidth) {
+        cachedForWidth = shelfWidth;
+        widthCache.clear();
+      }
+      // Measure only books not yet cached at this shelf width, then deal them onto planks.
+      const unmeasured = books.filter((book) => !widthCache.has(book));
+      if (unmeasured.length) {
+        shelfGrid.replaceChildren(...unmeasured);
+        unmeasured.forEach((book) => {
+          book.classList.remove('is-leaning');
+          widthCache.set(book, book.offsetWidth + 3);
+        });
+      }
       books.forEach((book) => book.classList.remove('is-leaning'));
-      const widths = books.map((book) => book.offsetWidth + 3);
+      const widths = books.map((book) => widthCache.get(book)!);
       // Each plank keeps room for two bookends and a book leaning.
       const room = Math.max(160, shelfWidth - (shelfWidth < 640 ? 66 : 92));
       const rows = balance(widths, room).map(([from, to]) => books.slice(from, to));

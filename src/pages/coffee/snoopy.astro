@@ -19,6 +19,7 @@ const viewerItems = SNOOPY_LATTES.map(({ src, alt, caption, width, height }) => 
   image="/images/social/coffee-snoopy.jpg"
   imageAlt="Snoopy latte art in giant letters behind a stone house in Texas, with Snoopy lattes for the O's."
   schema={[{ '@type': 'ImageGallery', name: 'Snoopy latte art', image: SNOOPY_LATTES.map((photo) => picture(photo)) }]}
+  opaque
 >
   <article data-snoopy-lattes>
     <Place
@@ -40,7 +41,7 @@ const viewerItems = SNOOPY_LATTES.map(({ src, alt, caption, width, height }) => 
       </Fragment>
     </Place>
 
-    <div class="tabletop full-bleed snoopy-table">
+    <div class="tabletop full-bleed snoopy-table" data-far>
       <div class="site-container">
         <div class="snoopy-table__top">
           <div>

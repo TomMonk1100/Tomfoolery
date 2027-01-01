@@ -67,6 +67,7 @@ function fmt(date: Date) {
   contentType="article"
   endsIn="#431C19"
   publishedTime={d.date}
+  opaque
 >
   <article class="exp" data-lab-piece={entry.id}>
     <div class="wall">
@@ -138,7 +139,7 @@ function fmt(date: Date) {
       </div>
     </div>
 
-    <section class="notes tabletop full-bleed" aria-labelledby="notes-heading">
+    <section class="notes tabletop full-bleed" data-far aria-labelledby="notes-heading">
       <div class="site-container notes__in">
         <div class="notebook on-table">
           <div class="ruled torn notebook__page">
@@ -331,6 +332,8 @@ function fmt(date: Date) {
     --wide: max(100vw, 68rem);
     position: relative; padding-block: clamp(4rem, 7vw, 6rem) clamp(2.5rem, 4vw, 3.5rem); overflow: clip; color: #FFF3DB;
     background: url("/images/lab/wall.webp") 50% 0 / var(--wide) auto repeat-y, #4A2A24;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
   }
   .onward__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.2rem 2rem; }
   .onward__head h2 { color: #FFF3D6; text-shadow: 0.02em 0.02em 0 #9A5531, 0.045em 0.045em 0 #63301E, 0.08em 0.12em 0.2em rgba(12, 2, 6, 0.6); }

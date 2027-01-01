@@ -7,6 +7,8 @@ import { COFFEE_PHOTOS } from '../data/coffee';
  * the pitcher jug.ts and the serving counter.ts.
  */
 import { menuCup } from '../scripts/coffee/menu';
+import { practiceSteps } from '../scripts/coffee/guides';
+const HEART_STEPS = practiceSteps('heart');
 const ORDERS = await Promise.all((['heart','tulip','rosetta','bear','flower','free'] as const)
   .map(async id => ({
     id, name: id === 'free' ? 'Free pour' : id[0].toUpperCase()+id.slice(1),
@@ -151,7 +153,7 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     <div class="pour__orders" role="group" aria-label="What to pour">
       {ORDERS.map(({ id, name, art }) => (
         <button type="button" class:list={['pour__order', id === 'heart' && 'is-active']} data-latte-order={id} aria-pressed={id === 'heart' ? 'true' : 'false'}>
-          <img src={art} alt="" width="144" height="144" />
+          <img src={art} alt="" width="112" height="112" />
           {id === 'free' ? (<><span class="pour__label-full">Free pour</span><span class="pour__label-short" aria-hidden="true">Free</span></>) : <span>{name}</span>}
         </button>
       ))}
@@ -162,9 +164,11 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
       <button type="button" class="btn" data-camera>Photo mode</button>
       <button type="button" class="btn pour__demo" data-latte-demo data-latte-pour>Show me</button>
       <button type="button" class="tab" data-replay disabled>Replay mine</button>
-      <div class="practice" data-practice hidden>
+      <div class="practice" data-practice>
         <label for="latte-step">Watch the setup, then take over</label>
-        <select id="latte-step" aria-label="Choose a step to practice"></select>
+        <select id="latte-step" aria-label="Choose a step to practice">
+          {HEART_STEPS.map(({ label }, i) => <option value={String(i)} selected={i === 1}>{`${i + 1}. ${label}`}</option>)}
+        </select>
         <button type="button" class="tab" data-start-step>Practice</button>
       </div>
     </div>
@@ -182,19 +186,14 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
     </div>
     <dialog class="pour__album" aria-label="Choose a latte to trace" data-album>
       <form method="dialog"><h3>Pick one to trace</h3><button class="tab" type="submit">Close</button></form>
-      <div>{COFFEE_PHOTOS.map((photo) => (
-        <button type="button" data-latte-ref={photo.disc} data-alt={photo.alt} aria-pressed="false" title={photo.caption}>
-          <img src={photo.disc.replace('.webp', '-240.webp')} alt={photo.caption} width="240" height="240" loading="lazy" decoding="async" />
-        </button>
-      ))}</div>
+      <div data-album-grid></div>
+      <script is:inline type="application/json" data-album-items set:html={JSON.stringify(COFFEE_PHOTOS.map((p) => ({ d: p.disc, a: p.alt, c: p.caption }))).replace(/</g, '\\u003c')}></script>
     </dialog>
   </div>
   <noscript><style is:inline>.pour__station, .pour__needs-js, .pour__status { display: none !important; }</style></noscript>
 </section>
 
 <script>
-  import { mountLattePourToy } from '../scripts/coffee/pour-toy';
-
   let cleanup: (() => void) | null = null;
 
   function teardown(): void {
@@ -205,7 +204,37 @@ const TOOLS = [['pour', 'Pour'], ['cut', 'Cut'], ['etch', 'Etch'], ['toothpick',
   function boot(): void {
     teardown();
     const root = document.querySelector<HTMLElement>('[data-latte-toy]');
-    if (root) cleanup = mountLattePourToy(root);
+    if (!root) return;
+    const ac = new AbortController();
+    const { signal } = ac;
+    let started = false;
+    let unmountToy: (() => void) | null = null;
+    const loadToy = () => {
+      if (started || signal.aborted) return;
+      started = true;
+      io?.disconnect();
+      void import('../scripts/coffee/pour-toy').then(({ mountLattePourToy }) => {
+        if (!signal.aborted && root.isConnected) unmountToy = mountLattePourToy(root);
+      });
+    };
+    let io: IntersectionObserver | null = null;
+    if (location.hash === '#pour' || !('IntersectionObserver' in window)) {
+      loadToy();
+    } else {
+      const target = root.querySelector<HTMLElement>('[data-latte-stage]') ?? root;
+      io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadToy();
+      }, { rootMargin: '0px' });
+      io.observe(target);
+    }
+    root.addEventListener('pointerdown', loadToy, { once: true, passive: true, signal });
+    root.addEventListener('focusin', loadToy, { once: true, signal });
+    cleanup = () => {
+      io?.disconnect();
+      ac.abort();
+      unmountToy?.();
+      unmountToy = null;
+    };
   }
 
   document.addEventListener('astro:page-load', boot);

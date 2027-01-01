@@ -27,14 +27,17 @@ function hero(root: HTMLElement, signal: AbortSignal) {
     card.setAttribute('aria-label', `Spin the ${name} card`);
     card.tabIndex = 0;
     card.classList.add('is-spinnable');
-    const flash = document.createElement('span');
-    flash.className = 'cutout__flash';
-    flash.setAttribute('aria-hidden', 'true');
-    card.append(flash);
+    let flash: HTMLSpanElement | null = null;
     let spinning = false;
     const spin = () => {
       if (spinning) return;
       spinning = true;
+      if (!flash) {
+        flash = document.createElement('span');
+        flash.className = 'cutout__flash';
+        flash.setAttribute('aria-hidden', 'true');
+        card.append(flash);
+      }
       card.animate(
         [{ transform: `${SPIN}(0deg) translateY(0)` }, { transform: `${SPIN}(180deg) translateY(-14%)`, offset: 0.45 }, { transform: `${SPIN}(360deg) translateY(0)` }],
         // Added on top of the transform that stands the card in the grass, not
@@ -49,7 +52,7 @@ function hero(root: HTMLElement, signal: AbortSignal) {
       event.preventDefault();
       spin();
     }, { signal });
-    signal.addEventListener('abort', () => flash.remove());
+    signal.addEventListener('abort', () => flash?.remove());
   }
 }
 

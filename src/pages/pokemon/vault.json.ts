@@ -30,6 +30,22 @@ function hitRank(rarity: string): number {
   return 1;
 }
 
+const IMG_BASES: Array<[string, string]> = [
+  ['https://images.scrydex.com/pokemon/', '/small'],
+  ['https://images.pokemontcg.io/', '.png'],
+];
+
+function packImg(url: string): string {
+  if (!url) return '';
+  for (let i = 0; i < IMG_BASES.length; i++) {
+    const [prefix, suffix] = IMG_BASES[i];
+    if (url.startsWith(prefix) && url.endsWith(suffix)) {
+      return `${i}:${url.slice(prefix.length, url.length - suffix.length)}`;
+    }
+  }
+  return url;
+}
+
 export const GET: APIRoute = () => {
   const imageMap = cardImagesData.images as Record<string, string>;
   const setMap = new Map<string, VaultCard[]>();
@@ -60,7 +76,7 @@ export const GET: APIRoute = () => {
         const img = c.number ? imageMap[`${c.set}::${c.number}`] : undefined;
         if (img && !seenPreview.has(img)) {
           seenPreview.add(img);
-          previews.push(img);
+          previews.push(packImg(img));
           if (previews.length >= 3) break;
         }
       }
@@ -77,17 +93,21 @@ export const GET: APIRoute = () => {
             : setName === 'Destined Rivals'
               ? 'complete'
               : null,
-        cards: sortedCards.map((c) => ({
-          n: c.name,
-          num: c.number,
-          r: c.rarity,
-          v: c.variant,
-          g: c.grade,
-          c: c.condition,
-          q: c.qty,
-          d: c.dateAdded,
-          img: c.number ? imageMap[`${c.set}::${c.number}`] ?? '' : '',
-        })),
+        cards: sortedCards.map((c) => {
+          const out: Record<string, string | number> = {
+            n: c.name,
+            num: c.number,
+            r: c.rarity,
+          };
+          if (c.variant && c.variant !== 'Normal') out.v = c.variant;
+          if (c.grade && c.grade !== 'Ungraded') out.g = c.grade;
+          if (c.condition && c.condition !== 'Near Mint') out.c = c.condition;
+          if (c.qty && c.qty !== 1) out.q = c.qty;
+          if (c.dateAdded) out.d = c.dateAdded;
+          const img = c.number ? imageMap[`${c.set}::${c.number}`] ?? '' : '';
+          if (img) out.img = packImg(img);
+          return out;
+        }),
       };
     })
     .sort((a, b) => {
@@ -101,7 +121,7 @@ export const GET: APIRoute = () => {
       return b.totalQty - a.totalQty || a.name.localeCompare(b.name);
     });
 
-  return new Response(JSON.stringify({ sets }), {
+  return new Response(JSON.stringify({ imgBases: IMG_BASES, sets }), {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
     },

@@ -32,6 +32,8 @@ interface Props {
    * negative margin.
    */
   endsIn?: string;
+  /** True on pages whose own backdrop completely covers the fixed sky/weather layer. */
+  opaque?: boolean;
 }
 
 const {
@@ -47,6 +49,7 @@ const {
   schema = [],
   preconnectWeather = false,
   endsIn,
+  opaque = false,
 } = Astro.props;
 
 // Absolute URLs for canonical + Open Graph. `Astro.site` comes from the `site`
@@ -122,6 +125,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
       crossorigin
     />
     {preconnectWeather && <link rel="preconnect" href="https://api.open-meteo.com" />}
+    <slot name="head" />
     <script is:inline>
       (function () {
         try {
@@ -159,17 +163,19 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
   </head>
   <body class="min-h-screen bg-canvas text-ink font-body antialiased">
     {/* The open sky's weather, behind everything: anything with its own backdrop covers it. */}
-    <div class="weather" aria-hidden="true">
-      {Array.from({ length: 36 }, () => <i />)}
-      <b />
-    </div>
+    {!opaque && (
+      <div class="weather" aria-hidden="true">
+        {Array.from({ length: 36 }, () => <i />)}
+        <b />
+      </div>
+    )}
     <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="gantry">
       <div class="gantry__truss" aria-hidden="true"></div>
       <div class="gantry__row">
         <div class="sign gantry__main">
           <a href="/" class="wordmark" aria-label="Tomfoolery, home" aria-current={currentPath === '/' ? 'page' : undefined}
-          >T<img src="/images/coffee/discs/latte-rosetta-doorway-96.webp" alt="" width="96" height="96" />mf<img src="/images/coffee/discs/latte-art-bear-tulip-96.webp" alt="" width="96" height="96" /><img src="/images/coffee/discs/latte-heart-brown-cup-96.webp" alt="" width="96" height="96" />lery</a>
+          >T<img src="/images/coffee/discs/latte-rosetta-doorway-96.webp" alt="" width="96" height="96" decoding="async" />mf<img src="/images/coffee/discs/latte-art-bear-tulip-96.webp" alt="" width="96" height="96" decoding="async" /><img src="/images/coffee/discs/latte-heart-brown-cup-96.webp" alt="" width="96" height="96" decoding="async" />lery</a>
 
           <nav class="site-nav site-nav--desktop" aria-label="Primary">
             {ROADS.map((road) => (
@@ -546,7 +552,7 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
         }
         nearObserver = new IntersectionObserver((entries) => {
           for (const { isIntersecting, target } of entries) if (isIntersecting) { target.classList.add('is-near'); nearObserver?.unobserve(target); }
-        }, { rootMargin: '150% 0px' });
+        }, { rootMargin: '60% 0px' });
         els.forEach((el) => nearObserver!.observe(el));
       }
 

@@ -83,13 +83,13 @@ const SULLY = [
       </div>
       <figure class="get__clip">
         <span class="framed framed--black">
-          <video src="/images/theo-mouse/following.mp4" poster={art('following')} width="820" height="460" muted loop playsinline controls preload="metadata" aria-label="Theo following a mouse pointer around a screen" data-clip></video>
+          <video src="/images/theo-mouse/following.mp4" poster={art('following')} width="820" height="460" muted loop playsinline controls preload="none" aria-label="Theo following a mouse pointer around a screen" data-clip></video>
         </span>
         <figcaption class="note">Theo goes where the pointer goes.</figcaption>
       </figure>
     </section>
 
-    <div class="tabletop full-bleed table-top">
+    <div class="tabletop full-bleed table-top" data-far>
       <div class="site-container">
         <section class="install" id="install" aria-labelledby="install-heading">
           <div class="on-table">
@@ -141,7 +141,7 @@ const SULLY = [
             </div>
             <figure class="get__clip">
               <span class="framed framed--black">
-                <video src="/images/theo-mouse/sully-on-patrol.mp4" poster={art('sully-on-patrol')} width="820" height="460" muted loop playsinline controls preload="metadata" aria-label="Sully patrolling around a mouse pointer on a screen" data-clip></video>
+                <video src="/images/theo-mouse/sully-on-patrol.mp4" poster={art('sully-on-patrol')} width="820" height="460" muted loop playsinline controls preload="none" aria-label="Sully patrolling around a mouse pointer on a screen" data-clip></video>
               </span>
             </figure>
           </div>
@@ -280,7 +280,7 @@ const SULLY = [
   .postit { rotate: var(--lean); }
   .postit h3 { margin-bottom: 0.4rem; font-family: var(--font-hand); font-size: 1.35rem; font-weight: 750; }
 
-  .habits, .manners { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.6rem, 3vw, 2.6rem); margin: clamp(1.8rem, 3vw, 2.8rem) 0 0; padding: 0; list-style: none; }
+  .habits, .manners { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1.6rem, 3vw, 2.6rem); margin: clamp(1.8rem, 3vw, 2.8rem) 0 0; padding: 0; list-style: none; content-visibility: auto; contain-intrinsic-size: auto 600px; }
   .habits li:nth-child(odd) { rotate: -1.3deg; }
   .habits li:nth-child(3n + 2) { rotate: 1deg; }
   .habits .polaroid { height: 100%; }

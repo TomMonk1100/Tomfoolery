@@ -233,7 +233,7 @@
 .friend__do { display: flex; gap: 1rem; }
 .friend__do button { flex: 1; }
 .friend__small { font-size: .9rem; color: var(--muted); }
-.height-notes { margin-top: 0; padding-block: clamp(2.8rem, 6vw, 4.8rem) clamp(4rem, 8vw, 6rem); }
+.height-notes { margin-top: 0; padding-block: clamp(2.8rem, 6vw, 4.8rem) clamp(4rem, 8vw, 6rem); content-visibility: auto; contain-intrinsic-size: auto 600px; }
 .height-sources { --line: 1.9rem; --head: 1.6; max-width: 58rem; margin-inline: auto; }
 .height-sources h2 { margin: 0; font: 750 1.5rem/var(--line) var(--font-hand); }
 .height-sources ul { margin: 0; padding: 0; list-style: none; }

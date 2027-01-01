@@ -39,6 +39,6 @@ export async function menuCup(order: Order) {
   const pixels = new Uint8ClampedArray(CUP_PX*CUP_PX*4);
   cup.paint(pixels);
   const bytes = await sharp(Buffer.from(pixels.buffer),{raw:{width:CUP_PX,height:CUP_PX,channels:4}})
-    .resize(144).webp({quality:87}).toBuffer();
+    .resize(112).webp({quality:80,effort:5}).toBuffer();
   return 'data:image/webp;base64,'+bytes.toString('base64');
 }

@@ -124,6 +124,7 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
       stage.style.setProperty('--ox', `${o.x.toFixed(1)}px`);
     },
     draw(p) {
+      if (p > 0.001) warm();
       const shot = shotAt(p, o, w, h, bar, clear);
       place(cup, shot.cup, CUP.x, CUP.y, shot.cup.turn);
       place(bloom, shot.bloom, BLOOM.x, BLOOM.y, shot.bloom.turn);
@@ -155,4 +156,18 @@ export function mountDive(dive: HTMLElement, signal: AbortSignal): void {
   });
   swapped.observe(dayNow, { attributeFilter: ['data-view'] });
   signal.addEventListener('abort', () => swapped.disconnect());
+
+  // Warm below-fold Dive cutouts on first interaction or dive scroll so initial load stays lean without blank frames later.
+  let warmed = false;
+  const warm = () => {
+    if (warmed || signal.aborted) return;
+    warmed = true;
+    dive.querySelectorAll<HTMLImageElement>('img[loading="lazy"]').forEach((img) => {
+      img.loading = 'eager';
+      if (!img.complete) img.decode().catch(() => {});
+    });
+  };
+  for (const kind of ['scroll', 'wheel', 'touchstart', 'keydown'] as const) {
+    window.addEventListener(kind, warm, { once: true, passive: true, signal });
+  }
 }

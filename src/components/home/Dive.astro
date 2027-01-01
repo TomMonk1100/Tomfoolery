@@ -23,7 +23,7 @@ const FRIENDS = [
     <Opening />
 
     <section class="pour" data-cue="0.33" aria-labelledby="good-morning-title">
-      <h2 class="pour__title" id="good-morning-title"><GiantWord text="Good morning" lines={['Good', 'morning']} rounds={[{ kind: 'latte', name: 'latte-heart-brown-cup' }, { kind: 'latte', name: 'latte-rosetta-doorway' }, { kind: 'latte', name: 'latte-art-bear-tulip' }]} /></h2>
+      <h2 class="pour__title" id="good-morning-title"><GiantWord lazy text="Good morning" lines={['Good', 'morning']} rounds={[{ kind: 'latte', name: 'latte-heart-brown-cup' }, { kind: 'latte', name: 'latte-rosetta-doorway' }, { kind: 'latte', name: 'latte-art-bear-tulip' }]} /></h2>
       <div class="pour__cup" data-dive-cup>
         <span class="pour__sun" aria-hidden="true"></span>
         <svg class="pour__steam" viewBox="0 0 200 220" aria-hidden="true">
@@ -31,7 +31,7 @@ const FRIENDS = [
           <path d="M106 208c34-40-30-62-2-104s2-64-4-90" />
           <path d="M152 214c-24-30 28-50 6-84s-2-50 8-66" />
         </svg>
-        <img src="/images/cutouts/latte-flower.webp" alt="A latte the size of a building, with Snoopy holding a flower drawn in the foam." width="843" height="681" decoding="sync" fetchpriority="low" />
+        <img src="/images/cutouts/latte-flower.webp" alt="A latte the size of a building, with Snoopy holding a flower drawn in the foam." width="843" height="681" loading="lazy" decoding="async" fetchpriority="low" />
       </div>
       <div class="sign sign--blue board pour__sign">
         <p>I pour one of these most mornings. Some of them look back at me.</p>
@@ -41,17 +41,17 @@ const FRIENDS = [
 
     <section class="doodle" data-cue="1" data-dive-pink aria-labelledby="doodle-oclock-title">
       <span class="doodle__rays" aria-hidden="true"></span>
-      <h2 class="doodle__title" id="doodle-oclock-title"><GiantWord text="Doodle o’clock" lines={['Doodle', 'o’clock']} rounds={[drawing('strawberry'), drawing('flying-ace'), drawing('orange-hat'), drawing('for-you'), drawing('moon-nap')]} /></h2>
+      <h2 class="doodle__title" id="doodle-oclock-title"><GiantWord lazy text="Doodle o’clock" lines={['Doodle', 'o’clock']} rounds={[drawing('strawberry'), drawing('flying-ace'), drawing('orange-hat'), drawing('for-you'), drawing('moon-nap')]} /></h2>
       {FRIENDS.map(([name, width, height], i) => (
-        <span class={`friend friend--${name}`} style={`--i:${i}`} aria-hidden="true"><img src={`/images/cutouts/snoopy-${name}.webp`} alt="" width={width} height={height} decoding="sync" fetchpriority="low" /></span>
+        <span class={`friend friend--${name}`} style={`--i:${i}`} aria-hidden="true"><img src={`/images/cutouts/snoopy-${name}.webp`} alt="" width={width} height={height} loading="lazy" decoding="async" fetchpriority="low" /></span>
       ))}
-      <div class="doodle__pup" data-dive-pup><img src="/images/cutouts/snoopy-for-you.webp" alt="Tom’s drawing of Snoopy holding out a pink flower." width="732" height="820" decoding="sync" fetchpriority="low" /></div>
+      <div class="doodle__pup" data-dive-pup><img src="/images/cutouts/snoopy-for-you.webp" alt="Tom’s drawing of Snoopy holding out a pink flower." width="732" height="820" loading="lazy" decoding="async" fetchpriority="low" /></div>
       <div class="sign sign--yellow board doodle__sign">
         <p>I try to draw a Snoopy every day. It’s just not every day.</p>
         <p class="board__go"><a class="btn btn--white" href="/art/#sketchbook-heading">See the sketchbook</a></p>
       </div>
     </section>
 
-    <img class="dive__bloom" data-dive-bloom src="/images/cutouts/flower.webp" alt="" width="691" height="835" decoding="sync" fetchpriority="low" />
+    <img class="dive__bloom" data-dive-bloom src="/images/cutouts/flower.webp" alt="" width="691" height="835" loading="lazy" decoding="async" fetchpriority="low" />
   </div>
 </div>

@@ -145,6 +145,8 @@ export interface RoomHandle {
   light(station: Station | null): void;
   /** Give the machine a push. */
   spin(): void;
+  /** Start loading the room's WebGL textures while the doors are still ahead. */
+  warm(): void;
   /** Nobody can see the room (the barn is in the way), so stop drawing it. */
   cover(hidden: boolean): void;
 }
@@ -162,7 +164,7 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
   let ready = false;
   let loading = false;
   let visible = false;
-  let covered = false;
+  let covered = true;
   /** Drops when the machine can't keep up, so the room stays smooth. */
   let quality = 1;
   let slow = 0;
@@ -394,7 +396,7 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
   io = new IntersectionObserver((entries, observer) => {
     if (signal.aborted) return observer.disconnect();
     visible = entries.some((e) => e.isIntersecting);
-    if (visible) { idle(() => void load()); wake(); }
+    if (visible && !covered) { idle(() => void load()); wake(); }
   }, { rootMargin: '900px 0px' });
   io.observe(root);
   ro = new ResizeObserver((_, observer) => {
@@ -444,10 +446,11 @@ export function mountRoom(root: HTMLElement, signal: AbortSignal): RoomHandle {
       once();
     },
     spin() { spinSpeed = 5; },
+    warm() { void load(); },
     cover(hidden) {
       if (covered === hidden) return;
       covered = hidden;
-      if (hidden) once(); else wake();
+      if (hidden) once(); else { void load(); wake(); }
     },
   };
 }

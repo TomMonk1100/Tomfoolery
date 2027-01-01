@@ -79,12 +79,12 @@ const key = (day: Day) => day.m * 40 + day.d;
 
 function chart(file: StarFile): { stars: Star[]; byDay: Map<number, Star[]>; byYear: Map<number, Star[]>; years: number } {
   const years = file.maxYear - file.minYear + 1;
-  const nth = new Map<string, number>();
+  const nth = new Map<number, number>();
   const byDay = new Map<number, Star[]>();
   const byYear = new Map<number, Star[]>();
   const stars = file.points.map(([when, hour, m, d], i): Star => {
     const year = Math.min(years - 1, Math.floor(when));
-    const date = `${year}-${m}-${d}`;
+    const date = (year << 9) | (m << 5) | d;
     const n = nth.get(date) ?? 0;
     nth.set(date, n + 1);
     const a = roll(i, 1), b = roll(i, 2), c = roll(i, 3);

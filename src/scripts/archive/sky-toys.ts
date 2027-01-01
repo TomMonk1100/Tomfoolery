@@ -142,7 +142,9 @@ export function mountSkyToys(root: HTMLElement, sky: TweetSky, openDay: (day: Da
   return {
     ready() {
       strip.hidden = false;
+      strip.removeAttribute('data-pending');
       catcher.hidden = false;
+      catcher.removeAttribute('data-pending');
       // Past the empty first years, to where the talking was.
       strip.scrollLeft = 0;
     },

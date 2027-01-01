@@ -16,6 +16,24 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
 ---
 
 <div class="walk" data-walk>
+  <script is:inline>
+    (function () {
+      try {
+        var theme = document.documentElement.dataset.skyTheme;
+        var light = theme === 'golden' ? 'dusk' : theme === 'night' ? 'night' : 'day';
+        var m = matchMedia('(max-width: 640px)').matches ? '-m.webp' : '.webp';
+        ['/images/places/ranch-' + light + '-sky.webp', '/images/places/ranch-' + light + m, '/images/lab/barn-' + light + m].forEach(function (href) {
+          if (document.head.querySelector('link[rel="preload"][href="' + href + '"]')) return;
+          var link = document.createElement('link');
+          link.rel = 'preload';
+          link.as = 'image';
+          link.fetchPriority = 'high';
+          link.href = href;
+          document.head.appendChild(link);
+        });
+      } catch (e) {}
+    })();
+  </script>
   <div class="walk__stage" data-walk-stage>
     <header class="walk__outside place" data-place="ranch" style={style} data-walk-outside>
       <div class="place__stage">
@@ -152,6 +170,9 @@ const style = placeStyle(PLACES.ranch, TITLE, { y: 0.475, yPhone: 0.49, rise: 0.
     .walk__doors > i:first-child::before { content: ""; position: absolute; inset: 0; background: inherit; scale: -1 1; }
     .walk__doors > i:first-child { background-size: 0 0; }
     .walk__doors > i:first-child::before { background: url("/images/lab/barn-door.webp") 0 0 / 100% 100%; }
+    .walk:not(.is-approaching) .walk__doors > i,
+    .walk:not(.is-approaching) .walk__doors > i::before,
+    .walk:not(.is-approaching) :global(.room__still) { background-image: none !important; }
     :global(:root[data-sky-theme="golden"]) .walk__doors > i { filter: sepia(0.35) saturate(1.5) brightness(0.95) hue-rotate(-12deg); }
     :global(:root[data-sky-theme="night"]) .walk__doors > i { filter: brightness(0.62) sepia(0.35) saturate(1.5); }
   }

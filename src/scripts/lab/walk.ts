@@ -17,6 +17,8 @@ export interface WalkOptions {
   covered(hidden: boolean): void;
   /** Called the first time the doors are open. */
   arrived(): void;
+  /** Called once as the user starts approaching the barn so room textures can warm up. */
+  warm?(): void;
 }
 
 export function mountWalk(root: HTMLElement, options: WalkOptions, signal: AbortSignal): void {
@@ -41,6 +43,18 @@ export function mountWalk(root: HTMLElement, options: WalkOptions, signal: Abort
   let last = 0;
   let hidden: boolean | null = null;
   let arrived = false;
+  let approaching = false;
+  let warmed = false;
+  const markApproaching = () => {
+    if (approaching) return;
+    approaching = true;
+    root.classList.add('is-approaching');
+  };
+  const triggerWarm = () => {
+    if (warmed) return;
+    warmed = true;
+    options.warm?.();
+  };
 
   function measure() {
     W = stage.clientWidth;
@@ -57,6 +71,8 @@ export function mountWalk(root: HTMLElement, options: WalkOptions, signal: Abort
   }
 
   function paint(p: number) {
+    if (p > 0.03) markApproaching();
+    if (p > 0.12) triggerWarm();
     const w = clamp(p / ARRIVE);
     const o = smooth(clamp((p - DOORS[0]) / (DOORS[1] - DOORS[0])));
     const e = w * 0.72 + w * w * 0.28;
@@ -125,6 +141,8 @@ export function mountWalk(root: HTMLElement, options: WalkOptions, signal: Abort
       paint(now);
     } else {
       root.classList.remove('is-walking');
+      markApproaching();
+      triggerWarm();
       for (const el of [...layers, ...leaves, doors, inside, outside]) {
         for (const name of ['transform', 'transform-origin', 'opacity', 'visibility', '--dim', '--open']) el.style.removeProperty(name);
       }
@@ -136,11 +154,15 @@ export function mountWalk(root: HTMLElement, options: WalkOptions, signal: Abort
   /* Tabbing or linking into the room brings you through the doors first. */
   const end = () => root.getBoundingClientRect().top + scrollY + span;
   inside.addEventListener('focusin', () => {
+    markApproaching();
+    triggerWarm();
     if (walking() && goal < 0.97) { scrollTo({ top: end(), behavior: 'instant' }); follow(); }
   }, { signal });
 
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href="#inside"]')) {
     link.addEventListener('click', (e) => {
+      markApproaching();
+      triggerWarm();
       if (!walking() || still.matches) return;
       e.preventDefault();
       stop();

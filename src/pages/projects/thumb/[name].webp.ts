@@ -11,7 +11,7 @@ function copy(image: string, width: number): Promise<Buffer> {
   const key = `${width} ${image}`;
   let webp = made.get(key);
   if (!webp) {
-    webp = sharp(previewPath(image)).resize(width).webp({ quality: 82, smartSubsample: true }).toBuffer();
+    webp = sharp(previewPath(image)).resize(width).webp({ quality: 80, effort: 5, smartSubsample: true }).toBuffer();
     webp.catch(() => {}); // the request that wants it reports the failure
     if (import.meta.env.PROD) made.set(key, webp);
   }
