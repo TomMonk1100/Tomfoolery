@@ -1,0 +1,42 @@
+# Last Light: the log
+
+Newest at the bottom. Three to six lines per package: what was built, what
+changed from the plan and why, what the next agent must know.
+
+## W0. The hidden page and folders
+- `/game/next` is up, marked `noindex` and out of the sitemap.
+- `sim/types.ts` grew past Appendix A: crates and lanterns (`Thing`), what a run
+  hands to a flight (`FlightGear`, `FlightResult`), the rewind track and the Dark's clock.
+  The code is now the truth for types, not the appendix.
+- `sim/run-types.ts` is new: the shape of a run and the exact functions `run.ts` exports,
+  so that the run (W5) and the screens (W6) could be built at the same time.
+
+## W1 and W2. Flying, ship stats, breaking
+- `step()` follows section 4. `systems.ts` lists what runs after moving: flame, abilities, behaviors, foes, the Dark.
+- The lean in Appendix C had the wrong sign. An engine left of center now leans the ship right.
+- The bot lands 96% of random ships in act 1, and in every act with a full tank. On real fuel
+  it is about 76% over all acts, because most random ships carry no tank.
+
+## W3. Flame, Flicker, the Dark
+- The first numbers for the Dark never caught anyone. `k` went from 2.4, 1.9, 1.6 to 1.9, 1.4, 1.15, and
+  hunts, salvages and beacons get extra seconds of par. Gate 1 should judge this first.
+- The bot can light lanterns. It hunts badly after act 1.
+
+## W4. The eight Hush
+- Until W11, a boss stop is a triple-size hunt, so that an act can be finished.
+- Changed in review: a Snuffer never fires at a landed ship, and a Leech never jumps at one.
+- Doubts to settle at Gate 1: mines are easily burned from far off, and a Choir alone is dull.
+
+## W5 and W6. The run and the screens
+- `run.ts` is pure and every screen goes through it. A finished run stays in the save so that the next one gets its Echo.
+- People and bosses already light stars, and stars already unlock parts. The porch that shows it is W14.
+- Saved volumes, quality and shake do nothing yet.
+
+## W13, in part
+- Every part behavior, pair and gift works, and signals were done with W5. Goose and Cheese pay once per pad.
+- The Pad Winch went from 8 to 30 u/s² and slows near the middle. At 8 nobody would have felt it.
+- Left to do: tuning in W15. The Pocket Black Hole looks too strong, the Rivet Gun weak.
+
+## Checked and not checked, before Gate 1
+- A blind bot cleared act 1 in 32 of 60 runs on pilot, with no run getting stuck.
+- Chromium only, phone sizes emulated. No real phone, Safari, Firefox or gamepad. There is no sound.

@@ -1,0 +1,26 @@
+/** Pause, with the settings under it. The same panel opens from the start screen and the chart. */
+import type { Settings } from '../save';
+import { button, h } from './dom';
+
+export function pauseScreen(o: { title: string; settings: Settings; change(next: Settings): void; resume(): void; quit: { label: string; run(): void } | null; home: (() => void) | null }) {
+  const s = o.settings, set = (patch: Partial<Settings>) => o.change({ ...s, ...patch });
+  const slider = (key: 'music' | 'effects', name: string) => h('label', {}, h('span', {}, name),
+    h('input', { type: 'range', min: 0, max: 100, step: 10, value: Math.round(s[key] * 100), 'data-key': `set-${key}`, change: (e) => set({ [key]: Number((e.target as HTMLInputElement).value) / 100 }) }));
+  const flip = (key: string, name: string, value: string, patch: Partial<Settings>) => {
+    const b = button(`set-${key}`, 'll-btn', () => set(patch), h('span', {}, name), h('b', {}, value));
+    return b;
+  };
+  const QUALITY = ['auto', 'low', 'medium', 'high'] as const;
+  return h('section', { class: 'll-menu ll-pause', role: 'dialog', 'aria-label': o.title },
+    h('header', {}, h('h2', {}, o.title)),
+    h('div', { class: 'll-go' },
+      button('resume', 'll-btn ll-main', o.resume, o.title === 'Paused' ? 'Resume' : 'Done'),
+      o.quit ? button('quit', 'll-btn', o.quit.run, o.quit.label) : null,
+      o.home ? button('porch', 'll-btn', o.home, 'Start screen') : null),
+    h('div', { class: 'll-settings', role: 'group', 'aria-label': 'Settings' },
+      slider('music', 'Music'), slider('effects', 'Effects'),
+      flip('quality', 'Quality', s.quality, { quality: QUALITY[(QUALITY.indexOf(s.quality) + 1) % 4] }),
+      flip('shake', 'Shake', s.shake ? 'on' : 'off', { shake: !s.shake }),
+      flip('touch', 'Touch buttons', s.touch, { touch: s.touch === 'corner' ? 'classic' : 'corner' }),
+      flip('slow', 'Slower game', s.slow ? 'on' : 'off', { slow: !s.slow })));
+}
