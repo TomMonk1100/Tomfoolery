@@ -248,7 +248,6 @@ export function mountLattePourToy(root: HTMLElement): () => void {
   let counter: Counter | null = null;
   /** Counts servings, so a late one does not turn up after it was called off. */
   let serving = 0;
-  let closingServed = false;
 
   /* ---- Words and buttons --------------------------------------------------- */
 
@@ -346,10 +345,7 @@ export function mountLattePourToy(root: HTMLElement): () => void {
     loopURL = '';
     counter?.stop();
     counter = null;
-    if (served?.open) {
-      closingServed = true;
-      served.close();
-    }
+    if (served?.open) served.close();
     stage?.classList.remove('is-served');
     pourAudio.stop();
   };

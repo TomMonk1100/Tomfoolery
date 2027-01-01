@@ -15,7 +15,7 @@ class MockAudioContext {
   sampleRate = 44100;
   currentTime = 0;
 
-  createBuffer(channels: number, length: number, sampleRate: number) {
+  createBuffer(_channels: number, length: number, _sampleRate: number) {
     return {
       getChannelData: () => new Float32Array(length),
     };

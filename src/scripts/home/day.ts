@@ -64,8 +64,6 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   let isLive: boolean | null = null;
   /** The controls are taking us to another place. */
   let hop: { from: SceneViewId; to: SceneViewId; since: number; swap: (() => void) | null } | null = null;
-  let needsMeasure = false;
-  let expandedSize: { w: number; h: number } | null = null;
 
   /* ---- Measuring --------------------------------------------------------- */
 
@@ -75,10 +73,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   const rectOf = (skyline: HTMLElement) => rects.get(skyline) ?? { x: 0, y: 0, w: 16, h: 9 };
 
   function measure() {
-    if (expanded() || !scene.clientHeight) {
-      if (expanded()) needsMeasure = true;
-      return;
-    }
+    if (expanded() || !scene.clientHeight) return;
     const dive = day.closest('.dive');
     dive?.classList.add('is-measuring');
     const box = scene.getBoundingClientRect();
