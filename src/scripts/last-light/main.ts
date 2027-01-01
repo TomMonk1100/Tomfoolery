@@ -1,0 +1,1 @@
+export { startLastLight } from './app';

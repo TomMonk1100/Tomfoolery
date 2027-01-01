@@ -21,9 +21,9 @@ const pictures = {
 export default defineConfig({
   site: 'https://tommuncie.com',
   integrations: [
-    // Theo's room is meant to be stumbled on, so it stays off the map.
+    // Theo's room is meant to be stumbled on, and the next Moon Lander isn't finished, so both stay off the map.
     sitemap({
-      filter: (page) => !/\/theo\/?$/.test(page),
+      filter: (page) => !/\/(theo|game\/next)\/?$/.test(page),
       serialize: (item) => ({ ...item, img: pictures[new URL(item.url).pathname]?.map((src) => ({ url: new URL(src, item.url).href })) }),
     }),
   ],

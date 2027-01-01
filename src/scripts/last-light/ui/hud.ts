@@ -1,0 +1,115 @@
+/** The instruments over the flight: as few as will do. */
+import { PART } from '../sim/parts';
+import type { Flight, SimEvent } from '../sim/types';
+import { button, h, s } from './dom';
+import { LOST_LIGHT } from './words';
+
+const LIGHTS = { cadet: 4, pilot: 3, ace: 2 } as const;
+/** The first flight's lines, one at a time and only until done (section 11). */
+const TEACH: [id: string, line: string, when: (f: Flight) => boolean, done: (f: Flight) => boolean][] = [
+  ['lift', 'Hold to lift off.', () => true, (f) => f.ship.landed === null && f.ship.thrusting],
+  ['lean', 'Lean, then push.', () => true, (f) => f.ship.thrusting && Math.abs(f.ship.angle) > 0.12],
+  ['moths', 'They like the flame. Let them have it.', (f) => f.foes.some((q) => q.kind === 'moth' && q.hp > 0 && Math.hypot(q.x - f.ship.x, q.y - f.ship.y) < 220), (f) => f.foes.filter((q) => q.kind === 'moth' && q.hp > 0).length < 2],
+  ['theo', 'Come down gently. Theo is watching.', (f) => f.pads.some((p) => p.kind === 'camp' && !p.done), (f) => !f.pads.some((p) => p.kind === 'camp' && !p.done)],
+  ['gate', "He's in. Now the gold gate.", (f) => f.ship.aboard.length > 0, (f) => f.state === 'won'],
+];
+
+export function createHud(root: HTMLElement, o: { pause(): void; names(id: string): string }) {
+  const lights = h('div', { class: 'll-lights', role: 'img' }), fill = h('i'), fuelText = h('span', { class: 'll-fueltext' });
+  const scrap = h('span'), seats = h('span');
+  const map = h('canvas', { class: 'll-minimap', width: 440, height: 88, 'aria-label': 'Map' });
+  const speed = h('div', { class: 'll-speed' }), ability = h('div', { class: 'll-ability' });
+  const say = h('p', { class: 'll-say', role: 'status' }), teach = h('p', { class: 'll-teach', role: 'status' });
+  const pauseBtn = button('pause', 'll-pause', o.pause, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M6 4h4v16H6zM14 4h4v16h-4z' })));
+  pauseBtn.setAttribute('aria-label', 'Pause');
+  const tl = h('div', { class: 'll-tl' }, lights, h('div', { class: 'll-fuel' }, fill), fuelText), bottom = h('div', { class: 'll-bottom' }, speed, ability);
+  root.replaceChildren(
+    tl,
+    h('div', { class: 'll-tr' }, h('div', {}, scrap, seats), pauseBtn),
+    map, h('div', { class: 'll-lines' }, say, teach), bottom);
+
+  const put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
+  let sayFor = 0, lost = 0, teaching = false;
+  const taught = new Set<string>();
+  const flame = (lit: boolean) => s('svg', { viewBox: '0 0 24 24', class: lit ? 'll-lit' : '', 'aria-hidden': 'true' }, s('path', { d: 'M12 2c2 5 7 8 7 13a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 2 2 3 1-3 1-6 2-9z' }));
+  function message(text: string, seconds = 3) {
+    put(say, text);
+    sayFor = seconds;
+  }
+  function drawMap(f: Flight) {
+    const pen = map.getContext('2d')!, sx = map.width / f.width, sy = map.height / 800;
+    pen.clearRect(0, 0, map.width, map.height);
+    pen.fillStyle = '#5B2BA8';
+    const dark = Math.max(0, f.darkX * sx);
+    pen.fillRect(0, 0, dark, map.height);
+    pen.fillStyle = '#FF2E88';
+    if (dark > 0) for (let y = 0; y < map.height; y += 22) { pen.beginPath(); pen.moveTo(dark, y); pen.lineTo(dark + 12, y + 11); pen.lineTo(dark, y + 22); pen.fill(); }
+    pen.strokeStyle = '#27F5E6';
+    pen.lineWidth = 2;
+    pen.beginPath();
+    f.ground.forEach((p, i) => (i ? pen.lineTo(p.x * sx, p.y * sy) : pen.moveTo(p.x * sx, p.y * sy)));
+    pen.stroke();
+    for (const p of f.pads) {
+      pen.fillStyle = p.kind === 'gate' || p.kind === 'boss' ? '#FF9A1F' : p.done ? '#3A3550' : '#27F5E6';
+      pen.beginPath();
+      if (p.kind === 'camp' || p.kind === 'start') pen.rect(p.x * sx - 7, p.y * sy - 10, 14, 10);
+      else pen.arc(p.x * sx, p.y * sy - 8, 9, 0, 7);
+      pen.fill();
+    }
+    pen.fillStyle = '#F2E3C6';
+    pen.beginPath();
+    pen.arc(f.ship.x * sx, f.ship.y * sy, 8, 0, 7);
+    pen.fill();
+  }
+
+  return {
+    start(first: boolean) { teaching = first; taught.clear(); sayFor = 0; put(say, ''); put(teach, ''); },
+    message,
+    /** On a big screen the speed state sits by the fuel, where the eyes are; on a phone, low down. */
+    place(wide: boolean) {
+      root.classList.toggle('ll-wide', wide);
+      const home = wide ? tl : bottom;
+      if (speed.parentElement !== home) home.append(speed, ability);
+    },
+    on(e: SimEvent, f: Flight) {
+      if (e.type === 'say') message(e.text);
+      else if (e.type === 'crash' && f.rewind <= 0) message(e.why, 3.5); // during a rewind the picture says why
+      else if (e.type === 'pip-lost') message(LOST_LIGHT[lost++ % LOST_LIGHT.length], 3.5);
+      else if (e.type === 'land') message(`${e.grade} landing`, 1.6);
+      else if (e.type === 'hard-landing') message(`Hard landing. ${PART[f.build.parts[e.part]?.part]?.name ?? 'A part'} broke.`);
+      else if (e.type === 'part-broken') message(`${PART[f.build.parts[e.part]?.part]?.name ?? 'A part'} broke.`);
+      else if (e.type === 'board') message(`${o.names(e.crew)} is aboard.`, 2.2);
+      else if (e.type === 'gate-open') message('The Gate is open.');
+      else if (e.type === 'dark-near') message('The Dark is close.');
+    },
+    update(f: Flight, dt: number) {
+      const ship = f.ship, total = Math.max(LIGHTS[f.spec.difficulty], ship.pips);
+      if (lights.dataset.v !== `${ship.pips}/${total}`) {
+        lights.dataset.v = `${ship.pips}/${total}`;
+        lights.setAttribute('aria-label', `${ship.pips} lights left`);
+        lights.replaceChildren(...Array.from({ length: total }, (_, i) => flame(i < ship.pips)));
+      }
+      const empty = ship.fuel <= 0;
+      fill.style.width = `${Math.max(0, Math.min(1, ship.fuel / (f.stats.maxFuel || 1))) * 100}%`;
+      fill.parentElement!.classList.toggle('ll-low', ship.fuel < f.stats.maxFuel * 0.2);
+      put(fuelText, empty ? `Ember ${Math.ceil(ship.ember)}` : `Fuel ${Math.ceil(ship.fuel)}`);
+      fuelText.classList.toggle('ll-bad', empty);
+      put(scrap, `Scrap ${f.scrap}`);
+      put(seats, `Seats ${ship.aboard.length}/${f.stats.seats}`);
+      const fast = Math.hypot(ship.vx, ship.vy) >= f.stats.speedTol; // the numbers are beside the ship
+      put(speed, ship.landed !== null ? '■ Landed' : fast ? '▲ Too fast to land' : '● Safe speed');
+      speed.className = `ll-speed${ship.landed !== null ? '' : fast ? ' ll-bad' : ' ll-safe'}`;
+      const active = f.build.parts.find((p) => PART[p.part].class === 'active' && !p.broken);
+      put(ability, `◆ ${active ? PART[active.part].name : 'Flicker'} ${ship.charge > 0 ? 'ready' : 'spent'}`);
+      ability.classList.toggle('ll-spent', ship.charge <= 0);
+      if (sayFor > 0 && (sayFor -= dt) <= 0) put(say, '');
+      let line = f.need && !f.gateOpen ? f.need : '';
+      if (teaching) {
+        for (const [id, , when, done] of TEACH) if (!taught.has(id) && when(f) && done(f)) taught.add(id);
+        line = TEACH.find(([id, , when]) => !taught.has(id) && when(f))?.[1] ?? line;
+      }
+      put(teach, line);
+      drawMap(f);
+    },
+  };
+}

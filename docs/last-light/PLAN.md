@@ -6,7 +6,8 @@ the sections that package lists.
 
 ![The look to aim at](lookdev/target-flight.webp)
 
-**Status: nothing is built yet.** Keep the table in section 13 up to date.
+**Status: playable in plain shapes at `/game/next/`, waiting at Gate 1.** Keep the table in
+section 13 up to date. Where the code and the appendices differ, the code is right.
 
 | Section | | Section | |
 | --- | --- | --- | --- |
@@ -235,9 +236,9 @@ safe for 1 s. Parts are mended at the Gate for 10 scrap each, or free at a Forge
 Each flight has a clock you can see: a wall of ink with eyes in it, sweeping in
 from the left.
 
-- `par = 16 * (camps + 1) + 5 * camps` seconds.
+- `par = 16 * (camps + 1) + 5 * camps` seconds, plus 25 for a hunt and 15 for a salvage or a beacon.
 - It waits 20 s (a Grandfather Clock adds 10, or 20 hot), then moves at a steady
-  speed that reaches the Gate at `par * k`: k is 2.4 cadet, 1.9 pilot, 1.6 ace.
+  speed that reaches the Gate at `par * k`: k is 1.9 cadet, 1.4 pilot, 1.15 ace.
 - Inside it: fuel drains 12 per second, and every 4 s costs a light.
 - The sound and the sky warn you when it is within 250 u. The minimap always shows it.
 
@@ -769,14 +770,14 @@ Three.js included (the prototype is 147 KB). No new objects made in `step()` or
 
 | # | Package | Needs | Model | State |
 | --- | --- | --- | --- | --- |
-| W0 | The hidden page and folders | | S | todo |
-| W1 | Flying, in plain shapes | W0 | M | todo |
-| W2 | Ship stats and breaking | W1 | S | todo |
-| W3 | Flame, Flicker, the Dark | W2 | M | todo |
+| W0 | The hidden page and folders | | S | done |
+| W1 | Flying, in plain shapes | W0 | M | done |
+| W2 | Ship stats and breaking | W1 | S | done |
+| W3 | Flame, Flicker, the Dark | W2 | M | done |
 | **Gate 1** | **Tom plays it ugly. Is it fun?** | W3, W5, W6 | | |
-| W4 | The eight Hush | W3 | M | todo |
-| W5 | The run: map, rewards, saving | W2 | M | todo |
-| W6 | Shipyard, and the plain screens | W2, W5 | M | todo |
+| W4 | The eight Hush | W3 | M | done |
+| W5 | The run: map, rewards, saving | W2 | M | done |
+| W6 | Shipyard, and the plain screens | W2, W5 | M | done |
 | W7 | The stage: kit, look, camera | W1 | L | todo |
 | W8 | All 42 parts, built | W7 | L | todo |
 | W9 | Three worlds | W7 | L | todo |
@@ -784,7 +785,7 @@ Three.js included (the prototype is 147 KB). No new objects made in `step()` or
 | **Gate 2** | **One act, finished, on Tom's phone** | W4, W6, W8, W9, W10 | | |
 | W11 | The three bosses | W4, W9 | L | todo |
 | W12 | Sound | W3 | M | todo |
-| W13 | The rest of the part behaviors, pairs, signals | W4, W5 | M | todo |
+| W13 | The rest of the part behaviors, pairs, signals | W4, W5 | M | part |
 | W14 | Porch, stars, story | W6, W8 | M | todo |
 | W15 | Bots and balance | W11, W13 | M | todo |
 | W16 | Phones, speed, access | W14 | M | todo |
@@ -1078,7 +1079,7 @@ The `text` and `hotText` are what players read. Numbers inside behaviors that th
 words leave open: arc 6 damage every 1.2 s within 120 u. Rivet 18 damage every 1.5 s at
 260 u/s. Bees orbit at 34 u, 4 damage per touch, each blocks one shot every 6 s. Tesla
 10 damage every 2 s, jumps twice within 90 u. Bell 25 damage within 130 u. Sextant shows
-2.5 s. Winch pulls at 8 u/s² within 100 u. Magnet reaches 160 u (others 50). Skate accepts
+2.5 s. Winch pulls at 30 u/s² within 100 u. Magnet reaches 160 u (others 50). Skate accepts
 twice the speed when the angle is under half of `angleTol`. Gecko accepts slopes up to 0.35 rad and digs 20 scrap. Hook
 reaches 240 u at 90 u/s. Side Door arrives 120 u above the pad, at rest. A 4-high noodle
 pile makes ground count as a pad for softness, never as the Gate. Lodestone bends
