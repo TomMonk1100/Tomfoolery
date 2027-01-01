@@ -16,6 +16,7 @@ Read only the row that matches the task.
 | How anything looks, or any words on the site | `DESIGN.md` |
 | The homepage drive or the Sky Window | `docs/sky-window.md` |
 | Moon Lander (`/game`) | `docs/moon-lander.md` |
+| The new Moon Lander, Last Light (`/game/next`) | `docs/last-light/PLAN.md`, section 1 first. One work package at a time |
 | Anything in `/projects` | `docs/pips-laboratory.md` |
 | Theo's room (`/theo`, hidden), his little language model or its training | `docs/theo.md` |
 | Tom's Bench (`/bench`) | The `/bench` rule in `DESIGN.md`; name subjects from `SUBJECT-NAMES.md` in the private `toms-bench` repo |
