@@ -35,16 +35,18 @@ function scheduleFollower(target: Follower) {
  * scrolls. The things in `moving` are promoted only while it does.
  */
 export function follow(el: HTMLElement, draw: (box: DOMRect, view: number) => void, signal: AbortSignal, moving: HTMLElement[] = []): void {
-  if (still()) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  if (reduce.matches) return;
   let near = false;
   let idle = 0;
   const target: Follower = { el, draw };
-  const ask = () => { if (near && !signal.aborted) scheduleFollower(target); };
+  const clearWillChange = () => { idle = 0; for (const part of moving) part.style.willChange = ''; };
+  const ask = () => { if (near && !reduce.matches && !signal.aborted) scheduleFollower(target); };
   const scroll = () => {
-    if (!near) return;
+    if (!near || reduce.matches) return;
     if (!idle) for (const part of moving) part.style.willChange = 'transform';
     clearTimeout(idle);
-    idle = window.setTimeout(() => { idle = 0; for (const part of moving) part.style.willChange = ''; }, 200);
+    idle = window.setTimeout(clearWillChange, 200);
     ask();
   };
   const seen = new IntersectionObserver((entries) => {
@@ -57,11 +59,18 @@ export function follow(el: HTMLElement, draw: (box: DOMRect, view: number) => vo
   seen.observe(el);
   addEventListener('scroll', scroll, { passive: true, signal });
   addEventListener('resize', ask, { signal });
+  reduce.addEventListener('change', () => {
+    if (!reduce.matches) return;
+    pending.delete(target);
+    clearTimeout(idle);
+    clearWillChange();
+  }, { signal });
   signal.addEventListener('abort', () => {
     seen.disconnect();
     pending.delete(target);
     if (!pending.size && sharedFrame) { cancelAnimationFrame(sharedFrame); sharedFrame = 0; }
     clearTimeout(idle);
+    clearWillChange();
   });
 }
 

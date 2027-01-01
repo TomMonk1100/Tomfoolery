@@ -11,12 +11,20 @@ import { getSavedSkyMode, type SkyMode } from '../atmosphere';
 import { BRECKENRIDGE_LAT, BRECKENRIDGE_LON, formatLocalTime } from '../sky/observer';
 import { sunPosition } from '../sky/astro';
 import { skyNow } from '../sky/visitor-clock';
-import type { DayPose, Director } from '../sunroom/sky/engine-v2';
+import type { DayPose, Director, SkyWindowEngine } from '../sunroom/sky/engine-v2';
 import type { SceneViewId } from '../sunroom/sky/landmarks';
 import { clamp01, smoothstep, wrap180, wrap360 } from '../sunroom/sky/types';
-import { initAllSkyWindows, skyEngineOf } from '../sunroom/sky/ui-controller';
 import { WINDOW_CENTERS, paintingFrame, type Painting } from '../sunroom/sky/windows';
 import { nextSun } from './hours';
+
+type SkyUiModule = typeof import('../sunroom/sky/ui-controller');
+let loadedUi: SkyUiModule | null = null;
+let uiLoadPromise: Promise<SkyUiModule> | null = null;
+function loadSkyUi(): Promise<SkyUiModule> {
+  return (uiLoadPromise ??= import('../sunroom/sky/ui-controller')
+    .then((mod) => (loadedUi = mod))
+    .catch((err) => { uiLoadPromise = null; throw err; }));
+}
 
 type Rect = Pick<Painting, 'x' | 'y' | 'w' | 'h'>;
 
@@ -41,7 +49,7 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
   // The live window is the heaviest thing on the page, so the painted stills
   // stand in until the page has loaded and gone quiet, or someone reaches for it.
   const root = find('[data-sky-v2-root]');
-  let engine = skyEngineOf(root);
+  let engine: SkyWindowEngine | undefined = loadedUi?.skyEngineOf(root);
   const expanded = () => document.documentElement.classList.contains('is-sky-expanded');
 
   let height = 1;
@@ -316,15 +324,26 @@ export function mountDay(day: HTMLElement, signal: AbortSignal): void {
     if (mode !== lastMode) { lastMode = mode; preview(mode); }
   }, { signal });
 
+  let starting = false;
   function start() {
-    if (engine || signal.aborted) return;
-    initAllSkyWindows();
-    engine = skyEngineOf(root);
-    if (!engine) return;
-    if (lastMode !== 'live') preview(lastMode);
-    engine.setDirector(director, DPR);
-    rest();
-    keepGoing();
+    if (engine || starting || signal.aborted) return;
+    starting = true;
+    const mount = (ui: SkyUiModule) => {
+      starting = false;
+      if (engine || signal.aborted) return;
+      ui.initAllSkyWindows();
+      engine = ui.skyEngineOf(root);
+      if (!engine) return;
+      if (lastMode !== 'live') preview(lastMode);
+      engine.setDirector(director, DPR);
+      rest();
+      keepGoing();
+    };
+    if (loadedUi) {
+      mount(loadedUi);
+      return;
+    }
+    loadSkyUi().then(mount, () => { starting = false; });
   }
 
   const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(start, { timeout: 1500 }) : setTimeout(start, 200));

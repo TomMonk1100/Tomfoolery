@@ -80,10 +80,11 @@
   .night .place__edge { display: none; }
 
   /* Two depths of stars, and the streaks they turn into on the way up. */
-  .night__stars { --fly: calc(clamp(0, (var(--p, 0) - 0.45) / 0.38, 1)); --rush: calc(4 * var(--fly) * (1 - var(--fly))); position: absolute; inset: 0; display: block; }
-  .night__stars i { position: absolute; inset: 0; background: radial-gradient(circle at 12% 18%, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 67% 9%, #CFE0FF 0 1.6px, transparent 2.2px), radial-gradient(circle at 38% 47%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 88% 58%, #FFE9C0 0 1.4px, transparent 2px), radial-gradient(circle at 23% 81%, #fff 0 1.5px, transparent 2.1px), radial-gradient(circle at 59% 74%, #CFE0FF 0 1px, transparent 1.6px); background-size: 340px 340px; background-position: 0 calc(var(--fly) * 160svh); }
-  .night__stars i + i { background-size: 560px 560px; background-position: 90px calc(var(--fly) * 420svh); }
-  .night__stars i + i + i { background: linear-gradient(transparent 62%, rgba(190, 210, 255, 0.9) 96%, transparent) 7% 0 / 2px 340px, linear-gradient(transparent 70%, rgba(255, 235, 190, 0.85) 97%, transparent) 63% 120px / 2px 460px, linear-gradient(transparent 55%, #fff 96%, transparent) 34% 260px / 2px 280px, linear-gradient(transparent 66%, rgba(190, 210, 255, 0.85) 97%, transparent) 88% 40px / 3px 420px; background-repeat: repeat-y; background-position: 7% calc(var(--fly) * 900svh), 63% calc(var(--fly) * 1200svh + 120px), 34% calc(var(--fly) * 1050svh + 260px), 88% calc(var(--fly) * 1350svh + 40px); opacity: calc(var(--rush) * 0.9); }
+  .night__stars { --fly: calc(clamp(0, (var(--p, 0) - 0.45) / 0.38, 1)); --rush: calc(4 * var(--fly) * (1 - var(--fly))); position: absolute; inset: 0; display: block; overflow: clip; }
+  .night__stars i { position: absolute; top: -160svh; right: 0; bottom: 0; left: 0; background: radial-gradient(circle at 12% 18%, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 67% 9%, #CFE0FF 0 1.6px, transparent 2.2px), radial-gradient(circle at 38% 47%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 88% 58%, #FFE9C0 0 1.4px, transparent 2px), radial-gradient(circle at 23% 81%, #fff 0 1.5px, transparent 2.1px), radial-gradient(circle at 59% 74%, #CFE0FF 0 1px, transparent 1.6px); background-size: 340px 340px; translate: 0 calc(var(--fly) * 160svh); }
+  .night__stage[data-at="sky"] .night__stars i { will-change: transform; }
+  .night__stars i + i { top: -240svh; background-size: 560px 560px; background-position: 90px 0; translate: 0 calc(var(--fly) * 240svh); }
+  .night__stars i + i + i { top: -260svh; background: linear-gradient(transparent 62%, rgba(190, 210, 255, 0.9) 96%, transparent) 7% 0 / 2px 340px, linear-gradient(transparent 70%, rgba(255, 235, 190, 0.85) 97%, transparent) 63% 120px / 2px 460px, linear-gradient(transparent 55%, #fff 96%, transparent) 34% 260px / 2px 280px, linear-gradient(transparent 66%, rgba(190, 210, 255, 0.85) 97%, transparent) 88% 40px / 3px 420px; background-repeat: repeat-y; translate: 0 calc(var(--fly) * 260svh); opacity: calc(var(--rush) * 0.9); }
   .night__earth { position: absolute; top: 0; left: 0; display: block; width: 480px; height: 480px; max-width: none; border-radius: 50%; box-shadow: 0 0 60px 6px rgba(90, 170, 255, 0.55); visibility: hidden; will-change: transform; }
 
   /* The ranch comes in with its name already up, and drops away under the ship. */
@@ -99,6 +100,7 @@
   .night__stage:not([data-at="ranch"]) .night__ranch { pointer-events: none; }
   .night__stage[data-at="moon"] .night__ranch { visibility: hidden; }
   .night__stage:not([data-at="ranch"]) .night__flies { opacity: 0; }
+  .night__stage:is([data-at="sky"], [data-at="moon"]) :is(.flown img, .night__sparks i, .night__flies i) { animation-play-state: paused; }
 
   /* The loft window glows a little warmer while they come out. */
   .night__glow { z-index: 4; display: block; pointer-events: none; }

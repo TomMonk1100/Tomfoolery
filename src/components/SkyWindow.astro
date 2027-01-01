@@ -217,10 +217,11 @@ const isStandalone = variant === 'standalone';
 </div>
 
 <script>
-  import { initAllSkyWindows } from '../scripts/sunroom/sky/ui-controller';
-
   // The homepage mounts its own window once the page has settled (scripts/home/day.ts).
-  const init = () => { if (document.querySelector('[data-sky-variant="standalone"]')) initAllSkyWindows(); };
+  const init = () => {
+    if (!document.querySelector('[data-sky-variant="standalone"]')) return;
+    import('../scripts/sunroom/sky/ui-controller').then(({ initAllSkyWindows }) => initAllSkyWindows());
+  };
   document.addEventListener('astro:page-load', init);
   if (document.readyState !== 'loading') init();
 </script>

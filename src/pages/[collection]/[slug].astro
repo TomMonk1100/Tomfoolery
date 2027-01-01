@@ -230,8 +230,8 @@ const heading = `--peak:${section.peak};--sit:${section.sit};--from:${section.le
           </div>
         )}
 
-        {latte && <span class="mug-rail" aria-hidden="true"><span class="thing thing--mug" data-cup><img src={latte.disc} alt="" width="480" height="480" loading="lazy" /></span></span>}
-        {card && <span class="thing thing--sleeve" aria-hidden="true"><img src={`/images/cutouts/card-${card}.webp`} alt="" loading="lazy" /></span>}
+        {latte && <span class="mug-rail" aria-hidden="true"><span class="thing thing--mug" data-cup><img src={latte.disc} alt="" width="480" height="480" loading="lazy" decoding="async" /></span></span>}
+        {card && <span class="thing thing--sleeve" aria-hidden="true"><img src={`/images/cutouts/card-${card}.webp`} alt="" loading="lazy" decoding="async" /></span>}
       </div>
       <span class="place__edge" aria-hidden="true"></span>
     </div>

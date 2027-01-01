@@ -6,10 +6,14 @@
 export function tilt(el: HTMLElement, degrees = 14): () => void {
   const controller = new AbortController();
   const { signal } = controller;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const parent = el.parentElement ?? el;
+  let box: DOMRect | null = null;
 
+  const measure = () => { box = parent.getBoundingClientRect(); };
   const lean = (event: PointerEvent) => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const box = (el.parentElement ?? el).getBoundingClientRect();
+    if (reduced.matches) return;
+    box ??= parent.getBoundingClientRect();
     const x = Math.min(1, Math.max(0, (event.clientX - box.left) / Math.max(1, box.width)));
     const y = Math.min(1, Math.max(0, (event.clientY - box.top) / Math.max(1, box.height)));
     const ax = 0.5 - y;
@@ -20,13 +24,15 @@ export function tilt(el: HTMLElement, degrees = 14): () => void {
     el.classList.add('is-lit');
   };
   const rest = () => {
+    box = null;
     el.style.rotate = '';
     el.style.removeProperty('--mx');
     el.style.removeProperty('--my');
     el.classList.remove('is-lit');
   };
 
-  el.addEventListener('pointerdown', lean, { signal });
+  el.addEventListener('pointerenter', measure, { signal });
+  el.addEventListener('pointerdown', (event) => { measure(); lean(event); }, { signal });
   el.addEventListener('pointermove', lean, { signal });
   el.addEventListener('pointerleave', rest, { signal });
   el.addEventListener('pointercancel', rest, { signal });

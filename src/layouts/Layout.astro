@@ -407,10 +407,15 @@ const currentRoad = ROADS.find(({ href }) => isCurrent(href));
           if (menu && next instanceof Node && !menu.contains(next)) closeSiteIndex(true, true);
         });
         // A turned phone or a widened window can take the button away: don't leave the page locked behind it.
+        let resizeRaf = 0;
         window.addEventListener('resize', () => {
-          const button = document.querySelector('details.site-index[open] > summary');
-          if (button && !button.getClientRects().length) closeSiteIndex(false, true);
-        });
+          if (resizeRaf) return;
+          resizeRaf = requestAnimationFrame(() => {
+            resizeRaf = 0;
+            const button = document.querySelector('details.site-index[open] > summary');
+            if (button && !button.getClientRects().length) closeSiteIndex(false, true);
+          });
+        }, { passive: true });
         document.addEventListener('astro:before-preparation', () => closeSiteIndex());
       }
 
