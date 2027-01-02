@@ -1,13 +1,13 @@
 /**
- * Main game loop, 1–4 player input controller, online WebRTC star-topology bridge,
- * Master Seat Bar + Active Relics HUD, audio/FX dispatch, and Astro ClientRouter
- * mount/teardown for Roast & Bounce.
+ * Main game loop, 1–4 player input controller, clean WebSocket relay bridge,
+ * animal unlock progression, Master Seat Bar HUD, audio/FX dispatch, and
+ * Astro ClientRouter mount/teardown for Jungle Bounce.
  */
 import { createSynth } from './audio/synth';
 import { MASTERS } from './data/masters';
 import { RELICS } from './data/relics';
-import { PeggleRoom, type LobbySeatInfo, type NetMessage } from './net/room';
-import { loadSave, persistSave, unlockTrophy } from './save';
+import { PeggleRoom, type LobbySeatInfo, type ServerMessage } from './net/room';
+import { loadSave, persistSave, syncAnimalUnlocks, unlockTrophy } from './save';
 import { chooseAiAngle } from './sim/ai';
 import { generateBoard } from './sim/generator';
 import {
@@ -18,7 +18,7 @@ import {
   getFeverMultiplier,
   stepBoard,
 } from './sim/physics';
-import { createRng, hashSeed, randomRoomCode, seedFromCode } from './sim/rng';
+import { createRng, hashSeed, seedFromCode } from './sim/rng';
 import {
   advanceAfterStageResult,
   buyShopItem,
@@ -73,7 +73,7 @@ import {
   stepVisualEffects,
 } from './view/renderer';
 
-const DEFAULT_MASTERS: MasterId[] = ['snoopy', 'theo', 'scout', 'barista'];
+const DEFAULT_ANIMALS: MasterId[] = ['monkey', 'toucan', 'tortoise', 'monkey'];
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -82,9 +82,11 @@ function clamp(v: number, lo: number, hi: number): number {
 function makeDefaultRoster(): LobbySeatInfo[] {
   return [0, 1, 2, 3].map((i) => ({
     slot: i as PlayerIndex,
-    occupied: i === 0,
+    occupied: false,
+    connected: false,
     isAi: false,
-    master: DEFAULT_MASTERS[i],
+    master: DEFAULT_ANIMALS[i] ?? 'monkey',
+    name: `Player ${i + 1}`,
     pingMs: null,
   }));
 }
@@ -118,11 +120,12 @@ export function startPeggle(root: HTMLElement): () => void {
 
   let run: RunState | null = null;
   let board: BoardState | null = null;
+  let newlyUnlocked: MasterId[] = [];
   let screenMode: 'title' | 'setup' | 'lobby' | 'playing' | 'map' | 'draft' | 'shop' | 'stage-result' | 'match-result' | 'run-over' = 'title';
   let setupMode: GameMode = 'roguelike';
   let setupPlayerCount: PlayerCount = 2;
   let setupSeats: SeatKind[] = ['human', 'human', 'human', 'human'];
-  let setupMasters: MasterId[] = [...DEFAULT_MASTERS];
+  let setupMasters: MasterId[] = [...DEFAULT_ANIMALS];
   let setupRhythm: ShotRhythm = 'sync';
   let setupSeedText = '';
   let fastForward = false;
@@ -147,27 +150,25 @@ export function startPeggle(root: HTMLElement): () => void {
   let lastSeatsKey = '';
   let lastRelicsKey = '';
 
-  // Online WebRTC star-topology room
+  // Clean WebSocket online relay room
   let room: PeggleRoom | null = null;
   let lastAimSend = 0;
   let lobbyState: OnlineLobbyState = {
-    roomCode: randomRoomCode(),
+    roomCode: '',
     isHost: true,
     assignedSlot: 0,
+    hostSlot: 0,
     status: 'idle',
-    detail: 'Host a room or enter a friend’s code.',
+    detail: 'Create a room or enter a friend’s 4-letter code.',
     mode: 'online-duel',
     rhythm: 'sync',
-    localMaster: 'snoopy',
+    localMaster: 'monkey',
     roster: makeDefaultRoster(),
     pingMs: null,
-    manualOffer: '',
-    manualAnswer: '',
-    manualOpen: false,
     inviteCopied: false,
+    inRoom: false,
   };
 
-  // HiDPI canvas sizing (logical 800×620)
   function resizeCanvas(): void {
     if (!canvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -246,16 +247,15 @@ export function startPeggle(root: HTMLElement): () => void {
       const plate = document.createElement('div');
       plate.className = 'pg-seat-plate';
       plate.dataset.seat = String(c.owner);
-      plate.title = `Player ${c.owner + 1} - ${m.name}`;
+      plate.title = `Player ${c.owner + 1} - ${m.name} (${m.ballName})`;
       plate.style.setProperty('--pg-seat-color', PLAYER_COLORS[c.owner]);
 
       const img = document.createElement('img');
       img.className = 'pg-seat-avatar';
       img.src = m.portrait;
       img.alt = m.name;
-      img.width = 34;
-      img.height = 34;
-      img.dataset.role = 'avatar';
+      img.width = 36;
+      img.height = 36;
 
       const info = document.createElement('div');
       info.className = 'pg-seat-info';
@@ -375,19 +375,14 @@ export function startPeggle(root: HTMLElement): () => void {
         if (ballsEl) ballsEl.textContent = `${c.ballsLeft}●`;
         const readyEl = plate.querySelector<HTMLElement>('[data-role="ready"]');
         if (readyEl) {
-          readyEl.textContent = board.isMultiplayer && board.shotRhythm === 'sync' && board.phase === 'aiming'
-            ? c.locked
-              ? '✓'
-              : c.hurryTimer > 0
-                ? `${Math.ceil(c.hurryTimer)}`
-                : ''
-            : '';
-        }
-        const avatar = plate.querySelector<HTMLImageElement>('[data-role="avatar"]');
-        const m = MASTERS[c.masterId];
-        if (avatar && m.moodSprites) {
-          const wanted = m.moodSprites[c.mood] ?? m.portrait;
-          if (!avatar.src.endsWith(wanted)) avatar.src = wanted;
+          readyEl.textContent =
+            board.isMultiplayer && board.shotRhythm === 'sync' && board.phase === 'aiming'
+              ? c.locked
+                ? '✓'
+                : c.hurryTimer > 0
+                  ? `${Math.ceil(c.hurryTimer)}`
+                  : ''
+              : '';
         }
       }
     }
@@ -404,14 +399,120 @@ export function startPeggle(root: HTMLElement): () => void {
         const readyCount = board.cannons.filter((c) => c.locked || c.ballsLeft <= 0).length;
         setStatus(`Sync lock: ${readyCount}/${board.playerCount} ready`);
       } else if (board.isMultiplayer) {
-        setStatus('Free fire: shoot whenever loaded!');
+        setStatus('Free fire: launch whenever loaded!');
       } else {
-        setStatus('Aim and fire');
+        setStatus('Aim and launch');
       }
     } else if (board.phase === 'fever') {
-      setStatus(board.feverUltra ? 'Ultra Extreme Fever!' : 'Extreme Fever!');
+      setStatus(board.feverUltra ? 'Ultra Jungle Fever!' : 'Jungle Fever!');
     } else {
       setStatus(fastForward || rightClickFast ? 'Fast forward' : 'In flight');
+    }
+  }
+
+  function ensureRoom(): PeggleRoom {
+    if (room) return room;
+    room = new PeggleRoom({
+      onStatus: (status, detail) => {
+        lobbyState.status = status;
+        if (detail) lobbyState.detail = detail;
+        if (screenMode === 'lobby') renderCurrentScreen();
+      },
+      onRoster: (roster, assignedSlot, hostSlot, code) => {
+        lobbyState.roster = roster;
+        lobbyState.assignedSlot = assignedSlot;
+        lobbyState.hostSlot = hostSlot;
+        lobbyState.isHost = assignedSlot === hostSlot;
+        lobbyState.roomCode = code;
+        lobbyState.inRoom = Boolean(code);
+        if (screenMode === 'lobby') renderCurrentScreen();
+      },
+      onPing: (ms) => {
+        lobbyState.pingMs = ms;
+        if (screenMode === 'lobby') renderCurrentScreen();
+      },
+      onMessage: (msg) => handleServerMessage(msg),
+    });
+    return room;
+  }
+
+  function handleServerMessage(msg: ServerMessage): void {
+    if (msg.type === 'joined') {
+      lobbyState.roomCode = msg.code;
+      lobbyState.assignedSlot = msg.slot;
+      lobbyState.hostSlot = msg.hostSlot;
+      lobbyState.isHost = msg.slot === msg.hostSlot;
+      lobbyState.mode = msg.mode;
+      lobbyState.rhythm = msg.rhythm;
+      lobbyState.inRoom = true;
+      lobbyState.roster = msg.roster;
+      if (screenMode === 'lobby') renderCurrentScreen();
+      return;
+    }
+
+    if (msg.type === 'roster') {
+      lobbyState.mode = msg.mode;
+      lobbyState.rhythm = msg.rhythm;
+      if (screenMode === 'lobby') renderCurrentScreen();
+      return;
+    }
+
+    if (msg.type === 'match-start') {
+      synth.unlock();
+      startNewRun(msg.runSeed, msg.mode, msg.masters, msg.rhythm, msg.playerCount, msg.seats);
+      return;
+    }
+
+    if (!board || !run) return;
+
+    if (msg.type === 'aim') {
+      const c = board.cannons[msg.owner];
+      if (c && !c.locked) c.angle = msg.angle;
+    } else if (msg.type === 'lock') {
+      const c = board.cannons[msg.owner];
+      if (c) {
+        c.locked = msg.locked;
+        c.lockedAngle = msg.angle;
+        c.angle = msg.angle;
+        if (msg.locked) {
+          for (const other of board.cannons) {
+            if (other.owner !== msg.owner && !other.locked && other.ballsLeft > 0 && other.hurryTimer <= 0) {
+              other.hurryTimer = HURRY_DURATION;
+            }
+          }
+        }
+      }
+    } else if (msg.type === 'fire') {
+      board.rngSeed = msg.volleySeed;
+      fireVolley(board, msg.angles);
+      save.totalShots += 1;
+    } else if (msg.type === 'free-fire') {
+      board.rngSeed = msg.shotSeed;
+      fireSingleBall(board, msg.owner, msg.angle);
+    } else if (msg.type === 'act') {
+      if (msg.owner >= 0 && msg.owner < MAX_PLAYERS) {
+        touchFlip[msg.owner] = msg.flip;
+        remotePhase[msg.owner] = msg.phase;
+      }
+    } else if (msg.type === 'sync') {
+      if (boardChecksum(board) !== msg.checksum) {
+        msg.scores.forEach((sc, i) => {
+          if (board?.cannons[i]) board.cannons[i].score = sc;
+        });
+      }
+    } else if (msg.type === 'pick') {
+      if (msg.kind === 'map' && typeof msg.index === 'number') {
+        const opt = run.mapChoices[msg.index];
+        if (opt) pickMapBoard(opt, false);
+      } else if (msg.kind === 'relic') {
+        handleDraftPick(msg.owner, msg.id as RelicId, false);
+      } else if (msg.kind === 'shop-done') {
+        run = leaveShopToMap(run);
+        screenMode = run.phase;
+        renderCurrentScreen();
+      }
+    } else if (msg.type === 'rematch') {
+      startNewRun(msg.runSeed, run.mode, run.masters, run.shotRhythm, run.playerCount, run.seats);
     }
   }
 
@@ -424,9 +525,9 @@ export function startPeggle(root: HTMLElement): () => void {
     }
     showOverlay(true);
     if (seedBadge) seedBadge.hidden = true;
-    if (screenMode === 'title') setStatus('Pick a table to start.');
-    else if (screenMode === 'setup') setStatus('Choose Masters and players.');
-    else if (screenMode === 'lobby') setStatus('Online room ready.');
+    if (screenMode === 'title') setStatus('Enter the jungle to start.');
+    else if (screenMode === 'setup') setStatus('Choose your animals and party size.');
+    else if (screenMode === 'lobby') setStatus('Online room lobby.');
 
     if (screenMode === 'title') {
       renderTitleScreen(overlayBody, save, {
@@ -455,6 +556,7 @@ export function startPeggle(root: HTMLElement): () => void {
     } else if (screenMode === 'setup') {
       renderSetupScreen(
         overlayBody,
+        save,
         setupMode,
         setupPlayerCount,
         setupSeats,
@@ -497,41 +599,42 @@ export function startPeggle(root: HTMLElement): () => void {
               ? seedFromCode(setupSeedText)
               : (Date.now() ^ Math.floor(Math.random() * 0xffffff)) >>> 0;
             const count: PlayerCount = setupMode === 'roguelike' ? 1 : setupPlayerCount;
-            const masters = setupMasters.slice(0, count);
-            const seats = setupSeats.slice(0, count);
-            startNewRun(seed, setupMode, masters, setupRhythm, count, seats);
+            startNewRun(seed, setupMode, setupMasters.slice(0, count), setupRhythm, count, setupSeats.slice(0, count));
           },
         },
       );
     } else if (screenMode === 'lobby') {
-      renderLobbyScreen(overlayBody, lobbyState, {
+      renderLobbyScreen(overlayBody, save, lobbyState, {
         onBack: () => {
           room?.destroy();
           room = null;
-          lobbyState.status = 'idle';
-          lobbyState.assignedSlot = 0;
-          lobbyState.roster = makeDefaultRoster();
-          lobbyState.detail = 'Host a room or enter a friend’s code.';
+          lobbyState = {
+            ...lobbyState,
+            roomCode: '',
+            status: 'idle',
+            assignedSlot: 0,
+            hostSlot: 0,
+            isHost: true,
+            inRoom: false,
+            pingMs: null,
+            roster: makeDefaultRoster(),
+            detail: 'Create a room or enter a friend’s 4-letter code.',
+          };
           screenMode = 'title';
           renderCurrentScreen();
         },
-        onHostRoom: () => {
-          const code = randomRoomCode();
-          lobbyState.roomCode = code;
-          lobbyState.isHost = true;
-          lobbyState.assignedSlot = 0;
-          lobbyState.roster = makeDefaultRoster();
-          lobbyState.roster[0].master = lobbyState.localMaster;
-          connectOnlineRoom(code, true);
+        onCreateRoom: () => {
+          synth.unlock();
+          ensureRoom().createRoom(lobbyState.localMaster);
         },
         onJoinRoom: (raw) => {
+          synth.unlock();
           const code = raw.trim().toUpperCase();
           if (!code) return;
-          lobbyState.roomCode = code;
-          lobbyState.isHost = false;
-          connectOnlineRoom(code, false);
+          ensureRoom().joinRoom(code, lobbyState.localMaster);
         },
         onCopyInvite: () => {
+          if (!lobbyState.roomCode) return;
           const url = new URL(window.location.href);
           url.searchParams.set('room', lobbyState.roomCode);
           navigator.clipboard?.writeText(url.toString()).catch(() => {});
@@ -544,12 +647,7 @@ export function startPeggle(root: HTMLElement): () => void {
         },
         onSelectMaster: (m) => {
           lobbyState.localMaster = m;
-          if (room?.isHost) {
-            room.setHostOptions({ master: m });
-          } else if (lobbyState.roster[lobbyState.assignedSlot]) {
-            lobbyState.roster[lobbyState.assignedSlot].master = m;
-            room?.send({ type: 'lobby', master: m });
-          }
+          room?.setMaster(m);
           renderCurrentScreen();
         },
         onSelectMode: (m) => {
@@ -564,66 +662,15 @@ export function startPeggle(root: HTMLElement): () => void {
         },
         onToggleAiSeat: (slot) => {
           room?.toggleAiSeat(slot);
-          if (room) lobbyState.roster = room.getRoster();
-          renderCurrentScreen();
         },
         onStartMatch: () => {
-          if (!room || !lobbyState.isHost) return;
-          const roster = room.getRoster();
-          const count = room.getPlayerCount();
-          const masters = roster.slice(0, count).map((s) => s.master);
-          const seats: SeatKind[] = roster.slice(0, count).map((s) => (s.isAi && !s.occupied ? 'ai' : 'human'));
-          const runSeed = (Date.now() ^ 0x51a7b3) >>> 0;
-          room.startMatch(runSeed);
-          startNewRun(runSeed, lobbyState.mode, masters, lobbyState.rhythm, count, seats);
-        },
-        onToggleManual: () => {
-          lobbyState.manualOpen = !lobbyState.manualOpen;
-          renderCurrentScreen();
-        },
-        onCreateOffer: async () => {
-          if (!room) {
-            room = new PeggleRoom(lobbyState.roomCode, true, makeRoomCallbacks());
-            lobbyState.isHost = true;
-          }
-          try {
-            lobbyState.manualOffer = await room.createManualOffer();
-            renderCurrentScreen();
-          } catch (err) {
-            lobbyState.detail = `Offer failed: ${String(err)}`;
-            renderCurrentScreen();
-          }
-        },
-        onAcceptOffer: async (offerCode) => {
-          if (!room) {
-            room = new PeggleRoom(lobbyState.roomCode, false, makeRoomCallbacks());
-            lobbyState.isHost = false;
-          }
-          try {
-            lobbyState.manualAnswer = await room.acceptManualOfferAndCreateAnswer(offerCode);
-            renderCurrentScreen();
-          } catch {
-            lobbyState.detail = 'Invalid Offer code.';
-            renderCurrentScreen();
-          }
-        },
-        onAcceptAnswer: async (answerCode) => {
-          try {
-            await room?.acceptManualAnswer(answerCode);
-          } catch {
-            lobbyState.detail = 'Invalid Answer code.';
-            renderCurrentScreen();
-          }
+          room?.startMatch();
         },
       });
     } else if (screenMode === 'map' && run) {
-      renderMapScreen(overlayBody, run, (opt) => {
-        pickMapBoard(opt, true);
-      });
+      renderMapScreen(overlayBody, run, (opt) => pickMapBoard(opt, true));
     } else if (screenMode === 'draft' && run) {
-      renderDraftScreen(overlayBody, run, (owner, relicId) => {
-        handleDraftPick(owner, relicId, true);
-      });
+      renderDraftScreen(overlayBody, run, (owner, relicId) => handleDraftPick(owner, relicId, true));
     } else if (screenMode === 'shop' && run) {
       renderShopScreen(overlayBody, run, {
         onBuy: (itemId) => {
@@ -643,8 +690,10 @@ export function startPeggle(root: HTMLElement): () => void {
       renderStageResultScreen(
         overlayBody,
         run,
+        newlyUnlocked,
         () => {
           if (!run) return;
+          newlyUnlocked = [];
           run = advanceAfterStageResult(run);
           if (run.phase === 'playing' && run.currentBoardOption) {
             launchBoardFromOption(run.currentBoardOption);
@@ -657,142 +706,26 @@ export function startPeggle(root: HTMLElement): () => void {
       );
     } else if ((screenMode === 'match-result' || screenMode === 'run-over') && run) {
       const victory = screenMode === 'run-over' && run.stage >= run.maxStages && Boolean(run.lastStageClear?.beansEarned);
-      renderEndScreen(overlayBody, run, victory, screenMode === 'match-result', {
+      renderEndScreen(overlayBody, run, newlyUnlocked, victory, screenMode === 'match-result', {
         onContinueEndless: () => {
           if (!run) return;
+          newlyUnlocked = [];
           run = continueEndless(run);
           screenMode = run.phase;
           renderCurrentScreen();
         },
         onRematch: () => {
           if (!run) return;
-          if (isOnline()) room?.send({ type: 'rematch' });
+          newlyUnlocked = [];
+          if (isOnline()) {
+            room?.send({ type: 'rematch' });
+            return;
+          }
           const freshSeed = (Date.now() ^ 0xabc123) >>> 0;
           startNewRun(freshSeed, run.mode, run.masters, run.shotRhythm, run.playerCount, run.seats);
         },
         onMenu: () => goTitle(),
       });
-    }
-  }
-
-  function makeRoomCallbacks() {
-    return {
-      onStatus: (status: OnlineLobbyState['status'], detail?: string) => {
-        lobbyState.status = status;
-        if (detail) lobbyState.detail = detail;
-        if (status === 'connected' && room && !room.isHost) {
-          room.send({ type: 'lobby', master: lobbyState.localMaster });
-        }
-        if (screenMode === 'lobby') renderCurrentScreen();
-      },
-      onRoster: (roster: LobbySeatInfo[], assignedSlot: PlayerIndex) => {
-        lobbyState.roster = roster;
-        lobbyState.assignedSlot = assignedSlot;
-        if (screenMode === 'lobby') renderCurrentScreen();
-      },
-      onPing: (ms: number, slot?: PlayerIndex) => {
-        if (slot === undefined || slot === lobbyState.assignedSlot) {
-          lobbyState.pingMs = ms;
-        }
-        if (screenMode === 'lobby') renderCurrentScreen();
-      },
-      onMessage: (msg: NetMessage) => handleNetMessage(msg),
-    };
-  }
-
-  function connectOnlineRoom(code: string, isHost: boolean): void {
-    room?.destroy();
-    room = new PeggleRoom(code, isHost, makeRoomCallbacks());
-    if (isHost) room.setHostOptions({ master: lobbyState.localMaster, mode: lobbyState.mode, rhythm: lobbyState.rhythm });
-    void room.connectViaTrackers();
-    renderCurrentScreen();
-  }
-
-  function handleNetMessage(msg: NetMessage): void {
-    if (msg.type === 'welcome') {
-      lobbyState.assignedSlot = msg.assignedSlot;
-      lobbyState.roster = msg.roster;
-      lobbyState.mode = msg.mode;
-      lobbyState.rhythm = msg.rhythm;
-      if (screenMode === 'lobby') renderCurrentScreen();
-      return;
-    }
-
-    if (msg.type === 'roster') {
-      lobbyState.roster = msg.roster;
-      lobbyState.mode = msg.mode;
-      lobbyState.rhythm = msg.rhythm;
-      if (msg.start && msg.runSeed && msg.masters && msg.seats) {
-        const count = msg.playerCount;
-        startNewRun(
-          msg.runSeed,
-          msg.mode,
-          msg.masters.slice(0, count),
-          msg.rhythm,
-          count,
-          msg.seats.slice(0, count),
-        );
-      } else if (screenMode === 'lobby') {
-        renderCurrentScreen();
-      }
-      return;
-    }
-
-    if (!board || !run) return;
-
-    if (msg.type === 'aim') {
-      const c = board.cannons[msg.owner];
-      if (c && !c.locked) c.angle = msg.angle;
-    } else if (msg.type === 'lock') {
-      const c = board.cannons[msg.owner];
-      if (c) {
-        c.locked = msg.locked;
-        c.lockedAngle = msg.angle;
-        c.angle = msg.angle;
-        if (msg.locked) {
-          for (const other of board.cannons) {
-            if (other.owner !== msg.owner && !other.locked && other.ballsLeft > 0 && other.hurryTimer <= 0) {
-              other.hurryTimer = HURRY_DURATION;
-            }
-          }
-        }
-        if (room?.isHost && board.cannons.every((cn) => cn.locked || cn.ballsLeft <= 0)) {
-          const volleySeed = hashSeed(board.rngSeed, board.volleyCount + 1);
-          board.rngSeed = volleySeed;
-          const angles = board.cannons.map((cn) => cn.lockedAngle);
-          room.send({ type: 'fire', angles, volleySeed, simTick: board.simTick });
-          fireVolley(board, angles);
-          save.totalShots += 1;
-        }
-      }
-    } else if (msg.type === 'fire') {
-      board.rngSeed = msg.volleySeed;
-      fireVolley(board, msg.angles);
-    } else if (msg.type === 'act') {
-      if (msg.owner >= 0 && msg.owner < MAX_PLAYERS) {
-        touchFlip[msg.owner] = msg.flip;
-        remotePhase[msg.owner] = msg.phase;
-      }
-    } else if (msg.type === 'sync') {
-      const localCheck = boardChecksum(board);
-      if (localCheck !== msg.checksum) {
-        msg.scores.forEach((sc, i) => {
-          if (board?.cannons[i]) board.cannons[i].score = sc;
-        });
-      }
-    } else if (msg.type === 'pick') {
-      if (msg.kind === 'map' && typeof msg.index === 'number') {
-        const opt = run.mapChoices[msg.index];
-        if (opt) pickMapBoard(opt, false);
-      } else if (msg.kind === 'relic') {
-        handleDraftPick(msg.owner, msg.id as RelicId, false);
-      } else if (msg.kind === 'shop-done') {
-        run = leaveShopToMap(run);
-        screenMode = run.phase;
-        renderCurrentScreen();
-      }
-    } else if (msg.type === 'rematch') {
-      startNewRun((Date.now() ^ 0x424242) >>> 0, run.mode, run.masters, run.shotRhythm, run.playerCount, run.seats);
     }
   }
 
@@ -804,9 +737,9 @@ export function startPeggle(root: HTMLElement): () => void {
     playerCount?: PlayerCount,
     seats?: readonly SeatKind[],
   ): void {
+    newlyUnlocked = [];
     run = createRoguelikeRun(seed, mode, masters, rhythm, playerCount, seats);
     rerollCount = 1;
-    // Party Duel jumps straight onto the first generated board for instant action
     if (isDuelMode(mode) && run.mapChoices[0]) {
       launchBoardFromOption(run.mapChoices[0]);
     } else {
@@ -886,6 +819,7 @@ export function startPeggle(root: HTMLElement): () => void {
   function goTitle(): void {
     board = null;
     run = null;
+    newlyUnlocked = [];
     lastSeatsKey = '';
     lastRelicsKey = '';
     if (seedBadge) seedBadge.hidden = true;
@@ -910,12 +844,15 @@ export function startPeggle(root: HTMLElement): () => void {
     }
 
     if (board.shotRhythm === 'free') {
-      fireSingleBall(board, owner, cannon.angle);
-      save.totalShots += 1;
+      if (isOnline()) {
+        room?.send({ type: 'free-fire', owner, angle: cannon.angle });
+      } else {
+        fireSingleBall(board, owner, cannon.angle);
+        save.totalShots += 1;
+      }
       return;
     }
 
-    // Sync Fire mode: lock in until every active cannon locks, then fire on exact same tick
     if (board.phase !== 'aiming' || cannon.locked) return;
 
     cannon.locked = true;
@@ -927,15 +864,8 @@ export function startPeggle(root: HTMLElement): () => void {
     }
 
     if (isOnline()) {
+      // Server relay coordinates the authoritative volleySeed & simultaneous fire
       room?.send({ type: 'lock', owner, angle: cannon.angle, locked: true });
-      if (room?.isHost && board.cannons.every((c) => c.locked || c.ballsLeft <= 0)) {
-        const volleySeed = hashSeed(board.rngSeed, board.volleyCount + 1);
-        board.rngSeed = volleySeed;
-        const angles = board.cannons.map((c) => c.lockedAngle);
-        room.send({ type: 'fire', angles, volleySeed, simTick: board.simTick });
-        fireVolley(board, angles);
-        save.totalShots += 1;
-      }
       return;
     }
 
@@ -955,16 +885,17 @@ export function startPeggle(root: HTMLElement): () => void {
         synth.playFire(ev.heavy, ev.fireball);
       } else if (ev.type === 'peg-hit') {
         synth.playPeg(ev.kind, ev.comboIndex);
+        if (ev.comboIndex > save.maxCombo) save.maxCombo = ev.comboIndex;
         const col =
           ev.kind === 'orange'
-            ? '#FF8A1F'
+            ? '#FB923C'
             : ev.kind === 'green'
-              ? '#1FA864'
+              ? '#34D399'
               : ev.kind === 'purple'
                 ? '#C084FC'
                 : ev.kind === 'star'
-                  ? '#FFC61A'
-                  : '#60A5FA';
+                  ? '#FACC15'
+                  : '#38BDF8';
         const shape = ev.kind === 'star' || ev.kind === 'purple' ? 'spark' : 'dot';
         spawnBurst(fx, ev.x, ev.y, col, ev.kind === 'orange' ? 10 : 5, 165, reduced, shape);
         if (ev.points >= 200) {
@@ -972,13 +903,16 @@ export function startPeggle(root: HTMLElement): () => void {
         }
       } else if (ev.type === 'armor-crack') {
         synth.playArmorCrack();
-        spawnBurst(fx, ev.x, ev.y, '#E2E8F0', 9, 145, reduced, 'shard');
+        spawnBurst(fx, ev.x, ev.y, '#FDE68A', 9, 145, reduced, 'shard');
       } else if (ev.type === 'bomb') {
         synth.playBomb();
         fx.shake = Math.max(fx.shake, reduced ? 2 : 11);
         fx.flash = Math.max(fx.flash, 0.72);
-        fx.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: ev.radius, color: '#FF8A1F', life: 0.36, maxLife: 0.36 });
-        spawnBurst(fx, ev.x, ev.y, '#FFC61A', 18, 260, reduced, 'spark');
+        fx.shockwaves.push({ x: ev.x, y: ev.y, r: 8, maxR: ev.radius, color: '#FB923C', life: 0.36, maxLife: 0.36 });
+        spawnBurst(fx, ev.x, ev.y, '#FACC15', 18, 260, reduced, 'spark');
+      } else if (ev.type === 'lightning') {
+        synth.playLightning();
+        spawnBurst(fx, ev.x2, ev.y2, ev.color, 7, 150, reduced, 'spark');
       } else if (ev.type === 'portal') {
         synth.playPortal();
         spawnBurst(fx, ev.x1, ev.y1, ev.color, 8, 130, reduced, 'spark');
@@ -997,7 +931,7 @@ export function startPeggle(root: HTMLElement): () => void {
             : ev.chain === 2
               ? 'Triple Clink!'
               : ev.bonusSpawned
-                ? 'Clink + bonus ball!'
+                ? 'Clink + bonus orb!'
                 : 'Mid-Air Clink!';
         const chainPts = ev.chain >= 3 ? '+50,000' : ev.chain === 2 ? '+30,000' : '+15,000';
         fx.shake = Math.max(fx.shake, reduced ? 1 : Math.min(12, 6 + ev.chain * 2));
@@ -1006,43 +940,43 @@ export function startPeggle(root: HTMLElement): () => void {
           y: ev.y,
           r: 6,
           maxR: 54 + ev.chain * 14,
-          color: '#FFC61A',
+          color: '#FACC15',
           life: 0.34,
           maxLife: 0.34,
         });
         spawnBurst(fx, ev.x, ev.y, '#FFF8E6', 16, 250, reduced, 'spark');
-        spawnPopup(fx, ev.x, ev.y - 18, chainLabel, '#14161F', true, chainPts, '#FFC61A');
+        spawnPopup(fx, ev.x, ev.y - 18, chainLabel, '#FFF8E6', true, chainPts, '#FFC61A');
       } else if (ev.type === 'power') {
         synth.playPower();
-        fx.flash = Math.max(fx.flash, 0.4);
-        spawnPopup(fx, BOARD_W / 2, 134, ev.label, '#FFFFFF', true, ev.detail, '#00684A');
+        fx.flash = Math.max(fx.flash, 0.35);
+        spawnPopup(fx, BOARD_W / 2, 134, ev.label, '#FFF8E6', true, ev.detail, '#0D9488');
       } else if (ev.type === 'mug-catch') {
         synth.playMugCatch();
-        spawnBurst(fx, ev.x, ev.y, '#1FA864', 12, 190, reduced, 'dot');
+        spawnBurst(fx, ev.x, ev.y, '#34D399', 12, 190, reduced, 'dot');
         spawnPopup(
           fx,
           ev.x,
           ev.y - 24,
-          'Free ball!',
-          '#FFFFFF',
+          'Free orb!',
+          '#FFF8E6',
           true,
-          ev.bonus > 0 ? `+${ev.bonus} Good Boy!` : undefined,
-          '#00684A',
+          ev.bonus > 0 ? `+${ev.bonus} Guardian Bonus!` : undefined,
+          '#059669',
         );
       } else if (ev.type === 'style-shot') {
         synth.playStyleShot();
-        spawnPopup(fx, ev.x, ev.y - 18, ev.label, '#FFFFFF', true, `+${ev.points.toLocaleString('en-US')}`, '#14508F');
+        spawnPopup(fx, ev.x, ev.y - 18, ev.label, '#FFF8E6', true, `+${ev.points.toLocaleString('en-US')}`, '#E5B94C');
       } else if (ev.type === 'coin-flip') {
         synth.playCoinFlip(ev.won);
         spawnPopup(
           fx,
           board.cannons[ev.owner]?.x ?? BOARD_W / 2,
           170,
-          ev.won ? 'Coin flip: Free ball!' : 'Coin flip: Miss',
-          '#FFFFFF',
+          ev.won ? 'Coin flip: Free orb!' : 'Coin flip: Miss',
+          '#FFF8E6',
           true,
           undefined,
-          ev.won ? '#00684A' : '#6A4023',
+          ev.won ? '#059669' : '#78350F',
         );
       } else if (ev.type === 'slowmo' && ev.active) {
         synth.playSlowMoPulse();
@@ -1053,18 +987,20 @@ export function startPeggle(root: HTMLElement): () => void {
         synth.playFanfare(ev.fanfare);
         fx.flash = 1;
         fx.shake = reduced ? 2 : 12;
-        const colors = ['#FFC61A', '#FF7A1F', '#1FA864', '#38BDF8', '#FB7185', '#A78BFA'];
+        const colors = ['#FACC15', '#FB923C', '#34D399', '#38BDF8', '#FB7185', '#C084FC'];
         for (let i = 0; i < 6; i++) {
           spawnBurst(fx, 110 + i * 116, 175 + (i % 2) * 85, colors[i], 16, 285, reduced, 'confetti');
         }
       } else if (ev.type === 'fever-cup') {
         synth.playMugCatch();
-        spawnPopup(fx, ev.x, ev.y - 16, `+${ev.points.toLocaleString('en-US')}`, '#14161F', true, undefined, '#FFC61A');
+        spawnPopup(fx, ev.x, ev.y - 16, `+${ev.points.toLocaleString('en-US')}`, '#FFF8E6', true, undefined, '#FFC61A');
       } else if (ev.type === 'shot-end' && isOnline() && room?.isHost) {
         room.send({
           type: 'sync',
           checksum: boardChecksum(board),
           scores: board.cannons.map((c) => c.score),
+          orangeLeft: board.orangeLeft,
+          ballsLeft: board.cannons.map((c) => c.ballsLeft),
         });
       }
     }
@@ -1074,34 +1010,40 @@ export function startPeggle(root: HTMLElement): () => void {
     if (!board || !run) return;
     if (board.phase === 'stage-clear') {
       run = recordStageClear(run, board);
-      unlockTrophy(save, 'first-pour');
+      save.stagesCleared += 1;
+      unlockTrophy(save, 'first-clearing');
       if (board.clearStats?.ace) {
         save.aceClears += 1;
-        unlockTrophy(save, 'ace-roaster');
+        unlockTrophy(save, 'ace-explorer');
       }
       if (board.clearStats?.fullClear) {
         save.fullClears += 1;
-        unlockTrophy(save, 'spotless-cup');
+        unlockTrophy(save, 'spotless-temple');
+      }
+      if (isDuelMode(run.mode) && board.clearStats?.winner === getLocalOwner()) {
+        save.multiplayerWins += 1;
       }
       if (!run.endless && run.stage >= run.maxStages && !isDuelMode(run.mode)) {
         save.runsWon += 1;
-        unlockTrophy(save, 'morning-champ');
+        unlockTrophy(save, 'sun-god-champ');
       }
       const p0Total = run.totalScore[0] ?? 0;
       if (p0Total > save.bestSoloScore && !isDuelMode(run.mode)) {
         save.bestSoloScore = p0Total;
       }
-      if (p0Total >= 250000) unlockTrophy(save, 'high-caffeine');
       save.highestStage = Math.max(save.highestStage, run.stage);
-      persistSave(save);
     } else if (board.phase === 'stage-fail') {
       run = recordStageFail(run, board);
       const p0Total = run.totalScore[0] ?? 0;
       if (p0Total > save.bestSoloScore && !isDuelMode(run.mode)) {
         save.bestSoloScore = p0Total;
       }
-      persistSave(save);
     }
+
+    newlyUnlocked = syncAnimalUnlocks(save);
+    if (newlyUnlocked.length > 0) synth.playUnlock();
+    persistSave(save);
+
     screenMode = run.phase;
     renderCurrentScreen();
   }
@@ -1131,7 +1073,7 @@ export function startPeggle(root: HTMLElement): () => void {
         }
       }
       flip[localOwner] = flip[localOwner] || keys.has('KeyW') || keys.has('ArrowUp');
-      phase[localOwner] = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      phase[localOwner] = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space');
 
       const actSig = `${flip[localOwner] ? 1 : 0}:${phase[localOwner] ? 1 : 0}`;
       if (actSig !== lastActSent[localOwner]) {
@@ -1139,7 +1081,6 @@ export function startPeggle(root: HTMLElement): () => void {
         room?.send({ type: 'act', owner: localOwner, flip: flip[localOwner], phase: phase[localOwner] });
       }
 
-      // Host also drives any AI seats online
       if (room?.isHost) {
         for (const cn of board.cannons) {
           if (cn.seat === 'ai') stepAiSeat(cn.owner, dt, flip);
@@ -1188,7 +1129,6 @@ export function startPeggle(root: HTMLElement): () => void {
       }
     }
 
-    // Optional Gamepad API polling (up to 4 controllers)
     const pads = navigator.getGamepads?.() ?? [];
     for (let i = 0; i < Math.min(4, pads.length); i++) {
       const gp = pads[i];
@@ -1201,9 +1141,7 @@ export function startPeggle(root: HTMLElement): () => void {
       if (gp.buttons[0]?.pressed && (board.phase === 'aiming' || board.shotRhythm === 'free') && !target.locked) {
         lockOrFire(target.owner);
       }
-      if (gp.buttons[1]?.pressed) {
-        flip[target.owner] = true;
-      }
+      if (gp.buttons[1]?.pressed) flip[target.owner] = true;
     }
 
     return { flip, phase };
@@ -1231,15 +1169,11 @@ export function startPeggle(root: HTMLElement): () => void {
     }
   }
 
-  // Keyboard listeners (capture phase stops Space/Arrow keys from scrolling page)
   window.addEventListener(
     'keydown',
     (e) => {
       if (screenMode !== 'playing' || !board) return;
-      if (
-        ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Backquote'].includes(e.code) ||
-        e.key === ' '
-      ) {
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Backquote'].includes(e.code) || e.key === ' ') {
         e.preventDefault();
       }
       keys.add(e.code);
@@ -1249,11 +1183,8 @@ export function startPeggle(root: HTMLElement): () => void {
         fastBtn?.setAttribute('aria-pressed', 'true');
       } else if (e.code === 'Space' || e.key === ' ') {
         const owner = getLocalOwner();
-        if (board.phase === 'aiming' || (board.isMultiplayer && board.shotRhythm === 'free')) {
-          lockOrFire(owner);
-        } else {
-          touchFlip[owner] = true;
-        }
+        if (board.phase === 'aiming' || (board.isMultiplayer && board.shotRhythm === 'free')) lockOrFire(owner);
+        else touchFlip[owner] = true;
       } else if (e.code === 'Enter' && !isOnline() && board.cannons[1]?.seat === 'human') {
         if (board.phase === 'aiming' || board.shotRhythm === 'free') lockOrFire(1);
         else touchFlip[1] = true;
@@ -1295,7 +1226,6 @@ export function startPeggle(root: HTMLElement): () => void {
     { signal },
   );
 
-  // Pointer aiming & 1–4 zone split-screen multi-touch on canvas
   function canvasCoords(e: PointerEvent): { x: number; y: number } {
     const rect = canvas!.getBoundingClientRect();
     return {
@@ -1326,8 +1256,7 @@ export function startPeggle(root: HTMLElement): () => void {
     if (!board) return;
     const c = board.cannons[owner];
     if (!c || c.locked || c.seat === 'ai') return;
-    const ang = Math.atan2(Math.max(12, y - c.y), x - c.x);
-    c.angle = clamp(ang, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
+    c.angle = clamp(Math.atan2(Math.max(12, y - c.y), x - c.x), MIN_AIM_ANGLE, MAX_AIM_ANGLE);
     if (isOnline()) {
       const now = performance.now();
       if (now - lastAimSend > 50) {
@@ -1363,11 +1292,8 @@ export function startPeggle(root: HTMLElement): () => void {
       if (!board || screenMode !== 'playing') return;
       const pt = canvasCoords(e);
       const tracked = activePointers.get(e.pointerId);
-      if (tracked !== undefined) {
-        aimAtPoint(tracked, pt.x, pt.y);
-      } else if (e.pointerType === 'mouse') {
-        aimAtPoint(pointerOwner(pt.x), pt.x, pt.y);
-      }
+      if (tracked !== undefined) aimAtPoint(tracked, pt.x, pt.y);
+      else if (e.pointerType === 'mouse') aimAtPoint(pointerOwner(pt.x), pt.x, pt.y);
     },
     { signal },
   );
@@ -1383,7 +1309,6 @@ export function startPeggle(root: HTMLElement): () => void {
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
 
-  // Touch Fire/Flip buttons below canvas (P1..P4)
   if (touchBar) {
     touchBar.querySelectorAll<HTMLButtonElement>('[data-pg-fire]').forEach((b) => {
       const owner = Number(b.dataset.pgFire) as PlayerIndex;
@@ -1402,7 +1327,6 @@ export function startPeggle(root: HTMLElement): () => void {
     });
   }
 
-  // Command bar controls
   soundBtn?.addEventListener(
     'click',
     () => {
@@ -1438,19 +1362,18 @@ export function startPeggle(root: HTMLElement): () => void {
 
   window.addEventListener('resize', resizeCanvas, { signal });
 
-  // Check URL ?room=CODE deep link
+  // Deep-link ?room=CODE straight into the WebSocket room lobby
   const params = new URLSearchParams(window.location.search);
   const urlRoom = params.get('room');
-  if (urlRoom && /^[a-z0-9]{4,8}$/i.test(urlRoom)) {
+  if (urlRoom && /^[a-z0-9]{4,6}$/i.test(urlRoom)) {
     lobbyState.roomCode = urlRoom.toUpperCase();
-    lobbyState.isHost = false;
     screenMode = 'lobby';
-    connectOnlineRoom(lobbyState.roomCode, false);
+    renderCurrentScreen();
+    ensureRoom().joinRoom(lobbyState.roomCode, lobbyState.localMaster);
   } else {
     renderCurrentScreen();
   }
 
-  // Fixed-timestep animation loop
   let rafId = 0;
   let lastTime = performance.now();
   let accumulator = 0;
@@ -1485,11 +1408,8 @@ export function startPeggle(root: HTMLElement): () => void {
 
       renderBoard(ctx!, board, fx, reducedMotionQuery.matches || save.settings.reducedShake);
     } else if (ctx) {
-      ctx.fillStyle = '#261812';
+      ctx.fillStyle = '#071b14';
       ctx.fillRect(0, 0, BOARD_W, BOARD_H);
-      ctx.strokeStyle = 'rgba(241, 177, 43, 0.25)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(8, 8, BOARD_W - 16, BOARD_H - 16);
     }
 
     rafId = requestAnimationFrame(frame);

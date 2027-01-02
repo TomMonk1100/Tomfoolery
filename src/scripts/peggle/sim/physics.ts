@@ -167,7 +167,7 @@ export function clonePegs(pegs: readonly Peg[]): Peg[] {
   }));
 }
 
-const DEFAULT_MASTERS: readonly MasterId[] = ['snoopy', 'theo', 'scout', 'barista'];
+const DEFAULT_MASTERS: readonly MasterId[] = ['monkey', 'toucan', 'tortoise', 'frog'];
 
 export function createBoardState(
   spec: BoardSpec,
@@ -328,22 +328,36 @@ function spawnBall(
   x: number,
   y: number,
   angle: number,
-  opts: Partial<Pick<Ball, 'heavy' | 'fireball' | 'ghostly' | 'spookyLeft' | 'uberVolt' | 'isBonusGold'>> = {},
-  speed = LAUNCH_SPEED,
+  opts: Partial<
+    Pick<
+      Ball,
+      'heavy' | 'fireball' | 'ghostly' | 'spookyLeft' | 'uberVolt' | 'isBonusGold' | 'style' | 'venomSplash' | 'stormArcs' | 'canPhaseAnytime'
+    >
+  > = {},
+  speed?: number,
 ): Ball {
+  const cannon = board.cannons[owner];
+  const master = MASTERS[cannon?.masterId ?? 'monkey'];
+  const actualSpeed = speed ?? LAUNCH_SPEED * master.launchSpeedMult;
+  const isHeavy = Boolean(opts.heavy) || cannon?.masterId === 'tortoise';
+  const baseRadius = BALL_R * master.ballRadiusMult;
   const b: Ball = {
     id: board.nextBallId++,
     owner,
+    style: opts.style ?? master.ballStyle,
     x,
     y,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
-    r: opts.heavy ? BALL_R + 3.2 : BALL_R,
-    heavy: Boolean(opts.heavy),
+    vx: Math.cos(angle) * actualSpeed,
+    vy: Math.sin(angle) * actualSpeed,
+    r: opts.heavy && cannon?.masterId !== 'tortoise' ? baseRadius + 2.8 : baseRadius,
+    heavy: isHeavy,
     fireball: Boolean(opts.fireball),
     ghostly: Boolean(opts.ghostly),
     spookyLeft: opts.spookyLeft ?? 0,
     uberVolt: Boolean(opts.uberVolt),
+    venomSplash: opts.venomSplash ?? cannon?.masterId === 'frog',
+    stormArcs: opts.stormArcs ?? cannon?.masterId === 'eel',
+    canPhaseAnytime: opts.canPhaseAnytime ?? cannon?.masterId === 'chameleon',
     isBonusGold: Boolean(opts.isBonusGold),
     portalCooldown: 0,
     clinkCooldown: 0,
@@ -391,10 +405,12 @@ function launchFromCannon(board: BoardState, cannon: Cannon, rawAngle: number): 
   cannon.reloadTimer = 0.55;
 
   const relics = board.relics[cannon.owner] ?? [];
-  const isHeavy = hasRelic(relics, 'heavy-tamper') && cannon.shotsFired % 3 === 0;
+  const isHeavy =
+    (hasRelic(relics, 'heavy-tamper') && cannon.shotsFired % 3 === 0) ||
+    cannon.masterId === 'tortoise';
   const isTwin = hasRelic(relics, 'double-portafilter') && cannon.shotsFired % 4 === 0;
   const isFireball = cannon.fireballTurns > 0;
-  const isUber = isFireball && cannon.masterId === 'barista';
+  const isUber = isFireball && cannon.masterId === 'macaw';
   const muzzleX = cannon.x + Math.cos(angle) * 28;
   const muzzleY = cannon.y + Math.sin(angle) * 28;
 
@@ -609,18 +625,14 @@ function lightPeg(
   const feverInfo = getFeverMultiplier(board);
   let pts = basePegValue(peg.kind, relics, board.starSurgeActive) * feverInfo.mult;
   if (cannon) {
+    const master = MASTERS[cannon.masterId];
+    if (peg.kind === 'orange') pts *= master.orangePointsMult;
     if (cannon.tripleScoreTurns > 0) pts *= 3;
-    pts = Math.round(pts * MASTERS[cannon.masterId].comboMult);
+    pts = Math.round(pts * master.comboMult);
     cannon.shotPegSum += pts;
     cannon.shotPegsHit += 1;
     cannon.mood = peg.kind === 'orange' || peg.kind === 'purple' ? 'happy' : cannon.mood;
     if (peg.kind === 'orange' || peg.kind === 'purple') cannon.moodTimer = 1.2;
-
-    // Barista passive: every 8th peg hit adds a 3x crema spark bonus
-    if (cannon.masterId === 'barista' && cannon.shotPegsHit % 8 === 0) {
-      cannon.shotPegSum += 300 * feverInfo.mult;
-      board.events.push({ type: 'style-shot', owner, label: 'Crema Spark!', points: 300 * feverInfo.mult, x: peg.x, y: peg.y });
-    }
   }
 
   board.events.push({
@@ -675,7 +687,12 @@ function lightPeg(
     }
   }
 
-  // Cinnamon Dust: orange pegs crack adjacent armor
+  // Zuzu (Poison Dart Frog) passive: orange hits splash venom onto 1 adjacent unlit gem
+  if (fromBall?.venomSplash && peg.kind === 'orange' && !isSplash) {
+    zapNearestPegs(board, peg, owner, 1, '#22D3EE');
+  }
+
+  // Gold Pollen (Cinnamon Dust): orange pegs crack adjacent armor
   if (peg.kind === 'orange' && hasRelic(relics, 'cinnamon-dust')) {
     for (const other of board.pegs) {
       if (!other.removed && other.armor > 0 && Math.hypot(other.x - peg.x, other.y - peg.y) < 76) {
@@ -686,9 +703,11 @@ function lightPeg(
     }
   }
 
-  // Theo Claws / Uber Volt lightning chains
+  // Lightning chains: Macaw fireball uberVolt, Volt passive every 4th bounce, or Spark Feather relic every 5th hit
   if (fromBall?.uberVolt && !isSplash) {
     zapNearestPegs(board, peg, owner, 2, '#FBBF24');
+  } else if (fromBall?.stormArcs && !isSplash && fromBall.hitsThisShot % 4 === 0) {
+    zapNearestPegs(board, peg, owner, 1, '#60A5FA');
   } else if (hasRelic(relics, 'theo-claws') && !isSplash && cannon && cannon.shotPegsHit % 5 === 0) {
     zapNearestPegs(board, peg, owner, 1, '#38BDF8');
   }
@@ -792,38 +811,94 @@ function activateMasterPower(board: BoardState, owner: PlayerIndex, sourcePeg: P
   cannon.moodTimer = 1.6;
   cannon.lastPowerLabel = master.powerName;
 
-  if (cannon.masterId === 'snoopy') {
+  if (cannon.masterId === 'monkey') {
+    if (fromBall && board.balls.length < 8) {
+      const speed = Math.max(290, Math.hypot(fromBall.vx, fromBall.vy));
+      const baseAngle = Math.atan2(fromBall.vy, fromBall.vx);
+      for (const offset of [-0.46, 0.46]) {
+        if (board.balls.length >= 10) break;
+        const clone = spawnBall(
+          board,
+          owner,
+          fromBall.x,
+          fromBall.y,
+          baseAngle + offset,
+          { heavy: fromBall.heavy, fireball: fromBall.fireball, style: 'coconut' },
+          speed,
+        );
+        clone.hitPegYet = true;
+      }
+    }
+    board.events.push({ type: 'power', owner, label: 'Triple Coconut!', detail: 'Splits into 3 bouncing orbs' });
+  } else if (cannon.masterId === 'toucan') {
     cannon.guideTurns = Math.max(cannon.guideTurns, 2);
     const lit = lightRandomOranges(board, owner, 0.2, sourcePeg);
-    board.events.push({ type: 'power', owner, label: 'Flying Ace!', detail: `Guide + ${lit} orange lit` });
-  } else if (cannon.masterId === 'scout') {
+    board.events.push({ type: 'power', owner, label: 'Canopy Sight!', detail: `Guide + ${lit} orange lit` });
+  } else if (cannon.masterId === 'tortoise') {
     cannon.flipperTurns = Math.max(cannon.flipperTurns, 3);
     board.catcher.pyramidTurns = Math.max(board.catcher.pyramidTurns, 3);
-    board.events.push({ type: 'power', owner, label: 'Fetch & Flippers!', detail: 'Flippers + mug pyramid (3 turns)' });
-  } else if (cannon.masterId === 'theo') {
-    if (fromBall && board.balls.length < 6) {
-      const speed = Math.max(280, Math.hypot(fromBall.vx, fromBall.vy));
-      const baseAngle = Math.atan2(fromBall.vy, fromBall.vx);
-      const clone = spawnBall(
-        board,
-        owner,
-        fromBall.x,
-        fromBall.y,
-        baseAngle + 0.55,
-        { spookyLeft: 1, heavy: fromBall.heavy, fireball: fromBall.fireball },
-        speed,
-      );
-      clone.hitPegYet = true;
-      fromBall.spookyLeft = Math.max(fromBall.spookyLeft, 1);
+    board.events.push({ type: 'power', owner, label: 'Temple Flippers!', detail: 'Bamboo flippers + guards (3 turns)' });
+  } else if (cannon.masterId === 'frog') {
+    const radius = 115;
+    board.events.push({ type: 'bomb', pegId: sourcePeg.id, owner, x: sourcePeg.x, y: sourcePeg.y, radius });
+    for (const target of board.pegs) {
+      if (!target.removed && target.id !== sourcePeg.id && Math.hypot(target.x - sourcePeg.x, target.y - sourcePeg.y) <= radius) {
+        lightPeg(board, target, owner, undefined, true);
+      }
     }
-    board.events.push({ type: 'power', owner, label: 'Zoomies!', detail: 'Multiball + Spooky Pounce' });
-  } else if (cannon.masterId === 'barista') {
+    board.events.push({ type: 'power', owner, label: 'Spore Nova!', detail: '115px toxic gem blast' });
+  } else if (cannon.masterId === 'jaguar') {
+    if (fromBall) {
+      fromBall.spookyLeft = Math.max(fromBall.spookyLeft, 2);
+    }
+    board.events.push({ type: 'power', owner, label: 'Phantom Pounce!', detail: 'Warps back from bottom twice' });
+  } else if (cannon.masterId === 'eel') {
+    const candidates = board.pegs
+      .filter((p) => !p.removed && !p.lit && p.id !== sourcePeg.id)
+      .sort((a, b) => {
+        const ao = a.kind === 'orange' ? 0 : 1;
+        const bo = b.kind === 'orange' ? 0 : 1;
+        if (ao !== bo) return ao - bo;
+        return Math.hypot(a.x - sourcePeg.x, a.y - sourcePeg.y) - Math.hypot(b.x - sourcePeg.x, b.y - sourcePeg.y);
+      })
+      .slice(0, 5);
+    let prev = sourcePeg;
+    for (const target of candidates) {
+      board.lightningArcs.push({ x1: prev.x, y1: prev.y, x2: target.x, y2: target.y, color: '#60A5FA', ttl: 0.45 });
+      board.events.push({ type: 'lightning', x1: prev.x, y1: prev.y, x2: target.x, y2: target.y, color: '#60A5FA' });
+      lightPeg(board, target, owner, undefined, true);
+      prev = target;
+    }
+    board.events.push({ type: 'power', owner, label: 'Tempest Chain!', detail: `Zapped ${candidates.length} nearby gems` });
+  } else if (cannon.masterId === 'macaw') {
     cannon.fireballTurns = Math.max(cannon.fireballTurns, 2);
     if (fromBall) {
       fromBall.fireball = true;
       fromBall.uberVolt = true;
     }
-    board.events.push({ type: 'power', owner, label: 'Double Shot!', detail: 'Fireball + Uber Volt arc' });
+    board.events.push({ type: 'power', owner, label: 'Solar Flare!', detail: 'Scorching piercing fireball' });
+  } else if (cannon.masterId === 'chameleon') {
+    if (fromBall && board.balls.length < 10) {
+      const speed = Math.max(290, Math.hypot(fromBall.vx, fromBall.vy));
+      const baseAngle = Math.atan2(fromBall.vy, fromBall.vx);
+      const mirage = spawnBall(
+        board,
+        owner,
+        fromBall.x,
+        fromBall.y,
+        baseAngle + 0.5,
+        { style: 'prism', canPhaseAnytime: true, heavy: fromBall.heavy, fireball: fromBall.fireball },
+        speed,
+      );
+      mirage.hitPegYet = true;
+    }
+    const blues = board.pegs.filter((p) => !p.removed && !p.lit && p.kind === 'blue');
+    for (let i = 0; i < Math.min(2, blues.length); i++) {
+      const idx = Math.floor(nextRand(board) * blues.length);
+      const pick = blues.splice(idx, 1)[0];
+      if (pick) pick.kind = 'purple';
+    }
+    board.events.push({ type: 'power', owner, label: 'Chameleon Mirage!', detail: 'Twin orb + 2 purple gems' });
   }
 
   // Splork Space Press relic adds a radial blast on every green peg
@@ -1355,9 +1430,13 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
   for (const ball of board.balls) {
     if (!ball.active) continue;
     const relics = board.relics[ball.owner] ?? [];
-    const gravity = hasRelic(relics, 'gravity-roast') ? GRAVITY * 0.85 : GRAVITY;
-    const restitution = hasRelic(relics, 'oat-cushion') ? 0.86 : 0.77;
-    const ghostHolding = hasRelic(relics, 'decaf-ghost') && inputs.phase[ball.owner];
+    const ownerMaster = MASTERS[board.cannons[ball.owner]?.masterId ?? 'monkey'];
+    const baseGravity = hasRelic(relics, 'gravity-roast') ? GRAVITY * 0.85 : GRAVITY;
+    const gravity = baseGravity * ownerMaster.gravityMult;
+    const baseRestitution = hasRelic(relics, 'oat-cushion') ? 0.86 : 0.77;
+    const restitution = Math.min(0.95, baseRestitution * ownerMaster.restitutionMult);
+    const ghostHolding =
+      (hasRelic(relics, 'decaf-ghost') || ball.canPhaseAnytime) && Boolean(inputs.phase[ball.owner]);
     ball.ghostly = ghostHolding;
 
     ball.age += dt;
@@ -1448,12 +1527,13 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
     if (!feverMode) {
       for (const peg of board.pegs) {
         if (peg.removed) continue;
-        // Decaf Ghost lets ball phase through blue pegs while held
+        // Spirit Veil / Moku prism pearl lets ball ghost straight through blue pegs while held
         const phaseThrough = ball.ghostly && peg.kind === 'blue';
+        if (phaseThrough) continue;
         let collided = false;
 
         if (peg.shape === 'circle') {
-          if (phaseThrough || ball.fireball) {
+          if (ball.fireball) {
             if (Math.hypot(ball.x - peg.x, ball.y - peg.y) < ball.r + peg.r) {
               collided = true;
             }
@@ -1469,7 +1549,7 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
           const bx = peg.x + cos * peg.halfLen;
           const by = peg.y + sin * peg.halfLen;
           const cp = closestPointOnSegment(ball.x, ball.y, ax, ay, bx, by);
-          if (phaseThrough || ball.fireball) {
+          if (ball.fireball) {
             if (Math.hypot(ball.x - cp.x, ball.y - cp.y) < ball.r + peg.r) {
               collided = true;
             }
@@ -1614,14 +1694,18 @@ export function simulateTrajectory(
 ): TrajectoryResult {
   const cannon = board.cannons[owner] ?? board.cannons[0];
   const relics = board.relics[owner] ?? [];
+  const master = MASTERS[cannon.masterId];
   const angle = clamp(rawAngle, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
-  const gravity = hasRelic(relics, 'gravity-roast') ? GRAVITY * 0.85 : GRAVITY;
-  const restitution = hasRelic(relics, 'oat-cushion') ? 0.86 : 0.77;
+  const baseGravity = hasRelic(relics, 'gravity-roast') ? GRAVITY * 0.85 : GRAVITY;
+  const gravity = baseGravity * master.gravityMult;
+  const baseRestitution = hasRelic(relics, 'oat-cushion') ? 0.86 : 0.77;
+  const restitution = Math.min(0.95, baseRestitution * master.restitutionMult);
+  const speed = LAUNCH_SPEED * master.launchSpeedMult;
 
   let x = cannon.x + Math.cos(angle) * 28;
   let y = cannon.y + Math.sin(angle) * 28;
-  let vx = Math.cos(angle) * LAUNCH_SPEED;
-  let vy = Math.sin(angle) * LAUNCH_SPEED;
+  let vx = Math.cos(angle) * speed;
+  let vy = Math.sin(angle) * speed;
 
   const dt = 1 / 60;
   const points: { x: number; y: number }[] = [];

@@ -3,7 +3,7 @@
  * Enforces strict fairness invariants for both 1-player center launch and
  * 2-player simultaneous twin-cannon launches.
  */
-import { BOARD_ART_DISCS } from '../data/masters';
+import { BOARD_BIOMES } from '../data/masters';
 import { codeFromSeed, createRng, hashSeed, type Rng } from './rng';
 import {
   ALL_CANNON_X,
@@ -11,6 +11,7 @@ import {
   BOARD_W,
   LAUNCH_Y,
   PEG_R,
+  type BiomeId,
   type BoardArchetypeId,
   type BoardOption,
   type BoardSpec,
@@ -25,6 +26,7 @@ import {
 
 interface ArchetypeMeta {
   readonly id: BoardArchetypeId;
+  readonly biome: BiomeId;
   readonly name: string;
   readonly subtitle: string;
   readonly artDisc: string;
@@ -35,86 +37,98 @@ interface ArchetypeMeta {
 export const ARCHETYPES: readonly ArchetypeMeta[] = [
   {
     id: 'rosetta',
-    name: 'Latte Rosetta',
-    subtitle: 'Fern arcs, biscotti stems, and a spinning foam ring.',
-    artDisc: BOARD_ART_DISCS[6],
+    biome: 'canopy',
+    name: 'Sunlit Fern Arch',
+    subtitle: 'Curving leaf arcs, sandstone stems, and a drifting pollen ring.',
+    artDisc: BOARD_BIOMES.canopy,
     minStage: 1,
   },
   {
     id: 'doghouse',
-    name: 'Snoopy’s Porch',
-    subtitle: 'Pitched brick roof hiding an orange sanctuary inside.',
-    artDisc: BOARD_ART_DISCS[0],
+    biome: 'ruins',
+    name: 'Temple Pyramid',
+    subtitle: 'Stepped mossy lintels hiding a golden chamber inside.',
+    artDisc: BOARD_BIOMES.ruins,
     minStage: 1,
   },
   {
     id: 'yarn-spiral',
-    name: 'Theo’s Yarn Ball',
-    subtitle: 'A curling spiral looping a brass center bumper.',
-    artDisc: '/images/theo-mouse/o-theo.webp',
+    biome: 'canopy',
+    name: 'Vine Spiral',
+    subtitle: 'A twisting canopy coil wrapping a glowing stone bumper.',
+    artDisc: BOARD_BIOMES.canopy,
     minStage: 1,
   },
   {
     id: 'porch-fence',
-    name: 'Scout’s Picket Fence',
-    subtitle: 'Staggered diagonal rows and sliding shuttle rails.',
-    artDisc: BOARD_ART_DISCS[5],
+    biome: 'falls',
+    name: 'Bamboo Bridge',
+    subtitle: 'Staggered river crossings and sliding stone shuttles.',
+    artDisc: BOARD_BIOMES.falls,
     minStage: 1,
   },
   {
     id: 'twin-cups',
-    name: 'Twin Espresso Cups',
-    subtitle: 'Mirrored bowls connected by cross-board portals.',
-    artDisc: BOARD_ART_DISCS[8],
+    biome: 'falls',
+    name: 'Twin Cenotes',
+    subtitle: 'Mirrored pool basins linked by shimmering portals.',
+    artDisc: BOARD_BIOMES.falls,
     minStage: 1,
   },
   {
     id: 'sunset-rays',
-    name: 'Breckenridge Sunset',
-    subtitle: 'Radial sunburst beams above a rotating core.',
-    artDisc: BOARD_ART_DISCS[4],
+    biome: 'sanctuary',
+    name: 'Golden Sunburst',
+    subtitle: 'Radiant temple beams spinning around a solar core.',
+    artDisc: BOARD_BIOMES.sanctuary,
     minStage: 1,
   },
   {
     id: 'pinball-counter',
-    name: 'Countertop Pinball',
-    subtitle: 'Diamond lattice packed with bouncy brass tampers.',
-    artDisc: BOARD_ART_DISCS[7],
+    biome: 'ruins',
+    name: 'Totem Pinball',
+    subtitle: 'Ancient diamond grid packed with bouncy bronze drums.',
+    artDisc: BOARD_BIOMES.ruins,
     minStage: 2,
   },
   {
     id: 'pour-over',
-    name: 'Pour-Over Cascade',
-    subtitle: 'Angled biscotti tiers funneling zigzag drops.',
-    artDisc: BOARD_ART_DISCS[2],
+    biome: 'falls',
+    name: 'Waterfall Cascade',
+    subtitle: 'Angled limestone ledges funneling zigzag splashes.',
+    artDisc: BOARD_BIOMES.falls,
     minStage: 1,
   },
   {
     id: 'double-vortex',
-    name: 'Double Grinder Vortex',
-    subtitle: 'Counter-rotating peg gears built for two cannons.',
-    artDisc: BOARD_ART_DISCS[3],
+    biome: 'ruins',
+    name: 'Twin Vortex Ruins',
+    subtitle: 'Counter-rotating glyph gears built for party volleys.',
+    artDisc: BOARD_BIOMES.ruins,
     minStage: 2,
   },
   {
     id: 'cat-tree',
-    name: 'Theo’s Cat Tree',
-    subtitle: 'Stacked brick shelves, side chutes, and bomb pockets.',
-    artDisc: BOARD_ART_DISCS[1],
+    biome: 'canopy',
+    name: 'Canopy Treehouse',
+    subtitle: 'Layered timber shelves, vine chutes, and magma pockets.',
+    artDisc: BOARD_BIOMES.canopy,
     minStage: 1,
   },
   {
     id: 'constellation',
-    name: 'Starlight Islands',
-    subtitle: 'Floating peg clusters bridged by portals and rails.',
-    artDisc: BOARD_ART_DISCS[4],
+    biome: 'sanctuary',
+    name: 'Firefly Constellations',
+    subtitle: 'Floating starlit clusters bridged by temple portals.',
+    artDisc: BOARD_BIOMES.sanctuary,
     minStage: 2,
   },
   {
     id: 'morning-rush',
-    name: 'Morning Rush Citadel',
-    subtitle: 'Armored espresso vault, twin portals, and orbiting rings.',
-    artDisc: BOARD_ART_DISCS[0],
+    biome: 'sanctuary',
+    name: 'Sun God Sanctuary',
+    subtitle: 'Armored golden vault, twin portals, and orbiting rings.',
+    artDisc: BOARD_BIOMES.sanctuary,
     minStage: 5,
     bossOnly: true,
   },
@@ -894,6 +908,7 @@ export function generateBoard(opts: GenerateBoardOptions): BoardSpec {
 
   return {
     archetype: meta.id,
+    biome: meta.biome,
     name: meta.name,
     subtitle: meta.subtitle,
     seed,
@@ -913,7 +928,7 @@ export function generateBoard(opts: GenerateBoardOptions): BoardSpec {
 }
 
 /**
- * Generates two distinct next-stage choices for the branching Café Map.
+ * Generates two distinct next-stage choices for the branching Jungle Map.
  */
 export function pickBoardChoices(rng: Rng, stage: number, runSeed: number): BoardOption[] {
   const isBoss = stage > 0 && stage % 5 === 0;
@@ -923,6 +938,7 @@ export function pickBoardChoices(rng: Rng, stage: number, runSeed: number): Boar
     return [
       {
         archetype: boss.archetype,
+        biome: boss.biome,
         name: boss.name,
         subtitle: boss.subtitle,
         seed: boss.seed,
@@ -944,6 +960,7 @@ export function pickBoardChoices(rng: Rng, stage: number, runSeed: number): Boar
     const preview = generateBoard({ seed: subSeed, stage, archetype: meta.id });
     return {
       archetype: meta.id,
+      biome: meta.biome,
       name: meta.name,
       subtitle: meta.subtitle,
       seed: subSeed,

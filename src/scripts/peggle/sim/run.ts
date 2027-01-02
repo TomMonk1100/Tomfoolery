@@ -20,7 +20,7 @@ import type {
   ShotRhythm,
 } from './types';
 
-const DEFAULT_MASTERS: readonly MasterId[] = ['snoopy', 'theo', 'scout', 'barista'];
+const DEFAULT_MASTERS: readonly MasterId[] = ['monkey', 'toucan', 'tortoise', 'frog'];
 
 export function createRoguelikeRun(
   seed: number,

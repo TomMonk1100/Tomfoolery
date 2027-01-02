@@ -13,10 +13,10 @@ const homestead = placeStyle(PLACES.homestead, '', { w: 0, y: 0, rise: 0.42, ris
 const gameSchema = [
   {
     '@type': 'VideoGame',
-    name: 'Roast & Bounce',
+    name: 'Jungle Bounce',
     url: 'https://tommuncie.com/peggle/',
     description:
-      'A coffee, Snoopy, Scout, and Theo themed Peggle roguelike with procedural boards and simultaneous 1-to-4-player multiplayer.',
+      'A jungle temple Peggle roguelike with 8 unlockable animal guardians, custom orb physics, procedural clearings, and real-time 1-to-4-player multiplayer.',
     genre: ['Arcade', 'Puzzle', 'Roguelike'],
     playMode: ['SinglePlayer', 'MultiPlayer', 'CoOp'],
     applicationCategory: 'Game',
@@ -28,10 +28,10 @@ const gameSchema = [
 <Layout
   endsIn="wood"
   opaque
-  title="Roast & Bounce: a coffee Peggle roguelike — Tomfoolery"
-  description="Clear orange pegs across randomly generated coffee, Snoopy, Scout, and Theo boards. Draft relics from every Peggle game, or fire at the exact same time with up to 4 players in Party Duel and Co-op."
+  title="Jungle Bounce: a jungle Peggle roguelike — Tomfoolery"
+  description="Clear sun-amber gems across hand-painted jungle clearings. Play as 8 unlockable animal guardians with custom orb physics and powers, solo or with up to 4 friends."
   image="/images/social/peggle.jpg"
-  imageAlt="Roast and Bounce in giant letters over a painted Texas homestead, with a Snoopy latte and Theo for the O's."
+  imageAlt="Jungle Bounce over a painted Texas night sky with Kiko the capuchin monkey and the jungle animal cast."
   schema={gameSchema}
 >
   <section class="pg-hero" data-pg-hero>
@@ -47,22 +47,19 @@ const gameSchema = [
     <div class="pg-shell">
       <h1 class="pg-title">
         <GiantWord
-          text="Roast & Bounce"
-          lines={['Roast &', 'Bounce']}
-          rounds={[
-            { kind: 'latte', name: 'latte-snoopy-flower' },
-            { kind: 'image', src: '/images/theo-mouse/o-theo.webp' },
-          ]}
+          text="Jungle Bounce"
+          lines={['Jungle', 'Bounce']}
+          rounds={[{ kind: 'image', src: '/images/jungle/animal-monkey.webp' }]}
           shared
         />
       </h1>
 
-      <div id="peggle-root" class="pg-cabinet" aria-label="Roast and Bounce game">
-        <div class="pg-hud" data-pg-hud aria-live="polite">
+      <div id="peggle-root" class="pg-cabinet" aria-label="Jungle Bounce game">
+        <div class="pg-hud" data-pg-hud aria-live="polite" hidden>
           <div class="pg-seats-bar" data-pg-seats data-count="1"></div>
           <div class="pg-hud-meta">
             <span class="pg-hud-pill"><span>Stage</span><b data-pg-h="stage">1/5</b></span>
-            <span class="pg-hud-pill pg-hud-pill--orange"><span>Orange</span><b data-pg-h="orange">18</b></span>
+            <span class="pg-hud-pill pg-hud-pill--orange"><span>Gems</span><b data-pg-h="orange">18</b></span>
             <span class="pg-hud-pill pg-hud-pill--fever"><span>Fever</span><b data-pg-h="fever">1×</b></span>
           </div>
         </div>
@@ -75,14 +72,14 @@ const gameSchema = [
             data-pg-canvas
             width="800"
             height="620"
-            aria-label="Roast and Bounce pegboard"
+            aria-label="Jungle Bounce gem board"
           ></canvas>
 
           <noscript>
-            <p class="pg-off">Roast &amp; Bounce needs JavaScript to play.</p>
+            <p class="pg-off">Jungle Bounce needs JavaScript to play.</p>
           </noscript>
 
-          <div class="pg-overlay" data-pg-overlay role="region" aria-label="Roast and Bounce menu">
+          <div class="pg-overlay" data-pg-overlay role="region" aria-label="Jungle Bounce menu">
             <div class="pg-overlay-body" data-pg-overlay-body></div>
           </div>
         </div>
@@ -94,8 +91,8 @@ const gameSchema = [
           <button type="button" class="pg-touch-btn pg-touch-btn--p3" data-pg-fire="3" hidden>P4 fire / flip</button>
         </div>
 
-        <div class="sign sign--brown pg-cmdbar">
-          <p data-pg-status>Pick a table to start.</p>
+        <div class="pg-cmdbar">
+          <p data-pg-status>Enter the jungle to start.</p>
           <div class="pg-cmd-actions">
             <span class="pg-hud-pill" data-pg-seed hidden>Seed</span>
             <button type="button" data-pg-fast aria-pressed="false" title="Hold F or right-click to speed up shots">Fast</button>
@@ -111,42 +108,41 @@ const gameSchema = [
     <div class="site-container">
       <div class="pg-guide-grid">
         <div class="torn ruled pg-paper">
-          <h2 id="guide-heading">What is in this game</h2>
+          <h2 id="guide-heading">How Jungle Bounce works</h2>
           <p>
-            I built this Peggle roguelike around my coffee photos, my Snoopy drawings, Scout, and Theo.
-            There are {ARCHETYPES.length} randomly generated board layouts, {RELIC_LIST.length} stackable relics,
-            and simultaneous firing for 1 to 4 players so nobody waits around between turns.
+            I overhauled this Peggle roguelike into a jungle temple run with 4 painted biomes, {ARCHETYPES.length} randomly generated clearings, {RELIC_LIST.length} stackable relics, and 8 animal guardians that each change your orb physics and active power.
           </p>
           <ul>
-            <li><strong>Deluxe &amp; Nights:</strong> Super Guide, Multiball, Space Blast, Pyramid wings, Flippers, Fireball, Spooky Ball, Zen Compass, Lucky Spin, and Electrobolt.</li>
-            <li><strong>Extreme &amp; Dual Shot:</strong> Linked portals between sides of the board, plus 3 gold Star pegs for a Starlight Surge.</li>
-            <li><strong>Peggle 2 &amp; Blast:</strong> 2-hit armored pegs, heavy Bowlder tampers, Uber Volt lightning, iced sliding pegs, Ghost phase, caramel drip pegs, and chain bombs.</li>
-            <li><strong>Up to 4 players simultaneous:</strong> Lock in your angle so every cannon fires on the exact same tick. Chain mid-air hits for Mid-Air Clink (+15,000), Triple Clink (+30,000), and Quad Chaos (+50,000), or clip orange pegs together for Crossfire (+30,000).</li>
+            <li><strong>Start with 3 animals:</strong> Kiko the capuchin monkey (bouncy coconut orb), Tiki the emerald toucan (floaty feather orb), and Koa the ancient tortoise (heavy armor-smashing boulder).</li>
+            <li><strong>Unlock 5 more as you play:</strong> Zuzu the poison dart frog, Raya the clouded jaguar, Volt the storm river eel, Sol the sunfire macaw, and Moku the prism chameleon.</li>
+            <li><strong>1 to 4 players at the exact same tick:</strong> Lock in your angle so every totem fires together. Chain mid-air bounces for Mid-Air Clink (+15,000), Triple Clink (+30,000), Quad Chaos (+50,000), and Crossfire (+30,000).</li>
+            <li><strong>Classic Peggle DNA:</strong> Super Guide, Multiball, Spore Nova blast, Bamboo Flippers, Fireball, Spirit Veil ghosting, river portals, gold Star surges, bronze armor, magma bombs, and Jungle Fever waterfall wells.</li>
           </ul>
         </div>
 
         <div class="pg-notes">
           <div class="postit" style="--lean:1.4deg">
             <h3>Same-screen controls (1 to 4P)</h3>
-            <p>P1: A/D, Space to fire, W to flip. P2: Left/Right, Enter, Up. P3: J/L, K, I. P4: V/N, B, G (or Numpad 4/6, 5, 8). On a phone or tablet, drag your vertical lane or tap your colored button below the board.</p>
+            <p>P1: A/D, Space to launch, W to flip. P2: Left/Right, Enter, Up. P3: J/L, K, I. P4: V/N, B, G (or Numpad 4/6, 5, 8). On a phone or tablet, drag your lane or tap your colored button below the board.</p>
           </div>
           <div class="postit" style="--lean:-1.1deg;--postit:#BFE3F5">
-            <h3>Online room codes (up to 4P)</h3>
-            <p>Click Online room to share a 5-letter code with up to 3 friends. The host relays every shot over WebRTC with optional CPU fill for open seats, plus a manual copy-paste fallback if a network blocks public trackers.</p>
+            <h3>Online rooms</h3>
+            <p>Click Online room to create a 4-letter code and share the link with up to 3 friends anywhere. Rooms connect over a WebSocket relay on the server with automatic reconnects, no peer-to-peer hacks or code boxes.</p>
           </div>
           <div class="postit" style="--lean:0.8deg;--postit:#E9F5D8">
             <h3>Shortcut keys</h3>
-            <p>Hold F, backtick, or right-click during a shot to fast-forward. Hold Shift (or U / H for P3 and P4) when you draft Decaf Ghost to phase right through blue pegs.</p>
+            <p>Hold F, backtick, or right-click during a shot to fast-forward. Hold Shift (or Space with Moku) to ghost right through blue gems.</p>
           </div>
         </div>
       </div>
 
-      <div class="pg-roster" aria-label="Playable Masters">
+      <div class="pg-roster" aria-label="Jungle animal guardians">
         {MASTER_LIST.map((m) => (
           <article class="pg-roster-item">
-            <img src={m.portrait} alt={`${m.name}, ${m.title}`} width="64" height="64" loading="lazy" decoding="async" />
+            <img src={m.portrait} alt={`${m.name}, ${m.species}`} width="64" height="64" loading="lazy" decoding="async" />
             <div>
-              <h3>{m.name}</h3>
+              <h3>{m.name} · {m.species}</h3>
+              <p><strong>{m.ballName}.</strong> {m.ballDesc}</p>
               <p><strong>{m.powerName}.</strong> {m.powerDesc}</p>
             </div>
           </article>

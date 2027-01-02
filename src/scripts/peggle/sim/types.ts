@@ -1,6 +1,7 @@
 /**
- * Core simulation types and constants for Roast & Bounce (Peggle roguelike +
- * simultaneous 1-to-4-player multiplayer). Zero DOM imports.
+ * Core simulation types and constants for Jungle Bounce (Peggle roguelike +
+ * 8 unlockable jungle animals + simultaneous 1-to-4-player multiplayer).
+ * Zero DOM imports.
  */
 
 export const BOARD_W = 800;
@@ -15,10 +16,10 @@ export const MAX_PLAYERS = 4;
 export const SINGLE_CANNON_X = BOARD_W / 2;
 export const DUO_CANNON_X: readonly [number, number] = [256, 544];
 export const PLAYER_COLORS: readonly [string, string, string, string] = [
-  '#F59E0B', // P1 Amber
-  '#14B8A6', // P2 Teal
-  '#FB7185', // P3 Coral
-  '#A78BFA', // P4 Violet
+  '#F59E0B', // P1 Sun Amber
+  '#14B8A6', // P2 Lagoon Teal
+  '#FB7185', // P3 Orchid Coral
+  '#A78BFA', // P4 Prism Violet
 ];
 export const PLAYER_LIGHT_COLORS: readonly [string, string, string, string] = [
   '#FEF3C7',
@@ -39,9 +40,9 @@ export const CATCHER_Y = BOARD_H - 28;
 export const CATCHER_BASE_HALF_W = 58;
 export const CATCHER_RIM_R = 7;
 
-export const MIN_AIM_ANGLE = 0.16; // radians from horizontal right (downward)
+export const MIN_AIM_ANGLE = 0.16;
 export const MAX_AIM_ANGLE = Math.PI - 0.16;
-export const HURRY_DURATION = 3.0; // seconds after any player locks in sync mode
+export const HURRY_DURATION = 3.0;
 
 export const FEVER_TIERS: readonly { minCleared: number; mult: number; label: string }[] = [
   { minCleared: 0, mult: 1, label: '1×' },
@@ -56,7 +57,28 @@ export const ULTRA_FEVER_CUPS: readonly number[] = [100000, 100000, 100000, 1000
 
 export const FREE_BALL_THRESHOLDS: readonly number[] = [25000, 75000, 125000];
 
-export type MasterId = 'snoopy' | 'scout' | 'theo' | 'barista';
+export type MasterId =
+  | 'monkey'
+  | 'toucan'
+  | 'tortoise'
+  | 'frog'
+  | 'jaguar'
+  | 'eel'
+  | 'macaw'
+  | 'chameleon';
+
+export type BiomeId = 'canopy' | 'ruins' | 'falls' | 'sanctuary';
+
+export type BallStyle =
+  | 'coconut'
+  | 'feather'
+  | 'boulder'
+  | 'venom'
+  | 'comet'
+  | 'storm'
+  | 'ember'
+  | 'prism';
+
 export type FanfareId = 'ode' | 'william-tell' | 'mountain-king' | 'waltz';
 export type PlayerIndex = 0 | 1 | 2 | 3;
 export type PlayerCount = 1 | 2 | 3 | 4;
@@ -110,31 +132,21 @@ export interface Peg {
   kind: PegKind;
   shape: PegShape;
   modifier: PegModifier;
-  /** Current world coordinates (updated from motion + ice slide). */
   x: number;
   y: number;
-  /** Rest coordinates when motion is none. */
   baseX: number;
   baseY: number;
   r: number;
-  /** Half-length of capsule segment for brick pegs (0 for circles). */
   halfLen: number;
   angle: number;
   motion: PegMotion;
-  /** Remaining armor durability (1 = one crack left, 0 = cracked). */
   armor: number;
-  /** Whether the peg has been lit on the current shot. */
   lit: boolean;
-  /** Removed from board after shot cleanup. */
   removed: boolean;
-  /** Exploded bomb pegs won't detonate twice. */
   detonated: boolean;
-  /** Who lit this peg (for simultaneous multiplayer attribution & Photo Finish). */
   hitBy: PlayerIndex | 'multi' | null;
   hitTick: number;
-  /** Brief flash/pop animation clock (seconds remaining). */
   pulse: number;
-  /** Berg Deep Freeze slide offset and velocity. */
   slideVx: number;
   slideVy: number;
   slideOffsetX: number;
@@ -163,6 +175,7 @@ export interface Portal {
 export interface Ball {
   id: number;
   owner: PlayerIndex;
+  style: BallStyle;
   x: number;
   y: number;
   vx: number;
@@ -173,6 +186,9 @@ export interface Ball {
   ghostly: boolean;
   spookyLeft: number;
   uberVolt: boolean;
+  venomSplash: boolean;
+  stormArcs: boolean;
+  canPhaseAnytime: boolean;
   isBonusGold: boolean;
   portalCooldown: number;
   clinkCooldown: number;
@@ -206,7 +222,6 @@ export interface Cannon {
   locked: boolean;
   lockedAngle: number;
   hurryTimer: number;
-  /** Turns remaining on active buffs. */
   guideTurns: number;
   flipperTurns: number;
   fireballTurns: number;
@@ -225,9 +240,7 @@ export interface Cannon {
   powerActivations: number;
   mood: 'idle' | 'happy' | 'zoom' | 'dizzy' | 'sleep';
   moodTimer: number;
-  /** Local reload timer for optional Free Fire rhythm. */
   reloadTimer: number;
-  /** Tracks which power triggered on last green hit for UI banners. */
   lastPowerLabel: string;
 }
 
@@ -291,20 +304,25 @@ export interface RelicDef {
 export interface MasterDef {
   readonly id: MasterId;
   readonly name: string;
+  readonly species: string;
   readonly title: string;
+  readonly ballName: string;
+  readonly ballDesc: string;
+  readonly ballStyle: BallStyle;
+  readonly ballRadiusMult: number;
+  readonly gravityMult: number;
+  readonly restitutionMult: number;
+  readonly launchSpeedMult: number;
+  readonly orangePointsMult: number;
   readonly powerName: string;
   readonly powerDesc: string;
   readonly passiveDesc: string;
+  readonly starter: boolean;
+  readonly unlockHint: string;
   readonly fanfare: FanfareId;
+  readonly color: string;
   readonly accent: string;
   readonly portrait: string;
-  readonly moodSprites?: {
-    readonly idle: string;
-    readonly happy: string;
-    readonly zoom: string;
-    readonly dizzy: string;
-    readonly sleep: string;
-  };
   readonly icon: string;
   readonly baseMugBonus: number;
   readonly catchBonus: number;
@@ -333,6 +351,7 @@ export interface BoardTwistTag {
 
 export interface BoardSpec {
   readonly archetype: BoardArchetypeId;
+  readonly biome: BiomeId;
   readonly name: string;
   readonly subtitle: string;
   readonly seed: number;
@@ -352,6 +371,7 @@ export interface BoardSpec {
 
 export interface BoardOption {
   readonly archetype: BoardArchetypeId;
+  readonly biome: BiomeId;
   readonly name: string;
   readonly subtitle: string;
   readonly seed: number;
@@ -422,7 +442,6 @@ export interface BoardState {
   phase: BoardPhase;
   playerCount: PlayerCount;
   isMultiplayer: boolean;
-  /** Kept as alias for multiplayer checks. */
   isTwoPlayer: boolean;
   isCoop: boolean;
   stage: number;
@@ -444,7 +463,6 @@ export interface BoardState {
   shotTick: number;
   volleyCount: number;
   nextBallId: number;
-  /** Dynamic slow-motion factor during final orange peg drama. */
   slowMo: number;
   zoomTarget: { x: number; y: number } | null;
   camZoom: number;
@@ -462,13 +480,10 @@ export interface BoardState {
   starSurgeActive: boolean;
   clinksThisBoard: number;
   styleShots: StyleShotRecord[];
-  /** Shared RNG state inside board for deterministic effects (purple teleport, coin flip, lightning). */
   rngSeed: number;
-  /** Visual beam arcs queued during this tick for renderer. */
   lightningArcs: { x1: number; y1: number; x2: number; y2: number; color: string; ttl: number }[];
   steamPuffs: SteamPuff[];
   events: SimEvent[];
-  /** Outcome metadata once cleared or failed. */
   clearStats: {
     ace: boolean;
     fullClear: boolean;
@@ -483,7 +498,17 @@ export interface StepInput {
   phase: boolean[];
 }
 
-export type RunPhase = 'title' | 'setup' | 'lobby' | 'map' | 'playing' | 'draft' | 'shop' | 'stage-result' | 'match-result' | 'run-over';
+export type RunPhase =
+  | 'title'
+  | 'setup'
+  | 'lobby'
+  | 'map'
+  | 'playing'
+  | 'draft'
+  | 'shop'
+  | 'stage-result'
+  | 'match-result'
+  | 'run-over';
 
 export interface ShopItem {
   readonly id: string;
@@ -504,13 +529,13 @@ export interface RunState {
   seats: SeatKind[];
   masters: MasterId[];
   stage: number;
-  maxStages: number; // 5 main stages + boss; endless goes beyond
+  maxStages: number;
   endless: boolean;
   beans: number;
   relics: RelicId[][];
   carryBalls: number[];
   totalScore: number[];
-  wins: number[]; // Best-of-3 Duel score per seat
+  wins: number[];
   matchTargetWins: number;
   mapChoices: BoardOption[];
   currentBoardOption: BoardOption | null;
@@ -541,11 +566,15 @@ export interface TrophyDef {
 export interface SaveData {
   bestSoloScore: number;
   highestStage: number;
+  stagesCleared: number;
   runsWon: number;
   aceClears: number;
   fullClears: number;
+  maxCombo: number;
+  multiplayerWins: number;
   totalClinks: number;
   totalShots: number;
+  unlockedAnimals: MasterId[];
   trophies: string[];
   settings: {
     muted: boolean;
