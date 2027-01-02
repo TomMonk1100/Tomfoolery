@@ -89,3 +89,8 @@ changed from the plan and why, what the next agent must know.
 - Cards say when they work, what they do in numbers, and what the next level adds. Boss fights have open sky above.
 - Checked: whole runs at desktop, upright and sideways phone sizes in Chromium, on a software renderer.
   Not checked: a real phone, frame rate on a real graphics chip, Safari, Firefox, a gamepad, how it sounds.
+
+## Black and flickering in Safari on a MacBook, January 1, 2027
+- Tom could not play the first 3D version: about 80% black, flickering. Most likely cause: broken numbers in the shaders
+  spread by the bloom (see the traps in section 12). Planting a few in Chromium blacked out the whole screen; with the fix it does not.
+- Settings has a Picture choice: full 3D, light 3D without bloom, or flat. Not yet seen on Tom's MacBook.

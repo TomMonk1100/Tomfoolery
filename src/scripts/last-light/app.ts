@@ -51,11 +51,14 @@ export function startLastLight(root: HTMLElement): () => void {
   // The 3D picture comes in its own file. Until it is here, or where it can't run, the plain one does.
   let stage3: ReturnType<typeof import('./view/three/stage.js').createStage> | null = null, gone = false, since = 0;
   const ask = new URLSearchParams(location.search), plain = ask.has('plain');
+  const level = () => { const q = save.settings.quality; return ask.get('look') ?? (q !== 'auto' && q !== 'flat' ? q : window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700 ? 'medium' : 'high'); };
+  const flat = () => save.settings.quality === 'flat';
+  /** Takes up the picture chosen in settings. */
+  const look = () => { stage.classList.toggle('ll-deep', !!stage3 && !flat()); if (!flat()) stage3?.aim(level()); };
   if (!plain) import('./view/three/stage.js').then(({ createStage }) => {
     if (gone) return;
-    const small = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700;
-    stage3 = createStage(back, { level: ask.get('look') ?? (small ? 'medium' : 'high'), still: () => still.matches });
-    stage.classList.add('ll-deep');
+    stage3 = createStage(back, { level: level(), still: () => still.matches });
+    look();
     resize();
   }).catch(() => { stage3 = null; });
 
@@ -149,6 +152,7 @@ export function startLastLight(root: HTMLElement): () => void {
   const toggle = () => { if (panel) setPanel(null); else pause(); };
   function change(settings: Settings) {
     save.settings = settings;
+    look();
     store(save);
     if (flight) flight.style = settings.fly; // may be changed in the middle of a flight
     input.layout(settings.touch);
@@ -243,7 +247,7 @@ export function startLastLight(root: HTMLElement): () => void {
   }
 
   function draw(alpha: number) {
-    if (stage3 && !stage3.lost) {
+    if (stage3 && !stage3.lost && !flat()) {
       if (flight && !porch) { stage3.flight(flight, prev, alpha, juice, pen); return; }
       pen.clearRect(0, 0, w, hgt);
       const act = porch || !run ? 0 : run.act;

@@ -27,6 +27,7 @@ export function pauseScreen(o: { title: string; settings: Settings; change(next:
       slider('effects', 'Sound'),
       flip('shake', 'Shake', s.shake ? 'on' : 'off', { shake: !s.shake }),
       flip('touch', 'Touch buttons', s.touch, { touch: s.touch === 'corner' ? 'classic' : 'corner' }),
+      flip('look', 'Picture', s.quality === 'flat' ? 'flat' : s.quality === 'low' ? 'light 3D' : 'full 3D', { quality: s.quality === 'flat' ? 'auto' : s.quality === 'low' ? 'flat' : 'low' }),
       flip('slow', 'Slower game', s.slow ? 'on' : 'off', { slow: !s.slow })),
     h('p', { class: 'll-sub' }, 'Gentle night: more lights and weaker Hush, from your next run.'));
 }

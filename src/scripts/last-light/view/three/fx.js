@@ -1,7 +1,7 @@
 // Flat light over the models: warnings, health, the Hush's own tricks, and the Dark itself.
 import * as T from 'three';
 import { HUE } from '../ship';
-import { ACTS, INK, shared } from './look.js';
+import { ACTS, INK, SAFE, shared } from './look.js';
 import { BLADE } from '../../sim/foes/clockhand';
 import { REACH, WEDGE } from '../../sim/foes/lamplighter';
 import { FACE, HANDS } from '../../sim/foes/lasthour';
@@ -66,22 +66,22 @@ export function createDark() {
   const u = { time: shared.time, x: { value: -999 }, edge: { value: new T.Color(INK.magenta) }, glow: { value: new T.Color('#8A3BFF') } };
   const mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, uniforms: u,
     vertexShader: 'varying vec2 w; void main() { vec4 p = modelMatrix * vec4(position, 1.0); w = p.xy; gl_Position = projectionMatrix * viewMatrix * p; }',
-    fragmentShader: /* glsl */`varying vec2 w; uniform float time, x; uniform vec3 edge, glow;
+    fragmentShader: /* glsl */`${SAFE}varying vec2 w; uniform float time, x; uniform vec3 edge, glow;
       float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }
       void main() {
         // Long licks of ink reaching ahead of the wall, all moving the same way.
-        float lick = (n(vec2(w.y * 0.34 + 90.0, time * 0.9)) - 0.5) * 3.2 + (n(vec2(w.y * 1.1 + 40.0, time * 1.7)) - 0.5) * 1.4 + pow(n(vec2(w.y * 0.8 + 200.0, time * 0.6)), 4.0) * 7.0;
+        float lick = (n(vec2(w.y * 0.34 + 90.0, time * 0.9)) - 0.5) * 3.2 + (n(vec2(w.y * 1.1 + 40.0, time * 1.7)) - 0.5) * 1.4 + pow(max(0.0, n(vec2(w.y * 0.8 + 200.0, time * 0.6))), 4.0) * 7.0;
         float d = x + lick - w.x; if (d < -2.2) discard;
         float swirl = n(vec2(w.x * 0.22 + time * 0.35, w.y * 0.22 - time * 0.12) + n(w * 0.16 + 50.0) * 2.0 + 300.0);
         vec3 c = mix(vec3(0.006, 0.003, 0.014), vec3(0.055, 0.016, 0.10), step(0.56, swirl)); c = mix(c, vec3(0.10, 0.02, 0.15), step(0.7, swirl) * exp(-d * 0.12));
-        float a = smoothstep(0.0, 0.05, d) * mix(0.93, 1.0, smoothstep(0.0, 7.0, d)), rim = smoothstep(0.34, 0.0, abs(d - 0.18));
+        float a = ease(0.0, 0.05, d) * mix(0.93, 1.0, ease(0.0, 7.0, d)), rim = ease(0.34, 0.0, abs(d - 0.18));
         c += edge * rim * 1.9 + glow * exp(-max(0.0, d) * 1.1) * 0.35 * step(0.0, d);
         // Eyes. Each has its own time to open.
-        vec2 g = vec2(w.x * 0.26, w.y * 0.26) + 400.0, id = floor(g), o = fract(g) - 0.5 - (vec2(h(id), h(id + 7.0)) - 0.5) * 0.4; float k = h(id + 3.0), open = step(0.52, k) * smoothstep(0.1, 0.4, sin(time * (0.35 + k * 0.5) + k * 40.0)) * smoothstep(1.2, 3.0, d);
+        vec2 g = vec2(w.x * 0.26, w.y * 0.26) + 400.0, id = floor(g), o = fract(g) - 0.5 - (vec2(h(id), h(id + 7.0)) - 0.5) * 0.4; float k = h(id + 3.0), open = step(0.52, k) * ease(0.1, 0.4, sin(time * (0.35 + k * 0.5) + k * 40.0)) * ease(1.2, 3.0, d);
         float e = 0.0; for (int i = -1; i < 2; i += 2) { vec2 q = o - vec2(float(i) * 0.10, 0.0); q.y += q.x * float(i) * -0.5; e = max(e, step(abs(q.x) * 1.0 + abs(q.y) * (2.2 / max(0.05, open)), 0.065)); }
         c += edge * e * open * 2.2;
-        float halo = smoothstep(-2.2, 0.0, d) * (1.0 - step(0.0, d)); gl_FragColor = vec4(mix(c, glow * 0.9, halo), max(a, halo * halo * 0.32));
+        float halo = ease(-2.2, 0.0, d) * (1.0 - step(0.0, d)); gl_FragColor = vec4(mix(c, glow * 0.9, halo), max(a, halo * halo * 0.32));
       }` });
   const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), mat); mesh.frustumCulled = false; mesh.renderOrder = 20;
   return { mesh, update(f, cam, wide) { const x = f.darkX / 10, left = cam.x / 10 - wide / 20 - 6; mesh.visible = x + 9 > left; if (!mesh.visible) return; u.x.value = x; const w = x + 9 - left, h = cam.h / 10 + 8; mesh.scale.set(w, h, 1); mesh.position.set(left + w / 2, -cam.y / 10, 0); }, dispose() { mesh.geometry.dispose(); mat.dispose(); } };

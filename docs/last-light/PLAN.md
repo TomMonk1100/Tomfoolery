@@ -438,6 +438,9 @@ Three.js included (146 KB of it; the game is about 245 in all). No new objects m
   on `astro:before-swap`, stop the loop, close audio and dispose the renderer.
 - Chrome without a graphics card draws this slowly. Use `__light.tick()` in tests,
   not real time, and give screenshots up to 45 s.
+- One broken number (NaN) in one pixel, and the bloom turns the whole picture black. Real graphics cards make them from
+  `pow` of a tiny negative or `normalize` of nothing; the software renderer in test browsers does not. Use `unit`, `ease`
+  and `max(0.0, x)` from `SAFE` in `look.js`. `shaders.test.ts` checks the source, and a cleaning pass runs before the bloom.
 - A container query can't style the container itself: to change `.ll-screen` by size, ask `ll-stage`.
 - `?look=low`, `medium` or `high` starts at that quality. Phones start on medium. It steps down by itself, never up.
 - Tailwind is on the page. Don't use class names it owns, such as `ring`, `grid` or `hidden`.

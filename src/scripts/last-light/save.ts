@@ -5,7 +5,7 @@ import { nowCalled, PERSON } from './data/people';
 import { HOURS } from './data/hours';
 import { STARS } from './data/sky';
 
-export interface Settings { music: number; effects: number; quality: 'auto' | 'low' | 'medium' | 'high'; shake: boolean; touch: 'corner' | 'classic'; slow: boolean; gentle: boolean; fly: FlyStyle }
+export interface Settings { music: number; effects: number; quality: 'auto' | 'low' | 'medium' | 'high' | 'flat'; shake: boolean; touch: 'corner' | 'classic'; slow: boolean; gentle: boolean; fly: FlyStyle }
 /** What lasts between runs. `hour` is how many of the twelve have been turned back; `lit` the stars bought with starlight. */
 export interface Save { version: 2; starlight: number; lit: string[]; hour: number; runs: number; people: string[]; coPilot: string; frame: string; settings: Settings; seen: string[]; run: Run | null }
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -45,7 +45,7 @@ function readSettings(v: unknown, storage: Store | undefined): Settings {
   return {
     music: volume(s.music, 'lander-music-vol', d.music),
     effects: volume(s.effects, 'lander-sfx-vol', d.effects),
-    quality: (['auto', 'low', 'medium', 'high'] as const).find((q) => q === s.quality) ?? d.quality,
+    quality: (['auto', 'low', 'medium', 'high', 'flat'] as const).find((q) => q === s.quality) ?? d.quality,
     shake: bool(s.shake, d.shake),
     touch: s.touch === 'corner' || s.touch === 'classic' ? s.touch : old('lander-touch-layout') === 'classic' ? 'classic' : d.touch,
     slow: bool(s.slow, d.slow), gentle: bool(s.gentle, d.gentle),
