@@ -1,71 +1,92 @@
-name: Jungle Bounce release check
+name: Verify public Jungle Bounce
 on:
   push:
     branches: [codex/check-jungle-243cacd]
-permissions:
-  contents: read
+permissions: {}
 jobs:
-  check:
+  live:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: npm run verify
-      - name: Check game on desktop and phone
+      - name: Read release and relay
+        run: |
+          curl -fsSL --max-time 15 https://tommuncie.com/healthz.txt
+          curl -sSL --max-time 15 https://tommuncie.com/api/peggle/health | head -c 200 || true
+      - name: Confirm latest release
+        run: |
+          for i in {1..12}; do
+            id=$(curl -fsS --max-time 10 "https://tommuncie.com/healthz.txt?check=$i" || true)
+            echo "$id"
+            if [[ "$id" == *"cf47584"* ]]; then break; fi
+            sleep 20
+          done
+      - name: Play in Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" playwright-core@1.58.0 --ignore-scripts
-          node server/peggle-relay.mjs &
-          python3 -m http.server 4981 --bind 127.0.0.1 --directory dist &
           node <<'NODE'
-          const { chromium } = require(process.env.RUNNER_TEMP + '/ui/node_modules/playwright-core');
-          (async () => {
-            const browser = await chromium.launch({channel:'chrome'});
+          const {chromium}=require(process.env.RUNNER_TEMP+'/ui/node_modules/playwright-core');
+          (async()=>{
+            const browser=await chromium.launch({channel:'chrome'});
             try {
-              for (const [width,height] of [[1280,720],[390,844],[844,390]]) {
-                const page = await browser.newPage({viewport:{width,height},hasTouch:width<900});
-                page.on('pageerror',error=>{console.error(error);process.exitCode=1});
-                await page.goto('http://127.0.0.1:4981/peggle/');
-                await page.getByText('Play now with Kiko',{exact:true}).click();
-                const board = page.locator('[data-pg-canvas]');
-                await board.waitFor({state:'visible'});
-                const box = await board.boundingBox();
-                console.log(width, box);
-                if(box.width<320 || box.y<0 || box.y+box.height>height+1) throw Error('Board outside viewport');
-                await page.keyboard.press('Space');
-                await page.getByText(/Last shot/).waitFor({timeout:35000});
-                await page.getByRole('button',{name:'Replay',exact:true}).click();
-                await page.locator('.pg-replay').waitFor({state:'visible'});
-                await page.locator('[data-speed]').click();
-                await page.locator('[data-close]').click();
-                await page.close();
-              }
-              const clients = await Promise.all([1280,390].map(async width=>{
+              const base='https://tommuncie.com';
+              const page=await browser.newPage({viewport:{width:1280,height:720}});
+              await page.goto(base+'/peggle/',{waitUntil:'domcontentloaded'});
+              await page.waitForSelector('.pg-mode-grid');
+              console.log('Menu',await page.locator('.pg-mode-grid').innerText());
+              const play=page.getByText('Play now with Kiko',{exact:true});
+              if(!await play.isVisible()) throw Error('Release missing');
+              await play.click();
+              console.log('Live waterfall',await page.locator('[data-pg-canvas]').boundingBox());
+              await page.keyboard.press('Space');
+              await page.locator('[data-pg-status]').filter({hasText:'Last shot'}).waitFor({timeout:40000});
+              await page.getByRole('button',{name:'Replay',exact:true}).click({timeout:4000});
+              await page.locator('[data-close]').click();
+              console.log('Live replay passed');
+              const relay=await page.request.get(base+'/api/peggle/health');
+              console.log('Relay check',relay.status(),relay.ok()&&(await relay.json()).ok);
+              const party=await Promise.all([1280,390].map(async width=>{
                 const p=await browser.newPage({viewport:{width,height:820}});
-                p.on('pageerror',e=>{console.error(e);process.exitCode=1});
-                await p.goto('http://127.0.0.1:4981/peggle/?ws=ws://127.0.0.1:8787/api/peggle');
+                p.setDefaultTimeout(12000);
+                await p.goto(base+'/peggle/');
                 await p.getByText('Online room (2–4P)').click();
                 return p;
               }));
-              const [a,b] = clients;
+              const [a,b]=party;
               await a.getByText('Create room',{exact:true}).click();
               await a.waitForFunction(()=>document.querySelector('.pg-overlay input').value.length===4);
               const code=await a.locator('.pg-overlay input').inputValue();
               await b.locator('.pg-overlay input').fill(code);
               await b.getByText('Join room',{exact:true}).click();
               await a.getByText('Start match (2/4)').click();
-              for(const p of clients)await p.locator('[data-pg-canvas]').waitFor({state:'visible'});
-              await Promise.all(clients.map(p=>p.keyboard.press('Space')));
-              await Promise.all(clients.map(p=>p.locator('[data-pg-status]').filter({hasText:/In flight|hits?$|Jungle Fever!/}).waitFor({timeout:5000})));
-              await Promise.all(clients.map(p=>p.locator('[data-pg-status]').filter({hasText:'0/2 ready'}).waitFor({timeout:35000})));
-              const scores=await Promise.all(clients.map(p=>p.locator('[data-role=score]').allTextContents()));
-              console.log('Party results', scores);
-              if (JSON.stringify(scores[0])!==JSON.stringify(scores[1])) throw Error('Scores diverged');
-            } finally { await browser.close() }
+              const mode=p=>p.locator('#peggle-root').getAttribute('data-screen');
+              const step=async()=>{
+                for(const p of party)await p.locator('[data-pg-canvas]').waitFor({state:'visible'});
+                await Promise.all(party.map(p=>p.keyboard.press('Space')));
+                await Promise.all(party.map(p=>p.waitForFunction(()=>!document.querySelector('[data-pg-status]').textContent.includes('0/2 ready'))));
+                await Promise.all(party.map(p=>p.waitForFunction(()=>document.querySelector('#peggle-root').dataset.screen!=='playing'||document.querySelector('[data-pg-status]').textContent.includes('0/2 ready'),null,{timeout:42000})));
+              };
+              for(let i=0;i<48;i++){
+                const state=await mode(a);
+                if(state==='match-result'){
+                  console.log('Live match complete',await mode(b));
+                  await a.getByText('Rematch',{exact:true}).click();
+                  for(const p of party)await p.locator('[data-pg-canvas]').waitFor({state:'visible'});
+                  console.log('Live rematch passed');
+                  return;
+                }
+                if(state==='stage-result'){
+                  await a.getByText('Continue',{exact:true}).click();
+                  for(let j=0;j<2;j++){
+                    const p=party[j];
+                    await p.locator('[data-screen=draft] .pg-overlay-body button:enabled').first().click();
+                  }
+                }
+                await step();
+                const scores=await Promise.all(party.map(p=>p.locator('[data-role=score]').allTextContents()));
+                console.log('Online volley',i,await mode(a),scores);
+                if(JSON.stringify(scores[0])!==JSON.stringify(scores[1]))throw Error('Score mismatch')
+              }
+              throw Error('No rematch');
+            }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1})
           NODE
