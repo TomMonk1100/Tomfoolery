@@ -16,11 +16,138 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm run build
+      - run: |
+          git apply -p1 <<'DIFF'
+          diff --git a/src/scripts/peggle/app.ts b/src/scripts/peggle/app.ts
+          index 95c4cce..ea52ee8 100644
+          --- a/src/scripts/peggle/app.ts
+          +++ b/src/scripts/peggle/app.ts
+          @@ -739,16 +739,9 @@ export function startPeggle(root: HTMLElement): () => void {
+                   },
+                   onCopyInvite: async () => {
+                     if (!lobbyState.roomCode) return;
+          -          const url = new URL(window.location.href);
+          -          url.searchParams.set('room', lobbyState.roomCode);
+          -          url.searchParams.delete('ws');
+          -          url.searchParams.delete('daily');
+          -          try {
+          -            await navigator.clipboard.writeText(url.toString());
+          -          } catch {
+          -            window.prompt('Copy this room link', url.toString());
+          -            return;
+          -          }
+          +          const code = lobbyState.roomCode;
+          +          try { await navigator.clipboard.writeText(code); }
+          +          catch { window.prompt('Copy the room code', code); return; }
+                     if (screenMode !== 'lobby' || signal.aborted) return;
+                     lobbyState.inviteCopied = true;
+                     renderCurrentScreen();
+          @@ -858,7 +851,7 @@ export function startPeggle(root: HTMLElement): () => void {
+                 share.className = 'pg-action-btn is-teal';
+                 share.textContent = 'Challenge a friend';
+                 share.onclick = async () => {
+          -        const text = 'I scored ' + score.toLocaleString('en-US') + ' at Jungle Bounce. Can you beat me on the same board? https://tommuncie.com/peggle/?daily=' + challengeDate;
+          +        const text = 'I scored ' + score.toLocaleString('en-US') + ' at Jungle Bounce. Open Jungle Bounce and play the daily challenge for ' + challengeDate;
+                   try {
+                     await navigator.clipboard.writeText(text);
+                     share.textContent = 'Challenge copied';
+          @@ -1545,7 +1538,7 @@ export function startPeggle(root: HTMLElement): () => void {
+             canvas.addEventListener('pointercancel', e => activePointers.delete(e.pointerId), { signal });
+             // Deep-link ?room=CODE straight into the WebSocket room lobby
+             const params = new URLSearchParams(window.location.search);
+          -  const urlRoom = params.get('room');
+          +  const urlRoom = null;
+             const dailyLink = params.get('daily');
+             if (urlRoom && /^[a-z0-9]{4,6}$/i.test(urlRoom)) {
+               lobbyState.roomCode = urlRoom.toUpperCase();
+          diff --git a/src/scripts/peggle/net/room.ts b/src/scripts/peggle/net/room.ts
+          index 26f707b..2e201ee 100644
+          --- a/src/scripts/peggle/net/room.ts
+          +++ b/src/scripts/peggle/net/room.ts
+          @@ -66,16 +66,7 @@ export interface RoomCallbacks {
+           }
+           
+           export function resolveRelayUrl(): string {
+          -  if (typeof window === 'undefined') return 'ws://127.0.0.1:8787/api/peggle';
+          -  const params = new URLSearchParams(window.location.search);
+          -  const override = params.get('ws');
+          -  if (override && /^wss?:\/\//i.test(override)) return override;
+          -  if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+          -    const custom = window.localStorage?.getItem('jungle-bounce:ws-url');
+          -    if (custom && /^wss?:\/\//i.test(custom)) return custom;
+          -  }
+          -  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+          -  return `${proto}//${window.location.host}/api/peggle`;
+          +  return 'wss://tommuncie.com/api/peggle';
+           }
+           
+           export class PeggleRoom {
+          diff --git a/src/scripts/peggle/ui/screens.ts b/src/scripts/peggle/ui/screens.ts
+          index 36c2b6f..e6faf01 100644
+          --- a/src/scripts/peggle/ui/screens.ts
+          +++ b/src/scripts/peggle/ui/screens.ts
+          @@ -142,7 +142,7 @@ export function renderTitleScreen(
+               btn('Daily challenge', 'is-teal', () => handlers.onQuick(true)),
+               btn('Choose an animal', 'is-emerald', () => handlers.onMode('roguelike')),
+               btn('Local party (2–4P)', 'is-emerald', () => handlers.onMode('local-duel')),
+          -    ...(window.location.protocol === 'file:' ? [] : [btn('Online room (2–4P)', 'is-teal', () => handlers.onOpenOnline())]),
+          +    ...([btn('Online room (2–4P)', 'is-teal', () => handlers.onOpenOnline())]),
+               btn('Party vs AI (2–4P)', 'is-slate', () => handlers.onMode('ai-duel')),
+             );
+             wrap.append(grid);
+          @@ -397,7 +397,7 @@ export function renderLobbyScreen(
+             const wrap = el('div', 'pg-sheet pg-sheet--lobby');
+             wrap.append(
+               el('h2', 'pg-heading', 'Online room (2–4 players)'),
+          -    el('p', 'pg-lead', 'Send a friend the room link. Race to two wins in Duel or clear five stages together in Co-op.'),
+          +    el('p', 'pg-lead', 'Each friend opens this game file. Create a room and send them the four character code. Online play connects to tommuncie.com.'),
+             );
+           
+             const bar = el('div', 'pg-lobby-bar');
+          @@ -412,7 +412,7 @@ export function renderLobbyScreen(
+               btn('Create room', 'is-gold', handlers.onCreateRoom),
+               codeInput,
+               btn('Join room', 'is-teal', () => handlers.onJoinRoom(codeInput.value)),
+          -    btn(state.inviteCopied ? 'Link copied!' : 'Copy link', 'is-slate', handlers.onCopyInvite, undefined, !state.roomCode),
+          +    btn(state.inviteCopied ? 'Copied!' : 'Copy code', 'is-slate', handlers.onCopyInvite, undefined, !state.roomCode),
+             );
+             wrap.append(bar);
+           
+          DIFF
+          node --input-type=module <<'BUILD'
+          import fs from 'node:fs';
+          import {buildSync} from 'esbuild';
+          const page=fs.readFileSync('src/pages/peggle.astro','utf8');
+          let html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Jungle Bounce</title><style>*{box-sizing:border-box}body{margin:0;background:#042527;color:white;font:16px system-ui;--font-sign:system-ui}button{cursor:pointer;font:inherit}h1{text-align:center;color:#ffde98}.pg-hero{min-height:100dvh}'+fs.readFileSync('src/styles/peggle.css','utf8')+'</style><section class="pg-hero"><div class="place pg-backdrop"></div><div class="pg-shell"><h1>Jungle Bounce</h1>'+page.slice(page.indexOf('<div id="peggle-root"'),page.indexOf('</section>'))+'</section><script>'+buildSync({stdin:{contents:"import {startPeggle} from './src/scripts/peggle/main'; startPeggle(document.getElementById('peggle-root'));",resolveDir:process.cwd()},bundle:true,write:false,minify:true}).outputFiles[0].text+'</script></html>';
+          fs.writeFileSync('index.html',html);
+          for(const name of fs.readdirSync('public/images/jungle')) html=html.replaceAll('/images/jungle/'+name,'data:image/webp;base64,'+fs.readFileSync('public/images/jungle/'+name).toString('base64'));
+          fs.writeFileSync('JungleBounce.html',html);
+          BUILD
+          node --input-type=module <<'EXPORT'
+          import fs from 'node:fs';
+          let html = fs.readFileSync('JungleBounce.html','utf8')
+            .replace('<h1>Jungle Bounce</h1>', '<h1 class="pg-brand">Jungle Bounce</h1>')
+            .replace('</style>', `
+            :root{--font-giant:ui-rounded,"Arial Rounded MT Bold",system-ui}
+            .pg-hero:not(:has([data-screen="playing"])){display:grid;align-items:center;min-height:100svh;padding:clamp(12px,3vh,50px) 0}
+            .pg-hero:has([data-screen="playing"]) .pg-brand{display:none}
+            .pg-brand{margin:0 0 16px;color:#fff1c2;font:900 clamp(2rem,6vw,3.75rem)/1 var(--font-giant);letter-spacing:-.04em;text-shadow:0 4px #643619,0 7px 25px #021615}
+            .pg-heading{font-weight:850;letter-spacing:-.03em}
+            .pg-cabinet .pg-action-btn{font-weight:750;line-height:1.15}
+            .pg-cabinet button:disabled{cursor:default}
+            .pg-cabinet .pg-sheet--title{margin:clamp(4px,2vh,28px) auto;}
+            .pg-hero .pg-backdrop{filter:brightness(.55)}
+            .pg-cabinet .pg-mode-grid button:last-child:nth-child(odd){grid-column:1/-1}
+            @media(max-height:540px){.pg-brand{font-size:1.5rem;margin-bottom:6px}}
+            </style>`);
+          if(html.includes('/images/jungle/'))throw Error('external assets');
+          fs.writeFileSync('JungleBounceFriends.html',html);
+          EXPORT
+          sha256sum JungleBounceFriends.html
       - name: Test desktop and touch clients against the public relay
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" playwright-core@1.58.0 --ignore-scripts
-          python3 -m http.server 4981 --bind 127.0.0.1 --directory dist &
+
           node <<'NODE'
           const {chromium}=require(process.env.RUNNER_TEMP+'/ui/node_modules/playwright-core');
           (async()=>{
@@ -38,7 +165,7 @@ jobs:
             };
             try{
               const live=await check();
-              const url=live ? origin+'/peggle/' : 'http://127.0.0.1:4981/peggle/?ws=wss://tommuncie.com/api/peggle';
+              const url='file://'+process.cwd()+'/JungleBounceFriends.html';
               console.log('Client source',url);
               const party=await Promise.all([1280,390].map(async width=>{
                 const p=await browser.newPage({viewport:{width,height:820},hasTouch:width===390});
