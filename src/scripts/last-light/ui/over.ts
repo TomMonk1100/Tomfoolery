@@ -19,7 +19,7 @@ export function overScreen(o: { run: Run; hour: number; turned: boolean; starlig
   const stop = run.layer >= 4 ? BOSSES[run.act] : `${ACTS[run.act]}, stop ${Math.max(0, run.layer) + 1} of 5`;
   return h('section', { class: `ll-menu ll-over${won ? ' ll-won' : ''}${dawn ? ' ll-dawn' : ''}`, 'aria-label': 'End of run' },
     clockFace(o.hour),
-    h('h2', {}, dawn ? 'Good morning.' : won ? 'The Engine lights.' : 'Out of lights'),
+    h('h2', {}, dawn ? 'Good morning.' : won ? 'The Engine lights.' : 'The ship is lost'),
     h('p', { class: 'll-says' }, won ? HOURS[run.hour].says : lastLight(ACTS[run.act], run.home.length)),
     won && o.turned && !dawn ? h('p', { class: 'll-rule' }, h('b', {}, `The clock says ${next.time.toLowerCase()}. ${HOURS.length - o.hour} ${HOURS.length - o.hour === 1 ? 'hour' : 'hours'} to dawn.`), ` Next time: ${next.rule.charAt(0).toLowerCase()}${next.rule.slice(1)}`) : null,
     h('p', { class: 'll-earned' }, starIcon(), h('b', {}, `+${run.stars}`), h('span', {}, `starlight. You have ${o.starlight}.`)),

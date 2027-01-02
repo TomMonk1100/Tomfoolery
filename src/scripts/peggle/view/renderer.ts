@@ -12,7 +12,7 @@
  *  - Sleek dark obsidian-jade & gold floating callouts (de-overlapped, max 4 big banners)
  */
 import { BOARD_BIOMES, MASTERS } from '../data/masters';
-import { getFeverMultiplier, simulateTrajectory } from '../sim/physics';
+import { getFeverMultiplier, simulateTrajectory, STREAMS } from '../sim/physics';
 import {
   BOARD_H,
   BOARD_W,
@@ -342,7 +342,7 @@ const FIREFLIES = Array.from({ length: 18 }, (_, i) => ({
 }));
 
 function drawBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, t: number, reducedMotion: boolean): void {
-  const src = BOARD_BIOMES[board.spec.biome] || BOARD_BIOMES.canopy;
+  const src = board.spec.artDisc || BOARD_BIOMES[board.spec.biome] || BOARD_BIOMES.canopy;
   const img = getImage(src);
 
   if (img) {
@@ -369,12 +369,38 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, t: numbe
   ctx.fillRect(0, 0, BOARD_W, BOARD_H);
 
   // Reflections stay below the last row of targets.
-  if (board.spec.biome === 'falls') {
+  {
     ctx.save();
     for (let i = 0; i < 32; i++) {
       const phase = i * 7.3 + (reducedMotion ? 0 : t * 1.7);
       ctx.fillStyle = 'rgba(232,255,219,' + (0.18 + Math.sin(phase) * 0.15) + ')';
       ctx.fillRect((i * 137) % 800 + 8 * Math.cos(phase), 548 + i * 17 % 65, 9 + i % 15, 1.6);
+    }
+    ctx.restore();
+  }
+
+  if (board.spec.archetype === 'porch-fence' && !board.feverActive) {
+    ctx.save();
+    for (const {y,dir} of STREAMS) {
+      const g = ctx.createLinearGradient(0,y-30,0,y+30);
+      g.addColorStop(0,'rgba(25,232,255,0)');
+      g.addColorStop(0.5,'rgba(25,232,255,.19)');
+      g.addColorStop(1,'rgba(25,232,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(60,y-30,680,60);
+      ctx.strokeStyle = 'rgba(186,255,245,.6)';
+      ctx.lineWidth = 1.6;
+      for (let i=0; i<11; i++) {
+        const u = (i*62 + (reducedMotion ? 0 : t*62)) % 682;
+        const x = dir > 0 ? 60+u : 740-u;
+        ctx.beginPath();
+        ctx.moveTo(x-dir*18,y);
+        ctx.lineTo(x,y);
+        ctx.moveTo(x-dir*5,y-4);
+        ctx.lineTo(x,y);
+        ctx.lineTo(x-dir*5,y+4);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -808,7 +834,11 @@ function drawCannon(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Ca
   ctx.arc(0, 3, 20, 0, Math.PI * 2);
   ctx.fill();
 
-  const img = getImage(master.portrait);
+  const reaction = cannon.masterId !== 'monkey' ? null
+    : cannon.mood === 'happy' ? '/images/jungle/river-cheer.webp'
+    : cannon.mood === 'zoom' || cannon.mood === 'dizzy' || board.slowMo < 1
+      ? '/images/jungle/river-gasp.webp' : null;
+  const img = (reaction && getImage(reaction)) || getImage(master.portrait);
   ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, 17, 0, Math.PI * 2);
@@ -1286,7 +1316,7 @@ export function renderBoard(
   fx: VisualEffects,
   reducedMotion = false,
 ): void {
-  const t = board.simTime;
+  const t = reducedMotion ? 0 : board.simTime;
   const sx = fx.shake > 0 && !reducedMotion ? (Math.random() - 0.5) * fx.shake : 0;
   const sy = fx.shake > 0 && !reducedMotion ? (Math.random() - 0.5) * fx.shake : 0;
 

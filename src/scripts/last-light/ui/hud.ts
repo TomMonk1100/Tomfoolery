@@ -1,11 +1,12 @@
-/** The instruments over the flight: lights, one bar, two buttons. Everything that can be pressed says which key presses it. */
+/** The instruments over the flight: the hull, one bar, two buttons. Everything that can be pressed says which key presses it. */
 import { CARD, heldIn } from '../sim/cards';
 import { dashBack } from '../sim/dash';
+import { tooFast } from '../sim/flight';
 import { skillId, skillName, waitOf } from '../sim/skills';
 import type { Flight, SimEvent } from '../sim/types';
 import { button, h, s } from './dom';
 import { icon, starIcon } from './icons';
-import { ALONE, BOSS_HOW, BOSSES, LOST_LIGHT } from './words';
+import { ALONE, BOSS_HOW, BOSSES } from './words';
 
 const CHAIN_TIME = 4;
 const foeWithin = (f: Flight, reach: number) => f.foes.some((q) => q.mode !== 'dead' && Math.hypot(q.x - f.ship.x, q.y - f.ship.y) < reach);
@@ -17,12 +18,13 @@ const TEACH: { id: string; keys: string; touch: string; when(f: Flight): boolean
   { id: 'bar', keys: 'Fly through the sparks they drop. A full bar is overdrive.', touch: 'Fly through the sparks they drop. A full bar is overdrive.', when: (f) => f.kills >= 3, done: (f) => f.heat > 0.35 || f.boil > 0, show: 'bar' },
   { id: 'dash', keys: 'Shift to dash. It cuts straight through them.', touch: 'Dash. It cuts straight through them.', when: (f) => foeWithin(f, 200), done: () => false, show: 'dash' },
   { id: 'skill', keys: 'Crowded? Press E.', touch: 'Crowded? Use your skill.', when: (f) => f.kills >= 6 && foeWithin(f, 170), done: () => false, show: 'skill' },
+  { id: 'brake', keys: 'Falling fast? Tap Space to slow down before you touch.', touch: 'Falling fast? Tap the big button to slow down before you touch.', when: (f) => tooFast(f) || f.ship.vy > 70 && f.pads.some((p) => Math.abs(p.x - f.ship.x) < p.half && p.y - f.ship.y < 260), done: (f) => f.ship.landed !== null && f.ship.landed > 0 },
   { id: 'land', keys: 'Someone is waving. Come down on their pad.', touch: 'Someone is waving. Come down on their pad.', when: (f) => f.pads.some((p) => p.kind === 'camp' && !p.done), done: (f) => f.pads.some((p) => p.kind === 'camp' && p.done) },
-  { id: 'gate', keys: 'Now land at the gold Gate.', touch: 'Now land at the gold Gate.', when: (f) => f.gateOpen, done: (f) => f.state === 'won' },
+  { id: 'gate', keys: 'Now land at the gold Gate. A soft landing mends 1 hull.', touch: 'Now land at the gold Gate. A soft landing mends 1 hull.', when: (f) => f.gateOpen, done: (f) => f.state === 'won' },
 ];
 
 export function createHud(root: HTMLElement, o: { pause(): void; names(id: string): string; last(id: string): string; knows(id: string): boolean; learn(id: string): void; touch(): boolean }) {
-  const lights = h('div', { class: 'll-lights', role: 'img' }), scrap = h('span'), stars = h('b');
+  const cells = h('div', { class: 'll-cells' }), hullText = h('b'), hullSays = h('small'), hull = h('div', { class: 'll-hull', role: 'img' }, h('span', {}, 'Hull'), cells, hullText, hullSays), scrap = h('span'), stars = h('b');
   const chainText = h('span'), chainFill = h('i'), chain = h('div', { class: 'll-chain' }, chainText, h('div', {}, chainFill));
   chain.hidden = true;
   const map = h('canvas', { class: 'll-minimap', width: 440, height: 88, 'aria-label': 'Map' });
@@ -36,15 +38,13 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
   const tile = (key: string, kind: string) => { const pic = h('div', { class: 'll-act-pic' }), name = h('span'); return { el: h('div', { class: `ll-action ll-a-${kind}` }, pic, h('kbd', {}, key), name), pic, name, id: '' }; };
   const dash = tile('Shift', 'dash'), skill = tile('E', 'skill');
   root.replaceChildren(
-    h('div', { class: 'll-tl' }, lights),
+    h('div', { class: 'll-tl' }, hull),
     h('div', { class: 'll-tr' }, h('div', {}, h('span', { class: 'll-purse' }, starIcon(), stars), scrap, chain), pauseBtn),
     h('div', { class: 'll-top' }, map, task), h('div', { class: 'll-lines' }, say, teach),
     h('div', { class: 'll-bottom' }, dash.el, bar, skill.el));
 
   const put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
-  let sayFor = 0, lost = 0, teaching = false, voice = 0, spoke = 0;
-  const flame = (lit: boolean) => s('svg', { viewBox: '0 0 24 24', class: lit ? 'll-lit' : '', 'aria-hidden': 'true' }, s('path', { d: 'M12 2c2 5 7 8 7 13a7 7 0 0 1-14 0c0-3 2-5 3-7 1 2 2 2 2 3 1-3 1-6 2-9z' }));
-  const shield = () => s('svg', { viewBox: '0 0 24 24', class: 'll-shield', 'aria-hidden': 'true' }, s('path', { d: 'M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6z' }));
+  let sayFor = 0, struck = 0, teaching = false, voice = 0, spoke = 0;
   function message(text: string, seconds = 3) { put(say, text); sayFor = seconds; }
   function drawMap(f: Flight) {
     const pen = map.getContext('2d')!, sx = map.width / f.width, sy = map.height / 800;
@@ -77,7 +77,7 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
   return {
     start(f: Flight) {
       teaching = TEACH.some((t) => !o.knows(`t:${t.id}`));
-      sayFor = voice = spoke = 0;
+      sayFor = voice = spoke = struck = 0;
       put(say, ''); put(teach, '');
       if (f.spec.kind === 'boss') message(BOSS_HOW[f.spec.act], 6);
       if (f.spec.kind === 'engine') message('There it is. Bring her down gently.', 5);
@@ -88,8 +88,12 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
     on(e: SimEvent, f: Flight) {
       if (e.type === 'say') message(e.text);
       else if (e.type === 'crash' && f.rewind <= 0) message(e.why, 3); // during a rewind the picture says why
-      else if (e.type === 'pip-lost') message(LOST_LIGHT[lost++ % LOST_LIGHT.length], 3);
-      else if (e.type === 'light') message('A light back.', 2.5);
+      else if (e.type === 'pip-lost') {
+        struck = 0.5;
+        const first = !o.knows('t:hull');
+        o.learn('t:hull');
+        message(first ? `${f.why}. That cost 1 hull. At zero the run is over.` : e.left === 1 ? `${f.why}. One more hit ends the run.` : `${f.why}. ${e.left} hull left.`, first || e.left === 1 ? 4.5 : 3);
+      } else if (e.type === 'light') message('1 hull mended.', 2.5);
       else if (e.type === 'land' && e.grade !== 'B') message(e.grade === 'S' ? 'Perfect landing' : 'Good landing', 1.6);
       else if (e.type === 'gate-open') message('The Gate is open.');
       else if (e.type === 'dark-near') message('The Dark is close. Sparks count double here.', 3.5);
@@ -99,11 +103,16 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
     },
     update(f: Flight, dt: number) {
       const ship = f.ship, total = Math.max(f.gear.maxLights, ship.pips), v = `${ship.pips}/${total}/${ship.armor}`;
-      if (lights.dataset.v !== v) {
-        lights.dataset.v = v;
-        lights.setAttribute('aria-label', `${ship.pips} lights left${ship.armor ? `, ${ship.armor} shields` : ''}`);
-        lights.replaceChildren(...Array.from({ length: total }, (_, i) => flame(i < ship.pips)), ...Array.from({ length: ship.armor }, shield));
+      if (hull.dataset.v !== v) {
+        hull.dataset.v = v;
+        hull.dataset.state = ship.pips <= 1 ? 'last' : ship.pips <= Math.max(2, total * 0.4) ? 'low' : 'fine';
+        hull.setAttribute('aria-label', `Hull ${ship.pips} of ${total}${ship.armor ? `, and ${ship.armor} ${ship.armor === 1 ? 'shield' : 'shields'}` : ''}`);
+        cells.replaceChildren(...Array.from({ length: total }, (_, i) => h('i', { class: i < ship.pips ? 'll-full' : '' })), ...Array.from({ length: ship.armor }, () => h('i', { class: 'll-guard' })));
+        put(hullText, `${ship.pips} of ${total}`);
+        put(hullSays, ship.armor ? `${ship.armor} ${ship.armor === 1 ? 'shield takes' : 'shields take'} the next ${ship.armor === 1 ? 'hit' : 'hits'}` : ship.pips <= 1 ? 'DANGER: one more hit ends the run' : ship.pips === 2 ? 'Careful' : '');
       }
+      struck = Math.max(0, struck - dt);
+      hull.classList.toggle('ll-struck', struck > 0);
       const quiet = f.spec.kind === 'engine';
       const boiling = f.boil > 0;
       fill.style.width = `${Math.max(0, Math.min(1, boiling ? f.boil / (6 + 2 * (f.cards.furnace ?? 0)) : f.heat)) * 100}%`;

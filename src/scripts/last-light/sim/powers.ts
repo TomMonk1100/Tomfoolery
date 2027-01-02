@@ -17,6 +17,10 @@ const SWALLOW = { damage: 42, every: 3.1, range: 300, speed: 125, pull: 105, lif
 const WINDOWS = { damage: 6, every: 0.5, range: 260 };
 const LAMP = { damage: 9, every: 0.45, range: 300 };
 const BURN = { time: 3.2, dps: 7 };
+const FLAME = { dps: 34, half: 24, long: 78 };
+const SLAM = { damage: 26, reach: 78 };
+/** Faster than this is flying fast, for Slipstream. */
+export const FAST = 105;
 export const EDGE = 300;
 
 export const lv = (f: Flight, id: string) => f.cards[id] ?? 0;
@@ -38,10 +42,10 @@ export function might(f: Flight): number {
 }
 /** What all guns' speed is multiplied by. */
 export function rate(f: Flight): number {
-  return (1 + 0.15 * lv(f, 'overclock')) * (1 + 0.02 * lv(f, 'streak') * Math.min(25, f.chain)) * (f.boil > 0 ? 2 : 1) * (lv(f, 'round') && (f.slow > 0 || f.frozen > 0) ? 2 : 1);
+  return (1 + 0.15 * lv(f, 'overclock')) * (1 + 0.02 * lv(f, 'streak') * Math.min(25, f.chain)) * (f.boil > 0 ? 2 : 1) * (Math.hypot(f.ship.vx, f.ship.vy) > FAST ? 1 + 0.2 * lv(f, 'slipstream') : 1) * (lv(f, 'round') && (f.slow > 0 || f.frozen > 0) ? 2 : 1);
 }
 /** Everyone leaning out of a window: you are flying, so not you. */
-export const riders = (f: Flight) => f.ship.aboard.length + (f.gear.frame === 'bus' ? 2 : 0);
+export const riders = (f: Flight) => f.ship.aboard.length + (f.gear.frame === 'ferry' ? 2 : 0);
 
 export function draw(f: Flight, kind: Fx['kind'], x: number, y: number, x2: number, y2: number, life: number): void { f.fx.push({ kind, x, y, x2, y2, born: f.time, life }); }
 export function zap(f: Flight, from: Point, foe: Foe, damage: number, id = 'volt'): void {
@@ -123,8 +127,24 @@ export function pull(f: Flight, x: number, y: number, r: number, force: number, 
 }
 export function hole(f: Flight, x: number, y: number, r: number, life: number, damage: number): void { f.zones.push({ kind: 'hole', x, y, r, life, damage }); }
 
+/** Meteor Legs: the harder the ship comes down, the harder it hits everything around it. */
+export function slam(f: Flight, speed: number): void {
+  const legs = lv(f, 'meteor');
+  if (!legs || speed < 30) return;
+  const r = SLAM.reach + 14 * legs, y = f.ship.y + f.stats.feet;
+  draw(f, 'ring', f.ship.x, y, r, 0, 0.4);
+  blast(f, f.ship.x, y, r, SLAM.damage * UP[legs] * Math.min(2.5, speed / 60) * might(f) * (1 + f.spec.act * 0.6));
+  f.events.push({ type: 'burst', x: f.ship.x, y });
+}
 function guns(f: Flight, dt: number): void {
   const { ship } = f, m = might(f);
+  const flame = lv(f, 'afterburner');
+  if (flame && ship.thrusting && ship.landed === null) for (const foe of f.foes) {
+    const long = FLAME.long + 12 * flame;
+    if (dead(foe) || foe.y < ship.y || foe.y > ship.y + long || Math.abs(foe.x - ship.x) > FLAME.half + sizeOf(foe)) continue;
+    ignite(f, foe);
+    hurtFoe(f, foe, FLAME.dps * UP[flame] * m * (1 + f.spec.act * 0.5) * dt, true);
+  }
   const pilot = lv(f, 'pilot');
   if (pilot && ready(f, 'pilot', dt)) {
     const foe = aim(f, ship, PILOT.range);
@@ -286,6 +306,7 @@ export function boarded(f: Flight, n: number): void {
 export function taken(f: Flight, id: string): void {
   if (id === 'porchlight') gainShield(f);
   if (id === 'borrowed') f.darkStart += 6;
+  if (id === 'spare') f.ship.charge++;
 }
 /** Damage a second with everything firing at one Hush: for the tests and the balance notes. */
 export function firepower(cards: Record<string, number>): number {

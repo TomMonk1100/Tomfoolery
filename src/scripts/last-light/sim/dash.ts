@@ -11,7 +11,7 @@ const DASH = 110, UPRIGHT = 0.12, LEAVE = [70, 120], RECHARGE = 5;
 /** The strike: how hard, how wide, and how far and how far off the lean it will find a Hush by itself. */
 const STRIKE = { damage: 42, width: 24, seek: 170, cone: 1.25, past: 35 };
 
-export const dashes = (f: Flight) => FRAME[f.gear.frame]?.dashes ?? 1;
+export const dashes = (f: Flight) => (FRAME[f.gear.frame]?.dashes ?? 1) + lv(f, 'spare');
 
 /** The nearest Hush roughly where the ship leans. The dash goes to it and a little past. */
 function prey(f: Flight, lean: number, reach: number, cone: number): Foe | null {

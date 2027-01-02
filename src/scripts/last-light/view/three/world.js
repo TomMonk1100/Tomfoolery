@@ -8,7 +8,7 @@ const TAU = Math.PI * 2, NEON = [INK.cyan, INK.magenta, INK.acid, INK.ember], WA
 const pick = (r, list) => list[Math.floor(r() * list.length)];
 
 /** Windows on a grid, some dark: a building someone lived in. */
-function windows(b, r, x, lo, hi, w, z, { cols = 3, color = WARM, glow = 0.22, on = 0.5, size = 1 } = {}) {
+function windows(b, r, x, lo, hi, w, z, { cols = 3, color = WARM, glow = 0.03, on = 0.14, size = 1 } = {}) {
   const step = (w * 0.84) / cols, high = step * 1.35, rows = Math.min(11, Math.floor((hi - lo) / high));
   for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) if (r() < on) b.slab(step * 0.5 * size, high * 0.42 * size, 0.12, { at: [x + (j - (cols - 1) / 2) * step, hi - (i + 0.8) * high, z], color, glow: glow * (0.5 + r() * 0.8) });
 }
@@ -18,7 +18,7 @@ function sign(b, r, x, y, z, s, n, color, tall = true) {
   b.slab(tall ? s * 1.3 : n * s * 1.2 + s * 0.2, tall ? n * s * 1.2 + s * 0.2 : s * 1.3, 0.3, { at: [x, y, z], color: '#160A28' });
   for (let i = 0; i < n; i++) {
     const cx = tall ? x : x + (i - (n - 1) / 2) * s * 1.2, cy = tall ? y - (i - (n - 1) / 2) * s * 1.2 : y;
-    for (let k = 0; k < 4; k++) { const flat = r() > 0.5, a = Math.floor(r() * 3) - 1, e = Math.floor(r() * 2) - 0.5; b.slab(flat ? u * 1.5 : s * 0.1, flat ? s * 0.1 : u * 1.5, 0.2, { at: [cx + (flat ? e : a) * u, cy + (flat ? a : e) * u, z + 0.22], color, glow: 0.7 }); }
+    for (let k = 0; k < 4; k++) { const flat = r() > 0.5, a = Math.floor(r() * 3) - 1, e = Math.floor(r() * 2) - 0.5; b.slab(flat ? u * 1.5 : s * 0.1, flat ? s * 0.1 : u * 1.5, 0.2, { at: [cx + (flat ? e : a) * u, cy + (flat ? a : e) * u, z + 0.22], color, glow: 0.3 }); }
   }
 }
 
@@ -28,7 +28,7 @@ const RUST = {
     const w = (2.6 + r() * 2.4) * k, mid = lo + (hi - lo) * (0.55 + r() * 0.25);
     b.slab(w, mid - lo + 30, w, { at: [x, (mid + lo - 30) / 2, z], color: '#3A2468' }).slab(w * 0.66, hi - mid, w * 0.66, { at: [x - w * 0.1, (hi + mid) / 2, z], color: '#452A72' }).slab(w * 1.08, 0.35 * k, w * 1.08, { at: [x, mid, z], color: INK.copper });
     windows(b, r, x, lo, mid - 0.6 * k, w, z + w / 2 + 0.05, { cols: 4 });
-    if (r() > 0.45) sign(b, r, x + w * 0.62, mid - 2.4 * k, z + w * 0.5, 0.95 * k, 3 + Math.floor(r() * 2), pick(r, NEON));
+    if (r() > 0.8) sign(b, r, x + w * 0.62, mid - 2.4 * k, z + w * 0.5, 0.95 * k, 3 + Math.floor(r() * 2), pick(r, NEON));
     b.slab(0.12 * k, 2.4 * k, 0.12 * k, { at: [x, hi + 1.2 * k, z], color: INK.iron }).slab(0.3 * k, 0.3 * k, 0.3 * k, { at: [x, hi + 2.4 * k, z], color: INK.magenta, glow: 0.9 });
   },
   chimney(b, r, x, lo, hi, k, z) {
@@ -45,14 +45,14 @@ const RUST = {
     b.slab(1.9 * k, 1.5 * k, 1.5 * k, { at: [x + s * 0.3 * k, hi + 0.5 * k, z], color: '#7A3A46' }).slab(0.9 * k, 0.5 * k, 0.1, { at: [x + s * 0.5 * k, hi + 0.6 * k, z + 0.8 * k], color: WARM, glow: 0.5 });
     b.slab(11 * k, 0.5 * k, 0.5 * k, { at: [x + s * 3.6 * k, hi + 1.6 * k, z], turn: [0, 0, s * 0.06], color: c }).slab(0.1 * k, 3.4 * k, 0.1 * k, { at: [x, hi + 3 * k, z], color: c });
     for (const e of [2.6, 7.4]) b.pipe([[x, hi + 4.5 * k, z], [x + s * e * k, hi + 1.9 * k, z]], 0.05 * k, { color: INK.iron, sides: 3, steps: 1 });
-    const hx = x + s * 7.6 * k, len = (2 + r() * 4) * k; b.slab(0.07 * k, len, 0.07 * k, { at: [hx, hi + 1.8 * k - len / 2, z], color: INK.iron }).coin(0.8 * k, 0.5 * k, { at: [hx, hi + 1.2 * k - len, z], color: INK.ember, glow: 0.35, sides: 10 });
+    const hx = x + s * 7.6 * k, len = (2 + r() * 4) * k; b.slab(0.07 * k, len, 0.07 * k, { at: [hx, hi + 1.8 * k - len / 2, z], color: INK.iron }).coin(0.8 * k, 0.5 * k, { at: [hx, hi + 1.2 * k - len, z], color: '#7A3A46', sides: 10 });
     b.slab(0.3 * k, 0.3 * k, 0.3 * k, { at: [x + s * 9 * k, hi + 2.3 * k, z], color: INK.magenta, glow: 0.9 });
   },
   /** A sun nobody finished, in the cradle it was being built in. */
   cradle(b, r, x, lo, hi, k, z) {
     const R = 4.2 * k, cy = Math.min(hi - R * 0.6, lo + R * 1.7);
     b.ball(R, { at: [x, cy, z], color: '#7A2F3A', sides: 18, rings: 10 });
-    for (let i = 0; i < 5; i++) b.ring(R * 1.01, 0.12 * k, { at: [x, cy, z], turn: [0, (i / 5) * Math.PI, 0], color: i % 2 ? INK.ember : INK.brass, glow: i % 2 ? 0.55 : 0, sides: 30, tubes: 4 });
+    for (let i = 0; i < 5; i++) b.ring(R * 1.01, 0.12 * k, { at: [x, cy, z], turn: [0, (i / 5) * Math.PI, 0], color: i % 2 ? INK.ember : INK.brass, glow: i % 2 ? 0.1 : 0, sides: 30, tubes: 4 });
     for (let i = 0; i < 3; i++) { const a = -0.5 + i * 0.9; b.slab(1.5 * k, 1.1 * k, 0.2, { at: [x + Math.cos(a) * R * 0.5, cy + Math.sin(a) * R * 0.45, z + R * 0.84], turn: [-Math.sin(a) * 0.5, Math.cos(a) * 0.5, 0], color: INK.ember, glow: 0.12 }); }
     b.ring(R * 1.3, 0.34 * k, { at: [x, cy, z], turn: [0, 0, Math.PI], color: INK.copper, arc: Math.PI, sides: 24 });
     for (const s of [-1, 1]) b.slab(0.8 * k, cy - lo + 30, 0.8 * k, { at: [x + s * R * 1.3, (cy + lo - 30) / 2, z], color: '#7A3A46' }).slab(1.5 * k, 0.7 * k, 1.5 * k, { at: [x + s * R * 1.3, cy, z], color: INK.brass });
@@ -72,7 +72,7 @@ const DROWNED = {
     b.slab(w, sky - tip + 30, w, { at: [x, (sky + tip + 30) / 2, z], color: '#12384F' }).slab(w * 0.68, step * 0.5, w * 0.68, { at: [x, tip - step * 0.2, z], color: '#1A4A5E' }).slab(w * 1.1, 0.3 * k, w * 1.1, { at: [x, tip, z], color: '#C26A8E' });
     b.cyl(0.3 * k, 0, 3 * k, { at: [x, tip - step * 0.45 - 1.5 * k, z], color: INK.copper, sides: 6 }).slab(0.3 * k, 0.3 * k, 0.3 * k, { at: [x, tip - step * 0.45 - 3 * k, z], color: INK.cyan, glow: 1 });
     windows(b, r, x, tip + 0.6 * k, Math.min(sky, tip + 22 * k), w, z + w / 2 + 0.05, { cols: 4, color: pick(r, ['#FF9BC8', '#FFD08A', '#7DF5E6']), glow: 0.28 });
-    if (r() > 0.4) sign(b, r, x - w * 0.64, tip + 3.4 * k, z + w * 0.5, k, 4, pick(r, [INK.cyan, '#FF5BA5']));
+    if (r() > 0.78) sign(b, r, x - w * 0.64, tip + 3.4 * k, z + w * 0.5, k, 4, pick(r, [INK.cyan, '#FF5BA5']));
   },
   tower(b, r, x, lo, hi, k, z) {
     const w = (2.8 + r() * 2) * k, a = (r() - 0.5) * 0.22;
@@ -131,13 +131,14 @@ const EDGE = {
   },
 };
 const CITIES = [
-  [['tower', 3], ['chimney', 2], ['crane', 3], ['works', 2], ['cradle', 1.4]], [['hanging', 4], ['tower', 2], ['tram', 1.3], ['dome', 1.4], ['jelly', 2]], [['shard', 4], ['gear', 2], ['face', 1], ['bridge', 1.3], ['glass', 1]],
+  [['tower', 3], ['chimney', 2], ['crane', 3], ['works', 2], ['cradle', 0.5]], [['hanging', 4], ['tower', 2], ['tram', 1.3], ['dome', 1.4], ['jelly', 2]], [['shard', 4], ['gear', 2], ['face', 1], ['bridge', 1.3], ['glass', 1]],
 ].map((list, i) => list.map(([name, w]) => [[RUST, DROWNED, EDGE][i][name], w]));
 
+// Quiet on purpose: few things, far back, mostly the colour of the air. The ship, the Hush and the ground come first.
 const LAYERS = [
-  { z: -27, fade: 0.36, gap: 8.5, k: 1, low: -13, high: [-6, 9] },
-  { z: -66, fade: 0.58, gap: 13, k: 1.9, low: -23, high: [-3, 17] },
-  { z: -140, fade: 0.8, gap: 22, k: 3.6, low: -38, high: [0, 32] },
+  { z: -34, fade: 0.78, gap: 25, k: 1.15, low: -15, high: [-9, 3] },
+  { z: -78, fade: 0.86, gap: 24, k: 2.1, low: -25, high: [-4, 14] },
+  { z: -150, fade: 0.91, gap: 34, k: 3.8, low: -40, high: [0, 30] },
 ];
 
 /** Streaks that fall, rise or drift, all in the one draw call. The video card does the moving. */
@@ -177,8 +178,8 @@ function land(points, width, act, line) {
   for (const [list, color] of [[top, pal.rock], [rock, pal.rock], [deep, pal.cut], [dark, shade(0.62)]]) { const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(list, 3)); g.computeVertexNormals(); b.add(g, { color }); g.dispose(); }
   // Set into the cut face, so nothing floats: each thing has its own hollow, with a rim.
   const at = (x) => -groundAt(points, x * 10) / 10;
-  for (let x = -24; x < width / 10 + 24; x += 3 + r() * 4) {
-    const row = r() < 0.45 ? 1 : 0, y = at(x) - 3.4 - r() * 0.5 - row * (4 + r() * 5), z = Z + 0.16 + row * 0.6, k = Math.floor(r() * 4);
+  for (let x = -24; x < width / 10 + 24; x += 16 + r() * 18) {
+    const row = r() < 0.3 ? 1 : 0, y = at(x) - 3.4 - r() * 0.5 - row * (4 + r() * 5), z = Z + 0.16 + row * 0.6, k = Math.floor(r() * 4);
     if (act === 0) {
       if (k === 0) { b.coin(0.95, 0.3, { at: [x, y, z], color: '#0E0820', sides: 16 }).ring(0.95, 0.16, { at: [x, y, z + 0.15], color: INK.copper, sides: 18 }).coin(0.55, 0.34, { at: [x, y, z], color: INK.ember, glow: 0.3, sides: 12 }); for (let i = -1; i < 2; i++) b.slab(0.1, 1.2, 0.1, { at: [x + i * 0.32, y, z + 0.25], color: INK.iron }); }
       else if (k === 1) { b.cyl(0.32, 0.32, 5, { at: [x, y, z + 0.1], turn: [0, 0, Math.PI / 2], color: INK.copper, sides: 9 }); for (const s of [-1, 1]) b.cyl(0.46, 0.46, 0.34, { at: [x + s * 1.7, y, z + 0.1], turn: [0, 0, Math.PI / 2], color: INK.brass, sides: 9 }); }
@@ -199,7 +200,7 @@ function land(points, width, act, line) {
 /** Things that stand on the ground near the path, so the land has a human size. */
 function litter(points, pads, width, act, seed) {
   const b = new Build(), r = seeded(seed + 3);
-  for (let x = 60; x < width - 40; x += 46 + r() * 70) {
+  for (let x = 60; x < width - 40; x += 120 + r() * 150) {
     const gy = groundAt(points, x), slope = Math.abs(groundAt(points, x + 18) - groundAt(points, x - 18));
     if (slope > 16 || pads.some((p) => Math.abs(p.x - x) < p.half + (p.range ?? 0) + 46)) continue;
     const X = x / 10, Y = -gy / 10, z = -3 - r() * 9, k = Math.floor(r() * 4), s = 1.1 + r() * 0.5;
@@ -247,6 +248,6 @@ export function buildWorld(f, kit, q) {
     for (let i = 0; i < 9; i++) b.gem(1.4 + r() * 1.6, { at: [11 + r() * 12, 4 + r() * 14, r() * 6], turn: [r(), r(), r()], color: '#A08DB8' });
     const mat = inkMaterial({ fade: 0.35, rims: 0.5 }); own.push(mat); const m = mesh(b.done(false).body, mat); m.position.set(W * 0.22 - 40, base + 74, -230);
   }
-  const drops = weather(act, q.bloom ? 260 : 110); own.push(drops.geometry, drops.material); group.add(drops);
+  const drops = weather(act, q.bloom ? 90 : 45); own.push(drops.geometry, drops.material); group.add(drops);
   return { group, dispose() { for (const o of own) o.dispose(); } };
 }

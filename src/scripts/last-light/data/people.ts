@@ -10,7 +10,7 @@ const rows: [name: string, what: string, gift: string, words: string, last: stri
   ['Wren', 'Kite flyer', 'Wind pushes you half as much', 'You learn to lean on it.', 'There is no wind here. Listen.'],
   ['Clove', 'Baker, sleeps beside the oven', 'You hit 15% harder', 'Nobody saves a universe on an empty stomach.', 'Bread is in. It will be ready when you are.'],
   ['Dusty', 'Raccoon, sells what you dropped', 'A third more scrap', 'This is your own hubcap. Twelve scrap.', 'This one is free, Captain.'],
-  ['Vesper', 'Owl, night nurse', 'Bosses give one more light back', 'Hold still. Ships too.', 'Steady paws. I can tell from here.'],
+  ['Vesper', 'Owl, night nurse', 'Bosses mend one more hull', 'Hold still. Ships too.', 'Steady paws. I can tell from here.'],
   ['Tansy', 'Clockmaker', 'The Dark sets out 5 s later', 'It is always nearly now.', 'It is now.'],
   ['Biscuit', 'Lost robot, toaster-shaped', 'A shield at every boss', 'I am 90% sure I am brave.', 'Update: 100%.'],
   ['Cinder', 'Left the Hush. One warm eye', 'Hush warn you 30% longer', 'It is not evil. It is tired.', 'Let it sleep. Turn on the light.'],

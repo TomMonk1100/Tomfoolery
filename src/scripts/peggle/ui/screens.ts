@@ -10,6 +10,7 @@ import type { LobbySeatInfo, RoomStatus } from '../net/room';
 import {
   PLAYER_COLORS,
   type BoardOption,
+  type BoardSpec,
   type GameMode,
   type MasterId,
   type PlayerCount,
@@ -96,6 +97,11 @@ export function renderTitleScreen(
   const unlockedCount = MASTER_LIST.filter((m) => getUnlockProgress(m.id, save).unlocked).length;
 
   const head = el('div', 'pg-title-head');
+  const host = el('img','pg-welcome');
+  host.src = MASTERS.monkey.portrait;
+  host.alt = '';
+  host.width = host.height = 78;
+  head.append(host);
   const titleRow = el('div', 'pg-title-row');
   titleRow.append(
     el('h2', 'pg-heading', 'Meet at the falls'),
@@ -126,7 +132,9 @@ export function renderTitleScreen(
     chip.append(img, el('span', 'pg-cast-name', prog.unlocked ? m.name : 'Locked'));
     cast.append(chip);
   });
-  wrap.append(cast);
+  const collection = el('details', 'pg-collection');
+  collection.append(el('summary', '', 'Your animals and records'),cast);
+  wrap.append(collection);
 
   const grid = el('div', 'pg-mode-grid');
   grid.append(
@@ -146,7 +154,7 @@ export function renderTitleScreen(
     el('span', 'pg-stat', `Clinks: ${save.totalClinks}`),
     el('span', 'pg-stat', `Trophies: ${save.trophies.length}/${TROPHIES.length}`),
   );
-  wrap.append(stats);
+  collection.append(stats);
 
   if (save.trophies.length > 0) {
     const shelf = el('div', 'pg-trophy-row');
@@ -155,7 +163,7 @@ export function renderTitleScreen(
       chip.title = t.detail;
       shelf.append(chip);
     }
-    wrap.append(shelf);
+    collection.append(shelf);
   }
 
   container.replaceChildren(wrap);
@@ -505,6 +513,7 @@ export function renderLobbyScreen(
 export function renderMapScreen(
   container: HTMLElement,
   run: RunState,
+  build: (run: RunState, opt: BoardOption) => BoardSpec,
   onPick: (opt: BoardOption) => void,
 ): void {
   const wrap = el('div', 'pg-sheet');
@@ -519,15 +528,37 @@ export function renderMapScreen(
     const img = el('img');
     img.src = opt.artDisc;
     img.alt = opt.name;
-    img.width = 96;
-    img.height = 72;
+    img.width = 400;
+    img.height = 310;
+    const preview = el('span','pg-mini-board');
+    const field = el('canvas');
+    field.width = 800;
+    field.height = 620;
+    field.setAttribute('aria-hidden','true');
+    const spec = build(run,opt);
+    const ctx = field.getContext('2d');
+    if (ctx) {
+      for (const peg of spec.pegs) {
+        ctx.save();
+        ctx.translate(peg.x,peg.y);
+        ctx.rotate(peg.angle);
+        ctx.fillStyle = ({orange:'#ff9e39', blue:'#3fe0cc', green:'#94ff74', star:'#ffe585', purple:'#d593ff'})[peg.kind];
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = peg.kind === 'orange' ? '#ffed9c' : '#073b3e';
+        ctx.beginPath();
+        ctx.roundRect(-peg.halfLen-peg.r,-peg.r,2*(peg.halfLen+peg.r),2*peg.r,peg.r);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    }
+    preview.append(img,field);
     const body = el('span', 'pg-map-body');
     body.append(
       el('strong', '', `${opt.isBoss ? 'Boss: ' : ''}${opt.name}`),
       el('span', '', opt.subtitle),
       el('small', '', `Twists: ${opt.twists.map((t) => t.label).join(', ') || 'Classic'} · Reward: ${opt.beanReward} seeds`),
     );
-    card.append(img, body);
+    card.append(preview, body);
     card.addEventListener('click', () => onPick(opt));
     grid.append(card);
   }
@@ -673,6 +704,7 @@ export function renderEndScreen(
   isVictory: boolean,
   isMatch: boolean,
   handlers: {
+    daily: boolean;
     onContinueEndless: () => void;
     onRematch: () => void;
     onMenu: () => void;
@@ -684,7 +716,7 @@ export function renderEndScreen(
     return (run.totalScore[b] ?? 0) - (run.totalScore[a] ?? 0);
   });
   const champ = ranked[0] ?? 0;
-  const heading = isMatch
+  const heading = handlers.daily ? (isVictory ? 'Daily cleared!' : 'Daily score') : isMatch
     ? `P${champ + 1} (${MASTERS[run.masters[champ]].name}) wins the party!`
     : isVictory
       ? 'Sun God Sanctuary beaten!'
@@ -722,7 +754,7 @@ export function renderEndScreen(
   wrap.append(stats);
 
   const actions = el('div', 'pg-actions-row');
-  if (isVictory && !isMatch) {
+  if (isVictory && !isMatch && !handlers.daily) {
     actions.append(btn('Keep going (Endless)', 'is-emerald', handlers.onContinueEndless));
   }
   actions.append(
