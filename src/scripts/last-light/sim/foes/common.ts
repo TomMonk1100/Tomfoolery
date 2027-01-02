@@ -1,6 +1,7 @@
 // What every Hush shares: how it is hurt and dies, what it touches, and where it may appear.
 import { groundAt } from '../ground';
 import { CEILING } from '../physics';
+import { killed } from '../fight';
 import type { Flight, Foe, Point } from '../types';
 
 /** Nothing appears this close to the start pad. */
@@ -27,12 +28,14 @@ export function tell(f: Flight, foe: Foe): void {
   f.events.push({ type: 'foe-fire', foe: foe.id });
 }
 
-export function die(f: Flight, foe: Foe): void {
+/** `by` is false for a Hush that ended itself: no drops, no chain. */
+export function die(f: Flight, foe: Foe, by = true): void {
   if (foe.mode === 'dead') return;
   foe.hp = 0;
   foe.vx = foe.vy = 0;
   setMode(foe, 'dead');
-  f.events.push({ type: 'foe-dead', foe: foe.id });
+  if (by) killed(f, foe);
+  else f.events.push({ type: 'foe-dead', foe: foe.id, kind: foe.kind, x: foe.x, y: foe.y, chain: 0, dash: false });
 }
 
 /** A dead foe stays half a second, to burst. */
@@ -53,7 +56,7 @@ export function hurtFoe(f: Flight, foe: Foe, damage: number): void {
   foe.hp -= damage;
   if (f.time >= (foe.hitAt ?? 0)) {
     foe.hitAt = f.time + HIT_EVERY;
-    f.events.push({ type: 'foe-hit', foe: foe.id });
+    f.events.push({ type: 'foe-hit', foe: foe.id, x: foe.x, y: foe.y, damage });
   }
   if (foe.hp <= 1e-9) die(f, foe);
 }

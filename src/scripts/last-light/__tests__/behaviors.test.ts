@@ -129,15 +129,15 @@ describe('behaviors', () => {
 
     it('the Arc Lamp zaps the nearest Hush', () => {
       const f = air(of('arc')), near = foe(f, 60), far = foe(f, 90);
-      run(f, 1.19);
-      expect([lost(near), lost(far)]).toEqual([hot ? 12 : 6, 0]);
+      run(f, 0.9);
+      expect([lost(near), lost(far)]).toEqual([hot ? 32 : 16, 0]);
       expect(f.events).toContainEqual(expect.objectContaining({ type: 'zap', id: 'arc' }));
     });
 
-    it('the Rivet Gun fires to the side, and hot rivets go through', () => {
+    it('the Rivet Gun hits the toughest Hush in sight, and hot rivets go through', () => {
       const f = air(of('rivet')), a = foe(f, 60), b = foe(f, 120);
       run(f, 1);
-      expect([lost(a), lost(b)]).toEqual([18, hot ? 18 : 0]);
+      expect([lost(a), lost(b)]).toEqual([42, hot ? 42 : 0]);
     });
 
     it('Brass Bees sting, and block a shot each', () => {
@@ -147,7 +147,7 @@ describe('behaviors', () => {
       f.time += DT;
       Object.assign(e, { x: beeX(f, 0, n), y: beeY(f, 0, n) });
       system(f, idle, DT);
-      expect(lost(e)).toBe(4);
+      expect(lost(e)).toBe(11);
       f.foes.length = 0;
       for (let i = 0; i < 2; i++) { f.shots.push({ x: beeX(f, 0, n), y: beeY(f, 0, n), vx: 0, vy: 0, mine: false, life: 3 }); system(f, idle, DT); }
       expect(f.shots.length).toBe(1); // that bee needs 6 s
@@ -156,14 +156,14 @@ describe('behaviors', () => {
     it('the Chain Coil jumps between Hush', () => {
       const f = air(of('tesla')), row = [100, 180, 260, 340, 420, 500, 580].map((x) => foe(f, x));
       run(f, 0.1);
-      expect(row.filter((e) => lost(e) === 10).length).toBe(hot ? 6 : 3);
+      expect(row.filter((e) => lost(e) === 17).length).toBe(hot ? 6 : 3);
     });
 
     it('the Dinner Bell rings on landing', () => {
-      const f = of('bell'), e = foe(f, 100), far = foe(f, 200);
+      const f = of('bell'), e = foe(f, 100), far = foe(f, 240);
       onLand(f, pad(f), 'S');
       run(f, 1);
-      expect([lost(e), lost(far)]).toEqual([hot ? 50 : 25, 0]);
+      expect([lost(e), lost(far)]).toEqual([hot ? 90 : 45, 0]);
     });
 
     it('Bubble Wrap bounces a crash', () => {
@@ -309,7 +309,8 @@ describe('the co-pilots', () => {
     for (const [build, n, x] of [[STARTER, 4, 1.2], [radio, 5, 1.4]] as const) {
       const done = (coPilot: string) => {
         const start = R.newRun({ seed: 3, difficulty: 'pilot', coPilot, unlocked: STARTING_PARTS });
-        const flying = R.enter({ ...start, build }, 1, STARTING_PARTS);
+        // A lane that is a rescue, which pays 25.
+        const flying = R.enter({ ...start, build }, start.map[0].find((s) => s.kind === 'rescue')!.lane, STARTING_PARTS);
         return R.finish(flying, { won: true, build, lights: 3, scrap: 10, home: [], time: 1, track: [], why: '' }, STARTING_PARTS);
       };
       const theo = done('theo').phase;
@@ -331,7 +332,7 @@ describe('pairs', () => {
   /** A flight with both halves of a pair (placement is not checked by the sim). */
   const pair = (id: string, extra: Placed[] = []) => {
     const [a, b] = PAIRS.find((p) => p.id === id)!.parts;
-    return make({ parts: [...STARTER.parts, { part: a, col: 0, row: 3 }, { part: b, col: 2, row: 3 }, ...extra] });
+    return make({ parts: [...STARTER.parts.filter((p) => p.part !== 'pepper'), { part: a, col: 0, row: 3 }, { part: b, col: 2, row: 3 }, ...extra] });
   };
   it('lists the eight, only with both halves working', () => {
     expect(PAIRS.length).toBe(8);
@@ -359,7 +360,7 @@ describe('pairs', () => {
     const f = pair('breakfast'), e = foe(f, 50);
     onLand(f, pad(f), 'B');
     run(f, 1);
-    expect(lost(e)).toBe(50);
+    expect(lost(e)).toBe(90);
   });
   it('Royal Nest: eggs are worth 4 more', () => {
     const f = pair('nest');
@@ -369,7 +370,7 @@ describe('pairs', () => {
   it('Night Shift: the lamp reaches twice as far', () => {
     const f = air(pair('night')), e = foe(f, 220);
     run(f, 0.1);
-    expect(lost(e)).toBe(6);
+    expect(lost(e)).toBe(16);
   });
   it('Borrowed Time: the Dark stops in slow time', () => {
     const f = air(pair('borrowed')), before = f.darkTime - f.darkStart;

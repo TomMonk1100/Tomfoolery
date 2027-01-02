@@ -1,48 +1,54 @@
 // The Hush: who appears (section 7's budget), what they do each step, what the flame does to them, and their shots.
 import { hurtShip } from '../damage';
 import { flameDps, inFlame } from '../flame';
+import { sender } from '../fight';
 import { groundAt } from '../ground';
 import { stream } from '../rng';
-import type { Flight, Input, Shot } from '../types';
+import type { Flight, Foe, Input, Shot } from '../types';
 import { choir } from './choir';
 import { clockhand } from './clockhand';
-import { die, type FoeDef, gone, hullRadius, hurtFoe, shipDistance } from './common';
+import { die, type FoeDef, gone, make, hullRadius, hurtFoe, shipDistance } from './common';
 import { echo } from './echo';
+import { gnat } from './gnat';
 import { leech } from './leech';
-import { mine } from './mine';
+import { mine, pop } from './mine';
 import { moth } from './moth';
+import { needle } from './needle';
 import { INK_R, ray } from './ray';
 import { snuffer } from './snuffer';
 
 export { hurtFoe, liveFoes, SPAWN_CLEAR } from './common';
 
-export const FOES: Record<string, FoeDef> = { moth, mine, snuffer, leech, ray, choir, echo, clockhand };
+export const FOES: Record<string, FoeDef> = { gnat, needle, moth, mine, snuffer, leech, ray, choir, echo, clockhand };
 
 const SIZE = { cadet: 0.6, pilot: 1, ace: 1.3 };
 /** The most of one kind in a flight, so no budget is spent on a wall of it. */
-const MOST: Record<string, number> = { moth: 6, mine: 6, snuffer: 4, leech: 3, ray: 2, choir: 1, echo: 1, clockhand: 2 };
+const MOST: Record<string, number> = { gnat: 0, needle: 4, moth: 5, mine: 6, snuffer: 4, leech: 3, ray: 2, choir: 1, echo: 1, clockhand: 2 };
 const ORB = 4;
 
 const hunting = (f: Flight) => f.spec.kind === 'hunt' || f.spec.kind === 'boss';
 
-function add(f: Flight, def: FoeDef, rand: () => number): boolean {
-  const foe = def.spawn(f, rand);
+function add(f: Flight, def: FoeDef, rand: () => number, at?: Foe): boolean {
+  const foe = at ?? def.spawn(f, rand);
   if (!foe) return false;
   const { spec, gear } = f;
   foe.id = f.foes.reduce((most, e) => Math.max(most, e.id), 0) + 1;
-  foe.hp = foe.max = def.hp * (gear.foeHealthX ?? 1) * (spec.deeper >= 2 ? 1.2 : 1);
+  foe.hp = foe.max = def.hp * (1 + spec.act * 0.8 + spec.layer * 0.1) * (spec.kind === 'boss' ? 1.4 : 1) * (gear.foeHealthX ?? 1) * (spec.deeper >= 2 ? 1.2 : 1);
   f.foes.push(foe);
   return true;
 }
 
+/** Packs, and what the Dark throws. */
+sender((f, kind, x, y) => { add(f, FOES[kind], () => 0, { ...make(kind, x, y), home: { x, y } }); });
+
 function populate(f: Flight): void {
   const { spec } = f, rand = stream(spec.seed, 'foes');
-  // The first flight of a run: two moths, no more.
-  if (spec.act === 0 && spec.layer === 0) { add(f, moth, rand); add(f, moth, rand); return; }
+  // The first flight of a run: two moths, and the packs.
+  if (spec.act === 0 && spec.layer === 0 && spec.kind === 'rescue') { add(f, moth, rand); add(f, moth, rand); return; }
   // Until W11 builds the bosses, a boss stands in as a big hunt, so that an act can be finished.
   const times = spec.kind === 'boss' ? 3 : spec.kind === 'hunt' ? 2 : 1;
-  let left = Math.round((2 + spec.act * 3 + spec.layer) * times * SIZE[spec.difficulty] * (spec.layer === 0 ? 0.6 : 1));
-  const pool = Object.values(FOES).filter((d) => d.act <= spec.act);
+  let left = Math.round((5 + spec.act * 4 + spec.layer * 1.5) * times * SIZE[spec.difficulty] * (spec.layer === 0 ? 0.6 : 1));
+  const pool = Object.values(FOES).filter((d) => d.act <= spec.act && MOST[d.kind]);
   const count: Record<string, number> = {};
   while (pool.length) {
     const i = Math.floor(rand() * pool.length), def = pool[i];
@@ -84,6 +90,7 @@ export function system(f: Flight, _input: Input, dt: number): void {
     const foe = f.foes[i];
     foe.t += dt;
     if (foe.mode === 'dead') {
+      if (foe.kind === 'mine' && !foe.b) pop(f, foe);
       if (gone(foe)) f.foes.splice(i--, 1);
       continue;
     }

@@ -31,9 +31,13 @@ export function wins(from: number, to: number, act: (i: number) => 0 | 1 | 2, fu
   let won = 0;
   for (let i = from; i < to; i++) {
     const f = createFlight({ seed: i, act: act(i), layer: i % 4, kind: 'rescue', difficulty: 'pilot', deeper: 0 }, { build: builds[i], lights: 3, coPilot: null });
+    // Whether any legal ship can fly the route. Few random ships carry a gun, so the fight is left out.
+    f.foes.length = 0;
+    f.sent = Infinity;
     for (let n = 0; n < 240 / DT && f.state !== 'won' && f.state !== 'lost'; n++) {
       if (fullTank) f.ship.fuel = f.stats.maxFuel;
       step(f, botInput(f));
+      f.foes.length = 0;
       f.events.length = 0;
     }
     if (f.state === 'won') won++;

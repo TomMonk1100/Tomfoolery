@@ -92,7 +92,7 @@ function flightFor(run: Run): ReturnType<RunApi['flightFor']> {
 
 function finish(run: Run, result: Parameters<RunApi['finish']>[1], unlocked: readonly string[]): Run {
   if (run.phase.at !== 'flying') return run;
-  const { layer, lane } = run.phase, { kind } = stopAt(run, layer, lane);
+  const { layer, lane } = run.phase, { kind, reward } = stopAt(run, layer, lane);
   const flown: Run = { ...run, layer, lane, flights: run.flights + 1, time: run.time + result.time, lights: result.lights, build: copy(result.build) };
   if (!result.won) return { ...flown, echo: result.track.map((p) => ({ ...p })), phase: { at: 'over', won: false, why: result.why } };
 
@@ -107,12 +107,15 @@ function finish(run: Run, result: Parameters<RunApi['finish']>[1], unlocked: rea
   };
   if (kind === 'boss' && run.act === 2) return { ...won, phase: { at: 'over', won: true, why: '' } };
   const [rng, after] = random(won, 'pick');
-  return { ...after, phase: { at: 'pick', offers: offers(rng, 3 + gift(run.coPilot, 'theo', result.build), run.act, unlocked, kind) } };
+  // A second copy of an active part could never be fitted.
+  const owned = new Set([...result.build.parts, ...run.hold].map((p) => p.part));
+  const fresh = unlocked.filter((id) => !(owned.has(id) && PART[id]?.class === 'active'));
+  return { ...after, phase: { at: 'pick', offers: offers(rng, 3 + gift(run.coPilot, 'theo', result.build), run.act, fresh, kind, reward) } };
 }
 
 function pick(run: Run, index: number | 'scrap'): Run {
   if (run.phase.at !== 'pick') return run;
-  if (index === 'scrap') return { ...run, scrap: run.scrap + 15, phase: { at: 'yard' } };
+  if (index === 'scrap') return { ...run, scrap: run.scrap + 20, phase: { at: 'yard' } };
   if (!has(run.phase.offers, index)) return run;
   return { ...gain(run, run.phase.offers[index].part), phase: { at: 'yard' } };
 }

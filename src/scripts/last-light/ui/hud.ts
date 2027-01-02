@@ -5,11 +5,16 @@ import { button, h, s } from './dom';
 import { LOST_LIGHT } from './words';
 
 const LIGHTS = { cadet: 4, pilot: 3, ace: 2 } as const;
+/** Seconds a kill chain lasts without another kill. */
+const CHAIN_TIME = 4;
+const foeWithin = (f: Flight, reach: number) => f.foes.some((q) => q.mode !== 'dead' && Math.hypot(q.x - f.ship.x, q.y - f.ship.y) < reach);
 /** The first flight's lines, one at a time and only until done (section 11). */
 const TEACH: [id: string, line: string, when: (f: Flight) => boolean, done: (f: Flight) => boolean][] = [
   ['lift', 'Hold to lift off.', () => true, (f) => f.ship.landed === null && f.ship.thrusting],
   ['lean', 'Lean, then push.', () => true, (f) => f.ship.thrusting && Math.abs(f.ship.angle) > 0.12],
-  ['moths', 'They like the flame. Let them have it.', (f) => f.foes.some((q) => q.kind === 'moth' && q.hp > 0 && Math.hypot(q.x - f.ship.x, q.y - f.ship.y) < 220), (f) => f.foes.filter((q) => q.kind === 'moth' && q.hp > 0).length < 2],
+  ['gun', 'Your gun aims itself. You just fly.', (f) => foeWithin(f, 300), (f) => f.kills >= 3],
+  // Shift on a keyboard, the diamond button on a touch screen.
+  ['dash', 'Dash through them (Shift or ◆). A kill gives the dash back.', (f) => f.kills >= 3 && foeWithin(f, 200), (f) => f.ship.flicker > 0],
   ['theo', 'Come down gently. Theo is watching.', (f) => f.pads.some((p) => p.kind === 'camp' && !p.done), (f) => !f.pads.some((p) => p.kind === 'camp' && !p.done)],
   ['gate', "He's in. Now the gold gate.", (f) => f.ship.aboard.length > 0, (f) => f.state === 'won'],
 ];
@@ -17,15 +22,20 @@ const TEACH: [id: string, line: string, when: (f: Flight) => boolean, done: (f: 
 export function createHud(root: HTMLElement, o: { pause(): void; names(id: string): string }) {
   const lights = h('div', { class: 'll-lights', role: 'img' }), fill = h('i'), fuelText = h('span', { class: 'll-fueltext' });
   const scrap = h('span'), seats = h('span');
+  const heatFill = h('i'), heatText = h('span', {}, 'Boiler');
+  const boiler = h('div', { class: 'll-boiler' }, h('div', { class: 'll-heat' }, heatFill), heatText);
+  const chainText = h('span'), chainFill = h('i');
+  const chain = h('div', { class: 'll-chain' }, chainText, h('div', {}, chainFill));
+  chain.hidden = true;
   const map = h('canvas', { class: 'll-minimap', width: 440, height: 88, 'aria-label': 'Map' });
   const speed = h('div', { class: 'll-speed' }), ability = h('div', { class: 'll-ability' });
   const say = h('p', { class: 'll-say', role: 'status' }), teach = h('p', { class: 'll-teach', role: 'status' });
   const pauseBtn = button('pause', 'll-pause', o.pause, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M6 4h4v16H6zM14 4h4v16h-4z' })));
   pauseBtn.setAttribute('aria-label', 'Pause');
-  const tl = h('div', { class: 'll-tl' }, lights, h('div', { class: 'll-fuel' }, fill), fuelText), bottom = h('div', { class: 'll-bottom' }, speed, ability);
+  const tl = h('div', { class: 'll-tl' }, lights, h('div', { class: 'll-fuel' }, fill), fuelText, boiler), bottom = h('div', { class: 'll-bottom' }, speed, ability);
   root.replaceChildren(
     tl,
-    h('div', { class: 'll-tr' }, h('div', {}, scrap, seats), pauseBtn),
+    h('div', { class: 'll-tr' }, h('div', {}, scrap, seats, chain), pauseBtn),
     map, h('div', { class: 'll-lines' }, say, teach), bottom);
 
   const put = (el: HTMLElement, text: string) => { if (el.textContent !== text) el.textContent = text; };
@@ -76,11 +86,13 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
       else if (e.type === 'crash' && f.rewind <= 0) message(e.why, 3.5); // during a rewind the picture says why
       else if (e.type === 'pip-lost') message(LOST_LIGHT[lost++ % LOST_LIGHT.length], 3.5);
       else if (e.type === 'land') message(`${e.grade} landing`, 1.6);
-      else if (e.type === 'hard-landing') message(`Hard landing. ${PART[f.build.parts[e.part]?.part]?.name ?? 'A part'} broke.`);
+      else if (e.type === 'hard-landing') message(e.part < 0 ? 'Hard landing. The armor took it.' : `Hard landing. ${PART[f.build.parts[e.part]?.part]?.name ?? 'A part'} broke.`);
       else if (e.type === 'part-broken') message(`${PART[f.build.parts[e.part]?.part]?.name ?? 'A part'} broke.`);
       else if (e.type === 'board') message(`${o.names(e.crew)} is aboard.`, 2.2);
       else if (e.type === 'gate-open') message('The Gate is open.');
       else if (e.type === 'dark-near') message('The Dark is close.');
+      else if (e.type === 'boil' && e.on) message('Overdrive. Free thrust, double guns.');
+      else if (e.type === 'ability' || (e.type === 'foe-dead' && e.dash)) { if (teaching) taught.add('dash'); }
     },
     update(f: Flight, dt: number) {
       const ship = f.ship, total = Math.max(LIGHTS[f.spec.difficulty], ship.pips);
@@ -94,18 +106,27 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
       fill.parentElement!.classList.toggle('ll-low', ship.fuel < f.stats.maxFuel * 0.2);
       put(fuelText, empty ? `Ember ${Math.ceil(ship.ember)}` : `Fuel ${Math.ceil(ship.fuel)}`);
       fuelText.classList.toggle('ll-bad', empty);
+      const boil = f.boil ?? 0, boiling = boil > 0;
+      heatFill.style.width = `${Math.max(0, Math.min(1, boiling ? 1 : f.heat || 0)) * 100}%`;
+      boiler.classList.toggle('ll-boiling', boiling);
+      put(heatText, boiling ? `OVERDRIVE ${Math.ceil(boil)}` : 'Boiler');
+      chain.hidden = !(f.chain >= 2);
+      if (!chain.hidden) {
+        put(chainText, `Chain ${f.chain}`);
+        chainFill.style.width = `${Math.max(0, Math.min(1, f.chainT / CHAIN_TIME)) * 100}%`;
+      }
       put(scrap, `Scrap ${f.scrap}`);
       put(seats, `Seats ${ship.aboard.length}/${f.stats.seats}`);
       const fast = Math.hypot(ship.vx, ship.vy) >= f.stats.speedTol; // the numbers are beside the ship
       put(speed, ship.landed !== null ? '■ Landed' : fast ? '▲ Too fast to land' : '● Safe speed');
       speed.className = `ll-speed${ship.landed !== null ? '' : fast ? ' ll-bad' : ' ll-safe'}`;
       const active = f.build.parts.find((p) => PART[p.part].class === 'active' && !p.broken);
-      put(ability, `◆ ${active ? PART[active.part].name : 'Flicker'} ${ship.charge > 0 ? 'ready' : 'spent'}`);
+      put(ability, `◆ ${active ? PART[active.part].name : 'Dash'} ${ship.charge > 0 ? 'ready' : 'spent'}`);
       ability.classList.toggle('ll-spent', ship.charge <= 0);
       if (sayFor > 0 && (sayFor -= dt) <= 0) put(say, '');
       let line = f.need && !f.gateOpen ? f.need : '';
       if (teaching) {
-        for (const [id, , when, done] of TEACH) if (!taught.has(id) && when(f) && done(f)) taught.add(id);
+        for (const [id, , , done] of TEACH) if (done(f)) taught.add(id);
         line = TEACH.find(([id, , when]) => !taught.has(id) && when(f))?.[1] ?? line;
       }
       put(teach, line);

@@ -1,4 +1,5 @@
 // The flight in plain 2D shapes. Kept for good, as ?plain. Reads the flight, never writes it.
+import type { Juice } from './juice';
 import { drawPowers } from './plain-powers';
 import { CELL, cells, LIMITS } from '../sim/build';
 import { BLADE, HUB } from '../sim/foes/clockhand';
@@ -7,7 +8,7 @@ import { centerOfMass } from '../sim/damage';
 import { CRATE, flameReach, flameWidth, nozzles } from '../sim/flame';
 import { groundAt } from '../sim/ground';
 import { PART } from '../sim/parts';
-import type { Flight, Foe, Pad, PartClass, Point, Thing } from '../sim/types';
+import type { Flight, Foe, Pad, PartClass, Point, Spark, Thing } from '../sim/types';
 
 const C = { void: '#07040F', ink: '#120A24', dusk: '#2A1450', violet: '#5B2BA8', brass: '#C98A3A', copper: '#9A4B2C', iron: '#3A3550', bone: '#F2E3C6', ember: '#FF9A1F', cyan: '#27F5E6', magenta: '#FF2E88', acid: '#F6FF3D', gray: '#6B6678' };
 const TAU = Math.PI * 2;
@@ -118,6 +119,29 @@ export const foeShapes: Record<string, (p: Pen, foe: Foe, time: number) => void>
     poly(p, C.magenta, -3, 10, 3, 10, 0, hot ? 24 : 17);
     eyes(p, 3, -4);
   },
+  gnat: (p, f, t) => {
+    p.rotate(Math.atan2(f.vy, f.vx || 1e-6));
+    const wing = 3.5 + Math.sin(t * 45 + f.id) * 2;
+    line(p, C.violet, 1.2, -1, 0, -6, -wing - 2); line(p, C.violet, 1.2, -1, 0, -6, wing + 2);
+    poly(p, C.ink, 9, 0, -6, -5.5, -3, 0, -6, 5.5); line(p, C.magenta, 1.6, 9, 0, -6, -5.5, -3, 0, -6, 5.5, 9, 0);
+    disc(p, 2, 0, 1.5, C.magenta);
+  },
+  needle: (p, f, t) => {
+    const tell = f.mode === 'tell', dash = f.mode === 'dash';
+    p.rotate(tell ? (f.a ?? 0) : Math.hypot(f.vx, f.vy) > 1 ? Math.atan2(f.vy, f.vx) : (f.a ?? Math.PI / 2));
+    if (tell) { // where it will fly, before it does
+      p.setLineDash([9, 7]); p.lineDashOffset = -t * 40;
+      line(p, C.magenta, 1.4, 20, 0, 420, 0);
+      p.setLineDash([]); p.lineDashOffset = 0;
+    }
+    if (dash) {
+      p.globalAlpha = 0.5; poly(p, C.magenta, -8, -3.5, -62, 0, -8, 3.5); p.globalAlpha = 1;
+      line(p, C.magenta, 1.2, -14, -6, -40, -6); line(p, C.magenta, 1.2, -18, 6, -50, 6);
+    }
+    poly(p, C.ink, 20, 0, -2, -4, -15, 0, -2, 4); line(p, C.magenta, 1.4, 20, 0, -2, -4, -15, 0, -2, 4, 20, 0);
+    line(p, C.magenta, 1.4, -9, -2, -16, -7); line(p, C.magenta, 1.4, -9, 2, -16, 7);
+    disc(p, 2, 0, tell ? 2 + Math.min(1, f.t / 0.7) * 2 : 1.8, tell ? C.bone : C.magenta);
+  },
   clockhand: (p, f) => {
     const a = f.a ?? Math.PI, live = f.mode === 'sweep';
     if (f.mode === 'dead') return;
@@ -132,12 +156,13 @@ export const foeShapes: Record<string, (p: Pen, foe: Foe, time: number) => void>
 };
 
 /** What every foe gets: the warning pulse, the burst, its health once hurt and a hunt's gold mark. */
-function drawFoe(p: Pen, foe: Foe, time: number) {
+function drawFoe(p: Pen, foe: Foe, time: number, juice?: Juice) {
   const shape = foeShapes[foe.kind] ?? foeShapes.any;
   p.save(); p.translate(foe.x, foe.y);
   if (foe.mode === 'dead') {
     const u = Math.min(1, foe.t / 0.5);
     p.globalAlpha = 1 - u;
+    if (foe.kind === 'gnat') p.scale(0.5, 0.5);
     if (foe.kind === 'mine' && foe.b) { disc(p, 0, 0, foe.b * Math.min(1, u * 2), C.magenta); ring(p, 0, 0, foe.b, C.bone, 2); }
     for (let i = 0; i < 8; i++) {
       const a = foe.id + i * (TAU / 8), d = 6 + u * (i % 2 ? 34 : 22);
@@ -148,13 +173,17 @@ function drawFoe(p: Pen, foe: Foe, time: number) {
     p.restore();
     return;
   }
-  if (foe.mode === 'tell' && foe.kind !== 'choir') {
+  if (foe.mode === 'tell' && foe.kind !== 'choir' && foe.kind !== 'needle') {
     const u = Math.min(1, foe.t / 0.6), beat = (foe.t * 3) % 1;
     ring(p, 0, 0, 14 + u * 10, C.magenta, 2 + u);
     ring(p, 0, 0, 16 + beat * 22, C.magenta, 2 * (1 - beat));
   }
+  // A fresh hit: the same shape, all in bone.
+  const { ink, magenta } = C;
+  if (juice?.flashed(foe.id)) C.ink = C.magenta = C.bone;
   p.save(); shape(p, foe, time); p.restore();
-  if (foe.max && foe.hp < foe.max) {
+  C.ink = ink; C.magenta = magenta;
+  if (foe.max && foe.hp < foe.max && foe.kind !== 'gnat') { // a swarm of bars would be noise
     p.fillStyle = C.ink; p.fillRect(-14, 17, 28, 5);
     p.fillStyle = C.magenta; p.fillRect(-13, 18, 26 * Math.max(0, foe.hp / foe.max), 3);
   }
@@ -206,6 +235,29 @@ function hull(p: Pen, f: Flight, com: Point, ghost?: string) {
     p.save(); p.translate(x + w / 2, y + h / 2); ICON[d.class](p); p.restore();
     if (q.broken) { line(p, C.ink, 1.6, x + 2, y + 2, x + w - 2, y + h - 2); line(p, C.ink, 1.6, x + w - 2, y + 2, x + 2, y + h - 2); }
   });
+}
+
+/** A small barrel on each working gun, turned to `aim` (ship space). A guess: the sim picks the real target. */
+function barrels(p: Pen, f: Flight, com: Point, aim: number | null) {
+  for (const q of f.build.parts) {
+    const d = PART[q.part];
+    if (d.class !== 'weapon' || q.broken) continue;
+    p.save();
+    p.translate((q.col + d.w / 2 - com.x) * CELL, (com.y - q.row - d.h / 2) * CELL);
+    p.rotate(aim ?? -Math.PI / 2);
+    line(p, C.ink, 5, 0, 0, 12, 0); line(p, C.brass, 2.8, 0, 0, 11, 0);
+    disc(p, 12, 0, 1.6, C.bone); disc(p, 0, 0, 3, C.ink); disc(p, 0, 0, 1.6, C.brass);
+    p.restore();
+  }
+}
+
+/** Amber motes the dead leave. They blink before they go out. */
+function drawSpark(p: Pen, s: Spark, time: number) {
+  if (s.life < 1.5 && Math.floor(s.life * 6) % 2) return;
+  const r = 3 + Math.sin(time * 9 + s.x) * 0.6;
+  if (s.pulled) line(p, C.ember, 2, s.x - s.vx * 0.04, s.y - s.vy * 0.04, s.x, s.y);
+  p.globalAlpha = 0.2; disc(p, s.x, s.y, r * 2.4, C.ember);
+  p.globalAlpha = 1; disc(p, s.x, s.y, r, C.ember); disc(p, s.x, s.y, r * 0.45, C.bone);
 }
 
 /** The flame, exactly as wide and as long as what it burns. */
@@ -271,10 +323,16 @@ function drawDark(p: Pen, f: Flight, left: number, top: number, high: number, k:
 }
 
 function drawShip(p: Pen, f: Flight, com: Point, x: number, y: number, angle: number) {
+  let aim: Foe | null = null, near = GUN_SIGHT;
+  for (const q of f.foes) {
+    const d = Math.hypot(q.x - x, q.y - y);
+    if (q.mode !== 'dead' && d < near) { near = d; aim = q; }
+  }
   p.save(); p.translate(x, y); p.rotate(angle);
   const s = f.ship;
   if (s.thrusting && f.rewind <= 0) flame(p, f);
   hull(p, f, com);
+  barrels(p, f, com, aim ? Math.atan2(aim.y - y, aim.x - x) - angle : null);
   p.restore();
 }
 
@@ -307,7 +365,8 @@ function drawPad(p: Pen, f: Flight, pad: Pad, i: number) {
   if (kind === 'camp' && pad.fuel > 0) { p.fillStyle = C.cyan; p.fillRect(x - half + 6, y - 2 - pad.fuel / 5, 5, pad.fuel / 5); }
 }
 
-interface Cam { x: number; y: number; h: number; t: number }
+const GUN_SIGHT = 220, CROWD = 4, CROWD_REACH = 350;
+interface Cam { x: number; y: number; h: number; t: number; z: number }
 const cams = new WeakMap<Flight, Cam>();
 
 function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
@@ -315,7 +374,13 @@ function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
   const toPad = Math.min(...f.pads.map((p) => Math.hypot(p.x - x, p.y - y)));
   const fast = Math.min(1, Math.hypot(s.vx, s.vy) / 220);
   const near = Math.max(0, Math.min(1, (260 - toPad) / 110));
-  let viewH = base * ((1 + 0.3 * fast) * (1 - near) + 0.8 * near);
+  let cam = cams.get(f);
+  // A crowd pulls the camera back, more slowly than it follows, so it does not pump as foes die.
+  let crowd = 0;
+  for (const q of f.foes) if (q.mode !== 'dead' && Math.hypot(q.x - x, q.y - y) < CROWD_REACH) crowd++;
+  const step = cam ? Math.max(0, f.time - cam.t) : 0, want = crowd >= CROWD ? 1.22 : 1;
+  const z = cam ? cam.z + (want - cam.z) * (1 - Math.exp(-step * 2)) : 1;
+  let viewH = base * ((1 + 0.3 * fast) * (1 - near) + 0.8 * near) * z;
   // The lowest ground in sight stays on screen.
   const reach = (viewH * w) / h / 2 + 40;
   let floor = groundAt(f.ground, x);
@@ -323,11 +388,11 @@ function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
   viewH = Math.max(viewH, floor - y + 150);
   const viewW = (viewH * w) / h;
   const cx = viewW >= f.width ? f.width / 2 : Math.max(viewW / 2, Math.min(f.width - viewW / 2, x + s.vx * 0.35));
-  let cy = y + s.vy * 0.35 + viewH * 0.08;
+  let cy = y + s.vy * 0.35 - viewH * 0.07; // more sky than ground: that is where the Hush come from
   cy = Math.max(cy, floor + 40 - viewH / 2);
   cy = Math.min(cy, y - 60 + viewH / 2);
-  let cam = cams.get(f);
-  if (!cam) cams.set(f, (cam = { x: cx, y: cy, h: viewH, t: f.time }));
+  if (!cam) cams.set(f, (cam = { x: cx, y: cy, h: viewH, t: f.time, z }));
+  cam.z = z;
   const k = f.rewind > 0 ? 0.2 : 1 - Math.exp(-Math.max(0, f.time - cam.t) * 8);
   cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; cam.h += (viewH - cam.h) * k; cam.t = f.time;
   return cam;
@@ -340,7 +405,7 @@ function rewound(f: Flight): Point {
   return f.track[Math.round(end - (end - from) * done)] ?? f.pads[f.lastPad];
 }
 
-export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: number; y: number; angle: number }, alpha: number, w: number, h: number): void {
+export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: number; y: number; angle: number }, alpha: number, w: number, h: number, juice?: Juice): void {
   const s = f.ship, com = centerOfMass(f);
   let x = prev.x + (s.x - prev.x) * alpha, y = prev.y + (s.y - prev.y) * alpha, angle = prev.angle + (s.angle - prev.angle) * alpha;
   if (f.rewind > 0) { const at = rewound(f); x = at.x; y = at.y; angle = 0; }
@@ -356,6 +421,8 @@ export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: num
     p.fillStyle = i % 7 ? C.violet : C.bone;
     p.fillRect((sx + w) % w, (sy + h) % h, i % 2 ? 1.2 : 2, i % 2 ? 1.2 : 2);
   }
+  const [jx, jy] = juice?.offset() ?? [0, 0];
+  p.translate(jx, jy);
   p.scale(k, k); p.translate(-left, -top);
 
   // Ground, with its lit lip.
@@ -373,7 +440,8 @@ export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: num
 
   for (const t of f.things) drawThing(p, f, t);
 
-  for (const foe of f.foes) if (foe.mode !== 'cling') drawFoe(p, foe, f.time);
+  for (const foe of f.foes) if (foe.mode !== 'cling') drawFoe(p, foe, f.time, juice);
+  for (const spark of f.sparks ?? []) drawSpark(p, spark, f.time);
   for (const shot of f.shots) {
     disc(p, shot.x, shot.y, 4, shot.mine ? C.ember : C.magenta);
     disc(p, shot.x, shot.y, 1.8, shot.mine ? C.bone : C.ink);
@@ -396,14 +464,17 @@ export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: num
       p.restore();
     }
   }
+  juice?.under(p, x, y, f.time);
   if (!(s.safe > 0 && f.rewind <= 0 && Math.floor(s.safe * 5) % 2)) drawShip(p, f, com, x, y, angle); // blinks while safe, under 3 a second
-  for (const foe of f.foes) if (foe.mode === 'cling') drawFoe(p, foe, f.time); // over the ship, where it can be seen
+  for (const foe of f.foes) if (foe.mode === 'cling') drawFoe(p, foe, f.time, juice); // over the ship, where it can be seen
   drawPowers(p, f);
+  juice?.world(p);
 
   for (const t of f.things) heatBar(p, t);
 
   drawDark(p, f, left, top, cam.h, k);
   p.restore();
+  juice?.screen(p, left, top, k, w, h);
 
   arrow(p, f, left, top, k, w, h);
   words(p, f, (x - left) * k, (y - top) * k, w, h);

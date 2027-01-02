@@ -1,12 +1,14 @@
 // What a run is between flights. Plain data, so it can be saved as JSON at any moment.
 import type { Build, Difficulty, FlightGear, FlightResult, FlightSpec, Placed, Point, StopKind } from './types';
 
-export interface Stop { layer: number; lane: number; kind: StopKind; next: number[] } // `next` holds lanes in the layer above; layer 0..3, then the boss at 4
+/** What a stop's three parts are drawn from: guns, engines and fuel, hull and dash, or the strange ones. */
+export type Reward = 'guns' | 'engine' | 'hull' | 'odd';
+export interface Stop { layer: number; lane: number; kind: StopKind; next: number[]; reward?: Reward /* missing in old saves and where there is nothing to pick */ } // `next` holds lanes in the layer above; layer 0..3, then the boss at 4
 export interface Offer { part: string; price: number } // price 0 on the "pick one" screen
 export type Phase =
   | { at: 'map' }
   | { at: 'flying'; layer: number; lane: number }
-  | { at: 'pick'; offers: Offer[] }                   // one of three, or 15 scrap
+  | { at: 'pick'; offers: Offer[] }                   // one of three, or 20 scrap
   | { at: 'yard' }                                    // after every pick; leave() goes to the map
   | { at: 'forge'; offers: (Offer | null)[]; restocks: number }
   | { at: 'signal'; id: string }

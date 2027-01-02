@@ -1,5 +1,6 @@
 /** What a build changes, in the player's words, and the best place for a new part. */
 import { accel, cells, COLS, computeStats, problem, ROWS } from '../sim/build';
+import { firepower } from '../sim/behaviors/weapons';
 import { PART } from '../sim/parts';
 import type { Build, Placed, ShipStats } from '../sim/types';
 import { h } from './dom';
@@ -12,7 +13,9 @@ export function lines(b: Build, act: number): Line[] {
   const st = computeStats(b), g = HEAVIEST[act] ?? 80, ratio = st.thrust / st.mass / g;
   const deg = (r: number) => Math.round((r * 180) / Math.PI);
   const lean = Math.abs(st.drift) < 0.02 ? 'none' : `${st.drift > 0 ? '→ right' : '← left'} ${deg(Math.abs(st.drift))}°/s`;
+  const guns = firepower(st);
   return [
+    { key: 'guns', name: 'Guns', value: String(Math.round(guns)), score: guns },
     { key: 'push', name: 'Push', value: ratio >= 2 ? 'strong' : ratio >= 1.35 ? 'fine' : 'struggling', score: ratio },
     { key: 'tank', name: 'Tank', value: `${Math.round(st.maxFuel)}, ${Math.round(st.maxFuel / st.burn)} s`, score: st.maxFuel / st.burn + st.regen },
     { key: 'turn', name: 'Turn', value: st.turn.toFixed(1), score: st.turn },
@@ -46,7 +49,7 @@ export function placedAt(parts: Placed[], p: Placed, col: number, row: number): 
 function worth(b: Build, act: number): number {
   const st: ShipStats = computeStats(b);
   return Math.min(3, st.thrust / st.mass / (HEAVIEST[act] ?? 80)) * 12 + st.maxFuel / 15 + st.regen * 3 + st.seats * 3 + st.speedTol / 6
-    + st.angleTol * 12 + st.armor * 4 + st.turn * 2 - Math.abs(st.drift) * 8 + st.hot.filter(Boolean).length * 2;
+    + st.angleTol * 12 + st.armor * 4 + st.turn * 2 - Math.abs(st.drift) * 8 + st.hot.filter(Boolean).length * 2 + firepower(st) / 2.5;
 }
 /** The best legal ship with this part added, or null if there's no room for it. */
 export function bestWith(b: Build, id: string, act: number): Build | null {

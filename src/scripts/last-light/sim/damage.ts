@@ -39,6 +39,7 @@ export function loseLight(f: Flight, why: string): void {
 export function hitShip(f: Flight, x: number, y: number, why: string): number | null {
   const { ship } = f;
   if (f.state === 'lost' || f.state === 'won' || f.rewind > 0 || ship.safe > 0 || ship.flicker > 0) return null;
+  f.events.push({ type: 'hurt', x, y });
   if (ship.armor > 0) { ship.armor--; ship.safe = SAFE; return -1; }
   const com = centerOfMass(f);
   let best = 0, near = Infinity;

@@ -2,20 +2,23 @@
 import { cells, COLS, ROWS } from '../sim/build';
 import { PART } from '../sim/parts';
 import { reachable } from '../sim/run';
-import type { Run } from '../sim/run-types';
+import type { Reward, Run } from '../sim/run-types';
 import type { Build, StopKind } from '../sim/types';
 import { button, h, s, type Child } from './dom';
-import { ACT_CARDS, BOSSES } from './words';
+import { rewardBadge } from './icons';
+import { ACT_CARDS, BOSSES, REWARD_WORDS } from './words';
 
 const KINDS: Record<StopKind, [name: string, asks: string, pays: string, mark: string]> = {
-  rescue: ['Rescue', 'Fly to camps with people, against light resistance.', 'Pays 1 of 3 parts and 25 scrap.', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM8 12h8M12 8v8'],
+  rescue: ['Rescue', 'Fly to the camps, pick people up, reach the Gate. The Hush will not leave you alone.', 'Pays 1 of 3 parts and 25 scrap.', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM8 12h8M12 8v8'],
   salvage: ['Salvage', 'One camp. Thaw five frozen crates with your flame.', 'Pays 1 of 3 parts, plus the crates.', 'M4 4h16v16H4zM4 4l16 16M20 4L4 20'],
-  hunt: ['Hunt', 'The Gate is shut until the marked Hush are dead.', 'Pays 1 of 3 parts, one at least uncommon, and 40 scrap.', 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'],
+  hunt: ['Hunt', 'The Gate stays shut until the marked Hush are dead.', 'Pays 1 of 3 parts, one at least uncommon, and 40 scrap.', 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'],
   beacon: ['Beacon', 'Light three dead lanterns to open the Gate. The Dark does not wait.', 'Pays 1 of 3 parts, one at least rare, and 30 scrap.', 'M7 8h10v12H7zM9 8a3 3 0 0 1 6 0M12 12v4'],
   signal: ['Signal', 'A voice on the radio, and a choice. No flying.', 'Pays what you choose.', 'M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M12 11v2'],
   forge: ['Forge', 'Buy from five parts, mend for free, swap your co-pilot. No flying.', 'Costs what you spend.', 'M3 8h14a5 5 0 0 1-5 5v3h3v4H6v-4h3v-3C5 13 3 11 3 8zM17 8h4'],
-  boss: ['Boss', 'Land on its three points and hold while your flame relights them.', 'Pays 1 of 3 parts, one at least epic, a light back and 80 scrap.', 'M3 20V7l5 5 4-8 4 8 5-5v13z'],
+  boss: ['Boss', 'A big hunt: five marked Hush and everything they can send.', 'Pays 1 of 3 parts, one at least epic, a light back and 80 scrap.', 'M3 20V7l5 5 4-8 4 8 5-5v13z'],
 };
+/** The pay line, naming the door's class after the part count. */
+const pays = (kind: StopKind, reward?: Reward) => (reward ? KINDS[kind][2].replace(/1 of 3 parts(,| and)/, (_, then: string) => `1 of 3 parts, ${REWARD_WORDS[reward][1]},${then === ',' ? '' : ' and'}`) : KINDS[kind][2]);
 const mark = (d: string) => s('svg', { viewBox: '0 0 24 24', class: 'll-mark', 'aria-hidden': 'true' }, s('path', { d }));
 
 /** The ship, small. */
@@ -31,9 +34,11 @@ export function createMap(o: { run(): Run; path(): string[]; go(lane: number): v
     screen(): HTMLElement {
       const run = o.run(), open = reachable(run), layers = run.map.length;
       const flown = new Set(o.path());
-      // The middle open stop is ready chosen, so Go works at once.
+      // One open stop is ready chosen, so Go works at once.
       if (open.length && !open.some((r) => chosen === `stop-${r.layer}-${r.lane}`)) {
-        const middle = [...open].sort((a, b) => Math.abs(a.lane - 1) - Math.abs(b.lane - 1))[0];
+        // On a new run that is the rescue with guns behind it, the best first stop; later the middle one.
+        const first = (lane: number) => { const q = run.map[0].find((t) => t.lane === lane); return run.layer < 0 && q?.kind === 'rescue' && q.reward === 'guns' ? -1 : Math.abs(lane - 1); };
+        const middle = [...open].sort((a, b) => first(a.lane) - first(b.lane))[0];
         chosen = `stop-${middle.layer}-${middle.lane}`;
       }
       const id = (layer: number, lane: number) => `stop-${layer}-${lane}`;
@@ -52,9 +57,10 @@ export function createMap(o: { run(): Run; path(): string[]; go(lane: number): v
           if (chosen === key && isOpen) { chosen = null; o.go(stop.lane); return; }
           chosen = key;
           o.redraw();
-        }, mark(done ? 'M4 13l5 5L20 6' : KINDS[stop.kind][3]), h('span', {}, title), here ? h('small', {}, 'You') : null);
+        }, h('span', { class: 'll-what' }, mark(done ? 'M4 13l5 5L20 6' : KINDS[stop.kind][3]), h('span', {}, title), here ? h('small', {}, 'You') : null),
+          stop.reward && !done ? rewardBadge(stop.reward) : null);
         b.style.gridArea = `${layers - layer} / ${row.length === 1 ? '1 / auto / -1' : `${stop.lane + 1}`}`;
-        b.setAttribute('aria-label', `Layer ${layer + 1}, ${title}${isOpen ? ', open' : ''}${done ? ', done' : ''}${here ? ', you are here' : ''}`);
+        b.setAttribute('aria-label', `Layer ${layer + 1}, ${title}${stop.reward ? `, gives ${REWARD_WORDS[stop.reward][0]}` : ''}${isOpen ? ', open' : ''}${done ? ', done' : ''}${here ? ', you are here' : ''}`);
         b.setAttribute('aria-pressed', String(chosen === key));
         nodes.push(b);
       }));
@@ -68,7 +74,7 @@ export function createMap(o: { run(): Run; path(): string[]; go(lane: number): v
         h('div', { class: 'll-chart', style: `--layers:${layers}` }, s('svg', { viewBox: `0 0 3 ${layers}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, lines), nodes),
         h('aside', {}, miniShip(run.build),
           h('div', { 'aria-live': 'polite' }, stop
-            ? [h('h3', {}, stop.kind === 'boss' ? BOSSES[run.act] : KINDS[stop.kind][0]), h('p', {}, KINDS[stop.kind][1]), h('p', { class: 'll-pays' }, KINDS[stop.kind][2]), canGo ? null : h('p', { class: 'll-why' }, flown.has(`${pickLayer}:${pickLane}`) ? 'Done.' : 'Not from here.')]
+            ? [h('h3', {}, stop.kind === 'boss' ? BOSSES[run.act] : KINDS[stop.kind][0]), h('p', {}, KINDS[stop.kind][1]), h('p', { class: 'll-pays' }, pays(stop.kind, stop.reward)), canGo ? null : h('p', { class: 'll-why' }, flown.has(`${pickLayer}:${pickLane}`) ? 'Done.' : 'Not from here.')]
             : h('p', {}, 'Tap a stop to read it.'),
             run.layer < 0 ? h('p', { class: 'll-act' }, ACT_CARDS[run.act]) : null),
           go));

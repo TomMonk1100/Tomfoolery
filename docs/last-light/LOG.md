@@ -40,3 +40,16 @@ changed from the plan and why, what the next agent must know.
 ## Checked and not checked, before Gate 1
 - A blind bot cleared act 1 in 32 of 60 runs on pilot, with no run getting stuck.
 - Chromium only, phone sizes emulated. No real phone, Safari, Firefox or gamepad. There is no sound.
+
+## Gate 1, first try: no
+- Tom: did not want another go, never felt clever, was bored most of the time, and could not kill anything
+  without losing control. The pressure of the Dark was good.
+- Cause: the flame was the main weapon, so aiming meant thrusting the wrong way. And long hops held nothing.
+
+## The fight, rebuilt for a second try
+- Guns, dash strike, packs, sparks, chains, overdrive, reward doors, sound and hit effects. See section 2a of the plan.
+- Hops went from 640 to 500, par from 16 to 13 s a hop. Engines burn about half again as much, since sparks refuel.
+- Hush health now grows by act and layer. The bot tests fly with no Hush about: they prove a route can be flown.
+- Bot, 24 flights a stop, act 1 on pilot: first kill at about 2 s, 16 to 60 kills a flight, longest quiet stretch
+  about 5 s, nearly every flight won. The bot never panics, so how hard it is for a person is unknown.
+- Nobody has listened to the sound. Chromium only, phone size emulated.
