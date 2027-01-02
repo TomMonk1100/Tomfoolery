@@ -9,6 +9,7 @@ import { hashSeed } from './rng';
 import {
   BALL_R,
   BOARD_H,
+  DT,
   BOARD_W,
   CATCHER_BASE_HALF_W,
   CATCHER_RIM_R,
@@ -192,7 +193,7 @@ export function createBoardState(
     const seat: SeatKind = seats?.[i] ?? (mode === 'ai-duel' && i >= 1 ? 'ai' : 'human');
     const masterId = masters[i] ?? DEFAULT_MASTERS[i % 4];
     const r = normalizedRelics[i];
-    const balls = ballsPerPlayer + (hasRelic(r, 'hot-refill') ? 2 : 0);
+    const balls = (isMultiplayer && !isCoop ? 7 : ballsPerPlayer) + (hasRelic(r, 'hot-refill') ? 2 : 0);
     return makeCannon(owner, seat, masterId, cannonXs[i], balls, r);
   });
 
@@ -309,7 +310,7 @@ function applyZenCompass(board: BoardState, owner: PlayerIndex, angle: number): 
   let bestScore = -1;
   for (let delta = -0.1; delta <= 0.101; delta += 0.025) {
     const cand = clamp(angle + delta, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
-    const preview = simulateTrajectory(board, owner, cand, 130, false);
+    const preview = simulateTrajectory(board, owner, cand, 130, false, true);
     if (preview.firstHitKind === 'orange' || preview.firstHitKind === 'green') {
       const bonus = preview.firstHitKind === 'orange' ? 2 : 1.5;
       const closeness = 1 - Math.abs(delta) * 4;
@@ -1162,13 +1163,13 @@ function finishShot(board: BoardState): void {
     if (cannon.shotPegsHit > 0) {
       // Check Peggle Free Ball score thresholds (25k / 75k / 125k)
       for (const th of FREE_BALL_THRESHOLDS) {
-        if (total >= th && cannon.freeBallsAwardedThisShot < 3) {
+        if ((!board.isMultiplayer || board.isCoop) && total >= th && cannon.freeBallsAwardedThisShot < 3) {
           cannon.freeBallsAwardedThisShot += 1;
           cannon.ballsLeft += 1;
         }
       }
       summaryParts.push(`P${cannon.owner + 1} +${total.toLocaleString('en-US')}`);
-    } else if (removedThisShot === 0 && board.volleyCount > 0 && cannon.ballsLeft >= 0) {
+    } else if (removedThisShot === 0 && !board.isMultiplayer && board.volleyCount > 0 && !board.balls.some(b => b.caughtInMug)) {
       // Zero-peg Coin Flip comeback mechanic
       const autoWin = hasRelic(board.relics[cannon.owner] ?? [], 'second-wind');
       const won = autoWin || nextRand(board) < 0.5;
@@ -1347,7 +1348,7 @@ export function stepBoard(board: BoardState, rawDt: number, inputs: StepInput = 
   }
 
   // Sync mode hurry-up countdown when ANY player locks in (works for 2, 3, or 4 players!)
-  if (board.phase === 'aiming' && board.isMultiplayer && board.shotRhythm === 'sync') {
+  if (board.phase === 'aiming' && board.isMultiplayer && board.shotRhythm === 'sync' && !board.mode.startsWith('online')) {
     const lockedCount = board.cannons.filter((c) => c.locked).length;
     if (lockedCount >= 1) {
       for (const c of board.cannons) {
@@ -1451,7 +1452,7 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
 
     // Integrate motion
     ball.vy += gravity * dt;
-    const drag = Math.pow(0.985, dt * 60);
+    const drag = Math.pow(0.993, dt * 60);
     ball.vx *= drag;
     ball.vy *= drag;
     ball.x += ball.vx * dt;
@@ -1527,6 +1528,9 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
     if (!feverMode) {
       for (const peg of board.pegs) {
         if (peg.removed) continue;
+        // A struck target rings briefly, then releases the lane. Keep it lit
+        // for scoring until finishShot, even when it is no longer solid.
+        if (peg.lit && peg.pulse <= 0) continue;
         // Spirit Veil / Moku prism pearl lets ball ghost straight through blue pegs while held
         const phaseThrough = ball.ghostly && peg.kind === 'blue';
         if (phaseThrough) continue;
@@ -1605,17 +1609,19 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
         c.flash = 0.55;
         const cannon = board.cannons[ball.owner];
         if (cannon) {
-          cannon.ballsLeft += 1;
+          const duel = board.isMultiplayer && !board.isCoop;
+          if (duel) awardStyleShot(board, ball.owner, 'Perfect catch', 10000, ball.x, c.y);
+          else cannon.ballsLeft += 1;
           cannon.streakCatch += 1;
           const catchBonus = MASTERS[cannon.masterId].catchBonus;
           if (catchBonus > 0) cannon.score += catchBonus;
           if (ball.hitsThisShot === 1) {
-            awardStyleShot(board, ball.owner, 'Free Ball Skillz!', 5000, ball.x, c.y);
+            awardStyleShot(board, ball.owner, 'One bounce', 5000, ball.x, c.y);
           } else if (ball.hitRimBeforePeg) {
             awardStyleShot(board, ball.owner, 'Lucky Bounce!', 25000, ball.x, c.y);
           }
           if (cannon.streakCatch === 5) {
-            awardStyleShot(board, ball.owner, 'Mad Skillz!', 25000, ball.x, c.y);
+            awardStyleShot(board, ball.owner, 'Five in a row', 25000, ball.x, c.y);
           }
           if (hasRelic(relics, 'treat-tax')) {
             lightRandomOranges(board, ball.owner, 1);
@@ -1691,11 +1697,15 @@ export function simulateTrajectory(
   rawAngle: number,
   steps = 110,
   allowBounce = false,
+  evaluatingCompass = false,
 ): TrajectoryResult {
   const cannon = board.cannons[owner] ?? board.cannons[0];
   const relics = board.relics[owner] ?? [];
   const master = MASTERS[cannon.masterId];
-  const angle = clamp(rawAngle, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
+  const aim = clamp(rawAngle, MIN_AIM_ANGLE, MAX_AIM_ANGLE);
+  const angle = evaluatingCompass ? aim : applyZenCompass(board, owner, aim);
+  const heavy = hasRelic(relics, 'heavy-tamper') && (cannon.shotsFired + 1) % 3 === 0;
+  const radius = BALL_R * master.ballRadiusMult + (heavy && cannon.masterId !== 'tortoise' ? 2.8 : 0);
   const baseGravity = hasRelic(relics, 'gravity-roast') ? GRAVITY * 0.85 : GRAVITY;
   const gravity = baseGravity * master.gravityMult;
   const baseRestitution = hasRelic(relics, 'oat-cushion') ? 0.86 : 0.77;
@@ -1707,37 +1717,38 @@ export function simulateTrajectory(
   let vx = Math.cos(angle) * speed;
   let vy = Math.sin(angle) * speed;
 
-  const dt = 1 / 60;
+  const dt = DT;
+  const drag = Math.pow(0.993, dt * 60);
   const points: { x: number; y: number }[] = [];
   const bouncePoints: { x: number; y: number }[] = [];
   let bounced = false;
   let firstHitKind: PegKind | null = null;
   let firstHitPos: { x: number; y: number } | null = null;
 
-  for (let i = 0; i < steps; i++) {
+  for (let i = 0; i < steps * 2; i++) {
     vy += gravity * dt;
-    vx *= 0.985;
-    vy *= 0.985;
+    vx *= drag;
+    vy *= drag;
     x += vx * dt;
     y += vy * dt;
 
-    if (x < BALL_R + 8) {
-      x = BALL_R + 8;
+    if (x < radius + 8) {
+      x = radius + 8;
       vx = Math.abs(vx) * 0.86;
-    } else if (x > BOARD_W - BALL_R - 8) {
-      x = BOARD_W - BALL_R - 8;
+    } else if (x > BOARD_W - radius - 8) {
+      x = BOARD_W - radius - 8;
       vx = -Math.abs(vx) * 0.86;
     }
     if (y > BOARD_H - 30) break;
 
-    if (i % 2 === 0) {
+    if (i % 4 === 0) {
       if (!bounced) points.push({ x, y });
       else bouncePoints.push({ x, y });
     }
 
     // Check peg hits
     for (const peg of board.pegs) {
-      if (peg.removed) continue;
+      if (peg.removed || (peg.lit && peg.pulse <= 0)) continue;
       let hit = false;
       let nx = 0;
       let ny = -1;
@@ -1745,12 +1756,12 @@ export function simulateTrajectory(
         const dx = x - peg.x;
         const dy = y - peg.y;
         const d = Math.hypot(dx, dy);
-        if (d < BALL_R + peg.r && d > 1e-4) {
+        if (d < radius + peg.r && d > 1e-4) {
           hit = true;
           nx = dx / d;
           ny = dy / d;
-          x = peg.x + nx * (BALL_R + peg.r);
-          y = peg.y + ny * (BALL_R + peg.r);
+          x = peg.x + nx * (radius + peg.r);
+          y = peg.y + ny * (radius + peg.r);
         }
       } else {
         const cos = Math.cos(peg.angle);
@@ -1766,12 +1777,12 @@ export function simulateTrajectory(
         const dx = x - cp.x;
         const dy = y - cp.y;
         const d = Math.hypot(dx, dy);
-        if (d < BALL_R + peg.r && d > 1e-4) {
+        if (d < radius + peg.r && d > 1e-4) {
           hit = true;
           nx = dx / d;
           ny = dy / d;
-          x = cp.x + nx * (BALL_R + peg.r);
-          y = cp.y + ny * (BALL_R + peg.r);
+          x = cp.x + nx * (radius + peg.r);
+          y = cp.y + ny * (radius + peg.r);
         }
       }
 
@@ -1785,6 +1796,7 @@ export function simulateTrajectory(
             vx -= (1 + restitution) * vn * nx;
             vy -= (1 + restitution) * vn * ny;
           }
+          if (peg.modifier === 'caramel') { vx *= 0.52; vy *= 0.52; }
           bounced = true;
           break;
         } else {

@@ -88,6 +88,7 @@ export function renderTitleScreen(
   save: SaveData,
   handlers: {
     onMode: (mode: GameMode) => void;
+    onQuick: (daily: boolean) => void;
     onOpenOnline: () => void;
   },
 ): void {
@@ -97,7 +98,7 @@ export function renderTitleScreen(
   const head = el('div', 'pg-title-head');
   const titleRow = el('div', 'pg-title-row');
   titleRow.append(
-    el('h2', 'pg-heading', 'Enter the jungle'),
+    el('h2', 'pg-heading', 'Meet at the falls'),
     el('span', 'pg-unlock-pill', `${unlockedCount} / ${MASTER_LIST.length} animals`),
   );
   head.append(
@@ -105,7 +106,7 @@ export function renderTitleScreen(
     el(
       'p',
       'pg-lead',
-      'Clear every sun-amber gem. Each animal brings its own orb physics and temple power. Up to 4 players fire together.',
+      'Light every sun. Catch the canoe for an extra shot in solo or co-op, or 10,000 points in a duel.',
     ),
   );
   wrap.append(head);
@@ -129,9 +130,11 @@ export function renderTitleScreen(
 
   const grid = el('div', 'pg-mode-grid');
   grid.append(
-    btn('Solo jungle run', 'is-gold', () => handlers.onMode('roguelike')),
+    btn('Play now with Kiko', 'is-gold', () => handlers.onQuick(false)),
+    btn('Daily challenge', 'is-teal', () => handlers.onQuick(true)),
+    btn('Choose an animal', 'is-emerald', () => handlers.onMode('roguelike')),
     btn('Local party (2–4P)', 'is-emerald', () => handlers.onMode('local-duel')),
-    btn('Online room (2–4P)', 'is-teal', () => handlers.onOpenOnline()),
+    ...(window.location.protocol === 'file:' ? [] : [btn('Online room (2–4P)', 'is-teal', () => handlers.onOpenOnline())]),
     btn('Party vs AI (2–4P)', 'is-slate', () => handlers.onMode('ai-duel')),
   );
   wrap.append(grid);
@@ -183,6 +186,9 @@ export function renderSetupScreen(
   wrap.append(el('h2', 'pg-heading', isMulti ? 'Party setup (2–4 players)' : 'Choose your animal'));
 
   if (isMulti) {
+    wrap.append(el('p', 'pg-lead', initialMode === 'local-coop'
+      ? 'Clear the suns together. A canoe catch earns an extra marble.'
+      : 'Seven marbles each. Canoe catches score 10,000. First to two wins takes the match.'));
     const topBar = el('div', 'pg-opts-row');
     const countRow = el('div', 'pg-toggle-row');
     countRow.setAttribute('aria-label', 'Number of players');
@@ -195,7 +201,7 @@ export function renderSetupScreen(
       const subRow = el('div', 'pg-toggle-row');
       subRow.append(
         btn(
-          'Party Duel (best of 3)',
+          'First to two wins',
           initialMode === 'local-duel' ? 'is-gold' : 'is-slate',
           () => handlers.onChangeMode('local-duel'),
         ),
@@ -314,11 +320,16 @@ export function renderSetupScreen(
     wrap.append(seatGrid);
   }
 
+  if (isMulti) {
+    const controls = ['P1  A / D · Space', 'P2  ← / → · Enter', 'P3  J / L · K', 'P4  V / N · B'];
+    const keys = controls.slice(0, playerCount).filter((_, i) => seats[i] !== 'ai');
+    wrap.append(el('p', 'pg-note-sm', 'Aim and fire   ' + keys.join('     |     ')));
+  }
   const opts = el('div', 'pg-opts-row');
   if (isMulti && initialMode !== 'ai-duel') {
     const rhythmWrap = el('div', 'pg-toggle-row');
     rhythmWrap.append(
-      btn('Sync fire (exact tick)', rhythm === 'sync' ? 'is-emerald' : 'is-slate', () => handlers.onChangeRhythm('sync')),
+      btn('Fire together', rhythm === 'sync' ? 'is-emerald' : 'is-slate', () => handlers.onChangeRhythm('sync')),
       btn('Free fire', rhythm === 'free' ? 'is-emerald' : 'is-slate', () => handlers.onChangeRhythm('free')),
     );
     opts.append(rhythmWrap);
@@ -378,7 +389,7 @@ export function renderLobbyScreen(
   const wrap = el('div', 'pg-sheet pg-sheet--lobby');
   wrap.append(
     el('h2', 'pg-heading', 'Online room (2–4 players)'),
-    el('p', 'pg-lead', 'Create a room and share the 4-letter code or invite link. Plays over a real server relay so friends connect anywhere.'),
+    el('p', 'pg-lead', 'Send a friend the room link. Race to two wins in Duel or clear five stages together in Co-op.'),
   );
 
   const bar = el('div', 'pg-lobby-bar');

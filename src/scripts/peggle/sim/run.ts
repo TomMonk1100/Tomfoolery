@@ -182,6 +182,10 @@ export function recordStageClear(run: RunState, board: BoardState): RunState {
 }
 
 export function recordStageFail(run: RunState, board: BoardState): RunState {
+  // A duel also ends on score when the last marble drains.
+  const wins = run.wins.slice();
+  const winner = board.clearStats?.winner;
+  if (isDuelMode(run.mode) && typeof winner === 'number') wins[winner]++;
   const scores = Array.from({ length: run.playerCount }, (_, i) => board.cannons[i]?.score ?? 0);
   return {
     ...run,
@@ -196,7 +200,9 @@ export function recordStageFail(run: RunState, board: BoardState): RunState {
       winner: board.clearStats?.winner ?? null,
       styleCount: board.styleShots.length,
     },
-    phase: isDuelMode(run.mode) ? 'stage-result' : 'run-over',
+    wins,
+    phase: !isDuelMode(run.mode) ? 'run-over'
+      : wins.some(w => w >= run.matchTargetWins) ? 'match-result' : 'stage-result',
   };
 }
 

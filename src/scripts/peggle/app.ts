@@ -3,6 +3,7 @@
  * animal unlock progression, Master Seat Bar HUD, audio/FX dispatch, and
  * Astro ClientRouter mount/teardown for Jungle Bounce.
  */
+import { packTurn, settleTurn } from './net/settle';
 import { createSynth } from './audio/synth';
 import { MASTERS } from './data/masters';
 import { RELICS } from './data/relics';
@@ -118,6 +119,8 @@ export function startPeggle(root: HTMLElement): () => void {
   const fx = createVisualEffects();
   preloadPeggleAssets();
 
+  let awaitingHost = false;
+  let dailySeed: number | null = null;
   let run: RunState | null = null;
   let board: BoardState | null = null;
   let newlyUnlocked: MasterId[] = [];
@@ -186,7 +189,7 @@ export function startPeggle(root: HTMLElement): () => void {
   updateSoundBtn();
 
   function isOnline(): boolean {
-    return Boolean(room && room.isConnected() && run && run.mode.startsWith('online'));
+    return Boolean(room && run && run.mode.startsWith('online'));
   }
 
   function getLocalOwner(): PlayerIndex {
@@ -216,6 +219,9 @@ export function startPeggle(root: HTMLElement): () => void {
   }
 
   function showOverlay(show: boolean): void {
+    root.dataset.screen = screenMode;
+    if (fastBtn) fastBtn.hidden = show || isOnline();
+    if (menuBtn) menuBtn.hidden = screenMode === 'title';
     overlay?.classList.toggle('is-hidden', !show);
     if (!show && document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
@@ -345,7 +351,7 @@ export function startPeggle(root: HTMLElement): () => void {
       if (node) node.textContent = val;
     };
 
-    setTxt('stage', `${run.stage}${run.endless ? '∞' : `/${run.maxStages}`}`);
+    setTxt('stage', isDuelMode(run.mode) ? String(run.stage) : `${run.stage}${run.endless ? '∞' : `/${run.maxStages}`}`);
     setTxt('orange', String(board.orangeLeft));
     setTxt('fever', fever.label);
 
@@ -394,19 +400,25 @@ export function startPeggle(root: HTMLElement): () => void {
       seedBadge.textContent = `Seed ${board.spec.seedCode}`;
     }
 
-    if (board.phase === 'aiming') {
+    if (isOnline() && !room?.isConnected()) {
+      setStatus(lobbyState.detail);
+    } else if (awaitingHost && board.phase !== 'flying') {
+      setStatus('Waiting for the host…');
+    } else if (board.phase === 'aiming') {
       if (board.isMultiplayer && board.shotRhythm === 'sync') {
         const readyCount = board.cannons.filter((c) => c.locked || c.ballsLeft <= 0).length;
         setStatus(`Sync lock: ${readyCount}/${board.playerCount} ready`);
       } else if (board.isMultiplayer) {
         setStatus('Free fire: launch whenever loaded!');
       } else {
-        setStatus('Aim and launch');
+        setStatus(board.volleyCount ? 'Last shot  +' + board.cannons[0].shotScore.toLocaleString('en-US') :
+          matchMedia('(pointer: coarse)').matches ? 'Drag to aim, then tap Fire' : 'Aim and click to fire');
       }
     } else if (board.phase === 'fever') {
       setStatus(board.feverUltra ? 'Ultra Jungle Fever!' : 'Jungle Fever!');
     } else {
-      setStatus(fastForward || rightClickFast ? 'Fast forward' : 'In flight');
+      const hits = board.cannons.reduce((n, c) => n + c.shotPegsHit, 0);
+      setStatus(hits ? hits + (hits === 1 ? ' hit' : ' hits') : 'In flight');
     }
   }
 
@@ -429,7 +441,6 @@ export function startPeggle(root: HTMLElement): () => void {
       },
       onPing: (ms) => {
         lobbyState.pingMs = ms;
-        if (screenMode === 'lobby') renderCurrentScreen();
       },
       onMessage: (msg) => handleServerMessage(msg),
     });
@@ -447,6 +458,10 @@ export function startPeggle(root: HTMLElement): () => void {
       lobbyState.inRoom = true;
       lobbyState.roster = msg.roster;
       if (screenMode === 'lobby') renderCurrentScreen();
+      else if (board && screenMode === 'playing') {
+        if (room?.isHost && board.phase === 'aiming') sendTurn();
+        else if (!room?.isHost) room?.send({ type: 'pick', kind: 'resume', owner: getLocalOwner(), id: '' });
+      }
       return;
     }
 
@@ -463,7 +478,13 @@ export function startPeggle(root: HTMLElement): () => void {
       return;
     }
 
-    if (!board || !run) return;
+    if (!run) return;
+    if (msg.type === 'pick' && msg.kind === 'map') {
+      const opt = run.mapChoices[msg.index ?? -1];
+      if (screenMode === 'map' && opt && msg.owner === lobbyState.hostSlot) pickMapBoard(opt, false);
+      return;
+    }
+    if (!board) return;
 
     if (msg.type === 'aim') {
       const c = board.cannons[msg.owner];
@@ -483,6 +504,8 @@ export function startPeggle(root: HTMLElement): () => void {
         }
       }
     } else if (msg.type === 'fire') {
+      if (board.phase !== 'aiming') return;
+      awaitingHost = !room?.isHost;
       board.rngSeed = msg.volleySeed;
       fireVolley(board, msg.angles);
       save.totalShots += 1;
@@ -495,24 +518,48 @@ export function startPeggle(root: HTMLElement): () => void {
         remotePhase[msg.owner] = msg.phase;
       }
     } else if (msg.type === 'sync') {
+      if (settleTurn(board, msg.checksum)) {
+        awaitingHost = false;
+        accumulator = 0;
+        return;
+      }
       if (boardChecksum(board) !== msg.checksum) {
         msg.scores.forEach((sc, i) => {
           if (board?.cannons[i]) board.cannons[i].score = sc;
         });
       }
     } else if (msg.type === 'pick') {
-      if (msg.kind === 'map' && typeof msg.index === 'number') {
-        const opt = run.mapChoices[msg.index];
-        if (opt) pickMapBoard(opt, false);
-      } else if (msg.kind === 'relic') {
-        handleDraftPick(msg.owner, msg.id as RelicId, false);
-      } else if (msg.kind === 'shop-done') {
+      if (msg.kind === 'resume' && room?.isHost && board.phase === 'aiming') sendTurn();
+      if (msg.kind === 'relic') {
+        if (screenMode === 'draft' && run.draftOffers[msg.owner]?.includes(msg.id as RelicId)
+            && !run.draftPicked[msg.owner]) handleDraftPick(msg.owner, msg.id as RelicId, false);
+        return;
+      }
+      if (msg.owner !== lobbyState.hostSlot) return;
+      if (msg.kind === 'advance') {
+        if (screenMode === 'playing' && (board.phase === 'stage-clear' || board.phase === 'stage-fail')) handleBoardEnded();
+        if (screenMode === 'stage-result') advanceRound();
+      } else if (msg.kind === 'buy' && screenMode === 'shop') {
+        run = buyShopItem(run, msg.id, rerollCount++);
+        renderCurrentScreen();
+      } else if (msg.kind === 'shop-done' && screenMode === 'shop') {
         run = leaveShopToMap(run);
         screenMode = run.phase;
         renderCurrentScreen();
       }
     } else if (msg.type === 'rematch') {
       startNewRun(msg.runSeed, run.mode, run.masters, run.shotRhythm, run.playerCount, run.seats);
+    }
+  }
+
+  function advanceRound(): void {
+    if (!run) return;
+    newlyUnlocked = [];
+    run = advanceAfterStageResult(run);
+    if (run.phase === 'playing' && run.currentBoardOption) launchBoardFromOption(run.currentBoardOption);
+    else {
+      screenMode = run.phase;
+      renderCurrentScreen();
     }
   }
 
@@ -531,6 +578,14 @@ export function startPeggle(root: HTMLElement): () => void {
 
     if (screenMode === 'title') {
       renderTitleScreen(overlayBody, save, {
+        onQuick: (daily) => {
+          synth.unlock();
+          dailySeed = daily ? seedFromCode('falls' + new Date().toISOString().slice(0, 10)) : null;
+          const seed = dailySeed ?? (Date.now() >>> 0);
+          startNewRun(seed, 'roguelike', ['monkey'], 'sync', 1, ['human']);
+          const first = run?.mapChoices[0];
+          if (first) pickMapBoard(daily ? first : { ...first, archetype: 'pour-over', twists: [] }, false);
+        },
         onMode: (mode) => {
           synth.unlock();
           setupMode = mode;
@@ -633,11 +688,18 @@ export function startPeggle(root: HTMLElement): () => void {
           if (!code) return;
           ensureRoom().joinRoom(code, lobbyState.localMaster);
         },
-        onCopyInvite: () => {
+        onCopyInvite: async () => {
           if (!lobbyState.roomCode) return;
           const url = new URL(window.location.href);
           url.searchParams.set('room', lobbyState.roomCode);
-          navigator.clipboard?.writeText(url.toString()).catch(() => {});
+          url.searchParams.delete('ws');
+          try {
+            await navigator.clipboard.writeText(url.toString());
+          } catch {
+            window.prompt('Copy this room link', url.toString());
+            return;
+          }
+          if (screenMode !== 'lobby' || signal.aborted) return;
           lobbyState.inviteCopied = true;
           renderCurrentScreen();
           window.setTimeout(() => {
@@ -675,6 +737,7 @@ export function startPeggle(root: HTMLElement): () => void {
       renderShopScreen(overlayBody, run, {
         onBuy: (itemId) => {
           if (!run) return;
+          if (isOnline()) room?.send({ type: 'pick', kind: 'buy', owner: getLocalOwner(), id: itemId });
           run = buyShopItem(run, itemId, rerollCount++);
           renderCurrentScreen();
         },
@@ -693,14 +756,8 @@ export function startPeggle(root: HTMLElement): () => void {
         newlyUnlocked,
         () => {
           if (!run) return;
-          newlyUnlocked = [];
-          run = advanceAfterStageResult(run);
-          if (run.phase === 'playing' && run.currentBoardOption) {
-            launchBoardFromOption(run.currentBoardOption);
-          } else {
-            screenMode = run.phase;
-            renderCurrentScreen();
-          }
+          if (isOnline()) room?.send({ type: 'pick', kind: 'advance', owner: getLocalOwner(), id: '' });
+          advanceRound();
         },
         () => goTitle(),
       );
@@ -721,12 +778,25 @@ export function startPeggle(root: HTMLElement): () => void {
             room?.send({ type: 'rematch' });
             return;
           }
-          const freshSeed = (Date.now() ^ 0xabc123) >>> 0;
+          const freshSeed = dailySeed ?? ((Date.now() ^ 0xabc123) >>> 0);
           startNewRun(freshSeed, run.mode, run.masters, run.shotRhythm, run.playerCount, run.seats);
+          if (dailySeed !== null && run.mapChoices[0]) pickMapBoard(run.mapChoices[0], false);
         },
         onMenu: () => goTitle(),
       });
     }
+    if (run && isOnline() && screenMode !== 'lobby') {
+      const turn = screenMode === 'draft'
+        ? run.seats.findIndex((seat, i) => seat !== 'ai' && !run!.draftPicked[i])
+        : lobbyState.hostSlot;
+      if (turn !== getLocalOwner()) {
+        for (const button of overlayBody.querySelectorAll('button')) {
+          if (!['Title', 'Menu'].includes(button.textContent.trim())) button.disabled = true;
+        }
+        setStatus('Waiting for P' + (turn + 1) + '…');
+      } else setStatus('Your choice');
+    }
+    if (screenMode !== 'title') root.scrollIntoView({block: 'nearest'});
   }
 
   function startNewRun(
@@ -738,6 +808,7 @@ export function startPeggle(root: HTMLElement): () => void {
     seats?: readonly SeatKind[],
   ): void {
     newlyUnlocked = [];
+    board = null;
     run = createRoguelikeRun(seed, mode, masters, rhythm, playerCount, seats);
     rerollCount = 1;
     if (isDuelMode(mode) && run.mapChoices[0]) {
@@ -812,11 +883,21 @@ export function startPeggle(root: HTMLElement): () => void {
       touchFlip[i] = false;
       remotePhase[i] = false;
     }
+    awaitingHost = false;
+    accumulator = 0;
     screenMode = 'playing';
     renderCurrentScreen();
+    if (isOnline() && room?.isHost) sendTurn();
+    root.scrollTop = 0;
   }
 
   function goTitle(): void {
+    room?.destroy();
+    room = null;
+    dailySeed = null;
+    awaitingHost = false;
+    lobbyState = { ...lobbyState, roomCode: '', inRoom: false, isHost: true,
+      roster: makeDefaultRoster(), status: 'idle', detail: 'Create a room or enter a code.' };
     board = null;
     run = null;
     newlyUnlocked = [];
@@ -829,7 +910,7 @@ export function startPeggle(root: HTMLElement): () => void {
   }
 
   function lockOrFire(owner: PlayerIndex): void {
-    if (!board || screenMode !== 'playing') return;
+    if (!board || screenMode !== 'playing' || awaitingHost || (isOnline() && !room?.isConnected())) return;
     synth.unlock();
     const cannon = board.cannons[owner];
     if (!cannon || cannon.ballsLeft <= 0) return;
@@ -957,7 +1038,7 @@ export function startPeggle(root: HTMLElement): () => void {
           fx,
           ev.x,
           ev.y - 24,
-          'Free orb!',
+          board.isMultiplayer && !board.isCoop ? 'Canoe catch!' : 'Free orb!',
           '#FFF8E6',
           true,
           ev.bonus > 0 ? `+${ev.bonus} Guardian Bonus!` : undefined,
@@ -995,15 +1076,18 @@ export function startPeggle(root: HTMLElement): () => void {
         synth.playMugCatch();
         spawnPopup(fx, ev.x, ev.y - 16, `+${ev.points.toLocaleString('en-US')}`, '#FFF8E6', true, undefined, '#FFC61A');
       } else if (ev.type === 'shot-end' && isOnline() && room?.isHost) {
-        room.send({
-          type: 'sync',
-          checksum: boardChecksum(board),
-          scores: board.cannons.map((c) => c.score),
-          orangeLeft: board.orangeLeft,
-          ballsLeft: board.cannons.map((c) => c.ballsLeft),
-        });
+        sendTurn();
       }
     }
+  }
+
+  function sendTurn(): void {
+    if (!board) return;
+    room?.send({
+      type: 'sync', checksum: packTurn(board),
+      scores: board.cannons.map(c => c.score), orangeLeft: board.orangeLeft,
+      ballsLeft: board.cannons.map(c => c.ballsLeft),
+    });
   }
 
   function handleBoardEnded(): void {
@@ -1034,6 +1118,7 @@ export function startPeggle(root: HTMLElement): () => void {
       save.highestStage = Math.max(save.highestStage, run.stage);
     } else if (board.phase === 'stage-fail') {
       run = recordStageFail(run, board);
+      if (isDuelMode(run.mode) && board.clearStats?.winner === getLocalOwner()) save.multiplayerWins += 1;
       const p0Total = run.totalScore[0] ?? 0;
       if (p0Total > save.bestSoloScore && !isDuelMode(run.mode)) {
         save.bestSoloScore = p0Total;
@@ -1053,7 +1138,7 @@ export function startPeggle(root: HTMLElement): () => void {
     const phase = [remotePhase[0], remotePhase[1], remotePhase[2], remotePhase[3]];
     if (!board || screenMode !== 'playing') return { flip, phase };
 
-    const aimSpeed = 1.65;
+    const aimSpeed = keys.has('AltLeft') || keys.has('AltRight') ? 0.32 : 1.65;
     const online = isOnline();
     const localOwner = getLocalOwner();
 
@@ -1277,6 +1362,7 @@ export function startPeggle(root: HTMLElement): () => void {
       }
       const pt = canvasCoords(e);
       const owner = pointerOwner(pt.x);
+      canvas.setPointerCapture(e.pointerId);
       activePointers.set(e.pointerId, owner);
       aimAtPoint(owner, pt.x, pt.y);
       if (e.pointerType === 'mouse' && (board.phase === 'aiming' || board.shotRhythm === 'free')) {
@@ -1317,6 +1403,7 @@ export function startPeggle(root: HTMLElement): () => void {
         (e) => {
           e.preventDefault();
           if (!board) return;
+          b.setPointerCapture(e.pointerId);
           if (board.phase === 'aiming' || board.shotRhythm === 'free') lockOrFire(owner);
           else touchFlip[owner] = true;
         },
@@ -1350,18 +1437,22 @@ export function startPeggle(root: HTMLElement): () => void {
   menuBtn?.addEventListener(
     'click',
     () => {
-      if (screenMode === 'playing') {
-        screenMode = 'title';
-        renderCurrentScreen();
-      } else {
-        goTitle();
-      }
+      goTitle();
     },
     { signal },
   );
 
   window.addEventListener('resize', resizeCanvas, { signal });
 
+  let accumulator = 0;
+  window.addEventListener('blur', () => {
+    activePointers.clear();
+    keys.clear();
+    touchFlip.fill(false);
+    rightClickFast = fastForward = false;
+    fastBtn?.setAttribute('aria-pressed', 'false');
+  }, { signal });
+  canvas.addEventListener('pointercancel', e => activePointers.delete(e.pointerId), { signal });
   // Deep-link ?room=CODE straight into the WebSocket room lobby
   const params = new URLSearchParams(window.location.search);
   const urlRoom = params.get('room');
@@ -1376,19 +1467,20 @@ export function startPeggle(root: HTMLElement): () => void {
 
   let rafId = 0;
   let lastTime = performance.now();
-  let accumulator = 0;
-
   function frame(now: number): void {
     const rawElapsed = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
 
     if (board && screenMode === 'playing') {
       const inputs = pollInput(rawElapsed);
-      const speedMult = fastForward || rightClickFast ? 2.8 : 1;
-      accumulator += rawElapsed * speedMult;
+      const speedMult = !isOnline() && (fastForward || rightClickFast) ? 2.8 : 1;
+      if (isOnline() && board.phase === 'aiming') {
+        for (const c of board.cannons) c.hurryTimer = Math.max(0, c.hurryTimer - rawElapsed);
+      }
+      accumulator = Math.min(0.15, accumulator + rawElapsed * speedMult);
 
       let steps = 0;
-      while (accumulator >= DT && steps < 10) {
+      while (accumulator >= DT && steps < 18) {
         stepBoard(board, DT, inputs);
         accumulator -= DT;
         steps++;
@@ -1399,7 +1491,7 @@ export function startPeggle(root: HTMLElement): () => void {
       updateHud();
 
       if (board.phase === 'stage-clear' || board.phase === 'stage-fail') {
-        boardEndDelay += rawElapsed;
+        if (!awaitingHost) boardEndDelay += rawElapsed;
         if (boardEndDelay > 1.25) {
           boardEndDelay = 0;
           handleBoardEnded();

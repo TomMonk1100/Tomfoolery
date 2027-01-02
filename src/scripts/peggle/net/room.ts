@@ -53,7 +53,7 @@ export type ServerMessage =
   | { type: 'free-fire'; owner: PlayerIndex; angle: number; shotSeed: number }
   | { type: 'act'; owner: PlayerIndex; flip: boolean; phase: boolean }
   | { type: 'sync'; checksum: string; scores: number[]; orangeLeft?: number }
-  | { type: 'pick'; kind: 'map' | 'relic' | 'shop-done'; owner: PlayerIndex; id: string | RelicId; index?: number }
+  | { type: 'pick'; kind: 'map' | 'relic' | 'shop-done' | 'advance' | 'buy' | 'resume'; owner: PlayerIndex; id: string | RelicId; index?: number }
   | { type: 'rematch'; runSeed: number }
   | { type: 'pong'; t: number }
   | { type: 'error'; code: string; message: string };
@@ -156,7 +156,6 @@ export class PeggleRoom {
         ws.close();
         return;
       }
-      this.reconnectAttempts = 0;
       const payload = this.pendingAction;
       this.pendingAction = null;
       if (payload) ws.send(JSON.stringify(payload));
@@ -176,6 +175,7 @@ export class PeggleRoom {
         return;
       }
       if (msg.type === 'joined') {
+        this.reconnectAttempts = 0;
         this.roomCode = msg.code;
         this.token = msg.token;
         this.localOwner = msg.slot;
@@ -226,7 +226,7 @@ export class PeggleRoom {
         this.reconnectTimer = window.setTimeout(() => {
           this.openAndSend({ type: 'rejoin', code: this.roomCode, token: this.token });
         }, 900 * this.reconnectAttempts);
-      } else if (this.status === 'connected') {
+      } else if (this.status === 'connected' || this.status === 'reconnecting') {
         this.setStatus('disconnected', 'Disconnected from room.');
       }
     };

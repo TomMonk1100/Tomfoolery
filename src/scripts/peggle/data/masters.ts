@@ -8,7 +8,7 @@ import type { BiomeId, MasterDef, MasterId, SaveData } from '../sim/types';
 export const BOARD_BIOMES: Readonly<Record<BiomeId, string>> = {
   canopy: '/images/jungle/bg-canopy.webp',
   ruins: '/images/jungle/bg-ruins.webp',
-  falls: '/images/jungle/bg-falls.webp',
+  falls: '/images/jungle/lagoon.webp',
   sanctuary: '/images/jungle/bg-sanctuary.webp',
 };
 
@@ -34,8 +34,8 @@ export const MASTERS: Readonly<Record<MasterId, MasterDef>> = {
     fanfare: 'ode',
     color: '#D97706',
     accent: '#F59E0B',
-    portrait: '/images/jungle/animal-monkey.webp',
-    icon: '/images/jungle/animal-monkey.webp',
+    portrait: '/images/jungle/kiko.webp',
+    icon: '/images/jungle/kiko.webp',
     baseMugBonus: 1,
     catchBonus: 0,
     styleMult: 1.05,

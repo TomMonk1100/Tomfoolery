@@ -221,7 +221,7 @@ interface GemPalette {
 
 const GEM_PALETTES: Record<PegKind, { idle: GemPalette; lit: GemPalette }> = {
   blue: {
-    idle: { rim: '#0B3A5C', outer: '#0F6292', mid: '#26A5DC', core: '#B6F0FF', glow: 'rgba(56, 189, 248, 0.35)' },
+    idle: { rim: '#04333F', outer: '#037477', mid: '#1ED5CC', core: '#D0FFFA', glow: 'rgba(56, 189, 248, 0.35)' },
     lit: { rim: '#1B6CA8', outer: '#38BDF8', mid: '#BAE6FD', core: '#FFFFFF', glow: 'rgba(125, 211, 252, 0.72)' },
   },
   orange: {
@@ -362,11 +362,22 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, t: numbe
 
   // Gentle readability veil so bright glowing gems pop crisply against painted ruins
   const veil = ctx.createRadialGradient(BOARD_W / 2, BOARD_H * 0.46, 80, BOARD_W / 2, BOARD_H * 0.5, 500);
-  veil.addColorStop(0, 'rgba(6, 20, 16, 0.42)');
-  veil.addColorStop(0.65, 'rgba(5, 16, 13, 0.52)');
-  veil.addColorStop(1, 'rgba(3, 10, 8, 0.68)');
+  veil.addColorStop(0, 'rgba(3, 30, 36, 0.35)');
+  veil.addColorStop(0.65, 'rgba(2, 29, 34, 0.26)');
+  veil.addColorStop(1, 'rgba(2, 17, 18, 0.08)');
   ctx.fillStyle = veil;
   ctx.fillRect(0, 0, BOARD_W, BOARD_H);
+
+  // Reflections stay below the last row of targets.
+  if (board.spec.biome === 'falls') {
+    ctx.save();
+    for (let i = 0; i < 32; i++) {
+      const phase = i * 7.3 + (reducedMotion ? 0 : t * 1.7);
+      ctx.fillStyle = 'rgba(232,255,219,' + (0.18 + Math.sin(phase) * 0.15) + ')';
+      ctx.fillRect((i * 137) % 800 + 8 * Math.cos(phase), 548 + i * 17 % 65, 9 + i % 15, 1.6);
+    }
+    ctx.restore();
+  }
 
   // Volumetric golden sunbeams swaying slowly from upper canopy
   ctx.save();
@@ -374,18 +385,11 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, t: numbe
   const sway = reducedMotion ? 0 : Math.sin(t * 0.35) * 26;
   for (let i = 0; i < 3; i++) {
     const bx = 140 + i * 240 + sway * (i === 1 ? -0.6 : 1);
-    const beamGrad = ctx.createLinearGradient(bx - 40, 0, bx + 110, 520);
-    beamGrad.addColorStop(0, 'rgba(255, 226, 138, 0.08)');
-    beamGrad.addColorStop(0.5, 'rgba(255, 214, 112, 0.035)');
+    const beamGrad = ctx.createRadialGradient(bx, 0, 0, bx, 0, 225);
+    beamGrad.addColorStop(0, 'rgba(255, 237, 178, 0.12)');
     beamGrad.addColorStop(1, 'rgba(255, 214, 112, 0)');
     ctx.fillStyle = beamGrad;
-    ctx.beginPath();
-    ctx.moveTo(bx - 45, 0);
-    ctx.lineTo(bx + 35, 0);
-    ctx.lineTo(bx + 170, 560);
-    ctx.lineTo(bx + 20, 560);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillRect(bx - 225, 0, 450, 225);
   }
   ctx.restore();
 
@@ -393,6 +397,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, t: numbe
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   for (const f of FIREFLIES) {
+    if (f.x > 130 && f.x < BOARD_W - 130) continue;
     const ox = reducedMotion ? 0 : Math.sin(t * f.speed + f.phase) * 18;
     const oy = reducedMotion ? 0 : Math.cos(t * f.speed * 0.7 + f.phase) * 14;
     const pulse = 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.8 + f.phase * 2));
@@ -418,13 +423,7 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, t: numbe
   ctx.fillStyle = river;
   ctx.fillRect(0, BOARD_H - 64, BOARD_W, 64);
 
-  // Subtle board title engraved near bottom above river
-  ctx.save();
-  ctx.font = '700 13px "Overpass Variable", Overpass, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(245, 228, 184, 0.56)';
-  ctx.fillText(`${board.spec.name} · Seed ${board.spec.seedCode}`, BOARD_W / 2, BOARD_H - 58);
-  ctx.restore();
+
 }
 
 function drawTempleFrame(ctx: CanvasRenderingContext2D, t: number, reducedMotion: boolean): void {
@@ -455,19 +454,6 @@ function drawTempleFrame(ctx: CanvasRenderingContext2D, t: number, reducedMotion
     ctx.arc(cx, cy, 6, 0, Math.PI * 2);
     ctx.fill();
   }
-
-  // Carved stone top canopy bar for the totem cannons
-  const railGrad = ctx.createLinearGradient(0, 14, 0, 34);
-  railGrad.addColorStop(0, '#44574A');
-  railGrad.addColorStop(0.45, '#29382E');
-  railGrad.addColorStop(1, '#162019');
-  ctx.fillStyle = railGrad;
-  ctx.beginPath();
-  ctx.roundRect(76, 16, BOARD_W - 152, 14, 7);
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(229, 185, 76, 0.55)';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
 
   // Hanging swaying corner fern silhouettes
   const sway = reducedMotion ? 0 : Math.sin(t * 1.1) * 0.04;
@@ -512,12 +498,13 @@ function drawLastOrangeAura(ctx: CanvasRenderingContext2D, board: BoardState, t:
 }
 
 function drawPeg(ctx: CanvasRenderingContext2D, peg: Peg, board: BoardState, t: number): void {
-  if (peg.removed) return;
+  if (peg.removed || (peg.lit && peg.pulse <= 0)) return;
   const pulseScale = 1 + peg.pulse * 0.65;
   const isFinalOrange = !peg.lit && peg.kind === 'orange' && board.orangeLeft === 1;
   const pal = peg.lit ? GEM_PALETTES[peg.kind].lit : GEM_PALETTES[peg.kind].idle;
 
   ctx.save();
+  if (peg.lit) ctx.globalAlpha = Math.min(1, peg.pulse * 7);
   ctx.translate(peg.x, peg.y);
   ctx.scale(pulseScale, pulseScale);
 
@@ -538,8 +525,8 @@ function drawPeg(ctx: CanvasRenderingContext2D, peg: Peg, board: BoardState, t: 
 
   if (peg.shape === 'brick') {
     ctx.rotate(peg.angle);
-    const w = peg.halfLen * 2 + peg.r * 1.4;
-    const h = peg.r * 1.68;
+    const w = peg.halfLen * 2 + peg.r * 2;
+    const h = peg.r * 2;
     // Contact shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
@@ -582,6 +569,31 @@ function drawPeg(ctx: CanvasRenderingContext2D, peg: Peg, board: BoardState, t: 
       ctx.arc(0, 0, peg.r, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  // Brass sun inlay marks every objective by shape, including rail targets.
+  if (peg.kind === 'orange' && !peg.lit) {
+    ctx.save();
+    ctx.strokeStyle = '#ffda76';
+    ctx.lineWidth = 1.65;
+    if (peg.shape === 'circle') {
+      ctx.beginPath();
+      ctx.arc(0, 0, peg.r + 1, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#bc4309';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff292';
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.7, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-0.85, 5, 1.7, 2.6);
+    }
+    ctx.restore();
   }
 
   // Player attribution ring in multiplayer once hit
@@ -708,19 +720,20 @@ function drawCannon(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Ca
   // Aim trajectory preview beads
   if ((board.phase === 'aiming' || (board.isMultiplayer && board.shotRhythm === 'free')) && cannon.ballsLeft > 0) {
     const showGuide = cannon.guideTurns > 0;
-    const sim = simulateTrajectory(board, cannon.owner, cannon.angle, showGuide ? 140 : 62, showGuide);
+    const sim = simulateTrajectory(board, cannon.owner, cannon.angle, showGuide ? 155 : 90, true);
     ctx.save();
     sim.points.forEach((pt, idx) => {
       const fade = 1 - idx / Math.max(1, sim.points.length);
-      ctx.globalAlpha = cannon.locked ? fade * 0.42 : fade * 0.88;
-      ctx.fillStyle = cannon.locked ? '#FEF08A' : color;
+      ctx.globalAlpha = cannon.locked ? fade * 0.42 : 0.42 + fade * 0.55;
+      ctx.fillStyle = cannon.locked ? '#FEF08A' : board.isMultiplayer ? color : '#fffce4';
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 2.7 + fade * 1.4, 0, Math.PI * 2);
       ctx.fill();
     });
-    if (showGuide) {
-      sim.bouncePoints.forEach((pt, idx) => {
-        const fade = 1 - idx / Math.max(1, sim.bouncePoints.length);
+    {
+      const path = showGuide ? sim.bouncePoints : sim.bouncePoints.slice(0, 5);
+      path.forEach((pt, idx) => {
+        const fade = 1 - idx / Math.max(1, path.length);
         ctx.globalAlpha = fade * 0.72;
         ctx.fillStyle = '#FEF9C3';
         ctx.beginPath();
@@ -738,12 +751,13 @@ function drawCannon(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Ca
   ctx.translate(-kick, 0);
 
   const bGrad = ctx.createLinearGradient(0, -10, 0, 10);
-  bGrad.addColorStop(0, '#78716C');
-  bGrad.addColorStop(0.5, '#D6D3D1');
-  bGrad.addColorStop(1, '#292524');
+  bGrad.addColorStop(0, '#794119');
+  bGrad.addColorStop(0.24, '#fff1ab');
+  bGrad.addColorStop(0.5, '#d89132');
+  bGrad.addColorStop(1, '#391709');
   ctx.fillStyle = bGrad;
   ctx.beginPath();
-  ctx.roundRect(6, -8.5, 24, 17, 5);
+  ctx.roundRect(6, -9.5, 42, 19, 4);
   ctx.fill();
   ctx.strokeStyle = '#E5B94C';
   ctx.lineWidth = 1.6;
@@ -752,7 +766,7 @@ function drawCannon(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Ca
   // Glowing muzzle ring matching player color
   ctx.fillStyle = cannon.fireballTurns > 0 ? '#F97316' : color;
   ctx.beginPath();
-  ctx.roundRect(24, -10, 7, 20, 3);
+  ctx.roundRect(42, -12, 7, 24, 3);
   ctx.fill();
   ctx.restore();
 
@@ -760,6 +774,14 @@ function drawCannon(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Ca
   ctx.save();
   ctx.translate(cannon.x, cannon.y);
 
+  ctx.scale(1.28, 1.28);
+  ctx.beginPath();
+  ctx.arc(0, 0, 21, 0, Math.PI * 2);
+  ctx.fillStyle = '#5b3017';
+  ctx.fill();
+  ctx.strokeStyle = '#ffdc82';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   // Hurry countdown ring
   if (cannon.hurryTimer > 0 && !cannon.locked && board.phase === 'aiming') {
     const pct = Math.max(0, Math.min(1, cannon.hurryTimer / HURRY_DURATION));
@@ -892,8 +914,8 @@ function drawBall(ctx: CanvasRenderingContext2D, ball: Ball, board: BoardState, 
     g.addColorStop(1, '#A16207');
   } else if (ball.style === 'coconut') {
     g.addColorStop(0, '#FEF3C7');
-    g.addColorStop(0.5, '#A16207');
-    g.addColorStop(1, '#451A03');
+    g.addColorStop(0.5, '#FFF9E7');
+    g.addColorStop(1, '#D19C56');
   } else if (ball.style === 'feather') {
     g.addColorStop(0, '#ECFDF5');
     g.addColorStop(0.5, '#2DD4BF');
@@ -996,6 +1018,13 @@ function drawCanoeCatcher(ctx: CanvasRenderingContext2D, board: BoardState): voi
   ctx.lineWidth = 2.4;
   ctx.stroke();
 
+  ctx.strokeStyle = '#f8ce75';
+  ctx.lineWidth = 1.5;
+  for (const sign of [-1, 1]) {
+    ctx.beginPath();
+    for (let j = 0; j < 5; j++) ctx.lineTo(sign * (32 + j * 4), j % 2 ? 6 : 0);
+    ctx.stroke();
+  }
   // Golden rim end-caps
   for (const side of [-1, 1]) {
     ctx.fillStyle = '#FEF08A';
@@ -1009,7 +1038,7 @@ function drawCanoeCatcher(ctx: CanvasRenderingContext2D, board: BoardState): voi
   ctx.font = '800 10.5px "Overpass Variable", Overpass, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('FREE ORB', 0, 4);
+  ctx.fillText(board.isMultiplayer && !board.isCoop ? '10K' : '+1', 0, 5);
   ctx.restore();
 }
 
@@ -1037,7 +1066,7 @@ function drawFlippers(ctx: CanvasRenderingContext2D, board: BoardState): void {
 }
 
 function drawSideColumns(ctx: CanvasRenderingContext2D, board: BoardState, t: number): void {
-  // Left column: Ammo orbs for P1 (or solo)
+  if (board.isMultiplayer) return;
   const c0 = board.cannons[0];
   ctx.save();
   ctx.fillStyle = 'rgba(7, 22, 17, 0.72)';

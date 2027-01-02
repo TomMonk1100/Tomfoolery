@@ -16,7 +16,7 @@ const gameSchema = [
     name: 'Jungle Bounce',
     url: 'https://tommuncie.com/peggle/',
     description:
-      'A jungle temple Peggle roguelike with 8 unlockable animal guardians, custom orb physics, procedural clearings, and real-time 1-to-4-player multiplayer.',
+      'A jungle marble arcade game with 8 unlockable animal guardians, custom orb physics, procedural clearings, and real-time 1-to-4-player multiplayer.',
     genre: ['Arcade', 'Puzzle', 'Roguelike'],
     playMode: ['SinglePlayer', 'MultiPlayer', 'CoOp'],
     applicationCategory: 'Game',
@@ -28,10 +28,10 @@ const gameSchema = [
 <Layout
   endsIn="wood"
   opaque
-  title="Jungle Bounce: a jungle Peggle roguelike — Tomfoolery"
-  description="Clear sun-amber gems across hand-painted jungle clearings. Play as 8 unlockable animal guardians with custom orb physics and powers, solo or with up to 4 friends."
+  title="Jungle Bounce | A jungle marble arcade — Tomfoolery"
+  description="Clear sun-amber gems across hand-painted jungle clearings. Play as 8 unlockable animal guardians with custom orb physics and powers, solo or with up to 3 friends."
   image="/images/social/peggle.jpg"
-  imageAlt="Jungle Bounce over a painted Texas night sky with Kiko the capuchin monkey and the jungle animal cast."
+  imageAlt="Jungle Bounce at a jungle waterfall with Kiko the capuchin monkey and the jungle animal cast."
   schema={gameSchema}
 >
   <section class="pg-hero" data-pg-hero>
@@ -110,13 +110,14 @@ const gameSchema = [
         <div class="torn ruled pg-paper">
           <h2 id="guide-heading">How Jungle Bounce works</h2>
           <p>
-            I overhauled this Peggle roguelike into a jungle temple run with 4 painted biomes, {ARCHETYPES.length} randomly generated clearings, {RELIC_LIST.length} stackable relics, and 8 animal guardians that each change your orb physics and active power.
+            Start at the falls with Kiko. Aim at an orange sun and follow the ivory dots to see your first bounce.
+            Try banking a marble off a ledge to sweep a whole row. Green gems wake up your animal’s special power.
           </p>
           <ul>
-            <li><strong>Start with 3 animals:</strong> Kiko the capuchin monkey (bouncy coconut orb), Tiki the emerald toucan (floaty feather orb), and Koa the ancient tortoise (heavy armor-smashing boulder).</li>
-            <li><strong>Unlock 5 more as you play:</strong> Zuzu the poison dart frog, Raya the clouded jaguar, Volt the storm river eel, Sol the sunfire macaw, and Moku the prism chameleon.</li>
-            <li><strong>1 to 4 players at the exact same tick:</strong> Lock in your angle so every totem fires together. Chain mid-air bounces for Mid-Air Clink (+15,000), Triple Clink (+30,000), Quad Chaos (+50,000), and Crossfire (+30,000).</li>
-            <li><strong>Classic Peggle DNA:</strong> Super Guide, Multiball, Spore Nova blast, Bamboo Flippers, Fireball, Spirit Veil ghosting, river portals, gold Star surges, bronze armor, magma bombs, and Jungle Fever waterfall wells.</li>
+            <li><strong>Play together.</strong> Clear five stages as a team. Catch the canoe to get a marble back.</li>
+            <li><strong>Play for bragging rights.</strong> Start a duel with seven marbles each. A canoe catch is worth 10,000 points. The first player to win two rounds takes the match.</li>
+            <li><strong>Take the daily challenge.</strong> Everyone starts with the same animal and board each day. Compare scores with a friend.</li>
+            <li><strong>Explore.</strong> Try eight animals, {ARCHETYPES.length} clearings and {RELIC_LIST.length} relics. Koa breaks armor and Tiki floats a little longer.</li>
           </ul>
         </div>
 
@@ -127,11 +128,11 @@ const gameSchema = [
           </div>
           <div class="postit" style="--lean:-1.1deg;--postit:#BFE3F5">
             <h3>Online rooms</h3>
-            <p>Click Online room to create a 4-letter code and share the link with up to 3 friends anywhere. Rooms connect over a WebSocket relay on the server with automatic reconnects, no peer-to-peer hacks or code boxes.</p>
+            <p>Choose Online room, then Create room. Copy the invite link or share your room code. The host starts the match and picks the route. Each player chooses their own relic.</p>
           </div>
           <div class="postit" style="--lean:0.8deg;--postit:#E9F5D8">
             <h3>Shortcut keys</h3>
-            <p>Hold F, backtick, or right-click during a shot to fast-forward. Hold Shift (or Space with Moku) to ghost right through blue gems.</p>
+            <p>Hold Alt while aiming with the keyboard for finer control. In local games hold F to speed up a shot. Hold Shift (or Space with Moku) to ghost right through blue gems.</p>
           </div>
         </div>
       </div>
