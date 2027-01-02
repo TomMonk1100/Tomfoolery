@@ -3,6 +3,7 @@
  * animal unlock progression, Master Seat Bar HUD, audio/FX dispatch, and
  * Astro ClientRouter mount/teardown for Jungle Bounce.
  */
+import { ShotReel, showReplay } from './view/replay';
 import { packTurn, settleTurn } from './net/settle';
 import { createSynth } from './audio/synth';
 import { MASTERS } from './data/masters';
@@ -119,8 +120,28 @@ export function startPeggle(root: HTMLElement): () => void {
   const fx = createVisualEffects();
   preloadPeggleAssets();
 
+  let reel = new ShotReel();
+  let closeReplay: (() => void) | undefined;
+  const replay = document.createElement('button');
+  replay.type = 'button';
+  replay.textContent = 'Replay';
+  replay.hidden = true;
+  fastBtn?.before(replay);
+  replay.onclick = () => {
+    if (reel.last) closeReplay = showReplay(root, reel.last, reducedMotionQuery.matches);
+  };
   let awaitingHost = false;
   let dailySeed: number | null = null;
+  let challengeDate = '';
+  const day = () => new Date().toISOString().slice(0, 10);
+  function dailyBest(score = 0) {
+    try {
+      const key = 'jungle-bounce:best:' + challengeDate;
+      const high = Number(localStorage.getItem(key)) || 0;
+      if (score > high) localStorage.setItem(key, String(score));
+      return Math.max(score, high);
+    } catch { return score; }
+  }
   let run: RunState | null = null;
   let board: BoardState | null = null;
   let newlyUnlocked: MasterId[] = [];
@@ -219,6 +240,8 @@ export function startPeggle(root: HTMLElement): () => void {
   }
 
   function showOverlay(show: boolean): void {
+    closeReplay?.();
+    replay.hidden = true;
     root.dataset.screen = screenMode;
     if (fastBtn) fastBtn.hidden = show || isOnline();
     if (menuBtn) menuBtn.hidden = screenMode === 'title';
@@ -242,7 +265,7 @@ export function startPeggle(root: HTMLElement): () => void {
   }
 
   function setStatus(text: string): void {
-    if (statusEl) statusEl.textContent = text;
+    if (statusEl && statusEl.textContent !== text) statusEl.textContent = text;
   }
 
   function rebuildSeatsBar(): void {
@@ -270,7 +293,14 @@ export function startPeggle(root: HTMLElement): () => void {
       top.className = 'pg-seat-top';
       const label = document.createElement('span');
       label.className = 'pg-seat-label';
-      label.textContent = m.name;
+      label.textContent = board.isMultiplayer ? 'P' + (c.owner+1) + ' ' + m.name : m.name;
+      if (run && isDuelMode(run.mode)) {
+        const tally = document.createElement('span');
+        tally.className = 'pg-wins';
+        tally.textContent = run.wins[c.owner] ? '◆ ◇' : '◇ ◇';
+        tally.title = String(run.wins[c.owner]) + ' of 2 wins';
+        top.append(tally);
+      }
       top.append(label);
 
       if (c.seat === 'ai') {
@@ -344,11 +374,12 @@ export function startPeggle(root: HTMLElement): () => void {
 
   function updateHud(): void {
     if (!hud || !board || !run) return;
+    replay.hidden = board.phase !== 'aiming' || !reel.last || board.isMultiplayer;
     const fever = getFeverMultiplier(board);
 
     const setTxt = (attr: string, val: string) => {
       const node = hud.querySelector<HTMLElement>(`[data-pg-h="${attr}"]`);
-      if (node) node.textContent = val;
+      if (node && node.textContent !== val) node.textContent = val;
     };
 
     setTxt('stage', isDuelMode(run.mode) ? String(run.stage) : `${run.stage}${run.endless ? '∞' : `/${run.maxStages}`}`);
@@ -369,13 +400,21 @@ export function startPeggle(root: HTMLElement): () => void {
         plate.classList.toggle('is-bounce', c.mood === 'happy' || c.mood === 'zoom');
         plate.classList.toggle('is-out', c.ballsLeft <= 0 && !board.balls.some((b) => b.active && b.owner === c.owner));
 
+        if (c.masterId === 'monkey') {
+          const portrait = plate.querySelector('img');
+          const face = c.mood === 'happy' ? '/images/jungle/river-cheer.webp'
+            : c.mood === 'zoom' || c.mood === 'dizzy' || board.slowMo < 1
+              ? '/images/jungle/river-gasp.webp' : MASTERS.monkey.portrait;
+          if (portrait && portrait.getAttribute('src') !== face) portrait.src = face;
+        }
         const scoreEl = plate.querySelector<HTMLElement>('[data-role="score"]');
         if (scoreEl) {
           const pending =
             board.phase === 'flying' || board.phase === 'fever'
               ? Math.round(c.shotPegSum * Math.max(1, c.shotPegsHit) + c.styleBonusThisShot)
               : 0;
-          scoreEl.textContent = (c.score + pending).toLocaleString('en-US');
+          const display = (c.score + pending).toLocaleString('en-US');
+          if (scoreEl.textContent !== display) scoreEl.textContent = display;
         }
         const ballsEl = plate.querySelector<HTMLElement>('[data-role="balls"]');
         if (ballsEl) ballsEl.textContent = `${c.ballsLeft}●`;
@@ -397,7 +436,7 @@ export function startPeggle(root: HTMLElement): () => void {
 
     if (seedBadge) {
       seedBadge.hidden = false;
-      seedBadge.textContent = `Seed ${board.spec.seedCode}`;
+      seedBadge.textContent = dailySeed !== null ? 'Daily · ' + challengeDate : board.spec.name;
     }
 
     if (isOnline() && !room?.isConnected()) {
@@ -519,6 +558,7 @@ export function startPeggle(root: HTMLElement): () => void {
       }
     } else if (msg.type === 'sync') {
       if (settleTurn(board, msg.checksum)) {
+        reel.finish();
         awaitingHost = false;
         accumulator = 0;
         return;
@@ -572,15 +612,24 @@ export function startPeggle(root: HTMLElement): () => void {
     }
     showOverlay(true);
     if (seedBadge) seedBadge.hidden = true;
-    if (screenMode === 'title') setStatus('Enter the jungle to start.');
+    if (screenMode === 'title') {
+      challengeDate = day();
+      const high = dailyBest();
+      setStatus(high ? 'Daily best  ' + high.toLocaleString('en-US') : 'New challenge every day at midnight UTC.');
+    }
     else if (screenMode === 'setup') setStatus('Choose your animals and party size.');
     else if (screenMode === 'lobby') setStatus('Online room lobby.');
+    else if (screenMode === 'draft') setStatus('Choose a relic for the next round.');
+    else if (screenMode === 'map') setStatus('Pick a route.');
+    else if (screenMode === 'shop') setStatus('Spend seeds or save them for later.');
+    else setStatus(dailySeed !== null ? 'Daily challenge' : 'Round complete');
 
     if (screenMode === 'title') {
       renderTitleScreen(overlayBody, save, {
         onQuick: (daily) => {
           synth.unlock();
-          dailySeed = daily ? seedFromCode('falls' + new Date().toISOString().slice(0, 10)) : null;
+          challengeDate = day();
+          dailySeed = daily ? seedFromCode('falls' + challengeDate) : null;
           const seed = dailySeed ?? (Date.now() >>> 0);
           startNewRun(seed, 'roguelike', ['monkey'], 'sync', 1, ['human']);
           const first = run?.mapChoices[0];
@@ -693,6 +742,7 @@ export function startPeggle(root: HTMLElement): () => void {
           const url = new URL(window.location.href);
           url.searchParams.set('room', lobbyState.roomCode);
           url.searchParams.delete('ws');
+          url.searchParams.delete('daily');
           try {
             await navigator.clipboard.writeText(url.toString());
           } catch {
@@ -730,7 +780,7 @@ export function startPeggle(root: HTMLElement): () => void {
         },
       });
     } else if (screenMode === 'map' && run) {
-      renderMapScreen(overlayBody, run, (opt) => pickMapBoard(opt, true));
+      renderMapScreen(overlayBody, run, buildClearing, (opt) => pickMapBoard(opt, true));
     } else if (screenMode === 'draft' && run) {
       renderDraftScreen(overlayBody, run, (owner, relicId) => handleDraftPick(owner, relicId, true));
     } else if (screenMode === 'shop' && run) {
@@ -762,8 +812,9 @@ export function startPeggle(root: HTMLElement): () => void {
         () => goTitle(),
       );
     } else if ((screenMode === 'match-result' || screenMode === 'run-over') && run) {
-      const victory = screenMode === 'run-over' && run.stage >= run.maxStages && Boolean(run.lastStageClear?.beansEarned);
+      const victory = screenMode === 'run-over' && (dailySeed !== null || run.stage >= run.maxStages) && Boolean(run.lastStageClear?.beansEarned);
       renderEndScreen(overlayBody, run, newlyUnlocked, victory, screenMode === 'match-result', {
+        daily: dailySeed !== null,
         onContinueEndless: () => {
           if (!run) return;
           newlyUnlocked = [];
@@ -795,6 +846,35 @@ export function startPeggle(root: HTMLElement): () => void {
         }
         setStatus('Waiting for P' + (turn + 1) + '…');
       } else setStatus('Your choice');
+    }
+    if (dailySeed !== null && run && screenMode === 'run-over') {
+      const result = document.createElement('div');
+      result.className = 'pg-daily-result';
+      const score = run.totalScore[0] ?? 0;
+      const best = dailyBest(score);
+      result.textContent = challengeDate + '  ·  Personal best ' + best.toLocaleString('en-US');
+      const share = document.createElement('button');
+      share.type = 'button';
+      share.className = 'pg-action-btn is-teal';
+      share.textContent = 'Challenge a friend';
+      share.onclick = async () => {
+        const text = 'I scored ' + score.toLocaleString('en-US') + ' at Jungle Bounce. Can you beat me on the same board? https://tommuncie.com/peggle/?daily=' + challengeDate;
+        try {
+          await navigator.clipboard.writeText(text);
+          share.textContent = 'Challenge copied';
+        } catch { window.prompt('Copy your challenge', text); }
+      };
+      result.append(share);
+      overlayBody.querySelector('.pg-actions-row')?.before(result);
+    }
+    if (reel.best && ['stage-result', 'match-result', 'run-over'].includes(screenMode)) {
+      const best = reel.best;
+      const watch = document.createElement('button');
+      watch.type = 'button';
+      watch.className = 'pg-action-btn is-teal pg-watch';
+      watch.textContent = 'Watch highlight · ' + best.caption;
+      watch.onclick = () => { closeReplay = showReplay(root, best, reducedMotionQuery.matches); };
+      overlayBody.querySelector('.pg-actions-row')?.before(watch);
     }
     if (screenMode !== 'title') root.scrollIntoView({block: 'nearest'});
   }
@@ -843,12 +923,11 @@ export function startPeggle(root: HTMLElement): () => void {
     }
   }
 
-  function launchBoardFromOption(opt: BoardOption): void {
-    if (!run) return;
+  function buildClearing(run: RunState, opt: BoardOption) {
     const isDuel = isDuelMode(run.mode);
     const isMulti = isMultiplayerMode(run.mode);
     const flatRelics = run.relics.reduce<RelicId[]>((acc, list) => acc.concat(list), []);
-    const spec = generateBoard({
+    return generateBoard({
       seed: opt.seed,
       stage: run.stage,
       archetype: opt.archetype,
@@ -858,6 +937,11 @@ export function startPeggle(root: HTMLElement): () => void {
       relics: flatRelics,
       forcedTwists: opt.twists.map((t) => t.id),
     });
+  }
+
+  function launchBoardFromOption(opt: BoardOption): void {
+    if (!run) return;
+    const spec = buildClearing(run, opt);
     board = createBoardState(
       spec,
       run.mode,
@@ -883,6 +967,7 @@ export function startPeggle(root: HTMLElement): () => void {
       touchFlip[i] = false;
       remotePhase[i] = false;
     }
+    reel = new ShotReel();
     awaitingHost = false;
     accumulator = 0;
     screenMode = 'playing';
@@ -892,6 +977,7 @@ export function startPeggle(root: HTMLElement): () => void {
   }
 
   function goTitle(): void {
+    reel = new ShotReel();
     room?.destroy();
     room = null;
     dailySeed = null;
@@ -1045,6 +1131,7 @@ export function startPeggle(root: HTMLElement): () => void {
           '#059669',
         );
       } else if (ev.type === 'style-shot') {
+        reel.mark(ev.label, ev.points);
         synth.playStyleShot();
         spawnPopup(fx, ev.x, ev.y - 18, ev.label, '#FFF8E6', true, `+${ev.points.toLocaleString('en-US')}`, '#E5B94C');
       } else if (ev.type === 'coin-flip') {
@@ -1065,6 +1152,7 @@ export function startPeggle(root: HTMLElement): () => void {
         synth.playStarBonus();
         fx.flash = Math.max(fx.flash, 0.6);
       } else if (ev.type === 'fever') {
+        reel.mark('Last sun', 90000);
         synth.playFanfare(ev.fanfare);
         fx.flash = 1;
         fx.shake = reduced ? 2 : 12;
@@ -1075,8 +1163,9 @@ export function startPeggle(root: HTMLElement): () => void {
       } else if (ev.type === 'fever-cup') {
         synth.playMugCatch();
         spawnPopup(fx, ev.x, ev.y - 16, `+${ev.points.toLocaleString('en-US')}`, '#FFF8E6', true, undefined, '#FFC61A');
-      } else if (ev.type === 'shot-end' && isOnline() && room?.isHost) {
-        sendTurn();
+      } else if (ev.type === 'shot-end') {
+        reel.finish();
+        if (isOnline() && room?.isHost) sendTurn();
       }
     }
   }
@@ -1129,6 +1218,7 @@ export function startPeggle(root: HTMLElement): () => void {
     if (newlyUnlocked.length > 0) synth.playUnlock();
     persistSave(save);
 
+    if (dailySeed !== null) run.phase = 'run-over';
     screenMode = run.phase;
     renderCurrentScreen();
   }
@@ -1257,11 +1347,12 @@ export function startPeggle(root: HTMLElement): () => void {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (screenMode !== 'playing' || !board) return;
+      if (screenMode !== 'playing' || !board || root.querySelector('dialog[open]')) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Backquote'].includes(e.code) || e.key === ' ') {
         e.preventDefault();
       }
       keys.add(e.code);
+      if (e.repeat) return;
 
       if (e.code === 'KeyF' || e.code === 'Backquote') {
         fastForward = true;
@@ -1284,8 +1375,7 @@ export function startPeggle(root: HTMLElement): () => void {
         if (board.phase === 'aiming' || board.shotRhythm === 'free') lockOrFire(3);
         else touchFlip[3] = true;
       } else if (e.code === 'Escape') {
-        screenMode = 'title';
-        renderCurrentScreen();
+        goTitle();
       }
     },
     { signal, capture: true },
@@ -1456,11 +1546,18 @@ export function startPeggle(root: HTMLElement): () => void {
   // Deep-link ?room=CODE straight into the WebSocket room lobby
   const params = new URLSearchParams(window.location.search);
   const urlRoom = params.get('room');
+  const dailyLink = params.get('daily');
   if (urlRoom && /^[a-z0-9]{4,6}$/i.test(urlRoom)) {
     lobbyState.roomCode = urlRoom.toUpperCase();
     screenMode = 'lobby';
     renderCurrentScreen();
     ensureRoom().joinRoom(lobbyState.roomCode, lobbyState.localMaster);
+  } else if (dailyLink && /^\d{4}-\d{2}-\d{2}$/.test(dailyLink)) {
+    challengeDate = dailyLink;
+    dailySeed = seedFromCode('falls' + challengeDate);
+    const daily = createRoguelikeRun(dailySeed, 'roguelike', ['monkey']);
+    run = daily;
+    pickMapBoard(daily.mapChoices[0], false);
   } else {
     renderCurrentScreen();
   }
@@ -1472,6 +1569,10 @@ export function startPeggle(root: HTMLElement): () => void {
     lastTime = now;
 
     if (board && screenMode === 'playing') {
+      if (root.querySelector('dialog[open]')) {
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
       const inputs = pollInput(rawElapsed);
       const speedMult = !isOnline() && (fastForward || rightClickFast) ? 2.8 : 1;
       if (isOnline() && board.phase === 'aiming') {
@@ -1481,6 +1582,7 @@ export function startPeggle(root: HTMLElement): () => void {
 
       let steps = 0;
       while (accumulator >= DT && steps < 18) {
+        reel.record(board);
         stepBoard(board, DT, inputs);
         accumulator -= DT;
         steps++;
@@ -1509,6 +1611,8 @@ export function startPeggle(root: HTMLElement): () => void {
   rafId = requestAnimationFrame(frame);
 
   return () => {
+    closeReplay?.();
+    replay.remove();
     cancelAnimationFrame(rafId);
     abort.abort();
     room?.destroy();

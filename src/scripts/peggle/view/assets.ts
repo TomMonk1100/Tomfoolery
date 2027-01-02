@@ -32,5 +32,7 @@ export function preloadPeggleAssets(): void {
   for (const m of MASTER_LIST) {
     urls.add(m.portrait);
   }
+  urls.add('/images/jungle/river-cheer.webp');
+  urls.add('/images/jungle/river-gasp.webp');
   urls.forEach((url) => getImage(url));
 }

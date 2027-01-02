@@ -679,12 +679,12 @@ function lightPeg(
     }
 
     // Orange multi-hit bonuses
-    if (fromBall.orangeHitsThisShot === 2) {
-      awardStyleShot(board, owner, 'Double Orange', 10000, peg.x, peg.y);
-    } else if (fromBall.orangeHitsThisShot === 3) {
-      awardStyleShot(board, owner, 'Triple Orange', 25000, peg.x, peg.y);
-    } else if (fromBall.orangeHitsThisShot === 5) {
-      awardStyleShot(board, owner, 'Orange Attack!', 50000, peg.x, peg.y);
+    if (peg.kind === 'orange' && fromBall.orangeHitsThisShot === 2) {
+      awardStyleShot(board, owner, 'Twin suns', 10000, peg.x, peg.y);
+    } else if (peg.kind === 'orange' && fromBall.orangeHitsThisShot === 3) {
+      awardStyleShot(board, owner, 'Sun trio', 25000, peg.x, peg.y);
+    } else if (peg.kind === 'orange' && fromBall.orangeHitsThisShot === 5) {
+      awardStyleShot(board, owner, 'Solar storm!', 50000, peg.x, peg.y);
     }
   }
 
@@ -1425,6 +1425,18 @@ export function stepBoard(board: BoardState, rawDt: number, inputs: StepInput = 
   }
 }
 
+// The bridge currents taper smoothly at each bank. The guide and live
+// ball integrate the same field at the same rate, including on a bank shot.
+export const STREAMS = [{ y: 215, dir: 1 }, { y: 375, dir: -1 }] as const;
+function riverForce(b: BoardState, x: number, y: number) {
+  if (b.spec.archetype !== 'porch-fence' || x < 60 || x > 740) return 0;
+  for (const band of STREAMS) {
+    const d = (y - band.y) / 30;
+    if (Math.abs(d) < 1) return 720 * band.dir * (1 - d*d) * Math.min(1, (x-60)/90, (740-x)/90);
+  }
+  return 0;
+}
+
 function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feverMode: boolean): void {
   const mirrorMug = board.relics.some((r) => hasRelic(r, 'mirror-mug'));
 
@@ -1451,6 +1463,7 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
     }
 
     // Integrate motion
+    if (!feverMode) ball.vx += riverForce(board,ball.x,ball.y) * dt;
     ball.vy += gravity * dt;
     const drag = Math.pow(0.993, dt * 60);
     ball.vx *= drag;
@@ -1721,11 +1734,13 @@ export function simulateTrajectory(
   const drag = Math.pow(0.993, dt * 60);
   const points: { x: number; y: number }[] = [];
   const bouncePoints: { x: number; y: number }[] = [];
+  let portalDelay = 0;
   let bounced = false;
   let firstHitKind: PegKind | null = null;
   let firstHitPos: { x: number; y: number } | null = null;
 
   for (let i = 0; i < steps * 2; i++) {
+    vx += riverForce(board,x,y) * dt;
     vy += gravity * dt;
     vx *= drag;
     vy *= drag;
@@ -1739,7 +1754,34 @@ export function simulateTrajectory(
       x = BOARD_W - radius - 8;
       vx = -Math.abs(vx) * 0.86;
     }
+    if (y < radius + 8) { y = radius + 8; vy = Math.abs(vy)*0.82; }
     if (y > BOARD_H - 30) break;
+    for (const bumper of board.bumpers) {
+      const dx = x - bumper.x, dy = y - bumper.y;
+      const d = Math.hypot(dx,dy);
+      if (d >= radius + bumper.r || d < 0.0001) continue;
+      const nx = dx / d, ny = dy / d;
+      x = bumper.x + nx * (radius + bumper.r);
+      y = bumper.y + ny * (radius + bumper.r);
+      const dot = vx*nx + vy*ny;
+      if (dot < 0) {
+        vx -= (1+bumper.kick)*dot*nx;
+        vy -= (1+bumper.kick)*dot*ny;
+      }
+      const v = Math.max(1,Math.hypot(vx,vy));
+      const scale = clamp(v,380,760)/v;
+      vx *= scale; vy *= scale;
+    }
+    portalDelay -= dt;
+    if (portalDelay <= 0) for (const gate of board.portals) {
+      if (Math.hypot(x-gate.x,y-gate.y) >= gate.r+radius*0.4) continue;
+      const exit = board.portals.find(p => p.id !== gate.id && p.pairId === gate.pairId);
+      if (!exit) continue;
+      x = exit.x + vx*0.025;
+      y = exit.y + vy*0.025;
+      portalDelay = 0.28;
+      break;
+    }
 
     if (i % 4 === 0) {
       if (!bounced) points.push({ x, y });
