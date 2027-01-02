@@ -3,7 +3,7 @@ import * as T from 'three';
 import { arrow, camera as frame, rewound, words } from '../plain';
 import { drawPowers } from '../powers';
 import { HUE } from '../ship';
-import { ACTS, INK, QUALITY, finish, inkMaterial, outlineMaterial, shared, skyMaterial } from './look.js';
+import { ACTS, INK, QUALITY, SAFE, finish, inkMaterial, outlineMaterial, shared, skyMaterial } from './look.js';
 import { Build } from './kit.js';
 import { GlPen } from './pen.js';
 import { buildWorld } from './world.js';
@@ -51,7 +51,7 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
     const under = new GlPen(24000), over = new GlPen(36000, { depth: false }), top = new GlPen(3000, { depth: false }); under.z = -1.9; over.mesh.renderOrder = 10; top.mesh.renderOrder = 21;
     scene.add(sky, world.group, places.group, under.mesh, ship.root, ...ship.ghosts, foes.group, bosses.group, over.mesh, dark.mesh, top.mesh);
     const bubble = new T.Mesh(new T.SphereGeometry(2.9, 24, 16), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { time: shared.time, color: { value: new T.Color(INK.cyan) } },
-      vertexShader: 'varying vec3 n, v, p; void main() { vec4 w = modelMatrix * vec4(position, 1.0); n = normalize(mat3(modelMatrix) * normal); v = normalize(cameraPosition - w.xyz); p = position; gl_Position = projectionMatrix * viewMatrix * w; }',
+      vertexShader: SAFE + 'varying vec3 n, v, p; void main() { vec4 w = modelMatrix * vec4(position, 1.0); n = unit(mat3(modelMatrix) * normal); v = unit(cameraPosition - w.xyz); p = position; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: 'varying vec3 n, v, p; uniform vec3 color; uniform float time; void main() { float r = 1.0 - max(0.0, dot(n, v)); float cell = step(0.94, max(abs(fract(p.y * 1.1 + time * 0.3) * 2.0 - 1.0), 0.0)); gl_FragColor = vec4(color * (step(0.72, r) * 0.9 + step(0.5, r) * 0.14 + cell * 0.3 * step(0.4, r)), 1.0); }' })); scene.add(bubble);
     let was = 0, boom = 0;
     return {
@@ -124,6 +124,8 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
   return {
     get lost() { return lost; }, get level() { return level; },
     resize,
+    /** @param {string} next */
+    aim(next) { if (next === level) return; level = next; q = QUALITY[level]; slow = 0; const a = w, b = h; w = 0; if (a) resize(a, b); },
     flight(f, prev, alpha, juice, pen) { if (!w || lost) return; if (show?.f !== f) { clear(); show = flightShow(f); } heaven(f.spec.act, f.spec.hour); show.draw(prev, alpha, juice, pen); },
     /** What is behind a menu. `look`: act, frame, cards, mode, hour. */
     menu(look, time) { if (!w || lost) return; if (!show?.porch || show.act !== look.act) { clear(); show = porchShow(look); } heaven(look.act, look.hour); show.draw(look, time); },

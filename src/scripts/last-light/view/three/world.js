@@ -1,7 +1,7 @@
 // The three places, built once for each flight from its own ground. Real depth does the parallax.
 import * as T from 'three';
 import { Build, seeded } from './kit.js';
-import { ACTS, INK, beamMaterial, inkMaterial, outlineMaterial, shared } from './look.js';
+import { ACTS, INK, beamMaterial, inkMaterial, outlineMaterial, shared, SAFE } from './look.js';
 import { groundAt } from '../../sim/ground';
 
 const TAU = Math.PI * 2, NEON = [INK.cyan, INK.magenta, INK.acid, INK.ember], WARM = '#FFC36B';
@@ -149,9 +149,9 @@ function weather(act, n) {
   const kind = [{ v: [-1.6, -7, 0], size: [0.045, 0.34], a: INK.ember, b: '#FFD27A', w: 1.4 }, { v: [1.4, 21, 0], size: [0.028, 1.15], a: '#FF7AB5', b: '#7DF5E6', w: 0.2 }, { v: [7, 2.4, 0], size: [0.06, 0.3], a: '#F2E3C6', b: INK.ember, w: 1.1 }][act];
   const mesh = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
     uniforms: { time: shared.time, v: { value: new T.Vector3(...kind.v) }, size: { value: new T.Vector2(...kind.size) }, a: { value: new T.Color(kind.a) }, b: { value: new T.Color(kind.b) }, w: { value: kind.w }, box: { value: new T.Vector3(150, 74, 46) } },
-    vertexShader: /* glsl */`attribute vec3 seed; uniform float time, w; uniform vec3 v, box; uniform vec2 size; varying float vK; varying vec2 vS;
+    vertexShader: /* glsl */`${SAFE}attribute vec3 seed; uniform float time, w; uniform vec3 v, box; uniform vec2 size; varying float vK; varying vec2 vS;
       void main() { vec3 c = vec3(cameraPosition.xy, -14.0), p = seed * box + v * time * (0.6 + seed.x * 0.8); p.x += sin(time * 1.3 + seed.y * 40.0) * w;
-        p = mod(p - c, box) - box * 0.5 + c; vec2 d = normalize(v.xy + vec2(cos(time * 1.3 + seed.y * 40.0) * w * 1.3, 0.0)), q = vec2(-d.y, d.x) * position.x * size.x + d * position.y * size.y; vK = position.y; vS = seed.xy;
+        p = mod(p - c, box) - box * 0.5 + c; vec2 d = unit(v.xy + vec2(cos(time * 1.3 + seed.y * 40.0) * w * 1.3, 0.0)), q = vec2(-d.y, d.x) * position.x * size.x + d * position.y * size.y; vK = position.y; vS = seed.xy;
         gl_Position = projectionMatrix * viewMatrix * vec4(p + vec3(q * (0.6 + seed.z), 0.0), 1.0); }`,
     fragmentShader: 'uniform vec3 a, b; uniform float time; varying float vK; varying vec2 vS; void main() { gl_FragColor = vec4(mix(a, b, step(0.5, vS.y)) * (1.0 - abs(vK)) * (0.9 + 0.5 * sin(time * 6.0 + vS.x * 50.0)), 1.0); }' }));
   mesh.frustumCulled = false;
