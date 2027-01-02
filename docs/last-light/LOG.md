@@ -63,3 +63,13 @@ changed from the plan and why, what the next agent must know.
 - Checked with a clumsy pilot (looks 5 times a second, acts 0.2 s late, 8% wrong presses): smooth wins about
   all of act 1, half of its boss, and two thirds of act 3. What made it hopeless at first was floating: a stray
   tap of thrust sent the ship up for seconds. Letting go now stops a climb. Keep that.
+
+## Gate 1, third try: a good direction, the loop isn't right yet
+- Tom: smooth flying felt good, if easy. Didn't get the bars at the top or the skill buttons. Building the ship
+  was a pain after a few stops. Won in two laps and the ending was flat. What is the meta game? Too many upgrades felt like the old game's.
+- So: no shipyard, no fuel, no parts that break. 47 new cards that bolt themselves on. One bar, and two buttons
+  that show their key and their wait. Three bosses with rules of their own. A last quiet landing. Twelve hours to dawn, and a sky to light.
+- Found on the way: a skill pressed during a dash was lost. It now waits a moment and goes off.
+- The clumsy pilot, 40 runs each, with no stars lit: wins 27 at midnight. With every star lit: 28 in the
+  sixth hour, 13 in the ninth, 5 in the last. In the last hour it never won without stars. About 70 starlight a run. It can't say whether a person has fun.
+- Checked in Chromium with whole runs at desktop, upright and sideways phone sizes. Not checked: a real phone, Safari, Firefox, a gamepad, how it sounds.

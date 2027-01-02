@@ -1,25 +1,33 @@
-/** The porch, for now: Play, Carry on, how hard, and the way back to the old game. */
+/** The porch: what the game is for, the clock, and one big button. */
+import { HOURS } from '../data/hours';
 import { PERSON } from '../data/people';
+import { canLight, STARS, unlockedFrames } from '../data/sky';
 import type { Save } from '../save';
-import type { Difficulty, FlyStyle } from '../sim/types';
+import { FRAMES } from '../sim/ship';
+import { clockFace } from './clock';
 import { button, h } from './dom';
-import { FIRST_START, FLY, FLY_SAYS } from './words';
+import { starIcon } from './icons';
+import { FIRST_START } from './words';
 
-const HARD: [Difficulty, string, string][] = [['cadet', 'Cadet', '4 lights'], ['pilot', 'Pilot', '3 lights'], ['ace', 'Ace', '2 lights']];
-
-export function startScreen(o: { save: Save; difficulty: Difficulty; fly: FlyStyle; flyAs(s: FlyStyle): void; choose(d: Difficulty): void; crew: string[]; coPilot: string; ride(id: string): void; play(): void; carryOn(): void; settings(): void }) {
-  const waiting = !!o.save.run && o.save.run.phase.at !== 'over';
+export function startScreen(o: { save: Save; hour: number; setHour(h: number): void; board(frame: string): void; ride(id: string): void; play(): void; carryOn(): void; sky(): void; settings(): void }) {
+  const { save } = o, waiting = !!save.run && save.run.phase.at !== 'over', fresh = !save.runs && !waiting && !save.hour;
+  const open = unlockedFrames(save.lit), most = Math.min(HOURS.length - 1, save.hour), frame = FRAMES.find((f) => f.id === save.frame) ?? FRAMES[0];
+  const buy = STARS.some((s) => canLight(save.lit, s.id) && s.cost <= save.starlight), people = [...new Set(['scout', ...save.people])];
+  const turn = (by: number, label: string, text: string) => { const b = button(`hour-${by}`, 'll-btn', () => o.setHour(o.hour + by), text); b.setAttribute('aria-label', label); b.disabled = o.hour + by < 0 || o.hour + by > most; return b; };
   return h('section', { class: 'll-menu ll-start', 'aria-label': 'Last Light' },
-    h('header', {}, h('h2', {}, 'Last Light'), o.save.seen.includes('intro') ? null : h('p', { class: 'll-intro' }, FIRST_START.map((line) => h('span', {}, line)))),
-    h('div', { class: 'll-go' },
-      waiting ? button('carry', 'll-btn ll-main', o.carryOn, 'Carry on') : null,
-      button('play', `ll-btn${waiting ? '' : ' ll-main'}`, o.play, waiting ? 'New run' : 'Play'),
-      h('div', { class: 'll-hard', role: 'radiogroup', 'aria-label': 'Difficulty' }, HARD.map(([id, name, what]) =>
-        h('button', { type: 'button', class: `ll-btn${o.difficulty === id ? ' ll-sel' : ''}`, role: 'radio', 'aria-checked': String(o.difficulty === id), 'data-key': `hard-${id}`, click: () => o.choose(id) }, name, h('small', {}, what)))),
-      h('div', { class: 'll-hard', role: 'radiogroup', 'aria-label': 'Flying' }, (Object.keys(FLY) as FlyStyle[]).map((id) =>
-        h('button', { type: 'button', class: `ll-btn${o.fly === id ? ' ll-sel' : ''}`, role: 'radio', 'aria-checked': String(o.fly === id), 'data-key': `fly-${id}`, click: () => o.flyAs(id) }, FLY[id], h('small', {}, FLY_SAYS[id])))),
-      h('label', { class: 'll-copilot' }, h('span', {}, 'Co-pilot'), h('select', { 'data-key': 'ride', change: (e) => o.ride((e.target as HTMLSelectElement).value) },
-        o.crew.map((id) => h('option', { value: id, selected: o.coPilot === id }, PERSON[id]?.name ?? id))),
-        h('small', {}, PERSON[o.coPilot]?.gift)),
-      h('div', { class: 'll-row' }, button('settings', 'll-btn', o.settings, 'Settings'), h('a', { class: 'll-btn', href: '/game/', 'data-key': 'old' }, 'The old game'))));
+    h('div', { class: 'll-start-clock' }, clockFace(save.hour, o.hour),
+      most ? h('div', { class: 'll-hour' }, turn(-1, 'An easier hour', '◀'), h('b', {}, HOURS[o.hour].time), turn(1, 'A harder hour', '▶')) : h('b', {}, HOURS[0].time),
+      most ? h('p', { class: 'll-rule' }, o.hour ? [h('b', {}, `${o.hour + 1} of 12. New: `), HOURS[o.hour].rule, o.hour > 1 ? ' And everything before it.' : null] : HOURS[0].rule) : null),
+    h('div', { class: 'll-start-main' },
+      h('h2', {}, 'Last Light'),
+      fresh ? h('p', { class: 'll-intro' }, FIRST_START.map((line) => h('span', {}, line))) : null,
+      h('p', { class: 'll-goal' }, save.hour >= HOURS.length ? 'The sun is up. You can still fly any hour of the night.' : ['Reach the First Engine and the night gets ', h('b', {}, 'one hour shorter'), `. ${save.hour ? `${HOURS.length - save.hour} to go` : 'Twelve hours'} until dawn.`]),
+      h('div', { class: 'll-go' },
+        waiting ? button('carry', 'll-btn ll-main', o.carryOn, 'Carry on') : null,
+        button('play', `ll-btn${waiting ? '' : ' ll-main'}`, o.play, waiting ? 'New run' : 'Fly'),
+        h('div', { class: 'll-row' }, fresh && !save.starlight ? null : button('sky', `ll-btn${buy ? ' ll-glow' : ''}`, o.sky, starIcon(), `The sky, ${save.starlight} starlight`), button('settings', 'll-btn', o.settings, 'Settings'))),
+      fresh ? null : h('div', { class: 'll-crew' },
+        h('label', {}, h('span', {}, 'Ship'), h('select', { 'data-key': 'frame', change: (e) => o.board((e.target as HTMLSelectElement).value) }, FRAMES.map((f) => h('option', { value: f.id, selected: f.id === frame.id, disabled: !open.includes(f.id) }, open.includes(f.id) ? f.name : `${f.name} (in the sky)`))), h('small', {}, frame.text)),
+        h('label', {}, h('span', {}, 'Co-pilot'), h('select', { 'data-key': 'ride', change: (e) => o.ride((e.target as HTMLSelectElement).value) }, people.map((id) => h('option', { value: id, selected: save.coPilot === id }, PERSON[id].name))), h('small', {}, PERSON[save.coPilot].gift))),
+      h('a', { class: 'll-oldgame', href: '/game/', 'data-key': 'old' }, 'The old Moon Lander')));
 }

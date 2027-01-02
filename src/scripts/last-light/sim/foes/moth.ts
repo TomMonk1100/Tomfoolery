@@ -1,24 +1,10 @@
-// Moth: wants the flame. While it clings it drinks fuel, and it creeps down toward the nozzle.
-import { CELL } from '../build';
-import { centerOfMass } from '../damage';
+// Moth: wants the light. While it clings it drinks your overdrive bar. Dash, and it lets go.
 import { groundAt } from '../ground';
-import { PART } from '../parts';
 import { CEILING, DT } from '../physics';
-import type { Flight, Foe, Point } from '../types';
+import type { Flight, Foe } from '../types';
 import { airSite, type FoeDef, make, onStartPad, setMode, shipDistance, tell } from './common';
 
-const SEEK = 45, COAST = 30, HOVER = 20, NOTICE = 320, NEAR = 34, HOLD = 44, DRAIN = 8, CREEP = 14, TELL = 0.6, SHAKEN = 2;
-
-/** The lowest engine, in the ship's own frame. */
-function nozzle(f: Flight): Point {
-  const com = centerOfMass(f);
-  let x = 0, row = Infinity;
-  for (const p of f.build.parts) {
-    const d = PART[p.part];
-    if (d.class === 'engine' && p.row < row) { row = p.row; x = (p.col + d.w / 2 - com.x) * CELL; }
-  }
-  return { x, y: row === Infinity ? f.stats.feet : (com.y - row) * CELL };
-}
+const SEEK = 45, COAST = 30, HOVER = 20, NOTICE = 320, NEAR = 34, HOLD = 44, DRAIN = 0.07, CREEP = 14, TELL = 0.6, SHAKEN = 2;
 
 function shake(foe: Foe, away: number) {
   setMode(foe, 'idle');
@@ -38,7 +24,7 @@ function cling(f: Flight, foe: Foe, dt: number) {
   foe.x = ship.x + at.x * c - at.y * s;
   foe.y = ship.y + at.x * s + at.y * c;
   foe.vx = ship.x - foe.x; foe.vy = ship.y - foe.y; // the pull, for the view
-  ship.fuel = Math.max(0, ship.fuel - DRAIN * DT);
+  f.heat = Math.max(0, f.heat - DRAIN * DT);
 }
 
 function step(f: Flight, foe: Foe, dt: number): void {
@@ -70,7 +56,7 @@ function step(f: Flight, foe: Foe, dt: number): void {
     if (d > HOLD || ship.flicker > 0 || onStartPad(f)) { setMode(foe, 'idle'); return; }
     const c = Math.cos(ship.angle), s = Math.sin(ship.angle), x = foe.x - ship.x, y = foe.y - ship.y;
     foe.path = [{ x: x * c + y * s, y: y * c - x * s }];
-    foe.home = nozzle(f);
+    foe.home = { x: 0, y: stats.feet };
     setMode(foe, 'cling');
   }
 }

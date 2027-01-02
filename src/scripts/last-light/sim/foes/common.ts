@@ -10,12 +10,10 @@ const PAD_SKY = 200, APART = 50, CHOIR_REACH = 140, HIT_EVERY = 1 / 6, GONE = 0.
 
 export interface FoeDef {
   kind: string; cost: number; act: 0 | 1 | 2; hp: number;
-  r: number;   // how big it is to the flame
+  r: number;   // how big it is to a shot
   /** Chooses its own place and returns itself, or null when there is none. Health and id are added after. */
   spawn(f: Flight, rand: () => number): Foe | null;
   step(f: Flight, foe: Foe, dt: number): void;
-  /** Whether the flame is on a part of it that can burn. Left out: its centre and `r`. */
-  burns?(f: Flight, foe: Foe): boolean;
 }
 
 export const make = (kind: string, x: number, y: number, mode = 'idle'): Foe => ({ id: 0, kind, x, y, vx: 0, vy: 0, hp: 0, t: 0, mode });
@@ -42,19 +40,22 @@ export function die(f: Flight, foe: Foe, by = true): void {
 export const gone = (foe: Foe) => foe.mode === 'dead' && foe.t >= GONE;
 export const liveFoes = (f: Flight): Foe[] => f.foes.filter((e) => e.mode !== 'dead');
 
-/** Near a singing Choir nothing else can be hurt, and a Choir only has an open head while it sings. */
-function shielded(f: Flight, foe: Foe): boolean {
-  if (foe.kind === 'choir') return foe.mode !== 'sing';
-  for (const c of f.foes) {
-    if (c.kind === 'choir' && c.mode === 'sing' && Math.hypot(c.x - foe.x, c.y - foe.y) <= CHOIR_REACH) return true;
-  }
-  return false;
+/** The share of a hit that gets through. Near a singing Choir nothing else is hurt; a boss with its guards up takes little. */
+export function opening(f: Flight, foe: Foe): number {
+  if (foe.kind === 'choir') return foe.mode === 'sing' ? 1 : 0.35;
+  if (foe.kind === 'lamplighter') return foe.mode === 'blind' ? 3 : 0.6;
+  if (foe.kind === 'undertow' || foe.kind === 'lasthour') return f.foes.some((e) => e.of === foe.id && e.mode !== 'dead') ? 0.2 : 1;
+  for (const c of f.foes) if (c.kind === 'choir' && c.mode === 'sing' && Math.hypot(c.x - foe.x, c.y - foe.y) <= CHOIR_REACH) return 0.15;
+  return 1;
 }
+export const BOSSES: readonly string[] = ['lamplighter', 'undertow', 'lasthour'];
 
-export function hurtFoe(f: Flight, foe: Foe, damage: number): void {
-  if (foe.mode === 'dead' || damage <= 0 || shielded(f, foe)) return;
+/** `quiet` is for damage that comes every step: fire. It flashes nothing. */
+export function hurtFoe(f: Flight, foe: Foe, damage: number, quiet = false): void {
+  if (foe.mode === 'dead' || damage <= 0) return;
+  damage *= opening(f, foe) * (foe.burn && f.cards.plasma ? 1.5 : 1);
   foe.hp -= damage;
-  if (f.time >= (foe.hitAt ?? 0)) {
+  if (!quiet && f.time >= (foe.hitAt ?? 0)) {
     foe.hitAt = f.time + HIT_EVERY;
     f.events.push({ type: 'foe-hit', foe: foe.id, x: foe.x, y: foe.y, damage });
   }

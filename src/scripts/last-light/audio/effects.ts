@@ -31,10 +31,12 @@ export function createEffects(o: { volume(): number }) {
 
   function gun(id: string) {
     const bend = 0.92 + Math.random() * 0.16;
-    if (id === 'rivet') {
-      if (every('rivet', 0.08)) play({ rank: 1, vol: 0.2, dur: 0.16, from: 150 * bend, to: 48, wave: 'triangle' }, { rank: 0, vol: 0.07, dur: 0.05, from: 700, filter: 'lowpass' });
-    } else if (id === 'rocket') {
-      if (every('rocket', 0.12)) play({ rank: 1, vol: 0.11, dur: 0.35, from: 300, to: 1500 * bend, q: 1.4, attack: 0.06 });
+    if (id === 'train') {
+      play({ rank: 3, vol: 0.14, dur: 0.9, from: 240, to: 900, q: 1, attack: 0.2 }, { rank: 3, vol: 0.05, dur: 0.7, from: 466, wave: 'triangle' }, { rank: 3, vol: 0.05, dur: 0.7, from: 587, wave: 'triangle' });
+    } else if (id === 'sun') {
+      if (every('sun', 0.1)) play({ rank: 1, vol: 0.2, dur: 0.16, from: 150 * bend, to: 48, wave: 'triangle' }, { rank: 0, vol: 0.07, dur: 0.05, from: 700, filter: 'lowpass' });
+    } else if (id === 'swallow') {
+      if (every('swallow', 0.12)) play({ rank: 1, vol: 0.11, dur: 0.35, from: 400, to: 90 * bend, q: 1.4, attack: 0.06 });
     } else if (every('gun', 1 / 12)) {
       play({ rank: 0, vol: 0.045, dur: 0.05, from: 620 * bend, to: 190, wave: 'triangle' });
     }
@@ -57,9 +59,9 @@ export function createEffects(o: { volume(): number }) {
         break;
       }
       case 'ability':
-        if (e.id === 'burst' || e.id === 'door') { play({ rank: 4, vol: 0.22, dur: 0.5, from: 1800, to: 200, q: 0.7, attack: 0.01 }); crunch(3, 0.16); }
-        else if (e.id === 'shell') notes(4, [330, 494], 0.06, 0.35, 0.1, 'sine');
-        else if (e.id === 'hourglass') notes(4, [494, 370, 247], 0.1, 0.4, 0.1, 'sine');
+        if (e.id === 'burst' || e.id === 'sunrise' || e.id === 'horizon') { play({ rank: 4, vol: 0.22, dur: 0.5, from: 1800, to: 200, q: 0.7, attack: 0.01 }); crunch(3, 0.16); }
+        else if (e.id === 'cavalry') notes(4, [392, 494, 587, 784], 0.07, 0.3, 0.07);
+        else if (e.id === 'stop') notes(4, [494, 370, 247], 0.1, 0.4, 0.1, 'sine');
         else play({ rank: 3, vol: 0.14, dur: 0.3, from: 500, to: 2400, q: 1.2, attack: 0.08 });
         break;
       case 'bump': if (every('bump', 0.15)) crunch(3, 0.1); break;
@@ -78,7 +80,17 @@ export function createEffects(o: { volume(): number }) {
         } else play({ rank: 3, vol: 0.08, dur: 0.6, from: 1600, to: 250, q: 3 }, { rank: 3, vol: 0.05, dur: 0.5, from: 392, to: 196, wave: 'triangle' });
         break;
       case 'bite': case 'hurt': if (every('hurt', 0.15)) crunch(4, 0.22); break;
-      case 'hard-landing': case 'part-broken': if (every('break', 0.15)) crunch(3, 0.16); break;
+      case 'shield': if (every('shield', 0.2)) notes(3, [330, 494], 0.06, 0.35, 0.1, 'sine'); break;
+      case 'light': notes(4, [392, 523, 784], 0.09, 0.4, 0.09, 'sine'); break;
+      case 'star': for (const [i, from] of [1046, 1318, 1568, 2093].entries()) play({ rank: 3, vol: 0.06, dur: 0.35, from, wave: 'sine', delay: i * 0.05 }); break;
+      case 'gift': notes(4, [523, 659], 0.07, 0.3, 0.1); break;
+      case 'burst': if (every('burst', 0.1)) play({ rank: 2, vol: 0.14, dur: 0.3, from: 700, to: 80, filter: 'lowpass' }); break;
+      case 'boss':
+        if (e.what === 'start') notes(4, [98, 92, 98, 73], 0.14, 0.7, 0.28, 'sawtooth');
+        else if (e.what === 'stagger') notes(4, [587, 740, 880], 0.09, 0.4, 0.08);
+        else if (e.what === 'strike') for (const from of [131, 262, 393]) play({ rank: 4, vol: 0.13, dur: 1.6, from, wave: 'sine', attack: 0.01 });
+        else if (e.what === 'dead') { crunch(4, 0.3); notes(4, [262, 330, 392, 523, 659, 784], 0.1, 0.8, 0.12); }
+        break;
       case 'crash': crunch(4, 0.3); play({ rank: 4, vol: 0.18, dur: 0.7, from: 500, to: 60, filter: 'lowpass' }); break;
       // A swell that ends sharply, which reads as time running backwards.
       case 'rewind': play({ rank: 4, vol: 0.14, dur: 0.85, from: 250, to: 2600, q: 2, attack: 0.76 }, { rank: 4, vol: 0.05, dur: 0.85, from: 110, to: 660, wave: 'sine', attack: 0.76 }); break;
@@ -94,7 +106,7 @@ export function createEffects(o: { volume(): number }) {
       case 'lost': notes(4, [262, 208, 156, 104], 0.11, 0.6, 0.22); break;
       case 'dark-near': for (const from of [55, 58, 82]) play({ rank: 3, vol: 0.09, dur: 2.2, from, wave: 'sawtooth', attack: 1 }); break;
       case 'scrap': if (every('scrap', 0.08)) play({ rank: 0, vol: 0.035, dur: 0.1, from: 1320, wave: 'sine' }); break;
-      case 'thaw': case 'lantern': notes(2, [440, 659], 0.07, 0.25, 0.08, 'sine'); break;
+      case 'lantern': notes(2, [440, 659], 0.07, 0.25, 0.08, 'sine'); break;
       case 'foe-fire': {
         const foe = f.foes.find((q) => q.id === e.foe);
         if (foe?.kind === 'needle' && every('aim', 0.2)) play({ rank: 2, vol: 0.04, dur: 0.6, from: 700, to: 1400, wave: 'sine', attack: 0.4 });
@@ -118,6 +130,8 @@ export function createEffects(o: { volume(): number }) {
       v.volume(o.volume());
     },
     on,
+    /** A card taken, a star lit. */
+    chime() { if (v.ready) { v.volume(o.volume()); notes(4, [523, 659, 988], 0.07, 0.4, 0.06, 'sine'); } },
     update(f: Flight | null, dt: number) {
       if (!v.ready) return;
       v.volume(o.volume());

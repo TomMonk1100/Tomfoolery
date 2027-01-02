@@ -16,5 +16,5 @@ export function signalScreen(o: { run: Run; unlocked: readonly string[]; answer(
       const b = button(`choice-${i}`, 'll-btn', () => o.answer(i as 0 | 1), label);
       b.disabled = answer(run, i as 0 | 1, o.unlocked) === run;
       return b;
-    }), run.scrap < 40 && (run.phase.id === 'boiler' || run.phase.id === 'time') ? h('p', { class: 'll-why' }, 'Some of this needs more scrap.') : null));
+    }))); // a choice you can't pay for is shown, and off
 }

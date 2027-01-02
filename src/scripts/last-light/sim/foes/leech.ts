@@ -1,4 +1,4 @@
-// Leech: sleeps on a pad and jumps at a ship that comes close. Burn the pad clean first.
+// Leech: sleeps on a pad and jumps at a ship that comes close. Let your guns clean the pad first.
 import { hurtShip } from '../damage';
 import { groundAt } from '../ground';
 import type { Flight, Foe } from '../types';

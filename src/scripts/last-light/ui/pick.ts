@@ -1,25 +1,26 @@
-/** One of three parts, each shown with what it does to your ship. */
-import { PART } from '../sim/parts';
-import { rewardOf } from '../sim/rewards';
+/** Choose a card: after a Gate, from a camp in the middle of a flight, or before the first one. Taking it bolts it on. */
+import { CARD, withCard } from '../sim/cards';
+import { PRICE } from '../sim/run';
 import type { Run } from '../sim/run-types';
+import type { Cards } from '../sim/types';
 import { button, h } from './dom';
-import { icon, rewardBadge } from './icons';
-import { bestWith, sparks, statList } from './stats';
+import { cardRow, heldRow } from './cards';
 
-export function pickScreen(o: { run: Run; chosen: number; choose(i: number): void; take(i: number | 'scrap'): void }) {
+export function pickScreen(o: { run: Run; take(i: number | 'scrap'): void; shuffle(): void }) {
   const { run } = o;
   if (run.phase.at !== 'pick') return h('section');
-  const offers = run.phase.offers, at = Math.min(o.chosen, offers.length - 1), part = PART[offers[at].part], after = bestWith(run.build, part.id, run.act);
-  return h('section', { class: 'll-menu ll-pick', 'aria-label': 'Pick one' },
-    h('header', {}, h('h2', {}, 'Pick one'), h('p', {}, h('span', {}, `Scrap ${run.scrap}`))),
-    h('div', { class: 'll-offers', role: 'group', 'aria-label': 'Parts on offer' }, offers.map((offer, i) => {
-      const d = PART[offer.part], spark = sparks(run.build, d.id, run.act), gives = rewardOf(d.id);
-      const b = button(`offer-${i}`, `ll-offer ll-r-${d.rarity}${i === at ? ' ll-sel' : ''}`, () => o.choose(i), icon(d.id), h('b', {}, d.name), gives ? rewardBadge(gives) : null, h('small', {}, `${d.rarity} ${d.class}`), spark ? h('em', {}, spark) : null);
-      b.setAttribute('aria-pressed', String(i === at));
-      return b;
-    })),
-    h('div', { class: 'll-detail', 'aria-live': 'polite' },
-      h('div', {}, h('p', {}, part.text), part.hotText ? h('p', { class: 'll-hottext' }, `♨ By a boiler: ${part.hotText}`) : null, h('p', { class: 'll-sub' }, after ? 'On your ship, in its best place:' : 'No room for it as the ship is. It goes to the hold.')),
-      after ? statList(run.build, after, run.act) : null),
-    h('footer', {}, button('take-scrap', 'll-btn', () => o.take('scrap'), 'Take 20 scrap instead'), button('take', 'll-btn ll-main', () => o.take(at), 'Take it')));
+  const { cards, takes } = run.phase;
+  return h('section', { class: 'll-menu ll-pick', 'aria-label': `Choose ${takes > 1 ? takes : 'a card'}, ${cards.length} left` },
+    h('header', {}, h('h2', {}, takes > 1 ? `Take ${takes} cards` : 'Take a card')),
+    cardRow(cards, run.cards, o.take),
+    heldRow(run.cards),
+    h('footer', {}, run.shuffles ? button('shuffle', 'll-btn', o.shuffle, `Deal again (${run.shuffles})`) : null, button('scrap', 'll-btn', () => o.take('scrap'), `Take ${PRICE.instead} scrap instead`)));
 }
+/** What someone brought aboard. */
+export function giftScreen(o: { who: string; gift: readonly string[]; cards: Cards; take(i: number): void }) {
+  return h('section', { class: 'll-menu ll-pick ll-gift', 'aria-label': `${o.who} brought something` },
+    h('header', {}, h('h2', {}, `${o.who} brought something`)),
+    cardRow(o.gift, o.cards, o.take), heldRow(o.cards, false));
+}
+/** What a card did to the ship, for the line after taking it. */
+export const tookIt = (cards: Cards, id: string) => { const level = withCard(cards, id)[id]; return level > 1 ? `${CARD[id].name}, level ${level}` : `${CARD[id].name} is on the ship`; };

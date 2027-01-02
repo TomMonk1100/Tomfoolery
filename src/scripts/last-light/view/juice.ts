@@ -22,7 +22,7 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
   const flashes = new Map<number, number>(); // foe id, seconds of white left
   let nextBit = 0, nextWord = 0;
   let shake = 0, edge = 0, edgeGap = 0, heat = 0, puff = 0;
-  let stop = 0, stopGap = 0;
+  let stop = 0, stopGap = 0, won = 0, whole: Flight | null = null;
   let glow: CanvasGradient | null = null, glowFor = '';
 
   function add(kind: number, x: number, y: number, vx: number, vy: number, life: number, size: number, color: string) {
@@ -53,7 +53,8 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
     if ('x' in e && !Number.isFinite(e.x)) return;
     switch (e.type) {
       case 'gun': {
-        const big = e.id === 'rivet' || e.id === 'rocket';
+        if (e.id === 'train') { jolt(2); break; }
+        const big = e.id === 'sun' || e.id === 'swallow';
         add(GLINT, e.x, e.y, 0, 0, 0.07, big ? 9 : 5.5, C.acid);
         spray(DOT, e.x, e.y, big ? 4 : 1, 110, 0.12, 1.4, C.ember, e.angle, 0.7);
         break;
@@ -78,7 +79,7 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
       }
       case 'ability': {
         const d = f.dash;
-        if (d && (e.id === 'flicker' || e.id === 'coil')) {
+        if (d && e.id === 'dash') {
           const ex = d.x + s.flickerX * s.flicker, ey = d.y + s.flickerY * s.flicker;
           const len = Math.hypot(ex - d.x, ey - d.y) || 1, nx = -(ey - d.y) / len, ny = (ex - d.x) / len;
           for (const off of [-9, 0, 9]) add(LINE, d.x + nx * off, d.y + ny * off, ex + nx * off, ey + ny * off, off ? 0.2 : 0.3, off ? 1.5 : 4, off ? C.cyan : C.bone);
@@ -93,6 +94,14 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
         add(LINE, s.x + (e.x - s.x) * 0.3, s.y + (e.y - s.y) * 0.3, e.x, e.y, 0.3, 2, C.bone);
         word(e.x, e.y - 10, 'close', 14, C.cyan, 0.6);
         break;
+      case 'star':
+        add(RING, e.x, e.y, 0, 0, 0.5, 46, C.acid); spray(SHARD, e.x, e.y, 10, 170, 0.6, 4, C.acid);
+        word(e.x, e.y - 18, `+${e.worth}`, 20, C.acid, 1);
+        break;
+      case 'shield': add(RING, s.x, s.y, 0, 0, 0.45, 48, C.cyan); break;
+      case 'light': add(RING, s.x, s.y, 0, 0, 0.8, 90, C.ember); spray(DOT, s.x, s.y, 20, 160, 0.8, 2.4, C.ember); break;
+      case 'burst': jolt(1.5); break;
+      case 'boss': if (e.what === 'dead') { jolt(SHAKE_MOST); freeze(0.1); spray(SHARD, s.x, s.y - 60, 40, 420, 1.2, 7, C.acid); } else if (e.what !== 'start') jolt(3); break;
       case 'pack':
         add(RING, e.x, e.y, 0, 0, 0.7, 60, C.magenta);
         break;
@@ -120,6 +129,8 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
 
   /** Real seconds of one frame, not sim time, so that effects keep moving through a freeze. */
   function update(dt: number, f: Flight) {
+    whole = f;
+    if (f.state === 'won') won += dt;
     stopGap -= dt;
     edgeGap -= dt;
     edge = Math.max(0, edge - dt);
@@ -217,6 +228,13 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
       p.globalAlpha = heat; p.fillStyle = glow; p.fillRect(0, 0, w, h);
       p.globalAlpha = 1;
     }
+    // The First Engine catches: daylight, from the middle out.
+    if (whole?.spec.kind === 'engine' && won > 1.2) {
+      const u = Math.min(1, (won - 1.2) / 3.4), x = (whole.ship.x - left) * k, y = (whole.ship.y - 130 - top) * k, r = Math.hypot(w, h) * (0.06 + u * 1.3);
+      const day = p.createRadialGradient(x, y, 0, x, y, r);
+      day.addColorStop(0, 'rgba(255,248,226,1)'); day.addColorStop(0.55, `rgba(255,214,140,${0.35 + 0.65 * u})`); day.addColorStop(1, 'rgba(255,154,31,0)');
+      p.globalAlpha = Math.min(1, u * 1.6); p.fillStyle = day; p.fillRect(0, 0, w, h); p.globalAlpha = 1;
+    }
     if (edge > 0) {
       p.strokeStyle = C.magenta;
       for (const [width, alpha] of [[36, 0.16], [18, 0.25], [6, 0.6]]) {
@@ -228,6 +246,8 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
 
   return {
     on, update, hold, under, world, screen,
+    /** Seconds since the flight was won. */
+    wonFor: () => won,
     flashed: (id: number) => flashes.has(id),
     /** Pixels to move the world by this frame. */
     offset(): [number, number] {

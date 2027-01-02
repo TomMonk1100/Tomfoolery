@@ -26,16 +26,17 @@ const at = { x: 10, y: 10 };
 /** One of every SimEvent; the type check fails here when a new kind is added. */
 const EVENTS: Record<SimEvent['type'], SimEvent[]> = {
   land: [{ type: 'land', pad: 0, speed: 1, grade: 'S' }, { type: 'land', pad: 0, speed: 1, grade: 'A' }, { type: 'land', pad: 0, speed: 1, grade: 'B' }],
-  'hard-landing': [{ type: 'hard-landing', part: 0 }], crash: [{ type: 'crash', why: '' }], rewind: [{ type: 'rewind' }],
-  'part-broken': [{ type: 'part-broken', part: 0 }], board: [{ type: 'board', crew: 'theo' }], scrap: [{ type: 'scrap', amount: 1, ...at }],
+  crash: [{ type: 'crash', why: '' }], rewind: [{ type: 'rewind' }],
+  gift: [{ type: 'gift' }], star: [{ type: 'star', worth: 1, ...at }], shield: [{ type: 'shield', ...at }], burst: [{ type: 'burst', ...at }], light: [{ type: 'light', left: 2 }],
+  boss: (['start', 'phase', 'stagger', 'dead', 'strike'] as const).map((what) => ({ type: 'boss' as const, what })), board: [{ type: 'board', crew: 'theo' }], scrap: [{ type: 'scrap', amount: 1, ...at }],
   'foe-hit': [{ type: 'foe-hit', foe: 1, damage: 2, ...at }],
   'foe-dead': [{ type: 'foe-dead', foe: 1, kind: 'gnat', chain: 99, dash: true, ...at }],
-  gun: ['pepper', 'rivet', 'rocket'].map((id) => ({ type: 'gun' as const, id, angle: 0, ...at })),
+  gun: ['pilot', 'sun', 'swallow', 'friend', 'train'].map((id) => ({ type: 'gun' as const, id, angle: 0, ...at })),
   spark: [{ type: 'spark', ...at }], 'near-miss': [{ type: 'near-miss', ...at }], boil: [{ type: 'boil', on: true }, { type: 'boil', on: false }],
   pack: [{ type: 'pack', ...at }], hurt: [{ type: 'hurt', ...at }], bump: [{ type: 'bump', ...at }], bite: [{ type: 'bite', ...at }], 'foe-fire': [{ type: 'foe-fire', foe: 1 }],
-  ability: [{ type: 'ability', id: 'flicker' }], 'pip-lost': [{ type: 'pip-lost', left: 1 }], 'dark-near': [{ type: 'dark-near' }],
-  thaw: [{ type: 'thaw', thing: 1 }], lantern: [{ type: 'lantern', thing: 1 }], 'gate-open': [{ type: 'gate-open' }],
-  say: [{ type: 'say', text: '' }], won: [{ type: 'won' }], lost: [{ type: 'lost' }], zap: [{ type: 'zap', from: at, to: at, id: 'tesla' }],
+  ability: ['dash', 'burst', 'sunrise', 'stop', 'blackout', 'horizon', 'cavalry'].map((id) => ({ type: 'ability' as const, id })), 'pip-lost': [{ type: 'pip-lost', left: 1 }], 'dark-near': [{ type: 'dark-near' }],
+  lantern: [{ type: 'lantern', thing: 1 }], 'gate-open': [{ type: 'gate-open' }],
+  say: [{ type: 'say', text: '' }], won: [{ type: 'won' }], lost: [{ type: 'lost' }], zap: [{ type: 'zap', from: at, to: at, id: 'volt' }],
 };
 const all = Object.values(EVENTS).flat();
 const flight = { foes: [], boil: 3, rewind: 0, state: 'flying', darkX: 100, ship: { x: 200, thrusting: true } } as unknown as Flight;
