@@ -150,8 +150,8 @@ export const GET: APIRoute = async () => {
       title: 'Roast & Bounce',
       section: 'Room',
       href: '/peggle',
-      summary: 'A coffee, Snoopy, Scout, and Theo Peggle roguelike with simultaneous 2-player firing.',
-      keywords: 'peggle game play coffee snoopy scout theo roguelike multiplayer duel coop webrtc',
+      summary: 'A coffee, Snoopy, Scout, and Theo Peggle roguelike with simultaneous 1 to 4 player firing.',
+      keywords: 'peggle game play coffee snoopy scout theo roguelike multiplayer party 4 player duel coop webrtc',
     },
     {
       id: 'room-about',

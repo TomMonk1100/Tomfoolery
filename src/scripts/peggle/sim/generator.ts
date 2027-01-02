@@ -6,12 +6,11 @@
 import { BOARD_ART_DISCS } from '../data/masters';
 import { codeFromSeed, createRng, hashSeed, type Rng } from './rng';
 import {
+  ALL_CANNON_X,
   BOARD_H,
   BOARD_W,
-  DUO_CANNON_X,
   LAUNCH_Y,
   PEG_R,
-  SINGLE_CANNON_X,
   type BoardArchetypeId,
   type BoardOption,
   type BoardSpec,
@@ -127,6 +126,7 @@ export interface GenerateBoardOptions {
   archetype?: BoardArchetypeId;
   isDuel?: boolean;
   isTwoPlayer?: boolean;
+  playerCount?: number;
   relics?: readonly RelicId[];
   forcedTwists?: readonly BoardTwistTag['id'][];
 }
@@ -143,27 +143,24 @@ interface RawPeg {
 
 const MIN_X = 36;
 const MAX_X = BOARD_W - 36;
-const MIN_Y = 128;
+const MIN_Y = 136;
 const MAX_Y = BOARD_H - 96;
-const CANNON_CLEARANCE = 108;
+const CANNON_CLEARANCE = 96;
 
 function isFairPosition(x: number, y: number, r: number, halfLen = 0): boolean {
   const pad = r + halfLen * 0.45;
   if (x < MIN_X + r * 0.2 || x > MAX_X - r * 0.2) return false;
   if (y < MIN_Y || y > MAX_Y) return false;
-  // Clear single-player center cannon AND both 2P twin cannons so every board works in any mode
-  const launchPoints: readonly [number, number][] = [
-    [SINGLE_CANNON_X, LAUNCH_Y],
-    [DUO_CANNON_X[0], LAUNCH_Y],
-    [DUO_CANNON_X[1], LAUNCH_Y],
-  ];
-  for (const [lx, ly] of launchPoints) {
-    if (Math.hypot(x - lx, y - ly) < CANNON_CLEARANCE + pad * 0.2) return false;
+  // Clear all 1P, 2P, 3P, and 4P cannon launch positions so every board plays cleanly at any count
+  for (const lx of ALL_CANNON_X) {
+    if (Math.hypot(x - lx, y - LAUNCH_Y) < CANNON_CLEARANCE + pad * 0.15) return false;
   }
   return true;
 }
 
-function getOrangeTarget(stage: number, isDuel: boolean): number {
+function getOrangeTarget(stage: number, isDuel: boolean, playerCount: number): number {
+  if (playerCount >= 4) return 32;
+  if (playerCount === 3) return 28;
   if (isDuel) return 25;
   if (stage <= 1) return 18;
   if (stage === 2) return 21;
@@ -657,6 +654,7 @@ export function generateBoard(opts: GenerateBoardOptions): BoardSpec {
     stage,
     isDuel = false,
     isTwoPlayer = false,
+    playerCount = isTwoPlayer || isDuel ? 2 : 1,
     relics = [],
     forcedTwists = [],
   } = opts;
@@ -777,7 +775,7 @@ export function generateBoard(opts: GenerateBoardOptions): BoardSpec {
   }
 
   // Assign Orange pegs balanced across left / center / right thirds
-  const orangeTarget = Math.min(getOrangeTarget(stage, isDuel), Math.max(8, pegs.length - 6));
+  const orangeTarget = Math.min(getOrangeTarget(stage, isDuel, playerCount), Math.max(8, pegs.length - 8));
   const left = rng.shuffle(pegs.filter((p) => p.x < BOARD_W / 3));
   const mid = rng.shuffle(pegs.filter((p) => p.x >= BOARD_W / 3 && p.x <= (BOARD_W * 2) / 3));
   const right = rng.shuffle(pegs.filter((p) => p.x > (BOARD_W * 2) / 3));
@@ -798,9 +796,9 @@ export function generateBoard(opts: GenerateBoardOptions): BoardSpec {
     if (!placed) break;
   }
 
-  // Assign Green power pegs (2 in solo/coop, 1 active + 1 queued reserve in Duel)
+  // Assign Green power pegs (2 in solo/coop/3P/4P, 1 active + 1 queued reserve in 2P Duel)
   const bluePool = () => rng.shuffle(pegs.filter((p) => p.kind === 'blue' && p.shape === 'circle'));
-  const greensWanted = isDuel ? 1 : 2;
+  const greensWanted = isDuel && playerCount <= 2 ? 1 : 2;
   let greensPlaced = 0;
   for (const p of bluePool()) {
     if (greensPlaced >= greensWanted) break;
@@ -892,7 +890,7 @@ export function generateBoard(opts: GenerateBoardOptions): BoardSpec {
 
   const initialOrange = pegs.filter((p) => p.kind === 'orange').length;
   const aceScore = computeAceScore(stage, initialOrange, isBoss);
-  const beanReward = (isBoss ? 55 : 26 + stage * 6) + (isTwoPlayer ? 6 : 0);
+  const beanReward = (isBoss ? 55 : 26 + stage * 6) + (playerCount >= 2 ? playerCount * 3 : 0);
 
   return {
     archetype: meta.id,
@@ -909,7 +907,7 @@ export function generateBoard(opts: GenerateBoardOptions): BoardSpec {
     twists,
     initialOrange,
     aceScore,
-    reserveGreenCount: isDuel ? 1 : 0,
+    reserveGreenCount: isDuel ? (playerCount >= 3 ? 2 : 1) : 0,
     beanReward,
   };
 }

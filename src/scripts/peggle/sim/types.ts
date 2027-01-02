@@ -1,6 +1,6 @@
 /**
  * Core simulation types and constants for Roast & Bounce (Peggle roguelike +
- * simultaneous 2-player multiplayer). Zero DOM imports.
+ * simultaneous 1-to-4-player multiplayer). Zero DOM imports.
  */
 
 export const BOARD_W = 800;
@@ -10,16 +10,38 @@ export const GRAVITY = 540;
 export const LAUNCH_SPEED = 540;
 export const BALL_R = 8.5;
 export const PEG_R = 11.5;
-export const LAUNCH_Y = 38;
+export const LAUNCH_Y = 44;
+export const MAX_PLAYERS = 4;
 export const SINGLE_CANNON_X = BOARD_W / 2;
 export const DUO_CANNON_X: readonly [number, number] = [256, 544];
+export const PLAYER_COLORS: readonly [string, string, string, string] = [
+  '#F59E0B', // P1 Amber
+  '#14B8A6', // P2 Teal
+  '#FB7185', // P3 Coral
+  '#A78BFA', // P4 Violet
+];
+export const PLAYER_LIGHT_COLORS: readonly [string, string, string, string] = [
+  '#FEF3C7',
+  '#CCFBF1',
+  '#FFE4E6',
+  '#EDE9FE',
+];
+export const ALL_CANNON_X: readonly number[] = [152, 184, 256, 317, 400, 483, 544, 616, 648];
+
+export function getCannonPositions(count: number): number[] {
+  if (count <= 1) return [400];
+  if (count === 2) return [256, 544];
+  if (count === 3) return [184, 400, 616];
+  return [152, 317, 483, 648];
+}
+
 export const CATCHER_Y = BOARD_H - 28;
 export const CATCHER_BASE_HALF_W = 58;
 export const CATCHER_RIM_R = 7;
 
 export const MIN_AIM_ANGLE = 0.16; // radians from horizontal right (downward)
 export const MAX_AIM_ANGLE = Math.PI - 0.16;
-export const HURRY_DURATION = 3.0; // seconds after one player locks in sync mode
+export const HURRY_DURATION = 3.0; // seconds after any player locks in sync mode
 
 export const FEVER_TIERS: readonly { minCleared: number; mult: number; label: string }[] = [
   { minCleared: 0, mult: 1, label: '1×' },
@@ -36,7 +58,9 @@ export const FREE_BALL_THRESHOLDS: readonly number[] = [25000, 75000, 125000];
 
 export type MasterId = 'snoopy' | 'scout' | 'theo' | 'barista';
 export type FanfareId = 'ode' | 'william-tell' | 'mountain-king' | 'waltz';
-export type PlayerIndex = 0 | 1;
+export type PlayerIndex = 0 | 1 | 2 | 3;
+export type PlayerCount = 1 | 2 | 3 | 4;
+export type SeatKind = 'human' | 'ai';
 
 export type GameMode =
   | 'roguelike'
@@ -105,8 +129,8 @@ export interface Peg {
   removed: boolean;
   /** Exploded bomb pegs won't detonate twice. */
   detonated: boolean;
-  /** Who lit this peg (for simultaneous 2P attribution & Photo Finish). */
-  hitBy: PlayerIndex | 'both' | null;
+  /** Who lit this peg (for simultaneous multiplayer attribution & Photo Finish). */
+  hitBy: PlayerIndex | 'multi' | null;
   hitTick: number;
   /** Brief flash/pop animation clock (seconds remaining). */
   pulse: number;
@@ -173,10 +197,12 @@ export interface Ball {
 
 export interface Cannon {
   owner: PlayerIndex;
+  seat: SeatKind;
   masterId: MasterId;
   x: number;
   y: number;
   angle: number;
+  recoil: number;
   locked: boolean;
   lockedAngle: number;
   hurryTimer: number;
@@ -356,11 +382,18 @@ export type SimEvent =
   | { type: 'bomb'; pegId: number; owner: PlayerIndex; x: number; y: number; radius: number }
   | { type: 'portal'; x1: number; y1: number; x2: number; y2: number; color: string }
   | { type: 'bumper'; x: number; y: number; r: number }
-  | { type: 'ball-clink'; x: number; y: number; bonusSpawned: boolean }
+  | {
+      type: 'ball-clink';
+      x: number;
+      y: number;
+      bonusSpawned: boolean;
+      chain: number;
+      owners: [PlayerIndex, PlayerIndex];
+    }
   | { type: 'lightning'; x1: number; y1: number; x2: number; y2: number; color: string }
   | { type: 'power'; owner: PlayerIndex; label: string; detail: string }
   | { type: 'mug-catch'; owner: PlayerIndex; x: number; y: number; bonus: number }
-  | { type: 'style-shot'; owner: PlayerIndex | 'both'; label: string; points: number; x: number; y: number }
+  | { type: 'style-shot'; owner: PlayerIndex | 'all'; label: string; points: number; x: number; y: number }
   | { type: 'coin-flip'; owner: PlayerIndex; won: boolean }
   | { type: 'slowmo'; x: number; y: number; active: boolean }
   | { type: 'star-bonus'; owner: PlayerIndex; x: number; y: number }
@@ -371,7 +404,15 @@ export type SimEvent =
 export interface StyleShotRecord {
   readonly label: string;
   readonly points: number;
-  readonly owner: PlayerIndex | 'both';
+  readonly owner: PlayerIndex | 'all';
+}
+
+export interface SteamPuff {
+  x: number;
+  y: number;
+  angle: number;
+  ttl: number;
+  maxTtl: number;
 }
 
 export interface BoardState {
@@ -379,11 +420,14 @@ export interface BoardState {
   mode: GameMode;
   shotRhythm: ShotRhythm;
   phase: BoardPhase;
+  playerCount: PlayerCount;
+  isMultiplayer: boolean;
+  /** Kept as alias for multiplayer checks. */
   isTwoPlayer: boolean;
   isCoop: boolean;
   stage: number;
-  relics: [RelicId[], RelicId[]];
-  cannons: [Cannon] | [Cannon, Cannon];
+  relics: RelicId[][];
+  cannons: Cannon[];
   pegs: Peg[];
   bumpers: Bumper[];
   portals: Portal[];
@@ -403,7 +447,12 @@ export interface BoardState {
   /** Dynamic slow-motion factor during final orange peg drama. */
   slowMo: number;
   zoomTarget: { x: number; y: number } | null;
+  camZoom: number;
+  camX: number;
+  camY: number;
   lastOrangeTick: number;
+  lastOrangeHit: { owner: PlayerIndex; tick: number } | null;
+  clinkChainThisShot: number;
   feverActive: boolean;
   feverUltra: boolean;
   feverTimer: number;
@@ -417,6 +466,7 @@ export interface BoardState {
   rngSeed: number;
   /** Visual beam arcs queued during this tick for renderer. */
   lightningArcs: { x1: number; y1: number; x2: number; y2: number; color: string; ttl: number }[];
+  steamPuffs: SteamPuff[];
   events: SimEvent[];
   /** Outcome metadata once cleared or failed. */
   clearStats: {
@@ -429,8 +479,8 @@ export interface BoardState {
 }
 
 export interface StepInput {
-  flip: [boolean, boolean];
-  phase: [boolean, boolean];
+  flip: boolean[];
+  phase: boolean[];
 }
 
 export type RunPhase = 'title' | 'setup' | 'lobby' | 'map' | 'playing' | 'draft' | 'shop' | 'stage-result' | 'match-result' | 'run-over';
@@ -450,20 +500,22 @@ export interface RunState {
   seedCode: string;
   mode: GameMode;
   shotRhythm: ShotRhythm;
-  masters: [MasterId, MasterId];
+  playerCount: PlayerCount;
+  seats: SeatKind[];
+  masters: MasterId[];
   stage: number;
   maxStages: number; // 5 main stages + boss; endless goes beyond
   endless: boolean;
   beans: number;
-  relics: [RelicId[], RelicId[]];
-  carryBalls: [number, number];
-  totalScore: [number, number];
-  wins: [number, number]; // Best-of-3 Duel score
+  relics: RelicId[][];
+  carryBalls: number[];
+  totalScore: number[];
+  wins: number[]; // Best-of-3 Duel score per seat
   matchTargetWins: number;
   mapChoices: BoardOption[];
   currentBoardOption: BoardOption | null;
-  draftOffers: [RelicId[], RelicId[]];
-  draftPicked: [boolean, boolean];
+  draftOffers: RelicId[][];
+  draftPicked: boolean[];
   shopItems: ShopItem[];
   aceClears: number;
   fullClears: number;
@@ -471,8 +523,7 @@ export interface RunState {
   phase: RunPhase;
   lastStageClear: {
     boardName: string;
-    scoreP1: number;
-    scoreP2: number;
+    scores: number[];
     ace: boolean;
     fullClear: boolean;
     beansEarned: number;

@@ -16,7 +16,7 @@ const gameSchema = [
     name: 'Roast & Bounce',
     url: 'https://tommuncie.com/peggle/',
     description:
-      'A coffee, Snoopy, Scout, and Theo themed Peggle roguelike with procedural boards and simultaneous 2-player multiplayer.',
+      'A coffee, Snoopy, Scout, and Theo themed Peggle roguelike with procedural boards and simultaneous 1-to-4-player multiplayer.',
     genre: ['Arcade', 'Puzzle', 'Roguelike'],
     playMode: ['SinglePlayer', 'MultiPlayer', 'CoOp'],
     applicationCategory: 'Game',
@@ -29,7 +29,7 @@ const gameSchema = [
   endsIn="wood"
   opaque
   title="Roast & Bounce: a coffee Peggle roguelike — Tomfoolery"
-  description="Clear orange pegs across randomly generated coffee, Snoopy, Scout, and Theo boards. Draft relics from every Peggle game, or fire at the exact same time in 2-player Duel and Co-op."
+  description="Clear orange pegs across randomly generated coffee, Snoopy, Scout, and Theo boards. Draft relics from every Peggle game, or fire at the exact same time with up to 4 players in Party Duel and Co-op."
   image="/images/social/peggle.jpg"
   imageAlt="Roast and Bounce in giant letters over a painted Texas homestead, with a Snoopy latte and Theo for the O's."
   schema={gameSchema}
@@ -59,24 +59,15 @@ const gameSchema = [
 
       <div id="peggle-root" class="pg-cabinet" aria-label="Roast and Bounce game">
         <div class="pg-hud" data-pg-hud aria-live="polite">
-          <div class="pg-hud-group">
+          <div class="pg-seats-bar" data-pg-seats data-count="1"></div>
+          <div class="pg-hud-meta">
             <span class="pg-hud-pill"><span>Stage</span><b data-pg-h="stage">1/5</b></span>
-            <span class="pg-hud-pill"><span>Orange</span><b data-pg-h="orange">18</b></span>
-            <span class="pg-hud-pill"><span>Fever</span><b data-pg-h="fever">1×</b></span>
-          </div>
-          <div class="pg-hud-group">
-            <span class="pg-hud-pill pg-hud-pill--p1">
-              <span data-pg-h="p1-name">Snoopy</span>
-              <b data-pg-h="p1-score">0</b>
-              <span>(<b data-pg-h="p1-balls">10</b>)</span>
-            </span>
-            <span class="pg-hud-pill pg-hud-pill--p2" data-pg-h="p2-box" hidden>
-              <span data-pg-h="p2-name">Theo</span>
-              <b data-pg-h="p2-score">0</b>
-              <span>(<b data-pg-h="p2-balls">10</b>)</span>
-            </span>
+            <span class="pg-hud-pill pg-hud-pill--orange"><span>Orange</span><b data-pg-h="orange">18</b></span>
+            <span class="pg-hud-pill pg-hud-pill--fever"><span>Fever</span><b data-pg-h="fever">1×</b></span>
           </div>
         </div>
+
+        <div class="pg-relics-strip" data-pg-relics hidden aria-label="Active relics"></div>
 
         <div class="pg-stage">
           <canvas
@@ -96,9 +87,11 @@ const gameSchema = [
           </div>
         </div>
 
-        <div class="pg-touch-bar is-hidden" data-pg-touch>
-          <button type="button" class="btn btn--yellow pg-btn" data-pg-fire="0">P1 fire / flip</button>
-          <button type="button" class="btn btn--green pg-btn pg-touch-p2" data-pg-fire="1">P2 fire / flip</button>
+        <div class="pg-touch-bar is-hidden" data-pg-touch data-count="1">
+          <button type="button" class="pg-touch-btn pg-touch-btn--p0" data-pg-fire="0">P1 fire / flip</button>
+          <button type="button" class="pg-touch-btn pg-touch-btn--p1" data-pg-fire="1" hidden>P2 fire / flip</button>
+          <button type="button" class="pg-touch-btn pg-touch-btn--p2" data-pg-fire="2" hidden>P3 fire / flip</button>
+          <button type="button" class="pg-touch-btn pg-touch-btn--p3" data-pg-fire="3" hidden>P4 fire / flip</button>
         </div>
 
         <div class="sign sign--brown pg-cmdbar">
@@ -122,28 +115,28 @@ const gameSchema = [
           <p>
             I built this Peggle roguelike around my coffee photos, my Snoopy drawings, Scout, and Theo.
             There are {ARCHETYPES.length} randomly generated board layouts, {RELIC_LIST.length} stackable relics,
-            and simultaneous two-player firing so nobody waits around between turns.
+            and simultaneous firing for 1 to 4 players so nobody waits around between turns.
           </p>
           <ul>
             <li><strong>Deluxe &amp; Nights:</strong> Super Guide, Multiball, Space Blast, Pyramid wings, Flippers, Fireball, Spooky Ball, Zen Compass, Lucky Spin, and Electrobolt.</li>
             <li><strong>Extreme &amp; Dual Shot:</strong> Linked portals between sides of the board, plus 3 gold Star pegs for a Starlight Surge.</li>
             <li><strong>Peggle 2 &amp; Blast:</strong> 2-hit armored pegs, heavy Bowlder tampers, Uber Volt lightning, iced sliding pegs, Ghost phase, caramel drip pegs, and chain bombs.</li>
-            <li><strong>Two-player simultaneous:</strong> Lock in your angle so both cannons fire on the exact same tick. Clip each other mid-air for a 15,000-point Mid-Air Clink.</li>
+            <li><strong>Up to 4 players simultaneous:</strong> Lock in your angle so every cannon fires on the exact same tick. Chain mid-air hits for Mid-Air Clink (+15,000), Triple Clink (+30,000), and Quad Chaos (+50,000), or clip orange pegs together for Crossfire (+30,000).</li>
           </ul>
         </div>
 
         <div class="pg-notes">
           <div class="postit" style="--lean:1.4deg">
-            <h3>Same-screen controls</h3>
-            <p>Player 1 uses A and D to aim, Space to lock or fire, and W for flippers. Player 2 uses Left and Right arrows, Enter to lock or fire, and Up for flippers. On a phone, drag your half of the board.</p>
+            <h3>Same-screen controls (1 to 4P)</h3>
+            <p>P1: A/D, Space to fire, W to flip. P2: Left/Right, Enter, Up. P3: J/L, K, I. P4: V/N, B, G (or Numpad 4/6, 5, 8). On a phone or tablet, drag your vertical lane or tap your colored button below the board.</p>
           </div>
           <div class="postit" style="--lean:-1.1deg;--postit:#BFE3F5">
-            <h3>Online room codes</h3>
-            <p>Click 2P online room to share a 5-letter code with a friend. It connects browser to browser over WebRTC, with a manual copy-paste fallback if a network blocks public trackers.</p>
+            <h3>Online room codes (up to 4P)</h3>
+            <p>Click Online room to share a 5-letter code with up to 3 friends. The host relays every shot over WebRTC with optional CPU fill for open seats, plus a manual copy-paste fallback if a network blocks public trackers.</p>
           </div>
           <div class="postit" style="--lean:0.8deg;--postit:#E9F5D8">
             <h3>Shortcut keys</h3>
-            <p>Hold F or right-click during a shot to fast-forward. Hold Shift if you draft Decaf Ghost to pass right through blue pegs.</p>
+            <p>Hold F, backtick, or right-click during a shot to fast-forward. Hold Shift (or U / H for P3 and P4) when you draft Decaf Ghost to phase right through blue pegs.</p>
           </div>
         </div>
       </div>

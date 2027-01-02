@@ -13,16 +13,16 @@ import {
   CATCHER_BASE_HALF_W,
   CATCHER_RIM_R,
   CATCHER_Y,
-  DUO_CANNON_X,
   FEVER_CUPS,
   FEVER_TIERS,
   FREE_BALL_THRESHOLDS,
+  getCannonPositions,
   GRAVITY,
+  HURRY_DURATION,
   LAUNCH_SPEED,
   LAUNCH_Y,
   MAX_AIM_ANGLE,
   MIN_AIM_ANGLE,
-  SINGLE_CANNON_X,
   ULTRA_FEVER_CUPS,
   type Ball,
   type BoardSpec,
@@ -33,8 +33,10 @@ import {
   type MasterId,
   type Peg,
   type PegKind,
+  type PlayerCount,
   type PlayerIndex,
   type RelicId,
+  type SeatKind,
   type ShotRhythm,
   type SimEvent,
   type StepInput,
@@ -82,7 +84,7 @@ function getMugHalfWidth(board: BoardState): number {
   let mult = 1;
   for (const c of board.cannons) {
     mult = Math.max(mult, MASTERS[c.masterId].baseMugBonus);
-    if (hasRelic(board.relics[c.owner], 'wide-saucer')) mult *= 1.3;
+    if (hasRelic(board.relics[c.owner] ?? [], 'wide-saucer')) mult *= 1.3;
   }
   if (board.starSurgeActive) mult *= 1.25;
   return Math.min(130, Math.round(CATCHER_BASE_HALF_W * mult));
@@ -90,6 +92,7 @@ function getMugHalfWidth(board: BoardState): number {
 
 function makeCannon(
   owner: PlayerIndex,
+  seat: SeatKind,
   masterId: MasterId,
   x: number,
   ballsLeft: number,
@@ -97,10 +100,12 @@ function makeCannon(
 ): Cannon {
   return {
     owner,
+    seat,
     masterId,
     x,
     y: LAUNCH_Y,
     angle: Math.PI / 2,
+    recoil: 0,
     locked: false,
     lockedAngle: Math.PI / 2,
     hurryTimer: 0,
@@ -162,28 +167,34 @@ export function clonePegs(pegs: readonly Peg[]): Peg[] {
   }));
 }
 
+const DEFAULT_MASTERS: readonly MasterId[] = ['snoopy', 'theo', 'scout', 'barista'];
+
 export function createBoardState(
   spec: BoardSpec,
   mode: GameMode,
-  masters: readonly [MasterId, MasterId],
-  relics: readonly [readonly RelicId[], readonly RelicId[]],
+  masters: readonly MasterId[],
+  relics: readonly (readonly RelicId[])[],
   shotRhythm: ShotRhythm = 'sync',
   stage = spec.stage,
   ballsPerPlayer = 10,
+  playerCount?: number,
+  seats?: readonly SeatKind[],
 ): BoardState {
-  const isTwoPlayer = mode !== 'roguelike';
+  const inferred = mode === 'roguelike' ? 1 : Math.min(4, Math.max(2, playerCount ?? Math.max(2, masters.length)));
+  const count = inferred as PlayerCount;
+  const isMultiplayer = count >= 2;
   const isCoop = mode === 'local-coop' || mode === 'online-coop';
-  const r0 = [...relics[0]];
-  const r1 = [...relics[1]];
-  const b0 = ballsPerPlayer + (hasRelic(r0, 'hot-refill') ? 2 : 0);
-  const b1 = ballsPerPlayer + (hasRelic(r1, 'hot-refill') ? 2 : 0);
+  const cannonXs = getCannonPositions(count);
 
-  const cannons: [Cannon] | [Cannon, Cannon] = isTwoPlayer
-    ? [
-        makeCannon(0, masters[0], DUO_CANNON_X[0], b0, r0),
-        makeCannon(1, masters[1], DUO_CANNON_X[1], b1, r1),
-      ]
-    : [makeCannon(0, masters[0], SINGLE_CANNON_X, b0, r0)];
+  const normalizedRelics: RelicId[][] = Array.from({ length: count }, (_, i) => [...(relics[i] ?? [])]);
+  const cannons: Cannon[] = Array.from({ length: count }, (_, i) => {
+    const owner = i as PlayerIndex;
+    const seat: SeatKind = seats?.[i] ?? (mode === 'ai-duel' && i >= 1 ? 'ai' : 'human');
+    const masterId = masters[i] ?? DEFAULT_MASTERS[i % 4];
+    const r = normalizedRelics[i];
+    const balls = ballsPerPlayer + (hasRelic(r, 'hot-refill') ? 2 : 0);
+    return makeCannon(owner, seat, masterId, cannonXs[i], balls, r);
+  });
 
   const pegs = clonePegs(spec.pegs);
   const orangeLeft = pegs.filter((p) => p.kind === 'orange' && !p.removed).length;
@@ -191,12 +202,14 @@ export function createBoardState(
   const state: BoardState = {
     spec,
     mode,
-    shotRhythm: isTwoPlayer ? shotRhythm : 'sync',
+    shotRhythm: isMultiplayer ? shotRhythm : 'sync',
     phase: 'aiming',
-    isTwoPlayer,
+    playerCount: count,
+    isMultiplayer,
+    isTwoPlayer: isMultiplayer,
     isCoop,
     stage,
-    relics: [r0, r1],
+    relics: normalizedRelics,
     cannons,
     pegs,
     bumpers: spec.bumpers.map((b) => ({ ...b })),
@@ -224,7 +237,12 @@ export function createBoardState(
     nextBallId: 1,
     slowMo: 1,
     zoomTarget: null,
+    camZoom: 1,
+    camX: BOARD_W / 2,
+    camY: BOARD_H / 2,
     lastOrangeTick: -999,
+    lastOrangeHit: null,
+    clinkChainThisShot: 0,
     feverActive: false,
     feverUltra: false,
     feverTimer: 0,
@@ -236,6 +254,7 @@ export function createBoardState(
     styleShots: [],
     rngSeed: hashSeed(spec.seed, stage * 37 + 9),
     lightningArcs: [],
+    steamPuffs: [],
     events: [],
     clearStats: null,
   };
@@ -283,7 +302,7 @@ function updatePegPositions(board: BoardState, dt: number): void {
 
 /** Optional Master Hu Zen Compass gentle nudge toward densest orange cluster. */
 function applyZenCompass(board: BoardState, owner: PlayerIndex, angle: number): number {
-  if (!hasRelic(board.relics[owner], 'zen-compass')) return angle;
+  if (!hasRelic(board.relics[owner] ?? [], 'zen-compass')) return angle;
   const cannon = board.cannons[owner];
   if (!cannon) return angle;
   let bestAngle = angle;
@@ -366,17 +385,20 @@ function launchFromCannon(board: BoardState, cannon: Cannon, rawAngle: number): 
   const angle = applyZenCompass(board, cannon.owner, clamp(rawAngle, MIN_AIM_ANGLE, MAX_AIM_ANGLE));
   cannon.angle = angle;
   cannon.lockedAngle = angle;
+  cannon.recoil = 1;
   cannon.ballsLeft -= 1;
   cannon.shotsFired += 1;
   cannon.reloadTimer = 0.55;
 
-  const relics = board.relics[cannon.owner];
+  const relics = board.relics[cannon.owner] ?? [];
   const isHeavy = hasRelic(relics, 'heavy-tamper') && cannon.shotsFired % 3 === 0;
   const isTwin = hasRelic(relics, 'double-portafilter') && cannon.shotsFired % 4 === 0;
   const isFireball = cannon.fireballTurns > 0;
   const isUber = isFireball && cannon.masterId === 'barista';
   const muzzleX = cannon.x + Math.cos(angle) * 28;
   const muzzleY = cannon.y + Math.sin(angle) * 28;
+
+  board.steamPuffs.push({ x: muzzleX, y: muzzleY, angle, ttl: 0.36, maxTtl: 0.36 });
 
   if (isTwin) {
     spawnBall(board, cannon.owner, muzzleX, muzzleY, clamp(angle - 0.06, MIN_AIM_ANGLE, MAX_AIM_ANGLE), {
@@ -409,7 +431,7 @@ function launchFromCannon(board: BoardState, cannon: Cannon, rawAngle: number): 
 
 /**
  * Fires all loaded cannons simultaneously at the exact same simulation tick.
- * Used for both Solo mode (`angles = [p1]`) and 2P Sync mode (`angles = [p1, p2]`).
+ * Used for Solo mode and 2–4P Sync Fire mode.
  */
 export function fireVolley(board: BoardState, angles: readonly number[]): boolean {
   if (board.phase !== 'aiming') return false;
@@ -420,6 +442,8 @@ export function fireVolley(board: BoardState, angles: readonly number[]): boolea
   board.shotTick = 0;
   board.slowMo = 1;
   board.zoomTarget = null;
+  board.clinkChainThisShot = 0;
+  board.lastOrangeHit = null;
   board.balls = [];
 
   for (const cannon of board.cannons) {
@@ -434,7 +458,7 @@ export function fireVolley(board: BoardState, angles: readonly number[]): boolea
   return true;
 }
 
-/** Fires one player's cannon immediately (used in optional Free-Fire 2P rhythm). */
+/** Fires one player's cannon immediately (used in optional Free-Fire multiplayer rhythm). */
 export function fireSingleBall(board: BoardState, owner: PlayerIndex, angle: number): boolean {
   if (board.phase === 'stage-clear' || board.phase === 'stage-fail') return false;
   const cannon = board.cannons[owner];
@@ -442,6 +466,8 @@ export function fireSingleBall(board: BoardState, owner: PlayerIndex, angle: num
   if (board.phase === 'aiming') {
     board.volleyCount += 1;
     board.shotTick = 0;
+    board.clinkChainThisShot = 0;
+    board.lastOrangeHit = null;
     for (const c of board.cannons) resetShotCounters(board, c);
   }
   launchFromCannon(board, cannon, angle);
@@ -451,7 +477,7 @@ export function fireSingleBall(board: BoardState, owner: PlayerIndex, angle: num
 
 function awardStyleShot(
   board: BoardState,
-  owner: PlayerIndex | 'both',
+  owner: PlayerIndex | 'all',
   label: string,
   basePoints: number,
   x: number,
@@ -459,13 +485,13 @@ function awardStyleShot(
 ): void {
   const applyTo = (c: Cannon, pts: number) => {
     let finalPts = pts * MASTERS[c.masterId].styleMult;
-    if (hasRelic(board.relics[c.owner], 'starlight-syrup')) finalPts *= 2;
+    if (hasRelic(board.relics[c.owner] ?? [], 'starlight-syrup')) finalPts *= 2;
     const rounded = Math.round(finalPts);
     c.styleBonusThisShot += rounded;
     return rounded;
   };
   let shown = basePoints;
-  if (owner === 'both') {
+  if (owner === 'all') {
     for (const c of board.cannons) shown = applyTo(c, basePoints);
   } else {
     const c = board.cannons[owner];
@@ -519,19 +545,22 @@ function lightPeg(
 ): boolean {
   if (peg.removed) return false;
   const cannon = board.cannons[owner];
-  const relics = board.relics[owner];
+  const relics = board.relics[owner] ?? [];
 
-  // Photo Finish check when the other player lit this exact peg within 2 ticks!
+  // Photo Finish check when another player lit this exact peg within 2 ticks!
   if (peg.lit) {
     if (
-      board.isTwoPlayer &&
+      board.isMultiplayer &&
       peg.hitBy !== null &&
       peg.hitBy !== owner &&
-      peg.hitBy !== 'both' &&
+      peg.hitBy !== 'multi' &&
       Math.abs(board.shotTick - peg.hitTick) <= 2
     ) {
-      peg.hitBy = 'both';
-      awardStyleShot(board, 'both', 'Photo Finish!', 20000, peg.x, peg.y);
+      const otherOwner = peg.hitBy;
+      peg.hitBy = 'multi';
+      awardStyleShot(board, owner, 'Photo Finish!', 20000, peg.x, peg.y);
+      const otherCannon = board.cannons[otherOwner];
+      if (otherCannon) otherCannon.styleBonusThisShot += 20000;
     }
     return false;
   }
@@ -560,6 +589,21 @@ function lightPeg(
 
   if (peg.kind === 'orange') {
     board.orangeLeft = Math.max(0, countOrangeLeft(board));
+    // Crossfire bonus when two different players hit orange pegs within 0.35s (42 ticks)
+    if (
+      board.isMultiplayer &&
+      !isSplash &&
+      board.lastOrangeHit &&
+      board.lastOrangeHit.owner !== owner &&
+      board.shotTick - board.lastOrangeHit.tick <= 42
+    ) {
+      awardStyleShot(board, owner, 'Crossfire!', 30000, peg.x, peg.y);
+      const other = board.cannons[board.lastOrangeHit.owner];
+      if (other) other.styleBonusThisShot += 30000;
+      board.lastOrangeHit = null;
+    } else if (!isSplash) {
+      board.lastOrangeHit = { owner, tick: board.shotTick };
+    }
   }
 
   const feverInfo = getFeverMultiplier(board);
@@ -741,7 +785,7 @@ function lightRandomOranges(board: BoardState, owner: PlayerIndex, fractionOrCou
 function activateMasterPower(board: BoardState, owner: PlayerIndex, sourcePeg: Peg, fromBall?: Ball): void {
   const cannon = board.cannons[owner];
   if (!cannon) return;
-  const relics = board.relics[owner];
+  const relics = board.relics[owner] ?? [];
   const master = MASTERS[cannon.masterId];
   cannon.powerActivations += 1;
   cannon.mood = 'zoom';
@@ -870,11 +914,10 @@ function resolveCircleBounce(
 function stepFlippers(board: BoardState, dt: number, inputs: StepInput): void {
   const active = board.cannons.some((c) => c.flipperTurns > 0);
   if (!active) return;
-  const leftPressed = inputs.flip[0] || inputs.flip[1];
-  const rightPressed = inputs.flip[0] || inputs.flip[1];
+  const anyPressed = inputs.flip.some(Boolean);
 
-  board.flippers[0].pressed = leftPressed;
-  board.flippers[1].pressed = rightPressed;
+  board.flippers[0].pressed = anyPressed;
+  board.flippers[1].pressed = anyPressed;
 
   for (const f of board.flippers) {
     const target = f.pressed ? f.activeAngle : f.restAngle;
@@ -918,6 +961,7 @@ function collideFlippers(board: BoardState, ball: Ball): void {
 
 function handleBallCollisions(board: BoardState): void {
   const n = board.balls.length;
+  const maxBalls = Math.max(8, board.playerCount * 3);
   for (let i = 0; i < n; i++) {
     const a = board.balls[i];
     if (!a.active) continue;
@@ -949,25 +993,48 @@ function handleBallCollisions(board: BoardState): void {
         b.vx += impulse * nx;
         b.vy += impulse * ny;
 
-        // Cross-player MID-AIR CLINK bonus!
+        // Cross-player MID-AIR CLINK bonus with party chain escalation!
         if (a.owner !== b.owner && a.clinkCooldown <= 0 && b.clinkCooldown <= 0) {
           a.clinkCooldown = 0.4;
           b.clinkCooldown = 0.4;
           board.clinksThisBoard += 1;
+          board.clinkChainThisShot += 1;
+          const chain = board.clinkChainThisShot;
           const mx = (a.x + b.x) * 0.5;
           const my = (a.y + b.y) * 0.5;
+          const label = chain === 1 ? 'Mid-Air Clink!' : chain === 2 ? 'Triple Clink!' : 'Quad Chaos!';
+          const pts = chain === 1 ? 15000 : chain === 2 ? 30000 : 50000;
           let bonusSpawned = false;
-          awardStyleShot(board, 'both', 'Mid-Air Clink!', 15000, mx, my);
+
+          if (board.isCoop) {
+            awardStyleShot(board, 'all', label, pts, mx, my);
+          } else {
+            awardStyleShot(board, a.owner, label, pts, mx, my);
+            const other = board.cannons[b.owner];
+            if (other) {
+              other.styleBonusThisShot += Math.round(pts * MASTERS[other.masterId].styleMult * (hasRelic(board.relics[b.owner] ?? [], 'starlight-syrup') ? 2 : 1));
+            }
+          }
+
           const hasSynergy =
-            hasRelic(board.relics[0], 'twin-synergy') || hasRelic(board.relics[1], 'twin-synergy');
-          if (hasSynergy && board.balls.length < 6) {
+            hasRelic(board.relics[a.owner] ?? [], 'twin-synergy') ||
+            hasRelic(board.relics[b.owner] ?? [], 'twin-synergy') ||
+            (board.isCoop && board.relics.some((r) => hasRelic(r, 'twin-synergy')));
+          if (hasSynergy && board.balls.length < maxBalls) {
             const ang = Math.atan2(a.vy + b.vy, a.vx + b.vx) || Math.PI / 2;
             const bonusBall = spawnBall(board, a.owner, mx, my, ang + 0.3, { isBonusGold: true }, 440);
             bonusBall.clinkCooldown = 0.6;
             bonusBall.hitPegYet = true;
             bonusSpawned = true;
           }
-          board.events.push({ type: 'ball-clink', x: mx, y: my, bonusSpawned });
+          board.events.push({
+            type: 'ball-clink',
+            x: mx,
+            y: my,
+            bonusSpawned,
+            chain,
+            owners: [a.owner, b.owner],
+          });
         }
       }
     }
@@ -1028,7 +1095,7 @@ function finishShot(board: BoardState): void {
       summaryParts.push(`P${cannon.owner + 1} +${total.toLocaleString('en-US')}`);
     } else if (removedThisShot === 0 && board.volleyCount > 0 && cannon.ballsLeft >= 0) {
       // Zero-peg Coin Flip comeback mechanic
-      const autoWin = hasRelic(board.relics[cannon.owner], 'second-wind');
+      const autoWin = hasRelic(board.relics[cannon.owner] ?? [], 'second-wind');
       const won = autoWin || nextRand(board) < 0.5;
       if (won) {
         cannon.ballsLeft += 1;
@@ -1040,7 +1107,7 @@ function finishShot(board: BoardState): void {
     }
 
     // Decrement turn-based buffs
-    if (cannon.guideTurns > 0 && !hasRelic(board.relics[cannon.owner], 'flying-goggles')) {
+    if (cannon.guideTurns > 0 && !hasRelic(board.relics[cannon.owner] ?? [], 'flying-goggles')) {
       cannon.guideTurns -= 1;
     }
     if (cannon.flipperTurns > 0) cannon.flipperTurns -= 1;
@@ -1054,7 +1121,7 @@ function finishShot(board: BoardState): void {
 
   // Cool Clear bonus if all pegs removed during normal shot!
   if (board.pegs.every((p) => p.removed) && !board.feverActive) {
-    awardStyleShot(board, board.isCoop ? 'both' : 0, 'Cool Clear!', 50000, BOARD_W / 2, BOARD_H / 2);
+    awardStyleShot(board, board.isCoop ? 'all' : 0, 'Cool Clear!', 50000, BOARD_W / 2, BOARD_H / 2);
   }
 
   if (board.catcher.pyramidTurns > 0) board.catcher.pyramidTurns -= 1;
@@ -1072,7 +1139,7 @@ function finishShot(board: BoardState): void {
     picked.kind = 'purple';
   }
 
-  // In Duel mode, keep 1 active green peg on the board using the reserve slot
+  // In Duel mode, keep active green peg(s) on the board using reserve slots
   if (board.reserveGreens > 0 && !board.pegs.some((p) => !p.removed && p.kind === 'green')) {
     const fresh = board.pegs.filter((p) => !p.removed && p.kind === 'blue' && p.shape === 'circle');
     if (fresh.length > 0) {
@@ -1100,7 +1167,7 @@ function finishShot(board: BoardState): void {
     board.clearStats = {
       ace: false,
       fullClear: false,
-      winner: board.isTwoPlayer ? determineWinner(board) : null,
+      winner: board.isMultiplayer ? determineWinner(board) : null,
       totalScore: sum,
       ballsBonus: 0,
     };
@@ -1112,12 +1179,20 @@ function finishShot(board: BoardState): void {
 
 function determineWinner(board: BoardState): PlayerIndex | 'draw' | 'coop' {
   if (board.isCoop) return 'coop';
-  if (!board.isTwoPlayer) return 0;
-  const s0 = board.cannons[0].score;
-  const s1 = board.cannons[1]?.score ?? 0;
-  if (s0 > s1) return 0;
-  if (s1 > s0) return 1;
-  return 'draw';
+  if (!board.isMultiplayer) return 0;
+  let bestScore = -1;
+  let winner: PlayerIndex = 0;
+  let tied = false;
+  for (const c of board.cannons) {
+    if (c.score > bestScore) {
+      bestScore = c.score;
+      winner = c.owner;
+      tied = false;
+    } else if (c.score === bestScore) {
+      tied = true;
+    }
+  }
+  return tied ? 'draw' : winner;
 }
 
 function finishStageClear(board: BoardState): void {
@@ -1143,8 +1218,7 @@ function finishStageClear(board: BoardState): void {
 /**
  * Advances the board simulation by one fixed step `dt` (typically `1/120`s).
  */
-export function stepBoard(board: BoardState, rawDt: number, inputs: StepInput = { flip: [false, false], phase: [false, false] }): void {
-  // Update slow-mo decay smoothly around last orange peg
+export function stepBoard(board: BoardState, rawDt: number, inputs: StepInput = { flip: [false, false, false, false], phase: [false, false, false, false] }): void {
   const dt = rawDt * board.slowMo;
   board.simTime += dt;
   board.simTick += 1;
@@ -1152,6 +1226,10 @@ export function stepBoard(board: BoardState, rawDt: number, inputs: StepInput = 
   for (let i = board.lightningArcs.length - 1; i >= 0; i--) {
     board.lightningArcs[i].ttl -= rawDt;
     if (board.lightningArcs[i].ttl <= 0) board.lightningArcs.splice(i, 1);
+  }
+  for (let i = board.steamPuffs.length - 1; i >= 0; i--) {
+    board.steamPuffs[i].ttl -= rawDt;
+    if (board.steamPuffs[i].ttl <= 0) board.steamPuffs.splice(i, 1);
   }
   for (const b of board.bumpers) {
     if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - rawDt);
@@ -1162,12 +1240,22 @@ export function stepBoard(board: BoardState, rawDt: number, inputs: StepInput = 
   if (board.catcher.flash > 0) board.catcher.flash = Math.max(0, board.catcher.flash - rawDt);
 
   for (const c of board.cannons) {
+    if (c.recoil > 0) c.recoil = Math.max(0, c.recoil - rawDt * 6);
     if (c.reloadTimer > 0) c.reloadTimer = Math.max(0, c.reloadTimer - rawDt);
     if (c.moodTimer > 0) {
       c.moodTimer = Math.max(0, c.moodTimer - rawDt);
       if (c.moodTimer <= 0) c.mood = 'idle';
     }
   }
+
+  // Smooth camera zoom interpolation for dramatic last-orange peg slow-mo
+  const targetZoom = board.slowMo < 0.5 && board.zoomTarget ? 1.18 : 1;
+  const targetX = board.slowMo < 0.5 && board.zoomTarget ? clamp(board.zoomTarget.x, BOARD_W * 0.2, BOARD_W * 0.8) : BOARD_W / 2;
+  const targetY = board.slowMo < 0.5 && board.zoomTarget ? clamp(board.zoomTarget.y, BOARD_H * 0.2, BOARD_H * 0.8) : BOARD_H / 2;
+  const camLerp = Math.min(1, rawDt * 6.5);
+  board.camZoom += (targetZoom - board.camZoom) * camLerp;
+  board.camX += (targetX - board.camX) * camLerp;
+  board.camY += (targetY - board.camY) * camLerp;
 
   updatePegPositions(board, dt);
 
@@ -1183,16 +1271,21 @@ export function stepBoard(board: BoardState, rawDt: number, inputs: StepInput = 
     board.catcher.dir = -1;
   }
 
-  // Sync mode hurry-up countdown when one player locks in
-  if (board.phase === 'aiming' && board.isTwoPlayer && board.shotRhythm === 'sync') {
+  // Sync mode hurry-up countdown when ANY player locks in (works for 2, 3, or 4 players!)
+  if (board.phase === 'aiming' && board.isMultiplayer && board.shotRhythm === 'sync') {
     const lockedCount = board.cannons.filter((c) => c.locked).length;
-    if (lockedCount === 1) {
-      const unlocked = board.cannons.find((c) => !c.locked);
-      if (unlocked && unlocked.hurryTimer > 0) {
-        unlocked.hurryTimer = Math.max(0, unlocked.hurryTimer - rawDt);
-        if (unlocked.hurryTimer <= 0) {
-          unlocked.locked = true;
-          unlocked.lockedAngle = unlocked.angle;
+    if (lockedCount >= 1) {
+      for (const c of board.cannons) {
+        if (!c.locked && c.ballsLeft > 0) {
+          if (c.hurryTimer > 0) {
+            c.hurryTimer = Math.max(0, c.hurryTimer - rawDt);
+            if (c.hurryTimer <= 0) {
+              c.locked = true;
+              c.lockedAngle = c.angle;
+            }
+          } else {
+            c.hurryTimer = HURRY_DURATION;
+          }
         }
       }
     }
@@ -1261,7 +1354,7 @@ function stepBallsPhysics(board: BoardState, dt: number, inputs: StepInput, feve
 
   for (const ball of board.balls) {
     if (!ball.active) continue;
-    const relics = board.relics[ball.owner];
+    const relics = board.relics[ball.owner] ?? [];
     const gravity = hasRelic(relics, 'gravity-roast') ? GRAVITY * 0.85 : GRAVITY;
     const restitution = hasRelic(relics, 'oat-cushion') ? 0.86 : 0.77;
     const ghostHolding = hasRelic(relics, 'decaf-ghost') && inputs.phase[ball.owner];
@@ -1622,7 +1715,6 @@ export function simulateTrajectory(
 
 /** Lightweight checksum for online WebRTC post-shot reconciliation. */
 export function boardChecksum(board: BoardState): string {
-  const s0 = board.cannons[0].score;
-  const s1 = board.cannons[1]?.score ?? 0;
-  return `${board.stage}:${board.volleyCount}:${board.orangeLeft}:${board.pegsRemoved}:${s0}:${s1}`;
+  const scores = board.cannons.map((c) => c.score).join(',');
+  return `${board.stage}:${board.volleyCount}:${board.orangeLeft}:${board.pegsRemoved}:${scores}`;
 }

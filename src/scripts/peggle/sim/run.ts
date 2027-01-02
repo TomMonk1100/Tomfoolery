@@ -1,6 +1,7 @@
 /**
  * Roguelike run progression, Café Map board choices, Relic drafts, Counter Shop,
- * and Best-of-3 Duel match state. Pure TypeScript with zero DOM dependencies.
+ * and Best-of-3 Party Duel match state for 1 to 4 simultaneous players.
+ * Pure TypeScript with zero DOM dependencies.
  */
 import { getRelicPool, RELICS } from '../data/relics';
 import { pickBoardChoices } from './generator';
@@ -10,41 +11,58 @@ import type {
   BoardState,
   GameMode,
   MasterId,
+  PlayerCount,
   PlayerIndex,
   RelicId,
   RunState,
+  SeatKind,
   ShopItem,
   ShotRhythm,
 } from './types';
 
+const DEFAULT_MASTERS: readonly MasterId[] = ['snoopy', 'theo', 'scout', 'barista'];
+
 export function createRoguelikeRun(
   seed: number,
   mode: GameMode,
-  masters: readonly [MasterId, MasterId],
+  masters: readonly MasterId[],
   shotRhythm: ShotRhythm = 'sync',
+  playerCount?: number,
+  seats?: readonly SeatKind[],
 ): RunState {
+  const isDuel = isDuelMode(mode);
+  const inferredCount = mode === 'roguelike' ? 1 : Math.min(4, Math.max(2, playerCount ?? Math.max(2, masters.length)));
+  const count = inferredCount as PlayerCount;
+  const resolvedMasters: MasterId[] = Array.from({ length: count }, (_, i) => masters[i] ?? DEFAULT_MASTERS[i % 4]);
+  const resolvedSeats: SeatKind[] = Array.from({ length: count }, (_, i) => {
+    if (seats && seats[i]) return seats[i];
+    if (mode === 'ai-duel' && i >= 1) return 'ai';
+    return 'human';
+  });
+
   const rng = createRng(hashSeed(seed, 1));
-  const isDuel = mode === 'local-duel' || mode === 'ai-duel' || mode === 'online-duel';
   const mapChoices = pickBoardChoices(rng, 1, seed);
   return {
     seed,
     seedCode: codeFromSeed(seed),
     mode,
     shotRhythm,
-    masters: [masters[0], masters[1]],
+    playerCount: count,
+    seats: resolvedSeats,
+    masters: resolvedMasters,
     stage: 1,
     maxStages: 5,
     endless: false,
     beans: 30,
-    relics: [[], []],
-    carryBalls: [10, 10],
-    totalScore: [0, 0],
-    wins: [0, 0],
-    matchTargetWins: isDuel ? 2 : 0, // Best-of-3 Duel
+    relics: Array.from({ length: count }, () => []),
+    carryBalls: Array.from({ length: count }, () => 10),
+    totalScore: Array.from({ length: count }, () => 0),
+    wins: Array.from({ length: count }, () => 0),
+    matchTargetWins: isDuel ? 2 : 0, // Best-of-3 Party Duel
     mapChoices,
     currentBoardOption: mapChoices[0] ?? null,
-    draftOffers: [[], []],
-    draftPicked: [false, false],
+    draftOffers: Array.from({ length: count }, () => []),
+    draftPicked: Array.from({ length: count }, () => false),
     shopItems: [],
     aceClears: 0,
     fullClears: 0,
@@ -66,6 +84,10 @@ export function isTwoPlayerMode(mode: GameMode): boolean {
   return mode !== 'roguelike';
 }
 
+export function isMultiplayerMode(mode: GameMode): boolean {
+  return mode !== 'roguelike';
+}
+
 export function selectBoardOption(run: RunState, option: BoardOption): RunState {
   return {
     ...run,
@@ -75,14 +97,15 @@ export function selectBoardOption(run: RunState, option: BoardOption): RunState 
 }
 
 export function buildDraftOffers(run: RunState, owner: PlayerIndex): RelicId[] {
-  const rng = createRng(hashSeed(run.seed, run.stage * 97 + owner * 31 + run.wins[0] * 7 + run.wins[1] * 13));
-  const pool = getRelicPool(run.relics[owner], isTwoPlayerMode(run.mode));
+  const winSalt = run.wins.reduce((acc, w, i) => acc + w * (7 + i * 5), 0);
+  const rng = createRng(hashSeed(run.seed, run.stage * 97 + owner * 31 + winSalt));
+  const pool = getRelicPool(run.relics[owner] ?? [], isMultiplayerMode(run.mode));
   return rng.shuffle(pool).slice(0, 3).map((r) => r.id);
 }
 
 export function buildShopItems(run: RunState, rerollSalt = 0): ShopItem[] {
   const rng = createRng(hashSeed(run.seed, run.stage * 193 + rerollSalt * 29 + 11));
-  const pool = getRelicPool(run.relics[0], isTwoPlayerMode(run.mode));
+  const pool = getRelicPool(run.relics[0] ?? [], isMultiplayerMode(run.mode));
   const relicPick = rng.shuffle(pool).slice(0, 2);
   const items: ShopItem[] = relicPick.map((def, idx) => ({
     id: `relic-${idx}-${def.id}`,
@@ -114,30 +137,29 @@ export function buildShopItems(run: RunState, rerollSalt = 0): ShopItem[] {
 
 export function recordStageClear(run: RunState, board: BoardState): RunState {
   const stats = board.clearStats;
-  const s0 = board.cannons[0].score;
-  const s1 = board.cannons[1]?.score ?? 0;
+  const scores = Array.from({ length: run.playerCount }, (_, i) => board.cannons[i]?.score ?? 0);
   const ace = Boolean(stats?.ace);
   const fullClear = Boolean(stats?.fullClear);
   const beansEarned = board.spec.beanReward + (ace ? 18 : 0) + (fullClear ? 22 : 0);
 
-  const nextWins: [number, number] = [run.wins[0], run.wins[1]];
-  if (isDuelMode(run.mode)) {
-    if (stats?.winner === 0) nextWins[0] += 1;
-    else if (stats?.winner === 1) nextWins[1] += 1;
+  const nextWins = run.wins.slice();
+  if (isDuelMode(run.mode) && typeof stats?.winner === 'number' && stats.winner < nextWins.length) {
+    nextWins[stats.winner] += 1;
   }
+
+  const nextTotalScore = run.totalScore.map((s, i) => s + (scores[i] ?? 0));
 
   const next: RunState = {
     ...run,
     beans: run.beans + beansEarned,
-    totalScore: [run.totalScore[0] + s0, run.totalScore[1] + s1],
+    totalScore: nextTotalScore,
     wins: nextWins,
     aceClears: run.aceClears + (ace ? 1 : 0),
     fullClears: run.fullClears + (fullClear ? 1 : 0),
     totalClinks: run.totalClinks + board.clinksThisBoard,
     lastStageClear: {
       boardName: board.spec.name,
-      scoreP1: s0,
-      scoreP2: s1,
+      scores,
       ace,
       fullClear,
       beansEarned,
@@ -147,7 +169,7 @@ export function recordStageClear(run: RunState, board: BoardState): RunState {
   };
 
   if (isDuelMode(run.mode)) {
-    if (nextWins[0] >= run.matchTargetWins || nextWins[1] >= run.matchTargetWins) {
+    if (nextWins.some((w) => w >= run.matchTargetWins)) {
       next.phase = 'match-result';
     } else {
       next.phase = 'stage-result';
@@ -160,16 +182,14 @@ export function recordStageClear(run: RunState, board: BoardState): RunState {
 }
 
 export function recordStageFail(run: RunState, board: BoardState): RunState {
-  const s0 = board.cannons[0].score;
-  const s1 = board.cannons[1]?.score ?? 0;
+  const scores = Array.from({ length: run.playerCount }, (_, i) => board.cannons[i]?.score ?? 0);
   return {
     ...run,
-    totalScore: [run.totalScore[0] + s0, run.totalScore[1] + s1],
+    totalScore: run.totalScore.map((s, i) => s + (scores[i] ?? 0)),
     totalClinks: run.totalClinks + board.clinksThisBoard,
     lastStageClear: {
       boardName: board.spec.name,
-      scoreP1: s0,
-      scoreP2: s1,
+      scores,
       ace: false,
       fullClear: false,
       beansEarned: 0,
@@ -181,22 +201,7 @@ export function recordStageFail(run: RunState, board: BoardState): RunState {
 }
 
 export function advanceAfterStageResult(run: RunState): RunState {
-  if (isDuelMode(run.mode)) {
-    const nextStage = run.stage + 1;
-    // Trailing player gets a comeback relic draft!
-    const offer0 = buildDraftOffers({ ...run, stage: nextStage }, 0);
-    const offer1 = buildDraftOffers({ ...run, stage: nextStage }, 1);
-    return {
-      ...run,
-      stage: nextStage,
-      draftOffers: [offer0, offer1],
-      draftPicked: [false, false],
-      phase: 'draft',
-    };
-  }
-
-  // Roguelike victory after Stage 5 Boss unless player chose Endless
-  if (!run.endless && run.stage >= run.maxStages) {
+  if (!isDuelMode(run.mode) && !run.endless && run.stage >= run.maxStages) {
     return {
       ...run,
       phase: 'run-over',
@@ -204,27 +209,57 @@ export function advanceAfterStageResult(run: RunState): RunState {
   }
 
   const nextStage = run.stage + 1;
-  const offer0 = buildDraftOffers({ ...run, stage: nextStage }, 0);
-  const offer1 = isCoopMode(run.mode) ? buildDraftOffers({ ...run, stage: nextStage }, 1) : [];
+  const nextRelics = run.relics.map((list) => list.slice());
+  const draftOffers: RelicId[][] = [];
+  const draftPicked: boolean[] = [];
+
+  for (let i = 0; i < run.playerCount; i++) {
+    const offers = buildDraftOffers({ ...run, stage: nextStage }, i as PlayerIndex);
+    draftOffers.push(offers);
+    if (run.seats[i] === 'ai' && offers.length > 0) {
+      // Automatically draft for AI seats so humans never have to click for bots
+      if (!nextRelics[i].includes(offers[0])) nextRelics[i].push(offers[0]);
+      draftPicked.push(true);
+    } else {
+      draftPicked.push(false);
+    }
+  }
+
+  if (draftPicked.every(Boolean)) {
+    const rng = createRng(hashSeed(run.seed, nextStage * 419));
+    const mapChoices = pickBoardChoices(rng, nextStage, run.seed);
+    return {
+      ...run,
+      stage: nextStage,
+      relics: nextRelics,
+      draftOffers,
+      draftPicked,
+      mapChoices,
+      currentBoardOption: mapChoices[0] ?? null,
+      phase: isDuelMode(run.mode) ? 'playing' : 'shop',
+      shopItems: isDuelMode(run.mode) ? [] : buildShopItems({ ...run, stage: nextStage, relics: nextRelics }),
+    };
+  }
+
   return {
     ...run,
     stage: nextStage,
-    draftOffers: [offer0, offer1],
-    draftPicked: [false, !isCoopMode(run.mode)],
+    relics: nextRelics,
+    draftOffers,
+    draftPicked,
     phase: 'draft',
   };
 }
 
 export function pickDraftRelic(run: RunState, owner: PlayerIndex, relicId: RelicId): RunState {
-  const relics: [RelicId[], RelicId[]] = [run.relics[0].slice(), run.relics[1].slice()];
-  if (!relics[owner].includes(relicId)) {
+  const relics = run.relics.map((list) => list.slice());
+  if (relics[owner] && !relics[owner].includes(relicId)) {
     relics[owner].push(relicId);
   }
-  const picked: [boolean, boolean] = [run.draftPicked[0], run.draftPicked[1]];
-  picked[owner] = true;
+  const picked = run.draftPicked.slice();
+  if (owner < picked.length) picked[owner] = true;
 
-  const bothDone = isTwoPlayerMode(run.mode) ? picked[0] && picked[1] : picked[0];
-  if (!bothDone) {
+  if (!picked.every(Boolean)) {
     return { ...run, relics, draftPicked: picked };
   }
 
@@ -264,14 +299,18 @@ export function buyShopItem(run: RunState, itemId: string, rerollSalt = 1): RunS
     };
   }
 
-  const nextRelics: [RelicId[], RelicId[]] = [run.relics[0].slice(), run.relics[1].slice()];
-  const nextCarry: [number, number] = [run.carryBalls[0], run.carryBalls[1]];
+  const nextRelics = run.relics.map((list) => list.slice());
+  const nextCarry = run.carryBalls.slice();
   if (item.kind === 'relic' && item.relicId) {
-    if (!nextRelics[0].includes(item.relicId)) nextRelics[0].push(item.relicId);
-    if (isCoopMode(run.mode) && !nextRelics[1].includes(item.relicId)) nextRelics[1].push(item.relicId);
+    if (isCoopMode(run.mode)) {
+      for (const list of nextRelics) {
+        if (!list.includes(item.relicId)) list.push(item.relicId);
+      }
+    } else if (!nextRelics[0].includes(item.relicId)) {
+      nextRelics[0].push(item.relicId);
+    }
   } else if (item.kind === 'balls') {
-    nextCarry[0] += 2;
-    nextCarry[1] += 2;
+    for (let i = 0; i < nextCarry.length; i++) nextCarry[i] += 2;
   }
 
   const nextItems = run.shopItems.map((entry, i) => (i === idx ? { ...entry, purchased: true } : entry));
