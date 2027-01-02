@@ -21,8 +21,8 @@ function step(f: Flight, foe: Foe, dt: number): void {
   setMode(foe, 'idle');
   foe.a = EVERY - TELL;
   if (!canHit(f, foe)) return;
-  const x = foe.x, y = foe.y - MUZZLE, dx = f.ship.x - x, dy = f.ship.y - y, d = Math.hypot(dx, dy) || 1;
-  f.shots.push({ x, y, vx: (dx / d) * SPEED, vy: (dy / d) * SPEED, mine: false, life: (RANGE + 40) / SPEED });
+  const speed = SPEED + 30 * f.spec.act, x = foe.x, y = foe.y - MUZZLE, dx = f.ship.x - x, dy = f.ship.y - y, d = Math.hypot(dx, dy) || 1;
+  f.shots.push({ x, y, vx: (dx / d) * speed, vy: (dy / d) * speed, mine: false, life: (RANGE + 40) / speed });
 }
 
 export const snuffer: FoeDef = {

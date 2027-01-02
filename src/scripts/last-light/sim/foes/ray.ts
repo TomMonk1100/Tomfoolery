@@ -1,11 +1,10 @@
-// Ray: glides to and fro, laying ink that stops shots and drinks fuel. Go over it, or burn the trail.
-import { inFlame } from '../flame';
+// Ray: glides to and fro, laying ink that drinks your overdrive bar. Go over it.
 import { groundAt } from '../ground';
 import { DT } from '../physics';
 import type { Flight, Foe } from '../types';
 import { airSite, type FoeDef, hullRadius, make, setMode, shipDistance, SPAWN_CLEAR, tell } from './common';
 
-const SPEED = 60, SPAN = 220, GLIDE = 1.8, TELL = 0.7, INK = 3, DROP = 0.15, LIFE = 3, DRAIN = 12, DROPS = 24, HEAR = 500;
+const SPEED = 60, SPAN = 220, GLIDE = 1.8, TELL = 0.7, INK = 3, DROP = 0.15, LIFE = 3, DRAIN = 0.12, DROPS = 24, HEAR = 500;
 export const INK_R = 7;
 
 /** `a` times the drops, `b` is the next one to reuse. */
@@ -36,10 +35,9 @@ function step(f: Flight, foe: Foe, dt: number): void {
   for (const drop of foe.ink!) {
     if (drop.life <= 0) continue;
     drop.life -= dt;
-    if (inFlame(f, drop.x, drop.y, INK_R)) drop.life = 0;
-    else if (shipDistance(f, drop.x, drop.y) < INK_R + hullRadius(f)) wet = true;
+    if (shipDistance(f, drop.x, drop.y) < INK_R + hullRadius(f)) wet = true;
   }
-  if (wet && f.ship.flicker <= 0) f.ship.fuel = Math.max(0, f.ship.fuel - DRAIN * DT);
+  if (wet && f.ship.flicker <= 0) f.heat = Math.max(0, f.heat - DRAIN * DT);
 }
 
 export const ray: FoeDef = {

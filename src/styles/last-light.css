@@ -35,291 +35,307 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 
 .ll-why { color: #FF8FC0; }
 .ll-sub { color: #CDBFDF; font-size: var(--small); }
-.ll-teachline { color: var(--ember); font-weight: 800; }
-.ll-hottext { color: var(--ember); }
+
+/* ---- Families: one colour each, everywhere -------------------------------- */
+.ll-f-ember { --fam: #FFA843; --deep: #4A220C; } .ll-f-volt { --fam: #27F5E6; --deep: #073D4A; } .ll-f-clock { --fam: #C3A8FF; --deep: #2C1B6B; }
+.ll-f-hollow { --fam: #FF7DB8; --deep: #4D0F3A; } .ll-f-home { --fam: #8CF0A0; --deep: #12452E; }
+.ll-w-ember { --fam2: #FFA843; } .ll-w-volt { --fam2: #27F5E6; } .ll-w-clock { --fam2: #C3A8FF; } .ll-w-hollow { --fam2: #FF7DB8; } .ll-w-home { --fam2: #8CF0A0; }
+.last-light svg.ll-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ll-icon { width: 1.6rem; height: 1.6rem; }
+.ll-star { width: 1.1em; height: 1.1em; flex: none; fill: var(--acid); }
+.ll-purse { display: inline-flex; align-items: center; gap: 0.3rem; }
+
+/* ---- Cards ---------------------------------------------------------------- */
+.ll-pick { display: flex; max-width: 60rem; flex-direction: column; gap: 0.7rem; }
+.ll-pick header { justify-content: center; border: 0; }
+.ll-cards { display: grid; grid-auto-columns: minmax(0, 15rem); grid-auto-flow: column; justify-content: center; gap: 0.6rem; outline: none; }
+.game-console.last-light .ll-card { position: relative; box-sizing: border-box; display: flex; min-width: 0; min-height: 15rem; flex-direction: column; align-items: center; gap: 0.35rem; margin: 0; padding: 0.7rem 0.75rem; border: 0; border-radius: 0; clip-path: var(--cut); background: linear-gradient(var(--deep), var(--ink) 62%); box-shadow: inset 0 0 0 2px var(--fam, var(--iron)); color: var(--bone); font: 600 var(--text)/1.25 var(--font-sign); text-align: center; text-transform: none; cursor: pointer; }
+.game-console.last-light .ll-card:is(:hover, :focus-visible):not(:disabled) { background: linear-gradient(var(--deep), var(--dusk)); box-shadow: inset 0 0 0 4px var(--fam); }
+.game-console.last-light .ll-card.ll-fuse { background: linear-gradient(115deg, var(--deep), var(--ink) 50%, var(--dusk)); box-shadow: inset 0 0 0 2px var(--fam), inset 0 -5px 0 var(--fam2); }
+.game-console.last-light .ll-card:disabled { opacity: 0.55; cursor: default; }
+.game-console.last-light .ll-card.ll-sold { justify-content: center; background: none; color: #A698BD; }
+.ll-card-top { display: flex; width: 100%; justify-content: space-between; gap: 0.5rem; color: var(--fam); font-size: var(--small); font-weight: 800; }
+.ll-card .ll-icon { width: 3.6rem; height: 3.6rem; margin: 0.25rem 0; color: var(--fam); }
+.ll-card b { font-size: 1.25em; line-height: 1.1; }
+.ll-card-text { flex: 1; }
+.ll-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.5rem; color: var(--fam); font-size: var(--small); font-weight: 800; }
+.ll-card-foot em { color: var(--acid); font-style: normal; }
+.ll-card kbd { display: none; }
+@media (hover: hover) { .ll-card kbd { display: inline-grid; min-width: 1.5em; place-items: center; border: 1px solid currentColor; font: inherit; } }
+.ll-pips { display: inline-flex; gap: 3px; }
+.ll-pips i { width: 0.5rem; height: 0.5rem; rotate: 45deg; border: 1px solid var(--fam); }
+.ll-pips i.ll-on { background: var(--fam); }
+
+/* What the ship carries */
+.ll-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
+.game-console.last-light .ll-tile { box-sizing: border-box; display: flex; min-width: 44px; min-height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 0.2rem; border: 1px solid var(--fam); border-radius: 0; background: var(--ink); color: var(--fam); font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
+.game-console.last-light .ll-tile:hover:not(:disabled) { background: var(--deep); }
+.game-console.last-light .ll-tile.ll-named { flex-direction: row; gap: 0.4rem; padding-inline: 0.6rem; }
+.game-console.last-light .ll-tile.ll-named span { color: var(--bone); }
+.game-console.last-light .ll-tile:disabled { opacity: 0.5; cursor: default; }
+.ll-tile .ll-pips i { width: 0.35rem; height: 0.35rem; }
+.ll-held { display: flex; flex-direction: column; gap: 0.3rem; text-align: center; }
+.ll-held-says { min-height: 1.3em; color: #CDBFDF; font-size: var(--small); }
+
+/* ---- The Night Market ----------------------------------------------------- */
+.ll-market { display: flex; max-width: 60rem; flex-direction: column; gap: 0.7rem; }
+.ll-sharpen { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; }
+
+@container ll-screen (max-height: 620px) {
+  .ll-market footer { position: sticky; bottom: -0.5rem; z-index: 1; padding: 0.35rem 0; background: var(--void); }
+  .game-console.last-light .ll-market footer .ll-btn { padding-inline: 0.6rem; font-size: var(--small); }
+}
+
+/* ---- The night sky -------------------------------------------------------- */
+.ll-sky { display: flex; max-width: 62rem; flex-direction: column; gap: 0.7rem; }
+.ll-constellations { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.7rem 1rem; }
+.ll-constellation { --fam: var(--brass); }
+.ll-constellation h3 { color: var(--fam); }
+.ll-stars { position: relative; display: flex; justify-content: space-between; }
+.ll-stars::before { position: absolute; top: 1.35rem; right: 1.2rem; left: 1.2rem; border-top: 1px dashed var(--iron); content: ''; }
+.game-console.last-light .ll-starbtn { position: relative; display: flex; width: 44px; min-height: 52px; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #A698BD; font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
+.ll-starbtn .ll-star { width: 1.7rem; height: 1.7rem; fill: var(--ink); stroke: #7A6E96; stroke-width: 1.5; }
+.ll-starbtn.ll-can .ll-star { stroke: var(--fam); }
+.ll-starbtn.ll-afford .ll-star { fill: var(--dusk); filter: drop-shadow(0 0 5px var(--fam)); }
+.game-console.last-light .ll-starbtn.ll-can { color: var(--bone); }
+.ll-starbtn.ll-lit .ll-star { fill: var(--fam); stroke: var(--bone); filter: drop-shadow(0 0 6px var(--fam)); }
+.game-console.last-light .ll-starbtn.ll-sel { background: var(--dusk); box-shadow: inset 0 0 0 2px var(--bone); }
+.ll-sky aside { position: sticky; bottom: -0.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-top: 2px solid var(--brass); background: var(--void); }
+.ll-sky aside > div:first-child { min-width: 12rem; flex: 1; }
 
 /* ---- Start, signal, pause, end -------------------------------------------- */
-.ll-start, .ll-signal, .ll-pause, .ll-over { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; max-width: 34rem; text-align: center; }
-.ll-start header, .ll-pause header, .ll-over header { flex-direction: column; border: 0; }
+.ll-signal, .ll-pause, .ll-over { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; max-width: 36rem; text-align: center; }
+.ll-pause header { border: 0; }
+.ll-start { display: grid; max-width: 50rem; grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr); align-items: center; gap: 1rem 2rem; text-align: center; }
+.ll-start-clock, .ll-start-main { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
 .ll-start h2 { font-size: clamp(2rem, 11cqmin, 4.2rem); text-shadow: 0.05em 0.05em 0 var(--violet); }
-.ll-menu .ll-intro { flex-direction: column; gap: 0; }
+.ll-intro span { display: block; }
+.ll-goal b { color: var(--ember); }
+.ll-hour { display: flex; align-items: center; gap: 0.5rem; }
+.ll-hour b { min-width: 7em; }
+.ll-rule { font-size: var(--small); color: #CDBFDF; }
+.ll-rule b { color: var(--ember); }
+.ll-over .ll-rule { font-size: var(--text); }
+.ll-clock { width: min(100%, 13rem); aspect-ratio: 1; }
+.ll-clock-rim { fill: var(--ink); stroke: var(--brass); stroke-width: 4; }
+.ll-day { fill: var(--ember); }
+.ll-tick { stroke: var(--bone); stroke-width: 1.6; }
+.ll-hand { stroke: var(--bone); stroke-width: 4; stroke-linecap: round; }
+.ll-thin { stroke-width: 2.2; }
+.ll-pin { fill: var(--brass); }
+.ll-over .ll-clock { width: clamp(4.5rem, 18cqh, 9rem); }
+.ll-screen:has(.ll-won) { background: radial-gradient(circle at 50% 20%, rgba(255, 154, 31, 0.6), rgba(42, 20, 80, 0.9) 60%); }
+.ll-screen:has(.ll-dawn) { background: linear-gradient(#FFD98A, #FF9A5C 60%, #9A4B2C); }
+.ll-menu.ll-dawn, .ll-menu.ll-dawn h2 { color: var(--ink); }
+.ll-dawn :is(.ll-facts dt, .ll-held-says) { color: var(--ink); }
+.ll-earned { display: flex; align-items: center; gap: 0.35rem; }
+.ll-earned b { font-size: 1.5em; }
+.ll-dawn .ll-star { fill: var(--violet); }
+.ll-facts { display: flex; flex-wrap: wrap; justify-content: center; margin: 0; gap: 0.2rem 1.2rem; }
+.ll-facts div { display: flex; gap: 0.4rem; }
+.ll-facts dt { color: #CDBFDF; }
+.ll-facts dd { margin: 0; font-weight: 800; }
 .ll-go { display: flex; width: min(100%, 22rem); flex-direction: column; gap: 0.5rem; }
 .ll-go > .ll-row .ll-btn { flex: 1; }
-.ll-hard { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
-.ll-hard .ll-btn { flex-direction: column; gap: 0; }
+.game-console.last-light .ll-btn.ll-glow { box-shadow: inset 0 0 0 3px var(--acid); }
+.ll-crew { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 0.75rem; text-align: left; }
+.ll-crew label { display: flex; min-width: 0; flex-direction: column; gap: 0.15rem; }
+.ll-crew span { font-weight: 800; }
+.ll-crew small { color: #CDBFDF; font-size: var(--small); }
+.ll-crew select { width: 100%; min-height: 44px; border: 2px solid var(--brass); border-radius: 0; background: var(--ink); color: var(--bone); font: 700 max(16px, var(--text)) var(--font-sign); }
+.game-console.last-light .ll-oldgame { display: inline-flex; min-height: 44px; align-items: center; color: #CDBFDF; font-size: var(--small); }
 .ll-signal header { width: 100%; }
 .ll-radio { width: 4rem; flex: none; fill: none; stroke: var(--brass); stroke-width: 2.4; }
-.ll-says { font-size: 1.15rem; line-height: 1.35; }
+.ll-says { font-size: 1.15em; line-height: 1.35; }
 .ll-settings { display: grid; width: min(100%, 28rem); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
 .ll-settings label { display: flex; min-width: 0; min-height: 44px; align-items: center; gap: 0.5rem; }
 .ll-settings input { min-width: 0; height: 44px; flex: 1; accent-color: var(--cyan); }
 .game-console.last-light .ll-settings .ll-btn { justify-content: space-between; text-transform: none; }
 .ll-settings .ll-btn b { color: var(--cyan); }
-.ll-over .ll-mini { height: min(8rem, 18cqh); }
-.ll-tally { display: flex; align-items: center; justify-content: center; gap: 1rem; text-align: left; }
-.ll-tally dl { display: grid; margin: 0; gap: 0.1rem; }
-.ll-tally dl div { display: flex; gap: 0.6rem; }
-.ll-tally dt { min-width: 4.5em; color: #CDBFDF; }
-.ll-tally dd { margin: 0; font-weight: 800; }
-.ll-back { color: var(--ember); }
-.ll-credits { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.15rem 0.9rem; margin: 0; padding: 0; list-style: none; }
-
-/* ---- Parts ---------------------------------------------------------------- */
-.ll-icon { width: 1.6rem; height: 1.6rem; flex: none; fill: currentColor; }
-.ll-c-engine { --part: #FF9A5C; } .ll-c-tank { --part: #27F5E6; } .ll-c-boiler { --part: #FFC15C; } .ll-c-leg { --part: #C9C2E0; }
-.ll-c-cabin { --part: #F2E3C6; } .ll-c-weapon { --part: #B99BFF; } .ll-c-armor { --part: #A9B8C8; } .ll-c-utility { --part: #9FE3C0; }
-.ll-c-active { --part: #F6FF3D; } .ll-c-oddity { --part: #E8C9FF; }
-.ll-r-uncommon { --rarity: #27F5E6; } .ll-r-rare { --rarity: #B99BFF; } .ll-r-epic { --rarity: #FF9A1F; } .ll-r-legendary { --rarity: #F6FF3D; }
-.ll-mini { width: auto; height: 4.5rem; flex: none; }
-.ll-mini rect { fill: var(--part, var(--iron)); }
-.ll-mini rect.ll-broken { fill: var(--iron); }
-
-/* ---- Stats ---------------------------------------------------------------- */
-.ll-stats { display: grid; margin: 0; align-content: start; font-size: var(--small); }
-.ll-stat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.4rem; border-bottom: 1px solid rgba(201, 138, 58, 0.4); padding: 0.05rem 0; }
-.ll-stat dt { color: #CDBFDF; }
-.ll-stat dd { margin: 0; font-weight: 800; text-align: right; }
-.ll-stat s { color: #CDBFDF; font-weight: 600; }
-.ll-up dd { color: #35F2C4; }
-.ll-down dd { color: var(--magenta); }
-.ll-same :is(dt, dd) { color: #8F82A8; font-weight: 600; }
-
-/* ---- Pick one ------------------------------------------------------------- */
-.ll-pick { display: flex; max-width: 44rem; flex-direction: column; gap: 0.6rem; }
-.ll-offers { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0.5rem; }
-.game-console.last-light .ll-offer { display: flex; min-width: 0; min-height: 44px; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.6rem 0.25rem; border: 0; border-radius: 0; clip-path: var(--cut); background: var(--ink); box-shadow: inset 0 0 0 2px var(--rarity, var(--brass)); color: var(--bone); font: 600 var(--small)/1.15 var(--font-sign); cursor: pointer; }
-.game-console.last-light .ll-offer.ll-sel { background: var(--dusk); box-shadow: inset 0 0 0 4px var(--rarity, var(--bone)); }
-.ll-offer .ll-icon { width: clamp(2rem, 12cqmin, 4rem); height: clamp(2rem, 12cqmin, 4rem); color: var(--rarity, var(--bone)); }
-.ll-offer small { color: #CDBFDF; font-size: var(--small); }
-.ll-offer em { color: var(--ember); font-style: normal; font-weight: 800; }
-.ll-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.4rem 1rem; }
-.ll-detail .ll-stats { grid-template-columns: 1fr 1fr; column-gap: 0.75rem; }
 
 /* ---- Star chart ------------------------------------------------------------ */
 .ll-map { display: grid; height: 100%; max-height: 40rem; grid-template: "head" auto "chart" minmax(15.5rem, 1fr) "side" auto / minmax(0, 1fr); gap: 0.4rem; }
 .ll-map header { grid-area: head; }
 .ll-chart { position: relative; display: grid; grid-area: chart; grid-template: repeat(var(--layers), minmax(44px, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 0.3rem; }
 .ll-chart > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ll-chart path { fill: none; stroke: var(--violet); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ll-chart > svg path { fill: none; stroke: var(--violet); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .game-console.last-light .ll-stop { position: relative; display: flex; width: min(100%, 11rem); min-height: 44px; max-height: 3.4rem; place-self: center; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.2rem 0.3rem; border: 2px solid var(--iron); border-radius: 2rem; background: var(--ink); color: #CDBFDF; font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
 .game-console.last-light .ll-stop.ll-open { border-color: var(--cyan); background: var(--dusk); color: var(--bone); }
 .game-console.last-light .ll-stop.ll-here { border-color: var(--ember); color: var(--bone); }
 .game-console.last-light .ll-stop.ll-done { border-color: var(--ember); background: #4A2A12; color: var(--bone); }
 .game-console.last-light .ll-stop.ll-passed { border-style: dashed; opacity: 0.55; }
-.ll-chart path.ll-flown { stroke: var(--ember); stroke-width: 5; }
-.ll-chart path.ll-live { stroke: var(--cyan); stroke-width: 3; stroke-dasharray: 6 5; }
+.ll-chart > svg path.ll-flown { stroke: var(--ember); stroke-width: 5; }
+.ll-chart > svg path.ll-live { stroke: var(--cyan); stroke-width: 3; stroke-dasharray: 6 5; }
 .game-console.last-light .ll-stop.ll-sel { background: var(--bone); color: var(--ink); }
 .ll-stop small { font-size: var(--small); color: var(--ember); }
 .ll-stop.ll-sel small { color: inherit; }
 .ll-mark { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
-.ll-map aside { display: grid; grid-area: side; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; border-top: 2px solid var(--brass); padding-top: 0.4rem; min-height: 6.5rem; }
-.ll-map aside .ll-mini { height: 3.6rem; }
+.ll-map aside { display: grid; grid-area: side; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; border-top: 2px solid var(--brass); padding-top: 0.4rem; min-height: 6.5rem; }
+.ll-map aside .ll-held { display: none; }
+.ll-stop { flex-direction: column; }
 .ll-pays { color: var(--cyan); }
 .ll-act { color: var(--ember); }
 
-/* ---- Shipyard and Forge --------------------------------------------------- */
-.ll-yard { --cell: clamp(44px, min((100cqw - 10rem) / 5, (100cqh - 190px) / 6), 60px); position: relative; display: grid; width: fit-content; max-width: 100%; padding: 0.25rem; grid-template-columns: calc(var(--cell) * 5) minmax(8.8rem, 13rem); grid-template-areas: "head head" "shelf shelf" "board stats" "board hold" "card card" "foot foot"; grid-template-rows: auto auto auto 1fr auto auto; gap: 0.3rem 0.35rem; }
-.ll-yard header { grid-area: head; }
-.ll-yard .ll-stats { grid-area: stats; }
-.ll-yard footer { position: sticky; z-index: 4; bottom: 0; grid-area: foot; justify-content: flex-end; flex-wrap: nowrap; background: var(--void); }
-.ll-yard.ll-carrying footer { justify-content: center; }
-.ll-yard footer p { min-width: 0; flex: 1; font-size: var(--small); }
-.ll-board { position: relative; display: grid; grid-area: board; align-self: start; grid-template: repeat(6, var(--cell)) / repeat(5, var(--cell)); background: var(--ink); outline: 2px solid var(--brass); }
-.game-console.last-light .ll-cell { width: auto; height: auto; margin: 0; padding: 0; border: 1px solid var(--iron); border-radius: 0; background: transparent; cursor: pointer; touch-action: none; }
-.game-console.last-light .ll-cell.ll-fits { background: rgba(39, 245, 230, 0.22); box-shadow: inset 0 0 0 2px var(--cyan), inset 0 0 0.8rem rgba(39, 245, 230, 0.6); }
-.game-console.last-light .ll-cell:focus-visible { z-index: 3; outline: 3px solid var(--acid); }
-.ll-block { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 2px; clip-path: var(--cut); background: var(--dusk); box-shadow: inset 0 0 0 2px var(--part); color: var(--part); pointer-events: none; font-size: var(--small); line-height: 1; overflow: hidden; white-space: nowrap; }
-.ll-block span, .ll-slot span { color: var(--bone); letter-spacing: -0.01em; }
-.ll-block .ll-icon { height: 1.35rem; }
-.ll-block.ll-hot { box-shadow: inset 0 0 0 3px var(--ember), inset 0 0 0.9rem rgba(255, 154, 31, 0.7); }
-.ll-block b { position: absolute; top: 1px; right: 4px; color: var(--ember); font-size: var(--small); }
-.ll-block.ll-sel { background: var(--violet); }
-.ll-block.ll-broken { background: var(--iron) repeating-linear-gradient(45deg, transparent 0 5px, rgba(7, 4, 15, 0.6) 5px 8px); color: #CDBFDF; }
-.ll-block em { font-size: var(--small); font-style: normal; color: var(--bone); background: var(--ink); }
-.ll-pipes { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.ll-pipes path { fill: none; stroke: var(--ember); stroke-width: 7; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.ll-ghost-cells rect { fill: rgba(39, 245, 230, 0.3); stroke: var(--cyan); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.ll-hold { display: grid; grid-area: hold; align-self: end; grid-template-columns: repeat(3, minmax(44px, 1fr)); gap: 0.125rem; }
-.ll-hold .ll-label { grid-column: 1 / -1; color: #CDBFDF; font-size: var(--small); }
-.game-console.last-light .ll-slot { position: relative; box-sizing: border-box; display: flex; min-width: 44px; min-height: 48px; flex-direction: column; align-items: center; justify-content: center; padding: 1px; border: 2px solid var(--rarity, var(--brass)); border-radius: 0; background: var(--dusk); color: var(--bone); font: 700 var(--small)/1 var(--font-sign); overflow: hidden; white-space: nowrap; cursor: pointer; touch-action: none; }
-.game-console.last-light .ll-slot.ll-empty { border-style: dashed; border-color: var(--iron); background: transparent; color: #CDBFDF; }
-.game-console.last-light .ll-slot.ll-sel { background: var(--violet); border-color: var(--bone); }
-.game-console.last-light .ll-slot.ll-broken { background: var(--iron); }
-.ll-slot i { color: var(--acid); font-style: normal; }
-.ll-card { display: flex; grid-area: card; min-height: 2.6rem; flex-direction: column; justify-content: center; gap: 0.2rem; font-size: var(--small); contain: inline-size; }
-.ll-shelf { display: flex; grid-area: shelf; flex-wrap: wrap; align-items: stretch; gap: 0.25rem; contain: inline-size; }
-.ll-shelf > .ll-slot { width: 3.2rem; }
-.game-console.last-light .ll-shelf .ll-btn { padding-inline: 0.5rem; font-size: var(--small); }
-.ll-copilot { display: flex; align-items: center; gap: 0.4rem; }
-.ll-copilot { flex-wrap: wrap; justify-content: center; }
-.ll-copilot small { color: var(--cyan); font-size: var(--small); }
-.ll-copilot select { min-height: 44px; border: 2px solid var(--brass); background: var(--ink); color: var(--bone); font: 700 var(--text) var(--font-sign); }
-.ll-drag { position: absolute; top: 0; left: 0; z-index: 9; display: flex; width: 3.4rem; height: 3.4rem; flex-direction: column; align-items: center; justify-content: center; margin: -4rem 0 0 -1.7rem; background: var(--violet); box-shadow: 0 0 0 2px var(--cyan); font-size: var(--small); pointer-events: none; }
-
-/* A wide screen: the frame, its numbers, then the hold and the words. */
+.ll-give { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0 0.4rem; border-radius: 1rem; background: var(--void); color: var(--fam); font: 800 0.8125rem/1.25 var(--font-sign); white-space: nowrap; }
+.ll-give svg { width: 0.85rem; height: 0.85rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.game-console.last-light .ll-stop { flex-direction: column; gap: 0.15rem; border-radius: 1.1rem; }
+.ll-what { display: flex; align-items: center; justify-content: center; gap: 0.35rem; }
 @container ll-screen (min-aspect-ratio: 6/5) {
-  .ll-yard { --cell: clamp(44px, (100cqh - 130px) / 6, 72px); grid-template-columns: calc(var(--cell) * 5) 11rem minmax(12rem, 19rem); grid-template-areas: "head head head" "shelf shelf shelf" "board stats hold" "board stats card" "foot foot foot"; grid-template-rows: auto auto auto 1fr auto; column-gap: 1rem; }
-  .ll-card { justify-content: flex-start; }
   .ll-map { grid-template: "head head" auto "chart side" minmax(15.5rem, 1fr) / minmax(0, 1fr) minmax(11rem, 17rem); }
   .ll-map aside { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border-top: 0; border-left: 2px solid var(--brass); padding: 0 0 0 0.6rem; }
 }
-/* A phone on its side: nothing to spare, so the buttons go beside the frame. */
-@container ll-screen (max-height: 360px) {
-  .ll-menu { padding: 0.25rem 0.5rem; }
-  .ll-yard { --cell: 44px; grid-template-columns: 220px minmax(7.5rem, 10rem) minmax(9.5rem, 14rem); grid-template-areas: "board head head" "board shelf shelf" "board stats hold" "board stats card" "board foot foot"; grid-template-rows: auto auto auto 1fr auto; gap: 0.2rem 0.5rem; }
-  .ll-yard h2 { font-size: 1rem; }
-  .ll-yard .ll-hold .ll-label { display: none; }
-  .ll-yard .ll-card p { line-height: 1.2; }
-  .ll-pick { gap: 0.3rem; }
-  .ll-pick .ll-offer { flex-direction: row; justify-content: center; }
-  .ll-pick .ll-offer .ll-icon { width: 1.8rem; height: 1.8rem; }
-  .ll-pick .ll-offer small { display: none; }
-  .ll-start { max-width: none; flex-direction: row; justify-content: center; gap: 1.5rem; }
-  .ll-start header { max-width: 16rem; }
-  .ll-pause { max-width: none; display: grid; grid-template-columns: 11rem minmax(0, 24rem); grid-template-areas: "head set" "go set"; justify-content: center; align-content: center; }
-  .ll-pause header { grid-area: head; } .ll-pause .ll-go { grid-area: go; } .ll-pause .ll-settings { grid-area: set; }
-  .ll-signal { gap: 0.4rem; }
-  .ll-over { gap: 0.2rem; }
-  .ll-go { gap: 0.3rem; }
-  .ll-radio { display: none; }
-  .ll-over .ll-mini { display: none; }
-}
 
-/* ---- A small upright phone: the chart and its words must both fit ---------- */
+/* ---- An upright phone: cards become rows ---------------------------------- */
+@container ll-screen (max-width: 620px) {
+  .ll-cards { grid-auto-columns: auto; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 0.45rem; }
+  .game-console.last-light .ll-card { display: grid; min-height: 6.2rem; grid-template: "icon top" auto "icon name" auto "icon text" 1fr "icon foot" auto / 3.2rem minmax(0, 1fr); gap: 0.1rem 0.7rem; padding: 0.5rem 0.75rem; text-align: left; }
+  .game-console.last-light .ll-card.ll-sold { display: flex; }
+  .ll-card .ll-icon { width: 3rem; height: 3rem; grid-area: icon; align-self: center; margin: 0; }
+  .ll-card-top { grid-area: top; } .ll-card b { grid-area: name; } .ll-card-text { grid-area: text; } .ll-card-foot { grid-area: foot; justify-content: flex-start; }
+  .ll-start { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+  .ll-start .ll-clock { width: 8rem; }
+  .ll-start-clock { gap: 0.3rem; }
+  .ll-constellations { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
+  .ll-map header p { order: 3; flex-basis: 100%; justify-content: space-between; }
+  .ll-over { gap: 0.45rem; }
+  .ll-over .ll-clock { width: 4.5rem; }
+  .ll-over .ll-held { display: none; }
+  .ll-over .ll-facts { font-size: var(--small); }
+}
+/* ---- A phone on its side -------------------------------------------------- */
+@container ll-screen (max-height: 420px) {
+  .ll-menu { padding: 0.25rem 0.5rem; }
+  .ll-pick, .ll-market, .ll-sky { gap: 0.35rem; }
+  .ll-pick h2 { font-size: 1.2rem; }
+  .ll-pick .ll-held-says { display: none; }
+}
+@container ll-screen (max-height: 420px) and (min-width: 621px) {
+  .game-console.last-light .ll-card { min-height: 10.5rem; gap: 0.1rem; padding: 0.4rem 0.6rem; font-size: var(--small); }
+  .ll-card .ll-icon { width: 2.1rem; height: 2.1rem; margin: 0; }
+  .ll-pause { max-width: none; display: grid; grid-template-columns: 11rem minmax(0, 24rem); justify-content: center; align-content: center; }
+  .ll-pause .ll-settings { grid-column: 2; grid-row: 1 / span 3; }
+  .ll-pause > .ll-sub { grid-column: 1 / -1; }
+  .ll-radio, .ll-over .ll-clock { display: none; }
+  .ll-start .ll-clock { width: 8rem; }
+}
 @container ll-screen (max-width: 500px) and (max-height: 470px) {
   .ll-map aside { font-size: var(--small); line-height: 1.2; }
   .ll-map { padding-block: 0.25rem; gap: 0.25rem; }
 }
-
 /* ---- A big stage: the menus grow with it ---------------------------------- */
 @container ll-screen (min-width: 700px) and (min-height: 500px) {
-  .ll-menu { --text: clamp(1.0625rem, 2.6cqh, 1.25rem); --small: clamp(1.0625rem, 2.4cqh, 1.125rem); width: min(100%, 72rem); padding: 1rem 1.25rem; line-height: 1.35; }
-  .ll-menu h2 { font-size: clamp(2.2rem, 7cqh, 3.4rem); }
-  .ll-menu h3 { font-size: 1.4em; }
-  .game-console.last-light .ll-btn { min-height: clamp(48px, 8cqh, 64px); padding-inline: 1.4em; }
-  .game-console.last-light .ll-btn.ll-main { font-size: calc(var(--text) * 1.3); }
-  .ll-start { max-width: 46rem; gap: 3cqh; }
-  .ll-start h2 { font-size: clamp(3rem, 15cqh, 7rem); }
-  .ll-intro { font-size: 1.15em; }
-  .ll-go { width: min(100%, 34rem); gap: 1.6cqh; }
+  .ll-menu { --text: clamp(1.0625rem, 2.4cqh, 1.25rem); --small: clamp(1rem, 2.1cqh, 1.125rem); padding: 1rem 1.25rem; line-height: 1.35; }
+  .ll-menu h2 { font-size: clamp(2rem, 6cqh, 3.2rem); }
+  .ll-menu h3 { font-size: 1.25em; }
+  .game-console.last-light .ll-btn { min-height: clamp(46px, 7cqh, 60px); padding-inline: 1.3em; }
+  .game-console.last-light .ll-btn.ll-main { font-size: calc(var(--text) * 1.25); }
+  .ll-pick, .ll-market { max-width: 72rem; gap: 2cqh; }
+  .ll-cards { grid-auto-columns: minmax(0, 18rem); gap: 1rem; }
+  .game-console.last-light .ll-card { min-height: clamp(15rem, 42cqh, 24rem); gap: 1.1cqh; padding: 1rem; }
+  .ll-market .ll-cards .ll-card { min-height: 32cqh; }
+  .ll-card .ll-icon { width: 13cqh; height: 13cqh; }
+  .ll-market .ll-card .ll-icon { width: 7cqh; height: 7cqh; }
+  .ll-start { max-width: 64rem; grid-template-columns: 19rem minmax(0, 1fr); gap: 3rem; }
+  .ll-start h2 { font-size: clamp(3rem, 13cqh, 6rem); }
+  .ll-start .ll-clock { width: 100%; }
+  .ll-start-main { gap: 2cqh; }
+  .ll-go { width: min(100%, 30rem); gap: 1.2cqh; }
   .ll-signal { max-width: 48rem; gap: 4cqh; }
   .ll-signal .ll-go { width: min(100%, 40rem); }
   .ll-radio { width: 20cqh; }
-  .ll-says { font-size: calc(var(--text) * 1.5); }
-  .ll-pause { max-width: 44rem; gap: 3cqh; }
-  .ll-pause .ll-go { width: min(100%, 30rem); }
-  .ll-settings { width: min(100%, 40rem); gap: 0.8rem; }
-  .ll-over { max-width: 60rem; gap: 2cqh; }
-  .ll-over .ll-mini { height: 20cqh; }
-  .ll-pick { max-width: 72rem; gap: 2.5cqh; }
-  .ll-offers { gap: 1rem; }
-  .game-console.last-light .ll-offer { min-height: 34cqh; justify-content: center; gap: 1cqh; font-size: var(--text); }
-  .ll-offer b { font-size: 1.35em; }
-  .ll-offer .ll-icon { width: 13cqh; height: 13cqh; }
-  .ll-detail { grid-template-columns: 1fr 1fr; gap: 2rem; }
-  .ll-map { height: 86cqh; max-height: none; grid-template: "head head" auto "chart side" minmax(0, 1fr) / minmax(0, 1fr) minmax(16rem, 23rem); gap: 1rem; }
-  .game-console.last-light .ll-stop { width: min(100%, 15rem); max-height: 4.6rem; gap: 0.6rem; font-size: var(--text); }
+  .ll-signal .ll-says { font-size: calc(var(--text) * 1.5); }
+  .ll-pause { max-width: 46rem; gap: 2cqh; }
+  .ll-settings { width: min(100%, 40rem); gap: 0.6rem; }
+  .ll-over { max-width: 52rem; gap: 1.6cqh; }
+  .ll-sky { gap: 2cqh; }
+  .ll-map { width: min(100%, 72rem); height: 88cqh; max-height: none; grid-template: "head head" auto "chart side" minmax(0, 1fr) / minmax(0, 1fr) minmax(16rem, 23rem); gap: 1rem; }
+  .game-console.last-light .ll-stop { width: min(100%, 15rem); max-height: 4.6rem; gap: 0.25rem; font-size: var(--text); }
   .ll-mark { width: 1.6rem; height: 1.6rem; }
-  .ll-map aside .ll-mini { height: 18cqh; }
-  .ll-yard { --cell: clamp(60px, 12.3cqh, 104px); grid-template-columns: calc(var(--cell) * 5) minmax(13rem, 16rem) minmax(15rem, 22rem); column-gap: 1.5rem; row-gap: 0.75rem; }
-  .ll-yard { grid-template-areas: "head head head" "shelf shelf shelf" "board stats hold" "board stats card" "board stats foot"; grid-template-rows: auto auto auto 1fr auto; padding-block: 0.5rem; }
-  .ll-yard.ll-forge { --cell: clamp(52px, 10cqh, 84px); }
-  .ll-yard footer { flex-wrap: wrap; align-self: end; }
-  .ll-yard footer p { flex-basis: 100%; }
-  .ll-yard .ll-stat { padding-block: 0.25rem; }
-  .ll-board .ll-block { font-size: max(1rem, calc(var(--cell) * 0.19)); gap: 0.15rem; }
-  .ll-board .ll-block .ll-icon { width: calc(var(--cell) * 0.42); height: calc(var(--cell) * 0.42); }
-  .ll-block b { font-size: 1em; }
-  .game-console.last-light .ll-slot { min-height: var(--cell); }
-  .game-console.last-light .ll-shelf > .ll-slot { width: calc(var(--cell) * 1.15); min-height: calc(var(--cell) * 0.95); }
-  .ll-slot .ll-icon { width: 2.2rem; height: 2.2rem; }
-  .ll-card { gap: 0.5rem; font-size: var(--text); }
-  .ll-yard footer { background: transparent; }
+  .ll-map aside .ll-held { display: flex; width: 100%; }
+  .ll-map aside .ll-tiles { justify-content: flex-start; }
+  .ll-give { font-size: 1rem; }
+  .ll-give svg { width: 1.05rem; height: 1.05rem; }
+  .ll-what { gap: 0.6rem; }
 }
 
 /* ---- The flight's instruments --------------------------------------------- */
-.ll-hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; text-shadow: 0 0 3px var(--void), 0 1px 2px var(--void); }
-.ll-tl, .ll-tr { position: absolute; top: 0.4rem; display: flex; gap: 0.25rem; font-size: 0.875rem; }
-.ll-tl { left: 0.5rem; flex-direction: column; }
-.ll-tr { right: 0.4rem; align-items: flex-start; gap: 0.5rem; text-align: right; }
-.ll-tr div { display: flex; flex-direction: column; }
-.ll-lights { display: flex; gap: 2px; }
-.ll-lights svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: var(--iron); stroke-width: 2; }
+.ll-hud { transition: opacity 1s; position: absolute; inset: 0; z-index: 2; pointer-events: none; text-shadow: 0 0 3px var(--void), 0 1px 2px var(--void); }
+.ll-tl, .ll-tr { position: absolute; top: 0.5rem; display: flex; gap: 0.5rem; font-size: 0.875rem; }
+.ll-tl { left: 0.5rem; }
+.ll-tr { right: 0.5rem; align-items: flex-start; text-align: right; }
+.ll-tr > div { display: flex; flex-direction: column; align-items: flex-end; }
+.ll-tr .ll-purse { font-size: 1.15em; }
+.ll-lights { display: flex; max-width: 30cqw; flex-wrap: wrap; gap: 2px; }
+.ll-lights svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: #6B6386; stroke-width: 2; }
 .ll-lights svg.ll-lit { fill: var(--ember); stroke: var(--bone); stroke-width: 1; }
-.ll-fuel { width: min(9rem, 26cqw); height: 0.6rem; border: 2px solid var(--brass); background: var(--ink); }
-.ll-fuel i { display: block; height: 100%; background: var(--cyan); }
-.ll-fuel.ll-low i { background: var(--magenta); }
+.ll-lights svg.ll-shield { fill: var(--cyan); stroke: var(--bone); stroke-width: 1; }
 .game-console.last-light .ll-hud .ll-pause { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 2px solid var(--brass); border-radius: 0; background: rgba(18, 10, 36, 0.85); color: var(--bone); pointer-events: auto; cursor: pointer; max-width: none; margin: 0; }
-.ll-pause svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
-.ll-minimap { position: absolute; top: 0.4rem; left: 50%; width: min(13.75rem, 34cqw); height: auto; translate: -50% 0; border: 1px solid var(--brass); background: rgba(7, 4, 15, 0.8); }
-.ll-lines { position: absolute; top: max(4.6rem, 16%); right: 0.5rem; left: 0.5rem; text-align: center; font-size: 1rem; }
-.ll-lines p { margin: 0 0 0.2rem; }
-.ll-lines p:not(:empty) { width: fit-content; max-width: 100%; margin-inline: auto; padding: 0.15rem 0.6rem; background: rgba(7, 4, 15, 0.82); }
-.ll-teach:not(:empty) { border-bottom: 2px solid var(--ember); }
-.ll-bottom { position: absolute; right: 0; bottom: 0.5rem; left: 0; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
-.ll-speed { font-size: 1.05rem; font-weight: 800; }
-.ll-safe { color: var(--ember); }
-.ll-bad { color: #FF6FAE; }
-.ll-ability { color: var(--cyan); }
-.ll-spent { color: #CDBFDF; }
+.ll-hud .ll-pause svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
+.ll-chain { color: var(--acid); font-weight: 800; font-variant-numeric: tabular-nums; }
+.ll-chain div { width: 5rem; height: 4px; background: var(--iron); }
+.ll-chain i { display: block; height: 100%; margin-left: auto; background: var(--acid); }
+.ll-top { position: absolute; top: 0.5rem; left: 50%; display: flex; width: min(20rem, 34cqw); flex-direction: column; gap: 0.35rem; translate: -50% 0; }
+.ll-minimap { display: block; width: 100%; height: auto; border: 1px solid var(--brass); background: rgba(7, 4, 15, 0.8); box-sizing: border-box; }
+.ll-task { min-width: 100%; align-self: center; box-sizing: border-box; white-space: nowrap; padding: 0.1rem 0.3rem; background: rgba(7, 4, 15, 0.75); font-size: 0.875rem; font-weight: 800; line-height: 1.15; text-align: center; }
+.ll-task div { height: 6px; margin-top: 3px; background: var(--iron); }
+.ll-task i { display: block; height: 100%; background: #FFD23F; }
+.ll-boss div { height: 12px; box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--magenta); }
+.ll-boss i { background: var(--magenta); }
+.ll-lines { position: absolute; top: max(6.4rem, 21%); right: 0.5rem; left: 0.5rem; text-align: center; font-size: 1rem; }
+.ll-lines p { margin: 0 0 0.25rem; }
+.ll-lines p:not(:empty) { width: fit-content; max-width: min(100%, 34rem); margin-inline: auto; padding: 0.2rem 0.7rem; background: rgba(7, 4, 15, 0.84); text-wrap: balance; }
+.ll-teach:not(:empty) { border-bottom: 2px solid var(--ember); font-weight: 800; }
+/* Two buttons and the one bar, along the bottom. */
+.ll-bottom { position: absolute; right: 0; bottom: 0.7rem; left: 0; display: flex; align-items: flex-end; justify-content: center; gap: 0.9rem; font-size: 0.875rem; font-weight: 800; text-align: center; }
+.ll-action { --tint: #27F5E6; display: flex; width: 6.5rem; flex-direction: column; align-items: center; gap: 0.1rem; line-height: 1.15; }
+.ll-a-skill { --tint: #F6FF3D; }
+.ll-act-pic { position: relative; display: grid; width: 3.2rem; height: 3.2rem; place-items: center; background: var(--ink); box-shadow: inset 0 0 0 2px var(--iron); color: #8F82A8; }
+.ll-act-pic .ll-icon { width: 2.2rem; height: 2.2rem; }
+/* The shade lifts from the bottom as it comes back. */
+.ll-act-pic::before, .ll-tbtn:is(.ll-t-ability, .ll-t-skill)::before { position: absolute; z-index: 0; inset: auto 0 0; height: calc(var(--back, 1) * 100%); background: var(--tint); opacity: 0.35; content: ''; }
+.ll-act-pic .ll-icon, .ll-tbtn .ll-icon { position: relative; z-index: 1; }
+.ll-ready .ll-act-pic { box-shadow: inset 0 0 0 3px var(--tint); color: var(--tint); }
+.ll-action kbd { padding: 0 0.4rem; border: 1px solid var(--bone); border-radius: 3px; background: var(--void); font: 800 0.8125rem/1.35 var(--font-sign); }
+.ll-over-bar { width: min(17rem, 30cqw); padding-bottom: 1.1rem; }
+.ll-over-bar div { height: 14px; margin-top: 0.2rem; border: 2px solid var(--brass); background: var(--ink); }
+.ll-over-bar i { display: block; height: 100%; background: var(--ember); }
+.ll-boiling { color: var(--acid); }
+.ll-boiling div { border-color: var(--acid); box-shadow: 0 0 0.8rem var(--ember); }
+.ll-boiling i { background: var(--acid); }
+@keyframes ll-look { 50% { scale: 1.14; } }
+@keyframes ll-glow { 50% { filter: drop-shadow(0 0 0.5rem var(--acid)) brightness(1.5); } }
+.ll-over-bar.ll-teachme { animation: ll-glow 0.7s ease-in-out infinite; }
+:is(.ll-action, .ll-tbtn).ll-teachme { animation: ll-look 0.7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ll-teachme { animation: none; outline: 3px solid var(--acid); } }
 
 /* ---- Thumbs ---------------------------------------------------------------- */
-.ll-touch { position: absolute; right: 0.6rem; bottom: 0.6rem; left: 0.6rem; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
+.ll-touch { position: absolute; right: 0.6rem; bottom: 2.4rem; left: 0.6rem; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
 .ll-touch > div { display: flex; align-items: center; gap: 0.6rem; }
 .ll-touch > div:last-child, .ll-touch[data-layout="classic"] > div:nth-child(2) { flex-direction: column; }
-.game-console.last-light .ll-tbtn { display: grid; width: 64px; height: 64px; place-items: center; margin: 0; padding: 0; border: 2px solid var(--brass); border-radius: 50%; background: rgba(42, 20, 80, 0.6); color: var(--bone); pointer-events: auto; touch-action: none; -webkit-touch-callout: none; }
+.game-console.last-light .ll-tbtn { position: relative; display: grid; width: 64px; height: 64px; place-items: center; margin: 0; padding: 0; border: 2px solid var(--brass); border-radius: 50%; background: rgba(42, 20, 80, 0.6); color: var(--bone); pointer-events: auto; touch-action: none; overflow: hidden; -webkit-touch-callout: none; }
 .game-console.last-light .ll-tbtn.ll-t-thrust { width: 84px; height: 84px; color: var(--ember); }
-.game-console.last-light .ll-tbtn:is(.ll-t-ability, .ll-t-skill) { width: 56px; height: 56px; color: var(--cyan); }
-.game-console.last-light .ll-tbtn.ll-t-skill { color: #F6FF3D; }
+.game-console.last-light .ll-tbtn:is(.ll-t-ability, .ll-t-skill) { --tint: #27F5E6; width: 62px; height: 62px; border-color: var(--iron); background: rgba(18, 10, 36, 0.8); color: #8F82A8; }
+.game-console.last-light .ll-tbtn.ll-t-skill { --tint: #F6FF3D; }
+.game-console.last-light .ll-tbtn.ll-ready { border-color: var(--tint); color: var(--tint); }
 .ll-pair { display: flex; gap: 0.6rem; }
 .game-console.last-light .ll-tbtn.ll-down { background: var(--violet); }
 .ll-tbtn svg { width: 55%; height: 55%; fill: currentColor; }
 .ll-t-left svg, .ll-t-right svg { fill: none; stroke: currentColor; stroke-width: 3; }
-.ll-hud.ll-wide .ll-tl { left: 0.9rem; gap: 0.45rem; font-size: 1.1rem; }
-.ll-wide .ll-lights svg { width: 1.8rem; height: 1.8rem; }
-.ll-wide .ll-fuel { width: clamp(220px, 22cqw, 300px); height: 1rem; }
-.ll-wide .ll-speed { margin-top: 0.35rem; font-size: 1.6rem; }
-.ll-wide .ll-ability { font-size: 1.1rem; }
-.ll-wide .ll-minimap { width: min(18rem, 26cqw); }
-.ll-wide .ll-tr { font-size: 1.1rem; }
-.ll-wide .ll-lines { top: 20%; font-size: 1.25rem; }
-@container ll-stage (max-width: 560px) {
-  .ll-touching .ll-bottom { right: 9rem; bottom: 6.6rem; }
-}
+.ll-touching .ll-action { display: none; }
+.ll-touching .ll-bottom { bottom: 0.45rem; }
+.ll-touching .ll-over-bar { display: flex; width: calc(100% - 1.4rem); align-items: center; gap: 0.5rem; padding: 0; white-space: nowrap; }
+.ll-touching .ll-over-bar div { flex: 1; margin: 0; }
 
-/* Reward doors */
-.ll-give { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0 0.4rem; border-radius: 1rem; background: var(--void); color: var(--give); font: 800 0.8125rem/1.25 var(--font-sign); white-space: nowrap; }
-.ll-give svg { width: 0.85rem; height: 0.85rem; flex: none; fill: currentColor; }
-.ll-give-guns { --give: #FF8FC0; } .ll-give-engine { --give: #FFB066; } .ll-give-hull { --give: #8FD0FF; } .ll-give-odd { --give: #8CF0B0; }
-.game-console.last-light .ll-stop { flex-direction: column; gap: 0.15rem; border-radius: 1.1rem; }
-.ll-what { display: flex; align-items: center; justify-content: center; gap: 0.35rem; }
-@container ll-screen (min-width: 700px) and (min-height: 500px) {
-  .ll-give { font-size: 1rem; }
-  .ll-give svg { width: 1.05rem; height: 1.05rem; }
-  .game-console.last-light .ll-stop { gap: 0.25rem; }
-  .ll-what { gap: 0.6rem; }
+@container ll-stage (min-width: 700px) and (min-height: 480px) {
+  .ll-tl, .ll-tr { top: 0.8rem; font-size: 1.1rem; }
+  .ll-tl { left: 0.9rem; } .ll-tr { right: 0.9rem; }
+  .ll-lights svg { width: 1.9rem; height: 1.9rem; }
+  .ll-task { font-size: 1.1rem; }
+  .ll-lines { font-size: 1.25rem; }
+  .ll-bottom { font-size: 1rem; }
+  .ll-act-pic { width: 4rem; height: 4rem; }
+  .ll-act-pic .ll-icon { width: 2.8rem; height: 2.8rem; }
+  .ll-action { width: 8rem; }
+  .ll-chain { font-size: 1.4rem; }
 }
-
-/* The fight */
-.ll-boiler { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
-.ll-tl .ll-heat { box-sizing: border-box; width: min(4rem, 13cqw); height: 0.6rem; border: 2px solid var(--brass); background: var(--ink); }
-.ll-heat i { display: block; height: 100%; background: var(--ember); }
-.ll-boiling { color: var(--acid); font-weight: 800; }
-.ll-tl .ll-boiling .ll-heat { border-color: var(--acid); box-shadow: 0 0 0.5rem var(--ember); }
-.ll-boiling .ll-heat i { background: var(--acid); }
-.ll-chain { margin-top: 0.15rem; color: var(--acid); font-weight: 800; font-variant-numeric: tabular-nums; }
-.ll-chain div { height: 3px; background: var(--iron); }
-.ll-chain i { display: block; height: 100%; margin-left: auto; background: var(--acid); }
-.ll-wide .ll-tl .ll-heat { width: clamp(110px, 11cqw, 150px); height: 0.8rem; }
-.ll-wide .ll-chain { font-size: 1.5rem; }
-/* Narrow squares: the longer part names (Pepper, Boiler, Rockets) still fit inside them. */
-@container ll-screen (max-width: 500px) {
-  .ll-yard .ll-board .ll-block, .game-console.last-light .ll-yard .ll-slot { font-size: 0.6875rem; }
-}
-@container ll-screen (max-height: 420px) and (max-width: 899px) {
-  .ll-yard .ll-board .ll-block { font-size: 0.6875rem; }
-}
-/* A Forge on a phone on its side: the shelf goes beside the frame, or it hides the bottom row. */
-@container ll-screen (min-width: 700px) and (max-height: 420px) {
-  .ll-yard.ll-forge { --cell: 44px; grid-template-columns: 220px minmax(7.5rem, 10rem) minmax(9.5rem, 14rem); grid-template-areas: "board head head" "board shelf shelf" "board stats hold" "board stats card" "board foot foot"; grid-template-rows: auto auto auto 1fr auto; gap: 0.2rem 0.5rem; }
-}
+@container ll-stage (max-height: 420px) { .ll-top { width: min(14rem, 30cqw); } .ll-lines { top: 5.6rem; } }

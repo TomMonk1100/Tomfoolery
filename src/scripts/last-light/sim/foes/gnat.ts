@@ -1,10 +1,11 @@
-// Gnat: worth little alone, never alone. A cloud of them rushes the ship; each that gets there steals fuel and is gone.
+// Gnat: worth little alone, never alone. A cloud of them rushes the ship; each that gets there bites a piece out of your overdrive bar. With nothing left to bite, it bites you.
 import { groundAt } from '../ground';
 import { CEILING } from '../physics';
 import type { Flight, Foe } from '../types';
+import { hurtShip } from '../damage';
 import { airSite, die, type FoeDef, make, onStartPad, touches } from './common';
 
-const PACE = 105, STEER = 2.6, APART = 22, BITE = 7;
+const PACE = 105, STEER = 2.6, APART = 22, BITE = 0.09;
 
 function step(f: Flight, foe: Foe, dt: number): void {
   const { ship } = f;
@@ -25,8 +26,8 @@ function step(f: Flight, foe: Foe, dt: number): void {
   foe.y = Math.max(CEILING - 20, Math.min(groundAt(f.ground, foe.x) - 8, foe.y + foe.vy * dt));
   if (!touches(f, foe.x, foe.y, 2) || ship.flicker > 0) return;
   if (ship.safe <= 0 && ship.landed === null) {
-    ship.fuel = Math.max(0, ship.fuel - BITE);
-    f.events.push({ type: 'bite', x: foe.x, y: foe.y });
+    if (f.boil > 0 || f.heat > 0) { f.heat = Math.max(0, f.heat - BITE); f.events.push({ type: 'bite', x: foe.x, y: foe.y }); }
+    else hurtShip(f, foe.x, foe.y, 'Eaten by gnats');
   }
   die(f, foe, false);
 }

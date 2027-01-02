@@ -3,7 +3,7 @@ import { stream } from './rng';
 import type { FlightGear, FlightSpec, Pad, Point, ShipStats } from './types';
 
 export const WORLD_H = 800;
-const EDGE = 230, HOP = 500, CAMP_FUEL = 60;
+const EDGE = 230, HOP = 500;
 const CREW = ['theo', 'pip', 'juno', 'moss', 'wren', 'okra', 'dusty', 'vesper', 'tansy', 'biscuit'];
 type Shape = 'flat' | 'hills' | 'rough' | 'canyon';
 
@@ -12,7 +12,7 @@ const ACTS: { gravity: [number, number]; wind: [number, number]; gust: number; s
   { gravity: [85, 110], wind: [8, 20], gust: 0.7, shapes: ['hills', 'rough'], moves: 0.3, speed: 25 },
   { gravity: [112, 130], wind: [10, 26], gust: 1, shapes: ['rough', 'canyon'], moves: 0.5, speed: 40 },
 ];
-const MODS = { cadet: { grav: 0.85, wind: 0.7, pad: 1.25 }, pilot: { grav: 1, wind: 1, pad: 1 }, ace: { grav: 1.1, wind: 1.25, pad: 0.85 } };
+const MODS = { cadet: { grav: 0.85, wind: 0.7, pad: 1.25 }, pilot: { grav: 1, wind: 1, pad: 1 } };
 
 export function groundAt(points: Point[], x: number): number {
   const n = points.length;
@@ -28,18 +28,20 @@ export function groundAt(points: Point[], x: number): number {
 }
 
 export function makeGround(spec: FlightSpec, gear: FlightGear, stats: ShipStats) {
-  const act = ACTS[spec.act], mod = MODS[spec.difficulty], first = spec.act === 0 && spec.layer === 0;
+  const act = ACTS[spec.act], mod = MODS[spec.difficulty], arena = spec.kind === 'boss' || spec.kind === 'engine', first = arena || spec.act === 0 && spec.layer === 0;
   const rand = stream(spec.seed, 'terrain'), air = stream(spec.seed, 'wind'), crew = stream(spec.seed, 'crew');
   const plan = stream(spec.seed, 'plan');
   const more = plan() < 0.5, shape: Shape = first ? 'flat' : act.shapes[Math.floor(plan() * act.shapes.length)];
   const usual = spec.act === 0 ? (spec.layer === 0 ? 1 : 2) : spec.act === 1 ? 2 : more ? 3 : 2;
-  const camps = (first || spec.kind === 'salvage' ? 1 : usual) + (gear.extraCamp ? 1 : 0);
+  // A rescue has more camps than the rest. A boss has none, and more sky.
+  const camps = arena ? 0 : (first || spec.kind !== 'rescue' ? 1 : usual) + (gear.extraCamp ? 1 : 0) + Number(spec.kind === 'hunt' || spec.kind === 'vigil');
+  const hop = spec.kind === 'engine' ? 1900 : arena ? 760 : HOP;
 
   const gravity = (act.gravity[0] + (act.gravity[1] - act.gravity[0]) * Math.min(1, spec.layer / 4)) * mod.grav;
-  const wind = (act.wind[0] + (act.wind[1] - act.wind[0]) * air()) * mod.wind * (air() < 0.5 ? -1 : 1);
+  const wind = arena ? 0 : (act.wind[0] + (act.wind[1] - act.wind[0]) * air()) * mod.wind * (air() < 0.5 ? -1 : 1);
   const gust = wind * act.gust;
 
-  const width = EDGE * 2 + HOP * (camps + 1), count = camps + 2;
+  const width = EDGE * 2 + hop * (camps + 1), count = camps + 2;
   const least = stats.halfWidth + 14;
   const gateHalf = Math.max(least, (68 - spec.act * 8 - spec.layer * 2) * mod.pad);
   const campHalf = Math.max(least, gateHalf * 0.88);
@@ -48,7 +50,7 @@ export function makeGround(spec: FlightSpec, gear: FlightGear, stats: ShipStats)
   // something that has to be flown over.
   const relief = first ? 0 : shape === 'flat' ? 0.05 : 0.11;
   const sites = Array.from({ length: count }, (_, i) => ({
-    x: EDGE + HOP * i + (i > 0 && i < count - 1 ? (rand() - 0.5) * HOP * 0.16 : 0),
+    x: EDGE + hop * i + (i > 0 && i < count - 1 ? (rand() - 0.5) * hop * 0.16 : 0),
     y: WORLD_H * (0.72 + (rand() - 0.5) * relief),
   }));
   const peaks = sites.slice(1).map(() => {
@@ -57,7 +59,7 @@ export function makeGround(spec: FlightSpec, gear: FlightGear, stats: ShipStats)
   });
 
   // A moving Gate: the ground is flat across its whole travel.
-  const moving = rand() < act.moves, side = rand() > 0.5 ? 1 : -1;
+  const moving = !arena && rand() < act.moves, side = rand() > 0.5 ? 1 : -1;
   const range = moving ? Math.max(0, Math.min(90, EDGE - gateHalf - 30)) : 0;
   const startHalf = Math.max(50, least);
 
@@ -96,15 +98,16 @@ export function makeGround(spec: FlightSpec, gear: FlightGear, stats: ShipStats)
   });
   ground.sort((a, b) => a.x - b.x);
 
-  const pool = (spec.act === 2 ? [...CREW, 'cinder'] : CREW).filter((c) => c !== gear.coPilot);
+  let pool = (spec.act === 2 ? [...CREW, 'cinder'] : CREW).filter((c) => c !== gear.coPilot && !gear.friends.includes(c));
+  if (pool.length < camps) pool = CREW.filter((c) => c !== gear.coPilot);
   const draw = () => pool.splice(Math.floor(crew() * pool.length), 1)[0];
   const pads: Pad[] = sites.map((s, i) => {
-    if (i === 0) return { x: s.x, y: s.y, half: startHalf, kind: 'start', scrap: 0, fuel: 0, done: true, paid: true };
+    if (i === 0) return { x: s.x, y: s.y, half: startHalf, kind: 'start', scrap: 0, done: true, paid: true };
     if (i === count - 1) {
-      const gate: Pad = { x: s.x, y: s.y, half: gateHalf, kind: 'gate', scrap: 0, fuel: 0, done: false };
+      const gate: Pad = { x: s.x, y: s.y, half: gateHalf, kind: spec.kind === 'engine' ? 'engine' : 'gate', scrap: 0, done: false };
       return range ? { ...gate, range, vx: side * act.speed, baseX: s.x } : gate;
     }
-    return { x: s.x, y: s.y, half: campHalf, kind: 'camp', crew: first && i === 1 ? 'theo' : draw(), scrap: 10 + Math.floor(crew() * 11), fuel: CAMP_FUEL, done: false };
+    return { x: s.x, y: s.y, half: campHalf, kind: 'camp', crew: first && i === 1 && pool.includes('theo') ? pool.splice(pool.indexOf('theo'), 1)[0] : draw(), scrap: 10 + Math.floor(crew() * 11), done: false };
   });
 
   return { width, ground, pads, gravity, wind, gust };

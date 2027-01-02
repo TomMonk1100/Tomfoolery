@@ -1,91 +1,99 @@
-// A pilot with no eyes for danger: the old game's autopilot, flying camps then the Gate.
-import { accel } from './build';
-import { nozzles } from './flame';
+// A pilot for the tests: flies camps, then whatever the stop asks, then the Gate. `careful` also keeps away from what hurts, and uses the buttons.
 import { groundAt } from './ground';
 import { CEILING } from './physics';
-import type { Flight, Input, Pad } from './types';
+import type { Flight, Foe, Input, Pad } from './types';
 
-// Fly low and brake late: every second in the air costs fuel.
-const CLEARANCE = 35;
+const CLEARANCE = 40, HOVER = 40;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const spot: Pad = { x: 0, y: 0, half: 0, kind: 'camp', scrap: 0, done: false };
+const at = (f: Flight, x: number, y: number): Pad => { spot.x = clamp(x, 30, f.width - 30); spot.y = y + f.stats.feet; return spot; };
 
-// How far above a thing the nozzle hovers, and above a foe.
-const HOVER = 32;
-const spot: Pad = { x: 0, y: 0, half: 0, kind: 'camp', scrap: 0, fuel: 0, done: false };
-
-/**
- * The next pad, or a point to hover at (`spot`): a lantern or a marked foe. Camps and
- * lanterns are taken left to right. Crates are left alone.
- */
+/** The next pad, or a point to hover at (`spot`). */
 function targetOf(f: Flight): Pad {
-  const full = f.ship.aboard.length >= f.stats.seats;
-  const camp = f.pads.find((p) => p.kind === 'camp' && !p.done && !full);
-  let x = Infinity, y = 0;
-  for (const t of f.things) if (t.kind === 'lantern' && !t.done && t.x < x) { x = t.x; y = t.y; }
-  if (f.spec.kind === 'hunt' || f.spec.kind === 'boss') for (const e of f.foes) if (e.marked && e.hp > 0 && e.x < x) { x = e.x; y = e.y; }
-  if (x === Infinity || camp && camp.x < x) return camp ?? f.pads[f.pads.length - 1];
-  spot.x = x;
-  spot.y = y - HOVER - nozzles(f)[1] + f.stats.feet; // `steer` aims the feet at the pad's height
-  return spot;
-}
-
-/** The attitude to hold and whether to burn, right now. */
-function steer(f: Flight, pad: Pad): { angle: number; thrust: boolean; wantX: number; wantY: number } {
-  const { ship, stats } = f, padV = pad.vx ?? 0;
-  const hover = pad === spot;
-  const dx = pad.x - ship.x, top = pad.y - stats.feet, far = Math.abs(dx) > (hover ? 25 : Math.min(60, pad.half * 0.8));
-  const power = accel(stats, f.gravity), spare = power - f.gravity;
-  let wantX: number, wantY: number;
-  if (far) {
-    const dir = Math.sign(dx), reach = Math.min(Math.abs(dx), 300);
-    let summit = Infinity;
-    for (let d = -20; d <= reach; d += 15) summit = Math.min(summit, groundAt(f.ground, ship.x + dir * d));
-    const cruise = Math.max(CEILING + 12, summit - CLEARANCE - stats.feet);
-    wantX = dir * Math.min(120, Math.sqrt(Math.abs(dx) * 25)); // what it can still brake from
-    wantX *= clamp(1 - (ship.y - cruise - 30) / 80, 0.04, 1); // gain height before closing on a wall
-    wantY = clamp((cruise - ship.y) * 0.8, -85, 90);
-  } else if (hover) {
-    wantX = dx * 0.9;
-    wantY = clamp((top - ship.y) * 1.5, -60, 35);
-  } else {
-    wantX = dx * 0.6 + padV;
-    wantY = clamp((top - ship.y) * 1.2, Math.min(35, stats.speedTol * 0.6), Math.max(Math.min(70, stats.speedTol * 0.8), Math.sqrt(Math.min(160, spare * 1.4) * Math.max(0, top - ship.y - 30))));
+  const { ship } = f, camp = f.pads.find((p) => p.kind === 'camp' && !p.done), gate = f.pads[f.pads.length - 1];
+  const boss = f.spec.kind === 'boss' ? f.foes.find((e) => e.marked && e.mode !== 'dead') : undefined;
+  if (boss) {
+    const lamp = f.things.filter((t) => t.kind === 'lantern' && !t.done).sort((a, b) => Math.abs(a.x - ship.x) - Math.abs(b.x - ship.x))[0];
+    if (lamp && boss.mode !== 'blind') return at(f, lamp.x, lamp.y);
+    const side = ship.x < boss.x ? -1 : 1, far = boss.kind === 'undertow' ? 190 : 165;
+    return at(f, boss.x + side * far, Math.min(boss.y - 30, groundAt(f.ground, ship.x) - 120));
   }
-  const low = top - ship.y < 45 && !far && !hover;
-  const wind = (f.wind + f.gust * Math.sin(f.time * 0.6)) * stats.windX;
-  const ax = clamp((wantX - ship.vx) * 1.4 - wind, -120, 120);
-  const ay = Math.max(f.gravity * 0.8, f.gravity + (ship.vy - wantY) * 3);
-  const limit = hover && !far ? 0.2 : low ? Math.min(0.2, stats.angleTol * 0.7) : Math.min(0.75, Math.acos(Math.min(1, (f.gravity * 1.12) / power))); // a lean it can still climb at
-  const braking = !low && (wantX - ship.vx) * Math.sign(ship.vx) < -14 && ship.vy > -25;
-  // Under a strong engine a short burst is a big kick, so wait for the error to show.
-  const slack = Math.max(0, spare - f.gravity) * 0.02;
-  return { angle: clamp(Math.atan2(ax, ay), -limit, limit), thrust: ship.vy > wantY + slack || braking, wantX, wantY };
+  let x = Infinity, y = 0;
+  if (!f.gateOpen) {
+    for (const t of f.things) {
+      if (t.done || t.kind === 'star' && !t.vy) continue;
+      const near = f.spec.kind === 'starfall' ? Math.abs(t.x - ship.x) < Math.abs(x - ship.x) : t.x < x;
+      if (near) { x = t.x; y = t.kind === 'star' ? Math.min(t.y + 30, groundAt(f.ground, t.x) - 40) : t.y - HOVER * 0.6; }
+    }
+    if (f.spec.kind === 'hunt') for (const e of f.foes) if (e.marked && e.hp > 0 && e.x < x) { x = e.x; y = Math.min(e.y, groundAt(f.ground, e.x) - 50) - 70; }
+  }
+  if (x === Infinity || (camp && camp.x < x)) return camp ?? gate;
+  return at(f, x, y);
 }
 
-const input: Input = { left: false, right: false, thrust: false, ability: false };
+/** The speed to want right now. */
+function steer(f: Flight, pad: Pad): { wantX: number; wantY: number } {
+  const { ship, stats } = f, padV = pad.vx ?? 0, hover = pad === spot;
+  const dx = pad.x - ship.x, top = pad.y - stats.feet, far = Math.abs(dx) > (hover ? 45 : Math.min(60, pad.half * 0.8));
+  if (!far) return hover ? { wantX: dx * 0.9, wantY: clamp((top - ship.y) * 1.5, -80, 60) } : { wantX: dx * 0.6 + padV, wantY: clamp((top - ship.y) * 1.2, 30, 70) };
+  const dir = Math.sign(dx), reach = Math.min(Math.abs(dx), 300);
+  let summit = Infinity;
+  for (let d = -20; d <= reach; d += 15) summit = Math.min(summit, groundAt(f.ground, ship.x + dir * d));
+  const cruise = Math.max(CEILING + 12, Math.min(hover ? top : Infinity, summit - CLEARANCE - stats.feet));
+  const wantX = dir * Math.min(130, Math.sqrt(Math.abs(dx) * 25)) * clamp(1 - (ship.y - cruise - 30) / 80, 0.04, 1);
+  return { wantX, wantY: clamp((cruise - ship.y) * 0.9, -95, 90) };
+}
 
-/** The same object every call; read it at once. */
-export function botInput(f: Flight): Input {
+const away = (f: Flight, x: number, y: number, reach: number, out: { x: number; y: number }, force: number) => {
+  const dx = f.ship.x - x, dy = f.ship.y - y, d = Math.hypot(dx, dy) || 1;
+  if (d < reach) { const k = (force * (reach - d)) / reach / d; out.x += dx * k; out.y += dy * k; }
+};
+/** Where a person with eyes would lean: off needle lines, out of the way of shots and bodies. */
+function fear(f: Flight): { x: number; y: number } {
+  const out = { x: 0, y: 0 };
+  for (const s of f.shots) away(f, s.x + s.vx * 0.3, s.y + s.vy * 0.3, 75, out, 190);
+  for (const e of f.foes) {
+    if (e.mode === 'dead' || e.kind === 'moth') continue;
+    if (e.kind === 'gnat') away(f, e.x, e.y, 60, out, 60);
+    else if (e.kind === 'undertow' || e.kind === 'coil') away(f, e.x + e.vx * 0.25, e.y + e.vy * 0.25, 105, out, 200);
+    else if (e.kind === 'lasthour') { for (const [a, l] of [[e.a!, 300], [e.b!, 205]]) hand(f, e, a, l, out); away(f, e.x, e.y, 120, out, 160); }
+    else if (e.kind === 'lamplighter') { if (e.b === 0 && (e.mode === 'tell' || e.mode === 'swing')) away(f, e.x, e.y, 230, out, 420); }
+    else away(f, e.x, e.y, 55, out, 150);
+    if (e.kind === 'needle' && e.mode === 'tell' || e.kind === 'undertow' && e.mode === 'tell') {
+      const ux = Math.cos(e.a ?? 0), uy = Math.sin(e.a ?? 0), dx = f.ship.x - e.x, dy = f.ship.y - e.y, off = dx * -uy + dy * ux;
+      if (dx * ux + dy * uy > 0 && Math.abs(off) < 50) { const k = (off < 0 ? -1 : 1) * 130; out.x += -uy * k; out.y += ux * k; }
+    }
+  }
+  return out;
+}
+function hand(f: Flight, e: Foe, a: number, long: number, out: { x: number; y: number }) {
+  const ux = Math.sin(a), uy = -Math.cos(a), along = clamp((f.ship.x - e.x) * ux + (f.ship.y - e.y) * uy, 0, long);
+  away(f, e.x + ux * along, e.y + uy * along, 80, out, 230);
+}
+
+const input: Input = { left: false, right: false, thrust: false, ability: false, skill: false };
+
+/** The same object every call; read it at once. Flies the easy styles only. */
+export function botInput(f: Flight, careful = false): Input {
   const pad = targetOf(f), { ship } = f;
-  input.left = input.right = false;
+  input.left = input.right = input.ability = input.skill = false;
   if (ship.landed !== null) {
     const here = f.pads[ship.landed];
-    const waiting = here.kind === 'camp' && (here.fuel > 0 && ship.fuel < f.stats.maxFuel || !here.done && ship.aboard.length < f.stats.seats);
-    input.thrust = !waiting && here !== pad;
+    input.thrust = !(here.kind === 'camp' && !here.done) && here !== pad;
     return input;
   }
-  if (f.style !== 'classic') {
-    const { wantX, wantY } = steer(f, pad);
-    input.left = ship.vx > wantX + 9;
-    input.right = ship.vx < wantX - 9;
-    // Right over a pad the ship comes down softly by itself.
-    const down = pad !== spot && Math.abs(pad.x - ship.x) < pad.half * 0.8 && ship.vy < 0.9 * f.stats.speedTol;
-    input.thrust = !down && ship.vy > wantY + 4;
-    return input;
+  let { wantX, wantY } = steer(f, pad);
+  const down = pad !== spot && Math.abs(pad.x - ship.x) < pad.half * 0.8 && ship.vy < 0.9 * f.stats.speedTol;
+  if (careful) {
+    const no = fear(f);
+    wantX = clamp(wantX + no.x, -140, 140); wantY = clamp(wantY + no.y, -120, 100);
+    const close = f.foes.filter((e) => e.mode !== 'dead' && Math.hypot(e.x - ship.x, e.y - ship.y) < 150);
+    input.skill = f.skillWait <= 0 && (close.length >= 3 || close.some((e) => e.marked || e.crown));
+    input.ability = f.ship.charge > 0 && !down && close.some((e) => e.kind !== 'lamplighter' && e.kind !== 'lasthour' && e.kind !== 'undertow');
   }
-  const want = steer(f, pad), err = want.angle - ship.angle;
-  input.left = err < -0.03;
-  input.right = err > 0.03;
-  input.thrust = want.thrust;
+  input.left = ship.vx > wantX + 9;
+  input.right = ship.vx < wantX - 9;
+  // Right over a pad the ship comes down softly by itself.
+  input.thrust = !down && ship.vy > wantY + 4;
   return input;
 }

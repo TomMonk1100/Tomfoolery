@@ -44,7 +44,7 @@ function step(f: Flight, foe: Foe, dt: number): void {
       const side = foe.x < ship.x ? -1 : 1, wx = ship.x + side * 140 - foe.x, wy = ship.y - 45 - (foe.id % 3) * 22 - foe.y, far = Math.hypot(wx, wy) || 1;
       const pace = Math.min(PACE * (d > 260 ? 1.8 : 1), far * 2);
       move(f, foe, (wx / far) * pace, (wy / far) * pace, dt, 3);
-      if (foe.t > 0.8 + (foe.id % 4) * 0.3 && d < RANGE && ship.landed === null && ship.safe <= 0) tell(f, foe);
+      if (foe.t > 0.8 - 0.25 * f.spec.act + (foe.id % 4) * 0.3 && d < RANGE && ship.landed === null && ship.safe <= 0) tell(f, foe);
     }
   }
 }

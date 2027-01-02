@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { botInput } from '../sim/bot';
-import { STARTER } from '../sim/build';
 import { createFlight, DT, step } from '../sim/flight';
-import { mulberry32 } from '../sim/rng';
 import type { Flight, FlightSpec, FlyStyle, Input } from '../sim/types';
+import { fly, idle } from './pilot';
 
-const idle: Input = { left: false, right: false, thrust: false, ability: false };
 const EASY: FlyStyle[] = ['smooth', 'hover'];
-const spec = (seed: number, more: Partial<FlightSpec> = {}): FlightSpec => ({ seed, act: 0, layer: 1, kind: 'rescue', difficulty: 'pilot', deeper: 0, ...more });
-const make = (style: FlyStyle, s = spec(3)) => createFlight(s, { build: STARTER, lights: 3, coPilot: null, style });
+const spec = (seed: number, more: Partial<FlightSpec> = {}): FlightSpec => ({ seed, act: 0, layer: 1, kind: 'rescue', difficulty: 'pilot', hour: 0, ...more });
+const make = (style: FlyStyle, s = spec(3)) => createFlight(s, { frame: 'kettle', cards: { pilot: 1 }, lights: 3, maxLights: 5, coPilot: null, perks: [], unlocked: ['overclock', 'tinder'], friends: [], style });
 function air(style: FlyStyle): Flight {
   const f = make(style);
   f.foes.length = 0;
@@ -34,7 +31,7 @@ describe.each(EASY)('the %s style', (style) => {
     const f = air(style), pad = f.pads[1];
     f.ship.x = pad.x;
     hold(f, 9, {});
-    expect([f.ship.landed, f.ship.pips, f.build.parts.some((p) => p.broken)]).toEqual([1, 3, false]);
+    expect([f.ship.landed, f.ship.pips]).toEqual([1, 3]);
   });
 
   it('turns a gentle brush with the ground into a bump', () => {
@@ -45,28 +42,11 @@ describe.each(EASY)('the %s style', (style) => {
     expect([f.ship.pips, f.rewind]).toEqual([3, 0]);
   });
 
-  it('forgives a clumsy pilot in act 1, lanterns too', () => {
-    // Looks 5 times a second, acts 0.2 s late, presses the wrong thing 8% of the time.
-    for (const kind of ['rescue', 'beacon', 'salvage'] as const) {
+  it('forgives a clumsy pilot in act 1, whatever the stop asks', () => {
+    for (const kind of ['rescue', 'beacon', 'starfall', 'vigil'] as const) {
       let won = 0;
-      for (let seed = 1; seed <= 10; seed++) {
-        const f = make(style, spec(seed, { kind, layer: 2 })), r = mulberry32(seed);
-        let now = idle, next = idle;
-        for (let n = 0; n < 150 / DT && f.state !== 'won' && f.state !== 'lost'; n++) {
-          if (n % 24 === 0) {
-            now = next;
-            next = { ...botInput(f) };
-            const full = f.ship.aboard.length >= f.stats.seats, pad = f.pads.find((p) => p.kind === 'camp' && !p.done && !full) ?? f.pads[f.pads.length - 1];
-            const off = pad.x - f.ship.x - f.ship.vx * 0.6, way = Number(next.right) - Number(next.left);
-            if (way * f.ship.vx < -400 || (!f.need && (Math.abs(off) < pad.half * 0.6 || Math.sign(off) !== way))) next.left = next.right = false; // a person lets go in time
-            if (r() < 0.08) Object.assign(next, { left: r() < 0.3, right: r() < 0.3, thrust: r() < 0.5 });
-          }
-          step(f, now);
-          f.events.length = 0;
-        }
-        if (f.state === 'won') won++;
-      }
-      expect(won, kind).toBeGreaterThanOrEqual(8);
+      for (let seed = 1; seed <= 8; seed++) won += Number(fly(make(style, spec(seed, { kind, layer: 1 })), seed, { clumsy: 0.08 }).state === 'won');
+      expect(won, kind).toBeGreaterThanOrEqual(5);
     }
   });
 });

@@ -1,9 +1,8 @@
-// Choir: three heads sing in turn. While one sings, nothing near it can be hurt, and only that head can burn.
-import { inFlame } from '../flame';
+// Choir: three heads sing in turn. While one sings, little gets through to anyone near it, and it can be hurt itself.
 import type { Flight, Foe } from '../types';
 import { airSite, type FoeDef, make, setMode, shipDistance, tell } from './common';
 
-const BREATH = 0.7, SONG = 2.3, HEAR = 500, HEAD = 9;
+const BREATH = 0.7, SONG = 2.3, HEAR = 500;
 export const HEAD_GAP = 19;
 
 /** `a` is which head sings, or is about to. Between songs all three mouths are shut and the ward is down. */
@@ -19,7 +18,6 @@ function step(f: Flight, foe: Foe): void {
 
 export const choir: FoeDef = {
   kind: 'choir', cost: 5, act: 1, hp: 90, r: 28, step,
-  burns: (f, foe) => foe.mode === 'sing' && inFlame(f, foe.x + (foe.a! - 1) * HEAD_GAP, foe.y, HEAD),
   spawn(f, rand) {
     const at = airSite(f, rand, 70, 180);
     return at && { ...make('choir', at.x, at.y), a: Math.floor(rand() * 3) };

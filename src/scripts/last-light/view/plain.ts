@@ -1,23 +1,17 @@
 // The flight in plain 2D shapes. Kept for good, as ?plain. Reads the flight, never writes it.
 import type { Juice } from './juice';
-import { drawPowers } from './plain-powers';
-import { CELL, cells, LIMITS } from '../sim/build';
+import { BOSS_SHAPES, drawEngine } from './bosses';
+import { drawPowers } from './powers';
+import { drawHull, HUE, silhouette } from './ship';
 import { BLADE, HUB } from '../sim/foes/clockhand';
 import { HEAD_GAP } from '../sim/foes/choir';
-import { centerOfMass } from '../sim/damage';
-import { CRATE, flameReach, flameWidth, NEARBY, nozzles } from '../sim/flame';
 import { groundAt } from '../sim/ground';
-import { PART } from '../sim/parts';
-import type { Flight, Foe, Pad, PartClass, Point, Spark, Thing } from '../sim/types';
+import { NEARBY } from '../sim/things';
+import type { Flight, Foe, Pad, Point, Spark, Thing } from '../sim/types';
 
 const C = { void: '#07040F', ink: '#120A24', dusk: '#2A1450', violet: '#5B2BA8', brass: '#C98A3A', copper: '#9A4B2C', iron: '#3A3550', bone: '#F2E3C6', ember: '#FF9A1F', cyan: '#27F5E6', magenta: '#FF2E88', acid: '#F6FF3D', gray: '#6B6678' };
 const TAU = Math.PI * 2;
 const AFTER = [C.magenta, C.violet, '#3B6BFF', C.cyan, C.cyan];
-
-const FILL: Record<PartClass, string> = {
-  engine: C.copper, tank: '#2E7F8C', boiler: C.brass, leg: C.iron, cabin: C.bone,
-  weapon: '#8A5CD0', armor: '#7B7690', utility: '#5E7A4E', active: '#3D5FB8', oddity: '#B8902F',
-};
 
 type Pen = CanvasRenderingContext2D;
 
@@ -155,9 +149,13 @@ export const foeShapes: Record<string, (p: Pen, foe: Foe, time: number) => void>
   },
 };
 
+function burning(p: Pen, foe: Foe, time: number, r: number) {
+  for (let i = 0; i < 4; i++) { const u = (time * 1.8 + i / 4 + foe.id * 0.3) % 1; p.globalAlpha = 1 - u; disc(p, Math.sin(i * 2.4 + foe.id) * r, 6 - u * 30, 4.2 * (1 - u) + 0.6, i % 2 ? C.ember : C.acid); }
+  p.globalAlpha = 1;
+}
 /** What every foe gets: the warning pulse, the burst, its health once hurt and a hunt's gold mark. */
 function drawFoe(p: Pen, foe: Foe, time: number, juice?: Juice) {
-  const shape = foeShapes[foe.kind] ?? foeShapes.any;
+  const shape = foeShapes[foe.kind] ?? foeShapes.any, boss = Object.hasOwn(BOSS_SHAPES, foe.kind) ? BOSS_SHAPES[foe.kind] : undefined;
   p.save(); p.translate(foe.x, foe.y);
   if (foe.mode === 'dead') {
     const u = Math.min(1, foe.t / 0.5);
@@ -173,6 +171,12 @@ function drawFoe(p: Pen, foe: Foe, time: number, juice?: Juice) {
     p.restore();
     return;
   }
+  if (boss) {
+    p.save(); boss(p, foe, time, !!juice?.flashed(foe.id) && foe.of !== undefined); p.restore();
+    if (foe.burn) burning(p, foe, time, 18);
+    p.restore();
+    return;
+  }
   if (foe.mode === 'tell' && foe.kind !== 'choir' && foe.kind !== 'needle') {
     const u = Math.min(1, foe.t / 0.6), beat = (foe.t * 3) % 1;
     ring(p, 0, 0, 14 + u * 10, C.magenta, 2 + u);
@@ -181,74 +185,21 @@ function drawFoe(p: Pen, foe: Foe, time: number, juice?: Juice) {
   // A fresh hit: the same shape, all in bone.
   const { ink, magenta } = C;
   if (juice?.flashed(foe.id)) C.ink = C.magenta = C.bone;
-  p.save(); shape(p, foe, time); p.restore();
+  p.save(); if (foe.crown) p.scale(1.5, 1.5); shape(p, foe, time); p.restore();
   C.ink = ink; C.magenta = magenta;
+  if (foe.burn) burning(p, foe, time, 10);
+  if (foe.slowed || foe.stun) ring(p, 0, 0, 15, foe.stun ? HUE.volt : HUE.clock, 1.6, [4, 4]);
+  if (foe.crown) { const y = -24 + Math.sin(time * 3) * 2; poly(p, GOLD, -11, y, -11, y - 11, -5, y - 5, 0, y - 13, 5, y - 5, 11, y - 11, 11, y); line(p, C.void, 1, -11, y, 11, y); }
   if (foe.max && foe.hp < foe.max && foe.kind !== 'gnat') { // a swarm of bars would be noise
     p.fillStyle = C.ink; p.fillRect(-14, 17, 28, 5);
     p.fillStyle = C.magenta; p.fillRect(-13, 18, 26 * Math.max(0, foe.hp / foe.max), 3);
   }
-  if (foe.marked) {
+  if (foe.marked && !foe.crown) {
     const y = -30 + Math.sin(time * 4 + foe.id) * 2;
     poly(p, GOLD, -8, y - 10, 8, y - 10, 0, y);
     line(p, C.void, 1.2, -8, y - 10, 8, y - 10, 0, y, -8, y - 10);
   }
   p.restore();
-}
-
-/** A simple mark per class, inside a cell of CELL units centred on (0, 0). */
-const ICON: Record<PartClass, (p: Pen) => void> = {
-  engine: (p) => poly(p, C.ink, -2, -3, 2, -3, 4, 3, -4, 3),
-  tank: (p) => { disc(p, 0, 0, 3, C.cyan); line(p, C.ink, 1, -3, 0, 3, 0); },
-  boiler: (p) => { disc(p, 0, 0, 3.4, C.ink); disc(p, 0, 0, 2, C.ember); },
-  leg: (p) => line(p, C.bone, 1.4, 0, -4, -2, 0, 1, 1, 0, 4),
-  cabin: (p) => { disc(p, 0, 0, 3.2, C.ink); disc(p, -1.2, 0, 0.8, C.cyan); disc(p, 1.2, 0, 0.8, C.cyan); },
-  weapon: (p) => poly(p, C.ink, 0, -4, 1.3, -1, 4, 0, 1.3, 1, 0, 4, -1.3, 1, -4, 0, -1.3, -1),
-  armor: (p) => { for (const [x, y] of [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5]]) disc(p, x, y, 1, C.ink); },
-  utility: (p) => { p.strokeStyle = C.ink; p.lineWidth = 1.2; p.beginPath(); p.arc(0, 0, 3, 0, TAU); p.stroke(); line(p, C.ink, 1.2, 0, 0, 2, -2); },
-  active: (p) => poly(p, C.bone, 1, -4, -3, 1, 0, 1, -1, 4, 3, -1, 0, -1),
-  oddity: (p) => poly(p, C.ink, 0, -4, 3.5, 0, 0, 4, -3.5, 0),
-};
-
-/** The ship with its centre of mass at (0, 0), upright. `ghost` draws only the silhouette, in that color. */
-function hull(p: Pen, f: Flight, com: Point, ghost?: string) {
-  const at = (col: number, row: number): [number, number] => [(col - com.x) * CELL, (com.y - row) * CELL];
-  const parts = f.build.parts;
-  if (!ghost) {
-    const boilers = parts.filter((b) => PART[b.part].class === 'boiler' && !b.broken);
-    parts.forEach((q, i) => {
-      if (!f.stats.hot[i] || !boilers.length) return;
-      const d = PART[q.part], [x, y] = at(q.col + d.w / 2, q.row + d.h / 2);
-      let bx = 0, by = 0, near = Infinity;
-      for (const b of boilers) for (const [c, r] of cells(b)) {
-        const [px, py] = at(c + 0.5, r + 0.5), dist = Math.hypot(px - x, py - y);
-        if (dist < near) { near = dist; bx = px; by = py; }
-      }
-      line(p, C.brass, 3.5, bx, by, x, by, x, y);
-    });
-  }
-  parts.forEach((q, i) => {
-    const d = PART[q.part], [x, y] = at(q.col, q.row + d.h), w = d.w * CELL, h = d.h * CELL;
-    p.fillStyle = ghost ?? (q.broken ? C.gray : q.part === 'core' ? C.ember : FILL[d.class]);
-    p.beginPath(); p.roundRect(x + 0.5, y + 0.5, w - 1, h - 1, q.part === 'core' ? 4 : 2); p.fill();
-    if (ghost) return;
-    p.strokeStyle = f.stats.hot[i] ? C.ember : C.ink; p.lineWidth = f.stats.hot[i] ? 1.6 : 1; p.stroke();
-    p.save(); p.translate(x + w / 2, y + h / 2); ICON[d.class](p); p.restore();
-    if (q.broken) { line(p, C.ink, 1.6, x + 2, y + 2, x + w - 2, y + h - 2); line(p, C.ink, 1.6, x + w - 2, y + 2, x + 2, y + h - 2); }
-  });
-}
-
-/** A small barrel on each working gun, turned to `aim` (ship space). A guess: the sim picks the real target. */
-function barrels(p: Pen, f: Flight, com: Point, aim: number | null) {
-  for (const q of f.build.parts) {
-    const d = PART[q.part];
-    if (d.class !== 'weapon' || q.broken) continue;
-    p.save();
-    p.translate((q.col + d.w / 2 - com.x) * CELL, (com.y - q.row - d.h / 2) * CELL);
-    p.rotate(aim ?? -Math.PI / 2);
-    line(p, C.ink, 5, 0, 0, 12, 0); line(p, C.brass, 2.8, 0, 0, 11, 0);
-    disc(p, 12, 0, 1.6, C.bone); disc(p, 0, 0, 3, C.ink); disc(p, 0, 0, 1.6, C.brass);
-    p.restore();
-  }
 }
 
 /** Amber motes the dead leave. They blink before they go out. */
@@ -260,55 +211,42 @@ function drawSpark(p: Pen, s: Spark, time: number) {
   p.globalAlpha = 1; disc(p, s.x, s.y, r, C.ember); disc(p, s.x, s.y, r * 0.45, C.bone);
 }
 
-/** The flame, exactly as wide and as long as what it burns. */
+/** The flame under the bell. For show. */
 function flame(p: Pen, f: Flight) {
-  const at = nozzles(f), len = flameReach(f) + Math.sin(f.time * 47) * 2, end = flameWidth(len);
-  const mouth = flameWidth(0), core = len * (f.burning ? 0.3 : 0.5), hot = f.stats.plumeX > 1 ? C.acid : C.bone;
-  for (let i = 0; i < at.length; i += 2) {
-    const x = at[i], y = at[i + 1];
-    p.globalAlpha = f.burning ? 0.25 : 0.38; poly(p, C.ember, x - mouth, y, x + mouth, y, x + end, y + len, x - end, y + len);
-    p.globalAlpha = 0.6; poly(p, C.ember, x - 5, y, x + 5, y, x, y + len * 0.85);
-    p.globalAlpha = 1; poly(p, hot, x - 3, y, x + 3, y, x, y + core);
-  }
+  const len = 34 + Math.sin(f.time * 47) * 4 + (f.boil > 0 ? 14 : 0);
+  p.globalAlpha = 0.38; poly(p, C.ember, -8, 19, 8, 19, 13, 19 + len, -13, 19 + len);
+  p.globalAlpha = 0.7; poly(p, C.ember, -6, 19, 6, 19, 0, 19 + len * 0.95);
+  p.globalAlpha = 1; poly(p, f.boil > 0 ? C.acid : C.bone, -3.5, 19, 3.5, 19, 0, 19 + len * 0.55);
 }
 
+const star = (p: Pen, x: number, y: number, r: number, fill: string) => poly(p, fill, x, y - r, x + r * 0.25, y - r * 0.25, x + r, y, x + r * 0.25, y + r * 0.25, x, y + r, x - r * 0.25, y + r * 0.25, x - r, y, x - r * 0.25, y - r * 0.25);
 function drawThing(p: Pen, f: Flight, t: Thing) {
-  const heat = Math.min(1, t.heat);
+  const heat = Math.min(1, t.heat), beat = Math.sin(f.time * 4 + t.id);
+  if (t.kind === 'star') {
+    if (t.done) return;
+    if (t.vy) { p.globalAlpha = 0.5; poly(p, C.acid, t.x - 4, t.y, t.x + 4, t.y, t.x, t.y - 46); }
+    p.globalAlpha = 0.16; disc(p, t.x, t.y, 22 + beat * 3, C.acid); p.globalAlpha = 1;
+    if (!(t.life !== undefined && t.life < 1.5 && Math.floor(t.life * 6) % 2)) { star(p, t.x, t.y, 13 + beat, C.acid); star(p, t.x, t.y, 6, C.bone); }
+    return;
+  }
+  const r = NEARBY[t.kind];
   if (!t.done) {
     // Come this close and it does the rest. The ring fills as it works.
-    const r = NEARBY[t.kind], color = t.kind === 'crate' ? C.cyan : C.ember;
-    p.globalAlpha = 0.07; disc(p, t.x, t.y, r, color);
-    p.globalAlpha = 0.7; ring(p, t.x, t.y, r, color, 1.5, [7, 9]); p.globalAlpha = 1;
-    if (heat > 0) { p.strokeStyle = C.bone; p.lineWidth = 4; p.beginPath(); p.arc(t.x, t.y, r, -Math.PI / 2, -Math.PI / 2 + heat * TAU); p.stroke(); }
+    p.globalAlpha = 0.08; disc(p, t.x, t.y, r, C.ember);
+    p.globalAlpha = 0.75; ring(p, t.x, t.y, r, C.ember, 1.8, [7, 9]); p.globalAlpha = 1;
+    if (heat > 0) { p.strokeStyle = C.bone; p.lineWidth = 5; p.beginPath(); p.arc(t.x, t.y, r, -Math.PI / 2, -Math.PI / 2 + heat * TAU); p.stroke(); }
   }
-  if (t.kind === 'crate') {
-    if (t.done) return;
-    p.fillStyle = C.iron; p.fillRect(t.x - CRATE, t.y - CRATE, CRATE * 2, CRATE * 2);
-    // The ice slides off as it thaws.
-    const ice = CRATE * 2 * (1 - heat * 0.85);
-    p.globalAlpha = 0.6; p.fillStyle = C.cyan; p.fillRect(t.x - CRATE - 1, t.y + CRATE - ice, CRATE * 2 + 2, ice); p.globalAlpha = 1;
-    p.strokeStyle = C.cyan; p.lineWidth = 2; p.strokeRect(t.x - CRATE, t.y - CRATE, CRATE * 2, CRATE * 2);
-    line(p, C.bone, 1, t.x - 6, t.y + 1, t.x - 1, t.y - 6);
-    line(p, C.bone, 1, t.x + 1, t.y + 5, t.x + 5, t.y - 1);
-  } else {
-    line(p, C.iron, 3, t.x, t.y, t.x, groundAt(f.ground, t.x));
-    if (t.done) {
-      p.globalAlpha = 0.18; disc(p, t.x, t.y, 26 + Math.sin(f.time * 3 + t.id), C.ember);
-      p.globalAlpha = 0.35; disc(p, t.x, t.y, 15, C.ember); p.globalAlpha = 1;
-    }
-    disc(p, t.x, t.y, 8, t.done ? C.ember : C.ink);
-    if (t.done) disc(p, t.x, t.y, 3.5, C.bone);
-    else if (heat > 0) disc(p, t.x, t.y, 7 * heat, C.copper);
-    p.strokeStyle = C.brass; p.lineWidth = 2; p.beginPath(); p.arc(t.x, t.y, 8, 0, TAU); p.stroke();
-    line(p, C.brass, 2.5, t.x - 5, t.y - 9, t.x + 5, t.y - 9);
+  if (t.kind === 'vigil') {
+    const size = 16 + heat * 26 + beat * (t.done ? 3 : 1.5);
+    p.globalAlpha = 0.14 + heat * 0.15; disc(p, t.x, t.y, size * 2.2, C.ember); p.globalAlpha = 1;
+    star(p, t.x, t.y, size * 1.25, heat > 0.5 ? C.ember : C.copper); disc(p, t.x, t.y, size * 0.5, t.done ? C.acid : C.ember);
+    return;
   }
-}
-
-/** How far along a crate or lantern is. Drawn over the ship, whose flame would otherwise cover it. */
-function heatBar(p: Pen, t: Thing) {
-  if (t.done || t.heat <= 0) return;
-  p.fillStyle = C.ink; p.fillRect(t.x - 13, t.y - 20, 26, 6);
-  p.fillStyle = C.bone; p.fillRect(t.x - 12, t.y - 19, 24 * Math.min(1, t.heat), 4);
+  line(p, C.iron, 3, t.x, t.y, t.x, groundAt(f.ground, t.x));
+  if (t.done) { p.globalAlpha = 0.18; disc(p, t.x, t.y, 30 + beat * 2, C.ember); p.globalAlpha = 0.35; disc(p, t.x, t.y, 17, C.ember); p.globalAlpha = 1; }
+  disc(p, t.x, t.y, 9, t.done ? C.ember : C.ink);
+  if (t.done) disc(p, t.x, t.y, 4, C.bone); else if (heat > 0) disc(p, t.x, t.y, 8 * heat, C.copper);
+  ring(p, t.x, t.y, 9, C.brass, 2); line(p, C.brass, 2.5, t.x - 6, t.y - 10, t.x + 6, t.y - 10);
 }
 
 /** A wall of ink with eyes in it, everything left of `f.darkX`. Fog never hides the ground. */
@@ -329,18 +267,16 @@ function drawDark(p: Pen, f: Flight, left: number, top: number, high: number, k:
   }
 }
 
-function drawShip(p: Pen, f: Flight, com: Point, x: number, y: number, angle: number) {
+function drawShip(p: Pen, f: Flight, x: number, y: number, angle: number) {
   let aim: Foe | null = null, near = GUN_SIGHT;
-  for (const q of f.foes) {
-    const d = Math.hypot(q.x - x, q.y - y);
-    if (q.mode !== 'dead' && d < near) { near = d; aim = q; }
-  }
+  for (const q of f.foes) { const d = Math.hypot(q.x - x, q.y - y); if (q.mode !== 'dead' && d < near) { near = d; aim = q; } }
   p.save(); p.translate(x, y); p.rotate(angle);
-  const s = f.ship;
-  if (s.thrusting && f.rewind <= 0) flame(p, f);
-  hull(p, f, com);
-  barrels(p, f, com, aim ? Math.atan2(aim.y - y, aim.x - x) - angle : null);
+  if (f.ship.thrusting && f.rewind <= 0) flame(p, f);
+  drawHull(p, f, aim ? Math.atan2(aim.y - y, aim.x - x) - angle : null);
   p.restore();
+  // Shields, one ring each.
+  for (let i = 0; i < f.ship.armor; i++) { p.globalAlpha = 0.75; ring(p, x, y, 29 + i * 4, C.cyan, 1.8); }
+  p.globalAlpha = 1;
 }
 
 function person(p: Pen, x: number, y: number, suit: string) {
@@ -350,8 +286,8 @@ function person(p: Pen, x: number, y: number, suit: string) {
 }
 
 function drawPad(p: Pen, f: Flight, pad: Pad, i: number) {
-  const { x, y, half, kind } = pad, gate = kind === 'gate' || kind === 'boss';
-  const color = gate || kind === 'start' ? C.ember : C.cyan;
+  const { x, y, half, kind } = pad, gate = kind === 'gate';
+  const color = kind !== 'camp' ? C.ember : C.cyan;
   p.fillStyle = C.iron; p.fillRect(x - half, y, half * 2, 5);
   p.fillStyle = color; p.fillRect(x - half, y - 1, half * 2, 2.5);
   disc(p, x - half, y, 2.5, color); disc(p, x + half, y, 2.5, color);
@@ -369,15 +305,15 @@ function drawPad(p: Pen, f: Flight, pad: Pad, i: number) {
     person(p, px, y, C.violet);
     if (!walk) line(p, C.bone, 1.5, px + 3, y - 6, px + 8, y - 11 - wave);
   }
-  if (kind === 'camp' && pad.fuel > 0) { p.fillStyle = C.cyan; p.fillRect(x - half + 6, y - 2 - pad.fuel / 5, 5, pad.fuel / 5); }
+  if (f.cards.lamps && pad.lamp !== undefined) { line(p, C.brass, 3, x, y, x, y - 24); disc(p, x, y - 28, 6, HUE.home); p.globalAlpha = 0.2; disc(p, x, y - 28, 15, HUE.home); p.globalAlpha = 1; }
 }
 
-const GUN_SIGHT = 220, CROWD = 4, CROWD_REACH = 350;
+const GUN_SIGHT = 260, CROWD = 4, CROWD_REACH = 350;
 interface Cam { x: number; y: number; h: number; t: number; z: number }
 const cams = new WeakMap<Flight, Cam>();
 
 function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
-  const s = f.ship, base = w >= h ? 460 : 560;
+  const s = f.ship, boss = f.spec.kind === 'boss', base = boss ? 560 : f.spec.kind === 'engine' ? 620 : w >= h ? 470 : 570;
   const toPad = Math.min(...f.pads.map((p) => Math.hypot(p.x - x, p.y - y)));
   const fast = Math.min(1, Math.hypot(s.vx, s.vy) / 220);
   const near = Math.max(0, Math.min(1, (260 - toPad) / 110));
@@ -387,17 +323,21 @@ function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
   for (const q of f.foes) if (q.mode !== 'dead' && Math.hypot(q.x - x, q.y - y) < CROWD_REACH) crowd++;
   const step = cam ? Math.max(0, f.time - cam.t) : 0, want = crowd >= CROWD ? 1.22 : 1;
   const z = cam ? cam.z + (want - cam.z) * (1 - Math.exp(-step * 2)) : 1;
-  let viewH = base * ((1 + 0.3 * fast) * (1 - near) + 0.8 * near) * z;
+  let viewH = boss ? base : base * ((1 + 0.3 * fast) * (1 - near) + 0.85 * near) * z;
   // The lowest ground in sight stays on screen.
   const reach = (viewH * w) / h / 2 + 40;
   let floor = groundAt(f.ground, x);
   for (const g of f.ground) if (g.x > x - reach && g.x < x + reach) floor = Math.max(floor, g.y);
   const clear = Math.max(80, viewH * 0.24); // the readouts are at the top
-  viewH = Math.max(viewH, floor - y + clear + 50);
+  const under = viewH * (w < h ? 0.22 : 0.13); // and the bar and the buttons at the bottom
+  viewH = Math.max(viewH, floor - y + clear + under + 10);
   const viewW = (viewH * w) / h;
-  const cx = viewW >= f.width ? f.width / 2 : Math.max(viewW / 2, Math.min(f.width - viewW / 2, x + s.vx * 0.35));
+  // In a boss fight, look between the two of you as far as the screen allows.
+  const foe = boss ? f.foes.find((q) => q.marked && q.mode !== 'dead') : undefined;
+  const lead = foe ? Math.max(-viewW * 0.3, Math.min(viewW * 0.3, (foe.x - x) * 0.5)) : s.vx * 0.35;
+  const cx = viewW >= f.width ? f.width / 2 : Math.max(viewW / 2, Math.min(f.width - viewW / 2, x + lead));
   let cy = y + s.vy * 0.35 - viewH * 0.07; // more sky than ground: that is where the Hush come from
-  cy = Math.max(cy, floor + 40 - viewH / 2);
+  cy = Math.max(cy, floor + under - viewH / 2);
   cy = Math.min(cy, y - clear + viewH / 2);
   if (!cam) cams.set(f, (cam = { x: cx, y: cy, h: viewH, t: f.time, z }));
   cam.z = z;
@@ -414,7 +354,7 @@ function rewound(f: Flight): Point {
 }
 
 export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: number; y: number; angle: number }, alpha: number, w: number, h: number, juice?: Juice): void {
-  const s = f.ship, com = centerOfMass(f);
+  const s = f.ship;
   let x = prev.x + (s.x - prev.x) * alpha, y = prev.y + (s.y - prev.y) * alpha, angle = prev.angle + (s.angle - prev.angle) * alpha;
   if (f.rewind > 0) { const at = rewound(f); x = at.x; y = at.y; angle = 0; }
   const cam = camera(f, x, y, w, h), k = h / cam.h;
@@ -444,15 +384,15 @@ export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: num
   p.lineTo(f.width + 400, f.ground[f.ground.length - 1].y);
   p.strokeStyle = C.cyan; p.lineWidth = Math.max(2.5, 2 / k); p.lineJoin = 'round'; p.stroke();
 
-  f.pads.forEach((pad, i) => drawPad(p, f, pad, i));
+  f.pads.forEach((pad, i) => { if (pad.kind === 'engine') drawEngine(p, f, pad, juice?.wonFor() ?? 0); drawPad(p, f, pad, i); });
 
   for (const t of f.things) drawThing(p, f, t);
 
   for (const foe of f.foes) if (foe.mode !== 'cling') drawFoe(p, foe, f.time, juice);
   for (const spark of f.sparks ?? []) drawSpark(p, spark, f.time);
   for (const shot of f.shots) {
-    disc(p, shot.x, shot.y, 4, shot.mine ? C.ember : C.magenta);
-    disc(p, shot.x, shot.y, 1.8, shot.mine ? C.bone : C.ink);
+    p.globalAlpha = 0.25; disc(p, shot.x, shot.y, 9, C.magenta); p.globalAlpha = 1;
+    disc(p, shot.x, shot.y, 5, C.magenta); disc(p, shot.x, shot.y, 2.2, C.bone);
   }
 
   if (f.rewind > 0) {
@@ -468,52 +408,65 @@ export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: num
       const back = Math.min(gone, i * 18);
       p.save(); p.globalAlpha = 0.65 - i * 0.09;
       p.translate(x - (s.flickerX / d) * back, y - (s.flickerY / d) * back); p.rotate(angle);
-      hull(p, f, com, AFTER[i - 1]);
+      silhouette(p, AFTER[i - 1]);
       p.restore();
     }
   }
+  if (f.spec.kind === 'engine') followers(p, f);
   juice?.under(p, x, y, f.time);
-  if (!(s.safe > 0 && f.rewind <= 0 && Math.floor(s.safe * 5) % 2)) drawShip(p, f, com, x, y, angle); // blinks while safe, under 3 a second
+  drawShip(p, f, x, y, angle);
+  if (s.safe > 0.15 && f.rewind <= 0 && s.landed === null) { p.globalAlpha = 0.35 + 0.25 * Math.sin(f.time * 12); ring(p, x, y, 27, C.bone, 2.5); p.globalAlpha = 1; } // nothing can touch it yet
   for (const foe of f.foes) if (foe.mode === 'cling') drawFoe(p, foe, f.time, juice); // over the ship, where it can be seen
   drawPowers(p, f);
   juice?.world(p);
 
-  for (const t of f.things) heatBar(p, t);
-
   drawDark(p, f, left, top, cam.h, k);
   p.restore();
+  if (f.frozen > 0) { p.globalAlpha = 0.18; p.fillStyle = HUE.clock; p.fillRect(0, 0, w, h); p.globalAlpha = 1; }
   juice?.screen(p, left, top, k, w, h);
 
   arrow(p, f, left, top, k, w, h);
   words(p, f, (x - left) * k, (y - top) * k, w, h);
 }
 
-/** Points at the next stop when it is off screen. */
+/** Everyone who got home comes along for the last flight, a light each, strung out behind. */
+function followers(p: Pen, f: Flight) {
+  f.gear.friends.forEach((id, i) => {
+    const at = f.track[f.track.length - 1 - (i + 1) * 9];
+    if (!at) return;
+    const y = at.y + Math.sin(f.time * 2 + i) * 6;
+    p.globalAlpha = 0.2; disc(p, at.x, y, 12, C.ember); p.globalAlpha = 1;
+    disc(p, at.x, y, 4, C.ember); disc(p, at.x, y, 1.8, C.bone);
+  });
+}
+
+/** Points at the next stop when it is off screen: what the Gate waits for, a camp, or the Gate. */
 function arrow(p: Pen, f: Flight, left: number, top: number, k: number, w: number, h: number) {
-  const full = f.ship.aboard.length >= f.stats.seats;
-  const next = f.pads.find((q) => q.kind === 'camp' && !q.done && !full) ?? f.pads[f.pads.length - 1];
+  const { ship } = f, near = <T extends Point>(list: T[]): T | undefined => list.sort((a, b) => Math.abs(a.x - ship.x) - Math.abs(b.x - ship.x))[0];
+  const asked: Point | undefined = f.gateOpen ? undefined : near<Point>(f.spec.kind === 'hunt' || f.spec.kind === 'boss' ? f.foes.filter((e) => e.marked && e.mode !== 'dead') : f.things.filter((t) => !t.done && (t.kind !== 'star' || !!t.vy)));
+  const camp = f.pads.find((q) => q.kind === 'camp' && !q.done), next = asked ?? camp ?? f.pads[f.pads.length - 1];
   const x = (next.x - left) * k, y = (next.y - top) * k;
   if (x >= 0 && x <= w && y >= 0 && y <= h) return;
   const ax = Math.max(22, Math.min(w - 22, x)), ay = Math.max(70, Math.min(h - 70, y));
   p.save(); p.translate(ax, ay); p.rotate(Math.atan2(y - ay, x - ax));
-  poly(p, next.kind === 'camp' ? C.cyan : C.ember, 14, 0, -8, -10, -3, 0, -8, 10);
+  poly(p, asked ? GOLD : camp ? C.cyan : C.ember, 14, 0, -8, -10, -3, 0, -8, 10);
   p.restore();
 }
 
-/** Speed and fuel by the ship, and the lines a player must not miss. */
+/** The few words that belong beside the ship, and why it crashed. */
 function words(p: Pen, f: Flight, x: number, y: number, w: number, h: number) {
   const s = f.ship, speed = Math.hypot(s.vx, s.vy);
   p.save();
-  p.textAlign = 'center'; p.font = '600 14px Overpass, system-ui, sans-serif';
+  p.textAlign = 'center'; p.font = '800 15px Overpass, system-ui, sans-serif';
   p.lineWidth = 4; p.strokeStyle = C.void; p.lineJoin = 'round';
-  const say = (text: string, tx: number, ty: number, fill: string) => { p.strokeText(text, tx, ty); p.fillStyle = fill; p.fillText(text, tx, ty); };
+  const say = (text: string, ty: number, fill: string) => { const tx = Math.max(80, Math.min(w - 80, x)); p.strokeText(text, tx, ty); p.fillStyle = fill; p.fillText(text, tx, ty); };
   if (f.state === 'flying' && f.rewind <= 0) {
-    const limit = Math.max(LIMITS.speedTol[0], f.stats.speedTol);
-    const ty = Math.max(20, y - 58), tx = Math.max(80, Math.min(w - 80, x));
-    say(`speed ${Math.round(speed)} / ${Math.round(limit)}`, tx - 40, ty, speed < limit ? C.cyan : C.magenta);
-    say(s.fuel > 0 ? `fuel ${Math.ceil(s.fuel)}` : `Ember ${s.ember.toFixed(1)}`, tx + 48, ty, s.fuel > f.stats.maxFuel * 0.2 ? C.bone : C.ember);
+    if (f.edge) say('sparks x2', y + 62, HUE.hollow);
+    // Only when it matters: low over a pad, and too fast for it.
+    const over = f.pads.some((q) => Math.abs(q.x - s.x) < q.half * 1.3 && q.y - s.y < 190 && s.y < q.y);
+    if (f.style === 'classic') say(`speed ${Math.round(speed)} / ${Math.round(f.stats.speedTol)}`, Math.max(20, y - 50), speed < f.stats.speedTol ? C.cyan : C.magenta);
+    else if (over && s.vy > f.stats.speedTol * 1.2) say('slow down', Math.max(20, y - 50), C.magenta);
   }
-  if (f.burning) say('Burning the Ember', w / 2, h * 0.24, C.ember);
-  if (f.rewind > 0) say(f.why, w / 2, h * 0.3, C.bone);
+  if (f.rewind > 0) { p.font = '800 20px Overpass, system-ui, sans-serif'; p.strokeText(f.why, w / 2, h * 0.34); p.fillStyle = C.bone; p.fillText(f.why, w / 2, h * 0.34); }
   p.restore();
 }

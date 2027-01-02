@@ -22,7 +22,7 @@ function step(f: Flight, foe: Foe): void {
   const under = ship.y + stats.feet - (foe.y - HUB);
   if (ship.landed === null && ship.vy >= 0 && Math.abs(ship.x - foe.x) <= 14 && Math.abs(under) <= 4
     && Math.hypot(ship.vx, ship.vy) < stats.speedTol && Math.abs(ship.angle) < stats.angleTol) {
-    const amount = Math.round(PRIZE * stats.scrapX);
+    const amount = PRIZE;
     f.scrap += amount;
     f.events.push({ type: 'scrap', amount, x: foe.x, y: foe.y });
     die(f, foe);

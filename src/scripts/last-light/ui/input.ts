@@ -1,6 +1,7 @@
 /** Keyboard, touch and gamepad, turned into the five buttons of section 11. */
 import type { Input } from '../sim/types';
 import { button, h, s } from './dom';
+import { icon } from './icons';
 
 type Key = keyof Input;
 const KEYS: Record<string, Key> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'thrust', ArrowUp: 'thrust', KeyW: 'thrust', ShiftLeft: 'ability', ShiftRight: 'ability', ArrowDown: 'ability', KeyS: 'ability', KeyE: 'skill', KeyQ: 'skill', KeyF: 'skill' };
@@ -77,5 +78,14 @@ export function createInput(o: { signal: AbortSignal; root: HTMLElement; touch: 
     }
     return out;
   }
-  return { read, clear, layout, used: () => { latched = skilled = false; }, isTouch: () => seenTouch };
+  /** Dresses the two action buttons: what is on them, and how far back they are, 0 to 1. */
+  const worn: Partial<Record<Key, string>> = {};
+  function dress(k: 'ability' | 'skill', id: string, back: number, teach: boolean) {
+    const b = buttons[k];
+    if (worn[k] !== id) { worn[k] = id; b.replaceChildren(icon(id)); }
+    b.style.setProperty('--back', String(back));
+    b.classList.toggle('ll-ready', back >= 1);
+    b.classList.toggle('ll-teachme', teach);
+  }
+  return { read, clear, dress, layout, used: () => { latched = skilled = false; }, isTouch: () => seenTouch };
 }
