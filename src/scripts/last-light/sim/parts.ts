@@ -3,12 +3,12 @@ type Row = [id: string, name: string, cls: PartDef['class'], rarity: PartDef['ra
 const ROWS: Row[] = [
   ['core', 'The Bell', 'cabin', 'common', 1, 1, 4, 0, { fuel: 40, seats: 1 }, 'You sit here, with the Ember. It cannot be moved or sold.'],
   // Engines: nothing may sit below one
-  ['stub', 'Stub Engine', 'engine', 'common', 1, 1, 3, 40, { thrust: 2500, burn: 7.5 }, 'Honest push.', { thrust: 600 }, 'Pushes a quarter harder.'],
-  ['whisper', 'Whisper Jet', 'engine', 'common', 1, 1, 2, 45, { thrust: 1700, burn: 4 }, 'Weak, light and thrifty.', { burn: -2 }, 'Burns half as much.'],
-  ['twin', 'Twin Bell', 'engine', 'uncommon', 2, 1, 5, 80, { thrust: 4600, burn: 12 }, 'Two engines on one mount.', { burn: -4 }, 'Burns a third less.'],
-  ['jalapeno', 'Jalapeño Injector', 'engine', 'rare', 1, 1, 3, 115, { thrust: 3400, burn: 10, plumeX: 1.5 }, 'Green flame. It bites half again as hard.', { plumeX: 2 }, 'The flame does double damage again.'],
-  ['noodle', 'Spaghetti Engine', 'engine', 'rare', 1, 1, 3, 110, { thrust: 2600, burn: 8 }, 'The exhaust is noodles. They pile up and make bad ground soft.', { thrust: 500 }, 'More sauce, more push.', 'noodles'],
-  ['hole', 'Pocket Black Hole', 'engine', 'legendary', 1, 2, 7, 210, { thrust: 5200, burn: 9 }, 'Burns nothing below a quarter tank.', { thrust: 1200 }, 'Pulls harder.', 'free-below-quarter'],
+  ['stub', 'Stub Engine', 'engine', 'common', 1, 1, 3, 40, { thrust: 2500, burn: 11 }, 'Honest push.', { thrust: 600 }, 'Pushes a quarter harder.'],
+  ['whisper', 'Whisper Jet', 'engine', 'common', 1, 1, 2, 45, { thrust: 1700, burn: 6 }, 'Weak, light and thrifty.', { burn: -3 }, 'Burns half as much.'],
+  ['twin', 'Twin Bell', 'engine', 'uncommon', 2, 1, 5, 80, { thrust: 4600, burn: 17 }, 'Two engines on one mount.', { burn: -6 }, 'Burns a third less.'],
+  ['jalapeno', 'Jalapeño Injector', 'engine', 'rare', 1, 1, 3, 115, { thrust: 3400, burn: 15, plumeX: 1.5 }, 'Green flame. It bites half again as hard.', { plumeX: 2 }, 'The flame does double damage again.'],
+  ['noodle', 'Spaghetti Engine', 'engine', 'rare', 1, 1, 3, 110, { thrust: 2600, burn: 12 }, 'The exhaust is noodles. They pile up and make bad ground soft.', { thrust: 500 }, 'More sauce, more push.', 'noodles'],
+  ['hole', 'Pocket Black Hole', 'engine', 'legendary', 1, 2, 7, 210, { thrust: 5200, burn: 13 }, 'Burns nothing below a quarter tank.', { thrust: 1200 }, 'Pulls harder.', 'free-below-quarter'],
   // Tanks
   ['tank', 'Glass Tank', 'tank', 'common', 1, 1, 2, 35, { fuel: 60 }, 'Sixty more fuel.', { fuel: 30 }, 'Thirty more again.'],
   ['tall-tank', 'Tall Tank', 'tank', 'uncommon', 1, 2, 3, 70, { fuel: 130 }, 'Two cells of fuel for less weight.', { regen: 2 }, 'Slowly refills while you coast.'],
@@ -26,17 +26,23 @@ const ROWS: Row[] = [
   ['cot', 'Spare Cot', 'cabin', 'common', 1, 1, 2, 30, { seats: 1 }, 'Room for one more.', { armor: 1 }, 'Warm walls: one free hit each flight.'],
   ['bunks', 'Bunk Car', 'cabin', 'uncommon', 2, 1, 3, 65, { seats: 3 }, 'Room for three.', { scrapX: 1.2 }, 'Grateful people tip better.'],
   ['diner', 'Diner Booth', 'cabin', 'rare', 2, 1, 4, 100, { seats: 2 }, 'Everyone you pick up fills the tank by 20.', {}, 'By 40 instead.', 'diner'],
-  // Weapons fire on their own. Your flame is always a weapon
-  ['arc', 'Arc Lamp', 'weapon', 'common', 1, 1, 2, 50, {}, 'Zaps the nearest Hush.', {}, 'Zaps twice as often.', 'arc'],
-  ['rivet', 'Rivet Gun', 'weapon', 'uncommon', 1, 1, 3, 75, {}, 'Fires forward, slow and heavy.', {}, 'Rivets go through.', 'rivet'],
+  // Weapons aim and fire on their own
+  ['pepper', 'Pepper Gun', 'weapon', 'common', 1, 1, 2, 45, {}, 'Finds the nearest Hush and peppers it.', {}, 'Fires almost twice as fast.', 'pepper'],
+  ['arc', 'Arc Lamp', 'weapon', 'common', 1, 1, 2, 50, {}, 'Short, strong lightning. It never misses.', {}, 'Strikes twice as often.', 'arc'],
+  ['rivet', 'Rivet Gun', 'weapon', 'uncommon', 1, 1, 3, 75, {}, 'One heavy slug at the toughest Hush in sight.', {}, 'Slugs go through everything in line.', 'rivet'],
+  ['rocket', 'Bottle Rockets', 'weapon', 'rare', 1, 1, 3, 115, {}, 'Three rockets that chase, then burst.', {}, 'Five rockets.', 'rocket'],
   ['bees', 'Brass Bees', 'weapon', 'rare', 1, 1, 2, 115, {}, 'Two clockwork bees block shots and sting.', {}, 'Four bees.', 'bees'],
-  ['tesla', 'Chain Coil', 'weapon', 'rare', 1, 2, 4, 120, {}, 'Lightning that jumps between Hush.', {}, 'Jumps three more times.', 'tesla'],
+  ['tesla', 'Chain Coil', 'weapon', 'rare', 1, 2, 4, 120, {}, 'Lightning that jumps from Hush to Hush.', {}, 'Jumps three more times.', 'tesla'],
   ['bell', 'Dinner Bell', 'weapon', 'epic', 1, 1, 4, 155, {}, 'Every landing rings out and hurts everything near.', {}, 'Rings on a perfect landing twice.', 'bell'],
   // Armor
   ['plate', 'Boiler Plate', 'armor', 'common', 1, 1, 3, 40, { armor: 1 }, 'One free hit each flight.', { speedTol: 4 }, 'Shrugs off harder landings.'],
   ['bubble', 'Bubble Wrap', 'armor', 'rare', 1, 1, 1, 95, { windX: 1.15 }, 'Once a flight, a crash becomes a bounce.', {}, 'Twice a flight.', 'bubble'],
   ['deflector', 'Lodestone', 'armor', 'uncommon', 1, 1, 2, 70, {}, 'Shots curve away from you.', {}, 'And back at whoever fired.', 'deflector'],
+  ['ram', 'Brass Ram', 'armor', 'uncommon', 1, 1, 3, 70, {}, 'Your dash hits twice as hard.', { armor: 1 }, 'And one free hit each flight.', 'ram'],
   // Utility
+  ['belt', 'Ammo Belt', 'utility', 'common', 1, 1, 1, 40, { gunX: 1.25 }, 'Every gun fires a quarter faster.', { gunX: 1.25 }, 'And a quarter faster again.'],
+  ['lens', 'Burning Glass', 'utility', 'rare', 1, 1, 1, 105, { dmgX: 1.4 }, 'Every gun hits much harder.', { dmgX: 1.25 }, 'Harder still.'],
+  ['spring', 'Second Wind', 'utility', 'rare', 1, 1, 1, 100, {}, 'You can dash twice before landing.', {}, 'Three times.', 'spring'],
   ['gyro', 'Gyroscope', 'utility', 'common', 1, 1, 1, 35, { turnX: 1.25, angleTol: 0.03 }, 'Turns quicker and sits straighter.', { turnX: 1.2 }, 'Quicker still.'],
   ['fins', 'Tail Fins', 'utility', 'common', 1, 1, 1, 30, { windX: 0.6 }, 'Wind pushes you less.', { turnX: 1.15 }, 'Also turns quicker.'],
   ['sextant', 'Sextant', 'utility', 'common', 1, 1, 1, 35, {}, 'Draws the path you are about to fall.', { scrapX: 1.15 }, 'Also finds more scrap.', 'sextant'],
@@ -44,11 +50,12 @@ const ROWS: Row[] = [
   ['winch', 'Pad Winch', 'utility', 'uncommon', 1, 1, 2, 70, {}, 'Close to a pad, it reels you to the middle.', {}, 'Reels from twice as far.', 'winch'],
   ['radio', 'Tin Radio', 'utility', 'rare', 1, 1, 1, 90, {}, 'Your co-pilot’s gift counts twice.', { armor: 1 }, 'And they call out danger: one free hit.', 'radio'],
   // Active: you hold one. It replaces Flicker
-  ['coil', 'Long Flicker', 'active', 'uncommon', 1, 1, 2, 80, {}, 'Flicker goes twice as far.', {}, 'And burns what you pass through.', 'coil'],
+  ['coil', 'Long Flicker', 'active', 'uncommon', 1, 1, 2, 80, {}, 'Your dash goes twice as far.', {}, 'And hits half again as hard.', 'coil'],
   ['hook', 'Pad Hook', 'active', 'rare', 1, 1, 2, 110, {}, 'Fires a line to the nearest pad and reels you in.', {}, 'Two shots between landings.', 'hook'],
   ['hourglass', 'Cracked Hourglass', 'active', 'epic', 1, 1, 2, 150, {}, 'Three seconds of slow time.', {}, 'Five seconds.', 'hourglass'],
   ['door', 'Side Door', 'active', 'epic', 1, 1, 2, 160, {}, 'Step through the dark and out above the next pad.', {}, 'The door burns Hush as it shuts.', 'door'],
   // Oddities
+  ['furnace', 'Glutton Furnace', 'oddity', 'rare', 1, 1, 3, 100, {}, 'Kills heat the boiler half again as fast.', {}, 'Twice as fast.', 'furnace'],
   ['cheese', 'Cheese Drill', 'oddity', 'uncommon', 1, 1, 2, 65, {}, 'Every landing drills up 15 fuel.', {}, 'Thirty fuel.', 'cheese'],
   ['clock', 'Grandfather Clock', 'oddity', 'epic', 1, 2, 4, 140, {}, 'The Dark starts ten seconds later.', {}, 'Twenty seconds.', 'clock'],
   ['goose', 'Golden Goose', 'oddity', 'epic', 1, 1, 3, 145, {}, 'Lays 8 scrap at every landing.', {}, 'Lays 14.', 'goose'],

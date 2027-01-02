@@ -284,3 +284,40 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 @container ll-stage (max-width: 560px) {
   .ll-touching .ll-bottom { bottom: 6.6rem; }
 }
+
+/* Reward doors */
+.ll-give { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0 0.4rem; border-radius: 1rem; background: var(--void); color: var(--give); font: 800 0.8125rem/1.25 var(--font-sign); white-space: nowrap; }
+.ll-give svg { width: 0.85rem; height: 0.85rem; flex: none; fill: currentColor; }
+.ll-give-guns { --give: #FF8FC0; } .ll-give-engine { --give: #FFB066; } .ll-give-hull { --give: #8FD0FF; } .ll-give-odd { --give: #8CF0B0; }
+.game-console.last-light .ll-stop { flex-direction: column; gap: 0.15rem; border-radius: 1.1rem; }
+.ll-what { display: flex; align-items: center; justify-content: center; gap: 0.35rem; }
+@container ll-screen (min-width: 700px) and (min-height: 500px) {
+  .ll-give { font-size: 1rem; }
+  .ll-give svg { width: 1.05rem; height: 1.05rem; }
+  .game-console.last-light .ll-stop { gap: 0.25rem; }
+  .ll-what { gap: 0.6rem; }
+}
+
+/* The fight */
+.ll-boiler { display: flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.ll-tl .ll-heat { box-sizing: border-box; width: min(4rem, 13cqw); height: 0.6rem; border: 2px solid var(--brass); background: var(--ink); }
+.ll-heat i { display: block; height: 100%; background: var(--ember); }
+.ll-boiling { color: var(--acid); font-weight: 800; }
+.ll-tl .ll-boiling .ll-heat { border-color: var(--acid); box-shadow: 0 0 0.5rem var(--ember); }
+.ll-boiling .ll-heat i { background: var(--acid); }
+.ll-chain { margin-top: 0.15rem; color: var(--acid); font-weight: 800; font-variant-numeric: tabular-nums; }
+.ll-chain div { height: 3px; background: var(--iron); }
+.ll-chain i { display: block; height: 100%; margin-left: auto; background: var(--acid); }
+.ll-wide .ll-tl .ll-heat { width: clamp(110px, 11cqw, 150px); height: 0.8rem; }
+.ll-wide .ll-chain { font-size: 1.5rem; }
+/* Narrow squares: the longer part names (Pepper, Boiler, Rockets) still fit inside them. */
+@container ll-screen (max-width: 500px) {
+  .ll-yard .ll-board .ll-block, .game-console.last-light .ll-yard .ll-slot { font-size: 0.6875rem; }
+}
+@container ll-screen (max-height: 420px) and (max-width: 899px) {
+  .ll-yard .ll-board .ll-block { font-size: 0.6875rem; }
+}
+/* A Forge on a phone on its side: the shelf goes beside the frame, or it hides the bottom row. */
+@container ll-screen (min-width: 700px) and (max-height: 420px) {
+  .ll-yard.ll-forge { --cell: 44px; grid-template-columns: 220px minmax(7.5rem, 10rem) minmax(9.5rem, 14rem); grid-template-areas: "board head head" "board shelf shelf" "board stats hold" "board stats card" "board foot foot"; grid-template-rows: auto auto auto 1fr auto; gap: 0.2rem 0.5rem; }
+}

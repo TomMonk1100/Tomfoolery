@@ -93,7 +93,7 @@ export function updateGate(f: Flight): void {
   const was = f.gateLeft;
   f.gateLeft = left;
   f.gateOpen = left === 0;
-  f.need = !left ? '' : lamps ? `Light the lanterns: ${3 - left} of 3` : `Burn the marked Hush: ${left} left`;
+  f.need = !left ? '' : lamps ? `Light the lanterns: ${3 - left} of 3` : `Bring down the marked Hush: ${left} left`;
   if (!left && was) f.events.push({ type: 'gate-open' });
 }
 

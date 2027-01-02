@@ -59,7 +59,12 @@ const HANDLERS: Record<string, Handler> = {
   diner: {
     board(f, hot) { f.ship.fuel = Math.min(f.stats.maxFuel, f.ship.fuel + (hot ? PICKUP * 2 : PICKUP)); },
   },
+  pepper: { step: weapons.pepper },
   arc: { step: weapons.arc },
+  rocket: { step: weapons.rocket },
+  ram: {}, // read by abilities.ts
+  spring: {}, // read by abilities.ts
+  furnace: {}, // read by fight.ts
   rivet: { step: weapons.rivet },
   bees: { step: weapons.bees },
   tesla: { step: weapons.tesla },

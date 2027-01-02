@@ -6,13 +6,15 @@ import { load, store } from '../save';
 import { STARTER, problem } from '../sim/build';
 import { makeMap } from '../sim/map';
 import { PART, PARTS } from '../sim/parts';
-import { draw, offers, pool, rarityWeight, RARITIES } from '../sim/rewards';
+import { draw, offers, pool, rarityWeight, RARITIES, REWARD } from '../sim/rewards';
 import { stream } from '../sim/rng';
 import * as R from '../sim/run';
-import { HOLD, type Run } from '../sim/run-types';
+import { HOLD, type Reward, type Run } from '../sim/run-types';
 import type { FlightResult, StopKind } from '../sim/types';
 
 const U = STARTING_PARTS, ALL = PARTS.map((p) => p.id);
+const DOORS: Reward[] = ['guns', 'engine', 'hull', 'odd'];
+const FLOWN: StopKind[] = ['rescue', 'salvage', 'hunt', 'beacon'];
 const start = (o: Partial<Parameters<typeof R.newRun>[0]> = {}) => R.newRun({ seed: 7, difficulty: 'pilot', unlocked: U, ...o });
 const won = (run: Run, o: Partial<FlightResult> = {}): FlightResult =>
   ({ won: true, build: run.build, lights: run.lights, scrap: 0, home: [], time: 60, track: [{ x: 1, y: 2 }], why: '', ...o });
@@ -48,10 +50,11 @@ describe('map', () => {
     for (let seed = 0; seed < 1000; seed++) for (let act = 0; act < 3; act++) {
       const map = makeMap(seed, act);
       expect(map.map((l) => l.length)).toEqual([3, 3, 3, 3, 1]);
-      expect(map[0].every((s) => s.kind === 'rescue')).toBe(true);
+      expect(map[0].map((s) => s.kind).sort()).toEqual(['hunt', 'rescue', 'rescue']);
       for (const l of [map[1], map[2]]) {
         expect(new Set(l.map((s) => s.kind)).size).toBeGreaterThan(1);
         expect(l.some((s) => s.kind === 'forge' || s.kind === 'boss')).toBe(false);
+        expect(l.filter((s) => s.kind === 'signal').length).toBeLessThan(2);
       }
       expect(map[3].map((s) => s.kind)).toEqual(['forge', 'beacon', 'forge']);
       expect(map[4][0]).toMatchObject({ kind: 'boss', lane: 1 });
@@ -66,6 +69,24 @@ describe('map', () => {
         from = to;
       }
     }
+  });
+  it('puts a different reward on every flown stop, with guns on every road', () => {
+    const hunts = new Set<number>(), beacons = new Set<string>();
+    for (let seed = 0; seed < 1000; seed++) for (let act = 0; act < 3; act++) {
+      const map = makeMap(seed, act);
+      expect(makeMap(seed, act)).toEqual(map);
+      for (const s of map.flat()) expect(s.reward !== undefined).toBe(FLOWN.includes(s.kind));
+      for (const l of map.slice(0, 4)) {
+        const gives = l.flatMap((s) => (s.reward ? [s.reward] : []));
+        expect(new Set(gives).size).toBe(gives.length);
+      }
+      for (const l of map.slice(0, 3)) expect(l.filter((s) => s.reward === 'guns')).toHaveLength(1);
+      for (const a of map[0]) expect(a.next.flatMap((n) => map[1][n].next).some((n) => map[2][n].reward === 'guns')).toBe(true);
+      hunts.add(map[0].find((s) => s.kind === 'hunt')!.lane);
+      beacons.add(map[3][1].reward!);
+    }
+    expect(hunts.size).toBe(3);
+    expect(beacons.size).toBe(4);
   });
 });
 
@@ -88,6 +109,44 @@ describe('rewards', () => {
       const best = Math.max(...got.map((id) => RARITIES.indexOf(PART[id].rarity)));
       expect(best).toBeGreaterThanOrEqual(unlocked === U ? Math.min(2, min[kind]) : min[kind]); // nothing epic is unlocked at first
     }
+  });
+});
+
+describe('reward doors', () => {
+  it('sorts every part but the Bell into exactly one class', () => {
+    expect(DOORS.flatMap((r) => REWARD[r]).sort()).toEqual(ALL.filter((id) => id !== 'core').sort());
+  });
+  it('draws from the class, with one wild card and a real gun behind the guns door', () => {
+    for (let i = 0; i < 2000; i++) for (const unlocked of [U, ALL]) {
+      const reward = DOORS[i % 4], kind = (['rescue', 'hunt', 'beacon'] as const)[i % 3], count = 3 + (i % 2);
+      const got = offers(stream(i, 'd'), count, i % 3, unlocked, kind, reward).map((o) => o.part);
+      expect(new Set(got).size).toBe(count);
+      expect(got.every((id) => unlocked.includes(id) && id !== 'core')).toBe(true);
+      expect(got.slice(0, -1).every((id) => REWARD[reward].includes(id))).toBe(true);
+      expect(REWARD[reward]).not.toContain(got.at(-1));
+      if (reward === 'guns') expect(got.some((id) => PART[id].class === 'weapon')).toBe(true);
+      const best = Math.max(...got.map((id) => RARITIES.indexOf(PART[id].rarity)));
+      if (kind !== 'rescue') expect(best).toBeGreaterThanOrEqual(kind === 'hunt' ? 1 : 2);
+      expect(offers(stream(i, 'd'), count, i % 3, unlocked, kind, reward).map((o) => o.part)).toEqual(got);
+    }
+  });
+  it('falls back to anything unlocked when a class runs dry', () => {
+    const got = offers(stream(1, 'dry'), 3, 0, ['leg', 'cot', 'arc'], 'rescue', 'guns').map((o) => o.part);
+    expect(got.sort()).toEqual(['arc', 'cot', 'leg']);
+  });
+  it('pays out from the stop that was flown, and never a second of your active part', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const run = at('rescue', { seed }), reward = run.map[0][1].reward!, done = R.finish(run, won(run), U);
+      const got = done.phase.at === 'pick' ? done.phase.offers.map((o) => o.part) : [];
+      expect(got.slice(0, -1).every((id) => REWARD[reward].includes(id))).toBe(true);
+      const holding = R.finish({ ...run, hold: [held('coil')] }, won(run), ALL);
+      expect(holding.phase.at === 'pick' && holding.phase.offers.some((o) => o.part === 'coil')).toBe(false);
+    }
+  });
+  it('finishes a flight from an old save that has no rewards', () => {
+    const run = at('hunt'), old = { ...run, map: run.map.map((l) => l.map(({ reward: _, ...s }) => s)) };
+    const done = R.finish(old, won(old), U);
+    expect(done.phase.at === 'pick' && done.phase.offers).toHaveLength(3);
   });
 });
 
@@ -135,7 +194,7 @@ describe('run', () => {
     const b = boss(0, 2), done = R.finish(b, won(b), U);
     expect(done).toMatchObject({ lights: 3, scrap: 80, layer: 4 });
     const next = R.leave(R.pick(done, 'scrap'));
-    expect(next).toMatchObject({ act: 1, layer: -1, scrap: 95, actDarkDelay: 0, map: makeMap(7, 1), phase: { at: 'map' } });
+    expect(next).toMatchObject({ act: 1, layer: -1, scrap: 100, actDarkDelay: 0, map: makeMap(7, 1), phase: { at: 'map' } });
     const full = boss(0, 3);
     expect(R.finish(full, won(full), U).lights).toBe(3);
     const last = boss(2, 1);

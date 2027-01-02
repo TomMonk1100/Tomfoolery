@@ -1,4 +1,5 @@
 /** The loop and the screen switcher. The run's phase says which screen; sim/ does the thinking. */
+import { createEffects } from './audio/effects';
 import { PERSON } from './data/people';
 import { load, store, unlockedParts, type Save, type Settings } from './save';
 import { botInput } from './sim/bot';
@@ -18,6 +19,7 @@ import { pickScreen } from './ui/pick';
 import { signalScreen } from './ui/signal';
 import { startScreen } from './ui/start';
 import { createYard } from './ui/yard';
+import { createJuice, type Juice } from './view/juice';
 import { drawPlain } from './view/plain';
 
 /** Seconds the last moment of a flight stays on screen before the next one. */
@@ -40,6 +42,9 @@ export function startLastLight(root: HTMLElement): () => void {
   let flight: Flight | null = null, free = false;    // `free` is a test flight that belongs to no run
   let chosen = 0, linger = 0, acc = 0, before = 0, frame = 0, bot = false, w = 0, hgt = 0, wantFocus: string | null = null;
   const prev = { x: 0, y: 0, angle: 0 };
+  const sound = createEffects({ volume: () => save.settings.effects });
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let juice: Juice | undefined;              // one per flight
 
   const unlocked = () => unlockedParts(save.stars);
   const flying = () => !!flight && !porch;
@@ -68,6 +73,7 @@ export function startLastLight(root: HTMLElement): () => void {
   }
   function begin(spec: FlightSpec, gear: FlightGear, test = false) {
     flight = createFlight(spec, gear);
+    juice = createJuice({ shake: () => save.settings.shake && !still.matches });
     free = test;
     if (test) { porch = false; panel = null; }
     linger = LINGER;
@@ -184,6 +190,7 @@ export function startLastLight(root: HTMLElement): () => void {
     shown = name;
     wantFocus = null;
     hudBox.hidden = !flight || porch;
+    if (!playing()) sound.quiet(); // paused, in a menu, or on the porch
     stage.dataset.mode = porch ? 'porch' : flight ? 'flight' : 'menu';
     resize();
     hud.place(w >= 700 && hgt >= 480 && !input.isTouch());
@@ -224,7 +231,7 @@ export function startLastLight(root: HTMLElement): () => void {
   }
 
   function draw(alpha: number) {
-    if (flight && !porch) { drawPlain(pen, flight, prev, alpha, w, hgt); return; }
+    if (flight && !porch) { drawPlain(pen, flight, prev, alpha, w, hgt, juice); return; }
     pen.fillStyle = '#07040F';
     pen.fillRect(0, 0, w, hgt);
     pen.fillStyle = '#5B2BA8';
@@ -238,7 +245,11 @@ export function startLastLight(root: HTMLElement): () => void {
     prev.y = flight.ship.y;
     prev.angle = flight.ship.angle;
     step(flight, bot ? botInput(flight) : keys);
-    for (const e of flight.events.splice(0)) hud.on(e, flight);
+    for (const e of flight.events.splice(0)) {
+      hud.on(e, flight);
+      sound.on(e, flight);
+      juice?.on(e, flight);
+    }
   }
   const over = () => !!flight && (flight.state === 'won' || flight.state === 'lost');
 
@@ -248,8 +259,9 @@ export function startLastLight(root: HTMLElement): () => void {
     before = now;
     const keys = input.read();
     if (!playing() || !flight) return;
+    juice?.update(dt, flight);
     if (!over()) {
-      acc += dt * (save.settings.slow ? 0.8 : 1);
+      acc += (juice?.hold(dt) ?? dt) * (save.settings.slow ? 0.8 : 1); // a hit holds the sim, not the picture
       while (acc >= DT && !over()) {
         advance(keys);
         acc -= DT;
@@ -257,10 +269,13 @@ export function startLastLight(root: HTMLElement): () => void {
       }
     } else if ((linger -= dt) <= 0 && !free) { land(); return; }
     hud.update(flight, dt);
+    sound.update(flight, dt);
     draw(over() ? 1 : acc / DT);
   }
 
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); }, { signal });
+  // Sound may only start from a gesture; some phones count the release, not the press.
+  for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) root.addEventListener(type, () => sound.unlock(), { signal, capture: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.quiet(); } }, { signal });
   window.matchMedia('(orientation: portrait)').addEventListener('change', () => { if (input.isTouch()) pause(); resize(); }, { signal });
   window.addEventListener('resize', () => { resize(); hud.place(w >= 700 && hgt >= 480 && !input.isTouch()); }, { signal });
   window.visualViewport?.addEventListener('resize', resize, { signal });
@@ -272,7 +287,7 @@ export function startLastLight(root: HTMLElement): () => void {
     (window as unknown as { __light?: unknown }).__light = {
       start: (spec: FlightSpec, gear: FlightGear) => begin(spec, gear, true),
       tick(n: number, keys: Partial<Input> = {}) {
-        for (let i = 0; i < n && flight && !over(); i++) advance({ ...IDLE, ...keys });
+        for (let i = 0; i < n && flight && !over(); i++) { advance({ ...IDLE, ...keys }); juice?.update(DT, flight); } // no hit-stop here
         if (!flight) return;
         hud.update(flight, n * DT);
         if (over() && !free) land(); else draw(1);
@@ -292,6 +307,7 @@ export function startLastLight(root: HTMLElement): () => void {
     abort.abort();
     width.disconnect();
     yard.reset();
+    sound.dispose();
     document.documentElement.classList.remove('ll-full');
     hudBox.replaceChildren();
     touchBox.replaceChildren();

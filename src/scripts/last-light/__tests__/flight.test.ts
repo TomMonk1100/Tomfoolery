@@ -18,7 +18,11 @@ function approach(f: Flight, i: number, speed: number, angle = 0, off = 0) {
   f.state = 'flying';
   step(f, idle);
 }
-const fly = (f: Flight) => { for (let i = 0; i < 300 / DT && f.state !== 'won' && f.state !== 'lost'; i++) step(f, botInput(f)); };
+/** The bot flies the route alone: whether it can be flown, not whether a bare starter ship survives act 3. */
+const fly = (f: Flight) => {
+  f.sent = Infinity;
+  for (let i = 0; i < 300 / DT && f.state !== 'won' && f.state !== 'lost'; i++) { f.foes.length = 0; step(f, botInput(f)); }
+};
 
 describe('flight', () => {
   it('is the same twice from the same seed and inputs', () => {

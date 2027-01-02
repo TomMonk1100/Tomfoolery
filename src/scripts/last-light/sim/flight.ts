@@ -2,6 +2,7 @@
 import { accel, computeStats } from './build';
 import { onBoard, onGround, onLand, perched, skates } from './behaviors';
 import { crash, hitShip, loseLight } from './damage';
+import { landed } from './fight';
 import { makeGround } from './ground';
 import { CEILING, DT, sweptGround } from './physics';
 import { setups, systems } from './systems';
@@ -10,7 +11,10 @@ import type { Flight, FlightGear, FlightResult, FlightSpec, Input, Pad } from '.
 export { DT } from './physics';
 
 const EMBER = 5, SLOW = 0.35, LIFT = 14, BOARD = 1.2, REFUEL = 40, TURN_RATE = 36;
-const LEVEL = { cadet: 3, pilot: 1.6, ace: 0 };
+/** How fast the ship stands itself up when no one turns it. */
+const LEVEL = { cadet: 4.5, pilot: 3, ace: 1.2 };
+/** Above this speed the air pushes back, so the ship never runs away from the player. */
+const CRUISE = 150, DRAG = 2.2;
 const DARK_K = { cadet: 1.9, pilot: 1.4, ace: 1.15 }, DARK_WAIT = 20;
 /** Seconds of par for the work a stop asks on top of the flying. */
 const WORK: Partial<Record<FlightSpec['kind'], number>> = { hunt: 25, salvage: 15, beacon: 15 };
@@ -22,7 +26,7 @@ export function createFlight(spec: FlightSpec, gear: FlightGear): Flight {
   const stats = computeStats(build);
   const world = makeGround(spec, gear, stats);
   const start = world.pads[0], gate = world.pads[world.pads.length - 1];
-  const camps = world.pads.length - 2, par = 16 * (camps + 1) + 5 * camps + (WORK[spec.kind] ?? 0);
+  const camps = world.pads.length - 2, par = 13 * (camps + 1) + 5 * camps + (WORK[spec.kind] ?? 0);
   const f: Flight = {
     spec, time: 0, ...world, build, stats,
     ship: {
@@ -35,7 +39,7 @@ export function createFlight(spec: FlightSpec, gear: FlightGear): Flight {
     darkStart: (spec.kind === 'beacon' ? 0 : DARK_WAIT) + (gear.darkDelay ?? 0),
     darkSpeed: (gate.x / (par * DARK_K[spec.difficulty] - (spec.kind === 'beacon' ? 0 : DARK_WAIT))) * (spec.deeper >= 1 ? 1.1 : 1),
     darkTime: 0, gateOpen: true, need: '', lastPad: 0, rewind: 0, track: [], why: '',
-    state: 'landed', events: [], landedFuel: stats.maxFuel, burning: false, leftAt: 0,
+    state: 'landed', events: [], sparks: [], kills: 0, chain: 0, chainT: 0, bestChain: 0, heat: 0, boil: 0, quiet: 0, sent: 0, landedFuel: stats.maxFuel, burning: false, leftAt: 0,
   };
   for (const setup of setups) setup(f);
   return f;
@@ -129,9 +133,14 @@ function fly(f: Flight, input: Input, dt: number): void {
   // Gravity and wind
   ship.vy += f.gravity * dt;
   ship.vx += (f.wind + f.gust * Math.sin(f.time * 0.6)) * stats.windX * dt;
+  const speed = Math.hypot(ship.vx, ship.vy);
+  if (speed > CRUISE) {
+    const k = (CRUISE + (speed - CRUISE) * Math.exp(-DRAG * dt)) / speed;
+    ship.vx *= k; ship.vy *= k;
+  }
   // Thrust
   ship.thrusting = input.thrust;
-  const ember = input.thrust && ship.fuel <= 0;
+  const ember = input.thrust && ship.fuel <= 0 && f.boil <= 0;
   if (ember && !f.burning) f.events.push({ type: 'say', text: 'Burning the Ember' });
   f.burning = ember;
   if (input.thrust) {
@@ -141,7 +150,7 @@ function fly(f: Flight, input: Input, dt: number): void {
     if (ember) {
       ship.ember -= DT;
       if (ship.ember <= 0) { ship.ember = EMBER; loseLight(f, 'The Ember burned low'); }
-    } else ship.fuel = Math.max(0, ship.fuel - stats.burn * DT);
+    } else if (f.boil <= 0) ship.fuel = Math.max(0, ship.fuel - stats.burn * DT); // overdrive is free
   } else ship.fuel = Math.min(stats.maxFuel, ship.fuel + stats.regen * DT);
   if (over(f)) return;
 
@@ -194,6 +203,7 @@ function touch(f: Flight, x: number, x0: number, y0: number): void {
     if (over(f)) return;
   }
   onLand(f, index, grade);
+  landed(f, pad, grade);
   if (!pad.paid) { pad.paid = true; pay(f, pad, PAY[grade]); }
   if (pad.scrap > 0) { pay(f, pad, Math.round(pad.scrap * stats.scrapX)); pad.scrap = 0; }
   if (pad.crew && !pad.done && ship.aboard.length >= stats.seats) f.events.push({ type: 'say', text: NO_SEAT });

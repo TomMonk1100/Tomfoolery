@@ -44,7 +44,7 @@ describe('save', () => {
   });
   it('unlocks a thing for every second star', () => {
     expect(STARTING_PARTS).toContain('core');
-    expect(STARTING_PARTS).toHaveLength(27);
+    expect(STARTING_PARTS).toHaveLength(34);
     expect(UNLOCK_ORDER).toHaveLength(18);
     expect(unlockedParts(['a'])).toEqual(STARTING_PARTS);
     expect(unlockedParts(['a', 'a'])).toEqual(STARTING_PARTS);

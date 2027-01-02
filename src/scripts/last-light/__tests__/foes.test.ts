@@ -11,7 +11,8 @@ import type { Difficulty, Flight, FlightSpec, Foe, Input, StopKind } from '../si
 const spec = (seed: number, act: 0 | 1 | 2 = 0, layer = 0, kind: StopKind = 'rescue', difficulty: Difficulty = 'pilot'): FlightSpec => ({ seed, act, layer, kind, difficulty, deeper: 0 });
 const make = (s: FlightSpec) => createFlight(s, { build: STARTER, lights: 3, coPilot: 'scout' });
 const idle: Input = { left: false, right: false, thrust: false, ability: false };
-const KINDS = Object.keys(FOES);
+/** A gnat gives no warning: one alone only steals a little fuel, and a pack is seen coming. */
+const KINDS = Object.keys(FOES).filter((k) => k !== 'gnat');
 
 /** A world with one foe of `kind` in it, found by trying seeds. */
 function alone(kind: string): { f: Flight; foe: Foe } {
@@ -43,6 +44,7 @@ function tick(f: Flight): void {
 const inHarm: Record<string, (f: Flight, foe: Foe) => [number, number]> = {
   moth: (_f, e) => [e.x, e.y - 20],
   mine: (_f, e) => [e.x, e.y - 40],
+  needle: (_f, e) => [e.x - 100, e.y],
   snuffer: (_f, e) => [e.x - 60, e.y - 75],
   leech: (f, e) => [e.x, e.y - f.stats.feet - 30],
   ray: (_f, e) => [e.x - Math.sign(e.vx) * 18, e.y],
@@ -157,8 +159,11 @@ describe('the Hush', () => {
     expect(f.shots).toHaveLength(0);
   });
 
-  it('opens the first flight with two moths and nothing else', () => {
+  it('opens the first flight with two moths, and a pack soon after lift-off', () => {
     for (let seed = 0; seed < 100; seed++) expect(make(spec(seed)).foes.map((e) => e.kind)).toEqual(['moth', 'moth']);
+    const f = make(spec(1));
+    for (let i = 0; i < 3 / DT; i++) step(f, botInput(f));
+    expect(f.events.some((e) => e.type === 'pack')).toBe(true);
   });
 
   it('keeps to its budget and out of the quiet places, over 300 seeds', () => {
@@ -166,14 +171,14 @@ describe('the Hush', () => {
     for (let seed = 0; seed < 300; seed++) {
       const act = (seed % 3) as 0 | 1 | 2, layer = (seed >> 2) % 4, difficulty = ranks[(seed >> 4) % 3];
       const kind = (['rescue', 'hunt', 'salvage', 'boss'] as const)[(seed >> 1) % 4];
-      if (act === 0 && layer === 0) continue;
+      if (act === 0 && layer === 0 && kind === 'rescue') continue;
       const f = make(spec(seed, act, layer, kind, difficulty)), start = f.pads[0];
       const times = kind === 'boss' ? 3 : kind === 'hunt' ? 2 : 1;
-      const budget = Math.round((2 + act * 3 + layer) * times * size[difficulty] * (layer === 0 ? 0.6 : 1));
+      const budget = Math.round((5 + act * 4 + layer * 1.5) * times * size[difficulty] * (layer === 0 ? 0.6 : 1));
       const spent = f.foes.reduce((sum, e) => sum + FOES[e.kind].cost, 0);
       // A hunt may go a moth or two over, so that there is something to mark.
       expect(spent, `seed ${seed}`).toBeLessThanOrEqual(times > 1 ? budget + 2 : budget);
-      expect(spent, `seed ${seed}`).toBeGreaterThanOrEqual(budget - 1);
+      expect(spent, `seed ${seed}`).toBeGreaterThanOrEqual(Math.min(budget - 1, 12)); // there is only room for so many of each kind
       for (const e of f.foes) {
         expect(FOES[e.kind].act).toBeLessThanOrEqual(act);
         expect(e.y, `seed ${seed} ${e.kind} in the ground`).toBeLessThan(groundAt(f.ground, e.x));

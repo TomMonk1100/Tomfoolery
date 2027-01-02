@@ -52,9 +52,23 @@ export function drawPowers(p: CanvasRenderingContext2D, f: Flight): void {
   }
 
   for (const b of power.bolts) {
-    const k = 7 / (Math.hypot(b.vx, b.vy) || 1);
-    p.strokeStyle = INK; p.lineWidth = 6; p.beginPath(); p.moveTo(b.x - b.vx * k, b.y - b.vy * k); p.lineTo(b.x, b.y); p.stroke();
-    p.strokeStyle = b.pierce ? ACID : BONE; p.lineWidth = 3.5; p.stroke();
+    const speed = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / speed, uy = b.vy / speed;
+    /** A stroke along the flight, from `back` units behind to `ahead` units behind. */
+    const dash = (back: number, ahead: number, color: string, width: number) => {
+      p.strokeStyle = color; p.lineWidth = width; p.beginPath(); p.moveTo(b.x - ux * back, b.y - uy * back); p.lineTo(b.x - ux * ahead, b.y - uy * ahead); p.stroke();
+    };
+    const kind = (b as { kind?: string }).kind;
+    if (kind === 'pepper') {
+      p.globalAlpha = 0.4; dash(18, 6, EMBER, 1.6); p.globalAlpha = 1;
+      dash(8, 0, EMBER, 2.4); dash(3, 0, ACID, 1.4);
+    } else if (kind === 'rivet') {
+      dash(8, 0, INK, 8.5); dash(8, 0, BONE, 5.5); dash(9, 7, BRASS, 7);
+    } else if (kind === 'rocket') {
+      p.globalAlpha = 0.25; dash(28, 9, BONE, 5); p.globalAlpha = 0.9; dash(15, 8, EMBER, 4); p.globalAlpha = 1;
+      dash(8, 0, INK, 7); dash(8, 2, BRASS, 4.5); dash(2, 0, BONE, 3.5);
+    } else {
+      dash(7, 0, INK, 6); dash(7, 0, b.pierce ? ACID : BONE, 3.5);
+    }
   }
 
   for (const fx of power.fx) {

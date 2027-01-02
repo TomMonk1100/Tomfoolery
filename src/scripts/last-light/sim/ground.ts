@@ -3,7 +3,7 @@ import { stream } from './rng';
 import type { FlightGear, FlightSpec, Pad, Point, ShipStats } from './types';
 
 export const WORLD_H = 800;
-const EDGE = 230, HOP = 640, CAMP_FUEL = 60;
+const EDGE = 230, HOP = 500, CAMP_FUEL = 60;
 const CREW = ['theo', 'pip', 'juno', 'moss', 'wren', 'okra', 'dusty', 'vesper', 'tansy', 'biscuit'];
 type Shape = 'flat' | 'hills' | 'rough' | 'canyon';
 

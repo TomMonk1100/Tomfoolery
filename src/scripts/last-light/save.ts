@@ -31,6 +31,8 @@ function readRun(v: unknown): Run | null {
     && parts(v.build.parts) && parts(v.hold) && Array.isArray(v.home) && Array.isArray(v.signalsUsed)
     && (!['pick', 'forge'].includes(v.phase.at as string) || (Array.isArray(v.phase.offers) && v.phase.offers.every((o) => o === null || (isObj(o) && Object.hasOwn(PART, o.part as string)))));
   if (!ok) return null;
+  // Runs from the first playtest have no guns and no reward doors: start those again. Stars and bests stay.
+  if (!(v.map as Obj[][])[0].some((s) => 'reward' in s)) return null;
   const run = v as unknown as Run;
   // A flight is never saved halfway: you are back on the map before it.
   return run.phase.at === 'flying' ? { ...run, phase: { at: 'map' } } : run;

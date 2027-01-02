@@ -7,7 +7,7 @@ export const LIMITS = { minTwr: 1.35, maxAccel: 420, turn: [1.4, 5.5], drift: 0.
 
 export const STARTER: Build = { parts: [
   { part: 'core', col: 2, row: 2 }, { part: 'tank', col: 1, row: 1 }, { part: 'boiler', col: 2, row: 1 }, { part: 'cot', col: 3, row: 1 },
-  { part: 'leg', col: 1, row: 0 }, { part: 'stub', col: 2, row: 0 }, { part: 'leg', col: 3, row: 0 },
+  { part: 'leg', col: 1, row: 0 }, { part: 'stub', col: 2, row: 0 }, { part: 'leg', col: 3, row: 0 }, { part: 'pepper', col: 2, row: 3 },
 ] };
 
 /** Four ships to start from. The first is free; stars unlock the rest (section 8). */
@@ -15,13 +15,13 @@ export const HULLS: Readonly<Record<string, { name: string; text: string; build:
   hearthwood: { name: 'Hearthwood', text: 'Built on a porch. Does everything a little.', build: STARTER },
   longhorn: { name: 'Longhorn', text: 'Heavy, tough and thirsty. Leans when it pushes.', build: { parts: [
     { part: 'core', col: 2, row: 2 }, { part: 'tank', col: 1, row: 1 }, { part: 'boiler', col: 2, row: 1 }, { part: 'plate', col: 3, row: 1 },
-    { part: 'leg', col: 0, row: 0 }, { part: 'twin', col: 1, row: 0 }, { part: 'leg', col: 3, row: 0 }] } },
+    { part: 'leg', col: 0, row: 0 }, { part: 'twin', col: 1, row: 0 }, { part: 'leg', col: 3, row: 0 }, { part: 'pepper', col: 2, row: 3 }] } },
   jackrabbit: { name: 'Jackrabbit', text: 'Light and quick, with one seat.', build: { parts: [
     { part: 'core', col: 2, row: 2 }, { part: 'tank', col: 1, row: 1 }, { part: 'gyro', col: 2, row: 1 }, { part: 'fins', col: 3, row: 1 },
-    { part: 'leg', col: 1, row: 0 }, { part: 'whisper', col: 2, row: 0 }, { part: 'leg', col: 3, row: 0 }] } },
+    { part: 'leg', col: 1, row: 0 }, { part: 'whisper', col: 2, row: 0 }, { part: 'leg', col: 3, row: 0 }, { part: 'pepper', col: 2, row: 3 }] } },
   espresso: { name: 'Espresso', text: 'Runs hot, serves breakfast. Lopsided.', build: { parts: [
     { part: 'core', col: 2, row: 2 }, { part: 'scoop', col: 1, row: 1 }, { part: 'boiler', col: 2, row: 1 }, { part: 'diner', col: 3, row: 1 },
-    { part: 'leg', col: 1, row: 0 }, { part: 'stub', col: 2, row: 0 }, { part: 'leg', col: 3, row: 0 }] } },
+    { part: 'leg', col: 1, row: 0 }, { part: 'stub', col: 2, row: 0 }, { part: 'leg', col: 3, row: 0 }, { part: 'pepper', col: 2, row: 3 }] } },
 };
 
 export function cells(p: Placed): [number, number][] {
@@ -64,7 +64,7 @@ export function computeStats(b: Build): ShipStats {
       if (n !== undefined && n !== i && PART[b.parts[n].part].hot) hot[n] = true;
     }
   });
-  const sum = { thrust: 0, burn: 0, fuel: 0, regen: 0, seats: 0, legs: 0, speedTol: 0, angleTol: 0, armor: 0, turnX: 1, windX: 1, plumeX: 1, scrapX: 1 };
+  const sum = { thrust: 0, burn: 0, fuel: 0, regen: 0, seats: 0, legs: 0, speedTol: 0, angleTol: 0, armor: 0, turnX: 1, windX: 1, plumeX: 1, scrapX: 1, gunX: 1, dmgX: 1 };
   let mass = 0, mx = 0, my = 0, tx = 0; const behaviors: string[] = [], legX: number[] = [], all = b.parts.flatMap(cells), low = Math.min(...all.map(([, y]) => y));
   b.parts.forEach((p, i) => {
     const d = PART[p.part], cx = p.col + d.w / 2, cy = p.row + d.h / 2;
@@ -81,7 +81,7 @@ export function computeStats(b: Build): ShipStats {
     mass, thrust: sum.thrust, burn: Math.max(LIMITS.minBurn, sum.burn), maxFuel: sum.fuel, regen: sum.regen, seats: sum.seats,
     turn: clamp(3.6 * Math.sqrt(16 / mass) * sum.turnX, ...LIMITS.turn), drift: clamp((cx - tx / (sum.thrust || 1)) * 0.5, -LIMITS.drift, LIMITS.drift),
     speedTol: clamp(44 + 8 * Math.min(4, sum.legs) + sum.speedTol, ...LIMITS.speedTol), angleTol: clamp(0.16 + 0.06 * stance + sum.angleTol, ...LIMITS.angleTol),
-    windX: clamp(sum.windX * Math.sqrt(all.length / 7), ...LIMITS.windX), plumeX: sum.plumeX, scrapX: sum.scrapX, armor: sum.armor,
+    windX: clamp(sum.windX * Math.sqrt(all.length / 7), ...LIMITS.windX), plumeX: sum.plumeX, scrapX: sum.scrapX, gunX: sum.gunX, dmgX: sum.dmgX, armor: sum.armor,
     feet: (my / mass - low) * CELL, halfWidth: Math.max(...all.map(([x]) => Math.max(Math.abs(x - cx), Math.abs(x + 1 - cx)))) * CELL, hot, behaviors,
   };
 }

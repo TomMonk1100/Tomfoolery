@@ -95,10 +95,10 @@ describe('the flame', () => {
     const foe = (id: number) => ({ id, kind: 'test', x: -500, y: -500, vx: 0, vy: 0, hp: 5, t: 0, mode: 'idle', marked: true });
     f.foes.push(foe(901), foe(902));
     step(f, idle);
-    expect([f.gateOpen, f.need]).toEqual([false, 'Burn the marked Hush: 2 left']);
+    expect([f.gateOpen, f.need]).toEqual([false, 'Bring down the marked Hush: 2 left']);
     f.foes[0].hp = 0;
     step(f, idle);
-    expect(f.need).toBe('Burn the marked Hush: 1 left');
+    expect(f.need).toBe('Bring down the marked Hush: 1 left');
     f.foes.length = 0;
     step(f, idle);
     step(f, idle);
@@ -124,16 +124,17 @@ describe('the flame', () => {
 describe('Flicker', () => {
   const dash = (f: Flight) => { step(f, press); for (let i = 0; i < 40 && f.ship.flicker > 0; i++) step(f, idle); };
 
-  it('moves 90 u the way the ship leans, straight up when nearly upright', () => {
+  it('moves 100 u the way the ship leans, straight up when nearly upright', () => {
     for (const [angle, want] of [[0, 0], [0.1, 0], [0.6, 0.6], [-1.2, -1.2]]) {
       const f = make();
+      f.foes.length = 0;
       put(f, 500, 300, angle);
       const { x, y } = f.ship;
       step(f, press);
       let steps = 1;
       while (f.ship.flicker > 0) { step(f, idle); steps++; }
       expect(steps * DT).toBeCloseTo(0.28, 1);
-      expect(Math.hypot(f.ship.x - x, f.ship.y - y)).toBeCloseTo(90, 0);
+      expect(Math.hypot(f.ship.x - x, f.ship.y - y)).toBeCloseTo(100, 0);
       expect(Math.atan2(f.ship.x - x, y - f.ship.y)).toBeCloseTo(want, 1);
       expect(f.events).toContainEqual({ type: 'ability', id: 'flicker' });
     }
@@ -181,7 +182,7 @@ describe('Flicker', () => {
     expect(y - f.ship.y).toBeGreaterThan(88);
   });
 
-  it('does nothing while landed, takes one press, and refills after 8 s or a landing', () => {
+  it('does nothing while landed, takes one press, and refills after 5 s or a landing', () => {
     const f = make();
     step(f, press);
     expect([f.ship.flicker, f.ship.charge]).toEqual([0, 1]);
@@ -190,7 +191,7 @@ describe('Flicker', () => {
     hold(f, 1, press);
     hold(f, secs(1), press); // held down: no second dash
     expect(f.ship.charge).toBe(0);
-    hold(f, secs(6.9), idle);
+    hold(f, secs(3.9), idle);
     expect(f.ship.charge).toBe(0);
     hold(f, secs(0.2), idle);
     expect(f.ship.charge).toBe(1);
@@ -227,7 +228,7 @@ describe('active parts', () => {
     const y = f.ship.y;
     step(f, press);
     while (f.ship.flicker > 0) step(f, idle);
-    expect(y - f.ship.y).toBeCloseTo(180, 0);
+    expect(y - f.ship.y).toBeCloseTo(200, 0);
   });
 
   it('slows time for 3 s, or 5 hot', () => {
@@ -276,7 +277,7 @@ describe('the Dark', () => {
       expect(Math.abs(reaches(f, f.pads.at(-1)!.x) - (f.par * k + darkDelay))).toBeLessThan(0.1);
     }
     const f = make();
-    expect(f.par).toBe(16 * (f.pads.length - 1) + 5 * (f.pads.length - 2));
+    expect(f.par).toBe(13 * (f.pads.length - 1) + 5 * (f.pads.length - 2));
   });
 
   it('waits 20 s, or not at all at a beacon', () => {

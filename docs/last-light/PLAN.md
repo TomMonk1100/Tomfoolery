@@ -6,7 +6,9 @@ the sections that package lists.
 
 ![The look to aim at](lookdev/target-flight.webp)
 
-**Status: playable in plain shapes at `/game/next/`, waiting at Gate 1.** Keep the table in
+**Status: Gate 1 was played once and failed: flying was the only verb and killing meant losing control.
+The fight was rebuilt in plain shapes, and Gate 1 is waiting to be played again. Section 2a says what
+changed and wins over sections 4 to 7 and the appendices. No 3D package starts before Tom says yes.** Keep the table in
 section 13 up to date. Where the code and the appendices differ, the code is right.
 
 | Section | | Section | |
@@ -105,7 +107,8 @@ run usually dies in act one after 5 to 8.
 | 69 upgrades are numbers you can't see | 42 parts bolted on a grid you can see, weigh and break |
 | Every level is the same errand | Seven kinds of stop, and you choose the route |
 | Camps are compulsory | Camps are a bet: the Dark is coming, do you go back for one more? |
-| The engine only moves you | **The engine is your weapon, your torch and your key** |
+| No fighting | Your guns aim themselves, your dash cuts, kills chain until the boiler blows |
+| The engine only moves you | The engine is also your torch and your key |
 | Out of fuel means falling | Out of fuel means burning the Ember itself |
 | Nothing is at stake | The sky behind you is your save file, and it is going dark |
 
@@ -114,9 +117,26 @@ run usually dies in act one after 5 to 8.
 1. **Everything is a landing.** Shops, rescues and bosses are all things you
    put the ship down on. Never add a system that ignores landing.
 2. **Still three buttons and one special:** left, right, thrust, ability. No
-   fire button, ever. Weapons fire themselves, and the flame is aimed by flying.
-3. **One flame, many uses.** Before adding a verb, ask if the flame can do it.
+   fire button, ever. Guns find their own targets. The player's choices are where
+   to fly, when to dash, and what to bolt on.
+3. **Never make the player point the engine where they don't want to go** to win a fight.
+   The flame burns what it touches, as a bonus. It is for crates and lanterns.
 4. **Gold is safe, cyan is useful, magenta hurts.** In every world, on every screen.
+
+### 2a. The fight (after Gate 1)
+
+| Rule | Where |
+| --- | --- |
+| Every ship starts with a Pepper Gun. Guns fire by themselves at what they can see; next to a boiler they fire faster | `sim/behaviors/weapons.ts` |
+| The dash finds a Hush near the lean, cuts through everything on its way, and comes out slow and upright. A kill gives the charge back | `sim/abilities.ts` |
+| Kills drop sparks (fuel, a little scrap), build a chain that lasts 4 s, and heat the boiler. Full heat is 6 s of overdrive: free thrust, guns twice as fast | `sim/fight.ts` |
+| If no Hush is near for 2 s in the air, a pack arrives from out of sight. The Dark spits gnats when it is close | `sim/fight.ts` |
+| Two new Hush: the Gnat, which comes in clouds, and the Needle, which shows its line before it flies it | `sim/foes/` |
+| The ship stands itself up faster, and the air holds it back above 150 | `sim/flight.ts` |
+| Every stop says what its parts are mostly: guns, engine, hull or odd. One offer is always a wild card | `sim/map.ts`, `sim/rewards.ts` |
+| Sound is built early, in `audio/`. W12 adds music | `audio/effects.ts` |
+
+Targets, held by `__tests__/fight.test.ts`: in act 1 no stretch of 10 s without a fight, and at least five kills in every flight.
 
 ---
 

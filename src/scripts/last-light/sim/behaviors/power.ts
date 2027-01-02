@@ -2,8 +2,8 @@
 import { pairsIn } from '../../data/pairs';
 import type { Flight, Point, ShipStats } from '../types';
 
-/** A shot of the ship's own: a rivet, or a Hush shot sent back. */
-export interface Bolt extends Point { vx: number; vy: number; life: number; damage: number; pierce: boolean; hit: number[] }
+/** A shot of the ship's own, or a Hush shot sent back. */
+export interface Bolt extends Point { kind: 'pepper' | 'rivet' | 'rocket' | 'back'; vx: number; vy: number; life: number; damage: number; pierce: boolean; hit: number[] }
 /** Something to draw for a moment. A ring's `x2` is its radius. */
 export interface Fx { kind: string; x: number; y: number; x2: number; y2: number; born: number; life: number }
 
