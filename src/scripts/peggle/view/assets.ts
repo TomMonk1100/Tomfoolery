@@ -1,8 +1,8 @@
 /**
- * Async cached loader for Tom's real cutouts, Theo mood sprites, and latte discs.
- * Never blocks the render loop: returns null while loading or on error.
+ * Async cached loader for Jungle Bounce painted biome backdrops and
+ * 8 animal guardian portraits. Never blocks the render loop.
  */
-import { BOARD_ART_DISCS, MASTER_LIST } from '../data/masters';
+import { BOARD_BIOMES, MASTER_LIST } from '../data/masters';
 
 const cache = new Map<string, HTMLImageElement>();
 const loading = new Set<string>();
@@ -28,19 +28,9 @@ export function getImage(src: string): HTMLImageElement | null {
 }
 
 export function preloadPeggleAssets(): void {
-  const urls = new Set<string>([
-    ...BOARD_ART_DISCS,
-    '/images/cutouts/pet-scout-body.webp',
-    '/images/cutouts/pet-scout-tail.webp',
-    '/images/cutouts/pet-theo.webp',
-    '/images/theo-mouse/o-theo.webp',
-  ]);
+  const urls = new Set<string>(Object.values(BOARD_BIOMES));
   for (const m of MASTER_LIST) {
     urls.add(m.portrait);
-    urls.add(m.icon);
-    if (m.moodSprites) {
-      Object.values(m.moodSprites).forEach((u) => urls.add(u));
-    }
   }
   urls.forEach((url) => getImage(url));
 }

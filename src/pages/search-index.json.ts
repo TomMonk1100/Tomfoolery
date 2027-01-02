@@ -147,11 +147,11 @@ export const GET: APIRoute = async () => {
     },
     {
       id: 'room-peggle',
-      title: 'Roast & Bounce',
+      title: 'Jungle Bounce',
       section: 'Room',
       href: '/peggle',
-      summary: 'A coffee, Snoopy, Scout, and Theo Peggle roguelike with simultaneous 1 to 4 player firing.',
-      keywords: 'peggle game play coffee snoopy scout theo roguelike multiplayer party 4 player duel coop webrtc',
+      summary: 'A jungle temple Peggle roguelike with 8 unlockable animals and simultaneous 1 to 4 player rooms.',
+      keywords: 'peggle game play jungle bounce monkey toucan tortoise frog jaguar eel macaw chameleon roguelike multiplayer 4 player coop',
     },
     {
       id: 'room-about',

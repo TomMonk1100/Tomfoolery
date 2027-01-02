@@ -1,16 +1,17 @@
 /**
- * HiDPI 2D Canvas renderer for Roast & Bounce (1–4 simultaneous players).
- * Features:
- *  - Cached offscreen walnut woodgrain + warm cafe spotlight cone
- *  - Gentle ambient coffee steam wisps
- *  - Rotating porcelain coaster medallion with Tom's real latte disc watermark
- *  - Ornate top brass arch with rivets & tapered portafilter cannons with kickback recoil + steam puffs
- *  - Gem-like 3D pegs & toasted biscotti bricks with shadows, enamel sheen, armor rivets, sizzling bomb fuses, caramel drips
- *  - Glass Bean-O-Tron (coffee-bean balls) & graduated Fever column (2x/3x/5x/10x ticks + crema bubbles)
- *  - Ceramic mug catcher with handle, dark crema top, steam, pyramid wings & wood/brass flippers
- *  - Tapered glowing ribbon trails, multi-shape rotating particles (dots, sparks, shards, confetti)
- *  - Smooth last-orange camera zoom + golden rotating sunbeams
+ * HiDPI 2D Canvas renderer for Jungle Bounce (1–4 simultaneous players).
+ * Built around one unified hand-painted Jungle Temple art direction:
+ *  - Full-bleed painted biome backdrop (Canopy, Ruins, Falls, Sanctuary) + readability veil
+ *  - Volumetric golden sunbeams & drifting bioluminescent fireflies
+ *  - Carved mossy stone border, gold corner medallions, swaying top fern fronds
+ *  - 2× supersampled faceted jewel pegs with additive bloom halos & contact shadows
+ *  - Carved sandstone/sun-amber bricks, bronze armor rings, magma bombs, golden sap drips
+ *  - 8 distinct animated animal orbs matching each animal's physics & theme
+ *  - Carved stone totem cannons with circular painted animal medallions & recoil
+ *  - Wooden-gold jungle canoe catcher gliding on shimmering turquoise river mist
+ *  - Sleek dark obsidian-jade & gold floating callouts (de-overlapped, max 4 big banners)
  */
+import { BOARD_BIOMES, MASTERS } from '../data/masters';
 import { getFeverMultiplier, simulateTrajectory } from '../sim/physics';
 import {
   BOARD_H,
@@ -20,9 +21,11 @@ import {
   LAUNCH_Y,
   PLAYER_COLORS,
   ULTRA_FEVER_CUPS,
+  type Ball,
   type BoardState,
   type Cannon,
   type Peg,
+  type PegKind,
 } from '../sim/types';
 import { getImage } from './assets';
 
@@ -109,7 +112,7 @@ export function stepVisualEffects(fx: VisualEffects, dt: number, reducedMotion: 
       fx.popups.splice(i, 1);
       continue;
     }
-    pop.y -= (reducedMotion ? 10 : 28) * dt;
+    pop.y -= (reducedMotion ? 8 : 24) * dt;
   }
 
   for (let i = fx.shockwaves.length - 1; i >= 0; i--) {
@@ -142,12 +145,12 @@ export function spawnBurst(
       x,
       y,
       vx: Math.cos(a) * s,
-      vy: Math.sin(a) * s - (shape === 'confetti' ? 110 : 48),
-      r: shape === 'confetti' ? 4 + Math.random() * 3.5 : shape === 'spark' ? 4.5 + Math.random() * 3 : 2.3 + Math.random() * 3.4,
+      vy: Math.sin(a) * s - (shape === 'confetti' ? 115 : 44),
+      r: shape === 'confetti' ? 4 + Math.random() * 3.5 : shape === 'spark' ? 4.5 + Math.random() * 3 : 2.3 + Math.random() * 3.2,
       color,
-      life: shape === 'confetti' ? 1.1 + Math.random() * 0.6 : 0.45 + Math.random() * 0.38,
-      maxLife: shape === 'confetti' ? 1.7 : 0.83,
-      gravity: shape === 'confetti' ? 185 : 340,
+      life: shape === 'confetti' ? 1.15 + Math.random() * 0.65 : 0.45 + Math.random() * 0.38,
+      maxLife: shape === 'confetti' ? 1.8 : 0.83,
+      gravity: shape === 'confetti' ? 170 : 320,
       shape,
       rot: Math.random() * Math.PI * 2,
       vrot: (Math.random() - 0.5) * 9,
@@ -165,8 +168,8 @@ export function spawnPopup(
   sub?: string,
   bg?: string,
 ): void {
-  let nx = Math.max(big ? 92 : 76, Math.min(BOARD_W - (big ? 92 : 76), x));
-  let ny = Math.max(big ? 78 : 60, Math.min(BOARD_H - (big ? 64 : 54), y));
+  let nx = Math.max(big ? 96 : 76, Math.min(BOARD_W - (big ? 96 : 76), x));
+  let ny = Math.max(big ? 82 : 62, Math.min(BOARD_H - (big ? 68 : 54), y));
 
   if (big) {
     let bigCount = 0;
@@ -183,11 +186,11 @@ export function spawnPopup(
 
     for (let tries = 0; tries < 5; tries++) {
       const collides = fx.popups.some(
-        (p) => p.big && Math.abs(p.x - nx) < 150 && Math.abs(p.y - ny) < 44,
+        (p) => p.big && Math.abs(p.x - nx) < 155 && Math.abs(p.y - ny) < 46,
       );
       if (!collides) break;
-      if (ny - 46 >= 78) ny -= 46;
-      else ny = Math.min(BOARD_H - 64, ny + 46);
+      if (ny - 48 >= 82) ny -= 48;
+      else ny = Math.min(BOARD_H - 68, ny + 48);
     }
   }
 
@@ -204,930 +207,1045 @@ export function spawnPopup(
   });
 }
 
-let cachedBoardTex: HTMLCanvasElement | null = null;
+// ---------------------------------------------------------------------------
+// 2x Supersampled Gem Sprite Cache
+// ---------------------------------------------------------------------------
 
-function getWalnutBoardTexture(): HTMLCanvasElement | null {
+interface GemPalette {
+  rim: string;
+  outer: string;
+  mid: string;
+  core: string;
+  glow: string;
+}
+
+const GEM_PALETTES: Record<PegKind, { idle: GemPalette; lit: GemPalette }> = {
+  blue: {
+    idle: { rim: '#0B3A5C', outer: '#0F6292', mid: '#26A5DC', core: '#B6F0FF', glow: 'rgba(56, 189, 248, 0.35)' },
+    lit: { rim: '#1B6CA8', outer: '#38BDF8', mid: '#BAE6FD', core: '#FFFFFF', glow: 'rgba(125, 211, 252, 0.72)' },
+  },
+  orange: {
+    idle: { rim: '#6B1F06', outer: '#C2410C', mid: '#FB923C', core: '#FFEDD5', glow: 'rgba(251, 146, 60, 0.55)' },
+    lit: { rim: '#B45309', outer: '#F59E0B', mid: '#FDE68A', core: '#FFFFFF', glow: 'rgba(253, 224, 71, 0.9)' },
+  },
+  green: {
+    idle: { rim: '#064E3B', outer: '#059669', mid: '#34D399', core: '#D1FAE5', glow: 'rgba(52, 211, 153, 0.55)' },
+    lit: { rim: '#047857', outer: '#10B981', mid: '#A7F3D0', core: '#FFFFFF', glow: 'rgba(110, 231, 183, 0.85)' },
+  },
+  purple: {
+    idle: { rim: '#3B0764', outer: '#7E22CE', mid: '#C084FC', core: '#F3E8FF', glow: 'rgba(192, 132, 252, 0.5)' },
+    lit: { rim: '#6B21A8', outer: '#A855F7', mid: '#E9D5FF', core: '#FFFFFF', glow: 'rgba(216, 180, 254, 0.85)' },
+  },
+  star: {
+    idle: { rim: '#78350F', outer: '#D97706', mid: '#FACC15', core: '#FEF9C3', glow: 'rgba(250, 204, 21, 0.65)' },
+    lit: { rim: '#A16207', outer: '#FACC15', mid: '#FEF08A', core: '#FFFFFF', glow: 'rgba(254, 240, 138, 0.95)' },
+  },
+};
+
+const gemSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function getGemSprite(kind: PegKind, lit: boolean): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null;
-  if (cachedBoardTex) return cachedBoardTex;
+  const key = `${kind}:${lit ? 1 : 0}`;
+  const hit = gemSpriteCache.get(key);
+  if (hit) return hit;
 
+  const size = 64;
+  const half = size / 2;
+  const r = 23;
   const off = document.createElement('canvas');
-  off.width = BOARD_W;
-  off.height = BOARD_H;
-  const octx = off.getContext('2d');
-  if (!octx) return null;
+  off.width = size;
+  off.height = size;
+  const c = off.getContext('2d');
+  if (!c) return null;
 
-  // Deep espresso walnut base gradient
-  const base = octx.createRadialGradient(BOARD_W / 2, BOARD_H * 0.34, 30, BOARD_W / 2, BOARD_H * 0.5, 560);
-  base.addColorStop(0, '#472E21');
-  base.addColorStop(0.55, '#2A1A13');
-  base.addColorStop(1, '#170E0A');
-  octx.fillStyle = base;
-  octx.fillRect(0, 0, BOARD_W, BOARD_H);
+  const pal = lit ? GEM_PALETTES[kind].lit : GEM_PALETTES[kind].idle;
 
-  // Subtle horizontal walnut woodgrain bands
-  octx.save();
-  for (let y = 0; y < BOARD_H; y += 6) {
-    const wave = Math.sin(y * 0.045) * 0.5 + 0.5;
-    const alpha = 0.025 + wave * 0.035;
-    octx.strokeStyle = y % 12 === 0 ? `rgba(18, 9, 5, ${alpha})` : `rgba(255, 214, 165, ${alpha * 0.45})`;
-    octx.lineWidth = 2 + (y % 18 === 0 ? 1.5 : 0);
-    octx.beginPath();
-    octx.moveTo(0, y);
-    for (let x = 0; x <= BOARD_W; x += 40) {
-      octx.lineTo(x, y + Math.sin(x * 0.008 + y * 0.03) * 3.2);
+  // Soft outer rim shadow ring
+  c.beginPath();
+  c.arc(half, half, r + 2.2, 0, Math.PI * 2);
+  c.fillStyle = pal.rim;
+  c.fill();
+
+  // Main faceted jewel radial gradient
+  const grad = c.createRadialGradient(half - 6, half - 7, 2, half, half, r);
+  grad.addColorStop(0, pal.core);
+  grad.addColorStop(0.32, pal.mid);
+  grad.addColorStop(0.84, pal.outer);
+  grad.addColorStop(1, pal.rim);
+  c.beginPath();
+  c.arc(half, half, r, 0, Math.PI * 2);
+  c.fillStyle = grad;
+  c.fill();
+
+  // Subtle octagon jewel facet cut inside
+  c.save();
+  c.translate(half, half);
+  c.strokeStyle = lit ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.22)';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + Math.PI / 8;
+    const fx = Math.cos(a) * (r * 0.62);
+    const fy = Math.sin(a) * (r * 0.62);
+    if (i === 0) c.moveTo(fx, fy);
+    else c.lineTo(fx, fy);
+  }
+  c.closePath();
+  c.stroke();
+  c.restore();
+
+  // Crisp upper-left enamel specular highlight crescent
+  c.beginPath();
+  c.ellipse(half - 6.5, half - 8, 8.5, 4.8, -0.55, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  c.fill();
+
+  // Tiny warm bottom caustic bounce light
+  c.beginPath();
+  c.ellipse(half + 5, half + 11, 7, 2.8, -0.25, 0, Math.PI * 2);
+  c.fillStyle = 'rgba(255, 255, 230, 0.34)';
+  c.fill();
+
+  // Gold carved star glyph for star pegs
+  if (kind === 'star') {
+    c.save();
+    c.translate(half, half);
+    c.fillStyle = lit ? '#FFFFFF' : '#78350F';
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      const sr = i % 2 === 0 ? 11 : 4.8;
+      if (i === 0) c.moveTo(Math.cos(a) * sr, Math.sin(a) * sr);
+      else c.lineTo(Math.cos(a) * sr, Math.sin(a) * sr);
     }
-    octx.stroke();
-  }
-  octx.restore();
-
-  // Warm overhead café spotlight cone
-  const spot = octx.createRadialGradient(BOARD_W / 2, -20, 40, BOARD_W / 2, 160, 480);
-  spot.addColorStop(0, 'rgba(255, 226, 168, 0.22)');
-  spot.addColorStop(0.45, 'rgba(255, 196, 120, 0.06)');
-  spot.addColorStop(1, 'transparent');
-  octx.fillStyle = spot;
-  octx.fillRect(0, 0, BOARD_W, BOARD_H);
-
-  // Subtle brass blueprint arcs
-  octx.strokeStyle = 'rgba(255, 224, 178, 0.04)';
-  octx.lineWidth = 1;
-  for (let r = 120; r <= 440; r += 80) {
-    octx.beginPath();
-    octx.arc(BOARD_W / 2, BOARD_H * 0.49, r, 0, Math.PI * 2);
-    octx.stroke();
+    c.closePath();
+    c.fill();
+    c.restore();
   }
 
-  // Ornate brass corner brackets
-  octx.strokeStyle = 'rgba(241, 177, 43, 0.42)';
-  octx.lineWidth = 3;
-  const corners: readonly [number, number, number, number][] = [
-    [14, 14, 1, 1],
-    [BOARD_W - 14, 14, -1, 1],
-    [14, BOARD_H - 14, 1, -1],
-    [BOARD_W - 14, BOARD_H - 14, -1, -1],
-  ];
-  for (const [cx, cy, dx, dy] of corners) {
-    octx.beginPath();
-    octx.moveTo(cx + dx * 28, cy);
-    octx.lineTo(cx, cy);
-    octx.lineTo(cx, cy + dy * 28);
-    octx.stroke();
-    octx.fillStyle = '#FCD34D';
-    octx.beginPath();
-    octx.arc(cx + dx * 8, cy + dy * 8, 2.5, 0, Math.PI * 2);
-    octx.fill();
-  }
-
-  cachedBoardTex = off;
+  gemSpriteCache.set(key, off);
   return off;
 }
 
-function pegColors(peg: Peg): { hi: string; mid: string; deep: string; glow: string } {
-  if (peg.kind === 'orange') return { hi: '#FFF2DE', mid: '#FF7A1F', deep: '#B83900', glow: '#FFB347' };
-  if (peg.kind === 'green') return { hi: '#E8FFF4', mid: '#19C26A', deep: '#076E3A', glow: '#6EE7B7' };
-  if (peg.kind === 'purple') return { hi: '#FAF2FF', mid: '#A855F7', deep: '#5B189A', glow: '#D8B4FE' };
-  if (peg.kind === 'star') return { hi: '#FFFCE6', mid: '#FFC61A', deep: '#B45309', glow: '#FEF08A' };
-  return { hi: '#EFF6FF', mid: '#3B82F6', deep: '#1E3A8A', glow: '#93C5FD' };
-}
+// ---------------------------------------------------------------------------
+// Ambient jungle fireflies (deterministic seed positions)
+// ---------------------------------------------------------------------------
 
-function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-}
+const FIREFLIES = Array.from({ length: 18 }, (_, i) => ({
+  x: ((i * 197 + 43) % 740) + 30,
+  y: ((i * 131 + 79) % 490) + 55,
+  phase: i * 1.37,
+  speed: 0.4 + (i % 5) * 0.14,
+  r: 1.6 + (i % 3) * 0.85,
+  hue: i % 4 === 0 ? '#67E8F9' : '#FDE047',
+}));
 
-function drawBoardBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, time: number, reducedMotion: boolean): void {
-  const tex = getWalnutBoardTexture();
-  if (tex) {
-    ctx.drawImage(tex, 0, 0);
+function drawBackdrop(ctx: CanvasRenderingContext2D, board: BoardState, t: number, reducedMotion: boolean): void {
+  const src = BOARD_BIOMES[board.spec.biome] || BOARD_BIOMES.canopy;
+  const img = getImage(src);
+
+  if (img) {
+    // Cover fit 800x620 cleanly
+    const scale = Math.max(BOARD_W / img.width, BOARD_H / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    ctx.drawImage(img, (BOARD_W - dw) / 2, (BOARD_H - dh) / 2, dw, dh);
   } else {
-    ctx.fillStyle = '#261812';
+    const g = ctx.createRadialGradient(BOARD_W / 2, BOARD_H * 0.35, 30, BOARD_W / 2, BOARD_H * 0.5, 560);
+    g.addColorStop(0, '#164134');
+    g.addColorStop(0.55, '#0B241D');
+    g.addColorStop(1, '#05120E');
+    ctx.fillStyle = g;
     ctx.fillRect(0, 0, BOARD_W, BOARD_H);
   }
 
-  // Gentle ambient café steam wisps rising in the background
-  if (!reducedMotion) {
-    ctx.save();
-    for (let i = 0; i < 4; i++) {
-      const baseX = 160 + i * 165;
-      const sway = Math.sin(time * 0.55 + i * 1.9) * 28;
-      const progress = (time * 0.14 + i * 0.27) % 1;
-      const yStart = BOARD_H - 90 - progress * 220;
-      ctx.globalAlpha = Math.sin(progress * Math.PI) * 0.06;
-      ctx.strokeStyle = '#FFF8E6';
-      ctx.lineWidth = 18;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(baseX + sway * 0.4, yStart + 140);
-      ctx.bezierCurveTo(baseX - sway, yStart + 70, baseX + sway, yStart + 20, baseX, yStart - 60);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
+  // Gentle readability veil so bright glowing gems pop crisply against painted ruins
+  const veil = ctx.createRadialGradient(BOARD_W / 2, BOARD_H * 0.46, 80, BOARD_W / 2, BOARD_H * 0.5, 500);
+  veil.addColorStop(0, 'rgba(6, 20, 16, 0.42)');
+  veil.addColorStop(0.65, 'rgba(5, 16, 13, 0.52)');
+  veil.addColorStop(1, 'rgba(3, 10, 8, 0.68)');
+  ctx.fillStyle = veil;
+  ctx.fillRect(0, 0, BOARD_W, BOARD_H);
 
-  // Porcelain coaster medallion framing Tom's real latte disc watermark
-  const discImg = getImage(board.spec.artDisc);
-  const cx = BOARD_W / 2;
-  const cy = BOARD_H * 0.49;
-  const rad = 176;
-
+  // Volumetric golden sunbeams swaying slowly from upper canopy
   ctx.save();
-  // Soft shadow under coaster
-  ctx.beginPath();
-  ctx.arc(cx, cy + 5, rad + 16, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-  ctx.fill();
-
-  // Cream porcelain saucer rim
-  const rimGrad = ctx.createRadialGradient(cx, cy, rad - 4, cx, cy, rad + 14);
-  rimGrad.addColorStop(0, 'rgba(255, 248, 232, 0.16)');
-  rimGrad.addColorStop(0.7, 'rgba(218, 194, 158, 0.11)');
-  rimGrad.addColorStop(1, 'rgba(130, 90, 52, 0.06)');
-  ctx.beginPath();
-  ctx.arc(cx, cy, rad + 13, 0, Math.PI * 2);
-  ctx.fillStyle = rimGrad;
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(241, 177, 43, 0.26)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  if (discImg) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    if (!reducedMotion) ctx.rotate(time * 0.055);
-    ctx.globalAlpha = board.feverActive ? 0.28 : 0.19;
+  ctx.globalCompositeOperation = 'lighter';
+  const sway = reducedMotion ? 0 : Math.sin(t * 0.35) * 26;
+  for (let i = 0; i < 3; i++) {
+    const bx = 140 + i * 240 + sway * (i === 1 ? -0.6 : 1);
+    const beamGrad = ctx.createLinearGradient(bx - 40, 0, bx + 110, 520);
+    beamGrad.addColorStop(0, 'rgba(255, 226, 138, 0.08)');
+    beamGrad.addColorStop(0.5, 'rgba(255, 214, 112, 0.035)');
+    beamGrad.addColorStop(1, 'rgba(255, 214, 112, 0)');
+    ctx.fillStyle = beamGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, rad, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.drawImage(discImg, -rad - 2, -rad - 2, (rad + 2) * 2, (rad + 2) * 2);
-    ctx.restore();
-  }
-  ctx.restore();
-
-  // Mirror Mug bottom angled corner kickers when relic owned
-  if (board.relics.some((r) => r.includes('mirror-mug'))) {
-    ctx.save();
-    ctx.strokeStyle = '#FFC61A';
-    ctx.lineWidth = 8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(8, BOARD_H - 96);
-    ctx.lineTo(106, BOARD_H - 22);
-    ctx.moveTo(BOARD_W - 8, BOARD_H - 96);
-    ctx.lineTo(BOARD_W - 106, BOARD_H - 22);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Subtle brass top rail mounting bar spanning across all cannon turrets
-  ctx.save();
-  const railGrad = ctx.createLinearGradient(0, 14, 0, 32);
-  railGrad.addColorStop(0, '#78481A');
-  railGrad.addColorStop(0.5, '#FCD34D');
-  railGrad.addColorStop(1, '#45240C');
-  ctx.strokeStyle = railGrad;
-  ctx.lineWidth = 7;
-  ctx.beginPath();
-  ctx.moveTo(32, 24);
-  ctx.quadraticCurveTo(BOARD_W / 2, 10, BOARD_W - 32, 24);
-  ctx.stroke();
-  for (let rx = 70; rx <= BOARD_W - 70; rx += 110) {
-    ctx.fillStyle = '#FFF7ED';
-    ctx.beginPath();
-    ctx.arc(rx, 24 - Math.sin(((rx - 32) / (BOARD_W - 64)) * Math.PI) * 7, 2.2, 0, Math.PI * 2);
+    ctx.moveTo(bx - 45, 0);
+    ctx.lineTo(bx + 35, 0);
+    ctx.lineTo(bx + 170, 560);
+    ctx.lineTo(bx + 20, 560);
+    ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
 
-  // Outer brass frame (rainbow pulsing during Extreme Fever!)
+  // Ambient drifting jungle fireflies
   ctx.save();
-  ctx.strokeStyle = board.feverActive
-    ? `hsl(${(time * 220) % 360}, 92%, 65%)`
-    : 'rgba(241, 177, 43, 0.45)';
-  ctx.lineWidth = board.feverActive ? 6 : 3;
-  ctx.strokeRect(5, 5, BOARD_W - 10, BOARD_H - 10);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const f of FIREFLIES) {
+    const ox = reducedMotion ? 0 : Math.sin(t * f.speed + f.phase) * 18;
+    const oy = reducedMotion ? 0 : Math.cos(t * f.speed * 0.7 + f.phase) * 14;
+    const pulse = 0.3 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.8 + f.phase * 2));
+    const fx = f.x + ox;
+    const fy = f.y + oy;
+    const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, f.r * 5);
+    g.addColorStop(0, f.hue);
+    g.addColorStop(0.35, `rgba(253, 224, 71, ${pulse * 0.4})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(fx, fy, f.r * 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
-  // Subtle stage label above mug lane
+  // Shimmering turquoise jungle river mist across bottom floor
+  const river = ctx.createLinearGradient(0, BOARD_H - 64, 0, BOARD_H);
+  river.addColorStop(0, 'rgba(13, 148, 136, 0)');
+  river.addColorStop(0.55, 'rgba(13, 148, 136, 0.22)');
+  river.addColorStop(1, 'rgba(6, 78, 59, 0.55)');
+  ctx.fillStyle = river;
+  ctx.fillRect(0, BOARD_H - 64, BOARD_W, 64);
+
+  // Subtle board title engraved near bottom above river
   ctx.save();
-  ctx.fillStyle = 'rgba(255, 244, 224, 0.42)';
-  ctx.font = '700 13px "Overpass Variable", ui-sans-serif, sans-serif';
+  ctx.font = '700 13px "Overpass Variable", Overpass, system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(
-    `${board.spec.isBoss ? 'Boss: ' : ''}${board.spec.name} · Seed ${board.spec.seedCode}`,
-    BOARD_W / 2,
-    BOARD_H - 64,
-  );
+  ctx.fillStyle = 'rgba(245, 228, 184, 0.56)';
+  ctx.fillText(`${board.spec.name} · Seed ${board.spec.seedCode}`, BOARD_W / 2, BOARD_H - 58);
   ctx.restore();
 }
 
-function drawRails(ctx: CanvasRenderingContext2D, board: BoardState, time: number): void {
-  const fever = getFeverMultiplier(board);
-
-  // Left rail: beveled Glass Bean-O-Tron showing P1 roasted coffee-bean balls
+function drawTempleFrame(ctx: CanvasRenderingContext2D, t: number, reducedMotion: boolean): void {
+  // Subtle mossy carved-stone perimeter frame
   ctx.save();
-  const lx = 12;
-  const ly = 112;
-  const lw = 19;
-  const lh = 228;
-  drawRoundedRect(ctx, lx, ly, lw, lh, 9);
-  ctx.fillStyle = 'rgba(14, 8, 5, 0.78)';
-  ctx.fill();
-  ctx.strokeStyle = 'rgba(241, 177, 43, 0.55)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(229, 185, 76, 0.48)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(8, 8, BOARD_W - 16, BOARD_H - 16);
 
-  // Brass end caps
-  ctx.fillStyle = '#B45309';
-  drawRoundedRect(ctx, lx - 2, ly - 5, lw + 4, 8, 3);
-  ctx.fill();
-  drawRoundedRect(ctx, lx - 2, ly + lh - 3, lw + 4, 8, 3);
-  ctx.fill();
+  ctx.strokeStyle = 'rgba(16, 48, 36, 0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(12, 12, BOARD_W - 24, BOARD_H - 24);
 
-  const maxShow = Math.min(11, board.cannons[0].ballsLeft);
-  for (let i = 0; i < maxShow; i++) {
-    const by = ly + lh - 14 - i * 19;
+  // Gold carved corner medallions
+  const corners: [number, number][] = [
+    [16, 16],
+    [BOARD_W - 16, 16],
+    [16, BOARD_H - 16],
+    [BOARD_W - 16, BOARD_H - 16],
+  ];
+  for (const [cx, cy] of corners) {
+    const g = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, 8);
+    g.addColorStop(0, '#FEF08A');
+    g.addColorStop(0.6, '#CA8A04');
+    g.addColorStop(1, '#713F12');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(lx + lw / 2, by, 6.8, 0, Math.PI * 2);
-    const bg = ctx.createRadialGradient(lx + lw / 2 - 2, by - 2, 1, lx + lw / 2, by, 7);
-    bg.addColorStop(0, '#FDE68A');
-    bg.addColorStop(0.55, PLAYER_COLORS[0]);
-    bg.addColorStop(1, '#78350F');
-    ctx.fillStyle = bg;
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
     ctx.fill();
-    // Subtle roasted bean center crease
-    ctx.strokeStyle = 'rgba(69, 26, 3, 0.7)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(lx + lw / 2 - 1, by - 4);
-    ctx.quadraticCurveTo(lx + lw / 2 + 1.5, by, lx + lw / 2 - 1, by + 4);
-    ctx.stroke();
   }
-  // Glass specular highlight streak
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.fillRect(lx + 3, ly + 8, 3.5, lh - 16);
 
-  // Right rail: Graduated Fever Column with 2x / 3x / 5x / 10x ticks & bubbles
-  const rx = BOARD_W - 31;
-  drawRoundedRect(ctx, rx, ly, lw, lh, 9);
-  ctx.fillStyle = 'rgba(14, 8, 5, 0.78)';
+  // Carved stone top canopy bar for the totem cannons
+  const railGrad = ctx.createLinearGradient(0, 14, 0, 34);
+  railGrad.addColorStop(0, '#44574A');
+  railGrad.addColorStop(0.45, '#29382E');
+  railGrad.addColorStop(1, '#162019');
+  ctx.fillStyle = railGrad;
+  ctx.beginPath();
+  ctx.roundRect(76, 16, BOARD_W - 152, 14, 7);
   ctx.fill();
-  ctx.strokeStyle = board.feverActive ? '#FFC61A' : 'rgba(241, 177, 43, 0.55)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(229, 185, 76, 0.55)';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  const fillH = Math.round((lh - 8) * fever.ratio);
-  const fGrad = ctx.createLinearGradient(0, ly + lh, 0, ly);
-  fGrad.addColorStop(0, '#D97706');
-  fGrad.addColorStop(0.5, '#FF5C1F');
-  fGrad.addColorStop(1, '#FFC61A');
-  ctx.fillStyle = fGrad;
-  if (fillH > 0) {
-    drawRoundedRect(ctx, rx + 3, ly + lh - 4 - fillH, lw - 6, fillH, 5);
-    ctx.fill();
-    // Animated crema bubbles rising inside Fever liquid
-    ctx.fillStyle = 'rgba(255, 251, 235, 0.55)';
+  // Hanging swaying corner fern silhouettes
+  const sway = reducedMotion ? 0 : Math.sin(t * 1.1) * 0.04;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side < 0 ? 12 : BOARD_W - 12, 12);
+    ctx.rotate(side * (-0.15 + sway));
+    ctx.fillStyle = 'rgba(15, 55, 39, 0.72)';
     for (let i = 0; i < 4; i++) {
-      const bProg = (time * 0.45 + i * 0.25) % 1;
-      const bx = rx + 6 + ((i * 7) % 8);
-      const by = ly + lh - 8 - bProg * Math.max(8, fillH - 8);
       ctx.beginPath();
-      ctx.arc(bx, by, 1.8, 0, Math.PI * 2);
+      ctx.ellipse(-side * (18 + i * 14), 8 + i * 9, 14, 5, -side * (0.35 + i * 0.14), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawLastOrangeAura(ctx: CanvasRenderingContext2D, board: BoardState, t: number, reducedMotion: boolean): void {
+  if (board.orangeLeft !== 1 || board.feverActive) return;
+  const target = board.pegs.find((p) => !p.removed && !p.lit && p.kind === 'orange');
+  if (!target) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(target.x, target.y);
+  ctx.rotate(reducedMotion ? 0 : t * 0.4);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    const g = ctx.createLinearGradient(0, 0, 120, 0);
+    g.addColorStop(0, 'rgba(253, 224, 71, 0.25)');
+    g.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -4);
+    ctx.lineTo(130, -14);
+    ctx.lineTo(130, 14);
+    ctx.lineTo(0, 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawPeg(ctx: CanvasRenderingContext2D, peg: Peg, board: BoardState, t: number): void {
+  if (peg.removed) return;
+  const pulseScale = 1 + peg.pulse * 0.65;
+  const isFinalOrange = !peg.lit && peg.kind === 'orange' && board.orangeLeft === 1;
+  const pal = peg.lit ? GEM_PALETTES[peg.kind].lit : GEM_PALETTES[peg.kind].idle;
+
+  ctx.save();
+  ctx.translate(peg.x, peg.y);
+  ctx.scale(pulseScale, pulseScale);
+
+  // Additive jewel bloom halo
+  if (peg.lit || peg.kind === 'orange' || peg.kind === 'green' || peg.kind === 'star' || isFinalOrange) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const glowR = peg.r * (isFinalOrange ? 3.2 : peg.lit ? 2.6 : 1.95);
+    const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, glowR);
+    glow.addColorStop(0, pal.glow);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (peg.shape === 'brick') {
+    ctx.rotate(peg.angle);
+    const w = peg.halfLen * 2 + peg.r * 1.4;
+    const h = peg.r * 1.68;
+    // Contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2 + 4, w, h, h / 2);
+    ctx.fill();
+
+    // Carved stone/gem brick fill
+    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+    g.addColorStop(0, pal.core);
+    g.addColorStop(0.28, pal.mid);
+    g.addColorStop(0.85, pal.outer);
+    g.addColorStop(1, pal.rim);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, h / 2);
+    ctx.fill();
+    ctx.strokeStyle = peg.lit ? 'rgba(255,255,255,0.75)' : pal.rim;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Incised specular sheen
+    ctx.fillStyle = 'rgba(255,255,255,0.34)';
+    ctx.beginPath();
+    ctx.roundRect(-w / 2 + 6, -h / 2 + 3, w - 12, h * 0.28, 4);
+    ctx.fill();
+  } else {
+    // Grounded contact shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 3.5, peg.r * 0.96, peg.r * 0.85, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const sprite = getGemSprite(peg.kind, peg.lit);
+    if (sprite) {
+      const drawR = peg.r * 1.38;
+      ctx.drawImage(sprite, -drawR, -drawR, drawR * 2, drawR * 2);
+    } else {
+      ctx.fillStyle = pal.mid;
+      ctx.beginPath();
+      ctx.arc(0, 0, peg.r, 0, Math.PI * 2);
       ctx.fill();
     }
   }
-  // Tick marks & multiplier labels
-  ctx.font = '800 9px "Overpass Variable", ui-sans-serif, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  const ticks: readonly [number, string][] = [
-    [0.25, '2×'],
-    [0.45, '3×'],
-    [0.65, '5×'],
-    [0.85, '10×'],
-  ];
-  for (const [ratio, label] of ticks) {
-    const ty = ly + lh - 4 - ratio * (lh - 8);
-    ctx.strokeStyle = 'rgba(255, 248, 230, 0.45)';
-    ctx.lineWidth = 1.2;
+
+  // Player attribution ring in multiplayer once hit
+  if (peg.lit && board.isMultiplayer && peg.hitBy !== null) {
+    ctx.strokeStyle = peg.hitBy === 'multi' ? '#FEF08A' : PLAYER_COLORS[peg.hitBy];
+    ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.moveTo(rx + 2, ty);
-    ctx.lineTo(rx + lw - 2, ty);
+    ctx.arc(0, 0, peg.r + 3.2, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = fever.ratio >= ratio ? '#FFC61A' : 'rgba(255, 248, 230, 0.55)';
-    ctx.fillText(label, rx - 4, ty);
   }
-  // Brass end caps on right rail
-  ctx.fillStyle = '#B45309';
-  drawRoundedRect(ctx, rx - 2, ly - 5, lw + 4, 8, 3);
-  ctx.fill();
-  drawRoundedRect(ctx, rx - 2, ly + lh - 3, lw + 4, 8, 3);
-  ctx.fill();
+
+  // Bronze temple armor ring (2-hit peg)
+  if (peg.armor > 0) {
+    ctx.strokeStyle = '#E5B94C';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, peg.r + 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.fillStyle = '#FEF08A';
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * (peg.r + 2.2), Math.sin(a) * (peg.r + 2.2), 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Magma bomb orb fuse & pulsing ember spark
+  if (peg.modifier === 'bomb' && !peg.detonated) {
+    ctx.strokeStyle = '#292524';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -peg.r + 2);
+    ctx.quadraticCurveTo(6, -peg.r - 8, 10, -peg.r - 6);
+    ctx.stroke();
+
+    const flick = 0.7 + 0.3 * Math.sin(t * 18 + peg.id);
+    ctx.fillStyle = '#F97316';
+    ctx.beginPath();
+    ctx.arc(10, -peg.r - 6, 4.2 * flick, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.arc(10, -peg.r - 6, 2.1 * flick, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Golden tree-sap cap (caramel drip modifier)
+  if (peg.modifier === 'caramel') {
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.85)';
+    ctx.beginPath();
+    ctx.arc(-4, peg.r - 1, 3.2, 0, Math.PI * 2);
+    ctx.arc(4, peg.r + 1, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   ctx.restore();
 }
 
-function drawPortals(ctx: CanvasRenderingContext2D, board: BoardState, time: number): void {
+function drawPortals(ctx: CanvasRenderingContext2D, board: BoardState, t: number): void {
   for (const p of board.portals) {
     ctx.save();
     ctx.translate(p.x, p.y);
-    const pulseScale = 1 + p.pulse * 0.45;
-    ctx.scale(pulseScale, pulseScale);
+    ctx.rotate(t * 1.4);
 
-    const grad = ctx.createRadialGradient(0, 0, 3, 0, 0, p.r + 8);
-    grad.addColorStop(0, '#090D1A');
-    grad.addColorStop(0.5, p.color);
-    grad.addColorStop(1, 'transparent');
-    ctx.fillStyle = grad;
+    ctx.globalCompositeOperation = 'lighter';
+    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, p.r * 1.7);
+    aura.addColorStop(0, '#FFFFFF');
+    aura.addColorStop(0.4, p.color);
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, p.r + 8, 0, Math.PI * 2);
+    ctx.arc(0, 0, p.r * 1.7, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
 
-    // Outer dashed ring
-    ctx.save();
-    ctx.rotate(time * 2.8 * (p.id % 2 === 0 ? 1 : -1));
-    ctx.strokeStyle = '#FFFDF5';
-    ctx.lineWidth = 2.4;
-    ctx.setLineDash([7, 6]);
+    ctx.strokeStyle = '#E0F2FE';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    ctx.arc(0, 0, p.r - 2, 0, Math.PI * 2);
+    ctx.arc(0, 0, p.r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.restore();
-
-    // Counter-rotating inner swirl
-    ctx.save();
-    ctx.rotate(-time * 4.2 * (p.id % 2 === 0 ? 1 : -1));
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([4, 5]);
-    ctx.beginPath();
-    ctx.arc(0, 0, p.r * 0.56, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    ctx.setLineDash([]);
     ctx.restore();
   }
 }
 
 function drawBumpers(ctx: CanvasRenderingContext2D, board: BoardState): void {
   for (const b of board.bumpers) {
+    const s = 1 + b.pulse * 0.25;
     ctx.save();
     ctx.translate(b.x, b.y);
-    const s = 1 + b.pulse * 0.35;
     ctx.scale(s, s);
-
-    // Contact shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.beginPath();
-    ctx.arc(0, 4, b.r + 3, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+    ctx.arc(0, 4, b.r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Milled outer brass collar
+    const g = ctx.createRadialGradient(-4, -5, 2, 0, 0, b.r);
+    g.addColorStop(0, '#FEF08A');
+    g.addColorStop(0.55, '#CA8A04');
+    g.addColorStop(1, '#451A03');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(0, 0, b.r + 3, 0, Math.PI * 2);
-    ctx.fillStyle = b.pulse > 0 ? '#FEF08A' : '#92400E';
+    ctx.arc(0, 0, b.r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#FFF7ED';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#FEF3C7';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Inner polished espresso tamper face
-    const grad = ctx.createRadialGradient(-5, -5, 2, 0, 0, b.r - 2);
-    grad.addColorStop(0, '#FEF3C7');
-    grad.addColorStop(0.5, '#D97706');
-    grad.addColorStop(1, '#78350F');
+    ctx.fillStyle = '#064E3B';
     ctx.beginPath();
-    ctx.arc(0, 0, b.r - 2, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
+    ctx.arc(0, 0, b.r * 0.42, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.72)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(0, 0, b.r * 0.48, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.restore();
   }
 }
 
-function drawPeg(ctx: CanvasRenderingContext2D, peg: Peg, time: number, isMultiplayer: boolean): void {
-  if (peg.removed) return;
-  const col = pegColors(peg);
-  ctx.save();
-  ctx.translate(peg.x, peg.y);
-  const scale = peg.pulse > 0 ? 1 + peg.pulse * 0.55 : 1;
-  ctx.scale(scale, scale);
-
-  if (peg.shape === 'brick') {
-    ctx.rotate(peg.angle);
-    const w = peg.halfLen * 2 + peg.r * 2;
-    const h = peg.r * 2;
-
-    // Grounded drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-    drawRoundedRect(ctx, -w / 2, -h / 2 + 3, w, h, peg.r);
-    ctx.fill();
-
-    if (peg.lit) {
-      ctx.shadowColor = col.glow;
-      ctx.shadowBlur = 18;
-    }
-
-    const grad = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
-    grad.addColorStop(0, peg.lit ? '#FFFFFF' : col.hi);
-    grad.addColorStop(0.28, peg.lit ? col.glow : col.mid);
-    grad.addColorStop(1, col.deep);
-
-    drawRoundedRect(ctx, -w / 2, -h / 2, w, h, peg.r);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.lineWidth = peg.lit ? 2.6 : 1.7;
-    ctx.strokeStyle =
-      peg.lit && isMultiplayer
-        ? peg.hitBy === 'multi'
-          ? '#FFC61A'
-          : PLAYER_COLORS[peg.hitBy ?? 0]
-        : peg.lit
-          ? '#FFFFFF'
-          : 'rgba(255,255,255,0.68)';
-    ctx.stroke();
-
-    // Biscotti enamel specular bar
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255,255,255,0.34)';
-    drawRoundedRect(ctx, -w / 2 + 6, -h / 2 + 2.5, w - 12, 4.2, 2);
-    ctx.fill();
-  } else {
-    // Contact shadow
-    ctx.beginPath();
-    ctx.arc(0, 3, peg.r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-    ctx.fill();
-
-    if (peg.lit) {
-      ctx.shadowColor = col.glow;
-      ctx.shadowBlur = 18;
-    }
-
-    // 3D glossy gem gradient
-    const grad = ctx.createRadialGradient(-peg.r * 0.32, -peg.r * 0.36, 1.2, 0, 0, peg.r);
-    grad.addColorStop(0, peg.lit ? '#FFFFFF' : col.hi);
-    grad.addColorStop(0.32, peg.lit ? col.glow : col.mid);
-    grad.addColorStop(1, col.deep);
-
-    ctx.beginPath();
-    ctx.arc(0, 0, peg.r, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-
-    // Rim color shows owning player in simultaneous multiplayer (gold = Photo Finish!)
-    ctx.lineWidth = peg.lit && isMultiplayer ? 3.2 : 1.6;
-    ctx.strokeStyle =
-      peg.lit && isMultiplayer
-        ? peg.hitBy === 'multi'
-          ? '#FFC61A'
-          : PLAYER_COLORS[peg.hitBy ?? 0]
-        : peg.lit
-          ? '#FFFFFF'
-          : 'rgba(255,255,255,0.72)';
-    ctx.stroke();
-
-    // Crisp top-left crescent specular glint
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.58)';
-    ctx.beginPath();
-    ctx.ellipse(-peg.r * 0.32, -peg.r * 0.38, peg.r * 0.28, peg.r * 0.16, -0.55, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Gold Star peg emblem with gentle twinkle
-    if (peg.kind === 'star') {
-      ctx.save();
-      ctx.rotate(Math.sin(time * 2.5 + peg.id) * 0.18);
-      ctx.fillStyle = peg.lit ? '#FFFFFF' : '#744700';
-      ctx.font = '800 13px "Overpass Variable", ui-sans-serif, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('★', 0, 0.5);
-      ctx.restore();
-    }
-  }
-
-  // Twist overlays (armor rivets, sizzling bomb fuse, caramel glaze)
-  ctx.shadowBlur = 0;
-  if (peg.armor > 0) {
-    ctx.strokeStyle = '#E2E8F0';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([5, 3]);
-    ctx.beginPath();
-    ctx.arc(0, 0, peg.r + 3, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * (peg.r + 3), Math.sin(a) * (peg.r + 3), 1.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-  if (peg.modifier === 'bomb' && !peg.detonated) {
-    const flicker = 0.5 + 0.5 * Math.sin(time * 14 + peg.id);
-    ctx.strokeStyle = '#78350F';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(peg.r * 0.45, -peg.r * 0.45);
-    ctx.lineTo(peg.r * 0.78, -peg.r * 0.85);
-    ctx.stroke();
-    ctx.fillStyle = flicker > 0.45 ? '#EF4444' : '#FEF08A';
-    ctx.beginPath();
-    ctx.arc(peg.r * 0.82, -peg.r * 0.88, 3.6 + flicker * 1.4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  if (peg.modifier === 'caramel') {
-    ctx.fillStyle = '#F59E0B';
-    ctx.strokeStyle = '#92400E';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.arc(0, peg.r * 0.72, 4.4, 0, Math.PI);
-    ctx.fill();
-    ctx.stroke();
-  }
-
-  ctx.restore();
-}
-
-function drawAimGuide(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Cannon): void {
-  if (board.phase !== 'aiming' && !(board.isMultiplayer && board.shotRhythm === 'free' && cannon.reloadTimer <= 0)) {
-    return;
-  }
-  if (cannon.ballsLeft <= 0) return;
-
-  const angle = cannon.locked ? cannon.lockedAngle : cannon.angle;
-  const allowBounce = cannon.guideTurns > 0;
-  const sim = simulateTrajectory(board, cannon.owner, angle, allowBounce ? 150 : 95, allowBounce);
+function drawCannon(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Cannon, t: number): void {
   const color = PLAYER_COLORS[cannon.owner];
+  const master = MASTERS[cannon.masterId];
+  const kick = cannon.recoil * 9;
 
+  // Aim trajectory preview beads
+  if ((board.phase === 'aiming' || (board.isMultiplayer && board.shotRhythm === 'free')) && cannon.ballsLeft > 0) {
+    const showGuide = cannon.guideTurns > 0;
+    const sim = simulateTrajectory(board, cannon.owner, cannon.angle, showGuide ? 140 : 62, showGuide);
+    ctx.save();
+    sim.points.forEach((pt, idx) => {
+      const fade = 1 - idx / Math.max(1, sim.points.length);
+      ctx.globalAlpha = cannon.locked ? fade * 0.42 : fade * 0.88;
+      ctx.fillStyle = cannon.locked ? '#FEF08A' : color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, 2.7 + fade * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    if (showGuide) {
+      sim.bouncePoints.forEach((pt, idx) => {
+        const fade = 1 - idx / Math.max(1, sim.bouncePoints.length);
+        ctx.globalAlpha = fade * 0.72;
+        ctx.fillStyle = '#FEF9C3';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+    ctx.restore();
+  }
+
+  // Barrel behind animal medallion
   ctx.save();
-  for (let i = 0; i < sim.points.length; i++) {
-    const pt = sim.points[i];
-    const alpha = Math.max(0.22, 0.92 - (i / sim.points.length) * 0.68);
-    ctx.globalAlpha = cannon.locked ? alpha * 0.96 : alpha;
-    ctx.fillStyle = cannon.locked ? '#1FA864' : color;
-    ctx.strokeStyle = 'rgba(20, 12, 8, 0.65)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, i === sim.points.length - 1 ? 4.2 : 2.9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-  }
-  if (allowBounce && sim.bouncePoints.length > 0) {
-    ctx.strokeStyle = '#FEF08A';
-    ctx.lineWidth = 2.8;
-    ctx.setLineDash([7, 5]);
-    ctx.globalAlpha = 0.9;
-    ctx.beginPath();
-    ctx.moveTo(sim.bouncePoints[0].x, sim.bouncePoints[0].y);
-    for (const bp of sim.bouncePoints) ctx.lineTo(bp.x, bp.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  ctx.translate(cannon.x, cannon.y);
+  ctx.rotate(cannon.angle);
+  ctx.translate(-kick, 0);
+
+  const bGrad = ctx.createLinearGradient(0, -10, 0, 10);
+  bGrad.addColorStop(0, '#78716C');
+  bGrad.addColorStop(0.5, '#D6D3D1');
+  bGrad.addColorStop(1, '#292524');
+  ctx.fillStyle = bGrad;
+  ctx.beginPath();
+  ctx.roundRect(6, -8.5, 24, 17, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#E5B94C';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  // Glowing muzzle ring matching player color
+  ctx.fillStyle = cannon.fireballTurns > 0 ? '#F97316' : color;
+  ctx.beginPath();
+  ctx.roundRect(24, -10, 7, 20, 3);
+  ctx.fill();
   ctx.restore();
-}
 
-function drawCannon(ctx: CanvasRenderingContext2D, board: BoardState, cannon: Cannon): void {
-  const accent = PLAYER_COLORS[cannon.owner];
-  const angle = cannon.locked ? cannon.lockedAngle : cannon.angle;
-  const isHeavyNext =
-    (board.relics[cannon.owner] ?? []).includes('heavy-tamper') && (cannon.shotsFired + 1) % 3 === 0;
-  const isFireball = cannon.fireballTurns > 0;
-  const kick = cannon.recoil * 7.5;
-
+  // Circular carved stone + painted animal portrait hub
   ctx.save();
   ctx.translate(cannon.x, cannon.y);
 
-  // Hurry-Up countdown arc in Sync Fire multiplayer
-  if (board.isMultiplayer && board.phase === 'aiming' && !cannon.locked && cannon.hurryTimer > 0) {
-    const frac = cannon.hurryTimer / HURRY_DURATION;
-    ctx.beginPath();
-    ctx.arc(0, 0, 31, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
-    ctx.strokeStyle = '#FF5C1F';
-    ctx.lineWidth = 5;
-    ctx.stroke();
-  } else if (cannon.locked && board.isMultiplayer && board.phase === 'aiming') {
-    ctx.beginPath();
-    ctx.arc(0, 0, 30, 0, Math.PI * 2);
-    ctx.strokeStyle = '#1FA864';
+  // Hurry countdown ring
+  if (cannon.hurryTimer > 0 && !cannon.locked && board.phase === 'aiming') {
+    const pct = Math.max(0, Math.min(1, cannon.hurryTimer / HURRY_DURATION));
+    ctx.strokeStyle = '#F97316';
     ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, -Math.PI / 2, -Math.PI / 2 + pct * Math.PI * 2);
     ctx.stroke();
   }
 
-  // Tapered metallic portafilter barrel with recoil kickback
-  ctx.save();
-  ctx.rotate(angle - Math.PI / 2);
-  ctx.translate(0, -kick);
-  const barrelGrad = ctx.createLinearGradient(-11, 0, 11, 0);
-  if (isFireball) {
-    barrelGrad.addColorStop(0, '#991B1B');
-    barrelGrad.addColorStop(0.5, '#FCA5A5');
-    barrelGrad.addColorStop(1, '#7F1D1D');
-  } else if (isHeavyNext) {
-    barrelGrad.addColorStop(0, '#451A03');
-    barrelGrad.addColorStop(0.5, '#D97706');
-    barrelGrad.addColorStop(1, '#451A03');
-  } else {
-    barrelGrad.addColorStop(0, '#1F1815');
-    barrelGrad.addColorStop(0.42, '#6E5B50');
-    barrelGrad.addColorStop(1, '#1F1815');
+  // Locked halo
+  if (cannon.locked && board.phase === 'aiming') {
+    const pulse = 0.65 + 0.35 * Math.sin(t * 9);
+    ctx.strokeStyle = `rgba(74, 222, 128, ${pulse})`;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.stroke();
   }
-  ctx.fillStyle = barrelGrad;
-  ctx.strokeStyle = cannon.locked ? '#1FA864' : accent;
-  ctx.lineWidth = 2.6;
+
+  // Shadow & stone ring
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
-  ctx.moveTo(-11, -2);
-  ctx.lineTo(11, -2);
-  ctx.lineTo(8.5, 31);
-  ctx.lineTo(-8.5, 31);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Polished brass muzzle ring
-  ctx.fillStyle = '#FDE68A';
-  ctx.strokeStyle = '#78350F';
-  ctx.lineWidth = 1.4;
-  drawRoundedRect(ctx, -10.5, 25, 21, 6, 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  // Turret cap shadow
-  ctx.beginPath();
-  ctx.arc(0, 3, 18, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.arc(0, 3, 20, 0, Math.PI * 2);
   ctx.fill();
 
-  // Turret cap
+  const img = getImage(master.portrait);
+  ctx.save();
   ctx.beginPath();
   ctx.arc(0, 0, 17, 0, Math.PI * 2);
-  ctx.fillStyle = '#FFF8E6';
-  ctx.fill();
-  ctx.lineWidth = 3.6;
-  ctx.strokeStyle = cannon.locked ? '#1FA864' : accent;
+  ctx.clip();
+  if (img) {
+    ctx.drawImage(img, -17, -17, 34, 34);
+  } else {
+    ctx.fillStyle = master.color;
+    ctx.fillRect(-17, -17, 34, 34);
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17.5, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Label P1–P4 inside turret cap (shows small dot in solo)
-  ctx.fillStyle = '#191F4F';
-  ctx.font = '800 12px "Overpass Variable", ui-sans-serif, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(board.isMultiplayer ? `P${cannon.owner + 1}` : '●', 0, 0.5);
-
+  // Small P1..P4 badge chip below hub in multiplayer
+  if (board.isMultiplayer) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(-12, 12, 24, 13, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#0D1F18';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#0D1F18';
+    ctx.font = '800 9.5px "Overpass Variable", Overpass, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`P${cannon.owner + 1}`, 0, 18.8);
+  }
   ctx.restore();
 }
 
-function drawSteamPuffs(ctx: CanvasRenderingContext2D, board: BoardState): void {
-  for (const s of board.steamPuffs) {
-    const t = 1 - s.ttl / s.maxTtl;
+function drawBall(ctx: CanvasRenderingContext2D, ball: Ball, board: BoardState, t: number): void {
+  const playerColor = PLAYER_COLORS[ball.owner];
+
+  // Glowing tapered ribbon trail
+  if (ball.trail.length > 1) {
     ctx.save();
-    ctx.globalAlpha = (1 - t) * 0.55;
-    ctx.fillStyle = '#FFF8E6';
-    const px = s.x + Math.cos(s.angle) * t * 18;
-    const py = s.y + Math.sin(s.angle) * t * 18;
-    ctx.beginPath();
-    ctx.arc(px, py, 6 + t * 16, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-}
-
-function drawCatcherAndFlippers(ctx: CanvasRenderingContext2D, board: BoardState, time: number, reducedMotion: boolean): void {
-  const c = board.catcher;
-
-  // Scout wooden/brass pinball flippers
-  if (board.cannons.some((cn) => cn.flipperTurns > 0)) {
-    for (const f of board.flippers) {
-      const tipX = f.pivotX + Math.cos(f.angle) * f.length;
-      const tipY = f.pivotY + Math.sin(f.angle) * f.length;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-      ctx.lineWidth = 16;
+    for (let i = 1; i < ball.trail.length; i++) {
+      const a = ball.trail[i - 1];
+      const b = ball.trail[i];
+      const ratio = i / ball.trail.length;
+      ctx.strokeStyle = ball.fireball
+        ? '#F97316'
+        : ball.style === 'venom'
+          ? '#22D3EE'
+          : ball.style === 'storm'
+            ? '#60A5FA'
+            : ball.style === 'prism'
+              ? `hsl(${(t * 240 + i * 24) % 360}, 90%, 72%)`
+              : ball.isBonusGold
+                ? '#FACC15'
+                : playerColor;
+      ctx.globalAlpha = ratio * (ball.ghostly ? 0.35 : 0.65);
+      ctx.lineWidth = Math.max(1.5, ball.r * 1.45 * ratio);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(f.pivotX, f.pivotY + 4);
-      ctx.lineTo(tipX, tipY + 4);
-      ctx.stroke();
-
-      ctx.strokeStyle = f.pressed ? '#FFC61A' : '#FFF8E6';
-      ctx.lineWidth = 14;
-      ctx.beginPath();
-      ctx.moveTo(f.pivotX, f.pivotY);
-      ctx.lineTo(tipX, tipY);
-      ctx.stroke();
-      ctx.strokeStyle = '#6A4023';
-      ctx.lineWidth = 7.5;
-      ctx.stroke();
-      ctx.restore();
-    }
-  }
-
-  // Fever Mode: 5 theater-lit bottom bonus cups
-  if (board.phase === 'fever') {
-    const cups = board.feverUltra ? ULTRA_FEVER_CUPS : FEVER_CUPS;
-    const cupW = BOARD_W / 5;
-    for (let i = 0; i < 5; i++) {
-      const x = i * cupW;
-      const isJackpot = i === 2 || board.feverUltra;
-      const glowPulse = 0.78 + 0.22 * Math.sin(time * 9 + i);
-      ctx.save();
-      ctx.fillStyle = isJackpot ? '#FFC61A' : i === 1 || i === 3 ? '#F59E0B' : '#00684A';
-      ctx.globalAlpha = board.feverCupHits[i] > 0 ? 1 : glowPulse;
-      drawRoundedRect(ctx, x + 6, BOARD_H - 46, cupW - 12, 38, 10);
-      ctx.fill();
-      ctx.strokeStyle = '#FFF8E6';
-      ctx.lineWidth = 2.6;
-      ctx.stroke();
-      ctx.fillStyle = isJackpot ? '#14161F' : '#FFFFFF';
-      ctx.font = '800 15px "Overpass Variable", ui-sans-serif, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${Math.round(cups[i] / 1000)}k`, x + cupW / 2, BOARD_H - 27);
-      ctx.restore();
-    }
-    return;
-  }
-
-  // Gleaming Porcelain Mug Free Ball Catcher
-  ctx.save();
-  ctx.translate(c.x, c.y);
-
-  // Rising mini steam wisps above mug
-  if (!reducedMotion) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255, 248, 232, 0.25)';
-    ctx.lineWidth = 2.2;
-    ctx.lineCap = 'round';
-    for (const sx of [-c.halfW * 0.45, 0, c.halfW * 0.45]) {
-      const sway = Math.sin(time * 3 + sx) * 4;
-      ctx.beginPath();
-      ctx.moveTo(sx, -8);
-      ctx.quadraticCurveTo(sx + sway, -18, sx - sway * 0.5, -26);
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
       ctx.stroke();
     }
     ctx.restore();
   }
 
-  // Scout Pyramid wings
-  if (c.pyramidTurns > 0) {
-    ctx.fillStyle = '#F59E0B';
-    ctx.strokeStyle = '#FFF8E6';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-c.halfW, -6);
-    ctx.lineTo(-c.halfW - 44, 14);
-    ctx.lineTo(-c.halfW, 14);
-    ctx.closePath();
-    ctx.moveTo(c.halfW, -6);
-    ctx.lineTo(c.halfW + 44, 14);
-    ctx.lineTo(c.halfW, 14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
+  ctx.save();
+  ctx.translate(ball.x, ball.y);
+  if (ball.ghostly) ctx.globalAlpha = 0.5;
 
-  // Ceramic mug side handle
-  ctx.strokeStyle = '#FFFDF5';
-  ctx.lineWidth = 5;
+  // Additive ball glow
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const glowColor = ball.fireball
+    ? 'rgba(249, 115, 22, 0.7)'
+    : ball.style === 'venom'
+      ? 'rgba(34, 211, 238, 0.55)'
+      : ball.style === 'storm'
+        ? 'rgba(96, 165, 250, 0.65)'
+        : ball.style === 'ember'
+          ? 'rgba(251, 113, 133, 0.65)'
+          : 'rgba(254, 240, 138, 0.42)';
+  const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, ball.r * 2.5);
+  aura.addColorStop(0, glowColor);
+  aura.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(c.halfW, 7, 10, -Math.PI / 2, Math.PI / 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#6A4023';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+  ctx.arc(0, 0, ball.r * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
-  // Contact shadow under mug
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-  drawRoundedRect(ctx, -c.halfW + 2, -2, c.halfW * 2 - 4, 26, 8);
+  // Distinct sphere styling per jungle animal ball type
+  const g = ctx.createRadialGradient(-ball.r * 0.35, -ball.r * 0.35, 1, 0, 0, ball.r);
+  if (ball.fireball || ball.style === 'ember') {
+    g.addColorStop(0, '#FEF9C3');
+    g.addColorStop(0.45, '#F97316');
+    g.addColorStop(1, '#991B1B');
+  } else if (ball.isBonusGold) {
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.5, '#FACC15');
+    g.addColorStop(1, '#A16207');
+  } else if (ball.style === 'coconut') {
+    g.addColorStop(0, '#FEF3C7');
+    g.addColorStop(0.5, '#A16207');
+    g.addColorStop(1, '#451A03');
+  } else if (ball.style === 'feather') {
+    g.addColorStop(0, '#ECFDF5');
+    g.addColorStop(0.5, '#2DD4BF');
+    g.addColorStop(1, '#115E59');
+  } else if (ball.style === 'boulder') {
+    g.addColorStop(0, '#DCFCE7');
+    g.addColorStop(0.55, '#4D7C0F');
+    g.addColorStop(1, '#1A2E05');
+  } else if (ball.style === 'venom') {
+    g.addColorStop(0, '#ECFEFF');
+    g.addColorStop(0.5, '#06B6D4');
+    g.addColorStop(1, '#155E75');
+  } else if (ball.style === 'comet') {
+    g.addColorStop(0, '#FEF9C3');
+    g.addColorStop(0.5, '#F59E0B');
+    g.addColorStop(1, '#78350F');
+  } else if (ball.style === 'storm') {
+    g.addColorStop(0, '#EFF6FF');
+    g.addColorStop(0.5, '#3B82F6');
+    g.addColorStop(1, '#1E3A8A');
+  } else {
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.5, `hsl(${(t * 180) % 360}, 85%, 68%)`);
+    g.addColorStop(1, '#581C87');
+  }
+
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
   ctx.fill();
 
-  // Mug ceramic body gradient
-  const glow = c.flash > 0 || board.starSurgeActive;
-  const bodyGrad = ctx.createLinearGradient(0, -6, 0, 22);
-  bodyGrad.addColorStop(0, glow ? '#FEF9C3' : '#FFFFFF');
-  bodyGrad.addColorStop(1, glow ? '#FDE68A' : '#E5D9C3');
-  ctx.fillStyle = bodyGrad;
-  ctx.strokeStyle = c.flash > 0 ? '#1FA864' : '#6A4023';
-  ctx.lineWidth = 2.8;
-  drawRoundedRect(ctx, -c.halfW, -6, c.halfW * 2, 26, 8);
-  ctx.fill();
+  // Player-color rim ring so all 4 orbs stay instantly readable in chaotic volleys
+  ctx.strokeStyle = board.isMultiplayer ? playerColor : 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = board.isMultiplayer ? 2.2 : 1.4;
   ctx.stroke();
 
-  // Rich espresso crema band inside rim
-  ctx.fillStyle = '#5B3419';
-  drawRoundedRect(ctx, -c.halfW + 5, -3.5, c.halfW * 2 - 10, 7, 3);
-  ctx.fill();
-
-  // Golden bevel rim bounce caps
-  for (const sx of [-c.halfW, c.halfW]) {
+  // Storm crackling arc filaments for Volt
+  if (ball.style === 'storm') {
+    ctx.strokeStyle = '#BAE6FD';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(sx, -6, 6.8, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFC61A';
-    ctx.fill();
-    ctx.strokeStyle = '#6A4023';
-    ctx.lineWidth = 2;
+    const a = t * 14 + ball.id;
+    ctx.moveTo(Math.cos(a) * (ball.r + 3), Math.sin(a) * (ball.r + 3));
+    ctx.lineTo(Math.cos(a + 2.2) * (ball.r - 1), Math.sin(a + 2.2) * (ball.r - 1));
     ctx.stroke();
   }
 
-  ctx.fillStyle = '#191F4F';
-  ctx.font = '800 11px "Overpass Variable", ui-sans-serif, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('FREE BALL', 0, 12);
-
+  // Specular glint
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath();
+  ctx.ellipse(-ball.r * 0.3, -ball.r * 0.32, ball.r * 0.32, ball.r * 0.2, -0.5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
-function drawBalls(ctx: CanvasRenderingContext2D, board: BoardState): void {
-  for (const ball of board.balls) {
-    if (!ball.active) continue;
-    const baseColor = ball.isBonusGold
-      ? '#FFC61A'
-      : ball.fireball
-        ? '#EF4444'
-        : PLAYER_COLORS[ball.owner];
+function drawCanoeCatcher(ctx: CanvasRenderingContext2D, board: BoardState): void {
+  const { x, y, halfW, pyramidTurns, flash } = board.catcher;
 
-    // Tapered glowing ribbon trail
-    if (ball.trail.length >= 2) {
-      ctx.save();
-      for (let i = 1; i < ball.trail.length; i++) {
-        const a = ball.trail[i - 1];
-        const b = ball.trail[i];
-        const frac = i / ball.trail.length;
-        ctx.globalAlpha = frac * 0.55;
-        ctx.strokeStyle = baseColor;
-        ctx.lineWidth = Math.max(1.5, ball.r * 1.45 * frac);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
+  ctx.save();
+  ctx.translate(x, y);
 
-    // Ball body with specular sheen
-    ctx.save();
-    ctx.translate(ball.x, ball.y);
-    if (ball.ghostly) ctx.globalAlpha = 0.52;
-    if (ball.fireball || ball.isBonusGold) {
-      ctx.shadowColor = baseColor;
-      ctx.shadowBlur = 18;
-    }
-
-    const grad = ctx.createRadialGradient(-ball.r * 0.32, -ball.r * 0.35, 1.2, 0, 0, ball.r);
-    grad.addColorStop(0, '#FFFFFF');
-    grad.addColorStop(0.35, ball.isBonusGold ? '#FEF08A' : ball.fireball ? '#FCA5A5' : baseColor);
-    grad.addColorStop(1, ball.heavy ? '#451A03' : baseColor);
-    ctx.beginPath();
-    ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-
+  // Pyramid guards when Koa's power is active
+  if (pyramidTurns > 0) {
+    ctx.fillStyle = 'rgba(229, 185, 76, 0.28)';
+    ctx.strokeStyle = '#FACC15';
     ctx.lineWidth = 2;
-    ctx.strokeStyle = ball.ghostly ? '#E2E8F0' : '#FFFFFF';
-    ctx.stroke();
-
-    if (ball.spookyLeft > 0) {
-      ctx.strokeStyle = '#C084FC';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 3]);
+    for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.arc(0, 0, ball.r + 3.5, 0, Math.PI * 2);
+      ctx.moveTo(side * halfW, 0);
+      ctx.lineTo(side * (halfW + 30), 22);
+      ctx.lineTo(side * halfW, 22);
+      ctx.closePath();
+      ctx.fill();
       ctx.stroke();
     }
+  }
+
+  // Water glow beneath canoe
+  const glow = ctx.createRadialGradient(0, 6, 6, 0, 6, halfW * 1.15);
+  glow.addColorStop(0, flash > 0 ? 'rgba(74, 222, 128, 0.65)' : 'rgba(45, 212, 191, 0.32)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-halfW * 1.3, -10, halfW * 2.6, 36);
+
+  // Carved wooden & gold jungle canoe hull
+  const wood = ctx.createLinearGradient(0, -10, 0, 16);
+  wood.addColorStop(0, '#B45309');
+  wood.addColorStop(0.55, '#78350F');
+  wood.addColorStop(1, '#3B1806');
+  ctx.fillStyle = wood;
+  ctx.beginPath();
+  ctx.moveTo(-halfW - 8, -7);
+  ctx.lineTo(halfW + 8, -7);
+  ctx.quadraticCurveTo(halfW + 2, 14, halfW - 14, 15);
+  ctx.lineTo(-halfW + 14, 15);
+  ctx.quadraticCurveTo(-halfW - 2, 14, -halfW - 8, -7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#E5B94C';
+  ctx.lineWidth = 2.4;
+  ctx.stroke();
+
+  // Golden rim end-caps
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = '#FEF08A';
+    ctx.beginPath();
+    ctx.arc(side * (halfW + 2), -6, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Crisp Free Orb label
+  ctx.fillStyle = '#FFF8E6';
+  ctx.font = '800 10.5px "Overpass Variable", Overpass, system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('FREE ORB', 0, 4);
+  ctx.restore();
+}
+
+function drawFlippers(ctx: CanvasRenderingContext2D, board: BoardState): void {
+  const show = board.cannons.some((c) => c.flipperTurns > 0);
+  if (!show) return;
+  for (const f of board.flippers) {
+    ctx.save();
+    ctx.translate(f.pivotX, f.pivotY);
+    ctx.rotate(f.angle);
+    const dir = f.side === 'left' ? 1 : -1;
+    const g = ctx.createLinearGradient(0, -6, 0, 6);
+    g.addColorStop(0, '#FDE68A');
+    g.addColorStop(0.55, '#CA8A04');
+    g.addColorStop(1, '#713F12');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(dir > 0 ? -8 : -f.length, -6.5, f.length + 8, 13, 6.5);
+    ctx.fill();
+    ctx.strokeStyle = '#FFFBEB';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
     ctx.restore();
   }
 }
 
-function drawParticles(ctx: CanvasRenderingContext2D, fx: VisualEffects): void {
-  for (const p of fx.particles) {
+function drawSideColumns(ctx: CanvasRenderingContext2D, board: BoardState, t: number): void {
+  // Left column: Ammo orbs for P1 (or solo)
+  const c0 = board.cannons[0];
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 22, 17, 0.72)';
+  ctx.strokeStyle = 'rgba(229, 185, 76, 0.55)';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(18, 184, 24, 206, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  const maxShow = Math.min(12, Math.max(0, c0.ballsLeft));
+  for (let i = 0; i < maxShow; i++) {
+    const oy = 374 - i * 16;
+    const g = ctx.createRadialGradient(28, oy - 2, 1, 30, oy, 6.5);
+    g.addColorStop(0, '#FEF9C3');
+    g.addColorStop(0.55, PLAYER_COLORS[0]);
+    g.addColorStop(1, '#78350F');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(30, oy, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Right column: Graduated Jungle Fever multiplier gauge
+  const clearedRatio = Math.max(0, Math.min(1, 1 - board.orangeLeft / Math.max(1, board.initialOrange)));
+  ctx.fillStyle = 'rgba(7, 22, 17, 0.72)';
+  ctx.strokeStyle = 'rgba(229, 185, 76, 0.55)';
+  ctx.beginPath();
+  ctx.roundRect(BOARD_W - 42, 184, 24, 206, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  const fillH = Math.max(6, clearedRatio * 194);
+  const fGrad = ctx.createLinearGradient(0, 384 - fillH, 0, 384);
+  fGrad.addColorStop(0, '#FEF08A');
+  fGrad.addColorStop(0.45, '#F97316');
+  fGrad.addColorStop(1, '#DC2626');
+  ctx.fillStyle = fGrad;
+  ctx.beginPath();
+  ctx.roundRect(BOARD_W - 38, 384 - fillH, 16, fillH, 8);
+  ctx.fill();
+
+  // Fever tick labels
+  ctx.font = '700 9.5px "Overpass Variable", Overpass, system-ui, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(254, 243, 199, 0.85)';
+  for (const [ratio, label] of [
+    [0.25, '2×'],
+    [0.45, '3×'],
+    [0.65, '5×'],
+    [0.85, '10×'],
+  ] as const) {
+    const ty = 384 - ratio * 194;
+    ctx.fillText(label, BOARD_W - 47, ty + 3);
+  }
+
+  // Rising bubbles inside fever meter
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  for (let i = 0; i < 3; i++) {
+    const by = 384 - ((t * 28 + i * 54) % fillH);
+    ctx.beginPath();
+    ctx.arc(BOARD_W - 30 + Math.sin(t * 2 + i) * 3, by, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawFeverWells(ctx: CanvasRenderingContext2D, board: BoardState): void {
+  if (!board.feverActive) return;
+  const cups = board.feverUltra ? ULTRA_FEVER_CUPS : FEVER_CUPS;
+  const cw = (BOARD_W - 32) / cups.length;
+  for (let i = 0; i < cups.length; i++) {
+    const x = 16 + i * cw;
+    const isJackpot = cups[i] >= 100000;
+    const g = ctx.createLinearGradient(0, BOARD_H - 58, 0, BOARD_H - 12);
+    g.addColorStop(0, isJackpot ? 'rgba(250, 204, 21, 0.92)' : 'rgba(13, 148, 136, 0.85)');
+    g.addColorStop(1, isJackpot ? 'rgba(161, 98, 7, 0.95)' : 'rgba(6, 78, 59, 0.95)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.roundRect(x + 4, BOARD_H - 56, cw - 8, 44, 10);
+    ctx.fill();
+    ctx.strokeStyle = '#FEF08A';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = isJackpot ? '#1C1917' : '#FFF8E6';
+    ctx.font = '800 15px "Overpass Variable", Overpass, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${Math.round(cups[i] / 1000)}K`, x + cw / 2, BOARD_H - 34);
+  }
+}
+
+function drawLightning(ctx: CanvasRenderingContext2D, board: BoardState): void {
+  for (const arc of board.lightningArcs) {
     ctx.save();
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = arc.color;
+    ctx.lineWidth = 4;
+    ctx.globalAlpha = Math.max(0, arc.ttl / 0.45);
+    ctx.beginPath();
+    ctx.moveTo(arc.x1, arc.y1);
+    const mx = (arc.x1 + arc.x2) / 2 + (Math.random() - 0.5) * 26;
+    const my = (arc.y1 + arc.y2) / 2 + (Math.random() - 0.5) * 26;
+    ctx.lineTo(mx, my);
+    ctx.lineTo(arc.x2, arc.y2);
+    ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawEffects(ctx: CanvasRenderingContext2D, board: BoardState, fx: VisualEffects): void {
+  // Cannon launch pollen & leaf puffs
+  for (const puff of board.steamPuffs) {
+    const ratio = puff.ttl / puff.maxTtl;
+    ctx.save();
+    ctx.globalAlpha = ratio * 0.5;
+    ctx.fillStyle = '#FEF3C7';
+    ctx.beginPath();
+    ctx.arc(puff.x + Math.cos(puff.angle) * (1 - ratio) * 26, puff.y + Math.sin(puff.angle) * (1 - ratio) * 26, 6 + (1 - ratio) * 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Shockwaves
+  for (const sw of fx.shockwaves) {
+    const alpha = Math.max(0, sw.life / sw.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.strokeStyle = sw.color;
+    ctx.lineWidth = 3.5 * alpha + 1;
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Multi-shape particles
+  for (const p of fx.particles) {
+    const alpha = Math.max(0, Math.min(1, p.life / p.maxLife));
+    ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = p.color;
     if (p.shape === 'confetti') {
-      ctx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9);
+      ctx.fillRect(-p.r, -p.r * 0.48, p.r * 2, p.r * 0.96);
     } else if (p.shape === 'shard') {
       ctx.beginPath();
-      ctx.moveTo(0, -p.r);
-      ctx.lineTo(p.r * 0.85, p.r);
-      ctx.lineTo(-p.r * 0.85, p.r * 0.5);
+      ctx.moveTo(0, -p.r * 1.4);
+      ctx.lineTo(p.r, 0);
+      ctx.lineTo(0, p.r * 1.4);
+      ctx.lineTo(-p.r, 0);
       ctx.closePath();
       ctx.fill();
     } else if (p.shape === 'spark') {
-      ctx.fillRect(-p.r, -1.3, p.r * 2, 2.6);
-      ctx.fillRect(-1.3, -p.r, 2.6, p.r * 2);
+      ctx.fillRect(-p.r * 1.4, -1.3, p.r * 2.8, 2.6);
+      ctx.fillRect(-1.3, -p.r * 1.4, 2.6, p.r * 2.8);
     } else {
       ctx.beginPath();
       ctx.arc(0, 0, p.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Sleek Arcane-Gold floating callouts (zero ugly flat blue rectangles)
+  for (const pop of fx.popups) {
+    const alpha = Math.min(1, (pop.life / pop.maxLife) * 2.2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (pop.big) {
+      ctx.font = '800 16px "Overpass Variable", Overpass, system-ui, sans-serif';
+      const w1 = ctx.measureText(pop.text).width;
+      ctx.font = '700 12.5px "Overpass Variable", Overpass, system-ui, sans-serif';
+      const w2 = pop.sub ? ctx.measureText(pop.sub).width : 0;
+      const bw = Math.max(118, Math.max(w1, w2) + 28);
+      const bh = pop.sub ? 42 : 30;
+
+      // Obsidian-jade translucent pill with gold bevel
+      ctx.fillStyle = 'rgba(7, 24, 19, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(pop.x - bw / 2, pop.y - bh / 2, bw, bh, 11);
+      ctx.fill();
+      ctx.strokeStyle = pop.bg === '#FFC61A' ? '#FACC15' : '#E5B94C';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      ctx.font = '800 15.5px "Overpass Variable", Overpass, system-ui, sans-serif';
+      ctx.fillStyle = '#FFF8E6';
+      ctx.fillText(pop.text, pop.x, pop.sub ? pop.y - 7 : pop.y + 0.5);
+      if (pop.sub) {
+        ctx.font = '700 12px "Overpass Variable", Overpass, system-ui, sans-serif';
+        ctx.fillStyle = '#FDE047';
+        ctx.fillText(pop.sub, pop.x, pop.y + 10);
+      }
+    } else {
+      ctx.font = '800 13.5px "Overpass Variable", Overpass, system-ui, sans-serif';
+      ctx.strokeStyle = 'rgba(4, 14, 10, 0.85)';
+      ctx.lineWidth = 3.2;
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
     }
     ctx.restore();
   }
@@ -1137,161 +1255,66 @@ export function renderBoard(
   ctx: CanvasRenderingContext2D,
   board: BoardState,
   fx: VisualEffects,
-  reducedMotion: boolean,
+  reducedMotion = false,
 ): void {
-  const time = board.simTime;
-  ctx.save();
+  const t = board.simTime;
+  const sx = fx.shake > 0 && !reducedMotion ? (Math.random() - 0.5) * fx.shake : 0;
+  const sy = fx.shake > 0 && !reducedMotion ? (Math.random() - 0.5) * fx.shake : 0;
 
-  // Smooth camera zoom interpolated from physics state during last-orange drama
-  if (board.camZoom > 1.005 && !reducedMotion) {
+  ctx.save();
+  ctx.clearRect(0, 0, BOARD_W, BOARD_H);
+
+  // Smooth camera zoom toward last orange peg during drama slow-mo
+  const zoom = reducedMotion ? 1 : board.camZoom;
+  if (zoom > 1.002) {
     ctx.translate(BOARD_W / 2, BOARD_H / 2);
-    ctx.scale(board.camZoom, board.camZoom);
+    ctx.scale(zoom, zoom);
     ctx.translate(-board.camX, -board.camY);
   }
+  ctx.translate(sx, sy);
 
-  // Screen shake
-  if (fx.shake > 0 && !reducedMotion) {
-    ctx.translate((Math.random() - 0.5) * fx.shake, (Math.random() - 0.5) * fx.shake);
-  }
-
-  drawBoardBackdrop(ctx, board, time, reducedMotion);
-
-  // Rotating golden sunbeams behind the final orange peg during dramatic slow-mo!
-  if (board.slowMo < 0.5 && board.zoomTarget && !reducedMotion) {
-    ctx.save();
-    ctx.translate(board.zoomTarget.x, board.zoomTarget.y);
-    ctx.rotate(time * 0.9);
-    for (let i = 0; i < 8; i++) {
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = 'rgba(255, 198, 26, 0.14)';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(-18, -190);
-      ctx.lineTo(18, -190);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  drawRails(ctx, board, time);
-  drawPortals(ctx, board, time);
+  drawBackdrop(ctx, board, t, reducedMotion);
+  drawTempleFrame(ctx, t, reducedMotion);
+  drawLastOrangeAura(ctx, board, t, reducedMotion);
+  drawPortals(ctx, board, t);
   drawBumpers(ctx, board);
 
-  for (const peg of board.pegs) {
-    drawPeg(ctx, peg, time, board.isMultiplayer);
+  for (const peg of board.pegs) drawPeg(ctx, peg, board, t);
+  drawLightning(ctx, board);
+  drawFeverWells(ctx, board);
+  drawFlippers(ctx, board);
+  drawCanoeCatcher(ctx, board);
+  drawSideColumns(ctx, board, t);
+
+  for (const cannon of board.cannons) drawCannon(ctx, board, cannon, t);
+  for (const ball of board.balls) {
+    if (ball.active) drawBall(ctx, ball, board, t);
   }
 
-  // Lightning arcs
-  for (const arc of board.lightningArcs) {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, arc.ttl / 0.4);
-    ctx.strokeStyle = arc.color;
-    ctx.lineWidth = 4;
-    ctx.shadowColor = arc.color;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.moveTo(arc.x1, arc.y1);
-    const midX = (arc.x1 + arc.x2) / 2 + (Math.random() - 0.5) * 26;
-    const midY = (arc.y1 + arc.y2) / 2 + (Math.random() - 0.5) * 20;
-    ctx.lineTo(midX, midY);
-    ctx.lineTo(arc.x2, arc.y2);
-    ctx.stroke();
-    ctx.restore();
-  }
+  drawEffects(ctx, board, fx);
 
-  for (const c of board.cannons) {
-    drawAimGuide(ctx, board, c);
-  }
-  drawCatcherAndFlippers(ctx, board, time, reducedMotion);
-  drawBalls(ctx, board);
-  drawSteamPuffs(ctx, board);
-  for (const c of board.cannons) {
-    drawCannon(ctx, board, c);
-  }
-
-  // Shockwaves
-  for (const sw of fx.shockwaves) {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife);
-    ctx.strokeStyle = sw.color;
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  drawParticles(ctx, fx);
-  ctx.restore();
-
-  // Warm slow-mo golden vignette
-  if (board.slowMo < 0.5) {
-    ctx.save();
-    const vg = ctx.createRadialGradient(BOARD_W / 2, BOARD_H / 2, 160, BOARD_W / 2, BOARD_H / 2, 460);
-    vg.addColorStop(0, 'transparent');
-    vg.addColorStop(1, 'rgba(245, 158, 11, 0.3)');
-    ctx.fillStyle = vg;
+  // Subtle golden flash on Fever / bomb detonation
+  if (fx.flash > 0.01) {
+    ctx.fillStyle = `rgba(254, 240, 138, ${fx.flash * 0.28})`;
     ctx.fillRect(0, 0, BOARD_W, BOARD_H);
-    ctx.restore();
   }
 
-  // Brief impact flash
-  if (fx.flash > 0 && !reducedMotion) {
-    ctx.save();
-    ctx.fillStyle = `rgba(255, 248, 220, ${fx.flash * 0.24})`;
-    ctx.fillRect(0, 0, BOARD_W, BOARD_H);
-    ctx.restore();
-  }
-
-  // Extreme Fever banner
+  // Keep fever badge pulse subtle in top corner during fever
   if (board.feverActive) {
     ctx.save();
-    ctx.fillStyle = 'rgba(20, 22, 31, 0.78)';
-    drawRoundedRect(ctx, BOARD_W / 2 - 196, 86, 392, 52, 12);
-    ctx.fill();
-    ctx.strokeStyle = '#FFC61A';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = '#FFC61A';
-    ctx.font = '400 28px "Gasoek One", sans-serif';
+    ctx.font = '800 18px "Gasoek One", Impact, sans-serif';
     ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(board.feverUltra ? 'Ultra Extreme Fever!' : 'Extreme Fever!', BOARD_W / 2, 113);
+    ctx.fillStyle = '#FEF08A';
+    ctx.strokeStyle = '#062018';
+    ctx.lineWidth = 4;
+    const banner = board.feverUltra ? 'ULTRA JUNGLE FEVER!' : 'JUNGLE FEVER!';
+    ctx.strokeText(banner, BOARD_W / 2, LAUNCH_Y + 46);
+    ctx.fillText(banner, BOARD_W / 2, LAUNCH_Y + 46);
     ctx.restore();
   }
 
-  // Floating popups / road-sign style stamps
-  for (const pop of fx.popups) {
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, pop.life / (pop.maxLife * 0.35)));
-    ctx.font = pop.big
-      ? '800 18px "Overpass Variable", ui-sans-serif, sans-serif'
-      : '700 14px "Overpass Variable", ui-sans-serif, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (pop.big) {
-      const tw = Math.max(126, ctx.measureText(pop.text).width + 28);
-      ctx.fillStyle = pop.bg ?? '#14508F';
-      drawRoundedRect(ctx, pop.x - tw / 2, pop.y - 18, tw, pop.sub ? 42 : 32, 8);
-      ctx.fill();
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.sub ? pop.y - 4 : pop.y - 1);
-      if (pop.sub) {
-        ctx.font = '700 13px "Overpass Variable", ui-sans-serif, sans-serif';
-        ctx.fillStyle = '#FFC61A';
-        ctx.fillText(pop.sub, pop.x, pop.y + 13);
-      }
-    } else {
-      ctx.strokeStyle = '#14161F';
-      ctx.lineWidth = 3.5;
-      ctx.strokeText(pop.text, pop.x, pop.y);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.y);
-    }
-    ctx.restore();
-  }
+  // Unused helper reference guard kept clean via getFeverMultiplier
+  void getFeverMultiplier(board);
+
+  ctx.restore();
 }

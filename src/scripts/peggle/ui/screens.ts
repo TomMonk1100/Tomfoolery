@@ -1,9 +1,9 @@
 /**
- * Accessible DOM overlay screens styled strictly as Tomfoolery highway signs and
- * ruled paper sheets on the tabletop. Zero inline event handlers; actions return
- * through typed callbacks. Supports 1 to 4 simultaneous players.
+ * Sleek carved-jade & brushed-gold DOM overlay screens for Jungle Bounce.
+ * Includes the 8-animal unlockable gallery, clean WebSocket room lobby
+ * (zero manual SDP text codes), painted biome map cards, and unlock banners.
  */
-import { MASTER_LIST, MASTERS } from '../data/masters';
+import { getUnlockProgress, MASTER_LIST, MASTERS } from '../data/masters';
 import { RELICS } from '../data/relics';
 import { TROPHIES } from '../save';
 import type { LobbySeatInfo, RoomStatus } from '../net/room';
@@ -46,7 +46,7 @@ function btn(
   ariaLabel?: string,
   disabled = false,
 ): HTMLButtonElement {
-  const b = el('button', `btn ${variant} pg-btn`, label);
+  const b = el('button', `pg-action-btn ${variant}`, label);
   b.type = 'button';
   b.disabled = disabled;
   if (ariaLabel) b.setAttribute('aria-label', ariaLabel);
@@ -61,6 +61,28 @@ function seatDot(owner: PlayerIndex): HTMLSpanElement {
   return dot;
 }
 
+function buildUnlockBanner(newlyUnlocked: readonly MasterId[]): HTMLElement | null {
+  if (newlyUnlocked.length === 0) return null;
+  const box = el('div', 'pg-unlock-banner');
+  const head = el('strong', 'pg-unlock-title', newlyUnlocked.length === 1 ? 'New animal unlocked!' : 'New animals unlocked!');
+  const row = el('div', 'pg-unlock-row');
+  for (const id of newlyUnlocked) {
+    const m = MASTERS[id];
+    const chip = el('div', 'pg-unlock-chip');
+    const img = el('img');
+    img.src = m.portrait;
+    img.alt = m.name;
+    img.width = 48;
+    img.height = 48;
+    const text = el('div', 'pg-unlock-copy');
+    text.append(el('strong', '', `${m.name} (${m.species})`), el('small', '', `${m.ballName} · ${m.powerName}`));
+    chip.append(img, text);
+    row.append(chip);
+  }
+  box.append(head, row);
+  return box;
+}
+
 export function renderTitleScreen(
   container: HTMLElement,
   save: SaveData,
@@ -70,46 +92,55 @@ export function renderTitleScreen(
   },
 ): void {
   const wrap = el('div', 'pg-sheet pg-sheet--title');
+  const unlockedCount = MASTER_LIST.filter((m) => getUnlockProgress(m.id, save).unlocked).length;
+
   const head = el('div', 'pg-title-head');
+  const titleRow = el('div', 'pg-title-row');
+  titleRow.append(
+    el('h2', 'pg-heading', 'Enter the jungle'),
+    el('span', 'pg-unlock-pill', `${unlockedCount} / ${MASTER_LIST.length} animals`),
+  );
   head.append(
-    el('h2', 'pg-heading', 'Pick a table'),
+    titleRow,
     el(
       'p',
       'pg-lead',
-      'Clear every orange peg. Up to 4 players aim and fire at the exact same tick, on one screen or over a room code.',
+      'Clear every sun-amber gem. Each animal brings its own orb physics and temple power. Up to 4 players fire together.',
     ),
   );
   wrap.append(head);
 
   const cast = el('div', 'pg-cast-strip');
-  cast.setAttribute('aria-label', 'Playable Masters');
-  MASTER_LIST.forEach((m, idx) => {
-    const chip = el('div', 'pg-cast-chip');
-    chip.style.setProperty('--pg-seat-color', PLAYER_COLORS[idx as PlayerIndex]);
+  cast.setAttribute('aria-label', 'Jungle animals');
+  MASTER_LIST.forEach((m) => {
+    const prog = getUnlockProgress(m.id, save);
+    const chip = el('div', `pg-cast-chip${prog.unlocked ? '' : ' is-locked'}`);
+    chip.style.setProperty('--pg-seat-color', m.accent);
+    chip.title = prog.unlocked ? `${m.name}: ${m.ballName}` : `Locked: ${prog.label}`;
     const img = el('img');
     img.src = m.portrait;
-    img.alt = m.name;
+    img.alt = prog.unlocked ? m.name : `Locked ${m.species}`;
     img.width = 48;
     img.height = 48;
-    chip.append(img, el('span', 'pg-cast-name', m.name));
+    chip.append(img, el('span', 'pg-cast-name', prog.unlocked ? m.name : 'Locked'));
     cast.append(chip);
   });
   wrap.append(cast);
 
   const grid = el('div', 'pg-mode-grid');
   grid.append(
-    btn('Solo roguelike', 'btn--yellow', () => handlers.onMode('roguelike')),
-    btn('Local party (2–4P)', 'btn--green', () => handlers.onMode('local-duel')),
-    btn('Online room (2–4P)', 'btn--blue', () => handlers.onOpenOnline()),
-    btn('Party vs AI (2–4P)', 'btn--white', () => handlers.onMode('ai-duel')),
+    btn('Solo jungle run', 'is-gold', () => handlers.onMode('roguelike')),
+    btn('Local party (2–4P)', 'is-emerald', () => handlers.onMode('local-duel')),
+    btn('Online room (2–4P)', 'is-teal', () => handlers.onOpenOnline()),
+    btn('Party vs AI (2–4P)', 'is-slate', () => handlers.onMode('ai-duel')),
   );
   wrap.append(grid);
 
   const stats = el('div', 'pg-stats-row');
   stats.append(
-    el('span', 'pg-stat', `Best solo: ${save.bestSoloScore.toLocaleString('en-US')}`),
-    el('span', 'pg-stat', `Highest stage: ${save.highestStage}`),
-    el('span', 'pg-stat', `Mid-air clinks: ${save.totalClinks}`),
+    el('span', 'pg-stat', `Best: ${save.bestSoloScore.toLocaleString('en-US')}`),
+    el('span', 'pg-stat', `Stage: ${save.highestStage}`),
+    el('span', 'pg-stat', `Clinks: ${save.totalClinks}`),
     el('span', 'pg-stat', `Trophies: ${save.trophies.length}/${TROPHIES.length}`),
   );
   wrap.append(stats);
@@ -129,6 +160,7 @@ export function renderTitleScreen(
 
 export function renderSetupScreen(
   container: HTMLElement,
+  save: SaveData,
   initialMode: GameMode,
   playerCount: PlayerCount,
   seats: readonly SeatKind[],
@@ -148,16 +180,14 @@ export function renderSetupScreen(
 ): void {
   const isMulti = initialMode !== 'roguelike';
   const wrap = el('div', 'pg-sheet pg-sheet--setup');
-  wrap.append(el('h2', 'pg-heading', isMulti ? 'Party setup (2–4 players)' : 'Choose your Master'));
+  wrap.append(el('h2', 'pg-heading', isMulti ? 'Party setup (2–4 players)' : 'Choose your animal'));
 
   if (isMulti) {
     const topBar = el('div', 'pg-opts-row');
     const countRow = el('div', 'pg-toggle-row');
     countRow.setAttribute('aria-label', 'Number of players');
     for (const n of [2, 3, 4] as PlayerCount[]) {
-      countRow.append(
-        btn(`${n}P`, playerCount === n ? 'btn--blue' : 'btn--white', () => handlers.onChangePlayerCount(n)),
-      );
+      countRow.append(btn(`${n}P`, playerCount === n ? 'is-teal' : 'is-slate', () => handlers.onChangePlayerCount(n)));
     }
     topBar.append(countRow);
 
@@ -166,12 +196,12 @@ export function renderSetupScreen(
       subRow.append(
         btn(
           'Party Duel (best of 3)',
-          initialMode === 'local-duel' ? 'btn--yellow' : 'btn--white',
+          initialMode === 'local-duel' ? 'is-gold' : 'is-slate',
           () => handlers.onChangeMode('local-duel'),
         ),
         btn(
           'Co-op run',
-          initialMode === 'local-coop' ? 'btn--yellow' : 'btn--white',
+          initialMode === 'local-coop' ? 'is-gold' : 'is-slate',
           () => handlers.onChangeMode('local-coop'),
         ),
       );
@@ -181,35 +211,61 @@ export function renderSetupScreen(
   }
 
   if (!isMulti) {
-    const list = el('div', 'pg-master-list');
-    const chosenId = masters[0] ?? 'snoopy';
+    const chosenId = masters[0] ?? 'monkey';
+    const gallery = el('div', 'pg-animal-gallery');
     for (const m of MASTER_LIST) {
-      const selected = chosenId === m.id;
-      const card = el('button', `pg-master-btn${selected ? ' is-selected' : ''}`);
+      const prog = getUnlockProgress(m.id, save);
+      const selected = chosenId === m.id && prog.unlocked;
+      const card = el(
+        'button',
+        `pg-animal-card${selected ? ' is-selected' : ''}${prog.unlocked ? '' : ' is-locked'}`,
+      );
       card.type = 'button';
+      card.disabled = !prog.unlocked;
+      card.style.setProperty('--pg-seat-color', m.accent);
       card.setAttribute('aria-pressed', selected ? 'true' : 'false');
+
+      const portraitWrap = el('div', 'pg-animal-portrait');
       const img = el('img');
       img.src = m.portrait;
-      img.alt = m.name;
-      img.width = 48;
-      img.height = 48;
-      const info = el('span', 'pg-master-info');
-      info.append(el('strong', '', m.name), el('small', '', m.powerName));
-      card.append(img, info);
+      img.alt = prog.unlocked ? `${m.name}, ${m.species}` : `Locked ${m.species}`;
+      img.width = 64;
+      img.height = 64;
+      portraitWrap.append(img);
+      if (!prog.unlocked) portraitWrap.append(el('span', 'pg-lock-badge', 'Locked'));
+
+      const body = el('div', 'pg-animal-body');
+      body.append(
+        el('strong', '', prog.unlocked ? m.name : m.species),
+        el('small', 'pg-animal-orb', prog.unlocked ? m.ballName : prog.label),
+      );
+      if (!prog.unlocked) {
+        const bar = el('div', 'pg-prog-bar');
+        const fill = el('span', 'pg-prog-fill');
+        fill.style.width = `${prog.pct}%`;
+        bar.append(fill);
+        body.append(bar);
+      }
+
+      card.append(portraitWrap, body);
       card.addEventListener('click', () => handlers.onChangeMaster(0, m.id));
-      list.append(card);
+      gallery.append(card);
     }
+
     const chosen = MASTERS[chosenId];
-    wrap.append(
-      list,
-      el('p', 'pg-note-sm', `${chosen.powerDesc} Passive: ${chosen.passiveDesc}`),
+    const detail = el('div', 'pg-animal-detail');
+    detail.append(
+      el('strong', '', `${chosen.name} · ${chosen.ballName}`),
+      el('span', '', `${chosen.ballDesc} Power: ${chosen.powerName} (${chosen.powerDesc})`),
     );
+    wrap.append(gallery, detail);
   } else {
+    const unlockedList = MASTER_LIST.filter((m) => getUnlockProgress(m.id, save).unlocked);
     const seatGrid = el('div', `pg-seat-grid pg-seat-grid--${playerCount}`);
     for (let i = 0; i < playerCount; i++) {
       const owner = i as PlayerIndex;
       const seatKind: SeatKind = i === 0 ? 'human' : (seats[i] ?? (initialMode === 'ai-duel' ? 'ai' : 'human'));
-      const chosenId = masters[owner] ?? MASTER_LIST[owner].id;
+      const chosenId = masters[owner] ?? unlockedList[owner % unlockedList.length].id;
       const chosen = MASTERS[chosenId];
 
       const card = el('div', 'pg-setup-seat');
@@ -233,23 +289,25 @@ export function renderSetupScreen(
 
       const miniRow = el('div', 'pg-mini-masters');
       for (const m of MASTER_LIST) {
+        const prog = getUnlockProgress(m.id, save);
         const selected = chosenId === m.id;
-        const mBtn = el('button', `pg-mini-master${selected ? ' is-selected' : ''}`);
+        const mBtn = el('button', `pg-mini-master${selected ? ' is-selected' : ''}${prog.unlocked ? '' : ' is-locked'}`);
         mBtn.type = 'button';
-        mBtn.title = `${m.name}: ${m.powerName}`;
+        mBtn.disabled = !prog.unlocked;
+        mBtn.title = prog.unlocked ? `${m.name}: ${m.ballName} · ${m.powerName}` : `Locked: ${prog.label}`;
         mBtn.setAttribute('aria-label', `P${owner + 1} pick ${m.name}`);
         mBtn.setAttribute('aria-pressed', selected ? 'true' : 'false');
         const img = el('img');
         img.src = m.portrait;
         img.alt = m.name;
-        img.width = 40;
-        img.height = 40;
+        img.width = 36;
+        img.height = 36;
         mBtn.append(img);
         mBtn.addEventListener('click', () => handlers.onChangeMaster(owner, m.id));
         miniRow.append(mBtn);
       }
 
-      const caption = el('p', 'pg-note-sm pg-seat-caption', `${chosen.name} · ${chosen.powerName}`);
+      const caption = el('p', 'pg-note-sm pg-seat-caption', `${chosen.name} · ${chosen.ballName} · ${chosen.powerName}`);
       card.append(head, miniRow, caption);
       seatGrid.append(card);
     }
@@ -260,12 +318,12 @@ export function renderSetupScreen(
   if (isMulti && initialMode !== 'ai-duel') {
     const rhythmWrap = el('div', 'pg-toggle-row');
     rhythmWrap.append(
-      btn('Sync fire (exact tick)', rhythm === 'sync' ? 'btn--green' : 'btn--white', () => handlers.onChangeRhythm('sync')),
-      btn('Free fire', rhythm === 'free' ? 'btn--green' : 'btn--white', () => handlers.onChangeRhythm('free')),
+      btn('Sync fire (exact tick)', rhythm === 'sync' ? 'is-emerald' : 'is-slate', () => handlers.onChangeRhythm('sync')),
+      btn('Free fire', rhythm === 'free' ? 'is-emerald' : 'is-slate', () => handlers.onChangeRhythm('free')),
     );
     opts.append(rhythmWrap);
   }
-  const seedLabel = el('label', 'pg-seed-label', 'Seed (optional)');
+  const seedLabel = el('label', 'pg-seed-label', 'Seed');
   const seedInput = el('input', 'pg-input');
   seedInput.type = 'text';
   seedInput.maxLength = 12;
@@ -278,8 +336,8 @@ export function renderSetupScreen(
 
   const actions = el('div', 'pg-actions-row');
   actions.append(
-    btn('Back', 'btn--white', handlers.onBack),
-    btn('Start game', 'btn--yellow', handlers.onStart),
+    btn('Back', 'is-slate', handlers.onBack),
+    btn('Play now', 'is-gold', handlers.onStart),
   );
   wrap.append(actions);
   container.replaceChildren(wrap);
@@ -289,6 +347,7 @@ export interface OnlineLobbyState {
   roomCode: string;
   isHost: boolean;
   assignedSlot: PlayerIndex;
+  hostSlot: PlayerIndex;
   status: RoomStatus;
   detail: string;
   mode: GameMode;
@@ -296,18 +355,17 @@ export interface OnlineLobbyState {
   localMaster: MasterId;
   roster: LobbySeatInfo[];
   pingMs: number | null;
-  manualOffer: string;
-  manualAnswer: string;
-  manualOpen: boolean;
   inviteCopied: boolean;
+  inRoom: boolean;
 }
 
 export function renderLobbyScreen(
   container: HTMLElement,
+  save: SaveData,
   state: OnlineLobbyState,
   handlers: {
     onBack: () => void;
-    onHostRoom: () => void;
+    onCreateRoom: () => void;
     onJoinRoom: (code: string) => void;
     onCopyInvite: () => void;
     onSelectMaster: (m: MasterId) => void;
@@ -315,60 +373,61 @@ export function renderLobbyScreen(
     onSelectRhythm: (r: ShotRhythm) => void;
     onToggleAiSeat: (slot: PlayerIndex) => void;
     onStartMatch: () => void;
-    onToggleManual: () => void;
-    onCreateOffer: () => void;
-    onAcceptOffer: (code: string) => void;
-    onAcceptAnswer: (code: string) => void;
   },
 ): void {
   const wrap = el('div', 'pg-sheet pg-sheet--lobby');
   wrap.append(
     el('h2', 'pg-heading', 'Online room (2–4 players)'),
-    el('p', 'pg-lead', 'Shoot together in real time using direct WebRTC links. Host relays up to 4 seats, with optional CPU fill.'),
+    el('p', 'pg-lead', 'Create a room and share the 4-letter code or invite link. Plays over a real server relay so friends connect anywhere.'),
   );
 
   const bar = el('div', 'pg-lobby-bar');
   const codeInput = el('input', 'pg-input pg-input--code');
   codeInput.type = 'text';
-  codeInput.maxLength = 6;
+  codeInput.maxLength = 4;
   codeInput.value = state.roomCode;
-  codeInput.placeholder = 'BREW7';
-  codeInput.setAttribute('aria-label', 'Room code');
+  codeInput.placeholder = 'CODE';
+  codeInput.setAttribute('aria-label', '4-letter room code');
 
   bar.append(
-    btn('Host new room', 'btn--yellow', handlers.onHostRoom),
+    btn('Create room', 'is-gold', handlers.onCreateRoom),
     codeInput,
-    btn('Join room', 'btn--blue', () => handlers.onJoinRoom(codeInput.value)),
-    btn(state.inviteCopied ? 'Link copied!' : 'Copy link', 'btn--white', handlers.onCopyInvite),
+    btn('Join room', 'is-teal', () => handlers.onJoinRoom(codeInput.value)),
+    btn(state.inviteCopied ? 'Link copied!' : 'Copy link', 'is-slate', handlers.onCopyInvite, undefined, !state.roomCode),
   );
   wrap.append(bar);
 
-  const statusLine = el('p', 'pg-status-line', `${state.detail}${state.pingMs ? ` · ${state.pingMs}ms` : ''}`);
+  const statusLine = el('div', `pg-status-line is-${state.status}`);
+  statusLine.append(
+    el('span', 'pg-live-dot'),
+    document.createTextNode(`${state.detail}${state.pingMs ? ` · ${state.pingMs}ms` : ''}`),
+  );
   wrap.append(statusLine);
 
-  // Live 4-seat roster
   const rosterGrid = el('div', 'pg-roster-grid');
   for (const seat of state.roster) {
-    const card = el('div', `pg-lobby-seat${seat.occupied || seat.isAi ? ' is-filled' : ''}`);
+    const filled = seat.occupied || seat.isAi;
+    const card = el('div', `pg-lobby-seat${filled ? ' is-filled' : ''}`);
     card.style.setProperty('--pg-seat-color', PLAYER_COLORS[seat.slot]);
-    const m = MASTERS[seat.master];
+    const m = MASTERS[seat.master] ?? MASTERS.monkey;
     const img = el('img');
     img.src = m.portrait;
     img.alt = m.name;
     img.width = 42;
     img.height = 42;
+
     const body = el('div', 'pg-lobby-seat-body');
-    const roleText = seat.slot === 0
-      ? `P1 Host${state.isHost ? ' (You)' : ''}`
-      : seat.occupied
-        ? `P${seat.slot + 1}${seat.slot === state.assignedSlot && !state.isHost ? ' (You)' : ' Guest'}${seat.pingMs ? ` · ${seat.pingMs}ms` : ''}`
-        : seat.isAi
-          ? `P${seat.slot + 1} CPU`
-          : `P${seat.slot + 1} Open`;
-    body.append(el('strong', '', roleText), el('small', '', seat.occupied || seat.isAi ? m.name : 'Waiting…'));
+    const isMe = state.inRoom && seat.slot === state.assignedSlot;
+    const isHostSeat = seat.slot === state.hostSlot;
+    const roleText = seat.occupied
+      ? `P${seat.slot + 1}${isHostSeat ? ' Host' : ''}${isMe ? ' (You)' : ''}${seat.pingMs ? ` · ${seat.pingMs}ms` : ''}`
+      : seat.isAi
+        ? `P${seat.slot + 1} CPU`
+        : `P${seat.slot + 1} Open`;
+    body.append(el('strong', '', roleText), el('small', '', filled ? `${m.name} · ${m.ballName}` : 'Waiting for player…'));
     card.append(seatDot(seat.slot), img, body);
 
-    if (state.isHost && seat.slot > 0 && !seat.occupied) {
+    if (state.inRoom && state.isHost && !seat.occupied) {
       const cpuBtn = el('button', `pg-mini-toggle${seat.isAi ? ' is-ai' : ''}`, seat.isAi ? 'Remove' : '+ CPU');
       cpuBtn.type = 'button';
       cpuBtn.addEventListener('click', () => handlers.onToggleAiSeat(seat.slot));
@@ -379,74 +438,54 @@ export function renderLobbyScreen(
   wrap.append(rosterGrid);
 
   const pickRow = el('div', 'pg-opts-row');
-  const masterRow = el('div', 'pg-toggle-row');
+  const masterRow = el('div', 'pg-mini-masters pg-lobby-animals');
   for (const m of MASTER_LIST) {
-    masterRow.append(
-      btn(
-        m.name,
-        state.localMaster === m.id ? 'btn--green' : 'btn--white',
-        () => handlers.onSelectMaster(m.id),
-      ),
+    const prog = getUnlockProgress(m.id, save);
+    const mBtn = el(
+      'button',
+      `pg-mini-master${state.localMaster === m.id ? ' is-selected' : ''}${prog.unlocked ? '' : ' is-locked'}`,
     );
+    mBtn.type = 'button';
+    mBtn.disabled = !prog.unlocked;
+    mBtn.title = prog.unlocked ? `${m.name}: ${m.ballName}` : `Locked: ${prog.label}`;
+    const img = el('img');
+    img.src = m.portrait;
+    img.alt = m.name;
+    img.width = 36;
+    img.height = 36;
+    mBtn.append(img);
+    mBtn.addEventListener('click', () => handlers.onSelectMaster(m.id));
+    masterRow.append(mBtn);
   }
   pickRow.append(masterRow);
 
   if (state.isHost) {
     const modeRow = el('div', 'pg-toggle-row');
     modeRow.append(
-      btn('Duel', state.mode === 'online-duel' ? 'btn--yellow' : 'btn--white', () => handlers.onSelectMode('online-duel')),
-      btn('Co-op', state.mode === 'online-coop' ? 'btn--yellow' : 'btn--white', () => handlers.onSelectMode('online-coop')),
-      btn('Sync', state.rhythm === 'sync' ? 'btn--green' : 'btn--white', () => handlers.onSelectRhythm('sync')),
-      btn('Free', state.rhythm === 'free' ? 'btn--green' : 'btn--white', () => handlers.onSelectRhythm('free')),
+      btn('Duel', state.mode === 'online-duel' ? 'is-gold' : 'is-slate', () => handlers.onSelectMode('online-duel')),
+      btn('Co-op', state.mode === 'online-coop' ? 'is-gold' : 'is-slate', () => handlers.onSelectMode('online-coop')),
+      btn('Sync', state.rhythm === 'sync' ? 'is-emerald' : 'is-slate', () => handlers.onSelectRhythm('sync')),
+      btn('Free', state.rhythm === 'free' ? 'is-emerald' : 'is-slate', () => handlers.onSelectRhythm('free')),
     );
     pickRow.append(modeRow);
   }
   wrap.append(pickRow);
 
-  // Manual Direct Connect fallback drawer
-  const manualToggle = btn(
-    state.manualOpen ? 'Hide manual direct connect' : 'Manual direct connect fallback',
-    'btn--white',
-    handlers.onToggleManual,
-  );
-  wrap.append(manualToggle);
-
-  if (state.manualOpen) {
-    const drawer = el('div', 'pg-manual-box');
-    drawer.append(
-      el('p', 'pg-note-sm', 'If public trackers are blocked on your network, swap these codes directly for one open seat:'),
-    );
-    const offerTa = el('textarea', 'pg-textarea');
-    offerTa.placeholder = 'Paste Host Offer code here (Guest), or generate one above (Host).';
-    offerTa.value = state.manualOffer;
-    const ansTa = el('textarea', 'pg-textarea');
-    ansTa.placeholder = 'Paste Guest Answer code here (Host).';
-    ansTa.value = state.manualAnswer;
-    const mBtns = el('div', 'pg-toggle-row');
-    mBtns.append(
-      btn('1. Make Offer', 'btn--white', handlers.onCreateOffer),
-      btn('2. Paste Offer -> Answer', 'btn--white', () => handlers.onAcceptOffer(offerTa.value)),
-      btn('3. Apply Answer', 'btn--green', () => handlers.onAcceptAnswer(ansTa.value)),
-    );
-    drawer.append(offerTa, ansTa, mBtns);
-    wrap.append(drawer);
-  }
-
   const activeCount = state.roster.filter((s) => s.occupied || s.isAi).length;
   const actions = el('div', 'pg-actions-row');
-  actions.append(btn('Back', 'btn--white', handlers.onBack));
-  if (state.isHost) {
+  actions.append(btn('Back', 'is-slate', handlers.onBack));
+  if (state.inRoom && state.isHost) {
     actions.append(
       btn(
-        `Launch match (${activeCount}/4)`,
-        'btn--yellow',
+        `Start match (${activeCount}/4)`,
+        'is-gold',
         handlers.onStartMatch,
         undefined,
         activeCount < 2,
       ),
     );
-  } else if (state.status === 'connected') {
-    actions.append(el('span', 'pg-stat', `Seated at P${state.assignedSlot + 1}. Waiting for Host…`));
+  } else if (state.inRoom && state.status === 'connected') {
+    actions.append(el('span', 'pg-stat', `Seated at P${state.assignedSlot + 1}. Waiting for Host to launch…`));
   }
   wrap.append(actions);
   container.replaceChildren(wrap);
@@ -460,7 +499,7 @@ export function renderMapScreen(
   const wrap = el('div', 'pg-sheet');
   wrap.append(
     el('h2', 'pg-heading', `Stage ${run.stage}${run.endless ? ' (Endless)' : ` of ${run.maxStages}`}`),
-    el('p', 'pg-lead', run.mapChoices.length === 1 ? 'Boss ahead. Good luck!' : 'Pick your next board on the counter.'),
+    el('p', 'pg-lead', run.mapChoices.length === 1 ? 'Temple boss ahead. Good luck!' : 'Choose your next jungle clearing.'),
   );
   const grid = el('div', 'pg-map-grid');
   for (const opt of run.mapChoices) {
@@ -469,13 +508,13 @@ export function renderMapScreen(
     const img = el('img');
     img.src = opt.artDisc;
     img.alt = opt.name;
-    img.width = 64;
-    img.height = 64;
+    img.width = 96;
+    img.height = 72;
     const body = el('span', 'pg-map-body');
     body.append(
       el('strong', '', `${opt.isBoss ? 'Boss: ' : ''}${opt.name}`),
       el('span', '', opt.subtitle),
-      el('small', '', `Twists: ${opt.twists.map((t) => t.label).join(', ') || 'Classic'} · Reward: ${opt.beanReward} beans`),
+      el('small', '', `Twists: ${opt.twists.map((t) => t.label).join(', ') || 'Classic'} · Reward: ${opt.beanReward} seeds`),
     );
     card.append(img, body);
     card.addEventListener('click', () => onPick(opt));
@@ -501,25 +540,18 @@ export function renderDraftScreen(
   }
   const heading = el('h2', 'pg-heading');
   if (isMulti) {
-    heading.append(seatDot(activeOwner), document.createTextNode(` Player ${activeOwner + 1}: draft a relic`));
+    heading.append(seatDot(activeOwner), document.createTextNode(` P${activeOwner + 1} (${MASTERS[run.masters[activeOwner]].name}): pick a relic`));
   } else {
-    heading.textContent = 'Draft one relic';
+    heading.textContent = 'Choose a temple relic';
   }
-  wrap.append(
-    heading,
-    el('p', 'pg-lead', 'Stack powers from every Peggle game to break the next board.'),
-  );
+  wrap.append(heading, el('p', 'pg-lead', 'Stack powers to transform the next clearing.'));
 
   const grid = el('div', 'pg-relic-grid');
   for (const id of run.draftOffers[activeOwner] ?? []) {
     const r = RELICS[id];
     const card = el('button', 'pg-relic-card');
     card.type = 'button';
-    card.append(
-      el('strong', '', r.name),
-      el('small', 'pg-origin', r.origin),
-      el('span', '', r.short),
-    );
+    card.append(el('strong', '', r.name), el('small', 'pg-origin', r.origin), el('span', '', r.short));
     card.addEventListener('click', () => onPick(activeOwner, id));
     grid.append(card);
   }
@@ -537,8 +569,8 @@ export function renderShopScreen(
 ): void {
   const wrap = el('div', 'pg-sheet');
   wrap.append(
-    el('h2', 'pg-heading', 'Counter shop'),
-    el('p', 'pg-lead', `Roast beans in jar: ${run.beans}. Spend what you want before the next board.`),
+    el('h2', 'pg-heading', 'Jungle shrine'),
+    el('p', 'pg-lead', `Golden seeds: ${run.beans}. Trade seeds for blessings before entering the next clearing.`),
   );
 
   const grid = el('div', 'pg-relic-grid');
@@ -549,14 +581,14 @@ export function renderShopScreen(
     card.append(
       el('strong', '', item.label),
       el('span', '', item.detail),
-      el('small', 'pg-origin', item.purchased ? 'Bought' : `${item.cost} beans`),
+      el('small', 'pg-origin', item.purchased ? 'Claimed' : `${item.cost} seeds`),
     );
     card.addEventListener('click', () => handlers.onBuy(item.id));
     grid.append(card);
   }
   wrap.append(grid);
   const actions = el('div', 'pg-actions-row');
-  actions.append(btn('Next board', 'btn--yellow', handlers.onContinue));
+  actions.append(btn('Next clearing', 'is-gold', handlers.onContinue));
   wrap.append(actions);
   container.replaceChildren(wrap);
 }
@@ -564,6 +596,7 @@ export function renderShopScreen(
 export function renderStageResultScreen(
   container: HTMLElement,
   run: RunState,
+  newlyUnlocked: readonly MasterId[],
   onNext: () => void,
   onMenu: () => void,
 ): void {
@@ -571,13 +604,16 @@ export function renderStageResultScreen(
   const isMulti = run.mode !== 'roguelike';
   const wrap = el('div', 'pg-sheet');
   const title = res?.winner === 'draw'
-    ? 'Tie board!'
+    ? 'Tie clearing!'
     : isMulti && typeof res?.winner === 'number'
-      ? `Player ${res.winner + 1} (${MASTERS[run.masters[res.winner]].name}) wins the board!`
+      ? `P${res.winner + 1} (${MASTERS[run.masters[res.winner]].name}) wins the clearing!`
       : res?.fullClear
-        ? 'Spotless full clear!'
-        : 'Board cleared!';
+        ? 'Spotless temple clear!'
+        : 'Clearing conquered!';
   wrap.append(el('h2', 'pg-heading', title));
+
+  const unlockBanner = buildUnlockBanner(newlyUnlocked);
+  if (unlockBanner) wrap.append(unlockBanner);
 
   if (res) {
     const ranked = Array.from({ length: run.playerCount }, (_, i) => i as PlayerIndex).sort(
@@ -607,20 +643,14 @@ export function renderStageResultScreen(
     wrap.append(board);
 
     const stats = el('div', 'pg-stats-row');
-    stats.append(
-      el('span', 'pg-stat', `Style shots: ${res.styleCount}`),
-      el('span', 'pg-stat', `+${res.beansEarned} beans`),
-    );
+    stats.append(el('span', 'pg-stat', `Style shots: ${res.styleCount}`), el('span', 'pg-stat', `+${res.beansEarned} seeds`));
     if (res.ace) stats.append(el('span', 'pg-trophy', '★ Ace Score'));
     if (res.fullClear) stats.append(el('span', 'pg-trophy', '★ Full Clear'));
     wrap.append(stats);
   }
 
   const actions = el('div', 'pg-actions-row');
-  actions.append(
-    btn('Menu', 'btn--white', onMenu),
-    btn('Continue', 'btn--yellow', onNext),
-  );
+  actions.append(btn('Menu', 'is-slate', onMenu), btn('Continue', 'is-gold', onNext));
   wrap.append(actions);
   container.replaceChildren(wrap);
 }
@@ -628,6 +658,7 @@ export function renderStageResultScreen(
 export function renderEndScreen(
   container: HTMLElement,
   run: RunState,
+  newlyUnlocked: readonly MasterId[],
   isVictory: boolean,
   isMatch: boolean,
   handlers: {
@@ -643,11 +674,14 @@ export function renderEndScreen(
   });
   const champ = ranked[0] ?? 0;
   const heading = isMatch
-    ? `Player ${champ + 1} (${MASTERS[run.masters[champ]].name}) wins the party!`
+    ? `P${champ + 1} (${MASTERS[run.masters[champ]].name}) wins the party!`
     : isVictory
-      ? 'Morning Rush beaten!'
-      : 'Out of balls';
+      ? 'Sun God Sanctuary beaten!'
+      : 'Out of orbs';
   wrap.append(el('h2', 'pg-heading', heading));
+
+  const unlockBanner = buildUnlockBanner(newlyUnlocked);
+  if (unlockBanner) wrap.append(unlockBanner);
 
   const board = el('div', 'pg-scoreboard');
   ranked.forEach((owner, idx) => {
@@ -673,19 +707,16 @@ export function renderEndScreen(
   wrap.append(board);
 
   const stats = el('div', 'pg-stats-row');
-  stats.append(
-    el('span', 'pg-stat', `Stage reached: ${run.stage}`),
-    el('span', 'pg-stat', `Mid-air clinks: ${run.totalClinks}`),
-  );
+  stats.append(el('span', 'pg-stat', `Stage reached: ${run.stage}`), el('span', 'pg-stat', `Mid-air clinks: ${run.totalClinks}`));
   wrap.append(stats);
 
   const actions = el('div', 'pg-actions-row');
   if (isVictory && !isMatch) {
-    actions.append(btn('Keep going (Endless)', 'btn--green', handlers.onContinueEndless));
+    actions.append(btn('Keep going (Endless)', 'is-emerald', handlers.onContinueEndless));
   }
   actions.append(
-    btn(isMatch ? 'Rematch' : 'Play again', 'btn--yellow', handlers.onRematch),
-    btn('Title', 'btn--white', handlers.onMenu),
+    btn(isMatch ? 'Rematch' : 'Play again', 'is-gold', handlers.onRematch),
+    btn('Title', 'is-slate', handlers.onMenu),
   );
   wrap.append(actions);
   container.replaceChildren(wrap);
