@@ -17,6 +17,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: |
+          npm install --prefix "$RUNNER_TEMP/ui" esbuild@0.28.1 --ignore-scripts
           git apply -p1 <<'DIFF'
           diff --git a/src/scripts/peggle/app.ts b/src/scripts/peggle/app.ts
           index 95c4cce..ea52ee8 100644
@@ -116,7 +117,7 @@ jobs:
           DIFF
           node --input-type=module <<'BUILD'
           import fs from 'node:fs';
-          import {buildSync} from 'esbuild';
+          const {buildSync}=await import(process.env.RUNNER_TEMP+'/ui/node_modules/esbuild/lib/main.js');
           const page=fs.readFileSync('src/pages/peggle.astro','utf8');
           let html='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Jungle Bounce</title><style>*{box-sizing:border-box}body{margin:0;background:#042527;color:white;font:16px system-ui;--font-sign:system-ui}button{cursor:pointer;font:inherit}h1{text-align:center;color:#ffde98}.pg-hero{min-height:100dvh}'+fs.readFileSync('src/styles/peggle.css','utf8')+'</style><section class="pg-hero"><div class="place pg-backdrop"></div><div class="pg-shell"><h1>Jungle Bounce</h1>'+page.slice(page.indexOf('<div id="peggle-root"'),page.indexOf('</section>'))+'</section><script>'+buildSync({stdin:{contents:"import {startPeggle} from './src/scripts/peggle/main'; startPeggle(document.getElementById('peggle-root'));",resolveDir:process.cwd()},bundle:true,write:false,minify:true}).outputFiles[0].text+'</script></html>';
           fs.writeFileSync('index.html',html);
