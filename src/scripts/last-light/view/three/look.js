@@ -66,7 +66,7 @@ export function inkMaterial(opts = {}) {
         float rim = 1.0 - max(0.0, dot(n, vV)), edge = step(0.66, rim) * step(abs(n.y), 0.86); // floors and roofs never catch a rim
         c += edge * (n.x < 0.0 ? rimA : rimB) * rims * (1.0 - fade);
         c = mix(c, haze, fade);
-        c = mix(c, vPaint.rgb * mix(0.35, 1.0 + vPaint.a * 2.2, lit), step(0.01, vPaint.a) * (1.0 - fade * 0.5));
+        c = mix(c, vPaint.rgb * mix(0.35, 1.0 + vPaint.a * 2.2, lit), step(0.01, vPaint.a) * (1.0 - fade * 0.9));
         c = mix(c, vec3(2.2, 2.0, 1.7), vFlash);
         gl_FragColor = vec4(c, 1.0);
       }`,
@@ -102,11 +102,11 @@ export function skyMaterial() {
       float fbm(vec2 p) { return n(p) * 0.55 + n(p * 2.1 + 7.0) * 0.28 + n(p * 4.3 + 3.0) * 0.17; }
       void main() {
         vec2 p = vec2(vUv.x * aspect, vUv.y), s = p + drift, q = p - vec2(hole.x * aspect, hole.y) + drift * 0.25; float r = length(q) / hole.z, a = atan(q.y, q.x);
-        vec3 c = mix(mid, top, ease(0.25, 0.95, vUv.y)) + low * ease(0.62, 0.10, vUv.y) * 0.75;
+        vec3 c = mix(mid, top, ease(0.25, 0.95, vUv.y)) + low * ease(0.62, 0.10, vUv.y) * 0.4;
         // Flat-cut clouds in three tones, like painted cels, each with a lit edge.
         float f = fbm(vec2(s.x * 1.5 + time * 0.006, s.y * 4.0) + fbm(s * 2.0 + 20.0) * 0.8 + 11.0);
         float high = ease(1.0, 0.3, vUv.y);
-        c = mix(c, cloudA, step(0.52, f) * 0.55); c = mix(c, cloudB, step(0.62, f) * 0.5 * high); c += cloudB * (step(0.515, f) - step(0.525, f)) * 0.6 * high;
+        c = mix(c, cloudA, step(0.52, f) * 0.3); c = mix(c, cloudB, step(0.62, f) * 0.2 * high); c += cloudB * (step(0.515, f) - step(0.525, f)) * 0.22 * high;
         // Stars. Only \`lit\` of them are still burning.
         vec2 g = s * 42.0 + 90.0, id = floor(g); float k = h(id); vec2 o = fract(g) - 0.5 - (vec2(h(id + 3.0), h(id + 5.0)) - 0.5) * 0.7;
         float star = step(0.90, k) * step(h(id + 9.0), lit), arm = max(0.0, 1.0 - min(abs(o.x) * 30.0 + abs(o.y) * 5.0, abs(o.y) * 30.0 + abs(o.x) * 5.0));
@@ -116,8 +116,8 @@ export function skyMaterial() {
         vec2 e = vec2(q.x, (q.y + q.x * 0.16) * 6.2) / hole.z; float er = length(e), disc = ease(1.15, 1.35, er) * ease(3.6, 1.5, er);
         float band = step(0.38, n(vec2(er * 7.0, atan(e.y, e.x) * 1.5 + time * 0.35) + 60.0));
         c *= ease(0.96, 1.5, r) * 0.9 + 0.1; if (r < 1.0) c = top * 0.3;
-        c += ringA * ring * 1.5 * streak + ringB * ease(2.3, 1.0, r) * step(1.0, r) * 0.22;
-        if (q.y + q.x * 0.16 < 0.012 || r > 1.0) c = mix(c, mix(ringB, ringA, ease(2.9, 1.3, er)) * (0.6 + band * 0.75), disc * 0.9);
+        c += ringA * ring * 0.7 * streak + ringB * ease(2.3, 1.0, r) * step(1.0, r) * 0.22;
+        if (q.y + q.x * 0.16 < 0.012 || r > 1.0) c = mix(c, mix(ringB, ringA, ease(2.9, 1.3, er)) * (0.6 + band * 0.75), disc * 0.5);
         c = mix(c, mix(vec3(1.0, 0.72, 0.40), vec3(0.45, 0.72, 1.0), ease(0.1, 0.9, vUv.y)) * 1.15, day);
         gl_FragColor = vec4(c, 1.0);
       }`,

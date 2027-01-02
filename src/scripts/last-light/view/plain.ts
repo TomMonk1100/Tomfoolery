@@ -5,6 +5,7 @@ import { drawPowers } from './powers';
 import { drawHull, HUE, silhouette } from './ship';
 import { BLADE, HUB } from '../sim/foes/clockhand';
 import { HEAD_GAP } from '../sim/foes/choir';
+import { tooFast } from '../sim/flight';
 import { groundAt } from '../sim/ground';
 import { NEARBY } from '../sim/things';
 import type { Flight, Foe, Pad, Point, Spark, Thing } from '../sim/types';
@@ -309,7 +310,7 @@ function drawPad(p: Pen, f: Flight, pad: Pad, i: number) {
 }
 
 const GUN_SIGHT = 260, CROWD = 4, CROWD_REACH = 350;
-interface Cam { x: number; y: number; h: number; t: number; z: number }
+interface Cam { x: number; y: number; h: number; t: number; at: number; z: number }
 const cams = new WeakMap<Flight, Cam>();
 
 export function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
@@ -329,7 +330,7 @@ export function camera(f: Flight, x: number, y: number, w: number, h: number): C
   let floor = groundAt(f.ground, x);
   for (const g of f.ground) if (g.x > x - reach && g.x < x + reach) floor = Math.max(floor, g.y);
   const clear = Math.max(80, viewH * 0.24); // the readouts are at the top
-  const under = viewH * (w < h ? 0.22 : 0.13); // and the bar and the buttons at the bottom
+  const under = viewH * (w < h ? 0.35 : 0.13); // and the bar and the buttons at the bottom
   viewH = Math.max(viewH, floor - y + clear + under + 10);
   const viewW = (viewH * w) / h;
   // In a boss fight, look between the two of you as far as the screen allows.
@@ -340,10 +341,11 @@ export function camera(f: Flight, x: number, y: number, w: number, h: number): C
   cy = Math.max(cy, floor + under - viewH / 2);
   cy = Math.min(cy, y - clear + viewH / 2);
   if (boss || f.spec.kind === 'engine') cy = Math.min(cy, floor - viewH * (w < h ? 0.2 : 0.28)); // what matters there is above you
-  if (!cam) cams.set(f, (cam = { x: cx, y: cy, h: viewH, t: f.time, z }));
+  if (!cam) cams.set(f, (cam = { x: cx, y: cy, h: viewH, t: f.time, at: performance.now() / 1000, z }));
   cam.z = z;
-  const k = f.rewind > 0 ? 0.2 : 1 - Math.exp(-Math.max(0, f.time - cam.t) * 8);
-  cam.x += (cx - cam.x) * k; cam.y += (cy - cam.y) * k; cam.h += (viewH - cam.h) * k; cam.t = f.time;
+  // Followed on the screen's own clock. The sim's moves in whole steps, two one frame and one the next, and that shows as a shiver.
+  const now = performance.now() / 1000, sim = f.time - cam.t, dt = sim > 0.25 ? sim : Math.min(0.05, Math.max(0, now - cam.at)), follow = (rate: number) => 1 - Math.exp(-dt * (f.rewind > 0 ? 12 : rate));
+  cam.x += (cx - cam.x) * follow(6.5); cam.y += (cy - cam.y) * follow(6.5); cam.h += (viewH - cam.h) * follow(viewH > cam.h ? 4 : 1.8); cam.t = f.time; cam.at = now;
   return cam;
 }
 
@@ -409,7 +411,7 @@ export function drawPlain(p: CanvasRenderingContext2D, f: Flight, prev: { x: num
       const back = Math.min(gone, i * 18);
       p.save(); p.globalAlpha = 0.65 - i * 0.09;
       p.translate(x - (s.flickerX / d) * back, y - (s.flickerY / d) * back); p.rotate(angle);
-      silhouette(p, AFTER[i - 1]);
+      silhouette(p, AFTER[i - 1], f);
       p.restore();
     }
   }
@@ -463,10 +465,8 @@ export function words(p: Pen, f: Flight, x: number, y: number, w: number, h: num
   const say = (text: string, ty: number, fill: string) => { const tx = Math.max(80, Math.min(w - 80, x)); p.strokeText(text, tx, ty); p.fillStyle = fill; p.fillText(text, tx, ty); };
   if (f.state === 'flying' && f.rewind <= 0) {
     if (f.edge) say('sparks x2', y + 62, HUE.hollow);
-    // Only when it matters: low over a pad, and too fast for it.
-    const over = f.pads.some((q) => Math.abs(q.x - s.x) < q.half * 1.3 && q.y - s.y < 190 && s.y < q.y);
     if (f.style === 'classic') say(`speed ${Math.round(speed)} / ${Math.round(f.stats.speedTol)}`, Math.max(20, y - 50), speed < f.stats.speedTol ? C.cyan : C.magenta);
-    else if (over && s.vy > f.stats.speedTol * 1.2) say('slow down', Math.max(20, y - 50), C.magenta);
+    else if (tooFast(f)) say('TOO FAST', Math.max(20, y - 56), '#FF5BA5');
   }
   if (f.rewind > 0) { p.font = '800 20px Overpass, system-ui, sans-serif'; p.strokeText(f.why, w / 2, h * 0.34); p.fillStyle = C.bone; p.fillText(f.why, w / 2, h * 0.34); }
   p.restore();

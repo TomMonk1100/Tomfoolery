@@ -94,7 +94,7 @@ export function createEffects(o: { volume(): number }) {
       case 'crash': crunch(4, 0.3); play({ rank: 4, vol: 0.18, dur: 0.7, from: 500, to: 60, filter: 'lowpass' }); break;
       // A swell that ends sharply, which reads as time running backwards.
       case 'rewind': play({ rank: 4, vol: 0.14, dur: 0.85, from: 250, to: 2600, q: 2, attack: 0.76 }, { rank: 4, vol: 0.05, dur: 0.85, from: 110, to: 660, wave: 'sine', attack: 0.76 }); break;
-      case 'pip-lost': notes(4, [247, 185], 0.1, 0.25, 0.12); break;
+      case 'pip-lost': notes(4, e.left === 1 ? [740, 494, 740, 494, 740, 494] : [247, 185], e.left === 1 ? 0.07 : 0.1, 0.25, 0.12); break;
       case 'land':
         if (e.grade === 'S') for (const from of [262, 330, 392]) play({ rank: 3, vol: 0.09, dur: 0.9, from, wave: 'triangle', attack: 0.04 });
         else if (e.grade === 'A') notes(3, [294, 392], 0.08, 0.3, 0.07);

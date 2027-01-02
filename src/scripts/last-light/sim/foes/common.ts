@@ -62,8 +62,8 @@ export function hurtFoe(f: Flight, foe: Foe, damage: number, quiet = false): voi
   if (foe.hp <= 1e-9) die(f, foe);
 }
 
-/** How wide the ship is to the Hush. */
-export const hullRadius = (f: Flight) => Math.max(10, Math.min(18, f.stats.halfWidth));
+/** How wide the ship is to the Hush: a little less than it looks, so a near miss is a miss. */
+export const hullRadius = (f: Flight) => Math.max(9, Math.min(15, f.stats.halfWidth * 0.8));
 export const shipDistance = (f: Flight, x: number, y: number) => Math.hypot(f.ship.x - x, f.ship.y - y);
 export const touches = (f: Flight, x: number, y: number, r: number) => shipDistance(f, x, y) < r + hullRadius(f);
 export const onStartPad = (f: Flight) => f.ship.landed === 0;

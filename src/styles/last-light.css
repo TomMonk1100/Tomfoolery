@@ -40,7 +40,7 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 
 /* ---- Families: one colour each, everywhere -------------------------------- */
 .ll-f-ember { --fam: #FFA843; --deep: #4A220C; } .ll-f-volt { --fam: #27F5E6; --deep: #073D4A; } .ll-f-clock { --fam: #C3A8FF; --deep: #2C1B6B; }
-.ll-f-hollow { --fam: #FF7DB8; --deep: #4D0F3A; } .ll-f-home { --fam: #8CF0A0; --deep: #12452E; }
+.ll-f-hollow { --fam: #FF7DB8; --deep: #4D0F3A; } .ll-f-home { --fam: #8CF0A0; --deep: #12452E; } .ll-f-flight { --fam: #F4E7C9; --deep: #3A3552; }
 .ll-w-ember { --fam2: #FFA843; } .ll-w-volt { --fam2: #27F5E6; } .ll-w-clock { --fam2: #C3A8FF; } .ll-w-hollow { --fam2: #FF7DB8; } .ll-w-home { --fam2: #8CF0A0; }
 .last-light svg.ll-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ll-icon { width: 1.6rem; height: 1.6rem; }
@@ -291,10 +291,19 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-tr { right: 0.5rem; align-items: flex-start; text-align: right; }
 .ll-tr > div { display: flex; flex-direction: column; align-items: flex-end; }
 .ll-tr .ll-purse { font-size: 1.15em; }
-.ll-lights { display: flex; max-width: 30cqw; flex-wrap: wrap; gap: 2px; }
-.ll-lights svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: #6B6386; stroke-width: 2; }
-.ll-lights svg.ll-lit { fill: var(--ember); stroke: var(--bone); stroke-width: 1; }
-.ll-lights svg.ll-shield { fill: var(--cyan); stroke: var(--bone); stroke-width: 1; }
+/* The hull: green is fine, orange is careful, pink is one hit from the end. Shields come after it, in cyan. */
+.ll-hull { --state: #8CF0A0; display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: start; gap: 0.2rem 0.6rem; max-width: 31cqw; padding: 0.3rem 0.55rem 0.4rem; border-left: 4px solid var(--state); background: rgba(7, 4, 15, 0.78); font-weight: 800; line-height: 1.1; }
+.ll-hull[data-state="low"] { --state: var(--ember); } .ll-hull[data-state="last"] { --state: #FF5BA5; }
+.ll-hull > span { text-transform: uppercase; letter-spacing: 0.06em; }
+.ll-hull b { color: var(--state); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ll-cells { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 3px; }
+.ll-cells i { width: 1.25rem; min-width: 0; flex: 0 1 auto; height: 0.8rem; box-shadow: inset 0 0 0 2px #6B6386; background: var(--ink); transform: skewX(-14deg); }
+.ll-cells .ll-full { box-shadow: none; background: var(--state); } .ll-cells .ll-guard { box-shadow: none; background: var(--cyan); }
+.ll-hull small { grid-column: 1 / -1; color: var(--state); font-size: 0.875rem; } .ll-hull small:empty { display: none; }
+.ll-struck { background: #8E1450; }
+.ll-hull[data-state="last"] .ll-full { animation: ll-alarm 0.9s ease-in-out infinite; }
+@keyframes ll-alarm { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .ll-hull .ll-full { animation: none !important; } }
 .game-console.last-light .ll-hud .ll-pause { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 2px solid var(--brass); border-radius: 0; background: rgba(18, 10, 36, 0.85); color: var(--bone); pointer-events: auto; cursor: pointer; max-width: none; margin: 0; }
 .ll-hud .ll-pause svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
 .ll-chain { color: var(--acid); font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -355,7 +364,7 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 @container ll-stage (min-width: 700px) and (min-height: 480px) {
   .ll-tl, .ll-tr { top: 0.8rem; font-size: 1.1rem; }
   .ll-tl { left: 0.9rem; } .ll-tr { right: 0.9rem; }
-  .ll-lights svg { width: 1.9rem; height: 1.9rem; }
+  .ll-cells i { width: 1.9rem; height: 1.15rem; } .ll-hull small { font-size: 1rem; }
   .ll-task { font-size: 1.1rem; }
   .ll-lines { font-size: 1.25rem; }
   .ll-bottom { font-size: 1rem; }
@@ -364,5 +373,5 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
   .ll-action { width: 8rem; }
   .ll-chain { font-size: 1.4rem; }
 }
-@container ll-stage (max-width: 560px) { .ll-top:has(.ll-boss) { top: 3.9rem; width: calc(100% - 1.4rem); } .ll-hud:has(.ll-boss) .ll-lines { top: 7rem; } }
+@container ll-stage (max-width: 560px) { .ll-hull { max-width: 31cqw; box-sizing: border-box; column-gap: 0.4rem; padding-inline: 0.4rem; } .ll-cells { width: 0; min-width: 100%; } .ll-cells i { flex: 1 1 0; max-width: 1.25rem; } .ll-hull small { font-size: 0.8125rem; } .ll-top:has(.ll-boss) { top: 3.9rem; width: calc(100% - 1.4rem); } .ll-hud:has(.ll-boss) .ll-lines { top: 7rem; } }
 @container ll-stage (max-height: 420px) { .ll-top { width: min(14rem, 30cqw); } .ll-lines { top: 5.6rem; } }

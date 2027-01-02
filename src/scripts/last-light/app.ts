@@ -117,7 +117,7 @@ export function startLastLight(root: HTMLElement): () => void {
     // A run left behind still pays what it had caught.
     if (save.run && save.run.phase.at !== 'over') save.starlight += save.run.stars;
     const echo = save.run?.echo ?? null; // the last failed flight, for the Echo to fly again
-    const frame = unlockedFrames(save.lit).includes(save.frame) ? save.frame : 'kettle';
+    const ships = unlockedFrames(save.lit), frame = ships.includes(save.frame) ? save.frame : ships[0];
     const next = newRun({ seed: (Date.now() ^ (Math.random() * 2 ** 31)) >>> 0, difficulty: save.settings.gentle ? 'cadet' : 'pilot', hour, frame, coPilot: save.coPilot, perks: save.lit, unlocked: unlocked() });
     go({ ...next, echo });
   }

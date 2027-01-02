@@ -64,7 +64,7 @@ describe('a run', () => {
 
 describe('the three bosses', () => {
   const spec = (act: 0 | 1 | 2): FlightSpec => ({ seed: 5, act, layer: 4, kind: 'boss', difficulty: 'pilot', hour: 0 });
-  const make = (act: 0 | 1 | 2, cards: Record<string, number>) => createFlight(spec(act), { frame: 'kettle', cards, lights: 5, maxLights: 5, coPilot: null, perks: [], unlocked: FIRST_CARDS, friends: [], style: 'smooth' });
+  const make = (act: 0 | 1 | 2, cards: Record<string, number>) => createFlight(spec(act), { frame: 'ninth', cards, lights: 5, maxLights: 5, coPilot: null, perks: [], unlocked: FIRST_CARDS, friends: [], style: 'smooth' });
   it.each([0, 1, 2] as const)('number %i hurts a ship that only hovers, and keeps the Gate shut', (act) => {
     const f = make(act, { pilot: 1 });
     for (let n = 0; n < 120 * 60 && f.state !== 'lost'; n++) { step(f, { ...idle, thrust: f.ship.y > 420 }); f.events.length = 0; }

@@ -4,6 +4,7 @@ import type { FlyStyle } from './sim/types';
 import { nowCalled, PERSON } from './data/people';
 import { HOURS } from './data/hours';
 import { STARS } from './data/sky';
+import { FRAMES } from './sim/ship';
 
 export interface Settings { music: number; effects: number; quality: 'auto' | 'low' | 'medium' | 'high' | 'flat'; shake: boolean; touch: 'corner' | 'classic'; slow: boolean; gentle: boolean; fly: FlyStyle }
 /** What lasts between runs. `hour` is how many of the twelve have been turned back; `lit` the stars bought with starlight. */
@@ -12,6 +13,10 @@ export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const KEY = 'last-light-v2', FIRST_KEY = 'last-light-v1';
 export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.6, effects: 0.8, quality: 'auto', shake: true, touch: 'corner', slow: false, gentle: false, fly: 'smooth' };
+
+/** The ships were renamed when they became spaceships. */
+const SHIPS: Record<string, string> = { kettle: 'ninth', grandpa: 'guard', bus: 'ferry' };
+const shipNow = (id: unknown) => (typeof id === 'string' ? SHIPS[id] ?? id : FRAMES[0].id);
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -30,7 +35,7 @@ function readRun(v: unknown): Run | null {
     && (at !== 'forge' || (Array.isArray(v.phase.shelf) && v.phase.shelf.every((c) => c === null || Object.hasOwn(CARD, c as string))));
   if (!ok) return null;
   const run = v as unknown as Run, phase = run.phase.at === 'signal' ? { at: 'signal' as const, id: run.phase.id === 'theo' ? 'nap' : run.phase.id } : run.phase;
-  return { ...run, phase, home: run.home.map(nowCalled), coPilot: run.coPilot && nowCalled(run.coPilot) };
+  return { ...run, phase, frame: shipNow(run.frame), home: run.home.map(nowCalled), coPilot: run.coPilot && nowCalled(run.coPilot) };
 }
 
 function readSettings(v: unknown, storage: Store | undefined): Settings {
@@ -65,7 +70,7 @@ export function load(storage: Store | undefined = browser()): Save {
     return {
       version: 2, starlight: isNum(data.starlight) ? Math.max(0, Math.floor(data.starlight)) : 0, lit, hour: isNum(data.hour) ? Math.max(0, Math.min(HOURS.length, Math.floor(data.hour))) : 0,
       runs: isNum(data.runs) ? data.runs : 0, people, coPilot: typeof data.coPilot === 'string' && Object.hasOwn(PERSON, nowCalled(data.coPilot)) ? nowCalled(data.coPilot) : 'bramble',
-      frame: typeof data.frame === 'string' ? data.frame : 'kettle', settings: readSettings(data.settings, storage), seen: strings(data.seen), run: readRun(data.run),
+      frame: shipNow(data.frame), settings: readSettings(data.settings, storage), seen: strings(data.seen), run: readRun(data.run),
     };
   }
   // From the first playtests: the people come along, each old star is worth three, and a win already turned the clock back.
@@ -73,7 +78,7 @@ export function load(storage: Store | undefined = browser()): Save {
   const won = isObj(first.best) && Object.values(first.best).some((b) => isObj(b) && b.won === true);
   return {
     version: 2, starlight: stars.length * 3, lit: [], hour: Number(won), runs: 0, people: strings(first.seen).filter((s) => s.startsWith('home:')).map((s) => nowCalled(s.slice(5))).filter((id) => Object.hasOwn(PERSON, id)),
-    coPilot: 'bramble', frame: 'kettle', settings: readSettings(first.settings, storage), seen: [], run: null,
+    coPilot: 'bramble', frame: FRAMES[0].id, settings: readSettings(first.settings, storage), seen: [], run: null,
   };
 }
 

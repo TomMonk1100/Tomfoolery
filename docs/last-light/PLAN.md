@@ -133,13 +133,17 @@ Lander for search.
 World units (`u`), y grows downward, the world is 800 u high. Angles are radians, 0 is upright. The step is
 fixed at 120 Hz. In 3D, 1 scene unit is 10 u and y is flipped.
 
-- **Smooth** (the default) and **Hover**: left and right push the ship, thrust lifts, letting go settles it,
-  and a gentle brush with the ground is a bump. **Classic** is the old lean and push. `sim/flight.ts`.
-- **Landing** in the easy styles is forgiving: it only hurts above 1.3 times the limit and crashes above 2.2.
-  A crash costs a light and rewinds to the last pad, a 0.9 s scene, and always names its cause in one line.
+- **Smooth** (the default): left and right push the ship, thrust lifts. It has weight. Turning round takes most of a
+  second, and **letting go does not land it**: the fall has to be braked with a tap of thrust. **Hover**, and any style on a
+  gentle night, still comes down by itself. **Classic** is the old lean and push. `sim/flight.ts`.
+- **Landing**: faster than `hardAt` costs 1 hull, and "TOO FAST" shows before it does. Bare ground is a bump under the same
+  rule. Landing softly on the Gate mends 1 hull. Thrust still held from braking never lifts off again.
+  Only Classic can crash, which costs 1 hull and rewinds to the last pad.
+- **The first ship is plain on purpose.** The Flight cards make it turn, stop, climb, fall and land better.
 - **Dash**: toward the held side, or at whoever is near. It cuts through everything on the way, and a kill gives it back. `sim/dash.ts`.
-- **Skill**: Steam Burst on every ship until a skill card replaces it. Kills bring it back sooner. A press a moment too early still counts. `sim/skills.ts`.
-- **Hits**: a shield takes one, then a light goes. Five lights, seven on a gentle night.
+- **Skill**: Shockwave on every ship until a skill card replaces it. Kills bring it back sooner. A press a moment too early still counts. `sim/skills.ts`.
+- **Hull** is the health: five, seven on a gentle night. A shield takes a hit first. The bar top left is green, then orange
+  ("Careful"), then pink ("one more hit ends the run"), with smoke, an alarm and lit screen edges. Never make it subtle again. In the code it is still `lights` and `pips`.
 - **Overdrive**: sparks fill the bar. Full is 6 s of double guns. A Gnat eats the bar, and hurts when it is empty. `sim/fight.ts`.
 - **The Dark** sweeps in from the left after a wait, and always reaches the Gate. Just ahead of it is the
   **edge** (300 u), where sparks count double. `sim/dark.ts`.
@@ -165,7 +169,7 @@ Times difficulty: gravity 0.85 / 1 / 1.1, wind 0.7 / 1 / 1.25.
 
 ## 5. Cards, and the ship they build
 
-`sim/cards.ts` is the list: 47 cards. A card bolts itself on when taken. The same card again makes it better, up to level 3.
+`sim/cards.ts` is the list: 57 cards. A card bolts itself on when taken. The same card again makes it better, up to level 3.
 
 | Family | Its idea |
 | --- | --- |
@@ -174,10 +178,11 @@ Times difficulty: gravity 0.85 / 1 / 1.1, wind 0.7 / 1 / 1.25.
 | Clock | Time, on your side |
 | Hollow | The Dark's own tricks |
 | Home | People and shelter |
+| Flight | How the ship itself flies. Charms only. A full deal shows one until the ship has one |
 
-Each family has guns (four fit a ship), a dash and a skill (one of each fits), and charms. Ten **fusions** need two
+Each other family has guns (four fit a ship), a dash and a skill (one of each fits), and charms. Ten **fusions** need two
 levels in each of two families. What a card does is in `powers.ts`, `dash.ts`, `skills.ts`, `fight.ts` or
-`damage.ts`: search for its id. The ship shows what it carries (`view/ship.ts`): each gun, faces at the windows, and a light for every level.
+`damage.ts`: search for its id. The ship shows what it carries (`view/ship.ts`): each gun, every Flight card, and a lit cell for every level.
 
 ## 6. The run
 
@@ -212,7 +217,7 @@ is about to do for at least 0.6 s. A **crown** makes one four times as tough and
 
 - **Hours** (`data/hours.ts`): each win at the newest hour turns the clock back one, adds one rule to the night,
   and has its own ending. Twelve wins is morning. Any earlier hour can be flown again.
-- **The sky** (`data/sky.ts`): 26 stars in eight constellations, lit with starlight, which is kept win or lose.
+- **The sky** (`data/sky.ts`): 30 stars in nine constellations, lit with starlight, which is kept win or lose.
   They add cards, fusions, three ships, and a few boosts. A full run brings about 70.
 - **People** (`data/people.ts`): those brought home can ride along, each with one gift, and each has a line for the last landing.
 - **Save**: `last-light-v2`. The first playtests' `last-light-v1` is read once and never written.
@@ -256,14 +261,21 @@ Each act moves the same palette: Rust Harbor is violet and orange. The Drowned
 City is deep teal and pink, with rain going up. The Edge drains to black, bone
 and ember, and all the neon is gone except yours.
 
+### The ships, and a quiet background
+
+- **They are spaceships.** Steampunk is the finish: brass, rivets, copper nozzles. It is never the object itself. No
+  kettles, clocks or buses. Nose along +x, lift engines that swivel, a glass cockpit with Theo in it, legs that fold.
+- **The background stays quiet**, or the ship and the Hush get lost: three thin layers, faded 0.78 or more toward the
+  haze (`LAYERS` in `world.js`), few lit windows, almost nothing buried or standing about.
+
 ### Rules for every model
 
 1. Build it with `Build` in `kit.js`: shaved boxes, cylinders, balls, rings,
    pipes. One `Build` is one mesh plus one outline.
 2. Three sizes of shape: one big, two or three middle, a few small. If it reads
    as a gray blob at 40 pixels, it is wrong.
-3. One thing on it glows, and that thing says what it does: a tank's gauge, a
-   boiler's grate, a leg's foot.
+3. One thing on it glows, and that thing says what it does: a tank's gauge, an
+   engine's mouth, a gun's tip.
 4. Something old on everything: a rivet row, a pipe, a pressure dial, a dent.
 5. Never textures, never glossy, never realistic. Three hard tones from `inkMaterial`.
 6. Outlines are about 2.5 pixels at 900 high, thicker on the ship and foes, none
@@ -282,8 +294,7 @@ and ember, and all the neon is gone except yours.
 | Act card | The ship holds still, the background becomes three flat colors with speed lines, and giant letters slam in. 1.4 s, any key skips |
 | A star lights | The camera tilts up, all sound stops, one clear note |
 
-The ship is never a stiff toy: legs spring, the antenna whips, the boiler
-breathes, hot parts tremble. Use springs (`x += v; v += -k*x - d*v`), not fades.
+The ship is never a stiff toy: legs spring, the engines swing, hot parts tremble. Use springs (`x += v; v += -k*x - d*v`), not fades.
 
 ### Camera
 
@@ -344,7 +355,7 @@ Sliders for music and effects. Save under `last-light-v1`, with the old
 | --- | --- |
 | **Start** | The clock and its hours, Fly, the sky, ship, co-pilot, settings, the old game |
 | **Star chart** | The act's map. Tap a stop to read it, tap again to go |
-| **Flight** | Lights top left. Minimap and what the stop asks top middle. Starlight, scrap and the chain top right. Dash, overdrive and skill along the bottom, each with its key |
+| **Flight** | Hull top left. Minimap and what the stop asks top middle. Starlight, scrap and the chain top right. Dash, overdrive and skill along the bottom, each with its key |
 | **Take a card** | Two to four cards. 1 to 4, arrows, tap. What the ship carries is underneath |
 | **Night Market, Signal, sky, pause, end of run** | As they sound. The end shows the clock turning |
 

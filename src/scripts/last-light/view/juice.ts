@@ -21,9 +21,9 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
   const words: Word[] = Array.from({ length: 12 }, () => ({ x: 0, y: 0, age: 1, life: 0, size: 0, color: C.bone, text: '' }));
   const flashes = new Map<number, number>(); // foe id, seconds of white left
   let nextBit = 0, nextWord = 0;
-  let shake = 0, edge = 0, edgeGap = 0, heat = 0, puff = 0;
+  let shake = 0, edge = 0, edgeGap = 0, heat = 0, puff = 0, smoke = 0, alarm = 0, beat = 0;
   let stop = 0, stopGap = 0, won = 0, whole: Flight | null = null;
-  let glow: CanvasGradient | null = null, glowFor = '';
+  let glow: CanvasGradient | null = null, glowFor = '', red: CanvasGradient | null = null, redFor = '';
 
   function add(kind: number, x: number, y: number, vx: number, vy: number, life: number, size: number, color: string) {
     const b = bits[nextBit];
@@ -70,7 +70,7 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
         spray(SHARD, e.x, e.y, Math.round(6 + size * 6), 150 + size * 60, 0.45, 2.5 + size * 2, color);
         spray(DOT, e.x, e.y, Math.round(4 + size * 4), 240, 0.3, 1.8, C.bone);
         add(RING, e.x, e.y, 0, 0, 0.35, 18 + size * 24, color);
-        if (chain >= 2) word(e.x, e.y - 18, `x${chain}`, 17 + Math.min(10, chain), color);
+        if (chain % 5 === 0) word(e.x, e.y - 18, `${chain} in a row`, 17 + Math.min(9, chain / 5), C.acid, 1);
         if (e.dash) { add(LINE, e.x - 30, e.y + 22, e.x + 30, e.y - 22, 0.18, 4, C.bone); jolt(3.5); }
         else if (max >= 16) jolt(2);
         if (max >= 16) freeze(e.dash ? 0.07 : 0.04);
@@ -98,8 +98,9 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
         add(RING, e.x, e.y, 0, 0, 0.5, 46, C.acid); spray(SHARD, e.x, e.y, 10, 170, 0.6, 4, C.acid);
         word(e.x, e.y - 18, `+${e.worth}`, 20, C.acid, 1);
         break;
+      case 'pip-lost': word(s.x, s.y - 40, '-1 hull', 24, '#FF5BA5', 1.3); break;
       case 'shield': add(RING, s.x, s.y, 0, 0, 0.45, 48, C.cyan); break;
-      case 'light': add(RING, s.x, s.y, 0, 0, 0.8, 90, C.ember); spray(DOT, s.x, s.y, 20, 160, 0.8, 2.4, C.ember); break;
+      case 'light': word(s.x, s.y - 40, '+1 hull', 22, '#8CF0A0', 1.3); add(RING, s.x, s.y, 0, 0, 0.8, 90, C.ember); spray(DOT, s.x, s.y, 20, 160, 0.8, 2.4, C.ember); break;
       case 'burst': jolt(1.5); break;
       case 'boss': if (e.what === 'dead') { jolt(SHAKE_MOST); freeze(0.1); spray(SHARD, s.x, s.y - 60, 40, 420, 1.2, 7, C.acid); } else if (e.what !== 'start') jolt(3); break;
       case 'pack':
@@ -142,6 +143,16 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
       puff = 0.06;
       add(PUFF, f.ship.x + (rand() - 0.5) * 22, f.ship.y - 4 + rand() * 14, (rand() - 0.5) * 30, -30 - rand() * 30, 0.6, 5 + rand() * 3, C.bone);
     }
+    // A hurt ship shows it: smoke at two hull, sparks as well at one.
+    const left = f.ship.pips, worn = left > 0 && left <= 2 && f.gear.maxLights > 2 && f.state !== 'won' && f.rewind <= 0;
+    if (worn && (smoke -= dt) <= 0) {
+      smoke = left === 1 ? 0.07 : 0.13;
+      add(PUFF, f.ship.x + (rand() - 0.5) * 10, f.ship.y - 6, -f.ship.vx * 0.2 + (rand() - 0.5) * 14, -28 - rand() * 20, 1, left === 1 ? 9 : 6, left === 1 ? '#8E6AA8' : '#6B5A8E');
+      if (left === 1 && rand() < 0.3) spray(DOT, f.ship.x, f.ship.y, 3, 110, 0.3, 1.8, C.ember);
+    }
+    const want = left === 1 && f.ship.armor === 0 && f.state !== 'won' && f.state !== 'lost' && f.spec.kind !== 'engine' ? 1 : 0;
+    alarm += (want - alarm) * Math.min(1, dt * 3);
+    beat += dt;
     for (const b of bits) {
       if (b.age >= b.life) continue;
       b.age += dt;
@@ -223,7 +234,7 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
         glowFor = key;
         glow = p.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.38, w / 2, h / 2, Math.hypot(w, h) / 2);
         glow.addColorStop(0, 'rgba(255,154,31,0)');
-        glow.addColorStop(1, 'rgba(255,154,31,0.34)');
+        glow.addColorStop(1, 'rgba(255,154,31,0.16)');
       }
       p.globalAlpha = heat; p.fillStyle = glow; p.fillRect(0, 0, w, h);
       p.globalAlpha = 1;
@@ -234,6 +245,16 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
       const day = p.createRadialGradient(x, y, 0, x, y, r);
       day.addColorStop(0, 'rgba(255,248,226,1)'); day.addColorStop(0.55, `rgba(255,214,140,${0.35 + 0.65 * u})`); day.addColorStop(1, 'rgba(255,154,31,0)');
       p.globalAlpha = Math.min(1, u * 1.6); p.fillStyle = day; p.fillRect(0, 0, w, h); p.globalAlpha = 1;
+    }
+    // One hit from the end: the edges stay lit, breathing slowly.
+    if (alarm > 0.02) {
+      const key = `${w}x${h}`;
+      if (!red || redFor !== key) {
+        redFor = key;
+        red = p.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.hypot(w, h) / 2);
+        red.addColorStop(0, 'rgba(255,46,136,0)'); red.addColorStop(1, 'rgba(255,46,136,0.55)');
+      }
+      p.globalAlpha = alarm * (0.75 + 0.25 * Math.sin(beat * 5)); p.fillStyle = red; p.fillRect(0, 0, w, h); p.globalAlpha = 1;
     }
     if (edge > 0) {
       p.strokeStyle = C.magenta;

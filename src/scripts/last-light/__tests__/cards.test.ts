@@ -8,7 +8,7 @@ import { fly, idle } from './pilot';
 
 const ALL = CARDS.map((c) => c.id);
 const spec = (more: Partial<FlightSpec> = {}): FlightSpec => ({ seed: 11, act: 1, layer: 2, kind: 'rescue', difficulty: 'pilot', hour: 0, ...more });
-const make = (cards: Cards, more: Partial<FlightSpec> = {}) => createFlight(spec(more), { frame: 'kettle', cards, lights: 5, maxLights: 5, coPilot: null, perks: [], unlocked: ALL, friends: ['marlow', 'juno'], style: 'smooth' });
+const make = (cards: Cards, more: Partial<FlightSpec> = {}) => createFlight(spec(more), { frame: 'ninth', cards, lights: 5, maxLights: 5, coPilot: null, perks: [], unlocked: ALL, friends: ['marlow', 'juno'], style: 'smooth' });
 const sound = (f: Flight) => [f.ship.x, f.ship.y, f.ship.vx, f.ship.vy, f.darkX, f.heat, ...f.foes.flatMap((e) => [e.x, e.y, e.hp]), ...f.bolts.flatMap((b) => [b.x, b.y])].every(Number.isFinite);
 
 describe('the cards', () => {
@@ -17,7 +17,7 @@ describe('the cards', () => {
     for (const c of CARDS) { expect(c.text, c.id).toMatch(/\.$/); if (maxLevel(c.id) > 1) expect(c.more, c.id).toMatch(/\.$/); }
   });
   it('gives every family guns, a dash, a skill and charms', () => {
-    for (const family of Object.keys(FAMILIES)) for (const slot of ['gun', 'dash', 'skill', 'charm']) expect(CARDS.some((c) => c.family === family && c.slot === slot), `${family} ${slot}`).toBe(true);
+    for (const family of Object.keys(FAMILIES)) for (const slot of family === 'flight' ? ['charm'] : ['gun', 'dash', 'skill', 'charm']) expect(CARDS.some((c) => c.family === family && c.slot === slot), `${family} ${slot}`).toBe(true);
   });
   it('levels up to three, and a new dash takes the old one’s place', () => {
     let cards: Cards = {};

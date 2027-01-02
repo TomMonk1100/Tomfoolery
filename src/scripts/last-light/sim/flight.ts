@@ -1,11 +1,11 @@
 // One flight: createFlight, then step at 120 Hz. The order in step() is section 4 of the plan.
 import { offerFor, withCard } from './cards';
-import { crash, hurtShip } from './damage';
+import { crash, gainLight, hurtShip } from './damage';
 import { dashes } from './dash';
 import { landed } from './fight';
 import { groundAt, makeGround } from './ground';
 import { ceiling, DT, sweptGround } from './physics';
-import { boarded, taken } from './powers';
+import { boarded, lv, slam, taken } from './powers';
 import { FRAME, FRAMES } from './ship';
 import { setups, systems } from './systems';
 import type { Flight, FlightGear, FlightResult, FlightSpec, Input, Pad } from './types';
@@ -17,14 +17,28 @@ const SLOW = 0.35, LIFT = 14, BOARD = 1, TURN_RATE = 36;
 const LEVEL = { cadet: 4.5, pilot: 3 };
 /** Above this speed the air pushes back, so the ship never runs away from the player. */
 const CRUISE = 150, DRAG = 2.2;
-const DARK_K = { cadet: 1.9, pilot: 1.3 }, DARK_WAIT = { usual: 18, beacon: 10 };
-/** The easy styles: side jets, a soft fall and a ship that levels itself. `push` and `climb` are u/s². */
+const DARK_K = { cadet: 2, pilot: 1.4 }, DARK_WAIT = { usual: 18, beacon: 10 };
+/**
+ * The easy styles: side jets, and a ship that levels itself. Smooth has weight: it takes most of a second to turn
+ * round, and let go it falls too fast to land on. The Flight cards buy that back. Hover still comes down by itself.
+ */
 const EASY = {
-  smooth: { side: 145, push: 330, brake: 2.2, lean: 0.5, sink: 82, fall: 1.3, settle: 3, lift: 260, climb: 140 },
+  smooth: { side: 145, push: 225, brake: 1.15, lean: 0.55, sink: 138, fall: 1.25, settle: 2.6, lift: 235, climb: 135 },
   hover: { side: 130, push: 380, brake: 3.5, lean: 0.4, sink: 40, fall: 1, settle: 5, lift: 300, climb: 130 },
 };
-/** The fall onto a pad, as a share of what the legs can take. */
+/** The fall onto a pad for a ship that brakes by itself, as a share of what its legs can take. */
 const SOFT = 0.8;
+/** The easy styles forgive a firm landing: this much over the legs' own limit. */
+const FIRM = 1.35;
+/** Meet the ground faster than this and it costs hull. The HUD and the pads' lights show it too. */
+export const hardAt = (f: Flight) => f.stats.speedTol * (f.style === 'classic' ? 1 : FIRM) * (1 + 0.25 * lv(f, 'legs'));
+/** True while letting things go on as they are would end in a hard landing. */
+export function tooFast(f: Flight): boolean {
+  const { ship, stats } = f;
+  if (ship.landed !== null || f.state !== 'flying' || ship.flicker > 0) return false;
+  const high = groundAt(f.ground, ship.x) - ship.y - stats.feet, pad = f.pads.find((p) => Math.abs(p.x - ship.x) < p.half);
+  return high < 150 && ship.vy > 20 && Math.hypot(ship.vx - (pad?.vx ?? 0), ship.vy) >= hardAt(f) * 0.96;
+}
 /** Seconds of par for the work a stop asks on top of the flying. */
 const WORK: Partial<Record<FlightSpec['kind'], number>> = { hunt: 20, starfall: 30, beacon: 12, vigil: 24 };
 const PAY = { S: 6, A: 3, B: 0 };
@@ -131,8 +145,10 @@ function onPad(f: Flight, pad: Pad, input: Input, dt: number): void {
       if (cards.length) { f.gift = cards; f.events.push({ type: 'gift' }); }
     }
   }
-  ship.thrusting = input.thrust;
-  if (!input.thrust) return;
+  // Still braking as it touched down: that is not asking to leave. Let go first, or hold on a good while.
+  if (!input.thrust) f.braked = false;
+  ship.thrusting = input.thrust && !(f.braked && f.landedFor < 0.9);
+  if (!ship.thrusting) return;
   ship.landed = null;
   ship.vy = -LIFT;
   ship.vx = pad.vx ?? 0;
@@ -172,29 +188,32 @@ function fly(f: Flight, input: Input, dt: number): void {
 /** Smooth and hover: left and right push the ship that way, thrust lifts it, and letting go settles it. */
 function easy(f: Flight, s: (typeof EASY)['smooth'], input: Input, dt: number): void {
   const { ship, stats } = f, way = Number(input.right) - Number(input.left);
-  const { quick } = stats;
+  const engine = 1 + 0.14 * lv(f, 'bigengine'), quick = stats.quick * engine, side0 = s.side * Math.sqrt(stats.quick) * engine;
+  const push = s.push * stats.quick * (1 + 0.45 * lv(f, 'sidejets')), brake = s.brake + 0.95 * lv(f, 'airbrakes'), wings = [1, 0.8, 0.65, 0.52][lv(f, 'glider')];
   // The lean is for show, and goes near the ground so that it never spoils a landing.
   const high = groundAt(f.ground, ship.x) - ship.y - stats.feet;
   const lean = way * s.lean * Math.max(0.15, Math.min(1, high / 70));
   ship.omega = 0;
   ship.angle += (lean - ship.angle) * (1 - Math.exp(-7 * (stats.turn / 3.4) * dt));
-  // High up it may fall faster, so that coming down never drags.
-  // Low over a pad everything gets finer: slower sideways, and a fall it can take.
+  // Low over a pad it steers finer. A gentle night, the hover style and the Landing Computer also slow the fall there.
   const near = f.pads.some((p) => Math.abs(p.x - ship.x) < p.half * 1.25) ? Math.max(0, Math.min(1, (170 - high) / 110)) : 0;
-  const side = s.side * (1 - 0.65 * near), deep = s.sink + Math.min(60, Math.max(0, high - 90) * 0.35), sink = deep - Math.max(0, deep - SOFT * stats.speedTol) * near;
+  const computer = lv(f, 'computer'), soft = f.style === 'hover' || f.spec.difficulty === 'cadet' ? SOFT : computer ? [0, 1.1, 0.85, 0.6][computer] : 0;
+  const side = side0 * (1 - 0.4 * near), deep = (s.sink + f.spec.act * 10 + Math.min(20, Math.max(0, high - 90) * 0.2)) * wings;
+  const sink = soft ? deep - Math.max(0, deep - soft * stats.speedTol) * near : deep;
   const towards = (v: number, to: number, by: number) => v + Math.max(-by, Math.min(by, to - v));
-  if (way) { ship.vx = towards(ship.vx, way * side * Math.sqrt(quick), (ship.vx * way > side * Math.sqrt(quick) ? 120 : s.push * (1 - 0.5 * near) * quick) * dt); }
-  else ship.vx *= Math.exp(-s.brake * (1 + 1.5 * near) * dt);
+  if (way) { ship.vx = towards(ship.vx, way * side, (ship.vx * way > side ? 120 : push * (1 - 0.3 * near)) * dt); }
+  else ship.vx *= Math.exp(-brake * (1 + 1.2 * near) * dt);
   ship.vx += ((f.wind + f.gust * Math.sin(f.time * 0.6)) * stats.windX) * dt;
   ship.thrusting = input.thrust;
-  if (input.thrust) ship.vy = towards(ship.vy, -s.climb * Math.sqrt(quick), s.lift * quick * dt);
+  if (input.thrust) ship.vy = towards(ship.vy, -s.climb * Math.sqrt(stats.quick) * engine, s.lift * quick * dt);
   else {
     if (ship.vy < 0) ship.vy *= Math.exp(-s.settle * dt); // let go and it stops climbing: a stray tap costs nothing
-    ship.vy += f.gravity * s.fall * dt;
+    ship.vy += f.gravity * s.fall * wings * dt;
     if (ship.vy > sink) ship.vy += (sink - ship.vy) * (1 - Math.exp(-9 * dt));
   }
   const speed = Math.hypot(ship.vx, ship.vy);
-  if (speed > CRUISE * 1.15) { const k = 1 - (1 - (CRUISE * 1.15) / speed) * (1 - Math.exp(-DRAG * dt)); ship.vx *= k; ship.vy *= k; }
+  const most = CRUISE * 1.15 * engine;
+  if (speed > most) { const k = 1 - (1 - most / speed) * (1 - Math.exp(-DRAG * dt)); ship.vx *= k; ship.vy *= k; }
 }
 
 function move(f: Flight, dt: number): void {
@@ -220,17 +239,19 @@ function touch(f: Flight, x: number, x0: number, y0: number): void {
   for (let i = 0; i < f.pads.length; i++) if (Math.abs(x - f.pads[i].x) <= f.pads[i].half) index = i;
   const pad = index < 0 ? null : f.pads[index];
   const speed = Math.hypot(ship.vx - (pad?.vx ?? 0), ship.vy), tol = stats.speedTol;
-  // In the easy styles a gentle brush with bare ground is a bump, not a crash.
-  if (!pad && f.style !== 'classic' && speed < 1.7 * tol) {
+  // In the easy styles bare ground is a bump, not a crash. A fast one costs hull.
+  if (!pad && f.style !== 'classic') {
     ship.x = x0; ship.y = y0;
     const slope = groundAt(f.ground, x + 6) - groundAt(f.ground, x - 6); // pushed off down the hill
     ship.vy = -60; ship.vx = ship.vx * -0.25 + Math.sign(slope) * Math.min(50, Math.abs(slope) * 6);
     f.events.push({ type: 'bump', x, y: y0 + stats.feet });
+    slam(f, speed);
+    if (speed >= hardAt(f)) hurtShip(f, x, y0 + stats.feet, 'Hit the ground too fast');
     return;
   }
   const why = !pad ? 'Missed the pad'
     : Math.abs(ship.angle) >= stats.angleTol ? 'Too steep'
-    : speed >= (f.style === 'classic' ? 1.6 : 2.2) * tol ? `Too fast: ${Math.round(speed)}, limit ${Math.round(tol)}`
+    : f.style === 'classic' && speed >= 1.6 * tol ? `Too fast: ${Math.round(speed)}, limit ${Math.round(tol)}`
     : null;
   if (!pad || why) {
     ship.x = x0; ship.y = y0; // the last place that was clear of the ground
@@ -238,16 +259,19 @@ function touch(f: Flight, x: number, x0: number, y0: number): void {
     return;
   }
   ship.x = x; ship.y = pad.y - stats.feet;
-  const hard = speed >= tol * (f.style === 'classic' ? 1 : 1.3); // the easy styles forgive a firm one
+  const hard = speed >= hardAt(f);
   const centred = Math.abs(x - pad.x) <= pad.half * 0.2;
   const grade = speed < 0.35 * tol && centred ? 'S' : speed < 0.65 * tol ? 'A' : 'B';
   ship.vx = pad.vx ?? 0; ship.vy = 0; ship.angle = 0; ship.omega = 0;
   ship.landed = index; ship.boarding = 0; ship.charge = dashes(f); ship.recharge = 0;
-  f.state = 'landed'; f.lastPad = index; f.landedFor = 0;
+  f.state = 'landed'; f.lastPad = index; f.landedFor = 0; f.braked = true;
   if (f.cards.lamps && pad.kind !== 'start') pad.lamp ??= 0;
   f.events.push({ type: 'land', pad: index, speed, grade });
-  if (hard) { hurtShip(f, x, pad.y, `Too fast: ${Math.round(speed)}, limit ${Math.round(tol)}`); if (over(f)) return; }
+  slam(f, speed);
+  if (hard) { hurtShip(f, x, pad.y, 'Landed too fast'); if (over(f)) return; }
   landed(f, pad, grade);
+  // A soft landing on the Gate mends the ship: flying well is how a run is kept going.
+  if (pad.kind === 'gate' && grade !== 'B' && f.ship.pips < f.gear.maxLights) { gainLight(f); f.events.push({ type: 'say', text: 'Soft landing. 1 hull mended.' }); }
   if (isGate(pad) && f.spec.kind === 'engine') { f.state = 'won'; f.events.push({ type: 'won' }); return; }
   if (!pad.paid) { pad.paid = true; pay(f, pad, PAY[grade]); }
   if (pad.scrap > 0) { pay(f, pad, pad.scrap); pad.scrap = 0; }

@@ -4,7 +4,7 @@ import type { Stop } from './run-types';
 import type { StopKind } from './types';
 
 const DRAW: [StopKind, number][] = [['rescue', 26], ['hunt', 18], ['starfall', 18], ['vigil', 16], ['beacon', 12], ['signal', 10]];
-const GIVES: readonly Family[] = ['ember', 'volt', 'clock', 'hollow', 'home'];
+const GIVES: readonly Family[] = ['ember', 'volt', 'clock', 'hollow', 'home', 'flight'];
 export const flies = (k: StopKind) => k !== 'signal' && k !== 'forge';
 
 /** One act: four layers three lanes wide, then the boss alone at layer 4, in lane 1. */

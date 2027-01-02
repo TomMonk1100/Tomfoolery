@@ -27,5 +27,5 @@ export function system(f: Flight, _input: Input, _dt: number): void {
   if (gap >= 0 || safe) { f.inDark = Math.max(0, (f.inDark ?? 0) - DT * FADE); return; }
   f.heat = Math.max(0, f.heat - 0.15 * DT);
   f.inDark = (f.inDark ?? 0) + DT;
-  if (f.inDark >= EVERY - 1e-9) { f.inDark = 0; loseLight(f, 'The Dark took a light'); }
+  if (f.inDark >= EVERY - 1e-9) { f.inDark = 0; loseLight(f, 'The Dark got to you'); }
 }

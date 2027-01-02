@@ -35,7 +35,7 @@ function targetOf(f: Flight): Pad {
 function steer(f: Flight, pad: Pad): { wantX: number; wantY: number } {
   const { ship, stats } = f, padV = pad.vx ?? 0, hover = pad === spot;
   const dx = pad.x - ship.x, top = pad.y - stats.feet, far = Math.abs(dx) > (hover ? 45 : Math.min(60, pad.half * 0.8));
-  if (!far) return hover ? { wantX: dx * 0.9, wantY: clamp((top - ship.y) * 1.5, -80, 60) } : { wantX: dx * 0.6 + padV, wantY: clamp((top - ship.y) * 1.2, 30, 70) };
+  if (!far) return hover ? { wantX: dx * 0.9, wantY: clamp((top - ship.y) * 1.5, -80, 60) } : { wantX: dx * 0.6 + padV, wantY: clamp((top - ship.y) * 0.9, 26, 78) };
   const dir = Math.sign(dx), reach = Math.min(Math.abs(dx), 300);
   let summit = Infinity;
   for (let d = -20; d <= reach; d += 15) summit = Math.min(summit, groundAt(f.ground, ship.x + dir * d));
@@ -83,7 +83,7 @@ export function botInput(f: Flight, careful = false): Input {
     return input;
   }
   let { wantX, wantY } = steer(f, pad);
-  const down = pad !== spot && Math.abs(pad.x - ship.x) < pad.half * 0.8 && ship.vy < 0.9 * f.stats.speedTol;
+  const down = pad !== spot && Math.abs(pad.x - ship.x) < pad.half * 0.8;
   if (careful) {
     const no = fear(f);
     wantX = clamp(wantX + no.x, -140, 140); wantY = clamp(wantY + no.y, -120, 100);
@@ -93,7 +93,8 @@ export function botInput(f: Flight, careful = false): Input {
   }
   input.left = ship.vx > wantX + 9;
   input.right = ship.vx < wantX - 9;
-  // Right over a pad the ship comes down softly by itself.
-  input.thrust = !down && ship.vy > wantY + 4;
+  // Over a pad: fall, then brake in time, or the landing costs hull. A third of a second early, for slow hands.
+  const high = Math.max(0, pad.y - f.stats.feet - ship.y - ship.vy * 0.35 - 12);
+  input.thrust = ship.vy > (down ? 44 + Math.sqrt(150 * high) : wantY + 4);
   return input;
 }

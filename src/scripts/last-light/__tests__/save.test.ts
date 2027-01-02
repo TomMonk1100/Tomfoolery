@@ -19,6 +19,11 @@ describe('the save', () => {
     }
     expect(load(undefined).hour).toBe(0);
   });
+  it('keeps the chosen ship and the run through the ships’ new names', () => {
+    const at = box(), run = { ...newRun({ seed: 1, difficulty: 'pilot', unlocked: FIRST_CARDS }), frame: 'grandpa' };
+    store({ ...load(at), frame: 'bus', run }, at);
+    expect([load(at).frame, load(at).run?.frame]).toEqual(['ferry', 'guard']);
+  });
   it('brings over the first playtests, and leaves their save and the old game’s alone', () => {
     const old = { 'last-light-v1': JSON.stringify({ version: 1, stars: ['a', 'b'], seen: ['home:theo', 'taught'], best: { pilot: { won: true } } }), 'lander-sfx-vol': '30' };
     const at = box(old), s = load(at);

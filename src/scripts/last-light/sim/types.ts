@@ -69,7 +69,7 @@ export interface Flight {
   dashing?: boolean;                  // a dash is doing the damage right now
   skillWait: number; skillHeld?: boolean; skillKills: number;
   abilityHeld?: boolean; dash?: { x: number; y: number; vx: number; vy: number }; // where the dash began, and the speed it came with
-  inDark?: number; darkWarned?: boolean; leftAt?: number; landedFor: number; chairUsed: boolean;
+  inDark?: number; darkWarned?: boolean; leftAt?: number; landedFor: number; braked?: boolean; /* thrust has been down since before the landing */ chairUsed: boolean;
   // What the cards remember (sim/powers.ts).
   timers: Record<string, number>; bolts: Bolt[]; zones: Zone[]; trains: Train[]; fx: Fx[]; lash: number[]; // who the Neon Lash holds
   hits: number; fed: number; luck: () => number;
