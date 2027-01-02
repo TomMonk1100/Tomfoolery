@@ -57,6 +57,21 @@ export class Build {
     if (o.hole) s.holes.push(new T.Path().absarc(0, 0, r * o.hole, 0, Math.PI * 2, true));
     return this.add(new T.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -depth / 2), o);
   }
+  /**
+   * A hull along x. Each section is [x, middle y, half depth, up, down]; `round` 2 is an ellipse, more is boxier.
+   * The flats stay flat, so the three tones of light read as panels. `belly` paints what faces down.
+   */
+  loft(sections, { sides = 12, round = 2.4, belly, ...o } = {}) {
+    const ring = ([x, y, half, up, down]) => Array.from({ length: sides }, (_, i) => {
+      const a = ((i + 0.5) / sides) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), e = 2 / round;
+      return [x, y + Math.sign(s) * Math.abs(s) ** e * (s > 0 ? up : down), Math.sign(c) * Math.abs(c) ** e * half];
+    });
+    const rings = sections.map(ring), skins = [[], []], low = (i) => Number(belly !== undefined && Math.sin(((i + 1) / sides) * Math.PI * 2) < -0.35);
+    for (let n = 0; n < rings.length - 1; n++) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides, [a, b, c, d] = [rings[n][i], rings[n + 1][i], rings[n + 1][j], rings[n][j]]; skins[low(i)].push(...a, ...b, ...c, ...a, ...c, ...d); }
+    for (const [n, way] of [[0, 1], [rings.length - 1, 0]]) for (let i = 1; i < sides - 1; i++) { const r = rings[n], t = [r[0], r[i], r[i + 1]]; if (!way) t.reverse(); skins[0].push(...t[0], ...t[1], ...t[2]); }
+    skins.forEach((list, n) => { if (!list.length) return; const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(list, 3)); g.computeVertexNormals(); this.add(g, { ...o, color: n ? belly : o.color }); g.dispose(); });
+    return this;
+  }
   /** A pipe through points. */
   pipe(points, r, o = {}) { return this.add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)), false, 'catmullrom', o.bend ?? 0.1), (points.length - 1) * (o.steps ?? 6), r, o.sides ?? 7), o); }
   /** `line: false` for what never gets an outline. */

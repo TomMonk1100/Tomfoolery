@@ -1,4 +1,4 @@
-// The skill button: Steam Burst, or the skill card held. It comes back with time, and every kill hurries it.
+// The skill button: Shockwave, or the skill card held. It comes back with time, and every kill hurries it.
 import { CARD, heldIn } from './cards';
 import { hurtFoe } from './foes';
 import { groundAt } from './ground';
@@ -18,7 +18,7 @@ function breathe(f: Flight, reach: number, safe = 0.7): void {
   ship.safe = Math.max(ship.safe, safe);
 }
 export const SKILLS: Record<string, Skill> = {
-  burst: { short: 'Steam Burst', wait: 14, use: (f) => {
+  burst: { short: 'Shockwave', wait: 14, use: (f) => {
     const { ship } = f;
     for (const foe of f.foes) {
       const dx = foe.x - ship.x, dy = foe.y - ship.y, d = Math.hypot(dx, dy) || 1;

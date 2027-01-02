@@ -36,7 +36,7 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
   }
   function paint(scene) {
     if (!out || out.scene !== scene) { const old = out; const dpr = renderer.getPixelRatio(); out = finish(renderer, scene, cam, Math.round(w * dpr), Math.round(h * dpr), { ...q, dots: w < 700 ? 0 : q.dots }); out.scene = scene; old?.dispose(); }
-    out.grade.uniforms.split.value = still() ? 0 : 0.0007 + split * 0.0042; renderer.info.reset(); out.composer.render();
+    out.grade.uniforms.split.value = still() ? 0 : 0.0003 + split * 0.0032; renderer.info.reset(); out.composer.render();
   }
   function light(x, y, z, power) { shared.ember.value.set(x, y, z); shared.emberPower.value = power; }
   function heaven(act, hour = 0) {
@@ -67,7 +67,7 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
 
         let aim = null, near = 260; for (const e of f.foes) { const d = Math.hypot(e.x - x, e.y - y); if (e.mode !== 'dead' && d < near) { near = d; aim = e; } }
         const thrust = s.thrusting && f.rewind <= 0, d = Math.hypot(s.flickerX, s.flickerY) || 1, back = f.dash ? Math.hypot(x - f.dash.x, y - f.dash.y) : 0;
-        ship.dress(f); ship.pose({ x, y, angle, vx: s.flicker > 0 ? s.flickerX / d : s.vx, vy: s.flicker > 0 ? s.flickerY / d : s.vy, aim: aim ? Math.atan2(aim.y - y, aim.x - x) - angle : null, thrust, boil: f.boil > 0, landed: s.landed !== null, t, dt, flash: 0, still: still(), flicker: s.flicker > 0 && !!f.dash, back });
+        ship.dress(f); ship.pose({ x, y, angle, vx: s.flicker > 0 ? s.flickerX / d : s.vx, vy: s.flicker > 0 ? s.flickerY / d : s.vy, aim: aim ? Math.atan2(aim.y - y, aim.x - x) - angle : null, thrust, boil: f.boil > 0, landed: s.landed !== null, t, dt, flash: s.safe > 1.14 && s.safe < 1.31 && s.flicker <= 0 ? 0.8 : 0, still: false, calm: still(), flicker: s.flicker > 0 && !!f.dash, back });
         light(x / 10 + Math.sin(angle) * -2.6, -y / 10 - Math.cos(angle) * 2.9, 1.9, (thrust ? 1.15 : 0.35) * (1 + 0.08 * Math.sin(t * 40)) + (f.boil > 0 ? 0.8 : 0));
         // The brightest thing that just happened lights the land.
         boom = Math.max(0, boom - dt * 3); const fx = f.fx[f.fx.length - 1]; if (fx && t - fx.born < 0.06) { boom = fx.kind === 'sun' ? 3 : 1.1; shared.boomAt.value.set(fx.x / 10, -fx.y / 10, 3); shared.boom.value.set(fx.kind === 'sun' ? '#FFB347' : fx.kind === 'zap' ? INK.cyan : fx.kind === 'pop' ? HUE.hollow : INK.bone); }
@@ -76,7 +76,7 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
 
         under.clear(); over.clear(); top.clear(); under.hot = 1.1;
         places.update(t, { x, y }, juice?.wonFor() ?? 0, under);
-        under.soft(x, y, 74, '#FFD9A0', 0.3, 0.8); under.soft(x, y + 26, thrust ? 90 : 40, INK.ember, thrust ? 0.5 : 0.25, 1); marksUnder(under, f, t);
+        under.soft(x, y, 78, '#FFD9A0', 0.22, 0.8); if (thrust) under.soft(x, y + 26, 80, INK.ember, 0.4, 1); marksUnder(under, f, t);
         foes.update(f, t, juice); bosses.update(f, t, juice, { x, y });
         for (const b of f.shots) { under.soft(b.x, b.y, 22, INK.magenta, 0.75, 1); const v = Math.hypot(b.vx, b.vy) || 1; over.globalAlpha = 0.5; over.fillStyle = INK.magenta; over.beginPath(); over.moveTo(b.x - (b.vy / v) * 3.4, b.y + (b.vx / v) * 3.4); over.lineTo(b.x - (b.vx / v) * 22, b.y - (b.vy / v) * 22); over.lineTo(b.x + (b.vy / v) * 3.4, b.y - (b.vx / v) * 3.4); over.fill(); over.globalAlpha = 1; }
         for (const b of f.bolts) under.soft(b.x, b.y, b.kind === 'sun' ? 62 : 20, b.kind === 'swallow' ? HUE.hollow : b.kind === 'friend' ? HUE.home : INK.ember, b.kind === 'sun' ? 0.7 : 0.5, 1);
@@ -110,7 +110,7 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
         const now = performance.now() / 1000, dt = Math.min(0.05, was ? now - was : 0.016); was = now; shared.time.value = time;
         const k = next.frame + next.mode; if (k !== key) { key = k; ship.dress({ gear: { frame: next.frame, friends: [] }, cards: next.cards, ship: { aboard: [] } }); ship.root.add(theo); }
         ship.pose({ x: 0, y: 0, angle: 0, vx: 0, vy: 0, aim: null, thrust: false, boil: false, landed: true, t: time, dt, flash: 0, still: true, flicker: false, back: 0 });
-        ride.position.set(83, -55.4, 0); ride.rotation.y = -0.34; const sit = ship.spot().sit, { tail, skull, look: eyes } = theo.userData; theo.position.set(next.frame === 'bus' ? -1 : 0.16, sit - 0.05, 0.12); theo.rotation.y = 0.1; theo.scale.setScalar(1.12);
+        ride.position.set(83, -55.4, 0); ride.rotation.y = -0.34; const sit = ship.spot().sit, { tail, skull, look: eyes } = theo.userData; theo.position.set(ship.spot().sitX, sit - 0.05, 0.12); theo.rotation.y = 0.1; theo.scale.setScalar(1.12);
         tail.rotation.set(0, Math.sin(time * 1.1) * 0.25, Math.sin(time * 0.9) * 0.16); blink -= dt; if (blink < -0.13) blink = 2.5 + Math.random() * 4; eyes.scale.y = blink < 0 ? 0.08 : 1;
         skull.rotation.set(-0.08 + Math.sin(time * 0.4) * 0.05, 0.25 + Math.sin(time * 0.23) * 0.45, Math.sin(time * 0.31) * 0.06);
         const tall = w < h * 1.05, menu = next.mode !== 'porch', away = tall ? 50 : menu ? 52 : 34, sway = still() ? 0 : Math.sin(time * 0.17) * 0.5;

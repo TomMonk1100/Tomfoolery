@@ -34,11 +34,11 @@ const P: Record<string, string> = {
   collapse: 'M3 3l6 6M9 4v5H4M21 3l-6 6M15 4v5h5M3 21l6-6M9 20v-5H4M21 21l-6-6M15 20v-5h5',
   feast: 'M6 2v7a2 2 0 0 0 4 0V2M8 11v11M17 2c-3 2-3 8 0 10v10',
   windows: 'M3 5h8v8H3zM13 5h8v8h-8zM7 5v8M17 5v8M5 17l-2 4M12 16v5M19 17l2 4',
-  umbrella: 'M3 12a9 9 0 0 1 18 0zM12 12v7a2 2 0 0 0 4 0M12 3V1',
+  umbrella: 'M12 2l9 4v6c0 5-4 8-9 10-5-2-9-5-9-10V6zM7 12h9M13 8l4 4-4 4',
   cavalry: 'M2 8l6 3-6 3 2-3zM9 3l6 3-6 3 2-3zM9 15l6 3-6 3 2-3zM16 8l6 3-6 3 2-3z',
   porchlight: 'M9 3h6l2 7H7zM12 10v3M5 21h14M12 16v5M9 13h6',
   fullhouse: 'M2 11l10-8 10 8M5 10v11h14V10M9 21v-4h.1M12 21v-6M15 21v-4h.1',
-  soup: 'M3 11h18c0 6-4 9-9 9s-9-3-9-9zM8 8c-2-2 2-3 0-5M13 8c-2-2 2-3 0-5',
+  soup: 'M14 3a5 5 0 0 0-5 7L3 16l5 5 6-6a5 5 0 0 0 7-6l-3 3-4-1-1-4z',
   lamps: 'M12 22V9M8 9h8l-2-6h-4zM5 12l-2 1M19 12l2 1M4 7L2 6M20 7l2-1',
   plasma: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12L6 7M12 12l7-3M12 12l-2 8M12 12l5 5',
   summer: 'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
@@ -50,12 +50,22 @@ const P: Record<string, string> = {
   overtime: 'M11 13m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M11 8v5h4M20 3v6M17 6h6',
   weekend: 'M3 8c6-5 12-5 18 0M12 5v15M6 20h12M4 15l8-3',
   chair: 'M7 2v11h10M7 13v9M17 13v9M7 7h1M17 13V9',
+  sidejets: 'M9 7h6v10H9zM9 10H6v4h3M15 10h3v4h-3M4 9l-2 3 2 3M20 9l2 3-2 3',
+  bigengine: 'M8 3h8v6l3 7H5l3-7zM9 16c0 3 1 4 3 6 2-2 3-3 3-6M8 9h8',
+  airbrakes: 'M3 17h18M7 17L5 8M13 17l-2-9M19 17l-2-9M3 8h4M9 8h4M15 8h4',
+  glider: 'M12 6v12M12 9L2 13v2l10-2 10 2v-2zM9 19l3-2 3 2',
+  legs: 'M7 4h10v5H7zM8 9l-4 9M16 9l4 9M2 20h5M17 20h5M10 9v3l4 2-4 2 4 2v2',
+  computer: 'M4 4h16v11H4zM9 19h6M12 15v4M12 6v5M9 9l3 3 3-3',
+  slipstream: 'M3 7h11M3 12h16M3 17h11M15 7l6 5-6 5',
+  meteor: 'M9 3h6v6l3 3H6l3-3zM3 20h18M5 16l-2-2M19 16l2-2M12 15v3M8 16l-1 2M16 16l1 2',
+  afterburner: 'M8 2h8l2 6H6zM8 8c-1 6 2 8 4 14 2-6 5-8 4-14M12 10c-1 3 0 4 0 6',
+  spare: 'M8 5l7 7-7 7M14 5l7 7-7 7M3 9l3 3-3 3',
   burst: 'M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 2c-2 2 2 3 0 5M12 17c-2 2 2 3 0 5M2 12c2-2 3 2 5 0M17 12c2-2 3 2 5 0',
   dash: 'M12 3l9 9-9 9-9-9z',
 };
 const FAMILY: Record<Family, string> = {
   ember: P.pilot, volt: P.static, clock: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 6v6l4 3',
-  hollow: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0', home: 'M3 11l9-8 9 8M6 9v12h12V9M10 21v-6h4v6',
+  hollow: 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0', home: 'M3 11l9-8 9 8M6 9v12h12V9M10 21v-6h4v6', flight: 'M12 2l3 9 7 5v2l-7-2-1 5h-4l-1-5-7 2v-2l7-5z',
 };
 const svg = (d: string, cls: string) => s('svg', { class: cls, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d }));
 export const icon = (id: string, cls = 'll-icon') => svg(P[id] ?? P.dash, cls);

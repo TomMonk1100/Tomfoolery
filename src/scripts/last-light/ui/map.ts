@@ -16,12 +16,12 @@ const KINDS: Record<Exclude<StopKind, 'engine'>, [name: string, asks: string, ma
   starfall: ['Starfall', 'Stars are falling. Catch six. You keep the starlight.', 'M15 8l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM2 2l6 6M8 2l3 3M2 8l3 3'],
   vigil: ['Vigil', 'A star is dying. Stay in its ring until it catches. Everything will come.', 'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7l1.5 3.5L17 12l-3.5 1.5L12 17l-1.5-3.5L7 12l3.5-1.5z'],
   signal: ['Signal', 'A voice on the radio, and a choice. No flying.', 'M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M12 11v2'],
-  forge: ['Night Market', 'Spend scrap on cards, levels and lights. No flying.', 'M3 10l2-6h14l2 6M4 10v10h16V10M3 10a3 3 0 0 0 6 0a3 3 0 0 0 6 0a3 3 0 0 0 6 0'],
+  forge: ['Night Market', 'Spend scrap on cards, levels and repairs. No flying.', 'M3 10l2-6h14l2 6M4 10v10h16V10M3 10a3 3 0 0 0 6 0a3 3 0 0 0 6 0a3 3 0 0 0 6 0'],
   boss: ['Boss', '', 'M3 20V7l5 5 4-8 4 8 5-5v13z'],
 };
 const mark = (d: string) => s('svg', { viewBox: '0 0 24 24', class: 'll-mark', 'aria-hidden': 'true' }, s('path', { d }));
 const badge = (id: Family) => h('span', { class: `ll-give ll-f-${id}` }, familyIcon(id, ''), FAMILIES[id].name);
-const gives = (stop: Stop, act: number) => (stop.kind === 'boss' ? `Take 2 of 4 cards${act < 2 ? ', and two lights back' : '. Then the First Engine'}.` : stop.gives ? `Mostly ${FAMILIES[stop.gives].name} cards: ${FAMILIES[stop.gives].says.charAt(0).toLowerCase()}${FAMILIES[stop.gives].says.slice(1)}. And ${PAY[stop.kind]} scrap.` : '');
+const gives = (stop: Stop, act: number) => (stop.kind === 'boss' ? `Take 2 of 4 cards${act < 2 ? ', and 2 hull mended' : '. Then the First Engine'}.` : stop.gives ? `Mostly ${FAMILIES[stop.gives].name} cards: ${FAMILIES[stop.gives].says.charAt(0).toLowerCase()}${FAMILIES[stop.gives].says.slice(1)}. And ${PAY[stop.kind]} scrap.` : '');
 
 export function createMap(o: { run(): Run; go(lane: number): void; redraw(): void; focus(key: string): void; menu(): void }) {
   let chosen: string | null = null;
@@ -64,7 +64,7 @@ export function createMap(o: { run(): Run; go(lane: number): void; redraw(): voi
       const go = button('go', 'll-btn ll-main', () => { if (!canGo) return; chosen = null; o.go(stop.lane); }, 'Go');
       go.disabled = !canGo;
       return h('section', { class: 'll-menu ll-map', 'aria-label': 'Star chart' },
-        h('header', {}, h('h2', {}, ACTS[run.act]), h('p', {}, h('span', {}, `Lights ${run.lights} of ${run.maxLights}`), h('span', {}, `Scrap ${run.scrap}`), h('span', { class: 'll-purse' }, starIcon(), run.stars), run.hour ? h('span', {}, HOURS[run.hour].time) : null), button('map-menu', 'll-btn', o.menu, 'Menu')),
+        h('header', {}, h('h2', {}, ACTS[run.act]), h('p', {}, h('span', {}, `Hull ${run.lights} of ${run.maxLights}`), h('span', {}, `Scrap ${run.scrap}`), h('span', { class: 'll-purse' }, starIcon(), run.stars), run.hour ? h('span', {}, HOURS[run.hour].time) : null), button('map-menu', 'll-btn', o.menu, 'Menu')),
         h('div', { class: 'll-chart', style: `--layers:${layers}` }, s('svg', { viewBox: `0 0 3 ${layers}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, lines), nodes),
         h('aside', {},
           h('div', { 'aria-live': 'polite' }, stop

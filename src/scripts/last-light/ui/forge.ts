@@ -1,4 +1,4 @@
-/** The Night Market: three cards, one more level for something you have, and lights. */
+/** The Night Market: three cards, one more level for something you have, and repairs. */
 import { CARD, maxLevel } from '../sim/cards';
 import { buy, lightPrice, mend, PRICE, restock, restockPrice, sharpen } from '../sim/run';
 import type { Run } from '../sim/run-types';
@@ -12,7 +12,7 @@ export function forgeScreen(o: { run: Run; unlocked: readonly string[]; set(next
   const buyable = <T extends HTMLButtonElement>(b: T, next: Run) => { b.disabled = next === run; return b; };
   const can = Object.keys(run.cards).filter((id) => CARD[id] && run.cards[id] < maxLevel(id));
   return h('section', { class: 'll-menu ll-market', 'aria-label': 'The Night Market' },
-    h('header', {}, h('h2', {}, 'The Night Market'), h('p', {}, h('b', {}, `${run.scrap} scrap`), h('span', {}, `Lights ${run.lights} of ${run.maxLights}`))),
+    h('header', {}, h('h2', {}, 'The Night Market'), h('p', {}, h('b', {}, `${run.scrap} scrap`), h('span', {}, `Hull ${run.lights} of ${run.maxLights}`))),
     h('div', { class: 'll-cards', role: 'group', 'aria-label': 'Cards for sale' }, run.phase.shelf.map((id, i) => (id
       ? buyable(cardButton(`shelf-${i}`, id, run.cards, () => o.set(buy(run, i)), h('em', {}, `${PRICE.card} scrap`)), buy(run, i))
       : h('div', { class: 'll-card ll-sold' }, 'Sold')))),
@@ -22,7 +22,7 @@ export function forgeScreen(o: { run: Run; unlocked: readonly string[]; set(next
       return buyable(b, sharpen(run, id));
     }))) : null,
     h('footer', {},
-      buyable(button('mend', 'll-btn', () => o.set(mend(run)), run.lights >= run.maxLights ? 'All lights lit' : `A light back, ${lightPrice(run)} scrap`), mend(run)),
+      buyable(button('mend', 'll-btn', () => o.set(mend(run)), run.lights >= run.maxLights ? 'Hull is whole' : `Mend 1 hull, ${lightPrice(run)} scrap`), mend(run)),
       buyable(button('restock', 'll-btn', () => o.set(restock(run, o.unlocked)), `New cards, ${restockPrice(run)} scrap`), restock(run, o.unlocked)),
       button('leave', 'll-btn ll-main', o.leave, 'Leave')));
 }

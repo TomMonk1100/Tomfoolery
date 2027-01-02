@@ -94,3 +94,13 @@ changed from the plan and why, what the next agent must know.
 - Tom could not play the first 3D version: about 80% black, flickering. Most likely cause: broken numbers in the shaders
   spread by the bloom (see the traps in section 12). Planting a few in Chromium blacked out the whole screen; with the fix it does not.
 - Settings has a Picture choice: full 3D, light 3D without bloom, or flat. Not yet seen on Tom's MacBook.
+
+## First 3D play, January 2, 2027: fun, but rough
+- Tom: the flicker is gone. Background too busy. Why is the ship a kettle? It should be a spaceship. Letting go lands the ship by
+  itself, too easy, and it turns on a dime. Upgrades should change the flying, from a plain first ship. Can't read the health. Needs tuning and more difficulty.
+- Four spaceships instead of the household ones (old saves follow), ten Flight cards, a hull bar, and a much quieter background.
+- Smooth flying has weight, and landing has to be braked. Found on the way: thrust still held from braking lifted the ship
+  straight off the pad again, before anyone could climb aboard. Test pilots lost whole runs to it.
+- The camera followed the sim's clock, which moves in uneven steps, and shivered. It follows the screen's now.
+- The clumsy pilot wins about 14 of 40 at midnight. It was about 18.
+- Checked in Chromium at desktop, upright and sideways phone sizes. Not checked: this version on Tom's MacBook, a real phone, Firefox, a gamepad, how it sounds.

@@ -4,7 +4,7 @@ import { CARD, maxLevel, offer, withCard } from './cards';
 import { makeMap } from './map';
 import { stream } from './rng';
 import type { Run, Stop } from './run-types';
-import { FRAME } from './ship';
+import { FRAME, FRAMES } from './ship';
 import type { Cards, Difficulty, FlightGear, FlightResult, FlightSpec, StopKind } from './types';
 
 export const LIGHTS: Record<Difficulty, number> = { cadet: 7, pilot: 5 };
@@ -20,7 +20,7 @@ const light = (run: Run, n: number): Run => ({ ...run, lights: Math.max(1, Math.
 
 export interface NewRun { seed: number; difficulty: Difficulty; frame?: string; coPilot?: string | null; hour?: number; perks?: readonly string[]; unlocked: readonly string[] }
 export function newRun(o: NewRun): Run {
-  const frame = FRAME[o.frame ?? ''] ? o.frame! : 'kettle', hour = o.hour ?? 0, perks = [...(o.perks ?? [])], has = (id: string) => perks.includes(id);
+  const frame = FRAME[o.frame ?? ''] ? o.frame! : FRAMES[0].id, hour = o.hour ?? 0, perks = [...(o.perks ?? [])], has = (id: string) => perks.includes(id);
   const lights = Math.max(1, LIGHTS[o.difficulty] + FRAME[frame].lights + Number(has('light1')) + Number(has('light2')) - Number(hour >= 4));
   const run: Run = {
     version: 2, seed: o.seed >>> 0, difficulty: o.difficulty, hour, frame, perks, act: 0, layer: -1, lane: 1, map: makeMap(o.seed >>> 0, 0), path: [],
