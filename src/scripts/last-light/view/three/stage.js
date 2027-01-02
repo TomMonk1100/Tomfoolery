@@ -115,7 +115,7 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
         skull.rotation.set(-0.08 + Math.sin(time * 0.4) * 0.05, 0.25 + Math.sin(time * 0.23) * 0.45, Math.sin(time * 0.31) * 0.06);
         const tall = w < h * 1.05, menu = next.mode !== 'porch', away = tall ? 50 : menu ? 52 : 34, sway = still() ? 0 : Math.sin(time * 0.17) * 0.5;
         cam.position.set(83 + (tall ? 0 : menu ? -9 : -6.4) + sway, -52 + (tall ? (menu ? -6.2 : -9) : menu ? 2 : 0.1), away); cam.rotation.set(0, 0, 0); sky.material.uniforms.drift.value.set(time * 0.002, 0);
-        light(83 - 3.9, -52.4, 2.4, 1.5 + Math.sin(time * 9) * 0.04); shared.boom.value.setRGB(0, 0, 0); split = 0; pen.clear(); pen.soft(791, 526, 90, '#FFB347', 0.5, 1); pen.flush(); paint(scene);
+        light(83 - 3.9, -52.4, 2.4, 0.75 + Math.sin(time * 9) * 0.02); shared.boom.value.setRGB(0, 0, 0); split = 0; pen.clear(); pen.soft(791, 526, 70, '#FFB347', 0.3, 1); pen.flush(); paint(scene);
       },
       dispose() { world.dispose(); ship.dispose(); pen.dispose(); for (const o of own) o.dispose(); },
     };
