@@ -3,6 +3,8 @@ import type { Point } from './types';
 
 export const DT = 1 / 120;
 export const CEILING = 130;
+/** How high this flight may go. There is open sky over a boss: the Last Hour's long hand can be flown over. */
+export const ceiling = (f: { spec: { kind: string; act: number } }) => (f.spec.kind === 'boss' ? [70, 70, -70][f.spec.act] : CEILING);
 
 const under = (ground: Point[], x: number, y: number) => y > groundAt(ground, x) + 1e-6;
 

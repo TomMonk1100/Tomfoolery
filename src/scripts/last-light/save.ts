@@ -1,7 +1,7 @@
 import { CARD } from './sim/cards';
 import type { Run } from './sim/run-types';
 import type { FlyStyle } from './sim/types';
-import { PERSON } from './data/people';
+import { nowCalled, PERSON } from './data/people';
 import { HOURS } from './data/hours';
 import { STARS } from './data/sky';
 
@@ -28,7 +28,9 @@ function readRun(v: unknown): Run | null {
     && [v.home, v.signalsUsed, v.path, v.perks].every(Array.isArray)
     && (at !== 'pick' || (Array.isArray(v.phase.cards) && v.phase.cards.every((c) => Object.hasOwn(CARD, c as string))))
     && (at !== 'forge' || (Array.isArray(v.phase.shelf) && v.phase.shelf.every((c) => c === null || Object.hasOwn(CARD, c as string))));
-  return ok ? (v as unknown as Run) : null;
+  if (!ok) return null;
+  const run = v as unknown as Run, phase = run.phase.at === 'signal' ? { at: 'signal' as const, id: run.phase.id === 'theo' ? 'nap' : run.phase.id } : run.phase;
+  return { ...run, phase, home: run.home.map(nowCalled), coPilot: run.coPilot && nowCalled(run.coPilot) };
 }
 
 function readSettings(v: unknown, storage: Store | undefined): Settings {
@@ -59,10 +61,10 @@ const read = (storage: Store | undefined, key: string, version: number): Obj | n
 export function load(storage: Store | undefined = browser()): Save {
   const data = read(storage, KEY, 2);
   if (data) {
-    const lit = strings(data.lit).filter((id) => STARS.some((s) => s.id === id)), people = strings(data.people).filter((id) => Object.hasOwn(PERSON, id));
+    const lit = strings(data.lit).filter((id) => STARS.some((s) => s.id === id)), people = [...new Set(strings(data.people).map(nowCalled))].filter((id) => Object.hasOwn(PERSON, id));
     return {
       version: 2, starlight: isNum(data.starlight) ? Math.max(0, Math.floor(data.starlight)) : 0, lit, hour: isNum(data.hour) ? Math.max(0, Math.min(HOURS.length, Math.floor(data.hour))) : 0,
-      runs: isNum(data.runs) ? data.runs : 0, people, coPilot: typeof data.coPilot === 'string' && Object.hasOwn(PERSON, data.coPilot) ? data.coPilot : 'scout',
+      runs: isNum(data.runs) ? data.runs : 0, people, coPilot: typeof data.coPilot === 'string' && Object.hasOwn(PERSON, nowCalled(data.coPilot)) ? nowCalled(data.coPilot) : 'bramble',
       frame: typeof data.frame === 'string' ? data.frame : 'kettle', settings: readSettings(data.settings, storage), seen: strings(data.seen), run: readRun(data.run),
     };
   }
@@ -70,8 +72,8 @@ export function load(storage: Store | undefined = browser()): Save {
   const first = read(storage, FIRST_KEY, 1) ?? {}, stars = strings(first.stars);
   const won = isObj(first.best) && Object.values(first.best).some((b) => isObj(b) && b.won === true);
   return {
-    version: 2, starlight: stars.length * 3, lit: [], hour: Number(won), runs: 0, people: strings(first.seen).filter((s) => s.startsWith('home:')).map((s) => s.slice(5)).filter((id) => Object.hasOwn(PERSON, id)),
-    coPilot: 'scout', frame: 'kettle', settings: readSettings(first.settings, storage), seen: [], run: null,
+    version: 2, starlight: stars.length * 3, lit: [], hour: Number(won), runs: 0, people: strings(first.seen).filter((s) => s.startsWith('home:')).map((s) => nowCalled(s.slice(5))).filter((id) => Object.hasOwn(PERSON, id)),
+    coPilot: 'bramble', frame: 'kettle', settings: readSettings(first.settings, storage), seen: [], run: null,
   };
 }
 

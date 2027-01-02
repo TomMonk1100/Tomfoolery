@@ -28,7 +28,7 @@ const EVENTS: Record<SimEvent['type'], SimEvent[]> = {
   land: [{ type: 'land', pad: 0, speed: 1, grade: 'S' }, { type: 'land', pad: 0, speed: 1, grade: 'A' }, { type: 'land', pad: 0, speed: 1, grade: 'B' }],
   crash: [{ type: 'crash', why: '' }], rewind: [{ type: 'rewind' }],
   gift: [{ type: 'gift' }], star: [{ type: 'star', worth: 1, ...at }], shield: [{ type: 'shield', ...at }], burst: [{ type: 'burst', ...at }], light: [{ type: 'light', left: 2 }],
-  boss: (['start', 'phase', 'stagger', 'dead', 'strike'] as const).map((what) => ({ type: 'boss' as const, what })), board: [{ type: 'board', crew: 'theo' }], scrap: [{ type: 'scrap', amount: 1, ...at }],
+  boss: (['start', 'phase', 'stagger', 'dead', 'strike'] as const).map((what) => ({ type: 'boss' as const, what })), board: [{ type: 'board', crew: 'marlow' }], scrap: [{ type: 'scrap', amount: 1, ...at }],
   'foe-hit': [{ type: 'foe-hit', foe: 1, damage: 2, ...at }],
   'foe-dead': [{ type: 'foe-dead', foe: 1, kind: 'gnat', chain: 99, dash: true, ...at }],
   gun: ['pilot', 'sun', 'swallow', 'friend', 'train'].map((id) => ({ type: 'gun' as const, id, angle: 0, ...at })),

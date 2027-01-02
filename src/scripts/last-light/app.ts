@@ -31,6 +31,7 @@ const IDLE: Input = { left: false, right: false, thrust: false, ability: false, 
 export function startLastLight(root: HTMLElement): () => void {
   const find = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
   const stage = find('[data-stage]'), canvas = find<HTMLCanvasElement>('[data-canvas]'), pen = canvas.getContext('2d')!;
+  const back = find<HTMLCanvasElement>('[data-back]');
   const hudBox = find('[data-hud]'), touchBox = find('[data-touch-controls]'), screenBox = find('[data-screen]');
   const abort = new AbortController(), { signal } = abort;
 
@@ -46,6 +47,17 @@ export function startLastLight(root: HTMLElement): () => void {
   const sound = createEffects({ volume: () => save.settings.effects });
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   let juice: Juice | undefined;              // one per flight
+
+  // The 3D picture comes in its own file. Until it is here, or where it can't run, the plain one does.
+  let stage3: ReturnType<typeof import('./view/three/stage.js').createStage> | null = null, gone = false, since = 0;
+  const ask = new URLSearchParams(location.search), plain = ask.has('plain');
+  if (!plain) import('./view/three/stage.js').then(({ createStage }) => {
+    if (gone) return;
+    const small = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 700;
+    stage3 = createStage(back, { level: ask.get('look') ?? (small ? 'medium' : 'high'), still: () => still.matches });
+    stage.classList.add('ll-deep');
+    resize();
+  }).catch(() => { stage3 = null; });
 
   const unlocked = () => unlockedCards(save.lit);
   const learn = (id: string) => { if (!save.seen.includes(id)) { save.seen.push(id); store(save); } };
@@ -226,10 +238,18 @@ export function startLastLight(root: HTMLElement): () => void {
       canvas.height = Math.round(hgt * dpr);
       pen.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
+    stage3?.resize(w, hgt);
     draw(1);
   }
 
   function draw(alpha: number) {
+    if (stage3 && !stage3.lost) {
+      if (flight && !porch) { stage3.flight(flight, prev, alpha, juice, pen); return; }
+      pen.clearRect(0, 0, w, hgt);
+      const act = porch || !run ? 0 : run.act;
+      stage3.menu({ act, hour: porch ? hour : run?.hour ?? hour, frame: porch ? save.frame : run?.frame ?? save.frame, cards: porch || !run ? {} : run.cards, mode: porch ? 'porch' : 'menu' }, since);
+      return;
+    }
     if (flight && !porch) { drawPlain(pen, flight, prev, alpha, w, hgt, juice); return; }
     pen.fillStyle = '#07040F';
     pen.fillRect(0, 0, w, hgt);
@@ -257,6 +277,8 @@ export function startLastLight(root: HTMLElement): () => void {
     const dt = Math.min(0.05, before ? (now - before) / 1000 : 0);
     before = now;
     const keys = input.read();
+    since += dt;
+    if (!flying() && stage3 && !document.hidden) { draw(1); stage3.pace(dt); }
     if (!playing() || !flight) return;
     juice?.update(dt, flight);
     if (!over()) {
@@ -273,6 +295,7 @@ export function startLastLight(root: HTMLElement): () => void {
     if (flight.gift) { wantFocus = 'cards'; render(); return; }
     sound.update(flight, dt);
     draw(over() ? 1 : acc / DT);
+    stage3?.pace(dt);
   }
 
   // Sound may only start from a gesture; some phones count the release, not the press.
@@ -296,6 +319,7 @@ export function startLastLight(root: HTMLElement): () => void {
       },
       bot: (on: boolean) => { bot = on; },
       draw: () => draw(1),
+      get deep() { return stage3?.stats(); },
       choose: (i: number) => { if (flight) choose(flight, i); render(); },
       get save() { return save; },
       get flight() { return flight; },
@@ -311,6 +335,9 @@ export function startLastLight(root: HTMLElement): () => void {
     abort.abort();
     width.disconnect();
     sound.dispose();
+    gone = true;
+    stage3?.dispose();
+    stage3 = null;
     document.documentElement.classList.remove('ll-full');
     hudBox.replaceChildren();
     touchBox.replaceChildren();

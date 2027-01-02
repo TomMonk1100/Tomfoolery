@@ -14,7 +14,7 @@ export const SKY: readonly Constellation[] = [
     { id: 'fourth', name: 'Fourth Card', cost: 75, text: 'Every Gate offers one more card.' }] },
   { id: 'hangar', name: 'The Hangar', stars: [
     { id: 'ship-matchstick', name: 'Matchstick', cost: 20, frame: 'matchstick', text: 'A new ship. Very quick, two dashes, and its guns set fires. One light fewer.' },
-    { id: 'ship-bus', name: 'The Night Bus', cost: 40, frame: 'bus', text: 'A new ship. Everyone aboard shoots, and two friends are always aboard.' },
+    { id: 'ship-bus', name: 'The Night Bus', cost: 40, frame: 'bus', text: 'A new ship. Everyone aboard shoots, and two of the crew are always aboard.' },
     { id: 'ship-grandpa', name: 'Grandfather', cost: 60, frame: 'grandpa', text: 'A new ship. Slow, two more lights, and a clock hand that cuts.' }] },
   { id: 'ember', name: 'The Match', family: 'ember', stars: [card('comet', 12), card('kindling', 18), card('furnace', 24)] },
   { id: 'volt', name: 'The Plug', family: 'volt', stars: [card('livewire', 12), card('static', 18), card('sign', 24)] },

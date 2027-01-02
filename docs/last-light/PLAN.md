@@ -6,9 +6,8 @@ the sections that package lists.
 
 ![The look to aim at](lookdev/target-flight.webp)
 
-**Status: three plain-shapes playtests are done and a fourth version waits to be played. The whole loop was
-redesigned for it: no shipyard, no fuel, new cards, three real bosses, and something to come back for.
-Sections 2 to 8 describe what is built. No 3D package starts before Tom says yes.** Where this file and
+**Status: Tom liked the fourth plain-shapes version and said yes to 3D. The whole game is now in 3D on the
+hidden page and waits for Gate 2. Sections 2 to 8 describe what is built.** Where this file and
 the code differ, the code is right.
 
 | Section | | Section | |
@@ -78,8 +77,8 @@ taste or feel decides, and saving money there costs the whole game.
 
 ## 2. The game on one page
 
-The stars are going out. Something called **the Hush** is eating them. You fly the last ship, which carries
-the last star: a coal the size of a fist called **the Ember**. Carry it to the **First Engine** and light it.
+The stars are going out. Something called **the Hush** is eating them. **Theo, a black cat, is captain** of the
+last ship, and is out to save the universe, its people and its other animals. He carries the last star: a coal the size of a fist called **the Ember**. Carry it to the **First Engine** and light it.
 
 It catches, and it isn't enough. The clock on the wall goes back **one hour**. There are twelve between
 midnight and dawn, and each is a harder night than the one before.
@@ -120,6 +119,7 @@ Do not reopen these. If one turns out to be wrong, log it and let Tom decide.
 | Fog never hides the ground | Tried twice before and unplayable both times. Darkness here is color and pressure: the ground's lit edge is always fully visible |
 | The page around the game stays the drive-in | `DESIGN.md` rules the page. This file rules what is inside the canvas and the game's own menus |
 | Original characters only | The look borrows a *mood* from neon anime: hard shadows, acid color, color-shifted afterimages. Never copy a character, logo, name, place or frame from any show or game |
+| The story is Theo's alone | Tom asked for it to be cut loose from their own life. No Tom, no family, friends, real places or jokes about them |
 | No cars, no Christmas | Tom's taste |
 | The leaderboard waits | `/api/scores` only understands the old levels. New runs are never posted to it (section 15) |
 
@@ -199,7 +199,7 @@ Each flying stop names the family its cards mostly come from, so the route is ho
 
 ## 7. The Hush and the bosses
 
-One file each in `sim/foes/`: Gnat, Needle, Moth, Snuffer, Mine, Leech, Ray, Choir, Clockhand. Each shows what it
+One file each in `sim/foes/`: Gnat, Needle, Moth, Snuffer, Mine, Leech, Ray, Choir, Clockhand, Spitter. Each shows what it
 is about to do for at least 0.6 s. A **crown** makes one four times as tough and worth starlight.
 
 | Boss | How it goes |
@@ -390,7 +390,10 @@ src/styles/last-light.css        menus and instruments
 src/scripts/last-light/
   sim/      rules. No three, no DOM, no Date, no Math.random, no import from view, ui or audio
   data/     hours.ts sky.ts people.ts signals.ts
-  view/     reads Flight, never writes it. plain.ts ship.ts bosses.ts powers.ts juice.ts are today's plain shapes
+  view/     reads Flight, never writes it. plain.ts, ship.ts and bosses.ts are the plain shapes (`?plain`, and the fallback
+            without WebGL). juice.ts and powers.ts draw with any 2D pen, and serve both
+  view/three/  plain .js, because three has no types here. stage.js is the way in; kit.js builds, look.js colors,
+            pen.js is a 2D pen that draws glowing triangles in the scene
   ui/       one file per screen, plain DOM
   audio/    effects.ts voices.ts
   app.ts    the loop and the screen switcher     save.ts     main.ts
@@ -419,8 +422,8 @@ for (const e of flight.events.splice(0)) { view.on(e); audio.on(e); ui.on(e); }
   `bot(on)`, `draw()` and `flight`, so that browser tests can set up any moment.
 
 **Budgets.** 60 frames a second on a three-year-old mid-range phone at medium.
-At most 120 draw calls and 180,000 triangles. At most 230 KB of script after gzip,
-Three.js included (the prototype is 147 KB). No new objects made in `step()` or
+At most 120 draw calls and 180,000 triangles. At most 250 KB of script after gzip,
+Three.js included (146 KB of it; the game is about 245 in all). No new objects made in `step()` or
 `draw()` in steady flight: use pools. First picture within 2.5 s on 4G.
 
 **Traps that have already caught someone**
@@ -435,70 +438,25 @@ Three.js included (the prototype is 147 KB). No new objects made in `step()` or
   on `astro:before-swap`, stop the loop, close audio and dispose the renderer.
 - Chrome without a graphics card draws this slowly. Use `__light.tick()` in tests,
   not real time, and give screenshots up to 45 s.
+- A container query can't style the container itself: to change `.ll-screen` by size, ask `ll-stage`.
+- `?look=low`, `medium` or `high` starts at that quality. Phones start on medium. It steps down by itself, never up.
 - Tailwind is on the page. Don't use class names it owns, such as `ring`, `grid` or `hidden`.
 
 ---
 
 ## 13. Work packages
 
-Done, and now only in git: W0 to W6 (rules, run and plain screens), W11 and W13 to W15 in plain shapes.
-What is left is looks, sound and the switch.
+Done, and now only in git: W0 to W11 and W13 to W15. What is left is Tom's verdict, music, real phones and the switch.
 
 | # | Package | Needs | Model | State |
 | --- | --- | --- | --- | --- |
-| **Gate 1** | **Tom plays it ugly. Is the loop right?** | | | three tries, a fourth waits |
-| W7 | The stage: kit, look, camera | Gate 1 | L | todo |
-| W8 | Three ships and everything a card bolts on | W7 | L | todo |
-| W9 | Three worlds and the First Engine | W7 | L | todo |
-| W10 | Hush, bosses, people and effects | W7 | L | todo |
-| **Gate 2** | **One act, finished, on Tom's phone** | W8, W9, W10 | | |
-| W12 | Music | Gate 1 | M | todo |
-| W16 | Phones, speed, access | W10 | M | todo |
+| **Gate 2** | **The 3D version, on Tom's phone** | | | waiting for Tom |
+| W12 | Music | - | M | todo |
+| W16 | Phones, speed, access | Gate 2 | M | todo |
 | **Gate 3** | **A whole run, start to ending** | all above | | |
 | W17 | The switch | Gate 3 | M | todo |
 
-### W7. The stage
-*Read: 9, 12. Look at all four target pictures first.*
-1. Type `kit.js` and `look.js` into `view/`, unchanged in effect.
-2. `stage.ts`: renderer, sky, finishing pass, quality levels, resize, dispose.
-3. The ground from `flight.ground`, with the cut face and lit lip, in pieces about 400 u wide. Fix the floating pipes.
-4. `camera.ts` to section 9. `ship.ts` with the Kettle, and today's plain shapes as a guide for what bolts on where.
-5. Flame, pads, the Gate, camps, the Dark as a wall of ink. `view/plain.ts` stays, as `?plain`.
-
-*Done when:* a picture of a real flight next to `target-flight.webp` is as good, and
-one on a phone size too. Checklist for the log: Are shadows violet? Is the ground edge
-visible everywhere? Can you find the ship in half a second? Does only the right stuff glow?
-Are blacks deep? Draw calls and triangles inside budget?
-
-### W8. The ships, and what bolts on
-*Read: 5, 9 (rules for every model).*
-Four hulls (`sim/ship.ts`), one model for each gun, dash and skill card, and a small mark for each charm, in the
-style of `lookdev/parts.js`. Level 3 must look like more than level 1. Merge the ship into at most 6 draws.
-
-*Done when:* a contact sheet of all of them, labeled, at 40 px and at 200 px, has been looked at, and ten random full ships each look like one ship.
-
-### W9. Three worlds
-*Read: 9. Act lines are in `ui/words.ts`.*
-Each act has five tower silhouettes, one giant landmark, its own sky settings, ground
-dressing and weather, in `view/world/<act>.ts`:
-- **Rust Harbor:** cranes, half-built suns in cradles, chimneys, a broken crescent moon. Sparks fall.
-- **The Drowned City:** towers hanging down from above as well as up from below, trams on
-  bent rails, signs in an invented alphabet (never real letters or brands). Rain falls upward.
-- **The Edge:** shards, clock parts, bridges ending in nothing, the hole filling half the sky.
-  Color drains from layer to layer until only the ship has any.
-
-*Done when:* three pictures side by side can't be confused even in gray, the ground edge
-reads in all of them, and budgets hold.
-
-### W10. Hush, people and effects
-*Read: 7, 8 (people), 9 (motion).*
-Models for the nine foes, the three bosses (each fills a third of the screen) and twelve people with visor faces (six moods: plain, glad,
-worried, surprised, asleep, smug). Every row of the motion table. Pools for everything that repeats.
-
-*Done when:* each row of the motion table has a strip of four frames in the log's folder in
-`/tmp` that you have looked at; reduced motion is checked; nothing flashes more than 3 times a second.
-
-> **Gate 2.** Act one, complete, on Tom's own phone: look, feel, speed, heat. Fix before going on.
+> **Gate 2.** The 3D version on Tom's own phone: look, feel, speed, heat. Fix before going on.
 
 ### W12. Music
 *Read: 10. Effects are built.*

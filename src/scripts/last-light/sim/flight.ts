@@ -4,7 +4,7 @@ import { crash, hurtShip } from './damage';
 import { dashes } from './dash';
 import { landed } from './fight';
 import { groundAt, makeGround } from './ground';
-import { CEILING, DT, sweptGround } from './physics';
+import { ceiling, DT, sweptGround } from './physics';
 import { boarded, taken } from './powers';
 import { FRAME, FRAMES } from './ship';
 import { setups, systems } from './systems';
@@ -31,7 +31,7 @@ const PAY = { S: 6, A: 3, B: 0 };
 
 export function createFlight(spec: FlightSpec, gear: FlightGear): Flight {
   const frame = FRAME[gear.frame] ?? FRAMES[0], stats = { ...frame.stats };
-  if (gear.coPilot === 'scout') { stats.speedTol += 10; stats.angleTol += 0.08; }
+  if (gear.coPilot === 'bramble') { stats.speedTol += 10; stats.angleTol += 0.08; }
   const world = makeGround(spec, gear, stats);
   const start = world.pads[0], gate = world.pads[world.pads.length - 1];
   const camps = world.pads.length - 2, par = 13 * (camps + 1) + 6 * camps + (WORK[spec.kind] ?? 0);
@@ -127,7 +127,7 @@ function onPad(f: Flight, pad: Pad, input: Input, dt: number): void {
       f.events.push({ type: 'board', crew: pad.crew });
       boarded(f, f.gear.friends.length + ship.aboard.length);
       // Nobody climbs aboard empty-handed.
-      const cards = offerFor(f.spec.seed, `gift:${f.gifts++}`, f.gear.coPilot === 'theo' ? 3 : 2, f.cards, f.gear.unlocked);
+      const cards = offerFor(f.spec.seed, `gift:${f.gifts++}`, f.gear.coPilot === 'marlow' ? 3 : 2, f.cards, f.gear.unlocked);
       if (cards.length) { f.gift = cards; f.events.push({ type: 'gift' }); }
     }
   }
@@ -201,7 +201,7 @@ function move(f: Flight, dt: number): void {
   const { ship, stats } = f;
   const x0 = ship.x, y0 = ship.y;
   let x = x0 + ship.vx * dt, y = y0 + ship.vy * dt;
-  if (y < CEILING) { y = CEILING; ship.vy = 0; }
+  if (y < ceiling(f)) { y = ceiling(f); ship.vy = 0; }
   if (x < stats.halfWidth) { x = stats.halfWidth; ship.vx = Math.abs(ship.vx) * 0.5; }
   else if (x > f.width - stats.halfWidth) { x = f.width - stats.halfWidth; ship.vx = -Math.abs(ship.vx) * 0.5; }
   const t = sweptGround(f.ground, x0, y0 + stats.feet, x, y + stats.feet);

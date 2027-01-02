@@ -312,7 +312,7 @@ const GUN_SIGHT = 260, CROWD = 4, CROWD_REACH = 350;
 interface Cam { x: number; y: number; h: number; t: number; z: number }
 const cams = new WeakMap<Flight, Cam>();
 
-function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
+export function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
   const s = f.ship, boss = f.spec.kind === 'boss', base = boss ? 560 : f.spec.kind === 'engine' ? 620 : w >= h ? 470 : 570;
   const toPad = Math.min(...f.pads.map((p) => Math.hypot(p.x - x, p.y - y)));
   const fast = Math.min(1, Math.hypot(s.vx, s.vy) / 220);
@@ -339,6 +339,7 @@ function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
   let cy = y + s.vy * 0.35 - viewH * 0.07; // more sky than ground: that is where the Hush come from
   cy = Math.max(cy, floor + under - viewH / 2);
   cy = Math.min(cy, y - clear + viewH / 2);
+  if (boss || f.spec.kind === 'engine') cy = Math.min(cy, floor - viewH * (w < h ? 0.2 : 0.28)); // what matters there is above you
   if (!cam) cams.set(f, (cam = { x: cx, y: cy, h: viewH, t: f.time, z }));
   cam.z = z;
   const k = f.rewind > 0 ? 0.2 : 1 - Math.exp(-Math.max(0, f.time - cam.t) * 8);
@@ -347,7 +348,7 @@ function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
 }
 
 /** Where the rewind has got to: back along the last 2 s of the track. */
-function rewound(f: Flight): Point {
+export function rewound(f: Flight): Point {
   const end = f.track.length - 1, from = Math.max(f.leftAt ?? 0, end - 60);
   const done = Math.max(0, Math.min(1, 1 - f.rewind / 0.9));
   return f.track[Math.round(end - (end - from) * done)] ?? f.pads[f.lastPad];
@@ -441,7 +442,7 @@ function followers(p: Pen, f: Flight) {
 }
 
 /** Points at the next stop when it is off screen: what the Gate waits for, a camp, or the Gate. */
-function arrow(p: Pen, f: Flight, left: number, top: number, k: number, w: number, h: number) {
+export function arrow(p: Pen, f: Flight, left: number, top: number, k: number, w: number, h: number) {
   const { ship } = f, near = <T extends Point>(list: T[]): T | undefined => list.sort((a, b) => Math.abs(a.x - ship.x) - Math.abs(b.x - ship.x))[0];
   const asked: Point | undefined = f.gateOpen ? undefined : near<Point>(f.spec.kind === 'hunt' || f.spec.kind === 'boss' ? f.foes.filter((e) => e.marked && e.mode !== 'dead') : f.things.filter((t) => !t.done && (t.kind !== 'star' || !!t.vy)));
   const camp = f.pads.find((q) => q.kind === 'camp' && !q.done), next = asked ?? camp ?? f.pads[f.pads.length - 1];
@@ -454,7 +455,7 @@ function arrow(p: Pen, f: Flight, left: number, top: number, k: number, w: numbe
 }
 
 /** The few words that belong beside the ship, and why it crashed. */
-function words(p: Pen, f: Flight, x: number, y: number, w: number, h: number) {
+export function words(p: Pen, f: Flight, x: number, y: number, w: number, h: number) {
   const s = f.ship, speed = Math.hypot(s.vx, s.vy);
   p.save();
   p.textAlign = 'center'; p.font = '800 15px Overpass, system-ui, sans-serif';

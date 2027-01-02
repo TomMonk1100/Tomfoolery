@@ -5,7 +5,7 @@ import type { Flight, Foe } from '../types';
 import { hurtShip } from '../damage';
 import { airSite, die, type FoeDef, make, onStartPad, touches } from './common';
 
-const PACE = 105, STEER = 2.6, APART = 22, BITE = 0.09;
+const PACE = 105, STEER = 2.6, APART = 22, BITE = 0.13;
 
 function step(f: Flight, foe: Foe, dt: number): void {
   const { ship } = f;

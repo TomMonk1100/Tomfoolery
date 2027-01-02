@@ -17,19 +17,20 @@ import { moth } from './moth';
 import { needle } from './needle';
 import { ray } from './ray';
 import { snuffer } from './snuffer';
+import { spitter } from './spitter';
 import { coil, COILS, undertow } from './undertow';
 
 export { BOSSES, hurtFoe, liveFoes, SPAWN_CLEAR } from './common';
 
-export const FOES: Record<string, FoeDef> = { gnat, needle, moth, mine, snuffer, leech, ray, choir, echo, clockhand, lamplighter, undertow, coil, lasthour, numeral };
+export const FOES: Record<string, FoeDef> = { gnat, needle, spitter, moth, mine, snuffer, leech, ray, choir, echo, clockhand, lamplighter, undertow, coil, lasthour, numeral };
 const BOSS = [lamplighter, undertow, lasthour];
 export const sizeOf = (foe: Foe) => (Object.hasOwn(FOES, foe.kind) ? FOES[foe.kind].r : 10) * (foe.crown ? 1.5 : 1);
 
 const SIZE = { cadet: 0.6, pilot: 1 };
 /** How much tougher each act's Hush are: the ship gets about this much stronger. */
-const TOUGH = [1, 2.9, 6.4], CROWN = 5;
+const TOUGH = [1.35, 4, 10], CROWN = 4;
 /** The most of one kind in a flight, so no budget is spent on a wall of it. */
-const MOST: Record<string, number> = { needle: 4, moth: 5, mine: 6, snuffer: 4, leech: 3, ray: 2, choir: 1, echo: 1, clockhand: 2 };
+const MOST: Record<string, number> = { needle: 4, spitter: 3, moth: 5, mine: 6, snuffer: 4, leech: 3, ray: 2, choir: 1, echo: 1, clockhand: 2 };
 const ORB = 4;
 
 function add(f: Flight, def: FoeDef, rand: () => number, at?: Foe): Foe | null {
@@ -38,7 +39,7 @@ function add(f: Flight, def: FoeDef, rand: () => number, at?: Foe): Foe | null {
   const { spec, gear } = f, boss = spec.kind === 'boss' && def.cost === 99;
   foe.id = f.foes.reduce((most, e) => Math.max(most, e.id), 0) + 1;
   // A boss's own health is already its act's.
-  foe.hp = foe.max = def.hp * (boss ? 1 : TOUGH[spec.act] * (1 + spec.layer * 0.12)) * (spec.difficulty === 'cadet' ? 0.75 : 1)
+  foe.hp = foe.max = def.hp * (boss ? [1.3, 1, 1.25][spec.act] : TOUGH[spec.act] * (1 + spec.layer * 0.12)) * (spec.difficulty === 'cadet' ? 0.75 : 1)
     * (gear.foeHealthX ?? 1) * (spec.hour >= 2 ? 1.2 : 1) * (spec.hour >= 11 ? 1.25 : 1);
   f.foes.push(foe);
   return foe;
@@ -60,7 +61,7 @@ function populate(f: Flight): void {
   // The first flight of a run: two moths, and the packs.
   if (spec.act === 0 && spec.layer === 0 && spec.kind === 'rescue') { add(f, moth, rand); add(f, moth, rand); return; }
   let left = Math.round((5 + spec.act * 5 + spec.layer * 1.5) * (spec.kind === 'hunt' ? 2 : 1) * SIZE[spec.difficulty] * (spec.layer === 0 ? 0.6 : 1));
-  const pool = Object.values(FOES).filter((d) => d.act <= spec.act && MOST[d.kind]), twice = spec.kind === 'hunt' ? 2 : 1;
+  const pool = Object.values(FOES).filter((d) => d.act <= spec.act && MOST[d.kind] && (d !== spitter || spec.act + spec.layer > 1)), twice = spec.kind === 'hunt' ? 2 : 1;
   const count: Record<string, number> = {};
   while (pool.length) {
     const i = Math.floor(rand() * pool.length), def = pool[i];
@@ -70,7 +71,7 @@ function populate(f: Flight): void {
   }
   // Crowned Hush: tough, and worth stars.
   if (spec.layer === 0 && spec.act === 0) return;
-  const crowns = f.foes.filter((e) => ['needle', 'moth', 'snuffer', 'ray'].includes(e.kind));
+  const crowns = f.foes.filter((e) => ['needle', 'moth', 'spitter', 'snuffer', 'ray'].includes(e.kind));
   for (let n = spec.hour >= 5 ? 2 : 1; n > 0; n--) {
     const foe = crowns.length ? crowns.splice(Math.floor(rand() * crowns.length), 1)[0] : add(f, needle, rand);
     if (foe) { foe.crown = true; foe.hp = foe.max = foe.max! * CROWN; }

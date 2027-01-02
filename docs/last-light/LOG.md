@@ -73,3 +73,19 @@ changed from the plan and why, what the next agent must know.
 - The clumsy pilot, 40 runs each, with no stars lit: wins 27 at midnight. With every star lit: 28 in the
   sixth hour, 13 in the ninth, 5 in the last. In the last hour it never won without stars. About 70 starlight a run. It can't say whether a person has fun.
 - Checked in Chromium with whole runs at desktop, upright and sideways phone sizes. Not checked: a real phone, Safari, Firefox, a gamepad, how it sounds.
+
+## Gate 1, fourth try: yes, go to 3D
+- Tom: really fun. Liked the progression, picking cards, the three bosses and the star lighting at the end. Too easy:
+  a skill cleared the screen every 10 s or so. Cards still hard to understand. An invisible ceiling over the last boss.
+  And the story must be Theo's, with Tom not in it.
+
+## W7 to W10. The 3D version
+- `view/three/`: three worlds, four ships with every card bolted on, all the Hush and bosses, twelve new crew, and Theo,
+  who sits in the window in flight and on the roof on the start screen. Effects draw through `pen.js`, so there is one set of them.
+- 40 to 91 draw calls and 74,000 to 104,000 triangles. Geometry counts stay level over seven flights.
+- New story: crew, radio, signals, hours and endings. Old saves keep their people under new names (`nowCalled`).
+- Skills wait 14 to 24 s, and their own kills no longer shorten that. New foe, the Spitter, lobs fans of shots from far off.
+  Hush are tougher later on. The clumsy pilot now wins about 18 of 40 at midnight; it was 31 before the fights got harder.
+- Cards say when they work, what they do in numbers, and what the next level adds. Boss fights have open sky above.
+- Checked: whole runs at desktop, upright and sideways phone sizes in Chromium, on a software renderer.
+  Not checked: a real phone, frame rate on a real graphics chip, Safari, Firefox, a gamepad, how it sounds.

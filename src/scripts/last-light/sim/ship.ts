@@ -5,9 +5,9 @@ export interface Frame { id: string; name: string; text: string; cards: Cards; l
 const BASE: ShipStats = { power: 190, turn: 3.6, quick: 1, speedTol: 68, angleTol: 0.3, windX: 1, feet: 22, halfWidth: 16 };
 const frame = (id: string, name: string, text: string, cards: Cards, lights: number, dashes: number, stats: Partial<ShipStats> = {}): Frame => ({ id, name, text, cards, lights, dashes, stats: { ...BASE, ...stats } });
 export const FRAMES: readonly Frame[] = [
-  frame('kettle', 'The Kettle', 'Somebody’s kitchen, and it flies. Does everything a little.', { pilot: 1 }, 0, 1),
+  frame('kettle', 'The Kettle', 'Theo’s own ship. It was a kettle first. Does everything a little.', { pilot: 1 }, 0, 1),
   frame('matchstick', 'Matchstick', 'Very quick, two dashes, one light fewer.', { pilot: 1, tinder: 1 }, -1, 2, { quick: 1.3, power: 240, turn: 4.6, halfWidth: 13 }),
   frame('grandpa', 'Grandfather', 'Slow and hard to kill: two more lights, and the clock hand.', { pilot: 1, secondhand: 1 }, 2, 1, { quick: 0.8, power: 165, turn: 3, halfWidth: 19, speedTol: 82 }),
-  frame('bus', 'The Night Bus', 'Everyone aboard shoots. Two friends are always aboard.', { windows: 2 }, 1, 1, { quick: 0.92, halfWidth: 20, speedTol: 74 }),
+  frame('bus', 'The Night Bus', 'Everyone aboard shoots. Two of the crew are always aboard.', { windows: 2 }, 1, 1, { quick: 0.92, halfWidth: 20, speedTol: 74 }),
 ];
 export const FRAME: Readonly<Record<string, Frame>> = Object.fromEntries(FRAMES.map((f) => [f.id, f]));

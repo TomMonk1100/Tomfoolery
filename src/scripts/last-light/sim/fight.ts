@@ -12,7 +12,7 @@ const HEAT = { spark: 0.036, miss: 0.07, S: 0.3, A: 0.12, cool: 0.004 };
 const SPARK = { pull: 170, near: 18, speed: 440, fall: 45, life: 9 };
 const MISS = 32, CROWN = 3;
 /** Seconds without a Hush near before a pack comes, and the most packs one flight gets. */
-const QUIET = { cadet: 3, pilot: 1.8 }, PACKS = 9, NEAR = 330;
+const QUIET = { cadet: 3, pilot: 1.7 }, PACKS = 9, NEAR = 330;
 
 const boilTime = (f: Flight) => BOIL + 2 * (f.cards.furnace ?? 0);
 
@@ -101,7 +101,7 @@ export const sender = (fn: Send) => { send = fn; };
 export const sendTo: Send = (f, kind, x, y) => send(f, kind, x, y);
 
 /** What may come, by act. The first flight of a run only gets the small ones. */
-const KINDS = [['needle', 'needle', 'moth'], ['needle', 'needle', 'needle', 'moth'], ['needle']];
+const KINDS = [['needle', 'needle', 'spitter', 'moth'], ['needle', 'spitter', 'needle', 'moth'], ['needle', 'spitter']];
 /** A pack arrives from just out of sight: usually ahead, now and then behind. */
 function pack(f: Flight): void {
   const { spec, ship } = f, rand = stream(spec.seed, `pack:${f.sent}`), first = spec.act === 0 && spec.layer === 0 && spec.kind === 'rescue';
@@ -111,10 +111,11 @@ function pack(f: Flight): void {
   if (x < 40 || x > f.width - 40) x = ship.x - side * 360;
   x = Math.max(20, Math.min(f.width - 20, x));
   const y = Math.max(CEILING + 20, Math.min(groundAt(f.ground, x) - 50, ship.y - 70 + rand() * 90));
-  const n = Math.min(13, (first ? 3 : 4) + Math.floor(rand() * 2) + spec.act * 2 + Math.floor(f.sent / 3) + (spec.hour >= 3 ? 2 : 0));
+  const n = Math.min(13, (first ? 3 : 5) + Math.floor(rand() * 2) + spec.act * 2 + Math.floor(f.sent / 3) + (spec.hour >= 3 ? 2 : 0));
   for (let i = 0; i < n; i++) send(f, 'gnat', x + (rand() - 0.5) * 70, y + (rand() - 0.5) * 60);
+  const kinds = spec.act === 0 && spec.layer < 2 ? ['needle', 'needle', 'moth'] : KINDS[spec.act]; // nobody shoots at you in the first two stops
   const big = first ? 0 : Number(f.sent % 2 === 0) + Number(spec.layer > 0) + spec.act;
-  for (let i = 0; i < big; i++) send(f, KINDS[spec.act][Math.floor(rand() * KINDS[spec.act].length)], x - side * 30, y - 20 - i * 35);
+  for (let i = 0; i < big; i++) send(f, kinds[Math.floor(rand() * kinds.length)], x - side * 30, y - 20 - i * 35);
   f.events.push({ type: 'pack', x, y });
 }
 

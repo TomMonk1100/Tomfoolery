@@ -7,7 +7,7 @@ const box = (start: Record<string, string> = {}) => { const data = { ...start };
 describe('the save', () => {
   it('comes back as it was, run and all', () => {
     const at = box(), save = load(at);
-    Object.assign(save, { starlight: 42, lit: ['light1'], hour: 3, people: ['theo'], run: newRun({ seed: 1, difficulty: 'pilot', unlocked: FIRST_CARDS }) });
+    Object.assign(save, { starlight: 42, lit: ['light1'], hour: 3, people: ['marlow'], run: newRun({ seed: 1, difficulty: 'pilot', unlocked: FIRST_CARDS }) });
     store(save, at);
     expect(load(at)).toEqual(save);
   });
@@ -22,7 +22,7 @@ describe('the save', () => {
   it('brings over the first playtests, and leaves their save and the old game’s alone', () => {
     const old = { 'last-light-v1': JSON.stringify({ version: 1, stars: ['a', 'b'], seen: ['home:theo', 'taught'], best: { pilot: { won: true } } }), 'lander-sfx-vol': '30' };
     const at = box(old), s = load(at);
-    expect([s.starlight, s.hour, s.people, s.settings.effects]).toEqual([6, 1, ['theo'], 0.3]);
+    expect([s.starlight, s.hour, s.people, s.settings.effects]).toEqual([6, 1, ['marlow'], 0.3]);
     store(s, at);
     expect(at.data).toMatchObject(old);
   });

@@ -162,7 +162,7 @@ export function answer(run: Run, choice: 0 | 1, unlocked: readonly string[]): Ru
     case 'fountain': return first ? (run.lights > 1 ? light({ ...done, stars: done.stars + 8 }, -1) : run) : run.scrap < 30 ? run : dealt(deal(scrap(-30)));
     case 'voice': return first ? { ...done, next: { ...done.next, dare: true } } : done;
     case 'recording': return first ? { ...done, next: { ...done.next, extraCamp: true } } : scrap(20);
-    case 'theo': return first ? light(done, 1) : scrap(15);
+    case 'nap': return first ? light(done, 1) : scrap(15);
     default: return done;
   }
 }
