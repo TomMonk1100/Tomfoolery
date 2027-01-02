@@ -95,7 +95,7 @@ export const ARCHETYPES: readonly ArchetypeMeta[] = [
     id: 'pour-over',
     biome: 'falls',
     name: 'Waterfall Cascade',
-    subtitle: 'Angled limestone ledges funneling zigzag splashes.',
+    subtitle: 'Bank off the curved ledges or split the falls down the middle.',
     artDisc: BOARD_BIOMES.falls,
     minStage: 1,
   },
@@ -444,33 +444,24 @@ function buildArchetypeLayout(
     }
 
     case 'pour-over': {
-      // Cascading angled biscotti brick tiers channeling zigzag drops
-      const tiers = [
-        { y: 196, dir: 1, xStart: 130, count: 5 },
-        { y: 274, dir: -1, xStart: 670, count: 5 },
-        { y: 354, dir: 1, xStart: 140, count: 5 },
-        { y: 432, dir: -1, xStart: 660, count: 5 },
-      ];
-      for (const tier of tiers) {
-        for (let i = 0; i < tier.count; i++) {
-          const x = tier.xStart + tier.dir * i * 74;
-          const y = tier.y + i * 9;
-          pushBrick(x, y, tier.dir * 0.14, 21);
-        }
-      }
-      // Pocket clusters nestled between shelves
-      for (let row = 0; row < 4; row++) {
-        const y = 234 + row * 78;
-        const side = row % 2 === 0 ? 1 : -1;
+      // Two falls feed a central chute. The lips curl inward, so a
+      // glancing shot can ride a bank or cut straight across the pool.
+      for (const side of [-1, 1]) {
         for (let i = 0; i < 6; i++) {
-          pushCircle(400 + side * (54 + i * 42), y + (i % 2) * 14);
+          pushCircle(400 + side * (65 + 49 * i), 157 + 55 * Math.sin(i * Math.PI / 5));
+          pushCircle(400 + side * (43 + 49 * i), 266 - 32 * Math.cos(i * Math.PI / 5));
+          pushCircle(400 + side * (48 + 48 * i), 467 - 37 * Math.sin(i * Math.PI / 5));
         }
+        for (let i = 0; i < 3; i++) {
+          pushBrick(400 + side * (168 + 65 * i), 383 - 9 * i * i, -side * Math.atan(18 * i / 65), 17);
+        }
+        pushCircle(400 + side * 102, 343);
+        pushCircle(400 + side * 50, 378);
+        pushCircle(400 + side * 314, 395);
+        pushCircle(400 + side * 157, 510);
       }
-      // Side scatter pegs
-      for (let i = 0; i < 6; i++) {
-        pushCircle(78 + (i % 2) * 28, 232 + i * 48);
-        pushCircle(722 - (i % 2) * 28, 232 + i * 48);
-      }
+      pushCircle(400, 292);
+      pushCircle(400, 419);
       break;
     }
 
