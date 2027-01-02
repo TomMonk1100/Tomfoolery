@@ -10,7 +10,8 @@
 .last-light [hidden] { display: none !important; }
 html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-stage { position: relative; container: ll-stage / size; height: min(62cqw, 74svh); overflow: hidden; background: var(--void); touch-action: none; user-select: none; -webkit-user-select: none; }
-.ll-stage > canvas { display: block; width: 100%; height: 100%; }
+.ll-stage > canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.ll-stage:not(.ll-deep) > [data-back] { visibility: hidden; }
 .drivein__frame { container-type: inline-size; }
 
 /* ---- Menus ---------------------------------------------------------------- */
@@ -26,6 +27,7 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .game-console.last-light .ll-btn { box-sizing: border-box; display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.35rem 0.85rem; border: 0; border-radius: 0; clip-path: var(--cut); background: var(--dusk); box-shadow: inset 0 0 0 2px var(--brass); color: var(--bone); font: 800 var(--text)/1.15 var(--font-sign); text-align: center; text-decoration: none; cursor: pointer; }
 .game-console.last-light .ll-btn:hover:not(:disabled) { background: var(--violet); }
 .game-console.last-light .ll-btn.ll-main { background: var(--acid); box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); font-size: 1.1rem; }
+.game-console.last-light .ll-btn.ll-main:hover:not(:disabled) { background: var(--bone); }
 .game-console.last-light .ll-btn:disabled { background: var(--iron); box-shadow: none; color: #D9CFC0; cursor: default; }
 .game-console.last-light .ll-btn small { font-size: var(--small); font-weight: 600; }
 .game-console.last-light .ll-btn.ll-sel { background: var(--bone); color: var(--ink); }
@@ -57,7 +59,9 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-card-top { display: flex; width: 100%; justify-content: space-between; gap: 0.5rem; color: var(--fam); font-size: var(--small); font-weight: 800; }
 .ll-card .ll-icon { width: 3.6rem; height: 3.6rem; margin: 0.25rem 0; color: var(--fam); }
 .ll-card b { font-size: 1.25em; line-height: 1.1; }
+.ll-card-how { color: var(--fam); font-size: var(--small); font-weight: 800; }
 .ll-card-text { flex: 1; }
+.ll-card-text strong { display: block; margin-top: 0.3rem; color: var(--acid); font-weight: 800; }
 .ll-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.5rem; color: var(--fam); font-size: var(--small); font-weight: 800; }
 .ll-card-foot em { color: var(--acid); font-style: normal; }
 .ll-card kbd { display: none; }
@@ -106,8 +110,13 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 /* ---- Start, signal, pause, end -------------------------------------------- */
 .ll-signal, .ll-pause, .ll-over { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; max-width: 36rem; text-align: center; }
 .ll-pause header { border: 0; }
-.ll-start { display: grid; max-width: 50rem; grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr); align-items: center; gap: 1rem 2rem; text-align: center; }
-.ll-start-clock, .ll-start-main { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
+/* The start screen keeps to one side, so the captain on his roof has the other. */
+.ll-screen:has(.ll-start) { background: linear-gradient(90deg, rgba(7, 4, 15, 0.94) 22%, rgba(7, 4, 15, 0.7) 40%, rgba(7, 4, 15, 0) 62%); }
+.ll-start { width: min(50%, 32rem); margin: auto auto auto 0; text-align: left; }
+.ll-start-main { display: flex; flex-direction: column; gap: 0.6rem; }
+.ll-start-clock { display: flex; align-items: center; gap: 0.9rem; }
+.ll-start-clock > div { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.3rem; }
+.ll-start .ll-clock { width: 6.5rem; flex: none; }
 .ll-start h2 { font-size: clamp(2rem, 11cqmin, 4.2rem); text-shadow: 0.05em 0.05em 0 var(--violet); }
 .ll-intro span { display: block; }
 .ll-goal b { color: var(--ember); }
@@ -185,16 +194,27 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
   .ll-map aside { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border-top: 0; border-left: 2px solid var(--brass); padding: 0 0 0 0.6rem; }
 }
 
+@container ll-stage (max-width: 620px) { .ll-screen:has(.ll-start) { background: linear-gradient(rgba(7, 4, 15, 0) 30%, rgba(7, 4, 15, 0.88) 52%); } }
 /* ---- An upright phone: cards become rows ---------------------------------- */
 @container ll-screen (max-width: 620px) {
   .ll-cards { grid-auto-columns: auto; grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 0.45rem; }
-  .game-console.last-light .ll-card { display: grid; min-height: 6.2rem; grid-template: "icon top" auto "icon name" auto "icon text" 1fr "icon foot" auto / 3.2rem minmax(0, 1fr); gap: 0.1rem 0.7rem; padding: 0.5rem 0.75rem; text-align: left; }
+  .game-console.last-light .ll-card { display: grid; min-height: 6.2rem; grid-template: "icon top" auto "icon name" auto "icon how" auto "icon text" 1fr "icon foot" auto / 3.2rem minmax(0, 1fr); gap: 0.1rem 0.7rem; padding: 0.5rem 0.75rem; text-align: left; }
   .game-console.last-light .ll-card.ll-sold { display: flex; }
   .ll-card .ll-icon { width: 3rem; height: 3rem; grid-area: icon; align-self: center; margin: 0; }
-  .ll-card-top { grid-area: top; } .ll-card b { grid-area: name; } .ll-card-text { grid-area: text; } .ll-card-foot { grid-area: foot; justify-content: flex-start; }
-  .ll-start { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
-  .ll-start .ll-clock { width: 8rem; }
-  .ll-start-clock { gap: 0.3rem; }
+  .ll-card-top { grid-area: top; } .ll-card b { grid-area: name; } .ll-card-how { grid-area: how; } .ll-card-text { grid-area: text; } .ll-card-foot { grid-area: foot; justify-content: flex-start; }
+  .ll-start { width: 100%; min-height: 100%; margin: 0; display: flex; }
+  .ll-start-main { flex: 1; }
+  .ll-start h2 { margin-bottom: auto; text-align: center; }
+  .ll-start:not(.ll-fresh) .ll-goal { display: none; }
+  .ll-start .ll-oldgame { min-height: 36px; }
+  .ll-start .ll-clock { width: 4.6rem; }
+  .ll-start h2 { font-size: 2.6rem; }
+  .ll-fresh .ll-start-clock { display: none; }
+  .ll-start-main { gap: 0.45rem; }
+  .ll-start .ll-go { width: 100%; flex-flow: row wrap; }
+  .ll-start .ll-go > .ll-btn { flex: 1; }
+  .ll-start .ll-go > .ll-row { flex-basis: 100%; }
+  .ll-start:not(.ll-fresh) .ll-oldgame { display: none; }
   .ll-constellations { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
   .ll-map header p { order: 3; flex-basis: 100%; justify-content: space-between; }
   .ll-over { gap: 0.45rem; }
@@ -216,7 +236,13 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
   .ll-pause .ll-settings { grid-column: 2; grid-row: 1 / span 3; }
   .ll-pause > .ll-sub { grid-column: 1 / -1; }
   .ll-radio, .ll-over .ll-clock { display: none; }
-  .ll-start .ll-clock { width: 8rem; }
+  .ll-start .ll-clock { width: 3.6rem; }
+  .ll-start h2 { font-size: 1.9rem; }
+  .ll-fresh .ll-start-clock, .ll-start:not(.ll-fresh) .ll-goal { display: none; }
+  .ll-start-main { gap: 0.3rem; font-size: var(--small); line-height: 1.2; }
+  .ll-start .ll-go { width: 100%; flex-flow: row wrap; }
+  .ll-start .ll-go > .ll-btn { flex: 1; }
+  .ll-start .ll-oldgame { min-height: 32px; }
 }
 @container ll-screen (max-width: 500px) and (max-height: 470px) {
   .ll-map aside { font-size: var(--small); line-height: 1.2; }
@@ -235,9 +261,9 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
   .ll-market .ll-cards .ll-card { min-height: 32cqh; }
   .ll-card .ll-icon { width: 13cqh; height: 13cqh; }
   .ll-market .ll-card .ll-icon { width: 7cqh; height: 7cqh; }
-  .ll-start { max-width: 64rem; grid-template-columns: 19rem minmax(0, 1fr); gap: 3rem; }
+  .ll-start { width: min(48%, 36rem); padding-left: 3cqw; }
   .ll-start h2 { font-size: clamp(3rem, 13cqh, 6rem); }
-  .ll-start .ll-clock { width: 100%; }
+  .ll-start .ll-clock { width: 8.5rem; }
   .ll-start-main { gap: 2cqh; }
   .ll-go { width: min(100%, 30rem); gap: 1.2cqh; }
   .ll-signal { max-width: 48rem; gap: 4cqh; }
@@ -338,4 +364,5 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
   .ll-action { width: 8rem; }
   .ll-chain { font-size: 1.4rem; }
 }
+@container ll-stage (max-width: 560px) { .ll-top:has(.ll-boss) { top: 3.9rem; width: calc(100% - 1.4rem); } .ll-hud:has(.ll-boss) .ll-lines { top: 7rem; } }
 @container ll-stage (max-height: 420px) { .ll-top { width: min(14rem, 30cqw); } .ll-lines { top: 5.6rem; } }

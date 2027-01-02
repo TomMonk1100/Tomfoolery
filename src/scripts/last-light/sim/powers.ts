@@ -34,7 +34,7 @@ const ready = (f: Flight, id: string, dt: number) => (f.timers[id] = Math.max(0,
 /** What all damage is multiplied by. */
 export function might(f: Flight): number {
   const lost = Math.max(0, f.gear.maxLights - f.ship.pips);
-  return (1 + 0.1 * lv(f, 'fullhouse') * riders(f)) * (1 + 0.12 * lv(f, 'nothing') * lost) * (f.edge ? 1 + 0.4 * lv(f, 'edgewalker') : 1) * (f.gear.coPilot === 'okra' ? 1.15 : 1);
+  return (1 + 0.1 * lv(f, 'fullhouse') * riders(f)) * (1 + 0.12 * lv(f, 'nothing') * lost) * (f.edge ? 1 + 0.4 * lv(f, 'edgewalker') : 1) * (f.gear.coPilot === 'clove' ? 1.15 : 1);
 }
 /** What all guns' speed is multiplied by. */
 export function rate(f: Flight): number {

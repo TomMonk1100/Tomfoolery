@@ -4,7 +4,7 @@ import type { FlightGear, FlightSpec, Pad, Point, ShipStats } from './types';
 
 export const WORLD_H = 800;
 const EDGE = 230, HOP = 500;
-const CREW = ['theo', 'pip', 'juno', 'moss', 'wren', 'okra', 'dusty', 'vesper', 'tansy', 'biscuit'];
+const CREW = ['marlow', 'fig', 'juno', 'moss', 'wren', 'clove', 'dusty', 'vesper', 'tansy', 'biscuit'];
 type Shape = 'flat' | 'hills' | 'rough' | 'canyon';
 
 const ACTS: { gravity: [number, number]; wind: [number, number]; gust: number; shapes: Shape[]; moves: number; speed: number }[] = [
@@ -107,7 +107,7 @@ export function makeGround(spec: FlightSpec, gear: FlightGear, stats: ShipStats)
       const gate: Pad = { x: s.x, y: s.y, half: gateHalf, kind: spec.kind === 'engine' ? 'engine' : 'gate', scrap: 0, done: false };
       return range ? { ...gate, range, vx: side * act.speed, baseX: s.x } : gate;
     }
-    return { x: s.x, y: s.y, half: campHalf, kind: 'camp', crew: first && i === 1 && pool.includes('theo') ? pool.splice(pool.indexOf('theo'), 1)[0] : draw(), scrap: 10 + Math.floor(crew() * 11), done: false };
+    return { x: s.x, y: s.y, half: campHalf, kind: 'camp', crew: first && i === 1 && pool.includes('marlow') ? pool.splice(pool.indexOf('marlow'), 1)[0] : draw(), scrap: 10 + Math.floor(crew() * 11), done: false };
   });
 
   return { width, ground, pads, gravity, wind, gust };

@@ -8,7 +8,7 @@ import { fly, idle } from './pilot';
 
 const ALL = CARDS.map((c) => c.id);
 const spec = (more: Partial<FlightSpec> = {}): FlightSpec => ({ seed: 11, act: 1, layer: 2, kind: 'rescue', difficulty: 'pilot', hour: 0, ...more });
-const make = (cards: Cards, more: Partial<FlightSpec> = {}) => createFlight(spec(more), { frame: 'kettle', cards, lights: 5, maxLights: 5, coPilot: null, perks: [], unlocked: ALL, friends: ['theo', 'juno'], style: 'smooth' });
+const make = (cards: Cards, more: Partial<FlightSpec> = {}) => createFlight(spec(more), { frame: 'kettle', cards, lights: 5, maxLights: 5, coPilot: null, perks: [], unlocked: ALL, friends: ['marlow', 'juno'], style: 'smooth' });
 const sound = (f: Flight) => [f.ship.x, f.ship.y, f.ship.vx, f.ship.vy, f.darkX, f.heat, ...f.foes.flatMap((e) => [e.x, e.y, e.hp]), ...f.bolts.flatMap((b) => [b.x, b.y])].every(Number.isFinite);
 
 describe('the cards', () => {
@@ -62,7 +62,7 @@ describe('guns', () => {
   it.each(CARDS.filter((c) => c.slot === 'gun').map((c) => c.id))('%s kills by itself, with no help from the pilot', (id) => {
     const f = make({ [id]: 2 });
     Object.assign(f.ship, { landed: null, x: 700, y: 300 });
-    f.ship.aboard.push('theo');
+    f.ship.aboard.push('marlow');
     f.state = 'flying';
     for (let n = 0; n < 120 * 25 && !f.kills; n++) { f.ship.safe = 9; f.ship.pips = 5; f.darkTime = -99; step(f, { ...idle, thrust: f.ship.y > 320 }); f.events.length = 0; }
     expect(f.kills).toBeGreaterThan(0);

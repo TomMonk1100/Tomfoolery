@@ -1,7 +1,7 @@
 // The dash. The charge comes back on any landing, with any kill it makes, or after 5 s. A dash card adds to it.
 import { hurtFoe, sizeOf } from './foes';
 import { groundAt } from './ground';
-import { CEILING, DT } from './physics';
+import { ceiling, DT } from './physics';
 import { bolts, hole, lv, might } from './powers';
 import { FRAME } from './ship';
 import type { Flight, Foe, Input } from './types';
@@ -55,7 +55,7 @@ function dash(f: Flight, dt: number): void {
   ship.vx = ship.vy = 0;
   let x = Math.max(stats.halfWidth, Math.min(f.width - stats.halfWidth, ship.x + ship.flickerX * t));
   let floor = groundAt(f.ground, x) - stats.feet - 1;
-  const y = Math.max(CEILING, ship.y + ship.flickerY * t);
+  const y = Math.max(ceiling(f), ship.y + ship.flickerY * t);
   if (y - floor > 2 * Math.hypot(ship.flickerX, ship.flickerY) * t + 1) { x = ship.x; floor = groundAt(f.ground, x) - stats.feet - 1; }
   ship.x = x;
   ship.y = Math.min(y, floor);

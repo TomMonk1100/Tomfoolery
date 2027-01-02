@@ -7,7 +7,7 @@ import { blast, bolts, draw, hole, ignite, lv, might, nearest } from './powers';
 import type { Flight, Input } from './types';
 
 interface Skill { short: string; wait: number; use(f: Flight, level: number): void }
-const PER_KILL = 0.35;
+const PER_KILL = 0.12;
 const UP = [1, 1, 1.5, 2.1];
 /** The ship is caught, shots near it are gone, and nothing touches it for a moment. Every skill does this much. */
 function breathe(f: Flight, reach: number, safe = 0.7): void {
@@ -18,7 +18,7 @@ function breathe(f: Flight, reach: number, safe = 0.7): void {
   ship.safe = Math.max(ship.safe, safe);
 }
 export const SKILLS: Record<string, Skill> = {
-  burst: { short: 'Steam Burst', wait: 12, use: (f) => {
+  burst: { short: 'Steam Burst', wait: 14, use: (f) => {
     const { ship } = f;
     for (const foe of f.foes) {
       const dx = foe.x - ship.x, dy = foe.y - ship.y, d = Math.hypot(dx, dy) || 1;
@@ -32,10 +32,10 @@ export const SKILLS: Record<string, Skill> = {
     draw(f, 'ring', ship.x, ship.y, 160, 0, 0.45);
     breathe(f, 160);
   } },
-  sunrise: { short: 'Sunrise', wait: 15, use: (f, l) => { draw(f, 'sun', f.ship.x, f.ship.y, 430, 0, 0.7); blast(f, f.ship.x, f.ship.y, 430, 48 * UP[l] * might(f), true); breathe(f, 430); } },
-  blackout: { short: 'Blackout', wait: 13, use: (f, l) => { bolts(f, 8, 62 * UP[l] * might(f), 2); breathe(f, 150); } },
-  stop: { short: 'Stop the Clock', wait: 17, use: (f, l) => { f.frozen = 2 + l; breathe(f, 0); } },
-  horizon: { short: 'Event Horizon', wait: 16, use: (f, l) => {
+  sunrise: { short: 'Sunrise', wait: 24, use: (f, l) => { draw(f, 'sun', f.ship.x, f.ship.y, 290, 0, 0.7); blast(f, f.ship.x, f.ship.y, 290, 40 * UP[l] * might(f), true); breathe(f, 290); } },
+  blackout: { short: 'Blackout', wait: 20, use: (f, l) => { bolts(f, 8, 62 * UP[l] * might(f), 2); breathe(f, 150); } },
+  stop: { short: 'Stop the Clock', wait: 24, use: (f, l) => { f.frozen = 2 + l; breathe(f, 0); } },
+  horizon: { short: 'Event Horizon', wait: 24, use: (f, l) => {
     // Where the crowd is thickest, or just ahead.
     let at = { x: f.ship.x + Math.sign(f.ship.vx || 1) * 130, y: f.ship.y - 20 }, most = 0;
     for (const foe of f.foes) {
@@ -46,14 +46,14 @@ export const SKILLS: Record<string, Skill> = {
     hole(f, at.x, at.y, 270, 1.9, 130 * UP[l] * might(f));
     breathe(f, 120);
   } },
-  cavalry: { short: 'Everyone', wait: 15, use: (f, l) => { f.timers.cavalry = Math.min(12, 2 + f.gear.friends.length + f.ship.aboard.length); f.timers.cavalryHit = 34 * UP[l] * might(f); f.timers.cavalryNext = 0; breathe(f, 120); } },
+  cavalry: { short: 'Everyone', wait: 22, use: (f, l) => { f.timers.cavalry = Math.min(12, 2 + f.gear.friends.length + f.ship.aboard.length); f.timers.cavalryHit = 34 * UP[l] * might(f); f.timers.cavalryNext = 0; breathe(f, 120); } },
 };
 export const skillId = (f: Flight) => heldIn(f.cards, 'skill') ?? 'burst';
 export const skillName = (id: string) => CARD[id]?.name ?? SKILLS[id].short;
 /** Seconds the skill takes to come back. */
 export function waitOf(f: Flight): number {
   const id = skillId(f), level = lv(f, id);
-  return SKILLS[id].wait * (1 - 0.1 * Math.max(0, level - 1)) / ((1 + 0.2 * lv(f, 'capacitor')) * (f.gear.coPilot === 'pip' ? 1.15 : 1));
+  return SKILLS[id].wait * (1 - 0.1 * Math.max(0, level - 1)) / ((1 + 0.2 * lv(f, 'capacitor')) * (f.gear.coPilot === 'fig' ? 1.15 : 1));
 }
 
 /** One by one the people you saved fly in and ram a light through a Hush. */
@@ -88,5 +88,6 @@ export function system(f: Flight, input: Input, dt: number): void {
   const id = skillId(f);
   SKILLS[id].use(f, Math.max(1, lv(f, id)));
   f.skillWait = waitOf(f);
+  f.skillKills = f.kills; // what it kills itself does not hurry it
   f.events.push({ type: 'ability', id });
 }
