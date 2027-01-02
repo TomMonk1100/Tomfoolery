@@ -71,3 +71,5 @@ const svg = (d: string, cls: string) => s('svg', { class: cls, viewBox: '0 0 24 
 export const icon = (id: string, cls = 'll-icon') => svg(P[id] ?? P.dash, cls);
 export const familyIcon = (id: Family, cls = 'll-icon') => svg(FAMILY[id], cls);
 export const starIcon = (cls = 'll-star') => svg('M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z', cls);
+/** A bolt: what the market takes. */
+export const scrapIcon = () => svg('M12 2l8.7 5v10L12 22l-8.7-5V7zM12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8z', 'll-scrap');

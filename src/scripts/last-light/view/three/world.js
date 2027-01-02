@@ -1,7 +1,7 @@
 // The three places, built once for each flight from its own ground. Real depth does the parallax.
 import * as T from 'three';
 import { Build, seeded } from './kit.js';
-import { ACTS, INK, beamMaterial, inkMaterial, outlineMaterial, shared, SAFE } from './look.js';
+import { ACTS, INK, beamMaterial, inkMaterial, outlineMaterial, rockMaterial, shared, SAFE } from './look.js';
 import { groundAt } from '../../sim/ground';
 
 const TAU = Math.PI * 2, NEON = [INK.cyan, INK.magenta, INK.acid, INK.ember], WARM = '#FFC36B';
@@ -136,9 +136,9 @@ const CITIES = [
 
 // Quiet on purpose: few things, far back, mostly the colour of the air. The ship, the Hush and the ground come first.
 const LAYERS = [
-  { z: -34, fade: 0.78, gap: 25, k: 1.15, low: -15, high: [-9, 3] },
-  { z: -78, fade: 0.86, gap: 24, k: 2.1, low: -25, high: [-4, 14] },
-  { z: -150, fade: 0.91, gap: 34, k: 3.8, low: -40, high: [0, 30] },
+  { z: -34, fade: 0.66, gap: 25, k: 1.15, low: -15, high: [-9, 3] },
+  { z: -78, fade: 0.80, gap: 24, k: 2.1, low: -25, high: [-4, 14] },
+  { z: -150, fade: 0.90, gap: 34, k: 3.8, low: -40, high: [0, 30] },
 ];
 
 /** Streaks that fall, rise or drift, all in the one draw call. The video card does the moving. */
@@ -163,22 +163,27 @@ function weather(act, n) {
 function land(points, width, act, line) {
   const pal = ACTS[act], r = seeded(Math.round(width) + act), b = new Build(), lip = new Build(), Z = 1.5, BACK = -17;
   const pts = [{ x: -700, y: points[0].y }, { x: -320, y: points[0].y }, ...points, { x: width + 320, y: points[points.length - 1].y }, { x: width + 700, y: points[points.length - 1].y }].map((p) => [p.x / 10, -p.y / 10]);
-  const jag = (i, k, s) => k + Math.sin(i * 1.9 + k) * s + ((i * 7919) % 13) * 0.07 * s;
-  const top = [], rock = [], deep = [], dark = [], quad = (out, a, b2, c, d) => out.push(...a, ...b2, ...c, ...a, ...c, ...d); // a, b, c, d go round from the top left, clockwise seen from behind
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, ay] = pts[i], [bx, by] = pts[i + 1], j = i + 1, a1 = ay - jag(i, 1.7, 0.45), b1 = by - jag(j, 1.7, 0.45), a2 = ay - jag(i, 5.2, 0.9), b2 = by - jag(j, 5.2, 0.9);
-    quad(top, [ax, ay, Z], [bx, by, Z], [bx, by, BACK], [ax, ay, BACK]);
-    quad(rock, [ax, a1, Z + 0.5], [bx, b1, Z + 0.5], [bx, by, Z], [ax, ay, Z]);
-    quad(deep, [ax, a2, Z + 0.1], [bx, b2, Z + 0.1], [bx, b1, Z + 0.1], [ax, a1, Z + 0.1]);
-    quad(dark, [ax, -130, Z + 0.7], [bx, -130, Z + 0.7], [bx, b2, Z + 0.7], [ax, a2, Z + 0.7]);
-    const len = Math.hypot(bx - ax, by - ay);
-    lip.slab(len + 0.06, 0.16, 0.2, { at: [(ax + bx) / 2, (ay + by) / 2 - 0.02, Z + 0.05], turn: [0, 0, Math.atan2(by - ay, bx - ax)], color: pal.lip, glow: act === 2 ? 0.28 : 0.42 });
+  // The sim's ground is straight lines. The picture takes only the corners off them, so nothing you touch has moved.
+  const run = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [p, c, q] = [pts[i - 1], pts[i], pts[i + 1]], cut = (o) => { const d = Math.hypot(o[0] - c[0], o[1] - c[1]) || 1, k = Math.min(0.48, 1.5 / d); return [c[0] + (o[0] - c[0]) * k, c[1] + (o[1] - c[1]) * k]; }, a = cut(p), e = cut(q);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) { const m = (1 - t) ** 2, n = 2 * t * (1 - t); run.push([m * a[0] + n * c[0] + t * t * e[0], m * a[1] + n * c[1] + t * t * e[1]]); }
   }
-  const cut = new T.Color(pal.cut), shade = (k) => '#' + cut.clone().multiplyScalar(k).getHexString();
-  for (const [list, color] of [[top, pal.rock], [rock, pal.rock], [deep, pal.cut], [dark, shade(0.62)]]) { const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(list, 3)); g.computeVertexNormals(); b.add(g, { color }); g.dispose(); }
+  run.push(pts[pts.length - 1]);
+  const face = [], deep = [], ROWS = [0, 0.7, 2.5, 7, 16, 130], put = (x, y, z, d) => { face.push(x, y, z); deep.push(d); };
+  const cell = (A, B, C, D) => { for (const v of [A, B, C, A, C, D]) put(...v); };
+  const edge = [], tint = new T.Color(pal.lip), side = run.map((p, i) => { const a = run[Math.max(0, i - 1)], c = run[Math.min(run.length - 1, i + 1)], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; return [-(c[1] - a[1]) / d, (c[0] - a[0]) / d]; });
+  for (let i = 0; i < run.length - 1; i++) {
+    const [ax, ay] = run[i], [bx, by] = run[i + 1]; if (bx - ax < 1e-4) continue;
+    cell([ax, ay, Z, -1], [bx, by, Z, -1], [bx, by, BACK, -1], [ax, ay, BACK, -1]);
+    for (let k = 0; k < ROWS.length - 1; k++) { const t = ROWS[k], u = ROWS[k + 1]; cell([ax, ay - u, Z, u], [bx, by - u, Z, u], [bx, by - t, Z, t], [ax, ay - t, Z, t]); }
+    const o = 0.05, w = 0.13, [n1, m1] = side[i], [n2, m2] = side[i + 1]; edge.push(ax - n1 * w, ay - m1 * w, Z + 0.06, bx - n2 * w, by - m2 * w, Z + 0.06, bx + n2 * o, by + m2 * o, Z + 0.06, ax - n1 * w, ay - m1 * w, Z + 0.06, bx + n2 * o, by + m2 * o, Z + 0.06, ax + n1 * o, ay + m1 * o, Z + 0.06);
+  }
+  const cliff = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(face, 3)).setAttribute('deep', new T.Float32BufferAttribute(deep, 1));
+  { const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(edge, 3)); g.computeVertexNormals(); lip.add(g, { color: '#' + tint.getHexString(), glow: act === 2 ? 0.28 : 0.42 }); g.dispose(); }
   // Set into the cut face, so nothing floats: each thing has its own hollow, with a rim.
   const at = (x) => -groundAt(points, x * 10) / 10;
-  for (let x = -24; x < width / 10 + 24; x += 16 + r() * 18) {
+  for (let x = -24; x < width / 10 + 24; x += 30 + r() * 34) {
     const row = r() < 0.3 ? 1 : 0, y = at(x) - 3.4 - r() * 0.5 - row * (4 + r() * 5), z = Z + 0.16 + row * 0.6, k = Math.floor(r() * 4);
     if (act === 0) {
       if (k === 0) { b.coin(0.95, 0.3, { at: [x, y, z], color: '#0E0820', sides: 16 }).ring(0.95, 0.16, { at: [x, y, z + 0.15], color: INK.copper, sides: 18 }).coin(0.55, 0.34, { at: [x, y, z], color: INK.ember, glow: 0.3, sides: 12 }); for (let i = -1; i < 2; i++) b.slab(0.1, 1.2, 0.1, { at: [x + i * 0.32, y, z + 0.25], color: INK.iron }); }
@@ -194,7 +199,7 @@ function land(points, width, act, line) {
     else if (k === 2) for (let i = 0; i < 4; i++) b.slab(0.24, 1.9 - i * 0.3, 0.3, { at: [x + i * 0.6, y, z], turn: [0, 0, 0.2], color: INK.bone }); // ribs of something
     else b.ring(1, 0.14, { at: [x, y, z + 0.05], color: '#A8875A', sides: 18 }).slab(0.1, 0.8, 0.1, { at: [x, y + 0.3, z + 0.1], color: INK.bone }).slab(0.1, 0.6, 0.1, { at: [x + 0.25, y, z + 0.1], turn: [0, 0, 1.6], color: INK.bone });
   }
-  return { rock: b.done(false), lip: lip.done(false) };
+  return { cliff, rock: b.parts.length ? b.done(false) : null, lip: lip.done(false) };
 }
 
 /** Things that stand on the ground near the path, so the land has a human size. */
@@ -229,7 +234,7 @@ export function buildWorld(f, kit, q) {
   const put = (g, line = kit.line) => { mesh(g.body, kit.ink); if (g.line) mesh(g.line, line); };
   const pal = ACTS[act]; shared.haze.value.set(pal.haze); shared.shade.value.set(pal.shade); shared.rimA.value.set(pal.rimA); shared.rimB.value.set(pal.rimB);
 
-  const ground = land(f.ground, f.width, act); mesh(ground.rock.body, kit.soil); put(ground.lip);
+  const ground = land(f.ground, f.width, act); const stone = rockMaterial(pal.rock, pal.cut, [INK.ember, '#FF5BA5', '#FF9A1F'][act]); own.push(stone); mesh(ground.cliff, stone); if (ground.rock) mesh(ground.rock.body, kit.soil); put(ground.lip);
   const bits = litter(f.ground, f.pads, f.width, act, f.spec.seed % 997); if (bits) put(bits);
 
   const layers = q.bloom ? LAYERS : LAYERS.slice(0, 2), sky = base + 40;

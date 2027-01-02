@@ -36,11 +36,12 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
   }
   function paint(scene) {
     if (!out || out.scene !== scene) { const old = out; const dpr = renderer.getPixelRatio(); out = finish(renderer, scene, cam, Math.round(w * dpr), Math.round(h * dpr), { ...q, dots: w < 700 ? 0 : q.dots }); out.scene = scene; old?.dispose(); }
-    out.grade.uniforms.split.value = still() ? 0 : 0.0003 + split * 0.0032; renderer.info.reset(); out.composer.render();
+    out.grade.uniforms.split.value = still() ? 0 : split * 0.0005; renderer.info.reset(); out.composer.render();
   }
   function light(x, y, z, power) { shared.ember.value.set(x, y, z); shared.emberPower.value = power; }
   function heaven(act, hour = 0) {
-    const u = sky.material.uniforms, a = ACTS[act]; for (const k of ['top', 'mid', 'low', 'cloudA', 'cloudB', 'ringA', 'ringB']) u[k].value.set(a[k]);
+    const u = sky.material.uniforms, a = ACTS[act]; for (const k of ['cloudA', 'cloudB', 'ringA', 'ringB']) u[k].value.set(a[k]);
+    shared.airTop.value.set(a.top); shared.airMid.value.set(a.mid); shared.airLow.value.set(a.low); shared.lip.value.set(a.lip);
     const [x, y, r] = a.hole, tall = w < h; u.hole.value.set(tall ? 0.62 : x, tall ? 0.74 : y, tall ? r * 0.62 : r); u.aspect.value = w / h; u.lit.value = 0.16 + hour * 0.07; u.day.value = 0;
   }
   const clear = () => { show?.dispose(); show = null; };
@@ -48,7 +49,7 @@ export function createStage(canvas, { level = 'high', still = () => false } = {}
   /** Everything that belongs to one flight. */
   function flightShow(f) {
     const scene = new T.Scene(), world = buildWorld(f, kit, q), places = buildPlaces(f, kit), ship = createShip(kit), foes = createFoes(kit), bosses = createBosses(kit), dark = createDark();
-    const under = new GlPen(24000), over = new GlPen(36000, { depth: false }), top = new GlPen(3000, { depth: false }); under.z = -1.9; over.mesh.renderOrder = 10; top.mesh.renderOrder = 21;
+    const under = new GlPen(24000), over = new GlPen(36000, { depth: false }), top = new GlPen(3000, { depth: false }); under.z = -1.9; top.z = 1.57; over.mesh.renderOrder = 10; top.mesh.renderOrder = 21;
     scene.add(sky, world.group, places.group, under.mesh, ship.root, ...ship.ghosts, foes.group, bosses.group, over.mesh, dark.mesh, top.mesh);
     const bubble = new T.Mesh(new T.SphereGeometry(2.9, 24, 16), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { time: shared.time, color: { value: new T.Color(INK.cyan) } },
       vertexShader: SAFE + 'varying vec3 n, v, p; void main() { vec4 w = modelMatrix * vec4(position, 1.0); n = unit(mat3(modelMatrix) * normal); v = unit(cameraPosition - w.xyz); p = position; gl_Position = projectionMatrix * viewMatrix * w; }',

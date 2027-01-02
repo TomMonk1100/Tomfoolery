@@ -17,7 +17,7 @@ export const ACTS = [
 
 const hex = (c) => new T.Color(c);
 export const shared = { time: { value: 0 }, key: { value: new T.Vector3(-0.5, 0.72, 0.62).normalize() }, rimA: { value: hex(INK.cyan) }, rimB: { value: hex(INK.magenta) },
-  ember: { value: new T.Vector3() }, emberPower: { value: 0 }, boomAt: { value: new T.Vector3() }, boom: { value: hex('#000000') }, haze: { value: hex('#34105A') }, shade: { value: hex('#33176B') }, res: { value: new T.Vector2(1, 1) } };
+  ember: { value: new T.Vector3() }, emberPower: { value: 0 }, boomAt: { value: new T.Vector3() }, boom: { value: hex('#000000') }, haze: { value: hex('#34105A') }, shade: { value: hex('#33176B') }, airTop: { value: hex('#07030F') }, airMid: { value: hex('#2B0A45') }, airLow: { value: hex('#B3324F') }, lip: { value: hex('#27F5E6') }, res: { value: new T.Vector2(1, 1) } };
 
 /** Every shader starts with this. Real graphics cards turn `pow` of a tiny negative number, or `normalize` of nothing, into a broken
  *  number (NaN), and the bloom then smears one broken pixel over the whole picture as black. Software renderers hide it. So: `unit` for
@@ -27,6 +27,13 @@ export const SAFE = /* glsl */`
   vec3 unit(vec3 v) { return v / max(length(v), 1e-5); }
   float ease(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
   `;
+
+/** The colour of the air at a height on the screen. The sky and everything far away use this same line, so distance melts into sky. */
+const AIR = /* glsl */`uniform vec3 airTop, airMid, airLow;
+  vec3 airAt(float y) { return mix(airMid, airTop, ease(0.18, 0.95, y)) + airLow * ease(0.66, 0.02, y) * 0.42; }`;
+const NOISE = /* glsl */`
+  float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+  float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }`;
 
 const SWAY = /* glsl */`
   attribute float wag; uniform float time;
@@ -38,7 +45,8 @@ const SWAY = /* glsl */`
   #endif
   vec3 swayed(vec3 p) { p.y += sin(time * 26.0 + PHASE) * wag; return p; }`;
 
-/** Three hard tones. Shadows go to the act's own dark, never black. Two neon rims. `glow` > 0 is light, and blooms. */
+/** Three tones with a clean edge between them, a bounce of the air from below and one sharp highlight. Shadows go to the act's own dark,
+ *  never black. Two neon rims. `glow` > 0 is light, and blooms. `fade` is distance: 1 is all air. */
 export function inkMaterial(opts = {}) {
   return new T.ShaderMaterial({
     uniforms: { ...shared, fade: { value: opts.fade ?? 0 }, flash: { value: 0 }, lit: { value: opts.lit ?? 1 }, rims: { value: opts.rims ?? 0.7 }, bright: { value: opts.bright ?? 1 } }, side: opts.side ?? T.FrontSide,
@@ -52,25 +60,58 @@ export function inkMaterial(opts = {}) {
         vec4 w = m * vec4(swayed(position), 1.0); vW = w.xyz; vN = unit(mat3(m) * normal); vV = unit(cameraPosition - w.xyz);
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
-    fragmentShader: /* glsl */`${SAFE}
-      uniform vec3 key, rimA, rimB, ember, haze, shade, boomAt, boom; uniform float emberPower, fade, lit, rims, bright; varying vec4 vPaint; varying vec3 vN, vW, vV; varying float vFlash;
+    fragmentShader: /* glsl */`${SAFE}${AIR}
+      uniform vec3 key, rimA, rimB, ember, haze, shade, boomAt, boom; uniform vec2 res; uniform float emberPower, fade, lit, rims, bright; varying vec4 vPaint; varying vec3 vN, vW, vV; varying float vFlash;
       void main() {
         vec3 n = unit(vN), base = vPaint.rgb * bright; float l = dot(n, key);
-        float tone = l > 0.62 ? 1.35 : l > 0.12 ? 0.74 : 0.27;
+        float tone = 0.27 + 0.45 * ease(0.07, 0.17, l) + 0.50 * ease(0.55, 0.65, l) + 0.10 * l;
         vec3 c = base * tone * mix(shade * 4.2, vec3(1.0, 0.95, 0.88), ease(0.3, 0.8, tone)) + base * shade * 0.9;
-        // The ship's own flame, and whatever just went off, light what they are near in hard steps.
-        vec3 d = ember - vW; float near = emberPower * (rims > 0.0 ? 1.0 : ease(0.2, 0.5, n.y)) * max(0.0, dot(n, unit(d)) + 0.35) / (1.0 + dot(d, d) * 0.05);
-        c += (base + 0.06) * vec3(1.0, 0.55, 0.16) * (near > 0.42 ? 1.1 : near > 0.14 ? 0.45 : 0.0);
+        c += (base * 0.8 + 0.02) * (airLow * 0.6 + airMid) * ease(0.15, -0.9, n.y) * 0.8; // what the horizon throws up from below
+        // The ship's own flame, and whatever just went off, light what they are near.
+        vec3 d = ember - vW; float near = emberPower * max(0.0, dot(n, unit(d)) + 0.35) / (1.0 + dot(d, d) * 0.05);
+        c += (base + 0.06) * vec3(1.0, 0.55, 0.16) * (ease(0.10, 0.5, near) * 0.5 + ease(0.36, 0.5, near) * 0.6);
         d = boomAt - vW; near = max(0.0, dot(n, unit(d)) + 0.5) / (1.0 + dot(d, d) * 0.012);
-        c += (base + 0.05) * boom * (near > 0.5 ? 1.0 : near > 0.2 ? 0.45 : 0.0);
-        float rim = 1.0 - max(0.0, dot(n, vV)), edge = step(0.66, rim) * step(abs(n.y), 0.86); // floors and roofs never catch a rim
+        c += (base + 0.05) * boom * ease(0.05, 0.6, near);
+        float shine = pow(max(0.0, dot(n, unit(key + vV))), 42.0); c += mix(base, vec3(1.0, 0.96, 0.9), 0.45) * ease(0.35, 0.6, shine) * 0.55 * rims;
+        float rim = 1.0 - max(0.0, dot(n, vV)), edge = ease(0.60, 0.72, rim) * step(abs(n.y), 0.86); // floors and roofs never catch a rim
         c += edge * (n.x < 0.0 ? rimA : rimB) * rims * (1.0 - fade);
-        c = mix(c, haze, fade);
-        c = mix(c, vPaint.rgb * mix(0.35, 1.0 + vPaint.a * 2.2, lit), step(0.01, vPaint.a) * (1.0 - fade * 0.9));
-        c = mix(c, vec3(2.2, 2.0, 1.7), vFlash);
+        vec3 air = airAt(gl_FragCoord.y / max(res.y, 1.0)) * 0.92 + haze * 0.16; c = mix(c, air, fade);
+        c = mix(c, vPaint.rgb * mix(0.35, 1.0 + vPaint.a * 2.2, lit), step(0.01, vPaint.a) * (1.0 - fade * 0.82));
+        c = mix(c * (1.0 + vFlash * 2.5), vec3(2.2, 2.0, 1.7), vFlash * vFlash);
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
+}
+
+/** The land's cut face. `deep` is how far under the surface a corner is; the surface itself, going back, has -1.
+ *  The edge's own light soaks into the rock, and so does the ship's. */
+export function rockMaterial(rock, cut, vein) {
+  return new T.ShaderMaterial({ uniforms: { ...shared, rock: { value: hex(rock) }, cut: { value: hex(cut) }, vein: { value: hex(vein) } },
+    vertexShader: 'attribute float deep; varying float vD; varying vec3 vW; void main() { vD = deep; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */`${SAFE}${AIR}${NOISE}
+      uniform vec3 rock, cut, vein, lip, ember, boomAt, boom, shade; uniform vec2 res; uniform float time, emberPower; varying float vD; varying vec3 vW;
+      // Rock is broken slabs: each cell leans its own way, so the light picks it out or misses it.
+      vec3 slab(vec2 p) { vec2 i = floor(p), f = fract(p), id = vec2(0.0); float a = 9.0, b = 9.0;
+        for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(float(x), float(y)), o = g + 0.5 + (vec2(h(i + g + 300.0), h(i + g + 517.0)) - 0.5) * 0.9 - f; float d = dot(o, o); if (d < a) { b = a; a = d; id = i + g; } else if (d < b) b = d; }
+        return vec3(h(id + 411.0), h(id + 633.0), sqrt(b) - sqrt(a)); }
+      void main() {
+        vec3 air = airAt(gl_FragCoord.y / max(res.y, 1.0)); vec3 d = ember - vW; float fire = emberPower / (1.0 + dot(d, d) * 0.022), bang; d = boomAt - vW; bang = 1.0 / (1.0 + dot(d, d) * 0.012); vec3 c;
+        if (vD < -0.5) { // the ground you would walk on, going back into the haze
+          float back = ease(1.5, -17.0, vW.z); c = mix(rock * 1.15 + lip * 0.16, air * 0.8 + rock * 0.45, back); c *= 0.9 + 0.2 * step(0.55, n(vec2(vW.x * 0.35, vW.z * 0.9)));
+          c += (rock + 0.05) * vec3(1.0, 0.55, 0.16) * fire * 2.6 + (rock + 0.04) * boom * bang * 1.6;
+        } else {
+          vec2 p = vec2(vW.x * 0.21, vW.y * 0.33) + (n(vW.xy * 0.4 + 90.0) - 0.5) * 0.35; vec3 s = slab(p + 500.0), t = slab(p * 2.7 + 900.0);
+          float lean = (s.x * 0.72 + t.x * 0.28), down = ease(0.0, 15.0, vD), px = max(fwidth(vD), 0.002);
+          vec3 body = mix(rock, cut, ease(0.2, 6.0, vD)); body = mix(body, mix(cut, airTop, 0.6) * 0.55, down);
+          c = body * (0.52 + 0.34 * ease(0.34, 0.40, lean) + 0.42 * ease(0.62, 0.68, lean)) + shade * 0.10 * s.y * (1.0 - down);
+          c *= 1.0 - 0.5 * ease(0.07, 0.0, s.z) - 0.16 * ease(0.06, 0.0, t.z) * (1.0 - down);
+          float band = vW.y * 0.62 + n(vec2(vW.x * 0.09, 40.0)) * 3.0 + n(vec2(vW.x * 0.5, 70.0)) * 0.35; c *= 0.90 + 0.14 * step(0.5, fract(band * 0.5)) ; // beds of older ground
+          c += vein * ease(0.05, 0.0, s.z) * step(0.80, s.y) * (0.35 + 0.25 * sin(time * 0.8 + s.x * 40.0)) * ease(12.0, 2.0, vD) * 0.5; // something still warm in the cracks
+          float soak = exp(-vD * 0.85) * 0.34 + exp(-vD * 3.2) * 0.5; c += lip * soak * (0.55 + 0.6 * lean);
+          c += (body * 1.6 + 0.045) * vec3(1.0, 0.52, 0.15) * fire * (0.7 + 1.1 * lean) * 1.5 + (body + 0.04) * boom * bang * (0.5 + lean);
+        }
+        gl_FragColor = vec4(c, 1.0);
+      }` });
 }
 
 /** The ink line: the same shape pushed out a constant number of pixels, drawn inside out. */
@@ -90,34 +131,36 @@ export function outlineMaterial(pixels = 2, color = INK.void, hot = 1) {
 
 /** What is left of the sky: a dying star falling into the hole, and clouds cut from flat colour. */
 export function skyMaterial() {
-  const u = { time: shared.time, aspect: { value: 1.6 }, hole: { value: new T.Vector3(0.69, 0.66, 0.15) }, lit: { value: 0.3 }, drift: { value: new T.Vector2() }, day: { value: 0 } };
-  for (const k of ['top', 'mid', 'low', 'cloudA', 'cloudB', 'ringA', 'ringB']) u[k] = { value: hex('#000') };
+  const u = { time: shared.time, aspect: { value: 1.6 }, hole: { value: new T.Vector3(0.69, 0.66, 0.15) }, lit: { value: 0.3 }, drift: { value: new T.Vector2() }, day: { value: 0 }, airTop: shared.airTop, airMid: shared.airMid, airLow: shared.airLow };
+  for (const k of ['cloudA', 'cloudB', 'ringA', 'ringB']) u[k] = { value: hex('#000') };
   return new T.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: u,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-    fragmentShader: /* glsl */`${SAFE}
-      varying vec2 vUv; uniform float time, aspect, lit, day; uniform vec3 hole, top, mid, low, cloudA, cloudB, ringA, ringB; uniform vec2 drift;
-      float h(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }
-      float fbm(vec2 p) { return n(p) * 0.55 + n(p * 2.1 + 7.0) * 0.28 + n(p * 4.3 + 3.0) * 0.17; }
+    fragmentShader: /* glsl */`${SAFE}${AIR}${NOISE}
+      varying vec2 vUv; uniform float time, aspect, lit, day; uniform vec3 hole, cloudA, cloudB, ringA, ringB; uniform vec2 drift;
+      float fbm(vec2 p) { return n(p) * 0.52 + n(p * 2.1 + 7.0) * 0.26 + n(p * 4.3 + 3.0) * 0.14 + n(p * 9.1 + 13.0) * 0.08; }
+      float cloud(vec2 s) { return fbm(vec2(s.x * 1.3 + time * 0.005, s.y * 3.3) + n(s * 1.8 + 20.0) * 0.9 + 11.0); }
       void main() {
-        vec2 p = vec2(vUv.x * aspect, vUv.y), s = p + drift, q = p - vec2(hole.x * aspect, hole.y) + drift * 0.25; float r = length(q) / hole.z, a = atan(q.y, q.x);
-        vec3 c = mix(mid, top, ease(0.25, 0.95, vUv.y)) + low * ease(0.62, 0.10, vUv.y) * 0.4;
-        // Flat-cut clouds in three tones, like painted cels, each with a lit edge.
-        float f = fbm(vec2(s.x * 1.5 + time * 0.006, s.y * 4.0) + fbm(s * 2.0 + 20.0) * 0.8 + 11.0);
-        float high = ease(1.0, 0.3, vUv.y);
-        c = mix(c, cloudA, step(0.52, f) * 0.3); c = mix(c, cloudB, step(0.62, f) * 0.2 * high); c += cloudB * (step(0.515, f) - step(0.525, f)) * 0.22 * high;
+        vec2 p = vec2(vUv.x * aspect, vUv.y), s = p + drift, q = p - vec2(hole.x * aspect, hole.y) + drift * 0.25; q = mat2(0.987, -0.16, 0.16, 0.987) * q; vec2 u = q / hole.z; float r = length(u);
+        vec3 c = airAt(vUv.y); c += ringB * exp(-r * 0.62) * 0.20; // the hole is the only lamp up here
+        // Painted cloud: one big soft shape, lit on the side that faces the fire.
+        float f = cloud(s), g = cloud(s - unit(q + 1e-4) * 0.045), body = ease(0.44, 0.64, f), side = ease(-0.02, 0.10, f - g), low = ease(1.0, 0.25, vUv.y);
+        c = mix(c, mix(airTop, cloudA, 0.55 + 0.25 * low), body * 0.50); c += (cloudB * (0.35 + 0.65 * low) + ringA * exp(-r * 0.7) * 0.5) * side * ease(0.40, 0.56, f) * 0.26;
         // Stars. Only \`lit\` of them are still burning.
-        vec2 g = s * 42.0 + 90.0, id = floor(g); float k = h(id); vec2 o = fract(g) - 0.5 - (vec2(h(id + 3.0), h(id + 5.0)) - 0.5) * 0.7;
-        float star = step(0.90, k) * step(h(id + 9.0), lit), arm = max(0.0, 1.0 - min(abs(o.x) * 30.0 + abs(o.y) * 5.0, abs(o.y) * 30.0 + abs(o.x) * 5.0));
-        c += star * vec3(1.0, 0.9, 0.75) * (arm * 1.5 + ease(0.1, 0.0, length(o))) * (0.7 + 0.3 * sin(time * 2.0 + k * 90.0)) * ease(0.3, 0.5, vUv.y) * step(1.9, r);
-        // The hole: a lensed ring, and a disc seen edge on.
-        float ring = ease(0.14, 0.0, abs(r - 1.07)), streak = 0.55 + 0.45 * step(0.45, n(vec2(a * 3.0 - time * 0.25, r * 9.0) + 40.0));
-        vec2 e = vec2(q.x, (q.y + q.x * 0.16) * 6.2) / hole.z; float er = length(e), disc = ease(1.15, 1.35, er) * ease(3.6, 1.5, er);
-        float band = step(0.38, n(vec2(er * 7.0, atan(e.y, e.x) * 1.5 + time * 0.35) + 60.0));
-        c *= ease(0.96, 1.5, r) * 0.9 + 0.1; if (r < 1.0) c = top * 0.3;
-        c += ringA * ring * 0.7 * streak + ringB * ease(2.3, 1.0, r) * step(1.0, r) * 0.22;
-        if (q.y + q.x * 0.16 < 0.012 || r > 1.0) c = mix(c, mix(ringB, ringA, ease(2.9, 1.3, er)) * (0.6 + band * 0.75), disc * 0.5);
+        float gone = (1.0 - body * 0.8) * ease(0.34, 0.6, vUv.y) * step(1.25, r);
+        vec2 k2 = s * 42.0 + 90.0, id = floor(k2); float k = h(id); vec2 o = fract(k2) - 0.5 - (vec2(h(id + 3.0), h(id + 5.0)) - 0.5) * 0.7;
+        float star = step(0.92, k) * step(h(id + 9.0), lit), arm = max(0.0, 1.0 - min(abs(o.x) * 34.0 + abs(o.y) * 5.0, abs(o.y) * 34.0 + abs(o.x) * 5.0));
+        c += star * vec3(1.0, 0.92, 0.8) * (arm * 1.3 + ease(0.12, 0.0, length(o))) * (0.7 + 0.3 * sin(time * 2.0 + k * 90.0)) * gone;
+        k2 = s * 120.0 + 300.0; id = floor(k2); k = h(id); o = fract(k2) - 0.5; c += step(0.965, k) * ease(0.16, 0.0, length(o)) * mix(vec3(0.6, 0.7, 1.0), vec3(1.0, 0.8, 0.6), h(id + 2.0)) * (0.2 + lit * 0.5) * gone;
+        // The hole. Its disc seen almost edge on, and the far side of that disc bent over the top of it.
+        float hot = 0.62 + 0.55 * ease(1.6, -1.8, u.x), a = atan(u.y, u.x);
+        float halo = ease(1.0, 1.06, r) * pow(max(0.0, 1.0 - clamp((r - 1.04) / 0.62, 0.0, 1.0)), 2.2), grain = 0.72 + 0.4 * n(vec2(r * 30.0 + 40.0, a * 1.3 + 9.0));
+        c *= ease(0.96, 2.0, r) * 0.75 + 0.25; c = mix(c, airTop * 0.12, ease(1.035, 1.0, r));
+        c += mix(ringB, ringA, halo) * halo * grain * hot * 0.85 + mix(ringA, vec3(1.0, 0.93, 0.8), 0.6) * ease(0.035, 0.0, abs(r - 1.045)) * hot * 1.1;
+        vec2 e = vec2(u.x, u.y * 7.0); float er = length(e), turn = atan(e.y, e.x), disc = ease(1.12, 1.5, er) * pow(max(0.0, 1.0 - clamp((er - 1.3) / 2.5, 0.0, 1.0)), 1.5);
+        float lane = 0.50 + 0.38 * n(vec2(er * 11.0, turn * 1.1 + time * 0.22 + 60.0)) + 0.30 * n(vec2(er * 34.0 + 9.0, turn * 0.8 + time * 0.3 + 80.0));
+        float seen = max(step(1.0, r), ease(0.01, -0.02, u.y)); vec3 fire = mix(ringB, mix(ringA, vec3(1.0, 0.92, 0.78), ease(1.9, 1.15, er) * 0.6), ease(3.4, 1.4, er));
+        c = mix(c, fire * lane * hot * 1.15, clamp(disc * 1.15, 0.0, 1.0) * seen * 0.88);
         c = mix(c, mix(vec3(1.0, 0.72, 0.40), vec3(0.45, 0.72, 1.0), ease(0.1, 0.9, vUv.y)) * 1.15, day);
         gl_FragColor = vec4(c, 1.0);
       }`,
@@ -152,7 +195,7 @@ export function finish(renderer, scene, camera, w, h, q) {
       float ok(float v) { return (floatBitsToUint(v) & 0x7f800000u) == 0x7f800000u ? 0.0 : clamp(v, 0.0, 40.0); }
       void main() { vec3 c = texelFetch(tDiffuse, ivec2(gl_FragCoord.xy), 0).rgb; gl_FragColor = vec4(ok(c.r), ok(c.g), ok(c.b), 1.0); }` })) : null;
   if (clean) composer.addPass(clean);
-  const bloom = q.bloom ? new UnrealBloomPass(new T.Vector2(w / q.bloom, h / q.bloom), 0.5, 0.5, 1.0) : null;
+  const bloom = q.bloom ? new UnrealBloomPass(new T.Vector2(w / q.bloom, h / q.bloom), 0.42, 0.72, 0.95) : null;
   if (bloom) composer.addPass(bloom);
   const grade = new ShaderPass(new T.ShaderMaterial({
     uniforms: { tDiffuse: { value: null }, time: shared.time, res: { value: new T.Vector2(w, h) }, split: { value: 0.0011 }, invert: { value: 0 }, dots: { value: q.dots }, still: { value: 0 } },
@@ -161,11 +204,12 @@ export function finish(renderer, scene, camera, w, h, q) {
       float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
       void main() {
         vec2 d = vUv - 0.5; float e = dot(d, d) * 2.2; vec3 c = vec3(texture2D(tDiffuse, vUv + d * split * e * 6.0).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv - d * split * e * 6.0).b);
-        c = 1.0 - exp(-c * 1.5); c = pow(max(c, 0.0), vec3(1.38)) * 1.12; c = mix(vec3(lum(c)), c, 1.2 - still * 0.9); // film curve, deep blacks, then push the colour back in
+        c = 1.0 - exp(-c * 1.5); c = pow(max(c, 0.0), vec3(1.38)) * 1.12; c = mix(vec3(lum(c)), c, 1.14 - still * 0.84); // film curve, deep blacks, then push the colour back in
         vec2 g = mat2(0.7071, -0.7071, 0.7071, 0.7071) * vUv * res / (res.y / 130.0); float dotty = length(fract(g) - 0.5), dark = 1.0 - ease(0.02, 0.20, lum(c));
         c += vec3(0.10, 0.03, 0.19) * step(dotty, 0.26 * dark) * 0.1 * dots;          // halftone, only in the shadows
-        c *= 1.0 - e * 0.5; c = mix(c, vec3(1.0) - c, invert);
-        gl_FragColor = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)), 1.0); }`,
+        c *= 1.0 - e * 0.34; c = mix(c, vec3(1.0) - c, invert);
+        c = pow(max(c, 0.0), vec3(1.0 / 2.2)); c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 190.0; gl_FragColor = vec4(c, 1.0); } // a grain too fine to see, so dark gradients never show bands
+      `,
   }));
   composer.addPass(grade);
   return { composer, grade, bloom, dispose() { target.dispose(); bloom?.dispose(); clean?.material.dispose(); clean?.dispose(); grade.material.dispose(); composer.dispose(); } };

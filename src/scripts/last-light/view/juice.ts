@@ -176,6 +176,7 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
   function under(p: CanvasRenderingContext2D, x: number, y: number, time: number) {
     if (heat <= 0) return;
     const beat = 1 + 0.08 * Math.sin(time * 14);
+    if ('soft' in p) { (p as unknown as { soft(x: number, y: number, r: number, c: string, a: number, hot: number): void }).soft(x, y, 64 * beat, C.ember, 0.55 * heat, 1); return; } // the 3D pen has real light
     p.fillStyle = C.ember;
     for (let i = 3; i >= 1; i--) {
       p.globalAlpha = 0.11 * heat;
