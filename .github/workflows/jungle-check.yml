@@ -1,0 +1,45 @@
+name: Jungle Bounce release check
+on:
+  push:
+    branches: [codex/check-jungle-243cacd]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run verify
+      - name: Check game on desktop and phone
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" playwright-core@1.58.0 --ignore-scripts
+          python3 -m http.server 4981 --bind 127.0.0.1 --directory dist &
+          node <<'NODE'
+          const { chromium } = require(process.env.RUNNER_TEMP + '/ui/node_modules/playwright-core');
+          (async () => {
+            const browser = await chromium.launch({channel:'chrome'});
+            try {
+              for (const [width,height] of [[1280,720],[390,844],[844,390]]) {
+                const page = await browser.newPage({viewport:{width,height},hasTouch:width<900});
+                page.on('pageerror',error=>{console.error(error);process.exitCode=1});
+                await page.goto('http://127.0.0.1:4981/peggle/');
+                await page.getByText('Play now with Kiko',{exact:true}).click();
+                const board = page.locator('[data-pg-canvas]');
+                await board.waitFor({state:'visible'});
+                const box = await board.boundingBox();
+                console.log(width, box);
+                if(box.width<320 || box.y<0 || box.y+box.height>height+1) throw Error('Board outside viewport');
+                await page.keyboard.press('Space');
+                await page.getByText(/Last shot/).waitFor({timeout:35000});
+                await page.close();
+              }
+            } finally { await browser.close() }
+          })().catch(e=>{console.error(e);process.exitCode=1})
+          NODE
