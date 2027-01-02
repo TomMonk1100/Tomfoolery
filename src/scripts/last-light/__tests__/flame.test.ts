@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abilityOf } from '../sim/abilities';
+import { SKILLS, skillOf } from '../sim/skills';
 import { botInput } from '../sim/bot';
 import { STARTER, computeStats } from '../sim/build';
 import { hurtShip } from '../sim/damage';
@@ -53,39 +53,32 @@ describe('the flame', () => {
     expect(inFlame(f, ...at(f, 30))).toBe(false);
   });
 
-  it('thaws a crate in 1 s, keeps its progress, and pays 10 to 20', () => {
-    const f = make(spec(4, 'salvage'));
-    const t = f.things[0];
-    put(f, t.x - nozzles(f)[0], t.y - 30 - nozzles(f)[1]);
-    hold(f, secs(0.5), burn);
+  it('opens a crate when the ship has been close for half a second, with the engine off', () => {
+    const f = make(spec(4, 'salvage')), t = f.things[0];
+    put(f, t.x - 50, t.y - 50);
+    hold(f, secs(0.25), idle);
     expect(t.heat).toBeCloseTo(0.5, 2);
+    put(f, t.x - 200, t.y - 50);
     hold(f, secs(1), idle);
-    expect(t.heat).toBeCloseTo(0.5, 2);
-    hold(f, secs(0.5) - 1, burn);
-    expect(t.done).toBe(false);
-    hold(f, 1, burn);
+    expect(t.heat).toBeCloseTo(0.5, 2); // kept, not lost
+    put(f, t.x + 40, t.y - 60);
+    hold(f, secs(0.25) + 1, idle);
     expect(t.done).toBe(true);
     expect(f.events).toContainEqual({ type: 'thaw', thing: t.id });
-    expect(f.scrap).toBe(Math.round(t.pays! * f.stats.scrapX));
+    expect(f.events).toContainEqual({ type: 'scrap', amount: Math.round(t.pays! * f.stats.scrapX), x: t.x, y: t.y });
     expect(t.pays).toBeGreaterThanOrEqual(10);
     expect(t.pays).toBeLessThanOrEqual(20);
-    hold(f, secs(2), burn);
-    expect(f.events.filter((e) => e.type === 'thaw')).toHaveLength(1);
   });
 
-  it('lights a lantern in 1.2 s, and opens the Gate after three', () => {
+  it('lights a lantern in one pass through its ring, and opens the Gate after three', () => {
     const f = make(spec(2, 'beacon'));
     expect([f.gateOpen, f.need]).toEqual([false, 'Light the lanterns: 0 of 3']);
     f.things.forEach((t, i) => {
-      put(f, t.x - nozzles(f)[0], t.y - 30 - nozzles(f)[1]);
-      f.ship.fuel = f.stats.maxFuel;
-      hold(f, secs(1.2) - 1, burn);
-      expect(t.done).toBe(false);
-      hold(f, 1, burn);
+      // Straight through at 110 u/s, well above it, never stopping.
+      for (let x = -130; x <= 130; x += 110 * DT) { put(f, t.x + x, t.y - 45); step(f, idle); }
       expect(t.done).toBe(true);
       expect(f.need).toBe(i < 2 ? `Light the lanterns: ${i + 1} of 3` : '');
     });
-    hold(f, 10, burn);
     expect(f.gateOpen).toBe(true);
     expect(f.events.filter((e) => e.type === 'gate-open')).toHaveLength(1);
   });
@@ -205,59 +198,96 @@ describe('Flicker', () => {
   });
 });
 
-describe('active parts', () => {
+describe('skills', () => {
+  const use: Input = { ...idle, skill: true };
   const withPart = (part: string, hot = false) => {
     // Beside the boiler for the hot effect, on top of the cot for the plain one.
     const parts = STARTER.parts.filter((p) => !(hot && p.part === 'cot'));
-    const build = { parts: [...parts, { part, col: 3, row: hot ? 1 : 2 }] };
-    const f = make(spec(7), build);
-    expect(abilityOf(f)).toEqual({ id: part, hot });
+    const f = make(spec(7), { parts: [...parts, { part, col: 3, row: hot ? 1 : 2 }] });
+    f.foes.length = 0;
+    f.sent = Infinity;
     return f;
   };
+  const target = (f: Flight, dx: number) => { const e = { id: 900 + f.foes.length, kind: 'target', x: f.ship.x + dx, y: f.ship.y, vx: 0, vy: 0, hp: 30, max: 30, t: 0, mode: 'idle' }; f.foes.push(e); return e; };
 
-  it('is Flicker without one, or with a broken one', () => {
+  it('is Steam Burst without a part, or with a broken one', () => {
     const f = withPart('hourglass');
+    expect(skillOf(f)).toEqual({ id: 'hourglass', hot: false });
     f.build.parts.at(-1)!.broken = true;
     f.stats = computeStats(f.build);
-    expect(abilityOf(f)).toEqual({ id: 'flicker', hot: false });
+    expect(skillOf(f)).toEqual({ id: 'burst', hot: false });
   });
 
-  it('flickers twice as far with the coil', () => {
-    const f = withPart('coil');
-    put(f, 500, 380);
-    const y = f.ship.y;
-    step(f, press);
-    while (f.ship.flicker > 0) step(f, idle);
-    expect(y - f.ship.y).toBeCloseTo(200, 0);
+  it('bursts what is near, clears shots, catches a fall, and leaves the dash alone', () => {
+    const f = make(spec(7));
+    f.foes.length = 0;
+    f.sent = Infinity;
+    put(f);
+    f.ship.vy = 90;
+    const near = target(f, 80), far = target(f, 240);
+    f.shots.push({ x: f.ship.x + 60, y: f.ship.y, vx: 0, vy: 0, mine: false, life: 3 });
+    step(f, use);
+    expect([near.mode, far.mode, f.shots.length]).toEqual(['dead', 'idle', 0]);
+    expect(f.ship.vy).toBeLessThan(-50);
+    expect(f.ship.charge).toBe(1);
+    expect(f.events).toContainEqual({ type: 'ability', id: 'burst' });
+  });
+
+  it('comes back with time, and sooner with kills', () => {
+    const f = make(spec(7));
+    f.foes.length = 0;
+    f.sent = Infinity;
+    put(f);
+    step(f, use);
+    expect(f.skillWait).toBeCloseTo(SKILLS.burst.wait);
+    step(f, idle);
+    f.kills += 4;
+    step(f, idle);
+    expect(f.skillWait).toBeCloseTo(SKILLS.burst.wait - 2, 1);
+    step(f, use);
+    expect(f.events.filter((e) => e.type === 'ability')).toHaveLength(1);
   });
 
   it('slows time for 3 s, or 5 hot', () => {
     for (const hot of [false, true]) {
       const f = withPart('hourglass', hot);
       put(f);
-      step(f, press);
-      expect(f.slow).toBeCloseTo(hot ? 5 : 3);
+      step(f, use);
+      expect(f.slow).toBeCloseTo(hot ? 5 : 3, 1);
     }
+  });
+
+  it('shells, overdrives and fires rockets', () => {
+    const shell = withPart('shell'), red = withPart('overload'), crate = withPart('firework');
+    for (const f of [shell, red, crate]) { put(f); step(f, use); }
+    expect(shell.ship.safe).toBeGreaterThan(2.9);
+    expect(red.boil).toBeGreaterThan(5);
+    expect(crate.power!.bolts.filter((b) => b.kind === 'rocket')).toHaveLength(8);
   });
 
   it('hooks the nearest pad and sets the ship down on it', () => {
     const f = withPart('hook'), pad = f.pads[1];
     put(f, pad.x - 150, pad.y - 120);
-    step(f, press);
+    step(f, use);
     for (let i = 0; i < secs(8) && f.ship.landed === null && !f.rewind; i++) step(f, idle);
     expect([f.ship.landed, f.why]).toEqual([1, '']);
-    expect(withPart('hook', true).ship.charge).toBe(1);
-    const hot = withPart('hook', true);
-    step(hot, idle);
-    expect(hot.ship.charge).toBe(2);
   });
 
   it('steps through the door to 120 u above the next pad, at rest', () => {
     const f = withPart('door'), pad = f.pads[1];
     put(f, f.pads[0].x + 100, 200);
     f.ship.vx = 50;
-    step(f, press);
+    step(f, use);
     expect([f.ship.x, f.ship.y, f.ship.vx, f.ship.vy]).toEqual([pad.x, pad.y - 120 - f.stats.feet, 0, 0]);
+  });
+
+  it('dashes twice as far with the Long Dash', () => {
+    const f = withPart('coil');
+    put(f, 500, 380);
+    const y = f.ship.y;
+    step(f, press);
+    while (f.ship.flicker > 0) step(f, idle);
+    expect(y - f.ship.y).toBeCloseTo(200, 0);
   });
 });
 
@@ -280,10 +310,12 @@ describe('the Dark', () => {
     expect(f.par).toBe(13 * (f.pads.length - 1) + 5 * (f.pads.length - 2));
   });
 
-  it('waits 20 s, or not at all at a beacon', () => {
+  it('waits 20 s, or 10 at a beacon', () => {
     const a = make(), b = make(spec(1, 'beacon'));
     hold(a, secs(19.9), idle);
-    step(b, idle);
+    hold(b, secs(9.9), idle);
+    expect(b.darkX).toBe(0);
+    hold(b, secs(0.2), idle);
     expect(a.darkX).toBe(0);
     expect(b.darkX).toBeGreaterThan(0);
   });

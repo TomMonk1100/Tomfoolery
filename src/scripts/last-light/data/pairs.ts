@@ -4,7 +4,7 @@ import type { Build } from '../sim/types';
 export interface Pair { id: string; name: string; parts: [string, string]; extra: string }
 
 export const PAIRS: readonly Pair[] = [
-  { id: 'texmex', name: 'Tex-Mex Afterburner', parts: ['jalapeno', 'diner'], extra: 'Each pickup gives 3 s of double flame damage' },
+  { id: 'texmex', name: 'Tex-Mex Afterburner', parts: ['jalapeno', 'diner'], extra: 'Each pickup doubles your guns for 5 s' },
   { id: 'carb', name: 'Carb Overload', parts: ['noodle', 'twin'], extra: 'Noodles pile up twice as fast' },
   { id: 'breakfast', name: 'Breakfast Rush', parts: ['bell', 'diner'], extra: 'Camp landings ring twice' },
   { id: 'nest', name: 'Royal Nest', parts: ['goose', 'magnet'], extra: 'Each egg is worth 4 more' },

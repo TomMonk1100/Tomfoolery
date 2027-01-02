@@ -32,7 +32,7 @@ const EVENTS: Record<SimEvent['type'], SimEvent[]> = {
   'foe-dead': [{ type: 'foe-dead', foe: 1, kind: 'gnat', chain: 99, dash: true, ...at }],
   gun: ['pepper', 'rivet', 'rocket'].map((id) => ({ type: 'gun' as const, id, angle: 0, ...at })),
   spark: [{ type: 'spark', ...at }], 'near-miss': [{ type: 'near-miss', ...at }], boil: [{ type: 'boil', on: true }, { type: 'boil', on: false }],
-  pack: [{ type: 'pack', ...at }], hurt: [{ type: 'hurt', ...at }], bite: [{ type: 'bite', ...at }], 'foe-fire': [{ type: 'foe-fire', foe: 1 }],
+  pack: [{ type: 'pack', ...at }], hurt: [{ type: 'hurt', ...at }], bump: [{ type: 'bump', ...at }], bite: [{ type: 'bite', ...at }], 'foe-fire': [{ type: 'foe-fire', foe: 1 }],
   ability: [{ type: 'ability', id: 'flicker' }], 'pip-lost': [{ type: 'pip-lost', left: 1 }], 'dark-near': [{ type: 'dark-near' }],
   thaw: [{ type: 'thaw', thing: 1 }], lantern: [{ type: 'lantern', thing: 1 }], 'gate-open': [{ type: 'gate-open' }],
   say: [{ type: 'say', text: '' }], won: [{ type: 'won' }], lost: [{ type: 'lost' }], zap: [{ type: 'zap', from: at, to: at, id: 'tesla' }],

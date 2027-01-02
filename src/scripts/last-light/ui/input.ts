@@ -1,41 +1,42 @@
-/** Keyboard, touch and gamepad, turned into the four buttons of section 11. */
+/** Keyboard, touch and gamepad, turned into the five buttons of section 11. */
 import type { Input } from '../sim/types';
 import { button, h, s } from './dom';
 
 type Key = keyof Input;
-const KEYS: Record<string, Key> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'thrust', ArrowUp: 'thrust', KeyW: 'thrust', ShiftLeft: 'ability', ShiftRight: 'ability', ArrowDown: 'ability', KeyS: 'ability' };
-const NAMES: Record<Key, string> = { left: 'Turn left', right: 'Turn right', thrust: 'Thrust', ability: 'Ability' };
-const ICONS: Record<Key, string> = { left: 'M15 4L7 12l8 8', right: 'M9 4l8 8-8 8', thrust: 'M12 3l9 13-9-5-9 5zM8 18h8l-4 4z', ability: 'M12 3l9 9-9 9-9-9z' };
+const KEYS: Record<string, Key> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'thrust', ArrowUp: 'thrust', KeyW: 'thrust', ShiftLeft: 'ability', ShiftRight: 'ability', ArrowDown: 'ability', KeyS: 'ability', KeyE: 'skill', KeyQ: 'skill', KeyF: 'skill' };
+const NAMES: Record<Key, string> = { left: 'Turn left', right: 'Turn right', thrust: 'Thrust', ability: 'Dash', skill: 'Skill' };
+const ICONS: Record<Key, string> = { left: 'M15 4L7 12l8 8', right: 'M9 4l8 8-8 8', thrust: 'M12 3l9 13-9-5-9 5zM8 18h8l-4 4z', ability: 'M12 3l9 9-9 9-9-9z', skill: 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z' };
 
 export function createInput(o: { signal: AbortSignal; root: HTMLElement; touch: HTMLElement; playing(): boolean; pause(): void; toggle(): void }) {
   const { signal } = o;
   const keys = new Set<string>(), held = new Map<number, Key>();
-  let latched = false, padStart = false, seenTouch = window.matchMedia('(pointer: coarse)').matches;
+  let latched = false, skilled = false, padStart = false, seenTouch = window.matchMedia('(pointer: coarse)').matches;
 
   const buttons = {} as Record<Key, HTMLButtonElement>;
   for (const k of Object.keys(NAMES) as Key[]) {
     const b = button(`t-${k}`, `ll-tbtn ll-t-${k}`, () => {}, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[k] })));
     b.setAttribute('aria-label', NAMES[k]);
     b.tabIndex = -1;
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); held.set(e.pointerId, k); if (k === 'ability') latched = true; b.classList.add('ll-down'); }, { signal });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); held.set(e.pointerId, k); if (k === 'ability') latched = true; if (k === 'skill') skilled = true; b.classList.add('ll-down'); }, { signal });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(type, (e) => { held.delete(e.pointerId); b.classList.remove('ll-down'); }, { signal });
     b.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
     buttons[k] = b;
   }
-  const zones = [h('div'), h('div'), h('div')];
+  const pair = h('div', { class: 'll-pair' }), zones = [h('div'), h('div'), h('div')];
   o.touch.replaceChildren(...zones);
   function layout(kind: 'corner' | 'classic') {
     o.touch.dataset.layout = kind;
-    const { left, right, thrust, ability } = buttons;
-    if (kind === 'classic') { zones[0].append(left); zones[1].append(ability, thrust); zones[2].append(right); }
-    else { zones[0].append(left, right); zones[2].append(ability, thrust); }
+    const { left, right, thrust, ability, skill } = buttons;
+    pair.replaceChildren(skill, ability);
+    if (kind === 'classic') { zones[0].append(left); zones[1].append(pair, thrust); zones[2].append(right); }
+    else { zones[0].append(left, right); zones[2].append(pair, thrust); }
   }
   layout('corner');
 
   function clear() {
     keys.clear();
     held.clear();
-    latched = false;
+    latched = skilled = false;
     Object.values(buttons).forEach((b) => b.classList.remove('ll-down'));
   }
   window.addEventListener('keydown', (e) => {
@@ -48,6 +49,7 @@ export function createInput(o: { signal: AbortSignal; root: HTMLElement; touch: 
     // A focused button keeps Space for itself; the flight takes every other key.
     e.preventDefault();
     if (!keys.has(e.code) && k === 'ability') latched = true;
+    if (!keys.has(e.code) && k === 'skill') skilled = true;
     keys.add(e.code);
   }, { signal });
   window.addEventListener('keyup', (e) => {
@@ -58,7 +60,7 @@ export function createInput(o: { signal: AbortSignal; root: HTMLElement; touch: 
 
   /** Called once a frame. */
   function read(): Input {
-    const out: Input = { left: false, right: false, thrust: false, ability: latched };
+    const out: Input = { left: false, right: false, thrust: false, ability: latched, skill: skilled };
     for (const code of keys) out[KEYS[code]] = true;
     for (const k of held.values()) out[k] = true;
     for (const pad of navigator.getGamepads?.() ?? []) {
@@ -68,11 +70,12 @@ export function createInput(o: { signal: AbortSignal; root: HTMLElement; touch: 
       out.right ||= x > 0.35 || down(15);
       out.thrust ||= down(0);
       out.ability ||= down(2);
+      out.skill ||= down(3) || down(1);
       if (down(9) && !padStart) o.toggle();
       padStart = down(9);
       break;
     }
     return out;
   }
-  return { read, clear, layout, used: () => { latched = false; }, isTouch: () => seenTouch };
+  return { read, clear, layout, used: () => { latched = skilled = false; }, isTouch: () => seenTouch };
 }

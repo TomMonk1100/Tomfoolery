@@ -56,7 +56,13 @@ export function createEffects(o: { volume(): number }) {
         if (e.dash) play({ rank: 3, vol: 0.13, dur: 0.18, from: 3600, to: 900, q: 2.5 }, { rank: 3, vol: 0.05, dur: 0.16, from: hz * 2, to: hz, wave: 'sawtooth' });
         break;
       }
-      case 'ability': play({ rank: 3, vol: 0.14, dur: 0.3, from: 500, to: 2400, q: 1.2, attack: 0.08 }); break;
+      case 'ability':
+        if (e.id === 'burst' || e.id === 'door') { play({ rank: 4, vol: 0.22, dur: 0.5, from: 1800, to: 200, q: 0.7, attack: 0.01 }); crunch(3, 0.16); }
+        else if (e.id === 'shell') notes(4, [330, 494], 0.06, 0.35, 0.1, 'sine');
+        else if (e.id === 'hourglass') notes(4, [494, 370, 247], 0.1, 0.4, 0.1, 'sine');
+        else play({ rank: 3, vol: 0.14, dur: 0.3, from: 500, to: 2400, q: 1.2, attack: 0.08 });
+        break;
+      case 'bump': if (every('bump', 0.15)) crunch(3, 0.1); break;
       case 'spark': {
         sparks = v.now - lastSpark < 0.5 ? sparks + 1 : 0;
         lastSpark = v.now;

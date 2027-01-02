@@ -6,7 +6,7 @@ const ROWS: Row[] = [
   ['stub', 'Stub Engine', 'engine', 'common', 1, 1, 3, 40, { thrust: 2500, burn: 11 }, 'Honest push.', { thrust: 600 }, 'Pushes a quarter harder.'],
   ['whisper', 'Whisper Jet', 'engine', 'common', 1, 1, 2, 45, { thrust: 1700, burn: 6 }, 'Weak, light and thrifty.', { burn: -3 }, 'Burns half as much.'],
   ['twin', 'Twin Bell', 'engine', 'uncommon', 2, 1, 5, 80, { thrust: 4600, burn: 17 }, 'Two engines on one mount.', { burn: -6 }, 'Burns a third less.'],
-  ['jalapeno', 'Jalapeño Injector', 'engine', 'rare', 1, 1, 3, 115, { thrust: 3400, burn: 15, plumeX: 1.5 }, 'Green flame. It bites half again as hard.', { plumeX: 2 }, 'The flame does double damage again.'],
+  ['jalapeno', 'Jalapeño Injector', 'engine', 'rare', 1, 1, 3, 115, { thrust: 3400, burn: 15, plumeX: 1.5, dmgX: 1.2 }, 'Green flame, and hot sauce in the guns: they hit harder.', { dmgX: 1.2 }, 'Harder again.'],
   ['noodle', 'Spaghetti Engine', 'engine', 'rare', 1, 1, 3, 110, { thrust: 2600, burn: 12 }, 'The exhaust is noodles. They pile up and make bad ground soft.', { thrust: 500 }, 'More sauce, more push.', 'noodles'],
   ['hole', 'Pocket Black Hole', 'engine', 'legendary', 1, 2, 7, 210, { thrust: 5200, burn: 13 }, 'Burns nothing below a quarter tank.', { thrust: 1200 }, 'Pulls harder.', 'free-below-quarter'],
   // Tanks
@@ -40,6 +40,7 @@ const ROWS: Row[] = [
   ['deflector', 'Lodestone', 'armor', 'uncommon', 1, 1, 2, 70, {}, 'Shots curve away from you.', {}, 'And back at whoever fired.', 'deflector'],
   ['ram', 'Brass Ram', 'armor', 'uncommon', 1, 1, 3, 70, {}, 'Your dash hits twice as hard.', { armor: 1 }, 'And one free hit each flight.', 'ram'],
   // Utility
+  ['coil', 'Long Dash', 'utility', 'uncommon', 1, 1, 2, 80, {}, 'Your dash goes twice as far.', {}, 'And hits half again as hard.', 'coil'],
   ['belt', 'Ammo Belt', 'utility', 'common', 1, 1, 1, 40, { gunX: 1.25 }, 'Every gun fires a quarter faster.', { gunX: 1.25 }, 'And a quarter faster again.'],
   ['lens', 'Burning Glass', 'utility', 'rare', 1, 1, 1, 105, { dmgX: 1.4 }, 'Every gun hits much harder.', { dmgX: 1.25 }, 'Harder still.'],
   ['spring', 'Second Wind', 'utility', 'rare', 1, 1, 1, 100, {}, 'You can dash twice before landing.', {}, 'Three times.', 'spring'],
@@ -49,11 +50,13 @@ const ROWS: Row[] = [
   ['magnet', 'Junk Magnet', 'utility', 'uncommon', 1, 1, 2, 60, { scrapX: 1.15 }, 'Pulls scrap in from far off.', { scrapX: 1.15 }, 'And finds more of it.', 'magnet'],
   ['winch', 'Pad Winch', 'utility', 'uncommon', 1, 1, 2, 70, {}, 'Close to a pad, it reels you to the middle.', {}, 'Reels from twice as far.', 'winch'],
   ['radio', 'Tin Radio', 'utility', 'rare', 1, 1, 1, 90, {}, 'Your co-pilot’s gift counts twice.', { armor: 1 }, 'And they call out danger: one free hit.', 'radio'],
-  // Active: you hold one. It replaces Flicker
-  ['coil', 'Long Flicker', 'active', 'uncommon', 1, 1, 2, 80, {}, 'Your dash goes twice as far.', {}, 'And hits half again as hard.', 'coil'],
-  ['hook', 'Pad Hook', 'active', 'rare', 1, 1, 2, 110, {}, 'Fires a line to the nearest pad and reels you in.', {}, 'Two shots between landings.', 'hook'],
-  ['hourglass', 'Cracked Hourglass', 'active', 'epic', 1, 1, 2, 150, {}, 'Three seconds of slow time.', {}, 'Five seconds.', 'hourglass'],
-  ['door', 'Side Door', 'active', 'epic', 1, 1, 2, 160, {}, 'Step through the dark and out above the next pad.', {}, 'The door burns Hush as it shuts.', 'door'],
+  // Skills: a ship holds one, on the skill button. It replaces Steam Burst
+  ['shell', 'Hard Shell', 'active', 'uncommon', 1, 1, 2, 75, {}, 'Skill: nothing can hurt you for 3 seconds.', {}, 'Four and a half, and back a third sooner.', 'shell'],
+  ['firework', 'Firework Crate', 'active', 'uncommon', 1, 1, 2, 80, {}, 'Skill: eight rockets at once, and they chase.', {}, 'Twelve, and back a third sooner.', 'firework'],
+  ['overload', 'Red Button', 'active', 'rare', 1, 1, 2, 110, {}, 'Skill: overdrive, right now.', {}, 'Back a third sooner.', 'overload'],
+  ['hook', 'Pad Hook', 'active', 'rare', 1, 1, 2, 110, {}, 'Skill: fires a line to the nearest pad and lands you on it.', {}, 'Back a third sooner.', 'hook'],
+  ['hourglass', 'Cracked Hourglass', 'active', 'epic', 1, 1, 2, 150, {}, 'Skill: three seconds of slow time.', {}, 'Five seconds, and back a third sooner.', 'hourglass'],
+  ['door', 'Side Door', 'active', 'epic', 1, 1, 2, 160, {}, 'Skill: step through and out above the next pad.', {}, 'Burns Hush as it shuts, and back a third sooner.', 'door'],
   // Oddities
   ['furnace', 'Glutton Furnace', 'oddity', 'rare', 1, 1, 3, 100, {}, 'Kills heat the boiler half again as fast.', {}, 'Twice as fast.', 'furnace'],
   ['cheese', 'Cheese Drill', 'oddity', 'uncommon', 1, 1, 2, 65, {}, 'Every landing drills up 15 fuel.', {}, 'Thirty fuel.', 'cheese'],

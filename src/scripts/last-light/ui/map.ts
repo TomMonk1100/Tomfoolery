@@ -10,9 +10,9 @@ import { ACT_CARDS, BOSSES, REWARD_WORDS } from './words';
 
 const KINDS: Record<StopKind, [name: string, asks: string, pays: string, mark: string]> = {
   rescue: ['Rescue', 'Fly to the camps, pick people up, reach the Gate. The Hush will not leave you alone.', 'Pays 1 of 3 parts and 25 scrap.', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM8 12h8M12 8v8'],
-  salvage: ['Salvage', 'One camp. Thaw five frozen crates with your flame.', 'Pays 1 of 3 parts, plus the crates.', 'M4 4h16v16H4zM4 4l16 16M20 4L4 20'],
+  salvage: ['Salvage', 'One camp. Five frozen crates crack open when you fly close.', 'Pays 1 of 3 parts, plus the crates.', 'M4 4h16v16H4zM4 4l16 16M20 4L4 20'],
   hunt: ['Hunt', 'The Gate stays shut until the marked Hush are dead.', 'Pays 1 of 3 parts, one at least uncommon, and 40 scrap.', 'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'],
-  beacon: ['Beacon', 'Light three dead lanterns to open the Gate. The Dark does not wait.', 'Pays 1 of 3 parts, one at least rare, and 30 scrap.', 'M7 8h10v12H7zM9 8a3 3 0 0 1 6 0M12 12v4'],
+  beacon: ['Beacon', 'Fly through the rings of three dead lanterns to light them. Then the Gate opens. The Dark comes early.', 'Pays 1 of 3 parts, one at least rare, and 30 scrap.', 'M7 8h10v12H7zM9 8a3 3 0 0 1 6 0M12 12v4'],
   signal: ['Signal', 'A voice on the radio, and a choice. No flying.', 'Pays what you choose.', 'M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14M8 8a6 6 0 0 0 0 8M16 8a6 6 0 0 1 0 8M12 11v2'],
   forge: ['Forge', 'Buy from five parts, mend for free, swap your co-pilot. No flying.', 'Costs what you spend.', 'M3 8h14a5 5 0 0 1-5 5v3h3v4H6v-4h3v-3C5 13 3 11 3 8zM17 8h4'],
   boss: ['Boss', 'A big hunt: five marked Hush and everything they can send.', 'Pays 1 of 3 parts, one at least epic, a light back and 80 scrap.', 'M3 20V7l5 5 4-8 4 8 5-5v13z'],

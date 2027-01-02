@@ -9,5 +9,8 @@ export const CAME_BACK = 'Then it came back on.';
 export const ENDING = 'Somebody left a light on.';
 /** The four reward doors: the word on the badge, and how a stop's pay line says it. */
 export const REWARD_WORDS = {
-  guns: ['Guns', 'mostly guns'], engine: ['Engine', 'mostly engine parts'], hull: ['Hull', 'mostly hull parts'], odd: ['Odd', 'mostly odd ones'],
+  guns: ['Guns', 'mostly guns'], engine: ['Engine', 'mostly engine parts'], hull: ['Hull', 'mostly hull parts'], odd: ['Skills', 'mostly skills and oddities'],
 } as const;
+/** The flying styles, as the player sees them. */
+export const FLY = { smooth: 'Smooth', hover: 'Hover', classic: 'Classic' } as const;
+export const FLY_SAYS = { smooth: 'Steer and lift', hover: 'Sinks slowly', classic: 'Lean and push' } as const;

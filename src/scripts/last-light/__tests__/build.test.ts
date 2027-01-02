@@ -19,7 +19,7 @@ describe('build', () => {
     expect(problem(ship(...base, ['tank', 2, 1]))).toBe('Two parts are in the same place.');
     expect(problem(ship(['stub', 2, 0]))).toBe('A ship needs its Bell.');
     expect(problem(ship(['core', 2, 0]))).toBe('A ship needs an engine.');
-    expect(problem(ship(...base, ['coil', 1, 1], ['hook', 3, 1]))).toBe('Only one active part fits.');
+    expect(problem(ship(...base, ['shell', 1, 1], ['hook', 3, 1]))).toBe('Only one active part fits.');
     expect(problem(ship(['core', 2, 2], ['stub', 2, 1], ['tank', 2, 0]))).toBe('Nothing can sit below the Stub Engine.');
     expect(problem(ship(...base, ['leg', 1, 1], ['tank', 1, 0]))).toBe('Nothing can sit below the Spring Leg.');
     expect(problem(ship(...base, ['tank', 4, 4]))).toBe('Every part has to connect to the Bell.');

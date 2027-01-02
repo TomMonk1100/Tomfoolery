@@ -29,7 +29,9 @@ export interface ShipStats {
   halfWidth: number; hot: boolean[]; behaviors: string[];
 }
 
-export interface Input { left: boolean; right: boolean; thrust: boolean; ability: boolean }
+export interface Input { left: boolean; right: boolean; thrust: boolean; ability: boolean /* the dash */; skill?: boolean }
+/** How the ship answers the buttons. Smooth and hover are the easy ones, classic is the old lander. */
+export type FlyStyle = 'smooth' | 'hover' | 'classic';
 export interface Point { x: number; y: number }
 export interface Pad extends Point { half: number; kind: 'start' | 'camp' | 'gate' | 'boss'; crew?: string; scrap: number; fuel: number; done: boolean; range?: number; vx?: number; baseX?: number; heatAt?: number /* last landing that could warm the boiler */; paid?: boolean /* its landing grade has been paid */ }
 export type StopKind = 'rescue' | 'salvage' | 'hunt' | 'beacon' | 'signal' | 'forge' | 'boss';
@@ -45,7 +47,7 @@ export interface Spark extends Point { vx: number; vy: number; life: number; fue
 /** Something the flame works on. `heat` goes 0..1 and never falls. */
 export interface Thing extends Point { id: number; kind: 'crate' | 'lantern'; heat: number; done: boolean; pays?: number /* a crate's scrap, before scrapX */ }
 /** What the run hands to a flight, and gets back. */
-export interface FlightGear { build: Build; lights: number; coPilot: string | null; darkDelay?: number; extraCamp?: boolean; foeHealthX?: number; echo?: Point[] }
+export interface FlightGear { build: Build; lights: number; coPilot: string | null; darkDelay?: number; extraCamp?: boolean; foeHealthX?: number; echo?: Point[]; style?: FlyStyle }
 export interface FlightResult { won: boolean; build: Build; lights: number; scrap: number; home: string[]; time: number; track: Point[]; why: string }
 export interface Flight {
   spec: FlightSpec; time: number; width: number; ground: Point[]; pads: Pad[]; gravity: number; wind: number; gust: number;
@@ -63,6 +65,8 @@ export interface Flight {
   boil: number;                                     // seconds of overdrive left: guns twice as fast, free thrust
   dashing?: boolean;                                // a dash is doing the damage right now
   quiet: number; sent: number;                      // seconds with no Hush near, and packs sent so far
+  style: FlyStyle;
+  skillWait?: number; skillHeld?: boolean; skillKills?: number; shell?: number; // seconds until the skill is back; seconds of Hard Shell left
   abilityHeld?: boolean; dash?: { x: number; y: number; vx: number; vy: number }; // where a Flicker began, and the speed it came with
   reel?: number; reelTime?: number;                 // the pad a hook is pulling to
   inDark?: number; darkWarned?: boolean; gateLeft?: number;
@@ -76,6 +80,6 @@ export type SimEvent =
   | { type: 'foe-dead'; foe: number; kind: string; x: number; y: number; chain: number; dash: boolean } // `chain` counts this kill
   | { type: 'gun'; id: string; x: number; y: number; angle: number } // a shot leaves the ship
   | { type: 'spark'; x: number; y: number } | { type: 'near-miss'; x: number; y: number } | { type: 'boil'; on: boolean } | { type: 'pack'; x: number; y: number }
-  | { type: 'hurt' | 'bite'; x: number; y: number } | { type: 'foe-fire'; foe: number }
+  | { type: 'hurt' | 'bite' | 'bump'; x: number; y: number } | { type: 'foe-fire'; foe: number }
   | { type: 'ability'; id: string } | { type: 'pip-lost'; left: number } | { type: 'dark-near' } | { type: 'thaw' | 'lantern'; thing: number } | { type: 'gate-open' } | { type: 'say'; text: string } | { type: 'won' } | { type: 'lost' }
   | { type: 'zap'; from: Point; to: Point; id: string };

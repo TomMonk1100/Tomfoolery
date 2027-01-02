@@ -72,7 +72,7 @@ export function startLastLight(root: HTMLElement): () => void {
     if (next.phase.at === 'flying') { const f = flightFor(next); begin(f.spec, f.gear); } else { flight = null; render(); }
   }
   function begin(spec: FlightSpec, gear: FlightGear, test = false) {
-    flight = createFlight(spec, gear);
+    flight = createFlight(spec, { ...gear, style: gear.style ?? save.settings.fly });
     juice = createJuice({ shake: () => save.settings.shake && !still.matches });
     free = test;
     if (test) { porch = false; panel = null; }
@@ -126,6 +126,7 @@ export function startLastLight(root: HTMLElement): () => void {
   function change(settings: Settings) {
     save.settings = settings;
     store(save);
+    if (flight) flight.style = settings.fly; // may be changed in the middle of a flight
     input.layout(settings.touch);
     render();
   }
@@ -161,7 +162,7 @@ export function startLastLight(root: HTMLElement): () => void {
       const quit = panel === 'pause' ? { label: 'Quit to the chart', run: () => { flight = null; if (free) { toPorch(); return; } panel = null; run = save.run; render(); } } : null;
       return pauseScreen({ title: panel === 'pause' ? 'Paused' : 'Settings', settings: save.settings, change, resume: () => setPanel(null), quit, home: porch ? null : toPorch });
     }
-    if (porch) return startScreen({ save, difficulty, choose: (d) => { difficulty = d; render(); }, crew: crew(save), coPilot: coPilot(save), ride: (id) => { chooseCoPilot(save, id); store(save); render(); }, play: startRun, carryOn: () => { if (save.run) { map.reset(); yard.reset(); go(save.run); } }, settings: () => setPanel('settings') });
+    if (porch) return startScreen({ save, difficulty, fly: save.settings.fly, flyAs: (fly) => change({ ...save.settings, fly }), choose: (d) => { difficulty = d; render(); }, crew: crew(save), coPilot: coPilot(save), ride: (id) => { chooseCoPilot(save, id); store(save); render(); }, play: startRun, carryOn: () => { if (save.run) { map.reset(); yard.reset(); go(save.run); } }, settings: () => setPanel('settings') });
     if (flight || !run) return null;
     switch (run.phase.at) {
       case 'map': return map.screen();
@@ -265,7 +266,7 @@ export function startLastLight(root: HTMLElement): () => void {
       while (acc >= DT && !over()) {
         advance(keys);
         acc -= DT;
-        if (keys.ability) { input.used(); keys.ability = false; }
+        if (keys.ability || keys.skill) { input.used(); keys.ability = keys.skill = false; }
       }
     } else if ((linger -= dt) <= 0 && !free) { land(); return; }
     hud.update(flight, dt);

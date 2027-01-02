@@ -5,7 +5,7 @@ import { CELL, cells, LIMITS } from '../sim/build';
 import { BLADE, HUB } from '../sim/foes/clockhand';
 import { HEAD_GAP } from '../sim/foes/choir';
 import { centerOfMass } from '../sim/damage';
-import { CRATE, flameReach, flameWidth, nozzles } from '../sim/flame';
+import { CRATE, flameReach, flameWidth, NEARBY, nozzles } from '../sim/flame';
 import { groundAt } from '../sim/ground';
 import { PART } from '../sim/parts';
 import type { Flight, Foe, Pad, PartClass, Point, Spark, Thing } from '../sim/types';
@@ -274,6 +274,13 @@ function flame(p: Pen, f: Flight) {
 
 function drawThing(p: Pen, f: Flight, t: Thing) {
   const heat = Math.min(1, t.heat);
+  if (!t.done) {
+    // Come this close and it does the rest. The ring fills as it works.
+    const r = NEARBY[t.kind], color = t.kind === 'crate' ? C.cyan : C.ember;
+    p.globalAlpha = 0.07; disc(p, t.x, t.y, r, color);
+    p.globalAlpha = 0.7; ring(p, t.x, t.y, r, color, 1.5, [7, 9]); p.globalAlpha = 1;
+    if (heat > 0) { p.strokeStyle = C.bone; p.lineWidth = 4; p.beginPath(); p.arc(t.x, t.y, r, -Math.PI / 2, -Math.PI / 2 + heat * TAU); p.stroke(); }
+  }
   if (t.kind === 'crate') {
     if (t.done) return;
     p.fillStyle = C.iron; p.fillRect(t.x - CRATE, t.y - CRATE, CRATE * 2, CRATE * 2);
@@ -385,12 +392,13 @@ function camera(f: Flight, x: number, y: number, w: number, h: number): Cam {
   const reach = (viewH * w) / h / 2 + 40;
   let floor = groundAt(f.ground, x);
   for (const g of f.ground) if (g.x > x - reach && g.x < x + reach) floor = Math.max(floor, g.y);
-  viewH = Math.max(viewH, floor - y + 150);
+  const clear = Math.max(80, viewH * 0.24); // the readouts are at the top
+  viewH = Math.max(viewH, floor - y + clear + 50);
   const viewW = (viewH * w) / h;
   const cx = viewW >= f.width ? f.width / 2 : Math.max(viewW / 2, Math.min(f.width - viewW / 2, x + s.vx * 0.35));
   let cy = y + s.vy * 0.35 - viewH * 0.07; // more sky than ground: that is where the Hush come from
   cy = Math.max(cy, floor + 40 - viewH / 2);
-  cy = Math.min(cy, y - 60 + viewH / 2);
+  cy = Math.min(cy, y - clear + viewH / 2);
   if (!cam) cams.set(f, (cam = { x: cx, y: cy, h: viewH, t: f.time, z }));
   cam.z = z;
   const k = f.rewind > 0 ? 0.2 : 1 - Math.exp(-Math.max(0, f.time - cam.t) * 8);

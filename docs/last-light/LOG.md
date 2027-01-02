@@ -53,3 +53,13 @@ changed from the plan and why, what the next agent must know.
 - Bot, 24 flights a stop, act 1 on pilot: first kill at about 2 s, 16 to 60 kills a flight, longest quiet stretch
   about 5 s, nearly every flight won. The bot never panics, so how hard it is for a person is unknown.
 - Nobody has listened to the sound. Chromium only, phone size emulated.
+
+## Gate 1, second try: more fun, would play again, not bored
+- Tom: guns are great and did 90% of the killing. Control still hard but ok, the ship felt heavy. Lighting
+  lanterns with the flame was not possible at their skill, and anything needing aimed thrust will be bad.
+  Asked for smoother flying options and skills to activate.
+- Flying styles, proximity lanterns and crates, the skill button, and three new skills. Long Flicker became a dash part.
+- The Dark waits 10 s at a beacon. It used to start at once.
+- Checked with a clumsy pilot (looks 5 times a second, acts 0.2 s late, 8% wrong presses): smooth wins about
+  all of act 1, half of its boss, and two thirds of act 3. What made it hopeless at first was floating: a stray
+  tap of thrust sent the ship up for seconds. Letting go now stops a climb. Keep that.

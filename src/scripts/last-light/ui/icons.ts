@@ -24,13 +24,13 @@ const SHORT: Record<string, string> = {
   pepper: 'Pepper', rocket: 'Rockets', ram: 'Ram', belt: 'Belt', lens: 'Lens', spring: 'Wind', furnace: 'Furnace',
   arc: 'Arc', rivet: 'Rivet', bees: 'Bees', tesla: 'Coil', bell: 'Gong', plate: 'Plate', bubble: 'Bubble', deflector: 'Lode',
   gyro: 'Gyro', fins: 'Fins', sextant: 'Sextant', magnet: 'Magnet', winch: 'Winch', radio: 'Radio',
-  coil: 'Flicker', hook: 'Hook', hourglass: 'Glass', door: 'Door', cheese: 'Drill', clock: 'Clock', goose: 'Goose', phoenix: 'Egg',
+  coil: 'Long', shell: 'Shell', firework: 'Crate', overload: 'Button', hook: 'Hook', hourglass: 'Glass', door: 'Door', cheese: 'Drill', clock: 'Clock', goose: 'Goose', phoenix: 'Egg',
 };
 export const shortName = (id: string) => SHORT[id] ?? PART[id].name;
 export function icon(id: string, cls = 'll-icon') {
   return s('svg', { class: cls, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: PATHS[PART[id].class], 'fill-rule': 'evenodd' }));
 }
-const DOOR: Record<Reward, PartClass> = { guns: 'weapon', engine: 'engine', hull: 'armor', odd: 'oddity' };
+const DOOR: Record<Reward, PartClass> = { guns: 'weapon', engine: 'engine', hull: 'armor', odd: 'active' };
 /** What a reward door gives, at a glance: a picture and one word, a colour each. */
 export function rewardBadge(reward: Reward) {
   return h('span', { class: `ll-give ll-give-${reward}` },
