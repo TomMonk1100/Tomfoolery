@@ -64,6 +64,7 @@ const HANDLERS: Record<string, Handler> = {
   rocket: { step: weapons.rocket },
   ram: {}, // read by abilities.ts
   spring: {}, // read by abilities.ts
+  coil: {}, // read by abilities.ts
   furnace: {}, // read by fight.ts
   rivet: { step: weapons.rivet },
   bees: { step: weapons.bees },
@@ -208,7 +209,7 @@ export function onLand(f: Flight, pad: number, grade: Grade): void {
 
 export function onBoard(f: Flight, _crew: string): void {
   for (const b of f.stats.behaviors) { const e = ENTRY.get(b); e?.h.board?.(f, e.hot); }
-  if (paired(f, 'texmex')) power(f).boost = 3;
+  if (paired(f, 'texmex')) power(f).boost = 5;
 }
 
 /** A crash is about to cost a light. True means something saved the ship. */

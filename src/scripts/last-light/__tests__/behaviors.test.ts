@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PAIRS, pairsIn } from '../data/pairs';
 import { STARTING_PARTS } from '../data/stars';
-import { abilities } from '../sim/abilities';
 import { beeCount, beeX, beeY, fallPath, HANDLED, onBoard, onLand, PILE, SOFT, system } from '../sim/behaviors';
 import { STARTER } from '../sim/build';
 import { loseLight } from '../sim/damage';
@@ -9,6 +8,7 @@ import { createFlight, DT, step } from '../sim/flight';
 import { groundAt } from '../sim/ground';
 import { PART, PARTS } from '../sim/parts';
 import * as R from '../sim/run';
+import { SKILLS } from '../sim/skills';
 import type { Build, Flight, Foe, Input, Placed } from '../sim/types';
 
 const idle: Input = { left: false, right: false, thrust: false, ability: false };
@@ -65,7 +65,7 @@ const pad = (f: Flight) => 1 + f.pads.slice(1).findIndex((p) => p.kind === 'camp
 
 describe('behaviors', () => {
   it('has a handler for every behavior a part names', () => {
-    const missing = PARTS.filter((p) => p.behavior && !HANDLED.includes(p.behavior) && !Object.hasOwn(abilities, p.behavior));
+    const missing = PARTS.filter((p) => p.behavior && !HANDLED.includes(p.behavior) && !Object.hasOwn(SKILLS, p.behavior));
     expect(missing.map((p) => p.id)).toEqual([]);
   });
 
@@ -270,7 +270,7 @@ describe('the co-pilots', () => {
     const none = make(STARTER).pads[1].half;
     expect(make(STARTER, 'scout').pads[1].half).toBe(none + 8);
   });
-  it('Pip thaws and Juno lights faster, Okra burns hotter', () => {
+  it('Pip thaws and Juno lights faster, Okra makes guns hit harder', () => {
     expect(both('pip', (f) => f.thawX!)).toEqual([2, 3]);
     expect(both('juno', (f) => f.lanternX!)).toEqual([2, 3]);
     expect(both('okra', (f) => f.flameX!)).toEqual([1.2, 1.4]);
@@ -343,12 +343,12 @@ describe('pairs', () => {
       expect(pairsIn({ parts: parts.map((q, i) => ({ ...q, broken: i === 0 })) })).toEqual([]);
     }
   });
-  it('Tex-Mex: a pickup doubles the flame for 3 s', () => {
+  it('Tex-Mex: a pickup doubles the guns and the flame for 5 s', () => {
     const f = air(pair('texmex'));
     onBoard(f, 'pip');
     run(f, 1);
     expect(f.flameX).toBe(2);
-    run(f, 2.1);
+    run(f, 4.1);
     expect(f.flameX).toBe(1);
   });
   it('Carb Overload: noodles pile twice as fast', () => {

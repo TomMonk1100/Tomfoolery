@@ -102,6 +102,10 @@ export function createJuice(o: { shake(): boolean; random?: () => number }) {
       case 'zap':
         spray(DOT, e.to.x, e.to.y, 3, 100, 0.15, 1.4, C.cyan);
         break;
+      case 'bump':
+        jolt(2);
+        spray(DOT, e.x, e.y, 5, 90, 0.3, 2, C.bone);
+        break;
       case 'hurt':
         jolt(SHAKE_MOST);
         freeze(0.09);

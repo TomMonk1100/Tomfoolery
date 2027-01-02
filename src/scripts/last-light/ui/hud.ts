@@ -1,5 +1,6 @@
 /** The instruments over the flight: as few as will do. */
 import { PART } from '../sim/parts';
+import { SKILLS, skillOf } from '../sim/skills';
 import type { Flight, SimEvent } from '../sim/types';
 import { button, h, s } from './dom';
 import { LOST_LIGHT } from './words';
@@ -11,10 +12,11 @@ const foeWithin = (f: Flight, reach: number) => f.foes.some((q) => q.mode !== 'd
 /** The first flight's lines, one at a time and only until done (section 11). */
 const TEACH: [id: string, line: string, when: (f: Flight) => boolean, done: (f: Flight) => boolean][] = [
   ['lift', 'Hold to lift off.', () => true, (f) => f.ship.landed === null && f.ship.thrusting],
-  ['lean', 'Lean, then push.', () => true, (f) => f.ship.thrusting && Math.abs(f.ship.angle) > 0.12],
+  ['lean', 'Steer left and right.', () => true, (f) => f.ship.landed === null && Math.abs(f.ship.vx) > 45],
   ['gun', 'Your gun aims itself. You just fly.', (f) => foeWithin(f, 300), (f) => f.kills >= 3],
   // Shift on a keyboard, the diamond button on a touch screen.
   ['dash', 'Dash through them (Shift or ◆). A kill gives the dash back.', (f) => f.kills >= 3 && foeWithin(f, 200), (f) => f.ship.flicker > 0],
+  ['skill', 'Crowded? Steam Burst (E or ✦).', (f) => f.kills >= 6 && foeWithin(f, 150), (f) => (f.skillWait ?? 0) > 0],
   ['theo', 'Come down gently. Theo is watching.', (f) => f.pads.some((p) => p.kind === 'camp' && !p.done), (f) => !f.pads.some((p) => p.kind === 'camp' && !p.done)],
   ['gate', "He's in. Now the gold gate.", (f) => f.ship.aboard.length > 0, (f) => f.state === 'won'],
 ];
@@ -28,11 +30,11 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
   const chain = h('div', { class: 'll-chain' }, chainText, h('div', {}, chainFill));
   chain.hidden = true;
   const map = h('canvas', { class: 'll-minimap', width: 440, height: 88, 'aria-label': 'Map' });
-  const speed = h('div', { class: 'll-speed' }), ability = h('div', { class: 'll-ability' });
+  const speed = h('div', { class: 'll-speed' }), ability = h('div', { class: 'll-ability' }), skill = h('div', { class: 'll-ability' });
   const say = h('p', { class: 'll-say', role: 'status' }), teach = h('p', { class: 'll-teach', role: 'status' });
   const pauseBtn = button('pause', 'll-pause', o.pause, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M6 4h4v16H6zM14 4h4v16h-4z' })));
   pauseBtn.setAttribute('aria-label', 'Pause');
-  const tl = h('div', { class: 'll-tl' }, lights, h('div', { class: 'll-fuel' }, fill), fuelText, boiler), bottom = h('div', { class: 'll-bottom' }, speed, ability);
+  const tl = h('div', { class: 'll-tl' }, lights, h('div', { class: 'll-fuel' }, fill), fuelText, boiler), bottom = h('div', { class: 'll-bottom' }, speed, ability, skill);
   root.replaceChildren(
     tl,
     h('div', { class: 'll-tr' }, h('div', {}, scrap, seats, chain), pauseBtn),
@@ -79,7 +81,7 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
     place(wide: boolean) {
       root.classList.toggle('ll-wide', wide);
       const home = wide ? tl : bottom;
-      if (speed.parentElement !== home) home.append(speed, ability);
+      if (speed.parentElement !== home) home.append(speed, ability, skill);
     },
     on(e: SimEvent, f: Flight) {
       if (e.type === 'say') message(e.text);
@@ -92,7 +94,7 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
       else if (e.type === 'gate-open') message('The Gate is open.');
       else if (e.type === 'dark-near') message('The Dark is close.');
       else if (e.type === 'boil' && e.on) message('Overdrive. Free thrust, double guns.');
-      else if (e.type === 'ability' || (e.type === 'foe-dead' && e.dash)) { if (teaching) taught.add('dash'); }
+      else if ((e.type === 'ability' && e.id === 'flicker') || (e.type === 'foe-dead' && e.dash)) { if (teaching) taught.add('dash'); }
     },
     update(f: Flight, dt: number) {
       const ship = f.ship, total = Math.max(LIGHTS[f.spec.difficulty], ship.pips);
@@ -120,8 +122,10 @@ export function createHud(root: HTMLElement, o: { pause(): void; names(id: strin
       const fast = Math.hypot(ship.vx, ship.vy) >= f.stats.speedTol; // the numbers are beside the ship
       put(speed, ship.landed !== null ? '■ Landed' : fast ? '▲ Too fast to land' : '● Safe speed');
       speed.className = `ll-speed${ship.landed !== null ? '' : fast ? ' ll-bad' : ' ll-safe'}`;
-      const active = f.build.parts.find((p) => PART[p.part].class === 'active' && !p.broken);
-      put(ability, `◆ ${active ? PART[active.part].name : 'Dash'} ${ship.charge > 0 ? 'ready' : 'spent'}`);
+      put(ability, `◆ Dash ${ship.charge > 1 ? `ready x${ship.charge}` : ship.charge > 0 ? 'ready' : 'spent'}`);
+      const wait = Math.ceil(f.skillWait ?? 0);
+      put(skill, `✦ ${SKILLS[skillOf(f).id].name} ${wait ? `in ${wait}` : 'ready'}`);
+      skill.classList.toggle('ll-spent', wait > 0);
       ability.classList.toggle('ll-spent', ship.charge <= 0);
       if (sayFor > 0 && (sayFor -= dt) <= 0) put(say, '');
       let line = f.need && !f.gateOpen ? f.need : '';

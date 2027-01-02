@@ -1,6 +1,7 @@
 /** Pause, with the settings under it. The same panel opens from the start screen and the chart. */
 import type { Settings } from '../save';
 import { button, h } from './dom';
+import { FLY } from './words';
 
 export function pauseScreen(o: { title: string; settings: Settings; change(next: Settings): void; resume(): void; quit: { label: string; run(): void } | null; home: (() => void) | null }) {
   const s = o.settings, set = (patch: Partial<Settings>) => o.change({ ...s, ...patch });
@@ -10,6 +11,7 @@ export function pauseScreen(o: { title: string; settings: Settings; change(next:
     const b = button(`set-${key}`, 'll-btn', () => set(patch), h('span', {}, name), h('b', {}, value));
     return b;
   };
+  const STYLES = ['smooth', 'hover', 'classic'] as const;
   const QUALITY = ['auto', 'low', 'medium', 'high'] as const;
   return h('section', { class: 'll-menu ll-pause', role: 'dialog', 'aria-label': o.title },
     h('header', {}, h('h2', {}, o.title)),
@@ -18,6 +20,7 @@ export function pauseScreen(o: { title: string; settings: Settings; change(next:
       o.quit ? button('quit', 'll-btn', o.quit.run, o.quit.label) : null,
       o.home ? button('porch', 'll-btn', o.home, 'Start screen') : null),
     h('div', { class: 'll-settings', role: 'group', 'aria-label': 'Settings' },
+      flip('fly', 'Flying', FLY[s.fly], { fly: STYLES[(STYLES.indexOf(s.fly) + 1) % 3] }),
       slider('music', 'Music'), slider('effects', 'Effects'),
       flip('quality', 'Quality', s.quality, { quality: QUALITY[(QUALITY.indexOf(s.quality) + 1) % 4] }),
       flip('shake', 'Shake', s.shake ? 'on' : 'off', { shake: !s.shake }),

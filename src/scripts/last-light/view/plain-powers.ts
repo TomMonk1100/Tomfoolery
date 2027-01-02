@@ -41,6 +41,8 @@ export function drawPowers(p: CanvasRenderingContext2D, f: Flight): void {
     if (pad) { p.strokeStyle = BRASS; p.lineWidth = 1.2; p.setLineDash([5, 3]); p.beginPath(); p.moveTo(ship.x, ship.y); p.lineTo(pad.x, pad.y); p.stroke(); p.setLineDash([]); }
   }
 
+  if (f.shell) { p.strokeStyle = CYAN; p.lineWidth = 3; p.globalAlpha = f.shell < 0.8 ? 0.4 : 0.9; circle(p, ship.x, ship.y, 30); p.stroke(); p.globalAlpha = 0.12; p.fillStyle = CYAN; p.fill(); p.globalAlpha = 1; }
+
   const bees = beeCount(f);
   for (let i = 0; i < bees; i++) {
     const x = beeX(f, i, bees), y = beeY(f, i, bees), ready = !power.beeBlock[i];

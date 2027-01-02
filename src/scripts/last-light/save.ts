@@ -1,15 +1,16 @@
 import { STARTING_PARTS, UNLOCK_ORDER } from './data/stars';
 import { PART } from './sim/parts';
+import type { FlyStyle } from './sim/types';
 import type { Run } from './sim/run-types';
 
-export interface Settings { music: number; effects: number; quality: 'auto' | 'low' | 'medium' | 'high'; shake: boolean; touch: 'corner' | 'classic'; slow: boolean }
+export interface Settings { music: number; effects: number; quality: 'auto' | 'low' | 'medium' | 'high'; shake: boolean; touch: 'corner' | 'classic'; slow: boolean; fly: FlyStyle }
 export interface Best { act: number; layer: number; home: number; won: boolean }
 /** `best` is keyed by what it was the best of: a difficulty, or a daily's date. */
 export interface Save { version: 1; stars: string[]; best: Record<string, Best>; settings: Settings; seen: string[]; run: Run | null }
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const KEY = 'last-light-v1';
-export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.6, effects: 0.8, quality: 'auto', shake: true, touch: 'corner', slow: false };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { music: 0.6, effects: 0.8, quality: 'auto', shake: true, touch: 'corner', slow: false, fly: 'smooth' };
 
 /** The parts a player with these stars can be offered. Hulls in the order are not parts. */
 export function unlockedParts(stars: string[]): string[] {
@@ -54,6 +55,7 @@ function readSettings(v: unknown, storage: Store | undefined): Settings {
     shake: bool(s.shake, d.shake),
     touch: s.touch === 'corner' || s.touch === 'classic' ? s.touch : old('lander-touch-layout') === 'classic' ? 'classic' : d.touch,
     slow: bool(s.slow, d.slow),
+    fly: (['smooth', 'hover', 'classic'] as const).find((q) => q === s.fly) ?? d.fly,
   };
 }
 

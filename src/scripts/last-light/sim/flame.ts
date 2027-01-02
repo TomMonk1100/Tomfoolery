@@ -1,5 +1,5 @@
-// The flame: a cone from the lowest engine, straight back along the ship. It burns, thaws and lights,
-// and this file also knows what it must do before a Gate opens.
+// The flame: a cone from the lowest engine, straight back along the ship. It hurts what it touches, as a bonus.
+// Crates and lanterns only need the ship close by: nothing asks the player to aim the engine. This file also knows what it must do before a Gate opens.
 import { CELL } from './build';
 import { centerOfMass } from './damage';
 import { groundAt } from './ground';
@@ -9,7 +9,9 @@ import type { Flight, Input, ShipStats, Thing } from './types';
 
 export const FLAME_DPS = 30;
 const LENGTH = 70, MOUTH = 8, SPREAD = 0.25;
-const THAW = 1, LIGHT = 1.2;
+const THAW = 0.5, LIGHT = 0.8;
+/** How close the ship has to be to open a crate or light a lantern. The view draws it. */
+export const NEARBY = { crate: 85, lantern: 105 };
 /** Half the height of a crate, and the height of a lantern's post. */
 export const CRATE = 9, POST = 18;
 
@@ -104,7 +106,7 @@ export function setup(f: Flight): void {
 
 export function system(f: Flight, _input: Input, dt: number): void {
   for (const t of f.things) {
-    if (t.done || !inFlame(f, t.x, t.y, CRATE)) continue;
+    if (t.done || f.ship.landed === 0 || Math.hypot(f.ship.x - t.x, f.ship.y - t.y) > NEARBY[t.kind]) continue;
     t.heat += t.kind === 'crate' ? (dt / THAW) * (f.thawX ?? 1) : (dt / LIGHT) * (f.lanternX ?? 1);
     if (t.heat < 1 - 1e-9) continue;
     t.heat = 1;

@@ -30,7 +30,7 @@ function targetOf(f: Flight): Pad {
 }
 
 /** The attitude to hold and whether to burn, right now. */
-function steer(f: Flight, pad: Pad): { angle: number; thrust: boolean } {
+function steer(f: Flight, pad: Pad): { angle: number; thrust: boolean; wantX: number; wantY: number } {
   const { ship, stats } = f, padV = pad.vx ?? 0;
   const hover = pad === spot;
   const dx = pad.x - ship.x, top = pad.y - stats.feet, far = Math.abs(dx) > (hover ? 25 : Math.min(60, pad.half * 0.8));
@@ -59,7 +59,7 @@ function steer(f: Flight, pad: Pad): { angle: number; thrust: boolean } {
   const braking = !low && (wantX - ship.vx) * Math.sign(ship.vx) < -14 && ship.vy > -25;
   // Under a strong engine a short burst is a big kick, so wait for the error to show.
   const slack = Math.max(0, spare - f.gravity) * 0.02;
-  return { angle: clamp(Math.atan2(ax, ay), -limit, limit), thrust: ship.vy > wantY + slack || braking };
+  return { angle: clamp(Math.atan2(ax, ay), -limit, limit), thrust: ship.vy > wantY + slack || braking, wantX, wantY };
 }
 
 const input: Input = { left: false, right: false, thrust: false, ability: false };
@@ -72,6 +72,15 @@ export function botInput(f: Flight): Input {
     const here = f.pads[ship.landed];
     const waiting = here.kind === 'camp' && (here.fuel > 0 && ship.fuel < f.stats.maxFuel || !here.done && ship.aboard.length < f.stats.seats);
     input.thrust = !waiting && here !== pad;
+    return input;
+  }
+  if (f.style !== 'classic') {
+    const { wantX, wantY } = steer(f, pad);
+    input.left = ship.vx > wantX + 9;
+    input.right = ship.vx < wantX - 9;
+    // Right over a pad the ship comes down softly by itself.
+    const down = pad !== spot && Math.abs(pad.x - ship.x) < pad.half * 0.8 && ship.vy < 0.9 * f.stats.speedTol;
+    input.thrust = !down && ship.vy > wantY + 4;
     return input;
   }
   const want = steer(f, pad), err = want.angle - ship.angle;

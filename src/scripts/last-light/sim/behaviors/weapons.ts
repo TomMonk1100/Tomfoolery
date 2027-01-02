@@ -36,7 +36,7 @@ export function arc(f: Flight, hot: boolean, slot: number, dt: number): void {
   const foe = nearest(f, f.ship, ARC.range * (paired(f, 'night') ? 2 : 1));
   if (!foe) return;
   zap(f, 'arc', f.ship, foe);
-  hurtFoe(f, foe, ARC.damage * f.stats.dmgX);
+  hurtFoe(f, foe, ARC.damage * might(f));
   t[slot] = hot ? ARC.every / 2 : ARC.every;
 }
 
@@ -65,6 +65,8 @@ function fire(f: Flight, kind: Bolt['kind'], foe: Foe, o: { speed: number; damag
   power(f).bolts.push({ kind, x: x + c * 12, y: y + n * 12, vx: c * o.speed, vy: n * o.speed, life: o.life, damage: o.damage, pierce: !!o.pierce, hit: [] });
   f.events.push({ type: 'gun', id: kind, x: x + c * 12, y: y + n * 12, angle });
 }
+/** What every gun's damage is multiplied by: parts, the cook, the afterburner. */
+const might = (f: Flight) => f.stats.dmgX * (f.flameX ?? 1);
 /** Counts a gun down. True when it may fire now. */
 function ready(f: Flight, slot: number, dt: number): boolean {
   const t = power(f).timers;
@@ -76,7 +78,7 @@ export function pepper(f: Flight, hot: boolean, slot: number, dt: number): void 
   if (!ready(f, slot, dt)) return;
   const foe = aim(f, PEPPER.range);
   if (!foe) return;
-  fire(f, 'pepper', foe, { speed: PEPPER.speed, damage: PEPPER.damage * f.stats.dmgX, life: (PEPPER.range * 1.3) / PEPPER.speed });
+  fire(f, 'pepper', foe, { speed: PEPPER.speed, damage: PEPPER.damage * might(f), life: (PEPPER.range * 1.3) / PEPPER.speed });
   power(f).timers[slot] = hot ? PEPPER.hot : PEPPER.every;
 }
 
@@ -84,7 +86,7 @@ export function rivet(f: Flight, hot: boolean, slot: number, dt: number): void {
   if (!ready(f, slot, dt)) return;
   const foe = aim(f, RIVET.range, true);
   if (!foe) return;
-  fire(f, 'rivet', foe, { speed: RIVET.speed, damage: RIVET.damage * f.stats.dmgX, life: RIVET.life, pierce: hot });
+  fire(f, 'rivet', foe, { speed: RIVET.speed, damage: RIVET.damage * might(f), life: RIVET.life, pierce: hot });
   power(f).timers[slot] = RIVET.every;
 }
 
@@ -93,8 +95,17 @@ export function rocket(f: Flight, hot: boolean, slot: number, dt: number): void 
   const foe = aim(f, ROCKET.range);
   if (!foe) return;
   const n = hot ? ROCKET.hot : ROCKET.count;
-  for (let i = 0; i < n; i++) fire(f, 'rocket', foe, { speed: ROCKET.speed, damage: ROCKET.damage * f.stats.dmgX, life: ROCKET.life, spread: (i - (n - 1) / 2) * 0.5 });
+  for (let i = 0; i < n; i++) fire(f, 'rocket', foe, { speed: ROCKET.speed, damage: ROCKET.damage * might(f), life: ROCKET.life, spread: (i - (n - 1) / 2) * 0.5 });
   power(f).timers[slot] = ROCKET.every;
+}
+
+/** The Firework Crate: rockets all round, each finding its own way. */
+export function rocketRing(f: Flight, n: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = (i * TAU) / n;
+    power(f).bolts.push({ kind: 'rocket', x: f.ship.x + Math.cos(a) * 14, y: f.ship.y + Math.sin(a) * 14, vx: Math.cos(a) * ROCKET.speed, vy: Math.sin(a) * ROCKET.speed, life: ROCKET.life, damage: ROCKET.damage * 1.5 * might(f), pierce: false, hit: [] });
+  }
+  f.events.push({ type: 'gun', id: 'rocket', x: f.ship.x, y: f.ship.y, angle: -Math.PI / 2 });
 }
 
 /** A rocket turns toward the nearest Hush that is ahead of it or beside it. */
@@ -176,7 +187,7 @@ export function bees(f: Flight, _hot: boolean, slot: number, dt: number): void {
     }
     if (!p.beeSting[i]) for (const foe of f.foes) {
       if (dead(foe) || Math.hypot(foe.x - x, foe.y - y) > size(foe) + 4) continue;
-      hurtFoe(f, foe, BEE.damage * f.stats.dmgX);
+      hurtFoe(f, foe, BEE.damage * might(f));
       p.beeSting[i] = BEE.sting;
       draw(f, 'block', x, y, 6, 0, 0.2);
       break;
@@ -196,7 +207,7 @@ export function tesla(f: Flight, hot: boolean, slot: number, dt: number): void {
     done.push(foe.id);
     const at = { x: foe.x, y: foe.y };
     zap(f, 'tesla', from, at);
-    hurtFoe(f, foe, TESLA.damage * f.stats.dmgX);
+    hurtFoe(f, foe, TESLA.damage * might(f));
     from = at;
     foe = nearest(f, at, TESLA.jump, done);
   }
@@ -215,7 +226,7 @@ export function ringing(f: Flight, dt: number): void {
     rings.splice(i, 1);
     draw(f, 'ring', f.ship.x, f.ship.y, BELL.range, 0, 0.5);
     zap(f, 'bell', f.ship, f.ship);
-    for (const foe of f.foes) if (Math.hypot(foe.x - f.ship.x, foe.y - f.ship.y) <= BELL.range) hurtFoe(f, foe, BELL.damage * f.stats.dmgX);
+    for (const foe of f.foes) if (Math.hypot(foe.x - f.ship.x, foe.y - f.ship.y) <= BELL.range) hurtFoe(f, foe, BELL.damage * might(f));
   }
 }
 

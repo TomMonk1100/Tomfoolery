@@ -13,8 +13,8 @@ const AT_LEAST: Partial<Record<StopKind, Rarity>> = { hunt: 'uncommon', beacon: 
 export const REWARD: Record<Reward, readonly string[]> = {
   guns: ['pepper', 'arc', 'rivet', 'rocket', 'bees', 'tesla', 'bell', 'belt', 'lens', 'boiler', 'tall-boiler', 'star-boiler'],
   engine: ['stub', 'whisper', 'twin', 'jalapeno', 'noodle', 'hole', 'tank', 'tall-tank', 'scoop', 'gyro', 'winch'],
-  hull: ['leg', 'claw', 'skate', 'gecko', 'cot', 'bunks', 'diner', 'plate', 'bubble', 'deflector', 'ram', 'spring', 'coil', 'fins'],
-  odd: ['sextant', 'magnet', 'radio', 'hook', 'hourglass', 'door', 'furnace', 'cheese', 'clock', 'goose', 'phoenix'],
+  hull: ['leg', 'claw', 'skate', 'gecko', 'cot', 'bunks', 'diner', 'plate', 'bubble', 'deflector', 'ram', 'spring', 'coil', 'fins', 'sextant', 'magnet', 'radio'],
+  odd: ['shell', 'firework', 'overload', 'hook', 'hourglass', 'door', 'furnace', 'cheese', 'clock', 'goose', 'phoenix'],
 };
 export const rewardOf = (id: string) => (Object.keys(REWARD) as Reward[]).find((r) => REWARD[r].includes(id));
 

@@ -269,7 +269,9 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-touch > div:last-child, .ll-touch[data-layout="classic"] > div:nth-child(2) { flex-direction: column; }
 .game-console.last-light .ll-tbtn { display: grid; width: 64px; height: 64px; place-items: center; margin: 0; padding: 0; border: 2px solid var(--brass); border-radius: 50%; background: rgba(42, 20, 80, 0.6); color: var(--bone); pointer-events: auto; touch-action: none; -webkit-touch-callout: none; }
 .game-console.last-light .ll-tbtn.ll-t-thrust { width: 84px; height: 84px; color: var(--ember); }
-.game-console.last-light .ll-tbtn.ll-t-ability { width: 52px; height: 52px; color: var(--cyan); }
+.game-console.last-light .ll-tbtn:is(.ll-t-ability, .ll-t-skill) { width: 56px; height: 56px; color: var(--cyan); }
+.game-console.last-light .ll-tbtn.ll-t-skill { color: #F6FF3D; }
+.ll-pair { display: flex; gap: 0.6rem; }
 .game-console.last-light .ll-tbtn.ll-down { background: var(--violet); }
 .ll-tbtn svg { width: 55%; height: 55%; fill: currentColor; }
 .ll-t-left svg, .ll-t-right svg { fill: none; stroke: currentColor; stroke-width: 3; }
@@ -282,7 +284,7 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-wide .ll-tr { font-size: 1.1rem; }
 .ll-wide .ll-lines { top: 20%; font-size: 1.25rem; }
 @container ll-stage (max-width: 560px) {
-  .ll-touching .ll-bottom { bottom: 6.6rem; }
+  .ll-touching .ll-bottom { right: 9rem; bottom: 6.6rem; }
 }
 
 /* Reward doors */

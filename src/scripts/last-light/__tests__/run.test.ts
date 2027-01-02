@@ -139,8 +139,8 @@ describe('reward doors', () => {
       const run = at('rescue', { seed }), reward = run.map[0][1].reward!, done = R.finish(run, won(run), U);
       const got = done.phase.at === 'pick' ? done.phase.offers.map((o) => o.part) : [];
       expect(got.slice(0, -1).every((id) => REWARD[reward].includes(id))).toBe(true);
-      const holding = R.finish({ ...run, hold: [held('coil')] }, won(run), ALL);
-      expect(holding.phase.at === 'pick' && holding.phase.offers.some((o) => o.part === 'coil')).toBe(false);
+      const holding = R.finish({ ...run, hold: [held('shell')] }, won(run), ALL);
+      expect(holding.phase.at === 'pick' && holding.phase.offers.some((o) => o.part === 'shell')).toBe(false);
     }
   });
   it('finishes a flight from an old save that has no rewards', () => {

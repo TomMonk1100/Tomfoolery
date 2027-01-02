@@ -33,9 +33,13 @@ function warm(f: Flight, heat: number): void {
   if (f.boil > 0) { f.boil = Math.min(BOIL, f.boil + heat * 2); return; } // kills keep it going
   f.heat = Math.min(1, f.heat + heat);
   if (f.heat < 1) return;
+  boilOver(f);
+}
+/** Overdrive, from a full boiler or the Red Button. */
+export function boilOver(f: Flight): void {
   f.heat = 0;
+  if (f.boil <= 0) f.events.push({ type: 'boil', on: true });
   f.boil = BOIL;
-  f.events.push({ type: 'boil', on: true });
 }
 
 const grazed = new WeakMap<Flight, WeakSet<object>>();

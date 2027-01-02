@@ -3,7 +3,7 @@ import { accel, computeStats } from './build';
 import { onBoard, onGround, onLand, perched, skates } from './behaviors';
 import { crash, hitShip, loseLight } from './damage';
 import { landed } from './fight';
-import { makeGround } from './ground';
+import { groundAt, makeGround } from './ground';
 import { CEILING, DT, sweptGround } from './physics';
 import { setups, systems } from './systems';
 import type { Flight, FlightGear, FlightResult, FlightSpec, Input, Pad } from './types';
@@ -15,7 +15,15 @@ const EMBER = 5, SLOW = 0.35, LIFT = 14, BOARD = 1.2, REFUEL = 40, TURN_RATE = 3
 const LEVEL = { cadet: 4.5, pilot: 3, ace: 1.2 };
 /** Above this speed the air pushes back, so the ship never runs away from the player. */
 const CRUISE = 150, DRAG = 2.2;
-const DARK_K = { cadet: 1.9, pilot: 1.4, ace: 1.15 }, DARK_WAIT = 20;
+const DARK_K = { cadet: 1.9, pilot: 1.4, ace: 1.15 }, DARK_WAIT = { usual: 20, beacon: 10 };
+/** The easy styles: side jets, a soft fall and a ship that levels itself. `push` and `climb` are u/s². */
+const EASY = {
+  smooth: { side: 145, push: 330, brake: 2.2, lean: 0.5, sink: 82, fall: 1.3, settle: 3, lift: 260, climb: 140 },
+  hover: { side: 130, push: 380, brake: 3.5, lean: 0.4, sink: 40, fall: 1, settle: 5, lift: 300, climb: 130 },
+};
+/** The fall onto a pad, as a share of what the legs can take. */
+const SOFT = 0.8;
+const HEFT = 190; // the starter's acceleration: a stronger or lighter ship answers quicker
 /** Seconds of par for the work a stop asks on top of the flying. */
 const WORK: Partial<Record<FlightSpec['kind'], number>> = { hunt: 25, salvage: 15, beacon: 15 };
 const PAY = { S: 6, A: 3, B: 0 };
@@ -27,17 +35,18 @@ export function createFlight(spec: FlightSpec, gear: FlightGear): Flight {
   const world = makeGround(spec, gear, stats);
   const start = world.pads[0], gate = world.pads[world.pads.length - 1];
   const camps = world.pads.length - 2, par = 13 * (camps + 1) + 5 * camps + (WORK[spec.kind] ?? 0);
+  const wait = spec.kind === 'beacon' ? DARK_WAIT.beacon : DARK_WAIT.usual;
   const f: Flight = {
-    spec, time: 0, ...world, build, stats,
+    spec, style: gear.style ?? 'classic', time: 0, ...world, build, stats,
     ship: {
       x: start.x, y: start.y - stats.feet, vx: 0, vy: 0, angle: 0, omega: 0, fuel: stats.maxFuel, ember: EMBER,
       pips: gear.lights, armor: stats.armor, thrusting: false, landed: 0, flicker: 0, flickerX: 0, flickerY: 0,
       charge: 1, recharge: 0, safe: 0, aboard: [], boarding: 0,
     },
     foes: [], shots: [], things: [], darkX: 0, scrap: 0, slow: 0, gear, par,
-    // Wait plus travel is par * k. A beacon gets no 20 s wait, so its Dark has further to spread that time over.
-    darkStart: (spec.kind === 'beacon' ? 0 : DARK_WAIT) + (gear.darkDelay ?? 0),
-    darkSpeed: (gate.x / (par * DARK_K[spec.difficulty] - (spec.kind === 'beacon' ? 0 : DARK_WAIT))) * (spec.deeper >= 1 ? 1.1 : 1),
+    // Wait plus travel is par * k. At a beacon the Dark sets out sooner and comes slower.
+    darkStart: wait + (gear.darkDelay ?? 0),
+    darkSpeed: (gate.x / (par * DARK_K[spec.difficulty] - wait)) * (spec.deeper >= 1 ? 1.1 : 1),
     darkTime: 0, gateOpen: true, need: '', lastPad: 0, rewind: 0, track: [], why: '',
     state: 'landed', events: [], sparks: [], kills: 0, chain: 0, chainT: 0, bestChain: 0, heat: 0, boil: 0, quiet: 0, sent: 0, landedFuel: stats.maxFuel, burning: false, leftAt: 0,
   };
@@ -122,6 +131,7 @@ function onPad(f: Flight, pad: Pad, input: Input, dt: number): void {
 function fly(f: Flight, input: Input, dt: number): void {
   const { ship, stats, spec } = f;
   if (perched(f, input)) return; // dug in on bare ground
+  if (f.style !== 'classic') { easy(f, EASY[f.style], input, dt); if (!over(f)) move(f, dt); return; }
   // Turning
   const turn = Number(input.right) - Number(input.left);
   ship.omega += (turn * stats.turn - ship.omega) * (1 - Math.exp(-TURN_RATE * dt));
@@ -140,21 +150,60 @@ function fly(f: Flight, input: Input, dt: number): void {
   }
   // Thrust
   ship.thrusting = input.thrust;
-  const ember = input.thrust && ship.fuel <= 0 && f.boil <= 0;
-  if (ember && !f.burning) f.events.push({ type: 'say', text: 'Burning the Ember' });
-  f.burning = ember;
+  const ember = spend(f, input.thrust);
   if (input.thrust) {
     const a = ember ? f.gravity * 1.35 : accel(stats, f.gravity);
     ship.vx += Math.sin(ship.angle) * a * dt;
     ship.vy -= Math.cos(ship.angle) * a * dt;
-    if (ember) {
-      ship.ember -= DT;
-      if (ship.ember <= 0) { ship.ember = EMBER; loseLight(f, 'The Ember burned low'); }
-    } else if (f.boil <= 0) ship.fuel = Math.max(0, ship.fuel - stats.burn * DT); // overdrive is free
-  } else ship.fuel = Math.min(stats.maxFuel, ship.fuel + stats.regen * DT);
-  if (over(f)) return;
+  }
+  if (!over(f)) move(f, dt);
+}
 
-  // Move
+/** Burns or refills a step's worth of fuel. True when the Ember itself is burning. */
+function spend(f: Flight, thrust: boolean): boolean {
+  const { ship, stats } = f, ember = thrust && ship.fuel <= 0 && f.boil <= 0;
+  if (ember && !f.burning) f.events.push({ type: 'say', text: 'Burning the Ember' });
+  f.burning = ember;
+  if (ember) {
+    ship.ember -= DT;
+    if (ship.ember <= 0) { ship.ember = EMBER; loseLight(f, 'The Ember burned low'); }
+  } else if (!thrust) ship.fuel = Math.min(stats.maxFuel, ship.fuel + stats.regen * DT);
+  else if (f.boil <= 0) ship.fuel = Math.max(0, ship.fuel - stats.burn * DT); // overdrive is free
+  return ember;
+}
+
+/** Smooth and hover: left and right push the ship that way, thrust lifts it, and letting go settles it. */
+function easy(f: Flight, s: (typeof EASY)['smooth'], input: Input, dt: number): void {
+  const { ship, stats } = f, way = Number(input.right) - Number(input.left);
+  const quick = Math.max(0.75, Math.min(1.4, Math.sqrt(accel(stats, f.gravity) / HEFT)));
+  // The lean is for show, and goes near the ground so that it never spoils a landing.
+  const high = groundAt(f.ground, ship.x) - ship.y - stats.feet;
+  const lean = (way * s.lean + (input.thrust ? stats.drift * 0.15 : 0)) * Math.max(0.15, Math.min(1, high / 70));
+  ship.omega = 0;
+  ship.angle += (lean - ship.angle) * (1 - Math.exp(-7 * (stats.turn / 3.4) * dt));
+  // High up it may fall faster, so that coming down never drags.
+  // Low over a pad everything gets finer: slower sideways, and a fall it can take.
+  const near = f.pads.some((p) => Math.abs(p.x - ship.x) < p.half * 1.25) ? Math.max(0, Math.min(1, (170 - high) / 110)) : 0;
+  const side = s.side * (1 - 0.65 * near), deep = s.sink + Math.min(60, Math.max(0, high - 90) * 0.35), sink = deep - Math.max(0, deep - SOFT * stats.speedTol) * near;
+  const towards = (v: number, to: number, by: number) => v + Math.max(-by, Math.min(by, to - v));
+  if (way) { ship.vx = towards(ship.vx, way * side, (ship.vx * way > side ? 120 : s.push * (1 - 0.5 * near) * quick) * dt); }
+  else ship.vx *= Math.exp(-s.brake * (1 + 1.5 * near) * dt);
+  // An unbalanced ship still pulls a little to one side while it pushes.
+  ship.vx += ((f.wind + f.gust * Math.sin(f.time * 0.6)) * stats.windX + (input.thrust ? stats.drift * 60 : 0)) * dt;
+  const ember = spend(f, input.thrust);
+  ship.thrusting = input.thrust;
+  if (input.thrust) ship.vy = towards(ship.vy, -s.climb * (ember ? 0.5 : 1), s.lift * (ember ? 0.7 : quick) * dt);
+  else {
+    if (ship.vy < 0) ship.vy *= Math.exp(-s.settle * dt); // let go and it stops climbing: a stray tap costs nothing
+    ship.vy += f.gravity * s.fall * dt;
+    if (ship.vy > sink) ship.vy += (sink - ship.vy) * (1 - Math.exp(-9 * dt));
+  }
+  const speed = Math.hypot(ship.vx, ship.vy);
+  if (speed > CRUISE * 1.15) { const k = 1 - (1 - (CRUISE * 1.15) / speed) * (1 - Math.exp(-DRAG * dt)); ship.vx *= k; ship.vy *= k; }
+}
+
+function move(f: Flight, dt: number): void {
+  const { ship, stats } = f;
   const x0 = ship.x, y0 = ship.y;
   let x = x0 + ship.vx * dt, y = y0 + ship.vy * dt;
   if (y < CEILING) { y = CEILING; ship.vy = 0; }
@@ -177,6 +226,15 @@ function touch(f: Flight, x: number, x0: number, y0: number): void {
   const pad = index < 0 ? null : f.pads[index];
   const speed = Math.hypot(ship.vx - (pad?.vx ?? 0), ship.vy), tol = stats.speedTol;
   if (!pad && onGround(f, x, x0, y0, speed)) return;
+  // In the easy styles a gentle brush with bare ground is a bump, not a crash.
+  if (!pad && f.style !== 'classic' && speed < 1.7 * tol) {
+    ship.x = x0; ship.y = y0;
+    const slope = groundAt(f.ground, x + 6) - groundAt(f.ground, x - 6); // pushed off down the hill
+    ship.vy = -60; ship.vx = ship.vx * -0.25 + Math.sign(slope) * Math.min(50, Math.abs(slope) * 6);
+    ship.fuel = Math.max(0, ship.fuel - 3);
+    f.events.push({ type: 'bump', x, y: y0 + stats.feet });
+    return;
+  }
   const slid = !!pad && speed >= tol && skates(f, speed); // Rocket Skate
   const why = !pad ? 'Missed the pad'
     : Math.abs(ship.angle) >= stats.angleTol ? 'Too steep'
