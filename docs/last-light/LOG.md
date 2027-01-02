@@ -104,3 +104,10 @@ changed from the plan and why, what the next agent must know.
 - The camera followed the sim's clock, which moves in uneven steps, and shivered. It follows the screen's now.
 - The clumsy pilot wins about 14 of 40 at midnight. It was about 18.
 - Checked in Chromium at desktop, upright and sideways phone sizes. Not checked: this version on Tom's MacBook, a real phone, Firefox, a gamepad, how it sounds.
+
+## The finish pass (after the fifth playtest: "feels good, just looks rough")
+- No rules or numbers changed. Ground is now a smooth, lit cliff (`rockMaterial`); only corners are rounded, by about one unit, so it still matches what the sim touches.
+- Sky, black hole and distant city share one air color. Color splitting at the edges is nearly gone. `GlPen.soft` fades smoothly. Bosses no longer turn grey under fire.
+- The edge drawn over the Dark sits at the lip's depth, or the two lines part near the sides of the screen.
+- The HUD shows one line to the Gate instead of a map, always names a goal, and shows one message at a time. `[Key]` in a teach line is drawn as a key.
+- Menus share one glass panel, one gold button and one corner size. A software render costs about a fifth more than before; real cards still need checking.

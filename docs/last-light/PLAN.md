@@ -252,7 +252,7 @@ node docs/last-light/lookdev/shoot.cjs /tmp/out flight,phone # some
 | ember | `#FF9A1F` | **Safe:** pads you need, home, your own flame |
 | cyan | `#27F5E6` | **Useful:** ground edge, fuel, camps, things to pick up |
 | magenta | `#FF2E88` | **Hurts.** Nothing friendly is ever magenta |
-| acid | `#F6FF3D` | Shop, buttons, signs. A tenth of the picture at most |
+| acid | `#F6FF3D` | Overdrive, chains, the skill, signs. A tenth of the picture at most |
 
 Color never works alone. Safe things are round, useful things are square,
 harmful things have points.
@@ -277,7 +277,7 @@ and ember, and all the neon is gone except yours.
 3. One thing on it glows, and that thing says what it does: a tank's gauge, an
    engine's mouth, a gun's tip.
 4. Something old on everything: a rivet row, a pipe, a pressure dial, a dent.
-5. Never textures, never glossy, never realistic. Three hard tones from `inkMaterial`.
+5. Never textures, never glossy, never realistic. Three clean tones and one sharp highlight from `inkMaterial`; the ground is `rockMaterial`. Distance fades to the sky's own color (`airAt`), and no light ends in a visible ring.
 6. Outlines are about 2.5 pixels at 900 high, thicker on the ship and foes, none
    on the far city.
 
@@ -355,7 +355,7 @@ Sliders for music and effects. Save under `last-light-v1`, with the old
 | --- | --- |
 | **Start** | The clock and its hours, Fly, the sky, ship, co-pilot, settings, the old game |
 | **Star chart** | The act's map. Tap a stop to read it, tap again to go |
-| **Flight** | Hull top left. Minimap and what the stop asks top middle. Starlight, scrap and the chain top right. Dash, overdrive and skill along the bottom, each with its key |
+| **Flight** | Hull top left. A line from the Dark to the Gate, and under it the one goal, top middle. One message at a time below that. Starlight, scrap and the chain top right. Dash, overdrive and skill along the bottom, each with its key |
 | **Take a card** | Two to four cards. 1 to 4, arrows, tap. What the ship carries is underneath |
 | **Night Market, Signal, sky, pause, end of run** | As they sound. The end shows the clock turning |
 
@@ -369,8 +369,8 @@ Sliders for music and effects. Save under `last-light-v1`, with the old
 | Skill | E, Q or F | Beside the dash | Y or B |
 | Pause | Esc or P | Corner | Start |
 
-Menus are HTML over the canvas, in Overpass and Gasoek One like the site, in this
-game's colors. Cut corners, thick ink edges, brass rules, one acid button per
+Menus are HTML over the canvas, in Overpass, titles in capitals. Dark glass panels
+(`--glass`, `--hair`), 8px corners, one gold button per
 screen. Copy the sizing method from `docs/moon-lander.md` (container queries,
 `visualViewport`, `margin: auto`): it took many tries to get right.
 

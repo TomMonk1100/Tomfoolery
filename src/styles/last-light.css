@@ -2,7 +2,7 @@
 .last-light {
   --void: #07040F; --ink: #120A24; --dusk: #2A1450; --violet: #5B2BA8; --brass: #C98A3A; --copper: #9A4B2C; --iron: #3A3550;
   --bone: #F2E3C6; --ember: #FF9A1F; --cyan: #27F5E6; --magenta: #FF2E88; --acid: #F6FF3D;
-  --cut: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  --glass: rgba(12, 7, 28, 0.72); --hair: rgba(214, 196, 255, 0.2);
   color: var(--bone);
   font: 600 0.9375rem/1.3 var(--font-sign);
   overflow-anchor: none;
@@ -15,25 +15,23 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .drivein__frame { container-type: inline-size; }
 
 /* ---- Menus ---------------------------------------------------------------- */
-.ll-screen { position: absolute; inset: 0; z-index: 3; display: flex; overflow: hidden auto; overscroll-behavior: contain; container: ll-screen / size; background: rgba(7, 4, 15, 0.72); touch-action: pan-y; }
+.ll-screen { position: absolute; inset: 0; z-index: 3; display: flex; overflow: hidden auto; overscroll-behavior: contain; container: ll-screen / size; background: rgba(9, 5, 22, 0.78); touch-action: pan-y; }
 .ll-menu { --text: 0.9375rem; --small: 0.875rem; box-sizing: border-box; font-size: var(--text); width: min(100%, 58rem); margin: auto; padding: 0.5rem; }
-.ll-menu h2 { margin: 0; font: 400 clamp(1.25rem, 5cqmin, 2.4rem)/1.05 var(--font-giant); color: var(--bone); }
+.ll-menu h2 { margin: 0; color: #FFF3DC; font: 900 clamp(1.25rem, 5cqmin, 2.4rem)/1.05 var(--font-sign); letter-spacing: 0.01em; text-transform: uppercase; }
 .ll-menu h3 { margin: 0; font: 800 1.05rem/1.2 var(--font-sign); color: var(--bone); }
 .ll-menu p { margin: 0; }
-.ll-menu header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; border-bottom: 2px solid var(--brass); padding-bottom: 0.3rem; }
+.ll-menu header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; border-bottom: 1px solid var(--hair); padding-bottom: 0.5rem; }
 .ll-menu header p { display: flex; gap: 0.9rem; }
 .ll-menu footer, .ll-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
 
-.game-console.last-light .ll-btn { box-sizing: border-box; display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.35rem 0.85rem; border: 0; border-radius: 0; clip-path: var(--cut); background: var(--dusk); box-shadow: inset 0 0 0 2px var(--brass); color: var(--bone); font: 800 var(--text)/1.15 var(--font-sign); text-align: center; text-decoration: none; cursor: pointer; }
-.game-console.last-light .ll-btn:hover:not(:disabled) { background: var(--violet); }
-.game-console.last-light .ll-btn.ll-main { background: var(--acid); box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); font-size: 1.1rem; }
-.game-console.last-light .ll-btn.ll-main:hover:not(:disabled) { background: var(--bone); }
-.game-console.last-light .ll-btn:disabled { background: var(--iron); box-shadow: none; color: #D9CFC0; cursor: default; }
+.game-console.last-light .ll-btn { box-sizing: border-box; display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; justify-content: center; gap: 0.5rem; padding: 0.35rem 0.85rem; border: 0; border-radius: 8px; background: rgba(104, 72, 190, 0.3); box-shadow: inset 0 0 0 1px var(--hair); transition: background 0.15s, box-shadow 0.15s; color: var(--bone); font: 800 var(--text)/1.15 var(--font-sign); text-align: center; text-decoration: none; cursor: pointer; }
+.game-console.last-light .ll-btn:hover:not(:disabled) { background: rgba(124, 84, 230, 0.55); box-shadow: inset 0 0 0 1px rgba(214, 196, 255, 0.55); }
+.game-console.last-light .ll-btn.ll-main { background: linear-gradient(#FFD666, #FF9A1F); box-shadow: inset 0 1px 0 #FFF0C2, 0 4px 24px rgba(255, 140, 30, 0.4); color: var(--ink); font-size: 1.1rem; font-weight: 900; }
+.game-console.last-light .ll-btn.ll-main:hover:not(:disabled) { background: linear-gradient(#FFE9A8, #FFB347); box-shadow: inset 0 1px 0 #FFF, 0 4px 30px rgba(255, 160, 50, 0.6); }
+.game-console.last-light .ll-btn:disabled { background: rgba(104, 72, 190, 0.12); box-shadow: inset 0 0 0 1px rgba(214, 196, 255, 0.1); color: #A698BD; cursor: default; }
 .game-console.last-light .ll-btn small { font-size: var(--small); font-weight: 600; }
 .game-console.last-light .ll-btn.ll-sel { background: var(--bone); color: var(--ink); }
-/* The corners are cut, so the focus ring is drawn inside. */
-.game-console.last-light :is(button, a, select, input):focus-visible { outline: 3px solid var(--cyan); outline-offset: -5px; }
-.game-console.last-light :is(.ll-main, .ll-btn.ll-sel):focus-visible { outline-color: var(--violet); }
+.game-console.last-light :is(button, a, select, input):focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 .ll-why { color: #FF8FC0; }
 .ll-sub { color: #CDBFDF; font-size: var(--small); }
@@ -51,28 +49,29 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-pick { display: flex; max-width: 60rem; flex-direction: column; gap: 0.7rem; }
 .ll-pick header { justify-content: center; border: 0; }
 .ll-cards { display: grid; grid-auto-columns: minmax(0, 15rem); grid-auto-flow: column; justify-content: center; gap: 0.6rem; outline: none; }
-.game-console.last-light .ll-card { position: relative; box-sizing: border-box; display: flex; min-width: 0; min-height: 15rem; flex-direction: column; align-items: center; gap: 0.35rem; margin: 0; padding: 0.7rem 0.75rem; border: 0; border-radius: 0; clip-path: var(--cut); background: linear-gradient(var(--deep), var(--ink) 62%); box-shadow: inset 0 0 0 2px var(--fam, var(--iron)); color: var(--bone); font: 600 var(--text)/1.25 var(--font-sign); text-align: center; text-transform: none; cursor: pointer; }
-.game-console.last-light .ll-card:is(:hover, :focus-visible):not(:disabled) { background: linear-gradient(var(--deep), var(--dusk)); box-shadow: inset 0 0 0 4px var(--fam); }
-.game-console.last-light .ll-card.ll-fuse { background: linear-gradient(115deg, var(--deep), var(--ink) 50%, var(--dusk)); box-shadow: inset 0 0 0 2px var(--fam), inset 0 -5px 0 var(--fam2); }
+.game-console.last-light .ll-card { position: relative; box-sizing: border-box; display: flex; min-width: 0; min-height: 15rem; flex-direction: column; align-items: center; gap: 0.35rem; margin: 0; padding: 0.7rem 0.75rem; border: 0; border-radius: 14px; background: radial-gradient(120% 60% at 50% 24%, color-mix(in srgb, var(--fam) 20%, transparent), transparent 70%), linear-gradient(var(--deep), #150C2B 58%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 55%, transparent), inset 0 3px 0 var(--fam), 0 12px 34px rgba(3, 1, 10, 0.55); transition: translate 0.16s, box-shadow 0.16s; color: var(--bone); font: 600 var(--text)/1.25 var(--font-sign); text-align: center; text-transform: none; cursor: pointer; }
+.game-console.last-light .ll-card:is(:hover, :focus-visible):not(:disabled) { box-shadow: inset 0 0 0 2px var(--fam), inset 0 3px 0 var(--fam), 0 0 36px color-mix(in srgb, var(--fam) 42%, transparent); translate: 0 -5px; }
+@media (prefers-reduced-motion: reduce) { .game-console.last-light .ll-card { transition: none; translate: none !important; } }
+.game-console.last-light .ll-card.ll-fuse { background: radial-gradient(90% 55% at 15% 20%, color-mix(in srgb, var(--fam) 34%, transparent), transparent 70%), radial-gradient(90% 55% at 85% 30%, color-mix(in srgb, var(--fam2) 34%, transparent), transparent 70%), #150C2B; box-shadow: inset 0 0 0 2px var(--fam), inset 0 -4px 0 var(--fam2), 0 12px 34px rgba(3, 1, 10, 0.55); }
 .game-console.last-light .ll-card:disabled { opacity: 0.55; cursor: default; }
-.game-console.last-light .ll-card.ll-sold { justify-content: center; background: none; color: #A698BD; }
+.game-console.last-light .ll-card.ll-sold { --fam: #6B6386; justify-content: center; background: none; color: #A698BD; }
 .ll-card-top { display: flex; width: 100%; justify-content: space-between; gap: 0.5rem; color: var(--fam); font-size: var(--small); font-weight: 800; }
-.ll-card .ll-icon { width: 3.6rem; height: 3.6rem; margin: 0.25rem 0; color: var(--fam); }
-.ll-card b { font-size: 1.25em; line-height: 1.1; }
+.ll-card .ll-icon { box-sizing: border-box; width: 4.6rem; height: 4.6rem; margin: 0.25rem 0; padding: 0.85rem; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--fam) 26%, transparent), rgba(7, 4, 15, 0.55) 72%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fam) 45%, transparent), 0 0 26px color-mix(in srgb, var(--fam) 28%, transparent); color: var(--fam); }
+.ll-card b { font-size: 1.3em; font-weight: 900; line-height: 1.1; }
 .ll-card-how { color: var(--fam); font-size: var(--small); font-weight: 800; }
 .ll-card-text { flex: 1; }
 .ll-card-text strong { display: block; margin-top: 0.3rem; color: var(--acid); font-weight: 800; }
 .ll-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.25rem 0.5rem; color: var(--fam); font-size: var(--small); font-weight: 800; }
 .ll-card-foot em { color: var(--acid); font-style: normal; }
 .ll-card kbd { display: none; }
-@media (hover: hover) { .ll-card kbd { display: inline-grid; min-width: 1.5em; place-items: center; border: 1px solid currentColor; font: inherit; } }
+@media (hover: hover) { .ll-card kbd { display: inline-grid; min-width: 1.5em; place-items: center; padding-inline: 0.3em; border-radius: 5px; background: var(--bone); box-shadow: 0 2px 0 #9C8D78; color: var(--ink); font: inherit; } }
 .ll-pips { display: inline-flex; gap: 3px; }
 .ll-pips i { width: 0.5rem; height: 0.5rem; rotate: 45deg; border: 1px solid var(--fam); }
 .ll-pips i.ll-on { background: var(--fam); }
 
 /* What the ship carries */
 .ll-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
-.game-console.last-light .ll-tile { box-sizing: border-box; display: flex; min-width: 44px; min-height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 0.2rem; border: 1px solid var(--fam); border-radius: 0; background: var(--ink); color: var(--fam); font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
+.game-console.last-light .ll-tile { box-sizing: border-box; display: flex; min-width: 44px; min-height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; margin: 0; padding: 0.2rem; border: 1px solid color-mix(in srgb, var(--fam) 50%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--deep) 60%, #0C071C); color: var(--fam); font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
 .game-console.last-light .ll-tile:hover:not(:disabled) { background: var(--deep); }
 .game-console.last-light .ll-tile.ll-named { flex-direction: row; gap: 0.4rem; padding-inline: 0.6rem; }
 .game-console.last-light .ll-tile.ll-named span { color: var(--bone); }
@@ -97,14 +96,14 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-constellation h3 { color: var(--fam); }
 .ll-stars { position: relative; display: flex; justify-content: space-between; }
 .ll-stars::before { position: absolute; top: 1.35rem; right: 1.2rem; left: 1.2rem; border-top: 1px dashed var(--iron); content: ''; }
-.game-console.last-light .ll-starbtn { position: relative; display: flex; width: 44px; min-height: 52px; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: #A698BD; font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
+.game-console.last-light .ll-starbtn { position: relative; display: flex; width: 44px; min-height: 52px; flex-direction: column; align-items: center; justify-content: center; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; color: #A698BD; font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
 .ll-starbtn .ll-star { width: 1.7rem; height: 1.7rem; fill: var(--ink); stroke: #7A6E96; stroke-width: 1.5; }
 .ll-starbtn.ll-can .ll-star { stroke: var(--fam); }
 .ll-starbtn.ll-afford .ll-star { fill: var(--dusk); filter: drop-shadow(0 0 5px var(--fam)); }
 .game-console.last-light .ll-starbtn.ll-can { color: var(--bone); }
 .ll-starbtn.ll-lit .ll-star { fill: var(--fam); stroke: var(--bone); filter: drop-shadow(0 0 6px var(--fam)); }
 .game-console.last-light .ll-starbtn.ll-sel { background: var(--dusk); box-shadow: inset 0 0 0 2px var(--bone); }
-.ll-sky aside { position: sticky; bottom: -0.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-top: 2px solid var(--brass); background: var(--void); }
+.ll-sky aside { position: sticky; bottom: -0.5rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.5rem 0; border-top: 1px solid var(--hair); background: #0B0619; }
 .ll-sky aside > div:first-child { min-width: 12rem; flex: 1; }
 
 /* ---- Start, signal, pause, end -------------------------------------------- */
@@ -117,7 +116,7 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-start-clock { display: flex; align-items: center; gap: 0.9rem; }
 .ll-start-clock > div { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.3rem; }
 .ll-start .ll-clock { width: 6.5rem; flex: none; }
-.ll-start h2 { font-size: clamp(2rem, 11cqmin, 4.2rem); text-shadow: 0.05em 0.05em 0 var(--violet); }
+.ll-start h2 { width: fit-content; padding-right: 0.1em; background: linear-gradient(100deg, #FFF6E2 20%, #FFC55A 52%, #FF6A3A 78%, #FF2E88); background-clip: text; -webkit-background-clip: text; color: transparent; font-size: clamp(2rem, 11cqmin, 4.2rem); font-style: normal; letter-spacing: -0.02em; line-height: 0.95; transform: skewX(-7deg); transform-origin: 0 100%; filter: drop-shadow(0 0 0.28em rgba(255, 110, 50, 0.4)); }
 .ll-intro span { display: block; }
 .ll-goal b { color: var(--ember); }
 .ll-hour { display: flex; align-items: center; gap: 0.5rem; }
@@ -151,35 +150,36 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-crew label { display: flex; min-width: 0; flex-direction: column; gap: 0.15rem; }
 .ll-crew span { font-weight: 800; }
 .ll-crew small { color: #CDBFDF; font-size: var(--small); }
-.ll-crew select { width: 100%; min-height: 44px; border: 2px solid var(--brass); border-radius: 0; background: var(--ink); color: var(--bone); font: 700 max(16px, var(--text)) var(--font-sign); }
+.ll-crew select { width: 100%; min-height: 44px; padding-inline: 0.7rem; border: 1px solid var(--hair); border-radius: 8px; background: #1A0F36; color: var(--bone); font: 700 max(16px, var(--text)) var(--font-sign); }
 .game-console.last-light .ll-oldgame { display: inline-flex; min-height: 44px; align-items: center; color: #CDBFDF; font-size: var(--small); }
 .ll-signal header { width: 100%; }
 .ll-radio { width: 4rem; flex: none; fill: none; stroke: var(--brass); stroke-width: 2.4; }
 .ll-says { font-size: 1.15em; line-height: 1.35; }
 .ll-settings { display: grid; width: min(100%, 28rem); grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
-.ll-settings label { display: flex; min-width: 0; min-height: 44px; align-items: center; gap: 0.5rem; }
+.ll-settings label { display: flex; min-width: 0; min-height: 44px; align-items: center; gap: 0.75rem; padding-inline: 0.85rem; border-radius: 8px; background: rgba(104, 72, 190, 0.3); box-shadow: inset 0 0 0 1px var(--hair); font-weight: 800; }
 .ll-settings input { min-width: 0; height: 44px; flex: 1; accent-color: var(--cyan); }
 .game-console.last-light .ll-settings .ll-btn { justify-content: space-between; text-transform: none; }
 .ll-settings .ll-btn b { color: var(--cyan); }
+.ll-map aside > div { display: grid; gap: 0.35rem; }
 
 /* ---- Star chart ------------------------------------------------------------ */
 .ll-map { display: grid; height: 100%; max-height: 40rem; grid-template: "head" auto "chart" minmax(15.5rem, 1fr) "side" auto / minmax(0, 1fr); gap: 0.4rem; }
 .ll-map header { grid-area: head; }
 .ll-chart { position: relative; display: grid; grid-area: chart; grid-template: repeat(var(--layers), minmax(44px, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 0.3rem; }
 .ll-chart > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ll-chart > svg path { fill: none; stroke: var(--violet); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.game-console.last-light .ll-stop { position: relative; display: flex; width: min(100%, 11rem); min-height: 44px; max-height: 3.4rem; place-self: center; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.2rem 0.3rem; border: 2px solid var(--iron); border-radius: 2rem; background: var(--ink); color: #CDBFDF; font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
-.game-console.last-light .ll-stop.ll-open { border-color: var(--cyan); background: var(--dusk); color: var(--bone); }
+.ll-chart > svg path { fill: none; stroke: rgba(150, 120, 230, 0.35); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.game-console.last-light .ll-stop { position: relative; display: flex; width: min(100%, 11rem); min-height: 44px; max-height: 3.4rem; place-self: center; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.2rem 0.3rem; border: 1px solid var(--hair); background: #150C2B; transition: background 0.15s, box-shadow 0.15s; color: #CDBFDF; font: 700 var(--small)/1.1 var(--font-sign); cursor: pointer; }
+.game-console.last-light .ll-stop.ll-open { border-color: var(--cyan); background: #123A52; box-shadow: 0 0 18px rgba(39, 245, 230, 0.28); color: #FFF; }
 .game-console.last-light .ll-stop.ll-here { border-color: var(--ember); color: var(--bone); }
 .game-console.last-light .ll-stop.ll-done { border-color: var(--ember); background: #4A2A12; color: var(--bone); }
 .game-console.last-light .ll-stop.ll-passed { border-style: dashed; opacity: 0.55; }
 .ll-chart > svg path.ll-flown { stroke: var(--ember); stroke-width: 5; }
 .ll-chart > svg path.ll-live { stroke: var(--cyan); stroke-width: 3; stroke-dasharray: 6 5; }
-.game-console.last-light .ll-stop.ll-sel { background: var(--bone); color: var(--ink); }
+.game-console.last-light .ll-stop.ll-sel { border-color: #FFF; background: #1F6C7E; box-shadow: 0 0 0 2px var(--cyan), 0 0 30px rgba(39, 245, 230, 0.5); color: #FFF; }
 .ll-stop small { font-size: var(--small); color: var(--ember); }
 .ll-stop.ll-sel small { color: inherit; }
 .ll-mark { width: 1.25rem; height: 1.25rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
-.ll-map aside { display: grid; grid-area: side; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; border-top: 2px solid var(--brass); padding-top: 0.4rem; min-height: 6.5rem; }
+.ll-map aside { display: grid; grid-area: side; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; border-radius: 12px; background: rgba(20, 11, 42, 0.94); box-shadow: inset 0 0 0 1px var(--hair); padding: 0.5rem 0.7rem; min-height: 6.5rem; }
 .ll-map aside .ll-held { display: none; }
 .ll-stop { flex-direction: column; }
 .ll-pays { color: var(--cyan); }
@@ -187,11 +187,12 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 
 .ll-give { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0 0.4rem; border-radius: 1rem; background: var(--void); color: var(--fam); font: 800 0.8125rem/1.25 var(--font-sign); white-space: nowrap; }
 .ll-give svg { width: 0.85rem; height: 0.85rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; }
-.game-console.last-light .ll-stop { flex-direction: column; gap: 0.15rem; border-radius: 1.1rem; }
+.game-console.last-light .ll-stop { flex-direction: column; gap: 0.15rem; border-radius: 10px; }
 .ll-what { display: flex; align-items: center; justify-content: center; gap: 0.35rem; }
 @container ll-screen (min-aspect-ratio: 6/5) {
   .ll-map { grid-template: "head head" auto "chart side" minmax(15.5rem, 1fr) / minmax(0, 1fr) minmax(11rem, 17rem); }
-  .ll-map aside { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border-top: 0; border-left: 2px solid var(--brass); padding: 0 0 0 0.6rem; }
+  .ll-map aside { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 0.8rem 1.1rem; }
+  .ll-map aside .ll-main { width: 100%; }
 }
 
 @container ll-stage (max-width: 620px) { .ll-screen:has(.ll-start) { background: linear-gradient(rgba(7, 4, 15, 0) 30%, rgba(7, 4, 15, 0.88) 52%); } }
@@ -270,8 +271,9 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
   .ll-signal .ll-go { width: min(100%, 40rem); }
   .ll-radio { width: 20cqh; }
   .ll-signal .ll-says { font-size: calc(var(--text) * 1.5); }
-  .ll-pause { max-width: 46rem; gap: 2cqh; }
-  .ll-settings { width: min(100%, 40rem); gap: 0.6rem; }
+  .ll-pause { display: grid; max-width: 62rem; grid-template: "title title" auto "go set" auto "held set" 1fr "note note" auto / minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: 2.4cqh 2.4rem; }
+  .ll-pause header { grid-area: title; justify-self: center; } .ll-pause .ll-go { grid-area: go; width: 100%; } .ll-pause .ll-held { grid-area: held; } .ll-pause .ll-settings { grid-area: set; } .ll-pause > .ll-sub { grid-area: note; }
+  .ll-settings { width: 100%; gap: 0.6rem; }
   .ll-over { max-width: 52rem; gap: 1.6cqh; }
   .ll-sky { gap: 2cqh; }
   .ll-map { width: min(100%, 72rem); height: 88cqh; max-height: none; grid-template: "head head" auto "chart side" minmax(0, 1fr) / minmax(0, 1fr) minmax(16rem, 23rem); gap: 1rem; }
@@ -285,58 +287,75 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 }
 
 /* ---- The flight's instruments --------------------------------------------- */
-.ll-hud { transition: opacity 1s; position: absolute; inset: 0; z-index: 2; pointer-events: none; text-shadow: 0 0 3px var(--void), 0 1px 2px var(--void); }
+/* Dark glass, one hairline, one corner size. Colour only where it means something. */
+.ll-hud { transition: opacity 0.25s; position: absolute; inset: 0; z-index: 2; pointer-events: none; font-variant-numeric: tabular-nums; background: linear-gradient(rgba(7, 4, 15, 0.5), rgba(7, 4, 15, 0) 20%); }
+.ll-stage:has(.ll-screen > .ll-menu) .ll-hud { opacity: 0; } /* a menu has the whole stage */
 .ll-tl, .ll-tr { position: absolute; top: 0.5rem; display: flex; gap: 0.5rem; font-size: 0.875rem; }
 .ll-tl { left: 0.5rem; }
 .ll-tr { right: 0.5rem; align-items: flex-start; text-align: right; }
-.ll-tr > div { display: flex; flex-direction: column; align-items: flex-end; }
-.ll-tr .ll-purse { font-size: 1.15em; }
+.ll-tr > div { display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
+.ll-hull, .ll-chip, .ll-task, .ll-lines p:not(:empty), .ll-act-box, .game-console.last-light .ll-hud .ll-pause { border-radius: 8px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair), 0 4px 18px rgba(3, 1, 10, 0.35); }
 /* The hull: green is fine, orange is careful, pink is one hit from the end. Shields come after it, in cyan. */
-.ll-hull { --state: #8CF0A0; display: grid; grid-template-columns: auto auto; align-items: baseline; justify-content: start; gap: 0.2rem 0.6rem; max-width: 31cqw; padding: 0.3rem 0.55rem 0.4rem; border-left: 4px solid var(--state); background: rgba(7, 4, 15, 0.78); font-weight: 800; line-height: 1.1; }
-.ll-hull[data-state="low"] { --state: var(--ember); } .ll-hull[data-state="last"] { --state: #FF5BA5; }
-.ll-hull > span { text-transform: uppercase; letter-spacing: 0.06em; }
-.ll-hull b { color: var(--state); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ll-cells { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 3px; }
-.ll-cells i { width: 1.25rem; min-width: 0; flex: 0 1 auto; height: 0.8rem; box-shadow: inset 0 0 0 2px #6B6386; background: var(--ink); transform: skewX(-14deg); }
-.ll-cells .ll-full { box-shadow: none; background: var(--state); } .ll-cells .ll-guard { box-shadow: none; background: var(--cyan); }
-.ll-hull small { grid-column: 1 / -1; color: var(--state); font-size: 0.875rem; } .ll-hull small:empty { display: none; }
-.ll-struck { background: #8E1450; }
+.ll-hull { --state: #7DF0A4; display: grid; grid-template-columns: auto auto; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; max-width: 31cqw; padding: 0.45rem 0.7rem 0.55rem; font-weight: 800; line-height: 1; }
+.ll-hull[data-state="low"] { --state: #FFB03A; } .ll-hull[data-state="last"] { --state: #FF5BA5; box-shadow: inset 0 0 0 2px var(--state), 0 0 22px rgba(255, 46, 136, 0.5); }
+.ll-hull > span { color: #D8CCE8; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.86em; }
+.ll-hull b { color: var(--state); white-space: nowrap; }
+.ll-cells { display: flex; grid-column: 1 / -1; grid-row: 2; gap: 4px; }
+.ll-cells i { width: 1.25rem; min-width: 0; flex: 0 1 auto; height: 0.7rem; border-radius: 2px; background: rgba(200, 180, 255, 0.16); transform: skewX(-14deg); transition: background 0.2s; }
+.ll-cells .ll-full { background: linear-gradient(color-mix(in srgb, var(--state) 75%, white), var(--state) 55%); box-shadow: 0 0 10px color-mix(in srgb, var(--state) 45%, transparent); } .ll-cells .ll-guard { background: linear-gradient(#B6FFF8, var(--cyan) 55%); box-shadow: 0 0 10px rgba(39, 245, 230, 0.45); }
+.ll-hull small { grid-column: 1 / -1; color: var(--state); font-size: 0.875rem; line-height: 1.15; } .ll-hull small:empty { display: none; }
+.ll-hull.ll-struck { background: #8E1450; }
 .ll-hull[data-state="last"] .ll-full { animation: ll-alarm 0.9s ease-in-out infinite; }
 @keyframes ll-alarm { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .ll-hull .ll-full { animation: none !important; } }
-.game-console.last-light .ll-hud .ll-pause { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 2px solid var(--brass); border-radius: 0; background: rgba(18, 10, 36, 0.85); color: var(--bone); pointer-events: auto; cursor: pointer; max-width: none; margin: 0; }
+.game-console.last-light .ll-hud .ll-pause { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; color: var(--bone); pointer-events: auto; cursor: pointer; max-width: none; margin: 0; }
+.game-console.last-light .ll-hud .ll-pause:hover { background: var(--violet); }
 .ll-hud .ll-pause svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
-.ll-chain { color: var(--acid); font-weight: 800; font-variant-numeric: tabular-nums; }
-.ll-chain div { width: 5rem; height: 4px; background: var(--iron); }
+.ll-chips { display: flex; gap: 0.35rem; }
+.ll-chip { display: inline-flex; min-height: 2rem; align-items: center; gap: 0.35rem; padding: 0 0.6rem; font-weight: 800; line-height: 1; }
+.ll-scrap { width: 1.1em; height: 1.1em; flex: none; fill: #D9A25A; fill-rule: evenodd; }
+.ll-chain { color: var(--acid); font-weight: 900; text-shadow: 0 2px 8px var(--void), 0 0 2px var(--void); }
+.ll-chain div { width: 6rem; height: 4px; margin-top: 0.15rem; border-radius: 2px; background: rgba(200, 180, 255, 0.25); overflow: hidden; }
 .ll-chain i { display: block; height: 100%; margin-left: auto; background: var(--acid); }
-.ll-top { position: absolute; top: 0.5rem; left: 50%; display: flex; width: min(20rem, 34cqw); flex-direction: column; gap: 0.35rem; translate: -50% 0; }
-.ll-minimap { display: block; width: 100%; height: auto; border: 1px solid var(--brass); background: rgba(7, 4, 15, 0.8); box-sizing: border-box; }
-.ll-task { min-width: 100%; align-self: center; box-sizing: border-box; white-space: nowrap; padding: 0.1rem 0.3rem; background: rgba(7, 4, 15, 0.75); font-size: 0.875rem; font-weight: 800; line-height: 1.15; text-align: center; }
-.ll-task div { height: 6px; margin-top: 3px; background: var(--iron); }
-.ll-task i { display: block; height: 100%; background: #FFD23F; }
-.ll-boss div { height: 12px; box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px var(--magenta); }
-.ll-boss i { background: var(--magenta); }
-.ll-lines { position: absolute; top: max(6.4rem, 21%); right: 0.5rem; left: 0.5rem; text-align: center; font-size: 1rem; }
-.ll-lines p { margin: 0 0 0.25rem; }
-.ll-lines p:not(:empty) { width: fit-content; max-width: min(100%, 34rem); margin-inline: auto; padding: 0.2rem 0.7rem; background: rgba(7, 4, 15, 0.84); text-wrap: balance; }
-.ll-teach:not(:empty) { border-bottom: 2px solid var(--ember); font-weight: 800; }
+/* How far to go, and what the stop wants. */
+.ll-top { position: absolute; top: 0.4rem; left: 50%; display: flex; width: min(24rem, 36cqw); flex-direction: column; align-items: center; gap: 0.15rem; translate: -50% 0; }
+.ll-minimap { display: block; width: 100%; height: auto; filter: drop-shadow(0 1px 4px var(--void)); }
+.ll-task { box-sizing: border-box; min-width: 62%; max-width: 100%; padding: 0.35rem 0.8rem 0.45rem; font-size: 0.875rem; font-weight: 800; line-height: 1.15; text-align: center; }
+.ll-task.ll-plain { min-width: 0; padding-block: 0.3rem; } .ll-task.ll-plain div { display: none; }
+.ll-task div { height: 6px; margin-top: 0.3rem; border-radius: 3px; background: rgba(200, 180, 255, 0.2); overflow: hidden; }
+.ll-task i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #FF9A1F, #FFD23F); transition: width 0.2s; }
+.ll-task.ll-boss { width: 100%; text-transform: uppercase; letter-spacing: 0.08em; }
+.ll-boss div { height: 12px; border-radius: 4px; }
+.ll-boss i { background: linear-gradient(#FF8FC0, var(--magenta) 55%); }
+.ll-lines { position: absolute; top: max(6.2rem, 17%); right: 0.5rem; left: 0.5rem; text-align: center; font-size: 1rem; }
+.ll-lines p { margin: 0 0 0.3rem; }
+.ll-lines p:not(:empty) { width: fit-content; max-width: min(100%, 34rem); margin-inline: auto; padding: 0.4rem 1rem; font-weight: 700; text-wrap: balance; animation: ll-in 0.22s ease-out; }
+@keyframes ll-in { from { opacity: 0; translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .ll-lines p:not(:empty) { animation: none; } }
+.ll-lines .ll-teach:not(:empty) { box-shadow: inset 0 0 0 1px rgba(255, 154, 31, 0.75), 0 4px 18px rgba(3, 1, 10, 0.35); }
+.ll-hud kbd { display: inline-block; min-width: 1.5em; box-sizing: border-box; padding: 0.05em 0.45em; border-radius: 5px; background: var(--bone); box-shadow: 0 2px 0 #9C8D78; color: var(--ink); font: 800 0.86em/1.45 var(--font-sign); text-align: center; }
 /* Two buttons and the one bar, along the bottom. */
-.ll-bottom { position: absolute; right: 0; bottom: 0.7rem; left: 0; display: flex; align-items: flex-end; justify-content: center; gap: 0.9rem; font-size: 0.875rem; font-weight: 800; text-align: center; }
-.ll-action { --tint: #27F5E6; display: flex; width: 6.5rem; flex-direction: column; align-items: center; gap: 0.1rem; line-height: 1.15; }
+.ll-bottom { position: absolute; right: 0; bottom: 0.7rem; left: 0; display: flex; align-items: flex-end; justify-content: center; gap: 0.8rem; font-size: 0.875rem; font-weight: 800; text-align: center; text-shadow: 0 0 4px var(--void), 0 1px 3px var(--void); }
+.ll-action { --tint: #27F5E6; display: flex; width: 6rem; flex-direction: column; align-items: center; gap: 0.75rem; line-height: 1.15; }
 .ll-a-skill { --tint: #F6FF3D; }
-.ll-act-pic { position: relative; display: grid; width: 3.2rem; height: 3.2rem; place-items: center; background: var(--ink); box-shadow: inset 0 0 0 2px var(--iron); color: #8F82A8; }
-.ll-act-pic .ll-icon { width: 2.2rem; height: 2.2rem; }
-/* The shade lifts from the bottom as it comes back. */
-.ll-act-pic::before, .ll-tbtn:is(.ll-t-ability, .ll-t-skill)::before { position: absolute; z-index: 0; inset: auto 0 0; height: calc(var(--back, 1) * 100%); background: var(--tint); opacity: 0.35; content: ''; }
+.ll-act-box { position: relative; width: 3.4rem; height: 3.4rem; text-shadow: none; }
+.ll-act-pic { position: relative; display: grid; width: 100%; height: 100%; place-items: center; border-radius: inherit; color: #9C8FB6; overflow: hidden; }
+.ll-act-pic .ll-icon { width: 2.1rem; height: 2.1rem; }
+.ll-act-box kbd { position: absolute; z-index: 2; bottom: -0.65rem; left: 50%; translate: -50% 0; font-size: 0.8125rem; }
+.ll-act-box em { position: absolute; z-index: 2; inset: 0; display: grid; place-items: center; color: #FFF; font: 900 1.6rem/1 var(--font-sign); text-shadow: 0 0 6px var(--void), 0 0 3px var(--void); }
+.ll-act-box:has(em:not(:empty)) .ll-icon { opacity: 0.35; }
+/* A shade that runs round like a clock hand as it comes back. */
+.ll-act-pic::before { position: absolute; z-index: 0; inset: 0; background: conic-gradient(color-mix(in srgb, var(--tint) 30%, transparent) calc(var(--back, 1) * 360deg), transparent 0); content: ''; }
+.ll-tbtn:is(.ll-t-ability, .ll-t-skill)::before { position: absolute; z-index: 0; inset: 0; background: conic-gradient(color-mix(in srgb, var(--tint) 30%, transparent) calc(var(--back, 1) * 360deg), transparent 0); content: ''; }
 .ll-act-pic .ll-icon, .ll-tbtn .ll-icon { position: relative; z-index: 1; }
-.ll-ready .ll-act-pic { box-shadow: inset 0 0 0 3px var(--tint); color: var(--tint); }
-.ll-action kbd { padding: 0 0.4rem; border: 1px solid var(--bone); border-radius: 3px; background: var(--void); font: 800 0.8125rem/1.35 var(--font-sign); }
-.ll-over-bar { width: min(17rem, 30cqw); padding-bottom: 1.1rem; }
-.ll-over-bar div { height: 14px; margin-top: 0.2rem; border: 2px solid var(--brass); background: var(--ink); }
-.ll-over-bar i { display: block; height: 100%; background: var(--ember); }
+.ll-ready .ll-act-box { box-shadow: inset 0 0 0 2px var(--tint), 0 0 16px color-mix(in srgb, var(--tint) 40%, transparent); }
+.ll-ready .ll-act-pic { color: var(--tint); }
+.ll-over-bar { width: min(19rem, 30cqw); padding-bottom: 1.95rem; letter-spacing: 0.02em; }
+.ll-over-bar div { height: 14px; margin-top: 0.3rem; padding: 3px; border-radius: 9px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--hair); }
+.ll-over-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #FF5E3A, #FFB03A); }
 .ll-boiling { color: var(--acid); }
-.ll-boiling div { border-color: var(--acid); box-shadow: 0 0 0.8rem var(--ember); }
-.ll-boiling i { background: var(--acid); }
+.ll-boiling div { box-shadow: inset 0 0 0 1px var(--acid), 0 0 1.2rem rgba(255, 154, 31, 0.7); }
+.ll-boiling i { background: linear-gradient(90deg, #FFB03A, var(--acid)); }
 @keyframes ll-look { 50% { scale: 1.14; } }
 @keyframes ll-glow { 50% { filter: drop-shadow(0 0 0.5rem var(--acid)) brightness(1.5); } }
 .ll-over-bar.ll-teachme { animation: ll-glow 0.7s ease-in-out infinite; }
@@ -347,11 +366,11 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 .ll-touch { position: absolute; right: 0.6rem; bottom: 2.4rem; left: 0.6rem; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
 .ll-touch > div { display: flex; align-items: center; gap: 0.6rem; }
 .ll-touch > div:last-child, .ll-touch[data-layout="classic"] > div:nth-child(2) { flex-direction: column; }
-.game-console.last-light .ll-tbtn { position: relative; display: grid; width: 64px; height: 64px; place-items: center; margin: 0; padding: 0; border: 2px solid var(--brass); border-radius: 50%; background: rgba(42, 20, 80, 0.6); color: var(--bone); pointer-events: auto; touch-action: none; overflow: hidden; -webkit-touch-callout: none; }
-.game-console.last-light .ll-tbtn.ll-t-thrust { width: 84px; height: 84px; color: var(--ember); }
-.game-console.last-light .ll-tbtn:is(.ll-t-ability, .ll-t-skill) { --tint: #27F5E6; width: 62px; height: 62px; border-color: var(--iron); background: rgba(18, 10, 36, 0.8); color: #8F82A8; }
+.game-console.last-light .ll-tbtn { position: relative; display: grid; width: 64px; height: 64px; place-items: center; margin: 0; padding: 0; border: 1px solid rgba(214, 196, 255, 0.4); border-radius: 50%; background: rgba(20, 11, 44, 0.6); color: var(--bone); pointer-events: auto; touch-action: none; overflow: hidden; -webkit-touch-callout: none; }
+.game-console.last-light .ll-tbtn.ll-t-thrust { width: 84px; height: 84px; border: 2px solid var(--ember); color: var(--ember); }
+.game-console.last-light .ll-tbtn:is(.ll-t-ability, .ll-t-skill) { --tint: #27F5E6; width: 62px; height: 62px; background: rgba(18, 10, 36, 0.8); color: #9C8FB6; }
 .game-console.last-light .ll-tbtn.ll-t-skill { --tint: #F6FF3D; }
-.game-console.last-light .ll-tbtn.ll-ready { border-color: var(--tint); color: var(--tint); }
+.game-console.last-light .ll-tbtn.ll-ready { border: 2px solid var(--tint); color: var(--tint); }
 .ll-pair { display: flex; gap: 0.6rem; }
 .game-console.last-light .ll-tbtn.ll-down { background: var(--violet); }
 .ll-tbtn svg { width: 55%; height: 55%; fill: currentColor; }
@@ -364,14 +383,15 @@ html.ll-full .gantry, html.ll-full .gantry * { visibility: hidden !important; }
 @container ll-stage (min-width: 700px) and (min-height: 480px) {
   .ll-tl, .ll-tr { top: 0.8rem; font-size: 1.1rem; }
   .ll-tl { left: 0.9rem; } .ll-tr { right: 0.9rem; }
-  .ll-cells i { width: 1.9rem; height: 1.15rem; } .ll-hull small { font-size: 1rem; }
-  .ll-task { font-size: 1.1rem; }
+  .ll-hull { min-width: 11rem; padding: 0.65rem 0.95rem 0.8rem; gap: 0.5rem 1rem; } .ll-cells i { width: 1.9rem; height: 0.95rem; } .ll-hull small { font-size: 1rem; }
+  .ll-task { font-size: 1.05rem; }
+  .ll-chip { min-height: 44px; padding-inline: 0.8rem; font-size: 1.15rem; }
   .ll-lines { font-size: 1.25rem; }
   .ll-bottom { font-size: 1rem; }
-  .ll-act-pic { width: 4rem; height: 4rem; }
+  .ll-act-box { width: 4.4rem; height: 4.4rem; } .ll-act-box em { font-size: 2rem; }
   .ll-act-pic .ll-icon { width: 2.8rem; height: 2.8rem; }
   .ll-action { width: 8rem; }
-  .ll-chain { font-size: 1.4rem; }
+  .ll-chain { font-size: 1.6rem; }
 }
-@container ll-stage (max-width: 560px) { .ll-hull { max-width: 31cqw; box-sizing: border-box; column-gap: 0.4rem; padding-inline: 0.4rem; } .ll-cells { width: 0; min-width: 100%; } .ll-cells i { flex: 1 1 0; max-width: 1.25rem; } .ll-hull small { font-size: 0.8125rem; } .ll-top:has(.ll-boss) { top: 3.9rem; width: calc(100% - 1.4rem); } .ll-hud:has(.ll-boss) .ll-lines { top: 7rem; } }
+@container ll-stage (max-width: 560px) { .ll-hull { max-width: 31cqw; box-sizing: border-box; column-gap: 0.4rem; padding-inline: 0.4rem; } .ll-cells { width: 0; min-width: 100%; } .ll-cells i { flex: 1 1 0; max-width: 1.25rem; } .ll-hull small { font-size: 0.8125rem; } .ll-top { top: 4.1rem; width: calc(100% - 1.2rem); } .ll-lines { top: 8.6rem; } .ll-chain { font-size: 1rem; } }
 @container ll-stage (max-height: 420px) { .ll-top { width: min(14rem, 30cqw); } .ll-lines { top: 5.6rem; } }
