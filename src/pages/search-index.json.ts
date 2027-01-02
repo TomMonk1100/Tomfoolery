@@ -146,6 +146,14 @@ export const GET: APIRoute = async () => {
       keywords: 'game play moon lander rocket ship arcade roguelite leaderboard',
     },
     {
+      id: 'room-peggle',
+      title: 'Roast & Bounce',
+      section: 'Room',
+      href: '/peggle',
+      summary: 'A coffee, Snoopy, Scout, and Theo Peggle roguelike with simultaneous 2-player firing.',
+      keywords: 'peggle game play coffee snoopy scout theo roguelike multiplayer duel coop webrtc',
+    },
+    {
       id: 'room-about',
       title: 'About Tom',
       section: 'Room',

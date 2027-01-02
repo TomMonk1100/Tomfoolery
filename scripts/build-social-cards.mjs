@@ -37,6 +37,7 @@ const cards = [
   { key: 'archive', path: '/archive/', sky: 'golden' },
   { key: 'archive-tweets', path: '/archive/tweets/', sky: 'night' },
   { key: 'game', path: '/game/', sky: 'night' },
+  { key: 'peggle', path: '/peggle/', sky: 'golden' },
   { key: 'about', path: '/about/', sky: 'golden' },
   { key: 'height', path: '/height/', sky: 'paper', hide: '.board, .tom-says' },
   { key: 'theo-mouse', path: '/theo-mouse/', sky: 'paper' },

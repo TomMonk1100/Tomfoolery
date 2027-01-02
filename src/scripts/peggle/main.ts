@@ -1,0 +1,1 @@
+export { startPeggle } from './app';

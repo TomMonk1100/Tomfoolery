@@ -1,0 +1,688 @@
+/* ==========================================================================
+   Roast & Bounce (/peggle) styles.
+   Every custom class is prefixed with `.pg-` to avoid Tailwind utility clashes.
+   ========================================================================== */
+
+.pg-hero {
+  position: relative;
+  margin-inline: calc(50% - 50vw);
+  padding-top: 4.35rem;
+  padding-bottom: 1.8rem;
+  overflow: clip;
+  isolation: isolate;
+}
+
+.place.pg-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  margin: 0;
+}
+
+.place.pg-backdrop .place__stage {
+  height: 100%;
+}
+
+.pg-shell {
+  position: relative;
+  width: min(100% - 1.4rem, 760px);
+  margin-inline: auto;
+}
+
+.pg-title {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+  line-height: 0;
+  text-align: center;
+}
+
+.pg-title .giant-word {
+  font-size: clamp(2.1rem, 4.9vw, 3.6rem);
+}
+
+.pg-cabinet {
+  position: relative;
+  border-radius: 1rem;
+  padding: clamp(8px, 1.2vw, 12px);
+  background: linear-gradient(155deg, #4b2d1d 0%, #2a1810 55%, #190e09 100%);
+  border: 3px solid rgba(241, 177, 43, 0.55);
+  box-shadow:
+    0 2rem 3.2rem -1rem rgba(10, 8, 18, 0.72),
+    inset 0 1px 0 rgba(255, 240, 210, 0.25);
+}
+
+.pg-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.65rem;
+  padding: 0.15rem 0.45rem 0.45rem;
+  color: #fff8e6;
+  font-family: var(--font-sign);
+  font-size: 0.92rem;
+}
+
+.pg-hud.is-dim {
+  opacity: 0.4;
+}
+
+.pg-hud-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+}
+
+.pg-hud-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 0.45rem;
+  background: rgba(15, 9, 6, 0.68);
+  border: 1.5px solid rgba(241, 177, 43, 0.35);
+}
+
+.pg-hud-pill--p1 {
+  border-color: rgba(245, 158, 11, 0.8);
+}
+
+.pg-hud-pill--p2 {
+  border-color: rgba(20, 184, 166, 0.85);
+}
+
+.pg-hud-pill span {
+  font-size: 0.88rem;
+  color: #f3e4c8;
+}
+
+.pg-hud-pill b {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.pg-stage {
+  position: relative;
+  width: min(100%, calc((100svh - 14.2rem) * 800 / 620));
+  aspect-ratio: 800 / 620;
+  margin-inline: auto;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: #261812;
+  touch-action: none;
+}
+
+.pg-stage:has(> .pg-overlay:not(.is-hidden)) {
+  width: 100%;
+  aspect-ratio: auto;
+  min-height: 22rem;
+}
+
+.pg-stage:has(> .pg-overlay:not(.is-hidden)) .pg-canvas {
+  display: none;
+}
+
+.pg-stage:has(> .pg-overlay:not(.is-hidden)) .pg-overlay {
+  position: relative;
+  inset: auto;
+  min-height: 22rem;
+}
+
+.pg-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.pg-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(0.6rem, 1.8vw, 1.15rem);
+  background: radial-gradient(circle at 50% 40%, #3a261b 0%, #22140e 100%);
+  overflow-y: auto;
+}
+
+.pg-overlay.is-hidden {
+  display: none;
+}
+
+.pg-overlay-body {
+  width: min(100%, 720px);
+}
+
+.pg-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  padding: clamp(0.9rem, 2.2vw, 1.35rem);
+  background: var(--page, #fffcf1);
+  color: var(--page-ink, #22233a);
+  border-radius: 0.75rem;
+  border: 2.5px solid #6a4023;
+  box-shadow: 0 1.2rem 2.4rem rgba(0, 0, 0, 0.45);
+  font-family: var(--font-sign);
+}
+
+.pg-heading {
+  margin: 0;
+  font-family: var(--font-giant);
+  font-size: clamp(1.7rem, 3.6vw, 2.35rem);
+  font-weight: 400;
+  line-height: 1.05;
+  color: #191f4f;
+}
+
+.pg-subheading {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #191f4f;
+}
+
+.pg-lead {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+  color: #2f385c;
+}
+
+.pg-note-sm {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.38;
+  color: #41517c;
+}
+
+.pg-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.pg-btn {
+  min-height: 44px;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.pg-btn:focus-visible,
+.pg-master-btn:focus-visible,
+.pg-map-card:focus-visible,
+.pg-relic-card:focus-visible,
+.pg-input:focus-visible,
+.pg-textarea:focus-visible {
+  outline: 3px solid var(--sign-yellow);
+  outline-offset: 2px;
+}
+
+.pg-stats-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.85rem;
+  padding-top: 0.35rem;
+  border-top: 1.5px dashed rgba(106, 64, 35, 0.32);
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #22233a;
+}
+
+.pg-stat {
+  white-space: nowrap;
+}
+
+.pg-trophy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.pg-trophy {
+  display: inline-block;
+  padding: 0.22rem 0.55rem;
+  border-radius: 0.35rem;
+  background: #ffc61a;
+  color: #14161f;
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.pg-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.pg-pick-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.pg-pick-one {
+  display: block;
+}
+
+.pg-master-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.pg-master-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 58px;
+  padding: 0.4rem 0.55rem;
+  background: #f5efe0;
+  color: #191f4f;
+  border: 2px solid rgba(106, 64, 35, 0.28);
+  border-radius: 0.55rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pg-master-btn.is-selected {
+  background: #fff3c4;
+  border-color: #c53227;
+  box-shadow: 0 0 0 2px rgba(197, 50, 39, 0.25);
+}
+
+.pg-master-btn img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex: none;
+  border-radius: 0.35rem;
+}
+
+.pg-master-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pg-master-info strong {
+  font-size: 0.98rem;
+  line-height: 1.15;
+}
+
+.pg-master-info small {
+  font-size: 0.88rem;
+  line-height: 1.2;
+  color: #41517c;
+}
+
+.pg-opts-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.pg-seed-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.pg-input {
+  min-height: 44px;
+  width: 8.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 2px solid #6a4023;
+  border-radius: 0.45rem;
+  background: #ffffff;
+  color: #191f4f;
+  font-family: var(--font-sign);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.pg-input--code {
+  width: 6.4rem;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.pg-lobby-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pg-status-line {
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.45rem;
+  background: #eef6fc;
+  border: 1.5px solid #14508f;
+  color: #191f4f;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.pg-manual-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.7rem;
+  border-radius: 0.5rem;
+  background: #f5efe0;
+  border: 1.5px solid rgba(106, 64, 35, 0.35);
+}
+
+.pg-textarea {
+  width: 100%;
+  min-height: 56px;
+  padding: 0.4rem 0.55rem;
+  border: 1.5px solid #6a4023;
+  border-radius: 0.4rem;
+  font-family: var(--font-sign);
+  font-size: 0.88rem;
+  background: #ffffff;
+  color: #191f4f;
+}
+
+.pg-map-grid,
+.pg-relic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 0.65rem;
+}
+
+.pg-map-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 82px;
+  padding: 0.7rem 0.8rem;
+  background: #f5efe0;
+  color: #191f4f;
+  border: 2px solid #6a4023;
+  border-radius: 0.6rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pg-map-card.is-boss {
+  background: #fde8e4;
+  border-color: #b3261e;
+}
+
+.pg-map-card img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
+
+.pg-map-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.pg-map-body strong {
+  font-size: 1rem;
+}
+
+.pg-map-body span {
+  font-size: 0.9rem;
+  color: #2f385c;
+}
+
+.pg-map-body small {
+  font-size: 0.88rem;
+  color: #6a4023;
+  font-weight: 700;
+}
+
+.pg-relic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 98px;
+  padding: 0.75rem;
+  background: #f5efe0;
+  color: #191f4f;
+  border: 2px solid #6a4023;
+  border-radius: 0.6rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pg-relic-card.is-bought,
+.pg-relic-card:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pg-relic-card strong {
+  font-size: 1.02rem;
+}
+
+.pg-relic-card span {
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+
+.pg-origin {
+  font-size: 0.88rem;
+  color: #6a4023;
+  font-weight: 700;
+}
+
+.pg-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.25rem;
+}
+
+.pg-touch-bar {
+  display: flex;
+  justify-content: center;
+  gap: 0.65rem;
+  padding-top: 0.55rem;
+}
+
+.pg-touch-bar.is-hidden {
+  display: none;
+}
+
+.pg-touch-bar .pg-touch-p2 {
+  display: none;
+}
+
+.pg-touch-bar.is-duo .pg-touch-p2 {
+  display: inline-flex;
+}
+
+.pg-cmdbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.85rem;
+  margin-top: 0.5rem;
+  padding: 0.72rem 0.95rem;
+  width: 100%;
+  font-size: 0.92rem;
+}
+
+.pg-cmdbar p {
+  margin: 0;
+}
+
+.pg-cmd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pg-cmd-actions .pg-hud-pill {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.pg-cmd-actions button {
+  min-height: 44px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 0.45rem;
+  border: 2px solid #ffffff;
+  background: rgba(20, 22, 31, 0.45);
+  color: #ffffff;
+  font-family: var(--font-sign);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.pg-cmd-actions button[aria-pressed='true'] {
+  background: #ffc61a;
+  color: #14161f;
+  border-color: #14161f;
+}
+
+.pg-cmd-actions button:focus-visible {
+  outline: 3px solid var(--sign-yellow);
+  outline-offset: 2px;
+}
+
+/* Below-the-fold tabletop guide */
+.pg-guide {
+  padding-block: clamp(2.8rem, 6vw, 4.5rem);
+}
+
+.pg-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.pg-paper {
+  padding: 1.6rem 1.5rem 1.4rem;
+}
+
+.pg-paper h2 {
+  margin: 0 0 0.7rem;
+  font-family: var(--font-giant);
+  font-size: clamp(1.5rem, 2.8vw, 2rem);
+  font-weight: 400;
+  color: #191f4f;
+}
+
+.pg-paper p,
+.pg-paper li {
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--page-ink, #22233a);
+}
+
+.pg-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-top: 1.2rem;
+}
+
+.pg-roster-item {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.9rem;
+  background: #fffcf1;
+  border: 2px solid rgba(106, 64, 35, 0.35);
+  border-radius: 0.55rem;
+}
+
+.pg-roster-item img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  flex: none;
+}
+
+.pg-roster-item h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #191f4f;
+}
+
+.pg-roster-item p {
+  margin: 0.2rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.38;
+  color: #2f385c;
+}
+
+.pg-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.pg-off {
+  padding: 1.5rem;
+  text-align: center;
+  color: #fff8e6;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 720px) {
+  .pg-hero {
+    padding-top: 4.6rem;
+  }
+
+  .pg-mode-grid,
+  .pg-pick-two,
+  .pg-master-list {
+    grid-template-columns: 1fr;
+  }
+
+  .pg-title .giant-word {
+    font-size: clamp(1.7rem, 9.2vw, 2.6rem);
+  }
+
+  .pg-stage {
+    max-height: none;
+  }
+
+  .pg-stage:has(> .pg-overlay:not(.is-hidden)) {
+    aspect-ratio: auto;
+    min-height: 22rem;
+  }
+
+  .pg-stage:has(> .pg-overlay:not(.is-hidden)) .pg-canvas {
+    display: none;
+  }
+
+  .pg-stage:has(> .pg-overlay:not(.is-hidden)) .pg-overlay {
+    position: relative;
+    inset: auto;
+    padding: 0.45rem;
+    align-items: stretch;
+  }
+}

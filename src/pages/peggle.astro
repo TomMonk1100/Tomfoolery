@@ -1,0 +1,180 @@
+---
+import '../styles/peggle.css';
+import GiantWord from '../components/GiantWord.astro';
+import Layout from '../layouts/Layout.astro';
+import { PLACES } from '../data/places';
+import { placeStyle } from '../lib/place-style';
+import { MASTER_LIST } from '../scripts/peggle/data/masters';
+import { RELIC_LIST } from '../scripts/peggle/data/relics';
+import { ARCHETYPES } from '../scripts/peggle/sim/generator';
+
+const homestead = placeStyle(PLACES.homestead, '', { w: 0, y: 0, rise: 0.42, risePhone: 0.48 });
+
+const gameSchema = [
+  {
+    '@type': 'VideoGame',
+    name: 'Roast & Bounce',
+    url: 'https://tommuncie.com/peggle/',
+    description:
+      'A coffee, Snoopy, Scout, and Theo themed Peggle roguelike with procedural boards and simultaneous 2-player multiplayer.',
+    genre: ['Arcade', 'Puzzle', 'Roguelike'],
+    playMode: ['SinglePlayer', 'MultiPlayer', 'CoOp'],
+    applicationCategory: 'Game',
+    operatingSystem: 'Any (Web Browser)',
+  },
+];
+---
+
+<Layout
+  endsIn="wood"
+  opaque
+  title="Roast & Bounce: a coffee Peggle roguelike — Tomfoolery"
+  description="Clear orange pegs across randomly generated coffee, Snoopy, Scout, and Theo boards. Draft relics from every Peggle game, or fire at the exact same time in 2-player Duel and Co-op."
+  image="/images/social/peggle.jpg"
+  imageAlt="Roast and Bounce in giant letters over a painted Texas homestead, with a Snoopy latte and Theo for the O's."
+  schema={gameSchema}
+>
+  <section class="pg-hero" data-pg-hero>
+    <div class="place pg-backdrop" data-place="homestead" style={homestead} aria-hidden="true">
+      <div class="place__stage">
+        <div class="place__frame">
+          <div class="place__sky"></div>
+          <div class="place__land"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pg-shell">
+      <h1 class="pg-title">
+        <GiantWord
+          text="Roast & Bounce"
+          lines={['Roast &', 'Bounce']}
+          rounds={[
+            { kind: 'latte', name: 'latte-snoopy-flower' },
+            { kind: 'image', src: '/images/theo-mouse/o-theo.webp' },
+          ]}
+          shared
+        />
+      </h1>
+
+      <div id="peggle-root" class="pg-cabinet" aria-label="Roast and Bounce game">
+        <div class="pg-hud" data-pg-hud aria-live="polite">
+          <div class="pg-hud-group">
+            <span class="pg-hud-pill"><span>Stage</span><b data-pg-h="stage">1/5</b></span>
+            <span class="pg-hud-pill"><span>Orange</span><b data-pg-h="orange">18</b></span>
+            <span class="pg-hud-pill"><span>Fever</span><b data-pg-h="fever">1×</b></span>
+          </div>
+          <div class="pg-hud-group">
+            <span class="pg-hud-pill pg-hud-pill--p1">
+              <span data-pg-h="p1-name">Snoopy</span>
+              <b data-pg-h="p1-score">0</b>
+              <span>(<b data-pg-h="p1-balls">10</b>)</span>
+            </span>
+            <span class="pg-hud-pill pg-hud-pill--p2" data-pg-h="p2-box" hidden>
+              <span data-pg-h="p2-name">Theo</span>
+              <b data-pg-h="p2-score">0</b>
+              <span>(<b data-pg-h="p2-balls">10</b>)</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="pg-stage">
+          <canvas
+            class="pg-canvas"
+            data-pg-canvas
+            width="800"
+            height="620"
+            aria-label="Roast and Bounce pegboard"
+          ></canvas>
+
+          <noscript>
+            <p class="pg-off">Roast &amp; Bounce needs JavaScript to play.</p>
+          </noscript>
+
+          <div class="pg-overlay" data-pg-overlay role="region" aria-label="Roast and Bounce menu">
+            <div class="pg-overlay-body" data-pg-overlay-body></div>
+          </div>
+        </div>
+
+        <div class="pg-touch-bar is-hidden" data-pg-touch>
+          <button type="button" class="btn btn--yellow pg-btn" data-pg-fire="0">P1 fire / flip</button>
+          <button type="button" class="btn btn--green pg-btn pg-touch-p2" data-pg-fire="1">P2 fire / flip</button>
+        </div>
+
+        <div class="sign sign--brown pg-cmdbar">
+          <p data-pg-status>Pick a table to start.</p>
+          <div class="pg-cmd-actions">
+            <span class="pg-hud-pill" data-pg-seed hidden>Seed</span>
+            <button type="button" data-pg-fast aria-pressed="false" title="Hold F or right-click to speed up shots">Fast</button>
+            <button type="button" data-pg-sound aria-pressed="true">Sound: on</button>
+            <button type="button" data-pg-menu>Menu</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pg-guide tabletop full-bleed table-top" data-far aria-labelledby="guide-heading">
+    <div class="site-container">
+      <div class="pg-guide-grid">
+        <div class="torn ruled pg-paper">
+          <h2 id="guide-heading">What is in this game</h2>
+          <p>
+            I built this Peggle roguelike around my coffee photos, my Snoopy drawings, Scout, and Theo.
+            There are {ARCHETYPES.length} randomly generated board layouts, {RELIC_LIST.length} stackable relics,
+            and simultaneous two-player firing so nobody waits around between turns.
+          </p>
+          <ul>
+            <li><strong>Deluxe &amp; Nights:</strong> Super Guide, Multiball, Space Blast, Pyramid wings, Flippers, Fireball, Spooky Ball, Zen Compass, Lucky Spin, and Electrobolt.</li>
+            <li><strong>Extreme &amp; Dual Shot:</strong> Linked portals between sides of the board, plus 3 gold Star pegs for a Starlight Surge.</li>
+            <li><strong>Peggle 2 &amp; Blast:</strong> 2-hit armored pegs, heavy Bowlder tampers, Uber Volt lightning, iced sliding pegs, Ghost phase, caramel drip pegs, and chain bombs.</li>
+            <li><strong>Two-player simultaneous:</strong> Lock in your angle so both cannons fire on the exact same tick. Clip each other mid-air for a 15,000-point Mid-Air Clink.</li>
+          </ul>
+        </div>
+
+        <div class="pg-notes">
+          <div class="postit" style="--lean:1.4deg">
+            <h3>Same-screen controls</h3>
+            <p>Player 1 uses A and D to aim, Space to lock or fire, and W for flippers. Player 2 uses Left and Right arrows, Enter to lock or fire, and Up for flippers. On a phone, drag your half of the board.</p>
+          </div>
+          <div class="postit" style="--lean:-1.1deg;--postit:#BFE3F5">
+            <h3>Online room codes</h3>
+            <p>Click 2P online room to share a 5-letter code with a friend. It connects browser to browser over WebRTC, with a manual copy-paste fallback if a network blocks public trackers.</p>
+          </div>
+          <div class="postit" style="--lean:0.8deg;--postit:#E9F5D8">
+            <h3>Shortcut keys</h3>
+            <p>Hold F or right-click during a shot to fast-forward. Hold Shift if you draft Decaf Ghost to pass right through blue pegs.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pg-roster" aria-label="Playable Masters">
+        {MASTER_LIST.map((m) => (
+          <article class="pg-roster-item">
+            <img src={m.portrait} alt={`${m.name}, ${m.title}`} width="64" height="64" loading="lazy" decoding="async" />
+            <div>
+              <h3>{m.name}</h3>
+              <p><strong>{m.powerName}.</strong> {m.powerDesc}</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+</Layout>
+
+<script>
+  import { startPeggle } from '../scripts/peggle/main';
+
+  let stop: (() => void) | null = null;
+  document.addEventListener('astro:page-load', () => {
+    stop?.();
+    stop = null;
+    const root = document.getElementById('peggle-root');
+    if (root) stop = startPeggle(root);
+  });
+  document.addEventListener('astro:before-swap', () => {
+    stop?.();
+    stop = null;
+  });
+</script>
